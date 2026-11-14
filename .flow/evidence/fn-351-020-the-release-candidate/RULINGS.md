@@ -14,6 +14,7 @@ Checked by the host before any rule is designed and before any child is minted. 
 - **11 Nov 2026:** "speed i really think we should aim for better but in a way that doesn't get us stuck if it can't be reached with the approach we're doing now" [fn-351]
 - **14 Nov 2026, what fast means:** "we need to be able to use this engine to power realtime applications. This means that if we walk through a procedural world and we have a forest in that world powered by this engine this needs to work as people would expect. Reasonable loading times no stuttering and we want the botanically accurate high fidelity trees. So that's what fast means." [fn-351]
 - **14 Nov 2026, twigs carried as counts until the camera is near** (the skeleton grown one by one, each branch's twigs as counts by age, made into geometry at the scale looked at): "yes that seems fine as a tradeoff." [fn-351]
+- **14 Nov 2026, a far tree grows a share of its small shoots:** asked whether, for a tree far from the camera, the engine may grow one in k of (a) the small leafy shoots up to about 0.9 m that can never turn into anything bigger, each grown one counting for k, and whether (b) the small branches may be tested the same way before he decides, with trunk, limbs and boughs always grown one by one and a tree up close always grown in full: "ok makes sense". (a) is approved; (b) is approved as a test only and awaits his decision on its result. [fn-351]
 
 ## How it is built
 
