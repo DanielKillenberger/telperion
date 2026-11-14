@@ -12,6 +12,8 @@ Checked by the host before any rule is designed and before any child is minted. 
 - **9 Nov 2026:** "I want highest fidelity/performance ratio tradeoff. That's what we're maximizing. Realistic trees generated and rendered fast. That's the goal. Strategy states the goal also about many trees in game engines etc." [fn-321]
 - **9 Nov 2026:** "no i don't think we need to get back to the look of .1.4 they look a bit better because 0.2.0 looks bad. But .2 is better conceptually with the botanically accurate way of growing it just needs to be even better and grow larger trees more efficiently" [fn-321]
 - **11 Nov 2026:** "speed i really think we should aim for better but in a way that doesn't get us stuck if it can't be reached with the approach we're doing now" [fn-351]
+- **14 Nov 2026, what fast means:** "we need to be able to use this engine to power realtime applications. This means that if we walk through a procedural world and we have a forest in that world powered by this engine this needs to work as people would expect. Reasonable loading times no stuttering and we want the botanically accurate high fidelity trees. So that's what fast means." [fn-351]
+- **14 Nov 2026, twigs carried as counts until the camera is near** (the skeleton grown one by one, each branch's twigs as counts by age, made into geometry at the scale looked at): "yes that seems fine as a tradeoff." [fn-351]
 
 ## How it is built
 
