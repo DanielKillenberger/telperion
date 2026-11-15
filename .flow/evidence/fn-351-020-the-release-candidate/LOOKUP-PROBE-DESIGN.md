@@ -45,7 +45,7 @@ Owner: "but we still need to make sure that it's a continuous function right. gr
 - **Same at every distance.** What is evaluated for a part does not depend on which other parts the view asked for.
 - **The test, exact:** evaluate at T and at T + 1 and compare the first with the second cut back by one year; evaluate a part alone and inside the whole tree and compare.
 
-Between two years the tree is drawn by interpolating each part's increment, which is the renderer's and exists today for the grown tree.
+Between two years the tree would be drawn by interpolating each part's increment. Whether today's draw interpolates between years: unknown, not checked.
 
 ## Outside this measurement
 
