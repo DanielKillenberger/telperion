@@ -16,6 +16,8 @@ Checked by the host before any rule is designed and before any child is minted. 
 - **14 Nov 2026, twigs carried as counts until the camera is near** (the skeleton grown one by one, each branch's twigs as counts by age, made into geometry at the scale looked at): "yes that seems fine as a tradeoff." [fn-351]
 - **14 Nov 2026, a far tree grows a share of its small shoots:** asked whether, for a tree far from the camera, the engine may grow one in k of (a) the small leafy shoots up to about 0.9 m that can never turn into anything bigger, each grown one counting for k, and whether (b) the small branches may be tested the same way before he decides, with trunk, limbs and boughs always grown one by one and a tree up close always grown in full: "ok makes sense". (a) is approved; (b) is approved as a test only and awaits his decision on its result. [fn-351]
 
+- **15 Nov 2026, a far tree may not visibly change when the camera nears:** asked whether a tree may change slightly when it is regrown in full: "i would need to know what slightly means. If it very noticable popin i'd rather avoid it obviously." On the flips of the whole tree against the tree grown one in 8 with copies (run seven): "so i'm looking two images that are basically different trees. Very visible.." The whole-tree swap is rejected. [fn-351]
+
 ## How it is built
 
 - **One grower, on the CPU; the GPU grower is deleted.** 1 Nov 2026: "no we'd replace the current grower with the new one..? we only want one". 1 Nov 2026 (P): growth on the CPU for every visitor, choice A. 10 Nov 2026 (P): accepted the approach with the device grower deleted. 11 Nov 2026: "i thought we'd remove the gpu grower?" [fn-321, fn-323, fn-347]
