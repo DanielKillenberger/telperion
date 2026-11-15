@@ -37,6 +37,16 @@ The light is convex in leaf (`exp(-k L)`), so an averaged leaf field reads darke
 - **Not a route as stated:** flipped axes bear over a fifth of the leaf, or the 2 m light does no better than the kind's mean.
 - **Between:** the result says which kinds and which part of the crown need a finer light, which is the next design.
 
+## The invariant any lookup tree must hold (owner, 15 Nov 2026)
+
+Owner: "but we still need to make sure that it's a continuous function right. growing through time should be coherent still." Recorded as a requirement on the design, not on this probe:
+
+- **Prefix in time.** The tree asked for at age T, cut back to year y, is to the bit the tree asked for at age y. So nothing in the evaluation may read the requested age except as where to stop: every event is keyed by address and year, every size is a sum of yearly increments up to the year, and the coarse light of year y is made from years up to y only, never fitted to the end state.
+- **Same at every distance.** What is evaluated for a part does not depend on which other parts the view asked for.
+- **The test, exact:** evaluate at T and at T + 1 and compare the first with the second cut back by one year; evaluate a part alone and inside the whole tree and compare.
+
+Between two years the tree is drawn by interpolating each part's increment, which is the renderer's and exists today for the grown tree.
+
 ## Outside this measurement
 
 Whether a tree made from such laws looks grown; the closed loop; girth, closing and shedding from below; cost; 300 years; neighbours.
