@@ -1,0 +1,28 @@
+# How a thinned tree is drawn so it does not look thin, 15 Nov 2026
+
+Host's design (Fable), from two code readings of 15 Nov (Fable, read-only, on `fn-351-dead-share`). Not built. A probe is dispatched; nothing enters the candidate before the owner has seen its result.
+
+## What the readings changed
+
+**1. The year already leaves unchanged wood alone.** No pass of the year walks the phytomers of a closed axis (`Working::closed`, `grow/cycle/working.rs:105`): the rough layout is incremental (`draw.rs:397`), girth returns 0 for a closed axis (`girth.rs:140`), the deposit and the balance skip it. Wholly dead wood costs the year per axis (the scans of Open, Balance's two vectors, girth's links, Compact) and costs the settle per phytomer, once. So "carry dead shoots cheaply" is mostly done; what is left of it is in the settle. Host's estimate, not measured: under 15 % of an oak's time at 80. **No design is written for it.**
+
+**2. Where the oak's 0.945 s at 80, k = 32 goes (THINNED-PROFILE.md, regrouped by what it scales with):** living apexes (units, rough layout) 35 %; open phytomers (girth) 10 %; held axes (retire, compact, open, balance, allotment) 13 %; the light 16 %, of it 12 % a sweep that costs the same at every k; the settle, per held phytomer, once, 26 %. The cost of a year rises with age because the living tree is larger, 46 % of its growth units being branches (kind 9), which rule D showed cannot be thinned. **There is no single remaining cut for old trees in this list.** Unknown: a route to an old forest in real time.
+
+**3. The renderer already thins leaves by distance** (fn-246, `shaders/leaf.wgsl:72-94`, `select.wgsl:128-143`): a leaf under `THIN_PIXELS = 2` across is kept with share `(across / 2)²` by a hash of its words, and a kept leaf is drawn `1 / sqrt(share)` larger, so the covered area holds.
+
+## The design
+
+A thinned tree is drawn by that same law, with the grower having made the choice instead of the shader.
+
+- **The weight reaches the leaf.** The settle and the conversion carry each axis's weight (today in `AxisReading.weight` only, `reading.rs:13-37`; `Axis` and `pipeline/space.rs` have none). A leaf on wood of weight w is packed with its scale times `sqrt(w)`: w leaves' area in one.
+- **k follows from the size on screen, by fn-246's own share.** At a distance where a leaf is `a` pixels across, the shader keeps `(a / 2)²`. Growing one in k is admissible where that share is at most 1 / k: `a <= 2 / sqrt(k)`, so 0.71 px at k = 8 and 0.35 px at k = 32. Nearer than that the tree is grown at a smaller k. The shader's share for a leaf of weight w is taken on its unweighted size and divided by... nothing further: a weighted leaf is already one of w, so the shader keeps it with `min(1, w × (a / 2)²)` and enlarges by the remainder. At the admissible distance that is 1.
+- **Twig wood is left as drawn** in the first probe: at 0.71 px a leaf, a twig of 2 mm is under 0.02 px. Whether the far crown loses tone without it is one of the things measured.
+- **No copies at the skipped buds' nodes.** That was the host's first answer to the owner; it needs base-relative shoot geometry, which does not exist (every record is in world coordinates after lay and sag), and the selection stands for an expected k, not for named siblings (`thin.rs:107-110`). Withdrawn for the law above.
+
+## What can go wrong, and the check
+
+The shader picks single leaves evenly; the grower picks whole shoots. At k = 8 a kept 0.9 m shoot is about 6 px long when its leaf is 0.71 px, so the crown may show clumps the evenly thinned crown does not. Expected on paper: covered area equal in expectation; variance higher by clumping; unknown whether visible.
+
+**Probe (headless, feature `thinning`, a probe branch):** the oak, beech and spruce at 40, seeds 1001 and 1007. For k = 8 and 32, each tree is drawn at the admissible distance and at half and twice it, three ways: grown whole and drawn as today (the reference, shader thinning on); grown thinned and drawn with weighted leaves; grown thinned and drawn without the weight (to show what the weight buys). Measured with the measures the repository has (`tests/thinning.rs` `covered`, `examples/leaf_share.rs` crown share, `crown_truth` mean and p95): thinned against reference, beside reference against the other seed's reference at the same distance as the scale of what a different tree looks like. Sheets for the host's eye; the host gives the verdict.
+
+**Not in this probe:** the step when a tree changes k as the camera nears (a tree at k = 8 and at k = 1 share their limbs but not their twigs to the bit); the sag of a bearer, which carries one shoot's load where its girth counts k (`sag.rs:129`, `girth.rs:143`).
