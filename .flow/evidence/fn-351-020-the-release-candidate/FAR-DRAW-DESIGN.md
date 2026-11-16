@@ -36,3 +36,11 @@ The probe (FAR-DRAW-PROBE.md, two runs) showed the weighted leaf holds only wher
 Probe three draws whole against copies at 800 to 100 px a tree. If copies read as the whole tree at 400 px (a shoot about 30 px, about 28 m away), the ring grown whole shrinks from about 90 m to about 28 m, a tenth of the trees.
 
 **Not in this probe:** the step when a tree changes k as the camera nears (a tree at k = 8 and at k = 1 share their limbs but not their twigs to the bit); the sag of a bearer, which carries one shoot's load where its girth counts k (`sag.rs:129`, `girth.rs:143`).
+
+## Withdrawn, 15 Nov 2026: copies, and thinning wherever the tree is later replaced
+
+The owner looked at the flips and rejected both (RULINGS.md, 15 Nov 2026). The whole tree against the tree grown one in 8 with copies: "so i'm looking two images that are basically different trees. Very visible.." The whole tree against its own tree with one in 8 small shoots kept and the rest copied, limbs identical: "the thing you're serving me still pops very visibly..? it's good that the limbs stay but the foliage varies too much inside the crown".
+
+So nothing in this design enters the candidate. What stands from it as measurement: the weighted leaf holds beyond about 90 m (k = 8) and 190 m (k = 32) in a 1080 px view, and the skeleton holds at k = 8. What it cannot give is a far tree that becomes the near tree without a visible change, because a tree grown thinned and the tree grown whole do not share their twigs.
+
+The work moved to the lookup tree (LOOKUP-TREE-SURVEY.md, LOOKUP-PROBE-DESIGN.md, and LOOKUP-PROBE.md on the probe branch `fn-351-lookup-probe`): every limb a function of its key, the year and a small table, so the part a view asks for is the same part at every distance by construction. The goal log carries each run's result.
