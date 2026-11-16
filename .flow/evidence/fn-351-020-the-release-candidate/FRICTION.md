@@ -120,3 +120,7 @@
 - Cost: 30 minutes of waiting by 10:06, still waiting; no agent time beyond checking.
 - What would remove it: a GPU row holding a place in the queue (new heavy units wait behind a waiting row), or the host scheduling the release checks in a quiet window; the host decides.
 - Update, 16:01: the rows ran in bursts between other units. The first started at 11:16 after 101 minutes of waiting. The second Telperion row then waited from 12:07 to 15:58. Each row runs for seconds to a minute, but the 24 rows took 6.5 hours of wall clock. Laurelin's third row is invalid because GNO's model worker came onto the card during it.
+
+## 16 Nov 2026, leftover wait loops after the counts probe (recorded by the host)
+
+The counts probe's worker waited on its queued runs with loops built on `pgrep -f`, whose pattern also matched the loop's own command line, so the loops outlived the runs by about half an hour and sent three late notices. Cost: no compute to speak of, three needless wake-ups of the host. `telperion-heavy --help` also fails on this desk (`line 18: $1: unbound variable`), reported by the site-call worker; a local setup matter for the owner, not specced. What would remove the first: workers wait on the job's own exit (the queue's return), never on a process search.
