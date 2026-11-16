@@ -88,6 +88,29 @@ Shares are of the oak at 40's grow unless said. "Could go" is the host's reading
 
 None of this reaches ten times by itself. The host does not yet see the fundamentally different approach the owner hopes for; it sees where to look: what a small shoot must be while it grows.
 
+## 6. What the measurements say (16 Nov 2026, 20:22 to 20:46)
+
+`GENERATOR-COUNTS.md` (Opus, probe branch `fn-351-genread-probe`) and `SITE-CALL-STAGES.md` (Sonnet, `fn-351-sitecall-probe`). Counts and shares; the desk's load was 8 to 46. The host has read both files.
+
+**Corrections to section 3, the host's errors:**
+
+- **The allotment is not 5 to 8%.** Skipping it where no age sets `shadeSize` leaves every digest equal on the six presets and the pinned test green, as the paper said, and saves 0.8 to 1.4% of the process's instructions. The 5 to 8% was a pass's seconds on four threads, read as its share of work.
+- **The continuity machinery grows no twins.** No tree made an axis with two successors. 1.4 to 4.3% of nodes laid are on axes made at a presence under 1. Its cost is its arithmetic in each decision, nothing more.
+
+**Findings:**
+
+1. **Almost everything grown is a shoot that never reaches the length of one light cell.** Axes under 0.5 m at the end of their growth hold 95.9% of the nodes the oak at 40 lays (seed 1001; 96.6% and 95.6% on seeds 1 and 1234; 96.5% at 80), 99.5% on the spruce, 97.0% on the beech, 84.4% on the birch, 90.8% on the ordinary tree, 97.3% on the Two Trees. They take 96.5% of the oak's balance decisions and 86.2% of its wood visits. The rest, the axes of 0.5 m and more, is 867 axes and 37,210 nodes on the oak, 274 axes and 12,161 nodes on the spruce.
+2. **Most of those bear nothing.** Short axes that bore no lateral, no continuation, no relay and no sleeping bud hold 74% of all nodes laid on the oak at 40, 81% on the spruce, 83% on the beech, 82% on the birch, 87% on Telperion, 39% on the ordinary tree [paper: A1 less A3's "any of the three"]. A third of the oak's axes (43,969 of 136,804) never laid a node. Almost no short axis of the oak lives past 5 years.
+3. **The light cannot tell where on a short shoot its leaves are.** With every short axis's leaf deposited at the axis's base, the light read at the living tips differs by 0.0073 on average on the oak (of a light between 0 and 1), by more than 0.05 on 9 of 314,077 reads, and by more than 0.05 on no read on the spruce, the beech, the birch or the Two Trees.
+4. **The site's call is nine tenths growth, and the tenth left is already the size of 0.1.4's whole call.** In Wasm, warm: growth with the settle, the conversion and the clothing 86 to 93%, the leaf plan 1 to 5%, the field 5 to 10%. On the oak the field is 80 to 145 ms and the plan 20 to 45 ms; 0.1.4's whole call is 147 to 202 ms. On the spruce the field and plan are about 765 ms against 0.1.4's 134 ms. A fresh instance costs 1.00 to 1.19 times a warm one on the oak, birch and spruce, so the tables are not the cost; the ordinary tree's 2.65 is unexplained [unknown].
+
+**What follows, the host's reading:**
+
+- The earlier class, "members" by kind, held 85.8% of the oak's held nodes and 61.6% of the spruce's (`FOREST-ROUTE.md`). By length the class is larger and needs no kind: it is 96% and 99.5% of nodes laid. The spruce's boughs are chains of short axes, so a per-axis class overstates what needs no place in space there; finding 2's class (bears nothing) is the safe one.
+- For a shoot of finding 2's class, everything the grower does a node (a place in space each year and twice more at the settle, a leaf deposit at eight lattice corners, a sapwood ring a year, a 72-byte record with its draw and its path) serves nothing the model can resolve. What must stay is what it decides: its survival and its shedding each year under the light at its base, its nodes and buds by their keyed draws, the leaf it hands the light and its bearer's wood, its surplus to its bearer's balance, and that it holds its bearer open while it lives (`FOREST-ROUTE.md` section 2 lists the same couplings).
+- This is not a new route. It is the counted shoot the owner accepted on 10 and 11 Nov 2026, built once in place of its design at 1.13 times, and estimated as a flat record at 0.26 to 0.30 s for the oak at 40 against 1.06 s. What is new today is the ground under it: its class by length (finding 1), that light cannot see inside it (finding 3), and that the site's call needs the same thing after growth (finding 4).
+- It does not reach 0.1.4's time on paper for every tree. The recorded estimate leaves the oak near twice 0.1.4's call; a shoot-year's own decisions were measured at about 0.5 µs inside today's machinery (`COUNTED-MEMBERS.md`, through `FOREST-ROUTE.md`), and what they cost in a loop written for them is [unknown]. That number decides how far the route goes.
+
 ## 5. Measurements to take before any design (counts, not seconds, so the machine's load does not matter)
 
 - **(A)** On each preset: nodes laid and held, split by whether the axis is shorter than a light cell; deposits and wood visits a year for that class; how many such axes bear a lateral or a sleeping bud (what a node-free record would have to keep).
