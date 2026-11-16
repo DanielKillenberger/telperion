@@ -95,6 +95,19 @@ s_0 for both species; the map from T to c; N for spruce; the quarter in T4 for l
 
 A small program, outside the crates the candidate ships: traits in, the tree's and limbs' numbers per year out, years 1 to 300. A table per tree at 40, 80, 120, 200, 300 beside section 4's measured ranges. A film per tree of crude shapes: trunk by its section, limbs as tapered lines of their length and diameter, the envelope as a shell. An oak, a spruce, and one made-up tree (H_max 90 m, s_0 0.9, two limbs a metre at 1.9 rad, c 0.02, the oak's wood). The two exact checks of R4 as tests.
 
+## 8a. Readings pinned for the stage 2 script, 16 Nov 2026 14:40
+
+Sections 4 and 5 left these open; the host fixes them here so the builder does not choose. Each is a reading of the laws above, not a new law, except where tagged.
+
+1. **Order within a year.** Year y's leaf sits on year y−1's wood: the ground the crown covers in year y is π R², R the largest horizontal reach (ℓ · sin angle) of a living limb at the end of year y−1. In a tree's first year R is that year's leader shoot.
+2. **A limb's weight** (L2) is its horizontal reach squared at the end of year y−1; a limb born in year y takes that year's leader shoot as its reach. The keyed factor's spread is a parameter, 0 in stage 2, so stage 2 tests the laws without chance. Its value is a further [estimate], not yet in section 6.
+3. **A limb's section** is Σ σ · (its leaf in year y) / N over its living years; its length is T4 on the diameter of that section.
+4. **Vigour v** is 1 in stage 2. Its spread is a further [estimate].
+5. **Limb birth.** Limbs per metre × ΔH is accumulated; a limb is born each time the sum passes 1, at the leader's height then. Oak: 1.5 limbs per metre [estimate, standing for 3 limbs a fork year at a fork every second year at 0.4 m a year]; spruce: 6 per metre [the middle of 4 to 8]. Azimuth by the golden angle in order of birth.
+6. **Death** (L5): a limb dies at the end of a year in which a living limb born above it has a larger horizontal reach.
+7. **Sapwood per leaf with height** for the oak: linear in the height of the limb's base between the two measured points, held constant outside them. The trunk uses the leaf-weighted mean of its living limbs.
+8. **Sapwood rings N** for the oak, "16 to 26 by age": the relation SURVEY.md gives; if it gives none, 21 at every age, recorded as an [estimate].
+
 ## 9. What it would decide
 
 The film reads as growth and the table sits in the ranges: design the levels below the limb, with the limb's path first. The film reads as a formula inflating: the top-down order is not enough by itself, and the group draw of 16 Nov is the route.
