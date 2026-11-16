@@ -40,3 +40,7 @@ A coarse tree grown by the one grower with less to do: fewer, longer shoots, eac
 ## What this does not give
 
 The coarse tree and the full tree of one seed are two trees. That serves the website. It does not serve a forest walked through, which stays for later releases (owner, 16 Nov).
+
+## Closed by the owner, 16 Nov 2026 18:26
+
+"i don't think we want to restore that.." and "we got rid of it for a reason". The route above is closed before stage 1 finished; the reader was stopped and left no file. The host's error: it proposed again, with only the source of its values changed, a mechanism the owner had ruled out on 3 and 9 Nov and that was deleted on 14 Nov. The bar stands (0.2.0 must serve the website); no route to it is evidenced.
