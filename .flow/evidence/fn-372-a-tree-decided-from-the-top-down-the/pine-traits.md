@@ -61,3 +61,61 @@ Out-of-sample species for the trait table in DESIGN.md section 3. Traits only: n
 - Pyörälä, J. et al. 2018. IEEE JSTARS. https://core.ac.uk/download/286389376.pdf
 
 Abstract or snippet only: Mencuccini and Grace 1995; Gjerdrum 2003; Mäkinen and Colin 1998, 1999; Molchanov 2000; the Oecologia 2003 needle paper. Paywalled full texts were left closed.
+
+## Crown traits, 16 Nov 2026
+
+Added for DESIGN-2.md section 5: crown width by age, lateral extension and leaf per ground the crown covers (λ) for an open-grown Scots pine. Only those three. The trunk-by-age and height equations of the same source were appended to `pine-measured.md` without reading that file, and are not repeated here; the source's crown and leaf equations take trunk diameter as their argument, so they sit there too and only their values by age are given below. Nothing here is fitted or chosen: each value is what the source's equations give at that age. The general findings, the source's method and the oak and spruce material are in `CROWN-SOURCES.md`.
+
+"Seen" as above, plus **copy** = read in a third-party copy of the source's data files.
+
+### Crown diameter by age, open-grown
+
+Source: McPherson, van Doorn and Peper 2016, Urban Tree Database and Allometric Equations, USDA Forest Service Gen. Tech. Rep. PSW-GTR-253 [report read at source], with its data tables (doi 10.2737/RDS-2016-0005) read in a public GitHub copy because the archive refused a direct download [copy]. Street and park trees, planted, in two dry continental US cities. Age is years since planting. Crown diameter is the mean of two measurements at right angles. *Pinus sylvestris* is held for two regions only: InterW (Albuquerque, New Mexico, measured 2005; 30 trees aged 11 to 55) and TpIntW (Boise, Idaho, measured 2005; 29 trees aged 10 to 57). Crown diameter follows from age through two chained equations. The crown-diameter equation's stated application range is 1.74 to 10.29 m (Albuquerque; data 1.6 to 10.8 m; n 30; adjusted R² 0.944) and 0.91 to 16.22 m (Boise; data 1.9 to 15.9 m; n 29; adjusted R² 0.943).
+
+| Age, years since planting | Albuquerque: crown diameter m | Boise: crown diameter m | Inside the stated range? |
+|---|---|---|---|
+| 5 | 2.9 | 1.1 | below the youngest tree measured in both (11 and 10 years); inside the equations' application range |
+| 10 | 4.0 | 2.2 | as above for Albuquerque; Boise's youngest tree |
+| 20 | 5.7 | 5.0 | inside |
+| 40 | 8.5 | 11.2 | inside |
+| 55 (Albuquerque's oldest tree) | 10.2 | - | inside |
+| 56 (Albuquerque's application limit) | 10.3 | - | at the limit |
+| 57 (Boise's oldest tree and application limit) | - | 16.2 | at the limit |
+| 80 | 12.5 | 22.7 | **past the range**: no tree older than 55 or 57 was measured; every equation in the chain is outside its range |
+| 120 | 15.5 | 33.1 | **past the range**, as above |
+
+Raw trees [copy]: widest crown 10.8 m in Albuquerque (age 55) and 15.9 m in Boise (age 53). So the largest crown radius measured on a Scots pine in this source is 8.0 m, on a tree of 53 years, and the crown is still widening at the oldest age held in both cities. Nothing here shows the crown radius of an old tree. At 55 to 57 years Boise's crown is 1.6 times Albuquerque's; at 20 years the two are within 15 % of each other.
+
+Other sources for an open-grown Scots pine's crown:
+
+- Hasenauer 1997, For. Ecol. Manage. 96: 197-206, "Dimensional relationships of open-grown trees in Austria": 435 open-grown trees of 11 species; crown width against trunk diameter. Whether Scots pine is among the 11, and its coefficients: unknown. **Not opened** (paywall); abstract as snippet.
+- Champion or veteran crown spreads: none found.
+- Crown width by age for an open-grown Scots pine in Europe: none found.
+
+### Lateral extension of a limb
+
+- **Open-grown young trees: unknown.** No measured yearly lateral shoot extension, and no branch-to-leader ratio, was found for open-grown Scots pine.
+- **Closed stand, one equation** [source]: Kaźmierczak and Zawieja 2008, Biometrical Letters 45(1): 81-92. 25 sample trees of a 24-year-old stand in Poland; the five-year length increment of the main shoot (Zh5) against the length of the live branches of the fifth whorl from the top, which is those branches' own five years of extension. Printed: "Zh5 = 0.70 * GbW + 1.73" for west-facing branches (18 trees, coefficient of determination 0.61), and "Zh5 = 0.53(GbW) + 2.11" from the 12 trees that also had an east-facing branch (0.54). Units are not printed beside the equations; the intercepts (1.73 and 2.11) fit metres over five years, given the 0.44 to 0.70 m yearly leader shoots of the same authors' stand in the trait table above. Correlation of Zh5 with the mean branch length of the whorl: 0.748. The paper prints no mean branch length and no ratio. It is a regression of leader on branch in a closed stand whose lower branches are dying ("in a forest the trees grow upwards and the lower lateral branches wither"), not an open-grown extension rate.
+- What the database gives instead: the crown diameters at ages 5, 10 and 20 in the table above. They are the crown's edge on a planted tree, not one limb's extension.
+
+### λ, leaf per square metre of ground the crown covers
+
+Same source. Leaf is "leaf surface area (one side)", estimated from photographs of each tree by a digital image method the report gives as ±25 % of true leaf area on open-grown trees; that method was tested on *Platanus* only (Peper and McPherson 2003), not on a conifer. The quotient below is my arithmetic: the leaf-area equation's value over π × (crown diameter / 2)², both at the same age.
+
+| Age | Albuquerque: leaf m² | λ | Boise: leaf m² | λ | Inside the stated range? |
+|---|---|---|---|---|---|
+| 10 | 7 | 0.6 | 14 | 3.8 | Albuquerque below its youngest tree |
+| 20 | 24 | 0.9 | 100 | 5.0 | inside |
+| 40 | 88 | 1.5 | 363 | 3.7 | inside |
+| 55 / 57 (oldest trees) | 158 | 1.9 | 598 | 2.9 | at the limit (leaf-area application range to 163 and 598 m²) |
+| 80 | 310 | 2.5 | 903 | 2.2 | **past the range** |
+| 120 | 625 | 3.3 | 1,378 | 1.6 | **past the range** |
+
+Raw trees [copy], each tree's leaf over its own crown ground area, trees split into thirds by crown diameter, median (min to max):
+
+| City | Smallest third | Middle third | Largest third |
+|---|---|---|---|
+| Albuquerque | 1.6 to 6.1 m, n 10: 0.26 (0.04 to 0.89) | 6.3 to 8.5 m, n 10: 0.82 (0.59 to 1.60) | 8.8 to 10.8 m, n 10: 0.99 (0.68 to 1.77) |
+| Boise | 1.9 to 3.4 m, n 9: 3.00 (1.39 to 6.17) | 3.6 to 8.4 m, n 9: 3.89 (1.93 to 4.67) | 9.4 to 15.9 m, n 9: 3.34 (2.08 to 5.45) |
+
+The two cities' medians disagree by a factor of three to eleven across the thirds, and in opposite directions with age in the fitted equations (Albuquerque rises, Boise falls after 20). The largest leaf area on any Albuquerque tree is 147 m²; on a Boise tree, 827 m². Whether that is climate (Albuquerque is the drier), needle retention, pruning or the photograph method is unknown. **No single λ for an isolated Scots pine is given by this source, and whether λ changes with crown size is unknown.** No harvested, isolated Scots pine with leaf area and crown projection was found. The leaf area here is one-sided; the leaf-per-sapwood row in the trait table above is all-sided, so the two are not on one basis.

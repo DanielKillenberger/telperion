@@ -543,3 +543,49 @@ Crown ratio of trees over 100 years, and of open-grown trees at any age:
 - Finnish or Swedish yield tables proper (Koivisto 1959, Vuokila and Väliaho
   1980, or similar): not found in open form.
 
+
+## Open-grown trunk and height by age, Urban Tree Database, appended 16 Nov 2026
+
+Appended without reading this file, by the agent that collected crown sources for DESIGN-2.md section 5. It may repeat or differ in format from what is above. The crown-by-age and λ values from the same source are in `pine-traits.md`, section "Crown traits, 16 Nov 2026"; the source's method and caveats are in `CROWN-SOURCES.md`, section 2.
+
+Source: McPherson, van Doorn and Peper 2016, Urban Tree Database and Allometric Equations, USDA Forest Service Gen. Tech. Rep. PSW-GTR-253 [report read at source]; coefficient table TS6 and raw trees TS3 of doi 10.2737/RDS-2016-0005, read in a public GitHub copy (`reitsmairis/tree_root_model`) because the archive refused a direct download [copy]. Planted street and park trees, open-grown, pruned to an unknown degree. Age = years since planting, so a tree of age 0 already has a nursery trunk. dbh at 1.37 m. *Pinus sylvestris* in two regions: InterW (Albuquerque, New Mexico, 2005) and TpIntW (Boise, Idaho, 2005).
+
+Equation forms as printed: `lin` a + b × x; `quad` a + b × x + c × x^2; `cub` a + b × x + c × x^2 + d × x^3; `loglogw1` EXP(a + b × LN(LN(x + 1) + (mse/2))), mse from the column "c or mse". "Apps" is the authors' application range and "Data" the measured range, both in the unit of the predicted quantity.
+
+| Region | Predicts | From | Form | a | b | c, or mse | d | Apps min to max | Data min to max | n | adj R2 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| InterW | dbh (cm) | age | lin | 6.79183 | 0.88852 | - | - | 6.79 to 56.55 | 7.6 to 60.2 | 30 | 0.749 |
+| InterW | age (yr) | dbh | cub | -1.16246 | 2.02994 | -0.06262 | 0.0008 | 0 to 56 | 11 to 55 | 30 | 0.814 |
+| InterW | tree height (m) | dbh | loglogw1 | 0.21342 | 1.38995 | 0.03472 | - | 3.4 to 8.71 | 2.5 to 10 | 30 | 0.657 |
+| InterW | crown diameter (m) | dbh | loglogw1 | -1.34267 | 2.62192 | 0.01422 | - | 1.74 to 10.29 | 1.6 to 10.8 | 30 | 0.944 |
+| InterW | crown length (m) | dbh | quad | 1.18045 | 0.24205 | -0.0026 | - | 2.7 to 6.82 | 1.5 to 8.5 | 30 | 0.641 |
+| InterW | leaf area, one side (m2) | dbh | loglogw1 | -7.95696 | 8.99742 | 0.4257 | - | 0.55 to 163.09 | 0.1 to 147.4 | 30 | 0.869 |
+| InterW | dbh (cm) | crown diameter | cub | 8.31869 | -2.76916 | 1.45794 | -0.07629 | 6.79 to 56.55 | 7.6 to 60.2 | 30 | 0.95 |
+| TpIntW | dbh (cm) | age | loglogw1 | -1.8372 | 4.4246 | 0.04216 | - | 1.39 to 80.31 | 5.3 to 72.6 | 29 | 0.926 |
+| TpIntW | age (yr) | dbh | lin | 5.98584 | 0.63032 | - | - | 4 to 57 | 10 to 57 | 29 | 0.891 |
+| TpIntW | tree height (m) | dbh | loglogw1 | -0.67719 | 2.32868 | 0.0433 | - | 0.39 to 16.18 | 2 to 19 | 29 | 0.874 |
+| TpIntW | crown diameter (m) | dbh | lin | 0.6372 | 0.19407 | - | - | 0.91 to 16.22 | 1.9 to 15.9 | 29 | 0.943 |
+| TpIntW | crown length (m) | dbh | loglogw1 | -0.79572 | 2.29095 | 0.05588 | - | 0.35 to 13.63 | 1.5 to 17 | 29 | 0.839 |
+| TpIntW | leaf area, one side (m2) | dbh | loglogw1 | -2.05089 | 5.59813 | 0.24409 | - | 0.12 to 598.43 | 4.8 to 826.5 | 27 | 0.88 |
+| TpIntW | dbh (cm) | crown diameter | lin | -2.46355 | 5.07889 | - | - | 1.34 to 80.16 | 5.3 to 72.6 | 29 | 0.933 |
+
+What the equations give [my arithmetic; height is the height equation at the dbh the age equation gives]:
+
+| Age, years since planting | InterW dbh cm | InterW height m | TpIntW dbh cm | TpIntW height m | Inside the stated range? |
+|---|---|---|---|---|---|
+| 5 | 11.2 | 4.5 | 2.2 | 0.8 | younger than any tree measured (11 and 10 years) |
+| 10 | 15.7 | 5.3 | 7.9 | 3.2 | InterW younger than any tree measured |
+| 20 | 24.6 | 6.4 | 22.6 | 7.5 | inside |
+| 40 | 42.3 | 7.9 | 54.2 | 13.1 | inside |
+| 55 (InterW oldest tree) | 55.7 | 8.7 | - | - | inside |
+| 56 (InterW Apps max) | 56.5 | 8.7 | - | - | at the limit |
+| 57 (TpIntW oldest tree and Apps max) | - | - | 80.3 | 16.2 | at the limit |
+| 80 | 77.9 | 9.7 | 113.7 | 19.3 | **past the range**: no tree older than 55 or 57 was measured; dbh and height are both outside their application ranges |
+| 120 | 113.4 | 10.8 | 167.1 | 23.1 | **past the range**, as above |
+
+Raw trees, oldest first, as (age, dbh cm, mean crown diameter m, height m, one-sided leaf m2; -1 = not measured) [copy]:
+
+- InterW, 30 trees, ages 11 to 55: (55, 57.2, 10.0, 6.5, 66.7); (55, 53.3, 10.8, 9.0, 141.6); (55, 60.2, 10.3, 9.0, 147.4); (48, 52.6, 9.0, 10.0, 89.3); (48, 52.1, 9.4, 9.0, 46.9). Largest dbh 60.2 cm, tallest 10.0 m.
+- TpIntW, 29 trees, ages 10 to 57: (57, 52.1, 11.8, 10.0, 428.9); (53, 72.6, 13.9, 19.0, 826.5); (53, 70.9, 15.9, 17.5, 586.8); (45, 72.1, 12.6, 15.0, 258.8); (45, 52.1, 11.5, 13.5, -1). Largest dbh 72.6 cm, tallest 19.0 m.
+
+Caveats that bear on using this as a test: two dry continental US cities, not the species' range; the Albuquerque trees are very short for their trunks; the two cities' trunks differ by a factor of 1.4 at 57 years; nothing older than 57 years; which version of the database (2016 or the 2020 correction) the copy read is, is unknown.
