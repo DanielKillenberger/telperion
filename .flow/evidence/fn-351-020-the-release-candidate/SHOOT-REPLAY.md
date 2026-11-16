@@ -31,6 +31,20 @@ Host's plan (Fable), written 16 Nov 2026 at 20:50, before the probe exists. A me
 
 Oregon white oak at 40, seeds 1001 and 1; Norway spruce, silver birch, European beech and the ordinary tree at 40, seed 1.
 
+## Correction before any run, 16 Nov 2026 20:55: R1 and R3 were already measured on the oak
+
+The host found `MEMBER-STEP-TIME.md` (14 Nov 2026, in `.worktrees/member`, branch `fn-351-member-step-time`, not in this checkout) after writing the bars above. It is this probe for the oak by kind (kinds 13 and 14, twig and short):
+
+- **R1 on the oak: met.** 276,230 member-years replayed from a flat 112-byte record with the recorded light, size and kept share; 276,230 equal to the real path's. With the light set to 1.0 the check fails on 45,960, so it bites.
+- **R3 on the oak: 359 ns a member-year**, 0.099 s for the tree's decisions, on one thread at load 7, by `advance`, `persists` and `grow_unit` copied line for line. Not in it: the light's read, the balance, the allotment, the deposit and the wood.
+
+So the bars above are not run again as written. What is still unknown, and what the probe is narrowed to:
+
+- **R2**, the light at the base in place of the tip: not measured on any tree.
+- **R3 for a shoot that bears nothing.** The 359 ns holds every node's place and bud draws, their order draw and sort, and each bud's presences. For a kind whose tables make no bud that lives and no sleeping bud, those draws decide nothing the tree reads while it grows; the node order is read only when the shoot is drawn. How many instructions a shoot-year of such a kind costs with only what its life reads (survival, abortion, the end of its age, its node count and its leaf): [unknown]. Estimate, the host's: a third of 359 ns or less.
+- **R1 and R3 on the spruce, the birch, the beech and the ordinary tree**, whose small kinds differ (the spruce's shoot lives two years, the birch's and the ordinary tree's shoots bear and relay).
+- **R5**, the class at birth, by PA.
+
 ## Results
 
 (Appended by the probe's builder.)
