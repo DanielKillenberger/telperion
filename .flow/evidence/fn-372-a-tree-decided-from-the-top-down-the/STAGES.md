@@ -32,4 +32,14 @@ Stage 2 failing after its one correction round, or stage 3 failing, ends the rou
 
 ## Results
 
-None yet.
+**Stage 1, codex review, 16 Nov 2026** (`CODEX-REVIEW.md`, sixteen findings; the review backend is codex). The host has checked the working of the five below and accepts them. The design as written does not pass the paper check.
+
+1. **The crown never stops growing** (finding 4). With T2, T3 and T4 coupled as section 8a couples them, a limb's section follows A(y) = A(y−1) + K · A(y−1)^(2/3), so the crown radius rises in a straight line with age for ever and the leaf with its square. Nothing in the laws gives a mature crown. T3's "constant ring area on old trees" does not follow.
+2. **The host's crown check was wrong** (finding 5). It compared a limb's length with the crown's radius. With the oak's own angle of 0.5 rad the reach is 3.5 m at 80 against 7.1 to 8.0 measured, and 5.5 m at 300 against 15.7: 51 to 65% short, not "inside or near".
+3. **T3's ring is not the pipe model's** (finding 2). Rings of S/N give a sapwood that is the trailing mean of S over N years, not S. The balance is ring(y) = S(y) − S(y−1) + ring(y−N).
+4. **T4 uses a standing column's buckling length for a leaning limb** (finding 3). A limb bends under its own weight; a uniform horizontal beam held to a fixed relative droop gives the same 2/3 power, with a different constant that needs its own source.
+5. **Section 8a makes the tree a yearly recurrence** (finding 8), not a direct function of age. It is a few hundred numbers a year, but it is not what section 2 claims.
+
+Also accepted: the oak is undefined in year 1 (no limb exists to carry the leaf, finding 1); 3 limbs every second year at 0.4 m a year is 3.75 limbs a metre, not 1.5 (finding 10); the old-crown ring figures of section 4 are not reproducible (finding 6); the map from a shade score to a light fraction has no source (finding 7); section 6 omits about a dozen choices (finding 15). Findings 14 and 16 (zero-limb trees, palms, bamboo, multi-stem) are outside this probe's two levels and stand as limits of the design.
+
+Stage 2's script was started on the design before this review returned. Its numbers will show finding 1 in figures; they do not rescue the laws.

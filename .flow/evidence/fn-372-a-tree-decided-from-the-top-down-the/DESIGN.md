@@ -95,7 +95,7 @@ s_0 for both species; the map from T to c; N for spruce; the quarter in T4 for l
 
 A small program, outside the crates the candidate ships: traits in, the tree's and limbs' numbers per year out, years 1 to 300. A table per tree at 40, 80, 120, 200, 300 beside section 4's measured ranges. A film per tree of crude shapes: trunk by its section, limbs as tapered lines of their length and diameter, the envelope as a shell. An oak, a spruce, and one made-up tree (H_max 90 m, s_0 0.9, two limbs a metre at 1.9 rad, c 0.02, the oak's wood). The two exact checks of R4 as tests.
 
-## 8a. Readings pinned for the stage 2 script, 16 Nov 2026 14:40
+## 8a. Readings pinned for the stage 2 script, 16 Nov 2026, between 14:30 and 14:37
 
 Sections 4 and 5 left these open; the host fixes them here so the builder does not choose. Each is a reading of the laws above, not a new law, except where tagged.
 
