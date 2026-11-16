@@ -73,6 +73,7 @@ Checked by the host before any rule is designed and before any child is minted. 
 ## Replaced, kept here so they are not revived
 
 - 1 Nov 2026 "a is fine" (a coarse tree held to the full cycle's statistics): replaced by the 9 and 10 Nov rewrites; the cycle is not the reference.
+- The coarsened species and its per-species rows (fn-325, fn-326, fn-328; deleted in fn-367 on 14 Nov 2026), by hand, by search, or by automatic calibration: ruled out on 3 Nov ("This shouldn't be per species") and 9 Nov 2026 ("i don't think we want hand tuned rules. It's going against the engineering principles"); the 9 Nov log entry names automatic calibration as "the same per-species value by another means". fn-334 refuted deriving the rows from the tables; fn-335 found no local stand-in that carries between species. The host proposed it again on 16 Nov 2026 without reading this; the owner: "i don't think we want to restore that..", "we got rid of it for a reason", "but don't just start reusing it".
 - 3 Nov 2026 "we can lift the no neural net completely" and the scaffold-plus-network route: replaced on 9 Nov (base generator first) and 10 Nov (no network in the goal).
 - 1 Nov 2026 "Stop at 20" children: replaced on 11 Nov (no limit, plan section 4 item 8).
 - 13 Oct 2026 "Your budgets seem reasonable" (0.5 s warm budgets): replaced by fn-321's criteria and now by fn-351's aims.
