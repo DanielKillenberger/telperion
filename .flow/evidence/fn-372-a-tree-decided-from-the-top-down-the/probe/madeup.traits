@@ -1,0 +1,20 @@
+# Made-up tree, DESIGN.md s8: H_max 90 m, s_0 0.9, two limbs a metre at 1.9 rad, c 0.02, the oak's wood.
+# OPEN: every value DESIGN.md s8 does not name is taken from oak.traits.
+h_max = 90              # [estimate] DESIGN.md s8
+s0 = 0.9                # [estimate] DESIGN.md s8
+sigma = 4.348           # OPEN: oak's [trait]
+sigma_tall = 0.622      # OPEN: oak's [trait]
+sigma_from = 10         # OPEN: oak's
+sigma_to = 25           # OPEN: oak's
+rings_by_age = 0:16.0 100:20.4 200:25.9   # OPEN: oak's
+wood_e = 8.3e9          # DESIGN.md s8, the oak's wood
+wood_rho = 1060         # DESIGN.md s8, the oak's wood
+k = 0.5                 # [estimate] DESIGN.md s3, site value
+c = 0.02                # [estimate] DESIGN.md s8
+limbs_per_m = 2         # [estimate] DESIGN.md s8
+limb_angle = 1.9        # [estimate] DESIGN.md s8
+buckling_share = 0.25   # [estimate] DESIGN.md s4 T4 / s6
+fork_rate = 0           # OPEN: unused by the pinned laws
+dead_persistence = 5    # OPEN: oak's
+vigour_spread = 0       # DESIGN.md s8a.4
+weight_spread = 0       # DESIGN.md s8a.2

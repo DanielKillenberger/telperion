@@ -1,0 +1,11 @@
+# Measured ranges DESIGN.md s4 holds for the oak, by age: low:high (a point is low:low). Not traits.
+height_40 = 8.8:15.6     # Jüttner class III / I
+height_80 = 16.9:23.8
+height_120 = 21.8:28.1
+height_200 = 25.9:34.2
+trunk_40 = 28:40         # White, open, cm
+trunk_80 = 56:79
+trunk_300 = 156:192
+crown_80 = 7.1:8.0       # Pretzsch; Paine and Hann, at a 65 cm trunk
+crown_300 = 15.7:15.7    # Pretzsch at 170 cm
+lai = 2.5:7.7            # Karlik, open blue oaks

@@ -42,4 +42,10 @@ Stage 2 failing after its one correction round, or stage 3 failing, ends the rou
 
 Also accepted: the oak is undefined in year 1 (no limb exists to carry the leaf, finding 1); 3 limbs every second year at 0.4 m a year is 3.75 limbs a metre, not 1.5 (finding 10); the old-crown ring figures of section 4 are not reproducible (finding 6); the map from a shade score to a light fraction has no source (finding 7); section 6 omits about a dozen choices (finding 15). Findings 14 and 16 (zero-limb trees, palms, bamboo, multi-stem) are outside this probe's two levels and stand as limits of the design.
 
+**Stage 1, source check, 16 Nov 2026** (`SOURCE-CHECK.md`, a Fable reader). Most values are in their sources as written. T4's 0.79 and its quarter are both trunk figures, and the sentence quoted under Niklas and Spatz 2004 is not in that paper. T2's light law is a stand's law. The spruce's limbs are 12 to 17 a metre, not 6. E and green density for both woods and Colin and Houllier's coefficients were not confirmed at the source.
+
+**Stage 2, first round, 16 Nov 2026, 14:32 to 14:46** (`probe/RESULTS.md`, built by Opus to DESIGN.md with section 8a). P1 pass. P2: height pass for both species; oak trunk fail, 57 to 58% under its range at 40, 80 and 300; oak crown radius fail, 74% under at 80 and 80% at 300; spruce crown radius a miss of 1.8%. P4 pass on the listed directions, with the quarter times 1.3 giving +359% leaf at 120. P5 pass, but a limb "alone" needed the whole tree. No limb dies on any tree. P3 not run. The first design fails stage 2.
+
+**The correction round** is `DESIGN-2.md`: the loop between leaf, wood and reach is removed. If the corrected design fails P2 or P3, the stop rule applies.
+
 Stage 2's script was started on the design before this review returned. Its numbers will show finding 1 in figures; they do not rescue the laws.
