@@ -1,6 +1,6 @@
 # The small shoot replayed alone: plan and bars, 16 Nov 2026
 
-Host's plan (Fable), written 16 Nov 2026 at 20:50, before the probe exists. A measurement on a throwaway branch; nothing enters the candidate. It follows `GENERATOR-READ.md` section 6.
+Host's plan (Fable), written 16 Nov 2026 at about 20:48, before the probe exists. A measurement on a throwaway branch; nothing enters the candidate. It follows `GENERATOR-READ.md` section 6.
 
 ## The question
 
@@ -31,7 +31,7 @@ Host's plan (Fable), written 16 Nov 2026 at 20:50, before the probe exists. A me
 
 Oregon white oak at 40, seeds 1001 and 1; Norway spruce, silver birch, European beech and the ordinary tree at 40, seed 1.
 
-## Correction before any run, 16 Nov 2026 20:55: R1 and R3 were already measured on the oak
+## Correction before any run, 16 Nov 2026 20:49: R1 and R3 were already measured on the oak
 
 The host found `MEMBER-STEP-TIME.md` (14 Nov 2026, in `.worktrees/member`, branch `fn-351-member-step-time`, not in this checkout) after writing the bars above. It is this probe for the oak by kind (kinds 13 and 14, twig and short):
 
