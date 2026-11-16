@@ -48,4 +48,16 @@ Also accepted: the oak is undefined in year 1 (no limb exists to carry the leaf,
 
 **The correction round** is `DESIGN-2.md`: the loop between leaf, wood and reach is removed. If the corrected design fails P2 or P3, the stop rule applies.
 
+**Stage 1 on the correction, codex, 16 Nov 2026** (`CODEX-REVIEW-2.md`, nine findings). The host has checked the working of these and accepts them. The second design does not pass the paper check either.
+
+1. **No limb can die** (finding 3). With E2 a younger limb's reach is below an older one's at every finite age, by algebra. The crown base never rises. DESIGN-2's death rule is false under its own reach law.
+2. **E2 has no support as a law of limbs, and there is evidence against it** (finding 6). Measured shoot extension follows the light a branch gets (Niinemets and Lukjanova 2003, on spruce and Scots pine among others) and its place in the crown (Colin and Houllier), not its age alone.
+3. **The wood balance breaks when leaf falls or the ring count changes** (finding 1): it asks for negative rings. Constant sapwood gives rings that repeat every N years, not constant rings.
+4. **A limb's leaf is not computed alone** (finding 2). The rule needs every limb's sector and order to add up.
+5. **The host's hand arithmetic was 5 to 10% off again** (finding 4), and the trunk depends on choices the design did not pin.
+
+Removing the loop did bound the error (finding 8: leaf per ground and sapwood per leaf act on the trunk with a power of one half).
+
+**Host's reading, 16 Nov 2026 14:55.** Two designs by the host in one afternoon have each failed review within minutes. What survived both: the height curve, leaf as a measured amount per ground covered, and the pipe model as bookkeeping. What did not survive either time: any law of the host's for how a crown develops, that is how limbs extend, share the leaf and die. That is the part today's grower does from the bottom up, with light. The correction round is spent. By the stop rule the route as designed ends here; the decision is the owner's.
+
 Stage 2's script was started on the design before this review returned. Its numbers will show finding 1 in figures; they do not rescue the laws.
