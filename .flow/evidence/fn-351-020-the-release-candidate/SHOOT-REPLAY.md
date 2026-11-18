@@ -48,3 +48,28 @@ So the bars above are not run again as written. What is still unknown, and what 
 ## Results
 
 (Appended by the probe's builder.)
+
+Measured 16 Nov 2026, 20:57 to (in progress) Zurich time, by a dispatched Opus worker for the host. Partial: written as the runs finish.
+
+**Digest.** The probe branch's grower gives the oak at 40, seed 1001 the digest `8411091564324910132`, today's base's, with recording on and off.
+
+### Probe and commands
+
+- Branch `fn-351-shoot-replay` in `.worktrees/replay`, from `fn-351-member-step-time` (`08a085062`); probe commit `14bb5f81d`, local only. Behind the existing `member-step` feature, off by default.
+- What it adds: every apex-year of every axis is recorded at `advance` (both call sites and `carry_on`'s nested call), with its full digest, its lean digest, the nodes it laid and the light read at its axis base (`Axis::base`) from the same year's field (`grow/cycle.rs` `read_light`, the same `Field::at`; the reads move with their axes at compaction). Every axis made is tallied with a probe id renamed at compaction, as `fn-351-genread-probe`'s `genread.rs` does (rewritten slim in `grow/step/tally.rs`, not cherry-picked): its PA, its length (`Pencil::path_end() - Pencil::root`) when let go at compaction or at the settle, and whether it bore (a child of any origin, or a sleeper with it as parent; GENERATOR-COUNTS.md's "bore"). T is: length under 0.5 m (`light::CELL`) and bore nothing. A record is joined to its axis by the predicted probe id, else by the one axis with its lineage, PA and birth.
+- The replay (`grow/step/replay.rs`) is the existing line-for-line copy with its panics turned into "not replayable" with a reason, and three additions copied from `stop.rs`: an apex's end with its move draw failing (`move_on`, then `stop` as an age that ended), each stop's relay draw that makes none, and `relayed` where a relay share is drawn but no relay made. A relay made, a move made, or a sleeping bud's draw (any zone with nodes whose `node_wood` gives a sleeping share) is "not replayable". The lean replay (`grow_lean`) keeps the survival test and its draw, the abortion and its draw, the end of the age and the move draw, the unit's share and size, and each zone's `node_presences` and `laid`; it skips each node's place and bud draws, the order draw and sort, and every bud's presences.
+- Build: `TELPERION_HEAVY_RESERVE=8 telperion-heavy 8 --threads 4 -- cargo build --profile ci -p telperion-core --features member-step --example member_step`, binary copied to `raw/shoot-replay/member_step-bin`.
+- Runs: `.flow/evidence/fn-351-020-the-release-candidate/shoot-replay.sh <binary> <preset> 40 <seed>` on the probe branch: five processes a tree, each its own `telperion-heavy 8 --threads 1` admission, `RAYON_NUM_THREADS=1`, under `count.py`: `plain` (one grow and settle, nothing recorded), and `run F B L` with the timed passes (full copy over all replayable T records, full copy over barren kinds' T records, lean over barren kinds' T records) taken (1,1,1), (11,1,1), (1,11,1), (1,1,11). Each pass's cost is the difference from (1,1,1) over 10, divided by its records. The analysis (R5, R1, the lean check, R2) is printed by every `run` process and is the same in each.
+- Instructions are user-space instructions of the whole process from `count.py`. Seconds are from the one timed pass of the (1,1,1) process, context only.
+
+### Run check
+
+On every tree run so far: the records' nodes laid sum to the engine's `grown`; T's nodes laid summed over its records equal T's nodes laid read from the axes' pencils (`Pencil::laid`); and T's axes and nodes equal GENERATOR-COUNTS.md's SHORT less A3's "any of the three" (oak s1001: 124,057 axes, 675,237 nodes; birch: 84,364 axes and 602,433 nodes). Records joined by key are those the predicted probe id missed (axes made and carried on inside one `advance`); records joined to none had a lineage, PA and birth shared by two axes.
+
+| tree | digest (recorded) | records | axes made | joined by id | joined by key | joined to none | nodes laid, records | grown | T axes | T apex-years | T nodes, records | T nodes, pencils |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| oregon-white-oak 40 s1001 | 8411091564324910132 | 288,142 | 136,804 | 287,657 | 438 | 47 | 912,157 | 912,157 | 124,057 | 234,715 | 675,237 | 675,237 |
+| oregon-white-oak 40 s1 | 2109288929179543215 | 313,798 | 146,711 | 313,291 | 455 | 52 | 999,935 | 999,935 | 133,336 | 256,959 | 747,750 | 747,750 |
+| silver-birch 40 s1 | 924366766141354447 | 306,920 | 90,103 | 306,903 | 12 | 5 | 737,052 | 737,052 | 84,364 | 277,956 | 602,433 | 602,433 |
+
+(Further trees to follow.)
