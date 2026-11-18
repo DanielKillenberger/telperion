@@ -124,3 +124,7 @@
 ## 16 Nov 2026, leftover wait loops after the counts probe (recorded by the host)
 
 The counts probe's worker waited on its queued runs with loops built on `pgrep -f`, whose pattern also matched the loop's own command line, so the loops outlived the runs by about half an hour and sent three late notices. Cost: no compute to speak of, three needless wake-ups of the host. `telperion-heavy --help` also fails on this desk (`line 18: $1: unbound variable`), reported by the site-call worker; a local setup matter for the owner, not specced. What would remove the first: workers wait on the job's own exit (the queue's return), never on a process search.
+
+## 19 Nov 2026, 00:13, the flat shoot's instruction bar read through the tree's digest (flat-shoot worker)
+
+Doing: stage A's A/B of instructions, oak at 40, seed 1001, switch off against on. Hindrance: the `members` example ends by formatting every phytomer for `tree_digest`, and its float formatting and SipHash were 28% of the on run's samples; with the digest in, on/off read 0.469, without it 0.545. SHOOT-REPLAY's R4 base, the `plain` process at 15.285e9, appears to carry the same digest (the off run here is 15.405e9 with it and 7.000e9 without), so the design's projected 0.30 rests on a denominator about twice the growth and settle. Cost: about 10 minutes and one rebuild. What would remove it: a timed mode in every example that counts instructions (here `MEMBERS_TIMED`), and R4-style projections taken against it.
