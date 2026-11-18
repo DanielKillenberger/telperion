@@ -53,7 +53,7 @@ A member lives in a list on its bearer `Axis` (`members`), in the order made. It
 
 **At its base, both ways.** A member reads next year's light trilinearly at its base point, takes its height there, and deposits its year's leaf there in one deposit.
 
-- Read at the base: 0.05 to 0.39% of small barren shoots change fate on six trees, and nodes laid fall by 0.007 to 0.18% [measured: `SHOOT-REPLAY.md` R2, open loop, each shoot replayed alone against the individual tree's lattice].
+- Read at the base: 0.015 to 0.39% of small shoots that bore nothing change a recorded year's decision on six trees, and nodes laid fall by 0.007 to 0.18% [measured: `SHOOT-REPLAY.md` R2]. Each recorded year is replayed alone from its recorded state, so a changed death does not remove the later years, and this does not bound changed whole lives or leaf.
 - Deposited at the base: the light at living tips moves by 0.0073 on average on the oak, and by more than 0.05 on 9 of 314,077 reads [measured: `GENERATOR-COUNTS.md` C, every short axis's leaf at its base].
 - Both together, with the tree answering year after year: [unknown]. The twelve-seed bar of section 7 is the measurement.
 
@@ -80,7 +80,7 @@ Anything that changes what a shoot's life reads, which kinds are records, the or
 
 ### What the probe gave (`SHOOT-REPLAY.md`, 16 and 18 Nov)
 
-- A small barren shoot's life is a function of its key, kind, birth and yearly light, size and kept share: every one of 234,715 to 1,232,825 apex-years replays exactly on six trees [measured: R1].
+- Each recorded year's decision of a small shoot that bore nothing replays exactly from its recorded state, light, size and kept share: every one of 40,411 to 1,232,825 apex-years on six trees, one ordinary-tree record being out of the replay's reach [measured: R1]. This is an exact replay of recorded decisions, not a life reproduced with its balance, allotment and retirement; the build is that test.
 - The lean unit agrees with the full unit on every record [measured].
 - The lean unit costs 1,396 to 1,623 instructions an apex-year on five trees (141 ns on the oak) and 5,434 on the ordinary tree; the full unit 2,433 to 3,767 [measured: R3]. The host's estimate of a third of the full unit was wrong; it is 43 to 57%.
 - The barren kind that makes axes in number ends short and barren on every axis it makes: PA 14 on the oak, beech, birch and ordinary tree, PA 12 on the spruce [measured: R5]. So scope one's class is known at birth from the tables, and it is 74% of the oak's nodes laid, 81% of the spruce's, 82% of the birch's, 83% of the beech's and 39% of the ordinary tree's [measured: R4's share of nodes not T, taken from 1].
@@ -99,4 +99,19 @@ Anything that changes what a shoot's life reads, which kinds are records, the or
 
 ### What scope one cannot give, said before it is built
 
-By the probe's own arithmetic scope one projects to 0.19 to 0.28 of today's instructions on five trees and 0.65 on the ordinary tree [measured inputs, projection: R4]. The website needs about 0.08 to 0.14 on the oak and about 0.02 on the spruce [arithmetic: `RELEASE-CHECKS.md`]. Scope one is the foundation the rest stands on and a gain of three to five times by itself; it is not the bar.
+By the probe's own arithmetic scope one projects to 0.19 to 0.28 of today's instructions on five trees and 0.65 on the ordinary tree [measured inputs, projection: R4]. The website needs 0.059 to 0.112 on the oak and 0.020 to 0.023 on the spruce, seed against the same seed [arithmetic: `RELEASE-CHECKS.md`, checked by the review]. Scope one is the foundation the rest stands on and a gain of three to five times by itself; it is not the bar.
+
+## 8. Corrections after review, 18 Nov 2026 23:58
+
+Astra (`gpt-6-astra`, medium, read-only) reviewed sections 1 to 7 against the code; its text is `FLAT-SHOOT-REVIEW.md`. The host's rulings on its twelve findings follow. **Where this section and an earlier one differ, this section holds.**
+
+1. **The class is `count::carriable`, not the probe's `barren()`.** `carriable` also refuses a relay and a successor. The projections of section 7 subtract every small shoot that bore nothing, of any kind; on five trees the carriable kind holds 99.65 to 99.96% of those apex-years, on the ordinary tree 64%. The build counts the member-years and the nodes its members did not lay, and the expected 0.30 is read against that count. `reach_bound` takes a horizon: it is the kind's own lifetime from `lasting`, never the age asked for.
+2. **The record holds whatever `assign` and the build from its key read,** beyond section 3's list: the birth vigour apart from `base_scale`; each unit's `share`, `size` and `shade` as `presence::Unit` holds them; its slot and whorl; and, for a bud turned under shade, its pre-turn key and birth presence.
+3. **Retirement is the presence-weighted `Living`, not an end cycle and a delay.** A member gives its bearer the living its record's units give by the same sum an axis's give (`presence.rs`, `shed.rs` `fades`), every time the bearer's living is read: the retirement, the settle, an ancestor's retirement. It becomes a `Stand` when `faded` gives none. Section 3's "Open, retire" row is replaced by this.
+4. **The tree's height reads a member's chord tip,** as the base branch does (`grow.rs`, the member's contribution to the height), and the yearly heights are kept for the wood's replay. The balance's height stays at the base.
+5. **A member's lit presence always enters its bearer's totals and the split at its node.** Only its own size is skipped where `shade_size` is 0.
+6. **One seed, one tree, at any cores:** bearers in the working set's order; at a node the axis children first, then the members in list order; the whole-kind normaliser's blocks fixed as today, members counted into them in that same order; the list's order kept through removal and compaction; members built on a copy.
+7. **The settle without members built still carries their loads.** Each member gives its bearer's node its wood and foliage mass and first moment through sag's existing external load (`sag.rs`), so the scaffold sags as it does with the members built. A member's base and heading are kept on its bearer's node and frame, so the settled bearer places it.
+8. **The lean unit may be made cheaper where the result is the same:** the `(PA, zone, cycle)` cache indexed by table, and no sleeping vector copied or scanned for a carriable kind.
+9. **Section 5 is withdrawn as written.** The plan does not count a clustered short as a run of stations: it leaves clustered shoots out of bearing runs and adds their leaves as point descriptors at their tips; other runs count kept leaflets by a keyed retention that reads the segment's history (`foliage/plan.rs`). Stage B is redesigned after the host has read the plan in full, and it also owes: the member's blooms, one frame built over the records' bounds as well, and the plan's own rule for a lateral's limb system.
+10. Section 7's projection of 450 to 800 ms for the oak's site call is the host's estimate with no measured breakdown behind it, and stays labelled so.
