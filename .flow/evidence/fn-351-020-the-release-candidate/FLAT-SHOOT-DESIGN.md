@@ -1,0 +1,102 @@
+# The small shoot as a flat record, and a field that reads it: design for a throwaway build, 19 Nov 2026
+
+Host's design (Fable), written in the night of 18 to 19 Nov 2026. It is built on a throwaway branch only (owner, 18 Nov 2026 23:48: "1 yes. 2. sure", `RULINGS.md`). Nothing here enters the candidate before the owner has seen the result.
+
+It is a delta on two earlier records, which the builder reads first and in full:
+
+- `COUNTING-PROPOSAL.md` (14 Nov), the flat member as first designed. Its section 2 is the law pass by pass.
+- `COUNTED-MEMBERS.md` (14 Nov, in `.worktrees/member` and on this build's base branch), what building it in place taught: section 2's code facts and section 3's table.
+
+**Tags.** [measured] with its record. [code] read in source by the record named. [arithmetic] computed here. [estimate] the host's guess. [unknown]. A design rule carries no tag.
+
+## 1. Why this build, and what is new in it
+
+- The in-place member (14 Nov) kept each shoot's `Axis`, `Draws`, `Pencil` and working-set entry and gained 1.13 times. A short's unit-year costs about 4.4 µs today [arithmetic: 0.74 of 1.06 s over 168,795 short units, `COUNTED-MEMBERS.md` section 1] and its own decisions 0.36 µs [measured: `MEMBER-STEP-TIME.md`]. So nine tenths of a small shoot's cost is the machinery that carries it as an axis, and only a record with no axis removes it.
+- The flat record was estimated twice and never built (`ROUTES-LEDGER.md` row 24). What made it "days" was holding it to the individual tree's bits, which needs every member to stand in its bearer's sums in the order its axis would have had (`COUNTED-MEMBERS.md` section 2).
+- **This build does not ask for the individual tree's bits.** AGENTS.md, "Generator evolution": a measured gain may change seeded specimens. The tree is held by its statistics over twelve seeds, by one seed giving one tree, by a pause equalling a growth through, and by any number of cores giving one tree. That removes the ordering problem: a bearer's sums over its members are taken in the members' own order.
+- **New against the proposal:** the light is read at the shoot's base (section 3, if the probe's R2 allows), a kind that bears nothing draws only what its life reads (the "lean" unit, `SHOOT-REPLAY.md`), and the site's field reads the records and builds no twig (section 5).
+
+## 2. Which laterals are records
+
+Scope one, this build: a lateral whose kind is **barren and short**, both read from the species' tables at load and neither from a name.
+
+- **Barren:** no zone of the kind gives a bud that can live, no sleeping bud, no relay, no continuation and no move to another kind. This is `count::carriable` on the base branch [code: `COUNTED-MEMBERS.md` section 3], which already names the oak's and the beech's short.
+- **Short:** the kind's extent bound at base scale 1 is at most `light::CELL` (`Kept::reach_bound`, test-only on the base; the build may call it behind the probe feature).
+
+A bud drawn as such a kind that turns kind under shade is tested at its turned kind. Everything else is an axis as today. No promotion exists in scope one, since a barren kind can make nothing a record does not carry.
+
+Scope two, only after scope one meets its bars and only on the host's word: kinds whose every lateral is a scope-one kind (the oak's twig), carried as a record that holds records.
+
+## 3. The record and its year
+
+A member lives in a list on its bearer `Axis` (`members`), in the order made. It has no `Axis`, `Draws`, `Pencil`, phytomers or working-set entry, and no pass visits it except through its bearer.
+
+**It holds:** its lineage key; kind; birth cycle; the node of its bearer it stands on; its base point (the bearer's node tip when it was made) and base heading; `base_scale`, `running`, `kept`; the balance's memory; the year's light; for each unit grown its survive, persist and size, its node count and its leaf; the cycle its apex ended, if it has; its base section and sapwood. The builder packs it; the host asks for no byte count, only that nothing a year allocates.
+
+**Its year, in the grower's existing order of passes.** Each line names the existing function whose arithmetic is used. Nothing in `advance.rs`, `unit.rs` or `stop.rs` is written a second time for the product path: the member calls the same decision with a home that counts where an axis pushes (`COUNTED-MEMBERS.md` section 2, last item but one). The lean unit for a barren kind skips each node's place and bud draws, the order draw and sort, and each bud's presences, as `grow_lean` does on the replay branch; those are drawn only when the shoot is built.
+
+| Pass | A member |
+|---|---|
+| Balance | Its surplus and charge as an open lateral's today (`passes.rs`, `contract::shed::balance`), the height read at its base. Its bearer's sums add each living member's terms while the bearer is visited. `keep` and `shed` come down from the bearer as the walk gives them to a child. |
+| Allot | It stands in its bearer's split as a child at its node (`Working::split`, `allocation.rs`). Where `shade_size` is 0 its size is 1 and nothing is summed. |
+| Units | The lean unit: the survival draw against `shaded(viability, hazard, light)`, the abortion draw, the end of its age, the unit's share and size, each zone's node count and presences, the unit's leaf. |
+| Sketch | Nothing. No node is laid. |
+| Deposit | The year's leaf of all its living units, one deposit, at the point section 4 names. A kind whose leaf lasts past its year deposits each older unit's kept leaf with it, by the same retention the individual uses. |
+| Shade | Its light for next year, read trilinearly at the point section 4 names. |
+| Wood | It hands its leaf sum to its bearer's node, as a lateral does in `girth::lay`. Its own base `[T, S]` takes `ring` under its whole leaf. |
+| Open, retire | A bearer with a living member stays open. A member whose apex ended keeps its end cycle and leaves the list after its kind's shedding delay; its last living enters its bearer's fade as a `Stand`'s does. |
+| Compaction | It moves with its bearer. |
+
+**The settle.** For a request that asks only for the field (section 5) no member is built. For any other request every held member is built from its key into an ordinary axis before the settle, by the base branch's `Grower::build` adapted to the record. The second path is needed for the tree's statistics and for the look; its time is reported and is not this build's bar.
+
+## 4. Where a member reads and writes the light
+
+**At its base, both ways.** A member reads next year's light trilinearly at its base point, takes its height there, and deposits its year's leaf there in one deposit.
+
+- Read at the base: 0.05 to 0.39% of small barren shoots change fate on six trees, and nodes laid fall by 0.007 to 0.18% [measured: `SHOOT-REPLAY.md` R2, open loop, each shoot replayed alone against the individual tree's lattice].
+- Deposited at the base: the light at living tips moves by 0.0073 on average on the oak, and by more than 0.05 on 9 of 314,077 reads [measured: `GENERATOR-COUNTS.md` C, every short axis's leaf at its base].
+- Both together, with the tree answering year after year: [unknown]. The twelve-seed bar of section 7 is the measurement.
+
+The base heading is kept for the field's chord (section 5) and for building the shoot; the growth does not read it.
+
+## 5. The field reads the records
+
+Today the field is a read-out of the drawn tree: each solved node's wood sweep and each leaf-plan descriptor (a leaf-bearing segment with its station count, limb system and reach) written into the cells it meets [code: `pipeline/field.rs`, `field/splat.rs`, `foliage/plan.rs`, read by the host 18 Nov]. The grid is 36 cells a side over the tree's box, so a cell is the tree's largest extent over 34: about a light cell on a tree of 17 m.
+
+For a field-only request the drawn tree holds the axes only, and each living member reaches the field as one record:
+
+- **Wood:** one sweep from its base to its chord tip (base + heading x the length of its units), tapered from its base section's radius to its tip's.
+- **Leaves:** one descriptor on that chord whose station count is what the plan would count on the built shoot: `station_count` over its grown wood in whole micrometres, cut by the same retention, with the limb system of its bearer and the reach the plan gives its kind.
+
+So the field's leaves still sum to the plan's total for the tree as built, to within the stations a bent shoot and its chord seat in different cells. The conversion, the clothing and the plan run on the axes alone.
+
+**Not designed here:** a mesh or a view that leaves members unbuilt (Phase 6).
+
+## 6. What the builder may not decide
+
+Anything that changes what a shoot's life reads, which kinds are records, the order of the year's passes, or what the field counts. The builder stops and writes the question into its report.
+
+## 7. Bars, written before the build
+
+### What the probe gave (`SHOOT-REPLAY.md`, 16 and 18 Nov)
+
+- A small barren shoot's life is a function of its key, kind, birth and yearly light, size and kept share: every one of 234,715 to 1,232,825 apex-years replays exactly on six trees [measured: R1].
+- The lean unit agrees with the full unit on every record [measured].
+- The lean unit costs 1,396 to 1,623 instructions an apex-year on five trees (141 ns on the oak) and 5,434 on the ordinary tree; the full unit 2,433 to 3,767 [measured: R3]. The host's estimate of a third of the full unit was wrong; it is 43 to 57%.
+- The barren kind that makes axes in number ends short and barren on every axis it makes: PA 14 on the oak, beech, birch and ordinary tree, PA 12 on the spruce [measured: R5]. So scope one's class is known at birth from the tables, and it is 74% of the oak's nodes laid, 81% of the spruce's, 82% of the birch's, 83% of the beech's and 39% of the ordinary tree's [measured: R4's share of nodes not T, taken from 1].
+
+### Stage A, the grower. Oak at 40, seed 1001, one thread, the switch off against on, same binary
+
+- **Instructions of the growth and the settle, no member built** (`count.py`, the base branch's `members-ab.sh` adapted). Expected on/off 0.30: the shoots' share of nodes laid, 0.74, goes; their lean decisions come back at 234,715 x 1,408 = 0.33e9; their sums, deposit, light read and `ring` at 1,000 to 2,000 instructions a member-year add 0.2 to 0.5e9 [estimate, the weakest input]. **Pass at 0.36 or under. Kill over 0.50:** a build that removes the axis records and still keeps half the instructions has a cost the reading missed, and the builder stops and reports the profile.
+- **Seconds,** medians of five pairs, the six passes and the settle: reported, expected about 0.32 s against 1.06 s [arithmetic from the ratio].
+- **The tree, seeds 1001 to 1012, every member built at the settle:** the medians of height, spread, trunk diameter at 1.3 m, the year's leaf, living tips and kept phytomers each within 5% of the individual tree's. **Kill if any is over 10%.** Reported without a bar: the beech, the spruce and the birch at 40 on seeds 1001 to 1003.
+- **One seed, one tree:** the same request twice gives one digest; a pause at 20 grown on to 40 gives the tree grown at once; one core and four give one tree. With the switch off, `catalogue_identity` passes and the oak's digest is `8411091564324910132`.
+
+### Stage B, the field (dispatched after stage A meets its bars)
+
+- **The field from records against the field of the same tree with every member built,** oak at 40, seed 1001, 36 cells a side: the leaves summed over the grid within 1%; cells whose `foliage` flag differs at most 3% of the cells either field marks [estimate: a chord and a bent shoot under 0.5 m seat in the same or the next cell]; cells whose `wood` flag differs reported.
+- **The site's call in Wasm** (`scripts-probe/site-call.mjs` on `fn-351-sitecall-probe`), every preset, against today's and against 0.1.4's (`RELEASE-CHECKS.md`): reported. The host's projection for the oak, written before any run: the growth's part falls to about 0.3 of today's, the conversion, clothing and plan to the axes' share, the field to its records, so about 450 to 800 ms against today's 1,444 to 2,615 ms and 0.1.4's 147 to 202 ms [estimate]. **Scope one is therefore not expected to meet the website's bar on the oak.** What is left after it is the short axes that bear (the oak's twig, 22% of nodes laid) and the axes themselves (4%); scope two is aimed at the first.
+
+### What scope one cannot give, said before it is built
+
+By the probe's own arithmetic scope one projects to 0.19 to 0.28 of today's instructions on five trees and 0.65 on the ordinary tree [measured inputs, projection: R4]. The website needs about 0.08 to 0.14 on the oak and about 0.02 on the spruce [arithmetic: `RELEASE-CHECKS.md`]. Scope one is the foundation the rest stands on and a gain of three to five times by itself; it is not the bar.
