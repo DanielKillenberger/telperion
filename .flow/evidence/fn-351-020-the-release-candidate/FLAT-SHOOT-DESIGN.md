@@ -115,3 +115,24 @@ Astra (`gpt-6-astra`, medium, read-only) reviewed sections 1 to 7 against the co
 8. **The lean unit may be made cheaper where the result is the same:** the `(PA, zone, cycle)` cache indexed by table, and no sleeping vector copied or scanned for a carriable kind.
 9. **Section 5 is withdrawn as written.** The plan does not count a clustered short as a run of stations: it leaves clustered shoots out of bearing runs and adds their leaves as point descriptors at their tips; other runs count kept leaflets by a keyed retention that reads the segment's history (`foliage/plan.rs`). Stage B is redesigned after the host has read the plan in full, and it also owes: the member's blooms, one frame built over the records' bounds as well, and the plan's own rule for a lateral's limb system.
 10. Section 7's projection of 450 to 800 ms for the oak's site call is the host's estimate with no measured breakdown behind it, and stays labelled so.
+
+## 9. Stage B redesigned: the conversion draws a member straight, a node a unit, 19 Nov 2026
+
+Host read `foliage/plan.rs` from line 80 to its end on 18 Nov at 23:59 (not `cluster.rs`, `clumping.rs`, `organs.rs`, nor the conversion `pipeline/space.rs` past its head). What it shows [code]:
+
+- The plan is a model of its own over the drawn tree. A bearing run's stations follow its grown wood in whole micrometres; each station keeps its leaf by a keyed retention that reads its segment's `leafing` and the run's first node's key; a run keeps leaves at all by a keyed cauline draw; a clustered short shoot is left out of the runs and bears a point descriptor at its tip (`cluster::of`, `cluster::leaves`).
+- The field reads the drawn tree's nodes and the plan's descriptors and nothing else (`pipeline/field.rs`).
+
+So a second input to the field, as section 5 had it, would have to copy each of those rules for a record. **The design instead gives the conversion one new thing to draw and leaves the plan, the clothing and the field as they are:**
+
+- For a request that asks only for the field, the settle builds no member (section 8, item 7).
+- The conversion writes each held member into the drawn tree as a straight shoot with **one node a growth unit**: its first node on its bearer's settled node, each next node along its kept heading (turned by the bearer's settled frame) by that unit's laid length; each node's grown wood is its unit's, its radius the record's base section tapered to its tip, its key, kind, cluster mark, `leafing` and bloom row what the built shoot's nodes of that unit would carry.
+- The plan then counts its stations, its retention, its cauline draw or its cluster on those nodes by its own rules, and the field reads them as it reads any twig.
+
+**What this costs and loses.** The drawn tree gains a node a unit of each held member, not a node a phytomer: on the oak at 40 about a fifth to a quarter of the 225,298 phytomers its held shorts have today [estimate: 4 to 5 nodes a unit, `COUNTED-MEMBERS.md` section 1]. A member is straight where the built shoot wanders and sags, under half a metre long; in a 36-cell field that is the same cell or the next. Its stations are counted on unit lengths rounded to whole micrometres a unit, not a phytomer, so a count can differ by one where the rounding crosses a station.
+
+**It is one pipeline** (`docs/principles.md`): no stage is copied, the field has no second input, and a member that cannot be drawn fails in the conversion by name.
+
+**Bars for stage B** replace section 7's: on the oak at 40, seed 1001, the field from members drawn straight against the field of the same grower's tree with every member built, both read on one frame taken over both: leaves summed over the grid within 1%; cells whose `foliage` flag differs at most 3% of the cells either marks [estimate]; `wood` flags that differ reported. Then the site's call in Wasm on every preset, reported against today's and 0.1.4's.
+
+**Open, for the build to answer by reading, not by choosing:** whether `leafing`, the cluster mark and the bloom row are the same on every phytomer of one unit (if not, the builder reports which differ and stops that part).
