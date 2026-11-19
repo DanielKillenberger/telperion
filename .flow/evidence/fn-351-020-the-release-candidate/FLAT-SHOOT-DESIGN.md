@@ -136,3 +136,59 @@ So a second input to the field, as section 5 had it, would have to copy each of 
 **Bars for stage B** replace section 7's: on the oak at 40, seed 1001, the field from members drawn straight against the field of the same grower's tree with every member built, both read on one frame taken over both: leaves summed over the grid within 1%; cells whose `foliage` flag differs at most 3% of the cells either marks [estimate]; `wood` flags that differ reported. Then the site's call in Wasm on every preset, reported against today's and 0.1.4's.
 
 **Open, for the build to answer by reading, not by choosing:** whether `leafing`, the cluster mark and the bloom row are the same on every phytomer of one unit (if not, the builder reports which differ and stops that part).
+
+## 10. Scope two: a short axis that bears members is itself a record, 19 Nov 2026 01:15
+
+Host's design after stage A and B's results (`FLAT-SHOOT-RESULT.md`) and the cluster probe (`CLUSTER-LIGHT.md`). Throwaway branch only.
+
+### Why
+
+With scope one the oak at 40 takes 0.423 s. Its members' own year is 0.052 s for 233,905 member-years, 0.22 µs each. The remaining 0.37 s is carried by the axes left: about 56,000 apex-years, of which the twig (kind 13) grows 39,658 units and lives 42,333 years [measured: `COUNTED-MEMBERS.md` section 1]. An axis's year costs about 6.6 µs, thirty times a member's [arithmetic]. The twig bears only shorts (its zones' laterals are kind 14 alone [code: `oregon-white-oak.values`, ages/13/zones]).
+
+### The class
+
+A kind is a **bearing member kind** when, by the tables alone: its reach bound over its own lifetime is at most `light::CELL`; `lasting` bounds it; and every lateral kind its zones can make, after any turn under shade, is a scope-one member kind. Nothing deeper is nested: a bearing member's children are scope-one members only.
+
+A bearing member is **promoted** in the year it draws something a record does not carry: a relay, a continuation, a move to a kind that is not a bearing member kind, a sleeping bud. It is then built from its key into an ordinary axis as the built settle builds it, its children become members on that axis's list at their nodes, and it goes on as an axis. On the oak 1.3% of the twig's recorded years draw such a thing [measured: `CLUSTER-LIGHT.md` R1]. A promotion is the same tree by another carrier, so the tree changes by degree where a table opens a kind.
+
+### The record
+
+What a scope-one member holds, and:
+
+- for each unit, each laid node's length along the shoot, as the lean sizing gives it (a running sum is enough: the distance from the base to each node's tip);
+- its children: a list of scope-one members in the order made, each with the node it stands on.
+
+**A child's point** is its bearer's base plus its bearer's heading times the distance along to its node: a point on the chord. Each child reads its light and height and deposits its leaf there (section 4's rule at the child's own point; the cluster probe showed one shared point fails on the oak, 5.1 to 5.3% of decisions changed, while a shoot's own base holds at 0.39%). The bearing member itself reads its light and height at its chord tip, since its apex is what its survival decides, and deposits each unit's leaf at that unit's middle on the chord.
+
+### Its year
+
+As section 3's table and section 8's rulings, with these differences:
+
+| Pass | A bearing member |
+|---|---|
+| Units | The full unit, not the lean one: the place, bud and order draws are what make its children. A bud of a member kind pushes a child record. No phytomer is pushed and no pencil kept. |
+| Balance | It is an open lateral with children: its totals are its own terms and its children's surpluses, in list order; its own shed draw as today; each child inherits its shed or decides by its own draw with the bearing member's kept share, as a member does on an axis. |
+| Allot | Its lit presence and its children's enter its bearer's totals and split as one subtree. Inside it, its children split its vigour at their nodes by the same arithmetic (`share_flat`). |
+| Wood | Its children hand their leaf to it; it hands its own leaf and theirs to its bearer's node. Its base `[T, S]` takes `ring` under all of it. |
+| Height | Its chord tip and its children's chord tips. |
+| Retire | Its living is its own units' presence-weighted living and its children's, as a subtree's is. It becomes a `Stand` when `faded` gives none for that subtree. |
+| Settle, built | It is regrown from its key into an axis, then each child is built on it as a member is built on an axis. |
+| Settle, straight (field only) | It is drawn straight, a node a unit and the tip phytomer its own node (ruling of 01:12 on stage B); each child is drawn straight from its point on that line, turned by its own kept heading in its bearer's frame. Its load and its children's reach its bearer's node through `sag::Borne`. |
+
+### Determinism
+
+As section 8, item 6, one level down: at a bearer's node the axis children first, then members in list order; inside a bearing member its children in list order; a promotion is decided by keyed draws alone, so a pause and any number of cores promote the same members in the same year.
+
+### Bars, written before the build
+
+Oak at 40, seed 1001, one thread, same binary, growth and settle with no member built, against the switch off:
+
+- **Seconds, medians of five pairs. Expected about 0.19 s** against 0.849 s off and 0.423 s with scope one: the twig's 42,333 years leave the axes at 6.6 µs (0.28 s) and return as full units with their sums at about 1.0 µs (0.04 s) [estimate: the full replay's 10,701 instructions a year on short axes that bore, `CLUSTER-LIGHT.md`, doubled for the record's sums as stage A's member was against its replay]. **Pass at 0.24 s or under. Kill over 0.33 s:** scope two would then have removed under a third of what scope one left, and the builder stops, profiles the on run and reports.
+- **Instructions on/off:** reported, expected about 0.25.
+- **The tree,** seeds 1001 to 1012, every member built, the eight measures of stage B's table (the settled leaf and living included): each median within 5%, kill over 10%.
+- **One seed one tree,** a pause begun at 20 and extended to 40, one core against a checked four: one tree. Switch off: digest `8411091564324910132`, `catalogue_identity`.
+- **Reported without a bar:** promotions a year and their share of bearing members' years; the beech, the spruce and the birch at 40, seeds 1001 to 1003 (which of their kinds the class admits, the ratio, the medians); the site's call in Wasm on every preset as stage B measured it; the field of the oak drawn straight against built, with the twig-mark ruling in.
+
+### What scope two cannot give, said before it is built
+
+If it meets its expectation the oak's native growth and settle is about 0.19 s and the site's call about 300 ms [estimate: stage B's 598 ms less the growth's share], against 0.1.4's 147 to 202 ms. The spruce's shoot-bearing kinds reach past a cell by their tables, so the class as written admits little there and the spruce stays near 2.9 s against 134 ms. Scope two is the measured answer to how far records go on the oak; it is not expected to reach the website's bar on any tree but perhaps the birch.
