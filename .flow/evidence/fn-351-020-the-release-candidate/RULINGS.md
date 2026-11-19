@@ -70,6 +70,7 @@ Checked by the host before any rule is designed and before any child is minted. 
 - 3 Nov 2026, the oak at 200: "yea that's bad" [fn-321]
 - 10 Nov 2026, the oak at 300, today's and the probes: "i mean wtf is that ok at 300..?" (oak, his correction) [fn-321]
 - 19 Nov 2026, the oak at 300 on the candidate, seed 1007 in leaf (`oak-spread/sheet-300.jpg` in `.worktrees/cand`): "seems like the branches are too thin for how long they are. Like spaghetti. doesn't seem natural". The same morning, the direction: "ok now the main question is can we make way cooler trees, old enough to get really big with massive brancehs". [fn-351]
+- 19 Nov 2026, the oak at 300 with the load wood rule beside the candidate (`load-wood/sheet-300-bare.jpg`, `sheet-300-whole.jpg`): "looks barely different. it's better. slightly thicker but so muhch of this seems unnatural. no limb grows like that" [fn-351]
 - 15 Oct 2026: beech "But i think we can move that work to after release."; Telperion "But can accept for now" [fn-237]
 - 9 Nov 2026: "They look more organic, but some of them, like the oak, they still just don't look good enough." [fn-336]
 
