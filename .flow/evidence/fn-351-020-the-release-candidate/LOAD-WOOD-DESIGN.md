@@ -72,3 +72,27 @@ Branch `fn-351-load-wood` from `fn-351-candidate` (`3f06c3be6`), worktree `.work
 ## 7. What the builder may not decide
 
 The rule's form, the two values, what counts as load, and anything a pass other than the wood's reads. A question on any of these goes into the report and that part stops.
+
+## 8. Corrections after review, 19 Nov 2026 17:25
+
+Astra (`gpt-6-astra`, medium, read-only) reviewed sections 1 to 7 against the code; its text is `LOAD-WOOD-REVIEW.md`. The host's rulings. **Where this section and an earlier one differ, this section holds.**
+
+1. **The ring is solved against the phytomer's own new mass.** `M` at a phytomer's base includes its own wood at the section being laid. The builder solves `T_load` and `M(T)` together (a few fixed-point steps, to 0.1%), stores the result, and hands the stored, updated mass and moment to its bearer. The stress bar is read on the stored f32 values.
+2. **A retired subtree weighs nothing.** A `Stand` means its fade is zero for good: the wood is gone (`shed.rs`). Section 3's "a `Stand` keeps that load" is withdrawn.
+3. **A closed subtree's load** is taken where closure is found (`Working::open_from`), before retirement can clear its phytomers, kept per axis through compaction, each closed descendant counted once. It is given in full until the subtree is a `Stand`. If the retirement's own evaluation already yields the subtree's fade that year at no extra pass, the load is given at that fade instead; the builder reports which it built. Wood that rests on the ground is not relieved of its load here as sag relieves it; the builder counts the limbs it concerns at 300.
+4. **Load wood is not sapwood.** The leaf's ring is laid as today and enters `S`; what the load asks beyond it enters `T` only:
+
+   ```text
+   leaf_ring = max(0, need − kept)          S = kept + leaf_ring
+   load_ring = max(0, T_load − (T + leaf_ring))
+   T += leaf_ring + load_ring
+   ```
+
+   So the oak's sapwood rows still state the sapwood a unit of leaf holds, and a loaded limb does not go years without a leaf ring. Section 3's `S = kept + laid` is replaced by this.
+5. **The moment is the whole gravitational torque about the base,** `g × hypot` of the horizontal components, as section 3 has it. On a limb that runs out of its own plane part of that is torsion; taking it all as bending is the rule's stated simplification.
+6. **A relay's load enters its bearer where it is attached,** as sag places it (`geometry::attach`), not at the tip as the leaf pass places its leaf. An open axis with no phytomer passes its children's loads on.
+7. **Moments are summed in f64 about the phytomer's own base** (relative places), to keep the subtraction of large numbers out of it. `girth::lays` also answers for a species with a `density` row. A settle on a copy does not write the load cache; a pause equals a growth through; `Tree::upward`'s child order is kept.
+8. **Stage 0 reads more than counts.** Per limb of 5 cm and more: the stress in growth space (what the rule reads), the mass beyond the base, the horizontal distance of that mass's centre from the base, the base's inclination, and the taper. It also says how far growth-space places are from the settled tree's (the settled tree adds sag), on the ten longest limbs.
+9. **The expectation of 50 to 90 is withdrawn as unsupported.** The review shows a limb's path and reach do not fix its moment: one measured run has 50.6 m of path and 1.1 m of horizontal tip reach. Stage 0's stresses are the expectation. The bar of 100 at 300 stays as what the owner's eye asked for, not as a prediction, and "stop over 130" stays.
+10. **Reported, not bounded:** the largest ring a phytomer lays in one year as a share of its section; laterals thicker at their base than their bearer at that node (two limbs pulling opposite ways cancel on their bearer); the trunk's change at 1.3 m, since a trunk under a lopsided crown bends too; height, spread and tortuosity of the settled tree, since thicker wood sags less.
+11. **Not established, and said to the owner:** that 11.1 MPa, a mean over 40 species' primary branches read from an abstract, is the right target for every phytomer of a 300-year oak.
