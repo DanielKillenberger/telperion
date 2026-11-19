@@ -144,3 +144,11 @@ Doing: job 1 of FLAT-SHOOT-AGES.md, cutting the members' bookkeeping without cha
 ## 19 Nov 2026, 17:36, the shell guard refuses python heredocs and copies by variable (load-wood builder)
 
 Doing: the load-wood probe's file edits and the still probe's copy into the build's evidence. Hindrance: the command guard refused a `python3 - <<'EOF'` edit whose text held backticks ("command substitution could not be parsed"), a `git diff > <scratch file>`, and a `cp`/`sed` pair whose redirect target was built from a shell variable; each had to be redone with Edit or literal paths. Cost: about 5 minutes and four retries. What would remove it: a line in the builder's brief that heredoc edits holding backticks are refused, so edits go to Edit first.
+
+## 19 Nov 2026, 20:52, the limb-path runs' first start lost to a missing `/usr/bin/time` (limb-paths worker)
+
+Doing: the limb-path probe's five trees through the queue. Hindrance: the run script wrapped the test in `/usr/bin/time -v`, which this machine does not have; the loop's `ls` check failed before any tree started. The previous probe's `peak.py` lives only in the session scratchpad, so nothing in the repository says how peak memory is read. Cost: about 2 minutes. What would remove it: a committed `scripts/peak.py` (wall and peak resident memory of a child) that every probe's run script names.
+
+## 19 Nov 2026, 21:06, the unsagged oak draws four fewer nodes (limb-paths worker)
+
+Doing: sag's part of the limb paths, the oak at 300 (seed 1007) grown a second time with every `form.sag` at 0. Hindrance: the probe matched the two trees' nodes by index and asserted equal counts; the conversion's merge (`behind` and `inside` in `space.rs` `unfolded`) reads positions, so the unsagged tree drew 4,864,852 nodes against 4,864,856 and the run panicked after 12.5 minutes, the first growth's work lost. Cost: about 13 minutes of queue time and a rebuild; the probe now checks the grown structures equal and finds path nodes by identity. What would remove it: a line in the conversion's doc that its node set depends on the pose, so a probe compares structures, not node indices.
