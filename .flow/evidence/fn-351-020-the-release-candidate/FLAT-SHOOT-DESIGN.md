@@ -192,3 +192,13 @@ Oak at 40, seed 1001, one thread, same binary, growth and settle with no member 
 ### What scope two cannot give, said before it is built
 
 If it meets its expectation the oak's native growth and settle is about 0.19 s and the site's call about 300 ms [estimate: stage B's 598 ms less the growth's share], against 0.1.4's 147 to 202 ms. The spruce's shoot-bearing kinds reach past a cell by their tables, so the class as written admits little there and the spruce stays near 2.9 s against 134 ms. Scope two is the measured answer to how far records go on the oak; it is not expected to reach the website's bar on any tree but perhaps the birch.
+
+## 11. Scope two is not built as section 10 has it, 19 Nov 2026 01:25
+
+Astra reviewed section 10 (`FLAT-SHOOT-SCOPE2-REVIEW.md`, thirteen findings). The host's rulings:
+
+- **The expectation of 0.19 s is withdrawn.** It gave the twig all of the 0.37 s scope one left, and nothing measured splits that between the twig and the structural axes; the settle alone is 0.107 s of it. The kill bar's "a third" was also wrong arithmetic (0.33 s is 22% off 0.423 s). By items alone the twig holds 75% of the nodes the remaining axes lay and 65% of the phytomers they hold [arithmetic: `COUNTED-MEMBERS.md` section 1], and a structural axis costs several times a short-lived one a cycle [measured: fn-245, quoted in `COUNTING-PROPOSAL.md`]. **A measurement of the remaining cost by kind comes before any build.**
+- **Section 10's table is incomplete in eight places the review names,** each a coupling the record would get wrong: a promoted axis needs its rough layer, counters and chain root, not what the settle's build restores; a twig's wood cannot be replayed without each child's past leaf at its node; regrowing a twig with the full unit would bear its children again under a light of 1; an ended twig with living children must still walk the balance; the inner split needs the twig's own apex and apical control and the tree-wide normaliser; retirement needs the child-to-parent carry of `shed::fades`, not a sum; a failed unit's partial growth and relay; the ground and the height through a promotion.
+- **If it is built, the first build has no promotion:** only bearing kinds that by their tables have no successor, relay or sleeping bud, which the review reads the oak's kind 13 to be (to be confirmed from the loaded tables).
+
+Section 10 stays as the record of the idea. It is not a design a builder may build from.
