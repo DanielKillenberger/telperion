@@ -156,3 +156,7 @@ Doing: sag's part of the limb paths, the oak at 300 (seed 1007) grown a second t
 ## 19 Nov 2026, 22:43, the still probe is copied per probe with absolute paths into another worktree's crates (relay-chain worker)
 
 Doing: the relay-chain sheets, reusing load wood's still probe (`load-wood/stills/`). Hindrance: the probe crate is a copy outside the workspace whose `Cargo.toml` names `/home/daniel/Projects/telperion/.worktrees/loadwood/crates/...` by absolute path, with that checkout's `Cargo.lock`; my path rewrite missed the leading dot of `.worktrees`, so the build resolved against the loadwood crates and failed on a feature they lack. Cost: about 3 minutes and one failed queue build. What would remove it: one committed still probe in the repository (an example or a `scripts/` crate with relative paths) that each probe builds with its own features, instead of a fresh copy per experiment.
+
+## 22 Nov 2026, 15:43, E3 ran into the queue cap twice with no count of what it grew (old-limb worker)
+
+Doing: the old-limb E3 tree at 120. Hindrance: the probe only reports at the end, so the 10 GB kills (seeds 1001, 1007) and a 16 GB retry said nothing about why; a trace at 40, 60, 80 had to be grown after to see the PA 7 buds multiplying about sevenfold every 20 years. Cost: about 6 minutes of queue time and one extra batch. What would remove it: a probe that grows to the request in decades and prints the counts at each (as `RELAY_DECADES` settles), so a runaway shows its growth before the cap.
