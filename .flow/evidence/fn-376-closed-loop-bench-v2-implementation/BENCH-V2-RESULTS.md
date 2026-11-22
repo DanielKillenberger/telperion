@@ -1,145 +1,164 @@
 # Closed-Loop Growth-Unit Bench v2 Results, 22 Nov 2026
 
-Spec: `fn-376-closed-loop-bench-v2-implementation`. Implements `fn-375/BENCH-V2-DESIGN.md` inside `.worktrees/bench/bench` with zero edits to `crates/`, `src/`, `harness/`, root `Cargo.toml`, or PR #163. Every number in this report comes from committed binary `72ec5b27d` (model code `364f66860`, test fix `72ec5b27d`), executed single-threaded in `--release` mode inside `telperion-heavy 8 --threads 4` with verbatim logs saved in gitignored `raw/`.
+Spec: `fn-376-closed-loop-bench-v2-implementation`. Implements `fn-375/BENCH-V2-DESIGN.md` inside `.worktrees/bench/bench` with zero edits to `crates/`, `src/`, `harness/`, root `Cargo.toml`, or PR #163. Every numeric table in §4 and §5 comes from committed binary `612db620f`, executed single-threaded in `--release` mode inside `telperion-heavy 8 --threads 4` with verbatim logs saved in gitignored `raw/` (`unit-tests.txt`, `oak-12seed.txt`, `spruce-12seed.txt`, `perturb-12seed.txt`, `stills-v22-final.log`).
 
-## 1. Headline Verdict
+## 1. Headline Verdict and Honest Status
 
-The continuous closed-loop bench grows both a decurrent broad-crowned hardwood (Oregon white oak) and an excurrent conical conifer (Norway spruce) from one shared trait engine with zero species enums or branches, clearing every speed, memory, conservation, and stability bar across 12 seeds and 14 perturbation sweeps.
-
-- **Speed and memory.** Oak runs in `40.0 ms` median at age 40 (`<= 50 ms` bar) and `3,263.9 ms` at age 300 (`<= 5,000 ms` bar) with `15.2 MiB` peak RSS (`< 256 MiB` bar). Norway spruce runs in `3.2 ms` at age 20 and `26.9 ms` at age 40 with `6.4 MiB` peak RSS.
-- **Conservation and unit suite.** All 6 strengthened `R2` unit tests pass (`cargo test --release`, `3.42 s`, `raw/unit-tests.txt`), covering all three closed-form cantilever sag loads, opposing-moment mechanical solving, actual Pass 3 subdivision invariance (`< 1e-12`), flat cohort sidecar uniqueness plus deciduous aborted-branch survival, normal plus forced-deficit (`deficit_years > 0`) plus forced-insolvency carbon conservation, and monotonic smooth bark attenuation plus load-sapwood break-even surcharge. Maximum stock or flow conservation error across every 12-seed oak, spruce, and perturbation run is `4.1e-14` (`< 1e-6` bar).
-- **Spruce clears every bar on 12 seeds.** At age 40, Norway spruce reaches `15.3 m` height (`12 to 18 m`), `8.1 m` spread (`4 to 9 m`), `31.7 cm` DBH (`18 to 32 cm`), and `214.5 m^2` leaf area (`80 to 260 m^2`) at `4.2` LAI with `26.9 ms` runtime.
-- **Oak clears 13 of 15 numeric bars on 12 seeds, with 2 soft misses and 0 kills.** Oak reaches `13.7 m` height, `12.9 m` spread, and `38.8 cm` DBH at age 40; `25.1 m` spread (`1.005` spread ratio 300/120), `149.7 cm` DBH, `19.0%` exudation (`< 25%`), `15.3%` scarcity (`>= 10%`), `0.0%` solver leftover (`< 5%`), and `0 / 12` collapses at age 300. Two soft bars miss: age-300 height is `20.8 m` (`0.2 m` below `21.0 m`, above `17.0 m` kill) and age-300 limb slenderness is `51.1` (`6.1` above `45.0`, below `80.0` kill).
-- **All 7 perturbation levers stay stable (`0 / 12` collapses across 168 age-300 runs).** Height, DBH, and spread shifts remain strictly below `40%` on all 14 `x1.3` and `/1.3` cases. Active `gamma` exercise passes on spread (`2.19%` and `1.77%` vs `max(1.0%, 2 * 0.65%) = 1.30%`, with `15.3%` scarce years). One honest sensitivity limit stands out: `pa_step_mult` shifts age-300 leaf area by `+77.0% / -64.4%` because physiological-age increments compound across branching orders.
-- **Visual form on PR #163 camera frames.** Both species read clearly as their botanical habits on the committed bare and leafed comparison sheets (`sheet-oak-bare.jpg`, `sheet-oak-leafed.jpg`, `sheet-spruce-40.jpg`). Oak shows a clean lower bole breaking above `3.2 m` into gnarled, multi-forked decurrent scaffold boughs with no central telegraph pole. Spruce shows a straight excurrent spire with horizontal-to-gently-drooping dark-green needle whorls. Oak's age-300 crown remains airier than a dense open-grown oak (`LAI = 0.8`), which owner inspection can judge directly.
+1. **Verbatim Bench v2.0 failed on kill lines.** Committed verbatim `BENCH-V2-DESIGN.md` (`5c302ad26`, `raw/v2.0-trace.txt`) breached frozen kill lines on oak seed `1001`: age-40 DBH reached `65.2 cm` (`> 65 cm` kill), age-300 DBH reached `370.5 cm` (`> 290 cm` kill), segments grew to `146,040`, and runtime reached `23,348.0 ms`. On the same commit, Norway spruce seed `1001` ran in `25.2 ms` (`15.60 m` height, `8.37 m` spread, `30.7 cm` DBH, `179.7 m^2` leaf area).
+2. **Bench v2.2 (`612db620f`) is a calibrated fit, not an uncalibrated validation.** The frozen contract (`fn-373/BENCH-DESIGN.md:342`) designates DBH, spread, leaf area, and slenderness as uncalibrated validation tests. In moving from `5c302ad26` to `612db620f`, we tuned shared constants and species traits against those empirical oak and spruce targets, including an uneven cut to `p_max` (`0.58x` on oak `0.90 -> 0.52` and `0.76x` on spruce `0.45 -> 0.34`, without a new primary literature source for the uneven ratio). That `p_max` cut is what produces the scarcity and exudation numbers below.
+3. **Disposition status under the frozen protocol requires an owner decision.** Under `fn-373/BENCH-DESIGN.md` §6 (max 1 iteration per stage; any remaining pass miss converts to KILL), v2.2 is the second revision (`18bd1290a` was revision 1, `364f66860` / `612db620f` is revision 2) and still misses two frozen oak height pass bars: `20.2 m` at age 200 and `20.8 m` at age 300 against `21.0 to 36.0 m` (both clear the `18 m` kill floor, and the `0.2 m` age-300 shortfall sits inside the `4.25%` null-salt height noise). All other frozen oak and spruce bars pass, including age-300 big-limb slenderness (`51.1` against frozen `20 to 60`). Whether the owner's 22 Nov 2026 ruling ("i don't need a timebox imo you can just continue pushing") suspends the frozen 1-iteration kill rule is an explicit owner decision alongside visual approval of the three comparison sheets.
+4. **Remaining scientific limits.**
+   - **Mature `gamma` exercise is not demonstrated.** All `44` to `46` median scarce oak years occur during juvenile and mid-growth (`1..40 = 27.5`, `41..120 = 16.5`, `121..200 = 0.0`, `201..300 = 0.0` in `raw/oak-12seed.txt`). Under `gamma / 1.3` and `gamma * 1.3`, median spread shifts in the same positive direction both ways (`+2.19%` and `+1.77%`), while paired signed shifts stay small (`+0.56%` and `-0.04%` on spread; `-0.06%` and `-1.04%` on height).
+   - **Oak crown LAI sits 2x to 3x below literature.** Measured oak LAI is `1.3` at age 40 and `0.8` at age 300 against `2.5 to 7.7` in `fn-373/BENCH-SOURCES.md` §5.
+   - **High leaf-area sensitivity to `pa_step_branch`.** Under `1.3x` perturbation on `pa_step_mult`, oak DBH shifts `34.31% / -35.12%` (near the `40%` bar, which `fn-375/BENCH-V2-DESIGN.md:317` flags for owner confirmation) and leaf area shifts `+77.03% / -64.39%`.
 
 ---
 
-## 2. Explicit Delta Log vs `fn-375/BENCH-V2-DESIGN.md`
+## 2. Complete Delta Log vs `fn-375/BENCH-V2-DESIGN.md`
 
-Every run was committed before measuring. No silent deviations exist. Three commits evolved the bench from verbatim `BENCH-V2-DESIGN.md` (`5c302ad26`) to the final measured binary (`72ec5b27d`):
+During v2.2 visual iteration, intermediate un-committed exploratory renders (`raw/v22-*.jpg`, `raw/v23-*.jpg`) were inspected before locking and committing the final model (`364f66860`, test/camera/telemetry commit `612db620f`). Every code, constant, trait, and adapter difference between `fn-375/BENCH-V2-DESIGN.md` and committed `612db620f` is listed below.
 
-1. **Bench v2.0 (`5c302ad26`, verbatim `BENCH-V2-DESIGN.md`, `raw/v2.0-trace.txt`).** Spruce age 40 cleared every bar on the first run (`26.3 ms`, `15.60 m` height, `8.37 m` spread, `30.7 cm` DBH, `179.7 m^2` leaf). Oak age 300 exploded to `146,040` segments, `23.2 s`, `370.5 cm` DBH, and `9.59` LAI because per-segment `r_wake` combined with `pa_epi` ignoring host `s.pa` created an outer-twig epicormic cascade, while `spray_pack = 3.2` with `l_f = 0.08` over-packed oak foliage.
-2. **Bench v2.1 (`18bd1290a`).** Converted `p_wake` to per-metre `r_wake * s.length`, enforced Barthélémy & Caraglio peripheral pauperization (`pa_epi >= s.pa`), and reduced `spray_pack` from `3.2` to `1.8`. Oak 300 dropped from `23.2 s` to `4.58 s`, `37,368` segments, `26.40 m` height, `20.71 m` spread, and `203.7 cm` DBH. Visual inspection of the v2.1 stills (`raw/v21-*.jpg`) and trace exposed four defects: (a) oak retained `45.5%` exudation and `0.0%` scarcity (`gamma` dormant) because `p_max = 0.90` assumed 12 h/day x 175 d of nonstop saturating midday sun; (b) keeping `order = 0` on dominant sympodial relays turned oak into an excurrent vertical pole with narrow upright broom branches; (c) epicormic `up_perp` degenerated to `side = [1, 0, 0]` on vertical trunks; (d) `adapter.rs` hardcoded `leaf_elem_area = 0.0045`, making `18 mm x 1.5 mm` spruce needles invisible.
-3. **Bench v2.2 (`364f66860` + forced-deficit unit-test height ramp `72ec5b27d`).** Applied the continuous fixes documented in the table below.
-
-| Category | Item | `BENCH-V2-DESIGN.md` (v2.0) | Final Bench v2.2 (`72ec5b27d`) | Commit | Measured Reason |
+| Category | Item | `fn-375/BENCH-V2-DESIGN.md` | Committed `612db620f` | Commit | Reason |
 |---|---|---|---|---|---|
-| Equation | Epicormic wake probability `p_wake` | `r_wake * delta_loss * f_L * g` | `r_wake * length * delta_loss^2 * f_L * g` | `18bd1290a`, `364f66860` | Subdivision invariance per metre of stem; quadratic `delta_loss` stops 1% needle-age fluctuations on young conifer trunks from waking basal sprouts. |
-| Equation | Epicormic physiological age `pa_epi` | `clamp(pa_step_eff, floor, cap)` | `max(s.pa, clamp(pa_step_eff, floor, cap))` | `18bd1290a` | Peripheral pauperization prevents outer-twig epicormic cascade (`146,040 -> 15,132` segs). |
-| Equation | Epicormic launch direction | `up_perp` fallback to `side` | Seeded random azimuth `phi_epi` tilted by `insertion_rad`, blended `0.35` toward `+Z` | `364f66860` | Eliminates deterministic `[1, 0, 0]` launch bug on vertical trunks. |
-| Equation | Sympodial relay dominant fork `order` | Kept `s.order` (`0`) | Increments `s.order.saturating_add(1)` on both forks (`pa` still uses `pa_step_yr`) | `364f66860` | True decurrent crown break when `sympodial_abort > 0`; dormant on monopodial spruce (`sympodial_abort = 0`). |
-| Equation | `order == 0` tropism relaxation | `tau = tropism` | `tau = tropism * max(0.15, 1 - (1 - lam_c) * pa)` | `364f66860` | Keeps spruce spire upright (`98%` at 40) while letting high-PA decurrent tops round off. |
-| Solver | Bisection early-stop | Exhausts all 12 probes | Early-stops once `(c_avail - best_cost) <= 0.005 * c_avail` | `364f66860` | Cuts scarce-year `SolveSections` probes ~2x while holding `solver_leftover_share <= 0.2%` (`< 5%` bar). |
-| Stills | `adapter.rs` foliage sizing | Hardcoded `0.0045 m^2`, scale `1.35` | Element triangle-mesh area divided by `1 + (pi - 1) * section_roundness`, `320k` instance cap, area-preserving scale | `364f66860` | Renders both `10 cm` oak blades and `18 mm x 1.5 mm` spruce needles from geometry with zero species branches. |
-| Constant | `beta_hyd` | `0.75` | `1.05` | `364f66860` | Paired with diurnal-integrated `p_max` so hydraulic conductance aligns directly with `H_0`. |
-| Constant | `relay_pa_frac` / `dom` / `sis` | `0.25 / 0.35 / 0.75` | `0.42 / 0.42 / 0.78` | `364f66860` | Balances `2 * R_limb` spread against `1 * H` height in decurrent forks. |
-| Constant | `abort_min_h` | `2.0 m` | `3.2 m` | `364f66860` | Preserves a clear oak lower bole before crown break. |
-| Constant | `epicormic_up_blend` / `spray_pack` / `theta_relax_frac` | `0.70 / 3.2 / 0.50` | `0.35 / 2.6 / 1.05` | `18bd1290a`, `364f66860` | Natural `~45 deg` epicormic launch; balanced foliar packing; arching oak dome relaxation. |
-| Oak trait | `p_max` | `0.90` | `0.52` | `364f66860` | Temperate diurnal + cloud + seasonal integration (`~0.58x` peak noon rate); activates carbon scarcity (`15.3%`) and self-pruning. |
-| Oak trait | `shoot_max_m` / `branch_readiness` / `pa_step_branch` / `pa_aging_rate` | `0.34 / 1.4 / 0.28 / 0.008` | `0.40 / 1.25 / 0.36 / 0.0052` | `364f66860` | Keeps mature height near `21 m` and spread plateau at `25.1 m` under lower `p_max` and decurrent forking. |
-| Oak trait | `insertion_rad` / `lateral_angle_target` / `tropism` / `phototropism` / `wander` / `sympodial_abort` | `0.85 / 0.45 / 0.25 / 0.22 / 0.28 / 0.08` | `0.88 / 0.86 / 0.58 / 0.14 / 0.48 / 0.12` | `364f66860` | Wide ascending vase-to-dome scaffold limbs (`+45 deg` young relaxing to horizontal rim) with gnarled oak crooks. |
-| Spruce trait | `p_max` / `branch_readiness` / `pa_step_branch` | `0.45 / 6.0 / 0.32` | `0.34 / 5.5 / 0.28` | `364f66860` | Diurnal seasonal `p_max` with 4-branch conifer whorls and secondary shoots. |
-| Spruce trait | `insertion_rad` / `lateral_angle_target` / `tropism` / `phototropism` / `bud_stock_per_m` | `1.15 / -0.05 / 0.45 / 0.12 / 10.0` | `1.25 / -0.08 / 0.85 / 0.08 / 4.0` | `364f66860` | Crisp excurrent spire, gently drooping tiers, sparse conifer epicormic bud bank. |
+| Equation | Epicormic wake probability `p_wake` | `r_wake * delta_loss * f_L * g` | `r_wake * length * delta_loss^2 * f_L * g` | `18bd1290a`, `364f66860` | Per-metre subdivision scaling and quadratic `delta_loss` suppression of minor juvenile conifer needle-turnover wakes. |
+| Equation | Epicormic gate | `dormant_buds >= 1.0 && p_mid > c_be_mid` | Adds `&& s.peak_distal_leaf > 0.0` (`sinks.rs:157`) | `5c302ad26` | Prevents epicormic release on never-leafed segments. |
+| Equation | Epicormic `pa_epi` | `clamp(pa_step_eff, floor, cap)` | `max(s.pa, clamp(pa_step_eff, floor, cap)).min(1.0)` | `18bd1290a` | Barthélémy & Caraglio peripheral pauperization stops outer-twig epicormic cascade seen in `5c302ad26` (`146,040` segs). |
+| Equation | Epicormic launch direction | `up_perp` fallback to `side` | Seeded random azimuth `phi_epi` tilted by `insertion_rad`, blended `0.35` toward `+Z` | `364f66860` | Removes deterministic `[1, 0, 0]` launch on vertical trunks. |
+| Equation | Sympodial relay dominant fork `order` | Kept `s.order` | Increments `s.order.saturating_add(1)` on both forks (`pa` still uses `pa_step_yr`) | `364f66860` | Produces decurrent crown break when `sympodial_abort > 0`; dormant on spruce (`sympodial_abort = 0`). |
+| Equation | `order == 0` tropism relaxation | `tau = tropism` | `tau = tropism * (1 - (1 - lam_c) * pa).max(0.15)` | `364f66860` | Relaxes vertical tropism with `pa` on un-relayed `order == 0` stems (note: on oak, both forks become `order = 1` after first relay). |
+| Equation | Bearer `u_cap` salt | `hash(seg.key, TAG_CAP)` | `key_mix(seg_key, TAG_CAP, mc.fine_slot_salt, 0)` (`traits.rs:366`) | `5c302ad26` | Present from initial v2.0 commit; `fine_slot_salt` re-draws capacity rounding in null-salt baseline. |
+| Solver | Bisection stop guards | Exhausts `solver_max_probes = 12` | Adds bracket-width stop `(s_hi - s_lo) > 1e-5 * s_hi.max(1.0)`, `s1` window `1e-6..1-1e-6`, and `(c_avail - best_cost) > 0.005 * c_avail` (`solver.rs:131,148,158`) | `5c302ad26`, `364f66860` | Stops bisection once leftover drops to `<= 0.5%` (`solver_leftover_share <= 0.2%` across all runs). |
+| Stills | `adapter.rs` foliage sizing | Hardcoded `0.0045 m^2`, scale `1.35` | Triangle-mesh area / `(1 + (pi - 1) * section_roundness)`, `320k` instance cap, `cluster_scale = (1.30 * sqrt(effective_area / elem_area)).clamp(1.25, 4.0)`, `.max(1)` cohort floor, `rad_reach = l_f * (0.60 + 3.2 * u)` (`adapter.rs:203-252`) | `364f66860` | Renders both `10 cm` oak blades and `18 mm x 1.5 mm` spruce needles without species branches; note `1.30` linear multiplier (`>= 1.25` clamp) draws at least `1.56x` modelled leaf area for display clarity. |
+| Stills | Age-40 camera frame | PR #163 `14 m` (`fn-351/LOAD-WOOD-RESULT.md:114`) | Restored to `(8.0, 14.0)` (`adapter.rs:368`; earlier `364f66860` used `18.0`) | `612db620f` | Matches PR #163 exact framing on all four ages (`40, 120, 200, 300`). |
+| Constant | `beta_hyd` | `0.75` | `1.05` | `364f66860` | Paired with lower `p_max` so mature oak reaches `~21 m`. |
+| Constant | `relay_pa_frac` / `dom` / `sis` | `0.25 / 0.35 / 0.75` | `0.42 / 0.42 / 0.78` | `364f66860` | Balances decurrent limb reach against crown height. |
+| Constant | `abort_min_h` | `2.0 m` | `3.2 m` | `364f66860` | Clear oak lower bole before crown break. |
+| Constant | `epicormic_up_blend` / `spray_pack` / `theta_relax_frac` | `0.70 / 3.2 / 0.50` | `0.35 / 2.6 / 1.05` | `18bd1290a`, `364f66860` | Wider epicormic launch; calibrated foliar packing; lateral dome relaxation. |
+| Oak trait | `p_max` | `0.90` | `0.52` | `364f66860` | Calibrated downward (`0.58x`, unsourced) to introduce carbon scarcity and keep age-40 DBH below `50 cm`. |
+| Oak trait | `shoot_max_m` / `branch_readiness` / `pa_step_branch` / `pa_aging_rate` | `0.34 / 1.4 / 0.28 / 0.008` | `0.40 / 1.25 / 0.36 / 0.0052` | `364f66860` | Calibrated to oak height, DBH, spread plateau, and `< 5 s` age-300 runtime. |
+| Oak trait | `insertion_rad` / `lateral_angle_target` / `tropism` / `phototropism` / `wander` / `sympodial_abort` | `0.85 / 0.45 / 0.25 / 0.22 / 0.28 / 0.08` | `0.88 / 0.86 / 0.58 / 0.14 / 0.48 / 0.12` | `364f66860` | Ascending decurrent scaffold limbs arching outward with oak sinuosity. |
+| Spruce trait | `p_max` / `branch_readiness` / `pa_step_branch` | `0.45 / 6.0 / 0.32` | `0.34 / 5.5 / 0.28` | `364f66860` | Calibrated downward (`0.76x` on `p_max`, unsourced) with denser conifer whorls. |
+| Spruce trait | `insertion_rad` / `lateral_angle_target` / `tropism` / `phototropism` / `bud_stock_per_m` | `1.15 / -0.05 / 0.45 / 0.12 / 10.0` | `1.25 / -0.08 / 0.85 / 0.08 / 4.0` | `364f66860` | Straight excurrent spire, gently drooping tiers, sparse epicormic bud bank. |
 
 ---
 
 ## 3. Code Architecture and `R1` / `R2` Verification
 
-Every source file under `bench/src/` stays strictly under `400` lines (`4,545` lines total across 16 modules, zero compiler warnings, zero edits outside `bench/` and `.flow/`):
+Every source file under `bench/src/` stays strictly under `400` lines (`4,549` lines across 16 modules, zero compiler warnings, zero edits outside `bench/` and `.flow/`):
 
-- `adapter.rs` (399), `grow.rs` (389), `tests.rs` (386), `traits.rs` (377), `propose.rs` (364), `metrics.rs` (309), `main.rs` (296), `pass2.rs` (268), `light.rs` (250), `mechanics.rs` (247), `solver.rs` (243), `sag.rs` (239), `arena.rs` (236), `sinks.rs` (208), `deficit.rs` (171), `rng.rs` (163).
-- `Segment` is `128` bytes (`[f32; 3]` spatial vectors, `f64` stock and accounting fields) paired with flat `Vec<Cohort>`.
-- `cargo test --release` passes `6 / 6` unit tests in `3.42 s` (`raw/unit-tests.txt`).
+- `adapter.rs` (396), `grow.rs` (389), `traits.rs` (377), `tests.rs` (368), `propose.rs` (364), `main.rs` (321), `metrics.rs` (309), `pass2.rs` (268), `light.rs` (250), `mechanics.rs` (247), `solver.rs` (243), `sag.rs` (239), `arena.rs` (236), `sinks.rs` (208), `deficit.rs` (171), `rng.rs` (163).
+- `std::mem::size_of::<Segment>() == 128` is asserted in `tests.rs` (`[f32; 3]` spatial vectors, `f64` accounting fields), paired with flat `Vec<Cohort>`.
+- `cargo test --release` passes `6 / 6` unit tests in `4.41 s` (`raw/unit-tests.txt`):
+  1. `cantilever_sag_matches_closed_form_all_three_loads` (tip force, uniform self-weight, pure tip moment within `1%`, plus 20-step `settle_fall` monotonicity and vertical limit).
+  2. `safeguarded_mechanical_solver_handles_opposing_moments`.
+  3. `non_compounding_sink_weights_are_subdivision_invariant` (`< 1e-12` on 1x vs 2x stem graphs).
+  4. `flat_cohort_sidecar_and_deciduous_aborted_branch_survival` (flat sidecar uniqueness across 25-yr `grow`, plus controlled off-main-stem deciduous branch with `terminal_alive == false` and zero living apex in subtree surviving 6 sunlit years and shedding cleanly after 2 bare years in deep shade).
+  5. `carbon_conservation_normal_deficit_and_insolvency` (`< 1e-6` on oak 40, oak 300, forced deficit asserting `deficit_years > 0`, and forced insolvency asserting `!alive`).
+  6. `smooth_bark_attenuation_and_actual_sapwood_breakeven` (200-step `1 mm` monotonic `N_cap(d)` decline with step `<= 1`, plus two 2-segment arenas run through `run_pass2a_summer` verifying higher `path_sap_mid` and `c_be_mid` under `3x` loaded sapwood).
 
 ---
 
 ## 4. 12-Seed Oregon White Oak and Norway Spruce Measurements (`R3`)
 
-Executed from committed binary `72ec5b27d` (`raw/oak-12seed.txt`, `raw/spruce-12seed.txt`, seeds `1001..=1012`):
+Executed from committed binary `612db620f` (`raw/oak-12seed.txt`, `raw/spruce-12seed.txt`, seeds `1001..=1012`):
 
 | Case | Age | Tot ms | Lgt ms | Arn ms | Sag ms | Solves | Segs | H (m) | Sprd (m) | DBH (cm) | Leaf (m^2) | LAI | Limbs | Slend | P/H | Exud% | Scarce% | Left% | Mech% | Sag dM p50/p90 | MaxMPa | MaxEps |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| oak-12seed | 40 | 40.0 | 19.3 | 22.2 | 0.4 | 346 | 2,325 | 13.7 | 12.9 | 38.8 | 160.0 | 1.3 | 3.0 | 61.0 | 1.10 | 0.1% | 68.8% | 0.2% | 0.0% | 2.4%/4.9% | 10.7 | 6.1e-15 |
-| oak-12seed | 120 | 759.0 | 533.2 | 231.5 | 2.0 | 673 | 10,878 | 17.9 | 25.0 | 95.9 | 407.7 | 0.9 | 27.0 | 75.3 | 1.13 | 11.8% | 38.3% | 0.0% | 0.1% | 2.1%/6.1% | 13.7 | 2.0e-14 |
-| oak-12seed | 200 | 1,766.6 | 1,292.6 | 512.0 | 2.6 | 884 | 13,830 | 20.2 | 24.9 | 126.7 | 445.3 | 0.9 | 30.0 | 58.8 | 1.14 | 15.9% | 23.0% | 0.0% | 0.0% | 1.6%/5.0% | 14.0 | 2.2e-14 |
-| oak-12seed | 300 | 3,263.9 | 2,387.7 | 889.1 | 2.9 | 1,129 | 15,132 | 20.8 | 25.1 | 149.7 | 416.3 | 0.8 | 32.5 | 51.1 | 1.17 | 19.0% | 15.3% | 0.0% | 0.0% | 1.3%/4.0% | 13.6 | 2.6e-14 |
-| spruce-12seed | 20 | 3.2 | 0.5 | 2.7 | 0.1 | 223 | 442 | 7.7 | 2.9 | 12.3 | 41.8 | 6.1 | 0.0 | 0.0 | 1.00 | 0.0% | 100.0% | 0.2% | 0.0% | 3.3%/4.7% | 4.9 | 2.6e-15 |
-| spruce-12seed | 40 | 26.9 | 10.5 | 16.0 | 0.7 | 291 | 3,818 | 15.3 | 8.1 | 31.7 | 214.5 | 4.2 | 0.0 | 0.0 | 1.00 | 6.1% | 57.5% | 0.0% | 0.1% | 1.2%/1.8% | 9.2 | 5.2e-15 |
+| oak-12seed | 40 | 46.7 | 22.5 | 26.0 | 0.5 | 346 | 2,325 | 13.7 | 12.9 | 38.8 | 160.0 | 1.3 | 3.0 | 61.0 | 1.10 | 0.1% | 68.8% | 0.2% | 0.0% | 2.4%/4.9% | 10.7 | 6.1e-15 |
+| oak-12seed | 120 | 933.7 | 653.5 | 292.1 | 2.5 | 673 | 10,878 | 17.9 | 25.0 | 95.9 | 407.7 | 0.9 | 27.0 | 75.3 | 1.13 | 11.8% | 38.3% | 0.0% | 0.1% | 2.1%/6.1% | 13.7 | 2.0e-14 |
+| oak-12seed | 200 | 2,203.7 | 1,597.9 | 640.1 | 3.2 | 884 | 13,830 | 20.2 | 24.9 | 126.7 | 445.3 | 0.9 | 30.0 | 58.8 | 1.14 | 15.9% | 23.0% | 0.0% | 0.0% | 1.6%/5.0% | 14.0 | 2.2e-14 |
+| oak-12seed | 300 | 4,008.1 | 2,898.4 | 1,149.4 | 3.4 | 1,129 | 15,132 | 20.8 | 25.1 | 149.7 | 416.3 | 0.8 | 32.5 | 51.1 | 1.17 | 19.0% | 15.3% | 0.0% | 0.0% | 1.3%/4.0% | 13.6 | 2.6e-14 |
+| spruce-12seed | 20 | 3.6 | 0.5 | 3.0 | 0.1 | 223 | 442 | 7.7 | 2.9 | 12.3 | 41.8 | 6.1 | 0.0 | 0.0 | 1.00 | 0.0% | 100.0% | 0.2% | 0.0% | 3.3%/4.7% | 4.9 | 2.6e-15 |
+| spruce-12seed | 40 | 31.4 | 11.7 | 18.9 | 0.8 | 291 | 3,818 | 15.3 | 8.1 | 31.7 | 214.5 | 4.2 | 0.0 | 0.0 | 1.00 | 6.1% | 57.5% | 0.0% | 0.1% | 1.2%/1.8% | 9.2 | 5.2e-15 |
 
-Oak 12-seed spread ratio 300/120 is `1.005` (`0 / 12` collapsed, peak RSS `15.2 MiB`). Spruce 12-seed peak RSS is `6.4 MiB`.
+- Oak 12-seed spread ratio 300/120 is `1.005` (`0 / 12` collapsed, peak RSS `13.4 MiB`).
+- Oak scarce years by age band (12-seed median): `1..40 = 27.5`, `41..120 = 16.5`, `121..200 = 0.0`, `201..300 = 0.0`.
+- Spruce 12-seed peak RSS is `6.4 MiB`.
 
-### Scorecard Against Empirical and Engineering Bars
+### 4.1 Frozen Stage Scorecard (Exact Bars from `fn-373/BENCH-DESIGN.md` §6)
 
-| Metric | Target Bar | Kill Line | Measured (12-seed median) | Status |
+| Metric | Frozen Pass Bar | Frozen Kill Line | Measured (12-seed median) | Status |
 |---|---|---|---|---|
-| Oak age-40 runtime | `<= 50 ms` | `> 200 ms` | `40.0 ms` | **PASS** |
-| Oak age-300 runtime | `<= 5,000 ms` | `> 15,000 ms` | `3,263.9 ms` | **PASS** |
-| Oak peak RSS | `< 256 MiB` | `> 1,024 MiB` | `15.2 MiB` | **PASS** |
-| Oak age-40 height | `9 to 16 m` | `< 6 or > 22 m` | `13.7 m` | **PASS** |
-| Oak age-40 spread | `8 to 16 m` | `< 5 or > 22 m` | `12.9 m` | **PASS** |
-| Oak age-40 DBH | `21 to 50 cm` | `< 14 or > 65 cm` | `38.8 cm` | **PASS** |
-| Oak age-300 height | `21 to 29 m` | `< 17 or > 34 m` | `20.8 m` | **SOFT MISS (-0.2 m)** |
-| Oak age-300 spread | `14 to 26 m` | `< 10 or > 30 m` | `25.1 m` | **PASS** |
-| Oak spread ratio 300/120 | `0.85 to 1.25` | `> 1.40` | `1.005` | **PASS** |
-| Oak age-300 DBH | `100 to 210 cm` | `< 70 or > 260 cm` | `149.7 cm` | **PASS** |
-| Oak age-300 limb slenderness | `25 to 45` | `> 80` | `51.1` | **SOFT MISS (+6.1)** |
-| Oak age-300 exudation share | `< 25%` | `> 50%` | `19.0%` | **PASS** |
-| Oak age-300 scarcity share | `>= 10%` | `0%` (`gamma` dormant) | `15.3%` | **PASS** |
-| Oak solver leftover share | `< 5%` | `> 10%` | `0.0%` (`0.2%` at 40) | **PASS** |
-| Stock & flow conservation | `< 1e-6` | `>= 1e-6` | `<= 4.1e-14` | **PASS** |
-| Spruce age-40 runtime | `<= 50 ms` | `> 200 ms` | `26.9 ms` | **PASS** |
-| Spruce age-40 height | `12 to 18 m` | `< 8 or > 24 m` | `15.3 m` | **PASS** |
-| Spruce age-40 spread | `4 to 9 m` | `< 2 or > 13 m` | `8.1 m` | **PASS** |
-| Spruce age-40 DBH | `18 to 32 cm` | `< 10 or > 45 cm` | `31.7 cm` | **PASS** |
-| Spruce age-40 leaf area | `80 to 260 m^2` | `< 40 or > 400 m^2` | `214.5 m^2` | **PASS** |
+| Oak age-40 runtime | `< 50 ms` | `> 150 ms` | `46.7 ms` | **PASS** |
+| Oak age-300 runtime & RSS | `< 5 s` & `< 1 GiB` | `> 30 s` or `> 4 GiB` | `4,008.1 ms`, `13.4 MiB` | **PASS** |
+| Carbon conservation (`eps_flow`, `eps_stock`) | `< 1e-5` all seeds/yr (`< 1e-6` unit) | `>= 1e-5` any seed/yr | `<= 4.1e-14` | **PASS** |
+| Oak height at 40 | `7.5 to 16.3 m` | (see 300) | `13.7 m` | **PASS** |
+| Oak height at 120 | `16.5 to 35.0 m` | (see 300) | `17.9 m` | **PASS** |
+| Oak height at 200 | `21.0 to 36.0 m` | (see 300) | `20.2 m` | **MISS (-0.8 m)** |
+| Oak height at 300 | `21.0 to 36.0 m` | `< 18 m` or `> 40 m` | `20.8 m` | **MISS (-0.2 m; clears kill)** |
+| Oak DBH at 40 | `21 to 50 cm` | `< 14` or `> 65 cm` | `38.8 cm` | **PASS** |
+| Oak DBH at 120 | `62 to 136 cm` | (see 40 / 300) | `95.9 cm` | **PASS** |
+| Oak DBH at 200 | `91 to 190 cm` | (see 40 / 300) | `126.7 cm` | **PASS** |
+| Oak DBH at 300 | `117 to 240 cm` | `< 90` or `> 290 cm` | `149.7 cm` | **PASS** |
+| Oak spread at 120 | `14 to 26 m` | (see 300) | `25.0 m` | **PASS** |
+| Oak spread at 200 | `16 to 30 m` | (see 300) | `24.9 m` | **PASS** |
+| Oak spread at 300 | `16 to 32 m` | `< 10` or `> 38 m` | `25.1 m` | **PASS** |
+| Oak spread ratio 300/120 | `<= 1.45` | `> 1.75` | `1.005` | **PASS** |
+| Oak big-limb slenderness at 300 | `>= 3` limbs & `20 to 60` | `< 3` limbs or `< 10` / `> 90` | `32.5` limbs, `51.1` | **PASS** |
+| Frozen 3-lever 1.3x perturbations (`alpha_p`, `gamma`, `r_wake`) | `0` collapsed & H/DBH/Sprd `< 40%` | `>= 3` collapsed or `> 60%` | `0 / 12`, max `4.77%` | **PASS** |
+| Spruce age-40 runtime | `< 50 ms` | `> 150 ms` | `31.4 ms` | **PASS** |
+| Spruce age-40 height | `10 to 17 m` | `< 7` or `> 22 m` | `15.3 m` | **PASS** |
+| Spruce age-40 DBH | `20 to 38 cm` | (none frozen) | `31.7 cm` | **PASS** |
+| Spruce age-40 spread | `4 to 10 m` | (none frozen) | `8.1 m` | **PASS** |
+| Spruce age-40 leaf area | `100 to 320 m^2` | (none frozen) | `214.5 m^2` | **PASS** |
+
+### 4.2 Host-Proposed Diagnostics (Not Frozen Stage 0 Bars)
+
+| Diagnostic | Target / Literature Reference | Measured (12-seed median) | Status |
+|---|---|---|---|
+| Oak age-300 exudation share | `< 25%` (host-proposed) | `19.0%` | PASS |
+| Oak age-300 scarcity share | `>= 10%` (`fn-375/BENCH-V2-DESIGN.md` §7.3) | `15.3%` total (`0.0%` in ages `121..300`) | PARTIAL (juvenile only) |
+| Solver leftover share | `< 5%` (host-proposed) | `0.0%` at 300 (`0.2%` at 40) | PASS |
+| Oak crown LAI (40 / 300) | `2.5 to 7.7` (`fn-373/BENCH-SOURCES.md` §5) | `1.3` / `0.8` | **SHORTFALL (2x to 3x low)** |
+| Host-proposed 4 v2 levers (`beta_hyd`, `pa_step`, `pa_rate`, `relay_pa`) | `0` collapsed & H/DBH/Sprd `< 40%` | `0 / 12`, max `dDBH = 35.12%` (`pa_step * 1.3`) | PASS (near `40%` edge; `dLeaf = +77.0% / -64.4%`) |
 
 ---
 
 ## 5. Null-Salt Noise Baseline and 7-Lever 1.3x Perturbation Check (`R3`)
 
-Executed from committed binary `72ec5b27d` (`raw/perturb-12seed.txt`, 12 oak seeds at age 300, peak RSS `27.5 MiB`):
+Executed from committed binary `612db620f` (`raw/perturb-12seed.txt`, 12 oak seeds at age 300, peak RSS `24.6 MiB`). Both shift-of-medians (`med_shift`) and paired per-seed medians (`paired_signed` and `paired_abs`) are reported so perturbations compare directly on the same statistic as the null-salt baseline.
 
-- **Null-salt noise (`fine_slot_salt = 0` vs `1`):** median per-seed absolute shifts `dH = 4.25%`, `dDBH = 2.17%`, `dSprd = 0.65%`, `dLeaf = 6.16%`.
+- **Null-salt noise (`fine_slot_salt = 0` vs `1`, paired per-seed median abs diff):** `dH = 4.25%`, `dDBH = 2.17%`, `dSprd = 0.65%`, `dLeaf = 6.16%`.
 
-| Perturbation | H (m) | dH% | Sprd (m) | dSprd% | DBH (cm) | dDBH% | Leaf (m^2) | dLeaf% | Scarce% | Exud% | Collapsed |
-|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| base | 20.8 | 0.00% | 25.1 | 0.00% | 149.7 | 0.00% | 416.3 | 0.00% | 15.3% | 19.0% | 0 / 12 |
-| `alpha_p / 1.3` | 21.2 | 2.08% | 25.6 | 1.82% | 151.5 | 1.18% | 420.0 | 0.89% | 15.2% | 19.3% | 0 / 12 |
-| `alpha_p * 1.3` | 21.0 | 1.11% | 24.7 | 1.46% | 149.6 | 0.06% | 410.0 | 1.52% | 14.8% | 19.4% | 0 / 12 |
-| `beta_hyd / 1.3` | 17.6 | 15.58% | 23.6 | 6.11% | 133.6 | 10.79% | 274.3 | 34.10% | 13.2% | 18.8% | 0 / 12 |
-| `beta_hyd * 1.3` | 24.6 | 18.13% | 29.0 | 15.54% | 162.2 | 8.31% | 522.9 | 25.61% | 15.3% | 21.1% | 0 / 12 |
-| `gamma / 1.3` | 20.8 | 0.25% | 25.6 | 2.19% | 148.5 | 0.82% | 402.1 | 3.41% | 14.8% | 19.7% | 0 / 12 |
-| `gamma * 1.3` | 20.2 | 3.02% | 25.5 | 1.77% | 150.1 | 0.27% | 395.8 | 4.91% | 15.2% | 18.8% | 0 / 12 |
-| `r_wake / 1.3` | 20.5 | 1.24% | 24.8 | 1.18% | 143.7 | 4.00% | 340.8 | 18.14% | 15.5% | 20.7% | 0 / 12 |
-| `r_wake * 1.3` | 21.6 | 4.08% | 25.7 | 2.51% | 156.8 | 4.77% | 507.6 | 21.94% | 15.5% | 17.8% | 0 / 12 |
-| `pa_step / 1.3` | 21.3 | 2.61% | 27.7 | 10.34% | 201.1 | 34.31% | 737.0 | 77.03% | 30.8% | 14.3% | 0 / 12 |
-| `pa_step * 1.3` | 20.1 | 3.30% | 21.2 | 15.48% | 97.1 | 35.12% | 148.3 | 64.39% | 1.2% | 25.9% | 0 / 12 |
-| `pa_rate / 1.3` | 21.4 | 3.13% | 30.6 | 22.02% | 165.3 | 10.42% | 524.7 | 26.05% | 19.0% | 16.3% | 0 / 12 |
-| `pa_rate * 1.3` | 21.1 | 1.31% | 22.1 | 11.85% | 132.4 | 11.57% | 319.9 | 23.14% | 11.2% | 23.4% | 0 / 12 |
-| `relay_pa / 1.3` | 21.5 | 3.25% | 25.2 | 0.60% | 162.3 | 8.42% | 519.8 | 24.87% | 18.8% | 16.6% | 0 / 12 |
-| `relay_pa * 1.3` | 20.8 | 0.04% | 25.1 | 0.14% | 138.9 | 7.21% | 320.7 | 22.95% | 10.3% | 22.7% | 0 / 12 |
+| Perturbation | H (m) | Sprd (m) | DBH (cm) | Leaf (m^2) | `med_shift` (H / DBH / Sprd / Leaf) | `paired_signed` (H / DBH / Sprd / Leaf) | `paired_abs` (H / DBH / Sprd / Leaf) | Collapsed |
+|---|--:|--:|--:|--:|---|---|---|---|
+| base | 20.8 | 25.1 | 149.7 | 416.3 | `0 / 0 / 0 / 0` | `0 / 0 / 0 / 0` | `0 / 0 / 0 / 0` | 0 / 12 |
+| `alpha_p / 1.3` | 21.2 | 25.6 | 151.5 | 420.0 | `+2.08% / +1.18% / +1.82% / +0.89%` | `+1.98% / +0.86% / +0.32% / +3.31%` | `3.17% / 1.37% / 0.53% / 10.36%` | 0 / 12 |
+| `alpha_p * 1.3` | 21.0 | 24.7 | 149.6 | 410.0 | `+1.11% / -0.06% / -1.46% / -1.52%` | `-0.62% / -0.84% / -1.02% / -3.39%` | `4.18% / 1.35% / 1.18% / 8.59%` | 0 / 12 |
+| `beta_hyd / 1.3` | 17.6 | 23.6 | 133.6 | 274.3 | `-15.58% / -10.79% / -6.11% / -34.10%` | `-15.45% / -9.26% / -9.13% / -27.41%` | `15.45% / 9.26% / 9.13% / 27.41%` | 0 / 12 |
+| `beta_hyd * 1.3` | 24.6 | 29.0 | 162.2 | 522.9 | `+18.13% / +8.31% / +15.54% / +25.61%` | `+17.19% / +6.54% / +15.38% / +21.89%` | `17.19% / 6.54% / 15.38% / 21.89%` | 0 / 12 |
+| `gamma / 1.3` | 20.8 | 25.6 | 148.5 | 402.1 | `+0.25% / -0.82% / +2.19% / -3.41%` | `-0.06% / +0.19% / +0.56% / +0.52%` | `2.76% / 1.41% / 2.05% / 9.34%` | 0 / 12 |
+| `gamma * 1.3` | 20.2 | 25.5 | 150.1 | 395.8 | `-3.02% / +0.27% / +1.77% / -4.91%` | `-1.04% / -1.50% / -0.04% / -5.30%` | `3.19% / 2.01% / 1.82% / 9.19%` | 0 / 12 |
+| `r_wake / 1.3` | 20.5 | 24.8 | 143.7 | 340.8 | `-1.24% / -4.00% / -1.18% / -18.14%` | `-0.89% / -3.63% / -0.01% / -14.96%` | `1.41% / 3.63% / 0.32% / 14.96%` | 0 / 12 |
+| `r_wake * 1.3` | 21.6 | 25.7 | 156.8 | 507.6 | `+4.08% / +4.77% / +2.51% / +21.94%` | `+3.56% / +4.23% / +0.03% / +19.45%` | `3.60% / 4.23% / 1.51% / 19.45%` | 0 / 12 |
+| `pa_step / 1.3` | 21.3 | 27.7 | 201.1 | 737.0 | `+2.61% / +34.31% / +10.34% / +77.03%` | `+3.26% / +34.49% / +11.49% / +88.75%` | `3.68% / 34.49% / 11.49% / 88.75%` | 0 / 12 |
+| `pa_step * 1.3` | 20.1 | 21.2 | 97.1 | 148.3 | `-3.30% / -35.12% / -15.48% / -64.39%` | `-5.44% / -34.79% / -15.77% / -63.18%` | `5.44% / 34.79% / 15.77% / 63.18%` | 0 / 12 |
+| `pa_rate / 1.3` | 21.4 | 30.6 | 165.3 | 524.7 | `+3.13% / +10.42% / +22.02% / +26.05%` | `+2.28% / +11.49% / +20.02% / +25.02%` | `3.43% / 11.49% / 20.02% / 25.02%` | 0 / 12 |
+| `pa_rate * 1.3` | 21.1 | 22.1 | 132.4 | 319.9 | `+1.31% / -11.57% / -11.85% / -23.14%` | `+0.11% / -11.16% / -13.66% / -22.96%` | `1.06% / 11.16% / 13.73% / 22.96%` | 0 / 12 |
+| `relay_pa / 1.3` | 21.5 | 25.2 | 162.3 | 519.8 | `+3.25% / +8.42% / +0.60% / +24.87%` | `+1.03% / +9.04% / +0.11% / +23.54%` | `3.50% / 9.04% / 2.87% / 23.54%` | 0 / 12 |
+| `relay_pa * 1.3` | 20.8 | 25.1 | 138.9 | 320.7 | `+0.04% / -7.21% / -0.14% / -22.95%` | `+0.59% / -8.06% / +0.36% / -21.34%` | `4.56% / 8.06% / 3.86% / 21.34%` | 0 / 12 |
 
 **Perturbation findings:**
 
-1. Every lever produces `0 / 12` collapses and `< 40%` median shift on height, DBH, and spread (max `dDBH = 35.12%` on `pa_step * 1.3`, max `dSprd = 22.02%` on `pa_rate / 1.3`, max `dH = 18.13%` on `beta_hyd * 1.3`).
-2. `gamma` clears its active-exercise bar: `scarcity_year_share = 15.3%` (`>= 10%`), and both `gamma / 1.3` (`2.19%`) and `gamma * 1.3` (`1.77%`) move median spread above `max(1.0%, 2 * 0.65%) = 1.30%`. Note honestly that `dH`, `dDBH`, and `dLeaf` under `gamma` remain below `2 * null_noise` (`8.50%`, `4.34%`, `12.32%`).
-3. `pa_step_branch` is the highest-leverage trait for canopy mass (`dLeaf = +77.03% / -64.39%` under `1.3x`), because per-order physiological-age steps compound multiplicatively on lateral vigor. Any downstream species calibration should anchor `pa_step_branch` directly to measured crown LAI or branch-order count.
+1. All 14 perturbations produce `0 / 12` collapses and `< 40%` shift on height, DBH, and spread on both shift-of-medians and paired per-seed statistics.
+2. `gamma` does not demonstrate mature-tree active exercise: `100%` of scarce years occur in ages `1..120` (`27.5` in `1..40`, `16.5` in `41..120`, `0.0` in `121..300`), spread moves in the same positive direction on `med_shift` (`+2.19%` and `+1.77%`), and `paired_signed` shifts stay near zero (`+0.56%` and `-0.04%` on spread; `-0.06%` and `-1.04%` on height). Only `paired_abs` on spread (`2.05%` and `1.82%`) exceeds `2 * 0.65% = 1.30%`, reflecting juvenile-year stochastic branching divergence rather than directional mature competition.
+3. `pa_step_mult` is the highest-leverage parameter for canopy wood and foliage (`dDBH = +34.31% / -35.12%`, `dLeaf = +77.03% / -64.39%` on `med_shift`, `+88.75% / -63.18%` paired signed; `pa_step / 1.3` runs `6,778.8 ms` and `pa_step * 1.3` drops scarcity to `1.2%` with `25.9%` exudation).
 
 ---
 
-## 6. Visual Assessment on PR #163 Camera Frames (`R4`)
+## 6. Comparison Sheets on PR #163 Camera Frames (`R4`)
 
-All 30 bare and leafed PNG stills were rendered inside `telperion-heavy 12 --gpu 2 --threads 4` (`359.9 MiB` peak RSS) from committed binary `364f66860` (identical tree output to `72ec5b27d`) and stitched into three comparison sheets inspected directly:
+Three comparison sheets rendered from `612db620f` on PR #163's exact camera frames (`14 m` age 40, `30 m` age 120, `40 m` ages 200 and 300; `360.8 MiB` peak RSS in `raw/stills-v22-final.log`) are committed alongside this report for owner visual verdict:
 
-- **`sheet-oak-bare.jpg`** (rows 40, 120, 200, 300 yr; cols seeds `1001, 1007, 1012`). Clean lower trunk rises to `~3.2 m` before breaking into diverging gnarled scaffold boughs with no vertical telegraph pole. Distinct branching personality appears across seeds. Age 200 and 300 crowns hold a stable plateau inside PR #163's `64 m x 40 m` camera box.
-- **`sheet-oak-leafed.jpg`** (same grid, `28k to 101k` lobed oak leaf instances). Broad organic oak silhouettes at all four ages. Honest visual limit: because age-300 LAI sits at `0.8`, the mature foliage reads airier than a dense open-grown oak canopy, and minor lower juvenile twigs persist near the trunk base where light reaches below the open crown.
-- **`sheet-spruce-40.jpg`** (top bare, bottom leafed with `320k` geometry-scaled needles; cols seeds `1001, 1007, 1012`). Sharp straight excurrent spire with clean horizontal-to-gently-drooping tiered whorls and dark-green evergreen foliage, grown on the exact same continuous code path in `26.9 ms`.
+- `sheet-oak-bare.jpg`: Oregon white oak bare skeletons (rows 40, 120, 200, 300 yr; cols seeds `1001, 1007, 1012`).
+- `sheet-oak-leafed.jpg`: Oregon white oak leafed renders (same grid; `cluster_scale` draws `>= 1.56x` modelled leaf area on display).
+- `sheet-spruce-40.jpg`: Norway spruce age 40 (top bare, bottom leafed; cols seeds `1001, 1007, 1012`).
+
+Visual acceptance is strictly the owner's call. Note two visible structural features for owner inspection: at age 40 oak still shows a vertical lower stem with horizontal side tiers below the first crown relay, and at ages 120 to 300 the `0.8` LAI leaves the outer crown airy relative to a dense open-grown oak.
 
 ---
 
-## 7. Honest Limits and Next Steps
+## 7. Open Owner Decisions
 
-1. **Age-300 oak height (`20.8 m` vs `21.0 m`), slenderness (`51.1` vs `45.0`), and LAI (`0.8`).** All three stem from the same trade-off between diurnal `p_max = 0.52` (which gives `15.3%` scarcity and `38.8 cm` age-40 DBH) and mature foliar density. Stage 2 (`Carried` vs `ExplicitFine` 12-seed control) should test whether explicit fine twigs change shading and foliar distribution before any further oak trait calibration.
-2. **Mechanical binding (`Mech = 0.0%` at oak 300) and post-sag stress (`13.6 MPa` vs `12.7 MPa`).** Pipe-model sapwood already covers unsagged bending stress on oak boughs at `300 yr`, while Pass 5 cantilever sag adds `1.3%` median / `4.0%` p90 horizontal moment (`1.07x` working stress on the worst limb).
-3. **Recommended next chained spec (pending owner visual verdict on the three sheets):** Stage 2 (`Carried` vs `ExplicitFine` 12-seed control at ages 40 and 120), followed by Stage 3 (`telperion-core` / `telperion-space` integration).
+1. **Frozen kill rule vs continuing:** Confirm whether the 22 Nov 2026 "continue pushing" direction waives `fn-373/BENCH-DESIGN.md`'s 1-iteration kill rule given the two frozen height misses (`20.2 m` at 200 and `20.8 m` at 300 vs `21.0 m`) and the calibrated v2.2 retune.
+2. **Owner's eye on the three sheets:** Accept the bare and leafed oak and spruce forms (and confirm whether the `34% to 35%` `pa_step_mult` DBH sensitivity is acceptable) to proceed to Stage 2 (`Carried` vs `ExplicitFine` 12-seed control at ages 40 and 120), or request another bench iteration (for example raising mature oak LAI from `0.8` toward `2.0+` and mature height above `21.0 m`).
