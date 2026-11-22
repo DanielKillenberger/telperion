@@ -1,7 +1,7 @@
 {
   "branch_name": "fn-375-closed-loop-bench-v2-design-continuous",
-  "completion_review_status": "unknown",
-  "completion_reviewed_at": null,
+  "completion_review_status": "not_required",
+  "completion_reviewed_at": "2026-11-22T19:41:54.820262Z",
   "created_at": "2026-11-22T18:57:02.329604Z",
   "default_impl": null,
   "default_review": null,
@@ -28,5 +28,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-11-22T18:57:21.463904Z"
+  "updated_at": "2026-11-22T19:41:54.820270Z"
 }
