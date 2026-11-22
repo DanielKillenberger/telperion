@@ -331,9 +331,9 @@ mod tests {
         // Lehnebach et al. 2018) increases Pass 2 pipe replacement demand above c_pool.
         let mut def_tr = oak;
         def_tr.leaf_per_sapwood_lo = 0.45;
-        def_tr.leaf_per_sapwood_hi = 0.015;
-        def_tr.r_ls_h_lo = 1.5;
-        def_tr.r_ls_h_hi = 3.5;
+        def_tr.leaf_per_sapwood_hi = 0.010;
+        def_tr.r_ls_h_lo = 1.0;
+        def_tr.r_ls_h_hi = 2.5;
         def_tr.p_max = 0.90;
         let mut mc_def = mc;
         mc_def.seed_init_nsc = 0.0;
