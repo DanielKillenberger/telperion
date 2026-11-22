@@ -61,3 +61,4 @@ All measurements run native single-threaded `--release` inside `.worktrees/bench
 ## Goal log
 
 - 2026-11-23 00:56 Zurich: goal spec minted locally in `.worktrees/bench` following `fn-376` (Fable 5.2 R2 `SHIP`, `151423803`). Awaiting owner `/flow --goal` invocation.
+- 2026-11-23 00:58 Zurich: goal run started on clean tree (693a62f18, 1397G free on /home). Rigor applied from spec: local bench commits on fn-376-closed-loop-bench-v2-implementation (no PRs, no push), Fable 5.2 audit per child, zero edits outside bench/ and .flow/. Minted Child 1 (fn-378-bench-v23-oakspruce-fidelity-recovery, no-plan) for G1/G2/G3/G6.
