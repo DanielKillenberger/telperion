@@ -1,7 +1,7 @@
 {
   "branch_name": "fn-374-closed-loop-bench-stage-1-standalone",
-  "completion_review_status": "unknown",
-  "completion_reviewed_at": null,
+  "completion_review_status": "not_required",
+  "completion_reviewed_at": "2026-11-22T17:47:36.439242Z",
   "created_at": "2026-11-22T16:20:47.444793Z",
   "default_impl": null,
   "default_review": null,
@@ -29,5 +29,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-11-22T16:20:48.426391Z"
+  "updated_at": "2026-11-22T17:47:36.439249Z"
 }
