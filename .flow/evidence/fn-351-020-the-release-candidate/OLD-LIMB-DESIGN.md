@@ -70,3 +70,22 @@ Branch `fn-351-old-limb` from `fn-351-relay-probe` (the readers, the still scrip
 ## 6. What the builder may not decide
 
 The rule's three parts, the constant, the rows of each variant, what "stands" means beyond section 2B's words. A question on any of these goes into the report and that part stops.
+
+## 7. After review, 22 Nov 2026 15:45: the design above is not built; a reduced experiment is
+
+Astra (`gpt-6-astra`, medium, read-only) reviewed sections 1 to 6 against the code; its text is `OLD-LIMB-REVIEW.md`. Three of its findings change what can be built now:
+
+- **Our dormant buds are not long-lived.** A sleeping bud ages through its sleep and is discarded when its waking would fall past its kind's last stage: the oak's branch-kind buds expire at 16 years (`dormant.rs`, `draw` and `aged`). So century-old wood holds no bud at all, and part B as written would wake almost nothing. Real oak buds live 40 years and more [source]. The host's section 4 expectation for W1 was wrong before it was run.
+- **The release (part C) and the waking on ended wood (part B) reach into the production pricing of every draw.** The expected-wood tables and presence windows read a constant waking rate and assume a bud's bearer is carried on (`dormant.rs` `wakes_in`, `dormant/living.rs`, `closed_form/events.rs`, `presence/windows.rs`). A changed law needs those re-derived, with the correlation between a leader's end, the wood's survival and the release. That is a design of its own, not a probe.
+- **The constant 9 is not supported as a hazard.** The 38.6 to 4.3 is a ratio of accumulated branch counts across dieback classes with no bud counts or exposure times behind it, and the same paper finds no relation between dieback and branches formed after treatment. Section 2C's use of it is withdrawn.
+
+**The host's ruling: see the look first, cheaply and labelled, before designing the real rule.** A reduced experiment on the throwaway branch, on `RELAY-CHAIN.md`'s V1 rows (`relayEnded` 0 on PAs 6, 7, 9), with two probe switches and no release:
+
+1. **A bud does not age asleep.** It wakes as the kind it was drawn, at the start of that kind's life, and is kept if its waking time falls within the longest sleep the code allows (the constant at `species.rs` line 52; the builder reports its value). [Rejuvenation is what the literature describes of an epicormic shoot; the lifetime is the code's own limit, not a sourced one.]
+2. **A bud wakes on an ended axis** whose records the grower still holds (a queued sleeper already keeps its bearing path open, `passes.rs` 14), attached to its own node as today, at the presence its node was laid with, once, on the axis that bore it. No waking on an axis that has been retired.
+
+Variants: **E1**, the two switches with the oak's bud rows as shipped. **E2**, E1 and the bough's zones given the limb's sleeping-bud rows (0.1, kind 9, delay 6, rate 0.04). **E3**, E2 with the bough's buds of the bough's own kind.
+
+**What the experiment is not, said before it runs:** the draws' presences are still priced by the old tables, which no longer describe the tree, so sizes near a waking are off by an unknown amount; the settle may shed wood a bud later wakes on, which the experiment does not check; one seed one tree is tested but pause equality is only reported. It answers one question: does a stopped limb renewed from long-lived buds read as an old oak. If it does, the real rule is designed with its pricing; if not, the direction is wrong and that is learned for the cost of a night.
+
+Sections 2B, 2C and 5's bars are superseded by this section for the build. The sheets and the reported measures of section 5 stand, with E1 to E3 in place of W1 to W3.
