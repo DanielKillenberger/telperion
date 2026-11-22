@@ -1,0 +1,33 @@
+{
+  "branch_name": "fn-373-closed-loop-bench-stage-0-sourced",
+  "completion_review_status": "unknown",
+  "completion_reviewed_at": null,
+  "created_at": "2026-11-22T15:27:58.511667Z",
+  "default_impl": null,
+  "default_review": null,
+  "default_sync": null,
+  "depends_on_epics": [],
+  "id": "fn-373-closed-loop-bench-stage-0-sourced",
+  "impl_review_rounds": {},
+  "next_task": 1,
+  "no_plan": true,
+  "plan_review_rounds": 0,
+  "plan_review_status": "unknown",
+  "plan_reviewed_at": null,
+  "ready": true,
+  "spec_path": ".flow/specs/fn-373-closed-loop-bench-stage-0-sourced.md",
+  "status": "open",
+  "title": "Closed-loop bench stage 0: sourced physiology, paper design and review",
+  "tracker": {
+    "baseHashFlow": null,
+    "baseHashTracker": null,
+    "depRelations": [],
+    "id": null,
+    "identifier": null,
+    "lastSyncedAt": null,
+    "mergeBaseFlow": null,
+    "mergeBaseTracker": null,
+    "url": null
+  },
+  "updated_at": "2026-11-22T15:27:59.654479Z"
+}

@@ -4,10 +4,15 @@
   "setup": {
     "block_hashes": {
       "AGENTS.md": {
-        "FLOW-NEXT": "0f0836ff07509e8422bbd3c6649f104abf5a800320bbb40a6f589b25188fa211"
+        "FLOW-NEXT": "779ecf1c3d7d463fb7b0488e649695e1672137b9836ad900001445888d18cc68"
       }
+    },
+    "optional_answers": {
+      "docs": "AGENTS.md only",
+      "spec": "Skip",
+      "star": "No thanks"
     }
   },
-  "setup_date": "2026-09-21T16:24:31Z",
-  "setup_version": "6.0.0"
+  "setup_date": "2026-11-22T14:20:04Z",
+  "setup_version": "9.19.0"
 }
