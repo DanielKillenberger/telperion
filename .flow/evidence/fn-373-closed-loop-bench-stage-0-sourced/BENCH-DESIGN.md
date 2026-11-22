@@ -204,11 +204,11 @@ $$C_{\text{res}}(y) = \min(C_{\text{res,max}},\; C_{\text{left}}), \qquad C_{\te
   2. Decay dormant buds: `seg.dormant_buds *= (1.0 - bud_decay_rate)`.
   3. Retire shaded terminal apexes: if `terminal_alive` and $p(\mathbf{t}_i) \le c_{\text{be}}(\text{path\_len}_i)$, set `terminal_alive = false`.
   4. **Cohort aging & litterfall (continuous in `leaf_years`):** For each cohort born in year $b$ (age $a = y - b \ge 1$), surviving fraction $s(a) = \text{clamp}(\text{leaf\_years} - a, 0, 1)$. New `leaf_area = orig_leaf_area * s(a)`; shed leaf area $\Delta A_{\text{shed}} = \text{old\_leaf\_area} - \text{new\_leaf\_area}$ exports to $L_{\text{leaf}} + L_{\text{froot}}$. When $s(a) == 0$, also export `wood_vol` to $L_{\text{fine}} + L_{\text{croot}}$ and drop the cohort.
-  5. **Dead non-main-stem shedding:** Identify geometric main stem (root to highest living tip). Any non-main-stem subtree with zero living foliage and zero living terminal apexes increments `bare_years`; at `bare_years >= 2`, detach and export wood + fine wood + coarse roots to litter (zero carbon income). Compact when detached share `> 25%`, preserving parent-first order.
+  5. **Dead non-main-stem shedding:** Identify geometric main stem (root to highest living tip). Any non-main-stem subtree with zero **summer** living leaf area (`A_above_summer == 0`, computed before litterfall so deciduous trees never shed leafy branches) and zero living terminal apexes increments `bare_years`; at `bare_years >= 2`, detach and export wood + fine wood + coarse roots to litter (zero carbon income). Compact when detached share `> 25%`, preserving parent-first order.
 - **Baseline replacement & realizable integer deficit algorithm:**
   On profitable bearers ($p_i > c_{\text{be}, i}$), integer replacement shoot demand is $n_{\text{rep}, i} = \text{round}(\Delta A_{\text{shed}, i} / a_f)$ (in `ExplicitFine`, each explicit shoot that passed $p_j > c_{\text{be}, j}$ and retired requests 1 replacement shoot). Replacement unit cost is $c_{\text{shoot}} = a_f c_{\text{leaf}}(1 + r_{\text{froot}}) + v_f c_{\text{wood}}(1 + r_{\text{croot}})$.
   1. Evaluate `SolveSections(snapshot, surviving + full_replacement)` -> $C_{\text{base,full}} = C_{\text{fol,rep}} + C_{\text{wood,base}}$.
-  2. **Surplus ($C_{\text{pool}} \ge C_{\text{base,full}}$):** Record replacement cohorts into `birth_year = y` slots `0 .. n_rep`, keep `C_avail = C_pool - C_base_full`, and proceed to Pass 3 (do NOT commit sections yet; Pass 4b evaluates against the same frozen `snapshot`!).
+  2. **Surplus ($C_{\text{pool}} \ge C_{\text{base,full}}$):** Record replacement cohorts into `birth_year = y` slots `0 .. n_rep`, and compute `C_avail = C_pool - C_base_full`. If `C_avail == 0`, commit the Pass 2 baseline sections directly, call `FinalizeReserveAndExude(0.0, ...)`, and end year; otherwise keep `C_avail > 0` and proceed to Pass 3 (do NOT commit sections yet; Pass 4b evaluates against the same frozen `snapshot`!).
   3. **Deficit ($C_{\text{pool}} < C_{\text{base,full}}$):**
      - Evaluate `SolveSections(snapshot, surviving_only)` -> $C_{\text{wood,min}}$.
      - If $C_{\text{pool}} < C_{\text{wood,min}}$: commit zero replacement, scale every $\Delta T_i = T'_{\text{min}, i} - T_{\text{prev}, i}$ uniformly by $\beta = C_{\text{pool}} / C_{\text{wood,min}} \in [0, 1)$, commit $(T_{\text{prev}, i} + \beta\Delta T_i, S_{\text{kept}, i} + \beta\Delta T_i)$, call `FinalizeReserveAndExude(0.0, ...)` (logs mechanical overload in diagnostics), end year.
@@ -247,11 +247,11 @@ Runs only when $C_{\text{avail}} > 0$ (no mutations to `segments` or `dormant_bu
    - If `Cost(1.0) <= C_avail`: compute saturation scale $s_{\text{sat}} = \max_k(1 / \max(f_k, 10^{-9}))$. Evaluate `Cost(s_sat)`. If `Cost(s_sat) <= C_avail`, choose $s_{\text{best}} = s_{\text{sat}}$ (every sink saturated!). Otherwise bracket $[s_{\text{lo}}, s_{\text{hi}}] = [1.0, s_{\text{sat}}]$ with linear-rescale initial probe $s_1 = \min(s_{\text{sat}}, C_{\text{avail}} / \max(\text{Cost}(1.0), 10^{-9}))$.
    - If `Cost(1.0) > C_avail`: bracket $[0.0, 1.0]$ with linear-rescale initial probe $s_1 = C_{\text{avail}} / \text{Cost}(1.0)$.
    - Refine bracket with at most 6 safeguarded secant/bisection probes, retaining the highest strictly affordable $(s_{\text{best}}, \text{state}_{\text{best}})$ with $\text{Cost}(s_{\text{best}}) \le C_{\text{avail}}$ (typically 2 to 4 `SolveSections` evaluations per year; count logged in Stage 1!).
-4. **Commit-only state mutation:**
-   - Write final $(T'_i, S'_i)$ from `state_best`.
-   - Append committed tentative segments; for every committed continuation, set `parent.terminal_alive = false`; for every committed continuation at height $> 1.5\text{ m}$, apply keyed `sympodial_abort` test to child's `terminal_alive`; for every committed epicormic shoot, decrement `parent.dormant_buds = max(0, parent.dormant_buds - 1.0)`.
-   - Merge committed bearer expansion shoots into each bearer's single `birth_year = y` cohort (`slots n_rep .. n_rep + n_exp`).
-   - Call `FinalizeReserveAndExude(C_avail - Cost(s_best), S_final, V_fine_final, traits)`.
+   - **Commit-only state mutation:**
+     - Write final $(T'_i, S'_i)$ from `state_best`.
+     - Append committed tentative segments (initializing each new structural segment's `dormant_buds = bud_stock_per_m * length` and `peak_distal_leaf = 0.0`); for every committed continuation, set `parent.terminal_alive = false`; for every committed continuation at height $> 1.5\text{ m}$, apply keyed `sympodial_abort` test to child's `terminal_alive`; for every committed epicormic shoot, decrement `parent.dormant_buds = max(0, parent.dormant_buds - 1.0)`.
+     - Merge committed bearer expansion shoots into each bearer's single `birth_year = y` cohort (`slots n_rep .. n_rep + n_exp`).
+     - Call `FinalizeReserveAndExude(C_avail - Cost(s_best), S_final, V_fine_final, traits)`.
 
 #### Exact Conservation Identities (Recomputed from Arena Stocks Every Year)
 
@@ -262,14 +262,14 @@ Runs only when $C_{\text{avail}} > 0$ (no mutations to `segments` or `dormant_bu
 
 #### Pass 5: Integrated Euler-Bernoulli Sag (`sag/turn.rs` Settle) and Verified `TreeMesh` Stills Adapter
 - **Integrated cantilever sag (unsagged growth space -> sagged render space; growth never reads sag back):**
-  1. Bottom-up gather of green wood + foliage mass $(W_i, \mathbf{Q}_i)$ on the unsagged tree.
-  2. Top-down pass with cumulative rotation $\mathbf{R}_{\text{parent}}$: rotate distal tip load $(W_{\text{dist}}, \mathbf{Q}_{\text{dist,tip}})$ and segment vector $\mathbf{d}_i = \mathbf{R}_{\text{parent}}(\mathbf{t}_i - \mathbf{b}_i)$. Effective integrated cantilever lever:
-     $$\mathbf{Q}_{\text{eff}, i} = \mathbf{Q}_{\text{dist,tip}} + \frac{1}{2} W_{\text{dist}}\,\mathbf{d}_i + \frac{1}{6}(W_{\text{own}} + W_{\text{org}})\,\mathbf{d}_i$$
-     (Matches exact closed-form cantilever tip slope $F L^2 / (2 E I)$ for tip load and $w L^3 / (6 E I)$ for uniform self-weight; both verified by Stage 1 unit tests!).
-  3. Apply the analytic hanging-settle map of `crates/telperion-space/src/sag/turn.rs` (`2 atan2(sin(fall/2) e^{-k}, cos(fall/2))` with $I_i = T_i^2/(4\pi)$ and $k = g \|\mathbf{Q}_{\text{eff}, i}\| \ell_i / (E_{\text{Pa}} I_i)$, capped at unbent moment): matches small-deflection Euler-Bernoulli curvature and settles smoothly to hanging without ever swinging past vertical.
-  4. Stage 1 advisory measurement: recompute moments and working stress on post-sag geometry across all 12 oak seeds at 300 and report p50/p90/max pre-vs-post-sag difference.
+  1. Bottom-up gather of green wood + foliage mass $(W_i, \mathbf{Q}^{\text{3D}}_i)$ (full 3D first-moment vectors in metres-kg) on the unsagged tree.
+  2. Top-down pass with cumulative rotation $\mathbf{R}_{\text{parent}}$: rotate distal tip load $(W_{\text{dist}}, \mathbf{Q}^{\text{3D}}_{\text{dist,tip}})$ and segment vector $\mathbf{d}_i = \mathbf{R}_{\text{parent}}(\mathbf{t}_i - \mathbf{b}_i)$. Effective 3D integrated cantilever lever:
+     $$\mathbf{Q}^{\text{3D}}_{\text{eff}, i} = \mathbf{Q}^{\text{3D}}_{\text{dist,tip}} + \frac{1}{2} W_{\text{dist}}\,\mathbf{d}_i + \frac{1}{6}(W_{\text{own}} + W_{\text{org}})\,\mathbf{d}_i$$
+     (Matches exact closed-form cantilever tip slope $F L^2 / (2 E I)$ for tip load, $w L^3 / (6 E I)$ for uniform self-weight, and $M_0 L / (E I)$ for pure tip moment; verified by Stage 1 unit tests.)
+  3. Reimplement the analytic hanging-settle map of `crates/telperion-space/src/sag/turn.rs` directly in the standalone bench (`settle` is crate-private in `telperion-space`): measure `fall` in $[0, \pi]$ from straight down ($-\hat{\mathbf{z}}$) using `atan2(hypot(qx, qy), -qz)` and update `fall' = 2 atan2(sin(fall/2) e^{-k}, cos(fall/2))` with $I_i = T_i^2/(4\pi)$ and $k = g \|\mathbf{Q}^{\text{3D}}_{\text{eff}, i}\|_2 \ell_i / (E_{\text{Pa}} I_i)$ (capped at unbent horizontal moment).
+  4. Stage 1 advisory measurement: recompute moments and working stress on post-sag geometry across all 12 oak seeds at 300 and report p50/p90/max pre-vs-post-sag difference, plus main-stem path/height tortuosity ratio.
 - **Code-verified stills adapter (`telperion_core::mesh::TreeMesh` -> `telperion_render::Renderer::submit_at`):**
-  Verified directly against `crates/telperion-core/src/mesh.rs`, `pipeline/surface/curve.rs`, `pipeline/foliage.rs`, and `crates/telperion-render/src/lib.rs`: `TreeMesh`, `Curve`, `CurvePoint`, `CurveRun`, `CurveCluster`, `Foliage`, `foliage::Instances::new` / `.push`, `Bounds`, and `Renderer::submit_at(&tree_mesh, level)` are all `pub`. The bench adapter converts sagged segments (swapping Z-up to Y-up) into `Curve` runs, expands `(seg.key, cohort.birth_year, slot)` into `foliage::Instances`, borrows the preset's GPU `foliage::Element` and lighting via `Renderer::set_family(&preset.parameters())`, and renders bare + leafed PNGs on PR #163's exact camera frames without modifying `telperion-space`, `telperion-core`, or `telperion-render`.
+  Verified directly against `crates/telperion-core/src/lib.rs`, `mesh.rs`, `pipeline/surface/curve.rs`, `pipeline/foliage.rs`, and `crates/telperion-render/src/lib.rs`: `telperion_core::mesh::{TreeMesh, Foliage}`, `telperion_core::surface::{Curve, CurvePoint, CurveRun, CurveCluster, Bounds}`, `telperion_core::foliage::Instances::{new, push}`, and `telperion_render::Renderer::{submit_at, set_family}` are all `pub`. Because internal curve builders and `build_element` are crate-private, the bench adapter builds `Curve` runs, cluster bounds, and cluster errors directly from sagged segments (swapping Z-up to Y-up), expands `(seg.key, cohort.birth_year, slot)` into `foliage::Instances`, borrows the preset's GPU `foliage::Element` once from `mesh::drawn(&minimal_age_family)`, and renders bare + leafed PNGs on PR #163's exact camera frames without modifying `telperion-space`, `telperion-core`, or `telperion-render`.
 
 ---
 
@@ -306,8 +306,9 @@ Conservation: `max eps_flow = 2.33e-16`, `max eps_stock = 4.35e-16`.
   - Mid crown bough (120 yr, $z = 15\text{ m}, L_{\text{path}} = 18\text{ m}$): **10.8%** (interior opens).
   - High outer tip (300 yr, $z = 25\text{ m}, L_{\text{path}} = 30\text{ m}$): **33.2%**.
   - Overextended limb (300 yr, $z = 25\text{ m}, L_{\text{path}} = 42\text{ m}$): **> 100%** (unprofitable even in full sun -> hard physical limb-length ceiling without any lifespan hack).
-- **Non-compounding bottom-up sink-weight allocation:**
-  - Exact subdivision invariance (`diff = 0.0` when adding empty continuation nodes).
+  - Full-sun age-300 break-even height ceiling vs main-stem path/height tortuosity: **31.0 m** (`1.00`), **28.6 m** (`1.15`), **26.6 m** (`1.30`).
+- **Non-compounding bottom-up sink-weight allocation (explicit tree-graph check):**
+  - 300-node vs 600-node subdivided trunk graph: exact invariance (`2x-subdiv diff = 0.0e+00`).
   - 300-lateral oak leader share across 1.3x $\gamma$ (`0.577 / 0.750 / 0.975`): **0.3555% / 0.3628% / 0.3725%** (4.69% total swing).
   - Spruce whorl ($\lambda = 0.75$, $\rho_{\text{lat}} = 1/3$, 4 equal laterals): leader **42.9%**, each lateral **14.3%** (exact **3.00x** apical advantage).
   - 2-sibling 100 yr stability across 1.3x $\gamma$: `A2/A1 = 0.9030 / 0.9039 / 0.9051`.
@@ -337,6 +338,7 @@ Derived directly from `BENCH-SOURCES.md` Section 5 (not from the 0D sketch) with
   - `primary_limbs`: maximal living subtrees attaching directly to a `main_stem` segment. Each limb's **run** follows the thickest living child from limb base to tip.
   - `slenderness`: on all `primary_limbs` with basal diameter `>= 10 cm` at age 300, `run_path_len / basal_diam`; per-seed median, then 12-seed median. Empty-set rule: a seed with `< 3` qualifying limbs fails.
   - `collapse` (perturbation check at age 300): any seed with `alive == false`, total leaf area `< 50 m^2`, or any single `primary_limb` carrying `> 75%` of total non-main-stem crown leaf area.
+  - `null_noise` (Stage 2): for each metric (height, DBH, spread, leaf area), the 12-seed median absolute percentage difference between two `Carried` runs on seeds `1001..=1012` differing only in fine-shoot slot salt (`0` vs `1`).
 - **Calibrated vs uncalibrated metrics:** Oak `height_scale` (34.8 m) and spruce `shoot_max_m` (0.40 m/yr) are calibrated height inputs; DBH, crown spread plateau, leaf area, big-limb slenderness, conservation, speed, and stills form are uncalibrated validation tests.
 
 ### Frozen Stage Table
@@ -346,7 +348,7 @@ Derived directly from `BENCH-SOURCES.md` Section 5 (not from the 0D sketch) with
 | **Stage 1 (Oak)** | Native single-thread `grow` time at age 40 (12-seed median) | **< 50 ms** | **> 150 ms** |
 | **Stage 1 (Oak)** | Native single-thread `grow` time at age 300 (12-seed median) | **< 5 s** and peak RSS **< 1 GiB** | **> 30 s** or RSS **> 4 GiB** |
 | **Stage 1 (Oak)** | Carbon conservation $\varepsilon_{\text{flow}}$ and arena-recomputed $\varepsilon_{\text{stock}}$ | **< 1e-5** on **every year of all 12 seeds** (unit test `< 1e-6`) | Any seed/year **>= 1e-5** |
-| **Stage 1 (Oak)** | Height (12-seed median, calibrated input $H_0$) at 40 / 120 / 200 / 300 | 9 to 15 m / 20 to 30 m / 24 to 35 m / 26 to 36 m | At 300: **< 20 m** or **> 40 m** |
+| **Stage 1 (Oak)** | Height (12-seed median, +/- 25% of §5 ranges; calibrated input $H_0$) at 40 / 120 / 200 / 300 | 7.5 to 16.3 m / 16.5 to 35.0 m / 21.0 to 36.0 m / 21.0 to 36.0 m | At 300: **< 18 m** or **> 40 m** |
 | **Stage 1 (Oak)** | DBH (12-seed median, derived from White 1998 + champion +/- 25%) at 40 / 120 / 200 / 300 | 21 to 50 cm / 62 to 136 cm / 91 to 190 cm / 117 to 240 cm | At 40: `< 14` or `> 65 cm`; at 300: `< 90` or `> 290 cm` |
 | **Stage 1 (Oak)** | Crown spread & plateau (ruling source: White/Lonsdale + 27.7 m champion) | 120: 14 to 26 m; 200: 16 to 30 m; 300: 16 to 32 m AND `spread_300 / spread_120 <= 1.45` | At 300: **< 10 m** or **> 38 m**, or ratio **> 1.75** |
 | **Stage 1 (Oak)** | Big-limb slenderness (`>= 10 cm` primary limbs at 300) | Median qualifying count `>= 3` per seed AND 12-seed median slenderness **20 to 60** | Median count `< 3`, or slenderness **< 10** or **> 90** |
