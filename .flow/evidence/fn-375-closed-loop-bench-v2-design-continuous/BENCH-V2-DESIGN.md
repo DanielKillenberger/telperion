@@ -1,6 +1,6 @@
 # Closed-Loop Growth-Unit Bench v2: Design, Paper Arithmetic, and Zero-Deviation Contract, 22 Nov 2026
 
-Spec: `fn-375-closed-loop-bench-v2-design-continuous`. Follows Stage 0 (`fn-373/BENCH-SOURCES.md`, `fn-373/BENCH-DESIGN.md`) and Stage 1 (`fn-374/STAGE1-RESULTS.md`, `fn-374/FABLE-REVIEW.md`), revised to close all six blocking findings and non-blocking observations from Fable 5.2 R1 (`FABLE-REVIEW.md`). Incorporates the owner's 22 Nov 2026 direction to continue pushing the closed-loop bench without a timebox. No bench Rust code is modified in this spec.
+Spec: `fn-375-closed-loop-bench-v2-design-continuous`. Follows Stage 0 (`fn-373/BENCH-SOURCES.md`, `fn-373/BENCH-DESIGN.md`) and Stage 1 (`fn-374/STAGE1-RESULTS.md`, `fn-374/FABLE-REVIEW.md`), revised to close all findings from Fable 5.2 R1 (`FABLE-REVIEW.md`) and R2 (`FABLE-REVIEW-2.md`). Incorporates the owner's 22 Nov 2026 direction to continue pushing the closed-loop bench without a timebox. No bench Rust code is modified in this spec.
 
 ## 1. Why Bench v2 Changes Exactly Four Mechanisms
 
@@ -24,7 +24,7 @@ All unmodified wood, pipe, leaf LMA, root ratio, bud stock, and empirical valida
 | `pa_step_branch` (`[0, 1]`) | absent | **0.28 / 0.32** | `[estimate]` continuous physiological-age step on subordinate lateral forks (Barthélémy & Caraglio 2007 `PMC2802949` `[full text]`, `fn-351/RENEWAL-SOURCES.md`). |
 | `pa_aging_rate` (per flush) | absent | **0.008 / 0.005** | `[estimate]` continuous meristem drift per committed growth flush (Barthélémy & Caraglio 2007; White 1998 oak 80 to 120 yr crown plateau). |
 | `fine_shoot_len_m` ($\ell_f$, m) | `0.08 / 0.048` | **0.08 / 0.048** (unchanged) | Kept identical to Stage 0 (`[estimate]` oak; Bellan 2019 `[full text]` spruce) because a carried spray is parallel current-year shoots of length $\ell_f$, so $v_f / a_f = \ell_f / (R_{LS}\cdot 10^4)$ stays uninflated. |
-| `fine_shoot_leaf_m2` ($a_f$, m^2 / spray) | `0.0090 / 0.00134` | **0.045 / 0.024** | `[estimate]` parallel carried spray: oak ~5 short shoots x `0.0090 m^2`; spruce ~18 Bellan 2019 current-year shootlets x `0.00134 m^2`. Allows realistic 1,200 m^2 oak leaf area on ~10,000 structural segments. |
+| `fine_shoot_leaf_m2` ($a_f$, m^2 / spray) | `0.0090 / 0.00134` | **0.045 / 0.024** | `[estimate]` parallel carried spray: oak ~5 short shoots x `0.0090 m^2`; spruce ~18 Bellan 2019 current-year shootlets x `0.00134 m^2`. Reduces structural segment count ~5x vs Stage 0; actual 3D pipe-sized leaf area (including epicormic renewal after age 120) is measured in Bench v2 Stage 1. |
 | `shoot_max_m` (m/yr) | `0.30 / 0.40` | **0.34 / 0.44** | `[estimate, calibrated height]` raised +13% / +10% to compensate for `pa` aging on the leader (`v(pa) < 1` after year 1); both remain explicitly tagged calibrated height inputs (not independent height validation). |
 | `apical_control` ($\lambda$) | `0.50 / 0.75` | **0.50 / 0.72** | `[estimate]` spruce shifted from `0.75` ($\alpha = 3.0$) to `0.72` ($\alpha = 2.57$) so order-1 spruce branches reach `4.69 m` at age 40 under `pa_step_branch = 0.32`. |
 | `branch_readiness` (buds / full flush) | `2.5 / 4.0` | **1.4 / 6.0** | `[estimate]` multiplied by `(l_flush / L_shoot_max) * v_lat` in v2: oak lowered to keep unshaded age-40 segments at `6,716` (`< 50 ms` target); spruce raised because `v_lat = 0.37` at `pa = 0.32` gives `6.0 * 0.37 = 2.2` branches/whorl-unit and `224 m^2` unshaded leaf at age 40. |
@@ -112,11 +112,12 @@ No species enum, name, or conditional branch appears anywhere in shared code. Ev
 | `spray_pack` | `3.2` | Fine-twig sprays per `fine_shoot_len_m` at `d = 0` (`x = spray_pack * (l / l_f) * exp(-d / d_bark)`) | Continuous secondary |
 | `init_fill_frac` | `0.50` | Birth fill fraction of `N_cap(0)` on new structural segments (`room > 0` on growing twigs) | Continuous secondary |
 | `d_bark_m` | `0.04 m` | Smooth exponential bark attenuation diameter scale `exp(-d_i / d_bark_m)` | Continuous secondary |
-| `ortho_decay` | `4.0` | Orthotropic-to-plagiotropic elevation blend rate `exp(-ortho_decay * (pa / pa_step)^2)` | Continuous secondary |
 | `theta_relax_frac` | `0.50` | Aging relaxation on lateral elevation target `lateral_angle_target * (1 - theta_relax_frac * pa)` | Continuous secondary |
 | `g_light_half` | `0.15` | Gradient saturation half-constant `g_perp / (||g_perp|| + g_light_half)` | Continuous secondary |
-| `lam_clamp_lo` / `hi` | `0.05 / 0.95` | Safe numerical domain clamp for `apical_control` and `pa_step_branch` denominator | Numerical guard |
-| `solver_max_probes` | `12` | Max geometric/bisection probes for two-sided Pass 4 `s >= 0` solve | Numerical solver |
+| `lam_clamp_lo` / `hi` | `0.05 / 0.95` | Safe numerical domain clamp for `apical_control` | Numerical guard |
+| `eps_vec` / `eps_div` | `1e-6 / 1e-9` | Safe vector-projection fallback and division floor | Numerical guard |
+| `solver_max_probes` | `12` | Total Pass 4 `SolveSections` budget (including `Cost(1.0)` and `Cost(s_sat)`) | Numerical solver |
+| `solver_bracket_grow` | `2.0` | Minimum multiplicative bracket growth step when bracketing above `s = 1.0` | Numerical solver |
 | `bare_shed_years` | `2` | Consecutive zero-summer-leaf, zero-living-apex years before shedding | Discrete structural |
 | `seed_init_shoots` | `3` | Initial seedling fine-twig sprays at $y = 0$ | Boundary condition |
 | `seed_init_nsc` | `0.05 kg C` | Initial seedling NSC reserve at $y = 0$ | Boundary condition |
@@ -126,7 +127,7 @@ No species enum, name, or conditional branch appears anywhere in shared code. Ev
 
 ## 4. Flat Arena Layout (`R1` Contract)
 
-One contiguous parent-first arena `Vec<Segment>` pairs with one flat sidecar `Vec<Cohort>` (`cohort_start: u32`, `cohort_len: u16`; zero per-segment heap allocations). Spatial vectors (`base`, `tip`, `heading`, `side`) live in `[f32; 3]`; carbon-stock fields (`length`, `section`, `sapwood`, `path_len`, `pa`, `peak_distal_leaf`, `dormant_buds`) live in `f64` (120 bytes/segment, ~`1.8 MiB` for `15,000` segments) so arena-recomputed stock conservation holds to `< 1e-13` without `f32` rounding drift. Every Rust source file under `bench/src/` stays strictly under `400` lines.
+One contiguous parent-first arena `Vec<Segment>` pairs with one flat sidecar `Vec<Cohort>` (`cohort_start: u32`, `cohort_len: u16`; zero per-segment heap allocations). Spatial vectors (`base`, `tip`, `heading`, `side`) live in `[f32; 3]`; carbon-stock fields (`length`, `section`, `sapwood`, `path_len`, `pa`, `peak_distal_leaf`, `dormant_buds`) live in `f64` (128 bytes/segment, ~`1.9 MiB` for `15,000` segments) so arena-recomputed stock conservation holds to `< 1e-13` without `f32` rounding drift. Every Rust source file under `bench/src/` stays strictly under `400` lines.
 
 ```rust
 struct Segment {
@@ -147,7 +148,7 @@ struct Segment {
     cohort_len: u16,      // active cohort count for this segment
     birth_year: u16,
     bare_years: u8,       // consecutive years with zero summer subtree leaf & zero living apexes
-    order: u8,            // diagnostic branching order only (never read by vigor or allocation)
+    order: u8,            // branching order (0 = orthotropic trunk/dominant relay; >=1 = plagiotropic; never read by vigor or allocation)
     flags: u8,            // bit 0: terminal_alive, bit 1: attached_alive
 }
 
@@ -166,7 +167,11 @@ Disjoint same-year slot keying (`hash(bearer.key, birth_year, slot, fine_slot_sa
 
 ## 5. Exact Bench v2 Yearly Cycle Equations (Verbatim Coding Spec)
 
-Passes 1 to 4 run in unsagged growth space; Pass 5 sags once for rendering. `SolveSections` (frozen snapshot `(T_prev, S_kept)`, pipe target, `f64` vector moment transport, bracketed mechanical solve with final stress `<= 1.001 * sigma_work_pa`, exact heartwood identity) and `FinalizeReserveAndExude` are identical to `fn-373/BENCH-DESIGN.md` §4.
+Every unspecified part of `fn-373/BENCH-DESIGN.md` §4 stands unchanged (`SolveSections`, `FinalizeReserveAndExude`, insolvency, deficit $\beta$-scaling and integer-$K$ bisection, 0.5 m 9-direction Beer-Lambert lattice, conservation identities, Pass 5 integrated sag and `TreeMesh` stills adapter). Bench v2 explicitly deletes and replaces four Stage 0 rules:
+1. Commit-time `sympodial_abort` apex death is deleted and replaced by Pass 3/4 dominant-continuation sympodial relay forks.
+2. `rho_lat^order` allocation weighting is deleted and replaced by continuous `v(pa, lambda)`.
+3. `N_cap = max(1, ceil(l / l_f))` is deleted and replaced by unified stochastic `N_cap(d)` with smooth bark attenuation `exp(-d / d_bark)`.
+4. Fixed `order = 1` epicormic tagging without physiological age is replaced by rejuvenated `pa_epi` (retaining `order = 1` with `epicormic_up_blend` initial upward launch).
 
 ### 5.1 Core Continuous Laws
 
@@ -202,36 +207,42 @@ Passes 1 to 4 run in unsagged growth space; Pass 5 sags once for rendering. `Sol
   - Freeze `(T_prev, S_kept)` ONCE, decay `dormant_buds`, retire terminal apexes where $p(\mathbf{t}_i) \le c_{\text{be}}(\text{path\_sap\_tip}_i)$ OR `shoot_max_m * v(pa_i, lambda) * g_tip < min_flush_m`.
   - Continuous `leaf_years` cohort aging/litterfall and `bare_years >= 2` non-main-stem shedding (checking `A_above_summer == 0` AND zero living terminal apexes in subtree).
   - Pass 2 replacement on profitable bearers ($p_{\text{mid}, i} > c_{\text{be}}(\text{path\_sap\_mid}_i)$): `n_rep_i = min(floor(shed_area_i / a_f + 0.5), N_cap_i(d_i).saturating_sub(n_surv_i))`. Surplus vs deficit ($\beta$-scaling and integer-$K$ bisection) matches Stage 0 verbatim.
-- **Pass 3 (Non-Compounding Sink Weights & Pre-Drawn Keyed Uniforms):**
-  - Efficiency margin $e_k = (p_k - c_{\text{be}, k}) / P_{\max} \in (0, 1]$.
+- **Pass 3 (Non-Compounding Sink Weights, Exact `c_est`, and Pre-Drawn Keyed Uniforms):**
+  - Efficiency margin $e_k = (p_k - c_{\text{be}, k}) / P_{\max} \in (0, 1]$. Let $c_{\text{path\_unit}} = c_{\text{wood}}(1 + r_{\text{croot}}) / N_{\text{sap}}(y) + \rho_C r_m$.
+  - **Exact sink cost estimates (`c_est`)** used in both $w_k$ and reference funding $f_k$:
+    1. **Terminal apex (`c_apex_est`):** Let `l_cap = shoot_max_m * v(pa_i, lambda) * g_tip`, `n_fork = 2` if `do_relay` else `1`, expected birth sprays per fork `n_b = init_fill_frac * spray_pack * (l_cap / l_f)`, and (when `!do_relay` and `pa_lat < 1.0` and `l_lat_full >= min_flush_m`) expected lateral count `m_full = branch_readiness * (l_cap / shoot_max_m) * v_lat` with expected birth sprays `n_bl = init_fill_frac * spray_pack * (l_lat_full / l_f)`. Total expected new leaf area `A_est = (n_fork * n_b + m_full * n_bl) * a_f` and expected new structural length `L_est = n_fork * l_cap + m_full * l_lat_full`. Then:
+       `c_apex_est = (n_fork * n_b + m_full * n_bl) * c_shoot + A_est * (path_sap_tip + L_est / (R_LS * 1e4)) * c_path_unit`.
+    2. **Bearer expansion (`c_bearer_est`):** For profitable bearer $i$ with `room_i = N_cap_i(d_i).saturating_sub(n_after_pass2_i) > 0`:
+       `c_bearer_est = room_i * (c_shoot + a_f * path_sap_mid * c_path_unit)`.
+    3. **Epicormic wake (`c_epi_est`):** On living segments with `dormant_buds >= 1.0` and $p_{\text{mid}} > c_{\text{be}}(\text{path\_sap\_mid})$, keyed draw `u_wake < r_wake * delta_loss * (L_mid / (L_mid + L_half)) * g_mid`. Its PA is `pa_epi = min(epi_pa_cap, max(pa_step_eff, epi_pa_floor))` (where `pa_step_eff = traits.pa_step_branch * mc.pa_step_mult`), vigor `v_epi = v(pa_epi, lambda)`, flush cap `l_cap_epi = shoot_max_m * v_epi * g_mid` (omitted if `< min_flush_m`), expected birth sprays `n_be = init_fill_frac * spray_pack * (l_cap_epi / l_f)`, and:
+       `c_epi_est = n_be * c_shoot + (n_be * a_f) * (path_sap_mid + l_cap_epi / (R_LS * 1e4)) * c_path_unit`.
   - Apical extension & epicormic wake sink weights: $w_{\text{apex}, k} = e_k^\gamma \cdot c_{k, \text{est}} \cdot v(pa_k, \lambda)$.
   - Bearer foliage expansion sink weights (no apical inhibition, so mature domes stay leafy): $w_{\text{bearer}, i} = e_i^\gamma \cdot c_{\text{bearer,est}, i}$.
-  - Pre-draw keyed uniforms ONCE in Pass 3:
-    - `do_relay` for each terminal apex: `tip_z > abort_min_h && pa < relay_pa_max && u_abort < sympodial_abort * (1.0 - pa / relay_pa_max)`.
-    - `u_lat` (lateral count) and `u_bearer` (bearer expansion rounding).
-    - Epicormic wake candidate: on living segments with `dormant_buds >= 1.0` and $p_{\text{mid}} > c_{\text{be}}(\text{path\_sap\_mid})$, keyed draw `u_wake < r_wake * delta_loss * (L_mid / (L_mid + L_half)) * g_mid`. Its physiological age is `pa_epi = min(epi_pa_cap, max(pa_step_eff, epi_pa_floor))` (where `pa_step_eff = traits.pa_step_branch * mc.pa_step_mult`), vigor `v_epi = v(pa_epi, lambda)`, flush cap `l_cap_epi = shoot_max_m * v_epi * g_mid`, and `c_epi_est` prices its `l_cap_epi` flush + expected birth foliage (`init_fill_frac * spray_pack * (l_cap_epi / l_f)`) + path pipe increment (`path_sap_mid`). Omit candidate if `l_cap_epi < min_flush_m`.
-- **Pass 4 (Pure Monotone `BuildProposal(s)`, Bracketed Geometric/Bisection $s \ge 0$ Solve, Single Commit):**
-  - **Continuous angle-blend tropism & saturated phototropism (unambiguous verbatim rule):**
+  - Pre-draw keyed uniforms ONCE in Pass 3: `do_relay` (`tip_z > abort_min_h && pa < relay_pa_max && u_abort < sympodial_abort * (1.0 - pa / relay_pa_max)`), `u_lat` (lateral count), and `u_bearer` (bearer expansion rounding).
+- **Pass 4 (Pure Monotone `BuildProposal(s)`, Bracketed Bisection $s \ge 0$ Solve, Single Commit):**
+  - **Orthotropic trunk + plagiotropic lateral tropism, saturated phototropism, and disk-uniform wander (unambiguous verbatim rule):**
     - Saturated perpendicular light gradient: $\mathbf{g}_{\perp, i} = \nabla_{\perp} L_i / (\|\nabla_{\perp} L_i\|_2 + g_{\text{light,half}})$.
-    - Orthotropic weight: $w_{\text{ortho}}(pa) = \exp\!\bigl(-\text{ortho\_decay} \cdot (pa / \max(\text{pa\_step\_eff}, \text{lam\_clamp\_lo}))^2\bigr)$.
-    - Target elevation angle (scalar angle blend, never a vector blend!):
-      $$\theta_{\text{target}}(pa) = w_{\text{ortho}}(pa)\,\frac{\pi}{2} + \bigl(1 - w_{\text{ortho}}(pa)\bigr)\,\text{lateral\_angle\_target}\cdot(1 - \text{theta\_relax\_frac}\cdot pa)$$
-    - Form horizontal unit azimuth $\hat{\mathbf{h}}_{xy}$ from $\mathbf{h}_i$'s XY projection (falling back to `side` XY if vertical), construct target unit vector $\mathbf{u}_{\text{trop}, i} = \cos\theta_{\text{target}}\,\hat{\mathbf{h}}_{xy} + \sin\theta_{\text{target}}\,\hat{\mathbf{z}}$, with restoring rate $\tau_i = \text{tropism} \cdot (1 - \lambda_c(1 - w_{\text{ortho}}(pa)))$.
-    - Heading update: $\mathbf{h}' = \text{unit}(\mathbf{h}_i + \ell_k(s)[\tau_i(\mathbf{u}_{\text{trop}, i} - (\mathbf{u}_{\text{trop}, i}\cdot\mathbf{h}_i)\mathbf{h}_i) + \text{phototropism}\,\mathbf{g}_{\perp, i} + \text{wander\_rad\_per\_m}\,\boldsymbol{\eta}])$, with parallel-transported `side`.
+    - Tropism target & restoring rate (matching Stage 0's `order == 0` orthotropy so the trunk never leans as `pa` ages!):
+      - If `order == 0`: $\mathbf{u}_{\text{trop}, i} = (0, 0, 1)$ and $\tau_i = \text{tropism}$.
+      - If `order >= 1`: $\theta_{\text{target}}(pa) = \text{lateral\_angle\_target}\cdot(1 - \text{theta\_relax\_frac}\cdot pa)$. Form horizontal unit azimuth $\hat{\mathbf{h}}_{xy}$ from $\mathbf{h}_i$'s XY projection when $\text{hypot}(h_x, h_y) > \text{eps\_vec}$, else from `side`'s XY projection when $\text{hypot}(s_x, s_y) > \text{eps\_vec}$, else $(1, 0)$; construct $\mathbf{u}_{\text{trop}, i} = \cos\theta_{\text{target}}\,\hat{\mathbf{h}}_{xy} + \sin\theta_{\text{target}}\,\hat{\mathbf{z}}$ and $\tau_i = \text{tropism} \cdot (1 - \lambda_c)$.
+    - Disk-uniform perpendicular wander $\boldsymbol{\eta}$: let $\mathbf{e}_2 = \text{unit}(\mathbf{h}_i \times \mathbf{s}_i)$, keyed angle $\phi = 2\pi\,u_{\phi}(\text{key}_i, y)$ and radius $r = \sqrt{u_r(\text{key}_i, y)}$ (`||eta|| <= 1`, uniform on the unit disk perpendicular to $\mathbf{h}_i$):
+      $$\boldsymbol{\eta} = r\cos\phi\,\mathbf{s}_i + r\sin\phi\,\mathbf{e}_2$$
+    - Heading update: $\mathbf{h}' = \text{unit}(\mathbf{h}_i + \ell_k(s)[\tau_i(\mathbf{u}_{\text{trop}, i} - (\mathbf{u}_{\text{trop}, i}\cdot\mathbf{h}_i)\mathbf{h}_i) + \text{phototropism}\,\mathbf{g}_{\perp, i} + \text{wander\_rad\_per\_m}\,\boldsymbol{\eta}])$, with parallel-transported `side` (orthogonalized against $\mathbf{h}'$ if norm `> eps_vec`, else fallback cross product).
   - **Terminal apex flush (`l_cap = shoot_max_m * v(pa_i, lambda) * g_tip`):**
     `l_new(s) = min(l_cap, s * f_k * l_cap)`. Omit flush and all tentative children if `l_new(s) < min_flush_m`.
     - **If `do_relay == true` (dominant-continuation sympodial fork):** emit two forks of length `l_new(s)` at opposite keyed azimuths `phi0` and `phi0 + pi`:
-      1. Dominant continuation tilted by `relay_dom_angle_frac * insertion_rad`, `pa = pa_step_yr(pa_i, rate)`.
-      2. Codominant sister tilted by `relay_sis_angle_frac * insertion_rad`, `pa = min(1.0, pa_i + relay_pa_frac * pa_step_eff)`.
+      1. Dominant continuation tilted by `relay_dom_angle_frac * insertion_rad`, `pa = pa_step_yr(pa_i, rate)`, keeping parent `order` (preserves trunk orthotropy!).
+      2. Codominant sister tilted by `relay_sis_angle_frac * insertion_rad`, `pa = min(1.0, pa_i + relay_pa_frac * pa_step_eff)`, `order = parent.order.saturating_add(1)`.
     - **If `do_relay == false` (normal continuation + subordinate laterals):**
-      1. Continuation of length `l_new(s)` with `pa = pa_step_yr(pa_i, rate)`.
-      2. Subordinate laterals: `pa_lat = pa_i + pa_step_eff`, `v_lat = v(pa_lat, lambda)`, `l_lat = lat_flush_ratio * shoot_max_m * v_lat * g_tip * (l_new(s) / max(l_cap, 1e-9))`. If `pa_lat < 1.0 && l_lat >= min_flush_m`: expected structural count `m_exp = branch_readiness * (l_new(s) / shoot_max_m) * v_lat`, keyed draw `m = floor(m_exp) + (u_lat < frac(m_exp))`.
-  - **Epicormic wake shoot:** `l_epi(s) = min(l_cap_epi, s * f_epi * l_cap_epi)`, omitted if `< min_flush_m`, placed on upper side of parent midpoint, heading blended by `epicormic_up_blend` toward $+\hat{\mathbf{z}}$, `pa = pa_epi`, with initial sprays `n_init = floor(init_fill_frac * N_cap(0) + 0.5)`.
-  - **Bracketed two-sided $s \ge 0$ solve (fixes unbounded `s_sat` leftover bug):**
-    - Evaluate `Cost(1.0)`.
-    - If `Cost(1.0) <= C_avail`: first check `s_sat = max_k(1 / max(f_k, 1e-9))`; if `Cost(s_sat) <= C_avail`, select `s_best = s_sat` (all sinks truly saturated!). Otherwise bracket tightly from below without wasting probes on `s_sat = 1e6`: start at `s_lo = 1.0`, step `s_hi = min(s_sat, max(2.0 * s_lo, C_avail / max(Cost(1.0), 1e-9)))`, doubling `s_hi` (up to `s_sat`) until `Cost(s_hi) > C_avail`, then bisect `[s_lo, s_hi]` within `solver_max_probes = 12` total evaluations.
-    - If `Cost(1.0) > C_avail`: bracket `[0.0, 1.0]` starting from `s_1 = C_avail / Cost(1.0)` and refine within `solver_max_probes = 12`.
-    - Log `solver_leftover_share = (C_avail - Cost(s_best)) / C_gross` separately from true saturation exudation!
+      1. Continuation of length `l_new(s)` with `pa = pa_step_yr(pa_i, rate)`, keeping parent `order`.
+      2. Subordinate laterals: `pa_lat = pa_i + pa_step_eff`, `v_lat = v(pa_lat, lambda)`, `l_lat = lat_flush_ratio * shoot_max_m * v_lat * g_tip * (l_new(s) / max(l_cap, eps_div))`, `order = parent.order.saturating_add(1)`. If `pa_lat < 1.0 && l_lat >= min_flush_m`: expected structural count `m_exp = branch_readiness * (l_new(s) / shoot_max_m) * v_lat`, keyed draw `m = floor(m_exp) + (u_lat < frac(m_exp))`.
+  - **Epicormic wake shoot:** `l_epi(s) = min(l_cap_epi, s * f_epi * l_cap_epi)`, omitted if `< min_flush_m`, placed on upper side of parent midpoint, heading blended by `epicormic_up_blend` toward $+\hat{\mathbf{z}}$, `pa = pa_epi`, `order = 1`, with initial sprays `n_init = floor(init_fill_frac * N_cap(0) + 0.5)`.
+  - **Bracketed two-sided $s \ge 0$ solve (unambiguous termination & probe accounting):**
+    - Initialize `(s_best, state_best) = (0.0, pass2_baseline)` and probe counter `probes = 0`. Every `SolveSections` call in Pass 4 increments `probes` (stopping once `probes == solver_max_probes = 12`). Whenever any probe has `Cost(s) <= C_avail` and `s > s_best`, update `(s_best, state_best)`.
+    - Probe 1: evaluate `Cost(1.0)`.
+    - If `Cost(1.0) <= C_avail`: compute `s_sat = max_k(1 / max(f_k, eps_div))`. Probe 2: evaluate `Cost(s_sat)`. If `Cost(s_sat) <= C_avail`, return `(s_sat, state_sat)` immediately (all sinks truly saturated!). Otherwise bracket tightly from `s_lo = 1.0`: step `s_hi = min(s_sat, max(solver_bracket_grow * s_lo, C_avail / max(Cost(1.0), eps_div)))`, repeating `s_lo = s_hi; s_hi = min(s_sat, solver_bracket_grow * s_lo)` while `Cost(s_hi) <= C_avail` and `probes < solver_max_probes`, then bisect `[s_lo, s_hi]` via `s_mid = 0.5 * (s_lo + s_hi)` until `probes == solver_max_probes`.
+    - If `Cost(1.0) > C_avail`: set `[s_lo, s_hi] = [0.0, 1.0]`, probe `s_1 = C_avail / max(Cost(1.0), eps_div)`, then bisect `[s_lo, s_hi]` via `s_mid = 0.5 * (s_lo + s_hi)` until `probes == solver_max_probes`.
+    - When probes run out, return the strictly affordable `(s_best, state_best)`. Log `solver_leftover_share = (C_avail - Cost(s_best)) / C_gross` separately from saturation exudation.
   - **Single commit:** rebuild flat `Vec<Cohort>` sidecar once, commit sections/segments/buds, call `FinalizeReserveAndExude`.
 - **Pass 5 (Integrated Euler-Bernoulli Sag + `TreeMesh` Stills Adapter):** Identical to `fn-373/BENCH-DESIGN.md` §4.
 
@@ -241,10 +252,11 @@ Passes 1 to 4 run in unsagged growth space; Pass 5 sags once for rendering. `Sol
 
 Executed `python3 .flow/evidence/fn-375-closed-loop-bench-v2-design-continuous/raw/paper_check_v2.py` (zero assertion failures):
 
-### 6.1 12-Seed Sympodial Relay Height Check (Oak, Full Sun, Unlimited Carbon)
+### 6.1 12-Seed Full-3D Leader Heading Integration (Full Sun, Unlimited Carbon)
 
-- **Age 200 median:** `27.00 m` (range `26.96 to 27.02 m`; clears `>= 21.0 m` pass floor).
-- **Age 300 median:** `27.00 m` (range `26.96 to 27.02 m`; clears `>= 21.0 m` pass floor).
+Integrates the exact §5.2 3D heading rule (orthotropic trunk tropism, disk-uniform wander $\boldsymbol{\eta}$, persistent sympodial relay tilt) on $z$ across 12 seeds:
+- **Oak (ages 40 / 120 / 200 / 300):** `z` median `12.13 m` (`11.70..12.28`), `24.44 m` (`24.11..24.92`), `26.27 m` (`25.95..26.75`), `26.27 m` (`25.95..26.75`); age-300 heading elevation `79.9 deg`, horizontal offset `3.17 m`. Zero seeds below `25.95 m` (clears `>= 21.0 m` pass floor even under a 10% carbon-scarcity reduction).
+- **Spruce (ages 40 / 80):** `z` median `16.19 m` (`16.19..16.20`) and `27.31 m` (`27.30..27.32`); heading elevation **`88.4 deg`** at both ages, horizontal offset `0.25 to 0.30 m` (laser-straight spire).
 
 ### 6.2 0D Conservation and Scarcity Check (`alpha_p = 2.0`, `beta_hyd = 0.75`, Zero Undeclared Floors)
 
@@ -260,27 +272,25 @@ Executed `python3 .flow/evidence/fn-375-closed-loop-bench-v2-design-continuous/r
 | Spruce | 80 | 25.9 | 11.5 | 64.4 | 568.2 | 0.72 | 134.9 | 64.0 | 22.5 | 48.3 | 0.0 | **0.0** |
 
 Conservation: Oak `max_eps_flow = 2.14e-16`, `max_eps_stock = 3.80e-16`, forced insolvency (`Pmax = 0.001`) halts cleanly (`alive = False`); Spruce `max_eps_flow = 2.19e-16`, `max_eps_stock = 3.82e-16`.
-**Honest scarcity reading:** In 0D, oak is carbon-limited (`Exud = 0.0`) for `48 / 300` years around ages 90 to 140, and exudation returns to `37.9 to 49.9 kg C/yr` at ages 200 to 300 once the single 0D leader reaches `pa = 1.0` (0D has no epicormic renewal or bearer expansion sinks). 3D scarcity across ages 40 to 300 will be measured directly in Bench v2 Stage 1.
+**Honest scarcity and girth reading:** In 0D, oak is carbon-limited (`Exud = 0.0`) for `48 / 300` years around ages 90 to 140, and exudation returns to `37.9 to 49.9 kg C/yr` at ages 200 to 300 once the single 0D leader reaches `pa = 1.0` (0D has no epicormic renewal or bearer expansion sinks). Also note that 0D oak DBH at age 40 is `54.0 cm` against the `50 cm` pass bar (0D imposes full `LAI = 4.0` from year 1; Fable 5.2's unshaded rule-only pipe check also flagged high age-40 oak girth risk at `64 to 67 cm`). Both 3D scarcity and 3D age-40 DBH will be measured directly in Bench v2 Stage 1.
 
-### 6.3 Break-Even Ceilings, 4-Decimal PA Rule-Only Census, and Tropism Angles
+### 6.3 Break-Even Ceilings and 4-Decimal PA Unshaded Analytical Census
 
 - **Break-even ceilings:**
   - Oak: full-sun `H_ceil` = `30.3 m` (`P/H = 1.00`) / `27.1 m` (`1.15`); horizontal `R_ceil` at `z = 6 m` = `31.4 m` (1x pipe) / `18.2 m` (3x load sapwood; note 3x load is an illustrative scenario pending 3D measurement of `Mech%`).
   - Spruce: full-sun `H_ceil` = `34.2 m` (`1.00`) / `30.6 m` (`1.15`); horizontal `R_ceil` at `z = 6 m` = `35.4 m` (1x pipe) / `17.7 m` (3x load).
-- **Tropism elevation profile (`ortho_decay = 4.0`):**
-  - Oak: `pa = 0.00 -> +90.0 deg`, `0.10 -> +63.8 deg`, `0.28 -> +23.4 deg`, `0.56 -> +18.6 deg`, `0.90 -> +14.2 deg`.
-  - Spruce: `pa = 0.00 -> +90.0 deg`, `0.10 -> +60.0 deg`, `0.32 -> -0.7 deg`, `0.64 -> -1.9 deg`, `0.90 -> -1.6 deg`.
-  - Birch: `pa = 0.00 -> +90.0 deg`, `0.30 -> +13.6 deg`, `0.60 -> +10.0 deg`, `0.90 -> +7.9 deg`.
-- **4-decimal PA rule-only unshaded census (exact annual steps, unified `N_cap`):**
+- **4-decimal PA unshaded analytical census (fixed-attenuation proxy, not pipe-sized; actual 3D pipe-sized leaf and DBH are measured in Bench v2 Stage 1):**
 
-| Species | $\lambda$ / $\alpha$ | Order 0 max | Order 1 @40 / max | Order 2 max | Order 3 max | Unshaded Segs @40 | Unshaded Segs @Mature | Unshaded Leaf Cap @40 / @Mature |
+| Species | $\lambda$ / $\alpha$ | Order 0 max | Order 1 @40 / max | Order 2 max | Order 3 max | Unshaded Segs @40 | Unshaded Segs @Mature | Approx Leaf Proxy @40 / @Mature |
 |---|---|--:|--:|--:|--:|--:|--:|--:|
 | **Oak** | `0.50` / `1.00` | `26.90 m` | `7.29 m` / `10.02 m` | `3.04 m` | `0.35 m` | `6,716` | `29,878` (300) | `782 m^2` / `2,416 m^2` |
 | **Spruce** | `0.72` / `2.57` | `40.84 m` | `4.69 m` / `6.51 m` | `0.40 m` | `0.00 m` | `2,691` | `6,600` (80) | `224 m^2` / `492 m^2` |
 | **Birch** | `0.62` / `1.63` | `20.61 m` | `5.14 m` / `5.27 m` | `0.93 m` | `0.00 m` | `2,580` | `3,959` (80) | `227 m^2` / `294 m^2` |
 
-- **Explicit graph subdivision invariance (1x vs 2x vs 300-node stem graphs):** `diff = 0.0e+00`.
+(Cross-check from Fable 5.2's 3-seed pipe-sized rule-only run: spruce held `170 to 186 m^2` leaf and `29 to 31 cm` DBH at age 40; oak carried `408 to 644 m^2` at 40, `872 to 1,086 m^2` at 120, and `682 to 846 m^2` at 200 without epicormic renewal.)
 - **0D `beta_hyd` 1.3x sweep at oak age 300 (`0.577 / 0.750 / 0.975`):** H `20.0 / 24.6 / 27.9 m` (`-18.7% / +13.4%`), Spread `15.9 / 19.6 / 22.2 m`, DBH `197.5 / 223.9 / 247.5 cm`.
+- **0D `alpha_p` 1.3x sweep at oak age 300 (`1.538 / 2.000 / 2.600`):** H `24.9 / 24.6 / 24.4 m`, Spread `19.8 / 19.6 / 19.4 m`, DBH `225.2 / 223.9 / 222.6 cm`.
+- **Subdivision invariance:** Verified directly on actual Pass 3 Rust code by `R2` unit test 3 (`< 1e-12` on 1x vs 2x subdivided stem graphs).
 
 ---
 
