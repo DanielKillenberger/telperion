@@ -327,14 +327,17 @@ mod tests {
         assert!(t300.max_eps_flow < 1e-6, "eps_flow={}", t300.max_eps_flow);
         assert!(t300.max_eps_stock < 1e-6, "eps_stock={}", t300.max_eps_stock);
 
-        // Forced deficit: low working stress + high green density makes horizontal branches
-        // demand heavy mechanical load wood in Pass 2 while sunlit bearers stay above pipe c_be.
+        // Forced deficit: falling R_LS with height (observed across several species per
+        // Lehnebach et al. 2018) increases Pass 2 pipe replacement demand above c_pool.
         let mut def_tr = oak;
-        def_tr.working_stress_mpa = 1.5;
-        def_tr.p_max = 0.55;
+        def_tr.leaf_per_sapwood_lo = 0.45;
+        def_tr.leaf_per_sapwood_hi = 0.02;
+        def_tr.r_ls_h_lo = 2.0;
+        def_tr.r_ls_h_hi = 4.0;
+        def_tr.p_max = 0.90;
         let mut mc_def = mc;
         mc_def.seed_init_nsc = 0.0;
-        let t_def = grow(&def_tr, &mc_def, 1001, 40);
+        let t_def = grow(&def_tr, &mc_def, 1001, 20);
         assert!(
             t_def.deficit_years > 0,
             "forced deficit test did not enter deficit branch (deficit_years=0)"

@@ -152,14 +152,19 @@ pub fn build_sink_candidates(
             }
         }
 
-        // 3. Epicormic wake candidate (rejuvenated PA, distal-loss triggered).
+        // 3. Epicormic wake candidate (per-metre subdivision-invariant rate + Barthélémy & Caraglio 2007
+        // peripheral pauperization: pa_epi never rejuvenates below host s.pa).
         if s.dormant_buds >= 1.0 && p_mid > c_be_mid && s.peak_distal_leaf > 0.0 {
             let delta_loss =
                 (1.0 - a_above_summer[i] / s.peak_distal_leaf.max(1e-3)).clamp(0.0, 1.0);
-            let p_wake = mc.r_wake * delta_loss * (l_mid / (l_mid + traits.light_half)) * g_mid;
+            let p_wake =
+                mc.r_wake * s.length * delta_loss * (l_mid / (l_mid + traits.light_half)) * g_mid;
             let u_wake = unit_f64(key_mix(s.key, u64::from(year), TAG_WAKE_DRAW, 0));
             if u_wake < p_wake {
-                let pa_epi = pa_step_eff.max(mc.epi_pa_floor).min(mc.epi_pa_cap);
+                let pa_epi = s
+                    .pa
+                    .max(pa_step_eff.max(mc.epi_pa_floor).min(mc.epi_pa_cap))
+                    .min(1.0);
                 let v_epi = traits.vigor(pa_epi, mc);
                 let l_cap_epi = traits.shoot_max_m * v_epi * g_mid;
                 if l_cap_epi >= mc.min_flush_m {

@@ -75,7 +75,7 @@ impl Default for ModelConstants {
             epi_pa_floor: 0.35,
             epi_pa_cap: 0.85,
             epicormic_up_blend: 0.70,
-            spray_pack: 3.2,
+            spray_pack: 1.8,
             init_fill_frac: 0.50,
             d_bark_m: 0.04,
             theta_relax_frac: 0.50,
