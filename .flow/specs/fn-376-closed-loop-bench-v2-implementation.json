@@ -1,7 +1,7 @@
 {
   "branch_name": "fn-376-closed-loop-bench-v2-implementation",
-  "completion_review_status": "unknown",
-  "completion_reviewed_at": null,
+  "completion_review_status": "not_required",
+  "completion_reviewed_at": "2026-11-22T22:44:48.253308Z",
   "created_at": "2026-11-22T19:41:56.162505Z",
   "default_impl": null,
   "default_review": null,
@@ -28,5 +28,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-11-22T19:41:56.644746Z"
+  "updated_at": "2026-11-22T22:44:48.253318Z"
 }
