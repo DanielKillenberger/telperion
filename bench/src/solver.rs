@@ -58,21 +58,27 @@ pub fn solve_and_select_proposal(
     let mut best_sec = base_sections;
     let mut best_cost = 0.0f64;
 
-    let mut consider = |s_val: f64, prop: Proposal, sec: SectionSolve, cost: f64| -> bool {
+    let mut best_cost_cur = 0.0f64;
+    let mut consider = |s_val: f64, prop: Proposal, sec: SectionSolve, cost: f64| -> Option<f64> {
         if cost <= c_avail + 1e-12 && s_val >= best_s {
             best_s = s_val;
             best_prop = prop;
             best_sec = sec;
             best_cost = cost.min(c_avail);
-            true
+            Some(best_cost)
         } else {
-            false
+            None
         }
     };
 
     // Probe 1: s = 1.0
     let (p1, sec1, c1) = eval(1.0, &mut probes);
-    let ok1 = consider(1.0, p1, sec1, c1);
+    let ok1 = if let Some(bc) = consider(1.0, p1, sec1, c1) {
+        best_cost_cur = bc;
+        true
+    } else {
+        false
+    };
 
     if ok1 {
         let s_sat = cands
@@ -93,7 +99,7 @@ pub fn solve_and_select_proposal(
             };
         }
         let (ps, secs, cs) = eval(s_sat, &mut probes);
-        if consider(s_sat, ps, secs, cs) {
+        if consider(s_sat, ps, secs, cs).is_some() {
             return GrowthSolveOutcome {
                 s_best: best_s,
                 proposal: best_prop,
@@ -112,18 +118,23 @@ pub fn solve_and_select_proposal(
             .min(s_sat);
         while probes < max_probes && (s_hi - s_sat).abs() > 1e-12 {
             let (pb, secb, cb) = eval(s_hi, &mut probes);
-            if consider(s_hi, pb, secb, cb) {
+            if let Some(bc) = consider(s_hi, pb, secb, cb) {
+                best_cost_cur = bc;
                 s_lo = s_hi;
                 s_hi = (mc.solver_bracket_grow * s_lo).min(s_sat);
             } else {
                 break;
             }
         }
-        // Bisect [s_lo, s_hi] with remaining probes.
-        while probes < max_probes && (s_hi - s_lo) > 1e-5 * s_hi.max(1.0) {
+        // Bisect [s_lo, s_hi] with remaining probes (early-stop at <= 0.5% leftover).
+        while probes < max_probes
+            && (s_hi - s_lo) > 1e-5 * s_hi.max(1.0)
+            && (c_avail - best_cost_cur) > 0.005 * c_avail
+        {
             let mid = 0.5 * (s_lo + s_hi);
             let (pm, secm, cm) = eval(mid, &mut probes);
-            if consider(mid, pm, secm, cm) {
+            if let Some(bc) = consider(mid, pm, secm, cm) {
+                best_cost_cur = bc;
                 s_lo = mid;
             } else {
                 s_hi = mid;
@@ -136,16 +147,21 @@ pub fn solve_and_select_proposal(
         let s1 = (c_avail / c1.max(mc.eps_div)).clamp(0.0, 1.0);
         if probes < max_probes && s1 > 1e-6 && s1 < 1.0 - 1e-6 {
             let (pm, secm, cm) = eval(s1, &mut probes);
-            if consider(s1, pm, secm, cm) {
+            if let Some(bc) = consider(s1, pm, secm, cm) {
+                best_cost_cur = bc;
                 s_lo = s1;
             } else {
                 s_hi = s1;
             }
         }
-        while probes < max_probes && (s_hi - s_lo) > 1e-5 {
+        while probes < max_probes
+            && (s_hi - s_lo) > 1e-5
+            && (c_avail - best_cost_cur) > 0.005 * c_avail
+        {
             let mid = 0.5 * (s_lo + s_hi);
             let (pm, secm, cm) = eval(mid, &mut probes);
-            if consider(mid, pm, secm, cm) {
+            if let Some(bc) = consider(mid, pm, secm, cm) {
+                best_cost_cur = bc;
                 s_lo = mid;
             } else {
                 s_hi = mid;

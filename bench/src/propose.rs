@@ -64,7 +64,8 @@ fn steer_heading(
     };
 
     let (u_trop, tau) = if s.order == 0 {
-        ([0.0, 0.0, 1.0], traits.tropism)
+        let crown_relax = (1.0 - (1.0 - lam_c) * s.pa).max(0.15);
+        ([0.0, 0.0, 1.0], traits.tropism * crown_relax)
     } else {
         let theta = traits.lateral_angle_target * (1.0 - mc.theta_relax_frac * s.pa);
         let hxy = h[0].hypot(h[1]);
@@ -161,10 +162,13 @@ pub fn build_proposal(
                 let mid = s.midpoint_v3();
                 let h_par = s.heading_v3();
                 let sd_par = s.side_v3();
-                let up_perp = unit_or(sub([0.0, 0.0, 1.0], scale(h_par, h_par[2])), sd_par);
+                let phi_epi = unit_f64(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 1))
+                    * 2.0
+                    * std::f64::consts::PI;
+                let (h_out, _) = tilt_from_frame(h_par, sd_par, phi_epi, traits.insertion_rad);
                 let h_epi = unit_or(
                     add(
-                        scale(up_perp, 1.0 - mc.epicormic_up_blend),
+                        scale(h_out, 1.0 - mc.epicormic_up_blend),
                         scale([0.0, 0.0, 1.0], mc.epicormic_up_blend),
                     ),
                     [0.0, 0.0, 1.0],
@@ -219,7 +223,7 @@ pub fn build_proposal(
                             phi0,
                             mc.relay_dom_angle_frac * traits.insertion_rad,
                             traits.pa_step_yr(s.pa, mc),
-                            s.order,
+                            s.order.saturating_add(1),
                         ),
                         (
                             TAG_RELAY_SIS,

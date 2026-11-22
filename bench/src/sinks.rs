@@ -157,8 +157,11 @@ pub fn build_sink_candidates(
         if s.dormant_buds >= 1.0 && p_mid > c_be_mid && s.peak_distal_leaf > 0.0 {
             let delta_loss =
                 (1.0 - a_above_summer[i] / s.peak_distal_leaf.max(1e-3)).clamp(0.0, 1.0);
-            let p_wake =
-                mc.r_wake * s.length * delta_loss * (l_mid / (l_mid + traits.light_half)) * g_mid;
+            let p_wake = mc.r_wake
+                * s.length
+                * (delta_loss * delta_loss)
+                * (l_mid / (l_mid + traits.light_half))
+                * g_mid;
             let u_wake = unit_f64(key_mix(s.key, u64::from(year), TAG_WAKE_DRAW, 0));
             if u_wake < p_wake {
                 let pa_epi = s

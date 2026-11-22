@@ -200,8 +200,32 @@ pub mod render_stills {
         let mut l_min = min_b;
         let mut l_max = max_b;
         if include_leaves {
-            let leaf_elem_area = 0.0045_f64;
-            let cluster_scale = 1.35_f32;
+            let mut tri_area = 0.0_f64;
+            for tri in element.indices.chunks_exact(3) {
+                let p0 = element.positions[tri[0] as usize];
+                let p1 = element.positions[tri[1] as usize];
+                let p2 = element.positions[tri[2] as usize];
+                let ax = p1.x - p0.x;
+                let ay = p1.y - p0.y;
+                let az = p1.z - p0.z;
+                let bx = p2.x - p0.x;
+                let by = p2.y - p0.y;
+                let bz = p2.z - p0.z;
+                let cx = ay * bz - az * by;
+                let cy = az * bx - ax * bz;
+                let cz = ax * by - ay * bx;
+                tri_area += 0.5 * (cx * cx + cy * cy + cz * cz).sqrt();
+            }
+            let round_div = 1.0 + (std::f64::consts::PI - 1.0) * element.section_roundness;
+            let elem_area = (tri_area / round_div).max(1e-6);
+            let total_leaf: f64 = (0..n)
+                .filter(|&i| segs[i].alive())
+                .map(|i| arena.seg_leaf_area(i))
+                .sum();
+            const MAX_INSTANCES: f64 = 320_000.0;
+            let effective_area = (total_leaf / MAX_INSTANCES).max(elem_area);
+            let cluster_scale =
+                (1.30 * (effective_area / elem_area).sqrt()).clamp(1.25, 4.0) as f32;
             for i in 0..n {
                 let s = &segs[i];
                 let cohorts = arena.seg_cohorts(i);
@@ -217,15 +241,15 @@ pub mod render_stills {
                     if c.leaf_area <= 0.0 {
                         continue;
                     }
-                    let n_inst = ((c.leaf_area / leaf_elem_area + 0.5).floor() as u32).max(1);
+                    let n_inst = ((c.leaf_area / effective_area + 0.5).floor() as u32).max(1);
                     for slot in 0..n_inst {
                         let k =
                             key_mix(s.key, u64::from(c.birth_year), 0x4C45_4146, u64::from(slot));
                         let frac = unit_f64(k);
                         let phi = unit_f64(key_mix(k, 1, 2, 3)) * 2.0 * std::f64::consts::PI;
                         let tilt = 0.45 + 1.05 * unit_f64(key_mix(k, 4, 5, 6));
-                        let rad_reach = (0.10 + 0.28 * unit_f64(key_mix(k, 7, 8, 9)))
-                            .max(traits.fine_shoot_len_m);
+                        let rad_reach =
+                            traits.fine_shoot_len_m * (0.60 + 3.2 * unit_f64(key_mix(k, 7, 8, 9)));
                         let radial = [
                             sd[0] * phi.cos() + bn[0] * phi.sin(),
                             sd[1] * phi.cos() + bn[1] * phi.sin(),
