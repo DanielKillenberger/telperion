@@ -1,36 +1,63 @@
 # Stage 1 Results: Standalone Closed-Loop Oak Bench, 22 Nov 2026
 
-Spec: `fn-374-closed-loop-bench-stage-1-standalone`. Worktree: `.worktrees/bench` (branch `fn-374-closed-loop-bench-stage-1-standalone`, own `bench/target/`, zero edits to `crates/`, `src/`, `harness/`, root `Cargo.toml`, or PR #163). Design reference: `.flow/evidence/fn-373-closed-loop-bench-stage-0-sourced/BENCH-DESIGN.md`.
+Spec: `fn-374-closed-loop-bench-stage-1-standalone`. Worktree: `.worktrees/bench` (branch `fn-374-closed-loop-bench-stage-1-standalone`, own `bench/target/`, zero edits to `crates/`, `src/`, `harness/`, root `Cargo.toml`, or PR #163). Design reference: `.flow/evidence/fn-373-closed-loop-bench-stage-0-sourced/BENCH-DESIGN.md`. Independent audit: `.flow/evidence/fn-374-closed-loop-bench-stage-1-standalone/FABLE-REVIEW.md`.
 
-## Disposition: KILL (Triggers Choice 1 Fallback per Frozen Stage 1 Protocol)
+## Disposition: KILL (Protocol Outcome, Triggers Choice 1 Fallback)
 
-The standalone closed-loop oak bench built cleanly, passed all 6 unit tests (`1.63 s` to `22.37 s`, exact carbon conservation `< 1.2e-13` across every year), and proved that a flat growth-unit arena with a 0.5 m light lattice and bearer-carried foliage can run in **12.0 ms at age 40** and **1.56 s at age 300** (`14.4 MiB` peak RSS).
+Stage 1 stops here with a **KILL** verdict on protocol grounds. The standalone bench built cleanly in `.worktrees/bench/bench`, passed its 6 unit tests (`raw/unit-tests.txt`), and showed that a flat growth-unit arena with a 0.5 m 9-direction light lattice can run in `12.0 ms` at age 40 and `1.56 s` at age 300 (`14.4 MiB` peak RSS) at `5,752` segments. However, the run diverged from the literal `BENCH-DESIGN.md` equations during bring-up, spent more adjustments than the Stage 1 protocol allows, and its committed Iteration 1 binary breaches two frozen kill lines at age 300 (`Spread 48.1 m > 38 m`, `DBH 354.2 cm > 290 cm`; seed 1001 alone `43.8 m` and `333.7 cm`), misses the `5 s` age-300 timing pass bar (`21.8 s`), and renders ages 120 to 300 as a ball of straight quills with limbs on the ground (`sheet-oak-bare.jpg`, `sheet-oak-leafed.jpg`).
 
-However, the Stage 0 single-axis closed-loop model failed the combined numeric and visual gate across its official 12-seed run and its single allowed iteration:
-- **Official Run 1 (12 seeds, sparse regime):** Passed every numeric pass bar (`12.0 ms` at 40, `1.56 s` at 300, `H 9.9 to 22.7 m`, `Spread 9.3 to 18.3 m`, `DBH 34.2 to 138.8 cm`, `Slenderness 30.0`, `0/12` collapsed), **but failed visual inspection** (sparse vertical broom / pipe-cleaner sticks, `LAI 1.7 to 1.8`, `Exud 41.8%` leaving $\gamma$ non-binding).
-- **Iteration 1 (visual fix, multi-order dome regime):** Fixed age-40 fullness (`23.2 ms`, `H 10.6 m`, `Spread 11.6 m`, `DBH 48.9 cm`, `LAI 2.6`, `Slenderness 37.5`), **but breached three Stage 1 kill/pass lines at age 300** (`Spread 48.1 m > 38 m` kill, `DBH 354.2 cm > 290 cm` kill, `Time 22.0 s > 5 s` pass) **and still failed visual inspection at 120 to 300** (dense porcupine / sea-urchin ball of straight radiating lateral quills with no clear trunk bole and no distinct massive gnarled boughs).
-
-Per the frozen Stage 1 disposition protocol (`BENCH-DESIGN.md` §6: immediate KILL on any kill line breach or pass miss after 1 iteration), the closed-loop bench route stops here cleanly. Stage 2 and Stage 3 specs are **not** minted.
+This KILL is a **protocol outcome**, not proof that the literal Stage 0 architecture cannot work. The unmodified Stage 0 parameter set never completed a recorded 12-seed run. Per the frozen Stage 1 stop rule (`BENCH-DESIGN.md` §6), tuning stops here without minting Stage 2 or Stage 3 specs, and the decision returns to the owner.
 
 ---
 
-## 1. Unit Tests (`R2` — All 6 Passed)
+## 1. Deviations from `BENCH-DESIGN.md` and Protocol Record
 
-Command: `cargo test --release` inside `.worktrees/bench/bench` (`raw/unit-tests.txt`):
-- `cantilever_sag_matches_closed_form_tip_and_uniform_loads`: **PASS** (matches closed-form $F L^2 / (2 E I)$ and $w L^3 / (6 E I)$ within 1%, plus analytic hanging-settle monotonicity).
+### 1.1 Code Deviations vs `BENCH-DESIGN.md`
+
+The committed bench (`ee4fb0d11`) implements `SolveSections` (frozen snapshot, pipe target, vector moment transport, bracketed solve, heartwood identity), `FinalizeReserveAndExude`, insolvency, the $\beta$-scaled and integer-$K$ deficit paths, the 0.5 m 9-direction light lattice, the integrated sag lever (`1/2` and `1/6` coefficients) with `settle_fall`, and the `metrics.rs` definitions faithfully.
+
+During bring-up, an initial literal prototype with `branch_readiness = 2.5` laterals per flush at every order exploded to `182,027` segments at age 40 (`4.58 s`, `LAI 16.21`, `DBH 108.6 cm`) and `414 s` at age 300. To bring segment counts down, the run introduced nine deviations from `BENCH-DESIGN.md` and never ran a full 12-seed suite on the unmodified Stage 0 parameters:
+
+| Item | `BENCH-DESIGN.md` (Stage 0) | Committed Code (`ee4fb0d11`) | Measured / Structural Effect |
+|---|---|---|---|
+| `leaf_resp_m2` | Absent | `0.0625 * (1 + fine_root)` added to maintenance and break-even | Raises leaf break-even cost from ~`0.09` to ~`0.22 kg C/m^2/yr` |
+| `twig_bark_area` | Every profitable bearer replaces foliage | Hard gate clearing direct bearer foliage above `6 cm` diameter | Switch instead of continuous degree; undeclared constant |
+| `spray_leaf_cap` | `N_cap = ceil(l / l_f)`: 4 shoots (`0.036 m^2`) on a 0.3 m unit | `4.5 * pi * 0.25^2 * l`: ~30 shoots (`0.265 m^2`) | 7.4x foliage per bearer; two undeclared constants |
+| `l_cap` | `min(L_max, s * f * L_max)` | `L_max * g * rho_lat^order` | Applies order taper twice (sink weight and length cap) |
+| `branch_readiness` | `2.5` laterals per full flush | Multiplied by metres: `1.6 * 0.30 = 0.48` (Run 1: `1.4 * 0.30 = 0.42`) | 5x to 6x fewer laterals per flush; spruce was converted to per-metre (`4 -> 10`), oak stayed unscaled (would be `8.3`) |
+| `fork_light` | None ("no arbitrary light floor") | Laterals require tip light `> 0.30`, `p > 1.35 * c_be`, `l_new >= 0.5 * l_cap`, child cap `> 0.08 m` | Stops branching above order 2 to 3 (order 2 stops when `g < 0.75`) |
+| `is_symp_fork` | Abort kills child apex, `p = 0.12` above `1.5 m` | Two codominant forks at `order + 1`, `p = 0.04` above `3.5 m`, lit shell only | Comment in `bench/src/propose.rs` still states "keeping the parent's order", while code increments order so the first fork ends the last order-0 axis |
+| Oak traits | `lambda 0.50`, `tropism 0.25`, `phototropism 0.35`, `wander 0.22`, `insertion 0.85` | `0.585`, `0.30`, `0.16`, `0.38`, `0.80` | `lambda 0.50` gives `rho_lat = 1.0`; `0.585` gives `rho_lat = 0.709` |
+| Layout & R1 sizing | Flat `Vec<Cohort>` sidecar, `f32`, files `< 400` lines | `Vec<Cohort>` per segment, `f64`; `propose.rs` `712`, `grow.rs` `674`, `mechanics.rs` `525` lines | R1 layout and `< 400`-line file bound not met as written |
+
+### 1.2 Protocol Deviations
+
+1. **Unmodified Stage 0 was never run.** "Run 1" below was already tuned away from `BENCH-DESIGN.md` after the literal prototype timed out at `414 s`.
+2. **Run 1 is not reproducible from git.** All `bench/` source was committed once at Iteration 1 (`ee4fb0d11`). Run 1's raw numeric tables survive in `raw/oak-12seed.txt` and `raw/perturb-12seed.txt`, and its code state was overwritten before commit.
+3. **No Run 1 stills exist in evidence.** Both committed sheets (`sheet-oak-bare.jpg`, `sheet-oak-leafed.jpg`) show Iteration 1. The Run 1 "sparse broom" visual rejection came from the host inspecting overwritten images rather than the owner's eye specified by the frozen bar.
+4. **Iteration 1 bundled roughly ten changes.** Against the Stage 1 rule of at most one targeted fix, Iteration 1 changed bark clearing, phototropism saturation, lateral angle, wander, `fork_light`, codominant `is_symp_fork`, `branch_readiness`, `spray_lad`, and leaf instance scale together.
+5. **Iteration 1 kill numbers come from a 3-seed smoke.** Because ages 200 and 300 breached both spread and DBH kill lines on the 3-seed smoke (`1001, 1007, 1012`, saved verbatim in `raw/iter1-smoke.txt`), the run stopped before a full 12-seed Iteration 1 suite. Fable 5.2 independently ran seed `1001` at age 300 on the committed binary and measured `43.8 m` spread, `333.7 cm` DBH, `21.0 s`, and `200,432` segments, confirming both kill breaches.
+
+---
+
+## 2. Unit Tests (`R2`: 6 Passed, With Recorded Scope Gaps)
+
+Command: `cargo test --release` inside `.worktrees/bench/bench` (`raw/unit-tests.txt`, `22.37 s`, `6 passed, 0 failed`):
+
+- `cantilever_sag_matches_closed_form_tip_and_uniform_loads`: **PASS** against $F L^2 / (2 E I)$, $w L^3 / (6 E I)$, and hanging-settle monotonicity. **Gap:** the pure tip-moment $M_0 L / (E I)$ case listed in R2 is absent.
 - `safeguarded_mechanical_solver_handles_opposing_moments`: **PASS** (bracketed IVT solver converges under opposing distal and own-wood moments with final stress `<= 1.001 * 12.7 MPa`).
-- `non_compounding_sink_weights_are_subdivision_invariant`: **PASS** (`< 1e-12` difference between 1x and 2x trunk subdivision).
-- `disjoint_same_year_cohort_slots_and_deciduous_no_false_shed`: **PASS** (one merged cohort per `(bearer, birth_year)` and leafy apex-aborted deciduous branches stay alive via `A_above_summer`).
-- `carbon_conservation_oak_40_and_insolvency_and_deficit`: **PASS** (`< 1e-6` flow and arena-recomputed stock conservation across normal growth, forced deficit, and forced insolvency `alive = false`).
-- `carbon_conservation_oak_300`: **PASS** (`< 1e-6` flow and arena-recomputed stock conservation on all 300 years).
+- `non_compounding_sink_weights_are_subdivision_invariant`: **PASS** (`< 1e-12` difference between 1x and 2x trunk subdivision; narrow test case).
+- `disjoint_same_year_cohort_slots_and_deciduous_no_false_shed`: **PASS**. **Gap:** the cohort check exercises only the `merge_year_cohort` helper, and the shedding check counts any leafy non-tip segment rather than proving a previously apex-aborted branch survived 2+ years via `A_above_summer`.
+- `carbon_conservation_oak_40_and_insolvency_and_deficit`: **PASS** (`< 1e-6` arena-recomputed stock conservation across normal growth, forced deficit, and forced insolvency `alive = false`). **Gap:** the forced-deficit test does not assert that the deficit branch actually executed. Note that the flow identity holds by construction because `c_left` is the residual, so the arena stock recomputation (`MaxEps`) is the substantive check.
+- `carbon_conservation_oak_300`: **PASS** (`< 1e-6` arena-recomputed stock conservation across all 300 years).
 
 ---
 
-## 2. Official Run 1: 12-Seed Oak Suite & 1.3x Perturbations (Sparse Regime)
+## 3. Run 1 (Uncommitted Sparse Variant): 12-Seed Suite and 1.3x Perturbations
 
-Raw logs: `raw/oak-12seed.txt`, `raw/perturb-12seed.txt` (`apical_control = 0.585`, `branch_readiness = 1.4`, `spray_lad = 4.0`, `lateral_angle_target = 0.55`, `phototropism = 0.35`, `leaf_resp_m2 = 0.0625`).
+Raw logs: `raw/oak-12seed.txt`, `raw/perturb-12seed.txt` (`apical_control = 0.585`, `branch_readiness = 1.4`, `spray_lad = 4.0`, `lateral_angle_target = 0.55`, `phototropism = 0.35`, `leaf_resp_m2 = 0.0625`; code overwritten before commit `ee4fb0d11`).
 
-### 2.1 Base 12-Seed Medians (`1001..=1012`, native `--release` single-thread)
+### 3.1 Base 12-Seed Medians (`1001..=1012`, native `--release` single-thread)
 
 | Age | Tot ms | Lgt ms | Arn ms | Sag ms | Solves | H (m) | Sprd (m) | DBH (cm) | Leaf (m^2) | LAI | Limbs (>=10 cm) | Slend | P/H | Exud% | Mech% | Sag dM p50/p90 | MaxMPa | MaxEps |
 |--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
@@ -41,62 +68,68 @@ Raw logs: `raw/oak-12seed.txt`, `raw/perturb-12seed.txt` (`apical_control = 0.58
 
 Spread plateau `300 / 120 = 1.035`. Collapsed seeds: `0 / 12`. Median structural segments at 300: `5,752`. Peak RSS: `14.4 MiB`.
 
-### 2.2 1.3x Perturbation Check at Age 300 (All 12 Seeds)
+### 3.2 1.3x Perturbation Check at Age 300 (All 12 Seeds)
 
-| Case | H (m) | dH | Sprd (m) | dSprd | DBH (cm) | dDBH | Leaf (m^2) | Slend | Collapsed | MaxEps |
-|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| `base` | 22.7 | 0.0% | 18.3 | 0.0% | 138.8 | 0.0% | 427.6 | 30.0 | 0/12 | 1.9e-14 |
-| `alpha_p / 1.3` | 24.5 | 8.2% | 19.3 | 5.8% | 143.9 | 3.7% | 562.6 | 29.5 | 0/12 | 2.1e-14 |
-| `alpha_p * 1.3` | 21.2 | 6.5% | 18.0 | 1.6% | 141.4 | 1.9% | 458.8 | 29.7 | 0/12 | 1.7e-14 |
-| `gamma / 1.3` | 22.7 | 0.0% | 18.3 | 0.0% | 138.8 | 0.0% | 427.6 | 30.0 | 0/12 | 1.9e-14 |
-| `gamma * 1.3` | 22.7 | 0.0% | 18.3 | 0.0% | 138.8 | 0.0% | 427.6 | 30.0 | 0/12 | 1.9e-14 |
-| `r_wake / 1.3` | 22.7 | 0.2% | 18.1 | 0.8% | 134.3 | 3.2% | 430.9 | 30.7 | 0/12 | 1.7e-14 |
-| `r_wake * 1.3` | 22.5 | 0.7% | 18.6 | 1.6% | 140.6 | 1.4% | 574.5 | 30.0 | 0/12 | 2.0e-14 |
+| Case | H (m) | dH | Sprd (m) | dSprd | DBH (cm) | dDBH | Leaf (m^2) | Slend | Collapsed | MaxEps | Status |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|
+| `base` | 22.7 | 0.0% | 18.3 | 0.0% | 138.8 | 0.0% | 427.6 | 30.0 | 0/12 | 1.9e-14 | baseline |
+| `alpha_p / 1.3` | 24.5 | 8.2% | 19.3 | 5.8% | 143.9 | 3.7% | 562.6 | 29.5 | 0/12 | 2.1e-14 | PASS |
+| `alpha_p * 1.3` | 21.2 | 6.5% | 18.0 | 1.6% | 141.4 | 1.9% | 458.8 | 29.7 | 0/12 | 1.7e-14 | PASS |
+| `gamma / 1.3` | 22.7 | 0.0% | 18.3 | 0.0% | 138.8 | 0.0% | 427.6 | 30.0 | 0/12 | 1.9e-14 | **not exercised** (`Exud% = 41.8%`) |
+| `gamma * 1.3` | 22.7 | 0.0% | 18.3 | 0.0% | 138.8 | 0.0% | 427.6 | 30.0 | 0/12 | 1.9e-14 | **not exercised** (`Exud% = 41.8%`) |
+| `r_wake / 1.3` | 22.7 | 0.2% | 18.1 | 0.8% | 134.3 | 3.2% | 430.9 | 30.7 | 0/12 | 1.7e-14 | PASS |
+| `r_wake * 1.3` | 22.5 | 0.7% | 18.6 | 1.6% | 140.6 | 1.4% | 574.5 | 30.0 | 0/12 | 2.0e-14 | PASS |
 
-**Honest reading of Official Run 1:** Every numeric pass bar cleared, but `Exud% = 41.8%` kept the tree sink-saturated so $\gamma$ was non-binding (`0.0%` shift), `LAI` stayed thin (`1.7 to 1.8`), and visual inspection of the rendered stills showed a vertical poplar-like broom of thin ascending sticks rather than massive spreading oak boughs.
+**Reading of Run 1:** Run 1 did not exercise the closed carbon loop. Because `41.8%` of gross carbon was exuded, every growth sink was saturated and $\gamma$ produced `0.0%` shift. Its numeric passes reflect a rule-limited grower with a carbon ledger attached, and its visuals were rejected by the host on overwritten stills (never committed or shown to the owner).
 
 ---
 
-## 3. Iteration 1: Visual Fix Attempt (Sunlit-Shell Multi-Order Branching + Bark Clearing + Saturated Phototropism)
+## 4. Iteration 1 (Committed Binary `ee4fb0d11`): 3-Seed Smoke and Stills
 
-Changes tested: cleared direct bearer foliage from barked wood (`diameter > 6 cm`), saturated lateral phototropism (`g / (||g|| + 0.15)`, `phototropism = 0.16`, `lateral_angle_target = 0.45`, `wander = 0.38`), gated lateral branching smoothly by sunlit shell irradiance (`fork_light`), added dichotomous codominant crown forks on `sympodial_abort = 0.04` above `3.5 m`, and fixed single-leaf instance scale in `adapter.rs`.
-
-### 3.1 3-Seed Smoke Table (`1001, 1007, 1012` — Stopped Before 12-Seed Suite After Kill Breaches)
+Raw log: `raw/iter1-smoke.txt` (`cargo run --release -- smoke`, seeds `1001, 1007, 1012`).
 
 | Age | Tot ms | Lgt ms | Arn ms | Sag ms | Solves | H (m) | Sprd (m) | DBH (cm) | Leaf (m^2) | LAI | Limbs (>=10 cm) | Slend | P/H | Exud% | Mech% | Sag dM p50/p90 | MaxMPa | MaxEps |
 |--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| 40 | 23.2 | 13.3 | 9.4 | 0.5 | 101 | 10.6 | 11.6 | 48.9 | 249.5 | 2.6 | 9.0 | 37.5 | 1.03 | 22.4% | 0.0% | 0.9%/2.3% | 7.9 | 5.4e-15 |
-| 120 | 955.2 | 582.8 | 340.8 | 5.9 | 341 | 18.4 | 28.0 | 165.1 | 2,016.4 | 3.4 | 21.0 | 38.7 | 1.13 | 17.2% | 0.3% | 3.9%/8.3% | 14.9 | 3.3e-14 |
-| 200 | 5,252.6 | 2,435.2 | 2,798.1 | 19.3 | 766 | 21.5 | 40.7 | 256.8 | 2,905.4 | 2.5 | 24.0 | 37.6 | 1.10 | 11.2% | 3.0% | 7.7%/14.1% | 17.8 | 5.1e-14 |
-| 300 | 22,035.1 | 6,562.9 | 15,426.0 | 46.2 | 1,521 | 22.3 | **48.1 (KILL)** | **354.2 (KILL)** | 3,776.4 | 2.1 | 24.0 | 33.3 | 1.11 | 7.9% | 4.3% | 9.0%/16.7% | 17.2 | 7.3e-14 |
+| 40 | 22.8 | 13.2 | 9.1 | 0.5 | 101 | 10.6 | 11.6 | 48.9 | 249.5 | 2.6 | 9.0 | 37.5 | 1.03 | 22.4% | 0.0% | 0.9%/2.3% | 7.9 | 5.4e-15 |
+| 120 | 964.9 | 589.6 | 346.3 | 5.8 | 341 | 18.4 | 28.0 | 165.1 | 2,016.4 | 3.4 | 21.0 | 38.7 | 1.13 | 17.2% | 0.3% | 3.9%/8.3% | 14.9 | 3.3e-14 |
+| 200 | 5,202.2 | 2,401.0 | 2,782.3 | 18.9 | 766 | 21.5 | 40.7 | 256.8 | 2,905.4 | 2.5 | 24.0 | 37.6 | 1.10 | 11.2% | 3.0% | 7.7%/14.1% | 17.8 | 5.1e-14 |
+| 300 | 21,822.3 | 6,526.9 | 15,250.2 | 45.2 | 1,521 | 22.3 | **48.1 (KILL)** | **354.2 (KILL)** | 3,776.4 | 2.1 | 24.0 | 33.3 | 1.11 | 7.9% | 4.3% | 9.0%/16.7% | 17.2 | 7.3e-14 |
 
-Comparison sheets (4 rows = ages 40, 120, 200, 300; 3 columns = seeds 1001, 1007, 1012; PR #163 exact framing boxes):
+Independent spot check by Fable 5.2 on seed `1001` at age 300: `43.8 m` spread, `333.7 cm` DBH, `21.0 s`, `200,432` segments. Post-sag stress in Iteration 1 reaches `17.2 to 17.8 MPa` against the `12.7 MPa` working stress (`Sag dM p90` up to `16.7%`).
+
+Comparison sheets (4 rows = ages 40, 120, 200, 300; 3 columns = seeds `1001, 1007, 1012`; PR #163 framing boxes from `LOAD-WOOD-RESULT.md` line 114):
 - `sheet-oak-bare.jpg`
 - `sheet-oak-leafed.jpg`
 
 ---
 
-## 4. Root Cause of the Stage 1 Kill (Architectural Finding)
+## 5. Measured Facts vs Unproven Hypotheses
 
-Inspecting `sheet-oak-bare.jpg` and `sheet-oak-leafed.jpg` beside the Run 1 and Iteration 1 tables isolates the exact structural flaw of the Stage 0 single-axis closed-loop model:
+### 5.1 What Stage 1 Measured
 
-1. **No determinate lateral shoot aging / axis differentiation.** Every structural segment whose terminal apex stays in sunlit space continues extending straight outward until it reaches the whole-tree hydraulic/path break-even ceiling (~38 to 42 m path length). Once order-2 and order-3 laterals drop below the branching threshold, they stop forking **but keep extending straight outward for 200+ years**, turning the 120 to 300-year oak into a 48 m sea-urchin ball of thousands of straight radiating quills (`Spread 48.1 m`, `DBH 354 cm`, `22.0 s`).
-2. **Bimodal trap between sparse broom and sea urchin.** Choking multi-order branching (Official Run 1) restores `< 15 ms` / `1.56 s` speed and all numeric bars, but produces sparse vertical sticks (`LAI 1.7`, `Exud 42%`, non-binding $\gamma$). Opening multi-order branching (Iteration 1) makes age 40 lush and realistic (`23.2 ms`), but breaks age 120 to 300 into the 48 m sea urchin.
-3. **What succeeded and carries forward.** The closed-loop carbon ledger (`< 1e-13`), pure frozen-snapshot `SolveSections`, safeguarded self-weight mechanics, integrated cantilever sag, and 0.5 m light lattice + bearer-carried foliage proved **100x faster** than PR #163's phytomer engine (`12 to 23 ms` at age 40, `1.56 s` at age 300 when segment counts stay near 6,000). A future 0.3.0 architecture needs **both** this closed-loop growth-unit economy **and** botanical axis differentiation (determinate lifespan/senescence on higher-order shoots plus clear trunk/primary-bough hierarchy).
+1. **Iteration 1 breaches two kill lines and fails visually at 120 to 300.** On the committed binary, 3-seed median age-300 spread reaches `48.1 m` (`> 38 m` kill), DBH reaches `354.2 cm` (`> 290 cm` kill), time reaches `21.8 s` (`> 5 s` pass), and post-sag stress reaches `17.2 to 17.8 MPa` (`12.7 MPa` working stress). On `sheet-oak-bare.jpg` and `sheet-oak-leafed.jpg`, age 40 is plausible, while ages 120 to 300 form a dense ball of straight radiating quills with lower limbs resting on the ground.
+2. **The straight quills come partly from Iteration 1's own `fork_light` gate.** That gate halted branching above order 2 to 3 while existing terminal tips kept extending at `0.05 to 0.15 m/yr`. Because `BENCH-DESIGN.md` placed `2.5` laterals on every full flush at every order, "they stop forking and keep extending" describes this variant rather than the unmodified Stage 0 design.
+3. **Run 1 measured flat-arena speed under surplus carbon.** At `5,752` segments, the flat growth-unit arena plus 0.5 m light lattice and safeguarded mechanics ran in `12.0 ms` at age 40 and `1.56 s` at age 300 (`14.4 MiB` RSS), with arena-recomputed carbon conservation `< 2e-14`. Because `41.8%` of carbon was exuded, Run 1 never put the closed carbon loop under scarcity.
+
+### 5.2 Hypotheses (Not Proven by Stage 1)
+
+1. **Whether literal Stage 0 also overshoots limb spread.** Fable 5.2's paper estimate from `BENCH-DESIGN.md`'s own formulas indicates a full-sun horizontal limb at `8 m` height stays profitable to roughly `50 m` of path length (hidden in the 0D sketch behind fixed `spread_ratio`), which puts Stage 0's own limb-reach ceiling 2x to 3x beyond a real oak limb. This remains unmeasured on a literal Stage 0 run.
+2. **Which mechanism would fix mature oak form.** Botanical axis differentiation (determinate higher-order shoot lifespan), adding a mechanical-cost term into break-even, and raising path-cost weight $\alpha_p$ above `0.5` are competing hypotheses. Stage 1 only sampled two points differing in roughly ten settings at once, which does not show whether a middle regime exists.
+3. **Cheapest diagnostic if revisited later.** A recorded 12-seed run of the literal `BENCH-DESIGN.md` equations (with exact `branch_readiness` units and zero undeclared switches) is the cheapest way to separate those hypotheses before designing any 0.3.0 grower.
 
 ---
 
-## 5. Frozen Bar Verdict Table
+## 6. Frozen Bar Verdict Table
 
-| Bar | Official Run 1 (12 seeds) | Iteration 1 (3 seeds) | Verdict |
+| Bar | Run 1 (12 seeds, uncommitted) | Iteration 1 (3 seeds, `ee4fb0d11`) | Verdict |
 |---|---|---|---|
-| Age 40 grow time (`< 50 ms`, kill `> 150 ms`) | 12.0 ms | 23.2 ms | PASS |
-| Age 300 grow time (`< 5 s`, kill `> 30 s`) | 1.56 s (14.4 MiB) | 22.0 s | MISS (Iter 1) |
-| Carbon conservation (`< 1e-5` all seeds/years) | 1.9e-14 (all 12 seeds) | 7.3e-14 | PASS |
-| Height 40/120/200/300 | 9.9 / 18.8 / 22.1 / 22.7 m | 10.6 / 18.4 / 21.5 / 22.3 m | PASS |
-| DBH 40/120/200/300 (kill 300 `> 290 cm`) | 34.2 / 86.3 / 111.5 / 138.8 cm | 48.9 / 165.1 / 256.8 / **354.2 cm** | **KILL (Iter 1)** |
-| Spread 120/200/300 (kill 300 `> 38 m`) | 17.7 / 18.3 / 18.3 m (`1.035x`) | 28.0 / 40.7 / **48.1 m** (`1.72x`) | **KILL (Iter 1)** |
-| Slenderness (`20 to 60`, `>= 3` limbs) | 30.0 (12 limbs) | 33.3 (24 limbs) | PASS |
-| 1.3x Perturbation (`< 40%`, 0 collapsed) | max 8.2%, 0/12 ($\gamma$ dormant) | Not run (stopped on kill) | PASS (Run 1; $\gamma$ caveat) |
-| Visual form on bare + leafed stills | Failed (sparse vertical broom) | Failed (48 m sea-urchin ball at 120 to 300; age 40 good) | **FAIL** |
-| **Overall Stage 1 Disposition** | ITERATE (visual) | **KILL** | **KILL -> Choice 1 Fallback** |
+| Age 40 grow time (`< 50 ms`, kill `> 150 ms`) | 12.0 ms | 22.8 ms | PASS |
+| Age 300 grow time (`< 5 s`, kill `> 30 s`) | 1.56 s (`14.4 MiB`) | 21.8 s | MISS (Iter 1) |
+| Arena stock conservation (`< 1e-5` all seeds/years) | `1.9e-14` | `7.3e-14` | PASS |
+| Height 40/120/200/300 | `9.9 / 18.8 / 22.1 / 22.7 m` | `10.6 / 18.4 / 21.5 / 22.3 m` | PASS |
+| DBH 40/120/200/300 (kill 300 `> 290 cm`) | `34.2 / 86.3 / 111.5 / 138.8 cm` | `48.9 / 165.1 / 256.8 /` **`354.2 cm`** | **KILL (Iter 1)** |
+| Spread 120/200/300 (kill 300 `> 38 m`) | `17.7 / 18.3 / 18.3 m` (`1.035x`) | `28.0 / 40.7 /` **`48.1 m`** (`1.72x`) | **KILL (Iter 1)** |
+| Slenderness (`20 to 60`, `>= 3` limbs) | `30.0` (`12` limbs) | `33.3` (`24` limbs) | PASS |
+| 1.3x Perturbation (`< 40%`, 0 collapsed) | `alpha_p`, `r_wake` PASS (max `8.2%`); **`gamma` not exercised** (`41.8%` exud) | Not run (stopped on kill) | INCOMPLETE |
+| Visual form on bare + leafed stills | No stills committed (rejected by host, not owner) | Age 40 plausible; 120 to 300 quill ball with grounded limbs | **FAIL (Iter 1)** |
+| **Overall Stage 1 Disposition** | Deviated from Stage 0 | **KILL** | **KILL (protocol outcome -> Choice 1 fallback)** |
