@@ -16,7 +16,7 @@ This KILL is a **protocol outcome**, not proof that the literal Stage 0 architec
 
 The committed bench (`ee4fb0d11`) implements `SolveSections` (frozen snapshot, pipe target, vector moment transport, bracketed solve, heartwood identity), `FinalizeReserveAndExude`, insolvency, the $\beta$-scaled and integer-$K$ deficit paths, the 0.5 m 9-direction light lattice, the integrated sag lever (`1/2` and `1/6` coefficients) with `settle_fall`, and the `metrics.rs` definitions faithfully.
 
-During bring-up, an initial literal prototype with `branch_readiness = 2.5` laterals per flush at every order exploded to `182,027` segments at age 40 (`4.58 s`, `LAI 16.21`, `DBH 108.6 cm`) and `414 s` at age 300. To bring segment counts down, the run introduced nine deviations from `BENCH-DESIGN.md` and never ran a full 12-seed suite on the unmodified Stage 0 parameters:
+During bring-up, an unrecorded initial literal prototype with `branch_readiness = 2.5` laterals per flush at every order was observed at `182,027` segments at age 40 (`4.58 s`, `LAI 16.21`, `DBH 108.6 cm`) and `414 s` at age 300 (unrecorded bring-up observations, with no saved raw log, commit, or seed count). To bring segment counts down, the run introduced nine deviations from `BENCH-DESIGN.md` and never ran a recorded 12-seed suite on the unmodified Stage 0 parameters:
 
 | Item | `BENCH-DESIGN.md` (Stage 0) | Committed Code (`ee4fb0d11`) | Measured / Structural Effect |
 |---|---|---|---|
@@ -32,7 +32,7 @@ During bring-up, an initial literal prototype with `branch_readiness = 2.5` late
 
 ### 1.2 Protocol Deviations
 
-1. **Unmodified Stage 0 was never run.** "Run 1" below was already tuned away from `BENCH-DESIGN.md` after the literal prototype timed out at `414 s`.
+1. **Unmodified Stage 0 had no recorded 12-seed run.** It was run unrecorded during bring-up (see §1.1 observations) and never as a 12-seed suite; "Run 1" below was already tuned away from `BENCH-DESIGN.md`.
 2. **Run 1 is not reproducible from git.** All `bench/` source was committed once at Iteration 1 (`ee4fb0d11`). Run 1's raw numeric tables survive in `raw/oak-12seed.txt` and `raw/perturb-12seed.txt`, and its code state was overwritten before commit.
 3. **No Run 1 stills exist in evidence.** Both committed sheets (`sheet-oak-bare.jpg`, `sheet-oak-leafed.jpg`) show Iteration 1. The Run 1 "sparse broom" visual rejection came from the host inspecting overwritten images rather than the owner's eye specified by the frozen bar.
 4. **Iteration 1 bundled roughly ten changes.** Against the Stage 1 rule of at most one targeted fix, Iteration 1 changed bark clearing, phototropism saturation, lateral angle, wander, `fork_light`, codominant `is_symp_fork`, `branch_readiness`, `spray_lad`, and leaf instance scale together.
@@ -95,7 +95,7 @@ Raw log: `raw/iter1-smoke.txt` (`cargo run --release -- smoke`, seeds `1001, 100
 | 200 | 5,202.2 | 2,401.0 | 2,782.3 | 18.9 | 766 | 21.5 | 40.7 | 256.8 | 2,905.4 | 2.5 | 24.0 | 37.6 | 1.10 | 11.2% | 3.0% | 7.7%/14.1% | 17.8 | 5.1e-14 |
 | 300 | 21,822.3 | 6,526.9 | 15,250.2 | 45.2 | 1,521 | 22.3 | **48.1 (KILL)** | **354.2 (KILL)** | 3,776.4 | 2.1 | 24.0 | 33.3 | 1.11 | 7.9% | 4.3% | 9.0%/16.7% | 17.2 | 7.3e-14 |
 
-Independent spot check by Fable 5.2 on seed `1001` at age 300: `43.8 m` spread, `333.7 cm` DBH, `21.0 s`, `200,432` segments. Post-sag stress in Iteration 1 reaches `17.2 to 17.8 MPa` against the `12.7 MPa` working stress (`Sag dM p90` up to `16.7%`).
+Independent spot check by Fable 5.2 on seed `1001` at age 300: `43.8 m` spread, `333.7 cm` DBH, `21.0 s`, `200,432` segments. Post-sag stress in Iteration 1 reaches `17.2 to 17.8 MPa` against the `12.7 MPa` working stress (`Sag dM p90` up to `16.7%`). Peak RSS was not measured for Iteration 1 because the `smoke` subcommand does not print `VmHWM`.
 
 Comparison sheets (4 rows = ages 40, 120, 200, 300; 3 columns = seeds `1001, 1007, 1012`; PR #163 framing boxes from `LOAD-WOOD-RESULT.md` line 114):
 - `sheet-oak-bare.jpg`
@@ -115,7 +115,7 @@ Comparison sheets (4 rows = ages 40, 120, 200, 300; 3 columns = seeds `1001, 100
 
 1. **Whether literal Stage 0 also overshoots limb spread.** Fable 5.2's paper estimate from `BENCH-DESIGN.md`'s own formulas indicates a full-sun horizontal limb at `8 m` height stays profitable to roughly `50 m` of path length (hidden in the 0D sketch behind fixed `spread_ratio`), which puts Stage 0's own limb-reach ceiling 2x to 3x beyond a real oak limb. This remains unmeasured on a literal Stage 0 run.
 2. **Which mechanism would fix mature oak form.** Botanical axis differentiation (determinate higher-order shoot lifespan), adding a mechanical-cost term into break-even, and raising path-cost weight $\alpha_p$ above `0.5` are competing hypotheses. Stage 1 only sampled two points differing in roughly ten settings at once, which does not show whether a middle regime exists.
-3. **Cheapest diagnostic if revisited later.** A recorded 12-seed run of the literal `BENCH-DESIGN.md` equations (with exact `branch_readiness` units and zero undeclared switches) is the cheapest way to separate those hypotheses before designing any 0.3.0 grower.
+3. **Diagnostic cost if revisited later.** A logged single-seed run of the literal `BENCH-DESIGN.md` equations (with exact `branch_readiness` units and zero undeclared switches) can test those hypotheses before designing any 0.3.0 grower. If the unrecorded bring-up timing (`414 s` at age 300) holds, a single seed takes roughly 7 minutes (and a 12-seed run roughly 80 minutes single-thread) while breaching the `30 s` time kill line and the `65 cm` age-40 DBH kill line immediately.
 
 ---
 
@@ -124,12 +124,12 @@ Comparison sheets (4 rows = ages 40, 120, 200, 300; 3 columns = seeds `1001, 100
 | Bar | Run 1 (12 seeds, uncommitted) | Iteration 1 (3 seeds, `ee4fb0d11`) | Verdict |
 |---|---|---|---|
 | Age 40 grow time (`< 50 ms`, kill `> 150 ms`) | 12.0 ms | 22.8 ms | PASS |
-| Age 300 grow time (`< 5 s`, kill `> 30 s`) | 1.56 s (`14.4 MiB`) | 21.8 s | MISS (Iter 1) |
+| Age 300 grow time (`< 5 s`, kill `> 30 s`; RSS `< 1 GiB`) | 1.56 s (`14.4 MiB`) | 21.8 s (RSS not measured) | MISS (Iter 1; RSS open) |
 | Arena stock conservation (`< 1e-5` all seeds/years) | `1.9e-14` | `7.3e-14` | PASS |
 | Height 40/120/200/300 | `9.9 / 18.8 / 22.1 / 22.7 m` | `10.6 / 18.4 / 21.5 / 22.3 m` | PASS |
 | DBH 40/120/200/300 (kill 300 `> 290 cm`) | `34.2 / 86.3 / 111.5 / 138.8 cm` | `48.9 / 165.1 / 256.8 /` **`354.2 cm`** | **KILL (Iter 1)** |
 | Spread 120/200/300 (kill 300 `> 38 m`) | `17.7 / 18.3 / 18.3 m` (`1.035x`) | `28.0 / 40.7 /` **`48.1 m`** (`1.72x`) | **KILL (Iter 1)** |
 | Slenderness (`20 to 60`, `>= 3` limbs) | `30.0` (`12` limbs) | `33.3` (`24` limbs) | PASS |
 | 1.3x Perturbation (`< 40%`, 0 collapsed) | `alpha_p`, `r_wake` PASS (max `8.2%`); **`gamma` not exercised** (`41.8%` exud) | Not run (stopped on kill) | INCOMPLETE |
-| Visual form on bare + leafed stills | No stills committed (rejected by host, not owner) | Age 40 plausible; 120 to 300 quill ball with grounded limbs | **FAIL (Iter 1)** |
+| Visual form on bare + leafed stills | No stills committed (rejected by host, not owner) | Age 40 plausible; 120 to 300 quill ball with grounded limbs (host + Fable 5.2 reading) | **PENDING OWNER EYE** (numeric KILL stands regardless) |
 | **Overall Stage 1 Disposition** | Deviated from Stage 0 | **KILL** | **KILL (protocol outcome -> Choice 1 fallback)** |
