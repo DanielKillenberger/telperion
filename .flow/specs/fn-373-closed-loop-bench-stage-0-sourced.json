@@ -1,7 +1,7 @@
 {
   "branch_name": "fn-373-closed-loop-bench-stage-0-sourced",
-  "completion_review_status": "unknown",
-  "completion_reviewed_at": null,
+  "completion_review_status": "not_required",
+  "completion_reviewed_at": "2026-11-22T16:20:05.632569Z",
   "created_at": "2026-11-22T15:27:58.511667Z",
   "default_impl": null,
   "default_review": null,
@@ -29,5 +29,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-11-22T15:27:59.654479Z"
+  "updated_at": "2026-11-22T16:20:05.632576Z"
 }
