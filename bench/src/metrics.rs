@@ -1,8 +1,9 @@
-//! Stage 1 measurement contract (`BENCH-DESIGN.md` §6): geometric main stem,
-//! cross-z=1.3m DBH, height, spread, primary-limb slenderness, collapse metrics,
-//! and 12-seed / 1.3x perturbation aggregations.
+//! Bench v2 measurement contract (`BENCH-V2-DESIGN.md` §7.3): geometric main stem,
+//! cross-z=1.3m DBH, height, spread, primary-limb slenderness, scarcity/leftover shares,
+//! collapse checks, 12-seed suite, and null-salt noise baseline.
 
-use crate::grow::{grow, mark_main_stem, BenchTree};
+use crate::arena::mark_main_stem;
+use crate::grow::{grow, BenchTree};
 use crate::rng::{norm, sub};
 use crate::traits::{ModelConstants, Traits};
 
@@ -27,6 +28,8 @@ pub struct TreeMetrics {
     pub collapsed: bool,
     pub main_stem_path_over_h: f64,
     pub exudation_share: f64,
+    pub scarcity_year_share: f64,
+    pub solver_leftover_share: f64,
     pub mech_bound_share: f64,
     pub max_eps_flow: f64,
     pub max_eps_stock: f64,
@@ -41,7 +44,8 @@ pub struct TreeMetrics {
 }
 
 pub fn measure(tree: &BenchTree, seed: u64) -> TreeMetrics {
-    let segs = &tree.segs;
+    let arena = &tree.arena;
+    let segs = &arena.segs;
     let pose = &tree.sagged;
     let n = segs.len();
 
@@ -64,7 +68,7 @@ pub fn measure(tree: &BenchTree, seed: u64) -> TreeMetrics {
         let t = pose.tips[i];
         height_m = height_m.max(t[2].max(b[2]).max(0.0));
 
-        let a = s.total_leaf_area();
+        let a = arena.seg_leaf_area(i);
         leaf_area_m2 += a;
         if a > 0.0 {
             min_x = min_x.min(t[0]).min(b[0]);
@@ -73,7 +77,6 @@ pub fn measure(tree: &BenchTree, seed: u64) -> TreeMetrics {
             max_y = max_y.max(t[1]).max(b[1]);
         }
 
-        // Cross z = 1.3 m in either direction.
         let z_lo = b[2].min(t[2]);
         let z_hi = b[2].max(t[2]);
         if z_lo <= 1.3 && z_hi > 1.3 {
@@ -81,7 +84,6 @@ pub fn measure(tree: &BenchTree, seed: u64) -> TreeMetrics {
         }
     }
 
-    // Fallback for trees shorter than 1.3 m: root collar section.
     if dbh_area <= 0.0 && !segs.is_empty() && segs[0].alive() {
         dbh_area = segs[0].section;
     }
@@ -98,7 +100,6 @@ pub fn measure(tree: &BenchTree, seed: u64) -> TreeMetrics {
         0.0
     };
 
-    // Geometric main stem (root to highest living tip) & primary limbs.
     let is_main = mark_main_stem(segs);
     let mut main_stem_path = 0.0f64;
     let mut main_stem_h = 0.0f64;
@@ -114,14 +115,13 @@ pub fn measure(tree: &BenchTree, seed: u64) -> TreeMetrics {
         1.0
     };
 
-    // Children list & subtree leaf area for primary limb analysis.
     let mut children: Vec<Vec<usize>> = vec![Vec::new(); n];
     let mut sub_leaf = vec![0.0f64; n];
     for i in (0..n).rev() {
         if !segs[i].alive() {
             continue;
         }
-        sub_leaf[i] += segs[i].total_leaf_area();
+        sub_leaf[i] += arena.seg_leaf_area(i);
         if segs[i].parent != u32::MAX {
             let p = segs[i].parent as usize;
             children[p].push(i);
@@ -141,13 +141,11 @@ pub fn measure(tree: &BenchTree, seed: u64) -> TreeMetrics {
         if !is_main[p] {
             continue;
         }
-        // Segment `i` is the base of a primary limb attaching directly to `main_stem`.
         total_non_main_leaf += sub_leaf[i];
         max_limb_leaf = max_limb_leaf.max(sub_leaf[i]);
 
         let basal_diam = 2.0 * (segs[i].section / std::f64::consts::PI).sqrt();
         if basal_diam >= 0.10 {
-            // Follow thickest living child from limb base to tip.
             let mut run_len = 0.0f64;
             let mut cur = Some(i);
             while let Some(u) = cur {
@@ -172,8 +170,19 @@ pub fn measure(tree: &BenchTree, seed: u64) -> TreeMetrics {
 
     let tot_gross: f64 = tree.history.iter().map(|h| h.gross_c).sum();
     let tot_exude: f64 = tree.history.iter().map(|h| h.exude_c).sum();
+    let tot_leftover: f64 = tree.history.iter().map(|h| h.solver_leftover_c).sum();
     let exudation_share = if tot_gross > 1e-9 {
         tot_exude / tot_gross
+    } else {
+        0.0
+    };
+    let solver_leftover_share = if tot_gross > 1e-9 {
+        tot_leftover / tot_gross
+    } else {
+        0.0
+    };
+    let scarcity_year_share = if !tree.history.is_empty() {
+        f64::from(tree.scarcity_years) / (tree.history.len() as f64)
     } else {
         0.0
     };
@@ -194,6 +203,8 @@ pub fn measure(tree: &BenchTree, seed: u64) -> TreeMetrics {
         collapsed,
         main_stem_path_over_h,
         exudation_share,
+        scarcity_year_share,
+        solver_leftover_share,
         mech_bound_share: tree.last_mech_bound_share,
         max_eps_flow: tree.max_eps_flow,
         max_eps_stock: tree.max_eps_stock,
@@ -239,6 +250,8 @@ pub struct SuiteSummary {
     pub med_slenderness: f64,
     pub med_path_over_h: f64,
     pub med_exude_share: f64,
+    pub med_scarcity_share: f64,
+    pub med_leftover_share: f64,
     pub med_mech_share: f64,
     pub med_sag_p50: f64,
     pub med_sag_p90: f64,
@@ -250,9 +263,7 @@ pub struct SuiteSummary {
 }
 
 pub fn run_suite(traits: &Traits, mc: &ModelConstants, seeds: &[u64], age: u32) -> SuiteSummary {
-    // 1 warm-up run excluded from timing (per BENCH-DESIGN.md §6).
     let _ = grow(traits, mc, seeds[0], age);
-
     let mut rows = Vec::with_capacity(seeds.len());
     for &seed in seeds {
         let tree = grow(traits, mc, seed, age);
@@ -281,6 +292,8 @@ pub fn run_suite(traits: &Traits, mc: &ModelConstants, seeds: &[u64], age: u32) 
         med_slenderness: med_of(|r| r.limb_slenderness_med),
         med_path_over_h: med_of(|r| r.main_stem_path_over_h),
         med_exude_share: med_of(|r| r.exudation_share),
+        med_scarcity_share: med_of(|r| r.scarcity_year_share),
+        med_leftover_share: med_of(|r| r.solver_leftover_share),
         med_mech_share: med_of(|r| r.mech_bound_share),
         med_sag_p50: med_of(|r| r.p50_sag_moment_diff),
         med_sag_p90: med_of(|r| r.p90_sag_moment_diff),

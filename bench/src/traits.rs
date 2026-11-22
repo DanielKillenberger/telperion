@@ -1,49 +1,93 @@
-//! Continuous species trait vector and shared model constants (`BENCH-DESIGN.md` §2).
+//! Continuous species trait vector and shared model constants (`BENCH-V2-DESIGN.md` §3).
 //! Zero species enums or conditional branches exist anywhere in the bench.
 
+use crate::rng::{key_mix, unit_f64};
+
 pub const GRAVITY: f64 = 9.81;
+const TAG_CAP: u64 = 0x4341_5055;
+
+#[inline]
+pub fn round_half_up_u32(x: f64) -> u32 {
+    if x <= 0.0 {
+        0
+    } else {
+        (x + 0.5).floor() as u32
+    }
+}
 
 #[derive(Debug, Clone, Copy)]
 pub struct ModelConstants {
-    /// Primary 1.3x perturbation parameter: hydraulic path-length weight.
     pub alpha_p: f64,
-    /// Primary 1.3x perturbation parameter: per-sink efficiency exponent.
+    pub beta_hyd: f64,
     pub gamma: f64,
-    /// Primary 1.3x perturbation parameter: epicormic release rate (yr^-1).
     pub r_wake: f64,
-    /// Minimum committed structural flush length (m).
+    pub pa_step_mult: f64,
+    pub pa_rate_mult: f64,
+    pub relay_pa_frac: f64,
     pub min_flush_m: f64,
-    /// Initial lateral flush length as share of parent flush.
     pub lat_flush_ratio: f64,
-    /// Distal acrotony attachment start fraction along parent flush.
     pub acrotony_start: f64,
-    /// Minimum height before sympodial_abort can fire (m).
     pub abort_min_h: f64,
-    /// Blend toward +Z for released epicormic shoots.
+    pub relay_pa_max: f64,
+    pub relay_dom_angle_frac: f64,
+    pub relay_sis_angle_frac: f64,
+    pub pa_age_base: f64,
+    pub pa_age_slope: f64,
+    pub epi_pa_floor: f64,
+    pub epi_pa_cap: f64,
     pub epicormic_up_blend: f64,
-    /// Consecutive bare years before non-main-stem shedding.
+    pub spray_pack: f64,
+    pub init_fill_frac: f64,
+    pub d_bark_m: f64,
+    pub theta_relax_frac: f64,
+    pub g_light_half: f64,
+    pub lam_clamp_lo: f64,
+    pub lam_clamp_hi: f64,
+    pub eps_vec: f64,
+    pub eps_div: f64,
+    pub solver_max_probes: usize,
+    pub solver_bracket_grow: f64,
     pub bare_shed_years: u8,
-    /// Initial seedling fine shoots at y = 0.
     pub seed_init_shoots: u32,
-    /// Initial seedling NSC reserve at y = 0 (kg C).
     pub seed_init_nsc: f64,
-    /// Slot salt for Stage 2 null-noise control (0 default).
     pub fine_slot_salt: u64,
 }
 
 impl Default for ModelConstants {
     fn default() -> Self {
         Self {
-            alpha_p: 0.50,
+            alpha_p: 2.0,
+            beta_hyd: 0.75,
             gamma: 0.75,
             r_wake: 0.08,
+            pa_step_mult: 1.0,
+            pa_rate_mult: 1.0,
+            relay_pa_frac: 0.25,
             min_flush_m: 0.01,
             lat_flush_ratio: 0.50,
             acrotony_start: 0.75,
-            abort_min_h: 3.5,
+            abort_min_h: 2.0,
+            relay_pa_max: 0.75,
+            relay_dom_angle_frac: 0.35,
+            relay_sis_angle_frac: 0.75,
+            pa_age_base: 0.25,
+            pa_age_slope: 1.50,
+            epi_pa_floor: 0.35,
+            epi_pa_cap: 0.85,
             epicormic_up_blend: 0.70,
+            spray_pack: 3.2,
+            init_fill_frac: 0.50,
+            d_bark_m: 0.04,
+            theta_relax_frac: 0.50,
+            g_light_half: 0.15,
+            lam_clamp_lo: 0.05,
+            lam_clamp_hi: 0.95,
+            eps_vec: 1e-6,
+            eps_div: 1e-9,
+            solver_max_probes: 12,
+            solver_bracket_grow: 2.0,
             bare_shed_years: 2,
-            seed_init_shoots: 5,
+            seed_init_shoots: 3,
             seed_init_nsc: 0.05,
             fine_slot_salt: 0,
         }
@@ -70,7 +114,8 @@ pub struct Traits {
     pub n_sap_y_hi: f64,
     pub lma_c: f64,
     pub leaf_wet_kg_m2: f64,
-    pub leaf_resp_m2: f64,
+    pub leaf_dark_resp_rate: f64,
+    pub froot_maint_rate: f64,
     pub leaf_years: f64,
     pub p_max: f64,
     pub light_half: f64,
@@ -81,6 +126,8 @@ pub struct Traits {
     pub shoot_max_m: f64,
     pub apical_control: f64,
     pub branch_readiness: f64,
+    pub pa_step_branch: f64,
+    pub pa_aging_rate: f64,
     pub insertion_rad: f64,
     pub lateral_angle_target: f64,
     pub tropism: f64,
@@ -95,7 +142,7 @@ pub struct Traits {
 }
 
 impl Traits {
-    /// Oregon white oak (*Quercus garryana*, with tagged congeners per `BENCH-SOURCES.md`).
+    /// Oregon white oak (*Quercus garryana*, per `BENCH-V2-DESIGN.md` §3.1).
     pub fn oak() -> Self {
         Self {
             rho_dry: 600.0,
@@ -116,9 +163,8 @@ impl Traits {
             n_sap_y_hi: 250.0,
             lma_c: 0.0298,
             leaf_wet_kg_m2: 0.18,
-            // Nighttime leaf dark resp (0.042 from PMC6980561 Rd=0.46) + 24h fine-root maint
-            // (~0.083): average 0.0625 kg C/m^2/yr per unit (1 + fine_root_ratio) = 0.125 total.
-            leaf_resp_m2: 0.0625,
+            leaf_dark_resp_rate: 1.00,
+            froot_maint_rate: 0.95,
             leaf_years: 1.0,
             p_max: 0.90,
             light_half: 0.13,
@@ -126,25 +172,26 @@ impl Traits {
             fine_root_ratio: 1.0,
             coarse_root_ratio: 0.30,
             height_scale: 34.8,
-            shoot_max_m: 0.30,
-            apical_control: 0.585,
-            branch_readiness: 1.6,
-            insertion_rad: 0.80,
+            shoot_max_m: 0.34,
+            apical_control: 0.50,
+            branch_readiness: 1.4,
+            pa_step_branch: 0.28,
+            pa_aging_rate: 0.008,
+            insertion_rad: 0.85,
             lateral_angle_target: 0.45,
-            tropism: 0.30,
-            phototropism: 0.16,
-            wander_rad_per_m: 0.38,
-            sympodial_abort: 0.04,
+            tropism: 0.25,
+            phototropism: 0.22,
+            wander_rad_per_m: 0.28,
+            sympodial_abort: 0.08,
             phyllotaxis_rad: 2.399_963_23,
             bud_stock_per_m: 60.0,
             bud_decay_rate: 0.025,
             fine_shoot_len_m: 0.08,
-            fine_shoot_leaf_m2: 0.0090,
+            fine_shoot_leaf_m2: 0.045,
         }
     }
 
-    /// Norway spruce (*Picea abies*, per `BENCH-SOURCES.md`).
-    #[allow(dead_code)]
+    /// Norway spruce (*Picea abies*, per `BENCH-V2-DESIGN.md` §3.1).
     pub fn spruce() -> Self {
         Self {
             rho_dry: 351.4,
@@ -165,7 +212,8 @@ impl Traits {
             n_sap_y_hi: 250.0,
             lma_c: 0.090,
             leaf_wet_kg_m2: 0.40,
-            leaf_resp_m2: 0.045,
+            leaf_dark_resp_rate: 0.35,
+            froot_maint_rate: 0.69,
             leaf_years: 6.0,
             p_max: 0.45,
             light_half: 0.12,
@@ -173,20 +221,22 @@ impl Traits {
             fine_root_ratio: 1.0,
             coarse_root_ratio: 0.30,
             height_scale: 61.0,
-            shoot_max_m: 0.40,
-            apical_control: 0.75,
-            branch_readiness: 10.0,
+            shoot_max_m: 0.44,
+            apical_control: 0.72,
+            branch_readiness: 6.0,
+            pa_step_branch: 0.32,
+            pa_aging_rate: 0.005,
             insertion_rad: 1.15,
             lateral_angle_target: -0.05,
             tropism: 0.45,
-            phototropism: 0.15,
+            phototropism: 0.12,
             wander_rad_per_m: 0.08,
             sympodial_abort: 0.0,
             phyllotaxis_rad: 1.256_637_06,
             bud_stock_per_m: 10.0,
             bud_decay_rate: 0.08,
             fine_shoot_len_m: 0.048,
-            fine_shoot_leaf_m2: 0.00134,
+            fine_shoot_leaf_m2: 0.024,
         }
     }
 
@@ -201,8 +251,18 @@ impl Traits {
     }
 
     #[inline]
+    pub fn c_wood_cr(&self) -> f64 {
+        self.c_wood() * (1.0 + self.coarse_root_ratio)
+    }
+
+    #[inline]
     pub fn c_leaf(&self) -> f64 {
         self.lma_c * (1.0 + self.growth_resp)
+    }
+
+    #[inline]
+    pub fn leaf_maint_m2(&self) -> f64 {
+        self.lma_c * (self.leaf_dark_resp_rate + self.fine_root_ratio * self.froot_maint_rate)
     }
 
     #[inline]
@@ -216,64 +276,102 @@ impl Traits {
     }
 
     #[inline]
-    pub fn rho_lat(&self) -> f64 {
-        let lam = self.apical_control.clamp(0.05, 0.95);
-        (1.0 - lam) / lam
-    }
-
-    #[inline]
-    pub fn r_ls(&self, h_tree: f64) -> f64 {
-        let span = (self.r_ls_h_hi - self.r_ls_h_lo).max(1e-6);
+    pub fn r_ls(&self, h_tree: f64, mc: &ModelConstants) -> f64 {
+        let span = (self.r_ls_h_hi - self.r_ls_h_lo).max(mc.eps_vec);
         let u = ((h_tree - self.r_ls_h_lo) / span).clamp(0.0, 1.0);
         self.leaf_per_sapwood_lo + (self.leaf_per_sapwood_hi - self.leaf_per_sapwood_lo) * u
     }
 
     #[inline]
-    pub fn n_sap(&self, year: u32) -> f64 {
-        let span = (self.n_sap_y_hi - self.n_sap_y_lo).max(1e-6);
+    pub fn n_sap(&self, year: u32, mc: &ModelConstants) -> f64 {
+        let span = (self.n_sap_y_hi - self.n_sap_y_lo).max(mc.eps_vec);
         let u = ((f64::from(year) - self.n_sap_y_lo) / span).clamp(0.0, 1.0);
         self.sapwood_rings_lo + (self.sapwood_rings_hi - self.sapwood_rings_lo) * u
     }
 
     #[inline]
     pub fn fine_shoot_wood_vol(&self, r_ls: f64) -> f64 {
-        let pipe_area = self.fine_shoot_leaf_m2 / (r_ls * 1e4);
-        pipe_area * self.fine_shoot_len_m
+        (self.fine_shoot_leaf_m2 / (r_ls * 1e4)) * self.fine_shoot_len_m
     }
 
     #[inline]
     pub fn fine_shoot_build_cost(&self, r_ls: f64) -> f64 {
         let leaf_c = self.fine_shoot_leaf_m2 * self.c_leaf() * (1.0 + self.fine_root_ratio);
-        let wood_c =
-            self.fine_shoot_wood_vol(r_ls) * self.c_wood() * (1.0 + self.coarse_root_ratio);
+        let wood_c = self.fine_shoot_wood_vol(r_ls) * self.c_wood_cr();
         leaf_c + wood_c
     }
 
     #[inline]
-    pub fn hydraulic_g(&self, z: f64, path_len: f64, alpha_p: f64) -> f64 {
-        let z_pos = z.max(0.0);
-        let q = (z_pos + alpha_p * path_len) / self.height_scale;
+    pub fn hydraulic_g(&self, z: f64, path_len: f64, mc: &ModelConstants) -> f64 {
+        let q = (z.max(0.0) + mc.alpha_p * path_len)
+            / ((1.0 + mc.alpha_p) * mc.beta_hyd * self.height_scale);
         1.0 / (1.0 + q * q)
     }
 
     #[inline]
-    pub fn gross_per_m2(&self, light: f64, z: f64, path_len: f64, alpha_p: f64) -> f64 {
+    pub fn gross_per_m2(&self, light: f64, z: f64, path_len: f64, mc: &ModelConstants) -> f64 {
         let f_l = light / (light + self.light_half);
-        self.p_max * f_l * self.hydraulic_g(z, path_len, alpha_p)
+        self.p_max * f_l * self.hydraulic_g(z, path_len, mc)
     }
 
-    /// Branch-level full path-cost break-even cost per m^2 leaf per year (`BENCH-DESIGN.md` Pass 2).
     #[inline]
-    pub fn break_even_c(&self, path_len: f64, r_ls: f64, n_sap: f64) -> f64 {
+    pub fn lam_clamped(&self, mc: &ModelConstants) -> f64 {
+        self.apical_control.clamp(mc.lam_clamp_lo, mc.lam_clamp_hi)
+    }
+
+    /// Unified continuous vigor `v(pa, lambda) = (1 - pa)^(lambda / (1 - lambda))`.
+    #[inline]
+    pub fn vigor(&self, pa: f64, mc: &ModelConstants) -> f64 {
+        let lam = self.lam_clamped(mc);
+        let alpha = lam / (1.0 - lam);
+        (1.0 - pa).max(0.0).powf(alpha)
+    }
+
+    /// Per-committed-flush physiological aging (`BENCH-V2-DESIGN.md` §5.1).
+    #[inline]
+    pub fn pa_step_yr(&self, pa: f64, mc: &ModelConstants) -> f64 {
+        let rate = self.pa_aging_rate * mc.pa_rate_mult;
+        (pa + rate * (mc.pa_age_base + mc.pa_age_slope * pa)).min(1.0)
+    }
+
+    #[inline]
+    pub fn pa_step_eff(&self, mc: &ModelConstants) -> f64 {
+        self.pa_step_branch * mc.pa_step_mult
+    }
+
+    #[inline]
+    pub fn path_unit_cost(&self, n_sap: f64) -> f64 {
+        self.c_wood_cr() / n_sap + self.rho_c() * self.sapwood_resp
+    }
+
+    /// Full path-cost break-even using actual ancestor sapwood burden `path_sap` (m^3/m^2).
+    #[inline]
+    pub fn break_even_c(&self, path_sap: f64, r_ls: f64, n_sap: f64) -> f64 {
         let v_over_a = self.fine_shoot_len_m / (r_ls * 1e4);
-        let c_wood_cr = self.c_wood() * (1.0 + self.coarse_root_ratio);
-        let leaf_maint = self.leaf_resp_m2 * (1.0 + self.fine_root_ratio);
         let leaf_plus_fine =
-            (self.c_leaf() * (1.0 + self.fine_root_ratio) + v_over_a * c_wood_cr) / self.leaf_years
-                + leaf_maint
+            (self.c_leaf() * (1.0 + self.fine_root_ratio) + v_over_a * self.c_wood_cr())
+                / self.leaf_years
+                + self.leaf_maint_m2()
                 + v_over_a * self.rho_c() * self.sapwood_resp;
-        let path_pipe = (path_len / (r_ls * 1e4))
-            * (c_wood_cr / n_sap + self.rho_c() * self.sapwood_resp);
-        leaf_plus_fine + path_pipe
+        leaf_plus_fine + path_sap * self.path_unit_cost(n_sap)
+    }
+
+    /// Unified stochastic bearer fine-twig capacity with smooth exponential bark attenuation.
+    #[inline]
+    pub fn bearer_n_cap(&self, seg_key: u64, length: f64, diam_m: f64, mc: &ModelConstants) -> u32 {
+        let x = mc.spray_pack * (length / self.fine_shoot_len_m) * (-diam_m / mc.d_bark_m).exp();
+        if x <= 0.0 {
+            return 0;
+        }
+        let u = unit_f64(key_mix(seg_key, TAG_CAP, mc.fine_slot_salt, 0));
+        let fl = x.floor();
+        (fl as u32) + u32::from(u < (x - fl))
+    }
+
+    /// Initial birth sprays on a new structural segment (`d = 0`, monotone in `length`).
+    #[inline]
+    pub fn birth_n_init(&self, seg_key: u64, length: f64, mc: &ModelConstants) -> u32 {
+        let n0 = self.bearer_n_cap(seg_key, length, 0.0, mc);
+        round_half_up_u32(mc.init_fill_frac * f64::from(n0))
     }
 }
