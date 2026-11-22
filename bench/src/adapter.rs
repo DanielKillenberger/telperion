@@ -202,18 +202,14 @@ pub mod render_stills {
         if include_leaves {
             let mut tri_area = 0.0_f64;
             for tri in element.indices.chunks_exact(3) {
-                let p0 = element.positions[tri[0] as usize];
-                let p1 = element.positions[tri[1] as usize];
-                let p2 = element.positions[tri[2] as usize];
-                let ax = p1.x - p0.x;
-                let ay = p1.y - p0.y;
-                let az = p1.z - p0.z;
-                let bx = p2.x - p0.x;
-                let by = p2.y - p0.y;
-                let bz = p2.z - p0.z;
-                let cx = ay * bz - az * by;
-                let cy = az * bx - ax * bz;
-                let cz = ax * by - ay * bx;
+                let (p0, p1, p2) = (
+                    element.positions[tri[0] as usize],
+                    element.positions[tri[1] as usize],
+                    element.positions[tri[2] as usize],
+                );
+                let (ax, ay, az) = (p1.x - p0.x, p1.y - p0.y, p1.z - p0.z);
+                let (bx, by, bz) = (p2.x - p0.x, p2.y - p0.y, p2.z - p0.z);
+                let (cx, cy, cz) = (ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
                 tri_area += 0.5 * (cx * cx + cy * cy + cz * cz).sqrt();
             }
             let round_div = 1.0 + (std::f64::consts::PI - 1.0) * element.section_roundness;
@@ -364,8 +360,9 @@ pub mod render_stills {
 
         let aspect = f64::from(width) / f64::from(height);
         for (age, seed, tree) in trees {
+            // PR #163 exact framing (`fn-351/LOAD-WOOD-RESULT.md:114`).
             let (half_w, frame_h) = match *age {
-                0..=60 => (8.0, 18.0),
+                0..=60 => (8.0, 14.0),
                 61..=160 => (20.0, 30.0),
                 _ => (32.0, 40.0),
             };

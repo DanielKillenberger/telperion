@@ -1,5 +1,5 @@
 //! Pass 3 non-compounding sink weights, exact `c_est`, and pre-drawn keyed uniforms
-//! (`BENCH-V2-DESIGN.md` §5.2, verbatim).
+//! (`BENCH-V2-DESIGN.md` §5.2 plus `BENCH-V2-RESULTS.md` §2 epicormic delta).
 
 use crate::arena::Arena;
 use crate::light::LightField;

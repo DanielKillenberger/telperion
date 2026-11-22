@@ -5,10 +5,11 @@
 mod tests {
     use std::collections::HashSet;
 
-    use crate::arena::{Arena, Cohort, Segment, FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
+    use crate::arena::{merge_year_cohort, Arena, Cohort, Segment, FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
     use crate::grow::grow;
     use crate::light::LightField;
     use crate::mechanics::solve_mechanical_section;
+    use crate::pass2::{run_pass2a_summer, run_pass2b_turnover};
     use crate::rng::norm;
     use crate::sag::{sag_tree, settle_fall};
     use crate::sinks::{build_sink_candidates, SinkKind};
@@ -30,109 +31,61 @@ mod tests {
         let e_pa = tr.moe_pa();
 
         let base_seg = Segment {
-            parent: u32::MAX,
-            key: 1,
-            base: [0.0, 0.0, 5.0],
-            tip: [len as f32, 0.0, 5.0],
-            heading: [1.0, 0.0, 0.0],
-            side: [0.0, 1.0, 0.0],
-            length: len,
-            path_len: len,
-            section: sec,
-            sapwood: sec,
-            pa: 0.3,
-            peak_distal_leaf: 0.0,
-            dormant_buds: 0.0,
-            cohort_start: 0,
-            cohort_len: 0,
-            birth_year: 0,
-            bare_years: 0,
-            order: 1,
+            parent: u32::MAX, key: 1, base: [0.0, 0.0, 5.0], tip: [len as f32, 0.0, 5.0],
+            heading: [1.0, 0.0, 0.0], side: [0.0, 1.0, 0.0], length: len, path_len: len,
+            section: sec, sapwood: sec, pa: 0.3, peak_distal_leaf: 0.0, dormant_buds: 0.0,
+            cohort_start: 0, cohort_len: 0, birth_year: 0, bare_years: 0, order: 1,
             flags: FLAG_ALIVE,
         };
 
         // Case A: Uniform self-weight w * L^3 / (6 * E * I)
-        let arena_u = Arena {
-            segs: vec![base_seg],
-            cohorts: vec![],
-        };
+        let arena_u = Arena { segs: vec![base_seg], cohorts: vec![] };
         let pose_u = sag_tree(&arena_u, &tr);
         let slope_u = (-pose_u.headings[0][2]).atan2(pose_u.headings[0][0]);
         let exact_u = (tr.rho_green * sec * GRAVITY * len.powi(3)) / (6.0 * e_pa * inertia);
-        assert!(
-            ((slope_u - exact_u) / exact_u).abs() < 0.01,
-            "uniform cantilever mismatch: got {slope_u:.6e}, exact {exact_u:.6e}"
-        );
+        assert!(((slope_u - exact_u) / exact_u).abs() < 0.01);
 
         // Case B: Tip point force F * L^2 / (2 * E * I)
         let mut tr_zero_wood = tr;
         tr_zero_wood.rho_green = 0.0;
         let tip_child = Segment {
-            parent: 0,
-            key: 2,
-            base: [len as f32, 0.0, 5.0],
-            tip: [(len + 1e-6) as f32, 0.0, 5.0],
-            length: 1e-6,
-            cohort_start: 0,
-            cohort_len: 1,
-            ..base_seg
+            parent: 0, key: 2, base: [len as f32, 0.0, 5.0], tip: [(len + 1e-6) as f32, 0.0, 5.0],
+            length: 1e-6, cohort_start: 0, cohort_len: 1, ..base_seg
         };
         let arena_t = Arena {
             segs: vec![base_seg, tip_child],
-            cohorts: vec![Cohort {
-                birth_year: 0,
-                shoot_count: 1,
-                orig_leaf_area: 50.0,
-                leaf_area: 50.0,
-                wood_vol: 0.0,
-            }],
+            cohorts: vec![Cohort { birth_year: 0, shoot_count: 1, orig_leaf_area: 50.0, leaf_area: 50.0, wood_vol: 0.0 }],
         };
         let pose_t = sag_tree(&arena_t, &tr_zero_wood);
         let slope_t = (-pose_t.headings[0][2]).atan2(pose_t.headings[0][0]);
         let exact_t = (50.0 * GRAVITY * len * len) / (2.0 * e_pa * inertia);
-        assert!(
-            ((slope_t - exact_t) / exact_t).abs() < 0.01,
-            "tip-load cantilever mismatch: got {slope_t:.6e}, exact {exact_t:.6e}"
-        );
+        assert!(((slope_t - exact_t) / exact_t).abs() < 0.01);
 
         // Case C: Pure tip moment M0 * L / (E * I) via tiny mass at long horizontal lever arm
-        // (m_tiny = 1e-3 kg at arm a = 5e4 m -> F_tip * L / 2 = 1e-3 * g * 1 = 0.0098 N*m << M0 = 490.5 N*m).
-        let arm = 50_000.0;
-        let m_tiny = 1e-3;
+        let (arm, m_tiny) = (50_000.0, 1e-3);
         let mom_child = Segment {
-            parent: 0,
-            key: 3,
-            base: [(len + arm) as f32, 0.0, 5.0],
-            tip: [(len + arm + 1e-4) as f32, 0.0, 5.0],
-            length: 1e-4,
-            cohort_start: 0,
-            cohort_len: 1,
-            ..base_seg
+            parent: 0, key: 3, base: [(len + arm) as f32, 0.0, 5.0],
+            tip: [(len + arm + 1e-4) as f32, 0.0, 5.0], length: 1e-4,
+            cohort_start: 0, cohort_len: 1, ..base_seg
         };
         let arena_m = Arena {
             segs: vec![base_seg, mom_child],
-            cohorts: vec![Cohort {
-                birth_year: 0,
-                shoot_count: 1,
-                orig_leaf_area: m_tiny,
-                leaf_area: m_tiny,
-                wood_vol: 0.0,
-            }],
+            cohorts: vec![Cohort { birth_year: 0, shoot_count: 1, orig_leaf_area: m_tiny, leaf_area: m_tiny, wood_vol: 0.0 }],
         };
         let pose_m = sag_tree(&arena_m, &tr_zero_wood);
         let slope_m = (-pose_m.headings[0][2]).atan2(pose_m.headings[0][0]);
-        let m0 = m_tiny * GRAVITY * arm;
-        let exact_m = (m0 * len) / (e_pa * inertia);
-        assert!(
-            ((slope_m - exact_m) / exact_m).abs() < 0.01,
-            "pure tip-moment cantilever mismatch: got {slope_m:.6e}, exact {exact_m:.6e}"
-        );
+        let exact_m = (m_tiny * GRAVITY * arm * len) / (e_pa * inertia);
+        assert!(((slope_m - exact_m) / exact_m).abs() < 0.01);
 
         // Case D: Hanging settle monotonicity and vertical boundary.
-        let f_huge = settle_fall(std::f64::consts::FRAC_PI_2, 100.0);
-        assert!(f_huge >= 0.0 && f_huge < 1e-10);
-        let f_up = settle_fall(std::f64::consts::PI, 10.0);
-        assert!((f_up - std::f64::consts::PI).abs() < 1e-12);
+        let mut prev_f = std::f64::consts::FRAC_PI_2;
+        for step in 1..=20 {
+            let f = settle_fall(std::f64::consts::FRAC_PI_2, f64::from(step) * 0.5);
+            assert!(f >= 0.0 && f <= prev_f);
+            prev_f = f;
+        }
+        assert!(settle_fall(std::f64::consts::FRAC_PI_2, 100.0) < 1e-10);
+        assert!((settle_fall(std::f64::consts::PI, 10.0) - std::f64::consts::PI).abs() < 1e-12);
     }
 
     /// R2 test 2: safeguarded bracketed mechanical solver under opposing moments.
@@ -171,24 +124,11 @@ mod tests {
                 let is_tip = k + 1 == n_steps;
                 let idx = segs.len() as u32;
                 segs.push(Segment {
-                    parent,
-                    key: 100 + u64::from(idx),
-                    base: [0.0, 0.0, z0 as f32],
-                    tip: [0.0, 0.0, z1 as f32],
-                    heading: [0.0, 0.0, 1.0],
-                    side: [1.0, 0.0, 0.0],
-                    length: dz,
-                    path_len: z1,
-                    section: 0.01,
-                    sapwood: 0.01,
-                    pa: 0.05,
-                    peak_distal_leaf: 10.0,
-                    dormant_buds: 0.0,
-                    cohort_start: 0,
-                    cohort_len: 0,
-                    birth_year: 0,
-                    bare_years: 0,
-                    order: 0,
+                    parent, key: 100 + u64::from(idx), base: [0.0, 0.0, z0 as f32],
+                    tip: [0.0, 0.0, z1 as f32], heading: [0.0, 0.0, 1.0], side: [1.0, 0.0, 0.0],
+                    length: dz, path_len: z1, section: 0.01, sapwood: 0.01, pa: 0.05,
+                    peak_distal_leaf: 10.0, dormant_buds: 0.0, cohort_start: 0, cohort_len: 0,
+                    birth_year: 0, bare_years: 0, order: 0,
                     flags: FLAG_ALIVE | if is_tip { FLAG_TERMINAL_ALIVE } else { 0 },
                 });
                 path_mid.push((z0 + 0.5 * dz) * inv_pipe);
@@ -197,24 +137,11 @@ mod tests {
                 if (k + 1) % subdiv == 0 {
                     let lat_idx = segs.len() as u32;
                     segs.push(Segment {
-                        parent: idx,
-                        key: 10_000 + u64::from(lat_idx),
-                        base: [0.0, 0.0, z1 as f32],
-                        tip: [0.5, 0.0, z1 as f32],
-                        heading: [1.0, 0.0, 0.0],
-                        side: [0.0, 1.0, 0.0],
-                        length: 0.5,
-                        path_len: z1 + 0.5,
-                        section: 0.002,
-                        sapwood: 0.002,
-                        pa: 0.28,
-                        peak_distal_leaf: 1.0,
-                        dormant_buds: 0.0,
-                        cohort_start: 0,
-                        cohort_len: 0,
-                        birth_year: 0,
-                        bare_years: 0,
-                        order: 1,
+                        parent: idx, key: 10_000 + u64::from(lat_idx), base: [0.0, 0.0, z1 as f32],
+                        tip: [0.5, 0.0, z1 as f32], heading: [1.0, 0.0, 0.0], side: [0.0, 1.0, 0.0],
+                        length: 0.5, path_len: z1 + 0.5, section: 0.002, sapwood: 0.002, pa: 0.28,
+                        peak_distal_leaf: 1.0, dormant_buds: 0.0, cohort_start: 0, cohort_len: 0,
+                        birth_year: 0, bare_years: 0, order: 1,
                         flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
                     });
                     path_mid.push((z1 + 0.25) * inv_pipe);
@@ -249,64 +176,92 @@ mod tests {
         assert!((ratio(&ca, &a) - ratio(&cb, &b)).abs() < 1e-12);
     }
 
-    /// R2 test 4: flat sidecar uniqueness in real multi-year grow AND deciduous
-    /// apex-aborted non-main-stem branch surviving >= 5 years while sunlit, then shedding.
+    /// R2 test 4: Segment layout (128 B), flat sidecar uniqueness in real grow, AND
+    /// deciduous off-main-stem branch with zero living apex surviving >= 5 yr sunlit
+    /// then shedding cleanly 2 bare years after deep shading.
     #[test]
     fn flat_cohort_sidecar_and_deciduous_aborted_branch_survival() {
-        let mut oak_fast_age = Traits::oak();
-        // High pa_step_branch makes order-1 branches reach pa=1.0 (terminal_alive=false) quickly
-        // while staying sunlit bearers, proving deciduous A_above_summer prevents false shedding.
-        oak_fast_age.pa_step_branch = 0.70;
-        oak_fast_age.pa_aging_rate = 0.05;
+        assert_eq!(std::mem::size_of::<Segment>(), 128);
+        let oak = Traits::oak();
         let mc = ModelConstants::default();
 
-        let t15 = grow(&oak_fast_age, &mc, 1001, 15);
-        let t25 = grow(&oak_fast_age, &mc, 1001, 25);
-        assert!(t15.alive && t25.alive);
-
-        // (a) Verify flat sidecar has at most one cohort per (bearer, birth_year).
+        // (a) Flat sidecar uniqueness in multi-year grow.
+        let t25 = grow(&oak, &mc, 1001, 25);
+        assert!(t25.alive);
         for i in 0..t25.arena.segs.len() {
             let mut seen = HashSet::new();
             for c in t25.arena.seg_cohorts(i) {
-                assert!(
-                    seen.insert(c.birth_year),
-                    "duplicate (bearer={i}, birth_year={}) cohort in flat sidecar",
-                    c.birth_year
-                );
+                assert!(seen.insert(c.birth_year), "duplicate (bearer={i}, birth_year)");
             }
         }
 
-        // (b) Find non-main-stem segments that already had terminal_alive == false & leaf > 0 at
-        // year 15 and verify at least one survives 10 more years to year 25 (same key, alive!).
-        let retired_keys_15: HashSet<u64> = t15
-            .arena
-            .segs
-            .iter()
-            .enumerate()
-            .filter(|(i, s)| {
-                s.alive() && s.order >= 1 && !s.terminal_alive() && t15.arena.seg_leaf_area(*i) > 0.0
-            })
-            .map(|(_, s)| s.key)
-            .collect();
-        assert!(
-            !retired_keys_15.is_empty(),
-            "expected sunlit apex-retired non-main-stem branches by age 15"
-        );
-        let survived_10yr = t25
-            .arena
-            .segs
-            .iter()
-            .enumerate()
-            .filter(|(i, s)| {
-                s.alive()
-                    && retired_keys_15.contains(&s.key)
-                    && t25.arena.seg_leaf_area(*i) > 0.0
-            })
-            .count();
-        assert!(
-            survived_10yr > 0,
-            "sunlit deciduous apex-retired branches falsely shed between years 15 and 25"
-        );
+        // (b) Off-main-stem deciduous branch with terminal_alive=false (zero living apex
+        // in subtree): survives 6 sunlit years via a_above_summer, then sheds 2 bare years
+        // after deep shading drops p_mid <= c_be_mid.
+        let r_ls = 0.23;
+        let n_sap = 16.0;
+        let a_f = oak.fine_shoot_leaf_m2;
+        let v_f = oak.fine_shoot_wood_vol(r_ls);
+        let s_need = (4.0 * a_f) / (r_ls * 1e4);
+        let mut arena = Arena {
+            segs: vec![
+                Segment {
+                    parent: u32::MAX, key: 1, base: [0.0, 0.0, 0.0], tip: [0.0, 0.0, 2.0],
+                    heading: [0.0, 0.0, 1.0], side: [1.0, 0.0, 0.0], length: 2.0, path_len: 2.0,
+                    section: s_need * 4.0, sapwood: s_need * 4.0, pa: 0.0, peak_distal_leaf: 0.0,
+                    dormant_buds: 0.0, cohort_start: 0, cohort_len: 1, birth_year: 0,
+                    bare_years: 0, order: 0, flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
+                },
+                Segment {
+                    parent: 0, key: 2, base: [0.0, 0.0, 1.0], tip: [0.5, 0.0, 1.0],
+                    heading: [1.0, 0.0, 0.0], side: [0.0, 1.0, 0.0], length: 0.5, path_len: 1.5,
+                    section: s_need, sapwood: s_need, pa: 0.9, peak_distal_leaf: 0.0,
+                    dormant_buds: 0.0, cohort_start: 1, cohort_len: 1, birth_year: 0,
+                    bare_years: 0, order: 1, flags: FLAG_ALIVE, // terminal_alive == false!
+                },
+            ],
+            cohorts: vec![
+                Cohort { birth_year: 0, shoot_count: 4, orig_leaf_area: 4.0 * a_f, leaf_area: 4.0 * a_f, wood_vol: 4.0 * v_f },
+                Cohort { birth_year: 0, shoot_count: 4, orig_leaf_area: 4.0 * a_f, leaf_area: 4.0 * a_f, wood_vol: 4.0 * v_f },
+            ],
+        };
+        let sun = LightField::build(&[], oak.extinction_k);
+        for y in 1..=6u32 {
+            let sum = run_pass2a_summer(&mut arena, &sun, r_ls, n_sap, &oak, &mc);
+            assert!(sum.a_above_summer[1] > 0.0);
+            let mut p2b = run_pass2b_turnover(&mut arena, &sum, &sun, r_ls, n_sap, y, &oak, &mc);
+            assert!(arena.segs[1].alive(), "sunlit aborted branch shed at year {y}");
+            assert_eq!(arena.segs[1].bare_years, 0);
+            for i in 0..2 {
+                if p2b.n_rep[i] > 0 {
+                    merge_year_cohort(&mut p2b.per_seg_cohorts[i], y as u16, p2b.n_rep[i], a_f, v_f);
+                }
+            }
+            arena.replace_all_cohorts(p2b.per_seg_cohorts);
+        }
+        // Deep shade above seg 1 (z=1.5, 2.0 across [-3, +3] m) with ground anchor so z=1.0 is inside lattice.
+        let mut shade_dep = vec![([0.0, 0.0, 0.0], 0.001)];
+        for ix in -6..=6 {
+            for iy in -6..=6 {
+                shade_dep.push(([ix as f64 * 0.5, iy as f64 * 0.5, 1.5], 100.0));
+                shade_dep.push(([ix as f64 * 0.5, iy as f64 * 0.5, 2.0], 100.0));
+            }
+        }
+        let shade = LightField::build(&shade_dep, oak.extinction_k);
+        // Year 7: still had summer leaf from year 6, sheds it in Pass 2b with 0 replacement.
+        let s7 = run_pass2a_summer(&mut arena, &shade, r_ls, n_sap, &oak, &mc);
+        let p7 = run_pass2b_turnover(&mut arena, &s7, &shade, r_ls, n_sap, 7, &oak, &mc);
+        assert_eq!(p7.n_rep[1], 0);
+        assert!(arena.segs[1].alive());
+        arena.replace_all_cohorts(p7.per_seg_cohorts);
+        // Year 8: bare year 1 (still alive); Year 9: bare year 2 (sheds dead).
+        let s8 = run_pass2a_summer(&mut arena, &shade, r_ls, n_sap, &oak, &mc);
+        let p8 = run_pass2b_turnover(&mut arena, &s8, &shade, r_ls, n_sap, 8, &oak, &mc);
+        assert!(arena.segs[1].alive() && arena.segs[1].bare_years == 1);
+        arena.replace_all_cohorts(p8.per_seg_cohorts);
+        let s9 = run_pass2a_summer(&mut arena, &shade, r_ls, n_sap, &oak, &mc);
+        let _p9 = run_pass2b_turnover(&mut arena, &s9, &shade, r_ls, n_sap, 9, &oak, &mc);
+        assert!(!arena.segs[1].alive(), "shaded aborted branch did not shed after 2 bare years");
         assert!(t25.sagged.tips.iter().all(|p| norm(*p).is_finite()));
     }
 
@@ -374,13 +329,40 @@ mod tests {
         }
         assert_eq!(prev, 0, "thick 20 cm bough should carry 0 direct sprays");
 
+        // Build two 2-segment arenas (pipe-only vs 3x mechanically-loaded sapwood), run
+        // actual `run_pass2a_summer`, and verify higher ancestor path_sap and break_even_c.
         let r_ls = 0.37;
         let n_sap = 26.0;
-        let pipe_ps = 16.0 / (r_ls * 1e4);
-        let load_ps = 3.0 * pipe_ps;
-        assert!(
-            oak.break_even_c(load_ps, r_ls, n_sap) > oak.break_even_c(pipe_ps, r_ls, n_sap),
-            "mechanically loaded limb must have higher break_even_c than pipe-only limb"
-        );
+        let leaf_a = 1.0;
+        let s_pipe = leaf_a / (r_ls * 1e4);
+        let make_arena = |sap_mult: f64| Arena {
+            segs: vec![
+                Segment {
+                    parent: u32::MAX, key: 10, base: [0.0, 0.0, 0.0], tip: [0.0, 0.0, 6.0],
+                    heading: [0.0, 0.0, 1.0], side: [1.0, 0.0, 0.0], length: 6.0, path_len: 6.0,
+                    section: s_pipe * sap_mult, sapwood: s_pipe * sap_mult, pa: 0.0,
+                    peak_distal_leaf: 0.0, dormant_buds: 0.0, cohort_start: 0, cohort_len: 0,
+                    birth_year: 0, bare_years: 0, order: 0, flags: FLAG_ALIVE,
+                },
+                Segment {
+                    parent: 0, key: 11, base: [0.0, 0.0, 6.0], tip: [8.0, 0.0, 6.0],
+                    heading: [1.0, 0.0, 0.0], side: [0.0, 1.0, 0.0], length: 8.0, path_len: 14.0,
+                    section: s_pipe * sap_mult, sapwood: s_pipe * sap_mult, pa: 0.2,
+                    peak_distal_leaf: 0.0, dormant_buds: 0.0, cohort_start: 0, cohort_len: 1,
+                    birth_year: 0, bare_years: 0, order: 1, flags: FLAG_ALIVE,
+                },
+            ],
+            cohorts: vec![Cohort {
+                birth_year: 0, shoot_count: 20, orig_leaf_area: leaf_a, leaf_area: leaf_a,
+                wood_vol: 0.0,
+            }],
+        };
+        let sun = LightField::build(&[], oak.extinction_k);
+        let mut a_pipe = make_arena(1.0);
+        let mut a_load = make_arena(3.0);
+        let sum_pipe = run_pass2a_summer(&mut a_pipe, &sun, r_ls, n_sap, &oak, &mc);
+        let sum_load = run_pass2a_summer(&mut a_load, &sun, r_ls, n_sap, &oak, &mc);
+        assert!(sum_load.path_sap_mid[1] > 2.5 * sum_pipe.path_sap_mid[1]);
+        assert!(sum_load.c_be_mid[1] > sum_pipe.c_be_mid[1]);
     }
 }

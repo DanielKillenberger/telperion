@@ -149,6 +149,21 @@ fn main() {
                         s.med_segs,
                         read_peak_rss_mib()
                     );
+                    let mut b1 = Vec::new();
+                    let mut b2 = Vec::new();
+                    let mut b3 = Vec::new();
+                    let mut b4 = Vec::new();
+                    for &sd in &SEEDS_12 {
+                        let t = grow(&oak, &mc, sd, 300);
+                        b1.push(t.history.iter().filter(|h| h.year <= 40 && h.scarce).count() as f64);
+                        b2.push(t.history.iter().filter(|h| h.year > 40 && h.year <= 120 && h.scarce).count() as f64);
+                        b3.push(t.history.iter().filter(|h| h.year > 120 && h.year <= 200 && h.scarce).count() as f64);
+                        b4.push(t.history.iter().filter(|h| h.year > 200 && h.scarce).count() as f64);
+                    }
+                    println!(
+                        "Oak scarce years by band (12-seed median): 1..40={:.1}, 41..120={:.1}, 121..200={:.1}, 201..300={:.1}",
+                        median(&mut b1), median(&mut b2), median(&mut b3), median(&mut b4)
+                    );
                 }
             }
         }
@@ -231,12 +246,22 @@ fn main() {
             for (name, c) in cases {
                 let s = run_suite(&oak, &c, &SEEDS_12, 300);
                 print_summary(name, &s);
-                let dh = (s.med_h - base.med_h).abs() / base.med_h.max(1e-6) * 100.0;
-                let dd = (s.med_dbh - base.med_dbh).abs() / base.med_dbh.max(1e-6) * 100.0;
-                let ds = (s.med_spread - base.med_spread).abs() / base.med_spread.max(1e-6) * 100.0;
-                let dl = (s.med_leaf - base.med_leaf).abs() / base.med_leaf.max(1e-6) * 100.0;
+                let dh = (s.med_h - base.med_h) / base.med_h.max(1e-6) * 100.0;
+                let dd = (s.med_dbh - base.med_dbh) / base.med_dbh.max(1e-6) * 100.0;
+                let ds = (s.med_spread - base.med_spread) / base.med_spread.max(1e-6) * 100.0;
+                let dl = (s.med_leaf - base.med_leaf) / base.med_leaf.max(1e-6) * 100.0;
+                let mut ph: Vec<f64> = base.rows.iter().zip(&s.rows).map(|(a, b)| (b.height_m - a.height_m) / a.height_m.max(1e-6) * 100.0).collect();
+                let mut pd: Vec<f64> = base.rows.iter().zip(&s.rows).map(|(a, b)| (b.dbh_cm - a.dbh_cm) / a.dbh_cm.max(1e-6) * 100.0).collect();
+                let mut ps: Vec<f64> = base.rows.iter().zip(&s.rows).map(|(a, b)| (b.spread_m - a.spread_m) / a.spread_m.max(1e-6) * 100.0).collect();
+                let mut pl: Vec<f64> = base.rows.iter().zip(&s.rows).map(|(a, b)| (b.leaf_area_m2 - a.leaf_area_m2) / a.leaf_area_m2.max(1e-6) * 100.0).collect();
+                let mut ah: Vec<f64> = ph.iter().map(|v| v.abs()).collect();
+                let mut ad: Vec<f64> = pd.iter().map(|v| v.abs()).collect();
+                let mut asp: Vec<f64> = ps.iter().map(|v| v.abs()).collect();
+                let mut al: Vec<f64> = pl.iter().map(|v| v.abs()).collect();
                 println!(
-                    "  -> {name}: dH={dh:.2}%, dDBH={dd:.2}%, dSprd={ds:.2}%, dLeaf={dl:.2}%, collapsed={}/12",
+                    "  -> {name}: med_shift(H={dh:+.2}%, DBH={dd:+.2}%, Sprd={ds:+.2}%, Leaf={dl:+.2}%) | paired_signed(H={:+.2}%, DBH={:+.2}%, Sprd={:+.2}%, Leaf={:+.2}%) | paired_abs(H={:.2}%, DBH={:.2}%, Sprd={:.2}%, Leaf={:.2}%), collapsed={}/12",
+                    median(&mut ph), median(&mut pd), median(&mut ps), median(&mut pl),
+                    median(&mut ah), median(&mut ad), median(&mut asp), median(&mut al),
                     s.collapsed_count
                 );
             }

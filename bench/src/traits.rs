@@ -142,7 +142,7 @@ pub struct Traits {
 }
 
 impl Traits {
-    /// Oregon white oak (*Quercus garryana*, per `BENCH-V2-DESIGN.md` §3.1).
+    /// Oregon white oak (*Quercus garryana*, Bench v2.2; see `BENCH-V2-RESULTS.md` §2 Delta Log).
     pub fn oak() -> Self {
         Self {
             rho_dry: 600.0,
@@ -191,7 +191,7 @@ impl Traits {
         }
     }
 
-    /// Norway spruce (*Picea abies*, per `BENCH-V2-DESIGN.md` §3.1).
+    /// Norway spruce (*Picea abies*, Bench v2.2; see `BENCH-V2-RESULTS.md` §2 Delta Log).
     pub fn spruce() -> Self {
         Self {
             rho_dry: 351.4,
