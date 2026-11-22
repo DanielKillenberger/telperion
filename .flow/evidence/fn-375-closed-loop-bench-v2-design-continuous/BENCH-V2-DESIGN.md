@@ -210,7 +210,7 @@ Every unspecified part of `fn-373/BENCH-DESIGN.md` §4 stands unchanged (`SolveS
 - **Pass 3 (Non-Compounding Sink Weights, Exact `c_est`, and Pre-Drawn Keyed Uniforms):**
   - Efficiency margin $e_k = (p_k - c_{\text{be}, k}) / P_{\max} \in (0, 1]$. Let $c_{\text{path\_unit}} = c_{\text{wood}}(1 + r_{\text{croot}}) / N_{\text{sap}}(y) + \rho_C r_m$.
   - **Exact sink cost estimates (`c_est`)** used in both $w_k$ and reference funding $f_k$:
-    1. **Terminal apex (`c_apex_est`):** Let `l_cap = shoot_max_m * v(pa_i, lambda) * g_tip`, `n_fork = 2` if `do_relay` else `1`, expected birth sprays per fork `n_b = init_fill_frac * spray_pack * (l_cap / l_f)`, and (when `!do_relay` and `pa_lat < 1.0` and `l_lat_full >= min_flush_m`) expected lateral count `m_full = branch_readiness * (l_cap / shoot_max_m) * v_lat` with expected birth sprays `n_bl = init_fill_frac * spray_pack * (l_lat_full / l_f)`. Total expected new leaf area `A_est = (n_fork * n_b + m_full * n_bl) * a_f` and expected new structural length `L_est = n_fork * l_cap + m_full * l_lat_full`. Then:
+    1. **Terminal apex (`c_apex_est`):** Let `l_cap = shoot_max_m * v(pa_i, lambda) * g_tip`, `n_fork = 2` if `do_relay` else `1`, expected birth sprays per fork `n_b = init_fill_frac * spray_pack * (l_cap / l_f)`, `l_lat_full = lat_flush_ratio * shoot_max_m * v_lat * g_tip`, and (when `!do_relay` and `pa_lat < 1.0` and `l_lat_full >= min_flush_m`) expected lateral count `m_full = branch_readiness * (l_cap / shoot_max_m) * v_lat` with expected birth sprays `n_bl = init_fill_frac * spray_pack * (l_lat_full / l_f)`. Total expected new leaf area `A_est = (n_fork * n_b + m_full * n_bl) * a_f` and expected new structural length `L_est = n_fork * l_cap + m_full * l_lat_full`. Then:
        `c_apex_est = (n_fork * n_b + m_full * n_bl) * c_shoot + A_est * (path_sap_tip + L_est / (R_LS * 1e4)) * c_path_unit`.
     2. **Bearer expansion (`c_bearer_est`):** For profitable bearer $i$ with `room_i = N_cap_i(d_i).saturating_sub(n_after_pass2_i) > 0`:
        `c_bearer_est = room_i * (c_shoot + a_f * path_sap_mid * c_path_unit)`.
@@ -230,7 +230,7 @@ Every unspecified part of `fn-373/BENCH-DESIGN.md` §4 stands unchanged (`SolveS
     - Heading update: $\mathbf{h}' = \text{unit}(\mathbf{h}_i + \ell_k(s)[\tau_i(\mathbf{u}_{\text{trop}, i} - (\mathbf{u}_{\text{trop}, i}\cdot\mathbf{h}_i)\mathbf{h}_i) + \text{phototropism}\,\mathbf{g}_{\perp, i} + \text{wander\_rad\_per\_m}\,\boldsymbol{\eta}])$, with parallel-transported `side` (orthogonalized against $\mathbf{h}'$ if norm `> eps_vec`, else fallback cross product).
   - **Terminal apex flush (`l_cap = shoot_max_m * v(pa_i, lambda) * g_tip`):**
     `l_new(s) = min(l_cap, s * f_k * l_cap)`. Omit flush and all tentative children if `l_new(s) < min_flush_m`.
-    - **If `do_relay == true` (dominant-continuation sympodial fork):** emit two forks of length `l_new(s)` at opposite keyed azimuths `phi0` and `phi0 + pi`:
+    - **If `do_relay == true` (dominant-continuation sympodial fork):** emit two forks of length `l_new(s)` tilted away from the updated heading $\mathbf{h}'$ (in the $(\mathbf{h}', \mathbf{s}')$ frame) at opposite keyed azimuths `phi0` and `phi0 + pi`:
       1. Dominant continuation tilted by `relay_dom_angle_frac * insertion_rad`, `pa = pa_step_yr(pa_i, rate)`, keeping parent `order` (preserves trunk orthotropy!).
       2. Codominant sister tilted by `relay_sis_angle_frac * insertion_rad`, `pa = min(1.0, pa_i + relay_pa_frac * pa_step_eff)`, `order = parent.order.saturating_add(1)`.
     - **If `do_relay == false` (normal continuation + subordinate laterals):**
@@ -240,8 +240,8 @@ Every unspecified part of `fn-373/BENCH-DESIGN.md` §4 stands unchanged (`SolveS
   - **Bracketed two-sided $s \ge 0$ solve (unambiguous termination & probe accounting):**
     - Initialize `(s_best, state_best) = (0.0, pass2_baseline)` and probe counter `probes = 0`. Every `SolveSections` call in Pass 4 increments `probes` (stopping once `probes == solver_max_probes = 12`). Whenever any probe has `Cost(s) <= C_avail` and `s > s_best`, update `(s_best, state_best)`.
     - Probe 1: evaluate `Cost(1.0)`.
-    - If `Cost(1.0) <= C_avail`: compute `s_sat = max_k(1 / max(f_k, eps_div))`. Probe 2: evaluate `Cost(s_sat)`. If `Cost(s_sat) <= C_avail`, return `(s_sat, state_sat)` immediately (all sinks truly saturated!). Otherwise bracket tightly from `s_lo = 1.0`: step `s_hi = min(s_sat, max(solver_bracket_grow * s_lo, C_avail / max(Cost(1.0), eps_div)))`, repeating `s_lo = s_hi; s_hi = min(s_sat, solver_bracket_grow * s_lo)` while `Cost(s_hi) <= C_avail` and `probes < solver_max_probes`, then bisect `[s_lo, s_hi]` via `s_mid = 0.5 * (s_lo + s_hi)` until `probes == solver_max_probes`.
-    - If `Cost(1.0) > C_avail`: set `[s_lo, s_hi] = [0.0, 1.0]`, probe `s_1 = C_avail / max(Cost(1.0), eps_div)`, then bisect `[s_lo, s_hi]` via `s_mid = 0.5 * (s_lo + s_hi)` until `probes == solver_max_probes`.
+    - If `Cost(1.0) <= C_avail`: compute `s_sat = max_k(1 / max(f_k, eps_div))`. Probe 2: evaluate `Cost(s_sat)`. If `Cost(s_sat) <= C_avail`, return `(s_sat, state_sat)` immediately (all sinks truly saturated!). Otherwise bracket tightly from `s_lo = 1.0`: step `s_hi = min(s_sat, max(solver_bracket_grow * s_lo, C_avail / max(Cost(1.0), eps_div)))`, reusing probe 2 without re-evaluating whenever `s_hi == s_sat`, and repeating `s_lo = s_hi; s_hi = min(s_sat, solver_bracket_grow * s_lo)` while `Cost(s_hi) <= C_avail` and `probes < solver_max_probes`, then bisect `[s_lo, s_hi]` via `s_mid = 0.5 * (s_lo + s_hi)` until `probes == solver_max_probes`.
+    - If `Cost(1.0) > C_avail`: set `[s_lo, s_hi] = [0.0, 1.0]`, probe `s_1 = C_avail / max(Cost(1.0), eps_div)` (updating `s_lo = s_1` if `Cost(s_1) <= C_avail` else `s_hi = s_1`), then bisect `[s_lo, s_hi]` via `s_mid = 0.5 * (s_lo + s_hi)` until `probes == solver_max_probes`.
     - When probes run out, return the strictly affordable `(s_best, state_best)`. Log `solver_leftover_share = (C_avail - Cost(s_best)) / C_gross` separately from saturation exudation.
   - **Single commit:** rebuild flat `Vec<Cohort>` sidecar once, commit sections/segments/buds, call `FinalizeReserveAndExude`.
 - **Pass 5 (Integrated Euler-Bernoulli Sag + `TreeMesh` Stills Adapter):** Identical to `fn-373/BENCH-DESIGN.md` §4.
@@ -290,7 +290,7 @@ Conservation: Oak `max_eps_flow = 2.14e-16`, `max_eps_stock = 3.80e-16`, forced 
 (Cross-check from Fable 5.2's 3-seed pipe-sized rule-only run: spruce held `170 to 186 m^2` leaf and `29 to 31 cm` DBH at age 40; oak carried `408 to 644 m^2` at 40, `872 to 1,086 m^2` at 120, and `682 to 846 m^2` at 200 without epicormic renewal.)
 - **0D `beta_hyd` 1.3x sweep at oak age 300 (`0.577 / 0.750 / 0.975`):** H `20.0 / 24.6 / 27.9 m` (`-18.7% / +13.4%`), Spread `15.9 / 19.6 / 22.2 m`, DBH `197.5 / 223.9 / 247.5 cm`.
 - **0D `alpha_p` 1.3x sweep at oak age 300 (`1.538 / 2.000 / 2.600`):** H `24.9 / 24.6 / 24.4 m`, Spread `19.8 / 19.6 / 19.4 m`, DBH `225.2 / 223.9 / 222.6 cm`.
-- **Subdivision invariance:** Verified directly on actual Pass 3 Rust code by `R2` unit test 3 (`< 1e-12` on 1x vs 2x subdivided stem graphs).
+- **Subdivision invariance:** To be verified directly on actual Bench v2 Pass 3 Rust code by `R2` unit test 3 (`< 1e-12` on 1x vs 2x subdivided stem graphs).
 
 ---
 
