@@ -21,11 +21,11 @@ Design and verify on paper the Bench v2 closed-loop growth-unit equations before
 ## Boundaries
 
 - Zero edits to `crates/`, `src/`, `harness/`, root `Cargo.toml`, `bench/src/`, or PR #163 in this design spec.
-- Work strictly on branch `fn-375-closed-loop-bench-v2-design` inside `.worktrees/bench`.
-- No bench Rust code is written until `fn-375` clears Fable 5.2 `SHIP`.
+- Work strictly on branch `fn-375-closed-loop-bench-v2-design-continuous` inside `.worktrees/bench`.
+- No bench Rust code is written until `fn-375-closed-loop-bench-v2-design-continuous` clears Fable 5.2 `SHIP`.
 
 ## Verification
 
-- `python3 .flow/evidence/fn-375-closed-loop-bench-v2-design/raw/paper_check_v2.py` runs cleanly with zero conservation or assertion failures.
-- `.flow/evidence/fn-375-closed-loop-bench-v2-design/FABLE-REVIEW.md` (and R2 if needed) records `SHIP` from `claude-fable-5-2`.
-- `flowctl validate --spec fn-375-closed-loop-bench-v2-design --json` passes.
+- `python3 .flow/evidence/fn-375-closed-loop-bench-v2-design-continuous/raw/paper_check_v2.py` runs cleanly with zero conservation or assertion failures.
+- `.flow/evidence/fn-375-closed-loop-bench-v2-design-continuous/FABLE-REVIEW.md` (and `FABLE-REVIEW-2.md` if needed) records `SHIP` from `claude-fable-5-2`.
+- `flowctl validate --spec fn-375-closed-loop-bench-v2-design-continuous --json` passes.
