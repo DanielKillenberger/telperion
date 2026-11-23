@@ -105,20 +105,21 @@ impl Traits {
     }
 
     /// Silver birch (*Betula pendula*, Bench v2.3 third-species generalization check).
-    /// Sourced physical constants from `crates/telperion-core/presets/silver-birch.values`:
+    /// Sourced from `crates/telperion-core/presets/silver-birch.values` & `fn-373/BENCH-SOURCES.md`:
     /// `rho_green = 930` & `moe_gpa = 9.9` (Lavers 1983 via Niklas & Spatz 2010; Hamilton 1975),
-    /// `rho_dry = 510` & `working_stress_mpa = 10.5` (Lavers 1983 / Repola 2008),
-    /// `leaf_per_sapwood = 0.217` (1 / 4.6 cm^2/m^2, Repola 2008 / Holtta et al. 2013 / Lintunen 2011),
-    /// `sapwood_rings = 40` (Gebauer et al. 2008 diffuse-porous), `lma_c = 0.0354` (SLA 13.55 m^2/kg),
+    /// `carbon_fraction = 0.472` (Thomas & Martin 2012 angiosperm), `leaf_per_sapwood = 0.217`
+    /// (1 / 4.6 cm^2/m^2, Repola 2008 / Holtta et al. 2013 / Lintunen et al. 2011),
+    /// `sapwood_rings = 40` (Gebauer et al. 2008), `lma_c = 0.0348` (SLA 13.55 m^2/kg * 0.472),
     /// `leaf_years = 1.0` (Dox et al. 2020), `height_scale = 30.0` (Beck et al. European Atlas),
-    /// `phyllotaxis_rad = 2.51327412` (2/5 turn). Architectural rates are bench-calibrated.
+    /// `phyllotaxis_rad = 2.51327412` (2/5 turn). `rho_dry` (510) and `working_stress_mpa` (14.0,
+    /// bench MOR/4.5 rule) are unverified estimates; architectural rates are bench-calibrated.
     pub fn birch() -> Self {
         Self {
             rho_dry: 510.0,
             rho_green: 930.0,
             moe_gpa: 9.9,
-            working_stress_mpa: 10.5,
-            carbon_fraction: 0.480,
+            working_stress_mpa: 14.0,
+            carbon_fraction: 0.472,
             growth_resp: 0.25,
             sapwood_resp: 0.022,
             nsc_cap_frac: 0.08,
@@ -130,7 +131,7 @@ impl Traits {
             sapwood_rings_hi: 40.0,
             n_sap_y_lo: 40.0,
             n_sap_y_hi: 250.0,
-            lma_c: 0.0354,
+            lma_c: 0.0348,
             leaf_wet_kg_m2: 0.16,
             leaf_dark_resp_rate: 1.00,
             froot_maint_rate: 0.95,
