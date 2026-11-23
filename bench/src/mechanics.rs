@@ -72,23 +72,40 @@ pub fn stress_of_section(m_nm: f64, t_m2: f64) -> f64 {
 }
 
 /// Safeguarded bracketed solver for `T >= t_pipe` satisfying `sigma(M(T), T) <= sigma_work_pa`.
-/// Handles opposing distal and own-wood moments safely by IVT bracketing (`T_mech = O(T^(2/3))`).
+/// Combines self-weight gravity moment and aerodynamic wind-drag moment in quadrature;
+/// handles opposing distal and own-wood moments safely by IVT bracketing (`T_mech = O(T^(2/3))`).
 pub fn solve_mechanical_section(
     t_pipe: f64,
     q_ext: [f64; 2],
     own_coeff: [f64; 2],
+    m_wind_nm: f64,
     sigma_work_pa: f64,
 ) -> (f64, bool) {
     let moment_at = |t: f64| -> f64 {
         let qx = q_ext[0] + own_coeff[0] * t;
         let qy = q_ext[1] + own_coeff[1] * t;
-        GRAVITY * qx.hypot(qy)
+        (GRAVITY * qx.hypot(qy)).hypot(m_wind_nm)
     };
     let req_at = |t: f64| -> f64 { t_mech_of_moment(moment_at(t), sigma_work_pa) };
 
     let r0 = req_at(t_pipe);
     if r0 <= t_pipe {
         return (t_pipe, false);
+    }
+    // Fast path: 2 fixed-point steps cover wind-dominated and monotonic loads without 28-step bisection.
+    let r1 = req_at(r0);
+    if r1 <= r0 * 1.0005 {
+        let hi_fast = r0.max(r1);
+        if req_at(hi_fast) <= hi_fast * 1.0002 {
+            return (hi_fast, true);
+        }
+    }
+    let r2 = req_at(r1);
+    if r2 <= r1 * 1.0005 {
+        let hi_fast = r1.max(r2);
+        if req_at(hi_fast) <= hi_fast * 1.0002 {
+            return (hi_fast, true);
+        }
     }
 
     let mut lo = t_pipe;
@@ -125,7 +142,17 @@ pub fn solve_mechanical_section(
     (hi, true)
 }
 
-/// Pure bottom-up pipe + safeguarded self-weight mechanical solve against frozen `snapshot`.
+/// Reusable per-solve scratch buffers avoiding multi-MB heap churn across solver probes.
+#[derive(Default)]
+pub struct SectionScratch {
+    a_above: Vec<f64>,
+    w_sub: Vec<f64>,
+    q_sub: Vec<[f64; 2]>,
+    qa_sub: Vec<[f64; 3]>,
+}
+
+/// Pure bottom-up pipe + safeguarded self-weight & wind-drag mechanical solve against frozen `snapshot`.
+#[allow(clippy::too_many_arguments)]
 pub fn solve_sections(
     snapshot: &AnnualSnapshot,
     segs: &[Segment],
@@ -133,13 +160,49 @@ pub fn solve_sections(
     fine_vol_by_seg: &[f64],
     extras: &[TrialSeg],
     r_ls: f64,
+    wind_drag_pa: f64,
     traits: &Traits,
+) -> SectionSolve {
+    let mut scratch = SectionScratch::default();
+    solve_sections_with_scratch(
+        snapshot,
+        segs,
+        leaf_by_seg,
+        fine_vol_by_seg,
+        extras,
+        r_ls,
+        wind_drag_pa,
+        traits,
+        &mut scratch,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn solve_sections_with_scratch(
+    snapshot: &AnnualSnapshot,
+    segs: &[Segment],
+    leaf_by_seg: &[f64],
+    fine_vol_by_seg: &[f64],
+    extras: &[TrialSeg],
+    r_ls: f64,
+    wind_drag_pa: f64,
+    traits: &Traits,
+    scratch: &mut SectionScratch,
 ) -> SectionSolve {
     let n_base = segs.len();
     let n_tot = n_base + extras.len();
-    let mut a_above = vec![0.0f64; n_tot];
-    let mut w_sub = vec![0.0f64; n_tot];
-    let mut q_sub = vec![[0.0f64; 2]; n_tot];
+    scratch.a_above.clear();
+    scratch.a_above.resize(n_tot, 0.0);
+    scratch.w_sub.clear();
+    scratch.w_sub.resize(n_tot, 0.0);
+    scratch.q_sub.clear();
+    scratch.q_sub.resize(n_tot, [0.0; 2]);
+    scratch.qa_sub.clear();
+    scratch.qa_sub.resize(n_tot, [0.0; 3]);
+    let a_above = &mut scratch.a_above;
+    let w_sub = &mut scratch.w_sub;
+    let q_sub = &mut scratch.q_sub;
+    let qa_sub = &mut scratch.qa_sub;
     let mut t_final = vec![0.0f64; n_tot];
     let mut s_final = vec![0.0f64; n_tot];
 
@@ -197,14 +260,23 @@ pub fn solve_sections(
 
         let mid_dx = 0.5 * (tip[0] - base[0]);
         let mid_dy = 0.5 * (tip[1] - base[1]);
+        let mid_dz = 0.5 * (tip[2] - base[2]);
         let w_org = leaf_i * traits.leaf_wet_kg_m2 + fvol_i * traits.rho_green;
         let q_ext = [q_sub[i][0] + w_org * mid_dx, q_sub[i][1] + w_org * mid_dy];
         let own_coeff = [
             traits.rho_green * len * mid_dx,
             traits.rho_green * len * mid_dy,
         ];
+        let qa_here = [
+            qa_sub[i][0] + leaf_i * mid_dx,
+            qa_sub[i][1] + leaf_i * mid_dy,
+            qa_sub[i][2] + leaf_i * mid_dz,
+        ];
+        let m_wind = wind_drag_pa
+            * (qa_here[0] * qa_here[0] + qa_here[1] * qa_here[1] + qa_here[2] * qa_here[2]).sqrt();
 
-        let (t_new, mech_bound) = solve_mechanical_section(t_pipe, q_ext, own_coeff, sigma_pa);
+        let (t_new, mech_bound) =
+            solve_mechanical_section(t_pipe, q_ext, own_coeff, m_wind, sigma_pa);
         if mech_bound {
             mech_bound_count += 1;
         }
@@ -228,10 +300,14 @@ pub fn solve_sections(
             };
             let off_x = base[0] - p_base[0];
             let off_y = base[1] - p_base[1];
+            let off_z = base[2] - p_base[2];
             a_above[parent] += a_above[i];
             w_sub[parent] += w_here;
             q_sub[parent][0] += q_here[0] + w_here * off_x;
             q_sub[parent][1] += q_here[1] + w_here * off_y;
+            qa_sub[parent][0] += qa_here[0] + a_above[i] * off_x;
+            qa_sub[parent][1] += qa_here[1] + a_above[i] * off_y;
+            qa_sub[parent][2] += qa_here[2] + a_above[i] * off_z;
         }
     }
 

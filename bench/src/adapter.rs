@@ -19,8 +19,9 @@ pub mod render_stills {
 
     use crate::arena::mark_main_stem;
     use crate::grow::BenchTree;
-    use crate::rng::{any_perp, cross, key_mix, rodrigues, unit_f64, unit_or, V3};
+    use crate::rng::V3;
     use crate::traits::Traits;
+    use crate::twigs::realize::append_carried_twigs_and_leaves;
 
     /// Swap bench Z-up to `telperion_core` Y-up (`(x, y, z) -> (x, z, -y)` right-handed).
     #[inline]
@@ -196,112 +197,18 @@ pub mod render_stills {
             }
         }
 
-        let mut leaf_transforms: Vec<[f32; 16]> = Vec::new();
-        let mut l_min = min_b;
-        let mut l_max = max_b;
-        if include_leaves {
-            let mut tri_area = 0.0_f64;
-            for tri in element.indices.chunks_exact(3) {
-                let (p0, p1, p2) = (
-                    element.positions[tri[0] as usize],
-                    element.positions[tri[1] as usize],
-                    element.positions[tri[2] as usize],
-                );
-                let (ax, ay, az) = (p1.x - p0.x, p1.y - p0.y, p1.z - p0.z);
-                let (bx, by, bz) = (p2.x - p0.x, p2.y - p0.y, p2.z - p0.z);
-                let (cx, cy, cz) = (ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
-                tri_area += 0.5 * (cx * cx + cy * cy + cz * cz).sqrt();
-            }
-            let round_div = 1.0 + (std::f64::consts::PI - 1.0) * element.section_roundness;
-            let elem_area = (tri_area / round_div).max(1e-6);
-            let total_leaf: f64 = (0..n)
-                .filter(|&i| segs[i].alive())
-                .map(|i| arena.seg_leaf_area(i))
-                .sum();
-            const MAX_INSTANCES: f64 = 320_000.0;
-            let effective_area = (total_leaf / MAX_INSTANCES).max(elem_area);
-            let cluster_scale =
-                (1.30 * (effective_area / elem_area).sqrt()).clamp(1.25, 4.0) as f32;
-            for i in 0..n {
-                let s = &segs[i];
-                let cohorts = arena.seg_cohorts(i);
-                if !s.alive() || cohorts.is_empty() {
-                    continue;
-                }
-                let b = pose.bases[i];
-                let t = pose.tips[i];
-                let h = pose.headings[i];
-                let sd = pose.sides[i];
-                let bn = unit_or(cross(h, sd), any_perp(h));
-                for c in cohorts {
-                    if c.leaf_area <= 0.0 {
-                        continue;
-                    }
-                    let n_inst = ((c.leaf_area / effective_area + 0.5).floor() as u32).max(1);
-                    for slot in 0..n_inst {
-                        let k =
-                            key_mix(s.key, u64::from(c.birth_year), 0x4C45_4146, u64::from(slot));
-                        let frac = unit_f64(k);
-                        let phi = unit_f64(key_mix(k, 1, 2, 3)) * 2.0 * std::f64::consts::PI;
-                        let tilt = 0.45 + 1.05 * unit_f64(key_mix(k, 4, 5, 6));
-                        let rad_reach =
-                            traits.fine_shoot_len_m * (0.60 + 3.2 * unit_f64(key_mix(k, 7, 8, 9)));
-                        let radial = [
-                            sd[0] * phi.cos() + bn[0] * phi.sin(),
-                            sd[1] * phi.cos() + bn[1] * phi.sin(),
-                            sd[2] * phi.cos() + bn[2] * phi.sin(),
-                        ];
-                        let dir = unit_or(
-                            rodrigues(h, unit_or(cross(h, radial), bn), tilt),
-                            radial,
-                        );
-                        let p_zup = [
-                            b[0] + frac * (t[0] - b[0]) + dir[0] * rad_reach,
-                            b[1] + frac * (t[1] - b[1]) + dir[1] * rad_reach,
-                            b[2] + frac * (t[2] - b[2]) + dir[2] * rad_reach,
-                        ];
-                        let p = to_yup(p_zup);
-                        l_min = Vec3::new(
-                            l_min.x.min(p.x - 0.2),
-                            l_min.y.min(p.y - 0.2),
-                            l_min.z.min(p.z - 0.2),
-                        );
-                        l_max = Vec3::new(
-                            l_max.x.max(p.x + 0.2),
-                            l_max.y.max(p.y + 0.2),
-                            l_max.z.max(p.z + 0.2),
-                        );
-
-                        let y_ax = to_yup(dir);
-                        let x_ax = to_yup(unit_or(cross(dir, [0.0, 0.0, 1.0]), sd));
-                        let z_ax = Vec3::new(
-                            x_ax.y * y_ax.z - x_ax.z * y_ax.y,
-                            x_ax.z * y_ax.x - x_ax.x * y_ax.z,
-                            x_ax.x * y_ax.y - x_ax.y * y_ax.x,
-                        );
-                        let sc = cluster_scale;
-                        leaf_transforms.push([
-                            x_ax.x as f32 * sc,
-                            x_ax.y as f32 * sc,
-                            x_ax.z as f32 * sc,
-                            0.0,
-                            y_ax.x as f32 * sc,
-                            y_ax.y as f32 * sc,
-                            y_ax.z as f32 * sc,
-                            0.0,
-                            z_ax.x as f32 * sc,
-                            z_ax.y as f32 * sc,
-                            z_ax.z as f32 * sc,
-                            0.0,
-                            p.x as f32,
-                            p.y as f32,
-                            p.z as f32,
-                            1.0,
-                        ]);
-                    }
-                }
-            }
-        }
+        let (leaf_transforms, l_min, l_max) = append_carried_twigs_and_leaves(
+            arena,
+            pose,
+            traits,
+            &element,
+            include_leaves,
+            &mut points,
+            &mut runs,
+            &mut clusters,
+            &mut min_b,
+            &mut max_b,
+        );
 
         let reference = Reference::spanning(l_min, l_max);
         let mut instances = Instances::new(reference);

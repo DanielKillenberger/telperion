@@ -98,7 +98,7 @@ pub fn grow(traits: &Traits, mc: &ModelConstants, seed: u64, age: u32) -> BenchT
 
     let init_snap = AnnualSnapshot::zero_aging(1);
     let init_sol = solve_sections(
-        &init_snap, &arena.segs, &[arena.seg_leaf_area(0)], &[arena.seg_fine_vol(0)], &[], r_ls_0, traits,
+        &init_snap, &arena.segs, &[arena.seg_leaf_area(0)], &[arena.seg_fine_vol(0)], &[], r_ls_0, mc.wind_drag_pa, traits,
     );
     arena.segs[0].section = init_sol.t_final[0];
     arena.segs[0].sapwood = init_sol.s_final[0];
@@ -201,7 +201,7 @@ pub fn grow(traits: &Traits, mc: &ModelConstants, seed: u64, age: u32) -> BenchT
         let n = arena.segs.len();
 
         let base_full = solve_sections(
-            &p2b.snapshot, &arena.segs, &p2b.rep_leaf, &p2b.rep_fvol, &[], r_ls, traits,
+            &p2b.snapshot, &arena.segs, &p2b.rep_leaf, &p2b.rep_fvol, &[], r_ls, mc.wind_drag_pa, traits,
         );
         total_solve_calls += 1;
         let c_fol_rep = (p2b.total_rep_shoots as f64) * c_shoot;

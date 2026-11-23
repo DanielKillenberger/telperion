@@ -16,6 +16,7 @@ mod sinks;
 mod solver;
 mod tests;
 mod traits;
+mod twigs;
 
 #[cfg(feature = "stills")]
 use std::path::PathBuf;

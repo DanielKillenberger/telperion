@@ -88,11 +88,12 @@ mod tests {
         assert!((settle_fall(std::f64::consts::PI, 10.0) - std::f64::consts::PI).abs() < 1e-12);
     }
 
-    /// R2 test 2: safeguarded bracketed mechanical solver under opposing moments.
+    /// R2 test 2: safeguarded bracketed mechanical solver under opposing moments + wind drag.
     #[test]
     fn safeguarded_mechanical_solver_handles_opposing_moments() {
         let sigma_pa = 12.7e6;
-        let (t_sol, bound) = solve_mechanical_section(0.001, [-5000.0, 0.0], [800.0, 0.0], sigma_pa);
+        let (t_sol, bound) =
+            solve_mechanical_section(0.001, [-5000.0, 0.0], [800.0, 0.0], 0.0, sigma_pa);
         assert!(bound);
         assert!(t_sol > 0.001);
         let q = -5000.0 + 800.0 * t_sol;
@@ -100,6 +101,14 @@ mod tests {
         let r = (t_sol / std::f64::consts::PI).sqrt();
         let stress = (4.0 * m) / (std::f64::consts::PI * r * r * r);
         assert!(stress <= 1.001 * sigma_pa);
+
+        // Wind drag increases section above zero-wind baseline while keeping stress <= sigma_work.
+        let (t_wind, bound_w) =
+            solve_mechanical_section(0.001, [0.0, 0.0], [0.0, 0.0], 80_000.0, sigma_pa);
+        assert!(bound_w && t_wind > 0.001);
+        let rw = (t_wind / std::f64::consts::PI).sqrt();
+        let sw = (4.0 * 80_000.0) / (std::f64::consts::PI * rw * rw * rw);
+        assert!(sw <= 1.001 * sigma_pa);
     }
 
     /// R2 test 3: actual Pass 3 non-compounding subdivision invariance on 1x vs 2x stem graphs.
@@ -364,5 +373,17 @@ mod tests {
         let sum_load = run_pass2a_summer(&mut a_load, &sun, r_ls, n_sap, &oak, &mc);
         assert!(sum_load.path_sap_mid[1] > 2.5 * sum_pipe.path_sap_mid[1]);
         assert!(sum_load.c_be_mid[1] > sum_pipe.c_be_mid[1]);
+
+        // LightField sanity: wide canopy at z=2 m shades z=1 m below it while z=4 m stays unshaded.
+        let mut dep = vec![([0.0, 0.0, 0.0], 0.01)];
+        for ix in -4..=4 {
+            for iy in -4..=4 {
+                dep.push(([ix as f64 * 0.5, iy as f64 * 0.5, 2.0], 0.5));
+            }
+        }
+        let lf = LightField::build(&dep, 0.5);
+        assert!((lf.sample([0.0, 0.0, 4.0]) - 1.0).abs() < 1e-6);
+        let l_under = lf.sample([0.0, 0.0, 1.0]);
+        assert!(l_under > 0.0 && l_under < 0.85, "l_under={l_under}");
     }
 }

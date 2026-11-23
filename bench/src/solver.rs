@@ -2,7 +2,7 @@
 //! pure bisection) and Pass 4c single atomic commit rebuilding the flat `Vec<Cohort>` sidecar.
 
 use crate::arena::{merge_year_cohort, Arena, Cohort, Segment, FLAG_TERMINAL_ALIVE};
-use crate::mechanics::{solve_sections, AnnualSnapshot, SectionSolve};
+use crate::mechanics::{solve_sections_with_scratch, AnnualSnapshot, SectionScratch, SectionSolve};
 use crate::propose::{build_proposal, Proposal};
 use crate::rng::to_f32;
 use crate::sinks::SinkCandidate;
@@ -37,19 +37,44 @@ pub fn solve_and_select_proposal(
     let v_f = traits.fine_shoot_wood_vol(r_ls);
     let max_probes = mc.solver_max_probes.max(2);
     let mut probes = 0usize;
+    let mut scratch = SectionScratch::default();
+    let mut leaf_buf = Vec::with_capacity(base_leaf.len());
+    let mut fvol_buf = Vec::with_capacity(base_fvol.len());
 
-    let eval = |s_val: f64, probes_ref: &mut usize| -> (Proposal, SectionSolve, f64) {
+    let mut eval = |s_val: f64, probes_ref: &mut usize| -> (Proposal, SectionSolve, f64) {
         let prop = build_proposal(s_val, segs, cands, r_ls, year, traits, mc);
-        let mut leaf = base_leaf.to_vec();
-        let mut fvol = base_fvol.to_vec();
+        leaf_buf.clear();
+        leaf_buf.extend_from_slice(base_leaf);
+        fvol_buf.clear();
+        fvol_buf.extend_from_slice(base_fvol);
         for &(idx, n_add) in &prop.bearer_add {
-            leaf[idx] += f64::from(n_add) * a_f;
-            fvol[idx] += f64::from(n_add) * v_f;
+            leaf_buf[idx] += f64::from(n_add) * a_f;
+            fvol_buf[idx] += f64::from(n_add) * v_f;
         }
-        let sec = solve_sections(snapshot, segs, &leaf, &fvol, &prop.extras, r_ls, traits);
+        let sec = solve_sections_with_scratch(
+            snapshot,
+            segs,
+            &leaf_buf,
+            &fvol_buf,
+            &prop.extras,
+            r_ls,
+            mc.wind_drag_pa,
+            traits,
+            &mut scratch,
+        );
         *probes_ref += 1;
         let cost = (sec.c_wood - c_wood_base).max(0.0) + prop.c_fol_fine_new;
         (prop, sec, cost)
+    };
+
+    let next_probe = |s_lo: f64, c_lo: f64, s_hi: f64, c_hi: f64, step: usize| -> f64 {
+        let span = s_hi - s_lo;
+        if step % 2 == 0 && c_hi > c_lo + 1e-12 && c_avail > c_lo && c_avail < c_hi {
+            let frac = ((c_avail - c_lo) / (c_hi - c_lo)).clamp(0.08, 0.92);
+            s_lo + frac * span
+        } else {
+            0.5 * (s_lo + s_hi)
+        }
     };
 
     let empty_prop = build_proposal(0.0, segs, cands, r_ls, year, traits, mc);
@@ -113,58 +138,75 @@ pub fn solve_and_select_proposal(
 
         // Bracket tightly above 1.0 reusing probe 2 when s_hi == s_sat.
         let mut s_lo = 1.0f64;
+        let mut c_lo = c1;
         let mut s_hi = (mc.solver_bracket_grow * s_lo)
             .max(c_avail / c1.max(mc.eps_div))
             .min(s_sat);
+        let mut c_hi = cs;
         while probes < max_probes && (s_hi - s_sat).abs() > 1e-12 {
             let (pb, secb, cb) = eval(s_hi, &mut probes);
             if let Some(bc) = consider(s_hi, pb, secb, cb) {
                 best_cost_cur = bc;
                 s_lo = s_hi;
+                c_lo = cb;
                 s_hi = (mc.solver_bracket_grow * s_lo).min(s_sat);
+                c_hi = cs;
             } else {
+                c_hi = cb;
                 break;
             }
         }
-        // Bisect [s_lo, s_hi] with remaining probes (early-stop at <= 0.5% leftover).
+        // Safeguarded secant + bisection on [s_lo, s_hi] (early-stop at <= 1.5% leftover).
+        let mut step = 0usize;
         while probes < max_probes
-            && (s_hi - s_lo) > 1e-5 * s_hi.max(1.0)
-            && (c_avail - best_cost_cur) > 0.005 * c_avail
+            && (s_hi - s_lo) > 1e-3 * s_hi.max(1.0)
+            && (c_avail - best_cost_cur) > 0.015 * c_avail
         {
-            let mid = 0.5 * (s_lo + s_hi);
+            let mid = next_probe(s_lo, c_lo, s_hi, c_hi, step);
+            step += 1;
             let (pm, secm, cm) = eval(mid, &mut probes);
             if let Some(bc) = consider(mid, pm, secm, cm) {
                 best_cost_cur = bc;
                 s_lo = mid;
+                c_lo = cm;
             } else {
                 s_hi = mid;
+                c_hi = cm;
             }
         }
     } else {
         // Bracket [0.0, 1.0], initial linear probe s_1 replacing the end it lands on.
         let mut s_lo = 0.0f64;
+        let mut c_lo = 0.0f64;
         let mut s_hi = 1.0f64;
+        let mut c_hi = c1;
         let s1 = (c_avail / c1.max(mc.eps_div)).clamp(0.0, 1.0);
         if probes < max_probes && s1 > 1e-6 && s1 < 1.0 - 1e-6 {
             let (pm, secm, cm) = eval(s1, &mut probes);
             if let Some(bc) = consider(s1, pm, secm, cm) {
                 best_cost_cur = bc;
                 s_lo = s1;
+                c_lo = cm;
             } else {
                 s_hi = s1;
+                c_hi = cm;
             }
         }
+        let mut step = 0usize;
         while probes < max_probes
-            && (s_hi - s_lo) > 1e-5
-            && (c_avail - best_cost_cur) > 0.005 * c_avail
+            && (s_hi - s_lo) > 1e-3
+            && (c_avail - best_cost_cur) > 0.015 * c_avail
         {
-            let mid = 0.5 * (s_lo + s_hi);
+            let mid = next_probe(s_lo, c_lo, s_hi, c_hi, step);
+            step += 1;
             let (pm, secm, cm) = eval(mid, &mut probes);
             if let Some(bc) = consider(mid, pm, secm, cm) {
                 best_cost_cur = bc;
                 s_lo = mid;
+                c_lo = cm;
             } else {
                 s_hi = mid;
+                c_hi = cm;
             }
         }
     }

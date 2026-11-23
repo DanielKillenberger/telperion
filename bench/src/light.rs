@@ -125,32 +125,92 @@ impl LightField {
             let oy = (toward[1] / toward[2]) as f32;
             let half_k_path = (0.5 * extinction_k * (CELL / toward[2])) as f32;
             let share_f32 = share as f32;
+            let is_zenith = ox == 0.0 && oy == 0.0;
+
+            let dx_i = ox.floor() as i32;
+            let dy_i = oy.floor() as i32;
+            let tx = ox - dx_i as f32;
+            let ty = oy - dy_i as f32;
+            let w00 = (1.0 - tx) * (1.0 - ty);
+            let w10 = tx * (1.0 - ty);
+            let w01 = (1.0 - tx) * ty;
+            let w11 = tx * ty;
+            let i_lo = (-dx_i).max(0) as usize;
+            let i_hi = (nx as i32 - 1 - dx_i).clamp(0, nx as i32) as usize;
+            let j_lo = (-dy_i).max(0) as usize;
+            let j_hi = (ny as i32 - 1 - dy_i).clamp(0, ny as i32) as usize;
 
             for k in (0..nz).rev() {
-                let here = &density[k * layer..(k + 1) * layer];
-                let has_above = k + 1 < nz;
-                let above_rho = if has_above {
-                    &density[(k + 1) * layer..(k + 2) * layer]
-                } else {
-                    &[]
-                };
+                let k_off = k * layer;
+                let here = &density[k_off..k_off + layer];
+                let l_slice = &mut light[k_off..k_off + layer];
+                if k + 1 == nz {
+                    for idx in 0..layer {
+                        let d = half_k_path * here[idx];
+                        depth[idx] = d;
+                        l_slice[idx] += if d == 0.0 { share_f32 } else { share_f32 * (-d).exp() };
+                    }
+                    std::mem::swap(&mut above_depth, &mut depth);
+                    continue;
+                }
 
-                for j in 0..ny {
-                    let row = j * nx;
-                    let y = j as f32 + oy;
-                    for i in 0..nx {
-                        let x = i as f32 + ox;
-                        let (d0, rho0) = if has_above {
-                            (
-                                bilinear(&above_depth, nx, ny, x, y),
-                                bilinear(above_rho, nx, ny, x, y),
-                            )
+                let above_rho = &density[(k + 1) * layer..(k + 2) * layer];
+                if is_zenith {
+                    for idx in 0..layer {
+                        let d = above_depth[idx] + half_k_path * (here[idx] + above_rho[idx]);
+                        depth[idx] = d;
+                        l_slice[idx] += if d == 0.0 { share_f32 } else { share_f32 * (-d).exp() };
+                    }
+                } else {
+                    for j in 0..ny {
+                        let row = j * nx;
+                        if j >= j_lo && j < j_hi && i_lo < i_hi {
+                            let y0 = (j as i32 + dy_i) as usize;
+                            let r0 = y0 * nx;
+                            let r1 = (y0 + 1) * nx;
+                            let yf = j as f32 + oy;
+                            for i in 0..i_lo {
+                                let xf = i as f32 + ox;
+                                let d = bilinear(&above_depth, nx, ny, xf, yf)
+                                    + half_k_path * (here[row + i] + bilinear(above_rho, nx, ny, xf, yf));
+                                depth[row + i] = d;
+                                l_slice[row + i] += if d == 0.0 { share_f32 } else { share_f32 * (-d).exp() };
+                            }
+                            for i in i_lo..i_hi {
+                                let x0 = (i as i32 + dx_i) as usize;
+                                let a00 = r0 + x0;
+                                let a10 = a00 + 1;
+                                let a01 = r1 + x0;
+                                let a11 = a01 + 1;
+                                let d0 = w00 * above_depth[a00]
+                                    + w10 * above_depth[a10]
+                                    + w01 * above_depth[a01]
+                                    + w11 * above_depth[a11];
+                                let rho0 = w00 * above_rho[a00]
+                                    + w10 * above_rho[a10]
+                                    + w01 * above_rho[a01]
+                                    + w11 * above_rho[a11];
+                                let d = d0 + half_k_path * (here[row + i] + rho0);
+                                depth[row + i] = d;
+                                l_slice[row + i] += if d == 0.0 { share_f32 } else { share_f32 * (-d).exp() };
+                            }
+                            for i in i_hi..nx {
+                                let xf = i as f32 + ox;
+                                let d = bilinear(&above_depth, nx, ny, xf, yf)
+                                    + half_k_path * (here[row + i] + bilinear(above_rho, nx, ny, xf, yf));
+                                depth[row + i] = d;
+                                l_slice[row + i] += if d == 0.0 { share_f32 } else { share_f32 * (-d).exp() };
+                            }
                         } else {
-                            (0.0, 0.0)
-                        };
-                        let d = d0 + half_k_path * (here[row + i] + rho0);
-                        depth[row + i] = d;
-                        light[k * layer + row + i] += share_f32 * (-d).exp();
+                            let yf = j as f32 + oy;
+                            for i in 0..nx {
+                                let xf = i as f32 + ox;
+                                let d = bilinear(&above_depth, nx, ny, xf, yf)
+                                    + half_k_path * (here[row + i] + bilinear(above_rho, nx, ny, xf, yf));
+                                depth[row + i] = d;
+                                l_slice[row + i] += if d == 0.0 { share_f32 } else { share_f32 * (-d).exp() };
+                            }
+                        }
                     }
                 }
                 std::mem::swap(&mut above_depth, &mut depth);
