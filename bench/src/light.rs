@@ -55,7 +55,8 @@ impl LightField {
                 continue;
             }
             for a in 0..3 {
-                let n = (p[a] / CELL).floor() as i32;
+                let shift = if a < 2 { 0.5 } else { 0.0 };
+                let n = (p[a] / CELL + shift).floor() as i32;
                 low[a] = low[a].min(n);
                 high[a] = high[a].max(n + 1);
             }
@@ -82,8 +83,8 @@ impl LightField {
             if area <= 0.0 {
                 continue;
             }
-            let sx = p[0] / CELL;
-            let sy = p[1] / CELL;
+            let sx = p[0] / CELL + 0.5;
+            let sy = p[1] / CELL + 0.5;
             let sz = p[2] / CELL;
             let ix = sx.floor() as i32;
             let iy = sy.floor() as i32;
@@ -228,8 +229,8 @@ impl LightField {
     /// Trilinear irradiance sample in [0, 1]; outside the lattice returns 1.0 (unshaded sky).
     pub fn sample(&self, p: V3) -> f64 {
         let [nx, ny, nz] = self.size;
-        let sx = p[0] / CELL;
-        let sy = p[1] / CELL;
+        let sx = p[0] / CELL + 0.5;
+        let sy = p[1] / CELL + 0.5;
         let sz = p[2] / CELL;
         let ix = sx.floor() as i32;
         let iy = sy.floor() as i32;
@@ -297,11 +298,9 @@ impl LightField {
         let mut low = [i32::MAX; 3];
         let mut high = [i32::MIN; 3];
         for &(p, area) in deposits {
-            if area <= 0.0 {
-                continue;
-            }
+            if area <= 0.0 { continue; }
             for a in 0..3 {
-                let n = (p[a] / CELL).floor() as i32;
+                let n = (p[a] / CELL + if a < 2 { 0.5 } else { 0.0 }).floor() as i32;
                 low[a] = low[a].min(n);
                 high[a] = high[a].max(n + 1);
             }
@@ -318,10 +317,8 @@ impl LightField {
         let nodes = nx * ny * nz;
         let mut density = vec![0.0f32; nodes];
         for &(p, area) in deposits {
-            if area <= 0.0 {
-                continue;
-            }
-            let (sx, sy, sz) = (p[0] / CELL, p[1] / CELL, p[2] / CELL);
+            if area <= 0.0 { continue; }
+            let (sx, sy, sz) = (p[0] / CELL + 0.5, p[1] / CELL + 0.5, p[2] / CELL);
             let (ix, iy, iz) = (sx.floor() as i32, sy.floor() as i32, sz.floor() as i32);
             let (fx, fy, fz) = ((sx - f64::from(ix)) as f32, (sy - f64::from(iy)) as f32, (sz - f64::from(iz)) as f32);
             let base = ((iz - low[2]) as usize * ny + (iy - low[1]) as usize) * nx + (ix - low[0]) as usize;
@@ -336,16 +333,12 @@ impl LightField {
             }
         }
         let layer = nx * ny;
-        let mut light = vec![0.0f32; nodes];
-        let mut above_depth = vec![0.0f32; layer];
-        let mut depth = vec![0.0f32; layer];
+        let (mut light, mut above_depth, mut depth) =
+            (vec![0.0f32; nodes], vec![0.0f32; layer], vec![0.0f32; layer]);
         for (toward, share) in sky_directions() {
-            if share <= 0.0 {
-                continue;
-            }
+            if share <= 0.0 { continue; }
             above_depth.fill(0.0);
-            let ox = (toward[0] / toward[2]) as f32;
-            let oy = (toward[1] / toward[2]) as f32;
+            let (ox, oy) = ((toward[0] / toward[2]) as f32, (toward[1] / toward[2]) as f32);
             let half_k_path = (0.5 * extinction_k * (CELL / toward[2])) as f32;
             let share_f32 = share as f32;
             for k in (0..nz).rev() {

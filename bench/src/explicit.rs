@@ -48,9 +48,10 @@ pub fn fine_shoot_tip(
     let radial = add(scale(sd, phi.cos()), scale(bn, phi.sin()));
     let rot_ax = unit_or(cross(h, radial), bn);
     let dir = unit_or(rodrigues(h, rot_ax, traits.insertion_rad), radial);
-    let shoot_tip = add(attach, scale(dir, traits.fine_shoot_len_m));
-    let path_len = (s.path_len - s.length).max(0.0) + u_al * s.length + traits.fine_shoot_len_m;
-    (shoot_tip, path_len)
+    let shoot_mid = add(attach, scale(dir, 0.5 * traits.fine_shoot_len_m));
+    let path_len =
+        (s.path_len - s.length).max(0.0) + u_al * s.length + 0.5 * traits.fine_shoot_len_m;
+    (shoot_mid, path_len)
 }
 
 /// Pass 1 light deposit collection for `Carried` (bearer midpoint) or `ExplicitFine` (per-shoot tip).
