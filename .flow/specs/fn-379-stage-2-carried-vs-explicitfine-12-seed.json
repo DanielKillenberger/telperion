@@ -15,7 +15,7 @@
   "plan_review_status": "unknown",
   "plan_reviewed_at": null,
   "spec_path": ".flow/specs/fn-379-stage-2-carried-vs-explicitfine-12-seed.md",
-  "status": "open",
+  "status": "done",
   "title": "Stage 2 Carried vs ExplicitFine 12-seed control",
   "tracker": {
     "baseHashFlow": null,
@@ -28,5 +28,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-11-23T01:25:22.660281Z"
+  "updated_at": "2026-11-23T02:33:22.637254Z"
 }

@@ -3,7 +3,8 @@
   "created_at": "2026-11-22T23:56:17.526234Z",
   "depends_on_epics": [
     "fn-378-bench-v23-oakspruce-fidelity-recovery",
-    "fn-379-stage-2-carried-vs-explicitfine-12-seed"
+    "fn-379-stage-2-carried-vs-explicitfine-12-seed",
+    "fn-380-silver-birch-3rd-species-check-and"
   ],
   "id": "fn-377-closed-loop-bench-overnight-goal",
   "next_task": 1,
@@ -23,5 +24,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-11-23T01:25:33.327378Z"
+  "updated_at": "2026-11-23T02:33:24.955482Z"
 }
