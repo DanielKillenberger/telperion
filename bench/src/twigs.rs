@@ -151,15 +151,50 @@ pub mod realize {
                         hy.z * ny.x - hy.x * ny.z,
                         hy.x * ny.y - hy.y * ny.x,
                     );
-                    c_min = Vec3::new(c_min.x.min(yp.x - rad), c_min.y.min(yp.y - rad), c_min.z.min(yp.z - rad));
-                    c_max = Vec3::new(c_max.x.max(yp.x + rad), c_max.y.max(yp.y + rad), c_max.z.max(yp.z + rad));
-                    points.push(CurvePoint { centre: yp, radius: rad, along: s.path_len + al, normal: ny, binormal: by });
+                    c_min = Vec3::new(
+                        c_min.x.min(yp.x - rad),
+                        c_min.y.min(yp.y - rad),
+                        c_min.z.min(yp.z - rad),
+                    );
+                    c_max = Vec3::new(
+                        c_max.x.max(yp.x + rad),
+                        c_max.y.max(yp.y + rad),
+                        c_max.z.max(yp.z + rad),
+                    );
+                    points.push(CurvePoint {
+                        centre: yp,
+                        radius: rad,
+                        along: s.path_len + al,
+                        normal: ny,
+                        binormal: by,
+                    });
                 }
-                *min_b = Vec3::new(min_b.x.min(c_min.x), min_b.y.min(c_min.y), min_b.z.min(c_min.z));
-                *max_b = Vec3::new(max_b.x.max(c_max.x), max_b.y.max(c_max.y), max_b.z.max(c_max.z));
-                runs.push(CurveRun { first, count: 3, trunk: false, section: None, largest_radius: r0 });
-                let centre = Vec3::new(0.5 * (c_min.x + c_max.x), 0.5 * (c_min.y + c_max.y), 0.5 * (c_min.z + c_max.z));
-                let reach = ((c_max.x - centre.x).powi(2) + (c_max.y - centre.y).powi(2) + (c_max.z - centre.z).powi(2)).sqrt();
+                *min_b = Vec3::new(
+                    min_b.x.min(c_min.x),
+                    min_b.y.min(c_min.y),
+                    min_b.z.min(c_min.z),
+                );
+                *max_b = Vec3::new(
+                    max_b.x.max(c_max.x),
+                    max_b.y.max(c_max.y),
+                    max_b.z.max(c_max.z),
+                );
+                runs.push(CurveRun {
+                    first,
+                    count: 3,
+                    trunk: false,
+                    section: None,
+                    largest_radius: r0,
+                });
+                let centre = Vec3::new(
+                    0.5 * (c_min.x + c_max.x),
+                    0.5 * (c_min.y + c_max.y),
+                    0.5 * (c_min.z + c_max.z),
+                );
+                let reach = ((c_max.x - centre.x).powi(2)
+                    + (c_max.y - centre.y).powi(2)
+                    + (c_max.z - centre.z).powi(2))
+                .sqrt();
                 clusters.push(CurveCluster {
                     run: run_idx, first, count: 3, centre, reach,
                     bounds: Bounds { min: c_min, max: c_max },

@@ -282,6 +282,95 @@ impl LightField {
             / (2.0 * CELL);
         [gx, gy, gz]
     }
+
+    #[cfg(test)]
+    pub fn raw_nodes(&self) -> &[f32] {
+        &self.light
+    }
+
+    /// Test-only unoptimized `bilinear()` sweep reference pinning the hoisted fast sweep.
+    #[cfg(test)]
+    pub fn build_naive_reference(deposits: &[(V3, f64)], extinction_k: f64) -> Self {
+        if deposits.is_empty() || extinction_k <= 0.0 {
+            return Self { low: [0; 3], size: [1, 1, 1], light: vec![1.0], node_count: 1 };
+        }
+        let mut low = [i32::MAX; 3];
+        let mut high = [i32::MIN; 3];
+        for &(p, area) in deposits {
+            if area <= 0.0 {
+                continue;
+            }
+            for a in 0..3 {
+                let n = (p[a] / CELL).floor() as i32;
+                low[a] = low[a].min(n);
+                high[a] = high[a].max(n + 1);
+            }
+        }
+        if low[0] > high[0] {
+            return Self { low: [0; 3], size: [1, 1, 1], light: vec![1.0], node_count: 1 };
+        }
+        let size = [
+            (high[0] - low[0] + 1) as usize,
+            (high[1] - low[1] + 1) as usize,
+            (high[2] - low[2] + 1) as usize,
+        ];
+        let [nx, ny, nz] = size;
+        let nodes = nx * ny * nz;
+        let mut density = vec![0.0f32; nodes];
+        for &(p, area) in deposits {
+            if area <= 0.0 {
+                continue;
+            }
+            let (sx, sy, sz) = (p[0] / CELL, p[1] / CELL, p[2] / CELL);
+            let (ix, iy, iz) = (sx.floor() as i32, sy.floor() as i32, sz.floor() as i32);
+            let (fx, fy, fz) = ((sx - f64::from(ix)) as f32, (sy - f64::from(iy)) as f32, (sz - f64::from(iz)) as f32);
+            let base = ((iz - low[2]) as usize * ny + (iy - low[1]) as usize) * nx + (ix - low[0]) as usize;
+            let a_rho = (area as f32) * INV_CELL_VOL;
+            for (dz, wz) in [(0, 1.0 - fz), (1, fz)] {
+                for (dy, wy) in [(0, 1.0 - fy), (1, fy)] {
+                    let by = base + dz * nx * ny + dy * nx;
+                    let wyz = wy * wz * a_rho;
+                    density[by] += (1.0 - fx) * wyz;
+                    density[by + 1] += fx * wyz;
+                }
+            }
+        }
+        let layer = nx * ny;
+        let mut light = vec![0.0f32; nodes];
+        let mut above_depth = vec![0.0f32; layer];
+        let mut depth = vec![0.0f32; layer];
+        for (toward, share) in sky_directions() {
+            if share <= 0.0 {
+                continue;
+            }
+            above_depth.fill(0.0);
+            let ox = (toward[0] / toward[2]) as f32;
+            let oy = (toward[1] / toward[2]) as f32;
+            let half_k_path = (0.5 * extinction_k * (CELL / toward[2])) as f32;
+            let share_f32 = share as f32;
+            for k in (0..nz).rev() {
+                let k_off = k * layer;
+                let here = &density[k_off..k_off + layer];
+                for j in 0..ny {
+                    for i in 0..nx {
+                        let idx = j * nx + i;
+                        let d = if k + 1 == nz {
+                            half_k_path * here[idx]
+                        } else {
+                            let above_rho = &density[(k + 1) * layer..(k + 2) * layer];
+                            let (xf, yf) = (i as f32 + ox, j as f32 + oy);
+                            bilinear(&above_depth, nx, ny, xf, yf)
+                                + half_k_path * (here[idx] + bilinear(above_rho, nx, ny, xf, yf))
+                        };
+                        depth[idx] = d;
+                        light[k_off + idx] += share_f32 * (-d).exp();
+                    }
+                }
+                std::mem::swap(&mut above_depth, &mut depth);
+            }
+        }
+        Self { low, size, light, node_count: nodes }
+    }
 }
 
 #[inline]

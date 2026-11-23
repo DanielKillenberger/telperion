@@ -1,5 +1,5 @@
-//! Pass 4b bracketed two-sided `s >= 0` solver (`solver_max_probes = 12`, probe-2 reuse,
-//! pure bisection) and Pass 4c single atomic commit rebuilding the flat `Vec<Cohort>` sidecar.
+//! Pass 4b bracketed two-sided `s >= 0` solver (`solver_max_probes = 8`, probe-2 reuse,
+//! safeguarded secant + bisection with `SectionScratch` reuse) and Pass 4c atomic commit.
 
 use crate::arena::{merge_year_cohort, Arena, Cohort, Segment, FLAG_TERMINAL_ALIVE};
 use crate::mechanics::{solve_sections_with_scratch, AnnualSnapshot, SectionScratch, SectionSolve};
