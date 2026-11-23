@@ -1,7 +1,8 @@
 //! Stage 2 `ExplicitFine` control mode and 12-seed oak equivalence runner (`fn-379`).
-//! Places every fine shoot at its deterministic keyed 3D tip around its bearer for
-//! light deposition, summer assimilation, and per-shoot break-even turnover using the
-//! exact same `Traits`, `ModelConstants`, `LightField`, mechanics, and solver.
+//! Places every fine shoot at its deterministic keyed 3D sample point (`shoot_frac * fine_shoot_len_m`,
+//! default `0.5` leaf-centroid midpoint matching `Carried`'s bearer midpoint convention, plus `1.0`
+//! distal-tip sensitivity check) for light deposition, summer assimilation, and per-shoot break-even
+//! turnover using the exact same `Traits`, `ModelConstants`, `LightField`, mechanics, and solver.
 
 use crate::arena::{Arena, Segment};
 use crate::grow::grow_with_mode;
@@ -16,14 +17,29 @@ const TAG_FINE_SLOT: u64 = 0x4649_4E45;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FineMode {
     Carried,
+    /// Per-shoot explicit spatial control at `0.5 * fine_shoot_len_m` (leaf-centroid midpoint).
     ExplicitFine,
+    /// Sensitivity control at `1.0 * fine_shoot_len_m` (distal shoot tip).
+    ExplicitFineTip,
 }
 
-/// Deterministic 3D tip position and hydraulic path length for one explicit fine shoot.
-pub fn fine_shoot_tip(
+impl FineMode {
+    #[inline]
+    pub fn shoot_frac(self) -> f64 {
+        match self {
+            FineMode::Carried => 0.0,
+            FineMode::ExplicitFine => 0.5,
+            FineMode::ExplicitFineTip => 1.0,
+        }
+    }
+}
+
+/// Deterministic 3D sample point and hydraulic path length for one explicit fine shoot.
+pub fn fine_shoot_sample_point(
     s: &Segment,
     birth_year: u16,
     slot: u32,
+    shoot_frac: f64,
     traits: &Traits,
     mc: &ModelConstants,
 ) -> (V3, f64) {
@@ -48,13 +64,13 @@ pub fn fine_shoot_tip(
     let radial = add(scale(sd, phi.cos()), scale(bn, phi.sin()));
     let rot_ax = unit_or(cross(h, radial), bn);
     let dir = unit_or(rodrigues(h, rot_ax, traits.insertion_rad), radial);
-    let shoot_mid = add(attach, scale(dir, 0.5 * traits.fine_shoot_len_m));
-    let path_len =
-        (s.path_len - s.length).max(0.0) + u_al * s.length + 0.5 * traits.fine_shoot_len_m;
-    (shoot_mid, path_len)
+    let d_shoot = shoot_frac * traits.fine_shoot_len_m;
+    let sample_pos = add(attach, scale(dir, d_shoot));
+    let path_len = (s.path_len - s.length).max(0.0) + u_al * s.length + d_shoot;
+    (sample_pos, path_len)
 }
 
-/// Pass 1 light deposit collection for `Carried` (bearer midpoint) or `ExplicitFine` (per-shoot tip).
+/// Pass 1 light deposit collection for `Carried` (bearer midpoint) or `ExplicitFine` (per-shoot point).
 pub fn collect_light_deposits(
     arena: &Arena,
     traits: &Traits,
@@ -76,15 +92,17 @@ pub fn collect_light_deposits(
                     deposits.push((s.midpoint_v3(), a));
                 }
             }
-            FineMode::ExplicitFine => {
+            FineMode::ExplicitFine | FineMode::ExplicitFineTip => {
+                let frac = mode.shoot_frac();
                 for &c in arena.seg_cohorts(i) {
                     if c.leaf_area <= 0.0 || c.shoot_count == 0 {
                         continue;
                     }
                     let per_shoot = c.leaf_area / f64::from(c.shoot_count);
                     for slot in 0..c.shoot_count {
-                        let (p_tip, _) = fine_shoot_tip(s, c.birth_year, slot, traits, mc);
-                        deposits.push((p_tip, per_shoot));
+                        let (p_s, _) =
+                            fine_shoot_sample_point(s, c.birth_year, slot, frac, traits, mc);
+                        deposits.push((p_s, per_shoot));
                     }
                 }
             }
@@ -94,11 +112,12 @@ pub fn collect_light_deposits(
 }
 
 /// Pass 2a explicit per-shoot summer gross assimilation for bearer `i`.
-/// Returns `(seg_gross_c, effective_p_per_m2)` using per-shoot light sampling at each tip.
+/// Returns `(seg_gross_c, effective_p_per_m2)` sampling light at each shoot's keyed point.
 pub fn explicit_seg_gross(
     arena: &Arena,
     seg_idx: usize,
     light: &LightField,
+    shoot_frac: f64,
     traits: &Traits,
     mc: &ModelConstants,
     fallback_p_mid: f64,
@@ -112,9 +131,10 @@ pub fn explicit_seg_gross(
         }
         let per_shoot = c.leaf_area / f64::from(c.shoot_count);
         for slot in 0..c.shoot_count {
-            let (p_tip, path_tip) = fine_shoot_tip(s, c.birth_year, slot, traits, mc);
-            let l_slot = light.sample(p_tip);
-            let p_slot = traits.gross_per_m2(l_slot, p_tip[2], path_tip, mc);
+            let (p_s, path_s) =
+                fine_shoot_sample_point(s, c.birth_year, slot, shoot_frac, traits, mc);
+            let l_slot = light.sample(p_s);
+            let p_slot = traits.gross_per_m2(l_slot, p_s[2], path_s, mc);
             gross += per_shoot * p_slot;
             area += per_shoot;
         }
@@ -127,7 +147,7 @@ pub fn explicit_seg_gross(
 }
 
 /// Pass 2b explicit per-shoot break-even replacement count for bearer `i`.
-/// Evaluates each shoot slot shedding leaf area at its own 3D tip against `c_be_mid`.
+/// Evaluates each shedding shoot slot at its keyed 3D sample point against `c_be_mid`.
 #[allow(clippy::too_many_arguments)]
 pub fn explicit_seg_rep_want(
     arena: &Arena,
@@ -136,6 +156,7 @@ pub fn explicit_seg_rep_want(
     c_be_mid: f64,
     year: u32,
     room_p2: u32,
+    shoot_frac: f64,
     traits: &Traits,
     mc: &ModelConstants,
 ) -> u32 {
@@ -158,9 +179,10 @@ pub fn explicit_seg_rep_want(
         let shed_frac = (da / (f64::from(c.shoot_count) * traits.fine_shoot_leaf_m2)).min(1.0);
         let mut pos_slots = 0u32;
         for slot in 0..c.shoot_count {
-            let (p_tip, path_tip) = fine_shoot_tip(s, c.birth_year, slot, traits, mc);
-            let l_slot = light.sample(p_tip);
-            let p_slot = traits.gross_per_m2(l_slot, p_tip[2], path_tip, mc);
+            let (p_s, path_s) =
+                fine_shoot_sample_point(s, c.birth_year, slot, shoot_frac, traits, mc);
+            let l_slot = light.sample(p_s);
+            let p_slot = traits.gross_per_m2(l_slot, p_s[2], path_s, mc);
             if p_slot > c_be_mid {
                 pos_slots += 1;
             }
@@ -256,32 +278,53 @@ pub fn run_stage2_control(oak: &Traits, mc: &ModelConstants) {
         let c0 = run_mode_suite(oak, mc, age, FineMode::Carried);
         let c1 = run_mode_suite(oak, &mc_salt1, age, FineMode::Carried);
         let ex = run_mode_suite(oak, mc, age, FineMode::ExplicitFine);
+        let ex_tip = run_mode_suite(oak, mc, age, FineMode::ExplicitFineTip);
         let m_c0 = summarize_vec("Carried (salt 0)", &c0);
         let _ = summarize_vec("Carried (salt 1)", &c1);
-        let m_ex = summarize_vec("ExplicitFine (s0)", &ex);
+        let m_ex = summarize_vec("ExplicitFine (mid)", &ex);
+        let m_tip = summarize_vec("ExplicitFine (tip)", &ex_tip);
         let (_, null_abs) = paired_diffs(&c0, &c1);
         let (ex_sgn, ex_abs) = paired_diffs(&c0, &ex);
+        let (tip_sgn, tip_abs) = paired_diffs(&c0, &ex_tip);
         let med_shift = [
             (m_ex.0 - m_c0.0) / m_c0.0.max(1e-6) * 100.0,
             (m_ex.1 - m_c0.1) / m_c0.1.max(1e-6) * 100.0,
             (m_ex.2 - m_c0.2) / m_c0.2.max(1e-6) * 100.0,
             (m_ex.3 - m_c0.3) / m_c0.3.max(1e-6) * 100.0,
         ];
+        let tip_med_shift = [
+            (m_tip.0 - m_c0.0) / m_c0.0.max(1e-6) * 100.0,
+            (m_tip.1 - m_c0.1) / m_c0.1.max(1e-6) * 100.0,
+            (m_tip.2 - m_c0.2) / m_c0.2.max(1e-6) * 100.0,
+            (m_tip.3 - m_c0.3) / m_c0.3.max(1e-6) * 100.0,
+        ];
         println!(
             "Age {age} null_noise_abs:   H={:.2}%, DBH={:.2}%, Sprd={:.2}%, Leaf={:.2}%",
             null_abs[0], null_abs[1], null_abs[2], null_abs[3]
         );
         println!(
-            "Age {age} med_shift (Ex-C): H={:+.2}%, DBH={:+.2}%, Sprd={:+.2}%, Leaf={:+.2}%",
+            "Age {age} med_shift (mid):  H={:+.2}%, DBH={:+.2}%, Sprd={:+.2}%, Leaf={:+.2}%",
             med_shift[0], med_shift[1], med_shift[2], med_shift[3]
         );
         println!(
-            "Age {age} paired_signed:    H={:+.2}%, DBH={:+.2}%, Sprd={:+.2}%, Leaf={:+.2}%",
+            "Age {age} paired_sgn (mid): H={:+.2}%, DBH={:+.2}%, Sprd={:+.2}%, Leaf={:+.2}%",
             ex_sgn[0], ex_sgn[1], ex_sgn[2], ex_sgn[3]
         );
         println!(
-            "Age {age} paired_abs:       H={:.2}%, DBH={:.2}%, Sprd={:.2}%, Leaf={:.2}%",
+            "Age {age} paired_abs (mid): H={:.2}%, DBH={:.2}%, Sprd={:.2}%, Leaf={:.2}%",
             ex_abs[0], ex_abs[1], ex_abs[2], ex_abs[3]
+        );
+        println!(
+            "Age {age} med_shift (tip):  H={:+.2}%, DBH={:+.2}%, Sprd={:+.2}%, Leaf={:+.2}%",
+            tip_med_shift[0], tip_med_shift[1], tip_med_shift[2], tip_med_shift[3]
+        );
+        println!(
+            "Age {age} paired_sgn (tip): H={:+.2}%, DBH={:+.2}%, Sprd={:+.2}%, Leaf={:+.2}%",
+            tip_sgn[0], tip_sgn[1], tip_sgn[2], tip_sgn[3]
+        );
+        println!(
+            "Age {age} paired_abs (tip): H={:.2}%, DBH={:.2}%, Sprd={:.2}%, Leaf={:.2}%",
+            tip_abs[0], tip_abs[1], tip_abs[2], tip_abs[3]
         );
         let bars = [
             5.0_f64.max(2.0 * null_abs[0]),

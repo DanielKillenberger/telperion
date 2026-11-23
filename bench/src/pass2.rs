@@ -95,7 +95,9 @@ pub fn run_pass2a_summer_mode(
         let fv_i = arena.seg_fine_vol(i);
         let (seg_gross, p_eff) = match mode {
             FineMode::Carried => (a_i * p_mid_i, p_mid_i),
-            FineMode::ExplicitFine => explicit_seg_gross(arena, i, light, traits, mc, p_mid_i),
+            FineMode::ExplicitFine | FineMode::ExplicitFineTip => {
+                explicit_seg_gross(arena, i, light, mode.shoot_frac(), traits, mc, p_mid_i)
+            }
         };
         p_mid[i] = p_eff;
         c_gross += seg_gross;
@@ -281,7 +283,7 @@ pub fn run_pass2b_turnover_mode(
                     0
                 }
             }
-            FineMode::ExplicitFine => {
+            FineMode::ExplicitFine | FineMode::ExplicitFineTip => {
                 if shed_area_by_seg[i] > 0.0 {
                     explicit_seg_rep_want(
                         arena,
@@ -290,6 +292,7 @@ pub fn run_pass2b_turnover_mode(
                         summer.c_be_mid[i],
                         year,
                         room_p2,
+                        mode.shoot_frac(),
                         traits,
                         mc,
                     )

@@ -138,7 +138,7 @@ mod tests_v23 {
     #[test]
     fn explicit_fine_zero_offset_identity_and_conservation() {
         use crate::arena::{Arena, Cohort, FLAG_TERMINAL_ALIVE};
-        use crate::explicit::{collect_light_deposits, fine_shoot_tip, FineMode};
+        use crate::explicit::{collect_light_deposits, fine_shoot_sample_point, FineMode};
         use crate::grow::{grow, grow_with_mode};
         use crate::pass2::run_pass2a_summer_mode;
         use crate::traits::ModelConstants;
@@ -176,8 +176,8 @@ mod tests_v23 {
         let seg_real = Segment {
             tip: [1.0, 2.0, 3.4], length: 0.4, path_len: 3.4, ..seg
         };
-        let (p0, _) = fine_shoot_tip(&seg_real, 1, 0, &oak, &mc);
-        let (p1, _) = fine_shoot_tip(&seg_real, 1, 1, &oak, &mc);
+        let (p0, _) = fine_shoot_sample_point(&seg_real, 1, 0, 0.5, &oak, &mc);
+        let (p1, _) = fine_shoot_sample_point(&seg_real, 1, 1, 0.5, &oak, &mc);
         let dist = ((p0[0] - p1[0]).powi(2) + (p0[1] - p1[1]).powi(2) + (p0[2] - p1[2]).powi(2)).sqrt();
         assert!(dist > 1e-4, "distinct shoot slots should occupy distinct 3D tips");
 

@@ -1,4 +1,6 @@
-//! 0.5 m Beer-Lambert 9-direction sky light lattice matching `telperion-space/src/light.rs`.
+//! 0.5 m Beer-Lambert 9-direction sky light lattice based on `telperion-space/src/light.rs`,
+//! cell-centered in `(x, y)` (`+0.5` cells) so a stem rooted at `(0, 0, z)` sits at a voxel
+//! interior rather than a singular grid vertex (intentional departure from origin-anchored prod).
 
 use crate::rng::V3;
 
