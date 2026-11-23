@@ -57,7 +57,7 @@ mod tests_v23 {
         let mut tr = Traits::oak();
         tr.rho_green = 0.0;
         tr.leaf_wet_kg_m2 = 0.0;
-        let wind_pa = 30.0;
+        let wind_pa = 400.0;
         let r_ls = 0.30;
         let leaf_limb = 20.0;
 
