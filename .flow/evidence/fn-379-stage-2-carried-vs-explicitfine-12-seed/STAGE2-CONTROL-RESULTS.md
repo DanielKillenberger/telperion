@@ -59,13 +59,13 @@ Under the ratified leaf-centroid midpoint control (`0.5 * fine_shoot_len_m`), al
 
 ## 3. Baseline Movement and Full Non-Regression Recheck (`b487f3f0a`)
 
-Cell-centering `LightField` `(x, y)` shifted the age-40 `Carried` baseline materially relative to `fn-378` (`ba41da31a`) while leaving age-300 oak within `2%`:
+Cell-centering `LightField` `(x, y)` shifted the age-40 `Carried` baseline materially relative to `fn-378` (`ba41da31a`) while leaving age-300 oak H, DBH, spread, and leaf area within `2%` (crown LAI shifted `-11.5%` from `2.3` to `2.035` unrounded, printed `2.0`):
 
 | Baseline (`Carried`) | `fn-378` (`ba41da31a`) | `fn-379` (`b487f3f0a`) | Shift | Bar Status |
 |---|---|---|---|---|
 | Oak age 40 (H / DBH / Leaf / ms) | `11.9 m` / `42.3 cm` / `181.2 m^2` / `25.4 ms` | `12.3 m` / `45.3 cm` / `219.1 m^2` / `30.3 ms` | `+3.4%` / `+7.1%` / `+20.9%` / `+19%` | PASS |
 | Spruce age 40 (H / DBH / Leaf / ms) | `12.4 m` / `31.3 cm` / `194.6 m^2` / `35.3 ms` | `13.8 m` / `34.5 cm` / `230.4 m^2` / `44.8 ms` | `+11.3%` / `+10.2%` / `+18.4%` / `+27%` | PASS |
-| Oak age 300 (H / DBH / Sprd / Leaf / LAI) | `23.4 m` / `213.8 cm` / `24.1 m` / `1,001.6 m^2` / `2.3` | `23.2 m` / `215.0 cm` / `24.5 m` / `1,002.2 m^2` / `2.0` | `-0.9%` / `+0.6%` / `+1.7%` / `+0.1%` | PASS |
+| Oak age 300 (H / DBH / Sprd / Leaf / LAI) | `23.4 m` / `213.8 cm` / `24.1 m` / `1,001.6 m^2` / `2.3` | `23.2 m` / `215.0 cm` / `24.5 m` / `1,002.2 m^2` / `2.0` | `-0.9%` / `+0.6%` / `+1.7%` / `+0.1%` / `-11.5%` | PASS |
 
 All post-commit G2 and G3 verification suites pass on `b487f3f0a`:
 
