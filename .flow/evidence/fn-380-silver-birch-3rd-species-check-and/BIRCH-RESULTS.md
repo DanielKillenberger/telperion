@@ -14,10 +14,10 @@ Every one of the 44 fields in `Traits::birch()` (`presets.rs:117-162`) falls int
 |---|--:|---|
 | `rho_green` | `930.0 kg/m^3` | Lavers 1983 via Niklas & Spatz 2010 (`silver-birch.values:433`) |
 | `moe_gpa` | `9.9 GPa` | Lavers 1983 via Niklas & Spatz 2010; Hamilton 1975 (`silver-birch.values:433`) |
-| `carbon_fraction` | `0.472` | Angiosperm wood carbon fraction, Thomas & Martin 2012 (`fn-373/BENCH-SOURCES.md:23`) |
+| `carbon_fraction` | `0.472` | Angiosperm wood carbon fraction, Martin et al. 2021 (`fn-373/BENCH-SOURCES.md:23`) |
 | `leaf_per_sapwood_lo`, `leaf_per_sapwood_hi` | `0.217 m^2/cm^2` | Reciprocal of `4.6 cm^2/m^2`, Repola 2008 / Holtta et al. 2013 / Lintunen et al. 2011 (`silver-birch.values:424-431`) |
 | `sapwood_rings_lo`, `sapwood_rings_hi` | `40.0` | Diffuse-porous sapwood estimate, Gebauer et al. 2008 (`silver-birch.values:428-432`) |
-| `lma_c` | `0.0348 kg C/m^2` | Derived from SLA `13.55 m^2/kg` (`silver-birch.values:427`) times `carbon_fraction = 0.472` |
+| `lma_c` | `0.0348 kg C/m^2` | Derived as `0.472 / 13.55 m^2/kg` (wood carbon fraction proxy for leaf C divided by Lintunen et al. 2011 SLA at `silver-birch.values:427`; oak's measured `47.1%` leaf C at `BENCH-SOURCES.md:46` gives the same `0.0348`) |
 | `leaf_years` | `1.0` | Deciduous, Dox et al. 2020 (`silver-birch.values:390-392`) |
 | `height_scale` | `30.0 m` | Potential height `30 m`, Beck et al. European Atlas (`silver-birch.values:413-416`) |
 | `phyllotaxis_rad` | `2.51327412 rad` | 2/5 phyllotactic divergence (`silver-birch.values:401`) |
@@ -35,7 +35,7 @@ Every one of the 44 fields in `Traits::birch()` (`presets.rs:117-162`) falls int
 
 ## 2. Post-Commit Verification (`95c163b8b`)
 
-All logs below were generated post-commit from `95c163b8b` with `telperion-heavy` banners recorded directly in `.flow/evidence/fn-380-silver-birch-3rd-species-check-and/raw/` (`unit-tests.txt`, `birch-12seed.txt`, `stills-v23-all3.log`).
+All logs below were generated post-commit from `95c163b8b` (the subsequent commit fixes only the `Martin et al. 2021` doc-comment citation in `bench/src/presets.rs` with zero code or constant changes) with `telperion-heavy` banners recorded directly in `.flow/evidence/fn-380-silver-birch-3rd-species-check-and/raw/` (`unit-tests.txt`, `birch-12seed.txt`, `stills-v23-all3.log`).
 
 ### 2.1 Unit Tests (`raw/unit-tests.txt`)
 

@@ -107,9 +107,9 @@ impl Traits {
     /// Silver birch (*Betula pendula*, Bench v2.3 third-species generalization check).
     /// Sourced from `crates/telperion-core/presets/silver-birch.values` & `fn-373/BENCH-SOURCES.md`:
     /// `rho_green = 930` & `moe_gpa = 9.9` (Lavers 1983 via Niklas & Spatz 2010; Hamilton 1975),
-    /// `carbon_fraction = 0.472` (Thomas & Martin 2012 angiosperm), `leaf_per_sapwood = 0.217`
+    /// `carbon_fraction = 0.472` (Martin et al. 2021 angiosperm), `leaf_per_sapwood = 0.217`
     /// (1 / 4.6 cm^2/m^2, Repola 2008 / Holtta et al. 2013 / Lintunen et al. 2011),
-    /// `sapwood_rings = 40` (Gebauer et al. 2008), `lma_c = 0.0348` (SLA 13.55 m^2/kg * 0.472),
+    /// `sapwood_rings = 40` (Gebauer et al. 2008), `lma_c = 0.0348` (0.472 / SLA 13.55 m^2/kg),
     /// `leaf_years = 1.0` (Dox et al. 2020), `height_scale = 30.0` (Beck et al. European Atlas),
     /// `phyllotaxis_rad = 2.51327412` (2/5 turn). `rho_dry` (510) and `working_stress_mpa` (14.0,
     /// bench MOR/4.5 rule) are unverified estimates; architectural rates are bench-calibrated.
