@@ -16,7 +16,7 @@
   "plan_reviewed_at": null,
   "ready": true,
   "spec_path": ".flow/specs/fn-378-bench-v23-oakspruce-fidelity-recovery.md",
-  "status": "open",
+  "status": "done",
   "title": "Bench v2.3: oak/spruce fidelity recovery, wind-drag girth, light speedup, carried twigs",
   "tracker": {
     "baseHashFlow": null,
@@ -29,5 +29,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-11-22T23:58:32.100840Z"
+  "updated_at": "2026-11-23T01:24:39.946015Z"
 }

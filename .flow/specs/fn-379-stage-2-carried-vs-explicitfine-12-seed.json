@@ -1,0 +1,32 @@
+{
+  "branch_name": "fn-379-stage-2-carried-vs-explicitfine-12-seed",
+  "completion_review_status": "unknown",
+  "completion_reviewed_at": null,
+  "created_at": "2026-11-23T01:25:11.125111Z",
+  "default_impl": null,
+  "default_review": null,
+  "default_sync": null,
+  "depends_on_epics": [],
+  "id": "fn-379-stage-2-carried-vs-explicitfine-12-seed",
+  "impl_review_rounds": {},
+  "next_task": 1,
+  "no_plan": true,
+  "plan_review_rounds": 0,
+  "plan_review_status": "unknown",
+  "plan_reviewed_at": null,
+  "spec_path": ".flow/specs/fn-379-stage-2-carried-vs-explicitfine-12-seed.md",
+  "status": "open",
+  "title": "Stage 2 Carried vs ExplicitFine 12-seed control",
+  "tracker": {
+    "baseHashFlow": null,
+    "baseHashTracker": null,
+    "depRelations": [],
+    "id": null,
+    "identifier": null,
+    "lastSyncedAt": null,
+    "mergeBaseFlow": null,
+    "mergeBaseTracker": null,
+    "url": null
+  },
+  "updated_at": "2026-11-23T01:25:22.660281Z"
+}
