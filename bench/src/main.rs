@@ -4,6 +4,7 @@
 mod adapter;
 mod arena;
 mod deficit;
+mod explicit;
 mod grow;
 mod light;
 mod mechanics;
@@ -26,7 +27,7 @@ use grow::grow;
 use metrics::{median, run_suite, SuiteSummary, SEEDS_12};
 use traits::{ModelConstants, Traits};
 
-fn read_peak_rss_mib() -> f64 {
+pub fn read_peak_rss_mib() -> f64 {
     let Ok(text) = std::fs::read_to_string("/proc/self/status") else {
         return 0.0;
     };
@@ -269,6 +270,9 @@ fn main() {
             }
             println!("\nPerturb peak RSS: {:.1} MiB", read_peak_rss_mib());
         }
+        "control" => {
+            explicit::run_stage2_control(&oak, &mc);
+        }
         "stills" => {
             #[cfg(feature = "stills")]
             {
@@ -316,7 +320,7 @@ fn main() {
             }
         }
         other => {
-            eprintln!("Unknown command `{other}`. Use: trace | smoke | oak | spruce | perturb | stills <dir>");
+            eprintln!("Unknown command `{other}`. Use: trace | smoke | oak | spruce | perturb | control | stills <dir>");
             std::process::exit(1);
         }
     }

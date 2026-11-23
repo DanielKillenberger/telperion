@@ -134,4 +134,57 @@ mod tests_v23 {
             t_trunk_exact
         );
     }
+
+    #[test]
+    fn explicit_fine_zero_offset_identity_and_conservation() {
+        use crate::arena::{Arena, Cohort, FLAG_TERMINAL_ALIVE};
+        use crate::explicit::{collect_light_deposits, fine_shoot_tip, FineMode};
+        use crate::grow::{grow, grow_with_mode};
+        use crate::pass2::run_pass2a_summer_mode;
+        use crate::traits::ModelConstants;
+
+        let oak = Traits::oak();
+        let mc = ModelConstants::default();
+
+        // (a) Zero-length bearer + zero fine_shoot_len collapses ExplicitFine exactly to midpoint Carried.
+        let mut tr_zero = oak;
+        tr_zero.fine_shoot_len_m = 0.0;
+        let seg = Segment {
+            parent: u32::MAX, key: 77, base: [1.0, 2.0, 3.0], tip: [1.0, 2.0, 3.0],
+            heading: [0.0, 0.0, 1.0], side: [1.0, 0.0, 0.0], length: 0.0, path_len: 3.0,
+            section: 0.002, sapwood: 0.002, pa: 0.1, peak_distal_leaf: 0.0, dormant_buds: 0.0,
+            cohort_start: 0, cohort_len: 1, birth_year: 0, bare_years: 0, order: 0,
+            flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
+        };
+        let mut a1 = Arena {
+            segs: vec![seg],
+            cohorts: vec![Cohort {
+                birth_year: 0, shoot_count: 5, orig_leaf_area: 0.225, leaf_area: 0.225, wood_vol: 0.0,
+            }],
+        };
+        let mut a2 = a1.clone();
+        let (mut d_c, mut d_e) = (Vec::new(), Vec::new());
+        collect_light_deposits(&a1, &tr_zero, &mc, FineMode::Carried, &mut d_c);
+        collect_light_deposits(&a2, &tr_zero, &mc, FineMode::ExplicitFine, &mut d_e);
+        let lf_c = LightField::build(&d_c, tr_zero.extinction_k);
+        let lf_e = LightField::build(&d_e, tr_zero.extinction_k);
+        let s_c = run_pass2a_summer_mode(&mut a1, &lf_c, 0.30, 16.0, &tr_zero, &mc, FineMode::Carried);
+        let s_e = run_pass2a_summer_mode(&mut a2, &lf_e, 0.30, 16.0, &tr_zero, &mc, FineMode::ExplicitFine);
+        assert!((s_c.c_gross - s_e.c_gross).abs() < 1e-12);
+
+        // (b) Real fine_shoot_len places tips deterministically away from bearer axis.
+        let seg_real = Segment {
+            tip: [1.0, 2.0, 3.4], length: 0.4, path_len: 3.4, ..seg
+        };
+        let (p0, _) = fine_shoot_tip(&seg_real, 1, 0, &oak, &mc);
+        let (p1, _) = fine_shoot_tip(&seg_real, 1, 1, &oak, &mc);
+        let dist = ((p0[0] - p1[0]).powi(2) + (p0[1] - p1[1]).powi(2) + (p0[2] - p1[2]).powi(2)).sqrt();
+        assert!(dist > 1e-4, "distinct shoot slots should occupy distinct 3D tips");
+
+        // (c) Multi-year ExplicitFine oak 40 maintains exact carbon conservation and alive state.
+        let t_c = grow(&oak, &mc, 1001, 40);
+        let t_e = grow_with_mode(&oak, &mc, 1001, 40, FineMode::ExplicitFine);
+        assert!(t_c.alive && t_e.alive);
+        assert!(t_e.max_eps_flow < 1e-6 && t_e.max_eps_stock < 1e-6);
+    }
 }

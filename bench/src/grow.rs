@@ -7,9 +7,10 @@ use crate::arena::{
     FLAG_TERMINAL_ALIVE,
 };
 use crate::deficit::{finalize_reserve_and_exude, run_deficit_branch};
+use crate::explicit::{collect_light_deposits, FineMode};
 use crate::light::LightField;
 use crate::mechanics::{solve_sections, AnnualSnapshot};
-use crate::pass2::{run_pass2a_summer, run_pass2b_turnover};
+use crate::pass2::{run_pass2a_summer_mode, run_pass2b_turnover_mode};
 use crate::rng::{key_mix, V3};
 use crate::sag::{measure_sag_delta, sag_tree, SagStressDelta, SaggedPose};
 use crate::sinks::build_sink_candidates;
@@ -59,8 +60,19 @@ pub struct BenchTree {
     pub timings: GrowTimings,
 }
 
-/// Grow one tree for `age` years under the Bench v2 closed-loop growth-unit economy.
+/// Grow one tree for `age` years under the Bench v2 closed-loop growth-unit economy (`Carried`).
 pub fn grow(traits: &Traits, mc: &ModelConstants, seed: u64, age: u32) -> BenchTree {
+    grow_with_mode(traits, mc, seed, age, FineMode::Carried)
+}
+
+/// Grow one tree for `age` years under either `Carried` or `ExplicitFine` fine-shoot mode.
+pub fn grow_with_mode(
+    traits: &Traits,
+    mc: &ModelConstants,
+    seed: u64,
+    age: u32,
+    mode: FineMode,
+) -> BenchTree {
     let t_start = Instant::now();
     let mut light_ns = 0u128;
     let mut total_solve_calls = 0usize;
@@ -124,18 +136,7 @@ pub fn grow(traits: &Traits, mc: &ModelConstants, seed: u64, age: u32) -> BenchT
 
         // Pass 1: 0.5 m 9-direction Beer-Lambert light lattice.
         let tl0 = Instant::now();
-        deposits.clear();
-        let mut h_tree = 0.0f64;
-        for (i, s) in arena.segs.iter().enumerate() {
-            if !s.alive() {
-                continue;
-            }
-            h_tree = h_tree.max(f64::from(s.tip[2]).max(0.0));
-            let a = arena.seg_leaf_area(i);
-            if a > 0.0 {
-                deposits.push((s.midpoint_v3(), a));
-            }
-        }
+        let h_tree = collect_light_deposits(&arena, traits, mc, mode, &mut deposits);
         let light = LightField::build(&deposits, traits.extinction_k);
         light_ns += tl0.elapsed().as_nanos();
 
@@ -144,7 +145,7 @@ pub fn grow(traits: &Traits, mc: &ModelConstants, seed: u64, age: u32) -> BenchT
         let v_f = traits.fine_shoot_wood_vol(r_ls);
         let c_shoot = traits.fine_shoot_build_cost(r_ls);
 
-        let summer = run_pass2a_summer(&mut arena, &light, r_ls, n_sap, traits, mc);
+        let summer = run_pass2a_summer_mode(&mut arena, &light, r_ls, n_sap, traits, mc, mode);
         let c_in = summer.c_gross + c_res;
 
         if c_in < summer.r_maint_due {
@@ -197,7 +198,7 @@ pub fn grow(traits: &Traits, mc: &ModelConstants, seed: u64, age: u32) -> BenchT
 
         let r_maint_paid = summer.r_maint_due;
         let c_pool = c_in - r_maint_paid;
-        let p2b = run_pass2b_turnover(&mut arena, &summer, &light, r_ls, n_sap, y, traits, mc);
+        let p2b = run_pass2b_turnover_mode(&mut arena, &summer, &light, r_ls, n_sap, y, traits, mc, mode);
         let n = arena.segs.len();
 
         let base_full = solve_sections(

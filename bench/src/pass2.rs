@@ -2,6 +2,7 @@
 //! unconditional bud decay, apex retirement, cohort aging/litterfall, and bare-limb shedding.
 
 use crate::arena::{mark_main_stem, Arena, Cohort, FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
+use crate::explicit::{explicit_seg_gross, explicit_seg_rep_want, FineMode};
 use crate::light::LightField;
 use crate::mechanics::AnnualSnapshot;
 use crate::traits::{round_half_up_u32, ModelConstants, Traits};
@@ -25,6 +26,19 @@ pub fn run_pass2a_summer(
     n_sap: f64,
     traits: &Traits,
     mc: &ModelConstants,
+) -> SummerAssimilate {
+    run_pass2a_summer_mode(arena, light, r_ls, n_sap, traits, mc, FineMode::Carried)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn run_pass2a_summer_mode(
+    arena: &mut Arena,
+    light: &LightField,
+    r_ls: f64,
+    n_sap: f64,
+    traits: &Traits,
+    mc: &ModelConstants,
+    mode: FineMode,
 ) -> SummerAssimilate {
     let n = arena.segs.len();
     let inv_pipe = 1.0 / (r_ls * 1e4);
@@ -73,14 +87,18 @@ pub fn run_pass2a_summer(
         let mid = s.midpoint_v3();
         let mid_path = (s.path_len - 0.5 * s.length).max(0.0);
         let l_mid = light.sample(mid);
-        let p_i = traits.gross_per_m2(l_mid, mid[2], mid_path, mc);
+        let p_mid_i = traits.gross_per_m2(l_mid, mid[2], mid_path, mc);
         let c_be_i = traits.break_even_c(path_sap_mid[i], r_ls, n_sap);
-        p_mid[i] = p_i;
         c_be_mid[i] = c_be_i;
 
         let a_i = arena.seg_leaf_area(i);
         let fv_i = arena.seg_fine_vol(i);
-        c_gross += a_i * p_i;
+        let (seg_gross, p_eff) = match mode {
+            FineMode::Carried => (a_i * p_mid_i, p_mid_i),
+            FineMode::ExplicitFine => explicit_seg_gross(arena, i, light, traits, mc, p_mid_i),
+        };
+        p_mid[i] = p_eff;
+        c_gross += seg_gross;
         r_maint_due += (s.sapwood * s.length + fv_i) * rho_c * traits.sapwood_resp
             + a_i * traits.leaf_maint_m2();
     }
@@ -123,6 +141,21 @@ pub fn run_pass2b_turnover(
     year: u32,
     traits: &Traits,
     mc: &ModelConstants,
+) -> Pass2bState {
+    run_pass2b_turnover_mode(arena, summer, light, r_ls, n_sap, year, traits, mc, FineMode::Carried)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn run_pass2b_turnover_mode(
+    arena: &mut Arena,
+    summer: &SummerAssimilate,
+    light: &LightField,
+    r_ls: f64,
+    n_sap: f64,
+    year: u32,
+    traits: &Traits,
+    mc: &ModelConstants,
+    mode: FineMode,
 ) -> Pass2bState {
     let n = arena.segs.len();
     let rho_c = traits.rho_c();
@@ -240,10 +273,30 @@ pub fn run_pass2b_turnover(
         surv_leaf[i] = sl;
         surv_fvol[i] = sfv;
         let room_p2 = n_cap_by_seg[i].saturating_sub(n_surv);
-        let want = if summer.p_mid[i] > summer.c_be_mid[i] && shed_area_by_seg[i] > 0.0 {
-            round_half_up_u32(shed_area_by_seg[i] / a_f).min(room_p2)
-        } else {
-            0
+        let want = match mode {
+            FineMode::Carried => {
+                if summer.p_mid[i] > summer.c_be_mid[i] && shed_area_by_seg[i] > 0.0 {
+                    round_half_up_u32(shed_area_by_seg[i] / a_f).min(room_p2)
+                } else {
+                    0
+                }
+            }
+            FineMode::ExplicitFine => {
+                if shed_area_by_seg[i] > 0.0 {
+                    explicit_seg_rep_want(
+                        arena,
+                        i,
+                        light,
+                        summer.c_be_mid[i],
+                        year,
+                        room_p2,
+                        traits,
+                        mc,
+                    )
+                } else {
+                    0
+                }
+            }
         };
         n_rep[i] = want;
         total_rep_shoots += u64::from(want);
