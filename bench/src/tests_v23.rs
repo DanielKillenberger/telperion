@@ -172,19 +172,32 @@ mod tests_v23 {
         let s_e = run_pass2a_summer_mode(&mut a2, &lf_e, 0.30, 16.0, &tr_zero, &mc, FineMode::ExplicitFine);
         assert!((s_c.c_gross - s_e.c_gross).abs() < 1e-12);
 
-        // (b) Real fine_shoot_len places tips deterministically away from bearer axis.
+        // (b) Real fine_shoot_len places sample points deterministically away from bearer axis.
         let seg_real = Segment {
             tip: [1.0, 2.0, 3.4], length: 0.4, path_len: 3.4, ..seg
         };
         let (p0, _) = fine_shoot_sample_point(&seg_real, 1, 0, 0.5, &oak, &mc);
         let (p1, _) = fine_shoot_sample_point(&seg_real, 1, 1, 0.5, &oak, &mc);
         let dist = ((p0[0] - p1[0]).powi(2) + (p0[1] - p1[1]).powi(2) + (p0[2] - p1[2]).powi(2)).sqrt();
-        assert!(dist > 1e-4, "distinct shoot slots should occupy distinct 3D tips");
+        assert!(dist > 1e-4, "distinct shoot slots should occupy distinct 3D sample points");
 
         // (c) Multi-year ExplicitFine oak 40 maintains exact carbon conservation and alive state.
         let t_c = grow(&oak, &mc, 1001, 40);
         let t_e = grow_with_mode(&oak, &mc, 1001, 40, FineMode::ExplicitFine);
         assert!(t_c.alive && t_e.alive);
         assert!(t_e.max_eps_flow < 1e-6 && t_e.max_eps_stock < 1e-6);
+    }
+
+    #[test]
+    fn birch_age40_alive_and_conserves_carbon() {
+        use crate::grow::grow;
+        use crate::traits::ModelConstants;
+
+        let birch = Traits::birch();
+        let mc = ModelConstants::default();
+        let t40 = grow(&birch, &mc, 1001, 40);
+        assert!(t40.alive, "silver birch seed 1001 should stay alive to age 40");
+        assert!(t40.max_eps_flow < 1e-6, "eps_flow={}", t40.max_eps_flow);
+        assert!(t40.max_eps_stock < 1e-6, "eps_stock={}", t40.max_eps_stock);
     }
 }

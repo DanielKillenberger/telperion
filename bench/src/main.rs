@@ -10,6 +10,7 @@ mod light;
 mod mechanics;
 mod metrics;
 mod pass2;
+mod presets;
 mod propose;
 mod rng;
 mod sag;
@@ -270,6 +271,22 @@ fn main() {
             }
             println!("\nPerturb peak RSS: {:.1} MiB", read_peak_rss_mib());
         }
+        "birch" => {
+            let birch = Traits::birch();
+            print_header();
+            let mut clps40 = 0usize;
+            for age in [20u32, 40] {
+                let s = run_suite(&birch, &mc, &SEEDS_12, age);
+                print_summary("birch-12seed", &s);
+                if age == 40 {
+                    clps40 = s.collapsed_count;
+                }
+            }
+            println!(
+                "\nBirch 12-seed @40 collapsed: {clps40}/12, peak RSS: {:.1} MiB",
+                read_peak_rss_mib()
+            );
+        }
         "control" => {
             explicit::run_stage2_control(&oak, &mc);
         }
@@ -294,6 +311,7 @@ fn main() {
                     &out_dir,
                     960,
                     720,
+                    (8.0, 14.0),
                 )
                 .expect("render oak stills failed");
 
@@ -309,8 +327,26 @@ fn main() {
                     &out_dir,
                     960,
                     720,
+                    (8.0, 14.0),
                 )
                 .expect("render spruce stills failed");
+
+                let birch = Traits::birch();
+                let mut birch_trees = Vec::new();
+                for seed in [1001u64, 1007, 1012] {
+                    birch_trees.push((40u32, seed, grow(&birch, &mc, seed, 40)));
+                }
+                adapter::render_stills::render_species_stills(
+                    "silver-birch",
+                    "birch",
+                    &birch_trees,
+                    &birch,
+                    &out_dir,
+                    960,
+                    720,
+                    (10.0, 20.0),
+                )
+                .expect("render birch stills failed");
                 println!("Stills peak RSS: {:.1} MiB", read_peak_rss_mib());
             }
             #[cfg(not(feature = "stills"))]
@@ -320,7 +356,7 @@ fn main() {
             }
         }
         other => {
-            eprintln!("Unknown command `{other}`. Use: trace | smoke | oak | spruce | perturb | control | stills <dir>");
+            eprintln!("Unknown command `{other}`. Use: trace | smoke | oak | spruce | birch | perturb | control | stills <dir>");
             std::process::exit(1);
         }
     }

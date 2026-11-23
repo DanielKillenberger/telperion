@@ -239,6 +239,7 @@ pub mod render_stills {
     }
 
     /// Render bare + leafed PNG stills for any preset on PR #163's exact camera framing.
+    #[allow(clippy::too_many_arguments)]
     pub fn render_species_stills(
         preset_id: &str,
         file_prefix: &str,
@@ -247,6 +248,7 @@ pub mod render_stills {
         out_dir: &Path,
         width: u32,
         height: u32,
+        age40_frame: (f64, f64),
     ) -> Result<(), String> {
         std::fs::create_dir_all(out_dir).map_err(|e| e.to_string())?;
         let preset = Preset::from_id(preset_id)
@@ -269,7 +271,7 @@ pub mod render_stills {
         for (age, seed, tree) in trees {
             // PR #163 exact framing (`fn-351/LOAD-WOOD-RESULT.md:114`).
             let (half_w, frame_h) = match *age {
-                0..=60 => (8.0, 14.0),
+                0..=60 => age40_frame,
                 61..=160 => (20.0, 30.0),
                 _ => (32.0, 40.0),
             };
