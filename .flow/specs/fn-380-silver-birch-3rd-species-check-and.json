@@ -15,7 +15,7 @@
   "plan_review_status": "unknown",
   "plan_reviewed_at": null,
   "spec_path": ".flow/specs/fn-380-silver-birch-3rd-species-check-and.md",
-  "status": "open",
+  "status": "done",
   "title": "Silver birch 3rd-species check and refreshed owner viewer",
   "tracker": {
     "baseHashFlow": null,
@@ -28,5 +28,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-11-23T02:33:24.461497Z"
+  "updated_at": "2026-11-23T02:52:56.830574Z"
 }

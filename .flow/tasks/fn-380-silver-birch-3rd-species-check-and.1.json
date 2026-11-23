@@ -8,7 +8,7 @@
   "priority": null,
   "spec": "fn-380-silver-birch-3rd-species-check-and",
   "spec_path": ".flow/tasks/fn-380-silver-birch-3rd-species-check-and.1.md",
-  "status": "todo",
+  "status": "done",
   "title": "Add sourced birch traits, run 12-seed suite, render unified stills, refresh viewer, and pass Fable 5.2 audit",
   "updated_at": "2026-11-23T02:33:25.439730Z"
 }
