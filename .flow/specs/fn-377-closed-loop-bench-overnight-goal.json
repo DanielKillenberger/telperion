@@ -11,7 +11,7 @@
   "plan_review_status": "unknown",
   "plan_reviewed_at": null,
   "spec_path": ".flow/specs/fn-377-closed-loop-bench-overnight-goal.md",
-  "status": "open",
+  "status": "done",
   "title": "Closed-loop bench overnight goal: fidelity, speed, Stage 2 control, and third species",
   "tracker": {
     "baseHashFlow": null,
@@ -24,5 +24,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-11-23T02:33:24.955482Z"
+  "updated_at": "2026-11-29T22:26:29.586309Z"
 }
