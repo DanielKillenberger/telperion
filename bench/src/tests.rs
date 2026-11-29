@@ -166,8 +166,10 @@ mod tests {
         let zeros_b = vec![0.0; b.segs.len()];
         let cap_a = vec![0u32; a.segs.len()];
         let cap_b = vec![0u32; b.segs.len()];
-        let ca = build_sink_candidates(&a, &zeros_a, &pma, &pta, &cap_a, &cap_a, &light, r_ls, 16.0, 10, 10.0, &oak, &mc);
-        let cb = build_sink_candidates(&b, &zeros_b, &pmb, &ptb, &cap_b, &cap_b, &light, r_ls, 16.0, 10, 10.0, &oak, &mc);
+        let m_a = vec![true; a.segs.len()];
+        let m_b = vec![true; b.segs.len()];
+        let ca = build_sink_candidates(&a, &m_a, &zeros_a, &pma, &pta, &cap_a, &cap_a, &light, 0.0, r_ls, 16.0, 10, 10.0, &oak, &mc);
+        let cb = build_sink_candidates(&b, &m_b, &zeros_b, &pmb, &ptb, &cap_b, &cap_b, &light, 0.0, r_ls, 16.0, 10, 10.0, &oak, &mc);
 
         let ratio = |cands: &[crate::sinks::SinkCandidate], arena: &Arena| -> f64 {
             let lead = cands
@@ -236,9 +238,9 @@ mod tests {
         };
         let sun = LightField::build(&[], oak.extinction_k);
         for y in 1..=6u32 {
-            let sum = run_pass2a_summer(&mut arena, &sun, r_ls, n_sap, &oak, &mc);
+            let sum = run_pass2a_summer(&mut arena, &sun, 0.0, r_ls, n_sap, &oak, &mc);
             assert!(sum.a_above_summer[1] > 0.0);
-            let mut p2b = run_pass2b_turnover(&mut arena, &sum, &sun, r_ls, n_sap, y, &oak, &mc);
+            let mut p2b = run_pass2b_turnover(&mut arena, &sum, &sun, 0.0, r_ls, n_sap, y, &oak, &mc);
             assert!(arena.segs[1].alive(), "sunlit aborted branch shed at year {y}");
             assert_eq!(arena.segs[1].bare_years, 0);
             for i in 0..2 {
@@ -258,18 +260,18 @@ mod tests {
         }
         let shade = LightField::build(&shade_dep, oak.extinction_k);
         // Year 7: still had summer leaf from year 6, sheds it in Pass 2b with 0 replacement.
-        let s7 = run_pass2a_summer(&mut arena, &shade, r_ls, n_sap, &oak, &mc);
-        let p7 = run_pass2b_turnover(&mut arena, &s7, &shade, r_ls, n_sap, 7, &oak, &mc);
+        let s7 = run_pass2a_summer(&mut arena, &shade, 0.0, r_ls, n_sap, &oak, &mc);
+        let p7 = run_pass2b_turnover(&mut arena, &s7, &shade, 0.0, r_ls, n_sap, 7, &oak, &mc);
         assert_eq!(p7.n_rep[1], 0);
         assert!(arena.segs[1].alive());
         arena.replace_all_cohorts(p7.per_seg_cohorts);
         // Year 8: bare year 1 (still alive); Year 9: bare year 2 (sheds dead).
-        let s8 = run_pass2a_summer(&mut arena, &shade, r_ls, n_sap, &oak, &mc);
-        let p8 = run_pass2b_turnover(&mut arena, &s8, &shade, r_ls, n_sap, 8, &oak, &mc);
+        let s8 = run_pass2a_summer(&mut arena, &shade, 0.0, r_ls, n_sap, &oak, &mc);
+        let p8 = run_pass2b_turnover(&mut arena, &s8, &shade, 0.0, r_ls, n_sap, 8, &oak, &mc);
         assert!(arena.segs[1].alive() && arena.segs[1].bare_years == 1);
         arena.replace_all_cohorts(p8.per_seg_cohorts);
-        let s9 = run_pass2a_summer(&mut arena, &shade, r_ls, n_sap, &oak, &mc);
-        let _p9 = run_pass2b_turnover(&mut arena, &s9, &shade, r_ls, n_sap, 9, &oak, &mc);
+        let s9 = run_pass2a_summer(&mut arena, &shade, 0.0, r_ls, n_sap, &oak, &mc);
+        let _p9 = run_pass2b_turnover(&mut arena, &s9, &shade, 0.0, r_ls, n_sap, 9, &oak, &mc);
         assert!(!arena.segs[1].alive(), "shaded aborted branch did not shed after 2 bare years");
         assert!(t25.sagged.tips.iter().all(|p| norm(*p).is_finite()));
     }
@@ -369,8 +371,8 @@ mod tests {
         let sun = LightField::build(&[], oak.extinction_k);
         let mut a_pipe = make_arena(1.0);
         let mut a_load = make_arena(3.0);
-        let sum_pipe = run_pass2a_summer(&mut a_pipe, &sun, r_ls, n_sap, &oak, &mc);
-        let sum_load = run_pass2a_summer(&mut a_load, &sun, r_ls, n_sap, &oak, &mc);
+        let sum_pipe = run_pass2a_summer(&mut a_pipe, &sun, 0.0, r_ls, n_sap, &oak, &mc);
+        let sum_load = run_pass2a_summer(&mut a_load, &sun, 0.0, r_ls, n_sap, &oak, &mc);
         assert!(sum_load.path_sap_mid[1] > 2.5 * sum_pipe.path_sap_mid[1]);
         assert!(sum_load.c_be_mid[1] > sum_pipe.c_be_mid[1]);
 

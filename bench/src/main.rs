@@ -3,6 +3,7 @@
 
 mod adapter;
 mod arena;
+mod curve_ops;
 mod deficit;
 mod explicit;
 mod grow;
@@ -17,6 +18,7 @@ mod sag;
 mod sinks;
 mod solver;
 mod tests;
+mod tests_r1a;
 mod tests_v23;
 mod traits;
 mod twigs;
@@ -287,6 +289,22 @@ fn main() {
                 read_peak_rss_mib()
             );
         }
+        "beech" => {
+            let beech = Traits::beech();
+            print_header();
+            let mut clps40 = 0usize;
+            for age in [20u32, 40] {
+                let s = run_suite(&beech, &mc, &SEEDS_12, age);
+                print_summary("beech-12seed", &s);
+                if age == 40 {
+                    clps40 = s.collapsed_count;
+                }
+            }
+            println!(
+                "\nBeech 12-seed @40 collapsed: {clps40}/12, peak RSS: {:.1} MiB",
+                read_peak_rss_mib()
+            );
+        }
         "control" => {
             explicit::run_stage2_control(&oak, &mc);
         }
@@ -332,21 +350,24 @@ fn main() {
                 .expect("render spruce stills failed");
 
                 let birch = Traits::birch();
-                let mut birch_trees = Vec::new();
-                for seed in [1001u64, 1007, 1012] {
-                    birch_trees.push((40u32, seed, grow(&birch, &mc, seed, 40)));
-                }
+                let birch_trees: Vec<_> = [1001u64, 1007, 1012]
+                    .into_iter()
+                    .map(|seed| (40u32, seed, grow(&birch, &mc, seed, 40)))
+                    .collect();
                 adapter::render_stills::render_species_stills(
-                    "silver-birch",
-                    "birch",
-                    &birch_trees,
-                    &birch,
-                    &out_dir,
-                    960,
-                    720,
-                    (10.0, 20.0),
+                    "silver-birch", "birch", &birch_trees, &birch, &out_dir, 960, 720, (10.0, 20.0),
                 )
                 .expect("render birch stills failed");
+
+                let beech = Traits::beech();
+                let beech_trees: Vec<_> = [1001u64, 1007, 1012]
+                    .into_iter()
+                    .map(|seed| (40u32, seed, grow(&beech, &mc, seed, 40)))
+                    .collect();
+                adapter::render_stills::render_species_stills(
+                    "european-beech", "beech", &beech_trees, &beech, &out_dir, 960, 720, (9.0, 16.0),
+                )
+                .expect("render beech stills failed");
                 println!("Stills peak RSS: {:.1} MiB", read_peak_rss_mib());
             }
             #[cfg(not(feature = "stills"))]
@@ -356,7 +377,7 @@ fn main() {
             }
         }
         other => {
-            eprintln!("Unknown command `{other}`. Use: trace | smoke | oak | spruce | birch | perturb | control | stills <dir>");
+            eprintln!("Unknown command `{other}`. Use: trace | smoke | oak | spruce | birch | beech | perturb | control | stills <dir>");
             std::process::exit(1);
         }
     }

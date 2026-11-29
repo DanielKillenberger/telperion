@@ -31,6 +31,7 @@ fn sky_directions() -> [(V3, f64); 9] {
     dirs
 }
 
+#[derive(Debug, Clone)]
 pub struct LightField {
     low: [i32; 3],
     size: [usize; 3],

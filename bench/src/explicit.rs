@@ -63,7 +63,7 @@ pub fn fine_shoot_sample_point(
     let phi = unit_f64(key_mix(k, 1, 2, 3)) * 2.0 * std::f64::consts::PI;
     let radial = add(scale(sd, phi.cos()), scale(bn, phi.sin()));
     let rot_ax = unit_or(cross(h, radial), bn);
-    let dir = unit_or(rodrigues(h, rot_ax, traits.insertion_rad), radial);
+    let dir = unit_or(rodrigues(h, rot_ax, traits.insertion_at(s.pa)), radial);
     let d_shoot = shoot_frac * traits.fine_shoot_len_m;
     let sample_pos = add(attach, scale(dir, d_shoot));
     let path_len = (s.path_len - s.length).max(0.0) + u_al * s.length + d_shoot;

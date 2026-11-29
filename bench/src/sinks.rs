@@ -38,12 +38,14 @@ pub struct SinkCandidate {
 #[allow(clippy::too_many_arguments)]
 pub fn build_sink_candidates(
     arena: &Arena,
+    is_main: &[bool],
     a_above_summer: &[f64],
     path_sap_mid: &[f64],
     path_sap_tip: &[f64],
     n_cap_by_seg: &[u32],
     shoots_after_p2: &[u32],
     light: &LightField,
+    h_tree: f64,
     r_ls: f64,
     n_sap: f64,
     year: u32,
@@ -68,7 +70,8 @@ pub fn build_sink_candidates(
         let l_mid = light.sample(mid);
         let g_mid = traits.hydraulic_g(mid[2], mid_path, mc);
         let p_mid = traits.gross_per_m2(l_mid, mid[2], mid_path, mc);
-        let c_be_mid = traits.break_even_c(path_sap_mid[i], r_ls, n_sap);
+        let c_be_mid = traits.break_even_c(path_sap_mid[i], r_ls, n_sap)
+            * traits.clear_be_mult(mid[2], h_tree, is_main[i]);
 
         // 1. Living terminal apex sink.
         if s.terminal_alive() {
@@ -76,14 +79,16 @@ pub fn build_sink_candidates(
             let l_tip = light.sample(tip);
             let g_tip = traits.hydraulic_g(tip[2], s.path_len, mc);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], s.path_len, mc);
-            let c_be_tip = traits.break_even_c(path_sap_tip[i], r_ls, n_sap);
+            let c_be_tip = traits.break_even_c(path_sap_tip[i], r_ls, n_sap)
+                * traits.clear_be_mult(tip[2], h_tree, is_main[i]);
             let v_self = traits.vigor(s.pa, mc);
             let l_cap = traits.shoot_max_m * v_self * g_tip;
             if p_tip > c_be_tip && l_cap >= mc.min_flush_m {
                 let e_k = ((p_tip - c_be_tip) / traits.p_max).clamp(0.0, 1.0);
                 let u_abort = unit_f64(key_mix(s.key, u64::from(year), TAG_ABORT_DRAW, 0));
-                let p_relay = if tip[2] > mc.abort_min_h && s.pa < mc.relay_pa_max {
-                    traits.sympodial_abort * (1.0 - s.pa / mc.relay_pa_max)
+                let h_ramp = ((tip[2] - 2.0) / (mc.abort_min_h - 1.0).max(0.5)).clamp(0.0, 1.0);
+                let p_relay = if h_ramp > 0.0 && s.pa < mc.relay_pa_max {
+                    traits.sympodial_abort * h_ramp * (1.0 - s.pa / mc.relay_pa_max)
                 } else {
                     0.0
                 };

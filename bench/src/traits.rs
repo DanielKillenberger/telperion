@@ -131,17 +131,28 @@ pub struct Traits {
     pub pa_step_branch: f64,
     pub pa_aging_rate: f64,
     pub insertion_rad: f64,
+    pub insertion_pa_slope: f64,
     pub lateral_angle_target: f64,
+    pub lateral_pitch_hi: f64,
     pub tropism: f64,
+    pub tropism_hi: f64,
     pub phototropism: f64,
     pub wander_rad_per_m: f64,
+    pub wander_hi: f64,
     pub sympodial_abort: f64,
     pub phyllotaxis_rad: f64,
+    pub acrotony_start: f64,
+    pub crown_clear_frac: f64,
+    pub primary_radius_m: f64,
     pub bud_stock_per_m: f64,
     pub bud_decay_rate: f64,
     pub fine_shoot_len_m: f64,
     pub fine_shoot_leaf_m2: f64,
     pub twig_droop: f64,
+    pub twig_reach_m: f64,
+    pub twig_plagiotropy: f64,
+    pub twig_light_seek: f64,
+    pub twig_fork_prob: f64,
 }
 
 impl Traits {
@@ -278,5 +289,48 @@ impl Traits {
     pub fn birth_n_init(&self, seg_key: u64, length: f64, mc: &ModelConstants) -> u32 {
         let n0 = self.bearer_n_cap(seg_key, length, 0.0, mc);
         round_half_up_u32(mc.init_fill_frac * f64::from(n0))
+    }
+
+    /// PA-continuous insertion angle (rad) over `pa in [0, 1]`.
+    #[inline]
+    pub fn insertion_at(&self, pa: f64) -> f64 {
+        let p = pa.clamp(0.0, 1.0);
+        (self.insertion_rad + self.insertion_pa_slope * p).clamp(0.18, 2.20)
+    }
+
+    /// PA-continuous target elevation pitch (rad above horizontal) over `pa in [0, 1]`.
+    #[inline]
+    pub fn lateral_pitch_at(&self, pa: f64) -> f64 {
+        let p = pa.clamp(0.0, 1.0);
+        self.lateral_angle_target + (self.lateral_pitch_hi - self.lateral_angle_target) * p
+    }
+
+    /// PA-continuous tropism strength over `pa in [0, 1]`.
+    #[inline]
+    pub fn tropism_at(&self, pa: f64) -> f64 {
+        let p = pa.clamp(0.0, 1.0);
+        (self.tropism + (self.tropism_hi - self.tropism) * p).max(0.0)
+    }
+
+    /// PA-continuous branch crookedness (rad/m) over `pa in [0, 1]`.
+    #[inline]
+    pub fn wander_at(&self, pa: f64) -> f64 {
+        let p = pa.clamp(0.0, 1.0);
+        (self.wander_rad_per_m + (self.wander_hi - self.wander_rad_per_m) * p).max(0.0)
+    }
+
+    /// Continuous lower-bole self-pruning multiplier on break-even cost for non-main-stem
+    /// branches below `crown_clear_frac * h_tree`. Dormant (`1.0`) when `crown_clear_frac <= 0`.
+    #[inline]
+    pub fn clear_be_mult(&self, z: f64, h_tree: f64, is_main: bool) -> f64 {
+        if is_main || self.crown_clear_frac <= 0.0 {
+            return 1.0;
+        }
+        let z_clear = (self.crown_clear_frac * h_tree).min(4.2);
+        if z_clear <= 0.25 || z >= z_clear {
+            return 1.0;
+        }
+        let u = (1.0 - (z.max(0.0) / z_clear)).clamp(0.0, 1.0);
+        1.0 + 3.0 * u * u
     }
 }

@@ -46,6 +46,7 @@ pub struct GrowTimings {
 #[derive(Debug, Clone)]
 pub struct BenchTree {
     pub arena: Arena,
+    pub light: LightField,
     pub sagged: SaggedPose,
     pub sag_delta: SagStressDelta,
     pub alive: bool,
@@ -126,6 +127,7 @@ pub fn grow_with_mode(
     let mut scarcity_years = 0u32;
     let mut history = Vec::with_capacity(age as usize);
     let mut deposits: Vec<(V3, f64)> = Vec::new();
+    let mut last_light = LightField::build(&[], traits.extinction_k);
 
     for y in 1..=age {
         if !alive {
@@ -145,7 +147,7 @@ pub fn grow_with_mode(
         let v_f = traits.fine_shoot_wood_vol(r_ls);
         let c_shoot = traits.fine_shoot_build_cost(r_ls);
 
-        let summer = run_pass2a_summer_mode(&mut arena, &light, r_ls, n_sap, traits, mc, mode);
+        let summer = run_pass2a_summer_mode(&mut arena, &light, h_tree, r_ls, n_sap, traits, mc, mode);
         let c_in = summer.c_gross + c_res;
 
         if c_in < summer.r_maint_due {
@@ -198,7 +200,7 @@ pub fn grow_with_mode(
 
         let r_maint_paid = summer.r_maint_due;
         let c_pool = c_in - r_maint_paid;
-        let p2b = run_pass2b_turnover_mode(&mut arena, &summer, &light, r_ls, n_sap, y, traits, mc, mode);
+        let p2b = run_pass2b_turnover_mode(&mut arena, &summer, &light, h_tree, r_ls, n_sap, y, traits, mc, mode);
         let n = arena.segs.len();
 
         let base_full = solve_sections(
@@ -247,12 +249,14 @@ pub fn grow_with_mode(
                 let cands = if c_avail > mc.eps_div {
                     build_sink_candidates(
                         &arena,
+                        &summer.is_main,
                         &summer.a_above_summer,
                         &summer.path_sap_mid,
                         &summer.path_sap_tip,
                         &p2b.n_cap_by_seg,
                         &shoots_after_p2,
                         &light,
+                        h_tree,
                         r_ls,
                         n_sap,
                         y,
@@ -356,6 +360,7 @@ pub fn grow_with_mode(
             scarce: is_scarce,
             deficit: is_deficit,
         });
+        last_light = light;
     }
 
     let t_sag0 = Instant::now();
@@ -368,6 +373,7 @@ pub fn grow_with_mode(
 
     BenchTree {
         arena,
+        light: last_light,
         sagged,
         sag_delta,
         alive,

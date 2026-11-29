@@ -168,8 +168,8 @@ mod tests_v23 {
         collect_light_deposits(&a2, &tr_zero, &mc, FineMode::ExplicitFine, &mut d_e);
         let lf_c = LightField::build(&d_c, tr_zero.extinction_k);
         let lf_e = LightField::build(&d_e, tr_zero.extinction_k);
-        let s_c = run_pass2a_summer_mode(&mut a1, &lf_c, 0.30, 16.0, &tr_zero, &mc, FineMode::Carried);
-        let s_e = run_pass2a_summer_mode(&mut a2, &lf_e, 0.30, 16.0, &tr_zero, &mc, FineMode::ExplicitFine);
+        let s_c = run_pass2a_summer_mode(&mut a1, &lf_c, 0.0, 0.30, 16.0, &tr_zero, &mc, FineMode::Carried);
+        let s_e = run_pass2a_summer_mode(&mut a2, &lf_e, 0.0, 0.30, 16.0, &tr_zero, &mc, FineMode::ExplicitFine);
         assert!((s_c.c_gross - s_e.c_gross).abs() < 1e-12);
 
         // (b) Real fine_shoot_len places sample points deterministically away from bearer axis.

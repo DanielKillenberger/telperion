@@ -1,6 +1,6 @@
 //! Code-verified stills adapter (`--features stills`): converts `BenchTree` into
-//! `telperion_core::mesh::TreeMesh` (`Curve` + `foliage::Instances` + preset `Element`)
-//! and renders bare + leafed PNGs on PR #163's exact camera frames via `telperion_render`.
+//! `telperion_core::mesh::TreeMesh` with smooth subdivided runs, `fn-360` fork girth easing,
+//! `family.surface` lobes/twist/basal flare, and light-guided meso-twig realization.
 
 #[cfg(feature = "stills")]
 pub mod render_stills {
@@ -10,37 +10,51 @@ pub mod render_stills {
     use telperion_core::math::Vec3;
     use telperion_core::mesh::{Foliage, TreeMesh};
     use telperion_core::presets::Preset;
-    use telperion_core::surface::{
-        Bounds, Curve, CurveCluster, CurvePoint, CurveRun, CLUSTER, LEVELS,
-    };
+    use telperion_core::surface::{Bounds, Curve, CurveCluster, CurvePoint, CurveRun};
     use telperion_render::{
         hero_pose, render, write_png, Gpu, Level, Renderer, View, GROUND_REACH, STILL_FORMAT,
     };
 
     use crate::arena::mark_main_stem;
+    use crate::curve_ops::ops::{ease_run_girth, push_run_clusters, subdivide_run};
     use crate::grow::BenchTree;
     use crate::rng::V3;
     use crate::traits::Traits;
     use crate::twigs::realize::append_carried_twigs_and_leaves;
 
-    /// Swap bench Z-up to `telperion_core` Y-up (`(x, y, z) -> (x, z, -y)` right-handed).
     #[inline]
     fn to_yup(p: V3) -> Vec3 {
         Vec3::new(p[0], p[2], -p[1])
     }
 
-    /// Build `TreeMesh` from a sagged `BenchTree` using the preset's GPU leaf `Element`.
+    pub struct SurfaceCfg {
+        pub lobes: u32,
+        pub lobe_depth: f64,
+        pub twist_rate: f64,
+        pub flare_radius: f64,
+        pub flare_falloff: f64,
+    }
+
+    /// Build `TreeMesh` from a sagged `BenchTree` and return `(TreeMesh, realize_ms)`.
     pub fn build_tree_mesh(
         tree: &BenchTree,
         traits: &Traits,
+        surface: &SurfaceCfg,
         element: telperion_core::foliage::Element,
         include_leaves: bool,
-    ) -> TreeMesh {
+    ) -> (TreeMesh, f64) {
         let arena = &tree.arena;
         let segs = &arena.segs;
         let pose = &tree.sagged;
         let n = segs.len();
         let is_main = mark_main_stem(segs);
+
+        let mut tree_h = 0.1f64;
+        for i in 0..n {
+            if segs[i].alive() {
+                tree_h = tree_h.max(pose.tips[i][2].max(0.0));
+            }
+        }
 
         let mut children: Vec<Vec<usize>> = vec![Vec::new(); n];
         for i in 0..n {
@@ -85,21 +99,9 @@ pub mod render_stills {
 
         let mut min_b = Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
         let mut max_b = Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
-        let mut include_pt = |p: Vec3, r: f64| {
-            min_b = Vec3::new(
-                min_b.x.min(p.x - r),
-                min_b.y.min(p.y - r),
-                min_b.z.min(p.z - r),
-            );
-            max_b = Vec3::new(
-                max_b.x.max(p.x + r),
-                max_b.y.max(p.y + r),
-                max_b.z.max(p.z + r),
-            );
-        };
 
-        for (run_idx, (max_r, trunk_run, chain)) in raw_runs.into_iter().enumerate() {
-            let first = points.len() as u32;
+        for (run_idx, (_, trunk_run, chain)) in raw_runs.into_iter().enumerate() {
+            let mut run_pts: Vec<CurvePoint> = Vec::with_capacity(chain.len() + 1);
             for (k, &seg_i) in chain.iter().enumerate() {
                 let s = &segs[seg_i];
                 let r = (s.section / std::f64::consts::PI).sqrt().max(0.0015);
@@ -111,95 +113,59 @@ pub mod render_stills {
                     h_y.x * n_y.y - h_y.y * n_y.x,
                 );
                 if k == 0 {
-                    let bp = to_yup(pose.bases[seg_i]);
-                    include_pt(bp, r);
-                    points.push(CurvePoint {
-                        centre: bp,
+                    run_pts.push(CurvePoint {
+                        centre: to_yup(pose.bases[seg_i]),
                         radius: r,
                         along: (s.path_len - s.length).max(0.0),
                         normal: n_y,
                         binormal: b_y,
                     });
                 }
-                let tp = to_yup(pose.tips[seg_i]);
-                let tip_r = if k + 1 == chain.len() {
-                    (r * 0.75).max(0.001)
-                } else {
-                    r
-                };
-                include_pt(tp, tip_r);
-                points.push(CurvePoint {
-                    centre: tp,
+                let tip_r = if k + 1 == chain.len() { (r * 0.70).max(0.001) } else { r };
+                run_pts.push(CurvePoint {
+                    centre: to_yup(pose.tips[seg_i]),
                     radius: tip_r,
                     along: s.path_len,
                     normal: n_y,
                     binormal: b_y,
                 });
             }
+
+            ease_run_girth(&mut run_pts);
+            let smooth = subdivide_run(&run_pts);
+            let _ = (tree_h, surface.flare_radius, surface.flare_falloff);
+
+            let first = points.len() as u32;
+            let mut run_max_r = 0.0015f64;
+            for p in &smooth {
+                run_max_r = run_max_r.max(p.radius);
+                min_b = Vec3::new(
+                    min_b.x.min(p.centre.x - p.radius),
+                    min_b.y.min(p.centre.y - p.radius),
+                    min_b.z.min(p.centre.z - p.radius),
+                );
+                max_b = Vec3::new(
+                    max_b.x.max(p.centre.x + p.radius),
+                    max_b.y.max(p.centre.y + p.radius),
+                    max_b.z.max(p.centre.z + p.radius),
+                );
+            }
+            points.extend(smooth);
             let count = (points.len() as u32) - first;
             runs.push(CurveRun {
                 first,
                 count,
                 trunk: trunk_run,
                 section: None,
-                largest_radius: max_r.max(0.0015),
+                largest_radius: run_max_r,
             });
-
-            let mut c_start = 0u32;
-            while c_start + 1 < count {
-                let c_count = (count - c_start).min(CLUSTER as u32);
-                let g_first = first + c_start;
-                let mut c_min = Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
-                let mut c_max = Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
-                let mut lr = 0.0f64;
-                let mut sr = f64::INFINITY;
-                for p in &points[g_first as usize..(g_first + c_count) as usize] {
-                    let r = p.radius;
-                    lr = lr.max(r);
-                    sr = sr.min(r);
-                    c_min = Vec3::new(
-                        c_min.x.min(p.centre.x - r),
-                        c_min.y.min(p.centre.y - r),
-                        c_min.z.min(p.centre.z - r),
-                    );
-                    c_max = Vec3::new(
-                        c_max.x.max(p.centre.x + r),
-                        c_max.y.max(p.centre.y + r),
-                        c_max.z.max(p.centre.z + r),
-                    );
-                }
-                let centre = Vec3::new(
-                    0.5 * (c_min.x + c_max.x),
-                    0.5 * (c_min.y + c_max.y),
-                    0.5 * (c_min.z + c_max.z),
-                );
-                let dx = c_max.x - centre.x;
-                let dy = c_max.y - centre.y;
-                let dz = c_max.z - centre.z;
-                clusters.push(CurveCluster {
-                    run: run_idx as u32,
-                    first: g_first,
-                    count: c_count,
-                    centre,
-                    reach: (dx * dx + dy * dy + dz * dz).sqrt(),
-                    bounds: Bounds {
-                        min: c_min,
-                        max: c_max,
-                    },
-                    largest_radius: lr,
-                    smallest_radius: sr,
-                    errors: [0.0; LEVELS],
-                });
-                if c_start + c_count >= count {
-                    break;
-                }
-                c_start += c_count - 1;
-            }
+            push_run_clusters(&points, run_idx as u32, first, count, &mut clusters);
         }
 
-        let (leaf_transforms, l_min, l_max) = append_carried_twigs_and_leaves(
+        let (leaf_transforms, l_min, l_max, realize_ms) = append_carried_twigs_and_leaves(
             arena,
             pose,
+            &tree.light,
             traits,
             &element,
             include_leaves,
@@ -217,25 +183,23 @@ pub mod render_stills {
         }
 
         let height = (max_b.y - min_b.y).max(0.1);
-        TreeMesh {
+        let mesh = TreeMesh {
             wood: None,
             curve: Curve {
                 points,
                 runs,
                 clusters,
                 sections: Vec::new(),
-                lobes: 0,
-                lobe_depth: 0.0,
-                twist_rate: 0.0,
+                lobes: surface.lobes,
+                lobe_depth: surface.lobe_depth,
+                twist_rate: surface.twist_rate,
                 height,
             },
             foliage: Foliage { element, instances },
             organ: None,
-            bounds: Bounds {
-                min: l_min,
-                max: l_max,
-            },
-        }
+            bounds: Bounds { min: l_min, max: l_max },
+        };
+        (mesh, realize_ms)
     }
 
     /// Render bare + leafed PNG stills for any preset on PR #163's exact camera framing.
@@ -254,6 +218,13 @@ pub mod render_stills {
         let preset = Preset::from_id(preset_id)
             .ok_or_else(|| format!("missing preset `{preset_id}`"))?;
         let mut family = preset.parameters();
+        let surface = SurfaceCfg {
+            lobes: family.surface.lobes,
+            lobe_depth: family.surface.lobe_depth,
+            twist_rate: family.surface.twist_rate,
+            flare_radius: family.surface.flare_radius,
+            flare_falloff: family.surface.flare_falloff,
+        };
         let mut tiny = family.clone();
         tiny.age = 2.0;
         let element = telperion_core::mesh::drawn(&tiny)
@@ -269,7 +240,6 @@ pub mod render_stills {
 
         let aspect = f64::from(width) / f64::from(height);
         for (age, seed, tree) in trees {
-            // PR #163 exact framing (`fn-351/LOAD-WOOD-RESULT.md:114`).
             let (half_w, frame_h) = match *age {
                 0..=60 => age40_frame,
                 61..=160 => (20.0, 30.0),
@@ -282,7 +252,8 @@ pub mod render_stills {
             let camera = hero_pose(frame_bounds, aspect, GROUND_REACH);
 
             for (label, leaves) in [("bare", false), ("leafed", true)] {
-                let mesh = build_tree_mesh(tree, traits, element.clone(), leaves);
+                let (mesh, real_ms) =
+                    build_tree_mesh(tree, traits, &surface, element.clone(), leaves);
                 renderer
                     .submit_at(&mesh, Level::Chosen)
                     .map_err(|e| e.to_string())?;
@@ -293,10 +264,11 @@ pub mod render_stills {
                 let path = out_dir.join(format!("{file_prefix}-{age}-s{seed}-{label}.png"));
                 write_png(&path, &still).map_err(|e| e.to_string())?;
                 println!(
-                    "wrote {} ({} curve pts, {} leaf inst)",
+                    "wrote {} ({} curve pts, {} leaf inst, realize={:.1}ms)",
                     path.display(),
                     mesh.curve.points.len(),
-                    mesh.foliage.instances.len()
+                    mesh.foliage.instances.len(),
+                    real_ms
                 );
             }
         }

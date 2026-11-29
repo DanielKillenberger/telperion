@@ -116,7 +116,9 @@ pub fn sag_tree(arena: &Arena, traits: &Traits) -> SaggedPose {
 
         let r_eff = norm(q_eff);
         let cap_horiz = q_unbent_eff[0].hypot(q_unbent_eff[1]);
-        let inertia = (s.section * s.section) / (4.0 * std::f64::consts::PI);
+        let min_sec = std::f64::consts::PI * traits.primary_radius_m * traits.primary_radius_m;
+        let sec_stiff = s.section.max(min_sec);
+        let inertia = (sec_stiff * sec_stiff) / (4.0 * std::f64::consts::PI);
 
         let mut d_rot = MAT3_ID;
         if r_eff > 1e-12 && inertia > 1e-18 && s.length > 0.0 {
@@ -128,8 +130,9 @@ pub fn sag_tree(arena: &Arena, traits: &Traits) -> SaggedPose {
                 0.0
             };
             let k = (GRAVITY * eff_reach * s.length) / (e_pa * inertia);
+            let k_bend = (GRAVITY * horiz.min(cap_horiz) * s.length) / (e_pa * inertia);
             let fall1 = settle_fall(fall0, k);
-            let delta = (fall0 - fall1).max(0.0);
+            let delta = (fall0 - fall1).min(k_bend).max(0.0);
             if delta > 1e-12 && horiz > 1e-12 {
                 let axis = unit_or(cross(q_eff, [0.0, 0.0, -1.0]), [1.0, 0.0, 0.0]);
                 d_rot = rot_axis_angle(axis, delta);

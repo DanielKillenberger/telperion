@@ -8,6 +8,7 @@ use crate::mechanics::AnnualSnapshot;
 use crate::traits::{round_half_up_u32, ModelConstants, Traits};
 
 pub struct SummerAssimilate {
+    pub is_main: Vec<bool>,
     pub a_above_summer: Vec<f64>,
     pub path_sap_mid: Vec<f64>,
     pub path_sap_tip: Vec<f64>,
@@ -22,18 +23,20 @@ pub struct SummerAssimilate {
 pub fn run_pass2a_summer(
     arena: &mut Arena,
     light: &LightField,
+    h_tree: f64,
     r_ls: f64,
     n_sap: f64,
     traits: &Traits,
     mc: &ModelConstants,
 ) -> SummerAssimilate {
-    run_pass2a_summer_mode(arena, light, r_ls, n_sap, traits, mc, FineMode::Carried)
+    run_pass2a_summer_mode(arena, light, h_tree, r_ls, n_sap, traits, mc, FineMode::Carried)
 }
 
 #[allow(clippy::too_many_arguments)]
 pub fn run_pass2a_summer_mode(
     arena: &mut Arena,
     light: &LightField,
+    h_tree: f64,
     r_ls: f64,
     n_sap: f64,
     traits: &Traits,
@@ -43,6 +46,7 @@ pub fn run_pass2a_summer_mode(
     let n = arena.segs.len();
     let inv_pipe = 1.0 / (r_ls * 1e4);
     let rho_c = traits.rho_c();
+    let is_main = mark_main_stem(&arena.segs);
 
     let mut a_above_summer = vec![0.0f64; n];
     for i in (0..n).rev() {
@@ -88,7 +92,8 @@ pub fn run_pass2a_summer_mode(
         let mid_path = (s.path_len - 0.5 * s.length).max(0.0);
         let l_mid = light.sample(mid);
         let p_mid_i = traits.gross_per_m2(l_mid, mid[2], mid_path, mc);
-        let c_be_i = traits.break_even_c(path_sap_mid[i], r_ls, n_sap);
+        let c_be_i = traits.break_even_c(path_sap_mid[i], r_ls, n_sap)
+            * traits.clear_be_mult(mid[2], h_tree, is_main[i]);
         c_be_mid[i] = c_be_i;
 
         let a_i = arena.seg_leaf_area(i);
@@ -106,6 +111,7 @@ pub fn run_pass2a_summer_mode(
     }
 
     SummerAssimilate {
+        is_main,
         a_above_summer,
         path_sap_mid,
         path_sap_tip,
@@ -138,13 +144,14 @@ pub fn run_pass2b_turnover(
     arena: &mut Arena,
     summer: &SummerAssimilate,
     light: &LightField,
+    h_tree: f64,
     r_ls: f64,
     n_sap: f64,
     year: u32,
     traits: &Traits,
     mc: &ModelConstants,
 ) -> Pass2bState {
-    run_pass2b_turnover_mode(arena, summer, light, r_ls, n_sap, year, traits, mc, FineMode::Carried)
+    run_pass2b_turnover_mode(arena, summer, light, h_tree, r_ls, n_sap, year, traits, mc, FineMode::Carried)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -152,6 +159,7 @@ pub fn run_pass2b_turnover_mode(
     arena: &mut Arena,
     summer: &SummerAssimilate,
     light: &LightField,
+    h_tree: f64,
     r_ls: f64,
     n_sap: f64,
     year: u32,
@@ -184,7 +192,8 @@ pub fn run_pass2b_turnover_mode(
             let l_tip = light.sample(tip);
             let g_tip = traits.hydraulic_g(tip[2], arena.segs[i].path_len, mc);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], arena.segs[i].path_len, mc);
-            let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap);
+            let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap)
+                * traits.clear_be_mult(tip[2], h_tree, summer.is_main[i]);
             let l_cap = traits.shoot_max_m * traits.vigor(arena.segs[i].pa, mc) * g_tip;
             if p_tip <= c_be_tip || l_cap < mc.min_flush_m {
                 arena.segs[i].flags &= !FLAG_TERMINAL_ALIVE;

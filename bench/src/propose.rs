@@ -65,9 +65,9 @@ fn steer_heading(
 
     let (u_trop, tau) = if s.order == 0 {
         let crown_relax = (1.0 - (1.0 - lam_c) * s.pa).max(0.15);
-        ([0.0, 0.0, 1.0], traits.tropism * crown_relax)
+        ([0.0, 0.0, 1.0], traits.tropism_at(s.pa) * crown_relax)
     } else {
-        let theta = traits.lateral_angle_target * (1.0 - mc.theta_relax_frac * s.pa);
+        let theta = traits.lateral_pitch_at(s.pa);
         let hxy = h[0].hypot(h[1]);
         let (ux, uy) = if hxy > mc.eps_vec {
             (h[0] / hxy, h[1] / hxy)
@@ -80,7 +80,7 @@ fn steer_heading(
             }
         };
         let (st, ct) = theta.sin_cos();
-        ([ct * ux, ct * uy, st], traits.tropism * (1.0 - lam_c))
+        ([ct * ux, ct * uy, st], traits.tropism_at(s.pa) * (1.0 - 0.5 * lam_c))
     };
 
     let trop_perp = sub(u_trop, scale(h, dot(u_trop, h)));
@@ -88,7 +88,7 @@ fn steer_heading(
     let delta = scale(
         add(
             add(scale(trop_perp, tau), scale(g_perp, traits.phototropism)),
-            scale(eta, traits.wander_rad_per_m),
+            scale(eta, traits.wander_at(s.pa)),
         ),
         l_new,
     );
@@ -165,7 +165,7 @@ pub fn build_proposal(
                 let phi_epi = unit_f64(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 1))
                     * 2.0
                     * std::f64::consts::PI;
-                let (h_out, _) = tilt_from_frame(h_par, sd_par, phi_epi, traits.insertion_rad);
+                let (h_out, _) = tilt_from_frame(h_par, sd_par, phi_epi, traits.insertion_at(s.pa));
                 let h_epi = unit_or(
                     add(
                         scale(h_out, 1.0 - mc.epicormic_up_blend),
@@ -217,18 +217,19 @@ pub fn build_proposal(
                     let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_RELAY_DOM, 1))
                         * 2.0
                         * std::f64::consts::PI;
+                    let ins = traits.insertion_at(s.pa);
                     let forks = [
                         (
                             TAG_RELAY_DOM,
                             phi0,
-                            mc.relay_dom_angle_frac * traits.insertion_rad,
+                            mc.relay_dom_angle_frac * ins,
                             traits.pa_step_yr(s.pa, mc),
                             s.order.saturating_add(1),
                         ),
                         (
                             TAG_RELAY_SIS,
                             phi0 + std::f64::consts::PI,
-                            mc.relay_sis_angle_frac * traits.insertion_rad,
+                            mc.relay_sis_angle_frac * ins,
                             (s.pa + mc.relay_pa_frac * pa_step_eff).min(1.0),
                             s.order.saturating_add(1),
                         ),
@@ -308,13 +309,14 @@ pub fn build_proposal(
                         let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_KEY, 999))
                             * 2.0
                             * std::f64::consts::PI;
+                        let ins_lat = traits.insertion_at(s.pa);
                         for j in 0..m {
-                            let t_attach = mc.acrotony_start
-                                + (1.0 - mc.acrotony_start) * (f64::from(j + 1) / f64::from(m + 1));
+                            let t_attach = traits.acrotony_start
+                                + (1.0 - traits.acrotony_start)
+                                    * (f64::from(j + 1) / f64::from(m + 1));
                             let attach_pos = add(base, scale(h_prime, t_attach * l_new));
                             let phi = phi0 + f64::from(j) * traits.phyllotaxis_rad;
-                            let (h_lat, s_lat) =
-                                tilt_from_frame(h_prime, s_prime, phi, traits.insertion_rad);
+                            let (h_lat, s_lat) = tilt_from_frame(h_prime, s_prime, phi, ins_lat);
                             let lat_tip = add(attach_pos, scale(h_lat, l_lat));
                             let lat_key =
                                 key_mix(s.key, u64::from(year), TAG_LAT_KEY, u64::from(j));
