@@ -6,6 +6,7 @@ mod arena;
 mod curve_ops;
 mod deficit;
 mod explicit;
+mod foliage_pack;
 mod grow;
 mod light;
 mod mechanics;
@@ -376,8 +377,17 @@ fn main() {
                 std::process::exit(1);
             }
         }
+        "realize-bench" => {
+            #[cfg(feature = "stills")]
+            adapter::render_stills::run_realize_bench(&mc).expect("realize-bench failed");
+            #[cfg(not(feature = "stills"))]
+            {
+                eprintln!("Rebuild with `--features stills` to run realize-bench.");
+                std::process::exit(1);
+            }
+        }
         other => {
-            eprintln!("Unknown command `{other}`. Use: trace | smoke | oak | spruce | birch | beech | perturb | control | stills <dir>");
+            eprintln!("Unknown command `{other}`. Use: trace | smoke | oak | spruce | birch | beech | perturb | control | realize-bench | stills <dir>");
             std::process::exit(1);
         }
     }

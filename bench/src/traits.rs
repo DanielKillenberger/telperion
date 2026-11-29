@@ -148,7 +148,8 @@ pub struct Traits {
     pub bud_decay_rate: f64,
     pub fine_shoot_len_m: f64,
     pub fine_shoot_leaf_m2: f64,
-    pub twig_droop: f64,
+    pub twig_droop_lo: f64,
+    pub twig_droop_hi: f64,
     pub twig_reach_m: f64,
     pub twig_plagiotropy: f64,
     pub twig_light_seek: f64,
@@ -317,6 +318,13 @@ impl Traits {
     pub fn wander_at(&self, pa: f64) -> f64 {
         let p = pa.clamp(0.0, 1.0);
         (self.wander_rad_per_m + (self.wander_hi - self.wander_rad_per_m) * p).max(0.0)
+    }
+
+    /// PA-continuous meso-twig droop / flexibility strength over `pa in [0, 1]`.
+    #[inline]
+    pub fn twig_droop_at(&self, pa: f64) -> f64 {
+        let p = pa.clamp(0.0, 1.0);
+        (self.twig_droop_lo + (self.twig_droop_hi - self.twig_droop_lo) * p).max(0.0)
     }
 
     /// Continuous lower-bole self-pruning multiplier on break-even cost for non-main-stem
