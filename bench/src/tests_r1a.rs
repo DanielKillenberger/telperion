@@ -84,6 +84,15 @@ mod tests_r1a {
                 max_ord >= 3,
                 "{name} reached max structural order {max_ord}, expected >= 3"
             );
+            if name == "birch" {
+                let alive_segs = t.arena.segs.iter().filter(|s| s.alive()).count();
+                let h = t.sagged.tips.iter().enumerate()
+                    .filter(|(i, _)| t.arena.segs[*i].alive())
+                    .map(|(_, p)| p[2])
+                    .fold(0.0_f64, f64::max);
+                assert!(alive_segs >= 2500, "birch alive segs={alive_segs} < 2500");
+                assert!(h >= 14.0, "birch height={h:.2} m < 14.0 m");
+            }
         }
     }
 
