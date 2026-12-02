@@ -9,7 +9,7 @@
   "priority": null,
   "spec": "fn-381-rung-1a-convincing-four-species-visual",
   "spec_path": ".flow/tasks/fn-381-rung-1a-convincing-four-species-visual.1.md",
-  "status": "todo",
+  "status": "done",
   "title": "Implement Rung 1A: convincing four-species visual fidelity on the closed-loop bench",
   "updated_at": "2026-11-29T22:31:12.179470Z"
 }

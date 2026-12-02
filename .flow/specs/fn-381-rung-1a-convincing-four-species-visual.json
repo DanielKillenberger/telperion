@@ -1,22 +1,256 @@
 {
   "branch_name": "fn-376-closed-loop-bench-v2-implementation",
-  "completion_review_status": "unknown",
-  "completion_reviewed_at": null,
+  "completion_review_status": "not_required",
+  "completion_reviewed_at": "2026-12-02T19:11:49.552573Z",
   "created_at": "2026-11-29T22:26:30.806566Z",
   "default_impl": null,
   "default_review": null,
   "default_sync": null,
   "depends_on_epics": [],
   "id": "fn-381-rung-1a-convincing-four-species-visual",
-  "impl_review_rounds": {},
+  "impl_review_rounds": {
+    "fn-381-rung-1a-convincing-four-species-visual.1": 2
+  },
   "next_task": 1,
   "no_plan": true,
   "plan_review_rounds": 0,
   "plan_review_status": "unknown",
   "plan_reviewed_at": null,
   "ready": true,
+  "review_attempts": [
+    {
+      "artifact_sha256": "c333f153bbd89c9da8292bde8e462edc32eb0d9704af946bc9b8d54243ec8e06",
+      "backend": "codex",
+      "base_sha": "150a2f497592d9146ae33448264a54464eec383f",
+      "counter_kind": "impl",
+      "effort": "medium",
+      "failure_class": null,
+      "finalized": {
+        "digest": "complete",
+        "receipt": "complete",
+        "status": "not_applicable"
+      },
+      "findings_digest": {
+        "backend": "codex",
+        "digest_truncated": false,
+        "items": [
+          {
+            "chainRoot": "finding-5ac472503e4b69b0bd128da1066062ee",
+            "classification": "introduced",
+            "findingId": "finding-5ac472503e4b69b0bd128da1066062ee",
+            "firstSeenThisRound": true,
+            "severity": "P1",
+            "status": "open"
+          },
+          {
+            "chainRoot": "finding-e240b81e6ea2cd6df1ca9545205e42f0",
+            "classification": "introduced",
+            "findingId": "finding-e240b81e6ea2cd6df1ca9545205e42f0",
+            "firstSeenThisRound": true,
+            "severity": "P1",
+            "status": "open"
+          },
+          {
+            "chainRoot": "finding-670221701ec882da4c6d18073868f138",
+            "classification": "introduced",
+            "findingId": "finding-670221701ec882da4c6d18073868f138",
+            "firstSeenThisRound": true,
+            "severity": "P1",
+            "status": "open"
+          },
+          {
+            "chainRoot": "finding-5b2f6a3e267d9770954dc67a80480eba",
+            "classification": "introduced",
+            "findingId": "finding-5b2f6a3e267d9770954dc67a80480eba",
+            "firstSeenThisRound": true,
+            "severity": "P1",
+            "status": "open"
+          },
+          {
+            "chainRoot": "finding-a50f8b6d3ee33487f1bf1ee66638e7d1",
+            "classification": "introduced",
+            "findingId": "finding-a50f8b6d3ee33487f1bf1ee66638e7d1",
+            "firstSeenThisRound": true,
+            "severity": "P1",
+            "status": "open"
+          },
+          {
+            "chainRoot": "finding-01b2bfad62911a3636c405ba0573e8f6",
+            "classification": "introduced",
+            "findingId": "finding-01b2bfad62911a3636c405ba0573e8f6",
+            "firstSeenThisRound": true,
+            "severity": "P1",
+            "status": "open"
+          },
+          {
+            "chainRoot": "finding-4e76dd0bdc77bd9e32d65cc5ab10cb35",
+            "classification": "introduced",
+            "findingId": "finding-4e76dd0bdc77bd9e32d65cc5ab10cb35",
+            "firstSeenThisRound": true,
+            "severity": "P1",
+            "status": "open"
+          },
+          {
+            "chainRoot": "finding-1620f01cd8c0341fb5a82c24f608dca2",
+            "classification": "introduced",
+            "findingId": "finding-1620f01cd8c0341fb5a82c24f608dca2",
+            "firstSeenThisRound": true,
+            "severity": "P1",
+            "status": "open"
+          }
+        ],
+        "reviewKind": "implementation"
+      },
+      "forced": false,
+      "hash_epoch": 0,
+      "head_sha": "4dd6fd81f798a8a533009fec4f959e411bf5e617",
+      "head_sha_observed": true,
+      "kind": "impl",
+      "model": "gpt-6.2-sol",
+      "outcome": "verdict",
+      "output_bytes": 7555,
+      "output_sha256": "eb9f6e22e01a3f47de62d576647adca8b1dd8b8f334e5360a32cdc4fa7fcba7c",
+      "reservation_id": "a7ba209ccd634b428e16ab0c617aba07",
+      "round_consumed": true,
+      "scope": "impl:fn-381-rung-1a-convincing-four-species-visual.1",
+      "superseded_by": null,
+      "task": "fn-381-rung-1a-convincing-four-species-visual.1",
+      "timestamp": "2026-11-29T23:31:55.904296Z",
+      "verdict": "NEEDS_WORK"
+    },
+    {
+      "artifact_sha256": "7af4cd5f1a9ce5da492316e122afd43cb64e0501b292435ab49013c961d99fb7",
+      "backend": "codex",
+      "base_sha": "150a2f497592d9146ae33448264a54464eec383f",
+      "counter_kind": "impl",
+      "effort": "medium",
+      "failure_class": null,
+      "finalized": {
+        "digest": "complete",
+        "receipt": "complete",
+        "status": "not_applicable"
+      },
+      "findings_digest": {
+        "backend": "codex",
+        "digest_truncated": false,
+        "items": [
+          {
+            "chainRoot": "finding-5ac472503e4b69b0bd128da1066062ee",
+            "classification": "introduced",
+            "findingId": "finding-5ac472503e4b69b0bd128da1066062ee",
+            "firstSeenThisRound": false,
+            "severity": "P1",
+            "status": "fixed"
+          },
+          {
+            "chainRoot": "finding-e240b81e6ea2cd6df1ca9545205e42f0",
+            "classification": "introduced",
+            "findingId": "finding-e240b81e6ea2cd6df1ca9545205e42f0",
+            "firstSeenThisRound": false,
+            "severity": "P1",
+            "status": "not_fixed"
+          },
+          {
+            "chainRoot": "finding-670221701ec882da4c6d18073868f138",
+            "classification": "introduced",
+            "findingId": "finding-670221701ec882da4c6d18073868f138",
+            "firstSeenThisRound": false,
+            "severity": "P1",
+            "status": "fixed"
+          },
+          {
+            "chainRoot": "finding-5b2f6a3e267d9770954dc67a80480eba",
+            "classification": "introduced",
+            "findingId": "finding-5b2f6a3e267d9770954dc67a80480eba",
+            "firstSeenThisRound": false,
+            "severity": "P1",
+            "status": "fixed"
+          },
+          {
+            "chainRoot": "finding-a50f8b6d3ee33487f1bf1ee66638e7d1",
+            "classification": "introduced",
+            "findingId": "finding-a50f8b6d3ee33487f1bf1ee66638e7d1",
+            "firstSeenThisRound": false,
+            "severity": "P1",
+            "status": "fixed"
+          },
+          {
+            "chainRoot": "finding-01b2bfad62911a3636c405ba0573e8f6",
+            "classification": "introduced",
+            "findingId": "finding-01b2bfad62911a3636c405ba0573e8f6",
+            "firstSeenThisRound": false,
+            "severity": "P1",
+            "status": "fixed"
+          },
+          {
+            "chainRoot": "finding-4e76dd0bdc77bd9e32d65cc5ab10cb35",
+            "classification": "introduced",
+            "findingId": "finding-4e76dd0bdc77bd9e32d65cc5ab10cb35",
+            "firstSeenThisRound": false,
+            "severity": "P1",
+            "status": "fixed"
+          },
+          {
+            "chainRoot": "finding-e995cbe424d4ac1250472fc71267b79f",
+            "classification": "introduced",
+            "findingId": "finding-e995cbe424d4ac1250472fc71267b79f",
+            "firstSeenThisRound": true,
+            "severity": "P1",
+            "status": "open"
+          },
+          {
+            "chainRoot": "finding-1620f01cd8c0341fb5a82c24f608dca2",
+            "classification": "introduced",
+            "findingId": "finding-1620f01cd8c0341fb5a82c24f608dca2",
+            "firstSeenThisRound": false,
+            "severity": "P1",
+            "status": "not_fixed"
+          },
+          {
+            "chainRoot": "finding-8e38107dc306a8f205cee7a936eee719",
+            "classification": "introduced",
+            "findingId": "finding-8e38107dc306a8f205cee7a936eee719",
+            "firstSeenThisRound": true,
+            "severity": "P1",
+            "status": "open"
+          },
+          {
+            "chainRoot": "finding-417ce1f4fac71bd48fadbf70435e18cb",
+            "classification": "introduced",
+            "findingId": "finding-417ce1f4fac71bd48fadbf70435e18cb",
+            "firstSeenThisRound": true,
+            "severity": "P1",
+            "status": "open"
+          }
+        ],
+        "reviewKind": "implementation"
+      },
+      "forced": false,
+      "hash_epoch": 0,
+      "head_sha": "50fa0ce9a75e5c755f5f552977b5f0ed269c436d",
+      "head_sha_observed": true,
+      "kind": "impl",
+      "model": "gpt-6.2-sol",
+      "outcome": "verdict",
+      "output_bytes": 4906,
+      "output_sha256": "de396ff9f69532eb4be8083b41184b12623f32d09eb79fbdc00a24fc7a28c59b",
+      "reservation_id": "51fbb9592ee24910b73141e2f3a1b9b3",
+      "round_consumed": true,
+      "scope": "impl:fn-381-rung-1a-convincing-four-species-visual.1",
+      "superseded_by": null,
+      "task": "fn-381-rung-1a-convincing-four-species-visual.1",
+      "timestamp": "2026-11-29T23:46:15.797557Z",
+      "verdict": "NEEDS_WORK"
+    }
+  ],
+  "review_hash_epoch": {},
+  "review_pending_rounds": {},
+  "review_reservations": {},
+  "review_transport_failures": {
+    "impl:fn-381-rung-1a-convincing-four-species-visual.1": 0
+  },
   "spec_path": ".flow/specs/fn-381-rung-1a-convincing-four-species-visual.md",
-  "status": "open",
+  "status": "done",
   "title": "Rung 1A: convincing four-species visual fidelity on the closed-loop bench",
   "tracker": {
     "baseHashFlow": null,
@@ -29,5 +263,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-11-29T22:30:34.026925Z"
+  "updated_at": "2026-12-02T19:11:50.054350Z"
 }
