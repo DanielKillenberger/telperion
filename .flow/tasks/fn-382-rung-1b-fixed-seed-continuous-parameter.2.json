@@ -1,0 +1,16 @@
+{
+  "assignee": null,
+  "claim_note": "",
+  "claimed_at": null,
+  "created_at": "2026-12-02T19:26:57.136433Z",
+  "depends_on": [
+    "fn-382-rung-1b-fixed-seed-continuous-parameter.1"
+  ],
+  "id": "fn-382-rung-1b-fixed-seed-continuous-parameter.2",
+  "priority": null,
+  "spec": "fn-382-rung-1b-fixed-seed-continuous-parameter",
+  "spec_path": ".flow/tasks/fn-382-rung-1b-fixed-seed-continuous-parameter.2.md",
+  "status": "todo",
+  "title": "Slice 2: Continuous rosette + diamond leaf-base realization and date-palm stills",
+  "updated_at": "2026-12-02T19:26:57.136433Z"
+}

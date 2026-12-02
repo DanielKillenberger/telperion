@@ -1,0 +1,24 @@
+{
+  "branch_name": "fn-376-closed-loop-bench-v2-implementation",
+  "created_at": "2026-12-02T19:26:41.335259Z",
+  "depends_on_epics": [],
+  "id": "fn-382-rung-1b-fixed-seed-continuous-parameter",
+  "next_task": 1,
+  "plan_review_status": "unknown",
+  "plan_reviewed_at": null,
+  "spec_path": ".flow/specs/fn-382-rung-1b-fixed-seed-continuous-parameter.md",
+  "status": "open",
+  "title": "Rung 1B: fixed-seed continuous parameter walks and date palm on the closed-loop bench",
+  "tracker": {
+    "baseHashFlow": null,
+    "baseHashTracker": null,
+    "depRelations": [],
+    "id": null,
+    "identifier": null,
+    "lastSyncedAt": null,
+    "mergeBaseFlow": null,
+    "mergeBaseTracker": null,
+    "url": null
+  },
+  "updated_at": "2026-12-02T19:26:41.342347Z"
+}
