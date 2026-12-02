@@ -109,17 +109,10 @@ pub mod pack {
 
         for (slot, &j) in jitters.iter().enumerate() {
             let k = key_mix(seg_key, TAG_LEAF, slot as u64, 0);
-            // Bias slightly toward later (distal sub-shoot) segments for clumped outer lobes.
-            let seg_u = unit_f64(key_mix(k, 13, 14, 15));
-            let seg_idx = if slot < n_sp {
-                slot
-            } else {
-                (((1.0 - (1.0 - seg_u) * (1.0 - seg_u)) * (n_sp as f64)) as usize).min(n_sp - 1)
-            };
-            let (a, q, d_tw, r_tw) = leaf_segs[seg_idx];
-            // Tip-biased position along twig piece (`f = 1 - (1 - u)^1.6`).
+            let (a, q, d_tw, r_tw) = leaf_segs[slot % n_sp];
+            // Gentle outer bias along twig piece so inner crown fills cleanly without bare sticks.
             let u_f = unit_f64(k);
-            let f = 0.20 + 0.80 * (1.0 - (1.0 - u_f).powf(1.6));
+            let f = 0.12 + 0.88 * (1.0 - (1.0 - u_f).powf(1.15));
             let p_seg = [
                 a[0] + f * (q[0] - a[0]),
                 a[1] + f * (q[1] - a[1]),

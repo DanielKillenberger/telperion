@@ -162,7 +162,7 @@ pub mod render_stills {
                 apply_basal_flare(&mut smooth, tree_h, surface.flare_radius, surface.flare_falloff);
                 if !smooth.is_empty() {
                     let mut root = smooth[0];
-                    let bury = (0.004 * tree_h).max(root.radius * 0.55);
+                    let bury = (0.004 * tree_h).max(0.04);
                     root.centre.y -= bury;
                     root.along = (root.along - bury).max(0.0);
                     smooth.insert(0, root);

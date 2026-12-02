@@ -161,7 +161,7 @@ pub mod realize {
             let r_par = (s.section / std::f64::consts::PI).sqrt();
             let is_end = !has_child[i];
             let l_seg = input.light.sample(s.midpoint_v3());
-            if !is_end && r_par > 0.032 && l_seg < 0.30 {
+            if !is_end && r_par > 0.068 && l_seg < 0.22 {
                 continue;
             }
             active_leaf += seg_leaf;
@@ -253,7 +253,7 @@ pub mod realize {
             } else {
                 (1.0 - (b_info.r_par / 0.042).min(0.75)) * (0.45 + 0.55 * b_info.l_seg)
             };
-            let max_tw = if b_info.is_end { 5usize } else { 2usize };
+            let max_tw = if b_info.is_end { 4usize } else { 1usize };
             let n_twigs = ((f64::from(b_info.total_shoots).sqrt() * 1.05 * wood_factor).ceil() as usize)
                 .clamp(if b_info.is_end { 2 } else { 1 }, max_tw);
             let phi0 = unit_f64(key_mix(s.key, TAG_TWIG, 999, 0)) * std::f64::consts::TAU;
@@ -294,8 +294,13 @@ pub mod realize {
 
                 let r_h = p[0].hypot(p[1]);
                 let rad_scale = if traits.twig_radial_scale > 0.0 {
-                    let rf = (r_h / (0.5 * r_h_max).max(0.25)).clamp(0.20, 1.0);
+                    let rf = (r_h / (0.5 * r_h_max).max(0.25)).clamp(0.08, 1.0);
                     1.0 + traits.twig_radial_scale.clamp(0.0, 1.0) * (rf - 1.0)
+                } else {
+                    1.0
+                };
+                let droop_base = if s.order == 0 && traits.whorl_strength > 0.0 {
+                    1.0 - traits.whorl_strength.clamp(0.0, 1.0)
                 } else {
                     1.0
                 };
@@ -310,7 +315,7 @@ pub mod realize {
 
                 for st in 1..=n_steps {
                     let sf = (st as f64) / (n_steps as f64);
-                    d = steer_step(d, g_seg, ds, sf, s.pa, traits, key_mix(k, st as u64, 7, 8), 1.0);
+                    d = steer_step(d, g_seg, ds, sf, s.pa, traits, key_mix(k, st as u64, 7, 8), droop_base);
                     let p_next = add(p, scale(d, ds));
                     let r_st = (r0 * (1.0 - 0.65 * sf)).max(0.0003);
                     chain.push((p_next, r_st, d, ds * (st as f64)));

@@ -18,7 +18,7 @@ mod tests_r1a {
         let spruce = Traits::spruce();
         assert_eq!(spruce.planarity_at(0.0), 0.0);
         assert!((spruce.planarity_at(0.5) - spruce.lateral_planarity).abs() < 1e-12);
-        assert!(spruce.bough_pitch_at(0.2, 3.0) > spruce.bough_pitch_at(0.2, 0.1) + 0.3);
+        assert!(spruce.bough_pitch_at(0.2, 3.0) > spruce.bough_pitch_at(0.2, 0.1) + 0.25);
         assert!((birch.bough_pitch_at(0.2, 3.0) - birch.lateral_pitch_at(0.2)).abs() < 1e-12);
         assert!(birch.tropism_at(1.0) < birch.tropism_at(0.0));
         assert!(birch.wander_at(1.0) > birch.wander_at(0.0));

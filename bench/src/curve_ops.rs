@@ -136,19 +136,22 @@ pub mod ops {
         }
     }
 
-    /// Apply preset basal root flare after girth easing and subdivision (matches `samples.rs:24-27`).
+    /// Apply preset basal root flare after girth easing and subdivision (matches `samples.rs:24-27`),
+    /// capping flare steepness at `<= 0.72:1` so sphere-swept curve rendering never forms a round bulb.
     pub fn apply_basal_flare(
         pts: &mut [CurvePoint],
         tree_h: f64,
         flare_radius: f64,
         flare_falloff: f64,
     ) {
-        if (flare_radius - 1.0).abs() <= 1e-6 || flare_falloff <= 0.0 || tree_h <= 0.0 {
+        if pts.is_empty() || (flare_radius - 1.0).abs() <= 1e-6 || flare_falloff <= 0.0 || tree_h <= 0.0 {
             return;
         }
         let scale_y = (flare_falloff * tree_h).max(1e-6);
+        let r_base = pts[0].radius.max(0.05);
+        let max_extra = (0.72 * scale_y / r_base).min((flare_radius - 1.0).max(0.0));
         for p in pts.iter_mut() {
-            let mult = 1.0 + (flare_radius - 1.0) * (-p.centre.y.max(0.0) / scale_y).exp();
+            let mult = 1.0 + max_extra * (-p.centre.y.max(0.0) / scale_y).exp();
             p.radius *= mult;
         }
     }
