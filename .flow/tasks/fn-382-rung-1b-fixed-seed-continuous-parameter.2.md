@@ -7,9 +7,10 @@ Integrate continuous apical rosette fronds, rachises, acanthophylls, withered sk
 R1 and R3 pass: age-40 palm realizes in <20 ms (target <15 ms), matches PR #163 and nature references, with zero regression on oak/spruce/birch/beech.
 
 ## Done summary
-TBD
+Integrated continuous apical rosette fronds, rachises, acanthophylls, withered skirt, and 256 diamond leaf-base boots via telperion_core::pipeline::executor::expand (cauline=0.0, dormant on woody species). 12-seed age-40 date-palm benchmarks at 3.4 ms grow + 12.0 ms full CPU realization = 15.3 ms total (7,626 curve pts, 6,554 leaf inst); 24/24 unit tests passing; sheet-palm-40.jpg visually verified.
 
+stage: plan-sync - skipped(config: planSync.enabled != true)
 ## Evidence
-- Commits:
-- Tests:
+- Commits: 00ba1aa4d70a9c311f6ed2d5d186222bbdeb0e0d
+- Tests: cargo test --manifest-path bench/Cargo.toml --release --features stills
 - PRs:
