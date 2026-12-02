@@ -134,7 +134,8 @@ pub mod pack {
             let tw_sd = unit_or(any_perp(d_tw), sd);
             let tw_bn = unit_or(cross(d_tw, tw_sd), any_perp(d_tw));
             let rad_v = add(scale(tw_sd, l_phi.cos()), scale(tw_bn, l_phi.sin()));
-            let tilt = 0.45 + 0.85 * unit_f64(key_mix(k, 4, 5, 6));
+            let tilt = (0.45 + 0.85 * unit_f64(key_mix(k, 4, 5, 6)))
+                * (1.0 - 0.50 * traits.twig_plagiotropy.clamp(0.0, 1.0));
             let dir = unit_or(
                 add(
                     rodrigues(d_tw, unit_or(cross(d_tw, rad_v), tw_bn), tilt),

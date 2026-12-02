@@ -97,11 +97,11 @@ pub fn build_sink_candidates(
                 let n_b = mc.init_fill_frac * mc.spray_pack * (l_cap / traits.fine_shoot_len_m);
 
                 let pa_lat = s.pa + pa_step_eff;
-                let v_lat = traits.vigor(pa_lat, mc);
-                let l_lat_full = mc.lat_flush_ratio * traits.shoot_max_m * v_lat * g_tip;
+                let (m_lat_cap, l_lat_full, _) =
+                    traits.lateral_burst(s.pa, l_cap, l_cap, g_tip, mc);
                 let (m_full, n_bl) = if !do_relay && pa_lat < 1.0 && l_lat_full >= mc.min_flush_m {
                     (
-                        traits.branch_readiness * (l_cap / traits.shoot_max_m) * v_lat,
+                        m_lat_cap,
                         mc.init_fill_frac * mc.spray_pack * (l_lat_full / traits.fine_shoot_len_m),
                     )
                 } else {

@@ -38,6 +38,42 @@ mod tests_r1a {
     }
 
     #[test]
+    fn whorl_strength_dormant_at_zero_and_emits_radial_whorl_at_one() {
+        let mc = ModelConstants::default();
+        let oak = Traits::oak();
+        assert_eq!(oak.whorl_strength, 0.0);
+        let (m0, l0, t0) = oak.lateral_burst(0.05, 0.25, 0.50, 0.9, &mc);
+        assert_eq!(t0, oak.acrotony_start);
+        assert!(m0 > 0.0 && l0 > 0.0);
+
+        let spruce = Traits::spruce();
+        assert_eq!(spruce.whorl_strength, 1.0);
+        // Monotone in l_new and fires a 4-5 branch radial whorl even on scarce leader flushes.
+        let (ma, la, ta) = spruce.lateral_burst(0.05, 0.15, spruce.shoot_max_m, 0.95, &mc);
+        let (mb, lb, tb) = spruce.lateral_burst(0.05, 0.45 * spruce.shoot_max_m, spruce.shoot_max_m, 0.95, &mc);
+        assert!(mb >= ma && lb >= la, "lateral_burst must be monotone in l_new");
+        assert!(la >= mc.min_flush_m, "scarce spruce whorl should not skip below min_flush_m");
+        assert!(mb >= 4.0 && ta > spruce.acrotony_start && tb == ta);
+
+        // Grown age-40 spruce trunk must carry >= 15 multi-branch whorl tiers (>= 3 children on leader segs).
+        let t = grow(&spruce, &mc, 1007, 40);
+        let mut lat_children = vec![0u32; t.arena.segs.len()];
+        for s in &t.arena.segs {
+            if s.alive() && s.order == 1 && s.parent != u32::MAX {
+                lat_children[s.parent as usize] += 1;
+            }
+        }
+        let multi_whorls = t
+            .arena
+            .segs
+            .iter()
+            .enumerate()
+            .filter(|(i, s)| s.alive() && s.order == 0 && lat_children[*i] >= 3)
+            .count();
+        assert!(multi_whorls >= 15, "spruce seed 1007 has only {multi_whorls} multi-branch whorls");
+    }
+
+    #[test]
     fn spruce_leader_tip_stays_upright_without_candy_cane_hook() {
         let spruce = Traits::spruce();
         let mc = ModelConstants::default();

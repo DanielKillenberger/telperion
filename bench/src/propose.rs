@@ -296,14 +296,9 @@ pub fn build_proposal(
                     total_new_shoots += u64::from(cont_shoots);
 
                     let pa_lat = s.pa + pa_step_eff;
-                    let v_lat = traits.vigor(pa_lat, mc);
-                    let l_lat = mc.lat_flush_ratio
-                        * traits.shoot_max_m
-                        * v_lat
-                        * cand.g_val
-                        * (l_new / cand.l_cap.max(mc.eps_div));
+                    let (m_exp, l_lat, t_start) =
+                        traits.lateral_burst(s.pa, l_new, cand.l_cap, cand.g_val, mc);
                     if pa_lat < 1.0 && l_lat >= mc.min_flush_m {
-                        let m_exp = traits.branch_readiness * (l_new / traits.shoot_max_m) * v_lat;
                         let m_fl = m_exp.floor();
                         let m = (m_fl as u32) + u32::from(cand.u_draw < (m_exp - m_fl));
                         let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_KEY, 999))
@@ -311,8 +306,8 @@ pub fn build_proposal(
                             * std::f64::consts::PI;
                         let ins_lat = traits.insertion_at(s.pa);
                         for j in 0..m {
-                            let t_attach = traits.acrotony_start
-                                + (1.0 - traits.acrotony_start)
+                            let t_attach = t_start
+                                + (1.0 - t_start)
                                     * (f64::from(j + 1) / f64::from(m + 1));
                             let attach_pos = add(base, scale(h_prime, t_attach * l_new));
                             let phi = phi0 + f64::from(j) * traits.phyllotaxis_rad;

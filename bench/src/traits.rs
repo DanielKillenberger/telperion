@@ -142,6 +142,8 @@ pub struct Traits {
     pub sympodial_abort: f64,
     pub phyllotaxis_rad: f64,
     pub acrotony_start: f64,
+    /// Radial whorl clustering strength (`0.0` = alternate spiral, `1.0` = full conifer whorl ring on low-PA leaders).
+    pub whorl_strength: f64,
     pub crown_clear_frac: f64,
     pub primary_radius_m: f64,
     pub bud_stock_per_m: f64,
@@ -325,6 +327,50 @@ impl Traits {
     pub fn twig_droop_at(&self, pa: f64) -> f64 {
         let p = pa.clamp(0.0, 1.0);
         (self.twig_droop_lo + (self.twig_droop_hi - self.twig_droop_lo) * p).max(0.0)
+    }
+
+    /// Continuous lateral burst `(m_exp, l_lat, t_attach_start)` for an apex flush.
+    /// Dormant (`whorl_strength <= 0`): exact alternate spiral branching.
+    /// Active (`whorl_strength > 0`): smoothly blends low-PA leaders (`pa < 0.35`) into radial
+    /// annual whorls of `round(2*pi / phyllotaxis_rad)` branches clustered at the flush apex,
+    /// strictly monotone non-decreasing in `l_new`.
+    #[inline]
+    pub fn lateral_burst(
+        &self,
+        pa: f64,
+        l_new: f64,
+        l_cap: f64,
+        g_val: f64,
+        mc: &ModelConstants,
+    ) -> (f64, f64, f64) {
+        let pa_lat = pa + self.pa_step_eff(mc);
+        if pa_lat >= 1.0 {
+            return (0.0, 0.0, self.acrotony_start);
+        }
+        let v_lat = self.vigor(pa_lat, mc);
+        let l_alt = mc.lat_flush_ratio
+            * self.shoot_max_m
+            * v_lat
+            * g_val
+            * (l_new / l_cap.max(mc.eps_div));
+        let m_alt = self.branch_readiness * (l_new / self.shoot_max_m) * v_lat;
+        if self.whorl_strength <= 0.0 {
+            return (m_alt, l_alt, self.acrotony_start);
+        }
+        let pa_band = self.pa_step_branch.max(0.10);
+        let u = (pa / pa_band).clamp(0.0, 1.0);
+        let w = self.whorl_strength.clamp(0.0, 1.0) * (1.0 - u * u * u);
+        if w <= 0.0 {
+            return (m_alt, l_alt, self.acrotony_start);
+        }
+        let ring_n = (std::f64::consts::TAU / self.phyllotaxis_rad.max(0.5))
+            .round()
+            .clamp(3.0, 6.0);
+        let l_lat = l_alt.max(w * (mc.min_flush_m * 1.15).min(0.85 * l_new));
+        let m_whorl = ring_n * (l_new / (0.38 * self.shoot_max_m)).clamp(0.0, 1.0);
+        let m_exp = m_alt + w * (m_whorl - m_alt).max(0.0);
+        let t_start = self.acrotony_start + w * (0.94 - self.acrotony_start);
+        (m_exp, l_lat, t_start)
     }
 
     /// Continuous lower-bole self-pruning multiplier on break-even cost for non-main-stem
