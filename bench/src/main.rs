@@ -15,6 +15,7 @@ mod pass2;
 mod presets;
 mod propose;
 mod rng;
+mod rosette;
 mod sag;
 mod sinks;
 mod solver;
@@ -331,6 +332,7 @@ fn main() {
                     ("norway-spruce", "spruce", spruce, (8.0, 14.0)),
                     ("silver-birch", "birch", Traits::birch(), (10.0, 20.0)),
                     ("european-beech", "beech", Traits::beech(), (9.0, 16.0)),
+                    ("date-palm", "palm", Traits::palm(), (10.0, 22.0)),
                 ] {
                     let trees: Vec<_> = [1001u64, 1007, 1012]
                         .into_iter()
@@ -356,6 +358,19 @@ fn main() {
             println!("\nPalm 12-seed peak RSS: {:.1} MiB", read_peak_rss_mib());
         }
         "walk" => walk::run_walk_report(&mc),
+        "stills-palm" => {
+            #[cfg(feature = "stills")]
+            {
+                let out_dir = args.get(1).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("stills-palm"));
+                let palm = Traits::palm();
+                let trees: Vec<_> = [1001u64, 1007, 1012].into_iter().map(|s| (40u32, s, grow(&palm, &mc, s, 40))).collect();
+                adapter::render_stills::render_species_stills(
+                    "date-palm", "palm", &trees, &palm, &out_dir, 960, 720, (10.0, 22.0),
+                ).expect("render palm stills failed");
+            }
+            #[cfg(not(feature = "stills"))]
+            { eprintln!("Rebuild with `--features stills`."); std::process::exit(1); }
+        }
         "realize-bench" => {
             #[cfg(feature = "stills")]
             adapter::render_stills::run_realize_bench(&mc).expect("realize-bench failed");

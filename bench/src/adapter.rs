@@ -25,6 +25,7 @@ pub mod render_stills {
     use crate::rng::V3;
     use crate::traits::{ModelConstants, Traits};
     use crate::foliage_pack::pack::{build_composite_spray, MAX_INSTANCES};
+    use crate::rosette::crown::apply_rosette_and_bases;
     use crate::twigs::realize::{append_carried_twigs_and_leaves, CurveOut, RealizeInput};
 
     #[inline]
@@ -193,16 +194,8 @@ pub mod render_stills {
             let mut run_max_r = 0.0015f64;
             for p in &smooth {
                 run_max_r = run_max_r.max(p.radius);
-                min_b = Vec3::new(
-                    min_b.x.min(p.centre.x - p.radius),
-                    min_b.y.min(p.centre.y - p.radius),
-                    min_b.z.min(p.centre.z - p.radius),
-                );
-                max_b = Vec3::new(
-                    max_b.x.max(p.centre.x + p.radius),
-                    max_b.y.max(p.centre.y + p.radius),
-                    max_b.z.max(p.centre.z + p.radius),
-                );
+                min_b = Vec3::new(min_b.x.min(p.centre.x - p.radius), min_b.y.min(p.centre.y - p.radius), min_b.z.min(p.centre.z - p.radius));
+                max_b = Vec3::new(max_b.x.max(p.centre.x + p.radius), max_b.y.max(p.centre.y + p.radius), max_b.z.max(p.centre.z + p.radius));
             }
             points.extend_from_slice(&smooth);
             let count = (points.len() as u32) - first;
@@ -276,17 +269,28 @@ pub mod render_stills {
             flare_radius: family.surface.flare_radius,
             flare_falloff: family.surface.flare_falloff,
         };
-        let mut tiny = family.clone();
-        tiny.age = 2.0;
-        let raw_elem = telperion_core::mesh::drawn(&tiny)
-            .map_err(|e| e.to_string())?
-            .foliage
-            .element;
+        let raw_elem = telperion_core::pipeline::executor::element(family.element)
+            .map_err(|e| e.to_string())?;
         let element = build_composite_spray(raw_elem, 240.0 / (MAX_INSTANCES as f64), traits);
         Ok((family, surface, element))
     }
 
-    /// Time full single-threaded CPU mesh realization over 12 seeds (`1001..=1012`) for all 4 species @40.
+    /// Full mesh build including optional continuous apical rosette fronds + persistent leaf bases.
+    pub fn build_full_tree_mesh(
+        tree: &BenchTree,
+        traits: &Traits,
+        family: &telperion_core::Family,
+        surface: &SurfaceCfg,
+        element: telperion_core::foliage::Element,
+        include_leaves: bool,
+    ) -> Result<(TreeMesh, f64), String> {
+        let t0 = Instant::now();
+        let (mut mesh, _) = build_tree_mesh(tree, traits, surface, element, include_leaves);
+        apply_rosette_and_bases(tree, traits, family, include_leaves, &mut mesh)?;
+        Ok((mesh, t0.elapsed().as_secs_f64() * 1e3))
+    }
+
+    /// Time full single-threaded CPU mesh realization over 12 seeds (`1001..=1012`) for all 5 species @40.
     pub fn run_realize_bench(mc: &ModelConstants) -> Result<(), String> {
         let seeds: [u64; 12] = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011, 1012];
         let specs = [
@@ -294,12 +298,13 @@ pub mod render_stills {
             ("norway-spruce", Traits::spruce()),
             ("silver-birch", Traits::birch()),
             ("european-beech", Traits::beech()),
+            ("date-palm", Traits::palm()),
         ];
         println!("=== 12-Seed Full CPU Realization Benchmark (Age 40, single-threaded) ===");
         println!("| Species | Grow med ms | Bare real ms | Leafed real ms | Total med ms | Med pts | Max inst |");
         println!("|---|--:|--:|--:|--:|--:|--:|");
         for (id, tr) in specs {
-            let (_, surface, element) = load_preset_surface_and_element(id, &tr)?;
+            let (family, surface, element) = load_preset_surface_and_element(id, &tr)?;
             let mut grow_v = Vec::with_capacity(12);
             let mut bare_v = Vec::with_capacity(12);
             let mut leaf_v = Vec::with_capacity(12);
@@ -310,23 +315,16 @@ pub mod render_stills {
                 let t_g = Instant::now();
                 let tree = grow(&tr, mc, seed, 40);
                 let g_ms = t_g.elapsed().as_secs_f64() * 1e3;
-                let (_, b_ms) = build_tree_mesh(&tree, &tr, &surface, element.clone(), false);
-                let (m_l, l_ms) = build_tree_mesh(&tree, &tr, &surface, element.clone(), true);
-                grow_v.push(g_ms);
-                bare_v.push(b_ms);
-                leaf_v.push(l_ms);
-                tot_v.push(g_ms + l_ms);
-                pts_v.push(m_l.curve.points.len() as f64);
+                let (_, b_ms) = build_full_tree_mesh(&tree, &tr, &family, &surface, element.clone(), false)?;
+                let (m_l, l_ms) = build_full_tree_mesh(&tree, &tr, &family, &surface, element.clone(), true)?;
+                grow_v.push(g_ms); bare_v.push(b_ms); leaf_v.push(l_ms);
+                tot_v.push(g_ms + l_ms); pts_v.push(m_l.curve.points.len() as f64);
                 max_inst = max_inst.max(m_l.foliage.instances.len());
             }
             println!(
                 "| {id:<16} | {:11.1} | {:12.1} | {:14.1} | {:12.1} | {:7.0} | {:8} |",
-                median(&mut grow_v),
-                median(&mut bare_v),
-                median(&mut leaf_v),
-                median(&mut tot_v),
-                median(&mut pts_v),
-                max_inst
+                median(&mut grow_v), median(&mut bare_v), median(&mut leaf_v),
+                median(&mut tot_v), median(&mut pts_v), max_inst
             );
         }
         Ok(())
@@ -368,7 +366,7 @@ pub mod render_stills {
 
             for (label, leaves) in [("bare", false), ("leafed", true)] {
                 let (mesh, real_ms) =
-                    build_tree_mesh(tree, traits, &surface, element.clone(), leaves);
+                    build_full_tree_mesh(tree, traits, &family, &surface, element.clone(), leaves)?;
                 renderer
                     .submit_at(&mesh, Level::Chosen)
                     .map_err(|e| e.to_string())?;

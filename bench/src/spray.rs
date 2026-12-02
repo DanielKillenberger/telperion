@@ -79,7 +79,7 @@ pub mod builder {
         }
     }
 
-    fn build_conifer_frond(base: &Element) -> Element {
+    fn build_conifer_frond(base: &Element, density: f64) -> Element {
         let src_indices: &[u32] = if let Some(lvl) = base.levels.first() {
             let s = lvl.indices.start as usize;
             let e = lvl.indices.end as usize;
@@ -91,17 +91,22 @@ pub mod builder {
         } else {
             &base.indices
         };
+        let d_c = density.clamp(0.0, 1.0);
+        let n_central = (4.0 + 12.0 * d_c).round() as usize;
+        let n_lat_br = (6.0 * d_c).round() as usize;
+        let n_lat_pairs = (4.0 + 14.0 * d_c).round() as usize;
         let n_base_v = base.positions.len();
         let has_coords = base.coords.len() == 2 * n_base_v;
-        let mut positions = Vec::with_capacity(n_base_v * 160);
-        let mut indices = Vec::with_capacity(src_indices.len() * 160);
-        let mut coords = Vec::with_capacity(if has_coords { 2 * n_base_v * 160 } else { 0 });
+        let est = 2 * n_central + 2 * n_lat_br * n_lat_pairs;
+        let mut positions = Vec::with_capacity(n_base_v * est);
+        let mut indices = Vec::with_capacity(src_indices.len() * est);
+        let mut coords = Vec::with_capacity(if has_coords { 2 * n_base_v * est } else { 0 });
         let up = Vec3::new(0.0, 0.0, 1.0);
 
-        // Central 28 cm shoot axis (16 herringbone needle pairs = 32 needles).
-        for i in 0..16 {
-            let f = (i as f64) / 15.0;
-            let y_pos = 0.01 + f * 0.27;
+        // Central shoot axis (4..=16 herringbone pairs).
+        for i in 0..n_central {
+            let f = (i as f64) / ((n_central - 1).max(1) as f64);
+            let y_pos = 0.01 + f * (0.12 + 0.15 * d_c);
             let sc = 1.05 - 0.30 * f;
             for &sgn in &[-1.0_f64, 1.0_f64] {
                 let lift = if (i % 2) == 0 { 0.24 } else { -0.06 };
@@ -119,7 +124,7 @@ pub mod builder {
                 );
             }
         }
-        // 6 alternating left/right lateral shoots (18 pairs each = 216 needles -> 248 total).
+        // Up to 6 alternating left/right lateral shoots (up to 18 pairs each -> 248 total at d=1).
         let branches = [
             (0.03, -1.0_f64, 0.16),
             (0.06, 1.0_f64, 0.15),
@@ -128,9 +133,9 @@ pub mod builder {
             (0.18, -1.0_f64, 0.10),
             (0.22, 1.0_f64, 0.08),
         ];
-        for (by, side, blen) in branches {
-            for j in 0..18 {
-                let fj = (j as f64) / 17.0;
+        for &(by, side, blen) in branches.iter().take(n_lat_br) {
+            for j in 0..n_lat_pairs {
+                let fj = (j as f64) / ((n_lat_pairs - 1).max(1) as f64);
                 let dist = 0.008 + fj * blen;
                 let orig = Vec3::new(side * dist * 0.72, by + dist * 0.69, 0.0);
                 let sc = 1.00 - 0.25 * fj;
@@ -167,14 +172,16 @@ pub mod builder {
 
     /// Build a real-scale composite spray from `base` given target per-instance optical area.
     pub fn build_composite_spray(base: Element, target_area: f64, traits: &Traits) -> Element {
-        if base.positions.is_empty() {
+        if base.positions.is_empty() || traits.rosette_leaf_cap > 0.0 {
             return base;
         }
         let base_area = element_optical_area(&base);
-        if base_area < 5e-4 {
-            return build_conifer_frond(&base);
+        let ratio = target_area / base_area;
+        if ratio > 7.5 {
+            let density = ((ratio.ln() - 7.5_f64.ln()) / (120.0_f64.ln() - 7.5_f64.ln())).clamp(0.0, 1.0);
+            return build_conifer_frond(&base, density);
         }
-        let k = (target_area / base_area).round().clamp(1.0, 5.0) as usize;
+        let k = ratio.round().clamp(1.0, 5.0) as usize;
         if k <= 1 {
             return base;
         }

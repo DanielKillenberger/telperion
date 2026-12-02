@@ -68,16 +68,8 @@ pub mod realize {
                 hy.z * ny.x - hy.x * ny.z,
                 hy.x * ny.y - hy.y * ny.x,
             );
-            *out.min_b = Vec3::new(
-                out.min_b.x.min(yp.x - rad),
-                out.min_b.y.min(yp.y - rad),
-                out.min_b.z.min(yp.z - rad),
-            );
-            *out.max_b = Vec3::new(
-                out.max_b.x.max(yp.x + rad),
-                out.max_b.y.max(yp.y + rad),
-                out.max_b.z.max(yp.z + rad),
-            );
+            *out.min_b = Vec3::new(out.min_b.x.min(yp.x - rad), out.min_b.y.min(yp.y - rad), out.min_b.z.min(yp.z - rad));
+            *out.max_b = Vec3::new(out.max_b.x.max(yp.x + rad), out.max_b.y.max(yp.y + rad), out.max_b.z.max(yp.z + rad));
             out.points.push(CurvePoint {
                 centre: yp,
                 radius: rad,
@@ -135,6 +127,9 @@ pub mod realize {
     }
 
     fn collect_active_bearers(input: &RealizeInput<'_>) -> (Vec<ActiveBearer>, f64) {
+        if input.traits.cauline_frac <= 0.0 {
+            return (Vec::new(), 0.0);
+        }
         let segs = &input.arena.segs;
         let n = segs.len();
         let mut has_child = vec![false; n];
@@ -143,6 +138,7 @@ pub mod realize {
                 has_child[s.parent as usize] = true;
             }
         }
+        let mc_def = crate::traits::ModelConstants::default();
         let mut tree_total_leaf = 0.0_f64;
         let mut active_leaf = 0.0_f64;
         let mut bearers: Vec<ActiveBearer> = Vec::with_capacity(n / 2 + 1);
@@ -153,12 +149,19 @@ pub mod realize {
                 continue;
             }
             let total_shoots: u32 = cohorts.iter().map(|c| c.shoot_count).sum();
-            let seg_leaf: f64 = cohorts.iter().map(|c| c.leaf_area).sum();
-            if total_shoots == 0 || seg_leaf <= 0.0 {
+            let r_par = (s.section / std::f64::consts::PI).sqrt();
+            let ros_sh = input.traits.rosette_share(
+                s.length,
+                2.0 * r_par,
+                s.terminal_alive() && s.order == 0,
+                &mc_def,
+            );
+            let seg_leaf: f64 =
+                cohorts.iter().map(|c| c.leaf_area).sum::<f64>() * (1.0 - ros_sh);
+            if total_shoots == 0 || seg_leaf <= 1e-6 {
                 continue;
             }
             tree_total_leaf += seg_leaf;
-            let r_par = (s.section / std::f64::consts::PI).sqrt();
             let is_end = !has_child[i];
             let l_seg = input.light.sample(s.midpoint_v3());
             if !is_end && r_par > 0.068 && l_seg < 0.22 {

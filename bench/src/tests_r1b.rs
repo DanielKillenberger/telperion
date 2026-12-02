@@ -129,4 +129,24 @@ mod tests_r1b {
             }
         }
     }
+
+    #[cfg(feature = "stills")]
+    #[test]
+    fn palm_realizes_rosette_and_diamond_leaf_bases_cleanly() {
+        use crate::adapter::render_stills::{build_full_tree_mesh, load_preset_surface_and_element};
+        let mc = ModelConstants::default();
+        let palm = Traits::palm();
+        let tree = grow(&palm, &mc, 1001, 40);
+        let (family, surface, element) =
+            load_preset_surface_and_element("date-palm", &palm).expect("load date-palm");
+        let (mesh, ms) = build_full_tree_mesh(&tree, &palm, &family, &surface, element, true)
+            .expect("build palm mesh");
+        assert!(!mesh.curve.sections.is_empty(), "palm must emit diamond leaf-base sections");
+        assert!(
+            mesh.foliage.instances.len() >= 3000,
+            "palm rosette must emit pinnate leaflets, got {}",
+            mesh.foliage.instances.len()
+        );
+        assert!(ms < 40.0, "palm single-threaded realization {ms:.1} ms exceeded guardrail");
+    }
 }
