@@ -41,6 +41,7 @@ pub struct TrialSeg {
     pub length: f64,
     pub leaf_area: f64,
     pub fine_vol: f64,
+    pub is_stem: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -214,7 +215,7 @@ pub fn solve_sections_with_scratch(
     let mut total_evaluated = 0usize;
 
     for i in (0..n_tot).rev() {
-        let (parent, base, tip, len, leaf_i, fvol_i, t_prev, s_kept, alive) = if i < n_base {
+        let (parent, base, tip, len, leaf_i, fvol_i, t_prev, s_kept, alive, is_stem) = if i < n_base {
             let s = &segs[i];
             (
                 if s.parent == u32::MAX {
@@ -230,6 +231,7 @@ pub fn solve_sections_with_scratch(
                 snapshot.t_prev[i],
                 snapshot.s_kept[i],
                 s.alive(),
+                s.order == 0,
             )
         } else {
             let e = &extras[i - n_base];
@@ -243,6 +245,7 @@ pub fn solve_sections_with_scratch(
                 0.0,
                 0.0,
                 true,
+                e.is_stem,
             )
         };
 
@@ -256,7 +259,8 @@ pub fn solve_sections_with_scratch(
         a_above[i] += leaf_i;
         let s_need = a_above[i] * inv_pipe;
         let d_t_pipe = (s_need - s_kept).max(0.0);
-        let t_pipe = t_prev + d_t_pipe;
+        let t_prim = if t_prev <= 0.0 && is_stem { traits.primary_section_floor() } else { 0.0 };
+        let t_pipe = (t_prev + d_t_pipe).max(t_prim);
 
         let mid_dx = 0.5 * (tip[0] - base[0]);
         let mid_dy = 0.5 * (tip[1] - base[1]);
@@ -280,7 +284,12 @@ pub fn solve_sections_with_scratch(
         if mech_bound {
             mech_bound_count += 1;
         }
-        let d_t = (t_new - t_prev).max(0.0);
+        let sec_g = traits.secondary_growth.clamp(0.0, 1.0);
+        let d_t = if t_prev <= 0.0 || sec_g >= 1.0 {
+            (t_new - t_prev).max(0.0)
+        } else {
+            sec_g * (t_new - t_prev).max(0.0)
+        };
         t_final[i] = t_prev + d_t;
         s_final[i] = s_kept + d_t;
         d_b_wood += d_t * len * rho_c;

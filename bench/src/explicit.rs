@@ -89,7 +89,35 @@ pub fn collect_light_deposits(
             FineMode::Carried => {
                 let a = arena.seg_leaf_area(i);
                 if a > 0.0 {
-                    deposits.push((s.midpoint_v3(), a));
+                    let diam_m = 2.0 * (s.section / std::f64::consts::PI).sqrt();
+                    let ros_share = traits.rosette_share(
+                        s.length,
+                        diam_m,
+                        s.terminal_alive() && s.order == 0,
+                        mc,
+                    );
+                    if ros_share <= 0.0 {
+                        deposits.push((s.midpoint_v3(), a));
+                    } else {
+                        let a_caul = a * (1.0 - ros_share);
+                        if a_caul > 0.0 {
+                            deposits.push((s.midpoint_v3(), a_caul));
+                        }
+                        let a_ros = a * ros_share;
+                        let r_ros = (a_ros / (std::f64::consts::PI * 3.0))
+                            .sqrt()
+                            .clamp(0.5, 3.6);
+                        let tip = s.tip_v3();
+                        const N_ROS: usize = 24;
+                        let da = a_ros / (N_ROS as f64);
+                        for k in 0..N_ROS {
+                            let f = (k as f64 + 0.5) / (N_ROS as f64);
+                            let r = r_ros * (0.45 + 0.55 * f.sqrt());
+                            let phi = (k as f64) * traits.phyllotaxis_rad;
+                            let dz = r_ros * (0.55 * (1.0 - f) - 0.15 * f);
+                            deposits.push(([tip[0] + r * phi.cos(), tip[1] + r * phi.sin(), tip[2] + dz], da));
+                        }
+                    }
                 }
             }
             FineMode::ExplicitFine | FineMode::ExplicitFineTip => {

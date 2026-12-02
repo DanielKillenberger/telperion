@@ -153,6 +153,12 @@ pub struct Traits {
     pub twig_radial_scale: f64,
     pub crown_clear_frac: f64,
     pub primary_radius_m: f64,
+    /// Cambial secondary thickening (`1.0` = woody dicot/conifer, `0.0` = columnar monocot palm).
+    pub secondary_growth: f64,
+    /// Cauline shoot share along wood (`1.0` = woody crown, `0.0` = apical rosette only).
+    pub cauline_frac: f64,
+    /// Apical rosette leaf-area capacity at a living stem apex (m^2; `0.0` dormant on woody species).
+    pub rosette_leaf_cap: f64,
     pub bud_stock_per_m: f64,
     pub bud_decay_rate: f64,
     pub fine_shoot_len_m: f64,
@@ -282,10 +288,63 @@ impl Traits {
         leaf_plus_fine + path_sap * self.path_unit_cost(n_sap)
     }
 
+    /// Monocot primary stem section floor (`0.0` dormant when `secondary_growth >= 1.0`).
+    #[inline]
+    pub fn primary_section_floor(&self) -> f64 {
+        let m = (1.0 - self.secondary_growth).clamp(0.0, 1.0);
+        if m <= 0.0 {
+            0.0
+        } else {
+            m * std::f64::consts::PI * self.primary_radius_m * self.primary_radius_m
+        }
+    }
+
     /// Unified stochastic bearer fine-twig capacity with smooth exponential bark attenuation.
     #[inline]
     pub fn bearer_n_cap(&self, seg_key: u64, length: f64, diam_m: f64, mc: &ModelConstants) -> u32 {
-        let x = mc.spray_pack * (length / self.fine_shoot_len_m) * (-diam_m / mc.d_bark_m).exp();
+        self.bearer_n_cap_with_rosette(seg_key, length, diam_m, false, mc)
+    }
+
+    /// Share of a segment's shoot capacity belonging to the apical rosette (`0.0` on woody species).
+    #[inline]
+    pub fn rosette_share(
+        &self,
+        length: f64,
+        diam_m: f64,
+        is_stem_apex: bool,
+        mc: &ModelConstants,
+    ) -> f64 {
+        if !is_stem_apex || self.rosette_leaf_cap <= 0.0 {
+            return 0.0;
+        }
+        let x_caul = self.cauline_frac.clamp(0.0, 1.0)
+            * mc.spray_pack
+            * (length / self.fine_shoot_len_m)
+            * (-diam_m / mc.d_bark_m).exp();
+        let x_ros = self.rosette_leaf_cap / self.fine_shoot_leaf_m2.max(mc.eps_div);
+        (x_ros / (x_caul + x_ros).max(mc.eps_div)).clamp(0.0, 1.0)
+    }
+
+    /// Unified stochastic fine-shoot capacity including continuous apical rosette capacity.
+    #[inline]
+    pub fn bearer_n_cap_with_rosette(
+        &self,
+        seg_key: u64,
+        length: f64,
+        diam_m: f64,
+        is_stem_apex: bool,
+        mc: &ModelConstants,
+    ) -> u32 {
+        let x_cauline = self.cauline_frac.clamp(0.0, 1.0)
+            * mc.spray_pack
+            * (length / self.fine_shoot_len_m)
+            * (-diam_m / mc.d_bark_m).exp();
+        let x_ros = if is_stem_apex && self.rosette_leaf_cap > 0.0 {
+            self.rosette_leaf_cap / self.fine_shoot_leaf_m2.max(mc.eps_div)
+        } else {
+            0.0
+        };
+        let x = x_cauline + x_ros;
         if x <= 0.0 {
             return 0;
         }

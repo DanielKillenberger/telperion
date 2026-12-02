@@ -21,10 +21,12 @@ mod solver;
 mod spray;
 mod tests;
 mod tests_r1a;
+mod tests_r1b;
 mod tests_v23;
 mod trait_curves;
 mod traits;
 mod twigs;
+mod walk;
 
 #[cfg(feature = "stills")]
 use std::path::PathBuf;
@@ -318,59 +320,26 @@ fn main() {
                     .get(1)
                     .map(PathBuf::from)
                     .unwrap_or_else(|| PathBuf::from("stills-out"));
-                let mut oak_trees = Vec::new();
-                for age in [40u32, 120, 200, 300] {
-                    for seed in [1001u64, 1007, 1012] {
-                        oak_trees.push((age, seed, grow(&oak, &mc, seed, age)));
-                    }
-                }
-                adapter::render_stills::render_species_stills(
-                    "oregon-white-oak",
-                    "oak",
-                    &oak_trees,
-                    &oak,
-                    &out_dir,
-                    960,
-                    720,
-                    (8.0, 14.0),
-                )
-                .expect("render oak stills failed");
-
-                let mut spruce_trees = Vec::new();
-                for seed in [1001u64, 1007, 1012] {
-                    spruce_trees.push((40u32, seed, grow(&spruce, &mc, seed, 40)));
-                }
-                adapter::render_stills::render_species_stills(
-                    "norway-spruce",
-                    "spruce",
-                    &spruce_trees,
-                    &spruce,
-                    &out_dir,
-                    960,
-                    720,
-                    (8.0, 14.0),
-                )
-                .expect("render spruce stills failed");
-
-                let birch = Traits::birch();
-                let birch_trees: Vec<_> = [1001u64, 1007, 1012]
+                let oak_trees: Vec<_> = [40u32, 120, 200, 300]
                     .into_iter()
-                    .map(|seed| (40u32, seed, grow(&birch, &mc, seed, 40)))
+                    .flat_map(|age| [1001u64, 1007, 1012].into_iter().map(move |s| (age, s, grow(&oak, &mc, s, age))))
                     .collect();
                 adapter::render_stills::render_species_stills(
-                    "silver-birch", "birch", &birch_trees, &birch, &out_dir, 960, 720, (10.0, 20.0),
-                )
-                .expect("render birch stills failed");
-
-                let beech = Traits::beech();
-                let beech_trees: Vec<_> = [1001u64, 1007, 1012]
-                    .into_iter()
-                    .map(|seed| (40u32, seed, grow(&beech, &mc, seed, 40)))
-                    .collect();
-                adapter::render_stills::render_species_stills(
-                    "european-beech", "beech", &beech_trees, &beech, &out_dir, 960, 720, (9.0, 16.0),
-                )
-                .expect("render beech stills failed");
+                    "oregon-white-oak", "oak", &oak_trees, &oak, &out_dir, 960, 720, (8.0, 14.0),
+                ).expect("render oak stills failed");
+                for (id, pfx, tr, frame) in [
+                    ("norway-spruce", "spruce", spruce, (8.0, 14.0)),
+                    ("silver-birch", "birch", Traits::birch(), (10.0, 20.0)),
+                    ("european-beech", "beech", Traits::beech(), (9.0, 16.0)),
+                ] {
+                    let trees: Vec<_> = [1001u64, 1007, 1012]
+                        .into_iter()
+                        .map(|s| (40u32, s, grow(&tr, &mc, s, 40)))
+                        .collect();
+                    adapter::render_stills::render_species_stills(
+                        id, pfx, &trees, &tr, &out_dir, 960, 720, frame,
+                    ).expect("render stills failed");
+                }
                 println!("Stills peak RSS: {:.1} MiB", read_peak_rss_mib());
             }
             #[cfg(not(feature = "stills"))]
@@ -379,6 +348,14 @@ fn main() {
                 std::process::exit(1);
             }
         }
+        "palm" => {
+            print_header();
+            for age in [20u32, 40] {
+                print_summary("palm-12seed", &run_suite(&Traits::palm(), &mc, &SEEDS_12, age));
+            }
+            println!("\nPalm 12-seed peak RSS: {:.1} MiB", read_peak_rss_mib());
+        }
+        "walk" => walk::run_walk_report(&mc),
         "realize-bench" => {
             #[cfg(feature = "stills")]
             adapter::render_stills::run_realize_bench(&mc).expect("realize-bench failed");
@@ -389,7 +366,7 @@ fn main() {
             }
         }
         other => {
-            eprintln!("Unknown command `{other}`. Use: trace | smoke | oak | spruce | birch | beech | perturb | control | realize-bench | stills <dir>");
+            eprintln!("Unknown command `{other}`. Use: trace | smoke | oak | spruce | birch | beech | palm | walk | perturb | control | realize-bench | stills <dir>");
             std::process::exit(1);
         }
     }

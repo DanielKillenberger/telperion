@@ -94,7 +94,10 @@ pub fn build_sink_candidates(
                 };
                 let do_relay = u_abort < p_relay;
                 let n_fork = if do_relay { 2.0 } else { 1.0 };
-                let n_b = mc.init_fill_frac * mc.spray_pack * (l_cap / traits.fine_shoot_len_m);
+                let n_b = traits.cauline_frac.clamp(0.0, 1.0)
+                    * mc.init_fill_frac
+                    * mc.spray_pack
+                    * (l_cap / traits.fine_shoot_len_m);
 
                 let pa_lat = s.pa + pa_step_eff;
                 let (m_lat_cap, l_lat_full, _) =
@@ -102,15 +105,24 @@ pub fn build_sink_candidates(
                 let (m_full, n_bl) = if !do_relay && pa_lat < 1.0 && l_lat_full >= mc.min_flush_m {
                     (
                         m_lat_cap,
-                        mc.init_fill_frac * mc.spray_pack * (l_lat_full / traits.fine_shoot_len_m),
+                        traits.cauline_frac.clamp(0.0, 1.0)
+                            * mc.init_fill_frac
+                            * mc.spray_pack
+                            * (l_lat_full / traits.fine_shoot_len_m),
                     )
                 } else {
                     (0.0, 0.0)
                 };
                 let a_est = (n_fork * n_b + m_full * n_bl) * a_f;
                 let l_est = n_fork * l_cap + m_full * l_lat_full;
+                let prim_wood_c = if s.order == 0 && !do_relay {
+                    traits.primary_section_floor() * l_cap * traits.c_wood_cr()
+                } else {
+                    0.0
+                };
                 let c_est = (n_fork * n_b + m_full * n_bl) * c_shoot
-                    + a_est * (path_sap_tip[i] + l_est * inv_pipe) * c_path_unit;
+                    + a_est * (path_sap_tip[i] + l_est * inv_pipe) * c_path_unit
+                    + prim_wood_c;
                 let w = e_k.powf(mc.gamma) * c_est * v_self;
                 if w > 0.0 {
                     cands.push(SinkCandidate {

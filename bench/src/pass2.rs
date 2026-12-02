@@ -183,8 +183,14 @@ pub fn run_pass2b_turnover_mode(
             continue;
         }
         let diam_m = 2.0 * (snapshot.t_prev[i] / std::f64::consts::PI).sqrt();
-        n_cap_by_seg[i] =
-            traits.bearer_n_cap(arena.segs[i].key, arena.segs[i].length, diam_m, mc);
+        let is_stem_apex = arena.segs[i].terminal_alive() && arena.segs[i].order == 0;
+        n_cap_by_seg[i] = traits.bearer_n_cap_with_rosette(
+            arena.segs[i].key,
+            arena.segs[i].length,
+            diam_m,
+            is_stem_apex,
+            mc,
+        );
         arena.segs[i].dormant_buds *= (1.0 - traits.bud_decay_rate).max(0.0);
 
         if arena.segs[i].terminal_alive() {
@@ -204,16 +210,31 @@ pub fn run_pass2b_turnover_mode(
         let mut shed_a = 0.0f64;
         for &c in arena.seg_cohorts(i) {
             let age_c = f64::from(year.saturating_sub(u32::from(c.birth_year)));
+            let old_surv = (c.leaf_area / c.orig_leaf_area.max(1e-12)).clamp(0.0, 1.0);
             let surv = (traits.leaf_years - age_c).clamp(0.0, 1.0);
             let new_a = c.orig_leaf_area * surv;
             let da = (c.leaf_area - new_a).max(0.0);
-            shed_a += da;
-            l_litter += da * traits.lma_c * (1.0 + traits.fine_root_ratio);
-            if surv <= 0.0 {
-                l_litter += c.wood_vol * rho_c * (1.0 + traits.coarse_root_ratio);
+            let new_wv = if surv <= 0.0 || old_surv <= 0.0 {
+                0.0
+            } else if (surv - old_surv).abs() <= 1e-12 {
+                c.wood_vol
             } else {
+                c.wood_vol * (surv / old_surv)
+            };
+            let dwv = (c.wood_vol - new_wv).max(0.0);
+            shed_a += da;
+            l_litter += da * traits.lma_c * (1.0 + traits.fine_root_ratio)
+                + dwv * rho_c * (1.0 + traits.coarse_root_ratio);
+            if surv > 0.0 {
+                let eff_shoots = if (surv - 1.0).abs() <= 1e-12 {
+                    c.shoot_count
+                } else {
+                    round_half_up_u32(new_a / a_f)
+                };
                 kept.push(Cohort {
+                    shoot_count: eff_shoots,
                     leaf_area: new_a,
+                    wood_vol: new_wv,
                     ..c
                 });
             }

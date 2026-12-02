@@ -187,6 +187,7 @@ pub fn build_proposal(
                     length: l_epi,
                     leaf_area: f64::from(init_shoots) * a_f,
                     fine_vol: f64::from(init_shoots) * v_f,
+                    is_stem: false,
                 });
                 meta_segs.push(CommittedNewSeg {
                     parent: cand.seg_idx,
@@ -248,6 +249,7 @@ pub fn build_proposal(
                             length: l_new,
                             leaf_area: f64::from(init_shoots) * a_f,
                             fine_vol: f64::from(init_shoots) * v_f,
+                            is_stem: ord_f == 0,
                         });
                         meta_segs.push(CommittedNewSeg {
                             parent: cand.seg_idx,
@@ -279,6 +281,7 @@ pub fn build_proposal(
                         length: l_new,
                         leaf_area: f64::from(cont_shoots) * a_f,
                         fine_vol: f64::from(cont_shoots) * v_f,
+                        is_stem: s.order == 0,
                     });
                     meta_segs.push(CommittedNewSeg {
                         parent: cand.seg_idx,
@@ -339,6 +342,7 @@ pub fn build_proposal(
                                 length: l_lat,
                                 leaf_area: f64::from(lat_shoots) * a_f,
                                 fine_vol: f64::from(lat_shoots) * v_f,
+                                is_stem: false,
                             });
                             meta_segs.push(CommittedNewSeg {
                                 parent: cont_idx,

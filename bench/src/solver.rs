@@ -253,9 +253,46 @@ pub fn apply_commit(
         merge_year_cohort(&mut per_seg_cohorts[idx], year, n_add, a_f, v_f);
     }
 
+    let mc_def = ModelConstants::default();
     for (k, m) in outcome.proposal.meta_segs.into_iter().enumerate() {
         let g_idx = n_base + k;
         let mut init_list = Vec::new();
+        if traits.rosette_leaf_cap > 0.0 && m.order == 0 && !m.is_epicormic && m.parent < n_base {
+            let par = &arena.segs[m.parent];
+            let diam_m = 2.0 * (par.section / std::f64::consts::PI).sqrt();
+            let ros_move = traits.rosette_share(par.length, diam_m, true, &mc_def);
+            let mut stay = Vec::new();
+            for c in per_seg_cohorts[m.parent].drain(..) {
+                let n_mv = crate::traits::round_half_up_u32(ros_move * f64::from(c.shoot_count))
+                    .min(c.shoot_count);
+                let n_st = c.shoot_count - n_mv;
+                if n_mv == c.shoot_count {
+                    init_list.push(c);
+                } else if n_mv == 0 {
+                    stay.push(c);
+                } else {
+                    let frac = f64::from(n_mv) / f64::from(c.shoot_count);
+                    let mv_oa = c.orig_leaf_area * frac;
+                    let mv_la = c.leaf_area * frac;
+                    let mv_wv = c.wood_vol * frac;
+                    init_list.push(Cohort {
+                        birth_year: c.birth_year,
+                        shoot_count: n_mv,
+                        orig_leaf_area: mv_oa,
+                        leaf_area: mv_la,
+                        wood_vol: mv_wv,
+                    });
+                    stay.push(Cohort {
+                        birth_year: c.birth_year,
+                        shoot_count: n_st,
+                        orig_leaf_area: c.orig_leaf_area - mv_oa,
+                        leaf_area: c.leaf_area - mv_la,
+                        wood_vol: c.wood_vol - mv_wv,
+                    });
+                }
+            }
+            per_seg_cohorts[m.parent] = stay;
+        }
         merge_year_cohort(&mut init_list, year, m.init_shoots, a_f, v_f);
         per_seg_cohorts.push(init_list);
         arena.segs.push(Segment {
