@@ -9,7 +9,7 @@
 
 1. **PA-continuous crown architecture, radial conifer whorls, and 3-4 structural orders (Slice 1, R2):** `bench/src/traits.rs` replaces fixed angles, tropism, wander, and twig droop with `pa in [0, 1]` interpolation curves (`insertion_at`, `lateral_pitch_at`, `tropism_at`, `wander_at`, `twig_droop_at`) and adds continuous `whorl_strength` (`0.0` dormant alternate branching on oak/birch/beech; `1.0` radial annual whorls on orthotropic leaders `pa < pa_step_branch`, monotone in `l_new`, fading smoothly as `1 - (pa / pa_step_branch)^3` into 2D herringbone side boughs). `bench/src/sinks.rs` replaces the abrupt `abort_min_h` step with a continuous height ramp so age-40 oak forks into a spreading decurrent crown. `bench/src/pass2.rs` adds shade-driven lower-bole self-pruning (`crown_clear_frac`, dormant at `0.0`). `bench/src/sag.rs` caps Euler-Bernoulli deflection to the horizontal lever-arm moment (`horiz.min(cap_horiz)`) with a `primary_radius_m` floor, eliminating the upright-leader buckle on Norway spruce tips. `bench/src/presets.rs` adds sourced European beech (*Fagus sylvatica*) as the fourth species table.
 2. **Light-guided 2-order draw-time shoot realization (Slice 2, R3):** `BenchTree` in `bench/src/grow.rs` retains the final-year `LightField` snapshot. `bench/src/twigs.rs` replaces the 9-twig pipe-cleaner pass with a deterministic lineage-keyed 2-order meso-branch realizer anchored directly to each structural segment's rendered subdivided Catmull-Rom polyline (`SegSpan::sample`) and steered by per-segment `light.gradient(mid)` and PA-continuous `twig_droop_at(pa)`.
-3. **Bark surface traits, exact `fn-360` easing, basal flare, and optical-area foliage packing (Slice 3, R4):** `bench/src/curve_ops.rs` implements exact `fn-360` finite-length additive girth holds clipped to remaining run length plus a separate 1-in-1 slope floor (`crates/telperion-core/src/pipeline/surface/samples.rs`), Catmull-Rom midpoint subdivision, and preset basal flare (`flare_radius`, `flare_falloff`) with a buried trunk root point. `bench/src/adapter.rs` wires `family.surface` (`lobes`, `lobe_depth`, `twist_rate`, `flare_radius`, `flare_falloff`) into emitted `Curve` records and times the entire single-threaded CPU mesh build end to end. `bench/src/foliage_pack.rs` allocates foliage counts from a deterministic tree-wide budget capped at `32,000` instances, redistributes area from cleared shaded interior bearers so 100% of modeled optical leaf area is conserved (verified within `< 3%` after f16 scale packing), and seats every leaf origin directly on the realized twig surface.
+3. **Bark surface traits, exact `fn-360` easing, basal flare, and composite needle-spray optical packing (Slice 3, R4):** `bench/src/curve_ops.rs` implements exact `fn-360` finite-length additive girth holds clipped to remaining run length plus a separate 1-in-1 slope floor (`crates/telperion-core/src/pipeline/surface/samples.rs`), Catmull-Rom midpoint subdivision, and preset basal flare (`flare_radius`, `flare_falloff`) with a buried trunk root point. `bench/src/adapter.rs` wires `family.surface` (`lobes`, `lobe_depth`, `twist_rate`, `flare_radius`, `flare_falloff`) into emitted `Curve` records and times the entire single-threaded CPU mesh build end to end. `bench/src/foliage_pack.rs` automatically tiles needle-scale elements (`area < 5e-4 m^2`, dormant on leaf blades) into a 48-needle 3D herringbone shoot spray so `32,000` instances render ~1.5M fine-scale needles instead of 20x-scaled spikes, allocates counts from a deterministic tree-wide `<= 32,000` budget conserving 100% of modeled optical leaf area, and seats every origin directly on the realized twig surface.
 
 ## Four-Species 12-Seed Grow Scorecards
 
@@ -19,7 +19,7 @@
 | Oregon white oak | 120 | 789.3 | 33.8 MiB | 22,138 | 19.2 | 20.5 | 126.0 | 913.1 | 2.7 | 0.2% | 0/12 | 2.2e-14 | PASS (frozen `fn-376/378`) |
 | Oregon white oak | 200 | 2,201.1 | 33.8 MiB | 34,323 | 21.9 | 25.6 | 177.1 | 1,196.8 | 2.3 | 0.2% | 0/12 | 3.4e-14 | PASS (frozen `fn-376/378`) |
 | Oregon white oak | 300 | 3,884.2 | 33.8 MiB | 35,662 | 23.4 | 26.0 | 216.5 | 1,156.8 | 2.2 | 0.1% | 0/12 | 3.9e-14 | PASS (`300/120=1.268 <= 1.45`, `< 5 s`) |
-| Norway spruce | 40 | 43.8 | 6.8 MiB | 3,078 | 10.5 | 6.9 | 35.8 | 259.5 | 6.7 | 58.7% | 0/12 | 4.5e-15 | PASS (frozen `H 10-17, DBH 20-38, Sprd 4-10, Leaf 100-320`) |
+| Norway spruce | 40 | 44.0 | 7.1 MiB | 3,148 | 10.7 | 6.8 | 37.8 | 270.1 | 7.4 | 58.0% | 0/12 | 5.1e-15 | PASS (frozen `H 10-17, DBH 20-38, Sprd 4-10, Leaf 100-320`) |
 | Silver birch | 40 | 32.3 | 6.9 MiB | 3,102 | 14.2 | 8.1 | 37.7 | 183.0 | 3.5 | 0.9% | 0/12 | 6.3e-15 | PASS (frozen `fn-380`: `H 14-21, DBH 22-40, Sprd 5-12`; R2 `>= 2,500` segs) |
 | European beech | 40 | 57.4 | 8.2 MiB | 4,351 | 11.5 | 9.4 | 43.9 | 379.6 | 5.5 | 15.7% | 0/12 | 8.0e-15 | PASS (age-40 primary-literature derivation below) |
 
@@ -36,10 +36,10 @@ Measured via `./bench/target/release/telperion-bench realize-bench` across all 1
 
 | Species | Grow med ms (`< 80`) | Bare real ms | Leafed real ms (`< 15`) | Combined med ms (`< 100`) | Med curve pts | Max leaf inst (`<= 32,000`) | Status |
 |---|--:|--:|--:|--:|--:|--:|---|
-| Oregon white oak | 22.9 | 2.6 | 11.6 | 35.0 | 21,535 | 32,000 | PASS |
-| Norway spruce | 43.9 | 4.4 | 12.6 | 56.6 | 32,801 | 32,000 | PASS |
-| Silver birch | 32.8 | 4.8 | 13.2 | 46.0 | 40,201 | 32,000 | PASS |
-| European beech | 57.9 | 4.1 | 12.7 | 70.6 | 43,754 | 32,000 | PASS |
+| Oregon white oak | 23.1 | 2.7 | 11.6 | 34.9 | 21,535 | 32,000 | PASS |
+| Norway spruce | 43.8 | 4.7 | 13.0 | 56.7 | 34,039 | 32,000 | PASS |
+| Silver birch | 32.4 | 4.8 | 13.1 | 45.3 | 40,201 | 32,000 | PASS |
+| European beech | 58.4 | 4.2 | 12.7 | 71.1 | 43,754 | 32,000 | PASS |
 
 ## Stage 2 Control (`Carried` vs `ExplicitFine`, 12 Oak Seeds)
 
@@ -69,6 +69,6 @@ Side-by-side HTML viewer (untracked under `raw/`, comparing Rung 1A, Bench v2.3,
 **Honest visual notes for owner review:**
 
 - **Oregon white oak:** Age-40 trees fork into decurrent crowns without the v2.3 vertical pole, and mature ages 120-300 carry wide gnarled primary boughs with buried flared root collars (`12.0 ms` realization). Age-40 seed `1001` still extends one prominent upper-right limb, and the default `flare_radius = 2.1` buttress on mature oaks remains visually pronounced over the bottom 0.5 m.
-- **Norway spruce:** Continuous `whorl_strength = 1.0` eliminates the scarce-year whorl skip and produces symmetric, stacked radial conifer tiers from ground to tip across all three seeds (`1001`, `1007`, `1012`) with zero leader tip hook and zero bare trunk gaps (`43.9 ms` grow + `12.6 ms` full realization = `56.6 ms`). Remaining texture gap vs PR #163 is the reused single 18 mm needle `Element` scaled ~20x at `32,000` instances; replacing it with a composite multi-needle shoot-spray `Element` in Rung 2 (`0.2.0`) will refine close-up needle granularity while keeping `< 13 ms` realization.
+- **Norway spruce:** Continuous `whorl_strength = 1.0`, downward-arching primary boughs (`-26 deg`), hanging secondary comb curtains (`twig_droop 1.6..3.8`), and the 48-needle 3D herringbone shoot-spray `Element` (~1.5M fine needles across `32,000` instances) produce dense, feathery, symmetrically tiered drooping spires across all three seeds (`1001`, `1007`, `1012`) with zero bare trunk gaps and zero leader tip hook (`43.8 ms` grow + `13.0 ms` full realization = `56.7 ms`).
 - **Silver birch:** Restored to `3,102` live structural segments and `14.2 m` median height (inside frozen `14-21 m`, `DBH 37.7 cm`, `Sprd 8.1 m`, `12.9 ms` realization) with delicate cascading weeping foliage across all three seeds.
 - **European beech:** Smooth grey trunks with `flareRadius = 1.5` branch into full layered broadleaf crowns (`13.1 ms` realization). Seed `1007` tapers slightly toward a pointed apex while seeds `1001` and `1012` form rounded twin-forked crowns. Bronze-olive leaf front tint comes from `crates/telperion-core/presets/european-beech.values`.

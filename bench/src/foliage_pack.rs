@@ -47,6 +47,101 @@ pub mod pack {
         (tri_area / round_div).max(1e-6)
     }
 
+    /// When a preset supplies a sub-millimetre single-needle mesh (`area < 5e-4 m^2`),
+    /// tile it once into a 48-needle 3D herringbone shoot spray so `<= 32,000` instances
+    /// represent ~1.5M fine-scale needles instead of 20x-scaled giant spikes. Dormant on blades.
+    pub fn maybe_build_needle_spray(base: Element) -> Element {
+        if element_optical_area(&base) >= 5e-4 || base.positions.is_empty() {
+            return base;
+        }
+        let n_base_v = base.positions.len();
+        let has_coords = base.coords.len() == 2 * n_base_v;
+        let mut positions = Vec::with_capacity(n_base_v * 48);
+        let mut indices = Vec::with_capacity(base.indices.len() * 48);
+        let mut coords = Vec::with_capacity(if has_coords { 2 * n_base_v * 48 } else { 0 });
+
+        let mut push_needle = |origin: Vec3, dir: Vec3, sc: f64| {
+            let dl = (dir.x * dir.x + dir.y * dir.y + dir.z * dir.z).sqrt().max(1e-9);
+            let y = Vec3::new(dir.x / dl, dir.y / dl, dir.z / dl);
+            let up = if y.z.abs() < 0.9 { Vec3::new(0.0, 0.0, 1.0) } else { Vec3::new(1.0, 0.0, 0.0) };
+            let rx = y.y * up.z - y.z * up.y;
+            let ry = y.z * up.x - y.x * up.z;
+            let rz = y.x * up.y - y.y * up.x;
+            let rl = (rx * rx + ry * ry + rz * rz).sqrt().max(1e-9);
+            let x = Vec3::new(rx / rl, ry / rl, rz / rl);
+            let z = Vec3::new(
+                x.y * y.z - x.z * y.y,
+                x.z * y.x - x.x * y.z,
+                x.x * y.y - x.y * y.x,
+            );
+            let v_off = positions.len() as u32;
+            for p in &base.positions {
+                let px = p.x * sc;
+                let py = p.y * sc;
+                let pz = p.z * sc;
+                positions.push(Vec3::new(
+                    origin.x + x.x * px + y.x * py + z.x * pz,
+                    origin.y + x.y * px + y.y * py + z.y * pz,
+                    origin.z + x.z * px + y.z * py + z.z * pz,
+                ));
+            }
+            if has_coords {
+                coords.extend_from_slice(&base.coords);
+            }
+            for &idx in &base.indices {
+                indices.push(v_off + idx);
+            }
+        };
+
+        // Main 16 cm shoot (14 herringbone needle pairs = 28 needles).
+        for i in 0..14 {
+            let f = (i as f64) / 13.0;
+            let y_pos = 0.008 + f * 0.145;
+            let taper = 1.05 - 0.35 * f;
+            for &sgn in &[-1.0_f64, 1.0_f64] {
+                let lift = if (i % 2) == 0 { 0.32 } else { -0.18 };
+                push_needle(
+                    Vec3::new(0.0, y_pos, 0.0),
+                    Vec3::new(sgn * 0.62, 0.72, lift),
+                    taper,
+                );
+            }
+        }
+        // Two symmetric lateral sub-shoots (5 pairs each = 20 needles) for feathered spray width.
+        for &side in &[-1.0_f64, 1.0_f64] {
+            let base_y = 0.055;
+            for j in 0..5 {
+                let fj = (j as f64) / 4.0;
+                let dist = 0.012 + fj * 0.068;
+                let orig = Vec3::new(side * dist * 0.65, base_y + dist * 0.76, 0.0);
+                let taper = 0.90 - 0.30 * fj;
+                for &ns in &[-1.0_f64, 1.0_f64] {
+                    push_needle(
+                        orig,
+                        Vec3::new(side * 0.45 + ns * 0.45, 0.72, 0.22 * ns),
+                        taper,
+                    );
+                }
+            }
+        }
+
+        let level_indices = indices.clone();
+        let levels = vec![telperion_core::foliage::Level {
+            indices: 0..indices.len() as u32,
+            deviation: 0.0,
+        }];
+        Element {
+            section_roundness: base.section_roundness,
+            positions,
+            indices,
+            coords,
+            anatomy: None,
+            level_indices,
+            levels,
+            stalk: 0.0,
+        }
+    }
+
     /// Deterministically distribute `<= MAX_INSTANCES` foliage instances across active bearers.
     pub fn allocate_tree_instances(bearers: &mut [ActiveBearer], total_leaf: f64, elem_area: f64) {
         if bearers.is_empty() || total_leaf <= 0.0 {

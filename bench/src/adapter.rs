@@ -24,6 +24,7 @@ pub mod render_stills {
     use crate::metrics::median;
     use crate::rng::V3;
     use crate::traits::{ModelConstants, Traits};
+    use crate::foliage_pack::pack::maybe_build_needle_spray;
     use crate::twigs::realize::{append_carried_twigs_and_leaves, CurveOut, RealizeInput};
 
     #[inline]
@@ -274,10 +275,12 @@ pub mod render_stills {
         };
         let mut tiny = family.clone();
         tiny.age = 2.0;
-        let element = telperion_core::mesh::drawn(&tiny)
-            .map_err(|e| e.to_string())?
-            .foliage
-            .element;
+        let element = maybe_build_needle_spray(
+            telperion_core::mesh::drawn(&tiny)
+                .map_err(|e| e.to_string())?
+                .foliage
+                .element,
+        );
         Ok((family, surface, element))
     }
 
