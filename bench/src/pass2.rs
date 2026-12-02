@@ -183,7 +183,7 @@ pub fn run_pass2b_turnover_mode(
             continue;
         }
         let diam_m = 2.0 * (snapshot.t_prev[i] / std::f64::consts::PI).sqrt();
-        let is_stem_apex = arena.segs[i].terminal_alive() && arena.segs[i].order == 0;
+        let is_stem_apex = arena.segs[i].terminal_alive() && summer.is_main[i];
         n_cap_by_seg[i] = traits.bearer_n_cap_with_rosette(
             arena.segs[i].key,
             arena.segs[i].length,

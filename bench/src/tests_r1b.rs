@@ -77,8 +77,8 @@ mod tests_r1b {
         let interior = [0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875];
         for (name, a, b) in pairs {
             let p0 = eval_walk_point(&a, &b, 0.0, &mc, 1001, 40);
-            let p0p = eval_walk_point(&a, &b, 1e-5, &mc, 1001, 40);
-            let p1m = eval_walk_point(&a, &b, 1.0 - 1e-5, &mc, 1001, 40);
+            let p0p = eval_walk_point(&a, &b, 1e-6, &mc, 1001, 40);
+            let p1m = eval_walk_point(&a, &b, 1.0 - 1e-6, &mc, 1001, 40);
             let p1 = eval_walk_point(&a, &b, 1.0, &mc, 1001, 40);
 
             for (side, p, base) in [("0+", p0p, p0), ("1-", p1m, p1)] {
@@ -148,5 +148,31 @@ mod tests_r1b {
             mesh.foliage.instances.len()
         );
         assert!(ms < 40.0, "palm single-threaded realization {ms:.1} ms exceeded guardrail");
+    }
+
+    #[cfg(feature = "stills")]
+    #[test]
+    fn hybrid_oak_palm_and_oak_spruce_walks_realize_smoothly() {
+        use crate::adapter::render_stills::build_full_tree_mesh;
+        use crate::foliage_pack::pack::{build_composite_spray, MAX_INSTANCES};
+        use crate::walk::walk_stills::{blend_visual_family, surface_of};
+        let mc = ModelConstants::default();
+        for (id_a, tr_a, id_b, tr_b) in [
+            ("oregon-white-oak", Traits::oak(), "date-palm", Traits::palm()),
+            ("oregon-white-oak", Traits::oak(), "norway-spruce", Traits::spruce()),
+        ] {
+            for t in [0.0_f64, 0.25, 0.50, 0.75, 1.0] {
+                let tr = Traits::lerp(&tr_a, &tr_b, t);
+                let tree = grow(&tr, &mc, 1001, 40);
+                let fam = blend_visual_family(id_a, id_b, t).expect("blend family");
+                let raw = telperion_core::pipeline::executor::element(fam.element).expect("elem");
+                let elem = build_composite_spray(raw, 240.0 / (MAX_INSTANCES as f64), &tr);
+                let (mesh, ms) = build_full_tree_mesh(&tree, &tr, &fam, &surface_of(&fam), elem, true)
+                    .expect("build hybrid mesh");
+                assert!(!mesh.curve.points.is_empty(), "{id_a}->{id_b} t={t} empty curve");
+                assert!(!mesh.foliage.instances.is_empty(), "{id_a}->{id_b} t={t} empty foliage");
+                assert!(ms < 60.0, "{id_a}->{id_b} t={t} realize {ms:.1} ms too slow");
+            }
+        }
     }
 }

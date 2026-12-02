@@ -79,6 +79,11 @@ pub fn collect_light_deposits(
     deposits: &mut Vec<(V3, f64)>,
 ) -> f64 {
     deposits.clear();
+    let is_main = if traits.rosette_leaf_cap > 0.0 {
+        crate::arena::mark_main_stem(&arena.segs)
+    } else {
+        Vec::new()
+    };
     let mut h_tree = 0.0f64;
     for (i, s) in arena.segs.iter().enumerate() {
         if !s.alive() {
@@ -90,12 +95,19 @@ pub fn collect_light_deposits(
                 let a = arena.seg_leaf_area(i);
                 if a > 0.0 {
                     let diam_m = 2.0 * (s.section / std::f64::consts::PI).sqrt();
-                    let ros_share = traits.rosette_share(
-                        s.length,
-                        diam_m,
-                        s.terminal_alive() && s.order == 0,
-                        mc,
-                    );
+                    let is_stem_apex = s.terminal_alive() && !is_main.is_empty() && is_main[i];
+                    let mut ros_share = traits.rosette_share(s.length, diam_m, is_stem_apex, mc);
+                    if traits.rosette_leaf_cap > 0.0 && ros_share <= 0.0 {
+                        let caul_cap_a = traits.cauline_frac.clamp(0.0, 1.0)
+                            * mc.spray_pack
+                            * (s.length / traits.fine_shoot_len_m)
+                            * (-diam_m / mc.d_bark_m).exp()
+                            * traits.fine_shoot_leaf_m2;
+                        let a_ex = (a - caul_cap_a).clamp(0.0, traits.rosette_leaf_cap);
+                        if a_ex > 0.0 {
+                            ros_share = (a_ex / a).clamp(0.0, 1.0);
+                        }
+                    }
                     if ros_share <= 0.0 {
                         deposits.push((s.midpoint_v3(), a));
                     } else {
@@ -104,9 +116,7 @@ pub fn collect_light_deposits(
                             deposits.push((s.midpoint_v3(), a_caul));
                         }
                         let a_ros = a * ros_share;
-                        let r_ros = (a_ros / (std::f64::consts::PI * 3.0))
-                            .sqrt()
-                            .clamp(0.5, 3.6);
+                        let r_ros = (a_ros / (std::f64::consts::PI * 3.0)).sqrt().min(3.6);
                         let tip = s.tip_v3();
                         const N_ROS: usize = 24;
                         let da = a_ros / (N_ROS as f64);

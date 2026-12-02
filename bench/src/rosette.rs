@@ -13,6 +13,7 @@ pub mod crown {
     use telperion_core::tree::{Node, NodeKind, Tree, Year};
     use telperion_core::Family;
 
+    use crate::arena::mark_main_stem;
     use crate::grow::BenchTree;
     use crate::rng::V3;
     use crate::traits::Traits;
@@ -22,10 +23,11 @@ pub mod crown {
         Vec3::new(p[0], p[2], -p[1])
     }
 
-    /// Convert the living order-0 main stem of `BenchTree` into a `telperion_core::tree::Tree`.
+    /// Convert the living main stem (`mark_main_stem`) of `BenchTree` into a `telperion_core::tree::Tree`.
     pub fn stem_to_core_tree(tree: &BenchTree, traits: &Traits) -> Tree {
         let segs = &tree.arena.segs;
         let pose = &tree.sagged;
+        let is_main = mark_main_stem(segs);
         let mut nodes: Vec<Node> = Vec::new();
         let mut keys: Vec<u32> = Vec::new();
         let mut seg_to_node = vec![u32::MAX; segs.len()];
@@ -50,7 +52,7 @@ pub mod crown {
         }
 
         for (i, s) in segs.iter().enumerate() {
-            if !s.alive() || s.order != 0 {
+            if !s.alive() || !is_main[i] {
                 continue;
             }
             let mut par_node = if s.parent == u32::MAX {
@@ -128,6 +130,7 @@ pub mod crown {
 
         let mut ros_fam = family.clone();
         ros_fam.canopy.cauline = 0.0;
+        ros_fam.shell_depth = 1.0;
         let exp = executor::expand(stem_tree, &ros_fam).map_err(|e| e.to_string())?;
         let mut ros_mesh = exp.mesh().map_err(|e| e.to_string())?;
         ros_mesh.wood = None;

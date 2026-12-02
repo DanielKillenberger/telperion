@@ -371,6 +371,15 @@ fn main() {
             #[cfg(not(feature = "stills"))]
             { eprintln!("Rebuild with `--features stills`."); std::process::exit(1); }
         }
+        "walk-stills" => {
+            #[cfg(feature = "stills")]
+            {
+                let out_dir = args.get(1).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("walk-stills"));
+                walk::walk_stills::render_walk_strips(&mc, &out_dir).expect("walk-stills failed");
+            }
+            #[cfg(not(feature = "stills"))]
+            { eprintln!("Rebuild with `--features stills`."); std::process::exit(1); }
+        }
         "realize-bench" => {
             #[cfg(feature = "stills")]
             adapter::render_stills::run_realize_bench(&mc).expect("realize-bench failed");

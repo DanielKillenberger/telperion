@@ -139,6 +139,11 @@ pub mod realize {
             }
         }
         let mc_def = crate::traits::ModelConstants::default();
+        let is_main = if input.traits.rosette_leaf_cap > 0.0 {
+            crate::arena::mark_main_stem(segs)
+        } else {
+            Vec::new()
+        };
         let mut tree_total_leaf = 0.0_f64;
         let mut active_leaf = 0.0_f64;
         let mut bearers: Vec<ActiveBearer> = Vec::with_capacity(n / 2 + 1);
@@ -150,12 +155,8 @@ pub mod realize {
             }
             let total_shoots: u32 = cohorts.iter().map(|c| c.shoot_count).sum();
             let r_par = (s.section / std::f64::consts::PI).sqrt();
-            let ros_sh = input.traits.rosette_share(
-                s.length,
-                2.0 * r_par,
-                s.terminal_alive() && s.order == 0,
-                &mc_def,
-            );
+            let is_stem_apex = s.terminal_alive() && !is_main.is_empty() && is_main[i];
+            let ros_sh = input.traits.rosette_share(s.length, 2.0 * r_par, is_stem_apex, &mc_def);
             let seg_leaf: f64 =
                 cohorts.iter().map(|c| c.leaf_area).sum::<f64>() * (1.0 - ros_sh);
             if total_shoots == 0 || seg_leaf <= 1e-6 {

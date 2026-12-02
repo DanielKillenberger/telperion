@@ -353,6 +353,7 @@ pub mod render_stills {
 
         let aspect = f64::from(width) / f64::from(height);
         for (age, seed, tree) in trees {
+            family.skeleton.seed = *seed as u32;
             let (half_w, frame_h) = match *age {
                 0..=60 => age40_frame,
                 61..=160 => (20.0, 30.0),

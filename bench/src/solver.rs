@@ -254,10 +254,22 @@ pub fn apply_commit(
     }
 
     let mc_def = ModelConstants::default();
+    let is_main = if traits.rosette_leaf_cap > 0.0 {
+        crate::arena::mark_main_stem(&arena.segs)
+    } else {
+        Vec::new()
+    };
+    let mut moved_parent = vec![false; if traits.rosette_leaf_cap > 0.0 { n_base } else { 0 }];
     for (k, m) in outcome.proposal.meta_segs.into_iter().enumerate() {
         let g_idx = n_base + k;
         let mut init_list = Vec::new();
-        if traits.rosette_leaf_cap > 0.0 && m.order == 0 && !m.is_epicormic && m.parent < n_base {
+        if traits.rosette_leaf_cap > 0.0
+            && !m.is_epicormic
+            && m.parent < n_base
+            && is_main[m.parent]
+            && !moved_parent[m.parent]
+        {
+            moved_parent[m.parent] = true;
             let par = &arena.segs[m.parent];
             let diam_m = 2.0 * (par.section / std::f64::consts::PI).sqrt();
             let ros_move = traits.rosette_share(par.length, diam_m, true, &mc_def);

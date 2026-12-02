@@ -82,7 +82,20 @@ fn steer_heading(
             }
         };
         let (st, ct) = theta.sin_cos();
-        ([ct * ux, ct * uy, st], traits.tropism_at(s.pa) * (1.0 - 0.5 * lam_c))
+        let u_lat = [ct * ux, ct * uy, st];
+        let tau_lat = traits.tropism_at(s.pa) * (1.0 - 0.5 * lam_c);
+        // Smooth orthotropic retention for low-PA relay forks on excurrent/monocot trees (`0.0` on all 5 endpoints).
+        let mono = traits.whorl_strength.max((1.0 - traits.cauline_frac).clamp(0.0, 1.0)).clamp(0.0, 1.0);
+        let ortho_w = if mono > 0.0 {
+            (1.0 - s.pa / traits.pa_step_branch.max(0.10)).clamp(0.0, 1.0) * mono
+        } else { 0.0 };
+        if ortho_w > 0.0 {
+            let tau_up = traits.tropism_at(s.pa) * (1.0 - (1.0 - lam_c) * s.pa).max(0.15);
+            let u_mix = unit_or(add(scale(u_lat, 1.0 - ortho_w), scale([0.0, 0.0, 1.0], ortho_w)), [0.0, 0.0, 1.0]);
+            (u_mix, tau_lat + ortho_w * (tau_up - tau_lat))
+        } else {
+            (u_lat, tau_lat)
+        }
     };
 
     let trop_perp = sub(u_trop, scale(h, dot(u_trop, h)));
