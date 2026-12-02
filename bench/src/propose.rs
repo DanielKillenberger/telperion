@@ -67,7 +67,9 @@ fn steer_heading(
         let crown_relax = (1.0 - (1.0 - lam_c) * s.pa).max(0.15);
         ([0.0, 0.0, 1.0], traits.tropism_at(s.pa) * crown_relax)
     } else {
-        let theta = traits.lateral_pitch_at(s.pa);
+        let tip = s.tip_v3();
+        let r_h = tip[0].hypot(tip[1]);
+        let theta = traits.bough_pitch_at(s.pa, r_h);
         let hxy = h[0].hypot(h[1]);
         let (ux, uy) = if hxy > mc.eps_vec {
             (h[0] / hxy, h[1] / hxy)
@@ -305,12 +307,26 @@ pub fn build_proposal(
                             * 2.0
                             * std::f64::consts::PI;
                         let ins_lat = traits.insertion_at(s.pa);
+                        let p_eff = traits.planarity_at(s.pa);
+                        let bn_p = unit_or(cross(h_prime, s_prime), any_perp(h_prime));
+                        let flank_p = unit_or(cross([0.0, 0.0, 1.0], h_prime), s_prime);
+                        let phi_f = dot(flank_p, bn_p).atan2(dot(flank_p, s_prime));
                         for j in 0..m {
                             let t_attach = t_start
                                 + (1.0 - t_start)
                                     * (f64::from(j + 1) / f64::from(m + 1));
                             let attach_pos = add(base, scale(h_prime, t_attach * l_new));
-                            let phi = phi0 + f64::from(j) * traits.phyllotaxis_rad;
+                            let phi_sp = phi0 + f64::from(j) * traits.phyllotaxis_rad;
+                            let phi = if p_eff > 0.0 {
+                                let target = phi_f + std::f64::consts::PI * f64::from(j & 1);
+                                let mut d = (target - phi_sp).rem_euclid(std::f64::consts::TAU);
+                                if d > std::f64::consts::PI {
+                                    d -= std::f64::consts::TAU;
+                                }
+                                phi_sp + p_eff * d
+                            } else {
+                                phi_sp
+                            };
                             let (h_lat, s_lat) = tilt_from_frame(h_prime, s_prime, phi, ins_lat);
                             let lat_tip = add(attach_pos, scale(h_lat, l_lat));
                             let lat_key =

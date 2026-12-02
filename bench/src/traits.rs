@@ -142,8 +142,15 @@ pub struct Traits {
     pub sympodial_abort: f64,
     pub phyllotaxis_rad: f64,
     pub acrotony_start: f64,
-    /// Radial whorl clustering strength (`0.0` = alternate spiral, `1.0` = full conifer whorl ring on low-PA leaders).
+    /// Radial whorl clustering strength (`0.0` = alternate spiral, `1.0` = conifer whorl ring on leaders).
     pub whorl_strength: f64,
+    /// Horizontal flank planarity on side boughs (`0.0` = 3D spiral, `1.0` = flat 2D bilateral sprays).
+    pub lateral_planarity: f64,
+    /// Radial bough-tip upturn (rad) and half-saturation radius (m); dormant when `bough_upturn == 0.0`.
+    pub bough_upturn: f64,
+    pub upturn_half_m: f64,
+    /// Radial scaling of draw-time twig reach with distance from trunk (`0.0` = constant, `1.0` = tapered spire).
+    pub twig_radial_scale: f64,
     pub crown_clear_frac: f64,
     pub primary_radius_m: f64,
     pub bud_stock_per_m: f64,
@@ -292,99 +299,5 @@ impl Traits {
     pub fn birth_n_init(&self, seg_key: u64, length: f64, mc: &ModelConstants) -> u32 {
         let n0 = self.bearer_n_cap(seg_key, length, 0.0, mc);
         round_half_up_u32(mc.init_fill_frac * f64::from(n0))
-    }
-
-    /// PA-continuous insertion angle (rad) over `pa in [0, 1]`.
-    #[inline]
-    pub fn insertion_at(&self, pa: f64) -> f64 {
-        let p = pa.clamp(0.0, 1.0);
-        (self.insertion_rad + self.insertion_pa_slope * p).clamp(0.18, 2.20)
-    }
-
-    /// PA-continuous target elevation pitch (rad above horizontal) over `pa in [0, 1]`.
-    #[inline]
-    pub fn lateral_pitch_at(&self, pa: f64) -> f64 {
-        let p = pa.clamp(0.0, 1.0);
-        self.lateral_angle_target + (self.lateral_pitch_hi - self.lateral_angle_target) * p
-    }
-
-    /// PA-continuous tropism strength over `pa in [0, 1]`.
-    #[inline]
-    pub fn tropism_at(&self, pa: f64) -> f64 {
-        let p = pa.clamp(0.0, 1.0);
-        (self.tropism + (self.tropism_hi - self.tropism) * p).max(0.0)
-    }
-
-    /// PA-continuous branch crookedness (rad/m) over `pa in [0, 1]`.
-    #[inline]
-    pub fn wander_at(&self, pa: f64) -> f64 {
-        let p = pa.clamp(0.0, 1.0);
-        (self.wander_rad_per_m + (self.wander_hi - self.wander_rad_per_m) * p).max(0.0)
-    }
-
-    /// PA-continuous meso-twig droop / flexibility strength over `pa in [0, 1]`.
-    #[inline]
-    pub fn twig_droop_at(&self, pa: f64) -> f64 {
-        let p = pa.clamp(0.0, 1.0);
-        (self.twig_droop_lo + (self.twig_droop_hi - self.twig_droop_lo) * p).max(0.0)
-    }
-
-    /// Continuous lateral burst `(m_exp, l_lat, t_attach_start)` for an apex flush.
-    /// Dormant (`whorl_strength <= 0`): exact alternate spiral branching.
-    /// Active (`whorl_strength > 0`): smoothly blends low-PA leaders (`pa < 0.35`) into radial
-    /// annual whorls of `round(2*pi / phyllotaxis_rad)` branches clustered at the flush apex,
-    /// strictly monotone non-decreasing in `l_new`.
-    #[inline]
-    pub fn lateral_burst(
-        &self,
-        pa: f64,
-        l_new: f64,
-        l_cap: f64,
-        g_val: f64,
-        mc: &ModelConstants,
-    ) -> (f64, f64, f64) {
-        let pa_lat = pa + self.pa_step_eff(mc);
-        if pa_lat >= 1.0 {
-            return (0.0, 0.0, self.acrotony_start);
-        }
-        let v_lat = self.vigor(pa_lat, mc);
-        let l_alt = mc.lat_flush_ratio
-            * self.shoot_max_m
-            * v_lat
-            * g_val
-            * (l_new / l_cap.max(mc.eps_div));
-        let m_alt = self.branch_readiness * (l_new / self.shoot_max_m) * v_lat;
-        if self.whorl_strength <= 0.0 {
-            return (m_alt, l_alt, self.acrotony_start);
-        }
-        let pa_band = self.pa_step_branch.max(0.10);
-        let u = (pa / pa_band).clamp(0.0, 1.0);
-        let w = self.whorl_strength.clamp(0.0, 1.0) * (1.0 - u * u * u);
-        if w <= 0.0 {
-            return (m_alt, l_alt, self.acrotony_start);
-        }
-        let ring_n = (std::f64::consts::TAU / self.phyllotaxis_rad.max(0.5))
-            .round()
-            .clamp(3.0, 6.0);
-        let l_lat = l_alt.max(w * (mc.min_flush_m * 1.15).min(0.85 * l_new));
-        let m_whorl = ring_n * (l_new / (0.38 * self.shoot_max_m)).clamp(0.0, 1.0);
-        let m_exp = m_alt + w * (m_whorl - m_alt).max(0.0);
-        let t_start = self.acrotony_start + w * (0.94 - self.acrotony_start);
-        (m_exp, l_lat, t_start)
-    }
-
-    /// Continuous lower-bole self-pruning multiplier on break-even cost for non-main-stem
-    /// branches below `crown_clear_frac * h_tree`. Dormant (`1.0`) when `crown_clear_frac <= 0`.
-    #[inline]
-    pub fn clear_be_mult(&self, z: f64, h_tree: f64, is_main: bool) -> f64 {
-        if is_main || self.crown_clear_frac <= 0.0 {
-            return 1.0;
-        }
-        let z_clear = (self.crown_clear_frac * h_tree).min(4.2);
-        if z_clear <= 0.25 || z >= z_clear {
-            return 1.0;
-        }
-        let u = (1.0 - (z.max(0.0) / z_clear)).clamp(0.0, 1.0);
-        1.0 + 3.0 * u * u
     }
 }

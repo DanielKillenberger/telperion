@@ -24,7 +24,7 @@ pub mod render_stills {
     use crate::metrics::median;
     use crate::rng::V3;
     use crate::traits::{ModelConstants, Traits};
-    use crate::foliage_pack::pack::maybe_build_needle_spray;
+    use crate::foliage_pack::pack::{build_composite_spray, MAX_INSTANCES};
     use crate::twigs::realize::{append_carried_twigs_and_leaves, CurveOut, RealizeInput};
 
     #[inline]
@@ -158,13 +158,15 @@ pub mod render_stills {
 
             ease_run_girth(&mut run_pts, &mut orig_r_scratch);
             subdivide_run_into(&run_pts, &mut smooth);
-            apply_basal_flare(&mut smooth, tree_h, surface.flare_radius, surface.flare_falloff);
-            if trunk_run && !smooth.is_empty() {
-                let mut root = smooth[0];
-                let bury = (0.004 * tree_h).max(root.radius * 0.65);
-                root.centre.y -= bury;
-                root.along = (root.along - bury).max(0.0);
-                smooth.insert(0, root);
+            if trunk_run {
+                apply_basal_flare(&mut smooth, tree_h, surface.flare_radius, surface.flare_falloff);
+                if !smooth.is_empty() {
+                    let mut root = smooth[0];
+                    let bury = (0.004 * tree_h).max(root.radius * 0.55);
+                    root.centre.y -= bury;
+                    root.along = (root.along - bury).max(0.0);
+                    smooth.insert(0, root);
+                }
             }
 
             let offset = usize::from(trunk_run && smooth.len() > 2);
@@ -261,6 +263,7 @@ pub mod render_stills {
 
     pub fn load_preset_surface_and_element(
         preset_id: &str,
+        traits: &Traits,
     ) -> Result<(telperion_core::Family, SurfaceCfg, telperion_core::foliage::Element), String>
     {
         let preset = Preset::from_id(preset_id)
@@ -275,12 +278,11 @@ pub mod render_stills {
         };
         let mut tiny = family.clone();
         tiny.age = 2.0;
-        let element = maybe_build_needle_spray(
-            telperion_core::mesh::drawn(&tiny)
-                .map_err(|e| e.to_string())?
-                .foliage
-                .element,
-        );
+        let raw_elem = telperion_core::mesh::drawn(&tiny)
+            .map_err(|e| e.to_string())?
+            .foliage
+            .element;
+        let element = build_composite_spray(raw_elem, 240.0 / (MAX_INSTANCES as f64), traits);
         Ok((family, surface, element))
     }
 
@@ -297,7 +299,7 @@ pub mod render_stills {
         println!("| Species | Grow med ms | Bare real ms | Leafed real ms | Total med ms | Med pts | Max inst |");
         println!("|---|--:|--:|--:|--:|--:|--:|");
         for (id, tr) in specs {
-            let (_, surface, element) = load_preset_surface_and_element(id)?;
+            let (_, surface, element) = load_preset_surface_and_element(id, &tr)?;
             let mut grow_v = Vec::with_capacity(12);
             let mut bare_v = Vec::with_capacity(12);
             let mut leaf_v = Vec::with_capacity(12);
@@ -343,7 +345,7 @@ pub mod render_stills {
         age40_frame: (f64, f64),
     ) -> Result<(), String> {
         std::fs::create_dir_all(out_dir).map_err(|e| e.to_string())?;
-        let (mut family, surface, element) = load_preset_surface_and_element(preset_id)?;
+        let (mut family, surface, element) = load_preset_surface_and_element(preset_id, traits)?;
 
         let gpu = pollster::block_on(Gpu::request(None)).map_err(|e| e.to_string())?;
         let mut renderer = Renderer::new(gpu, STILL_FORMAT);

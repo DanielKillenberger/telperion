@@ -1,14 +1,14 @@
 //! Tree-wide budgeted optical-area foliage packer (`--features stills`, `fn-381`).
 //! Allocates foliage instances strictly within `MAX_INSTANCES`, conserves 100% of modeled
-//! optical leaf area (including redistributed area from cleared shaded bearers), and seats
-//! every leaf origin directly on the realized twig surface.
+//! optical leaf area, biases placement toward outer shoot tips, and orients sprays toward
+//! light and the horizontal bough plane (weighted by `lateral_planarity` and `twig_plagiotropy`).
 
 #[cfg(feature = "stills")]
 pub mod pack {
-    use telperion_core::foliage::Element;
     use telperion_core::math::Vec3;
 
-    use crate::rng::{add, any_perp, cross, key_mix, rodrigues, scale, unit_f64, unit_or, V3};
+    use crate::rng::{add, any_perp, cross, key_mix, scale, unit_f64, unit_or, V3};
+    pub use crate::spray::builder::{build_composite_spray, element_optical_area};
     use crate::traits::Traits;
 
     pub const MAX_INSTANCES: usize = 32_000;
@@ -27,119 +27,6 @@ pub mod pack {
     #[inline]
     fn to_yup(p: V3) -> Vec3 {
         Vec3::new(p[0], p[2], -p[1])
-    }
-
-    /// Compute one-sided optical area of a foliage element mesh.
-    pub fn element_optical_area(element: &Element) -> f64 {
-        let mut tri_area = 0.0_f64;
-        for tri in element.indices.chunks_exact(3) {
-            let (p0, p1, p2) = (
-                element.positions[tri[0] as usize],
-                element.positions[tri[1] as usize],
-                element.positions[tri[2] as usize],
-            );
-            let (ax, ay, az) = (p1.x - p0.x, p1.y - p0.y, p1.z - p0.z);
-            let (bx, by, bz) = (p2.x - p0.x, p2.y - p0.y, p2.z - p0.z);
-            let (cx, cy, cz) = (ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
-            tri_area += 0.5 * (cx * cx + cy * cy + cz * cz).sqrt();
-        }
-        let round_div = 1.0 + (std::f64::consts::PI - 1.0) * element.section_roundness;
-        (tri_area / round_div).max(1e-6)
-    }
-
-    /// When a preset supplies a sub-millimetre single-needle mesh (`area < 5e-4 m^2`),
-    /// tile it once into a 48-needle 3D herringbone shoot spray so `<= 32,000` instances
-    /// represent ~1.5M fine-scale needles instead of 20x-scaled giant spikes. Dormant on blades.
-    pub fn maybe_build_needle_spray(base: Element) -> Element {
-        if element_optical_area(&base) >= 5e-4 || base.positions.is_empty() {
-            return base;
-        }
-        let n_base_v = base.positions.len();
-        let has_coords = base.coords.len() == 2 * n_base_v;
-        let mut positions = Vec::with_capacity(n_base_v * 48);
-        let mut indices = Vec::with_capacity(base.indices.len() * 48);
-        let mut coords = Vec::with_capacity(if has_coords { 2 * n_base_v * 48 } else { 0 });
-
-        let mut push_needle = |origin: Vec3, dir: Vec3, sc: f64| {
-            let dl = (dir.x * dir.x + dir.y * dir.y + dir.z * dir.z).sqrt().max(1e-9);
-            let y = Vec3::new(dir.x / dl, dir.y / dl, dir.z / dl);
-            let up = if y.z.abs() < 0.9 { Vec3::new(0.0, 0.0, 1.0) } else { Vec3::new(1.0, 0.0, 0.0) };
-            let rx = y.y * up.z - y.z * up.y;
-            let ry = y.z * up.x - y.x * up.z;
-            let rz = y.x * up.y - y.y * up.x;
-            let rl = (rx * rx + ry * ry + rz * rz).sqrt().max(1e-9);
-            let x = Vec3::new(rx / rl, ry / rl, rz / rl);
-            let z = Vec3::new(
-                x.y * y.z - x.z * y.y,
-                x.z * y.x - x.x * y.z,
-                x.x * y.y - x.y * y.x,
-            );
-            let v_off = positions.len() as u32;
-            for p in &base.positions {
-                let px = p.x * sc;
-                let py = p.y * sc;
-                let pz = p.z * sc;
-                positions.push(Vec3::new(
-                    origin.x + x.x * px + y.x * py + z.x * pz,
-                    origin.y + x.y * px + y.y * py + z.y * pz,
-                    origin.z + x.z * px + y.z * py + z.z * pz,
-                ));
-            }
-            if has_coords {
-                coords.extend_from_slice(&base.coords);
-            }
-            for &idx in &base.indices {
-                indices.push(v_off + idx);
-            }
-        };
-
-        // Main 16 cm shoot (14 herringbone needle pairs = 28 needles).
-        for i in 0..14 {
-            let f = (i as f64) / 13.0;
-            let y_pos = 0.008 + f * 0.145;
-            let taper = 1.05 - 0.35 * f;
-            for &sgn in &[-1.0_f64, 1.0_f64] {
-                let lift = if (i % 2) == 0 { 0.32 } else { -0.18 };
-                push_needle(
-                    Vec3::new(0.0, y_pos, 0.0),
-                    Vec3::new(sgn * 0.62, 0.72, lift),
-                    taper,
-                );
-            }
-        }
-        // Two symmetric lateral sub-shoots (5 pairs each = 20 needles) for feathered spray width.
-        for &side in &[-1.0_f64, 1.0_f64] {
-            let base_y = 0.055;
-            for j in 0..5 {
-                let fj = (j as f64) / 4.0;
-                let dist = 0.012 + fj * 0.068;
-                let orig = Vec3::new(side * dist * 0.65, base_y + dist * 0.76, 0.0);
-                let taper = 0.90 - 0.30 * fj;
-                for &ns in &[-1.0_f64, 1.0_f64] {
-                    push_needle(
-                        orig,
-                        Vec3::new(side * 0.45 + ns * 0.45, 0.72, 0.22 * ns),
-                        taper,
-                    );
-                }
-            }
-        }
-
-        let level_indices = indices.clone();
-        let levels = vec![telperion_core::foliage::Level {
-            indices: 0..indices.len() as u32,
-            deviation: 0.0,
-        }];
-        Element {
-            section_roundness: base.section_roundness,
-            positions,
-            indices,
-            coords,
-            anatomy: None,
-            level_indices,
-            levels,
-            stalk: 0.0,
-        }
     }
 
     /// Deterministically distribute `<= MAX_INSTANCES` foliage instances across active bearers.
@@ -186,10 +73,11 @@ pub mod pack {
         }
     }
 
-    /// Emit `n_inst` optically calibrated foliage instances seated on the realized twig surfaces.
+    /// Emit `n_inst` optically calibrated, tip-biased, light-facing foliage instances on twig surfaces.
     #[allow(clippy::too_many_arguments)]
     pub fn emit_bearer_leaves(
         seg_key: u64,
+        pa: f64,
         eff_leaf: f64,
         n_inst: usize,
         elem_area: f64,
@@ -216,36 +104,74 @@ pub mod pack {
             .sqrt()
             .clamp(0.25, 32.0);
         let n_sp = leaf_segs.len();
+        let p_eff = traits.planarity_at(pa).max(traits.twig_plagiotropy).clamp(0.0, 1.0);
+        let light_bias = (0.35 + 0.55 * traits.twig_light_seek).clamp(0.0, 0.95);
+
         for (slot, &j) in jitters.iter().enumerate() {
             let k = key_mix(seg_key, TAG_LEAF, slot as u64, 0);
-            let (a, q, d_tw, r_tw) = leaf_segs[slot % n_sp];
-            let f = 0.15 + 0.85 * unit_f64(k);
+            // Bias slightly toward later (distal sub-shoot) segments for clumped outer lobes.
+            let seg_u = unit_f64(key_mix(k, 13, 14, 15));
+            let seg_idx = if slot < n_sp {
+                slot
+            } else {
+                (((1.0 - (1.0 - seg_u) * (1.0 - seg_u)) * (n_sp as f64)) as usize).min(n_sp - 1)
+            };
+            let (a, q, d_tw, r_tw) = leaf_segs[seg_idx];
+            // Tip-biased position along twig piece (`f = 1 - (1 - u)^1.6`).
+            let u_f = unit_f64(k);
+            let f = 0.20 + 0.80 * (1.0 - (1.0 - u_f).powf(1.6));
             let p_seg = [
                 a[0] + f * (q[0] - a[0]),
                 a[1] + f * (q[1] - a[1]),
                 a[2] + f * (q[2] - a[2]),
             ];
-            let l_phi = unit_f64(key_mix(k, 1, 2, 3)) * std::f64::consts::TAU;
-            let tw_sd = unit_or(any_perp(d_tw), sd);
-            let tw_bn = unit_or(cross(d_tw, tw_sd), any_perp(d_tw));
-            let rad_v = add(scale(tw_sd, l_phi.cos()), scale(tw_bn, l_phi.sin()));
-            let tilt = (0.45 + 0.85 * unit_f64(key_mix(k, 4, 5, 6)))
-                * (1.0 - 0.50 * traits.twig_plagiotropy.clamp(0.0, 1.0));
-            let dir = unit_or(
+
+            // Build horizontal flank and skyward upper frame around twig `d_tw`.
+            let flank = unit_or(cross([0.0, 0.0, 1.0], d_tw), unit_or(any_perp(d_tw), sd));
+            let up_perp = unit_or(cross(d_tw, flank), [0.0, 0.0, 1.0]);
+            let side_sgn = if (slot & 1) == 0 { 1.0 } else { -1.0 };
+
+            // Fold azimuth toward upper/flank hemisphere so lit top blades face skyward.
+            let raw_phi = unit_f64(key_mix(k, 1, 2, 3)) * std::f64::consts::TAU;
+            let upper_phi = (unit_f64(key_mix(k, 1, 2, 3)) - 0.5) * std::f64::consts::PI;
+            let phi_use = raw_phi * (1.0 - light_bias) + upper_phi * light_bias;
+            let rad_v = unit_or(
+                add(scale(flank, phi_use.sin()), scale(up_perp, phi_use.cos())),
+                up_perp,
+            );
+
+            // Blend shoot axis between planar herringbone fan (side_sgn * flank + forward) and spiral.
+            let planar_splay = 0.28 + 0.34 * unit_f64(key_mix(k, 4, 5, 6));
+            let dir_planar = unit_or(
                 add(
-                    rodrigues(d_tw, unit_or(cross(d_tw, rad_v), tw_bn), tilt),
-                    scale([0.0, 0.0, 0.28], traits.twig_light_seek),
+                    add(scale(d_tw, 0.82), scale(flank, side_sgn * planar_splay)),
+                    scale([0.0, 0.0, 1.0], 0.14 * traits.twig_light_seek),
+                ),
+                d_tw,
+            );
+            let dir_spiral = unit_or(
+                add(
+                    add(scale(d_tw, 0.45), scale(rad_v, 0.72)),
+                    scale([0.0, 0.0, 1.0], 0.32 * traits.twig_light_seek),
                 ),
                 rad_v,
             );
-            // Seat leaf origin directly on the realized twig surface.
-            let p = to_yup(add(p_seg, scale(rad_v, r_tw)));
+            let dir = unit_or(
+                add(scale(dir_spiral, 1.0 - p_eff), scale(dir_planar, p_eff)),
+                d_tw,
+            );
+            // Seat leaf origin on the upper/flank realized twig surface.
+            let seat = unit_or(add(scale(rad_v, 1.0 - p_eff), scale(up_perp, p_eff)), up_perp);
+            let p = to_yup(add(p_seg, scale(seat, r_tw)));
             let sc = (base_sc * j) as f32;
-            let pad = 0.14 * f64::from(sc).max(1.0);
+            let pad = 0.16 * f64::from(sc).max(1.0);
             *l_min = Vec3::new(l_min.x.min(p.x - pad), l_min.y.min(p.y - pad), l_min.z.min(p.z - pad));
             *l_max = Vec3::new(l_max.x.max(p.x + pad), l_max.y.max(p.y + pad), l_max.z.max(p.z + pad));
+
+            // Keep blade face (+Z) oriented skyward so tops catch sun and undersides stay shaded.
             let y_ax = to_yup(dir);
-            let x_ax = to_yup(unit_or(cross(dir, [0.0, 0.0, 1.0]), tw_sd));
+            let x_ref = unit_or(cross(dir, [0.0, 0.0, 1.0]), flank);
+            let x_ax = to_yup(x_ref);
             let z_ax = Vec3::new(
                 x_ax.y * y_ax.z - x_ax.z * y_ax.y,
                 x_ax.z * y_ax.x - x_ax.x * y_ax.z,

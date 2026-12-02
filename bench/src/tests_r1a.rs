@@ -14,7 +14,12 @@ mod tests_r1a {
         assert!(birch.insertion_at(1.0) > birch.insertion_at(0.0));
         assert!((birch.lateral_pitch_at(0.0) - birch.lateral_angle_target).abs() < 1e-12);
         assert!((birch.lateral_pitch_at(1.0) - birch.lateral_pitch_hi).abs() < 1e-12);
-        assert!(birch.lateral_pitch_at(0.0) > 0.0 && birch.lateral_pitch_at(1.0) < 0.0);
+        assert!(birch.lateral_pitch_at(0.0) > birch.lateral_pitch_at(1.0) && birch.lateral_pitch_at(1.0) > 0.0);
+        let spruce = Traits::spruce();
+        assert_eq!(spruce.planarity_at(0.0), 0.0);
+        assert!((spruce.planarity_at(0.5) - spruce.lateral_planarity).abs() < 1e-12);
+        assert!(spruce.bough_pitch_at(0.2, 3.0) > spruce.bough_pitch_at(0.2, 0.1) + 0.3);
+        assert!((birch.bough_pitch_at(0.2, 3.0) - birch.lateral_pitch_at(0.2)).abs() < 1e-12);
         assert!(birch.tropism_at(1.0) < birch.tropism_at(0.0));
         assert!(birch.wander_at(1.0) > birch.wander_at(0.0));
         assert!(birch.twig_droop_at(1.0) > birch.twig_droop_at(0.0));
@@ -198,7 +203,7 @@ mod tests_r1a {
             let mc = ModelConstants::default();
             let tree = grow(&oak, &mc, 1001, 40);
             let (_, mut surf_no_flare, elem) =
-                load_preset_surface_and_element("oregon-white-oak").unwrap();
+                load_preset_surface_and_element("oregon-white-oak", &oak).unwrap();
             surf_no_flare.flare_radius = 1.0;
             let surf_flared = SurfaceCfg {
                 flare_radius: 1.8,
@@ -275,22 +280,35 @@ mod tests_r1a {
         #[test]
         fn optical_leaf_packing_caps_instances_and_conserves_area() {
             let mc = ModelConstants::default();
-            for (preset, tr) in [("norway-spruce", Traits::spruce()), ("oregon-white-oak", Traits::oak())] {
+            for (preset, tr) in [
+                ("norway-spruce", Traits::spruce()),
+                ("oregon-white-oak", Traits::oak()),
+                ("silver-birch", Traits::birch()),
+                ("european-beech", Traits::beech()),
+            ] {
                 let tree = grow(&tr, &mc, 1007, 40);
-                let (_, surf, elem) = load_preset_surface_and_element(preset).unwrap();
-                let elem_area = element_optical_area(&elem);
+                let (_, surf, elem) = load_preset_surface_and_element(preset, &tr).unwrap();
                 let modeled: f64 = (0..tree.arena.segs.len())
                     .filter(|&i| tree.arena.segs[i].alive())
                     .map(|i| tree.arena.seg_leaf_area(i))
                     .sum();
                 let (mesh, _) = build_tree_mesh(&tree, &tr, &surf, elem, true);
+                let elem_area = element_optical_area(&mesh.foliage.element);
                 let n_inst = mesh.foliage.instances.len();
                 assert!(n_inst <= MAX_INSTANCES, "{preset} emitted {n_inst} > {MAX_INSTANCES}");
                 let mut emitted_area = 0.0_f64;
+                let mut scales = Vec::with_capacity(n_inst);
                 for m in mesh.foliage.instances.matrices() {
                     let s2 = (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]) as f64;
                     emitted_area += elem_area * s2;
+                    scales.push(s2.sqrt());
                 }
+                scales.sort_by(|a, b| a.total_cmp(b));
+                let med_sc = scales[scales.len() / 2];
+                assert!(
+                    med_sc <= 1.85,
+                    "{preset} median instance scale {med_sc:.2}x > 1.85x (oversized foliage)"
+                );
                 let rel_err = (emitted_area - modeled).abs() / modeled.max(1e-6);
                 assert!(
                     rel_err < 0.03,

@@ -18,9 +18,11 @@ mod rng;
 mod sag;
 mod sinks;
 mod solver;
+mod spray;
 mod tests;
 mod tests_r1a;
 mod tests_v23;
+mod trait_curves;
 mod traits;
 mod twigs;
 

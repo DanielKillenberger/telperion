@@ -225,6 +225,13 @@ pub mod realize {
         let mut chain: Vec<(V3, f64, V3, f64)> = Vec::with_capacity(8);
         let mut jitters: Vec<f64> = Vec::with_capacity(64);
         let traits = input.traits;
+        let mut r_h_max = 0.5_f64;
+        for (idx, s) in segs.iter().enumerate() {
+            if s.alive() {
+                let t = input.pose.tips[idx];
+                r_h_max = r_h_max.max(t[0].hypot(t[1]));
+            }
+        }
 
         for b_info in &bearers {
             let i = b_info.seg_idx;
@@ -253,6 +260,11 @@ pub mod realize {
             let ins_tw = traits.insertion_at(s.pa.max(0.55));
             let sub_pa = (s.pa + 0.15).min(1.0);
             let sub_droop_eff = traits.twig_droop_at(sub_pa).min(1.5);
+            let p_eff = traits.planarity_at(s.pa);
+            let r_pipe = (b_info.eff_leaf
+                / ((n_twigs as f64) * std::f64::consts::PI * traits.leaf_per_sapwood_lo.max(0.05) * 1e4))
+                .sqrt();
+            let r0 = r_pipe.clamp(0.0010, b_info.r_par.min(0.0038).max(0.0010));
 
             leaf_segs.clear();
             for tw in 0..n_twigs {
@@ -262,18 +274,37 @@ pub mod realize {
                 let (mut p, h) = span.sample(frac, h_base);
                 let bn = unit_or(cross(h, sd), any_perp(h));
                 let sd_orth = unit_or(cross(bn, h), sd);
-                let phi = phi0 + (tw as f64) * traits.phyllotaxis_rad;
+                let phi_sp = phi0 + (tw as f64) * traits.phyllotaxis_rad;
+                let phi = if p_eff > 0.0 {
+                    let flank = unit_or(cross([0.0, 0.0, 1.0], h), sd_orth);
+                    let phi_f = dot(flank, bn).atan2(dot(flank, sd_orth));
+                    let target = phi_f + std::f64::consts::PI * f64::from((tw as u32) & 1);
+                    let mut d_ang = (target - phi_sp).rem_euclid(std::f64::consts::TAU);
+                    if d_ang > std::f64::consts::PI {
+                        d_ang -= std::f64::consts::TAU;
+                    }
+                    phi_sp + p_eff * d_ang
+                } else {
+                    phi_sp
+                };
                 let radial = add(scale(sd_orth, phi.cos()), scale(bn, phi.sin()));
                 let rot_ax = unit_or(cross(h, radial), bn);
                 let tilt = ins_tw * (0.70 + 0.42 * unit_f64(key_mix(k, 1, 2, 3)));
                 let mut d = unit_or(rodrigues(h, rot_ax, tilt), radial);
 
+                let r_h = p[0].hypot(p[1]);
+                let rad_scale = if traits.twig_radial_scale > 0.0 {
+                    let rf = (r_h / (0.5 * r_h_max).max(0.25)).clamp(0.20, 1.0);
+                    1.0 + traits.twig_radial_scale.clamp(0.0, 1.0) * (rf - 1.0)
+                } else {
+                    1.0
+                };
                 let len = traits.twig_reach_m
+                    * rad_scale
                     * (0.55 + 0.65 * unit_f64(key_mix(k, 4, 5, 6)))
                     * (0.55 + 0.45 * wood_factor);
                 let n_steps = ((len / 0.36).round() as usize).clamp(2, 4);
                 let ds = len / (n_steps as f64);
-                let r0 = b_info.r_par.min(0.0016).max(0.00065);
                 chain.clear();
                 chain.push((p, r0, d, 0.0));
 
@@ -333,6 +364,7 @@ pub mod realize {
             if input.include_leaves {
                 emit_bearer_leaves(
                     s.key,
+                    s.pa,
                     b_info.eff_leaf,
                     b_info.n_inst as usize,
                     elem_area,
