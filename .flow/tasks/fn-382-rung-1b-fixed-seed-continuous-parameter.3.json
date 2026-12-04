@@ -10,7 +10,7 @@
   "priority": null,
   "spec": "fn-382-rung-1b-fixed-seed-continuous-parameter",
   "spec_path": ".flow/tasks/fn-382-rung-1b-fixed-seed-continuous-parameter.3.md",
-  "status": "todo",
+  "status": "done",
   "title": "Slice 3: 4-pair fixed-seed walk continuity suite, walk-strip stills, Opus critique, and viewer",
   "updated_at": "2026-12-02T19:26:57.636503Z"
 }

@@ -7,7 +7,7 @@
   "plan_review_status": "unknown",
   "plan_reviewed_at": null,
   "spec_path": ".flow/specs/fn-382-rung-1b-fixed-seed-continuous-parameter.md",
-  "status": "open",
+  "status": "done",
   "title": "Rung 1B: fixed-seed continuous parameter walks and date palm on the closed-loop bench",
   "tracker": {
     "baseHashFlow": null,
@@ -20,5 +20,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-12-02T19:26:41.342347Z"
+  "updated_at": "2026-12-04T17:10:46.008026Z"
 }
