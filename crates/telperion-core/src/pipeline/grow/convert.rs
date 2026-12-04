@@ -8,7 +8,7 @@ use super::engine::{grow_closed_loop, GrownTree};
 use super::rng::V3;
 use super::traits::{ModelConstants, Traits};
 use super::twigs::{append_carried_twigs, SegSpan};
-use crate::math::Vec3;
+use crate::math::{Transcendental, Vec3};
 use crate::pipeline::bias::SupernaturalParams;
 use crate::pipeline::foliage::{establishment, waited, CanopyParams};
 use crate::pipeline::GrowInput;
@@ -92,8 +92,8 @@ fn apply_writhe_bias(tree: &mut Tree, bias: SupernaturalParams, seed: u32) {
         let hf = (y / height).clamp(0.0, 1.0);
         let env = hf * hf * (3.0 - 2.0 * hf);
         let phase = std::f64::consts::TAU * (y / wl + spiral * hf) + phase0;
-        let dx = amp * env * phase.sin();
-        let dz = amp * env * phase.cos();
+        let dx = amp * env * phase.sin_fixed();
+        let dz = amp * env * phase.cos_fixed();
         n.position = Vec3::new(n.position.x + dx, n.position.y, n.position.z + dz);
     }
 }

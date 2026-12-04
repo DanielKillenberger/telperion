@@ -2,6 +2,7 @@
 //! (`BENCH-V2-DESIGN.md` §5.2 plus `BENCH-V2-RESULTS.md` §2 epicormic delta).
 
 use super::arena::Arena;
+use crate::math::Transcendental;
 use super::light::LightField;
 use super::rng::{key_mix, unit_f64, V3};
 use super::traits::{ModelConstants, Traits};
@@ -123,7 +124,7 @@ pub fn build_sink_candidates(
                 let c_est = (n_fork * n_b + m_full * n_bl) * c_shoot
                     + a_est * (path_sap_tip[i] + l_est * inv_pipe) * c_path_unit
                     + prim_wood_c;
-                let w = e_k.powf(mc.gamma) * c_est * v_self;
+                let w = e_k.powf_fixed(mc.gamma) * c_est * v_self;
                 if w > 0.0 {
                     cands.push(SinkCandidate {
                         kind: SinkKind::Apex,
@@ -149,7 +150,7 @@ pub fn build_sink_candidates(
             if room > 0 {
                 let e_k = ((p_mid - c_be_mid) / traits.p_max).clamp(0.0, 1.0);
                 let c_est = f64::from(room) * (c_shoot + a_f * path_sap_mid[i] * c_path_unit);
-                let w = e_k.powf(mc.gamma) * c_est;
+                let w = e_k.powf_fixed(mc.gamma) * c_est;
                 if w > 0.0 {
                     cands.push(SinkCandidate {
                         kind: SinkKind::Bearer,
@@ -193,7 +194,7 @@ pub fn build_sink_candidates(
                         mc.init_fill_frac * mc.spray_pack * (l_cap_epi / traits.fine_shoot_len_m);
                     let c_est = n_be * c_shoot
                         + (n_be * a_f) * (path_sap_mid[i] + l_cap_epi * inv_pipe) * c_path_unit;
-                    let w = e_k.powf(mc.gamma) * c_est * v_epi;
+                    let w = e_k.powf_fixed(mc.gamma) * c_est * v_epi;
                     if w > 0.0 {
                         cands.push(SinkCandidate {
                             kind: SinkKind::Epicormic,

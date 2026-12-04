@@ -4,6 +4,7 @@
 use super::arena::Segment;
 use super::rng::V3;
 use super::traits::{Traits, GRAVITY};
+use crate::math::Transcendental;
 
 /// Frozen start-of-commit annual retirement snapshot (computed ONCE per year).
 #[derive(Debug, Clone)]
@@ -60,7 +61,7 @@ pub fn t_mech_of_moment(m_nm: f64, sigma_work_pa: f64) -> f64 {
         return 0.0;
     }
     let inner = (4.0 * m_nm) / (std::f64::consts::PI * sigma_work_pa);
-    std::f64::consts::PI * inner.cbrt().powi(2)
+    std::f64::consts::PI * inner.cbrt_fixed().powi(2)
 }
 
 #[inline]

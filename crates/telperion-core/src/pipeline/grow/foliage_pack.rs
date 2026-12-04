@@ -10,7 +10,7 @@ use super::rng::{add, any_perp, cross, key_mix, scale, unit_f64, unit_or};
 use super::spray::element_optical_area;
 use super::traits::Traits;
 #[cfg(feature = "geometry")]
-use crate::math::Vec3;
+use crate::math::{Transcendental, Vec3};
 #[cfg(feature = "geometry")]
 use crate::pipeline::foliage::{Element, Instances, Reference};
 #[cfg(feature = "geometry")]
@@ -154,7 +154,7 @@ pub fn place_carried_sprays(
             let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
             let sp = &b.spans[slot % n_sp];
             let u_f = unit_f64(k);
-            let f = 0.12 + 0.88 * (1.0 - (1.0 - u_f).powf(1.15));
+            let f = 0.12 + 0.88 * (1.0 - (1.0 - u_f).powf_fixed(1.15));
             let p_seg = [
                 sp.a[0] + f * (sp.b[0] - sp.a[0]),
                 sp.a[1] + f * (sp.b[1] - sp.a[1]),
@@ -169,7 +169,7 @@ pub fn place_carried_sprays(
             let upper_phi = (unit_f64(key_mix(k, 1, 2, 3)) - 0.5) * std::f64::consts::PI;
             let phi_use = raw_phi * (1.0 - light_bias) + upper_phi * light_bias;
             let rad_v = unit_or(
-                add(scale(flank, phi_use.sin()), scale(up_perp, phi_use.cos())),
+                add(scale(flank, phi_use.sin_fixed()), scale(up_perp, phi_use.cos_fixed())),
                 up_perp,
             );
 

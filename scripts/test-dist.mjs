@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
  * refused by name: a tree the machine cannot hold. */
 const dist = new URL('../dist/', import.meta.url);
 const LIMIT = 3.5 * 2 ** 30;
-const REFUSED_AGE = 118;
+const REFUSED_AGE = 70;
 const SEEDS = [1, 7, 42];
 
 /** One case: build it, check its wood chunks and its memory, report a row. */
@@ -50,15 +50,21 @@ async function one(id, seed) {
   return { nodes, chunks: chunks.length, memory, seconds };
 }
 
-/** A tree 32-bit Wasm cannot hold (fn-369 step 2): the spruce at seed 42
- * at `REFUSED_AGE`, two years past the youngest the machine refused, is
- * refused by name with the bytes it asked for and the stage, and the next
- * request on the same engine builds on a fresh instance. */
+/** A tree 32-bit Wasm cannot hold (fn-369 step 2, updated fn-385.4): the
+ * closed-loop grower's ~25x memory reduction fits a plain age-118 spruce in
+ * 186 MiB, so an extreme-productivity spruce at `REFUSED_AGE` pushes past
+ * 32-bit Wasm's 4 GiB wall, is refused by name with the bytes it asked for,
+ * and the next request on the same engine builds cleanly. */
 async function refused() {
   const { TreeEngine, PRESETS } = await import(new URL('telperion.js', dist));
   const spruce = PRESETS.find(p => p.id === 'norway-spruce');
   const family = structuredClone(spruce);
   family.age = REFUSED_AGE;
+  family.traits.wood.pMax = 5.0;
+  family.traits.wood.lmaC = 0.005;
+  family.traits.form.shootMaxM = 2.0;
+  family.traits.form.branchReadiness = 15.0;
+  family.traits.form.twigForkProb = 1.0;
   const engine = await TreeEngine.create();
   let said;
   try {

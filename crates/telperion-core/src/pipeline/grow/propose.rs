@@ -1,6 +1,7 @@
 //! Pass 4a pure monotone proposal generator `BuildProposal(s)` (`BENCH-V2-DESIGN.md` §5.2).
 
 use super::arena::{Segment, FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
+use crate::math::Transcendental;
 use super::mechanics::TrialSeg;
 use super::rng::{
     add, any_perp, cross, dot, key_mix, norm, parallel_transport, rodrigues, scale, sub, unit_f64,
@@ -68,20 +69,20 @@ fn steer_heading(
         ([0.0, 0.0, 1.0], traits.tropism_at(s.pa) * crown_relax)
     } else {
         let tip = s.tip_v3();
-        let r_h = tip[0].hypot(tip[1]);
+        let r_h = tip[0].hypot_fixed(tip[1]);
         let theta = traits.bough_pitch_at(s.pa, r_h);
-        let hxy = h[0].hypot(h[1]);
+        let hxy = h[0].hypot_fixed(h[1]);
         let (ux, uy) = if hxy > mc.eps_vec {
             (h[0] / hxy, h[1] / hxy)
         } else {
-            let sxy = sd[0].hypot(sd[1]);
+            let sxy = sd[0].hypot_fixed(sd[1]);
             if sxy > mc.eps_vec {
                 (sd[0] / sxy, sd[1] / sxy)
             } else {
                 (1.0, 0.0)
             }
         };
-        let (st, ct) = theta.sin_cos();
+        let (st, ct) = theta.sin_cos_fixed();
         let u_lat = [ct * ux, ct * uy, st];
         let tau_lat = traits.tropism_at(s.pa) * (1.0 - 0.5 * lam_c);
         // Smooth orthotropic retention for low-PA relay forks on excurrent/monocot trees (`0.0` on all 5 endpoints).
@@ -114,7 +115,7 @@ fn steer_heading(
 
 fn tilt_from_frame(h: V3, sd: V3, phi: f64, angle: f64) -> (V3, V3) {
     let bn = unit_or(cross(h, sd), any_perp(h));
-    let radial = add(scale(sd, phi.cos()), scale(bn, phi.sin()));
+    let radial = add(scale(sd, phi.cos_fixed()), scale(bn, phi.sin_fixed()));
     let rot_ax = unit_or(cross(h, radial), bn);
     let h_out = unit_or(rodrigues(h, rot_ax, angle), h);
     let s_out = parallel_transport(sd, h, h_out);
@@ -326,7 +327,7 @@ pub fn build_proposal(
                         let p_eff = traits.planarity_at(s.pa);
                         let bn_p = unit_or(cross(h_prime, s_prime), any_perp(h_prime));
                         let flank_p = unit_or(cross([0.0, 0.0, 1.0], h_prime), s_prime);
-                        let phi_f = dot(flank_p, bn_p).atan2(dot(flank_p, s_prime));
+                        let phi_f = dot(flank_p, bn_p).atan2_fixed(dot(flank_p, s_prime));
                         for j in 0..m {
                             let t_attach = t_start
                                 + (1.0 - t_start)

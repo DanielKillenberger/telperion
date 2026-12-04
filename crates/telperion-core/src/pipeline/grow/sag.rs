@@ -7,6 +7,7 @@ use super::rng::{
     add, cross, mat_mul, mat_vec, norm, rot_axis_angle, scale, sub, unit_or, MAT3_ID, V3,
 };
 use super::traits::{Traits, GRAVITY};
+use crate::math::Transcendental;
 
 /// Analytic hanging-settle map matching `crates/telperion-space/src/sag/turn.rs`.
 /// `fall0` is angle in [0, pi] from straight down (-Z); returns settled `fall` in [0, fall0].
@@ -16,12 +17,12 @@ pub fn settle_fall(fall0: f64, k: f64) -> f64 {
         return fall0;
     }
     let half = 0.5 * fall0;
-    let s = half.sin() * (-k).exp();
-    let c = half.cos().max(0.0);
+    let s = half.sin_fixed() * (-k).exp_fixed();
+    let c = half.cos_fixed().max(0.0);
     if s == 0.0 && c <= 0.0 {
         return 0.0;
     }
-    2.0 * s.atan2(c)
+    2.0 * s.atan2_fixed(c)
 }
 
 #[derive(Debug, Clone)]
@@ -115,15 +116,15 @@ pub fn sag_tree(arena: &Arena, traits: &Traits) -> SaggedPose {
         );
 
         let r_eff = norm(q_eff);
-        let cap_horiz = q_unbent_eff[0].hypot(q_unbent_eff[1]);
+        let cap_horiz = q_unbent_eff[0].hypot_fixed(q_unbent_eff[1]);
         let min_sec = std::f64::consts::PI * traits.primary_radius_m * traits.primary_radius_m;
         let sec_stiff = s.section.max(min_sec);
         let inertia = (sec_stiff * sec_stiff) / (4.0 * std::f64::consts::PI);
 
         let mut d_rot = MAT3_ID;
         if r_eff > 1e-12 && inertia > 1e-18 && s.length > 0.0 {
-            let horiz = q_eff[0].hypot(q_eff[1]);
-            let fall0 = horiz.atan2(-q_eff[2]);
+            let horiz = q_eff[0].hypot_fixed(q_eff[1]);
+            let fall0 = horiz.atan2_fixed(-q_eff[2]);
             let eff_reach = if horiz > 1e-12 {
                 r_eff * (cap_horiz / horiz).min(1.0)
             } else {
@@ -194,7 +195,7 @@ pub fn measure_sag_delta(arena: &Arena, pose: &SaggedPose, traits: &Traits) -> S
                 + traits.rho_green * s.section * s.length;
             let qx = q_sub[i][0] + w_here * mx;
             let qy = q_sub[i][1] + w_here * my;
-            let m_nm = GRAVITY * qx.hypot(qy);
+            let m_nm = GRAVITY * qx.hypot_fixed(qy);
             moments[i] = m_nm;
             stresses[i] = stress_of_section(m_nm, s.section) * 1e-6;
             if s.parent != u32::MAX {

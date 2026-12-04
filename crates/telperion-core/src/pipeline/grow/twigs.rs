@@ -11,7 +11,7 @@ use super::rng::{
 };
 use super::sag::SaggedPose;
 use super::traits::{ModelConstants, Traits};
-use crate::math::Vec3;
+use crate::math::{Transcendental, Vec3};
 use crate::tree::{Bloom, BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree};
 
 const TAG_TWIG: u64 = 0x5457_4947;
@@ -77,7 +77,7 @@ fn steer_step(
     let sd = any_perp(dir);
     let bn = unit_or(cross(dir, sd), sd);
     let w_vec = scale(
-        add(scale(sd, w_phi.cos()), scale(bn, w_phi.sin())),
+        add(scale(sd, w_phi.cos_fixed()), scale(bn, w_phi.sin_fixed())),
         0.42 * traits.wander_at(pa),
     );
     let delta = scale(
@@ -272,7 +272,7 @@ pub fn append_carried_twigs(
     for (idx, s) in segs.iter().enumerate() {
         if s.alive() {
             let t = pose.tips[idx];
-            r_h_max = r_h_max.max(t[0].hypot(t[1]));
+            r_h_max = r_h_max.max(t[0].hypot_fixed(t[1]));
         }
     }
 
@@ -334,7 +334,7 @@ pub fn append_carried_twigs(
             let phi_sp = phi0 + (tw as f64) * traits.phyllotaxis_rad;
             let phi = if p_eff > 0.0 {
                 let flank = unit_or(cross([0.0, 0.0, 1.0], h), sd_orth);
-                let phi_f = dot(flank, bn).atan2(dot(flank, sd_orth));
+                let phi_f = dot(flank, bn).atan2_fixed(dot(flank, sd_orth));
                 let target = phi_f + std::f64::consts::PI * f64::from((tw as u32) & 1);
                 let mut d_ang = (target - phi_sp).rem_euclid(std::f64::consts::TAU);
                 if d_ang > std::f64::consts::PI {
@@ -344,12 +344,12 @@ pub fn append_carried_twigs(
             } else {
                 phi_sp
             };
-            let radial = add(scale(sd_orth, phi.cos()), scale(bn, phi.sin()));
+            let radial = add(scale(sd_orth, phi.cos_fixed()), scale(bn, phi.sin_fixed()));
             let rot_ax = unit_or(cross(h, radial), bn);
             let tilt = ins_tw * (0.70 + 0.42 * unit_f64(key_mix(k, 1, 2, 3)));
             let mut d = unit_or(rodrigues(h, rot_ax, tilt), radial);
 
-            let r_h = p[0].hypot(p[1]);
+            let r_h = p[0].hypot_fixed(p[1]);
             let rad_scale = if traits.twig_radial_scale > 0.0 {
                 let rf = (r_h / (0.5 * r_h_max).max(0.25)).clamp(0.08, 1.0);
                 1.0 + traits.twig_radial_scale.clamp(0.0, 1.0) * (rf - 1.0)

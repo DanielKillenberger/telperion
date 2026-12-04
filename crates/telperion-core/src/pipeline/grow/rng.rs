@@ -1,4 +1,5 @@
 //! Pure keyed deterministic hashing and minimal 3D vector math (f64).
+use crate::math::Transcendental;
 
 pub type V3 = [f64; 3];
 
@@ -96,7 +97,7 @@ pub fn parallel_transport(side: V3, old_h: V3, new_h: V3) -> V3 {
     let c = dot(old_h, new_h).clamp(-1.0, 1.0);
     let rotated = if s > 1e-9 {
         let u = scale(axis, 1.0 / s);
-        let angle = s.atan2(c);
+        let angle = s.atan2_fixed(c);
         rodrigues(side, u, angle)
     } else if c < 0.0 {
         scale(side, -1.0)
@@ -110,7 +111,7 @@ pub fn parallel_transport(side: V3, old_h: V3, new_h: V3) -> V3 {
 /// Rotate vector `v` around unit `axis` by `angle` radians.
 #[inline]
 pub fn rodrigues(v: V3, axis: V3, angle: f64) -> V3 {
-    let (sa, ca) = angle.sin_cos();
+    let (sa, ca) = angle.sin_cos_fixed();
     let k_cross_v = cross(axis, v);
     let k_dot_v = dot(axis, v);
     [
@@ -142,7 +143,7 @@ pub fn mat_mul(a: &Mat3, b: &Mat3) -> Mat3 {
 }
 
 pub fn rot_axis_angle(axis: V3, angle: f64) -> Mat3 {
-    let (s, c) = angle.sin_cos();
+    let (s, c) = angle.sin_cos_fixed();
     let t = 1.0 - c;
     let [x, y, z] = axis;
     [
@@ -159,5 +160,5 @@ pub fn wander_perp(key: u64, h: V3, side: V3) -> V3 {
     let r = u1.sqrt();
     let theta = 2.0 * std::f64::consts::PI * u2;
     let binorm = unit_or(cross(h, side), any_perp(h));
-    add(scale(side, r * theta.cos()), scale(binorm, r * theta.sin()))
+    add(scale(side, r * theta.cos_fixed()), scale(binorm, r * theta.sin_fixed()))
 }

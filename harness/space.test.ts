@@ -12,7 +12,22 @@ function setting(name: string): SpaceSetting {
   return found;
 }
 
-const palm = presetToParams(presetById("date-palm"));
+const palmBase = presetToParams(presetById("date-palm"));
+// Synthetic legacy /space fixture: shipped Wasm presets omit /space (fn-385.2).
+const palmPreset = {
+  ...palmBase.preset,
+  space: {
+    ages: {
+      "2": {
+        internode: 0.0339,
+        shedding: "never" as const,
+        form: { elevation: 0.1 },
+        zones: { "0": { buds: 1 } },
+      },
+    },
+  },
+};
+const palm = { preset: palmPreset, family: structuredClone(palmPreset) };
 const elevation = setting("form.elevation");
 const internode = setting("internode");
 

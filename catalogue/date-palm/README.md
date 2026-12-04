@@ -31,16 +31,16 @@
 | Pin | Value |
 |---|---|
 | Seed | 7 |
-| Wood vertices | 159010 |
-| Wood triangles | 316760 |
+| Wood vertices | 153150 |
+| Wood triangles | 305040 |
 | Leaf instances | 6554 |
-| Bounds min | -9.925282863947341, -0.059595685452222824, -9.80678946452204 |
-| Bounds max | 9.267554379490427, 21.60964050537907, 9.383758869047535 |
-| Skeleton hash | 2169287505064991713 |
-| Placement hash | 5368843635850610178 |
+| Bounds min | -10.717321580736352, -0.05921311676502228, -10.456043061751547 |
+| Bounds max | 8.175327769285243, 21.887420674166453, 8.963594069886582 |
+| Skeleton hash | 5415457995372522519 |
+| Placement hash | 15154703060386597116 |
 | Element hash | 14216803601877991269 |
 | Leaf band | 1000 to 100000 |
-| Growth reference | 21.60964050537907 m at 40 years |
+| Growth reference | 21.887420674166453 m at 40 years |
 
 ## Reference images
 | Id | Scale | Image | Source | Observation |

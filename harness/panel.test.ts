@@ -8,7 +8,20 @@ import { changed, controls, matches, reset, resetAll, type Control } from "./pan
 import { writeRow } from "./rows";
 import { moveAll } from "./space";
 
-const palm = presetToParams(presetById("date-palm"));
+const palmBase = presetToParams(presetById("date-palm"));
+// Attach a sample /space table to exercise both catalogue rows and optional /space controls (fn-385.2).
+const palmPreset = {
+  ...palmBase.preset,
+  space: {
+    ages: {
+      "2": {
+        internode: 0.0339,
+        form: { elevation: 0.1 },
+      },
+    },
+  },
+};
+const palm = { preset: palmPreset, family: structuredClone(palmPreset) };
 const groups = controls(palm.preset);
 
 function control(id: string): Control {

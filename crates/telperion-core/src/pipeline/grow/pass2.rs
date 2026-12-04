@@ -6,6 +6,7 @@ use super::light::LightField;
 use super::mechanics::AnnualSnapshot;
 use super::rng::V3;
 use super::traits::{round_half_up_u32, ModelConstants, Traits};
+use crate::math::Transcendental;
 
 /// Pass 1 light deposit collection (carried cauline midpoints + continuous apical rosette ring).
 pub fn collect_light_deposits(
@@ -37,7 +38,7 @@ pub fn collect_light_deposits(
             let caul_cap_a = traits.cauline_frac.clamp(0.0, 1.0)
                 * mc.spray_pack
                 * (s.length / traits.fine_shoot_len_m)
-                * (-diam_m / mc.d_bark_m).exp()
+                * (-diam_m / mc.d_bark_m).exp_fixed()
                 * traits.fine_shoot_leaf_m2;
             let a_ex = (a - caul_cap_a).clamp(0.0, traits.rosette_leaf_cap);
             if a_ex > 0.0 {
@@ -62,7 +63,7 @@ pub fn collect_light_deposits(
                 let phi = (k as f64) * traits.phyllotaxis_rad;
                 let dz = r_ros * (0.55 * (1.0 - f) - 0.15 * f);
                 deposits.push((
-                    [tip[0] + r * phi.cos(), tip[1] + r * phi.sin(), tip[2] + dz],
+                    [tip[0] + r * phi.cos_fixed(), tip[1] + r * phi.sin_fixed(), tip[2] + dz],
                     da,
                 ));
             }

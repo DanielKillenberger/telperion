@@ -3,6 +3,7 @@
 //! interior rather than a singular grid vertex (intentional departure from origin-anchored prod).
 
 use super::rng::V3;
+use crate::math::Transcendental;
 
 pub const CELL: f64 = 0.5;
 const INV_CELL_VOL: f32 = 8.0; // 1 / 0.5^3
@@ -41,7 +42,7 @@ pub struct LightScratch {
 /// Standard overcast sky directions (zenith + 60 deg ring + 30 deg ring, 9 rays summing to 1).
 fn sky_directions() -> [(V3, f64); 9] {
     let std_cum = |deg: f64| -> f64 {
-        let s = deg.to_radians().sin();
+        let s = deg.to_radians().sin_fixed();
         (s * s * 0.5 + (2.0 / 3.0) * s * s * s) / (7.0 / 6.0)
     };
     let b0 = std_cum(90.0) - std_cum(75.0);
@@ -55,7 +56,7 @@ fn sky_directions() -> [(V3, f64); 9] {
         let e = elev_deg.to_radians();
         for k in 0..4 {
             let a = (turn_deg + 90.0 * f64::from(k)).to_radians();
-            dirs[idx] = ([e.cos() * a.cos(), e.cos() * a.sin(), e.sin()], share);
+            dirs[idx] = ([e.cos_fixed() * a.cos_fixed(), e.cos_fixed() * a.sin_fixed(), e.sin_fixed()], share);
             idx += 1;
         }
     }

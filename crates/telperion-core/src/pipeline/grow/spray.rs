@@ -5,7 +5,7 @@
 //! `<= 32,000` instance budget. Zero species branches.
 
 use super::traits::Traits;
-use crate::math::Vec3;
+use crate::math::{Transcendental, Vec3};
 use crate::pipeline::foliage::{Element, Level};
 
 /// Compute one-sided optical area of a foliage element mesh.
@@ -185,7 +185,7 @@ pub fn build_composite_spray(base: Element, target_area: f64, traits: &Traits) -
     let ratio = target_area / base_area;
     if ratio > 7.5 {
         let density =
-            ((ratio.ln() - 7.5_f64.ln()) / (120.0_f64.ln() - 7.5_f64.ln())).clamp(0.0, 1.0);
+            ((ratio.ln_fixed() - 7.5_f64.ln_fixed()) / (120.0_f64.ln_fixed() - 7.5_f64.ln_fixed())).clamp(0.0, 1.0);
         return build_conifer_frond(&base, density);
     }
     let k = ratio.round().clamp(1.0, 5.0) as usize;
@@ -212,8 +212,8 @@ pub fn build_composite_spray(base: Element, target_area: f64, traits: &Traits) -
             Vec3::new(0.0, 1.0, 0.12 * (1.0 - planarity))
         } else {
             let px = side * (0.68 + 0.12 * planarity)
-                + (1.0 - planarity) * (0.55 * phi_raw.cos() - side * 0.68);
-            let pz = (1.0 - planarity) * 0.55 * phi_raw.sin() + 0.14 * planarity;
+                + (1.0 - planarity) * (0.55 * phi_raw.cos_fixed() - side * 0.68);
+            let pz = (1.0 - planarity) * 0.55 * phi_raw.sin_fixed() + 0.14 * planarity;
             Vec3::new(px, 0.68, pz)
         };
         let sc = 0.88 + 0.22 * (1.0 - (f - 0.5).abs() * 2.0);

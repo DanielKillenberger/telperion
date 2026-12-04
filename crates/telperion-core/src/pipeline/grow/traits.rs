@@ -3,6 +3,7 @@ use super::rng::{key_mix, unit_f64};
 pub use super::traits_form::FormTraits;
 pub use super::traits_wood::WoodTraits;
 use crate::catalogue::{self, Site};
+use crate::math::Transcendental;
 use crate::Result;
 
 pub const GRAVITY: f64 = 9.81;
@@ -320,7 +321,7 @@ impl Traits {
     pub fn vigor(&self, pa: f64, mc: &ModelConstants) -> f64 {
         let lam = self.lam_clamped(mc);
         let alpha = lam / (1.0 - lam);
-        (1.0 - pa).max(0.0).powf(alpha)
+        (1.0 - pa).max(0.0).powf_fixed(alpha)
     }
     #[inline]
     pub fn pa_step_yr(&self, pa: f64, mc: &ModelConstants) -> f64 {
@@ -372,7 +373,7 @@ impl Traits {
         let x_caul = self.cauline_frac.clamp(0.0, 1.0)
             * mc.spray_pack
             * (length / self.fine_shoot_len_m)
-            * (-diam_m / mc.d_bark_m).exp();
+            * (-diam_m / mc.d_bark_m).exp_fixed();
         let x_ros = self.rosette_leaf_cap / self.fine_shoot_leaf_m2.max(mc.eps_div);
         (x_ros / (x_caul + x_ros).max(mc.eps_div)).clamp(0.0, 1.0)
     }
@@ -388,7 +389,7 @@ impl Traits {
         let x_cauline = self.cauline_frac.clamp(0.0, 1.0)
             * mc.spray_pack
             * (length / self.fine_shoot_len_m)
-            * (-diam_m / mc.d_bark_m).exp();
+            * (-diam_m / mc.d_bark_m).exp_fixed();
         let x_ros = if is_stem_apex && self.rosette_leaf_cap > 0.0 {
             self.rosette_leaf_cap / self.fine_shoot_leaf_m2.max(mc.eps_div)
         } else {
