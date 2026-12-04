@@ -1,0 +1,491 @@
+//! Deterministic, light-guided multi-order meso-twig realization into `Tree` (`fn-384`).
+//! Expands carried cohorts into 2-order curved `NodeKind::Twig` runs attached to structural
+//! nodes, records outer-tip `Bloom` seats when flowering is active, and populates `CarriedCrown`
+//! spans for Stage 4 optical-area foliage packing. Zero species branches.
+
+use super::arena::{mark_main_stem, Arena};
+use super::foliage_pack::{CarriedBearer, CarriedCrown, CarriedSpan};
+use super::light::LightField;
+use super::rng::{
+    add, any_perp, cross, dot, key_mix, norm, rodrigues, scale, sub, unit_f64, unit_or, V3,
+};
+use super::sag::SaggedPose;
+use super::traits::{ModelConstants, Traits};
+use crate::math::Vec3;
+use crate::tree::{Bloom, BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree};
+
+const TAG_TWIG: u64 = 0x5457_4947;
+const TAG_SUB: u64 = 0x5355_4254;
+
+#[derive(Clone, Copy)]
+pub struct SegSpan {
+    pub p0: V3,
+    pub pm: V3,
+    pub p1: V3,
+}
+
+impl SegSpan {
+    #[inline]
+    pub fn sample(&self, frac: f64, fallback_h: V3) -> (V3, V3) {
+        let f = frac.clamp(0.0, 1.0);
+        let (a, b, t) = if f <= 0.5 {
+            (self.p0, self.pm, 2.0 * f)
+        } else {
+            (self.pm, self.p1, 2.0 * (f - 0.5))
+        };
+        let p = [
+            a[0] + t * (b[0] - a[0]),
+            a[1] + t * (b[1] - a[1]),
+            a[2] + t * (b[2] - a[2]),
+        ];
+        let h = unit_or([b[0] - a[0], b[1] - a[1], b[2] - a[2]], fallback_h);
+        (p, h)
+    }
+}
+
+#[inline]
+fn to_yup(p: V3) -> Vec3 {
+    Vec3::new(p[0], p[2], -p[1])
+}
+
+#[inline]
+fn steer_step(
+    dir: V3,
+    g_raw: V3,
+    ds: f64,
+    step_frac: f64,
+    pa: f64,
+    traits: &Traits,
+    step_key: u64,
+    droop_mult: f64,
+) -> V3 {
+    let g_perp = sub(g_raw, scale(dir, dot(g_raw, dir)));
+    let gm = norm(g_perp);
+    let g_dir = if gm > 1e-6 {
+        scale(g_perp, 1.0 / (gm + 0.25))
+    } else {
+        [0.0; 3]
+    };
+    let horiz = unit_or([dir[0], dir[1], 0.0], any_perp(dir));
+    let plag_pull = scale(
+        sub(horiz, scale(dir, dot(horiz, dir))),
+        traits.twig_plagiotropy,
+    );
+    let droop = traits.twig_droop_at(pa) * droop_mult * (0.35 + 0.95 * step_frac);
+    let grav = [0.0, 0.0, -droop];
+    let w_phi = unit_f64(step_key) * std::f64::consts::TAU;
+    let sd = any_perp(dir);
+    let bn = unit_or(cross(dir, sd), sd);
+    let w_vec = scale(
+        add(scale(sd, w_phi.cos()), scale(bn, w_phi.sin())),
+        0.42 * traits.wander_at(pa),
+    );
+    let delta = scale(
+        add(
+            add(scale(g_dir, traits.twig_light_seek), plag_pull),
+            add(grav, w_vec),
+        ),
+        ds,
+    );
+    unit_or(add(dir, delta), dir)
+}
+
+struct ActiveMeta {
+    seg_idx: usize,
+    total_shoots: u32,
+    eff_leaf: f64,
+    l_seg: f64,
+    r_par: f64,
+    is_end: bool,
+}
+
+fn collect_active_bearers(arena: &Arena, light: &LightField, traits: &Traits) -> (Vec<ActiveMeta>, f64) {
+    if traits.cauline_frac <= 0.0 {
+        return (Vec::new(), 0.0);
+    }
+    let segs = &arena.segs;
+    let n = segs.len();
+    let mut has_child = vec![false; n];
+    for s in segs {
+        if s.alive() && s.parent != u32::MAX {
+            has_child[s.parent as usize] = true;
+        }
+    }
+    let mc_def = ModelConstants::default();
+    let is_main = if traits.rosette_leaf_cap > 0.0 {
+        mark_main_stem(segs)
+    } else {
+        Vec::new()
+    };
+    let mut tree_total_leaf = 0.0_f64;
+    let mut active_leaf = 0.0_f64;
+    let mut bearers = Vec::with_capacity(n / 2 + 1);
+    for i in 0..n {
+        let s = &segs[i];
+        let cohorts = arena.seg_cohorts(i);
+        if !s.alive() || cohorts.is_empty() {
+            continue;
+        }
+        let total_shoots: u32 = cohorts.iter().map(|c| c.shoot_count).sum();
+        let r_par = (s.section / std::f64::consts::PI).sqrt();
+        let is_stem_apex = s.terminal_alive() && !is_main.is_empty() && is_main[i];
+        let ros_sh = traits.rosette_share(s.length, 2.0 * r_par, is_stem_apex, &mc_def);
+        let seg_leaf: f64 = cohorts.iter().map(|c| c.leaf_area).sum::<f64>() * (1.0 - ros_sh);
+        if total_shoots == 0 || seg_leaf <= 1e-6 {
+            continue;
+        }
+        tree_total_leaf += seg_leaf;
+        let is_end = !has_child[i];
+        let l_seg = light.sample(s.midpoint_v3());
+        if !is_end && r_par > 0.068 && l_seg < 0.22 {
+            continue;
+        }
+        active_leaf += seg_leaf;
+        bearers.push(ActiveMeta {
+            seg_idx: i,
+            total_shoots,
+            eff_leaf: seg_leaf,
+            l_seg,
+            r_par,
+            is_end,
+        });
+    }
+    if bearers.is_empty() && tree_total_leaf > 0.0 {
+        for i in 0..n {
+            let s = &segs[i];
+            let cohorts = arena.seg_cohorts(i);
+            if !s.alive() || cohorts.is_empty() {
+                continue;
+            }
+            let total_shoots: u32 = cohorts.iter().map(|c| c.shoot_count).sum();
+            let seg_leaf: f64 = cohorts.iter().map(|c| c.leaf_area).sum();
+            if total_shoots > 0 && seg_leaf > 0.0 {
+                active_leaf += seg_leaf;
+                bearers.push(ActiveMeta {
+                    seg_idx: i,
+                    total_shoots,
+                    eff_leaf: seg_leaf,
+                    l_seg: light.sample(s.midpoint_v3()),
+                    r_par: (s.section / std::f64::consts::PI).sqrt(),
+                    is_end: !has_child[i],
+                });
+            }
+        }
+    }
+    if active_leaf > 0.0 && (tree_total_leaf - active_leaf).abs() > 1e-12 {
+        let redist = tree_total_leaf / active_leaf;
+        for b in &mut bearers {
+            b.eff_leaf *= redist;
+        }
+    }
+    (bearers, tree_total_leaf)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_twig_chain(
+    tree: &mut Tree,
+    parent_node: u32,
+    pts: &[(V3, f64, V3)],
+    fallback_sd: V3,
+    base_key: u64,
+    flowering_share: f64,
+) {
+    if pts.len() < 2 {
+        return;
+    }
+    let run_branch = tree.nodes.len() as u32;
+    let base_r = pts[0].1.max(0.0003);
+    let mut parent = parent_node;
+    let mut prev_pos = to_yup(pts[0].0);
+    for (idx, &(pt, rad, dir)) in pts.iter().enumerate() {
+        let pos = to_yup(pt);
+        let seg_len = if idx == 0 {
+            (pos - tree.nodes[parent_node as usize].position).length().max(0.002)
+        } else {
+            (pos - prev_pos).length().max(0.002)
+        };
+        if idx == 0 && (pos - tree.nodes[parent_node as usize].position).length() < 1e-4 {
+            continue;
+        }
+        let r = rad.max(0.00025);
+        let h_y = to_yup(dir);
+        let s_y = to_yup(unit_or(any_perp(dir), fallback_sd));
+        let node_idx = tree.nodes.len() as u32;
+        let mut node = Node::root();
+        node.identity = NodeIdentity::lineage(key_mix(base_key, idx as u64, 0x7477, 0));
+        node.shoot = ShootState {
+            bud_fate: if parent == parent_node {
+                BudFate::Lateral
+            } else {
+                BudFate::Terminal
+            },
+        };
+        node.position = pos;
+        node.parent = Some(parent);
+        node.radius = r;
+        node.start_radius = if parent == parent_node {
+            r
+        } else {
+            tree.nodes[parent as usize].radius.max(r)
+        };
+        node.base_radius = base_r;
+        node.branch = run_branch;
+        node.kind = NodeKind::Twig;
+        node.stem = false;
+        tree.nodes.push(node);
+        tree.frames.push([
+            h_y.x as f32, h_y.y as f32, h_y.z as f32,
+            s_y.x as f32, s_y.y as f32, s_y.z as f32,
+        ]);
+        tree.keys.push((key_mix(base_key, idx as u64, 0x6B65, 0) & 0xFFFF_FFFF) as u32);
+        tree.grown.push(seg_len);
+        parent = node_idx;
+        prev_pos = pos;
+    }
+    if flowering_share > 0.0 && parent != parent_node {
+        tree.blooms.push(Bloom {
+            node: parent,
+            share: flowering_share,
+        });
+    }
+}
+
+/// Append carried light-guided meso-twigs to `tree` and return the `CarriedCrown` for Stage 4.
+#[allow(clippy::too_many_arguments)]
+pub fn append_carried_twigs(
+    arena: &Arena,
+    pose: &SaggedPose,
+    spans: &[Option<SegSpan>],
+    seg_nodes: &[u32],
+    light: &LightField,
+    traits: &Traits,
+    flowering_share: f64,
+    scale_factor: f64,
+    tree: &mut Tree,
+) -> Option<CarriedCrown> {
+    let (bearers, tree_total_leaf) = collect_active_bearers(arena, light, traits);
+    if bearers.is_empty() || tree_total_leaf <= 0.0 {
+        return None;
+    }
+    let segs = &arena.segs;
+    let mut r_h_max = 0.5_f64;
+    for (idx, s) in segs.iter().enumerate() {
+        if s.alive() {
+            let t = pose.tips[idx];
+            r_h_max = r_h_max.max(t[0].hypot(t[1]));
+        }
+    }
+
+    let mut carried_bearers = Vec::with_capacity(bearers.len());
+    let mut chain: Vec<(V3, f64, V3)> = Vec::with_capacity(8);
+
+    for b_info in &bearers {
+        let i = b_info.seg_idx;
+        let par_node = seg_nodes[i];
+        if par_node == u32::MAX {
+            continue;
+        }
+        let s = &segs[i];
+        let sd = pose.sides[i];
+        let h_base = pose.headings[i];
+        let span = spans[i].unwrap_or_else(|| {
+            let b = pose.bases[i];
+            let t = pose.tips[i];
+            SegSpan {
+                p0: b,
+                pm: [0.5 * (b[0] + t[0]), 0.5 * (b[1] + t[1]), 0.5 * (b[2] + t[2])],
+                p1: t,
+            }
+        });
+        let g_seg = light.gradient(s.midpoint_v3());
+        let wood_factor = if b_info.is_end {
+            1.0
+        } else {
+            (1.0 - (b_info.r_par / 0.042).min(0.75)) * (0.45 + 0.55 * b_info.l_seg)
+        };
+        let max_tw = if b_info.is_end { 4usize } else { 1usize };
+        let n_twigs = ((f64::from(b_info.total_shoots).sqrt() * 1.05 * wood_factor).ceil() as usize)
+            .clamp(if b_info.is_end { 2 } else { 1 }, max_tw);
+        let phi0 = unit_f64(key_mix(s.key, TAG_TWIG, 999, 0)) * std::f64::consts::TAU;
+        let ins_tw = traits.insertion_at(s.pa.max(0.55));
+        let sub_pa = (s.pa + 0.15).min(1.0);
+        let sub_droop_eff = traits.twig_droop_at(sub_pa).min(1.5);
+        let p_eff = traits.planarity_at(s.pa);
+        let r_pipe = (b_info.eff_leaf
+            / ((n_twigs as f64)
+                * std::f64::consts::PI
+                * traits.leaf_per_sapwood_lo.max(0.05)
+                * 1e4))
+            .sqrt();
+        let r0 = r_pipe.clamp(0.0010, b_info.r_par.min(0.0038).max(0.0010));
+        let mut leaf_spans = Vec::with_capacity(16);
+
+        for tw in 0..n_twigs {
+            let k = key_mix(s.key, TAG_TWIG, tw as u64, 0);
+            let u_al = ((tw as f64) + 0.25 + 0.5 * unit_f64(k)) / (n_twigs as f64);
+            let frac = if b_info.is_end {
+                0.42 + 0.58 * u_al
+            } else {
+                0.32 + 0.68 * u_al
+            };
+            let (mut p, h) = span.sample(frac, h_base);
+            let bn = unit_or(cross(h, sd), any_perp(h));
+            let sd_orth = unit_or(cross(bn, h), sd);
+            let phi_sp = phi0 + (tw as f64) * traits.phyllotaxis_rad;
+            let phi = if p_eff > 0.0 {
+                let flank = unit_or(cross([0.0, 0.0, 1.0], h), sd_orth);
+                let phi_f = dot(flank, bn).atan2(dot(flank, sd_orth));
+                let target = phi_f + std::f64::consts::PI * f64::from((tw as u32) & 1);
+                let mut d_ang = (target - phi_sp).rem_euclid(std::f64::consts::TAU);
+                if d_ang > std::f64::consts::PI {
+                    d_ang -= std::f64::consts::TAU;
+                }
+                phi_sp + p_eff * d_ang
+            } else {
+                phi_sp
+            };
+            let radial = add(scale(sd_orth, phi.cos()), scale(bn, phi.sin()));
+            let rot_ax = unit_or(cross(h, radial), bn);
+            let tilt = ins_tw * (0.70 + 0.42 * unit_f64(key_mix(k, 1, 2, 3)));
+            let mut d = unit_or(rodrigues(h, rot_ax, tilt), radial);
+
+            let r_h = p[0].hypot(p[1]);
+            let rad_scale = if traits.twig_radial_scale > 0.0 {
+                let rf = (r_h / (0.5 * r_h_max).max(0.25)).clamp(0.08, 1.0);
+                1.0 + traits.twig_radial_scale.clamp(0.0, 1.0) * (rf - 1.0)
+            } else {
+                1.0
+            };
+            let droop_base = if s.order == 0 && traits.whorl_strength > 0.0 {
+                1.0 - traits.whorl_strength.clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            let len = traits.twig_reach_m
+                * rad_scale
+                * (0.55 + 0.65 * unit_f64(key_mix(k, 4, 5, 6)))
+                * (0.55 + 0.45 * wood_factor);
+            let n_steps = ((len / 0.36).round() as usize).clamp(2, 4);
+            let ds = len / (n_steps as f64);
+            chain.clear();
+            chain.push((p, r0, d));
+
+            for st in 1..=n_steps {
+                let sf = (st as f64) / (n_steps as f64);
+                d = steer_step(
+                    d,
+                    g_seg,
+                    ds,
+                    sf,
+                    s.pa,
+                    traits,
+                    key_mix(k, st as u64, 7, 8),
+                    droop_base,
+                );
+                let p_next = add(p, scale(d, ds));
+                let r_st = (r0 * (1.0 - 0.65 * sf)).max(0.0003);
+                chain.push((p_next, r_st, d));
+                if st >= 2 || n_steps <= 2 {
+                    leaf_spans.push(CarriedSpan {
+                        a: p,
+                        b: p_next,
+                        dir: d,
+                        radius: r_st,
+                    });
+                }
+
+                if st < n_steps {
+                    let fk = key_mix(k, TAG_SUB, st as u64, 0);
+                    if unit_f64(fk) < traits.twig_fork_prob {
+                        let side_ax = unit_or(cross(d, [0.0, 0.0, 1.0]), any_perp(d));
+                        let up_ax = unit_or(cross(side_ax, d), bn);
+                        let sub_len = (len
+                            * (1.0 - 0.55 * sf)
+                            * (0.45 + 0.30 * unit_f64(key_mix(fk, 1, 2, 3))))
+                        .max(0.10);
+                        for (si, &sgn) in [-1.0_f64, 1.0_f64].iter().enumerate() {
+                            if si == 1 && unit_f64(key_mix(fk, 9, 10, 11)) > traits.twig_fork_prob {
+                                continue;
+                            }
+                            let s_d0 = unit_or(
+                                add(
+                                    add(scale(d, 0.65), scale(side_ax, 0.68 * sgn)),
+                                    scale(
+                                        up_ax,
+                                        0.22 * (1.0 - traits.twig_plagiotropy)
+                                            - 0.25 * sub_droop_eff,
+                                    ),
+                                ),
+                                d,
+                            );
+                            let sd1 = steer_step(
+                                s_d0,
+                                g_seg,
+                                0.5 * sub_len,
+                                0.4,
+                                sub_pa,
+                                traits,
+                                key_mix(fk, si as u64, 12, 13),
+                                0.75,
+                            );
+                            let sp1 = add(p_next, scale(sd1, 0.5 * sub_len));
+                            let sd2 = steer_step(
+                                sd1,
+                                g_seg,
+                                0.5 * sub_len,
+                                0.9,
+                                sub_pa,
+                                traits,
+                                key_mix(fk, si as u64, 14, 15),
+                                0.95,
+                            );
+                            let sp2 = add(sp1, scale(sd2, 0.5 * sub_len));
+                            let sr0 = (r_st * 0.65).max(0.0003);
+                            let sr1 = (sr0 * 0.68).max(0.00025);
+                            let sr2 = (sr0 * 0.42).max(0.0002);
+                            leaf_spans.push(CarriedSpan {
+                                a: p_next,
+                                b: sp1,
+                                dir: sd1,
+                                radius: sr1,
+                            });
+                            leaf_spans.push(CarriedSpan {
+                                a: sp1,
+                                b: sp2,
+                                dir: sd2,
+                                radius: sr2,
+                            });
+                            let tip_bloom = if b_info.is_end { flowering_share } else { 0.0 };
+                            push_twig_chain(
+                                tree,
+                                par_node,
+                                &[(p_next, sr0, sd1), (sp1, sr1, sd1), (sp2, sr2, sd2)],
+                                sd,
+                                key_mix(fk, si as u64, 0x5355, 0),
+                                tip_bloom,
+                            );
+                        }
+                    }
+                }
+                p = p_next;
+            }
+            let tip_bloom = if b_info.is_end { flowering_share } else { 0.0 };
+            push_twig_chain(tree, par_node, &chain, sd, k, tip_bloom);
+        }
+
+        carried_bearers.push(CarriedBearer {
+            seg_key: s.key,
+            pa: s.pa,
+            eff_leaf: b_info.eff_leaf,
+            sd,
+            spans: leaf_spans,
+        });
+    }
+
+    Some(CarriedCrown {
+        traits: *traits,
+        bearers: carried_bearers,
+        total_leaf: tree_total_leaf,
+        scale: scale_factor,
+    })
+}

@@ -183,6 +183,11 @@ pub struct Tree {
     /// as `leafing` is.
     #[cfg_attr(feature = "json", serde(skip))]
     pub clothing: Option<usize>,
+    /// Carried cauline crown spans from Stage 2 closed-loop growth (`fn-384`),
+    /// consumed by Stage 4 optical-area spray packing. None on hand-built trees
+    /// or pure apical-rosette monocots (`caulineFrac == 0`).
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) carried: Option<crate::pipeline::grow::CarriedCrown>,
 }
 
 /// The year a tree is drawn in (fn-270 R5b): its age in years, whole or a

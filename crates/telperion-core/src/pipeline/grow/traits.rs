@@ -182,7 +182,7 @@ impl Default for ModelConstants {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Traits {
     pub rho_dry: f64,
     pub rho_green: f64,

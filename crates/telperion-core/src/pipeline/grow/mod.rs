@@ -2,8 +2,10 @@
 #![allow(dead_code)]
 
 pub(crate) mod arena;
+pub(crate) mod convert;
 mod deficit;
 pub(crate) mod engine;
+pub(crate) mod foliage_pack;
 pub(crate) mod light;
 mod mechanics;
 mod pass2;
@@ -12,15 +14,25 @@ pub(crate) mod rng;
 pub(crate) mod sag;
 mod sinks;
 mod solver;
+#[cfg(feature = "geometry")]
+pub(crate) mod spray;
 mod trait_curves;
 mod traits;
 mod traits_form;
 mod traits_wood;
+pub(crate) mod twigs;
 
 #[cfg(test)]
 mod tests;
 
+pub(crate) use convert::grow;
 #[allow(unused_imports)]
 pub(crate) use engine::{grow_closed_loop, GrownTree};
+#[allow(unused_imports)]
+pub(crate) use foliage_pack::CarriedCrown;
+#[cfg(feature = "geometry")]
+pub(crate) use foliage_pack::{place_carried_sprays, MAX_INSTANCES};
+#[cfg(feature = "geometry")]
+pub(crate) use spray::build_composite_spray;
 #[allow(unused_imports)]
 pub use traits::{FormTraits, GrowthTraits, ModelConstants, Traits, WoodTraits};

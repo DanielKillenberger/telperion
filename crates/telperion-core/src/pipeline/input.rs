@@ -9,7 +9,9 @@ use crate::pipeline::foliage::Reach;
 use crate::{
     envelope::Envelope,
     math::Vec3,
+    pipeline::bias::SupernaturalParams,
     pipeline::foliage::{BloomParams, CanopyParams, ElementParams, TwigPlacement},
+    pipeline::grow::GrowthTraits,
     pipeline::surface::SurfaceParams,
     pipeline::twigs::TwigParams,
     presets::{space::Space, Family},
@@ -46,9 +48,11 @@ pub(crate) struct Inputs {
 #[derive(Debug, Clone)]
 pub(crate) struct GrowInput<'f> {
     pub(crate) space: Cow<'f, Space>,
+    pub(crate) traits: GrowthTraits,
     pub(crate) age: f64,
     pub(crate) seed: u32,
     pub(crate) supernatural: Supernatural,
+    pub(crate) bias_supernatural: SupernaturalParams,
     /// The crown's rows a rosette's stem establishes by (fn-275 R2a).
     pub(crate) canopy: crate::pipeline::foliage::CanopyParams,
 }
@@ -65,9 +69,11 @@ impl<'f> GrowInput<'f> {
         };
         Ok(Self {
             space,
+            traits: family.traits,
             age: family.age,
             seed: family.skeleton.seed,
             supernatural: family.supernatural,
+            bias_supernatural: family.skeleton.bias.supernatural,
             canopy: family.canopy,
         })
     }
