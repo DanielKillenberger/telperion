@@ -115,9 +115,9 @@
 # and sky, reads the mean linear colour of S3's limb bark
 # (.flow/references/european-beech/S3-branching-limbs.jpg, every pixel
 # greener than blue: 0.091/0.086/0.034); the render reads 0.089/0.086/0.035.
-/material/barkRed = 0.04
-/material/barkGreen = 0.04
-/material/barkBlue = 0.0165
+/material/barkRed = 0.135
+/material/barkGreen = 0.140
+/material/barkBlue = 0.142
 
 # Rough, not glossy, in the oak's and the spruce's range after the
 # owner read the close-ups as plastic. At B-BASE's own light the old
@@ -133,22 +133,19 @@
 # drew a row redder by 0.85 in green and 0.78 in blue, so the row is
 # set greener than the band; unrendered until the beech's table lands.
 # Smooth grey from about 1.6 cm across.
-/material/shootRed = 0.14
-/material/shootGreen = 0.13
-/material/shootBlue = 0.085
+/material/shootRed = 0.095
+/material/shootGreen = 0.092
+/material/shootBlue = 0.082
 /material/shootRadius = 0.004
 
-# Darker, owner (fn-193): matched by render to S2 Nettleden's summer
-# crown (mean linear colour of a 500 px crop inside it at 700,250:
-# 0.062/0.069/0.032), read from the rendered crown of the 80-cycle space
-# beech under the stills' light, which reads 0.064/0.075/0.042; the back
-# face keeps its earlier ratio to the front.
-/material/leafFrontRed = 0.021
-/material/leafFrontGreen = 0.0158
-/material/leafFrontBlue = 0.0067
-/material/leafBackRed = 0.037
-/material/leafBackGreen = 0.0307
-/material/leafBackBlue = 0.0114
+# Summer beech green (fn-383 Rung 2A): replaces muddy brown R > G values
+# so the sunlit dome reads as living summer Fagus sylvatica foliage.
+/material/leafFrontRed = 0.032
+/material/leafFrontGreen = 0.072
+/material/leafFrontBlue = 0.018
+/material/leafBackRed = 0.048
+/material/leafBackGreen = 0.092
+/material/leafBackBlue = 0.028
 
 /material/hueRangeLow = -0.02
 /material/hueRangeHigh = 0.02
@@ -191,38 +188,20 @@
 # A matte cuticle's glint: at 0.48, the glossiest leaf in the
 # catalogue, the sun's white highlight read as plastic (owner,
 # fn-54); the oak's is 0.35 and the birch's 0.28.
-/material/cuticleGloss = 0.18
+/material/cuticleGloss = 0.12
 /material/skyOcclusionStrength = 0.35
 
-# A dense crown lit as one mass (fn-52): the lighting normal bends
-# most of the way to the crown's outward direction and the sun wraps
-# a little past the terminator, so the sky-lit top and the sunward
-# shell carry the crown. A thin blade transmits close to evenly
-# (Jacquemoud & Ustin 2019, Leaf Optical Properties), sky and sun
-# alike. The glossy cuticle's sheen sits above a smooth wax's 0.04:
-# B-WHOLE's brightest centre pixels are a pale, sky-lit green,
-# 149/180/152, not sky; at 0.1 the whole crown greyed. Set against
-# B-WHOLE's centre, sRGB 71/94/74 under overcast, where this row
-# drew 61/84/65 before the short shoots.
-/material/canopyNormal = 0.8
-/material/lightWrap = 0.4
-/material/diffuseTransmission = 1.0
-/material/leafSheen = 0.08
+# A dense crown lit as one mass (fn-52 / fn-383): softer sheen so flat
+# leaves do not mirror pale blue sky across beech->spruce walks.
+/material/canopyNormal = 0.72
+/material/lightWrap = 0.35
+/material/diffuseTransmission = 0.85
+/material/leafSheen = 0.03
 
-# The crown over a leaf takes its sky, so the dome's underside falls
-# into its own shade: B-WHOLE's leaf mass falls from 125 at the top
-# sixth to 52 at the bottom, and 0.15 a radius drew 91 to 55, where
-# no shade drew the bottom brighter than the middle. Under the short
-# shoots' denser mass, 0.1 lifts the centre by two and a half points
-# over 0.15 and still falls from 126 at the top sixth to 76.
-/material/crownShade = 0.1
+# Crown and per-clump depth shading (fn-383 Rung 2A).
+/material/crownShade = 0.22
 
-# Each clump of leaves takes the sky from what hangs under it (fn-54):
-# B-WHOLE's crown reads as lit billows with shade pockets under and
-# between them, which one smooth ellipsoid cannot draw. The whole of
-# the row, so a leaf under a full clump sees none of the sky its
-# own mass holds off.
-/material/lobeShade = 0.7
+/material/lobeShade = 0.72
 
 # Lichen and lenticels turned down so limbs read smooth, as S3's do
 # (owner, fn-193: the white flecks read as a speckled bark). No strip

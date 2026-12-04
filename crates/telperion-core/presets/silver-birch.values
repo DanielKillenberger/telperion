@@ -224,47 +224,41 @@
 # clear of the shadow mode below it, 0.227/0.241/0.111 (leaf_colour.py).
 # No reference shows a leaf's underside or a backlit leaf apart from the
 # rest, so the back and the transmitted tint take the same colour.
-/material/leafFrontRed = 0.227
-/material/leafFrontGreen = 0.241
-/material/leafFrontBlue = 0.111
-/material/leafBackRed = 0.227
-/material/leafBackGreen = 0.241
-/material/leafBackBlue = 0.111
+/material/leafFrontRed = 0.068
+/material/leafFrontGreen = 0.148
+/material/leafFrontBlue = 0.036
+/material/leafBackRed = 0.086
+/material/leafBackGreen = 0.162
+/material/leafBackBlue = 0.048
 
 # The old birch's base turns black and fissured (JRC: the bark "with
 # age darkens and develops fissures"; OSU: "with age, trunk becomes
-# mostly black"). fn-221's old bark: a near-black grey-brown, deeply
-# furrowed, taken over from 23 cm of radius to 29 cm: the 40-year stem
-# stays white above its flare, the 80-year base is black to about a
-# metre. The crest tint above
-# keeps the ridges a lighter grey on it, as in S1.
+# mostly black"). Calibrated for age-40 DBH (~38 cm, r = 0.19 m) so
+# the lower bole develops dark fissured bark while the upper stem
+# and limbs stay luminous chalk white (fn-383 Rung 2A).
 /material/matureRed = 0.05
 /material/matureGreen = 0.048
 /material/matureBlue = 0.045
-/material/matureFurrowStrength = 0.8
-/material/matureRadius = 0.3
-/material/matureSpan = 0.07
+/material/matureFurrowStrength = 0.85
+/material/matureRadius = 0.155
+/material/matureSpan = 0.055
 
 /material/hueRangeLow = -0.025
 /material/hueRangeHigh = 0.025
 /material/interiorDarkening = 0.15
 
-# fn-40: the old base is dark and fissured and the stem above it
-# smooth. Relief comes in with maturity, from a radius of one ridge
-# width to two and a half, so at 8 cm it holds the root flare (20 cm
-# at a quarter metre, 13 cm at one metre, 10 cm by four at seed 1)
-# and leaves the stem and every limb smooth. Long, deep furrows.
-# On the engine tree (fn-213) relief starts at 16 cm, so the 40-year
-# stem stays white and the old flare fissures.
-/material/ridgeScale = 0.16
+# fn-40 / fn-383: ridgeScale = 0.065 lets bark relief mature right
+# where matureRadius brings in dark furrows on the lower trunk,
+# while furrowStrength stays 0 on young smooth white bark above.
+/material/ridgeScale = 0.065
 /material/plateScale = 0.4
 /material/roughnessDetail = 0.1
 /material/veinScale = 6.0
 /material/veinContrast = 0.8
 /material/transmissionStrength = 0.6
-/material/transmissionRed = 0.227
-/material/transmissionGreen = 0.241
-/material/transmissionBlue = 0.111
+/material/transmissionRed = 0.16
+/material/transmissionGreen = 0.34
+/material/transmissionBlue = 0.06
 /material/thickness = 0.45
 /material/fissureRed = -0.44
 /material/fissureGreen = -0.44
@@ -283,7 +277,7 @@
 /material/marginRed = 0.03
 /material/marginGreen = 0.05
 /material/marginBlue = 0.01
-/material/cuticleGloss = 0.28
+/material/cuticleGloss = 0.18
 /material/skyOcclusionStrength = 0.4
 
 # The plate network as peeling strips: 1.5 cm plates at the base's
@@ -313,27 +307,23 @@
 /material/lichenStrength = 0.45
 /material/lenticelDensity = 18.0
 /material/lenticelLength = 0.06
-/material/lenticelStrength = 0.72
-/material/lenticelTint = -0.62
+/material/lenticelStrength = 0.82
+/material/lenticelTint = -0.74
 /material/peelCurl = 0.3
 /material/peelRed = 0.33
 /material/peelGreen = 0.315
 /material/peelBlue = 0.29
 
 # The same canopy as the beech's (fn-52), with a softer terminator
-# for the airy hanging crown and a less glossy cuticle. Set against
-# S-WHOLE, whose centre pixels sit above half brightness a fifth of
-# the time: this row puts 20% of the leaf pixels there, where the
-# card put 2%, and the centre's leaf pixels read 81 against the
-# photograph's 83.
-/material/canopyNormal = 0.8
-/material/lightWrap = 0.5
-/material/diffuseTransmission = 1.0
-/material/leafSheen = 0.06
+# for the airy hanging crown and a less glossy cuticle.
+/material/canopyNormal = 0.72
+/material/lightWrap = 0.42
+/material/diffuseTransmission = 0.90
+/material/leafSheen = 0.035
 
-# S-WHOLE's crown falls from 153 at the top sixth to 38 at the
-# bottom; 0.2 a radius draws 156 to 45.
-/material/crownShade = 0.2
+# Crown and per-clump depth shading (fn-383 Rung 2A).
+/material/crownShade = 0.24
+/material/lobeShade = 0.55
 
 # fn-55: as the beech's. S-BARK's chalk white is grained at the pixel
 # in the photograph: 2 mm cells, two and a bit pixels at S-BARK's

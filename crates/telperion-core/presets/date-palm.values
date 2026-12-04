@@ -25,7 +25,7 @@
 /skeleton/twigs/curtainStepClearance = 0.725
 /radii/trunkRadius = 0.013
 /radii/lengthTaper = 0.25
-/surface/flareRadius = 2.0
+/surface/flareRadius = 1.28
 
 # The crown (fn-109): a rosette of pinnate fronds at the apex and
 # nothing borne below it. fn-277 (host, 2026-10-14): a palm bears its
@@ -114,41 +114,64 @@
 # crown's envelope, where the default shell cull drops most of it.
 /shellDepth = 0.85
 
-# Bark: a warm brown, with plate, fissure, crest and weathering relief.
-/material/barkRed = 0.325
-/material/barkGreen = 0.1975
-/material/barkBlue = 0.135
-/material/barkRoughness = 0.7775
+# Bark: weathered dark grey-brown fibrous palm trunk and leaf bases
+# (fn-383 Rung 2A), replacing bright pinkish-tan base and +0.44 red fissures.
+/material/barkRed = 0.095
+/material/barkGreen = 0.078
+/material/barkBlue = 0.060
+/material/barkRoughness = 0.92
 /material/furrowStrength = 0.85
 /material/plateScale = 0.1125
 /material/plateFurrowWidth = 0.0375
 /material/ridgeScale = 0.01
-/material/fissureRed = 0.4375
-/material/fissureStrength = 0.3
-/material/crestRed = 0.04375
-/material/crestStrength = 0.225
-/material/depthStrength = 0.075
-/material/orientationRed = 0.03
+/material/fissureRed = -0.055
+/material/fissureGreen = -0.048
+/material/fissureBlue = -0.040
+/material/fissureStrength = 0.65
+/material/crestRed = 0.055
+/material/crestGreen = 0.048
+/material/crestBlue = 0.038
+/material/crestStrength = 0.35
+/material/cavityStrength = 0.55
+/material/depthStrength = 0.15
+/material/orientationRed = -0.015
 /material/orientationStrength = 0.225
-/material/weatheringRed = 0.00875
-/material/weatheringStrength = 0.3
+/material/weatheringRed = 0.015
+/material/weatheringGreen = 0.015
+/material/weatheringBlue = 0.012
+/material/weatheringStrength = 0.35
 
-# Leaflets: a dull grey-green, the same on both faces, varying little.
-/material/leafFrontRed = 0.12
-/material/leafFrontGreen = 0.16
-/material/leafFrontBlue = 0.1175
-/material/leafBackRed = 0.12
-/material/leafBackGreen = 0.15375
-/material/leafBackBlue = 0.11625
+# Leaflets: silvery-sage Phoenix dactylifera green with wrap lighting
+# and diffuse translucency so shadowed fronds stay legible (fn-383 Rung 2A).
+/material/leafFrontRed = 0.068
+/material/leafFrontGreen = 0.115
+/material/leafFrontBlue = 0.074
+/material/leafBackRed = 0.074
+/material/leafBackGreen = 0.118
+/material/leafBackBlue = 0.078
 /material/hueRangeLow = -0.0275
 /material/hueRangeHigh = 0.0275
 /material/brightnessRangeLow = -0.04
 /material/brightnessRangeHigh = 0.03625
+/material/interiorDarkening = 0.20
+/material/transmissionStrength = 0.45
+/material/transmissionRed = 0.18
+/material/transmissionGreen = 0.34
+/material/transmissionBlue = 0.14
+/material/thickness = 0.85
+/material/cuticleGloss = 0.16
+/material/skyOcclusionStrength = 0.35
+/material/canopyNormal = 0.45
+/material/lightWrap = 0.45
+/material/diffuseTransmission = 0.65
+/material/leafSheen = 0.04
+/material/crownShade = 0.22
+/material/lobeShade = 0.45
 
-# Dead fronds of the skirt, brown to grey; set before tuning.
-/material/leafDeadRed = 0.34
-/material/leafDeadGreen = 0.29
-/material/leafDeadBlue = 0.22
+# Dead fronds of the skirt: dry golden-tan palm thatch (fn-383 Rung 2A).
+/material/leafDeadRed = 0.185
+/material/leafDeadGreen = 0.138
+/material/leafDeadBlue = 0.072
 
 # The age the harness opens the tree at (fn-198 host decision 5); the
 # engine grows the tree to it.
