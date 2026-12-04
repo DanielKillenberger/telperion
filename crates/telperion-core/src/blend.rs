@@ -9,6 +9,7 @@ use crate::{
     Error, Result,
 };
 
+#[cfg(feature = "legacy-space")]
 mod size;
 
 /// The family at `t` between `a` and `b`, where 0 is `a` and 1 is `b`, both
@@ -69,6 +70,7 @@ pub fn centroid(points: &[(&Family, f64)]) -> Result<Family> {
 }
 
 /// The rows' point, shrunk to its ends' size where both carry a species.
+#[cfg(feature = "legacy-space")]
 fn sized(mut f: Family, ends: &[(&Family, f64)]) -> Result<Family> {
     let Some(shape) = f.space.species.take() else {
         return Ok(f);
@@ -79,6 +81,11 @@ fn sized(mut f: Family, ends: &[(&Family, f64)]) -> Result<Family> {
         .filter_map(|(e, w)| e.space.species.as_ref().map(|s| (s, *w)))
         .collect();
     f.space.species = Some(size::sized(shape, &ends, f.age as u32)?);
+    Ok(f)
+}
+
+#[cfg(not(feature = "legacy-space"))]
+fn sized(f: Family, _ends: &[(&Family, f64)]) -> Result<Family> {
     Ok(f)
 }
 
@@ -153,6 +160,7 @@ fn mixed(a: &Family, b: &Family, t: f64) -> Result<Family> {
 /// R1a). A walk from a family with no species to one with one is refused
 /// by name: there is no species to start from; so is one between two
 /// sites' light.
+#[cfg(feature = "legacy-space")]
 fn space(a: &Space, b: &Space, t: f64, age: u32) -> Result<Space> {
     let species = match (&a.species, &b.species) {
         (Some(x), Some(y)) => Some(
@@ -173,6 +181,11 @@ fn space(a: &Space, b: &Space, t: f64, age: u32) -> Result<Space> {
         trunk,
         light: a.light,
     })
+}
+
+#[cfg(not(feature = "legacy-space"))]
+fn space(_a: &Space, _b: &Space, _t: f64, _age: u32) -> Result<Space> {
+    Ok(Space)
 }
 
 /// A growth override neither row states is left to the envelope, as it was on

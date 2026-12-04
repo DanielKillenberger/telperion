@@ -22,7 +22,7 @@ pub(crate) fn segments(params: &SurfaceParams) -> usize {
 pub(crate) fn sides(radius: f64, most: usize) -> usize {
     let flat = |n: usize| radius * (1.0 - (std::f64::consts::PI / n as f64).cos_fixed());
     let mut n = 3;
-    while n < most && flat(n) > crate::pipeline::space::FINEST {
+    while n < most && flat(n) > crate::pipeline::FINEST {
         n += 1;
     }
     n

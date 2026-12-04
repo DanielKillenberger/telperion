@@ -148,7 +148,7 @@ pub fn keeps(q: u16, key: u32, ordinal: u32) -> bool {
     if q == KEEP {
         return true;
     }
-    let stream = super::mix32(key ^ telperion_space::lineage_keys::RETAIN as u32);
+    let stream = super::mix32(key ^ crate::support::lineage_keys::RETAIN as u32);
     let step = ordinal.wrapping_add(1).wrapping_mul(0x9e37_79b9);
     (super::mix32(stream.wrapping_add(step)) >> 16) < u32::from(q)
 }

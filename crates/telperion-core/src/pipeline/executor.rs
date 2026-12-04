@@ -31,11 +31,13 @@ pub fn grow(family: &Family) -> Result<Grown> {
 }
 
 /// What a family's tree grows by: the engine's species and the request.
+#[cfg(feature = "legacy-space")]
 pub struct Growth {
     pub species: telperion_space::Species,
     pub request: telperion_space::Request,
 }
 
+#[cfg(feature = "legacy-space")]
 impl Growth {
     /// The year the tree is drawn in, `fraction` into its last, by its
     /// seed's PA, the first (`Tree::year`; fn-270 R5b).
@@ -53,6 +55,7 @@ impl Growth {
 
 /// The family's growth (`Growth`). A family with no engine species is
 /// refused by name.
+#[cfg(feature = "legacy-space")]
 pub fn growth(family: &Family) -> Result<Growth> {
     let (species, request) = super::space::growth(GrowInput::of(family)?)?;
     Ok(Growth { species, request })

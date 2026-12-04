@@ -14,11 +14,14 @@ use crate::{
     pipeline::grow::GrowthTraits,
     pipeline::surface::SurfaceParams,
     pipeline::twigs::TwigParams,
-    presets::{space::Space, Family},
+    presets::Family,
     supernatural::Supernatural,
     tree::Tree,
     Result,
 };
+#[cfg(feature = "legacy-space")]
+use crate::presets::space::Space;
+#[cfg(feature = "legacy-space")]
 use std::borrow::Cow;
 
 mod folds;
@@ -47,7 +50,10 @@ pub(crate) struct Inputs {
 /// it, with the group's flowering laid over it while the group is on.
 #[derive(Debug, Clone)]
 pub(crate) struct GrowInput<'f> {
+    #[cfg(feature = "legacy-space")]
     pub(crate) space: Cow<'f, Space>,
+    #[cfg(not(feature = "legacy-space"))]
+    pub(crate) _marker: std::marker::PhantomData<&'f ()>,
     pub(crate) traits: GrowthTraits,
     pub(crate) age: f64,
     pub(crate) seed: u32,
@@ -65,12 +71,14 @@ impl<'f> GrowInput<'f> {
     /// engine judges the leaf it lands on (fn-351 review, host).
     pub(crate) fn of(family: &'f Family) -> Result<Self> {
         family.drawn_leaf()?;
+        #[cfg(feature = "legacy-space")]
         if let Some(species) = &family.space.species {
             species.validate().map_err(|e| crate::Error::InvalidValue {
                 field: "engine",
                 value: e.to_string(),
             })?;
         }
+        #[cfg(feature = "legacy-space")]
         let natural_internode = family
             .space
             .species
@@ -78,12 +86,18 @@ impl<'f> GrowInput<'f> {
             .and_then(|s| s.states.get(2))
             .map(|s| s.internode)
             .filter(|&v| v > 1e-6);
+        #[cfg(not(feature = "legacy-space"))]
+        let natural_internode = None;
+        #[cfg(feature = "legacy-space")]
         let space = match family.applied() {
             Cow::Borrowed(f) => Cow::Borrowed(&f.space),
             Cow::Owned(f) => Cow::Owned(f.space),
         };
         Ok(Self {
+            #[cfg(feature = "legacy-space")]
             space,
+            #[cfg(not(feature = "legacy-space"))]
+            _marker: std::marker::PhantomData,
             traits: family.traits,
             age: family.age,
             seed: family.skeleton.seed,

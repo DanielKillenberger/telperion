@@ -182,6 +182,6 @@ impl SupernaturalPrimary {
 
     /// Each age and its override.
     pub fn values(&self) -> impl Iterator<Item = (usize, Option<f64>)> + '_ {
-        (0..telperion_space::AGES).map(|k| (k, self.get(k)))
+        (0..crate::support::AGES).map(|k| (k, self.get(k)))
     }
 }

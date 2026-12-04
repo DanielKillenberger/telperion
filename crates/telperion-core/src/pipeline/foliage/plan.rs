@@ -22,7 +22,7 @@ use stations::addressable;
 #[cfg(feature = "geometry")]
 pub(crate) use stations::spacing;
 pub(crate) use stations::{station_at, station_count};
-use telperion_space::organ;
+use crate::support::{organ, organs as draw_organs};
 
 /// Capability check only; `runs` still validates every parameter. Limb
 /// clumping and a canopy without a twig layer have no plan, so such a
@@ -455,7 +455,7 @@ pub(super) fn bearing_runs(tree: &Tree, p: CanopyParams) -> Vec<Vec<usize>> {
 /// Whether the run of leaf-bearing wood `nodes` keeps its leaves: by its
 /// draw at the cauline share, under its first node's key (fn-277).
 pub(super) fn cauline(tree: &Tree, p: CanopyParams, nodes: &[usize]) -> bool {
-    telperion_space::organs(p.cauline, tree.key(nodes[1]), organ::CAULINE) == 1
+    draw_organs(p.cauline, tree.key(nodes[1]), organ::CAULINE) == 1
 }
 
 /// Whether a node bears leaves: a twig, or wood within the slender bound,

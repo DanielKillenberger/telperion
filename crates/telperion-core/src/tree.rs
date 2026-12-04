@@ -204,7 +204,7 @@ pub struct Year {
 
 /// A 32-bit finaliser: the one the leaves' draws already use.
 pub fn mix32(z: u32) -> u32 {
-    telperion_space::mix32(z)
+    crate::support::mix32(z)
 }
 
 /// A node's key: its axis's lineage and its phytomer's place along the

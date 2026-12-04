@@ -1,5 +1,5 @@
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
-pub(crate) use telperion_space::Transcendental;
+pub(crate) use crate::support::Transcendental;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]

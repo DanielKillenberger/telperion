@@ -1,20 +1,17 @@
 //! Compiles the preset value files in `presets/` into typed Rust tables, one
 //! constant a file and the lookup from a preset to its table. The grammar is
 //! judged here and the catalogue judges every row as the crate compiles
-//! (`src/presets/table.rs`), each refusal naming the file and the line. An
-//! engine species' `/space` rows are judged here, by their place and form
-//! and by the engine itself (`src/presets/space.rs`).
+//! (`src/presets/table.rs`), each refusal naming the file and the line.
+//! Legacy `/space` tables are emitted only under the `legacy-space` feature
+//! so `telperion-wasm` carries zero `/space` static data (`fn-385.2`).
 use std::path::Path;
 
 #[path = "src/presets/grammar.rs"]
 mod grammar;
-// The writer half is the crate's; the build only reads.
-#[allow(dead_code)]
-#[path = "src/presets/space.rs"]
-mod space;
 
 fn main() {
     println!("cargo::rerun-if-changed=presets");
+    let emit_space = std::env::var_os("CARGO_FEATURE_LEGACY_SPACE").is_some();
     let dir =
         Path::new(&std::env::var("CARGO_MANIFEST_DIR").expect("cargo sets it")).join("presets");
     let mut names: Vec<String> = std::fs::read_dir(&dir)
@@ -36,22 +33,28 @@ fn main() {
         let rows = grammar::parse(&text).unwrap_or_else(|why| panic!("presets/{name}:{why}"));
         let id = name.trim_end_matches(".values");
         let constant = id.replace('-', "_").to_ascii_uppercase();
-        let (engine, rows): (Vec<_>, Vec<_>) = rows.into_iter().partition(|r| space::holds(r.path));
-        judge(name, &engine);
-        out +=
-            &format!("pub const {constant}_SPACE: &[(&str, crate::presets::space::Cell)] = &[\n");
-        for row in &engine {
+        let (engine, rows): (Vec<_>, Vec<_>) = rows
+            .into_iter()
+            .partition(|r| r.path.starts_with("/space/"));
+        if emit_space {
             out += &format!(
-                "    ({:?}, crate::presets::space::Cell::{:?}),\n",
-                row.path,
-                space::Cell::of(row)
+                "#[cfg(feature = \"legacy-space\")]\npub const {constant}_SPACE: &[(&str, crate::presets::space::Cell)] = &[\n"
             );
+            for row in &engine {
+                let cell = match row.form {
+                    grammar::Form::Whole | grammar::Form::Real => {
+                        format!("Number({:?})", row.number())
+                    }
+                    grammar::Form::Switch => format!("Switch({:?})", row.number() != 0.0),
+                    grammar::Form::Never => "Never".into(),
+                };
+                out += &format!("    ({:?}, crate::presets::space::Cell::{cell}),\n", row.path);
+            }
+            out += "];\n";
+            spaces += &format!("        Preset::{} => {constant}_SPACE,\n", variant(id));
         }
-        out += "];\n";
-        spaces += &format!("        Preset::{} => {constant}_SPACE,\n", variant(id));
         out += &format!("crate::preset_values!({constant}, {name:?}, [\n");
         for row in rows {
-            // The shortest text that reads back as the same double.
             let value = row.number();
             out += &format!(
                 "    ({}, {:?}, {:?}, {value:?}),\n",
@@ -64,29 +67,13 @@ fn main() {
     out += &format!(
         "pub fn rows(preset: Preset) -> &'static [super::Value] {{\n    match preset {{\n{arms}    }}\n}}\n"
     );
-    out += &format!(
-        "pub fn space(preset: Preset) -> &'static [(&'static str, crate::presets::space::Cell)] {{\n    match preset {{\n{spaces}    }}\n}}\n"
-    );
+    if emit_space {
+        out += &format!(
+            "#[cfg(feature = \"legacy-space\")]\npub fn space(preset: Preset) -> &'static [(&'static str, crate::presets::space::Cell)] {{\n    match preset {{\n{spaces}    }}\n}}\n"
+        );
+    }
     let path = Path::new(&std::env::var("OUT_DIR").expect("cargo sets it")).join("presets.rs");
     std::fs::write(path, out).expect("OUT_DIR is writable");
-}
-
-/// Refuses, naming the file and the line, a `/space` row off its place or
-/// form, and a species the engine cannot draw.
-fn judge(name: &str, rows: &[grammar::Line]) {
-    let cells = rows.iter().map(|r| (r.path, space::Cell::of(r)));
-    let read = space::read(cells).unwrap_or_else(|why| {
-        let at = rows
-            .iter()
-            .find(|r| why.starts_with(r.path))
-            .map_or(0, |r| r.at);
-        panic!("presets/{name}:{at}: {why}")
-    });
-    if let Some(species) = &read.species {
-        if let Err(why) = species.validate() {
-            panic!("presets/{name}: the engine refuses its species: {why}");
-        }
-    }
 }
 
 /// `date-palm` as its variant, `DatePalm`.

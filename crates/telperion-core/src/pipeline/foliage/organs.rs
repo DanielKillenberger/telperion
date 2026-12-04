@@ -4,7 +4,7 @@
 //! placement its leaflets and spines, so the expected count is the row's
 //! and a walk between leaf forms changes the leaves by degree.
 use super::CanopyParams;
-use telperion_space::{organ, organs, placement_key};
+use crate::support::{organ, organs, placement_key};
 
 /// The table the apex of the stem keyed `stem` draws its crown by: the
 /// whole fronds and dead fronds its draws give it.

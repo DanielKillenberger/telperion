@@ -19,5 +19,5 @@ pub struct Cluster {
 /// A cluster's stream key: the tip's key under the registry's `CLUSTER`
 /// (fn-223 R4), so its leaves draw apart from any run's.
 pub fn cluster_key(tip: u32) -> u32 {
-    super::mix32(tip ^ telperion_space::lineage_keys::CLUSTER as u32)
+    super::mix32(tip ^ crate::support::lineage_keys::CLUSTER as u32)
 }

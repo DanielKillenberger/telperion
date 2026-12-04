@@ -5,10 +5,13 @@ edition = "2021"
 license = "MIT"
 
 [features]
-default = ["geometry", "threads"]
+default = ["geometry", "threads", "legacy-space"]
+# Legacy tree-space engine (`telperion-space`), enabled for native tools and
+# comparison tests, disabled in `telperion-wasm` (fn-385.2).
+legacy-space = ["dep:telperion-space"]
 # The engine's pool of helper threads (telperion-space's `threads`); the
 # one-thread Wasm binding builds without it.
-threads = ["telperion-space/threads"]
+threads = ["telperion-space?/threads"]
 # The wood surface, leaf placement and the mesh. Off,
 # the crate is the solved tree, the leaf plan and the field: what a consumer
 # that draws its own geometry needs, and nothing it does not.
@@ -21,12 +24,9 @@ query-count = []
 measure-ceiling = []
 json = ["dep:serde", "dep:serde_json", "slotmap/serde"]
 
-[build-dependencies]
-# The build judges each preset's engine species as the engine does.
-telperion-space = { path = "../telperion-space" }
-
 [dependencies]
-telperion-space = { path = "../telperion-space", default-features = false }
+libm = { version = "=0.2.16", default-features = false }
+telperion-space = { path = "../telperion-space", default-features = false, optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
 slotmap = "=1.1.1"

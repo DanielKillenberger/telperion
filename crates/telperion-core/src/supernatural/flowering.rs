@@ -152,7 +152,7 @@ crate::catalogue::rows! {
 
 impl SupernaturalFlowering {
     /// The ages the engine's reference axis holds, one override each.
-    pub const AGES: usize = telperion_space::AGES;
+    pub const AGES: usize = crate::support::AGES;
     /// Every override unset.
     pub const NONE: Self = Self {
         age0: None,

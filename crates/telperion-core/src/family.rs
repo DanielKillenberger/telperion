@@ -100,6 +100,7 @@ impl Family {
         self.material.validate()?;
         crate::catalogue::check(BloomParams::CHECKS, &self.bloom, Site::Bloom)?;
         crate::pipeline::canopy_rows(self.canopy, Some(TwigPlacement::of(self)?))?;
+        #[cfg(feature = "legacy-space")]
         match &self.space.species {
             Some(species) => species.validate().map_err(|e| Error::InvalidValue {
                 field: "engine",
@@ -107,6 +108,8 @@ impl Family {
             }),
             None => Ok(()),
         }
+        #[cfg(not(feature = "legacy-space"))]
+        Ok(())
     }
 
     /// Every row but the supernatural group's, as `validate` judges the
@@ -118,6 +121,7 @@ impl Family {
         self.traits.validate()?;
         crate::catalogue::check(Self::CHECKS, self, Site::Age)?;
         // The engine species, as the engine judges it before it grows.
+        #[cfg(feature = "legacy-space")]
         if let Some(species) = &self.space.species {
             species.validate().map_err(|e| Error::InvalidValue {
                 field: "engine",

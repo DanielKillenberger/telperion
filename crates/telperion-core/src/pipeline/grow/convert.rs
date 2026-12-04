@@ -61,6 +61,7 @@ fn flowering_share(input: &GrowInput<'_>) -> f64 {
             }
         }
     }
+    #[cfg(feature = "legacy-space")]
     if best <= 0.0 {
         if let Some(sp) = &input.space.species {
             for st in &sp.states {

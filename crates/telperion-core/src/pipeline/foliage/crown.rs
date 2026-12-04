@@ -7,7 +7,7 @@ use super::{
     CanopyParams,
 };
 use crate::tree::{Tree, Year};
-use telperion_space::unfold;
+use crate::support::unfold;
 
 /// How many fronds a crown has made by the year `year` it is drawn in, its
 /// living count over a frond's life a year (fn-270 R5b, host): its whole

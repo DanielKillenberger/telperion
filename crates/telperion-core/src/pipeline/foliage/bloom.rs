@@ -18,11 +18,11 @@ use crate::{
     Error, Result,
 };
 use std::f64::consts::{PI, TAU};
-use telperion_space::contract::{child, draw};
+use crate::support::contract::{child, draw};
 
 // The draws a bloom keys under its node's lineage, and a floret under
 // `FLORET` and its index, are the lineage-key registry's.
-use telperion_space::lineage_keys::{
+use crate::support::lineage_keys::{
     BLOOM as PRESENCE, BLOOM_ROLL as ROLL, FLORET, FLORET_OPENING as OPENING, FLORET_SIZE as SIZE,
 };
 /// The share of flowering over which a bloom grows in past its draw. The

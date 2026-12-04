@@ -42,14 +42,6 @@ fn a_reduced_tree_reports_the_detail_it_kept() {
 fn a_field_request_reads_the_plan_and_names_its_stages_for_every_preset() {
     for &(_, id, _, _) in params::CATALOGUE.iter() {
         let request = json!({"family": wire(id), "outputs": {"field": {"n": 24}}});
-        if params::by_identity(id).unwrap().space.species.is_none() {
-            let refused = generate(request).err();
-            assert!(
-                matches!(refused, Some(Error::InvalidInput("no engine species"))),
-                "{id}"
-            );
-            continue;
-        }
         let (out, meta) = generate(request).unwrap_or_else(|e| panic!("{id}: {e}"));
         let stages = &meta["stages"];
         assert_eq!(stages["plan"], json!(true), "{id}: {stages}");
@@ -170,14 +162,6 @@ fn every_shipped_preset_builds_through_the_main_entry() {
     let mut flowering = Vec::new();
     for &(_, id, _, _) in params::CATALOGUE.iter() {
         let request = json!({"family": wire(id), "outputs": {"surface": true, "foliage": true}});
-        if params::by_identity(id).unwrap().space.species.is_none() {
-            let refused = generate(request).err();
-            assert!(
-                matches!(refused, Some(Error::InvalidInput("no engine species"))),
-                "{id}"
-            );
-            continue;
-        }
         let (out, meta) = generate(request)
             .unwrap_or_else(|e| panic!("entry telperion (main Wasm): preset {id}: {e}"));
         let leaves = meta["instances"].as_u64().unwrap_or(0);

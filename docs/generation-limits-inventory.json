@@ -2866,5 +2866,29 @@
     "site": "if tree . nodes . len ( ) < 2 | | p . size = = 0 . 0 | | p . cauline = = 0 . 0 | | carried . bearers . is_empty ( ) | | carried . total_leaf < = 0 . 0 {",
     "classification": "numeric",
     "reason": "Early return for empty or leafless trees in direct grower-to-field plan (fn-385 R3)."
+  },
+  {
+    "path": "crates/telperion-core/src/support.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Logistic unfolding integral domain clamp [0, 1] copied verbatim from telperion-space (fn-385.2)."
+  },
+  {
+    "path": "crates/telperion-core/src/support.rs",
+    "site": "if eb - es > 64 {",
+    "classification": "numeric",
+    "reason": "IEEE-754 bit-exact hypot exponent-gap shortcut copied verbatim from telperion-space (fn-385.2)."
+  },
+  {
+    "path": "crates/telperion-core/src/support.rs",
+    "site": "if x < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Logistic course lower endpoint guard copied verbatim from telperion-space (fn-385.2)."
+  },
+  {
+    "path": "crates/telperion-core/src/support.rs",
+    "site": "if x > = 1 . 0 {",
+    "classification": "numeric",
+    "reason": "Logistic course upper endpoint guard copied verbatim from telperion-space (fn-385.2)."
   }
 ]

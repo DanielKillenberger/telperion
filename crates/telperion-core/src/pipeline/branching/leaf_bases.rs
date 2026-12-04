@@ -31,7 +31,7 @@ use crate::{
     tree::{Node, NodeKind, Section, SectionRing, Tree},
     Error, Result,
 };
-use telperion_space::{organ, organs};
+use crate::support::{organ, organs};
 
 /// The most retained bases one stem may keep: a rail wide enough for any
 /// trunk a table has asked to clothe.

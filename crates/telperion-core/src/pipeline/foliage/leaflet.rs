@@ -6,7 +6,7 @@
 use super::{crown::Split, rosette::frame, CanopyParams};
 use crate::{
     math::{Transcendental, Vec3},
-    pipeline::space::FINEST,
+    pipeline::FINEST,
     rng::Rng,
 };
 use std::{

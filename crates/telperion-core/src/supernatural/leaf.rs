@@ -2,12 +2,15 @@
 //! and the largest size whose leaf the species' edge admits (fn-351
 //! review, host): past it the refusal names the user's setting, never the
 //! engine row the multiple lands on.
-use crate::{Error, Family, Result};
+use crate::{Family, Result};
+#[cfg(feature = "legacy-space")]
+use crate::Error;
 
 impl Family {
     /// The square of the group's leaf size over the natural size, which
     /// every age's leaf area is multiplied by; none while the group is off,
     /// sets no size, or the natural size is none.
+    #[cfg(feature = "legacy-space")]
     pub(super) fn leaf_multiple(&self) -> Option<f64> {
         let (g, natural) = (&self.supernatural, self.canopy.size);
         let size = g.canopy.size.filter(|_| g.enabled && natural > 0.0)?;
@@ -19,6 +22,7 @@ impl Family {
     /// with the drawn area, the edge and the largest size the family's
     /// own rows admit. A species whose natural leaf the edge already
     /// refuses is left to the engine's own refusal, as written.
+    #[cfg(feature = "legacy-space")]
     pub(crate) fn drawn_leaf(&self) -> Result<()> {
         let (Some(multiple), Some(species)) = (self.leaf_multiple(), &self.space.species) else {
             return Ok(());
@@ -48,7 +52,12 @@ impl Family {
             ),
         })
     }
+
+    #[cfg(not(feature = "legacy-space"))]
+    pub(crate) fn drawn_leaf(&self) -> Result<()> {
+        Ok(())
+    }
 }
 
-#[cfg(all(test, feature = "geometry"))]
+#[cfg(all(test, feature = "geometry", feature = "legacy-space"))]
 mod tests;

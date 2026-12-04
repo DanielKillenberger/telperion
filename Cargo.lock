@@ -1391,6 +1391,7 @@ name = "telperion-core"
 version = "0.1.0"
 dependencies = [
  "bincode",
+ "libm",
  "rayon",
  "serde",
  "serde_json",

@@ -234,7 +234,7 @@ pub fn build(family: &Family, request: Request) -> Result<Built> {
     }
     let started = (request.clock)();
     let mut skeleton = skeleton(GrowInput::of(family)?)?;
-    telperion_space::stage::at(telperion_space::stage::CLOTHE);
+    crate::memory::stage::at(crate::memory::stage::CLOTHE);
     let inputs = Inputs::of(family, grown_envelope(&skeleton.tree));
     clothe(&mut skeleton.tree, &inputs)?;
     fitted(&mut skeleton.tree);
@@ -288,9 +288,14 @@ mod foliage;
 #[cfg(all(test, feature = "geometry"))]
 mod footprint;
 pub(crate) mod grow;
+/// Thinnest resolved wood radius in metres (shared by surface and leaflet bounds).
+pub(crate) const FINEST: f64 = 2e-4;
+
 mod radius;
+#[cfg(feature = "legacy-space")]
 mod space;
 /// Growth that continues from any age (fn-270 R2).
+#[cfg(feature = "legacy-space")]
 pub use space::growth;
 mod surface;
 mod twigs;
@@ -301,7 +306,7 @@ pub(crate) use {
     surface::height,
 };
 
-#[cfg(all(test, feature = "geometry"))]
+#[cfg(all(test, feature = "geometry", feature = "legacy-space"))]
 mod cycle_cost_tests;
 #[cfg(feature = "geometry")]
 mod drawn;

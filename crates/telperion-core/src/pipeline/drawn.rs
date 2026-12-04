@@ -14,7 +14,7 @@ use crate::{
     Result,
 };
 use std::sync::OnceLock;
-use telperion_space::stage as tag;
+use crate::memory::stage as tag;
 
 /// Stages 3 and 4 with the wood and the leaves compiled in.
 pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<Outputs> {
