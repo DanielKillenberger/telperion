@@ -53,6 +53,8 @@ pub(crate) struct GrowInput<'f> {
     pub(crate) seed: u32,
     pub(crate) supernatural: Supernatural,
     pub(crate) bias_supernatural: SupernaturalParams,
+    /// Unapplied `/space/ages/2/internode` before `/supernatural/internode` overrides it.
+    pub(crate) natural_internode: Option<f64>,
     /// The crown's rows a rosette's stem establishes by (fn-275 R2a).
     pub(crate) canopy: crate::pipeline::foliage::CanopyParams,
 }
@@ -63,6 +65,13 @@ impl<'f> GrowInput<'f> {
     /// engine judges the leaf it lands on (fn-351 review, host).
     pub(crate) fn of(family: &'f Family) -> Result<Self> {
         family.drawn_leaf()?;
+        let natural_internode = family
+            .space
+            .species
+            .as_ref()
+            .and_then(|s| s.states.get(2))
+            .map(|s| s.internode)
+            .filter(|&v| v > 1e-6);
         let space = match family.applied() {
             Cow::Borrowed(f) => Cow::Borrowed(&f.space),
             Cow::Owned(f) => Cow::Owned(f.space),
@@ -74,6 +83,7 @@ impl<'f> GrowInput<'f> {
             seed: family.skeleton.seed,
             supernatural: family.supernatural,
             bias_supernatural: family.skeleton.bias.supernatural,
+            natural_internode,
             canopy: family.canopy,
         })
     }

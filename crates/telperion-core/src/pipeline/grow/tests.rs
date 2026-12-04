@@ -51,3 +51,72 @@ fn fast_cell_centered_light_sweep_matches_naive_reference() {
         assert!(df < 1e-4, "light sweep mismatch at {p:?}: {df}");
     }
 }
+
+#[cfg(feature = "geometry")]
+#[test]
+fn all_eight_presets_and_blends_build_via_single_closed_loop_pipeline() {
+    use crate::blend::families;
+    use crate::mesh;
+    use crate::presets::Preset;
+
+    let all = [
+        Preset::Ordinary,
+        Preset::OregonWhiteOak,
+        Preset::NorwaySpruce,
+        Preset::EuropeanBeech,
+        Preset::SilverBirch,
+        Preset::DatePalm,
+        Preset::Telperion,
+        Preset::Laurelin,
+    ];
+    for preset in all {
+        let mut f = preset.parameters();
+        f.skeleton.seed = 1001;
+        let t0 = std::time::Instant::now();
+        let drawn = mesh::drawn(&f).unwrap_or_else(|e| panic!("{preset:?} mesh::drawn failed: {e}"));
+        let ms = t0.elapsed().as_secs_f64() * 1e3;
+        assert!(!drawn.curve.points.is_empty(), "{preset:?} has no wood curve points");
+        assert!(drawn.foliage.instances.len() > 0, "{preset:?} has no foliage instances");
+        assert!(drawn.bounds.max.y > 4.0, "{preset:?} height too low: {:.2}m", drawn.bounds.max.y);
+        if matches!(preset, Preset::Telperion | Preset::Laurelin) {
+            let organ = drawn.organ.as_ref().expect("Two Trees carry blooms");
+            assert!(!organ.instances.is_empty(), "{preset:?} organ has zero florets");
+            assert!(drawn.bounds.max.y > 25.0, "{preset:?} legendary stature too small: {:.1}m", drawn.bounds.max.y);
+        }
+        eprintln!(
+            "{preset:?}: age={} {:.1}ms | H={:.1}m | pts={} | inst={} | organ={}",
+            f.age,
+            ms,
+            drawn.bounds.max.y,
+            drawn.curve.points.len(),
+            drawn.foliage.instances.len(),
+            drawn.organ.as_ref().map_or(0, |o| o.instances.len())
+        );
+    }
+
+    // Continuous hybrid walks across woody and monocot endpoints.
+    for (a, b) in [
+        (Preset::OregonWhiteOak, Preset::DatePalm),
+        (Preset::EuropeanBeech, Preset::NorwaySpruce),
+        (Preset::OregonWhiteOak, Preset::SilverBirch),
+        (Preset::OregonWhiteOak, Preset::Telperion),
+    ] {
+        let (mut fa, mut fb) = (a.parameters(), b.parameters());
+        fa.skeleton.seed = 1001;
+        fb.skeleton.seed = 1001;
+        let mid = families(&fa, &fb, 0.5).expect("blend midpoint");
+        let drawn = mesh::drawn(&mid).unwrap_or_else(|e| panic!("blend {a:?}->{b:?} failed: {e}"));
+        assert!(!drawn.curve.points.is_empty());
+        assert!(!drawn.foliage.instances.is_empty());
+    }
+
+    // Supernatural writhe bias changes positions cleanly without panicking.
+    let mut writhe = Preset::OregonWhiteOak.parameters();
+    writhe.skeleton.seed = 1001;
+    let base = mesh::drawn(&writhe).unwrap();
+    writhe.skeleton.bias.supernatural.enabled = true;
+    writhe.skeleton.bias.supernatural.writhe_amplitude = 0.08;
+    writhe.skeleton.bias.supernatural.spiral_rate = 1.5;
+    let bent = mesh::drawn(&writhe).unwrap();
+    assert_ne!(base.curve.points[10].centre, bent.curve.points[10].centre);
+}

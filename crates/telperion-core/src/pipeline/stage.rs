@@ -31,7 +31,7 @@ pub(super) fn prepare(
     request: Request,
     places: bool,
 ) -> Result<Prepared> {
-    let element = if request.leaves || request.field.is_some() {
+    let mut element = if request.leaves || request.field.is_some() {
         Some(foliage::build_element(input.element)?)
     } else {
         None
@@ -51,6 +51,17 @@ pub(super) fn prepare(
             input.seed,
         )?;
         ms = (request.clock)() - start;
+    }
+    #[cfg(feature = "geometry")]
+    if request.leaves && input.canopy.rosette_fronds <= 0.0 {
+        if let (Some(carried), Some(raw)) = (tree.carried.as_ref(), element.take()) {
+            let target_area = 240.0 / (super::grow::MAX_INSTANCES as f64);
+            element = Some(super::grow::build_composite_spray(
+                raw,
+                target_area,
+                &carried.traits,
+            ));
+        }
     }
     // Leaves are placed only where the geometry is compiled in.
     #[cfg(feature = "geometry")]

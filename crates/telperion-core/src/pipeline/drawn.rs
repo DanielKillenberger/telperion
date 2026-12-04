@@ -23,7 +23,8 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
     // Leaves are placed for their own sake alone; placed with surface
     // contact, they sit on the rings.
     let places = request.leaves;
-    let seats = places && leaf.canopy.surface_contact > 0.0;
+    let needs_cauline_rings = tree.carried.is_none() || leaf.canopy.rosette_fronds > 0.0;
+    let seats = places && leaf.canopy.surface_contact > 0.0 && needs_cauline_rings;
     let rings = OnceLock::new();
     let sweep = || self::rings(tree, surface, request, seats);
     let shared = || rings.get_or_init(sweep).as_ref().map_err(Clone::clone);
@@ -262,16 +263,53 @@ fn leaves(
         _ => own.as_ref(),
     };
     let contacts = rings.map(AttachmentSurface::on_wood).transpose()?;
-    let placed = foliage::place_on(
-        tree,
-        envelope,
-        input.seed,
-        input.canopy,
-        twig,
-        contacts.as_ref(),
-        reference,
-        element,
-    )?;
+    let placed = if let Some(carried) = &tree.carried {
+        let (mut t_min, mut t_max) = (
+            crate::math::Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY),
+            crate::math::Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY),
+        );
+        for n in &tree.nodes {
+            t_min = crate::math::Vec3::new(
+                t_min.x.min(n.position.x - n.radius),
+                t_min.y.min(n.position.y - n.radius),
+                t_min.z.min(n.position.z - n.radius),
+            );
+            t_max = crate::math::Vec3::new(
+                t_max.x.max(n.position.x + n.radius),
+                t_max.y.max(n.position.y + n.radius),
+                t_max.z.max(n.position.z + n.radius),
+            );
+        }
+        let cauline = super::grow::place_carried_sprays(carried, element, t_min, t_max);
+        if input.canopy.rosette_fronds > 0.0 {
+            let mut ros_canopy = input.canopy;
+            ros_canopy.cauline = 0.0;
+            let rosette = foliage::place_on(
+                tree,
+                envelope,
+                input.seed,
+                ros_canopy,
+                twig,
+                contacts.as_ref(),
+                reference,
+                element,
+            )?;
+            merge_instances(cauline, rosette)
+        } else {
+            cauline
+        }
+    } else {
+        foliage::place_on(
+            tree,
+            envelope,
+            input.seed,
+            input.canopy,
+            twig,
+            contacts.as_ref(),
+            reference,
+            element,
+        )?
+    };
     drop(contacts);
     drop(own);
     let placed_at = clock();
@@ -325,4 +363,30 @@ fn organ(
         (None, _) => foliage::place_blooms(tree, p, request.season)?,
     };
     Ok(Some(crate::mesh::Foliage { element, instances }))
+}
+
+/// Merge cauline spray instances and rosette frond instances into one quantized `Instances`.
+fn merge_instances(a: Instances, b: Instances) -> Instances {
+    if b.is_empty() {
+        return a;
+    }
+    if a.is_empty() {
+        return b;
+    }
+    let (ra, rb) = (a.reference, b.reference);
+    let (ma, mb) = (ra.max(), rb.max());
+    let min = crate::math::Vec3::new(ra.min.x.min(rb.min.x), ra.min.y.min(rb.min.y), ra.min.z.min(rb.min.z));
+    let max = crate::math::Vec3::new(ma.x.max(mb.x), ma.y.max(mb.y), ma.z.max(mb.z));
+    let merged_ref = foliage::Reference::spanning(min, max);
+    let mut out = Instances::new(merged_ref);
+    for (src, r) in [(a, ra), (b, rb)] {
+        for &lf in &src.leaves {
+            let mut packed = merged_ref.pack(&r.unpack(lf));
+            if foliage::withered(lf) {
+                packed[2] |= foliage::WITHERED;
+            }
+            out.leaves.push(packed);
+        }
+    }
+    out
 }

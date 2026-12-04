@@ -192,11 +192,11 @@ pub struct Built {
     pub outputs: Outputs,
 }
 
-/// Stage 2: the tree-space engine grows the family's species, ready to draw
-/// (`space.rs`). A family with no engine species is refused by name.
+/// Stage 2: the closed-loop grower grows the family's continuous traits to
+/// its age (`grow::grow`, fn-384).
 pub(crate) fn skeleton(input: GrowInput) -> Result<Skeleton> {
     Ok(Skeleton {
-        tree: space::grow(input)?,
+        tree: grow::grow(input)?,
     })
 }
 

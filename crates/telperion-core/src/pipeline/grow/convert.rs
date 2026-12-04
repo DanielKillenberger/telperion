@@ -44,14 +44,7 @@ fn effective_scale(input: &GrowInput<'_>) -> f64 {
         return explicit;
     }
     if let Some(over_in) = input.supernatural.internode.get(2) {
-        let natural = input
-            .space
-            .species
-            .as_ref()
-            .and_then(|s| s.states.get(2))
-            .map(|s| s.internode)
-            .filter(|&v| v > 1e-6)
-            .unwrap_or(0.07);
+        let natural = input.natural_internode.unwrap_or(0.07);
         return (over_in / natural).clamp(1.0, 4.0);
     }
     1.0

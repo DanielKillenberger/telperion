@@ -1,4 +1,5 @@
-//! Stage 2: the tree-space engine grows the family's species to its age
+#![allow(dead_code)]
+//! Stage 2 (legacy tree-space adapter, retained for hidden `pipeline::growth` until Rung 2C).
 //! (fn-198 host decision 2), and its structure becomes the pipeline's tree
 //! here, privately (host decision 3), so the pipeline's own expansion dresses
 //! it in wood and leaves: one node per phytomer at its tip, z up turned to
