@@ -313,7 +313,7 @@ fn leaves(
     foliage::admit(&placed, element)?;
     let instances = placed;
     let bounds = if request.leaves {
-        instances.bounds(element)?
+        instances.bounds_validated(element)?
     } else {
         None
     };

@@ -79,17 +79,28 @@ pub fn solve_mechanical_section(
     t_pipe: f64,
     q_ext: [f64; 2],
     own_coeff: [f64; 2],
-    m_wind_nm: f64,
+    m_wind_sq: f64,
     sigma_work_pa: f64,
 ) -> (f64, bool) {
+    const G2: f64 = GRAVITY * GRAVITY;
+    let qx0 = q_ext[0] + own_coeff[0] * t_pipe;
+    let qy0 = q_ext[1] + own_coeff[1] * t_pipe;
+    let m2_0 = G2 * (qx0 * qx0 + qy0 * qy0) + m_wind_sq;
+    // Exact algebraic check for `t_mech_of_moment(sqrt(m2_0), sigma) <= t_pipe`:
+    // pi * (4*M / (pi*sigma))^(2/3) <= T  <=>  M^2 <= (sigma^2 / (16*pi)) * T^3.
+    let cap_coeff = (sigma_work_pa * sigma_work_pa) / (16.0 * std::f64::consts::PI);
+    if m2_0 <= cap_coeff * (t_pipe * t_pipe * t_pipe) {
+        return (t_pipe, false);
+    }
+
     let moment_at = |t: f64| -> f64 {
         let qx = q_ext[0] + own_coeff[0] * t;
         let qy = q_ext[1] + own_coeff[1] * t;
-        (GRAVITY * qx.hypot(qy)).hypot(m_wind_nm)
+        (G2 * (qx * qx + qy * qy) + m_wind_sq).sqrt()
     };
     let req_at = |t: f64| -> f64 { t_mech_of_moment(moment_at(t), sigma_work_pa) };
 
-    let r0 = req_at(t_pipe);
+    let r0 = t_mech_of_moment(m2_0.sqrt(), sigma_work_pa);
     if r0 <= t_pipe {
         return (t_pipe, false);
     }
@@ -276,11 +287,11 @@ pub fn solve_sections_with_scratch(
             qa_sub[i][1] + leaf_i * mid_dy,
             qa_sub[i][2] + leaf_i * mid_dz,
         ];
-        let m_wind = wind_drag_pa
-            * (qa_here[0] * qa_here[0] + qa_here[1] * qa_here[1] + qa_here[2] * qa_here[2]).sqrt();
+        let m_wind_sq = (wind_drag_pa * wind_drag_pa)
+            * (qa_here[0] * qa_here[0] + qa_here[1] * qa_here[1] + qa_here[2] * qa_here[2]);
 
         let (t_new, mech_bound) =
-            solve_mechanical_section(t_pipe, q_ext, own_coeff, m_wind, sigma_pa);
+            solve_mechanical_section(t_pipe, q_ext, own_coeff, m_wind_sq, sigma_pa);
         if mech_bound {
             mech_bound_count += 1;
         }

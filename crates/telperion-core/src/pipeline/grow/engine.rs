@@ -5,7 +5,7 @@ use super::arena::{
     FLAG_TERMINAL_ALIVE,
 };
 use super::deficit::{finalize_reserve_and_exude, run_deficit_branch};
-use super::light::LightField;
+use super::light::{LightField, LightScratch};
 use super::mechanics::{solve_sections, AnnualSnapshot};
 use super::pass2::{collect_light_deposits, run_pass2a_summer, run_pass2b_turnover};
 use super::rng::{key_mix, V3};
@@ -79,6 +79,7 @@ pub fn grow_closed_loop(traits: &Traits, mc: &ModelConstants, seed: u64, age: u3
     let mut max_eps_flow = 0.0f64;
     let mut max_eps_stock = 0.0f64;
     let mut deposits: Vec<(V3, f64)> = Vec::new();
+    let mut light_scratch = LightScratch::default();
     let mut last_light = LightField::build(&[], traits.extinction_k);
 
     for y in 1..=age {
@@ -87,7 +88,7 @@ pub fn grow_closed_loop(traits: &Traits, mc: &ModelConstants, seed: u64, age: u3
         }
         let year_u16 = y as u16;
         let h_tree = collect_light_deposits(&arena, traits, mc, &mut deposits);
-        let light = LightField::build(&deposits, traits.extinction_k);
+        let light = LightField::build_with_scratch(&deposits, traits.extinction_k, &mut light_scratch);
 
         let r_ls = traits.r_ls(h_tree, mc);
         let n_sap = traits.n_sap(y, mc);

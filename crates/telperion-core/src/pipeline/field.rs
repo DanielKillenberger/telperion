@@ -218,7 +218,7 @@ pub fn read(tree: &Tree, plan: &Plan, frame: Frame) -> Result<Grid> {
     for w in splat::wood(tree) {
         splat::wood_into(&mut grid, &w)?;
     }
-    let mut tally = splat::Tally::default();
+    let mut tally = splat::Tally::with_cells(frame.cells());
     for d in &plan.descriptors {
         splat::leaf_into(&mut grid, &splat::Leaf::of(plan, d)?, &mut tally)?;
     }

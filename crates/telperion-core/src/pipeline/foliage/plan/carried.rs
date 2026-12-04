@@ -20,18 +20,16 @@ fn to_yup(p: [f64; 3]) -> Vec3 {
     Vec3::new(p[0], p[2], -p[1])
 }
 
-/// Target leaf-plan unit optical area in m² chosen so planned counts always
-/// stay at or above placed composite-spray counts while fitting under standard
-/// `max_instances` budgets.
-fn plan_unit_area(element: ElementParams) -> f64 {
+/// Target leaf-plan `(unit_area_m2, spray_reach_m)` matching composite spray geometry.
+fn plan_spray_metrics(element: ElementParams) -> (f64, f64) {
     let target_area = 240.0 / (MAX_INSTANCES as f64);
     let base_est = (element.length * element.width * 0.65).max(1e-5);
     let ratio = target_area / base_est;
     if ratio > 7.5 {
-        (0.5 * target_area).max(0.002)
+        ((0.5 * target_area).max(0.002), 0.28 + element.length)
     } else {
         let k = ratio.round().clamp(1.0, 5.0);
-        (k * base_est * 0.75).clamp(0.002, 0.005)
+        ((k * base_est * 0.75).clamp(0.002, 0.005), 0.032 * k + element.length * 1.15)
     }
 }
 
@@ -72,7 +70,7 @@ pub fn plan_carried(
     let system = clumping::systems(tree, limb_order.unwrap_or(p.clump_system_order));
     let sc = carried.scale;
     let area_scale = sc * sc;
-    let unit_area = plan_unit_area(element);
+    let (unit_area, spray_reach) = plan_spray_metrics(element);
     let span_cap: usize = carried.bearers.iter().map(|b| b.spans.len()).sum();
     let mut descriptors = Vec::new();
     descriptors
@@ -109,7 +107,7 @@ pub fn plan_carried(
         }
     }
 
-    let blade = ((0.28 + element.length) * sc)
+    let blade = (spray_reach * sc)
         .max(element.length * p.size * (1.0 + p.size_variation));
     Ok(Some(Plan {
         descriptors,

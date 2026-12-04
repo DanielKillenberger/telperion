@@ -7,6 +7,37 @@ use super::rng::V3;
 pub const CELL: f64 = 0.5;
 const INV_CELL_VOL: f32 = 8.0; // 1 / 0.5^3
 
+/// Fast inline `exp(-d)` for `d >= 0.0` accurate to `< 2e-7` (full f32 precision),
+/// avoiding software `libm::expf` calls inside the 9-ray Wasm light sweep (`fn-385.3`).
+#[inline(always)]
+#[allow(clippy::approx_constant)]
+fn fast_exp_neg(d: f32) -> f32 {
+    if d == 0.0 {
+        return 1.0;
+    }
+    if d > 87.0 {
+        return 0.0;
+    }
+    let x = -d * std::f32::consts::LOG2_E;
+    let n = (x - 0.5) as i32;
+    let f = x - n as f32;
+    let p = 1.0
+        + f * (0.693_147_2
+            + f * (0.240_226_5
+                + f * (0.055_504_11
+                    + f * (0.009_618_129
+                        + f * (0.001_333_355_8 + f * 0.000_154_035_3)))));
+    p * f32::from_bits(((n + 127) as u32) << 23)
+}
+
+/// Reusable scratch buffers across annual light-field sweeps (`fn-385.3`).
+#[derive(Default)]
+pub struct LightScratch {
+    density: Vec<f32>,
+    above_depth: Vec<f32>,
+    depth: Vec<f32>,
+}
+
 /// Standard overcast sky directions (zenith + 60 deg ring + 30 deg ring, 9 rays summing to 1).
 fn sky_directions() -> [(V3, f64); 9] {
     let std_cum = |deg: f64| -> f64 {
@@ -42,6 +73,16 @@ pub struct LightField {
 impl LightField {
     /// Deposit leaf areas `(pos, area_m2)` trilinearly onto 0.5 m lattice and sweep 9 sky rays.
     pub fn build(deposits: &[(V3, f64)], extinction_k: f64) -> Self {
+        let mut scratch = LightScratch::default();
+        Self::build_with_scratch(deposits, extinction_k, &mut scratch)
+    }
+
+    /// Deposit leaf areas and sweep 9 sky rays reusing `scratch` buffers across years.
+    pub fn build_with_scratch(
+        deposits: &[(V3, f64)],
+        extinction_k: f64,
+        scratch: &mut LightScratch,
+    ) -> Self {
         if deposits.is_empty() || extinction_k <= 0.0 {
             return Self {
                 low: [0; 3],
@@ -80,7 +121,9 @@ impl LightField {
         ];
         let [nx, ny, nz] = size;
         let nodes = nx * ny * nz;
-        let mut density = vec![0.0f32; nodes];
+        scratch.density.clear();
+        scratch.density.resize(nodes, 0.0f32);
+        let density = &mut scratch.density;
 
         for &(p, area) in deposits {
             if area <= 0.0 {
@@ -117,8 +160,10 @@ impl LightField {
         let dirs = sky_directions();
         let layer = nx * ny;
         let mut light = vec![0.0f32; nodes];
-        let mut above_depth = vec![0.0f32; layer];
-        let mut depth = vec![0.0f32; layer];
+        scratch.above_depth.resize(layer, 0.0f32);
+        scratch.depth.resize(layer, 0.0f32);
+        let mut above_depth = &mut scratch.above_depth[..layer];
+        let mut depth = &mut scratch.depth[..layer];
 
         for (toward, share) in dirs {
             if share <= 0.0 {
@@ -152,7 +197,7 @@ impl LightField {
                     for idx in 0..layer {
                         let d = half_k_path * here[idx];
                         depth[idx] = d;
-                        l_slice[idx] += if d == 0.0 { share_f32 } else { share_f32 * (-d).exp() };
+                        l_slice[idx] += share_f32 * fast_exp_neg(d);
                     }
                     std::mem::swap(&mut above_depth, &mut depth);
                     continue;
@@ -163,7 +208,7 @@ impl LightField {
                     for idx in 0..layer {
                         let d = above_depth[idx] + half_k_path * (here[idx] + above_rho[idx]);
                         depth[idx] = d;
-                        l_slice[idx] += if d == 0.0 { share_f32 } else { share_f32 * (-d).exp() };
+                        l_slice[idx] += share_f32 * fast_exp_neg(d);
                     }
                 } else {
                     for j in 0..ny {
@@ -178,7 +223,7 @@ impl LightField {
                                 let d = bilinear(&above_depth, nx, ny, xf, yf)
                                     + half_k_path * (here[row + i] + bilinear(above_rho, nx, ny, xf, yf));
                                 depth[row + i] = d;
-                                l_slice[row + i] += if d == 0.0 { share_f32 } else { share_f32 * (-d).exp() };
+                                l_slice[row + i] += share_f32 * fast_exp_neg(d);
                             }
                             for i in i_lo..i_hi {
                                 let x0 = (i as i32 + dx_i) as usize;
@@ -196,14 +241,14 @@ impl LightField {
                                     + w11 * above_rho[a11];
                                 let d = d0 + half_k_path * (here[row + i] + rho0);
                                 depth[row + i] = d;
-                                l_slice[row + i] += if d == 0.0 { share_f32 } else { share_f32 * (-d).exp() };
+                                l_slice[row + i] += share_f32 * fast_exp_neg(d);
                             }
                             for i in i_hi..nx {
                                 let xf = i as f32 + ox;
                                 let d = bilinear(&above_depth, nx, ny, xf, yf)
                                     + half_k_path * (here[row + i] + bilinear(above_rho, nx, ny, xf, yf));
                                 depth[row + i] = d;
-                                l_slice[row + i] += if d == 0.0 { share_f32 } else { share_f32 * (-d).exp() };
+                                l_slice[row + i] += share_f32 * fast_exp_neg(d);
                             }
                         } else {
                             let yf = j as f32 + oy;
@@ -212,7 +257,7 @@ impl LightField {
                                 let d = bilinear(&above_depth, nx, ny, xf, yf)
                                     + half_k_path * (here[row + i] + bilinear(above_rho, nx, ny, xf, yf));
                                 depth[row + i] = d;
-                                l_slice[row + i] += if d == 0.0 { share_f32 } else { share_f32 * (-d).exp() };
+                                l_slice[row + i] += share_f32 * fast_exp_neg(d);
                             }
                         }
                     }

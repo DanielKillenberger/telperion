@@ -217,9 +217,17 @@ impl Instances {
     pub fn bounds(&self, element: &Element) -> Result<Option<Bounds>> {
         self.validate()?;
         element.validate()?;
+        self.bounds_validated(element)
+    }
+
+    /// Exact bounds assuming `self.validate()` and `element.validate()` already passed.
+    pub(crate) fn bounds_validated(&self, element: &Element) -> Result<Option<Bounds>> {
         let Some(&first) = element.positions.first() else {
             return Ok(None);
         };
+        if self.leaves.is_empty() {
+            return Ok(None);
+        }
         let mut local = Bounds {
             min: first,
             max: first,
@@ -228,6 +236,40 @@ impl Instances {
             local.include(p);
         }
         let mut bounds: Option<Bounds> = None;
+        let include_instance = |m: &[f32; 16], bounds: &mut Option<Bounds>| -> Result<()> {
+            for v in &element.positions {
+                let p = transform_point(m, *v);
+                if !p.is_finite() || [p.x, p.y, p.z].iter().any(|v| !(*v as f32).is_finite()) {
+                    return Err(Error::ResourceLimit("foliage bounds overflow"));
+                }
+                if let Some(b) = bounds {
+                    b.include(p)
+                } else {
+                    *bounds = Some(Bounds { min: p, max: p })
+                }
+            }
+            Ok(())
+        };
+        // Seed bounds from the 6 extreme-origin instances first so the main pass
+        // rejects interior instances via O(1) enclosure checks instead of scanning
+        // every vertex of multi-thousand-vertex composite conifer sprays (fn-385.3).
+        if self.leaves.len() > 8 {
+            let p0 = self.position(0);
+            let mut ext = [0usize; 6];
+            let mut lim = [p0.x, p0.x, p0.y, p0.y, p0.z, p0.z];
+            for i in 1..self.leaves.len() {
+                let p = self.position(i);
+                if p.x < lim[0] { lim[0] = p.x; ext[0] = i; }
+                if p.x > lim[1] { lim[1] = p.x; ext[1] = i; }
+                if p.y < lim[2] { lim[2] = p.y; ext[2] = i; }
+                if p.y > lim[3] { lim[3] = p.y; ext[3] = i; }
+                if p.z < lim[4] { lim[4] = p.z; ext[4] = i; }
+                if p.z > lim[5] { lim[5] = p.z; ext[5] = i; }
+            }
+            for &idx in &ext {
+                include_instance(&self.matrix(idx), &mut bounds)?;
+            }
+        }
         for m in self.matrices() {
             if let Some(exact) = bounds {
                 // Signed endpoints and transform_point's sum order enclose every
@@ -249,17 +291,7 @@ impl Instances {
                     continue;
                 }
             }
-            for v in &element.positions {
-                let p = transform_point(&m, *v);
-                if !p.is_finite() || [p.x, p.y, p.z].iter().any(|v| !(*v as f32).is_finite()) {
-                    return Err(Error::ResourceLimit("foliage bounds overflow"));
-                }
-                if let Some(b) = &mut bounds {
-                    b.include(p)
-                } else {
-                    bounds = Some(Bounds { min: p, max: p })
-                }
-            }
+            include_instance(&m, &mut bounds)?;
         }
         // A flower's stalks, laid from each origin; a leaf has none.
         let stalks = (element.stalk > 0.0).then_some(element.stalk);

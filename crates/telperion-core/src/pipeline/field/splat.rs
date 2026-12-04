@@ -80,31 +80,6 @@ impl Sweep {
     pub(super) fn bounds(&self) -> Result<Bounds> {
         balls(self.a, self.start, self.b, self.end)
     }
-
-    /// Whether the ball of `inflation` about `p` meets the sweep.
-    fn contains(&self, p: Vec3, inflation: f64) -> bool {
-        capsule(self.a, self.b, [self.start, self.end], p, inflation)
-    }
-}
-
-/// Whether the ball of `inflation` about `p` meets the sweep from `a` to
-/// `b` tapering from `radii[0]` to `radii[1]`.
-fn capsule(a: Vec3, b: Vec3, radii: [f64; 2], p: Vec3, inflation: f64) -> bool {
-    let d = b - a;
-    let q = p - a;
-    let r = radii[0] + inflation;
-    let dr = radii[1] - radii[0];
-    let aa = d.dot(d) - dr * dr;
-    let bb = q.dot(d) + r * dr;
-    let t = if aa > 0. {
-        (bb / aa).clamp(0., 1.)
-    } else if bb > aa * 0.5 {
-        1.
-    } else {
-        0.
-    };
-    let distance = q - d * t;
-    distance.dot(distance) <= (r + dr * t).powi(2)
 }
 
 /// A leaflet's box: three unit axes (along its midline, across it and its
@@ -207,15 +182,6 @@ impl Leaf {
         }
     }
 
-    /// Whether the cell of `half` about `p` meets the record: a capsule by
-    /// the cell's circumsphere, `inflation`; a box cube to box.
-    fn meets(&self, p: Vec3, half: f64, inflation: f64) -> bool {
-        match &self.shape {
-            Some(s) => s.meets(p, half),
-            None => capsule(self.a, self.b, [self.reach; 2], p, inflation),
-        }
-    }
-
     /// The share of the midline inside the closed cube of `half` about
     /// `c`; a point midline counts whole where it lies inside.
     fn share_inside(&self, c: Vec3, half: f64) -> f64 {
@@ -236,79 +202,187 @@ impl Leaf {
     }
 }
 
-/// The cells of `grid` whose centres may lie within `b` grown by `pad`,
-/// yielding `(index, centre)` directly without integer div/mod per cell.
-fn reached(grid: &Grid, b: Bounds, pad: f64) -> impl Iterator<Item = (usize, Vec3)> {
+/// Index bounds `(xs, ys, zs)` of cells whose centres may lie within `b` grown by `pad`.
+#[inline]
+fn cell_ranges(
+    grid: &Grid,
+    b: Bounds,
+    pad: f64,
+) -> (
+    std::ops::Range<usize>,
+    std::ops::Range<usize>,
+    std::ops::Range<usize>,
+) {
     let f = grid.frame;
     let n = f.n as usize;
     let cell = f.cell;
     let origin = f.origin;
-    // A hair wider: the cell rule decides, never the range.
     let pad = pad + cell * 1e-3;
     let span = |lo: f64, hi: f64, o: f64| {
         let first = ((lo - pad - o) / cell - 0.5).ceil().max(0.0);
         let last = ((hi + pad - o) / cell - 0.5).floor().min(n as f64 - 1.0);
         first as usize..(last + 1.0).max(first) as usize
     };
-    let (xs, ys, zs) = (
+    (
         span(b.min.x, b.max.x, origin.x),
         span(b.min.y, b.max.y, origin.y),
         span(b.min.z, b.max.z, origin.z),
-    );
-    zs.flat_map(move |k| {
-        let z = origin.z + (k as f64 + 0.5) * cell;
-        let xs = xs.clone();
-        ys.clone().flat_map(move |j| {
-            let y = origin.y + (j as f64 + 0.5) * cell;
-            let base = n * (j + n * k);
-            xs.clone().map(move |i| {
-                let x = origin.x + (i as f64 + 0.5) * cell;
-                (i + base, Vec3::new(x, y, z))
-            })
-        })
-    })
+    )
 }
 
 /// `w` written into every cell whose circumsphere meets it.
 pub(super) fn wood_into(grid: &mut Grid, w: &Sweep) -> Result<()> {
-    let half = grid.frame.cell * 0.5;
+    let f = grid.frame;
+    let n = f.n as usize;
+    let cell = f.cell;
+    let origin = f.origin;
+    let half = cell * 0.5;
     let inflation = half * 3_f64.sqrt();
     let max_r = w.start.max(w.end);
-    for (c, p) in reached(grid, w.bounds()?, inflation) {
-        if w.contains(p, inflation) {
-            let cell = &mut grid.cells[c];
-            cell.wood = true;
-            cell.wood_radius = cell.wood_radius.max(max_r);
+    let (xs, ys, zs) = cell_ranges(grid, w.bounds()?, inflation);
+    let d = w.b - w.a;
+    let r = w.start + inflation;
+    let dr = w.end - w.start;
+    let aa = d.dot(d) - dr * dr;
+    let inv_aa = if aa > 0.0 { 1.0 / aa } else { 0.0 };
+    for k in zs {
+        let z = origin.z + (k as f64 + 0.5) * cell;
+        let kz = k * n;
+        for j in ys.clone() {
+            let y = origin.y + (j as f64 + 0.5) * cell;
+            let base = n * (j + kz);
+            for i in xs.clone() {
+                let c = i + base;
+                let occ = &mut grid.cells[c];
+                // Skip capsule math when a thicker sweep already marked this cell.
+                if occ.wood && occ.wood_radius >= max_r {
+                    continue;
+                }
+                let x = origin.x + (i as f64 + 0.5) * cell;
+                let q = Vec3::new(x - w.a.x, y - w.a.y, z - w.a.z);
+                let bb = q.dot(d) + r * dr;
+                let t = if aa > 0.0 {
+                    (bb * inv_aa).clamp(0.0, 1.0)
+                } else if bb > aa * 0.5 {
+                    1.0
+                } else {
+                    0.0
+                };
+                let dist = q - d * t;
+                let rad = r + dr * t;
+                if dist.dot(dist) <= rad * rad {
+                    occ.wood = true;
+                    occ.wood_radius = occ.wood_radius.max(max_r);
+                }
+            }
         }
     }
     Ok(())
 }
 
 /// Each cell's estimate on each limb system it holds leaves of.
+/// Keeps a direct per-cell primary slot for grids up to `64^3` cells (`<= 262,144`)
+/// so single-system and zero-estimate touches avoid `HashMap` probes (`fn-385.3`),
+/// while staying bit-identical to pure map accumulation.
 #[derive(Default)]
-pub(super) struct Tally(FastMap<u64, f64>);
+pub(super) struct Tally {
+    primary: Vec<(u32, f64)>,
+    overflow: FastMap<u64, f64>,
+}
 
 impl Tally {
+    pub(super) fn with_cells(cells: usize) -> Self {
+        let primary = if cells <= 262_144 {
+            vec![(u32::MAX, 0.0); cells]
+        } else {
+            Vec::new()
+        };
+        Self {
+            primary,
+            overflow: FastMap::default(),
+        }
+    }
+
+    /// Record `estimate` leaves on `system` in cell `c`.
+    #[inline]
+    pub(super) fn record(&mut self, c: usize, system: u32, estimate: f64) -> Result<()> {
+        if let Some(slot) = self.primary.get_mut(c) {
+            if slot.0 == system {
+                slot.1 += estimate;
+                return Ok(());
+            }
+            if slot.0 == u32::MAX {
+                *slot = (system, estimate);
+                return Ok(());
+            }
+            if estimate == 0.0 {
+                // Zero-weight touch can only win if the primary slot also has
+                // zero weight and a higher system ID, while staying disjoint from overflow.
+                if slot.1 == 0.0
+                    && system < slot.0
+                    && !self.overflow.contains_key(&((c as u64) << 32 | u64::from(system)))
+                {
+                    slot.0 = system;
+                }
+                return Ok(());
+            }
+        }
+        self.overflow
+            .try_reserve(1)
+            .map_err(|_| Error::ResourceLimit("field allocation"))?;
+        *self
+            .overflow
+            .entry((c as u64) << 32 | u64::from(system))
+            .or_default() += estimate;
+        Ok(())
+    }
+
     /// `estimate` more leaves on `system` in cell `c` (fn-323's measurement).
     #[cfg(test)]
     pub(super) fn add(&mut self, c: usize, system: u32, estimate: f64) {
-        *self
-            .0
-            .entry((c as u64) << 32 | u64::from(system))
-            .or_default() += estimate;
+        let _ = self.record(c, system, estimate);
     }
 
     /// The limb system with the most leaves in each cell, the lower id on
     /// a tie, whatever order the records came in.
     pub(super) fn owners(self, cells: &mut [Occupancy]) {
-        let mut all: Vec<(u64, f64)> = self.0.into_iter().collect();
+        let mut best_val = if self.primary.is_empty() {
+            Vec::new()
+        } else {
+            let mut v = Vec::with_capacity(self.primary.len());
+            for (i, &(sys, sum)) in self.primary.iter().enumerate() {
+                if sys != u32::MAX {
+                    cells[i].limb = Some(sys);
+                }
+                v.push((sys, sum));
+            }
+            v
+        };
+        if self.overflow.is_empty() {
+            return;
+        }
+        let mut all: Vec<(u64, f64)> = self.overflow.into_iter().collect();
         all.sort_unstable_by_key(|e| e.0);
-        let mut best: Option<(usize, f64)> = None;
-        for (key, sum) in all {
-            let (c, system) = ((key >> 32) as usize, key as u32);
-            if best.is_none_or(|(at, most)| at != c || sum > most) {
-                cells[c].limb = Some(system);
-                best = Some((c, sum));
+        if best_val.is_empty() {
+            let mut best: Option<(usize, f64)> = None;
+            for (key, sum) in all {
+                let (c, system) = ((key >> 32) as usize, key as u32);
+                if best.is_none_or(|(at, most)| at != c || sum > most) {
+                    cells[c].limb = Some(system);
+                    best = Some((c, sum));
+                }
+            }
+        } else {
+            for (key, sum) in all {
+                let (c, system) = ((key >> 32) as usize, key as u32);
+                let (cur_sys, cur_sum) = best_val[c];
+                if cur_sys == u32::MAX
+                    || sum > cur_sum
+                    || (sum == cur_sum && system < cur_sys)
+                {
+                    cells[c].limb = Some(system);
+                    best_val[c] = (system, sum);
+                }
             }
         }
     }
@@ -317,21 +391,51 @@ impl Tally {
 /// `leaf` written into every cell it meets: foliage, its share of the
 /// record's stations, on its limb system.
 pub(super) fn leaf_into(grid: &mut Grid, leaf: &Leaf, tally: &mut Tally) -> Result<()> {
-    let half = grid.frame.cell * 0.5;
+    let f = grid.frame;
+    let n = f.n as usize;
+    let cell = f.cell;
+    let origin = f.origin;
+    let half = cell * 0.5;
     let inflation = half * 3_f64.sqrt();
-    for (c, p) in reached(grid, leaf.bounds()?, inflation) {
-        if !leaf.meets(p, half, inflation) {
-            continue;
+    let (xs, ys, zs) = cell_ranges(grid, leaf.bounds()?, inflation);
+    let d = leaf.b - leaf.a;
+    let aa = d.dot(d);
+    let inv_aa = if aa > 0.0 { 1.0 / aa } else { 0.0 };
+    let r2 = (leaf.reach + inflation).powi(2);
+    let sys = leaf.system;
+    for k in zs {
+        let z = origin.z + (k as f64 + 0.5) * cell;
+        let kz = k * n;
+        for j in ys.clone() {
+            let y = origin.y + (j as f64 + 0.5) * cell;
+            let base = n * (j + kz);
+            for i in xs.clone() {
+                let x = origin.x + (i as f64 + 0.5) * cell;
+                let p = Vec3::new(x, y, z);
+                let hits = match &leaf.shape {
+                    Some(s) => s.meets(p, half),
+                    None => {
+                        let q = Vec3::new(x - leaf.a.x, y - leaf.a.y, z - leaf.a.z);
+                        let t = if aa > 0.0 {
+                            (q.dot(d) * inv_aa).clamp(0.0, 1.0)
+                        } else {
+                            0.0
+                        };
+                        let dist = q - d * t;
+                        dist.dot(dist) <= r2
+                    }
+                };
+                if !hits {
+                    continue;
+                }
+                let c = i + base;
+                let estimate = leaf.count * leaf.share_inside(p, half);
+                let occ = &mut grid.cells[c];
+                occ.foliage = true;
+                occ.leaves += estimate;
+                tally.record(c, sys, estimate)?;
+            }
         }
-        let estimate = leaf.count * leaf.share_inside(p, half);
-        let cell = &mut grid.cells[c];
-        cell.foliage = true;
-        cell.leaves += estimate;
-        let t = &mut tally.0;
-        t.try_reserve(1)
-            .map_err(|_| Error::ResourceLimit("field allocation"))?;
-        *t.entry((c as u64) << 32 | u64::from(leaf.system))
-            .or_default() += estimate;
     }
     Ok(())
 }

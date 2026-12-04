@@ -133,9 +133,15 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/field/splat.rs",
-    "site": ". clamp ( 0 . , 1 . )",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
-    "reason": "Normalized geometric interpolation/projection coordinate stays within its endpoint interval."
+    "reason": "Normalized geometric projection coordinate along wood sweep stays within [0, 1]."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/field/splat.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized geometric projection coordinate along leaf capsule stays within [0, 1]."
   },
   {
     "path": "crates/telperion-core/src/pipeline/field/splat.rs",
@@ -2890,5 +2896,11 @@
     "site": "if x > = 1 . 0 {",
     "classification": "numeric",
     "reason": "Logistic course upper endpoint guard copied verbatim from telperion-space (fn-385.2)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/light.rs",
+    "site": "if d > 87 . 0 {",
+    "classification": "numeric",
+    "reason": "f32 underflow guard for fast_exp_neg(-d) where exp(-87) < f32::MIN_POSITIVE (fn-385.3)."
   }
 ]
