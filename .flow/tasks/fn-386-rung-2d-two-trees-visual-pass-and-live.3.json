@@ -8,7 +8,7 @@
   "priority": null,
   "spec": "fn-386-rung-2d-two-trees-visual-pass-and-live",
   "spec_path": ".flow/tasks/fn-386-rung-2d-two-trees-visual-pass-and-live.3.md",
-  "status": "todo",
+  "status": "done",
   "title": "Run final 0.2.0 RC verification gates and write results",
   "updated_at": "2026-12-04T21:56:00.887128Z"
 }

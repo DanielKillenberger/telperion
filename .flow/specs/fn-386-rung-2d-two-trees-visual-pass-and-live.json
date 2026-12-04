@@ -7,7 +7,7 @@
   "plan_review_status": "unknown",
   "plan_reviewed_at": null,
   "spec_path": ".flow/specs/fn-386-rung-2d-two-trees-visual-pass-and-live.md",
-  "status": "open",
+  "status": "done",
   "title": "Rung 2D: Two Trees visual pass and live WebGPU verification",
   "tracker": {
     "baseHashFlow": null,
@@ -20,5 +20,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-12-04T21:55:42.259191Z"
+  "updated_at": "2026-12-04T23:24:55.804267Z"
 }
