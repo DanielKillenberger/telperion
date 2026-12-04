@@ -7,9 +7,10 @@ Update oregon-white-oak, european-beech, silver-birch, norway-spruce, and date-p
 R1 passes: all 5 presets pass telperion-core validation and tests.
 
 ## Done summary
-TBD
+Calibrated bark, leaf, withered skirt, flare, and volumetric crown shading parameters across all five real-species preset `.values` files (`oregon-white-oak`, `european-beech`, `silver-birch`, `norway-spruce`, `date-palm`); verified catalogue validation and blend invariants (7 presets + 5 material tests green).
 
+stage: plan-sync - skipped(config: planSync.enabled != true)
 ## Evidence
-- Commits:
-- Tests:
+- Commits: e8daf96bb40db26f837e46028f3ba945d3012dde
+- Tests: cargo test --profile ci -p telperion-core --lib presets, cargo test --profile ci -p telperion-core --lib material
 - PRs:

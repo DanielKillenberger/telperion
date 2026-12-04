@@ -17,9 +17,10 @@ mod fit;
 
 pub use fit::{light, Light};
 
-/// The map's edge in texels: one 4 MB depth texture. Coarsening removes
-/// geometry submission cost; the shared comparison kernel softens its read.
-pub const RESOLUTION: u32 = 1_024;
+/// The map's edge in texels: one 16 MB depth texture (fn-383 Rung 2A).
+/// Paired with 1x foliage casters and 5x5 hardware PCF, this resolves
+/// fine canopy silhouettes without blocky texel expansion.
+pub const RESOLUTION: u32 = 2_048;
 
 /// The map, the sampler every lit shader compares through, and the light the
 /// depth-only pipelines are drawn under.

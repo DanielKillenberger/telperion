@@ -70,7 +70,7 @@ fn every_preset_has_default_casters_fixed_under_orbit_and_row_changes() {
         render(&mut renderer, &camera, 32, 32).unwrap();
         let counts = (renderer.caster_triangles(), renderer.caster_instances());
         assert!(counts.0 > 0 && counts.1 > 0, "{preset:?}: {counts:?}");
-        assert_eq!(counts.1, (tree.foliage_instances() as u32).div_ceil(4));
+        assert_eq!(counts.1, tree.foliage_instances() as u32);
         for turn in [0.0, 0.25] {
             let camera = telperion_render::orbit_pose(&camera, turn);
             render(&mut renderer, &camera, 32, 32).unwrap();
@@ -80,12 +80,15 @@ fn every_preset_has_default_casters_fixed_under_orbit_and_row_changes() {
             );
         }
         renderer.set_scene(SceneRow {
-            caster_stride: 1.0,
+            caster_stride: 4.0,
             ..Default::default()
         });
         render(&mut renderer, &camera, 32, 32).unwrap();
         assert_eq!(renderer.caster_triangles(), counts.0);
-        assert_eq!(renderer.caster_instances(), tree.foliage_instances() as u32);
+        assert_eq!(
+            renderer.caster_instances(),
+            (tree.foliage_instances() as u32).div_ceil(4)
+        );
         renderer.set_scene(SceneRow::default());
         render(&mut renderer, &camera, 32, 32).unwrap();
         assert_eq!(
@@ -154,19 +157,19 @@ fn full_casters_cover_at_least_the_default_on_separated_surfaces() {
         render(&mut renderer, &camera, 32, 32).unwrap();
         covered(&renderer.shadow_depths().unwrap())
     };
-    let whole = share(View::Whole, SceneRow::default());
-    let all_foliage = share(
+    let coarsened = share(
         View::Whole,
         SceneRow {
-            caster_stride: 1.0,
+            caster_stride: 4.0,
             ..Default::default()
         },
     );
+    let all_foliage = share(View::Whole, SceneRow::default());
     assert!(
-        all_foliage >= whole,
-        "full foliage {all_foliage} < default {whole}"
+        all_foliage >= coarsened,
+        "full foliage {all_foliage} < stride-4 coarsened {coarsened}"
     );
-    assert!(whole > 0.0);
+    assert!(coarsened > 0.0);
     renderer.set_scene(SceneRow {
         caster_stride: 64.0,
         ..Default::default()

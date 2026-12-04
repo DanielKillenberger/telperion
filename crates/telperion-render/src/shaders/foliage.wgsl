@@ -279,12 +279,18 @@ fn fragment(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec
             visibility, behind, transmittance), u.canopy.z);
     }
     let gloss = u.leaf_colour_detail.z;
+    // Sub-pixel needle/blade stabilization (fn-383 Rung 2A): when a pixel
+    // spans more than half a leaf or needle, broaden cuticle highlight and
+    // damp grazing sky sheen to suppress silhouette sparkle without changing
+    // resolved close-up blades (width < 0.5).
+    let subpixel = smoothstep(0.5, 2.0, width);
     var mirrored = vec2<f32>(0.0);
     // A fully shadowed or backlit face has no reflected sun to glint, and
     // the back has no cuticle. Its width follows the gloss row and its
     // foot is the row's reflectance, taken from the diffuse.
     if (front && u.reflectance.y > 0.0 && any(direct > vec3<f32>(0.0))) {
-        mirrored = highlight(n, u.sun_direction.xyz, to_eye, u.reflectance.y, 1.0 - gloss);
+        let leaf_rough = mix(1.0 - gloss, 1.0, 0.5 * subpixel);
+        mirrored = highlight(n, u.sun_direction.xyz, to_eye, u.reflectance.y, leaf_rough);
     }
     // The supernatural group's mirrors (fn-217 E2): a metal's on the
     // underside, tinted by the group's back tint, and on the margin band of
@@ -333,8 +339,8 @@ fn fragment(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec
         // grazing. Reflection is the surface's, so it reads the face, as the
         // sun's glint does; the bent normal stands for light arriving through
         // the mass, and on its silhouette would mirror the sky off every rim.
-        radiance += sheen(n, to_eye, u.canopy.w) * occluded_ambient(mirror, in.leaf.z)
-            * interior * overhead * own;
+        radiance += sheen(n, to_eye, u.canopy.w) * (1.0 - 0.65 * subpixel)
+            * occluded_ambient(mirror, in.leaf.z) * interior * overhead * own;
     }
     if (back > 0.0) {
         radiance += u.leaf_reflection.rgb * sky_given * occluded_ambient(mirror, in.leaf.z)

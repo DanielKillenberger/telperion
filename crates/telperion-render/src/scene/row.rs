@@ -45,8 +45,8 @@ macro_rules! fields {
             ("groundDryBlue", ground_dry_blue, 0.0, 1.0, 0.075, "ground dry blue"),
             ("groundVariation", ground_variation, 0.0, 1.0, 0.5, "ground variation"),
             ("hazeDistance", haze_distance, 0.0, 5000.0, 500.0, "haze distance"),
-            ("casterStride", caster_stride, 1.0, 64.0, 4.0, "casterStride"),
-            ("shadowFilterTexels", shadow_filter_texels, 0.0, 3.0, 1.0, "shadowFilterTexels"),
+            ("casterStride", caster_stride, 1.0, 64.0, 1.0, "casterStride"),
+            ("shadowFilterTexels", shadow_filter_texels, 0.0, 3.0, 2.0, "shadowFilterTexels"),
             ("shadowNormalOffset", shadow_normal_offset, 0.0, 4.0, 1.0, "shadowNormalOffset"),
         }
     };
