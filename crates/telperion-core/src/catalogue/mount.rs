@@ -10,6 +10,7 @@ use crate::{
     envelope::Envelope,
     foliage::{BloomParams, CanopyParams, ElementParams},
     material::MaterialParams,
+    pipeline::grow::{FormTraits, WoodTraits},
     radius::RadiusParams,
     supernatural::{
         Supernatural, SupernaturalBloom, SupernaturalCanopy, SupernaturalFlowering,
@@ -142,6 +143,8 @@ groups! {
     SupernaturalFlowering: supernatural.flowering;
     SupernaturalInternode: supernatural.internode;
     SupernaturalPrimary: supernatural.primary;
+    WoodTraits: traits.wood;
+    FormTraits: traits.form;
 }
 
 const fn find<S>(rows: &[Row<S>], path: &str) -> Option<usize> {

@@ -204,6 +204,7 @@ pub enum Site {
     Shell,
     Bloom,
     Supernatural,
+    Traits,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

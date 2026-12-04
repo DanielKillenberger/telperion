@@ -1,0 +1,236 @@
+//! Flat parent-first `Vec<Segment>` arena paired with flat `Vec<Cohort>` sidecar
+//! (`BENCH-V2-DESIGN.md` §4: 128-byte `Segment`, zero per-segment heap allocations).
+
+use super::rng::{from_f32, V3};
+use super::traits::Traits;
+
+pub const FLAG_TERMINAL_ALIVE: u8 = 1 << 0;
+pub const FLAG_ALIVE: u8 = 1 << 1;
+
+#[derive(Debug, Clone, Copy)]
+pub struct Cohort {
+    pub birth_year: u16,
+    pub shoot_count: u32,
+    pub orig_leaf_area: f64,
+    pub leaf_area: f64,
+    pub wood_vol: f64,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Segment {
+    pub parent: u32, // u32::MAX for root collar
+    pub key: u64,
+    pub base: [f32; 3],
+    pub tip: [f32; 3],
+    pub heading: [f32; 3],
+    pub side: [f32; 3],
+    pub length: f64,
+    pub path_len: f64,
+    pub section: f64,
+    pub sapwood: f64,
+    pub pa: f64,
+    pub peak_distal_leaf: f64,
+    pub dormant_buds: f64,
+    pub cohort_start: u32,
+    pub cohort_len: u16,
+    pub birth_year: u16,
+    pub bare_years: u8,
+    pub order: u8,
+    pub flags: u8,
+}
+
+impl Segment {
+    #[inline]
+    pub fn alive(&self) -> bool {
+        self.flags & FLAG_ALIVE != 0
+    }
+    #[inline]
+    pub fn terminal_alive(&self) -> bool {
+        self.flags & FLAG_TERMINAL_ALIVE != 0
+    }
+    #[inline]
+    pub fn base_v3(&self) -> V3 {
+        from_f32(self.base)
+    }
+    #[inline]
+    pub fn tip_v3(&self) -> V3 {
+        from_f32(self.tip)
+    }
+    #[inline]
+    pub fn heading_v3(&self) -> V3 {
+        from_f32(self.heading)
+    }
+    #[inline]
+    pub fn side_v3(&self) -> V3 {
+        from_f32(self.side)
+    }
+    #[inline]
+    pub fn midpoint_v3(&self) -> V3 {
+        let b = self.base_v3();
+        let t = self.tip_v3();
+        [0.5 * (b[0] + t[0]), 0.5 * (b[1] + t[1]), 0.5 * (b[2] + t[2])]
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Arena {
+    pub segs: Vec<Segment>,
+    pub cohorts: Vec<Cohort>,
+}
+
+impl Arena {
+    #[inline]
+    pub fn seg_cohorts(&self, idx: usize) -> &[Cohort] {
+        let s = &self.segs[idx];
+        let start = s.cohort_start as usize;
+        let end = start + usize::from(s.cohort_len);
+        &self.cohorts[start..end]
+    }
+
+    #[inline]
+    pub fn seg_leaf_area(&self, idx: usize) -> f64 {
+        self.seg_cohorts(idx).iter().map(|c| c.leaf_area).sum()
+    }
+
+    #[inline]
+    pub fn seg_fine_vol(&self, idx: usize) -> f64 {
+        self.seg_cohorts(idx).iter().map(|c| c.wood_vol).sum()
+    }
+
+    #[inline]
+    pub fn seg_shoots(&self, idx: usize) -> u32 {
+        self.seg_cohorts(idx).iter().map(|c| c.shoot_count).sum()
+    }
+
+    /// Rebuild flat `Vec<Cohort>` sidecar from per-segment temporary lists.
+    pub fn replace_all_cohorts(&mut self, per_seg: Vec<Vec<Cohort>>) {
+        debug_assert_eq!(per_seg.len(), self.segs.len());
+        let total: usize = per_seg.iter().map(Vec::len).sum();
+        let mut flat = Vec::with_capacity(total);
+        for (seg, list) in self.segs.iter_mut().zip(per_seg) {
+            seg.cohort_start = flat.len() as u32;
+            seg.cohort_len = list.len() as u16;
+            flat.extend(list);
+        }
+        self.cohorts = flat;
+    }
+
+    /// Compact dead segments while preserving strict parent-first topological order.
+    pub fn compact_dead(&mut self) {
+        let n = self.segs.len();
+        let mut remap = vec![u32::MAX; n];
+        let mut new_segs = Vec::with_capacity(n);
+        let mut new_cohorts = Vec::with_capacity(self.cohorts.len());
+        for i in 0..n {
+            if !self.segs[i].alive() {
+                continue;
+            }
+            let new_idx = new_segs.len() as u32;
+            remap[i] = new_idx;
+            let mut s = self.segs[i];
+            if s.parent != u32::MAX {
+                s.parent = remap[s.parent as usize];
+            }
+            let old_slice = self.seg_cohorts(i);
+            s.cohort_start = new_cohorts.len() as u32;
+            s.cohort_len = old_slice.len() as u16;
+            new_cohorts.extend_from_slice(old_slice);
+            new_segs.push(s);
+        }
+        self.segs = new_segs;
+        self.cohorts = new_cohorts;
+    }
+}
+
+/// Merge new sprays into the unique `(bearer, birth_year)` slot (at most one per year).
+pub fn merge_year_cohort(
+    list: &mut Vec<Cohort>,
+    birth_year: u16,
+    add_shoots: u32,
+    a_f: f64,
+    v_f: f64,
+) {
+    if add_shoots == 0 {
+        return;
+    }
+    let add_a = f64::from(add_shoots) * a_f;
+    let add_v = f64::from(add_shoots) * v_f;
+    if let Some(c) = list.iter_mut().find(|c| c.birth_year == birth_year) {
+        c.shoot_count += add_shoots;
+        c.orig_leaf_area += add_a;
+        c.leaf_area += add_a;
+        c.wood_vol += add_v;
+    } else {
+        list.push(Cohort {
+            birth_year,
+            shoot_count: add_shoots,
+            orig_leaf_area: add_a,
+            leaf_area: add_a,
+            wood_vol: add_v,
+        });
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ArenaStocks {
+    pub b_wood: f64,
+    pub b_fine: f64,
+    pub b_croot: f64,
+    pub b_leaf: f64,
+    pub b_froot: f64,
+    pub total: f64,
+}
+
+pub fn compute_arena_stocks(arena: &Arena, traits: &Traits) -> ArenaStocks {
+    let rho_c = traits.rho_c();
+    let mut b_wood = 0.0;
+    let mut b_fine = 0.0;
+    let mut b_leaf = 0.0;
+    for (i, s) in arena.segs.iter().enumerate() {
+        if !s.alive() {
+            continue;
+        }
+        b_wood += s.section * s.length * rho_c;
+        b_fine += arena.seg_fine_vol(i) * rho_c;
+        b_leaf += arena.seg_leaf_area(i) * traits.lma_c;
+    }
+    let b_croot = (b_wood + b_fine) * traits.coarse_root_ratio;
+    let b_froot = b_leaf * traits.fine_root_ratio;
+    ArenaStocks {
+        b_wood,
+        b_fine,
+        b_croot,
+        b_leaf,
+        b_froot,
+        total: b_wood + b_fine + b_croot + b_leaf + b_froot,
+    }
+}
+
+/// Identify geometric main stem: path from root collar (`seg 0`) to highest living tip.
+pub fn mark_main_stem(segs: &[Segment]) -> Vec<bool> {
+    let mut is_main = vec![false; segs.len()];
+    let mut best_tip: Option<usize> = None;
+    let mut best_z = f64::NEG_INFINITY;
+    let mut best_t = -1.0f64;
+    for (i, s) in segs.iter().enumerate() {
+        if !s.alive() {
+            continue;
+        }
+        let tz = f64::from(s.tip[2]);
+        if tz > best_z + 1e-6 || ((tz - best_z).abs() <= 1e-6 && s.section > best_t) {
+            best_z = tz;
+            best_t = s.section;
+            best_tip = Some(i);
+        }
+    }
+    let mut cur = best_tip;
+    while let Some(idx) = cur {
+        is_main[idx] = true;
+        cur = if segs[idx].parent == u32::MAX {
+            None
+        } else {
+            Some(segs[idx].parent as usize)
+        };
+    }
+    is_main
+}

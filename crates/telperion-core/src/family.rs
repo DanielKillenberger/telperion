@@ -41,6 +41,8 @@ crate::catalogue::rows! {
         pub space: crate::presets::space::Space,
         /// The legendary traits, off on every natural species (fn-217).
         pub supernatural: crate::supernatural::Supernatural,
+        /// Continuous closed-loop physiology, allometry, and architecture traits (`fn-384`).
+        pub traits: crate::pipeline::grow::GrowthTraits,
         /// How deep into the crown leaves were kept, as a share of the crown's
         /// widest radius. Checked and read by nothing past the check: the
         /// cull it set kept every leaf on every engine preset and was removed
@@ -75,6 +77,7 @@ impl Default for Family {
             bloom: BloomParams::default(),
             space: Default::default(),
             supernatural: Default::default(),
+            traits: Default::default(),
             shell_depth: 0.45,
         }
     }
@@ -112,6 +115,7 @@ impl Family {
         use crate::foliage::{Instances, Reference, TwigPlacement};
         use crate::pipeline::{build_element, canopy_rows, height, validate_skeleton};
         self.material.validate()?;
+        self.traits.validate()?;
         crate::catalogue::check(Self::CHECKS, self, Site::Age)?;
         // The engine species, as the engine judges it before it grows.
         if let Some(species) = &self.space.species {

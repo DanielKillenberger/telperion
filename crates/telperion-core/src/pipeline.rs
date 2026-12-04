@@ -287,6 +287,7 @@ mod foliage;
 // Reached only by the suite, which holds a prediction to the specimen.
 #[cfg(all(test, feature = "geometry"))]
 mod footprint;
+pub(crate) mod grow;
 mod radius;
 mod space;
 /// Growth that continues from any age (fn-270 R2).
