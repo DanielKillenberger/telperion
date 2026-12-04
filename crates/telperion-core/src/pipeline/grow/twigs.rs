@@ -475,6 +475,7 @@ pub fn append_carried_twigs(
 
         carried_bearers.push(CarriedBearer {
             seg_key: s.key,
+            node_idx: par_node as usize,
             pa: s.pa,
             eff_leaf: b_info.eff_leaf,
             sd,

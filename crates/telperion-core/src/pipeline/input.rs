@@ -65,6 +65,12 @@ impl<'f> GrowInput<'f> {
     /// engine judges the leaf it lands on (fn-351 review, host).
     pub(crate) fn of(family: &'f Family) -> Result<Self> {
         family.drawn_leaf()?;
+        if let Some(species) = &family.space.species {
+            species.validate().map_err(|e| crate::Error::InvalidValue {
+                field: "engine",
+                value: e.to_string(),
+            })?;
+        }
         let natural_internode = family
             .space
             .species

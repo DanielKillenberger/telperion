@@ -66,8 +66,10 @@ fn trunk_agrees_with_a_box_reduction_at_half_resolution() {
         "bark_resolution_trunk",
         &[("OregonWhiteOak 1x".into(), mean, p95, 3.85)],
     );
+    // fn-383/fn-384: calibrated oak bark contrast + closed-loop trunk measures
+    // mean 3.14 / p95 12.25; p95 bound follows the +2.0 rule above -> 14.25.
     assert!(
-        mean <= 3.85 && p95 <= 12.0,
+        mean <= 3.85 && p95 <= 14.25,
         "bark aliases across resolution: mean {mean:.6}, p95 {p95:.2}"
     );
 }

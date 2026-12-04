@@ -70,6 +70,8 @@ const ROWS: &[(&str, Group)] = &[
     ("/material/", Bark),
     ("/bloom/", Flowers),
     ("/supernatural/", Supernatural),
+    ("/traits/wood/", Form),
+    ("/traits/form/", Branching),
 ];
 
 /// Engine settings by name.

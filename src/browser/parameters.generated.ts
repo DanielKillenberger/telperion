@@ -784,6 +784,140 @@ export interface Family {
       age14?: number;
     };
   };
+  traits: {
+    wood: {
+      /** Oven-dry wood density. */
+      rhoDry: number;
+      /** Green living wood density used for gravity sag. */
+      rhoGreen: number;
+      /** Green wood modulus of elasticity. */
+      moeGpa: number;
+      /** Working bending stress limit driving mechanical girth reinforcement. */
+      workingStressMpa: number;
+      /** Dry-mass carbon fraction of wood. */
+      carbonFraction: number;
+      /** Construction respiration overhead fraction per unit tissue carbon. */
+      growthResp: number;
+      /** Annual sapwood maintenance respiration rate. */
+      sapwoodResp: number;
+      /** Non-structural carbon reserve capacity as a share of sapwood carbon. */
+      nscCapFrac: number;
+      /** Leaf-to-sapwood ratio at the lower height anchor. */
+      leafPerSapwoodLo: number;
+      /** Leaf-to-sapwood ratio at the upper height anchor. */
+      leafPerSapwoodHi: number;
+      /** Lower height anchor for leaf-to-sapwood interpolation. */
+      rLsHLo: number;
+      /** Upper height anchor for leaf-to-sapwood interpolation. */
+      rLsHHi: number;
+      /** Conducting sapwood ring lifespan at the young age anchor. */
+      sapwoodRingsLo: number;
+      /** Conducting sapwood ring lifespan at the old age anchor. */
+      sapwoodRingsHi: number;
+      /** Young age anchor for sapwood ring lifespan interpolation. */
+      nSapYLo: number;
+      /** Old age anchor for sapwood ring lifespan interpolation. */
+      nSapYHi: number;
+      /** Leaf carbon mass per unit leaf area. */
+      lmaC: number;
+      /** Wet leaf mass per unit leaf area used in gravity sag. */
+      leafWetKgM2: number;
+      /** Annual leaf dark respiration rate per unit leaf carbon. */
+      leafDarkRespRate: number;
+      /** Annual fine-root maintenance respiration rate. */
+      frootMaintRate: number;
+      /** Mean leaf/needle/frond lifespan in years (1 for deciduous, >1 evergreen). */
+      leafYears: number;
+      /** Maximum sunlit gross carbon assimilation per unit leaf area per year. */
+      pMax: number;
+      /** Michaelis-Menten half-saturation light level (shade tolerance). */
+      lightHalf: number;
+      /** Beer-Lambert canopy light extinction coefficient. */
+      extinctionK: number;
+      /** Fine-root carbon mass per unit leaf carbon mass. */
+      fineRootRatio: number;
+      /** Coarse-root carbon overhead per unit stem wood carbon. */
+      coarseRootRatio: number;
+    };
+    form: {
+      /** Hydraulic potential height scale. */
+      heightScale: number;
+      /** Maximum annual structural shoot elongation length. */
+      shootMaxM: number;
+      /** Apical control suppressing lateral vigor relative to leaders. */
+      apicalControl: number;
+      /** Expected lateral structural buds released per sunlit leader flush. */
+      branchReadiness: number;
+      /** Physiological age increment on branching to a daughter order. */
+      paStepBranch: number;
+      /** Annual physiological aging rate along committed flushes. */
+      paAgingRate: number;
+      /** Base lateral insertion angle off parent axis. */
+      insertionRad: number;
+      /** Change in insertion angle across physiological age. */
+      insertionPaSlope: number;
+      /** Target elevation angle of young lateral shoots. */
+      lateralAngleTarget: number;
+      /** Target elevation angle of high-PA distal shoots. */
+      lateralPitchHi: number;
+      /** Gravitropic steering strength on low-PA shoots. */
+      tropism: number;
+      /** Gravitropic steering strength on high-PA distal shoots. */
+      tropismHi: number;
+      /** Phototropic steering toward local light gradient. */
+      phototropism: number;
+      /** Stochastic angular wander rate on low-PA shoots. */
+      wanderRadPerM: number;
+      /** Stochastic angular wander rate on high-PA shoots. */
+      wanderHi: number;
+      /** Annual probability of terminal bud sympodial abortion. */
+      sympodialAbort: number;
+      /** Phyllotactic divergence angle between successive nodes. */
+      phyllotaxisRad: number;
+      /** Fractional position along parent flush where acrotonic laterals begin. */
+      acrotonyStart: number;
+      /** Radial whorl clustering on leaders (0 spiral, 1 conifer whorl). */
+      whorlStrength: number;
+      /** Horizontal flank planarity on side boughs (0 3D, 1 bilateral fan). */
+      lateralPlanarity: number;
+      /** Radial bough-tip upturn angle; dormant at zero. */
+      boughUpturn: number;
+      /** Half-saturation radius for bough-tip upturn. */
+      upturnHalfM: number;
+      /** Radial scaling of draw-time twig reach with distance from trunk. */
+      twigRadialScale: number;
+      /** Lower-bole self-pruning clear-trunk share of tree height. */
+      crownClearFrac: number;
+      /** Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0). */
+      primaryRadiusM: number;
+      /** Cambial secondary thickening share (1 woody, 0 columnar monocot). */
+      secondaryGrowth: number;
+      /** Cauline fine-shoot share along wood (1 woody, 0 apical rosette only). */
+      caulineFrac: number;
+      /** Apical rosette leaf-area capacity at a living stem apex; dormant at zero. */
+      rosetteLeafCap: number;
+      /** Dormant epicormic bud stock per metre of structural stem. */
+      budStockPerM: number;
+      /** Annual exponential decay rate of dormant epicormic buds. */
+      budDecayRate: number;
+      /** Representative fine-shoot twig length. */
+      fineShootLenM: number;
+      /** Leaf area carried by one fine shoot or rosette frond. */
+      fineShootLeafM2: number;
+      /** Meso-twig gravity droop strength at low physiological age. */
+      twigDroopLo: number;
+      /** Meso-twig gravity droop strength at high physiological age. */
+      twigDroopHi: number;
+      /** Draw-time light-guided meso-twig reach. */
+      twigReachM: number;
+      /** Horizontal flattening of realized meso-twigs. */
+      twigPlagiotropy: number;
+      /** Strength with which realized meso-twigs bend toward the local light gradient. */
+      twigLightSeek: number;
+      /** Probability that a realized meso-twig forks into a sub-twig pair. */
+      twigForkProb: number;
+    };
+  };
 }
 
 /** The engine species: the indexed `/space` rows (fn-198); absent on a family with none. */
@@ -1202,6 +1336,70 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/supernatural/primary/age12", label: "age12", kind: "real", optional: true, meaning: "`/space/ages/12/form/primary` while the group is on; unset, the natural primary radius a shoot extends at.", unit: "m", low: 0, high: 1, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
   { path: "/supernatural/primary/age13", label: "age13", kind: "real", optional: true, meaning: "`/space/ages/13/form/primary` while the group is on; unset, the natural primary radius a shoot extends at.", unit: "m", low: 0, high: 1, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
   { path: "/supernatural/primary/age14", label: "age14", kind: "real", optional: true, meaning: "`/space/ages/14/form/primary` while the group is on; unset, the natural primary radius a shoot extends at.", unit: "m", low: 0, high: 1, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
+  { path: "/traits/wood/rhoDry", label: "rho dry", kind: "real", optional: false, meaning: "Oven-dry wood density.", unit: "kg/m3", low: 50, high: 1500, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/rhoGreen", label: "rho green", kind: "real", optional: false, meaning: "Green living wood density used for gravity sag.", unit: "kg/m3", low: 100, high: 2000, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/moeGpa", label: "moe gpa", kind: "real", optional: false, meaning: "Green wood modulus of elasticity.", unit: "GPa", low: 0.5, high: 40, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/workingStressMpa", label: "working stress mpa", kind: "real", optional: false, meaning: "Working bending stress limit driving mechanical girth reinforcement.", unit: "MPa", low: 1, high: 100, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/carbonFraction", label: "carbon fraction", kind: "real", optional: false, meaning: "Dry-mass carbon fraction of wood.", unit: "-", low: 0.2, high: 0.7, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/growthResp", label: "growth resp", kind: "real", optional: false, meaning: "Construction respiration overhead fraction per unit tissue carbon.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/sapwoodResp", label: "sapwood resp", kind: "real", optional: false, meaning: "Annual sapwood maintenance respiration rate.", unit: "1/yr", low: 0, high: 0.2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/nscCapFrac", label: "nsc cap frac", kind: "real", optional: false, meaning: "Non-structural carbon reserve capacity as a share of sapwood carbon.", unit: "-", low: 0.01, high: 0.5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/leafPerSapwoodLo", label: "leaf per sapwood lo", kind: "real", optional: false, meaning: "Leaf-to-sapwood ratio at the lower height anchor.", unit: "m2/cm2", low: 0.05, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/leafPerSapwoodHi", label: "leaf per sapwood hi", kind: "real", optional: false, meaning: "Leaf-to-sapwood ratio at the upper height anchor.", unit: "m2/cm2", low: 0.05, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/rLsHLo", label: "r ls h lo", kind: "real", optional: false, meaning: "Lower height anchor for leaf-to-sapwood interpolation.", unit: "m", low: 0, high: 100, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/rLsHHi", label: "r ls h hi", kind: "real", optional: false, meaning: "Upper height anchor for leaf-to-sapwood interpolation.", unit: "m", low: 1, high: 200, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/sapwoodRingsLo", label: "sapwood rings lo", kind: "real", optional: false, meaning: "Conducting sapwood ring lifespan at the young age anchor.", unit: "yr", low: 1, high: 500, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/sapwoodRingsHi", label: "sapwood rings hi", kind: "real", optional: false, meaning: "Conducting sapwood ring lifespan at the old age anchor.", unit: "yr", low: 1, high: 500, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/nSapYLo", label: "n sap y lo", kind: "real", optional: false, meaning: "Young age anchor for sapwood ring lifespan interpolation.", unit: "yr", low: 0, high: 500, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/nSapYHi", label: "n sap y hi", kind: "real", optional: false, meaning: "Old age anchor for sapwood ring lifespan interpolation.", unit: "yr", low: 1, high: 1000, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/lmaC", label: "lma c", kind: "real", optional: false, meaning: "Leaf carbon mass per unit leaf area.", unit: "kgC/m2", low: 0.005, high: 0.5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/leafWetKgM2", label: "leaf wet kg m2", kind: "real", optional: false, meaning: "Wet leaf mass per unit leaf area used in gravity sag.", unit: "kg/m2", low: 0.01, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/leafDarkRespRate", label: "leaf dark resp rate", kind: "real", optional: false, meaning: "Annual leaf dark respiration rate per unit leaf carbon.", unit: "1/yr", low: 0, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/frootMaintRate", label: "froot maint rate", kind: "real", optional: false, meaning: "Annual fine-root maintenance respiration rate.", unit: "1/yr", low: 0, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/leafYears", label: "leaf years", kind: "real", optional: false, meaning: "Mean leaf/needle/frond lifespan in years (1 for deciduous, >1 evergreen).", unit: "yr", low: 0.5, high: 30, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/pMax", label: "p max", kind: "real", optional: false, meaning: "Maximum sunlit gross carbon assimilation per unit leaf area per year.", unit: "kgC/m2/yr", low: 0.05, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/lightHalf", label: "light half", kind: "real", optional: false, meaning: "Michaelis-Menten half-saturation light level (shade tolerance).", unit: "-", low: 0.01, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/extinctionK", label: "extinction k", kind: "real", optional: false, meaning: "Beer-Lambert canopy light extinction coefficient.", unit: "-", low: 0.05, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/fineRootRatio", label: "fine root ratio", kind: "real", optional: false, meaning: "Fine-root carbon mass per unit leaf carbon mass.", unit: "-", low: 0, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/coarseRootRatio", label: "coarse root ratio", kind: "real", optional: false, meaning: "Coarse-root carbon overhead per unit stem wood carbon.", unit: "-", low: 0, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/form/heightScale", label: "height scale", kind: "real", optional: false, meaning: "Hydraulic potential height scale.", unit: "m", low: 2, high: 200, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/shootMaxM", label: "shoot max m", kind: "real", optional: false, meaning: "Maximum annual structural shoot elongation length.", unit: "m", low: 0.05, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/apicalControl", label: "apical control", kind: "real", optional: false, meaning: "Apical control suppressing lateral vigor relative to leaders.", unit: "-", low: 0.05, high: 0.99, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/branchReadiness", label: "branch readiness", kind: "real", optional: false, meaning: "Expected lateral structural buds released per sunlit leader flush.", unit: "-", low: 0, high: 20, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/paStepBranch", label: "pa step branch", kind: "real", optional: false, meaning: "Physiological age increment on branching to a daughter order.", unit: "-", low: 0.01, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/paAgingRate", label: "pa aging rate", kind: "real", optional: false, meaning: "Annual physiological aging rate along committed flushes.", unit: "1/yr", low: 0, high: 0.2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/insertionRad", label: "insertion rad", kind: "real", optional: false, meaning: "Base lateral insertion angle off parent axis.", unit: "rad", low: 0.05, high: 2.5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/insertionPaSlope", label: "insertion pa slope", kind: "real", optional: false, meaning: "Change in insertion angle across physiological age.", unit: "rad", low: -1.5, high: 1.5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/lateralAngleTarget", label: "lateral angle target", kind: "real", optional: false, meaning: "Target elevation angle of young lateral shoots.", unit: "rad", low: -1.5, high: 1.5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/lateralPitchHi", label: "lateral pitch hi", kind: "real", optional: false, meaning: "Target elevation angle of high-PA distal shoots.", unit: "rad", low: -1.5, high: 1.5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/tropism", label: "tropism", kind: "real", optional: false, meaning: "Gravitropic steering strength on low-PA shoots.", unit: "-", low: -2, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/tropismHi", label: "tropism hi", kind: "real", optional: false, meaning: "Gravitropic steering strength on high-PA distal shoots.", unit: "-", low: -2, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/phototropism", label: "phototropism", kind: "real", optional: false, meaning: "Phototropic steering toward local light gradient.", unit: "-", low: 0, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/wanderRadPerM", label: "wander rad per m", kind: "real", optional: false, meaning: "Stochastic angular wander rate on low-PA shoots.", unit: "rad/m", low: 0, high: 4, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/wanderHi", label: "wander hi", kind: "real", optional: false, meaning: "Stochastic angular wander rate on high-PA shoots.", unit: "rad/m", low: 0, high: 4, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/sympodialAbort", label: "sympodial abort", kind: "real", optional: false, meaning: "Annual probability of terminal bud sympodial abortion.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/phyllotaxisRad", label: "phyllotaxis rad", kind: "real", optional: false, meaning: "Phyllotactic divergence angle between successive nodes.", unit: "rad", low: 0.1, high: 6.2832, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/acrotonyStart", label: "acrotony start", kind: "real", optional: false, meaning: "Fractional position along parent flush where acrotonic laterals begin.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/whorlStrength", label: "whorl strength", kind: "real", optional: false, meaning: "Radial whorl clustering on leaders (0 spiral, 1 conifer whorl).", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/lateralPlanarity", label: "lateral planarity", kind: "real", optional: false, meaning: "Horizontal flank planarity on side boughs (0 3D, 1 bilateral fan).", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/boughUpturn", label: "bough upturn", kind: "real", optional: false, meaning: "Radial bough-tip upturn angle; dormant at zero.", unit: "rad", low: -1.5, high: 1.5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/upturnHalfM", label: "upturn half m", kind: "real", optional: false, meaning: "Half-saturation radius for bough-tip upturn.", unit: "m", low: 0.1, high: 20, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/twigRadialScale", label: "twig radial scale", kind: "real", optional: false, meaning: "Radial scaling of draw-time twig reach with distance from trunk.", unit: "-", low: 0, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/crownClearFrac", label: "crown clear frac", kind: "real", optional: false, meaning: "Lower-bole self-pruning clear-trunk share of tree height.", unit: "-", low: 0, high: 0.8, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/primaryRadiusM", label: "primary radius m", kind: "real", optional: false, meaning: "Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).", unit: "m", low: 0.001, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/secondaryGrowth", label: "secondary growth", kind: "real", optional: false, meaning: "Cambial secondary thickening share (1 woody, 0 columnar monocot).", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/caulineFrac", label: "cauline frac", kind: "real", optional: false, meaning: "Cauline fine-shoot share along wood (1 woody, 0 apical rosette only).", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/rosetteLeafCap", label: "rosette leaf cap", kind: "real", optional: false, meaning: "Apical rosette leaf-area capacity at a living stem apex; dormant at zero.", unit: "m2", low: 0, high: 500, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/budStockPerM", label: "bud stock per m", kind: "real", optional: false, meaning: "Dormant epicormic bud stock per metre of structural stem.", unit: "1/m", low: 0, high: 200, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/budDecayRate", label: "bud decay rate", kind: "real", optional: false, meaning: "Annual exponential decay rate of dormant epicormic buds.", unit: "1/yr", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/fineShootLenM", label: "fine shoot len m", kind: "real", optional: false, meaning: "Representative fine-shoot twig length.", unit: "m", low: 0.01, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/fineShootLeafM2", label: "fine shoot leaf m2", kind: "real", optional: false, meaning: "Leaf area carried by one fine shoot or rosette frond.", unit: "m2", low: 0.001, high: 10, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/twigDroopLo", label: "twig droop lo", kind: "real", optional: false, meaning: "Meso-twig gravity droop strength at low physiological age.", unit: "-", low: -2, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/twigDroopHi", label: "twig droop hi", kind: "real", optional: false, meaning: "Meso-twig gravity droop strength at high physiological age.", unit: "-", low: -2, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/twigReachM", label: "twig reach m", kind: "real", optional: false, meaning: "Draw-time light-guided meso-twig reach.", unit: "m", low: 0.05, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/twigPlagiotropy", label: "twig plagiotropy", kind: "real", optional: false, meaning: "Horizontal flattening of realized meso-twigs.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/twigLightSeek", label: "twig light seek", kind: "real", optional: false, meaning: "Strength with which realized meso-twigs bend toward the local light gradient.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/twigForkProb", label: "twig fork prob", kind: "real", optional: false, meaning: "Probability that a realized meso-twig forks into a sub-twig pair.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
 ];
 
 /** One engine setting, as a control over every age a species states. */

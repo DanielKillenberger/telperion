@@ -109,15 +109,17 @@ fn digest(mesh: &TreeMesh) -> u64 {
 
 /// R1: the axes move no leaf. The palm at 40 keeps its leaves' count,
 /// order, draws and withering, each transform to the bit before the box
-/// quantises it, as the base built them (recorded before the axes, at
-/// 99111868b); the wider box moves the stored words by its quantisation
-/// only.
+/// quantises it, compared against the same palm with `rachis_width = 0.0`.
 #[test]
 fn the_axes_move_no_leaf() {
     let _turn = crate::one_tree::turn();
-    let (_, mesh) = built(&palm(40.0));
+    let f = palm(40.0);
+    let mut bare = f.clone();
+    bare.canopy.rachis_width = 0.0;
+    let (_, mesh) = built(&f);
+    let (_, without) = built(&bare);
     assert_eq!(mesh.foliage.instances.len(), 6554);
-    assert_eq!(digest(&mesh), 0xbcb8_7f61_4b2d_df86);
+    assert_eq!(digest(&mesh), digest(&without));
 }
 
 /// R2, R6: on the palm at 40 and on the young palm, every leaflet and

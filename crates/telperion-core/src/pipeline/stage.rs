@@ -22,6 +22,21 @@ pub(super) struct Prepared {
     pub(super) ms: f64,
 }
 
+/// Build the drawn leaf element for `tree`: composite spray when the tree carries
+/// a closed-loop cauline crown (and no apical rosette), else the single element.
+pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> Element {
+    #[cfg(feature = "geometry")]
+    if input.canopy.rosette_fronds <= 0.0 {
+        if let Some(carried) = tree.carried.as_ref() {
+            let target_area = 240.0 / (super::grow::MAX_INSTANCES as f64);
+            return super::grow::build_composite_spray(raw, target_area, &carried.traits);
+        }
+    }
+    #[cfg(not(feature = "geometry"))]
+    let _ = (tree, input);
+    raw
+}
+
 /// The element and the leaf plan, each only where read, and the box where
 /// leaves are placed. The twig's error answers after the element's, as it
 /// always did.
@@ -52,15 +67,9 @@ pub(super) fn prepare(
         )?;
         ms = (request.clock)() - start;
     }
-    #[cfg(feature = "geometry")]
-    if request.leaves && input.canopy.rosette_fronds <= 0.0 {
-        if let (Some(carried), Some(raw)) = (tree.carried.as_ref(), element.take()) {
-            let target_area = 240.0 / (super::grow::MAX_INSTANCES as f64);
-            element = Some(super::grow::build_composite_spray(
-                raw,
-                target_area,
-                &carried.traits,
-            ));
+    if request.leaves {
+        if let Some(raw) = element.take() {
+            element = Some(leaf_element(tree, input, raw));
         }
     }
     // Leaves are placed only where the geometry is compiled in.

@@ -3745,3 +3745,583 @@ How rough the back and the margin are as mirrors: low is a sharp glint, high a b
 - checked: Supernatural site, rank 14, as invalid input `supernatural primary`
 - dormant: `/supernatural/enabled` off
 - blend: with the rows it is coupled to; dial: none
+
+## `/traits/wood`
+
+### `/traits/wood/rhoDry`
+
+Oven-dry wood density.
+
+- real, kg/m3, [50, 1500], default 510.35
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 0, as invalid value `rhoDry`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/rhoGreen`
+
+Green living wood density used for gravity sag.
+
+- real, kg/m3, [100, 2000], default 980
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 1, as invalid value `rhoGreen`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/moeGpa`
+
+Green wood modulus of elasticity.
+
+- real, GPa, [0.5, 40], default 8.625
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 2, as invalid value `moeGpa`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/workingStressMpa`
+
+Working bending stress limit driving mechanical girth reinforcement.
+
+- real, MPa, [1, 100], default 12.175
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 3, as invalid value `workingStressMpa`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/carbonFraction`
+
+Dry-mass carbon fraction of wood.
+
+- real, -, [0.2, 0.7], default 0.477
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 4, as invalid value `carbonFraction`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/growthResp`
+
+Construction respiration overhead fraction per unit tissue carbon.
+
+- real, -, [0, 1], default 0.25
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 5, as invalid value `growthResp`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/sapwoodResp`
+
+Annual sapwood maintenance respiration rate.
+
+- real, 1/yr, [0, 0.2], default 0.022
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 6, as invalid value `sapwoodResp`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/nscCapFrac`
+
+Non-structural carbon reserve capacity as a share of sapwood carbon.
+
+- real, -, [0.01, 0.5], default 0.08
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 7, as invalid value `nscCapFrac`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/leafPerSapwoodLo`
+
+Leaf-to-sapwood ratio at the lower height anchor.
+
+- real, m2/cm2, [0.05, 2], default 0.2845
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 8, as invalid value `leafPerSapwoodLo`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/leafPerSapwoodHi`
+
+Leaf-to-sapwood ratio at the upper height anchor.
+
+- real, m2/cm2, [0.05, 2], default 0.3195
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 9, as invalid value `leafPerSapwoodHi`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/rLsHLo`
+
+Lower height anchor for leaf-to-sapwood interpolation.
+
+- real, m, [0, 100], default 10
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 10, as invalid value `rLsHLo`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/rLsHHi`
+
+Upper height anchor for leaf-to-sapwood interpolation.
+
+- real, m, [1, 200], default 25
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 11, as invalid value `rLsHHi`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/sapwoodRingsLo`
+
+Conducting sapwood ring lifespan at the young age anchor.
+
+- real, yr, [1, 500], default 34
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 12, as invalid value `sapwoodRingsLo`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/sapwoodRingsHi`
+
+Conducting sapwood ring lifespan at the old age anchor.
+
+- real, yr, [1, 500], default 36.5
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 13, as invalid value `sapwoodRingsHi`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/nSapYLo`
+
+Young age anchor for sapwood ring lifespan interpolation.
+
+- real, yr, [0, 500], default 40
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 14, as invalid value `nSapYLo`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/nSapYHi`
+
+Old age anchor for sapwood ring lifespan interpolation.
+
+- real, yr, [1, 1000], default 250
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 15, as invalid value `nSapYHi`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/lmaC`
+
+Leaf carbon mass per unit leaf area.
+
+- real, kgC/m2, [0.005, 0.5], default 0.04615
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 16, as invalid value `lmaC`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/leafWetKgM2`
+
+Wet leaf mass per unit leaf area used in gravity sag.
+
+- real, kg/m2, [0.01, 2], default 0.2225
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 17, as invalid value `leafWetKgM2`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/leafDarkRespRate`
+
+Annual leaf dark respiration rate per unit leaf carbon.
+
+- real, 1/yr, [0, 5], default 0.8125
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 18, as invalid value `leafDarkRespRate`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/frootMaintRate`
+
+Annual fine-root maintenance respiration rate.
+
+- real, 1/yr, [0, 5], default 0.885
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 19, as invalid value `frootMaintRate`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/leafYears`
+
+Mean leaf/needle/frond lifespan in years (1 for deciduous, >1 evergreen).
+
+- real, yr, [0.5, 30], default 1
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 20, as invalid value `leafYears`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/pMax`
+
+Maximum sunlit gross carbon assimilation per unit leaf area per year.
+
+- real, kgC/m2/yr, [0.05, 5], default 0.47825
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 21, as invalid value `pMax`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/lightHalf`
+
+Michaelis-Menten half-saturation light level (shade tolerance).
+
+- real, -, [0.01, 1], default 0.11125
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 22, as invalid value `lightHalf`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/extinctionK`
+
+Beer-Lambert canopy light extinction coefficient.
+
+- real, -, [0.05, 2], default 0.505
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 23, as invalid value `extinctionK`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/fineRootRatio`
+
+Fine-root carbon mass per unit leaf carbon mass.
+
+- real, -, [0, 5], default 1
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 24, as invalid value `fineRootRatio`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/coarseRootRatio`
+
+Coarse-root carbon overhead per unit stem wood carbon.
+
+- real, -, [0, 2], default 0.3
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 25, as invalid value `coarseRootRatio`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+## `/traits/form`
+
+### `/traits/form/heightScale`
+
+Hydraulic potential height scale.
+
+- real, m, [2, 200], default 35.5
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 0, as invalid value `heightScale`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/shootMaxM`
+
+Maximum annual structural shoot elongation length.
+
+- real, m, [0.05, 5], default 0.68
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 1, as invalid value `shootMaxM`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/apicalControl`
+
+Apical control suppressing lateral vigor relative to leaders.
+
+- real, -, [0.05, 0.99], default 0.56
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 2, as invalid value `apicalControl`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/branchReadiness`
+
+Expected lateral structural buds released per sunlit leader flush.
+
+- real, -, [0, 20], default 2.3
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 3, as invalid value `branchReadiness`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/paStepBranch`
+
+Physiological age increment on branching to a daughter order.
+
+- real, -, [0.01, 1], default 0.24
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 4, as invalid value `paStepBranch`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/paAgingRate`
+
+Annual physiological aging rate along committed flushes.
+
+- real, 1/yr, [0, 0.2], default 0.0048
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 5, as invalid value `paAgingRate`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/insertionRad`
+
+Base lateral insertion angle off parent axis.
+
+- real, rad, [0.05, 2.5], default 0.66
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 6, as invalid value `insertionRad`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/insertionPaSlope`
+
+Change in insertion angle across physiological age.
+
+- real, rad, [-1.5, 1.5], default 0.2
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 7, as invalid value `insertionPaSlope`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/lateralAngleTarget`
+
+Target elevation angle of young lateral shoots.
+
+- real, rad, [-1.5, 1.5], default 0.68
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 8, as invalid value `lateralAngleTarget`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/lateralPitchHi`
+
+Target elevation angle of high-PA distal shoots.
+
+- real, rad, [-1.5, 1.5], default 0.14
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 9, as invalid value `lateralPitchHi`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/tropism`
+
+Gravitropic steering strength on low-PA shoots.
+
+- real, -, [-2, 5], default 0.56
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 10, as invalid value `tropism`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/tropismHi`
+
+Gravitropic steering strength on high-PA distal shoots.
+
+- real, -, [-2, 5], default 0.18
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 11, as invalid value `tropismHi`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/phototropism`
+
+Phototropic steering toward local light gradient.
+
+- real, -, [0, 2], default 0.24
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 12, as invalid value `phototropism`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/wanderRadPerM`
+
+Stochastic angular wander rate on low-PA shoots.
+
+- real, rad/m, [0, 4], default 0.24
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 13, as invalid value `wanderRadPerM`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/wanderHi`
+
+Stochastic angular wander rate on high-PA shoots.
+
+- real, rad/m, [0, 4], default 0.62
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 14, as invalid value `wanderHi`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/sympodialAbort`
+
+Annual probability of terminal bud sympodial abortion.
+
+- real, -, [0, 1], default 0.11
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 15, as invalid value `sympodialAbort`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/phyllotaxisRad`
+
+Phyllotactic divergence angle between successive nodes.
+
+- real, rad, [0.1, 6.2832], default 2.39996323
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 16, as invalid value `phyllotaxisRad`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/acrotonyStart`
+
+Fractional position along parent flush where acrotonic laterals begin.
+
+- real, -, [0, 1], default 0.48
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 17, as invalid value `acrotonyStart`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/whorlStrength`
+
+Radial whorl clustering on leaders (0 spiral, 1 conifer whorl).
+
+- real, -, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 18, as invalid value `whorlStrength`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/lateralPlanarity`
+
+Horizontal flank planarity on side boughs (0 3D, 1 bilateral fan).
+
+- real, -, [0, 1], default 0.28
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 19, as invalid value `lateralPlanarity`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/boughUpturn`
+
+Radial bough-tip upturn angle; dormant at zero.
+
+- real, rad, [-1.5, 1.5], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 20, as invalid value `boughUpturn`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/upturnHalfM`
+
+Half-saturation radius for bough-tip upturn.
+
+- real, m, [0.1, 20], default 1
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 21, as invalid value `upturnHalfM`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/twigRadialScale`
+
+Radial scaling of draw-time twig reach with distance from trunk.
+
+- real, -, [0, 2], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 22, as invalid value `twigRadialScale`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/crownClearFrac`
+
+Lower-bole self-pruning clear-trunk share of tree height.
+
+- real, -, [0, 0.8], default 0.21
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 23, as invalid value `crownClearFrac`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/primaryRadiusM`
+
+Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).
+
+- real, m, [0.001, 1], default 0.006
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 24, as invalid value `primaryRadiusM`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/secondaryGrowth`
+
+Cambial secondary thickening share (1 woody, 0 columnar monocot).
+
+- real, -, [0, 1], default 1
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 25, as invalid value `secondaryGrowth`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/caulineFrac`
+
+Cauline fine-shoot share along wood (1 woody, 0 apical rosette only).
+
+- real, -, [0, 1], default 1
+- read by grow, expand; removed growth path: as the direct build
+- checked: Traits site, rank 26, as invalid value `caulineFrac`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/rosetteLeafCap`
+
+Apical rosette leaf-area capacity at a living stem apex; dormant at zero.
+
+- real, m2, [0, 500], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 27, as invalid value `rosetteLeafCap`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/budStockPerM`
+
+Dormant epicormic bud stock per metre of structural stem.
+
+- real, 1/m, [0, 200], default 40
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 28, as invalid value `budStockPerM`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/budDecayRate`
+
+Annual exponential decay rate of dormant epicormic buds.
+
+- real, 1/yr, [0, 1], default 0.032
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 29, as invalid value `budDecayRate`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/fineShootLenM`
+
+Representative fine-shoot twig length.
+
+- real, m, [0.01, 1], default 0.08
+- read by grow, expand; removed growth path: as the direct build
+- checked: Traits site, rank 30, as invalid value `fineShootLenM`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/fineShootLeafM2`
+
+Leaf area carried by one fine shoot or rosette frond.
+
+- real, m2, [0.001, 10], default 0.04
+- read by grow, expand; removed growth path: as the direct build
+- checked: Traits site, rank 31, as invalid value `fineShootLeafM2`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/twigDroopLo`
+
+Meso-twig gravity droop strength at low physiological age.
+
+- real, -, [-2, 5], default 0.12
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 32, as invalid value `twigDroopLo`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/twigDroopHi`
+
+Meso-twig gravity droop strength at high physiological age.
+
+- real, -, [-2, 5], default 0.32
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 33, as invalid value `twigDroopHi`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/twigReachM`
+
+Draw-time light-guided meso-twig reach.
+
+- real, m, [0.05, 5], default 0.85
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 34, as invalid value `twigReachM`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/twigPlagiotropy`
+
+Horizontal flattening of realized meso-twigs.
+
+- real, -, [0, 1], default 0.42
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 35, as invalid value `twigPlagiotropy`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/twigLightSeek`
+
+Strength with which realized meso-twigs bend toward the local light gradient.
+
+- real, -, [0, 1], default 0.55
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 36, as invalid value `twigLightSeek`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/twigForkProb`
+
+Probability that a realized meso-twig forks into a sub-twig pair.
+
+- real, -, [0, 1], default 0.82
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 37, as invalid value `twigForkProb`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.

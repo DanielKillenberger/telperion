@@ -81,7 +81,7 @@ const SWEEP_NODES: usize = 8_000;
 // with the rest of the scaffold; the birch (fn-213) moves the envelope, the
 // clump, the peel, the curtain and the twig length, so the sweep walks
 // those. Every preset is now an engine preset, so every pair is walked.
-const HELD: [&str; 139] = [
+const HELD: [&str; 151] = [
     "/bloom/florets",
     "/bloom/rachis",
     "/bloom/droop",
@@ -227,6 +227,20 @@ const HELD: [&str; 139] = [
     "/surface/lobeDepth",
     "/surface/lobes",
     "/surface/twistRate",
+    // fn-384 Rung 2B: closed-loop physiology rows held constant across the 7
+    // woody presets (3 monocot-only rows + 9 shared woody physiology baselines).
+    "/traits/form/caulineFrac",
+    "/traits/form/rosetteLeafCap",
+    "/traits/form/secondaryGrowth",
+    "/traits/wood/coarseRootRatio",
+    "/traits/wood/fineRootRatio",
+    "/traits/wood/growthResp",
+    "/traits/wood/nSapYHi",
+    "/traits/wood/nSapYLo",
+    "/traits/wood/nscCapFrac",
+    "/traits/wood/rLsHHi",
+    "/traits/wood/rLsHLo",
+    "/traits/wood/sapwoodResp",
 ];
 
 fn family(id: &str) -> Family {

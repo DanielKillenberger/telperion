@@ -6,7 +6,6 @@
 use telperion_core::{
     foliage::Leaf,
     math::Vec3,
-    mesh,
     pipeline::executor,
     presets::{Family, Preset},
     tree::Tree,
@@ -25,8 +24,16 @@ fn retaining(years: f64) -> Family {
     f
 }
 
+fn expanded(f: &Family) -> executor::Expansion {
+    let params = std::sync::Arc::new(telperion_core::pipeline::growth::Params::of(f).unwrap());
+    let mut s = telperion_core::pipeline::growth::begin(&params, f.skeleton.seed, f.age).unwrap();
+    telperion_core::pipeline::growth::grow_to(&mut s, f.age).unwrap();
+    let tree = telperion_core::pipeline::growth::settle(&s, f.age).unwrap();
+    executor::expand(tree, f).unwrap()
+}
+
 fn leaves(f: &Family) -> Vec<Leaf> {
-    mesh::build(f).unwrap().foliage.instances.leaves
+    expanded(f).mesh().unwrap().foliage.instances.leaves
 }
 
 /// The distance from `p` to the nearest wood segment `bears` names, a
@@ -55,11 +62,11 @@ fn a_leaf_stays_only_where_its_wood_keeps_it() {
     const REACH: f64 = 0.25;
     for years in [3.0, 2.0, 1.5, 1.0] {
         let f = retaining(years);
-        let x = executor::grow(&f).unwrap().expansion().unwrap();
+        let x = expanded(&f);
         let tree = x.tree();
         let bears = |i: usize| tree.leafing(i).keep != 0;
         let all = |_: usize| true;
-        let placed = mesh::build(&f).unwrap().foliage.instances;
+        let placed = x.mesh().unwrap().foliage.instances;
         assert!(!placed.leaves.is_empty(), "{years}");
         assert!(
             (0..tree.nodes.len()).any(|i| !bears(i)),
@@ -94,7 +101,7 @@ fn a_share_of_a_year_keeps_that_share() {
         let cycle: std::collections::HashMap<u64, u32> = (structure.axes.iter())
             .flat_map(|a| a.phytomers.iter().map(|p| (p.key(), p.cycle)))
             .collect();
-        let x = executor::grow(&f).unwrap().expansion().unwrap();
+        let x = expanded(&f);
         let tree = x.tree();
         let (runs, twig) = x.runs().unwrap().expect("regular stations");
         let year_old = |i: usize| {
@@ -130,9 +137,9 @@ fn a_share_of_a_year_keeps_that_share() {
 fn every_count_is_the_stations_kept() {
     for years in [1.0, 1.5] {
         let f = retaining(years);
-        let x = executor::grow(&f).unwrap().expansion().unwrap();
+        let x = expanded(&f);
         let prepared = x.stations().unwrap().unwrap();
-        let placed = mesh::build(&f).unwrap().foliage.instances;
+        let placed = x.mesh().unwrap().foliage.instances;
         assert_eq!(placed.placed(), prepared.count as usize, "{years}");
         let kept: u32 = prepared.segments.iter().map(|s| s.count).sum();
         assert_eq!(kept, prepared.count, "{years}");

@@ -359,6 +359,13 @@ fn frozen_parameters_resolve_without_default_substitution() {
             .unwrap()
             .remove("bloom")
             .expect("the flowers' rows");
+        // fn-384 added the closed-loop physiology and architecture trait group,
+        // which the frozen fn-19 protocol predates.
+        emitted
+            .as_object_mut()
+            .unwrap()
+            .remove("traits")
+            .expect("the family publishes its traits group");
         for key in ["element", "canopy", "radii", "surface"] {
             same_numbers(&emitted[key], &given[key]);
         }

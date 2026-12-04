@@ -62,7 +62,10 @@ fn every_preset_is_the_family_it_was() {
         // the sapwood rows at two tree heights, in every family at their
         // neutral 1, 1, 0, 0, and gave the oak Phillips's two plots and
         // Hollstein's two classes.
-        12_906_218_276_796_877_916,
+        // fn-383 (Rung 2A) calibrated real-species materials; fn-384 (Rung 2B)
+        // added the 64 continuous closed-loop `/traits/wood/*` and `/traits/form/*`
+        // rows across all presets.
+        11_393_678_128_882_744_268,
         "{}",
         digest(&text)
     );
@@ -129,7 +132,8 @@ fn every_walk_is_the_walk_it_was() {
         // the sapwood rows at two tree heights, in every family at their
         // neutral 1, 1, 0, 0, and gave the oak Phillips's two plots and
         // Hollstein's two classes.
-        11_594_325_576_688_982_239,
+        // fn-383/fn-384: calibrated materials + 64 closed-loop `/traits/*` rows.
+        3_323_510_256_793_742_072,
         "{}",
         digest(&text)
     );
@@ -165,7 +169,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // the sapwood rows at two tree heights, in every family at their
         // neutral 1, 1, 0, 0, and gave the oak Phillips's two plots and
         // Hollstein's two classes.
-        4_023_025_894_783_596_163,
+        // fn-383/fn-384: calibrated materials + 64 closed-loop `/traits/*` rows.
+        10_318_666_199_210_501_813,
         "{}",
         digest(&text)
     );
@@ -230,8 +235,9 @@ fn every_refusal_is_the_refusal_it_was() {
         digest(&text),
         // fn-354 renamed the pipe the primary radius, added the sapwood
         // rows' refusals and deleted the pipe model's. fn-367 deleted
-        // `/fidelity` and its refusal.
-        11_839_571_377_004_440_045,
+        // `/fidelity` and its refusal. fn-384 added the 64 `/traits/*` rows
+        // and their bounds refusals.
+        11_463_053_354_335_539_060,
         "{}",
         digest(&text)
     );

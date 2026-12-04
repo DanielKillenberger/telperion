@@ -264,23 +264,11 @@ fn leaves(
     };
     let contacts = rings.map(AttachmentSurface::on_wood).transpose()?;
     let placed = if let Some(carried) = &tree.carried {
-        let (mut t_min, mut t_max) = (
-            crate::math::Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY),
-            crate::math::Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY),
-        );
-        for n in &tree.nodes {
-            t_min = crate::math::Vec3::new(
-                t_min.x.min(n.position.x - n.radius),
-                t_min.y.min(n.position.y - n.radius),
-                t_min.z.min(n.position.z - n.radius),
-            );
-            t_max = crate::math::Vec3::new(
-                t_max.x.max(n.position.x + n.radius),
-                t_max.y.max(n.position.y + n.radius),
-                t_max.z.max(n.position.z + n.radius),
-            );
-        }
-        let cauline = super::grow::place_carried_sprays(carried, element, t_min, t_max);
+        let cauline = if input.canopy.cauline > 0.0 {
+            super::grow::place_carried_sprays(carried, element, reference)
+        } else {
+            Instances::new(reference)
+        };
         if input.canopy.rosette_fronds > 0.0 {
             let mut ros_canopy = input.canopy;
             ros_canopy.cauline = 0.0;
@@ -366,12 +354,16 @@ fn organ(
 }
 
 /// Merge cauline spray instances and rosette frond instances into one quantized `Instances`.
-fn merge_instances(a: Instances, b: Instances) -> Instances {
+fn merge_instances(mut a: Instances, b: Instances) -> Instances {
     if b.is_empty() {
         return a;
     }
     if a.is_empty() {
         return b;
+    }
+    if a.reference == b.reference {
+        a.leaves.extend_from_slice(&b.leaves);
+        return a;
     }
     let (ra, rb) = (a.reference, b.reference);
     let (ma, mb) = (ra.max(), rb.max());

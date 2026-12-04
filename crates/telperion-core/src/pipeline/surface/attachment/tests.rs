@@ -62,7 +62,24 @@ fn a_seat_on_resting_wood_stands_on_the_drawn_bark() {
     family.canopy.surface_contact = 1.0;
     let grown = crate::pipeline::executor::grow(&family).unwrap();
     let x = grown.expansion().unwrap();
-    let tree = x.tree();
+    let mut tree = x.tree().clone();
+    // Append a low resting non-stem branch so ground-clearance seating is exercised.
+    let base_idx = tree.nodes.len() as u32;
+    for (p, at) in [(1u32, Vec3::new(0.8, 0.005, 0.0)), (base_idx, Vec3::new(1.5, 0.005, 0.0))] {
+        let mut n = crate::tree::Node::root();
+        n.position = at;
+        n.parent = Some(p);
+        n.radius = 0.03;
+        n.start_radius = 0.03;
+        n.base_radius = 0.03;
+        n.branch = base_idx;
+        n.kind = crate::tree::NodeKind::Branch;
+        tree.nodes.push(n);
+        tree.frames.push([1.0, 0.0, 0.0, 0.0, 1.0, 0.0]);
+        tree.keys.push(base_idx.wrapping_add(p));
+        tree.grown.push(0.7);
+    }
+    let tree = &tree;
     let (height, params) = (family.skeleton.envelope.height, &family.surface);
     let swept = AttachmentSurface::new(tree, height, params).unwrap();
     let sweep = Sweep {

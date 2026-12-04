@@ -281,8 +281,32 @@ fn frustum(eye: Vec3, forward: Vec3, half: f64, near: f64) -> [[f64; 4]; 6] {
 fn wood_other_than_a_trunks_is_surfaced_off_the_ground() {
     let mut family = crate::presets::Preset::SilverBirch.parameters();
     family.skeleton.seed = 1;
-    let grown = crate::pipeline::executor::grow(&family).unwrap();
-    let curve = grown.expansion().unwrap().curve().unwrap();
+    let mut tree = crate::pipeline::executor::grow(&family)
+        .unwrap()
+        .expansion()
+        .unwrap()
+        .tree()
+        .clone();
+    // Append a low resting non-stem branch so ground-clearance clamping is exercised.
+    let base_idx = tree.nodes.len() as u32;
+    for (p, at) in [(1u32, Vec3::new(0.8, 0.005, 0.0)), (base_idx, Vec3::new(1.5, 0.005, 0.0))] {
+        let mut n = crate::tree::Node::root();
+        n.position = at;
+        n.parent = Some(p);
+        n.radius = 0.03;
+        n.start_radius = 0.03;
+        n.base_radius = 0.03;
+        n.branch = base_idx;
+        n.kind = crate::tree::NodeKind::Branch;
+        tree.nodes.push(n);
+        tree.frames.push([1.0, 0.0, 0.0, 0.0, 1.0, 0.0]);
+        tree.keys.push(base_idx.wrapping_add(p));
+        tree.grown.push(0.7);
+    }
+    let curve = crate::pipeline::executor::expand(tree, &family)
+        .unwrap()
+        .curve()
+        .unwrap();
     let viewer = Viewer {
         eye: Vec3::new(30.0, 5.0, 0.0),
         forward: Vec3::new(-1.0, 0.0, 0.0),

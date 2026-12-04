@@ -282,10 +282,18 @@ fn every_shipped_canopy_row_crosses_the_wire_the_page_sends_unchanged() {
             lit.push(*id);
         }
     }
-    // Only the species whose tables state a canopy light one: the Two
-    // Trees' is the beech's (fn-218, fn-219).
+    // Every shipped real/legendary species now carries calibrated canopy
+    // shading rows (fn-383 Rung 2A).
     assert_eq!(
         lit,
-        ["european-beech", "silver-birch", "telperion", "laurelin"]
+        [
+            "oregon-white-oak",
+            "norway-spruce",
+            "european-beech",
+            "silver-birch",
+            "date-palm",
+            "telperion",
+            "laurelin",
+        ]
     );
 }

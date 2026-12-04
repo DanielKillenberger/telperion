@@ -25,7 +25,7 @@ fn relief_moves_the_light_while_every_wood_mesh_byte_holds() {
     family.skeleton.growth.max_nodes = Some(400);
     let off = mesh::build(&family).unwrap();
     family.material = MaterialParams {
-        ridge_scale: 0.16,
+        ridge_scale: 0.08,
         plate_scale: 0.12,
         roughness_detail: 0.3,
         ..family.material

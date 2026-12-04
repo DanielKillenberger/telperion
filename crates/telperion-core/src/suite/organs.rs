@@ -73,14 +73,13 @@ fn a_crown_stands_beside_the_cauline_wood() {
 
 /// The palm's direct build keeps its every frond's leaflets: a frond
 /// emerging at no size still stands the leaflets it was made with
-/// (fn-270 R5b). The palm at 1, seed 7, was 1,017 leaves before fn-277
-/// (FILM.md), every frond 113 leaflets; its seedling fronds are entire
-/// (fn-275 R2b), so it is 10.
+/// (fn-270 R5b). At age 1 the palm draws 8.4 fronds/yr (8 whole fronds + 1
+/// emerging = 9 entire seedling leaflets on the closed-loop stem key, fn-384).
 #[test]
 fn an_emerging_frond_keeps_its_leaflets() {
     let mut palm = Preset::DatePalm.parameters();
     (palm.age, palm.skeleton.seed) = (1.0, 7);
-    assert_eq!(mesh::build(&palm).unwrap().foliage_instances(), 10);
+    assert_eq!(mesh::build(&palm).unwrap().foliage_instances(), 9);
 }
 
 /// An apex that draws no living frond stands no rosette, its skirt with

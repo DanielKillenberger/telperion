@@ -10,6 +10,7 @@ use super::traits::{ModelConstants, Traits};
 use super::twigs::{append_carried_twigs, SegSpan};
 use crate::math::Vec3;
 use crate::pipeline::bias::SupernaturalParams;
+use crate::pipeline::foliage::{establishment, waited, CanopyParams};
 use crate::pipeline::GrowInput;
 use crate::tree::{BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree, Year};
 use crate::{Error, Result};
@@ -112,11 +113,55 @@ fn apply_scale(tree: &mut Tree, scale: f64) {
     }
 }
 
+/// Lower and narrow an establishing apical-rosette stem (dormant when off).
+fn apply_rosette_establishment(tree: &mut Tree, canopy: &CanopyParams, traits: &Traits) {
+    if canopy.rosette_fronds <= 0.0 || canopy.frond_establishment <= 0.0 || tree.nodes.len() <= 1 {
+        return;
+    }
+    let (years, early) = (canopy.frond_establishment, canopy.frond_early_share);
+    let rise = traits.shoot_max_m.max(1e-3);
+    let mut lowering = vec![0.0_f64; tree.nodes.len()];
+    for i in 1..tree.nodes.len() {
+        if tree.nodes[i].stem {
+            let h = tree.nodes[i].position.y.max(0.0);
+            let t = h / rise;
+            let drop = rise * waited(years, t);
+            let f = establishment(early, years, t);
+            let (r, sr) = (tree.nodes[i].radius, tree.nodes[i].start_radius);
+            tree.nodes[i].radius = (r * f).max(r.min(2e-4));
+            tree.nodes[i].start_radius = (sr * f).max(sr.min(2e-4));
+            let y_new = (h - drop).max(0.0);
+            lowering[i] = h - y_new;
+            tree.nodes[i].position.y = y_new;
+        } else {
+            let drop = tree.nodes[i].parent.map_or(0.0, |p| lowering[p as usize]);
+            tree.nodes[i].position.y -= drop;
+            lowering[i] = drop;
+        }
+    }
+    if tree.nodes[1].stem {
+        let r0 = tree.nodes[0].radius;
+        let g0 = (r0 * establishment(early, years, 0.0)).max(r0.min(2e-4));
+        tree.nodes[0].radius = g0;
+        tree.nodes[0].start_radius = g0;
+    }
+    if let Some(carried) = tree.carried.as_mut() {
+        for b in &mut carried.bearers {
+            let drop = lowering.get(b.node_idx).copied().unwrap_or(0.0);
+            for sp in &mut b.spans {
+                sp.a[2] -= drop;
+                sp.b[2] -= drop;
+            }
+        }
+    }
+}
+
 /// Convert `GrownTree` into the pipeline's `Tree` with smooth structural runs, meso-twigs,
 /// carried foliage metadata, blooms, supernatural scale, and writhe bias.
 pub fn convert_to_tree(
     grown: &GrownTree,
     traits: &Traits,
+    canopy: &CanopyParams,
     has_rosette_or_bases: bool,
     flowering: f64,
     scale: f64,
@@ -325,6 +370,7 @@ pub fn convert_to_tree(
         tree.carried = carried;
     }
 
+    apply_rosette_establishment(&mut tree, canopy, traits);
     apply_scale(&mut tree, scale);
     apply_writhe_bias(&mut tree, bias, seed);
     tree
@@ -351,6 +397,7 @@ pub fn grow(input: GrowInput<'_>) -> Result<Tree> {
     Ok(convert_to_tree(
         &grown,
         &traits,
+        &input.canopy,
         has_rosette_or_bases,
         flowering,
         scale,

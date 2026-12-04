@@ -238,13 +238,13 @@
 /material/matureRed = 0.24
 /material/matureGreen = 0.23
 /material/matureBlue = 0.21
-/material/matureFurrowStrength = 0.90
+/material/matureFurrowStrength = 0.9
 /material/matureRadius = 0.155
 /material/matureSpan = 0.055
 
 /material/hueRangeLow = -0.025
 /material/hueRangeHigh = 0.025
-/material/interiorDarkening = 0.30
+/material/interiorDarkening = 0.3
 
 # fn-40 / fn-383 polish: ridgeScale = 0.045 and plateScale = 0.14 draw
 # coarse dark vertical fissures across the lower bole while furrowStrength
@@ -339,7 +339,7 @@
 # named, not measured.
 /material/leafDeadRed = 1.0
 /material/leafDeadGreen = 1.0
-/material/leafDeadBlue = 0.0070
+/material/leafDeadBlue = 0.007
 
 # Left at the default family:
 # The shell depth. Sky through the crown: a curtain three and a half metres long fills the
@@ -782,27 +782,17 @@
 /traits/wood/moeGpa = 9.9
 /traits/wood/workingStressMpa = 14.0
 /traits/wood/carbonFraction = 0.472
-/traits/wood/growthResp = 0.25
-/traits/wood/sapwoodResp = 0.022
-/traits/wood/nscCapFrac = 0.08
 /traits/wood/leafPerSapwoodLo = 0.217
 /traits/wood/leafPerSapwoodHi = 0.217
-/traits/wood/rLsHLo = 10.0
-/traits/wood/rLsHHi = 25.0
 /traits/wood/sapwoodRingsLo = 40.0
 /traits/wood/sapwoodRingsHi = 40.0
-/traits/wood/nSapYLo = 40.0
-/traits/wood/nSapYHi = 250.0
 /traits/wood/lmaC = 0.0348
 /traits/wood/leafWetKgM2 = 0.16
 /traits/wood/leafDarkRespRate = 1.0
 /traits/wood/frootMaintRate = 0.95
-/traits/wood/leafYears = 1.0
 /traits/wood/pMax = 0.56
 /traits/wood/lightHalf = 0.135
 /traits/wood/extinctionK = 0.5
-/traits/wood/fineRootRatio = 1.0
-/traits/wood/coarseRootRatio = 0.3
 /traits/form/heightScale = 30.0
 /traits/form/shootMaxM = 1.12
 /traits/form/apicalControl = 0.69
@@ -821,16 +811,9 @@
 /traits/form/sympodialAbort = 0.015
 /traits/form/phyllotaxisRad = 2.51327412
 /traits/form/acrotonyStart = 0.42
-/traits/form/whorlStrength = 0.0
 /traits/form/lateralPlanarity = 0.0
-/traits/form/boughUpturn = 0.0
-/traits/form/upturnHalfM = 1.0
-/traits/form/twigRadialScale = 0.0
 /traits/form/crownClearFrac = 0.2
 /traits/form/primaryRadiusM = 0.005
-/traits/form/secondaryGrowth = 1.0
-/traits/form/caulineFrac = 1.0
-/traits/form/rosetteLeafCap = 0.0
 /traits/form/budStockPerM = 20.0
 /traits/form/budDecayRate = 0.04
 /traits/form/fineShootLenM = 0.085

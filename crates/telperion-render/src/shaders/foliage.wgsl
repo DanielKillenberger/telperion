@@ -279,10 +279,10 @@ fn fragment(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec
             visibility, behind, transmittance), u.canopy.z);
     }
     let gloss = u.leaf_colour_detail.z;
-    // Sub-pixel needle/blade stabilization (fn-383 Rung 2A): when a pixel
-    // spans more than half a leaf or needle, broaden cuticle highlight and
-    // damp grazing sky sheen to suppress silhouette sparkle without changing
-    // resolved close-up blades (width < 0.5).
+    // Sub-pixel foliage stabilization (fn-383 Rung 2A): when a pixel spans
+    // more than half an element, broaden cuticle highlight and damp grazing
+    // sky sheen to suppress silhouette sparkle without changing resolved
+    // close-up surfaces (width < 0.5).
     let subpixel = smoothstep(0.5, 2.0, width);
     var mirrored = vec2<f32>(0.0);
     // A fully shadowed or backlit face has no reflected sun to glint, and

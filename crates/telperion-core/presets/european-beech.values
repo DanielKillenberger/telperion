@@ -116,7 +116,7 @@
 # (.flow/references/european-beech/S3-branching-limbs.jpg, every pixel
 # greener than blue: 0.091/0.086/0.034); the render reads 0.089/0.086/0.035.
 /material/barkRed = 0.135
-/material/barkGreen = 0.140
+/material/barkGreen = 0.14
 /material/barkBlue = 0.142
 
 # Rough, not glossy, in the oak's and the spruce's range after the
@@ -151,7 +151,6 @@
 /material/hueRangeHigh = 0.02
 /material/brightnessRangeLow = -0.1
 /material/brightnessRangeHigh = 0.1
-/material/interiorDarkening = 0.50
 
 # Smooth bark: the ridge field only as a 2 mm grain with no furrow and
 # no tint. At a centimetre and more it drew vertical wavy ridges with
@@ -201,7 +200,7 @@
 # Crown and per-clump depth shading (fn-383 Rung 2A polish).
 /material/crownShade = 0.34
 
-/material/lobeShade = 0.80
+/material/lobeShade = 0.8
 
 # Lichen and lenticels turned down so limbs read smooth, as S3's do
 # (owner, fn-193: the white flecks read as a speckled bark). No strip
@@ -663,27 +662,17 @@
 /traits/wood/moeGpa = 9.8
 /traits/wood/workingStressMpa = 13.0
 /traits/wood/carbonFraction = 0.472
-/traits/wood/growthResp = 0.25
-/traits/wood/sapwoodResp = 0.022
-/traits/wood/nscCapFrac = 0.08
 /traits/wood/leafPerSapwoodLo = 0.331
 /traits/wood/leafPerSapwoodHi = 0.331
-/traits/wood/rLsHLo = 10.0
-/traits/wood/rLsHHi = 25.0
 /traits/wood/sapwoodRingsLo = 50.0
 /traits/wood/sapwoodRingsHi = 50.0
-/traits/wood/nSapYLo = 40.0
-/traits/wood/nSapYHi = 250.0
 /traits/wood/lmaC = 0.03
 /traits/wood/leafWetKgM2 = 0.15
 /traits/wood/leafDarkRespRate = 0.9
 /traits/wood/frootMaintRate = 0.95
-/traits/wood/leafYears = 1.0
 /traits/wood/pMax = 0.45
 /traits/wood/lightHalf = 0.095
 /traits/wood/extinctionK = 0.52
-/traits/wood/fineRootRatio = 1.0
-/traits/wood/coarseRootRatio = 0.3
 /traits/form/heightScale = 40.0
 /traits/form/shootMaxM = 0.49
 /traits/form/apicalControl = 0.43
@@ -701,17 +690,8 @@
 /traits/form/wanderHi = 0.58
 /traits/form/sympodialAbort = 0.14
 /traits/form/phyllotaxisRad = 3.141592653589793
-/traits/form/acrotonyStart = 0.48
-/traits/form/whorlStrength = 0.0
 /traits/form/lateralPlanarity = 0.85
-/traits/form/boughUpturn = 0.0
-/traits/form/upturnHalfM = 1.0
-/traits/form/twigRadialScale = 0.0
 /traits/form/crownClearFrac = 0.26
-/traits/form/primaryRadiusM = 0.006
-/traits/form/secondaryGrowth = 1.0
-/traits/form/caulineFrac = 1.0
-/traits/form/rosetteLeafCap = 0.0
 /traits/form/budStockPerM = 45.0
 /traits/form/budDecayRate = 0.03
 /traits/form/fineShootLenM = 0.075

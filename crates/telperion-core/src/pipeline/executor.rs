@@ -102,7 +102,8 @@ impl Grown {
     pub fn expansion(self) -> Result<Expansion> {
         let (mut tree, inputs) = (self.tree, self.inputs);
         super::clothe(&mut tree, &inputs)?;
-        let (element, twig) = planned(&inputs)?;
+        let (raw_element, twig) = planned(&inputs)?;
+        let element = super::stage::leaf_element(&tree, &inputs.plan, raw_element);
         let reference = Reference::grown(&tree, inputs.plan.reach.clone()?);
         Ok(Expansion {
             tree,

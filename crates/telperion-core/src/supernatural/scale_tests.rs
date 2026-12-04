@@ -85,35 +85,32 @@ fn the_scale_draws_the_natural_tree_enlarged() {
         };
         let (mine, theirs) = (wood(&b), wood(&natural));
         assert!(close(mine, theirs * s), "{s}: the field's wood");
-        // Leaves keep their spacing along the enlarged wood and their size;
-        // a short shoot's cluster keeps its count (fn-248).
-        let tips = |b: &pipeline::Built| -> f64 {
-            b.skeleton
-                .tree
-                .clusters
+        // Carried composite sprays conserve optical leaf area inside
+        // MAX_INSTANCES (fn-384): shrinking reduces instance count, while
+        // extreme enlargement fills the spray budget and enlarges sprays so
+        // total optical area rises smoothly with scale.
+        let area = |b: &pipeline::Built| -> f64 {
+            let i = &b.outputs.leaves.as_ref().unwrap().instances;
+            i.leaves
                 .iter()
-                .map(|c| f64::from(c.leaves))
+                .map(|&lf| i.reference.scale(lf).powi(2))
                 .sum()
         };
-        let count = leaves(&b) as f64 - tips(&b);
-        let base = leaves(&natural) as f64 - tips(&natural);
+        let count = leaves(&b) as f64;
+        let base = leaves(&natural) as f64;
         if s > 1.0 {
-            assert!(count > 0.5 * s * base, "{s}: {count} leaves against {base}");
+            assert!(
+                count >= base && area(&b) > 0.5 * s * area(&natural),
+                "{s}: {count} leaves (area {}) against {base} (area {})",
+                area(&b),
+                area(&natural)
+            );
         } else {
-            assert!(count < base, "{s}: {count} leaves against {base}");
+            assert!(
+                count < base && area(&b) < area(&natural),
+                "{s}: {count} leaves against {base}"
+            );
         }
-        let size = |b: &pipeline::Built| {
-            let i = &b.outputs.leaves.as_ref().unwrap().instances;
-            let all: Vec<f64> = (0..i.leaves.len())
-                .map(|k| i.reference.scale(i.leaves[k]))
-                .collect();
-            all.iter().sum::<f64>() / all.len() as f64
-        };
-        let (mine, theirs) = (size(&b), size(&natural));
-        assert!(
-            (mine / theirs - 1.0).abs() < 0.05,
-            "{s}: leaf size {mine} against {theirs}"
-        );
     }
 }
 

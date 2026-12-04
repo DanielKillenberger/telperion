@@ -70,8 +70,8 @@
 # its underside a grey green rather than the paler table's.
 /material/barkRed = 0.092
 /material/barkGreen = 0.082
-/material/barkBlue = 0.070
-/material/barkRoughness = 0.90
+/material/barkBlue = 0.07
+/material/barkRoughness = 0.9
 /material/barkGrainScale = 0.0025
 /material/barkGrainStrength = 0.22
 
@@ -82,8 +82,8 @@
 # 100 mm, so the limbs in sun read grey-brown as S3's, not pale tan
 # through the foliage (host, fn-195 round 8; the bark greyed with it).
 /material/shootRed = 0.068
-/material/shootGreen = 0.060
-/material/shootBlue = 0.050
+/material/shootGreen = 0.06
+/material/shootBlue = 0.05
 /material/shootRadius = 0.05
 /material/leafFrontRed = 0.032
 /material/leafFrontGreen = 0.058
@@ -108,14 +108,14 @@
 /material/fissureRed = -0.055
 /material/fissureGreen = -0.052
 /material/fissureBlue = -0.046
-/material/fissureStrength = 0.80
+/material/fissureStrength = 0.8
 /material/crestRed = 0.065
 /material/crestGreen = 0.062
 /material/crestBlue = 0.054
 /material/crestStrength = 0.45
 /material/barkMottleScale = 0.8
 /material/barkMottleStrength = 0.22
-/material/cavityStrength = 0.70
+/material/cavityStrength = 0.7
 /material/bladeMottleScale = 6.0
 /material/bladeMottleStrength = 0.15
 /material/marginWidth = 0.08
@@ -142,19 +142,19 @@
 /material/depthStrength = 0.5375
 # Volumetric crown shading (fn-383 Rung 2A): self-shadowed crown domes
 # and per-clump depth pockets via the existing mass-depth grid.
-/material/canopyNormal = 0.60
+/material/canopyNormal = 0.6
 /material/lightWrap = 0.32
 /material/diffuseTransmission = 0.75
 /material/leafSheen = 0.03
 /material/crownShade = 0.42
-/material/lobeShade = 0.80
+/material/lobeShade = 0.8
 /material/bladeGrainScale = 90.0
 /material/bladeGrainStrength = 0.22
 # fn-270 R5c: "autumn color is saddle brown, occasionally tinted gold or
 # dull red" (Breen, Landscape Plants, Oregon State University): the xkcd
 # survey has no "saddle brown", so its closest "brown", #653700, as linear
 # reflectance; named, not measured.
-/material/leafDeadRed = 0.130
+/material/leafDeadRed = 0.13
 /material/leafDeadGreen = 0.0382
 /material/leafDeadBlue = 0.0
 
@@ -672,27 +672,17 @@
 /traits/wood/moeGpa = 8.6
 /traits/wood/workingStressMpa = 12.7
 /traits/wood/carbonFraction = 0.472
-/traits/wood/growthResp = 0.25
-/traits/wood/sapwoodResp = 0.022
-/traits/wood/nscCapFrac = 0.08
 /traits/wood/leafPerSapwoodLo = 0.23
 /traits/wood/leafPerSapwoodHi = 0.37
-/traits/wood/rLsHLo = 10.0
-/traits/wood/rLsHHi = 25.0
 /traits/wood/sapwoodRingsLo = 16.0
 /traits/wood/sapwoodRingsHi = 26.0
-/traits/wood/nSapYLo = 40.0
-/traits/wood/nSapYHi = 250.0
 /traits/wood/lmaC = 0.0298
 /traits/wood/leafWetKgM2 = 0.18
 /traits/wood/leafDarkRespRate = 1.0
 /traits/wood/frootMaintRate = 0.95
-/traits/wood/leafYears = 1.0
 /traits/wood/pMax = 0.515
 /traits/wood/lightHalf = 0.095
 /traits/wood/extinctionK = 0.5
-/traits/wood/fineRootRatio = 1.0
-/traits/wood/coarseRootRatio = 0.3
 /traits/form/heightScale = 36.2
 /traits/form/shootMaxM = 0.5
 /traits/form/apicalControl = 0.53
@@ -709,21 +699,11 @@
 /traits/form/wanderRadPerM = 0.32
 /traits/form/wanderHi = 0.88
 /traits/form/sympodialAbort = 0.18
-/traits/form/phyllotaxisRad = 2.39996323
 /traits/form/acrotonyStart = 0.52
-/traits/form/whorlStrength = 0.0
 /traits/form/lateralPlanarity = 0.0
-/traits/form/boughUpturn = 0.0
-/traits/form/upturnHalfM = 1.0
-/traits/form/twigRadialScale = 0.0
 /traits/form/crownClearFrac = 0.19
-/traits/form/primaryRadiusM = 0.006
-/traits/form/secondaryGrowth = 1.0
-/traits/form/caulineFrac = 1.0
-/traits/form/rosetteLeafCap = 0.0
 /traits/form/budStockPerM = 60.0
 /traits/form/budDecayRate = 0.025
-/traits/form/fineShootLenM = 0.08
 /traits/form/fineShootLeafM2 = 0.045
 /traits/form/twigDroopLo = 0.08
 /traits/form/twigDroopHi = 0.24

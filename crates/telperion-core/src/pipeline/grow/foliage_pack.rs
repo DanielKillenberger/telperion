@@ -28,6 +28,7 @@ pub struct CarriedSpan {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CarriedBearer {
     pub seg_key: u64,
+    pub node_idx: usize,
     pub pa: f64,
     pub eff_leaf: f64,
     pub sd: V3,
@@ -97,16 +98,15 @@ fn allocate_counts(bearers: &[CarriedBearer], total_leaf: f64, elem_area: f64) -
     (counts, eff)
 }
 
-/// Pack all carried cauline sprays into `Instances` quantized over their tight `Reference` box.
+/// Pack all carried cauline sprays into `Instances` quantized over `reference`.
 #[cfg(feature = "geometry")]
 pub fn place_carried_sprays(
     crown: &CarriedCrown,
     element: &Element,
-    tree_min: Vec3,
-    tree_max: Vec3,
+    reference: Reference,
 ) -> Instances {
     if crown.bearers.is_empty() || crown.total_leaf <= 0.0 {
-        return Instances::new(Reference::spanning(tree_min, tree_max));
+        return Instances::new(reference);
     }
     let elem_area = element_optical_area(element);
     let area_scale = crown.scale * crown.scale;
@@ -117,9 +117,8 @@ pub fn place_carried_sprays(
     let light_bias = (0.35 + 0.55 * traits.twig_light_seek).clamp(0.0, 0.95);
 
     let total_inst: usize = counts.iter().sum();
-    let mut transforms: Vec<[f32; 16]> = Vec::with_capacity(total_inst);
-    let mut l_min = tree_min;
-    let mut l_max = tree_max;
+    let mut instances = Instances::new(reference);
+    instances.leaves.reserve(total_inst);
     let mut jitters: Vec<f64> = Vec::with_capacity(64);
 
     for (bi, b) in crown.bearers.iter().enumerate() {
@@ -191,9 +190,6 @@ pub fn place_carried_sprays(
             let p_raw = to_yup(add(p_seg, scale(seat, sp.radius)));
             let p = p_raw * crown.scale;
             let sc = (base_sc * j) as f32;
-            let pad = 0.16 * f64::from(sc).max(1.0);
-            l_min = Vec3::new(l_min.x.min(p.x - pad), l_min.y.min(p.y - pad), l_min.z.min(p.z - pad));
-            l_max = Vec3::new(l_max.x.max(p.x + pad), l_max.y.max(p.y + pad), l_max.z.max(p.z + pad));
 
             let y_ax = to_yup(dir);
             let x_ref = unit_or(cross(dir, [0.0, 0.0, 1.0]), flank);
@@ -203,19 +199,15 @@ pub fn place_carried_sprays(
                 x_ax.z * y_ax.x - x_ax.x * y_ax.z,
                 x_ax.x * y_ax.y - x_ax.y * y_ax.x,
             );
-            transforms.push([
+            let m = [
                 x_ax.x as f32 * sc, x_ax.y as f32 * sc, x_ax.z as f32 * sc, 0.0,
                 y_ax.x as f32 * sc, y_ax.y as f32 * sc, y_ax.z as f32 * sc, 0.0,
                 z_ax.x as f32 * sc, z_ax.y as f32 * sc, z_ax.z as f32 * sc, 0.0,
                 p.x as f32, p.y as f32, p.z as f32, 1.0,
-            ]);
+            ];
+            instances.push(&m);
         }
     }
 
-    let reference = Reference::spanning(l_min, l_max);
-    let mut instances = Instances::new(reference);
-    for m in &transforms {
-        instances.push(m);
-    }
     instances
 }

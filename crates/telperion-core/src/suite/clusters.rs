@@ -6,7 +6,6 @@
 use telperion_core::{
     foliage::prepared::PreparedStations,
     math::Vec3,
-    mesh,
     pipeline::executor::{self, Expansion},
     presets::{Family, Preset},
     tree::cluster_key,
@@ -28,7 +27,11 @@ fn clustering(leaves: f64, spread: f64) -> Family {
 }
 
 fn expanded(f: &Family) -> Expansion {
-    executor::grow(f).unwrap().expansion().unwrap()
+    let params = std::sync::Arc::new(telperion_core::pipeline::growth::Params::of(f).unwrap());
+    let mut s = telperion_core::pipeline::growth::begin(&params, f.skeleton.seed, f.age).unwrap();
+    telperion_core::pipeline::growth::grow_to(&mut s, f.age).unwrap();
+    let tree = telperion_core::pipeline::growth::settle(&s, f.age).unwrap();
+    executor::expand(tree, f).unwrap()
 }
 
 fn stations(x: &Expansion) -> PreparedStations {
@@ -64,7 +67,7 @@ fn a_short_shoot_bears_its_leaves_at_its_tip_alone() {
             "a station on a short shoot"
         );
     }
-    let leaves = mesh::build(&f).unwrap().foliage.instances;
+    let leaves = x.mesh().unwrap().foliage.instances;
     assert_eq!(leaves.placed(), p.count as usize);
     for c in &tree.clusters {
         let at = tree.nodes[c.node as usize].position;
@@ -144,7 +147,7 @@ fn cost_of_clustering() {
         let mut best = f64::MAX;
         for _ in 0..5 {
             let t = std::time::Instant::now();
-            let built = mesh::build(&f).unwrap();
+            let built = telperion_core::mesh::build(&f).unwrap();
             best = best.min(t.elapsed().as_secs_f64() * 1e3);
             std::hint::black_box(built);
         }
