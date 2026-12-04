@@ -8,7 +8,7 @@
   "priority": null,
   "spec": "fn-384-rung-2b-core-closed-loop-pipeline-port",
   "spec_path": ".flow/tasks/fn-384-rung-2b-core-closed-loop-pipeline-port.2.md",
-  "status": "todo",
+  "status": "done",
   "title": "Port meso-twig/spray realizer and populate /growth rows across all 8 presets",
   "updated_at": "2026-12-04T17:50:16.591972Z"
 }

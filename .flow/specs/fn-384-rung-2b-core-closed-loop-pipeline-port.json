@@ -7,7 +7,7 @@
   "plan_review_status": "unknown",
   "plan_reviewed_at": null,
   "spec_path": ".flow/specs/fn-384-rung-2b-core-closed-loop-pipeline-port.md",
-  "status": "open",
+  "status": "done",
   "title": "Rung 2B: Core Closed-Loop Pipeline Port",
   "tracker": {
     "baseHashFlow": null,
@@ -20,5 +20,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-12-04T17:50:15.522234Z"
+  "updated_at": "2026-12-04T20:41:08.645216Z"
 }

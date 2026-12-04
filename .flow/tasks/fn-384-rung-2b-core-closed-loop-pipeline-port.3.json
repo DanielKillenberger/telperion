@@ -8,7 +8,7 @@
   "priority": null,
   "spec": "fn-384-rung-2b-core-closed-loop-pipeline-port",
   "spec_path": ".flow/tasks/fn-384-rung-2b-core-closed-loop-pipeline-port.3.md",
-  "status": "todo",
+  "status": "done",
   "title": "Switch pipeline::build to single closed-loop pipeline with supernatural and rosette support",
   "updated_at": "2026-12-04T17:50:17.098266Z"
 }
