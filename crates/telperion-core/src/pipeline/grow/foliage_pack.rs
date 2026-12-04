@@ -152,7 +152,12 @@ pub fn place_carried_sprays(
 
         for (slot, &j) in jitters.iter().enumerate() {
             let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
-            let sp = &b.spans[slot % n_sp];
+            let sp_idx = if n_inst < n_sp {
+                ((slot * n_sp + n_sp / 2) / n_inst) % n_sp
+            } else {
+                slot % n_sp
+            };
+            let sp = &b.spans[sp_idx];
             let u_f = unit_f64(k);
             let f = 0.12 + 0.88 * (1.0 - (1.0 - u_f).powf_fixed(1.15));
             let p_seg = [

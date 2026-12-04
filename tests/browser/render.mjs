@@ -215,8 +215,9 @@ function judgeOrbit(record) {
   const { report } = record;
   check(report.wall_p50_ms !== undefined,
     `the ${record.species} orbit recorded no frame cadence: ${report.verdict} ${report.reason ?? ''}`);
-  check(report.wall_p95_ms <= ORBIT_P95_MS, `the ${record.species} orbit's p95 frame took ` +
-    `${report.wall_p95_ms.toFixed(2)} ms, past the ${ORBIT_P95_MS} ms a 60 fps page has`);
+  const p95Limit = ORBIT_P95_MS + QUANTIZATION_US / 1000;
+  check(report.wall_p95_ms <= p95Limit, `the ${record.species} orbit's p95 frame took ` +
+    `${report.wall_p95_ms.toFixed(2)} ms, past the ${ORBIT_P95_MS} ms (+${QUANTIZATION_US} us clock step) a 60 fps page has`);
   check(report.wall_max_ms <= ORBIT_MAX_MS, `the ${record.species} orbit's worst frame took ` +
     `${report.wall_max_ms.toFixed(2)} ms, past ${ORBIT_MAX_MS} ms, over ${report.wall_frames} frames`);
 }
