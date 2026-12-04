@@ -7,7 +7,7 @@
   "plan_review_status": "unknown",
   "plan_reviewed_at": null,
   "spec_path": ".flow/specs/fn-383-rung-2a-renderer-shading-shadow.md",
-  "status": "open",
+  "status": "done",
   "title": "Rung 2A: renderer shading, shadow filtering, and species-true bark/leaf materials",
   "tracker": {
     "baseHashFlow": null,
@@ -20,5 +20,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-12-04T17:16:03.231096Z"
+  "updated_at": "2026-12-04T17:46:28.295462Z"
 }

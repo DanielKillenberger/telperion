@@ -10,7 +10,7 @@
   "priority": null,
   "spec": "fn-383-rung-2a-renderer-shading-shadow",
   "spec_path": ".flow/tasks/fn-383-rung-2a-renderer-shading-shadow.3.md",
-  "status": "todo",
+  "status": "done",
   "title": "Task 3: Render before/after 5-species + walk sheets, run Opus critique, and publish Rung 2A viewer",
   "updated_at": "2026-12-04T17:16:18.690799Z"
 }
