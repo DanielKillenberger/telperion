@@ -224,34 +224,33 @@
 # clear of the shadow mode below it, 0.227/0.241/0.111 (leaf_colour.py).
 # No reference shows a leaf's underside or a backlit leaf apart from the
 # rest, so the back and the transmitted tint take the same colour.
-/material/leafFrontRed = 0.068
-/material/leafFrontGreen = 0.148
-/material/leafFrontBlue = 0.036
-/material/leafBackRed = 0.086
-/material/leafBackGreen = 0.162
-/material/leafBackBlue = 0.048
+/material/leafFrontRed = 0.062
+/material/leafFrontGreen = 0.125
+/material/leafFrontBlue = 0.032
+/material/leafBackRed = 0.078
+/material/leafBackGreen = 0.138
+/material/leafBackBlue = 0.042
 
-# The old birch's base turns black and fissured (JRC: the bark "with
-# age darkens and develops fissures"; OSU: "with age, trunk becomes
-# mostly black"). Calibrated for age-40 DBH (~38 cm, r = 0.19 m) so
-# the lower bole develops dark fissured bark while the upper stem
-# and limbs stay luminous chalk white (fn-383 Rung 2A).
-/material/matureRed = 0.05
-/material/matureGreen = 0.048
-/material/matureBlue = 0.045
-/material/matureFurrowStrength = 0.85
+# The old birch's base turns dark-fissured on grey-white ridged plates
+# (fn-383 Rung 2A polish): medium grey-white mature plate crests split by
+# deep black fissures (-0.44) rather than a uniform dark grey band speckled
+# by high-strength 1 cm lichen.
+/material/matureRed = 0.24
+/material/matureGreen = 0.23
+/material/matureBlue = 0.21
+/material/matureFurrowStrength = 0.90
 /material/matureRadius = 0.155
 /material/matureSpan = 0.055
 
 /material/hueRangeLow = -0.025
 /material/hueRangeHigh = 0.025
-/material/interiorDarkening = 0.15
+/material/interiorDarkening = 0.30
 
-# fn-40 / fn-383: ridgeScale = 0.065 lets bark relief mature right
-# where matureRadius brings in dark furrows on the lower trunk,
-# while furrowStrength stays 0 on young smooth white bark above.
-/material/ridgeScale = 0.065
-/material/plateScale = 0.4
+# fn-40 / fn-383 polish: ridgeScale = 0.045 and plateScale = 0.14 draw
+# coarse dark vertical fissures across the lower bole while furrowStrength
+# stays 0 on smooth white upper bark.
+/material/ridgeScale = 0.045
+/material/plateScale = 0.14
 /material/roughnessDetail = 0.1
 /material/veinScale = 6.0
 /material/veinContrast = 0.8
@@ -299,12 +298,12 @@
 # stem's pixels read near-black against the photograph's 11%; a
 # third peeled, a grey inner bark and lighter dashes and fissures
 # read 6%, and the stem is mostly white as the photograph's is.
-/material/lichenScale = 0.01
-/material/lichenCoverage = 1.0
+/material/lichenScale = 0.015
+/material/lichenCoverage = 0.65
 /material/lichenRed = 0.5
 /material/lichenGreen = 0.5
 /material/lichenBlue = 0.48
-/material/lichenStrength = 0.45
+/material/lichenStrength = 0.15
 /material/lenticelDensity = 18.0
 /material/lenticelLength = 0.06
 /material/lenticelStrength = 0.82
@@ -317,13 +316,13 @@
 # The same canopy as the beech's (fn-52), with a softer terminator
 # for the airy hanging crown and a less glossy cuticle.
 /material/canopyNormal = 0.72
-/material/lightWrap = 0.42
-/material/diffuseTransmission = 0.90
-/material/leafSheen = 0.035
+/material/lightWrap = 0.38
+/material/diffuseTransmission = 0.85
+/material/leafSheen = 0.03
 
-# Crown and per-clump depth shading (fn-383 Rung 2A).
-/material/crownShade = 0.24
-/material/lobeShade = 0.55
+# Crown and per-clump depth shading (fn-383 Rung 2A polish).
+/material/crownShade = 0.32
+/material/lobeShade = 0.65
 
 # fn-55: as the beech's. S-BARK's chalk white is grained at the pixel
 # in the photograph: 2 mm cells, two and a bit pixels at S-BARK's

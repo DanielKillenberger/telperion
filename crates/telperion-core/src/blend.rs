@@ -265,7 +265,12 @@ mod tests {
         assert!(
             (half.bark_red - (from.material.bark_red + to.material.bark_red) / 2.0).abs() < 1e-12
         );
-        assert!((half.interior_darkening - 0.625).abs() < 1e-12);
+        assert!(
+            (half.interior_darkening
+                - (from.material.interior_darkening + to.material.interior_darkening) / 2.0)
+                .abs()
+                < 1e-12
+        );
     }
 
     #[test]

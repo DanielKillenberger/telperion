@@ -60,9 +60,9 @@
 # stills' sun and sky, reads the mean linear colour of S1's trunk base
 # (.flow/references/norway-spruce/S1-lawn-solitary-comb.jpg, its
 # non-green pixels: 0.070/0.065/0.042); the render reads 0.071/0.066/0.042.
-/material/barkRed = 0.068
-/material/barkGreen = 0.046
-/material/barkBlue = 0.032
+/material/barkRed = 0.056
+/material/barkGreen = 0.048
+/material/barkBlue = 0.038
 /material/barkRoughness = 0.90
 /material/barkGrainScale = 0.0018
 /material/barkGrainStrength = 0.18
@@ -70,14 +70,14 @@
 # Neutral: no young wood until the spruce's own table states it.
 /material/shootGreen = 0.078
 /material/shootBlue = 0.045
-# Deep Norway spruce needle green (fn-383 Rung 2A): replaces bright pastel
-# cyan underside so shadowed tiers and beech->spruce walks hold conifer green.
-/material/leafFrontRed = 0.016
-/material/leafFrontGreen = 0.054
-/material/leafFrontBlue = 0.024
-/material/leafBackRed = 0.026
-/material/leafBackGreen = 0.070
-/material/leafBackBlue = 0.036
+# Deep Norway spruce needle green (fn-383 Rung 2A polish): R > B removes
+# teal/cyan cast in shadow and across beech->spruce walks.
+/material/leafFrontRed = 0.024
+/material/leafFrontGreen = 0.055
+/material/leafFrontBlue = 0.014
+/material/leafBackRed = 0.034
+/material/leafBackGreen = 0.068
+/material/leafBackBlue = 0.020
 /material/hueRangeLow = -0.02
 /material/hueRangeHigh = 0.02
 /material/brightnessRangeLow = -0.1
@@ -92,10 +92,10 @@
 /material/transmissionGreen = 0.20
 /material/transmissionBlue = 0.05
 /material/thickness = 3.0
-/material/fissureRed = 0.07
-/material/fissureGreen = -0.054
-/material/fissureBlue = -0.11
-/material/fissureStrength = 0.4
+/material/fissureRed = -0.025
+/material/fissureGreen = -0.030
+/material/fissureBlue = -0.028
+/material/fissureStrength = 0.45
 /material/crestRed = 0.05
 /material/crestGreen = 0.025
 /material/crestBlue = 0.01
@@ -130,7 +130,7 @@
 /material/canopyNormal = 0.45
 /material/lightWrap = 0.28
 /material/diffuseTransmission = 0.20
-/material/leafSheen = 0.015
+/material/leafSheen = 0.005
 /material/crownShade = 0.40
 /material/lobeShade = 0.72
 
