@@ -2,7 +2,7 @@
 
 Date: 2026-12-04  
 Branch: `rung-2-020` (worktree `/home/daniel/Projects/telperion/.worktrees/rung2`)  
-Viewer: `http://127.0.0.1:8767/viewer-r2b.html?v=r2b1`
+Viewer: `http://127.0.0.1:8767/viewer-r2b.html?v=r2b2`
 
 ## 1. Architecture Summary
 
@@ -17,16 +17,18 @@ Captured by `cargo run --release -p telperion-render --example r2b_parity -- .fl
 
 | Preset | Age | Median `mesh::drawn` (ms) | Height (m) | Wood pts | Foliage inst | Organ florets |
 |---|---:|---:|---:|---:|---:|---:|
-| `ordinary` | 40 | 34.59 | 10.19 | 18,976 | 19,792 | 0 |
-| `oregon-white-oak` | 40 | 38.02 | 10.40 | 22,102 | 28,118 | 0 |
-| `norway-spruce` | 40 | 75.68 | 10.76 | 31,648 | 32,000 | 0 |
-| `silver-birch` | 40 | 47.65 | 15.30 | 31,585 | 29,804 | 0 |
-| `european-beech` | 40 | 80.63 | 9.07 | 44,896 | 32,000 | 0 |
-| `date-palm` | 40 | 6.45 | 21.90 | 7,626 | 6,554 | 0 |
-| `telperion` | 82 | 722.35 | 35.67 | 185,391 | 32,000 | 14,970 |
-| `laurelin` | 80 | 674.11 | 34.87 | 177,666 | 32,000 | 52,227 |
+| `ordinary` | 40 | 34.78 | 11.14 | 18,510 | 18,697 | 0 |
+| `oregon-white-oak` | 40 | 36.39 | 11.44 | 22,045 | 28,343 | 0 |
+| `norway-spruce` | 40 | 75.42 | 10.76 | 31,648 | 32,000 | 0 |
+| `silver-birch` | 40 | 48.08 | 15.30 | 31,585 | 29,804 | 0 |
+| `european-beech` | 40 | 75.58 | 9.89 | 43,103 | 32,000 | 0 |
+| `date-palm` | 40 | 6.32 | 21.90 | 7,626 | 6,554 | 0 |
+| `telperion` | 82 | 678.96 | 42.69 | 184,808 | 32,000 | 15,846 |
+| `laurelin` | 80 | 636.99 | 41.91 | 176,049 | 32,000 | 54,642 |
 
-Every age-40 real species builds under the 85 ms target (6.45 ms to 80.63 ms). Telperion and Laurelin build in 722.35 ms and 674.11 ms with 14,970 and 52,227 bloom florets respectively.
+Every age-40 real species builds under the 85 ms target (6.32 ms to 75.58 ms). Telperion and Laurelin build in 678.96 ms and 636.99 ms with 15,846 and 54,642 bloom florets respectively.
+
+Sympodial relay fix (`propose.rs`): dominant relay continuation (`TAG_RELAY_DOM`) preserves `s.order` instead of incrementing to lateral order `1`, keeping `order == 0` leaders orthotropic across sympodial forks (eliminating the `seed = 42` leftward lean; `Beech@120` lean dropped from 9.6° to 2.7° and mean across 9 seeds is `(+0.01, -0.12)`).
 
 ## 3. Parity Stills & Visual Checks
 

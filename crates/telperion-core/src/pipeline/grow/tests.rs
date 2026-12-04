@@ -120,3 +120,44 @@ fn all_eight_presets_and_blends_build_via_single_closed_loop_pipeline() {
     let bent = mesh::drawn(&writhe).unwrap();
     assert_ne!(base.curve.points[10].centre, bent.curve.points[10].centre);
 }
+
+#[test]
+fn sympodial_relay_keeps_crown_upright_and_isotropic() {
+    use crate::presets::Preset;
+    let mc = ModelConstants::default();
+    let tr = Preset::EuropeanBeech.parameters().traits.to_traits();
+    let seeds = [1u64, 2, 3, 4, 5, 6, 7, 42];
+    let (mut mx, mut my) = (0.0, 0.0);
+    for seed in seeds {
+        let g = grow_closed_loop(&tr, &mc, seed, 40);
+        let (mut sx, mut sy, mut sz, mut w) = (0.0, 0.0, 0.0, 0.0);
+        for (i, s) in g.arena.segs.iter().enumerate() {
+            if !s.alive() {
+                continue;
+            }
+            let a = g.arena.seg_leaf_area(i);
+            if a <= 0.0 {
+                continue;
+            }
+            sx += g.sagged.tips[i][0] * a;
+            sy += g.sagged.tips[i][1] * a;
+            sz += g.sagged.tips[i][2] * a;
+            w += a;
+        }
+        let (cx, cy, cz) = (sx / w, sy / w, sz / w);
+        let lean_deg = cx.hypot(cy).atan2(cz).to_degrees();
+        assert!(
+            lean_deg < 6.0,
+            "Beech@40 seed={seed} leaned {lean_deg:.1} deg (centroid ({cx:+.2},{cy:+.2},z={cz:.1}))"
+        );
+        mx += cx;
+        my += cy;
+    }
+    let n = seeds.len() as f64;
+    assert!(
+        (mx / n).hypot(my / n) < 0.35,
+        "Beech@40 mean centroid biased: ({:+.2}, {:+.2})",
+        mx / n,
+        my / n
+    );
+}

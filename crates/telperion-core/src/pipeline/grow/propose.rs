@@ -240,7 +240,7 @@ pub fn build_proposal(
                             phi0,
                             mc.relay_dom_angle_frac * ins,
                             traits.pa_step_yr(s.pa, mc),
-                            s.order.saturating_add(1),
+                            s.order,
                         ),
                         (
                             TAG_RELAY_SIS,

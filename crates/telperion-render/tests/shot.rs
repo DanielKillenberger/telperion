@@ -38,13 +38,11 @@ fn a_shot_poses_the_frame_and_the_figure_leaves_when_asked() {
         fill: 0.95,
         ..Default::default()
     };
-    let posed = render(
-        &mut renderer,
-        &shot_pose(bounds, aspect, GROUND_REACH, &shot),
-        width,
-        height,
-    )
-    .unwrap();
+    let shot_cam = shot_pose(bounds, aspect, GROUND_REACH, &shot);
+    // Warm the dynamic wood curve budget at the closer shot pose (fn-258) so
+    // `posed` and `unfurnished` compare the exact same wood tessellation.
+    let _ = render(&mut renderer, &shot_cam, width, height).unwrap();
+    let posed = render(&mut renderer, &shot_cam, width, height).unwrap();
     assert!(posed.stats.triangles > 0, "the shot drew nothing");
     assert_ne!(
         hero.rgba, posed.rgba,
