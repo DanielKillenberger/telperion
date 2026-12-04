@@ -7,7 +7,7 @@
   "plan_review_status": "unknown",
   "plan_reviewed_at": null,
   "spec_path": ".flow/specs/fn-385-rung-2c-direct-grower-to-field-and-slim.md",
-  "status": "open",
+  "status": "done",
   "title": "Rung 2C: Direct Grower-to-Field and Slim Fast Wasm",
   "tracker": {
     "baseHashFlow": null,
@@ -20,5 +20,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-12-04T20:45:55.635675Z"
+  "updated_at": "2026-12-04T21:55:28.342659Z"
 }

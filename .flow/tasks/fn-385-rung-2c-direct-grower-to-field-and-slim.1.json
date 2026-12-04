@@ -8,7 +8,7 @@
   "priority": null,
   "spec": "fn-385-rung-2c-direct-grower-to-field-and-slim",
   "spec_path": ".flow/tasks/fn-385-rung-2c-direct-grower-to-field-and-slim.1.md",
-  "status": "todo",
+  "status": "done",
   "title": "Implement direct grower-to-field (R3) from CarriedCrown into field::Grid",
   "updated_at": "2026-12-04T20:46:06.284898Z"
 }

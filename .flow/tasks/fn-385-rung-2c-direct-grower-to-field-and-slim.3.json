@@ -8,7 +8,7 @@
   "priority": null,
   "spec": "fn-385-rung-2c-direct-grower-to-field-and-slim",
   "spec_path": ".flow/tasks/fn-385-rung-2c-direct-grower-to-field-and-slim.3.md",
-  "status": "todo",
+  "status": "done",
   "title": "Optimize Wasm hot paths to <= 124 ms age-40 and <= 250 KB Brotli",
   "updated_at": "2026-12-04T20:46:07.323828Z"
 }
