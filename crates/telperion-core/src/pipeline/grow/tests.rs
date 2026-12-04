@@ -161,3 +161,133 @@ fn sympodial_relay_keeps_crown_upright_and_isotropic() {
         my / n
     );
 }
+
+#[cfg(feature = "geometry")]
+#[test]
+fn direct_carried_field_skips_element_and_populates_grid() {
+    use crate::pipeline::{self, FieldRequest, Request};
+    use crate::presets::Preset;
+    use std::collections::HashSet;
+
+    for id in ["european-beech", "norway-spruce", "oregon-white-oak", "telperion"] {
+        let mut f = Preset::from_id(id).unwrap().parameters();
+        f.age = if id == "telperion" { 40.0 } else { 20.0 };
+        let req = Request {
+            field: Some(FieldRequest {
+                n: 24,
+                limb_order: None,
+            }),
+            ..Request::default()
+        };
+        let built = pipeline::build(&f, req).unwrap_or_else(|e| panic!("{id}: {e}"));
+        assert!(
+            built.outputs.element.is_none(),
+            "{id}: woody field-only must skip build_element"
+        );
+        let plan = built.outputs.plan.as_ref().expect("direct carried plan");
+        assert!(plan.total > 0, "{id}: plan total");
+        let grid = built.outputs.field.as_ref().expect("field grid");
+        assert!(grid.cells.iter().any(|c| c.wood), "{id}: wood");
+        assert!(
+            grid.cells.iter().any(|c| c.foliage && c.limb.is_some()),
+            "{id}: foliage + limb"
+        );
+        let sum_leaves: f64 = grid.cells.iter().map(|c| c.leaves).sum();
+        assert!(
+            (sum_leaves - f64::from(plan.total)).abs() <= f64::from(plan.total) * 0.01,
+            "{id}: grid leaves {sum_leaves} vs plan {}",
+            plan.total
+        );
+        if id == "telperion" {
+            assert!(
+                grid.cells.iter().any(|c| c.flowers > 0.0),
+                "telperion field must include flowers"
+            );
+        }
+    }
+
+    // Limb order 0 partitions oak into strictly fewer limb systems than default.
+    let oak = Preset::OregonWhiteOak.parameters();
+    let limbs = |order: Option<u32>| {
+        let g = pipeline::build(
+            &oak,
+            Request {
+                field: Some(FieldRequest {
+                    n: 12,
+                    limb_order: order,
+                }),
+                ..Request::default()
+            },
+        )
+        .unwrap()
+        .outputs
+        .field
+        .unwrap();
+        g.cells
+            .iter()
+            .filter_map(|c| c.limb)
+            .collect::<HashSet<_>>()
+            .len()
+    };
+    assert!(limbs(Some(0)) < limbs(None), "limbOrder=0 must be coarser");
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn age_zero_budget_refusals_and_spray_anatomy() {
+    use crate::pipeline::{self, Request};
+    use crate::presets::Preset;
+    use crate::Error;
+
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 0.0;
+    assert_eq!(
+        pipeline::build(&oak, Request::default()).err(),
+        Some(Error::InvalidInput("a tree grows at least one cycle"))
+    );
+
+    for id in ["oregon-white-oak", "norway-spruce", "silver-birch"] {
+        let mut f = Preset::from_id(id).unwrap().parameters();
+        f.age = 8.0;
+        let out = pipeline::build(
+            &f,
+            Request {
+                leaves: true,
+                ..Request::default()
+            },
+        )
+        .unwrap()
+        .outputs;
+        let elem = out.element.as_ref().unwrap();
+        assert!(elem.anatomy.is_some(), "{id}: composite spray keeps anatomy");
+        elem.validate().unwrap_or_else(|e| panic!("{id}: {e}"));
+
+        let mut zero = f.clone();
+        zero.canopy.size = 0.0;
+        let zout = pipeline::build(
+            &zero,
+            Request {
+                leaves: true,
+                ..Request::default()
+            },
+        )
+        .unwrap()
+        .outputs;
+        assert_eq!(zout.leaves.unwrap().retained, 0, "{id}: size=0 leaves");
+
+        let mut lim = f.clone();
+        lim.canopy.max_instances = 1;
+        assert_eq!(
+            pipeline::build(
+                &lim,
+                Request {
+                    leaves: true,
+                    ..Request::default()
+                }
+            )
+            .err(),
+            Some(Error::ResourceLimit("foliage instance budget")),
+            "{id}: max_instances=1 refuses"
+        );
+    }
+}

@@ -387,6 +387,9 @@ pub fn grow(input: GrowInput<'_>) -> Result<Tree> {
             value: format!("{age}"),
         });
     }
+    if age == 0.0 {
+        return Err(Error::InvalidInput("a tree grows at least one cycle"));
+    }
     let traits = input.traits.to_traits();
     let mc = ModelConstants::default();
     let grown = grow_closed_loop(&traits, &mc, u64::from(input.seed), age as u32);

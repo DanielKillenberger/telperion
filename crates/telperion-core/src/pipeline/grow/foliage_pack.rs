@@ -13,6 +13,8 @@ use super::traits::Traits;
 use crate::math::Vec3;
 #[cfg(feature = "geometry")]
 use crate::pipeline::foliage::{Element, Instances, Reference};
+#[cfg(feature = "geometry")]
+use crate::{Error, Result};
 
 pub const MAX_INSTANCES: usize = 32_000;
 const TAG_LEAF: u64 = 0x4C45_4146;
@@ -50,16 +52,15 @@ fn to_yup(p: V3) -> Vec3 {
     Vec3::new(p[0], p[2], -p[1])
 }
 
-/// Deterministically distribute `<= MAX_INSTANCES` foliage instances across active bearers.
+/// Deterministically distribute `budget` foliage instances across active bearers.
 #[cfg(feature = "geometry")]
-fn allocate_counts(bearers: &[CarriedBearer], total_leaf: f64, elem_area: f64) -> (Vec<usize>, Vec<f64>) {
+fn allocate_counts(bearers: &[CarriedBearer], total_leaf: f64, budget: usize) -> (Vec<usize>, Vec<f64>) {
     let n = bearers.len();
     let mut counts = vec![0usize; n];
     let mut eff: Vec<f64> = bearers.iter().map(|b| b.eff_leaf).collect();
     if n == 0 || total_leaf <= 0.0 {
         return (counts, eff);
     }
-    let budget = ((total_leaf / elem_area).round() as usize).clamp(1, MAX_INSTANCES);
     if n > budget {
         let mut order: Vec<usize> = (0..n).collect();
         order.sort_by(|&a, &b| eff[b].total_cmp(&eff[a]).then_with(|| a.cmp(&b)));
@@ -104,14 +105,19 @@ pub fn place_carried_sprays(
     crown: &CarriedCrown,
     element: &Element,
     reference: Reference,
-) -> Instances {
+    max_instances: usize,
+) -> Result<Instances> {
     if crown.bearers.is_empty() || crown.total_leaf <= 0.0 {
-        return Instances::new(reference);
+        return Ok(Instances::new(reference));
     }
     let elem_area = element_optical_area(element);
     let area_scale = crown.scale * crown.scale;
     let total_leaf = crown.total_leaf * area_scale;
-    let (counts, eff_raw) = allocate_counts(&crown.bearers, crown.total_leaf, elem_area / area_scale);
+    let budget = ((total_leaf / elem_area).round() as usize).clamp(1, MAX_INSTANCES);
+    if budget > max_instances {
+        return Err(Error::ResourceLimit("foliage instance budget"));
+    }
+    let (counts, eff_raw) = allocate_counts(&crown.bearers, crown.total_leaf, budget);
     let _ = total_leaf;
     let traits = &crown.traits;
     let light_bias = (0.35 + 0.55 * traits.twig_light_seek).clamp(0.0, 0.95);
@@ -209,5 +215,5 @@ pub fn place_carried_sprays(
         }
     }
 
-    instances
+    Ok(instances)
 }

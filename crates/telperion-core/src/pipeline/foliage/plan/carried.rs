@@ -1,0 +1,121 @@
+//! Direct grower-to-field leaf plan reading `Tree::carried` (`fn-385` R3).
+//! Bypasses legacy `bearing_runs` traversal and `build_element` on woody trees
+//! while preserving exact limb-system attribution, count conservation, and
+//! unsupported-feature refusal by name.
+use super::{clumping, supports, Descriptor, Plan};
+use crate::{
+    envelope::Envelope,
+    math::Vec3,
+    pipeline::{
+        foliage::{canopy, CanopyParams, ElementParams, TwigPlacement},
+        grow::{CarriedCrown, MAX_INSTANCES},
+        surface::SurfaceParams,
+    },
+    tree::Tree,
+    Error, Result,
+};
+
+#[inline]
+fn to_yup(p: [f64; 3]) -> Vec3 {
+    Vec3::new(p[0], p[2], -p[1])
+}
+
+/// Target leaf-plan unit optical area in m² chosen so planned counts always
+/// stay at or above placed composite-spray counts while fitting under standard
+/// `max_instances` budgets.
+fn plan_unit_area(element: ElementParams) -> f64 {
+    let target_area = 240.0 / (MAX_INSTANCES as f64);
+    let base_est = (element.length * element.width * 0.65).max(1e-5);
+    let ratio = target_area / base_est;
+    if ratio > 7.5 {
+        (0.5 * target_area).max(0.002)
+    } else {
+        let k = ratio.round().clamp(1.0, 5.0);
+        (k * base_est * 0.75).clamp(0.002, 0.005)
+    }
+}
+
+/// Build a `Plan` directly from `carried`, skipping legacy twig-run traversal
+/// and `build_element`. Returns `None` when `canopy` uses features the field
+/// does not read (such as `limb_clumping > 0`), preserving refusal by name.
+#[allow(clippy::too_many_arguments)]
+pub fn plan_carried(
+    tree: &Tree,
+    carried: &CarriedCrown,
+    envelope: Envelope,
+    p: CanopyParams,
+    twig: Option<TwigPlacement>,
+    surface: &SurfaceParams,
+    element: ElementParams,
+    limb_order: Option<u32>,
+) -> Result<Option<Plan>> {
+    surface.validate()?;
+    canopy::validate(tree, envelope, p, twig)?;
+    if !supports(p, twig) {
+        return Ok(None);
+    }
+    if tree.nodes.len() < 2
+        || p.size == 0.0
+        || p.cauline == 0.0
+        || carried.bearers.is_empty()
+        || carried.total_leaf <= 0.0
+    {
+        return Ok(Some(Plan {
+            descriptors: Vec::new(),
+            total: 0,
+            blade: 0.0,
+            seat: 1.0,
+            rachis: 0.0,
+        }));
+    }
+
+    let system = clumping::systems(tree, limb_order.unwrap_or(p.clump_system_order));
+    let sc = carried.scale;
+    let area_scale = sc * sc;
+    let unit_area = plan_unit_area(element);
+    let span_cap: usize = carried.bearers.iter().map(|b| b.spans.len()).sum();
+    let mut descriptors = Vec::new();
+    descriptors
+        .try_reserve(span_cap)
+        .map_err(|_| Error::ResourceLimit("foliage plan allocation"))?;
+    let mut total = 0u32;
+
+    for b in &carried.bearers {
+        let n_sp = b.spans.len();
+        if n_sp == 0 || b.eff_leaf <= 0.0 {
+            continue;
+        }
+        let b_count = ((b.eff_leaf * area_scale) / unit_area).ceil().max(1.0) as u32;
+        total = total
+            .checked_add(b_count)
+            .filter(|&n| n as usize <= p.max_instances)
+            .ok_or(Error::ResourceLimit("foliage instance budget"))?;
+        let sys = system.get(b.node_idx).copied().unwrap_or(0);
+        let base = b_count / (n_sp as u32);
+        let rem = (b_count % (n_sp as u32)) as usize;
+        for (idx, sp) in b.spans.iter().enumerate() {
+            let c = base + u32::from(idx < rem);
+            if c == 0 {
+                continue;
+            }
+            let r = sp.radius * sc;
+            descriptors.push(Descriptor {
+                endpoints: [to_yup(sp.a) * sc, to_yup(sp.b) * sc],
+                radii: [r, r],
+                count: c,
+                system: sys,
+                side: Vec3::ZERO,
+            });
+        }
+    }
+
+    let blade = ((0.28 + element.length) * sc)
+        .max(element.length * p.size * (1.0 + p.size_variation));
+    Ok(Some(Plan {
+        descriptors,
+        total,
+        blade,
+        seat: 1.0,
+        rachis: 0.0,
+    }))
+}

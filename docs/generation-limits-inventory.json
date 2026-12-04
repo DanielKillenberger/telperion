@@ -2824,5 +2824,47 @@
     "site": "if input . canopy . rosette_fronds < = 0 . 0 {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",
+    "site": ". clamp ( 0 . 002 , 0 . 005 )",
+    "classification": "algorithm",
+    "reason": "Direct grower-to-field plan unit optical area band matching composite spray area (fn-385 R3)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",
+    "site": ". clamp ( 1 . 0 , 5 . 0 )",
+    "classification": "algorithm",
+    "reason": "Matches composite broadleaf spray blade grouping count 1..=5 (fn-385 R3)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",
+    "site": ". max ( 0 . 002 )",
+    "classification": "numeric",
+    "reason": "Positive lower bound on conifer spray unit optical area in direct grower-to-field plan (fn-385 R3)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "At least one leaf unit per non-empty carried bearer (fn-385 R3)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",
+    "site": ". max ( 1e - 5 )",
+    "classification": "numeric",
+    "reason": "Positive-denominator guard on base leaf blade area estimate (fn-385 R3)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",
+    "site": ". max ( element . length * p . size * ( 1 . 0 + p . size_variation ) )",
+    "classification": "algorithm",
+    "reason": "Conservative blade reach covering both composite sprays and scaled element lengths (fn-385 R3)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",
+    "site": "if tree . nodes . len ( ) < 2 | | p . size = = 0 . 0 | | p . cauline = = 0 . 0 | | carried . bearers . is_empty ( ) | | carried . total_leaf < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Early return for empty or leafless trees in direct grower-to-field plan (fn-385 R3)."
   }
 ]

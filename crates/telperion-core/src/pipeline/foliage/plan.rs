@@ -4,8 +4,12 @@
 //! station preparation and the field both build on it, so there is one
 //! definition of leaf-bearing wood, and it compiles with the wood surface
 //! and the placement out.
+#[cfg(feature = "geometry")]
+mod carried;
 mod fronds;
 mod stations;
+#[cfg(feature = "geometry")]
+pub use carried::plan_carried;
 use super::{canopy, clumping, cluster, organs, CanopyParams, Element, TwigPlacement};
 use crate::{
     envelope::Envelope,

@@ -264,8 +264,13 @@ fn leaves(
     };
     let contacts = rings.map(AttachmentSurface::on_wood).transpose()?;
     let placed = if let Some(carried) = &tree.carried {
-        let cauline = if input.canopy.cauline > 0.0 {
-            super::grow::place_carried_sprays(carried, element, reference)
+        let cauline = if input.canopy.cauline > 0.0 && input.canopy.size > 0.0 {
+            super::grow::place_carried_sprays(
+                carried,
+                element,
+                reference,
+                input.canopy.max_instances,
+            )?
         } else {
             Instances::new(reference)
         };

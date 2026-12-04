@@ -109,9 +109,14 @@ fn build_conifer_frond(base: &Element, density: f64) -> Element {
         let sc = 1.05 - 0.30 * f;
         for &sgn in &[-1.0_f64, 1.0_f64] {
             let lift = if (i % 2) == 0 { 0.24 } else { -0.06 };
+            let use_idx = if i == 0 && sgn < 0.0 {
+                &base.indices[..]
+            } else {
+                src_indices
+            };
             append_transformed(
                 base,
-                src_indices,
+                use_idx,
                 Vec3::new(0.0, y_pos, 0.0),
                 Vec3::new(sgn * 0.64, 0.74, lift),
                 up,
@@ -164,7 +169,7 @@ fn build_conifer_frond(base: &Element, density: f64) -> Element {
         positions,
         indices,
         coords,
-        anatomy: None,
+        anatomy: base.anatomy.clone(),
         level_indices,
         levels,
         stalk: 0.0,
@@ -235,7 +240,7 @@ pub fn build_composite_spray(base: Element, target_area: f64, traits: &Traits) -
         positions,
         indices,
         coords,
-        anatomy: None,
+        anatomy: base.anatomy.clone(),
         level_indices,
         levels,
         stalk: 0.0,

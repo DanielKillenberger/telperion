@@ -46,25 +46,57 @@ pub(super) fn prepare(
     request: Request,
     places: bool,
 ) -> Result<Prepared> {
-    let mut element = if request.leaves || request.field.is_some() {
+    #[cfg(feature = "geometry")]
+    let direct_carried = tree.carried.is_some() && input.canopy.rosette_fronds <= 0.0;
+    #[cfg(not(feature = "geometry"))]
+    let direct_carried = false;
+
+    let mut element = if request.leaves || (request.field.is_some() && !direct_carried) {
         Some(foliage::build_element(input.element)?)
     } else {
         None
     };
     let twig = input.twig.clone()?;
     let (mut leaf_plan, mut ms) = (None, 0.0);
-    if let (Some(f), Some(element)) = (request.field, element.as_ref()) {
+    if let Some(f) = request.field {
         let start = (request.clock)();
-        leaf_plan = plan::plan(
-            tree,
-            input.envelope,
-            input.canopy,
-            Some(twig),
-            &input.surface,
-            element,
-            f.limb_order,
-            input.seed,
-        )?;
+        #[cfg(feature = "geometry")]
+        if let (true, Some(carried)) = (direct_carried, tree.carried.as_ref()) {
+            leaf_plan = plan::plan_carried(
+                tree,
+                carried,
+                input.envelope,
+                input.canopy,
+                Some(twig),
+                &input.surface,
+                input.element,
+                f.limb_order,
+            )?;
+        } else if let Some(element) = element.as_ref() {
+            leaf_plan = plan::plan(
+                tree,
+                input.envelope,
+                input.canopy,
+                Some(twig),
+                &input.surface,
+                element,
+                f.limb_order,
+                input.seed,
+            )?;
+        }
+        #[cfg(not(feature = "geometry"))]
+        if let Some(element) = element.as_ref() {
+            leaf_plan = plan::plan(
+                tree,
+                input.envelope,
+                input.canopy,
+                Some(twig),
+                &input.surface,
+                element,
+                f.limb_order,
+                input.seed,
+            )?;
+        }
         ms = (request.clock)() - start;
     }
     if request.leaves {

@@ -12,6 +12,33 @@ use crate::{
     Error, Result,
 };
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
+
+/// Fast deterministic 64-bit key hasher for `(cell << 32 | system)` tally keys
+/// (replaces SipHash in Wasm hot loops; `Tally::owners` sorts keys before use).
+#[derive(Default)]
+struct MixHasher(u64);
+
+impl Hasher for MixHasher {
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = self.0.wrapping_mul(0x517c_c1b7_2722_0a95) ^ u64::from(b);
+        }
+    }
+    #[inline]
+    fn write_u64(&mut self, v: u64) {
+        let mut x = v ^ (v >> 30);
+        x = x.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        self.0 = x ^ (x >> 27);
+    }
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
+type FastMap<K, V> = HashMap<K, V, BuildHasherDefault<MixHasher>>;
 
 /// A node's wood: a linearly tapered sphere sweep from its parent, a ball
 /// at the root.
@@ -209,26 +236,36 @@ impl Leaf {
     }
 }
 
-/// The cells of `grid` whose centres may lie within `b` grown by `pad`.
-fn reached(grid: &Grid, b: Bounds, pad: f64) -> impl Iterator<Item = usize> {
+/// The cells of `grid` whose centres may lie within `b` grown by `pad`,
+/// yielding `(index, centre)` directly without integer div/mod per cell.
+fn reached(grid: &Grid, b: Bounds, pad: f64) -> impl Iterator<Item = (usize, Vec3)> {
     let f = grid.frame;
     let n = f.n as usize;
+    let cell = f.cell;
+    let origin = f.origin;
     // A hair wider: the cell rule decides, never the range.
-    let pad = pad + f.cell * 1e-3;
+    let pad = pad + cell * 1e-3;
     let span = |lo: f64, hi: f64, o: f64| {
-        let first = ((lo - pad - o) / f.cell - 0.5).ceil().max(0.0);
-        let last = ((hi + pad - o) / f.cell - 0.5).floor().min(n as f64 - 1.0);
+        let first = ((lo - pad - o) / cell - 0.5).ceil().max(0.0);
+        let last = ((hi + pad - o) / cell - 0.5).floor().min(n as f64 - 1.0);
         first as usize..(last + 1.0).max(first) as usize
     };
     let (xs, ys, zs) = (
-        span(b.min.x, b.max.x, f.origin.x),
-        span(b.min.y, b.max.y, f.origin.y),
-        span(b.min.z, b.max.z, f.origin.z),
+        span(b.min.x, b.max.x, origin.x),
+        span(b.min.y, b.max.y, origin.y),
+        span(b.min.z, b.max.z, origin.z),
     );
     zs.flat_map(move |k| {
+        let z = origin.z + (k as f64 + 0.5) * cell;
         let xs = xs.clone();
-        ys.clone()
-            .flat_map(move |j| xs.clone().map(move |i| i + n * (j + n * k)))
+        ys.clone().flat_map(move |j| {
+            let y = origin.y + (j as f64 + 0.5) * cell;
+            let base = n * (j + n * k);
+            xs.clone().map(move |i| {
+                let x = origin.x + (i as f64 + 0.5) * cell;
+                (i + base, Vec3::new(x, y, z))
+            })
+        })
     })
 }
 
@@ -236,11 +273,12 @@ fn reached(grid: &Grid, b: Bounds, pad: f64) -> impl Iterator<Item = usize> {
 pub(super) fn wood_into(grid: &mut Grid, w: &Sweep) -> Result<()> {
     let half = grid.frame.cell * 0.5;
     let inflation = half * 3_f64.sqrt();
-    for c in reached(grid, w.bounds()?, inflation) {
-        if w.contains(grid.frame.centre(c), inflation) {
+    let max_r = w.start.max(w.end);
+    for (c, p) in reached(grid, w.bounds()?, inflation) {
+        if w.contains(p, inflation) {
             let cell = &mut grid.cells[c];
             cell.wood = true;
-            cell.wood_radius = cell.wood_radius.max(w.start.max(w.end));
+            cell.wood_radius = cell.wood_radius.max(max_r);
         }
     }
     Ok(())
@@ -248,7 +286,7 @@ pub(super) fn wood_into(grid: &mut Grid, w: &Sweep) -> Result<()> {
 
 /// Each cell's estimate on each limb system it holds leaves of.
 #[derive(Default)]
-pub(super) struct Tally(HashMap<u64, f64>);
+pub(super) struct Tally(FastMap<u64, f64>);
 
 impl Tally {
     /// `estimate` more leaves on `system` in cell `c` (fn-323's measurement).
@@ -281,8 +319,7 @@ impl Tally {
 pub(super) fn leaf_into(grid: &mut Grid, leaf: &Leaf, tally: &mut Tally) -> Result<()> {
     let half = grid.frame.cell * 0.5;
     let inflation = half * 3_f64.sqrt();
-    for c in reached(grid, leaf.bounds()?, inflation) {
-        let p = grid.frame.centre(c);
+    for (c, p) in reached(grid, leaf.bounds()?, inflation) {
         if !leaf.meets(p, half, inflation) {
             continue;
         }
