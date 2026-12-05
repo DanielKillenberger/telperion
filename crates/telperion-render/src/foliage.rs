@@ -100,6 +100,7 @@ impl Foliage {
         gpu: &Gpu,
         layout: &wgpu::BindGroupLayout,
         shadow: &crate::shadow::Shadow,
+        wind: &wgpu::BindGroupLayout,
         surface: crate::pass::Surface,
         card: bool,
     ) -> Self {
@@ -119,6 +120,7 @@ impl Foliage {
                     Some(layout),
                     Some(select.draw_layout()),
                     Some(shadow.layout()),
+                    Some(wind),
                 ],
                 &shader,
                 surface,
@@ -131,7 +133,11 @@ impl Foliage {
             // beside them is not read: the sun uses a fixed placement stride.
             shadow: crate::depth_pipeline(
                 gpu,
-                &[Some(shadow.light_layout()), Some(select.draw_layout())],
+                &[
+                    Some(shadow.light_layout()),
+                    Some(select.draw_layout()),
+                    Some(wind),
+                ],
                 shadow.module(),
                 "foliage",
                 &[vertex(&POSITION, 3)],
@@ -169,6 +175,10 @@ impl Foliage {
     /// the rachis's droop (fn-253): the organ's, zero on the leaves.
     pub(crate) fn set_stalk(&mut self, rachis: f32, pedicel: f32, droop: f32) {
         self.select.set_stalk(rachis, pedicel, droop);
+    }
+
+    pub(crate) fn set_limbs(&mut self, gpu: &Gpu, limbs: &[u32]) {
+        self.select.set_limbs(gpu, limbs);
     }
 
     pub fn submit(&mut self, gpu: &Gpu, foliage: &mesh::Foliage, level: Level) {
@@ -261,7 +271,12 @@ impl Foliage {
     /// No count comes back from the device, so the statistics are what was
     /// issued: one indirect draw per level, and the triangles they can reach
     /// between them, which is the whole crown at its finest.
-    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, view: View) -> FrameStats {
+    pub fn draw(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        view: View,
+        wind: &wgpu::BindGroup,
+    ) -> FrameStats {
         if view == View::Bare {
             return FrameStats::default();
         }
@@ -274,6 +289,7 @@ impl Foliage {
             return FrameStats::default();
         };
         pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(3, wind, &[]);
         pass.set_vertex_buffer(0, positions.live());
         pass.set_vertex_buffer(1, normals.live());
         pass.set_vertex_buffer(2, coords.live());
@@ -309,7 +325,12 @@ impl Foliage {
     /// Writes a fixed stride of the placement buffer at the coarsest level.
     /// The light uniform gives the shader the same stride and its square-root
     /// scale, so the sun needs neither a compacted list nor camera selection.
-    pub fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, stride: u32) {
+    pub fn draw_shadow(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        stride: u32,
+        wind: &wgpu::BindGroup,
+    ) {
         let (Some(positions), Some(indices)) = (&self.positions, &self.indices) else {
             return;
         };
@@ -320,6 +341,7 @@ impl Foliage {
         if !self.select.bind_level(pass, 0) {
             return;
         }
+        pass.set_bind_group(2, wind, &[]);
         pass.set_vertex_buffer(0, positions.live());
         pass.set_index_buffer(indices.live(), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(coarsest, 0, 0..self.caster_instances(stride));

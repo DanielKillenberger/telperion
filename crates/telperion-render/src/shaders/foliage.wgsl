@@ -16,6 +16,8 @@
 /// (mass.rs).
 @group(1) @binding(2) var<storage, read> masses: array<f32>;
 @group(1) @binding(3) var<uniform> start: u32;
+@group(1) @binding(4) var<storage, read> foliage_limbs: array<u32>;
+@group(3) @binding(0) var<storage, read> limbs: array<LimbPose>;
 
 struct Varying {
     @builtin(position) clip: vec4<f32>,
@@ -99,15 +101,21 @@ fn vertex(
         world = vec4<f32>(centre + (world.xyz - centre) / kept, 1.0);
     }
     if (u.wind.z > 0.0) {
-        // Apply identical Level 1 + Level 2 spatial wind displacement at the twig seat
-        // so foliage and flowers stay locked to swaying wood, plus base-anchored tip flutter.
+        // Rigidly follow the supporting limb's hierarchical cantilever transform
+        // and add petiole-hinged flutter (pure rotation, zero blade stretch).
         let seat = select(placement[3].xyz, centre, organ);
-        let sway = wind_offset(seat, u.wind, u.motion_trunk, u.motion_branch, u.motion_gust);
-        var flutter = vec3<f32>(0.0);
-        if (!organ) {
-            flutter = leaf_flutter(position, seat, id, u.wind, u.motion_branch);
+        let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
+        let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
+        let xform = eval_limb(seat, limbs[l_idx]);
+        if (!organ && !stalk) {
+            let q_hinge = leaf_hinge_quat(seat, id, u.wind.w, xform.gust, u.motion_branch.z);
+            let local_pos = qrot(q_hinge, position / kept);
+            let local_nrm = qrot(q_hinge, normal);
+            world = placement * vec4<f32>(local_pos, 1.0);
+            facing = (placement * vec4<f32>(local_nrm, 0.0)).xyz;
         }
-        world = vec4<f32>(world.xyz + sway + flutter, 1.0);
+        world = vec4<f32>(xform.pos + qrot(xform.rot, world.xyz - seat), 1.0);
+        facing = qrot(xform.rot, facing);
     }
     let offsets = vary(id);
     var out: Varying;

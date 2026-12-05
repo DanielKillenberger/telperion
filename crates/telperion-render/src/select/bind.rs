@@ -42,6 +42,8 @@ pub fn draw_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
                 // The level being drawn arrives as a dynamic offset to its
                 // start word in the lists, read as a uniform.
                 uniform(3, vertex, true),
+                // Per-placement limb index for hierarchical wind (dummy [0] when calm).
+                storage(4, vertex, true, false),
             ],
         })
 }
@@ -75,33 +77,37 @@ pub fn compute_group(
 }
 
 /// The group the foliage pass draws a level through: the whole crown's
-/// placements, lists and masses, and one start word, offset to the level at
-/// bind.
+/// placements, lists and masses, one start word offset to the level at bind,
+/// and per-placement limb indices for hierarchical wind.
 pub fn draw_group(
     gpu: &Gpu,
     layout: &wgpu::BindGroupLayout,
     [placements, lists, masses]: [&Held; 3],
     starts: &Held,
+    limbs: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
     let whole = [placements, lists, masses].map(|held| held.buffer().as_entire_binding());
-    group(gpu, layout, "foliage selection", whole, starts.buffer())
+    group(gpu, layout, "foliage selection", whole, starts.buffer(), limbs)
 }
 
 /// A draw group: the three whole buffers, then a start word's window at
-/// offset zero, which the dynamic offset moves.
+/// offset zero (which the dynamic offset moves), then per-placement limb IDs.
 fn group(
     gpu: &Gpu,
     layout: &wgpu::BindGroupLayout,
     label: &'static str,
     whole: [wgpu::BindingResource<'_>; 3],
     starts: &wgpu::Buffer,
+    limbs: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
     let start = wgpu::BindingResource::Buffer(wgpu::BufferBinding {
         buffer: starts,
         offset: 0,
         size: wgpu::BufferSize::new(size_of::<u32>() as u64),
     });
-    let entries: Vec<wgpu::BindGroupEntry<'_>> = (whole.into_iter().chain([start]))
+    let entries: Vec<wgpu::BindGroupEntry<'_>> = whole
+        .into_iter()
+        .chain([start, limbs.as_entire_binding()])
         .enumerate()
         .map(|(binding, resource)| wgpu::BindGroupEntry {
             binding: binding as u32,
@@ -136,8 +142,9 @@ pub fn leaf_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout) -> wgpu::BindGroup 
     let list = held("leaf list", bytemuck::cast_slice(&[0u32]));
     let masses = held("leaf masses", bytemuck::cast_slice(&crate::mass::empty()));
     let start = held("leaf start", bytemuck::cast_slice(&[0u32]));
+    let limbs = held("leaf limbs", bytemuck::cast_slice(&[0u32]));
     let whole = [&placements, &list, &masses].map(|b| b.as_entire_binding());
-    group(gpu, layout, "leaf selection", whole, &start)
+    group(gpu, layout, "leaf selection", whole, &start, &limbs)
 }
 
 fn uniform(

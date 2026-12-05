@@ -5,8 +5,20 @@ use super::{CurveGpu, VERTEX_FLOATS};
 use crate::pass::{lit_pipeline, prepass_pipeline, Depth, Stage, Surface};
 use crate::{device::Gpu, FrameStats};
 
-const LAYOUT: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array![
-    0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32
+const LAYOUT: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![
+    0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32, 4 => Uint32
+];
+const SHADOW_LAYOUT: [wgpu::VertexAttribute; 2] = [
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32x3,
+        offset: 0,
+        shader_location: 0,
+    },
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Uint32,
+        offset: 36,
+        shader_location: 4,
+    },
 ];
 
 /// One lit shader's depth and shading pipelines.
@@ -36,6 +48,7 @@ impl CurveDraw {
         gpu: &Gpu,
         scene: &wgpu::BindGroupLayout,
         shadow: &crate::shadow::Shadow,
+        wind: &wgpu::BindGroupLayout,
         surface: Surface,
         modules: [&wgpu::ShaderModule; 2],
     ) -> Self {
@@ -45,7 +58,7 @@ impl CurveDraw {
                 label: Some("wood: no group 1"),
                 entries: &[],
             });
-        let groups = [Some(scene), Some(&empty_layout), Some(shadow.layout())];
+        let groups = [Some(scene), Some(wind), Some(shadow.layout())];
         let buffers = [Some(layout(&LAYOUT))];
         let lit = |module: &wgpu::ShaderModule| {
             let stage = |fragment| Stage {
@@ -79,10 +92,10 @@ impl CurveDraw {
             smooth: lit(modules[1]),
             shadow: crate::depth_pipeline(
                 gpu,
-                &[Some(shadow.light_layout())],
+                &[Some(shadow.light_layout()), Some(&empty_layout), Some(wind)],
                 shadow.module(),
                 "wood",
-                &[Some(layout(&LAYOUT[..1]))],
+                &[Some(layout(&SHADOW_LAYOUT))],
                 "wood shadow",
             ),
             empty: gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -99,12 +112,13 @@ impl CurveDraw {
         pass: &mut wgpu::RenderPass<'_>,
         curve: &CurveGpu,
         smooth: bool,
+        wind: &wgpu::BindGroup,
     ) -> FrameStats {
         let Some(t) = &curve.camera else {
             return FrameStats::default();
         };
         let lit = if smooth { &self.smooth } else { &self.plain };
-        pass.set_bind_group(1, &self.empty, &[]);
+        pass.set_bind_group(1, wind, &[]);
         pass.set_vertex_buffer(0, t.vertices.slice(..));
         pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
         for pipeline in [&lit.depth, &lit.shaded] {
@@ -122,9 +136,16 @@ impl CurveDraw {
     }
 
     /// The tubes and ribbons into the sun's map.
-    pub(crate) fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, curve: &CurveGpu) {
+    pub(crate) fn draw_shadow(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        curve: &CurveGpu,
+        wind: &wgpu::BindGroup,
+    ) {
         let Some(t) = &curve.sun else { return };
         pass.set_pipeline(&self.shadow);
+        pass.set_bind_group(1, &self.empty, &[]);
+        pass.set_bind_group(2, wind, &[]);
         pass.set_vertex_buffer(0, t.vertices.slice(..));
         pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed_indirect(&t.args, 0);

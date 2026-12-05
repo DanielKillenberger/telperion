@@ -1,77 +1,85 @@
-// Shared hierarchical wind field (fn-388): one pure function of world seat
-// position, consumer wind control, and core MotionRig constants, linked into
-// both lit passes (wood, foliage, depth prepass) and the shadow pass so wood,
-// foliage, flowers, and cast shadows stay in exact lockstep at every seat.
-// Strictly returns zero when `wind.z <= 0.0`.
-fn wind_offset(
+// Hierarchical rigid-joint wind evaluation (shared across wood, foliage,
+// depth prepass, and shadow passes so wood, leaves, flowers, and cast shadows
+// move in exact lockstep with zero stretching or collar seams).
+
+struct LimbPose {
+    base_rest: vec4<f32>,  // xyz = rest collar pivot, w = 1 / length
+    base_world: vec4<f32>, // xyz = deformed world pivot, w = local gust [0..2.5]
+    base_quat: vec4<f32>,  // xyzw = inherited ancestor world quaternion
+    dir: vec4<f32>,        // xyz = rest unit axis, w = depth flexibility weight
+    bend: vec4<f32>,       // xyz = local cantilever bend rotation vector (rad)
+};
+
+struct LimbTransform {
     pos: vec3<f32>,
-    wind: vec4<f32>,
-    motion_trunk: vec4<f32>,
-    motion_branch: vec4<f32>,
-    motion_gust: vec4<f32>,
-) -> vec3<f32> {
-    let strength = wind.z;
-    if (strength <= 0.0) { return vec3<f32>(0.0); }
-    let dir = vec2<f32>(wind.x, wind.y);
-    let perp = vec2<f32>(-dir.y, dir.x);
-    let t = wind.w;
-    let h = max(motion_trunk.x, 0.5);
-    let gust_amp = motion_trunk.w;
-    let wl = max(motion_gust.x, 1.0);
+    rot: vec4<f32>,
+    gust: f32,
+};
 
-    // Level 1: whole-tree Euler-Bernoulli cantilever mode `(y / H)^2`.
-    let y_norm = clamp(pos.y / h, 0.0, 1.35);
-    let trunk_mode = y_norm * y_norm;
-    let gust_wave = 0.5 + 0.5 * sin(t * 0.65 + dot(pos.xz, dir) / (wl * 1.8));
-    let gust = 1.0 + gust_amp * (2.0 * gust_wave - 1.0);
-    let trunk_osc = 0.35 + 0.65 * sin(t * motion_trunk.z)
-        * (0.75 + 0.25 * cos(t * motion_trunk.z * 0.43 + 1.1));
-    let trunk_cross = 0.24 * sin(t * motion_trunk.z * 0.77 + 1.9);
-    let d_trunk = (dir * trunk_osc + perp * trunk_cross)
-        * (motion_trunk.y * strength * gust * trunk_mode);
-
-    // Level 2: coherent 3D travelling gust over outer limbs, twigs, and leader tip.
-    // Pure spatial flexibility (no per-vertex radius mismatch) guarantees that any
-    // foliage or flower seated on wood at `pos` moves by the exact same vector.
-    let y_w = smoothstep(0.0, 0.22 * h, pos.y);
-    let crown_reach = smoothstep(0.08 * wl, 0.75 * wl, length(pos.xz));
-    let top_reach = smoothstep(0.55 * h, 0.98 * h, pos.y);
-    let flex = y_w * max(crown_reach, top_reach);
-
-    let phase = dot(pos.xz, dir) / wl * 6.2831853 + pos.y * 0.45;
-    let phase_c = dot(pos.xz, perp) / (wl * 0.85) * 6.2831853 + pos.y * 0.31;
-    let b_along = sin(t * motion_branch.y - phase)
-        + 0.35 * sin(t * motion_branch.y * 1.73 - phase * 1.4 + 0.7);
-    let b_side = 0.55 * sin(t * motion_branch.y * 0.89 - phase_c + 1.3);
-    let b_vert = -0.28 * abs(b_along) * strength;
-    let b_scale = motion_branch.x * strength * gust * flex;
-    let d_branch = vec3<f32>(
-        (dir.x * b_along + perp.x * b_side) * b_scale,
-        b_vert * b_scale,
-        (dir.y * b_along + perp.y * b_side) * b_scale,
+fn qmul(a: vec4<f32>, b: vec4<f32>) -> vec4<f32> {
+    return vec4<f32>(
+        a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+        a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+        a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+        a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
     );
-    return vec3<f32>(d_trunk.x, -0.15 * length(d_trunk) * y_norm, d_trunk.y) + d_branch;
 }
 
-/// Shared Level 3 base-anchored leaf flutter, evaluated identically by
-/// camera foliage and shadow foliage passes using the placement's own `id`.
-/// Strictly returns zero when `wind.z <= 0.0`.
-fn leaf_flutter(
-    local_pos: vec3<f32>,
+fn qrot(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> {
+    let t = 2.0 * cross(q.xyz, v);
+    return v + q.w * t + cross(q.xyz, t);
+}
+
+fn quat_from_rotvec(r: vec3<f32>) -> vec4<f32> {
+    let angle = length(r);
+    if (angle < 1e-5) {
+        return normalize(vec4<f32>(0.5 * r, 1.0));
+    }
+    let half = 0.5 * angle;
+    return vec4<f32>(r * (sin(half) / angle), cos(half));
+}
+
+// Rigid, length-preserving cantilever rotation around `limb`'s collar pivot,
+// composed onto the ancestor chain (`base_world`, `base_quat`). Matches CPU
+// `WindSolver::substep` identically for seamless branch forks.
+fn eval_limb(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
+    let rel = pos - limb.base_rest.xyz;
+    let proj = dot(rel, limb.dir.xyz);
+    let s = clamp(proj * limb.base_rest.w, 0.0, 1.0);
+    let axial = limb.dir.xyz * proj;
+    let off = rel - axial;
+    let q_chord = quat_from_rotvec(limb.bend.xyz * (0.5 * s));
+    let q_tan = quat_from_rotvec(limb.bend.xyz * s);
+    let local_pos = qrot(q_chord, axial) + qrot(q_tan, off);
+    var out: LimbTransform;
+    out.pos = limb.base_world.xyz + qrot(limb.base_quat, local_pos);
+    out.rot = qmul(limb.base_quat, q_tan);
+    out.gust = limb.base_world.w;
+    return out;
+}
+
+// Rigid petiole-hinged leaf flutter: pure pitch (blade cross-axis) and roll
+// (midrib twist) around the petiole origin (0, 0, 0). Preserves exact blade
+// geometry while rotating normals for living sunlit canopy shimmer.
+fn leaf_hinge_quat(
     seat: vec3<f32>,
     id: u32,
-    wind: vec4<f32>,
-    motion_branch: vec4<f32>,
-) -> vec3<f32> {
-    if (wind.z <= 0.0) { return vec3<f32>(0.0); }
-    let tip_w = clamp(length(local_pos) * 5.0, 0.0, 1.0);
-    let f_phase = wind.w * 7.5 + f32(id & 1023u) * 0.0061359
-        + dot(seat.xz, vec2<f32>(1.7, 2.3));
-    let amp = motion_branch.z * wind.z
-        * (0.65 + 0.35 * sin(wind.w * 1.9 + seat.y)) * tip_w;
-    return vec3<f32>(
-        sin(f_phase) * amp,
-        cos(f_phase * 1.31) * amp * 0.6,
-        sin(f_phase * 0.87 + 1.1) * amp,
-    );
+    t: f32,
+    local_gust: f32,
+    flutter_amp: f32,
+) -> vec4<f32> {
+    if (local_gust <= 1e-4 || flutter_amp <= 1e-5) {
+        return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    }
+    let leaf_soft = clamp(flutter_amp / 0.036, 0.0, 1.5);
+    let gust_env = clamp(local_gust, 0.0, 1.8);
+    let h = f32(id & 4095u) * 0.00963829;
+    let spatial = dot(seat, vec3<f32>(1.3, 0.9, 1.7));
+    let f1 = t * (4.6 + 3.8 * gust_env) + h + spatial;
+    let f2 = t * (7.9 + 5.2 * gust_env) + h * 1.73 - spatial * 1.3;
+    let pitch = (0.58 * sin(f1) + 0.42 * sin(f2)) * (0.28 * gust_env * leaf_soft);
+    let roll = (0.62 * cos(f1 * 0.87 + 0.9) + 0.38 * sin(f2 * 1.19 + 2.1))
+        * (0.22 * gust_env * leaf_soft);
+    let lean = 0.14 * gust_env * gust_env * leaf_soft;
+    return quat_from_rotvec(vec3<f32>(pitch + lean, roll, 0.0));
 }

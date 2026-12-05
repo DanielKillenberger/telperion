@@ -90,7 +90,7 @@ impl Slices {
         Self {
             vertex: slice(u64::from(budget.vertices) * VERTEX_FLOATS, 2),
             index: slice(indices, 2),
-            // Whole records a slice, on a 256-byte boundary: 32 of 88 bytes.
+            // Whole records a slice, on a 256-byte boundary: 32 of 96 bytes.
             record: u64::from(budget.rings).div_ceil(2).div_ceil(32).max(1) * 32,
         }
     }

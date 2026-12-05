@@ -47,9 +47,10 @@ fn compare(
     let cpu = curve
         .tessellate(&curve_viewer(camera, size), 0.5 * scale, None)
         .unwrap();
+    const STRIDE: usize = 10;
     let counts =
         |v: usize, t: usize, r: usize| format!("{v} vertices, {} + {} triangles", t / 3, r / 3);
-    let gpu = counts(vertices.len() / 9, tubes.len(), ribbons.len());
+    let gpu = counts(vertices.len() / STRIDE, tubes.len(), ribbons.len());
     let reference = counts(cpu.radii.len(), cpu.indices.len(), cpu.ribbons.len());
     // A stretch whose piece count sits on an integer boundary (its argument
     // within float32's reach of a square) may be cut once more on the device
@@ -57,9 +58,9 @@ fn compare(
     // view must still agree in count to a thousandth, and vertex for
     // vertex up to the first stretch that differs.
     let same = gpu == reference && tubes == cpu.indices && ribbons == cpu.ribbons;
-    let (n, m) = (cpu.radii.len(), vertices.len() / 9);
+    let (n, m) = (cpu.radii.len(), vertices.len() / STRIDE);
     let matches = |g: usize, c: usize| {
-        (0..3).all(|k| (vertices[g * 9 + k] - cpu.positions[c * 3 + k]).abs() < 1e-3)
+        (0..3).all(|k| (vertices[g * STRIDE + k] - cpu.positions[c * 3 + k]).abs() < 1e-3)
     };
     // Vertex for vertex from the front up to the stretch that differs, and
     // from the back after it.
@@ -86,7 +87,7 @@ fn compare(
         .map(|i| (i, i))
         .chain((0..back).map(|i| (m - 1 - i, n - 1 - i)));
     for (g, c) in pairs {
-        let v = &vertices[g * 9..g * 9 + 9];
+        let v = &vertices[g * STRIDE..g * STRIDE + STRIDE];
         let p = &cpu.positions[c * 3..c * 3 + 3];
         let q = &cpu.normals[c * 3..c * 3 + 3];
         gap = gap.max((0..3).map(|k| (v[k] - p[k]).abs()).fold(0.0, f32::max));
@@ -255,7 +256,7 @@ fn wood_resting_on_the_ground_surfaces_off_it_on_the_device() {
         ys.filter(|&y| y < 0.0)
             .fold((0, 0.0f32), |(n, low), y| (n + 1, low.min(y)))
     };
-    let device = below(&mut vertices.chunks_exact(9).map(|v| v[1]));
+    let device = below(&mut vertices.chunks_exact(10).map(|v| v[1]));
     let reference = below(&mut cpu.positions.chunks_exact(3).map(|p| p[1]));
     println!("below the ground: device {device:?}, reference {reference:?}");
     assert!(device.0 <= reference.0, "{device:?} against {reference:?}");

@@ -21,13 +21,14 @@ fn put_index(at: u32, value: u32) {
 // Surface clearance (fn-301): a vertex of wood other than a trunk's that
 // would stand below the ground is set onto it, its normal as it was.
 var<private> clear: bool;
+var<private> ring_run: u32;
 
 fn put(at: u32, position: vec3<f32>, normal: vec3<f32>, along: f32, angle: f32, radius: f32) {
     let b = at * VERTEX_FLOATS;
     let y = select(position.y, 0.0, clear && position.y < 0.0);
-    let v = array<f32, 9>(position.x, y, position.z, normal.x, normal.y, normal.z,
-        along, angle, radius);
-    for (var k = 0u; k < 9u; k++) { put_float(b + k, v[k]); }
+    let v = array<f32, 10>(position.x, y, position.z, normal.x, normal.y, normal.z,
+        along, angle, radius, bitcast<f32>(ring_run));
+    for (var k = 0u; k < 10u; k++) { put_float(b + k, v[k]); }
 }
 
 fn section_ring(s: u32, k: u32, samples: u32) -> vec3<f32> {
@@ -119,6 +120,7 @@ fn emit_ring(r: u32) {
     let flags = record(r, 13u);
     if (flags == 0u) { return; }
     clear = (flags & TRUNK) == 0u;
+    ring_run = record(r, 22u);
     var f: array<f32, 12>;
     for (var k = 0u; k < 12u; k++) { f[k] = bitcast<f32>(record(r, k)); }
     var p: Point;

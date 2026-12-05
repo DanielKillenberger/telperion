@@ -60,10 +60,10 @@ const MOST_SIDES: u32 = 384u;
 const MOST_PIECES: u32 = 256u;
 const LEVELS: u32 = 6u;
 const POINT_WORDS: u32 = 8u;
-const CLUSTER_WORDS: u32 = 16u;
+const CLUSTER_WORDS: u32 = 17u;
 const SECTION_FLOATS: u32 = 28u;
-const VERTEX_FLOATS: u32 = 9u;
-const RECORD_WORDS: u32 = 22u;
+const VERTEX_FLOATS: u32 = 10u;
+const RECORD_WORDS: u32 = 24u;
 // totals: [scale * 4 + k] the four counts (rings, vertices, tube indices,
 // ribbon indices) at each of the four scales; 16 the scale chosen; 17
 // overrun bits (1 no scale fits, 2 a cluster was left out); 18 whether the

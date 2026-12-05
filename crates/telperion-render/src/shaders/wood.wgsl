@@ -14,6 +14,8 @@ struct Varying {
     @location(3) radius: f32,
 };
 
+@group(1) @binding(0) var<storage, read> limbs: array<LimbPose>;
+
 // The wood the curve's passes surfaced (fn-208): every attribute a vertex.
 @vertex
 fn vertex(
@@ -21,14 +23,19 @@ fn vertex(
     @location(1) normal: vec3<f32>,
     @location(2) coord: vec2<f32>,
     @location(3) radius: f32,
+    @location(4) limb: u32,
 ) -> Varying {
     var out: Varying;
     var pos = position;
+    var nrm = normal;
     if (u.wind.z > 0.0) {
-        pos = position + wind_offset(position, u.wind, u.motion_trunk, u.motion_branch, u.motion_gust);
+        let idx = min(limb, arrayLength(&limbs) - 1u);
+        let xform = eval_limb(position, limbs[idx]);
+        pos = xform.pos;
+        nrm = qrot(xform.rot, normal);
     }
     out.clip = u.view_projection * vec4<f32>(pos, 1.0);
-    out.normal = normal;
+    out.normal = nrm;
     out.world = pos;
     out.radius = radius;
     out.surface = vec3<f32>(coord.x, cos(coord.y), sin(coord.y));

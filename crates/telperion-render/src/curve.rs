@@ -20,11 +20,13 @@ use feedback::Feedback;
 pub use target::{Budget, CurveReport};
 use target::{Shared, Target};
 
+/// Words of one cluster on the GPU: the core's packed cluster plus its `run` index.
+pub(crate) const GPU_CLUSTER_WORDS: usize = CLUSTER_WORDS + 1;
 /// Floats a vertex the passes write: position, normal, the bark's (along,
-/// angle) and the radius.
-pub const VERTEX_FLOATS: u64 = 9;
-/// Words of one ring's record.
-const RECORD_WORDS: u64 = 22;
+/// angle), the radius, and the run/limb index (bitcast u32).
+pub const VERTEX_FLOATS: u64 = 10;
+/// Words of one ring's record (22 core words + `run` at 22, padded to 24 for 256-byte slice alignment).
+const RECORD_WORDS: u64 = 24;
 /// The error the wood is surfaced at, in pixels (the spec's half pixel).
 pub const ERROR: f64 = 0.5;
 /// The most one storage binding holds: WebGPU's default
@@ -124,7 +126,17 @@ impl CurveGpu {
     /// its first frame, from its pixels.
     pub(crate) fn new(gpu: &Gpu, curve: &Curve) -> Self {
         let points: Vec<[u32; POINT_WORDS]> = curve.packed();
-        let clusters: Vec<[u32; CLUSTER_WORDS]> = curve.packed_clusters();
+        let clusters: Vec<[u32; GPU_CLUSTER_WORDS]> = curve
+            .packed_clusters()
+            .into_iter()
+            .zip(curve.clusters.iter())
+            .map(|(core, c)| {
+                let mut words = [0u32; GPU_CLUSTER_WORDS];
+                words[..CLUSTER_WORDS].copy_from_slice(&core);
+                words[CLUSTER_WORDS] = c.run;
+                words
+            })
+            .collect();
         let blocks = (
             filled(gpu, "curve points", bytemuck::cast_slice(&points)),
             filled(gpu, "curve clusters", bytemuck::cast_slice(&clusters)),

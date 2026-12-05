@@ -99,6 +99,9 @@ pub struct Select {
     /// The leaf view: one placement at identity and a list of one, bound
     /// through the same layout as the crown and never rewritten.
     leaf: wgpu::BindGroup,
+    /// Dummy `[0u32]` limb map bound while calm (zero allocation until wind turns on).
+    dummy_limbs: crate::buffer::Owned,
+    limbs: Option<Held>,
     placements: Option<Held>,
     masses: Option<Held>,
     deviations: Option<Held>,
@@ -133,6 +136,16 @@ impl Select {
     pub fn new(gpu: &Gpu) -> Self {
         let compute_layout = bind::compute_layout(gpu);
         let draw_layout = bind::draw_layout(gpu);
+        let dummy_limbs = crate::buffer::Owned::create(
+            gpu,
+            &wgpu::BufferDescriptor {
+                label: Some("foliage dummy limbs"),
+                size: size_of::<u32>() as u64,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            },
+        );
+        gpu.queue.write_buffer(&dummy_limbs, 0, bytemuck::cast_slice(&[0u32]));
         Self {
             pipelines: bind::pipelines(gpu, &compute_layout),
             uniforms: crate::buffer::Owned::create(
@@ -145,6 +158,8 @@ impl Select {
                 },
             ),
             leaf: bind::leaf_group(gpu, &draw_layout),
+            dummy_limbs,
+            limbs: None,
             compute_layout,
             draw_layout,
             placements: None,
@@ -179,6 +194,7 @@ impl Select {
     /// Lets the crown's buffers go, back to the state before any crown.
     pub(crate) fn release(&mut self) {
         for held in [
+            &mut self.limbs,
             &mut self.placements,
             &mut self.masses,
             &mut self.deviations,
@@ -213,6 +229,7 @@ impl Select {
         element: &telperion_core::foliage::Element,
         level: Level,
     ) {
+        self.limbs = None;
         if !foliage.instances.is_empty() && !element.levels.is_empty() {
             buffer::write(
                 gpu,
@@ -315,6 +332,21 @@ impl Select {
         self.rebind(gpu);
     }
 
+    /// Lazily uploads per-placement limb indices once wind turns on.
+    pub(crate) fn set_limbs(&mut self, gpu: &Gpu, limbs: &[u32]) {
+        if limbs.is_empty() {
+            return;
+        }
+        buffer::write(
+            gpu,
+            &mut self.limbs,
+            "foliage limbs",
+            wgpu::BufferUsages::STORAGE,
+            bytemuck::cast_slice(limbs),
+        );
+        self.rebind(gpu);
+    }
+
     /// The bind groups the buffers were just allocated for. Every submit
     /// builds them again: a buffer that outgrew its headroom is a new buffer,
     /// and a group holding the old one would bind what is no longer there.
@@ -350,11 +382,16 @@ impl Select {
                 placements, deviations, lists, counts, arguments, scratch, starts,
             ],
         ));
+        let limbs_buf: &wgpu::Buffer = match &self.limbs {
+            Some(held) => held.buffer(),
+            None => &self.dummy_limbs,
+        };
         self.draw = Some(bind::draw_group(
             gpu,
             &self.draw_layout,
             [placements, lists, masses],
             starts,
+            limbs_buf,
         ));
     }
 

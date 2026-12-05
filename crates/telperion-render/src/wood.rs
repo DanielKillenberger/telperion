@@ -29,6 +29,7 @@ impl Wood {
         gpu: &Gpu,
         layout: &wgpu::BindGroupLayout,
         shadow: &crate::shadow::Shadow,
+        wind: &wgpu::BindGroupLayout,
         surface: crate::pass::Surface,
     ) -> Self {
         let shader = crate::shaders::module(gpu, "wood", crate::shaders::wood(false));
@@ -37,7 +38,14 @@ impl Wood {
             smooth_on: false,
             pinned: None,
             curve: None,
-            draw: crate::curve::CurveDraw::new(gpu, layout, shadow, surface, [&shader, &smooth]),
+            draw: crate::curve::CurveDraw::new(
+                gpu,
+                layout,
+                shadow,
+                wind,
+                surface,
+                [&shader, &smooth],
+            ),
         }
     }
 
@@ -117,17 +125,17 @@ impl Wood {
     }
 
     /// Draws the surface, or nothing when no tree has been submitted.
-    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) -> FrameStats {
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, wind: &wgpu::BindGroup) -> FrameStats {
         match &self.curve {
-            Some(curve) => self.draw.draw(pass, curve, self.smooth_on),
+            Some(curve) => self.draw.draw(pass, curve, self.smooth_on, wind),
             None => FrameStats::default(),
         }
     }
 
     /// The wood into the sun's map.
-    pub fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
+    pub fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, wind: &wgpu::BindGroup) {
         if let Some(curve) = &self.curve {
-            self.draw.draw_shadow(pass, curve);
+            self.draw.draw_shadow(pass, curve, wind);
         }
     }
 }

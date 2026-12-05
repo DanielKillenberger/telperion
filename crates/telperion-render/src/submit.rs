@@ -4,7 +4,7 @@ use telperion_core::{
     foliage::Leaf,
     math::Vec3,
     mesh::{Foliage, TreeMesh},
-    surface::{Bounds, CLUSTER_WORDS, POINT_WORDS, SECTION_FLOATS},
+    surface::{Bounds, POINT_WORDS, SECTION_FLOATS},
 };
 
 use crate::{
@@ -73,7 +73,7 @@ pub(crate) fn fits_count(limits: &wgpu::Limits, mesh: &TreeMesh, instances: usiz
         ),
         (
             "wood clusters",
-            bytes(curve.clusters.len(), 4 * CLUSTER_WORDS),
+            bytes(curve.clusters.len(), 4 * crate::curve::GPU_CLUSTER_WORDS),
             binding,
         ),
         (

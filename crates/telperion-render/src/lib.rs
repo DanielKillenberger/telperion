@@ -47,6 +47,7 @@ mod view;
 mod web;
 #[cfg(test)]
 mod whole_tree;
+mod wind;
 mod wood;
 
 pub use buffer::Region;
@@ -133,6 +134,9 @@ pub struct Renderer {
     /// The flowers (fn-216): a second foliage drawn by the same shader under
     /// a colour block of their own; empty where the tree flowers nowhere.
     organ: foliage::Foliage,
+    /// Stateful physical wind solver and GPU limb pose buffer (dormant while calm).
+    wind: wind::WindSolver,
+    wind_gpu: wind::WindGpu,
     /// What the sun's map and its wood were last drawn for (fn-246).
     sun: sun::Sun,
     /// Whether the last frame drew all of the tree: false while the wood's
@@ -189,9 +193,12 @@ impl Renderer {
         };
         let shadow = shadow::Shadow::new(&gpu);
         let scene = scene::Scene::new(&gpu, surface, &shadow);
-        let wood = wood::Wood::new(&gpu, scene.layout(), &shadow, surface);
-        let foliage = foliage::Foliage::new(&gpu, scene.layout(), &shadow, surface, false);
-        let organ = foliage::Foliage::new(&gpu, scene.layout(), &shadow, surface, true);
+        let wind_gpu = wind::WindGpu::new(&gpu);
+        let wood = wood::Wood::new(&gpu, scene.layout(), &shadow, wind_gpu.layout(), surface);
+        let foliage =
+            foliage::Foliage::new(&gpu, scene.layout(), &shadow, wind_gpu.layout(), surface, false);
+        let organ =
+            foliage::Foliage::new(&gpu, scene.layout(), &shadow, wind_gpu.layout(), surface, true);
         Self {
             gpu,
             scene,
@@ -199,6 +206,8 @@ impl Renderer {
             wood,
             foliage,
             organ,
+            wind: wind::WindSolver::default(),
+            wind_gpu,
             sun: sun::Sun::default(),
             whole: false,
             view: View::default(),
@@ -251,6 +260,13 @@ impl Renderer {
             .set_leaf_reference(mesh.foliage.instances.reference);
         self.scene.set_leaf(&mesh.foliage.element);
         self.scene.set_motion(mesh.motion);
+        self.wind.set_tree(
+            &mesh.curve,
+            mesh.motion,
+            mesh.bounds,
+            Some(&mesh.foliage.instances),
+            mesh.organ.as_ref().map(|o| &o.instances),
+        );
         self.bounds = Some(mesh.bounds);
         self.level_deviations = mesh
             .foliage
@@ -394,6 +410,9 @@ impl Renderer {
     pub fn set_scene(&mut self, row: SceneRow) {
         let moved = row.sun_azimuth != self.scene.row().sun_azimuth;
         self.scene.set_row(row);
+        if self.scene.row().wind_strength <= 0.0 && self.wind.reset() {
+            self.wind_gpu.upload(&self.gpu, self.wind.poses());
+        }
         if let (true, Some(bounds)) = (moved, self.bounds) {
             self.place_figure(scene::figure_placement(bounds, row.sun_azimuth).0);
         }
@@ -477,10 +496,35 @@ impl Renderer {
         self.scene.row()
     }
 
-    /// Advances the consumer-driven wind clock (seconds) for GPU vertex sway (`fn-388`).
-    /// Dormant while `scene().wind_strength == 0.0`.
+    /// Advances the consumer-driven wind clock (seconds) and integrates the
+    /// hierarchical spring-damper limb solver. Dormant while `wind_strength == 0.0`.
     pub fn set_wind_time(&mut self, seconds: f32) {
         self.scene.set_wind_time(seconds);
+        let (strength, dir_rad, gust) = {
+            let row = self.scene.row();
+            (
+                row.wind_strength as f32,
+                row.wind_direction.to_radians() as f32,
+                row.wind_gust as f32,
+            )
+        };
+        if strength > 0.0 && self.view != View::Leaf {
+            self.ensure_wind_maps();
+            self.wind.advance(seconds, strength, dir_rad, gust);
+            self.wind_gpu.upload(&self.gpu, self.wind.poses());
+        } else if self.wind.reset() {
+            self.wind_gpu.upload(&self.gpu, self.wind.poses());
+        }
+    }
+
+    fn ensure_wind_maps(&mut self) {
+        let (foliage_map, organ_map) = self.wind.take_lazy_maps();
+        if let Some(limbs) = foliage_map {
+            self.foliage.set_limbs(&self.gpu, &limbs);
+        }
+        if let Some(limbs) = organ_map {
+            self.organ.set_limbs(&self.gpu, &limbs);
+        }
     }
 
     /// The bounds of what the current view draws, which is what a caller frames
@@ -579,6 +623,9 @@ impl Renderer {
         self.scene
             .set_frame(&self.gpu, camera, viewport, &light, self.view);
         let stride = self.scene.row().caster_stride as u32;
+        if self.scene.row().wind_strength > 0.0 && self.view != View::Leaf {
+            self.ensure_wind_maps();
+        }
         let wind = self.scene.wind_uniforms(self.view);
         self.shadow.set_light(
             &self.gpu,
@@ -647,10 +694,11 @@ impl Renderer {
                 View::Leaf => {}
                 // Bare wood casts its own shadow and takes it; the crown that
                 // is not drawn is not in the sun's view either.
-                View::Bare => self.wood.draw_shadow(&mut pass),
+                View::Bare => self.wood.draw_shadow(&mut pass, self.wind_gpu.group()),
                 _ => {
-                    self.wood.draw_shadow(&mut pass);
-                    self.foliage.draw_shadow(&mut pass, stride);
+                    self.wood.draw_shadow(&mut pass, self.wind_gpu.group());
+                    self.foliage
+                        .draw_shadow(&mut pass, stride, self.wind_gpu.group());
                 }
             }
             if map {
@@ -693,11 +741,13 @@ impl Renderer {
             self.scene.bind(&mut pass);
             self.shadow.bind(&mut pass);
             match self.view {
-                View::Leaf => self.foliage.draw(&mut pass, self.view),
+                View::Leaf => self.foliage.draw(&mut pass, self.view, self.wind_gpu.group()),
                 view => {
-                    let tree = self.wood.draw(&mut pass) + self.foliage.draw(&mut pass, view);
+                    let wind_group = self.wind_gpu.group();
+                    let tree = self.wood.draw(&mut pass, wind_group)
+                        + self.foliage.draw(&mut pass, view, wind_group);
                     self.scene.bind_organ(&mut pass);
-                    tree + self.organ.draw(&mut pass, view)
+                    tree + self.organ.draw(&mut pass, view, wind_group)
                 }
             }
         };

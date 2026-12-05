@@ -15,6 +15,8 @@ struct Light {
 };
 @group(0) @binding(0) var<uniform> light: Light;
 
+@group(2) @binding(0) var<storage, read> limbs: array<LimbPose>;
+
 /// Stationary scale figure caster: never sways in wind.
 @vertex
 fn figure(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> {
@@ -22,16 +24,14 @@ fn figure(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> {
 }
 
 @vertex
-fn wood(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> {
+fn wood(
+    @location(0) position: vec3<f32>,
+    @location(4) limb: u32,
+) -> @builtin(position) vec4<f32> {
     var pos = position;
     if (light.wind.z > 0.0) {
-        pos = position + wind_offset(
-            position,
-            light.wind,
-            light.motion_trunk,
-            light.motion_branch,
-            light.motion_gust,
-        );
+        let idx = min(limb, arrayLength(&limbs) - 1u);
+        pos = eval_limb(position, limbs[idx]).pos;
     }
     return light.matrix * vec4<f32>(pos, 1.0);
 }
@@ -39,8 +39,9 @@ fn wood(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> {
 /// The crown's placements, as the core packed them. The sun's view is not the
 /// camera's: instance i reads placement i * stride, regardless of selection.
 /// The surface scales about its centre; trailing connector vertices stay put.
-/// Wind moves each caster by the exact same `wind_offset` rule as the visible surface.
+/// Wind moves each caster by the exact same rigid limb rule as the visible surface.
 @group(1) @binding(0) var<storage, read> placements: array<u32>;
+@group(1) @binding(4) var<storage, read> foliage_limbs: array<u32>;
 
 @vertex
 fn foliage(
@@ -60,15 +61,12 @@ fn foliage(
     var world = placement * vec4<f32>(local, 1.0);
     if (light.wind.z > 0.0) {
         let seat = placement[3].xyz;
-        let sway = wind_offset(
-            seat,
-            light.wind,
-            light.motion_trunk,
-            light.motion_branch,
-            light.motion_gust,
-        );
-        let flutter = leaf_flutter(position, seat, id, light.wind, light.motion_branch);
-        world = vec4<f32>(world.xyz + sway + flutter, 1.0);
+        let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
+        let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
+        let xform = eval_limb(seat, limbs[l_idx]);
+        let q_hinge = leaf_hinge_quat(seat, id, light.wind.w, xform.gust, light.motion_branch.z);
+        world = placement * vec4<f32>(qrot(q_hinge, local), 1.0);
+        world = vec4<f32>(xform.pos + qrot(xform.rot, world.xyz - seat), 1.0);
     }
     return light.matrix * world;
 }
