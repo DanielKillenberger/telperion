@@ -137,7 +137,15 @@ pub fn build_sink_candidates(
                         room: 0,
                         do_relay,
                         u_draw: unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_DRAW, 0)),
-                        grad_light: light.gradient(tip),
+                        grad_light: {
+                            let gl = light.gradient(tip);
+                            let gc = light.crowding_avoidance(tip);
+                            [
+                                gl[0] + 0.30 * gc[0],
+                                gl[1] + 0.30 * gc[1],
+                                gl[2] + 0.30 * gc[2],
+                            ]
+                        },
                         pa_new: s.pa,
                     });
                 }

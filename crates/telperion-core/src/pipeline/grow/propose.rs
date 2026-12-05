@@ -101,9 +101,14 @@ fn steer_heading(
 
     let trop_perp = sub(u_trop, scale(h, dot(u_trop, h)));
     let eta = wander_perp(key_mix(s.key, u64::from(year), TAG_WANDER, 0), h, sd);
+    // Lateral branches actively steer toward local light gradients and away from
+    // crowded neighbouring foliage so growth organically discovers open 3D space
+    // instead of following a rigid predetermined rail; vertical trunk leaders
+    // keep their authored phototropism.
+    let seek = traits.phototropism + if s.order > 0 { 0.24 } else { 0.0 };
     let delta = scale(
         add(
-            add(scale(trop_perp, tau), scale(g_perp, traits.phototropism)),
+            add(scale(trop_perp, tau), scale(g_perp, seek)),
             scale(eta, traits.wander_at(s.pa)),
         ),
         l_new,

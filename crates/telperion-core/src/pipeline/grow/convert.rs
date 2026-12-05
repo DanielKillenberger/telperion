@@ -157,8 +157,89 @@ fn apply_rosette_establishment(tree: &mut Tree, canopy: &CanopyParams, traits: &
     }
 }
 
+/// Within-year botanical unfolding pose (`1.0` / `0.0` dormant at whole integer years).
+#[derive(Debug, Clone, Copy)]
+pub struct SeasonPose {
+    /// Elongation share of the committed year's new shoots (`0.0` winter -> `1.0` summer).
+    pub shoot_elong: f64,
+    /// Retained leaf share (`0.0` bare deciduous winter -> `1.0` full leaf; evergreens stay high).
+    pub leaf_keep: f64,
+    /// Expanding leaf scale during spring budburst (`0.18 -> 1.0`).
+    pub leaf_scale: f64,
+    /// Autumn colouring progress (`0.0` green -> `1.0` full autumn tint).
+    pub colouring: f64,
+}
+
+impl SeasonPose {
+    /// Full-summer mature pose at an integer age (dormant — zero effect on mature builds).
+    pub fn summer() -> Self {
+        Self {
+            shoot_elong: 1.0,
+            leaf_keep: 1.0,
+            leaf_scale: 1.0,
+            colouring: 0.0,
+        }
+    }
+
+    /// Evaluate the botanical phenology calendar at continuous age `at` within `(committed-1, committed]`.
+    pub fn at_age(at: f64, committed: u32, leaf_years: f64) -> Self {
+        let frac = at - f64::from(committed.saturating_sub(1));
+        if committed == 0 || frac >= 1.0 - 1e-9 {
+            return Self::summer();
+        }
+        let f = if frac < 0.0 { 0.0 } else { frac };
+        let evergreen = if leaf_years <= 1.0 {
+            0.0
+        } else if leaf_years >= 4.0 {
+            1.0
+        } else {
+            (leaf_years - 1.0) / 3.0
+        };
+        let ramp = |x: f64, a: f64, b: f64| -> f64 {
+            if x <= a {
+                0.0
+            } else if x >= b {
+                1.0
+            } else {
+                let u = (x - a) / (b - a);
+                u * u * (3.0 - 2.0 * u)
+            }
+        };
+        // Calendar: 0.0 = previous summer full leaf -> autumn colouring (0.14..0.30) ->
+        // deciduous leaf fall (0.30..0.46) -> bare winter (0.46..0.72) ->
+        // spring budburst & shoot elongation (0.72..0.90) -> leaf expansion (0.76..1.00).
+        let colour_in = ramp(f, 0.14, 0.30);
+        let budburst = ramp(f, 0.72, 0.90);
+        let colouring = if f >= 0.72 {
+            0.0
+        } else {
+            colour_in * (1.0 - evergreen)
+        };
+        let fallen = ramp(f, 0.30, 0.46) * (1.0 - evergreen);
+        let leaf_exp = ramp(f, 0.76, 1.00);
+        let (leaf_keep, leaf_scale) = if f < 0.72 {
+            (1.0 - fallen, 1.0)
+        } else {
+            let dec_keep = if f < 0.76 { 0.0 } else { ramp(f, 0.76, 0.86) };
+            let dec_sc = 0.18 + 0.82 * leaf_exp;
+            let ev_sc = 0.88 + 0.12 * leaf_exp;
+            (
+                dec_keep + evergreen * (1.0 - dec_keep),
+                dec_sc + evergreen * (ev_sc - dec_sc),
+            )
+        };
+        Self {
+            shoot_elong: budburst,
+            leaf_keep,
+            leaf_scale,
+            colouring,
+        }
+    }
+}
+
 /// Convert `GrownTree` into the pipeline's `Tree` with smooth structural runs, meso-twigs,
 /// carried foliage metadata, blooms, supernatural scale, and writhe bias.
+#[allow(clippy::too_many_arguments)]
 pub fn convert_to_tree(
     grown: &GrownTree,
     traits: &Traits,
@@ -168,6 +249,33 @@ pub fn convert_to_tree(
     scale: f64,
     bias: SupernaturalParams,
     seed: u32,
+) -> Result<Tree> {
+    convert_to_tree_at(
+        grown,
+        traits,
+        canopy,
+        has_rosette_or_bases,
+        flowering,
+        scale,
+        bias,
+        seed,
+        SeasonPose::summer(),
+    )
+}
+
+/// Convert `GrownTree` at a specific within-year `SeasonPose`, unfolding the
+/// newest year's shoots (`birth_year == grown.age`) and leaf retention/expansion.
+#[allow(clippy::too_many_arguments)]
+pub fn convert_to_tree_at(
+    grown: &GrownTree,
+    traits: &Traits,
+    canopy: &CanopyParams,
+    has_rosette_or_bases: bool,
+    flowering: f64,
+    scale: f64,
+    bias: SupernaturalParams,
+    seed: u32,
+    season: SeasonPose,
 ) -> Result<Tree> {
     let segs = &grown.arena.segs;
     let pose = &grown.sagged;
@@ -254,6 +362,10 @@ pub fn convert_to_tree(
         if !s.alive() {
             continue;
         }
+        let is_new_flush = grown.age > 1 && s.birth_year == grown.age as u16;
+        if is_new_flush && season.shoot_elong <= 0.01 {
+            continue;
+        }
         let (mut par_node, is_lateral) = if s.parent == u32::MAX {
             (0u32, false)
         } else {
@@ -264,7 +376,13 @@ pub fn convert_to_tree(
             }
             (pn, best_child[pu] != i as u32)
         };
-        let r = (s.section / std::f64::consts::PI).sqrt().max(0.0015);
+        let elong = if is_new_flush { season.shoot_elong } else { 1.0 };
+        let r_base = (s.section / std::f64::consts::PI).sqrt().max(0.0015);
+        let r = if is_new_flush {
+            r_base * (0.45 + 0.55 * elong)
+        } else {
+            r_base
+        };
         let par_r = nodes[par_node as usize].radius;
         let tip_r = if best_child[i] == u32::MAX {
             (r * 0.72).max(0.001)
@@ -272,7 +390,16 @@ pub fn convert_to_tree(
             r
         };
         let p0 = to_yup(pose.bases[i]);
-        let p1 = to_yup(pose.tips[i]);
+        let p1_full = to_yup(pose.tips[i]);
+        let p1 = if is_new_flush && elong < 1.0 {
+            Vec3::new(
+                p0.x + (p1_full.x - p0.x) * elong,
+                p0.y + (p1_full.y - p0.y) * elong,
+                p0.z + (p1_full.z - p0.z) * elong,
+            )
+        } else {
+            p1_full
+        };
         let h_y = to_yup(pose.headings[i]);
         let s_y = to_yup(pose.sides[i]);
         let steps = if has_rosette_or_bases && is_main[i] {
@@ -370,7 +497,7 @@ pub fn convert_to_tree(
     };
 
     if traits.cauline_frac > 0.0 {
-        let carried = append_carried_twigs(
+        let mut carried = append_carried_twigs(
             &grown.arena,
             &grown.sagged,
             &seg_spans,
@@ -381,6 +508,10 @@ pub fn convert_to_tree(
             scale,
             &mut tree,
         )?;
+        if let Some(c) = carried.as_mut() {
+            c.season_leaf_keep = season.leaf_keep;
+            c.season_leaf_scale = season.leaf_scale;
+        }
         tree.carried = carried;
     }
 
@@ -388,6 +519,31 @@ pub fn convert_to_tree(
     apply_scale(&mut tree, scale);
     apply_writhe_bias(&mut tree, bias, seed);
     Ok(tree)
+}
+
+/// Convert a `GrownTree` snapshot into a pipeline `Tree` at `season` using the
+/// same scale/flowering/supernatural rules as `grow`.
+pub(crate) fn tree_from_grown(
+    grown: &GrownTree,
+    traits: &Traits,
+    input: &GrowInput<'_>,
+    season: SeasonPose,
+) -> Result<Tree> {
+    let has_rosette_or_bases = input.canopy.rosette_fronds > 0.0
+        || (input.canopy.leaf_bases > 0.0 && input.canopy.leaf_base_length > 0.0);
+    let scale = effective_scale(input);
+    let flowering = flowering_share(input);
+    convert_to_tree_at(
+        grown,
+        traits,
+        &input.canopy,
+        has_rosette_or_bases,
+        flowering,
+        scale,
+        input.bias_supernatural,
+        input.seed,
+        season,
+    )
 }
 
 /// Stage 2 entry point: validate inputs, run closed-loop growth, and convert into `Tree`.
@@ -407,18 +563,5 @@ pub fn grow(input: GrowInput<'_>) -> Result<Tree> {
     let traits = input.traits.to_traits();
     let mc = ModelConstants::default();
     let grown = grow_closed_loop(&traits, &mc, u64::from(input.seed), age as u32);
-    let has_rosette_or_bases = input.canopy.rosette_fronds > 0.0
-        || (input.canopy.leaf_bases > 0.0 && input.canopy.leaf_base_length > 0.0);
-    let scale = effective_scale(&input);
-    let flowering = flowering_share(&input);
-    convert_to_tree(
-        &grown,
-        &traits,
-        &input.canopy,
-        has_rosette_or_bases,
-        flowering,
-        scale,
-        input.bias_supernatural,
-        input.seed,
-    )
+    tree_from_grown(&grown, &traits, &input, SeasonPose::summer())
 }

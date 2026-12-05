@@ -35,6 +35,35 @@ pub struct SaggedPose {
 
 /// Pass 5: integrated cantilever Euler-Bernoulli sag with `sag/turn.rs` analytic settle.
 pub fn sag_tree(arena: &Arena, traits: &Traits) -> SaggedPose {
+    sag_tree_scaled(arena, traits, 1.0)
+}
+
+/// Bake a small annual mechanical creep fraction (`creep` in `[0, 1]`) of the
+/// current year's gravitational deflection into `arena.segs` so branches visibly
+/// droop under weight during growth while next year's flushes curve back upward
+/// off the sagged tip. Leaves segment `length` and `section` untouched (exact
+/// carbon/volume conservation).
+pub fn apply_annual_creep(arena: &mut Arena, traits: &Traits, creep: f64) {
+    if creep <= 0.0 || arena.segs.is_empty() {
+        return;
+    }
+    let pose = sag_tree_scaled(arena, traits, creep);
+    for (i, s) in arena.segs.iter_mut().enumerate() {
+        if !s.alive() {
+            continue;
+        }
+        let b = pose.bases[i];
+        let t = pose.tips[i];
+        let h = pose.headings[i];
+        let sd = pose.sides[i];
+        s.base = [b[0] as f32, b[1] as f32, b[2] as f32];
+        s.tip = [t[0] as f32, t[1] as f32, t[2] as f32];
+        s.heading = [h[0] as f32, h[1] as f32, h[2] as f32];
+        s.side = [sd[0] as f32, sd[1] as f32, sd[2] as f32];
+    }
+}
+
+fn sag_tree_scaled(arena: &Arena, traits: &Traits, scale_bend: f64) -> SaggedPose {
     let segs = &arena.segs;
     let n = segs.len();
     let mut w_dist = vec![0.0f64; n];
@@ -133,7 +162,7 @@ pub fn sag_tree(arena: &Arena, traits: &Traits) -> SaggedPose {
             let k = (GRAVITY * eff_reach * s.length) / (e_pa * inertia);
             let k_bend = (GRAVITY * horiz.min(cap_horiz) * s.length) / (e_pa * inertia);
             let fall1 = settle_fall(fall0, k);
-            let delta = (fall0 - fall1).min(k_bend).max(0.0);
+            let delta = (fall0 - fall1).min(k_bend).max(0.0) * scale_bend;
             if delta > 1e-12 && horiz > 1e-12 {
                 let axis = unit_or(cross(q_eff, [0.0, 0.0, -1.0]), [1.0, 0.0, 0.0]);
                 d_rot = rot_axis_angle(axis, delta);

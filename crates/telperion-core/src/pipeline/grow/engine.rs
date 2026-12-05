@@ -1,7 +1,7 @@
 //! Wasm-safe closed-loop 5-pass annual growth cycle (`fn-384`).
 
 use super::arena::{
-    compute_arena_stocks, merge_year_cohort, Arena, Cohort, Segment, FLAG_ALIVE,
+    compute_arena_stocks, merge_year_cohort, Arena, ArenaStocks, Cohort, Segment, FLAG_ALIVE,
     FLAG_TERMINAL_ALIVE,
 };
 use super::deficit::{finalize_reserve_and_exude, run_deficit_branch};
@@ -9,10 +9,15 @@ use super::light::{LightField, LightScratch};
 use super::mechanics::{solve_sections, AnnualSnapshot};
 use super::pass2::{collect_light_deposits, run_pass2a_summer, run_pass2b_turnover};
 use super::rng::{key_mix, V3};
-use super::sag::{sag_tree, SaggedPose};
+use super::sag::{apply_annual_creep, sag_tree, SaggedPose};
 use super::sinks::build_sink_candidates;
 use super::solver::{apply_commit, solve_and_select_proposal};
 use super::traits::{ModelConstants, Traits};
+
+/// Annual permanent wood-creep fraction baked into `arena.segs` at each cycle end
+/// so branches visibly droop under weight during growth while subsequent shoots
+/// curve back upward off the sagged tip toward open light.
+const ANNUAL_CREEP_FRAC: f64 = 0.12;
 
 #[derive(Debug, Clone)]
 pub struct GrownTree {
@@ -26,88 +31,144 @@ pub struct GrownTree {
     pub max_eps_stock: f64,
 }
 
-/// Grow one tree for `age` years under the closed-loop carbon, hydraulic, and mechanical model.
-pub fn grow_closed_loop(traits: &Traits, mc: &ModelConstants, seed: u64, age: u32) -> GrownTree {
-    let r_ls_0 = traits.r_ls(traits.shoot_max_m, mc);
-    let a_f = traits.fine_shoot_leaf_m2;
-    let v_f_0 = traits.fine_shoot_wood_vol(r_ls_0);
-    let mut init_list = Vec::new();
-    merge_year_cohort(&mut init_list, 0, mc.seed_init_shoots, a_f, v_f_0);
+/// Incremental annual closed-loop growth state shared by `grow_closed_loop` and
+/// interactive `grow in` / `play the year` sessions (`WebGrowth`).
+pub struct GrowthSession {
+    traits: Traits,
+    mc: ModelConstants,
+    arena: Arena,
+    stocks: ArenaStocks,
+    c_res: f64,
+    alive: bool,
+    age: u32,
+    max_eps_flow: f64,
+    max_eps_stock: f64,
+    deposits: Vec<(V3, f64)>,
+    light_scratch: LightScratch,
+    last_light: LightField,
+}
 
-    let mut arena = Arena {
-        segs: vec![Segment {
-            parent: u32::MAX,
-            key: key_mix(seed, 0, 0x524F_4F54, 0),
-            base: [0.0, 0.0, 0.0],
-            tip: [0.0, 0.0, traits.shoot_max_m as f32],
-            heading: [0.0, 0.0, 1.0],
-            side: [1.0, 0.0, 0.0],
-            length: traits.shoot_max_m,
-            path_len: traits.shoot_max_m,
-            section: 0.0,
-            sapwood: 0.0,
-            pa: 0.0,
-            peak_distal_leaf: 0.0,
-            dormant_buds: traits.bud_stock_per_m * traits.shoot_max_m,
-            cohort_start: 0,
-            cohort_len: init_list.len() as u16,
-            birth_year: 0,
-            bare_years: 0,
-            order: 0,
-            flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
-        }],
-        cohorts: init_list,
-    };
+impl GrowthSession {
+    /// Start a fresh seedling session at year 0.
+    pub fn begin(traits: Traits, mc: ModelConstants, seed: u64) -> Self {
+        let r_ls_0 = traits.r_ls(traits.shoot_max_m, &mc);
+        let a_f = traits.fine_shoot_leaf_m2;
+        let v_f_0 = traits.fine_shoot_wood_vol(r_ls_0);
+        let mut init_list = Vec::new();
+        merge_year_cohort(&mut init_list, 0, mc.seed_init_shoots, a_f, v_f_0);
 
-    let init_snap = AnnualSnapshot::zero_aging(1);
-    let init_sol = solve_sections(
-        &init_snap,
-        &arena.segs,
-        &[arena.seg_leaf_area(0)],
-        &[arena.seg_fine_vol(0)],
-        &[],
-        r_ls_0,
-        mc.wind_drag_pa,
-        traits,
-    );
-    arena.segs[0].section = init_sol.t_final[0];
-    arena.segs[0].sapwood = init_sol.s_final[0];
+        let mut arena = Arena {
+            segs: vec![Segment {
+                parent: u32::MAX,
+                key: key_mix(seed, 0, 0x524F_4F54, 0),
+                base: [0.0, 0.0, 0.0],
+                tip: [0.0, 0.0, traits.shoot_max_m as f32],
+                heading: [0.0, 0.0, 1.0],
+                side: [1.0, 0.0, 0.0],
+                length: traits.shoot_max_m,
+                path_len: traits.shoot_max_m,
+                section: 0.0,
+                sapwood: 0.0,
+                pa: 0.0,
+                peak_distal_leaf: 0.0,
+                dormant_buds: traits.bud_stock_per_m * traits.shoot_max_m,
+                cohort_start: 0,
+                cohort_len: init_list.len() as u16,
+                birth_year: 0,
+                bare_years: 0,
+                order: 0,
+                flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
+            }],
+            cohorts: init_list,
+        };
 
-    let mut stocks = compute_arena_stocks(&arena, traits);
-    let mut c_res = mc.seed_init_nsc;
-    let mut alive = true;
-    let mut max_eps_flow = 0.0f64;
-    let mut max_eps_stock = 0.0f64;
-    let mut deposits: Vec<(V3, f64)> = Vec::new();
-    let mut light_scratch = LightScratch::default();
-    let mut last_light = LightField::build(&[], traits.extinction_k);
+        let init_snap = AnnualSnapshot::zero_aging(1);
+        let init_sol = solve_sections(
+            &init_snap,
+            &arena.segs,
+            &[arena.seg_leaf_area(0)],
+            &[arena.seg_fine_vol(0)],
+            &[],
+            r_ls_0,
+            mc.wind_drag_pa,
+            &traits,
+        );
+        arena.segs[0].section = init_sol.t_final[0];
+        arena.segs[0].sapwood = init_sol.s_final[0];
 
-    for y in 1..=age {
-        if !alive {
-            break;
+        let stocks = compute_arena_stocks(&arena, &traits);
+        let c_res = mc.seed_init_nsc;
+        let last_light = LightField::build(&[], traits.extinction_k);
+
+        Self {
+            traits,
+            mc,
+            arena,
+            stocks,
+            c_res,
+            alive: true,
+            age: 0,
+            max_eps_flow: 0.0,
+            max_eps_stock: 0.0,
+            deposits: Vec::new(),
+            light_scratch: LightScratch::default(),
+            last_light,
         }
+    }
+
+    /// Whole years simulated so far.
+    pub fn committed(&self) -> u32 {
+        self.age
+    }
+
+    /// Traits of this session.
+    pub fn traits(&self) -> &Traits {
+        &self.traits
+    }
+
+    /// Advance the session incrementally up to `target_age` whole years.
+    pub fn grow_to(&mut self, target_age: u32) {
+        for _ in self.age..target_age {
+            self.step_year();
+        }
+    }
+
+    /// Advance one annual growth cycle in place.
+    fn step_year(&mut self) {
+        let y = self.age + 1;
+        self.age = y;
+        if !self.alive {
+            return;
+        }
+        let traits = &self.traits;
+        let mc = &self.mc;
+        let a_f = traits.fine_shoot_leaf_m2;
         let year_u16 = y as u16;
-        let h_tree = collect_light_deposits(&arena, traits, mc, &mut deposits);
-        let light = LightField::build_with_scratch(&deposits, traits.extinction_k, &mut light_scratch);
+        let h_tree = collect_light_deposits(&self.arena, traits, mc, &mut self.deposits);
+        let light = LightField::build_with_scratch(
+            &self.deposits,
+            traits.extinction_k,
+            &mut self.light_scratch,
+        );
 
         let r_ls = traits.r_ls(h_tree, mc);
         let n_sap = traits.n_sap(y, mc);
         let v_f = traits.fine_shoot_wood_vol(r_ls);
         let c_shoot = traits.fine_shoot_build_cost(r_ls);
 
-        let summer = run_pass2a_summer(&mut arena, &light, h_tree, r_ls, n_sap, traits, mc);
-        let c_in = summer.c_gross + c_res;
+        let summer = run_pass2a_summer(&mut self.arena, &light, h_tree, r_ls, n_sap, traits, mc);
+        let c_in = summer.c_gross + self.c_res;
 
         if c_in < summer.r_maint_due {
-            let n = arena.segs.len();
+            let n = self.arena.segs.len();
             let mut l_litter = 0.0f64;
             let mut empty_cohorts = vec![Vec::new(); n];
             for i in 0..n {
-                if !arena.segs[i].alive() {
+                if !self.arena.segs[i].alive() {
                     continue;
                 }
-                let a = arena.seg_leaf_area(i);
-                let fv = arena.seg_fine_vol(i);
+                let a = self.arena.seg_leaf_area(i);
+                let fv = self.arena.seg_fine_vol(i);
                 l_litter += a * traits.lma_c * (1.0 + traits.fine_root_ratio);
                 if fv > 0.0 {
                     empty_cohorts[i].push(Cohort {
@@ -119,25 +180,35 @@ pub fn grow_closed_loop(traits: &Traits, mc: &ModelConstants, seed: u64, age: u3
                     });
                 }
             }
-            arena.replace_all_cohorts(empty_cohorts);
-            alive = false;
-            c_res = 0.0;
-            let new_stocks = compute_arena_stocks(&arena, traits);
-            let eps_stock = (new_stocks.total - (stocks.total - l_litter)).abs()
-                / stocks.total.max(mc.eps_div);
-            max_eps_stock = max_eps_stock.max(eps_stock);
-            last_light = light;
-            break;
+            self.arena.replace_all_cohorts(empty_cohorts);
+            self.alive = false;
+            self.c_res = 0.0;
+            let new_stocks = compute_arena_stocks(&self.arena, traits);
+            let eps_stock = (new_stocks.total - (self.stocks.total - l_litter)).abs()
+                / self.stocks.total.max(mc.eps_div);
+            self.max_eps_stock = self.max_eps_stock.max(eps_stock);
+            self.last_light = light;
+            return;
         }
 
         let r_maint_paid = summer.r_maint_due;
         let c_pool = c_in - r_maint_paid;
-        let p2b = run_pass2b_turnover(&mut arena, &summer, &light, h_tree, r_ls, n_sap, y, traits, mc);
-        let n = arena.segs.len();
+        let p2b = run_pass2b_turnover(
+            &mut self.arena,
+            &summer,
+            &light,
+            h_tree,
+            r_ls,
+            n_sap,
+            y,
+            traits,
+            mc,
+        );
+        let n = self.arena.segs.len();
 
         let base_full = solve_sections(
             &p2b.snapshot,
-            &arena.segs,
+            &self.arena.segs,
             &p2b.rep_leaf,
             &p2b.rep_fvol,
             &[],
@@ -150,7 +221,7 @@ pub fn grow_closed_loop(traits: &Traits, mc: &ModelConstants, seed: u64, age: u3
 
         let (d_b_built, r_growth, c_exude, c_res_next) = if c_pool < c_base_full {
             let dc = run_deficit_branch(
-                &mut arena,
+                &mut self.arena,
                 &p2b.snapshot,
                 p2b.per_seg_cohorts,
                 &p2b.surv_leaf,
@@ -170,7 +241,7 @@ pub fn grow_closed_loop(traits: &Traits, mc: &ModelConstants, seed: u64, age: u3
             let mut per_seg_cohorts = p2b.per_seg_cohorts;
             let mut shoots_after_p2 = vec![0u32; n];
             for i in 0..n {
-                if !arena.segs[i].alive() {
+                if !self.arena.segs[i].alive() {
                     continue;
                 }
                 if p2b.n_rep[i] > 0 {
@@ -181,7 +252,7 @@ pub fn grow_closed_loop(traits: &Traits, mc: &ModelConstants, seed: u64, age: u3
             let c_avail = (c_pool - c_base_full).max(0.0);
             let cands = if c_avail > mc.eps_div {
                 build_sink_candidates(
-                    &arena,
+                    &self.arena,
                     &summer.is_main,
                     &summer.a_above_summer,
                     &summer.path_sap_mid,
@@ -203,22 +274,22 @@ pub fn grow_closed_loop(traits: &Traits, mc: &ModelConstants, seed: u64, age: u3
 
             if cands.is_empty() {
                 for i in 0..n {
-                    if arena.segs[i].alive() {
-                        arena.segs[i].section = base_full.t_final[i];
-                        arena.segs[i].sapwood = base_full.s_final[i];
+                    if self.arena.segs[i].alive() {
+                        self.arena.segs[i].section = base_full.t_final[i];
+                        self.arena.segs[i].sapwood = base_full.s_final[i];
                     }
                 }
-                arena.replace_all_cohorts(per_seg_cohorts);
+                self.arena.replace_all_cohorts(per_seg_cohorts);
                 let d_b = base_full.d_b_wood * (1.0 + traits.coarse_root_ratio)
                     + c_fol_rep / (1.0 + traits.growth_resp);
                 let r_g = d_b * traits.growth_resp;
-                let (rn, ex) = finalize_reserve_and_exude(c_avail, &arena, traits);
+                let (rn, ex) = finalize_reserve_and_exude(c_avail, &self.arena, traits);
                 (d_b, r_g, ex, rn)
             } else {
                 let c_wood_base = base_full.c_wood;
                 let outcome = solve_and_select_proposal(
                     &p2b.snapshot,
-                    &arena.segs,
+                    &self.arena.segs,
                     &p2b.rep_leaf,
                     &p2b.rep_fvol,
                     base_full,
@@ -235,38 +306,67 @@ pub fn grow_closed_loop(traits: &Traits, mc: &ModelConstants, seed: u64, age: u3
                         / (1.0 + traits.growth_resp);
                 let r_g = d_b * traits.growth_resp;
                 let spent = c_base_full + outcome.cost_growth;
-                apply_commit(&mut arena, per_seg_cohorts, outcome, r_ls, year_u16, traits);
+                apply_commit(&mut self.arena, per_seg_cohorts, outcome, r_ls, year_u16, traits);
                 let c_left = (c_pool - spent).max(0.0);
-                let (rn, ex) = finalize_reserve_and_exude(c_left, &arena, traits);
+                let (rn, ex) = finalize_reserve_and_exude(c_left, &self.arena, traits);
                 (d_b, r_g, ex, rn)
             }
         };
 
         if p2b.live_count > 0 && p2b.detached_count * 4 > p2b.live_count {
-            arena.compact_dead();
+            self.arena.compact_dead();
         }
 
-        let new_stocks = compute_arena_stocks(&arena, traits);
+        let new_stocks = compute_arena_stocks(&self.arena, traits);
         let flow_rhs = r_maint_paid + r_growth + d_b_built + c_res_next + c_exude;
         let eps_flow = (c_in - flow_rhs).abs() / c_in.max(mc.eps_div);
-        let eps_stock = (new_stocks.total - (stocks.total + d_b_built - p2b.l_litter)).abs()
-            / (stocks.total + d_b_built).max(mc.eps_div);
-        max_eps_flow = max_eps_flow.max(eps_flow);
-        max_eps_stock = max_eps_stock.max(eps_stock);
-        stocks = new_stocks;
-        c_res = c_res_next;
-        last_light = light;
+        let eps_stock = (new_stocks.total - (self.stocks.total + d_b_built - p2b.l_litter)).abs()
+            / self.stocks.total.max(mc.eps_div);
+        self.max_eps_flow = self.max_eps_flow.max(eps_flow);
+        self.max_eps_stock = self.max_eps_stock.max(eps_stock);
+        self.stocks = new_stocks;
+        self.c_res = c_res_next;
+        self.last_light = light;
+
+        // Bake annual woody creep into live segment geometry (lengths/sections
+        // invariant so carbon stocks are preserved to machine precision).
+        apply_annual_creep(&mut self.arena, traits, ANNUAL_CREEP_FRAC);
     }
 
-    let sagged = sag_tree(&arena, traits);
-    GrownTree {
-        arena,
-        light: last_light,
-        sagged,
-        alive,
-        age,
-        c_res,
-        max_eps_flow,
-        max_eps_stock,
+    /// Snapshot the current committed year as a `GrownTree` for rendering/conversion.
+    pub fn snapshot(&self) -> GrownTree {
+        let sagged = sag_tree(&self.arena, &self.traits);
+        GrownTree {
+            arena: self.arena.clone(),
+            light: self.last_light.clone(),
+            sagged,
+            alive: self.alive,
+            age: self.age,
+            c_res: self.c_res,
+            max_eps_flow: self.max_eps_flow,
+            max_eps_stock: self.max_eps_stock,
+        }
     }
+
+    /// Consume the session into its final `GrownTree` without cloning the arena.
+    pub fn into_grown(self) -> GrownTree {
+        let sagged = sag_tree(&self.arena, &self.traits);
+        GrownTree {
+            arena: self.arena,
+            light: self.last_light,
+            sagged,
+            alive: self.alive,
+            age: self.age,
+            c_res: self.c_res,
+            max_eps_flow: self.max_eps_flow,
+            max_eps_stock: self.max_eps_stock,
+        }
+    }
+}
+
+/// Grow one tree for `age` years under the closed-loop carbon, hydraulic, and mechanical model.
+pub fn grow_closed_loop(traits: &Traits, mc: &ModelConstants, seed: u64, age: u32) -> GrownTree {
+    let mut session = GrowthSession::begin(*traits, *mc, seed);
+    session.grow_to(age);
+    session.into_grown()
 }

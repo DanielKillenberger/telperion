@@ -68,6 +68,7 @@ pub struct LightField {
     low: [i32; 3],
     size: [usize; 3],
     light: Vec<f32>,
+    density: Vec<f32>,
     pub node_count: usize,
 }
 
@@ -89,6 +90,7 @@ impl LightField {
                 low: [0; 3],
                 size: [1, 1, 1],
                 light: vec![1.0],
+                density: vec![0.0],
                 node_count: 1,
             };
         }
@@ -111,6 +113,7 @@ impl LightField {
                 low: [0; 3],
                 size: [1, 1, 1],
                 light: vec![1.0],
+                density: vec![0.0],
                 node_count: 1,
             };
         }
@@ -271,12 +274,12 @@ impl LightField {
             low,
             size,
             light,
+            density: density.to_vec(),
             node_count: nodes,
         }
     }
 
-    /// Trilinear irradiance sample in [0, 1]; outside the lattice returns 1.0 (unshaded sky).
-    pub fn sample(&self, p: V3) -> f64 {
+    fn sample_field(&self, field: &[f32], outside: f64, p: V3) -> f64 {
         let [nx, ny, nz] = self.size;
         let sx = p[0] / CELL + 0.5;
         let sy = p[1] / CELL + 0.5;
@@ -307,16 +310,21 @@ impl LightField {
                         && (kz as usize) < nz
                     {
                         f64::from(
-                            self.light[((kz as usize) * ny + (ky as usize)) * nx + (kx as usize)],
+                            field[((kz as usize) * ny + (ky as usize)) * nx + (kx as usize)],
                         )
                     } else {
-                        1.0
+                        outside
                     };
                     sum += wx[dx] * wy[dy] * wz[dz] * val;
                 }
             }
         }
-        sum.clamp(0.0, 1.0)
+        sum
+    }
+
+    /// Trilinear irradiance sample in [0, 1]; outside the lattice returns 1.0 (unshaded sky).
+    pub fn sample(&self, p: V3) -> f64 {
+        self.sample_field(&self.light, 1.0, p).clamp(0.0, 1.0)
     }
 
     /// Finite-difference 3D light gradient at `p` over +/- CELL.
@@ -333,6 +341,23 @@ impl LightField {
         [gx, gy, gz]
     }
 
+    /// Local 3D crowding-avoidance vector (`-grad(density)` / `(1 + density)`) pointing
+    /// away from occupied neighbouring foliage into open crown space.
+    pub fn crowding_avoidance(&self, p: V3) -> V3 {
+        let rho = self.sample_field(&self.density, 0.0, p);
+        let denom = (2.0 * CELL) * (1.0 + rho);
+        let gx = (self.sample_field(&self.density, 0.0, [p[0] - CELL, p[1], p[2]])
+            - self.sample_field(&self.density, 0.0, [p[0] + CELL, p[1], p[2]]))
+            / denom;
+        let gy = (self.sample_field(&self.density, 0.0, [p[0], p[1] - CELL, p[2]])
+            - self.sample_field(&self.density, 0.0, [p[0], p[1] + CELL, p[2]]))
+            / denom;
+        let gz = (self.sample_field(&self.density, 0.0, [p[0], p[1], p[2] - CELL])
+            - self.sample_field(&self.density, 0.0, [p[0], p[1], p[2] + CELL]))
+            / denom;
+        [gx, gy, gz]
+    }
+
     #[cfg(test)]
     pub fn raw_nodes(&self) -> &[f32] {
         &self.light
@@ -342,7 +367,7 @@ impl LightField {
     #[cfg(test)]
     pub fn build_naive_reference(deposits: &[(V3, f64)], extinction_k: f64) -> Self {
         if deposits.is_empty() || extinction_k <= 0.0 {
-            return Self { low: [0; 3], size: [1, 1, 1], light: vec![1.0], node_count: 1 };
+            return Self { low: [0; 3], size: [1, 1, 1], light: vec![1.0], density: vec![0.0], node_count: 1 };
         }
         let mut low = [i32::MAX; 3];
         let mut high = [i32::MIN; 3];
@@ -355,7 +380,7 @@ impl LightField {
             }
         }
         if low[0] > high[0] {
-            return Self { low: [0; 3], size: [1, 1, 1], light: vec![1.0], node_count: 1 };
+            return Self { low: [0; 3], size: [1, 1, 1], light: vec![1.0], density: vec![0.0], node_count: 1 };
         }
         let size = [
             (high[0] - low[0] + 1) as usize,
@@ -411,7 +436,7 @@ impl LightField {
                 std::mem::swap(&mut above_depth, &mut depth);
             }
         }
-        Self { low, size, light, node_count: nodes }
+        Self { low, size, light, density, node_count: nodes }
     }
 }
 

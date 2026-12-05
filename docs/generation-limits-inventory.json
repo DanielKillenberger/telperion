@@ -2860,5 +2860,35 @@
     "site": "if d > 87 . 0 {",
     "classification": "numeric",
     "reason": "f32 underflow guard for fast_exp_neg(-d) where exp(-87) < f32::MIN_POSITIVE (fn-385.3)."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh.rs",
+    "site": "if ! age . is_finite ( ) | | age . fract ( ) ! = 0 . 0 | | age < 1 . 0 | | age > f64 : : from ( u32 : : MAX ) {",
+    "classification": "parameter",
+    "reason": "Explicit input validation rejecting invalid horizon age by name in GrowthSession::begin (fn-387)."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh.rs",
+    "site": "if ! age . is_finite ( ) | | age < = 0 . 0 | | age < floor | | age > f64 : : from ( self . horizon ) {",
+    "classification": "parameter",
+    "reason": "Explicit input validation rejecting out-of-range age by name in GrowthSession::grow_to (fn-387)."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh.rs",
+    "site": "if committed = = 0 | | ! at . is_finite ( ) | | at < = f64 : : from ( committed - 1 ) | | at > f64 : : from ( committed ) {",
+    "classification": "parameter",
+    "reason": "Explicit input validation rejecting out-of-year clock by name in GrowthSession::season_at (fn-387)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": "if committed = = 0 | | frac > = 1 . 0 - 1e - 9 {",
+    "classification": "algorithm",
+    "reason": "Dormant full-summer fast path at whole integer years so mature trees are unchanged (fn-387)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
+    "site": "if creep < = 0 . 0 | | arena . segs . is_empty ( ) {",
+    "classification": "algorithm",
+    "reason": "Dormant no-op fast path when annual mechanical creep is zero or arena is empty (fn-387)."
   }
 ]

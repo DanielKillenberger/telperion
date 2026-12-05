@@ -44,6 +44,10 @@ pub struct CarriedCrown {
     pub bearers: Vec<CarriedBearer>,
     pub total_leaf: f64,
     pub scale: f64,
+    /// Fraction of leaves retained at the current within-year clock (`1.0` at full leaf).
+    pub season_leaf_keep: f64,
+    /// Relative blade/needle scale during spring leaf expansion (`1.0` at full leaf).
+    pub season_leaf_scale: f64,
 }
 
 #[cfg(feature = "geometry")]
@@ -260,6 +264,11 @@ pub fn place_carried_sprays(
 
         for (slot, &j) in jitters.iter().take(use_inst).enumerate() {
             let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
+            if crown.season_leaf_keep < 1.0
+                && unit_f64(key_mix(k, 21, 22, 23)) >= crown.season_leaf_keep
+            {
+                continue;
+            }
             let sp_idx = if use_inst < n_sp {
                 ((slot * n_sp + n_sp / 2) / use_inst) % n_sp
             } else {
@@ -337,7 +346,7 @@ pub fn place_carried_sprays(
             let seat = unit_or(add(scale(rad_v, 1.0 - p_eff), scale(up_perp, p_eff)), up_perp);
             let p_raw = to_yup(add(p_seg, scale(seat, sp.radius * (1.0 - round))));
             let p = p_raw * crown.scale;
-            let sc = (base_sc * j) as f32;
+            let sc = (base_sc * j * crown.season_leaf_scale) as f32;
 
             let y_ax = to_yup(dir);
             let x_ref = unit_or(cross(dir, [0.0, 0.0, 1.0]), flank);

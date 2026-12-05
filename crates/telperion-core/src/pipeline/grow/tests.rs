@@ -291,3 +291,58 @@ fn age_zero_budget_refusals_and_spray_anatomy() {
         );
     }
 }
+
+#[cfg(feature = "geometry")]
+#[test]
+fn incremental_growth_session_and_within_year_unfolding() {
+    use crate::mesh::{self, GrowthSession};
+    use crate::presets::Preset;
+
+    // 1. Incremental oak session matches full-age drawn() at integer age and
+    //    unfolds autumn colouring -> bare winter -> spring budburst -> summer.
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.skeleton.seed = 42;
+    oak.age = 15.0;
+    let mut s_oak = GrowthSession::begin(oak.clone()).unwrap();
+    for y in 1..=15 {
+        assert_eq!(s_oak.grow_to(f64::from(y)).unwrap(), y);
+    }
+    let full = mesh::drawn(&oak).unwrap();
+    let sess_full = s_oak.drawn(15.0).unwrap();
+    assert_eq!(
+        sess_full.foliage.instances.len(),
+        full.foliage.instances.len(),
+        "incremental integer-year foliage count matches mesh::drawn"
+    );
+    assert_eq!(
+        sess_full.curve.points.len(),
+        full.curve.points.len(),
+        "incremental integer-year curve points match mesh::drawn"
+    );
+    assert!(s_oak.colouring(14.28).unwrap() > 0.7, "oak colours in autumn");
+    let winter = s_oak.drawn(14.55).unwrap();
+    assert_eq!(winter.foliage.instances.len(), 0, "oak drops leaves in winter");
+    assert!(
+        winter.curve.points.len() < full.curve.points.len(),
+        "winter wood omits newest year flush before spring budburst"
+    );
+    let spring = s_oak.drawn(14.84).unwrap();
+    assert!(
+        spring.foliage.instances.len() > 0 && spring.foliage.instances.len() <= full.foliage.instances.len(),
+        "spring budburst unfurls leaves"
+    );
+    assert_eq!(s_oak.colouring(15.0).unwrap(), 0.0, "summer oak is green");
+
+    // 2. Evergreen Norway spruce retains needles through winter with zero autumn colouring.
+    let mut spruce = Preset::NorwaySpruce.parameters();
+    spruce.skeleton.seed = 42;
+    spruce.age = 12.0;
+    let mut s_spruce = GrowthSession::begin(spruce).unwrap();
+    s_spruce.grow_to(12.0).unwrap();
+    assert_eq!(s_spruce.colouring(11.28).unwrap(), 0.0);
+    let spruce_winter = s_spruce.drawn(11.55).unwrap();
+    assert!(
+        spruce_winter.foliage.instances.len() > 0,
+        "evergreen spruce retains needles through winter"
+    );
+}

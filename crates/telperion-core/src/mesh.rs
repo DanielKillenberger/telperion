@@ -105,6 +105,112 @@ pub fn drawn(family: &Family) -> Result<TreeMesh> {
     assembled(pipeline::build(family, pipeline::Request::drawn())?.outputs)
 }
 
+/// Incremental annual growth session with within-year phenology unfolding
+/// (autumn colouring, deciduous leaf fall, winter dormancy, spring shoot
+/// elongation and leaf expansion) routed through the single pipeline (`fn-387`).
+pub struct GrowthSession {
+    family: Family,
+    horizon: u32,
+    inner: pipeline::grow::GrowthSession,
+}
+
+impl GrowthSession {
+    /// Start a validated incremental session at year 0 up to `family.age`.
+    pub fn begin(family: Family) -> Result<Self> {
+        family.validate()?;
+        let age = family.age;
+        if !age.is_finite() || age.fract() != 0.0 || age < 1.0 || age > f64::from(u32::MAX) {
+            return Err(Error::InvalidValue {
+                field: "age",
+                value: format!("{age}"),
+            });
+        }
+        let traits = family.traits.to_traits();
+        let mc = pipeline::grow::ModelConstants::default();
+        let inner =
+            pipeline::grow::GrowthSession::begin(traits, mc, u64::from(family.skeleton.seed));
+        Ok(Self {
+            family,
+            horizon: age as u32,
+            inner,
+        })
+    }
+
+    /// Whole years simulated so far.
+    pub fn committed(&self) -> u32 {
+        self.inner.committed()
+    }
+
+    /// Maximum whole years this session can grow.
+    pub fn horizon(&self) -> u32 {
+        self.horizon
+    }
+
+    /// The family table this session grows.
+    pub fn family(&self) -> &Family {
+        &self.family
+    }
+
+    /// Advance the session incrementally to `ceil(age)` whole years.
+    pub fn grow_to(&mut self, age: f64) -> Result<u32> {
+        let committed = self.inner.committed();
+        let floor = f64::from(committed.saturating_sub(1));
+        if !age.is_finite() || age <= 0.0 || age < floor || age > f64::from(self.horizon) {
+            return Err(Error::InvalidValue {
+                field: "age",
+                value: format!("{age}"),
+            });
+        }
+        let target = age.ceil() as u32;
+        if target > committed {
+            self.inner.grow_to(target);
+        }
+        Ok(self.inner.committed())
+    }
+
+    fn season_at(&self, at: f64) -> Result<pipeline::grow::SeasonPose> {
+        let committed = self.inner.committed();
+        if committed == 0
+            || !at.is_finite()
+            || at <= f64::from(committed - 1)
+            || at > f64::from(committed)
+        {
+            return Err(Error::InvalidValue {
+                field: "age",
+                value: format!("{at}"),
+            });
+        }
+        Ok(pipeline::grow::SeasonPose::at_age(
+            at,
+            committed,
+            self.inner.traits().leaf_years,
+        ))
+    }
+
+    /// Autumn colouring progress in `[0, 1]` at `at` within the committed year.
+    pub fn colouring(&self, at: f64) -> Result<f64> {
+        Ok(self.season_at(at)?.colouring)
+    }
+
+    /// Build the renderer's `TreeMesh` at continuous age `at` through the single pipeline.
+    pub fn drawn(&self, at: f64) -> Result<TreeMesh> {
+        let season = self.season_at(at)?;
+        let committed = self.inner.committed();
+        let mut family_at = self.family.clone();
+        family_at.age = f64::from(committed);
+        let grow_in = pipeline::GrowInput::of(&family_at)?;
+        let inputs = pipeline::Inputs::of(&family_at, family_at.skeleton.envelope);
+        let grown = self.inner.snapshot();
+        let tree = pipeline::grow::tree_from_grown(
+            &grown,
+            self.inner.traits(),
+            &grow_in,
+            season,
+        )?;
+        assembled(pipeline::outputs(&tree, &inputs, pipeline::Request::drawn())?)
+    }
+}
+
 /// Plaits the wood surface and places the culled foliage on a grown
 /// skeleton, for the crate's own tests.
 #[cfg(test)]
