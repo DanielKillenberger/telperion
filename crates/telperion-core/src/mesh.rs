@@ -202,7 +202,8 @@ impl GrowthSession {
         let mut family_at = self.family.clone();
         family_at.age = f64::from(committed);
         let grow_in = pipeline::GrowInput::of(&family_at)?;
-        let sagged = self.inner.try_sag()?;
+        let leaf_load = season.leaf_keep * season.leaf_scale;
+        let sagged = self.inner.try_sag_at(leaf_load)?;
         let mut tree = pipeline::grow::tree_from_parts(
             self.inner.arena(),
             self.inner.last_light(),

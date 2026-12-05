@@ -2,9 +2,10 @@
 //! and pre-vs-post-sag moment/stress delta measurement.
 
 use super::arena::Arena;
+use super::light::LightField;
 use super::mechanics::stress_of_section;
 use super::rng::{
-    add, cross, mat_mul, mat_vec, norm, rot_axis_angle, scale, sub, unit_or, MAT3_ID, V3,
+    add, cross, dot, mat_mul, mat_vec, norm, rot_axis_angle, scale, sub, unit_or, MAT3_ID, V3,
 };
 use super::traits::{Traits, GRAVITY};
 use crate::math::Transcendental;
@@ -35,24 +36,41 @@ pub struct SaggedPose {
 
 /// Pass 5: integrated cantilever Euler-Bernoulli sag with `sag/turn.rs` analytic settle.
 pub fn sag_tree(arena: &Arena, traits: &Traits) -> SaggedPose {
-    sag_tree_scaled(arena, traits, 1.0).expect("native sag allocation")
+    sag_tree_inner(arena, traits, 1.0, 1.0, false, None).expect("native sag allocation")
 }
 
-/// Fallible Pass 5 sag returning `Error::Memory` instead of aborting on Wasm OOM.
+/// Fallible Pass 5 sag at full summer leaf load (`leaf_load = 1.0`).
 pub fn try_sag_tree(arena: &Arena, traits: &Traits) -> crate::Result<SaggedPose> {
-    sag_tree_scaled(arena, traits, 1.0)
+    sag_tree_inner(arena, traits, 1.0, 1.0, false, None)
 }
 
-/// Bake a small annual mechanical creep fraction (`creep` in `[0, 1]`) of the
-/// current year's gravitational deflection into `arena.segs` so branches visibly
-/// droop under weight during growth while next year's flushes curve back upward
-/// off the sagged tip. Leaves segment `length` and `section` untouched (exact
-/// carbon/volume conservation).
-pub fn apply_annual_creep(arena: &mut Arena, traits: &Traits, creep: f64) -> crate::Result<()> {
+/// Fallible Pass 5 elastic sag at seasonal foliage load (`leaf_load` in `[0, 1]`):
+/// bare deciduous winter (`0.0`) relieves leaf mass so limbs visibly spring upward;
+/// full summer (`1.0`) is bit-identical to `try_sag_tree`.
+pub fn try_sag_tree_at_load(
+    arena: &Arena,
+    traits: &Traits,
+    leaf_load: f64,
+) -> crate::Result<SaggedPose> {
+    sag_tree_inner(arena, traits, 1.0, leaf_load, false, None)
+}
+
+/// Bake annual living wood biomechanics into `arena.segs` at each cycle end:
+/// - green-wood viscoelastic creep (stronger on slender juvenile wood, stiffening as wood thickens),
+/// - 3D asymmetric torsional roll around the branch axis under off-axis side-branch mass,
+/// - shade-driven epinastic branch opening on lateral limbs,
+/// - reaction-wood straightening on leaning main-stem leaders.
+/// Every rotation is rigid and leaves segment `length` and `section` untouched (exact carbon conservation).
+pub fn apply_annual_creep(
+    arena: &mut Arena,
+    light: &LightField,
+    traits: &Traits,
+    creep: f64,
+) -> crate::Result<()> {
     if creep <= 0.0 || arena.segs.is_empty() {
         return Ok(());
     }
-    let pose = sag_tree_scaled(arena, traits, creep)?;
+    let pose = sag_tree_inner(arena, traits, creep, 1.0, true, Some(light))?;
     for (i, s) in arena.segs.iter_mut().enumerate() {
         if !s.alive() {
             continue;
@@ -69,7 +87,14 @@ pub fn apply_annual_creep(arena: &mut Arena, traits: &Traits, creep: f64) -> cra
     Ok(())
 }
 
-fn sag_tree_scaled(arena: &Arena, traits: &Traits, scale_bend: f64) -> crate::Result<SaggedPose> {
+fn sag_tree_inner(
+    arena: &Arena,
+    traits: &Traits,
+    scale_bend: f64,
+    leaf_load: f64,
+    is_creep: bool,
+    light: Option<&LightField>,
+) -> crate::Result<SaggedPose> {
     let segs = &arena.segs;
     let n = segs.len();
     let per_seg = 2 * std::mem::size_of::<f64>()
@@ -95,7 +120,7 @@ fn sag_tree_scaled(arena: &Arena, traits: &Traits, scale_bend: f64) -> crate::Re
         if !s.alive() {
             continue;
         }
-        let w_org = arena.seg_leaf_area(i) * traits.leaf_wet_kg_m2
+        let w_org = arena.seg_leaf_area(i) * traits.leaf_wet_kg_m2 * leaf_load
             + arena.seg_fine_vol(i) * traits.rho_green;
         let w_own = traits.rho_green * s.section * s.length;
         w_local[i] = w_org + w_own;
@@ -155,6 +180,7 @@ fn sag_tree_scaled(arena: &Arena, traits: &Traits, scale_bend: f64) -> crate::Re
 
         let d_unbent = sub(t, b);
         let d_turned = mat_vec(&r_parent, d_unbent);
+        let h_turned = unit_or(d_turned, mat_vec(&r_parent, h_v));
         let q_tip_turned = mat_vec(&r_parent, q_dist_tip[i]);
 
         // Integrated effective cantilever 3D lever: matches FL^2/(2EI), wL^3/(6EI), M0*L/(EI).
@@ -178,6 +204,11 @@ fn sag_tree_scaled(arena: &Arena, traits: &Traits, scale_bend: f64) -> crate::Re
         let min_sec = std::f64::consts::PI * traits.primary_radius_m * traits.primary_radius_m;
         let sec_stiff = s.section.max(min_sec);
         let inertia = (sec_stiff * sec_stiff) / (4.0 * std::f64::consts::PI);
+        // Smooth juvenile green-wood compliance: slender shoots flex/creep much
+        // more than thick lignified limbs and trunks (`0.5` at r = 1.8 cm).
+        let r_m = (sec_stiff / std::f64::consts::PI).sqrt();
+        let r_norm = r_m / 0.018;
+        let greenness = 1.0 / (1.0 + r_norm * r_norm);
 
         let mut d_rot = MAT3_ID;
         if r_eff > 1e-12 && inertia > 1e-18 && s.length > 0.0 {
@@ -191,10 +222,73 @@ fn sag_tree_scaled(arena: &Arena, traits: &Traits, scale_bend: f64) -> crate::Re
             let k = (GRAVITY * eff_reach * s.length) / (e_pa * inertia);
             let k_bend = (GRAVITY * horiz.min(cap_horiz) * s.length) / (e_pa * inertia);
             let fall1 = settle_fall(fall0, k);
-            let delta = (fall0 - fall1).min(k_bend).max(0.0) * scale_bend;
+            let delta_el = (fall0 - fall1).min(k_bend).max(0.0);
+            let delta = if is_creep {
+                // Viscoelastic green-wood creep: lateral limbs (`order > 0`) creep
+                // strongly while juvenile and stiffen as heartwood thickens; main
+                // stems (`order == 0`) resist slump with tension/compression wood.
+                let creep_mult = if s.order > 0 { 5.0 } else { 0.5 };
+                let raw_c = delta_el * scale_bend * (1.0 + creep_mult * greenness);
+                raw_c / (1.0 + raw_c / 0.06)
+            } else {
+                // Elastic display bend with subtle seasonal leaf-load flex.
+                let flex_mult = if s.order > 0 { 3.5 } else { 1.0 };
+                let flex_gain = 1.0 + flex_mult * greenness * leaf_load;
+                let raw_d = delta_el * scale_bend * flex_gain;
+                raw_d / (1.0 + raw_d / 0.30)
+            };
             if delta > 1e-12 && horiz > 1e-12 {
                 let axis = unit_or(cross(q_eff, [0.0, 0.0, -1.0]), [1.0, 0.0, 0.0]);
                 d_rot = rot_axis_angle(axis, delta);
+            }
+
+            // 3D asymmetric torsional roll around the branch axis under off-axis
+            // distal side-branch weight (green orthotropic shear G ~ E / 14).
+            if is_creep && s.order > 0 {
+                let tau_g = cross(q_eff, [0.0, 0.0, -GRAVITY]);
+                let tau_ax = dot(tau_g, h_turned);
+                let raw_tw =
+                    (7.0 * tau_ax * s.length / (e_pa * inertia)) * scale_bend * (1.0 + 6.0 * greenness);
+                let delta_tw = raw_tw / (1.0 + raw_tw.abs() / 0.07);
+                if delta_tw.abs() > 1e-12 {
+                    d_rot = mat_mul(&rot_axis_angle(h_turned, delta_tw), &d_rot);
+                }
+            }
+        }
+
+        // Living woody growth responses during annual creep:
+        // - Main stem (`order == 0`): reaction-wood straightening back toward +Z.
+        // - Lateral limbs (`order > 0`): gentle shade-driven epinastic opening.
+        if is_creep && s.length > 0.0 {
+            if s.order == 0 {
+                let h_xy = h_turned[0].hypot_fixed(h_turned[1]);
+                if h_xy > 1e-5 {
+                    let lean = h_xy.atan2_fixed(h_turned[2]);
+                    let raw_up = lean * 0.16 * greenness;
+                    let delta_up = raw_up / (1.0 + raw_up / 0.06);
+                    if delta_up > 1e-12 {
+                        let up_ax = unit_or(cross(h_turned, [0.0, 0.0, 1.0]), [1.0, 0.0, 0.0]);
+                        d_rot = mat_mul(&rot_axis_angle(up_ax, delta_up), &d_rot);
+                    }
+                }
+            } else if let Some(lf) = light {
+                let mid_p = add(base_pos, scale(d_turned, 0.5));
+                let l_here = lf.sample(mid_p);
+                let shade = if l_here < 0.75 {
+                    (0.75 - l_here) / 0.75
+                } else {
+                    0.0
+                };
+                let open_env = if h_turned[2] > -0.25 {
+                    (h_turned[2] + 0.25) / 1.25
+                } else {
+                    0.0
+                };
+                let delta_open = 0.014 * shade * open_env * greenness;
+                if delta_open > 1e-12 {
+                    let open_ax = unit_or(cross(h_turned, [0.0, 0.0, -1.0]), [1.0, 0.0, 0.0]);
+                    d_rot = mat_mul(&rot_axis_angle(open_ax, delta_open), &d_rot);
+                }
             }
         }
 

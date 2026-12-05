@@ -1,0 +1,24 @@
+{
+  "branch_name": "fn-388-living-wood-biomechanics-smooth-grow-in",
+  "created_at": "2026-12-05T20:16:54.563155Z",
+  "depends_on_epics": [],
+  "id": "fn-388-living-wood-biomechanics-smooth-grow-in",
+  "next_task": 1,
+  "plan_review_status": "unknown",
+  "plan_reviewed_at": null,
+  "spec_path": ".flow/specs/fn-388-living-wood-biomechanics-smooth-grow-in.md",
+  "status": "open",
+  "title": "Living wood biomechanics, smooth grow-in, and consumer wind contract",
+  "tracker": {
+    "baseHashFlow": null,
+    "baseHashTracker": null,
+    "depRelations": [],
+    "id": null,
+    "identifier": null,
+    "lastSyncedAt": null,
+    "mergeBaseFlow": null,
+    "mergeBaseTracker": null,
+    "url": null
+  },
+  "updated_at": "2026-12-05T20:16:54.570795Z"
+}

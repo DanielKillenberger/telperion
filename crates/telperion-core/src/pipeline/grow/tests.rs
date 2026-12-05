@@ -673,4 +673,64 @@ fn incremental_growth_session_and_within_year_unfolding() {
         s_retry.drawn(8.0).unwrap().foliage.instances.len() > 0,
         "drawn() succeeds after same-age horizon retry completes pending creep"
     );
+
+    // 9. Living wood biomechanics: existing lateral branches visibly bend and roll
+    //    over successive years, and bare winter lifts deciduous limbs slightly above
+    //    their summer leaf-loaded pose (exact carbon conservation maintained).
+    {
+        use super::engine::GrowthSession as CoreSession;
+        use super::traits::ModelConstants;
+
+        let traits = oak.traits.to_traits();
+        let mut core = CoreSession::begin(traits, ModelConstants::default(), 42);
+        core.try_grow_to(8).unwrap();
+        let snap8: Vec<(u64, [f32; 3], [f32; 3])> = core
+            .arena()
+            .segs
+            .iter()
+            .filter(|s| s.alive() && s.order > 0)
+            .map(|s| (s.key, s.heading, s.side))
+            .collect();
+        core.try_grow_to(16).unwrap();
+        let mut max_head_delta = 0.0_f64;
+        let mut max_side_delta = 0.0_f64;
+        for &(key, h8, sd8) in &snap8 {
+            if let Some(s16) = core.arena().segs.iter().find(|s| s.alive() && s.key == key) {
+                let dh = ((f64::from(s16.heading[0] - h8[0])).powi(2)
+                    + (f64::from(s16.heading[1] - h8[1])).powi(2)
+                    + (f64::from(s16.heading[2] - h8[2])).powi(2))
+                .sqrt();
+                let ds = ((f64::from(s16.side[0] - sd8[0])).powi(2)
+                    + (f64::from(s16.side[1] - sd8[1])).powi(2)
+                    + (f64::from(s16.side[2] - sd8[2])).powi(2))
+                .sqrt();
+                if dh > max_head_delta {
+                    max_head_delta = dh;
+                }
+                if ds > max_side_delta {
+                    max_side_delta = ds;
+                }
+            }
+        }
+        assert!(
+            max_head_delta > 0.02 && max_side_delta > 0.01,
+            "existing oak limbs must visibly bend ({max_head_delta:.4} rad) and roll ({max_side_delta:.4} rad) from yr 8->16"
+        );
+        // Bare winter (leaf_load = 0.0) lifts elastic tips above summer (leaf_load = 1.0).
+        let pose_winter = core.try_sag_at(0.0).unwrap();
+        let pose_summer = core.try_sag_at(1.0).unwrap();
+        let mut max_lift_m = 0.0_f64;
+        for (i, s) in core.arena().segs.iter().enumerate() {
+            if s.alive() && s.order > 0 {
+                let lift = pose_winter.tips[i][2] - pose_summer.tips[i][2];
+                if lift > max_lift_m {
+                    max_lift_m = lift;
+                }
+            }
+        }
+        assert!(
+            max_lift_m > 0.005,
+            "bare winter must visibly relax limbs upward relative to summer leaf load (max lift {max_lift_m:.4} m)"
+        );
+    }
 }

@@ -9,7 +9,7 @@ use super::light::{LightField, LightScratch};
 use super::mechanics::{solve_sections, AnnualSnapshot};
 use super::pass2::{collect_light_deposits, run_pass2a_summer, run_pass2b_turnover};
 use super::rng::{key_mix, V3};
-use super::sag::{apply_annual_creep, sag_tree, try_sag_tree, SaggedPose};
+use super::sag::{apply_annual_creep, sag_tree, try_sag_tree, try_sag_tree_at_load, SaggedPose};
 use super::sinks::build_sink_candidates;
 use super::solver::{apply_commit, solve_and_select_proposal};
 use super::traits::{ModelConstants, Traits};
@@ -145,8 +145,19 @@ impl GrowthSession {
         &self.last_light
     }
 
-    /// Compute the sagged pose fallibly (returns `Error::Memory` on OOM instead of aborting).
+    /// Compute the sagged pose fallibly at seasonal foliage load (`leaf_load` in `[0, 1]`).
     /// Refuses to expose an incompletely committed year whose annual creep is still pending.
+    pub fn try_sag_at(&self, leaf_load: f64) -> crate::Result<SaggedPose> {
+        if self.pending_creep {
+            return Err(crate::Error::Memory {
+                store: "sag pose",
+                needed: (self.arena.segs.len() as u64).saturating_mul(160),
+            });
+        }
+        try_sag_tree_at_load(&self.arena, &self.traits, leaf_load)
+    }
+
+    /// Compute the sagged pose fallibly at full summer foliage load (`1.0`).
     pub fn try_sag(&self) -> crate::Result<SaggedPose> {
         if self.pending_creep {
             return Err(crate::Error::Memory {
@@ -162,7 +173,12 @@ impl GrowthSession {
     /// during annual creep, retries resume and complete that creep before advancing.
     pub fn try_grow_to(&mut self, target_age: u32) -> crate::Result<()> {
         if self.pending_creep {
-            apply_annual_creep(&mut self.arena, &self.traits, ANNUAL_CREEP_FRAC)?;
+            apply_annual_creep(
+                &mut self.arena,
+                &self.last_light,
+                &self.traits,
+                ANNUAL_CREEP_FRAC,
+            )?;
             self.pending_creep = false;
         }
         for _ in self.age..target_age {
@@ -373,10 +389,11 @@ impl GrowthSession {
         self.c_res = c_res_next;
         self.last_light = light;
 
-        // Bake annual woody creep into live segment geometry (lengths/sections
-        // invariant so carbon stocks are preserved to machine precision).
+        // Bake annual living wood biomechanics (creep, torsion, shade opening,
+        // reaction-wood straightening) into live segment geometry — lengths and
+        // sections stay invariant so carbon stocks conserve to machine precision.
         self.pending_creep = true;
-        apply_annual_creep(&mut self.arena, traits, ANNUAL_CREEP_FRAC)?;
+        apply_annual_creep(&mut self.arena, &self.last_light, traits, ANNUAL_CREEP_FRAC)?;
         self.pending_creep = false;
         Ok(())
     }
