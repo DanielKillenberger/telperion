@@ -202,7 +202,7 @@ fn wind_shows_measurable_heavy_sway_across_species_and_gust_envelope() {
             "{preset:?}: trunk must visibly breathe between lulls and gusts (min={min_trunk_dx:.3}, max={max_trunk_dx:.3})"
         );
         assert!(
-            max_limb_rad > 0.03 && max_limb_rad < 0.6,
+            max_limb_rad > 0.08 && max_limb_rad < 0.85,
             "{preset:?}: limbs should flex visibly without folding (max_rad={max_limb_rad:.3})"
         );
     }

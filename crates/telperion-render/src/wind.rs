@@ -243,28 +243,30 @@ fn turbulent_wind(
         + 0.45 * (3.37 * xi - 1.7 * eta + 0.7).sin();
 
     // Wind speed along prevailing direction: strictly >= 0 (never reverses upwind).
-    let g = 0.35 + 0.95 * gust;
-    let base_speed = strength * 0.48;
-    let gust_surge = strength * g * (1.10 * macro_front + 0.52 * mid_front + 0.16 * eddy);
+    // Mild sub-quadratic exponent (1.6) keeps 20-50% breeze visibly alive while
+    // 70-100% gale still delivers dramatic heavy surges and quiet lulls.
+    let g = 0.45 + 0.95 * gust;
+    let base_speed = strength * 0.52;
+    let gust_surge = strength * g * (1.25 * macro_front + 0.58 * mid_front + 0.18 * eddy);
     let v_along = (base_speed + gust_surge).max(0.0);
 
     // Crosswind vortex shedding and buffeting (zero-mean lateral eddies).
     let cross_eddy = 0.58 * (1.03 * xi + 1.7 * eta + 2.4).sin()
         + 0.42 * (1.97 * xi - 2.1 * eta + 0.5 + h_phase).sin();
-    let v_perp = strength * (0.22 + 0.42 * gust) * (0.45 + 0.85 * macro_front) * cross_eddy;
+    let v_perp = strength * (0.28 + 0.48 * gust) * (0.45 + 0.85 * macro_front) * cross_eddy;
 
-    // Quadratic aerodynamic drag: F ∝ |V| * V, giving sharp heavy gust impulses
-    // and quiet lulls where timber settles back under its own elasticity.
+    // Aerodynamic drag F ∝ |V|^0.65 * V (~V^1.65): strong gusts slam heavily into
+    // trunk and boughs, then drop cleanly in lulls so timber swings back with weight.
     let v_mag = (v_along * v_along + v_perp * v_perp).sqrt();
-    let drag_scale = 2.6;
-    let drag_along = drag_scale * v_mag * v_along;
-    let drag_perp = drag_scale * v_mag * v_perp;
+    let drag_scale = 3.8 * v_mag.powf(0.65);
+    let drag_along = drag_scale * v_along;
+    let drag_perp = drag_scale * v_perp;
 
     // Vertical aerodynamic down-push + turbulent buffeting so boughs aligned
     // directly with or against the wind visibly dip and bob in 3D.
     let vert_eddy = 0.6 * (1.47 * xi - 1.5 * eta + 1.7).sin()
         + 0.4 * (2.61 * xi + 2.1 * eta).sin();
-    let f_y = -0.26 * drag_along + 0.28 * drag_scale * strength * g * vert_eddy * v_mag;
+    let f_y = -0.32 * drag_along + 0.34 * drag_scale * strength * g * vert_eddy;
 
     let force = V3(
         dx * drag_along + px * drag_perp,
@@ -413,35 +415,37 @@ impl WindSolver {
             let (omega0, zeta, compliance, max_rad, depth_weight) = match d {
                 0 => {
                     let h = l.max(motion.height.max(1.0));
-                    let w = (0.95 * stiffness_scale * (r / 0.20) / (h / 14.0).powf(1.35))
-                        .clamp(0.55, 1.50);
+                    let w = (0.82 * stiffness_scale * (r / 0.20).powf(0.85)
+                        / (h / 14.0).powf(1.25))
+                    .clamp(0.55, 1.35);
                     let sl = (h / (20.0 * r)).clamp(1.0, 8.0);
-                    let c = (0.055 * sl.powf(1.25) / stiffness_scale).clamp(0.04, 0.20);
-                    (w, 0.22, c, 0.24, 0.25)
+                    let c = (0.24 * sl.powf(1.05) / stiffness_scale).clamp(0.18, 0.62);
+                    let cap = (0.30 + 0.045 * sl).clamp(0.34, 0.56);
+                    (w, 0.20, c, cap, 0.25)
                 }
                 1 => {
-                    let w = (1.65 * stiffness_scale * (r / 0.08).powf(0.75) / (l / 4.0).powf(1.25))
-                        .clamp(1.05, 2.90)
+                    let w = (1.55 * stiffness_scale * (r / 0.08).powf(0.75) / (l / 4.0).powf(1.25))
+                        .clamp(1.00, 2.75)
                         * j_freq;
                     let sl = (l / (22.0 * r)).clamp(0.8, 8.0);
-                    let c = (0.16 * sl.powf(1.15) / stiffness_scale).clamp(0.10, 0.40) * j_comp;
-                    (w, 0.25, c, 0.40, 0.65)
+                    let c = (0.28 * sl.powf(1.05) / stiffness_scale).clamp(0.20, 0.64) * j_comp;
+                    (w, 0.23, c, 0.52, 0.65)
                 }
                 2 => {
-                    let w = (2.50 * stiffness_scale * (r / 0.035).powf(0.70) / (l / 1.8).powf(1.20))
-                        .clamp(1.85, 4.30)
+                    let w = (2.35 * stiffness_scale * (r / 0.035).powf(0.70) / (l / 1.8).powf(1.20))
+                        .clamp(1.75, 4.10)
                         * j_freq;
                     let sl = (l / (22.0 * r)).clamp(0.8, 8.0);
-                    let c = (0.24 * sl.powf(1.15) / stiffness_scale).clamp(0.14, 0.50) * j_comp;
-                    (w, 0.29, c, 0.48, 0.90)
+                    let c = (0.36 * sl.powf(1.05) / stiffness_scale).clamp(0.26, 0.74) * j_comp;
+                    (w, 0.27, c, 0.62, 0.90)
                 }
                 _ => {
-                    let w = (3.60 * stiffness_scale * (r / 0.015).powf(0.60) / (l / 0.8).powf(1.10))
-                        .clamp(2.90, 5.80)
+                    let w = (3.40 * stiffness_scale * (r / 0.015).powf(0.60) / (l / 0.8).powf(1.10))
+                        .clamp(2.80, 5.60)
                         * j_freq;
                     let sl = (l / (20.0 * r)).clamp(0.8, 8.0);
-                    let c = (0.30 * sl.powf(1.10) / stiffness_scale).clamp(0.18, 0.58) * j_comp;
-                    (w, 0.34, c, 0.55, 1.0)
+                    let c = (0.44 * sl.powf(1.00) / stiffness_scale).clamp(0.32, 0.85) * j_comp;
+                    (w, 0.32, c, 0.70, 1.0)
                 }
             };
 

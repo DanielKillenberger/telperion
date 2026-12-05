@@ -60,7 +60,10 @@ fn eval_limb(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
 
 // Rigid petiole-hinged leaf flutter: pure pitch (blade cross-axis) and roll
 // (midrib twist) around the petiole origin (0, 0, 0). Preserves exact blade
-// geometry while rotating normals for living sunlit canopy shimmer.
+// geometry while rotating normals for natural canopy shimmer.
+// Frequencies stay strictly constant in `t` (never multiplied by time-varying
+// gust_env, which would cause phase-chirp strobe flicker) and neighboring
+// leaves move semi-coherently as a leafy cluster rather than per-leaf static.
 fn leaf_hinge_quat(
     seat: vec3<f32>,
     id: u32,
@@ -71,15 +74,18 @@ fn leaf_hinge_quat(
     if (local_gust <= 1e-4 || flutter_amp <= 1e-5) {
         return vec4<f32>(0.0, 0.0, 0.0, 1.0);
     }
-    let leaf_soft = clamp(flutter_amp / 0.036, 0.0, 1.5);
-    let gust_env = clamp(local_gust, 0.0, 1.8);
-    let h = f32(id & 4095u) * 0.00963829;
-    let spatial = dot(seat, vec3<f32>(1.3, 0.9, 1.7));
-    let f1 = t * (4.6 + 3.8 * gust_env) + h + spatial;
-    let f2 = t * (7.9 + 5.2 * gust_env) + h * 1.73 - spatial * 1.3;
-    let pitch = (0.58 * sin(f1) + 0.42 * sin(f2)) * (0.28 * gust_env * leaf_soft);
-    let roll = (0.62 * cos(f1 * 0.87 + 0.9) + 0.38 * sin(f2 * 1.19 + 2.1))
-        * (0.22 * gust_env * leaf_soft);
-    let lean = 0.14 * gust_env * gust_env * leaf_soft;
+    let leaf_soft = clamp(flutter_amp / 0.036, 0.0, 1.4);
+    let gust_env = clamp(local_gust, 0.0, 1.4);
+    // Smooth saturation so high wind streams leaves back instead of strobing.
+    let flutter = gust_env / (1.0 + 0.55 * gust_env);
+    let micro_phase = (f32(id & 63u) / 64.0) * 1.4;
+    let spatial = dot(seat, vec3<f32>(0.55, 0.35, 0.65));
+    let f1 = t * 2.9 + spatial + micro_phase;
+    let f2 = t * 4.8 - spatial * 0.8 + micro_phase * 1.618;
+    let pitch = (0.65 * sin(f1) + 0.35 * sin(f2)) * (0.17 * flutter * leaf_soft);
+    let roll = (0.65 * cos(f1 * 0.83 + 0.8) + 0.35 * sin(f2 * 1.13 + 1.9))
+        * (0.13 * flutter * leaf_soft);
+    // Sustained downwind leaf lay-back under high wind pressure.
+    let lean = 0.20 * flutter * leaf_soft;
     return quat_from_rotvec(vec3<f32>(pitch + lean, roll, 0.0));
 }
