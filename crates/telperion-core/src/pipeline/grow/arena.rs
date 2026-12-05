@@ -68,7 +68,11 @@ impl Segment {
     pub fn midpoint_v3(&self) -> V3 {
         let b = self.base_v3();
         let t = self.tip_v3();
-        [0.5 * (b[0] + t[0]), 0.5 * (b[1] + t[1]), 0.5 * (b[2] + t[2])]
+        [
+            0.5 * (b[0] + t[0]),
+            0.5 * (b[1] + t[1]),
+            0.5 * (b[2] + t[2]),
+        ]
     }
 }
 

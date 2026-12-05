@@ -68,12 +68,7 @@ impl MotionRig {
     /// Derive physical wind response directly from wood stiffness (`moe_gpa`),
     /// foliage `section_roundness` (`0` broadleaf -> `1` conifer needle), and
     /// realized tree dimensions.
-    pub fn compute(
-        moe_gpa: f64,
-        section_roundness: f64,
-        bounds: Bounds,
-        base_radius: f64,
-    ) -> Self {
+    pub fn compute(moe_gpa: f64, section_roundness: f64, bounds: Bounds, base_radius: f64) -> Self {
         let height = if bounds.max.y > 0.5 {
             bounds.max.y
         } else {
@@ -188,13 +183,9 @@ pub fn hierarchy_from_curve(
         let raw_c = 0.035 * len * (len / (20.0 * r)).sqrt() / e.sqrt();
         let cap_c = 0.25 * (len + 0.2);
         let compliance = (raw_c / (1.0 + raw_c / cap_c)) as f32;
-        let frequency = bound(
-            1.2 * e.sqrt() * (r / 0.03).sqrt() / (len + 0.35),
-            0.6,
-            6.5,
-        ) as f32;
-        let phase = ((p0.x * 1.37 + p0.z * 2.11 + p0.y * 0.73)
-            .rem_euclid(std::f64::consts::TAU)) as f32;
+        let frequency = bound(1.2 * e.sqrt() * (r / 0.03).sqrt() / (len + 0.35), 0.6, 6.5) as f32;
+        let phase =
+            ((p0.x * 1.37 + p0.z * 2.11 + p0.y * 0.73).rem_euclid(std::f64::consts::TAU)) as f32;
         limbs.push(MotionLimb {
             run: ri as u32,
             parent,
@@ -213,8 +204,7 @@ pub fn hierarchy_from_curve(
                 .try_reserve_exact(owners.len())
                 .map_err(|_| crate::Error::Memory {
                     store: "motion foliage map",
-                    needed: (owners.len() as u64)
-                        .saturating_mul(std::mem::size_of::<u32>() as u64),
+                    needed: (owners.len() as u64).saturating_mul(std::mem::size_of::<u32>() as u64),
                 })?;
             for &node_idx in owners {
                 mapped.push(node_to_run.get(node_idx as usize).copied().unwrap_or(0));
@@ -241,7 +231,10 @@ mod tests {
         let mut oak = Preset::OregonWhiteOak.parameters();
         oak.age = 15.0;
         let base = pipeline::build(&oak, Request::drawn()).unwrap().outputs;
-        assert!(base.motion.is_none(), "motion hierarchy must be opt-in (zero cost when false)");
+        assert!(
+            base.motion.is_none(),
+            "motion hierarchy must be opt-in (zero cost when false)"
+        );
         assert!(base.motion_rig.trunk_compliance > 0.0 && base.motion_rig.trunk_freq > 0.0);
         assert!(base.motion_rig.branch_compliance > 0.0 && base.motion_rig.flutter_amp > 0.0);
 
@@ -254,7 +247,9 @@ mod tests {
         )
         .unwrap()
         .outputs;
-        let hier = with_rig.motion.expect("Request::motion = true populates MotionHierarchy");
+        let hier = with_rig
+            .motion
+            .expect("Request::motion = true populates MotionHierarchy");
         let curve = with_rig.curve.expect("drawn request includes curve");
         let leaves = with_rig.leaves.expect("drawn request includes leaves");
         assert_eq!(hier.limbs.len(), curve.runs.len());
@@ -264,11 +259,20 @@ mod tests {
             "every foliage instance maps to a MotionLimb"
         );
         assert!(
-            hier.foliage_limbs.iter().all(|&i| (i as usize) < hier.limbs.len()),
+            hier.foliage_limbs
+                .iter()
+                .all(|&i| (i as usize) < hier.limbs.len()),
             "every foliage limb index is in range"
         );
-        assert_eq!(hier.limbs[0].parent, u32::MAX, "trunk root has no parent limb");
-        assert!(hier.limbs.iter().all(|l| l.compliance.is_finite() && l.frequency > 0.0));
+        assert_eq!(
+            hier.limbs[0].parent,
+            u32::MAX,
+            "trunk root has no parent limb"
+        );
+        assert!(hier
+            .limbs
+            .iter()
+            .all(|l| l.compliance.is_finite() && l.frequency > 0.0));
         // Topological parent links must form a valid acyclic forest anchored to parent runs.
         for limb in &hier.limbs {
             let mut cur = limb.parent;
@@ -286,7 +290,8 @@ mod tests {
                     f64::from(limb.pivot[1]),
                     f64::from(limb.pivot[2]),
                 );
-                let min_d = curve.run_points(prun)
+                let min_d = curve
+                    .run_points(prun)
                     .iter()
                     .map(|pt| pt.centre.distance(pivot))
                     .fold(f64::INFINITY, f64::min);
@@ -313,31 +318,54 @@ mod tests {
             .motion
             .expect("Request { motion: true, ..Default::default() } must populate MotionHierarchy");
         assert_eq!(solo.limbs.len(), hier.limbs.len());
-        assert!(solo.foliage_limbs.is_empty(), "no leaves requested -> empty foliage_limbs");
+        assert!(
+            solo.foliage_limbs.is_empty(),
+            "no leaves requested -> empty foliage_limbs"
+        );
 
         // Stiffer wood (higher MOE) lowers compliance and raises natural frequency.
-        let soft = MotionRig::compute(5.0, 0.0, crate::surface::Bounds {
-            min: crate::math::Vec3::new(-4.0, 0.0, -4.0),
-            max: crate::math::Vec3::new(4.0, 14.0, 4.0),
-        }, 0.20);
-        let stiff = MotionRig::compute(14.0, 0.0, crate::surface::Bounds {
-            min: crate::math::Vec3::new(-4.0, 0.0, -4.0),
-            max: crate::math::Vec3::new(4.0, 14.0, 4.0),
-        }, 0.20);
+        let soft = MotionRig::compute(
+            5.0,
+            0.0,
+            crate::surface::Bounds {
+                min: crate::math::Vec3::new(-4.0, 0.0, -4.0),
+                max: crate::math::Vec3::new(4.0, 14.0, 4.0),
+            },
+            0.20,
+        );
+        let stiff = MotionRig::compute(
+            14.0,
+            0.0,
+            crate::surface::Bounds {
+                min: crate::math::Vec3::new(-4.0, 0.0, -4.0),
+                max: crate::math::Vec3::new(4.0, 14.0, 4.0),
+            },
+            0.20,
+        );
         assert!(stiff.trunk_compliance < soft.trunk_compliance);
         assert!(stiff.trunk_freq > soft.trunk_freq);
         assert!(stiff.branch_compliance < soft.branch_compliance);
         assert!(stiff.branch_freq > soft.branch_freq);
 
         // Conifer needles flutter less than broadleaf blades.
-        let needle = MotionRig::compute(10.0, 1.0, crate::surface::Bounds {
-            min: crate::math::Vec3::new(-4.0, 0.0, -4.0),
-            max: crate::math::Vec3::new(4.0, 14.0, 4.0),
-        }, 0.20);
-        let blade = MotionRig::compute(10.0, 0.0, crate::surface::Bounds {
-            min: crate::math::Vec3::new(-4.0, 0.0, -4.0),
-            max: crate::math::Vec3::new(4.0, 14.0, 4.0),
-        }, 0.20);
+        let needle = MotionRig::compute(
+            10.0,
+            1.0,
+            crate::surface::Bounds {
+                min: crate::math::Vec3::new(-4.0, 0.0, -4.0),
+                max: crate::math::Vec3::new(4.0, 14.0, 4.0),
+            },
+            0.20,
+        );
+        let blade = MotionRig::compute(
+            10.0,
+            0.0,
+            crate::surface::Bounds {
+                min: crate::math::Vec3::new(-4.0, 0.0, -4.0),
+                max: crate::math::Vec3::new(4.0, 14.0, 4.0),
+            },
+            0.20,
+        );
         assert!(needle.flutter_amp < blade.flutter_amp);
     }
 }

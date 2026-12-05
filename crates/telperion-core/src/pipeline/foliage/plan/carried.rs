@@ -29,7 +29,10 @@ fn plan_spray_metrics(element: ElementParams) -> (f64, f64) {
         ((0.10 * target_area).max(0.0007), 0.22 + element.length)
     } else {
         let k = ratio.round().clamp(1.0, 5.0);
-        ((k * base_est * 0.75).clamp(0.002, 0.005), 0.032 * k + element.length * 1.15)
+        (
+            (k * base_est * 0.75).clamp(0.002, 0.005),
+            0.032 * k + element.length * 1.15,
+        )
     }
 }
 
@@ -107,8 +110,7 @@ pub fn plan_carried(
         }
     }
 
-    let blade = (spray_reach * sc)
-        .max(element.length * p.size * (1.0 + p.size_variation));
+    let blade = (spray_reach * sc).max(element.length * p.size * (1.0 + p.size_variation));
     Ok(Some(Plan {
         descriptors,
         total,

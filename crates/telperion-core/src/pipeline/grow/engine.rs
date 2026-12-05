@@ -363,11 +363,17 @@ impl GrowthSession {
                     mc,
                 );
                 let d_b = outcome.sections.d_b_wood * (1.0 + traits.coarse_root_ratio)
-                    + (c_fol_rep + outcome.proposal.c_fol_fine_new)
-                        / (1.0 + traits.growth_resp);
+                    + (c_fol_rep + outcome.proposal.c_fol_fine_new) / (1.0 + traits.growth_resp);
                 let r_g = d_b * traits.growth_resp;
                 let spent = c_base_full + outcome.cost_growth;
-                apply_commit(&mut self.arena, per_seg_cohorts, outcome, r_ls, year_u16, traits);
+                apply_commit(
+                    &mut self.arena,
+                    per_seg_cohorts,
+                    outcome,
+                    r_ls,
+                    year_u16,
+                    traits,
+                );
                 let c_left = (c_pool - spent).max(0.0);
                 let (rn, ex) = finalize_reserve_and_exude(c_left, &self.arena, traits);
                 (d_b, r_g, ex, rn)

@@ -143,7 +143,11 @@ impl CurveDraw {
         wind: &wgpu::BindGroup,
         from_camera: bool,
     ) {
-        let target = if from_camera { &curve.camera } else { &curve.sun };
+        let target = if from_camera {
+            &curve.camera
+        } else {
+            &curve.sun
+        };
         let Some(t) = target else { return };
         pass.set_pipeline(&self.shadow);
         pass.set_bind_group(1, &self.empty, &[]);

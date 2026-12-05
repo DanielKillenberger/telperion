@@ -8,9 +8,8 @@
 mod carried;
 mod fronds;
 mod stations;
-#[cfg(feature = "geometry")]
-pub use carried::plan_carried;
 use super::{canopy, clumping, cluster, organs, CanopyParams, Element, TwigPlacement};
+use crate::support::{organ, organs as draw_organs};
 use crate::{
     envelope::Envelope,
     math::Vec3,
@@ -18,11 +17,12 @@ use crate::{
     tree::{NodeKind, Tree},
     Error, Result,
 };
+#[cfg(feature = "geometry")]
+pub use carried::plan_carried;
 use stations::addressable;
 #[cfg(feature = "geometry")]
 pub(crate) use stations::spacing;
 pub(crate) use stations::{station_at, station_count};
-use crate::support::{organ, organs as draw_organs};
 
 /// Capability check only; `runs` still validates every parameter. Limb
 /// clumping and a canopy without a twig layer have no plan, so such a

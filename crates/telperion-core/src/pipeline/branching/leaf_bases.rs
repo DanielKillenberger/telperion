@@ -25,13 +25,13 @@
 //! on the bark, carried outward as a wedge, so neighbours meet edge to edge
 //! and the trunk reads as the diamond lattice of flat-faced boots.
 use super::lattice;
+use crate::support::{organ, organs};
 use crate::{
     math::{Transcendental, Vec3},
     pipeline::foliage::{self, CanopyParams},
     tree::{Node, NodeKind, Section, SectionRing, Tree},
     Error, Result,
 };
-use crate::support::{organ, organs};
 
 /// The most retained bases one stem may keep: a rail wide enough for any
 /// trunk a table has asked to clothe.

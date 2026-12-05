@@ -136,10 +136,7 @@ impl CurveGpu {
             .map(|(core, c)| {
                 let mut words = [0u32; GPU_CLUSTER_WORDS];
                 words[..CLUSTER_WORDS].copy_from_slice(&core);
-                words[CLUSTER_WORDS] = run_to_limb
-                    .get(c.run as usize)
-                    .copied()
-                    .unwrap_or(0);
+                words[CLUSTER_WORDS] = run_to_limb.get(c.run as usize).copied().unwrap_or(0);
                 words
             })
             .collect();
@@ -201,7 +198,10 @@ impl CurveGpu {
     /// True when `shared` already holds the surfaced camera wood for the current
     /// view AND the entire tree's `bounds` stand inside the camera frustum (so no
     /// shadow-casting branch was frustum-culled out of the camera mesh).
-    pub(crate) fn camera_holds_whole(&self, bounds: Option<telperion_core::surface::Bounds>) -> bool {
+    pub(crate) fn camera_holds_whole(
+        &self,
+        bounds: Option<telperion_core::surface::Bounds>,
+    ) -> bool {
         let (Some(_), Some(views), Some(prev)) = (&self.camera, &self.views, &self.surfaced_camera)
         else {
             return false;

@@ -226,13 +226,7 @@ fn deterministic_jitter(p: V3) -> (f32, f32) {
 
 /// Evaluate asymmetric turbulent wind force vector `(fx, fy, fz)` and scalar
 /// instantaneous local gust intensity at world position `pos` and elapsed `t`.
-fn turbulent_wind(
-    pos: V3,
-    t: f32,
-    strength: f32,
-    dir: (f32, f32),
-    gust: f32,
-) -> (V3, f32) {
+fn turbulent_wind(pos: V3, t: f32, strength: f32, dir: (f32, f32), gust: f32) -> (V3, f32) {
     let (dx, dz) = dir;
     let (px, pz) = (-dz, dx);
     // Gust fronts travel across the crown at physical wind convection speed (m/s).
@@ -249,8 +243,8 @@ fn turbulent_wind(
     let mid_raw = 0.5 + 0.5 * (1.23 * xi + 1.3 * eta + 0.5 * (0.53 * xi - 0.8 * eta).sin()).sin();
     let mid_front = mid_raw * mid_raw.sqrt();
     // Fine canopy-scale eddy turbulence.
-    let eddy = 0.55 * (2.13 * xi + 2.1 * eta + h_phase).sin()
-        + 0.45 * (3.37 * xi - 1.7 * eta + 0.7).sin();
+    let eddy =
+        0.55 * (2.13 * xi + 2.1 * eta + h_phase).sin() + 0.45 * (3.37 * xi - 1.7 * eta + 0.7).sin();
 
     // Wind speed along prevailing direction: strictly >= 0 (never reverses upwind).
     let g = 0.45 + 0.95 * gust;
@@ -272,8 +266,7 @@ fn turbulent_wind(
 
     // Vertical aerodynamic down-push + turbulent buffeting so boughs aligned
     // directly with or against the wind visibly dip and bob in 3D.
-    let vert_eddy = 0.6 * (1.47 * xi - 1.5 * eta + 1.7).sin()
-        + 0.4 * (2.61 * xi + 2.1 * eta).sin();
+    let vert_eddy = 0.6 * (1.47 * xi - 1.5 * eta + 1.7).sin() + 0.4 * (2.61 * xi + 2.1 * eta).sin();
     let f_y = -0.28 * drag_along + 0.30 * drag_scale * strength * g * vert_eddy;
 
     let force = V3(
@@ -355,7 +348,10 @@ impl WindSolver {
             };
             let len = chord_len.max(0.08);
             let r = (run.largest_radius as f32).max(0.001);
-            let par = if run.parent == u32::MAX || (run.parent as usize) >= n || run.parent == ri as u32 {
+            let par = if run.parent == u32::MAX
+                || (run.parent as usize) >= n
+                || run.parent == ri as u32
+            {
                 u32::MAX
             } else {
                 run.parent
@@ -502,16 +498,18 @@ impl WindSolver {
                     (w, 0.27, c, 0.34, 0.65)
                 }
                 2 => {
-                    let w = (2.35 * stiffness_scale * (r / 0.035).powf(0.70) / (l / 1.8).powf(1.20))
-                        .clamp(1.80, 4.10)
+                    let w = (2.35 * stiffness_scale * (r / 0.035).powf(0.70)
+                        / (l / 1.8).powf(1.20))
+                    .clamp(1.80, 4.10)
                         * j_freq;
                     let sl = (l / (22.0 * r)).clamp(0.8, 8.0);
                     let c = (0.17 * sl.powf(1.00) / stiffness_scale).clamp(0.12, 0.36) * j_comp;
                     (w, 0.31, c, 0.42, 0.90)
                 }
                 _ => {
-                    let w = (3.40 * stiffness_scale * (r / 0.015).powf(0.60) / (l / 0.8).powf(1.10))
-                        .clamp(2.80, 5.50)
+                    let w = (3.40 * stiffness_scale * (r / 0.015).powf(0.60)
+                        / (l / 0.8).powf(1.10))
+                    .clamp(2.80, 5.50)
                         * j_freq;
                     let sl = (l / (20.0 * r)).clamp(0.8, 8.0);
                     let c = (0.21 * sl.powf(0.95) / stiffness_scale).clamp(0.15, 0.42) * j_comp;
@@ -574,10 +572,9 @@ impl WindSolver {
                             next.centre.y as f32,
                             next.centre.z as f32,
                         ];
-                        let d = ((q[0] - p[0]).powi(2)
-                            + (q[1] - p[1]).powi(2)
-                            + (q[2] - p[2]).powi(2))
-                        .sqrt();
+                        let d =
+                            ((q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2) + (q[2] - p[2]).powi(2))
+                                .sqrt();
                         if d > max_seg {
                             let steps = ((d / max_seg).ceil() as usize).min(8);
                             for s in 1..steps {
@@ -655,13 +652,7 @@ impl WindSolver {
     }
 
     /// Advances the spring-damper simulation to elapsed time `seconds`.
-    pub fn advance(
-        &mut self,
-        seconds: f32,
-        strength: f32,
-        direction_rad: f32,
-        gust: f32,
-    ) {
+    pub fn advance(&mut self, seconds: f32, strength: f32, direction_rad: f32, gust: f32) {
         if self.limbs.is_empty() || strength <= 0.0 {
             return;
         }
@@ -709,9 +700,10 @@ impl WindSolver {
                 let off = rel.sub(axial);
                 let q_chord = Quat::from_rotvec(p.bend.scale(0.5 * s));
                 let q_tan = Quat::from_rotvec(p.bend.scale(s));
-                let world = p
-                    .base_world
-                    .add(p.base_quat.rotate(q_chord.rotate(axial).add(q_tan.rotate(off))));
+                let world = p.base_world.add(
+                    p.base_quat
+                        .rotate(q_chord.rotate(axial).add(q_tan.rotate(off))),
+                );
                 let quat = p.base_quat.mul(q_tan).normalize();
                 (world, quat)
             };
@@ -785,12 +777,12 @@ impl SpatialGrid {
         let cells = dim * dim * dim;
         let mut counts = vec![0u32; cells];
         let cell_of = |p: [f32; 3]| -> usize {
-            let ix = (((p[0] - min[0]) * inv_cell).floor() as isize).clamp(0, dim as isize - 1)
-                as usize;
-            let iy = (((p[1] - min[1]) * inv_cell).floor() as isize).clamp(0, dim as isize - 1)
-                as usize;
-            let iz = (((p[2] - min[2]) * inv_cell).floor() as isize).clamp(0, dim as isize - 1)
-                as usize;
+            let ix =
+                (((p[0] - min[0]) * inv_cell).floor() as isize).clamp(0, dim as isize - 1) as usize;
+            let iy =
+                (((p[1] - min[1]) * inv_cell).floor() as isize).clamp(0, dim as isize - 1) as usize;
+            let iz =
+                (((p[2] - min[2]) * inv_cell).floor() as isize).clamp(0, dim as isize - 1) as usize;
             ix + dim * (iy + dim * iz)
         };
         for s in samples {
@@ -867,9 +859,8 @@ impl SpatialGrid {
         }
         // Final fallback for outlier placements far from any branch sample.
         for e in &self.entries {
-            let d2 = (e.pos[0] - p[0]).powi(2)
-                + (e.pos[1] - p[1]).powi(2)
-                + (e.pos[2] - p[2]).powi(2);
+            let d2 =
+                (e.pos[0] - p[0]).powi(2) + (e.pos[1] - p[1]).powi(2) + (e.pos[2] - p[2]).powi(2);
             if d2 < best_d2 {
                 best_d2 = d2;
                 best_limb = e.limb;
@@ -947,11 +938,7 @@ impl WindGpu {
     }
 }
 
-fn make_group(
-    gpu: &Gpu,
-    layout: &wgpu::BindGroupLayout,
-    buffer: &wgpu::Buffer,
-) -> wgpu::BindGroup {
+fn make_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, buffer: &wgpu::Buffer) -> wgpu::BindGroup {
     gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("wind limbs"),
         layout,

@@ -120,6 +120,7 @@ fn scaffold_directions() {
     }
 }
 
+#[cfg(feature = "legacy-space")]
 #[test]
 fn shipped_scaffolds_are_reproducible() {
     // fn-11: one re-pin for pinned pure-Rust libm on native and wasm.
@@ -144,6 +145,7 @@ fn shipped_scaffolds_are_reproducible() {
     }
 }
 
+#[cfg(feature = "legacy-space")]
 #[test]
 fn every_habit_trait_moves_every_shipped_preset() {
     for preset in PRESETS {
@@ -362,6 +364,7 @@ fn every_habit_trait_moves_every_shipped_preset() {
     }
 }
 
+#[cfg(feature = "legacy-space")]
 #[test]
 fn every_bias_term_reaches_every_shipped_preset() {
     for preset in PRESETS {

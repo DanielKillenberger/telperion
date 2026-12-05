@@ -227,7 +227,8 @@ pub fn solve_sections_with_scratch(
     let mut total_evaluated = 0usize;
 
     for i in (0..n_tot).rev() {
-        let (parent, base, tip, len, leaf_i, fvol_i, t_prev, s_kept, alive, is_stem) = if i < n_base {
+        let (parent, base, tip, len, leaf_i, fvol_i, t_prev, s_kept, alive, is_stem) = if i < n_base
+        {
             let s = &segs[i];
             (
                 if s.parent == u32::MAX {
@@ -271,7 +272,11 @@ pub fn solve_sections_with_scratch(
         a_above[i] += leaf_i;
         let s_need = a_above[i] * inv_pipe;
         let d_t_pipe = (s_need - s_kept).max(0.0);
-        let t_prim = if t_prev <= 0.0 && is_stem { traits.primary_section_floor() } else { 0.0 };
+        let t_prim = if t_prev <= 0.0 && is_stem {
+            traits.primary_section_floor()
+        } else {
+            0.0
+        };
         let t_pipe = (t_prev + d_t_pipe).max(t_prim);
 
         let mid_dx = 0.5 * (tip[0] - base[0]);

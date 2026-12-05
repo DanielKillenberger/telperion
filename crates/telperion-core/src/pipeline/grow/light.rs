@@ -26,8 +26,7 @@ fn fast_exp_neg(d: f32) -> f32 {
         + f * (0.693_147_2
             + f * (0.240_226_5
                 + f * (0.055_504_11
-                    + f * (0.009_618_129
-                        + f * (0.001_333_355_8 + f * 0.000_154_035_3)))));
+                    + f * (0.009_618_129 + f * (0.001_333_355_8 + f * 0.000_154_035_3)))));
     p * f32::from_bits(((n + 127) as u32) << 23)
 }
 
@@ -56,7 +55,14 @@ fn sky_directions() -> [(V3, f64); 9] {
         let e = elev_deg.to_radians();
         for k in 0..4 {
             let a = (turn_deg + 90.0 * f64::from(k)).to_radians();
-            dirs[idx] = ([e.cos_fixed() * a.cos_fixed(), e.cos_fixed() * a.sin_fixed(), e.sin_fixed()], share);
+            dirs[idx] = (
+                [
+                    e.cos_fixed() * a.cos_fixed(),
+                    e.cos_fixed() * a.sin_fixed(),
+                    e.sin_fixed(),
+                ],
+                share,
+            );
             idx += 1;
         }
     }
@@ -134,12 +140,13 @@ impl LightField {
             (high[2] - low[2] + 1) as usize,
         ];
         let [nx, ny, nz] = size;
-        let nodes = nx.checked_mul(ny).and_then(|v| v.checked_mul(nz)).ok_or(
-            crate::Error::Memory {
-                store: "light field",
-                needed: u64::MAX,
-            },
-        )?;
+        let nodes =
+            nx.checked_mul(ny)
+                .and_then(|v| v.checked_mul(nz))
+                .ok_or(crate::Error::Memory {
+                    store: "light field",
+                    needed: u64::MAX,
+                })?;
         let refused = |_| crate::Error::Memory {
             store: "light field",
             needed: (nodes as u64).saturating_mul(12),
@@ -187,7 +194,10 @@ impl LightField {
         light.try_reserve_exact(nodes).map_err(refused)?;
         light.resize(nodes, 0.0f32);
         scratch.above_depth.clear();
-        scratch.above_depth.try_reserve_exact(layer).map_err(refused)?;
+        scratch
+            .above_depth
+            .try_reserve_exact(layer)
+            .map_err(refused)?;
         scratch.above_depth.resize(layer, 0.0f32);
         scratch.depth.clear();
         scratch.depth.try_reserve_exact(layer).map_err(refused)?;
@@ -251,7 +261,8 @@ impl LightField {
                             for i in 0..i_lo {
                                 let xf = i as f32 + ox;
                                 let d = bilinear(&above_depth, nx, ny, xf, yf)
-                                    + half_k_path * (here[row + i] + bilinear(above_rho, nx, ny, xf, yf));
+                                    + half_k_path
+                                        * (here[row + i] + bilinear(above_rho, nx, ny, xf, yf));
                                 depth[row + i] = d;
                                 l_slice[row + i] += share_f32 * fast_exp_neg(d);
                             }
@@ -276,7 +287,8 @@ impl LightField {
                             for i in i_hi..nx {
                                 let xf = i as f32 + ox;
                                 let d = bilinear(&above_depth, nx, ny, xf, yf)
-                                    + half_k_path * (here[row + i] + bilinear(above_rho, nx, ny, xf, yf));
+                                    + half_k_path
+                                        * (here[row + i] + bilinear(above_rho, nx, ny, xf, yf));
                                 depth[row + i] = d;
                                 l_slice[row + i] += share_f32 * fast_exp_neg(d);
                             }
@@ -285,7 +297,8 @@ impl LightField {
                             for i in 0..nx {
                                 let xf = i as f32 + ox;
                                 let d = bilinear(&above_depth, nx, ny, xf, yf)
-                                    + half_k_path * (here[row + i] + bilinear(above_rho, nx, ny, xf, yf));
+                                    + half_k_path
+                                        * (here[row + i] + bilinear(above_rho, nx, ny, xf, yf));
                                 depth[row + i] = d;
                                 l_slice[row + i] += share_f32 * fast_exp_neg(d);
                             }
@@ -338,9 +351,7 @@ impl LightField {
                         && (ky as usize) < ny
                         && (kz as usize) < nz
                     {
-                        f64::from(
-                            field[((kz as usize) * ny + (ky as usize)) * nx + (kx as usize)],
-                        )
+                        f64::from(field[((kz as usize) * ny + (ky as usize)) * nx + (kx as usize)])
                     } else {
                         outside
                     };
@@ -358,14 +369,11 @@ impl LightField {
 
     /// Finite-difference 3D light gradient at `p` over +/- CELL.
     pub fn gradient(&self, p: V3) -> V3 {
-        let gx = (self.sample([p[0] + CELL, p[1], p[2]])
-            - self.sample([p[0] - CELL, p[1], p[2]]))
+        let gx = (self.sample([p[0] + CELL, p[1], p[2]]) - self.sample([p[0] - CELL, p[1], p[2]]))
             / (2.0 * CELL);
-        let gy = (self.sample([p[0], p[1] + CELL, p[2]])
-            - self.sample([p[0], p[1] - CELL, p[2]]))
+        let gy = (self.sample([p[0], p[1] + CELL, p[2]]) - self.sample([p[0], p[1] - CELL, p[2]]))
             / (2.0 * CELL);
-        let gz = (self.sample([p[0], p[1], p[2] + CELL])
-            - self.sample([p[0], p[1], p[2] - CELL]))
+        let gz = (self.sample([p[0], p[1], p[2] + CELL]) - self.sample([p[0], p[1], p[2] - CELL]))
             / (2.0 * CELL);
         [gx, gy, gz]
     }
@@ -396,12 +404,20 @@ impl LightField {
     #[cfg(test)]
     pub fn build_naive_reference(deposits: &[(V3, f64)], extinction_k: f64) -> Self {
         if deposits.is_empty() || extinction_k <= 0.0 {
-            return Self { low: [0; 3], size: [1, 1, 1], light: vec![1.0], density: vec![0.0], node_count: 1 };
+            return Self {
+                low: [0; 3],
+                size: [1, 1, 1],
+                light: vec![1.0],
+                density: vec![0.0],
+                node_count: 1,
+            };
         }
         let mut low = [i32::MAX; 3];
         let mut high = [i32::MIN; 3];
         for &(p, area) in deposits {
-            if area <= 0.0 { continue; }
+            if area <= 0.0 {
+                continue;
+            }
             for a in 0..3 {
                 let n = (p[a] / CELL + if a < 2 { 0.5 } else { 0.0 }).floor() as i32;
                 low[a] = low[a].min(n);
@@ -409,7 +425,13 @@ impl LightField {
             }
         }
         if low[0] > high[0] {
-            return Self { low: [0; 3], size: [1, 1, 1], light: vec![1.0], density: vec![0.0], node_count: 1 };
+            return Self {
+                low: [0; 3],
+                size: [1, 1, 1],
+                light: vec![1.0],
+                density: vec![0.0],
+                node_count: 1,
+            };
         }
         let size = [
             (high[0] - low[0] + 1) as usize,
@@ -420,11 +442,18 @@ impl LightField {
         let nodes = nx * ny * nz;
         let mut density = vec![0.0f32; nodes];
         for &(p, area) in deposits {
-            if area <= 0.0 { continue; }
+            if area <= 0.0 {
+                continue;
+            }
             let (sx, sy, sz) = (p[0] / CELL + 0.5, p[1] / CELL + 0.5, p[2] / CELL);
             let (ix, iy, iz) = (sx.floor() as i32, sy.floor() as i32, sz.floor() as i32);
-            let (fx, fy, fz) = ((sx - f64::from(ix)) as f32, (sy - f64::from(iy)) as f32, (sz - f64::from(iz)) as f32);
-            let base = ((iz - low[2]) as usize * ny + (iy - low[1]) as usize) * nx + (ix - low[0]) as usize;
+            let (fx, fy, fz) = (
+                (sx - f64::from(ix)) as f32,
+                (sy - f64::from(iy)) as f32,
+                (sz - f64::from(iz)) as f32,
+            );
+            let base = ((iz - low[2]) as usize * ny + (iy - low[1]) as usize) * nx
+                + (ix - low[0]) as usize;
             let a_rho = (area as f32) * INV_CELL_VOL;
             for (dz, wz) in [(0, 1.0 - fz), (1, fz)] {
                 for (dy, wy) in [(0, 1.0 - fy), (1, fy)] {
@@ -436,12 +465,20 @@ impl LightField {
             }
         }
         let layer = nx * ny;
-        let (mut light, mut above_depth, mut depth) =
-            (vec![0.0f32; nodes], vec![0.0f32; layer], vec![0.0f32; layer]);
+        let (mut light, mut above_depth, mut depth) = (
+            vec![0.0f32; nodes],
+            vec![0.0f32; layer],
+            vec![0.0f32; layer],
+        );
         for (toward, share) in sky_directions() {
-            if share <= 0.0 { continue; }
+            if share <= 0.0 {
+                continue;
+            }
             above_depth.fill(0.0);
-            let (ox, oy) = ((toward[0] / toward[2]) as f32, (toward[1] / toward[2]) as f32);
+            let (ox, oy) = (
+                (toward[0] / toward[2]) as f32,
+                (toward[1] / toward[2]) as f32,
+            );
             let half_k_path = (0.5 * extinction_k * (CELL / toward[2])) as f32;
             let share_f32 = share as f32;
             for k in (0..nz).rev() {
@@ -465,7 +502,13 @@ impl LightField {
                 std::mem::swap(&mut above_depth, &mut depth);
             }
         }
-        Self { low, size, light, density, node_count: nodes }
+        Self {
+            low,
+            size,
+            light,
+            density,
+            node_count: nodes,
+        }
     }
 }
 

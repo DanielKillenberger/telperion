@@ -4,7 +4,7 @@
 //! and `/skeleton/bias/supernatural` writhe/spiral displacement. Zero species branches.
 
 use super::arena::{try_mark_main_stem, Arena};
-use super::engine::{GrowthSession, GrownTree};
+use super::engine::{GrownTree, GrowthSession};
 use super::light::LightField;
 use super::rng::V3;
 use super::sag::SaggedPose;
@@ -117,7 +117,11 @@ fn apply_scale(tree: &mut Tree, scale: f64) {
 }
 
 /// Lower and narrow an establishing apical-rosette stem (dormant when off).
-fn apply_rosette_establishment(tree: &mut Tree, canopy: &CanopyParams, traits: &Traits) -> Result<()> {
+fn apply_rosette_establishment(
+    tree: &mut Tree,
+    canopy: &CanopyParams,
+    traits: &Traits,
+) -> Result<()> {
     if canopy.rosette_fronds <= 0.0 || canopy.frond_establishment <= 0.0 || tree.nodes.len() <= 1 {
         return Ok(());
     }
@@ -391,7 +395,10 @@ pub fn convert_to_tree_parts(
         })
         .unwrap_or(0.01);
     let mut root = Node::root();
-    root.position = segs.first().map(|_| to_yup(pose.bases[0])).unwrap_or(Vec3::ZERO);
+    root.position = segs
+        .first()
+        .map(|_| to_yup(pose.bases[0]))
+        .unwrap_or(Vec3::ZERO);
     root.radius = root_r;
     root.start_radius = root_r;
     root.base_radius = root_r;
@@ -399,7 +406,11 @@ pub fn convert_to_tree_parts(
     root.stem = false;
     nodes.push(root);
     frames.push([0.0, 1.0, 0.0, 1.0, 0.0, 0.0]);
-    keys.push(segs.first().map(|s| (s.key as u32) ^ 0x524F_4F54).unwrap_or(0));
+    keys.push(
+        segs.first()
+            .map(|s| (s.key as u32) ^ 0x524F_4F54)
+            .unwrap_or(0),
+    );
     lengths.push(0.0);
 
     // Precompute widest-child continuation chains so branch runs stay continuous.
@@ -462,7 +473,11 @@ pub fn convert_to_tree_parts(
             }
             (pn, best_child[pu] != i as u32)
         };
-        let mut elong = if is_new_flush { season.shoot_elong } else { 1.0 };
+        let mut elong = if is_new_flush {
+            season.shoot_elong
+        } else {
+            1.0
+        };
         let raw_p0 = to_yup(pose.bases[i]);
         let raw_p1 = to_yup(pose.tips[i]);
         let (p0, shifted) = if s.parent != u32::MAX && seg_elong[s.parent as usize] < 1.0 {
@@ -477,8 +492,7 @@ pub fn convert_to_tree_parts(
                 par_full_p1.y - par_full_p0.y,
                 par_full_p1.z - par_full_p0.z,
             );
-            let par_len_sq =
-                par_vec.x * par_vec.x + par_vec.y * par_vec.y + par_vec.z * par_vec.z;
+            let par_len_sq = par_vec.x * par_vec.x + par_vec.y * par_vec.y + par_vec.z * par_vec.z;
             let t_raw = if par_len_sq > 1e-12 {
                 ((raw_p0.x - par_full_p0.x) * par_vec.x
                     + (raw_p0.y - par_full_p0.y) * par_vec.y
@@ -500,7 +514,11 @@ pub fn convert_to_tree_parts(
             let rem = 1.0 - t_on_par;
             let child_elong = if rem > 1e-6 {
                 let raw_ce = (seg_elong[pu] - t_on_par) / rem;
-                if raw_ce > 1.0 { 1.0 } else { raw_ce }
+                if raw_ce > 1.0 {
+                    1.0
+                } else {
+                    raw_ce
+                }
             } else {
                 0.0
             };
@@ -531,8 +549,8 @@ pub fn convert_to_tree_parts(
             let last = seg_tip_node[pu];
             if first != u32::MAX && last != u32::MAX && first < last {
                 let mut best_idx = last;
-                let mut best_d2 = (nodes[last as usize].position - p0)
-                    .dot(nodes[last as usize].position - p0);
+                let mut best_d2 =
+                    (nodes[last as usize].position - p0).dot(nodes[last as usize].position - p0);
                 for cand in first..last {
                     let diff = nodes[cand as usize].position - p0;
                     let d2 = diff.dot(diff);
@@ -547,14 +565,22 @@ pub fn convert_to_tree_parts(
         let r_base = (s.section / std::f64::consts::PI).sqrt().max(0.0015);
         let r = if elong < 1.0 {
             let scaled = r_base * (0.45 + 0.55 * elong);
-            if scaled > 0.0005 { scaled } else { 0.0005 }
+            if scaled > 0.0005 {
+                scaled
+            } else {
+                0.0005
+            }
         } else {
             r_base
         };
         let par_r = nodes[par_node as usize].radius;
         let tip_r = if best_child[i] == u32::MAX {
             let floored = (r * 0.72).max(0.001);
-            if floored < r { floored } else { r }
+            if floored < r {
+                floored
+            } else {
+                r
+            }
         } else {
             r
         };
@@ -583,7 +609,11 @@ pub fn convert_to_tree_parts(
         };
 
         let first_emitted = nodes.len() as u32;
-        let mut mid_pt = Vec3::new(0.5 * (p0.x + p1.x), 0.5 * (p0.y + p1.y), 0.5 * (p0.z + p1.z));
+        let mut mid_pt = Vec3::new(
+            0.5 * (p0.x + p1.x),
+            0.5 * (p0.y + p1.y),
+            0.5 * (p0.z + p1.z),
+        );
         for st in 1..=steps {
             let f = (st as f64) / (steps as f64);
             let pos = Vec3::new(
@@ -610,7 +640,11 @@ pub fn convert_to_tree_parts(
             node.parent = Some(par_node);
             node.radius = r_st;
             node.start_radius = if first_of_lateral {
-                if r > r_st { r } else { r_st }
+                if r > r_st {
+                    r
+                } else {
+                    r_st
+                }
             } else {
                 nodes[par_node as usize].radius.max(r_st)
             };
@@ -627,8 +661,12 @@ pub fn convert_to_tree_parts(
             }
             nodes.push(node);
             frames.push([
-                h_y.x as f32, h_y.y as f32, h_y.z as f32,
-                s_y.x as f32, s_y.y as f32, s_y.z as f32,
+                h_y.x as f32,
+                h_y.y as f32,
+                h_y.z as f32,
+                s_y.x as f32,
+                s_y.y as f32,
+                s_y.z as f32,
             ]);
             keys.push((s.key as u32).wrapping_add(st as u32));
             lengths.push((s.length * elong / (steps as f64)).max(0.002));

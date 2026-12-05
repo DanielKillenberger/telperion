@@ -29,7 +29,11 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
                 .ok_or(Error::ResourceLimit("surface paths"))?,
         )?,
         runs: reserved(n)?,
-        node_to_path: if track_nodes { filled(n, 0)? } else { Vec::new() },
+        node_to_path: if track_nodes {
+            filled(n, 0)?
+        } else {
+            Vec::new()
+        },
     };
     if n < 2 {
         return Ok(result);

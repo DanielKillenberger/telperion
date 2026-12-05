@@ -413,8 +413,16 @@ pub(crate) fn blend(a: &Family, b: &Family, t: f64) -> Supernatural {
         type Age = fn(&Supernatural, usize) -> Option<f64>;
         let walked = |over: Age, default: f64| {
             (0..SupernaturalFlowering::AGES).map(move |k| {
-                let va = a.supernatural.enabled.then(|| over(&a.supernatural, k)).flatten();
-                let vb = b.supernatural.enabled.then(|| over(&b.supernatural, k)).flatten();
+                let va = a
+                    .supernatural
+                    .enabled
+                    .then(|| over(&a.supernatural, k))
+                    .flatten();
+                let vb = b
+                    .supernatural
+                    .enabled
+                    .then(|| over(&b.supernatural, k))
+                    .flatten();
                 match (va, vb) {
                     (Some(x), Some(y)) => Some(linear(x, y, t)),
                     (Some(x), None) => Some(linear(x, default, t)),

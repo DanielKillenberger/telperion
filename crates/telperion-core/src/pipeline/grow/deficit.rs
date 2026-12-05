@@ -53,7 +53,16 @@ pub fn run_deficit_branch(
     let c_shoot = traits.fine_shoot_build_cost(r_ls);
     let mut solve_calls = 0usize;
 
-    let min_sol = solve_sections(snapshot, &arena.segs, surv_leaf, surv_fvol, &[], r_ls, mc.wind_drag_pa, traits);
+    let min_sol = solve_sections(
+        snapshot,
+        &arena.segs,
+        surv_leaf,
+        surv_fvol,
+        &[],
+        r_ls,
+        mc.wind_drag_pa,
+        traits,
+    );
     solve_calls += 1;
 
     if c_pool < min_sol.c_wood {
@@ -114,7 +123,16 @@ pub fn run_deficit_branch(
             fv[idx] += f64::from(take) * v_f;
             rem -= u64::from(take);
         }
-        let sol = solve_sections(snapshot, &arena.segs, &lf, &fv, &[], r_ls, mc.wind_drag_pa, traits);
+        let sol = solve_sections(
+            snapshot,
+            &arena.segs,
+            &lf,
+            &fv,
+            &[],
+            r_ls,
+            mc.wind_drag_pa,
+            traits,
+        );
         *calls += 1;
         let cost = sol.c_wood + (k_tot as f64) * c_shoot;
         (picks, sol, cost)

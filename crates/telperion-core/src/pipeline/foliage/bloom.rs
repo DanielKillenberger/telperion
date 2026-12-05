@@ -12,13 +12,13 @@
 //! and the season scales a floret in and out, so a floret leaves at size
 //! zero and nothing pops.
 use super::{build_element, packed::Reference, BloomParams, Element, ElementParams, Instances};
+use crate::support::contract::{child, draw};
 use crate::{
     math::{Transcendental, Vec3},
     tree::{Bloom, Tree},
     Error, Result,
 };
 use std::f64::consts::{PI, TAU};
-use crate::support::contract::{child, draw};
 
 // The draws a bloom keys under its node's lineage, and a floret under
 // `FLORET` and its index, are the lineage-key registry's.

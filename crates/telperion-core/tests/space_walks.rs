@@ -181,10 +181,17 @@ fn a_lifespan_at_or_past_the_age_is_dormant() {
         let mut f = palm.clone();
         f.space.species.as_mut().unwrap().states[2].lifespan = lifespan;
         let params = std::sync::Arc::new(telperion_core::pipeline::growth::Params::of(&f).unwrap());
-        let mut s = telperion_core::pipeline::growth::begin(&params, f.skeleton.seed, f.age).unwrap();
+        let mut s =
+            telperion_core::pipeline::growth::begin(&params, f.skeleton.seed, f.age).unwrap();
         telperion_core::pipeline::growth::grow_to(&mut s, f.age).unwrap();
         let tree = telperion_core::pipeline::growth::settle(&s, f.age).unwrap();
-        format!("{:?}", telperion_core::pipeline::executor::expand(tree, &f).unwrap().mesh().unwrap())
+        format!(
+            "{:?}",
+            telperion_core::pipeline::executor::expand(tree, &f)
+                .unwrap()
+                .mesh()
+                .unwrap()
+        )
     };
     let dormant = built(150.0);
     assert!(built(41.0) == dormant && built(40.0) == dormant);

@@ -59,7 +59,11 @@ fn to_yup(p: V3) -> Vec3 {
 
 /// Deterministically distribute `budget` foliage instances across active bearers.
 #[cfg(feature = "geometry")]
-fn allocate_counts(bearers: &[CarriedBearer], total_leaf: f64, budget: usize) -> (Vec<usize>, Vec<f64>) {
+fn allocate_counts(
+    bearers: &[CarriedBearer],
+    total_leaf: f64,
+    budget: usize,
+) -> (Vec<usize>, Vec<f64>) {
     let n = bearers.len();
     let mut counts = vec![0usize; n];
     let mut eff: Vec<f64> = bearers.iter().map(|b| b.eff_leaf).collect();
@@ -365,7 +369,11 @@ pub fn place_carried_sprays(
             let shoot_world = elem_y_max * base_sc * j;
             let fit_sc = if span_world > 0.0 && span_world < shoot_world {
                 let ratio = span_world / shoot_world;
-                if ratio < 0.86 { 0.86 } else { ratio }
+                if ratio < 0.86 {
+                    0.86
+                } else {
+                    ratio
+                }
             } else {
                 1.0
             };
@@ -403,7 +411,10 @@ pub fn place_carried_sprays(
             let upper_phi = (unit_f64(key_mix(k, 1, 2, 3)) - 0.5) * std::f64::consts::PI;
             let phi_use = raw_phi * (1.0 - light_bias) + upper_phi * light_bias;
             let rad_v = unit_or(
-                add(scale(flank, phi_use.sin_fixed()), scale(up_perp, phi_use.cos_fixed())),
+                add(
+                    scale(flank, phi_use.sin_fixed()),
+                    scale(up_perp, phi_use.cos_fixed()),
+                ),
                 up_perp,
             );
 
@@ -429,11 +440,11 @@ pub fn place_carried_sprays(
             // Needle shootlets stay locked dead-center on the real woody twig axis
             // (zero angular offset) so every needle peg touches the twig bark from
             // base to tip instead of peeling sideways into mid-air.
-            let dir = unit_or(
-                add(scale(dir_broad, 1.0 - round), scale(d_tw, round)),
-                d_tw,
+            let dir = unit_or(add(scale(dir_broad, 1.0 - round), scale(d_tw, round)), d_tw);
+            let seat = unit_or(
+                add(scale(rad_v, 1.0 - p_eff), scale(up_perp, p_eff)),
+                up_perp,
             );
-            let seat = unit_or(add(scale(rad_v, 1.0 - p_eff), scale(up_perp, p_eff)), up_perp);
             let p_raw = to_yup(add(p_seg, scale(seat, sp.radius * (1.0 - round))));
             let p = p_raw * crown.scale;
             let sc = (base_sc * j * span_fit * crown.season_leaf_scale) as f32;
@@ -447,10 +458,22 @@ pub fn place_carried_sprays(
                 x_ax.x * y_ax.y - x_ax.y * y_ax.x,
             );
             let m = [
-                x_ax.x as f32 * sc, x_ax.y as f32 * sc, x_ax.z as f32 * sc, 0.0,
-                y_ax.x as f32 * sc, y_ax.y as f32 * sc, y_ax.z as f32 * sc, 0.0,
-                z_ax.x as f32 * sc, z_ax.y as f32 * sc, z_ax.z as f32 * sc, 0.0,
-                p.x as f32, p.y as f32, p.z as f32, 1.0,
+                x_ax.x as f32 * sc,
+                x_ax.y as f32 * sc,
+                x_ax.z as f32 * sc,
+                0.0,
+                y_ax.x as f32 * sc,
+                y_ax.y as f32 * sc,
+                y_ax.z as f32 * sc,
+                0.0,
+                z_ax.x as f32 * sc,
+                z_ax.y as f32 * sc,
+                z_ax.z as f32 * sc,
+                0.0,
+                p.x as f32,
+                p.y as f32,
+                p.z as f32,
+                1.0,
             ];
             instances.push(&m);
             if let Some(ref mut v) = owners {

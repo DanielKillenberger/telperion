@@ -2,9 +2,9 @@
 //! and the largest size whose leaf the species' edge admits (fn-351
 //! review, host): past it the refusal names the user's setting, never the
 //! engine row the multiple lands on.
-use crate::{Family, Result};
 #[cfg(feature = "legacy-space")]
 use crate::Error;
+use crate::{Family, Result};
 
 impl Family {
     /// The square of the group's leaf size over the natural size, which

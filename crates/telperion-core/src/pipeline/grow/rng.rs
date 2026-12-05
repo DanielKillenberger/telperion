@@ -160,5 +160,8 @@ pub fn wander_perp(key: u64, h: V3, side: V3) -> V3 {
     let r = u1.sqrt();
     let theta = 2.0 * std::f64::consts::PI * u2;
     let binorm = unit_or(cross(h, side), any_perp(h));
-    add(scale(side, r * theta.cos_fixed()), scale(binorm, r * theta.sin_fixed()))
+    add(
+        scale(side, r * theta.cos_fixed()),
+        scale(binorm, r * theta.sin_fixed()),
+    )
 }

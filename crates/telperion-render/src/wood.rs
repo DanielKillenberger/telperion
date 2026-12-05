@@ -51,8 +51,8 @@ impl Wood {
 
     /// Uploads a tree's wood as its curve; no wood leaves nothing drawn.
     pub fn submit(&mut self, gpu: &Gpu, curve: &Curve, run_to_limb: &[u32]) {
-        self.curve =
-            (!curve.clusters.is_empty()).then(|| crate::curve::CurveGpu::new(gpu, curve, run_to_limb));
+        self.curve = (!curve.clusters.is_empty())
+            .then(|| crate::curve::CurveGpu::new(gpu, curve, run_to_limb));
     }
 
     /// Surfaces the wood for `viewport` whatever the frame's size, or for the
@@ -135,7 +135,10 @@ impl Wood {
 
     /// True when the camera's surfaced wood is already intact in `Shared` and
     /// covers the entire tree's `bounds` without frustum culling.
-    pub(crate) fn camera_holds_whole(&self, bounds: Option<telperion_core::surface::Bounds>) -> bool {
+    pub(crate) fn camera_holds_whole(
+        &self,
+        bounds: Option<telperion_core::surface::Bounds>,
+    ) -> bool {
         self.curve
             .as_ref()
             .is_some_and(|c| c.camera_holds_whole(bounds))

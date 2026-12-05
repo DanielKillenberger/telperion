@@ -71,43 +71,111 @@ fn hypot_f64(x: f64, y: f64) -> f64 {
 }
 
 impl Transcendental for f64 {
-    fn sin_fixed(self) -> f64 { libm::sin(self) }
-    fn cos_fixed(self) -> f64 { libm::cos(self) }
-    fn sin_cos_fixed(self) -> (f64, f64) { libm::sincos(self) }
-    fn tan_fixed(self) -> f64 { libm::tan(self) }
-    fn asin_fixed(self) -> f64 { libm::asin(self) }
-    fn acos_fixed(self) -> f64 { libm::acos(self) }
-    fn atan_fixed(self) -> f64 { libm::atan(self) }
-    fn atan2_fixed(self, other: f64) -> f64 { libm::atan2(self, other) }
-    fn exp_fixed(self) -> f64 { libm::exp(self) }
-    fn exp_m1_fixed(self) -> f64 { libm::expm1(self) }
-    fn ln_fixed(self) -> f64 { libm::log(self) }
-    fn ln_1p_fixed(self) -> f64 { libm::log1p(self) }
-    fn log2_fixed(self) -> f64 { libm::log2(self) }
-    fn exp2_fixed(self) -> f64 { libm::exp2(self) }
-    fn powf_fixed(self, other: f64) -> f64 { libm::pow(self, other) }
-    fn cbrt_fixed(self) -> f64 { libm::cbrt(self) }
-    fn hypot_fixed(self, other: f64) -> f64 { hypot_f64(self, other) }
+    fn sin_fixed(self) -> f64 {
+        libm::sin(self)
+    }
+    fn cos_fixed(self) -> f64 {
+        libm::cos(self)
+    }
+    fn sin_cos_fixed(self) -> (f64, f64) {
+        libm::sincos(self)
+    }
+    fn tan_fixed(self) -> f64 {
+        libm::tan(self)
+    }
+    fn asin_fixed(self) -> f64 {
+        libm::asin(self)
+    }
+    fn acos_fixed(self) -> f64 {
+        libm::acos(self)
+    }
+    fn atan_fixed(self) -> f64 {
+        libm::atan(self)
+    }
+    fn atan2_fixed(self, other: f64) -> f64 {
+        libm::atan2(self, other)
+    }
+    fn exp_fixed(self) -> f64 {
+        libm::exp(self)
+    }
+    fn exp_m1_fixed(self) -> f64 {
+        libm::expm1(self)
+    }
+    fn ln_fixed(self) -> f64 {
+        libm::log(self)
+    }
+    fn ln_1p_fixed(self) -> f64 {
+        libm::log1p(self)
+    }
+    fn log2_fixed(self) -> f64 {
+        libm::log2(self)
+    }
+    fn exp2_fixed(self) -> f64 {
+        libm::exp2(self)
+    }
+    fn powf_fixed(self, other: f64) -> f64 {
+        libm::pow(self, other)
+    }
+    fn cbrt_fixed(self) -> f64 {
+        libm::cbrt(self)
+    }
+    fn hypot_fixed(self, other: f64) -> f64 {
+        hypot_f64(self, other)
+    }
 }
 
 impl Transcendental for f32 {
-    fn sin_fixed(self) -> f32 { libm::sinf(self) }
-    fn cos_fixed(self) -> f32 { libm::cosf(self) }
-    fn sin_cos_fixed(self) -> (f32, f32) { libm::sincosf(self) }
-    fn tan_fixed(self) -> f32 { libm::tanf(self) }
-    fn asin_fixed(self) -> f32 { libm::asinf(self) }
-    fn acos_fixed(self) -> f32 { libm::acosf(self) }
-    fn atan_fixed(self) -> f32 { libm::atanf(self) }
-    fn atan2_fixed(self, other: f32) -> f32 { libm::atan2f(self, other) }
-    fn exp_fixed(self) -> f32 { libm::expf(self) }
-    fn exp_m1_fixed(self) -> f32 { libm::expm1f(self) }
-    fn ln_fixed(self) -> f32 { libm::logf(self) }
-    fn ln_1p_fixed(self) -> f32 { libm::log1pf(self) }
-    fn log2_fixed(self) -> f32 { libm::log2f(self) }
-    fn exp2_fixed(self) -> f32 { libm::exp2f(self) }
-    fn powf_fixed(self, other: f32) -> f32 { libm::powf(self, other) }
-    fn cbrt_fixed(self) -> f32 { libm::cbrtf(self) }
-    fn hypot_fixed(self, other: f32) -> f32 { libm::hypotf(self, other) }
+    fn sin_fixed(self) -> f32 {
+        libm::sinf(self)
+    }
+    fn cos_fixed(self) -> f32 {
+        libm::cosf(self)
+    }
+    fn sin_cos_fixed(self) -> (f32, f32) {
+        libm::sincosf(self)
+    }
+    fn tan_fixed(self) -> f32 {
+        libm::tanf(self)
+    }
+    fn asin_fixed(self) -> f32 {
+        libm::asinf(self)
+    }
+    fn acos_fixed(self) -> f32 {
+        libm::acosf(self)
+    }
+    fn atan_fixed(self) -> f32 {
+        libm::atanf(self)
+    }
+    fn atan2_fixed(self, other: f32) -> f32 {
+        libm::atan2f(self, other)
+    }
+    fn exp_fixed(self) -> f32 {
+        libm::expf(self)
+    }
+    fn exp_m1_fixed(self) -> f32 {
+        libm::expm1f(self)
+    }
+    fn ln_fixed(self) -> f32 {
+        libm::logf(self)
+    }
+    fn ln_1p_fixed(self) -> f32 {
+        libm::log1pf(self)
+    }
+    fn log2_fixed(self) -> f32 {
+        libm::log2f(self)
+    }
+    fn exp2_fixed(self) -> f32 {
+        libm::exp2f(self)
+    }
+    fn powf_fixed(self, other: f32) -> f32 {
+        libm::powf(self, other)
+    }
+    fn cbrt_fixed(self) -> f32 {
+        libm::cbrtf(self)
+    }
+    fn hypot_fixed(self, other: f32) -> f32 {
+        libm::hypotf(self, other)
+    }
 }
 
 /// Lineage hash constants shared with foliage, blooms, clusters, and retention.

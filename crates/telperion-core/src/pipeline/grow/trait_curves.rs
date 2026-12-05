@@ -88,11 +88,8 @@ impl Traits {
             return (0.0, 0.0, self.acrotony_start);
         }
         let v_lat = self.vigor(pa_lat, mc);
-        let l_alt = mc.lat_flush_ratio
-            * self.shoot_max_m
-            * v_lat
-            * g_val
-            * (l_new / l_cap.max(mc.eps_div));
+        let l_alt =
+            mc.lat_flush_ratio * self.shoot_max_m * v_lat * g_val * (l_new / l_cap.max(mc.eps_div));
         let m_alt = self.branch_readiness * (l_new / self.shoot_max_m) * v_lat;
         if self.whorl_strength <= 0.0 {
             return (m_alt, l_alt, self.acrotony_start);

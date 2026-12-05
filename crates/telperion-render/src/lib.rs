@@ -198,10 +198,22 @@ impl Renderer {
         let scene = scene::Scene::new(&gpu, surface, &shadow);
         let wind_gpu = wind::WindGpu::new(&gpu);
         let wood = wood::Wood::new(&gpu, scene.layout(), &shadow, wind_gpu.layout(), surface);
-        let foliage =
-            foliage::Foliage::new(&gpu, scene.layout(), &shadow, wind_gpu.layout(), surface, false);
-        let organ =
-            foliage::Foliage::new(&gpu, scene.layout(), &shadow, wind_gpu.layout(), surface, true);
+        let foliage = foliage::Foliage::new(
+            &gpu,
+            scene.layout(),
+            &shadow,
+            wind_gpu.layout(),
+            surface,
+            false,
+        );
+        let organ = foliage::Foliage::new(
+            &gpu,
+            scene.layout(),
+            &shadow,
+            wind_gpu.layout(),
+            surface,
+            true,
+        );
         Self {
             gpu,
             scene,
@@ -369,7 +381,7 @@ impl Renderer {
     pub fn place_figure(&mut self, placement: Placement) {
         if self.scene.placement() != placement {
             self.sun.forget();
-        self.last_selection = None;
+            self.last_selection = None;
             self.scene.place_figure(&self.gpu, placement);
         }
     }
@@ -618,7 +630,7 @@ impl Renderer {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = None;
             self.wood.forget_targets();
             self.sun.forget();
-        self.last_selection = None;
+            self.last_selection = None;
         }
         let scopes = self.gpu.scopes();
         // The person casts wherever the room draws it, so the sun's map
@@ -671,9 +683,8 @@ impl Renderer {
             && map
             && self.sun.wind_only_change(&key)
             && self.wood.camera_holds_whole(self.bounds);
-        let skip_camera_surface = untimed
-            && (!map || wind_reuse_wood)
-            && self.wood.camera_holds_whole(self.bounds);
+        let skip_camera_surface =
+            untimed && (!map || wind_reuse_wood) && self.wood.camera_holds_whole(self.bounds);
         let surfaced = fitted.is_some();
         self.sun.drew(key, map, surfaced);
         self.whole = surfaced;
@@ -773,7 +784,9 @@ impl Renderer {
             self.scene.bind(&mut pass);
             self.shadow.bind(&mut pass);
             match self.view {
-                View::Leaf => self.foliage.draw(&mut pass, self.view, self.wind_gpu.group()),
+                View::Leaf => self
+                    .foliage
+                    .draw(&mut pass, self.view, self.wind_gpu.group()),
                 view => {
                     let wind_group = self.wind_gpu.group();
                     let tree = self.wood.draw(&mut pass, wind_group)

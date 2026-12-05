@@ -138,7 +138,10 @@ fn main() -> Result<(), String> {
 
     std::fs::write(
         out.join("timings.csv"),
-        format!("preset,age,median_ms,height_m,wood_pts,leaves,organ_florets\n{}\n", rows.join("\n")),
+        format!(
+            "preset,age,median_ms,height_m,wood_pts,leaves,organ_florets\n{}\n",
+            rows.join("\n")
+        ),
     )
     .map_err(|e| e.to_string())?;
     Ok(())

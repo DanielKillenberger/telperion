@@ -73,15 +73,33 @@ fn all_eight_presets_and_blends_build_via_single_closed_loop_pipeline() {
         let mut f = preset.parameters();
         f.skeleton.seed = 1001;
         let t0 = std::time::Instant::now();
-        let drawn = mesh::drawn(&f).unwrap_or_else(|e| panic!("{preset:?} mesh::drawn failed: {e}"));
+        let drawn =
+            mesh::drawn(&f).unwrap_or_else(|e| panic!("{preset:?} mesh::drawn failed: {e}"));
         let ms = t0.elapsed().as_secs_f64() * 1e3;
-        assert!(!drawn.curve.points.is_empty(), "{preset:?} has no wood curve points");
-        assert!(drawn.foliage.instances.len() > 0, "{preset:?} has no foliage instances");
-        assert!(drawn.bounds.max.y > 4.0, "{preset:?} height too low: {:.2}m", drawn.bounds.max.y);
+        assert!(
+            !drawn.curve.points.is_empty(),
+            "{preset:?} has no wood curve points"
+        );
+        assert!(
+            drawn.foliage.instances.len() > 0,
+            "{preset:?} has no foliage instances"
+        );
+        assert!(
+            drawn.bounds.max.y > 4.0,
+            "{preset:?} height too low: {:.2}m",
+            drawn.bounds.max.y
+        );
         if matches!(preset, Preset::Telperion | Preset::Laurelin) {
             let organ = drawn.organ.as_ref().expect("Two Trees carry blooms");
-            assert!(!organ.instances.is_empty(), "{preset:?} organ has zero florets");
-            assert!(drawn.bounds.max.y > 25.0, "{preset:?} legendary stature too small: {:.1}m", drawn.bounds.max.y);
+            assert!(
+                !organ.instances.is_empty(),
+                "{preset:?} organ has zero florets"
+            );
+            assert!(
+                drawn.bounds.max.y > 25.0,
+                "{preset:?} legendary stature too small: {:.1}m",
+                drawn.bounds.max.y
+            );
         }
         eprintln!(
             "{preset:?}: age={} {:.1}ms | H={:.1}m | pts={} | inst={} | organ={}",
@@ -169,7 +187,12 @@ fn direct_carried_field_skips_element_and_populates_grid() {
     use crate::presets::Preset;
     use std::collections::HashSet;
 
-    for id in ["european-beech", "norway-spruce", "oregon-white-oak", "telperion"] {
+    for id in [
+        "european-beech",
+        "norway-spruce",
+        "oregon-white-oak",
+        "telperion",
+    ] {
         let mut f = Preset::from_id(id).unwrap().parameters();
         f.age = if id == "telperion" { 40.0 } else { 20.0 };
         let req = Request {
@@ -259,7 +282,10 @@ fn age_zero_budget_refusals_and_spray_anatomy() {
         .unwrap()
         .outputs;
         let elem = out.element.as_ref().unwrap();
-        assert!(elem.anatomy.is_some(), "{id}: composite spray keeps anatomy");
+        assert!(
+            elem.anatomy.is_some(),
+            "{id}: composite spray keeps anatomy"
+        );
         elem.validate().unwrap_or_else(|e| panic!("{id}: {e}"));
 
         let mut zero = f.clone();
@@ -314,12 +340,18 @@ fn incremental_growth_session_and_within_year_unfolding() {
         }
         let full = mesh::drawn(&f).unwrap();
         let sess_full = sess.drawn(f64::from(age)).unwrap();
-        assert_eq!(sess_full.curve, full.curve, "{id}: exact integer-year curve");
+        assert_eq!(
+            sess_full.curve, full.curve,
+            "{id}: exact integer-year curve"
+        );
         assert_eq!(
             sess_full.foliage.instances, full.foliage.instances,
             "{id}: exact integer-year foliage instances"
         );
-        assert_eq!(sess_full.bounds, full.bounds, "{id}: exact integer-year bounds");
+        assert_eq!(
+            sess_full.bounds, full.bounds,
+            "{id}: exact integer-year bounds"
+        );
     }
 
     // 2. Oak within-year unfolding: autumn colouring -> bare winter -> spring -> summer.
@@ -329,16 +361,24 @@ fn incremental_growth_session_and_within_year_unfolding() {
     let mut s_oak = GrowthSession::begin(oak.clone()).unwrap();
     s_oak.grow_to(15.0).unwrap();
     let full = mesh::drawn(&oak).unwrap();
-    assert!(s_oak.colouring(14.28).unwrap() > 0.7, "oak colours in autumn");
+    assert!(
+        s_oak.colouring(14.28).unwrap() > 0.7,
+        "oak colours in autumn"
+    );
     let winter = s_oak.drawn(14.55).unwrap();
-    assert_eq!(winter.foliage.instances.len(), 0, "oak drops leaves in winter");
+    assert_eq!(
+        winter.foliage.instances.len(),
+        0,
+        "oak drops leaves in winter"
+    );
     assert!(
         winter.curve.points.len() < full.curve.points.len(),
         "winter wood omits newest year flush before spring budburst"
     );
     let spring = s_oak.drawn(14.82).unwrap();
     assert!(
-        spring.foliage.instances.len() > 0 && spring.foliage.instances.len() <= full.foliage.instances.len(),
+        spring.foliage.instances.len() > 0
+            && spring.foliage.instances.len() <= full.foliage.instances.len(),
         "spring budburst unfurls leaves"
     );
     assert_eq!(s_oak.colouring(15.0).unwrap(), 0.0, "summer oak is green");
@@ -399,8 +439,10 @@ fn incremental_growth_session_and_within_year_unfolding() {
         );
         let to_yup = |p: [f64; 3]| crate::math::Vec3::new(p[0], p[2], -p[1]);
         // At 11.80 (early spring), every same-year lateral with t_on_par >= shoot_elong is omitted.
-        let early_ids: std::collections::HashSet<_> =
-            t_early.nodes[1..t_early.crossover].iter().map(|n| n.identity).collect();
+        let early_ids: std::collections::HashSet<_> = t_early.nodes[1..t_early.crossover]
+            .iter()
+            .map(|n| n.identity)
+            .collect();
         let mut skipped_unreached = 0usize;
         for (i, s) in core.arena().segs.iter().enumerate() {
             if !s.alive() || s.parent == u32::MAX || s.birth_year != 12 {
@@ -428,13 +470,22 @@ fn incremental_growth_session_and_within_year_unfolding() {
                 skipped_unreached += 1;
             }
         }
-        assert!(skipped_unreached > 0, "spruce early spring must skip unreached whorl buds");
+        assert!(
+            skipped_unreached > 0,
+            "spruce early spring must skip unreached whorl buds"
+        );
 
         // At 11.88 (late spring), verify the ACTUAL emitted parent link and node
         // position of every emitted same-year child sit strictly on the shortened
         // parent span (testing the real Tree topology that surface::curve renders).
         let mut late_idx_by_id = HashMap::new();
-        for (ni, node) in t_late.nodes.iter().enumerate().take(t_late.crossover).skip(1) {
+        for (ni, node) in t_late
+            .nodes
+            .iter()
+            .enumerate()
+            .take(t_late.crossover)
+            .skip(1)
+        {
             late_idx_by_id.insert(node.identity, ni);
         }
         let mut checked_same_year_pairs = 0usize;
@@ -454,9 +505,9 @@ fn incremental_growth_session_and_within_year_unfolding() {
                 continue;
             };
             let par_steps = if par.length > 0.25 { 2u64 } else { 1u64 };
-            let Some(&p_tip_idx) = late_idx_by_id
-                .get(&crate::tree::NodeIdentity::lineage(par.key.wrapping_add(par_steps)))
-            else {
+            let Some(&p_tip_idx) = late_idx_by_id.get(&crate::tree::NodeIdentity::lineage(
+                par.key.wrapping_add(par_steps),
+            )) else {
                 continue;
             };
             let p_tip = t_late.nodes[p_tip_idx].position;
@@ -479,7 +530,9 @@ fn incremental_growth_session_and_within_year_unfolding() {
             let c_node = &t_late.nodes[ci];
             let c_steps = if s.length > 0.25 { 2u64 } else { 1u64 };
             let c_tip_pos = late_idx_by_id
-                .get(&crate::tree::NodeIdentity::lineage(s.key.wrapping_add(c_steps)))
+                .get(&crate::tree::NodeIdentity::lineage(
+                    s.key.wrapping_add(c_steps),
+                ))
                 .map(|&idx| t_late.nodes[idx].position)
                 .unwrap_or(c_node.position);
             let par_node_pos = t_late.nodes[c_node.parent.unwrap() as usize].position;
@@ -570,7 +623,8 @@ fn incremental_growth_session_and_within_year_unfolding() {
     let y1_spring = s_y1.drawn(0.84).unwrap();
     let y1_summer = s_y1.drawn(1.0).unwrap();
     assert!(
-        y1_winter.curve.points.len() >= 2 && y1_winter.curve.points.len() < y1_summer.curve.points.len(),
+        y1_winter.curve.points.len() >= 2
+            && y1_winter.curve.points.len() < y1_summer.curve.points.len(),
         "year-1 winter keeps root stem and strictly omits unemerged year-1 flushes"
     );
     assert!(
@@ -609,7 +663,10 @@ fn incremental_growth_session_and_within_year_unfolding() {
             m.age = 10.0;
             m.element.section_roundness = r;
             let dm = mesh::drawn(&m).unwrap();
-            assert!(dm.foliage.instances.len() > 0 && dm.foliage.instances.len() <= m.canopy.max_instances);
+            assert!(
+                dm.foliage.instances.len() > 0
+                    && dm.foliage.instances.len() <= m.canopy.max_instances
+            );
             dm.foliage.instances.len()
         })
         .collect();
@@ -661,7 +718,13 @@ fn incremental_growth_session_and_within_year_unfolding() {
     assert_eq!(s_retry.grow_to(8.0).unwrap(), 8);
     s_retry.mark_pending_creep_for_test();
     assert!(
-        matches!(s_retry.drawn(8.0), Err(crate::Error::Memory { store: "sag pose", .. })),
+        matches!(
+            s_retry.drawn(8.0),
+            Err(crate::Error::Memory {
+                store: "sag pose",
+                ..
+            })
+        ),
         "drawn() must refuse an incompletely committed year while creep is pending"
     );
     assert_eq!(
@@ -735,6 +798,7 @@ fn incremental_growth_session_and_within_year_unfolding() {
     }
 }
 
+#[cfg(feature = "geometry")]
 #[test]
 fn all_presets_survive_grow_in_and_full_year_playback() {
     use crate::mesh::GrowthSession;
@@ -768,7 +832,11 @@ fn all_presets_survive_grow_in_and_full_year_playback() {
         sample_years.dedup();
         for y in sample_years {
             for frac in [0.35, 0.70, 1.0] {
-                let at = if frac == 1.0 { f64::from(y) } else { f64::from(y - 1) + frac };
+                let at = if frac == 1.0 {
+                    f64::from(y)
+                } else {
+                    f64::from(y - 1) + frac
+                };
                 sess.grow_to(at)
                     .unwrap_or_else(|e| panic!("{name} grow_to({at}) failed: {e}"));
                 let mesh = sess

@@ -186,8 +186,10 @@ fn place_on(
     reference: Reference,
     element: &super::Element,
 ) -> Result<Instances> {
-    place_on_tracked(tree, envelope, seed, p, twig, contacts, reference, element, false)
-        .map(|(instances, _)| instances)
+    place_on_tracked(
+        tree, envelope, seed, p, twig, contacts, reference, element, false,
+    )
+    .map(|(instances, _)| instances)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -272,10 +274,24 @@ pub(crate) fn place_on_tracked(
     // A rosette at every stem apex where the rows state one, on its own
     // wood's stream, so the leaves above keep every byte.
     if motion_owners.is_some() {
-        rosette::clothe(tree, seed, &p, (blade, &wedge), &mut out, motion_owners.as_mut())?;
+        rosette::clothe(
+            tree,
+            seed,
+            &p,
+            (blade, &wedge),
+            &mut out,
+            motion_owners.as_mut(),
+        )?;
         sync(&mut clump_owners, &motion_owners, before_rosette);
     } else {
-        rosette::clothe(tree, seed, &p, (blade, &wedge), &mut out, clump_owners.as_mut())?;
+        rosette::clothe(
+            tree,
+            seed,
+            &p,
+            (blade, &wedge),
+            &mut out,
+            clump_owners.as_mut(),
+        )?;
     }
     if let Some(owners) = clump_owners {
         clumping::thin(tree, &owners, motion_owners.as_mut(), seed, p, &mut out);

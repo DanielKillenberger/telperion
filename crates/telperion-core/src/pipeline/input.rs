@@ -6,6 +6,8 @@
 //! stay derived inside their stage, where their inputs exist.
 #[cfg(feature = "geometry")]
 use crate::pipeline::foliage::Reach;
+#[cfg(feature = "legacy-space")]
+use crate::presets::space::Space;
 use crate::{
     envelope::Envelope,
     math::Vec3,
@@ -19,8 +21,6 @@ use crate::{
     tree::Tree,
     Result,
 };
-#[cfg(feature = "legacy-space")]
-use crate::presets::space::Space;
 #[cfg(feature = "legacy-space")]
 use std::borrow::Cow;
 

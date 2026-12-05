@@ -7,6 +7,7 @@
 use super::{organs, CanopyParams};
 #[cfg(feature = "geometry")]
 use super::{rosette, station, Instances};
+use crate::support::{organ, organs};
 use crate::{
     math::Vec3,
     tree::{Cluster, Tree},
@@ -17,16 +18,13 @@ use crate::{
     rng::Rng,
     tree::{cluster_key, leaf_stream},
 };
-use crate::support::{organ, organs};
 
 /// The clusters this family seats on this tree: every short shoot's tip
 /// that keeps its leaves at the cauline share (fn-277), none on a
 /// leafless canopy.
 pub(super) fn of<'a>(tree: &'a Tree, p: &CanopyParams) -> impl Iterator<Item = &'a Cluster> {
     let (cauline, leafless) = (p.cauline, p.size == 0.0);
-    let kept = move |c: &&Cluster| {
-        organs(cauline, cluster_tip(tree, c), organ::CAULINE) == 1
-    };
+    let kept = move |c: &&Cluster| organs(cauline, cluster_tip(tree, c), organ::CAULINE) == 1;
     tree.clusters.iter().filter(move |_| !leafless).filter(kept)
 }
 

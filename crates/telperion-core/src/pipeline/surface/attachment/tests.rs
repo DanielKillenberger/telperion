@@ -65,7 +65,10 @@ fn a_seat_on_resting_wood_stands_on_the_drawn_bark() {
     let mut tree = x.tree().clone();
     // Append a low resting non-stem branch so ground-clearance seating is exercised.
     let base_idx = tree.nodes.len() as u32;
-    for (p, at) in [(1u32, Vec3::new(0.8, 0.005, 0.0)), (base_idx, Vec3::new(1.5, 0.005, 0.0))] {
+    for (p, at) in [
+        (1u32, Vec3::new(0.8, 0.005, 0.0)),
+        (base_idx, Vec3::new(1.5, 0.005, 0.0)),
+    ] {
         let mut n = crate::tree::Node::root();
         n.position = at;
         n.parent = Some(p);

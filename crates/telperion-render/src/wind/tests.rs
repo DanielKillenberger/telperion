@@ -39,7 +39,10 @@ fn real_tree_sways_downwind_with_heavy_trunk_and_seamless_collars() {
         Some(&built.foliage.instances),
         built.organ.as_ref().map(|o| &o.instances),
     );
-    assert!(solver.pending_foliage.is_some(), "mapping stays lazy while calm");
+    assert!(
+        solver.pending_foliage.is_some(),
+        "mapping stays lazy while calm"
+    );
 
     // Advance 3 seconds of steady+gusty +X wind at 60 Hz.
     let dt = 1.0 / 60.0;
@@ -81,11 +84,7 @@ fn real_tree_sways_downwind_with_heavy_trunk_and_seamless_collars() {
 
     // Heavy trunk has slower natural frequency than slender outer twigs.
     let trunk_w0 = solver.limbs[0].omega0;
-    let max_twig_w0 = solver
-        .limbs
-        .iter()
-        .map(|l| l.omega0)
-        .fold(0.0f32, f32::max);
+    let max_twig_w0 = solver.limbs.iter().map(|l| l.omega0).fold(0.0f32, f32::max);
     assert!(
         trunk_w0 < 1.7 && max_twig_w0 > trunk_w0 * 2.0,
         "trunk must be much heavier/slower than outer twigs (trunk={trunk_w0}, twig={max_twig_w0})"
@@ -101,10 +100,7 @@ fn real_tree_sways_downwind_with_heavy_trunk_and_seamless_collars() {
                 poses[i].base_world[2],
             );
             let gap = parent_at_collar.sub(child_at_collar).len();
-            assert!(
-                gap < 1e-4,
-                "limb {i} collar gap too large: {gap} m"
-            );
+            assert!(gap < 1e-4, "limb {i} collar gap too large: {gap} m");
         }
     }
 
@@ -114,7 +110,10 @@ fn real_tree_sways_downwind_with_heavy_trunk_and_seamless_collars() {
     let f_map = f_map.expect("foliage map produced once lazily");
     assert_eq!(f_map.len(), built.foliage.instances.len());
     assert!(f_map.iter().all(|&r| (r as usize) < pose_count));
-    assert!(solver.take_lazy_maps().0.is_none(), "lazy map only computed once");
+    assert!(
+        solver.take_lazy_maps().0.is_none(),
+        "lazy map only computed once"
+    );
 
     // Resetting wind restores exact zero bend.
     assert!(solver.reset());
@@ -230,7 +229,10 @@ fn laurelin_wind_step_and_lazy_map_budget() {
     let (fm, om) = solver.take_lazy_maps();
     let map_ms = t1.elapsed().as_secs_f64() * 1000.0;
     assert_eq!(fm.unwrap().len(), built.foliage.instances.len());
-    assert_eq!(om.unwrap().len(), built.organ.as_ref().unwrap().instances.len());
+    assert_eq!(
+        om.unwrap().len(),
+        built.organ.as_ref().unwrap().instances.len()
+    );
     let t2 = std::time::Instant::now();
     for k in 1..=60 {
         solver.advance(k as f32 / 60.0, 0.7, 0.5, 0.4);

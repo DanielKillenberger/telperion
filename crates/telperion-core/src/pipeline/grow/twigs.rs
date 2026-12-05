@@ -190,7 +190,8 @@ fn collect_active_bearers(
         active_leaf += seg_leaf;
         bearers.try_reserve(1).map_err(|_| Error::Memory {
             store: "twig layer",
-            needed: ((bearers.len() + 1) as u64).saturating_mul(std::mem::size_of::<ActiveMeta>() as u64),
+            needed: ((bearers.len() + 1) as u64)
+                .saturating_mul(std::mem::size_of::<ActiveMeta>() as u64),
         })?;
         bearers.push(ActiveMeta {
             seg_idx: i,
@@ -270,7 +271,9 @@ fn push_twig_chain(
     for (idx, &(pt, rad, dir)) in pts.iter().enumerate() {
         let pos = to_yup(pt);
         let seg_len = if idx == 0 {
-            (pos - tree.nodes[parent_node as usize].position).length().max(0.002)
+            (pos - tree.nodes[parent_node as usize].position)
+                .length()
+                .max(0.002)
         } else {
             (pos - prev_pos).length().max(0.002)
         };
@@ -304,21 +307,24 @@ fn push_twig_chain(
         node.stem = false;
         tree.nodes.push(node);
         tree.frames.push([
-            h_y.x as f32, h_y.y as f32, h_y.z as f32,
-            s_y.x as f32, s_y.y as f32, s_y.z as f32,
+            h_y.x as f32,
+            h_y.y as f32,
+            h_y.z as f32,
+            s_y.x as f32,
+            s_y.y as f32,
+            s_y.z as f32,
         ]);
-        tree.keys.push((key_mix(base_key, idx as u64, 0x6B65, 0) & 0xFFFF_FFFF) as u32);
+        tree.keys
+            .push((key_mix(base_key, idx as u64, 0x6B65, 0) & 0xFFFF_FFFF) as u32);
         tree.grown.push(seg_len);
         parent = node_idx;
         prev_pos = pos;
     }
     if flowering_share > 0.0 && parent != parent_node {
-        tree.blooms
-            .try_reserve(1)
-            .map_err(|_| Error::Memory {
-                store: "twig layer",
-                needed: ((tree.blooms.len() + 1) * std::mem::size_of::<Bloom>()) as u64,
-            })?;
+        tree.blooms.try_reserve(1).map_err(|_| Error::Memory {
+            store: "twig layer",
+            needed: ((tree.blooms.len() + 1) * std::mem::size_of::<Bloom>()) as u64,
+        })?;
         tree.blooms.push(Bloom {
             node: parent,
             share: flowering_share,
@@ -378,7 +384,11 @@ pub fn append_carried_twigs(
             let t = pose.tips[i];
             SegSpan {
                 p0: b,
-                pm: [0.5 * (b[0] + t[0]), 0.5 * (b[1] + t[1]), 0.5 * (b[2] + t[2])],
+                pm: [
+                    0.5 * (b[0] + t[0]),
+                    0.5 * (b[1] + t[1]),
+                    0.5 * (b[2] + t[2]),
+                ],
                 p1: t,
             }
         });
@@ -403,8 +413,7 @@ pub fn append_carried_twigs(
         let wood_factor = if b_info.is_end {
             1.0
         } else {
-            let base_wf =
-                (1.0 - (b_info.r_par / 0.042).min(0.75)) * (0.45 + 0.55 * b_info.l_seg);
+            let base_wf = (1.0 - (b_info.r_par / 0.042).min(0.75)) * (0.45 + 0.55 * b_info.l_seg);
             base_wf + evergreen * (0.85 - base_wf) * (if base_wf < 0.85 { 1.0 } else { 0.0 })
         };
         let max_tw = if b_info.is_end {
@@ -417,9 +426,10 @@ pub fn append_carried_twigs(
         } else {
             1usize + (2.0 * evergreen).round() as usize
         };
-        let n_twigs_raw =
-            (f64::from(b_info.total_shoots).sqrt() * (1.05 + 0.45 * evergreen) * wood_factor)
-                .ceil() as usize;
+        let n_twigs_raw = (f64::from(b_info.total_shoots).sqrt()
+            * (1.05 + 0.45 * evergreen)
+            * wood_factor)
+            .ceil() as usize;
         let n_twigs = if n_twigs_raw < min_tw {
             min_tw
         } else if n_twigs_raw > max_tw {
@@ -459,7 +469,8 @@ pub fn append_carried_twigs(
         let w_branch = evergreen * r_ramp;
         if w_branch > 0.0 {
             let span_d = sub(span.p1, span.p0);
-            let span_l = (span_d[0] * span_d[0] + span_d[1] * span_d[1] + span_d[2] * span_d[2]).sqrt();
+            let span_l =
+                (span_d[0] * span_d[0] + span_d[1] * span_d[1] + span_d[2] * span_d[2]).sqrt();
             if span_l < 0.40 {
                 let h_all = unit_or(span_d, h_base);
                 leaf_spans.push(CarriedSpan {
@@ -559,9 +570,17 @@ pub fn append_carried_twigs(
                 let (d_cl, p_next) = keep_above_ground(p, d_raw, ds);
                 d = d_cl;
                 let r_st_raw = r0 * (1.0 - 0.65 * sf);
-                let r_st = if r_st_raw > r_floor { r_st_raw } else { r_floor };
+                let r_st = if r_st_raw > r_floor {
+                    r_st_raw
+                } else {
+                    r_floor
+                };
                 chain.push((p_next, r_st, d));
-                let w_step = if st >= 2 || n_steps <= 2 { 1.0 } else { evergreen };
+                let w_step = if st >= 2 || n_steps <= 2 {
+                    1.0
+                } else {
+                    evergreen
+                };
                 if w_step > 0.0 {
                     leaf_spans.push(CarriedSpan {
                         a: p,
@@ -622,9 +641,17 @@ pub fn append_carried_twigs(
                             let sr0_raw = r_st * 0.65;
                             let sr0 = if sr0_raw > r_floor { sr0_raw } else { r_floor };
                             let sr1_raw = sr0 * 0.68;
-                            let sr1 = if sr1_raw > 0.85 * r_floor { sr1_raw } else { 0.85 * r_floor };
+                            let sr1 = if sr1_raw > 0.85 * r_floor {
+                                sr1_raw
+                            } else {
+                                0.85 * r_floor
+                            };
                             let sr2_raw = sr0 * 0.42;
-                            let sr2 = if sr2_raw > 0.72 * r_floor { sr2_raw } else { 0.72 * r_floor };
+                            let sr2 = if sr2_raw > 0.72 * r_floor {
+                                sr2_raw
+                            } else {
+                                0.72 * r_floor
+                            };
                             let tip_bloom = if b_info.is_end { flowering_share } else { 0.0 };
                             if sub_len < 0.28 {
                                 // Emit a single straight woody sub-twig + matching foliage span

@@ -48,7 +48,10 @@ fn main() {
                     grammar::Form::Switch => format!("Switch({:?})", row.number() != 0.0),
                     grammar::Form::Never => "Never".into(),
                 };
-                out += &format!("    ({:?}, crate::presets::space::Cell::{cell}),\n", row.path);
+                out += &format!(
+                    "    ({:?}, crate::presets::space::Cell::{cell}),\n",
+                    row.path
+                );
             }
             out += "];\n";
             spaces += &format!("        Preset::{} => {constant}_SPACE,\n", variant(id));

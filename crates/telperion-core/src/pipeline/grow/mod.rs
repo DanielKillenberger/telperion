@@ -27,7 +27,7 @@ mod tests;
 
 pub(crate) use convert::{grow, tree_from_parts, SeasonPose};
 #[allow(unused_imports)]
-pub(crate) use engine::{grow_closed_loop, GrowthSession, GrownTree};
+pub(crate) use engine::{grow_closed_loop, GrownTree, GrowthSession};
 #[allow(unused_imports)]
 pub(crate) use foliage_pack::CarriedCrown;
 #[cfg(feature = "geometry")]

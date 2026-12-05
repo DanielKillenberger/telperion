@@ -1,7 +1,6 @@
 //! Pass 4a pure monotone proposal generator `BuildProposal(s)` (`BENCH-V2-DESIGN.md` §5.2).
 
 use super::arena::{Segment, FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
-use crate::math::Transcendental;
 use super::mechanics::TrialSeg;
 use super::rng::{
     add, any_perp, cross, dot, key_mix, norm, parallel_transport, rodrigues, scale, sub, unit_f64,
@@ -9,6 +8,7 @@ use super::rng::{
 };
 use super::sinks::{SinkCandidate, SinkKind};
 use super::traits::{ModelConstants, Traits};
+use crate::math::Transcendental;
 
 const TAG_WANDER: u64 = 0x5741_4E44;
 const TAG_CONT_KEY: u64 = 0x434F_4E54;
@@ -86,13 +86,21 @@ fn steer_heading(
         let u_lat = [ct * ux, ct * uy, st];
         let tau_lat = traits.tropism_at(s.pa) * (1.0 - 0.5 * lam_c);
         // Smooth orthotropic retention for low-PA relay forks on excurrent/monocot trees (`0.0` on all 5 endpoints).
-        let mono = traits.whorl_strength.max((1.0 - traits.cauline_frac).clamp(0.0, 1.0)).clamp(0.0, 1.0);
+        let mono = traits
+            .whorl_strength
+            .max((1.0 - traits.cauline_frac).clamp(0.0, 1.0))
+            .clamp(0.0, 1.0);
         let ortho_w = if mono > 0.0 {
             (1.0 - s.pa / traits.pa_step_branch.max(0.10)).clamp(0.0, 1.0) * mono
-        } else { 0.0 };
+        } else {
+            0.0
+        };
         if ortho_w > 0.0 {
             let tau_up = traits.tropism_at(s.pa) * (1.0 - (1.0 - lam_c) * s.pa).max(0.15);
-            let u_mix = unit_or(add(scale(u_lat, 1.0 - ortho_w), scale([0.0, 0.0, 1.0], ortho_w)), [0.0, 0.0, 1.0]);
+            let u_mix = unit_or(
+                add(scale(u_lat, 1.0 - ortho_w), scale([0.0, 0.0, 1.0], ortho_w)),
+                [0.0, 0.0, 1.0],
+            );
             (u_mix, tau_lat + ortho_w * (tau_up - tau_lat))
         } else {
             (u_lat, tau_lat)
@@ -219,7 +227,12 @@ pub fn build_proposal(
                     path_len,
                     pa: cand.pa_new,
                     order: 1,
-                    flags: FLAG_ALIVE | if cand.pa_new < 1.0 { FLAG_TERMINAL_ALIVE } else { 0 },
+                    flags: FLAG_ALIVE
+                        | if cand.pa_new < 1.0 {
+                            FLAG_TERMINAL_ALIVE
+                        } else {
+                            0
+                        },
                     init_shoots,
                     is_epicormic: true,
                 });
@@ -313,7 +326,12 @@ pub fn build_proposal(
                         path_len: s.path_len + l_new,
                         pa: pa_cont,
                         order: s.order,
-                        flags: FLAG_ALIVE | if pa_cont < 1.0 { FLAG_TERMINAL_ALIVE } else { 0 },
+                        flags: FLAG_ALIVE
+                            | if pa_cont < 1.0 {
+                                FLAG_TERMINAL_ALIVE
+                            } else {
+                                0
+                            },
                         init_shoots: cont_shoots,
                         is_epicormic: false,
                     });
@@ -368,9 +386,8 @@ pub fn build_proposal(
                         for j in 0..m {
                             let lat_key =
                                 key_mix(s.key, u64::from(year), TAG_LAT_KEY, u64::from(j));
-                            let t_base = t_start
-                                + (1.0 - t_start)
-                                    * (f64::from(j + 1) / f64::from(m + 1));
+                            let t_base =
+                                t_start + (1.0 - t_start) * (f64::from(j + 1) / f64::from(m + 1));
                             let is_inter = whorl_w > 0.0 && n_inter > 0 && j >= n_whorl;
                             let t_attach = if whorl_w > 0.0 {
                                 let u_t = unit_f64(key_mix(lat_key, 1, 2, 3));
@@ -381,8 +398,7 @@ pub fn build_proposal(
                                             / f64::from(n_inter))
                                 } else {
                                     0.83 + 0.16
-                                        * ((f64::from(j) + 0.20 + 0.60 * u_t)
-                                            / f64::from(n_whorl))
+                                        * ((f64::from(j) + 0.20 + 0.60 * u_t) / f64::from(n_whorl))
                                 };
                                 t_base + whorl_w * (t_org - t_base)
                             } else {
@@ -406,10 +422,9 @@ pub fn build_proposal(
                                 phi_sp
                             };
                             let ins_j = if whorl_w > 0.0 {
-                                let pitch_j = (unit_f64(key_mix(lat_key, 7, 8, 9)) - 0.5)
-                                    * 0.34
-                                    * whorl_w
-                                    + if is_inter { 0.08 * whorl_w } else { 0.0 };
+                                let pitch_j =
+                                    (unit_f64(key_mix(lat_key, 7, 8, 9)) - 0.5) * 0.34 * whorl_w
+                                        + if is_inter { 0.08 * whorl_w } else { 0.0 };
                                 let raw_ins = ins_lat + pitch_j;
                                 if raw_ins < 0.35 {
                                     0.35

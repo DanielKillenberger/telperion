@@ -1,7 +1,8 @@
 //! Continuous architectural, monocot/rosette, and meso-twig traits (`/traits/form/*`).
 use crate::catalogue::{value, Blend, Bounds, Dial, Growth, Site};
 
-const TRAIT: Dial = Dial::Excluded("Architectural species trait calibrated from botanical sources.");
+const TRAIT: Dial =
+    Dial::Excluded("Architectural species trait calibrated from botanical sources.");
 
 crate::catalogue::rows! {
     #[derive(Debug, Clone, Copy, PartialEq)]

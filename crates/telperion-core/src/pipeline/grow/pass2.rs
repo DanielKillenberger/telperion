@@ -63,7 +63,11 @@ pub fn collect_light_deposits(
                 let phi = (k as f64) * traits.phyllotaxis_rad;
                 let dz = r_ros * (0.55 * (1.0 - f) - 0.15 * f);
                 deposits.push((
-                    [tip[0] + r * phi.cos_fixed(), tip[1] + r * phi.sin_fixed(), tip[2] + dz],
+                    [
+                        tip[0] + r * phi.cos_fixed(),
+                        tip[1] + r * phi.sin_fixed(),
+                        tip[2] + dz,
+                    ],
                     da,
                 ));
             }
@@ -293,8 +297,8 @@ pub fn run_pass2b_turnover(
             continue;
         }
         live_count += 1;
-        let parent_dead = arena.segs[i].parent != u32::MAX
-            && !arena.segs[arena.segs[i].parent as usize].alive();
+        let parent_dead =
+            arena.segs[i].parent != u32::MAX && !arena.segs[arena.segs[i].parent as usize].alive();
         if parent_dead {
             arena.segs[i].flags &= !(FLAG_ALIVE | FLAG_TERMINAL_ALIVE);
         } else if !is_main[i] && summer.a_above_summer[i] <= 0.0 && !has_live_apex[i] {

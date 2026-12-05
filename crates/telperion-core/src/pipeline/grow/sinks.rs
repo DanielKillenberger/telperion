@@ -2,10 +2,10 @@
 //! (`BENCH-V2-DESIGN.md` §5.2 plus `BENCH-V2-RESULTS.md` §2 epicormic delta).
 
 use super::arena::Arena;
-use crate::math::Transcendental;
 use super::light::LightField;
 use super::rng::{key_mix, unit_f64, V3};
 use super::traits::{ModelConstants, Traits};
+use crate::math::Transcendental;
 
 const TAG_LAT_DRAW: u64 = 0x4C41_5444;
 const TAG_BEARER_DRAW: u64 = 0x4245_4152;
@@ -190,10 +190,9 @@ pub fn build_sink_candidates(
                 * g_mid;
             let u_wake = unit_f64(key_mix(s.key, u64::from(year), TAG_WAKE_DRAW, 0));
             if u_wake < p_wake {
-                let pa_epi = s
-                    .pa
-                    .max(pa_step_eff.max(mc.epi_pa_floor).min(mc.epi_pa_cap))
-                    .min(1.0);
+                let pa_epi =
+                    s.pa.max(pa_step_eff.max(mc.epi_pa_floor).min(mc.epi_pa_cap))
+                        .min(1.0);
                 let v_epi = traits.vigor(pa_epi, mc);
                 let l_cap_epi = traits.shoot_max_m * v_epi * g_mid;
                 if l_cap_epi >= mc.min_flush_m {

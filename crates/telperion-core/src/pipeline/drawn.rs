@@ -6,6 +6,7 @@ use super::{
     stage::Prepared,
     Inputs, Leaves, Outputs, Request, Schedule, Stages,
 };
+use crate::memory::stage as tag;
 use crate::{
     pipeline::field::Grid,
     pipeline::foliage::{self, Instances, TwigPlacement},
@@ -14,7 +15,6 @@ use crate::{
     Result,
 };
 use std::sync::OnceLock;
-use crate::memory::stage as tag;
 
 /// Stages 3 and 4 with the wood and the leaves compiled in.
 pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<Outputs> {
@@ -127,7 +127,9 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
     let section_roundness = prepared
         .element
         .as_ref()
-        .map_or(inputs.plan.element.section_roundness, |e| e.section_roundness);
+        .map_or(inputs.plan.element.section_roundness, |e| {
+            e.section_roundness
+        });
     let motion_rig = crate::motion::MotionRig::compute(
         inputs.moe_gpa,
         section_roundness,
@@ -440,7 +442,11 @@ fn merge_instances(mut a: Instances, b: Instances) -> Instances {
     }
     let (ra, rb) = (a.reference, b.reference);
     let (ma, mb) = (ra.max(), rb.max());
-    let min = crate::math::Vec3::new(ra.min.x.min(rb.min.x), ra.min.y.min(rb.min.y), ra.min.z.min(rb.min.z));
+    let min = crate::math::Vec3::new(
+        ra.min.x.min(rb.min.x),
+        ra.min.y.min(rb.min.y),
+        ra.min.z.min(rb.min.z),
+    );
     let max = crate::math::Vec3::new(ma.x.max(mb.x), ma.y.max(mb.y), ma.z.max(mb.z));
     let merged_ref = foliage::Reference::spanning(min, max);
     let mut out = Instances::new(merged_ref);
@@ -561,7 +567,10 @@ mod motion_provenance_tests {
         let traced = surface::traced_with(&tree, 2.0, &SurfaceParams::default(), true).unwrap();
         let run1 = traced.node_to_run[1];
         let run3 = traced.node_to_run[3];
-        assert_ne!(run1, run3, "codominant sibling must live on a distinct CurveRun");
+        assert_ne!(
+            run1, run3,
+            "codominant sibling must live on a distinct CurveRun"
+        );
         let element = build_element(ElementParams::default()).unwrap();
         let oak = crate::presets::Preset::OregonWhiteOak.parameters();
         let envelope = Envelope {
@@ -579,15 +588,7 @@ mod motion_provenance_tests {
         };
         let reference = Reference::spanning(Vec3::new(-2.0, -1.0, -2.0), Vec3::new(2.0, 3.0, 2.0));
         let (instances, owners) = foliage::place_on_tracked(
-            &tree,
-            envelope,
-            7,
-            canopy,
-            None,
-            None,
-            reference,
-            &element,
-            true,
+            &tree, envelope, 7, canopy, None, None, reference, &element, true,
         )
         .unwrap();
         assert_eq!(owners.len(), instances.leaves.len());

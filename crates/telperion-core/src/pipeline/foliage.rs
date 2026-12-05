@@ -259,12 +259,30 @@ impl Instances {
             let mut lim = [p0.x, p0.x, p0.y, p0.y, p0.z, p0.z];
             for i in 1..self.leaves.len() {
                 let p = self.position(i);
-                if p.x < lim[0] { lim[0] = p.x; ext[0] = i; }
-                if p.x > lim[1] { lim[1] = p.x; ext[1] = i; }
-                if p.y < lim[2] { lim[2] = p.y; ext[2] = i; }
-                if p.y > lim[3] { lim[3] = p.y; ext[3] = i; }
-                if p.z < lim[4] { lim[4] = p.z; ext[4] = i; }
-                if p.z > lim[5] { lim[5] = p.z; ext[5] = i; }
+                if p.x < lim[0] {
+                    lim[0] = p.x;
+                    ext[0] = i;
+                }
+                if p.x > lim[1] {
+                    lim[1] = p.x;
+                    ext[1] = i;
+                }
+                if p.y < lim[2] {
+                    lim[2] = p.y;
+                    ext[2] = i;
+                }
+                if p.y > lim[3] {
+                    lim[3] = p.y;
+                    ext[3] = i;
+                }
+                if p.z < lim[4] {
+                    lim[4] = p.z;
+                    ext[4] = i;
+                }
+                if p.z > lim[5] {
+                    lim[5] = p.z;
+                    ext[5] = i;
+                }
             }
             for &idx in &ext {
                 include_instance(&self.matrix(idx), &mut bounds)?;

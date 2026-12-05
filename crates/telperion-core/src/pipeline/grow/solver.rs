@@ -259,7 +259,14 @@ pub fn apply_commit(
     } else {
         Vec::new()
     };
-    let mut moved_parent = vec![false; if traits.rosette_leaf_cap > 0.0 { n_base } else { 0 }];
+    let mut moved_parent = vec![
+        false;
+        if traits.rosette_leaf_cap > 0.0 {
+            n_base
+        } else {
+            0
+        }
+    ];
     for (k, m) in outcome.proposal.meta_segs.into_iter().enumerate() {
         let g_idx = n_base + k;
         let mut init_list = Vec::new();

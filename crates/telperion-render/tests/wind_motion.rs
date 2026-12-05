@@ -47,8 +47,14 @@ fn wind_is_dormant_at_zero_and_sways_wood_and_foliage_when_enabled() {
     let calm_shadow = renderer.shadow_depths().expect("calm shadow map");
     renderer.set_wind_time(3.5);
     let calm1 = render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
-    assert_eq!(calm0.rgba, calm1.rgba, "wind at strength=0 must be strictly dormant");
-    assert!(renderer.shadow_cached(), "calm frames must still reuse the cached shadow map");
+    assert_eq!(
+        calm0.rgba, calm1.rgba,
+        "wind at strength=0 must be strictly dormant"
+    );
+    assert!(
+        renderer.shadow_cached(),
+        "calm frames must still reuse the cached shadow map"
+    );
 
     // 2. Enabling wind visibly moves the tree AND its cast shadow map across time
     //    in both Whole and Bare views.
@@ -60,11 +66,17 @@ fn wind_is_dormant_at_zero_and_sways_wood_and_foliage_when_enabled() {
     });
     renderer.set_wind_time(0.4);
     let sway_a = render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
-    assert!(!renderer.shadow_cached(), "active wind must redraw the shadow map");
+    assert!(
+        !renderer.shadow_cached(),
+        "active wind must redraw the shadow map"
+    );
     let shadow_a = renderer.shadow_depths().expect("wind shadow map A");
     renderer.set_wind_time(1.9);
     let sway_b = render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
-    assert!(!renderer.shadow_cached(), "advancing wind phase must redraw the shadow map");
+    assert!(
+        !renderer.shadow_cached(),
+        "advancing wind phase must redraw the shadow map"
+    );
     let shadow_b = renderer.shadow_depths().expect("wind shadow map B");
     let d_whole = mean_diff(&sway_a, &sway_b);
     assert!(
@@ -108,5 +120,8 @@ fn wind_is_dormant_at_zero_and_sways_wood_and_foliage_when_enabled() {
     let leaf_a = render(&mut renderer, &leaf_cam, SIZE.0, SIZE.1).unwrap();
     renderer.set_wind_time(1.9);
     let leaf_b = render(&mut renderer, &leaf_cam, SIZE.0, SIZE.1).unwrap();
-    assert_eq!(leaf_a.rgba, leaf_b.rgba, "single-leaf view must stay stationary under wind");
+    assert_eq!(
+        leaf_a.rgba, leaf_b.rgba,
+        "single-leaf view must stay stationary under wind"
+    );
 }

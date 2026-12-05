@@ -320,7 +320,9 @@ impl Tally {
                 // zero weight and a higher system ID, while staying disjoint from overflow.
                 if slot.1 == 0.0
                     && system < slot.0
-                    && !self.overflow.contains_key(&((c as u64) << 32 | u64::from(system)))
+                    && !self
+                        .overflow
+                        .contains_key(&((c as u64) << 32 | u64::from(system)))
                 {
                     slot.0 = system;
                 }
@@ -376,10 +378,7 @@ impl Tally {
             for (key, sum) in all {
                 let (c, system) = ((key >> 32) as usize, key as u32);
                 let (cur_sys, cur_sum) = best_val[c];
-                if cur_sys == u32::MAX
-                    || sum > cur_sum
-                    || (sum == cur_sum && system < cur_sys)
-                {
+                if cur_sys == u32::MAX || sum > cur_sum || (sum == cur_sum && system < cur_sys) {
                     cells[c].limb = Some(system);
                     best_val[c] = (system, sum);
                 }

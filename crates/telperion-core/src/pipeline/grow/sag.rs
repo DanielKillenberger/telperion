@@ -247,8 +247,9 @@ fn sag_tree_inner(
             if is_creep && s.order > 0 {
                 let tau_g = cross(q_eff, [0.0, 0.0, -GRAVITY]);
                 let tau_ax = dot(tau_g, h_turned);
-                let raw_tw =
-                    (7.0 * tau_ax * s.length / (e_pa * inertia)) * scale_bend * (1.0 + 6.0 * greenness);
+                let raw_tw = (7.0 * tau_ax * s.length / (e_pa * inertia))
+                    * scale_bend
+                    * (1.0 + 6.0 * greenness);
                 let delta_tw = raw_tw / (1.0 + raw_tw.abs() / 0.07);
                 if delta_tw.abs() > 1e-12 {
                     d_rot = mat_mul(&rot_axis_angle(h_turned, delta_tw), &d_rot);

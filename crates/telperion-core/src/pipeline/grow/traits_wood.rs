@@ -1,7 +1,8 @@
 //! Continuous wood, hydraulic, carbon, and leaf physiology traits (`/traits/wood/*`).
 use crate::catalogue::{value, Blend, Bounds, Dial, Growth, Site};
 
-const TRAIT: Dial = Dial::Excluded("Physiological species trait calibrated from botanical sources.");
+const TRAIT: Dial =
+    Dial::Excluded("Physiological species trait calibrated from botanical sources.");
 
 crate::catalogue::rows! {
     #[derive(Debug, Clone, Copy, PartialEq)]

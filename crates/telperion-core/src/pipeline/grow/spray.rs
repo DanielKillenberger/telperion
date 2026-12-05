@@ -95,7 +95,17 @@ fn append_transformed(
     has_coords: bool,
 ) {
     append_transformed_aniso(
-        base, src_indices, origin, dir, roll_up, sc, sc, positions, indices, coords, has_coords,
+        base,
+        src_indices,
+        origin,
+        dir,
+        roll_up,
+        sc,
+        sc,
+        positions,
+        indices,
+        coords,
+        has_coords,
     );
 }
 
@@ -137,7 +147,11 @@ fn build_conifer_frond(base: &Element, density: f64) -> Element {
     let mut positions = Vec::with_capacity(n_base_v * n_needles);
     let mut indices = Vec::with_capacity(fine_indices.len() * n_needles + base.indices.len());
     let mut coarse = Vec::with_capacity(coarse_indices.len() * n_needles + base.indices.len());
-    let mut coords = Vec::with_capacity(if has_coords { 2 * n_base_v * n_needles } else { 0 });
+    let mut coords = Vec::with_capacity(if has_coords {
+        2 * n_base_v * n_needles
+    } else {
+        0
+    });
     let golden = 2.399963229728653_f64;
 
     for i in 0..n_needles {
@@ -167,7 +181,9 @@ fn build_conifer_frond(base: &Element, density: f64) -> Element {
         // - `roll_up` biases needle curl forward toward the shoot tip (sabre curve).
         // - `sc_rad = sc * 0.92` keeps needle width 1.3-1.8 mm (real Picea abies).
         let upper = if rz > 0.0 { rz } else { 0.0 };
-        let forward = 0.62 + 0.92 * upper * upper + 0.30 * f * f
+        let forward = 0.62
+            + 0.92 * upper * upper
+            + 0.30 * f * f
             + (unit_f64(key_mix(k, 7, 8, 9)) - 0.5) * 0.22;
         let lateral = 0.92 - 0.14 * f + (unit_f64(key_mix(k, 10, 11, 12)) - 0.5) * 0.18;
         let roll_j = (unit_f64(key_mix(k, 16, 17, 18)) - 0.5) * 0.45;
@@ -177,7 +193,11 @@ fn build_conifer_frond(base: &Element, density: f64) -> Element {
         let seat_r = 0.0008;
         let orig = Vec3::new(rx * seat_r, y_pos, rz * seat_r);
         let v_off = positions.len() as u32;
-        let use_fine = if i == 0 { &base.indices[..] } else { fine_indices };
+        let use_fine = if i == 0 {
+            &base.indices[..]
+        } else {
+            fine_indices
+        };
         append_transformed_aniso(
             base,
             use_fine,
@@ -191,7 +211,11 @@ fn build_conifer_frond(base: &Element, density: f64) -> Element {
             &mut coords,
             has_coords,
         );
-        let use_coarse = if i == 0 { &base.indices[..] } else { coarse_indices };
+        let use_coarse = if i == 0 {
+            &base.indices[..]
+        } else {
+            coarse_indices
+        };
         for &idx in use_coarse {
             coarse.push(v_off + idx);
         }
@@ -204,10 +228,13 @@ fn build_conifer_frond(base: &Element, density: f64) -> Element {
     // Use the base element's own measured coarse deviation so select.wgsl renders
     // 8-tri coarse needles at hero range (~28M tris) and 16-tri parallel-sided
     // needles automatically when the camera moves in for close inspection.
-    let coarse_dev = base
-        .levels
-        .first()
-        .map_or(0.00045, |l| if l.deviation > 0.0 { l.deviation } else { 0.00045 });
+    let coarse_dev = base.levels.first().map_or(0.00045, |l| {
+        if l.deviation > 0.0 {
+            l.deviation
+        } else {
+            0.00045
+        }
+    });
     let levels = if coarse_indices.len() < fine_indices.len() {
         vec![
             Level {
@@ -245,8 +272,9 @@ pub fn build_composite_spray(base: Element, target_area: f64, traits: &Traits) -
     let base_area = element_optical_area(&base);
     let ratio = target_area / base_area;
     if ratio > 7.5 {
-        let density =
-            ((ratio.ln_fixed() - 7.5_f64.ln_fixed()) / (120.0_f64.ln_fixed() - 7.5_f64.ln_fixed())).clamp(0.0, 1.0);
+        let density = ((ratio.ln_fixed() - 7.5_f64.ln_fixed())
+            / (120.0_f64.ln_fixed() - 7.5_f64.ln_fixed()))
+        .clamp(0.0, 1.0);
         return build_conifer_frond(&base, density);
     }
     let k = ratio.round().clamp(1.0, 5.0) as usize;

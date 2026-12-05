@@ -87,7 +87,14 @@ pub fn draw_group(
     limbs: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
     let whole = [placements, lists, masses].map(|held| held.buffer().as_entire_binding());
-    group(gpu, layout, "foliage selection", whole, starts.buffer(), limbs)
+    group(
+        gpu,
+        layout,
+        "foliage selection",
+        whole,
+        starts.buffer(),
+        limbs,
+    )
 }
 
 /// A draw group: the three whole buffers, then a start word's window at

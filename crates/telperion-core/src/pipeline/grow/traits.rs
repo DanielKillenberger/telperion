@@ -339,11 +339,11 @@ impl Traits {
     #[inline]
     pub fn break_even_c(&self, path_sap: f64, r_ls: f64, n_sap: f64) -> f64 {
         let v_over_a = self.fine_shoot_len_m / (r_ls * 1e4);
-        let leaf_plus_fine =
-            (self.c_leaf() * (1.0 + self.fine_root_ratio) + v_over_a * self.c_wood_cr())
-                / self.leaf_years
-                + self.leaf_maint_m2()
-                + v_over_a * self.rho_c() * self.sapwood_resp;
+        let leaf_plus_fine = (self.c_leaf() * (1.0 + self.fine_root_ratio)
+            + v_over_a * self.c_wood_cr())
+            / self.leaf_years
+            + self.leaf_maint_m2()
+            + v_over_a * self.rho_c() * self.sapwood_resp;
         leaf_plus_fine + path_sap * self.path_unit_cost(n_sap)
     }
     #[inline]

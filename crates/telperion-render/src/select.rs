@@ -145,7 +145,8 @@ impl Select {
                 mapped_at_creation: false,
             },
         );
-        gpu.queue.write_buffer(&dummy_limbs, 0, bytemuck::cast_slice(&[0u32]));
+        gpu.queue
+            .write_buffer(&dummy_limbs, 0, bytemuck::cast_slice(&[0u32]));
         Self {
             pipelines: bind::pipelines(gpu, &compute_layout),
             uniforms: crate::buffer::Owned::create(

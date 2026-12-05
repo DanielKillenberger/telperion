@@ -182,7 +182,13 @@ fn the_smooth_barks_hold_the_resolution_and_redraw_contracts() {
             Preset::SilverBirch => (4.05, 17.0),
             _ => (3.0, 12.0),
         };
-        measured.push((format!("{preset:?} close-up"), mean, p95, mean_bound, p95_bound));
+        measured.push((
+            format!("{preset:?} close-up"),
+            mean,
+            p95,
+            mean_bound,
+            p95_bound,
+        ));
     }
     let summary: Vec<_> = measured
         .iter()

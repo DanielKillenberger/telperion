@@ -290,7 +290,10 @@ fn wood_other_than_a_trunks_is_surfaced_off_the_ground() {
         .clone();
     // Append a low resting non-stem branch so ground-clearance clamping is exercised.
     let base_idx = tree.nodes.len() as u32;
-    for (p, at) in [(1u32, Vec3::new(0.8, 0.005, 0.0)), (base_idx, Vec3::new(1.5, 0.005, 0.0))] {
+    for (p, at) in [
+        (1u32, Vec3::new(0.8, 0.005, 0.0)),
+        (base_idx, Vec3::new(1.5, 0.005, 0.0)),
+    ] {
         let mut n = crate::tree::Node::root();
         n.position = at;
         n.parent = Some(p);

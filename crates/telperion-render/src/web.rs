@@ -356,8 +356,8 @@ impl WebRenderer {
         let order = std::sync::atomic::Ordering::Relaxed;
         let failed = live.renderer.frame_error().is_some();
         let in_flight = live.drawing.load(order);
-        let wind_active = live.renderer.scene().wind_strength > 0.0
-            && live.renderer.view() != View::Leaf;
+        let wind_active =
+            live.renderer.scene().wind_strength > 0.0 && live.renderer.view() != View::Leaf;
         if wind_active {
             live.redraw.ask();
         } else if live.wind_origin_ms.is_some() {
