@@ -127,7 +127,7 @@ pub(crate) fn sections(gpu: &Gpu, curve: &Curve) -> Owned {
 impl CurveGpu {
     /// Uploads `curve` and builds its passes; each view's budget is made at
     /// its first frame, from its pixels.
-    pub(crate) fn new(gpu: &Gpu, curve: &Curve) -> Self {
+    pub(crate) fn new(gpu: &Gpu, curve: &Curve, run_to_limb: &[u32]) -> Self {
         let points: Vec<[u32; POINT_WORDS]> = curve.packed();
         let clusters: Vec<[u32; GPU_CLUSTER_WORDS]> = curve
             .packed_clusters()
@@ -136,7 +136,10 @@ impl CurveGpu {
             .map(|(core, c)| {
                 let mut words = [0u32; GPU_CLUSTER_WORDS];
                 words[..CLUSTER_WORDS].copy_from_slice(&core);
-                words[CLUSTER_WORDS] = c.run;
+                words[CLUSTER_WORDS] = run_to_limb
+                    .get(c.run as usize)
+                    .copied()
+                    .unwrap_or(0);
                 words
             })
             .collect();
@@ -210,28 +213,19 @@ impl CurveGpu {
         let (Some(planes), Some(b)) = (cur.planes, bounds) else {
             return true;
         };
-        let xs = [b.min.x, b.max.x];
-        let ys = [b.min.y, b.max.y];
-        let zs = [b.min.z, b.max.z];
+        // Test the tree's inscribed bounding ellipsoid (the same ellipsoid
+        // `hero_pose` frames), so wide crowns like Laurelin don't fail on empty
+        // outer AABB corners while close-ups still trigger full sun surfacing.
+        let cx = 0.5 * (b.min.x + b.max.x);
+        let cy = 0.5 * (b.min.y + b.max.y);
+        let cz = 0.5 * (b.min.z + b.max.z);
+        let ex = 0.5 * (b.max.x - b.min.x);
+        let ey = 0.5 * (b.max.y - b.min.y);
+        let ez = 0.5 * (b.max.z - b.min.z);
         for p in planes {
-            let mut inside = false;
-            for &x in &xs {
-                for &y in &ys {
-                    for &z in &zs {
-                        if p[0] * x + p[1] * y + p[2] * z + p[3] >= 0.0 {
-                            inside = true;
-                        }
-                    }
-                }
-            }
-            // Require ALL 8 corners inside every frustum plane so no branch is culled.
-            let all_in = xs.iter().all(|&x| {
-                ys.iter().all(|&y| {
-                    zs.iter()
-                        .all(|&z| p[0] * x + p[1] * y + p[2] * z + p[3] >= 0.0)
-                })
-            });
-            if !inside || !all_in {
+            let d = p[0] * cx + p[1] * cy + p[2] * cz + p[3];
+            let support = ((p[0] * ex).powi(2) + (p[1] * ey).powi(2) + (p[2] * ez).powi(2)).sqrt();
+            if d < support * 0.95 {
                 return false;
             }
         }

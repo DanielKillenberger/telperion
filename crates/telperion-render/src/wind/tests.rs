@@ -48,17 +48,19 @@ fn real_tree_sways_downwind_with_heavy_trunk_and_seamless_collars() {
     }
 
     let poses = solver.poses();
-    assert_eq!(poses.len(), built.curve.runs.len());
+    assert!(!poses.is_empty() && poses.len() <= MAX_LIMBS);
+    assert_eq!(solver.run_to_limb().len(), built.curve.runs.len());
 
     // Trunk root stays bolted to the ground and bends downwind (+X), never upwind.
     let trunk_run = &built.curve.runs[0];
+    let trunk_limb = solver.run_to_limb()[0] as usize;
     let trunk_pts = built.curve.run_points(trunk_run);
     let root_p = trunk_pts.first().unwrap().centre;
     let tip_p = trunk_pts.last().unwrap().centre;
     let root_v = V3(root_p.x as f32, root_p.y as f32, root_p.z as f32);
     let tip_v = V3(tip_p.x as f32, tip_p.y as f32, tip_p.z as f32);
-    let (root_w, _) = eval_limb_cpu(root_v, &poses[0]);
-    let (tip_w, _) = eval_limb_cpu(tip_v, &poses[0]);
+    let (root_w, _) = eval_limb_cpu(root_v, &poses[trunk_limb]);
+    let (tip_w, _) = eval_limb_cpu(tip_v, &poses[trunk_limb]);
     assert!(
         root_w.sub(root_v).len() < 1e-4,
         "trunk base must stay anchored to the ground"
@@ -175,16 +177,18 @@ fn wind_shows_measurable_heavy_sway_across_species_and_gust_envelope() {
                 ra.total_cmp(&rb)
             })
             .unwrap();
+        let top_limb = solver.run_to_limb()[top_run] as usize;
+        let outer_limb = solver.run_to_limb()[outer_run] as usize;
         let mut max_outer_dx = 0.0f32;
         for step in 1..=600 {
             solver.advance(step as f32 * dt, 0.7, 0.0, 0.5);
             if step >= 120 {
                 let poses = solver.poses();
-                let (w, _) = eval_limb_cpu(tip_v, &poses[top_run]);
+                let (w, _) = eval_limb_cpu(tip_v, &poses[top_limb]);
                 let dx = w.0 - tip_v.0;
                 min_trunk_dx = min_trunk_dx.min(dx);
                 max_trunk_dx = max_trunk_dx.max(dx);
-                let (ow, _) = eval_limb_cpu(outer_v, &poses[outer_run]);
+                let (ow, _) = eval_limb_cpu(outer_v, &poses[outer_limb]);
                 max_outer_dx = max_outer_dx.max((ow.0 - outer_v.0).abs());
                 for p in poses {
                     let b = V3(p.bend[0], p.bend[1], p.bend[2]).len();
@@ -206,4 +210,38 @@ fn wind_shows_measurable_heavy_sway_across_species_and_gust_envelope() {
             "{preset:?}: limbs should flex visibly without folding (max_rad={max_limb_rad:.3})"
         );
     }
+}
+
+#[test]
+fn laurelin_wind_step_and_lazy_map_budget() {
+    let family = Preset::Laurelin.parameters();
+    let built = mesh::drawn(&family).expect("laurelin drawn");
+    let mut solver = WindSolver::default();
+    let t0 = std::time::Instant::now();
+    solver.set_tree(
+        &built.curve,
+        built.motion,
+        built.bounds,
+        Some(&built.foliage.instances),
+        built.organ.as_ref().map(|o| &o.instances),
+    );
+    let _set_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    let t1 = std::time::Instant::now();
+    let (fm, om) = solver.take_lazy_maps();
+    let map_ms = t1.elapsed().as_secs_f64() * 1000.0;
+    assert_eq!(fm.unwrap().len(), built.foliage.instances.len());
+    assert_eq!(om.unwrap().len(), built.organ.as_ref().unwrap().instances.len());
+    let t2 = std::time::Instant::now();
+    for k in 1..=60 {
+        solver.advance(k as f32 / 60.0, 0.7, 0.5, 0.4);
+    }
+    let step_ms = t2.elapsed().as_secs_f64() * 1000.0 / 60.0;
+    assert!(
+        solver.poses().len() <= MAX_LIMBS,
+        "simulated limbs must stay bounded by MAX_LIMBS"
+    );
+    assert!(
+        step_ms < 1.0 && map_ms < 80.0,
+        "Laurelin wind budget regressed: step={step_ms:.3}ms map={map_ms:.2}ms"
+    );
 }

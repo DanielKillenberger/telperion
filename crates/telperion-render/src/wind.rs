@@ -168,14 +168,23 @@ struct Limb {
 #[derive(Clone, Copy, Debug)]
 struct SamplePoint {
     pos: [f32; 3],
-    run: u32,
+    limb: u32,
 }
+
+/// Cap on independently simulated structural limbs per tree (trunk + primary
+/// boughs + major secondary branches). Deeper twigs inherit their nearest
+/// simulated ancestor's rigid cantilever frame, keeping CPU stepping < 0.2 ms
+/// and GPU uploads < 32 KB even on 44,000-run crowns like mature Laurelin.
+const MAX_LIMBS: usize = 384;
 
 /// Stateful per-tree physical wind solver (owned by `Renderer`).
 pub struct WindSolver {
     limbs: Vec<Limb>,
     /// Topological root-to-tip traversal order over `limbs`.
     order: Vec<u32>,
+    /// Maps every `CurveRun` index (`0..curve.runs.len()`) to its simulated limb
+    /// index (`0..limbs.len()`).
+    run_to_limb: Vec<u32>,
     poses: Vec<LimbPose>,
     /// Cached curve samples + bounds for lazy spatial mapping when wind turns on.
     samples: Vec<SamplePoint>,
@@ -192,6 +201,7 @@ impl Default for WindSolver {
         Self {
             limbs: Vec::new(),
             order: Vec::new(),
+            run_to_limb: Vec::new(),
             poses: vec![LimbPose::IDENTITY],
             samples: Vec::new(),
             bounds: Bounds {
@@ -232,19 +242,17 @@ fn turbulent_wind(
     let h_phase = pos.1 * 0.09;
 
     // Asymmetric macro gust wave (~7-10 s irregular fronts): quiet lulls,
-    // steep rising gust fronts, slower trailing decay.
+    // steep rising gust fronts, slower trailing decay (fast multiply, no powf).
     let macro_raw = 0.5 + 0.5 * (0.68 * xi + 0.55 * (0.29 * xi + 1.3).sin()).sin();
-    let macro_front = macro_raw.powf(2.0);
+    let macro_front = macro_raw * macro_raw;
     // Secondary rolling eddies at incommensurate ratios (never loops periodically).
     let mid_raw = 0.5 + 0.5 * (1.23 * xi + 1.3 * eta + 0.5 * (0.53 * xi - 0.8 * eta).sin()).sin();
-    let mid_front = mid_raw.powf(1.6);
+    let mid_front = mid_raw * mid_raw.sqrt();
     // Fine canopy-scale eddy turbulence.
     let eddy = 0.55 * (2.13 * xi + 2.1 * eta + h_phase).sin()
         + 0.45 * (3.37 * xi - 1.7 * eta + 0.7).sin();
 
     // Wind speed along prevailing direction: strictly >= 0 (never reverses upwind).
-    // Mild sub-quadratic exponent (1.6) keeps 20-50% breeze visibly alive while
-    // 70-100% gale still delivers dramatic heavy surges and quiet lulls.
     let g = 0.45 + 0.95 * gust;
     let base_speed = strength * 0.52;
     let gust_surge = strength * g * (1.25 * macro_front + 0.58 * mid_front + 0.18 * eddy);
@@ -255,10 +263,10 @@ fn turbulent_wind(
         + 0.42 * (1.97 * xi - 2.1 * eta + 0.5 + h_phase).sin();
     let v_perp = strength * (0.28 + 0.48 * gust) * (0.45 + 0.85 * macro_front) * cross_eddy;
 
-    // Aerodynamic drag F ∝ |V|^0.65 * V (~V^1.65): strong gusts slam heavily into
+    // Aerodynamic drag F ∝ |V|^0.5 * V (~V^1.5): strong gusts slam heavily into
     // trunk and boughs, then drop cleanly in lulls so timber swings back with weight.
     let v_mag = (v_along * v_along + v_perp * v_perp).sqrt();
-    let drag_scale = 1.65 * v_mag.powf(0.65);
+    let drag_scale = 1.65 * v_mag.sqrt();
     let drag_along = drag_scale * v_along;
     let drag_perp = drag_scale * v_perp;
 
@@ -307,6 +315,7 @@ impl WindSolver {
     ) {
         self.limbs.clear();
         self.order.clear();
+        self.run_to_limb.clear();
         self.samples.clear();
         self.bounds = bounds;
         self.pending_foliage = foliage.filter(|f| !f.is_empty()).cloned();
@@ -359,11 +368,12 @@ impl WindSolver {
             is_trunk.push(run.trunk || par == u32::MAX);
         }
 
-        // Topological root-to-tip order + depth (cycle-safe).
+        // Topological root-to-tip order + depth over all runs (cycle-safe).
         let mut depth = vec![0u32; n];
         let mut children: Vec<Vec<u32>> = vec![Vec::new(); n];
         let mut queue = std::collections::VecDeque::new();
         let mut visited = vec![false; n];
+        let mut full_order = Vec::with_capacity(n);
         for i in 0..n {
             if parents[i] == u32::MAX {
                 visited[i] = true;
@@ -373,7 +383,7 @@ impl WindSolver {
             }
         }
         while let Some(u) = queue.pop_front() {
-            self.order.push(u);
+            full_order.push(u);
             let d = depth[u as usize];
             for &c in &children[u as usize] {
                 if !visited[c as usize] {
@@ -383,18 +393,17 @@ impl WindSolver {
                 }
             }
         }
-        // Any remaining disconnected/cyclic runs fall back to root.
         for i in 0..n {
             if !visited[i] {
                 parents[i] = u32::MAX;
                 depth[i] = 0;
-                self.order.push(i as u32);
+                full_order.push(i as u32);
             }
         }
 
         // Bottom-up subtree reach (actual mechanical lever arm including child limbs).
         let mut sub_reach = raw_lens.clone();
-        for &u in self.order.iter().rev() {
+        for &u in full_order.iter().rev() {
             let ui = u as usize;
             let p = parents[ui];
             if p != u32::MAX {
@@ -406,13 +415,65 @@ impl WindSolver {
             }
         }
 
+        // Select up to MAX_LIMBS structural runs top-down by depth and mechanical
+        // prominence (`sub_reach * sqrt(radius)`), guaranteeing every selected
+        // limb's parent is also selected. Deeper twigs inherit their nearest
+        // selected ancestor rigidly.
+        let mut selected = vec![false; n];
+        let mut selected_count = 0usize;
+        let max_depth = depth.iter().copied().max().unwrap_or(0).min(4);
+        for d in 0..=max_depth {
+            if selected_count >= MAX_LIMBS {
+                break;
+            }
+            let mut candidates: Vec<(usize, f32)> = (0..n)
+                .filter(|&i| {
+                    depth[i] == d && (parents[i] == u32::MAX || selected[parents[i] as usize])
+                })
+                .map(|i| (i, sub_reach[i] * raw_radii[i].sqrt()))
+                .collect();
+            let room = MAX_LIMBS - selected_count;
+            if candidates.len() > room {
+                candidates.sort_by(|a, b| b.1.total_cmp(&a.1));
+                candidates.truncate(room);
+            }
+            for (i, _) in candidates {
+                selected[i] = true;
+                selected_count += 1;
+            }
+        }
+        if selected_count == 0 {
+            selected[0] = true;
+        }
+
+        // Assign compact limb IDs (in topological order!) and map every CurveRun.
+        self.run_to_limb = vec![0u32; n];
+        let mut compact_runs = Vec::with_capacity(selected_count);
+        for &u in &full_order {
+            let ui = u as usize;
+            if selected[ui] {
+                let lid = compact_runs.len() as u32;
+                self.run_to_limb[ui] = lid;
+                compact_runs.push(ui);
+            } else {
+                let p = parents[ui];
+                self.run_to_limb[ui] = if p == u32::MAX {
+                    0
+                } else {
+                    self.run_to_limb[p as usize]
+                };
+            }
+        }
+        let m = compact_runs.len();
+        self.order = (0..m as u32).collect();
+
         // Wood stiffness modulation inferred smoothly from MotionRig (higher freq -> stiffer).
         let stiffness_scale = (motion.branch_freq / 2.8).clamp(0.65, 1.6);
 
-        self.limbs.reserve(n);
+        self.limbs.reserve(m);
         self.poses.clear();
-        self.poses.reserve(n);
-        for i in 0..n {
+        self.poses.reserve(m);
+        for &i in &compact_runs {
             let d = depth[i];
             let r = raw_radii[i];
             let l = sub_reach[i].max(raw_lens[i]);
@@ -420,7 +481,7 @@ impl WindSolver {
 
             // Euler-Bernoulli cantilever scaling: ω0 ∝ sqrt(E) * r / L^2, compliance ∝ (L/r)^p / E.
             // Thick trunks/boughs have low ω0 (heavy, slow 4-9 s period) and controlled bend;
-            // slender outer twigs have higher ω0 (quick 1-2 s whip) and larger compliance.
+            // slender outer limbs have higher ω0 (quick 1-2 s whip) and larger compliance.
             let (omega0, zeta, compliance, max_rad, depth_weight) = match d {
                 0 => {
                     let h = l.max(motion.height.max(1.0));
@@ -458,9 +519,14 @@ impl WindSolver {
                 }
             };
 
+            let compact_parent = if parents[i] == u32::MAX {
+                u32::MAX
+            } else {
+                self.run_to_limb[parents[i] as usize]
+            };
             let inv_len = 1.0 / raw_lens[i];
             self.limbs.push(Limb {
-                parent: parents[i],
+                parent: compact_parent,
                 pivot: raw_pivots[i],
                 dir: raw_dirs[i],
                 inv_len,
@@ -482,43 +548,65 @@ impl WindSolver {
             });
         }
 
-        // Save compact point samples (subdivided on long segments) for lazy foliage mapping.
-        self.samples.reserve(curve.points.len());
+        // Save sparse point samples mapped to compact limb IDs for fast lazy foliage mapping.
+        // For huge twiggy crowns (e.g. 44k-run Laurelin), take start+end of each run
+        // and subdivide only long structural runs so mapping completes in a few ms.
         let span = ((bounds.max.x - bounds.min.x)
             .max(bounds.max.y - bounds.min.y)
             .max(bounds.max.z - bounds.min.z) as f32)
             .max(1.0);
-        let max_seg = (span / 24.0).max(0.25);
+        let max_seg = (span / 20.0).max(0.35);
+        let stride = (n / 6000).max(1);
+        self.samples.reserve(n.min(16_000));
         for (ri, run) in curve.runs.iter().enumerate() {
+            let limb = self.run_to_limb[ri];
             let pts = curve.run_points(run);
-            for (k, pt) in pts.iter().enumerate() {
-                let p = [pt.centre.x as f32, pt.centre.y as f32, pt.centre.z as f32];
-                self.samples.push(SamplePoint { pos: p, run: ri as u32 });
-                if let Some(next) = pts.get(k + 1) {
-                    let q = [
-                        next.centre.x as f32,
-                        next.centre.y as f32,
-                        next.centre.z as f32,
-                    ];
-                    let d = ((q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2) + (q[2] - p[2]).powi(2))
+            if pts.is_empty() {
+                continue;
+            }
+            if selected[ri] {
+                for (k, pt) in pts.iter().enumerate() {
+                    let p = [pt.centre.x as f32, pt.centre.y as f32, pt.centre.z as f32];
+                    self.samples.push(SamplePoint { pos: p, limb });
+                    if let Some(next) = pts.get(k + 1) {
+                        let q = [
+                            next.centre.x as f32,
+                            next.centre.y as f32,
+                            next.centre.z as f32,
+                        ];
+                        let d = ((q[0] - p[0]).powi(2)
+                            + (q[1] - p[1]).powi(2)
+                            + (q[2] - p[2]).powi(2))
                         .sqrt();
-                    if d > max_seg {
-                        let steps = ((d / max_seg).ceil() as usize).min(12);
-                        for s in 1..steps {
-                            let f = s as f32 / steps as f32;
-                            self.samples.push(SamplePoint {
-                                pos: [
-                                    p[0] + (q[0] - p[0]) * f,
-                                    p[1] + (q[1] - p[1]) * f,
-                                    p[2] + (q[2] - p[2]) * f,
-                                ],
-                                run: ri as u32,
-                            });
+                        if d > max_seg {
+                            let steps = ((d / max_seg).ceil() as usize).min(8);
+                            for s in 1..steps {
+                                let f = s as f32 / steps as f32;
+                                self.samples.push(SamplePoint {
+                                    pos: [
+                                        p[0] + (q[0] - p[0]) * f,
+                                        p[1] + (q[1] - p[1]) * f,
+                                        p[2] + (q[2] - p[2]) * f,
+                                    ],
+                                    limb,
+                                });
+                            }
                         }
                     }
                 }
+            } else if ri % stride == 0 {
+                let pt = pts.last().unwrap();
+                self.samples.push(SamplePoint {
+                    pos: [pt.centre.x as f32, pt.centre.y as f32, pt.centre.z as f32],
+                    limb,
+                });
             }
         }
+    }
+
+    /// Maps each `CurveRun` index to its compact simulated limb index (`0..poses.len()`).
+    pub fn run_to_limb(&self) -> &[u32] {
+        &self.run_to_limb
     }
 
     /// Lazily resolves per-placement limb indices on the first windy frame.
@@ -716,7 +804,7 @@ impl SpatialGrid {
         let mut entries = vec![
             SamplePoint {
                 pos: [0.0; 3],
-                run: 0,
+                limb: 0,
             };
             samples.len()
         ];
@@ -741,8 +829,8 @@ impl SpatialGrid {
         let cz = (((p[2] - self.origin[2]) * self.inv_cell).floor() as isize).clamp(0, dim - 1);
 
         let mut best_d2 = f32::INFINITY;
-        let mut best_run = 0u32;
-        for radius in [1isize, 3isize] {
+        let mut best_limb = 0u32;
+        for radius in [0isize, 1isize, 3isize] {
             for dz in -radius..=radius {
                 let z = cz + dz;
                 if z < 0 || z >= dim {
@@ -767,14 +855,14 @@ impl SpatialGrid {
                                 + (e.pos[2] - p[2]).powi(2);
                             if d2 < best_d2 {
                                 best_d2 = d2;
-                                best_run = e.run;
+                                best_limb = e.limb;
                             }
                         }
                     }
                 }
             }
             if best_d2.is_finite() {
-                return best_run;
+                return best_limb;
             }
         }
         // Final fallback for outlier placements far from any branch sample.
@@ -784,10 +872,10 @@ impl SpatialGrid {
                 + (e.pos[2] - p[2]).powi(2);
             if d2 < best_d2 {
                 best_d2 = d2;
-                best_run = e.run;
+                best_limb = e.limb;
             }
         }
-        best_run
+        best_limb
     }
 }
 

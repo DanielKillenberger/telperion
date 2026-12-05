@@ -50,8 +50,9 @@ impl Wood {
     }
 
     /// Uploads a tree's wood as its curve; no wood leaves nothing drawn.
-    pub fn submit(&mut self, gpu: &Gpu, curve: &Curve) {
-        self.curve = (!curve.clusters.is_empty()).then(|| crate::curve::CurveGpu::new(gpu, curve));
+    pub fn submit(&mut self, gpu: &Gpu, curve: &Curve, run_to_limb: &[u32]) {
+        self.curve =
+            (!curve.clusters.is_empty()).then(|| crate::curve::CurveGpu::new(gpu, curve, run_to_limb));
     }
 
     /// Surfaces the wood for `viewport` whatever the frame's size, or for the

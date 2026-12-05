@@ -254,7 +254,15 @@ impl Renderer {
         fits(&self.gpu.device.limits(), mesh)?;
         self.sun.forget();
         self.last_selection = None;
-        self.wood.submit(&self.gpu, &mesh.curve);
+        self.wind.set_tree(
+            &mesh.curve,
+            mesh.motion,
+            mesh.bounds,
+            Some(&mesh.foliage.instances),
+            mesh.organ.as_ref().map(|o| &o.instances),
+        );
+        self.wood
+            .submit(&self.gpu, &mesh.curve, self.wind.run_to_limb());
         self.foliage.submit(&self.gpu, &mesh.foliage, level);
         self.submit_organ(mesh.organ.as_ref(), level);
         let sun = self.scene.row().sun_azimuth;
@@ -265,13 +273,6 @@ impl Renderer {
             .set_leaf_reference(mesh.foliage.instances.reference);
         self.scene.set_leaf(&mesh.foliage.element);
         self.scene.set_motion(mesh.motion);
-        self.wind.set_tree(
-            &mesh.curve,
-            mesh.motion,
-            mesh.bounds,
-            Some(&mesh.foliage.instances),
-            mesh.organ.as_ref().map(|o| &o.instances),
-        );
         self.bounds = Some(mesh.bounds);
         self.level_deviations = mesh
             .foliage
