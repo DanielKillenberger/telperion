@@ -162,10 +162,13 @@ impl GrowthSession {
             });
         }
         let target = age.ceil() as u32;
-        if target > committed {
-            self.inner.try_grow_to(target)?;
-        }
+        self.inner.try_grow_to(target)?;
         Ok(self.inner.committed())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn mark_pending_creep_for_test(&mut self) {
+        self.inner.mark_pending_creep_for_test();
     }
 
     fn season_at(&self, at: f64) -> Result<pipeline::grow::SeasonPose> {

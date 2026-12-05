@@ -125,6 +125,11 @@ impl GrowthSession {
         self.age
     }
 
+    #[cfg(test)]
+    pub(crate) fn mark_pending_creep_for_test(&mut self) {
+        self.pending_creep = true;
+    }
+
     /// Traits of this session.
     pub fn traits(&self) -> &Traits {
         &self.traits

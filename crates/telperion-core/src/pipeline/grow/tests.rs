@@ -438,6 +438,7 @@ fn incremental_growth_session_and_within_year_unfolding() {
             late_idx_by_id.insert(node.identity, ni);
         }
         let mut checked_same_year_pairs = 0usize;
+        let mut interior_anchored_mids: Vec<crate::math::Vec3> = Vec::new();
         for (i, s) in core.arena().segs.iter().enumerate() {
             if !s.alive() || s.parent == u32::MAX || s.birth_year != 12 {
                 continue;
@@ -459,12 +460,15 @@ fn incremental_growth_session_and_within_year_unfolding() {
                 continue;
             };
             let p_tip = t_late.nodes[p_tip_idx].position;
-            let p_p0 = if par_steps == 2 {
+            let (p_p0, p_mid_opt) = if par_steps == 2 {
                 let p_mid_idx =
                     late_idx_by_id[&crate::tree::NodeIdentity::lineage(par.key.wrapping_add(1))];
-                t_late.nodes[p_mid_idx].position * 2.0 - p_tip
+                (
+                    t_late.nodes[p_mid_idx].position * 2.0 - p_tip,
+                    Some((p_mid_idx, t_late.nodes[p_mid_idx].position)),
+                )
             } else {
-                to_yup(sagged.bases[pu])
+                (to_yup(sagged.bases[pu]), None)
             };
             let pv_actual = p_tip - p_p0;
             let actual_len2 = pv_actual.dot(pv_actual);
@@ -481,7 +485,31 @@ fn incremental_growth_session_and_within_year_unfolding() {
                 (-1e-4..=1.0 + 1e-4).contains(&t_par_link) && perp_par < 1e-4,
                 "actual child parent node must lie on shortened parent span (t={t_par_link:.4}, perp={perp_par:.6})"
             );
-            // Also verify the actual emitted child position stays within its shortened reach + parent step.
+            // When an interior node on a 2-step parent is strictly nearer than the
+            // parent tip, assert the EXACT interior parent identity was selected.
+            if let Some((p_mid_idx, p_mid_pos)) = p_mid_opt {
+                if c_node.shoot.bud_fate == crate::tree::BudFate::Lateral {
+                    let pv_full = to_yup(sagged.tips[pu]) - to_yup(sagged.bases[pu]);
+                    let full_len2 = pv_full.dot(pv_full);
+                    if full_len2 > 1e-9 {
+                        let t_on_par = ((to_yup(sagged.bases[i]) - to_yup(sagged.bases[pu]))
+                            .dot(pv_full)
+                            / full_len2)
+                            .clamp(0.0, 1.0);
+                        let p0_intended = p_p0 + pv_full * t_on_par;
+                        let d_mid = (p_mid_pos - p0_intended).length();
+                        let d_tip = (p_tip - p0_intended).length();
+                        if d_mid + 1e-5 < d_tip {
+                            assert_eq!(
+                                c_node.parent,
+                                Some(p_mid_idx as u32),
+                                "interior lateral bud must anchor to nearer interior node, not parent tip"
+                            );
+                            interior_anchored_mids.push(p_mid_pos);
+                        }
+                    }
+                }
+            }
             let step_dist = (c_node.position - par_node_pos).length();
             let par_step_len = actual_len2.sqrt() / (par_steps as f64);
             let max_reach = s.length + par_step_len + 1e-3;
@@ -489,12 +517,32 @@ fn incremental_growth_session_and_within_year_unfolding() {
                 step_dist <= max_reach,
                 "rendered child segment ({step_dist:.4} m) exceeds shortened reach ({max_reach:.4} m)"
             );
-            let _ = i;
             checked_same_year_pairs += 1;
         }
         assert!(
-            checked_same_year_pairs > 0,
-            "spruce late spring must exercise emitted same-year parent-child pairs"
+            checked_same_year_pairs > 0 && !interior_anchored_mids.is_empty(),
+            "spruce late spring must exercise both same-year pairs ({checked_same_year_pairs}) and interior-anchored buds ({})",
+            interior_anchored_mids.len()
+        );
+
+        // Verify the ACTUAL rendered Curve starts a lateral run at the anchored interior node.
+        let mut s_curve = GrowthSession::begin(spruce.clone()).unwrap();
+        s_curve.grow_to(12.0).unwrap();
+        let late_mesh = s_curve.drawn(11.88).unwrap();
+        let mut matched_rendered_runs = 0usize;
+        for &mid_pos in &interior_anchored_mids {
+            let has_run_at_mid = late_mesh.curve.runs.iter().any(|run| {
+                !run.trunk
+                    && (late_mesh.curve.points[run.first as usize].centre - mid_pos).length() < 0.03
+            });
+            if has_run_at_mid {
+                matched_rendered_runs += 1;
+            }
+        }
+        assert_eq!(
+            matched_rendered_runs,
+            interior_anchored_mids.len(),
+            "every interior-anchored lateral must begin its rendered CurveRun at the interior parent node"
         );
     }
 
@@ -590,5 +638,25 @@ fn incremental_growth_session_and_within_year_unfolding() {
         m_1x.foliage.instances.len(),
         m_2x.foliage.instances.len(),
         "conifer span fitting must be invariant to crown.scale"
+    );
+
+    // 8. Public GrowthSession same-age retry at the horizon recovers pending creep:
+    //    drawing refuses while creep is pending, then retrying grow_to(horizon)
+    //    completes creep and restores drawing cleanly.
+    let mut s_retry = GrowthSession::begin(sp_1x.clone()).unwrap();
+    assert_eq!(s_retry.grow_to(8.0).unwrap(), 8);
+    s_retry.mark_pending_creep_for_test();
+    assert!(
+        matches!(s_retry.drawn(8.0), Err(crate::Error::Memory { store: "sag pose", .. })),
+        "drawn() must refuse an incompletely committed year while creep is pending"
+    );
+    assert_eq!(
+        s_retry.grow_to(8.0).unwrap(),
+        8,
+        "retrying grow_to at the horizon must execute pending creep"
+    );
+    assert!(
+        s_retry.drawn(8.0).unwrap().foliage.instances.len() > 0,
+        "drawn() succeeds after same-age horizon retry completes pending creep"
     );
 }
