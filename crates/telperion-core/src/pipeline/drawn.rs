@@ -39,7 +39,7 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
             let wood = request.wood.then(|| shared().and_then(wood)).transpose()?;
             let curve = alone.then(|| {
                 tag::at(tag::CURVE);
-                surface::traced(tree, surface.height, &surface.params)
+                surface::traced_with(tree, surface.height, &surface.params, request.motion)
                     .map(|t| (t.curve, t.node_to_run))
             });
             Ok((wood, curve.transpose()?))
@@ -225,7 +225,7 @@ pub(super) fn rings(
     tag::at(tag::RINGS);
     let (height, params) = (input.height, &input.params);
     let (rings, curve) = if request.wood && (request.curve || request.motion) {
-        let traced = surface::traced(tree, height, params)?;
+        let traced = surface::traced_with(tree, height, params, request.motion)?;
         let rings = surface::drawn_from(&traced, tree, height, params, seats)?;
         (rings, Some((traced.curve, traced.node_to_run)))
     } else {
@@ -496,7 +496,7 @@ mod motion_provenance_tests {
             nodes,
             ..Tree::default()
         };
-        let traced = surface::traced(&tree, 4.0, &SurfaceParams::default()).unwrap();
+        let traced = surface::traced_with(&tree, 4.0, &SurfaceParams::default(), true).unwrap();
         let owners = [4u32, 5u32, 6u32, 7u32];
         let hier = hierarchy_from_curve(
             &traced.curve,
@@ -519,6 +519,91 @@ mod motion_provenance_tests {
         assert_ne!(
             hier.foliage_limbs[0], hier.foliage_limbs[2],
             "coincident crossing nodes 3 and 5 must resolve to their distinct topological limbs"
+        );
+
+        // Zero-cost provenance gate: traced_with(..., false) allocates no node_to_run map.
+        let untracked = surface::traced_with(&tree, 4.0, &SurfaceParams::default(), false).unwrap();
+        assert!(untracked.node_to_run.is_empty());
+    }
+
+    #[test]
+    fn place_on_tracked_records_per_station_owner_across_codominant_fork() {
+        use crate::envelope::Envelope;
+        use crate::pipeline::foliage::{build_element, CanopyParams, ElementParams, Reference};
+        // A shoot where node 1 forks into a thinner primary (2) and a thicker
+        // codominant sibling (3): `shoots()` follows the widest child (0->1->3),
+        // while `surface::paths` splits codominant node 3 onto its own CurveRun!
+        // Per-station ownership must assign leaves on 0->1 to node 1's limb and
+        // leaves on 1->3 to node 3's distinct limb.
+        let mk = |parent: u32, x: f64, y: f64, r: f64| Node {
+            parent: Some(parent),
+            position: Vec3::new(x, y, 0.0),
+            radius: r,
+            start_radius: r,
+            ..Node::root()
+        };
+        let mut nodes = vec![
+            Node {
+                radius: 0.015,
+                start_radius: 0.015,
+                ..Node::root()
+            },
+            mk(0, 0.0, 1.0, 0.014),
+            mk(1, -0.5, 2.0, 0.010),
+            mk(1, 0.5, 2.0, 0.013),
+        ];
+        nodes[3].codominant = Some(1.0);
+        let tree = Tree {
+            crossover: nodes.len(),
+            nodes,
+            ..Tree::default()
+        };
+        let traced = surface::traced_with(&tree, 2.0, &SurfaceParams::default(), true).unwrap();
+        let run1 = traced.node_to_run[1];
+        let run3 = traced.node_to_run[3];
+        assert_ne!(run1, run3, "codominant sibling must live on a distinct CurveRun");
+        let element = build_element(ElementParams::default()).unwrap();
+        let oak = crate::presets::Preset::OregonWhiteOak.parameters();
+        let envelope = Envelope {
+            height: 2.0,
+            crown_base: 0.0,
+            ..oak.skeleton.envelope
+        };
+        let canopy = CanopyParams {
+            cauline: 1.0,
+            spacing: 0.12,
+            shoot_radius: 1.0,
+            surface_contact: 0.0,
+            size: 0.10,
+            ..oak.canopy
+        };
+        let reference = Reference::spanning(Vec3::new(-2.0, -1.0, -2.0), Vec3::new(2.0, 3.0, 2.0));
+        let (instances, owners) = foliage::place_on_tracked(
+            &tree,
+            envelope,
+            7,
+            canopy,
+            None,
+            None,
+            reference,
+            &element,
+            true,
+        )
+        .unwrap();
+        assert_eq!(owners.len(), instances.leaves.len());
+        assert!(!owners.is_empty());
+        let hier = hierarchy_from_curve(
+            &traced.curve,
+            Some(&owners),
+            &traced.node_to_run,
+            MotionRig::default(),
+            10.0,
+        )
+        .unwrap();
+        assert!(
+            hier.foliage_limbs.contains(&run1) && hier.foliage_limbs.contains(&run3),
+            "per-station provenance must preserve both limbs across a codominant fork (run1={run1}, run3={run3}, got={:?})",
+            hier.foliage_limbs
         );
     }
 }

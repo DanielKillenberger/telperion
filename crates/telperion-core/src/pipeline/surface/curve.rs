@@ -127,10 +127,19 @@ pub(crate) fn rows(height: f64, params: &SurfaceParams) -> Result<Curve> {
 }
 
 pub(crate) fn traced(tree: &Tree, height: f64, params: &SurfaceParams) -> Result<Traced> {
+    traced_with(tree, height, params, false)
+}
+
+pub(crate) fn traced_with(
+    tree: &Tree,
+    height: f64,
+    params: &SurfaceParams,
+    track_nodes: bool,
+) -> Result<Traced> {
     tree.validate()?;
     let mut out = rows(height, params)?;
     let height = out.height;
-    let paths = paths(tree)?;
+    let paths = super::paths::paths_with(tree, track_nodes)?;
     if paths.runs.is_empty() {
         return Ok(Traced {
             curve: out,
@@ -196,11 +205,16 @@ pub(crate) fn traced(tree: &Tree, height: f64, params: &SurfaceParams) -> Result
         out.clusters = made;
         out.runs.push(run);
     }
-    let mut node_to_run = filled(paths.node_to_path.len(), 0)?;
-    for (ni, &path_id) in paths.node_to_path.iter().enumerate() {
-        let mapped = path_to_run[path_id];
-        node_to_run[ni] = if mapped == u32::MAX { 0 } else { mapped };
-    }
+    let node_to_run = if track_nodes {
+        let mut map = filled(paths.node_to_path.len(), 0)?;
+        for (ni, &path_id) in paths.node_to_path.iter().enumerate() {
+            let mapped = path_to_run[path_id];
+            map[ni] = if mapped == u32::MAX { 0 } else { mapped };
+        }
+        map
+    } else {
+        Vec::new()
+    };
     Ok(Traced {
         curve: out,
         paths,

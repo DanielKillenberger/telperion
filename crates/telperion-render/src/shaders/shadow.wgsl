@@ -50,7 +50,8 @@ fn foliage(
 ) -> @builtin(position) vec4<f32> {
     let expanded = light.centre.xyz + (position - light.centre.xyz) * light.caster.y;
     let local = select(position, expanded, vertex < u32(light.centre.w));
-    let base = instance * u32(light.caster.x) * LEAF_WORDS;
+    let id = instance * u32(light.caster.x);
+    let base = id * LEAF_WORDS;
     let placement = leaf_transform(
         vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]),
         light.box_min.xyz,
@@ -58,14 +59,16 @@ fn foliage(
     );
     var world = placement * vec4<f32>(local, 1.0);
     if (light.wind.z > 0.0) {
+        let seat = placement[3].xyz;
         let sway = wind_offset(
-            placement[3].xyz,
+            seat,
             light.wind,
             light.motion_trunk,
             light.motion_branch,
             light.motion_gust,
         );
-        world = vec4<f32>(world.xyz + sway, 1.0);
+        let flutter = leaf_flutter(position, seat, id, light.wind, light.motion_branch);
+        world = vec4<f32>(world.xyz + sway + flutter, 1.0);
     }
     return light.matrix * world;
 }

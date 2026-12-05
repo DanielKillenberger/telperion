@@ -27,7 +27,12 @@ pub(super) struct Run<'a> {
     pub wedge: &'a super::rest::Wedge,
 }
 
-pub(super) fn place_run(run: &Run, rng: &mut Rng, out: &mut Instances) -> Result<()> {
+pub(super) fn place_run(
+    run: &Run,
+    rng: &mut Rng,
+    out: &mut Instances,
+    mut owners: Option<&mut Vec<u32>>,
+) -> Result<()> {
     let Run {
         tree,
         seed,
@@ -137,6 +142,11 @@ pub(super) fn place_run(run: &Run, rng: &mut Rng, out: &mut Instances) -> Result
         // A colouring leaf is drawn as one withering (fn-270 R5c).
         if colour > 0.0 {
             into.wither(from);
+        }
+        if kept[k].is_some() {
+            if let Some(ref mut v) = owners {
+                v.resize(out.leaves.len(), nodes[segment + 1] as u32);
+            }
         }
         sink.leaves.clear();
     }

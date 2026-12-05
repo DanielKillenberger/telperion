@@ -105,16 +105,7 @@ fn vertex(
         let sway = wind_offset(seat, u.wind, u.motion_trunk, u.motion_branch, u.motion_gust);
         var flutter = vec3<f32>(0.0);
         if (!organ) {
-            let tip_w = clamp(length(position) * 5.0, 0.0, 1.0);
-            let f_phase = u.wind.w * 7.5 + f32(id & 1023u) * 0.0061359
-                + dot(seat.xz, vec2<f32>(1.7, 2.3));
-            let amp = u.motion_branch.z * u.wind.z
-                * (0.65 + 0.35 * sin(u.wind.w * 1.9 + seat.y)) * tip_w;
-            flutter = vec3<f32>(
-                sin(f_phase) * amp,
-                cos(f_phase * 1.31) * amp * 0.6,
-                sin(f_phase * 0.87 + 1.1) * amp,
-            );
+            flutter = leaf_flutter(position, seat, id, u.wind, u.motion_branch);
         }
         world = vec4<f32>(world.xyz + sway + flutter, 1.0);
     }

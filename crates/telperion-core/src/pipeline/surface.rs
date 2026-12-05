@@ -44,7 +44,7 @@ pub(crate) use build::{faces, segments, Faces};
 #[cfg(feature = "geometry")]
 use chunks::{Layout, Piece};
 #[cfg(feature = "geometry")]
-pub(crate) use curve::{curve, traced};
+pub(crate) use curve::{curve, traced_with};
 #[cfg(feature = "geometry")]
 pub use curve::{
     Budget, Curve, CurveCluster, CurvePoint, CurveRun, Demand, PackedPoint, Tessellation, Viewer,

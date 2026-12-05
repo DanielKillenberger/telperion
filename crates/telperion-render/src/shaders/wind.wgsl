@@ -52,3 +52,26 @@ fn wind_offset(
     );
     return vec3<f32>(d_trunk.x, -0.15 * length(d_trunk) * y_norm, d_trunk.y) + d_branch;
 }
+
+/// Shared Level 3 petiole-anchored leaf flutter, evaluated identically by
+/// camera foliage and shadow foliage passes using the placement's own `id`.
+/// Strictly returns zero when `wind.z <= 0.0`.
+fn leaf_flutter(
+    local_pos: vec3<f32>,
+    seat: vec3<f32>,
+    id: u32,
+    wind: vec4<f32>,
+    motion_branch: vec4<f32>,
+) -> vec3<f32> {
+    if (wind.z <= 0.0) { return vec3<f32>(0.0); }
+    let tip_w = clamp(length(local_pos) * 5.0, 0.0, 1.0);
+    let f_phase = wind.w * 7.5 + f32(id & 1023u) * 0.0061359
+        + dot(seat.xz, vec2<f32>(1.7, 2.3));
+    let amp = motion_branch.z * wind.z
+        * (0.65 + 0.35 * sin(wind.w * 1.9 + seat.y)) * tip_w;
+    return vec3<f32>(
+        sin(f_phase) * amp,
+        cos(f_phase * 1.31) * amp * 0.6,
+        sin(f_phase * 0.87 + 1.1) * amp,
+    );
+}

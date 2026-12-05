@@ -10,12 +10,17 @@ pub(super) struct Run {
 pub(super) struct Paths {
     pub nodes: Vec<usize>,
     pub runs: Vec<Run>,
-    /// Topological owning `Paths::runs` index for every `Tree` node `0..tree.nodes.len()`.
+    /// Topological owning `Paths::runs` index for every `Tree` node when
+    /// `track_nodes` is enabled; empty (zero allocation) otherwise.
     pub node_to_path: Vec<usize>,
 }
 /// The tree's runs: each carries on into the widest child that is not a
 /// codominant sibling.
 pub(super) fn paths(tree: &Tree) -> Result<Paths> {
+    paths_with(tree, false)
+}
+
+pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     let nodes = &tree.nodes;
     let n = nodes.len();
     let mut result = Paths {
@@ -24,7 +29,7 @@ pub(super) fn paths(tree: &Tree) -> Result<Paths> {
                 .ok_or(Error::ResourceLimit("surface paths"))?,
         )?,
         runs: reserved(n)?,
-        node_to_path: filled(n, 0)?,
+        node_to_path: if track_nodes { filled(n, 0)? } else { Vec::new() },
     };
     if n < 2 {
         return Ok(result);
@@ -83,7 +88,9 @@ pub(super) fn paths(tree: &Tree) -> Result<Paths> {
         let run_id = result.runs.len();
         let start = result.nodes.len();
         result.nodes.extend([attach, at]);
-        result.node_to_path[at] = run_id;
+        if track_nodes {
+            result.node_to_path[at] = run_id;
+        }
         loop {
             let leader = leaders[at];
             let mut k = first[at];
@@ -97,7 +104,9 @@ pub(super) fn paths(tree: &Tree) -> Result<Paths> {
                 break;
             }
             result.nodes.push(leader);
-            result.node_to_path[leader] = run_id;
+            if track_nodes {
+                result.node_to_path[leader] = run_id;
+            }
             at = leader;
         }
         result.runs.push(Run {
@@ -115,9 +124,11 @@ pub(super) fn paths(tree: &Tree) -> Result<Paths> {
         });
         s += 1;
     }
-    for i in 1..n {
-        if stands[i] != i {
-            result.node_to_path[i] = result.node_to_path[stands[i]];
+    if track_nodes {
+        for i in 1..n {
+            if stands[i] != i {
+                result.node_to_path[i] = result.node_to_path[stands[i]];
+            }
         }
     }
     Ok(result)

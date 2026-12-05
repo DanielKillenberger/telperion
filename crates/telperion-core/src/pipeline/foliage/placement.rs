@@ -214,9 +214,12 @@ pub(crate) fn place_on_tracked(
     // holds a block larger than the specimen was said to cost.
     let predicted = leaves_on(tree, envelope, p, twig, &runs)?;
     reserve_all(&mut out, predicted, p)?;
-    // Which wood bears each leaf, kept where limb systems clump or motion
-    // hierarchy provenance is requested.
-    let mut owners = if p.limb_clumping > 0. || record_owners {
+    // Which wood bears each leaf: `clump_owners` keeps the run-level node for
+    // limb-system clumping (preserving clumping behaviour bit-for-bit);
+    // `motion_owners` keeps each station's exact distal segment node when
+    // `Request::motion` asks for per-leaf limb provenance.
+    let mut clump_owners = (p.limb_clumping > 0.).then(Vec::new);
+    let mut motion_owners = if record_owners {
         let mut v = Vec::new();
         v.try_reserve_exact(predicted)
             .map_err(|_| crate::Error::Memory {
@@ -245,22 +248,39 @@ pub(crate) fn place_on_tracked(
             },
             &mut rng,
             &mut out,
+            motion_owners.as_mut(),
         )?;
-        if let Some(owners) = owners.as_mut() {
+        if let Some(owners) = clump_owners.as_mut() {
             owners.resize(out.leaves.len(), nodes[1] as u32);
         }
     }
+    let sync = |clump: &mut Option<Vec<u32>>, motion: &Option<Vec<u32>>, from: usize| {
+        if let (Some(c), Some(m)) = (clump.as_mut(), motion.as_ref()) {
+            c.extend_from_slice(&m[from..]);
+        }
+    };
+    let before_cluster = out.leaves.len();
     // The short shoots' clusters at their tips (fn-223), on their own
     // streams.
-    cluster::clothe(tree, seed, p, &wedge, &mut out, owners.as_mut())?;
+    if motion_owners.is_some() {
+        cluster::clothe(tree, seed, p, &wedge, &mut out, motion_owners.as_mut())?;
+        sync(&mut clump_owners, &motion_owners, before_cluster);
+    } else {
+        cluster::clothe(tree, seed, p, &wedge, &mut out, clump_owners.as_mut())?;
+    }
+    let before_rosette = out.leaves.len();
     // A rosette at every stem apex where the rows state one, on its own
     // wood's stream, so the leaves above keep every byte.
-    rosette::clothe(tree, seed, &p, (blade, &wedge), &mut out, owners.as_mut())?;
-    if let Some(mut owners) = owners {
-        clumping::thin(tree, &mut owners, seed, p, &mut out);
-        return Ok((out, if record_owners { owners } else { Vec::new() }));
+    if motion_owners.is_some() {
+        rosette::clothe(tree, seed, &p, (blade, &wedge), &mut out, motion_owners.as_mut())?;
+        sync(&mut clump_owners, &motion_owners, before_rosette);
+    } else {
+        rosette::clothe(tree, seed, &p, (blade, &wedge), &mut out, clump_owners.as_mut())?;
     }
-    Ok((out, Vec::new()))
+    if let Some(owners) = clump_owners {
+        clumping::thin(tree, &owners, motion_owners.as_mut(), seed, p, &mut out);
+    }
+    Ok((out, motion_owners.unwrap_or_default()))
 }
 fn shoots(tree: &Tree, max_radius: f64) -> Vec<Vec<usize>> {
     let n = tree.nodes.len();
