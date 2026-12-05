@@ -124,9 +124,12 @@ export interface Growth {
    *  past the horizon, a year or more back, or not finite throws by name
    *  before anything moves; a failure spends the tree. */
   growTo(age: number): number;
-  /** Puts the tree drawn at `at`, within its last year, on the canvas in
-   *  place of the tree there. */
+  /** Puts the tree drawn at `at`, within its last year (full four-season
+   *  phenology), on the canvas in place of the tree there. */
   draw(at: number): Submitted;
+  /** Puts the tree drawn at `at` for continuous multi-year `grow in`
+   *  time-lapse (smooth shoot elongation with steady foliage, no blinking). */
+  drawUnfolding?(at: number): Submitted;
   /** Lets the growth state go. */
   dispose(): void;
 }
@@ -205,6 +208,9 @@ export async function createRenderer(
         horizon: () => handle.horizon(),
         growTo: (age) => renderer.growTo(handle, age),
         draw: (at) => JSON.parse(renderer.drawGrowth(handle, at)) as Submitted,
+        drawUnfolding: (at) => JSON.parse(
+          (renderer as unknown as { drawUnfolding(g: WebGrowth, t: number): string }).drawUnfolding(handle, at),
+        ) as Submitted,
         dispose: () => handle.free(),
       };
     },

@@ -238,6 +238,27 @@ impl SeasonPose {
             colouring,
         }
     }
+
+    /// Continuous multi-year growth unfolding pose (`grow in` time-lapse):
+    /// smoothly extends the committed year's new shoots (`0.25 -> 1.0`) while
+    /// keeping existing foliage lush and steady (`leaf_keep = 1.0`,
+    /// `colouring = 0.0`) so canopies expand organically without blinking bare
+    /// between years. Strictly returns `Self::summer()` at integer ages.
+    pub fn growth_unfold(at: f64, committed: u32) -> Self {
+        let frac = at - f64::from(committed.saturating_sub(1));
+        let done = committed == 0 || frac >= 1.0 - 1e-9;
+        if done {
+            return Self::summer();
+        }
+        let f = if frac < 0.0 { 0.0 } else { frac };
+        let u = f * f * (3.0 - 2.0 * f);
+        Self {
+            shoot_elong: 0.25 + 0.75 * u,
+            leaf_keep: 1.0,
+            leaf_scale: 0.92 + 0.08 * u,
+            colouring: 0.0,
+        }
+    }
 }
 
 /// Convert `GrownTree` into the pipeline's `Tree` with smooth structural runs, meso-twigs,
@@ -525,13 +546,15 @@ pub fn convert_to_tree_parts(
         }
         let r_base = (s.section / std::f64::consts::PI).sqrt().max(0.0015);
         let r = if elong < 1.0 {
-            r_base * (0.45 + 0.55 * elong)
+            let scaled = r_base * (0.45 + 0.55 * elong);
+            if scaled > 0.0005 { scaled } else { 0.0005 }
         } else {
             r_base
         };
         let par_r = nodes[par_node as usize].radius;
         let tip_r = if best_child[i] == u32::MAX {
-            (r * 0.72).max(0.001)
+            let floored = (r * 0.72).max(0.001);
+            if floored < r { floored } else { r }
         } else {
             r
         };
@@ -587,7 +610,7 @@ pub fn convert_to_tree_parts(
             node.parent = Some(par_node);
             node.radius = r_st;
             node.start_radius = if first_of_lateral {
-                r
+                if r > r_st { r } else { r_st }
             } else {
                 nodes[par_node as usize].radius.max(r_st)
             };

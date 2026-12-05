@@ -734,3 +734,68 @@ fn incremental_growth_session_and_within_year_unfolding() {
         );
     }
 }
+
+#[test]
+fn all_presets_survive_grow_in_and_full_year_playback() {
+    use crate::mesh::GrowthSession;
+    use crate::presets::Preset;
+    let all = [
+        ("ordinary", Preset::Ordinary.parameters()),
+        ("oregon-white-oak", Preset::OregonWhiteOak.parameters()),
+        ("norway-spruce", Preset::NorwaySpruce.parameters()),
+        ("european-beech", Preset::EuropeanBeech.parameters()),
+        ("silver-birch", Preset::SilverBirch.parameters()),
+        ("date-palm", Preset::DatePalm.parameters()),
+        ("telperion", Preset::Telperion.parameters()),
+        ("laurelin", Preset::Laurelin.parameters()),
+    ];
+
+    for (name, fam) in all {
+        let horizon = fam.age as u32;
+        let mut sess = GrowthSession::begin(fam.clone())
+            .unwrap_or_else(|e| panic!("{name}: begin failed: {e}"));
+        let mut prev_leaves = 0usize;
+        // Exercise early years, the exact age-36 ordinary spring repro, and final years.
+        let mut sample_years: Vec<u32> = (1..=horizon.min(4)).collect();
+        if horizon >= 36 {
+            sample_years.push(36);
+        }
+        if horizon > 4 {
+            sample_years.push(horizon - 1);
+            sample_years.push(horizon);
+        }
+        sample_years.sort_unstable();
+        sample_years.dedup();
+        for y in sample_years {
+            for frac in [0.35, 0.70, 1.0] {
+                let at = if frac == 1.0 { f64::from(y) } else { f64::from(y - 1) + frac };
+                sess.grow_to(at)
+                    .unwrap_or_else(|e| panic!("{name} grow_to({at}) failed: {e}"));
+                let mesh = sess
+                    .drawn_growth(at)
+                    .unwrap_or_else(|e| panic!("{name} drawn_growth({at}) failed: {e}"));
+                // Continuous `grow in` unfolding must never blink deciduous crowns bare.
+                if y > 4 && frac < 1.0 && prev_leaves > 0 {
+                    assert!(
+                        mesh.foliage.instances.len() * 2 >= prev_leaves,
+                        "{name} at {at} dropped foliage sharply ({} vs prev {prev_leaves})",
+                        mesh.foliage.instances.len()
+                    );
+                }
+                if frac == 1.0 {
+                    prev_leaves = mesh.foliage.instances.len();
+                }
+            }
+            // Also verify spring seasonal draw at every sampled year (catches tip_r > r).
+            sess.drawn(f64::from(y - 1) + 0.78)
+                .unwrap_or_else(|e| panic!("{name} spring drawn({y}-0.22) failed: {e}"));
+        }
+        for k in 1..=12 {
+            let at = f64::from(horizon - 1) + f64::from(k) / 12.0;
+            sess.grow_to(at)
+                .unwrap_or_else(|e| panic!("{name} year grow_to({at}) failed: {e}"));
+            sess.drawn(at)
+                .unwrap_or_else(|e| panic!("{name} year drawn({at}) failed: {e}"));
+        }
+    }
+}

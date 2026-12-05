@@ -170,6 +170,11 @@ export async function createStage(
           schedule();
           return submitted;
         },
+        drawUnfolding: (at) => {
+          const submitted = growth.drawUnfolding ? growth.drawUnfolding(at) : growth.draw(at);
+          schedule();
+          return submitted;
+        },
         dispose: () => growth.dispose(),
       };
     },

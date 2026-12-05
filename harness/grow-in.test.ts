@@ -28,6 +28,7 @@ function fakeGrowth(horizon: number, log: string[]): Growth {
     horizon: () => horizon,
     growTo: (age) => { log.push(`grow ${age}`); committed = Math.max(committed, Math.ceil(age)); return committed; },
     draw: (at) => { log.push(`draw ${at}`); return { foliageInstances: at } as unknown as Submitted; },
+    drawUnfolding: (at) => { log.push(`unfold ${at}`); return { foliageInstances: at } as unknown as Submitted; },
     dispose: () => { log.push("dispose"); },
   };
 }
@@ -56,14 +57,14 @@ function setup(horizon = 3) {
 it("grows in across sub-year unfolding frames per year and plays the year on the same tree", async () => {
   const { log, grower, pace, held, waits } = setup(2);
   await draw(grower, held, "grow", OAK, pace());
-  expect(growInAges(2)).toEqual([0.78, 0.88, 1, 1.78, 1.88, 2]);
-  expect(log.filter((l) => l.startsWith("draw"))).toEqual([
-    "draw 0.78",
-    "draw 0.88",
-    "draw 1",
-    "draw 1.78",
-    "draw 1.88",
-    "draw 2",
+  expect(growInAges(2)).toEqual([0.35, 0.7, 1, 1.35, 1.7, 2]);
+  expect(log.filter((l) => l.startsWith("unfold"))).toEqual([
+    "unfold 0.35",
+    "unfold 0.7",
+    "unfold 1",
+    "unfold 1.35",
+    "unfold 1.7",
+    "unfold 2",
   ]);
   expect(waits).toEqual(Array(2 * GROW_SUBSTEPS.length - 1).fill(GROW_STEP_MS));
   log.length = 0;
@@ -87,10 +88,10 @@ it("a run a newer request replaced stops between its draws, and a new grow-in le
   expect(stopped).toBeNull();
   expect(log.filter((l) => !l.startsWith("wait"))).toEqual([
     "begin oak",
-    "grow 0.78",
-    "draw 0.78",
-    "grow 0.88",
-    "draw 0.88",
+    "grow 0.35",
+    "unfold 0.35",
+    "grow 0.7",
+    "unfold 0.7",
   ]);
   log.length = 0;
   await draw(grower, held, "year", NORWAY_SPRUCE, pace());

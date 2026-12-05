@@ -22,13 +22,13 @@ import { wire } from "../src/browser/wire";
 export const FLOOR_MS = 150;
 
 /** Sub-year frame floor during smooth "grow in" playback (`fn-388`): keeps
- *  each spring-elongation -> summer-settle beat fluid without dragging. */
-export const GROW_STEP_MS = 60;
+ *  multi-year shoot extension fluid without dragging. */
+export const GROW_STEP_MS = 50;
 
 /** Sub-year unfolding offsets within each simulated year during "grow in":
- *  spring shoot elongation & leaf expansion -> full summer elastic settle,
- *  avoiding autumn/winter strobing across multi-decade horizons. */
-export const GROW_SUBSTEPS = [0.78, 0.88, 1.0] as const;
+ *  continuous shoot extension across `(0, 1]` using `drawUnfolding` so
+ *  existing foliage stays lush without seasonal bare-winter blinking. */
+export const GROW_SUBSTEPS = [0.35, 0.7, 1.0] as const;
 
 /** How many draws "play the year" takes through the last year: a month
  *  each, the host's "4 or more". */
@@ -75,13 +75,14 @@ export async function drawEach(
   ages: number[],
   pace: Pace,
   stepMs = FLOOR_MS,
+  unfolding = false,
 ): Promise<Submitted | null> {
   let last: Submitted | null = null;
   for (const at of ages) {
     if (last !== null) await pace.wait(stepMs);
     if (!pace.current()) return null;
     growth.growTo(at);
-    last = growth.draw(at);
+    last = unfolding && growth.drawUnfolding ? growth.drawUnfolding(at) : growth.draw(at);
     pace.drawn(at, last);
   }
   return last;
@@ -138,6 +139,7 @@ export async function draw(grower: Grower, held: Held, kind: Kind, family: Famil
     kind === "grow" ? growInAges(horizon) : yearAges(horizon),
     pace,
     kind === "grow" ? GROW_STEP_MS : FLOOR_MS,
+    kind === "grow",
   );
 }
 

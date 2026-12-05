@@ -361,11 +361,13 @@ pub fn append_carried_twigs(
             needed: (bearers.len() * std::mem::size_of::<CarriedBearer>()) as u64,
         })?;
     let mut chain: Vec<(V3, f64, V3)> = Vec::with_capacity(8);
+    let mut skipped_any = false;
 
     for b_info in &bearers {
         let i = b_info.seg_idx;
         let par_node = seg_nodes[i];
         if par_node == u32::MAX {
+            skipped_any = true;
             continue;
         }
         let s = &segs[i];
@@ -687,10 +689,15 @@ pub fn append_carried_twigs(
         });
     }
 
+    let total_leaf = if skipped_any {
+        carried_bearers.iter().map(|b| b.eff_leaf).sum()
+    } else {
+        tree_total_leaf
+    };
     Ok(Some(CarriedCrown {
         traits: *traits,
         bearers: carried_bearers,
-        total_leaf: tree_total_leaf,
+        total_leaf,
         scale: scale_factor,
         season_leaf_keep: 1.0,
         season_leaf_scale: 1.0,

@@ -64,6 +64,24 @@ impl WebRenderer {
         live.redraw.ask();
         Ok(submitted_json(&submitted))
     }
+
+    /// `growth` drawn at `at` for continuous multi-year `grow in` time-lapse
+    /// playback: smoothly elongates the newest year's shoots while keeping
+    /// existing foliage lush (zero winter/budburst canopy blinking).
+    #[wasm_bindgen(js_name = drawUnfolding)]
+    pub fn draw_unfolding(
+        &self,
+        growth: &mut WebGrowth,
+        at: f64,
+    ) -> std::result::Result<String, JsError> {
+        let mesh = growth.session.drawn_growth(at).map_err(core_error)?;
+        let mut live = self.borrow()?;
+        let submitted = live.renderer.submit(&mesh).map_err(js_error)?;
+        live.renderer.set_family(growth.session.family());
+        live.renderer.set_colouring(0.0);
+        live.redraw.ask();
+        Ok(submitted_json(&submitted))
+    }
 }
 
 /// The parameters as the page sent them, parsed.

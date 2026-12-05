@@ -173,7 +173,7 @@ impl GrowthSession {
         self.inner.mark_pending_creep_for_test();
     }
 
-    fn season_at(&self, at: f64) -> Result<pipeline::grow::SeasonPose> {
+    fn validate_at(&self, at: f64) -> Result<u32> {
         let committed = self.inner.committed();
         if committed == 0
             || !at.is_finite()
@@ -185,6 +185,11 @@ impl GrowthSession {
                 value: format!("{at}"),
             });
         }
+        Ok(committed)
+    }
+
+    fn season_at(&self, at: f64) -> Result<pipeline::grow::SeasonPose> {
+        let committed = self.validate_at(at)?;
         Ok(pipeline::grow::SeasonPose::at_age(
             at,
             committed,
@@ -197,9 +202,7 @@ impl GrowthSession {
         Ok(self.season_at(at)?.colouring)
     }
 
-    /// Build the renderer's `TreeMesh` at continuous age `at` through the single pipeline.
-    pub fn drawn(&self, at: f64) -> Result<TreeMesh> {
-        let season = self.season_at(at)?;
+    fn drawn_with_season(&self, season: pipeline::grow::SeasonPose) -> Result<TreeMesh> {
         let committed = self.inner.committed();
         let mut family_at = self.family.clone();
         family_at.age = f64::from(committed);
@@ -221,6 +224,21 @@ impl GrowthSession {
             pipeline::Request::drawn(),
             0.0,
         )?)
+    }
+
+    /// Build the renderer's `TreeMesh` at continuous age `at` with full four-season
+    /// phenology (autumn colouring, deciduous leaf fall, bare winter, spring budburst).
+    pub fn drawn(&self, at: f64) -> Result<TreeMesh> {
+        let season = self.season_at(at)?;
+        self.drawn_with_season(season)
+    }
+
+    /// Build the renderer's `TreeMesh` at continuous age `at` for smooth multi-year
+    /// `grow in` time-lapse playback (extending new shoots without seasonal leaf strobing).
+    pub fn drawn_growth(&self, at: f64) -> Result<TreeMesh> {
+        let committed = self.validate_at(at)?;
+        let season = pipeline::grow::SeasonPose::growth_unfold(at, committed);
+        self.drawn_with_season(season)
     }
 }
 
