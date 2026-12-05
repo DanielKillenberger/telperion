@@ -292,15 +292,48 @@ fn sag_tree_inner(
             }
         }
 
-        let r_here = mat_mul(&d_rot, &r_parent);
+        let mut r_here = mat_mul(&d_rot, &r_parent);
         bases[i] = base_pos;
-        if d_rot == MAT3_ID {
-            tips[i] = add(base_pos, mat_vec(&r_parent, d_unbent));
+        let mut tip_pos = if d_rot == MAT3_ID {
+            add(base_pos, mat_vec(&r_parent, d_unbent))
         } else {
             let h_mid = add(mat_vec(&r_parent, d_unbent), mat_vec(&r_here, d_unbent));
             let dir = unit_or(h_mid, mat_vec(&r_here, h_v));
-            tips[i] = add(base_pos, scale(dir, s.length));
+            add(base_pos, scale(dir, s.length))
+        };
+        // Rigid ground-clearance lift for non-trunk limbs: if a drooping shoot
+        // would push its tip below 0.25 m (room for hanging foliage above y = 0),
+        // rotate it rigidly upward around its horizontal normal axis. Strictly
+        // dormant everywhere tip_pos[2] >= 0.25 m.
+        if s.order > 0 && s.length > 1e-9 && tip_pos[2] < 0.25 {
+            let cur_dir = unit_or(sub(tip_pos, base_pos), mat_vec(&r_here, h_v));
+            let raw_need = (0.25 - base_pos[2]) / s.length;
+            let need_z = if raw_need < -0.98 {
+                -0.98
+            } else if raw_need > 0.98 {
+                0.98
+            } else {
+                raw_need
+            };
+            let cur_z = if cur_dir[2] < -1.0 {
+                -1.0
+            } else if cur_dir[2] > 1.0 {
+                1.0
+            } else {
+                cur_dir[2]
+            };
+            if need_z > cur_z {
+                let lift_ang = need_z.asin_fixed() - cur_z.asin_fixed();
+                if lift_ang > 1e-9 {
+                    let lift_ax = unit_or(cross(cur_dir, [0.0, 0.0, 1.0]), [1.0, 0.0, 0.0]);
+                    let r_lift = rot_axis_angle(lift_ax, lift_ang);
+                    r_here = mat_mul(&r_lift, &r_here);
+                    let lifted_dir = mat_vec(&r_lift, cur_dir);
+                    tip_pos = add(base_pos, scale(lifted_dir, s.length));
+                }
+            }
         }
+        tips[i] = tip_pos;
         headings[i] = mat_vec(&r_here, h_v);
         sides[i] = mat_vec(&r_here, sd_v);
         rots[i] = r_here;

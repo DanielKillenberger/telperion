@@ -91,6 +91,38 @@ fn steer_step(
     unit_or(add(dir, delta), dir)
 }
 
+/// Keep synthesized fine twigs above the ground clearance plane (`z >= 0.22 m`
+/// so hanging foliage stays above `y = 0`) by smoothly tilting `dir` upward
+/// while preserving exact segment length. Strictly dormant when `next[2] >= 0.22`.
+#[inline]
+fn keep_above_ground(origin: V3, dir: V3, step: f64) -> (V3, V3) {
+    let next = add(origin, scale(dir, step));
+    let clearance = 0.22;
+    let below = step > 1e-9 && next[2] < clearance;
+    if below {
+        let raw_z = (clearance - origin[2]) / step;
+        let need_z = if raw_z < -0.95 {
+            -0.95
+        } else if raw_z > 0.95 {
+            0.95
+        } else {
+            raw_z
+        };
+        let xy_sq = 1.0 - need_z * need_z;
+        let xy = if xy_sq > 0.0 { xy_sq.sqrt() } else { 0.0 };
+        let cur_xy = dir[0].hypot_fixed(dir[1]);
+        let lifted = if cur_xy > 1e-9 {
+            [dir[0] * (xy / cur_xy), dir[1] * (xy / cur_xy), need_z]
+        } else {
+            [xy, 0.0, need_z]
+        };
+        let d_u = unit_or(lifted, [0.0, 0.0, 1.0]);
+        (d_u, add(origin, scale(d_u, step)))
+    } else {
+        (dir, next)
+    }
+}
+
 struct ActiveMeta {
     seg_idx: usize,
     total_shoots: u32,
@@ -512,7 +544,7 @@ pub fn append_carried_twigs(
 
             for st in 1..=n_steps {
                 let sf = (st as f64) / (n_steps as f64);
-                d = steer_step(
+                let d_raw = steer_step(
                     d,
                     g_seg,
                     ds,
@@ -522,7 +554,8 @@ pub fn append_carried_twigs(
                     key_mix(k, st as u64, 7, 8),
                     droop_base,
                 );
-                let p_next = add(p, scale(d, ds));
+                let (d_cl, p_next) = keep_above_ground(p, d_raw, ds);
+                d = d_cl;
                 let r_st_raw = r0 * (1.0 - 0.65 * sf);
                 let r_st = if r_st_raw > r_floor { r_st_raw } else { r_floor };
                 chain.push((p_next, r_st, d));
@@ -562,7 +595,7 @@ pub fn append_carried_twigs(
                                 ),
                                 d,
                             );
-                            let sd1 = steer_step(
+                            let sd1_raw = steer_step(
                                 s_d0,
                                 g_seg,
                                 0.5 * sub_len,
@@ -572,8 +605,8 @@ pub fn append_carried_twigs(
                                 key_mix(fk, si as u64, 12, 13),
                                 0.75,
                             );
-                            let sp1 = add(p_next, scale(sd1, 0.5 * sub_len));
-                            let sd2 = steer_step(
+                            let (sd1, sp1) = keep_above_ground(p_next, sd1_raw, 0.5 * sub_len);
+                            let sd2_raw = steer_step(
                                 sd1,
                                 g_seg,
                                 0.5 * sub_len,
@@ -583,7 +616,7 @@ pub fn append_carried_twigs(
                                 key_mix(fk, si as u64, 14, 15),
                                 0.95,
                             );
-                            let sp2 = add(sp1, scale(sd2, 0.5 * sub_len));
+                            let (sd2, sp2) = keep_above_ground(sp1, sd2_raw, 0.5 * sub_len);
                             let sr0_raw = r_st * 0.65;
                             let sr0 = if sr0_raw > r_floor { sr0_raw } else { r_floor };
                             let sr1_raw = sr0 * 0.68;
