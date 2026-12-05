@@ -22,7 +22,7 @@ fn trunk_for(tree: &telperion_core::mesh::TreeMesh) -> Camera {
         .max_by(|a, b| a.radius.total_cmp(&b.radius))
         .map(|p| (p.centre, p.radius))
         .unwrap_or((Vec3::new(0.0, 2.0, 0.0), 0.22));
-    let d = (r * 3.8).clamp(0.55, 2.5);
+    let d = (r * 3.0).clamp(0.55, 2.5);
     let side = d / 2.0_f64.sqrt();
     Camera {
         position: Vec3::new(at.x + side, at.y + 0.12 * d, at.z - side),

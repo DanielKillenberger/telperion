@@ -438,7 +438,7 @@ fn incremental_growth_session_and_within_year_unfolding() {
             late_idx_by_id.insert(node.identity, ni);
         }
         let mut checked_same_year_pairs = 0usize;
-        let mut interior_anchored_mids: Vec<crate::math::Vec3> = Vec::new();
+        let mut interior_anchored: Vec<(crate::math::Vec3, crate::math::Vec3)> = Vec::new();
         for (i, s) in core.arena().segs.iter().enumerate() {
             if !s.alive() || s.parent == u32::MAX || s.birth_year != 12 {
                 continue;
@@ -477,6 +477,11 @@ fn incremental_growth_session_and_within_year_unfolding() {
             }
             // Check the ACTUAL rendered parent node linked by `c_node.parent`.
             let c_node = &t_late.nodes[ci];
+            let c_steps = if s.length > 0.25 { 2u64 } else { 1u64 };
+            let c_tip_pos = late_idx_by_id
+                .get(&crate::tree::NodeIdentity::lineage(s.key.wrapping_add(c_steps)))
+                .map(|&idx| t_late.nodes[idx].position)
+                .unwrap_or(c_node.position);
             let par_node_pos = t_late.nodes[c_node.parent.unwrap() as usize].position;
             let t_par_link = (par_node_pos - p_p0).dot(pv_actual) / actual_len2;
             let proj_par = p_p0 + pv_actual * t_par_link;
@@ -505,7 +510,7 @@ fn incremental_growth_session_and_within_year_unfolding() {
                                 Some(p_mid_idx as u32),
                                 "interior lateral bud must anchor to nearer interior node, not parent tip"
                             );
-                            interior_anchored_mids.push(p_mid_pos);
+                            interior_anchored.push((p_mid_pos, c_tip_pos));
                         }
                     }
                 }
@@ -520,30 +525,39 @@ fn incremental_growth_session_and_within_year_unfolding() {
             checked_same_year_pairs += 1;
         }
         assert!(
-            checked_same_year_pairs > 0 && !interior_anchored_mids.is_empty(),
+            checked_same_year_pairs > 0 && !interior_anchored.is_empty(),
             "spruce late spring must exercise both same-year pairs ({checked_same_year_pairs}) and interior-anchored buds ({})",
-            interior_anchored_mids.len()
+            interior_anchored.len()
         );
 
-        // Verify the ACTUAL rendered Curve starts a lateral run at the anchored interior node.
+        // Verify 1-to-1 rendered CurveRun identity: every qualifying interior-anchored
+        // lateral maps to its OWN distinct non-trunk CurveRun starting at `mid_pos`
+        // and reaching that lateral's `c_tip_pos` (no run reuse across laterals).
         let mut s_curve = GrowthSession::begin(spruce.clone()).unwrap();
         s_curve.grow_to(12.0).unwrap();
         let late_mesh = s_curve.drawn(11.88).unwrap();
-        let mut matched_rendered_runs = 0usize;
-        for &mid_pos in &interior_anchored_mids {
-            let has_run_at_mid = late_mesh.curve.runs.iter().any(|run| {
-                !run.trunk
-                    && (late_mesh.curve.points[run.first as usize].centre - mid_pos).length() < 0.03
+        let mut used_runs = std::collections::HashSet::new();
+        for &(mid_pos, tip_pos) in &interior_anchored {
+            let found = late_mesh.curve.runs.iter().enumerate().find(|(ri, run)| {
+                if run.trunk || used_runs.contains(ri) {
+                    return false;
+                }
+                let start = run.first as usize;
+                let end = start + run.count as usize;
+                let start_ok = (late_mesh.curve.points[start].centre - mid_pos).length() < 0.03;
+                let tip_ok = late_mesh.curve.points[start..end]
+                    .iter()
+                    .any(|pt| (pt.centre - tip_pos).length() < 0.015);
+                start_ok && tip_ok
             });
-            if has_run_at_mid {
-                matched_rendered_runs += 1;
-            }
+            let (ri, _) = found.unwrap_or_else(|| {
+                panic!(
+                    "expected a distinct rendered CurveRun starting at {mid_pos:?} and reaching {tip_pos:?}"
+                )
+            });
+            used_runs.insert(ri);
         }
-        assert_eq!(
-            matched_rendered_runs,
-            interior_anchored_mids.len(),
-            "every interior-anchored lateral must begin its rendered CurveRun at the interior parent node"
-        );
+        assert_eq!(used_runs.len(), interior_anchored.len());
     }
 
     // 4. First-year seedling (age = 1) unfolds strictly during year-1 spring while

@@ -64,8 +64,9 @@ fn every_preset_is_the_family_it_was() {
         // Hollstein's two classes.
         // fn-383 (Rung 2A) calibrated real-species materials; fn-384 (Rung 2B)
         // added the 64 continuous closed-loop `/traits/wood/*` and `/traits/form/*`
-        // rows across all presets.
-        11_393_678_128_882_744_268,
+        // rows across all presets; fn-387 calibrated `norway-spruce.values`
+        // against Picea abies literature (`OSU-SPRUCE`/`NCSU-SPRUCE`, 3/3 pass).
+        1_526_383_050_046_506_858,
         "{}",
         digest(&text)
     );
@@ -132,8 +133,9 @@ fn every_walk_is_the_walk_it_was() {
         // the sapwood rows at two tree heights, in every family at their
         // neutral 1, 1, 0, 0, and gave the oak Phillips's two plots and
         // Hollstein's two classes.
-        // fn-383/fn-384: calibrated materials + 64 closed-loop `/traits/*` rows.
-        3_323_510_256_793_742_072,
+        // fn-383/fn-384: calibrated materials + 64 closed-loop `/traits/*` rows;
+        // fn-387: Picea abies calibration in `norway-spruce.values`.
+        11_917_431_913_547_234_788,
         "{}",
         digest(&text)
     );
@@ -169,8 +171,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // the sapwood rows at two tree heights, in every family at their
         // neutral 1, 1, 0, 0, and gave the oak Phillips's two plots and
         // Hollstein's two classes.
-        // fn-383/fn-384: calibrated materials + 64 closed-loop `/traits/*` rows.
-        10_318_666_199_210_501_813,
+        // fn-383/fn-384: calibrated materials + 64 closed-loop `/traits/*` rows;
+        // fn-387: Picea abies calibration in `norway-spruce.values`.
+        16_382_457_336_486_458_441,
         "{}",
         digest(&text)
     );
