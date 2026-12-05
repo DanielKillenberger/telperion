@@ -207,11 +207,7 @@ fn bark_field_filtered(circle: vec2<f32>, along: f32, radius: f32,
     // mid-to-hero viewing distances without aliasing or shifting far means.
     let ridges_kept = bark_resolved(scale_pixel);
     let macro_scale = 3.5;
-    let macro_kept = select(
-        0.0,
-        bark_resolved(scale_pixel / macro_scale) * (1.0 - ridges_kept),
-        furrow > 0.0,
-    );
+    let macro_kept = select(0.0, bark_resolved(scale_pixel / macro_scale), furrow > 0.0);
     let size = bark_plate_size(plate.x, girth);
     let plates_kept = select(0.0, bark_resolved(max(footprint.x, footprint.y) / size),
         size > 0.0);
