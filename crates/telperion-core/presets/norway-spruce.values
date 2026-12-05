@@ -517,14 +517,14 @@
 /traits/wood/leafDarkRespRate = 0.35
 /traits/wood/frootMaintRate = 0.69
 /traits/wood/leafYears = 6.0
-/traits/wood/pMax = 0.432
+/traits/wood/pMax = 0.468
 /traits/wood/lightHalf = 0.12
 /traits/wood/extinctionK = 0.5
 /traits/form/heightScale = 61.0
 /traits/form/shootMaxM = 1.18
-/traits/form/apicalControl = 0.74
-/traits/form/branchReadiness = 2.4
-/traits/form/paStepBranch = 0.155
+/traits/form/apicalControl = 0.77
+/traits/form/branchReadiness = 9.5
+/traits/form/paStepBranch = 0.135
 /traits/form/paAgingRate = 0.003
 /traits/form/insertionRad = 1.18
 /traits/form/insertionPaSlope = 0.26
@@ -537,7 +537,7 @@
 /traits/form/wanderHi = 0.22
 /traits/form/sympodialAbort = 0.0
 /traits/form/phyllotaxisRad = 1.25663706
-/traits/form/acrotonyStart = 0.8
+/traits/form/acrotonyStart = 0.45
 /traits/form/whorlStrength = 1.0
 /traits/form/lateralPlanarity = 0.85
 /traits/form/boughUpturn = 0.58
@@ -551,7 +551,7 @@
 /traits/form/fineShootLeafM2 = 0.024
 /traits/form/twigDroopLo = 0.8
 /traits/form/twigDroopHi = 2.15
-/traits/form/twigReachM = 0.72
+/traits/form/twigReachM = 0.82
 /traits/form/twigPlagiotropy = 0.28
 /traits/form/twigLightSeek = 0.1
-/traits/form/twigForkProb = 0.86
+/traits/form/twigForkProb = 0.94

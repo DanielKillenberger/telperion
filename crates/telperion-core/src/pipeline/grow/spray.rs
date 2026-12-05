@@ -130,8 +130,8 @@ fn build_conifer_frond(base: &Element, density: f64) -> Element {
     } else {
         density
     };
-    let n_needles = (88.0 + 36.0 * d_c).round() as usize;
-    let shoot_len = 0.165 + 0.025 * d_c;
+    let n_needles = (100.0 + 44.0 * d_c).round() as usize;
+    let shoot_len = 0.140 + 0.015 * d_c;
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
     let mut positions = Vec::with_capacity(n_base_v * n_needles);

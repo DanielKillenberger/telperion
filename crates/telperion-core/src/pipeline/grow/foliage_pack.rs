@@ -104,7 +104,7 @@ fn allocate_counts(bearers: &[CarriedBearer], total_leaf: f64, budget: usize) ->
 /// redistribute their excess to 1st-degree branches and zero twigs sit bare.
 #[cfg(feature = "geometry")]
 fn allocate_conifer_spans(bearers: &[CarriedBearer], sc_unit: f64, budget: usize) -> Vec<usize> {
-    let step_nom = 0.155 * sc_unit;
+    let step_nom = 0.135 * sc_unit;
     let n = bearers.len();
     let mut caps = vec![0usize; n];
     let mut weights = vec![0.0_f64; n];
@@ -275,7 +275,7 @@ pub fn place_carried_sprays(
             let dy_s = sp.b[1] - sp.a[1];
             let dz_s = sp.b[2] - sp.a[2];
             let span_len = (dx_s * dx_s + dy_s * dy_s + dz_s * dz_s).sqrt();
-            let shoot_phys = 0.18 * base_sc * j;
+            let shoot_phys = 0.15 * base_sc * j;
             let avail = if span_len > shoot_phys {
                 1.0 - shoot_phys / span_len
             } else {
