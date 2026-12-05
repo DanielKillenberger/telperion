@@ -10,7 +10,7 @@
   "priority": null,
   "spec": "fn-388-living-wood-biomechanics-smooth-grow-in",
   "spec_path": ".flow/tasks/fn-388-living-wood-biomechanics-smooth-grow-in.3.md",
-  "status": "todo",
+  "status": "done",
   "title": "Add opt-in portable motion rig contract in core and GPU wind consumer in render + harness",
   "updated_at": "2026-12-05T20:17:02.698909Z"
 }

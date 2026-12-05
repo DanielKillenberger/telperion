@@ -10,7 +10,7 @@
   "priority": null,
   "spec": "fn-388-living-wood-biomechanics-smooth-grow-in",
   "spec_path": ".flow/tasks/fn-388-living-wood-biomechanics-smooth-grow-in.2.md",
-  "status": "todo",
+  "status": "done",
   "title": "Add smooth sub-year grow-in playback in harness",
   "updated_at": "2026-12-05T20:17:02.178947Z"
 }
