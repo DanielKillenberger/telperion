@@ -168,16 +168,29 @@ pub fn convert_to_tree(
     scale: f64,
     bias: SupernaturalParams,
     seed: u32,
-) -> Tree {
+) -> Result<Tree> {
     let segs = &grown.arena.segs;
     let pose = &grown.sagged;
     let n = segs.len();
     let is_main = mark_main_stem(segs);
 
-    let mut nodes: Vec<Node> = Vec::with_capacity(n * 4 + 1);
-    let mut frames: Vec<[f32; 6]> = Vec::with_capacity(n * 4 + 1);
-    let mut keys: Vec<u32> = Vec::with_capacity(n * 4 + 1);
-    let mut lengths: Vec<f64> = Vec::with_capacity(n * 4 + 1);
+    let cap = n * 4 + 1;
+    let per_node = std::mem::size_of::<Node>()
+        + std::mem::size_of::<[f32; 6]>()
+        + std::mem::size_of::<u32>()
+        + std::mem::size_of::<f64>();
+    let refused = |_| Error::Memory {
+        store: "skeleton",
+        needed: (cap as u64) * (per_node as u64),
+    };
+    let mut nodes: Vec<Node> = Vec::new();
+    let mut frames: Vec<[f32; 6]> = Vec::new();
+    let mut keys: Vec<u32> = Vec::new();
+    let mut lengths: Vec<f64> = Vec::new();
+    nodes.try_reserve(cap).map_err(refused)?;
+    frames.try_reserve(cap).map_err(refused)?;
+    keys.try_reserve(cap).map_err(refused)?;
+    lengths.try_reserve(cap).map_err(refused)?;
 
     let root_r = segs
         .first()
@@ -367,14 +380,14 @@ pub fn convert_to_tree(
             flowering,
             scale,
             &mut tree,
-        );
+        )?;
         tree.carried = carried;
     }
 
     apply_rosette_establishment(&mut tree, canopy, traits);
     apply_scale(&mut tree, scale);
     apply_writhe_bias(&mut tree, bias, seed);
-    tree
+    Ok(tree)
 }
 
 /// Stage 2 entry point: validate inputs, run closed-loop growth, and convert into `Tree`.
@@ -398,7 +411,7 @@ pub fn grow(input: GrowInput<'_>) -> Result<Tree> {
         || (input.canopy.leaf_bases > 0.0 && input.canopy.leaf_base_length > 0.0);
     let scale = effective_scale(&input);
     let flowering = flowering_share(&input);
-    Ok(convert_to_tree(
+    convert_to_tree(
         &grown,
         &traits,
         &input.canopy,
@@ -407,5 +420,5 @@ pub fn grow(input: GrowInput<'_>) -> Result<Tree> {
         scale,
         input.bias_supernatural,
         input.seed,
-    ))
+    )
 }

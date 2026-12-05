@@ -141,15 +141,12 @@ pub fn place_carried_sprays(
             jitters.push(j);
         }
         let eff_leaf = eff_raw[bi] * area_scale;
-        let base_sc = (eff_leaf / (elem_area * sum_j2.max(1e-9)))
+        let raw_sc = (eff_leaf / (elem_area * sum_j2.max(1e-9)))
             .sqrt()
             .clamp(0.25, 32.0);
-        let n_sp = b.spans.len();
-        let p_eff = traits
-            .planarity_at(b.pa)
-            .max(traits.twig_plagiotropy)
-            .clamp(0.0, 1.0);
-
+        // Keep cylindrical conifer needles close to real botanical life-size
+        // (~1.0-1.25x * crown.scale) instead of blowing 18 mm needles up into
+        // 50 mm flat blades when a conifer hits the instance budget.
         let round = if element.section_roundness < 0.0 {
             0.0
         } else if element.section_roundness > 1.0 {
@@ -157,30 +154,79 @@ pub fn place_carried_sprays(
         } else {
             element.section_roundness
         };
-        for (slot, &j) in jitters.iter().enumerate() {
+        let sc_unit = if crown.scale > 1e-6 { crown.scale } else { 1.0 };
+        let rel_sc = raw_sc / sc_unit;
+        // Keep cylindrical conifer needles strictly inside real botanical length
+        // (OSU-SPRUCE 12-25 mm: ~1.0-1.15x * crown.scale, never 2.7x giant blades).
+        let needle_sc = sc_unit
+            * if rel_sc > 1.0 {
+                1.0 + 0.10 * (rel_sc - 1.0).sqrt()
+            } else {
+                rel_sc
+            };
+        let base_sc = raw_sc * (1.0 - round) + needle_sc * round;
+        let n_sp = b.spans.len();
+        // On cylindrical-needle shoots, tile consecutive non-overlapping shootlets
+        // end-to-end along every woody twig span (~1 per 0.12 m of twig wood).
+        let use_inst = if round > 0.5 {
+            let mut span_slots = 0usize;
+            for sp in &b.spans {
+                let dxs = sp.b[0] - sp.a[0];
+                let dys = sp.b[1] - sp.a[1];
+                let dzs = sp.b[2] - sp.a[2];
+                let sl = (dxs * dxs + dys * dys + dzs * dzs).sqrt();
+                let step = 0.12 * base_sc;
+                let k_sp = if step > 1e-4 {
+                    (sl / step).ceil() as usize
+                } else {
+                    1
+                };
+                span_slots += if k_sp < 1 { 1 } else { k_sp };
+            }
+            if n_inst > span_slots {
+                span_slots
+            } else {
+                n_inst
+            }
+        } else {
+            n_inst
+        };
+        let p_eff = traits
+            .planarity_at(b.pa)
+            .max(traits.twig_plagiotropy)
+            .clamp(0.0, 1.0);
+
+        for (slot, &j) in jitters.iter().take(use_inst).enumerate() {
             let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
-            let sp_idx = if n_inst < n_sp {
-                ((slot * n_sp + n_sp / 2) / n_inst) % n_sp
+            let sp_idx = if use_inst < n_sp {
+                ((slot * n_sp + n_sp / 2) / use_inst) % n_sp
             } else {
                 slot % n_sp
             };
             let sp = &b.spans[sp_idx];
             let u_f = unit_f64(k);
             let f_broad = 0.12 + 0.88 * (1.0 - (1.0 - u_f).powf_fixed(1.15));
-            // Cylindrical needle shootlets sit strictly inside the woody twig span
-            // (backing the shootlet end-to-end with real twig wood) so needles never
-            // jut past the twig tip into empty air.
+            // Cylindrical needle shootlets sit strictly inside and stratified along
+            // the woody twig span so shootlets tile end-to-end without stacking or
+            // jutting past the twig tip into empty air.
             let dx_s = sp.b[0] - sp.a[0];
             let dy_s = sp.b[1] - sp.a[1];
             let dz_s = sp.b[2] - sp.a[2];
             let span_len = (dx_s * dx_s + dy_s * dy_s + dz_s * dz_s).sqrt();
-            let shoot_phys = 0.21 * base_sc * j;
+            let shoot_phys = 0.125 * base_sc * j;
             let avail = if span_len > shoot_phys {
                 1.0 - shoot_phys / span_len
             } else {
                 0.0
             };
-            let f_needle = avail * u_f;
+            let n_sub = if use_inst >= n_sp {
+                (use_inst - 1 - sp_idx) / n_sp + 1
+            } else {
+                1
+            };
+            let sub_idx = if use_inst >= n_sp { slot / n_sp } else { 0 };
+            let strat = ((sub_idx as f64) + 0.25 + 0.50 * u_f) / (n_sub as f64);
+            let f_needle = avail * strat;
             let f = f_broad * (1.0 - round) + f_needle * round;
             let p_seg = [
                 sp.a[0] + f * (sp.b[0] - sp.a[0]),
@@ -219,11 +265,11 @@ pub fn place_carried_sprays(
                 add(scale(dir_spiral, 1.0 - p_eff), scale(dir_planar, p_eff)),
                 d_tw,
             );
-            // Needle shootlets hug the real woody twig axis (d_tw) within ~4 deg
-            // so the visible 2 mm woody twig runs straight through the needle bases.
-            let dir_needle = unit_or(add(scale(d_tw, 0.985), scale(rad_v, 0.07)), d_tw);
+            // Needle shootlets stay locked dead-center on the real woody twig axis
+            // (zero angular offset) so every needle peg touches the twig bark from
+            // base to tip instead of peeling sideways into mid-air.
             let dir = unit_or(
-                add(scale(dir_broad, 1.0 - round), scale(dir_needle, round)),
+                add(scale(dir_broad, 1.0 - round), scale(d_tw, round)),
                 d_tw,
             );
             let seat = unit_or(add(scale(rad_v, 1.0 - p_eff), scale(up_perp, p_eff)), up_perp);

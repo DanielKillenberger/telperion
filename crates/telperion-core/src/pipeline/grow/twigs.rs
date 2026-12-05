@@ -13,6 +13,7 @@ use super::sag::SaggedPose;
 use super::traits::{ModelConstants, Traits};
 use crate::math::{Transcendental, Vec3};
 use crate::tree::{Bloom, BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree};
+use crate::{Error, Result};
 
 const TAG_TWIG: u64 = 0x5457_4947;
 const TAG_SUB: u64 = 0x5355_4254;
@@ -189,10 +190,24 @@ fn push_twig_chain(
     fallback_sd: V3,
     base_key: u64,
     flowering_share: f64,
-) {
+) -> Result<()> {
     if pts.len() < 2 {
-        return;
+        return Ok(());
     }
+    let add = pts.len();
+    let per_node = std::mem::size_of::<Node>()
+        + std::mem::size_of::<[f32; 6]>()
+        + std::mem::size_of::<u32>()
+        + std::mem::size_of::<f64>();
+    let needed = ((tree.nodes.len() + add) as u64) * (per_node as u64);
+    let refused = |_| Error::Memory {
+        store: "twig layer",
+        needed,
+    };
+    tree.nodes.try_reserve(add).map_err(refused)?;
+    tree.frames.try_reserve(add).map_err(refused)?;
+    tree.keys.try_reserve(add).map_err(refused)?;
+    tree.grown.try_reserve(add).map_err(refused)?;
     let run_branch = tree.nodes.len() as u32;
     let base_r = pts[0].1.max(0.0003);
     let mut parent = parent_node;
@@ -243,11 +258,18 @@ fn push_twig_chain(
         prev_pos = pos;
     }
     if flowering_share > 0.0 && parent != parent_node {
+        tree.blooms
+            .try_reserve(1)
+            .map_err(|_| Error::Memory {
+                store: "twig layer",
+                needed: ((tree.blooms.len() + 1) * std::mem::size_of::<Bloom>()) as u64,
+            })?;
         tree.blooms.push(Bloom {
             node: parent,
             share: flowering_share,
         });
     }
+    Ok(())
 }
 
 /// Append carried light-guided meso-twigs to `tree` and return the `CarriedCrown` for Stage 4.
@@ -262,10 +284,10 @@ pub fn append_carried_twigs(
     flowering_share: f64,
     scale_factor: f64,
     tree: &mut Tree,
-) -> Option<CarriedCrown> {
+) -> Result<Option<CarriedCrown>> {
     let (bearers, tree_total_leaf) = collect_active_bearers(arena, light, traits);
     if bearers.is_empty() || tree_total_leaf <= 0.0 {
-        return None;
+        return Ok(None);
     }
     let segs = &arena.segs;
     let mut r_h_max = 0.5_f64;
@@ -276,7 +298,13 @@ pub fn append_carried_twigs(
         }
     }
 
-    let mut carried_bearers = Vec::with_capacity(bearers.len());
+    let mut carried_bearers = Vec::new();
+    carried_bearers
+        .try_reserve(bearers.len())
+        .map_err(|_| Error::Memory {
+            store: "twig layer",
+            needed: (bearers.len() * std::mem::size_of::<CarriedBearer>()) as u64,
+        })?;
     let mut chain: Vec<(V3, f64, V3)> = Vec::with_capacity(8);
 
     for b_info in &bearers {
@@ -297,15 +325,47 @@ pub fn append_carried_twigs(
                 p1: t,
             }
         });
+        let r_frac = b_info.r_par / 0.020;
+        let young = if r_frac >= 1.0 {
+            0.0
+        } else {
+            (1.0 - r_frac) * (0.35 + 0.65 * b_info.l_seg)
+        };
+        let evergreen: f64 = if s.order == 0 || traits.leaf_years <= 1.0 {
+            0.0
+        } else if traits.leaf_years >= 5.0 {
+            young
+        } else {
+            young * (traits.leaf_years - 1.0) / 4.0
+        };
         let g_seg = light.gradient(s.midpoint_v3());
         let wood_factor = if b_info.is_end {
             1.0
         } else {
-            (1.0 - (b_info.r_par / 0.042).min(0.75)) * (0.45 + 0.55 * b_info.l_seg)
+            let base_wf =
+                (1.0 - (b_info.r_par / 0.042).min(0.75)) * (0.45 + 0.55 * b_info.l_seg);
+            base_wf + evergreen * (0.85 - base_wf) * (if base_wf < 0.85 { 1.0 } else { 0.0 })
         };
-        let max_tw = if b_info.is_end { 4usize } else { 1usize };
-        let n_twigs = ((f64::from(b_info.total_shoots).sqrt() * 1.05 * wood_factor).ceil() as usize)
-            .clamp(if b_info.is_end { 2 } else { 1 }, max_tw);
+        let max_tw = if b_info.is_end {
+            4usize + (2.0 * evergreen).round() as usize
+        } else {
+            1usize + (3.0 * evergreen).round() as usize
+        };
+        let min_tw = if b_info.is_end {
+            2usize
+        } else {
+            1usize + (2.0 * evergreen).round() as usize
+        };
+        let n_twigs_raw =
+            (f64::from(b_info.total_shoots).sqrt() * (1.05 + 0.45 * evergreen) * wood_factor)
+                .ceil() as usize;
+        let n_twigs = if n_twigs_raw < min_tw {
+            min_tw
+        } else if n_twigs_raw > max_tw {
+            max_tw
+        } else {
+            n_twigs_raw
+        };
         let phi0 = unit_f64(key_mix(s.key, TAG_TWIG, 999, 0)) * std::f64::consts::TAU;
         let ins_tw = traits.insertion_at(s.pa.max(0.55));
         let sub_pa = (s.pa + 0.15).min(1.0);
@@ -324,6 +384,24 @@ pub fn append_carried_twigs(
         };
         let r0 = r_pipe.clamp(0.0010, b_info.r_par.min(0.0038).max(0.0010));
         let mut leaf_spans = Vec::with_capacity(16);
+        // On persistent evergreen shoots, slender primary/secondary branch wood
+        // itself bears needles directly along its length (S3/S5).
+        if evergreen > 0.0 && b_info.r_par < 0.014 {
+            let h0 = unit_or(sub(span.pm, span.p0), h_base);
+            let h1 = unit_or(sub(span.p1, span.pm), h_base);
+            leaf_spans.push(CarriedSpan {
+                a: span.p0,
+                b: span.pm,
+                dir: h0,
+                radius: b_info.r_par,
+            });
+            leaf_spans.push(CarriedSpan {
+                a: span.pm,
+                b: span.p1,
+                dir: h1,
+                radius: b_info.r_par * 0.85,
+            });
+        }
 
         for tw in 0..n_twigs {
             let k = key_mix(s.key, TAG_TWIG, tw as u64, 0);
@@ -391,7 +469,7 @@ pub fn append_carried_twigs(
                 let r_st_raw = r0 * (1.0 - 0.65 * sf);
                 let r_st = if r_st_raw > r_floor { r_st_raw } else { r_floor };
                 chain.push((p_next, r_st, d));
-                if st >= 2 || n_steps <= 2 {
+                if st >= 2 || n_steps <= 2 || evergreen > 0.0 {
                     leaf_spans.push(CarriedSpan {
                         a: p,
                         b: p_next,
@@ -472,14 +550,14 @@ pub fn append_carried_twigs(
                                 sd,
                                 key_mix(fk, si as u64, 0x5355, 0),
                                 tip_bloom,
-                            );
+                            )?;
                         }
                     }
                 }
                 p = p_next;
             }
             let tip_bloom = if b_info.is_end { flowering_share } else { 0.0 };
-            push_twig_chain(tree, par_node, &chain, sd, k, tip_bloom);
+            push_twig_chain(tree, par_node, &chain, sd, k, tip_bloom)?;
         }
 
         carried_bearers.push(CarriedBearer {
@@ -492,10 +570,10 @@ pub fn append_carried_twigs(
         });
     }
 
-    Some(CarriedCrown {
+    Ok(Some(CarriedCrown {
         traits: *traits,
         bearers: carried_bearers,
         total_leaf: tree_total_leaf,
         scale: scale_factor,
-    })
+    }))
 }
