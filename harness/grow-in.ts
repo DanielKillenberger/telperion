@@ -16,10 +16,19 @@ import { wire } from "../src/browser/wire";
  * abandons a run between its draws.
  * ------------------------------------------------------------------ */
 
-/** The least time a drawn year stays up, so a cheap tree does not flash
- *  past (host, 2026-10-14), and the canvas paints it before the next
- *  year's growth holds the thread (fn-353). */
+/** The least time a drawn year stays up during "play the year", so each
+ *  month stays legible (host, 2026-10-14), and the canvas paints it before
+ *  the next step holds the thread (fn-353). */
 export const FLOOR_MS = 150;
+
+/** Sub-year frame floor during smooth "grow in" playback (`fn-388`): keeps
+ *  each spring-elongation -> summer-settle beat fluid without dragging. */
+export const GROW_STEP_MS = 60;
+
+/** Sub-year unfolding offsets within each simulated year during "grow in":
+ *  spring shoot elongation & leaf expansion -> full summer elastic settle,
+ *  avoiding autumn/winter strobing across multi-decade horizons. */
+export const GROW_SUBSTEPS = [0.78, 0.88, 1.0] as const;
 
 /** How many draws "play the year" takes through the last year: a month
  *  each, the host's "4 or more". */
@@ -29,11 +38,16 @@ export const DRAWS_A_YEAR = 12;
  *  year 1, or its last year played. */
 export type Kind = "build" | "grow" | "year";
 
-/** The ages a grow-in draws: every whole year from the first to the
- *  horizon. The seedling stands only from its first budburst, near the
- *  end of year 1, so the first draw is year 1's whole age. */
+/** The ages a grow-in draws: `GROW_SUBSTEPS` unfolding frames per year from
+ *  year 1 to the horizon, ending on the exact integer horizon. */
 export function growInAges(horizon: number): number[] {
-  return Array.from({ length: horizon }, (_, k) => k + 1);
+  const ages: number[] = [];
+  for (let y = 1; y <= horizon; y += 1) {
+    for (const frac of GROW_SUBSTEPS) {
+      ages.push(frac === 1.0 ? y : Number((y - 1 + frac).toFixed(2)));
+    }
+  }
+  return ages;
 }
 
 /** The ages "play the year" draws: `DRAWS_A_YEAR` steps through the last
@@ -53,13 +67,18 @@ export interface Pace {
 }
 
 /** Grows `growth` on to each age and draws it there in turn: each tree
- *  stays up for `FLOOR_MS` from its draw before the next year grows.
+ *  stays up for `stepMs` from its draw before the next step runs.
  *  Stops between draws once the run is not current, and resolves to the
  *  last tree put up, or null when it stopped first. */
-export async function drawEach(growth: Growth, ages: number[], pace: Pace): Promise<Submitted | null> {
+export async function drawEach(
+  growth: Growth,
+  ages: number[],
+  pace: Pace,
+  stepMs = FLOOR_MS,
+): Promise<Submitted | null> {
   let last: Submitted | null = null;
   for (const at of ages) {
-    if (last !== null) await pace.wait(FLOOR_MS);
+    if (last !== null) await pace.wait(stepMs);
     if (!pace.current()) return null;
     growth.growTo(at);
     last = growth.draw(at);
@@ -114,7 +133,12 @@ export async function draw(grower: Grower, held: Held, kind: Kind, family: Famil
   }
   const growth = held.growth!;
   const horizon = growth.horizon();
-  return drawEach(growth, kind === "grow" ? growInAges(horizon) : yearAges(horizon), pace);
+  return drawEach(
+    growth,
+    kind === "grow" ? growInAges(horizon) : yearAges(horizon),
+    pace,
+    kind === "grow" ? GROW_STEP_MS : FLOOR_MS,
+  );
 }
 
 /** A request to the stage: these params, built, grown in or their year

@@ -3,7 +3,17 @@ import { NORWAY_SPRUCE, OREGON_WHITE_OAK } from "../src/browser/presets";
 import type { Family } from "../src/browser/presets";
 import type { Growth, Submitted } from "../src/browser/render";
 import { wire } from "../src/browser/wire";
-import { DRAWS_A_YEAR, draw, FLOOR_MS, type Held, type Pace, yearAges } from "./grow-in";
+import {
+  DRAWS_A_YEAR,
+  draw,
+  FLOOR_MS,
+  GROW_STEP_MS,
+  GROW_SUBSTEPS,
+  growInAges,
+  type Held,
+  type Pace,
+  yearAges,
+} from "./grow-in";
 
 /* fn-270 R6 (host rulings, 2026-10-14), on the CPU (fn-353): a grow-in
    draws every whole year from 1, each up for FLOOR_MS before the next year
@@ -43,17 +53,27 @@ function setup(horizon = 3) {
   return { log, grower, pace, held, waits };
 }
 
-it("grows in a whole year a draw, each up for the floor before the next grows, and plays the year on the same tree", async () => {
-  const { log, grower, pace, held, waits } = setup();
+it("grows in across sub-year unfolding frames per year and plays the year on the same tree", async () => {
+  const { log, grower, pace, held, waits } = setup(2);
   await draw(grower, held, "grow", OAK, pace());
-  expect(log).toEqual(["begin oak", "grow 1", "draw 1", `wait ${FLOOR_MS}`, "grow 2", "draw 2", `wait ${FLOOR_MS}`, "grow 3", "draw 3"]);
-  expect(waits).toEqual([FLOOR_MS, FLOOR_MS]);
+  expect(growInAges(2)).toEqual([0.78, 0.88, 1, 1.78, 1.88, 2]);
+  expect(log.filter((l) => l.startsWith("draw"))).toEqual([
+    "draw 0.78",
+    "draw 0.88",
+    "draw 1",
+    "draw 1.78",
+    "draw 1.88",
+    "draw 2",
+  ]);
+  expect(waits).toEqual(Array(2 * GROW_SUBSTEPS.length - 1).fill(GROW_STEP_MS));
   log.length = 0;
+  waits.length = 0;
   // A fresh copy of the same parameters, as the panel makes one each request.
   const last = await draw(grower, held, "year", structuredClone(OAK), pace());
   expect(log.filter((l) => l.startsWith("draw"))).toHaveLength(DRAWS_A_YEAR);
+  expect(waits).toEqual(Array(DRAWS_A_YEAR - 1).fill(FLOOR_MS));
   expect(log).not.toContain("begin oak");
-  expect(last).toEqual({ foliageInstances: 3 });
+  expect(last).toEqual({ foliageInstances: 2 });
   log.length = 0;
   await draw(grower, held, "build", OAK, pace());
   expect(log).toEqual(["dispose", "build oak"]);
@@ -65,7 +85,13 @@ it("a run a newer request replaced stops between its draws, and a new grow-in le
   let draws = 0;
   const stopped = await draw(grower, held, "grow", OAK, { ...pace(() => draws < 2), drawn: () => { draws += 1; } });
   expect(stopped).toBeNull();
-  expect(log.filter((l) => !l.startsWith("wait"))).toEqual(["begin oak", "grow 1", "draw 1", "grow 2", "draw 2"]);
+  expect(log.filter((l) => !l.startsWith("wait"))).toEqual([
+    "begin oak",
+    "grow 0.78",
+    "draw 0.78",
+    "grow 0.88",
+    "draw 0.88",
+  ]);
   log.length = 0;
   await draw(grower, held, "year", NORWAY_SPRUCE, pace());
   expect(log.slice(0, 2)).toEqual(["dispose", "begin spruce"]);
