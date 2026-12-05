@@ -10,6 +10,8 @@ pub(super) struct Run {
 pub(super) struct Paths {
     pub nodes: Vec<usize>,
     pub runs: Vec<Run>,
+    /// Topological owning `Paths::runs` index for every `Tree` node `0..tree.nodes.len()`.
+    pub node_to_path: Vec<usize>,
 }
 /// The tree's runs: each carries on into the widest child that is not a
 /// codominant sibling.
@@ -22,6 +24,7 @@ pub(super) fn paths(tree: &Tree) -> Result<Paths> {
                 .ok_or(Error::ResourceLimit("surface paths"))?,
         )?,
         runs: reserved(n)?,
+        node_to_path: filled(n, 0)?,
     };
     if n < 2 {
         return Ok(result);
@@ -80,6 +83,7 @@ pub(super) fn paths(tree: &Tree) -> Result<Paths> {
         let run_id = result.runs.len();
         let start = result.nodes.len();
         result.nodes.extend([attach, at]);
+        result.node_to_path[at] = run_id;
         loop {
             let leader = leaders[at];
             let mut k = first[at];
@@ -93,6 +97,7 @@ pub(super) fn paths(tree: &Tree) -> Result<Paths> {
                 break;
             }
             result.nodes.push(leader);
+            result.node_to_path[leader] = run_id;
             at = leader;
         }
         result.runs.push(Run {
@@ -109,6 +114,11 @@ pub(super) fn paths(tree: &Tree) -> Result<Paths> {
             parent,
         });
         s += 1;
+    }
+    for i in 1..n {
+        if stands[i] != i {
+            result.node_to_path[i] = result.node_to_path[stands[i]];
+        }
     }
     Ok(result)
 }

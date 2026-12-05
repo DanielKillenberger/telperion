@@ -108,6 +108,8 @@ pub(crate) struct Traced {
     pub(crate) curve: Curve,
     pub(super) paths: Paths,
     pub(crate) order: Vec<usize>,
+    /// Topological `Curve::runs` index for every `Tree` node `0..tree.nodes.len()`.
+    pub(crate) node_to_run: Vec<u32>,
 }
 
 /// A curve with no run yet: the section's rows every ring reads, its
@@ -134,6 +136,7 @@ pub(crate) fn traced(tree: &Tree, height: f64, params: &SurfaceParams) -> Result
             curve: out,
             paths,
             order: Vec::new(),
+            node_to_run: Vec::new(),
         });
     }
     tree.validate_solved()?;
@@ -193,10 +196,16 @@ pub(crate) fn traced(tree: &Tree, height: f64, params: &SurfaceParams) -> Result
         out.clusters = made;
         out.runs.push(run);
     }
+    let mut node_to_run = filled(paths.node_to_path.len(), 0)?;
+    for (ni, &path_id) in paths.node_to_path.iter().enumerate() {
+        let mapped = path_to_run[path_id];
+        node_to_run[ni] = if mapped == u32::MAX { 0 } else { mapped };
+    }
     Ok(Traced {
         curve: out,
         paths,
         order,
+        node_to_run,
     })
 }
 

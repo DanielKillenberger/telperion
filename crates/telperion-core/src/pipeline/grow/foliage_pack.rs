@@ -204,12 +204,15 @@ fn allocate_conifer_spans(bearers: &[CarriedBearer], elem_y_max: f64, budget: us
 }
 
 /// Pack all carried cauline sprays into `Instances` quantized over `reference`.
+/// When `owners` is `Some`, records each instance's bearing `Tree` node index
+/// in exact lockstep (fallibly pre-reserved; zero cost when `None`).
 #[cfg(feature = "geometry")]
 pub fn place_carried_sprays(
     crown: &CarriedCrown,
     element: &Element,
     reference: Reference,
     max_instances: usize,
+    mut owners: Option<&mut Vec<u32>>,
 ) -> Result<Instances> {
     if crown.bearers.is_empty() || crown.total_leaf <= 0.0 {
         return Ok(Instances::new(reference));
@@ -220,6 +223,12 @@ pub fn place_carried_sprays(
     let budget = ((total_leaf / elem_area).round() as usize).clamp(1, MAX_INSTANCES);
     if budget > max_instances {
         return Err(Error::ResourceLimit("foliage instance budget"));
+    }
+    if let Some(ref mut v) = owners {
+        v.try_reserve_exact(budget).map_err(|_| Error::Memory {
+            store: "foliage motion owners",
+            needed: (budget as u64).saturating_mul(std::mem::size_of::<u32>() as u64),
+        })?;
     }
     let round = if element.section_roundness < 0.0 {
         0.0
@@ -444,6 +453,9 @@ pub fn place_carried_sprays(
                 p.x as f32, p.y as f32, p.z as f32, 1.0,
             ];
             instances.push(&m);
+            if let Some(ref mut v) = owners {
+                v.push(b.node_idx as u32);
+            }
         }
     }
 

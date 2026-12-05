@@ -355,6 +355,7 @@ impl WebRenderer {
         }
         let order = std::sync::atomic::Ordering::Relaxed;
         let failed = live.renderer.frame_error().is_some();
+        let in_flight = live.drawing.load(order);
         let wind_active = live.renderer.scene().wind_strength > 0.0
             && live.renderer.view() != View::Leaf;
         if wind_active {
@@ -367,8 +368,8 @@ impl WebRenderer {
             live.renderer.set_wind_time(0.0);
             live.redraw.ask();
         }
-        if !live.redraw.due(live.drawing.load(order), failed) {
-            return Ok(wind_active || live.redraw.pending() || failed);
+        if !live.redraw.due(in_flight, failed) {
+            return Ok(wind_active || live.redraw.pending() || failed || in_flight);
         }
         live.draw(None).map_err(js_error)?;
         let whole = live.renderer.drew_whole();
@@ -377,7 +378,10 @@ impl WebRenderer {
         drawing.store(true, order);
         let queue = &live.renderer.gpu().queue;
         queue.on_submitted_work_done(move || drawing.store(false, order));
-        Ok(wind_active || live.redraw.pending())
+        // Keep one follow-up tick armed while the submitted frame is in flight
+        // so asynchronous GPU error scopes (gpu.watch) are observed and retried
+        // before requestAnimationFrame goes idle.
+        Ok(true)
     }
 
     /// What the last frame cost, as JSON. `triangles` leaves out the wood,

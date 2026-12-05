@@ -174,8 +174,9 @@ pub(crate) fn leaf_count(
 /// gives the reach a young frond's segments are measured against
 /// (`crown::blade`) and the wedge a leaf rests on the ground by
 /// (`rest::Wedge`).
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn place_on(
+fn place_on(
     tree: &Tree,
     envelope: Envelope,
     seed: u32,
@@ -185,8 +186,24 @@ pub(crate) fn place_on(
     reference: Reference,
     element: &super::Element,
 ) -> Result<Instances> {
+    place_on_tracked(tree, envelope, seed, p, twig, contacts, reference, element, false)
+        .map(|(instances, _)| instances)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn place_on_tracked(
+    tree: &Tree,
+    envelope: Envelope,
+    seed: u32,
+    p: CanopyParams,
+    twig: Option<TwigPlacement>,
+    contacts: Option<&AttachmentSurface<'_>>,
+    reference: Reference,
+    element: &super::Element,
+    record_owners: bool,
+) -> Result<(Instances, Vec<u32>)> {
     if !bearing(tree, envelope, p, twig)? {
-        return Ok(Instances::new(reference));
+        return Ok((Instances::new(reference), Vec::new()));
     }
     let mut out = Instances::new(reference);
     let runs = runs(tree, p, twig);
@@ -195,9 +212,21 @@ pub(crate) fn place_on(
     // every later reserve finds the room already there, so the vector's
     // capacity is that count and nothing the cull or the clumping retains
     // holds a block larger than the specimen was said to cost.
-    reserve_all(&mut out, leaves_on(tree, envelope, p, twig, &runs)?, p)?;
-    // Which wood bears each leaf, kept only where limb systems clump.
-    let mut owners = (p.limb_clumping > 0.).then(Vec::new);
+    let predicted = leaves_on(tree, envelope, p, twig, &runs)?;
+    reserve_all(&mut out, predicted, p)?;
+    // Which wood bears each leaf, kept where limb systems clump or motion
+    // hierarchy provenance is requested.
+    let mut owners = if p.limb_clumping > 0. || record_owners {
+        let mut v = Vec::new();
+        v.try_reserve_exact(predicted)
+            .map_err(|_| crate::Error::Memory {
+                store: "foliage motion owners",
+                needed: (predicted as u64).saturating_mul(std::mem::size_of::<u32>() as u64),
+            })?;
+        Some(v)
+    } else {
+        None
+    };
     for nodes in runs {
         // Each run draws from its own stream, keyed by its first node, so a
         // leaf's draws never depend on the order the runs are walked in
@@ -227,10 +256,11 @@ pub(crate) fn place_on(
     // A rosette at every stem apex where the rows state one, on its own
     // wood's stream, so the leaves above keep every byte.
     rosette::clothe(tree, seed, &p, (blade, &wedge), &mut out, owners.as_mut())?;
-    if let Some(owners) = owners {
-        clumping::thin(tree, &owners, seed, p, &mut out);
+    if let Some(mut owners) = owners {
+        clumping::thin(tree, &mut owners, seed, p, &mut out);
+        return Ok((out, if record_owners { owners } else { Vec::new() }));
     }
-    Ok(out)
+    Ok((out, Vec::new()))
 }
 fn shoots(tree: &Tree, max_radius: f64) -> Vec<Vec<usize>> {
     let n = tree.nodes.len();

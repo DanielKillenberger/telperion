@@ -153,12 +153,14 @@ pub struct MotionHierarchy {
     pub foliage_limbs: Vec<u32>,
 }
 
-/// Build the opt-in per-limb `MotionHierarchy` (plus per-leaf limb attachment
-/// indices when foliage instances are supplied) fallibly from a solved `Curve`.
+/// Build the opt-in per-limb `MotionHierarchy` (plus exact topological
+/// per-leaf limb attachment indices from generating `Tree` node provenance)
+/// fallibly from a solved `Curve`.
 #[cfg(feature = "geometry")]
 pub fn hierarchy_from_curve(
     curve: &crate::surface::Curve,
-    leaves: Option<&crate::foliage::Instances>,
+    leaf_owners: Option<&[u32]>,
+    node_to_run: &[u32],
     rig: MotionRig,
     moe_gpa: f64,
 ) -> crate::Result<MotionHierarchy> {
@@ -204,9 +206,20 @@ pub fn hierarchy_from_curve(
             phase,
         });
     }
-    let foliage_limbs = match leaves {
-        Some(instances) if !instances.leaves.is_empty() && !curve.runs.is_empty() => {
-            map_foliage_to_limbs(curve, instances)?
+    let foliage_limbs = match leaf_owners {
+        Some(owners) if !owners.is_empty() && !curve.runs.is_empty() => {
+            let mut mapped = Vec::new();
+            mapped
+                .try_reserve_exact(owners.len())
+                .map_err(|_| crate::Error::Memory {
+                    store: "motion foliage map",
+                    needed: (owners.len() as u64)
+                        .saturating_mul(std::mem::size_of::<u32>() as u64),
+                })?;
+            for &node_idx in owners {
+                mapped.push(node_to_run.get(node_idx as usize).copied().unwrap_or(0));
+            }
+            mapped
         }
         _ => Vec::new(),
     };
@@ -215,109 +228,6 @@ pub fn hierarchy_from_curve(
         limbs,
         foliage_limbs,
     })
-}
-
-#[cfg(feature = "geometry")]
-fn map_foliage_to_limbs(
-    curve: &crate::surface::Curve,
-    instances: &crate::foliage::Instances,
-) -> crate::Result<Vec<u32>> {
-    let count = instances.leaves.len();
-    let mut out = Vec::new();
-    out.try_reserve_exact(count)
-        .map_err(|_| crate::Error::Memory {
-            store: "motion foliage map",
-            needed: (count as u64).saturating_mul(std::mem::size_of::<u32>() as u64),
-        })?;
-    let bounds = curve.bounds().unwrap_or(Bounds {
-        min: crate::math::Vec3::ZERO,
-        max: crate::math::Vec3::new(1.0, 1.0, 1.0),
-    });
-    let span_x = bounds.max.x - bounds.min.x;
-    let span_y = bounds.max.y - bounds.min.y;
-    let span_z = bounds.max.z - bounds.min.z;
-    let max_span = if span_x > span_y {
-        if span_x > span_z { span_x } else { span_z }
-    } else if span_y > span_z {
-        span_y
-    } else {
-        span_z
-    };
-    let cell = if max_span / 24.0 > 0.25 {
-        max_span / 24.0
-    } else {
-        0.25
-    };
-    let inv = 1.0 / cell;
-    let key_of = |p: crate::math::Vec3| -> (i32, i32, i32) {
-        (
-            (p.x * inv).floor() as i32,
-            (p.y * inv).floor() as i32,
-            (p.z * inv).floor() as i32,
-        )
-    };
-    struct CellEntry {
-        key: (i32, i32, i32),
-        run: u32,
-        centre: crate::math::Vec3,
-    }
-    let mut entries: Vec<CellEntry> = Vec::new();
-    entries
-        .try_reserve_exact(curve.points.len())
-        .map_err(|_| crate::Error::Memory {
-            store: "motion foliage grid",
-            needed: (curve.points.len() as u64)
-                .saturating_mul(std::mem::size_of::<CellEntry>() as u64),
-        })?;
-    for (ri, run) in curve.runs.iter().enumerate() {
-        let start = run.first as usize;
-        let end = start + run.count as usize;
-        for pt in &curve.points[start..end] {
-            entries.push(CellEntry {
-                key: key_of(pt.centre),
-                run: ri as u32,
-                centre: pt.centre,
-            });
-        }
-    }
-    entries.sort_unstable_by_key(|e| e.key);
-    let reference = instances.reference;
-    let offsets = [-1i32, 0, 1];
-    for &packed in &instances.leaves {
-        let m = reference.unpack(packed);
-        let p = crate::math::Vec3::new(f64::from(m[12]), f64::from(m[13]), f64::from(m[14]));
-        let (gx, gy, gz) = key_of(p);
-        let mut best_run = 0u32;
-        let mut best_d2 = f64::INFINITY;
-        for dx in offsets {
-            for dy in offsets {
-                for dz in offsets {
-                    let k = (gx + dx, gy + dy, gz + dz);
-                    let idx = entries.partition_point(|e| e.key < k);
-                    for entry in entries[idx..].iter().take_while(|e| e.key == k) {
-                        let d = p - entry.centre;
-                        let d2 = d.dot(d);
-                        if d2 < best_d2 {
-                            best_d2 = d2;
-                            best_run = entry.run;
-                        }
-                    }
-                }
-            }
-        }
-        if !best_d2.is_finite() {
-            for cl in &curve.clusters {
-                let d = p - cl.centre;
-                let d2 = d.dot(d);
-                if d2 < best_d2 {
-                    best_d2 = d2;
-                    best_run = cl.run;
-                }
-            }
-        }
-        out.push(best_run);
-    }
-    Ok(out)
 }
 
 #[cfg(all(test, feature = "geometry"))]

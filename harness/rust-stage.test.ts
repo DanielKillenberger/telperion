@@ -5,6 +5,8 @@ import { OREGON_WHITE_OAK } from "../src/browser/presets";
 const state = vi.hoisted(() => ({
   wind: 0,
   frames: 0,
+  inFlight: false,
+  failed: false,
   onResize: undefined as (() => void) | undefined,
 }));
 
@@ -29,6 +31,13 @@ vi.mock("../src/browser/render", () => ({
       setCamera: () => undefined,
       frame: () => {
         state.frames += 1;
+        if (state.inFlight) {
+          return true;
+        }
+        if (state.failed) {
+          state.failed = false;
+          return true;
+        }
         return state.wind > 0;
       },
       stats: () => ({ drawCalls: 1, triangles: 1, woodCounted: false, instances: 1 }),
@@ -47,6 +56,8 @@ const queued = new Map<number, FrameRequestCallback>();
 beforeEach(() => {
   state.wind = 0;
   state.frames = 0;
+  state.inFlight = false;
+  state.failed = false;
   state.onResize = undefined;
   queued.clear();
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
@@ -108,6 +119,19 @@ it("schedules zero idle rAF callbacks when calm and runs continuously only while
   expect(queued.size).toBe(1);
 
   stage.setScene({ windStrength: 0 });
+  expect(flushRaf()).toBe(1);
+  expect(queued.size).toBe(0);
+
+  // An in-flight calm frame that later reports an async GPU error keeps rAF
+  // alive until the retry settles, then returns to idle.
+  state.inFlight = true;
+  stage.setTree(OREGON_WHITE_OAK);
+  expect(flushRaf()).toBe(1);
+  expect(queued.size).toBe(1);
+  state.inFlight = false;
+  state.failed = true;
+  expect(flushRaf()).toBe(1);
+  expect(queued.size).toBe(1);
   expect(flushRaf()).toBe(1);
   expect(queued.size).toBe(0);
 

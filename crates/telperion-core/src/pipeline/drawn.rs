@@ -39,7 +39,8 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
             let wood = request.wood.then(|| shared().and_then(wood)).transpose()?;
             let curve = alone.then(|| {
                 tag::at(tag::CURVE);
-                surface::curve(tree, surface.height, &surface.params)
+                surface::traced(tree, surface.height, &surface.params)
+                    .map(|t| (t.curve, t.node_to_run))
             });
             Ok((wood, curve.transpose()?))
         },
@@ -74,7 +75,7 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
     if let Some((_, ms)) = wood {
         stages.wood_ms = ms;
     }
-    if let Some((_, [own, placement, cull])) = leaves {
+    if let Some((_, [own, placement, cull], _)) = leaves {
         stages.rings_ms += own;
         [stages.placement_ms, stages.cull_ms] = [placement, cull];
     }
@@ -83,8 +84,9 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
     }
     let (field, florets) = field.map(|(f, _, o)| (f, o)).unzip();
     if !request.leaves {
-        for (l, _) in leaves.iter_mut() {
+        for (l, _, owners) in leaves.iter_mut() {
             l.instances = Instances::new(l.instances.reference);
+            owners.clear();
         }
     }
     tag::at(tag::STRUCTURE);
@@ -111,12 +113,12 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
     let traced_curve = drawn_from.or(alone);
     let base_radius = traced_curve
         .as_ref()
-        .and_then(|c| c.runs.first().map(|r| r.largest_radius))
+        .and_then(|(c, _)| c.runs.first().map(|r| r.largest_radius))
         .or_else(|| tree.nodes.first().map(|n| n.radius))
         .unwrap_or(0.05);
     let tree_bounds = traced_curve
         .as_ref()
-        .and_then(|c| c.bounds())
+        .and_then(|(c, _)| c.bounds())
         .or_else(|| wood.as_ref().and_then(|w| w.bounds))
         .unwrap_or(crate::surface::Bounds {
             min: crate::math::Vec3::new(-0.5, 0.0, -0.5),
@@ -132,15 +134,16 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
         tree_bounds,
         base_radius,
     );
-    let leaf_instances = leaves
+    let leaf_owners = leaves
         .as_ref()
         .filter(|_| request.leaves)
-        .map(|(l, _)| &l.instances);
+        .map(|(_, _, owners)| owners.as_slice());
     let motion = if request.motion {
         match traced_curve.as_ref() {
-            Some(c) => Some(crate::motion::hierarchy_from_curve(
+            Some((c, node_to_run)) => Some(crate::motion::hierarchy_from_curve(
                 c,
-                leaf_instances,
+                leaf_owners,
+                node_to_run,
                 motion_rig,
                 inputs.moe_gpa,
             )?),
@@ -149,13 +152,17 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
     } else {
         None
     };
-    let curve = if request.curve { traced_curve } else { None };
+    let curve = if request.curve {
+        traced_curve.map(|(c, _)| c)
+    } else {
+        None
+    };
     Ok(Outputs {
         element: prepared.element,
         plan: prepared.leaf_plan,
         wood,
         curve,
-        leaves: leaves.map(|(l, _)| l),
+        leaves: leaves.map(|(l, _, _)| l),
         organ,
         field,
         structure,
@@ -213,14 +220,14 @@ pub(super) fn rings(
     input: &SurfaceInput,
     request: Request,
     seats: bool,
-) -> Result<(Rings, Option<Curve>, f64)> {
+) -> Result<(Rings, Option<(Curve, Vec<u32>)>, f64)> {
     let start = (request.clock)();
     tag::at(tag::RINGS);
     let (height, params) = (input.height, &input.params);
     let (rings, curve) = if request.wood && (request.curve || request.motion) {
         let traced = surface::traced(tree, height, params)?;
         let rings = surface::drawn_from(&traced, tree, height, params, seats)?;
-        (rings, Some(traced.curve))
+        (rings, Some((traced.curve, traced.node_to_run)))
     } else {
         let sweep = Sweep {
             drawn: request.wood,
@@ -255,8 +262,9 @@ pub(super) enum Seat<'r> {
     Own,
 }
 
-/// The leaves with the time of their own rings, placement and the cull.
-pub(super) type TimedLeaves = Option<(Leaves, [f64; 3])>;
+/// The leaves with the time of their own rings, placement and the cull, plus
+/// opt-in per-instance bearing `Tree` node indices when `request.motion` is set.
+pub(super) type TimedLeaves = Option<(Leaves, [f64; 3], Vec<u32>)>;
 
 /// The leaves and the field, side by side where the schedule allows;
 /// neither reads the other.
@@ -307,13 +315,16 @@ fn leaves(
         _ => own.as_ref(),
     };
     let contacts = rings.map(AttachmentSurface::on_wood).transpose()?;
-    let placed = if let Some(carried) = &tree.carried {
+    let record_owners = request.motion && request.leaves;
+    let (placed, owners) = if let Some(carried) = &tree.carried {
+        let mut cauline_owners = Vec::new();
         let cauline = if input.canopy.cauline > 0.0 && input.canopy.size > 0.0 {
             super::grow::place_carried_sprays(
                 carried,
                 element,
                 reference,
                 input.canopy.max_instances,
+                record_owners.then_some(&mut cauline_owners),
             )?
         } else {
             Instances::new(reference)
@@ -321,7 +332,7 @@ fn leaves(
         if input.canopy.rosette_fronds > 0.0 {
             let mut ros_canopy = input.canopy;
             ros_canopy.cauline = 0.0;
-            let rosette = foliage::place_on(
+            let (rosette, ros_owners) = foliage::place_on_tracked(
                 tree,
                 envelope,
                 input.seed,
@@ -330,13 +341,25 @@ fn leaves(
                 contacts.as_ref(),
                 reference,
                 element,
+                record_owners,
             )?;
-            merge_instances(cauline, rosette)
+            let merged = merge_instances(cauline, rosette);
+            if record_owners {
+                cauline_owners
+                    .try_reserve_exact(ros_owners.len())
+                    .map_err(|_| crate::Error::Memory {
+                        store: "foliage motion owners",
+                        needed: (ros_owners.len() as u64)
+                            .saturating_mul(std::mem::size_of::<u32>() as u64),
+                    })?;
+                cauline_owners.extend_from_slice(&ros_owners);
+            }
+            (merged, cauline_owners)
         } else {
-            cauline
+            (cauline, cauline_owners)
         }
     } else {
-        foliage::place_on(
+        foliage::place_on_tracked(
             tree,
             envelope,
             input.seed,
@@ -345,6 +368,7 @@ fn leaves(
             contacts.as_ref(),
             reference,
             element,
+            record_owners,
         )?
     };
     drop(contacts);
@@ -368,7 +392,7 @@ fn leaves(
         bounds,
     };
     let ms = [rung - start, placed_at - rung, clock() - placed_at];
-    Ok(Some((leaves, ms)))
+    Ok(Some((leaves, ms, owners)))
 }
 
 /// The flowers (fn-216): where leaves are asked for and the tree's ages
@@ -430,4 +454,71 @@ fn merge_instances(mut a: Instances, b: Instances) -> Instances {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod motion_provenance_tests {
+    use super::*;
+    use crate::math::Vec3;
+    use crate::motion::{hierarchy_from_curve, MotionRig};
+    use crate::pipeline::surface::SurfaceParams;
+    use crate::tree::Node;
+
+    #[test]
+    fn foliage_limb_provenance_distinguishes_crossing_branches() {
+        // Trunk (0 -> 1 -> 2) with two lateral branches (3 -> 4 and 5 -> 6)
+        // whose segments cross at the exact same 3D coordinate (1.0, 2.0, 0.0).
+        let mk = |parent: u32, x: f64, y: f64, z: f64, r: f64| Node {
+            parent: Some(parent),
+            position: Vec3::new(x, y, z),
+            radius: r,
+            start_radius: r,
+            ..Node::root()
+        };
+        let nodes = vec![
+            Node {
+                radius: 0.25,
+                start_radius: 0.25,
+                ..Node::root()
+            },
+            mk(0, 0.0, 1.5, 0.0, 0.20),
+            mk(1, 0.0, 3.0, 0.0, 0.15),
+            mk(2, 0.0, 4.0, 0.0, 0.12),
+            // Branch A leaves node 1, rises through (1.0, 2.0, 0.0) to (2.0, 2.5, 0.0).
+            mk(1, 1.0, 2.0, 0.0, 0.06),
+            mk(4, 2.0, 2.5, 0.0, 0.04),
+            // Branch B leaves node 2, drops through the exact same (1.0, 2.0, 0.0) to (2.0, 1.0, 0.0).
+            mk(2, 1.0, 2.0, 0.0, 0.05),
+            mk(6, 2.0, 1.0, 0.0, 0.03),
+        ];
+        let tree = Tree {
+            crossover: nodes.len(),
+            nodes,
+            ..Tree::default()
+        };
+        let traced = surface::traced(&tree, 4.0, &SurfaceParams::default()).unwrap();
+        let owners = [4u32, 5u32, 6u32, 7u32];
+        let hier = hierarchy_from_curve(
+            &traced.curve,
+            Some(&owners),
+            &traced.node_to_run,
+            MotionRig::default(),
+            10.0,
+        )
+        .unwrap();
+        assert_eq!(hier.limbs.len(), 3, "trunk + branch A + branch B");
+        assert_eq!(hier.foliage_limbs.len(), 4);
+        assert_eq!(
+            hier.foliage_limbs[0], hier.foliage_limbs[1],
+            "nodes 3 and 4 belong to branch A's single limb"
+        );
+        assert_eq!(
+            hier.foliage_limbs[2], hier.foliage_limbs[3],
+            "nodes 5 and 6 belong to branch B's single limb"
+        );
+        assert_ne!(
+            hier.foliage_limbs[0], hier.foliage_limbs[2],
+            "coincident crossing nodes 3 and 5 must resolve to their distinct topological limbs"
+        );
+    }
 }

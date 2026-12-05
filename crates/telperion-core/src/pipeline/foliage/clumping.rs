@@ -132,7 +132,7 @@ fn draw(seed: u32, index: usize) -> f64 {
 #[cfg(feature = "geometry")]
 pub(super) fn thin(
     tree: &Tree,
-    owners: &[u32],
+    owners: &mut Vec<u32>,
     seed: u32,
     params: CanopyParams,
     out: &mut Instances,
@@ -157,6 +157,11 @@ pub(super) fn thin(
     out.leaves.retain(|_| {
         k += 1;
         keep[k - 1]
+    });
+    let mut ko = 0;
+    owners.retain(|_| {
+        ko += 1;
+        keep[ko - 1]
     });
     out.thinned += before - out.leaves.len();
     // The pre-quantisation transforms are indexed alongside the leaves, so a
