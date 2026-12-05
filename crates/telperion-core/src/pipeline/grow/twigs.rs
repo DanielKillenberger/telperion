@@ -317,6 +317,11 @@ pub fn append_carried_twigs(
                 * traits.leaf_per_sapwood_lo.max(0.05)
                 * 1e4))
             .sqrt();
+        let r_floor = if 0.09 * traits.primary_radius_m > 0.0003 {
+            0.09 * traits.primary_radius_m
+        } else {
+            0.0003
+        };
         let r0 = r_pipe.clamp(0.0010, b_info.r_par.min(0.0038).max(0.0010));
         let mut leaf_spans = Vec::with_capacity(16);
 
@@ -383,7 +388,8 @@ pub fn append_carried_twigs(
                     droop_base,
                 );
                 let p_next = add(p, scale(d, ds));
-                let r_st = (r0 * (1.0 - 0.65 * sf)).max(0.0003);
+                let r_st_raw = r0 * (1.0 - 0.65 * sf);
+                let r_st = if r_st_raw > r_floor { r_st_raw } else { r_floor };
                 chain.push((p_next, r_st, d));
                 if st >= 2 || n_steps <= 2 {
                     leaf_spans.push(CarriedSpan {
@@ -440,9 +446,12 @@ pub fn append_carried_twigs(
                                 0.95,
                             );
                             let sp2 = add(sp1, scale(sd2, 0.5 * sub_len));
-                            let sr0 = (r_st * 0.65).max(0.0003);
-                            let sr1 = (sr0 * 0.68).max(0.00025);
-                            let sr2 = (sr0 * 0.42).max(0.0002);
+                            let sr0_raw = r_st * 0.65;
+                            let sr0 = if sr0_raw > r_floor { sr0_raw } else { r_floor };
+                            let sr1_raw = sr0 * 0.68;
+                            let sr1 = if sr1_raw > 0.85 * r_floor { sr1_raw } else { 0.85 * r_floor };
+                            let sr2_raw = sr0 * 0.42;
+                            let sr2 = if sr2_raw > 0.72 * r_floor { sr2_raw } else { 0.72 * r_floor };
                             leaf_spans.push(CarriedSpan {
                                 a: p_next,
                                 b: sp1,

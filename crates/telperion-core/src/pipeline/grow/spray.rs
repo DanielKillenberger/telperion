@@ -4,6 +4,7 @@
 //! flattened by `twig_plagiotropy` so foliage renders at near-1x scale inside the
 //! `<= 32,000` instance budget. Zero species branches.
 
+use super::rng::{key_mix, unit_f64};
 use super::traits::Traits;
 use crate::math::{Transcendental, Vec3};
 use crate::pipeline::foliage::{Element, Level};
@@ -91,73 +92,69 @@ fn build_conifer_frond(base: &Element, density: f64) -> Element {
     } else {
         &base.indices
     };
-    let d_c = density.clamp(0.0, 1.0);
-    let n_central = (4.0 + 12.0 * d_c).round() as usize;
-    let n_lat_br = (6.0 * d_c).round() as usize;
-    let n_lat_pairs = (4.0 + 14.0 * d_c).round() as usize;
+    // Real-scale 3D bottle-brush conifer shootlet seated directly along the
+    // woody twig centerline (0, y, 0): needles spiral organically around the
+    // twig axis (slightly parted on the underside, combed forward on top and
+    // flanks, tapering toward the terminal bud) so every needle base meets
+    // real woody twig geometry with zero floating side-fans.
+    let d_c = if density < 0.0 {
+        0.0
+    } else if density > 1.0 {
+        1.0
+    } else {
+        density
+    };
+    let n_needles = (52.0 + 58.0 * d_c).round() as usize;
+    let shoot_len = 0.14 + 0.07 * d_c;
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
-    let est = 2 * n_central + 2 * n_lat_br * n_lat_pairs;
-    let mut positions = Vec::with_capacity(n_base_v * est);
-    let mut indices = Vec::with_capacity(src_indices.len() * est);
-    let mut coords = Vec::with_capacity(if has_coords { 2 * n_base_v * est } else { 0 });
+    let mut positions = Vec::with_capacity(n_base_v * n_needles);
+    let mut indices = Vec::with_capacity(src_indices.len() * n_needles);
+    let mut coords = Vec::with_capacity(if has_coords { 2 * n_base_v * n_needles } else { 0 });
     let up = Vec3::new(0.0, 0.0, 1.0);
+    let golden = 2.399963229728653_f64;
 
-    for i in 0..n_central {
-        let f = (i as f64) / ((n_central - 1).max(1) as f64);
-        let y_pos = 0.01 + f * (0.12 + 0.15 * d_c);
-        let sc = 1.05 - 0.30 * f;
-        for &sgn in &[-1.0_f64, 1.0_f64] {
-            let lift = if (i % 2) == 0 { 0.24 } else { -0.06 };
-            let use_idx = if i == 0 && sgn < 0.0 {
-                &base.indices[..]
-            } else {
-                src_indices
-            };
-            append_transformed(
-                base,
-                use_idx,
-                Vec3::new(0.0, y_pos, 0.0),
-                Vec3::new(sgn * 0.64, 0.74, lift),
-                up,
-                sc,
-                &mut positions,
-                &mut indices,
-                &mut coords,
-                has_coords,
-            );
+    for i in 0..n_needles {
+        let k = key_mix(0x5350_5255, i as u64, n_needles as u64, 0x4E44);
+        let f = (i as f64) / ((n_needles - 1).max(1) as f64);
+        let jitter_y = (unit_f64(key_mix(k, 1, 2, 3)) - 0.5) * (shoot_len / (n_needles as f64));
+        let y_pos = 0.003 + f * shoot_len + jitter_y;
+        // Golden-angle spiral around the shoot with natural underside parting
+        // (combing needles forward and slightly outward like Picea abies).
+        let raw_phi = (i as f64) * golden + (unit_f64(key_mix(k, 4, 5, 6)) - 0.5) * 0.36;
+        let mut rx = raw_phi.cos_fixed();
+        let mut rz = raw_phi.sin_fixed();
+        if rz < 0.0 {
+            rz *= 0.25;
+            rx = if rx >= 0.0 { rx + 0.32 } else { rx - 0.32 };
         }
-    }
-    let branches = [
-        (0.03, -1.0_f64, 0.16),
-        (0.06, 1.0_f64, 0.15),
-        (0.10, -1.0_f64, 0.13),
-        (0.14, 1.0_f64, 0.12),
-        (0.18, -1.0_f64, 0.10),
-        (0.22, 1.0_f64, 0.08),
-    ];
-    for &(by, side, blen) in branches.iter().take(n_lat_br) {
-        for j in 0..n_lat_pairs {
-            let fj = (j as f64) / ((n_lat_pairs - 1).max(1) as f64);
-            let dist = 0.008 + fj * blen;
-            let orig = Vec3::new(side * dist * 0.72, by + dist * 0.69, 0.0);
-            let sc = 1.00 - 0.25 * fj;
-            for &ns in &[-1.0_f64, 1.0_f64] {
-                let lift = if (j % 2) == 0 { 0.20 } else { -0.04 };
-                append_transformed(
-                    base,
-                    src_indices,
-                    orig,
-                    Vec3::new(side * 0.48 + ns * 0.42, 0.72, lift),
-                    up,
-                    sc,
-                    &mut positions,
-                    &mut indices,
-                    &mut coords,
-                    has_coords,
-                );
-            }
+        let r_len = (rx * rx + rz * rz).sqrt();
+        if r_len > 1e-6 {
+            rx /= r_len;
+            rz /= r_len;
         }
+        // Sleek forward comb along the woody shoot: tighter splay, tapering
+        // cleanly to a pointed terminal bud rather than a shaggy brush.
+        let forward = 0.74 + 0.28 * f + 0.12 * (if rz > 0.0 { rz } else { 0.0 })
+            + (unit_f64(key_mix(k, 7, 8, 9)) - 0.5) * 0.14;
+        let splay = 0.58 - 0.24 * f + (unit_f64(key_mix(k, 10, 11, 12)) - 0.5) * 0.12;
+        let dir = Vec3::new(rx * splay, forward, rz * splay + 0.04);
+        let sc = (0.98 - 0.34 * f * f) * (0.85 + 0.28 * unit_f64(key_mix(k, 13, 14, 15)));
+        let seat_r = 0.0009;
+        let orig = Vec3::new(rx * seat_r, y_pos, rz * seat_r);
+        let use_idx = if i == 0 { &base.indices[..] } else { src_indices };
+        append_transformed(
+            base,
+            use_idx,
+            orig,
+            dir,
+            up,
+            sc,
+            &mut positions,
+            &mut indices,
+            &mut coords,
+            has_coords,
+        );
     }
     let level_indices = indices.clone();
     let levels = vec![Level {

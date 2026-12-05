@@ -313,12 +313,9 @@ fn fragment(in: Varying) -> @location(0) vec4<f32> {
     // roughness below. So a pixel is one shading cell, read at its own
     // footprint, and nothing the pixel cannot hold reaches its lighting.
     let plate_band = select(vec2(0.0), footprint / u.plate.x, u.plate.x > 0.0);
-    // Wood whose pixel spans six ridge widths or three plates reads its
-    // means: the sparse footprint spans several complete features, and its
-    // estimate's own noise is above the box's residue, a sixth of the
-    // relief's deviation. So does a twig whose pixel spans its own radius,
-    // whose box is its whole lit side.
-    let sparse = band >= 6.0 || max(plate_band.x, plate_band.y) >= 3.0 || footprint.x >= in.radius;
+    // Wood whose pixel spans past the coarse macro-furrow band reads its
+    // means; twigs whose pixel spans their own radius still take the fast path.
+    let sparse = band >= 18.0 || max(plate_band.x, plate_band.y) >= 10.0 || footprint.x >= in.radius;
     // One plate identity per fragment, read at its footprint: a plate keeps
     // one colour across its whole face.
     let identity = bark_plate_identity(seen, surface.x, in.radius, u.bark_detail.x,

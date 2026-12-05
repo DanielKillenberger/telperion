@@ -150,6 +150,13 @@ pub fn place_carried_sprays(
             .max(traits.twig_plagiotropy)
             .clamp(0.0, 1.0);
 
+        let round = if element.section_roundness < 0.0 {
+            0.0
+        } else if element.section_roundness > 1.0 {
+            1.0
+        } else {
+            element.section_roundness
+        };
         for (slot, &j) in jitters.iter().enumerate() {
             let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
             let sp_idx = if n_inst < n_sp {
@@ -159,7 +166,22 @@ pub fn place_carried_sprays(
             };
             let sp = &b.spans[sp_idx];
             let u_f = unit_f64(k);
-            let f = 0.12 + 0.88 * (1.0 - (1.0 - u_f).powf_fixed(1.15));
+            let f_broad = 0.12 + 0.88 * (1.0 - (1.0 - u_f).powf_fixed(1.15));
+            // Cylindrical needle shootlets sit strictly inside the woody twig span
+            // (backing the shootlet end-to-end with real twig wood) so needles never
+            // jut past the twig tip into empty air.
+            let dx_s = sp.b[0] - sp.a[0];
+            let dy_s = sp.b[1] - sp.a[1];
+            let dz_s = sp.b[2] - sp.a[2];
+            let span_len = (dx_s * dx_s + dy_s * dy_s + dz_s * dz_s).sqrt();
+            let shoot_phys = 0.21 * base_sc * j;
+            let avail = if span_len > shoot_phys {
+                1.0 - shoot_phys / span_len
+            } else {
+                0.0
+            };
+            let f_needle = avail * u_f;
+            let f = f_broad * (1.0 - round) + f_needle * round;
             let p_seg = [
                 sp.a[0] + f * (sp.b[0] - sp.a[0]),
                 sp.a[1] + f * (sp.b[1] - sp.a[1]),
@@ -193,12 +215,19 @@ pub fn place_carried_sprays(
                 ),
                 rad_v,
             );
-            let dir = unit_or(
+            let dir_broad = unit_or(
                 add(scale(dir_spiral, 1.0 - p_eff), scale(dir_planar, p_eff)),
                 d_tw,
             );
+            // Needle shootlets hug the real woody twig axis (d_tw) within ~4 deg
+            // so the visible 2 mm woody twig runs straight through the needle bases.
+            let dir_needle = unit_or(add(scale(d_tw, 0.985), scale(rad_v, 0.07)), d_tw);
+            let dir = unit_or(
+                add(scale(dir_broad, 1.0 - round), scale(dir_needle, round)),
+                d_tw,
+            );
             let seat = unit_or(add(scale(rad_v, 1.0 - p_eff), scale(up_perp, p_eff)), up_perp);
-            let p_raw = to_yup(add(p_seg, scale(seat, sp.radius)));
+            let p_raw = to_yup(add(p_seg, scale(seat, sp.radius * (1.0 - round))));
             let p = p_raw * crown.scale;
             let sc = (base_sc * j) as f32;
 

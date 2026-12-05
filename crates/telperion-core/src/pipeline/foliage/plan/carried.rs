@@ -26,7 +26,7 @@ fn plan_spray_metrics(element: ElementParams) -> (f64, f64) {
     let base_est = (element.length * element.width * 0.65).max(1e-5);
     let ratio = target_area / base_est;
     if ratio > 7.5 {
-        ((0.25 * target_area).max(0.0015), 0.28 + element.length)
+        ((0.10 * target_area).max(0.0007), 0.22 + element.length)
     } else {
         let k = ratio.round().clamp(1.0, 5.0);
         ((k * base_est * 0.75).clamp(0.002, 0.005), 0.032 * k + element.length * 1.15)

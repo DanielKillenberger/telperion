@@ -202,8 +202,12 @@ fn bark_field_filtered(circle: vec2<f32>, along: f32, radius: f32,
     let face_bands = 0.05 * 0.7 * 0.89 + 0.012 * 0.89 * 0.75 * 0.5;
     // Each band is kept by how well the pixel resolves it and is its mean
     // past that (fn-246): the ridges and their scales by the ridge width,
-    // the plate network by the plate's own.
+    // the plate network by the plate's own, and a zero-mean coarse furrow
+    // band (3.5x ridge scale) that preserves macro vertical bark texture at
+    // mid-to-hero viewing distances without aliasing or shifting far means.
     let ridges_kept = bark_resolved(scale_pixel);
+    let macro_scale = 3.5;
+    let macro_kept = select(0.0, bark_resolved(scale_pixel / macro_scale), furrow > 0.0);
     let size = bark_plate_size(plate.x, girth);
     let plates_kept = select(0.0, bark_resolved(max(footprint.x, footprint.y) / size),
         size > 0.0);
@@ -212,7 +216,7 @@ fn bark_field_filtered(circle: vec2<f32>, along: f32, radius: f32,
     let network_mean = bark_plate_mean(plate.z, bark_peel_lift(plate.w, curl), structure.y);
     var plates = cut * network_mean;
     var bands = ridge_mean + face_bands;
-    if (ridges_kept <= 0.0 && plates_kept <= 0.0) {
+    if (ridges_kept <= 0.0 && plates_kept <= 0.0 && macro_kept <= 0.0) {
         return ridge_scale * maturity * girth * (bands + plates);
     }
     let wander = vec2(
@@ -220,6 +224,23 @@ fn bark_field_filtered(circle: vec2<f32>, along: f32, radius: f32,
             vec2(pixel.x * 0.89, footprint.y / run)),
         bark_noise2_filtered(vec2(dot(arc, vec2(-0.61, 0.43)), along / (run * 0.83)),
             vec2(pixel.x * 0.75, footprint.y / (run * 0.83))));
+    // Zero-mean smooth physical macro bark furrows (C^1 band-limited noise
+    // stretched axially at macro_scale): keeps vertical bark relief and
+    // fissure contrast legible at 10-40 m with zero Voronoi cusp aliasing.
+    var macro_relief = 0.0;
+    if (macro_kept > 0.0) {
+        let m_arc = arc / macro_scale;
+        let m_along = along / (spacing * macro_scale * 2.4);
+        let m_px = vec2(pixel.x / macro_scale, pixel.y / (macro_scale * 2.4));
+        let n1 = bark_noise2_filtered(
+            vec2(dot(m_arc, vec2(0.82, 0.57)), m_along),
+            vec2(m_px.x, m_px.y));
+        let n2 = bark_noise2_filtered(
+            vec2(dot(m_arc, vec2(-0.57, 0.82)) + 17.3, m_along * 1.6 + 9.1),
+            vec2(m_px.x, m_px.y * 1.6));
+        let full_amp = bark_depth(elongated) * BARK_DEPTH_RANGE.y * furrow + cut * network_mean;
+        macro_relief = ((n1 + n2) - 1.0) * full_amp * 0.42 * macro_kept;
+    }
     // The same wander drifts the plates and the ridges, because it is one bark.
     if (plates_kept > 0.0) {
         let network = bark_plate_field(arc, along, ridge_scale, girth, footprint,
@@ -227,7 +248,7 @@ fn bark_field_filtered(circle: vec2<f32>, along: f32, radius: f32,
         plates = cut * mix(network_mean, network, plates_kept);
     }
     if (ridges_kept <= 0.0) {
-        return ridge_scale * maturity * girth * (bands + plates);
+        return ridge_scale * maturity * girth * (bands + plates + macro_relief);
     }
     // The ridge band leaves the picture by its edge integral while the
     // pixel resolves it (fn-71), and as its mean once it does not.
@@ -260,7 +281,7 @@ fn bark_field_filtered(circle: vec2<f32>, along: f32, radius: f32,
     // Finer flakes live only on the flat faces, never across a furrow or lip.
     let flake = bark_flakes(arc, along, spacing, pixel, column.y, scale_plate.y, shoulder);
     bands = mix(bands, ridge + 0.05 * plate_relief + flake, ridges_kept);
-    return ridge_scale * maturity * girth * (bands + plates);
+    return ridge_scale * maturity * girth * (bands + plates + macro_relief);
 }
 
 // The slope variance the bands a footprint fades take with them (fn-246),
