@@ -163,7 +163,7 @@ impl GrowthSession {
         }
         let target = age.ceil() as u32;
         if target > committed {
-            self.inner.grow_to(target);
+            self.inner.try_grow_to(target)?;
         }
         Ok(self.inner.committed())
     }

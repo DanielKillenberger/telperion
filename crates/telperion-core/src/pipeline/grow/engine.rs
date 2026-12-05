@@ -141,30 +141,39 @@ impl GrowthSession {
         try_sag_tree(&self.arena, &self.traits)
     }
 
-    /// Advance the session incrementally up to `target_age` whole years.
-    pub fn grow_to(&mut self, target_age: u32) {
+    /// Advance the session incrementally up to `target_age` whole years, returning
+    /// `Error::Memory` if a required annual allocation fails.
+    pub fn try_grow_to(&mut self, target_age: u32) -> crate::Result<()> {
         for _ in self.age..target_age {
-            self.step_year();
+            self.step_year()?;
         }
+        Ok(())
+    }
+
+    /// Advance the session incrementally up to `target_age` whole years (native helper).
+    pub fn grow_to(&mut self, target_age: u32) {
+        self.try_grow_to(target_age)
+            .expect("native growth allocation");
     }
 
     /// Advance one annual growth cycle in place.
-    fn step_year(&mut self) {
+    fn step_year(&mut self) -> crate::Result<()> {
         let y = self.age + 1;
-        self.age = y;
         if !self.alive {
-            return;
+            self.age = y;
+            return Ok(());
         }
         let traits = &self.traits;
         let mc = &self.mc;
         let a_f = traits.fine_shoot_leaf_m2;
         let year_u16 = y as u16;
         let h_tree = collect_light_deposits(&self.arena, traits, mc, &mut self.deposits);
-        let light = LightField::build_with_scratch(
+        let light = LightField::try_build_with_scratch(
             &self.deposits,
             traits.extinction_k,
             &mut self.light_scratch,
-        );
+        )?;
+        self.age = y;
 
         let r_ls = traits.r_ls(h_tree, mc);
         let n_sap = traits.n_sap(y, mc);
@@ -203,7 +212,7 @@ impl GrowthSession {
                 / self.stocks.total.max(mc.eps_div);
             self.max_eps_stock = self.max_eps_stock.max(eps_stock);
             self.last_light = light;
-            return;
+            return Ok(());
         }
 
         let r_maint_paid = summer.r_maint_due;
@@ -345,7 +354,8 @@ impl GrowthSession {
 
         // Bake annual woody creep into live segment geometry (lengths/sections
         // invariant so carbon stocks are preserved to machine precision).
-        apply_annual_creep(&mut self.arena, traits, ANNUAL_CREEP_FRAC);
+        apply_annual_creep(&mut self.arena, traits, ANNUAL_CREEP_FRAC)?;
+        Ok(())
     }
 
     /// Snapshot the current committed year as a `GrownTree` for rendering/conversion.

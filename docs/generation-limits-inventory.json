@@ -2719,12 +2719,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( 0 . 10 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". max ( 0 . 25 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."

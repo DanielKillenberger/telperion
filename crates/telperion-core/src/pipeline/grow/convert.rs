@@ -295,6 +295,16 @@ pub fn convert_to_tree_at(
     )
 }
 
+fn try_vec<T: Clone>(len: usize, val: T, store: &'static str) -> Result<Vec<T>> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(len).map_err(|_| Error::Memory {
+        store,
+        needed: (len as u64).saturating_mul(std::mem::size_of::<T>() as u64),
+    })?;
+    v.resize(len, val);
+    Ok(v)
+}
+
 /// Convert borrowed closed-loop session parts into a `Tree` at `season` without cloning `Arena` or `LightField`.
 #[allow(clippy::too_many_arguments)]
 pub fn convert_to_tree_parts(
@@ -355,8 +365,8 @@ pub fn convert_to_tree_parts(
     lengths.push(0.0);
 
     // Precompute widest-child continuation chains so branch runs stay continuous.
-    let mut first_child = vec![u32::MAX; n];
-    let mut next_sibling = vec![u32::MAX; n];
+    let mut first_child = try_vec(n, u32::MAX, "skeleton")?;
+    let mut next_sibling = try_vec(n, u32::MAX, "skeleton")?;
     for i in 0..n {
         if !segs[i].alive() {
             continue;
@@ -368,7 +378,7 @@ pub fn convert_to_tree_parts(
             first_child[pu] = i as u32;
         }
     }
-    let mut best_child = vec![u32::MAX; n];
+    let mut best_child = try_vec(n, u32::MAX, "skeleton")?;
     for i in 0..n {
         if !segs[i].alive() {
             continue;
@@ -385,11 +395,11 @@ pub fn convert_to_tree_parts(
         }
     }
 
-    let mut seg_tip_node = vec![u32::MAX; n];
-    let mut seg_run_id = vec![0u32; n];
-    let mut seg_spans: Vec<Option<SegSpan>> = vec![None; n];
-    let mut seg_elong = vec![0.0_f64; n];
-    let mut seg_p0 = vec![Vec3::ZERO; n];
+    let mut seg_tip_node = try_vec(n, u32::MAX, "skeleton")?;
+    let mut seg_run_id = try_vec(n, 0u32, "skeleton")?;
+    let mut seg_spans: Vec<Option<SegSpan>> = try_vec(n, None, "skeleton")?;
+    let mut seg_elong = try_vec(n, 0.0_f64, "skeleton")?;
+    let mut seg_p0 = try_vec(n, Vec3::ZERO, "skeleton")?;
 
     // Emit segments in parent-before-child topological order (arena invariant: parent < child).
     for i in 0..n {
@@ -665,7 +675,7 @@ pub fn grow(input: GrowInput<'_>) -> Result<Tree> {
     let traits = input.traits.to_traits();
     let mc = ModelConstants::default();
     let mut session = GrowthSession::begin(traits, mc, u64::from(input.seed));
-    session.grow_to(age as u32);
+    session.try_grow_to(age as u32)?;
     let sagged = session.try_sag()?;
     tree_from_parts(
         session.arena(),

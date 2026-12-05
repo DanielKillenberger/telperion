@@ -48,13 +48,11 @@ pub fn try_sag_tree(arena: &Arena, traits: &Traits) -> crate::Result<SaggedPose>
 /// droop under weight during growth while next year's flushes curve back upward
 /// off the sagged tip. Leaves segment `length` and `section` untouched (exact
 /// carbon/volume conservation).
-pub fn apply_annual_creep(arena: &mut Arena, traits: &Traits, creep: f64) {
+pub fn apply_annual_creep(arena: &mut Arena, traits: &Traits, creep: f64) -> crate::Result<()> {
     if creep <= 0.0 || arena.segs.is_empty() {
-        return;
+        return Ok(());
     }
-    let Ok(pose) = sag_tree_scaled(arena, traits, creep) else {
-        return;
-    };
+    let pose = sag_tree_scaled(arena, traits, creep)?;
     for (i, s) in arena.segs.iter_mut().enumerate() {
         if !s.alive() {
             continue;
@@ -68,6 +66,7 @@ pub fn apply_annual_creep(arena: &mut Arena, traits: &Traits, creep: f64) {
         s.heading = [h[0] as f32, h[1] as f32, h[2] as f32];
         s.side = [sd[0] as f32, sd[1] as f32, sd[2] as f32];
     }
+    Ok(())
 }
 
 fn sag_tree_scaled(arena: &Arena, traits: &Traits, scale_bend: f64) -> crate::Result<SaggedPose> {

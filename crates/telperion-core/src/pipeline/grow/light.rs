@@ -85,14 +85,24 @@ impl LightField {
         extinction_k: f64,
         scratch: &mut LightScratch,
     ) -> Self {
+        Self::try_build_with_scratch(deposits, extinction_k, scratch)
+            .expect("native light field allocation")
+    }
+
+    /// Fallible light-field build returning `Error::Memory` on OOM instead of aborting.
+    pub fn try_build_with_scratch(
+        deposits: &[(V3, f64)],
+        extinction_k: f64,
+        scratch: &mut LightScratch,
+    ) -> crate::Result<Self> {
         if deposits.is_empty() || extinction_k <= 0.0 {
-            return Self {
+            return Ok(Self {
                 low: [0; 3],
                 size: [1, 1, 1],
                 light: vec![1.0],
                 density: vec![0.0],
                 node_count: 1,
-            };
+            });
         }
 
         let mut low = [i32::MAX; 3];
@@ -109,13 +119,13 @@ impl LightField {
             }
         }
         if low[0] > high[0] {
-            return Self {
+            return Ok(Self {
                 low: [0; 3],
                 size: [1, 1, 1],
                 light: vec![1.0],
                 density: vec![0.0],
                 node_count: 1,
-            };
+            });
         }
 
         let size = [
@@ -124,8 +134,18 @@ impl LightField {
             (high[2] - low[2] + 1) as usize,
         ];
         let [nx, ny, nz] = size;
-        let nodes = nx * ny * nz;
+        let nodes = nx.checked_mul(ny).and_then(|v| v.checked_mul(nz)).ok_or(
+            crate::Error::Memory {
+                store: "light field",
+                needed: u64::MAX,
+            },
+        )?;
+        let refused = |_| crate::Error::Memory {
+            store: "light field",
+            needed: (nodes as u64).saturating_mul(12),
+        };
         scratch.density.clear();
+        scratch.density.try_reserve_exact(nodes).map_err(refused)?;
         scratch.density.resize(nodes, 0.0f32);
         let density = &mut scratch.density;
 
@@ -163,8 +183,14 @@ impl LightField {
 
         let dirs = sky_directions();
         let layer = nx * ny;
-        let mut light = vec![0.0f32; nodes];
+        let mut light = Vec::new();
+        light.try_reserve_exact(nodes).map_err(refused)?;
+        light.resize(nodes, 0.0f32);
+        scratch.above_depth.clear();
+        scratch.above_depth.try_reserve_exact(layer).map_err(refused)?;
         scratch.above_depth.resize(layer, 0.0f32);
+        scratch.depth.clear();
+        scratch.depth.try_reserve_exact(layer).map_err(refused)?;
         scratch.depth.resize(layer, 0.0f32);
         let mut above_depth = &mut scratch.above_depth[..layer];
         let mut depth = &mut scratch.depth[..layer];
@@ -270,13 +296,16 @@ impl LightField {
             }
         }
 
-        Self {
+        let mut density_out = Vec::new();
+        density_out.try_reserve_exact(nodes).map_err(refused)?;
+        density_out.extend_from_slice(density);
+        Ok(Self {
             low,
             size,
             light,
-            density: density.to_vec(),
+            density: density_out,
             node_count: nodes,
-        }
+        })
     }
 
     fn sample_field(&self, field: &[f32], outside: f64, p: V3) -> f64 {

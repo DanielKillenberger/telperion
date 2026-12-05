@@ -298,29 +298,37 @@ fn incremental_growth_session_and_within_year_unfolding() {
     use crate::mesh::{self, GrowthSession};
     use crate::presets::Preset;
 
-    // 1. Incremental oak session matches full-age drawn() at integer age and
-    //    unfolds autumn colouring -> bare winter -> spring budburst -> summer.
+    // 1. Exact integer-year equivalence against mesh::drawn() across broadleaf,
+    //    conifer, and palm (proving shared pipeline::from_tree + clothe parity).
+    for (id, age) in [
+        ("oregon-white-oak", 15u32),
+        ("norway-spruce", 12u32),
+        ("date-palm", 12u32),
+    ] {
+        let mut f = Preset::from_id(id).unwrap().parameters();
+        f.skeleton.seed = 42;
+        f.age = f64::from(age);
+        let mut sess = GrowthSession::begin(f.clone()).unwrap();
+        for y in 1..=age {
+            assert_eq!(sess.grow_to(f64::from(y)).unwrap(), y);
+        }
+        let full = mesh::drawn(&f).unwrap();
+        let sess_full = sess.drawn(f64::from(age)).unwrap();
+        assert_eq!(sess_full.curve, full.curve, "{id}: exact integer-year curve");
+        assert_eq!(
+            sess_full.foliage.instances, full.foliage.instances,
+            "{id}: exact integer-year foliage instances"
+        );
+        assert_eq!(sess_full.bounds, full.bounds, "{id}: exact integer-year bounds");
+    }
+
+    // 2. Oak within-year unfolding: autumn colouring -> bare winter -> spring -> summer.
     let mut oak = Preset::OregonWhiteOak.parameters();
     oak.skeleton.seed = 42;
     oak.age = 15.0;
     let mut s_oak = GrowthSession::begin(oak.clone()).unwrap();
-    for y in 1..=15 {
-        assert_eq!(s_oak.grow_to(f64::from(y)).unwrap(), y);
-    }
+    s_oak.grow_to(15.0).unwrap();
     let full = mesh::drawn(&oak).unwrap();
-    let sess_full = s_oak.drawn(15.0).unwrap();
-    assert_eq!(
-        sess_full.curve, full.curve,
-        "incremental integer-year curve is exact against mesh::drawn"
-    );
-    assert_eq!(
-        sess_full.foliage.instances, full.foliage.instances,
-        "incremental integer-year foliage instances are exact against mesh::drawn"
-    );
-    assert_eq!(
-        sess_full.bounds, full.bounds,
-        "incremental integer-year bounds are exact against mesh::drawn"
-    );
     assert!(s_oak.colouring(14.28).unwrap() > 0.7, "oak colours in autumn");
     let winter = s_oak.drawn(14.55).unwrap();
     assert_eq!(winter.foliage.instances.len(), 0, "oak drops leaves in winter");
@@ -333,30 +341,165 @@ fn incremental_growth_session_and_within_year_unfolding() {
         spring.foliage.instances.len() > 0 && spring.foliage.instances.len() <= full.foliage.instances.len(),
         "spring budburst unfurls leaves"
     );
-    // Verify no spring curve run leaps past a shortened parent shoot.
-    let max_run_step = |c: &crate::surface::Curve| -> f64 {
-        let mut best = 0.0_f64;
-        for run in &c.runs {
-            let a = run.first as usize;
-            let b = a + run.count as usize;
-            for w in c.points[a..b].windows(2) {
-                let d = (w[1].centre - w[0].centre).length();
-                if d > best {
-                    best = d;
-                }
-            }
-        }
-        best
-    };
-    let full_step = max_run_step(&full.curve);
-    let spring_step = max_run_step(&spring.curve);
-    assert!(
-        spring_step <= full_step + 0.02,
-        "spring run step ({spring_step:.4} m) must stay within curve socket tolerance of summer ({full_step:.4} m)"
-    );
     assert_eq!(s_oak.colouring(15.0).unwrap(), 0.0, "summer oak is green");
 
-    // 2. First-year seedling (age = 1) unfolds smoothly during year-1 spring while
+    // 3. Direct per-segment spring parent-child attachment proof on Norway spruce
+    //    (dense same-year whorl laterals on elongating parents).
+    let mut spruce = Preset::NorwaySpruce.parameters();
+    spruce.skeleton.seed = 42;
+    spruce.age = 12.0;
+    {
+        use super::convert::tree_from_parts;
+        use super::engine::GrowthSession as CoreSession;
+        use super::traits::ModelConstants;
+        use super::SeasonPose;
+        use crate::pipeline::GrowInput;
+        use std::collections::HashMap;
+
+        let traits = spruce.traits.to_traits();
+        let mut core = CoreSession::begin(traits, ModelConstants::default(), 42);
+        core.try_grow_to(12).unwrap();
+        let sagged = core.try_sag().unwrap();
+        let grow_in = GrowInput::of(&spruce).unwrap();
+        let pose_early = SeasonPose::at_age(11.80, 12, traits.leaf_years);
+        let pose_late = SeasonPose::at_age(11.88, 12, traits.leaf_years);
+        let t_early = tree_from_parts(
+            core.arena(),
+            core.last_light(),
+            &sagged,
+            12,
+            &traits,
+            &grow_in,
+            pose_early,
+        )
+        .unwrap();
+        let t_late = tree_from_parts(
+            core.arena(),
+            core.last_light(),
+            &sagged,
+            12,
+            &traits,
+            &grow_in,
+            pose_late,
+        )
+        .unwrap();
+        let t_summer = tree_from_parts(
+            core.arena(),
+            core.last_light(),
+            &sagged,
+            12,
+            &traits,
+            &grow_in,
+            SeasonPose::summer(),
+        )
+        .unwrap();
+        assert!(
+            t_early.crossover < t_late.crossover && t_late.crossover <= t_summer.crossover,
+            "spring unfolds progressively as parent shoots reach lateral buds"
+        );
+        let to_yup = |p: [f64; 3]| crate::math::Vec3::new(p[0], p[2], -p[1]);
+        // At 11.80 (early spring), every same-year lateral with t_on_par >= shoot_elong is omitted.
+        let early_ids: std::collections::HashSet<_> =
+            t_early.nodes[1..t_early.crossover].iter().map(|n| n.identity).collect();
+        let mut skipped_unreached = 0usize;
+        for (i, s) in core.arena().segs.iter().enumerate() {
+            if !s.alive() || s.parent == u32::MAX || s.birth_year != 12 {
+                continue;
+            }
+            let pu = s.parent as usize;
+            let par = &core.arena().segs[pu];
+            if par.birth_year != 12 {
+                continue;
+            }
+            let pp0 = to_yup(sagged.bases[pu]);
+            let pp1 = to_yup(sagged.tips[pu]);
+            let pv = pp1 - pp0;
+            let plen2 = pv.dot(pv);
+            if plen2 <= 1e-9 {
+                continue;
+            }
+            let t_on_par = ((to_yup(sagged.bases[i]) - pp0).dot(pv) / plen2).clamp(0.0, 1.0);
+            if t_on_par >= pose_early.shoot_elong {
+                assert!(
+                    !early_ids.contains(&crate::tree::NodeIdentity::lineage(s.key.wrapping_add(1))),
+                    "unreached lateral bud (t={t_on_par:.3} >= elong={:.3}) must be skipped",
+                    pose_early.shoot_elong
+                );
+                skipped_unreached += 1;
+            }
+        }
+        assert!(skipped_unreached > 0, "spruce early spring must skip unreached whorl buds");
+
+        // At 11.88 (late spring), every emitted same-year child (1-step or 2-step)
+        // attaches strictly along its shortened parent span with zero detachment.
+        let mut late_by_id = HashMap::new();
+        for node in &t_late.nodes[1..t_late.crossover] {
+            late_by_id.insert(node.identity, node.position);
+        }
+        let mut checked_same_year_pairs = 0usize;
+        for (i, s) in core.arena().segs.iter().enumerate() {
+            if !s.alive() || s.parent == u32::MAX || s.birth_year != 12 {
+                continue;
+            }
+            let pu = s.parent as usize;
+            let par = &core.arena().segs[pu];
+            if par.birth_year != 12 {
+                continue;
+            }
+            let Some(&c1) = late_by_id.get(&crate::tree::NodeIdentity::lineage(s.key.wrapping_add(1))) else {
+                continue;
+            };
+            let par_steps = if par.length > 0.25 { 2u64 } else { 1u64 };
+            let Some(&p_tip) =
+                late_by_id.get(&crate::tree::NodeIdentity::lineage(par.key.wrapping_add(par_steps)))
+            else {
+                continue;
+            };
+            let p_p0 = if par_steps == 2 {
+                let p_mid = late_by_id[&crate::tree::NodeIdentity::lineage(par.key.wrapping_add(1))];
+                p_mid * 2.0 - p_tip
+            } else {
+                to_yup(sagged.bases[pu])
+            };
+            let pv_actual = p_tip - p_p0;
+            let pv_full = to_yup(sagged.tips[pu]) - to_yup(sagged.bases[pu]);
+            let full_len2 = pv_full.dot(pv_full);
+            let actual_len2 = pv_actual.dot(pv_actual);
+            if full_len2 <= 1e-9 || actual_len2 <= 1e-9 {
+                continue;
+            }
+            let par_elong = (actual_len2 / full_len2).sqrt();
+            let raw_c0 = to_yup(sagged.bases[i]);
+            let raw_c1 = to_yup(sagged.tips[i]);
+            let t_full = ((raw_c0 - to_yup(sagged.bases[pu])).dot(pv_full) / full_len2).clamp(0.0, 1.0);
+            assert!(
+                t_full < par_elong + 1e-6,
+                "emitted child t_full={t_full:.4} must be strictly below parent elong={par_elong:.4}"
+            );
+            let c_p0 = if let Some(&c2) =
+                late_by_id.get(&crate::tree::NodeIdentity::lineage(s.key.wrapping_add(2)))
+            {
+                c1 * 2.0 - c2
+            } else {
+                let child_elong = ((par_elong - t_full) / (1.0 - t_full)).min(pose_late.shoot_elong);
+                c1 - (raw_c1 - raw_c0) * child_elong
+            };
+            let t_on_actual = (c_p0 - p_p0).dot(pv_actual) / actual_len2;
+            let proj = p_p0 + pv_actual * t_on_actual;
+            let perp = (c_p0 - proj).length();
+            assert!(
+                (-1e-4..=1.0 + 1e-4).contains(&t_on_actual) && perp < 1e-4,
+                "spring same-year child must sit on shortened parent span (t={t_on_actual:.4}, perp={perp:.6})"
+            );
+            checked_same_year_pairs += 1;
+        }
+        assert!(
+            checked_same_year_pairs > 0,
+            "spruce late spring must exercise emitted same-year parent-child pairs"
+        );
+    }
+
+    // 4. First-year seedling (age = 1) unfolds strictly during year-1 spring while
     //    keeping the root stem intact in winter.
     let mut y1 = oak.clone();
     y1.age = 1.0;
@@ -366,43 +509,59 @@ fn incremental_growth_session_and_within_year_unfolding() {
     let y1_spring = s_y1.drawn(0.84).unwrap();
     let y1_summer = s_y1.drawn(1.0).unwrap();
     assert!(
-        y1_winter.curve.points.len() >= 2 && y1_winter.curve.points.len() <= y1_summer.curve.points.len(),
-        "year-1 winter keeps root stem and omits unemerged year-1 flushes"
+        y1_winter.curve.points.len() >= 2 && y1_winter.curve.points.len() < y1_summer.curve.points.len(),
+        "year-1 winter keeps root stem and strictly omits unemerged year-1 flushes"
     );
     assert!(
-        y1_spring.curve.points.len() >= y1_winter.curve.points.len()
-            && y1_spring.curve.points.len() <= y1_summer.curve.points.len(),
-        "year-1 spring elongates shoots smoothly"
+        y1_winter.bounds.max.y < y1_spring.bounds.max.y
+            && y1_spring.bounds.max.y < y1_summer.bounds.max.y,
+        "year-1 height grows strictly from winter ({}) -> spring ({}) -> summer ({})",
+        y1_winter.bounds.max.y,
+        y1_spring.bounds.max.y,
+        y1_summer.bounds.max.y
     );
 
-    // 3. Evergreen Norway spruce retains needles through winter with zero autumn colouring,
-    //    and mid-spring shoots stay attached cleanly along elongating parents.
-    let mut spruce = Preset::NorwaySpruce.parameters();
-    spruce.skeleton.seed = 42;
-    spruce.age = 12.0;
+    // 5. Evergreen Norway spruce retains needles through winter with zero autumn colouring.
     let mut s_spruce = GrowthSession::begin(spruce.clone()).unwrap();
     s_spruce.grow_to(12.0).unwrap();
     assert_eq!(s_spruce.colouring(11.28).unwrap(), 0.0);
     let spruce_winter = s_spruce.drawn(11.55).unwrap();
-    let spruce_spring = s_spruce.drawn(11.82).unwrap();
-    let spruce_summer = s_spruce.drawn(12.0).unwrap();
     assert!(
         spruce_winter.foliage.instances.len() > 0,
         "evergreen spruce retains needles through winter"
     );
+
+    // 6. Continuity across section_roundness (no step at 0.5) and leaf_years (no step at >1.0).
+    let round_counts: Vec<usize> = [0.0, 0.25, 0.49, 0.50, 0.51, 0.75, 1.0]
+        .into_iter()
+        .map(|r| {
+            let mut m = oak.clone();
+            m.age = 10.0;
+            m.element.section_roundness = r;
+            let dm = mesh::drawn(&m).unwrap();
+            assert!(dm.foliage.instances.len() > 0 && dm.foliage.instances.len() <= m.canopy.max_instances);
+            dm.foliage.instances.len()
+        })
+        .collect();
+    let step_at_half = round_counts[4].abs_diff(round_counts[2]);
+    let base_half = round_counts[3].max(1);
     assert!(
-        max_run_step(&spruce_spring.curve) <= max_run_step(&spruce_summer.curve) + 0.02,
-        "spruce spring shoots never jump past shortened parents"
+        (step_at_half as f64) / (base_half as f64) < 0.05,
+        "section_roundness 0.49->0.51 must be smooth, got {round_counts:?}"
     );
 
-    // 4. Intermediate element section_roundness (0.5) blends smoothly without discontinuity.
-    let mut mid = oak.clone();
-    mid.age = 10.0;
-    mid.element.section_roundness = 0.5;
-    let mid_mesh = mesh::drawn(&mid).unwrap();
+    let ev_counts: Vec<usize> = [1.0, 1.05, 1.5, 2.5, 4.0]
+        .into_iter()
+        .map(|ly| {
+            let mut m = spruce.clone();
+            m.age = 8.0;
+            m.traits.wood.leaf_years = ly;
+            mesh::drawn(&m).unwrap().foliage.instances.len()
+        })
+        .collect();
+    let step_at_ev = ev_counts[1].abs_diff(ev_counts[0]);
     assert!(
-        mid_mesh.foliage.instances.len() > 0
-            && mid_mesh.foliage.instances.len() <= mid.canopy.max_instances,
-        "section_roundness=0.5 builds valid blended foliage within budget"
+        (step_at_ev as f64) / (ev_counts[0].max(1) as f64) < 0.05,
+        "leaf_years 1.0->1.05 must be smooth without step jump, got {ev_counts:?}"
     );
 }

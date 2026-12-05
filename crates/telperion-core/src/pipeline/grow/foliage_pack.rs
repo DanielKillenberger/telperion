@@ -25,6 +25,7 @@ pub struct CarriedSpan {
     pub b: V3,
     pub dir: V3,
     pub radius: f64,
+    pub weight: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -109,6 +110,8 @@ fn allocate_counts(bearers: &[CarriedBearer], total_leaf: f64, budget: usize) ->
 #[cfg(feature = "geometry")]
 fn allocate_conifer_spans(bearers: &[CarriedBearer], sc_unit: f64, budget: usize) -> Vec<usize> {
     let step_nom = 0.135 * sc_unit;
+    let min_sl = 0.175 * sc_unit;
+    let ramp_w = 0.025 * sc_unit;
     let n = bearers.len();
     let mut caps = vec![0usize; n];
     let mut weights = vec![0.0_f64; n];
@@ -122,9 +125,20 @@ fn allocate_conifer_spans(bearers: &[CarriedBearer], sc_unit: f64, budget: usize
                 + (sp.b[1] - sp.a[1]).powi(2)
                 + (sp.b[2] - sp.a[2]).powi(2))
             .sqrt();
-            sl_sum += sl;
+            let len_ramp = if sl <= min_sl {
+                0.0
+            } else if sl >= min_sl + ramp_w {
+                1.0
+            } else {
+                (sl - min_sl) / ramp_w
+            };
+            let w_sp = sp.weight * len_ramp;
+            if w_sp <= 0.0 {
+                continue;
+            }
+            sl_sum += sl * w_sp;
             let k_sp = if step_nom > 1e-4 {
-                (sl / step_nom).ceil() as usize
+                (sl * w_sp / step_nom).ceil() as usize
             } else {
                 1
             };
@@ -247,10 +261,34 @@ pub fn place_carried_sprays(
     let mut instances = Instances::new(reference);
     instances.leaves.reserve(total_inst);
     let mut jitters: Vec<f64> = Vec::with_capacity(64);
+    let mut cum_w: Vec<f64> = Vec::with_capacity(32);
+    let min_sl = 0.175 * sc_unit;
+    let ramp_w = 0.025 * sc_unit;
 
     for (bi, b) in crown.bearers.iter().enumerate() {
         let n_inst = counts[bi];
         if n_inst == 0 || b.spans.is_empty() {
+            continue;
+        }
+        cum_w.clear();
+        let mut sum_w = 0.0_f64;
+        for sp in &b.spans {
+            let sl = ((sp.b[0] - sp.a[0]).powi(2)
+                + (sp.b[1] - sp.a[1]).powi(2)
+                + (sp.b[2] - sp.a[2]).powi(2))
+            .sqrt();
+            let len_ramp = if sl <= min_sl {
+                0.0
+            } else if sl >= min_sl + ramp_w {
+                1.0
+            } else {
+                (sl - min_sl) / ramp_w
+            };
+            let w_sp = sp.weight * ((1.0 - round) + round * len_ramp);
+            sum_w += w_sp;
+            cum_w.push(sum_w);
+        }
+        if sum_w <= 1e-12 {
             continue;
         }
         jitters.clear();
@@ -289,12 +327,13 @@ pub fn place_carried_sprays(
             {
                 continue;
             }
-            let sp_idx = if use_inst < n_sp {
-                ((slot * n_sp + n_sp / 2) / use_inst) % n_sp
-            } else {
-                slot % n_sp
-            };
+            let target_w = ((slot as f64) + 0.5) * (sum_w / (use_inst as f64));
+            let raw_idx = cum_w.partition_point(|&cw| cw < target_w);
+            let sp_idx = if raw_idx < n_sp { raw_idx } else { n_sp - 1 };
             let sp = &b.spans[sp_idx];
+            let span_lo = if sp_idx == 0 { 0.0 } else { cum_w[sp_idx - 1] };
+            let span_w_raw = cum_w[sp_idx] - span_lo;
+            let span_w = if span_w_raw > 1e-9 { span_w_raw } else { 1e-9 };
             let u_f = unit_f64(k);
             let f_broad = 0.12 + 0.88 * (1.0 - (1.0 - u_f).powf_fixed(1.15));
             // Cylindrical needle shootlets sit strictly inside and stratified along
@@ -313,18 +352,22 @@ pub fn place_carried_sprays(
             };
             let span_fit = 1.0 - round * (1.0 - fit_sc);
             let eff_shoot = shoot_phys * span_fit;
+            if span_len < eff_shoot && unit_f64(key_mix(k, 29, 31, 37)) < round {
+                continue;
+            }
             let avail = if span_len > eff_shoot {
                 1.0 - eff_shoot / span_len
             } else {
                 0.0
             };
-            let n_sub = if use_inst >= n_sp {
-                (use_inst - 1 - sp_idx) / n_sp + 1
+            let strat_raw = (target_w - span_lo) / span_w;
+            let strat = if strat_raw < 0.0 {
+                0.0
+            } else if strat_raw > 1.0 {
+                1.0
             } else {
-                1
+                strat_raw
             };
-            let sub_idx = if use_inst >= n_sp { slot / n_sp } else { 0 };
-            let strat = ((sub_idx as f64) + 0.25 + 0.50 * u_f) / (n_sub as f64);
             let f_needle = avail * strat;
             let f = f_broad * (1.0 - round) + f_needle * round;
             let p_seg = [

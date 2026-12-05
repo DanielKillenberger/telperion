@@ -389,23 +389,47 @@ pub fn append_carried_twigs(
         let r0 = r_pipe.clamp(0.0010, b_info.r_par.min(0.0038).max(0.0010));
         let mut leaf_spans = Vec::with_capacity(16);
         // On persistent evergreen shoots, 1st- and 2nd-degree branch wood itself
-        // bears needles directly along its length (`S3`/`S5`), vanishing smoothly
-        // as `evergreen -> 0` so there is no step discontinuity.
-        if b_info.r_par < 0.028 * evergreen {
-            let h0 = unit_or(sub(span.pm, span.p0), h_base);
-            let h1 = unit_or(sub(span.p1, span.pm), h_base);
-            leaf_spans.push(CarriedSpan {
-                a: span.p0,
-                b: span.pm,
-                dir: h0,
-                radius: b_info.r_par,
-            });
-            leaf_spans.push(CarriedSpan {
-                a: span.pm,
-                b: span.p1,
-                dir: h1,
-                radius: b_info.r_par * 0.85,
-            });
+        // bears needles directly along its length (`S3`/`S5`); weight ramps smoothly
+        // in both `evergreen` and `r_par` so there is zero step discontinuity.
+        let r_ramp_raw = (0.028 - b_info.r_par) / 0.012;
+        let r_ramp = if r_ramp_raw < 0.0 {
+            0.0
+        } else if r_ramp_raw > 1.0 {
+            1.0
+        } else {
+            r_ramp_raw
+        };
+        let w_branch = evergreen * r_ramp;
+        if w_branch > 0.0 {
+            let span_d = sub(span.p1, span.p0);
+            let span_l = (span_d[0] * span_d[0] + span_d[1] * span_d[1] + span_d[2] * span_d[2]).sqrt();
+            if span_l < 0.40 {
+                let h_all = unit_or(span_d, h_base);
+                leaf_spans.push(CarriedSpan {
+                    a: span.p0,
+                    b: span.p1,
+                    dir: h_all,
+                    radius: b_info.r_par * 0.92,
+                    weight: w_branch,
+                });
+            } else {
+                let h0 = unit_or(sub(span.pm, span.p0), h_base);
+                let h1 = unit_or(sub(span.p1, span.pm), h_base);
+                leaf_spans.push(CarriedSpan {
+                    a: span.p0,
+                    b: span.pm,
+                    dir: h0,
+                    radius: b_info.r_par,
+                    weight: w_branch,
+                });
+                leaf_spans.push(CarriedSpan {
+                    a: span.pm,
+                    b: span.p1,
+                    dir: h1,
+                    radius: b_info.r_par * 0.85,
+                    weight: w_branch,
+                });
+            }
         }
 
         for tw in 0..n_twigs {
@@ -479,12 +503,14 @@ pub fn append_carried_twigs(
                 let r_st_raw = r0 * (1.0 - 0.65 * sf);
                 let r_st = if r_st_raw > r_floor { r_st_raw } else { r_floor };
                 chain.push((p_next, r_st, d));
-                if st >= 2 || n_steps <= 2 || evergreen > 0.0 {
+                let w_step = if st >= 2 || n_steps <= 2 { 1.0 } else { evergreen };
+                if w_step > 0.0 {
                     leaf_spans.push(CarriedSpan {
                         a: p,
                         b: p_next,
                         dir: d,
                         radius: r_st,
+                        weight: w_step,
                     });
                 }
 
@@ -493,10 +519,11 @@ pub fn append_carried_twigs(
                     if unit_f64(fk) < traits.twig_fork_prob {
                         let side_ax = unit_or(cross(d, [0.0, 0.0, 1.0]), any_perp(d));
                         let up_ax = unit_or(cross(side_ax, d), bn);
-                        let sub_len = (len
+                        let min_sub = 0.10 + 0.10 * evergreen;
+                        let sub_raw = len
                             * (1.0 - 0.55 * sf)
-                            * (0.45 + 0.30 * unit_f64(key_mix(fk, 1, 2, 3))))
-                        .max(0.10);
+                            * (0.45 + 0.30 * unit_f64(key_mix(fk, 1, 2, 3)));
+                        let sub_len = if sub_raw > min_sub { sub_raw } else { min_sub };
                         for (si, &sgn) in [-1.0_f64, 1.0_f64].iter().enumerate() {
                             if si == 1 && unit_f64(key_mix(fk, 9, 10, 11)) > traits.twig_fork_prob {
                                 continue;
@@ -540,37 +567,51 @@ pub fn append_carried_twigs(
                             let sr1 = if sr1_raw > 0.85 * r_floor { sr1_raw } else { 0.85 * r_floor };
                             let sr2_raw = sr0 * 0.42;
                             let sr2 = if sr2_raw > 0.72 * r_floor { sr2_raw } else { 0.72 * r_floor };
+                            let tip_bloom = if b_info.is_end { flowering_share } else { 0.0 };
                             if sub_len < 0.28 {
+                                // Emit a single straight woody sub-twig + matching foliage span
+                                // so wood and needle shootlet follow the exact same path.
                                 let d_comb = unit_or(sub(sp2, p_next), sd1);
+                                let sp_end = add(p_next, scale(d_comb, sub_len));
                                 leaf_spans.push(CarriedSpan {
                                     a: p_next,
-                                    b: sp2,
+                                    b: sp_end,
                                     dir: d_comb,
                                     radius: sr1,
+                                    weight: 1.0,
                                 });
+                                push_twig_chain(
+                                    tree,
+                                    par_node,
+                                    &[(p_next, sr0, d_comb), (sp_end, sr2, d_comb)],
+                                    sd,
+                                    key_mix(fk, si as u64, 0x5355, 0),
+                                    tip_bloom,
+                                )?;
                             } else {
                                 leaf_spans.push(CarriedSpan {
                                     a: p_next,
                                     b: sp1,
                                     dir: sd1,
                                     radius: sr1,
+                                    weight: 1.0,
                                 });
                                 leaf_spans.push(CarriedSpan {
                                     a: sp1,
                                     b: sp2,
                                     dir: sd2,
                                     radius: sr2,
+                                    weight: 1.0,
                                 });
+                                push_twig_chain(
+                                    tree,
+                                    par_node,
+                                    &[(p_next, sr0, sd1), (sp1, sr1, sd1), (sp2, sr2, sd2)],
+                                    sd,
+                                    key_mix(fk, si as u64, 0x5355, 0),
+                                    tip_bloom,
+                                )?;
                             }
-                            let tip_bloom = if b_info.is_end { flowering_share } else { 0.0 };
-                            push_twig_chain(
-                                tree,
-                                par_node,
-                                &[(p_next, sr0, sd1), (sp1, sr1, sd1), (sp2, sr2, sd2)],
-                                sd,
-                                key_mix(fk, si as u64, 0x5355, 0),
-                                tip_bloom,
-                            )?;
                         }
                     }
                 }
