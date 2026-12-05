@@ -328,12 +328,68 @@ pub fn build_proposal(
                         let bn_p = unit_or(cross(h_prime, s_prime), any_perp(h_prime));
                         let flank_p = unit_or(cross([0.0, 0.0, 1.0], h_prime), s_prime);
                         let phi_f = dot(flank_p, bn_p).atan2_fixed(dot(flank_p, s_prime));
+                        let pa_band = if traits.pa_step_branch > 0.10 {
+                            traits.pa_step_branch
+                        } else {
+                            0.10
+                        };
+                        let u_raw = s.pa / pa_band;
+                        let u_w = if u_raw < 0.0 {
+                            0.0
+                        } else if u_raw > 1.0 {
+                            1.0
+                        } else {
+                            u_raw
+                        };
+                        let ws = if traits.whorl_strength < 0.0 {
+                            0.0
+                        } else if traits.whorl_strength > 1.0 {
+                            1.0
+                        } else {
+                            traits.whorl_strength
+                        };
+                        let whorl_w = ws * (1.0 - u_w * u_w * u_w);
+                        let n_whorl_raw = (f64::from(m) * 0.68).ceil() as u32;
+                        let n_whorl = if m <= 3 {
+                            m
+                        } else if n_whorl_raw < 2 {
+                            2
+                        } else if n_whorl_raw > m {
+                            m
+                        } else {
+                            n_whorl_raw
+                        };
+                        let n_inter = m.saturating_sub(n_whorl);
                         for j in 0..m {
-                            let t_attach = t_start
+                            let lat_key =
+                                key_mix(s.key, u64::from(year), TAG_LAT_KEY, u64::from(j));
+                            let t_base = t_start
                                 + (1.0 - t_start)
                                     * (f64::from(j + 1) / f64::from(m + 1));
+                            let is_inter = whorl_w > 0.0 && n_inter > 0 && j >= n_whorl;
+                            let t_attach = if whorl_w > 0.0 {
+                                let u_t = unit_f64(key_mix(lat_key, 1, 2, 3));
+                                let t_org = if is_inter {
+                                    let idx_i = j - n_whorl;
+                                    0.28 + 0.50
+                                        * ((f64::from(idx_i) + 0.25 + 0.50 * u_t)
+                                            / f64::from(n_inter))
+                                } else {
+                                    0.83 + 0.16
+                                        * ((f64::from(j) + 0.20 + 0.60 * u_t)
+                                            / f64::from(n_whorl))
+                                };
+                                t_base + whorl_w * (t_org - t_base)
+                            } else {
+                                t_base
+                            };
                             let attach_pos = add(base, scale(h_prime, t_attach * l_new));
-                            let phi_sp = phi0 + f64::from(j) * traits.phyllotaxis_rad;
+                            let phi_jitter = if whorl_w > 0.0 {
+                                (unit_f64(key_mix(lat_key, 4, 5, 6)) - 0.5) * 0.50 * whorl_w
+                            } else {
+                                0.0
+                            };
+                            let phi_sp = phi0 + f64::from(j) * traits.phyllotaxis_rad + phi_jitter;
                             let phi = if p_eff > 0.0 {
                                 let target = phi_f + std::f64::consts::PI * f64::from(j & 1);
                                 let mut d = (target - phi_sp).rem_euclid(std::f64::consts::TAU);
@@ -344,16 +400,41 @@ pub fn build_proposal(
                             } else {
                                 phi_sp
                             };
-                            let (h_lat, s_lat) = tilt_from_frame(h_prime, s_prime, phi, ins_lat);
-                            let lat_tip = add(attach_pos, scale(h_lat, l_lat));
-                            let lat_key =
-                                key_mix(s.key, u64::from(year), TAG_LAT_KEY, u64::from(j));
-                            let lat_shoots = traits.birth_n_init(lat_key, l_lat, mc);
+                            let ins_j = if whorl_w > 0.0 {
+                                let pitch_j = (unit_f64(key_mix(lat_key, 7, 8, 9)) - 0.5)
+                                    * 0.34
+                                    * whorl_w
+                                    + if is_inter { 0.08 * whorl_w } else { 0.0 };
+                                let raw_ins = ins_lat + pitch_j;
+                                if raw_ins < 0.35 {
+                                    0.35
+                                } else if raw_ins > 2.20 {
+                                    2.20
+                                } else {
+                                    raw_ins
+                                }
+                            } else {
+                                ins_lat
+                            };
+                            let l_lat_j = if whorl_w > 0.0 {
+                                let u_l = unit_f64(key_mix(lat_key, 10, 11, 12));
+                                let factor = if is_inter {
+                                    0.60 + 0.28 * u_l
+                                } else {
+                                    0.78 + 0.44 * u_l
+                                };
+                                l_lat * (1.0 + whorl_w * (factor - 1.0))
+                            } else {
+                                l_lat
+                            };
+                            let (h_lat, s_lat) = tilt_from_frame(h_prime, s_prime, phi, ins_j);
+                            let lat_tip = add(attach_pos, scale(h_lat, l_lat_j));
+                            let lat_shoots = traits.birth_n_init(lat_key, l_lat_j, mc);
                             extras.push(TrialSeg {
                                 parent: cont_idx,
                                 base: attach_pos,
                                 tip: lat_tip,
-                                length: l_lat,
+                                length: l_lat_j,
                                 leaf_area: f64::from(lat_shoots) * a_f,
                                 fine_vol: f64::from(lat_shoots) * v_f,
                                 is_stem: false,
@@ -365,8 +446,8 @@ pub fn build_proposal(
                                 tip: lat_tip,
                                 heading: h_lat,
                                 side: s_lat,
-                                length: l_lat,
-                                path_len: s.path_len + t_attach * l_new + l_lat,
+                                length: l_lat_j,
+                                path_len: s.path_len + t_attach * l_new + l_lat_j,
                                 pa: pa_lat,
                                 order: s.order.saturating_add(1),
                                 flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,

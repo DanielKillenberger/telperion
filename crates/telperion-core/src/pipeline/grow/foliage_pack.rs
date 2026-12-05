@@ -99,6 +99,90 @@ fn allocate_counts(bearers: &[CarriedBearer], total_leaf: f64, budget: usize) ->
     (counts, eff)
 }
 
+/// Allocate cylindrical-needle shootlets across bearers proportional to realized
+/// woody span length via exact 1-pass sorted water-filling, so saturated bearers
+/// redistribute their excess to 1st-degree branches and zero twigs sit bare.
+#[cfg(feature = "geometry")]
+fn allocate_conifer_spans(bearers: &[CarriedBearer], sc_unit: f64, budget: usize) -> Vec<usize> {
+    let step_nom = 0.155 * sc_unit;
+    let n = bearers.len();
+    let mut caps = vec![0usize; n];
+    let mut weights = vec![0.0_f64; n];
+    let mut order: Vec<usize> = Vec::with_capacity(n);
+    let mut w_rem = 0.0_f64;
+    for (bi, b) in bearers.iter().enumerate() {
+        let mut sl_sum = 0.0_f64;
+        let mut cap_b = 0usize;
+        for sp in &b.spans {
+            let sl = ((sp.b[0] - sp.a[0]).powi(2)
+                + (sp.b[1] - sp.a[1]).powi(2)
+                + (sp.b[2] - sp.a[2]).powi(2))
+            .sqrt();
+            sl_sum += sl;
+            let k_sp = if step_nom > 1e-4 {
+                (sl / step_nom).ceil() as usize
+            } else {
+                1
+            };
+            cap_b += if k_sp < 1 { 1 } else { k_sp };
+        }
+        caps[bi] = cap_b;
+        let w = if cap_b > 0 { sl_sum + 0.05 } else { 0.0 };
+        weights[bi] = w;
+        if cap_b > 0 {
+            order.push(bi);
+            w_rem += w;
+        }
+    }
+    // Bearers with lowest cap/weight ratio saturate first; fixing them in order
+    // leaves every remaining bearer strictly below its cap in one pass.
+    order.sort_by(|&a, &b| {
+        let ra = (caps[a] as f64) / weights[a];
+        let rb = (caps[b] as f64) / weights[b];
+        ra.total_cmp(&rb).then_with(|| a.cmp(&b))
+    });
+    let mut counts = vec![0usize; n];
+    let mut b_rem = budget;
+    let mut fracs: Vec<(f64, usize)> = Vec::with_capacity(order.len());
+    let mut active_start = 0usize;
+    for (pos, &bi) in order.iter().enumerate() {
+        let want = if w_rem > 0.0 {
+            (weights[bi] / w_rem) * (b_rem as f64)
+        } else {
+            0.0
+        };
+        if want >= (caps[bi] as f64) {
+            counts[bi] = caps[bi];
+            b_rem = b_rem.saturating_sub(caps[bi]);
+            w_rem -= weights[bi];
+            active_start = pos + 1;
+        }
+    }
+    let mut used = 0usize;
+    for &bi in &order[active_start..] {
+        let want = if w_rem > 0.0 {
+            (weights[bi] / w_rem) * (b_rem as f64)
+        } else {
+            0.0
+        };
+        let fl = want.floor() as usize;
+        let add_n = if fl > caps[bi] { caps[bi] } else { fl };
+        counts[bi] = add_n;
+        used += add_n;
+        if add_n < caps[bi] {
+            fracs.push((want - (fl as f64), bi));
+        }
+    }
+    let left = b_rem.saturating_sub(used);
+    if left > 0 {
+        fracs.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        for &(_, bi) in fracs.iter().take(left) {
+            counts[bi] += 1;
+        }
+    }
+    counts
+}
+
 /// Pack all carried cauline sprays into `Instances` quantized over `reference`.
 #[cfg(feature = "geometry")]
 pub fn place_carried_sprays(
@@ -117,7 +201,20 @@ pub fn place_carried_sprays(
     if budget > max_instances {
         return Err(Error::ResourceLimit("foliage instance budget"));
     }
-    let (counts, eff_raw) = allocate_counts(&crown.bearers, crown.total_leaf, budget);
+    let round = if element.section_roundness < 0.0 {
+        0.0
+    } else if element.section_roundness > 1.0 {
+        1.0
+    } else {
+        element.section_roundness
+    };
+    let sc_unit = if crown.scale > 1e-6 { crown.scale } else { 1.0 };
+    let (counts_raw, eff_raw) = allocate_counts(&crown.bearers, crown.total_leaf, budget);
+    let counts = if round > 0.5 {
+        allocate_conifer_spans(&crown.bearers, sc_unit, budget)
+    } else {
+        counts_raw
+    };
     let _ = total_leaf;
     let traits = &crown.traits;
     let light_bias = (0.35 + 0.55 * traits.twig_light_seek).clamp(0.0, 0.95);
@@ -144,53 +241,18 @@ pub fn place_carried_sprays(
         let raw_sc = (eff_leaf / (elem_area * sum_j2.max(1e-9)))
             .sqrt()
             .clamp(0.25, 32.0);
-        // Keep cylindrical conifer needles close to real botanical life-size
-        // (~1.0-1.25x * crown.scale) instead of blowing 18 mm needles up into
-        // 50 mm flat blades when a conifer hits the instance budget.
-        let round = if element.section_roundness < 0.0 {
-            0.0
-        } else if element.section_roundness > 1.0 {
-            1.0
-        } else {
-            element.section_roundness
-        };
-        let sc_unit = if crown.scale > 1e-6 { crown.scale } else { 1.0 };
         let rel_sc = raw_sc / sc_unit;
         // Keep cylindrical conifer needles strictly inside real botanical length
         // (OSU-SPRUCE 12-25 mm: ~1.0-1.15x * crown.scale, never 2.7x giant blades).
         let needle_sc = sc_unit
             * if rel_sc > 1.0 {
-                1.0 + 0.10 * (rel_sc - 1.0).sqrt()
+                1.14 + 0.06 * (rel_sc - 1.0).sqrt()
             } else {
-                rel_sc
+                1.10 + 0.04 * rel_sc
             };
         let base_sc = raw_sc * (1.0 - round) + needle_sc * round;
         let n_sp = b.spans.len();
-        // On cylindrical-needle shoots, tile consecutive non-overlapping shootlets
-        // end-to-end along every woody twig span (~1 per 0.12 m of twig wood).
-        let use_inst = if round > 0.5 {
-            let mut span_slots = 0usize;
-            for sp in &b.spans {
-                let dxs = sp.b[0] - sp.a[0];
-                let dys = sp.b[1] - sp.a[1];
-                let dzs = sp.b[2] - sp.a[2];
-                let sl = (dxs * dxs + dys * dys + dzs * dzs).sqrt();
-                let step = 0.12 * base_sc;
-                let k_sp = if step > 1e-4 {
-                    (sl / step).ceil() as usize
-                } else {
-                    1
-                };
-                span_slots += if k_sp < 1 { 1 } else { k_sp };
-            }
-            if n_inst > span_slots {
-                span_slots
-            } else {
-                n_inst
-            }
-        } else {
-            n_inst
-        };
+        let use_inst = n_inst;
         let p_eff = traits
             .planarity_at(b.pa)
             .max(traits.twig_plagiotropy)
@@ -213,7 +275,7 @@ pub fn place_carried_sprays(
             let dy_s = sp.b[1] - sp.a[1];
             let dz_s = sp.b[2] - sp.a[2];
             let span_len = (dx_s * dx_s + dy_s * dy_s + dz_s * dz_s).sqrt();
-            let shoot_phys = 0.125 * base_sc * j;
+            let shoot_phys = 0.18 * base_sc * j;
             let avail = if span_len > shoot_phys {
                 1.0 - shoot_phys / span_len
             } else {

@@ -105,9 +105,11 @@ impl Traits {
         }
         let ring_n = (std::f64::consts::TAU / self.phyllotaxis_rad.max(0.5)).clamp(3.0, 6.0);
         let l_lat = l_alt.max(w * (mc.min_flush_m * 1.15).min(0.85 * l_new));
-        let m_whorl = ring_n * (l_new / (0.38 * self.shoot_max_m)).clamp(0.0, 1.0);
+        // Main nodal whorl (`ring_n`) plus ~0.5 inter-whorl (internodal) branches per
+        // vigorous annual leader flush (Colin & Houllier / Mäkinen et al., Picea abies).
+        let m_whorl = (ring_n + 0.5) * (l_new / (0.38 * self.shoot_max_m)).clamp(0.0, 1.0);
         let m_exp = m_alt + w * (m_whorl - m_alt).max(0.0);
-        let t_start = self.acrotony_start + w * (0.94 - self.acrotony_start);
+        let t_start = self.acrotony_start + w * (0.86 - self.acrotony_start);
         (m_exp, l_lat, t_start)
     }
 

@@ -325,11 +325,15 @@ pub fn append_carried_twigs(
                 p1: t,
             }
         });
-        let r_frac = b_info.r_par / 0.020;
-        let young = if r_frac >= 1.0 {
+        // Persistent evergreen foliage clothes 1st- and 2nd-degree branches along
+        // living branch wood (`r_par < 0.036 m`), naturally thinning only on thick,
+        // heavily shaded basal collars right against the lower trunk (`S1`/`S3`).
+        let r_frac = b_info.r_par / 0.036;
+        let young = if r_frac >= 1.0 || (b_info.r_par > 0.022 && b_info.l_seg < 0.24) {
             0.0
         } else {
-            (1.0 - r_frac) * (0.35 + 0.65 * b_info.l_seg)
+            let taper = 1.0 - r_frac * r_frac;
+            taper * (0.60 + 0.40 * b_info.l_seg)
         };
         let evergreen: f64 = if s.order == 0 || traits.leaf_years <= 1.0 {
             0.0
@@ -384,9 +388,9 @@ pub fn append_carried_twigs(
         };
         let r0 = r_pipe.clamp(0.0010, b_info.r_par.min(0.0038).max(0.0010));
         let mut leaf_spans = Vec::with_capacity(16);
-        // On persistent evergreen shoots, slender primary/secondary branch wood
-        // itself bears needles directly along its length (S3/S5).
-        if evergreen > 0.0 && b_info.r_par < 0.014 {
+        // On persistent evergreen shoots, 1st- and 2nd-degree branch wood itself
+        // bears needles directly along its length (S3/S5).
+        if evergreen > 0.0 && b_info.r_par < 0.028 {
             let h0 = unit_or(sub(span.pm, span.p0), h_base);
             let h1 = unit_or(sub(span.p1, span.pm), h_base);
             leaf_spans.push(CarriedSpan {
@@ -441,6 +445,11 @@ pub fn append_carried_twigs(
             };
             let droop_base = if s.order == 0 && traits.whorl_strength > 0.0 {
                 1.0 - traits.whorl_strength.clamp(0.0, 1.0)
+            } else if evergreen > 0.0 && (tw & 1) == 0 {
+                // Alternate outward flanking side-sprays with hanging pendant
+                // curtains so 1st-degree branches stay clothed along both sides
+                // and top, not bare wooden poles above dangling threads (S3).
+                1.0 - 0.72 * evergreen
             } else {
                 1.0
             };
