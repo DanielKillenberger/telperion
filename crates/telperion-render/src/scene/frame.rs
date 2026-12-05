@@ -246,6 +246,28 @@ impl Scene {
                 self.row.ground_dry_blue,
                 self.row.ground_variation,
             ),
+            wind: {
+                let rad = self.row.wind_direction.to_radians();
+                let strength = if view == View::Leaf {
+                    0.0
+                } else {
+                    self.row.wind_strength as f32
+                };
+                [rad.cos() as f32, rad.sin() as f32, strength, self.wind_time]
+            },
+            motion_trunk: [
+                self.motion.height,
+                self.motion.trunk_compliance,
+                self.motion.trunk_freq,
+                self.row.wind_gust as f32,
+            ],
+            motion_branch: [
+                self.motion.branch_compliance,
+                self.motion.branch_freq,
+                self.motion.flutter_amp,
+                self.motion.flex_radius,
+            ],
+            motion_gust: [self.motion.gust_wavelength, 0.0, 0.0, 0.0],
         };
         if self.mask {
             // The clay room unlit and black: nothing but the flowers shows.

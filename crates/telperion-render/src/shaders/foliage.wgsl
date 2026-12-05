@@ -98,6 +98,27 @@ fn vertex(
     if (organ) {
         world = vec4<f32>(centre + (world.xyz - centre) / kept, 1.0);
     }
+    if (u.wind.z > 0.0) {
+        // Apply identical Level 1 + Level 2 wind displacement at the twig seat
+        // so foliage and flowers stay locked to swaying twigs, plus petiole-anchored tip flutter.
+        let seat = select(placement[3].xyz, centre, organ);
+        let flex = smoothstep(0.0, 0.22 * max(u.motion_trunk.x, 0.5), seat.y);
+        let sway = wind_offset(seat, flex);
+        var flutter = vec3<f32>(0.0);
+        if (!organ) {
+            let tip_w = clamp(length(position) * 5.0, 0.0, 1.0);
+            let f_phase = u.wind.w * 7.5 + f32(id & 1023u) * 0.0061359
+                + dot(seat.xz, vec2<f32>(1.7, 2.3));
+            let amp = u.motion_branch.z * u.wind.z
+                * (0.65 + 0.35 * sin(u.wind.w * 1.9 + seat.y)) * tip_w;
+            flutter = vec3<f32>(
+                sin(f_phase) * amp,
+                cos(f_phase * 1.31) * amp * 0.6,
+                sin(f_phase * 0.87 + 1.1) * amp,
+            );
+        }
+        world = vec4<f32>(world.xyz + sway + flutter, 1.0);
+    }
     let offsets = vary(id);
     var out: Varying;
     out.clip = u.view_projection * world;

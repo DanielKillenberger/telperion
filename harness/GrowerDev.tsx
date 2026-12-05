@@ -322,6 +322,24 @@ export function GrowerDev() {
           </button>
           {growing !== null && <span role="status" className="gd-value">{growing}</span>}
         </div>
+        {scene !== null && <div className="gd-row">
+          <label className="gd-label" htmlFor="gd-wind">
+            wind
+          </label>
+          <input
+            id="gd-wind"
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={scene.windStrength ?? 0}
+            onChange={(event) => {
+              const strength = Number(event.target.value);
+              setScene((prev) => (prev === null ? prev : { ...prev, windStrength: strength }));
+            }}
+          />
+          <span className="gd-value">{Math.round((scene.windStrength ?? 0) * 100)}%</span>
+        </div>}
 
         <div className="gd-row">
           {PRESETS.map((preset) => (

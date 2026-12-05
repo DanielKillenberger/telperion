@@ -108,6 +108,41 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
     tag::at(tag::ORGAN);
     let organ = organ(tree, inputs, request, prepared.reference, florets.flatten())?;
     let curve = drawn_from.or(alone);
+    let base_radius = curve
+        .as_ref()
+        .and_then(|c| c.runs.first().map(|r| r.largest_radius))
+        .or_else(|| tree.nodes.first().map(|n| n.radius))
+        .unwrap_or(0.05);
+    let tree_bounds = curve
+        .as_ref()
+        .and_then(|c| c.bounds())
+        .or_else(|| wood.as_ref().and_then(|w| w.bounds))
+        .unwrap_or(crate::surface::Bounds {
+            min: crate::math::Vec3::new(-0.5, 0.0, -0.5),
+            max: crate::math::Vec3::new(0.5, inputs.surface.height, 0.5),
+        });
+    let section_roundness = prepared
+        .element
+        .as_ref()
+        .map_or(inputs.plan.element.section_roundness, |e| e.section_roundness);
+    let motion_rig = crate::motion::MotionRig::compute(
+        inputs.moe_gpa,
+        section_roundness,
+        tree_bounds,
+        base_radius,
+    );
+    let motion = if request.motion {
+        match curve.as_ref() {
+            Some(c) => Some(crate::motion::hierarchy_from_curve(
+                c,
+                motion_rig,
+                inputs.moe_gpa,
+            )?),
+            None => None,
+        }
+    } else {
+        None
+    };
     Ok(Outputs {
         element: prepared.element,
         plan: prepared.leaf_plan,
@@ -117,6 +152,8 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
         organ,
         field,
         structure,
+        motion_rig,
+        motion,
         stages,
     })
 }

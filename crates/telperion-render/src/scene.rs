@@ -123,6 +123,15 @@ struct Uniforms {
     /// the ground disc's reach, whose last stretch fades into the horizon.
     atmosphere: [f32; 4], // glow, haze distance, ground reach, reserved
     ground_dry: [f32; 4], // dry ground RGB, how far the ground turns to it
+    /// Consumer wind control (`fn-388`): `(dir_x, dir_z, strength, time_s)`.
+    /// Dormant (`0.0` displacement) whenever `strength <= 0.0`.
+    wind: [f32; 4],
+    /// Core `MotionRig` trunk terms: `(height, trunk_compliance, trunk_freq, gust)`.
+    motion_trunk: [f32; 4],
+    /// Core `MotionRig` branch/leaf terms: `(branch_compliance, branch_freq, flutter_amp, flex_radius)`.
+    motion_branch: [f32; 4],
+    /// Core `MotionRig` spatial gust term: `(gust_wavelength, reserved, reserved, reserved)`.
+    motion_gust: [f32; 4],
 }
 
 /// The room and the light every pipeline draws under. Owns the one uniform
@@ -159,6 +168,10 @@ pub struct Scene {
     crown: Option<Bounds>,
     /// The box the submitted crown's leaf positions were quantised against.
     leaf_reference: telperion_core::foliage::Reference,
+    /// Physical motion rig exported by `telperion-core` (`fn-388`).
+    motion: telperion_core::motion::MotionRig,
+    /// Consumer wind animation clock in seconds (zero when calm).
+    wind_time: f32,
     layout: wgpu::BindGroupLayout,
     bind_group: wgpu::BindGroup,
     uniforms: crate::buffer::Owned,
@@ -323,6 +336,8 @@ impl Scene {
             band_shares: BandShares::default(),
             crown: None,
             leaf_reference: telperion_core::foliage::Reference::default(),
+            motion: telperion_core::motion::MotionRig::default(),
+            wind_time: 0.0,
             layout,
             bind_group,
             uniforms,
@@ -406,6 +421,16 @@ impl Scene {
     /// that reads a placement decodes positions with.
     pub fn set_leaf_reference(&mut self, reference: telperion_core::foliage::Reference) {
         self.leaf_reference = reference;
+    }
+
+    /// Physical motion rig exported by `telperion-core` for the submitted tree (`fn-388`).
+    pub fn set_motion(&mut self, motion: telperion_core::motion::MotionRig) {
+        self.motion = motion;
+    }
+
+    /// Elapsed wind animation clock in seconds (consumer-owned; zero by default).
+    pub fn set_wind_time(&mut self, seconds: f32) {
+        self.wind_time = seconds;
     }
 
     /// The box the flowers that are up were quantised against, and their

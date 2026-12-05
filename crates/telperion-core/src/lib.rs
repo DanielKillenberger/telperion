@@ -14,6 +14,7 @@ pub mod math;
 pub mod memory;
 #[cfg(feature = "geometry")]
 pub mod mesh;
+pub mod motion;
 pub mod noise;
 #[cfg(feature = "json")]
 pub mod params;

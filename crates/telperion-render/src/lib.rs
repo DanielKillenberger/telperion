@@ -250,6 +250,7 @@ impl Renderer {
         self.scene
             .set_leaf_reference(mesh.foliage.instances.reference);
         self.scene.set_leaf(&mesh.foliage.element);
+        self.scene.set_motion(mesh.motion);
         self.bounds = Some(mesh.bounds);
         self.level_deviations = mesh
             .foliage
@@ -474,6 +475,12 @@ impl Renderer {
     /// The sun, sky and ground the next frame is drawn under.
     pub fn scene(&self) -> &SceneRow {
         self.scene.row()
+    }
+
+    /// Advances the consumer-driven wind clock (seconds) for GPU vertex sway (`fn-388`).
+    /// Dormant while `scene().wind_strength == 0.0`.
+    pub fn set_wind_time(&mut self, seconds: f32) {
+        self.scene.set_wind_time(seconds);
     }
 
     /// The bounds of what the current view draws, which is what a caller frames

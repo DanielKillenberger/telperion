@@ -21,6 +21,7 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
         wood: None,
         leaves: None,
         structure,
+        motion_rig: crate::motion::MotionRig::default(),
         stages: Stages::default(),
     })
 }

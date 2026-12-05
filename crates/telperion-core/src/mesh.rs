@@ -40,6 +40,8 @@ pub struct TreeMesh {
     /// it, by up to about 2e-5 m (measured on the shipped presets at seed 42,
     /// fn-351). Each box holds exactly what its own mesh draws.
     pub bounds: Bounds,
+    /// Portable physical motion parameters for consumer-driven wind animation (`fn-388`).
+    pub motion: crate::motion::MotionRig,
 }
 impl TreeMesh {
     /// The CPU surface's vertices; none where it was not built (`drawn`).
@@ -266,5 +268,6 @@ pub(crate) fn assembled(outputs: pipeline::Outputs) -> Result<TreeMesh> {
         #[cfg(feature = "geometry")]
         organ: outputs.organ,
         bounds,
+        motion: outputs.motion_rig,
     })
 }

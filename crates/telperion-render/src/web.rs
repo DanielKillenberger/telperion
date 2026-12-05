@@ -56,6 +56,8 @@ struct Live {
     /// Whether the picture changed since the last frame drew it (fn-246):
     /// an unchanged picture is not drawn again.
     redraw: crate::redraw::Redraw,
+    /// Wall-clock origin (ms) for consumer-driven GPU wind animation (`fn-388`).
+    wind_origin_ms: Option<f64>,
 }
 
 impl Live {
@@ -78,6 +80,7 @@ impl Live {
             stats: FrameStats::default(),
             drawing: Default::default(),
             redraw: Default::default(),
+            wind_origin_ms: None,
         })
     }
 
@@ -349,6 +352,17 @@ impl WebRenderer {
         }
         let order = std::sync::atomic::Ordering::Relaxed;
         let failed = live.renderer.frame_error().is_some();
+        let wind_active = live.renderer.scene().wind_strength > 0.0
+            && live.renderer.view() != View::Leaf;
+        if wind_active {
+            let now = js_sys::Date::now();
+            let origin = *live.wind_origin_ms.get_or_insert(now);
+            live.renderer.set_wind_time(((now - origin) * 0.001) as f32);
+            live.redraw.ask();
+        } else if live.wind_origin_ms.is_some() {
+            live.wind_origin_ms = None;
+            live.renderer.set_wind_time(0.0);
+        }
         if !live.redraw.due(live.drawing.load(order), failed) {
             return Ok(());
         }

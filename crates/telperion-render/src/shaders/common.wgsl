@@ -115,9 +115,54 @@ struct Uniforms {
     /// ground turns toward it (zero is the flat ground colour).
     atmosphere: vec4<f32>, // glow, haze distance, ground reach, reserved
     ground_dry: vec4<f32>, // RGB, variation
+    /// Consumer wind control (`fn-388`): `(dir_x, dir_z, strength, time_s)`.
+    wind: vec4<f32>,
+    /// Core `MotionRig` trunk terms: `(height, trunk_compliance, trunk_freq, gust)`.
+    motion_trunk: vec4<f32>,
+    /// Core `MotionRig` branch/leaf terms: `(branch_compliance, branch_freq, flutter_amp, flex_radius)`.
+    motion_branch: vec4<f32>,
+    /// Core `MotionRig` spatial gust term: `(gust_wavelength, reserved, reserved, reserved)`.
+    motion_gust: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
+
+/// Hierarchical GPU wind displacement driven strictly by the core's `MotionRig`
+/// physics and the consumer's `wind` uniform. Returns zero when `wind.z <= 0`.
+fn wind_offset(pos: vec3<f32>, flex: f32) -> vec3<f32> {
+    let strength = u.wind.z;
+    if (strength <= 0.0) { return vec3<f32>(0.0); }
+    let dir = vec2<f32>(u.wind.x, u.wind.y);
+    let perp = vec2<f32>(-dir.y, dir.x);
+    let t = u.wind.w;
+    let h = max(u.motion_trunk.x, 0.5);
+    let gust_amp = u.motion_trunk.w;
+    let wl = max(u.motion_gust.x, 1.0);
+    // Level 1: whole-tree Euler-Bernoulli cantilever mode `(y / H)^2`.
+    let y_norm = clamp(pos.y / h, 0.0, 1.35);
+    let trunk_mode = y_norm * y_norm;
+    let gust_wave = 0.5 + 0.5 * sin(t * 0.65 + dot(pos.xz, dir) / (wl * 1.8));
+    let gust = 1.0 + gust_amp * (2.0 * gust_wave - 1.0);
+    let trunk_osc = 0.35 + 0.65 * sin(t * u.motion_trunk.z)
+        * (0.75 + 0.25 * cos(t * u.motion_trunk.z * 0.43 + 1.1));
+    let trunk_cross = 0.24 * sin(t * u.motion_trunk.z * 0.77 + 1.9);
+    let d_trunk = (dir * trunk_osc + perp * trunk_cross)
+        * (u.motion_trunk.y * strength * gust * trunk_mode);
+    // Level 2: coherent 3D travelling gust over flexible outer limbs and twigs.
+    let phase = dot(pos.xz, dir) / wl * 6.2831853 + pos.y * 0.45;
+    let phase_c = dot(pos.xz, perp) / (wl * 0.85) * 6.2831853 + pos.y * 0.31;
+    let b_along = sin(t * u.motion_branch.y - phase)
+        + 0.35 * sin(t * u.motion_branch.y * 1.73 - phase * 1.4 + 0.7);
+    let b_side = 0.55 * sin(t * u.motion_branch.y * 0.89 - phase_c + 1.3);
+    let b_vert = -0.28 * abs(b_along) * strength;
+    let b_scale = u.motion_branch.x * strength * gust * flex;
+    let d_branch = vec3<f32>(
+        (dir.x * b_along + perp.x * b_side) * b_scale,
+        b_vert * b_scale,
+        (dir.y * b_along + perp.y * b_side) * b_scale,
+    );
+    return vec3<f32>(d_trunk.x, -0.15 * length(d_trunk) * y_norm, d_trunk.y) + d_branch;
+}
 
 @group(2) @binding(0) var shadow_map: texture_depth_2d;
 @group(2) @binding(1) var shadow_sampler: sampler_comparison;

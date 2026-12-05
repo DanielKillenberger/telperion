@@ -51,6 +51,9 @@ pub struct Request {
     /// The field read out to a grid (fn-257 R8).
     pub field: Option<FieldRequest>,
     pub structure: bool,
+    /// Whether to export the per-limb `MotionHierarchy` rig for consumer-driven
+    /// GPU/engine wind animation (`fn-388`); zero cost when false.
+    pub motion: bool,
     pub schedule: Schedule,
     /// The time of year flowers are drawn at, as a share of the year; none
     /// is the flowering window's middle (fn-216).
@@ -66,6 +69,7 @@ impl Default for Request {
             leaves: false,
             field: None,
             structure: false,
+            motion: false,
             schedule: Schedule::default(),
             season: None,
             clock,
@@ -184,6 +188,11 @@ pub struct Outputs {
     #[cfg(feature = "geometry")]
     pub field: Option<Grid>,
     pub structure: Option<Structure>,
+    /// Compact 32-byte physical motion rig derived from real wood mechanics (`fn-388`).
+    pub motion_rig: crate::motion::MotionRig,
+    /// Opt-in per-limb motion hierarchy (`Request::motion = true`, `fn-388`).
+    #[cfg(feature = "geometry")]
+    pub motion: Option<crate::motion::MotionHierarchy>,
     pub stages: Stages,
 }
 

@@ -42,6 +42,8 @@ pub(crate) struct Inputs {
     /// What flowers where the tree's ages flower (fn-216).
     #[cfg(feature = "geometry")]
     pub(crate) bloom: BloomParams,
+    /// Wood modulus of elasticity (GPa) for portable motion-rig physics (`fn-388`).
+    pub(crate) moe_gpa: f64,
 }
 
 /// The skeleton: the engine's species, the age it grows to, the seed and
@@ -212,6 +214,7 @@ impl Inputs {
             },
             #[cfg(feature = "geometry")]
             bloom: family.bloom,
+            moe_gpa: family.traits.wood.moe_gpa,
         }
     }
 }

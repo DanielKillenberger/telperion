@@ -48,6 +48,9 @@ macro_rules! fields {
             ("casterStride", caster_stride, 1.0, 64.0, 1.0, "casterStride"),
             ("shadowFilterTexels", shadow_filter_texels, 0.0, 3.0, 2.0, "shadowFilterTexels"),
             ("shadowNormalOffset", shadow_normal_offset, 0.0, 4.0, 1.0, "shadowNormalOffset"),
+            ("windStrength", wind_strength, 0.0, 1.0, 0.0, "wind strength"),
+            ("windDirection", wind_direction, 0.0, 360.0, 45.0, "wind direction"),
+            ("windGust", wind_gust, 0.0, 1.0, 0.35, "wind gust"),
         }
     };
 }

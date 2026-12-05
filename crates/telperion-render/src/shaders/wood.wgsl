@@ -23,9 +23,15 @@ fn vertex(
     @location(3) radius: f32,
 ) -> Varying {
     var out: Varying;
-    out.clip = u.view_projection * vec4<f32>(position, 1.0);
+    var pos = position;
+    if (u.wind.z > 0.0) {
+        let flex = (1.0 - smoothstep(0.0, max(u.motion_branch.w, 0.005), radius))
+            * smoothstep(0.0, 0.22 * max(u.motion_trunk.x, 0.5), position.y);
+        pos = position + wind_offset(position, flex);
+    }
+    out.clip = u.view_projection * vec4<f32>(pos, 1.0);
     out.normal = normal;
-    out.world = position;
+    out.world = pos;
     out.radius = radius;
     out.surface = vec3<f32>(coord.x, cos(coord.y), sin(coord.y));
     return out;
