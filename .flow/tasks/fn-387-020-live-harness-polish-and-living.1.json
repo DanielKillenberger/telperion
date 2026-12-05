@@ -8,7 +8,7 @@
   "priority": null,
   "spec": "fn-387-020-live-harness-polish-and-living",
   "spec_path": ".flow/tasks/fn-387-020-live-harness-polish-and-living.1.md",
-  "status": "todo",
+  "status": "done",
   "title": "Fix WebGrowth closed-loop routing, mid-distance bark relief, and Picea abies validation",
   "updated_at": "2026-12-05T10:37:27.078196Z"
 }

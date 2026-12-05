@@ -10,7 +10,7 @@
   "priority": null,
   "spec": "fn-387-020-live-harness-polish-and-living",
   "spec_path": ".flow/tasks/fn-387-020-live-harness-polish-and-living.2.md",
-  "status": "todo",
+  "status": "done",
   "title": "Add incremental GrowthSession, within-year unfolding, annual sag creep, and crowding steering",
   "updated_at": "2026-12-05T10:37:27.078272Z"
 }
