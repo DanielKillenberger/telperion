@@ -3,7 +3,7 @@
 //! nodes, records outer-tip `Bloom` seats when flowering is active, and populates `CarriedCrown`
 //! spans for Stage 4 optical-area foliage packing. Zero species branches.
 
-use super::arena::{mark_main_stem, Arena};
+use super::arena::{try_mark_main_stem, Arena};
 use super::foliage_pack::{CarriedBearer, CarriedCrown, CarriedSpan};
 use super::light::LightField;
 use super::rng::{
@@ -100,13 +100,22 @@ struct ActiveMeta {
     is_end: bool,
 }
 
-fn collect_active_bearers(arena: &Arena, light: &LightField, traits: &Traits) -> (Vec<ActiveMeta>, f64) {
+fn collect_active_bearers(
+    arena: &Arena,
+    light: &LightField,
+    traits: &Traits,
+) -> Result<(Vec<ActiveMeta>, f64)> {
     if traits.cauline_frac <= 0.0 {
-        return (Vec::new(), 0.0);
+        return Ok((Vec::new(), 0.0));
     }
     let segs = &arena.segs;
     let n = segs.len();
-    let mut has_child = vec![false; n];
+    let mut has_child = Vec::new();
+    has_child.try_reserve_exact(n).map_err(|_| Error::Memory {
+        store: "twig layer",
+        needed: n as u64,
+    })?;
+    has_child.resize(n, false);
     for s in segs {
         if s.alive() && s.parent != u32::MAX {
             has_child[s.parent as usize] = true;
@@ -114,13 +123,18 @@ fn collect_active_bearers(arena: &Arena, light: &LightField, traits: &Traits) ->
     }
     let mc_def = ModelConstants::default();
     let is_main = if traits.rosette_leaf_cap > 0.0 {
-        mark_main_stem(segs)
+        try_mark_main_stem(segs)?
     } else {
         Vec::new()
     };
     let mut tree_total_leaf = 0.0_f64;
     let mut active_leaf = 0.0_f64;
-    let mut bearers = Vec::with_capacity(n / 2 + 1);
+    let mut bearers = Vec::new();
+    let est = n / 2 + 1;
+    bearers.try_reserve(est).map_err(|_| Error::Memory {
+        store: "twig layer",
+        needed: (est as u64).saturating_mul(std::mem::size_of::<ActiveMeta>() as u64),
+    })?;
     for i in 0..n {
         let s = &segs[i];
         let cohorts = arena.seg_cohorts(i);
@@ -142,6 +156,10 @@ fn collect_active_bearers(arena: &Arena, light: &LightField, traits: &Traits) ->
             continue;
         }
         active_leaf += seg_leaf;
+        bearers.try_reserve(1).map_err(|_| Error::Memory {
+            store: "twig layer",
+            needed: ((bearers.len() + 1) as u64).saturating_mul(std::mem::size_of::<ActiveMeta>() as u64),
+        })?;
         bearers.push(ActiveMeta {
             seg_idx: i,
             total_shoots,
@@ -162,6 +180,11 @@ fn collect_active_bearers(arena: &Arena, light: &LightField, traits: &Traits) ->
             let seg_leaf: f64 = cohorts.iter().map(|c| c.leaf_area).sum();
             if total_shoots > 0 && seg_leaf > 0.0 {
                 active_leaf += seg_leaf;
+                bearers.try_reserve(1).map_err(|_| Error::Memory {
+                    store: "twig layer",
+                    needed: ((bearers.len() + 1) as u64)
+                        .saturating_mul(std::mem::size_of::<ActiveMeta>() as u64),
+                })?;
                 bearers.push(ActiveMeta {
                     seg_idx: i,
                     total_shoots,
@@ -179,7 +202,7 @@ fn collect_active_bearers(arena: &Arena, light: &LightField, traits: &Traits) ->
             b.eff_leaf *= redist;
         }
     }
-    (bearers, tree_total_leaf)
+    Ok((bearers, tree_total_leaf))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -285,7 +308,7 @@ pub fn append_carried_twigs(
     scale_factor: f64,
     tree: &mut Tree,
 ) -> Result<Option<CarriedCrown>> {
-    let (bearers, tree_total_leaf) = collect_active_bearers(arena, light, traits);
+    let (bearers, tree_total_leaf) = collect_active_bearers(arena, light, traits)?;
     if bearers.is_empty() || tree_total_leaf <= 0.0 {
         return Ok(None);
     }

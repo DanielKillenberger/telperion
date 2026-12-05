@@ -430,11 +430,12 @@ fn incremental_growth_session_and_within_year_unfolding() {
         }
         assert!(skipped_unreached > 0, "spruce early spring must skip unreached whorl buds");
 
-        // At 11.88 (late spring), every emitted same-year child (1-step or 2-step)
-        // attaches strictly along its shortened parent span with zero detachment.
-        let mut late_by_id = HashMap::new();
-        for node in &t_late.nodes[1..t_late.crossover] {
-            late_by_id.insert(node.identity, node.position);
+        // At 11.88 (late spring), verify the ACTUAL emitted parent link and node
+        // position of every emitted same-year child sit strictly on the shortened
+        // parent span (testing the real Tree topology that surface::curve renders).
+        let mut late_idx_by_id = HashMap::new();
+        for (ni, node) in t_late.nodes.iter().enumerate().take(t_late.crossover).skip(1) {
+            late_idx_by_id.insert(node.identity, ni);
         }
         let mut checked_same_year_pairs = 0usize;
         for (i, s) in core.arena().segs.iter().enumerate() {
@@ -446,51 +447,49 @@ fn incremental_growth_session_and_within_year_unfolding() {
             if par.birth_year != 12 {
                 continue;
             }
-            let Some(&c1) = late_by_id.get(&crate::tree::NodeIdentity::lineage(s.key.wrapping_add(1))) else {
-                continue;
-            };
-            let par_steps = if par.length > 0.25 { 2u64 } else { 1u64 };
-            let Some(&p_tip) =
-                late_by_id.get(&crate::tree::NodeIdentity::lineage(par.key.wrapping_add(par_steps)))
+            let Some(&ci) =
+                late_idx_by_id.get(&crate::tree::NodeIdentity::lineage(s.key.wrapping_add(1)))
             else {
                 continue;
             };
+            let par_steps = if par.length > 0.25 { 2u64 } else { 1u64 };
+            let Some(&p_tip_idx) = late_idx_by_id
+                .get(&crate::tree::NodeIdentity::lineage(par.key.wrapping_add(par_steps)))
+            else {
+                continue;
+            };
+            let p_tip = t_late.nodes[p_tip_idx].position;
             let p_p0 = if par_steps == 2 {
-                let p_mid = late_by_id[&crate::tree::NodeIdentity::lineage(par.key.wrapping_add(1))];
-                p_mid * 2.0 - p_tip
+                let p_mid_idx =
+                    late_idx_by_id[&crate::tree::NodeIdentity::lineage(par.key.wrapping_add(1))];
+                t_late.nodes[p_mid_idx].position * 2.0 - p_tip
             } else {
                 to_yup(sagged.bases[pu])
             };
             let pv_actual = p_tip - p_p0;
-            let pv_full = to_yup(sagged.tips[pu]) - to_yup(sagged.bases[pu]);
-            let full_len2 = pv_full.dot(pv_full);
             let actual_len2 = pv_actual.dot(pv_actual);
-            if full_len2 <= 1e-9 || actual_len2 <= 1e-9 {
+            if actual_len2 <= 1e-9 {
                 continue;
             }
-            let par_elong = (actual_len2 / full_len2).sqrt();
-            let raw_c0 = to_yup(sagged.bases[i]);
-            let raw_c1 = to_yup(sagged.tips[i]);
-            let t_full = ((raw_c0 - to_yup(sagged.bases[pu])).dot(pv_full) / full_len2).clamp(0.0, 1.0);
+            // Check the ACTUAL rendered parent node linked by `c_node.parent`.
+            let c_node = &t_late.nodes[ci];
+            let par_node_pos = t_late.nodes[c_node.parent.unwrap() as usize].position;
+            let t_par_link = (par_node_pos - p_p0).dot(pv_actual) / actual_len2;
+            let proj_par = p_p0 + pv_actual * t_par_link;
+            let perp_par = (par_node_pos - proj_par).length();
             assert!(
-                t_full < par_elong + 1e-6,
-                "emitted child t_full={t_full:.4} must be strictly below parent elong={par_elong:.4}"
+                (-1e-4..=1.0 + 1e-4).contains(&t_par_link) && perp_par < 1e-4,
+                "actual child parent node must lie on shortened parent span (t={t_par_link:.4}, perp={perp_par:.6})"
             );
-            let c_p0 = if let Some(&c2) =
-                late_by_id.get(&crate::tree::NodeIdentity::lineage(s.key.wrapping_add(2)))
-            {
-                c1 * 2.0 - c2
-            } else {
-                let child_elong = ((par_elong - t_full) / (1.0 - t_full)).min(pose_late.shoot_elong);
-                c1 - (raw_c1 - raw_c0) * child_elong
-            };
-            let t_on_actual = (c_p0 - p_p0).dot(pv_actual) / actual_len2;
-            let proj = p_p0 + pv_actual * t_on_actual;
-            let perp = (c_p0 - proj).length();
+            // Also verify the actual emitted child position stays within its shortened reach + parent step.
+            let step_dist = (c_node.position - par_node_pos).length();
+            let par_step_len = actual_len2.sqrt() / (par_steps as f64);
+            let max_reach = s.length + par_step_len + 1e-3;
             assert!(
-                (-1e-4..=1.0 + 1e-4).contains(&t_on_actual) && perp < 1e-4,
-                "spring same-year child must sit on shortened parent span (t={t_on_actual:.4}, perp={perp:.6})"
+                step_dist <= max_reach,
+                "rendered child segment ({step_dist:.4} m) exceeds shortened reach ({max_reach:.4} m)"
             );
+            let _ = i;
             checked_same_year_pairs += 1;
         }
         assert!(
@@ -521,17 +520,26 @@ fn incremental_growth_session_and_within_year_unfolding() {
         y1_summer.bounds.max.y
     );
 
-    // 5. Evergreen Norway spruce retains needles through winter with zero autumn colouring.
+    // 5. Evergreen Norway spruce retains needles through winter with zero autumn colouring,
+    //    and rendered late-spring Curve runs stay strictly inside the summer envelope.
     let mut s_spruce = GrowthSession::begin(spruce.clone()).unwrap();
     s_spruce.grow_to(12.0).unwrap();
     assert_eq!(s_spruce.colouring(11.28).unwrap(), 0.0);
     let spruce_winter = s_spruce.drawn(11.55).unwrap();
+    let spruce_late = s_spruce.drawn(11.88).unwrap();
+    let spruce_summer = s_spruce.drawn(12.0).unwrap();
     assert!(
         spruce_winter.foliage.instances.len() > 0,
         "evergreen spruce retains needles through winter"
     );
+    assert!(
+        spruce_late.curve.runs.len() <= spruce_summer.curve.runs.len()
+            && spruce_late.bounds.max.y <= spruce_summer.bounds.max.y + 1e-4,
+        "rendered late-spring curve stays bounded by full summer"
+    );
 
-    // 6. Continuity across section_roundness (no step at 0.5) and leaf_years (no step at >1.0).
+    // 6. Continuity across section_roundness (no step at 0.5) and leaf_years
+    //    (zero activation jump at 1.0 -> 1.0 + 1e-9 and smooth ramp across 1.0..4.0).
     let round_counts: Vec<usize> = [0.0, 0.25, 0.49, 0.50, 0.51, 0.75, 1.0]
         .into_iter()
         .map(|r| {
@@ -550,7 +558,7 @@ fn incremental_growth_session_and_within_year_unfolding() {
         "section_roundness 0.49->0.51 must be smooth, got {round_counts:?}"
     );
 
-    let ev_counts: Vec<usize> = [1.0, 1.05, 1.5, 2.5, 4.0]
+    let ev_counts: Vec<usize> = [1.0, 1.0 + 1e-9, 1.05, 1.5, 2.5, 4.0]
         .into_iter()
         .map(|ly| {
             let mut m = spruce.clone();
@@ -559,9 +567,28 @@ fn incremental_growth_session_and_within_year_unfolding() {
             mesh::drawn(&m).unwrap().foliage.instances.len()
         })
         .collect();
-    let step_at_ev = ev_counts[1].abs_diff(ev_counts[0]);
+    assert_eq!(
+        ev_counts[1], ev_counts[0],
+        "evergreen activation near zero (1.0 -> 1.0+1e-9) must have zero discrete jump, got {ev_counts:?}"
+    );
+    let step_at_ev = ev_counts[2].abs_diff(ev_counts[0]);
     assert!(
         (step_at_ev as f64) / (ev_counts[0].max(1) as f64) < 0.05,
         "leaf_years 1.0->1.05 must be smooth without step jump, got {ev_counts:?}"
+    );
+
+    // 7. Scale-invariant conifer foliage fitting: doubling supernatural scale
+    //    preserves exact conifer instance count (zero scale-mismatch rejection/overhang).
+    let mut sp_1x = spruce.clone();
+    sp_1x.age = 8.0;
+    let mut sp_2x = sp_1x.clone();
+    sp_2x.supernatural.enabled = true;
+    sp_2x.supernatural.scale = 2.0;
+    let m_1x = mesh::drawn(&sp_1x).unwrap();
+    let m_2x = mesh::drawn(&sp_2x).unwrap();
+    assert_eq!(
+        m_1x.foliage.instances.len(),
+        m_2x.foliage.instances.len(),
+        "conifer span fitting must be invariant to crown.scale"
     );
 }

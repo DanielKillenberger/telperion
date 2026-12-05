@@ -3,7 +3,7 @@
 //! light-guided meso-twigs + `CarriedCrown`, and applies `/supernatural` scale, flowering,
 //! and `/skeleton/bias/supernatural` writhe/spiral displacement. Zero species branches.
 
-use super::arena::{mark_main_stem, Arena};
+use super::arena::{try_mark_main_stem, Arena};
 use super::engine::{GrowthSession, GrownTree};
 use super::light::LightField;
 use super::rng::V3;
@@ -117,13 +117,13 @@ fn apply_scale(tree: &mut Tree, scale: f64) {
 }
 
 /// Lower and narrow an establishing apical-rosette stem (dormant when off).
-fn apply_rosette_establishment(tree: &mut Tree, canopy: &CanopyParams, traits: &Traits) {
+fn apply_rosette_establishment(tree: &mut Tree, canopy: &CanopyParams, traits: &Traits) -> Result<()> {
     if canopy.rosette_fronds <= 0.0 || canopy.frond_establishment <= 0.0 || tree.nodes.len() <= 1 {
-        return;
+        return Ok(());
     }
     let (years, early) = (canopy.frond_establishment, canopy.frond_early_share);
     let rise = traits.shoot_max_m.max(1e-3);
-    let mut lowering = vec![0.0_f64; tree.nodes.len()];
+    let mut lowering = try_vec(tree.nodes.len(), 0.0_f64, "skeleton")?;
     for i in 1..tree.nodes.len() {
         if tree.nodes[i].stem {
             let h = tree.nodes[i].position.y.max(0.0);
@@ -157,6 +157,7 @@ fn apply_rosette_establishment(tree: &mut Tree, canopy: &CanopyParams, traits: &
             }
         }
     }
+    Ok(())
 }
 
 /// Within-year botanical unfolding pose (`1.0` / `0.0` dormant at whole integer years).
@@ -305,6 +306,17 @@ fn try_vec<T: Clone>(len: usize, val: T, store: &'static str) -> Result<Vec<T>> 
     Ok(v)
 }
 
+#[inline]
+fn seg_steps(length: f64, is_rosette_stem: bool) -> usize {
+    if is_rosette_stem {
+        ((length / 0.10).ceil() as usize).clamp(1, 8)
+    } else if length > 0.25 {
+        2
+    } else {
+        1
+    }
+}
+
 /// Convert borrowed closed-loop session parts into a `Tree` at `season` without cloning `Arena` or `LightField`.
 #[allow(clippy::too_many_arguments)]
 pub fn convert_to_tree_parts(
@@ -323,9 +335,14 @@ pub fn convert_to_tree_parts(
 ) -> Result<Tree> {
     let segs = &arena.segs;
     let n = segs.len();
-    let is_main = mark_main_stem(segs);
+    let is_main = try_mark_main_stem(segs)?;
 
-    let cap = n * 4 + 1;
+    let mut cap = 1usize;
+    for (i, s) in segs.iter().enumerate() {
+        if s.alive() {
+            cap = cap.saturating_add(seg_steps(s.length, has_rosette_or_bases && is_main[i]));
+        }
+    }
     let per_node = std::mem::size_of::<Node>()
         + std::mem::size_of::<[f32; 6]>()
         + std::mem::size_of::<u32>()
@@ -395,6 +412,7 @@ pub fn convert_to_tree_parts(
         }
     }
 
+    let mut seg_first_node = try_vec(n, u32::MAX, "skeleton")?;
     let mut seg_tip_node = try_vec(n, u32::MAX, "skeleton")?;
     let mut seg_run_id = try_vec(n, 0u32, "skeleton")?;
     let mut seg_spans: Vec<Option<SegSpan>> = try_vec(n, None, "skeleton")?;
@@ -483,6 +501,28 @@ pub fn convert_to_tree_parts(
         } else {
             (raw_p0, false)
         };
+        // During spring unfolding, anchor interior lateral buds to the closest
+        // emitted node along the shortened parent so the rendered curve attaches
+        // directly at the reached interior node instead of jumping to the tip.
+        if is_lateral && shifted && s.parent != u32::MAX {
+            let pu = s.parent as usize;
+            let first = seg_first_node[pu];
+            let last = seg_tip_node[pu];
+            if first != u32::MAX && last != u32::MAX && first < last {
+                let mut best_idx = last;
+                let mut best_d2 = (nodes[last as usize].position - p0)
+                    .dot(nodes[last as usize].position - p0);
+                for cand in first..last {
+                    let diff = nodes[cand as usize].position - p0;
+                    let d2 = diff.dot(diff);
+                    if d2 < best_d2 {
+                        best_d2 = d2;
+                        best_idx = cand;
+                    }
+                }
+                par_node = best_idx;
+            }
+        }
         let r_base = (s.section / std::f64::consts::PI).sqrt().max(0.0015);
         let r = if elong < 1.0 {
             r_base * (0.45 + 0.55 * elong)
@@ -506,13 +546,7 @@ pub fn convert_to_tree_parts(
         };
         let h_y = to_yup(pose.headings[i]);
         let s_y = to_yup(pose.sides[i]);
-        let steps = if has_rosette_or_bases && is_main[i] {
-            ((s.length / 0.10).ceil() as usize).clamp(1, 8)
-        } else if s.length > 0.25 {
-            2
-        } else {
-            1
-        };
+        let steps = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
         let run_branch = if is_lateral || par_node == 0 {
             nodes.len() as u32
         } else {
@@ -525,6 +559,7 @@ pub fn convert_to_tree_parts(
             nodes[run_branch as usize].base_radius
         };
 
+        let first_emitted = nodes.len() as u32;
         let mut mid_pt = Vec3::new(0.5 * (p0.x + p1.x), 0.5 * (p0.y + p1.y), 0.5 * (p0.z + p1.z));
         for st in 1..=steps {
             let f = (st as f64) / (steps as f64);
@@ -576,6 +611,7 @@ pub fn convert_to_tree_parts(
             lengths.push((s.length * elong / (steps as f64)).max(0.002));
             par_node = idx;
         }
+        seg_first_node[i] = first_emitted;
         seg_tip_node[i] = par_node;
         seg_elong[i] = elong;
         seg_p0[i] = p0;
@@ -621,7 +657,7 @@ pub fn convert_to_tree_parts(
         tree.carried = carried;
     }
 
-    apply_rosette_establishment(&mut tree, canopy, traits);
+    apply_rosette_establishment(&mut tree, canopy, traits)?;
     apply_scale(&mut tree, scale);
     apply_writhe_bias(&mut tree, bias, seed);
     Ok(tree)

@@ -108,10 +108,12 @@ fn allocate_counts(bearers: &[CarriedBearer], total_leaf: f64, budget: usize) ->
 /// woody span length via exact 1-pass sorted water-filling, so saturated bearers
 /// redistribute their excess to 1st-degree branches and zero twigs sit bare.
 #[cfg(feature = "geometry")]
-fn allocate_conifer_spans(bearers: &[CarriedBearer], sc_unit: f64, budget: usize) -> Vec<usize> {
-    let step_nom = 0.135 * sc_unit;
-    let min_sl = 0.175 * sc_unit;
-    let ramp_w = 0.025 * sc_unit;
+fn allocate_conifer_spans(bearers: &[CarriedBearer], elem_y_max: f64, budget: usize) -> Vec<usize> {
+    // All lengths here are in unscaled grower metres; `crown.scale` cancels
+    // identically between `span_world = sl * scale` and `shoot_world = elem_y_max * needle_sc`.
+    let step_nom = elem_y_max * 0.90;
+    let min_sl = elem_y_max * 0.95;
+    let ramp_w = elem_y_max * 0.15;
     let n = bearers.len();
     let mut caps = vec![0usize; n];
     let mut weights = vec![0.0_f64; n];
@@ -119,7 +121,6 @@ fn allocate_conifer_spans(bearers: &[CarriedBearer], sc_unit: f64, budget: usize
     let mut w_rem = 0.0_f64;
     for (bi, b) in bearers.iter().enumerate() {
         let mut sl_sum = 0.0_f64;
-        let mut cap_b = 0usize;
         for sp in &b.spans {
             let sl = ((sp.b[0] - sp.a[0]).powi(2)
                 + (sp.b[1] - sp.a[1]).powi(2)
@@ -137,15 +138,16 @@ fn allocate_conifer_spans(bearers: &[CarriedBearer], sc_unit: f64, budget: usize
                 continue;
             }
             sl_sum += sl * w_sp;
-            let k_sp = if step_nom > 1e-4 {
-                (sl * w_sp / step_nom).ceil() as usize
-            } else {
-                1
-            };
-            cap_b += if k_sp < 1 { 1 } else { k_sp };
         }
+        // Zero activation floor: as `w_sp -> 0`, both bearer weight and rounded
+        // capacity vanish smoothly (`0` below `0.5 * step_nom`) with no jump at `0+`.
+        let cap_b = if sl_sum > 1e-9 && step_nom > 1e-4 {
+            (sl_sum / step_nom + 0.5).floor() as usize
+        } else {
+            0
+        };
         caps[bi] = cap_b;
-        let w = if cap_b > 0 { sl_sum + 0.05 } else { 0.0 };
+        let w = if cap_b > 0 { sl_sum } else { 0.0 };
         weights[bi] = w;
         if cap_b > 0 {
             order.push(bi);
@@ -226,16 +228,25 @@ pub fn place_carried_sprays(
     } else {
         element.section_roundness
     };
+    let mut elem_y_max = 0.0_f64;
+    for p in &element.positions {
+        if p.y > elem_y_max {
+            elem_y_max = p.y;
+        }
+    }
+    if elem_y_max <= 1e-4 {
+        elem_y_max = 0.15;
+    }
     let sc_unit = if crown.scale > 1e-6 { crown.scale } else { 1.0 };
     let (counts_raw, eff_raw) = allocate_counts(&crown.bearers, crown.total_leaf, budget);
     let counts = if round <= 0.0 {
         counts_raw
     } else if round >= 1.0 {
-        allocate_conifer_spans(&crown.bearers, sc_unit, budget)
+        allocate_conifer_spans(&crown.bearers, elem_y_max, budget)
     } else {
         // Blend allocation continuously by `round` (`section_roundness`) so
         // species walks between broadleaf and conifer never jump at 0.5.
-        let conif = allocate_conifer_spans(&crown.bearers, sc_unit, budget);
+        let conif = allocate_conifer_spans(&crown.bearers, elem_y_max, budget);
         let mut blended = Vec::with_capacity(counts_raw.len());
         let mut sum = 0usize;
         for (a, b) in counts_raw.iter().zip(&conif) {
@@ -262,8 +273,8 @@ pub fn place_carried_sprays(
     instances.leaves.reserve(total_inst);
     let mut jitters: Vec<f64> = Vec::with_capacity(64);
     let mut cum_w: Vec<f64> = Vec::with_capacity(32);
-    let min_sl = 0.175 * sc_unit;
-    let ramp_w = 0.025 * sc_unit;
+    let min_sl = elem_y_max * 0.95;
+    let ramp_w = elem_y_max * 0.15;
 
     for (bi, b) in crown.bearers.iter().enumerate() {
         let n_inst = counts[bi];
@@ -336,27 +347,26 @@ pub fn place_carried_sprays(
             let span_w = if span_w_raw > 1e-9 { span_w_raw } else { 1e-9 };
             let u_f = unit_f64(k);
             let f_broad = 0.12 + 0.88 * (1.0 - (1.0 - u_f).powf_fixed(1.15));
-            // Cylindrical needle shootlets sit strictly inside and stratified along
-            // the woody twig span so shootlets tile end-to-end without stacking or
-            // jutting past the twig tip into empty air.
+            // Compare woody span length and element extent in the same world-metre
+            // coordinate system so fitting is exact and invariant to `crown.scale`.
             let dx_s = sp.b[0] - sp.a[0];
             let dy_s = sp.b[1] - sp.a[1];
             let dz_s = sp.b[2] - sp.a[2];
-            let span_len = (dx_s * dx_s + dy_s * dy_s + dz_s * dz_s).sqrt();
-            let shoot_phys = 0.15 * base_sc * j;
-            let fit_sc = if span_len > 0.0 && span_len < shoot_phys {
-                let ratio = span_len / shoot_phys;
+            let span_world = (dx_s * dx_s + dy_s * dy_s + dz_s * dz_s).sqrt() * sc_unit;
+            let shoot_world = elem_y_max * base_sc * j;
+            let fit_sc = if span_world > 0.0 && span_world < shoot_world {
+                let ratio = span_world / shoot_world;
                 if ratio < 0.86 { 0.86 } else { ratio }
             } else {
                 1.0
             };
             let span_fit = 1.0 - round * (1.0 - fit_sc);
-            let eff_shoot = shoot_phys * span_fit;
-            if span_len < eff_shoot && unit_f64(key_mix(k, 29, 31, 37)) < round {
+            let eff_shoot_world = shoot_world * span_fit;
+            if span_world < eff_shoot_world && unit_f64(key_mix(k, 29, 31, 37)) < round {
                 continue;
             }
-            let avail = if span_len > eff_shoot {
-                1.0 - eff_shoot / span_len
+            let avail = if span_world > eff_shoot_world {
+                1.0 - eff_shoot_world / span_world
             } else {
                 0.0
             };

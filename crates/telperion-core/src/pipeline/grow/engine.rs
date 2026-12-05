@@ -46,6 +46,9 @@ pub struct GrowthSession {
     deposits: Vec<(V3, f64)>,
     light_scratch: LightScratch,
     last_light: LightField,
+    /// True if the last annual step updated stocks/arena but its final creep pass
+    /// failed on OOM, so retries resume creep before advancing or drawing.
+    pending_creep: bool,
 }
 
 impl GrowthSession {
@@ -113,6 +116,7 @@ impl GrowthSession {
             deposits: Vec::new(),
             light_scratch: LightScratch::default(),
             last_light,
+            pending_creep: false,
         }
     }
 
@@ -137,13 +141,25 @@ impl GrowthSession {
     }
 
     /// Compute the sagged pose fallibly (returns `Error::Memory` on OOM instead of aborting).
+    /// Refuses to expose an incompletely committed year whose annual creep is still pending.
     pub fn try_sag(&self) -> crate::Result<SaggedPose> {
+        if self.pending_creep {
+            return Err(crate::Error::Memory {
+                store: "sag pose",
+                needed: (self.arena.segs.len() as u64).saturating_mul(160),
+            });
+        }
         try_sag_tree(&self.arena, &self.traits)
     }
 
     /// Advance the session incrementally up to `target_age` whole years, returning
-    /// `Error::Memory` if a required annual allocation fails.
+    /// `Error::Memory` if a required annual allocation fails. If a prior call failed
+    /// during annual creep, retries resume and complete that creep before advancing.
     pub fn try_grow_to(&mut self, target_age: u32) -> crate::Result<()> {
+        if self.pending_creep {
+            apply_annual_creep(&mut self.arena, &self.traits, ANNUAL_CREEP_FRAC)?;
+            self.pending_creep = false;
+        }
         for _ in self.age..target_age {
             self.step_year()?;
         }
@@ -354,7 +370,9 @@ impl GrowthSession {
 
         // Bake annual woody creep into live segment geometry (lengths/sections
         // invariant so carbon stocks are preserved to machine precision).
+        self.pending_creep = true;
         apply_annual_creep(&mut self.arena, traits, ANNUAL_CREEP_FRAC)?;
+        self.pending_creep = false;
         Ok(())
     }
 

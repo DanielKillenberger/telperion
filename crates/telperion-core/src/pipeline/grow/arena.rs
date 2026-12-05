@@ -208,7 +208,19 @@ pub fn compute_arena_stocks(arena: &Arena, traits: &Traits) -> ArenaStocks {
 
 /// Identify geometric main stem: path from root collar (`seg 0`) to highest living tip.
 pub fn mark_main_stem(segs: &[Segment]) -> Vec<bool> {
-    let mut is_main = vec![false; segs.len()];
+    try_mark_main_stem(segs).expect("native main stem allocation")
+}
+
+/// Fallible geometric main-stem identification returning `Error::Memory` on OOM.
+pub fn try_mark_main_stem(segs: &[Segment]) -> crate::Result<Vec<bool>> {
+    let mut is_main = Vec::new();
+    is_main
+        .try_reserve_exact(segs.len())
+        .map_err(|_| crate::Error::Memory {
+            store: "skeleton",
+            needed: segs.len() as u64,
+        })?;
+    is_main.resize(segs.len(), false);
     let mut best_tip: Option<usize> = None;
     let mut best_z = f64::NEG_INFINITY;
     let mut best_t = -1.0f64;
@@ -232,5 +244,5 @@ pub fn mark_main_stem(segs: &[Segment]) -> Vec<bool> {
             Some(segs[idx].parent as usize)
         };
     }
-    is_main
+    Ok(is_main)
 }
