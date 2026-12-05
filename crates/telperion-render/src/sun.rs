@@ -82,6 +82,18 @@ impl Sun {
         self.drawn.as_ref() != Some(key)
     }
 
+    /// True when the previous map is still valid in every static term and only
+    /// active wind changed (allowing shadow redraw to reuse surfaced camera wood).
+    pub(crate) fn wind_only_change(&self, key: &Key) -> bool {
+        self.drawn.as_ref().is_some_and(|prev| {
+            prev.light == key.light
+                && prev.casters == key.casters
+                && prev.stride == key.stride
+                && prev.figure == key.figure
+                && prev.wind != key.wind
+        })
+    }
+
     /// The frame drew the map where `map` asked under `key`; `whole` is
     /// false where it could not surface the wood (its programs still
     /// compiling), and then the map it drew is not current.

@@ -139,6 +139,9 @@ pub struct Renderer {
     wind_gpu: wind::WindGpu,
     /// What the sun's map and its wood were last drawn for (fn-246).
     sun: sun::Sun,
+    /// Last `(camera, viewport, view)` that ran foliage/organ selection, so
+    /// wind-only animation frames reuse the compacted level lists untouched.
+    last_selection: Option<(Camera, (u32, u32), View)>,
     /// Whether the last frame drew all of the tree: false while the wood's
     /// programs compile and its surfacing waits.
     whole: bool,
@@ -209,6 +212,7 @@ impl Renderer {
             wind: wind::WindSolver::default(),
             wind_gpu,
             sun: sun::Sun::default(),
+            last_selection: None,
             whole: false,
             view: View::default(),
             frame_failed: Default::default(),
@@ -249,6 +253,7 @@ impl Renderer {
     pub fn submit_at(&mut self, mesh: &TreeMesh, level: Level) -> Result<Submitted> {
         fits(&self.gpu.device.limits(), mesh)?;
         self.sun.forget();
+        self.last_selection = None;
         self.wood.submit(&self.gpu, &mesh.curve);
         self.foliage.submit(&self.gpu, &mesh.foliage, level);
         self.submit_organ(mesh.organ.as_ref(), level);
@@ -363,6 +368,7 @@ impl Renderer {
     pub fn place_figure(&mut self, placement: Placement) {
         if self.scene.placement() != placement {
             self.sun.forget();
+        self.last_selection = None;
             self.scene.place_figure(&self.gpu, placement);
         }
     }
@@ -401,6 +407,7 @@ impl Renderer {
         let stalk = [p.rachis, p.droop, 0.5 * p.stamen_width, p.pedicel].map(|v| v as f32);
         self.scene.set_stalk(stalk);
         self.organ.set_stalk(stalk[0], stalk[3], stalk[1]);
+        self.last_selection = None;
     }
 
     /// Puts the sun somewhere else and paints the sky and the ground with it.
@@ -610,6 +617,7 @@ impl Renderer {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = None;
             self.wood.forget_targets();
             self.sun.forget();
+        self.last_selection = None;
         }
         let scopes = self.gpu.scopes();
         // The person casts wherever the room draws it, so the sun's map
@@ -635,6 +643,7 @@ impl Renderer {
             self.scene.leaf_reference(),
             wind,
         );
+        let untimed = timed.is_none();
         let (vegetation_writes, selection_writes, shadow_writes, surfacing_writes) = match timed {
             Some(timed) => (
                 Some(timed.vegetation),
@@ -657,19 +666,33 @@ impl Renderer {
             self.sun.forget();
         }
         let map = self.sun.plan(&key);
+        let wind_reuse_wood = untimed
+            && map
+            && self.sun.wind_only_change(&key)
+            && self.wood.camera_holds_whole(self.bounds);
+        let skip_camera_surface = untimed
+            && (!map || wind_reuse_wood)
+            && self.wood.camera_holds_whole(self.bounds);
         let surfaced = fitted.is_some();
         self.sun.drew(key, map, surfaced);
         self.whole = surfaced;
-        self.foliage.dispatch(
-            &self.gpu,
-            &mut encoder,
-            camera,
-            viewport,
-            self.view,
-            selection_writes,
-        );
-        self.organ
-            .dispatch(&self.gpu, &mut encoder, camera, viewport, self.view, None);
+        let sel_key = (*camera, viewport, self.view);
+        if !untimed || self.last_selection != Some(sel_key) {
+            self.foliage.dispatch(
+                &self.gpu,
+                &mut encoder,
+                camera,
+                viewport,
+                self.view,
+                selection_writes,
+            );
+            self.organ
+                .dispatch(&self.gpu, &mut encoder, camera, viewport, self.view, None);
+            if self.view.selects() {
+                self.last_selection = Some(sel_key);
+            }
+        }
+        let mut ran_wood_compute = false;
         if map || shadow_writes.is_some() {
             // The sun's surfacing is the sun's cost: a timed frame's shadow
             // pair opens before it and closes after the map.
@@ -682,9 +705,10 @@ impl Renderer {
                     end_of_pass_write_index: None,
                 });
             }
-            if casts {
+            if casts && !wind_reuse_wood {
                 self.wood
                     .surface(&self.gpu, &mut encoder, curve::Side::Sun, sun_writes);
+                ran_wood_compute = true;
             }
             let mut pass = self.shadow.begin(&mut encoder, map, shadow_writes);
             match self.view {
@@ -694,9 +718,13 @@ impl Renderer {
                 View::Leaf => {}
                 // Bare wood casts its own shadow and takes it; the crown that
                 // is not drawn is not in the sun's view either.
-                View::Bare => self.wood.draw_shadow(&mut pass, self.wind_gpu.group()),
+                View::Bare => {
+                    self.wood
+                        .draw_shadow(&mut pass, self.wind_gpu.group(), wind_reuse_wood)
+                }
                 _ => {
-                    self.wood.draw_shadow(&mut pass, self.wind_gpu.group());
+                    self.wood
+                        .draw_shadow(&mut pass, self.wind_gpu.group(), wind_reuse_wood);
                     self.foliage
                         .draw_shadow(&mut pass, stride, self.wind_gpu.group());
                 }
@@ -708,12 +736,15 @@ impl Renderer {
                 };
             }
         }
-        self.wood.surface(
-            &self.gpu,
-            &mut encoder,
-            curve::Side::Camera,
-            surfacing_writes,
-        );
+        if !skip_camera_surface {
+            self.wood.surface(
+                &self.gpu,
+                &mut encoder,
+                curve::Side::Camera,
+                surfacing_writes,
+            );
+            ran_wood_compute = true;
+        }
         let room = {
             // The room clears the targets and the vegetation draws into them
             // after it, so the samples stay where they are until the last pass
@@ -752,7 +783,9 @@ impl Renderer {
             }
         };
         self.gpu.submit([encoder.finish()]);
-        self.wood.submitted();
+        if ran_wood_compute {
+            self.wood.submitted();
+        }
         self.gpu.watch(scopes, self.frame_failed.clone());
         room + vegetation
     }

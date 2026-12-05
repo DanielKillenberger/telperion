@@ -60,12 +60,12 @@ fn foliage(
     );
     var world = placement * vec4<f32>(local, 1.0);
     if (light.wind.z > 0.0) {
+        // Apply smooth hierarchical limb sway to shadow casters without high-frequency
+        // per-leaf flutter, avoiding sub-texel shadow boiling across the canopy.
         let seat = placement[3].xyz;
         let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
         let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
         let xform = eval_limb(seat, limbs[l_idx]);
-        let q_hinge = leaf_hinge_quat(seat, id, light.wind.w, xform.gust, light.motion_branch.z);
-        world = placement * vec4<f32>(qrot(q_hinge, local), 1.0);
         world = vec4<f32>(xform.pos + qrot(xform.rot, world.xyz - seat), 1.0);
     }
     return light.matrix * world;

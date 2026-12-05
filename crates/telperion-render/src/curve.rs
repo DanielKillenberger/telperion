@@ -92,6 +92,9 @@ pub(crate) struct CurveGpu {
     pub(crate) sun: Option<Target>,
     /// What each view is surfaced from this frame, camera then sun.
     views: Option<[Viewer; 2]>,
+    /// The camera view currently sitting intact in `shared` (invalidated whenever
+    /// `Side::Sun` overwrites `shared` or targets are remade).
+    surfaced_camera: Option<Viewer>,
     /// What each view asked, camera then sun, and the capacity its
     /// budget is held to.
     feedback: [Feedback; 2],
@@ -163,6 +166,7 @@ impl CurveGpu {
             camera: None,
             sun: None,
             views: None,
+            surfaced_camera: None,
             feedback: [Feedback::new(gpu), Feedback::new(gpu)],
         }
     }
@@ -182,7 +186,56 @@ impl CurveGpu {
 
     /// The views' buffers let go, to be made again at the next frame.
     pub(crate) fn forget(&mut self) {
-        (self.shared, self.camera, self.sun, self.views) = (None, None, None, None);
+        (
+            self.shared,
+            self.camera,
+            self.sun,
+            self.views,
+            self.surfaced_camera,
+        ) = (None, None, None, None, None);
+    }
+
+    /// True when `shared` already holds the surfaced camera wood for the current
+    /// view AND the entire tree's `bounds` stand inside the camera frustum (so no
+    /// shadow-casting branch was frustum-culled out of the camera mesh).
+    pub(crate) fn camera_holds_whole(&self, bounds: Option<telperion_core::surface::Bounds>) -> bool {
+        let (Some(_), Some(views), Some(prev)) = (&self.camera, &self.views, &self.surfaced_camera)
+        else {
+            return false;
+        };
+        let cur = &views[0];
+        if cur != prev {
+            return false;
+        }
+        let (Some(planes), Some(b)) = (cur.planes, bounds) else {
+            return true;
+        };
+        let xs = [b.min.x, b.max.x];
+        let ys = [b.min.y, b.max.y];
+        let zs = [b.min.z, b.max.z];
+        for p in planes {
+            let mut inside = false;
+            for &x in &xs {
+                for &y in &ys {
+                    for &z in &zs {
+                        if p[0] * x + p[1] * y + p[2] * z + p[3] >= 0.0 {
+                            inside = true;
+                        }
+                    }
+                }
+            }
+            // Require ALL 8 corners inside every frustum plane so no branch is culled.
+            let all_in = xs.iter().all(|&x| {
+                ys.iter().all(|&y| {
+                    zs.iter()
+                        .all(|&z| p[0] * x + p[1] * y + p[2] * z + p[3] >= 0.0)
+                })
+            });
+            if !inside || !all_in {
+                return false;
+            }
+        }
+        true
     }
 
     /// Fits both views to this frame: the camera's budget from its screen
@@ -238,6 +291,9 @@ impl CurveGpu {
         };
         let camera_target = made(&self.camera, "curve camera", wanted[0]);
         let sun_target = made(&self.sun, "curve sun", wanted[1]);
+        if camera_target.is_some() {
+            self.surfaced_camera = None;
+        }
         let remade = sun_target.is_some();
         self.camera = camera_target.or(self.camera.take());
         self.sun = sun_target.or(self.sun.take());
@@ -297,6 +353,10 @@ impl CurveGpu {
         drop(pass);
         let totals = (*t.totals).clone();
         self.feedback[k].copy(encoder, &totals);
+        match side {
+            Side::Camera => self.surfaced_camera = Some(*view),
+            Side::Sun => self.surfaced_camera = None,
+        }
     }
 
     /// Maps the demand each view's passes copied, once the frame that

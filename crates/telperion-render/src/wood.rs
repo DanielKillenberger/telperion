@@ -132,10 +132,23 @@ impl Wood {
         }
     }
 
+    /// True when the camera's surfaced wood is already intact in `Shared` and
+    /// covers the entire tree's `bounds` without frustum culling.
+    pub(crate) fn camera_holds_whole(&self, bounds: Option<telperion_core::surface::Bounds>) -> bool {
+        self.curve
+            .as_ref()
+            .is_some_and(|c| c.camera_holds_whole(bounds))
+    }
+
     /// The wood into the sun's map.
-    pub fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, wind: &wgpu::BindGroup) {
+    pub fn draw_shadow(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        wind: &wgpu::BindGroup,
+        from_camera: bool,
+    ) {
         if let Some(curve) = &self.curve {
-            self.draw.draw_shadow(pass, curve, wind);
+            self.draw.draw_shadow(pass, curve, wind, from_camera);
         }
     }
 }

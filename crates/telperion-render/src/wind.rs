@@ -258,7 +258,7 @@ fn turbulent_wind(
     // Aerodynamic drag F ∝ |V|^0.65 * V (~V^1.65): strong gusts slam heavily into
     // trunk and boughs, then drop cleanly in lulls so timber swings back with weight.
     let v_mag = (v_along * v_along + v_perp * v_perp).sqrt();
-    let drag_scale = 3.8 * v_mag.powf(0.65);
+    let drag_scale = 1.65 * v_mag.powf(0.65);
     let drag_along = drag_scale * v_along;
     let drag_perp = drag_scale * v_perp;
 
@@ -266,7 +266,7 @@ fn turbulent_wind(
     // directly with or against the wind visibly dip and bob in 3D.
     let vert_eddy = 0.6 * (1.47 * xi - 1.5 * eta + 1.7).sin()
         + 0.4 * (2.61 * xi + 2.1 * eta).sin();
-    let f_y = -0.32 * drag_along + 0.34 * drag_scale * strength * g * vert_eddy;
+    let f_y = -0.28 * drag_along + 0.30 * drag_scale * strength * g * vert_eddy;
 
     let force = V3(
         dx * drag_along + px * drag_perp,
@@ -275,6 +275,15 @@ fn turbulent_wind(
     );
     let local_gust = (v_along + 0.4 * v_perp.abs()).clamp(0.0, 2.8);
     (force, local_gust)
+}
+
+fn clamp_vec(v: V3, cap: f32) -> V3 {
+    let m = v.len();
+    if m > cap && m > 1e-6 {
+        v.scale(cap / m)
+    } else {
+        v
+    }
 }
 
 fn saturate_vec(v: V3, cap: f32) -> V3 {
@@ -415,37 +424,37 @@ impl WindSolver {
             let (omega0, zeta, compliance, max_rad, depth_weight) = match d {
                 0 => {
                     let h = l.max(motion.height.max(1.0));
-                    let w = (0.82 * stiffness_scale * (r / 0.20).powf(0.85)
+                    let w = (0.85 * stiffness_scale * (r / 0.20).powf(0.85)
                         / (h / 14.0).powf(1.25))
                     .clamp(0.55, 1.35);
                     let sl = (h / (20.0 * r)).clamp(1.0, 8.0);
-                    let c = (0.24 * sl.powf(1.05) / stiffness_scale).clamp(0.18, 0.62);
-                    let cap = (0.30 + 0.045 * sl).clamp(0.34, 0.56);
-                    (w, 0.20, c, cap, 0.25)
+                    let c = (0.11 * sl.powf(1.05) / stiffness_scale).clamp(0.08, 0.28);
+                    let cap = (0.18 + 0.03 * sl).clamp(0.20, 0.36);
+                    (w, 0.24, c, cap, 0.25)
                 }
                 1 => {
                     let w = (1.55 * stiffness_scale * (r / 0.08).powf(0.75) / (l / 4.0).powf(1.25))
-                        .clamp(1.00, 2.75)
+                        .clamp(1.05, 2.75)
                         * j_freq;
                     let sl = (l / (22.0 * r)).clamp(0.8, 8.0);
-                    let c = (0.28 * sl.powf(1.05) / stiffness_scale).clamp(0.20, 0.64) * j_comp;
-                    (w, 0.23, c, 0.52, 0.65)
+                    let c = (0.13 * sl.powf(1.00) / stiffness_scale).clamp(0.09, 0.30) * j_comp;
+                    (w, 0.27, c, 0.34, 0.65)
                 }
                 2 => {
                     let w = (2.35 * stiffness_scale * (r / 0.035).powf(0.70) / (l / 1.8).powf(1.20))
-                        .clamp(1.75, 4.10)
+                        .clamp(1.80, 4.10)
                         * j_freq;
                     let sl = (l / (22.0 * r)).clamp(0.8, 8.0);
-                    let c = (0.36 * sl.powf(1.05) / stiffness_scale).clamp(0.26, 0.74) * j_comp;
-                    (w, 0.27, c, 0.62, 0.90)
+                    let c = (0.17 * sl.powf(1.00) / stiffness_scale).clamp(0.12, 0.36) * j_comp;
+                    (w, 0.31, c, 0.42, 0.90)
                 }
                 _ => {
                     let w = (3.40 * stiffness_scale * (r / 0.015).powf(0.60) / (l / 0.8).powf(1.10))
-                        .clamp(2.80, 5.60)
+                        .clamp(2.80, 5.50)
                         * j_freq;
                     let sl = (l / (20.0 * r)).clamp(0.8, 8.0);
-                    let c = (0.44 * sl.powf(1.00) / stiffness_scale).clamp(0.32, 0.85) * j_comp;
-                    (w, 0.32, c, 0.70, 1.0)
+                    let c = (0.21 * sl.powf(0.95) / stiffness_scale).clamp(0.15, 0.42) * j_comp;
+                    (w, 0.36, c, 0.48, 1.0)
                 }
             };
 
@@ -634,13 +643,15 @@ impl WindSolver {
 
             // Semi-implicit Euler on underdamped second-order spring-damper ODE:
             //   θ'' = ω0^2 * (target - θ) - 2 ζ ω0 θ'
+            // Use a pure hard safety clamp (never iterative rational shrinkage,
+            // which adds huge dt-dependent artificial drag and causes stutter).
             let w0 = limb.omega0;
             let acc = target
                 .sub(limb.bend)
                 .scale(w0 * w0)
                 .sub(limb.vel.scale(2.0 * limb.zeta * w0));
             limb.vel = limb.vel.add(acc.scale(dt));
-            limb.bend = saturate_vec(limb.bend.add(limb.vel.scale(dt)), limb.max_rad * 1.15);
+            limb.bend = clamp_vec(limb.bend.add(limb.vel.scale(dt)), limb.max_rad * 1.25);
 
             let pose = &mut self.poses[i];
             pose.base_world = [base_world.0, base_world.1, base_world.2, local_gust];
