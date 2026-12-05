@@ -25,7 +25,7 @@ pub(crate) mod twigs;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use convert::{grow, tree_from_grown, SeasonPose};
+pub(crate) use convert::{grow, tree_from_parts, SeasonPose};
 #[allow(unused_imports)]
 pub(crate) use engine::{grow_closed_loop, GrowthSession, GrownTree};
 #[allow(unused_imports)]

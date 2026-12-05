@@ -3,9 +3,11 @@
 //! light-guided meso-twigs + `CarriedCrown`, and applies `/supernatural` scale, flowering,
 //! and `/skeleton/bias/supernatural` writhe/spiral displacement. Zero species branches.
 
-use super::arena::mark_main_stem;
-use super::engine::{grow_closed_loop, GrownTree};
+use super::arena::{mark_main_stem, Arena};
+use super::engine::{GrowthSession, GrownTree};
+use super::light::LightField;
 use super::rng::V3;
+use super::sag::SaggedPose;
 use super::traits::{ModelConstants, Traits};
 use super::twigs::{append_carried_twigs, SegSpan};
 use crate::math::{Transcendental, Vec3};
@@ -277,8 +279,39 @@ pub fn convert_to_tree_at(
     seed: u32,
     season: SeasonPose,
 ) -> Result<Tree> {
-    let segs = &grown.arena.segs;
-    let pose = &grown.sagged;
+    convert_to_tree_parts(
+        &grown.arena,
+        &grown.light,
+        &grown.sagged,
+        grown.age,
+        traits,
+        canopy,
+        has_rosette_or_bases,
+        flowering,
+        scale,
+        bias,
+        seed,
+        season,
+    )
+}
+
+/// Convert borrowed closed-loop session parts into a `Tree` at `season` without cloning `Arena` or `LightField`.
+#[allow(clippy::too_many_arguments)]
+pub fn convert_to_tree_parts(
+    arena: &Arena,
+    light: &LightField,
+    pose: &SaggedPose,
+    age: u32,
+    traits: &Traits,
+    canopy: &CanopyParams,
+    has_rosette_or_bases: bool,
+    flowering: f64,
+    scale: f64,
+    bias: SupernaturalParams,
+    seed: u32,
+    season: SeasonPose,
+) -> Result<Tree> {
+    let segs = &arena.segs;
     let n = segs.len();
     let is_main = mark_main_stem(segs);
 
@@ -355,6 +388,8 @@ pub fn convert_to_tree_at(
     let mut seg_tip_node = vec![u32::MAX; n];
     let mut seg_run_id = vec![0u32; n];
     let mut seg_spans: Vec<Option<SegSpan>> = vec![None; n];
+    let mut seg_elong = vec![0.0_f64; n];
+    let mut seg_p0 = vec![Vec3::ZERO; n];
 
     // Emit segments in parent-before-child topological order (arena invariant: parent < child).
     for i in 0..n {
@@ -362,7 +397,9 @@ pub fn convert_to_tree_at(
         if !s.alive() {
             continue;
         }
-        let is_new_flush = grown.age > 1 && s.birth_year == grown.age as u16;
+        // Root segment (parent == u32::MAX, birth_year == 0) always remains; all
+        // committed-year flushes (including age == 1) unfold smoothly during spring.
+        let is_new_flush = s.parent != u32::MAX && s.birth_year == age as u16;
         if is_new_flush && season.shoot_elong <= 0.01 {
             continue;
         }
@@ -376,9 +413,68 @@ pub fn convert_to_tree_at(
             }
             (pn, best_child[pu] != i as u32)
         };
-        let elong = if is_new_flush { season.shoot_elong } else { 1.0 };
+        let mut elong = if is_new_flush { season.shoot_elong } else { 1.0 };
+        let raw_p0 = to_yup(pose.bases[i]);
+        let raw_p1 = to_yup(pose.tips[i]);
+        let (p0, shifted) = if s.parent != u32::MAX && seg_elong[s.parent as usize] < 1.0 {
+            // Keep same-year children attached strictly along their parent's
+            // current shortened span; skip lateral buds not yet reached by the
+            // elongating parent shoot.
+            let pu = s.parent as usize;
+            let par_full_p0 = to_yup(pose.bases[pu]);
+            let par_full_p1 = to_yup(pose.tips[pu]);
+            let par_vec = Vec3::new(
+                par_full_p1.x - par_full_p0.x,
+                par_full_p1.y - par_full_p0.y,
+                par_full_p1.z - par_full_p0.z,
+            );
+            let par_len_sq =
+                par_vec.x * par_vec.x + par_vec.y * par_vec.y + par_vec.z * par_vec.z;
+            let t_raw = if par_len_sq > 1e-12 {
+                ((raw_p0.x - par_full_p0.x) * par_vec.x
+                    + (raw_p0.y - par_full_p0.y) * par_vec.y
+                    + (raw_p0.z - par_full_p0.z) * par_vec.z)
+                    / par_len_sq
+            } else {
+                1.0
+            };
+            let t_on_par = if t_raw < 0.0 {
+                0.0
+            } else if t_raw > 1.0 {
+                1.0
+            } else {
+                t_raw
+            };
+            if t_on_par >= seg_elong[pu] {
+                continue;
+            }
+            let rem = 1.0 - t_on_par;
+            let child_elong = if rem > 1e-6 {
+                let raw_ce = (seg_elong[pu] - t_on_par) / rem;
+                if raw_ce > 1.0 { 1.0 } else { raw_ce }
+            } else {
+                0.0
+            };
+            if child_elong <= 0.01 {
+                continue;
+            }
+            if child_elong < elong {
+                elong = child_elong;
+            }
+            let pp0 = seg_p0[pu];
+            (
+                Vec3::new(
+                    pp0.x + par_vec.x * t_on_par,
+                    pp0.y + par_vec.y * t_on_par,
+                    pp0.z + par_vec.z * t_on_par,
+                ),
+                true,
+            )
+        } else {
+            (raw_p0, false)
+        };
         let r_base = (s.section / std::f64::consts::PI).sqrt().max(0.0015);
-        let r = if is_new_flush {
+        let r = if elong < 1.0 {
             r_base * (0.45 + 0.55 * elong)
         } else {
             r_base
@@ -389,16 +485,14 @@ pub fn convert_to_tree_at(
         } else {
             r
         };
-        let p0 = to_yup(pose.bases[i]);
-        let p1_full = to_yup(pose.tips[i]);
-        let p1 = if is_new_flush && elong < 1.0 {
+        let p1 = if elong < 1.0 || shifted {
             Vec3::new(
-                p0.x + (p1_full.x - p0.x) * elong,
-                p0.y + (p1_full.y - p0.y) * elong,
-                p0.z + (p1_full.z - p0.z) * elong,
+                p0.x + (raw_p1.x - raw_p0.x) * elong,
+                p0.y + (raw_p1.y - raw_p0.y) * elong,
+                p0.z + (raw_p1.z - raw_p0.z) * elong,
             )
         } else {
-            p1_full
+            raw_p1
         };
         let h_y = to_yup(pose.headings[i]);
         let s_y = to_yup(pose.sides[i]);
@@ -469,10 +563,12 @@ pub fn convert_to_tree_at(
                 s_y.x as f32, s_y.y as f32, s_y.z as f32,
             ]);
             keys.push((s.key as u32).wrapping_add(st as u32));
-            lengths.push((s.length / (steps as f64)).max(0.002));
+            lengths.push((s.length * elong / (steps as f64)).max(0.002));
             par_node = idx;
         }
         seg_tip_node[i] = par_node;
+        seg_elong[i] = elong;
+        seg_p0[i] = p0;
         seg_spans[i] = Some(SegSpan {
             p0: to_zup(p0),
             pm: to_zup(mid_pt),
@@ -488,7 +584,7 @@ pub fn convert_to_tree_at(
         keys,
         grown: lengths,
         year: Some(Year {
-            age: f64::from(grown.age),
+            age: f64::from(age),
             budburst: 0.0,
             elongation: 226.0,
             expansion: 139.0,
@@ -498,11 +594,11 @@ pub fn convert_to_tree_at(
 
     if traits.cauline_frac > 0.0 {
         let mut carried = append_carried_twigs(
-            &grown.arena,
-            &grown.sagged,
+            arena,
+            pose,
             &seg_spans,
             &seg_tip_node,
-            &grown.light,
+            light,
             traits,
             flowering,
             scale,
@@ -521,10 +617,13 @@ pub fn convert_to_tree_at(
     Ok(tree)
 }
 
-/// Convert a `GrownTree` snapshot into a pipeline `Tree` at `season` using the
-/// same scale/flowering/supernatural rules as `grow`.
-pub(crate) fn tree_from_grown(
-    grown: &GrownTree,
+/// Convert borrowed closed-loop session parts into a pipeline `Tree` at `season`
+/// using the same scale/flowering/supernatural rules as `grow`.
+pub(crate) fn tree_from_parts(
+    arena: &Arena,
+    light: &LightField,
+    pose: &SaggedPose,
+    age: u32,
     traits: &Traits,
     input: &GrowInput<'_>,
     season: SeasonPose,
@@ -533,8 +632,11 @@ pub(crate) fn tree_from_grown(
         || (input.canopy.leaf_bases > 0.0 && input.canopy.leaf_base_length > 0.0);
     let scale = effective_scale(input);
     let flowering = flowering_share(input);
-    convert_to_tree_at(
-        grown,
+    convert_to_tree_parts(
+        arena,
+        light,
+        pose,
+        age,
         traits,
         &input.canopy,
         has_rosette_or_bases,
@@ -562,6 +664,16 @@ pub fn grow(input: GrowInput<'_>) -> Result<Tree> {
     }
     let traits = input.traits.to_traits();
     let mc = ModelConstants::default();
-    let grown = grow_closed_loop(&traits, &mc, u64::from(input.seed), age as u32);
-    tree_from_grown(&grown, &traits, &input, SeasonPose::summer())
+    let mut session = GrowthSession::begin(traits, mc, u64::from(input.seed));
+    session.grow_to(age as u32);
+    let sagged = session.try_sag()?;
+    tree_from_parts(
+        session.arena(),
+        session.last_light(),
+        &sagged,
+        session.committed(),
+        &traits,
+        &input,
+        SeasonPose::summer(),
+    )
 }

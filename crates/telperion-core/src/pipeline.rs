@@ -234,16 +234,27 @@ pub fn build(family: &Family, request: Request) -> Result<Built> {
     }
     let started = (request.clock)();
     let mut skeleton = skeleton(GrowInput::of(family)?)?;
+    let outputs = from_tree(family, &mut skeleton.tree, request, started)?;
+    Ok(Built { skeleton, outputs })
+}
+
+/// Runs stages 3+ (clothe, fit, outputs) on an already-grown `Tree` through the single pipeline.
+pub(crate) fn from_tree(
+    family: &Family,
+    tree: &mut Tree,
+    request: Request,
+    started: f64,
+) -> Result<Outputs> {
     crate::memory::stage::at(crate::memory::stage::CLOTHE);
-    let inputs = Inputs::of(family, grown_envelope(&skeleton.tree));
-    clothe(&mut skeleton.tree, &inputs)?;
-    fitted(&mut skeleton.tree);
+    let inputs = Inputs::of(family, grown_envelope(tree));
+    clothe(tree, &inputs)?;
+    fitted(tree);
     // The skeleton's time keeps the clothing it always held.
     let grown = (request.clock)();
-    let mut outputs = outputs(&skeleton.tree, &inputs, request)?;
+    let mut outputs = outputs(tree, &inputs, request)?;
     outputs.stages.skeleton_ms = grown - started;
     outputs.stages.total_ms = (request.clock)() - started;
-    Ok(Built { skeleton, outputs })
+    Ok(outputs)
 }
 
 /// Gives back what growth reserved past the tree's own length before the

@@ -35,6 +35,11 @@ pub struct SaggedPose {
 
 /// Pass 5: integrated cantilever Euler-Bernoulli sag with `sag/turn.rs` analytic settle.
 pub fn sag_tree(arena: &Arena, traits: &Traits) -> SaggedPose {
+    sag_tree_scaled(arena, traits, 1.0).expect("native sag allocation")
+}
+
+/// Fallible Pass 5 sag returning `Error::Memory` instead of aborting on Wasm OOM.
+pub fn try_sag_tree(arena: &Arena, traits: &Traits) -> crate::Result<SaggedPose> {
     sag_tree_scaled(arena, traits, 1.0)
 }
 
@@ -47,7 +52,9 @@ pub fn apply_annual_creep(arena: &mut Arena, traits: &Traits, creep: f64) {
     if creep <= 0.0 || arena.segs.is_empty() {
         return;
     }
-    let pose = sag_tree_scaled(arena, traits, creep);
+    let Ok(pose) = sag_tree_scaled(arena, traits, creep) else {
+        return;
+    };
     for (i, s) in arena.segs.iter_mut().enumerate() {
         if !s.alive() {
             continue;
@@ -63,12 +70,25 @@ pub fn apply_annual_creep(arena: &mut Arena, traits: &Traits, creep: f64) {
     }
 }
 
-fn sag_tree_scaled(arena: &Arena, traits: &Traits, scale_bend: f64) -> SaggedPose {
+fn sag_tree_scaled(arena: &Arena, traits: &Traits, scale_bend: f64) -> crate::Result<SaggedPose> {
     let segs = &arena.segs;
     let n = segs.len();
-    let mut w_dist = vec![0.0f64; n];
-    let mut q_dist_tip = vec![[0.0f64; 3]; n];
-    let mut w_local = vec![0.0f64; n];
+    let per_seg = 2 * std::mem::size_of::<f64>()
+        + 5 * std::mem::size_of::<[f64; 3]>()
+        + std::mem::size_of::<[[f64; 3]; 3]>();
+    let refused = |_| crate::Error::Memory {
+        store: "sag pose",
+        needed: (n * per_seg) as u64,
+    };
+    let mut w_dist = Vec::new();
+    w_dist.try_reserve_exact(n).map_err(refused)?;
+    w_dist.resize(n, 0.0f64);
+    let mut q_dist_tip = Vec::new();
+    q_dist_tip.try_reserve_exact(n).map_err(refused)?;
+    q_dist_tip.resize(n, [0.0f64; 3]);
+    let mut w_local = Vec::new();
+    w_local.try_reserve_exact(n).map_err(refused)?;
+    w_local.resize(n, 0.0f64);
 
     // Bottom-up 3D mass & first-moment gather on unsagged geometry.
     for i in (0..n).rev() {
@@ -99,11 +119,21 @@ fn sag_tree_scaled(arena: &Arena, traits: &Traits, scale_bend: f64) -> SaggedPos
         }
     }
 
-    let mut bases = vec![[0.0; 3]; n];
-    let mut tips = vec![[0.0; 3]; n];
-    let mut headings = vec![[0.0, 0.0, 1.0]; n];
-    let mut sides = vec![[1.0, 0.0, 0.0]; n];
-    let mut rots = vec![MAT3_ID; n];
+    let mut bases = Vec::new();
+    bases.try_reserve_exact(n).map_err(refused)?;
+    bases.resize(n, [0.0; 3]);
+    let mut tips = Vec::new();
+    tips.try_reserve_exact(n).map_err(refused)?;
+    tips.resize(n, [0.0; 3]);
+    let mut headings = Vec::new();
+    headings.try_reserve_exact(n).map_err(refused)?;
+    headings.resize(n, [0.0, 0.0, 1.0]);
+    let mut sides = Vec::new();
+    sides.try_reserve_exact(n).map_err(refused)?;
+    sides.resize(n, [1.0, 0.0, 0.0]);
+    let mut rots = Vec::new();
+    rots.try_reserve_exact(n).map_err(refused)?;
+    rots.resize(n, MAT3_ID);
 
     let e_pa = traits.moe_pa();
     for i in 0..n {
@@ -183,12 +213,12 @@ fn sag_tree_scaled(arena: &Arena, traits: &Traits, scale_bend: f64) -> SaggedPos
         rots[i] = r_here;
     }
 
-    SaggedPose {
+    Ok(SaggedPose {
         bases,
         tips,
         headings,
         sides,
-    }
+    })
 }
 
 #[derive(Debug, Clone, Copy, Default)]

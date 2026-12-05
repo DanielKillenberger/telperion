@@ -199,15 +199,22 @@ impl GrowthSession {
         let mut family_at = self.family.clone();
         family_at.age = f64::from(committed);
         let grow_in = pipeline::GrowInput::of(&family_at)?;
-        let inputs = pipeline::Inputs::of(&family_at, family_at.skeleton.envelope);
-        let grown = self.inner.snapshot();
-        let tree = pipeline::grow::tree_from_grown(
-            &grown,
+        let sagged = self.inner.try_sag()?;
+        let mut tree = pipeline::grow::tree_from_parts(
+            self.inner.arena(),
+            self.inner.last_light(),
+            &sagged,
+            committed,
             self.inner.traits(),
             &grow_in,
             season,
         )?;
-        assembled(pipeline::outputs(&tree, &inputs, pipeline::Request::drawn())?)
+        assembled(pipeline::from_tree(
+            &family_at,
+            &mut tree,
+            pipeline::Request::drawn(),
+            0.0,
+        )?)
     }
 }
 

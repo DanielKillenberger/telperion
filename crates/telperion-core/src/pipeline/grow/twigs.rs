@@ -389,8 +389,9 @@ pub fn append_carried_twigs(
         let r0 = r_pipe.clamp(0.0010, b_info.r_par.min(0.0038).max(0.0010));
         let mut leaf_spans = Vec::with_capacity(16);
         // On persistent evergreen shoots, 1st- and 2nd-degree branch wood itself
-        // bears needles directly along its length (S3/S5).
-        if evergreen > 0.0 && b_info.r_par < 0.028 {
+        // bears needles directly along its length (`S3`/`S5`), vanishing smoothly
+        // as `evergreen -> 0` so there is no step discontinuity.
+        if b_info.r_par < 0.028 * evergreen {
             let h0 = unit_or(sub(span.pm, span.p0), h_base);
             let h1 = unit_or(sub(span.p1, span.pm), h_base);
             leaf_spans.push(CarriedSpan {
@@ -539,18 +540,28 @@ pub fn append_carried_twigs(
                             let sr1 = if sr1_raw > 0.85 * r_floor { sr1_raw } else { 0.85 * r_floor };
                             let sr2_raw = sr0 * 0.42;
                             let sr2 = if sr2_raw > 0.72 * r_floor { sr2_raw } else { 0.72 * r_floor };
-                            leaf_spans.push(CarriedSpan {
-                                a: p_next,
-                                b: sp1,
-                                dir: sd1,
-                                radius: sr1,
-                            });
-                            leaf_spans.push(CarriedSpan {
-                                a: sp1,
-                                b: sp2,
-                                dir: sd2,
-                                radius: sr2,
-                            });
+                            if sub_len < 0.28 {
+                                let d_comb = unit_or(sub(sp2, p_next), sd1);
+                                leaf_spans.push(CarriedSpan {
+                                    a: p_next,
+                                    b: sp2,
+                                    dir: d_comb,
+                                    radius: sr1,
+                                });
+                            } else {
+                                leaf_spans.push(CarriedSpan {
+                                    a: p_next,
+                                    b: sp1,
+                                    dir: sd1,
+                                    radius: sr1,
+                                });
+                                leaf_spans.push(CarriedSpan {
+                                    a: sp1,
+                                    b: sp2,
+                                    dir: sd2,
+                                    radius: sr2,
+                                });
+                            }
                             let tip_bloom = if b_info.is_end { flowering_share } else { 0.0 };
                             push_twig_chain(
                                 tree,

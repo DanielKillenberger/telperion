@@ -9,7 +9,7 @@ use super::light::{LightField, LightScratch};
 use super::mechanics::{solve_sections, AnnualSnapshot};
 use super::pass2::{collect_light_deposits, run_pass2a_summer, run_pass2b_turnover};
 use super::rng::{key_mix, V3};
-use super::sag::{apply_annual_creep, sag_tree, SaggedPose};
+use super::sag::{apply_annual_creep, sag_tree, try_sag_tree, SaggedPose};
 use super::sinks::build_sink_candidates;
 use super::solver::{apply_commit, solve_and_select_proposal};
 use super::traits::{ModelConstants, Traits};
@@ -124,6 +124,21 @@ impl GrowthSession {
     /// Traits of this session.
     pub fn traits(&self) -> &Traits {
         &self.traits
+    }
+
+    /// Borrow the committed segment arena without cloning.
+    pub fn arena(&self) -> &Arena {
+        &self.arena
+    }
+
+    /// Borrow the most recent light field without cloning.
+    pub fn last_light(&self) -> &LightField {
+        &self.last_light
+    }
+
+    /// Compute the sagged pose fallibly (returns `Error::Memory` on OOM instead of aborting).
+    pub fn try_sag(&self) -> crate::Result<SaggedPose> {
+        try_sag_tree(&self.arena, &self.traits)
     }
 
     /// Advance the session incrementally up to `target_age` whole years.

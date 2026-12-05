@@ -214,10 +214,30 @@ pub fn place_carried_sprays(
     };
     let sc_unit = if crown.scale > 1e-6 { crown.scale } else { 1.0 };
     let (counts_raw, eff_raw) = allocate_counts(&crown.bearers, crown.total_leaf, budget);
-    let counts = if round > 0.5 {
+    let counts = if round <= 0.0 {
+        counts_raw
+    } else if round >= 1.0 {
         allocate_conifer_spans(&crown.bearers, sc_unit, budget)
     } else {
-        counts_raw
+        // Blend allocation continuously by `round` (`section_roundness`) so
+        // species walks between broadleaf and conifer never jump at 0.5.
+        let conif = allocate_conifer_spans(&crown.bearers, sc_unit, budget);
+        let mut blended = Vec::with_capacity(counts_raw.len());
+        let mut sum = 0usize;
+        for (a, b) in counts_raw.iter().zip(&conif) {
+            let v = ((1.0 - round) * (*a as f64) + round * (*b as f64)).round() as usize;
+            blended.push(v);
+            sum += v;
+        }
+        if sum > budget {
+            let mut excess = sum - budget;
+            for v in blended.iter_mut().rev() {
+                let take = if *v > excess { excess } else { *v };
+                *v -= take;
+                excess -= take;
+            }
+        }
+        blended
     };
     let _ = total_leaf;
     let traits = &crown.traits;
@@ -285,8 +305,16 @@ pub fn place_carried_sprays(
             let dz_s = sp.b[2] - sp.a[2];
             let span_len = (dx_s * dx_s + dy_s * dy_s + dz_s * dz_s).sqrt();
             let shoot_phys = 0.15 * base_sc * j;
-            let avail = if span_len > shoot_phys {
-                1.0 - shoot_phys / span_len
+            let fit_sc = if span_len > 0.0 && span_len < shoot_phys {
+                let ratio = span_len / shoot_phys;
+                if ratio < 0.86 { 0.86 } else { ratio }
+            } else {
+                1.0
+            };
+            let span_fit = 1.0 - round * (1.0 - fit_sc);
+            let eff_shoot = shoot_phys * span_fit;
+            let avail = if span_len > eff_shoot {
+                1.0 - eff_shoot / span_len
             } else {
                 0.0
             };
@@ -346,7 +374,7 @@ pub fn place_carried_sprays(
             let seat = unit_or(add(scale(rad_v, 1.0 - p_eff), scale(up_perp, p_eff)), up_perp);
             let p_raw = to_yup(add(p_seg, scale(seat, sp.radius * (1.0 - round))));
             let p = p_raw * crown.scale;
-            let sc = (base_sc * j * crown.season_leaf_scale) as f32;
+            let sc = (base_sc * j * span_fit * crown.season_leaf_scale) as f32;
 
             let y_ax = to_yup(dir);
             let x_ref = unit_or(cross(dir, [0.0, 0.0, 1.0]), flank);

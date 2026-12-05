@@ -310,14 +310,16 @@ fn incremental_growth_session_and_within_year_unfolding() {
     let full = mesh::drawn(&oak).unwrap();
     let sess_full = s_oak.drawn(15.0).unwrap();
     assert_eq!(
-        sess_full.foliage.instances.len(),
-        full.foliage.instances.len(),
-        "incremental integer-year foliage count matches mesh::drawn"
+        sess_full.curve, full.curve,
+        "incremental integer-year curve is exact against mesh::drawn"
     );
     assert_eq!(
-        sess_full.curve.points.len(),
-        full.curve.points.len(),
-        "incremental integer-year curve points match mesh::drawn"
+        sess_full.foliage.instances, full.foliage.instances,
+        "incremental integer-year foliage instances are exact against mesh::drawn"
+    );
+    assert_eq!(
+        sess_full.bounds, full.bounds,
+        "incremental integer-year bounds are exact against mesh::drawn"
     );
     assert!(s_oak.colouring(14.28).unwrap() > 0.7, "oak colours in autumn");
     let winter = s_oak.drawn(14.55).unwrap();
@@ -326,23 +328,81 @@ fn incremental_growth_session_and_within_year_unfolding() {
         winter.curve.points.len() < full.curve.points.len(),
         "winter wood omits newest year flush before spring budburst"
     );
-    let spring = s_oak.drawn(14.84).unwrap();
+    let spring = s_oak.drawn(14.82).unwrap();
     assert!(
         spring.foliage.instances.len() > 0 && spring.foliage.instances.len() <= full.foliage.instances.len(),
         "spring budburst unfurls leaves"
     );
+    // Verify no spring curve run leaps past a shortened parent shoot.
+    let max_run_step = |c: &crate::surface::Curve| -> f64 {
+        let mut best = 0.0_f64;
+        for run in &c.runs {
+            let a = run.first as usize;
+            let b = a + run.count as usize;
+            for w in c.points[a..b].windows(2) {
+                let d = (w[1].centre - w[0].centre).length();
+                if d > best {
+                    best = d;
+                }
+            }
+        }
+        best
+    };
+    let full_step = max_run_step(&full.curve);
+    let spring_step = max_run_step(&spring.curve);
+    assert!(
+        spring_step <= full_step + 0.02,
+        "spring run step ({spring_step:.4} m) must stay within curve socket tolerance of summer ({full_step:.4} m)"
+    );
     assert_eq!(s_oak.colouring(15.0).unwrap(), 0.0, "summer oak is green");
 
-    // 2. Evergreen Norway spruce retains needles through winter with zero autumn colouring.
+    // 2. First-year seedling (age = 1) unfolds smoothly during year-1 spring while
+    //    keeping the root stem intact in winter.
+    let mut y1 = oak.clone();
+    y1.age = 1.0;
+    let mut s_y1 = GrowthSession::begin(y1.clone()).unwrap();
+    assert_eq!(s_y1.grow_to(1.0).unwrap(), 1);
+    let y1_winter = s_y1.drawn(0.55).unwrap();
+    let y1_spring = s_y1.drawn(0.84).unwrap();
+    let y1_summer = s_y1.drawn(1.0).unwrap();
+    assert!(
+        y1_winter.curve.points.len() >= 2 && y1_winter.curve.points.len() <= y1_summer.curve.points.len(),
+        "year-1 winter keeps root stem and omits unemerged year-1 flushes"
+    );
+    assert!(
+        y1_spring.curve.points.len() >= y1_winter.curve.points.len()
+            && y1_spring.curve.points.len() <= y1_summer.curve.points.len(),
+        "year-1 spring elongates shoots smoothly"
+    );
+
+    // 3. Evergreen Norway spruce retains needles through winter with zero autumn colouring,
+    //    and mid-spring shoots stay attached cleanly along elongating parents.
     let mut spruce = Preset::NorwaySpruce.parameters();
     spruce.skeleton.seed = 42;
     spruce.age = 12.0;
-    let mut s_spruce = GrowthSession::begin(spruce).unwrap();
+    let mut s_spruce = GrowthSession::begin(spruce.clone()).unwrap();
     s_spruce.grow_to(12.0).unwrap();
     assert_eq!(s_spruce.colouring(11.28).unwrap(), 0.0);
     let spruce_winter = s_spruce.drawn(11.55).unwrap();
+    let spruce_spring = s_spruce.drawn(11.82).unwrap();
+    let spruce_summer = s_spruce.drawn(12.0).unwrap();
     assert!(
         spruce_winter.foliage.instances.len() > 0,
         "evergreen spruce retains needles through winter"
+    );
+    assert!(
+        max_run_step(&spruce_spring.curve) <= max_run_step(&spruce_summer.curve) + 0.02,
+        "spruce spring shoots never jump past shortened parents"
+    );
+
+    // 4. Intermediate element section_roundness (0.5) blends smoothly without discontinuity.
+    let mut mid = oak.clone();
+    mid.age = 10.0;
+    mid.element.section_roundness = 0.5;
+    let mid_mesh = mesh::drawn(&mid).unwrap();
+    assert!(
+        mid_mesh.foliage.instances.len() > 0
+            && mid_mesh.foliage.instances.len() <= mid.canopy.max_instances,
+        "section_roundness=0.5 builds valid blended foliage within budget"
     );
 }
