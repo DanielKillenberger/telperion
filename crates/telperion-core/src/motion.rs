@@ -146,13 +146,19 @@ pub struct MotionLimb {
 #[derive(Debug, Clone, PartialEq)]
 pub struct MotionHierarchy {
     pub rig: MotionRig,
+    /// Per-`CurveRun` mechanical limbs with exact topological parent indices.
     pub limbs: Vec<MotionLimb>,
+    /// Supporting `MotionLimb` index for each foliage instance when both
+    /// `Request::motion` and `Request::leaves` are set; empty otherwise.
+    pub foliage_limbs: Vec<u32>,
 }
 
-/// Build the opt-in per-limb `MotionHierarchy` fallibly from a solved `Curve`.
+/// Build the opt-in per-limb `MotionHierarchy` (plus per-leaf limb attachment
+/// indices when foliage instances are supplied) fallibly from a solved `Curve`.
 #[cfg(feature = "geometry")]
 pub fn hierarchy_from_curve(
     curve: &crate::surface::Curve,
+    leaves: Option<&crate::foliage::Instances>,
     rig: MotionRig,
     moe_gpa: f64,
 ) -> crate::Result<MotionHierarchy> {
@@ -176,36 +182,7 @@ pub fn hierarchy_from_curve(
         } else {
             0.0005
         };
-        // Locate the widest earlier run whose span passes closest to this run's pivot.
-        let parent = if run.trunk || ri == 0 {
-            u32::MAX
-        } else {
-            let mut best = 0u32;
-            let mut best_d2 = f64::INFINITY;
-            for (pj, prun) in curve.runs[..ri].iter().enumerate() {
-                if prun.largest_radius < run.largest_radius * 0.9 {
-                    continue;
-                }
-                let pa = prun.first as usize;
-                let pb = pa + (prun.count as usize).saturating_sub(1);
-                let q0 = curve.points[pa].centre;
-                let q1 = curve.points[pb].centre;
-                let ab = q1 - q0;
-                let ab2 = ab.dot(ab);
-                let t = if ab2 > 1e-9 {
-                    bound((p0 - q0).dot(ab) / ab2, 0.0, 1.0)
-                } else {
-                    0.0
-                };
-                let d = p0 - (q0 + ab * t);
-                let d2 = d.dot(d);
-                if d2 < best_d2 {
-                    best_d2 = d2;
-                    best = pj as u32;
-                }
-            }
-            best
-        };
+        let parent = run.parent;
         let raw_c = 0.035 * len * (len / (20.0 * r)).sqrt() / e.sqrt();
         let cap_c = 0.25 * (len + 0.2);
         let compliance = (raw_c / (1.0 + raw_c / cap_c)) as f32;
@@ -227,7 +204,120 @@ pub fn hierarchy_from_curve(
             phase,
         });
     }
-    Ok(MotionHierarchy { rig, limbs })
+    let foliage_limbs = match leaves {
+        Some(instances) if !instances.leaves.is_empty() && !curve.runs.is_empty() => {
+            map_foliage_to_limbs(curve, instances)?
+        }
+        _ => Vec::new(),
+    };
+    Ok(MotionHierarchy {
+        rig,
+        limbs,
+        foliage_limbs,
+    })
+}
+
+#[cfg(feature = "geometry")]
+fn map_foliage_to_limbs(
+    curve: &crate::surface::Curve,
+    instances: &crate::foliage::Instances,
+) -> crate::Result<Vec<u32>> {
+    let count = instances.leaves.len();
+    let mut out = Vec::new();
+    out.try_reserve_exact(count)
+        .map_err(|_| crate::Error::Memory {
+            store: "motion foliage map",
+            needed: (count as u64).saturating_mul(std::mem::size_of::<u32>() as u64),
+        })?;
+    let bounds = curve.bounds().unwrap_or(Bounds {
+        min: crate::math::Vec3::ZERO,
+        max: crate::math::Vec3::new(1.0, 1.0, 1.0),
+    });
+    let span_x = bounds.max.x - bounds.min.x;
+    let span_y = bounds.max.y - bounds.min.y;
+    let span_z = bounds.max.z - bounds.min.z;
+    let max_span = if span_x > span_y {
+        if span_x > span_z { span_x } else { span_z }
+    } else if span_y > span_z {
+        span_y
+    } else {
+        span_z
+    };
+    let cell = if max_span / 24.0 > 0.25 {
+        max_span / 24.0
+    } else {
+        0.25
+    };
+    let inv = 1.0 / cell;
+    let key_of = |p: crate::math::Vec3| -> (i32, i32, i32) {
+        (
+            (p.x * inv).floor() as i32,
+            (p.y * inv).floor() as i32,
+            (p.z * inv).floor() as i32,
+        )
+    };
+    struct CellEntry {
+        key: (i32, i32, i32),
+        run: u32,
+        centre: crate::math::Vec3,
+    }
+    let mut entries: Vec<CellEntry> = Vec::new();
+    entries
+        .try_reserve_exact(curve.points.len())
+        .map_err(|_| crate::Error::Memory {
+            store: "motion foliage grid",
+            needed: (curve.points.len() as u64)
+                .saturating_mul(std::mem::size_of::<CellEntry>() as u64),
+        })?;
+    for (ri, run) in curve.runs.iter().enumerate() {
+        let start = run.first as usize;
+        let end = start + run.count as usize;
+        for pt in &curve.points[start..end] {
+            entries.push(CellEntry {
+                key: key_of(pt.centre),
+                run: ri as u32,
+                centre: pt.centre,
+            });
+        }
+    }
+    entries.sort_unstable_by_key(|e| e.key);
+    let reference = instances.reference;
+    let offsets = [-1i32, 0, 1];
+    for &packed in &instances.leaves {
+        let m = reference.unpack(packed);
+        let p = crate::math::Vec3::new(f64::from(m[12]), f64::from(m[13]), f64::from(m[14]));
+        let (gx, gy, gz) = key_of(p);
+        let mut best_run = 0u32;
+        let mut best_d2 = f64::INFINITY;
+        for dx in offsets {
+            for dy in offsets {
+                for dz in offsets {
+                    let k = (gx + dx, gy + dy, gz + dz);
+                    let idx = entries.partition_point(|e| e.key < k);
+                    for entry in entries[idx..].iter().take_while(|e| e.key == k) {
+                        let d = p - entry.centre;
+                        let d2 = d.dot(d);
+                        if d2 < best_d2 {
+                            best_d2 = d2;
+                            best_run = entry.run;
+                        }
+                    }
+                }
+            }
+        }
+        if !best_d2.is_finite() {
+            for cl in &curve.clusters {
+                let d = p - cl.centre;
+                let d2 = d.dot(d);
+                if d2 < best_d2 {
+                    best_d2 = d2;
+                    best_run = cl.run;
+                }
+            }
+        }
+        out.push(best_run);
+    }
+    Ok(out)
 }
 
 #[cfg(all(test, feature = "geometry"))]
@@ -256,13 +346,64 @@ mod tests {
         .outputs;
         let hier = with_rig.motion.expect("Request::motion = true populates MotionHierarchy");
         let curve = with_rig.curve.expect("drawn request includes curve");
+        let leaves = with_rig.leaves.expect("drawn request includes leaves");
         assert_eq!(hier.limbs.len(), curve.runs.len());
+        assert_eq!(
+            hier.foliage_limbs.len(),
+            leaves.instances.leaves.len(),
+            "every foliage instance maps to a MotionLimb"
+        );
+        assert!(
+            hier.foliage_limbs.iter().all(|&i| (i as usize) < hier.limbs.len()),
+            "every foliage limb index is in range"
+        );
         assert_eq!(hier.limbs[0].parent, u32::MAX, "trunk root has no parent limb");
         assert!(hier.limbs.iter().all(|l| l.compliance.is_finite() && l.frequency > 0.0));
-        assert!(
-            hier.limbs.iter().skip(1).all(|l| l.parent == u32::MAX || (l.parent as usize) < l.run as usize),
-            "every non-root limb links to an earlier parent run"
-        );
+        // Topological parent links must form a valid acyclic forest anchored to parent runs.
+        for limb in &hier.limbs {
+            let mut cur = limb.parent;
+            let mut hops = 0usize;
+            while cur != u32::MAX {
+                assert!((cur as usize) < hier.limbs.len(), "parent index in bounds");
+                cur = hier.limbs[cur as usize].parent;
+                hops += 1;
+                assert!(hops <= hier.limbs.len(), "motion hierarchy must be acyclic");
+            }
+            if limb.parent != u32::MAX {
+                let prun = &curve.runs[limb.parent as usize];
+                let pivot = crate::math::Vec3::new(
+                    f64::from(limb.pivot[0]),
+                    f64::from(limb.pivot[1]),
+                    f64::from(limb.pivot[2]),
+                );
+                let min_d = curve.run_points(prun)
+                    .iter()
+                    .map(|pt| pt.centre.distance(pivot))
+                    .fold(f64::INFINITY, f64::min);
+                assert!(
+                    min_d <= prun.largest_radius + 0.5,
+                    "child pivot {pivot:?} should anchor near its topological parent run (min_d={min_d:.3})"
+                );
+            }
+        }
+
+        // Request::motion alone (without curve or wood) must still populate MotionHierarchy
+        // while keeping outputs.curve as None.
+        let motion_only = pipeline::build(
+            &oak,
+            Request {
+                motion: true,
+                ..Request::default()
+            },
+        )
+        .unwrap()
+        .outputs;
+        assert!(motion_only.curve.is_none(), "unrequested curve stays None");
+        let solo = motion_only
+            .motion
+            .expect("Request { motion: true, ..Default::default() } must populate MotionHierarchy");
+        assert_eq!(solo.limbs.len(), hier.limbs.len());
+        assert!(solo.foliage_limbs.is_empty(), "no leaves requested -> empty foliage_limbs");
 
         // Stiffer wood (higher MOE) lowers compliance and raises natural frequency.
         let soft = MotionRig::compute(5.0, 0.0, crate::surface::Bounds {

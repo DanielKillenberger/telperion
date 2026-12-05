@@ -99,6 +99,7 @@ fn shell() -> TreeMesh {
             min: CENTRE - Vec3::new(reach, reach, reach),
             max: CENTRE + Vec3::new(reach, reach, reach),
         },
+        motion: Default::default(),
     }
 }
 

@@ -46,6 +46,7 @@ impl Scene {
             let half = (b.max - b.min) * 0.5;
             colour(half.x, half.y, half.z, 0.0)
         });
+        let [wind, motion_trunk, motion_branch, motion_gust] = self.wind_uniforms(view);
         let mut uniforms = Uniforms {
             view_projection: camera.view_projection(aspect),
             sky: linear(SKY_LIGHT),
@@ -246,28 +247,10 @@ impl Scene {
                 self.row.ground_dry_blue,
                 self.row.ground_variation,
             ),
-            wind: {
-                let rad = self.row.wind_direction.to_radians();
-                let strength = if view == View::Leaf {
-                    0.0
-                } else {
-                    self.row.wind_strength as f32
-                };
-                [rad.cos() as f32, rad.sin() as f32, strength, self.wind_time]
-            },
-            motion_trunk: [
-                self.motion.height,
-                self.motion.trunk_compliance,
-                self.motion.trunk_freq,
-                self.row.wind_gust as f32,
-            ],
-            motion_branch: [
-                self.motion.branch_compliance,
-                self.motion.branch_freq,
-                self.motion.flutter_amp,
-                self.motion.flex_radius,
-            ],
-            motion_gust: [self.motion.gust_wavelength, 0.0, 0.0, 0.0],
+            wind,
+            motion_trunk,
+            motion_branch,
+            motion_gust,
         };
         if self.mask {
             // The clay room unlit and black: nothing but the flowers shows.
@@ -286,6 +269,33 @@ impl Scene {
             gpu.queue
                 .write_buffer(&self.organ_uniforms, 0, bytemuck::bytes_of(&organ));
         }
+    }
+
+    /// The four wind/motion uniform rows shared identically by camera passes and
+    /// the sun's shadow pass. Strength is zeroed in `View::Leaf`.
+    pub fn wind_uniforms(&self, view: View) -> [[f32; 4]; 4] {
+        let rad = self.row.wind_direction.to_radians();
+        let strength = if view == View::Leaf {
+            0.0
+        } else {
+            self.row.wind_strength as f32
+        };
+        [
+            [rad.cos() as f32, rad.sin() as f32, strength, self.wind_time],
+            [
+                self.motion.height,
+                self.motion.trunk_compliance,
+                self.motion.trunk_freq,
+                self.row.wind_gust as f32,
+            ],
+            [
+                self.motion.branch_compliance,
+                self.motion.branch_freq,
+                self.motion.flutter_amp,
+                self.motion.flex_radius,
+            ],
+            [self.motion.gust_wavelength, 0.0, 0.0, 0.0],
+        ]
     }
 }
 

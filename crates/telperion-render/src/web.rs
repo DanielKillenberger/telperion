@@ -343,9 +343,12 @@ impl WebRenderer {
 
     /// Draws one frame, when the picture changed (or the last frame failed)
     /// and the last one's work is no longer on the device; otherwise nothing.
+    /// Returns `true` when the page should schedule another animation frame
+    /// (active wind or a pending/failed redraw still waiting on the GPU), and
+    /// `false` once calm and settled so `requestAnimationFrame` goes idle.
     /// A lost device is named, never drawn on: the page stops its frame loop
     /// on the error and rebuilds on a fresh device only when asked (fn-235).
-    pub fn frame(&self) -> std::result::Result<(), JsError> {
+    pub fn frame(&self) -> std::result::Result<bool, JsError> {
         let mut live = self.borrow()?;
         if let Some(lost) = live.renderer.gpu().lost() {
             return Err(js_error(lost));
@@ -362,9 +365,10 @@ impl WebRenderer {
         } else if live.wind_origin_ms.is_some() {
             live.wind_origin_ms = None;
             live.renderer.set_wind_time(0.0);
+            live.redraw.ask();
         }
         if !live.redraw.due(live.drawing.load(order), failed) {
-            return Ok(());
+            return Ok(wind_active || live.redraw.pending() || failed);
         }
         live.draw(None).map_err(js_error)?;
         let whole = live.renderer.drew_whole();
@@ -373,7 +377,7 @@ impl WebRenderer {
         drawing.store(true, order);
         let queue = &live.renderer.gpu().queue;
         queue.on_submitted_work_done(move || drawing.store(false, order));
-        Ok(())
+        Ok(wind_active || live.redraw.pending())
     }
 
     /// What the last frame cost, as JSON. `triangles` leaves out the wood,

@@ -34,17 +34,35 @@ pub(crate) struct Key {
     casters: Casters,
     stride: u32,
     figure: bool,
+    /// Active wind state (`None` when calm, so calm frames stay 100% cached).
+    wind: Option<[u32; 16]>,
 }
 
 impl Key {
     /// `figure` is whether the person stands in the sun's map. Where it
     /// stands is the tree's to say, and a new tree forgets the map.
-    pub(crate) fn new(light: Light, view: View, stride: u32, figure: bool) -> Self {
+    pub(crate) fn new(
+        light: Light,
+        view: View,
+        stride: u32,
+        figure: bool,
+        wind_uniforms: [[f32; 4]; 4],
+    ) -> Self {
+        let wind = (wind_uniforms[0][2] > 0.0).then(|| {
+            let mut bits = [0u32; 16];
+            for (r, row) in wind_uniforms.iter().enumerate() {
+                for (c, &v) in row.iter().enumerate() {
+                    bits[r * 4 + c] = v.to_bits();
+                }
+            }
+            bits
+        });
         Self {
             light,
             casters: Casters::of(view),
             stride,
             figure,
+            wind,
         }
     }
 }
@@ -100,29 +118,48 @@ mod tests {
 
     #[test]
     fn the_map_is_drawn_again_when_the_light_the_casters_the_stride_or_the_person_change() {
+        let calm = [[0.0; 4]; 4];
         let mut sun = Sun::default();
-        let whole = Key::new(light(30.0), View::Whole, 4, true);
+        let whole = Key::new(light(30.0), View::Whole, 4, true, calm);
         assert!(frame(&mut sun, whole));
         assert!(!frame(&mut sun, whole));
         assert!(sun.reused);
-        assert!(frame(&mut sun, Key::new(light(30.0), View::Bare, 4, true)));
-        assert!(frame(&mut sun, whole));
-        assert!(frame(&mut sun, Key::new(light(30.0), View::Whole, 9, true)));
         assert!(frame(
             &mut sun,
-            Key::new(light(200.0), View::Whole, 9, true)
+            Key::new(light(30.0), View::Bare, 4, true, calm)
+        ));
+        assert!(frame(&mut sun, whole));
+        assert!(frame(
+            &mut sun,
+            Key::new(light(30.0), View::Whole, 9, true, calm)
         ));
         assert!(frame(
             &mut sun,
-            Key::new(light(200.0), View::Whole, 9, false)
+            Key::new(light(200.0), View::Whole, 9, true, calm)
+        ));
+        assert!(frame(
+            &mut sun,
+            Key::new(light(200.0), View::Whole, 9, false, calm)
         ));
         assert!(!frame(
             &mut sun,
-            Key::new(light(200.0), View::Whole, 9, false)
+            Key::new(light(200.0), View::Whole, 9, false, calm)
         ));
         assert!(frame(
             &mut sun,
-            Key::new(light(200.0), View::Whole, 9, true)
+            Key::new(light(200.0), View::Whole, 9, true, calm)
+        ));
+        // Active wind invalidates the map whenever wind phase or strength changes.
+        let mut gust = calm;
+        gust[0] = [1.0, 0.0, 0.6, 1.0];
+        assert!(frame(
+            &mut sun,
+            Key::new(light(200.0), View::Whole, 9, true, gust)
+        ));
+        gust[0][3] = 1.5;
+        assert!(frame(
+            &mut sun,
+            Key::new(light(200.0), View::Whole, 9, true, gust)
         ));
         sun.forget();
         assert!(sun.plan(&whole));
@@ -131,7 +168,7 @@ mod tests {
     #[test]
     fn a_frame_without_its_wood_leaves_nothing_current() {
         let mut sun = Sun::default();
-        let key = Key::new(light(30.0), View::Whole, 4, true);
+        let key = Key::new(light(30.0), View::Whole, 4, true, [[0.0; 4]; 4]);
         let map = sun.plan(&key);
         sun.drew(key, map, false);
         assert!(sun.plan(&key));

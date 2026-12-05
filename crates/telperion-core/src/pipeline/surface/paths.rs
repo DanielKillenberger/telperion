@@ -4,6 +4,8 @@ pub(super) struct Run {
     pub start: usize,
     pub end: usize,
     pub trunk: bool,
+    /// Index of the topological parent `Run` in `Paths::runs`, or `usize::MAX` for a root run.
+    pub parent: usize,
 }
 pub(super) struct Paths {
     pub nodes: Vec<usize>,
@@ -63,18 +65,19 @@ pub(super) fn paths(tree: &Tree) -> Result<Paths> {
     }
     let mut seeds = reserved(n)?;
     if leaders[0] != usize::MAX {
-        seeds.push((0, leaders[0]));
+        seeds.push((0, leaders[0], usize::MAX));
     }
     let mut k = first[0];
     while k != usize::MAX {
         if k != leaders[0] {
-            seeds.push((0, k));
+            seeds.push((0, k, usize::MAX));
         }
         k = next[k];
     }
     let mut s = 0;
     while s < seeds.len() {
-        let (attach, mut at) = seeds[s];
+        let (attach, mut at, parent) = seeds[s];
+        let run_id = result.runs.len();
         let start = result.nodes.len();
         result.nodes.extend([attach, at]);
         loop {
@@ -82,7 +85,7 @@ pub(super) fn paths(tree: &Tree) -> Result<Paths> {
             let mut k = first[at];
             while k != usize::MAX {
                 if k != leader {
-                    seeds.push((at, k));
+                    seeds.push((at, k, run_id));
                 }
                 k = next[k];
             }
@@ -103,6 +106,7 @@ pub(super) fn paths(tree: &Tree) -> Result<Paths> {
             // wood and not the ground, so it is swept from the socket of the
             // trunk below the fork like any run that forks off, unburied.
             trunk: attach == 0,
+            parent,
         });
         s += 1;
     }

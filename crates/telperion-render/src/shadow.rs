@@ -113,7 +113,7 @@ impl Shadow {
             gpu,
             &wgpu::BufferDescriptor {
                 label: Some("light"),
-                size: size_of::<[f32; 32]>() as u64,
+                size: size_of::<[f32; 48]>() as u64,
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             },
@@ -179,15 +179,20 @@ impl Shadow {
         stride: u32,
         shape: [f32; 4],
         reference: telperion_core::foliage::Reference,
+        wind: [[f32; 4]; 4],
     ) {
-        let mut uniform = [0.0f32; 32];
+        let mut uniform = [0.0f32; 48];
         uniform[..16].copy_from_slice(&light.view_projection);
         uniform[16] = stride as f32;
         uniform[17] = (stride as f32).sqrt();
         uniform[20..24].copy_from_slice(&shape);
         let vector = |v: telperion_core::math::Vec3| [v.x as f32, v.y as f32, v.z as f32, 0.0];
         uniform[24..28].copy_from_slice(&vector(reference.min));
-        uniform[28..].copy_from_slice(&vector(reference.extent));
+        uniform[28..32].copy_from_slice(&vector(reference.extent));
+        uniform[32..36].copy_from_slice(&wind[0]);
+        uniform[36..40].copy_from_slice(&wind[1]);
+        uniform[40..44].copy_from_slice(&wind[2]);
+        uniform[44..48].copy_from_slice(&wind[3]);
         gpu.queue
             .write_buffer(&self.light, 0, bytemuck::cast_slice(&uniform));
     }

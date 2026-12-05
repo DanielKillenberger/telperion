@@ -99,11 +99,10 @@ fn vertex(
         world = vec4<f32>(centre + (world.xyz - centre) / kept, 1.0);
     }
     if (u.wind.z > 0.0) {
-        // Apply identical Level 1 + Level 2 wind displacement at the twig seat
-        // so foliage and flowers stay locked to swaying twigs, plus petiole-anchored tip flutter.
+        // Apply identical Level 1 + Level 2 spatial wind displacement at the twig seat
+        // so foliage and flowers stay locked to swaying wood, plus petiole-anchored tip flutter.
         let seat = select(placement[3].xyz, centre, organ);
-        let flex = smoothstep(0.0, 0.22 * max(u.motion_trunk.x, 0.5), seat.y);
-        let sway = wind_offset(seat, flex);
+        let sway = wind_offset(seat, u.wind, u.motion_trunk, u.motion_branch, u.motion_gust);
         var flutter = vec3<f32>(0.0);
         if (!organ) {
             let tip_w = clamp(length(position) * 5.0, 0.0, 1.0);

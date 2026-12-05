@@ -79,16 +79,37 @@ export async function createStage(
   canvas: HTMLCanvasElement,
   options: StageOptions,
 ): Promise<Stage> {
-  const renderer: Renderer = await createRenderer(canvas);
-
   let orbit: Orbit | null = null;
   let waitingToFrame = true;
   let measuring = false;
   let disposed = false;
+  let handle: number | null = null;
+  let renderer!: Renderer;
+
+  /* Event-driven frame scheduling (fn-388): draw on demand when anything
+     changes, and only keep requestAnimationFrame running while the renderer
+     reports another frame is due (active wind or a pending redraw). An idle
+     calm canvas schedules zero animation callbacks. */
+  const tick = (): void => {
+    handle = null;
+    if (disposed || measuring) return;
+    try {
+      if (renderer.frame()) schedule();
+    } catch (error) {
+      options.onError(String(error));
+    }
+  };
+  const schedule = (): void => {
+    if (disposed || measuring || handle !== null) return;
+    handle = requestAnimationFrame(tick);
+  };
+
+  renderer = await createRenderer(canvas, schedule);
 
   const look = (next: Orbit): void => {
     orbit = next;
     renderer.setCamera({ position: eyeOf(next), target: next.target });
+    schedule();
   };
 
   const frame = (): void => {
@@ -98,20 +119,7 @@ export async function createStage(
     look(orbitOf(pose.position, pose.target));
   };
 
-  /* Drawing is the loop's, always: the panel never calls `frame` on the
-     renderer itself, so a dial move and a camera move cost the same one
-     frame each. `frame` draws only when the picture changed, so an idle
-     canvas costs the device nothing (fn-246). */
-  let handle = requestAnimationFrame(function tick(): void {
-    handle = requestAnimationFrame(tick);
-    if (measuring) return;
-    try {
-      renderer.frame();
-    } catch (error) {
-      cancelAnimationFrame(handle);
-      options.onError(String(error));
-    }
-  });
+  schedule();
 
   let dragging: number | null = null;
   let last: [number, number] = [0, 0];
@@ -146,16 +154,37 @@ export async function createStage(
   canvas.addEventListener("wheel", onWheel, { passive: false });
 
   return {
-    setTree: (family) => renderer.setTree(family),
-    beginGrowth: (family) => renderer.beginGrowth(family),
+    setTree: (family) => {
+      const submitted = renderer.setTree(family);
+      schedule();
+      return submitted;
+    },
+    beginGrowth: (family) => {
+      const growth = renderer.beginGrowth(family);
+      return {
+        committed: () => growth.committed(),
+        horizon: () => growth.horizon(),
+        growTo: (age) => growth.growTo(age),
+        draw: (at) => {
+          const submitted = growth.draw(at);
+          schedule();
+          return submitted;
+        },
+        dispose: () => growth.dispose(),
+      };
+    },
     scene: () => renderer.scene(),
-    setScene: (row) => { renderer.setScene(row); },
+    setScene: (row) => {
+      renderer.setScene(row);
+      schedule();
+    },
     setView: (view) => {
       renderer.setView(view);
       // A view is a different subject - one leaf at generated scale is
       // centimetres where the tree was metres - so it is framed rather
       // than looked at from where the whole tree was.
       frame();
+      schedule();
     },
     frame,
     frameIfWaiting: () => {
@@ -168,16 +197,24 @@ export async function createStage(
     stats: () => renderer.stats(),
     timing: async () => {
       measuring = true;
+      if (handle !== null) {
+        cancelAnimationFrame(handle);
+        handle = null;
+      }
       try {
         return await renderer.timing();
       } finally {
         measuring = false;
+        schedule();
       }
     },
     dispose: () => {
       if (disposed) return;
       disposed = true;
-      cancelAnimationFrame(handle);
+      if (handle !== null) {
+        cancelAnimationFrame(handle);
+        handle = null;
+      }
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);

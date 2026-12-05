@@ -28,9 +28,10 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
     let rings = OnceLock::new();
     let sweep = || self::rings(tree, surface, request, seats);
     let shared = || rings.get_or_init(sweep).as_ref().map_err(Clone::clone);
-    // A curve asked for without the wood is traced on its own, beside the
-    // leaves as the wood would be (fn-351): the renderer's tree.
-    let alone = request.curve && !request.wood;
+    // A curve asked for without the wood (or needed for an opt-in motion rig)
+    // is traced on its own, beside the leaves as the wood would be (fn-351).
+    let needs_curve = request.curve || request.motion;
+    let alone = needs_curve && !request.wood;
     let (wood, planned) = both(
         request.schedule == Schedule::Concurrent && (request.wood || alone) && places,
         || {
@@ -97,7 +98,7 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
     };
     #[cfg(test)]
     super::tests::count(|t| {
-        let traces = request.curve && drawn_from.is_none();
+        let traces = needs_curve && drawn_from.is_none();
         let own = seats && !request.wood && leaves.is_some();
         t.sweeps += u32::from(rings.is_some()) + u32::from(own) + u32::from(traces);
         t.elements += u32::from(prepared.element.is_some());
@@ -107,13 +108,13 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
         .map(|((faces, _), rings)| rings.into_mesh(faces));
     tag::at(tag::ORGAN);
     let organ = organ(tree, inputs, request, prepared.reference, florets.flatten())?;
-    let curve = drawn_from.or(alone);
-    let base_radius = curve
+    let traced_curve = drawn_from.or(alone);
+    let base_radius = traced_curve
         .as_ref()
         .and_then(|c| c.runs.first().map(|r| r.largest_radius))
         .or_else(|| tree.nodes.first().map(|n| n.radius))
         .unwrap_or(0.05);
-    let tree_bounds = curve
+    let tree_bounds = traced_curve
         .as_ref()
         .and_then(|c| c.bounds())
         .or_else(|| wood.as_ref().and_then(|w| w.bounds))
@@ -131,10 +132,15 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
         tree_bounds,
         base_radius,
     );
+    let leaf_instances = leaves
+        .as_ref()
+        .filter(|_| request.leaves)
+        .map(|(l, _)| &l.instances);
     let motion = if request.motion {
-        match curve.as_ref() {
+        match traced_curve.as_ref() {
             Some(c) => Some(crate::motion::hierarchy_from_curve(
                 c,
+                leaf_instances,
                 motion_rig,
                 inputs.moe_gpa,
             )?),
@@ -143,6 +149,7 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
     } else {
         None
     };
+    let curve = if request.curve { traced_curve } else { None };
     Ok(Outputs {
         element: prepared.element,
         plan: prepared.leaf_plan,
@@ -210,7 +217,7 @@ pub(super) fn rings(
     let start = (request.clock)();
     tag::at(tag::RINGS);
     let (height, params) = (input.height, &input.params);
-    let (rings, curve) = if request.wood && request.curve {
+    let (rings, curve) = if request.wood && (request.curve || request.motion) {
         let traced = surface::traced(tree, height, params)?;
         let rings = surface::drawn_from(&traced, tree, height, params, seats)?;
         (rings, Some(traced.curve))

@@ -36,6 +36,7 @@ fn wood(runs: u32, points: u32) -> Curve {
             first: r * points,
             count: points,
             trunk: r == 0,
+            parent: u32::MAX,
             section: None,
             largest_radius: 0.1,
         });
@@ -67,6 +68,7 @@ fn small() -> TreeMesh {
             min: Vec3::ZERO,
             max: Vec3::Y,
         },
+        motion: Default::default(),
     }
 }
 

@@ -17,6 +17,11 @@ impl Default for Redraw {
 }
 
 impl Redraw {
+    /// Whether a redraw is still pending.
+    pub(crate) fn pending(&self) -> bool {
+        self.pending
+    }
+
     /// Something in the picture changed.
     pub(crate) fn ask(&mut self) {
         self.pending = true;
@@ -52,10 +57,12 @@ mod tests {
     #[test]
     fn an_idle_canvas_draws_once_and_then_nothing() {
         let mut redraw = Redraw::default();
+        assert!(redraw.pending(), "a new canvas starts pending");
         assert!(
             attempt(&mut redraw, false, true),
             "the first frame was not drawn"
         );
+        assert!(!redraw.pending(), "a whole submit clears pending");
         for _ in 0..3 {
             assert!(
                 !attempt(&mut redraw, false, true),

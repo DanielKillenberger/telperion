@@ -36,13 +36,22 @@ fn wind_is_dormant_at_zero_and_sways_wood_and_foliage_when_enabled() {
     renderer.set_family(&family);
     let camera = hero_pose(tree.bounds, SIZE.0 as f64 / SIZE.1 as f64, GROUND_REACH);
 
-    // 1. Default wind_strength == 0.0 is strictly dormant regardless of wind_time.
+    // Settle the wood curve's initial dynamic vertex budget (fn-258) before asserting caching.
+    for _ in 0..2 {
+        render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+    }
+
+    // 1. Default wind_strength == 0.0 is strictly dormant regardless of wind_time
+    //    and preserves sun shadow caching.
     let calm0 = render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+    let calm_shadow = renderer.shadow_depths().expect("calm shadow map");
     renderer.set_wind_time(3.5);
     let calm1 = render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
     assert_eq!(calm0.rgba, calm1.rgba, "wind at strength=0 must be strictly dormant");
+    assert!(renderer.shadow_cached(), "calm frames must still reuse the cached shadow map");
 
-    // 2. Enabling wind visibly moves the tree across time in both Whole and Bare views.
+    // 2. Enabling wind visibly moves the tree AND its cast shadow map across time
+    //    in both Whole and Bare views.
     renderer.set_scene(SceneRow {
         wind_strength: 0.85,
         wind_direction: 30.0,
@@ -51,12 +60,30 @@ fn wind_is_dormant_at_zero_and_sways_wood_and_foliage_when_enabled() {
     });
     renderer.set_wind_time(0.4);
     let sway_a = render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+    assert!(!renderer.shadow_cached(), "active wind must redraw the shadow map");
+    let shadow_a = renderer.shadow_depths().expect("wind shadow map A");
     renderer.set_wind_time(1.9);
     let sway_b = render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+    assert!(!renderer.shadow_cached(), "advancing wind phase must redraw the shadow map");
+    let shadow_b = renderer.shadow_depths().expect("wind shadow map B");
     let d_whole = mean_diff(&sway_a, &sway_b);
     assert!(
         d_whole > 0.25,
         "whole tree must visibly sway across wind time (mean diff {d_whole:.4}/255)"
+    );
+    let moved_texels = shadow_a
+        .iter()
+        .zip(&shadow_b)
+        .filter(|(a, b)| (*a - *b).abs() > 1e-4)
+        .count();
+    let moved_from_calm = calm_shadow
+        .iter()
+        .zip(&shadow_b)
+        .filter(|(a, b)| (*a - *b).abs() > 1e-4)
+        .count();
+    assert!(
+        moved_texels > 200 && moved_from_calm > 200,
+        "shadow map must move with swaying wood/foliage (moved_texels={moved_texels}, from_calm={moved_from_calm})"
     );
 
     renderer.set_view(View::Bare);

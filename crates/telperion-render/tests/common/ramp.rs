@@ -36,6 +36,7 @@ pub fn ramp() -> TreeMesh {
         first: 0,
         count: rings,
         trunk: false,
+        parent: u32::MAX,
         section: None,
         largest_radius: THICK,
     };
@@ -51,6 +52,7 @@ pub fn ramp() -> TreeMesh {
             min: Vec3::new(-LENGTH / 2.0, AXIS - THICK, -THICK),
             max: Vec3::new(LENGTH / 2.0, AXIS + THICK, THICK),
         },
+        motion: Default::default(),
     }
 }
 

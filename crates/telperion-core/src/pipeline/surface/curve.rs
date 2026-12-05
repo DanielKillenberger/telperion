@@ -42,6 +42,8 @@ pub struct CurveRun {
     pub count: u32,
     /// A trunk run stands on the root rather than sunk into a socket.
     pub trunk: bool,
+    /// Topological parent run index in `Curve::runs`, or `u32::MAX` for a root run.
+    pub parent: u32,
     /// The cell this run is drawn as, an index into `Curve::sections`.
     pub section: Option<u32>,
     pub largest_radius: f64,
@@ -150,6 +152,10 @@ pub(crate) fn traced(tree: &Tree, height: f64, params: &SurfaceParams) -> Result
     out.points = reserved(paths.nodes.len() + paths.runs.len())?;
     out.runs = reserved(ordered.len())?;
     let mut order = reserved(ordered.len())?;
+    let mut path_to_run = filled(paths.runs.len(), u32::MAX)?;
+    for (run_idx, &(path_id, _)) in ordered.iter().enumerate() {
+        path_to_run[path_id] = run_idx as u32;
+    }
     for (path_id, largest_radius) in ordered {
         order.push(path_id);
         let section = at.section(path_id).map(|shape| {
@@ -168,10 +174,17 @@ pub(crate) fn traced(tree: &Tree, height: f64, params: &SurfaceParams) -> Result
                 binormal,
             });
         }
+        let parent_path = paths.runs[path_id].parent;
+        let parent = if parent_path == usize::MAX {
+            u32::MAX
+        } else {
+            path_to_run[parent_path]
+        };
         let run = CurveRun {
             first,
             count: samples.len() as u32,
             trunk: paths.runs[path_id].trunk,
+            parent,
             section,
             largest_radius,
         };

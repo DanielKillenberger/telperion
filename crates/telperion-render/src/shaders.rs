@@ -5,6 +5,7 @@
 use crate::device::Gpu;
 
 const PRELUDE: &str = include_str!("shaders/common.wgsl");
+const WIND: &str = include_str!("shaders/wind.wgsl");
 const TRANSMISSION: &str = include_str!("shaders/transmission.wgsl");
 const CANOPY: &str = include_str!("shaders/canopy.wgsl");
 const LEAF: &str = include_str!("shaders/leaf.wgsl");
@@ -26,7 +27,7 @@ pub(crate) fn module(gpu: &Gpu, label: &str, source: String) -> wgpu::ShaderModu
 }
 
 fn lit(stages: &str) -> String {
-    format!("{PRELUDE}\n{TRANSMISSION}\n{CANOPY}\n{stages}")
+    format!("{PRELUDE}\n{WIND}\n{TRANSMISSION}\n{CANOPY}\n{stages}")
 }
 
 pub(crate) fn scene() -> String {
@@ -68,7 +69,7 @@ pub(crate) fn wood(smooth: bool) -> String {
 }
 
 pub(crate) fn shadow() -> String {
-    format!("{LEAF}\n{}", include_str!("shaders/shadow.wgsl"))
+    format!("{LEAF}\n{WIND}\n{}", include_str!("shaders/shadow.wgsl"))
 }
 
 pub(crate) fn select() -> String {

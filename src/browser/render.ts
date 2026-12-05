@@ -149,7 +149,9 @@ export interface Renderer {
    *  reports where that left it. Null before a tree has been submitted. */
   hero(): Pose | null;
   setCamera(pose: Pose): void;
-  frame(): void;
+  /** Draws when needed and returns true if another animation frame should be
+   *  scheduled (active wind or a pending redraw), or false once settled. */
+  frame(): boolean;
   stats(): FrameStats;
   timing(): Promise<TimingReport>;
   /** The same session while the camera makes one full turn about the pose
@@ -164,7 +166,10 @@ export interface Renderer {
  *  Rejects with the renderer's own words when there is no WebGPU, only a
  *  software adapter, the device is refused, the browser refuses a program,
  *  or the device is lost while they compile. */
-export async function createRenderer(canvas: HTMLCanvasElement): Promise<Renderer> {
+export async function createRenderer(
+  canvas: HTMLCanvasElement,
+  onResize?: () => void,
+): Promise<Renderer> {
   await loadModule();
 
   /* Writing a canvas's size clears its picture even at the same value, and
@@ -187,6 +192,7 @@ export async function createRenderer(canvas: HTMLCanvasElement): Promise<Rendere
     if (disposed) return;
     resize();
     renderer.resize(canvas.width, canvas.height);
+    onResize?.();
   });
   observer.observe(canvas);
 
@@ -208,7 +214,7 @@ export async function createRenderer(canvas: HTMLCanvasElement): Promise<Rendere
     hero: () => JSON.parse(renderer.heroCamera()) as Pose | null,
     setCamera: ({ position, target }) =>
       renderer.setCamera(position[0], position[1], position[2], target[0], target[1], target[2]),
-    frame: () => renderer.frame(),
+    frame: () => Boolean(renderer.frame()),
     stats: () => JSON.parse(renderer.stats()) as FrameStats,
     timing: async () => JSON.parse((await renderer.timing()) as string) as TimingReport,
     orbit: async () => JSON.parse((await renderer.orbit()) as string) as TimingReport,

@@ -579,12 +579,14 @@ impl Renderer {
         self.scene
             .set_frame(&self.gpu, camera, viewport, &light, self.view);
         let stride = self.scene.row().caster_stride as u32;
+        let wind = self.scene.wind_uniforms(self.view);
         self.shadow.set_light(
             &self.gpu,
             &light,
             stride,
             self.foliage.caster_shape,
             self.scene.leaf_reference(),
+            wind,
         );
         let (vegetation_writes, selection_writes, shadow_writes, surfacing_writes) = match timed {
             Some(timed) => (
@@ -601,7 +603,7 @@ impl Renderer {
         // The sun's side is drawn again only when what it sees changed
         // (fn-246), its wood surfaced into the buffers the camera's is
         // written over after the map is drawn (fn-258).
-        let key = sun::Key::new(light, self.view, stride, figure);
+        let key = sun::Key::new(light, self.view, stride, figure, wind);
         let fitted = self.wood.fit(&self.gpu, camera, viewport, &light);
         if fitted == Some(true) {
             // The sun's view was made again empty: its map is drawn again.

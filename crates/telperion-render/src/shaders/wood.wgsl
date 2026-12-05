@@ -25,9 +25,7 @@ fn vertex(
     var out: Varying;
     var pos = position;
     if (u.wind.z > 0.0) {
-        let flex = (1.0 - smoothstep(0.0, max(u.motion_branch.w, 0.005), radius))
-            * smoothstep(0.0, 0.22 * max(u.motion_trunk.x, 0.5), position.y);
-        pos = position + wind_offset(position, flex);
+        pos = position + wind_offset(position, u.wind, u.motion_trunk, u.motion_branch, u.motion_gust);
     }
     out.clip = u.view_projection * vec4<f32>(pos, 1.0);
     out.normal = normal;

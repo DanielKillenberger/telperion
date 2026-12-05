@@ -32,6 +32,7 @@ fn twig() -> (Curve, impl Fn(Vec3) -> Option<f64>) {
         first: 0,
         count: count as u32,
         trunk: false,
+        parent: u32::MAX,
         section: None,
         largest_radius: 0.002,
     };

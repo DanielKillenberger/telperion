@@ -8,18 +8,38 @@ struct Light {
     centre: vec4<f32>, // surface centre, first connector vertex
     box_min: vec4<f32>,    // the box the core quantised leaf positions against
     box_extent: vec4<f32>,
+    wind: vec4<f32>,
+    motion_trunk: vec4<f32>,
+    motion_branch: vec4<f32>,
+    motion_gust: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> light: Light;
 
+/// Stationary scale figure caster: never sways in wind.
+@vertex
+fn figure(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> {
+    return light.matrix * vec4<f32>(position, 1.0);
+}
+
 @vertex
 fn wood(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> {
-    return light.matrix * vec4<f32>(position, 1.0);
+    var pos = position;
+    if (light.wind.z > 0.0) {
+        pos = position + wind_offset(
+            position,
+            light.wind,
+            light.motion_trunk,
+            light.motion_branch,
+            light.motion_gust,
+        );
+    }
+    return light.matrix * vec4<f32>(pos, 1.0);
 }
 
 /// The crown's placements, as the core packed them. The sun's view is not the
 /// camera's: instance i reads placement i * stride, regardless of selection.
 /// The surface scales about its centre; trailing connector vertices stay put.
-/// Reordering placements changes this subset, and future motion must match it.
+/// Wind moves each caster by the exact same `wind_offset` rule as the visible surface.
 @group(1) @binding(0) var<storage, read> placements: array<u32>;
 
 @vertex
@@ -36,5 +56,16 @@ fn foliage(
         light.box_min.xyz,
         light.box_extent.xyz,
     );
-    return light.matrix * placement * vec4<f32>(local, 1.0);
+    var world = placement * vec4<f32>(local, 1.0);
+    if (light.wind.z > 0.0) {
+        let sway = wind_offset(
+            placement[3].xyz,
+            light.wind,
+            light.motion_trunk,
+            light.motion_branch,
+            light.motion_gust,
+        );
+        world = vec4<f32>(world.xyz + sway, 1.0);
+    }
+    return light.matrix * world;
 }

@@ -309,13 +309,13 @@ impl Scene {
             Depth::Behind,
             "sky",
         );
-        // The person casts as the wood does: its positions stand where they
-        // were placed, so the wood's entry point draws them into the map.
+        // The person casts from its own stationary entry point so wind moves
+        // the tree and its shadow without swaying the scale figure.
         let caster = crate::depth_pipeline(
             gpu,
             &[Some(sun.light_layout())],
             sun.module(),
-            "wood",
+            "figure",
             &[Some(wgpu::VertexBufferLayout {
                 array_stride: size_of::<Vertex>() as u64,
                 step_mode: wgpu::VertexStepMode::Vertex,

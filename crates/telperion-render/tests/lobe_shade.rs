@@ -68,6 +68,7 @@ fn lobes() -> TreeMesh {
             min: Vec3::new(-1.2, 0.8, -1.2),
             max: Vec3::new(1.2, 3.7, 1.2),
         },
+        motion: Default::default(),
     }
 }
 
