@@ -1,0 +1,365 @@
+//! Pass 1 light deposit collection and Pass 2a/2b summer assimilation, turnover,
+//! bud decay, apex retirement, cohort aging, and bare-limb shedding.
+
+use super::arena::{mark_main_stem, Arena, Cohort, FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
+use super::light::LightField;
+use super::mechanics::AnnualSnapshot;
+use super::rng::V3;
+use super::traits::{round_half_up_u32, ModelConstants, Traits};
+use crate::math::Transcendental;
+
+/// Pass 1 light deposit collection (carried cauline midpoints + continuous apical rosette ring).
+pub fn collect_light_deposits(
+    arena: &Arena,
+    traits: &Traits,
+    mc: &ModelConstants,
+    deposits: &mut Vec<(V3, f64)>,
+) -> f64 {
+    deposits.clear();
+    let is_main = if traits.rosette_leaf_cap > 0.0 {
+        mark_main_stem(&arena.segs)
+    } else {
+        Vec::new()
+    };
+    let mut h_tree = 0.0f64;
+    for (i, s) in arena.segs.iter().enumerate() {
+        if !s.alive() {
+            continue;
+        }
+        h_tree = h_tree.max(f64::from(s.tip[2]).max(0.0));
+        let a = arena.seg_leaf_area(i);
+        if a <= 0.0 {
+            continue;
+        }
+        let diam_m = 2.0 * (s.section / std::f64::consts::PI).sqrt();
+        let is_stem_apex = s.terminal_alive() && !is_main.is_empty() && is_main[i];
+        let mut ros_share = traits.rosette_share(s.length, diam_m, is_stem_apex, mc);
+        if traits.rosette_leaf_cap > 0.0 && ros_share <= 0.0 {
+            let caul_cap_a = traits.cauline_frac.clamp(0.0, 1.0)
+                * mc.spray_pack
+                * (s.length / traits.fine_shoot_len_m)
+                * (-diam_m / mc.d_bark_m).exp_fixed()
+                * traits.fine_shoot_leaf_m2;
+            let a_ex = (a - caul_cap_a).clamp(0.0, traits.rosette_leaf_cap);
+            if a_ex > 0.0 {
+                ros_share = (a_ex / a).clamp(0.0, 1.0);
+            }
+        }
+        if ros_share <= 0.0 {
+            deposits.push((s.midpoint_v3(), a));
+        } else {
+            let a_caul = a * (1.0 - ros_share);
+            if a_caul > 0.0 {
+                deposits.push((s.midpoint_v3(), a_caul));
+            }
+            let a_ros = a * ros_share;
+            let r_ros = (a_ros / (std::f64::consts::PI * 3.0)).sqrt().min(3.6);
+            let tip = s.tip_v3();
+            const N_ROS: usize = 24;
+            let da = a_ros / (N_ROS as f64);
+            for k in 0..N_ROS {
+                let f = (k as f64 + 0.5) / (N_ROS as f64);
+                let r = r_ros * (0.45 + 0.55 * f.sqrt());
+                let phi = (k as f64) * traits.phyllotaxis_rad;
+                let dz = r_ros * (0.55 * (1.0 - f) - 0.15 * f);
+                deposits.push((
+                    [
+                        tip[0] + r * phi.cos_fixed(),
+                        tip[1] + r * phi.sin_fixed(),
+                        tip[2] + dz,
+                    ],
+                    da,
+                ));
+            }
+        }
+    }
+    h_tree
+}
+
+pub struct SummerAssimilate {
+    pub is_main: Vec<bool>,
+    pub a_above_summer: Vec<f64>,
+    pub path_sap_mid: Vec<f64>,
+    pub path_sap_tip: Vec<f64>,
+    pub p_mid: Vec<f64>,
+    pub c_be_mid: Vec<f64>,
+    pub c_gross: f64,
+    pub r_maint_due: f64,
+}
+
+/// Pass 2a: summer subtree leaf area, peak update before litterfall, top-down sapwood burden,
+/// gross carbon assimilation, and wood + leaf + fine-root maintenance due.
+pub fn run_pass2a_summer(
+    arena: &mut Arena,
+    light: &LightField,
+    h_tree: f64,
+    r_ls: f64,
+    n_sap: f64,
+    traits: &Traits,
+    mc: &ModelConstants,
+) -> SummerAssimilate {
+    let n = arena.segs.len();
+    let inv_pipe = 1.0 / (r_ls * 1e4);
+    let rho_c = traits.rho_c();
+    let is_main = mark_main_stem(&arena.segs);
+
+    let mut a_above_summer = vec![0.0f64; n];
+    for i in (0..n).rev() {
+        if !arena.segs[i].alive() {
+            continue;
+        }
+        a_above_summer[i] += arena.seg_leaf_area(i);
+        let p = arena.segs[i].parent;
+        if p != u32::MAX {
+            a_above_summer[p as usize] += a_above_summer[i];
+        }
+    }
+
+    let mut path_sap_tip = vec![0.0f64; n];
+    let mut path_sap_mid = vec![0.0f64; n];
+    let mut p_mid = vec![0.0f64; n];
+    let mut c_be_mid = vec![0.0f64; n];
+    let mut c_gross = 0.0f64;
+    let mut r_maint_due = 0.0f64;
+
+    for i in 0..n {
+        if !arena.segs[i].alive() {
+            continue;
+        }
+        if a_above_summer[i] > arena.segs[i].peak_distal_leaf {
+            arena.segs[i].peak_distal_leaf = a_above_summer[i];
+        }
+        let s = &arena.segs[i];
+        let s_eff = if s.peak_distal_leaf <= 0.0 {
+            inv_pipe
+        } else {
+            inv_pipe.max(s.sapwood / s.peak_distal_leaf)
+        };
+        let base_ps = if s.parent == u32::MAX {
+            0.0
+        } else {
+            path_sap_tip[s.parent as usize]
+        };
+        path_sap_mid[i] = base_ps + 0.5 * s_eff * s.length;
+        path_sap_tip[i] = base_ps + s_eff * s.length;
+
+        let mid = s.midpoint_v3();
+        let mid_path = (s.path_len - 0.5 * s.length).max(0.0);
+        let l_mid = light.sample(mid);
+        let p_mid_i = traits.gross_per_m2(l_mid, mid[2], mid_path, mc);
+        let c_be_i = traits.break_even_c(path_sap_mid[i], r_ls, n_sap)
+            * traits.clear_be_mult(mid[2], h_tree, is_main[i]);
+        c_be_mid[i] = c_be_i;
+
+        let a_i = arena.seg_leaf_area(i);
+        let fv_i = arena.seg_fine_vol(i);
+        p_mid[i] = p_mid_i;
+        c_gross += a_i * p_mid_i;
+        r_maint_due += (s.sapwood * s.length + fv_i) * rho_c * traits.sapwood_resp
+            + a_i * traits.leaf_maint_m2();
+    }
+
+    SummerAssimilate {
+        is_main,
+        a_above_summer,
+        path_sap_mid,
+        path_sap_tip,
+        p_mid,
+        c_be_mid,
+        c_gross,
+        r_maint_due,
+    }
+}
+
+pub struct Pass2bState {
+    pub snapshot: AnnualSnapshot,
+    pub n_cap_by_seg: Vec<u32>,
+    pub per_seg_cohorts: Vec<Vec<Cohort>>,
+    pub surv_leaf: Vec<f64>,
+    pub surv_fvol: Vec<f64>,
+    pub n_rep: Vec<u32>,
+    pub rep_leaf: Vec<f64>,
+    pub rep_fvol: Vec<f64>,
+    pub total_rep_shoots: u64,
+    pub l_litter: f64,
+    pub detached_count: usize,
+    pub live_count: usize,
+}
+
+/// Pass 2b/2c: freeze snapshot, decay buds, retire shaded/aged apexes, age cohorts,
+/// shed bare non-main-stem subtrees, and compute baseline replacement demand.
+#[allow(clippy::too_many_arguments)]
+pub fn run_pass2b_turnover(
+    arena: &mut Arena,
+    summer: &SummerAssimilate,
+    light: &LightField,
+    h_tree: f64,
+    r_ls: f64,
+    n_sap: f64,
+    year: u32,
+    traits: &Traits,
+    mc: &ModelConstants,
+) -> Pass2bState {
+    let n = arena.segs.len();
+    let rho_c = traits.rho_c();
+    let a_f = traits.fine_shoot_leaf_m2;
+    let v_f = traits.fine_shoot_wood_vol(r_ls);
+
+    let snapshot = AnnualSnapshot::from_segments(&arena.segs, n_sap);
+    let mut n_cap_by_seg = vec![0u32; n];
+    let mut per_seg_cohorts: Vec<Vec<Cohort>> = vec![Vec::new(); n];
+    let mut shed_area_by_seg = vec![0.0f64; n];
+    let mut l_litter = 0.0f64;
+
+    for i in 0..n {
+        if !arena.segs[i].alive() {
+            continue;
+        }
+        let diam_m = 2.0 * (snapshot.t_prev[i] / std::f64::consts::PI).sqrt();
+        let is_stem_apex = arena.segs[i].terminal_alive() && summer.is_main[i];
+        n_cap_by_seg[i] = traits.bearer_n_cap_with_rosette(
+            arena.segs[i].key,
+            arena.segs[i].length,
+            diam_m,
+            is_stem_apex,
+            mc,
+        );
+        arena.segs[i].dormant_buds *= (1.0 - traits.bud_decay_rate).max(0.0);
+
+        if arena.segs[i].terminal_alive() {
+            let tip = arena.segs[i].tip_v3();
+            let l_tip = light.sample(tip);
+            let g_tip = traits.hydraulic_g(tip[2], arena.segs[i].path_len, mc);
+            let p_tip = traits.gross_per_m2(l_tip, tip[2], arena.segs[i].path_len, mc);
+            let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap)
+                * traits.clear_be_mult(tip[2], h_tree, summer.is_main[i]);
+            let l_cap = traits.shoot_max_m * traits.vigor(arena.segs[i].pa, mc) * g_tip;
+            if p_tip <= c_be_tip || l_cap < mc.min_flush_m {
+                arena.segs[i].flags &= !FLAG_TERMINAL_ALIVE;
+            }
+        }
+
+        let mut kept = Vec::new();
+        let mut shed_a = 0.0f64;
+        for &c in arena.seg_cohorts(i) {
+            let age_c = f64::from(year.saturating_sub(u32::from(c.birth_year)));
+            let old_surv = (c.leaf_area / c.orig_leaf_area.max(1e-12)).clamp(0.0, 1.0);
+            let surv = (traits.leaf_years - age_c).clamp(0.0, 1.0);
+            let new_a = c.orig_leaf_area * surv;
+            let da = (c.leaf_area - new_a).max(0.0);
+            let new_wv = if surv <= 0.0 || old_surv <= 0.0 {
+                0.0
+            } else if (surv - old_surv).abs() <= 1e-12 {
+                c.wood_vol
+            } else {
+                c.wood_vol * (surv / old_surv)
+            };
+            let dwv = (c.wood_vol - new_wv).max(0.0);
+            shed_a += da;
+            l_litter += da * traits.lma_c * (1.0 + traits.fine_root_ratio)
+                + dwv * rho_c * (1.0 + traits.coarse_root_ratio);
+            if surv > 0.0 {
+                let eff_shoots = if (surv - 1.0).abs() <= 1e-12 {
+                    c.shoot_count
+                } else {
+                    round_half_up_u32(new_a / a_f)
+                };
+                kept.push(Cohort {
+                    shoot_count: eff_shoots,
+                    leaf_area: new_a,
+                    wood_vol: new_wv,
+                    ..c
+                });
+            }
+        }
+        per_seg_cohorts[i] = kept;
+        shed_area_by_seg[i] = shed_a;
+    }
+
+    let is_main = mark_main_stem(&arena.segs);
+    let mut has_live_apex = vec![false; n];
+    for i in (0..n).rev() {
+        if !arena.segs[i].alive() {
+            continue;
+        }
+        if arena.segs[i].terminal_alive() {
+            has_live_apex[i] = true;
+        }
+        let p = arena.segs[i].parent;
+        if p != u32::MAX && has_live_apex[i] {
+            has_live_apex[p as usize] = true;
+        }
+    }
+    let mut detached_count = 0usize;
+    let mut live_count = 0usize;
+    for i in 0..n {
+        if !arena.segs[i].alive() {
+            continue;
+        }
+        live_count += 1;
+        let parent_dead =
+            arena.segs[i].parent != u32::MAX && !arena.segs[arena.segs[i].parent as usize].alive();
+        if parent_dead {
+            arena.segs[i].flags &= !(FLAG_ALIVE | FLAG_TERMINAL_ALIVE);
+        } else if !is_main[i] && summer.a_above_summer[i] <= 0.0 && !has_live_apex[i] {
+            arena.segs[i].bare_years = arena.segs[i].bare_years.saturating_add(1);
+            if arena.segs[i].bare_years >= mc.bare_shed_years {
+                arena.segs[i].flags &= !(FLAG_ALIVE | FLAG_TERMINAL_ALIVE);
+            }
+        } else {
+            arena.segs[i].bare_years = 0;
+        }
+        if !arena.segs[i].alive() {
+            detached_count += 1;
+            let s = &arena.segs[i];
+            let fv: f64 = per_seg_cohorts[i].iter().map(|c| c.wood_vol).sum();
+            let la: f64 = per_seg_cohorts[i].iter().map(|c| c.leaf_area).sum();
+            l_litter += (s.section * s.length + fv) * rho_c * (1.0 + traits.coarse_root_ratio);
+            l_litter += la * traits.lma_c * (1.0 + traits.fine_root_ratio);
+            per_seg_cohorts[i].clear();
+        }
+    }
+
+    let mut surv_leaf = vec![0.0f64; n];
+    let mut surv_fvol = vec![0.0f64; n];
+    let mut n_rep = vec![0u32; n];
+    let mut rep_leaf = vec![0.0f64; n];
+    let mut rep_fvol = vec![0.0f64; n];
+    let mut total_rep_shoots = 0u64;
+
+    for i in 0..n {
+        if !arena.segs[i].alive() {
+            continue;
+        }
+        let sl: f64 = per_seg_cohorts[i].iter().map(|c| c.leaf_area).sum();
+        let sfv: f64 = per_seg_cohorts[i].iter().map(|c| c.wood_vol).sum();
+        let n_surv: u32 = per_seg_cohorts[i].iter().map(|c| c.shoot_count).sum();
+        surv_leaf[i] = sl;
+        surv_fvol[i] = sfv;
+        let room_p2 = n_cap_by_seg[i].saturating_sub(n_surv);
+        let want = if summer.p_mid[i] > summer.c_be_mid[i] && shed_area_by_seg[i] > 0.0 {
+            round_half_up_u32(shed_area_by_seg[i] / a_f).min(room_p2)
+        } else {
+            0
+        };
+        n_rep[i] = want;
+        total_rep_shoots += u64::from(want);
+        rep_leaf[i] = sl + f64::from(want) * a_f;
+        rep_fvol[i] = sfv + f64::from(want) * v_f;
+    }
+
+    Pass2bState {
+        snapshot,
+        n_cap_by_seg,
+        per_seg_cohorts,
+        surv_leaf,
+        surv_fvol,
+        n_rep,
+        rep_leaf,
+        rep_fvol,
+        total_rep_shoots,
+        l_litter,
+        detached_count,
+        live_count,
+    }
+}

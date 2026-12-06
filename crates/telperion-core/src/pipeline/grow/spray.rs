@@ -1,0 +1,337 @@
+//! Generalized real-scale composite foliage spray builder (`fn-384`).
+//! Tiles needle-scale elements (`ratio > 7.5`) into a 3D conifer frond, and groups
+//! broadleaf blades (`k = round(ratio)` in `1..=5`) at `traits.phyllotaxis_rad`
+//! flattened by `twig_plagiotropy` so foliage renders at near-1x scale inside the
+//! `<= 32,000` instance budget. Zero species branches.
+
+use super::rng::{key_mix, unit_f64};
+use super::traits::Traits;
+use crate::math::{Transcendental, Vec3};
+use crate::pipeline::foliage::{Element, Level};
+
+/// Compute one-sided optical area of a foliage element mesh.
+pub fn element_optical_area(element: &Element) -> f64 {
+    let mut tri_area = 0.0_f64;
+    for tri in element.indices.chunks_exact(3) {
+        let (p0, p1, p2) = (
+            element.positions[tri[0] as usize],
+            element.positions[tri[1] as usize],
+            element.positions[tri[2] as usize],
+        );
+        let (ax, ay, az) = (p1.x - p0.x, p1.y - p0.y, p1.z - p0.z);
+        let (bx, by, bz) = (p2.x - p0.x, p2.y - p0.y, p2.z - p0.z);
+        let (cx, cy, cz) = (ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
+        tri_area += 0.5 * (cx * cx + cy * cy + cz * cz).sqrt();
+    }
+    let round_div = 1.0 + (std::f64::consts::PI - 1.0) * element.section_roundness;
+    (tri_area / round_div).max(1e-6)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn append_transformed_aniso(
+    base: &Element,
+    src_indices: &[u32],
+    origin: Vec3,
+    dir: Vec3,
+    roll_up: Vec3,
+    sc_len: f64,
+    sc_rad: f64,
+    positions: &mut Vec<Vec3>,
+    indices: &mut Vec<u32>,
+    coords: &mut Vec<f32>,
+    has_coords: bool,
+) {
+    let dl = (dir.x * dir.x + dir.y * dir.y + dir.z * dir.z)
+        .sqrt()
+        .max(1e-9);
+    let y = Vec3::new(dir.x / dl, dir.y / dl, dir.z / dl);
+    let rx = y.y * roll_up.z - y.z * roll_up.y;
+    let ry = y.z * roll_up.x - y.x * roll_up.z;
+    let rz = y.x * roll_up.y - y.y * roll_up.x;
+    let rl = (rx * rx + ry * ry + rz * rz).sqrt();
+    let x = if rl > 1e-6 {
+        Vec3::new(rx / rl, ry / rl, rz / rl)
+    } else {
+        let alt = Vec3::new(1.0, 0.0, 0.0);
+        let ax = y.y * alt.z - y.z * alt.y;
+        let ay = y.z * alt.x - y.x * alt.z;
+        let az = y.x * alt.y - y.y * alt.x;
+        let al = (ax * ax + ay * ay + az * az).sqrt().max(1e-9);
+        Vec3::new(ax / al, ay / al, az / al)
+    };
+    let z = Vec3::new(
+        x.y * y.z - x.z * y.y,
+        x.z * y.x - x.x * y.z,
+        x.x * y.y - x.y * y.x,
+    );
+    let v_off = positions.len() as u32;
+    for p in &base.positions {
+        let (px, py, pz) = (p.x * sc_rad, p.y * sc_len, p.z * sc_rad);
+        positions.push(Vec3::new(
+            origin.x + x.x * px + y.x * py + z.x * pz,
+            origin.y + x.y * px + y.y * py + z.y * pz,
+            origin.z + x.z * px + y.z * py + z.z * pz,
+        ));
+    }
+    if has_coords {
+        coords.extend_from_slice(&base.coords);
+    }
+    for &idx in src_indices {
+        indices.push(v_off + idx);
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn append_transformed(
+    base: &Element,
+    src_indices: &[u32],
+    origin: Vec3,
+    dir: Vec3,
+    roll_up: Vec3,
+    sc: f64,
+    positions: &mut Vec<Vec3>,
+    indices: &mut Vec<u32>,
+    coords: &mut Vec<f32>,
+    has_coords: bool,
+) {
+    append_transformed_aniso(
+        base,
+        src_indices,
+        origin,
+        dir,
+        roll_up,
+        sc,
+        sc,
+        positions,
+        indices,
+        coords,
+        has_coords,
+    );
+}
+
+fn build_conifer_frond(base: &Element, density: f64) -> Element {
+    // `base.levels[0]` is a 1-ring needle (8 tris) for hero/far LOD;
+    // `base.levels[1]` keeps both t=0.2 and t=0.8 rings (16 tris) so close-up
+    // needles stay parallel-sided 4-sided shafts with blunt tips (never diamond
+    // blades). Needle 0 keeps `&base.indices` so `Element::anatomy` stays intact.
+    let level_slice = |idx: usize| -> &[u32] {
+        if let Some(lvl) = base.levels.get(idx) {
+            let s = lvl.indices.start as usize;
+            let e = lvl.indices.end as usize;
+            if e <= base.level_indices.len() && s < e {
+                return &base.level_indices[s..e];
+            }
+        }
+        &base.indices
+    };
+    let coarse_indices = level_slice(0);
+    let fine_indices = if base.levels.len() >= 2 {
+        level_slice(1)
+    } else {
+        &base.indices
+    };
+    // Real-scale 3D Picea abies shootlet seated dead-center along the woody twig
+    // axis (0, y, 0), validated against OSU-SPRUCE (12-25 mm), FAO/European Atlas
+    // (1.0-1.8 mm width), Stenberg/Niinemets (30-60 deg angle), and S4/S5 photos.
+    let d_c = if density < 0.0 {
+        0.0
+    } else if density > 1.0 {
+        1.0
+    } else {
+        density
+    };
+    let n_needles = (100.0 + 44.0 * d_c).round() as usize;
+    let shoot_len = 0.140 + 0.015 * d_c;
+    let n_base_v = base.positions.len();
+    let has_coords = base.coords.len() == 2 * n_base_v;
+    let mut positions = Vec::with_capacity(n_base_v * n_needles);
+    let mut indices = Vec::with_capacity(fine_indices.len() * n_needles + base.indices.len());
+    let mut coarse = Vec::with_capacity(coarse_indices.len() * n_needles + base.indices.len());
+    let mut coords = Vec::with_capacity(if has_coords {
+        2 * n_base_v * n_needles
+    } else {
+        0
+    });
+    let golden = 2.399963229728653_f64;
+
+    for i in 0..n_needles {
+        let k = key_mix(0x5350_5255, i as u64, n_needles as u64, 0x4E44);
+        let f = (i as f64) / ((n_needles - 1).max(1) as f64);
+        let jitter_y =
+            (unit_f64(key_mix(k, 1, 2, 3)) - 0.5) * 0.90 * (shoot_len / (n_needles as f64));
+        let y_pos = 0.003 + f * shoot_len + jitter_y;
+        // Start phase at +PI/2 so needle 0 is naturally an upper-combed needle.
+        let raw_phi = std::f64::consts::FRAC_PI_2
+            + (i as f64) * golden
+            + (unit_f64(key_mix(k, 4, 5, 6)) - 0.5) * 0.48;
+        let mut rx = raw_phi.cos_fixed();
+        let mut rz = raw_phi.sin_fixed();
+        if rz < 0.0 {
+            rz *= 0.28;
+            rx = if rx >= 0.0 { rx + 0.36 } else { rx - 0.36 };
+        }
+        let r_len = (rx * rx + rz * rz).sqrt();
+        if r_len > 1e-6 {
+            rx /= r_len;
+            rz /= r_len;
+        }
+        // Validated against Stenberg/Niinemets (30-60 deg), OSU-SPRUCE, and S4/S5:
+        // - Upper ridge needles (`upper^2`) comb forward at ~26-34 deg toward tip.
+        // - Lateral/flank needles sweep forward at ~44-55 deg giving S5's 2.8 cm shoot width.
+        // - `roll_up` biases needle curl forward toward the shoot tip (sabre curve).
+        // - `sc_rad = sc * 0.92` keeps needle width 1.3-1.8 mm (real Picea abies).
+        let upper = if rz > 0.0 { rz } else { 0.0 };
+        let forward = 0.62
+            + 0.92 * upper * upper
+            + 0.30 * f * f
+            + (unit_f64(key_mix(k, 7, 8, 9)) - 0.5) * 0.22;
+        let lateral = 0.92 - 0.14 * f + (unit_f64(key_mix(k, 10, 11, 12)) - 0.5) * 0.18;
+        let roll_j = (unit_f64(key_mix(k, 16, 17, 18)) - 0.5) * 0.45;
+        let roll_up = Vec3::new(roll_j.sin_fixed() * 0.35, 0.82, 0.55);
+        let dir = Vec3::new(rx * lateral, forward, rz * lateral + 0.05);
+        let sc = (1.02 - 0.20 * f * f) * (0.85 + 0.26 * unit_f64(key_mix(k, 13, 14, 15)));
+        let seat_r = 0.0008;
+        let orig = Vec3::new(rx * seat_r, y_pos, rz * seat_r);
+        let v_off = positions.len() as u32;
+        let use_fine = if i == 0 {
+            &base.indices[..]
+        } else {
+            fine_indices
+        };
+        append_transformed_aniso(
+            base,
+            use_fine,
+            orig,
+            dir,
+            roll_up,
+            sc,
+            sc * 0.92,
+            &mut positions,
+            &mut indices,
+            &mut coords,
+            has_coords,
+        );
+        let use_coarse = if i == 0 {
+            &base.indices[..]
+        } else {
+            coarse_indices
+        };
+        for &idx in use_coarse {
+            coarse.push(v_off + idx);
+        }
+    }
+    let coarse_end = coarse.len() as u32;
+    let mut level_indices = coarse;
+    let fine_start = coarse_end;
+    level_indices.extend_from_slice(&indices);
+    let fine_end = level_indices.len() as u32;
+    // Use the base element's own measured coarse deviation so select.wgsl renders
+    // 8-tri coarse needles at hero range (~28M tris) and 16-tri parallel-sided
+    // needles automatically when the camera moves in for close inspection.
+    let coarse_dev = base.levels.first().map_or(0.00045, |l| {
+        if l.deviation > 0.0 {
+            l.deviation
+        } else {
+            0.00045
+        }
+    });
+    let levels = if coarse_indices.len() < fine_indices.len() {
+        vec![
+            Level {
+                indices: 0..coarse_end,
+                deviation: coarse_dev,
+            },
+            Level {
+                indices: fine_start..fine_end,
+                deviation: 0.0,
+            },
+        ]
+    } else {
+        vec![Level {
+            indices: fine_start..fine_end,
+            deviation: 0.0,
+        }]
+    };
+    Element {
+        section_roundness: base.section_roundness,
+        positions,
+        indices,
+        coords,
+        anatomy: base.anatomy.clone(),
+        level_indices,
+        levels,
+        stalk: 0.0,
+    }
+}
+
+/// Build a real-scale composite spray from `base` given target per-instance optical area.
+pub fn build_composite_spray(base: Element, target_area: f64, traits: &Traits) -> Element {
+    if base.positions.is_empty() || traits.rosette_leaf_cap > 0.0 || traits.cauline_frac <= 0.0 {
+        return base;
+    }
+    let base_area = element_optical_area(&base);
+    let ratio = target_area / base_area;
+    if ratio > 7.5 {
+        let density = ((ratio.ln_fixed() - 7.5_f64.ln_fixed())
+            / (120.0_f64.ln_fixed() - 7.5_f64.ln_fixed()))
+        .clamp(0.0, 1.0);
+        return build_conifer_frond(&base, density);
+    }
+    let k = ratio.round().clamp(1.0, 5.0) as usize;
+    if k <= 1 {
+        return base;
+    }
+    let n_base_v = base.positions.len();
+    let has_coords = base.coords.len() == 2 * n_base_v;
+    let mut positions = Vec::with_capacity(n_base_v * k);
+    let mut indices = Vec::with_capacity(base.indices.len() * k);
+    let mut coords = Vec::with_capacity(if has_coords { 2 * n_base_v * k } else { 0 });
+    let planarity = traits
+        .lateral_planarity
+        .max(traits.twig_plagiotropy)
+        .clamp(0.0, 1.0);
+    let stem_len = 0.032 * (k as f64);
+
+    for i in 0..k {
+        let f = (i as f64) / ((k - 1).max(1) as f64);
+        let y_pos = f * stem_len;
+        let phi_raw = (i as f64) * traits.phyllotaxis_rad;
+        let side = if (i % 2) == 0 { 1.0 } else { -1.0 };
+        let dir = if i + 1 == k {
+            Vec3::new(0.0, 1.0, 0.12 * (1.0 - planarity))
+        } else {
+            let px = side * (0.68 + 0.12 * planarity)
+                + (1.0 - planarity) * (0.55 * phi_raw.cos_fixed() - side * 0.68);
+            let pz = (1.0 - planarity) * 0.55 * phi_raw.sin_fixed() + 0.14 * planarity;
+            Vec3::new(px, 0.68, pz)
+        };
+        let sc = 0.88 + 0.22 * (1.0 - (f - 0.5).abs() * 2.0);
+        append_transformed(
+            &base,
+            &base.indices,
+            Vec3::new(0.0, y_pos, 0.0),
+            dir,
+            Vec3::new(0.0, 0.0, 1.0),
+            sc,
+            &mut positions,
+            &mut indices,
+            &mut coords,
+            has_coords,
+        );
+    }
+    let level_indices = indices.clone();
+    let levels = vec![Level {
+        indices: 0..indices.len() as u32,
+        deviation: 0.0,
+    }];
+    Element {
+        section_roundness: base.section_roundness,
+        positions,
+        indices,
+        coords,
+        anatomy: base.anatomy.clone(),
+        level_indices,
+        levels,
+        stalk: 0.0,
+    }
+}

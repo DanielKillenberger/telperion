@@ -1,0 +1,16 @@
+{
+  "assignee": null,
+  "claim_note": "",
+  "claimed_at": null,
+  "created_at": "2026-12-04T17:16:18.203028Z",
+  "depends_on": [
+    "fn-383-rung-2a-renderer-shading-shadow.1"
+  ],
+  "id": "fn-383-rung-2a-renderer-shading-shadow.2",
+  "priority": null,
+  "spec": "fn-383-rung-2a-renderer-shading-shadow",
+  "spec_path": ".flow/tasks/fn-383-rung-2a-renderer-shading-shadow.2.md",
+  "status": "done",
+  "title": "Task 2: Upgrade shadow map resolution/PCF, non-bloated casters, and foliage shading in telperion-render",
+  "updated_at": "2026-12-04T17:16:18.203028Z"
+}

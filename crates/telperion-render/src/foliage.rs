@@ -35,6 +35,16 @@ fn normals(element: &Element) -> Vec<f32> {
             summed[*index as usize] += face;
         }
     }
+    // A vertex no finest triangle uses belongs to a coarser level alone, the
+    // flowers' card (fn-246), and takes that level's own faces.
+    let finest: std::collections::HashSet<u32> = element.indices.iter().copied().collect();
+    for triangle in element.level_indices.as_chunks::<3>().0 {
+        let [a, b, c] = triangle.map(|i| element.positions[i as usize]);
+        let face = (b - a).cross(c - a);
+        for index in triangle.iter().filter(|i| !finest.contains(i)) {
+            summed[*index as usize] += face;
+        }
+    }
     summed
         .iter()
         .flat_map(|n| {
@@ -80,33 +90,21 @@ pub struct Foliage {
     indices: Option<Held>,
     bounds: Option<Bounds>,
     pub(crate) caster_shape: [f32; 4],
+    /// Whether the element is drawn with a far card in front of its levels:
+    /// the flowers' foliage, never the leaves' (fn-246).
+    card: bool,
 }
 
 impl Foliage {
-    pub(crate) fn allocated_bytes(&self) -> u64 {
-        [&self.positions, &self.normals, &self.coords, &self.indices]
-            .into_iter()
-            .flatten()
-            .map(|b| b.region().capacity())
-            .sum::<u64>()
-            + self.select.allocated_bytes()
-    }
-
     pub fn new(
         gpu: &Gpu,
         layout: &wgpu::BindGroupLayout,
         shadow: &crate::shadow::Shadow,
+        wind: &wgpu::BindGroupLayout,
         surface: crate::pass::Surface,
+        card: bool,
     ) -> Self {
-        let shader = crate::pass::lit_shader(
-            gpu,
-            "foliage",
-            &format!(
-                "{}\n{}",
-                include_str!("shaders/leaf.wgsl"),
-                include_str!("shaders/foliage.wgsl")
-            ),
-        );
+        let shader = crate::shaders::module(gpu, "foliage", crate::shaders::foliage());
         let vertex = |attributes, floats: u64| {
             Some(wgpu::VertexBufferLayout {
                 array_stride: floats * size_of::<f32>() as u64,
@@ -122,6 +120,7 @@ impl Foliage {
                     Some(layout),
                     Some(select.draw_layout()),
                     Some(shadow.layout()),
+                    Some(wind),
                 ],
                 &shader,
                 surface,
@@ -134,7 +133,11 @@ impl Foliage {
             // beside them is not read: the sun uses a fixed placement stride.
             shadow: crate::depth_pipeline(
                 gpu,
-                &[Some(shadow.light_layout()), Some(select.draw_layout())],
+                &[
+                    Some(shadow.light_layout()),
+                    Some(select.draw_layout()),
+                    Some(wind),
+                ],
                 shadow.module(),
                 "foliage",
                 &[vertex(&POSITION, 3)],
@@ -147,36 +150,50 @@ impl Foliage {
             indices: None,
             bounds: None,
             caster_shape: [0.0; 4],
+            card,
         }
+    }
+
+    /// Lets the crown's buffers go: nothing is drawn until the next submit.
+    pub(crate) fn release(&mut self) {
+        self.select.release();
+        for held in [
+            &mut self.positions,
+            &mut self.normals,
+            &mut self.coords,
+            &mut self.indices,
+        ] {
+            *held = None;
+        }
+        self.bounds = None;
     }
 
     /// Uploads the element once with every level's triangles, and the
     /// placements selection reads. The level asked for changes what each
     /// instance draws and nothing about how many there are.
-    pub fn submit(&mut self, gpu: &Gpu, foliage: &mesh::Foliage, level: Level) {
-        self.select.submit(gpu, foliage, level);
-        self.submit_element(gpu, &foliage.element);
+    /// The rachis and pedicel lengths its inflorescences are sized by, and
+    /// the rachis's droop (fn-253): the organ's, zero on the leaves.
+    pub(crate) fn set_stalk(&mut self, rachis: f32, pedicel: f32, droop: f32) {
+        self.select.set_stalk(rachis, pedicel, droop);
     }
 
-    pub(crate) fn submit_resident(
-        &mut self,
-        gpu: &Gpu,
-        element: &telperion_core::foliage::Element,
-        reference: telperion_core::foliage::Reference,
-        count: u32,
-        placements: crate::buffer::Held,
-        masses: crate::buffer::Held,
-    ) {
-        self.select.submit_resident(
-            gpu,
-            element,
-            reference,
-            count,
-            placements,
-            masses,
-            Level::default(),
-        );
-        self.submit_element(gpu, element);
+    pub(crate) fn set_limbs(&mut self, gpu: &Gpu, limbs: &[u32]) {
+        self.select.set_limbs(gpu, limbs);
+    }
+
+    pub fn submit(&mut self, gpu: &Gpu, foliage: &mesh::Foliage, level: Level) {
+        let element = self.drawn(&foliage.element);
+        self.select.submit(gpu, foliage, &element, level);
+        self.submit_element(gpu, &element);
+    }
+
+    /// The element as this foliage draws it: the flowers' with their card.
+    fn drawn<'e>(&self, element: &'e Element) -> std::borrow::Cow<'e, Element> {
+        if self.card {
+            crate::card::carded(element)
+        } else {
+            std::borrow::Cow::Borrowed(element)
+        }
     }
 
     fn submit_element(&mut self, gpu: &Gpu, element: &telperion_core::foliage::Element) {
@@ -254,7 +271,12 @@ impl Foliage {
     /// No count comes back from the device, so the statistics are what was
     /// issued: one indirect draw per level, and the triangles they can reach
     /// between them, which is the whole crown at its finest.
-    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, view: View) -> FrameStats {
+    pub fn draw(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        view: View,
+        wind: &wgpu::BindGroup,
+    ) -> FrameStats {
         if view == View::Bare {
             return FrameStats::default();
         }
@@ -267,6 +289,7 @@ impl Foliage {
             return FrameStats::default();
         };
         pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(3, wind, &[]);
         pass.set_vertex_buffer(0, positions.live());
         pass.set_vertex_buffer(1, normals.live());
         pass.set_vertex_buffer(2, coords.live());
@@ -302,7 +325,12 @@ impl Foliage {
     /// Writes a fixed stride of the placement buffer at the coarsest level.
     /// The light uniform gives the shader the same stride and its square-root
     /// scale, so the sun needs neither a compacted list nor camera selection.
-    pub fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, stride: u32) {
+    pub fn draw_shadow(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        stride: u32,
+        wind: &wgpu::BindGroup,
+    ) {
         let (Some(positions), Some(indices)) = (&self.positions, &self.indices) else {
             return;
         };
@@ -313,6 +341,7 @@ impl Foliage {
         if !self.select.bind_level(pass, 0) {
             return;
         }
+        pass.set_bind_group(2, wind, &[]);
         pass.set_vertex_buffer(0, positions.live());
         pass.set_index_buffer(indices.live(), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(coarsest, 0, 0..self.caster_instances(stride));

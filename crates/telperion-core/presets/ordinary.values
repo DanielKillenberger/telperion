@@ -1,1 +1,12 @@
-# Ordinary, the natural baseline: the default family, every row as the catalogue declares it.
+# Ordinary, the natural baseline: the default family, every row as the catalogue declares it,
+# grown by the engine as the centre point of the tree space (fn-215).
+
+# The age the harness opens an engine preset at (fn-198 host decision 5).
+/age = 40.0
+
+# fn-270 R5c: the colour a falling leaf turns is a stand-in by the
+# centroid rule: the mean of the corners that name one, the beech's
+# copper and the oak's brown; named, not measured.
+/material/leafDeadRed = 0.299
+/material/leafDeadGreen = 0.0814
+/material/leafDeadBlue = 0.0093

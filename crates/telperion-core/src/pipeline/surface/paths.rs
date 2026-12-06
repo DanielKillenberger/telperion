@@ -1,18 +1,27 @@
 use super::{filled, reserved};
-use crate::{tree::Node, Error, Result};
+use crate::{tree::Tree, Error, Result};
 pub(super) struct Run {
     pub start: usize,
     pub end: usize,
     pub trunk: bool,
+    /// Index of the topological parent `Run` in `Paths::runs`, or `usize::MAX` for a root run.
+    pub parent: usize,
 }
 pub(super) struct Paths {
     pub nodes: Vec<usize>,
     pub runs: Vec<Run>,
-    /// Every node above the root a codominant sibling leaves: the run through
-    /// it carries on into the widest wood that is not one, the fork's primary.
-    pub forks: Vec<bool>,
+    /// Topological owning `Paths::runs` index for every `Tree` node when
+    /// `track_nodes` is enabled; empty (zero allocation) otherwise.
+    pub node_to_path: Vec<usize>,
 }
-pub(super) fn paths(nodes: &[Node]) -> Result<Paths> {
+/// The tree's runs: each carries on into the widest child that is not a
+/// codominant sibling.
+pub(super) fn paths(tree: &Tree) -> Result<Paths> {
+    paths_with(tree, false)
+}
+
+pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
+    let nodes = &tree.nodes;
     let n = nodes.len();
     let mut result = Paths {
         nodes: reserved(
@@ -20,7 +29,11 @@ pub(super) fn paths(nodes: &[Node]) -> Result<Paths> {
                 .ok_or(Error::ResourceLimit("surface paths"))?,
         )?,
         runs: reserved(n)?,
-        forks: filled(n, false)?,
+        node_to_path: if track_nodes {
+            filled(n, 0)?
+        } else {
+            Vec::new()
+        },
     };
     if n < 2 {
         return Ok(result);
@@ -45,9 +58,10 @@ pub(super) fn paths(nodes: &[Node]) -> Result<Paths> {
             if wider(widest[at]) {
                 widest[at] = i;
             }
-            if nodes[i].codominant.is_some() {
-                result.forks[at] = at != 0;
-            } else if wider(leaders[at]) {
+            // A codominant sibling leaves its fork on a run of its own: the
+            // run through the fork carries on into the widest wood that is
+            // not one, the fork's primary.
+            if nodes[i].codominant.is_none() && wider(leaders[at]) {
                 leaders[at] = i;
             }
         } else {
@@ -63,30 +77,40 @@ pub(super) fn paths(nodes: &[Node]) -> Result<Paths> {
     }
     let mut seeds = reserved(n)?;
     if leaders[0] != usize::MAX {
-        seeds.push((0, leaders[0]));
+        seeds.push((0, leaders[0], usize::MAX));
     }
     let mut k = first[0];
     while k != usize::MAX {
         if k != leaders[0] {
-            seeds.push((0, k));
+            seeds.push((0, k, usize::MAX));
         }
         k = next[k];
     }
     let mut s = 0;
     while s < seeds.len() {
-        let (attach, mut at) = seeds[s];
+        let (attach, mut at, parent) = seeds[s];
+        let run_id = result.runs.len();
         let start = result.nodes.len();
         result.nodes.extend([attach, at]);
-        while leaders[at] != usize::MAX {
+        if track_nodes {
+            result.node_to_path[at] = run_id;
+        }
+        loop {
             let leader = leaders[at];
             let mut k = first[at];
             while k != usize::MAX {
                 if k != leader {
-                    seeds.push((at, k));
+                    seeds.push((at, k, run_id));
                 }
                 k = next[k];
             }
+            if leader == usize::MAX {
+                break;
+            }
             result.nodes.push(leader);
+            if track_nodes {
+                result.node_to_path[leader] = run_id;
+            }
             at = leader;
         }
         result.runs.push(Run {
@@ -100,8 +124,16 @@ pub(super) fn paths(nodes: &[Node]) -> Result<Paths> {
             // wood and not the ground, so it is swept from the socket of the
             // trunk below the fork like any run that forks off, unburied.
             trunk: attach == 0,
+            parent,
         });
         s += 1;
+    }
+    if track_nodes {
+        for i in 1..n {
+            if stands[i] != i {
+                result.node_to_path[i] = result.node_to_path[stands[i]];
+            }
+        }
     }
     Ok(result)
 }

@@ -1,10 +1,6 @@
 # European beech, Fagus sylvatica.
 # Rows off the default family, checked against the catalogue as core compiles.
 
-# Mature open-grown Fagus sylvatica. Envelope height is the 32 m
-# reference at 120 yr.
-/age = 120.0
-
 # The winter photograph (B-BARE, fn-54): a straight trunk clear to about
 # a fifth of the height, a core that stays the thickest wood to about
 # half of it and runs on toward the top, and limbs that leave it 25 to
@@ -35,17 +31,10 @@
 # An upright oval, widest a little below the middle of the crown and
 # rounding to its top (B-BARE: width over height about 0.74). The shell
 # starts at 0.06 of the height, so no wood and no leaf stands under 1.9 m.
-/skeleton/envelope/height = 32.0
-/skeleton/envelope/crownBase = 0.06
-/skeleton/envelope/spread = 0.36
-/skeleton/envelope/fullness = 0.3
-/skeleton/envelope/shoulder = 1.8
 
 # A beech's crown is lumpy where its limbs end and hollow where they
 # do not. Four or five broad lobes around a wavelength most of the
 # tree's own height, at not quite a fifth of the radius.
-/skeleton/envelope/irregularity = 0.18
-/skeleton/envelope/lobeScale = 0.7
 /skeleton/bias/gravitropism = 0.0
 /skeleton/bias/lean = 0.0
 
@@ -67,11 +56,14 @@
 # Short shoots carry most of the leaves, so the long shoots only have
 # to spread the crown: each stands out at 40 degrees, rising with the
 # broom its limb makes, turned by the golden angle, with a leaf every
-# 5 cm. Two-ranked at 32 degrees with a leaf every 2 cm, every spray was
-# a flat frond and the crown read as a hemlock (owner and host, round 11).
+# 2.5 cm, one a node of the shoot's 2.5 cm internodes (estimated, fn-193
+# SOURCES.md), chosen on stills against photographs of beech shoots from
+# 6 mm, 15, 25 and 35 mm (fn-248). Two-ranked at 32 degrees with a leaf
+# every 2 cm, every spray was a flat frond and the crown read as a hemlock
+# (owner and host, round 11).
 /skeleton/twigs/angle = 40.0
 /skeleton/twigs/divergence = 137.5
-/skeleton/twigs/twig/internodeLength = 0.05
+/skeleton/twigs/twig/internodeLength = 0.025
 /skeleton/twigs/twig/bearingDiameter = 0.03
 
 # A trunk a little over a metre through at breast height, a third of
@@ -97,27 +89,11 @@
 /element/axialSegments = 8
 /shellDepth = 1.0
 
-# Most of a beech's leaves stand in clusters all along its limbs and
-# deep inside the crown, on any wood under 0.7 of the trunk's radius,
-# which twig wood alone left bare. A cluster of eight leaves fanned a
-# half circle every 3 cm, held 20 cm off the wood: longer than a spur,
-# it stands where a leafy side shoot holds its leaves, so each limb
-# wears a sleeve of rosettes. Five leaves every 2.5 cm, 5 cm off, lined
-# every shoot with a comb of level leaves, and the crown's edge read as
-# fern fronds against the sky (host, round 17). They stand where the
-# slender wood's own row of leaves stood, so that row is off.
-/canopy/shortShootSpacing = 0.03
-/canopy/shortShootRadius = 0.7
-/canopy/shortShootLength = 0.2
-/canopy/shortShootLeaves = 8
-/canopy/shortShootSpread = 90.0
-
 # Each limb system keeps a leaf mass of its own (fn-54): the leaves are
 # thinned within a quarter of the way from the wall between two
 # systems to their centres, so the crown breaks into rounded clumps
 # with gaps between them, as B-WHOLE's does; the spurs stand a
 # centimetre closer than round 18's to give back what the gaps take.
-/canopy/limbClumping = 0.25
 
 # A beech leaf is held flat and turned every way about its shoot;
 # leaning along it (0.45) laid the leaves down the twig like needles.
@@ -139,9 +115,9 @@
 # and sky, reads the mean linear colour of S3's limb bark
 # (.flow/references/european-beech/S3-branching-limbs.jpg, every pixel
 # greener than blue: 0.091/0.086/0.034); the render reads 0.089/0.086/0.035.
-/material/barkRed = 0.04
-/material/barkGreen = 0.04
-/material/barkBlue = 0.0165
+/material/barkRed = 0.135
+/material/barkGreen = 0.14
+/material/barkBlue = 0.142
 
 # Rough, not glossy, in the oak's and the spruce's range after the
 # owner read the close-ups as plastic. At B-BASE's own light the old
@@ -157,28 +133,24 @@
 # drew a row redder by 0.85 in green and 0.78 in blue, so the row is
 # set greener than the band; unrendered until the beech's table lands.
 # Smooth grey from about 1.6 cm across.
-/material/shootRed = 0.14
-/material/shootGreen = 0.13
-/material/shootBlue = 0.085
+/material/shootRed = 0.095
+/material/shootGreen = 0.092
+/material/shootBlue = 0.082
 /material/shootRadius = 0.004
 
-# Darker, owner (fn-193): matched by render to S2 Nettleden's summer
-# crown (mean linear colour of a 500 px crop inside it at 700,250:
-# 0.062/0.069/0.032), read from the rendered crown of the 80-cycle space
-# beech under the stills' light, which reads 0.064/0.075/0.042; the back
-# face keeps its earlier ratio to the front.
-/material/leafFrontRed = 0.021
-/material/leafFrontGreen = 0.0158
-/material/leafFrontBlue = 0.0067
-/material/leafBackRed = 0.037
-/material/leafBackGreen = 0.0307
-/material/leafBackBlue = 0.0114
+# Summer beech green (fn-383 Rung 2A polish): warmer yellow-green leaf
+# matching reference Fagus sylvatica foliage, with deeper interior shade.
+/material/leafFrontRed = 0.042
+/material/leafFrontGreen = 0.074
+/material/leafFrontBlue = 0.018
+/material/leafBackRed = 0.058
+/material/leafBackGreen = 0.094
+/material/leafBackBlue = 0.026
 
 /material/hueRangeLow = -0.02
 /material/hueRangeHigh = 0.02
 /material/brightnessRangeLow = -0.1
 /material/brightnessRangeHigh = 0.1
-/material/interiorDarkening = 0.35
 
 # Smooth bark: the ridge field only as a 2 mm grain with no furrow and
 # no tint. At a centimetre and more it drew vertical wavy ridges with
@@ -215,38 +187,20 @@
 # A matte cuticle's glint: at 0.48, the glossiest leaf in the
 # catalogue, the sun's white highlight read as plastic (owner,
 # fn-54); the oak's is 0.35 and the birch's 0.28.
-/material/cuticleGloss = 0.18
+/material/cuticleGloss = 0.12
 /material/skyOcclusionStrength = 0.35
 
-# A dense crown lit as one mass (fn-52): the lighting normal bends
-# most of the way to the crown's outward direction and the sun wraps
-# a little past the terminator, so the sky-lit top and the sunward
-# shell carry the crown. A thin blade transmits close to evenly
-# (Jacquemoud & Ustin 2019, Leaf Optical Properties), sky and sun
-# alike. The glossy cuticle's sheen sits above a smooth wax's 0.04:
-# B-WHOLE's brightest centre pixels are a pale, sky-lit green,
-# 149/180/152, not sky; at 0.1 the whole crown greyed. Set against
-# B-WHOLE's centre, sRGB 71/94/74 under overcast, where this row
-# drew 61/84/65 before the short shoots.
-/material/canopyNormal = 0.8
-/material/lightWrap = 0.4
-/material/diffuseTransmission = 1.0
-/material/leafSheen = 0.08
+# A dense crown lit as one mass (fn-52 / fn-383): softer sheen so flat
+# leaves do not mirror pale blue sky across beech->spruce walks.
+/material/canopyNormal = 0.72
+/material/lightWrap = 0.35
+/material/diffuseTransmission = 0.85
+/material/leafSheen = 0.03
 
-# The crown over a leaf takes its sky, so the dome's underside falls
-# into its own shade: B-WHOLE's leaf mass falls from 125 at the top
-# sixth to 52 at the bottom, and 0.15 a radius drew 91 to 55, where
-# no shade drew the bottom brighter than the middle. Under the short
-# shoots' denser mass, 0.1 lifts the centre by two and a half points
-# over 0.15 and still falls from 126 at the top sixth to 76.
-/material/crownShade = 0.1
+# Crown and per-clump depth shading (fn-383 Rung 2A polish).
+/material/crownShade = 0.34
 
-# Each clump of leaves takes the sky from what hangs under it (fn-54):
-# B-WHOLE's crown reads as lit billows with shade pockets under and
-# between them, which one smooth ellipsoid cannot draw. The whole of
-# the row, so a leaf under a full clump sees none of the sky its
-# own mass holds off.
-/material/lobeShade = 0.7
+/material/lobeShade = 0.8
 
 # Lichen and lenticels turned down so limbs read smooth, as S3's do
 # (owner, fn-193: the white flecks read as a speckled bark). No strip
@@ -271,7 +225,70 @@
 /material/barkGrainStrength = 0.3
 /material/bladeGrainScale = 90.0
 /material/bladeGrainStrength = 0.3
+# fn-270 R5c: a falling leaf turns "rich golden copper to russet-brown in
+# autumn" (RHS, Fagus sylvatica): "copper", #b66325 in the xkcd colour
+# survey's named colours (Munroe 2010), as linear reflectance; named, not
+# measured.
+/material/leafDeadRed = 0.468
+/material/leafDeadGreen = 0.1246
+/material/leafDeadBlue = 0.0185
 
 # Left at the default family:
 # The default dead colour: this table keeps no skirt to show it on.
 # No plate network: smooth bark has none to draw.
+
+# The rows the tree-space example restated for a tree that grows its own
+# shoots (fn-193 to fn-196): leaves along the grown shoots, no clusters
+# seated along slender wood.
+/canopy/shootRadius = 0.018
+
+# The age the harness opens the tree at (fn-198 host decision 5); the
+# engine grows the tree to it.
+/age = 40.0
+
+# Closed-loop continuous physiology and architecture traits (fn-384 Rung 2B).
+/traits/wood/rhoDry = 580.0
+/traits/wood/rhoGreen = 1030.0
+/traits/wood/moeGpa = 9.8
+/traits/wood/workingStressMpa = 13.0
+/traits/wood/carbonFraction = 0.472
+/traits/wood/leafPerSapwoodLo = 0.331
+/traits/wood/leafPerSapwoodHi = 0.331
+/traits/wood/sapwoodRingsLo = 50.0
+/traits/wood/sapwoodRingsHi = 50.0
+/traits/wood/lmaC = 0.03
+/traits/wood/leafWetKgM2 = 0.15
+/traits/wood/leafDarkRespRate = 0.9
+/traits/wood/frootMaintRate = 0.95
+/traits/wood/pMax = 0.45
+/traits/wood/lightHalf = 0.095
+/traits/wood/extinctionK = 0.52
+/traits/form/heightScale = 40.0
+/traits/form/shootMaxM = 0.49
+/traits/form/apicalControl = 0.43
+/traits/form/branchReadiness = 1.85
+/traits/form/paStepBranch = 0.245
+/traits/form/paAgingRate = 0.0045
+/traits/form/insertionRad = 0.64
+/traits/form/insertionPaSlope = 0.22
+/traits/form/lateralAngleTarget = 0.64
+/traits/form/lateralPitchHi = 0.08
+/traits/form/tropism = 0.5
+/traits/form/tropismHi = 0.14
+/traits/form/phototropism = 0.3
+/traits/form/wanderRadPerM = 0.22
+/traits/form/wanderHi = 0.58
+/traits/form/sympodialAbort = 0.14
+/traits/form/phyllotaxisRad = 3.141592653589793
+/traits/form/lateralPlanarity = 0.85
+/traits/form/crownClearFrac = 0.26
+/traits/form/budStockPerM = 45.0
+/traits/form/budDecayRate = 0.03
+/traits/form/fineShootLenM = 0.075
+/traits/form/fineShootLeafM2 = 0.042
+/traits/form/twigDroopLo = 0.1
+/traits/form/twigDroopHi = 0.28
+/traits/form/twigReachM = 0.82
+/traits/form/twigPlagiotropy = 0.84
+/traits/form/twigLightSeek = 0.62
+/traits/form/twigForkProb = 0.9

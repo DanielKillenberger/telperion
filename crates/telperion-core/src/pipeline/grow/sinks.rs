@@ -1,0 +1,233 @@
+//! Pass 3 non-compounding sink weights, exact `c_est`, and pre-drawn keyed uniforms
+//! (`BENCH-V2-DESIGN.md` §5.2 plus `BENCH-V2-RESULTS.md` §2 epicormic delta).
+
+use super::arena::Arena;
+use super::light::LightField;
+use super::rng::{key_mix, unit_f64, V3};
+use super::traits::{ModelConstants, Traits};
+use crate::math::Transcendental;
+
+const TAG_LAT_DRAW: u64 = 0x4C41_5444;
+const TAG_BEARER_DRAW: u64 = 0x4245_4152;
+const TAG_WAKE_DRAW: u64 = 0x5741_4B45;
+const TAG_ABORT_DRAW: u64 = 0x4142_4F52;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SinkKind {
+    Apex,
+    Bearer,
+    Epicormic,
+}
+
+#[derive(Debug, Clone)]
+pub struct SinkCandidate {
+    pub kind: SinkKind,
+    pub seg_idx: usize,
+    pub weight: f64,
+    pub c_est: f64,
+    pub ref_share: f64,
+    pub l_cap: f64,
+    pub g_val: f64,
+    pub room: u32,
+    pub do_relay: bool,
+    pub u_draw: f64,
+    pub grad_light: V3,
+    pub pa_new: f64,
+}
+
+/// Pass 3: compute non-compounding sink weights, exact `c_est`, and pre-drawn keyed uniforms.
+#[allow(clippy::too_many_arguments)]
+pub fn build_sink_candidates(
+    arena: &Arena,
+    is_main: &[bool],
+    a_above_summer: &[f64],
+    path_sap_mid: &[f64],
+    path_sap_tip: &[f64],
+    n_cap_by_seg: &[u32],
+    shoots_after_p2: &[u32],
+    light: &LightField,
+    h_tree: f64,
+    r_ls: f64,
+    n_sap: f64,
+    year: u32,
+    c_avail: f64,
+    traits: &Traits,
+    mc: &ModelConstants,
+) -> Vec<SinkCandidate> {
+    let segs = &arena.segs;
+    let a_f = traits.fine_shoot_leaf_m2;
+    let c_shoot = traits.fine_shoot_build_cost(r_ls);
+    let c_path_unit = traits.path_unit_cost(n_sap);
+    let inv_pipe = 1.0 / (r_ls * 1e4);
+    let pa_step_eff = traits.pa_step_eff(mc);
+    let mut cands = Vec::new();
+
+    for (i, s) in segs.iter().enumerate() {
+        if !s.alive() {
+            continue;
+        }
+        let mid = s.midpoint_v3();
+        let mid_path = (s.path_len - 0.5 * s.length).max(0.0);
+        let l_mid = light.sample(mid);
+        let g_mid = traits.hydraulic_g(mid[2], mid_path, mc);
+        let p_mid = traits.gross_per_m2(l_mid, mid[2], mid_path, mc);
+        let c_be_mid = traits.break_even_c(path_sap_mid[i], r_ls, n_sap)
+            * traits.clear_be_mult(mid[2], h_tree, is_main[i]);
+
+        // 1. Living terminal apex sink.
+        if s.terminal_alive() {
+            let tip = s.tip_v3();
+            let l_tip = light.sample(tip);
+            let g_tip = traits.hydraulic_g(tip[2], s.path_len, mc);
+            let p_tip = traits.gross_per_m2(l_tip, tip[2], s.path_len, mc);
+            let c_be_tip = traits.break_even_c(path_sap_tip[i], r_ls, n_sap)
+                * traits.clear_be_mult(tip[2], h_tree, is_main[i]);
+            let v_self = traits.vigor(s.pa, mc);
+            let l_cap = traits.shoot_max_m * v_self * g_tip;
+            if p_tip > c_be_tip && l_cap >= mc.min_flush_m {
+                let e_k = ((p_tip - c_be_tip) / traits.p_max).clamp(0.0, 1.0);
+                let u_abort = unit_f64(key_mix(s.key, u64::from(year), TAG_ABORT_DRAW, 0));
+                let h_ramp = ((tip[2] - 2.0) / (mc.abort_min_h - 1.0).max(0.5)).clamp(0.0, 1.0);
+                let p_relay = if h_ramp > 0.0 && s.pa < mc.relay_pa_max {
+                    traits.sympodial_abort * h_ramp * (1.0 - s.pa / mc.relay_pa_max)
+                } else {
+                    0.0
+                };
+                let do_relay = u_abort < p_relay;
+                let n_fork = if do_relay { 2.0 } else { 1.0 };
+                let n_b = traits.cauline_frac.clamp(0.0, 1.0)
+                    * mc.init_fill_frac
+                    * mc.spray_pack
+                    * (l_cap / traits.fine_shoot_len_m);
+
+                let pa_lat = s.pa + pa_step_eff;
+                let (m_lat_cap, l_lat_full, _) =
+                    traits.lateral_burst(s.pa, l_cap, l_cap, g_tip, mc);
+                let (m_full, n_bl) = if !do_relay && pa_lat < 1.0 && l_lat_full >= mc.min_flush_m {
+                    (
+                        m_lat_cap,
+                        traits.cauline_frac.clamp(0.0, 1.0)
+                            * mc.init_fill_frac
+                            * mc.spray_pack
+                            * (l_lat_full / traits.fine_shoot_len_m),
+                    )
+                } else {
+                    (0.0, 0.0)
+                };
+                let a_est = (n_fork * n_b + m_full * n_bl) * a_f;
+                let l_est = n_fork * l_cap + m_full * l_lat_full;
+                let prim_wood_c = if s.order == 0 && !do_relay {
+                    traits.primary_section_floor() * l_cap * traits.c_wood_cr()
+                } else {
+                    0.0
+                };
+                let c_est = (n_fork * n_b + m_full * n_bl) * c_shoot
+                    + a_est * (path_sap_tip[i] + l_est * inv_pipe) * c_path_unit
+                    + prim_wood_c;
+                let w = e_k.powf_fixed(mc.gamma) * c_est * v_self;
+                if w > 0.0 {
+                    cands.push(SinkCandidate {
+                        kind: SinkKind::Apex,
+                        seg_idx: i,
+                        weight: w,
+                        c_est,
+                        ref_share: 0.0,
+                        l_cap,
+                        g_val: g_tip,
+                        room: 0,
+                        do_relay,
+                        u_draw: unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_DRAW, 0)),
+                        grad_light: {
+                            let gl = light.gradient(tip);
+                            let gc = light.crowding_avoidance(tip);
+                            [
+                                gl[0] + 0.30 * gc[0],
+                                gl[1] + 0.30 * gc[1],
+                                gl[2] + 0.30 * gc[2],
+                            ]
+                        },
+                        pa_new: s.pa,
+                    });
+                }
+            }
+        }
+
+        // 2. Bearer fine-foliage expansion sink (no apical-dominance inhibition).
+        if p_mid > c_be_mid {
+            let room = n_cap_by_seg[i].saturating_sub(shoots_after_p2[i]);
+            if room > 0 {
+                let e_k = ((p_mid - c_be_mid) / traits.p_max).clamp(0.0, 1.0);
+                let c_est = f64::from(room) * (c_shoot + a_f * path_sap_mid[i] * c_path_unit);
+                let w = e_k.powf_fixed(mc.gamma) * c_est;
+                if w > 0.0 {
+                    cands.push(SinkCandidate {
+                        kind: SinkKind::Bearer,
+                        seg_idx: i,
+                        weight: w,
+                        c_est,
+                        ref_share: 0.0,
+                        l_cap: 0.0,
+                        g_val: g_mid,
+                        room,
+                        do_relay: false,
+                        u_draw: unit_f64(key_mix(s.key, u64::from(year), TAG_BEARER_DRAW, 0)),
+                        grad_light: [0.0; 3],
+                        pa_new: s.pa,
+                    });
+                }
+            }
+        }
+
+        // 3. Epicormic wake candidate (per-metre subdivision-invariant rate + Barthélémy & Caraglio 2007
+        // peripheral pauperization: pa_epi never rejuvenates below host s.pa).
+        if s.dormant_buds >= 1.0 && p_mid > c_be_mid && s.peak_distal_leaf > 0.0 {
+            let delta_loss =
+                (1.0 - a_above_summer[i] / s.peak_distal_leaf.max(1e-3)).clamp(0.0, 1.0);
+            let p_wake = mc.r_wake
+                * s.length
+                * (delta_loss * delta_loss)
+                * (l_mid / (l_mid + traits.light_half))
+                * g_mid;
+            let u_wake = unit_f64(key_mix(s.key, u64::from(year), TAG_WAKE_DRAW, 0));
+            if u_wake < p_wake {
+                let pa_epi =
+                    s.pa.max(pa_step_eff.max(mc.epi_pa_floor).min(mc.epi_pa_cap))
+                        .min(1.0);
+                let v_epi = traits.vigor(pa_epi, mc);
+                let l_cap_epi = traits.shoot_max_m * v_epi * g_mid;
+                if l_cap_epi >= mc.min_flush_m {
+                    let e_k = ((p_mid - c_be_mid) / traits.p_max).clamp(0.0, 1.0);
+                    let n_be =
+                        mc.init_fill_frac * mc.spray_pack * (l_cap_epi / traits.fine_shoot_len_m);
+                    let c_est = n_be * c_shoot
+                        + (n_be * a_f) * (path_sap_mid[i] + l_cap_epi * inv_pipe) * c_path_unit;
+                    let w = e_k.powf_fixed(mc.gamma) * c_est * v_epi;
+                    if w > 0.0 {
+                        cands.push(SinkCandidate {
+                            kind: SinkKind::Epicormic,
+                            seg_idx: i,
+                            weight: w,
+                            c_est,
+                            ref_share: 0.0,
+                            l_cap: l_cap_epi,
+                            g_val: g_mid,
+                            room: 0,
+                            do_relay: false,
+                            u_draw: 0.0,
+                            grad_light: [0.0; 3],
+                            pa_new: pa_epi,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    let w_total: f64 = cands.iter().map(|c| c.weight).sum();
+    if w_total > 0.0 {
+        for c in &mut cands {
+            c.ref_share = (c_avail * (c.weight / w_total)) / c.c_est.max(mc.eps_div);
+        }
+    }
+    cands
+}

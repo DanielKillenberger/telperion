@@ -19,21 +19,38 @@ pub struct Foliage {
 /// renderer surfaces at the screen's error (fn-208), foliage as one element
 /// plus its instances, and the union bounds. `wood` is the same wood as the
 /// pipeline's CPU reference build, an indexed surface, for consumers without
-/// a GPU.
+/// a GPU: built by `build`, and none from `drawn`, the renderer's tree, which
+/// surfaces the curve on the device instead (fn-351).
 #[derive(Debug)]
 pub struct TreeMesh {
-    pub wood: SurfaceMesh,
+    pub wood: Option<SurfaceMesh>,
     #[cfg(feature = "geometry")]
     pub curve: crate::surface::Curve,
     pub foliage: Foliage,
+    /// The flowers, drawn as a second foliage with colours of their own;
+    /// none where the tree flowers nowhere (fn-216).
+    #[cfg(feature = "geometry")]
+    pub organ: Option<Foliage>,
+    /// The box round the buffers this mesh carries: the wood's, the leaves'
+    /// and the flowers'. The wood's is the CPU surface's where `build` made
+    /// one and the curve's where `drawn` made none, so `build` and `drawn`
+    /// give different boxes for one tree.
+    /// The surface is the curve cut into polygons and stored in float32, and
+    /// that rounding steps outside the curve's analytic box, or stops inside
+    /// it, by up to about 2e-5 m (measured on the shipped presets at seed 42,
+    /// fn-351). Each box holds exactly what its own mesh draws.
     pub bounds: Bounds,
+    /// Portable physical motion parameters for consumer-driven wind animation (`fn-388`).
+    pub motion: crate::motion::MotionRig,
 }
 impl TreeMesh {
-    pub fn wood_vertices(&self) -> usize {
-        self.wood.positions.len() / 3
+    /// The CPU surface's vertices; none where it was not built (`drawn`).
+    pub fn wood_vertices(&self) -> Option<usize> {
+        self.wood.as_ref().map(SurfaceMesh::vertices)
     }
-    pub fn wood_triangles(&self) -> usize {
-        self.wood.indices.len() / 3
+    /// The CPU surface's triangles; none where it was not built (`drawn`).
+    pub fn wood_triangles(&self) -> Option<usize> {
+        self.wood.as_ref().map(SurfaceMesh::triangles)
     }
     pub fn foliage_instances(&self) -> usize {
         self.foliage.instances.len()
@@ -66,12 +83,16 @@ pub(crate) fn union(a: Option<Bounds>, b: Option<Bounds>) -> Option<Bounds> {
     }
 }
 
-/// Grows this family's skeleton, ready to draw: the pipeline's skeleton
-/// stage, for the crate's own tests.
+/// Grows this family's skeleton with the scaffold's grower, clothed as the
+/// pipeline clothes a tree: for the crate's own tests of today's stages
+/// until it is removed (fn-198 R0), under the family's own envelope.
 #[cfg(test)]
 pub(crate) fn grow(family: &Family) -> Result<crate::tree::Tree> {
-    let mut tree = pipeline::skeleton(pipeline::GrowInput::of(family))?.tree;
-    pipeline::clothe(&mut tree, &pipeline::Inputs::of(family))?;
+    let mut tree = pipeline::scaffold(family)?;
+    pipeline::clothe(
+        &mut tree,
+        &pipeline::Inputs::of(family, family.skeleton.envelope),
+    )?;
     Ok(tree)
 }
 
@@ -80,27 +101,180 @@ pub fn build(family: &Family) -> Result<TreeMesh> {
     assembled(pipeline::build(family, pipeline::Request::mesh())?.outputs)
 }
 
+/// The tree a renderer draws: `build`'s curve, leaves, flowers and bounds,
+/// with no CPU wood surface, which the renderer never reads (fn-351).
+pub fn drawn(family: &Family) -> Result<TreeMesh> {
+    assembled(pipeline::build(family, pipeline::Request::drawn())?.outputs)
+}
+
+/// Incremental annual growth session with within-year phenology unfolding
+/// (autumn colouring, deciduous leaf fall, winter dormancy, spring shoot
+/// elongation and leaf expansion) routed through the single pipeline (`fn-387`).
+pub struct GrowthSession {
+    family: Family,
+    horizon: u32,
+    inner: pipeline::grow::GrowthSession,
+}
+
+impl GrowthSession {
+    /// Start a validated incremental session at year 0 up to `family.age`.
+    pub fn begin(family: Family) -> Result<Self> {
+        family.validate()?;
+        let age = family.age;
+        if !age.is_finite() || age.fract() != 0.0 || age < 1.0 || age > f64::from(u32::MAX) {
+            return Err(Error::InvalidValue {
+                field: "age",
+                value: format!("{age}"),
+            });
+        }
+        let traits = family.traits.to_traits();
+        let mc = pipeline::grow::ModelConstants::default();
+        let inner =
+            pipeline::grow::GrowthSession::begin(traits, mc, u64::from(family.skeleton.seed));
+        Ok(Self {
+            family,
+            horizon: age as u32,
+            inner,
+        })
+    }
+
+    /// Whole years simulated so far.
+    pub fn committed(&self) -> u32 {
+        self.inner.committed()
+    }
+
+    /// Maximum whole years this session can grow.
+    pub fn horizon(&self) -> u32 {
+        self.horizon
+    }
+
+    /// The family table this session grows.
+    pub fn family(&self) -> &Family {
+        &self.family
+    }
+
+    /// Advance the session incrementally to `ceil(age)` whole years.
+    pub fn grow_to(&mut self, age: f64) -> Result<u32> {
+        let committed = self.inner.committed();
+        let floor = f64::from(committed.saturating_sub(1));
+        if !age.is_finite() || age <= 0.0 || age < floor || age > f64::from(self.horizon) {
+            return Err(Error::InvalidValue {
+                field: "age",
+                value: format!("{age}"),
+            });
+        }
+        let target = age.ceil() as u32;
+        self.inner.try_grow_to(target)?;
+        Ok(self.inner.committed())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn mark_pending_creep_for_test(&mut self) {
+        self.inner.mark_pending_creep_for_test();
+    }
+
+    fn validate_at(&self, at: f64) -> Result<u32> {
+        let committed = self.inner.committed();
+        if committed == 0
+            || !at.is_finite()
+            || at <= f64::from(committed - 1)
+            || at > f64::from(committed)
+        {
+            return Err(Error::InvalidValue {
+                field: "age",
+                value: format!("{at}"),
+            });
+        }
+        Ok(committed)
+    }
+
+    fn season_at(&self, at: f64) -> Result<pipeline::grow::SeasonPose> {
+        let committed = self.validate_at(at)?;
+        Ok(pipeline::grow::SeasonPose::at_age(
+            at,
+            committed,
+            self.inner.traits().leaf_years,
+        ))
+    }
+
+    /// Autumn colouring progress in `[0, 1]` at `at` within the committed year.
+    pub fn colouring(&self, at: f64) -> Result<f64> {
+        Ok(self.season_at(at)?.colouring)
+    }
+
+    fn drawn_with_season(&self, season: pipeline::grow::SeasonPose) -> Result<TreeMesh> {
+        let committed = self.inner.committed();
+        let mut family_at = self.family.clone();
+        family_at.age = f64::from(committed);
+        let grow_in = pipeline::GrowInput::of(&family_at)?;
+        let leaf_load = season.leaf_keep * season.leaf_scale;
+        let sagged = self.inner.try_sag_at(leaf_load)?;
+        let mut tree = pipeline::grow::tree_from_parts(
+            self.inner.arena(),
+            self.inner.last_light(),
+            &sagged,
+            committed,
+            self.inner.traits(),
+            &grow_in,
+            season,
+        )?;
+        assembled(pipeline::from_tree(
+            &family_at,
+            &mut tree,
+            pipeline::Request::drawn(),
+            0.0,
+        )?)
+    }
+
+    /// Build the renderer's `TreeMesh` at continuous age `at` with full four-season
+    /// phenology (autumn colouring, deciduous leaf fall, bare winter, spring budburst).
+    pub fn drawn(&self, at: f64) -> Result<TreeMesh> {
+        let season = self.season_at(at)?;
+        self.drawn_with_season(season)
+    }
+
+    /// Build the renderer's `TreeMesh` at continuous age `at` for smooth multi-year
+    /// `grow in` time-lapse playback (extending new shoots without seasonal leaf strobing).
+    pub fn drawn_growth(&self, at: f64) -> Result<TreeMesh> {
+        let committed = self.validate_at(at)?;
+        let season = pipeline::grow::SeasonPose::growth_unfold(at, committed);
+        self.drawn_with_season(season)
+    }
+}
+
 /// Plaits the wood surface and places the culled foliage on a grown
 /// skeleton, for the crate's own tests.
 #[cfg(test)]
 pub(crate) fn assemble(tree: &crate::tree::Tree, family: &Family) -> Result<TreeMesh> {
-    let inputs = pipeline::Inputs::of(family);
+    let inputs = pipeline::Inputs::of(family, family.skeleton.envelope);
     assembled(pipeline::outputs(tree, &inputs, pipeline::Request::mesh())?)
 }
 
-/// The pipeline's last stage: wood and leaves under their union bounds.
+/// The pipeline's last stage: the curve and leaves under their union
+/// bounds, with the wood surface where the request built one.
 pub(crate) fn assembled(outputs: pipeline::Outputs) -> Result<TreeMesh> {
-    let missing = Error::InvalidInput("mesh needs wood and leaves");
-    let (Some(wood), Some(leaves), Some(element)) = (outputs.wood, outputs.leaves, outputs.element)
-    else {
+    let missing = Error::InvalidInput("mesh needs leaves");
+    let (Some(leaves), Some(element)) = (outputs.leaves, outputs.element) else {
         return Err(missing);
     };
+    let wood = outputs.wood;
     #[cfg(feature = "geometry")]
     let curve = outputs
         .curve
         .ok_or(Error::InvalidInput("mesh needs the wood's curve"))?;
-    let bounds = union(wood.bounds, leaves.bounds.map(Bounds::from))
-        .ok_or(Error::InvalidInput("mesh has no geometry"))?;
+    // The wood's part of the box: the surface's where one was built, as
+    // before fn-351, else the curve's.
+    let woods = match &wood {
+        Some(w) => w.bounds,
+        None => curve.bounds(),
+    };
+    let bounds = union(woods, leaves.bounds.map(Bounds::from));
+    #[cfg(feature = "geometry")]
+    let bounds = match &outputs.organ {
+        Some(o) => union(bounds, o.instances.bounds(&o.element)?.map(Bounds::from)),
+        None => bounds,
+    };
+    let bounds = bounds.ok_or(Error::InvalidInput("mesh has no geometry"))?;
     Ok(TreeMesh {
         wood,
         #[cfg(feature = "geometry")]
@@ -109,6 +283,9 @@ pub(crate) fn assembled(outputs: pipeline::Outputs) -> Result<TreeMesh> {
             element,
             instances: leaves.instances,
         },
+        #[cfg(feature = "geometry")]
+        organ: outputs.organ,
         bounds,
+        motion: outputs.motion_rig,
     })
 }

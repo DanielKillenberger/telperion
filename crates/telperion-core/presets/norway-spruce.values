@@ -17,15 +17,10 @@
 /skeleton/habit/attractorWeight = 0.0
 /skeleton/habit/twigTipTaper = 0.25
 /skeleton/habit/sheddingThreshold = 0.0
-/skeleton/envelope/height = 15.0
-/skeleton/envelope/crownBase = 0.04
-/skeleton/envelope/spread = 0.31
-/skeleton/envelope/fullness = 0.15
-/skeleton/envelope/shoulder = 1.0
 /skeleton/bias/gravitropism = 0.0
 /skeleton/bias/lean = 0.0
 /skeleton/twigs/twig/diameter = 0.002
-/skeleton/twigs/twig/internodeLength = 0.0025
+/skeleton/twigs/twig/internodeLength = 0.0032
 /skeleton/twigs/twig/bearingDiameter = 0.02
 
 # The spruce's curtain, as rows. These four are the values the
@@ -65,25 +60,24 @@
 # stills' sun and sky, reads the mean linear colour of S1's trunk base
 # (.flow/references/norway-spruce/S1-lawn-solitary-comb.jpg, its
 # non-green pixels: 0.070/0.065/0.042); the render reads 0.071/0.066/0.042.
-/material/barkRed = 0.0395
-/material/barkGreen = 0.0385
-/material/barkBlue = 0.028
+/material/barkRed = 0.056
+/material/barkGreen = 0.048
+/material/barkBlue = 0.038
 /material/barkRoughness = 0.9
 /material/barkGrainScale = 0.0018
-/material/barkGrainStrength = 0.15
+/material/barkGrainStrength = 0.18
 
 # Neutral: no young wood until the spruce's own table states it.
 /material/shootGreen = 0.078
 /material/shootBlue = 0.045
-# Matched by render to S1's lower crown (a block inside it, its pixels
-# greener than blue: 0.053/0.073/0.051); the needle pixels of the
-# 80-cycle space spruce read 0.049/0.067/0.043 (fn-194).
-/material/leafFrontRed = 0.0128
-/material/leafFrontGreen = 0.054
-/material/leafFrontBlue = 0.040
-/material/leafBackRed = 0.077
-/material/leafBackGreen = 0.188
-/material/leafBackBlue = 0.150
+# Deep Norway spruce needle green (fn-383 Rung 2A polish): R > B removes
+# teal/cyan cast in shadow and across beech->spruce walks.
+/material/leafFrontRed = 0.024
+/material/leafFrontGreen = 0.055
+/material/leafFrontBlue = 0.014
+/material/leafBackRed = 0.034
+/material/leafBackGreen = 0.068
+/material/leafBackBlue = 0.02
 /material/hueRangeLow = -0.02
 /material/hueRangeHigh = 0.02
 /material/brightnessRangeLow = -0.1
@@ -91,17 +85,17 @@
 /material/interiorDarkening = 0.7
 /material/ridgeScale = 0.02
 /material/plateScale = 0.03
-/material/furrowStrength = 0.025
+/material/furrowStrength = 0.18
 /material/roughnessDetail = 0.16
-/material/transmissionStrength = 0.01
-/material/transmissionRed = 0.12
-/material/transmissionGreen = 0.24
-/material/transmissionBlue = 0.08
-/material/thickness = 3.5
-/material/fissureRed = 0.07
-/material/fissureGreen = -0.054
-/material/fissureBlue = -0.11
-/material/fissureStrength = 0.4
+/material/transmissionStrength = 0.04
+/material/transmissionRed = 0.08
+/material/transmissionGreen = 0.2
+/material/transmissionBlue = 0.05
+/material/thickness = 3.0
+/material/fissureRed = -0.025
+/material/fissureGreen = -0.03
+/material/fissureBlue = -0.028
+/material/fissureStrength = 0.45
 /material/crestRed = 0.05
 /material/crestGreen = 0.025
 /material/crestBlue = 0.01
@@ -113,7 +107,7 @@
 /material/marginRed = 0.01
 /material/marginGreen = 0.015
 /material/marginBlue = 0.002
-/material/cuticleGloss = 0.05
+/material/cuticleGloss = 0.04
 /material/skyOcclusionStrength = 0.6
 /material/plateCellScale = 0.021
 /material/plateElongation = 0.2
@@ -131,7 +125,73 @@
 /material/orientationBlue = -0.0155
 /material/directionalOcclusion = 0.45
 /material/depthStrength = 0.45625
+# Volumetric tier shading (fn-383 Rung 2A): deep pockets under whorls
+# and soft terminator wrap across conical foliage mass.
+/material/canopyNormal = 0.45
+/material/lightWrap = 0.28
+/material/diffuseTransmission = 0.2
+/material/leafSheen = 0.005
+/material/crownShade = 0.4
+/material/lobeShade = 0.72
 
 # Left at the default family:
 # Neutral: a card lit alone, until this table states its canopy.
 # Plated bark: no lichen, lenticel or peel term of fn-40's.
+
+# The age the harness opens the tree at (fn-198 host decision 5); the
+# engine grows the tree to it.
+/age = 40.0
+
+# Closed-loop continuous physiology and architecture traits (fn-384 Rung 2B).
+/traits/wood/rhoDry = 351.4
+/traits/wood/rhoGreen = 960.0
+/traits/wood/moeGpa = 6.2
+/traits/wood/workingStressMpa = 9.0
+/traits/wood/carbonFraction = 0.492
+/traits/wood/leafPerSapwoodLo = 0.36
+/traits/wood/leafPerSapwoodHi = 0.36
+/traits/wood/sapwoodRingsLo = 30.0
+/traits/wood/sapwoodRingsHi = 30.0
+/traits/wood/lmaC = 0.09
+/traits/wood/leafWetKgM2 = 0.4
+/traits/wood/leafDarkRespRate = 0.35
+/traits/wood/frootMaintRate = 0.69
+/traits/wood/leafYears = 6.0
+/traits/wood/pMax = 0.468
+/traits/wood/lightHalf = 0.12
+/traits/wood/extinctionK = 0.5
+/traits/form/heightScale = 61.0
+/traits/form/shootMaxM = 1.18
+/traits/form/apicalControl = 0.77
+/traits/form/branchReadiness = 9.5
+/traits/form/paStepBranch = 0.135
+/traits/form/paAgingRate = 0.003
+/traits/form/insertionRad = 1.18
+/traits/form/insertionPaSlope = 0.26
+/traits/form/lateralAngleTarget = -0.18
+/traits/form/lateralPitchHi = -0.36
+/traits/form/tropism = 1.55
+/traits/form/tropismHi = 0.48
+/traits/form/phototropism = 0.02
+/traits/form/wanderRadPerM = 0.095
+/traits/form/wanderHi = 0.22
+/traits/form/sympodialAbort = 0.0
+/traits/form/phyllotaxisRad = 1.25663706
+/traits/form/acrotonyStart = 0.45
+/traits/form/whorlStrength = 1.0
+/traits/form/lateralPlanarity = 0.85
+/traits/form/boughUpturn = 0.58
+/traits/form/upturnHalfM = 1.4
+/traits/form/twigRadialScale = 1.0
+/traits/form/crownClearFrac = 0.0
+/traits/form/primaryRadiusM = 0.012
+/traits/form/budStockPerM = 4.0
+/traits/form/budDecayRate = 0.08
+/traits/form/fineShootLenM = 0.048
+/traits/form/fineShootLeafM2 = 0.024
+/traits/form/twigDroopLo = 0.8
+/traits/form/twigDroopHi = 2.15
+/traits/form/twigReachM = 0.82
+/traits/form/twigPlagiotropy = 0.28
+/traits/form/twigLightSeek = 0.1
+/traits/form/twigForkProb = 0.94

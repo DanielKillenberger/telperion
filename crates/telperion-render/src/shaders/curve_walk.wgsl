@@ -20,6 +20,7 @@ struct Cluster {
     centre: vec3<f32>,
     reach: f32,
     largest: f32,
+    run: u32,
 };
 
 fn snorm24(w: u32) -> f32 {
@@ -73,6 +74,7 @@ fn cluster(i: u32) -> Cluster {
     c.centre = vec3(bitcast<f32>(clusters[b + 5u]), bitcast<f32>(clusters[b + 6u]), bitcast<f32>(clusters[b + 7u]));
     c.reach = bitcast<f32>(clusters[b + 8u]);
     c.largest = bitcast<f32>(clusters[b + 9u]);
+    c.run = clusters[b + 16u];
     return c;
 }
 
@@ -131,6 +133,7 @@ fn sides(rho: f32, error: f32) -> u32 {
     let b = bend();
     if (b > 1.0) { exact = max(exact, TAU * sqrt(rho * b / (8.0 * error))); }
     var n = 3u;
+    // cap: n doubles to MOST_SIDES.
     loop {
         if (f32(n) >= exact || n >= MOST_SIDES) { break; }
         n *= 2u;
@@ -207,19 +210,23 @@ struct Walk {
     tube_start: u32,     // the previous ring's polygon and ribbon, as global
     ribbon_start: u32,   // vertex indices, and its sides
     sides: u32,
+    trunk: bool,         // the cluster is a trunk's run's
+    run: u32,
 };
 
 // Record flags: the ring's polygon, the strip to the previous polygon, the
 // caps at its start and end, its ribbon vertices, the quad to the previous
-// ribbon.
+// ribbon, and whether it is a trunk's (its cluster's flag 8), whose buried
+// foot stands below the ground.
 const POLYGON: u32 = 1u;
 const STRIP: u32 = 2u;
 const CAP_START: u32 = 4u;
 const CAP_END: u32 = 8u;
 const RIBBON: u32 = 16u;
 const QUAD: u32 = 32u;
+const TRUNK: u32 = 64u;
 
-fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3<u32>) {
+fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3<u32>, run: u32) {
     let p = ring.p;
     let f = array<f32, 12>(p.centre.x, p.centre.y, p.centre.z, p.radius, p.along,
         p.normal.x, p.normal.y, p.normal.z, p.binormal.x, p.binormal.y, p.binormal.z, ring.slope);
@@ -234,6 +241,7 @@ fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3
     set_record(at, 19u, previous.x);
     set_record(at, 20u, previous.y);
     set_record(at, 21u, previous.z);
+    set_record(at, 22u, run);
 }
 
 // The pending ring, now that whether a tube stretch follows it is known: its
@@ -276,9 +284,10 @@ fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base
         if (!before) { flags |= CAP_START; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
         if (!after) { flags |= CAP_END; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
     }
+    if ((*w).trunk) { flags |= TRUNK; }
     if (write && base.x + (*w).counts.x < cfg.ring_budget) {
         let previous = vec3((*w).tube_start, (*w).sides, (*w).ribbon_start);
-        put_record(base.x + (*w).counts.x, ring, flags, vec3(v, t, r), previous);
+        put_record(base.x + (*w).counts.x, ring, flags, vec3(v, t, r), previous, (*w).run);
     }
     (*w).counts.x += 1u;
     (*w).tube_start = tube_start;
@@ -311,6 +320,8 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool) -> Ring {
 fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     var w: Walk;
     let c = cluster(i);
+    w.trunk = (c.flags & 8u) != 0u;
+    w.run = c.run;
     let half = 0.5 * error;
     var held = false;
     if ((c.flags & 4u) != 0u) {
@@ -331,6 +342,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
         let step = 1u << level;
         let last = c.count - 1u;
         var ka = 0u;
+        // cap: ka moves on by step each pass, to last.
         loop {
             if (ka >= last) { break; }
             let kb = min(ka + step, last);

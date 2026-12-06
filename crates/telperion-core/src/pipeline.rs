@@ -10,10 +10,12 @@
 //!    quantisation box and the wood's rings, swept once for the wood and
 //!    for leaves seated on it.
 //! 4. Outputs: the wood surface, the leaves, the field and the structure.
-//! 5. Tree mesh: wood and leaves with their union bounds (`mesh::build`).
+//! 5. Tree mesh: the curve and leaves under their union bounds, with the CPU
+//!    wood surface (`mesh::build`) or without it, as a renderer draws
+//!    (`mesh::drawn`, fn-351).
 //!
 //! Wood and leaves read only the skeleton and the plan, so where the target
-//! has threads they run concurrently, and a planned field beside the leaves.
+//! has threads they run concurrently, and the field beside the leaves.
 //! The rings are swept once, by whichever of the wood and seated leaves
 //! reaches them first; the other waits and reads them in place. Where no
 //! wood is drawn, seated leaves sweep bare rings of their own. Every stage
@@ -23,9 +25,10 @@
 //! the Plan's, the leaves', the field's.
 //! The rings' error is the wood's where the wood is drawn, else the leaves'.
 use crate::{presets::Family, tree::Tree, Result};
-use field::Field;
+#[cfg(feature = "geometry")]
+use field::Grid;
 use foliage::{plan, Element, Instances};
-pub(crate) use input::{GrowInput, Inputs, PlanInput};
+pub(crate) use input::{grown_envelope, GrowInput, Inputs, PlanInput};
 use surface::SurfaceMesh;
 
 /// How stages independent of each other are run. `Concurrent` falls back to
@@ -45,10 +48,16 @@ pub struct Request {
     /// The wood as curves, which the renderer surfaces (fn-208).
     pub curve: bool,
     pub leaves: bool,
-    /// A field at the family's limb order (`Some(None)`) or at a stated one.
-    pub field: Option<Option<u32>>,
+    /// The field read out to a grid (fn-257 R8).
+    pub field: Option<FieldRequest>,
     pub structure: bool,
+    /// Whether to export the per-limb `MotionHierarchy` rig for consumer-driven
+    /// GPU/engine wind animation (`fn-388`); zero cost when false.
+    pub motion: bool,
     pub schedule: Schedule,
+    /// The time of year flowers are drawn at, as a share of the year; none
+    /// is the flowering window's middle (fn-216).
+    pub season: Option<f64>,
     /// Milliseconds from any fixed origin; stage timings are its differences.
     pub clock: fn() -> f64,
 }
@@ -60,7 +69,9 @@ impl Default for Request {
             leaves: false,
             field: None,
             structure: false,
+            motion: false,
             schedule: Schedule::default(),
+            season: None,
             clock,
         }
     }
@@ -75,6 +86,23 @@ impl Request {
             ..Self::default()
         }
     }
+
+    /// A tree mesh without its CPU wood surface: what a renderer draws.
+    pub fn drawn() -> Self {
+        Self {
+            wood: false,
+            ..Self::mesh()
+        }
+    }
+}
+
+/// A field request names its grid: `n` cells a side over the tree's box
+/// (`field::Frame`), its limb systems opened by laterals of `limb_order` or
+/// less (the family's `clumpSystemOrder` where none is given).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FieldRequest {
+    pub n: u32,
+    pub limb_order: Option<u32>,
 }
 
 /// The monotonic clock native stages are timed by; zero where the target
@@ -95,15 +123,13 @@ pub fn clock() -> f64 {
     }
 }
 
-/// Stage 2's artifact: the solved tree and how many nodes the shell shed.
+/// Stage 2's artifact: the grown tree.
 #[derive(Debug)]
 pub struct Skeleton {
     pub tree: Tree,
-    pub shed: usize,
 }
 
-/// The placed leaves after the cull. A field that read them for a request
-/// that did not ask for leaves keeps only the counts and the box.
+/// The placed leaves after the cull.
 #[derive(Debug)]
 pub struct Leaves {
     pub instances: Instances,
@@ -153,8 +179,20 @@ pub struct Outputs {
     #[cfg(feature = "geometry")]
     pub curve: Option<surface::Curve>,
     pub leaves: Option<Leaves>,
-    pub field: Option<Field>,
+    /// The flowers, where the tree's ages flower and leaves were asked
+    /// for: their element and their florets (fn-216). None on every tree
+    /// that flowers nowhere.
+    #[cfg(feature = "geometry")]
+    pub organ: Option<crate::mesh::Foliage>,
+    /// The field read out to the request's grid (fn-257 R8).
+    #[cfg(feature = "geometry")]
+    pub field: Option<Grid>,
     pub structure: Option<Structure>,
+    /// Compact 32-byte physical motion rig derived from real wood mechanics (`fn-388`).
+    pub motion_rig: crate::motion::MotionRig,
+    /// Opt-in per-limb motion hierarchy (`Request::motion = true`, `fn-388`).
+    #[cfg(feature = "geometry")]
+    pub motion: Option<crate::motion::MotionHierarchy>,
     pub stages: Stages,
 }
 
@@ -163,45 +201,91 @@ pub struct Built {
     pub outputs: Outputs,
 }
 
-/// Stage 2: grows the family's skeleton, ready to draw. An apex that bears a
-/// rosette bears no twig: where the canopy stands a frond crown, no twig
-/// layer grows above any stem apex, so the fronds stand on bare wood.
+/// Stage 2: the closed-loop grower grows the family's continuous traits to
+/// its age (`grow::grow`, fn-384).
 pub(crate) fn skeleton(input: GrowInput) -> Result<Skeleton> {
-    let crowned = input.canopy.rosette_fronds > 0;
-    let report = branching::crowned(input.skeleton, input.radii, crowned)?;
     Ok(Skeleton {
-        tree: report.tree,
-        shed: report.shed,
+        tree: grow::grow(input)?,
     })
+}
+
+/// The scaffold's grower, today's stage 2 before the engine, which no
+/// production path reaches: the suite's tests of its stages grow their
+/// trees with it until it is removed (fn-198 R0). An apex that bears a
+/// rosette bears no twig under a frond crown.
+#[cfg(test)]
+pub(crate) fn scaffold(family: &Family) -> Result<Tree> {
+    let crowned = family.canopy.rosette_fronds > 0.0;
+    Ok(branching::crowned(&family.skeleton, family.radii, crowned)?.tree)
 }
 
 /// The first step of expansion, which every solved tree passes, grown here
 /// or handed in: where the canopy keeps the bases of its shed fronds, they
-/// are hung on every stem as wood of their own, after the radius solve so
-/// no base thickens the trunk.
+/// are hung on every stem as wood of their own, and where its fronds draw a
+/// rachis each frond's axis beside them, after the radius solve so neither
+/// thickens the trunk. An axis's young stations read the leaf element's
+/// length, built from its rows only where an axis is drawn.
 pub(crate) fn clothe(tree: &mut Tree, inputs: &Inputs) -> Result<()> {
-    branching::clothe_leaf_bases(tree, &inputs.plan.canopy)
+    let p = &inputs.plan.canopy;
+    let blade = match foliage::draws_rachis(p) {
+        true => foliage::blade(&foliage::build_element(inputs.plan.element)?),
+        false => 0.0,
+    };
+    branching::clothe(tree, p, blade)
 }
 
 /// Runs every stage the request needs, from the family on. The family is
-/// read once, into each stage's own input.
+/// read once, into each stage's own input. A field's grid is checked
+/// before any stage runs.
 pub fn build(family: &Family, request: Request) -> Result<Built> {
+    if let Some(f) = request.field {
+        field::Frame::side(f.n)?;
+    }
     let started = (request.clock)();
-    let mut skeleton = skeleton(GrowInput::of(family))?;
-    let inputs = Inputs::of(family);
-    clothe(&mut skeleton.tree, &inputs)?;
-    // The skeleton's time keeps the clothing it always held.
-    let grown = (request.clock)();
-    let mut outputs = outputs(&skeleton.tree, &inputs, request)?;
-    outputs.stages.skeleton_ms = grown - started;
-    outputs.stages.total_ms = (request.clock)() - started;
+    let mut skeleton = skeleton(GrowInput::of(family)?)?;
+    let outputs = from_tree(family, &mut skeleton.tree, request, started)?;
     Ok(Built { skeleton, outputs })
 }
 
+/// Runs stages 3+ (clothe, fit, outputs) on an already-grown `Tree` through the single pipeline.
+pub(crate) fn from_tree(
+    family: &Family,
+    tree: &mut Tree,
+    request: Request,
+    started: f64,
+) -> Result<Outputs> {
+    crate::memory::stage::at(crate::memory::stage::CLOTHE);
+    let inputs = Inputs::of(family, grown_envelope(tree));
+    clothe(tree, &inputs)?;
+    fitted(tree);
+    // The skeleton's time keeps the clothing it always held.
+    let grown = (request.clock)();
+    let mut outputs = outputs(tree, &inputs, request)?;
+    outputs.stages.skeleton_ms = grown - started;
+    outputs.stages.total_ms = (request.clock)() - started;
+    Ok(outputs)
+}
+
+/// Gives back what growth reserved past the tree's own length before the
+/// wood reserves its buffers (fn-291 R2a): a node buffer doubled while it
+/// grew keeps up to twice its nodes, and 32-bit Wasm holds the spare through
+/// the build.
+fn fitted(tree: &mut Tree) {
+    tree.nodes.shrink_to_fit();
+    tree.sections.shrink_to_fit();
+    tree.frames.shrink_to_fit();
+    tree.keys.shrink_to_fit();
+    tree.grown.shrink_to_fit();
+    tree.blooms.shrink_to_fit();
+    tree.clusters.shrink_to_fit();
+    tree.clustered.shrink_to_fit();
+    tree.leafing.shrink_to_fit();
+    tree.unfolding.shrink_to_fit();
+}
+
 /// Runs stages 3 and 4 on a skeleton already grown. Without the `geometry`
-/// feature only the plan's outputs are built: the field from the leaf plan
-/// and the structure. Wood, leaves and a field a family's plan cannot
-/// describe are refused there, since they need placement.
+/// feature only the structure is built: wood, leaves and the field, which
+/// reads the drawn tree, are refused there by name.
 pub(crate) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<Outputs> {
     #[cfg(feature = "geometry")]
     return drawn::outputs(tree, inputs, request);
@@ -209,6 +293,11 @@ pub(crate) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
     planned::outputs(tree, inputs, request)
 }
 
+// The scaffold's parameter groups, its leaf bases and the skeleton's
+// validation. Its grower (the scaffold, its twig layer and radius solve)
+// compiles only into tests: no production path reaches it since the engine
+// is stage 2 (fn-198), and the suite grows its tests' trees with it until
+// fn-288 removes it.
 mod bias;
 mod branching;
 mod colonization;
@@ -218,6 +307,10 @@ mod foliage;
 // Reached only by the suite, which holds a prediction to the specimen.
 #[cfg(all(test, feature = "geometry"))]
 mod footprint;
+pub(crate) mod grow;
+/// Thinnest resolved wood radius in metres (shared by surface and leaflet bounds).
+pub(crate) const FINEST: f64 = 2e-4;
+
 mod radius;
 mod surface;
 mod twigs;
@@ -233,8 +326,9 @@ mod drawn;
 #[cfg(feature = "geometry")]
 pub mod executor;
 mod input;
+pub mod measures;
 #[cfg(not(feature = "geometry"))]
 mod planned;
 mod stage;
-#[cfg(test)]
+#[cfg(all(test, feature = "geometry"))]
 mod tests;

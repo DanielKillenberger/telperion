@@ -5,7 +5,7 @@
 use crate::{
     bias::SupernaturalParams,
     catalogue::{linear, walk},
-    presets::Family,
+    presets::{space::Space, Family},
     Error, Result,
 };
 
@@ -13,8 +13,6 @@ use crate::{
 /// returned unchanged. The two rows are read at one seed — the result carries
 /// `a`'s, and the caller sets the seed it wants on both before it asks.
 ///
-/// A spacing whose zero grows nothing walks as the density it stands for, so
-/// a walk from none thins in from nothing rather than arriving at its closest.
 /// Angles take the shortest path between their two bearings. Counts are
 /// rounded last, and the leaf's counts are rounded the way its own rule
 /// demands: lobes down and sections up, so a margin that is legal at both ends
@@ -25,6 +23,31 @@ pub fn families(a: &Family, b: &Family, t: f64) -> Result<Family> {
     if !t.is_finite() || !(0.0..=1.0).contains(&t) {
         return Err(Error::InvalidInput("blend parameter"));
     }
+    mixed(a, b, t)
+}
+
+/// The weighted centroid of `points` at `shares`.
+pub fn centroid(points: &[(&Family, f64)]) -> Result<Family> {
+    let total: f64 = points.iter().map(|(_, w)| w).sum();
+    let bad = |w: &f64| !w.is_finite() || *w < 0.0;
+    if points.iter().any(|(_, w)| bad(w)) || !(total > 0.0 && total.is_finite()) {
+        return Err(Error::InvalidInput("blend weights"));
+    }
+    // Shares, so weights near the largest double weigh as their ratios do.
+    let shares: Vec<(&Family, f64)> = points.iter().map(|&(p, w)| (p, w / total)).collect();
+    let (first, rest) = shares.split_first().expect("a positive total has a point");
+    let (mut mean, mut seen) = (first.0.clone(), first.1);
+    for &(point, share) in rest {
+        seen += share;
+        if seen > 0.0 {
+            mean = mixed(&mean, point, share / seen)?;
+        }
+    }
+    Ok(mean)
+}
+
+/// Every row `t` of the way from `a` to `b`, before the size is matched.
+fn mixed(a: &Family, b: &Family, t: f64) -> Result<Family> {
     if t == 0.0 {
         return Ok(a.clone());
     }
@@ -82,6 +105,8 @@ pub fn families(a: &Family, b: &Family, t: f64) -> Result<Family> {
     );
     g.max_nodes = (oa.max_nodes.is_some() || ob.max_nodes.is_some())
         .then(|| linear(ga.max_nodes as f64, gb.max_nodes as f64, t).round() as usize);
+    f.space = Space;
+    f.supernatural = crate::supernatural::blend(a, b, t);
     Ok(f)
 }
 
@@ -117,7 +142,7 @@ fn supernatural(a: SupernaturalParams, b: SupernaturalParams, t: f64) -> Superna
 mod tests {
     use super::*;
 
-    use crate::catalogue::{degrees, density};
+    use crate::catalogue::degrees;
 
     #[test]
     fn a_walk_rounds_each_kind_of_number_the_way_its_rule_demands() {
@@ -150,12 +175,6 @@ mod tests {
             (4, 21)
         );
         assert_eq!(at(0.4).skeleton.attractors, 400);
-        // A spacing walks as its density: halfway from none to a shoot every
-        // 10 cm is one every 20, and between two spacings the harmonic mean.
-        assert_eq!(density(0.0, 0.1, 0.5), 0.2);
-        assert_eq!(density(0.1, 0.0, 1.0), 0.0);
-        assert!((density(0.1, 0.3, 0.5) - 0.15).abs() < 1e-12);
-        assert_eq!(density(0.0, 0.1, 1e-9), 1000.0);
         // An override neither row states stays the envelope's to answer.
         assert_eq!(overridden(None, None, 1.0, 2.0, 0.5), None);
         assert_eq!(overridden(None, Some(2.0), 1.0, 2.0, 0.5), Some(1.5));
@@ -181,7 +200,12 @@ mod tests {
         assert!(
             (half.bark_red - (from.material.bark_red + to.material.bark_red) / 2.0).abs() < 1e-12
         );
-        assert!((half.interior_darkening - 0.625).abs() < 1e-12);
+        assert!(
+            (half.interior_darkening
+                - (from.material.interior_darkening + to.material.interior_darkening) / 2.0)
+                .abs()
+                < 1e-12
+        );
     }
 
     #[test]

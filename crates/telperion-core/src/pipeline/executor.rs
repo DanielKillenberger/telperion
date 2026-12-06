@@ -1,24 +1,17 @@
-//! The interface a second executor builds through: the GPU executor in
-//! telperion-render. It hands out prepared artifacts
-//! and the CPU steps that make them, never a stage to chain; each step is
-//! synchronous, so the executor keeps its own schedule and overlap around
-//! them. `docs/pipeline.md` has the rationale.
-pub use super::input::LeafInput;
-use super::{GrowInput, Inputs, Request};
+//! The pipeline's stages as tools and tests reach them: a family's grown
+//! tree and its expansion, and the CPU steps that make its artifacts,
+//! never a stage to chain. `docs/pipeline.md` has the rationale.
+use super::{grown_envelope, GrowInput, Inputs, Request};
 use crate::{
     envelope::Envelope,
+    math::Vec3,
     mesh::{self, TreeMesh},
     pipeline::foliage::{
         self,
         prepared::{self, PreparedStations},
         CanopyParams, Element, ElementParams, Reference, TwigPlacement,
     },
-    pipeline::surface::{
-        self,
-        compact::{CompactSurface, CompactWithContacts},
-        prepared::{PreparedSurface, PreparedWithContacts},
-        Curve, SurfaceMesh,
-    },
+    pipeline::surface::{self, Curve, SurfaceMesh},
     presets::Family,
     tree::Tree,
     Error, Result,
@@ -32,16 +25,40 @@ pub struct Grown {
 
 /// Stage 2: the family read once into its stage inputs, and its skeleton.
 pub fn grow(family: &Family) -> Result<Grown> {
-    let tree = super::skeleton(GrowInput::of(family))?.tree;
-    let inputs = Inputs::of(family);
+    let tree = super::skeleton(GrowInput::of(family)?)?.tree;
+    let inputs = Inputs::of(family, grown_envelope(&tree));
     Ok(Grown { tree, inputs })
 }
 
-/// A solved tree the caller already holds, read with this family's inputs:
-/// the same expansion `grow` leads to, for a tree the executor was handed
-/// (its tests' hand-built trees). Building a tree stays inside the pipeline.
+/// Stage 3's tree-free checks, in the order their errors answer: the
+/// element and its own check, the twig placement, the shell depth and the
+/// canopy's rows.
+fn planned(inputs: &Inputs) -> Result<(Element, TwigPlacement)> {
+    let plan = &inputs.plan;
+    let element = foliage::build_element(plan.element)?;
+    element.validate()?;
+    let twig = plan.twig.clone()?;
+    check_shell(inputs)?;
+    foliage::canopy_rows(plan.canopy, Some(twig))?;
+    Ok((element, twig))
+}
+
+/// The shell depth, refused unless a share.
+fn check_shell(inputs: &Inputs) -> Result<()> {
+    let shell = inputs.leaves.shell_depth;
+    if !shell.is_finite() || !(0.0..=1.0).contains(&shell) {
+        return Err(Error::InvalidInput("shell depth"));
+    }
+    Ok(())
+}
+
+/// A solved tree the caller already holds, read with this family's inputs
+/// and the envelope it grew to: the same expansion `grow` leads to, for a
+/// tree the caller was handed (its tests' hand-built trees). Growing a
+/// tree stays inside the pipeline: nothing outside it converts the engine's
+/// structure (fn-198).
 pub fn expand(tree: Tree, family: &Family) -> Result<Expansion> {
-    let inputs = Inputs::of(family);
+    let inputs = Inputs::of(family, grown_envelope(&tree));
     Grown { tree, inputs }.expansion()
 }
 
@@ -52,23 +69,17 @@ pub fn element(params: ElementParams) -> Result<Element> {
 
 impl Grown {
     /// Stage 3's descriptors, in the order their errors answer: the leaf
-    /// bases hung on the stems, the element and its own check, the twig
-    /// placement, the shell depth and the box leaves are quantised against.
+    /// bases hung on the stems, then `planned`'s, then the reach the box
+    /// leaves are quantised against is grown by.
     pub fn expansion(self) -> Result<Expansion> {
-        let mut tree = self.tree;
-        super::clothe(&mut tree, &self.inputs)?;
-        let plan = &self.inputs.plan;
-        let element = foliage::build_element(plan.element)?;
-        element.validate()?;
-        let twig = plan.twig.clone()?;
-        let shell = self.inputs.leaves.shell_depth;
-        if !shell.is_finite() || !(0.0..=1.0).contains(&shell) {
-            return Err(Error::InvalidInput("shell depth"));
-        }
-        let reference = Reference::grown(&tree, plan.reach.clone()?);
+        let (mut tree, inputs) = (self.tree, self.inputs);
+        super::clothe(&mut tree, &inputs)?;
+        let (raw_element, twig) = planned(&inputs)?;
+        let element = super::stage::leaf_element(&tree, &inputs.plan, raw_element);
+        let reference = Reference::grown(&tree, inputs.plan.reach.clone()?);
         Ok(Expansion {
             tree,
-            inputs: self.inputs,
+            inputs,
             element,
             twig,
             reference,
@@ -76,7 +87,7 @@ impl Grown {
     }
 }
 
-/// A grown tree prepared for expansion by another executor.
+/// A grown tree prepared for expansion.
 pub struct Expansion {
     tree: Tree,
     inputs: Inputs,
@@ -92,18 +103,8 @@ impl Expansion {
     pub fn element(&self) -> &Element {
         &self.element
     }
-    pub fn into_element(self) -> Element {
-        self.element
-    }
-    pub fn twig(&self) -> TwigPlacement {
-        self.twig
-    }
     pub fn reference(&self) -> Reference {
         self.reference
-    }
-    /// The rows leaves are placed and culled by.
-    pub fn leaves(&self) -> LeafInput {
-        self.inputs.leaves
     }
     fn envelope(&self) -> Envelope {
         self.inputs.leaves.envelope
@@ -112,64 +113,19 @@ impl Expansion {
         self.inputs.leaves.canopy
     }
 
-    /// Whether the family's leaves stand on regular twig stations.
-    pub fn supports_stations(&self) -> bool {
-        prepared::supports_stations(self.canopy(), Some(self.twig))
-    }
-    /// Whether the wood's section is round: no lobes, or lobes of no depth.
-    pub fn round_section(&self) -> bool {
-        let s = &self.inputs.surface.params;
-        s.lobes == 0 || s.lobe_depth == 0.0
-    }
-    /// Whether leaves of some size are seated on the wood.
-    pub fn seats(&self) -> bool {
-        let c = self.canopy();
-        c.surface_contact > 0.0 && c.size != 0.0
+    /// The corners of the leaf box of the nodes `keep` keeps, and the
+    /// root's position: combined by their corners, exactly the box of the
+    /// whole (`reference`).
+    pub fn wood_box(&self, keep: impl Fn(usize) -> bool) -> Result<(Vec3, Vec3)> {
+        Ok(self.inputs.plan.reach.clone()?.wood_box(&self.tree, keep))
     }
 
-    /// The wood's compact rings.
-    pub fn compact(&self) -> Result<CompactSurface> {
-        let s = &self.inputs.surface;
-        surface::compact::prepare(&self.tree, s.height, &s.params)
-    }
-    /// The wood's compact rings with the node contacts seated leaves read.
-    pub fn compact_with_contacts(&self) -> Result<CompactWithContacts<'_>> {
-        let s = &self.inputs.surface;
-        surface::compact::prepare_with_contacts(&self.tree, s.height, &s.params)
-    }
-    /// Stations tied to the compact rings' emitted vertices.
-    pub fn compact_stations(
-        &self,
-        shared: &CompactWithContacts<'_>,
-    ) -> Result<Option<PreparedStations<()>>> {
-        let (envelope, canopy) = (self.envelope(), self.canopy());
-        prepared::prepare_compact_stations(shared, envelope, canopy, Some(self.twig))
-    }
     /// Stations with contact rings of their own; `None` where the family has
     /// no regular stations.
     pub fn stations(&self) -> Result<Option<PreparedStations>> {
         let (envelope, canopy) = (self.envelope(), self.canopy());
         let params = &self.inputs.surface.params;
         prepared::prepare_stations(&self.tree, envelope, canopy, Some(self.twig), params)
-    }
-    /// The canonical float32 wood with its node contacts; `None` where the
-    /// CPU builder must sweep it.
-    pub fn prepared_with_contacts(&self) -> Result<Option<PreparedWithContacts<'_>>> {
-        let s = &self.inputs.surface;
-        surface::prepared::prepare_with_contacts(&self.tree, s.height, &s.params)
-    }
-    /// Stations borrowing the canonical wood's contacts.
-    pub fn shared_stations<'a>(
-        &self,
-        shared: &'a PreparedWithContacts<'_>,
-    ) -> Result<Option<PreparedStations<&'a [f32]>>> {
-        let (envelope, canopy) = (self.envelope(), self.canopy());
-        prepared::prepare_shared_stations(shared, envelope, canopy, Some(self.twig))
-    }
-    /// The canonical float32 wood; `None` where the CPU builder must sweep it.
-    pub fn prepared_wood(&self) -> Result<Option<PreparedSurface>> {
-        let s = &self.inputs.surface;
-        surface::prepared::prepare(&self.tree, s.height, &s.params)
     }
     /// The wood as curves (fn-208): every run's ring points and frames, the
     /// run table and the clusters a view culls by, which the wood is surfaced
@@ -183,8 +139,7 @@ impl Expansion {
         let s = &self.inputs.surface;
         surface::build(&self.tree, s.height, &s.params)
     }
-    /// The pipeline's own CPU build of this tree: the reference a GPU
-    /// expansion falls back to.
+    /// The pipeline's own build of this tree.
     pub fn mesh(&self) -> Result<TreeMesh> {
         mesh::assembled(super::outputs(&self.tree, &self.inputs, Request::mesh())?)
     }

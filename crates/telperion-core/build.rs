@@ -31,7 +31,6 @@ fn main() {
         let constant = id.replace('-', "_").to_ascii_uppercase();
         out += &format!("crate::preset_values!({constant}, {name:?}, [\n");
         for row in rows {
-            // The shortest text that reads back as the same double.
             let value = row.number();
             out += &format!(
                 "    ({}, {:?}, {:?}, {value:?}),\n",

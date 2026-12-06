@@ -1,9 +1,9 @@
 # Silver birch, Betula pendula.
 # Rows off the default family, checked against the catalogue as core compiles.
 
-# Mature open-grown Betula pendula. Envelope height is the 18 m
-# reference at 70 yr; pendulous laterals.
-/age = 70.0
+# Mature open-grown Betula pendula, grown by the engine (fn-213); the
+# habit, envelope and twig-layer rows below are today's generator's and
+# the engine reads none of them.
 /skeleton/habit/apicalDominance = 0.45
 /skeleton/habit/whorlStrength = 0.2
 /skeleton/habit/leaderInternode = 1.6
@@ -89,9 +89,14 @@
 /skeleton/twigs/twig/diameter = 0.003
 /skeleton/twigs/twig/length = 0.45
 
-# A leaf every 60 mm of shoot: two stems carry two crowns' worth of
-# shoots inside one shell, and at the single stem's 36 mm the curtain
-# closed back into a mass with no sky through it.
+# The engine tree's grown shoots carry a leaf station every 20 mm, the
+# family's default, so short shoots carry leaves and the crown stays
+# open (fn-213 round 2). Round 3 (host: a leafy mass along the strands)
+# puts one every 12 mm. Round 11 (owner: leaves "small and numerous ...
+# like they just fill the twigs length"): one every 60 mm, a leaf a node of
+# the strand's 0.06 m internode, so 4 to 6 a year's growth, inside the 3 to
+# 7 leaves a long shoot bears (SU03). Round 12: a short shoot bears no leaf
+# along its length but a cluster of three at its tip (/space/ages/14).
 /skeleton/twigs/twig/internodeLength = 0.06
 /skeleton/twigs/twig/bearingDiameter = 0.02
 
@@ -150,12 +155,17 @@
 # each margin stand for its teeth: the lobe rows cut symmetric notches,
 # not the forward-leaning double teeth the photograph shows, which are
 # fn-60's. Thirty-two stations keep the outline from reading as facets.
-/element/length = 0.055
-/element/width = 0.045
-/element/connectorLength = 0.022
+# Round 11: Flora of China (Betula pendula): "Petiole slender, 2-3 cm;
+# leaf blade triangular-ovate or rhombic-ovate, 3-7.5 x 1.5-6 cm ... base
+# truncate, broadly cuneate ... apex acuminate". A 5.0 by 3.7 cm blade
+# (the ranges' middles) varying 0.3 either way (35 to 65 mm), on a 2.5 cm
+# stalk, widest near its truncate base and drawn to an acuminate tip.
+/element/length = 0.05
+/element/width = 0.037
+/element/connectorLength = 0.025
 /element/widestAt = 0.2
 /element/baseFullness = 0.3
-/element/tipSharpness = 1.1
+/element/tipSharpness = 1.5
 /element/lobeCount = 8
 /element/lobeDepth = 0.1
 /element/axialSegments = 32
@@ -170,7 +180,7 @@
 # half of the row a leaf could not reach before.
 /canopy/upward = -0.35
 /canopy/divergence = 180.0
-/canopy/sizeVariation = 0.2
+/canopy/sizeVariation = 0.3
 /material/barkRed = 0.78
 /material/barkGreen = 0.76
 /material/barkBlue = 0.7
@@ -187,41 +197,67 @@
 # 0.066 on the exposure its trunk reads 0.78/0.78/0.71 on, R:G:B
 # 1:0.69:0.49 in its darker band. The matched still reddens a row:
 # 0.10/0.06/0.045 drew that band at 1:0.51:0.35, so the row is the
-# greyer red-brown that draws it near the photograph's. White from
-# about 4 cm across.
-/material/shootRed = 0.095
-/material/shootGreen = 0.07
-/material/shootBlue = 0.055
-/material/shootRadius = 0.01
+# greyer red-brown that draws it near the photograph's. On the engine
+# tree (fn-213 round 2, host: a birch is white on the stem and thick
+# limbs only, its fine wood dark) wood under 3 cm in radius keeps the
+# shoot colour and whitens by 6 cm.
+# Round 9 (host: the bare crown should read white limbs through a
+# grey-brown haze): code read S1's crown haze, the pixels not sky in its
+# upper crown, at sRGB 93/70/76, a purple-grey brown with blue above
+# green; the row is set to that hue, a little lighter (S3's upper crown
+# reads 127/111/107).
+/material/shootRed = 0.12
+/material/shootGreen = 0.09
+/material/shootBlue = 0.09
+/material/shootRadius = 0.03
 
 # A light, yellow-green blade, paler beneath. S-WHOLE's crown reads
 # R:G:B 1:1.38:0.79 linear in its middle band (sRGB 92/108/82); the
 # older 0.055/0.165/0.035 drew that band at 1:1.93:0.79, a bluer and
-# darker green, and the rows below draw it at 83/105/73.
-/material/leafFrontRed = 0.1
-/material/leafFrontGreen = 0.19
-/material/leafFrontBlue = 0.06
-/material/leafBackRed = 0.2
-/material/leafBackGreen = 0.28
-/material/leafBackBlue = 0.14
+# darker green, and the rows below draw it at 83/105/73. On the engine
+# tree that read bluish beside S2 (host, fn-213 sheet 1); the blade is
+# warmed towards a bright yellow-green.
+# Round 11 (owner: "weird color"): code read S2-Oslo's crown leaf pixels,
+# sRGB to linear, on the exposure its sunlit white stem reads the bark
+# rows (0.78/0.76/0.70) on, keeping only the sunlit ones (host: the
+# renderer shades again): those above the crown's median luminance,
+# clear of the shadow mode below it, 0.227/0.241/0.111 (leaf_colour.py).
+# No reference shows a leaf's underside or a backlit leaf apart from the
+# rest, so the back and the transmitted tint take the same colour.
+/material/leafFrontRed = 0.062
+/material/leafFrontGreen = 0.125
+/material/leafFrontBlue = 0.032
+/material/leafBackRed = 0.078
+/material/leafBackGreen = 0.138
+/material/leafBackBlue = 0.042
+
+# The old birch's base turns dark-fissured on grey-white ridged plates
+# (fn-383 Rung 2A polish): medium grey-white mature plate crests split by
+# deep black fissures (-0.44) rather than a uniform dark grey band speckled
+# by high-strength 1 cm lichen.
+/material/matureRed = 0.24
+/material/matureGreen = 0.23
+/material/matureBlue = 0.21
+/material/matureFurrowStrength = 0.9
+/material/matureRadius = 0.155
+/material/matureSpan = 0.055
 
 /material/hueRangeLow = -0.025
 /material/hueRangeHigh = 0.025
-/material/interiorDarkening = 0.15
+/material/interiorDarkening = 0.3
 
-# fn-40: the old base is dark and fissured and the stem above it
-# smooth. Relief comes in with maturity, from a radius of one ridge
-# width to two and a half, so at 8 cm it holds the root flare (20 cm
-# at a quarter metre, 13 cm at one metre, 10 cm by four at seed 1)
-# and leaves the stem and every limb smooth. Long, deep furrows.
-/material/ridgeScale = 0.08
-/material/plateScale = 0.4
+# fn-40 / fn-383 polish: ridgeScale = 0.045 and plateScale = 0.14 draw
+# coarse dark vertical fissures across the lower bole while furrowStrength
+# stays 0 on smooth white upper bark.
+/material/ridgeScale = 0.045
+/material/plateScale = 0.14
 /material/roughnessDetail = 0.1
 /material/veinScale = 6.0
 /material/veinContrast = 0.8
 /material/transmissionStrength = 0.6
-/material/transmissionRed = 0.28
-/material/transmissionGreen = 0.55
+/material/transmissionRed = 0.16
+/material/transmissionGreen = 0.34
+/material/transmissionBlue = 0.06
 /material/thickness = 0.45
 /material/fissureRed = -0.44
 /material/fissureGreen = -0.44
@@ -240,7 +276,7 @@
 /material/marginRed = 0.03
 /material/marginGreen = 0.05
 /material/marginBlue = 0.01
-/material/cuticleGloss = 0.28
+/material/cuticleGloss = 0.18
 /material/skyOcclusionStrength = 0.4
 
 # The plate network as peeling strips: 1.5 cm plates at the base's
@@ -262,35 +298,31 @@
 # stem's pixels read near-black against the photograph's 11%; a
 # third peeled, a grey inner bark and lighter dashes and fissures
 # read 6%, and the stem is mostly white as the photograph's is.
-/material/lichenScale = 0.01
-/material/lichenCoverage = 1.0
+/material/lichenScale = 0.015
+/material/lichenCoverage = 0.65
 /material/lichenRed = 0.5
 /material/lichenGreen = 0.5
 /material/lichenBlue = 0.48
-/material/lichenStrength = 0.45
+/material/lichenStrength = 0.15
 /material/lenticelDensity = 18.0
 /material/lenticelLength = 0.06
-/material/lenticelStrength = 0.72
-/material/lenticelTint = -0.62
+/material/lenticelStrength = 0.82
+/material/lenticelTint = -0.74
 /material/peelCurl = 0.3
 /material/peelRed = 0.33
 /material/peelGreen = 0.315
 /material/peelBlue = 0.29
 
 # The same canopy as the beech's (fn-52), with a softer terminator
-# for the airy hanging crown and a less glossy cuticle. Set against
-# S-WHOLE, whose centre pixels sit above half brightness a fifth of
-# the time: this row puts 20% of the leaf pixels there, where the
-# card put 2%, and the centre's leaf pixels read 81 against the
-# photograph's 83.
-/material/canopyNormal = 0.8
-/material/lightWrap = 0.5
-/material/diffuseTransmission = 1.0
-/material/leafSheen = 0.06
+# for the airy hanging crown and a less glossy cuticle.
+/material/canopyNormal = 0.72
+/material/lightWrap = 0.38
+/material/diffuseTransmission = 0.85
+/material/leafSheen = 0.03
 
-# S-WHOLE's crown falls from 153 at the top sixth to 38 at the
-# bottom; 0.2 a radius draws 156 to 45.
-/material/crownShade = 0.2
+# Crown and per-clump depth shading (fn-383 Rung 2A polish).
+/material/crownShade = 0.32
+/material/lobeShade = 0.65
 
 # fn-55: as the beech's. S-BARK's chalk white is grained at the pixel
 # in the photograph: 2 mm cells, two and a bit pixels at S-BARK's
@@ -302,9 +334,77 @@
 /material/barkGrainStrength = 0.15
 /material/bladeGrainScale = 90.0
 /material/bladeGrainStrength = 0.3
+# fn-270 R5c: leaves "turn yellow in autumn" (RHS, Betula pendula):
+# "yellow", #ffff14 in the xkcd colour survey, as linear reflectance;
+# named, not measured.
+/material/leafDeadRed = 1.0
+/material/leafDeadGreen = 1.0
+/material/leafDeadBlue = 0.007
 
 # Left at the default family:
 # The shell depth. Sky through the crown: a curtain three and a half metres long fills the
 # shell twice over, and the photograph's birch is a light tree. Retaining
 # less than half the shell's depth is what lets the light back in.
 # The default dead colour: this table keeps no skirt to show it on.
+
+# The rows the tree-space example restated for a tree that grows its own
+# shoots (fn-193 to fn-196): leaves along the grown shoots, no clusters
+# seated along slender wood.
+/canopy/shootRadius = 0.03
+
+# Every leaf the grown shoots carry is kept, as on the other engine
+# trees: the cull's shell is the whole crown.
+/shellDepth = 1.0
+
+# The age the harness opens the tree at (fn-198 host decision 5); the
+# engine grows the tree to it.
+/age = 40.0
+
+# Closed-loop continuous physiology and architecture traits (fn-384 Rung 2B).
+/traits/wood/rhoDry = 510.0
+/traits/wood/rhoGreen = 930.0
+/traits/wood/moeGpa = 9.9
+/traits/wood/workingStressMpa = 14.0
+/traits/wood/carbonFraction = 0.472
+/traits/wood/leafPerSapwoodLo = 0.217
+/traits/wood/leafPerSapwoodHi = 0.217
+/traits/wood/sapwoodRingsLo = 40.0
+/traits/wood/sapwoodRingsHi = 40.0
+/traits/wood/lmaC = 0.0348
+/traits/wood/leafWetKgM2 = 0.16
+/traits/wood/leafDarkRespRate = 1.0
+/traits/wood/frootMaintRate = 0.95
+/traits/wood/pMax = 0.56
+/traits/wood/lightHalf = 0.135
+/traits/wood/extinctionK = 0.5
+/traits/form/heightScale = 30.0
+/traits/form/shootMaxM = 1.12
+/traits/form/apicalControl = 0.69
+/traits/form/branchReadiness = 4.8
+/traits/form/paStepBranch = 0.165
+/traits/form/paAgingRate = 0.006
+/traits/form/insertionRad = 0.54
+/traits/form/insertionPaSlope = 0.28
+/traits/form/lateralAngleTarget = 0.86
+/traits/form/lateralPitchHi = 0.24
+/traits/form/tropism = 0.7
+/traits/form/tropismHi = 0.22
+/traits/form/phototropism = 0.2
+/traits/form/wanderRadPerM = 0.18
+/traits/form/wanderHi = 0.48
+/traits/form/sympodialAbort = 0.015
+/traits/form/phyllotaxisRad = 2.51327412
+/traits/form/acrotonyStart = 0.42
+/traits/form/lateralPlanarity = 0.0
+/traits/form/crownClearFrac = 0.2
+/traits/form/primaryRadiusM = 0.005
+/traits/form/budStockPerM = 20.0
+/traits/form/budDecayRate = 0.04
+/traits/form/fineShootLenM = 0.085
+/traits/form/fineShootLeafM2 = 0.03
+/traits/form/twigDroopLo = 1.2
+/traits/form/twigDroopHi = 3.4
+/traits/form/twigReachM = 1.45
+/traits/form/twigPlagiotropy = 0.08
+/traits/form/twigLightSeek = 0.15
+/traits/form/twigForkProb = 0.55

@@ -1,0 +1,16 @@
+{
+  "assignee": null,
+  "claim_note": "",
+  "claimed_at": null,
+  "created_at": "2026-12-05T20:17:03.211935Z",
+  "depends_on": [
+    "fn-388-living-wood-biomechanics-smooth-grow-in.3"
+  ],
+  "id": "fn-388-living-wood-biomechanics-smooth-grow-in.4",
+  "priority": null,
+  "spec": "fn-388-living-wood-biomechanics-smooth-grow-in",
+  "spec_path": ".flow/tasks/fn-388-living-wood-biomechanics-smooth-grow-in.4.md",
+  "status": "done",
+  "title": "Re-verify all gates, visual stills, and cross-family Codex SHIP review",
+  "updated_at": "2026-12-05T20:17:03.211935Z"
+}

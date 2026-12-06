@@ -1,6 +1,5 @@
-mod transcendental;
+pub(crate) use crate::support::Transcendental;
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
-pub(crate) use transcendental::Transcendental;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]

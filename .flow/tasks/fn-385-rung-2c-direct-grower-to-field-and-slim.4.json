@@ -1,0 +1,14 @@
+{
+  "assignee": null,
+  "claim_note": "",
+  "claimed_at": null,
+  "created_at": "2026-12-04T20:46:07.837999Z",
+  "depends_on": [],
+  "id": "fn-385-rung-2c-direct-grower-to-field-and-slim.4",
+  "priority": null,
+  "spec": "fn-385-rung-2c-direct-grower-to-field-and-slim",
+  "spec_path": ".flow/tasks/fn-385-rung-2c-direct-grower-to-field-and-slim.4.md",
+  "status": "done",
+  "title": "Verify npm build, Wasm browser/dist tests, budgets, and workspace CI gate",
+  "updated_at": "2026-12-04T20:46:07.837999Z"
+}

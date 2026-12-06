@@ -1,0 +1,55 @@
+# Changelog
+
+## 0.2.0
+
+Against 0.1.4 (tagged 25 Sep 2026).
+
+### What changed in the trees
+
+- **Closed-loop physiological grower (`/traits`).** 0.1.4 drew a crown inside an authored envelope by space colonization. 0.2.0 grows every tree year by year from its seed on the CPU through one closed-loop physiological grower (`pipeline/grow`): buds carry a continuous physiological age (`pa`), an occupancy-voxel light field and carbon/respiration balance decide shoot extension and shedding, and pipe-model sapwood plus heartwood lay down girth (`fn-384`, `fn-385`). The legacy `telperion-space` crate and `/space` rows are removed.
+- **Living wood biomechanics.** Branching junctions carry organic buttress/collar transitions, conifer shoots emit needle-bearing lateral shootlets, and cantilevered limbs sag and creep gradually across years under green-wood modulus of elasticity (`moeGpa`) and seasonal leaf load (`fn-388`).
+- **Incremental annual growth & smooth unfolding.** `mesh::GrowthSession` and `WebRenderer.beginGrowth(family)` step year by year through the single pipeline with both four-season phenology (`draw(age)`) and smooth multi-year time-lapse unfolding (`drawUnfolding(age)`) that elongates new shoots without blinking leaves (`fn-387`, `fn-388`).
+- **Physical wind & portable `MotionRig`.** Every build emits a compact, renderer-agnostic `MotionRig` / `MotionHierarchy` (structural limbs, parent chain, cantilever stiffness, leaf/organ bindings) derived from the grown tree (`fn-388`). `telperion-render` drives it with a consumer-owned hierarchical spring-damper wind solver (`windStrength`, `windDirection`, `windGust` on `SceneRow`) using rigid cantilever pivot rotation and petiole-hinged leaf flutter — compacted to 384 structural limbs so even Laurelin steps in ~0.07 ms/frame CPU.
+- **2,048-square shadows and warmer daylight shading.** Upgraded the sun depth map to 2,048×2,048 with 5×5 PCF filtering, warm-sun / sky-fill leaf shading, backlit subsurface translucency, and frustum-cached compute leaf selection (`fn-383`, `fn-386`).
+- **One grower, on the CPU.** The GPU grower and device expansion are deleted; every entry grows on the CPU natively and in Wasm, and the GPU only draws (`fn-353`).
+- **Ring sides by width.** The CPU wood mesh cuts each run with the fewest sides that stay within 0.2 mm of the circle, capped at `radialSegments` (`fn-362`).
+- **European beech preset** beside the seven presets shipped in 0.1.4 (eight total: Ordinary, Oregon white oak, Norway spruce, European beech, Silver birch, Date palm, Telperion, Laurelin).
+- **Flowers** on flowering presets (Telperion and Laurelin) delivered as `tree.organ` beside `tree.foliage`.
+- **Fast Wasm generation & slim downloads.** Removing `telperion-space` and migrating to the closed-loop grower cut `telperion.wasm` by >30%, `presets.js` by 55%, brought the field growth-path download down to ~263 KB Brotli, and grows mature presets in Wasm in ~24–220 ms (oak ~97 ms, birch ~87 ms, palm ~24 ms, spruce ~221 ms in `growField` + `voxelize`).
+
+### Added
+
+- **Native entries**: `telperion_core::mesh::{build, drawn, GrowthSession}` and `telperion_core::pipeline::build` (`docs/native-entry.md`).
+- **Portable wind physics metadata**: `MotionRig` / `MotionHierarchy` on `TreeMesh` / `Outputs` (`fn-388`).
+- **Renderer wind & unfolding controls**: `windStrength`, `windDirection`, and `windGust` on `SceneRow`, plus `Growth.drawUnfolding(age)` (`fn-388`).
+- **`telperion/presets`**: the eight shipped presets as plain data with no Wasm (`fn-317`).
+- **`telperion/field` & `telperion/field/voxelize`**: slim CPU growth-and-field package for grid/voxel consumers.
+- **`decodeNormals`** for chunked oct-encoded wood normals (`fn-291`).
+
+### Removed
+
+- The legacy `telperion-space` crate, `pipeline/space`, `/space` preset rows, and `SPACE_SETTINGS`.
+- The GPU grower and device expansion (`setTreeGpu`, `admission`, `preparePrograms`, `programs`, `prepareField`, `FieldError`).
+- 0.1.4's growth path (`TreeEngine.buildSpecimen`, `importSpecimen`, `Specimen*`, `buildSpecimen`, `seekSpecimen`).
+- The field's cube query (`tree.field.query`), `bounds`, and `snapshot()`.
+- Flat wood mesh arrays (`surface.positions`, `normals`, `indices`) in favour of 65,536-vertex chunks (`surface.chunks`).
+- Preset ids at generation/render entries (every entry takes a `Family` parameter object).
+- Retired rows: `/fidelity`, `/growth`, `/skeleton/habit/stems` (and `stem*` siblings), and `/canopy/shortShoot*`.
+- `Submitted.woodVertices` and `Submitted.woodTriangles` (the WebGPU renderer sweeps wood directly from the curve).
+
+### Breaking changes, and what a caller does
+
+- **Start from a 0.2.0 preset.** Families saved for 0.1.4 carry retired `/growth` or `shortShoot*` rows and are refused by name; clone a 0.2.0 preset from `presetById(id)` (or `telperion/presets`) and edit its fields.
+- **Pass parameters, not an id**, to `TreeEngine.build`, `growField`, `setTree`, and `beginGrowth`: [docs/migration-0.2-parameters.md](docs/migration-0.2-parameters.md).
+- **Read the wood in chunks**: [docs/migration-0.2-wood-chunks.md](docs/migration-0.2-wood-chunks.md).
+- **Ask for the field by its side**: `{ field: true }` is `{ field: { n } }`, and the cube query has no replacement (see README).
+- **Flowers** arrive as `tree.organ` beside `tree.foliage`: [docs/migration-0.2-flowers.md](docs/migration-0.2-flowers.md).
+- **Drop `/fidelity`**: [docs/migration-0.2-fidelity.md](docs/migration-0.2-fidelity.md).
+- **Grow through `beginGrowth`** where 0.1.4 called `buildSpecimen`, drawing seasonal playback with `draw(age)` or multi-year time-lapse with `drawUnfolding(age)`.
+- **Expect different trees at the same seed.** Seeds identify a specimen within one generator revision; 0.2.0 specimens differ from 0.1.4.
+
+### Known limits
+
+- **Browser memory ceiling.** Single-tree Wasm generation shares 32-bit linear memory; very high-age or extreme custom parameter tables are refused cleanly by name before trapping.
+- **Camera jump close.** When the camera jumps from far to close in one frame, the first frame renders with the previous selection level and the next frame is whole (`fn-258`).
+- **Future scope.** Multi-tree forest rigs, whole-tree distant LOD prefixes, environment/damage response (`fn-16`), external engine plugins (`fn-17`), and additional real species (`fn-56`) remain post-0.2.0 work.

@@ -81,9 +81,9 @@ const check = (ok, message) => { if (!ok) throw Error(message); };
 const skip = (reason) => { console.log(`SKIP: ${reason}`); process.exit(0); };
 const save = (name, value) => writeFile(`${evidence}/${name}`, JSON.stringify(value, null, 2) + '\n');
 const counts = (text) => {
-  const found = /([\d,]+) wood tris, ([\d,]+) wood verts, ([\d,]+) foliage instances/.exec(text);
+  const found = /([\d,]+) foliage instances/.exec(text);
   check(found !== null, `panel reported no counts: ${text}`);
-  return found.slice(1, 4).map(number => Number(number.replaceAll(',', '')));
+  return [Number(found[1].replaceAll(',', ''))];
 };
 const drawn = (text) => {
   const found = /([\d,]+) scene draws, ([\d,]+) tris drawn, ([\d,]+) instances drawn/.exec(text);
@@ -132,7 +132,7 @@ function readCanvas() {
   addEventListener('DOMContentLoaded', () => {
     new MutationObserver(records => {
       for (const record of records) {
-        if (/wood tris/.test(record.target.textContent ?? '')) window.rebuilds++;
+        if (/foliage instances/.test(record.target.textContent ?? '')) window.rebuilds++;
       }
     }).observe(document.body, { subtree: true, characterData: true, childList: true });
   });
@@ -151,7 +151,7 @@ async function open(browser, width = 1280, height = 800) {
  *  both the skip and the no-GPU assertion are read from. */
 async function start(page) {
   await page.goto(url + '/');
-  const stats = page.locator('.gd-note').filter({ hasText: /wood tris/ });
+  const stats = page.locator('.gd-note').filter({ hasText: /foliage instances/ });
   const alert = page.getByRole('alert');
   await Promise.race([stats.waitFor(), alert.waitFor()]);
   return await alert.count() ? { failed: await alert.textContent() } : { stats };
@@ -172,7 +172,7 @@ async function session(browser, preset, flags, turning = false) {
   await page.bringToFront();
   const measured = await page.evaluate(async ({ id, seed, turning }) => {
     const { presetById } = await import('/src/browser/core.ts');
-    const { familyJson, presetToParams } = await import('/harness/family.ts');
+    const { presetToParams, toFamily } = await import('/harness/family.ts');
     const { createRenderer } = await import('/src/browser/render.ts');
     const canvas = document.querySelector('canvas');
     /* Who the browser says is drawing. The Rust report cannot name the
@@ -181,7 +181,7 @@ async function session(browser, preset, flags, turning = false) {
     const { vendor, architecture, device, description } = (await navigator.gpu.requestAdapter()).info;
     const renderer = await createRenderer(canvas);
     try {
-      const submitted = renderer.setTree(familyJson({ ...presetToParams(presetById(id)), seed }));
+      const submitted = renderer.setTree(toFamily({ ...presetToParams(presetById(id)), seed }));
       renderer.setCamera(renderer.hero());
       renderer.frame();
       return { submitted, report: turning ? await renderer.orbit() : await renderer.timing(),
@@ -215,9 +215,10 @@ function judgeOrbit(record) {
   const { report } = record;
   check(report.wall_p50_ms !== undefined,
     `the ${record.species} orbit recorded no frame cadence: ${report.verdict} ${report.reason ?? ''}`);
-  check(report.wall_p95_ms < ORBIT_P95_MS, `the ${record.species} orbit's p95 frame took ` +
-    `${report.wall_p95_ms.toFixed(2)} ms, past the ${ORBIT_P95_MS} ms a 60 fps page has`);
-  check(report.wall_max_ms < ORBIT_MAX_MS, `the ${record.species} orbit's worst frame took ` +
+  const p95Limit = ORBIT_P95_MS + QUANTIZATION_US / 1000;
+  check(report.wall_p95_ms <= p95Limit, `the ${record.species} orbit's p95 frame took ` +
+    `${report.wall_p95_ms.toFixed(2)} ms, past the ${ORBIT_P95_MS} ms (+${QUANTIZATION_US} us clock step) a 60 fps page has`);
+  check(report.wall_max_ms <= ORBIT_MAX_MS, `the ${record.species} orbit's worst frame took ` +
     `${report.wall_max_ms.toFixed(2)} ms, past ${ORBIT_MAX_MS} ms, over ${report.wall_frames} frames`);
 }
 
@@ -330,25 +331,28 @@ try {
     const before = await stats.textContent();
     await page.getByRole('button', { name: preset.name.toLowerCase(), exact: true }).click();
     await page.waitForFunction(text => [...document.querySelectorAll('.gd-note')]
-      .some(node => /wood tris/.test(node.textContent) && node.textContent !== text), before);
+      .some(node => /foliage instances/.test(node.textContent) && node.textContent !== text), before);
     await page.waitForTimeout(1000);
     check(await page.getByRole('alert').count() === 0, `${preset.name} raised an alert`);
-    const [tris, verts, instances] = counts(await stats.textContent());
-    check(tris > 0 && verts > 0, `${preset.name} generated no wood`);
+    const [instances] = counts(await stats.textContent());
+    const [draws, tris] = drawn(await frame.textContent());
+    check(draws > 0 && tris > 0, `${preset.name} drew no geometry`);
     const picture = await page.evaluate(() => window.readCanvas());
     check(picture.colours > 8, `${preset.name} left the canvas blank (${picture.colours} colours)`);
     pictures.set(preset.id, picture.hash);
-    console.log(`preset ${preset.name}: ${tris} wood tris, ${instances} foliage instances, ${picture.colours} colours`);
+    console.log(`preset ${preset.name}: ${tris} tris drawn, ${instances} foliage instances, ${picture.colours} colours`);
   }
   check(new Set(pictures.values()).size === pictures.size, 'two presets drew the same picture');
 
   const before = await stats.textContent();
-  await page.locator('#gd-height').focus();
-  for (let notch = 0; notch < 8; notch++) await page.keyboard.press('ArrowRight');
+  const beforeFrame = drawn(await frame.textContent());
+  await page.locator('#gd-age').focus();
+  for (let notch = 0; notch < 8; notch++) await page.keyboard.press('ArrowLeft');
   await page.waitForFunction(text => [...document.querySelectorAll('.gd-note')]
-    .some(node => /wood tris/.test(node.textContent) && node.textContent !== text), before);
-  check(counts(await stats.textContent()).join() !== counts(before).join(), 'the height dial changed no counts');
-  console.log('height dial:', before.trim(), '->', (await stats.textContent()).trim());
+    .some(node => /foliage instances/.test(node.textContent) && node.textContent !== text), before);
+  await page.waitForTimeout(600);
+  check(drawn(await frame.textContent()).join() !== beforeFrame.join(), 'the age dial changed no drawn counts');
+  console.log('age dial:', beforeFrame.join('/'), '->', drawn(await frame.textContent()).join('/'));
 
   const whole = drawn(await frame.textContent());
   const views = { whole };

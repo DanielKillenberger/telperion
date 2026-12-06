@@ -1,0 +1,778 @@
+//! Stage 2 conversion from closed-loop `GrownTree` into the pipeline's `Tree` (`fn-384`).
+//! Subdivides structural runs smoothly, sets codominant fork weights (`fn-360`), appends
+//! light-guided meso-twigs + `CarriedCrown`, and applies `/supernatural` scale, flowering,
+//! and `/skeleton/bias/supernatural` writhe/spiral displacement. Zero species branches.
+
+use super::arena::{try_mark_main_stem, Arena};
+use super::engine::{GrownTree, GrowthSession};
+use super::light::LightField;
+use super::rng::V3;
+use super::sag::SaggedPose;
+use super::traits::{ModelConstants, Traits};
+use super::twigs::{append_carried_twigs, SegSpan};
+use crate::math::{Transcendental, Vec3};
+use crate::pipeline::bias::SupernaturalParams;
+use crate::pipeline::foliage::{establishment, waited, CanopyParams};
+use crate::pipeline::GrowInput;
+use crate::tree::{BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree, Year};
+use crate::{Error, Result};
+
+const FORK_FROM: f64 = 0.4;
+const FORK_AT: f64 = 0.7;
+
+#[inline]
+fn to_yup(p: V3) -> Vec3 {
+    Vec3::new(p[0], p[2], -p[1])
+}
+
+#[inline]
+fn to_zup(v: Vec3) -> V3 {
+    [v.x, -v.z, v.y]
+}
+
+fn codominance(radius: f64, parent: f64) -> Option<f64> {
+    if parent <= 1e-9 {
+        return None;
+    }
+    let w = ((radius / parent - FORK_FROM) / (FORK_AT - FORK_FROM)).clamp(0.0, 1.0);
+    (w > 0.0).then_some(w)
+}
+
+/// Effective wood/crown scale from `/supernatural`: uses explicit `scale` when set,
+/// or derives the coarse internode enlargement ratio (e.g. Telperion/Laurelin 2.6x) when
+/// `/supernatural/enabled` is true and `/supernatural/internode/age2` overrides natural wood.
+fn effective_scale(input: &GrowInput<'_>) -> f64 {
+    let explicit = input.supernatural.scale();
+    if !input.supernatural.enabled || (explicit - 1.0).abs() > 1e-9 {
+        return explicit;
+    }
+    if let Some(over_in) = input.supernatural.internode.get(2) {
+        let natural = input.natural_internode.unwrap_or(0.07);
+        return (over_in / natural).clamp(1.0, 4.0);
+    }
+    1.0
+}
+
+/// Active flowering share across `/supernatural/flowering` (when enabled).
+fn flowering_share(input: &GrowInput<'_>) -> f64 {
+    let mut best = 0.0_f64;
+    if input.supernatural.enabled {
+        for (_, share) in input.supernatural.flowering.shares() {
+            if let Some(v) = share {
+                best = best.max(v);
+            }
+        }
+    }
+    best.clamp(0.0, 1.0)
+}
+
+/// Apply smooth `/skeleton/bias/supernatural` writhe and spiral displacement (dormant when off).
+fn apply_writhe_bias(tree: &mut Tree, bias: SupernaturalParams, seed: u32) {
+    if !bias.enabled || bias.writhe_amplitude <= 0.0 {
+        return;
+    }
+    let height = tree
+        .nodes
+        .iter()
+        .map(|n| n.position.y)
+        .fold(0.0_f64, f64::max)
+        .max(1.0);
+    let amp = (bias.writhe_amplitude * height).min(bias.max_writhe_magnitude * height * 0.25);
+    let wl = (bias.writhe_wavelength * height).max(0.5);
+    let spiral = bias.spiral_rate;
+    let phase0 = (seed as f64) * 1.618_033_988_75;
+    for n in tree.nodes.iter_mut().skip(1) {
+        let y = n.position.y.max(0.0);
+        let hf = (y / height).clamp(0.0, 1.0);
+        let env = hf * hf * (3.0 - 2.0 * hf);
+        let phase = std::f64::consts::TAU * (y / wl + spiral * hf) + phase0;
+        let dx = amp * env * phase.sin_fixed();
+        let dz = amp * env * phase.cos_fixed();
+        n.position = Vec3::new(n.position.x + dx, n.position.y, n.position.z + dz);
+    }
+}
+
+/// Scale all wood positions, radii, and lengths by `scale` (dormant at 1.0).
+fn apply_scale(tree: &mut Tree, scale: f64) {
+    if (scale - 1.0).abs() <= 1e-12 {
+        return;
+    }
+    for n in &mut tree.nodes {
+        n.position = n.position * scale;
+        n.radius *= scale;
+        n.start_radius *= scale;
+        n.base_radius *= scale;
+    }
+    for g in &mut tree.grown {
+        *g *= scale;
+    }
+}
+
+/// Lower and narrow an establishing apical-rosette stem (dormant when off).
+fn apply_rosette_establishment(
+    tree: &mut Tree,
+    canopy: &CanopyParams,
+    traits: &Traits,
+) -> Result<()> {
+    if canopy.rosette_fronds <= 0.0 || canopy.frond_establishment <= 0.0 || tree.nodes.len() <= 1 {
+        return Ok(());
+    }
+    let (years, early) = (canopy.frond_establishment, canopy.frond_early_share);
+    let rise = traits.shoot_max_m.max(1e-3);
+    let mut lowering = try_vec(tree.nodes.len(), 0.0_f64, "skeleton")?;
+    for i in 1..tree.nodes.len() {
+        if tree.nodes[i].stem {
+            let h = tree.nodes[i].position.y.max(0.0);
+            let t = h / rise;
+            let drop = rise * waited(years, t);
+            let f = establishment(early, years, t);
+            let (r, sr) = (tree.nodes[i].radius, tree.nodes[i].start_radius);
+            tree.nodes[i].radius = (r * f).max(r.min(2e-4));
+            tree.nodes[i].start_radius = (sr * f).max(sr.min(2e-4));
+            let y_new = (h - drop).max(0.0);
+            lowering[i] = h - y_new;
+            tree.nodes[i].position.y = y_new;
+        } else {
+            let drop = tree.nodes[i].parent.map_or(0.0, |p| lowering[p as usize]);
+            tree.nodes[i].position.y -= drop;
+            lowering[i] = drop;
+        }
+    }
+    if tree.nodes[1].stem {
+        let r0 = tree.nodes[0].radius;
+        let g0 = (r0 * establishment(early, years, 0.0)).max(r0.min(2e-4));
+        tree.nodes[0].radius = g0;
+        tree.nodes[0].start_radius = g0;
+    }
+    if let Some(carried) = tree.carried.as_mut() {
+        for b in &mut carried.bearers {
+            let drop = lowering.get(b.node_idx).copied().unwrap_or(0.0);
+            for sp in &mut b.spans {
+                sp.a[2] -= drop;
+                sp.b[2] -= drop;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Within-year botanical unfolding pose (`1.0` / `0.0` dormant at whole integer years).
+#[derive(Debug, Clone, Copy)]
+pub struct SeasonPose {
+    /// Elongation share of the committed year's new shoots (`0.0` winter -> `1.0` summer).
+    pub shoot_elong: f64,
+    /// Retained leaf share (`0.0` bare deciduous winter -> `1.0` full leaf; evergreens stay high).
+    pub leaf_keep: f64,
+    /// Expanding leaf scale during spring budburst (`0.18 -> 1.0`).
+    pub leaf_scale: f64,
+    /// Autumn colouring progress (`0.0` green -> `1.0` full autumn tint).
+    pub colouring: f64,
+}
+
+impl SeasonPose {
+    /// Full-summer mature pose at an integer age (dormant — zero effect on mature builds).
+    pub fn summer() -> Self {
+        Self {
+            shoot_elong: 1.0,
+            leaf_keep: 1.0,
+            leaf_scale: 1.0,
+            colouring: 0.0,
+        }
+    }
+
+    /// Evaluate the botanical phenology calendar at continuous age `at` within `(committed-1, committed]`.
+    pub fn at_age(at: f64, committed: u32, leaf_years: f64) -> Self {
+        let frac = at - f64::from(committed.saturating_sub(1));
+        if committed == 0 || frac >= 1.0 - 1e-9 {
+            return Self::summer();
+        }
+        let f = if frac < 0.0 { 0.0 } else { frac };
+        let evergreen = if leaf_years <= 1.0 {
+            0.0
+        } else if leaf_years >= 4.0 {
+            1.0
+        } else {
+            (leaf_years - 1.0) / 3.0
+        };
+        let ramp = |x: f64, a: f64, b: f64| -> f64 {
+            if x <= a {
+                0.0
+            } else if x >= b {
+                1.0
+            } else {
+                let u = (x - a) / (b - a);
+                u * u * (3.0 - 2.0 * u)
+            }
+        };
+        // Calendar: 0.0 = previous summer full leaf -> autumn colouring (0.14..0.30) ->
+        // deciduous leaf fall (0.30..0.46) -> bare winter (0.46..0.72) ->
+        // spring budburst & shoot elongation (0.72..0.90) -> leaf expansion (0.76..1.00).
+        let colour_in = ramp(f, 0.14, 0.30);
+        let budburst = ramp(f, 0.72, 0.90);
+        let colouring = if f >= 0.72 {
+            0.0
+        } else {
+            colour_in * (1.0 - evergreen)
+        };
+        let fallen = ramp(f, 0.30, 0.46) * (1.0 - evergreen);
+        let leaf_exp = ramp(f, 0.76, 1.00);
+        let (leaf_keep, leaf_scale) = if f < 0.72 {
+            (1.0 - fallen, 1.0)
+        } else {
+            let dec_keep = if f < 0.76 { 0.0 } else { ramp(f, 0.76, 0.86) };
+            let dec_sc = 0.18 + 0.82 * leaf_exp;
+            let ev_sc = 0.88 + 0.12 * leaf_exp;
+            (
+                dec_keep + evergreen * (1.0 - dec_keep),
+                dec_sc + evergreen * (ev_sc - dec_sc),
+            )
+        };
+        Self {
+            shoot_elong: budburst,
+            leaf_keep,
+            leaf_scale,
+            colouring,
+        }
+    }
+
+    /// Continuous multi-year growth unfolding pose (`grow in` time-lapse):
+    /// smoothly extends the committed year's new shoots (`0.25 -> 1.0`) while
+    /// keeping existing foliage lush and steady (`leaf_keep = 1.0`,
+    /// `colouring = 0.0`) so canopies expand organically without blinking bare
+    /// between years. Strictly returns `Self::summer()` at integer ages.
+    pub fn growth_unfold(at: f64, committed: u32) -> Self {
+        let frac = at - f64::from(committed.saturating_sub(1));
+        let done = committed == 0 || frac >= 1.0 - 1e-9;
+        if done {
+            return Self::summer();
+        }
+        let f = if frac < 0.0 { 0.0 } else { frac };
+        let u = f * f * (3.0 - 2.0 * f);
+        Self {
+            shoot_elong: 0.25 + 0.75 * u,
+            leaf_keep: 1.0,
+            leaf_scale: 0.92 + 0.08 * u,
+            colouring: 0.0,
+        }
+    }
+}
+
+/// Convert `GrownTree` into the pipeline's `Tree` with smooth structural runs, meso-twigs,
+/// carried foliage metadata, blooms, supernatural scale, and writhe bias.
+#[allow(clippy::too_many_arguments)]
+pub fn convert_to_tree(
+    grown: &GrownTree,
+    traits: &Traits,
+    canopy: &CanopyParams,
+    has_rosette_or_bases: bool,
+    flowering: f64,
+    scale: f64,
+    bias: SupernaturalParams,
+    seed: u32,
+) -> Result<Tree> {
+    convert_to_tree_at(
+        grown,
+        traits,
+        canopy,
+        has_rosette_or_bases,
+        flowering,
+        scale,
+        bias,
+        seed,
+        SeasonPose::summer(),
+    )
+}
+
+/// Convert `GrownTree` at a specific within-year `SeasonPose`, unfolding the
+/// newest year's shoots (`birth_year == grown.age`) and leaf retention/expansion.
+#[allow(clippy::too_many_arguments)]
+pub fn convert_to_tree_at(
+    grown: &GrownTree,
+    traits: &Traits,
+    canopy: &CanopyParams,
+    has_rosette_or_bases: bool,
+    flowering: f64,
+    scale: f64,
+    bias: SupernaturalParams,
+    seed: u32,
+    season: SeasonPose,
+) -> Result<Tree> {
+    convert_to_tree_parts(
+        &grown.arena,
+        &grown.light,
+        &grown.sagged,
+        grown.age,
+        traits,
+        canopy,
+        has_rosette_or_bases,
+        flowering,
+        scale,
+        bias,
+        seed,
+        season,
+    )
+}
+
+fn try_vec<T: Clone>(len: usize, val: T, store: &'static str) -> Result<Vec<T>> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(len).map_err(|_| Error::Memory {
+        store,
+        needed: (len as u64).saturating_mul(std::mem::size_of::<T>() as u64),
+    })?;
+    v.resize(len, val);
+    Ok(v)
+}
+
+#[inline]
+fn seg_steps(length: f64, is_rosette_stem: bool) -> usize {
+    if is_rosette_stem {
+        ((length / 0.10).ceil() as usize).clamp(1, 8)
+    } else if length > 0.25 {
+        2
+    } else {
+        1
+    }
+}
+
+/// Convert borrowed closed-loop session parts into a `Tree` at `season` without cloning `Arena` or `LightField`.
+#[allow(clippy::too_many_arguments)]
+pub fn convert_to_tree_parts(
+    arena: &Arena,
+    light: &LightField,
+    pose: &SaggedPose,
+    age: u32,
+    traits: &Traits,
+    canopy: &CanopyParams,
+    has_rosette_or_bases: bool,
+    flowering: f64,
+    scale: f64,
+    bias: SupernaturalParams,
+    seed: u32,
+    season: SeasonPose,
+) -> Result<Tree> {
+    let segs = &arena.segs;
+    let n = segs.len();
+    let is_main = try_mark_main_stem(segs)?;
+
+    let mut cap = 1usize;
+    for (i, s) in segs.iter().enumerate() {
+        if s.alive() {
+            cap = cap.saturating_add(seg_steps(s.length, has_rosette_or_bases && is_main[i]));
+        }
+    }
+    let per_node = std::mem::size_of::<Node>()
+        + std::mem::size_of::<[f32; 6]>()
+        + std::mem::size_of::<u32>()
+        + std::mem::size_of::<f64>();
+    let refused = |_| Error::Memory {
+        store: "skeleton",
+        needed: (cap as u64) * (per_node as u64),
+    };
+    let mut nodes: Vec<Node> = Vec::new();
+    let mut frames: Vec<[f32; 6]> = Vec::new();
+    let mut keys: Vec<u32> = Vec::new();
+    let mut lengths: Vec<f64> = Vec::new();
+    nodes.try_reserve(cap).map_err(refused)?;
+    frames.try_reserve(cap).map_err(refused)?;
+    keys.try_reserve(cap).map_err(refused)?;
+    lengths.try_reserve(cap).map_err(refused)?;
+
+    let root_r = segs
+        .first()
+        .filter(|s| s.alive())
+        .map(|s| {
+            (s.section / std::f64::consts::PI)
+                .sqrt()
+                .max(traits.primary_radius_m.min(0.005))
+        })
+        .unwrap_or(0.01);
+    let mut root = Node::root();
+    root.position = segs
+        .first()
+        .map(|_| to_yup(pose.bases[0]))
+        .unwrap_or(Vec3::ZERO);
+    root.radius = root_r;
+    root.start_radius = root_r;
+    root.base_radius = root_r;
+    root.kind = NodeKind::Structural;
+    root.stem = false;
+    nodes.push(root);
+    frames.push([0.0, 1.0, 0.0, 1.0, 0.0, 0.0]);
+    keys.push(
+        segs.first()
+            .map(|s| (s.key as u32) ^ 0x524F_4F54)
+            .unwrap_or(0),
+    );
+    lengths.push(0.0);
+
+    // Precompute widest-child continuation chains so branch runs stay continuous.
+    let mut first_child = try_vec(n, u32::MAX, "skeleton")?;
+    let mut next_sibling = try_vec(n, u32::MAX, "skeleton")?;
+    for i in 0..n {
+        if !segs[i].alive() {
+            continue;
+        }
+        let p = segs[i].parent;
+        if p != u32::MAX {
+            let pu = p as usize;
+            next_sibling[i] = first_child[pu];
+            first_child[pu] = i as u32;
+        }
+    }
+    let mut best_child = try_vec(n, u32::MAX, "skeleton")?;
+    for i in 0..n {
+        if !segs[i].alive() {
+            continue;
+        }
+        let mut best_sec = -1.0_f64;
+        let mut c = first_child[i];
+        while c != u32::MAX {
+            let ci = c as usize;
+            if segs[ci].section > best_sec {
+                best_sec = segs[ci].section;
+                best_child[i] = c;
+            }
+            c = next_sibling[ci];
+        }
+    }
+
+    let mut seg_first_node = try_vec(n, u32::MAX, "skeleton")?;
+    let mut seg_tip_node = try_vec(n, u32::MAX, "skeleton")?;
+    let mut seg_run_id = try_vec(n, 0u32, "skeleton")?;
+    let mut seg_spans: Vec<Option<SegSpan>> = try_vec(n, None, "skeleton")?;
+    let mut seg_elong = try_vec(n, 0.0_f64, "skeleton")?;
+    let mut seg_p0 = try_vec(n, Vec3::ZERO, "skeleton")?;
+
+    // Emit segments in parent-before-child topological order (arena invariant: parent < child).
+    for i in 0..n {
+        let s = &segs[i];
+        if !s.alive() {
+            continue;
+        }
+        // Root segment (parent == u32::MAX, birth_year == 0) always remains; all
+        // committed-year flushes (including age == 1) unfold smoothly during spring.
+        let is_new_flush = s.parent != u32::MAX && s.birth_year == age as u16;
+        if is_new_flush && season.shoot_elong <= 0.01 {
+            continue;
+        }
+        let (mut par_node, is_lateral) = if s.parent == u32::MAX {
+            (0u32, false)
+        } else {
+            let pu = s.parent as usize;
+            let pn = seg_tip_node[pu];
+            if pn == u32::MAX {
+                continue;
+            }
+            (pn, best_child[pu] != i as u32)
+        };
+        let mut elong = if is_new_flush {
+            season.shoot_elong
+        } else {
+            1.0
+        };
+        let raw_p0 = to_yup(pose.bases[i]);
+        let raw_p1 = to_yup(pose.tips[i]);
+        let (p0, shifted) = if s.parent != u32::MAX && seg_elong[s.parent as usize] < 1.0 {
+            // Keep same-year children attached strictly along their parent's
+            // current shortened span; skip lateral buds not yet reached by the
+            // elongating parent shoot.
+            let pu = s.parent as usize;
+            let par_full_p0 = to_yup(pose.bases[pu]);
+            let par_full_p1 = to_yup(pose.tips[pu]);
+            let par_vec = Vec3::new(
+                par_full_p1.x - par_full_p0.x,
+                par_full_p1.y - par_full_p0.y,
+                par_full_p1.z - par_full_p0.z,
+            );
+            let par_len_sq = par_vec.x * par_vec.x + par_vec.y * par_vec.y + par_vec.z * par_vec.z;
+            let t_raw = if par_len_sq > 1e-12 {
+                ((raw_p0.x - par_full_p0.x) * par_vec.x
+                    + (raw_p0.y - par_full_p0.y) * par_vec.y
+                    + (raw_p0.z - par_full_p0.z) * par_vec.z)
+                    / par_len_sq
+            } else {
+                1.0
+            };
+            let t_on_par = if t_raw < 0.0 {
+                0.0
+            } else if t_raw > 1.0 {
+                1.0
+            } else {
+                t_raw
+            };
+            if t_on_par >= seg_elong[pu] {
+                continue;
+            }
+            let rem = 1.0 - t_on_par;
+            let child_elong = if rem > 1e-6 {
+                let raw_ce = (seg_elong[pu] - t_on_par) / rem;
+                if raw_ce > 1.0 {
+                    1.0
+                } else {
+                    raw_ce
+                }
+            } else {
+                0.0
+            };
+            if child_elong <= 0.01 {
+                continue;
+            }
+            if child_elong < elong {
+                elong = child_elong;
+            }
+            let pp0 = seg_p0[pu];
+            (
+                Vec3::new(
+                    pp0.x + par_vec.x * t_on_par,
+                    pp0.y + par_vec.y * t_on_par,
+                    pp0.z + par_vec.z * t_on_par,
+                ),
+                true,
+            )
+        } else {
+            (raw_p0, false)
+        };
+        // During spring unfolding, anchor interior lateral buds to the closest
+        // emitted node along the shortened parent so the rendered curve attaches
+        // directly at the reached interior node instead of jumping to the tip.
+        if is_lateral && shifted && s.parent != u32::MAX {
+            let pu = s.parent as usize;
+            let first = seg_first_node[pu];
+            let last = seg_tip_node[pu];
+            if first != u32::MAX && last != u32::MAX && first < last {
+                let mut best_idx = last;
+                let mut best_d2 =
+                    (nodes[last as usize].position - p0).dot(nodes[last as usize].position - p0);
+                for cand in first..last {
+                    let diff = nodes[cand as usize].position - p0;
+                    let d2 = diff.dot(diff);
+                    if d2 < best_d2 {
+                        best_d2 = d2;
+                        best_idx = cand;
+                    }
+                }
+                par_node = best_idx;
+            }
+        }
+        let r_base = (s.section / std::f64::consts::PI).sqrt().max(0.0015);
+        let r = if elong < 1.0 {
+            let scaled = r_base * (0.45 + 0.55 * elong);
+            if scaled > 0.0005 {
+                scaled
+            } else {
+                0.0005
+            }
+        } else {
+            r_base
+        };
+        let par_r = nodes[par_node as usize].radius;
+        let tip_r = if best_child[i] == u32::MAX {
+            let floored = (r * 0.72).max(0.001);
+            if floored < r {
+                floored
+            } else {
+                r
+            }
+        } else {
+            r
+        };
+        let p1 = if elong < 1.0 || shifted {
+            Vec3::new(
+                p0.x + (raw_p1.x - raw_p0.x) * elong,
+                p0.y + (raw_p1.y - raw_p0.y) * elong,
+                p0.z + (raw_p1.z - raw_p0.z) * elong,
+            )
+        } else {
+            raw_p1
+        };
+        let h_y = to_yup(pose.headings[i]);
+        let s_y = to_yup(pose.sides[i]);
+        let steps = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
+        let run_branch = if is_lateral || par_node == 0 {
+            nodes.len() as u32
+        } else {
+            seg_run_id[s.parent as usize]
+        };
+        seg_run_id[i] = run_branch;
+        let run_base_r = if is_lateral || par_node == 0 {
+            r
+        } else {
+            nodes[run_branch as usize].base_radius
+        };
+
+        let first_emitted = nodes.len() as u32;
+        let mut mid_pt = Vec3::new(
+            0.5 * (p0.x + p1.x),
+            0.5 * (p0.y + p1.y),
+            0.5 * (p0.z + p1.z),
+        );
+        for st in 1..=steps {
+            let f = (st as f64) / (steps as f64);
+            let pos = Vec3::new(
+                p0.x + f * (p1.x - p0.x),
+                p0.y + f * (p1.y - p0.y),
+                p0.z + f * (p1.z - p0.z),
+            );
+            if st * 2 == steps {
+                mid_pt = pos;
+            }
+            let r_st = r + (tip_r - r) * f;
+            let first_of_lateral = is_lateral && st == 1;
+            let idx = nodes.len() as u32;
+            let mut node = Node::root();
+            node.identity = NodeIdentity::lineage(s.key.wrapping_add(st as u64));
+            node.shoot = ShootState {
+                bud_fate: if first_of_lateral {
+                    BudFate::Lateral
+                } else {
+                    BudFate::Terminal
+                },
+            };
+            node.position = pos;
+            node.parent = Some(par_node);
+            node.radius = r_st;
+            node.start_radius = if first_of_lateral {
+                if r > r_st {
+                    r
+                } else {
+                    r_st
+                }
+            } else {
+                nodes[par_node as usize].radius.max(r_st)
+            };
+            node.base_radius = run_base_r;
+            node.branch = run_branch;
+            node.stem = is_main[i];
+            node.kind = if is_main[i] || r_st >= 0.05 * root_r {
+                NodeKind::Structural
+            } else {
+                NodeKind::Branch
+            };
+            if first_of_lateral {
+                node.codominant = codominance(r, par_r);
+            }
+            nodes.push(node);
+            frames.push([
+                h_y.x as f32,
+                h_y.y as f32,
+                h_y.z as f32,
+                s_y.x as f32,
+                s_y.y as f32,
+                s_y.z as f32,
+            ]);
+            keys.push((s.key as u32).wrapping_add(st as u32));
+            lengths.push((s.length * elong / (steps as f64)).max(0.002));
+            par_node = idx;
+        }
+        seg_first_node[i] = first_emitted;
+        seg_tip_node[i] = par_node;
+        seg_elong[i] = elong;
+        seg_p0[i] = p0;
+        seg_spans[i] = Some(SegSpan {
+            p0: to_zup(p0),
+            pm: to_zup(mid_pt),
+            p1: to_zup(p1),
+        });
+    }
+
+    let crossover = nodes.len();
+    let mut tree = Tree {
+        nodes,
+        crossover,
+        frames,
+        keys,
+        grown: lengths,
+        year: Some(Year {
+            age: f64::from(age),
+            budburst: 0.0,
+            elongation: 226.0,
+            expansion: 139.0,
+        }),
+        ..Tree::default()
+    };
+
+    if traits.cauline_frac > 0.0 {
+        let mut carried = append_carried_twigs(
+            arena,
+            pose,
+            &seg_spans,
+            &seg_tip_node,
+            light,
+            traits,
+            flowering,
+            scale,
+            &mut tree,
+        )?;
+        if let Some(c) = carried.as_mut() {
+            c.season_leaf_keep = season.leaf_keep;
+            c.season_leaf_scale = season.leaf_scale;
+        }
+        tree.carried = carried;
+    }
+
+    apply_rosette_establishment(&mut tree, canopy, traits)?;
+    apply_scale(&mut tree, scale);
+    apply_writhe_bias(&mut tree, bias, seed);
+    Ok(tree)
+}
+
+/// Convert borrowed closed-loop session parts into a pipeline `Tree` at `season`
+/// using the same scale/flowering/supernatural rules as `grow`.
+pub(crate) fn tree_from_parts(
+    arena: &Arena,
+    light: &LightField,
+    pose: &SaggedPose,
+    age: u32,
+    traits: &Traits,
+    input: &GrowInput<'_>,
+    season: SeasonPose,
+) -> Result<Tree> {
+    let has_rosette_or_bases = input.canopy.rosette_fronds > 0.0
+        || (input.canopy.leaf_bases > 0.0 && input.canopy.leaf_base_length > 0.0);
+    let scale = effective_scale(input);
+    let flowering = flowering_share(input);
+    convert_to_tree_parts(
+        arena,
+        light,
+        pose,
+        age,
+        traits,
+        &input.canopy,
+        has_rosette_or_bases,
+        flowering,
+        scale,
+        input.bias_supernatural,
+        input.seed,
+        season,
+    )
+}
+
+/// Stage 2 entry point: validate inputs, run closed-loop growth, and convert into `Tree`.
+pub fn grow(input: GrowInput<'_>) -> Result<Tree> {
+    input.supernatural.validate()?;
+    input.traits.validate()?;
+    let age = input.age;
+    if !age.is_finite() || age.fract() != 0.0 || !(0.0..=f64::from(u32::MAX)).contains(&age) {
+        return Err(Error::InvalidValue {
+            field: "age",
+            value: format!("{age}"),
+        });
+    }
+    if age == 0.0 {
+        return Err(Error::InvalidInput("a tree grows at least one cycle"));
+    }
+    let traits = input.traits.to_traits();
+    let mc = ModelConstants::default();
+    let mut session = GrowthSession::begin(traits, mc, u64::from(input.seed));
+    session.try_grow_to(age as u32)?;
+    let sagged = session.try_sag()?;
+    tree_from_parts(
+        session.arena(),
+        session.last_light(),
+        &sagged,
+        session.committed(),
+        &traits,
+        &input,
+        SeasonPose::summer(),
+    )
+}

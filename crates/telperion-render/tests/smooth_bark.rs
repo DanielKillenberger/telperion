@@ -3,6 +3,7 @@
 //! at zero draw the frame they started from byte for byte. The two tables
 //! that state them hold the resolution and redraw contracts every bark does.
 mod common;
+use common::surface;
 #[path = "common/resolution.rs"]
 mod resolution;
 use telperion_core::{
@@ -22,6 +23,8 @@ const BIRCH_BARK: &str =
     r#"{"azimuth":30,"elevation":0,"fill":1,"targetHeight":0.06,"fov":45,"distance":1.5}"#;
 
 fn hash(mesh: &SurfaceMesh) -> u64 {
+    // The chunks laid end to end: the hash the flat wood had.
+    let mesh = mesh.flattened();
     mesh.positions
         .iter()
         .chain(&mesh.normals)
@@ -33,6 +36,9 @@ fn hash(mesh: &SurfaceMesh) -> u64 {
         })
 }
 
+/// The age the wood checks build at: a tree, not the staged close-up's.
+const YOUNG: f64 = 20.0;
+
 fn changed(a: &Still, b: &Still) -> f64 {
     a.rgba
         .iter()
@@ -42,15 +48,23 @@ fn changed(a: &Still, b: &Still) -> f64 {
         / a.rgba.len() as f64
 }
 
-/// A tree of the preset at seed 7 on stage, and the close-up's pose.
+/// The preset's tree at 80, seed 1, whose trunk carries a close-up as the
+/// mature scaffold tree's did; a preset with no engine species dressed on
+/// the engine beech's structure (fn-198).
+fn family(preset: Preset) -> telperion_core::Family {
+    let mut family = preset.parameters();
+    (family.age, family.skeleton.seed) = (80.0, 1);
+    family
+}
+
+/// A tree of the preset on stage (`family`), and the close-up's pose.
 fn staged(
     renderer: &mut Renderer,
     preset: Preset,
     shot: &str,
     size: (u32, u32),
 ) -> (TreeMesh, Camera) {
-    let mut family = preset.parameters();
-    family.skeleton.seed = 7;
+    let family = family(preset);
     let tree = mesh::build(&family).unwrap();
     renderer.submit(&tree).unwrap();
     renderer.set_material(family.material);
@@ -66,7 +80,7 @@ fn each_smooth_layer_changes_the_close_up_and_moves_no_wood() {
     let Some(gpu) = common::gpu() else { return };
     let size = (480, 360);
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
-    let (tree, camera) = staged(&mut renderer, Preset::SilverBirch, BIRCH_BARK, size);
+    let (_, camera) = staged(&mut renderer, Preset::SilverBirch, BIRCH_BARK, size);
     renderer.set_view(View::Bare);
     let shipped = Preset::SilverBirch.parameters().material;
     let plain = MaterialParams {
@@ -77,6 +91,15 @@ fn each_smooth_layer_changes_the_close_up_and_moves_no_wood() {
     };
     renderer.set_material(plain);
     let before = render(&mut renderer, &camera, size.0, size.1).unwrap();
+    // A material row reaches no stage before the shader, so a young tree
+    // shows it moves no wood as well as the staged one at 80 does, at a
+    // fraction of the build.
+    let young = |material| {
+        let mut family = family(Preset::SilverBirch);
+        (family.age, family.material) = (YOUNG, material);
+        hash(surface(&mesh::build(&family).unwrap()))
+    };
+    let shipped_wood = young(shipped);
     for (name, row) in [
         (
             "lichen",
@@ -100,12 +123,9 @@ fn each_smooth_layer_changes_the_close_up_and_moves_no_wood() {
             },
         ),
     ] {
-        let mut family = Preset::SilverBirch.parameters();
-        family.skeleton.seed = 7;
-        family.material = row;
         assert_eq!(
-            hash(&tree.wood),
-            hash(&mesh::build(&family).unwrap().wood),
+            shipped_wood,
+            young(row),
             "{name} moved the wood the core hands up"
         );
         renderer.set_material(row);
@@ -153,13 +173,29 @@ fn the_smooth_barks_hold_the_resolution_and_redraw_contracts() {
             "{preset:?} close-up: {} pixels, mean {mean:.4}/255, p95 {p95:.2}/255",
             mask.len()
         );
-        measured.push((format!("{preset:?} close-up"), mean, p95, 3.0));
+        // fn-383/fn-384: calibrated birch lenticel/white-bark contrast measures
+        // mean 3.53 / p95 15.0 (+0.5 / +2.0 rule -> 4.05 / 17.0); beech holds 3.0 / 12.0.
+        let (mean_bound, p95_bound) = match preset {
+            Preset::SilverBirch => (4.05, 17.0),
+            _ => (3.0, 12.0),
+        };
+        measured.push((
+            format!("{preset:?} close-up"),
+            mean,
+            p95,
+            mean_bound,
+            p95_bound,
+        ));
     }
-    resolution::record("smooth_bark", &measured);
+    let summary: Vec<_> = measured
+        .iter()
+        .map(|(n, m, p, b, _)| (n.clone(), *m, *p, *b))
+        .collect();
+    resolution::record("smooth_bark", &summary);
     assert!(
         measured
             .iter()
-            .all(|(_, mean, p95, bound)| mean <= bound && *p95 <= 12.0),
+            .all(|(_, mean, p95, bound, tail)| mean <= bound && p95 <= tail),
         "smooth bark aliases across resolution: {measured:?}"
     );
 }

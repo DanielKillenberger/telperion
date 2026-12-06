@@ -1,7 +1,12 @@
 //! The stages past the skeleton, each run only where the request asks.
+#[cfg(feature = "geometry")]
+use super::Inputs;
 use super::{PlanInput, Request, Structure};
+#[cfg(feature = "geometry")]
+use crate::pipeline::field::{self, Grid};
+#[cfg(feature = "geometry")]
+use crate::pipeline::foliage::Instances;
 use crate::{
-    pipeline::field::Field,
     pipeline::foliage::{self, plan, Element, Reference},
     tree::{NodeKind, Tree},
     Error, Result,
@@ -17,6 +22,21 @@ pub(super) struct Prepared {
     pub(super) ms: f64,
 }
 
+/// Build the drawn leaf element for `tree`: composite spray when the tree carries
+/// a closed-loop cauline crown (and no apical rosette), else the single element.
+pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> Element {
+    #[cfg(feature = "geometry")]
+    if input.canopy.rosette_fronds <= 0.0 {
+        if let Some(carried) = tree.carried.as_ref() {
+            let target_area = 240.0 / (super::grow::MAX_INSTANCES as f64);
+            return super::grow::build_composite_spray(raw, target_area, &carried.traits);
+        }
+    }
+    #[cfg(not(feature = "geometry"))]
+    let _ = (tree, input);
+    raw
+}
+
 /// The element and the leaf plan, each only where read, and the box where
 /// leaves are placed. The twig's error answers after the element's, as it
 /// always did.
@@ -26,26 +46,63 @@ pub(super) fn prepare(
     request: Request,
     places: bool,
 ) -> Result<Prepared> {
-    let element = if request.leaves || request.field.is_some() {
+    #[cfg(feature = "geometry")]
+    let direct_carried = tree.carried.is_some() && input.canopy.rosette_fronds <= 0.0;
+    #[cfg(not(feature = "geometry"))]
+    let direct_carried = false;
+
+    let mut element = if request.leaves || (request.field.is_some() && !direct_carried) {
         Some(foliage::build_element(input.element)?)
     } else {
         None
     };
     let twig = input.twig.clone()?;
     let (mut leaf_plan, mut ms) = (None, 0.0);
-    if let (Some(limb_order), Some(element)) = (request.field, element.as_ref()) {
+    if let Some(f) = request.field {
         let start = (request.clock)();
-        leaf_plan = plan::plan(
-            tree,
-            input.envelope,
-            input.canopy,
-            Some(twig),
-            &input.surface,
-            element,
-            limb_order,
-            input.seed,
-        )?;
+        #[cfg(feature = "geometry")]
+        if let (true, Some(carried)) = (direct_carried, tree.carried.as_ref()) {
+            leaf_plan = plan::plan_carried(
+                tree,
+                carried,
+                input.envelope,
+                input.canopy,
+                Some(twig),
+                &input.surface,
+                input.element,
+                f.limb_order,
+            )?;
+        } else if let Some(element) = element.as_ref() {
+            leaf_plan = plan::plan(
+                tree,
+                input.envelope,
+                input.canopy,
+                Some(twig),
+                &input.surface,
+                element,
+                f.limb_order,
+                input.seed,
+            )?;
+        }
+        #[cfg(not(feature = "geometry"))]
+        if let Some(element) = element.as_ref() {
+            leaf_plan = plan::plan(
+                tree,
+                input.envelope,
+                input.canopy,
+                Some(twig),
+                &input.surface,
+                element,
+                f.limb_order,
+                input.seed,
+            )?;
+        }
         ms = (request.clock)() - start;
+    }
+    if request.leaves {
+        if let Some(raw) = element.take() {
+            element = Some(leaf_element(tree, input, raw));
+        }
     }
     // Leaves are placed only where the geometry is compiled in.
     #[cfg(feature = "geometry")]
@@ -67,19 +124,36 @@ pub(super) fn prepare(
     })
 }
 
-/// The field read from the leaf plan, where the plan describes the family.
-pub(super) fn planned_field(
+/// The field read out from the drawn tree (fn-257 R8): its wood and its
+/// leaf plan's records, to the request's grid, and where the tree flowers
+/// its florets at the window's middle, packed against the bloom box
+/// (fn-316), which it hands on so the organ output need not place them
+/// again. A family the plan cannot describe is refused by name; no leaf is
+/// placed for a field.
+#[cfg(feature = "geometry")]
+pub(super) fn field(
     tree: &Tree,
+    inputs: &Inputs,
     request: Request,
     prepared: &Prepared,
-) -> Result<Option<(Field, f64)>> {
-    match (request.field, prepared.leaf_plan.as_ref()) {
-        (Some(_), Some(p)) => {
-            let start = (request.clock)();
-            Ok(Some((Field::planned(tree, p)?, (request.clock)() - start)))
+) -> Result<Option<(Grid, f64, Option<Instances>)>> {
+    let Some(f) = request.field else {
+        return Ok(None);
+    };
+    let plan = prepared.leaf_plan.as_ref().ok_or(Error::InvalidInput(
+        "a field reads the leaf plan, which does not describe this family",
+    ))?;
+    let start = (request.clock)();
+    let organ = match tree.blooms.is_empty() {
+        true => None,
+        false => {
+            let leaf = Reference::grown(tree, inputs.plan.reach.clone()?);
+            let within = foliage::bloom_box(leaf, &inputs.bloom);
+            Some(foliage::place_blooms_in(tree, &inputs.bloom, None, within)?)
         }
-        _ => Ok(None),
-    }
+    };
+    let grid = field::field(tree, plan, organ.as_ref(), f.n)?;
+    Ok(Some((grid, (request.clock)() - start, organ)))
 }
 
 /// The structure export: every node's record, in node order.

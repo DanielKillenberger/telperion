@@ -1,0 +1,869 @@
+//! Unit tests for the core closed-loop grower (`fn-384`).
+use super::engine::grow_closed_loop;
+use super::light::LightField;
+use super::traits::{GrowthTraits, ModelConstants};
+
+#[test]
+fn default_growth_traits_validate_and_conserve_carbon_at_age_40() {
+    let g = GrowthTraits::default();
+    assert_eq!(g.validate(), Ok(()));
+    let traits = g.to_traits();
+    let mc = ModelConstants::default();
+    let grown = grow_closed_loop(&traits, &mc, 1001, 40);
+    assert!(grown.alive, "default woody centroid died by age 40");
+    assert!(
+        grown.max_eps_flow < 1e-11 && grown.max_eps_stock < 1e-11,
+        "carbon conservation drift: flow={:e}, stock={:e}",
+        grown.max_eps_flow,
+        grown.max_eps_stock
+    );
+    let max_h = grown
+        .arena
+        .segs
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.alive())
+        .map(|(i, _)| grown.sagged.tips[i][2])
+        .fold(0.0f64, f64::max);
+    assert!(
+        (8.0..=30.0).contains(&max_h),
+        "default woody centroid age-40 height out of range: {max_h:.2} m"
+    );
+}
+
+#[test]
+fn fast_cell_centered_light_sweep_matches_naive_reference() {
+    let deposits = [
+        ([0.1, -0.2, 3.0], 2.5),
+        ([1.2, 0.7, 5.5], 4.0),
+        ([-0.8, 1.4, 2.2], 1.8),
+        ([0.0, 0.0, 7.0], 3.2),
+    ];
+    let fast = LightField::build(&deposits, 0.5);
+    let naive = LightField::build_naive_reference(&deposits, 0.5);
+    for p in [
+        [0.0, 0.0, 1.0],
+        [0.5, 0.5, 4.0],
+        [-0.4, 0.9, 2.5],
+        [1.0, 0.2, 6.0],
+    ] {
+        let df = (fast.sample(p) - naive.sample(p)).abs();
+        assert!(df < 1e-4, "light sweep mismatch at {p:?}: {df}");
+    }
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn all_eight_presets_and_blends_build_via_single_closed_loop_pipeline() {
+    use crate::blend::families;
+    use crate::mesh;
+    use crate::presets::Preset;
+
+    let all = [
+        Preset::Ordinary,
+        Preset::OregonWhiteOak,
+        Preset::NorwaySpruce,
+        Preset::EuropeanBeech,
+        Preset::SilverBirch,
+        Preset::DatePalm,
+        Preset::Telperion,
+        Preset::Laurelin,
+    ];
+    for preset in all {
+        let mut f = preset.parameters();
+        f.skeleton.seed = 1001;
+        let t0 = std::time::Instant::now();
+        let drawn =
+            mesh::drawn(&f).unwrap_or_else(|e| panic!("{preset:?} mesh::drawn failed: {e}"));
+        let ms = t0.elapsed().as_secs_f64() * 1e3;
+        assert!(
+            !drawn.curve.points.is_empty(),
+            "{preset:?} has no wood curve points"
+        );
+        assert!(
+            drawn.foliage.instances.len() > 0,
+            "{preset:?} has no foliage instances"
+        );
+        assert!(
+            drawn.bounds.max.y > 4.0,
+            "{preset:?} height too low: {:.2}m",
+            drawn.bounds.max.y
+        );
+        if matches!(preset, Preset::Telperion | Preset::Laurelin) {
+            let organ = drawn.organ.as_ref().expect("Two Trees carry blooms");
+            assert!(
+                !organ.instances.is_empty(),
+                "{preset:?} organ has zero florets"
+            );
+            assert!(
+                drawn.bounds.max.y > 25.0,
+                "{preset:?} legendary stature too small: {:.1}m",
+                drawn.bounds.max.y
+            );
+        }
+        eprintln!(
+            "{preset:?}: age={} {:.1}ms | H={:.1}m | pts={} | inst={} | organ={}",
+            f.age,
+            ms,
+            drawn.bounds.max.y,
+            drawn.curve.points.len(),
+            drawn.foliage.instances.len(),
+            drawn.organ.as_ref().map_or(0, |o| o.instances.len())
+        );
+    }
+
+    // Continuous hybrid walks across woody and monocot endpoints.
+    for (a, b) in [
+        (Preset::OregonWhiteOak, Preset::DatePalm),
+        (Preset::EuropeanBeech, Preset::NorwaySpruce),
+        (Preset::OregonWhiteOak, Preset::SilverBirch),
+        (Preset::OregonWhiteOak, Preset::Telperion),
+    ] {
+        let (mut fa, mut fb) = (a.parameters(), b.parameters());
+        fa.skeleton.seed = 1001;
+        fb.skeleton.seed = 1001;
+        let mid = families(&fa, &fb, 0.5).expect("blend midpoint");
+        let drawn = mesh::drawn(&mid).unwrap_or_else(|e| panic!("blend {a:?}->{b:?} failed: {e}"));
+        assert!(!drawn.curve.points.is_empty());
+        assert!(!drawn.foliage.instances.is_empty());
+    }
+
+    // Supernatural writhe bias changes positions cleanly without panicking.
+    let mut writhe = Preset::OregonWhiteOak.parameters();
+    writhe.skeleton.seed = 1001;
+    let base = mesh::drawn(&writhe).unwrap();
+    writhe.skeleton.bias.supernatural.enabled = true;
+    writhe.skeleton.bias.supernatural.writhe_amplitude = 0.08;
+    writhe.skeleton.bias.supernatural.spiral_rate = 1.5;
+    let bent = mesh::drawn(&writhe).unwrap();
+    assert_ne!(base.curve.points[10].centre, bent.curve.points[10].centre);
+}
+
+#[test]
+fn sympodial_relay_keeps_crown_upright_and_isotropic() {
+    use crate::presets::Preset;
+    let mc = ModelConstants::default();
+    let tr = Preset::EuropeanBeech.parameters().traits.to_traits();
+    let seeds = [1u64, 2, 3, 4, 5, 6, 7, 42];
+    let (mut mx, mut my) = (0.0, 0.0);
+    for seed in seeds {
+        let g = grow_closed_loop(&tr, &mc, seed, 40);
+        let (mut sx, mut sy, mut sz, mut w) = (0.0, 0.0, 0.0, 0.0);
+        for (i, s) in g.arena.segs.iter().enumerate() {
+            if !s.alive() {
+                continue;
+            }
+            let a = g.arena.seg_leaf_area(i);
+            if a <= 0.0 {
+                continue;
+            }
+            sx += g.sagged.tips[i][0] * a;
+            sy += g.sagged.tips[i][1] * a;
+            sz += g.sagged.tips[i][2] * a;
+            w += a;
+        }
+        let (cx, cy, cz) = (sx / w, sy / w, sz / w);
+        let lean_deg = cx.hypot(cy).atan2(cz).to_degrees();
+        assert!(
+            lean_deg < 6.0,
+            "Beech@40 seed={seed} leaned {lean_deg:.1} deg (centroid ({cx:+.2},{cy:+.2},z={cz:.1}))"
+        );
+        mx += cx;
+        my += cy;
+    }
+    let n = seeds.len() as f64;
+    assert!(
+        (mx / n).hypot(my / n) < 0.35,
+        "Beech@40 mean centroid biased: ({:+.2}, {:+.2})",
+        mx / n,
+        my / n
+    );
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn direct_carried_field_skips_element_and_populates_grid() {
+    use crate::pipeline::{self, FieldRequest, Request};
+    use crate::presets::Preset;
+    use std::collections::HashSet;
+
+    for id in [
+        "european-beech",
+        "norway-spruce",
+        "oregon-white-oak",
+        "telperion",
+    ] {
+        let mut f = Preset::from_id(id).unwrap().parameters();
+        f.age = if id == "telperion" { 40.0 } else { 20.0 };
+        let req = Request {
+            field: Some(FieldRequest {
+                n: 24,
+                limb_order: None,
+            }),
+            ..Request::default()
+        };
+        let built = pipeline::build(&f, req).unwrap_or_else(|e| panic!("{id}: {e}"));
+        assert!(
+            built.outputs.element.is_none(),
+            "{id}: woody field-only must skip build_element"
+        );
+        let plan = built.outputs.plan.as_ref().expect("direct carried plan");
+        assert!(plan.total > 0, "{id}: plan total");
+        let grid = built.outputs.field.as_ref().expect("field grid");
+        assert!(grid.cells.iter().any(|c| c.wood), "{id}: wood");
+        assert!(
+            grid.cells.iter().any(|c| c.foliage && c.limb.is_some()),
+            "{id}: foliage + limb"
+        );
+        let sum_leaves: f64 = grid.cells.iter().map(|c| c.leaves).sum();
+        assert!(
+            (sum_leaves - f64::from(plan.total)).abs() <= f64::from(plan.total) * 0.01,
+            "{id}: grid leaves {sum_leaves} vs plan {}",
+            plan.total
+        );
+        if id == "telperion" {
+            assert!(
+                grid.cells.iter().any(|c| c.flowers > 0.0),
+                "telperion field must include flowers"
+            );
+        }
+    }
+
+    // Limb order 0 partitions oak into strictly fewer limb systems than default.
+    let oak = Preset::OregonWhiteOak.parameters();
+    let limbs = |order: Option<u32>| {
+        let g = pipeline::build(
+            &oak,
+            Request {
+                field: Some(FieldRequest {
+                    n: 12,
+                    limb_order: order,
+                }),
+                ..Request::default()
+            },
+        )
+        .unwrap()
+        .outputs
+        .field
+        .unwrap();
+        g.cells
+            .iter()
+            .filter_map(|c| c.limb)
+            .collect::<HashSet<_>>()
+            .len()
+    };
+    assert!(limbs(Some(0)) < limbs(None), "limbOrder=0 must be coarser");
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn age_zero_budget_refusals_and_spray_anatomy() {
+    use crate::pipeline::{self, Request};
+    use crate::presets::Preset;
+    use crate::Error;
+
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 0.0;
+    assert_eq!(
+        pipeline::build(&oak, Request::default()).err(),
+        Some(Error::InvalidInput("a tree grows at least one cycle"))
+    );
+
+    for id in ["oregon-white-oak", "norway-spruce", "silver-birch"] {
+        let mut f = Preset::from_id(id).unwrap().parameters();
+        f.age = 8.0;
+        let out = pipeline::build(
+            &f,
+            Request {
+                leaves: true,
+                ..Request::default()
+            },
+        )
+        .unwrap()
+        .outputs;
+        let elem = out.element.as_ref().unwrap();
+        assert!(
+            elem.anatomy.is_some(),
+            "{id}: composite spray keeps anatomy"
+        );
+        elem.validate().unwrap_or_else(|e| panic!("{id}: {e}"));
+
+        let mut zero = f.clone();
+        zero.canopy.size = 0.0;
+        let zout = pipeline::build(
+            &zero,
+            Request {
+                leaves: true,
+                ..Request::default()
+            },
+        )
+        .unwrap()
+        .outputs;
+        assert_eq!(zout.leaves.unwrap().retained, 0, "{id}: size=0 leaves");
+
+        let mut lim = f.clone();
+        lim.canopy.max_instances = 1;
+        assert_eq!(
+            pipeline::build(
+                &lim,
+                Request {
+                    leaves: true,
+                    ..Request::default()
+                }
+            )
+            .err(),
+            Some(Error::ResourceLimit("foliage instance budget")),
+            "{id}: max_instances=1 refuses"
+        );
+    }
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn incremental_growth_session_and_within_year_unfolding() {
+    use crate::mesh::{self, GrowthSession};
+    use crate::presets::Preset;
+
+    // 1. Exact integer-year equivalence against mesh::drawn() across broadleaf,
+    //    conifer, and palm (proving shared pipeline::from_tree + clothe parity).
+    for (id, age) in [
+        ("oregon-white-oak", 15u32),
+        ("norway-spruce", 12u32),
+        ("date-palm", 12u32),
+    ] {
+        let mut f = Preset::from_id(id).unwrap().parameters();
+        f.skeleton.seed = 42;
+        f.age = f64::from(age);
+        let mut sess = GrowthSession::begin(f.clone()).unwrap();
+        for y in 1..=age {
+            assert_eq!(sess.grow_to(f64::from(y)).unwrap(), y);
+        }
+        let full = mesh::drawn(&f).unwrap();
+        let sess_full = sess.drawn(f64::from(age)).unwrap();
+        assert_eq!(
+            sess_full.curve, full.curve,
+            "{id}: exact integer-year curve"
+        );
+        assert_eq!(
+            sess_full.foliage.instances, full.foliage.instances,
+            "{id}: exact integer-year foliage instances"
+        );
+        assert_eq!(
+            sess_full.bounds, full.bounds,
+            "{id}: exact integer-year bounds"
+        );
+    }
+
+    // 2. Oak within-year unfolding: autumn colouring -> bare winter -> spring -> summer.
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.skeleton.seed = 42;
+    oak.age = 15.0;
+    let mut s_oak = GrowthSession::begin(oak.clone()).unwrap();
+    s_oak.grow_to(15.0).unwrap();
+    let full = mesh::drawn(&oak).unwrap();
+    assert!(
+        s_oak.colouring(14.28).unwrap() > 0.7,
+        "oak colours in autumn"
+    );
+    let winter = s_oak.drawn(14.55).unwrap();
+    assert_eq!(
+        winter.foliage.instances.len(),
+        0,
+        "oak drops leaves in winter"
+    );
+    assert!(
+        winter.curve.points.len() < full.curve.points.len(),
+        "winter wood omits newest year flush before spring budburst"
+    );
+    let spring = s_oak.drawn(14.82).unwrap();
+    assert!(
+        spring.foliage.instances.len() > 0
+            && spring.foliage.instances.len() <= full.foliage.instances.len(),
+        "spring budburst unfurls leaves"
+    );
+    assert_eq!(s_oak.colouring(15.0).unwrap(), 0.0, "summer oak is green");
+
+    // 3. Direct per-segment spring parent-child attachment proof on Norway spruce
+    //    (dense same-year whorl laterals on elongating parents).
+    let mut spruce = Preset::NorwaySpruce.parameters();
+    spruce.skeleton.seed = 42;
+    spruce.age = 12.0;
+    {
+        use super::convert::tree_from_parts;
+        use super::engine::GrowthSession as CoreSession;
+        use super::traits::ModelConstants;
+        use super::SeasonPose;
+        use crate::pipeline::GrowInput;
+        use std::collections::HashMap;
+
+        let traits = spruce.traits.to_traits();
+        let mut core = CoreSession::begin(traits, ModelConstants::default(), 42);
+        core.try_grow_to(12).unwrap();
+        let sagged = core.try_sag().unwrap();
+        let grow_in = GrowInput::of(&spruce).unwrap();
+        let pose_early = SeasonPose::at_age(11.80, 12, traits.leaf_years);
+        let pose_late = SeasonPose::at_age(11.88, 12, traits.leaf_years);
+        let t_early = tree_from_parts(
+            core.arena(),
+            core.last_light(),
+            &sagged,
+            12,
+            &traits,
+            &grow_in,
+            pose_early,
+        )
+        .unwrap();
+        let t_late = tree_from_parts(
+            core.arena(),
+            core.last_light(),
+            &sagged,
+            12,
+            &traits,
+            &grow_in,
+            pose_late,
+        )
+        .unwrap();
+        let t_summer = tree_from_parts(
+            core.arena(),
+            core.last_light(),
+            &sagged,
+            12,
+            &traits,
+            &grow_in,
+            SeasonPose::summer(),
+        )
+        .unwrap();
+        assert!(
+            t_early.crossover < t_late.crossover && t_late.crossover <= t_summer.crossover,
+            "spring unfolds progressively as parent shoots reach lateral buds"
+        );
+        let to_yup = |p: [f64; 3]| crate::math::Vec3::new(p[0], p[2], -p[1]);
+        // At 11.80 (early spring), every same-year lateral with t_on_par >= shoot_elong is omitted.
+        let early_ids: std::collections::HashSet<_> = t_early.nodes[1..t_early.crossover]
+            .iter()
+            .map(|n| n.identity)
+            .collect();
+        let mut skipped_unreached = 0usize;
+        for (i, s) in core.arena().segs.iter().enumerate() {
+            if !s.alive() || s.parent == u32::MAX || s.birth_year != 12 {
+                continue;
+            }
+            let pu = s.parent as usize;
+            let par = &core.arena().segs[pu];
+            if par.birth_year != 12 {
+                continue;
+            }
+            let pp0 = to_yup(sagged.bases[pu]);
+            let pp1 = to_yup(sagged.tips[pu]);
+            let pv = pp1 - pp0;
+            let plen2 = pv.dot(pv);
+            if plen2 <= 1e-9 {
+                continue;
+            }
+            let t_on_par = ((to_yup(sagged.bases[i]) - pp0).dot(pv) / plen2).clamp(0.0, 1.0);
+            if t_on_par >= pose_early.shoot_elong {
+                assert!(
+                    !early_ids.contains(&crate::tree::NodeIdentity::lineage(s.key.wrapping_add(1))),
+                    "unreached lateral bud (t={t_on_par:.3} >= elong={:.3}) must be skipped",
+                    pose_early.shoot_elong
+                );
+                skipped_unreached += 1;
+            }
+        }
+        assert!(
+            skipped_unreached > 0,
+            "spruce early spring must skip unreached whorl buds"
+        );
+
+        // At 11.88 (late spring), verify the ACTUAL emitted parent link and node
+        // position of every emitted same-year child sit strictly on the shortened
+        // parent span (testing the real Tree topology that surface::curve renders).
+        let mut late_idx_by_id = HashMap::new();
+        for (ni, node) in t_late
+            .nodes
+            .iter()
+            .enumerate()
+            .take(t_late.crossover)
+            .skip(1)
+        {
+            late_idx_by_id.insert(node.identity, ni);
+        }
+        let mut checked_same_year_pairs = 0usize;
+        let mut interior_anchored: Vec<(crate::math::Vec3, crate::math::Vec3)> = Vec::new();
+        for (i, s) in core.arena().segs.iter().enumerate() {
+            if !s.alive() || s.parent == u32::MAX || s.birth_year != 12 {
+                continue;
+            }
+            let pu = s.parent as usize;
+            let par = &core.arena().segs[pu];
+            if par.birth_year != 12 {
+                continue;
+            }
+            let Some(&ci) =
+                late_idx_by_id.get(&crate::tree::NodeIdentity::lineage(s.key.wrapping_add(1)))
+            else {
+                continue;
+            };
+            let par_steps = if par.length > 0.25 { 2u64 } else { 1u64 };
+            let Some(&p_tip_idx) = late_idx_by_id.get(&crate::tree::NodeIdentity::lineage(
+                par.key.wrapping_add(par_steps),
+            )) else {
+                continue;
+            };
+            let p_tip = t_late.nodes[p_tip_idx].position;
+            let (p_p0, p_mid_opt) = if par_steps == 2 {
+                let p_mid_idx =
+                    late_idx_by_id[&crate::tree::NodeIdentity::lineage(par.key.wrapping_add(1))];
+                (
+                    t_late.nodes[p_mid_idx].position * 2.0 - p_tip,
+                    Some((p_mid_idx, t_late.nodes[p_mid_idx].position)),
+                )
+            } else {
+                (to_yup(sagged.bases[pu]), None)
+            };
+            let pv_actual = p_tip - p_p0;
+            let actual_len2 = pv_actual.dot(pv_actual);
+            if actual_len2 <= 1e-9 {
+                continue;
+            }
+            // Check the ACTUAL rendered parent node linked by `c_node.parent`.
+            let c_node = &t_late.nodes[ci];
+            let c_steps = if s.length > 0.25 { 2u64 } else { 1u64 };
+            let c_tip_pos = late_idx_by_id
+                .get(&crate::tree::NodeIdentity::lineage(
+                    s.key.wrapping_add(c_steps),
+                ))
+                .map(|&idx| t_late.nodes[idx].position)
+                .unwrap_or(c_node.position);
+            let par_node_pos = t_late.nodes[c_node.parent.unwrap() as usize].position;
+            let t_par_link = (par_node_pos - p_p0).dot(pv_actual) / actual_len2;
+            let proj_par = p_p0 + pv_actual * t_par_link;
+            let perp_par = (par_node_pos - proj_par).length();
+            assert!(
+                (-1e-4..=1.0 + 1e-4).contains(&t_par_link) && perp_par < 1e-4,
+                "actual child parent node must lie on shortened parent span (t={t_par_link:.4}, perp={perp_par:.6})"
+            );
+            // When an interior node on a 2-step parent is strictly nearer than the
+            // parent tip, assert the EXACT interior parent identity was selected.
+            if let Some((p_mid_idx, p_mid_pos)) = p_mid_opt {
+                if c_node.shoot.bud_fate == crate::tree::BudFate::Lateral {
+                    let pv_full = to_yup(sagged.tips[pu]) - to_yup(sagged.bases[pu]);
+                    let full_len2 = pv_full.dot(pv_full);
+                    if full_len2 > 1e-9 {
+                        let t_on_par = ((to_yup(sagged.bases[i]) - to_yup(sagged.bases[pu]))
+                            .dot(pv_full)
+                            / full_len2)
+                            .clamp(0.0, 1.0);
+                        let p0_intended = p_p0 + pv_full * t_on_par;
+                        let d_mid = (p_mid_pos - p0_intended).length();
+                        let d_tip = (p_tip - p0_intended).length();
+                        if d_mid + 1e-5 < d_tip {
+                            assert_eq!(
+                                c_node.parent,
+                                Some(p_mid_idx as u32),
+                                "interior lateral bud must anchor to nearer interior node, not parent tip"
+                            );
+                            interior_anchored.push((p_mid_pos, c_tip_pos));
+                        }
+                    }
+                }
+            }
+            let step_dist = (c_node.position - par_node_pos).length();
+            let par_step_len = actual_len2.sqrt() / (par_steps as f64);
+            let max_reach = s.length + par_step_len + 1e-3;
+            assert!(
+                step_dist <= max_reach,
+                "rendered child segment ({step_dist:.4} m) exceeds shortened reach ({max_reach:.4} m)"
+            );
+            checked_same_year_pairs += 1;
+        }
+        assert!(
+            checked_same_year_pairs > 0 && !interior_anchored.is_empty(),
+            "spruce late spring must exercise both same-year pairs ({checked_same_year_pairs}) and interior-anchored buds ({})",
+            interior_anchored.len()
+        );
+
+        // Verify 1-to-1 rendered CurveRun identity: every qualifying interior-anchored
+        // lateral maps to its OWN distinct non-trunk CurveRun starting at `mid_pos`
+        // and reaching that lateral's `c_tip_pos` (no run reuse across laterals).
+        let mut s_curve = GrowthSession::begin(spruce.clone()).unwrap();
+        s_curve.grow_to(12.0).unwrap();
+        let late_mesh = s_curve.drawn(11.88).unwrap();
+        let mut used_runs = std::collections::HashSet::new();
+        for &(mid_pos, tip_pos) in &interior_anchored {
+            let found = late_mesh.curve.runs.iter().enumerate().find(|(ri, run)| {
+                if run.trunk || used_runs.contains(ri) {
+                    return false;
+                }
+                let start = run.first as usize;
+                let end = start + run.count as usize;
+                let start_ok = (late_mesh.curve.points[start].centre - mid_pos).length() < 0.03;
+                let tip_ok = late_mesh.curve.points[start..end]
+                    .iter()
+                    .any(|pt| (pt.centre - tip_pos).length() < 0.015);
+                start_ok && tip_ok
+            });
+            let (ri, _) = found.unwrap_or_else(|| {
+                panic!(
+                    "expected a distinct rendered CurveRun starting at {mid_pos:?} and reaching {tip_pos:?}"
+                )
+            });
+            used_runs.insert(ri);
+        }
+        assert_eq!(used_runs.len(), interior_anchored.len());
+    }
+
+    // 4. First-year seedling (age = 1) unfolds strictly during year-1 spring while
+    //    keeping the root stem intact in winter.
+    let mut y1 = oak.clone();
+    y1.age = 1.0;
+    let mut s_y1 = GrowthSession::begin(y1.clone()).unwrap();
+    assert_eq!(s_y1.grow_to(1.0).unwrap(), 1);
+    let y1_winter = s_y1.drawn(0.55).unwrap();
+    let y1_spring = s_y1.drawn(0.84).unwrap();
+    let y1_summer = s_y1.drawn(1.0).unwrap();
+    assert!(
+        y1_winter.curve.points.len() >= 2
+            && y1_winter.curve.points.len() < y1_summer.curve.points.len(),
+        "year-1 winter keeps root stem and strictly omits unemerged year-1 flushes"
+    );
+    assert!(
+        y1_winter.bounds.max.y < y1_spring.bounds.max.y
+            && y1_spring.bounds.max.y < y1_summer.bounds.max.y,
+        "year-1 height grows strictly from winter ({}) -> spring ({}) -> summer ({})",
+        y1_winter.bounds.max.y,
+        y1_spring.bounds.max.y,
+        y1_summer.bounds.max.y
+    );
+
+    // 5. Evergreen Norway spruce retains needles through winter with zero autumn colouring,
+    //    and rendered late-spring Curve runs stay strictly inside the summer envelope.
+    let mut s_spruce = GrowthSession::begin(spruce.clone()).unwrap();
+    s_spruce.grow_to(12.0).unwrap();
+    assert_eq!(s_spruce.colouring(11.28).unwrap(), 0.0);
+    let spruce_winter = s_spruce.drawn(11.55).unwrap();
+    let spruce_late = s_spruce.drawn(11.88).unwrap();
+    let spruce_summer = s_spruce.drawn(12.0).unwrap();
+    assert!(
+        spruce_winter.foliage.instances.len() > 0,
+        "evergreen spruce retains needles through winter"
+    );
+    assert!(
+        spruce_late.curve.runs.len() <= spruce_summer.curve.runs.len()
+            && spruce_late.bounds.max.y <= spruce_summer.bounds.max.y + 1e-4,
+        "rendered late-spring curve stays bounded by full summer"
+    );
+
+    // 6. Continuity across section_roundness (no step at 0.5) and leaf_years
+    //    (zero activation jump at 1.0 -> 1.0 + 1e-9 and smooth ramp across 1.0..4.0).
+    let round_counts: Vec<usize> = [0.0, 0.25, 0.49, 0.50, 0.51, 0.75, 1.0]
+        .into_iter()
+        .map(|r| {
+            let mut m = oak.clone();
+            m.age = 10.0;
+            m.element.section_roundness = r;
+            let dm = mesh::drawn(&m).unwrap();
+            assert!(
+                dm.foliage.instances.len() > 0
+                    && dm.foliage.instances.len() <= m.canopy.max_instances
+            );
+            dm.foliage.instances.len()
+        })
+        .collect();
+    let step_at_half = round_counts[4].abs_diff(round_counts[2]);
+    let base_half = round_counts[3].max(1);
+    assert!(
+        (step_at_half as f64) / (base_half as f64) < 0.05,
+        "section_roundness 0.49->0.51 must be smooth, got {round_counts:?}"
+    );
+
+    let ev_counts: Vec<usize> = [1.0, 1.0 + 1e-9, 1.05, 1.5, 2.5, 4.0]
+        .into_iter()
+        .map(|ly| {
+            let mut m = spruce.clone();
+            m.age = 8.0;
+            m.traits.wood.leaf_years = ly;
+            mesh::drawn(&m).unwrap().foliage.instances.len()
+        })
+        .collect();
+    assert_eq!(
+        ev_counts[1], ev_counts[0],
+        "evergreen activation near zero (1.0 -> 1.0+1e-9) must have zero discrete jump, got {ev_counts:?}"
+    );
+    let step_at_ev = ev_counts[2].abs_diff(ev_counts[0]);
+    assert!(
+        (step_at_ev as f64) / (ev_counts[0].max(1) as f64) < 0.05,
+        "leaf_years 1.0->1.05 must be smooth without step jump, got {ev_counts:?}"
+    );
+
+    // 7. Scale-invariant conifer foliage fitting: doubling supernatural scale
+    //    preserves exact conifer instance count (zero scale-mismatch rejection/overhang).
+    let mut sp_1x = spruce.clone();
+    sp_1x.age = 8.0;
+    let mut sp_2x = sp_1x.clone();
+    sp_2x.supernatural.enabled = true;
+    sp_2x.supernatural.scale = 2.0;
+    let m_1x = mesh::drawn(&sp_1x).unwrap();
+    let m_2x = mesh::drawn(&sp_2x).unwrap();
+    assert_eq!(
+        m_1x.foliage.instances.len(),
+        m_2x.foliage.instances.len(),
+        "conifer span fitting must be invariant to crown.scale"
+    );
+
+    // 8. Public GrowthSession same-age retry at the horizon recovers pending creep:
+    //    drawing refuses while creep is pending, then retrying grow_to(horizon)
+    //    completes creep and restores drawing cleanly.
+    let mut s_retry = GrowthSession::begin(sp_1x.clone()).unwrap();
+    assert_eq!(s_retry.grow_to(8.0).unwrap(), 8);
+    s_retry.mark_pending_creep_for_test();
+    assert!(
+        matches!(
+            s_retry.drawn(8.0),
+            Err(crate::Error::Memory {
+                store: "sag pose",
+                ..
+            })
+        ),
+        "drawn() must refuse an incompletely committed year while creep is pending"
+    );
+    assert_eq!(
+        s_retry.grow_to(8.0).unwrap(),
+        8,
+        "retrying grow_to at the horizon must execute pending creep"
+    );
+    assert!(
+        s_retry.drawn(8.0).unwrap().foliage.instances.len() > 0,
+        "drawn() succeeds after same-age horizon retry completes pending creep"
+    );
+
+    // 9. Living wood biomechanics: existing lateral branches visibly bend and roll
+    //    over successive years, and bare winter lifts deciduous limbs slightly above
+    //    their summer leaf-loaded pose (exact carbon conservation maintained).
+    {
+        use super::engine::GrowthSession as CoreSession;
+        use super::traits::ModelConstants;
+
+        let traits = oak.traits.to_traits();
+        let mut core = CoreSession::begin(traits, ModelConstants::default(), 42);
+        core.try_grow_to(8).unwrap();
+        let snap8: Vec<(u64, [f32; 3], [f32; 3])> = core
+            .arena()
+            .segs
+            .iter()
+            .filter(|s| s.alive() && s.order > 0)
+            .map(|s| (s.key, s.heading, s.side))
+            .collect();
+        core.try_grow_to(16).unwrap();
+        let mut max_head_delta = 0.0_f64;
+        let mut max_side_delta = 0.0_f64;
+        for &(key, h8, sd8) in &snap8 {
+            if let Some(s16) = core.arena().segs.iter().find(|s| s.alive() && s.key == key) {
+                let dh = ((f64::from(s16.heading[0] - h8[0])).powi(2)
+                    + (f64::from(s16.heading[1] - h8[1])).powi(2)
+                    + (f64::from(s16.heading[2] - h8[2])).powi(2))
+                .sqrt();
+                let ds = ((f64::from(s16.side[0] - sd8[0])).powi(2)
+                    + (f64::from(s16.side[1] - sd8[1])).powi(2)
+                    + (f64::from(s16.side[2] - sd8[2])).powi(2))
+                .sqrt();
+                if dh > max_head_delta {
+                    max_head_delta = dh;
+                }
+                if ds > max_side_delta {
+                    max_side_delta = ds;
+                }
+            }
+        }
+        assert!(
+            max_head_delta > 0.02 && max_side_delta > 0.01,
+            "existing oak limbs must visibly bend ({max_head_delta:.4} rad) and roll ({max_side_delta:.4} rad) from yr 8->16"
+        );
+        // Bare winter (leaf_load = 0.0) lifts elastic tips above summer (leaf_load = 1.0).
+        let pose_winter = core.try_sag_at(0.0).unwrap();
+        let pose_summer = core.try_sag_at(1.0).unwrap();
+        let mut max_lift_m = 0.0_f64;
+        for (i, s) in core.arena().segs.iter().enumerate() {
+            if s.alive() && s.order > 0 {
+                let lift = pose_winter.tips[i][2] - pose_summer.tips[i][2];
+                if lift > max_lift_m {
+                    max_lift_m = lift;
+                }
+            }
+        }
+        assert!(
+            max_lift_m > 0.005,
+            "bare winter must visibly relax limbs upward relative to summer leaf load (max lift {max_lift_m:.4} m)"
+        );
+    }
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn all_presets_survive_grow_in_and_full_year_playback() {
+    use crate::mesh::GrowthSession;
+    use crate::presets::Preset;
+    let all = [
+        ("ordinary", Preset::Ordinary.parameters()),
+        ("oregon-white-oak", Preset::OregonWhiteOak.parameters()),
+        ("norway-spruce", Preset::NorwaySpruce.parameters()),
+        ("european-beech", Preset::EuropeanBeech.parameters()),
+        ("silver-birch", Preset::SilverBirch.parameters()),
+        ("date-palm", Preset::DatePalm.parameters()),
+        ("telperion", Preset::Telperion.parameters()),
+        ("laurelin", Preset::Laurelin.parameters()),
+    ];
+
+    for (name, fam) in all {
+        let horizon = fam.age as u32;
+        let mut sess = GrowthSession::begin(fam.clone())
+            .unwrap_or_else(|e| panic!("{name}: begin failed: {e}"));
+        let mut prev_leaves = 0usize;
+        // Exercise early years, the exact age-36 ordinary spring repro, and final years.
+        let mut sample_years: Vec<u32> = (1..=horizon.min(4)).collect();
+        if horizon >= 36 {
+            sample_years.push(36);
+        }
+        if horizon > 4 {
+            sample_years.push(horizon - 1);
+            sample_years.push(horizon);
+        }
+        sample_years.sort_unstable();
+        sample_years.dedup();
+        for y in sample_years {
+            for frac in [0.35, 0.70, 1.0] {
+                let at = if frac == 1.0 {
+                    f64::from(y)
+                } else {
+                    f64::from(y - 1) + frac
+                };
+                sess.grow_to(at)
+                    .unwrap_or_else(|e| panic!("{name} grow_to({at}) failed: {e}"));
+                let mesh = sess
+                    .drawn_growth(at)
+                    .unwrap_or_else(|e| panic!("{name} drawn_growth({at}) failed: {e}"));
+                // Continuous `grow in` unfolding must never blink deciduous crowns bare.
+                if y > 4 && frac < 1.0 && prev_leaves > 0 {
+                    assert!(
+                        mesh.foliage.instances.len() * 2 >= prev_leaves,
+                        "{name} at {at} dropped foliage sharply ({} vs prev {prev_leaves})",
+                        mesh.foliage.instances.len()
+                    );
+                }
+                if frac == 1.0 {
+                    prev_leaves = mesh.foliage.instances.len();
+                }
+            }
+            // Also verify spring seasonal draw at every sampled year (catches tip_r > r).
+            sess.drawn(f64::from(y - 1) + 0.78)
+                .unwrap_or_else(|e| panic!("{name} spring drawn({y}-0.22) failed: {e}"));
+        }
+        for k in 1..=12 {
+            let at = f64::from(horizon - 1) + f64::from(k) / 12.0;
+            sess.grow_to(at)
+                .unwrap_or_else(|e| panic!("{name} year grow_to({at}) failed: {e}"));
+            sess.drawn(at)
+                .unwrap_or_else(|e| panic!("{name} year drawn({at}) failed: {e}"));
+        }
+    }
+}

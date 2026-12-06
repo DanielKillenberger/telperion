@@ -4,7 +4,7 @@ use telperion_core::{
     foliage::Leaf,
     math::Vec3,
     mesh::{Foliage, TreeMesh},
-    surface::{Bounds, CLUSTER_WORDS, POINT_WORDS, SECTION_FLOATS},
+    surface::{Bounds, POINT_WORDS, SECTION_FLOATS},
 };
 
 use crate::{
@@ -17,8 +17,6 @@ use crate::{
 /// own, so a caller can hold the renderer to what the core reported.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Submitted {
-    pub wood_vertices: usize,
-    pub wood_triangles: usize,
     pub foliage_instances: usize,
     pub bounds: Bounds,
 }
@@ -61,7 +59,7 @@ pub(crate) fn fits_count(limits: &wgpu::Limits, mesh: &TreeMesh, instances: usiz
     let selection = select::sizes(
         instances,
         element.levels.len(),
-        u64::from(limits.min_storage_buffer_offset_alignment),
+        select::slot_alignment(limits),
     );
     // The curve's points are bound in two slices of at most WebGPU's default
     // binding, its clusters and cells in one (fn-208, host decision 21).
@@ -75,7 +73,7 @@ pub(crate) fn fits_count(limits: &wgpu::Limits, mesh: &TreeMesh, instances: usiz
         ),
         (
             "wood clusters",
-            bytes(curve.clusters.len(), 4 * CLUSTER_WORDS),
+            bytes(curve.clusters.len(), 4 * crate::curve::GPU_CLUSTER_WORDS),
             binding,
         ),
         (
@@ -97,6 +95,7 @@ pub(crate) fn fits_count(limits: &wgpu::Limits, mesh: &TreeMesh, instances: usiz
         ("foliage level counters", selection.counts, stored),
         ("foliage indirect arguments", selection.arguments, stored),
         ("foliage selection scratch", selection.scratch, stored),
+        ("foliage level starts", selection.starts, stored),
     ];
     for (buffer, payload, limit) in payloads {
         // The allocation is judged, not the payload: buffers are taken with

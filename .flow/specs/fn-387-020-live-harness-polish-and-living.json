@@ -1,0 +1,31 @@
+{
+  "branch_name": "fn-387-020-live-harness-polish-and-living",
+  "completion_review_status": "ship",
+  "completion_reviewed_at": "2026-12-05T11:49:00.031229Z",
+  "created_at": "2026-12-05T10:37:26.555581Z",
+  "default_impl": null,
+  "default_review": null,
+  "default_sync": null,
+  "depends_on_epics": [],
+  "id": "fn-387-020-live-harness-polish-and-living",
+  "impl_review_rounds": {},
+  "next_task": 1,
+  "plan_review_rounds": 0,
+  "plan_review_status": "unknown",
+  "plan_reviewed_at": null,
+  "spec_path": ".flow/specs/fn-387-020-live-harness-polish-and-living.md",
+  "status": "done",
+  "title": "0.2.0 live-harness polish and living growth dynamics",
+  "tracker": {
+    "baseHashFlow": null,
+    "baseHashTracker": null,
+    "depRelations": [],
+    "id": null,
+    "identifier": null,
+    "lastSyncedAt": null,
+    "mergeBaseFlow": null,
+    "mergeBaseTracker": null,
+    "url": null
+  },
+  "updated_at": "2026-12-05T11:49:00.677109Z"
+}

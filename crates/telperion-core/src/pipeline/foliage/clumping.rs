@@ -33,7 +33,7 @@ pub(crate) fn systems(tree: &Tree, max_order: u32) -> Vec<u32> {
             continue;
         }
         let best = carrier[parent];
-        if best == u32::MAX || tree.pipe(i)[0] > tree.pipe(best as usize)[0] {
+        if best == u32::MAX || n.start_radius > tree.nodes[best as usize].start_radius {
             carrier[parent] = i as u32;
         }
     }
@@ -133,6 +133,7 @@ fn draw(seed: u32, index: usize) -> f64 {
 pub(super) fn thin(
     tree: &Tree,
     owners: &[u32],
+    motion_owners: Option<&mut Vec<u32>>,
     seed: u32,
     params: CanopyParams,
     out: &mut Instances,
@@ -158,6 +159,13 @@ pub(super) fn thin(
         k += 1;
         keep[k - 1]
     });
+    if let Some(mo) = motion_owners {
+        let mut ko = 0;
+        mo.retain(|_| {
+            ko += 1;
+            keep[ko - 1]
+        });
+    }
     out.thinned += before - out.leaves.len();
     // The pre-quantisation transforms are indexed alongside the leaves, so a
     // clump that drops one drops both (R2's preset round trip reads the pair).

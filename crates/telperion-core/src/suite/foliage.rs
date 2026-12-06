@@ -1,11 +1,10 @@
-use super::specimens;
 use std::collections::BTreeSet;
 use std::ops::Range;
 use telperion_core::{
     envelope::Envelope,
     foliage::*,
     math::Vec3,
-    presets::{Family, Preset},
+    presets::Preset,
     tree::{Node, NodeKind, Tree},
     Error,
 };
@@ -148,53 +147,6 @@ fn element_hash(p: ElementParams) -> u64 {
         hash = (hash ^ byte as u64).wrapping_mul(1099511628211);
     }
     hash
-}
-
-/// FNV-1a over the crown as the renderer receives it: the reference box and
-/// then every leaf's three words - where each leaf sits and how it leans, and
-/// nothing about how it was asked for.
-/// Along the blade and across it, base to tip and midrib to margin. The
-/// connector has no blade of its own and takes the base's pair.
-fn placement_hash(f: &Family, tree: &Tree) -> u64 {
-    let twig = f.skeleton.twigs.resolved().unwrap().twig;
-    let placed = place_on_surface(
-        tree,
-        f.skeleton.envelope,
-        f.skeleton.seed,
-        f.canopy,
-        Some(TwigPlacement {
-            internode_length: twig.internode_length,
-            stations_per_internode: twig.stations_per_internode,
-        }),
-        &f.surface,
-        Reference::grown(tree, Reach::of(f).unwrap()),
-    )
-    .unwrap_or_else(|err| panic!("{:?}: {err}", f.canopy));
-    let mut hash = 14695981039346656037_u64;
-    let r = placed.reference;
-    for byte in [
-        r.min.x, r.min.y, r.min.z, r.extent.x, r.extent.y, r.extent.z,
-    ]
-    .iter()
-    .flat_map(|v| v.to_le_bytes())
-    .chain(
-        placed
-            .leaves
-            .iter()
-            .flat_map(|leaf| leaf.iter().flat_map(|w| w.to_le_bytes())),
-    ) {
-        hash = (hash ^ byte as u64).wrapping_mul(1099511628211);
-    }
-    hash
-}
-
-/// One step inside a trait's own range, whichever way there is room for it.
-fn step(v: f64, hi: f64) -> f64 {
-    if v + 0.1 <= hi {
-        v + 0.1
-    } else {
-        v - 0.1
-    }
 }
 
 #[path = "foliage/attachments.rs"]

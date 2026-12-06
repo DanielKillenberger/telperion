@@ -64,6 +64,7 @@ fn twisting_lobes_keep_the_rings_that_hold_their_turn() {
         first: 0,
         count: CLUSTER as u32,
         trunk: true,
+        parent: u32::MAX,
         section: None,
         largest_radius: 0.1,
     };
