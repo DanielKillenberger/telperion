@@ -15,10 +15,8 @@ use telperion_render::{
 fn blossoming(age: f64, share: f64) -> Family {
     let mut f = Preset::EuropeanBeech.parameters();
     (f.age, f.skeleton.seed) = (age, 1);
-    let species = f.space.species.as_mut().unwrap();
-    for k in [12, 14] {
-        species.states[k].flowering = share;
-    }
+    f.supernatural.enabled = share > 0.0;
+    f.supernatural.flowering.set(12, share);
     f.bloom = BloomParams {
         florets: 4.0,
         droop: 0.6,
@@ -174,9 +172,6 @@ fn measure_the_florets_coverage_at_the_hero_pose() {
     // M1 by values: every outer age flowering, twice the florets, larger.
     for age in [20.0, 40.0] {
         let mut f = blossoming(age, 1.0);
-        for k in 10..15 {
-            f.space.species.as_mut().unwrap().states[k].flowering = 1.0;
-        }
         (f.bloom.florets, f.bloom.petal_length, f.bloom.petal_width) = (12.0, 0.02, 0.018);
         let tree = mesh::build(&f).unwrap();
         let florets = tree.organ.as_ref().map_or(0, |o| o.instances.leaves.len());

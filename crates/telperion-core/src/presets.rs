@@ -3,10 +3,6 @@
 //! into a table of rows over the default family (`table.rs`).
 #[doc(hidden)]
 pub mod grammar;
-#[cfg(feature = "legacy-space")]
-pub mod space;
-#[cfg(not(feature = "legacy-space"))]
-#[path = "presets/space_stub.rs"]
 pub mod space;
 #[doc(hidden)]
 pub mod table;

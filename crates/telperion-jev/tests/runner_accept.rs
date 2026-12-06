@@ -153,7 +153,7 @@ fn a_new_species_is_written_and_registered_from_its_template() {
     let file = read("crates/telperion-core/presets/canary-palm.values");
     assert!(file.starts_with("# Canary Island date palm, Phoenix canariensis.\n"));
     assert!(file.contains("\n/canopy/leafBases = 64.0\n"));
-    assert!(file.contains("\n/space/ages/2/lifespan = 150.0\n"));
+    assert!(file.contains("\n/traits/wood/moeGpa = 5.5\n"));
     let accepted = accept::family(&path).unwrap();
     assert_eq!(
         format!("{:?}", values::read(&file).unwrap()),

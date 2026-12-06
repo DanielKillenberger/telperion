@@ -4,7 +4,6 @@ members = [
     "crates/telperion-render",
     "crates/telperion-wasm",
     "crates/telperion-jev",
-    "crates/telperion-space",
 ]
 resolver = "2"
 

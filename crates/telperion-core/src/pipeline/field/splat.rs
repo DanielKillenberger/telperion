@@ -339,12 +339,6 @@ impl Tally {
         Ok(())
     }
 
-    /// `estimate` more leaves on `system` in cell `c` (fn-323's measurement).
-    #[cfg(test)]
-    pub(super) fn add(&mut self, c: usize, system: u32, estimate: f64) {
-        let _ = self.record(c, system, estimate);
-    }
-
     /// The limb system with the most leaves in each cell, the lower id on
     /// a tie, whatever order the records came in.
     pub(super) fn owners(self, cells: &mut [Occupancy]) {

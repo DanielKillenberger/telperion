@@ -22,12 +22,6 @@ mib = 5184
 measured = { seconds = 62, mib = 4702 }
 
 [[test]]
-name = "telperion_core pipeline::space::repeat_tests::the_largest_tree_and_the_palm_grow_the_same_tree_again_and_on_any_cores"
-seconds = 181
-mib = 4096
-measured = { seconds = 90, mib = 3276 }
-
-[[test]]
 name = "telperion_core suite::mesh::every_preset_builds_a_mesh_whose_counts_and_bounds_describe_its_buffers"
 seconds = 120
 mib = 4864
@@ -44,16 +38,4 @@ name = "telperion_wasm generate::tests::flowers_cross_the_binding_where_the_pipe
 seconds = 239
 mib = 4096
 measured = { seconds = 119, mib = 3977 }
-
-[[test]]
-name = "walk_leaves spruce_to_birch_changes_its_leaves_by_degree"
-seconds = 186
-mib = 4096
-measured = { seconds = 93, mib = 1649 }
-
-[[test]]
-name = "walks every_setting_changes_the_tree_by_degree_and_branches_come_and_go_at_vanishing_size"
-seconds = 636
-mib = 5952
-measured = { seconds = 318, mib = 5396 }
 

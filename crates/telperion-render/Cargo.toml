@@ -31,8 +31,6 @@ js-sys = "0.3"
 web-sys = { version = "0.3", features = ["HtmlCanvasElement", "Performance", "Window"] }
 
 [dev-dependencies]
-# The space stills and the film read the engine's species and light.
-telperion-space = { path = "../telperion-space" }
 # The conformance sweep reads the shipped families as JSON and walks them; the
 # renderer library itself never sees a parameter name.
 telperion-core = { path = "../telperion-core", features = ["json"] }
@@ -43,6 +41,3 @@ trybuild = "1"
 # capabilities wgpu grants the device (src/shader_tests.rs).
 naga = { version = "30", features = ["wgsl-in"] }
 wgpu-naga-bridge = "30"
-# The release film's overlay letters its map and age (examples/film): a
-# public-domain 8x8 bitmap font, so the overlay draws text with no font file.
-font8x8 = "0.3"

@@ -1,44 +1,7 @@
 //! fn-183: the twig layer grows without the crown as a wall. The direct
 //! build's twigs run to the length their own rules give them, so the twig
 //! layer asks the crown's outline nothing, on every shipped preset.
-use telperion_core::{
-    branching,
-    envelope::queries::{self, Purpose},
-    params, pipeline,
-};
-
-/// The purpose only the twig layer's curtain search asks the outline for.
-const TWIG_LAYER: [Purpose; 1] = [Purpose::CurtainBand];
-
-#[test]
-fn the_twig_layer_asks_the_crown_nothing_and_builds_one_tree() {
-    for entry in params::CATALOGUE {
-        let id = entry.1;
-        let family = params::by_identity(id).unwrap();
-        // The twig layer is the scaffold's, which an engine preset's tree
-        // never meets (fn-198).
-        if family.space.species.is_some() {
-            continue;
-        }
-        let _ = queries::take();
-        let first = telperion_core::mesh::grow(&family).unwrap_or_else(|e| panic!("{id}: {e}"));
-        let counts = queries::take().expect("the crate's tests count queries");
-        for purpose in TWIG_LAYER {
-            assert_eq!(
-                counts.queries[purpose as usize],
-                0,
-                "{id}: the twig layer asked the crown for {}",
-                purpose.name()
-            );
-        }
-        let again = telperion_core::mesh::grow(&family).unwrap();
-        assert!(
-            first == again,
-            "{id}: two builds at one revision grew two trees"
-        );
-        println!("{id}: {} axes planned", counts.planned_axes);
-    }
-}
+use telperion_core::{branching, envelope::queries, params, pipeline};
 
 /// Where the canopy stands a rosette on every stem apex, no twig layer is
 /// grown there to be cleared: nothing past the crossover hangs from an apex.

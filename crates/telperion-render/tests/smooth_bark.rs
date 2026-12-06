@@ -53,9 +53,6 @@ fn changed(a: &Still, b: &Still) -> f64 {
 /// the engine beech's structure (fn-198).
 fn family(preset: Preset) -> telperion_core::Family {
     let mut family = preset.parameters();
-    if family.space.species.is_none() {
-        family.space = Preset::EuropeanBeech.parameters().space;
-    }
     (family.age, family.skeleton.seed) = (80.0, 1);
     family
 }

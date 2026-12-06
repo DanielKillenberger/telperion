@@ -38,13 +38,13 @@ describe('suite keys', () => {
     expect(missing).toEqual([]);
   });
 
-  it('move when only the tree space changes, for every suite that builds it', () => {
-    const space = 'crates/telperion-space';
-    const dependent = Object.keys(SUITES).filter(s => SUITES[s].inputs.some(p => p === space || (crates[p] && builds(crates[p]).has(crates[space]))));
+  it('move when only the core crate changes, for every suite that builds it', () => {
+    const core = 'crates/telperion-core';
+    const dependent = Object.keys(SUITES).filter(s => SUITES[s].inputs.some(p => p === core || (crates[p] && builds(crates[p]).has(crates[core]))));
     expect(dependent.sort()).toEqual(['node', 'rust-core', 'rust-jev', 'rust-render', 'rust-wasm']);
     for (const suite of dependent) {
       const before = key(suite, () => 'a');
-      const after = key(suite, path => (path === space ? 'b' : 'a'));
+      const after = key(suite, path => (path === core ? 'b' : 'a'));
       expect(after, suite).not.toBe(before);
     }
   });

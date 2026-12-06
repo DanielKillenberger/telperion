@@ -17,9 +17,8 @@ use telperion_render::{
 fn flowering() -> Family {
     let mut f = Preset::EuropeanBeech.parameters();
     (f.age, f.skeleton.seed) = (20.0, 1);
-    for k in [12, 14] {
-        f.space.species.as_mut().unwrap().states[k].flowering = 1.0;
-    }
+    f.supernatural.enabled = true;
+    f.supernatural.flowering.set(12, 1.0);
     f.bloom = BloomParams {
         florets: 6.0,
         droop: 0.6,

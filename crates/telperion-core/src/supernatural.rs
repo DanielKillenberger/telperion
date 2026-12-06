@@ -255,32 +255,6 @@ impl Family {
                 natural.set(&mut f).put(v);
             }
         }
-        #[cfg(feature = "legacy-space")]
-        if let Some(species) = f.space.species.as_mut() {
-            // The grower's leaf is the drawn leaf (fn-354 R5): a leaf drawn
-            // at the group's size bears its square over the natural size.
-            if let Some(multiple) = self.leaf_multiple() {
-                species
-                    .states
-                    .iter_mut()
-                    .for_each(|s| s.leaf_area *= multiple);
-            }
-            for (k, share) in g.flowering.shares() {
-                if let (Some(v), Some(state)) = (share, species.states.get_mut(k)) {
-                    state.flowering = v;
-                }
-            }
-            for (k, length) in g.internode.values() {
-                if let (Some(v), Some(state)) = (length, species.states.get_mut(k)) {
-                    state.internode = v;
-                }
-            }
-            for (k, primary) in g.primary.values() {
-                if let (Some(v), Some(state)) = (primary, species.states.get_mut(k)) {
-                    state.form.primary = v;
-                }
-            }
-        }
         Cow::Owned(f)
     }
 
@@ -361,90 +335,40 @@ pub(crate) fn blend(a: &Family, b: &Family, t: f64) -> Supernatural {
             at.set(&mut f).put(linear(x, y, t));
         }
     }
-    #[cfg(feature = "legacy-space")]
-    {
-        // Each age's override walks from what each side applies: the natural
-        // row on a side that sets none.
-        type Age = fn(&Supernatural, usize) -> Option<f64>;
-        let by_age =
-            |x: &Family, k: usize, over: Age, natural: fn(&telperion_space::PaState) -> f64| {
-                let row = x
-                    .space
-                    .species
-                    .as_ref()
-                    .and_then(|s| s.states.get(k))
-                    .map(natural);
-                let applied = x
-                    .supernatural
-                    .enabled
-                    .then(|| over(&x.supernatural, k))
-                    .flatten();
-                (applied.is_some(), applied.or(row))
-            };
-        let walked = |over: Age, natural: fn(&telperion_space::PaState) -> f64| {
-            (0..SupernaturalFlowering::AGES).map(move |k| {
-                let ((sa, va), (sb, vb)) =
-                    (by_age(a, k, over, natural), by_age(b, k, over, natural));
-                match (sa || sb, va, vb) {
-                    (true, Some(x), Some(y)) => Some(linear(x, y, t)),
-                    _ => None,
-                }
-            })
-        };
-        let flowering = walked(|g, k| g.flowering.get(k), |s| s.flowering);
-        for (k, v) in flowering.enumerate() {
-            if let Some(v) = v {
-                f.supernatural.flowering.set(k, v);
+    type Age = fn(&Supernatural, usize) -> Option<f64>;
+    let walked = |over: Age, default: f64| {
+        (0..SupernaturalFlowering::AGES).map(move |k| {
+            let va = a
+                .supernatural
+                .enabled
+                .then(|| over(&a.supernatural, k))
+                .flatten();
+            let vb = b
+                .supernatural
+                .enabled
+                .then(|| over(&b.supernatural, k))
+                .flatten();
+            match (va, vb) {
+                (Some(x), Some(y)) => Some(linear(x, y, t)),
+                (Some(x), None) => Some(linear(x, default, t)),
+                (None, Some(y)) => Some(linear(default, y, t)),
+                (None, None) => None,
             }
-        }
-        for (k, v) in walked(|g, k| g.internode.get(k), |s| s.internode).enumerate() {
-            if let Some(v) = v {
-                f.supernatural.internode.set(k, v);
-            }
-        }
-        for (k, v) in walked(|g, k| g.primary.get(k), |s| s.form.primary).enumerate() {
-            if let Some(v) = v {
-                f.supernatural.primary.set(k, v);
-            }
+        })
+    };
+    for (k, v) in walked(|g, k| g.flowering.get(k), 0.0).enumerate() {
+        if let Some(v) = v {
+            f.supernatural.flowering.set(k, v);
         }
     }
-    #[cfg(not(feature = "legacy-space"))]
-    {
-        type Age = fn(&Supernatural, usize) -> Option<f64>;
-        let walked = |over: Age, default: f64| {
-            (0..SupernaturalFlowering::AGES).map(move |k| {
-                let va = a
-                    .supernatural
-                    .enabled
-                    .then(|| over(&a.supernatural, k))
-                    .flatten();
-                let vb = b
-                    .supernatural
-                    .enabled
-                    .then(|| over(&b.supernatural, k))
-                    .flatten();
-                match (va, vb) {
-                    (Some(x), Some(y)) => Some(linear(x, y, t)),
-                    (Some(x), None) => Some(linear(x, default, t)),
-                    (None, Some(y)) => Some(linear(default, y, t)),
-                    (None, None) => None,
-                }
-            })
-        };
-        for (k, v) in walked(|g, k| g.flowering.get(k), 0.0).enumerate() {
-            if let Some(v) = v {
-                f.supernatural.flowering.set(k, v);
-            }
+    for (k, v) in walked(|g, k| g.internode.get(k), 0.07).enumerate() {
+        if let Some(v) = v {
+            f.supernatural.internode.set(k, v);
         }
-        for (k, v) in walked(|g, k| g.internode.get(k), 0.07).enumerate() {
-            if let Some(v) = v {
-                f.supernatural.internode.set(k, v);
-            }
-        }
-        for (k, v) in walked(|g, k| g.primary.get(k), 0.005).enumerate() {
-            if let Some(v) = v {
-                f.supernatural.primary.set(k, v);
-            }
+    }
+    for (k, v) in walked(|g, k| g.primary.get(k), 0.005).enumerate() {
+        if let Some(v) = v {
+            f.supernatural.primary.set(k, v);
         }
     }
     f.supernatural

@@ -164,12 +164,6 @@ fn every_shipped_family_renders_through_the_one_path() {
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     for &(_, id, _, _) in params::CATALOGUE {
         let family = params::by_identity(id).expect("the catalogue names a family it has");
-        if family.space.species.is_none() {
-            let refused = mesh::build(&family).err();
-            let none = telperion_core::Error::InvalidInput("no engine species");
-            assert_eq!(refused, Some(none), "{id} has no engine species (fn-198)");
-            continue;
-        }
         let tree = mesh::drawn(&family).expect("the core built the tree");
         let submitted = renderer.submit(&tree).expect("the tree fits the device");
         let camera = hero_pose(tree.bounds, 1.0, GROUND_REACH);

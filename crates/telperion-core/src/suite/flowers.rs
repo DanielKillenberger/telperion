@@ -8,18 +8,12 @@ use telperion_core::{
     presets::{Family, Preset},
 };
 
-/// The beech young and small, flowering on its two finest ages.
+/// The beech young and small, flowering at `share`.
 fn blossoming(share: f64, petals: f64) -> Family {
     let mut f = Preset::EuropeanBeech.parameters();
     f.age = 15.0;
-    let species = f
-        .space
-        .species
-        .as_mut()
-        .expect("the beech is an engine species");
-    for age in [12, 14] {
-        species.states[age].flowering = share;
-    }
+    f.supernatural.enabled = share > 0.0;
+    f.supernatural.flowering.set(12, share);
     f.bloom = BloomParams {
         florets: 4.0,
         pedicel: 0.025,

@@ -10,26 +10,18 @@
 //! Dependencies between rows are written as prose on the entry (`applies`,
 //! `note`), never executed: derived values stay in the functions that compute
 //! them at the lifetime their inputs exist.
-#[cfg(feature = "legacy-space")]
 mod browser;
 mod check;
-#[cfg(feature = "legacy-space")]
 mod group;
 mod mount;
-#[cfg(feature = "legacy-space")]
 mod reference;
 mod scalar;
-#[cfg(feature = "legacy-space")]
-mod space;
 mod walk;
 
-#[cfg(feature = "legacy-space")]
 pub use browser::browser;
 pub use check::check;
-#[cfg(feature = "legacy-space")]
 pub use group::Group;
 pub use mount::{entries, entry, locate, Entry};
-#[cfg(feature = "legacy-space")]
 pub use reference::reference;
 pub use scalar::{Kind, Scalar, Typed};
 pub use walk::{degrees, linear, walk, weighted};

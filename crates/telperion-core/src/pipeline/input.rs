@@ -6,8 +6,6 @@
 //! stay derived inside their stage, where their inputs exist.
 #[cfg(feature = "geometry")]
 use crate::pipeline::foliage::Reach;
-#[cfg(feature = "legacy-space")]
-use crate::presets::space::Space;
 use crate::{
     envelope::Envelope,
     math::Vec3,
@@ -21,8 +19,6 @@ use crate::{
     tree::Tree,
     Result,
 };
-#[cfg(feature = "legacy-space")]
-use std::borrow::Cow;
 
 mod folds;
 mod shoulder;
@@ -46,66 +42,32 @@ pub(crate) struct Inputs {
     pub(crate) moe_gpa: f64,
 }
 
-/// The skeleton: the engine's species, the age it grows to, the seed and
-/// the supernatural group, whose scale the grown tree
-/// is drawn at. It lends the family's species for the one stage that reads
-/// it, with the group's flowering laid over it while the group is on.
+/// The skeleton stage's inputs: physiology traits, age, seed, supernatural
+/// settings, and crown canopy rows.
 #[derive(Debug, Clone)]
 pub(crate) struct GrowInput<'f> {
-    #[cfg(feature = "legacy-space")]
-    pub(crate) space: Cow<'f, Space>,
-    #[cfg(not(feature = "legacy-space"))]
     pub(crate) _marker: std::marker::PhantomData<&'f ()>,
     pub(crate) traits: GrowthTraits,
     pub(crate) age: f64,
     pub(crate) seed: u32,
     pub(crate) supernatural: Supernatural,
     pub(crate) bias_supernatural: SupernaturalParams,
-    /// Unapplied `/space/ages/2/internode` before `/supernatural/internode` overrides it.
     pub(crate) natural_internode: Option<f64>,
     /// The crown's rows a rosette's stem establishes by (fn-275 R2a).
     pub(crate) canopy: crate::pipeline::foliage::CanopyParams,
 }
 
 impl<'f> GrowInput<'f> {
-    /// The family's skeleton input, refused at `supernatural.canopy.size`
-    /// where the leaf drawn at it passes the species' edge, before the
-    /// engine judges the leaf it lands on (fn-351 review, host).
     pub(crate) fn of(family: &'f Family) -> Result<Self> {
         family.drawn_leaf()?;
-        #[cfg(feature = "legacy-space")]
-        if let Some(species) = &family.space.species {
-            species.validate().map_err(|e| crate::Error::InvalidValue {
-                field: "engine",
-                value: e.to_string(),
-            })?;
-        }
-        #[cfg(feature = "legacy-space")]
-        let natural_internode = family
-            .space
-            .species
-            .as_ref()
-            .and_then(|s| s.states.get(2))
-            .map(|s| s.internode)
-            .filter(|&v| v > 1e-6);
-        #[cfg(not(feature = "legacy-space"))]
-        let natural_internode = None;
-        #[cfg(feature = "legacy-space")]
-        let space = match family.applied() {
-            Cow::Borrowed(f) => Cow::Borrowed(&f.space),
-            Cow::Owned(f) => Cow::Owned(f.space),
-        };
         Ok(Self {
-            #[cfg(feature = "legacy-space")]
-            space,
-            #[cfg(not(feature = "legacy-space"))]
             _marker: std::marker::PhantomData,
             traits: family.traits,
             age: family.age,
             seed: family.skeleton.seed,
             supernatural: family.supernatural,
             bias_supernatural: family.skeleton.bias.supernatural,
-            natural_internode,
+            natural_internode: None,
             canopy: family.canopy,
         })
     }

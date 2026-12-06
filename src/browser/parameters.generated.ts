@@ -920,13 +920,6 @@ export interface Family {
   };
 }
 
-/** The engine species: the indexed `/space` rows (fn-198); absent on a family with none. */
-export interface Family {
-  space?: SpaceRows;
-}
-/** An age's or a zone's rows by name or index; `never` is an unbounded delay. */
-export type SpaceRows = { [key: string]: SpaceRows | number | boolean | "never" };
-
 /** What a control does to the tree; the panel's groups. */
 export type Group = "size" | "form" | "branching" | "leaves" | "flowers" | "bark" | "supernatural" | "advanced";
 
@@ -1400,92 +1393,4 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/twigPlagiotropy", label: "twig plagiotropy", kind: "real", optional: false, meaning: "Horizontal flattening of realized meso-twigs.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigLightSeek", label: "twig light seek", kind: "real", optional: false, meaning: "Strength with which realized meso-twigs bend toward the local light gradient.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigForkProb", label: "twig fork prob", kind: "real", optional: false, meaning: "Probability that a realized meso-twig forks into a sub-twig pair.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
-];
-
-/** One engine setting, as a control over every age a species states. */
-export interface SpaceSetting {
-  /** The engine's name for it, `form.bend_length`. */
-  name: string;
-  /** Its place under an age's rows, or under a zone's where `zone`: `form/bendLength`. */
-  key: string;
-  zone: boolean;
-  label: string;
-  /** How a control moves it: `log` multiplies (above `floor`), `linear` offsets,
-   *  `kept` offsets the share 1 / (1 + value) it keeps, `outcome` offsets a share. */
-  scale: "linear" | "log" | "kept" | "outcome";
-  floor: number;
-  low: number;
-  high: number;
-  lowOpen: boolean;
-  /** Admits `never`, an unbounded span, on the wire. */
-  never: boolean;
-  /** Its value at an age or zone that states none. */
-  neutral: number;
-  unit: string;
-  meaning: string;
-  group: Group;
-}
-
-export const SPACE_SETTINGS: readonly SpaceSetting[] = [
-  { name: "lifespan", key: "lifespan", zone: false, label: "lifespan", scale: "log", floor: 1, low: 0, high: 1000000, lowOpen: false, never: false, neutral: 0, unit: "years", meaning: "The years an apex grows in this age before it moves on. Dormant while the tree is younger than it.", group: "size" },
-  { name: "continuation", key: "continuation", zone: false, label: "continuation", scale: "outcome", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 1, unit: "probability", meaning: "The chance an apex that has spent its lifespan moves on to the next age. Dormant at the last age.", group: "size" },
-  { name: "viability", key: "viability", zone: false, label: "viability", scale: "outcome", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 1, unit: "probability", meaning: "The chance the apex survives each year.", group: "size" },
-  { name: "shedding", key: "shedding", zone: false, label: "shedding", scale: "kept", floor: 0, low: 0, high: Infinity, lowOpen: false, never: true, neutral: Infinity, unit: "years", meaning: "Years a lateral with no living apex is kept before it is shed; never keeps it. Dormant on an axis that bears no laterals.", group: "branching" },
-  { name: "internode", key: "internode", zone: false, label: "internode", scale: "log", floor: 0.001, low: 0, high: 100, lowOpen: true, never: false, neutral: 0.04, unit: "m", meaning: "The internode length.", group: "size" },
-  { name: "insertion", key: "insertion", zone: false, label: "insertion", scale: "linear", floor: 0, low: 0, high: 3.141592653589793, lowOpen: false, never: false, neutral: 0, unit: "rad", meaning: "The angle between an axis of this age and its parent. Dormant on an axis that bears no laterals.", group: "branching" },
-  { name: "divergence", key: "divergence", zone: false, label: "divergence", scale: "linear", floor: 0, low: -6.283185307179586, high: 6.283185307179586, lowOpen: false, never: false, neutral: 3.141592653589793, unit: "rad", meaning: "The angle between successive nodes around the axis (phyllotaxis). Dormant on an axis that bears no laterals.", group: "branching" },
-  { name: "abortion", key: "abortion", zone: false, label: "abortion", scale: "outcome", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 0, unit: "probability", meaning: "The chance the apex aborts after each growth unit, so its laterals carry on.", group: "branching" },
-  { name: "abortion_rise", key: "abortionRise", zone: false, label: "abortion rise", scale: "linear", floor: 0, low: 0, high: 8, lowOpen: false, never: false, neutral: 0, unit: "-", meaning: "How the abortion chance rises with the units an axis has grown. Dormant without abortion.", group: "branching" },
-  { name: "relay", key: "relay", zone: false, label: "relay", scale: "outcome", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 0, unit: "probability", meaning: "The chance an aborted apex is replaced by a relay bud of its own age. Dormant without abortion.", group: "branching" },
-  { name: "relay_ended", key: "relayEnded", zone: false, label: "relay ended", scale: "outcome", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 0, unit: "probability", meaning: "The same, for an apex whose age ends and does not move on. Dormant where every age moves on.", group: "branching" },
-  { name: "relay_failed", key: "relayFailed", zone: false, label: "relay failed", scale: "outcome", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 0, unit: "probability", meaning: "The same, for an apex whose growth unit failed. Dormant where every apex survives.", group: "branching" },
-  { name: "relay_at", key: "relayAt", zone: false, label: "relay at", scale: "linear", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 1, unit: "share of the unit", meaning: "Where along the stopped axis's last unit a relay bud stands. Dormant without relays.", group: "branching" },
-  { name: "epitony", key: "epitony", zone: false, label: "epitony", scale: "linear", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 0, unit: "share", meaning: "How far a relay bud turns to the upper side of its parent. Dormant without relays.", group: "branching" },
-  { name: "takeover", key: "takeover", zone: false, label: "takeover", scale: "linear", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 0, unit: "share", meaning: "How far a relay's base runs back onto the line of the axis it takes over. Dormant without relays.", group: "branching" },
-  { name: "erection", key: "erection", zone: false, label: "erection", scale: "log", floor: 0.01, low: 0, high: 100, lowOpen: false, never: false, neutral: 0, unit: "per year", meaning: "How fast an axis's base straightens further towards the vertical with age.", group: "form" },
-  { name: "readiness", key: "readiness", zone: false, label: "readiness", scale: "linear", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 1, unit: "share", meaning: "How ready the axis is to branch; zero is an unbranched stem. Dormant without laterals.", group: "branching" },
-  { name: "rhythm", key: "rhythm", zone: false, label: "rhythm", scale: "linear", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 1, unit: "share", meaning: "Rhythmic growth: 1 keeps each zone's laterals, 0 spreads them evenly. Dormant in a unit of one zone.", group: "branching" },
-  { name: "straightening", key: "straightening", zone: false, label: "straightening", scale: "linear", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 0, unit: "share", meaning: "How far a lateral's base straightens towards the vertical. Dormant on an axis that bears no laterals.", group: "form" },
-  { name: "leaf_area", key: "leafArea", zone: false, label: "leaf area", scale: "log", floor: 0.0001, low: 0, high: 5, lowOpen: false, never: false, neutral: 0, unit: "m²", meaning: "The leaf area a node bears in its year, which shades the light. Dormant where no leaf shades another.", group: "leaves" },
-  { name: "flowering", key: "flowering", zone: false, label: "flowering", scale: "linear", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 0, unit: "share of nodes", meaning: "The share of nodes that bear an inflorescence.", group: "flowers" },
-  { name: "cluster_leaves", key: "clusterLeaves", zone: false, label: "cluster leaves", scale: "linear", floor: 0, low: 0, high: 8, lowOpen: false, never: false, neutral: 0, unit: "leaves", meaning: "Leaves clustered at each axis's tip, as a short shoot bears them.", group: "leaves" },
-  { name: "cluster_spread", key: "clusterSpread", zone: false, label: "cluster spread", scale: "linear", floor: 0, low: 0, high: 1.5707963267948966, lowOpen: false, never: false, neutral: 0, unit: "rad", meaning: "How far a tip cluster's leaves fan either side of its level. Dormant without tip clusters.", group: "leaves" },
-  { name: "leaf_years", key: "leafYears", zone: false, label: "leaf years", scale: "kept", floor: 0, low: 0, high: Infinity, lowOpen: false, never: true, neutral: Infinity, unit: "years", meaning: "How many years wood of this age bears its leaves, to the light and the wood as drawn; never, every age bears.", group: "leaves" },
-  { name: "elongation", key: "elongation", zone: false, label: "elongation", scale: "log", floor: 1, low: 0, high: 365, lowOpen: false, never: false, neutral: 0, unit: "days", meaning: "Days a growth unit takes to elongate from bud burst.", group: "size" },
-  { name: "expansion", key: "expansion", zone: false, label: "expansion", scale: "log", floor: 1, low: 0, high: 365, lowOpen: false, never: false, neutral: 0, unit: "days", meaning: "Days a leaf takes to expand to its whole size.", group: "leaves" },
-  { name: "leaf_life", key: "leafLife", zone: false, label: "leaf life", scale: "kept", floor: 0, low: 0, high: Infinity, lowOpen: false, never: false, neutral: Infinity, unit: "years", meaning: "The years a leaf lives before it colours and falls; never, none falls. Dormant on the grown tree; drawn as the year plays.", group: "leaves" },
-  { name: "budburst", key: "budburst", zone: false, label: "budburst", scale: "linear", floor: 0, low: 0, high: 365, lowOpen: false, never: false, neutral: 0, unit: "day of year", meaning: "The day of the year the buds burst. Dormant on the grown tree, and while no leaf falls.", group: "leaves" },
-  { name: "senescence", key: "senescence", zone: false, label: "senescence", scale: "linear", floor: 0, low: 0, high: 365, lowOpen: false, never: false, neutral: 0, unit: "day of year", meaning: "The day of the year falling leaves start to colour. Dormant on the grown tree, and while no leaf falls.", group: "leaves" },
-  { name: "colouring", key: "colouring", zone: false, label: "colouring", scale: "log", floor: 1, low: 0, high: 365, lowOpen: false, never: false, neutral: 0, unit: "days", meaning: "Days the falling leaves take to colour. Dormant on the grown tree, and while no leaf falls.", group: "leaves" },
-  { name: "leaf_fall", key: "leafFall", zone: false, label: "leaf fall", scale: "log", floor: 1, low: 0, high: 365, lowOpen: false, never: false, neutral: 0, unit: "days", meaning: "Days the coloured leaves take to fall. Dormant on the grown tree, and while no leaf falls.", group: "leaves" },
-  { name: "shade_hazard", key: "shadeHazard", zone: false, label: "shade hazard", scale: "linear", floor: 0, low: 0, high: 10, lowOpen: false, never: false, neutral: 0, unit: "exponent", meaning: "How shade raises an apex's yearly death hazard. Dormant where every apex survives or no leaf shades.", group: "branching" },
-  { name: "ground_hazard", key: "groundHazard", zone: false, label: "ground hazard", scale: "linear", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 0, unit: "share", meaning: "How the ground ends an apex whose tip rests on it. Dormant where no tip reaches the ground.", group: "branching" },
-  { name: "shade_size", key: "shadeSize", zone: false, label: "shade size", scale: "linear", floor: 0, low: 0, high: 10, lowOpen: false, never: false, neutral: 0, unit: "exponent", meaning: "How a growth unit's size follows the light its bud gets. Dormant where no leaf shades.", group: "branching" },
-  { name: "apical_control", key: "apicalControl", zone: false, label: "apical control", scale: "linear", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 0.5, unit: "share", meaning: "The share of vigour the continuing axis keeps against its laterals. Dormant without shade size.", group: "branching" },
-  { name: "inverse_height", key: "inverseHeight", zone: false, label: "inverse height", scale: "log", floor: 0.001, low: 0, high: 1, lowOpen: false, never: false, neutral: 0, unit: "per metre", meaning: "The reciprocal of the species' potential height: a living tip costs its size times the square of its height above the root collar over that height. Dormant at 0, and without a balance hazard.", group: "branching" },
-  { name: "balance_hazard", key: "balanceHazard", zone: false, label: "balance hazard", scale: "log", floor: 0.01, low: 0, high: 10, lowOpen: false, never: false, neutral: 0, unit: "per year", meaning: "How fast a lateral whose carbon balance falls below tolerance is shed. Dormant without an inverse height, and on an axis that bears no laterals.", group: "branching" },
-  { name: "tolerance", key: "tolerance", zone: false, label: "tolerance", scale: "linear", floor: 0, low: -1, high: 1, lowOpen: false, never: false, neutral: 0, unit: "balance", meaning: "The carbon balance below which a lateral starts to be shed: shade tolerance. Dormant without a balance hazard.", group: "branching" },
-  { name: "form.tropism", key: "form/tropism", zone: false, label: "tropism", scale: "log", floor: 0.1, low: 0, high: 100, lowOpen: false, never: false, neutral: 0, unit: "per m", meaning: "How fast the axis bends towards its elevation.", group: "form" },
-  { name: "form.elevation", key: "form/elevation", zone: false, label: "elevation", scale: "linear", floor: 0, low: -1.5707963267948966, high: 1.5707963267948966, lowOpen: false, never: false, neutral: 0, unit: "rad", meaning: "The elevation the axis bends towards, above the horizontal.", group: "form" },
-  { name: "form.wander", key: "form/wander", zone: false, label: "wander", scale: "log", floor: 0.05, low: 0, high: 100, lowOpen: false, never: false, neutral: 0, unit: "rad per m", meaning: "How far each node turns the axis at random: sinuosity.", group: "form" },
-  { name: "form.plane", key: "form/plane", zone: false, label: "plane", scale: "linear", floor: 0, low: -6.283185307179586, high: 6.283185307179586, lowOpen: false, never: false, neutral: 0, unit: "rad", meaning: "The turn of the plane a lateral of this axis branches in. Dormant on an axis that bears no laterals.", group: "branching" },
-  { name: "form.primary", key: "form/primary", zone: false, label: "primary", scale: "log", floor: 0.00001, low: 0, high: 1, lowOpen: false, never: false, neutral: 0.005, unit: "m", meaning: "The radius a shoot extends at: its wood before any sapwood is laid.", group: "form" },
-  { name: "form.sapwood", key: "form/sapwood", zone: false, label: "sapwood", scale: "linear", floor: 0, low: 0, high: 100, lowOpen: false, never: false, neutral: 0, unit: "cm² per m²", meaning: "The sapwood a unit of leaf above the wood needs. Dormant at 0: the wood keeps its primary radius.", group: "form" },
-  { name: "form.sapwood_rings", key: "form/sapwoodRings", zone: false, label: "sapwood rings", scale: "linear", floor: 0, low: 1, high: 1000, lowOpen: false, never: false, neutral: 1, unit: "years", meaning: "The years wood stays sapwood before it is heartwood. Dormant without sapwood.", group: "form" },
-  { name: "form.sapwood_tall", key: "form/sapwoodTall", zone: false, label: "sapwood tall", scale: "linear", floor: 0, low: 0, high: 10, lowOpen: false, never: false, neutral: 1, unit: "share", meaning: "The sapwood a unit of leaf needs on a tree of the far height, as a share of the near height's. Neutral 1; dormant without sapwood.", group: "form" },
-  { name: "form.sapwood_rings_tall", key: "form/sapwoodRingsTall", zone: false, label: "sapwood rings tall", scale: "linear", floor: 0, low: 0, high: 10, lowOpen: false, never: false, neutral: 1, unit: "share", meaning: "The years wood stays sapwood on a tree of the far height, as a share of the near height's. Neutral 1; dormant without sapwood.", group: "form" },
-  { name: "form.sapwood_from", key: "form/sapwoodFrom", zone: false, label: "sapwood from", scale: "linear", floor: 0, low: 0, high: 1000, lowOpen: false, never: false, neutral: 0, unit: "m", meaning: "The tree height the sapwood rows are stated at: the near height. Dormant while both tall shares are 1.", group: "form" },
-  { name: "form.sapwood_to", key: "form/sapwoodTo", zone: false, label: "sapwood to", scale: "linear", floor: 0, low: 0, high: 1000, lowOpen: false, never: false, neutral: 0, unit: "m", meaning: "The tree height the tall shares are stated at: the far height, read by degree from the near one. Dormant while both tall shares are 1.", group: "form" },
-  { name: "form.dominance", key: "form/dominance", zone: false, label: "dominance", scale: "linear", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 0, unit: "share", meaning: "How unequal sibling laterals are, so a few dominate. Dormant on an axis that bears no laterals.", group: "branching" },
-  { name: "form.roll", key: "form/roll", zone: false, label: "roll", scale: "linear", floor: 0, low: 0, high: 3.141592653589793, lowOpen: false, never: false, neutral: 0, unit: "rad", meaning: "How far a lateral turns about its parent, so siblings do not stack. Dormant on an axis that bears no laterals.", group: "branching" },
-  { name: "form.sag", key: "form/sag", zone: false, label: "sag", scale: "log", floor: 0.00001, low: 0, high: 1000, lowOpen: false, never: false, neutral: 0, unit: "-", meaning: "How far the axis bends under the load it carries.", group: "form" },
-  { name: "form.bend_length", key: "form/bendLength", zone: false, label: "bend length", scale: "log", floor: 0.1, low: 0, high: 1000, lowOpen: false, never: false, neutral: 0, unit: "m", meaning: "How far the wander remembers its bend: slow arcs rather than kinks. Dormant without wander.", group: "form" },
-  { name: "form.internode_spread", key: "form/internodeSpread", zone: false, label: "internode spread", scale: "linear", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 0, unit: "share", meaning: "How far each internode's length departs from its age's.", group: "form" },
-  { name: "form.insertion_spread", key: "form/insertionSpread", zone: false, label: "insertion spread", scale: "linear", floor: 0, low: 0, high: 1.5707963267948966, lowOpen: false, never: false, neutral: 0, unit: "rad", meaning: "How far each lateral's insertion angle departs from its age's. Dormant on an axis that bears no laterals.", group: "branching" },
-  { name: "form.tropism_spread", key: "form/tropismSpread", zone: false, label: "tropism spread", scale: "linear", floor: 0, low: 0, high: 1, lowOpen: false, never: false, neutral: 0, unit: "share", meaning: "How far each axis's tropism departs from its age's.", group: "form" },
-  { name: "zone.nodes.min", key: "nodes/min", zone: true, label: "min", scale: "linear", floor: 0, low: 0, high: 1000, lowOpen: false, never: false, neutral: 0, unit: "nodes", meaning: "The fewest nodes a zone of the growth unit holds.", group: "branching" },
-  { name: "zone.nodes.max", key: "nodes/max", zone: true, label: "max", scale: "linear", floor: 0, low: 0, high: 1000, lowOpen: false, never: false, neutral: 0, unit: "nodes", meaning: "The most nodes a zone of the growth unit holds.", group: "branching" },
-  { name: "zone.buds", key: "buds", zone: true, label: "buds", scale: "linear", floor: 0, low: 1, high: 6, lowOpen: false, never: false, neutral: 1, unit: "buds", meaning: "Lateral buds per node: 1 alternate, 2 opposite, more a whorl. Dormant on an axis that bears no laterals.", group: "branching" },
-  { name: "zone.delay", key: "delay", zone: true, label: "delay", scale: "log", floor: 0.1, low: 0, high: 1000, lowOpen: false, never: false, neutral: 0, unit: "years", meaning: "The years before a sleeping bud can wake. Dormant without sleeping buds.", group: "branching" },
-  { name: "zone.rate", key: "rate", zone: true, label: "rate", scale: "log", floor: 0.01, low: 0, high: 100, lowOpen: false, never: false, neutral: 0, unit: "per year", meaning: "A sleeping bud's yearly waking hazard after its delay. Dormant without sleeping buds.", group: "branching" },
 ];

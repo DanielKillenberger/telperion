@@ -22,7 +22,6 @@ pub fn gpu() -> Option<Gpu> {
 pub fn ordinary() -> telperion_core::Family {
     use telperion_core::presets::Preset;
     let mut family = Preset::Ordinary.parameters();
-    family.space = Preset::EuropeanBeech.parameters().space;
     family.age = 40.0;
     family
 }

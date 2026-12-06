@@ -70,14 +70,6 @@ fn a_group_that_is_on_lays_each_override_over_its_natural_row() {
     assert_eq!(f.canopy.size, 250.0);
     // A row the group does not override stays the natural one.
     assert_eq!(f.material.bark_red, beech.material.bark_red);
-    #[cfg(feature = "legacy-space")]
-    {
-        let states = &f.space.species.as_ref().unwrap().states;
-        assert!(states.iter().all(|s| s.flowering == 0.5));
-        assert!(states
-            .iter()
-            .all(|s| (s.internode, s.form.primary) == (0.2, 0.01)));
-    }
     assert_eq!(beech.supernatural.scale(), 3.0);
     assert_eq!(beech.supernatural.reflection().back_tint, [0.9, 0.92, 0.95]);
     // One override alone moves only its own row.
@@ -95,55 +87,6 @@ fn a_group_that_is_on_lays_each_override_over_its_natural_row() {
         (f.canopy.size, f.canopy.size_variation),
         (2.0, large.canopy.size_variation)
     );
-    // An age's internode or primary radius alone moves only its own age (fn-248).
-    #[cfg(feature = "legacy-space")]
-    {
-        let mut coarse = Preset::EuropeanBeech.parameters();
-        coarse.supernatural.enabled = true;
-        coarse.supernatural.internode.set(6, 0.1);
-        coarse.supernatural.primary.set(6, 0.02);
-        let natural = &coarse.space.species.as_ref().unwrap().states;
-        let applied = coarse.applied();
-        let states = &applied.space.species.as_ref().unwrap().states;
-        for (k, (s, n)) in states.iter().zip(natural).enumerate() {
-            let want = if k == 6 {
-                (0.1, 0.02)
-            } else {
-                (n.internode, n.form.primary)
-            };
-            assert_eq!((s.internode, s.form.primary), want, "age {k}");
-        }
-    }
-}
-
-/// The group's leaf size reaches the grower (fn-354 R5): every age's leaf
-/// area by the square of that size over the natural one, so the light,
-/// the wood and the drawing read one leaf; dormant with the group off or
-/// the size unset.
-#[cfg(feature = "legacy-space")]
-#[test]
-fn the_group_s_leaf_size_multiplies_every_age_s_leaf_area_by_its_square() {
-    let natural = Preset::EuropeanBeech.parameters();
-    let leaf = |f: &Family| -> Vec<f64> {
-        let applied = f.applied();
-        let states = &applied.space.species.as_ref().unwrap().states;
-        states.iter().map(|s| s.leaf_area).collect()
-    };
-    let base = leaf(&natural);
-    assert!(base.iter().any(|&a| a > 0.0));
-    let mut large = natural.clone();
-    large.supernatural.enabled = true;
-    large.supernatural.canopy.size = Some(2.3);
-    let multiple = (2.3 / natural.canopy.size).powi(2);
-    let want: Vec<f64> = base.iter().map(|a| a * multiple).collect();
-    assert_eq!(leaf(&large), want);
-    let mut off = large.clone();
-    off.supernatural.enabled = false;
-    assert_eq!(leaf(&off), base, "the group off");
-    let mut unset = natural.clone();
-    unset.supernatural.enabled = true;
-    unset.supernatural.bloom.petals = Some(6.0);
-    assert_eq!(leaf(&unset), base, "the size unset");
 }
 
 #[test]
@@ -163,15 +106,7 @@ fn a_walk_from_the_group_off_ramps_up_from_the_natural_rows() {
         let natural = off.material.leaf_front_red;
         assert_eq!(g.material.leaf_front_red, Some((natural + 0.25) / 2.0));
         assert_eq!(g.flowering.get(3), Some(0.25));
-        // The leaf's size, an age's internode and its primary radius walk up from the
-        // natural rows too.
         assert_eq!(g.canopy.size, Some(linear(off.canopy.size, 250.0, 0.5)));
-        #[cfg(feature = "legacy-space")]
-        {
-            let age = &off.space.species.as_ref().unwrap().states[6];
-            assert_eq!(g.internode.get(6), Some(linear(age.internode, 0.2, 0.5)));
-            assert_eq!(g.primary.get(6), Some(linear(age.form.primary, 0.01, 0.5)));
-        }
         let a = half.applied();
         assert_eq!(a.material.leaf_front_red, (natural + 0.25) / 2.0);
     }
@@ -219,20 +154,6 @@ fn a_row_off_its_bounds_is_refused_by_name_whether_or_not_the_group_is_on() {
 /// switching the group off never uncovers a refused row.
 #[test]
 fn a_natural_row_under_an_override_is_still_judged() {
-    #[cfg(feature = "legacy-space")]
-    {
-        let mut f = Preset::EuropeanBeech.parameters();
-        f.supernatural.enabled = true;
-        f.supernatural.internode.set(6, 0.1);
-        f.space.species.as_mut().unwrap().states[6].internode = 0.0;
-        assert!(matches!(
-            f.validate(),
-            Err(Error::InvalidValue {
-                field: "engine",
-                ..
-            })
-        ));
-    }
     let mut f = Preset::EuropeanBeech.parameters();
     f.supernatural.enabled = true;
     f.supernatural.canopy.size = Some(2.0);

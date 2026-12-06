@@ -378,7 +378,8 @@ fn a_young_palms_fronds_are_made_small_and_keep_their_size() {
         .map(|d| 2.0 + f64::from(d) / 365.0)
         .find(|&age| crown(age + 1e-9).unfolded(serial as f64) > 0.0);
     let born = emerges.expect("the frond emerges in its year");
-    let expected = 1.0 - (1.0 - early) * (1.0 - telperion_space::unfold::course(born / years));
+    let expected =
+        1.0 - (1.0 - early) * (1.0 - telperion_core::support::unfold::course(born / years));
     let share = c.established(serial as f64);
     assert!(
         (share - expected).abs() < 2e-3,

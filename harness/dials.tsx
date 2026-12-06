@@ -22,7 +22,6 @@ import { Changed } from "./changed";
 import { changed, controls, matches, reset, resetAll, type Control } from "./panel";
 import type { GrowerParams } from "./params";
 import { admit, readRow, slider, writeRow, type Value } from "./rows";
-import { SpaceDial } from "./space-dials";
 
 type SetParams = Dispatch<SetStateAction<GrowerParams>>;
 
@@ -128,9 +127,6 @@ export function AgeDial({ age, onChange }: { age: number; onChange: (age: number
 function Dial({ c, params, setParams }: { c: Control; params: GrowerParams; setParams: SetParams }) {
   const isChanged = changed(c, params.family, params.preset);
   const onReset = (): void => setParams(prev => ({ ...prev, family: reset(c, prev.family, prev.preset) }));
-  if (c.kind === "space") {
-    return <SpaceDial s={c.setting} params={params} setParams={setParams} isChanged={isChanged} onReset={onReset} />;
-  }
   const path = c.row.path;
   return <Row parameter={c.row} value={readRow(params.family, path)} isChanged={isChanged} onReset={onReset}
     onChange={value => setParams(prev => ({ ...prev, family: writeRow(prev.family, path, value) }))} />;

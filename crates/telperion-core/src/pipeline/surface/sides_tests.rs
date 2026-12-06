@@ -5,7 +5,7 @@
 use super::{build, curve, SurfaceParams};
 use crate::{
     math::Vec3,
-    pipeline::space::FINEST,
+    pipeline::FINEST,
     tree::{Node, Tree},
 };
 use std::f64::consts::{PI, TAU};

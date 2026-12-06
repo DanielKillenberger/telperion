@@ -1,6 +1,5 @@
 //! The one engine-neutral mesh call: every preset builds, the reported counts
 //! describe the buffers a renderer uploads, and the bounds enclose both parts.
-use super::specimens;
 use telperion_core::{
     math::Vec3,
     mesh,
@@ -33,12 +32,7 @@ fn every_preset_builds_a_mesh_whose_counts_and_bounds_describe_its_buffers() {
     let _turn = crate::one_tree::turn();
     for id in IDENTITIES {
         let family = Preset::from_id(id).expect("preset identity").parameters();
-        // An engine preset's tree is the engine's, built as production builds
-        // it; the scaffold grows the species-less tables alone (fn-198).
-        let m = match family.space.species {
-            Some(_) => mesh::build(&family).expect("the preset builds"),
-            None => specimens::mesh(&family),
-        };
+        let m = mesh::build(&family).expect("the preset builds");
         let wood = m.wood.as_ref().expect("build makes the wood surface");
         let mut ends = vec![0; wood.chunks.len()];
         let mut radius = f64::INFINITY;
@@ -112,11 +106,6 @@ fn the_drawn_mesh_s_box_holds_its_curve_and_its_placements() {
     let _turn = crate::one_tree::turn();
     for &(_, id, _, _) in telperion_core::presets::CATALOGUE {
         let family = Preset::from_id(id).expect("preset identity").parameters();
-        if family.space.species.is_none() {
-            let none = Error::InvalidInput("no engine species");
-            assert_eq!(mesh::drawn(&family).err(), Some(none), "{id}");
-            continue;
-        }
         let m = mesh::drawn(&family).expect("the preset draws");
         assert!(m.wood.is_none(), "{id}: drawn built a surface");
         assert!(!m.curve.clusters.is_empty(), "{id}: no curve");

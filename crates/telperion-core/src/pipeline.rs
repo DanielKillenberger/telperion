@@ -312,11 +312,6 @@ pub(crate) mod grow;
 pub(crate) const FINEST: f64 = 2e-4;
 
 mod radius;
-#[cfg(feature = "legacy-space")]
-mod space;
-/// Growth that continues from any age (fn-270 R2).
-#[cfg(feature = "legacy-space")]
-pub use space::growth;
 mod surface;
 mod twigs;
 /// What the rest of the crate reads of the stages: the family's own checks.
@@ -326,8 +321,6 @@ pub(crate) use {
     surface::height,
 };
 
-#[cfg(all(test, feature = "geometry", feature = "legacy-space"))]
-mod cycle_cost_tests;
 #[cfg(feature = "geometry")]
 mod drawn;
 #[cfg(feature = "geometry")]

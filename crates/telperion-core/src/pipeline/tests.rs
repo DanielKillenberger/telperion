@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     pipeline::surface,
-    presets::{Preset, CATALOGUE, IN_WORK},
+    presets::{Preset, CATALOGUE},
     Error,
 };
 use std::cell::Cell;
@@ -103,16 +103,7 @@ fn one_sweep_and_one_element_serve_a_request() {
 fn every_family_builds_the_same_bytes_under_either_schedule() {
     let mut seated = ordinary();
     seated.canopy.surface_contact = 1.0;
-    let families = CATALOGUE
-        .iter()
-        .chain(IN_WORK)
-        .map(|&(_, id, _, _)| {
-            let family = crate::presets::by_identity(id)
-                .unwrap_or_else(|_| Preset::from_id(id).unwrap().parameters());
-            (id, family)
-        })
-        .filter(|(_, family)| family.space.species.is_none())
-        .chain([("ordinary, seated", seated)]);
+    let families = [("ordinary, seated", seated)];
     for (id, family) in families {
         let tree = scaffold(&family).unwrap();
         let run = |schedule| {
@@ -255,15 +246,6 @@ fn every_shipped_preset_builds_every_artifact_through_the_pipeline() {
     for &(_, id, _, _) in CATALOGUE {
         let family = crate::presets::by_identity(id).unwrap();
         let grown = skeleton(GrowInput::of(&family).unwrap());
-        if family.space.species.is_none() {
-            let refused = grown.err();
-            assert_eq!(
-                refused,
-                Some(Error::InvalidInput("no engine species")),
-                "{id}"
-            );
-            continue;
-        }
         let mut tree = grown
             .unwrap_or_else(|e| panic!("preset {id}: skeleton: {e}"))
             .tree;

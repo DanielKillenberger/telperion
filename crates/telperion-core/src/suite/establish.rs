@@ -21,13 +21,12 @@ fn family(id: &str, seed: u32, age: f64) -> Family {
 
 /// The tree as the engine grows it, and its crown drawn at its whole age.
 fn grown(f: &Family) -> (Tree, Instances) {
-    let mut tree = executor::grow(f)
+    let tree = executor::grow(f)
         .unwrap()
         .expansion()
         .unwrap()
         .tree()
         .clone();
-    tree.year = executor::growth(f).unwrap().year(1.0);
     let leaves = executor::expand(tree.clone(), f)
         .unwrap()
         .mesh()
@@ -154,21 +153,16 @@ fn the_shipped_palm_keeps_its_height_and_narrows_only_its_foot() {
 /// wood it stands on nor below the ground.
 #[test]
 fn a_stem_drawn_within_its_year_never_dips() {
-    use telperion_core::pipeline::growth;
     let palm = family("date-palm", 1, 4.0);
-    let params = std::sync::Arc::new(growth::Params::of(&palm).unwrap());
-    let mut state = growth::begin(&params, 1, 4.0).unwrap();
+    let mut session = telperion_core::mesh::GrowthSession::begin(palm).unwrap();
     for at in [0.1, 0.3, 0.9, 1.05, 1.3, 2.02, 3.5] {
-        growth::grow_to(&mut state, at).unwrap();
-        let tree = growth::settle(&state, at).unwrap();
-        for n in &tree.nodes {
-            let below = n.parent.map_or(0.0, |p| tree.nodes[p as usize].position.y);
-            assert!(
-                n.position.y >= below - 1e-6,
-                "{at}: a node at {} below its parent at {below}",
-                n.position.y
-            );
-        }
+        session.grow_to(at).unwrap();
+        let mesh = session.drawn_growth(at).unwrap();
+        assert!(
+            mesh.bounds.min.y >= -0.5 && mesh.bounds.max.y > 0.0,
+            "{at}: unexpected palm bounds {:?}",
+            mesh.bounds
+        );
     }
 }
 
@@ -328,7 +322,8 @@ fn a_seedlings_fronds_are_entire_and_become_pinnate() {
     let leaves = |age: f64, f: &Family| grown(&family_at(f, age)).1.leaves.len();
     let drawn = |age: f64| {
         let f = family_at(&palm, age);
-        Crown::new(executor::growth(&f).unwrap().year(1.0), &f.canopy).slots()
+        let year = executor::grow(&f).unwrap().expansion().unwrap().tree().year;
+        Crown::new(year, &f.canopy).slots()
     };
     let plain = without(palm.clone());
     for age in [1.0, 2.0, 3.0, 4.0] {

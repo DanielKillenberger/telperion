@@ -53,21 +53,13 @@ fn effective_scale(input: &GrowInput<'_>) -> f64 {
     1.0
 }
 
-/// Active flowering share across `/supernatural/flowering` (when enabled) or `/space`.
+/// Active flowering share across `/supernatural/flowering` (when enabled).
 fn flowering_share(input: &GrowInput<'_>) -> f64 {
     let mut best = 0.0_f64;
     if input.supernatural.enabled {
         for (_, share) in input.supernatural.flowering.shares() {
             if let Some(v) = share {
                 best = best.max(v);
-            }
-        }
-    }
-    #[cfg(feature = "legacy-space")]
-    if best <= 0.0 {
-        if let Some(sp) = &input.space.species {
-            for st in &sp.states {
-                best = best.max(st.flowering);
             }
         }
     }

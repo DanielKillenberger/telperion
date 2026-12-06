@@ -1,6 +1,0 @@
-# Measured ranges DESIGN.md s4 holds for the spruce, by age: low:high. Not traits.
-height_40 = 9.3:16.6     # Wiedemann class III / I
-height_80 = 21.2:29.7
-height_120 = 28.2:35.9
-crown_80 = 2.9:2.9       # Pretzsch at a 31 cm trunk
-lai = 6.8:6.8            # Gower in Widlowski

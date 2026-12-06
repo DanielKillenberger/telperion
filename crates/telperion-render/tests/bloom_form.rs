@@ -15,10 +15,8 @@ use telperion_render::{
 fn flowering(age: f64, share: f64) -> Family {
     let mut f = Preset::EuropeanBeech.parameters();
     (f.age, f.skeleton.seed) = (age, 1);
-    let species = f.space.species.as_mut().unwrap();
-    for k in [12, 14] {
-        species.states[k].flowering = share;
-    }
+    f.supernatural.enabled = share > 0.0;
+    f.supernatural.flowering.set(12, share);
     f
 }
 
@@ -235,9 +233,8 @@ fn stills_at_whole_tree_distance() {
     cherry.bloom.petal_width = 0.014;
     // Denser still: every outer age flowers, twelve florets of 20 mm petals.
     let mut dense = cherry.clone();
-    for k in 10..15 {
-        dense.space.species.as_mut().unwrap().states[k].flowering = 1.0;
-    }
+    dense.supernatural.enabled = true;
+    dense.supernatural.flowering.set(12, 1.0);
     (dense.bloom.florets, dense.bloom.petal_length) = (12.0, 0.02);
     dense.bloom.petal_width = 0.018;
     let mut laurelin = flowering(40.0, 1.0);

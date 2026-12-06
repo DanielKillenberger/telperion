@@ -65,8 +65,9 @@ fn every_preset_is_the_family_it_was() {
         // fn-383 (Rung 2A) calibrated real-species materials; fn-384 (Rung 2B)
         // added the 64 continuous closed-loop `/traits/wood/*` and `/traits/form/*`
         // rows across all presets; fn-387 calibrated `norway-spruce.values`
-        // against Picea abies literature (`OSU-SPRUCE`/`NCSU-SPRUCE`, 3/3 pass).
-        1_526_383_050_046_506_858,
+        // against Picea abies literature (`OSU-SPRUCE`/`NCSU-SPRUCE`, 3/3 pass);
+        // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
+        12_306_167_329_235_602_666,
         "{}",
         digest(&text)
     );
@@ -134,8 +135,9 @@ fn every_walk_is_the_walk_it_was() {
         // neutral 1, 1, 0, 0, and gave the oak Phillips's two plots and
         // Hollstein's two classes.
         // fn-383/fn-384: calibrated materials + 64 closed-loop `/traits/*` rows;
-        // fn-387: Picea abies calibration in `norway-spruce.values`.
-        11_917_431_913_547_234_788,
+        // fn-387: Picea abies calibration in `norway-spruce.values`;
+        // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
+        8_657_367_847_519_911_406,
         "{}",
         digest(&text)
     );
@@ -172,8 +174,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // neutral 1, 1, 0, 0, and gave the oak Phillips's two plots and
         // Hollstein's two classes.
         // fn-383/fn-384: calibrated materials + 64 closed-loop `/traits/*` rows;
-        // fn-387: Picea abies calibration in `norway-spruce.values`.
-        16_382_457_336_486_458_441,
+        // fn-387: Picea abies calibration in `norway-spruce.values`;
+        // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
+        7_570_342_932_480_624_179,
         "{}",
         digest(&text)
     );

@@ -1,7 +1,12 @@
 //! The browser's parameter metadata, rendered from the catalogue: the
 //! `Family` type the package declares, each row under its meaning, and the
 //! table the harness draws its controls from.
-use super::{entries, group, reference::meaning, space, Dial, Entry, Growth, Kind};
+use super::{
+    entries,
+    group::{self, Group},
+    reference::meaning,
+    Dial, Entry, Growth, Kind,
+};
 use crate::Family;
 use std::fmt::Write;
 
@@ -14,16 +19,13 @@ pub fn browser() -> String {
     out.push_str("export interface Family ");
     group(&mut out, &rows, &defaults, "", 0);
     out.push_str("\n\n");
-    out.push_str(SPACE);
-    space::groups(&mut out);
+    groups(&mut out);
     out.push_str(PARAMETER);
     out.push_str("export const PARAMETERS: readonly Parameter[] = [\n");
     for entry in rows {
         parameter(&mut out, entry, &defaults);
     }
-    out.push_str("];\n\n");
-    out.push_str(space::INTERFACE);
-    space::table(&mut out);
+    out.push_str("];\n");
     out
 }
 
@@ -33,17 +35,33 @@ const HEADER: &str =
 // run it with TELPERION_WRITE_REFERENCE=1 to rewrite this file. Do not edit.
 ";
 
-/// The engine species' indexed rows, which the catalogue's rows do not hold
-/// and the engine judges (fn-198, `presets/space.rs`).
-const SPACE: &str =
-    "/** The engine species: the indexed `/space` rows (fn-198); absent on a family with none. */
-export interface Family {
-  space?: SpaceRows;
+/// A group's id in the browser's table.
+fn group_id(group: Group) -> String {
+    format!("{group:?}").to_lowercase()
 }
-/** An age's or a zone's rows by name or index; `never` is an unbounded delay. */
-export type SpaceRows = { [key: string]: SpaceRows | number | boolean | \"never\" };
 
-";
+/// The `Group` type and the `GROUPS` table, in the panel's order.
+fn groups(out: &mut String) {
+    let ids: Vec<String> = Group::ALL
+        .iter()
+        .map(|&g| format!("\"{}\"", group_id(g)))
+        .collect();
+    let _ = writeln!(
+        out,
+        "/** What a control does to the tree; the panel's groups. */"
+    );
+    let _ = writeln!(out, "export type Group = {};\n", ids.join(" | "));
+    out.push_str("export const GROUPS: readonly { id: Group; title: string }[] = [\n");
+    for g in Group::ALL {
+        let _ = writeln!(
+            out,
+            "  {{ id: \"{}\", title: {} }},",
+            group_id(g),
+            text(g.title())
+        );
+    }
+    out.push_str("];\n\n");
+}
 
 const PARAMETER: &str = "/** One catalogue row, as a control reads it. */
 export interface Parameter {
@@ -152,7 +170,7 @@ fn parameter(out: &mut String, entry: Entry, defaults: &Family) {
         b.low_open,
         b.zero,
         text(info.applies),
-        space::id(group),
+        group_id(group),
     );
     if let Dial::Tuned(t) = info.dial {
         let [low, high] = t.window.unwrap_or([b.low, b.high]);

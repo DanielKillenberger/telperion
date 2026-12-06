@@ -1062,24 +1062,6 @@
     "reason": "Only nodes strictly inside the crown's span with reach are held: the outline is zero at its ends by definition (fn-198 host decision 11a)."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/space.rs",
-    "site": ". clamp ( 0 . 0 , 1 . 0 )",
-    "classification": "algorithm",
-    "reason": "A codominant fork's weight rises from none at FORK_FROM to whole at FORK_AT of its parent's radius (fn-193)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/space.rs",
-    "site": ". max ( 1e - 12 )",
-    "classification": "numeric",
-    "reason": "Floating-point degeneracy tolerance normalising a relay's stem direction; it does not limit generated populations."
-  },
-  {
-    "path": "crates/telperion-core/src/presets/space.rs",
-    "site": "if let Some ( k ) = ( 0 . . AGES ) . find ( | & k | stated [ k ] & & states [ k ] . lifespan < = 0 . 0 ) {",
-    "classification": "algorithm",
-    "reason": "Refuses a /space row on an age with no lifespan, which the engine's canonical form would overwrite; it limits no generated population."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
@@ -1182,42 +1164,6 @@
     "reason": "Refuses blend weights that name no point (negative, not finite, or summing to nothing); it limits no generated population."
   },
   {
-    "path": "crates/telperion-core/src/blend/size.rs",
-    "site": "const STEPS : usize = 64 ;",
-    "classification": "algorithm",
-    "reason": "The blend's size solve (fn-230): a bounded regula-falsi root find on the lateral factor; it limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/blend/size.rs",
-    "site": "for _ in 0 . . STEPS {",
-    "classification": "algorithm",
-    "reason": "The blend's size solve (fn-230): a bounded regula-falsi root find on the lateral factor; it limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/blend/size.rs",
-    "site": "if high < = 0 . 0 {",
-    "classification": "algorithm",
-    "reason": "A blend predicted at or below its ends' size is left unshrunk (fn-230, host 2026-10-08); it limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/blend/size.rs",
-    "site": "if width > 64 . 0 {",
-    "classification": "algorithm",
-    "reason": "The blend's size solve (fn-230): a bounded regula-falsi root find on the lateral factor; it limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/blend/size.rs",
-    "site": "while ga > 0 . 0 {",
-    "classification": "algorithm",
-    "reason": "The blend's size solve (fn-230): a bounded regula-falsi root find on the lateral factor; it limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/executor.rs",
-    "site": ". min ( 1 . 0 )",
-    "classification": "algorithm",
-    "reason": "A draw within its year is at most the whole year: the fraction is a share of the last year (fn-270 R5b)."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
@@ -1252,18 +1198,6 @@
     "site": ". min ( 1 . 0 )",
     "classification": "algorithm",
     "reason": "A frond of this year emerges within the stem's elongation: its serial's share of the year's fronds (fn-270 R5b)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/space/unfolding.rs",
-    "site": ". max ( 1 . 0 - grow )",
-    "classification": "algorithm",
-    "reason": "A gone subtree's leaves are gone no later than it fades, uniformly by the fraction (fn-270 R5a, R5c; host, 2026-10-15)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/space/unfolding.rs",
-    "site": ". min ( 1 . 0 )",
-    "classification": "algorithm",
-    "reason": "A draw within its year is at most the whole year (fn-270 R5b)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/crown.rs",
@@ -1354,24 +1288,6 @@
     "site": "if speed < 0 . {",
     "classification": "algorithm",
     "reason": "fn-301 R2 (host, 2026-10-21): where a resting frond's taper falls faster than its parabola runs, the step goes straight down onto its own bark and advances nothing along the ground; the closed form's zero, not a limit or a refusal."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/space/establish.rs",
-    "site": ". max ( r . min ( FINEST ) )",
-    "classification": "numeric",
-    "reason": "An establishing stem is never narrowed below the finest wood drawn, or its whole stem would be culled (fn-275 R2a review); a drawing tolerance, not a population limit."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/space/establish.rs",
-    "site": ". min ( FINEST )",
-    "classification": "numeric",
-    "reason": "The finest drawn radius caps the floor above, so wood already finer than it keeps its own radius (fn-275 R2a review)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/space/establish.rs",
-    "site": "if canopy . rosette_fronds = = 0 . 0 | | canopy . frond_establishment < = 0 . 0 {",
-    "classification": "algorithm",
-    "reason": "A tree with no rosette or no stated establishment does not establish: the stem's establishment is dormant (fn-275 R2a)."
   },
   {
     "path": "crates/telperion-core/src/catalogue/walk.rs",

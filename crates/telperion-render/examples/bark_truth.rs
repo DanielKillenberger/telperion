@@ -29,9 +29,6 @@ fn seeded(preset: Preset, seed: u32, age: Option<f64>) -> Family {
     if let Some(age) = age {
         family.age = age;
     }
-    if family.space.species.is_none() {
-        family.space = Preset::EuropeanBeech.parameters().space;
-    }
     family
 }
 

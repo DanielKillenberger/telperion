@@ -104,10 +104,8 @@ fn blossoming() -> telperion_core::Family {
     use telperion_core::{foliage::BloomParams, presets::Preset};
     let mut f = Preset::EuropeanBeech.parameters();
     (f.age, f.skeleton.seed) = (40.0, 1);
-    let species = f.space.species.as_mut().unwrap();
-    for k in [12, 14] {
-        species.states[k].flowering = 1.0;
-    }
+    f.supernatural.enabled = true;
+    f.supernatural.flowering.set(12, 1.0);
     f.bloom = BloomParams {
         florets: 4.0,
         droop: 0.6,

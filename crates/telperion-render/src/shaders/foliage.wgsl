@@ -102,7 +102,7 @@ fn vertex(
     }
     if (u.wind.z > 0.0) {
         // Rigidly follow the supporting limb's hierarchical cantilever transform
-        // and add petiole-hinged flutter (pure rotation, zero blade stretch).
+        // and add base-hinged flutter (pure rotation, zero mesh stretch).
         let seat = select(placement[3].xyz, centre, organ);
         let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
         let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);

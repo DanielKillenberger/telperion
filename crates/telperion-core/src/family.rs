@@ -100,15 +100,6 @@ impl Family {
         self.material.validate()?;
         crate::catalogue::check(BloomParams::CHECKS, &self.bloom, Site::Bloom)?;
         crate::pipeline::canopy_rows(self.canopy, Some(TwigPlacement::of(self)?))?;
-        #[cfg(feature = "legacy-space")]
-        match &self.space.species {
-            Some(species) => species.validate().map_err(|e| Error::InvalidValue {
-                field: "engine",
-                value: e.to_string(),
-            }),
-            None => Ok(()),
-        }
-        #[cfg(not(feature = "legacy-space"))]
         Ok(())
     }
 
@@ -120,14 +111,6 @@ impl Family {
         self.material.validate()?;
         self.traits.validate()?;
         crate::catalogue::check(Self::CHECKS, self, Site::Age)?;
-        // The engine species, as the engine judges it before it grows.
-        #[cfg(feature = "legacy-space")]
-        if let Some(species) = &self.space.species {
-            species.validate().map_err(|e| Error::InvalidValue {
-                field: "engine",
-                value: e.to_string(),
-            })?;
-        }
         validate_skeleton(&self.skeleton, self.radii)?;
         // A zero ceiling grows nothing; the build has nothing to sweep, so a
         // family refuses it here.

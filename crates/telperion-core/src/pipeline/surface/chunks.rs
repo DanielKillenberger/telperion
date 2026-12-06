@@ -220,6 +220,7 @@ impl Layout {
     }
 
     /// The elements every chunk together holds.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(super) fn extent(&self) -> WoodExtent {
         let vertices: usize = self.chunks.iter().sum();
         let pieces = self.pieces.iter();

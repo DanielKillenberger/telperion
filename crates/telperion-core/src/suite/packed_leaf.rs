@@ -12,10 +12,7 @@ use telperion_core::{params, presets};
 /// The shipped presets the pipeline grows: those with an engine species; the
 /// rest are refused at the skeleton (fn-198).
 fn shipped() -> impl Iterator<Item = &'static str> {
-    params::CATALOGUE
-        .iter()
-        .map(|entry| entry.1)
-        .filter(|id| family(id).space.species.is_some())
+    params::CATALOGUE.iter().map(|entry| entry.1)
 }
 
 fn family(id: &str) -> presets::Family {

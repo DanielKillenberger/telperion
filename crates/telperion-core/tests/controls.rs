@@ -16,7 +16,6 @@
 use std::fmt::Write;
 use telperion_core::catalogue::{self, Dial, Entry, Kind};
 use telperion_core::{pipeline, presets, Family};
-use telperion_space::{settings, zone_settings, PaState, Scale, Setting, SETTINGS};
 
 /// FNV-1a over the `Debug` text of a value.
 fn digest(value: &dyn std::fmt::Debug) -> u64 {
@@ -180,84 +179,6 @@ fn threads() -> usize {
     set.unwrap_or_else(|| std::thread::available_parallelism().map_or(1, usize::from))
 }
 
-/// An engine setting's value nudged on its scale, as the harness's
-/// whole-setting control moves it: twice or half a magnitude, a quarter of
-/// the span, a quarter of the share a kept span keeps; within its bounds.
-fn nudged(s: &Setting, v: f64) -> f64 {
-    let step = |up: bool| -> f64 {
-        let to = match s.scale {
-            Scale::Log { floor } => (v + floor) * if up { 2.0 } else { 0.5 } - floor,
-            Scale::Kept => {
-                let kept = 1.0 / (1.0 + v) + if up { 0.25 } else { -0.25 };
-                if kept <= 0.0 {
-                    f64::INFINITY
-                } else {
-                    1.0 / kept.min(1.0) - 1.0
-                }
-            }
-            _ => v + (s.high - s.low).min(4.0) / 4.0 * if up { 1.0 } else { -1.0 },
-        };
-        let held = if to.is_finite() {
-            to.clamp(s.low, s.high)
-        } else {
-            to
-        };
-        if s.admits(held) {
-            held
-        } else {
-            v
-        }
-    };
-    let up = step(true);
-    if up != v {
-        up
-    } else {
-        step(false)
-    }
-}
-
-/// The family with the setting nudged at every age it grows in.
-fn moved_setting(base: &Family, s: &Setting) -> Option<Family> {
-    let mut family = base.clone();
-    let species = family.space.species.as_mut()?;
-    let mut any = false;
-    let mut nudge = |(name, v): (&str, &mut f64)| {
-        if name == s.name {
-            let to = nudged(s, *v);
-            any |= to != *v;
-            *v = to;
-        }
-    };
-    for state in species.states.iter_mut().filter(|a| a.lifespan > 0.0) {
-        let state: &mut PaState = state;
-        for zone in &mut state.zones {
-            zone_settings(zone)
-                .into_iter()
-                .flatten()
-                .for_each(&mut nudge);
-        }
-        settings(state).into_iter().for_each(&mut nudge);
-    }
-    any.then_some(family)
-}
-
-/// What nudging an engine setting did to one preset's build.
-fn engine_verdict(base: &Family, s: &Setting, before: &Digests) -> Verdict {
-    let Some(family) = moved_setting(base, s) else {
-        return Verdict::Unmoved;
-    };
-    match build(&family) {
-        Err(error) => Verdict::Refused(error),
-        Ok(after) if after == *before => Verdict::Same,
-        Ok(after) => Verdict::Live(
-            (before.iter().zip(&after))
-                .filter(|(a, b)| a.1 != b.1)
-                .map(|(a, _)| a.0)
-                .collect(),
-        ),
-    }
-}
-
 /// The shipped presets the probe builds, or those `TELPERION_PRESETS` names.
 fn ids() -> Vec<String> {
     let all = presets::CATALOGUE.iter().map(|entry| entry.1.to_owned());
@@ -304,72 +225,5 @@ fn every_shown_control_changes_the_tree_or_says_it_is_dormant() {
     assert!(
         silent.is_empty(),
         "shown, unread and not dormant: {silent:#?}"
-    );
-}
-
-/// The engine settings the harness offers: all but the bud tables.
-fn offered() -> Vec<&'static Setting> {
-    let tables = ["zone.lateral", "zone.dormant"];
-    SETTINGS
-        .iter()
-        .filter(|s| !tables.contains(&s.name))
-        .collect()
-}
-
-#[test]
-#[ignore = "on demand: a full build per engine setting and preset (see the module doc)"]
-fn every_engine_setting_changes_the_tree_or_says_it_is_dormant() {
-    let all = offered();
-    let mut silent = Vec::new();
-    for id in ids() {
-        let base = presets::by_identity(&id).expect("a shipped preset");
-        let before = build(&base).expect("the preset builds");
-        let verdicts: Vec<(&Setting, Verdict)> = std::thread::scope(|scope| {
-            let chunks = all.chunks(all.len().div_ceil(threads()));
-            let handles: Vec<_> = chunks
-                .map(|chunk| {
-                    let (base, before) = (&base, &before);
-                    scope.spawn(move || {
-                        chunk
-                            .iter()
-                            .map(|&s| (s, engine_verdict(base, s, before)))
-                            .collect::<Vec<_>>()
-                    })
-                })
-                .collect();
-            handles
-                .into_iter()
-                .flat_map(|h| h.join().expect("a probe thread"))
-                .collect()
-        });
-        let (mut live, mut dormant) = (0, 0);
-        for (s, v) in verdicts {
-            let says = s.meaning.contains("ormant");
-            let verdict = match v {
-                Verdict::Live(moved) => {
-                    live += 1;
-                    format!("live\t{}", moved.join(","))
-                }
-                Verdict::Refused(why) => format!("refused\t{why}"),
-                Verdict::Unmoved => "unmoved".into(),
-                Verdict::Same if says => {
-                    dormant += 1;
-                    "dormant".into()
-                }
-                Verdict::Same => {
-                    silent.push(format!("{id} {}", s.name));
-                    "SILENT".into()
-                }
-            };
-            println!("{id}\t/space/{}\t{verdict}", s.name);
-        }
-        println!(
-            "{id}: {} engine settings, {live} live, {dormant} dormant",
-            all.len()
-        );
-    }
-    assert!(
-        silent.is_empty(),
-        "offered, unread and not dormant: {silent:#?}"
     );
 }

@@ -17,7 +17,7 @@ if [ "$1" = nextest ] && [ "$2" = --version ]; then echo "cargo-nextest 0.9.145"
 if [ "$1" = nextest ] && [ "$2" = list ]; then
   printf '{"rust-suites":{'
   sep=''
-  for p in telperion-core telperion-render telperion-wasm telperion-space telperion-jev $EXTRA_PACKAGE; do
+  for p in telperion-core telperion-render telperion-wasm telperion-jev $EXTRA_PACKAGE; do
     printf '%s"%s":{"binary-name":"%s","binary-id":"%s","package-name":"%s","testcases":{"one":{"ignored":false},"two":{"ignored":false}}}' "$sep" "$p" "$p" "$p" "$p"
     sep=','
   done
@@ -102,7 +102,7 @@ function ran(log) {
   const suite = line => line.includes(' run ') && !line.includes(' -R ');
   if (lines.some(l => l.startsWith('npm run build'))) found.push('package');
   if (lines.some(l => suite(l) && l.includes('-p telperion-jev'))) found.push('rust-jev');
-  if (lines.some(l => suite(l) && l.includes('-p telperion-wasm') && l.includes('-p telperion-space'))) found.push('rust-wasm');
+  if (lines.some(l => suite(l) && l.includes('-p telperion-wasm'))) found.push('rust-wasm');
   if (lines.some(l => suite(l) && l.includes('-p telperion-render'))) found.push('rust-render');
   if (lines.some(l => suite(l) && l.includes('-p telperion-core'))) found.push('rust-core');
   if (lines.some(l => l.startsWith('npm test'))) found.push('node');
@@ -264,7 +264,7 @@ describe('the gate reruns only what a change can affect', () => {
   it('runs the suites in one pool', () => {
     const lines = gate().log.split('\n').filter(l => l.includes('nextest run'));
     expect(lines.length).toBe(1);
-    expect(lines[0]).toMatch(/-p telperion-jev -p telperion-wasm -p telperion-space -p telperion-render -p telperion-core/);
+    expect(lines[0]).toMatch(/-p telperion-jev -p telperion-wasm -p telperion-render -p telperion-core/);
   });
 
   it('gives the driver a roomy cache of its own, unless the caller configured one', () => {

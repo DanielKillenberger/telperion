@@ -252,11 +252,9 @@ fn family(id: &str) -> Family {
 /// Every pair a walk joins: two presets with an engine species, or two
 /// without; a walk from one to the other is refused by name (fn-198).
 fn pairs() -> impl Iterator<Item = (&'static str, &'static str)> {
-    let engine = |id: &str| family(id).space.species.is_some();
     IDS.iter()
         .enumerate()
         .flat_map(|(i, a)| IDS[i + 1..].iter().map(move |b| (*a, *b)))
-        .filter(move |(a, b)| engine(a) == engine(b))
 }
 
 /// The step's parameter, 0 at the first and 1 at the last.
@@ -407,12 +405,6 @@ fn grows(a: &str, b: &str, step: usize) {
     family.skeleton.growth.max_nodes = Some(SWEEP_NODES);
     family.age = family.age.min(12.0);
     let at = at(step);
-    if family.space.species.is_none() {
-        let refused = mesh::build(&family).err();
-        let none = telperion_core::Error::InvalidInput("no engine species");
-        assert_eq!(refused, Some(none), "{a}->{b} at {at}");
-        return;
-    }
     let mesh = mesh::build(&family).unwrap_or_else(|e| panic!("{a}->{b} at {at}: {e}"));
     assert!(
         mesh.wood

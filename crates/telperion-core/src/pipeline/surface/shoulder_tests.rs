@@ -23,7 +23,7 @@ fn stepped(wide: bool, taken: bool) -> Tree {
         start_radius: 0.5,
         ..Node::root()
     }];
-    let mut push = |nodes: &mut Vec<Node>, parent: usize, at: Vec3, radius: f64, branch: u32| {
+    let push = |nodes: &mut Vec<Node>, parent: usize, at: Vec3, radius: f64, branch: u32| {
         let i = nodes.len();
         nodes.push(Node {
             position: at,

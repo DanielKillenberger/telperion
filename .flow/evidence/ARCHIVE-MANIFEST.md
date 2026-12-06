@@ -1,5 +1,12 @@
 # Evidence archive manifest
 
+## 2026-12-06: pre-0.2.0 dead-code and spec cleanup
+
+Before releasing `0.2.0`, the owner approved deleting the superseded `telperion-space` crate and pruning historical pre-Rung-2 `.flow/` specs, tasks, and evidence captures (714 spec files, 294 task files, 168 evidence directories). Retained: `.flow/specs/fn-11-growth-over-time.*` (citation parser test input), Rung 1–2 specs (`fn-380..fn-388`), post-0.2.0 open specs (`fn-16`, `fn-17`, `fn-56`, `fn-232`), botanical reference photos (`.flow/references/`), `.flow/memory/`, and every evidence fixture loaded by tests or CI (`fn9`, `fn19`, `fn24`, `fn34`, `fn58`, `fn71`, `fn80`, `fn-68/pilot-config.json`).
+
+- Source revision: `4e4113a3b` (branch `rung-2-020`).
+- Recover any archived spec, task, or evidence file: `git show 4e4113a3b:<path> > <path>`
+
 ## 2026-10-25: fn-237's closed dependencies and review logs
 
 The owner asked on 2026-10-25 for the harder cut ("so what about the loc cleanup? it's still +200k?", then "yes"). The 2026-10-24 rule now also covers fn-237's done dependencies, which it had exempted: 327 files and 15,863 lines went, chosen by the same keep rules, except that every FRICTION.md of an fn-237 dependency stays until fn-237's end-of-build review disposes of it. The 87 done specs' `review_attempts` logs (21,624 lines of flowctl's per-dispatch review records) were emptied; their verdicts stay in each spec's review status fields and receipts. `flowctl validate --all` has the same one error as before (fn-82).

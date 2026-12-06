@@ -6,8 +6,6 @@
 mod catalogue;
 #[path = "suite/clump.rs"]
 mod clump;
-#[path = "suite/clusters.rs"]
-mod clusters;
 #[path = "suite/codominance.rs"]
 mod codominance;
 #[path = "suite/colonization.rs"]
@@ -62,8 +60,6 @@ mod packed_leaf;
 mod pendulous;
 #[path = "suite/rachis.rs"]
 mod rachis;
-#[path = "suite/retention.rs"]
-mod retention;
 #[path = "suite/rosette.rs"]
 mod rosette;
 #[path = "suite/sag.rs"]

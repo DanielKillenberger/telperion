@@ -4,11 +4,8 @@
 //! return.
 use crate::{Error, Result};
 
-#[cfg(not(feature = "legacy-space"))]
-pub use crate::support::stage;
 /// The stage tags the Wasm binding's allocator records with a refusal.
-#[cfg(feature = "legacy-space")]
-pub use telperion_space::stage;
+pub use crate::support::stage;
 
 /// The phytomers the last grown tree kept, read by the ceiling's
 /// measurement build (`scripts/wasm-ceiling.mjs`) alone, even after a trap.

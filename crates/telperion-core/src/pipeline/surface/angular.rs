@@ -52,6 +52,7 @@ impl Rounds {
     }
 
     /// The bytes the rounds hold.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(super) fn bytes(&self) -> usize {
         self.rounds.iter().map(|r| size_of_val(&r[..])).sum()
     }
