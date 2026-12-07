@@ -318,7 +318,7 @@ fn leaves(
     };
     let contacts = rings.map(AttachmentSurface::on_wood).transpose()?;
     let record_owners = request.motion && request.leaves;
-    let (placed, owners) = if let Some(carried) = &tree.carried {
+    let (mut placed, mut owners) = if let Some(carried) = &tree.carried {
         let mut cauline_owners = Vec::new();
         let cauline = if input.canopy.cauline > 0.0 && input.canopy.size > 0.0 {
             super::grow::place_carried_sprays(
@@ -375,6 +375,9 @@ fn leaves(
     };
     drop(contacts);
     drop(own);
+    // Every prefix of the leaves covers the whole crown (fn-389 R2); the
+    // organs keep their own order, which their rachises read.
+    foliage::order_prefix(&mut placed, record_owners.then_some(&mut owners))?;
     let placed_at = clock();
     let placed_count = placed.len();
     // The row is still checked where it was, so a request meets the same

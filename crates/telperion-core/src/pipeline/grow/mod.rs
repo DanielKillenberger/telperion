@@ -24,15 +24,17 @@ pub(crate) mod twigs;
 
 #[cfg(test)]
 mod tests;
+#[cfg(all(test, feature = "geometry"))]
+mod uncapped_tests;
 
 pub(crate) use convert::{grow, tree_from_parts, SeasonPose};
 #[allow(unused_imports)]
 pub(crate) use engine::{grow_closed_loop, GrownTree, GrowthSession};
+#[cfg(feature = "geometry")]
+pub(crate) use foliage_pack::place_carried_sprays;
 #[allow(unused_imports)]
 pub(crate) use foliage_pack::CarriedCrown;
 #[cfg(feature = "geometry")]
-pub(crate) use foliage_pack::{place_carried_sprays, MAX_INSTANCES};
-#[cfg(feature = "geometry")]
-pub(crate) use spray::build_composite_spray;
+pub(crate) use spray::{build_composite_spray, SHOOTLET_TARGET_AREA};
 #[allow(unused_imports)]
 pub use traits::{FormTraits, GrowthTraits, ModelConstants, Traits, WoodTraits};

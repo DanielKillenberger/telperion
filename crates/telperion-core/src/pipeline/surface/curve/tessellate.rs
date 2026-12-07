@@ -74,6 +74,17 @@ pub struct Tessellation {
     pub scale: f64,
 }
 
+/// The tree's coarse wood, the same for every view (fn-389 R3): closed tubes
+/// for every run at least a given radius thick, and the run each vertex
+/// belongs to.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct CoarseWood {
+    pub mesh: Tessellation,
+    /// `Curve::runs` index for every vertex in `mesh`
+    /// (`vertex_runs.len() == mesh.radii.len()`).
+    pub vertex_runs: Vec<u32>,
+}
+
 /// One ring the surface passes through: its point, the radius's slope along
 /// the curve there, its sides, and for a shaped run its cell's ring (the
 /// section, the point's index in its run and the run's count).
@@ -126,6 +137,77 @@ impl Curve {
             }
         }
         Err(Error::ResourceLimit("wood tessellation budget"))
+    }
+
+    /// The wood of every run at least `min_radius` metres thick in its
+    /// widest ring, as closed tubes standing within `error_m` metres of the
+    /// curve: no ribbon, so it is drawn from any side. Its rings keep the
+    /// ground clearance the views' do.
+    pub fn coarse_prefix(&self, min_radius: f64, error_m: f64) -> Result<CoarseWood> {
+        if !(min_radius.is_finite() && min_radius >= 0.0 && error_m.is_finite() && error_m > 0.0) {
+            return Err(Error::InvalidInput("coarse wood prefix parameters"));
+        }
+        // One pixel a metre, orthographic: an error in pixels is in metres.
+        let world = Viewer {
+            eye: Vec3::ZERO,
+            forward: Vec3::Z,
+            pixels_per_metre: 1.0,
+            near: 1.0,
+            orthographic: true,
+            planes: None,
+        };
+        let kept_clusters = self
+            .clusters
+            .iter()
+            .filter(|c| self.runs[c.run as usize].largest_radius >= min_radius)
+            .count();
+        let mut plans = Vec::new();
+        reserve_exact(&mut plans, kept_clusters, "coarse wood plans")?;
+        let mut total_vertices = 0usize;
+        let mut total_indices = 0usize;
+        for (index, c) in self.clusters.iter().enumerate() {
+            if self.runs[c.run as usize].largest_radius < min_radius {
+                continue;
+            }
+            if let Some(plan) = self.plan_coarse(index, &world, error_m)? {
+                let (verts, idxs) = coarse_counts(&plan)?;
+                total_vertices = total_vertices
+                    .checked_add(verts)
+                    .ok_or(Error::ResourceLimit("coarse wood vertex index limit"))?;
+                if total_vertices > u32::MAX as usize {
+                    return Err(Error::ResourceLimit("coarse wood vertex index limit"));
+                }
+                total_indices = total_indices.checked_add(idxs).ok_or(Error::Memory {
+                    store: "coarse wood indices",
+                    needed: u64::MAX,
+                })?;
+                plans.push((c.run, plan));
+            }
+        }
+        let mut out = CoarseWood {
+            mesh: Tessellation {
+                scale: 1.0,
+                ..Tessellation::default()
+            },
+            vertex_runs: Vec::new(),
+        };
+        let positions = mul_len(total_vertices, 3, "coarse wood positions", size_of::<f32>())?;
+        let normals = mul_len(total_vertices, 3, "coarse wood normals", size_of::<f32>())?;
+        let coords = mul_len(total_vertices, 2, "coarse wood coords", size_of::<f32>())?;
+        reserve_exact(&mut out.mesh.positions, positions, "coarse wood positions")?;
+        reserve_exact(&mut out.mesh.normals, normals, "coarse wood normals")?;
+        reserve_exact(&mut out.mesh.coords, coords, "coarse wood coords")?;
+        reserve_exact(&mut out.mesh.radii, total_vertices, "coarse wood radii")?;
+        reserve_exact(&mut out.mesh.indices, total_indices, "coarse wood indices")?;
+        reserve_exact(&mut out.vertex_runs, total_vertices, "coarse wood runs")?;
+        for (run, plan) in &plans {
+            self.emit(plan, &world, &mut out.mesh);
+            out.vertex_runs.resize(out.mesh.radii.len(), *run);
+        }
+        debug_assert!(out.mesh.ribbons.is_empty());
+        debug_assert_eq!(out.mesh.radii.len(), total_vertices);
+        debug_assert_eq!(out.mesh.indices.len(), total_indices);
+        Ok(out)
     }
 
     /// One cluster's vertices and triangles, ring by ring. A stretch between
@@ -309,5 +391,41 @@ fn zipper(out: &mut Tessellation, a: u32, na: u32, b: u32, nb: u32) {
     }
 }
 
+fn coarse_counts(plan: &plan::Plan) -> Result<(usize, usize)> {
+    if plan.rings.len() < 2 {
+        return Ok((0, 0));
+    }
+    let mut sides = 0usize;
+    for ring in &plan.rings {
+        sides = sides
+            .checked_add(ring.sides as usize)
+            .ok_or(Error::ResourceLimit("coarse wood vertex index limit"))?;
+    }
+    let vertices = sides
+        .checked_add(2)
+        .ok_or(Error::ResourceLimit("coarse wood vertex index limit"))?;
+    let indices = mul_len(sides, 6, "coarse wood indices", size_of::<u32>())?;
+    Ok((vertices, indices))
+}
+
+fn mul_len(n: usize, k: usize, store: &'static str, elem: usize) -> Result<usize> {
+    n.checked_mul(k).ok_or(Error::Memory {
+        store,
+        needed: (n as u64)
+            .saturating_mul(k as u64)
+            .saturating_mul(elem as u64),
+    })
+}
+
+pub(super) fn reserve_exact<T>(vec: &mut Vec<T>, count: usize, store: &'static str) -> Result<()> {
+    vec.try_reserve_exact(count).map_err(|_| Error::Memory {
+        store,
+        needed: (count as u64).saturating_mul(size_of::<T>() as u64),
+    })
+}
+
+#[cfg(test)]
+#[path = "tessellate/coarse_tests.rs"]
+mod coarse_tests;
 #[cfg(test)]
 mod tests;

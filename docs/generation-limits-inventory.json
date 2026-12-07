@@ -1657,21 +1657,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
-    "site": ". clamp ( 1 , MAX_INSTANCES )",
-    "classification": "algorithm",
-    "reason": "Closed-loop grower finite biological/optical discretization and solver iteration bound (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
     "site": ". max ( 1e - 9 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
-    "site": "const MAX_INSTANCES : usize = 32_000 ;",
-    "classification": "algorithm",
-    "reason": "Closed-loop grower finite biological/optical discretization and solver iteration bound (fn-384)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
@@ -2800,5 +2788,35 @@
     "site": "if creep < = 0 . 0 | | arena . segs . is_empty ( ) {",
     "classification": "algorithm",
     "reason": "Dormant no-op fast path when annual mechanical creep is zero or arena is empty (fn-387)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/prefix.rs",
+    "site": "if n < = 2 {",
+    "classification": "numeric",
+    "reason": "Prefix order of two or fewer leaves is already the identity; no count is refused or capped (fn-389)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( 1 )",
+    "classification": "numeric",
+    "reason": "A carried crown with positive leaf area draws at least one spray; a floor, never a ceiling (fn-389)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": "if ! raw_budget . is_finite ( ) | | raw_budget < 0 . 0 | | raw_budget > usize : : MAX as f64 {",
+    "classification": "numeric",
+    "reason": "Refuses by name a spray count that is not finite or not addressable; the uncapped count itself is the natural crown's (fn-389)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": "if ! ( min_radius . is_finite ( ) & & min_radius > = 0 . 0 & & error_m . is_finite ( ) & & error_m > 0 . 0 ) {",
+    "classification": "numeric",
+    "reason": "Coarse wood prefix input domain: a finite non-negative radius threshold and a finite positive error, refused by name otherwise (fn-389)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": "if plan . rings . len ( ) < 2 {",
+    "classification": "algorithm",
+    "reason": "A closed tube requires at least two rings to form a stretch; fewer rings emit zero vertices and indices when precomputing coarse wood buffer sizes (fn-389)."
   }
 ]

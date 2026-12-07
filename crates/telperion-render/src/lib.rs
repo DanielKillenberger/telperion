@@ -284,6 +284,7 @@ impl Renderer {
         self.scene
             .set_leaf_reference(mesh.foliage.instances.reference);
         self.scene.set_leaf(&mesh.foliage.element);
+        self.scene.set_foliage_prefix(1.0);
         self.scene.set_motion(mesh.motion);
         self.bounds = Some(mesh.bounds);
         self.level_deviations = mesh
@@ -353,6 +354,25 @@ impl Renderer {
 
     pub fn set_view(&mut self, view: View) {
         self.view = view;
+    }
+
+    /// Overrides the foliage prefix share (`Some(s)` clamped to `[1e-4, 1.0]`),
+    /// or restores automatic lossless distance prefix (`None`, non-finite, or
+    /// `<= 0.0`). Invalidates cached selection and forces a shadow redraw.
+    pub fn set_foliage_prefix(&mut self, share: Option<f32>) {
+        self.foliage.set_prefix(share);
+        self.last_selection = None;
+        self.sun.forget();
+    }
+
+    /// Realized foliage prefix share from the last selection dispatch (`(0, 1]`).
+    pub fn foliage_prefix_share(&self) -> f32 {
+        self.foliage.prefix_share()
+    }
+
+    /// Active foliage placement count evaluated by the last selection dispatch.
+    pub fn foliage_active_instances(&self) -> u32 {
+        self.foliage.active_instances()
     }
 
     /// The organ mask (fn-217 M0), an instrument for measuring coverage:
@@ -641,21 +661,11 @@ impl Renderer {
             casters.push(self.scene.figure_bounds());
         }
         let light = shadow::light(self.scene.row(), &casters);
-        self.scene
-            .set_frame(&self.gpu, camera, viewport, &light, self.view);
         let stride = self.scene.row().caster_stride as u32;
         if self.scene.row().wind_strength > 0.0 && self.view != View::Leaf {
             self.ensure_wind_maps();
         }
         let wind = self.scene.wind_uniforms(self.view);
-        self.shadow.set_light(
-            &self.gpu,
-            &light,
-            stride,
-            self.foliage.caster_shape,
-            self.scene.leaf_reference(),
-            wind,
-        );
         let untimed = timed.is_none();
         let (vegetation_writes, selection_writes, shadow_writes, surfacing_writes) = match timed {
             Some(timed) => (
@@ -669,25 +679,6 @@ impl Renderer {
         let mut encoder = self.gpu.encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("frame"),
         });
-        // The sun's side is drawn again only when what it sees changed
-        // (fn-246), its wood surfaced into the buffers the camera's is
-        // written over after the map is drawn (fn-258).
-        let key = sun::Key::new(light, self.view, stride, figure, wind);
-        let fitted = self.wood.fit(&self.gpu, camera, viewport, &light);
-        if fitted == Some(true) {
-            // The sun's view was made again empty: its map is drawn again.
-            self.sun.forget();
-        }
-        let map = self.sun.plan(&key);
-        let wind_reuse_wood = untimed
-            && map
-            && self.sun.wind_only_change(&key)
-            && self.wood.camera_holds_whole(self.bounds);
-        let skip_camera_surface =
-            untimed && (!map || wind_reuse_wood) && self.wood.camera_holds_whole(self.bounds);
-        let surfaced = fitted.is_some();
-        self.sun.drew(key, map, surfaced);
-        self.whole = surfaced;
         let sel_key = (*camera, viewport, self.view);
         if !untimed || self.last_selection != Some(sel_key) {
             self.foliage.dispatch(
@@ -704,6 +695,46 @@ impl Renderer {
                 self.last_selection = Some(sel_key);
             }
         }
+        self.scene.set_foliage_prefix(self.foliage.prefix_share());
+        self.scene
+            .set_frame(&self.gpu, camera, viewport, &light, self.view);
+        let (shadow_active, shadow_prefix) = self.foliage.shadow_prefix();
+        let effective_stride = self.foliage.effective_caster_stride(stride);
+        self.shadow.set_light(
+            &self.gpu,
+            &light,
+            effective_stride,
+            shadow_prefix,
+            self.foliage.caster_shape,
+            self.scene.leaf_reference(),
+            wind,
+        );
+        // The sun's side is drawn again only when what it sees changed
+        // (fn-246), its wood surfaced into the buffers the camera's is
+        // written over after the map is drawn (fn-258).
+        let key = sun::Key::new(
+            light,
+            self.view,
+            effective_stride,
+            shadow_active,
+            figure,
+            wind,
+        );
+        let fitted = self.wood.fit(&self.gpu, camera, viewport, &light);
+        if fitted == Some(true) {
+            // The sun's view was made again empty: its map is drawn again.
+            self.sun.forget();
+        }
+        let map = self.sun.plan(&key);
+        let wind_reuse_wood = untimed
+            && map
+            && self.sun.wind_only_change(&key)
+            && self.wood.camera_holds_whole(self.bounds);
+        let skip_camera_surface =
+            untimed && (!map || wind_reuse_wood) && self.wood.camera_holds_whole(self.bounds);
+        let surfaced = fitted.is_some();
+        self.sun.drew(key, map, surfaced);
+        self.whole = surfaced;
         let mut ran_wood_compute = false;
         if map || shadow_writes.is_some() {
             // The sun's surfacing is the sun's cost: a timed frame's shadow

@@ -8,7 +8,7 @@ use crate::{
     math::Vec3,
     pipeline::{
         foliage::{canopy, CanopyParams, ElementParams, TwigPlacement},
-        grow::{CarriedCrown, MAX_INSTANCES},
+        grow::{CarriedCrown, SHOOTLET_TARGET_AREA},
         surface::SurfaceParams,
     },
     tree::Tree,
@@ -22,7 +22,7 @@ fn to_yup(p: [f64; 3]) -> Vec3 {
 
 /// Target leaf-plan `(unit_area_m2, spray_reach_m)` matching composite spray geometry.
 fn plan_spray_metrics(element: ElementParams) -> (f64, f64) {
-    let target_area = 240.0 / (MAX_INSTANCES as f64);
+    let target_area = SHOOTLET_TARGET_AREA;
     let base_est = (element.length * element.width * 0.65).max(1e-5);
     let ratio = target_area / base_est;
     if ratio > 7.5 {
@@ -72,7 +72,6 @@ pub fn plan_carried(
 
     let system = clumping::systems(tree, limb_order.unwrap_or(p.clump_system_order));
     let sc = carried.scale;
-    let area_scale = sc * sc;
     let (unit_area, spray_reach) = plan_spray_metrics(element);
     let span_cap: usize = carried.bearers.iter().map(|b| b.spans.len()).sum();
     let mut descriptors = Vec::new();
@@ -86,7 +85,9 @@ pub fn plan_carried(
         if n_sp == 0 || b.eff_leaf <= 0.0 {
             continue;
         }
-        let b_count = ((b.eff_leaf * area_scale) / unit_area).ceil().max(1.0) as u32;
+        // The count is the natural tree's at every scale (S1); `blade`
+        // carries the enlargement.
+        let b_count = (b.eff_leaf / unit_area).ceil().max(1.0) as u32;
         total = total
             .checked_add(b_count)
             .filter(|&n| n as usize <= p.max_instances)

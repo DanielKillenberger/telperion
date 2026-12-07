@@ -85,10 +85,10 @@ fn the_scale_draws_the_natural_tree_enlarged() {
         };
         let (mine, theirs) = (wood(&b), wood(&natural));
         assert!(close(mine, theirs * s), "{s}: the field's wood");
-        // Carried composite sprays conserve optical leaf area inside
-        // MAX_INSTANCES (fn-384): shrinking reduces instance count, while
-        // extreme enlargement fills the spray budget and enlarges sprays so
-        // total optical area rises smoothly with scale.
+        // Carried composite sprays (fn-389): the scale enlarges each spray,
+        // never their number, so the count is the natural tree's and the
+        // optical area the natural one times the scale squared, within the
+        // half float the scale is packed in.
         let area = |b: &pipeline::Built| -> f64 {
             let i = &b.outputs.leaves.as_ref().unwrap().instances;
             i.leaves
@@ -96,21 +96,12 @@ fn the_scale_draws_the_natural_tree_enlarged() {
                 .map(|&lf| i.reference.scale(lf).powi(2))
                 .sum()
         };
-        let count = leaves(&b) as f64;
-        let base = leaves(&natural) as f64;
-        if s > 1.0 {
-            assert!(
-                count >= base && area(&b) > 0.5 * s * area(&natural),
-                "{s}: {count} leaves (area {}) against {base} (area {})",
-                area(&b),
-                area(&natural)
-            );
-        } else {
-            assert!(
-                count < base && area(&b) < area(&natural),
-                "{s}: {count} leaves against {base}"
-            );
-        }
+        assert_eq!(leaves(&b), leaves(&natural), "{s}: the count");
+        let (mine, theirs) = (area(&b), area(&natural) * s * s);
+        assert!(
+            (mine - theirs).abs() <= 1e-2 * theirs,
+            "{s}: area {mine} against {theirs}"
+        );
     }
 }
 

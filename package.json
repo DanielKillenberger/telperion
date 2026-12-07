@@ -1,6 +1,6 @@
 {
   "name": "telperion",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A procedural tree generator with seeded specimens and named species presets: one Rust core grows every tree botanically through one cycle, on the CPU, and serves surface meshes, instanced foliage, structural data and a spatial field; the device draws the tree.",
   "keywords": [
     "procedural",

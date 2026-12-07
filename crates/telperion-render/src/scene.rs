@@ -172,6 +172,8 @@ pub struct Scene {
     motion: telperion_core::motion::MotionRig,
     /// Consumer wind animation clock in seconds (zero when calm).
     wind_time: f32,
+    /// Realized leaf prefix share written into `leaf_box_extent.w`.
+    foliage_prefix: f32,
     layout: wgpu::BindGroupLayout,
     bind_group: wgpu::BindGroup,
     uniforms: crate::buffer::Owned,
@@ -338,6 +340,7 @@ impl Scene {
             leaf_reference: telperion_core::foliage::Reference::default(),
             motion: telperion_core::motion::MotionRig::default(),
             wind_time: 0.0,
+            foliage_prefix: 1.0,
             layout,
             bind_group,
             uniforms,
@@ -431,6 +434,11 @@ impl Scene {
     /// Elapsed wind animation clock in seconds (consumer-owned; zero by default).
     pub fn set_wind_time(&mut self, seconds: f32) {
         self.wind_time = seconds;
+    }
+
+    /// Realized leaf prefix share written into `leaf_box_extent.w`.
+    pub fn set_foliage_prefix(&mut self, share: f32) {
+        self.foliage_prefix = share.clamp(1e-4, 1.0);
     }
 
     /// The box the flowers that are up were quantised against, and their

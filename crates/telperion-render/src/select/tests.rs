@@ -48,7 +48,7 @@ fn an_empty_level_starts_where_the_next_does_and_a_forced_one_at_zero() {
     let run = |foliage: &mesh::Foliage, forced| {
         let mut selection = Select::new(&gpu);
         selection.submit(&gpu, foliage, &foliage.element, forced);
-        run_frame(&gpu, &selection);
+        run_frame(&gpu, &mut selection);
         let starts = selection.starts(&gpu).expect("starts read back");
         (selection.level_lists(&gpu), starts)
     };
@@ -81,7 +81,7 @@ fn compaction_preserves_placement_order_at_every_level() {
         let foliage = interleaved(instances, MAX_LEVELS);
         selection.submit(&gpu, &foliage, &foliage.element, forced);
         for _ in 0..2 {
-            check_compaction(&gpu, &selection, instances, MAX_LEVELS, forced);
+            check_compaction(&gpu, &mut selection, instances, MAX_LEVELS, forced);
         }
     }
 }
@@ -107,7 +107,7 @@ fn a_crown_past_one_dispatch_dimension_is_selected_in_order() {
     }
     let mut selection = Select::new(&gpu);
     selection.submit(&gpu, &foliage, &foliage.element, Level::Chosen);
-    check_compaction(&gpu, &selection, instances, 2, Level::Chosen);
+    check_compaction(&gpu, &mut selection, instances, 2, Level::Chosen);
 }
 
 /// Below the limit the grid is the flat dispatch it replaced; above it, the
@@ -119,6 +119,143 @@ fn the_grid_is_flat_until_one_dimension_runs_out() {
     assert_eq!(grid(65_536, 65_535), (65_535, 2));
     let (x, y) = grid(74_572, 65_535);
     assert!(x * y >= 74_572 && x * (y - 1) < 74_572);
+}
+
+#[test]
+fn prefix_setter_clamps_and_rejects_non_positive_or_non_finite() {
+    let Some(gpu) = device() else { return };
+    let mut selection = Select::new(&gpu);
+    for invalid in [
+        None,
+        Some(0.0),
+        Some(-0.25),
+        Some(f32::NAN),
+        Some(f32::INFINITY),
+    ] {
+        selection.set_prefix(invalid);
+        assert_eq!(selection.prefix.explicit, None, "{invalid:?}");
+    }
+    selection.set_prefix(Some(1e-6));
+    assert_eq!(selection.prefix.explicit, Some(prefix::MIN_PREFIX_SHARE));
+    selection.set_prefix(Some(2.5));
+    assert_eq!(selection.prefix.explicit, Some(1.0));
+    selection.set_prefix(Some(0.25));
+    assert_eq!(selection.prefix.explicit, Some(0.25));
+    // An empty crown or an organ crown (stalk > 0) always keeps all instances.
+    let camera = Camera {
+        position: telperion_core::math::Vec3::ZERO,
+        target: telperion_core::math::Vec3::new(0.0, 0.0, -1.0),
+        field_of_view: 90.0,
+        near: 0.1,
+        far: 10.0,
+    };
+    assert_eq!(selection.resolve_prefix(&camera, (256, 256)), (0, 1.0));
+    assert_eq!(selection.shadow_prefix(), (0, 1.0));
+    selection.instances = 400;
+    selection.set_stalk(0.5, 0.02, 0.1);
+    assert_eq!(selection.resolve_prefix(&camera, (256, 256)), (400, 1.0));
+    assert_eq!(selection.shadow_prefix(), (400, 1.0));
+}
+
+#[test]
+fn automatic_prefix_never_falls_below_shader_clamp_floor() {
+    let mut prefix = prefix::Prefix::default();
+    prefix.max_leaf_scale = 0.05;
+    prefix.crown_sphere = [0.0, 5.0, 0.0, 4.0];
+    // Extreme distance where automatic share would be well below 1e-4.
+    let far = Camera {
+        position: telperion_core::math::Vec3::new(0.0, 5.0, 10_000.0),
+        target: telperion_core::math::Vec3::new(0.0, 5.0, 0.0),
+        field_of_view: 45.0,
+        near: 0.1,
+        far: 20_000.0,
+    };
+    let (active, realized) = prefix.resolve(100_000, 0.0, 0.5, &far, (256, 256));
+    assert_eq!(
+        active, 10,
+        "100k crown at extreme distance must keep >= 1e-4"
+    );
+    assert!(
+        realized >= prefix::MIN_PREFIX_SHARE,
+        "realized share {realized} fell below shader floor {}",
+        prefix::MIN_PREFIX_SHARE
+    );
+    assert_eq!(
+        realized,
+        realized.clamp(prefix::MIN_PREFIX_SHARE, 1.0),
+        "realized share must match shader clamp"
+    );
+}
+
+#[test]
+fn frustum_culling_retains_leaf_enlarged_across_plane_by_explicit_prefix() {
+    use telperion_core::foliage::{Element, Instances, Level as Section, Reference};
+    use telperion_core::math::Vec3;
+    let Some(gpu) = device() else { return };
+    // Right frustum plane for fov=90, aspect=1 passes through x = -z.
+    // At z = -5, x = 6 is 1/sqrt(2) ~= 0.707 m outside the right plane.
+    // Un-enlarged radius 0.25 m is culled; prefix=0.01 enlarges radius 10x to
+    // 2.5 m, which crosses the frustum plane and must be retained.
+    let element = Element {
+        positions: vec![Vec3::new(-1.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0)],
+        levels: vec![Section {
+            indices: 0..3,
+            deviation: 0.0,
+        }],
+        ..Element::default()
+    };
+    let mut instances = Instances::new(Reference::spanning(
+        Vec3::new(-8.0, -2.0, -8.0),
+        Vec3::new(8.0, 2.0, 0.0),
+    ));
+    let push_leaf = |out: &mut Instances, x: f32, scale: f32| {
+        let mut m = [0.0f32; 16];
+        m[0] = scale;
+        m[5] = scale;
+        m[10] = scale;
+        m[12] = x;
+        m[14] = -5.0;
+        m[15] = 1.0;
+        out.push(&m);
+    };
+    push_leaf(&mut instances, 6.0, 0.25);
+    for _ in 1..100 {
+        push_leaf(&mut instances, 0.0, 0.25);
+    }
+    let foliage = mesh::Foliage { element, instances };
+    let camera = Camera {
+        position: Vec3::ZERO,
+        target: Vec3::new(0.0, 0.0, -1.0),
+        field_of_view: 90.0,
+        near: 0.1,
+        far: 100.0,
+    };
+
+    let mut selection = Select::new(&gpu);
+    selection.submit(&gpu, &foliage, &foliage.element, Level::Chosen);
+
+    // At prefix = 1.0, leaf 0's un-enlarged sphere sits outside the frustum.
+    selection.set_prefix(Some(1.0));
+    let mut encoder = gpu.encoder(&Default::default());
+    selection.dispatch(&gpu, &mut encoder, &camera, (256, 256), true, None);
+    gpu.submit([encoder.finish()]);
+    assert_eq!(
+        selection.chosen(&gpu)[0],
+        None,
+        "un-enlarged edge leaf must be culled at prefix = 1.0"
+    );
+
+    // At prefix = 0.01 (active = 1, realized = 0.01), leaf 0 is enlarged 10x
+    // and its sphere overlaps the frustum, so it must be kept.
+    selection.set_prefix(Some(0.01));
+    let mut encoder = gpu.encoder(&Default::default());
+    selection.dispatch(&gpu, &mut encoder, &camera, (256, 256), true, None);
+    gpu.submit([encoder.finish()]);
+    assert_eq!(selection.active_instances(), 1);
+    assert!(
+        selection.chosen(&gpu)[0].is_some(),
+        "enlarged edge leaf must be retained at prefix = 0.01"
+    );
 }
 
 fn device() -> Option<Gpu> {
@@ -196,7 +333,7 @@ fn classed(instances: usize, levels: usize, class: impl Fn(usize) -> usize) -> m
 
 /// One frame from the eye at the origin looking down -z, which the fixtures
 /// class their leaves against.
-fn run_frame(gpu: &Gpu, selection: &Select) {
+fn run_frame(gpu: &Gpu, selection: &mut Select) {
     use telperion_core::math::Vec3;
     let camera = Camera {
         position: Vec3::ZERO,
@@ -210,7 +347,13 @@ fn run_frame(gpu: &Gpu, selection: &Select) {
     gpu.submit([encoder.finish()]);
 }
 
-fn check_compaction(gpu: &Gpu, selection: &Select, instances: usize, levels: usize, forced: Level) {
+fn check_compaction(
+    gpu: &Gpu,
+    selection: &mut Select,
+    instances: usize,
+    levels: usize,
+    forced: Level,
+) {
     run_frame(gpu, selection);
     let counts = selection.counted(gpu).expect("counts read back");
     let lists = selection.level_lists(gpu);

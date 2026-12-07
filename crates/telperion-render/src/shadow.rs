@@ -177,6 +177,7 @@ impl Shadow {
         gpu: &Gpu,
         light: &Light,
         stride: u32,
+        prefix_share: f32,
         shape: [f32; 4],
         reference: telperion_core::foliage::Reference,
         wind: [[f32; 4]; 4],
@@ -184,7 +185,9 @@ impl Shadow {
         let mut uniform = [0.0f32; 48];
         uniform[..16].copy_from_slice(&light.view_projection);
         uniform[16] = stride as f32;
-        uniform[17] = (stride as f32).sqrt();
+        uniform[17] = (stride as f32
+            / prefix_share.clamp(crate::select::prefix::MIN_PREFIX_SHARE, 1.0))
+        .sqrt();
         uniform[20..24].copy_from_slice(&shape);
         let vector = |v: telperion_core::math::Vec3| [v.x as f32, v.y as f32, v.z as f32, 0.0];
         uniform[24..28].copy_from_slice(&vector(reference.min));

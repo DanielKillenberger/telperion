@@ -28,7 +28,7 @@ pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> Elem
     #[cfg(feature = "geometry")]
     if input.canopy.rosette_fronds <= 0.0 {
         if let Some(carried) = tree.carried.as_ref() {
-            let target_area = 240.0 / (super::grow::MAX_INSTANCES as f64);
+            let target_area = super::grow::SHOOTLET_TARGET_AREA;
             return super::grow::build_composite_spray(raw, target_area, &carried.traits);
         }
     }

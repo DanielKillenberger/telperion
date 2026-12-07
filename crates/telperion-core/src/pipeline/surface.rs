@@ -47,8 +47,9 @@ use chunks::{Layout, Piece};
 pub(crate) use curve::{curve, traced_with};
 #[cfg(feature = "geometry")]
 pub use curve::{
-    Budget, Curve, CurveCluster, CurvePoint, CurveRun, Demand, PackedPoint, Tessellation, Viewer,
-    CLUSTER, CLUSTER_WORDS, LEVELS, POINT_WORDS, RIBBON, SCALES, SECTION_FLOATS,
+    Budget, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun, Demand, PackedPoint,
+    Tessellation, Viewer, CLUSTER, CLUSTER_WORDS, LEVELS, POINT_WORDS, RIBBON, SCALES,
+    SECTION_FLOATS,
 };
 #[cfg(feature = "geometry")]
 use rings::Resweep;

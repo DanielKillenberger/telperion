@@ -37,6 +37,11 @@ impl Scene {
         // of no extent, so it has to be decoded against that same box: the
         // crown's own would carry the leaf off to wherever its words land in
         // a box thirty metres wide.
+        let leaf_prefix = if view == View::Leaf {
+            1.0
+        } else {
+            f64::from(self.foliage_prefix)
+        };
         let leaf_box = if view == View::Leaf {
             telperion_core::foliage::Reference::default()
         } else {
@@ -139,7 +144,12 @@ impl Scene {
                 leaf_box.min.z,
                 f64::from(self.leaf_radius),
             ),
-            leaf_box_extent: colour(leaf_box.extent.x, leaf_box.extent.y, leaf_box.extent.z, 0.0),
+            leaf_box_extent: colour(
+                leaf_box.extent.x,
+                leaf_box.extent.y,
+                leaf_box.extent.z,
+                leaf_prefix,
+            ),
             fissure: colour(
                 m.fissure_red,
                 m.fissure_green,
@@ -345,7 +355,7 @@ fn organ(
         reference.extent.x,
         reference.extent.y,
         reference.extent.z,
-        0.0,
+        1.0,
     );
     u
 }
