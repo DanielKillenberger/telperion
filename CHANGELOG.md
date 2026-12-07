@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.1
+
+Against 0.2.0 (tagged 6 Dec 2026).
+
+### Fixed
+
+- **Removed the artificial `32,000` foliage instance cap (`fn-389`).** Mature and ancient trees (European beech, Silver birch, Norway spruce, Telperion, Laurelin, and old oaks) now emit their true botanical spray counts bounded only by caller `/canopy/maxInstances` or real memory (`try_reserve_exact`), eliminating oversized sprays on previously clamped crowns.
+- **Restored S1 supernatural scale invariance (`fn-389`).** Scaling a tree through `/supernatural/scale` (`0.1×` to `100×`) now keeps the leaf count constant and scales spray area by exact `s²` across both foliage placement and direct field planning.
+
+### Added
+
+- **Stratified whole-tree foliage prefix ordering (`fn-389`).** Leaf crowns (with lockstep motion owners) are emitted in deterministic 3D Morton + coprime golden-ratio order so any prefix `0..k` covers the whole crown evenly.
+- **Area-preserving foliage prefix LOD (`telperion-render`, `fn-389`).** `Renderer::set_foliage_prefix`, automatic lossless distance prefix slicing, aligned frustum culling, and clamped shadow caster stride skip tail selection threads and reads at distance without changing close-up output.
+- **Static coarse wood prefix (`telperion-core`, `fn-389`).** `Curve::coarse_prefix(min_radius, error_m)` extracts watertight closed static tube meshes (`CoarseWood`) for runs above a radius cutoff, ready for multi-tree forest tiers.
+
 ## 0.2.0
 
 Against 0.1.4 (tagged 25 Sep 2026).
