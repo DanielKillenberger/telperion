@@ -653,36 +653,60 @@ impl WindSolver {
 
     /// Advances the spring-damper simulation to elapsed time `seconds`.
     pub fn advance(&mut self, seconds: f32, strength: f32, direction_rad: f32, gust: f32) {
+        self.advance_lagged(seconds, 0.0, strength, direction_rad, gust);
+    }
+
+    /// Advances the spring-damper simulation to world clock `seconds` shifted by
+    /// spatial gust `lag` (`t_local = seconds - lag`), so trees at different
+    /// downwind positions warm-start and step smoothly along the travelling wave.
+    pub(crate) fn advance_lagged(
+        &mut self,
+        seconds: f32,
+        lag: f32,
+        strength: f32,
+        direction_rad: f32,
+        gust: f32,
+    ) {
         if self.limbs.is_empty() || strength <= 0.0 {
             return;
         }
+        let t_local = seconds - lag;
         let dir = (direction_rad.cos(), direction_rad.sin());
         let first_jump = !self.active && seconds > 0.1;
+        let was_active = self.active;
         self.active = true;
 
         if first_jump {
             // Headless / one-shot jump from calm to `seconds`: warm-integrate so
             // inertia and downwind lean settle naturally at the target timestamp.
             let span = seconds.min(4.0);
-            let start = seconds - span;
+            let start = t_local - span;
             let steps = ((span * 30.0).ceil() as u32).max(1);
             let dt = span / steps as f32;
             for k in 1..=steps {
                 self.substep(dt, start + dt * k as f32, strength, dir, gust);
             }
         } else {
-            let mut dt = (seconds - self.last_time).clamp(0.0, 0.1);
+            let mut dt = if was_active {
+                (t_local - self.last_time).clamp(0.0, 0.1)
+            } else {
+                seconds.clamp(0.0, 0.1)
+            };
             if dt <= 0.0 {
                 dt = 1.0 / 60.0;
             }
             let steps = ((dt * 60.0).ceil() as u32).clamp(1, 6);
             let sub_dt = dt / steps as f32;
-            let t0 = (seconds - dt).max(0.0);
+            let t0 = if lag == 0.0 {
+                (t_local - dt).max(0.0)
+            } else {
+                t_local - dt
+            };
             for k in 1..=steps {
                 self.substep(sub_dt, t0 + sub_dt * k as f32, strength, dir, gust);
             }
         }
-        self.last_time = seconds;
+        self.last_time = t_local;
     }
 
     fn substep(&mut self, dt: f32, t: f32, strength: f32, dir: (f32, f32), gust: f32) {
@@ -878,9 +902,8 @@ pub struct WindGpu {
 }
 
 impl WindGpu {
-    pub fn new(gpu: &Gpu) -> Self {
-        let layout = gpu
-            .device
+    pub(crate) fn make_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
+        gpu.device
             .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("wind limbs"),
                 entries: &[wgpu::BindGroupLayoutEntry {
@@ -893,7 +916,14 @@ impl WindGpu {
                     },
                     count: None,
                 }],
-            });
+            })
+    }
+
+    pub fn new(gpu: &Gpu) -> Self {
+        Self::with_layout(gpu, Self::make_layout(gpu))
+    }
+
+    pub(crate) fn with_layout(gpu: &Gpu, layout: wgpu::BindGroupLayout) -> Self {
         let mut limbs = None;
         buffer::write(
             gpu,

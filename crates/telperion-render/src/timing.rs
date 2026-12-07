@@ -276,6 +276,12 @@ impl Session {
         Ok(self.durations(ticks))
     }
 
+    /// Reads back the four pass durations (vegetation, selection, shadow,
+    /// surfacing) in milliseconds after `resolve`.
+    pub fn read_ms(&self, gpu: &Gpu) -> Result<[f64; 4]> {
+        Ok(self.durations(self.read(gpu)?))
+    }
+
     fn read(&self, gpu: &Gpu) -> Result<[u64; 2 * PASSES as usize]> {
         let lost = |reason: String| RenderError::DeviceLost { reason };
         let (sender, receiver) = std::sync::mpsc::channel();

@@ -8,7 +8,7 @@ use telperion_core::{foliage::Element, math::Vec3, mesh, surface::Bounds};
 use crate::{
     buffer::{self, Held, Region},
     device::Gpu,
-    select::{Level, Select},
+    select::{Level, Select, SelectPipelines},
     view::View,
     Camera, FrameStats,
 };
@@ -77,6 +77,67 @@ fn element_bounds(positions: &[Vec3]) -> Option<Bounds> {
     })
 }
 
+/// Shared foliage render, shadow, and selection compute pipelines compiled once
+/// for an entire forest.
+#[derive(Clone)]
+pub(crate) struct FoliagePipelines {
+    pipeline: wgpu::RenderPipeline,
+    shadow: wgpu::RenderPipeline,
+    select: SelectPipelines,
+}
+
+impl FoliagePipelines {
+    pub(crate) fn new(
+        gpu: &Gpu,
+        layout: &wgpu::BindGroupLayout,
+        shadow: &crate::shadow::Shadow,
+        wind: &wgpu::BindGroupLayout,
+        surface: crate::pass::Surface,
+    ) -> Self {
+        let shader = crate::shaders::module(gpu, "foliage", crate::shaders::foliage());
+        let vertex = |attributes, floats: u64| {
+            Some(wgpu::VertexBufferLayout {
+                array_stride: floats * size_of::<f32>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes,
+            })
+        };
+        let select = SelectPipelines::new(gpu);
+        Self {
+            pipeline: crate::pipeline(
+                gpu,
+                &[
+                    Some(layout),
+                    Some(&select.draw_layout),
+                    Some(shadow.layout()),
+                    Some(wind),
+                ],
+                &shader,
+                surface,
+                &[vertex(&POSITION, 3), vertex(&NORMAL, 3), vertex(&COORD, 2)],
+                crate::pass::Depth::Surface,
+                "foliage",
+            ),
+            // The sun sees a position and a placement. The placements are bound
+            // through the same layout the frame draws a level through; the list
+            // beside them is not read: the sun uses a fixed placement stride.
+            shadow: crate::depth_pipeline(
+                gpu,
+                &[
+                    Some(shadow.light_layout()),
+                    Some(&select.draw_layout),
+                    Some(wind),
+                ],
+                shadow.module(),
+                "foliage",
+                &[vertex(&POSITION, 3)],
+                "foliage shadow",
+            ),
+            select,
+        }
+    }
+}
+
 /// The foliage pipeline, the buffers one tree's crown lives in, and the pass
 /// that decides which level each of its leaves is drawn at.
 pub struct Foliage {
@@ -104,46 +165,15 @@ impl Foliage {
         surface: crate::pass::Surface,
         card: bool,
     ) -> Self {
-        let shader = crate::shaders::module(gpu, "foliage", crate::shaders::foliage());
-        let vertex = |attributes, floats: u64| {
-            Some(wgpu::VertexBufferLayout {
-                array_stride: floats * size_of::<f32>() as u64,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes,
-            })
-        };
-        let select = Select::new(gpu);
+        let pipelines = FoliagePipelines::new(gpu, layout, shadow, wind, surface);
+        Self::with_pipelines(gpu, &pipelines, card)
+    }
+
+    pub(crate) fn with_pipelines(gpu: &Gpu, pipelines: &FoliagePipelines, card: bool) -> Self {
         Self {
-            pipeline: crate::pipeline(
-                gpu,
-                &[
-                    Some(layout),
-                    Some(select.draw_layout()),
-                    Some(shadow.layout()),
-                    Some(wind),
-                ],
-                &shader,
-                surface,
-                &[vertex(&POSITION, 3), vertex(&NORMAL, 3), vertex(&COORD, 2)],
-                crate::pass::Depth::Surface,
-                "foliage",
-            ),
-            // The sun sees a position and a placement. The placements are bound
-            // through the same layout the frame draws a level through; the list
-            // beside them is not read: the sun uses a fixed placement stride.
-            shadow: crate::depth_pipeline(
-                gpu,
-                &[
-                    Some(shadow.light_layout()),
-                    Some(select.draw_layout()),
-                    Some(wind),
-                ],
-                shadow.module(),
-                "foliage",
-                &[vertex(&POSITION, 3)],
-                "foliage shadow",
-            ),
-            select,
+            pipeline: pipelines.pipeline.clone(),
+            shadow: pipelines.shadow.clone(),
+            select: Select::with_shared(gpu, &pipelines.select),
             positions: None,
             normals: None,
             coords: None,
@@ -261,6 +291,34 @@ impl Foliage {
             wgpu::BufferUsages::INDEX,
             bytemuck::cast_slice(&element.level_indices),
         );
+    }
+
+    pub(crate) fn prepare_dispatch(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        camera: &Camera,
+        viewport: (u32, u32),
+        view: View,
+    ) -> Option<u32> {
+        self.select
+            .prepare_dispatch(gpu, encoder, camera, viewport, view.selects())
+    }
+
+    pub(crate) fn dispatch_into_pass(
+        &self,
+        gpu: &Gpu,
+        pass: &mut wgpu::ComputePass<'_>,
+        active: u32,
+    ) {
+        self.select.dispatch_into_pass(gpu, pass, active);
+    }
+
+    pub(crate) fn finest_triangles(&self) -> u32 {
+        self.select
+            .levels()
+            .last()
+            .map_or(0, |finest| finest.len() as u32 / 3)
     }
 
     /// Chooses a level for every leaf of the crown, before the frame draws
