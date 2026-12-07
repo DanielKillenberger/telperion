@@ -18,6 +18,8 @@ pub(crate) mod packed;
 mod placement;
 pub mod plan;
 #[cfg(feature = "geometry")]
+mod prefix;
+#[cfg(feature = "geometry")]
 pub mod prepared;
 mod rachis;
 mod reference;
@@ -56,6 +58,8 @@ pub(crate) use placement::place_on_tracked;
 #[cfg(feature = "geometry")]
 #[cfg(test)]
 pub use placement::{place, place_on_surface};
+#[cfg(feature = "geometry")]
+pub(crate) use prefix::order_prefix;
 pub(crate) use rachis::{draws as draws_rachis, hang as hang_rachises, rachises, Rachis};
 #[cfg(feature = "geometry")]
 pub(crate) use reference::Reach;

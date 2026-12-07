@@ -181,6 +181,22 @@ impl Foliage {
         self.select.set_limbs(gpu, limbs);
     }
 
+    pub(crate) fn set_prefix(&mut self, share: Option<f32>) {
+        self.select.set_prefix(share);
+    }
+
+    pub fn active_instances(&self) -> u32 {
+        self.select.active_instances()
+    }
+
+    pub fn prefix_share(&self) -> f32 {
+        self.select.prefix_share()
+    }
+
+    pub(crate) fn shadow_prefix(&self) -> (u32, f32) {
+        self.select.shadow_prefix()
+    }
+
     pub fn submit(&mut self, gpu: &Gpu, foliage: &mesh::Foliage, level: Level) {
         let element = self.drawn(&foliage.element);
         self.select.submit(gpu, foliage, &element, level);
@@ -253,7 +269,7 @@ impl Foliage {
     /// pass is still opened for a timed frame that selects nothing, so its
     /// timestamp pair is written either way.
     pub fn dispatch(
-        &self,
+        &mut self,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         camera: &Camera,
@@ -347,12 +363,21 @@ impl Foliage {
         pass.draw_indexed(coarsest, 0, 0..self.caster_instances(stride));
     }
 
-    pub(crate) fn caster_instances(&self, stride: u32) -> u32 {
-        let count = self.select.instances();
-        if stride > count {
+    pub(crate) fn effective_caster_stride(&self, stride: u32) -> u32 {
+        let active = self.select.shadow_prefix().0;
+        if active == 0 {
             0
         } else {
-            count.div_ceil(stride)
+            stride.max(1).min(active)
+        }
+    }
+
+    pub(crate) fn caster_instances(&self, stride: u32) -> u32 {
+        let active = self.select.shadow_prefix().0;
+        if active == 0 {
+            0
+        } else {
+            active.div_ceil(self.effective_caster_stride(stride))
         }
     }
 
@@ -410,6 +435,45 @@ mod tests {
         let bounds = element_bounds(&element.positions).expect("a leaf has vertices");
         assert!(bounds.max.y > bounds.min.y, "the leaf has no length");
         assert!(bounds.max.x > bounds.min.x, "the leaf has no width");
-        assert!(element_bounds(&[]).is_none());
+        assert_eq!(element_bounds(&[]), None);
+    }
+
+    #[test]
+    fn small_active_prefix_clamps_caster_stride_instead_of_dropping_shadows() {
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let surface = crate::pass::Surface {
+            format: crate::STILL_FORMAT,
+            samples: 1,
+        };
+        let shadow = crate::shadow::Shadow::new(&gpu);
+        let scene = crate::scene::Scene::new(&gpu, surface, &shadow);
+        let wind = crate::wind::WindGpu::new(&gpu);
+        let mut foliage =
+            Foliage::new(&gpu, scene.layout(), &shadow, wind.layout(), surface, false);
+        let element = executor::element(ElementParams::default()).expect("element");
+        let mut instances =
+            telperion_core::foliage::Instances::new(telperion_core::foliage::Reference::spanning(
+                Vec3::new(-1.0, 0.0, -1.0),
+                Vec3::new(1.0, 2.0, 1.0),
+            ));
+        let identity = [
+            1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0,
+        ];
+        for _ in 0..100 {
+            instances.push(&identity);
+        }
+        foliage.submit(&gpu, &mesh::Foliage { element, instances }, Level::Chosen);
+        // 4% of 100 leaves => active = 4, smaller than stride = 8.
+        foliage.set_prefix(Some(0.04));
+        assert_eq!(foliage.shadow_prefix().0, 4);
+        assert_eq!(foliage.effective_caster_stride(8), 4);
+        assert_eq!(foliage.caster_instances(8), 1);
+        assert_eq!(foliage.effective_caster_stride(0), 1);
+        assert_eq!(foliage.caster_instances(0), 4);
+        foliage.release();
+        assert_eq!(foliage.effective_caster_stride(8), 0);
+        assert_eq!(foliage.caster_instances(8), 0);
     }
 }

@@ -113,14 +113,10 @@ fn level_of(instance: u32) -> u32 {
     // now: the sphere the leaf stands in and the deviation it is judged on
     // both read it directly rather than measuring a column to find it.
     let scale = leaf_scale(words);
-    let centre = leaf_position(words, u.box_min.xyz, u.box_extent.xyz)
-        + leaf_rotation(words.x) * (u.sphere.xyz * scale);
-    let radius = u.sphere.w * scale;
-    for (var plane = 0u; plane < 6u; plane = plane + 1u) {
-        if !unit && dot(u.planes[plane].xyz, centre) + u.planes[plane].w < -radius {
-            return u.levels;
-        }
-    }
+    let origin = leaf_position(words, u.box_min.xyz, u.box_extent.xyz);
+    let rot = leaf_rotation(words.x);
+    let centre = origin + rot * (u.sphere.xyz * scale);
+    let orig_radius = u.sphere.w * scale;
     // A perspective projection shrinks by depth alone, so one division gives
     // the pixels a metre spans where this leaf stands.
     let depth = max(dot(centre - u.eye.xyz, u.forward.xyz), u.forward.w);
@@ -128,10 +124,24 @@ fn level_of(instance: u32) -> u32 {
     // A leaf under THIN_PIXELS across is drawn by a share of the crown that
     // follows its size, the rest given to the unseen bucket (fn-246); a
     // floret by its inflorescence's, above.
-    if (u.stalk.x <= 0.0) {
-        kept = leaf_kept(2.0 * radius * pixels);
-        if leaf_draw_rank(words) >= kept {
+    if (!unit) {
+        let prefix_keep = clamp(u.box_extent.w, 1e-4, 1.0);
+        // Match foliage.wgsl's placement-origin depth and clamp so selection
+        // thinning, enlargement and frustum bounds agree exactly.
+        let draw_depth = max(dot(origin - u.eye.xyz, u.forward.xyz), 1e-4);
+        let raw_kept = leaf_kept(2.0 * orig_radius * u.eye.w / draw_depth);
+        kept = min(prefix_keep, raw_kept);
+        if raw_kept < prefix_keep && leaf_draw_rank(words) >= (raw_kept / prefix_keep) {
             return u.levels;
+        }
+        // Bound frustum culling by the actual enlargement drawn in foliage.wgsl.
+        let cull_scale = scale / sqrt(max(kept, 1e-4));
+        let cull_centre = origin + rot * (u.sphere.xyz * cull_scale);
+        let cull_radius = u.sphere.w * cull_scale;
+        for (var plane = 0u; plane < 6u; plane = plane + 1u) {
+            if dot(u.planes[plane].xyz, cull_centre) + u.planes[plane].w < -cull_radius {
+                return u.levels;
+            }
         }
     }
     // A forced level is held within the floret's own ladder, behind the

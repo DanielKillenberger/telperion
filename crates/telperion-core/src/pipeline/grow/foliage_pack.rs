@@ -1,6 +1,6 @@
 //! Optical-area-conserving carried cauline spray packer (`fn-384`).
-//! Allocates foliage instances strictly within `MAX_INSTANCES`, conserves modeled
-//! optical leaf area, biases placement along realized meso-twig spans, and orients
+//! Allocates one instance per composite shootlet with no cap of its own (fn-389),
+//! the count invariant to the supernatural scale, conserves modeled optical leaf area, biases placement along realized meso-twig spans, and orients
 //! sprays toward light and bough planarity. Zero species branches.
 
 use super::rng::V3;
@@ -16,7 +16,6 @@ use crate::pipeline::foliage::{Element, Instances, Reference};
 #[cfg(feature = "geometry")]
 use crate::{Error, Result};
 
-pub const MAX_INSTANCES: usize = 32_000;
 const TAG_LEAF: u64 = 0x4C45_4146;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -222,17 +221,15 @@ pub fn place_carried_sprays(
         return Ok(Instances::new(reference));
     }
     let elem_area = element_optical_area(element);
-    let area_scale = crown.scale * crown.scale;
-    let total_leaf = crown.total_leaf * area_scale;
-    let budget = ((total_leaf / elem_area).round() as usize).clamp(1, MAX_INSTANCES);
-    if budget > max_instances {
+    // The natural tree's count at every scale (S1): the scale enlarges each
+    // spray, never the number of them. Only the caller's own ceiling refuses.
+    let raw_budget = (crown.total_leaf / elem_area).round();
+    if !raw_budget.is_finite() || raw_budget < 0.0 || raw_budget > usize::MAX as f64 {
         return Err(Error::ResourceLimit("foliage instance budget"));
     }
-    if let Some(ref mut v) = owners {
-        v.try_reserve_exact(budget).map_err(|_| Error::Memory {
-            store: "foliage motion owners",
-            needed: (budget as u64).saturating_mul(std::mem::size_of::<u32>() as u64),
-        })?;
+    let budget = (raw_budget as usize).max(1);
+    if budget > max_instances {
+        return Err(Error::ResourceLimit("foliage instance budget"));
     }
     let round = if element.section_roundness < 0.0 {
         0.0
@@ -277,13 +274,25 @@ pub fn place_carried_sprays(
         }
         blended
     };
-    let _ = total_leaf;
     let traits = &crown.traits;
     let light_bias = (0.35 + 0.55 * traits.twig_light_seek).clamp(0.0, 0.95);
 
     let total_inst: usize = counts.iter().sum();
     let mut instances = Instances::new(reference);
-    instances.leaves.reserve(total_inst);
+    if let Some(ref mut v) = owners {
+        v.try_reserve_exact(total_inst).map_err(|_| Error::Memory {
+            store: "foliage motion owners",
+            needed: (total_inst as u64).saturating_mul(std::mem::size_of::<u32>() as u64),
+        })?;
+    }
+    instances
+        .leaves
+        .try_reserve_exact(total_inst)
+        .map_err(|_| Error::Memory {
+            store: "foliage instances",
+            needed: (total_inst as u64)
+                .saturating_mul(std::mem::size_of::<crate::pipeline::foliage::Leaf>() as u64),
+        })?;
     let mut jitters: Vec<f64> = Vec::with_capacity(64);
     let mut cum_w: Vec<f64> = Vec::with_capacity(32);
     let min_sl = elem_y_max * 0.95;
@@ -323,11 +332,11 @@ pub fn place_carried_sprays(
             sum_j2 += j * j;
             jitters.push(j);
         }
-        let eff_leaf = eff_raw[bi] * area_scale;
-        let raw_sc = (eff_leaf / (elem_area * sum_j2.max(1e-9)))
+        // The spray's size at a scale of one; the scale enlarges it once.
+        let rel_sc = (eff_raw[bi] / (elem_area * sum_j2.max(1e-9)))
             .sqrt()
             .clamp(0.25, 32.0);
-        let rel_sc = raw_sc / sc_unit;
+        let raw_sc = sc_unit * rel_sc;
         // Keep cylindrical conifer needles strictly inside real botanical length
         // (OSU-SPRUCE 12-25 mm: ~1.0-1.15x * crown.scale, never 2.7x giant blades).
         let needle_sc = sc_unit

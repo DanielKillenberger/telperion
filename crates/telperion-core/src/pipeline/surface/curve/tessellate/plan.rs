@@ -16,6 +16,7 @@ use super::{Ring, Viewer};
 use crate::{
     math::{Transcendental, Vec3},
     pipeline::surface::curve::{Curve, CurveCluster, CurvePoint, LEVELS},
+    Error, Result,
 };
 
 /// The most sides a ring is cut into: 3 · 2^7.
@@ -38,54 +39,104 @@ impl Curve {
     /// How cluster `index` is drawn for `viewer` within `error` pixels, or
     /// nothing outside the frustum.
     pub(super) fn plan(&self, index: usize, viewer: &Viewer, error: f64) -> Option<Plan> {
+        self.plan_rings(index, viewer, error, false)
+            .expect("non-strict plan never fails")
+    }
+
+    /// How cluster `index` is drawn as closed tubes alone, every ring a
+    /// tube's whatever its size, so nothing in it faces an eye
+    /// (`Curve::coarse_prefix`). Refuses by name if `error` requires more than
+    /// `MOST_SIDES` ring sides or `MOST_PIECES` stretch subdivisions.
+    pub(super) fn plan_coarse(
+        &self,
+        index: usize,
+        viewer: &Viewer,
+        error: f64,
+    ) -> Result<Option<Plan>> {
+        self.plan_rings(index, viewer, error, true)
+    }
+
+    fn plan_rings(
+        &self,
+        index: usize,
+        viewer: &Viewer,
+        error: f64,
+        tubes: bool,
+    ) -> Result<Option<Plan>> {
         let c = &self.clusters[index];
         if !visible(c, viewer) {
-            return None;
+            return Ok(None);
         }
         let run = &self.runs[c.run as usize];
         let (lobe, bend) = (self.lobe(), self.bend());
         let shaped = run.section.is_some();
         let ring = |point: CurvePoint, slope: f64, shape: Option<(u32, usize, usize)>| {
             let rho = point.radius * lobe * viewer.pixels_at(point.centre);
-            let sides = sides(rho, 0.5 * error, bend);
-            Ring {
+            let exact = exact_sides(rho, 0.5 * error, bend);
+            if tubes && (!exact.is_finite() || exact > f64::from(MOST_SIDES)) {
+                return Err(Error::InvalidInput(
+                    "coarse wood error below tessellation precision",
+                ));
+            }
+            let sides = sides_for(exact);
+            Ok(Ring {
                 point,
                 slope,
                 sides,
                 shape,
-                tube: shaped || rho >= RIBBON,
-            }
+                tube: tubes || shaped || rho >= RIBBON,
+            })
         };
         let first = c.first as usize;
         if let Some(section) = run.section {
-            let rings = (0..c.count as usize)
-                .map(|i| {
-                    let slope = self.slope(first + i, run.first, run.count);
-                    ring(
-                        self.points[first + i],
-                        slope,
-                        Some((section, i, c.count as usize)),
-                    )
-                })
-                .collect();
-            return Some(Plan {
+            let mut rings = Vec::new();
+            super::reserve_exact(&mut rings, c.count as usize, "coarse wood rings")?;
+            for i in 0..c.count as usize {
+                let slope = self.slope(first + i, run.first, run.count);
+                rings.push(ring(
+                    self.points[first + i],
+                    slope,
+                    Some((section, i, c.count as usize)),
+                )?);
+            }
+            return Ok(Some(Plan {
                 rings,
                 trunk: run.trunk,
-            });
+            }));
         }
-        let kept = kept(c, viewer, 0.5 * error);
-        let mut rings = Vec::with_capacity(kept.len());
+        let kept = kept_indices(c, viewer, 0.5 * error)?;
+        let stretches = kept.len().saturating_sub(1);
+        let mut stretch_pieces = Vec::new();
+        super::reserve_exact(&mut stretch_pieces, stretches, "coarse wood rings")?;
+        let mut total_rings = 1usize;
         for pair in kept.windows(2) {
+            let (ga, gb) = (first + pair[0], first + pair[1]);
+            let (a, b) = (&self.points[ga], &self.points[gb]);
+            let exact = exact_pieces(a, b, viewer, 0.5 * error, self.phase(a, b));
+            if tubes && (!exact.is_finite() || exact > MOST_PIECES as f64) {
+                return Err(Error::InvalidInput(
+                    "coarse wood error below tessellation precision",
+                ));
+            }
+            let pieces = (exact as usize).clamp(1, MOST_PIECES);
+            total_rings = total_rings.checked_add(pieces).ok_or(Error::Memory {
+                store: "coarse wood rings",
+                needed: u64::MAX,
+            })?;
+            stretch_pieces.push(pieces);
+        }
+        let mut rings = Vec::new();
+        super::reserve_exact(&mut rings, total_rings, "coarse wood rings")?;
+        for (pair, pieces) in kept.windows(2).zip(stretch_pieces) {
             let (ga, gb) = (first + pair[0], first + pair[1]);
             let (a, b) = (&self.points[ga], &self.points[gb]);
             let (sa, sb) = (
                 self.slope(ga, run.first, run.count),
                 self.slope(gb, run.first, run.count),
             );
-            let pieces = pieces(a, b, viewer, 0.5 * error, self.phase(a, b));
             for j in 0..pieces {
                 let t = j as f64 / pieces as f64;
-                rings.push(ring(hermite(a, b, t), sa + (sb - sa) * t, None));
+                rings.push(ring(hermite(a, b, t), sa + (sb - sa) * t, None)?);
             }
         }
         let g = first + kept[kept.len() - 1];
@@ -93,11 +144,11 @@ impl Curve {
             self.points[g],
             self.slope(g, run.first, run.count),
             None,
-        ));
-        Some(Plan {
+        )?);
+        Ok(Some(Plan {
             rings,
             trunk: run.trunk,
-        })
+        }))
     }
 
     /// What the most any view could ask of this curve rests on, computed
@@ -188,24 +239,24 @@ fn nearest(c: &CurveCluster, viewer: &Viewer) -> f64 {
 /// The cluster's points kept, as indices from its first: every `2^k`-th and
 /// its last, at the coarsest level `k` whose error stands within `error`
 /// pixels at its nearest depth.
-fn kept(c: &CurveCluster, viewer: &Viewer, error: f64) -> Vec<usize> {
+fn kept_indices(c: &CurveCluster, viewer: &Viewer, error: f64) -> Result<Vec<usize>> {
     let pixels = nearest(c, viewer);
     let level = (0..LEVELS)
         .rev()
         .find(|&k| f64::from(c.errors[k]) * pixels <= error)
         .unwrap_or(0);
     let last = c.count as usize - 1;
-    let mut kept: Vec<usize> = (0..last).step_by(1 << level).collect();
+    let step = 1usize << level;
+    let count = if last == 0 { 1 } else { (last - 1) / step + 2 };
+    let mut kept = Vec::new();
+    super::reserve_exact(&mut kept, count, "coarse wood rings")?;
+    kept.extend((0..last).step_by(step));
     kept.push(last);
-    kept
+    Ok(kept)
 }
 
-/// The fewest sides, three times a power of two, whose polygon stands within
-/// `error` pixels of a circle `rho` pixels in radius:
-/// `ceil(π / acos(1 − error / ρ))`, rounded up (host decisions 2 and 14).
-/// A lobed outline, which bends `bend` times more, also needs
-/// `2π / √(8·error / (ρ·bend))`.
-pub(super) fn sides(rho: f64, error: f64, bend: f64) -> u32 {
+/// Exact unrounded polygon sides required to stay within `error` pixels.
+fn exact_sides(rho: f64, error: f64, bend: f64) -> f64 {
     let mut exact = if rho <= error {
         3.0
     } else {
@@ -214,6 +265,10 @@ pub(super) fn sides(rho: f64, error: f64, bend: f64) -> u32 {
     if bend > 1.0 {
         exact = exact.max(std::f64::consts::TAU * (rho * bend / (8.0 * error)).sqrt());
     }
+    exact
+}
+
+fn sides_for(exact: f64) -> u32 {
     let mut n = 3;
     while f64::from(n) < exact && n < MOST_SIDES {
         n *= 2;
@@ -221,8 +276,18 @@ pub(super) fn sides(rho: f64, error: f64, bend: f64) -> u32 {
     n
 }
 
-/// How many pieces the stretch from `a` to `b` is cut into so its chords
-/// stand within `error` pixels of the curve, the most of three bounds:
+/// The fewest sides, three times a power of two, whose polygon stands within
+/// `error` pixels of a circle `rho` pixels in radius:
+/// `ceil(π / acos(1 − error / ρ))`, rounded up (host decisions 2 and 14).
+/// A lobed outline, which bends `bend` times more, also needs
+/// `2π / √(8·error / (ρ·bend))`.
+#[cfg(test)]
+pub(super) fn sides(rho: f64, error: f64, bend: f64) -> u32 {
+    sides_for(exact_sides(rho, error, bend))
+}
+
+/// Exact stretch pieces required so chords stand within `error` pixels of the
+/// curve, the most of three bounds:
 /// - a stretch of length `L` turning through `θ` sags `Lθ/8` off its chord,
 ///   `Lθ/(8m²)` cut in `m`;
 /// - a cubic sags at most `max|B''|/(8m²)`, `B''` six times its control
@@ -230,10 +295,14 @@ pub(super) fn sides(rho: f64, error: f64, bend: f64) -> u32 {
 ///   tangents are parallel but the curve is not straight;
 /// - twisting lobes, `phase` lobe radians a metre of radius apart at its
 ///   ends, stand `R·|d|·(nΔφ)²/8` off their interpolated outline.
-fn pieces(a: &CurvePoint, b: &CurvePoint, viewer: &Viewer, error: f64, phase: f64) -> usize {
+fn exact_pieces(a: &CurvePoint, b: &CurvePoint, viewer: &Viewer, error: f64, phase: f64) -> f64 {
     let pixels = viewer.pixels_at(a.centre).max(viewer.pixels_at(b.centre));
-    let m = (sag(a, b, phase) * pixels / (8.0 * error)).sqrt().ceil();
-    (m as usize).clamp(1, MOST_PIECES)
+    (sag(a, b, phase) * pixels / (8.0 * error)).sqrt().ceil()
+}
+
+#[cfg(test)]
+fn pieces(a: &CurvePoint, b: &CurvePoint, viewer: &Viewer, error: f64, phase: f64) -> usize {
+    (exact_pieces(a, b, viewer, error, phase) as usize).clamp(1, MOST_PIECES)
 }
 
 /// What `pieces` cuts against, in metres: the stretch's sag uncut, times 8.

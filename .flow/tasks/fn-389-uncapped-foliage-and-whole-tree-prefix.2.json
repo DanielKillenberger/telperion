@@ -1,0 +1,16 @@
+{
+  "assignee": null,
+  "claim_note": "",
+  "claimed_at": null,
+  "created_at": "2026-12-07T16:38:31.177358Z",
+  "depends_on": [
+    "fn-389-uncapped-foliage-and-whole-tree-prefix.1"
+  ],
+  "id": "fn-389-uncapped-foliage-and-whole-tree-prefix.2",
+  "priority": null,
+  "spec": "fn-389-uncapped-foliage-and-whole-tree-prefix",
+  "spec_path": ".flow/tasks/fn-389-uncapped-foliage-and-whole-tree-prefix.2.md",
+  "status": "done",
+  "title": "Renderer area-preserving foliage prefix LOD and shadow prefix",
+  "updated_at": "2026-12-07T16:38:31.177358Z"
+}

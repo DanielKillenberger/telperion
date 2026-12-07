@@ -6,7 +6,7 @@ mod oriented;
 use super::field_plan::{grid, holding};
 use telperion_core::{
     field::{self, Frame},
-    foliage::transform_point,
+    foliage::{plan, transform_point},
     pipeline::{self, FieldRequest, Request},
     presets::{Family, Preset},
 };
@@ -123,8 +123,10 @@ fn the_planned_palm_agrees_with_its_leaflets() {
 
 /// fn-301 R2: the plan's leaflet boxes take the frame a leaflet rests in.
 /// On the young palm, whose fronds lie on the ground, every placed
-/// leaflet's every vertex lies in its own planned box, the boxes in the
-/// order placement hangs the leaflets.
+/// leaflet's every vertex lies in its own planned box: the leaflets and the
+/// boxes match one to one. The leaves are stored in their prefix order
+/// (fn-389), the boxes in the order placement hangs them, so the match is
+/// found rather than read by index.
 #[test]
 fn a_rested_leaflet_lies_in_its_planned_box() {
     let mut family = palm(1);
@@ -142,25 +144,67 @@ fn a_rested_leaflet_lies_in_its_planned_box() {
     let (plan, element) = (o.plan.as_ref().unwrap(), o.element.as_ref().unwrap());
     let leaves = &o.leaves.as_ref().unwrap().instances;
     assert_eq!(plan.descriptors.len(), leaves.len(), "one box a leaflet");
-    let (mut low, mut outside) = (f64::INFINITY, 0);
-    for (m, d) in leaves.matrices().zip(&plan.descriptors) {
+    let mut low = f64::INFINITY;
+    let holds = |d: &plan::Descriptor, m: &[f32; 16]| {
         let [a, b] = d.endpoints;
         let (centre, run) = ((a + b) * 0.5, (b - a) * 0.5);
         let along = run.normalized();
         let across = along.cross(d.side).normalized();
-        for v in &element.positions {
-            let p = transform_point(&m, *v);
-            low = low.min(p.y);
-            let r = p - centre;
-            let inside = r.dot(along).abs() <= run.length() + 1e-6
-                && r.dot(d.side.normalized()).abs() <= d.side.length() + 1e-6
-                && r.dot(across).abs() <= d.radii[0] + 1e-6;
-            outside += usize::from(!inside);
-        }
-    }
+        let base = telperion_core::math::Vec3::new(m[12].into(), m[13].into(), m[14].into());
+        let reach = run.length() + d.side.length() + d.radii[0];
+        base.distance(centre) <= reach + 1e-6
+            && element.positions.iter().all(|v| {
+                let r = transform_point(m, *v) - centre;
+                r.dot(along).abs() <= run.length() + 1e-6
+                    && r.dot(d.side.normalized()).abs() <= d.side.length() + 1e-6
+                    && r.dot(across).abs() <= d.radii[0] + 1e-6
+            })
+    };
+    // The boxes that hold every vertex of each leaflet.
+    let candidates: Vec<Vec<usize>> = leaves
+        .matrices()
+        .map(|m| {
+            for v in &element.positions {
+                low = low.min(transform_point(&m, *v).y);
+            }
+            (0..plan.descriptors.len())
+                .filter(|&i| holds(&plan.descriptors[i], &m))
+                .collect()
+        })
+        .collect();
     assert!(
         low < 0.01,
         "the palm at 12 rests leaflets on the ground ({low})"
     );
-    assert_eq!(outside, 0, "{outside} vertices outside their boxes");
+    let unheld = candidates.iter().filter(|c| c.is_empty()).count();
+    assert_eq!(unheld, 0, "{unheld} leaflets outside every box");
+    let matched = matching(&candidates, plan.descriptors.len());
+    assert_eq!(matched, leaves.len(), "leaflets matched to their own boxes");
+}
+
+/// The most leaflets matched each to a box of its own (Kuhn's augmenting
+/// paths, iterative).
+fn matching(candidates: &[Vec<usize>], boxes: usize) -> usize {
+    let mut owner = vec![usize::MAX; boxes];
+    let mut matched = 0;
+    for leaf in 0..candidates.len() {
+        let mut seen = vec![false; boxes];
+        if augment(leaf, candidates, &mut owner, &mut seen) {
+            matched += 1;
+        }
+    }
+    matched
+}
+
+fn augment(leaf: usize, c: &[Vec<usize>], owner: &mut [usize], seen: &mut [bool]) -> bool {
+    for &b in &c[leaf] {
+        if !seen[b] {
+            seen[b] = true;
+            if owner[b] == usize::MAX || augment(owner[b], c, owner, seen) {
+                owner[b] = leaf;
+                return true;
+            }
+        }
+    }
+    false
 }

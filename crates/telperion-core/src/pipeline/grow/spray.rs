@@ -1,13 +1,18 @@
 //! Generalized real-scale composite foliage spray builder (`fn-384`).
 //! Tiles needle-scale elements (`ratio > 7.5`) into a 3D conifer frond, and groups
 //! broadleaf blades (`k = round(ratio)` in `1..=5`) at `traits.phyllotaxis_rad`
-//! flattened by `twig_plagiotropy` so foliage renders at near-1x scale inside the
-//! `<= 32,000` instance budget. Zero species branches.
+//! flattened by `twig_plagiotropy` so foliage renders at near-1x botanical scale,
+//! one instance per composite shootlet. Zero species branches.
 
 use super::rng::{key_mix, unit_f64};
 use super::traits::Traits;
 use crate::math::{Transcendental, Vec3};
 use crate::pipeline::foliage::{Element, Level};
+
+/// The optical area one composite twiglet or shootlet groups, in square metres
+/// at a scale of one (75 cm²). A grouping scale for the spray builder and the
+/// leaf plan, not a ceiling on how many a tree carries.
+pub(crate) const SHOOTLET_TARGET_AREA: f64 = 0.0075;
 
 /// Compute one-sided optical area of a foliage element mesh.
 pub fn element_optical_area(element: &Element) -> f64 {

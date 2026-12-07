@@ -12,6 +12,7 @@
 //! smooth, and a camera cut or a fresh tree needs nothing forgotten.
 mod bind;
 pub(crate) mod frame;
+pub(crate) mod prefix;
 
 use std::ops::Range;
 
@@ -130,6 +131,8 @@ pub struct Select {
     stalk: [f32; 3],
     /// How many of the element's levels, coarsest first, are the rachis's.
     rachis_levels: u32,
+    /// Whole-crown prefix state and realized share from the last dispatch.
+    prefix: prefix::Prefix,
 }
 
 impl Select {
@@ -182,7 +185,15 @@ impl Select {
             stalk: [0.0; 3],
             rachis_levels: 0,
             reference: telperion_core::foliage::Reference::default(),
+            prefix: prefix::Prefix::default(),
         }
+    }
+
+    /// Overrides the leaf prefix share (`Some(s)` clamped to
+    /// `[prefix::MIN_PREFIX_SHARE, 1.0]`), or returns to automatic lossless
+    /// distance prefix when `None`, non-finite, or `<= 0.0`.
+    pub(crate) fn set_prefix(&mut self, share: Option<f32>) {
+        self.prefix.set(share);
     }
 
     /// The organ's rachis and pedicel lengths, which size its
@@ -209,6 +220,7 @@ impl Select {
         }
         (self.compute, self.draw) = (None, None);
         (self.reset, self.levels, self.instances) = (Vec::new(), Vec::new(), 0);
+        self.prefix.release();
     }
 
     /// The layout the foliage pipeline reads its placements and its level's
@@ -231,6 +243,7 @@ impl Select {
         level: Level,
     ) {
         self.limbs = None;
+        self.prefix.submit(&foliage.instances);
         if !foliage.instances.is_empty() && !element.levels.is_empty() {
             buffer::write(
                 gpu,
@@ -267,6 +280,7 @@ impl Select {
     ) {
         self.forced = level;
         self.instances = instances;
+        self.prefix.reset_counts(instances);
         self.reference = reference;
         self.levels = element.levels.iter().map(|l| l.indices.clone()).collect();
         self.sphere = frame::sphere(element);
@@ -396,13 +410,32 @@ impl Select {
         ));
     }
 
+    /// Computes `(active_instances, realized_prefix_share)` for this frame.
+    /// Inflorescences (`stalk[0] > 0.0`) are never sliced mid-unit.
+    pub(crate) fn resolve_prefix(&self, camera: &Camera, viewport: (u32, u32)) -> (u32, f32) {
+        self.prefix.resolve(
+            self.instances,
+            self.stalk[0],
+            self.sphere[3],
+            camera,
+            viewport,
+        )
+    }
+
+    /// Active placement count and realized share for shadow casting. Explicit
+    /// prefix slices casters to `0..active`; automatic camera-distance prefix
+    /// leaves the sun map camera-independent so camera motion stays cached.
+    pub(crate) fn shadow_prefix(&self) -> (u32, f32) {
+        self.prefix.shadow(self.instances, self.stalk[0])
+    }
+
     /// Starts the counters and the indirect blocks at nothing and runs the
     /// pass. `crown` is false for a view with no crown to select from, and a
     /// crown of no leaves has nothing to run; a timed frame opens the pass
     /// anyway, empty, so its timestamp pair is written and no resolve is left
     /// waiting on the device for a query that no pass wrote.
     pub fn dispatch(
-        &self,
+        &mut self,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         camera: &Camera,
@@ -410,31 +443,35 @@ impl Select {
         crown: bool,
         timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
     ) {
-        let ready = match (crown, &self.compute, &self.counts, &self.arguments) {
-            (true, Some(compute), Some(counts), Some(args)) => Some((compute, counts, args)),
-            _ => None,
-        };
-        if ready.is_none() && timestamps.is_none() {
+        let ready =
+            crown && self.compute.is_some() && self.counts.is_some() && self.arguments.is_some();
+        if !ready && timestamps.is_none() {
             return;
         }
-        if let Some((_, counts, arguments)) = ready {
-            gpu.queue.write_buffer(
-                &self.uniforms,
-                0,
-                bytemuck::bytes_of(&self.frame(camera, viewport)),
-            );
+        let active = if ready {
+            let (active, realized) = self.resolve_prefix(camera, viewport);
+            self.prefix.active_instances = active;
+            self.prefix.realized_share = realized;
+            let uniforms = self.frame(camera, viewport, active, realized);
+            gpu.queue
+                .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
+            let counts = self.counts.as_ref().unwrap();
+            let arguments = self.arguments.as_ref().unwrap();
             encoder.clear_buffer(counts.buffer(), 0, Some(counts.region().used()));
             gpu.queue
                 .write_buffer(arguments.buffer(), 0, bytemuck::cast_slice(&self.reset));
-        }
+            Some(active)
+        } else {
+            None
+        };
         let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("select"),
             timestamp_writes: timestamps,
         });
-        if let Some((compute, _, _)) = ready {
+        if let (Some(active), Some(compute)) = (active, &self.compute) {
             pass.set_bind_group(0, compute, &[]);
             let maximum = gpu.device.limits().max_compute_workgroups_per_dimension;
-            let leaves = grid(self.instances.div_ceil(WORKGROUP), maximum);
+            let leaves = grid(active.div_ceil(WORKGROUP), maximum);
             let levels = (self.levels.len() as u32 + 1, 1);
             for (pipeline, (x, y)) in self.pipelines.iter().zip([leaves, levels, leaves]) {
                 pass.set_pipeline(pipeline);
@@ -445,7 +482,13 @@ impl Select {
 
     /// What this frame decides against: the frustum a leaf must fall inside,
     /// the eye it is measured from, and the pixels a metre spans at it.
-    fn frame(&self, camera: &Camera, viewport: (u32, u32)) -> frame::Uniforms {
+    fn frame(
+        &self,
+        camera: &Camera,
+        viewport: (u32, u32),
+        active: u32,
+        realized: f32,
+    ) -> frame::Uniforms {
         let (width, height) = (f64::from(viewport.0.max(1)), f64::from(viewport.1.max(1)));
         let forward = (camera.target - camera.position).normalized();
         frame::Uniforms {
@@ -457,8 +500,8 @@ impl Select {
             forward: frame::point(forward, camera.near),
             sphere: self.sphere,
             box_min: frame::point(self.reference.min, 0.0),
-            box_extent: frame::point(self.reference.extent, 0.0),
-            instances: self.instances,
+            box_extent: frame::point(self.reference.extent, f64::from(realized)),
+            instances: active,
             levels: self.levels.len() as u32,
             slot: self.slot / size_of::<u32>() as u32,
             forced: match self.forced {
@@ -506,6 +549,16 @@ impl Select {
     /// submitted and not what any one frame drew of it.
     pub fn instances(&self) -> u32 {
         self.instances
+    }
+
+    /// Placements evaluated by the last selection dispatch (`<= instances`).
+    pub fn active_instances(&self) -> u32 {
+        self.prefix.active_instances
+    }
+
+    /// Realized prefix share from the last selection dispatch (`(0, 1]`).
+    pub fn prefix_share(&self) -> f32 {
+        self.prefix.realized_share
     }
 
     /// The live placement range, for a caller that wants to see what went up.
@@ -558,7 +611,11 @@ impl Select {
     /// so it is a check and a record, never a per-frame call.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn counted(&self, gpu: &Gpu) -> Option<Vec<u32>> {
-        Some(words(&buffer::read(gpu, self.counts.as_ref()?)?))
+        let mut counts = words(&buffer::read(gpu, self.counts.as_ref()?)?);
+        if let Some(unseen) = counts.last_mut() {
+            *unseen += self.instances.saturating_sub(self.prefix.active_instances);
+        }
+        Some(counts)
     }
 }
 

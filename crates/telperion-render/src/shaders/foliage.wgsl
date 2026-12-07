@@ -72,7 +72,8 @@ fn vertex(
         reach = u.stalk.x + u.stalk.w + u.leaf_box_min.w;
     }
     let depth = max((u.view_projection * vec4<f32>(centre, 1.0)).w, 1e-4);
-    let kept = sqrt(max(leaf_kept(2.0 * reach * u.eye.w / depth), 1e-4));
+    let prefix_keep = select(clamp(u.leaf_box_extent.w, 1e-4, 1.0), 1.0, organ);
+    let kept = sqrt(max(min(prefix_keep, leaf_kept(2.0 * reach * u.eye.w / depth)), 1e-4));
     var world = placement * vec4<f32>(position / select(kept, 1.0, organ), 1.0);
     var facing = (placement * vec4<f32>(normal, 0.0)).xyz;
     // A flower's stalks (fn-253) run between ends no transform of the

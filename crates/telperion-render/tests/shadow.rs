@@ -174,7 +174,7 @@ fn full_casters_cover_at_least_the_default_on_separated_surfaces() {
         caster_stride: 64.0,
         ..Default::default()
     });
-    assert_eq!(renderer.caster_instances(), 0);
+    assert_eq!(renderer.caster_instances(), 1);
     render(&mut renderer, &camera, 32, 32).unwrap();
     renderer.set_scene(SceneRow {
         caster_stride: 1.0,
@@ -182,9 +182,9 @@ fn full_casters_cover_at_least_the_default_on_separated_surfaces() {
     });
     assert_eq!(renderer.caster_instances(), 4);
 
-    // No wood, no leaves the stride keeps and no person: empty draws must
-    // leave a clear map.
+    // No wood, no leaves and no person: empty draws must leave a clear map.
     tree.curve = Default::default();
+    tree.foliage.instances.leaves.clear();
     renderer.set_figure(false);
     renderer.set_scene(SceneRow {
         caster_stride: 64.0,

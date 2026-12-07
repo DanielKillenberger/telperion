@@ -96,19 +96,25 @@ fn off_wood(curve: &Curve, p: Vec3) -> f64 {
 }
 
 /// Every leaf's transform before quantisation and whether it is withered,
-/// in order, folded by its bits.
+/// folded by its bits in sorted order: the prefix order (fn-389) is taken
+/// over the packing box, which the axes widen, so it is the leaves and not
+/// their order that the axes must leave alone.
 fn digest(mesh: &TreeMesh) -> u64 {
     let leaves = &mesh.foliage.instances;
+    let mut each: Vec<_> = leaves
+        .unquantised
+        .iter()
+        .zip(&leaves.leaves)
+        .map(|(m, &leaf)| (m.map(f32::to_bits), foliage::withered(leaf)))
+        .collect();
+    each.sort_unstable();
     let mut h = DefaultHasher::new();
-    for (m, &leaf) in leaves.unquantised.iter().zip(&leaves.leaves) {
-        m.map(f32::to_bits).hash(&mut h);
-        foliage::withered(leaf).hash(&mut h);
-    }
+    each.hash(&mut h);
     h.finish()
 }
 
 /// R1: the axes move no leaf. The palm at 40 keeps its leaves' count,
-/// order, draws and withering, each transform to the bit before the box
+/// draws and withering, each transform to the bit before the box
 /// quantises it, compared against the same palm with `rachis_width = 0.0`.
 #[test]
 fn the_axes_move_no_leaf() {
