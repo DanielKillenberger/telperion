@@ -16,6 +16,8 @@ mod sinks;
 mod solver;
 #[cfg(feature = "geometry")]
 pub(crate) mod spray;
+#[cfg(feature = "geometry")]
+mod spray_lod;
 mod trait_curves;
 mod traits;
 mod traits_form;

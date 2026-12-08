@@ -25,10 +25,19 @@ pub struct TierPolicy {
     pub hero_px: f64,
     /// Minimum 1080p-normalized projected vertical height (px) for Mid static wood + Mid foliage prefix.
     pub mid_px: f64,
-    /// Foliage prefix share for Mid tier (default 0.25).
+    /// 1080p-normalized projected vertical height (px) at or below which Far trees
+    /// clamp to `horizon_prefix`; between `horizon_px` and `mid_px`, foliage prefix
+    /// smoothly interpolates from `horizon_prefix` up to `far_prefix`.
+    pub horizon_px: f64,
+    /// Foliage prefix share for Mid tier (default 0.15, matching resident `FoliageArena` prefix).
     pub mid_prefix: f32,
-    /// Foliage prefix share for Far tier (default 0.06).
+    /// Foliage prefix share at the Mid/Far boundary (`mid_px`, default 0.05).
     pub far_prefix: f32,
+    /// Minimum foliage prefix share floor for tiny horizon-distant trees (default 0.008).
+    pub horizon_prefix: f32,
+    /// Maximum concurrently resident Hero trees in the LRU `HeroPool` (default 4);
+    /// excess Hero candidates smoothly render as batched Mid.
+    pub max_heroes: usize,
     /// Optional fixed tier override for visible (in-frustum) trees, used for
     /// deterministic measurements and tests. Trees outside the camera frustum
     /// still classify as `ForestTier::Culled`.
@@ -38,16 +47,72 @@ pub struct TierPolicy {
 impl Default for TierPolicy {
     fn default() -> Self {
         Self {
-            hero_px: 460.0,
-            mid_px: 150.0,
-            mid_prefix: 0.25,
-            far_prefix: 0.06,
+            hero_px: 580.0,
+            mid_px: 180.0,
+            horizon_px: 40.0,
+            mid_prefix: 0.15,
+            far_prefix: 0.04,
+            horizon_prefix: 0.006,
+            max_heroes: 4,
             forced: None,
         }
     }
 }
 
 impl TierPolicy {
+    /// Classifies a tree with `world_bounds` against precomputed frustum
+    /// `planes` and vertical `ppm` (pixels per metre at 1 m depth), returning
+    /// `(tier, prefix_share, dist_sq)`.
+    pub fn classify_planes(
+        &self,
+        world_bounds: Bounds,
+        camera: &Camera,
+        viewport: (u32, u32),
+        planes: &[[f32; 4]; 6],
+        ppm: f64,
+    ) -> (ForestTier, Option<f32>, f64) {
+        let centre = (world_bounds.min + world_bounds.max) * 0.5;
+        let radius = ((world_bounds.max - world_bounds.min) * 0.5).length();
+        let dist_sq = (centre - camera.position).length_squared();
+        for p in planes {
+            let signed = f64::from(p[0]) * centre.x
+                + f64::from(p[1]) * centre.y
+                + f64::from(p[2]) * centre.z
+                + f64::from(p[3]);
+            if signed < -radius {
+                return (ForestTier::Culled, None, dist_sq);
+            }
+        }
+        if let Some(tier) = self.forced {
+            return (tier, self.prefix_for(tier), dist_sq);
+        }
+        let forward = (camera.target - camera.position).normalized();
+        let depth = (centre - camera.position)
+            .dot(forward)
+            .max(camera.near.max(1e-6));
+        let height = (world_bounds.max.y - world_bounds.min.y).max(0.0);
+        let projected_px = height * ppm / depth;
+        let norm_px = projected_px * (REF_VIEWPORT_HEIGHT / f64::from(viewport.1.max(1)));
+        let lo = self.horizon_prefix.clamp(1e-4, 1.0);
+        let hi = self.mid_prefix.clamp(lo, 1.0);
+        let far = self.far_prefix.clamp(lo, hi);
+        if norm_px >= self.hero_px {
+            (ForestTier::Hero, None, dist_sq)
+        } else if norm_px >= self.mid_px {
+            let t = ((norm_px - self.mid_px) / (self.hero_px - self.mid_px).max(1.0))
+                .clamp(0.0, 1.0) as f32;
+            let prefix = (far + (hi - far) * t.powf(1.5)).clamp(lo, hi);
+            (ForestTier::Mid, Some(prefix), dist_sq)
+        } else if norm_px <= self.horizon_px {
+            (ForestTier::Far, Some(lo), dist_sq)
+        } else {
+            let t = ((norm_px - self.horizon_px) / (self.mid_px - self.horizon_px).max(1.0))
+                .clamp(0.0, 1.0) as f32;
+            let prefix = (lo + (far - lo) * t.powf(1.6)).clamp(lo, far);
+            (ForestTier::Far, Some(prefix), dist_sq)
+        }
+    }
+
     /// Classifies a tree with `world_bounds` against `camera` and `viewport`.
     ///
     /// First tests the tree's world bounding sphere against all six camera
@@ -61,40 +126,14 @@ impl TierPolicy {
         camera: &Camera,
         viewport: (u32, u32),
     ) -> ForestTier {
-        let centre = (world_bounds.min + world_bounds.max) * 0.5;
-        let radius = ((world_bounds.max - world_bounds.min) * 0.5).length();
         let aspect = crate::pass::aspect_of(viewport);
         let planes = crate::select::frame::planes(&camera.view_projection(aspect));
-        for p in &planes {
-            let signed = f64::from(p[0]) * centre.x
-                + f64::from(p[1]) * centre.y
-                + f64::from(p[2]) * centre.z
-                + f64::from(p[3]);
-            if signed < -radius {
-                return ForestTier::Culled;
-            }
-        }
-        if let Some(tier) = self.forced {
-            return tier;
-        }
-        let forward = (camera.target - camera.position).normalized();
-        let depth = (centre - camera.position)
-            .dot(forward)
-            .max(camera.near.max(1e-6));
-        let height = (world_bounds.max.y - world_bounds.min.y).max(0.0);
         let ppm = crate::select::frame::pixels_per_metre(
             f64::from(viewport.1.max(1)),
             camera.field_of_view,
         );
-        let projected_px = height * ppm / depth;
-        let norm_px = projected_px * (REF_VIEWPORT_HEIGHT / f64::from(viewport.1.max(1)));
-        if norm_px >= self.hero_px {
-            ForestTier::Hero
-        } else if norm_px >= self.mid_px {
-            ForestTier::Mid
-        } else {
-            ForestTier::Far
-        }
+        self.classify_planes(world_bounds, camera, viewport, &planes, ppm)
+            .0
     }
 
     /// Foliage prefix share for `tier`: `None` for automatic lossless distance
@@ -175,14 +214,14 @@ mod tests {
         let bounds = tree_bounds();
         let target = Vec3::new(0.0, 8.0, 0.0);
 
-        // Sweep across Hero, Mid, and Far distances, including near the 460 px and 150 px boundaries.
+        // Sweep across Hero, Mid, and Far distances, including near the 580 px and 180 px boundaries.
         let cases = [
             (25.0, ForestTier::Hero),
-            (48.0, ForestTier::Hero),
-            (56.0, ForestTier::Mid),
-            (110.0, ForestTier::Mid),
-            (150.0, ForestTier::Mid),
-            (170.0, ForestTier::Far),
+            (38.0, ForestTier::Hero),
+            (46.0, ForestTier::Mid),
+            (100.0, ForestTier::Mid),
+            (125.0, ForestTier::Mid),
+            (150.0, ForestTier::Far),
             (320.0, ForestTier::Far),
         ];
         for (z, expected) in cases {
@@ -227,9 +266,12 @@ mod tests {
     fn prefix_for_returns_expected_clamped_shares() {
         let policy = TierPolicy::default();
         assert_eq!(policy.prefix_for(ForestTier::Hero), None);
-        assert_eq!(policy.prefix_for(ForestTier::Mid), Some(0.25));
-        assert_eq!(policy.prefix_for(ForestTier::Far), Some(0.06));
+        assert_eq!(policy.prefix_for(ForestTier::Mid), Some(0.15));
+        assert_eq!(policy.prefix_for(ForestTier::Far), Some(0.04));
         assert_eq!(policy.prefix_for(ForestTier::Culled), None);
+        assert_eq!(policy.horizon_px, 40.0);
+        assert_eq!(policy.horizon_prefix, 0.006);
+        assert_eq!(policy.max_heroes, 4);
 
         let extreme = TierPolicy {
             mid_prefix: 5.0,
@@ -238,5 +280,88 @@ mod tests {
         };
         assert_eq!(extreme.prefix_for(ForestTier::Mid), Some(1.0));
         assert_eq!(extreme.prefix_for(ForestTier::Far), Some(1e-4));
+    }
+
+    #[test]
+    fn classify_planes_scales_prefix_smoothly_and_monotonically_with_distance() {
+        let policy = TierPolicy::default();
+        let bounds = tree_bounds();
+        let viewport = (1920, 1080);
+        let target = Vec3::new(0.0, 8.0, 0.0);
+        let classify = |z: f64| {
+            let cam = camera_at(Vec3::new(0.0, 8.0, z), target);
+            let aspect = crate::pass::aspect_of(viewport);
+            let planes = crate::select::frame::planes(&cam.view_projection(aspect));
+            let ppm =
+                crate::select::frame::pixels_per_metre(f64::from(viewport.1), cam.field_of_view);
+            policy.classify_planes(bounds, &cam, viewport, &planes, ppm)
+        };
+
+        let (mid_near_tier, mid_near_p, _) = classify(55.0);
+        let (mid_far_tier, mid_far_p, _) = classify(120.0);
+        let (far_near_tier, far_near_p, far_d2) = classify(200.0);
+        let (far_mid_tier, far_mid_p, _) = classify(350.0);
+        let (hz_tier, hz_p, hz_d2) = classify(750.0);
+
+        assert_eq!(mid_near_tier, ForestTier::Mid);
+        assert_eq!(mid_far_tier, ForestTier::Mid);
+        assert_eq!(far_near_tier, ForestTier::Far);
+        assert_eq!(far_mid_tier, ForestTier::Far);
+        assert_eq!(hz_tier, ForestTier::Far);
+        assert!((far_d2 - 200.0 * 200.0).abs() < 1e-3);
+        assert!(hz_d2 > far_d2);
+
+        let p0 = mid_near_p.unwrap();
+        let p1 = mid_far_p.unwrap();
+        let p2 = far_near_p.unwrap();
+        let p3 = far_mid_p.unwrap();
+        let p4 = hz_p.unwrap();
+        assert!(p0 <= policy.mid_prefix && p0 > p1);
+        assert!(p1 >= policy.far_prefix && p1 > p2);
+        assert!(p2 < policy.far_prefix && p2 > p3);
+        assert!(p3 >= policy.horizon_prefix && p3 >= p4);
+        assert_eq!(p4, policy.horizon_prefix);
+    }
+
+    #[test]
+    fn horizon_px_controls_far_to_horizon_prefix_ramp() {
+        let bounds = tree_bounds();
+        let viewport = (1920, 1080);
+        let target = Vec3::new(0.0, 8.0, 0.0);
+        // At z = 350 m, a 16 m tree projects to ~60 norm px (inside Far tier < 180 px).
+        let cam = camera_at(Vec3::new(0.0, 8.0, 350.0), target);
+        let aspect = crate::pass::aspect_of(viewport);
+        let planes = crate::select::frame::planes(&cam.view_projection(aspect));
+        let ppm = crate::select::frame::pixels_per_metre(f64::from(viewport.1), cam.field_of_view);
+
+        let low_horizon = TierPolicy {
+            horizon_px: 16.0,
+            ..TierPolicy::default()
+        };
+        let default_horizon = TierPolicy::default();
+        let high_horizon = TierPolicy {
+            horizon_px: 80.0,
+            ..TierPolicy::default()
+        };
+
+        let (t_low, p_low, _) = low_horizon.classify_planes(bounds, &cam, viewport, &planes, ppm);
+        let (t_def, p_def, _) =
+            default_horizon.classify_planes(bounds, &cam, viewport, &planes, ppm);
+        let (t_high, p_high, _) =
+            high_horizon.classify_planes(bounds, &cam, viewport, &planes, ppm);
+
+        assert_eq!(t_low, ForestTier::Far);
+        assert_eq!(t_def, ForestTier::Far);
+        assert_eq!(t_high, ForestTier::Far);
+
+        let (p_low, p_def, p_high) = (p_low.unwrap(), p_def.unwrap(), p_high.unwrap());
+        assert_eq!(
+            p_high, high_horizon.horizon_prefix,
+            "norm_px <= horizon_px must clamp directly to horizon_prefix"
+        );
+        assert!(
+            p_low > p_def && p_def > p_high,
+            "lowering horizon_px must raise the interpolated Far prefix: low={p_low} def={p_def} high={p_high}"
+        );
     }
 }

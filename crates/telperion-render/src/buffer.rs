@@ -142,11 +142,30 @@ impl Region {
         wanted.max(bytes).div_ceil(ALIGNMENT) * ALIGNMENT
     }
 
+    /// What to allocate so `bytes` fit with room to grow, clamped to `limit`
+    /// (aligned down to `ALIGNMENT`). Returns `None` when `bytes` itself
+    /// exceeds `limit`.
+    pub fn capacity_for_clamped(bytes: u64, limit: u64) -> Option<u64> {
+        let aligned_limit = (limit / ALIGNMENT) * ALIGNMENT;
+        let needed = bytes.div_ceil(ALIGNMENT) * ALIGNMENT;
+        if needed > aligned_limit {
+            return None;
+        }
+        Some(Self::capacity_for(bytes).min(aligned_limit).max(needed))
+    }
+
     pub fn new(bytes: u64) -> Self {
         Self {
             capacity: Self::capacity_for(bytes),
             used: bytes,
         }
+    }
+
+    pub fn new_clamped(bytes: u64, limit: u64) -> Option<Self> {
+        Some(Self {
+            capacity: Self::capacity_for_clamped(bytes, limit)?,
+            used: bytes,
+        })
     }
 
     /// Takes `bytes` as the live range. Reports whether the existing allocation
@@ -158,6 +177,22 @@ impl Region {
         }
         self.used = bytes;
         reused
+    }
+
+    /// Takes `bytes` as the live range while keeping `capacity <= limit`.
+    /// Returns `None` when `bytes` itself exceeds `limit`.
+    pub fn fit_clamped(&mut self, bytes: u64, limit: u64) -> Option<bool> {
+        let aligned_limit = (limit / ALIGNMENT) * ALIGNMENT;
+        let needed = bytes.div_ceil(ALIGNMENT) * ALIGNMENT;
+        if needed > aligned_limit {
+            return None;
+        }
+        let reused = bytes <= self.capacity && self.capacity <= aligned_limit;
+        if !reused {
+            self.capacity = Self::capacity_for_clamped(bytes, limit)?;
+        }
+        self.used = bytes;
+        Some(reused)
     }
 
     pub fn capacity(&self) -> u64 {
@@ -199,6 +234,28 @@ impl Held {
         }
     }
 
+    fn new_clamped(
+        gpu: &Gpu,
+        label: &'static str,
+        usage: wgpu::BufferUsages,
+        bytes: &[u8],
+        limit: u64,
+    ) -> crate::device::Result<Self> {
+        let len = bytes.len() as u64;
+        let region =
+            Region::new_clamped(len, limit).ok_or(crate::device::RenderError::Oversize {
+                buffer: label,
+                bytes: len,
+                limit,
+            })?;
+        Ok(Self {
+            buffer: allocate(gpu, label, usage, region.capacity(), bytes),
+            region,
+            usage,
+            label,
+        })
+    }
+
     fn new_reserved(gpu: &Gpu, label: &'static str, usage: wgpu::BufferUsages, bytes: u64) -> Self {
         let region = Region::new(bytes);
         Self {
@@ -207,6 +264,27 @@ impl Held {
             usage,
             label,
         }
+    }
+
+    fn new_reserved_clamped(
+        gpu: &Gpu,
+        label: &'static str,
+        usage: wgpu::BufferUsages,
+        bytes: u64,
+        limit: u64,
+    ) -> crate::device::Result<Self> {
+        let region =
+            Region::new_clamped(bytes, limit).ok_or(crate::device::RenderError::Oversize {
+                buffer: label,
+                bytes,
+                limit,
+            })?;
+        Ok(Self {
+            buffer: allocate(gpu, label, usage, region.capacity(), &[]),
+            region,
+            usage,
+            label,
+        })
     }
 
     /// Writes the new contents, reusing the allocation whenever they fit.
@@ -218,6 +296,25 @@ impl Held {
         }
     }
 
+    /// Writes `bytes`, clamping any growth headroom to `limit` and refusing oversize payloads.
+    fn write_clamped(&mut self, gpu: &Gpu, bytes: &[u8], limit: u64) -> crate::device::Result<()> {
+        let len = bytes.len() as u64;
+        let reused =
+            self.region
+                .fit_clamped(len, limit)
+                .ok_or(crate::device::RenderError::Oversize {
+                    buffer: self.label,
+                    bytes: len,
+                    limit,
+                })?;
+        if reused {
+            gpu.queue.write_buffer(&self.buffer, 0, bytes);
+        } else {
+            self.buffer = allocate(gpu, self.label, self.usage, self.region.capacity(), bytes);
+        }
+        Ok(())
+    }
+
     /// Takes the same live range with nothing in it, for a buffer the GPU
     /// fills and the host only reads. What was there before is left there:
     /// a caller that reserves is a caller that writes before it reads.
@@ -225,6 +322,22 @@ impl Held {
         if !self.region.fit(bytes) {
             self.buffer = allocate(gpu, self.label, self.usage, self.region.capacity(), &[]);
         }
+    }
+
+    /// Reserves `bytes`, clamping any growth headroom to `limit` and refusing oversize payloads.
+    fn reserve_clamped(&mut self, gpu: &Gpu, bytes: u64, limit: u64) -> crate::device::Result<()> {
+        let reused =
+            self.region
+                .fit_clamped(bytes, limit)
+                .ok_or(crate::device::RenderError::Oversize {
+                    buffer: self.label,
+                    bytes,
+                    limit,
+                })?;
+        if !reused {
+            self.buffer = allocate(gpu, self.label, self.usage, self.region.capacity(), &[]);
+        }
+        Ok(())
     }
 
     /// The whole allocation, headroom and all: what a binding, a clear or an
@@ -277,6 +390,29 @@ pub fn write(
     }
 }
 
+/// Fills a slot, clamping headroom strictly to `limit` and returning
+/// `RenderError::Oversize` when `bytes.len()` exceeds `limit`.
+pub fn write_clamped(
+    gpu: &Gpu,
+    slot: &mut Option<Held>,
+    label: &'static str,
+    usage: wgpu::BufferUsages,
+    bytes: &[u8],
+    limit: u64,
+) -> crate::device::Result<()> {
+    if bytes.is_empty() {
+        *slot = None;
+        return Ok(());
+    }
+    match slot {
+        Some(held) => held.write_clamped(gpu, bytes, limit),
+        None => {
+            *slot = Some(Held::new_clamped(gpu, label, usage, bytes, limit)?);
+            Ok(())
+        }
+    }
+}
+
 /// Takes a slot of this size with nothing in it, for a buffer the GPU is the
 /// one that fills. Zero bytes is no buffer at all: a device refuses an empty
 /// allocation, and a caller with nothing to hold has nothing to bind either.
@@ -294,6 +430,29 @@ pub fn reserve(
     match slot {
         Some(held) => held.reserve(gpu, bytes),
         None => *slot = Some(Held::new_reserved(gpu, label, usage, bytes)),
+    }
+}
+
+/// Reserves `bytes` in `slot`, clamping growth headroom strictly to `limit`
+/// and returning `RenderError::Oversize` when `bytes` exceeds `limit`.
+pub fn reserve_clamped(
+    gpu: &Gpu,
+    slot: &mut Option<Held>,
+    label: &'static str,
+    usage: wgpu::BufferUsages,
+    bytes: u64,
+    limit: u64,
+) -> crate::device::Result<()> {
+    if bytes == 0 {
+        *slot = None;
+        return Ok(());
+    }
+    match slot {
+        Some(held) => held.reserve_clamped(gpu, bytes, limit),
+        None => {
+            *slot = Some(Held::new_reserved_clamped(gpu, label, usage, bytes, limit)?);
+            Ok(())
+        }
     }
 }
 

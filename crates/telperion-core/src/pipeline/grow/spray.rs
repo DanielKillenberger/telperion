@@ -5,6 +5,7 @@
 //! one instance per composite shootlet. Zero species branches.
 
 use super::rng::{key_mix, unit_f64};
+use super::spray_lod::{build_conifer_levels, ShootNeedle};
 use super::traits::Traits;
 use crate::math::{Transcendental, Vec3};
 use crate::pipeline::foliage::{Element, Level};
@@ -33,7 +34,7 @@ pub fn element_optical_area(element: &Element) -> f64 {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn append_transformed_aniso(
+pub(super) fn append_transformed_aniso(
     base: &Element,
     src_indices: &[u32],
     origin: Vec3,
@@ -86,34 +87,6 @@ fn append_transformed_aniso(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn append_transformed(
-    base: &Element,
-    src_indices: &[u32],
-    origin: Vec3,
-    dir: Vec3,
-    roll_up: Vec3,
-    sc: f64,
-    positions: &mut Vec<Vec3>,
-    indices: &mut Vec<u32>,
-    coords: &mut Vec<f32>,
-    has_coords: bool,
-) {
-    append_transformed_aniso(
-        base,
-        src_indices,
-        origin,
-        dir,
-        roll_up,
-        sc,
-        sc,
-        positions,
-        indices,
-        coords,
-        has_coords,
-    );
-}
-
 fn build_conifer_frond(base: &Element, density: f64) -> Element {
     // `base.levels[0]` is a 1-ring needle (8 tris) for hero/far LOD;
     // `base.levels[1]` keeps both t=0.2 and t=0.8 rings (16 tris) so close-up
@@ -157,6 +130,7 @@ fn build_conifer_frond(base: &Element, density: f64) -> Element {
     } else {
         0
     });
+    let mut mid_needles = Vec::with_capacity(n_needles.div_ceil(4));
     let golden = 2.399963229728653_f64;
 
     for i in 0..n_needles {
@@ -224,39 +198,26 @@ fn build_conifer_frond(base: &Element, density: f64) -> Element {
         for &idx in use_coarse {
             coarse.push(v_off + idx);
         }
-    }
-    let coarse_end = coarse.len() as u32;
-    let mut level_indices = coarse;
-    let fine_start = coarse_end;
-    level_indices.extend_from_slice(&indices);
-    let fine_end = level_indices.len() as u32;
-    // Use the base element's own measured coarse deviation so select.wgsl renders
-    // 8-tri coarse needles at hero range (~28M tris) and 16-tri parallel-sided
-    // needles automatically when the camera moves in for close inspection.
-    let coarse_dev = base.levels.first().map_or(0.00045, |l| {
-        if l.deviation > 0.0 {
-            l.deviation
-        } else {
-            0.00045
+        if i % 4 == 0 {
+            mid_needles.push(ShootNeedle {
+                origin: orig,
+                dir,
+                roll_up,
+                scale: sc,
+            });
         }
-    });
-    let levels = if coarse_indices.len() < fine_indices.len() {
-        vec![
-            Level {
-                indices: 0..coarse_end,
-                deviation: coarse_dev,
-            },
-            Level {
-                indices: fine_start..fine_end,
-                deviation: 0.0,
-            },
-        ]
-    } else {
-        vec![Level {
-            indices: fine_start..fine_end,
-            deviation: 0.0,
-        }]
-    };
+    }
+    let (level_indices, levels) = build_conifer_levels(
+        base,
+        coarse_indices,
+        fine_indices,
+        &mid_needles,
+        &coarse,
+        &indices,
+        &mut positions,
+        &mut coords,
+        has_coords,
+    );
     Element {
         section_roundness: base.section_roundness,
         positions,
@@ -315,12 +276,13 @@ pub fn build_composite_spray(base: Element, target_area: f64, traits: &Traits) -
         if sc > max_sc {
             max_sc = sc;
         }
-        append_transformed(
+        append_transformed_aniso(
             &base,
             &base.indices,
             Vec3::new(0.0, y_pos, 0.0),
             dir,
             Vec3::new(0.0, 0.0, 1.0),
+            sc,
             sc,
             &mut positions,
             &mut indices,
@@ -332,49 +294,36 @@ pub fn build_composite_spray(base: Element, target_area: f64, traits: &Traits) -
     // scaling each level's geometric deviation by `max_sc` so `select.wgsl`
     // steps down smoothly at < 0.5 px screen error and shadow casters use the
     // coarsest level instead of the full-resolution mesh.
-    let (level_indices, levels) = if !base.levels.is_empty() && !base.level_indices.is_empty() {
-        let mut lvl_idx = Vec::with_capacity(base.level_indices.len() * k);
-        let mut lvls = Vec::with_capacity(base.levels.len());
+    let mut level_indices = Vec::new();
+    let mut levels = Vec::new();
+    if !base.levels.is_empty() && !base.level_indices.is_empty() {
+        level_indices.reserve(base.level_indices.len() * k);
+        levels.reserve(base.levels.len());
         for lvl in &base.levels {
-            let s = lvl.indices.start as usize;
-            let e = lvl.indices.end as usize;
+            let (s, e) = (lvl.indices.start as usize, lvl.indices.end as usize);
             if e > base.level_indices.len() || s >= e {
                 continue;
             }
-            let src = &base.level_indices[s..e];
-            let out_start = lvl_idx.len() as u32;
+            let out_start = level_indices.len() as u32;
             for i in 0..k {
                 let v_off = (i * n_base_v) as u32;
-                for &idx in src {
-                    lvl_idx.push(v_off + idx);
+                for &idx in &base.level_indices[s..e] {
+                    level_indices.push(v_off + idx);
                 }
             }
-            let out_end = lvl_idx.len() as u32;
-            lvls.push(Level {
-                indices: out_start..out_end,
+            levels.push(Level {
+                indices: out_start..level_indices.len() as u32,
                 deviation: lvl.deviation * max_sc,
             });
         }
-        if lvls.is_empty() {
-            (
-                indices.clone(),
-                vec![Level {
-                    indices: 0..indices.len() as u32,
-                    deviation: 0.0,
-                }],
-            )
-        } else {
-            (lvl_idx, lvls)
-        }
-    } else {
-        (
-            indices.clone(),
-            vec![Level {
-                indices: 0..indices.len() as u32,
-                deviation: 0.0,
-            }],
-        )
-    };
+    }
+    if levels.is_empty() {
+        level_indices = indices.clone();
+        levels.push(Level {
+            indices: 0..indices.len() as u32,
+            deviation: 0.0,
+        });
+    }
     Element {
         section_roundness: base.section_roundness,
         positions,

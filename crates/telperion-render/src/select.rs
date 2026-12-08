@@ -609,6 +609,26 @@ impl Select {
         self.prefix.realized_share
     }
 
+    /// Total GPU buffer bytes held by this selection instance.
+    pub(crate) fn bytes(&self) -> u64 {
+        let held = [
+            &self.limbs,
+            &self.placements,
+            &self.masses,
+            &self.deviations,
+            &self.lists,
+            &self.starts,
+            &self.counts,
+            &self.arguments,
+            &self.scratch,
+        ]
+        .into_iter()
+        .flatten()
+        .map(|h| h.buffer().size())
+        .sum::<u64>();
+        self.uniforms.size() + self.dummy_limbs.size() + held
+    }
+
     /// The live placement range, for a caller that wants to see what went up.
     pub fn region(&self) -> Option<Region> {
         Some(self.placements.as_ref()?.region())

@@ -85,6 +85,25 @@ pub(crate) fn curve() -> String {
     )
 }
 
+pub(crate) fn forest_pack() -> String {
+    include_str!("shaders/forest_pack.wgsl").to_string()
+}
+
+pub(crate) fn forest_wood() -> String {
+    lit(include_str!("shaders/forest_wood.wgsl"))
+}
+
+pub(crate) fn forest_foliage() -> String {
+    lit(&format!(
+        "{LEAF}\n{}",
+        include_str!("shaders/forest_foliage.wgsl")
+    ))
+}
+
+pub(crate) fn forest_shadow() -> String {
+    format!("{LEAF}\n{}", include_str!("shaders/forest_shadow.wgsl"))
+}
+
 /// Every drawing pass's source by name.
 #[cfg(test)]
 pub(crate) fn all() -> Vec<(&'static str, String)> {
@@ -97,5 +116,9 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("shadow", shadow()),
         ("select", select()),
         ("curve", curve()),
+        ("forest pack", forest_pack()),
+        ("forest wood", forest_wood()),
+        ("forest foliage", forest_foliage()),
+        ("forest shadow", forest_shadow()),
     ]
 }

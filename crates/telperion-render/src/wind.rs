@@ -948,6 +948,10 @@ impl WindGpu {
         &self.group
     }
 
+    pub(crate) fn bytes(&self) -> u64 {
+        self.limbs.as_ref().map_or(0, |h| h.buffer().size())
+    }
+
     pub fn upload(&mut self, gpu: &Gpu, poses: &[LimbPose]) {
         let slice = if poses.is_empty() {
             std::slice::from_ref(&LimbPose::IDENTITY)

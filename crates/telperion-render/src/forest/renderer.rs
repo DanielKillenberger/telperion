@@ -1,27 +1,34 @@
-//! Shared-pass multi-tree forest renderer: one GPU, one sky/ground, one
-//! shared 2048×2048 shadow map, shared wood/foliage/selection pipelines
-//! compiled once, and distance-driven LOD across unique placed trees.
+//! Shared-pass batched multi-tree forest renderer: one GPU, one sky/ground, one
+//! shared 2048×2048 shadow map, shared paged wood & foliage arenas, flat GPU
+//! descriptor tables, 1-cantilever far wind, and an LRU Hero pool.
 use std::sync::{Arc, Mutex};
 
-use telperion_core::{math::Vec3, mesh::TreeMesh, surface::Bounds};
+use telperion_core::{math::Vec3, mesh::TreeMesh, surface::Bounds, Family};
 
 use crate::{
+    buffer::Owned,
     curve::CurveDraw,
     device::{Gpu, Result},
     foliage::FoliagePipelines,
     forest::{
-        tree::{shadow_foliage_stride, ForestTree, WoodCaster, WIDE_SHADOW_TEXEL_M},
-        ForestTier, TierPolicy, TreePlacement,
+        arena::{FoliageArena, WoodArena},
+        batch::ForestBatch,
+        gpu_table::{step_far_wind, ForestGpuTable},
+        hero_pool::{HeroPool, HeroSource},
+        pack_cache::BatchState,
+        shadow_pack::ShadowState,
+        tree::{reset_hero_wind, ForestTree},
+        TierPolicy, TreePlacement,
     },
     pass::{self, Surface, Target, MULTISAMPLE},
     scene::{Scene, SceneRow, DEPTH_FORMAT},
-    shadow::{Light, Shadow},
+    shadow::Shadow,
     wind::WindGpu,
     Camera, Timed,
 };
 
 #[cfg(not(target_arch = "wasm32"))]
-use crate::{device::RenderError, Frame, FrameStats, Still};
+use crate::{device::RenderError, forest::ForestTier, Frame, FrameStats, Still};
 
 /// Per-frame statistics reported by `ForestRenderer::draw` and `draw_timed`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -35,34 +42,43 @@ pub struct ForestStats {
     pub culled_trees: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct ShadowKey {
-    revision: u64,
-    wind_revision: u64,
-    light: Light,
-    caster_stride: u32,
-    policy: TierPolicy,
-    caster_hash: u64,
-    wind: Option<[u32; 4]>,
+/// Breakdown of live GPU buffer bytes held by `ForestRenderer`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ForestMemory {
+    pub wood_arena: u64,
+    pub foliage_arena: u64,
+    pub gpu_table: u64,
+    pub hero_pool: u64,
+    pub total: u64,
 }
 
-/// Renders a grove of unique placed trees in one shared depth buffer and one
-/// shared world shadow map, sharing all shaders and pipelines across every tree.
+/// Renders a grove or full forest of unique placed trees in one shared depth
+/// buffer and one shared world shadow map, sharing all shaders, pipelines, and
+/// paged GPU arenas across every tree.
 pub struct ForestRenderer {
     pub(super) gpu: Gpu,
     pub(super) scene: Scene,
     pub(super) shadow: Shadow,
     pub(super) curve_draw: CurveDraw,
-    foliage_pipelines: FoliagePipelines,
-    wind_layout: wgpu::BindGroupLayout,
+    pub(super) foliage_pipelines: FoliagePipelines,
+    pub(super) wind_layout: wgpu::BindGroupLayout,
+    pub(super) wood_arena: WoodArena,
+    pub(super) foliage_arena: FoliageArena,
+    pub(super) gpu_table: ForestGpuTable,
+    pub(super) batch: ForestBatch,
+    pub(super) hero_pool: HeroPool,
+    pub(super) batch_light_uniform: Owned,
+    pub(super) batch_light_group: wgpu::BindGroup,
+    pub(super) batch_state: BatchState,
+    pub(super) shadow_state: ShadowState,
+    pub(super) frame_index: u64,
     pub(super) trees: Vec<ForestTree>,
     bounds: Option<Bounds>,
     pub(super) policy: TierPolicy,
     pub(super) wind_time: f32,
-    wind_revision: u64,
-    revision: u64,
-    shadow_key: Option<ShadowKey>,
-    shadow_reused: bool,
+    pub(super) wind_revision: u64,
+    wind_active: bool,
+    pub(super) revision: u64,
     surface: Surface,
     pub(super) frame_failed: Arc<Mutex<Option<String>>>,
 }
@@ -99,6 +115,15 @@ impl ForestRenderer {
         );
         let foliage_pipelines =
             FoliagePipelines::new(&gpu, scene.layout(), &shadow, &wind_layout, surface);
+        let limits = gpu.device.limits();
+        let wood_arena = WoodArena::new(&limits);
+        let foliage_arena = FoliageArena::new(&limits);
+        let gpu_table = ForestGpuTable::new(&limits);
+        let batch = ForestBatch::new(&gpu, scene.layout(), shadow.layout(), surface);
+        let (batch_light_uniform, batch_light_group) =
+            batch.create_shadow_light_buffer(&gpu, "forest batch wood shadow light");
+        let policy = TierPolicy::default();
+        let hero_pool = HeroPool::with_capacity(policy.max_heroes);
         Self {
             gpu,
             scene,
@@ -106,14 +131,23 @@ impl ForestRenderer {
             curve_draw,
             foliage_pipelines,
             wind_layout,
+            wood_arena,
+            foliage_arena,
+            gpu_table,
+            batch,
+            hero_pool,
+            batch_light_uniform,
+            batch_light_group,
+            batch_state: BatchState::new(),
+            shadow_state: ShadowState::new(),
+            frame_index: 0,
             trees: Vec::new(),
             bounds: None,
-            policy: TierPolicy::default(),
+            policy,
             wind_time: 0.0,
             wind_revision: 0,
+            wind_active: false,
             revision: 0,
-            shadow_key: None,
-            shadow_reused: false,
             surface,
             frame_failed: Arc::default(),
         }
@@ -140,7 +174,28 @@ impl ForestRenderer {
     }
 
     pub fn shadow_cached(&self) -> bool {
-        self.shadow_reused
+        self.shadow_state.cached()
+    }
+
+    /// Reports live GPU buffer bytes held by the forest arenas, descriptor tables,
+    /// pack buffers, and resident Hero pool.
+    pub fn gpu_bytes(&self) -> ForestMemory {
+        let wood_arena = self.wood_arena.bytes()
+            + self.batch_state.wood_bytes()
+            + self.shadow_state.wood_bytes()
+            + self.batch_light_uniform.size();
+        let foliage_arena = self.foliage_arena.bytes()
+            + self.batch_state.foliage_bytes()
+            + self.shadow_state.foliage_bytes();
+        let gpu_table = self.gpu_table.bytes();
+        let hero_pool = self.hero_pool.bytes();
+        ForestMemory {
+            wood_arena,
+            foliage_arena,
+            gpu_table,
+            hero_pool,
+            total: wood_arena + foliage_arena + gpu_table + hero_pool,
+        }
     }
 
     /// Allocates an offscreen `Frame` matching this renderer's format and sample count.
@@ -149,45 +204,117 @@ impl ForestRenderer {
         Frame::for_forest(self, label, size)
     }
 
-    /// Adds one unique placed tree to the forest, precomputing static coarse wood
-    /// for Mid/Far tiers and uploading GPU buffers without compiling new pipelines.
+    /// Adds one unique placed tree to the forest, packing coarse wood and resident
+    /// foliage prefix into shared paged arenas while retaining the caller-supplied
+    /// `TreeMesh` (e.g. seasonal `GrowthSession` or customized meshes) so Hero
+    /// promotion draws the exact supplied geometry.
     pub fn add_tree(
         &mut self,
         mesh: &TreeMesh,
-        family: &telperion_core::Family,
+        family: &Family,
         placement: TreePlacement,
     ) -> Result<usize> {
-        let mut tree = ForestTree::new(
-            &self.gpu,
-            &self.scene,
-            &self.shadow,
-            &self.foliage_pipelines,
-            &self.wind_layout,
+        self.add_tree_inner(
             mesh,
             family,
             placement,
+            HeroSource::Mesh(Arc::new(mesh.clone())),
+        )
+    }
+
+    /// Adds a tree whose `mesh` was built directly from `mesh::drawn(&family)`,
+    /// storing only the lightweight `Family` recipe for lazy LRU Hero promotion
+    /// instead of retaining the full `TreeMesh` in CPU RAM.
+    pub fn add_tree_with_recipe(
+        &mut self,
+        mesh: &TreeMesh,
+        family: Family,
+        placement: TreePlacement,
+    ) -> Result<usize> {
+        let recipe = family.clone();
+        self.add_tree_inner(
+            mesh,
+            &family,
+            placement,
+            HeroSource::Recipe(Box::new(recipe)),
+        )
+    }
+
+    /// Builds `mesh::drawn(&family)` and adds the tree to the forest using its
+    /// lightweight `Family` recipe for lazy LRU Hero promotion.
+    pub fn add_tree_recipe(&mut self, family: Family, placement: TreePlacement) -> Result<usize> {
+        let built = telperion_core::mesh::drawn(&family)?;
+        self.add_tree_with_recipe(&built, family, placement)
+    }
+
+    fn add_tree_inner(
+        &mut self,
+        mesh: &TreeMesh,
+        family: &Family,
+        placement: TreePlacement,
+        hero_source: HeroSource,
+    ) -> Result<usize> {
+        let index = self.trees.len();
+        let tree_id = u32::try_from(index).map_err(|_| crate::device::RenderError::Oversize {
+            buffer: "forest trees",
+            bytes: (index as u64).saturating_mul(112),
+            limit: self
+                .gpu
+                .device
+                .limits()
+                .max_storage_buffer_binding_size
+                .min(self.gpu.device.limits().max_buffer_size),
+        })?;
+        let mut tree = ForestTree::pack(
+            &self.gpu,
+            tree_id,
+            mesh,
+            family,
+            placement,
+            self.policy.mid_prefix,
+            hero_source,
+            &mut self.wood_arena,
+            &mut self.foliage_arena,
+            &mut self.gpu_table,
         )?;
-        if self.scene.row().wind_strength > 0.0 {
-            tree.update_wind(&self.gpu, self.scene.row(), self.wind_time);
+        let world_row = *self.scene.row();
+        if world_row.wind_strength > 0.0 {
+            let dir = world_row.wind_direction.to_radians() as f32;
+            let (world_dz, world_dx) = dir.sin_cos();
+            tree.far_wind.step_with_dir(
+                self.wind_time,
+                world_row.wind_strength as f32,
+                world_dx,
+                world_dz,
+                world_row.wind_gust as f32,
+            );
+            self.gpu_table.trees_mut()[index].wind_sway = tree.far_wind.wind_sway();
+            self.wind_active = true;
         }
         let world_bounds = tree.world_bounds;
-        let index = self.trees.len();
         self.trees.push(tree);
         self.bounds = Some(match self.bounds {
             Some(existing) => union_bounds(existing, world_bounds),
             None => world_bounds,
         });
         self.revision = self.revision.wrapping_add(1);
-        self.shadow_key = None;
+        self.shadow_state.invalidate();
+        self.batch_state.invalidate();
         Ok(index)
     }
 
-    /// Removes all placed trees and invalidates the cached shadow map.
+    /// Removes all placed trees, clears arenas and the Hero pool, and invalidates shadows.
     pub fn clear(&mut self) {
         self.trees.clear();
+        self.wood_arena.clear();
+        self.foliage_arena.clear();
+        self.gpu_table.clear();
+        self.hero_pool.clear();
+        self.batch_state.clear();
+        self.shadow_state.clear();
         self.bounds = None;
+        self.wind_active = false;
         self.revision = self.revision.wrapping_add(1);
-        self.shadow_key = None;
     }
 
     pub fn len(&self) -> usize {
@@ -207,8 +334,19 @@ impl ForestRenderer {
         self.scene.set_row(row);
         if self.scene.row().wind_strength <= 0.0 {
             let mut reset = false;
-            for tree in &mut self.trees {
-                if tree.reset_wind(&self.gpu) {
+            if self.wind_active {
+                reset |= step_far_wind(
+                    &mut self.trees,
+                    self.gpu_table.trees_mut(),
+                    self.wind_time,
+                    0.0,
+                    0.0,
+                    0.0,
+                );
+                self.wind_active = false;
+            }
+            for slot in self.hero_pool.slots_mut() {
+                if reset_hero_wind(slot, &self.gpu) {
                     reset = true;
                 }
             }
@@ -225,9 +363,11 @@ impl ForestRenderer {
     pub fn set_tier_policy(&mut self, policy: TierPolicy) {
         if self.policy != policy {
             self.policy = policy;
-            self.shadow_key = None;
-            for tree in &mut self.trees {
-                tree.last_selection = None;
+            self.hero_pool.set_capacity(policy.max_heroes);
+            self.shadow_state.invalidate();
+            self.batch_state.invalidate();
+            for slot in self.hero_pool.slots_mut() {
+                slot.last_selection = None;
             }
         }
     }
@@ -236,21 +376,43 @@ impl ForestRenderer {
         self.policy
     }
 
-    /// Advances each tree's wind solver with spatial gust phase lag across the
-    /// forest (`t_tree = seconds - (pos.x * cos(rad) + pos.z * sin(rad)) / 8.0`)
-    /// when `wind_strength > 0.0`, or resets all solvers when calm.
+    /// Advances 1-cantilever `FarWindState` across all trees and full hierarchical
+    /// `WindSolver` on resident `HeroPool` slots when `wind_strength > 0.0`, or
+    /// resets wind states when calm.
     pub fn set_wind_time(&mut self, seconds: f32) {
         self.wind_time = seconds;
         self.scene.set_wind_time(seconds);
         let world_row = *self.scene.row();
-        let mut updated = false;
-        for tree in &mut self.trees {
-            if tree.update_wind(&self.gpu, &world_row, seconds) {
-                updated = true;
+        let strength = world_row.wind_strength as f32;
+        let world_dir_rad = world_row.wind_direction.to_radians() as f32;
+        let gust = world_row.wind_gust as f32;
+
+        let far_updated = if strength > 0.0 || self.wind_active {
+            let changed = step_far_wind(
+                &mut self.trees,
+                self.gpu_table.trees_mut(),
+                seconds,
+                strength,
+                world_dir_rad,
+                gust,
+            );
+            self.wind_active = strength > 0.0 && !self.trees.is_empty();
+            changed
+        } else {
+            false
+        };
+
+        let next_rev = self.wind_revision.wrapping_add(1);
+        let mut hero_updated = false;
+        for slot in self.hero_pool.slots_mut() {
+            if let Some(tree) = self.trees.get(slot.tree_id) {
+                if tree.update_hero_wind(slot, &self.gpu, &world_row, seconds, next_rev) {
+                    hero_updated = true;
+                }
             }
         }
-        if updated {
-            self.wind_revision = self.wind_revision.wrapping_add(1);
+        if far_updated || hero_updated {
+            self.wind_revision = next_rev;
         }
     }
 
@@ -265,7 +427,7 @@ impl ForestRenderer {
     }
 
     /// Draws the forest while recording GPU timestamp pairs for surfacing,
-    /// selection, shadow, and vegetation passes.
+    /// selection/packing, shadow, and vegetation passes.
     pub fn draw_timed(
         &mut self,
         camera: &Camera,
@@ -288,9 +450,13 @@ impl ForestRenderer {
             }));
         }
         let mut hero_triangles = 0u32;
-        for tree in &self.trees {
-            if tree.last_tier == ForestTier::Hero {
-                if let Some(target) = tree.wood_hero.as_ref().and_then(|c| c.camera.as_ref()) {
+        for slot in self.hero_pool.slots() {
+            if self
+                .trees
+                .get(slot.tree_id)
+                .is_some_and(|t| t.last_tier == ForestTier::Hero)
+            {
+                if let Some(target) = slot.wood_hero.as_ref().and_then(|c| c.camera.as_ref()) {
                     let report = target.report(&self.gpu);
                     hero_triangles = hero_triangles
                         .saturating_add(report.tube_triangles)
@@ -309,75 +475,16 @@ impl ForestRenderer {
     pub(super) fn recover_from_error(&mut self) {
         if self.frame_error().is_some() {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = None;
-            for tree in &mut self.trees {
-                if let Some(hero) = tree.wood_hero.as_mut() {
+            for slot in self.hero_pool.slots_mut() {
+                if let Some(hero) = slot.wood_hero.as_mut() {
                     hero.forget();
                 }
-                tree.last_selection = None;
+                slot.last_selection = None;
             }
-            self.shadow_key = None;
+            self.shadow_state.invalidate();
+            self.batch_state.invalidate();
         }
     }
-
-    pub(super) fn invalidate_shadow(&mut self) {
-        self.shadow_key = None;
-    }
-
-    pub(super) fn plan_shadow(
-        &mut self,
-        world_row: &SceneRow,
-        light: Light,
-        stride: u32,
-        tiers: &[ForestTier],
-    ) -> bool {
-        let wind = (world_row.wind_strength > 0.0).then_some([
-            (world_row.wind_direction as f32).to_bits(),
-            (world_row.wind_strength as f32).to_bits(),
-            (world_row.wind_gust as f32).to_bits(),
-            self.wind_time.to_bits(),
-        ]);
-        let wide_shadow = light.texel_size >= WIDE_SHADOW_TEXEL_M;
-        let key = ShadowKey {
-            revision: self.revision,
-            wind_revision: self.wind_revision,
-            light,
-            caster_stride: stride,
-            policy: self.policy,
-            caster_hash: caster_state_hash(&self.trees, tiers, stride, wide_shadow),
-            wind,
-        };
-        let map = self.shadow_key.as_ref() != Some(&key);
-        self.shadow_reused = !map;
-        self.shadow_key = Some(key);
-        map
-    }
-}
-
-fn caster_state_hash(
-    trees: &[ForestTree],
-    tiers: &[ForestTier],
-    stride: u32,
-    wide_shadow: bool,
-) -> u64 {
-    const OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
-    const PRIME: u64 = 0x0100_0000_01b3;
-    let mut hash = OFFSET_BASIS;
-    let mut mix = |word: u64| {
-        hash ^= word;
-        hash = hash.wrapping_mul(PRIME);
-    };
-    mix(trees.len() as u64);
-    for (tree, &tier) in trees.iter().zip(tiers) {
-        let kind: WoodCaster = tree.shadow_wood_kind(tier, wide_shadow);
-        let (shadow_active, shadow_prefix) = tree.foliage.shadow_prefix();
-        let tree_stride = shadow_foliage_stride(tier, stride, wide_shadow);
-        let effective_stride = tree.foliage.effective_caster_stride(tree_stride);
-        mix(kind as u64);
-        mix(u64::from(shadow_active));
-        mix(u64::from(shadow_prefix.to_bits()));
-        mix(u64::from(effective_stride));
-    }
-    hash
 }
 
 fn union_bounds(a: Bounds, b: Bounds) -> Bounds {

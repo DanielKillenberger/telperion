@@ -482,3 +482,278 @@ fn invalid_placement_is_refused() {
     assert!(forest.is_empty());
     assert!(forest.bounds().is_none());
 }
+
+#[test]
+fn batched_forest_enforces_max_heroes_reports_memory_and_keeps_draws_low() {
+    let Some(gpu) = gpu() else { return };
+    let presets = [
+        Preset::OregonWhiteOak,
+        Preset::SilverBirch,
+        Preset::EuropeanBeech,
+        Preset::NorwaySpruce,
+    ];
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    for i in 0..12usize {
+        let mut family = presets[i % presets.len()].parameters();
+        family.skeleton.seed = 200 + i as u32;
+        family.age = 12.0;
+        let x = ((i % 4) as f64 - 1.5) * 9.0;
+        let z = -((i / 4) as f64) * 9.0;
+        forest
+            .add_tree_recipe(
+                family,
+                TreePlacement::new(Vec3::new(x, 0.0, z), i as f64 * 0.4),
+            )
+            .expect("recipe tree added");
+    }
+    assert_eq!(forest.len(), 12);
+
+    // Force Hero across all 12 visible trees, capped at max_heroes = 2.
+    forest.set_tier_policy(TierPolicy {
+        max_heroes: 2,
+        forced: Some(telperion_render::ForestTier::Hero),
+        ..TierPolicy::default()
+    });
+    let camera = Camera {
+        position: Vec3::new(0.0, 9.0, 34.0),
+        target: Vec3::new(0.0, 4.0, -9.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.1,
+        far: 500.0,
+    };
+    let frame = forest.frame("batched cap", (640, 360));
+    let stats = forest.draw(&camera, (640, 360), frame.target());
+    assert!(
+        forest.frame_error().is_none(),
+        "GPU error: {:?}",
+        forest.frame_error()
+    );
+    assert_eq!(stats.hero_trees, 2, "Hero count must respect max_heroes=2");
+    assert_eq!(
+        stats.mid_trees, 10,
+        "10 excess Hero candidates must demote cleanly to batched Mid"
+    );
+    assert!(stats.foliage_instances > 0);
+
+    // Memory breakdown must be populated and sum cleanly.
+    let mem = forest.gpu_bytes();
+    assert!(mem.wood_arena > 0 && mem.foliage_arena > 0 && mem.gpu_table > 0 && mem.hero_pool > 0);
+    assert_eq!(
+        mem.total,
+        mem.wood_arena + mem.foliage_arena + mem.gpu_table + mem.hero_pool
+    );
+
+    // Pure batched Mid draw calls stay tiny (sky + ground + 1 wood page + <= 4 element buckets * 2).
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(telperion_render::ForestTier::Mid),
+        ..TierPolicy::default()
+    });
+    let mid_stats = forest.draw(&camera, (640, 360), frame.target());
+    assert!(forest.frame_error().is_none());
+    assert_eq!(mid_stats.mid_trees, 12);
+    assert!(
+        mid_stats.draw_calls <= 14,
+        "12 batched Mid trees across 4 species should take <= 14 draw calls, got {}",
+        mid_stats.draw_calls
+    );
+
+    forest.clear();
+    assert!(forest.is_empty());
+}
+
+#[test]
+fn sixty_four_unique_trees_batch_draws_and_evict_lru_heroes_across_opposite_poses() {
+    let Some(gpu) = gpu() else { return };
+    let presets = [
+        Preset::OregonWhiteOak,
+        Preset::SilverBirch,
+        Preset::EuropeanBeech,
+        Preset::NorwaySpruce,
+    ];
+    let workers = std::thread::available_parallelism()
+        .map_or(4, |n| n.get())
+        .min(8);
+    let specs: Vec<(usize, Preset, u32, f64, TreePlacement)> = (0..64usize)
+        .map(|i| {
+            let row = i / 8;
+            let col = i % 8;
+            let x = (col as f64 - 3.5) * 12.0;
+            let z = (row as f64 - 3.5) * 12.0;
+            let preset = presets[(row * 3 + col) % presets.len()];
+            let age = 9.0 + (i % 3) as f64;
+            (
+                i,
+                preset,
+                500 + i as u32,
+                age,
+                TreePlacement::new(Vec3::new(x, 0.0, z), (i as f64) * 0.37),
+            )
+        })
+        .collect();
+
+    let chunk_len = specs.len().div_ceil(workers);
+    let mut built = Vec::with_capacity(specs.len());
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = specs
+            .chunks(chunk_len)
+            .map(|chunk| {
+                scope.spawn(move || {
+                    chunk
+                        .iter()
+                        .map(|&(_, preset, seed, age, placement)| {
+                            let (family, mesh) = grow(preset, seed, age);
+                            (family, mesh, placement)
+                        })
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        for h in handles {
+            built.extend(h.join().expect("tree worker finished"));
+        }
+    });
+
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    for (family, mesh, placement) in built {
+        forest
+            .add_tree_with_recipe(&mesh, family, placement)
+            .expect("unique tree added");
+    }
+    assert_eq!(forest.len(), 64);
+
+    let max_heroes = 2usize;
+    forest.set_tier_policy(TierPolicy {
+        max_heroes,
+        ..TierPolicy::default()
+    });
+    let viewport = (320, 180);
+    let frame = forest.frame("64-tree forest", viewport);
+
+    // Pose A: south edge looking north into the 8x8 forest; front trees promote to Hero.
+    let pose_a = Camera {
+        position: Vec3::new(0.0, 2.5, 48.0),
+        target: Vec3::new(0.0, 2.5, -20.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 500.0,
+    };
+    let stats_a = forest.draw(&pose_a, viewport, frame.target());
+    assert!(
+        forest.frame_error().is_none(),
+        "pose A GPU error: {:?}",
+        forest.frame_error()
+    );
+    assert!(
+        (1..=max_heroes as u32).contains(&stats_a.hero_trees),
+        "pose A must promote 1..={max_heroes} Hero trees, got {stats_a:?}"
+    );
+    assert!(
+        stats_a.draw_calls <= 64,
+        "64-tree batched draw calls must stay <= 64, got {}",
+        stats_a.draw_calls
+    );
+    assert_eq!(
+        stats_a.hero_trees + stats_a.mid_trees + stats_a.far_trees + stats_a.culled_trees,
+        64
+    );
+    let still_a = forest
+        .render(&pose_a, viewport.0, viewport.1)
+        .expect("pose A renders");
+    assert!(still_a.has_subject());
+    assert!(still_a
+        .rgba
+        .chunks_exact(4)
+        .any(|px| px[0] > 0 || px[1] > 0 || px[2] > 0));
+
+    // Pose B: opposite north edge looking south, forcing LRU Hero promotion & eviction.
+    let pose_b = Camera {
+        position: Vec3::new(0.0, 2.5, -48.0),
+        target: Vec3::new(0.0, 2.5, 20.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 500.0,
+    };
+    let stats_b = forest.draw(&pose_b, viewport, frame.target());
+    assert!(
+        forest.frame_error().is_none(),
+        "pose B GPU error: {:?}",
+        forest.frame_error()
+    );
+    assert!(
+        (1..=max_heroes as u32).contains(&stats_b.hero_trees),
+        "pose B must promote 1..={max_heroes} Hero trees, got {stats_b:?}"
+    );
+    assert!(
+        stats_b.draw_calls <= 64,
+        "64-tree batched draw calls must stay <= 64, got {}",
+        stats_b.draw_calls
+    );
+    assert_eq!(
+        stats_b.hero_trees + stats_b.mid_trees + stats_b.far_trees + stats_b.culled_trees,
+        64
+    );
+    let still_b = forest
+        .render(&pose_b, viewport.0, viewport.1)
+        .expect("pose B renders");
+    assert!(still_b.has_subject());
+    assert!(
+        diff_pixels_in_region(&still_a, &still_b, 0, viewport.0, 0, viewport.1) > 500,
+        "opposite camera poses must produce distinct forest views"
+    );
+
+    let mem = forest.gpu_bytes();
+    assert!(mem.wood_arena > 0 && mem.foliage_arena > 0 && mem.gpu_table > 0 && mem.hero_pool > 0);
+    assert_eq!(
+        mem.total,
+        mem.wood_arena + mem.foliage_arena + mem.gpu_table + mem.hero_pool
+    );
+}
+
+#[test]
+fn add_tree_preserves_caller_supplied_mesh_on_hero_promotion() {
+    let Some(gpu) = gpu() else { return };
+    let (family, full_mesh) = grow(Preset::OregonWhiteOak, 77, 14.0);
+    let full_count = full_mesh.foliage_instances();
+    assert!(
+        full_count > 100,
+        "full oak should have > 100 leaves, got {full_count}"
+    );
+
+    // Caller supplies an edited/seasonal mesh (e.g. a GrowthSession snapshot)
+    // with only 12 leaves, while passing the mature `family`.
+    let mut custom_mesh = full_mesh.clone();
+    custom_mesh.foliage.instances.leaves.truncate(12);
+    assert_eq!(custom_mesh.foliage_instances(), 12);
+
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    forest
+        .add_tree(&custom_mesh, &family, TreePlacement::default())
+        .expect("custom mesh added");
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(telperion_render::ForestTier::Hero),
+        ..TierPolicy::default()
+    });
+
+    let b = custom_mesh.bounds;
+    let mid_y = 0.5 * (b.min.y + b.max.y);
+    let camera = Camera {
+        position: Vec3::new(0.0, mid_y, 12.0),
+        target: Vec3::new(0.0, mid_y, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.1,
+        far: 500.0,
+    };
+    let viewport = (1280, 720);
+    let frame = forest.frame("custom hero mesh", viewport);
+    let stats = forest.draw(&camera, viewport, frame.target());
+    assert!(
+        forest.frame_error().is_none(),
+        "GPU error: {:?}",
+        forest.frame_error()
+    );
+    assert_eq!(stats.hero_trees, 1);
+    assert_eq!(
+        stats.foliage_instances, 12,
+        "Hero promotion must draw the exact caller-supplied mesh (12 leaves), not regenerate {full_count} from family"
+    );
+}

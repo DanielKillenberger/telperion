@@ -267,7 +267,7 @@ pub struct Bounds {
 }
 /// One chunk of the wood: at most `CHUNK_VERTICES` vertices, each buffer
 /// reserved on its own at its exact size, and indices local to the chunk.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct SurfaceChunk {
     pub positions: Vec<f32>,
     /// Two snorm16 a vertex: its unit normal folded onto the octahedron
@@ -280,7 +280,7 @@ pub struct SurfaceChunk {
     pub coords: Vec<u16>,
     pub indices: Vec<u16>,
 }
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct SurfaceMesh {
     /// The runs in table order, each chunk filled until the next run does not
     /// fit; a run longer than a chunk is split across chunks.

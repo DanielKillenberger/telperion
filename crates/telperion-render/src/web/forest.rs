@@ -17,7 +17,7 @@ use web_sys::HtmlCanvasElement;
 
 use crate::{
     device::{Gpu, RenderError, Result},
-    forest::{ForestRenderer, ForestTier, TierPolicy, TreePlacement},
+    forest::{ForestRenderer, ForestTier, TreePlacement},
     pass::attachment,
     Camera, SceneRow, Target, DEPTH_FORMAT, FIELD_OF_VIEW,
 };
@@ -53,7 +53,7 @@ impl LiveForest {
             target: Vec3::new(-2.0, 9.0, -35.0),
             field_of_view: FIELD_OF_VIEW,
             near: 0.5,
-            far: 1200.0,
+            far: 2500.0,
         };
         Ok(Self {
             surface,
@@ -182,7 +182,7 @@ impl WebForestRenderer {
         let mut live = self.borrow()?;
         let index = live
             .forest
-            .add_tree(&built, &family, placement)
+            .add_tree_with_recipe(&built, family, placement)
             .map_err(js_val)?;
         Ok(json!({
             "index": index,
@@ -192,10 +192,29 @@ impl WebForestRenderer {
         .to_string())
     }
 
-    /// Removes all placed trees from the forest.
+    /// Removes all placed trees from the forest and resets stats.
     pub fn clear(&self) {
         if let Ok(mut live) = self.borrow() {
             live.forest.clear();
+            live.stats = crate::ForestStats::default();
+        }
+    }
+
+    /// Total live GPU buffer bytes held by the forest arenas, tables, and Hero pool.
+    #[wasm_bindgen(js_name = gpuBytes)]
+    pub fn gpu_bytes(&self) -> f64 {
+        self.borrow()
+            .map(|live| live.forest.gpu_bytes().total as f64)
+            .unwrap_or(0.0)
+    }
+
+    /// Sets the LRU HeroPool capacity (maximum concurrently resident Hero trees).
+    #[wasm_bindgen(js_name = setMaxHeroes)]
+    pub fn set_max_heroes(&self, max: u32) {
+        if let Ok(mut live) = self.borrow() {
+            let mut policy = live.forest.tier_policy();
+            policy.max_heroes = max as usize;
+            live.forest.set_tier_policy(policy);
         }
     }
 
@@ -208,7 +227,7 @@ impl WebForestRenderer {
                 target: Vec3::new(tx, ty, tz),
                 field_of_view: FIELD_OF_VIEW,
                 near: 0.5,
-                far: 1200.0,
+                far: 2500.0,
             };
         }
     }
@@ -226,23 +245,16 @@ impl WebForestRenderer {
     /// Sets the LOD tier policy: `"auto"`, `"hero"`, `"mid"`, or `"far"`.
     #[wasm_bindgen(js_name = setTierMode)]
     pub fn set_tier_mode(&self, mode: &str) {
-        let policy = match mode {
-            "auto" => TierPolicy::default(),
-            "hero" => TierPolicy {
-                forced: Some(ForestTier::Hero),
-                ..TierPolicy::default()
-            },
-            "mid" => TierPolicy {
-                forced: Some(ForestTier::Mid),
-                ..TierPolicy::default()
-            },
-            "far" => TierPolicy {
-                forced: Some(ForestTier::Far),
-                ..TierPolicy::default()
-            },
+        let forced = match mode {
+            "auto" => None,
+            "hero" => Some(ForestTier::Hero),
+            "mid" => Some(ForestTier::Mid),
+            "far" => Some(ForestTier::Far),
             _ => return,
         };
         if let Ok(mut live) = self.borrow() {
+            let mut policy = live.forest.tier_policy();
+            policy.forced = forced;
             live.forest.set_tier_policy(policy);
         }
     }

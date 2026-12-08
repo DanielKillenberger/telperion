@@ -1,0 +1,299 @@
+// Batched Mid/Far forest foliage pass: reads packed (placement_id, tree_id)
+// pairs against shared FoliageArena placements and deduplicated element geometry,
+// applying area-preserving enlargement, 1-cantilever trunk sway, canopy shading,
+// transmission, leaf variation, shadow map, and aerial perspective.
+
+struct ForestTreeGpu {
+    pos_yaw: vec4<f32>,
+    sin_cos_mat_h: vec4<f32>,
+    box_min_radius: vec4<f32>,
+    box_ext_prefix: vec4<f32>,
+    crown_min_valid: vec4<f32>,
+    crown_max_phase: vec4<f32>,
+    wind_sway: vec4<f32>,
+};
+
+struct ForestMaterialGpu {
+    bark: vec4<f32>,
+    bark_extra: vec4<f32>,
+    bark_shoot: vec4<f32>,
+    bark_mature: vec4<f32>,
+    bark_detail: vec4<f32>,
+    leaf_front: vec4<f32>,
+    leaf_back: vec4<f32>,
+    transmission: vec4<f32>,
+    leaf_variation: vec4<f32>,
+    leaf_detail: vec4<f32>,
+    leaf_colour_detail: vec4<f32>,
+    margin: vec4<f32>,
+    canopy: vec4<f32>,
+    crown_shade: vec4<f32>,
+    leaf_dead: vec4<f32>,
+    leaf_reflection: vec4<f32>,
+};
+
+@group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
+@group(1) @binding(1) var<storage, read> materials: array<ForestMaterialGpu>;
+
+@group(3) @binding(0) var<storage, read> placements: array<u32>;
+@group(3) @binding(1) var<storage, read> packed: array<vec2<u32>>;
+
+struct Varying {
+    @builtin(position) @invariant clip: vec4<f32>,
+    @location(0) normal: vec3<f32>,
+    @location(1) world: vec3<f32>,
+    @location(2) @interpolate(flat) leaf: vec4<f32>,
+    @location(3) coord: vec2<f32>,
+    @location(4) @interpolate(flat) outward_withered: vec4<f32>,
+    @location(5) @interpolate(flat) mat_id: u32,
+};
+
+fn forest_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
+    return vec3<f32>(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
+}
+
+fn forest_band(at: f32, low: f32, high: f32, footprint: f32) -> f32 {
+    let half = 0.5 * max(footprint, 1e-6);
+    let start = max(at - half, 0.0);
+    let end = min(at + half, 1.0);
+    let inside = max(min(end, high) - max(start, low), 0.0);
+    return inside / max(end - start, 1e-12);
+}
+
+fn forest_shadow_tap(uv: vec2<f32>, z: f32) -> f32 {
+    if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
+        return 1.0;
+    }
+    return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, z);
+}
+
+fn forest_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
+    let receiver = world + normal * u.shadow_offset.x;
+    let position = u.light_view_projection * vec4<f32>(receiver, 1.0);
+    let ndc = position.xyz / position.w;
+    let uv = vec2<f32>(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y);
+    if (ndc.z < 0.0 || ndc.z > 1.0) {
+        return 1.0;
+    }
+    if (u.shadow_filter.x <= 0.0) {
+        return forest_shadow_tap(uv, ndc.z);
+    }
+    let step = u.shadow_filter.y * max(u.shadow_filter.x * 0.5, 0.5);
+    let o0 = vec2<f32>(0.75, 0.25) * step;
+    let o1 = vec2<f32>(-0.25, 0.75) * step;
+    return 0.25 * (
+        forest_shadow_tap(uv + o0, ndc.z)
+        + forest_shadow_tap(uv + o1, ndc.z)
+        + forest_shadow_tap(uv - o0, ndc.z)
+        + forest_shadow_tap(uv - o1, ndc.z)
+    );
+}
+
+fn forest_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
+    let dist_scale = u.atmosphere.y;
+    if (dist_scale <= 0.0) {
+        return radiance;
+    }
+    let delta = world - u.eye.xyz;
+    let dist = length(delta);
+    let beyond = max(dist - 60.0, 0.0);
+    let factor = (1.0 - exp(-beyond / max(dist_scale * 2.0, 1.0))) * 0.72;
+    let across = vec3<f32>(delta.x, 0.0, delta.z);
+    let skyline = sky_radiance(across / max(length(across), 1e-6));
+    return mix(radiance, skyline, factor);
+}
+
+@vertex
+fn vertex(
+    @builtin(instance_index) instance: u32,
+    @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) coord: vec2<f32>,
+) -> Varying {
+    let pair = packed[instance];
+    let placement_id = pair.x;
+    let tree_id = pair.y;
+    let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
+    let mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
+    let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
+
+    let base = placement_id * LEAF_WORDS;
+    let words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
+    let placement = leaf_transform(words, tree.box_min_radius.xyz, tree.box_ext_prefix.xyz);
+
+    let local_seat = placement[3].xyz;
+    let sin_y = tree.sin_cos_mat_h.x;
+    let cos_y = tree.sin_cos_mat_h.y;
+    let world_seat_rest = forest_rotate_y(local_seat, sin_y, cos_y) + tree.pos_yaw.xyz;
+    let depth = max((u.view_projection * vec4<f32>(world_seat_rest, 1.0)).w, 1e-4);
+
+    let reach = tree.box_min_radius.w * leaf_scale(words);
+    let prefix_keep = clamp(tree.box_ext_prefix.w, 1e-4, 1.0);
+    let dist_keep = leaf_kept(2.0 * reach * u.eye.w / depth);
+    let kept = max(min(prefix_keep, dist_keep), 1e-4);
+    let scale_inv = 1.0 / sqrt(kept);
+    let keep_ratio = kept / prefix_keep;
+    let dropped = keep_ratio < 1.0 && leaf_draw_rank(words) >= keep_ratio;
+
+    var local_pos = (placement * vec4<f32>(position * scale_inv, 1.0)).xyz;
+    var local_nrm = (placement * vec4<f32>(normal, 0.0)).xyz;
+
+    if (u.wind.z > 0.0) {
+        let s = clamp(local_seat.y * tree.wind_sway.w, 0.0, 1.0);
+        let rv = vec3<f32>(tree.wind_sway.y, 0.0, -tree.wind_sway.x);
+        let q_chord = quat_from_rotvec(rv * (0.5 * s));
+        let q_tan = quat_from_rotvec(rv * s);
+        let swayed_seat = qrot(q_chord, vec3<f32>(0.0, local_seat.y, 0.0))
+            + qrot(q_tan, vec3<f32>(local_seat.x, 0.0, local_seat.z));
+        local_pos = swayed_seat + qrot(q_tan, local_pos - local_seat);
+        local_nrm = qrot(q_tan, local_nrm);
+    }
+
+    let world_pos = forest_rotate_y(local_pos, sin_y, cos_y) + tree.pos_yaw.xyz;
+    let world_nrm = forest_rotate_y(local_nrm, sin_y, cos_y);
+
+    var crown_depth = 0.0;
+    var outward_world = vec3<f32>(0.0);
+    var overhead = 1.0;
+    if (tree.crown_min_valid.w > 0.5) {
+        let centre = 0.5 * (tree.crown_min_valid.xyz + tree.crown_max_phase.xyz);
+        let radii = max(0.5 * (tree.crown_max_phase.xyz - tree.crown_min_valid.xyz), vec3<f32>(1e-4));
+        crown_depth = 1.0 - clamp(length((local_seat - centre) / radii), 0.0, 1.0);
+        outward_world = forest_rotate_y(crown_outward(local_seat, centre, radii), sin_y, cos_y);
+        if (mat.crown_shade.x > 0.0) {
+            let chord = crown_chord(local_seat, vec3<f32>(0.0, 1.0, 0.0), centre, radii);
+            overhead = through_crown(chord, mat.crown_shade.x);
+        }
+    }
+
+    let offsets = vary(placement_id ^ (tree_id * 2654435761u));
+    var out: Varying;
+    out.clip = u.view_projection * vec4<f32>(world_pos, 1.0);
+    if (dropped) {
+        out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
+    }
+    out.normal = world_nrm;
+    out.world = world_pos;
+    out.leaf = vec4<f32>(offsets, crown_depth, overhead);
+    out.coord = vec2<f32>(coord.x, coord.y * sign(position.x));
+    out.outward_withered = vec4<f32>(outward_world, select(0.0, 1.0, leaf_withered(words)));
+    out.mat_id = mat_id;
+    return out;
+}
+
+@fragment
+fn depth_only() {}
+
+@fragment
+fn fragment(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let n = normalize(select(-in.normal, in.normal, front));
+    if (is_clay()) {
+        return vec4<f32>(u.clay.rgb * clay_light(n), 1.0);
+    }
+    let pixel = fwidth(in.coord);
+    let mat = materials[min(in.mat_id, arrayLength(&materials) - 1u)];
+
+    var face = select(mat.leaf_back.rgb, mat.leaf_front.rgb, front);
+    if (in.outward_withered.w > 0.5) {
+        face = select(mix(face, mat.leaf_dead.rgb, mat.leaf_dead.w), mat.leaf_dead.rgb, mat.leaf_dead.w >= 1.0);
+    }
+
+    var modulation = 1.0;
+    let mottle_scale = mat.leaf_detail.w;
+    if (mottle_scale > 0.0 && mat.leaf_colour_detail.x > 0.0) {
+        let mottle = bark_noise2_filtered(in.coord * mottle_scale + in.leaf.xy * 37.0, pixel * mottle_scale);
+        modulation += mat.leaf_colour_detail.x * (2.0 * mottle - 1.0);
+    }
+
+    let edge = max(abs(in.coord.y), in.coord.x);
+    let width = max(pixel.x, pixel.y);
+    let area = mat.leaf_colour_detail.y / max(mat.margin.w, 1e-6);
+    let margin = forest_band(edge, 1.0 - mat.margin.w, 1.0, width)
+        * mix(1.0, area, smoothstep(0.5, 2.0, width))
+        * select(0.0, 1.0, mat.margin.w > 0.0);
+
+    let hue = mix(mat.leaf_variation.x, mat.leaf_variation.y, in.leaf.x);
+    let brightness = 1.0 + mix(mat.leaf_variation.z, mat.leaf_variation.w, in.leaf.y);
+    let colour = clamp(
+        hue_shift(face, hue) * brightness * modulation + margin * mat.margin.rgb,
+        vec3<f32>(0.0),
+        vec3<f32>(1.0),
+    );
+
+    var lit = n;
+    if (mat.canopy.x > 0.0) {
+        lit = canopy_normal(n, in.outward_withered.xyz, mat.canopy.x);
+    }
+    let to_eye = normalize(u.eye.xyz - in.world);
+    let crown_depth = in.leaf.z;
+    let overhead = in.leaf.w;
+    let interior = 1.0 - mat.leaf_front.w * crown_depth;
+    let sky = 0.5 * (u.sky_zenith.rgb + u.sky_horizon.rgb);
+    let occ_amb = ambient(lit) - sky * (0.5 + 0.5 * lit.y) * mat.bark_extra.y * crown_depth;
+    let shaded = occ_amb * interior * overhead;
+
+    let visibility = forest_sunlight(in.world, n);
+    let direct = u.sun.rgb * wrapped(dot(lit, u.sun_direction.xyz), mat.canopy.y) * visibility;
+    var through = u.sun.rgb * transmitted(
+        lit,
+        to_eye,
+        u.sun_direction.xyz,
+        mat.transmission.rgb,
+        mat.transmission.w,
+        mat.leaf_detail.x,
+        visibility,
+    );
+    if (mat.canopy.z > 0.0) {
+        let transmittance = mat.transmission.rgb * (mat.transmission.w * exp(-mat.leaf_detail.x));
+        let behind_amb = ambient(-lit) - sky * (0.5 - 0.5 * lit.y) * mat.bark_extra.y * crown_depth;
+        let behind = behind_amb * interior * overhead;
+        through = mix(
+            through,
+            diffuse_through(lit, u.sun_direction.xyz, u.sun.rgb, visibility, behind, transmittance),
+            mat.canopy.z,
+        );
+    }
+
+    let gloss = mat.leaf_detail.y;
+    let subpixel = smoothstep(0.5, 2.0, width);
+    var mirrored = vec2<f32>(0.0);
+    if (front && mat.leaf_detail.z > 0.0 && any(direct > vec3<f32>(0.0))) {
+        let leaf_rough = mix(1.0 - gloss, 1.0, 0.5 * subpixel);
+        mirrored = highlight(n, u.sun_direction.xyz, to_eye, mat.leaf_detail.z, leaf_rough);
+    }
+
+    let back = select(mat.leaf_reflection.w, 0.0, front);
+    let mirror_rough = mat.leaf_colour_detail.w;
+    var silver = vec2<f32>(0.0);
+    var rim = vec2<f32>(0.0);
+    if (any(direct > vec3<f32>(0.0))) {
+        if (back > 0.0) {
+            silver = highlight(n, u.sun_direction.xyz, to_eye, back, mirror_rough);
+        }
+        if (mat.leaf_colour_detail.z > 0.0 && margin > 0.0) {
+            rim = highlight(n, u.sun_direction.xyz, to_eye, mat.leaf_colour_detail.z, mirror_rough);
+        }
+    }
+    let added = silver.x + margin * rim.x;
+    let room = max(1.0 - mirrored.x, 0.0);
+    let share = select(1.0, room / added, added > room);
+    let given = mirrored.x + added * share;
+    let metal = (mat.leaf_reflection.rgb * (silver.x * silver.y)
+        + colour * (margin * rim.x * rim.y)) * share;
+
+    let sky_given = sheen(n, to_eye, back);
+    var radiance = colour * (shaded * (1.0 - sky_given) + direct * (1.0 - given))
+        + through
+        + direct * mirrored.x * mirrored.y
+        + direct * metal;
+    let mirror = reflect(-to_eye, n);
+    let mirror_amb = ambient(mirror) - sky * (0.5 + 0.5 * mirror.y) * mat.bark_extra.y * crown_depth;
+    if (mat.canopy.w > 0.0) {
+        radiance += sheen(n, to_eye, mat.canopy.w) * (1.0 - 0.65 * subpixel)
+            * mirror_amb * interior * overhead;
+    }
+    if (back > 0.0) {
+        radiance += mat.leaf_reflection.rgb * sky_given * mirror_amb * interior * overhead;
+    }
+    return vec4<f32>(tone(forest_haze(in.world, radiance)), 1.0);
+}

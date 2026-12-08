@@ -58,7 +58,9 @@ pub use camera::{
 pub use curve::{viewer as curve_viewer, CurveReport};
 pub use device::{Gpu, RenderError, Result};
 pub use encoder::{Encoder, Recorded};
-pub use forest::{ForestRenderer, ForestStats, ForestTier, TierPolicy, TreePlacement};
+pub use forest::{
+    ForestMemory, ForestRenderer, ForestStats, ForestTier, TierPolicy, TreePlacement,
+};
 pub use scene::{
     figure_counts, figure_lit, figure_placement, figure_placement_from, figure_points,
     figure_reach, Placement, SceneRow, DEPTH_FORMAT, GROUND_REACH,

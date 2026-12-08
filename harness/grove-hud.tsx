@@ -1,4 +1,9 @@
-import { CAMERA_PRESETS, type CameraPresetId } from "./grove-camera";
+import {
+  FOREST_SCALES,
+  type CameraPreset,
+  type CameraPresetId,
+  type ForestScale,
+} from "./grove-camera";
 
 export type TierMode = "auto" | "hero" | "mid" | "far";
 
@@ -24,6 +29,7 @@ export interface ForestFrameStats {
 export interface HudMetrics {
   fps: number;
   frameMs: number;
+  gpuMb: number;
   stats: ForestFrameStats;
 }
 
@@ -48,10 +54,13 @@ interface GroveHudProps {
   hud: HudMetrics;
   totalLeaves: number;
   progress: BuildProgress | null;
+  forestScale: ForestScale;
+  cameraPresets: Record<CameraPresetId, CameraPreset>;
   activeCamera: CameraPresetId | null;
   tierMode: TierMode;
   windStrength: number;
   sunAzimuth: number;
+  onSelectScale: (scale: ForestScale) => void;
   onSelectCamera: (id: CameraPresetId) => void;
   onSelectTier: (mode: TierMode) => void;
   onWindChange: (value: number) => void;
@@ -70,10 +79,13 @@ export function GroveHud(props: GroveHudProps) {
     hud,
     totalLeaves,
     progress,
+    forestScale,
+    cameraPresets,
     activeCamera,
     tierMode,
     windStrength,
     sunAzimuth,
+    onSelectScale,
     onSelectCamera,
     onSelectTier,
     onWindChange,
@@ -110,6 +122,11 @@ export function GroveHud(props: GroveHudProps) {
           <span className="grove-metric-dim">draws</span>
         </span>
 
+        <span className="grove-metric" title="Resident GPU buffer VRAM across arenas, tables, and Hero pool">
+          <span className="grove-metric-strong">{hud.gpuMb.toFixed(1)}</span>
+          <span className="grove-metric-dim">MB VRAM</span>
+        </span>
+
         <span
           className={`grove-pill ${
             hud.stats.shadowCached ? "grove-pill-cached" : "grove-pill-live"
@@ -124,7 +141,9 @@ export function GroveHud(props: GroveHudProps) {
           <div className="grove-status-text">
             {progress.current === 0
               ? progress.label
-              : `Growing tree ${progress.current}/${progress.total} (${progress.label})…`}
+              : progress.total > 8
+                ? `Generating ${progress.current} / ${progress.total} unique trees…`
+                : `Growing tree ${progress.current}/${progress.total} (${progress.label})…`}
           </div>
           <div className="grove-bar">
             <div
@@ -137,15 +156,29 @@ export function GroveHud(props: GroveHudProps) {
 
       <div className="grove-glass grove-controls">
         <div className="grove-row">
+          <div className="grove-group" role="group" aria-label="Forest tree count">
+            <span className="grove-group-label">Trees</span>
+            {FOREST_SCALES.map((scale) => (
+              <button
+                key={scale}
+                type="button"
+                className={`grove-btn ${forestScale === scale ? "grove-btn-active" : ""}`}
+                onClick={() => onSelectScale(scale)}
+              >
+                {scale}
+              </button>
+            ))}
+          </div>
+
           <div className="grove-group" role="group" aria-label="Camera presets">
-            {(Object.keys(CAMERA_PRESETS) as CameraPresetId[]).map((id) => (
+            {(Object.keys(cameraPresets) as CameraPresetId[]).map((id) => (
               <button
                 key={id}
                 type="button"
                 className={`grove-btn ${activeCamera === id ? "grove-btn-active" : ""}`}
                 onClick={() => onSelectCamera(id)}
               >
-                {CAMERA_PRESETS[id].label}
+                {cameraPresets[id].label}
               </button>
             ))}
           </div>
@@ -194,7 +227,6 @@ export function GroveHud(props: GroveHudProps) {
           <button
             type="button"
             className="grove-btn grove-btn-action"
-            disabled={progress !== null}
             onClick={onNewSeeds}
           >
             New Seeds

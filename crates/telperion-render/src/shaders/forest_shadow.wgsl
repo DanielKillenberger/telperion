@@ -1,0 +1,101 @@
+// Batched forest depth-only shadow pass: projects WoodArena vertices and packed
+// FoliageArena instances into the world shadow light matrix with identical
+// 1-cantilever trunk sway and area-conserving caster expansion.
+
+struct ForestLight {
+    matrix: mat4x4<f32>,
+    caster: vec4<f32>, // x = stride (>= 1), y = wind_strength, z = max_scale, w = reserved
+    centre: vec4<f32>, // xyz = surface centre, w = first connector vertex
+};
+
+struct ForestTreeGpu {
+    pos_yaw: vec4<f32>,
+    sin_cos_mat_h: vec4<f32>,
+    box_min_radius: vec4<f32>,
+    box_ext_prefix: vec4<f32>,
+    crown_min_valid: vec4<f32>,
+    crown_max_phase: vec4<f32>,
+    wind_sway: vec4<f32>,
+};
+
+@group(0) @binding(0) var<uniform> light: ForestLight;
+@group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
+
+@group(2) @binding(0) var<storage, read> placements: array<u32>;
+@group(2) @binding(1) var<storage, read> packed: array<vec2<u32>>;
+
+fn shadow_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
+    return vec3<f32>(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
+}
+
+fn shadow_quat(r: vec3<f32>) -> vec4<f32> {
+    let angle = length(r);
+    if (angle < 1e-5) {
+        return normalize(vec4<f32>(0.5 * r, 1.0));
+    }
+    let half = 0.5 * angle;
+    return vec4<f32>(r * (sin(half) / angle), cos(half));
+}
+
+fn shadow_qrot(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> {
+    let t = 2.0 * cross(q.xyz, v);
+    return v + q.w * t + cross(q.xyz, t);
+}
+
+@vertex
+fn wood(
+    @location(0) position: vec3<f32>,
+    @location(4) limb: u32,
+) -> @builtin(position) vec4<f32> {
+    let tree_id = limb;
+    let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
+    var local_pos = position;
+    if (light.caster.y > 0.0) {
+        let s = clamp(position.y * tree.wind_sway.w, 0.0, 1.0);
+        let rv = vec3<f32>(tree.wind_sway.y, 0.0, -tree.wind_sway.x);
+        let q_chord = shadow_quat(rv * (0.5 * s));
+        let q_tan = shadow_quat(rv * s);
+        local_pos = shadow_qrot(q_chord, vec3<f32>(0.0, position.y, 0.0))
+            + shadow_qrot(q_tan, vec3<f32>(position.x, 0.0, position.z));
+    }
+    let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
+        + tree.pos_yaw.xyz;
+    return light.matrix * vec4<f32>(world_pos, 1.0);
+}
+
+@vertex
+fn foliage(
+    @builtin(instance_index) instance: u32,
+    @builtin(vertex_index) vertex_idx: u32,
+    @location(0) position: vec3<f32>,
+) -> @builtin(position) vec4<f32> {
+    let pair = packed[instance];
+    let placement_id = pair.x;
+    let tree_id = pair.y;
+    let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
+
+    let prefix = clamp(tree.box_ext_prefix.w, 1e-4, 1.0);
+    let stride = max(light.caster.x, 1.0);
+    let cap = select(16.0, light.caster.z, light.caster.z > 0.0);
+    let expand_scale = min(sqrt(stride / prefix), cap);
+    let expanded = light.centre.xyz + (position - light.centre.xyz) * expand_scale;
+    let local = select(position, expanded, vertex_idx < u32(light.centre.w));
+
+    let base = placement_id * LEAF_WORDS;
+    let words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
+    let placement = leaf_transform(words, tree.box_min_radius.xyz, tree.box_ext_prefix.xyz);
+    let local_seat = placement[3].xyz;
+    var local_pos = (placement * vec4<f32>(local, 1.0)).xyz;
+    if (light.caster.y > 0.0) {
+        let s = clamp(local_seat.y * tree.wind_sway.w, 0.0, 1.0);
+        let rv = vec3<f32>(tree.wind_sway.y, 0.0, -tree.wind_sway.x);
+        let q_chord = shadow_quat(rv * (0.5 * s));
+        let q_tan = shadow_quat(rv * s);
+        let swayed_seat = shadow_qrot(q_chord, vec3<f32>(0.0, local_seat.y, 0.0))
+            + shadow_qrot(q_tan, vec3<f32>(local_seat.x, 0.0, local_seat.z));
+        local_pos = swayed_seat + shadow_qrot(q_tan, local_pos - local_seat);
+    }
+    let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
+        + tree.pos_yaw.xyz;
+    return light.matrix * vec4<f32>(world_pos, 1.0);
+}
