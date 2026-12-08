@@ -34,6 +34,8 @@ pub enum RenderError {
     /// value off its range, a name the row does not have, or text that is not
     /// the row's JSON at all. Carries the words a caller shows its owner.
     Scene(String),
+    /// A caller supplied an invalid non-finite or out-of-range input (such as a placement).
+    InvalidInput(String),
     /// The still could not be written where it was asked for.
     Output { path: String, message: String },
 }
@@ -69,6 +71,7 @@ impl std::fmt::Display for RenderError {
             ),
             Self::Generation(error) => write!(f, "the generator rejected the tree: {error}"),
             Self::Scene(detail) => write!(f, "the scene row: {detail}"),
+            Self::InvalidInput(detail) => write!(f, "invalid input: {detail}"),
             Self::Output { path, message } => write!(f, "cannot write {path}: {message}"),
         }
     }

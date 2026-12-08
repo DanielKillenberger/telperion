@@ -14,9 +14,11 @@ use telperion_core::{
 
 mod draw;
 mod feedback;
+mod static_wood;
 mod target;
 pub(crate) use draw::CurveDraw;
 use feedback::Feedback;
+pub(crate) use static_wood::StaticWood;
 pub use target::{Budget, CurveReport};
 use target::{Shared, Target};
 
@@ -195,6 +197,11 @@ impl CurveGpu {
         ) = (None, None, None, None, None);
     }
 
+    /// True when `shared` already holds the surfaced camera wood for `(camera, viewport)`.
+    pub(crate) fn camera_is_current(&self, camera: &Camera, viewport: (u32, u32)) -> bool {
+        self.camera.is_some() && self.surfaced_camera == Some(viewer(camera, viewport))
+    }
+
     /// True when `shared` already holds the surfaced camera wood for the current
     /// view AND the entire tree's `bounds` stand inside the camera frustum (so no
     /// shadow-casting branch was frustum-culled out of the camera mesh).
@@ -304,32 +311,43 @@ impl CurveGpu {
         Some(remade)
     }
 
-    /// Surfaces the wood for `side` in one compute pass, which `timestamps`
-    /// stand around, as the frame's last `fit` sized it. A frame surfaces
-    /// the sun's view, draws its map, and only then the camera's: the two
-    /// write the same buffers.
-    pub(crate) fn surface(
-        &mut self,
+    /// Writes surfacing config and clears totals before opening a shared compute
+    /// pass. Returns true when pipelines and fitted views are ready.
+    pub(crate) fn prepare_surface(
+        &self,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         side: Side,
-        timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
-    ) {
-        let (Some(pipelines), Some(views)) = (compiled(gpu), &self.views) else {
-            return;
+    ) -> bool {
+        let (Some(_), Some(views)) = (compiled(gpu), &self.views) else {
+            return false;
         };
-        let (target, view, k) = match side {
-            Side::Camera => (&self.camera, &views[0], 0),
-            Side::Sun => (&self.sun, &views[1], 1),
+        let (target, view) = match side {
+            Side::Camera => (&self.camera, &views[0]),
+            Side::Sun => (&self.sun, &views[1]),
         };
         let t = target.as_ref().expect("fitted with its views");
         gpu.queue
             .write_buffer(&t.config, 0, bytemuck::cast_slice(&self.config(t, view)));
         encoder.clear_buffer(&t.totals, 0, None);
-        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-            label: Some("curve"),
-            timestamp_writes: timestamps,
-        });
+        true
+    }
+
+    /// Dispatches all eleven curve surfacing passes into an already-open pass.
+    pub(crate) fn surface_into_pass(
+        &self,
+        gpu: &Gpu,
+        pass: &mut wgpu::ComputePass<'_>,
+        side: Side,
+    ) {
+        let (Some(pipelines), Some(_)) = (compiled(gpu), &self.views) else {
+            return;
+        };
+        let target = match side {
+            Side::Camera => &self.camera,
+            Side::Sun => &self.sun,
+        };
+        let t = target.as_ref().expect("fitted with its views");
         let groups = self.count.div_ceil(256).max(1);
         let row = groups.min(gpu.device.limits().max_compute_workgroups_per_dimension);
         for (k, pipeline) in pipelines.iter().enumerate() {
@@ -344,13 +362,50 @@ impl CurveGpu {
                 _ => pass.dispatch_workgroups(row, groups.div_ceil(row), 1),
             }
         }
-        drop(pass);
+    }
+
+    /// Copies demand totals for feedback after the compute pass closes and
+    /// records whether the camera surface sits intact in `shared`.
+    pub(crate) fn finish_surface(&mut self, encoder: &mut wgpu::CommandEncoder, side: Side) {
+        let Some(views) = &self.views else { return };
+        let (target, view, k) = match side {
+            Side::Camera => (&self.camera, views[0], 0),
+            Side::Sun => (&self.sun, views[1], 1),
+        };
+        let Some(t) = target.as_ref() else { return };
         let totals = (*t.totals).clone();
-        self.feedback[k].copy(encoder, &totals);
+        let copied = self.feedback[k].copy(encoder, &totals);
         match side {
-            Side::Camera => self.surfaced_camera = Some(*view),
+            // Only cache the surfaced camera mesh when its demand readback was
+            // queued; if an earlier readback was still in flight, retry on the
+            // next frame so higher-demand views still grow capacity.
+            Side::Camera => self.surfaced_camera = copied.then_some(view),
             Side::Sun => self.surfaced_camera = None,
         }
+    }
+
+    /// Surfaces the wood for `side` in one compute pass, which `timestamps`
+    /// stand around, as the frame's last `fit` sized it. A frame surfaces
+    /// the sun's view, draws its map, and only then the camera's: the two
+    /// write the same buffers.
+    pub(crate) fn surface(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        side: Side,
+        timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
+    ) {
+        if !self.prepare_surface(gpu, encoder, side) {
+            return;
+        }
+        {
+            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("curve"),
+                timestamp_writes: timestamps,
+            });
+            self.surface_into_pass(gpu, &mut pass, side);
+        }
+        self.finish_surface(encoder, side);
     }
 
     /// Maps the demand each view's passes copied, once the frame that

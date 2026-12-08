@@ -170,6 +170,41 @@ impl Shadow {
         &self.module
     }
 
+    /// Allocates a 192-byte light uniform buffer and its matching bind group.
+    pub(crate) fn create_light_buffer(
+        &self,
+        gpu: &Gpu,
+        label: &str,
+    ) -> (crate::buffer::Owned, wgpu::BindGroup) {
+        let buffer = crate::buffer::Owned::create(
+            gpu,
+            &wgpu::BufferDescriptor {
+                label: Some(label),
+                size: size_of::<[f32; 48]>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            },
+        );
+        let group = self.make_light_group(gpu, &buffer, label);
+        (buffer, group)
+    }
+
+    pub(crate) fn make_light_group(
+        &self,
+        gpu: &Gpu,
+        buffer: &wgpu::Buffer,
+        label: &str,
+    ) -> wgpu::BindGroup {
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(label),
+            layout: &self.light_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            }],
+        })
+    }
+
     /// Stands the sun where the scene row puts it, for the frame about to be
     /// drawn.
     pub fn set_light(
@@ -182,22 +217,16 @@ impl Shadow {
         reference: telperion_core::foliage::Reference,
         wind: [[f32; 4]; 4],
     ) {
-        let mut uniform = [0.0f32; 48];
-        uniform[..16].copy_from_slice(&light.view_projection);
-        uniform[16] = stride as f32;
-        uniform[17] = (stride as f32
-            / prefix_share.clamp(crate::select::prefix::MIN_PREFIX_SHARE, 1.0))
-        .sqrt();
-        uniform[20..24].copy_from_slice(&shape);
-        let vector = |v: telperion_core::math::Vec3| [v.x as f32, v.y as f32, v.z as f32, 0.0];
-        uniform[24..28].copy_from_slice(&vector(reference.min));
-        uniform[28..32].copy_from_slice(&vector(reference.extent));
-        uniform[32..36].copy_from_slice(&wind[0]);
-        uniform[36..40].copy_from_slice(&wind[1]);
-        uniform[40..44].copy_from_slice(&wind[2]);
-        uniform[44..48].copy_from_slice(&wind[3]);
-        gpu.queue
-            .write_buffer(&self.light, 0, bytemuck::cast_slice(&uniform));
+        write_light(
+            gpu,
+            &self.light,
+            light,
+            stride,
+            prefix_share,
+            shape,
+            reference,
+            wind,
+        );
     }
 
     /// Opens the depth-only pass over the whole map, cleared to be drawn, or
@@ -306,3 +335,45 @@ impl Shadow {
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod kernel_test;
+
+/// Packs the 192-byte light uniform block read by `shadow.wgsl`.
+pub(crate) fn light_uniform(
+    light: &Light,
+    stride: u32,
+    prefix_share: f32,
+    shape: [f32; 4],
+    reference: telperion_core::foliage::Reference,
+    wind: [[f32; 4]; 4],
+) -> [f32; 48] {
+    let mut uniform = [0.0f32; 48];
+    uniform[..16].copy_from_slice(&light.view_projection);
+    uniform[16] = stride as f32;
+    uniform[17] =
+        (stride as f32 / prefix_share.clamp(crate::select::prefix::MIN_PREFIX_SHARE, 1.0)).sqrt();
+    uniform[20..24].copy_from_slice(&shape);
+    let vector = |v: telperion_core::math::Vec3| [v.x as f32, v.y as f32, v.z as f32, 0.0];
+    uniform[24..28].copy_from_slice(&vector(reference.min));
+    uniform[28..32].copy_from_slice(&vector(reference.extent));
+    uniform[32..36].copy_from_slice(&wind[0]);
+    uniform[36..40].copy_from_slice(&wind[1]);
+    uniform[40..44].copy_from_slice(&wind[2]);
+    uniform[44..48].copy_from_slice(&wind[3]);
+    uniform
+}
+
+/// Writes the 192-byte light uniform block into `buffer`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn write_light(
+    gpu: &Gpu,
+    buffer: &wgpu::Buffer,
+    light: &Light,
+    stride: u32,
+    prefix_share: f32,
+    shape: [f32; 4],
+    reference: telperion_core::foliage::Reference,
+    wind: [[f32; 4]; 4],
+) {
+    let uniform = light_uniform(light, stride, prefix_share, shape, reference, wind);
+    gpu.queue
+        .write_buffer(buffer, 0, bytemuck::cast_slice(&uniform));
+}

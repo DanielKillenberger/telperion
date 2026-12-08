@@ -1,6 +1,24 @@
 //! Fill the shared frame uniform from the scene row, material and fitted light.
 use super::*;
 
+/// Per-subject parameters needed to pack the shared `Uniforms` block.
+pub(crate) struct FrameInput<'a> {
+    pub row: &'a SceneRow,
+    pub material: &'a MaterialParams,
+    pub reflection: &'a Reflection,
+    pub stalk: [f32; 4],
+    pub colouring: f64,
+    pub mask: bool,
+    pub section_roundness: f64,
+    pub leaf_radius: f32,
+    pub band_shares: &'a BandShares,
+    pub crown: Option<Bounds>,
+    pub leaf_reference: telperion_core::foliage::Reference,
+    pub motion: telperion_core::motion::MotionRig,
+    pub wind_time: f32,
+    pub foliage_prefix: f32,
+}
+
 impl Scene {
     /// Writes the frame's one uniform block: where the eye stands and what it
     /// looks along, where the sun stands with the map it threw, and the two
@@ -13,300 +31,354 @@ impl Scene {
         light: &Light,
         view: View,
     ) {
-        let aspect = crate::pass::aspect_of(viewport);
-        // The pixels a metre spans at a metre, which thinning sizes a leaf
-        // on screen by, as selection does (fn-246).
-        let pixels = crate::select::frame::pixels_per_metre(
-            f64::from(viewport.1.max(1)),
-            camera.field_of_view,
+        let input = FrameInput {
+            row: &self.row,
+            material: &self.material,
+            reflection: &self.reflection,
+            stalk: self.stalk,
+            colouring: self.colouring,
+            mask: self.mask,
+            section_roundness: self.section_roundness,
+            leaf_radius: self.leaf_radius,
+            band_shares: &self.band_shares,
+            crown: self.crown,
+            leaf_reference: self.leaf_reference,
+            motion: self.motion,
+            wind_time: self.wind_time,
+            foliage_prefix: self.foliage_prefix,
+        };
+        let organ_dst = self
+            .organ_reference
+            .filter(|_| view != View::Leaf)
+            .map(|(reference, radius)| (&*self.organ_uniforms, reference, radius));
+        write_tree_uniforms(
+            gpu,
+            &self.uniforms,
+            organ_dst,
+            &input,
+            camera,
+            viewport,
+            light,
+            view,
         );
-        let (m, r) = (&self.material, &self.reflection);
-        let colour = |r: f64, g: f64, b: f64, w: f64| [r as f32, g as f32, b as f32, w as f32];
-        let clay = linear(CLAY);
-        let (right, up, forward) = axes(camera, aspect);
-        // A leaf on its own has no crown to stand deep inside, and the clay
-        // room takes no material term at all.
-        let inside = self
-            .crown
-            .filter(|_| view == View::Whole || view == View::Bare);
-        let centre = inside.map_or([0.0; 4], |b| {
-            let c = (b.min + b.max) * 0.5;
-            colour(c.x, c.y, c.z, 1.0)
-        });
-        // The leaf view binds one placement at identity, packed against a box
-        // of no extent, so it has to be decoded against that same box: the
-        // crown's own would carry the leaf off to wherever its words land in
-        // a box thirty metres wide.
-        let leaf_prefix = if view == View::Leaf {
-            1.0
-        } else {
-            f64::from(self.foliage_prefix)
-        };
-        let leaf_box = if view == View::Leaf {
-            telperion_core::foliage::Reference::default()
-        } else {
-            self.leaf_reference
-        };
-        let radii = inside.map_or([0.0; 4], |b| {
-            let half = (b.max - b.min) * 0.5;
-            colour(half.x, half.y, half.z, 0.0)
-        });
-        let [wind, motion_trunk, motion_branch, motion_gust] = self.wind_uniforms(view);
-        let mut uniforms = Uniforms {
-            view_projection: camera.view_projection(aspect),
-            sky: linear(SKY_LIGHT),
-            ground: linear(GROUND_LIGHT),
-            clay: [
-                clay[0],
-                clay[1],
-                clay[2],
-                f32::from(u8::from(view == View::Clay)),
-            ],
-            light_view_projection: light.view_projection,
-            shadow_filter: [
-                self.row.shadow_filter_texels as f32,
-                1.0 / crate::shadow::RESOLUTION as f32,
-                0.0,
-                0.0,
-            ],
-            shadow_offset: [
-                (self.row.shadow_normal_offset * light.texel_size) as f32,
-                0.0,
-                0.0,
-                0.0,
-            ],
-            sun: colour(self.row.sun_red, self.row.sun_green, self.row.sun_blue, 1.0),
-            sun_direction: light.direction,
-            eye: colour(
-                camera.position.x,
-                camera.position.y,
-                camera.position.z,
-                pixels,
-            ),
-            ray_right: colour(right.x, right.y, right.z, 0.0),
-            ray_up: colour(up.x, up.y, up.z, 0.0),
-            ray_forward: colour(forward.x, forward.y, forward.z, 0.0),
-            sky_zenith: colour(
-                self.row.sky_zenith_red,
-                self.row.sky_zenith_green,
-                self.row.sky_zenith_blue,
-                1.0,
-            ),
-            sky_horizon: colour(
-                self.row.sky_horizon_red,
-                self.row.sky_horizon_green,
-                self.row.sky_horizon_blue,
-                1.0,
-            ),
-            ground_colour: colour(
-                self.row.ground_red,
-                self.row.ground_green,
-                self.row.ground_blue,
-                1.0,
-            ),
-            bark: colour(m.bark_red, m.bark_green, m.bark_blue, m.bark_roughness),
-            bark_detail: colour(
-                m.ridge_scale,
-                m.plate_scale,
-                m.roughness_detail,
-                m.furrow_strength,
-            ),
-            leaf_detail: colour(
-                m.vein_scale,
-                m.vein_contrast,
-                self.section_roundness,
-                m.thickness,
-            ),
-            transmission: colour(
-                m.transmission_red,
-                m.transmission_green,
-                m.transmission_blue,
-                m.transmission_strength,
-            ),
-            leaf_front: colour(
-                m.leaf_front_red,
-                m.leaf_front_green,
-                m.leaf_front_blue,
-                m.interior_darkening,
-            ),
-            leaf_back: colour(m.leaf_back_red, m.leaf_back_green, m.leaf_back_blue, 1.0),
-            leaf_variation: [
-                m.hue_range_low as f32,
-                m.hue_range_high as f32,
-                m.brightness_range_low as f32,
-                m.brightness_range_high as f32,
-            ],
-            crown_centre: centre,
-            crown_radii: radii,
-            leaf_box_min: colour(
-                leaf_box.min.x,
-                leaf_box.min.y,
-                leaf_box.min.z,
-                f64::from(self.leaf_radius),
-            ),
-            leaf_box_extent: colour(
-                leaf_box.extent.x,
-                leaf_box.extent.y,
-                leaf_box.extent.z,
-                leaf_prefix,
-            ),
-            fissure: colour(
-                m.fissure_red,
-                m.fissure_green,
-                m.fissure_blue,
-                m.fissure_strength,
-            ),
-            crest: colour(m.crest_red, m.crest_green, m.crest_blue, m.crest_strength),
-            bark_colour_detail: colour(
-                m.bark_mottle_scale,
-                m.bark_mottle_strength,
-                m.cavity_strength,
-                m.sky_occlusion_strength,
-            ),
-            leaf_colour_detail: colour(
-                m.blade_mottle_scale,
-                m.blade_mottle_strength,
-                m.cuticle_gloss,
-                f64::from(self.band_shares.at(m.margin_width)),
-            ),
-            margin: colour(m.margin_red, m.margin_green, m.margin_blue, m.margin_width),
-            plate: colour(
-                m.plate_cell_scale,
-                m.plate_elongation,
-                m.plate_dome,
-                m.plate_edge_lift,
-            ),
-            bark_structure: colour(
-                m.plate_identity,
-                m.directional_occlusion,
-                m.depth_strength,
-                m.plate_furrow_width,
-            ),
-            weathering: colour(
-                m.weathering_red,
-                m.weathering_green,
-                m.weathering_blue,
-                m.weathering_strength,
-            ),
-            orientation: colour(
-                m.orientation_red,
-                m.orientation_green,
-                m.orientation_blue,
-                m.orientation_strength,
-            ),
-            shoot: colour(m.shoot_red, m.shoot_green, m.shoot_blue, m.shoot_radius),
-            canopy: colour(
-                m.canopy_normal,
-                m.light_wrap,
-                m.diffuse_transmission,
-                m.leaf_sheen,
-            ),
-            crown_shade: colour(m.crown_shade, m.lobe_shade, 0.0, 0.0),
-            lichen: colour(
-                m.lichen_red,
-                m.lichen_green,
-                m.lichen_blue,
-                m.lichen_strength,
-            ),
-            lichen_detail: colour(m.lichen_scale, m.lichen_coverage, 0.0, 0.0),
-            lenticel: colour(
-                m.lenticel_density,
-                m.lenticel_length,
-                m.lenticel_strength,
-                m.lenticel_tint,
-            ),
-            peel: colour(m.peel_red, m.peel_green, m.peel_blue, m.peel_curl),
-            reflectance: colour(
-                m.bark_reflectance,
-                m.leaf_reflectance,
-                r.margin,
-                r.roughness,
-            ),
-            grain: colour(
-                m.bark_grain_scale,
-                m.bark_grain_strength,
-                m.blade_grain_scale,
-                m.blade_grain_strength,
-            ),
-            plate_profile: colour(m.plate_edge_shape, 0.0, 0.0, 0.0),
-            leaf_dead: colour(
-                m.leaf_dead_red,
-                m.leaf_dead_green,
-                m.leaf_dead_blue,
-                self.colouring,
-            ),
-            mature: colour(
-                m.mature_red,
-                m.mature_green,
-                m.mature_blue,
-                m.mature_furrow_strength,
-            ),
-            mature_radius: colour(m.mature_radius, m.mature_span, 0.0, 0.0),
-            leaf_reflection: colour(r.back_tint[0], r.back_tint[1], r.back_tint[2], r.back),
-            bloom_eye: [0.0; 4],
-            stalk: [0.0; 4],
-            atmosphere: colour(
-                self.row.sky_glow,
-                self.row.haze_distance,
-                super::GROUND_REACH,
-                0.0,
-            ),
-            ground_dry: colour(
-                self.row.ground_dry_red,
-                self.row.ground_dry_green,
-                self.row.ground_dry_blue,
-                self.row.ground_variation,
-            ),
-            wind,
-            motion_trunk,
-            motion_branch,
-            motion_gust,
-        };
-        if self.mask {
-            // The clay room unlit and black: nothing but the flowers shows.
-            uniforms.clay = [0.0, 0.0, 0.0, uniforms.clay[3]];
-            (uniforms.sky, uniforms.ground) = ([0.0; 4], [0.0; 4]);
-        }
-        gpu.queue
-            .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
-        if let Some((reference, radius)) = self.organ_reference.filter(|_| view != View::Leaf) {
-            let mut organ = organ(uniforms, m, reference, radius);
-            organ.stalk = self.stalk;
-            if self.mask {
-                organ.clay = [1.0, 1.0, 1.0, organ.clay[3]];
-                (organ.sky, organ.ground) = ([1.0; 4], [1.0; 4]);
-            }
-            gpu.queue
-                .write_buffer(&self.organ_uniforms, 0, bytemuck::bytes_of(&organ));
-        }
     }
 
     /// The four wind/motion uniform rows shared identically by camera passes and
     /// the sun's shadow pass. Strength is zeroed in `View::Leaf`.
     pub fn wind_uniforms(&self, view: View) -> [[f32; 4]; 4] {
-        let rad = self.row.wind_direction.to_radians();
-        let strength = if view == View::Leaf {
-            0.0
-        } else {
-            self.row.wind_strength as f32
-        };
-        [
-            [rad.cos() as f32, rad.sin() as f32, strength, self.wind_time],
-            [
-                self.motion.height,
-                self.motion.trunk_compliance,
-                self.motion.trunk_freq,
-                self.row.wind_gust as f32,
-            ],
-            [
-                self.motion.branch_compliance,
-                self.motion.branch_freq,
-                self.motion.flutter_amp,
-                self.motion.flex_radius,
-            ],
-            [self.motion.gust_wavelength, 0.0, 0.0, 0.0],
-        ]
+        wind_uniforms(&self.row, self.motion, self.wind_time, view)
     }
+}
+
+/// Packs and writes one tree's scene uniform buffer (and optional organ buffer).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn write_tree_uniforms(
+    gpu: &Gpu,
+    buffer: &wgpu::Buffer,
+    organ_target: Option<(&wgpu::Buffer, telperion_core::foliage::Reference, f32)>,
+    input: &FrameInput<'_>,
+    camera: &crate::Camera,
+    viewport: (u32, u32),
+    light: &Light,
+    view: View,
+) {
+    let mut uniforms = build_uniforms(input, camera, viewport, light, view);
+    if input.mask {
+        // The clay room unlit and black: nothing but the flowers shows.
+        uniforms.clay = [0.0, 0.0, 0.0, uniforms.clay[3]];
+        (uniforms.sky, uniforms.ground) = ([0.0; 4], [0.0; 4]);
+    }
+    gpu.queue
+        .write_buffer(buffer, 0, bytemuck::bytes_of(&uniforms));
+    if let Some((organ_buf, reference, radius)) = organ_target {
+        let mut organ = organ(uniforms, input.material, reference, radius);
+        organ.stalk = input.stalk;
+        if input.mask {
+            organ.clay = [1.0, 1.0, 1.0, organ.clay[3]];
+            (organ.sky, organ.ground) = ([1.0; 4], [1.0; 4]);
+        }
+        gpu.queue
+            .write_buffer(organ_buf, 0, bytemuck::bytes_of(&organ));
+    }
+}
+
+fn build_uniforms(
+    input: &FrameInput<'_>,
+    camera: &crate::Camera,
+    viewport: (u32, u32),
+    light: &Light,
+    view: View,
+) -> Uniforms {
+    let aspect = crate::pass::aspect_of(viewport);
+    // The pixels a metre spans at a metre, which thinning sizes a leaf
+    // on screen by, as selection does (fn-246).
+    let pixels =
+        crate::select::frame::pixels_per_metre(f64::from(viewport.1.max(1)), camera.field_of_view);
+    let (row, m, r) = (input.row, input.material, input.reflection);
+    let colour = |r: f64, g: f64, b: f64, w: f64| [r as f32, g as f32, b as f32, w as f32];
+    let clay = linear(CLAY);
+    let (right, up, forward) = axes(camera, aspect);
+    // A leaf on its own has no crown to stand deep inside, and the clay
+    // room takes no material term at all.
+    let inside = input
+        .crown
+        .filter(|_| view == View::Whole || view == View::Bare);
+    let centre = inside.map_or([0.0; 4], |b| {
+        let c = (b.min + b.max) * 0.5;
+        colour(c.x, c.y, c.z, 1.0)
+    });
+    // The leaf view binds one placement at identity, packed against a box
+    // of no extent, so it has to be decoded against that same box: the
+    // crown's own would carry the leaf off to wherever its words land in
+    // a box thirty metres wide.
+    let leaf_prefix = if view == View::Leaf {
+        1.0
+    } else {
+        f64::from(input.foliage_prefix)
+    };
+    let leaf_box = if view == View::Leaf {
+        telperion_core::foliage::Reference::default()
+    } else {
+        input.leaf_reference
+    };
+    let radii = inside.map_or([0.0; 4], |b| {
+        let half = (b.max - b.min) * 0.5;
+        colour(half.x, half.y, half.z, 0.0)
+    });
+    let [wind, motion_trunk, motion_branch, motion_gust] =
+        wind_uniforms(row, input.motion, input.wind_time, view);
+    Uniforms {
+        view_projection: camera.view_projection(aspect),
+        sky: linear(SKY_LIGHT),
+        ground: linear(GROUND_LIGHT),
+        clay: [
+            clay[0],
+            clay[1],
+            clay[2],
+            f32::from(u8::from(view == View::Clay)),
+        ],
+        light_view_projection: light.view_projection,
+        shadow_filter: [
+            row.shadow_filter_texels as f32,
+            1.0 / crate::shadow::RESOLUTION as f32,
+            0.0,
+            0.0,
+        ],
+        shadow_offset: [
+            (row.shadow_normal_offset * light.texel_size) as f32,
+            0.0,
+            0.0,
+            0.0,
+        ],
+        sun: colour(row.sun_red, row.sun_green, row.sun_blue, 1.0),
+        sun_direction: light.direction,
+        eye: colour(
+            camera.position.x,
+            camera.position.y,
+            camera.position.z,
+            pixels,
+        ),
+        ray_right: colour(right.x, right.y, right.z, 0.0),
+        ray_up: colour(up.x, up.y, up.z, 0.0),
+        ray_forward: colour(forward.x, forward.y, forward.z, 0.0),
+        sky_zenith: colour(
+            row.sky_zenith_red,
+            row.sky_zenith_green,
+            row.sky_zenith_blue,
+            1.0,
+        ),
+        sky_horizon: colour(
+            row.sky_horizon_red,
+            row.sky_horizon_green,
+            row.sky_horizon_blue,
+            1.0,
+        ),
+        ground_colour: colour(row.ground_red, row.ground_green, row.ground_blue, 1.0),
+        bark: colour(m.bark_red, m.bark_green, m.bark_blue, m.bark_roughness),
+        bark_detail: colour(
+            m.ridge_scale,
+            m.plate_scale,
+            m.roughness_detail,
+            m.furrow_strength,
+        ),
+        leaf_detail: colour(
+            m.vein_scale,
+            m.vein_contrast,
+            input.section_roundness,
+            m.thickness,
+        ),
+        transmission: colour(
+            m.transmission_red,
+            m.transmission_green,
+            m.transmission_blue,
+            m.transmission_strength,
+        ),
+        leaf_front: colour(
+            m.leaf_front_red,
+            m.leaf_front_green,
+            m.leaf_front_blue,
+            m.interior_darkening,
+        ),
+        leaf_back: colour(m.leaf_back_red, m.leaf_back_green, m.leaf_back_blue, 1.0),
+        leaf_variation: [
+            m.hue_range_low as f32,
+            m.hue_range_high as f32,
+            m.brightness_range_low as f32,
+            m.brightness_range_high as f32,
+        ],
+        crown_centre: centre,
+        crown_radii: radii,
+        leaf_box_min: colour(
+            leaf_box.min.x,
+            leaf_box.min.y,
+            leaf_box.min.z,
+            f64::from(input.leaf_radius),
+        ),
+        leaf_box_extent: colour(
+            leaf_box.extent.x,
+            leaf_box.extent.y,
+            leaf_box.extent.z,
+            leaf_prefix,
+        ),
+        fissure: colour(
+            m.fissure_red,
+            m.fissure_green,
+            m.fissure_blue,
+            m.fissure_strength,
+        ),
+        crest: colour(m.crest_red, m.crest_green, m.crest_blue, m.crest_strength),
+        bark_colour_detail: colour(
+            m.bark_mottle_scale,
+            m.bark_mottle_strength,
+            m.cavity_strength,
+            m.sky_occlusion_strength,
+        ),
+        leaf_colour_detail: colour(
+            m.blade_mottle_scale,
+            m.blade_mottle_strength,
+            m.cuticle_gloss,
+            f64::from(input.band_shares.at(m.margin_width)),
+        ),
+        margin: colour(m.margin_red, m.margin_green, m.margin_blue, m.margin_width),
+        plate: colour(
+            m.plate_cell_scale,
+            m.plate_elongation,
+            m.plate_dome,
+            m.plate_edge_lift,
+        ),
+        bark_structure: colour(
+            m.plate_identity,
+            m.directional_occlusion,
+            m.depth_strength,
+            m.plate_furrow_width,
+        ),
+        weathering: colour(
+            m.weathering_red,
+            m.weathering_green,
+            m.weathering_blue,
+            m.weathering_strength,
+        ),
+        orientation: colour(
+            m.orientation_red,
+            m.orientation_green,
+            m.orientation_blue,
+            m.orientation_strength,
+        ),
+        shoot: colour(m.shoot_red, m.shoot_green, m.shoot_blue, m.shoot_radius),
+        canopy: colour(
+            m.canopy_normal,
+            m.light_wrap,
+            m.diffuse_transmission,
+            m.leaf_sheen,
+        ),
+        crown_shade: colour(m.crown_shade, m.lobe_shade, 0.0, 0.0),
+        lichen: colour(
+            m.lichen_red,
+            m.lichen_green,
+            m.lichen_blue,
+            m.lichen_strength,
+        ),
+        lichen_detail: colour(m.lichen_scale, m.lichen_coverage, 0.0, 0.0),
+        lenticel: colour(
+            m.lenticel_density,
+            m.lenticel_length,
+            m.lenticel_strength,
+            m.lenticel_tint,
+        ),
+        peel: colour(m.peel_red, m.peel_green, m.peel_blue, m.peel_curl),
+        reflectance: colour(
+            m.bark_reflectance,
+            m.leaf_reflectance,
+            r.margin,
+            r.roughness,
+        ),
+        grain: colour(
+            m.bark_grain_scale,
+            m.bark_grain_strength,
+            m.blade_grain_scale,
+            m.blade_grain_strength,
+        ),
+        plate_profile: colour(m.plate_edge_shape, 0.0, 0.0, 0.0),
+        leaf_dead: colour(
+            m.leaf_dead_red,
+            m.leaf_dead_green,
+            m.leaf_dead_blue,
+            input.colouring,
+        ),
+        mature: colour(
+            m.mature_red,
+            m.mature_green,
+            m.mature_blue,
+            m.mature_furrow_strength,
+        ),
+        mature_radius: colour(m.mature_radius, m.mature_span, 0.0, 0.0),
+        leaf_reflection: colour(r.back_tint[0], r.back_tint[1], r.back_tint[2], r.back),
+        bloom_eye: [0.0; 4],
+        stalk: [0.0; 4],
+        atmosphere: colour(row.sky_glow, row.haze_distance, super::GROUND_REACH, 0.0),
+        ground_dry: colour(
+            row.ground_dry_red,
+            row.ground_dry_green,
+            row.ground_dry_blue,
+            row.ground_variation,
+        ),
+        wind,
+        motion_trunk,
+        motion_branch,
+        motion_gust,
+    }
+}
+
+/// The four wind/motion uniform rows shared identically by camera passes and
+/// the sun's shadow pass. Strength is zeroed in `View::Leaf`.
+pub(crate) fn wind_uniforms(
+    row: &SceneRow,
+    motion: telperion_core::motion::MotionRig,
+    wind_time: f32,
+    view: View,
+) -> [[f32; 4]; 4] {
+    let rad = row.wind_direction.to_radians();
+    let strength = if view == View::Leaf {
+        0.0
+    } else {
+        row.wind_strength as f32
+    };
+    [
+        [rad.cos() as f32, rad.sin() as f32, strength, wind_time],
+        [
+            motion.height,
+            motion.trunk_compliance,
+            motion.trunk_freq,
+            row.wind_gust as f32,
+        ],
+        [
+            motion.branch_compliance,
+            motion.branch_freq,
+            motion.flutter_amp,
+            motion.flex_radius,
+        ],
+        [motion.gust_wavelength, 0.0, 0.0, 0.0],
+    ]
 }
 
 /// The flowers' block (fn-216): the frame's, drawn by the same leaf shader,

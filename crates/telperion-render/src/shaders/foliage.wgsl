@@ -20,7 +20,9 @@
 @group(3) @binding(0) var<storage, read> limbs: array<LimbPose>;
 
 struct Varying {
-    @builtin(position) clip: vec4<f32>,
+    // Invariant: the depth prepass and the lit pass compute the same position
+    // in two pipelines, and the lit pass tests against the prepass's depth.
+    @builtin(position) @invariant clip: vec4<f32>,
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
     // One seed and crown depth per placement. Carry the seed once for both
@@ -138,6 +140,9 @@ fn vertex(
     }
     return out;
 }
+
+@fragment
+fn depth_only() {}
 
 // Vein widths are in leaf coordinates; a pixel footprint filters the lines
 // on every level, without a level-dependent phase or per-triangle randomness.

@@ -73,3 +73,28 @@ fn a_callers_ceiling_still_refuses_by_name() {
         "{refused:?}"
     );
 }
+
+#[test]
+fn broadleaf_composite_sprays_carry_multi_level_lods() {
+    for preset in [Preset::EuropeanBeech, Preset::SilverBirch] {
+        let built = pipeline::build(&family(preset, Some(20.0)), request()).unwrap();
+        let elem = built.outputs.element.unwrap();
+        assert!(
+            elem.levels.len() >= 2,
+            "{preset:?}: expected multi-level spray LODs, got {}",
+            elem.levels.len()
+        );
+        let coarsest_tris = elem.levels[0].indices.len() / 3;
+        let finest_tris = elem.indices.len() / 3;
+        assert!(
+            coarsest_tris < finest_tris / 4,
+            "{preset:?}: coarsest ({coarsest_tris}) not simplified vs finest ({finest_tris})"
+        );
+        assert_eq!(elem.levels.last().unwrap().deviation, 0.0);
+        for w in elem.levels.windows(2) {
+            assert!(w[0].deviation >= w[1].deviation);
+        }
+        let max_v = elem.positions.len() as u32;
+        assert!(elem.level_indices.iter().all(|&i| i < max_v));
+    }
+}

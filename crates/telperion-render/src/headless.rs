@@ -3,10 +3,10 @@
 use std::path::Path;
 
 use crate::{
-    device::{RenderError, Result},
-    pass::{attachment, Target},
+    device::{Gpu, RenderError, Result},
+    pass::{attachment, Surface, Target},
     scene::DEPTH_FORMAT,
-    Camera, FrameStats, Renderer,
+    Camera, ForestRenderer, FrameStats, Renderer,
 };
 
 /// The colour format the still is rendered and read back in. Reading an sRGB
@@ -52,8 +52,24 @@ pub struct Frame {
 impl Frame {
     /// The textures for one frame of this renderer, at this size.
     pub fn new(renderer: &Renderer, label: &str, size: (u32, u32)) -> Self {
-        let (gpu, samples) = (renderer.gpu(), renderer.samples());
-        let format = renderer.colour_format();
+        Self::from_surface(
+            renderer.gpu(),
+            Surface {
+                format: renderer.colour_format(),
+                samples: renderer.samples(),
+            },
+            label,
+            size,
+        )
+    }
+
+    /// The textures for one frame of a `ForestRenderer`, at this size.
+    pub fn for_forest(forest: &ForestRenderer, label: &str, size: (u32, u32)) -> Self {
+        Self::from_surface(forest.gpu(), forest.surface(), label, size)
+    }
+
+    pub(crate) fn from_surface(gpu: &Gpu, surface: Surface, label: &str, size: (u32, u32)) -> Self {
+        let (format, samples) = (surface.format, surface.samples);
         let colour = attachment(gpu, label, format, size, samples);
         let depth = attachment(gpu, &format!("{label} depth"), DEPTH_FORMAT, size, samples);
         let resolved =
@@ -98,12 +114,22 @@ pub fn render(renderer: &mut Renderer, camera: &Camera, width: u32, height: u32)
         }
     }
 
+    readback(renderer.gpu(), &frame, width, height, stats)
+}
+
+/// Copies `frame`'s resolved picture back to the host as a tightly packed `Still`.
+pub(crate) fn readback(
+    gpu: &Gpu,
+    frame: &Frame,
+    width: u32,
+    height: u32,
+    stats: FrameStats,
+) -> Result<Still> {
     // Rows land in the readback buffer padded to the copy alignment; the
     // padding is stripped on the way into the still.
     let tight = width * CHANNELS as u32;
     let padded =
         tight.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-    let gpu = renderer.gpu();
     let readback = crate::buffer::Owned::create(
         gpu,
         &wgpu::BufferDescriptor {

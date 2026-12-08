@@ -1,0 +1,484 @@
+//! GPU integration tests for `ForestRenderer`: multi-tree placement,
+//! distance-driven LOD tier transitions and frustum culling, 8-tree unique
+//! mixed-species grove (calm and wind), and refusal of non-finite placements.
+use telperion_core::{math::Vec3, mesh, presets::Preset, Family};
+use telperion_render::{
+    Camera, ForestRenderer, Frame, RenderError, SceneRow, Session, Still, TierPolicy,
+    TreePlacement, FIELD_OF_VIEW, STILL_FORMAT,
+};
+
+mod common;
+use common::gpu;
+
+fn grow(preset: Preset, seed: u32, age: f64) -> (Family, mesh::TreeMesh) {
+    let mut family = preset.parameters();
+    family.skeleton.seed = seed;
+    family.age = age;
+    let built = mesh::drawn(&family).expect("tree grew and built mesh");
+    (family, built)
+}
+
+fn diff_pixels_in_region(a: &Still, b: &Still, x0: u32, x1: u32, y0: u32, y1: u32) -> usize {
+    assert_eq!((a.width, a.height), (b.width, b.height));
+    let mut changed = 0usize;
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let idx = ((y * a.width + x) * 4) as usize;
+            let dr = a.rgba[idx].abs_diff(b.rgba[idx]);
+            let dg = a.rgba[idx + 1].abs_diff(b.rgba[idx + 1]);
+            let db = a.rgba[idx + 2].abs_diff(b.rgba[idx + 2]);
+            if dr.max(dg).max(db) > 3 {
+                changed += 1;
+            }
+        }
+    }
+    changed
+}
+
+fn darkened_pixels_in_region(
+    still: &Still,
+    empty: &Still,
+    x0: u32,
+    x1: u32,
+    y0: u32,
+    y1: u32,
+) -> usize {
+    assert_eq!((still.width, still.height), (empty.width, empty.height));
+    let luma = |s: &Still, idx: usize| -> i32 {
+        i32::from(s.rgba[idx]) * 299
+            + i32::from(s.rgba[idx + 1]) * 587
+            + i32::from(s.rgba[idx + 2]) * 114
+    };
+    let mut darkened = 0usize;
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let idx = ((y * still.width + x) * 4) as usize;
+            if luma(empty, idx) - luma(still, idx) > 10_000 {
+                darkened += 1;
+            }
+        }
+    }
+    darkened
+}
+
+#[test]
+fn two_placed_trees_occupy_distinct_regions_and_cast_shadows() {
+    let Some(gpu) = gpu() else { return };
+    let (oak_family, oak_mesh) = grow(Preset::OregonWhiteOak, 11, 16.0);
+    let (spruce_family, spruce_mesh) = grow(Preset::NorwaySpruce, 12, 16.0);
+
+    let left_place = TreePlacement::new(Vec3::new(-8.0, 0.0, 0.0), 0.35);
+    let right_place = TreePlacement::new(Vec3::new(8.0, 0.0, 0.0), -0.9);
+    let left_wb = left_place.world_bounds(oak_mesh.bounds);
+    let right_wb = right_place.world_bounds(spruce_mesh.bounds);
+
+    let scene = SceneRow {
+        sun_azimuth: 145.0,
+        sun_elevation: 32.0,
+        ..Default::default()
+    };
+    let camera = Camera {
+        position: Vec3::new(0.0, 7.0, 34.0),
+        target: Vec3::new(0.0, 4.5, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.1,
+        far: 500.0,
+    };
+
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    forest.set_scene(scene);
+    assert!(forest.is_empty());
+    let empty_still = forest
+        .render(&camera, 512, 288)
+        .expect("empty forest renders sky and ground");
+
+    assert_eq!(
+        forest.add_tree(&oak_mesh, &oak_family, left_place).unwrap(),
+        0
+    );
+    assert_eq!(
+        forest
+            .add_tree(&spruce_mesh, &spruce_family, right_place)
+            .unwrap(),
+        1
+    );
+    assert_eq!(forest.len(), 2);
+
+    let bounds = forest.bounds().expect("combined bounds exist");
+    assert!(bounds.min.x <= left_wb.min.x + 1e-9 && bounds.max.x >= right_wb.max.x - 1e-9);
+    assert!(bounds.min.y <= left_wb.min.y.min(right_wb.min.y) + 1e-9);
+    assert!(bounds.max.y >= left_wb.max.y.max(right_wb.max.y) - 1e-9);
+
+    let frame = Frame::for_forest(&forest, "two trees", (512, 288));
+    let stats = forest.draw(&camera, (512, 288), frame.target());
+    assert!(
+        forest.frame_error().is_none(),
+        "GPU error: {:?}",
+        forest.frame_error()
+    );
+    assert_eq!(stats.culled_trees, 0);
+    assert_eq!(stats.hero_trees + stats.mid_trees + stats.far_trees, 2);
+
+    // Second calm frame with same sun/camera reuses the cached shadow map.
+    let _ = forest.draw(&camera, (512, 288), frame.target());
+    assert!(
+        forest.shadow_cached(),
+        "calm repeat frame should cache shadows"
+    );
+
+    let still = forest
+        .render(&camera, 512, 288)
+        .expect("two-tree forest still renders");
+    assert!(still.has_subject());
+
+    let left_changed = diff_pixels_in_region(&still, &empty_still, 0, 256, 0, 288);
+    let right_changed = diff_pixels_in_region(&still, &empty_still, 256, 512, 0, 288);
+    assert!(
+        left_changed > 400,
+        "left half should contain the placed oak + shadow, only {left_changed} pixels differed"
+    );
+    assert!(
+        right_changed > 400,
+        "right half should contain the placed spruce + shadow, only {right_changed} pixels differed"
+    );
+
+    // Lower foreground ground rows should be visibly darkened by both trees' shadows.
+    let left_ground_shadow = darkened_pixels_in_region(&still, &empty_still, 0, 256, 205, 288);
+    let right_ground_shadow = darkened_pixels_in_region(&still, &empty_still, 256, 512, 205, 288);
+    assert!(
+        left_ground_shadow > 50,
+        "left tree should darken foreground ground with its shadow, only {left_ground_shadow} pixels darkened"
+    );
+    assert!(
+        right_ground_shadow > 50,
+        "right tree should darken foreground ground with its shadow, only {right_ground_shadow} pixels darkened"
+    );
+}
+
+#[test]
+fn tier_policy_transitions_hero_mid_far_and_culled() {
+    let Some(gpu) = gpu() else { return };
+    let (family, mesh) = grow(Preset::OregonWhiteOak, 21, 16.0);
+    let full_leaves = mesh.foliage_instances() as u32;
+    assert!(full_leaves > 0);
+
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    forest.set_tier_policy(TierPolicy::default());
+    forest
+        .add_tree(&mesh, &family, TreePlacement::default())
+        .expect("valid placement");
+
+    let viewport = (1280, 720);
+    let b = mesh.bounds;
+    let mid_y = 0.5 * (b.min.y + b.max.y);
+    let height = (b.max.y - b.min.y).max(1.0);
+    // TierPolicy thresholds are normalized to a 1080 px reference viewport height.
+    let ref_ppm = 1080.0 / (2.0 * (FIELD_OF_VIEW.to_radians() * 0.5).tan());
+    let cam = |position: Vec3, target: Vec3| Camera {
+        position,
+        target,
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.1,
+        far: 1_000.0,
+    };
+    let target = Vec3::new(0.0, mid_y, 0.0);
+    let near_z = height * ref_ppm / 600.0;
+    let mid_z = height * ref_ppm / 260.0;
+    let far_z = height * ref_ppm / 80.0;
+
+    let near_cam = cam(Vec3::new(0.0, mid_y, near_z), target);
+    let near_pan = cam(Vec3::new(0.5, mid_y, near_z), target);
+    let mid_cam = cam(Vec3::new(0.0, mid_y, mid_z), target);
+    let mid_pan = cam(Vec3::new(0.5, mid_y, mid_z), target);
+    let far_cam = cam(Vec3::new(0.0, mid_y, far_z), target);
+    let far_pan = cam(Vec3::new(0.5, mid_y, far_z), target);
+    let away_cam = cam(
+        Vec3::new(0.0, mid_y, near_z),
+        Vec3::new(0.0, mid_y, near_z + 50.0),
+    );
+
+    let frame = forest.frame("tier check", viewport);
+
+    // 1. Near -> Hero (first frame builds shadow map; after Hero budget settles, pan hits cache).
+    let hero_stats = forest.draw(&near_cam, viewport, frame.target());
+    assert!(
+        forest.frame_error().is_none(),
+        "GPU error: {:?}",
+        forest.frame_error()
+    );
+    assert_eq!(
+        hero_stats.hero_trees, 1,
+        "near camera should classify Hero: {hero_stats:?}"
+    );
+    assert!(!forest.shadow_cached(), "first frame must build shadow map");
+    for _ in 0..3 {
+        let _ = forest
+            .gpu()
+            .device
+            .poll(wgpu::PollType::wait_indefinitely());
+        let _ = forest.draw(&near_cam, viewport, frame.target());
+    }
+    let _ = forest
+        .gpu()
+        .device
+        .poll(wgpu::PollType::wait_indefinitely());
+    let hero_pan = forest.draw(&near_pan, viewport, frame.target());
+    assert_eq!(hero_pan.hero_trees, 1);
+    assert!(
+        forest.shadow_cached(),
+        "camera pan within Hero tier should reuse cached shadow map"
+    );
+
+    // 2. Hero -> Mid transition invalidates shadow cache and reduces foliage prefix.
+    let mid_stats = forest.draw(&mid_cam, viewport, frame.target());
+    assert!(
+        forest.frame_error().is_none(),
+        "GPU error: {:?}",
+        forest.frame_error()
+    );
+    assert_eq!(
+        mid_stats.mid_trees, 1,
+        "mid camera should classify Mid: {mid_stats:?}"
+    );
+    assert!(
+        !forest.shadow_cached(),
+        "Hero -> Mid transition must invalidate shadow cache"
+    );
+    assert!(
+        mid_stats.foliage_instances > 0 && mid_stats.foliage_instances < full_leaves,
+        "Mid foliage ({}) should be reduced below full crown ({full_leaves})",
+        mid_stats.foliage_instances
+    );
+    let _ = forest.draw(&mid_pan, viewport, frame.target());
+    assert!(
+        forest.shadow_cached(),
+        "camera pan within Mid tier should reuse cached shadow map"
+    );
+
+    // 3. Mid -> Far transition invalidates shadow cache and reduces foliage prefix further.
+    let far_stats = forest.draw(&far_cam, viewport, frame.target());
+    assert!(
+        forest.frame_error().is_none(),
+        "GPU error: {:?}",
+        forest.frame_error()
+    );
+    assert_eq!(
+        far_stats.far_trees, 1,
+        "far camera should classify Far: {far_stats:?}"
+    );
+    assert!(
+        !forest.shadow_cached(),
+        "Mid -> Far transition must invalidate shadow cache"
+    );
+    assert!(
+        far_stats.foliage_instances > 0
+            && far_stats.foliage_instances < mid_stats.foliage_instances,
+        "Far foliage ({}) should be strictly less than Mid foliage ({})",
+        far_stats.foliage_instances,
+        mid_stats.foliage_instances
+    );
+    let _ = forest.draw(&far_pan, viewport, frame.target());
+    assert!(
+        forest.shadow_cached(),
+        "camera pan within Far tier should reuse cached shadow map"
+    );
+
+    // 4. Far -> Culled transition invalidates shadow cache.
+    let culled_stats = forest.draw(&away_cam, viewport, frame.target());
+    assert!(
+        forest.frame_error().is_none(),
+        "GPU error: {:?}",
+        forest.frame_error()
+    );
+    assert_eq!(
+        culled_stats.culled_trees, 1,
+        "turned-away camera should classify Culled: {culled_stats:?}"
+    );
+    assert!(
+        !forest.shadow_cached(),
+        "Far -> Culled transition must invalidate shadow cache"
+    );
+    let _ = forest.draw(&away_cam, viewport, frame.target());
+    assert!(
+        forest.shadow_cached(),
+        "repeat Culled frame should reuse cached shadow map"
+    );
+
+    // 5. Culled -> Hero upgrade invalidates shadow cache and renders Hero fine sun shadows.
+    let back_hero = forest.draw(&near_cam, viewport, frame.target());
+    assert!(
+        forest.frame_error().is_none(),
+        "GPU error: {:?}",
+        forest.frame_error()
+    );
+    assert_eq!(back_hero.hero_trees, 1);
+    assert!(
+        !forest.shadow_cached(),
+        "Culled -> Hero upgrade must invalidate shadow cache"
+    );
+
+    // 6. Active wind updates (including repeated set_wind_time(1.0)) and calm reset invalidate shadows.
+    let _ = forest.draw(&mid_cam, viewport, frame.target());
+    let _ = forest.draw(&mid_cam, viewport, frame.target());
+    assert!(forest.shadow_cached());
+
+    let windy = SceneRow {
+        wind_strength: 0.6,
+        wind_direction: 30.0,
+        wind_gust: 0.6,
+        ..Default::default()
+    };
+    forest.set_scene(windy);
+    forest.set_wind_time(1.0);
+    let _ = forest.draw(&mid_cam, viewport, frame.target());
+    assert!(
+        !forest.shadow_cached(),
+        "first active wind step must invalidate shadows"
+    );
+    let _ = forest.draw(&mid_cam, viewport, frame.target());
+    assert!(
+        forest.shadow_cached(),
+        "repeat draw with unchanged wind poses should cache shadows"
+    );
+
+    forest.set_wind_time(1.0);
+    let _ = forest.draw(&mid_cam, viewport, frame.target());
+    assert!(
+        !forest.shadow_cached(),
+        "repeated set_wind_time(1.0) under active wind must invalidate shadows"
+    );
+
+    forest.set_scene(SceneRow::default());
+    let _ = forest.draw(&mid_cam, viewport, frame.target());
+    assert!(
+        !forest.shadow_cached(),
+        "resetting wind to calm must invalidate shadows"
+    );
+    assert!(
+        forest.frame_error().is_none(),
+        "GPU error: {:?}",
+        forest.frame_error()
+    );
+}
+
+#[test]
+fn eight_unique_mixed_trees_render_calm_and_in_wind() {
+    let Some(gpu) = gpu() else { return };
+    let specs = [
+        (Preset::OregonWhiteOak, 1, Vec3::new(-6.0, 0.0, 4.0), 0.2),
+        (Preset::OregonWhiteOak, 2, Vec3::new(9.0, 0.0, -8.0), 1.4),
+        (Preset::EuropeanBeech, 3, Vec3::new(5.5, 0.0, 5.0), -0.6),
+        (Preset::EuropeanBeech, 4, Vec3::new(-11.0, 0.0, -10.0), 2.1),
+        (Preset::NorwaySpruce, 5, Vec3::new(-1.5, 0.0, -5.0), 0.8),
+        (Preset::NorwaySpruce, 6, Vec3::new(13.0, 0.0, -18.0), -1.7),
+        (Preset::SilverBirch, 7, Vec3::new(-14.0, 0.0, 2.0), 0.5),
+        (Preset::SilverBirch, 8, Vec3::new(2.0, 0.0, -24.0), 2.8),
+    ];
+
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    for (preset, seed, pos, yaw) in specs {
+        let (family, mesh) = grow(preset, seed, 14.0);
+        forest
+            .add_tree(&mesh, &family, TreePlacement::new(pos, yaw))
+            .expect("unique grove tree added");
+    }
+    assert_eq!(forest.len(), 8);
+
+    let camera = Camera {
+        position: Vec3::new(0.0, 8.5, 30.0),
+        target: Vec3::new(0.0, 5.0, -6.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.1,
+        far: 500.0,
+    };
+
+    let calm_row = SceneRow {
+        sun_azimuth: 135.0,
+        sun_elevation: 36.0,
+        wind_strength: 0.0,
+        ..Default::default()
+    };
+    forest.set_scene(calm_row);
+    forest.set_wind_time(0.0);
+    let calm = forest
+        .render(&camera, 640, 360)
+        .expect("calm 8-tree grove renders");
+    assert!(
+        forest.frame_error().is_none(),
+        "calm GPU error: {:?}",
+        forest.frame_error()
+    );
+    assert!(calm.has_subject());
+
+    let windy_row = SceneRow {
+        wind_strength: 0.6,
+        wind_direction: 25.0,
+        wind_gust: 0.6,
+        ..calm_row
+    };
+    forest.set_scene(windy_row);
+    forest.set_wind_time(1.5);
+    let windy = forest
+        .render(&camera, 640, 360)
+        .expect("windy 8-tree grove renders");
+    assert!(
+        forest.frame_error().is_none(),
+        "windy GPU error: {:?}",
+        forest.frame_error()
+    );
+    assert!(windy.has_subject());
+
+    let changed = diff_pixels_in_region(&calm, &windy, 0, 640, 0, 360);
+    assert!(
+        changed > 200,
+        "windy grove should visibly differ from calm grove, only {changed} pixels changed"
+    );
+
+    if let Ok(session) = Session::new(forest.gpu()) {
+        let frame = forest.frame("timed grove", (640, 360));
+        let _ = forest.draw_timed(&camera, (640, 360), frame.target(), session.timed());
+        assert!(
+            forest.frame_error().is_none(),
+            "timed GPU error: {:?}",
+            forest.frame_error()
+        );
+        session.resolve(forest.gpu());
+        let ms = session
+            .read_ms(forest.gpu())
+            .expect("timestamp readback succeeds");
+        assert!(
+            ms.iter().all(|v| v.is_finite() && *v >= 0.0),
+            "invalid forest GPU timings: {ms:?}"
+        );
+        assert!(
+            ms[0] > 0.0,
+            "vegetation pass should record positive GPU time: {ms:?}"
+        );
+    }
+}
+
+#[test]
+fn invalid_placement_is_refused() {
+    let Some(gpu) = gpu() else { return };
+    let (family, mesh) = grow(Preset::OregonWhiteOak, 31, 10.0);
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+
+    let bad = [
+        TreePlacement::new(Vec3::new(f64::NAN, 0.0, 0.0), 0.0),
+        TreePlacement::new(Vec3::new(0.0, f64::INFINITY, 0.0), 0.0),
+        TreePlacement::new(Vec3::new(0.0, 0.0, f64::NEG_INFINITY), 0.0),
+        TreePlacement::new(Vec3::ZERO, f64::NAN),
+        TreePlacement::new(Vec3::ZERO, f64::INFINITY),
+    ];
+    for placement in bad {
+        let err = forest
+            .add_tree(&mesh, &family, placement)
+            .expect_err("non-finite placement must be refused");
+        assert!(
+            matches!(err, RenderError::InvalidInput(_)),
+            "expected InvalidInput, got {err:?}"
+        );
+    }
+    assert!(forest.is_empty());
+    assert!(forest.bounds().is_none());
+}

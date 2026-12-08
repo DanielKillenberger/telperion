@@ -90,6 +90,31 @@ pub fn sizes(instances: usize, levels: usize, alignment: u64) -> Sizes {
     }
 }
 
+/// Compiled selection compute pipelines and bind group layouts shared across
+/// multiple crowns so adding trees compiles zero new pipelines.
+#[derive(Clone)]
+pub(crate) struct SelectPipelines {
+    pub(crate) pipelines: [wgpu::ComputePipeline; 3],
+    pub(crate) compute_layout: wgpu::BindGroupLayout,
+    pub(crate) draw_layout: wgpu::BindGroupLayout,
+    pub(crate) leaf: wgpu::BindGroup,
+}
+
+impl SelectPipelines {
+    pub(crate) fn new(gpu: &Gpu) -> Self {
+        let compute_layout = bind::compute_layout(gpu);
+        let draw_layout = bind::draw_layout(gpu);
+        let pipelines = bind::pipelines(gpu, &compute_layout);
+        let leaf = bind::leaf_group(gpu, &draw_layout);
+        Self {
+            pipelines,
+            compute_layout,
+            draw_layout,
+            leaf,
+        }
+    }
+}
+
 /// The compute pipeline, the buffers it fills, and the bind groups the foliage
 /// pass reads them back through.
 pub struct Select {
@@ -136,9 +161,13 @@ pub struct Select {
 }
 
 impl Select {
+    #[cfg(test)]
     pub fn new(gpu: &Gpu) -> Self {
-        let compute_layout = bind::compute_layout(gpu);
-        let draw_layout = bind::draw_layout(gpu);
+        let shared = SelectPipelines::new(gpu);
+        Self::with_shared(gpu, &shared)
+    }
+
+    pub(crate) fn with_shared(gpu: &Gpu, shared: &SelectPipelines) -> Self {
         let dummy_limbs = crate::buffer::Owned::create(
             gpu,
             &wgpu::BufferDescriptor {
@@ -151,7 +180,7 @@ impl Select {
         gpu.queue
             .write_buffer(&dummy_limbs, 0, bytemuck::cast_slice(&[0u32]));
         Self {
-            pipelines: bind::pipelines(gpu, &compute_layout),
+            pipelines: shared.pipelines.clone(),
             uniforms: crate::buffer::Owned::create(
                 gpu,
                 &wgpu::BufferDescriptor {
@@ -161,11 +190,11 @@ impl Select {
                     mapped_at_creation: false,
                 },
             ),
-            leaf: bind::leaf_group(gpu, &draw_layout),
+            leaf: shared.leaf.clone(),
             dummy_limbs,
             limbs: None,
-            compute_layout,
-            draw_layout,
+            compute_layout: shared.compute_layout.clone(),
+            draw_layout: shared.draw_layout.clone(),
             placements: None,
             masses: None,
             deviations: None,
@@ -221,12 +250,6 @@ impl Select {
         (self.compute, self.draw) = (None, None);
         (self.reset, self.levels, self.instances) = (Vec::new(), Vec::new(), 0);
         self.prefix.release();
-    }
-
-    /// The layout the foliage pipeline reads its placements and its level's
-    /// list through, which is the same one the bind groups here are built to.
-    pub fn draw_layout(&self) -> &wgpu::BindGroupLayout {
-        &self.draw_layout
     }
 
     /// Takes the crown: the placements as a storage buffer, the levels'
@@ -429,6 +452,55 @@ impl Select {
         self.prefix.shadow(self.instances, self.stalk[0])
     }
 
+    /// Writes frame uniforms and resets counters/indirect args before a shared
+    /// compute pass. Returns the active placement count when ready to dispatch.
+    pub(crate) fn prepare_dispatch(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        camera: &Camera,
+        viewport: (u32, u32),
+        crown: bool,
+    ) -> Option<u32> {
+        let ready =
+            crown && self.compute.is_some() && self.counts.is_some() && self.arguments.is_some();
+        if !ready {
+            return None;
+        }
+        let (active, realized) = self.resolve_prefix(camera, viewport);
+        self.prefix.active_instances = active;
+        self.prefix.realized_share = realized;
+        let uniforms = self.frame(camera, viewport, active, realized);
+        gpu.queue
+            .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
+        let counts = self.counts.as_ref().unwrap();
+        let arguments = self.arguments.as_ref().unwrap();
+        encoder.clear_buffer(counts.buffer(), 0, Some(counts.region().used()));
+        gpu.queue
+            .write_buffer(arguments.buffer(), 0, bytemuck::cast_slice(&self.reset));
+        Some(active)
+    }
+
+    /// Records the three selection compute dispatches into an already-open pass.
+    pub(crate) fn dispatch_into_pass(
+        &self,
+        gpu: &Gpu,
+        pass: &mut wgpu::ComputePass<'_>,
+        active: u32,
+    ) {
+        let Some(compute) = &self.compute else {
+            return;
+        };
+        pass.set_bind_group(0, compute, &[]);
+        let maximum = gpu.device.limits().max_compute_workgroups_per_dimension;
+        let leaves = grid(active.div_ceil(WORKGROUP), maximum);
+        let levels = (self.levels.len() as u32 + 1, 1);
+        for (pipeline, (x, y)) in self.pipelines.iter().zip([leaves, levels, leaves]) {
+            pass.set_pipeline(pipeline);
+            pass.dispatch_workgroups(x, y, 1);
+        }
+    }
+
     /// Starts the counters and the indirect blocks at nothing and runs the
     /// pass. `crown` is false for a view with no crown to select from, and a
     /// crown of no leaves has nothing to run; a timed frame opens the pass
@@ -443,40 +515,16 @@ impl Select {
         crown: bool,
         timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
     ) {
-        let ready =
-            crown && self.compute.is_some() && self.counts.is_some() && self.arguments.is_some();
-        if !ready && timestamps.is_none() {
+        let active = self.prepare_dispatch(gpu, encoder, camera, viewport, crown);
+        if active.is_none() && timestamps.is_none() {
             return;
         }
-        let active = if ready {
-            let (active, realized) = self.resolve_prefix(camera, viewport);
-            self.prefix.active_instances = active;
-            self.prefix.realized_share = realized;
-            let uniforms = self.frame(camera, viewport, active, realized);
-            gpu.queue
-                .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
-            let counts = self.counts.as_ref().unwrap();
-            let arguments = self.arguments.as_ref().unwrap();
-            encoder.clear_buffer(counts.buffer(), 0, Some(counts.region().used()));
-            gpu.queue
-                .write_buffer(arguments.buffer(), 0, bytemuck::cast_slice(&self.reset));
-            Some(active)
-        } else {
-            None
-        };
         let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("select"),
             timestamp_writes: timestamps,
         });
-        if let (Some(active), Some(compute)) = (active, &self.compute) {
-            pass.set_bind_group(0, compute, &[]);
-            let maximum = gpu.device.limits().max_compute_workgroups_per_dimension;
-            let leaves = grid(active.div_ceil(WORKGROUP), maximum);
-            let levels = (self.levels.len() as u32 + 1, 1);
-            for (pipeline, (x, y)) in self.pipelines.iter().zip([leaves, levels, leaves]) {
-                pass.set_pipeline(pipeline);
-                pass.dispatch_workgroups(x, y, 1);
-            }
+        if let Some(active) = active {
+            self.dispatch_into_pass(gpu, &mut pass, active);
         }
     }
 

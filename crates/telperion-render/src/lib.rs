@@ -13,6 +13,7 @@ mod curve;
 mod device;
 mod encoder;
 mod foliage;
+mod forest;
 #[cfg(not(target_arch = "wasm32"))]
 mod headless;
 mod mass;
@@ -57,6 +58,7 @@ pub use camera::{
 pub use curve::{viewer as curve_viewer, CurveReport};
 pub use device::{Gpu, RenderError, Result};
 pub use encoder::{Encoder, Recorded};
+pub use forest::{ForestRenderer, ForestStats, ForestTier, TierPolicy, TreePlacement};
 pub use scene::{
     figure_counts, figure_lit, figure_placement, figure_placement_from, figure_points,
     figure_reach, Placement, SceneRow, DEPTH_FORMAT, GROUND_REACH,
@@ -73,7 +75,7 @@ pub use timing::{
 pub use view::View;
 
 #[cfg(target_arch = "wasm32")]
-pub use web::WebRenderer;
+pub use web::{WebForestRenderer, WebRenderer};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use headless::{render, write_png, Frame, Still, STILL_FORMAT};

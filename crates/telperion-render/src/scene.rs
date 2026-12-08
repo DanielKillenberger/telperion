@@ -22,6 +22,7 @@ mod beside;
 mod frame;
 mod person;
 pub(crate) use band::BandShares;
+pub(crate) use frame::{wind_uniforms, write_tree_uniforms, FrameInput};
 /// The scene row - the sun, the sky and the ground as numbers - and the room's
 /// own geometry, each beside this file rather than in it so none of the three
 /// outgrows the project's line rule.
@@ -365,6 +366,42 @@ impl Scene {
 
     pub fn layout(&self) -> &wgpu::BindGroupLayout {
         &self.layout
+    }
+
+    /// Allocates a scene-shaped uniform buffer and matching bind group without
+    /// duplicating the room's sky/ground geometry.
+    pub(crate) fn create_uniform_buffer(
+        &self,
+        gpu: &Gpu,
+        label: &str,
+    ) -> (crate::buffer::Owned, wgpu::BindGroup) {
+        let buffer = crate::buffer::Owned::create(
+            gpu,
+            &wgpu::BufferDescriptor {
+                label: Some(label),
+                size: size_of::<Uniforms>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            },
+        );
+        let group = self.make_bind_group(gpu, &buffer, label);
+        (buffer, group)
+    }
+
+    pub(crate) fn make_bind_group(
+        &self,
+        gpu: &Gpu,
+        buffer: &wgpu::Buffer,
+        label: &str,
+    ) -> wgpu::BindGroup {
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(label),
+            layout: &self.layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            }],
+        })
     }
 
     /// The sun, sky and ground the next frame is drawn under.
