@@ -75,7 +75,7 @@ pub use timing::{
 pub use view::View;
 
 #[cfg(target_arch = "wasm32")]
-pub use web::WebRenderer;
+pub use web::{WebForestRenderer, WebRenderer};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use headless::{render, write_png, Frame, Still, STILL_FORMAT};

@@ -18,11 +18,17 @@ use crate::{
     GROUND_REACH,
 };
 
+/// Browser multi-tree forest renderer (`WebForestRenderer`).
+#[cfg(target_arch = "wasm32")]
+mod forest;
 /// A tree growing for the page, on the CPU (fn-270 R6, R7; fn-353).
 mod growing;
 /// The timing protocol as a page runs it, kept beside this file rather than in
 /// it so neither outgrows the project's line rule.
 mod session;
+
+#[cfg(target_arch = "wasm32")]
+pub use forest::WebForestRenderer;
 
 /// What the camera looks at before a tree has been submitted: a subject one
 /// metre across at the origin. A room cannot be fitted to a point, and the

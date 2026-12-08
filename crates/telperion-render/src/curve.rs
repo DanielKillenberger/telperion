@@ -197,6 +197,11 @@ impl CurveGpu {
         ) = (None, None, None, None, None);
     }
 
+    /// True when `shared` already holds the surfaced camera wood for `(camera, viewport)`.
+    pub(crate) fn camera_is_current(&self, camera: &Camera, viewport: (u32, u32)) -> bool {
+        self.camera.is_some() && self.surfaced_camera == Some(viewer(camera, viewport))
+    }
+
     /// True when `shared` already holds the surfaced camera wood for the current
     /// view AND the entire tree's `bounds` stand inside the camera frustum (so no
     /// shadow-casting branch was frustum-culled out of the camera mesh).
@@ -369,9 +374,12 @@ impl CurveGpu {
         };
         let Some(t) = target.as_ref() else { return };
         let totals = (*t.totals).clone();
-        self.feedback[k].copy(encoder, &totals);
+        let copied = self.feedback[k].copy(encoder, &totals);
         match side {
-            Side::Camera => self.surfaced_camera = Some(view),
+            // Only cache the surfaced camera mesh when its demand readback was
+            // queued; if an earlier readback was still in flight, retry on the
+            // next frame so higher-demand views still grow capacity.
+            Side::Camera => self.surfaced_camera = copied.then_some(view),
             Side::Sun => self.surfaced_camera = None,
         }
     }

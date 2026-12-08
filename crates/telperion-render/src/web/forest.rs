@@ -1,0 +1,326 @@
+//! Browser WebGPU wrapper around `ForestRenderer`: one canvas, one device,
+//! and an arbitrary grove of unique placed trees rendered in shared passes.
+use std::{
+    cell::RefCell,
+    rc::Rc,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+};
+
+use serde_json::json;
+use telperion_core::{math::Vec3, mesh};
+use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::future_to_promise;
+use web_sys::HtmlCanvasElement;
+
+use crate::{
+    device::{Gpu, RenderError, Result},
+    forest::{ForestRenderer, ForestTier, TierPolicy, TreePlacement},
+    pass::attachment,
+    Camera, SceneRow, Target, DEPTH_FORMAT, FIELD_OF_VIEW,
+};
+
+use super::{compile_programs, frame_of, growing::parsed, js_error};
+
+/// Everything one forest canvas owns. Held behind a cell so disposal drops the
+/// device and surface cleanly with the page lifecycle.
+struct LiveForest {
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+    colour: Option<wgpu::TextureView>,
+    depth: wgpu::TextureView,
+    forest: ForestRenderer,
+    camera: Camera,
+    stats: crate::ForestStats,
+    /// True while a previously submitted GPU frame is still in flight; prevents
+    /// `requestAnimationFrame` from piling up duplicate frames behind the GPU.
+    drawing: Arc<AtomicBool>,
+}
+
+impl LiveForest {
+    async fn new(canvas: HtmlCanvasElement) -> Result<Self> {
+        let (width, height) = (canvas.width().max(1), canvas.height().max(1));
+        let gpu = Gpu::request(None).await?;
+        let surface = gpu.create_surface(wgpu::SurfaceTarget::Canvas(canvas))?;
+        let config = gpu.surface_config(&surface, width, height)?;
+        surface.configure(&gpu.device, &config);
+        let forest = ForestRenderer::new(gpu, config.format);
+        let (colour, depth) = forest_attachments(&forest, width, height);
+        let camera = Camera {
+            position: Vec3::new(3.0, 5.5, 42.0),
+            target: Vec3::new(-2.0, 9.0, -35.0),
+            field_of_view: FIELD_OF_VIEW,
+            near: 0.5,
+            far: 1200.0,
+        };
+        Ok(Self {
+            surface,
+            config,
+            colour,
+            depth,
+            forest,
+            camera,
+            stats: crate::ForestStats::default(),
+            drawing: Arc::new(AtomicBool::new(false)),
+        })
+    }
+
+    fn resize(&mut self, width: u32, height: u32) {
+        let limit = self.forest.gpu().device.limits().max_texture_dimension_2d;
+        let (width, height) = (width.clamp(1, limit), height.clamp(1, limit));
+        if (width, height) == (self.config.width, self.config.height) {
+            return;
+        }
+        (self.config.width, self.config.height) = (width, height);
+        self.surface
+            .configure(&self.forest.gpu().device, &self.config);
+        (self.colour, self.depth) = forest_attachments(&self.forest, width, height);
+    }
+
+    fn texture(&mut self) -> Result<wgpu::SurfaceTexture> {
+        use wgpu::CurrentSurfaceTexture as Acquired;
+        match self.surface.get_current_texture() {
+            Acquired::Outdated | Acquired::Lost => {
+                self.surface
+                    .configure(&self.forest.gpu().device, &self.config);
+                frame_of(self.surface.get_current_texture())
+            }
+            acquired => frame_of(acquired),
+        }
+    }
+
+    fn draw(&mut self) -> Result<crate::ForestStats> {
+        let frame = self.texture()?;
+        let canvas = frame.texture.create_view(&Default::default());
+        let target = match &self.colour {
+            Some(colour) => Target {
+                colour,
+                depth: &self.depth,
+                resolve: Some(&canvas),
+            },
+            None => Target {
+                colour: &canvas,
+                depth: &self.depth,
+                resolve: None,
+            },
+        };
+        let size = (self.config.width, self.config.height);
+        let stats = self.forest.draw(&self.camera, size, target);
+        self.forest.gpu().queue.present(frame);
+        Ok(stats)
+    }
+}
+
+/// Colour and depth attachments matching `forest.surface()` at `(width, height)`.
+fn forest_attachments(
+    forest: &ForestRenderer,
+    width: u32,
+    height: u32,
+) -> (Option<wgpu::TextureView>, wgpu::TextureView) {
+    let gpu = forest.gpu();
+    let surface = forest.surface();
+    let view = |texture: wgpu::Texture| texture.create_view(&Default::default());
+    let colour = (surface.samples > 1).then(|| {
+        view(attachment(
+            gpu,
+            "forest canvas colour",
+            surface.format,
+            (width, height),
+            surface.samples,
+        ))
+    });
+    let depth = view(attachment(
+        gpu,
+        "forest canvas depth",
+        DEPTH_FORMAT,
+        (width, height),
+        surface.samples,
+    ));
+    (colour, depth)
+}
+
+/// Browser WebGPU multi-tree forest renderer bound to a single HTML canvas.
+#[wasm_bindgen]
+pub struct WebForestRenderer {
+    live: Rc<RefCell<Option<LiveForest>>>,
+}
+
+#[wasm_bindgen]
+impl WebForestRenderer {
+    /// Creates a `WebForestRenderer` on `canvas` and waits for the curve
+    /// surfacing programs to compile asynchronously.
+    pub fn create(canvas: HtmlCanvasElement) -> js_sys::Promise {
+        future_to_promise(async move {
+            let live = LiveForest::new(canvas).await.map_err(js_error)?;
+            compile_programs(live.forest.gpu())
+                .await
+                .map_err(js_error)?;
+            Ok(JsValue::from(Self {
+                live: Rc::new(RefCell::new(Some(live))),
+            }))
+        })
+    }
+
+    /// Generates one tree from `family_json` and places it at `(x, y, z)`
+    /// rotated by `yaw_rad` around Y, returning `{"index","leaves","woodPoints"}`.
+    #[wasm_bindgen(js_name = addTree)]
+    pub fn add_tree(
+        &self,
+        family_json: &str,
+        x: f64,
+        y: f64,
+        z: f64,
+        yaw_rad: f64,
+    ) -> std::result::Result<String, JsValue> {
+        let family = parsed(family_json).map_err(JsValue::from)?;
+        let built = mesh::drawn(&family).map_err(|e| js_val(e.into()))?;
+        let leaves = built.foliage.instances.len();
+        let wood_points = built.curve.points.len();
+        let placement = TreePlacement::new(Vec3::new(x, y, z), yaw_rad);
+        let mut live = self.borrow()?;
+        let index = live
+            .forest
+            .add_tree(&built, &family, placement)
+            .map_err(js_val)?;
+        Ok(json!({
+            "index": index,
+            "leaves": leaves,
+            "woodPoints": wood_points,
+        })
+        .to_string())
+    }
+
+    /// Removes all placed trees from the forest.
+    pub fn clear(&self) {
+        if let Ok(mut live) = self.borrow() {
+            live.forest.clear();
+        }
+    }
+
+    /// Updates the camera position and look-at target (metres, Y up).
+    #[wasm_bindgen(js_name = setCamera)]
+    pub fn set_camera(&self, px: f64, py: f64, pz: f64, tx: f64, ty: f64, tz: f64) {
+        if let Ok(mut live) = self.borrow() {
+            live.camera = Camera {
+                position: Vec3::new(px, py, pz),
+                target: Vec3::new(tx, ty, tz),
+                field_of_view: FIELD_OF_VIEW,
+                near: 0.5,
+                far: 1200.0,
+            };
+        }
+    }
+
+    /// Applies `scene_json` (partial or full `SceneRow` fields on top of
+    /// `SceneRow::default()`).
+    #[wasm_bindgen(js_name = setScene)]
+    pub fn set_scene(&self, scene_json: &str) -> std::result::Result<(), JsValue> {
+        let row = SceneRow::parse(scene_json).map_err(js_val)?;
+        let mut live = self.borrow()?;
+        live.forest.set_scene(row);
+        Ok(())
+    }
+
+    /// Sets the LOD tier policy: `"auto"`, `"hero"`, `"mid"`, or `"far"`.
+    #[wasm_bindgen(js_name = setTierMode)]
+    pub fn set_tier_mode(&self, mode: &str) {
+        let policy = match mode {
+            "auto" => TierPolicy::default(),
+            "hero" => TierPolicy {
+                forced: Some(ForestTier::Hero),
+                ..TierPolicy::default()
+            },
+            "mid" => TierPolicy {
+                forced: Some(ForestTier::Mid),
+                ..TierPolicy::default()
+            },
+            "far" => TierPolicy {
+                forced: Some(ForestTier::Far),
+                ..TierPolicy::default()
+            },
+            _ => return,
+        };
+        if let Ok(mut live) = self.borrow() {
+            live.forest.set_tier_policy(policy);
+        }
+    }
+
+    /// Advances the spatial wind clock (seconds) across all placed trees.
+    #[wasm_bindgen(js_name = setWindTime)]
+    pub fn set_wind_time(&self, seconds: f32) {
+        if let Ok(mut live) = self.borrow() {
+            live.forest.set_wind_time(seconds);
+        }
+    }
+
+    /// Reconfigures the canvas surface and attachments for `(width, height)`.
+    pub fn resize(&self, width: u32, height: u32) {
+        if let Ok(mut live) = self.borrow() {
+            live.resize(width, height);
+        }
+    }
+
+    /// Draws one frame onto the canvas and returns per-frame forest statistics JSON.
+    /// When the previous GPU submission is still in flight, skips queuing a duplicate
+    /// frame and returns the last completed statistics with `"skipped": true`.
+    pub fn draw(&self) -> std::result::Result<String, JsValue> {
+        let mut live = self.borrow()?;
+        if let Some(lost) = live.forest.gpu().lost() {
+            return Err(js_val(lost));
+        }
+        if live.drawing.swap(true, Ordering::AcqRel) {
+            return Ok(stats_json(live.stats, live.forest.shadow_cached(), true));
+        }
+        let stats = match live.draw() {
+            Ok(stats) => stats,
+            Err(err) => {
+                live.drawing.store(false, Ordering::Release);
+                return Err(js_val(err));
+            }
+        };
+        live.stats = stats;
+        let drawing = Arc::clone(&live.drawing);
+        live.forest
+            .gpu()
+            .queue
+            .on_submitted_work_done(move || drawing.store(false, Ordering::Release));
+        Ok(stats_json(stats, live.forest.shadow_cached(), false))
+    }
+
+    /// Releases the GPU device, surface, and all forest resources.
+    pub fn dispose(&self) {
+        self.live.borrow_mut().take();
+    }
+}
+
+impl WebForestRenderer {
+    fn borrow(&self) -> std::result::Result<std::cell::RefMut<'_, LiveForest>, JsValue> {
+        let cell = self
+            .live
+            .try_borrow_mut()
+            .map_err(|_| JsValue::from(JsError::new("the forest renderer is already drawing")))?;
+        std::cell::RefMut::filter_map(cell, Option::as_mut)
+            .map_err(|_| JsValue::from(JsError::new("the forest renderer is disposed")))
+    }
+}
+
+fn stats_json(stats: crate::ForestStats, shadow_cached: bool, skipped: bool) -> String {
+    json!({
+        "drawCalls": stats.draw_calls,
+        "triangles": stats.triangles,
+        "foliageInstances": stats.foliage_instances,
+        "hero": stats.hero_trees,
+        "mid": stats.mid_trees,
+        "far": stats.far_trees,
+        "culled": stats.culled_trees,
+        "shadowCached": shadow_cached,
+        "skipped": skipped,
+    })
+    .to_string()
+}
+
+fn js_val(error: RenderError) -> JsValue {
+    JsValue::from(js_error(error))
+}

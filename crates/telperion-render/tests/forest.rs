@@ -172,7 +172,8 @@ fn tier_policy_transitions_hero_mid_far_and_culled() {
     let b = mesh.bounds;
     let mid_y = 0.5 * (b.min.y + b.max.y);
     let height = (b.max.y - b.min.y).max(1.0);
-    let ppm = f64::from(viewport.1) / (2.0 * (FIELD_OF_VIEW.to_radians() * 0.5).tan());
+    // TierPolicy thresholds are normalized to a 1080 px reference viewport height.
+    let ref_ppm = 1080.0 / (2.0 * (FIELD_OF_VIEW.to_radians() * 0.5).tan());
     let cam = |position: Vec3, target: Vec3| Camera {
         position,
         target,
@@ -181,9 +182,9 @@ fn tier_policy_transitions_hero_mid_far_and_culled() {
         far: 1_000.0,
     };
     let target = Vec3::new(0.0, mid_y, 0.0);
-    let near_z = height * ppm / 360.0;
-    let mid_z = height * ppm / 140.0;
-    let far_z = height * ppm / 35.0;
+    let near_z = height * ref_ppm / 600.0;
+    let mid_z = height * ref_ppm / 260.0;
+    let far_z = height * ref_ppm / 80.0;
 
     let near_cam = cam(Vec3::new(0.0, mid_y, near_z), target);
     let near_pan = cam(Vec3::new(0.5, mid_y, near_z), target);

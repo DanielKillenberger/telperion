@@ -63,11 +63,15 @@ impl Feedback {
     }
 
     /// Copies the finest scale's counts out of `totals` after the passes,
-    /// unless a copy is still in flight.
-    pub(super) fn copy(&mut self, encoder: &mut wgpu::CommandEncoder, totals: &wgpu::Buffer) {
+    /// unless a copy is still in flight. Returns `true` when this frame queued
+    /// a fresh readback.
+    pub(super) fn copy(&mut self, encoder: &mut wgpu::CommandEncoder, totals: &wgpu::Buffer) -> bool {
         if self.copy == Copy::Idle {
             encoder.copy_buffer_to_buffer(totals, 0, &self.staging, 0, 16);
             self.copy = Copy::Queued;
+            true
+        } else {
+            false
         }
     }
 

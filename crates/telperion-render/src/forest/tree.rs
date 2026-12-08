@@ -26,6 +26,20 @@ const FAR_MIN_RADIUS: f64 = 0.06;
 const FAR_ERROR_M: f64 = 0.04;
 /// Horizontal wind convection speed (m/s) for inter-tree gust phase lag.
 const GUST_WAVE_SPEED: f64 = 8.0;
+/// Shadow-map texel width (m) at or above which `< 3 cm` twigs are sub-texel,
+/// so Hero trees cast static `Mid` wood shadows and wider foliage strides.
+pub(crate) const WIDE_SHADOW_TEXEL_M: f64 = 0.02;
+
+pub(crate) fn shadow_foliage_stride(tier: ForestTier, stride: u32, wide_shadow: bool) -> u32 {
+    if !wide_shadow {
+        return stride;
+    }
+    match tier {
+        ForestTier::Hero | ForestTier::Culled => stride.max(4),
+        ForestTier::Mid => stride.max(2),
+        ForestTier::Far => stride,
+    }
+}
 
 /// Effective wood geometry cast into the shared shadow map for a tree on a frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -69,6 +83,7 @@ pub(crate) struct ForestTree {
     pub(crate) light_uniform: Owned,
     pub(crate) light_group: wgpu::BindGroup,
     pub(crate) last_tier: ForestTier,
+    pub(crate) last_selection: Option<(Camera, (u32, u32), Option<f32>)>,
 }
 
 impl ForestTree {
@@ -196,6 +211,7 @@ impl ForestTree {
             light_uniform,
             light_group,
             last_tier: ForestTier::Hero,
+            last_selection: None,
         })
     }
 
@@ -206,37 +222,17 @@ impl ForestTree {
         }
     }
 
-    pub(crate) fn shadow_wood_kind(&self, tier: ForestTier) -> WoodCaster {
-        match tier {
-            ForestTier::Hero => {
-                if self.wood_hero.as_ref().is_some_and(|h| h.sun.is_some()) {
-                    WoodCaster::Hero
-                } else if self.wood_mid.is_some() {
-                    WoodCaster::Mid
-                } else if self.wood_far.is_some() {
-                    WoodCaster::Far
-                } else {
-                    WoodCaster::None
-                }
-            }
-            ForestTier::Mid => {
-                if self.wood_mid.is_some() {
-                    WoodCaster::Mid
-                } else if self.wood_far.is_some() {
-                    WoodCaster::Far
-                } else {
-                    WoodCaster::None
-                }
-            }
-            ForestTier::Far | ForestTier::Culled => {
-                if self.wood_far.is_some() {
-                    WoodCaster::Far
-                } else if self.wood_mid.is_some() {
-                    WoodCaster::Mid
-                } else {
-                    WoodCaster::None
-                }
-            }
+    pub(crate) fn shadow_wood_kind(&self, tier: ForestTier, wide_shadow: bool) -> WoodCaster {
+        let has_hero = self.wood_hero.as_ref().is_some_and(|h| h.sun.is_some());
+        let (has_mid, has_far) = (self.wood_mid.is_some(), self.wood_far.is_some());
+        match (tier, wide_shadow, has_hero, has_mid, has_far) {
+            (ForestTier::Hero, true, _, true, _) => WoodCaster::Mid,
+            (ForestTier::Hero, _, true, _, _) => WoodCaster::Hero,
+            (ForestTier::Hero | ForestTier::Mid, _, _, true, _) => WoodCaster::Mid,
+            (ForestTier::Hero | ForestTier::Mid, _, _, false, true) => WoodCaster::Far,
+            (ForestTier::Far | ForestTier::Culled, _, _, _, true) => WoodCaster::Far,
+            (ForestTier::Far | ForestTier::Culled, _, _, true, false) => WoodCaster::Mid,
+            _ => WoodCaster::None,
         }
     }
 
@@ -326,11 +322,15 @@ impl ForestTree {
         world_camera: &Camera,
         viewport: (u32, u32),
         world_light: &Light,
-        draw_organ: bool,
+        tier: ForestTier,
     ) {
         let local_camera = self.placement.local_camera(world_camera);
         let local_light = self.placement.local_light(world_light);
-        let local_row = self.placement.local_scene_row(world_row);
+        let mut local_row = self.placement.local_scene_row(world_row);
+        if matches!(tier, ForestTier::Mid | ForestTier::Far) {
+            local_row.shadow_filter_texels = local_row.shadow_filter_texels.min(1.0);
+        }
+        let draw_organ = matches!(tier, ForestTier::Hero | ForestTier::Mid);
         let input = FrameInput {
             row: &local_row,
             material: &self.material,

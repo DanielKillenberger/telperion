@@ -10,7 +10,7 @@ use crate::{
     device::{Gpu, Result},
     foliage::FoliagePipelines,
     forest::{
-        tree::{ForestTree, WoodCaster},
+        tree::{shadow_foliage_stride, ForestTree, WoodCaster, WIDE_SHADOW_TEXEL_M},
         ForestTier, TierPolicy, TreePlacement,
     },
     pass::{self, Surface, Target, MULTISAMPLE},
@@ -226,6 +226,9 @@ impl ForestRenderer {
         if self.policy != policy {
             self.policy = policy;
             self.shadow_key = None;
+            for tree in &mut self.trees {
+                tree.last_selection = None;
+            }
         }
     }
 
@@ -310,6 +313,7 @@ impl ForestRenderer {
                 if let Some(hero) = tree.wood_hero.as_mut() {
                     hero.forget();
                 }
+                tree.last_selection = None;
             }
             self.shadow_key = None;
         }
@@ -332,13 +336,14 @@ impl ForestRenderer {
             (world_row.wind_gust as f32).to_bits(),
             self.wind_time.to_bits(),
         ]);
+        let wide_shadow = light.texel_size >= WIDE_SHADOW_TEXEL_M;
         let key = ShadowKey {
             revision: self.revision,
             wind_revision: self.wind_revision,
             light,
             caster_stride: stride,
             policy: self.policy,
-            caster_hash: caster_state_hash(&self.trees, tiers, stride),
+            caster_hash: caster_state_hash(&self.trees, tiers, stride, wide_shadow),
             wind,
         };
         let map = self.shadow_key.as_ref() != Some(&key);
@@ -348,7 +353,12 @@ impl ForestRenderer {
     }
 }
 
-fn caster_state_hash(trees: &[ForestTree], tiers: &[ForestTier], stride: u32) -> u64 {
+fn caster_state_hash(
+    trees: &[ForestTree],
+    tiers: &[ForestTier],
+    stride: u32,
+    wide_shadow: bool,
+) -> u64 {
     const OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
     const PRIME: u64 = 0x0100_0000_01b3;
     let mut hash = OFFSET_BASIS;
@@ -358,9 +368,10 @@ fn caster_state_hash(trees: &[ForestTree], tiers: &[ForestTier], stride: u32) ->
     };
     mix(trees.len() as u64);
     for (tree, &tier) in trees.iter().zip(tiers) {
-        let kind: WoodCaster = tree.shadow_wood_kind(tier);
+        let kind: WoodCaster = tree.shadow_wood_kind(tier, wide_shadow);
         let (shadow_active, shadow_prefix) = tree.foliage.shadow_prefix();
-        let effective_stride = tree.foliage.effective_caster_stride(stride);
+        let tree_stride = shadow_foliage_stride(tier, stride, wide_shadow);
+        let effective_stride = tree.foliage.effective_caster_stride(tree_stride);
         mix(kind as u64);
         mix(u64::from(shadow_active));
         mix(u64::from(shadow_prefix.to_bits()));

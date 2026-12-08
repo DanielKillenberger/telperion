@@ -4,7 +4,7 @@ use crate::{
     curve,
     forest::{
         renderer::{ForestRenderer, ForestStats},
-        tree::WoodCaster,
+        tree::{shadow_foliage_stride, WoodCaster, WIDE_SHADOW_TEXEL_M},
         ForestTier,
     },
     pass::{pass, Target},
@@ -12,6 +12,16 @@ use crate::{
     view::View,
     Camera, Timed,
 };
+
+struct FrameContext<'a> {
+    camera: &'a Camera,
+    viewport: (u32, u32),
+    row: &'a crate::SceneRow,
+    light: Light,
+    wide_shadow: bool,
+    stride: u32,
+    tiers: &'a [ForestTier],
+}
 
 impl ForestRenderer {
     pub(super) fn draw_with(
@@ -23,7 +33,7 @@ impl ForestRenderer {
     ) -> ForestStats {
         self.recover_from_error();
         let scopes = self.gpu.scopes();
-        let (vegetation_writes, selection_writes, shadow_writes, surfacing_writes) = match timed {
+        let (veg_w, sel_w, mut shd_w, srf_w) = match timed {
             Some(t) => (
                 Some(t.vegetation),
                 Some(t.selection),
@@ -59,61 +69,68 @@ impl ForestRenderer {
         }
 
         // 2. Fit shared world light and Hero curve budgets before planning shadows.
-        let world_light = shadow::light(&world_row, &casters);
+        let light = shadow::light(&world_row, &casters);
+        let wide_shadow = light.texel_size >= WIDE_SHADOW_TEXEL_M;
         let stride = world_row.caster_stride as u32;
-        let fitted_heroes = self.fit_heroes(camera, viewport, &world_light, &tiers);
-        let map = self.plan_shadow(&world_row, world_light, stride, &tiers);
+        let fitted_heroes = self.fit_heroes(camera, viewport, &light, wide_shadow, &tiers);
+        let map = self.plan_shadow(&world_row, light, stride, &tiers);
+        let ctx = FrameContext {
+            camera,
+            viewport,
+            row: &world_row,
+            light,
+            wide_shadow,
+            stride,
+            tiers: &tiers,
+        };
 
         let mut encoder = self.gpu.encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("forest frame"),
         });
 
-        // 3. Selection pass (ONE compute pass across all visible trees).
-        self.record_selection(&mut encoder, camera, viewport, &tiers, selection_writes);
+        // 3. Selection pass (ONE compute pass across all visible trees needing updates).
+        self.record_selection(&mut encoder, camera, viewport, &tiers, sel_w);
 
-        // 4. Shadow phase: Hero `Side::Sun` surfacing, then shared 2048×2048 depth pass.
-        let (mut sun_writes, mut shadow_writes) = (None, shadow_writes);
-        let sun_surface = map && !fitted_heroes.is_empty();
-        if let (true, Some(w)) = (sun_surface, shadow_writes.as_mut()) {
-            sun_writes = Some(wgpu::ComputePassTimestampWrites {
-                query_set: w.query_set,
-                beginning_of_pass_write_index: w.beginning_of_pass_write_index.take(),
-                end_of_pass_write_index: None,
-            });
+        // 4. Shadow phase: Hero `Side::Sun` surfacing (tight maps only), then shared 2048×2048 depth pass.
+        let sun_heroes: Vec<usize> = fitted_heroes
+            .iter()
+            .copied()
+            .filter(|&i| {
+                map && self.trees[i].shadow_wood_kind(ForestTier::Hero, wide_shadow)
+                    == WoodCaster::Hero
+            })
+            .collect();
+        let sun_writes = (!sun_heroes.is_empty())
+            .then(|| {
+                shd_w.as_mut().map(|w| wgpu::ComputePassTimestampWrites {
+                    query_set: w.query_set,
+                    beginning_of_pass_write_index: w.beginning_of_pass_write_index.take(),
+                    end_of_pass_write_index: None,
+                })
+            })
+            .flatten();
+        if !sun_heroes.is_empty() {
+            self.record_surfacing(&mut encoder, &sun_heroes, curve::Side::Sun, sun_writes);
         }
-        if sun_surface {
-            self.record_surfacing(&mut encoder, &fitted_heroes, curve::Side::Sun, sun_writes);
-        }
-        self.record_shadow(
-            &mut encoder,
-            &world_row,
-            &world_light,
-            stride,
-            &tiers,
-            map,
-            shadow_writes,
-        );
+        self.record_shadow(&mut encoder, &ctx, map, shd_w);
 
-        // 5. Camera surfacing pass (ONE compute pass across visible Hero trees, reusing `shared`).
-        self.record_surfacing(
-            &mut encoder,
-            &fitted_heroes,
-            curve::Side::Camera,
-            surfacing_writes,
-        );
+        // 5. Camera surfacing pass (skip Hero trees whose `shared` camera curve is still current).
+        let camera_heroes: Vec<usize> = fitted_heroes
+            .iter()
+            .copied()
+            .filter(|&i| {
+                let local_cam = self.trees[i].placement.local_camera(camera);
+                sun_heroes.contains(&i)
+                    || !self.trees[i]
+                        .wood_hero
+                        .as_ref()
+                        .is_some_and(|h| h.camera_is_current(&local_cam, viewport))
+            })
+            .collect();
+        self.record_surfacing(&mut encoder, &camera_heroes, curve::Side::Camera, srf_w);
 
         // 6. Vegetation pass (ONE multisampled pass: sky + ground once, then visible trees).
-        self.record_vegetation(
-            &mut encoder,
-            camera,
-            viewport,
-            target,
-            &world_row,
-            &world_light,
-            &tiers,
-            vegetation_writes,
-            &mut stats,
-        );
+        self.record_vegetation(&mut encoder, &ctx, target, veg_w, &mut stats);
 
         self.gpu.submit([encoder.finish()]);
         for &i in &fitted_heroes {
@@ -130,6 +147,7 @@ impl ForestRenderer {
         camera: &Camera,
         viewport: (u32, u32),
         world_light: &Light,
+        wide_shadow: bool,
         tiers: &[ForestTier],
     ) -> Vec<usize> {
         let mut fitted = Vec::new();
@@ -138,15 +156,19 @@ impl ForestRenderer {
             if tier != ForestTier::Hero {
                 continue;
             }
-            let Some(hero) = tree.wood_hero.as_mut() else {
-                continue;
-            };
             let local_camera = tree.placement.local_camera(camera);
             let local_light = tree.placement.local_light(world_light);
-            if let Some(sun_remade) = hero.fit(&self.gpu, &local_camera, viewport, &local_light) {
-                sun_remade_any |= sun_remade;
-                fitted.push(i);
+            let Some(sun_remade) = tree
+                .wood_hero
+                .as_mut()
+                .and_then(|h| h.fit(&self.gpu, &local_camera, viewport, &local_light))
+            else {
+                continue;
+            };
+            if sun_remade && tree.shadow_wood_kind(tier, wide_shadow) == WoodCaster::Hero {
+                sun_remade_any = true;
             }
+            fitted.push(i);
         }
         if sun_remade_any {
             self.invalidate_shadow();
@@ -207,6 +229,10 @@ impl ForestRenderer {
                 continue;
             }
             let local_camera = tree.placement.local_camera(camera);
+            let sel_key = (local_camera, viewport, self.policy.prefix_for(tier));
+            if tree.last_selection == Some(sel_key) {
+                continue;
+            }
             if let Some(active) = tree.foliage.prepare_dispatch(
                 &self.gpu,
                 encoder,
@@ -229,6 +255,7 @@ impl ForestRenderer {
                     }
                 }
             }
+            tree.last_selection = Some(sel_key);
         }
         if !selected.is_empty() || timestamps.is_some() {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
@@ -249,78 +276,77 @@ impl ForestRenderer {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn record_shadow(
         &self,
         encoder: &mut wgpu::CommandEncoder,
-        world_row: &crate::SceneRow,
-        world_light: &Light,
-        stride: u32,
-        tiers: &[ForestTier],
+        ctx: &FrameContext<'_>,
         map: bool,
         timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
     ) {
         if map {
-            for tree in &self.trees {
-                tree.write_light_uniform(&self.gpu, world_row, world_light, stride);
+            for (tree, &tier) in self.trees.iter().zip(ctx.tiers) {
+                let tree_stride = shadow_foliage_stride(tier, ctx.stride, ctx.wide_shadow);
+                tree.write_light_uniform(&self.gpu, ctx.row, &ctx.light, tree_stride);
             }
         }
-        if map || timestamps.is_some() {
-            let mut pass = self.shadow.begin(encoder, map, timestamps);
-            if map {
-                for (tree, &tier) in self.trees.iter().zip(tiers) {
-                    pass.set_bind_group(0, &tree.light_group, &[]);
-                    let wind_group = tree.wind_gpu.group();
-                    match tree.shadow_wood_kind(tier) {
-                        WoodCaster::Hero => {
-                            if let Some(hero) = tree.wood_hero.as_ref() {
-                                self.curve_draw
-                                    .draw_shadow(&mut pass, hero, wind_group, false);
-                            }
-                        }
-                        WoodCaster::Mid | WoodCaster::Far => {
-                            if let Some(wood) = tree.shadow_wood(tier) {
-                                self.curve_draw
-                                    .draw_static_shadow(&mut pass, wood, wind_group);
-                            }
-                        }
-                        WoodCaster::None => {}
+        if !map && timestamps.is_none() {
+            return;
+        }
+        let mut pass = self.shadow.begin(encoder, map, timestamps);
+        if !map {
+            return;
+        }
+        for (tree, &tier) in self.trees.iter().zip(ctx.tiers) {
+            let tree_stride = shadow_foliage_stride(tier, ctx.stride, ctx.wide_shadow);
+            pass.set_bind_group(0, &tree.light_group, &[]);
+            let wind = tree.wind_gpu.group();
+            match tree.shadow_wood_kind(tier, ctx.wide_shadow) {
+                WoodCaster::Hero => {
+                    if let Some(hero) = tree.wood_hero.as_ref() {
+                        self.curve_draw.draw_shadow(&mut pass, hero, wind, false);
                     }
-                    tree.foliage.draw_shadow(&mut pass, stride, wind_group);
                 }
+                WoodCaster::Mid | WoodCaster::Far => {
+                    if let Some(wood) = tree.shadow_wood(tier) {
+                        self.curve_draw.draw_static_shadow(&mut pass, wood, wind);
+                    }
+                }
+                WoodCaster::None => {}
             }
+            tree.foliage.draw_shadow(&mut pass, tree_stride, wind);
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn record_vegetation(
         &self,
         encoder: &mut wgpu::CommandEncoder,
-        camera: &Camera,
-        viewport: (u32, u32),
+        ctx: &FrameContext<'_>,
         target: Target<'_>,
-        world_row: &crate::SceneRow,
-        world_light: &Light,
-        tiers: &[ForestTier],
         timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
         stats: &mut ForestStats,
     ) {
         self.scene
-            .set_frame(&self.gpu, camera, viewport, world_light, View::Whole);
-        for (tree, &tier) in self.trees.iter().zip(tiers) {
-            if tier == ForestTier::Culled {
-                continue;
-            }
-            let draw_organ = matches!(tier, ForestTier::Hero | ForestTier::Mid);
-            tree.write_scene_uniforms(
-                &self.gpu,
-                world_row,
-                camera,
-                viewport,
-                world_light,
-                draw_organ,
-            );
-        }
+            .set_frame(&self.gpu, ctx.camera, ctx.viewport, &ctx.light, View::Whole);
+        let mut visible: Vec<(usize, f64)> = self
+            .trees
+            .iter()
+            .zip(ctx.tiers)
+            .enumerate()
+            .filter(|(_, (_, tier))| **tier != ForestTier::Culled)
+            .map(|(i, (tree, &tier))| {
+                tree.write_scene_uniforms(
+                    &self.gpu,
+                    ctx.row,
+                    ctx.camera,
+                    ctx.viewport,
+                    &ctx.light,
+                    tier,
+                );
+                let centre = (tree.world_bounds.min + tree.world_bounds.max) * 0.5;
+                (i, (centre - ctx.camera.position).length_squared())
+            })
+            .collect();
+        visible.sort_by(|a, b| a.1.total_cmp(&b.1));
 
         let mut pass = pass(
             encoder,
@@ -335,27 +361,23 @@ impl ForestRenderer {
         stats.draw_calls += room.draw_calls;
         stats.triangles = stats.triangles.saturating_add(room.triangles);
 
-        for (tree, &tier) in self.trees.iter().zip(tiers) {
-            if tier == ForestTier::Culled {
-                continue;
-            }
+        for &(i, _) in &visible {
+            let tree = &self.trees[i];
+            let tier = ctx.tiers[i];
             pass.set_bind_group(0, &tree.scene_group, &[]);
             self.shadow.bind(&mut pass);
-            let wind_group = tree.wind_gpu.group();
+            let wind = tree.wind_gpu.group();
             let wood_stats = match tier {
                 ForestTier::Hero => tree
                     .wood_hero
                     .as_ref()
-                    .map(|h| {
-                        self.curve_draw
-                            .draw(&mut pass, h, tree.smooth_bark, wind_group)
-                    })
+                    .map(|h| self.curve_draw.draw(&mut pass, h, tree.smooth_bark, wind))
                     .unwrap_or_default(),
                 ForestTier::Mid | ForestTier::Far => tree
                     .static_wood(tier)
                     .map(|w| {
                         self.curve_draw
-                            .draw_static(&mut pass, w, tree.smooth_bark, wind_group)
+                            .draw_static(&mut pass, w, tree.smooth_bark, wind)
                     })
                     .unwrap_or_default(),
                 ForestTier::Culled => unreachable!(),
@@ -364,31 +386,30 @@ impl ForestRenderer {
             stats.triangles = stats.triangles.saturating_add(wood_stats.triangles);
 
             self.shadow.bind(&mut pass);
-            let foliage_stats = tree.foliage.draw(&mut pass, View::Whole, wind_group);
-            let active_leaves = tree.foliage.active_instances();
-            stats.draw_calls += foliage_stats.draw_calls;
-            stats.foliage_instances = stats.foliage_instances.saturating_add(active_leaves);
-            stats.triangles = stats.triangles.saturating_add(
-                tree.foliage
-                    .finest_triangles()
-                    .saturating_mul(active_leaves),
-            );
-
+            draw_foliage_into(&tree.foliage, &mut pass, wind, stats);
             if matches!(tier, ForestTier::Hero | ForestTier::Mid) {
-                if let (Some(organ), Some(organ_group)) =
-                    (tree.organ.as_ref(), tree.organ_group.as_ref())
+                if let (Some(organ), Some(group)) = (tree.organ.as_ref(), tree.organ_group.as_ref())
                 {
-                    pass.set_bind_group(0, organ_group, &[]);
+                    pass.set_bind_group(0, group, &[]);
                     self.shadow.bind(&mut pass);
-                    let organ_stats = organ.draw(&mut pass, View::Whole, wind_group);
-                    let active_organs = organ.active_instances();
-                    stats.draw_calls += organ_stats.draw_calls;
-                    stats.foliage_instances = stats.foliage_instances.saturating_add(active_organs);
-                    stats.triangles = stats
-                        .triangles
-                        .saturating_add(organ.finest_triangles().saturating_mul(active_organs));
+                    draw_foliage_into(organ, &mut pass, wind, stats);
                 }
             }
         }
     }
+}
+
+fn draw_foliage_into(
+    foliage: &crate::foliage::Foliage,
+    pass: &mut wgpu::RenderPass<'_>,
+    wind_group: &wgpu::BindGroup,
+    stats: &mut ForestStats,
+) {
+    let drawn = foliage.draw(pass, View::Whole, wind_group);
+    let active = foliage.active_instances();
+    stats.draw_calls += drawn.draw_calls;
+    stats.foliage_instances = stats.foliage_instances.saturating_add(active);
+    stats.triangles = stats
+        .triangles
+        .saturating_add(foliage.finest_triangles().saturating_mul(active));
 }

@@ -14,12 +14,16 @@ pub enum ForestTier {
     Culled,
 }
 
+/// Reference viewport height (px) used to normalize projected tree heights so
+/// LOD tier assignment is invariant to canvas resolution and HiDPI DPR scaling.
+const REF_VIEWPORT_HEIGHT: f64 = 1080.0;
+
 /// Screen-size thresholds and foliage prefixes governing forest tier selection.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TierPolicy {
-    /// Minimum projected vertical height (in pixels) for full GPU Curve + Hero foliage.
+    /// Minimum 1080p-normalized projected vertical height (px) for full GPU Curve + Hero foliage.
     pub hero_px: f64,
-    /// Minimum projected vertical height (in pixels) for Mid static wood + Mid foliage prefix.
+    /// Minimum 1080p-normalized projected vertical height (px) for Mid static wood + Mid foliage prefix.
     pub mid_px: f64,
     /// Foliage prefix share for Mid tier (default 0.25).
     pub mid_prefix: f32,
@@ -34,8 +38,8 @@ pub struct TierPolicy {
 impl Default for TierPolicy {
     fn default() -> Self {
         Self {
-            hero_px: 240.0,
-            mid_px: 70.0,
+            hero_px: 460.0,
+            mid_px: 150.0,
             mid_prefix: 0.25,
             far_prefix: 0.06,
             forced: None,
@@ -50,7 +54,7 @@ impl TierPolicy {
     /// frustum planes; any tree wholly outside a plane is `ForestTier::Culled`
     /// (even when `forced` is set). Visible trees honor `forced` when present,
     /// and otherwise select `Hero`, `Mid`, or `Far` by projected vertical height
-    /// in pixels.
+    /// normalized to a `1080 px` reference viewport height.
     pub fn classify(
         &self,
         world_bounds: Bounds,
@@ -83,9 +87,10 @@ impl TierPolicy {
             camera.field_of_view,
         );
         let projected_px = height * ppm / depth;
-        if projected_px >= self.hero_px {
+        let norm_px = projected_px * (REF_VIEWPORT_HEIGHT / f64::from(viewport.1.max(1)));
+        if norm_px >= self.hero_px {
             ForestTier::Hero
-        } else if projected_px >= self.mid_px {
+        } else if norm_px >= self.mid_px {
             ForestTier::Mid
         } else {
             ForestTier::Far
@@ -134,19 +139,19 @@ mod tests {
         let viewport = (1280, 720);
         let target = Vec3::new(0.0, 8.0, 0.0);
 
-        // Close: ~16 m tall at 35 m -> ~478 px >= 240 px -> Hero.
+        // Close: ~16 m tall at 35 m -> ~678 norm px >= 460 px -> Hero.
         let near_cam = camera_at(Vec3::new(0.0, 8.0, 35.0), target);
         assert_eq!(
             policy.classify(bounds, &near_cam, viewport),
             ForestTier::Hero
         );
 
-        // Mid distance: ~16 m tall at 120 m -> ~140 px in [70, 240) -> Mid.
-        let mid_cam = camera_at(Vec3::new(0.0, 8.0, 120.0), target);
+        // Mid distance: ~16 m tall at 100 m -> ~237 norm px in [150, 460) -> Mid.
+        let mid_cam = camera_at(Vec3::new(0.0, 8.0, 100.0), target);
         assert_eq!(policy.classify(bounds, &mid_cam, viewport), ForestTier::Mid);
 
-        // Far distance: ~16 m tall at 400 m -> ~42 px < 70 px -> Far.
-        let far_cam = camera_at(Vec3::new(0.0, 8.0, 400.0), target);
+        // Far distance: ~16 m tall at 220 m -> ~108 norm px < 150 px -> Far.
+        let far_cam = camera_at(Vec3::new(0.0, 8.0, 220.0), target);
         assert_eq!(policy.classify(bounds, &far_cam, viewport), ForestTier::Far);
 
         // Turned directly away from the tree -> Culled.
@@ -162,6 +167,35 @@ mod tests {
             policy.classify(bounds, &side_cam, viewport),
             ForestTier::Culled
         );
+    }
+
+    #[test]
+    fn classify_is_invariant_across_hidpi_viewport_scaling() {
+        let policy = TierPolicy::default();
+        let bounds = tree_bounds();
+        let target = Vec3::new(0.0, 8.0, 0.0);
+
+        // Sweep across Hero, Mid, and Far distances, including near the 460 px and 150 px boundaries.
+        let cases = [
+            (25.0, ForestTier::Hero),
+            (48.0, ForestTier::Hero),
+            (56.0, ForestTier::Mid),
+            (110.0, ForestTier::Mid),
+            (150.0, ForestTier::Mid),
+            (170.0, ForestTier::Far),
+            (320.0, ForestTier::Far),
+        ];
+        for (z, expected) in cases {
+            let cam = camera_at(Vec3::new(0.0, 8.0, z), target);
+            let at_1080p = policy.classify(bounds, &cam, (1920, 1080));
+            let at_4k = policy.classify(bounds, &cam, (3840, 2160));
+            let at_720p = policy.classify(bounds, &cam, (1280, 720));
+            let at_1440p = policy.classify(bounds, &cam, (2560, 1440));
+            assert_eq!(at_1080p, expected, "z={z} at 1080p");
+            assert_eq!(at_4k, at_1080p, "z={z}: 4K must match 1080p");
+            assert_eq!(at_720p, at_1080p, "z={z}: 720p must match 1080p");
+            assert_eq!(at_1440p, at_1080p, "z={z}: 1440p must match 1080p");
+        }
     }
 
     #[test]

@@ -95,13 +95,21 @@ fn measure_mode(
     label: &str,
     camera: &Camera,
     policy: TierPolicy,
+    wind_strength: f64,
 ) -> Result<(), String> {
+    forest.set_scene(scene(wind_strength));
+    forest.set_wind_time(0.0);
     forest.set_tier_policy(policy);
     let frame = forest.frame("fn-390 timing", TIMING_SIZE);
     let session = Session::new(forest.gpu())?;
 
     // Conditioning + warmup so curve budgets and caches settle.
+    let mut wind_t = 0.0f32;
     for _ in 0..16 {
+        if wind_strength > 0.0 {
+            wind_t += 1.0 / 60.0;
+            forest.set_wind_time(wind_t);
+        }
         let _ = forest.draw_timed(camera, TIMING_SIZE, frame.target(), session.timed());
         session.resolve(forest.gpu());
         let _ = session.read_ms(forest.gpu()).map_err(|e| e.to_string())?;
@@ -116,6 +124,10 @@ fn measure_mode(
     let mut last_stats = ForestStats::default();
 
     for _ in 0..n {
+        if wind_strength > 0.0 {
+            wind_t += 1.0 / 60.0;
+            forest.set_wind_time(wind_t);
+        }
         last_stats = forest.draw_timed(camera, TIMING_SIZE, frame.target(), session.timed());
         session.resolve(forest.gpu());
         let [v, s, sh, sf] = session.read_ms(forest.gpu()).map_err(|e| e.to_string())?;
@@ -159,11 +171,13 @@ fn main() -> Result<(), String> {
 
     let t0 = Instant::now();
     let mut total_leaves = 0usize;
+    let mut tree_heights = [0.0f64; 8];
     for (idx, spec) in grove_specs().iter().enumerate() {
         let mut family = spec.preset.parameters();
         family.skeleton.seed = spec.seed;
         let built = mesh::drawn(&family).map_err(|e| e.to_string())?;
         total_leaves += built.foliage.instances.len();
+        tree_heights[idx] = built.bounds.max.y - built.bounds.min.y;
         let placement = TreePlacement::new(
             Vec3::new(spec.pos[0], spec.pos[1], spec.pos[2]),
             spec.yaw_deg.to_radians(),
@@ -171,11 +185,24 @@ fn main() -> Result<(), String> {
         forest
             .add_tree(&built, &family, placement)
             .map_err(|e| e.to_string())?;
+        let coarsest_tris = built
+            .foliage
+            .element
+            .levels
+            .first()
+            .map_or(0, |l| l.indices.len() / 3);
+        let finest_tris = built
+            .foliage
+            .element
+            .levels
+            .last()
+            .map_or(0, |l| l.indices.len() / 3);
         println!(
-            "tree {idx}: {:?} seed={} leaves={} pos={:?} yaw={}deg",
+            "tree {idx}: {:?} seed={} leaves={} h={:.1}m tris={coarsest_tris}..{finest_tris} pos={:?} yaw={}deg",
             spec.preset,
             spec.seed,
             built.foliage.instances.len(),
+            tree_heights[idx],
             spec.pos,
             spec.yaw_deg
         );
@@ -200,6 +227,29 @@ fn main() -> Result<(), String> {
         field_of_view: FIELD_OF_VIEW,
         near: 0.5,
         far: 800.0,
+    };
+
+    // 3-5. Close-up Hero cameras aimed straight into each foreground species' crown.
+    let close_hero_oak = Camera {
+        position: Vec3::new(-5.0, tree_heights[0] * 0.48, 20.0),
+        target: Vec3::new(-9.0, tree_heights[0] * 0.62, 10.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.5,
+        far: 600.0,
+    };
+    let close_hero_birch = Camera {
+        position: Vec3::new(13.0, tree_heights[1] * 0.48, 17.5),
+        target: Vec3::new(10.0, tree_heights[1] * 0.62, 6.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.5,
+        far: 600.0,
+    };
+    let close_hero_spruce = Camera {
+        position: Vec3::new(26.0, tree_heights[3] * 0.45, -14.5),
+        target: Vec3::new(16.0, tree_heights[3] * 0.58, -24.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.5,
+        far: 600.0,
     };
 
     forest.set_tier_policy(TierPolicy::default());
@@ -232,9 +282,18 @@ fn main() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     write_png(&out.join("grove-establishing-wind.png"), &still_wind).map_err(|e| e.to_string())?;
 
-    // Reset to calm for deterministic GPU timing sweep at 1920x1080
+    // Reset to calm and warm up GPU clocks for deterministic 1920x1080 timing.
     forest.set_scene(scene(0.0));
     forest.set_wind_time(0.0);
+    forest.set_tier_policy(TierPolicy::default());
+    let warmup = forest.frame("fn-390 clock warmup", TIMING_SIZE);
+    for _ in 0..24 {
+        let _ = forest.draw(&establishing, TIMING_SIZE, warmup.target());
+    }
+    let _ = forest
+        .gpu()
+        .device
+        .poll(wgpu::PollType::wait_indefinitely());
     println!("\nmode,H/M/F/C,draws,foliage_inst,veg_p50_ms,sel_p50_ms,shd_p50_ms,srf_p50_ms,total_p50_ms,total_p95_ms");
     measure_mode(
         &mut forest,
@@ -244,12 +303,21 @@ fn main() -> Result<(), String> {
             forced: Some(ForestTier::Hero),
             ..TierPolicy::default()
         },
+        0.0,
     )?;
     measure_mode(
         &mut forest,
         "establishing-tiered",
         &establishing,
         TierPolicy::default(),
+        0.0,
+    )?;
+    measure_mode(
+        &mut forest,
+        "establishing-tiered-wind",
+        &establishing,
+        TierPolicy::default(),
+        0.35,
     )?;
     measure_mode(
         &mut forest,
@@ -259,8 +327,15 @@ fn main() -> Result<(), String> {
             forced: Some(ForestTier::Hero),
             ..TierPolicy::default()
         },
+        0.0,
     )?;
-    measure_mode(&mut forest, "wide-tiered", &wide, TierPolicy::default())?;
+    measure_mode(
+        &mut forest,
+        "wide-tiered",
+        &wide,
+        TierPolicy::default(),
+        0.0,
+    )?;
     measure_mode(
         &mut forest,
         "wide-all-mid",
@@ -269,6 +344,7 @@ fn main() -> Result<(), String> {
             forced: Some(ForestTier::Mid),
             ..TierPolicy::default()
         },
+        0.0,
     )?;
     measure_mode(
         &mut forest,
@@ -278,6 +354,28 @@ fn main() -> Result<(), String> {
             forced: Some(ForestTier::Far),
             ..TierPolicy::default()
         },
+        0.0,
+    )?;
+    measure_mode(
+        &mut forest,
+        "close-hero-oak",
+        &close_hero_oak,
+        TierPolicy::default(),
+        0.0,
+    )?;
+    measure_mode(
+        &mut forest,
+        "close-hero-birch",
+        &close_hero_birch,
+        TierPolicy::default(),
+        0.0,
+    )?;
+    measure_mode(
+        &mut forest,
+        "close-hero-spruce",
+        &close_hero_spruce,
+        TierPolicy::default(),
+        0.0,
     )?;
 
     Ok(())

@@ -297,6 +297,7 @@ pub fn build_composite_spray(base: Element, target_area: f64, traits: &Traits) -
         .clamp(0.0, 1.0);
     let stem_len = 0.032 * (k as f64);
 
+    let mut max_sc = 0.0_f64;
     for i in 0..k {
         let f = (i as f64) / ((k - 1).max(1) as f64);
         let y_pos = f * stem_len;
@@ -311,6 +312,9 @@ pub fn build_composite_spray(base: Element, target_area: f64, traits: &Traits) -
             Vec3::new(px, 0.68, pz)
         };
         let sc = 0.88 + 0.22 * (1.0 - (f - 0.5).abs() * 2.0);
+        if sc > max_sc {
+            max_sc = sc;
+        }
         append_transformed(
             &base,
             &base.indices,
@@ -324,11 +328,53 @@ pub fn build_composite_spray(base: Element, target_area: f64, traits: &Traits) -
             has_coords,
         );
     }
-    let level_indices = indices.clone();
-    let levels = vec![Level {
-        indices: 0..indices.len() as u32,
-        deviation: 0.0,
-    }];
+    // Replicate every simplification level of `base` across all `k` copies,
+    // scaling each level's geometric deviation by `max_sc` so `select.wgsl`
+    // steps down smoothly at < 0.5 px screen error and shadow casters use the
+    // coarsest level instead of the full-resolution mesh.
+    let (level_indices, levels) = if !base.levels.is_empty() && !base.level_indices.is_empty() {
+        let mut lvl_idx = Vec::with_capacity(base.level_indices.len() * k);
+        let mut lvls = Vec::with_capacity(base.levels.len());
+        for lvl in &base.levels {
+            let s = lvl.indices.start as usize;
+            let e = lvl.indices.end as usize;
+            if e > base.level_indices.len() || s >= e {
+                continue;
+            }
+            let src = &base.level_indices[s..e];
+            let out_start = lvl_idx.len() as u32;
+            for i in 0..k {
+                let v_off = (i * n_base_v) as u32;
+                for &idx in src {
+                    lvl_idx.push(v_off + idx);
+                }
+            }
+            let out_end = lvl_idx.len() as u32;
+            lvls.push(Level {
+                indices: out_start..out_end,
+                deviation: lvl.deviation * max_sc,
+            });
+        }
+        if lvls.is_empty() {
+            (
+                indices.clone(),
+                vec![Level {
+                    indices: 0..indices.len() as u32,
+                    deviation: 0.0,
+                }],
+            )
+        } else {
+            (lvl_idx, lvls)
+        }
+    } else {
+        (
+            indices.clone(),
+            vec![Level {
+                indices: 0..indices.len() as u32,
+                deviation: 0.0,
+            }],
+        )
+    };
     Element {
         section_roundness: base.section_roundness,
         positions,
