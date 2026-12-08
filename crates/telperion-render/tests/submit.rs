@@ -241,12 +241,11 @@ fn a_crown_with_no_leaves_submits_draws_and_frames() {
 fn a_submitted_tree_is_the_tree_the_core_counted() {
     let Some(gpu) = gpu() else { return };
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
-    // The two species the spec judges: one broad crown of half a million
-    // leaves, one evergreen of nearly eight million needles. The oak's
-    // coarsest level deviates 13 mm from its own outline and the needle's
-    // 0.7 mm, so eight times the pixels outgrows the oak's coarsest level and
-    // still does not reach half a pixel of the needle's.
-    for (id, outgrows) in [("oregon-white-oak", true), ("norway-spruce", false)] {
+    // The two species the spec judges: one broad crown and one evergreen
+    // composite shoot. Both species' coarsest levels deviate > 10 mm from
+    // their outline (oak ~13 mm, spruce far shoot envelope ~17 mm, fn-391),
+    // so eight times the pixels outgrows the coarsest level on both.
+    for (id, outgrows) in [("oregon-white-oak", true), ("norway-spruce", true)] {
         let family = params::by_identity(id).expect("a shipped family");
         let tree = mesh::build(&family).expect("the core built the tree");
         let submitted = renderer.submit(&tree).expect("the tree fits the device");
