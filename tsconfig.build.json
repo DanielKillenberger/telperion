@@ -5,5 +5,5 @@
     "outDir": "dist"
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["**/*.test.ts", "harness", "src/probe"]
+  "exclude": ["**/*.test.ts", "harness", "src/probe", "src/browser/render.ts", "src/browser/module.ts", "src/browser/render"]
 }
