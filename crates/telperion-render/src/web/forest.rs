@@ -17,7 +17,10 @@ use web_sys::HtmlCanvasElement;
 
 use crate::{
     device::{Gpu, RenderError, Result},
-    forest::{ForestRenderer, ForestTier, TreePlacement},
+    forest::{
+        landscape::{self, Stand},
+        ForestRenderer, ForestTier, TreePlacement,
+    },
     pass::attachment,
     Camera, SceneRow, Target, DEPTH_FORMAT, FIELD_OF_VIEW,
 };
@@ -305,6 +308,84 @@ impl WebForestRenderer {
     pub fn dispose(&self) {
         self.live.borrow_mut().take();
     }
+
+    /// Builds the valley terrain shaded for `tree_count` trees and uploads it.
+    #[wasm_bindgen(js_name = loadLandscapeTerrain)]
+    pub fn load_landscape_terrain(&self, tree_count: u32) -> std::result::Result<(), JsValue> {
+        let specs = landscape::landscape_specs(tree_count as usize);
+        let terrain = landscape::landscape_terrain(&specs);
+        let mut live = self.borrow()?;
+        live.forest.set_terrain(Some(&terrain)).map_err(js_val)
+    }
+
+    /// Removes sculpted terrain and restores the flat ground disc.
+    #[wasm_bindgen(js_name = clearTerrain)]
+    pub fn clear_terrain(&self) {
+        if let Ok(mut live) = self.borrow() {
+            let _ = live.forest.set_terrain(None);
+        }
+    }
+
+    /// Returns `tree_count` deterministic valley placements as compact JSON.
+    #[wasm_bindgen(js_name = landscapeSpecsJson)]
+    pub fn landscape_specs_json(tree_count: u32) -> String {
+        use std::fmt::Write;
+        let specs = landscape::landscape_specs(tree_count as usize);
+        let mut out = String::with_capacity(specs.len() * 96 + 2);
+        out.push('[');
+        for (i, t) in specs.iter().enumerate() {
+            if i > 0 {
+                out.push(',');
+            }
+            let _ = write!(
+                out,
+                r#"{{"x":{:.4},"y":{:.4},"z":{:.4},"yaw":{:.4},"seed":{},"age":{},"stand":"{}"}}"#,
+                t.position.x,
+                t.position.y,
+                t.position.z,
+                t.yaw,
+                t.seed,
+                t.age as u32,
+                stand_name(t.stand),
+            );
+        }
+        out.push(']');
+        out
+    }
+
+    /// Returns a named valley mood (`"golden"`, `"mist"`, `"noon"`) as SceneRow JSON.
+    #[wasm_bindgen(js_name = landscapeMoodJson)]
+    pub fn landscape_mood_json(mood: &str) -> std::result::Result<String, JsError> {
+        landscape::landscape_mood_row(mood)
+            .map(|row| row.to_json())
+            .map_err(js_error)
+    }
+
+    /// Samples the valley fly-through spline at `time_s`, returning `[ex, ey, ez, tx, ty, tz]`.
+    #[wasm_bindgen(js_name = landscapeCameraAt)]
+    pub fn landscape_camera_at(time_s: f64) -> Box<[f64]> {
+        let c = landscape::landscape_camera_at(time_s);
+        Box::new([
+            c.position.x,
+            c.position.y,
+            c.position.z,
+            c.target.x,
+            c.target.y,
+            c.target.z,
+        ])
+    }
+
+    /// Evaluates the sculpted valley height in metres at `(x, z)`.
+    #[wasm_bindgen(js_name = landscapeTerrainHeight)]
+    pub fn landscape_terrain_height(x: f64, z: f64) -> f64 {
+        landscape::terrain_height(x, z)
+    }
+
+    /// Returns the total duration of the valley fly-through in seconds.
+    #[wasm_bindgen(js_name = landscapeDuration)]
+    pub fn landscape_duration() -> f64 {
+        landscape::FLIGHT_SECONDS
+    }
 }
 
 impl WebForestRenderer {
@@ -331,6 +412,15 @@ fn stats_json(stats: crate::ForestStats, shadow_cached: bool, skipped: bool) -> 
         "skipped": skipped,
     })
     .to_string()
+}
+
+fn stand_name(stand: Stand) -> &'static str {
+    match stand {
+        Stand::Knoll => "knoll",
+        Stand::Glade => "glade",
+        Stand::Shade => "shade",
+        Stand::Ridge => "ridge",
+    }
 }
 
 fn js_val(error: RenderError) -> JsValue {

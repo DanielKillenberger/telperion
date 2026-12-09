@@ -99,3 +99,10 @@ fn foliage(
         + tree.pos_yaw.xyz;
     return light.matrix * vec4<f32>(world_pos, 1.0);
 }
+
+// Sculpted ground: hillsides and ridges throw their own shadow into the same
+// map. The surface is static, so it is only projected.
+@vertex
+fn terrain(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> {
+    return light.matrix * vec4<f32>(position, 1.0);
+}

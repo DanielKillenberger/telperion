@@ -51,6 +51,9 @@ pub(crate) struct ForestBatch {
     pub(super) foliage_plain: wgpu::RenderPipeline,
     pub(super) shadow_wood: wgpu::RenderPipeline,
     pub(super) shadow_foliage: wgpu::RenderPipeline,
+    /// The depth-only module, kept so sculpted ground builds its caster
+    /// from the same source without compiling it twice.
+    pub(super) shadow_module: wgpu::ShaderModule,
 }
 
 impl ForestBatch {
@@ -234,7 +237,14 @@ impl ForestBatch {
             foliage_plain,
             shadow_wood,
             shadow_foliage,
+            shadow_module: shadow_mod,
         }
+    }
+
+    /// The layout of the forest's shadow light, which the ground's caster
+    /// is drawn under too.
+    pub(super) fn shadow_light_layout(&self) -> &wgpu::BindGroupLayout {
+        &self.shadow_light_layout
     }
 
     pub(crate) fn create_table_group(

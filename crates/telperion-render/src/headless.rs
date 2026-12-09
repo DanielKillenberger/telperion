@@ -91,6 +91,12 @@ impl Frame {
             resolve: self.resolve.as_ref(),
         }
     }
+
+    /// The single-sample picture a reader copies out of, for a caller that
+    /// streams many frames through one staging buffer of its own.
+    pub fn picture(&self) -> &wgpu::Texture {
+        &self.picture
+    }
 }
 
 /// Renders one frame at this size and brings it back to the host.

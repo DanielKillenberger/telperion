@@ -52,8 +52,11 @@ impl ForestRenderer {
         let world_row = *self.scene.row();
 
         // 1. Classify all trees once with shared frustum planes & ppm, capping Hero count.
-        let (mut tiers, prefixes, casters, mut heroes, mut stats) =
+        let (mut tiers, prefixes, mut casters, mut heroes, mut stats) =
             self.classify_forest(camera, viewport);
+        if let Some(terrain) = self.terrain.as_ref() {
+            casters.push(terrain.caster_bounds());
+        }
 
         // 2. Promote active Hero trees into the LRU HeroPool and sync Hero wind state.
         self.promote_and_sync_heroes(&world_row, &mut tiers, &mut heroes, &mut stats);

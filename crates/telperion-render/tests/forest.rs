@@ -757,3 +757,141 @@ fn add_tree_preserves_caller_supplied_mesh_on_hero_promotion() {
         "Hero promotion must draw the exact caller-supplied mesh (12 leaves), not regenerate {full_count} from family"
     );
 }
+
+#[test]
+fn sculpted_terrain_renders_with_shadows_and_clears_back_to_flat_ground() {
+    use telperion_render::landscape::{landscape_terrain, terrain_height, ROOT_SINK};
+    let Some(gpu) = gpu() else { return };
+    let (family, built) = grow(Preset::SilverBirch, 21, 16.0);
+    let (x, z) = (40.0, 20.0);
+    let base = Vec3::new(x, terrain_height(x, z) - ROOT_SINK, z);
+    let camera = Camera {
+        position: Vec3::new(x + 4.0, base.y + 7.0, z + 26.0),
+        target: Vec3::new(x, base.y + 4.0, z),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.3,
+        far: 1200.0,
+    };
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    forest.set_scene(telperion_render::landscape::landscape_scene_row());
+    forest
+        .add_tree_with_recipe(&built, family, TreePlacement::new(base, 0.4))
+        .expect("tree placed");
+    let flat = forest.render(&camera, 160, 90).expect("flat frame");
+
+    forest
+        .set_terrain(Some(&landscape_terrain(&[])))
+        .expect("terrain uploaded");
+    assert!(forest.has_terrain());
+    assert!(forest.gpu_bytes().terrain > 0);
+    let sculpted = forest.render(&camera, 160, 90).expect("terrain frame");
+    assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+    assert!(sculpted.has_subject());
+    assert!(
+        diff_pixels_in_region(&flat, &sculpted, 0, 160, 45, 90) > 500,
+        "the sculpted ground replaced the flat disc"
+    );
+
+    forest.set_terrain(None).expect("cleared");
+    assert!(!forest.has_terrain());
+    assert_eq!(forest.gpu_bytes().terrain, 0);
+    let again = forest.render(&camera, 160, 90).expect("flat again");
+    assert_eq!(
+        diff_pixels_in_region(&flat, &again, 0, 160, 0, 90),
+        0,
+        "set_terrain(None) restores the flat ground exactly"
+    );
+}
+
+#[test]
+fn flat_meadow_terrain_ignores_valley_coordinates_and_respects_meta_channels() {
+    use telperion_render::landscape::{creek_x, landscape_mood_row};
+    use telperion_render::TerrainMesh;
+
+    let Some(gpu) = gpu() else { return };
+    let flat_mesh = |meta: [f32; 4]| TerrainMesh {
+        positions: vec![
+            [-80.0, 0.0, -80.0],
+            [80.0, 0.0, -80.0],
+            [-80.0, 0.0, 80.0],
+            [80.0, 0.0, 80.0],
+        ],
+        normals: vec![[0.0, 1.0, 0.0]; 4],
+        meta: vec![meta; 4],
+        indices: vec![0, 2, 1, 1, 2, 3],
+    };
+
+    // Look directly down at x = creek_x(0.0) where a hardcoded valley creek
+    // would otherwise draw blue reflective water and wet dark stone.
+    let cx = creek_x(0.0);
+    let camera = Camera {
+        position: Vec3::new(cx, 18.0, 14.0),
+        target: Vec3::new(cx, 0.0, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 500.0,
+    };
+
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    forest.set_scene(landscape_mood_row("noon").expect("noon mood"));
+
+    // Pure meadow meta = [0, 1, 0, 0]: every ground pixel must render green
+    // meadow with zero hardcoded creek or path.
+    forest
+        .set_terrain(Some(&flat_mesh([0.0, 1.0, 0.0, 0.0])))
+        .expect("meadow uploaded");
+    let meadow = forest.render(&camera, 160, 90).expect("meadow renders");
+    assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+
+    let mut green_over_blue = 0usize;
+    let mut green_dominant = 0usize;
+    let mut total = 0usize;
+    for y in 20..80 {
+        for x in 20..140 {
+            let idx = ((y * 160 + x) * 4) as usize;
+            let [r, g, b, _] = [
+                meadow.rgba[idx],
+                meadow.rgba[idx + 1],
+                meadow.rgba[idx + 2],
+                meadow.rgba[idx + 3],
+            ];
+            total += 1;
+            if g > b.saturating_add(10) {
+                green_over_blue += 1;
+            }
+            if g > b && g > r {
+                green_dominant += 1;
+            }
+        }
+    }
+    assert_eq!(
+        green_over_blue, total,
+        "flat meta=[0,1,0,0] terrain over creek_x(0) must have zero water/stone pixels ({green_over_blue}/{total} with g > b + 10)"
+    );
+    assert!(
+        green_dominant * 100 >= total * 95,
+        "flat meta=[0,1,0,0] terrain over creek_x(0) must be overwhelmingly green meadow ({green_dominant}/{total})"
+    );
+
+    // Authoritative cover.x = 1.0 (open water) and cover.z = 1.0 (path) must
+    // visibly replace meadow paint when requested through meta.
+    forest
+        .set_terrain(Some(&flat_mesh([1.0, 0.0, 0.0, 0.0])))
+        .expect("water uploaded");
+    let water = forest.render(&camera, 160, 90).expect("water renders");
+    assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+    assert!(
+        diff_pixels_in_region(&meadow, &water, 20, 140, 20, 80) > 5000,
+        "meta.x = 1.0 must render open water in place of meadow"
+    );
+
+    forest
+        .set_terrain(Some(&flat_mesh([0.0, 1.0, 1.0, 0.0])))
+        .expect("path uploaded");
+    let path = forest.render(&camera, 160, 90).expect("path renders");
+    assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+    assert!(
+        diff_pixels_in_region(&meadow, &path, 20, 140, 20, 80) > 5000,
+        "meta.z = 1.0 must render trodden earth in place of meadow"
+    );
+}

@@ -1,0 +1,148 @@
+import { presetById } from "../src/browser/presets";
+import { WebForestRenderer } from "../src/browser/render/telperion_render.js";
+import { wire } from "../src/browser/wire";
+import {
+  eyeOfCamera,
+  type CameraPose,
+  type GroveCamera,
+  type Vec3,
+} from "./grove-camera";
+import type { BuildProgress } from "./grove-hud";
+import type { LandscapeDensity } from "./landscape-hud";
+
+export type StandId = "knoll" | "glade" | "shade" | "ridge";
+
+export interface LandscapeTreeSpec {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly seed: number;
+  readonly age: number;
+  readonly stand: StandId;
+}
+
+export interface ResumeBlend {
+  readonly from: CameraPose;
+  elapsed: number;
+}
+
+export const STAND_PRESET: Record<StandId, { presetId: string; label: string }> = {
+  knoll: { presetId: "oregon-white-oak", label: "Oregon white oak" },
+  glade: { presetId: "silver-birch", label: "Silver birch" },
+  shade: { presetId: "european-beech", label: "European beech" },
+  ridge: { presetId: "norway-spruce", label: "Norway spruce" },
+};
+
+export const TERRAIN_CLEARANCE_M = 1.5;
+export const RESUME_BLEND_S = 0.55;
+export const MOVE_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE"];
+
+function lerp3(a: Vec3, b: Vec3, t: number): Vec3 {
+  return [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+  ];
+}
+
+export function sampleSplinePose(timeS: number): CameraPose {
+  const c = WebForestRenderer.landscapeCameraAt(timeS);
+  return { position: [c[0], c[1], c[2]], target: [c[3], c[4], c[5]] };
+}
+
+export function stepBlendPose(blend: ResumeBlend, targetPose: CameraPose, dtSec: number): {
+  pose: CameraPose;
+  done: boolean;
+} {
+  blend.elapsed += dtSec;
+  const u = Math.min(1, blend.elapsed / RESUME_BLEND_S);
+  const ease = u * u * (3 - 2 * u);
+  return {
+    pose: {
+      position: lerp3(blend.from.position, targetPose.position, ease),
+      target: lerp3(blend.from.target, targetPose.target, ease),
+    },
+    done: u >= 1,
+  };
+}
+
+export function clampAboveTerrain(cam: GroveCamera, liftTarget = false): GroveCamera {
+  const eye = eyeOfCamera(cam);
+  const floor = WebForestRenderer.landscapeTerrainHeight(eye[0], eye[2]) + TERRAIN_CLEARANCE_M;
+  if (eye[1] >= floor) return cam;
+  if (!liftTarget) {
+    const ratio = (floor - cam.target[1]) / Math.max(cam.distance, 1e-3);
+    if (ratio <= 0.96) {
+      const clampedEl = Math.min(
+        Math.PI * 0.49,
+        Math.max(cam.elevation, Math.asin(Math.max(-0.96, ratio))),
+      );
+      const next: GroveCamera = { ...cam, elevation: clampedEl };
+      const nextEye = eyeOfCamera(next);
+      const nextFloor =
+        WebForestRenderer.landscapeTerrainHeight(nextEye[0], nextEye[2]) + TERRAIN_CLEARANCE_M;
+      if (nextEye[1] >= nextFloor) return next;
+    }
+  }
+  const lift = floor - eye[1];
+  return { ...cam, target: [cam.target[0], cam.target[1] + lift, cam.target[2]] };
+}
+
+export function applyPose(renderer: WebForestRenderer | null, pose: CameraPose): void {
+  if (!renderer) return;
+  renderer.setCamera(
+    pose.position[0],
+    pose.position[1],
+    pose.position[2],
+    pose.target[0],
+    pose.target[1],
+    pose.target[2],
+  );
+}
+
+const BATCH_BUDGET_MS = 28;
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+export async function loadValleyForest(
+  renderer: WebForestRenderer,
+  count: LandscapeDensity,
+  isCurrent: () => boolean,
+  onProgress: (progress: BuildProgress | null) => void,
+): Promise<boolean> {
+  onProgress({ current: 0, total: count, label: "Sculpting valley terrain…" });
+  renderer.clear();
+  renderer.loadLandscapeTerrain(count);
+
+  const specs = JSON.parse(WebForestRenderer.landscapeSpecsJson(count)) as LandscapeTreeSpec[];
+  const total = specs.length;
+  await nextFrame();
+  if (!isCurrent()) return false;
+
+  let i = 0;
+  while (i < total) {
+    const batchStart = performance.now();
+    let added = 0;
+    while (i < total) {
+      const spec = specs[i];
+      const family = presetById(STAND_PRESET[spec.stand].presetId);
+      family.skeleton.seed = spec.seed;
+      family.age = spec.age;
+      renderer.addTree(wire(family), spec.x, spec.y, spec.z, spec.yaw);
+      i += 1;
+      added += 1;
+      if (added >= 1 && performance.now() - batchStart >= BATCH_BUDGET_MS) break;
+    }
+
+    const lastLabel = STAND_PRESET[specs[Math.min(i - 1, total - 1)].stand].label;
+    onProgress({ current: i, total, label: lastLabel });
+    await nextFrame();
+    if (!isCurrent()) return false;
+  }
+
+  onProgress(null);
+  return true;
+}
