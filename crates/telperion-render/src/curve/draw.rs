@@ -21,10 +21,12 @@ const SHADOW_LAYOUT: [wgpu::VertexAttribute; 2] = [
     },
 ];
 
-/// One lit shader's depth and shading pipelines.
+/// One lit shader's depth and shading pipelines (steady and screen-door crossfade).
 struct Lit {
     depth: wgpu::RenderPipeline,
     shaded: wgpu::RenderPipeline,
+    depth_fade: wgpu::RenderPipeline,
+    shaded_fade: wgpu::RenderPipeline,
 }
 
 /// The pipelines the wood is drawn through.
@@ -85,6 +87,25 @@ impl CurveDraw {
                     stage("fragment"),
                     "wood",
                 ),
+                depth_fade: prepass_pipeline(
+                    gpu,
+                    &groups,
+                    module,
+                    surface,
+                    &buffers,
+                    stage("depth_fade"),
+                    "wood depth fade",
+                ),
+                shaded_fade: lit_pipeline(
+                    gpu,
+                    &groups,
+                    module,
+                    surface,
+                    &buffers,
+                    Depth::Prepassed,
+                    stage("fragment_fade"),
+                    "wood fade",
+                ),
             }
         };
         Self {
@@ -114,14 +135,32 @@ impl CurveDraw {
         smooth: bool,
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
+        self.draw_with_fade(pass, curve, smooth, wind, false)
+    }
+
+    /// Draws the camera's wood, optionally through the Bayer screen-door
+    /// crossfade pipelines during a Mid <-> Hero transition.
+    pub(crate) fn draw_with_fade(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        curve: &CurveGpu,
+        smooth: bool,
+        wind: &wgpu::BindGroup,
+        crossfade: bool,
+    ) -> FrameStats {
         let Some(t) = &curve.camera else {
             return FrameStats::default();
         };
         let lit = if smooth { &self.smooth } else { &self.plain };
+        let pipelines = if crossfade {
+            [&lit.depth_fade, &lit.shaded_fade]
+        } else {
+            [&lit.depth, &lit.shaded]
+        };
         pass.set_bind_group(1, wind, &[]);
         pass.set_vertex_buffer(0, t.vertices.slice(..));
         pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
-        for pipeline in [&lit.depth, &lit.shaded] {
+        for pipeline in pipelines {
             pass.set_pipeline(pipeline);
             pass.draw_indexed_indirect(&t.args, 0);
             pass.draw_indexed_indirect(&t.args, 20);

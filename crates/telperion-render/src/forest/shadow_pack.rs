@@ -134,13 +134,20 @@ impl ShadowState {
         batch_shadow_stride: u32,
         tiers: &[ForestTier],
     ) -> (bool, u64) {
+        let wide_shadow = light.texel_size >= WIDE_SHADOW_TEXEL_M;
+        // On a wide valley cascade (>= 2 cm/texel, typically ~30 cm/texel),
+        // wind sway over 1/60 s is sub-texel; quantize wide-cascade wind
+        // updates to 4 Hz while keeping tight maps and the near CSM cascade exact.
         let wind = (world_row.wind_strength > 0.0).then_some([
             (world_row.wind_direction as f32).to_bits(),
             (world_row.wind_strength as f32).to_bits(),
             (world_row.wind_gust as f32).to_bits(),
-            wind_time.to_bits(),
+            if wide_shadow {
+                (wind_time * 4.0).floor().to_bits()
+            } else {
+                wind_time.to_bits()
+            },
         ]);
-        let wide_shadow = light.texel_size >= WIDE_SHADOW_TEXEL_M;
         let caster_hash = caster_state_hash(
             trees,
             hero_pool,
@@ -151,7 +158,7 @@ impl ShadowState {
         );
         let key = ShadowKey {
             revision,
-            wind_revision,
+            wind_revision: if wide_shadow { 0 } else { wind_revision },
             light,
             caster_stride: stride,
             batch_shadow_stride,

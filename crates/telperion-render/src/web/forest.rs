@@ -351,11 +351,36 @@ impl WebForestRenderer {
         }
     }
 
-    /// Builds the valley floor's undergrowth for `tree_count` trees and lays it.
+    /// Builds the valley floor's undergrowth for `tree_count` trees and lays it,
+    /// scaling grass/fern density cleanly for smaller browser tree counts while
+    /// keeping 100% of shoreline reeds and mossy boulders.
     #[wasm_bindgen(js_name = loadLandscapeUndergrowth)]
     pub fn load_landscape_undergrowth(&self, tree_count: u32) -> std::result::Result<(), JsValue> {
         let specs = landscape::landscape_specs(tree_count as usize);
-        let data = landscape::landscape_undergrowth(&specs);
+        let mut data = landscape::landscape_undergrowth(&specs);
+        let keep_share = if tree_count <= 256 {
+            0.45_f64
+        } else if tree_count <= 512 {
+            0.70_f64
+        } else {
+            1.0_f64
+        };
+        if keep_share < 1.0 {
+            let thin = |items: &mut Vec<crate::forest::UndergrowthInstance>| {
+                let target = ((items.len() as f64) * keep_share).round() as usize;
+                if target < items.len() && target > 0 {
+                    let mut kept = Vec::with_capacity(target);
+                    let step = items.len() as f64 / target as f64;
+                    for i in 0..target {
+                        let idx = ((i as f64) * step).floor() as usize;
+                        kept.push(items[idx.min(items.len() - 1)]);
+                    }
+                    *items = kept;
+                }
+            };
+            thin(&mut data.tufts);
+            thin(&mut data.fronds);
+        }
         let mut live = self.borrow()?;
         live.forest.set_undergrowth(Some(&data)).map_err(js_val)
     }

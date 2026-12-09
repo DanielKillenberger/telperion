@@ -32,21 +32,39 @@ impl ForestRenderer {
             return None;
         }
         let mirror_cam = mirrored(camera);
-        let size = ((viewport.0 / 2).max(1), (viewport.1 / 2).max(1));
+        let mut mw = (viewport.0 / 2).max(1);
+        let mut mh = (viewport.1 / 2).max(1);
+        if mw > 960 || mh > 540 {
+            let scale = (960.0 / f64::from(mw)).min(540.0 / f64::from(mh));
+            mw = ((f64::from(mw) * scale).round() as u32).max(1);
+            mh = ((f64::from(mh) * scale).round() as u32).max(1);
+        }
+        let size = (mw, mh);
         let aspect = crate::pass::aspect_of(size);
         let planes = crate::select::frame::planes(&mirror_cam.view_projection(aspect));
         let ppm = crate::select::frame::pixels_per_metre(
             f64::from(size.1.max(1)),
             mirror_cam.field_of_view,
         );
-        let mid_prefix = Some(self.policy.mid_prefix.clamp(1e-4, 1.0));
+        // Water ripples soften mirrored crowns: use 35% of the normal prefix
+        // for trees not drawn from the shared batched table in the main view
+        // (steady Heroes and main-view-culled trees overhanging the creek);
+        // main-view-visible Mid/Far trees reuse their shared `gpu_table` prefix
+        // so `scale_inv` always matches the packed leaf count.
+        let mirror_scale = 0.35_f32;
+        let mid_prefix = Some((self.policy.mid_prefix * mirror_scale).clamp(1e-4, 1.0));
         let n = self.trees.len();
         let mut tiers = Vec::with_capacity(n);
         let mut prefixes = Vec::with_capacity(n);
         for tree in &self.trees {
-            let (tier, prefix, _) =
+            let (tier, prefix, dist_sq) =
                 self.policy
                     .classify_planes(tree.world_bounds, &mirror_cam, size, &planes, ppm);
+            if dist_sq > 220.0 * 220.0 {
+                tiers.push(ForestTier::Culled);
+                prefixes.push(None);
+                continue;
+            }
             match tier {
                 ForestTier::Hero => {
                     tiers.push(ForestTier::Mid);
@@ -54,7 +72,7 @@ impl ForestRenderer {
                 }
                 other => {
                     tiers.push(other);
-                    prefixes.push(prefix);
+                    prefixes.push(prefix.map(|p| (p * mirror_scale).clamp(1e-4, 1.0)));
                 }
             }
         }
@@ -87,6 +105,7 @@ impl ForestRenderer {
             &self.foliage_arena,
             &self.trees,
             &plan.tiers,
+            &[],
             &[],
             self.revision,
             &plan.camera,

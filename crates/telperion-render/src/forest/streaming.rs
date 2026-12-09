@@ -231,33 +231,24 @@ impl ForestRenderer {
         });
     }
 
-    /// Steps tree `id`'s Hero glide toward the share its height wants, at
-    /// most `hero_ramp_rate` a frame (at once on the first frame), and the
-    /// foliage prefix it draws: `None` for the full crown, otherwise the
-    /// share `Mid` would draw at its height raised quadratically toward one,
-    /// so the crown matches `Mid` at both promotion and demotion.
+    /// Steps tree `id`'s Hero crossfade blend toward `0` (retiring) or `1`
+    /// (active Hero) at most `hero_ramp_rate` a frame (at once on the first
+    /// frame), so every transition completes cleanly and never parks at a
+    /// static stipple. Returns `None` so the Hero draws its full crown while
+    /// the complementary Bayer 4x4 screen-door crossfade blends wood, foliage,
+    /// shading, and wind seamlessly over `Mid`.
     pub(super) fn glide_hero(&mut self, id: usize) -> Option<f32> {
         let policy = self.policy;
         let first_frame = self.frame_index <= 1;
         let tree = &mut self.trees[id];
-        let target = if tree.hero_retiring {
-            0.0
-        } else {
-            policy.hero_glide(tree.norm_px)
-        };
-        tree.hero_blend = if first_frame {
+        let target = if tree.hero_retiring { 0.0 } else { 1.0 };
+        tree.hero_blend = if first_frame || policy.hero_ramp <= 0.0 || policy.hero_ramp_rate <= 0.0
+        {
             target
         } else {
             let rate = policy.hero_ramp_rate.max(0.0);
             tree.hero_blend + (target - tree.hero_blend).clamp(-rate, rate)
         };
-        let blend = tree.hero_blend;
-        if blend >= 0.999 {
-            return None;
-        }
-        let start = tree
-            .active_foliage_count(policy.mid_prefix_at(tree.norm_px))
-            .1;
-        Some((start + (1.0 - start) * blend * blend).clamp(1e-4, 1.0))
+        None
     }
 }

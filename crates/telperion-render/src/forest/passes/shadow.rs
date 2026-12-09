@@ -154,10 +154,16 @@ impl ForestRenderer {
         near_light: &Light,
         timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
     ) {
+        const HERO_NEAR_STRIDE: u32 = 4;
         for &i in &self.near_shadow_state.near_heroes {
             if let Some(slot) = self.hero_pool.get(i) {
-                self.trees[i]
-                    .write_hero_near_light_uniform(slot, &self.gpu, ctx.row, near_light, 1);
+                self.trees[i].write_hero_near_light_uniform(
+                    slot,
+                    &self.gpu,
+                    ctx.row,
+                    near_light,
+                    HERO_NEAR_STRIDE,
+                );
             }
         }
         let mut pass = self.csm.begin_near(encoder, true, timestamps);
@@ -185,7 +191,7 @@ impl ForestRenderer {
             if let Some(wood) = slot.wood_mid_shadow.as_ref() {
                 self.curve_draw.draw_static_shadow(&mut pass, wood, wind);
             }
-            slot.foliage.draw_shadow(&mut pass, 1, wind);
+            slot.foliage.draw_shadow(&mut pass, HERO_NEAR_STRIDE, wind);
         }
         if let Some(shadow_trees_group) = self.batch_state.shadow_trees_group() {
             for (p, pack) in self.near_shadow_state.wood_packs.iter().enumerate() {

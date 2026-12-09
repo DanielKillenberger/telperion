@@ -36,7 +36,8 @@ import "./landscape.css";
 const DEFAULT_DENSITY: LandscapeDensity = 256;
 const DEFAULT_MOOD: LandscapeMood = "golden";
 const DEFAULT_DURATION_S = 26.0;
-const MAX_PIXEL_RATIO = 1.5;
+const MAX_PIXEL_RATIO = 1.25;
+const MAX_CANVAS_PIXELS = 1920 * 1080;
 
 function LandscapeViewer() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -231,8 +232,14 @@ function LandscapeViewer() {
 
     const resizeCanvas = () => {
       const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
-      const w = Math.max(1, Math.round((canvas.clientWidth || 1) * ratio));
-      const h = Math.max(1, Math.round((canvas.clientHeight || 1) * ratio));
+      let w = Math.max(1, Math.round((canvas.clientWidth || 1) * ratio));
+      let h = Math.max(1, Math.round((canvas.clientHeight || 1) * ratio));
+      const pixels = w * h;
+      if (pixels > MAX_CANVAS_PIXELS) {
+        const scale = Math.sqrt(MAX_CANVAS_PIXELS / pixels);
+        w = Math.max(1, Math.round(w * scale));
+        h = Math.max(1, Math.round(h * scale));
+      }
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
       if (readyRef.current && rendererRef.current) {
@@ -258,7 +265,7 @@ function LandscapeViewer() {
         rendererRef.current = created;
         poolRef.current = new LandscapeWorkerPool();
         readyRef.current = true;
-        created.setTierPolicy(4, 460, 150, 0.3, 0.08);
+        created.setTierPolicy(4, 380, 150, 0.3, 0.08);
         created.enableSmoothTransitions();
         applyMood(DEFAULT_MOOD);
 

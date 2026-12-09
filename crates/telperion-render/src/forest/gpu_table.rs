@@ -23,7 +23,7 @@ use crate::{
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestTreeGpu {
-    /// World origin and yaw: `(pos.x, pos.y, pos.z, yaw_rad)`.
+    /// World origin and screen-door fade (`0` steady, `>0` Mid crossfade out, `<0` spawn fade in).
     pub pos_yaw: [f32; 4],
     /// Rotation, material index, and height: `(sin_yaw, cos_yaw, material_id, height)`.
     pub sin_cos_mat_h: [f32; 4],
@@ -65,7 +65,7 @@ impl ForestTreeGpu {
                 placement.position.x as f32,
                 placement.position.y as f32,
                 placement.position.z as f32,
-                placement.yaw_rad as f32,
+                0.0,
             ],
             sin_cos_mat_h: [sin_y as f32, cos_y as f32, material_id as f32, height],
             box_min_radius: [

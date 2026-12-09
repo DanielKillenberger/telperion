@@ -16,6 +16,7 @@ impl ForestBatch {
         packed_indices: &wgpu::Buffer,
         index_count: u32,
         prepass: bool,
+        crossfade: bool,
     ) -> FrameStats {
         if index_count == 0 {
             return FrameStats::default();
@@ -26,13 +27,22 @@ impl ForestBatch {
         pass.set_vertex_buffer(0, wood_vertices.slice(..));
         pass.set_index_buffer(packed_indices.slice(..), wgpu::IndexFormat::Uint32);
         let calls = if prepass {
-            pass.set_pipeline(&self.wood_depth);
+            let (depth, lit) = if crossfade {
+                (&self.wood_depth_fade, &self.wood_lit_fade)
+            } else {
+                (&self.wood_depth, &self.wood_lit)
+            };
+            pass.set_pipeline(depth);
             pass.draw_indexed(0..index_count, 0, 0..1);
-            pass.set_pipeline(&self.wood_lit);
+            pass.set_pipeline(lit);
             pass.draw_indexed(0..index_count, 0, 0..1);
             2
         } else {
-            pass.set_pipeline(&self.wood_plain);
+            pass.set_pipeline(if crossfade {
+                &self.wood_plain_fade
+            } else {
+                &self.wood_plain
+            });
             pass.draw_indexed(0..index_count, 0, 0..1);
             1
         };
@@ -54,6 +64,7 @@ impl ForestBatch {
         batch_group: &wgpu::BindGroup,
         bucket: &ElementBucket,
         instance_count: u32,
+        crossfade: bool,
     ) -> FrameStats {
         if instance_count == 0 || bucket.coarsest_range.is_empty() {
             return FrameStats::default();
@@ -69,7 +80,11 @@ impl ForestBatch {
         pass.set_vertex_buffer(1, nrm.slice(..));
         pass.set_vertex_buffer(2, uv.slice(..));
         pass.set_index_buffer(idx.slice(..), wgpu::IndexFormat::Uint32);
-        pass.set_pipeline(&self.foliage_plain);
+        pass.set_pipeline(if crossfade {
+            &self.foliage_plain_fade
+        } else {
+            &self.foliage_plain
+        });
         pass.draw_indexed(bucket.coarsest_range.clone(), 0, 0..instance_count);
         let calls = 1;
         FrameStats {

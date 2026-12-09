@@ -47,6 +47,13 @@ fn vertex(
 @fragment
 fn depth_only() {}
 
+@fragment
+fn depth_fade(@builtin(position) clip: vec4<f32>) {
+    if (u.plate_profile.w > 0.0 && bayer4x4(clip.xy) >= u.plate_profile.w) {
+        discard;
+    }
+}
+
 
 // Filter the physical footprint, not atan2's discontinuous derivative. Both
 // grain directions resolve at the same surface scale on a trunk and a limb.
@@ -243,8 +250,7 @@ fn bark_light(n: vec3<f32>, height: f32, spread: f32, world: vec3<f32>, shadow: 
         + sun * mirrored.x * mirrored.y * cavity_weight) * contact;
 }
 
-@fragment
-fn fragment(in: Varying) -> @location(0) vec4<f32> {
+fn shade_wood(in: Varying) -> vec4<f32> {
     let base_normal = normalize(in.normal);
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(base_normal), 1.0);
@@ -400,4 +406,18 @@ fn fragment(in: Varying) -> @location(0) vec4<f32> {
     let spread = 0.5 * length(step) / max(colour_range.y, 1e-10);
     return vec4<f32>(tone(bark_light(n, centre, spread, in.world, shadow, variance,
         appearance, colour_range, vec3<f32>(orientation, own, direct), surface_colour)), 1.0);
+}
+
+@fragment
+fn fragment(in: Varying) -> @location(0) vec4<f32> {
+    return shade_wood(in);
+}
+
+@fragment
+fn fragment_fade(in: Varying) -> @location(0) vec4<f32> {
+    let out = shade_wood(in);
+    if (u.plate_profile.w > 0.0 && bayer4x4(in.clip.xy) >= u.plate_profile.w) {
+        discard;
+    }
+    return out;
 }

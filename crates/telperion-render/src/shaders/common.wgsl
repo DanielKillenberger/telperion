@@ -494,3 +494,26 @@ fn value_noise(p: vec2<f32>) -> f32 {
 fn lattice_value(c: vec2<i32>) -> f32 {
     return vary((bitcast<u32>(c.x) * 73856093u) ^ (bitcast<u32>(c.y) * 19349663u)).x;
 }
+
+/// Ordered 4x4 Bayer screen-door threshold strictly inside (0, 1) for
+/// complementary Mid/Hero LOD crossfades and smooth tree fade-in.
+fn bayer4x4(p: vec2<f32>) -> f32 {
+    let x = u32(p.x) & 3u;
+    let y = u32(p.y) & 3u;
+    let q = x ^ y;
+    let v = ((q & 1u) << 3u) | ((y & 1u) << 2u) | (q & 2u) | ((y & 2u) >> 1u);
+    return (f32(v) + 0.5) * (1.0 / 16.0);
+}
+
+/// True when a Mid/Far batched pixel is discarded by screen-door fade:
+/// `fade > 0` dissolves Mid out as Hero dissolves in (exact complement of
+/// `bayer4x4 >= fade`), and `fade < 0` fades a newly streamed tree in.
+fn mid_fade_discard(clip: vec4<f32>, fade: f32) -> bool {
+    if (fade > 0.0) {
+        return bayer4x4(clip.xy) < fade;
+    }
+    if (fade < 0.0) {
+        return bayer4x4(clip.xy) >= (1.0 + fade);
+    }
+    return false;
+}

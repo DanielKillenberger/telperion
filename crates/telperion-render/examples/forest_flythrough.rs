@@ -45,8 +45,8 @@ const COARSE: Detail = Detail {
 /// fast swoop finds its trees refined before it reaches them.
 const LOOK_AHEAD_S: f64 = 0.8;
 /// Frames drawn before a keyframe or the opening frame, enough for the
-/// one-a-frame Hero uploads and the crowns' glide to settle.
-const SETTLE_FRAMES: usize = 24;
+/// one-a-frame Hero uploads and the 13-frame Bayer crossfade to settle.
+const SETTLE_FRAMES: usize = 20;
 
 /// The family each stand grows in this valley.
 fn family_of(stand: Stand) -> Preset {
@@ -106,8 +106,8 @@ fn build(gpu: Gpu) -> Result<(ForestRenderer, Refiner), String> {
     // Six showcase trees resident at once, fuller crowns further out, and
     // hysteresis bands with a glide so no tier change lands in one frame.
     forest.set_tier_policy(TierPolicy {
-        max_heroes: 6,
-        hero_px: 460.0,
+        max_heroes: 4,
+        hero_px: 380.0,
         mid_px: 150.0,
         mid_prefix: 0.30,
         far_prefix: 0.08,
@@ -115,7 +115,7 @@ fn build(gpu: Gpu) -> Result<(ForestRenderer, Refiner), String> {
         hero_hold: 0.80,
         mid_hold: 0.85,
         hero_ramp: 0.25,
-        hero_ramp_rate: 0.06,
+        hero_ramp_rate: 0.08,
         ..Default::default()
     });
     let started = Instant::now();
@@ -383,13 +383,9 @@ fn video(
         handed += refiner.collect(forest)?;
         forest.draw_timed(&camera, (w, h), frame.target(), session.timed());
         session.resolve(forest.gpu());
-        gpu_ms.push(
-            session
-                .read_ms(forest.gpu())
-                .map_err(|e| e.to_string())?
-                .iter()
-                .sum::<f64>(),
-        );
+        let pass_ms = session.read_ms(forest.gpu()).map_err(|e| e.to_string())?;
+        let total_ms = pass_ms.iter().sum::<f64>();
+        gpu_ms.push(total_ms);
         let gpu = forest.gpu();
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
         encoder.copy_texture_to_buffer(
@@ -438,8 +434,9 @@ fn video(
         }
         if index % args.fps as usize == 0 {
             println!(
-                "frame {index}/{count} at {t:.1} s: {:.2} ms GPU, {handed} Hero meshes streamed",
-                gpu_ms[index]
+                "frame {index}/{count} at {t:.1} s: {total_ms:.2} ms GPU \
+                 (veg {:.2} sel {:.2} shd {:.2} srf {:.2}), {handed} Hero meshes streamed",
+                pass_ms[0], pass_ms[1], pass_ms[2], pass_ms[3],
             );
         }
     }

@@ -98,7 +98,7 @@ impl ForestRenderer {
             None
         };
         let mirror_plan = self.classify_mirror(camera, viewport);
-        self.sync_prefixes_and_gpu(
+        let fading = self.sync_prefixes_and_gpu(
             &tiers,
             &prefixes,
             mirror_plan
@@ -170,6 +170,7 @@ impl ForestRenderer {
             &self.trees,
             &tiers,
             &heroes,
+            &fading,
             self.revision,
             camera,
             viewport,
@@ -344,7 +345,17 @@ impl ForestRenderer {
                 ppm,
                 tree.last_tier,
             );
-            if c.tier == ForestTier::Hero {
+            let mut tier = c.tier;
+            let mut prefix = c.prefix;
+            // Defer Hero promotion while a newly streamed tree is still fading
+            // in so the Mid <-> Hero crossfade never cancels an unfinished
+            // spawn fade (or draws a full Hero beside a partially faded Mid).
+            if tier == ForestTier::Hero && self.policy.forced.is_none() && tree.spawn_blend < 0.999
+            {
+                tier = ForestTier::Mid;
+                prefix = Some(self.policy.mid_prefix_at(c.norm_px));
+            }
+            if tier == ForestTier::Hero {
                 // Incumbent Heroes keep a distance-rank advantage matching `hero_hold`,
                 // preventing single-frame rank-swap snaps at the `max_heroes` boundary.
                 let rank_dist_sq = if tree.last_tier == ForestTier::Hero {
@@ -354,8 +365,8 @@ impl ForestRenderer {
                 };
                 hero_candidates.push((i, rank_dist_sq));
             }
-            tiers.push(c.tier);
-            prefixes.push(c.prefix);
+            tiers.push(tier);
+            prefixes.push(prefix);
             norms.push(c.norm_px);
             casters.push(tree.world_bounds);
         }
@@ -425,6 +436,7 @@ impl ForestRenderer {
             tree.norm_px = norm_px;
             if tier == ForestTier::Hero {
                 tree.hero_retiring = retiring.contains(&i);
+                tree.spawn_blend = 1.0;
             } else {
                 tree.hero_blend = 0.0;
                 tree.hero_retiring = false;
@@ -511,15 +523,34 @@ impl ForestRenderer {
         mirror: Option<(&[ForestTier], &[Option<f32>])>,
         wide_shadow: bool,
         near: Option<(Light, Bounds)>,
-    ) {
+    ) -> Vec<usize> {
+        let mut any_row_changed = false;
         let mut any_prefix_changed = false;
+        let mut fading = Vec::new();
         let gpu_trees = self.gpu_table.trees();
+        let mut next_fades = Vec::with_capacity(self.trees.len());
         for (i, (tree, &tier)) in self.trees.iter_mut().zip(tiers).enumerate() {
+            if tree.spawn_blend < 1.0 {
+                tree.spawn_blend = (tree.spawn_blend + 0.08).min(1.0);
+            }
             let next_prefix = match tier {
                 // Hero trees draw their own full foliage pass outside the
-                // batched table; only the batched creek mirror reads this row,
-                // so keep it aligned with the resident Mid prefix it packs.
-                ForestTier::Hero => tree.active_foliage_count(self.policy.mid_prefix).1,
+                // batched table; during crossfade the batched Mid half must
+                // match `mid_prefix_at(norm_px)`, while steady Heroes keep
+                // `mid_prefix` aligned for the creek's planar mirror.
+                ForestTier::Hero => {
+                    let target = if tree.hero_blend < 0.999 {
+                        self.policy.mid_prefix_at(tree.norm_px)
+                    } else {
+                        mirror
+                            .and_then(|(mt, mp)| {
+                                matches!(mt.get(i), Some(ForestTier::Mid | ForestTier::Far))
+                                    .then(|| mp[i].unwrap_or(self.policy.mid_prefix))
+                            })
+                            .unwrap_or(self.policy.mid_prefix)
+                    };
+                    tree.active_foliage_count(target).1
+                }
                 ForestTier::Mid | ForestTier::Far => {
                     let target = prefixes[i].unwrap_or(self.policy.far_prefix);
                     tree.active_foliage_count(target).1
@@ -546,14 +577,39 @@ impl ForestRenderer {
                 }
             };
             tree.active_prefix = next_prefix;
-            if (gpu_trees[i].box_ext_prefix[3] - next_prefix).abs() > 1e-6 {
+            let fade = if tier == ForestTier::Hero && tree.hero_blend < 0.999 {
+                fading.push(i);
+                tree.hero_blend.clamp(0.0, 0.999)
+            } else if tier != ForestTier::Culled && tree.spawn_blend < 0.999 {
+                fading.push(i);
+                -(1.0 - tree.spawn_blend).clamp(0.001, 0.999)
+            } else {
+                0.0
+            };
+            next_fades.push(fade);
+            let prefix_changed = (gpu_trees[i].box_ext_prefix[3] - next_prefix).abs() > 1e-6;
+            if prefix_changed {
                 any_prefix_changed = true;
+                any_row_changed = true;
+            } else if (gpu_trees[i].pos_yaw[3] - fade).abs() > 1e-6 {
+                any_row_changed = true;
+            }
+        }
+        if any_row_changed {
+            let gpu_trees_mut = self.gpu_table.trees_mut();
+            for ((tree, &fade), row) in self
+                .trees
+                .iter()
+                .zip(&next_fades)
+                .zip(gpu_trees_mut.iter_mut())
+            {
+                row.box_ext_prefix[3] = tree.active_prefix;
+                row.pos_yaw[3] = fade;
             }
         }
         if any_prefix_changed {
-            let gpu_trees_mut = self.gpu_table.trees_mut();
-            for (tree, row) in self.trees.iter().zip(gpu_trees_mut.iter_mut()) {
-                row.box_ext_prefix[3] = tree.active_prefix;
+            if let Some(mirror) = self.reflection.as_mut() {
+                mirror.packs.invalidate();
             }
         }
         self.wood_arena.sync(&self.gpu);
@@ -561,6 +617,7 @@ impl ForestRenderer {
         self.gpu_table.sync(&self.gpu);
         self.batch_state
             .sync_table_groups(&self.gpu, &self.batch, &self.gpu_table);
+        fading
     }
 
     fn fit_heroes(

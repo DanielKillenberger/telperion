@@ -12,6 +12,6 @@ Combined with follow-up spec `generation-time-lod-and-pop-free-streaming` in one
 ## Verification
 
 - All 8 `1920×1080` keyframes visually inspected (`8.5–16.0 ms` GPU, `62–117 FPS`, cached shadow passes).
-- 26-second `1920×1080@60` MP4 recorded (`demos/telperion-forest-flythrough-1080p60.mp4`, `1,560` frames, `341 MB`, spot-checked at `4.0 s`, `11.5 s`, `17.5 s`, `21.5 s`).
-- Live browser `landscape.html` verified (`HTTP 200`, `telperion-render.wasm` `2,315,632 B` / `3.70 MB` ceiling, `module.js` `61,300 B` / `63 KB` ceiling).
+- 26-second `1920×1080@60` MP4 recorded (`demos/telperion-forest-flythrough-1080p60.mp4`, `1,560` frames, `330 MB`, **`13.40 ms` mean GPU / `75 FPS`**, `p50 12.96 ms`, `p95 19.49 ms`, `44.7 s` wall, spot-checked visually at `4.0 s` and `17.5 s`).
+- Live browser `landscape.html` verified (`HTTP 200`, `telperion-render.wasm` `2,330,056 B` / `3.70 MB` ceiling, `module.js` `61,300 B` / `63 KB` ceiling).
 - Zero forbidden anatomy words in `.wgsl`, zero species/family names in `telperion-render/src/`, `compile_size` clean, Codex review `<verdict>SHIP</verdict>`.

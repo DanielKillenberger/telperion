@@ -19,6 +19,8 @@ pub(crate) struct FrameInput<'a> {
     pub foliage_prefix: f32,
     /// The low sun's forward scatter share, `atmosphere.w` (fn-393).
     pub scatter: f32,
+    /// Hero Bayer 4x4 screen-door crossfade threshold in (0, 1); 0 when dormant.
+    pub hero_fade: f32,
 }
 
 impl Scene {
@@ -106,6 +108,7 @@ impl Scene {
             wind_time: self.wind_time,
             foliage_prefix: self.foliage_prefix,
             scatter: self.scatter,
+            hero_fade: 0.0,
         }
     }
 
@@ -364,7 +367,7 @@ fn build_uniforms(
             m.blade_grain_scale,
             m.blade_grain_strength,
         ),
-        plate_profile: colour(m.plate_edge_shape, 0.0, 0.0, 0.0),
+        plate_profile: colour(m.plate_edge_shape, 0.0, 0.0, f64::from(input.hero_fade)),
         leaf_dead: colour(
             m.leaf_dead_red,
             m.leaf_dead_green,

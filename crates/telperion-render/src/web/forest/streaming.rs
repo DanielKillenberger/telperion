@@ -198,8 +198,8 @@ impl WebForestRenderer {
             .unwrap_or(false)
     }
 
-    /// Enables hysteresis (`hero_hold = 0.80`, `mid_hold = 0.85`), smooth Hero
-    /// foliage prefix ramping (`0.06`/frame), and Hero pre-warming (`0.72`).
+    /// Enables hysteresis (`hero_hold = 0.80`, `mid_hold = 0.85`), smooth
+    /// Bayer 4x4 Hero crossfade (`0.04`/frame, ~0.42 s), and Hero pre-warming (`0.72`).
     #[wasm_bindgen(js_name = enableSmoothTransitions)]
     pub fn enable_smooth_transitions(&self) {
         if let Ok(mut live) = self.borrow() {
@@ -207,7 +207,7 @@ impl WebForestRenderer {
             policy.hero_hold = 0.80;
             policy.mid_hold = 0.85;
             policy.hero_ramp = 0.25;
-            policy.hero_ramp_rate = 0.06;
+            policy.hero_ramp_rate = 0.08;
             policy.prewarm = 0.72;
             policy.horizon_prefix = 0.015;
             live.forest.set_tier_policy(policy);

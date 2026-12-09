@@ -50,6 +50,7 @@ struct Varying {
     @location(2) surface: vec3<f32>,
     @location(3) radius_depth: vec2<f32>,
     @location(4) @interpolate(flat) mat_id: u32,
+    @location(5) @interpolate(flat) fade: f32,
 };
 
 fn forest_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
@@ -161,6 +162,7 @@ fn vertex(
     out.surface = vec3<f32>(coord.x, cos(coord.y), sin(coord.y));
     out.radius_depth = vec2<f32>(radius, forest_crown_depth(position, tree));
     out.mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
+    out.fade = tree.pos_yaw.w;
     return out;
 }
 
@@ -168,7 +170,13 @@ fn vertex(
 fn depth_only() {}
 
 @fragment
-fn fragment(in: Varying) -> @location(0) vec4<f32> {
+fn depth_fade(in: Varying) {
+    if (mid_fade_discard(in.clip, in.fade)) {
+        discard;
+    }
+}
+
+fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let n = normalize(in.normal);
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(n), 1.0);
@@ -230,4 +238,18 @@ fn fragment(in: Varying) -> @location(0) vec4<f32> {
     }
     let radiance = (colour * (amb + sun * (1.0 - mirrored.x)) + sun * mirrored.x * mirrored.y) * contact;
     return vec4<f32>(tone(forest_haze(in.world, radiance)), 1.0);
+}
+
+@fragment
+fn fragment(in: Varying) -> @location(0) vec4<f32> {
+    return shade_forest_wood(in);
+}
+
+@fragment
+fn fragment_fade(in: Varying) -> @location(0) vec4<f32> {
+    let out = shade_forest_wood(in);
+    if (mid_fade_discard(in.clip, in.fade)) {
+        discard;
+    }
+    return out;
 }

@@ -244,9 +244,14 @@ impl ForestRenderer {
         // Active Hero trees (already sorted front-to-back).
         for (&i, &use_near) in ctx.heroes.iter().zip(&hero_use_near) {
             let tree = &self.trees[i];
+            if tree.hero_blend <= 0.001 {
+                // On the opening/closing frame of a crossfade, Mid covers 100% of pixels.
+                continue;
+            }
             let Some(slot) = self.hero_pool.get(i) else {
                 continue;
             };
+            let crossfade = tree.hero_blend < 0.999;
             let bind_hero_shadow = |pass: &mut wgpu::RenderPass<'_>| {
                 if use_near {
                     self.csm.bind_near_hero(pass);
@@ -260,70 +265,89 @@ impl ForestRenderer {
             let wood_stats = slot
                 .wood_hero
                 .as_ref()
-                .map(|h| self.curve_draw.draw(&mut pass, h, tree.smooth_bark, wind))
+                .map(|h| {
+                    self.curve_draw
+                        .draw_with_fade(&mut pass, h, tree.smooth_bark, wind, crossfade)
+                })
                 .unwrap_or_default();
             stats.draw_calls += wood_stats.draw_calls;
             stats.triangles = stats.triangles.saturating_add(wood_stats.triangles);
 
             bind_hero_shadow(&mut pass);
-            draw_foliage_into(&slot.foliage, &mut pass, wind, stats);
+            draw_foliage_into(&slot.foliage, &mut pass, wind, crossfade, stats);
             if let (Some(organ), Some(group)) = (slot.organ.as_ref(), slot.organ_group.as_ref()) {
                 pass.set_bind_group(0, group, &[]);
                 bind_hero_shadow(&mut pass);
-                draw_foliage_into(organ, &mut pass, wind, stats);
+                draw_foliage_into(organ, &mut pass, wind, crossfade, stats);
             }
         }
 
-        // Batched non-Hero wood (single-pass opaque) & foliage (depth-prepassed).
+        // Steady batched Mid/Far wood & foliage (zero-discard, full Early-Z),
+        // followed by a tiny separate fade pass ONLY for the 1-2 fading trees.
         if let Some(table_group) = self.batch_state.table_group() {
             let scene_group = self.scene.bind_group();
             let shadow_group = self.csm.group();
-            for (p, pack) in self.batch_state.veg_wood_packs.iter().enumerate() {
-                let count = pack.index_count();
-                if count == 0 {
-                    continue;
+            for (wood_packs, fol_packs, crossfade) in [
+                (
+                    &self.batch_state.veg_wood_packs,
+                    &self.batch_state.veg_foliage_packs,
+                    false,
+                ),
+                (
+                    &self.batch_state.fade_wood_packs,
+                    &self.batch_state.fade_foliage_packs,
+                    true,
+                ),
+            ] {
+                for (p, pack) in wood_packs.iter().enumerate() {
+                    let count = pack.index_count();
+                    if count == 0 {
+                        continue;
+                    }
+                    if let (Some(verts), Some(indices)) = (
+                        self.wood_arena
+                            .page(p as u32)
+                            .and_then(|pg| pg.vertices_buffer()),
+                        pack.indices_buffer(),
+                    ) {
+                        let drawn = self.batch.draw_wood(
+                            &mut pass,
+                            scene_group,
+                            table_group,
+                            shadow_group,
+                            verts,
+                            indices,
+                            count,
+                            false,
+                            crossfade,
+                        );
+                        stats.draw_calls += drawn.draw_calls;
+                        stats.triangles = stats.triangles.saturating_add(drawn.triangles);
+                    }
                 }
-                if let (Some(verts), Some(indices)) = (
-                    self.wood_arena
-                        .page(p as u32)
-                        .and_then(|pg| pg.vertices_buffer()),
-                    pack.indices_buffer(),
-                ) {
-                    let drawn = self.batch.draw_wood(
-                        &mut pass,
-                        scene_group,
-                        table_group,
-                        shadow_group,
-                        verts,
-                        indices,
-                        count,
-                        false,
-                    );
-                    stats.draw_calls += drawn.draw_calls;
-                    stats.triangles = stats.triangles.saturating_add(drawn.triangles);
-                }
-            }
-            for (&(bucket_id, _), slot) in &self.batch_state.veg_foliage_packs {
-                let count = slot.pack.instance_count();
-                if count == 0 {
-                    continue;
-                }
-                if let (Some(bucket), Some(batch_group)) =
-                    (self.foliage_arena.bucket(bucket_id), slot.group())
-                {
-                    let drawn = self.batch.draw_foliage(
-                        &mut pass,
-                        scene_group,
-                        table_group,
-                        shadow_group,
-                        batch_group,
-                        bucket,
-                        count,
-                    );
-                    stats.draw_calls += drawn.draw_calls;
-                    stats.triangles = stats.triangles.saturating_add(drawn.triangles);
-                    stats.foliage_instances =
-                        stats.foliage_instances.saturating_add(drawn.instances);
+                for (&(bucket_id, _), slot) in fol_packs {
+                    let count = slot.pack.instance_count();
+                    if count == 0 {
+                        continue;
+                    }
+                    if let (Some(bucket), Some(batch_group)) =
+                        (self.foliage_arena.bucket(bucket_id), slot.group())
+                    {
+                        let drawn = self.batch.draw_foliage(
+                            &mut pass,
+                            scene_group,
+                            table_group,
+                            shadow_group,
+                            batch_group,
+                            bucket,
+                            count,
+                            crossfade,
+                        );
+                        stats.draw_calls += drawn.draw_calls;
+                        stats.triangles = stats.triangles.saturating_add(drawn.triangles);
+                        stats.foliage_instances =
+                            stats.foliage_instances.saturating_add(drawn.instances);
+                    }
                 }
             }
         }
@@ -355,9 +379,10 @@ fn draw_foliage_into(
     foliage: &crate::foliage::Foliage,
     pass: &mut wgpu::RenderPass<'_>,
     wind_group: &wgpu::BindGroup,
+    crossfade: bool,
     stats: &mut ForestStats,
 ) {
-    let drawn = foliage.draw(pass, View::Whole, wind_group);
+    let drawn = foliage.draw_with_fade(pass, View::Whole, wind_group, crossfade);
     let active = foliage.active_instances();
     stats.draw_calls += drawn.draw_calls;
     stats.foliage_instances = stats.foliage_instances.saturating_add(active);

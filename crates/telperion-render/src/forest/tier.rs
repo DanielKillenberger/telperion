@@ -208,6 +208,7 @@ impl TierPolicy {
     /// The Hero crown's glide in `[0, 1]` wanted at `norm_px`: `0` at the
     /// hold line, where it draws what `Mid` handed it, and `1` a `hero_ramp`
     /// share of `hero_px` above it; always `1` when `hero_ramp` is zero.
+    #[cfg(test)]
     pub(crate) fn hero_glide(&self, norm_px: f64) -> f32 {
         if self.hero_ramp <= 0.0 || self.forced == Some(ForestTier::Hero) {
             return 1.0;

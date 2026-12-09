@@ -21,6 +21,8 @@ use crate::{
     shadow::Light,
 };
 
+const TARGET_NEAR_SHADOW_INSTANCES: u32 = 180_000;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct NearShadowKey {
     revision: u64,
@@ -190,6 +192,16 @@ impl NearShadowState {
         };
         ForestBatch::write_shadow_light(gpu, &self.batch_light_uniform, &wood_light);
 
+        let mut total_leaves = 0u32;
+        for &i in near_batched {
+            let tree = &trees[i];
+            total_leaves =
+                total_leaves.saturating_add(tree.active_foliage_count(tree.active_prefix).0);
+        }
+        let near_stride = total_leaves
+            .div_ceil(TARGET_NEAR_SHADOW_INSTANCES)
+            .clamp(1, 16);
+
         let num_buckets = foliage_arena.buckets().len();
         while self.bucket_lights.len() < num_buckets {
             self.bucket_lights
@@ -198,7 +210,7 @@ impl NearShadowState {
         for (b, bucket) in foliage_arena.buckets().iter().enumerate() {
             let uniform = ForestLightUniform {
                 matrix: near_light.view_projection,
-                caster: [1.0, wind_strength, 16.0, 0.0],
+                caster: [near_stride as f32, wind_strength, 16.0, 0.0],
                 centre: bucket.caster_shape,
             };
             ForestBatch::write_shadow_light(gpu, &self.bucket_lights[b].0, &uniform);
@@ -206,7 +218,7 @@ impl NearShadowState {
 
         let key = NearPackKey {
             revision,
-            caster_hash,
+            caster_hash: caster_hash ^ u64::from(near_stride),
         };
         if self.pack_key.as_ref() == Some(&key) {
             self.dirty = false;
@@ -234,7 +246,8 @@ impl NearShadowState {
                 }
             }
             if let Some(span) = tree.foliage {
-                let count = tree.active_foliage_count(tree.active_prefix).0;
+                let active = tree.active_foliage_count(tree.active_prefix).0;
+                let count = active.div_ceil(near_stride);
                 if count > 0 {
                     let entry = fol_jobs
                         .entry((span.bucket, span.page))
@@ -244,7 +257,7 @@ impl NearShadowState {
                         out_offset: entry.1,
                         count,
                         tree_id: i as u32,
-                        stride: 1,
+                        stride: near_stride,
                         ..Default::default()
                     });
                     entry.1 = entry.1.saturating_add(count);

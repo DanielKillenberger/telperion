@@ -81,6 +81,9 @@ pub(crate) struct ForestTree {
     /// True while a demoting Hero holds its slot to finish its downward glide
     /// to `Mid` without snapping.
     pub(crate) hero_retiring: bool,
+    /// Screen-door fade-in progress for newly streamed trees (`0 -> 1`); `1`
+    /// for trees placed before the first frame.
+    pub(crate) spawn_blend: f32,
 }
 
 impl AsMut<FarWindState> for ForestTree {
@@ -190,6 +193,7 @@ impl ForestTree {
             norm_px: 0.0,
             hero_blend: 0.0,
             hero_retiring: false,
+            spawn_blend: 1.0,
         })
     }
 
@@ -377,6 +381,11 @@ impl ForestTree {
             wind_time: slot.wind_time,
             foliage_prefix: slot.foliage.prefix_share(),
             scatter: 0.0,
+            hero_fade: if self.hero_blend < 0.999 {
+                self.hero_blend.max(0.001)
+            } else {
+                0.0
+            },
         };
         let organ_target = slot
             .organ_uniform

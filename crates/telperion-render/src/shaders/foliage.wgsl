@@ -144,6 +144,13 @@ fn vertex(
 @fragment
 fn depth_only() {}
 
+@fragment
+fn depth_fade(@builtin(position) clip: vec4<f32>) {
+    if (u.plate_profile.w > 0.0 && bayer4x4(clip.xy) >= u.plate_profile.w) {
+        discard;
+    }
+}
+
 // Vein widths are in leaf coordinates; a pixel footprint filters the lines
 // on every level, without a level-dependent phase or per-triangle randomness.
 fn vein_tone(coord: vec2<f32>) -> f32 {
@@ -205,8 +212,7 @@ fn crown_sky(world: vec3<f32>) -> f32 {
     return through_crown(chord, u.crown_shade.x);
 }
 
-@fragment
-fn fragment(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     // A leaf has no back. Nothing is culled, so the face the eye sees takes the
     // light; without the flip half the crown would read as holes.
     var n = normalize(select(-in.normal, in.normal, front));
@@ -377,4 +383,18 @@ fn fragment(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec
         radiance = u.shoot.rgb * (shaded + direct);
     }
     return vec4<f32>(tone(radiance), 1.0);
+}
+
+@fragment
+fn fragment(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    return shade_foliage(in, front);
+}
+
+@fragment
+fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let out = shade_foliage(in, front);
+    if (u.plate_profile.w > 0.0 && bayer4x4(in.clip.xy) >= u.plate_profile.w) {
+        discard;
+    }
+    return out;
 }

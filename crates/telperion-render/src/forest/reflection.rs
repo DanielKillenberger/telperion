@@ -184,7 +184,14 @@ impl PlanarReflection {
         if !wanted {
             return;
         }
-        let size = ((viewport.0 / 2).max(1), (viewport.1 / 2).max(1));
+        let mut mw = (viewport.0 / 2).max(1);
+        let mut mh = (viewport.1 / 2).max(1);
+        if mw > 960 || mh > 540 {
+            let scale = (960.0 / f64::from(mw)).min(540.0 / f64::from(mh));
+            mw = ((f64::from(mw) * scale).round() as u32).max(1);
+            mh = ((f64::from(mh) * scale).round() as u32).max(1);
+        }
+        let size = (mw, mh);
         if self.target.as_ref().is_none_or(|t| t.size != size) {
             self.target = Some(make_target(
                 gpu,

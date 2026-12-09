@@ -339,6 +339,9 @@ impl ForestRenderer {
             &mut self.foliage_arena,
             &mut self.gpu_table,
         )?;
+        if tree.hero_source.is_streaming() && self.frame_index > 0 {
+            tree.spawn_blend = 0.0;
+        }
         let world_row = *self.scene.row();
         if world_row.wind_strength > 0.0 {
             let dir = world_row.wind_direction.to_radians() as f32;
