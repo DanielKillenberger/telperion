@@ -158,8 +158,8 @@ impl ForestRenderer {
                     }
                 }
             }
-            self.curve_arena.finish(encoder);
         }
+        self.curve_arena.finish(encoder);
     }
 
     pub(super) fn record_vegetation(
@@ -169,7 +169,7 @@ impl ForestRenderer {
         target: Target<'_>,
         mut timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
         stats: &mut ForestStats,
-    ) {
+    ) -> u32 {
         let mut veg_row = *ctx.row;
         if ctx.wide_shadow {
             // On wide forest shadow maps (texel >= 2 cm), use a tight 4-tap
@@ -298,6 +298,7 @@ impl ForestRenderer {
 
         // Steady batched Mid/Far wood & foliage (zero-discard, full Early-Z),
         // followed by a tiny separate fade pass ONLY for the 1-2 fading trees.
+        let mut curve_tris = 0u32;
         if let Some(table_group) = self.batch_state.table_group() {
             let scene_group = self.scene.bind_group();
             let shadow_group = self.csm.group();
@@ -321,6 +322,7 @@ impl ForestRenderer {
                     );
                     stats.draw_calls += drawn.draw_calls;
                     stats.triangles = stats.triangles.saturating_add(drawn.triangles);
+                    curve_tris = curve_tris.saturating_add(drawn.triangles);
                 }
                 for (&(bucket_id, _), slot) in fol_packs {
                     let count = slot.pack.instance_count();
@@ -369,6 +371,7 @@ impl ForestRenderer {
             stats.draw_calls += 1;
             stats.triangles = stats.triangles.saturating_add(terrain.triangles());
         }
+        curve_tris
     }
 }
 

@@ -1,6 +1,6 @@
 # Track 3A Result — Shared GPU `ForestCurveArena` for Forest Wood
 
-**Spec:** [.flow/specs/shared-gpu-curve-arena-forest-wood.md](../../specs/shared-gpu-curve-arena-forest-wood.md)  
+**Spec:** [.flow/specs/shared-gpu-curve-arena-forest-wood.md](../../specs/shared-gpu-curve-arena-forest-wood.md)
 **Branch:** `shared-gpu-curve-arena-forest-wood` (from `origin/integration/view-evaluated-forest`, `374ffb303`)
 
 ## Architecture Summary

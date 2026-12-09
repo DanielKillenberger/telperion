@@ -19,8 +19,12 @@ enum CopyState {
 pub(super) struct CurveFeedback {
     staging: Owned,
     copy: CopyState,
+    needs_copy: bool,
+    pending_growth: bool,
     mapped: Arc<Mutex<Option<bool>>>,
     last_drawn_indices: u32,
+    demand_vertices: u64,
+    demand_indices: u64,
     cap_vertices: u64,
     cap_indices: u64,
     last_max_v: u64,
@@ -40,8 +44,12 @@ impl CurveFeedback {
                 },
             ),
             copy: CopyState::Idle,
+            needs_copy: false,
+            pending_growth: false,
             mapped: Arc::default(),
             last_drawn_indices: 0,
+            demand_vertices: 0,
+            demand_indices: 0,
             cap_vertices: 0,
             cap_indices: 0,
             last_max_v: 0,
@@ -58,6 +66,14 @@ impl CurveFeedback {
         (self.cap_vertices, self.cap_indices)
     }
 
+    pub(super) fn demand_vertices(&self) -> u64 {
+        self.demand_vertices
+    }
+
+    pub(super) fn demand_indices(&self) -> u64 {
+        self.demand_indices
+    }
+
     pub(super) fn cap_vertices(&self) -> u64 {
         self.cap_vertices
     }
@@ -72,6 +88,10 @@ impl CurveFeedback {
 
     pub(super) fn set_idle(&mut self) {
         self.last_drawn_indices = 0;
+        self.demand_vertices = 0;
+        self.demand_indices = 0;
+        self.needs_copy = false;
+        self.pending_growth = false;
     }
 
     pub(super) fn record_limits(&mut self, max_v: u32, max_i: u32) {
@@ -79,10 +99,24 @@ impl CurveFeedback {
         self.last_max_i = u64::from(max_i);
     }
 
+    pub(super) fn request_copy(&mut self) {
+        self.needs_copy = true;
+    }
+
+    #[cfg(test)]
+    pub(super) fn needs_copy(&self) -> bool {
+        self.needs_copy
+    }
+
+    pub(super) fn take_growth(&mut self) -> bool {
+        std::mem::take(&mut self.pending_growth)
+    }
+
     pub(super) fn copy(&mut self, encoder: &mut wgpu::CommandEncoder, draw_args: &wgpu::Buffer) {
-        if self.copy == CopyState::Idle {
+        if self.needs_copy && self.copy == CopyState::Idle {
             encoder.copy_buffer_to_buffer(draw_args, 0, &self.staging, 0, DRAW_ARGS_BYTES);
             self.copy = CopyState::Queued;
+            self.needs_copy = false;
         }
     }
 
@@ -100,7 +134,7 @@ impl CurveFeedback {
     }
 
     /// Consumes a completed readback if ready. Returns `true` when demand exceeded
-    /// the dispatched output capacities and grew `cap_vertices` / `cap_indices`.
+    /// the dispatched output capacities and sets `pending_growth` for `prepare`.
     pub(super) fn read(&mut self, gpu: &Gpu) -> bool {
         #[cfg(not(target_arch = "wasm32"))]
         if self.copy == CopyState::Mapping {
@@ -124,11 +158,14 @@ impl CurveFeedback {
         self.last_drawn_indices = words[0];
         let demand_v = u64::from(words[5]);
         let demand_i = u64::from(words[6]);
+        self.demand_vertices = demand_v;
+        self.demand_indices = demand_i;
         let overflowed = demand_v > self.last_max_v || demand_i > self.last_max_i;
         let grown_v = (demand_v as f64 * FEEDBACK_HEADROOM).ceil() as u64;
         let grown_i = (demand_i as f64 * FEEDBACK_HEADROOM).ceil() as u64;
         self.cap_vertices = self.cap_vertices.max(grown_v);
         self.cap_indices = self.cap_indices.max(grown_i);
+        self.pending_growth |= overflowed;
         overflowed
     }
 
@@ -141,5 +178,68 @@ impl CurveFeedback {
             let _ = self.read(gpu);
         }
         self.last_drawn_indices
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use wgpu::util::DeviceExt;
+
+    #[test]
+    fn busy_staging_retains_pending_copy_and_blocking_read_retains_growth() {
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let draw_args = gpu
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("test draw_args"),
+                contents: bytemuck::cast_slice(&[60u32, 1, 0, 0, 0, 120, 360, 0]),
+                usage: wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST,
+            });
+        let mut fb = CurveFeedback::new(&gpu);
+        fb.record_limits(200, 600);
+
+        // Frame A enters Mapping state; Frame B requests copy while staging is busy.
+        fb.request_copy();
+        let mut enc_a = gpu.encoder(&Default::default());
+        fb.copy(&mut enc_a, &draw_args);
+        assert!(!fb.needs_copy(), "idle staging consumes frame A copy");
+        gpu.submit([enc_a.finish()]);
+        fb.map();
+
+        fb.request_copy();
+        let mut enc_b = gpu.encoder(&Default::default());
+        fb.copy(&mut enc_b, &draw_args);
+        assert!(
+            fb.needs_copy(),
+            "busy staging must retain needs_copy for later retry"
+        );
+        drop(enc_b);
+
+        // Completing A leaves needs_copy intact so B copies cleanly on next idle opportunity.
+        assert_eq!(fb.read_blocking(&gpu), 60);
+        assert!(fb.needs_copy());
+        assert!(!fb.take_growth());
+
+        // Write overflowed demand (500 verts, 1500 indices > limits 200, 600) and read blocking.
+        gpu.queue.write_buffer(
+            &draw_args,
+            0,
+            bytemuck::cast_slice(&[198u32, 1, 0, 0, 0, 500, 1500, 0]),
+        );
+        let mut enc_retry = gpu.encoder(&Default::default());
+        fb.copy(&mut enc_retry, &draw_args);
+        assert!(!fb.needs_copy());
+        gpu.submit([enc_retry.finish()]);
+
+        assert_eq!(fb.read_blocking(&gpu), 198);
+        assert!(
+            fb.take_growth(),
+            "read_blocking must preserve overflow growth invalidation"
+        );
+        assert!(!fb.take_growth(), "take_growth consumes pending flag");
+        assert_eq!((fb.demand_vertices(), fb.demand_indices()), (500, 1500));
     }
 }

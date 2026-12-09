@@ -289,24 +289,27 @@ impl ForestRenderer {
         // 8. Vegetation pass (ONE multisampled pass: sky+ground, Heroes, batched
         // wood & foliage, undergrowth), into the target or, under the cinema
         // grade, into its offscreen picture followed by the grade's passes.
-        match (graded, self.post.as_ref(), self.post_pipelines.as_ref()) {
-            (true, Some(post), Some(pipelines)) => {
-                let inner = post.inner(target, self.surface().samples);
-                let veg_start = veg_w.as_mut().map(|w| wgpu::RenderPassTimestampWrites {
-                    query_set: w.query_set,
-                    beginning_of_pass_write_index: w.beginning_of_pass_write_index.take(),
-                    end_of_pass_write_index: None,
-                });
-                self.record_vegetation(&mut encoder, &ctx, inner, veg_start, &mut stats);
-                post.record(
-                    &mut encoder,
-                    pipelines,
-                    target.resolve.unwrap_or(target.colour),
-                    veg_w,
-                );
-            }
-            _ => self.record_vegetation(&mut encoder, &ctx, target, veg_w, &mut stats),
-        }
+        self.last_drawn_curve_tris =
+            match (graded, self.post.as_ref(), self.post_pipelines.as_ref()) {
+                (true, Some(post), Some(pipelines)) => {
+                    let inner = post.inner(target, self.surface().samples);
+                    let veg_start = veg_w.as_mut().map(|w| wgpu::RenderPassTimestampWrites {
+                        query_set: w.query_set,
+                        beginning_of_pass_write_index: w.beginning_of_pass_write_index.take(),
+                        end_of_pass_write_index: None,
+                    });
+                    let drawn =
+                        self.record_vegetation(&mut encoder, &ctx, inner, veg_start, &mut stats);
+                    post.record(
+                        &mut encoder,
+                        pipelines,
+                        target.resolve.unwrap_or(target.colour),
+                        veg_w,
+                    );
+                    drawn
+                }
+                _ => self.record_vegetation(&mut encoder, &ctx, target, veg_w, &mut stats),
+            };
 
         self.gpu.submit([encoder.finish()]);
         self.curve_arena.submitted();

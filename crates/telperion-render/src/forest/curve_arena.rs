@@ -29,6 +29,10 @@ use pipeline::CurvePipelines;
 use tessellate::{CurveFrameConfig, TessellateSlot};
 
 const CURVE_PAGE_BYTES: u64 = 128 * 1024 * 1024 - 4096;
+/// Worst-case indices per segment (`sides = 12` -> `6 * 12 = 72` indices),
+/// capping single-page segment counts so prefix-sum `u32` totals cannot wrap.
+const WORST_INDICES_PER_SEGMENT: u64 = 72;
+pub(super) const PAGE_SEGMENT_CEILING: u64 = (u32::MAX as u64) / WORST_INDICES_PER_SEGMENT;
 
 /// Shared paged GPU curve arena and view-evaluated compute tessellator.
 pub(crate) struct ForestCurveArena {
@@ -60,8 +64,16 @@ impl ForestCurveArena {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn new_with_limits(gpu: &Gpu, limits: &wgpu::Limits) -> Self {
+        let mut arena = Self::with_limits(limits);
+        arena.pipelines = Some(CurvePipelines::new(gpu));
+        arena
+    }
+
     /// Simplifies and packs `curve` for `tree_id` into the arena, creating a
-    /// new storage page when the current page would exceed `page_cap`.
+    /// new storage page when the current page would exceed `page_cap` or the
+    /// `u32` output prefix-sum segment bound.
     pub(crate) fn push_curve(&mut self, tree_id: u32, curve: &Curve) -> Result<Option<CurveSpan>> {
         let (points, segments) = pack_tree_curve(tree_id, curve);
         if points.is_empty() || segments.is_empty() {
@@ -80,11 +92,14 @@ impl ForestCurveArena {
         let s_bytes = (segments.len() as u64)
             .checked_mul(SEGMENT_BYTES)
             .unwrap_or(u64::MAX);
-        if segments.len() > u32::MAX as usize || s_bytes > self.storage_hard_limit {
+        let seg_limit = self
+            .storage_hard_limit
+            .min(PAGE_SEGMENT_CEILING * SEGMENT_BYTES);
+        if segments.len() as u64 > PAGE_SEGMENT_CEILING || s_bytes > self.storage_hard_limit {
             return Err(RenderError::Oversize {
                 buffer: "forest curve arena segments",
                 bytes: s_bytes,
-                limit: self.storage_hard_limit,
+                limit: seg_limit,
             });
         }
 
@@ -93,7 +108,7 @@ impl ForestCurveArena {
             let next_s = p.segments_cpu.len() as u64 + segments.len() as u64;
             !p.points_cpu.is_empty()
                 && (next_p > u64::from(u32::MAX)
-                    || next_s > u64::from(u32::MAX)
+                    || next_s > PAGE_SEGMENT_CEILING
                     || next_p.saturating_mul(POINT_BYTES) > self.page_cap
                     || next_s.saturating_mul(SEGMENT_BYTES) > self.page_cap)
         });

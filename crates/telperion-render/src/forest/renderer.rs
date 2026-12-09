@@ -88,6 +88,7 @@ pub struct ForestRenderer {
     pub(super) shadow_state: ShadowState,
     pub(super) near_shadow_state: NearShadowState,
     pub(super) frame_index: u64,
+    pub(super) last_drawn_curve_tris: u32,
     pub(super) trees: Vec<ForestTree>,
     pub(super) bounds: Option<Bounds>,
     pub(super) policy: TierPolicy,
@@ -180,6 +181,7 @@ impl ForestRenderer {
             shadow_state: ShadowState::new(),
             near_shadow_state,
             frame_index: 0,
+            last_drawn_curve_tris: 0,
             trees: Vec::new(),
             bounds: None,
             policy,
@@ -390,6 +392,7 @@ impl ForestRenderer {
             mirror.clear_packs();
         }
         self.bounds = None;
+        self.last_drawn_curve_tris = 0;
         self.wind_active = false;
         self.revision = self.revision.wrapping_add(1);
     }
@@ -520,12 +523,6 @@ impl ForestRenderer {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn render(&mut self, camera: &Camera, width: u32, height: u32) -> Result<Still> {
         let frame = self.frame("forest still", (width, height));
-        let prior_curve_tris = self
-            .curve_arena
-            .draw_targets(false)
-            .chain(self.curve_arena.draw_targets(true))
-            .map(|(_, _, _, tris)| tris)
-            .fold(0u32, u32::saturating_add);
         let stats = self.draw(camera, (width, height), frame.target());
         if let Some(detail) = self.frame_error() {
             return Err(self.gpu.lost().unwrap_or(RenderError::DeviceRefused {
@@ -553,7 +550,7 @@ impl ForestRenderer {
             draw_calls: stats.draw_calls,
             triangles: stats
                 .triangles
-                .saturating_sub(prior_curve_tris)
+                .saturating_sub(self.last_drawn_curve_tris)
                 .saturating_add(curve_triangles)
                 .saturating_add(hero_triangles),
             instances: stats.foliage_instances,

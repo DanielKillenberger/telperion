@@ -273,6 +273,85 @@ fn real_oak_gpu_tessellation_scales_continuously_with_distance_and_culls_behind(
     let _ = Held::buffer;
 }
 
+#[test]
+fn demanded_output_exceeding_storage_limit_refuses_by_name() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    assert!(PAGE_SEGMENT_CEILING * 72 <= u64::from(u32::MAX));
+    let limits = wgpu::Limits {
+        max_buffer_size: 8_192,
+        max_storage_buffer_binding_size: 8_192,
+        ..gpu.device.limits()
+    };
+    let mut arena = ForestCurveArena::new_with_limits(&gpu, &limits);
+    let mut table = ForestGpuTable::new(&gpu.device.limits());
+    let bounds = Bounds {
+        min: Vec3::new(-1.0, 0.0, -1.0),
+        max: Vec3::new(1.0, 5.0, 1.0),
+    };
+    push_dummy_tree_row(&mut table, 0, bounds);
+    table.sync(&gpu);
+
+    let dense = synthetic_curve(200, 0.25, true);
+    let span = arena
+        .push_curve(0, &dense)
+        .expect("input curve fits 8 KiB limit")
+        .expect("non-empty span");
+    arena.sync(&gpu);
+
+    let cam = Camera {
+        position: Vec3::new(0.0, 2.5, 4.0),
+        target: Vec3::new(0.0, 2.5, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 500.0,
+    };
+    arena
+        .prepare_selected(
+            &gpu,
+            &table,
+            &[(span, false, 16.0)],
+            1,
+            &cam,
+            (1920, 1080),
+            true,
+        )
+        .expect("initial speculative allocation fits within 8 KiB");
+    let mut encoder = gpu.encoder(&Default::default());
+    {
+        let mut pass = encoder.begin_compute_pass(&Default::default());
+        arena.dispatch(&mut pass);
+    }
+    arena.finish(&mut encoder);
+    gpu.submit([encoder.finish()]);
+    arena.submitted();
+    let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+
+    let err = arena
+        .prepare_selected(
+            &gpu,
+            &table,
+            &[(span, false, 16.0)],
+            1,
+            &cam,
+            (1920, 1080),
+            true,
+        )
+        .expect_err("demanded output past storage limit must refuse with RenderError::Oversize");
+    assert!(
+        matches!(
+            err,
+            RenderError::Oversize {
+                buffer: "forest curve out_vertices" | "forest curve out_indices",
+                limit: 8_192,
+                bytes,
+            } if bytes > 8_192
+        ),
+        "unexpected error: {err:?}"
+    );
+}
+
 fn read_buffer_head(gpu: &Gpu, src: &wgpu::Buffer, max_bytes: u64) -> Vec<u8> {
     let bytes = src.size().min(max_bytes);
     let readback = gpu.device.create_buffer(&wgpu::BufferDescriptor {

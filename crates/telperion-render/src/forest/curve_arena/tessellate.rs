@@ -10,7 +10,7 @@ use super::{
 use crate::{
     buffer::{self, Held, Owned},
     curve::VERTEX_FLOATS,
-    device::{Gpu, Result},
+    device::{Gpu, RenderError, Result},
     Camera,
 };
 
@@ -198,12 +198,33 @@ impl TessellateSlot {
         viewport: (u32, u32),
         storage_hard_limit: u64,
     ) -> Result<()> {
-        if self.feedback.read(gpu) {
+        let _ = self.feedback.read(gpu);
+        if self.feedback.take_growth() {
             self.cache_key = None;
         }
         if jobs.is_empty() || active_segments == 0 {
             self.mark_idle();
             return Ok(());
+        }
+        let req_v_bytes = self.feedback.demand_vertices().saturating_mul(VERTEX_BYTES);
+        if self.feedback.demand_vertices() > u64::from(u32::MAX) || req_v_bytes > storage_hard_limit
+        {
+            self.mark_idle();
+            return Err(RenderError::Oversize {
+                buffer: "forest curve out_vertices",
+                bytes: req_v_bytes,
+                limit: storage_hard_limit,
+            });
+        }
+        let req_i_bytes = self.feedback.demand_indices().saturating_mul(INDEX_BYTES);
+        if self.feedback.demand_indices() > u64::from(u32::MAX) || req_i_bytes > storage_hard_limit
+        {
+            self.mark_idle();
+            return Err(RenderError::Oversize {
+                buffer: "forest curve out_indices",
+                bytes: req_i_bytes,
+                limit: storage_hard_limit,
+            });
         }
         let (Some(points_buf), Some(segs_buf)) = (page.points_buffer(), page.segments_buffer())
         else {
@@ -292,13 +313,13 @@ impl TessellateSlot {
         let max_v_limit = (storage_hard_limit / VERTEX_BYTES).min(u64::from(u32::MAX));
         let max_i_limit = (storage_hard_limit / INDEX_BYTES).min(u64::from(u32::MAX));
         let target_verts = est_verts
-            .max(self.feedback.cap_vertices())
-            .max(256)
-            .min(max_v_limit);
+            .min(max_v_limit)
+            .max(self.feedback.cap_vertices().min(max_v_limit))
+            .max(1);
         let target_indices = est_indices
-            .max(self.feedback.cap_indices())
-            .max(256)
-            .min(max_i_limit);
+            .min(max_i_limit)
+            .max(self.feedback.cap_indices().min(max_i_limit))
+            .max(6);
 
         let prev_v_cap = self.out_vertices.as_ref().map(|h| h.region().capacity());
         let prev_i_cap = self.out_indices.as_ref().map(|h| h.region().capacity());
@@ -401,8 +422,11 @@ impl TessellateSlot {
 
     pub(super) fn finish(&mut self, encoder: &mut wgpu::CommandEncoder) {
         if self.dirty && self.active_segments > 0 {
-            self.feedback.copy(encoder, &self.draw_args);
+            self.feedback.request_copy();
             self.dirty = false;
+        }
+        if self.active_segments > 0 {
+            self.feedback.copy(encoder, &self.draw_args);
         }
     }
 
