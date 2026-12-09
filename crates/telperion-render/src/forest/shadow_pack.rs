@@ -17,7 +17,7 @@ use crate::{
     shadow::Light,
 };
 
-const TARGET_WIDE_SHADOW_INSTANCES: u32 = 160_000;
+const TARGET_WIDE_SHADOW_INSTANCES: u32 = 340_000;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct ShadowKey {

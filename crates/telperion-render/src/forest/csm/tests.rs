@@ -138,8 +138,8 @@ fn frustum_and_containment_helpers_distinguish_interior_edge_and_far_trees() {
         max: Vec3::new(4.0, 18.0, 10.0),
     };
     let edge = Bounds {
-        min: Vec3::new(34.0, 0.0, 2.0),
-        max: Vec3::new(46.0, 18.0, 12.0),
+        min: Vec3::new(NEAR_HALF_EXTENT_M * 1.10 - 6.0, 0.0, 2.0),
+        max: Vec3::new(NEAR_HALF_EXTENT_M * 1.10 + 10.0, 18.0, 12.0),
     };
     let far = Bounds {
         min: Vec3::new(140.0, 0.0, 140.0),

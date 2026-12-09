@@ -250,20 +250,21 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>, raw_cover
         cover.z <= 0.0,
     );
 
-    // Meadow grass: lush and olive in broad drifts, warm dry patches where
-    // the sun lies longest, tufted at the metre and grained below it.
-    var grass = mix(GRASS_LUSH, GRASS_OLIVE, smoothstep(0.3, 0.72, broad));
-    grass = mix(grass, GRASS_DRY, smoothstep(0.56, 0.8, patches) * 0.75 * cover.y);
-    grass *= (0.62 + 0.7 * fine) * (0.85 + 0.3 * grit);
+    // Meadow grass: smooth broad olive/emerald drifts with subtle fine grain
+    // (avoiding single-octave polka-dot blotches across open clearings).
+    let fine_soft = 0.65 * fine + 0.35 * mid;
+    var grass = mix(GRASS_LUSH, GRASS_OLIVE, smoothstep(0.26, 0.74, broad));
+    grass = mix(grass, GRASS_DRY, smoothstep(0.58, 0.84, patches) * 0.52 * cover.y);
+    grass *= (0.80 + 0.36 * fine_soft) * (0.90 + 0.20 * grit);
 
-    // Woodland floor: mostly moss, deep where trunks stand close, opening
-    // in dappled patches onto warm humus over dark soil.
-    let humus = mix(SOIL, HUMUS, smoothstep(0.3, 0.7, mid * 0.6 + broad * 0.4));
-    var floor_tone = mix(MOSS, MOSS_DEEP, shade * 0.7);
-    floor_tone = mix(floor_tone, humus, smoothstep(0.55, 0.78, patches) * (0.75 - 0.35 * shade));
-    floor_tone *= (0.72 + 0.56 * fine) * (0.85 + 0.3 * grit);
+    // Woodland floor: deep mossy humus under interlocking groves, opening
+    // in natural dappled patches onto warm forest litter.
+    let humus = mix(SOIL, HUMUS, smoothstep(0.28, 0.72, mid * 0.55 + broad * 0.45));
+    var floor_tone = mix(MOSS, MOSS_DEEP, shade * 0.82);
+    floor_tone = mix(floor_tone, humus, smoothstep(0.50, 0.78, patches) * (0.68 - 0.28 * shade));
+    floor_tone *= (0.82 + 0.34 * fine_soft) * (0.90 + 0.20 * grit);
 
-    let grassy = smoothstep(0.18, 0.62, cover.y + 0.3 * (broad - 0.5)) * (1.0 - 0.6 * shade);
+    let grassy = smoothstep(0.20, 0.64, cover.y + 0.26 * (broad - 0.5)) * (1.0 - 0.72 * shade);
     var albedo = mix(floor_tone, grass, grassy);
 
     // Deep woodland paint driven purely by cover.y and cover.w: the far
@@ -318,15 +319,16 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>, raw_cover
 
     let n = terrain_bumped(n_geo, place, texel, rocky, trodden * (1.0 - shore));
 
-    // Golden sun, cool sky fill darkened only toward the trunks' feet (to
-    // about half there), and a warm bounce off the sunlit valley.
+    // Golden sun, cool sky fill grounded by interlocking canopy & root AO,
+    // and warm sunlit valley bounce suppressed beneath dense groves.
     let sun_seen = terrain_sunlight(world, n_geo);
     let towards = u.sun_direction.xyz;
     let terminator = smoothstep(-0.05, 0.12, dot(n_geo, towards));
-    let occlusion = 1.0 - 0.5 * root;
-    let direct = u.sun.rgb * max(dot(n, towards), 0.0) * terminator * sun_seen;
-    let bounce = u.sun.rgb * vec3<f32>(1.0, 0.82, 0.6) * (0.025 * (1.0 - 0.5 * shade));
-    let sky_light = (ambient(n) * (1.0 - 0.25 * shade) * (0.8 + 0.2 * mid) + bounce) * occlusion;
+    let grove_ao = 1.0 - 0.44 * smoothstep(0.08, 0.82, shade);
+    let occlusion = grove_ao * (1.0 - 0.42 * root);
+    let direct = u.sun.rgb * max(dot(n, towards), 0.0) * terminator * sun_seen * (1.0 - 0.25 * root);
+    let bounce = u.sun.rgb * vec3<f32>(1.0, 0.82, 0.6) * (0.024 * (1.0 - 0.72 * shade));
+    let sky_light = (ambient(n) * (1.0 - 0.34 * shade) * (0.84 + 0.16 * mid) + bounce) * occlusion;
     // Grass lit from behind glows along its edges at a low sun; stone takes
     // a little grazing sheen, and the wet bank (roughness about 0.3) a
     // tighter one with the sky mirrored in it.

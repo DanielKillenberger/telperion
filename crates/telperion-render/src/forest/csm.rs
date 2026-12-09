@@ -12,8 +12,8 @@ use crate::{
     Camera,
 };
 
-/// Default half-extent (metres) of the near shadow cascade (~76 m full span).
-pub(crate) const NEAR_HALF_EXTENT_M: f64 = 38.0;
+/// Default half-extent (metres) of the near shadow cascade (~108 m full span).
+pub(crate) const NEAR_HALF_EXTENT_M: f64 = 54.0;
 const FOCUS_AHEAD_M: f64 = 24.0;
 const NEAR_DEPTH_REACH_M: f64 = 220.0;
 const CASTER_SWAY_PAD_M: f64 = 1.5;
@@ -209,7 +209,9 @@ pub(crate) fn fit_near_light(
         forest_bounds.min.y.min(forest_bounds.max.y),
         forest_bounds.min.y.max(forest_bounds.max.y),
     );
-    let mut focus = camera.position + horiz_forward * FOCUS_AHEAD_M;
+    let above = (camera.position.y - max_y).max(0.0);
+    let ahead = FOCUS_AHEAD_M + (above * 1.5).min(72.0);
+    let mut focus = camera.position + horiz_forward * ahead;
     focus.y = focus.y.clamp(min_y, max_y);
 
     let half = half_extent_m.max(1.0);
