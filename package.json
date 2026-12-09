@@ -45,15 +45,15 @@
       "types": "./dist/field/voxelize.d.ts",
       "import": "./dist/voxelize.js"
     },
-    "./telperion.wasm": "./dist/telperion.wasm",
-    "./telperion-render.wasm": "./dist/telperion-render.wasm"
+    "./telperion.wasm": "./dist/telperion.wasm"
   },
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "dev": "npm run wasm:build && npm run render:build && vite",
-    "build": "npm run wasm:build && npm run render:build && tsc -p tsconfig.build.json && vite build",
+    "prebuild": "node -e \"import('node:fs').then(f => f.rmSync('dist', { recursive: true, force: true }))\"",
+    "build": "npm run wasm:build && tsc -p tsconfig.build.json && vite build",
     "test:dist": "node scripts/test-dist.mjs",
     "test:bindings": "node scripts/test-bindings.mjs",
     "pretest": "npm run wasm:build && npm run render:build",

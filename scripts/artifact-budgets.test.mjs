@@ -12,22 +12,23 @@ const b = await budgets();
 // sizes, which the live ceiling no longer admits.
 const frozen = JSON.parse(readFileSync(new URL('artifact-budgets.fn170-frozen.json', import.meta.url), 'utf8'));
 const recorded = Object.fromEntries(b.artifacts.map(a => [a.path, a.baselineBytes]));
+const frozenRecorded = Object.fromEntries(frozen.artifacts.map(a => [a.path, a.baselineBytes]));
 const FIELD = 'dist/telperion-render.wasm';
 const MAIN = 'dist/telperion.wasm';
 // fn-150's first slim build: 355,100 to 526,965 bytes (its FRICTION.md),
-// replayed on the render module now that the slim one is gone (fn-257).
-const fn150 = { base: { ...recorded, [FIELD]: 355_100 }, head: { ...recorded, [FIELD]: 526_965 } };
+// replayed against the frozen fn-170 manifest after the render module left npm.
+const fn150 = { base: { ...frozenRecorded, [FIELD]: 355_100 }, head: { ...frozenRecorded, [FIELD]: 526_965 } };
 // fn-170's fork rule: master 1,395,510 and 358,698 bytes to its CI build,
 // whose main module was 1,410,330 bytes (+1.1 percent).
-const fn170 = { base: { ...recorded, [MAIN]: 1_395_510 }, head: { ...recorded, [MAIN]: 1_410_330 } };
+const fn170 = { base: { ...frozenRecorded, [MAIN]: 1_395_510 }, head: { ...frozenRecorded, [MAIN]: 1_410_330 } };
 const on = (/** @type {Record<string, number>} */ sizes) => ({ label: 'abcd1234', sizes });
 
 describe('artifact ceilings', () => {
   it('fail an artifact over its ceiling, naming the ceiling and its reason', () => {
-    const field = b.artifacts.find(a => a.path === FIELD);
+    const main = b.artifacts.find(a => a.path === MAIN);
     expect(check(b, recorded)).toEqual([]);
-    expect(check(b, { ...recorded, [FIELD]: field.ceilingBytes + 1 })).toEqual([
-      `${FIELD}: ${field.ceilingBytes + 1} bytes, over its ceiling ${field.ceilingBytes} (${field.reason}); crossing a ceiling is an owner decision`,
+    expect(check(b, { ...recorded, [MAIN]: main.ceilingBytes + 1 })).toEqual([
+      `${MAIN}: ${main.ceilingBytes + 1} bytes, over its ceiling ${main.ceilingBytes} (${main.reason}); crossing a ceiling is an owner decision`,
     ]);
   });
 
@@ -39,7 +40,7 @@ describe('artifact ceilings', () => {
 
 describe('growth per PR', () => {
   it('fails fn-150s rejected slim build, naming the base and the growth', () => {
-    const fails = check(b, fn150.head, { base: on(fn150.base) });
+    const fails = check(frozen, fn150.head, { base: on(fn150.base) });
     expect(fails).toContain(
       `${FIELD}: 526965 bytes, +48.4% over 355100 on the base abcd1234, above the 5% growth share per PR; name telperion-render.wasm in the PR's Decisions section, or shrink the artifact`,
     );
@@ -56,7 +57,7 @@ describe('growth per PR', () => {
   });
 
   it('passes a growth the Decisions section names, and only that one', () => {
-    const grown = { ...recorded, [FIELD]: 380_000, [MAIN]: 1_500_000 };
+    const grown = { ...frozenRecorded, [FIELD]: 380_000, [MAIN]: 1_500_000 };
     const body = [
       '## Change', 'telperion.wasm is not declared here.',
       '## Decisions', '- D1: the leaf plan grows `dist/telperion-render.wasm` by 5 percent.',
@@ -64,7 +65,7 @@ describe('growth per PR', () => {
     ].join('\r\n');
     const declared = declaredGrowth(frozen, body);
     expect([...declared]).toEqual([FIELD]);
-    const base = on({ ...recorded, [FIELD]: 355_100, [MAIN]: 1_400_000 });
+    const base = on({ ...frozenRecorded, [FIELD]: 355_100, [MAIN]: 1_400_000 });
     expect(check(frozen, grown, { base, declared })).toEqual([expect.stringMatching(/^dist\/telperion\.wasm: 1500000 bytes, \+7\.1%/)]);
     expect(declaredGrowth(frozen, '## Decisions\n- telperion-render.wasm and telperion.json')).toEqual(new Set(['dist/telperion-render.wasm']));
   });
