@@ -5,6 +5,8 @@ mod shadow;
 
 use telperion_core::surface::Bounds;
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::device::{RenderError, Result};
 use crate::{
     curve,
     forest::{
@@ -17,18 +19,32 @@ use crate::{
     },
     pass::Target,
     shadow::Light,
-    Camera, Timed,
+    Camera, SceneRow, Timed,
 };
 
 pub(super) struct FrameContext<'a> {
     pub(super) camera: &'a Camera,
     pub(super) viewport: (u32, u32),
-    pub(super) row: &'a crate::SceneRow,
+    pub(super) row: &'a SceneRow,
     pub(super) light: Light,
     pub(super) near_light: Option<Light>,
     pub(super) wide_shadow: bool,
     pub(super) stride: u32,
     pub(super) heroes: &'a [usize],
+}
+
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+struct RetrySnapshot {
+    tiers: Vec<ForestTier>,
+    fading: Vec<usize>,
+    row: SceneRow,
+    light: Light,
+    near_light: Option<Light>,
+    wide_shadow: bool,
+    stride: u32,
+    heroes: Vec<usize>,
+    graded: bool,
+    pre_veg_stats: ForestStats,
 }
 
 impl ForestRenderer {
@@ -39,11 +55,149 @@ impl ForestRenderer {
         target: Target<'_>,
         timed: Option<Timed<'_>>,
     ) -> ForestStats {
+        self.draw_core(camera, viewport, target, timed).0
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn draw_blocking(
+        &mut self,
+        camera: &Camera,
+        viewport: (u32, u32),
+        target: Target<'_>,
+    ) -> Result<(ForestStats, u32)> {
+        let (mut stats, snap) = self.draw_core(camera, viewport, target, None);
+        self.check_draw_errors()?;
+        let (curve_tris, needs_redraw) =
+            self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
+        self.check_draw_errors()?;
+        if !needs_redraw {
+            return Ok((stats, curve_tris));
+        }
+        let curve_tris = self.retry_curve_frame(camera, viewport, target, &snap, &mut stats)?;
+        Ok((stats, curve_tris))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn check_draw_errors(&mut self) -> Result<()> {
+        if let Some(err) = self.last_curve_error.take() {
+            return Err(self.gpu.lost().unwrap_or(err));
+        }
+        if let Some(detail) = self.frame_error() {
+            return Err(self.gpu.lost().unwrap_or(RenderError::DeviceRefused {
+                requirement: "the forest frame".into(),
+                detail,
+            }));
+        }
+        Ok(())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn retry_curve_frame(
+        &mut self,
+        camera: &Camera,
+        viewport: (u32, u32),
+        target: Target<'_>,
+        snap: &RetrySnapshot,
+        stats: &mut ForestStats,
+    ) -> Result<u32> {
+        let scopes = self.gpu.scopes();
+        if let Err(err) = self.curve_arena.prepare(
+            &self.gpu,
+            &self.gpu_table,
+            &self.trees,
+            &snap.tiers,
+            &snap.fading,
+            self.revision,
+            camera,
+            viewport,
+            true,
+        ) {
+            self.gpu.watch(scopes, self.frame_failed.clone());
+            *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+            return Err(self.gpu.lost().unwrap_or(err));
+        }
+        *stats = snap.pre_veg_stats;
+        let mut encoder = self.gpu.encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("forest curve retry"),
+        });
+        if self.curve_arena.dirty() {
+            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("forest curve retry"),
+                timestamp_writes: None,
+            });
+            self.curve_arena.dispatch(&mut pass);
+        }
+        self.curve_arena.finish(&mut encoder);
+        let ctx = FrameContext {
+            camera,
+            viewport,
+            row: &snap.row,
+            light: snap.light,
+            near_light: snap.near_light,
+            wide_shadow: snap.wide_shadow,
+            stride: snap.stride,
+            heroes: &snap.heroes,
+        };
+        self.last_drawn_curve_tris =
+            self.record_present(&mut encoder, &ctx, target, snap.graded, None, stats);
+        self.gpu.submit([encoder.finish()]);
+        self.curve_arena.submitted();
+        self.gpu.watch(scopes, self.frame_failed.clone());
+        let (curve_tris, still_needs) =
+            self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
+        self.check_draw_errors()?;
+        if still_needs {
+            return Err(RenderError::DeviceRefused {
+                requirement: "forest curve output capacity".into(),
+                detail: "output buffer capacity still overflowed after retry".into(),
+            });
+        }
+        Ok(curve_tris)
+    }
+
+    fn record_present(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        ctx: &FrameContext<'_>,
+        target: Target<'_>,
+        graded: bool,
+        mut veg_w: Option<wgpu::RenderPassTimestampWrites<'_>>,
+        stats: &mut ForestStats,
+    ) -> u32 {
+        match (graded, self.post.as_ref(), self.post_pipelines.as_ref()) {
+            (true, Some(post), Some(pipelines)) => {
+                let inner = post.inner(target, self.surface().samples);
+                let veg_start = veg_w.as_mut().map(|w| wgpu::RenderPassTimestampWrites {
+                    query_set: w.query_set,
+                    beginning_of_pass_write_index: w.beginning_of_pass_write_index.take(),
+                    end_of_pass_write_index: None,
+                });
+                let drawn = self.record_vegetation(encoder, ctx, inner, veg_start, stats);
+                post.record(
+                    encoder,
+                    pipelines,
+                    target.resolve.unwrap_or(target.colour),
+                    veg_w,
+                );
+                drawn
+            }
+            _ => self.record_vegetation(encoder, ctx, target, veg_w, stats),
+        }
+    }
+
+    fn draw_core(
+        &mut self,
+        camera: &Camera,
+        viewport: (u32, u32),
+        target: Target<'_>,
+        timed: Option<Timed<'_>>,
+    ) -> (ForestStats, RetrySnapshot) {
         self.recover_from_error();
+        self.last_curve_error = None;
         self.frame_index = self.frame_index.wrapping_add(1);
         let graded = self.ready_post(viewport, &target);
         let scopes = self.gpu.scopes();
-        let (mut veg_w, sel_w, mut shd_w, srf_w) = match timed {
+        let (veg_w, sel_w, mut shd_w, srf_w) = match timed {
             Some(t) => (
                 Some(t.vegetation),
                 Some(t.selection),
@@ -165,7 +319,6 @@ impl ForestRenderer {
         if let Err(err) = self.batch_state.prepare_veg_packs(
             &self.gpu,
             &self.batch,
-            &self.wood_arena,
             &self.foliage_arena,
             &self.trees,
             &tiers,
@@ -177,6 +330,20 @@ impl ForestRenderer {
             self.policy,
         ) {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+        }
+        if let Err(err) = self.curve_arena.prepare(
+            &self.gpu,
+            &self.gpu_table,
+            &self.trees,
+            &tiers,
+            &fading,
+            self.revision,
+            camera,
+            viewport,
+            true,
+        ) {
+            *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+            self.last_curve_error = Some(err);
         }
         self.prepare_mirror(viewport, mirror_plan.as_ref());
         if map {
@@ -277,33 +444,31 @@ impl ForestRenderer {
         // 8. Vegetation pass (ONE multisampled pass: sky+ground, Heroes, batched
         // wood & foliage, undergrowth), into the target or, under the cinema
         // grade, into its offscreen picture followed by the grade's passes.
-        match (graded, self.post.as_ref(), self.post_pipelines.as_ref()) {
-            (true, Some(post), Some(pipelines)) => {
-                let inner = post.inner(target, self.surface().samples);
-                let veg_start = veg_w.as_mut().map(|w| wgpu::RenderPassTimestampWrites {
-                    query_set: w.query_set,
-                    beginning_of_pass_write_index: w.beginning_of_pass_write_index.take(),
-                    end_of_pass_write_index: None,
-                });
-                self.record_vegetation(&mut encoder, &ctx, inner, veg_start, &mut stats);
-                post.record(
-                    &mut encoder,
-                    pipelines,
-                    target.resolve.unwrap_or(target.colour),
-                    veg_w,
-                );
-            }
-            _ => self.record_vegetation(&mut encoder, &ctx, target, veg_w, &mut stats),
-        }
+        let pre_veg_stats = stats;
+        self.last_drawn_curve_tris =
+            self.record_present(&mut encoder, &ctx, target, graded, veg_w, &mut stats);
 
         self.gpu.submit([encoder.finish()]);
+        self.curve_arena.submitted();
         for &i in &fitted_heroes {
             if let Some(hero) = self.hero_pool.get_mut(i).and_then(|s| s.wood_hero.as_mut()) {
                 hero.submitted();
             }
         }
         self.gpu.watch(scopes, self.frame_failed.clone());
-        stats
+        let snapshot = RetrySnapshot {
+            tiers,
+            fading,
+            row: world_row,
+            light,
+            near_light,
+            wide_shadow,
+            stride,
+            heroes,
+            graded,
+            pre_veg_stats,
+        };
+        (stats, snapshot)
     }
 
     #[allow(clippy::type_complexity)]
@@ -613,6 +778,7 @@ impl ForestRenderer {
             }
         }
         self.wood_arena.sync(&self.gpu);
+        self.curve_arena.sync(&self.gpu);
         self.foliage_arena.sync(&self.gpu);
         self.gpu_table.sync(&self.gpu);
         self.batch_state

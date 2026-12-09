@@ -2,6 +2,7 @@
 mod arena;
 mod batch;
 mod csm;
+mod curve_arena;
 mod gpu_table;
 mod hero_pool;
 pub mod landscape;

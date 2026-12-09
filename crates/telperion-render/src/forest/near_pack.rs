@@ -1,6 +1,6 @@
 //! Near-cascade (Cascade 0) shadow cache planning and batched pack buffers for
 //! `ForestRenderer`. Packs only trees intersecting the texel-snapped near
-//! frustum at `wood_mid` and `stride = 1` resident foliage.
+//! frustum at `wood_far` and `stride = 1` resident foliage.
 use std::collections::BTreeMap;
 
 use telperion_core::surface::Bounds;
@@ -234,7 +234,7 @@ impl NearShadowState {
 
         for &i in near_batched {
             let tree = &trees[i];
-            if let Some(span) = tree.wood_mid.or(tree.wood_far) {
+            if let Some(span) = tree.wood_far {
                 if let Some((jobs, out_offset)) = wood_jobs.get_mut(span.page as usize) {
                     jobs.push(PackWoodJob {
                         first_index: span.first_index,
@@ -340,7 +340,7 @@ fn near_caster_hash(
         let tree = &trees[i];
         let (active, share) = tree.active_foliage_count(tree.active_prefix);
         mix(i as u64);
-        mix(u64::from(tree.wood_mid.or(tree.wood_far).is_some()));
+        mix(u64::from(tree.wood_far.is_some()));
         mix(u64::from(active));
         mix(u64::from(share.to_bits()));
     }

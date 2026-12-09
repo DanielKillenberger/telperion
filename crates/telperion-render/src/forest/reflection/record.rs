@@ -101,7 +101,6 @@ impl ForestRenderer {
         if let Err(err) = mirror.packs.prepare_veg_packs(
             &self.gpu,
             &self.batch,
-            &self.wood_arena,
             &self.foliage_arena,
             &self.trees,
             &plan.tiers,
@@ -113,6 +112,40 @@ impl ForestRenderer {
             self.policy,
         ) {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+            return;
+        }
+        if mirror.packs.veg_dirty {
+            let num_wood_pages = self.wood_arena.pages().len();
+            while mirror.wood_packs.len() < num_wood_pages {
+                mirror
+                    .wood_packs
+                    .push(crate::forest::batch::WoodPackBuffer::new(&self.gpu));
+            }
+            let mut wood_jobs: Vec<(Vec<crate::forest::batch::PackWoodJob>, u32)> =
+                vec![(Vec::new(), 0); num_wood_pages];
+            for (tree, &tier) in self.trees.iter().zip(&plan.tiers) {
+                if !matches!(tier, ForestTier::Mid | ForestTier::Far) {
+                    continue;
+                }
+                if let Some(span) = tree.wood_far {
+                    if let Some((jobs, out_offset)) = wood_jobs.get_mut(span.page as usize) {
+                        jobs.push(crate::forest::batch::PackWoodJob {
+                            first_index: span.first_index,
+                            out_offset: *out_offset,
+                            index_count: span.index_count,
+                            base_vertex: span.base_vertex,
+                        });
+                        *out_offset = out_offset.saturating_add(span.index_count);
+                    }
+                }
+            }
+            for (p, (jobs, total)) in wood_jobs.iter().enumerate() {
+                if let Err(err) = mirror.wood_packs[p].prepare(&self.gpu, jobs, *total) {
+                    *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
+                        Some(err.to_string());
+                    return;
+                }
+            }
         }
     }
 
@@ -157,7 +190,7 @@ impl ForestRenderer {
         pass.set_bind_group(0, scene_group, &[]);
         stats.draw_calls += mirror.sky.draw(&mut pass, true).draw_calls;
         if let Some(table_group) = self.batch_state.table_group() {
-            for (p, pack) in mirror.packs.veg_wood_packs.iter().enumerate() {
+            for (p, pack) in mirror.wood_packs.iter().enumerate() {
                 let (Some(vertices), Some(indices)) = (
                     self.wood_arena
                         .page(p as u32)

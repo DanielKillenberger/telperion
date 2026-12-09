@@ -97,7 +97,7 @@ impl ForestRenderer {
                         self.curve_draw.draw_static_shadow(&mut pass, wood, wind);
                     }
                 }
-                WoodCaster::Mid | WoodCaster::Far | WoodCaster::None => {}
+                WoodCaster::Far | WoodCaster::None => {}
             }
             slot.foliage.draw_shadow(&mut pass, hero_stride, wind);
         }

@@ -1,0 +1,438 @@
+// Shared GPU view-evaluated forest wood tessellation: evaluates active Mid/Far
+// tree curve segments continuously from camera position, frustum planes, and
+// pixels_per_metre, emitting 40-byte vertices and u32 indices via parallel
+// prefix scan into one shared transient buffer pair for indirect drawing.
+
+struct CurveFrameConfig {
+    eye: vec4<f32>,         // xyz = camera world pos, w = near plane
+    forward: vec4<f32>,     // xyz = camera unit forward, w = pixels_per_metre
+    planes: array<vec4<f32>, 6>,
+    segment_count: u32,
+    block_count: u32,
+    row_groups: u32,
+    job_count: u32,
+    max_vertices: u32,
+    max_indices: u32,
+    max_trees: u32,
+    culling: u32,
+};
+
+struct CurveSegment {
+    tree_id: u32,
+    p0: u32,
+    p1: u32,
+    flags: u32,
+};
+
+struct CurveJob {
+    first_seg: u32,
+    seg_count: u32,
+    out_offset: u32,
+    _pad: u32,
+};
+
+struct ForestTreeGpu {
+    pos_yaw: vec4<f32>,
+    sin_cos_mat_h: vec4<f32>,
+    box_min_radius: vec4<f32>,
+    box_ext_prefix: vec4<f32>,
+    crown_min_valid: vec4<f32>,
+    crown_max_phase: vec4<f32>,
+    wind_sway: vec4<f32>,
+};
+
+struct Point {
+    centre: vec3<f32>,
+    radius: f32,
+    along: f32,
+    normal: vec3<f32>,
+    binormal: vec3<f32>,
+};
+
+@group(0) @binding(0) var<uniform> cfg: CurveFrameConfig;
+@group(0) @binding(1) var<storage, read> points: array<u32>;
+@group(0) @binding(2) var<storage, read> segments: array<CurveSegment>;
+@group(0) @binding(3) var<storage, read> trees: array<ForestTreeGpu>;
+@group(0) @binding(4) var<storage, read> jobs: array<CurveJob>;
+@group(0) @binding(5) var<storage, read_write> seg_counts: array<vec2<u32>>;
+@group(0) @binding(6) var<storage, read_write> seg_offsets: array<vec2<u32>>;
+@group(0) @binding(7) var<storage, read_write> scan_blocks: array<vec2<u32>>;
+@group(0) @binding(8) var<storage, read_write> draw_args: array<atomic<u32>>;
+@group(0) @binding(9) var<storage, read_write> out_vertices: array<f32>;
+@group(0) @binding(10) var<storage, read_write> out_indices: array<u32>;
+
+const TAU: f32 = 6.28318530718;
+const POINT_WORDS: u32 = 8u;
+const VERTEX_FLOATS: u32 = 10u;
+const FLAG_ROOT: u32 = 1u;
+const FLAG_TRUNK: u32 = 2u;
+
+fn index_of(group: vec3<u32>, local: u32) -> u32 {
+    return (group.x + group.y * cfg.row_groups) * 256u + local;
+}
+
+fn rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
+    return vec3<f32>(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
+}
+
+fn snorm24(w: u32) -> f32 {
+    return f32(bitcast<i32>(w << 8u) >> 8u) / 8388607.0;
+}
+
+fn sign_nonzero(x: f32) -> f32 {
+    return select(-1.0, 1.0, x >= 0.0);
+}
+
+fn unoctahedral(a: u32, b: u32) -> vec3<f32> {
+    var x = snorm24(a);
+    var y = snorm24(b);
+    let z = 1.0 - abs(x) - abs(y);
+    if (z < 0.0) {
+        let ox = x;
+        x = (1.0 - abs(y)) * sign_nonzero(ox);
+        y = (1.0 - abs(ox)) * sign_nonzero(y);
+    }
+    return normalize(vec3<f32>(x, y, z));
+}
+
+fn load_point(i: u32) -> Point {
+    let b = i * POINT_WORDS;
+    let w5 = points[b + 5u];
+    let w6 = points[b + 6u];
+    let w7 = points[b + 7u];
+    var p: Point;
+    p.centre = vec3<f32>(
+        bitcast<f32>(points[b]),
+        bitcast<f32>(points[b + 1u]),
+        bitcast<f32>(points[b + 2u]),
+    );
+    p.radius = bitcast<f32>(points[b + 3u]);
+    p.along = bitcast<f32>(points[b + 4u]);
+    p.normal = unoctahedral(w5 & 0xFFFFFFu, (w5 >> 24u) | ((w6 & 0xFFFFu) << 8u));
+    p.binormal = unoctahedral((w6 >> 16u) | ((w7 & 0xFFu) << 16u), w7 >> 8u);
+    return p;
+}
+
+fn find_src_segment(tid: u32) -> u32 {
+    var lo = 0u;
+    var hi = cfg.job_count;
+    loop {
+        if (lo + 1u >= hi) {
+            break;
+        }
+        let mid = (lo + hi) >> 1u;
+        if (jobs[mid].out_offset <= tid) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    let job = jobs[lo];
+    return job.first_seg + (tid - job.out_offset);
+}
+
+@compute @workgroup_size(256)
+fn count_segments(
+    @builtin(workgroup_id) group: vec3<u32>,
+    @builtin(local_invocation_index) local: u32,
+) {
+    let tid = index_of(group, local);
+    if (tid >= cfg.segment_count || cfg.job_count == 0u) {
+        return;
+    }
+    let src_id = find_src_segment(tid);
+    let seg = segments[src_id];
+    let p0 = load_point(seg.p0);
+    let p1 = load_point(seg.p1);
+    let span = p1.centre - p0.centre;
+    if (dot(span, span) < 1e-10) {
+        seg_counts[tid] = vec2<u32>(0u, src_id);
+        return;
+    }
+
+    let tree = trees[min(seg.tree_id, cfg.max_trees - 1u)];
+    let sin_y = tree.sin_cos_mat_h.x;
+    let cos_y = tree.sin_cos_mat_h.y;
+    let wp0 = rotate_y(p0.centre, sin_y, cos_y) + tree.pos_yaw.xyz;
+    let wp1 = rotate_y(p1.centre, sin_y, cos_y) + tree.pos_yaw.xyz;
+    let world_mid = 0.5 * (wp0 + wp1);
+    let half_len = 0.5 * length(span);
+    let max_r = max(p0.radius, p1.radius);
+
+    if (cfg.culling != 0u) {
+        // Pad bounding sphere by 2.5 m so trunk/branch wind sway never clips at screen edges.
+        let sphere_r = half_len + max_r + 2.5;
+        for (var k = 0u; k < 6u; k++) {
+            let pl = cfg.planes[k];
+            if (dot(pl.xyz, world_mid) + pl.w < -sphere_r) {
+                seg_counts[tid] = vec2<u32>(0u, src_id);
+                return;
+            }
+        }
+    }
+
+    let w_span = wp1 - wp0;
+    let w_len_sq = dot(w_span, w_span);
+    let t = select(
+        0.5,
+        clamp(dot(cfg.eye.xyz - wp0, w_span) / max(w_len_sq, 1e-10), 0.0, 1.0),
+        w_len_sq > 1e-10,
+    );
+    let closest = wp0 + w_span * t;
+    let dist = length(closest - cfg.eye.xyz);
+    let r_px = (max_r * cfg.forward.w) / max(dist, cfg.eye.w);
+    let is_root = (seg.flags & FLAG_ROOT) != 0u;
+
+    var verts = 0u;
+    var indices = 0u;
+    if (!is_root && r_px < 0.28) {
+        verts = 0u;
+        indices = 0u;
+    } else if (r_px < 1.15) {
+        verts = 4u;
+        indices = 6u;
+    } else {
+        let sides = clamp(u32(round(2.6 * sqrt(r_px))), 4u, 12u);
+        verts = 2u * sides;
+        indices = 6u * sides;
+    }
+    let packed = (verts & 0xFFFFu) | ((indices & 0xFFFFu) << 16u);
+    seg_counts[tid] = vec2<u32>(packed, src_id);
+}
+
+var<workgroup> scan: array<vec2<u32>, 256>;
+
+fn scan_shared(local: u32) {
+    for (var offset = 1u; offset < 256u; offset *= 2u) {
+        workgroupBarrier();
+        var add = vec2<u32>(0u);
+        if (local >= offset) {
+            add = scan[local - offset];
+        }
+        workgroupBarrier();
+        scan[local] += add;
+    }
+    workgroupBarrier();
+}
+
+@compute @workgroup_size(256)
+fn scan_local(
+    @builtin(workgroup_id) group: vec3<u32>,
+    @builtin(local_invocation_index) local: u32,
+) {
+    let tid = index_of(group, local);
+    var v = vec2<u32>(0u);
+    if (tid < cfg.segment_count) {
+        let packed = seg_counts[tid].x;
+        v = vec2<u32>(packed & 0xFFFFu, packed >> 16u);
+    }
+    scan[local] = v;
+    scan_shared(local);
+    if (tid < cfg.segment_count) {
+        seg_offsets[tid] = scan[local] - v;
+    }
+    let block = group.x + group.y * cfg.row_groups;
+    if (local == 255u && block < cfg.block_count) {
+        scan_blocks[block] = scan[255];
+    }
+}
+
+@compute @workgroup_size(256)
+fn scan_blocks_pass(@builtin(local_invocation_index) local: u32) {
+    var carry = vec2<u32>(0u);
+    for (var base = 0u; base < cfg.block_count; base += 256u) {
+        let i = base + local;
+        var v = vec2<u32>(0u);
+        if (i < cfg.block_count) {
+            v = scan_blocks[i];
+        }
+        scan[local] = v;
+        scan_shared(local);
+        if (i < cfg.block_count) {
+            scan_blocks[i] = scan[local] - v + carry;
+        }
+        carry += scan[255];
+        workgroupBarrier();
+    }
+    if (local == 0u) {
+        let capped_idx = min(carry.y, cfg.max_indices);
+        atomicStore(&draw_args[0], capped_idx);
+        atomicStore(&draw_args[1], select(0u, 1u, capped_idx > 0u));
+        atomicStore(&draw_args[2], 0u);
+        atomicStore(&draw_args[3], 0u);
+        atomicStore(&draw_args[4], 0u);
+        atomicStore(&draw_args[5], carry.x);
+        atomicStore(&draw_args[6], carry.y);
+        atomicStore(&draw_args[7], 0u);
+    }
+}
+
+@compute @workgroup_size(256)
+fn scan_add(
+    @builtin(workgroup_id) group: vec3<u32>,
+    @builtin(local_invocation_index) local: u32,
+) {
+    let tid = index_of(group, local);
+    if (tid >= cfg.segment_count) {
+        return;
+    }
+    seg_offsets[tid] += scan_blocks[group.x + group.y * cfg.row_groups];
+}
+
+fn write_vertex(
+    at: u32,
+    pos: vec3<f32>,
+    nrm: vec3<f32>,
+    along: f32,
+    angle: f32,
+    radius: f32,
+    clear: bool,
+    tree_id: u32,
+) {
+    let b = at * VERTEX_FLOATS;
+    let y = select(pos.y, 0.0, clear && pos.y < 0.0);
+    out_vertices[b + 0u] = pos.x;
+    out_vertices[b + 1u] = y;
+    out_vertices[b + 2u] = pos.z;
+    out_vertices[b + 3u] = nrm.x;
+    out_vertices[b + 4u] = nrm.y;
+    out_vertices[b + 5u] = nrm.z;
+    out_vertices[b + 6u] = along;
+    out_vertices[b + 7u] = angle;
+    out_vertices[b + 8u] = radius;
+    out_vertices[b + 9u] = bitcast<f32>(tree_id);
+}
+
+fn emit_ribbon_end(
+    p: Point,
+    tg: vec3<f32>,
+    local_eye: vec3<f32>,
+    v_at: u32,
+    clear: bool,
+    tree_id: u32,
+) {
+    var view = p.centre - local_eye;
+    let vlen = length(view);
+    if (vlen > 1e-6) {
+        view = view / vlen;
+    } else {
+        view = vec3<f32>(0.0, 0.0, 1.0);
+    }
+    let across = cross(tg, view);
+    var side = p.binormal;
+    if (dot(across, across) > 1e-10) {
+        side = normalize(across);
+    }
+    let raw_facing = -view - tg * dot(-view, tg);
+    var facing = p.normal;
+    if (dot(raw_facing, raw_facing) > 1e-10) {
+        facing = normalize(raw_facing);
+    }
+    // Tilt edge normals partly toward the eye so the interpolated centre stays non-zero.
+    let n0 = normalize(facing - side * 0.65);
+    let n1 = normalize(facing + side * 0.65);
+    let a0 = atan2(dot(n0, p.binormal), dot(n0, p.normal));
+    let a1 = atan2(dot(n1, p.binormal), dot(n1, p.normal));
+    write_vertex(v_at + 0u, p.centre - side * p.radius, n0, p.along, a0, p.radius, clear, tree_id);
+    write_vertex(v_at + 1u, p.centre + side * p.radius, n1, p.along, a1, p.radius, clear, tree_id);
+}
+
+fn ortho_frame(p: Point, fallback_tg: vec3<f32>) -> mat3x3<f32> {
+    let raw_tg = cross(p.normal, p.binormal);
+    var tg = fallback_tg;
+    if (dot(raw_tg, raw_tg) > 1e-10) {
+        tg = normalize(raw_tg);
+    }
+    var n = p.normal - tg * dot(p.normal, tg);
+    if (dot(n, n) > 1e-10) {
+        n = normalize(n);
+    } else {
+        let up = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(tg.y) > 0.9);
+        n = normalize(cross(up, tg));
+    }
+    let b = normalize(cross(tg, n));
+    return mat3x3<f32>(n, b, tg);
+}
+
+@compute @workgroup_size(256)
+fn emit_segments(
+    @builtin(workgroup_id) group: vec3<u32>,
+    @builtin(local_invocation_index) local: u32,
+) {
+    let tid = index_of(group, local);
+    if (tid >= cfg.segment_count) {
+        return;
+    }
+    let count_rec = seg_counts[tid];
+    let packed = count_rec.x;
+    let v_cnt = packed & 0xFFFFu;
+    let i_cnt = packed >> 16u;
+    if (v_cnt == 0u || i_cnt == 0u) {
+        return;
+    }
+    let off = seg_offsets[tid];
+    let v_off = off.x;
+    let i_off = off.y;
+    if (v_off + v_cnt > cfg.max_vertices || i_off + i_cnt > cfg.max_indices) {
+        atomicMin(&draw_args[0], i_off);
+        return;
+    }
+
+    let seg = segments[count_rec.y];
+    let p0 = load_point(seg.p0);
+    let p1 = load_point(seg.p1);
+    let clear = (seg.flags & FLAG_TRUNK) == 0u;
+    let tg = normalize(p1.centre - p0.centre);
+
+    if (v_cnt == 4u) {
+        let tree = trees[min(seg.tree_id, cfg.max_trees - 1u)];
+        let local_eye = rotate_y(
+            cfg.eye.xyz - tree.pos_yaw.xyz,
+            -tree.sin_cos_mat_h.x,
+            tree.sin_cos_mat_h.y,
+        );
+        emit_ribbon_end(p0, tg, local_eye, v_off, clear, seg.tree_id);
+        emit_ribbon_end(p1, tg, local_eye, v_off + 2u, clear, seg.tree_id);
+        out_indices[i_off + 0u] = v_off + 0u;
+        out_indices[i_off + 1u] = v_off + 1u;
+        out_indices[i_off + 2u] = v_off + 2u;
+        out_indices[i_off + 3u] = v_off + 2u;
+        out_indices[i_off + 4u] = v_off + 1u;
+        out_indices[i_off + 5u] = v_off + 3u;
+        return;
+    }
+
+    let sides = i_cnt / 6u;
+    let f0 = ortho_frame(p0, tg);
+    let f1 = ortho_frame(p1, tg);
+    let slope = clamp((p1.radius - p0.radius) / max(p1.along - p0.along, 1e-4), -2.0, 2.0);
+    let ring1 = v_off + sides;
+
+    for (var k = 0u; k < sides; k++) {
+        let angle = TAU * f32(k) / f32(sides);
+        let ca = cos(angle);
+        let sa = sin(angle);
+        let rad0 = f0[0] * ca + f0[1] * sa;
+        let nrm0 = normalize(rad0 - f0[2] * slope);
+        write_vertex(v_off + k, p0.centre + rad0 * p0.radius, nrm0, p0.along, angle, p0.radius, clear, seg.tree_id);
+
+        let rad1 = f1[0] * ca + f1[1] * sa;
+        let nrm1 = normalize(rad1 - f1[2] * slope);
+        write_vertex(ring1 + k, p1.centre + rad1 * p1.radius, nrm1, p1.along, angle, p1.radius, clear, seg.tree_id);
+    }
+
+    for (var k = 0u; k < sides; k++) {
+        let next_k = (k + 1u) % sides;
+        let a0 = v_off + k;
+        let a1 = v_off + next_k;
+        let b0 = ring1 + k;
+        let b1 = ring1 + next_k;
+        let i_at = i_off + k * 6u;
+        out_indices[i_at + 0u] = a0;
+        out_indices[i_at + 1u] = a1;
+        out_indices[i_at + 2u] = b0;
+        out_indices[i_at + 3u] = b0;
+        out_indices[i_at + 4u] = a1;
+        out_indices[i_at + 5u] = b1;
+    }
+}
