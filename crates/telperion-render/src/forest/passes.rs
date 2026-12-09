@@ -5,6 +5,8 @@ mod shadow;
 
 use telperion_core::surface::Bounds;
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::device::{RenderError, Result};
 use crate::{
     curve,
     forest::{
@@ -17,18 +19,32 @@ use crate::{
     },
     pass::Target,
     shadow::Light,
-    Camera, Timed,
+    Camera, SceneRow, Timed,
 };
 
 pub(super) struct FrameContext<'a> {
     pub(super) camera: &'a Camera,
     pub(super) viewport: (u32, u32),
-    pub(super) row: &'a crate::SceneRow,
+    pub(super) row: &'a SceneRow,
     pub(super) light: Light,
     pub(super) near_light: Option<Light>,
     pub(super) wide_shadow: bool,
     pub(super) stride: u32,
     pub(super) heroes: &'a [usize],
+}
+
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+struct RetrySnapshot {
+    tiers: Vec<ForestTier>,
+    fading: Vec<usize>,
+    row: SceneRow,
+    light: Light,
+    near_light: Option<Light>,
+    wide_shadow: bool,
+    stride: u32,
+    heroes: Vec<usize>,
+    graded: bool,
+    pre_veg_stats: ForestStats,
 }
 
 impl ForestRenderer {
@@ -38,16 +54,149 @@ impl ForestRenderer {
         viewport: (u32, u32),
         target: Target<'_>,
         timed: Option<Timed<'_>>,
-        advance_transitions: bool,
     ) -> ForestStats {
+        self.draw_core(camera, viewport, target, timed).0
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn draw_blocking(
+        &mut self,
+        camera: &Camera,
+        viewport: (u32, u32),
+        target: Target<'_>,
+    ) -> Result<(ForestStats, u32)> {
+        let (mut stats, snap) = self.draw_core(camera, viewport, target, None);
+        self.check_draw_errors()?;
+        let (curve_tris, needs_redraw) =
+            self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
+        self.check_draw_errors()?;
+        if !needs_redraw {
+            return Ok((stats, curve_tris));
+        }
+        let curve_tris = self.retry_curve_frame(camera, viewport, target, &snap, &mut stats)?;
+        Ok((stats, curve_tris))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn check_draw_errors(&mut self) -> Result<()> {
+        if let Some(err) = self.last_curve_error.take() {
+            return Err(self.gpu.lost().unwrap_or(err));
+        }
+        if let Some(detail) = self.frame_error() {
+            return Err(self.gpu.lost().unwrap_or(RenderError::DeviceRefused {
+                requirement: "the forest frame".into(),
+                detail,
+            }));
+        }
+        Ok(())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn retry_curve_frame(
+        &mut self,
+        camera: &Camera,
+        viewport: (u32, u32),
+        target: Target<'_>,
+        snap: &RetrySnapshot,
+        stats: &mut ForestStats,
+    ) -> Result<u32> {
+        if let Err(err) = self.curve_arena.prepare(
+            &self.gpu,
+            &self.gpu_table,
+            &self.trees,
+            &snap.tiers,
+            &snap.fading,
+            self.revision,
+            camera,
+            viewport,
+            true,
+        ) {
+            *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+            return Err(self.gpu.lost().unwrap_or(err));
+        }
+        *stats = snap.pre_veg_stats;
+        let scopes = self.gpu.scopes();
+        let mut encoder = self.gpu.encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("forest curve retry"),
+        });
+        if self.curve_arena.dirty() {
+            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("forest curve retry"),
+                timestamp_writes: None,
+            });
+            self.curve_arena.dispatch(&mut pass);
+        }
+        self.curve_arena.finish(&mut encoder);
+        let ctx = FrameContext {
+            camera,
+            viewport,
+            row: &snap.row,
+            light: snap.light,
+            near_light: snap.near_light,
+            wide_shadow: snap.wide_shadow,
+            stride: snap.stride,
+            heroes: &snap.heroes,
+        };
+        self.last_drawn_curve_tris =
+            self.record_present(&mut encoder, &ctx, target, snap.graded, None, stats);
+        self.gpu.submit([encoder.finish()]);
+        self.curve_arena.submitted();
+        self.gpu.watch(scopes, self.frame_failed.clone());
+        let (curve_tris, still_needs) =
+            self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
+        self.check_draw_errors()?;
+        if still_needs {
+            return Err(RenderError::DeviceRefused {
+                requirement: "forest curve output capacity".into(),
+                detail: "output buffer capacity still overflowed after retry".into(),
+            });
+        }
+        Ok(curve_tris)
+    }
+
+    fn record_present(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        ctx: &FrameContext<'_>,
+        target: Target<'_>,
+        graded: bool,
+        mut veg_w: Option<wgpu::RenderPassTimestampWrites<'_>>,
+        stats: &mut ForestStats,
+    ) -> u32 {
+        match (graded, self.post.as_ref(), self.post_pipelines.as_ref()) {
+            (true, Some(post), Some(pipelines)) => {
+                let inner = post.inner(target, self.surface().samples);
+                let veg_start = veg_w.as_mut().map(|w| wgpu::RenderPassTimestampWrites {
+                    query_set: w.query_set,
+                    beginning_of_pass_write_index: w.beginning_of_pass_write_index.take(),
+                    end_of_pass_write_index: None,
+                });
+                let drawn = self.record_vegetation(encoder, ctx, inner, veg_start, stats);
+                post.record(
+                    encoder,
+                    pipelines,
+                    target.resolve.unwrap_or(target.colour),
+                    veg_w,
+                );
+                drawn
+            }
+            _ => self.record_vegetation(encoder, ctx, target, veg_w, stats),
+        }
+    }
+
+    fn draw_core(
+        &mut self,
+        camera: &Camera,
+        viewport: (u32, u32),
+        target: Target<'_>,
+        timed: Option<Timed<'_>>,
+    ) -> (ForestStats, RetrySnapshot) {
         self.recover_from_error();
         self.last_curve_error = None;
-        if advance_transitions {
-            self.frame_index = self.frame_index.wrapping_add(1);
-        }
+        self.frame_index = self.frame_index.wrapping_add(1);
         let graded = self.ready_post(viewport, &target);
         let scopes = self.gpu.scopes();
-        let (mut veg_w, sel_w, mut shd_w, srf_w) = match timed {
+        let (veg_w, sel_w, mut shd_w, srf_w) = match timed {
             Some(t) => (
                 Some(t.vegetation),
                 Some(t.selection),
@@ -61,7 +210,7 @@ impl ForestRenderer {
 
         // 1. Classify all trees once with shared frustum planes & ppm, capping Hero count.
         let (mut tiers, mut prefixes, mut casters, mut heroes, mut stats) =
-            self.classify_forest(camera, viewport, advance_transitions);
+            self.classify_forest(camera, viewport);
         if let Some(terrain) = self.terrain.as_ref() {
             casters.push(terrain.caster_bounds());
         }
@@ -69,20 +218,8 @@ impl ForestRenderer {
         // 2. Upload streamed Hero meshes within the frame's budget (drawing the
         // rest as Mid), promote active Hero trees into the LRU HeroPool, and
         // sync Hero wind state.
-        self.stage_streaming_heroes(
-            &mut tiers,
-            &mut prefixes,
-            &mut heroes,
-            &mut stats,
-            advance_transitions,
-        );
-        self.promote_and_sync_heroes(
-            &world_row,
-            &mut tiers,
-            &mut heroes,
-            &mut stats,
-            advance_transitions,
-        );
+        self.stage_streaming_heroes(&mut tiers, &mut prefixes, &mut heroes, &mut stats);
+        self.promote_and_sync_heroes(&world_row, &mut tiers, &mut heroes, &mut stats);
 
         // 3. Fit shared world light + optional texel-snapped near cascade, classify
         // the creek's mirror against the mirrored eye, finalize active prefixes,
@@ -122,7 +259,6 @@ impl ForestRenderer {
                 .map(|m| (m.tiers.as_slice(), m.prefixes.as_slice())),
             wide_shadow,
             near,
-            advance_transitions,
         );
 
         // 4. Fit Hero CurveGpu budgets, plan shadow caching, and prepare compute pack jobs.
@@ -307,27 +443,9 @@ impl ForestRenderer {
         // 8. Vegetation pass (ONE multisampled pass: sky+ground, Heroes, batched
         // wood & foliage, undergrowth), into the target or, under the cinema
         // grade, into its offscreen picture followed by the grade's passes.
+        let pre_veg_stats = stats;
         self.last_drawn_curve_tris =
-            match (graded, self.post.as_ref(), self.post_pipelines.as_ref()) {
-                (true, Some(post), Some(pipelines)) => {
-                    let inner = post.inner(target, self.surface().samples);
-                    let veg_start = veg_w.as_mut().map(|w| wgpu::RenderPassTimestampWrites {
-                        query_set: w.query_set,
-                        beginning_of_pass_write_index: w.beginning_of_pass_write_index.take(),
-                        end_of_pass_write_index: None,
-                    });
-                    let drawn =
-                        self.record_vegetation(&mut encoder, &ctx, inner, veg_start, &mut stats);
-                    post.record(
-                        &mut encoder,
-                        pipelines,
-                        target.resolve.unwrap_or(target.colour),
-                        veg_w,
-                    );
-                    drawn
-                }
-                _ => self.record_vegetation(&mut encoder, &ctx, target, veg_w, &mut stats),
-            };
+            self.record_present(&mut encoder, &ctx, target, graded, veg_w, &mut stats);
 
         self.gpu.submit([encoder.finish()]);
         self.curve_arena.submitted();
@@ -337,7 +455,19 @@ impl ForestRenderer {
             }
         }
         self.gpu.watch(scopes, self.frame_failed.clone());
-        stats
+        let snapshot = RetrySnapshot {
+            tiers,
+            fading,
+            row: world_row,
+            light,
+            near_light,
+            wide_shadow,
+            stride,
+            heroes,
+            graded,
+            pre_veg_stats,
+        };
+        (stats, snapshot)
     }
 
     #[allow(clippy::type_complexity)]
@@ -345,7 +475,6 @@ impl ForestRenderer {
         &mut self,
         camera: &Camera,
         viewport: (u32, u32),
-        advance_transitions: bool,
     ) -> (
         Vec<ForestTier>,
         Vec<Option<f32>>,
@@ -425,7 +554,7 @@ impl ForestRenderer {
         {
             for (i, tree) in self.trees.iter().enumerate() {
                 if tree.last_tier == ForestTier::Hero
-                    && (tree.hero_blend > 1e-4 || (!advance_transitions && tree.hero_retiring))
+                    && tree.hero_blend > 1e-4
                     && tiers[i] != ForestTier::Culled
                     && self.hero_pool.get(i).is_some()
                     && !heroes.contains(&i)
@@ -492,7 +621,6 @@ impl ForestRenderer {
         tiers: &mut [ForestTier],
         heroes: &mut Vec<usize>,
         stats: &mut ForestStats,
-        advance_transitions: bool,
     ) {
         if !heroes.is_empty() {
             let trees = &self.trees;
@@ -528,11 +656,7 @@ impl ForestRenderer {
         }
         let windy = world_row.wind_strength > 0.0;
         for &id in heroes.iter() {
-            let prefix = if advance_transitions {
-                self.glide_hero(id)
-            } else {
-                self.hero_pool.get(id).and_then(|s| s.requested_prefix)
-            };
+            let prefix = self.glide_hero(id);
             if let Some(slot) = self.hero_pool.get_mut(id) {
                 slot.foliage.set_prefix(prefix);
                 slot.requested_prefix = prefix;
@@ -563,7 +687,6 @@ impl ForestRenderer {
         mirror: Option<(&[ForestTier], &[Option<f32>])>,
         wide_shadow: bool,
         near: Option<(Light, Bounds)>,
-        advance_transitions: bool,
     ) -> Vec<usize> {
         let mut any_row_changed = false;
         let mut any_prefix_changed = false;
@@ -571,7 +694,7 @@ impl ForestRenderer {
         let gpu_trees = self.gpu_table.trees();
         let mut next_fades = Vec::with_capacity(self.trees.len());
         for (i, (tree, &tier)) in self.trees.iter_mut().zip(tiers).enumerate() {
-            if advance_transitions && tree.spawn_blend < 1.0 {
+            if tree.spawn_blend < 1.0 {
                 tree.spawn_blend = (tree.spawn_blend + 0.08).min(1.0);
             }
             let next_prefix = match tier {

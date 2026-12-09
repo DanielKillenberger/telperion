@@ -567,6 +567,85 @@ fn async_draw_then_render_preserves_oversize_error() {
     );
 }
 
+#[test]
+fn render_freezes_automatic_tier_promotion_during_capacity_retry() {
+    use crate::forest::ForestRenderer;
+    use crate::STILL_FORMAT;
+
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 16.0;
+    let built = mesh::drawn(&oak).expect("oak built");
+    let mid_y = 0.5 * (built.bounds.min.y + built.bounds.max.y);
+    let cam = Camera {
+        position: Vec3::new(0.0, mid_y, 8.0),
+        target: Vec3::new(0.0, mid_y, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 500.0,
+    };
+
+    // Confirm the pose promotes cleanly to Hero when `spawn_blend` starts at 1.0.
+    let mut hero_check = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
+    hero_check
+        .add_tree(&built, &oak, TreePlacement::default())
+        .expect("oak added");
+    hero_check
+        .render(&cam, 1280, 720)
+        .expect("hero baseline render succeeds");
+    assert_eq!(
+        hero_check.trees[0].last_tier,
+        ForestTier::Hero,
+        "test camera must place oak inside Hero range once spawn_blend reaches 1.0"
+    );
+
+    let mut reference = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
+    reference
+        .add_tree(&built, &oak, TreePlacement::default())
+        .expect("oak added");
+    reference.trees[0].spawn_blend = 0.96;
+    let expected = reference
+        .render(&cam, 1280, 720)
+        .expect("unconstrained spawn transition render succeeds");
+    assert_eq!(reference.trees[0].last_tier, ForestTier::Mid);
+
+    let mut grown = ForestRenderer::new(gpu, STILL_FORMAT);
+    grown
+        .add_tree(&built, &oak, TreePlacement::default())
+        .expect("oak added");
+    grown.trees[0].spawn_blend = 0.96;
+    grown.curve_arena.sync(&grown.gpu);
+    grown
+        .curve_arena
+        .set_speculative_vert_cap_for_test(Some(64));
+
+    let still = grown
+        .render(&cam, 1280, 720)
+        .expect("automatic tier capacity retry must keep frozen Mid tier without DeviceRefused");
+    assert!(still.has_subject());
+    assert_eq!(
+        grown.trees[0].last_tier,
+        ForestTier::Mid,
+        "retry must reuse pass 1 tiers rather than promoting spawn_blend=1.0 to Hero"
+    );
+    assert!(
+        (grown.trees[0].spawn_blend - 1.0).abs() < 1e-6,
+        "spawn_blend should advance once to 1.0"
+    );
+    assert!(
+        grown.curve_arena.slots()[0].0.caps().0 > 64,
+        "steady slot feedback capacity must grow above initial 64 vertices"
+    );
+    assert!(grown.curve_arena.slots()[0].0.active_segments() > 0);
+    assert_eq!(grown.curve_arena.slots()[0].1.active_segments(), 0);
+    assert_eq!(
+        still.stats.triangles, expected.stats.triangles,
+        "retried render() must match unconstrained reference triangle count"
+    );
+}
+
 fn read_buffer_head(gpu: &Gpu, src: &wgpu::Buffer, max_bytes: u64) -> Vec<u8> {
     let bytes = src.size().min(max_bytes);
     let readback = gpu.device.create_buffer(&wgpu::BufferDescriptor {

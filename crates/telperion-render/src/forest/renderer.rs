@@ -507,7 +507,7 @@ impl ForestRenderer {
         viewport: (u32, u32),
         target: Target<'_>,
     ) -> ForestStats {
-        self.draw_with(camera, viewport, target, None, true)
+        self.draw_with(camera, viewport, target, None)
     }
 
     /// Draws the forest while recording GPU timestamp pairs for surfacing,
@@ -519,42 +519,15 @@ impl ForestRenderer {
         target: Target<'_>,
         timed: Timed<'_>,
     ) -> ForestStats {
-        self.draw_with(camera, viewport, target, Some(timed), true)
+        self.draw_with(camera, viewport, target, Some(timed))
     }
 
     /// Renders one headless still at `(width, height)` and reads it back to the host.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn render(&mut self, camera: &Camera, width: u32, height: u32) -> Result<Still> {
         let frame = self.frame("forest still", (width, height));
-        let (stats, curve_triangles) = {
-            let mut result = None;
-            for attempt in 0..2 {
-                let stats =
-                    self.draw_with(camera, (width, height), frame.target(), None, attempt == 0);
-                if let Some(err) = self.last_curve_error.take() {
-                    return Err(self.gpu.lost().unwrap_or(err));
-                }
-                if let Some(detail) = self.frame_error() {
-                    return Err(self.gpu.lost().unwrap_or(RenderError::DeviceRefused {
-                        requirement: "the forest frame".into(),
-                        detail,
-                    }));
-                }
-                let (curve_tris, needs_redraw) =
-                    self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
-                if !needs_redraw {
-                    result = Some((stats, curve_tris));
-                    break;
-                }
-                if attempt == 1 {
-                    return Err(RenderError::DeviceRefused {
-                        requirement: "forest curve output capacity".into(),
-                        detail: "output buffer capacity still overflowed after retry".into(),
-                    });
-                }
-            }
-            result.expect("bounded retry loop resolves or errors")
-        };
+        let (stats, curve_triangles) =
+            self.draw_blocking(camera, (width, height), frame.target())?;
         let mut hero_triangles = 0u32;
         for slot in self.hero_pool.slots() {
             if self
