@@ -59,7 +59,7 @@ pub(crate) use placement::place_on_tracked;
 #[cfg(test)]
 pub use placement::{place, place_on_surface};
 #[cfg(feature = "geometry")]
-pub(crate) use prefix::order_prefix;
+pub(crate) use prefix::{order_prefix, truncate_prefix};
 pub(crate) use rachis::{draws as draws_rachis, hang as hang_rachises, rachises, Rachis};
 #[cfg(feature = "geometry")]
 pub(crate) use reference::Reach;
@@ -127,7 +127,7 @@ impl Bounds {
 /// The crown's leaves, three words each, and the box their positions are
 /// quantised against. Twelve bytes a leaf on the CPU and twelve in the GPU
 /// storage buffer: the buffer is the bytes written here.
-#[derive(Debug, Default, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Instances {
     pub leaves: Vec<Leaf>,
     pub reference: Reference,
@@ -135,6 +135,10 @@ pub struct Instances {
     /// placed count plus this is what the station walk produced, which is the
     /// number a prediction is held to; the length alone is what survived.
     pub thinned: usize,
+    /// The share of the full-detail crown these leaves are, each at its
+    /// natural size (`Detail::foliage_prefix`); `1.0` for a full crown. A
+    /// renderer drawing a prefix of them reads its keep against this.
+    pub source_prefix: f32,
     /// Every transform handed to `push`, kept only in test builds and only
     /// while a test records them, so a round trip can be measured against
     /// what the constructor actually produced rather than against a
@@ -146,6 +150,11 @@ pub struct Instances {
 thread_local!(pub(crate) static RECORD_UNQUANTISED: std::cell::Cell<bool> = const {
     std::cell::Cell::new(false)
 });
+impl Default for Instances {
+    fn default() -> Self {
+        Self::new(Reference::default())
+    }
+}
 /// The point a column-major affine transform carries `p` to. Arithmetic in
 /// f64, as everything before storage is.
 pub fn transform_point(m: &[f32; 16], p: Vec3) -> Vec3 {
@@ -162,6 +171,7 @@ impl Instances {
             leaves: Vec::new(),
             reference,
             thinned: 0,
+            source_prefix: 1.0,
             #[cfg(test)]
             unquantised: Vec::new(),
         }

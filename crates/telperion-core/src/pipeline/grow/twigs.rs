@@ -238,6 +238,8 @@ fn collect_active_bearers(
     Ok((bearers, tree_total_leaf))
 }
 
+/// Appends one twig chain as wood nodes, unless its widest node stays below
+/// `floor` (grower metres; zero realizes every chain).
 #[allow(clippy::too_many_arguments)]
 fn push_twig_chain(
     tree: &mut Tree,
@@ -246,8 +248,12 @@ fn push_twig_chain(
     fallback_sd: V3,
     base_key: u64,
     flowering_share: f64,
+    floor: f64,
 ) -> Result<()> {
     if pts.len() < 2 {
+        return Ok(());
+    }
+    if floor > 0.0 && pts.iter().all(|p| p.1.max(0.00025) < floor) {
         return Ok(());
     }
     let add = pts.len();
@@ -334,6 +340,8 @@ fn push_twig_chain(
 }
 
 /// Append carried light-guided meso-twigs to `tree` and return the `CarriedCrown` for Stage 4.
+/// Twig chains thinner than `min_wood_radius` world metres are walked and keep their
+/// foliage spans, so the crown packs the same envelope, but add no wood nodes.
 #[allow(clippy::too_many_arguments)]
 pub fn append_carried_twigs(
     arena: &Arena,
@@ -344,12 +352,19 @@ pub fn append_carried_twigs(
     traits: &Traits,
     flowering_share: f64,
     scale_factor: f64,
+    min_wood_radius: f64,
     tree: &mut Tree,
 ) -> Result<Option<CarriedCrown>> {
     let (bearers, tree_total_leaf) = collect_active_bearers(arena, light, traits)?;
     if bearers.is_empty() || tree_total_leaf <= 0.0 {
         return Ok(None);
     }
+    // Twig radii are in grower metres; the supernatural scale enlarges them later.
+    let floor = if min_wood_radius > 0.0 {
+        min_wood_radius / scale_factor.max(1e-6)
+    } else {
+        0.0
+    };
     let segs = &arena.segs;
     let mut r_h_max = 0.5_f64;
     for (idx, s) in segs.iter().enumerate() {
@@ -498,6 +513,49 @@ pub fn append_carried_twigs(
                     weight: w_branch,
                 });
             }
+        }
+
+        if floor > r0 {
+            let span_d = sub(span.p1, span.p0);
+            let h_all = unit_or(span_d, h_base);
+            let bn = unit_or(cross(h_all, sd), any_perp(h_all));
+            let sd_orth = unit_or(cross(bn, h_all), sd);
+            let reach = traits.twig_reach_m * 0.65;
+            let droop_z = -0.25 * sub_droop_eff * reach;
+            if leaf_spans.is_empty() {
+                leaf_spans.push(CarriedSpan {
+                    a: span.p0,
+                    b: span.p1,
+                    dir: h_all,
+                    radius: b_info.r_par * 0.9,
+                    weight: 1.0,
+                });
+            }
+            for sgn in [-1.0_f64, 1.0_f64] {
+                let off = [
+                    sd_orth[0] * sgn * reach + h_all[0] * 0.35 * reach,
+                    sd_orth[1] * sgn * reach + h_all[1] * 0.35 * reach,
+                    sd_orth[2] * sgn * reach + h_all[2] * 0.35 * reach + droop_z,
+                ];
+                let tip = add(span.pm, off);
+                let d_lat = unit_or(off, h_all);
+                leaf_spans.push(CarriedSpan {
+                    a: span.pm,
+                    b: tip,
+                    dir: d_lat,
+                    radius: r0,
+                    weight: 1.0,
+                });
+            }
+            carried_bearers.push(CarriedBearer {
+                seg_key: s.key,
+                node_idx: par_node as usize,
+                pa: s.pa,
+                eff_leaf: b_info.eff_leaf,
+                sd,
+                spans: leaf_spans,
+            });
+            continue;
         }
 
         for tw in 0..n_twigs {
@@ -672,6 +730,7 @@ pub fn append_carried_twigs(
                                     sd,
                                     key_mix(fk, si as u64, 0x5355, 0),
                                     tip_bloom,
+                                    floor,
                                 )?;
                             } else {
                                 leaf_spans.push(CarriedSpan {
@@ -695,6 +754,7 @@ pub fn append_carried_twigs(
                                     sd,
                                     key_mix(fk, si as u64, 0x5355, 0),
                                     tip_bloom,
+                                    floor,
                                 )?;
                             }
                         }
@@ -703,7 +763,7 @@ pub fn append_carried_twigs(
                 p = p_next;
             }
             let tip_bloom = if b_info.is_end { flowering_share } else { 0.0 };
-            push_twig_chain(tree, par_node, &chain, sd, k, tip_bloom)?;
+            push_twig_chain(tree, par_node, &chain, sd, k, tip_bloom, floor)?;
         }
 
         carried_bearers.push(CarriedBearer {
@@ -728,5 +788,6 @@ pub fn append_carried_twigs(
         scale: scale_factor,
         season_leaf_keep: 1.0,
         season_leaf_scale: 1.0,
+        omitted_wood: floor > 0.0,
     }))
 }

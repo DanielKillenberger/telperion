@@ -40,6 +40,29 @@ pub(crate) fn order_prefix(instances: &mut Instances, owners: Option<&mut Vec<u3
     Ok(())
 }
 
+/// Keeps the first `prefix` share of `instances`, already in prefix order,
+/// and at least one leaf, cutting `owners` in lockstep; `source_prefix`
+/// takes the share kept (`Detail::foliage_prefix`). A prefix of one keeps all.
+pub(crate) fn truncate_prefix(
+    instances: &mut Instances,
+    owners: Option<&mut Vec<u32>>,
+    prefix: f64,
+) {
+    let n = instances.leaves.len();
+    if prefix >= 1.0 || n == 0 {
+        return;
+    }
+    let keep = (((n as f64) * prefix).ceil() as usize).clamp(1, n);
+    instances.leaves.truncate(keep);
+    #[cfg(test)]
+    instances.unquantised.truncate(keep);
+    if let Some(v) = owners {
+        v.truncate(keep);
+    }
+    let kept = keep as f32 / n as f32;
+    instances.source_prefix = (instances.source_prefix * kept).clamp(1e-4, 1.0);
+}
+
 /// Every leaf's Morton code and index, sorted.
 fn curve_order(leaves: &[super::Leaf]) -> Result<Vec<(u64, usize)>> {
     let mut order = reserve(leaves.len(), "foliage prefix order")?;

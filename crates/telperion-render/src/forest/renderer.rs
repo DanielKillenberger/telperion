@@ -109,6 +109,9 @@ pub struct ForestRenderer {
     pub(super) cinema_grade: bool,
     pub(super) post: Option<CinemaPost>,
     pub(super) post_pipelines: Option<PostPipelines>,
+    /// Full Hero meshes refined off the render thread for streamed trees,
+    /// waiting for their budgeted upload (R3).
+    pub(super) pending_heroes: Vec<(usize, Arc<TreeMesh>, u64)>,
 }
 
 impl ForestRenderer {
@@ -190,6 +193,7 @@ impl ForestRenderer {
             cinema_grade: false,
             post: None,
             post_pipelines: None,
+            pending_heroes: Vec::new(),
         }
     }
 
@@ -305,7 +309,7 @@ impl ForestRenderer {
         self.add_tree_with_recipe(&built, family, placement)
     }
 
-    fn add_tree_inner(
+    pub(super) fn add_tree_inner(
         &mut self,
         mesh: &TreeMesh,
         family: &Family,
@@ -369,6 +373,7 @@ impl ForestRenderer {
         self.foliage_arena.clear();
         self.gpu_table.clear();
         self.hero_pool.clear();
+        self.pending_heroes.clear();
         self.batch_state.clear();
         self.shadow_state.clear();
         self.near_shadow_state.clear();

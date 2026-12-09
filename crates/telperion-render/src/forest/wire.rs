@@ -1,0 +1,576 @@
+//! Compact little-endian binary wire codec for `TreeMesh` hand-off between
+//! Web Workers and `WebForestRenderer` (R2, R3, R5).
+//!
+//! Keeps zero extra crate dependencies and validates every length against the
+//! remaining input bytes so malformed buffers return `RenderError::InvalidInput`
+//! without panicking or over-allocating.
+use telperion_core::{
+    foliage::{Element, Instances, Level, Reference},
+    math::Vec3,
+    mesh::{Foliage, TreeMesh},
+    motion::MotionRig,
+    surface::{Bounds, Curve, CurveCluster, CurvePoint, CurveRun, LEVELS},
+    tree::{Section, SectionRing},
+};
+
+use crate::device::{RenderError, Result};
+
+const MAGIC: &[u8; 4] = b"TMW1";
+const VERSION: u32 = 1;
+
+struct Writer {
+    out: Vec<u8>,
+}
+
+impl Writer {
+    fn new(capacity: usize) -> Self {
+        Self {
+            out: Vec::with_capacity(capacity),
+        }
+    }
+
+    fn u8(&mut self, v: u8) {
+        self.out.push(v);
+    }
+
+    fn u32(&mut self, v: u32) {
+        self.out.extend_from_slice(&v.to_le_bytes());
+    }
+
+    fn f32(&mut self, v: f32) {
+        self.out.extend_from_slice(&v.to_le_bytes());
+    }
+
+    fn f64(&mut self, v: f64) {
+        self.out.extend_from_slice(&v.to_le_bytes());
+    }
+
+    fn vec3(&mut self, v: Vec3) {
+        self.f64(v.x);
+        self.f64(v.y);
+        self.f64(v.z);
+    }
+
+    fn bounds(&mut self, b: Bounds) {
+        self.vec3(b.min);
+        self.vec3(b.max);
+    }
+
+    fn len(&mut self, n: usize) -> Result<()> {
+        let len = u32::try_from(n).map_err(|_| {
+            RenderError::InvalidInput("tree mesh vector length exceeds u32::MAX".into())
+        })?;
+        self.u32(len);
+        Ok(())
+    }
+}
+
+struct Reader<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> Reader<'a> {
+    fn new(bytes: &'a [u8]) -> Self {
+        Self { bytes, pos: 0 }
+    }
+
+    fn remaining(&self) -> usize {
+        self.bytes.len().saturating_sub(self.pos)
+    }
+
+    fn take(&mut self, n: usize) -> Result<&'a [u8]> {
+        let end = self
+            .pos
+            .checked_add(n)
+            .ok_or_else(|| RenderError::InvalidInput("tree mesh wire offset overflow".into()))?;
+        if end > self.bytes.len() {
+            return Err(RenderError::InvalidInput(
+                "truncated tree mesh wire payload".into(),
+            ));
+        }
+        let slice = &self.bytes[self.pos..end];
+        self.pos = end;
+        Ok(slice)
+    }
+
+    fn u8(&mut self) -> Result<u8> {
+        Ok(self.take(1)?[0])
+    }
+
+    fn u32(&mut self) -> Result<u32> {
+        let b: [u8; 4] = self.take(4)?.try_into().expect("4 bytes");
+        Ok(u32::from_le_bytes(b))
+    }
+
+    fn f32(&mut self) -> Result<f32> {
+        let b: [u8; 4] = self.take(4)?.try_into().expect("4 bytes");
+        Ok(f32::from_le_bytes(b))
+    }
+
+    fn f64(&mut self) -> Result<f64> {
+        let b: [u8; 8] = self.take(8)?.try_into().expect("8 bytes");
+        Ok(f64::from_le_bytes(b))
+    }
+
+    fn vec3(&mut self) -> Result<Vec3> {
+        Ok(Vec3::new(self.f64()?, self.f64()?, self.f64()?))
+    }
+
+    fn bounds(&mut self) -> Result<Bounds> {
+        Ok(Bounds {
+            min: self.vec3()?,
+            max: self.vec3()?,
+        })
+    }
+
+    fn count(&mut self, min_item_bytes: usize) -> Result<usize> {
+        let n = self.u32()? as usize;
+        let needed = n
+            .checked_mul(min_item_bytes)
+            .ok_or_else(|| RenderError::InvalidInput("tree mesh wire count overflow".into()))?;
+        if needed > self.remaining() {
+            return Err(RenderError::InvalidInput(
+                "tree mesh wire count exceeds payload".into(),
+            ));
+        }
+        Ok(n)
+    }
+}
+
+fn write_foliage(w: &mut Writer, f: &Foliage) -> Result<()> {
+    let e = &f.element;
+    w.f64(e.section_roundness);
+    w.f64(e.stalk);
+    w.len(e.positions.len())?;
+    for &p in &e.positions {
+        w.vec3(p);
+    }
+    w.len(e.indices.len())?;
+    for &idx in &e.indices {
+        w.u32(idx);
+    }
+    w.len(e.coords.len())?;
+    for &c in &e.coords {
+        w.f32(c);
+    }
+    w.len(e.level_indices.len())?;
+    for &idx in &e.level_indices {
+        w.u32(idx);
+    }
+    w.len(e.levels.len())?;
+    for l in &e.levels {
+        w.u32(l.indices.start);
+        w.u32(l.indices.end);
+        w.f64(l.deviation);
+    }
+
+    let inst = &f.instances;
+    w.vec3(inst.reference.min);
+    w.vec3(inst.reference.extent);
+    w.len(inst.thinned)?;
+    w.f32(inst.source_prefix);
+    w.len(inst.leaves.len())?;
+    for leaf in &inst.leaves {
+        w.u32(leaf[0]);
+        w.u32(leaf[1]);
+        w.u32(leaf[2]);
+    }
+    Ok(())
+}
+
+fn read_foliage(r: &mut Reader<'_>) -> Result<Foliage> {
+    let section_roundness = r.f64()?;
+    let stalk = r.f64()?;
+    let n_pos = r.count(24)?;
+    let mut positions = Vec::with_capacity(n_pos);
+    for _ in 0..n_pos {
+        positions.push(r.vec3()?);
+    }
+    let n_idx = r.count(4)?;
+    let mut indices = Vec::with_capacity(n_idx);
+    for _ in 0..n_idx {
+        indices.push(r.u32()?);
+    }
+    let n_coords = r.count(4)?;
+    let mut coords = Vec::with_capacity(n_coords);
+    for _ in 0..n_coords {
+        coords.push(r.f32()?);
+    }
+    let n_lidx = r.count(4)?;
+    let mut level_indices = Vec::with_capacity(n_lidx);
+    for _ in 0..n_lidx {
+        level_indices.push(r.u32()?);
+    }
+    let n_levels = r.count(16)?;
+    let mut levels = Vec::with_capacity(n_levels);
+    for _ in 0..n_levels {
+        let start = r.u32()?;
+        let end = r.u32()?;
+        let deviation = r.f64()?;
+        levels.push(Level {
+            indices: start..end,
+            deviation,
+        });
+    }
+    let element = Element {
+        section_roundness,
+        positions,
+        indices,
+        coords,
+        anatomy: None,
+        level_indices,
+        levels,
+        stalk,
+    };
+
+    let reference = Reference {
+        min: r.vec3()?,
+        extent: r.vec3()?,
+    };
+    let thinned = r.u32()? as usize;
+    let source_prefix = r.f32()?;
+    let n_leaves = r.count(12)?;
+    let mut leaves = Vec::with_capacity(n_leaves);
+    for _ in 0..n_leaves {
+        leaves.push([r.u32()?, r.u32()?, r.u32()?]);
+    }
+    let mut instances = Instances::new(reference);
+    instances.leaves = leaves;
+    instances.thinned = thinned;
+    instances.source_prefix = source_prefix;
+
+    Ok(Foliage { element, instances })
+}
+
+/// Encodes a drawn `TreeMesh` (curve + foliage + optional organ + bounds + motion)
+/// into a compact little-endian byte buffer for worker hand-off.
+pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
+    let approx = 256
+        + mesh.curve.points.len() * 88
+        + mesh.curve.runs.len() * 25
+        + mesh.curve.clusters.len() * 132
+        + mesh.foliage.instances.leaves.len() * 12;
+    let mut w = Writer::new(approx);
+    w.out.extend_from_slice(MAGIC);
+    w.u32(VERSION);
+
+    w.bounds(mesh.bounds);
+    let m = mesh.motion;
+    w.f32(m.height);
+    w.f32(m.trunk_compliance);
+    w.f32(m.trunk_freq);
+    w.f32(m.branch_compliance);
+    w.f32(m.branch_freq);
+    w.f32(m.flutter_amp);
+    w.f32(m.flex_radius);
+    w.f32(m.gust_wavelength);
+
+    let c = &mesh.curve;
+    w.u32(c.lobes);
+    w.f64(c.lobe_depth);
+    w.f64(c.twist_rate);
+    w.f64(c.height);
+
+    w.len(c.points.len())?;
+    for p in &c.points {
+        w.vec3(p.centre);
+        w.f64(p.radius);
+        w.f64(p.along);
+        w.vec3(p.normal);
+        w.vec3(p.binormal);
+    }
+
+    w.len(c.runs.len())?;
+    for run in &c.runs {
+        w.u32(run.first);
+        w.u32(run.count);
+        w.u8(u8::from(run.trunk));
+        w.u32(run.parent);
+        w.u32(run.section.unwrap_or(u32::MAX));
+        w.f64(run.largest_radius);
+    }
+
+    w.len(c.clusters.len())?;
+    for cl in &c.clusters {
+        w.u32(cl.run);
+        w.u32(cl.first);
+        w.u32(cl.count);
+        w.vec3(cl.centre);
+        w.f64(cl.reach);
+        w.bounds(cl.bounds);
+        w.f64(cl.largest_radius);
+        w.f64(cl.smallest_radius);
+        for &err in &cl.errors {
+            w.f32(err);
+        }
+    }
+
+    w.len(c.sections.len())?;
+    for sec in &c.sections {
+        w.u32(sec.node);
+        w.vec3(sec.origin);
+        w.vec3(sec.axis);
+        w.vec3(sec.radial);
+        w.vec3(sec.across);
+        for corner in &sec.corners {
+            w.f64(corner[0]);
+            w.f64(corner[1]);
+        }
+        w.f64(sec.flatness);
+        for ring in &sec.rings {
+            w.f64(ring.reach);
+            w.f64(ring.rise);
+            w.f64(ring.scale);
+        }
+    }
+
+    write_foliage(&mut w, &mesh.foliage)?;
+    match &mesh.organ {
+        Some(organ) => {
+            w.u8(1);
+            write_foliage(&mut w, organ)?;
+        }
+        None => w.u8(0),
+    }
+
+    Ok(w.out)
+}
+
+/// Decodes a `TreeMesh` previously encoded by `encode_tree_mesh`.
+pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<TreeMesh> {
+    let mut r = Reader::new(bytes);
+    if r.take(4)? != MAGIC {
+        return Err(RenderError::InvalidInput(
+            "tree mesh wire header mismatch".into(),
+        ));
+    }
+    let version = r.u32()?;
+    if version != VERSION {
+        return Err(RenderError::InvalidInput(format!(
+            "unsupported tree mesh wire version {version}"
+        )));
+    }
+
+    let bounds = r.bounds()?;
+    let motion = MotionRig {
+        height: r.f32()?,
+        trunk_compliance: r.f32()?,
+        trunk_freq: r.f32()?,
+        branch_compliance: r.f32()?,
+        branch_freq: r.f32()?,
+        flutter_amp: r.f32()?,
+        flex_radius: r.f32()?,
+        gust_wavelength: r.f32()?,
+    };
+
+    let lobes = r.u32()?;
+    let lobe_depth = r.f64()?;
+    let twist_rate = r.f64()?;
+    let height = r.f64()?;
+
+    let n_points = r.count(88)?;
+    let mut points = Vec::with_capacity(n_points);
+    for _ in 0..n_points {
+        points.push(CurvePoint {
+            centre: r.vec3()?,
+            radius: r.f64()?,
+            along: r.f64()?,
+            normal: r.vec3()?,
+            binormal: r.vec3()?,
+        });
+    }
+
+    let n_runs = r.count(25)?;
+    let mut runs = Vec::with_capacity(n_runs);
+    for _ in 0..n_runs {
+        let first = r.u32()?;
+        let count = r.u32()?;
+        let trunk = r.u8()? != 0;
+        let parent = r.u32()?;
+        let sec = r.u32()?;
+        let largest_radius = r.f64()?;
+        runs.push(CurveRun {
+            first,
+            count,
+            trunk,
+            parent,
+            section: (sec != u32::MAX).then_some(sec),
+            largest_radius,
+        });
+    }
+
+    let n_clusters = r.count(108 + LEVELS * 4)?;
+    let mut clusters = Vec::with_capacity(n_clusters);
+    for _ in 0..n_clusters {
+        let run = r.u32()?;
+        let first = r.u32()?;
+        let count = r.u32()?;
+        let centre = r.vec3()?;
+        let reach = r.f64()?;
+        let cbounds = r.bounds()?;
+        let largest_radius = r.f64()?;
+        let smallest_radius = r.f64()?;
+        let mut errors = [0.0f32; LEVELS];
+        for err in &mut errors {
+            *err = r.f32()?;
+        }
+        clusters.push(CurveCluster {
+            run,
+            first,
+            count,
+            centre,
+            reach,
+            bounds: cbounds,
+            largest_radius,
+            smallest_radius,
+            errors,
+        });
+    }
+
+    let n_sections = r.count(212)?;
+    let mut sections = Vec::with_capacity(n_sections);
+    for _ in 0..n_sections {
+        let node = r.u32()?;
+        let origin = r.vec3()?;
+        let axis = r.vec3()?;
+        let radial = r.vec3()?;
+        let across = r.vec3()?;
+        let corners = [[r.f64()?, r.f64()?], [r.f64()?, r.f64()?]];
+        let flatness = r.f64()?;
+        let rings = [
+            SectionRing {
+                reach: r.f64()?,
+                rise: r.f64()?,
+                scale: r.f64()?,
+            },
+            SectionRing {
+                reach: r.f64()?,
+                rise: r.f64()?,
+                scale: r.f64()?,
+            },
+            SectionRing {
+                reach: r.f64()?,
+                rise: r.f64()?,
+                scale: r.f64()?,
+            },
+        ];
+        sections.push(Section {
+            node,
+            origin,
+            axis,
+            radial,
+            across,
+            corners,
+            flatness,
+            rings,
+        });
+    }
+
+    let curve = Curve {
+        points,
+        runs,
+        clusters,
+        sections,
+        lobes,
+        lobe_depth,
+        twist_rate,
+        height,
+    };
+
+    let foliage = read_foliage(&mut r)?;
+    let organ = match r.u8()? {
+        0 => None,
+        1 => Some(read_foliage(&mut r)?),
+        flag => {
+            return Err(RenderError::InvalidInput(format!(
+                "invalid organ flag {flag} in tree mesh wire"
+            )));
+        }
+    };
+    if r.remaining() != 0 {
+        return Err(RenderError::InvalidInput(
+            "trailing bytes in tree mesh wire payload".into(),
+        ));
+    }
+
+    Ok(TreeMesh {
+        wood: None,
+        curve,
+        foliage,
+        organ,
+        bounds,
+        motion,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use telperion_core::{mesh, Detail, Family};
+
+    #[test]
+    fn tree_mesh_wire_round_trips_coarse_and_full_drawn_trees() {
+        let mut family = Family::default();
+        family.age = 8.0;
+        let full = mesh::drawn(&family).expect("full drawn");
+        let coarse = mesh::drawn_with_detail(
+            &family,
+            Detail {
+                min_wood_radius: 0.014,
+                foliage_prefix: 0.30,
+            },
+        )
+        .expect("coarse drawn");
+
+        for original in [&full, &coarse] {
+            let bytes = encode_tree_mesh(original).expect("encode");
+            let decoded = decode_tree_mesh(&bytes).expect("decode");
+            assert_eq!(decoded.bounds, original.bounds);
+            assert_eq!(decoded.motion, original.motion);
+            assert_eq!(decoded.curve, original.curve);
+            assert_eq!(
+                decoded.foliage.element.positions,
+                original.foliage.element.positions
+            );
+            assert_eq!(
+                decoded.foliage.element.indices,
+                original.foliage.element.indices
+            );
+            assert_eq!(
+                decoded.foliage.element.coords,
+                original.foliage.element.coords
+            );
+            assert_eq!(
+                decoded.foliage.element.levels,
+                original.foliage.element.levels
+            );
+            assert_eq!(
+                decoded.foliage.instances.reference,
+                original.foliage.instances.reference
+            );
+            assert_eq!(
+                decoded.foliage.instances.leaves,
+                original.foliage.instances.leaves
+            );
+            assert_eq!(
+                decoded.foliage.instances.source_prefix,
+                original.foliage.instances.source_prefix
+            );
+            assert_eq!(decoded.organ.is_some(), original.organ.is_some());
+        }
+    }
+
+    #[test]
+    fn tree_mesh_wire_rejects_bad_headers_and_truncation() {
+        assert!(decode_tree_mesh(b"NOPE").is_err());
+        let mut family = Family::default();
+        family.age = 5.0;
+        let built = mesh::drawn(&family).expect("drawn");
+        let bytes = encode_tree_mesh(&built).expect("encode");
+        assert!(decode_tree_mesh(&bytes[..bytes.len() - 1]).is_err());
+        let mut extra = bytes.clone();
+        extra.push(0);
+        assert!(decode_tree_mesh(&extra).is_err());
+    }
+}

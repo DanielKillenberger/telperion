@@ -67,10 +67,12 @@ impl ForestRenderer {
         let mut selected: Vec<(usize, bool, u32)> = Vec::new();
         for &i in heroes {
             let local_camera = self.trees[i].placement.local_camera(camera);
-            let sel_key = (local_camera, viewport, None);
             let Some(slot) = self.hero_pool.get_mut(i) else {
                 continue;
             };
+            // The requested prefix is part of the key, so a gliding crown
+            // is selected again as its share rises (R4).
+            let sel_key = (local_camera, viewport, slot.requested_prefix);
             if slot.last_selection == Some(sel_key) {
                 continue;
             }

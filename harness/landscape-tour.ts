@@ -9,6 +9,7 @@ import {
 } from "./grove-camera";
 import type { BuildProgress } from "./grove-hud";
 import type { LandscapeDensity } from "./landscape-hud";
+import type { LandscapeWorkerPool } from "./landscape-pool";
 
 export type StandId = "knoll" | "glade" | "shade" | "ridge";
 
@@ -101,19 +102,24 @@ export function applyPose(renderer: WebForestRenderer | null, pose: CameraPose):
   );
 }
 
-const BATCH_BUDGET_MS = 28;
-
 function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
+const COARSE_FOLIAGE_PREFIX = 0.3;
+const COARSE_MIN_WOOD_RADIUS_M = 0.014;
+
 export async function loadValleyForest(
   renderer: WebForestRenderer,
+  pool: LandscapeWorkerPool,
   count: LandscapeDensity,
   isCurrent: () => boolean,
   onProgress: (progress: BuildProgress | null) => void,
+  specIdsOut: Map<number, number>,
 ): Promise<boolean> {
   onProgress({ current: 0, total: count, label: "Sculpting valley terrain…" });
+  specIdsOut.clear();
+  pool.clear();
   renderer.clear();
   renderer.loadLandscapeTerrain(count);
   renderer.loadLandscapeUndergrowth(count);
@@ -124,26 +130,47 @@ export async function loadValleyForest(
   await nextFrame();
   if (!isCurrent()) return false;
 
-  let i = 0;
-  while (i < total) {
-    const batchStart = performance.now();
-    let added = 0;
-    while (i < total) {
-      const spec = specs[i];
+  let nextIdx = 0;
+  let completed = 0;
+  let failed: unknown = null;
+  const concurrency = Math.max(2, pool.size * 2);
+
+  const runSlot = async () => {
+    while (nextIdx < total && isCurrent() && !failed) {
+      const specId = nextIdx++;
+      const spec = specs[specId];
       const family = presetById(STAND_PRESET[spec.stand].presetId);
       family.skeleton.seed = spec.seed;
       family.age = spec.age;
-      renderer.addTree(wire(family), spec.x, spec.y, spec.z, spec.yaw);
-      i += 1;
-      added += 1;
-      if (added >= 1 && performance.now() - batchStart >= BATCH_BUDGET_MS) break;
+      const familyJson = wire(family);
+      try {
+        const bytes = await pool.growCoarse(
+          specId,
+          familyJson,
+          COARSE_FOLIAGE_PREFIX,
+          COARSE_MIN_WOOD_RADIUS_M,
+        );
+        if (!isCurrent() || failed) return;
+        const res = JSON.parse(
+          renderer.addTreeMeshBytes(bytes, familyJson, spec.x, spec.y, spec.z, spec.yaw),
+        ) as { index: number };
+        specIdsOut.set(res.index, specId);
+        completed += 1;
+        onProgress({
+          current: completed,
+          total,
+          label: STAND_PRESET[spec.stand].label,
+        });
+      } catch (err) {
+        if (isCurrent()) failed = err;
+        return;
+      }
     }
+  };
 
-    const lastLabel = STAND_PRESET[specs[Math.min(i - 1, total - 1)].stand].label;
-    onProgress({ current: i, total, label: lastLabel });
-    await nextFrame();
-    if (!isCurrent()) return false;
-  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, total) }, runSlot));
+  if (failed) throw failed;
+  if (!isCurrent()) return false;
 
   onProgress(null);
   return true;

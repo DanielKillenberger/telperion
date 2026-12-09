@@ -56,13 +56,16 @@ impl ForestRenderer {
         let world_row = *self.scene.row();
 
         // 1. Classify all trees once with shared frustum planes & ppm, capping Hero count.
-        let (mut tiers, prefixes, mut casters, mut heroes, mut stats) =
+        let (mut tiers, mut prefixes, mut casters, mut heroes, mut stats) =
             self.classify_forest(camera, viewport);
         if let Some(terrain) = self.terrain.as_ref() {
             casters.push(terrain.caster_bounds());
         }
 
-        // 2. Promote active Hero trees into the LRU HeroPool and sync Hero wind state.
+        // 2. Upload streamed Hero meshes within the frame's budget (drawing the
+        // rest as Mid), promote active Hero trees into the LRU HeroPool, and
+        // sync Hero wind state.
+        self.stage_streaming_heroes(&mut tiers, &mut prefixes, &mut heroes, &mut stats);
         self.promote_and_sync_heroes(&world_row, &mut tiers, &mut heroes, &mut stats);
 
         // 3. Fit shared world light + optional texel-snapped near cascade, classify
@@ -326,30 +329,106 @@ impl ForestRenderer {
         let mut casters = Vec::with_capacity(n);
         let mut hero_candidates: Vec<(usize, f64)> = Vec::new();
 
+        let mut norms = Vec::with_capacity(n);
+        let rank_hold = if self.policy.forced.is_none() && self.policy.hero_hold < 1.0 {
+            self.policy.hero_hold * self.policy.hero_hold
+        } else {
+            1.0
+        };
         for (i, tree) in self.trees.iter().enumerate() {
-            let (tier, prefix, dist_sq) =
-                self.policy
-                    .classify_planes(tree.world_bounds, camera, viewport, &planes, ppm);
-            if tier == ForestTier::Hero {
-                hero_candidates.push((i, dist_sq));
+            let c = self.policy.classify_with(
+                tree.world_bounds,
+                camera,
+                viewport,
+                &planes,
+                ppm,
+                tree.last_tier,
+            );
+            if c.tier == ForestTier::Hero {
+                // Incumbent Heroes keep a distance-rank advantage matching `hero_hold`,
+                // preventing single-frame rank-swap snaps at the `max_heroes` boundary.
+                let rank_dist_sq = if tree.last_tier == ForestTier::Hero {
+                    c.dist_sq * rank_hold
+                } else {
+                    c.dist_sq
+                };
+                hero_candidates.push((i, rank_dist_sq));
             }
-            tiers.push(tier);
-            prefixes.push(prefix);
+            tiers.push(c.tier);
+            prefixes.push(c.prefix);
+            norms.push(c.norm_px);
             casters.push(tree.world_bounds);
         }
 
         hero_candidates.sort_by(|a, b| a.1.total_cmp(&b.1));
         let cap = self.policy.max_heroes;
-        let heroes: Vec<usize> = hero_candidates.iter().take(cap).map(|&(i, _)| i).collect();
-        let mid_prefix = Some(self.policy.mid_prefix.clamp(1e-4, 1.0));
+        let mut heroes: Vec<usize> = hero_candidates.iter().take(cap).map(|&(i, _)| i).collect();
         for &(i, _) in hero_candidates.iter().skip(cap) {
             tiers[i] = ForestTier::Mid;
-            prefixes[i] = mid_prefix;
+            prefixes[i] = Some(self.policy.mid_prefix_at(norms[i]));
+        }
+
+        // Preserve any resident Hero that was displaced past `cap` or fell
+        // below `hero_hold` while still blended above `Mid`, holding its slot
+        // inside `cap` until `glide_hero` ramps its crown down to zero.
+        let mut retiring = Vec::new();
+        if self.policy.forced.is_none()
+            && self.policy.hero_ramp > 0.0
+            && self.policy.hero_ramp_rate > 0.0
+            && cap > 0
+        {
+            for (i, tree) in self.trees.iter().enumerate() {
+                if tree.last_tier == ForestTier::Hero
+                    && tree.hero_blend > 1e-4
+                    && tiers[i] != ForestTier::Culled
+                    && self.hero_pool.get(i).is_some()
+                    && !heroes.contains(&i)
+                {
+                    retiring.push(i);
+                }
+            }
+            if !retiring.is_empty() {
+                let mut kept: Vec<usize> = heroes
+                    .iter()
+                    .copied()
+                    .filter(|&i| self.trees[i].last_tier == ForestTier::Hero)
+                    .collect();
+                let newcomers: Vec<usize> = heroes
+                    .iter()
+                    .copied()
+                    .filter(|&i| self.trees[i].last_tier != ForestTier::Hero)
+                    .collect();
+                for &i in &retiring {
+                    if kept.len() < cap {
+                        kept.push(i);
+                        tiers[i] = ForestTier::Hero;
+                        prefixes[i] = None;
+                    }
+                }
+                for i in newcomers {
+                    if kept.len() < cap {
+                        kept.push(i);
+                    } else {
+                        tiers[i] = ForestTier::Mid;
+                        prefixes[i] = Some(self.policy.mid_prefix_at(norms[i]));
+                    }
+                }
+                heroes = kept;
+            }
         }
 
         let mut stats = ForestStats::default();
-        for (tree, &tier) in self.trees.iter_mut().zip(&tiers) {
+        for (i, ((tree, &tier), &norm_px)) in
+            self.trees.iter_mut().zip(&tiers).zip(&norms).enumerate()
+        {
             tree.last_tier = tier;
+            tree.norm_px = norm_px;
+            if tier == ForestTier::Hero {
+                tree.hero_retiring = retiring.contains(&i);
+            } else {
+                tree.hero_blend = 0.0;
+                tree.hero_retiring = false;
+            }
             match tier {
                 ForestTier::Hero => stats.hero_trees += 1,
                 ForestTier::Mid => stats.mid_trees += 1,
@@ -376,7 +455,14 @@ impl ForestRenderer {
                 &self.foliage_pipelines,
                 &self.wind_layout,
                 heroes,
-                |id| trees.get(id).map(|t| (&t.hero_source, t.stalk)),
+                // A streamed tree is never resolved here: its slot was
+                // built from a submitted mesh in `stage_streaming_heroes`.
+                |id| {
+                    trees
+                        .get(id)
+                        .filter(|t| !t.hero_source.is_streaming())
+                        .map(|t| (&t.hero_source, t.stalk))
+                },
             );
             if let Err(err) = promoted {
                 *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
@@ -394,8 +480,10 @@ impl ForestRenderer {
         }
         let windy = world_row.wind_strength > 0.0;
         for &id in heroes.iter() {
+            let prefix = self.glide_hero(id);
             if let Some(slot) = self.hero_pool.get_mut(id) {
-                slot.foliage.set_prefix(None);
+                slot.foliage.set_prefix(prefix);
+                slot.requested_prefix = prefix;
                 if windy {
                     slot.ensure_wind_maps(&self.gpu);
                     if slot.wind_revision != self.wind_revision

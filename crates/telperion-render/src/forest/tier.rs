@@ -30,7 +30,7 @@ pub struct TierPolicy {
     /// smoothly interpolates from `horizon_prefix` up to `far_prefix`.
     pub horizon_px: f64,
     /// Foliage prefix share for Mid tier (default 0.15, within the resident
-    /// `FoliageArena` prefix of 0.22, which bounds it).
+    /// `FoliageArena` prefix of 0.30, which bounds it).
     pub mid_prefix: f32,
     /// Foliage prefix share at the Mid/Far boundary (`mid_px`, default 0.05).
     pub far_prefix: f32,
@@ -43,6 +43,23 @@ pub struct TierPolicy {
     /// deterministic measurements and tests. Trees outside the camera frustum
     /// still classify as `ForestTier::Culled`.
     pub forced: Option<ForestTier>,
+    /// Share of `hero_px` a tree already `Hero` keeps that tier down to, so
+    /// a camera hovering at the boundary does not swap it every frame
+    /// (default `1.0`: no band; the valley uses `0.80`).
+    pub hero_hold: f64,
+    /// Share of `mid_px` a tree already `Mid` or `Hero` keeps `Mid` down to
+    /// (default `1.0`: no band; the valley uses `0.85`).
+    pub mid_hold: f64,
+    /// Width, as a share of `hero_px` above `hero_hold * hero_px`, over which
+    /// a Hero crown glides from the share `Mid` handed it to its full leaves
+    /// (default `0.0`: the full crown at once; the valley uses `0.25`).
+    pub hero_ramp: f64,
+    /// Largest change of that glide in one frame (default `1.0`: immediate;
+    /// the valley uses `0.06`, about a third of a second at 60 FPS).
+    pub hero_ramp_rate: f32,
+    /// Share of `hero_px` at which a streaming tree's full mesh is asked
+    /// for, so it is refined before it arrives (default `0.68`).
+    pub prewarm: f64,
 }
 
 impl Default for TierPolicy {
@@ -56,8 +73,23 @@ impl Default for TierPolicy {
             horizon_prefix: 0.006,
             max_heroes: 4,
             forced: None,
+            hero_hold: 1.0,
+            mid_hold: 1.0,
+            hero_ramp: 0.0,
+            hero_ramp_rate: 1.0,
+            prewarm: 0.68,
         }
     }
+}
+
+/// One tree's classification: its tier, foliage prefix, squared distance
+/// from the eye and 1080p-normalized projected height (`0` when culled).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Classified {
+    pub(crate) tier: ForestTier,
+    pub(crate) prefix: Option<f32>,
+    pub(crate) dist_sq: f64,
+    pub(crate) norm_px: f64,
 }
 
 impl TierPolicy {
@@ -72,20 +104,59 @@ impl TierPolicy {
         planes: &[[f32; 4]; 6],
         ppm: f64,
     ) -> (ForestTier, Option<f32>, f64) {
+        self.classify_planes_hysteresis(
+            world_bounds,
+            camera,
+            viewport,
+            planes,
+            ppm,
+            ForestTier::Culled,
+        )
+    }
+
+    /// `classify_planes` for a tree that was `prev` last frame: a `Hero`
+    /// keeps its tier down to `hero_hold * hero_px` and a `Mid` or `Hero`
+    /// keeps `Mid` down to `mid_hold * mid_px`. A forced tier or a `prev`
+    /// of `Culled` classifies exactly as `classify_planes`.
+    pub fn classify_planes_hysteresis(
+        &self,
+        world_bounds: Bounds,
+        camera: &Camera,
+        viewport: (u32, u32),
+        planes: &[[f32; 4]; 6],
+        ppm: f64,
+        prev: ForestTier,
+    ) -> (ForestTier, Option<f32>, f64) {
+        let c = self.classify_with(world_bounds, camera, viewport, planes, ppm, prev);
+        (c.tier, c.prefix, c.dist_sq)
+    }
+
+    pub(crate) fn classify_with(
+        &self,
+        world_bounds: Bounds,
+        camera: &Camera,
+        viewport: (u32, u32),
+        planes: &[[f32; 4]; 6],
+        ppm: f64,
+        prev: ForestTier,
+    ) -> Classified {
         let centre = (world_bounds.min + world_bounds.max) * 0.5;
         let radius = ((world_bounds.max - world_bounds.min) * 0.5).length();
         let dist_sq = (centre - camera.position).length_squared();
+        let classified = |tier, prefix, norm_px| Classified {
+            tier,
+            prefix,
+            dist_sq,
+            norm_px,
+        };
         for p in planes {
             let signed = f64::from(p[0]) * centre.x
                 + f64::from(p[1]) * centre.y
                 + f64::from(p[2]) * centre.z
                 + f64::from(p[3]);
             if signed < -radius {
-                return (ForestTier::Culled, None, dist_sq);
+                return classified(ForestTier::Culled, None, 0.0);
             }
-        }
-        if let Some(tier) = self.forced {
-            return (tier, self.prefix_for(tier), dist_sq);
         }
         let forward = (camera.target - camera.position).normalized();
         let depth = (centre - camera.position)
@@ -94,24 +165,55 @@ impl TierPolicy {
         let height = (world_bounds.max.y - world_bounds.min.y).max(0.0);
         let projected_px = height * ppm / depth;
         let norm_px = projected_px * (REF_VIEWPORT_HEIGHT / f64::from(viewport.1.max(1)));
+        if let Some(tier) = self.forced {
+            return classified(tier, self.prefix_for(tier), norm_px);
+        }
+        let hero_at = match prev {
+            ForestTier::Hero => self.hero_px * self.hero_hold.clamp(0.0, 1.0),
+            _ => self.hero_px,
+        };
+        let mid_at = match prev {
+            ForestTier::Hero | ForestTier::Mid => self.mid_px * self.mid_hold.clamp(0.0, 1.0),
+            _ => self.mid_px,
+        };
         let lo = self.horizon_prefix.clamp(1e-4, 1.0);
         let hi = self.mid_prefix.clamp(lo, 1.0);
         let far = self.far_prefix.clamp(lo, hi);
-        if norm_px >= self.hero_px {
-            (ForestTier::Hero, None, dist_sq)
-        } else if norm_px >= self.mid_px {
-            let t = ((norm_px - self.mid_px) / (self.hero_px - self.mid_px).max(1.0))
-                .clamp(0.0, 1.0) as f32;
-            let prefix = (far + (hi - far) * t.powf(1.5)).clamp(lo, hi);
-            (ForestTier::Mid, Some(prefix), dist_sq)
+        if norm_px >= hero_at {
+            classified(ForestTier::Hero, None, norm_px)
+        } else if norm_px >= mid_at {
+            classified(ForestTier::Mid, Some(self.mid_prefix_at(norm_px)), norm_px)
         } else if norm_px <= self.horizon_px {
-            (ForestTier::Far, Some(lo), dist_sq)
+            classified(ForestTier::Far, Some(lo), norm_px)
         } else {
             let t = ((norm_px - self.horizon_px) / (self.mid_px - self.horizon_px).max(1.0))
                 .clamp(0.0, 1.0) as f32;
             let prefix = (lo + (far - lo) * t.powf(1.6)).clamp(lo, far);
-            (ForestTier::Far, Some(prefix), dist_sq)
+            classified(ForestTier::Far, Some(prefix), norm_px)
         }
+    }
+
+    /// The foliage prefix a `Mid` tree draws at `norm_px`: `far_prefix` at
+    /// `mid_px` (and below it, inside the hold band) rising to `mid_prefix`
+    /// at `hero_px`.
+    pub(crate) fn mid_prefix_at(&self, norm_px: f64) -> f32 {
+        let lo = self.horizon_prefix.clamp(1e-4, 1.0);
+        let hi = self.mid_prefix.clamp(lo, 1.0);
+        let far = self.far_prefix.clamp(lo, hi);
+        let t = ((norm_px - self.mid_px) / (self.hero_px - self.mid_px).max(1.0)).clamp(0.0, 1.0)
+            as f32;
+        (far + (hi - far) * t.powf(1.5)).clamp(lo, hi)
+    }
+
+    /// The Hero crown's glide in `[0, 1]` wanted at `norm_px`: `0` at the
+    /// hold line, where it draws what `Mid` handed it, and `1` a `hero_ramp`
+    /// share of `hero_px` above it; always `1` when `hero_ramp` is zero.
+    pub(crate) fn hero_glide(&self, norm_px: f64) -> f32 {
+        if self.hero_ramp <= 0.0 || self.forced == Some(ForestTier::Hero) {
+            return 1.0;
+        }
+        let hold = self.hero_px * self.hero_hold.clamp(0.0, 1.0);
+        ((norm_px - hold) / (self.hero_px * self.hero_ramp).max(1.0)).clamp(0.0, 1.0) as f32
     }
 
     /// Classifies a tree with `world_bounds` against `camera` and `viewport`.
@@ -148,6 +250,9 @@ impl TierPolicy {
         }
     }
 }
+
+#[cfg(test)]
+mod hysteresis_tests;
 
 #[cfg(test)]
 mod tests {

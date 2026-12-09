@@ -72,6 +72,15 @@ pub(crate) struct ForestTree {
     pub(crate) hero_source: HeroSource,
     pub(crate) last_tier: ForestTier,
     pub(crate) active_prefix: f32,
+    /// 1080p-normalized projected height from the last classification
+    /// (`0` when culled), which the hysteresis, glide and streaming read.
+    pub(crate) norm_px: f64,
+    /// How far the Hero crown has glided from the share `Mid` handed it
+    /// (`0`) to its full leaves (`1`); zero whenever the tree is not Hero.
+    pub(crate) hero_blend: f32,
+    /// True while a demoting Hero holds its slot to finish its downward glide
+    /// to `Mid` without snapping.
+    pub(crate) hero_retiring: bool,
 }
 
 impl AsMut<FarWindState> for ForestTree {
@@ -176,8 +185,11 @@ impl ForestTree {
             foliage,
             far_wind,
             hero_source,
-            last_tier: ForestTier::Mid,
+            last_tier: ForestTier::Culled,
             active_prefix,
+            norm_px: 0.0,
+            hero_blend: 0.0,
+            hero_retiring: false,
         })
     }
 

@@ -39,8 +39,15 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
             let wood = request.wood.then(|| shared().and_then(wood)).transpose()?;
             let curve = alone.then(|| {
                 tag::at(tag::CURVE);
-                surface::traced_with(tree, surface.height, &surface.params, request.motion)
-                    .map(|t| (t.curve, t.node_to_run))
+                let min_radius = request.detail.min_wood_radius;
+                surface::traced_with(
+                    tree,
+                    surface.height,
+                    &surface.params,
+                    request.motion,
+                    min_radius,
+                )
+                .map(|t| (t.curve, t.node_to_run))
             });
             Ok((wood, curve.transpose()?))
         },
@@ -227,7 +234,9 @@ pub(super) fn rings(
     tag::at(tag::RINGS);
     let (height, params) = (input.height, &input.params);
     let (rings, curve) = if request.wood && (request.curve || request.motion) {
-        let traced = surface::traced_with(tree, height, params, request.motion)?;
+        // The CPU surface is drawn from every run, so a curve shared with it
+        // is traced in full whatever the detail.
+        let traced = surface::traced_with(tree, height, params, request.motion, 0.0)?;
         let rings = surface::drawn_from(&traced, tree, height, params, seats)?;
         (rings, Some((traced.curve, traced.node_to_run)))
     } else {
@@ -318,6 +327,7 @@ fn leaves(
     };
     let contacts = rings.map(AttachmentSurface::on_wood).transpose()?;
     let record_owners = request.motion && request.leaves;
+    let prefix = request.detail.foliage_prefix;
     let (mut placed, mut owners) = if let Some(carried) = &tree.carried {
         let mut cauline_owners = Vec::new();
         let cauline = if input.canopy.cauline > 0.0 && input.canopy.size > 0.0 {
@@ -326,6 +336,7 @@ fn leaves(
                 element,
                 reference,
                 input.canopy.max_instances,
+                prefix,
                 record_owners.then_some(&mut cauline_owners),
             )?
         } else {
@@ -334,7 +345,7 @@ fn leaves(
         if input.canopy.rosette_fronds > 0.0 {
             let mut ros_canopy = input.canopy;
             ros_canopy.cauline = 0.0;
-            let (rosette, ros_owners) = foliage::place_on_tracked(
+            let (mut rosette, mut ros_owners) = foliage::place_on_tracked(
                 tree,
                 envelope,
                 input.seed,
@@ -345,6 +356,12 @@ fn leaves(
                 element,
                 record_owners,
             )?;
+            if prefix < 1.0 {
+                let ros_owned = record_owners.then_some(&mut ros_owners);
+                foliage::order_prefix(&mut rosette, ros_owned)?;
+                let ros_owned = record_owners.then_some(&mut ros_owners);
+                foliage::truncate_prefix(&mut rosette, ros_owned, prefix);
+            }
             let merged = merge_instances(cauline, rosette);
             if record_owners {
                 cauline_owners
@@ -378,6 +395,10 @@ fn leaves(
     // Every prefix of the leaves covers the whole crown (fn-389 R2); the
     // organs keep their own order, which their rachises read.
     foliage::order_prefix(&mut placed, record_owners.then_some(&mut owners))?;
+    // A crown with no carried sprays keeps its detail's prefix of that order.
+    if tree.carried.is_none() {
+        foliage::truncate_prefix(&mut placed, record_owners.then_some(&mut owners), prefix);
+    }
     let placed_at = clock();
     let placed_count = placed.len();
     // The row is still checked where it was, so a request meets the same
@@ -431,8 +452,20 @@ fn organ(
     Ok(Some(crate::mesh::Foliage { element, instances }))
 }
 
-/// Merge cauline spray instances and rosette frond instances into one quantized `Instances`.
-fn merge_instances(mut a: Instances, b: Instances) -> Instances {
+/// Merge cauline spray instances and rosette frond instances into one quantized
+/// `Instances`, whose `source_prefix` is the share both kept of their full crowns.
+fn merge_instances(a: Instances, b: Instances) -> Instances {
+    let full = |i: &Instances| i.len() as f64 / f64::from(i.source_prefix);
+    let whole = full(&a) + full(&b);
+    let kept = (a.len() + b.len()) as f64;
+    let mut out = merged(a, b);
+    if whole > 0.0 {
+        out.source_prefix = ((kept / whole) as f32).clamp(1e-4, 1.0);
+    }
+    out
+}
+
+fn merged(mut a: Instances, b: Instances) -> Instances {
     if b.is_empty() {
         return a;
     }
@@ -505,7 +538,8 @@ mod motion_provenance_tests {
             nodes,
             ..Tree::default()
         };
-        let traced = surface::traced_with(&tree, 4.0, &SurfaceParams::default(), true).unwrap();
+        let traced =
+            surface::traced_with(&tree, 4.0, &SurfaceParams::default(), true, 0.0).unwrap();
         let owners = [4u32, 5u32, 6u32, 7u32];
         let hier = hierarchy_from_curve(
             &traced.curve,
@@ -531,7 +565,8 @@ mod motion_provenance_tests {
         );
 
         // Zero-cost provenance gate: traced_with(..., false) allocates no node_to_run map.
-        let untracked = surface::traced_with(&tree, 4.0, &SurfaceParams::default(), false).unwrap();
+        let untracked =
+            surface::traced_with(&tree, 4.0, &SurfaceParams::default(), false, 0.0).unwrap();
         assert!(untracked.node_to_run.is_empty());
     }
 
@@ -567,7 +602,8 @@ mod motion_provenance_tests {
             nodes,
             ..Tree::default()
         };
-        let traced = surface::traced_with(&tree, 2.0, &SurfaceParams::default(), true).unwrap();
+        let traced =
+            surface::traced_with(&tree, 2.0, &SurfaceParams::default(), true, 0.0).unwrap();
         let run1 = traced.node_to_run[1];
         let run3 = traced.node_to_run[3];
         assert_ne!(

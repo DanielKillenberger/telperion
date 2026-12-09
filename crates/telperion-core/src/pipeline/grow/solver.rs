@@ -3,7 +3,7 @@
 
 use super::arena::{merge_year_cohort, Arena, Cohort, Segment, FLAG_TERMINAL_ALIVE};
 use super::mechanics::{solve_sections_with_scratch, AnnualSnapshot, SectionScratch, SectionSolve};
-use super::propose::{build_proposal, Proposal};
+use super::propose::{build_proposal, plan_proposals, CandPlan, Proposal};
 use super::rng::to_f32;
 use super::sinks::SinkCandidate;
 use super::traits::{ModelConstants, Traits};
@@ -18,6 +18,18 @@ pub struct GrowthSolveOutcome {
     pub solver_leftover_c: f64,
 }
 
+/// What the solver's probes reuse, within a year and from one year to the next.
+#[derive(Default)]
+pub struct SolverScratch {
+    sections: SectionScratch,
+    plan: Vec<CandPlan>,
+    trial: Proposal,
+    leaf: Vec<f64>,
+    fvol: Vec<f64>,
+}
+
+/// Probes `s` until the bracket closes; only the winning scale's proposal is
+/// recorded in full, built once more after the search (it is a pure function of `s`).
 #[allow(clippy::too_many_arguments)]
 pub fn solve_and_select_proposal(
     snapshot: &AnnualSnapshot,
@@ -32,39 +44,48 @@ pub fn solve_and_select_proposal(
     year: u32,
     traits: &Traits,
     mc: &ModelConstants,
+    scratch: &mut SolverScratch,
 ) -> GrowthSolveOutcome {
     let a_f = traits.fine_shoot_leaf_m2;
     let v_f = traits.fine_shoot_wood_vol(r_ls);
     let max_probes = mc.solver_max_probes.max(2);
     let mut probes = 0usize;
-    let mut scratch = SectionScratch::default();
-    let mut leaf_buf = Vec::with_capacity(base_leaf.len());
-    let mut fvol_buf = Vec::with_capacity(base_fvol.len());
+    let SolverScratch {
+        sections,
+        plan,
+        trial,
+        leaf: leaf_buf,
+        fvol: fvol_buf,
+    } = scratch;
+    plan_proposals(plan, segs, cands, year, traits, mc);
+    let plan: &[CandPlan] = plan;
 
-    let mut eval = |s_val: f64, probes_ref: &mut usize| -> (Proposal, SectionSolve, f64) {
-        let prop = build_proposal(s_val, segs, cands, r_ls, year, traits, mc);
+    let mut eval = |s_val: f64, probes_ref: &mut usize| -> (SectionSolve, f64) {
+        build_proposal(
+            trial, plan, s_val, segs, cands, r_ls, year, traits, mc, false,
+        );
         leaf_buf.clear();
         leaf_buf.extend_from_slice(base_leaf);
         fvol_buf.clear();
         fvol_buf.extend_from_slice(base_fvol);
-        for &(idx, n_add) in &prop.bearer_add {
+        for &(idx, n_add) in &trial.bearer_add {
             leaf_buf[idx] += f64::from(n_add) * a_f;
             fvol_buf[idx] += f64::from(n_add) * v_f;
         }
         let sec = solve_sections_with_scratch(
             snapshot,
             segs,
-            &leaf_buf,
-            &fvol_buf,
-            &prop.extras,
+            leaf_buf,
+            fvol_buf,
+            &trial.extras,
             r_ls,
             mc.wind_drag_pa,
             traits,
-            &mut scratch,
+            sections,
         );
         *probes_ref += 1;
-        let cost = (sec.c_wood - c_wood_base).max(0.0) + prop.c_fol_fine_new;
-        (prop, sec, cost)
+        let cost = (sec.c_wood - c_wood_base).max(0.0) + trial.c_fol_fine_new;
+        (sec, cost)
     };
 
     let next_probe = |s_lo: f64, c_lo: f64, s_hi: f64, c_hi: f64, step: usize| -> f64 {
@@ -77,17 +98,14 @@ pub fn solve_and_select_proposal(
         }
     };
 
-    let empty_prop = build_proposal(0.0, segs, cands, r_ls, year, traits, mc);
     let mut best_s = 0.0f64;
-    let mut best_prop = empty_prop;
     let mut best_sec = base_sections;
     let mut best_cost = 0.0f64;
 
     let mut best_cost_cur = 0.0f64;
-    let mut consider = |s_val: f64, prop: Proposal, sec: SectionSolve, cost: f64| -> Option<f64> {
+    let mut consider = |s_val: f64, sec: SectionSolve, cost: f64| -> Option<f64> {
         if cost <= c_avail + 1e-12 && s_val >= best_s {
             best_s = s_val;
-            best_prop = prop;
             best_sec = sec;
             best_cost = cost.min(c_avail);
             Some(best_cost)
@@ -97,82 +115,69 @@ pub fn solve_and_select_proposal(
     };
 
     // Probe 1: s = 1.0
-    let (p1, sec1, c1) = eval(1.0, &mut probes);
-    let ok1 = if let Some(bc) = consider(1.0, p1, sec1, c1) {
+    let (sec1, c1) = eval(1.0, &mut probes);
+    let ok1 = if let Some(bc) = consider(1.0, sec1, c1) {
         best_cost_cur = bc;
         true
     } else {
         false
     };
 
-    if ok1 {
-        let s_sat = cands
-            .iter()
-            .map(|c| 1.0 / c.ref_share.max(mc.eps_div))
-            .fold(1.0f64, f64::max);
+    let saturated = if ok1 {
+        'search: {
+            let s_sat = cands
+                .iter()
+                .map(|c| 1.0 / c.ref_share.max(mc.eps_div))
+                .fold(1.0f64, f64::max);
 
-        // Probe 2: s = s_sat (if s_sat > 1.0)
-        if s_sat <= 1.0 + 1e-12 {
-            return GrowthSolveOutcome {
-                s_best: best_s,
-                proposal: best_prop,
-                sections: best_sec,
-                cost_growth: best_cost,
-                solve_calls: probes,
-                saturated: true,
-                solver_leftover_c: 0.0,
-            };
-        }
-        let (ps, secs, cs) = eval(s_sat, &mut probes);
-        if consider(s_sat, ps, secs, cs).is_some() {
-            return GrowthSolveOutcome {
-                s_best: best_s,
-                proposal: best_prop,
-                sections: best_sec,
-                cost_growth: best_cost,
-                solve_calls: probes,
-                saturated: true,
-                solver_leftover_c: 0.0,
-            };
-        }
+            // Probe 2: s = s_sat (if s_sat > 1.0)
+            if s_sat <= 1.0 + 1e-12 {
+                break 'search true;
+            }
+            let (secs, cs) = eval(s_sat, &mut probes);
+            if consider(s_sat, secs, cs).is_some() {
+                break 'search true;
+            }
 
-        // Bracket tightly above 1.0 reusing probe 2 when s_hi == s_sat.
-        let mut s_lo = 1.0f64;
-        let mut c_lo = c1;
-        let mut s_hi = (mc.solver_bracket_grow * s_lo)
-            .max(c_avail / c1.max(mc.eps_div))
-            .min(s_sat);
-        let mut c_hi = cs;
-        while probes < max_probes && (s_hi - s_sat).abs() > 1e-12 {
-            let (pb, secb, cb) = eval(s_hi, &mut probes);
-            if let Some(bc) = consider(s_hi, pb, secb, cb) {
-                best_cost_cur = bc;
-                s_lo = s_hi;
-                c_lo = cb;
-                s_hi = (mc.solver_bracket_grow * s_lo).min(s_sat);
-                c_hi = cs;
-            } else {
-                c_hi = cb;
-                break;
+            // Bracket tightly above 1.0 reusing probe 2 when s_hi == s_sat.
+            let mut s_lo = 1.0f64;
+            let mut c_lo = c1;
+            let mut s_hi = (mc.solver_bracket_grow * s_lo)
+                .max(c_avail / c1.max(mc.eps_div))
+                .min(s_sat);
+            let mut c_hi = cs;
+            while probes < max_probes && (s_hi - s_sat).abs() > 1e-12 {
+                let (secb, cb) = eval(s_hi, &mut probes);
+                if let Some(bc) = consider(s_hi, secb, cb) {
+                    best_cost_cur = bc;
+                    s_lo = s_hi;
+                    c_lo = cb;
+                    s_hi = (mc.solver_bracket_grow * s_lo).min(s_sat);
+                    c_hi = cs;
+                } else {
+                    c_hi = cb;
+                    break;
+                }
             }
-        }
-        // Safeguarded secant + bisection on [s_lo, s_hi] (early-stop at <= 1.5% leftover).
-        let mut step = 0usize;
-        while probes < max_probes
-            && (s_hi - s_lo) > 1e-3 * s_hi.max(1.0)
-            && (c_avail - best_cost_cur) > 0.015 * c_avail
-        {
-            let mid = next_probe(s_lo, c_lo, s_hi, c_hi, step);
-            step += 1;
-            let (pm, secm, cm) = eval(mid, &mut probes);
-            if let Some(bc) = consider(mid, pm, secm, cm) {
-                best_cost_cur = bc;
-                s_lo = mid;
-                c_lo = cm;
-            } else {
-                s_hi = mid;
-                c_hi = cm;
+            // Safeguarded secant + bisection on [s_lo, s_hi] (early-stop at <= 1.5% leftover).
+            let mut step = 0usize;
+            while probes < max_probes
+                && (s_hi - s_lo) > 1e-3 * s_hi.max(1.0)
+                && (c_avail - best_cost_cur) > 0.015 * c_avail
+            {
+                let mid = next_probe(s_lo, c_lo, s_hi, c_hi, step);
+                step += 1;
+                let (secm, cm) = eval(mid, &mut probes);
+                if let Some(bc) = consider(mid, secm, cm) {
+                    best_cost_cur = bc;
+                    s_lo = mid;
+                    c_lo = cm;
+                } else {
+                    s_hi = mid;
+                    c_hi = cm;
+                }
             }
+            false
         }
     } else {
         // Bracket [0.0, 1.0], initial linear probe s_1 replacing the end it lands on.
@@ -182,8 +187,8 @@ pub fn solve_and_select_proposal(
         let mut c_hi = c1;
         let s1 = (c_avail / c1.max(mc.eps_div)).clamp(0.0, 1.0);
         if probes < max_probes && s1 > 1e-6 && s1 < 1.0 - 1e-6 {
-            let (pm, secm, cm) = eval(s1, &mut probes);
-            if let Some(bc) = consider(s1, pm, secm, cm) {
+            let (secm, cm) = eval(s1, &mut probes);
+            if let Some(bc) = consider(s1, secm, cm) {
                 best_cost_cur = bc;
                 s_lo = s1;
                 c_lo = cm;
@@ -199,8 +204,8 @@ pub fn solve_and_select_proposal(
         {
             let mid = next_probe(s_lo, c_lo, s_hi, c_hi, step);
             step += 1;
-            let (pm, secm, cm) = eval(mid, &mut probes);
-            if let Some(bc) = consider(mid, pm, secm, cm) {
+            let (secm, cm) = eval(mid, &mut probes);
+            if let Some(bc) = consider(mid, secm, cm) {
                 best_cost_cur = bc;
                 s_lo = mid;
                 c_lo = cm;
@@ -209,16 +214,34 @@ pub fn solve_and_select_proposal(
                 c_hi = cm;
             }
         }
-    }
+        false
+    };
 
-    let solver_leftover_c = (c_avail - best_cost).max(0.0);
+    let mut proposal = Proposal::default();
+    build_proposal(
+        &mut proposal,
+        plan,
+        best_s,
+        segs,
+        cands,
+        r_ls,
+        year,
+        traits,
+        mc,
+        true,
+    );
+    let solver_leftover_c = if saturated {
+        0.0
+    } else {
+        (c_avail - best_cost).max(0.0)
+    };
     GrowthSolveOutcome {
         s_best: best_s,
-        proposal: best_prop,
+        proposal,
         sections: best_sec,
         cost_growth: best_cost,
         solve_calls: probes,
-        saturated: false,
+        saturated,
         solver_leftover_c,
     }
 }

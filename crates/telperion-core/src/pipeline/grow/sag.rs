@@ -5,7 +5,7 @@ use super::arena::Arena;
 use super::light::LightField;
 use super::mechanics::stress_of_section;
 use super::rng::{
-    add, cross, dot, mat_mul, mat_vec, norm, rot_axis_angle, scale, sub, unit_or, MAT3_ID, V3,
+    add, cross, dot, mat_mul, mat_vec, norm, rot_axis_angle, scale, sub, unit_or, Mat3, MAT3_ID, V3,
 };
 use super::traits::{Traits, GRAVITY};
 use crate::math::Transcendental;
@@ -26,12 +26,33 @@ pub fn settle_fall(fall0: f64, k: f64) -> f64 {
     2.0 * s.atan2_fixed(c)
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct SaggedPose {
     pub bases: Vec<V3>,
     pub tips: Vec<V3>,
     pub headings: Vec<V3>,
     pub sides: Vec<V3>,
+}
+
+/// The sag pass's buffers, which a growth session's annual creep reuses year to year.
+#[derive(Debug, Default)]
+pub struct SagScratch {
+    w_dist: Vec<f64>,
+    q_dist_tip: Vec<V3>,
+    w_local: Vec<f64>,
+    rots: Vec<Mat3>,
+    pose: SaggedPose,
+}
+
+/// `v` cleared and refilled to `n` copies of `fill`, its reservation refused by name.
+fn refill<T: Clone>(v: &mut Vec<T>, n: usize, fill: T, needed: u64) -> crate::Result<()> {
+    v.clear();
+    v.try_reserve_exact(n).map_err(|_| crate::Error::Memory {
+        store: "sag pose",
+        needed,
+    })?;
+    v.resize(n, fill);
+    Ok(())
 }
 
 /// Pass 5: integrated cantilever Euler-Bernoulli sag with `sag/turn.rs` analytic settle.
@@ -42,6 +63,27 @@ pub fn sag_tree(arena: &Arena, traits: &Traits) -> SaggedPose {
 /// Fallible Pass 5 sag at full summer leaf load (`leaf_load = 1.0`).
 pub fn try_sag_tree(arena: &Arena, traits: &Traits) -> crate::Result<SaggedPose> {
     sag_tree_inner(arena, traits, 1.0, 1.0, false, None)
+}
+
+fn sag_tree_inner(
+    arena: &Arena,
+    traits: &Traits,
+    scale_bend: f64,
+    leaf_load: f64,
+    is_creep: bool,
+    light: Option<&LightField>,
+) -> crate::Result<SaggedPose> {
+    let mut scratch = SagScratch::default();
+    sag_into(
+        &mut scratch,
+        arena,
+        traits,
+        scale_bend,
+        leaf_load,
+        is_creep,
+        light,
+    )?;
+    Ok(scratch.pose)
 }
 
 /// Fallible Pass 5 elastic sag at seasonal foliage load (`leaf_load` in `[0, 1]`):
@@ -66,11 +108,13 @@ pub fn apply_annual_creep(
     light: &LightField,
     traits: &Traits,
     creep: f64,
+    scratch: &mut SagScratch,
 ) -> crate::Result<()> {
     if creep <= 0.0 || arena.segs.is_empty() {
         return Ok(());
     }
-    let pose = sag_tree_inner(arena, traits, creep, 1.0, true, Some(light))?;
+    sag_into(scratch, arena, traits, creep, 1.0, true, Some(light))?;
+    let pose = &scratch.pose;
     for (i, s) in arena.segs.iter_mut().enumerate() {
         if !s.alive() {
             continue;
@@ -87,32 +131,33 @@ pub fn apply_annual_creep(
     Ok(())
 }
 
-fn sag_tree_inner(
+/// The sag pass written into `scratch.pose`, every buffer refilled before it is read.
+#[allow(clippy::too_many_arguments)]
+fn sag_into(
+    scratch: &mut SagScratch,
     arena: &Arena,
     traits: &Traits,
     scale_bend: f64,
     leaf_load: f64,
     is_creep: bool,
     light: Option<&LightField>,
-) -> crate::Result<SaggedPose> {
+) -> crate::Result<()> {
     let segs = &arena.segs;
     let n = segs.len();
     let per_seg = 2 * std::mem::size_of::<f64>()
         + 5 * std::mem::size_of::<[f64; 3]>()
         + std::mem::size_of::<[[f64; 3]; 3]>();
-    let refused = |_| crate::Error::Memory {
-        store: "sag pose",
-        needed: (n * per_seg) as u64,
-    };
-    let mut w_dist = Vec::new();
-    w_dist.try_reserve_exact(n).map_err(refused)?;
-    w_dist.resize(n, 0.0f64);
-    let mut q_dist_tip = Vec::new();
-    q_dist_tip.try_reserve_exact(n).map_err(refused)?;
-    q_dist_tip.resize(n, [0.0f64; 3]);
-    let mut w_local = Vec::new();
-    w_local.try_reserve_exact(n).map_err(refused)?;
-    w_local.resize(n, 0.0f64);
+    let needed = (n * per_seg) as u64;
+    let SagScratch {
+        w_dist,
+        q_dist_tip,
+        w_local,
+        rots,
+        pose,
+    } = scratch;
+    refill(w_dist, n, 0.0f64, needed)?;
+    refill(q_dist_tip, n, [0.0f64; 3], needed)?;
+    refill(w_local, n, 0.0f64, needed)?;
 
     // Bottom-up 3D mass & first-moment gather on unsagged geometry.
     for i in (0..n).rev() {
@@ -143,21 +188,17 @@ fn sag_tree_inner(
         }
     }
 
-    let mut bases = Vec::new();
-    bases.try_reserve_exact(n).map_err(refused)?;
-    bases.resize(n, [0.0; 3]);
-    let mut tips = Vec::new();
-    tips.try_reserve_exact(n).map_err(refused)?;
-    tips.resize(n, [0.0; 3]);
-    let mut headings = Vec::new();
-    headings.try_reserve_exact(n).map_err(refused)?;
-    headings.resize(n, [0.0, 0.0, 1.0]);
-    let mut sides = Vec::new();
-    sides.try_reserve_exact(n).map_err(refused)?;
-    sides.resize(n, [1.0, 0.0, 0.0]);
-    let mut rots = Vec::new();
-    rots.try_reserve_exact(n).map_err(refused)?;
-    rots.resize(n, MAT3_ID);
+    let SaggedPose {
+        bases,
+        tips,
+        headings,
+        sides,
+    } = pose;
+    refill(bases, n, [0.0; 3], needed)?;
+    refill(tips, n, [0.0; 3], needed)?;
+    refill(headings, n, [0.0, 0.0, 1.0], needed)?;
+    refill(sides, n, [1.0, 0.0, 0.0], needed)?;
+    refill(rots, n, MAT3_ID, needed)?;
 
     let e_pa = traits.moe_pa();
     for i in 0..n {
@@ -339,13 +380,7 @@ fn sag_tree_inner(
         sides[i] = mat_vec(&r_here, sd_v);
         rots[i] = r_here;
     }
-
-    Ok(SaggedPose {
-        bases,
-        tips,
-        headings,
-        sides,
-    })
+    Ok(())
 }
 
 #[derive(Debug, Clone, Copy, Default)]

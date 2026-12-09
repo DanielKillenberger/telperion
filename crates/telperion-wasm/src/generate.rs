@@ -95,13 +95,39 @@ fn field_request(v: Option<&Value>) -> Result<Option<pipeline::FieldRequest>> {
         limb_order: whole("limbOrder")?,
     }))
 }
+/// The generation-time detail: absent is full detail; `{"minWoodRadius": r,
+/// "foliagePrefix": p}`, either member optional, realizes wood at least `r`
+/// metres thick and the `p` share of the leaves (`pipeline::Detail`).
+fn detail_request(v: Option<&Value>) -> Result<pipeline::Detail> {
+    let Some(v) = v else {
+        return Ok(pipeline::Detail::FULL);
+    };
+    let refused = Error::InvalidInput("detail request");
+    let o = v.as_object().ok_or(refused.clone())?;
+    if o.keys()
+        .any(|k| k != "minWoodRadius" && k != "foliagePrefix")
+    {
+        return Err(refused);
+    }
+    let number = |key: &str, full: f64| -> Result<f64> {
+        o.get(key)
+            .map_or(Some(full), Value::as_f64)
+            .ok_or(refused.clone())
+    };
+    let detail = pipeline::Detail {
+        min_wood_radius: number("minWoodRadius", 0.0)?,
+        foliage_prefix: number("foliagePrefix", 1.0)?,
+    };
+    detail.validate()?;
+    Ok(detail)
+}
 pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     let object = v
         .as_object()
         .ok_or(Error::InvalidInput("build request object"))?;
     if object
         .keys()
-        .any(|k| !["family", "outputs"].contains(&k.as_str()))
+        .any(|k| !["family", "outputs", "detail"].contains(&k.as_str()))
     {
         return Err(Error::InvalidInput("unknown request member"));
     }
@@ -121,6 +147,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         }
     }
     let field = field_request(flags.get("field"))?;
+    let detail = detail_request(v.get("detail"))?;
     let wants = |key: &str| flags.get(key).and_then(Value::as_bool).unwrap_or(false);
     let built = pipeline::build(
         &f,
@@ -130,6 +157,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             field,
             structure: wants("structure"),
             clock,
+            detail,
             ..Default::default()
         },
     )?;
@@ -224,6 +252,9 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             "extent":[reference.extent.x, reference.extent.y, reference.extent.z]
         },
         "foliageAnatomy":anatomy,
+        // The share of the full-detail crown the placement buffer holds, each
+        // leaf at its natural size; 1 at full detail.
+        "foliageSourcePrefix":out.instances.source_prefix,
         // The box the flowers' florets are quantised against; null where
         // the tree grew none.
         "organReference":organ_reference,

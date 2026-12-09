@@ -55,6 +55,9 @@ pub(crate) struct GrowInput<'f> {
     pub(crate) natural_internode: Option<f64>,
     /// The crown's rows a rosette's stem establishes by (fn-275 R2a).
     pub(crate) canopy: crate::pipeline::foliage::CanopyParams,
+    /// The thinnest world-metre wood the conversion realizes as fine twigs
+    /// (`Detail::min_wood_radius`); zero realizes every twig.
+    pub(crate) min_wood_radius: f64,
 }
 
 impl<'f> GrowInput<'f> {
@@ -69,6 +72,7 @@ impl<'f> GrowInput<'f> {
             bias_supernatural: family.skeleton.bias.supernatural,
             natural_internode: None,
             canopy: family.canopy,
+            min_wood_radius: 0.0,
         })
     }
 }
@@ -83,7 +87,21 @@ impl<'f> GrowInput<'f> {
 /// its top.
 pub(crate) fn grown_envelope(tree: &Tree) -> Envelope {
     let nodes = &tree.nodes;
-    let folds = Folds::of(nodes, |_| true);
+    let mut folds = Folds::of(nodes, |_| true);
+    if let Some(crown) = tree.carried.as_ref().filter(|c| c.omitted_wood) {
+        let sc = if crown.scale > 0.0 { crown.scale } else { 1.0 };
+        let span_points = crown.bearers.iter().flat_map(|b| {
+            b.spans.iter().flat_map(move |sp| {
+                [sp.a, sp.b]
+                    .into_iter()
+                    .map(move |p| Vec3::new(p[0] * sc, p[2] * sc, -p[1] * sc))
+            })
+        });
+        for p in span_points.clone() {
+            folds = folds.with(Folds::node(p, true));
+        }
+        return envelope(folds, nodes.iter().map(|n| n.position).chain(span_points));
+    }
     envelope(folds, nodes.iter().map(|n| n.position))
 }
 

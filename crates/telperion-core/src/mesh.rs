@@ -7,6 +7,7 @@ use crate::{
     surface::{Bounds, SurfaceMesh},
     Error, Result,
 };
+pub use pipeline::Detail;
 
 /// One element mesh drawn once per instance matrix.
 #[derive(Debug, Clone)]
@@ -104,7 +105,19 @@ pub fn build(family: &Family) -> Result<TreeMesh> {
 /// The tree a renderer draws: `build`'s curve, leaves, flowers and bounds,
 /// with no CPU wood surface, which the renderer never reads (fn-351).
 pub fn drawn(family: &Family) -> Result<TreeMesh> {
-    assembled(pipeline::build(family, pipeline::Request::drawn())?.outputs)
+    drawn_with_detail(family, pipeline::Detail::FULL)
+}
+
+/// `drawn` at a generation-time level of detail: the tree is grown in full,
+/// and only wood at least `detail.min_wood_radius` thick and the
+/// `detail.foliage_prefix` share of its leaves are realized. `Detail::FULL`
+/// is `drawn`, byte for byte.
+pub fn drawn_with_detail(family: &Family, detail: pipeline::Detail) -> Result<TreeMesh> {
+    let request = pipeline::Request {
+        detail,
+        ..pipeline::Request::drawn()
+    };
+    assembled(pipeline::build(family, request)?.outputs)
 }
 
 /// Incremental annual growth session with within-year phenology unfolding
@@ -202,11 +215,16 @@ impl GrowthSession {
         Ok(self.season_at(at)?.colouring)
     }
 
-    fn drawn_with_season(&self, season: pipeline::grow::SeasonPose) -> Result<TreeMesh> {
+    fn drawn_with_season(
+        &self,
+        season: pipeline::grow::SeasonPose,
+        detail: pipeline::Detail,
+    ) -> Result<TreeMesh> {
         let committed = self.inner.committed();
         let mut family_at = self.family.clone();
         family_at.age = f64::from(committed);
-        let grow_in = pipeline::GrowInput::of(&family_at)?;
+        let mut grow_in = pipeline::GrowInput::of(&family_at)?;
+        grow_in.min_wood_radius = detail.min_wood_radius;
         let leaf_load = season.leaf_keep * season.leaf_scale;
         let sagged = self.inner.try_sag_at(leaf_load)?;
         let mut tree = pipeline::grow::tree_from_parts(
@@ -218,19 +236,26 @@ impl GrowthSession {
             &grow_in,
             season,
         )?;
-        assembled(pipeline::from_tree(
-            &family_at,
-            &mut tree,
-            pipeline::Request::drawn(),
-            0.0,
-        )?)
+        let request = pipeline::Request {
+            detail,
+            ..pipeline::Request::drawn()
+        };
+        assembled(pipeline::from_tree(&family_at, &mut tree, request, 0.0)?)
     }
 
     /// Build the renderer's `TreeMesh` at continuous age `at` with full four-season
     /// phenology (autumn colouring, deciduous leaf fall, bare winter, spring budburst).
     pub fn drawn(&self, at: f64) -> Result<TreeMesh> {
+        self.drawn_with_detail(at, pipeline::Detail::FULL)
+    }
+
+    /// `drawn` at a generation-time level of detail, read off the grown
+    /// skeleton this session holds: refining a coarse tree to full detail
+    /// grows nothing again (R2), and the trunk and limbs are the same wood.
+    pub fn drawn_with_detail(&self, at: f64, detail: pipeline::Detail) -> Result<TreeMesh> {
+        detail.validate()?;
         let season = self.season_at(at)?;
-        self.drawn_with_season(season)
+        self.drawn_with_season(season, detail)
     }
 
     /// Build the renderer's `TreeMesh` at continuous age `at` for smooth multi-year
@@ -238,9 +263,19 @@ impl GrowthSession {
     pub fn drawn_growth(&self, at: f64) -> Result<TreeMesh> {
         let committed = self.validate_at(at)?;
         let season = pipeline::grow::SeasonPose::growth_unfold(at, committed);
-        self.drawn_with_season(season)
+        self.drawn_with_season(season, pipeline::Detail::FULL)
     }
 }
+
+#[cfg(test)]
+#[path = "mesh_detail_tests.rs"]
+mod detail_tests;
+
+// A retained session moves to the worker thread that refines it.
+const _: fn() = || {
+    fn send<T: Send>() {}
+    send::<GrowthSession>();
+};
 
 /// Plaits the wood surface and places the culled foliage on a grown
 /// skeleton, for the crate's own tests.

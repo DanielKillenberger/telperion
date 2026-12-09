@@ -27,6 +27,9 @@ use crate::{
 
 use super::{compile_programs, frame_of, growing::parsed, js_error};
 
+/// Streamed trees and their Hero meshes (R3, R5).
+mod streaming;
+
 /// Everything one forest canvas owns. Held behind a cell so disposal drops the
 /// device and surface cleanly with the page lifecycle.
 struct LiveForest {

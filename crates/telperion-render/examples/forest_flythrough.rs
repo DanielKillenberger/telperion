@@ -1,5 +1,8 @@
 //! fn-392: the 1,024-tree valley landscape, its eight 1920x1080 keyframes,
-//! and the 26-second real-time fly-through streamed to H.264.
+//! and the 26-second real-time fly-through streamed to H.264. Each tree is
+//! grown once and placed from a coarse mesh at a generation-time level of
+//! detail; its full Hero mesh is refined off the render thread from the same
+//! grown session as the camera nears it (generation-time LOD, R3, R6).
 //!
 //!   cargo run --profile ci -p telperion-render --example forest_flythrough -- --keyframes [dir]
 //!   cargo run --profile ci -p telperion-render --example forest_flythrough -- \
@@ -9,20 +12,41 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
-use telperion_core::{mesh, presets::Preset, Family};
+use telperion_core::{
+    mesh::{self, GrowthSession},
+    presets::Preset,
+    Detail, Family,
+};
 use telperion_render::{
     landscape::{
         landscape_camera_at, landscape_scene_row, landscape_specs, landscape_terrain,
         landscape_undergrowth, LandscapeTree, Stand, FLIGHT_SECONDS,
     },
-    write_png, ForestRenderer, ForestStats, Gpu, Session, TierPolicy, TreePlacement, STILL_FORMAT,
+    write_png, Camera, ForestRenderer, ForestStats, Gpu, Session, TierPolicy, TreePlacement,
+    STILL_FORMAT,
 };
+
+#[path = "forest_flythrough/refiner.rs"]
+mod refiner;
+use refiner::Refiner;
 
 const TREES: usize = 1024;
 const BATCH: usize = 32;
 const KEYFRAMES: [f64; 8] = [0.5, 4.0, 8.0, 11.5, 14.5, 17.5, 20.5, 24.5];
 const DEFAULT_DIR: &str =
     ".flow/evidence/fn-392-forest-landscape-demo-app-and-real-time/raw/keyframes";
+/// The coarse mesh every tree is placed from: twigs under 14 mm left
+/// unrealized and the leading 30 % of its leaves, the share `Mid` draws.
+const COARSE: Detail = Detail {
+    min_wood_radius: 0.014,
+    foliage_prefix: 0.30,
+};
+/// How far ahead along the flight the capture asks for Hero meshes, so a
+/// fast swoop finds its trees refined before it reaches them.
+const LOOK_AHEAD_S: f64 = 0.8;
+/// Frames drawn before a keyframe or the opening frame, enough for the
+/// one-a-frame Hero uploads and the crowns' glide to settle.
+const SETTLE_FRAMES: usize = 24;
 
 /// The family each stand grows in this valley.
 fn family_of(stand: Stand) -> Preset {
@@ -34,7 +58,21 @@ fn family_of(stand: Stand) -> Preset {
     }
 }
 
-type Grown = (LandscapeTree, Family, mesh::TreeMesh);
+type Grown = (LandscapeTree, Family, GrowthSession, mesh::TreeMesh);
+
+/// Grows each tree once and reads its coarse mesh off the grown session,
+/// which is kept for the Hero refinement.
+fn grow_one(tree: LandscapeTree) -> Result<Grown, String> {
+    let mut family = family_of(tree.stand).parameters();
+    family.skeleton.seed = tree.seed;
+    family.age = tree.age;
+    let mut session = GrowthSession::begin(family.clone()).map_err(|e| e.to_string())?;
+    session.grow_to(tree.age).map_err(|e| e.to_string())?;
+    let coarse = session
+        .drawn_with_detail(tree.age, COARSE)
+        .map_err(|e| e.to_string())?;
+    Ok((tree, family, session, coarse))
+}
 
 fn grow(batch: &[LandscapeTree]) -> Result<Vec<Grown>, String> {
     let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
@@ -45,13 +83,7 @@ fn grow(batch: &[LandscapeTree]) -> Result<Vec<Grown>, String> {
             .map(|part| {
                 scope.spawn(move || {
                     part.iter()
-                        .map(|&tree| {
-                            let mut family = family_of(tree.stand).parameters();
-                            family.skeleton.seed = tree.seed;
-                            family.age = tree.age;
-                            let built = mesh::drawn(&family).map_err(|e| e.to_string())?;
-                            Ok((tree, family, built))
-                        })
+                        .map(|&tree| grow_one(tree))
                         .collect::<Result<Vec<_>, String>>()
                 })
             })
@@ -68,16 +100,22 @@ fn grow(batch: &[LandscapeTree]) -> Result<Vec<Grown>, String> {
     })
 }
 
-fn build(gpu: Gpu) -> Result<ForestRenderer, String> {
+fn build(gpu: Gpu) -> Result<(ForestRenderer, Refiner), String> {
     let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
     forest.set_scene(landscape_scene_row());
-    // Eight showcase trees resident at once, and fuller crowns further out.
+    // Six showcase trees resident at once, fuller crowns further out, and
+    // hysteresis bands with a glide so no tier change lands in one frame.
     forest.set_tier_policy(TierPolicy {
-        max_heroes: 8,
+        max_heroes: 6,
         hero_px: 460.0,
         mid_px: 150.0,
-        mid_prefix: 0.22,
-        far_prefix: 0.07,
+        mid_prefix: 0.30,
+        far_prefix: 0.08,
+        horizon_prefix: 0.015,
+        hero_hold: 0.80,
+        mid_hold: 0.85,
+        hero_ramp: 0.25,
+        hero_ramp_rate: 0.06,
         ..Default::default()
     });
     let started = Instant::now();
@@ -92,21 +130,26 @@ fn build(gpu: Gpu) -> Result<ForestRenderer, String> {
         .map_err(|e| e.to_string())?;
     forest.set_cinema_grade(true);
     let mut leaves = 0usize;
+    let mut sessions = Vec::with_capacity(specs.len());
     for batch in specs.chunks(BATCH) {
-        for (tree, family, built) in grow(batch)? {
-            leaves += built.foliage.instances.len();
+        for (tree, family, session, coarse) in grow(batch)? {
+            leaves += coarse.foliage.instances.len();
             let placement = TreePlacement::new(tree.position, tree.yaw);
-            forest
-                .add_tree_with_recipe(&built, family, placement)
+            let id = forest
+                .add_tree_streaming(&coarse, &family, placement)
                 .map_err(|e| e.to_string())?;
+            debug_assert_eq!(id, sessions.len());
+            sessions.push((session, tree.age));
         }
     }
     println!(
-        "valley: {} unique trees ({leaves} leaves), {} terrain vertices, built in {:.1} s",
+        "valley: {} unique trees ({leaves} coarse leaves), {} terrain vertices, built in {:.1} s",
         forest.len(),
         terrain.positions.len(),
         started.elapsed().as_secs_f64()
     );
+    let workers = std::thread::available_parallelism().map_or(4, |n| n.get().clamp(2, 4));
+    let refiner = Refiner::spawn(sessions, workers);
     println!(
         "undergrowth: {} tufts, {} fronds, {} reeds, {} stones, {:.1} MB on the GPU; cinema grade on",
         undergrowth.tufts.len(),
@@ -115,7 +158,27 @@ fn build(gpu: Gpu) -> Result<ForestRenderer, String> {
         undergrowth.stones.len(),
         forest.gpu_bytes().undergrowth as f64 / 1e6
     );
-    Ok(forest)
+    Ok((forest, refiner))
+}
+
+/// Asks for the Hero meshes `camera` wants, waits for them, and draws
+/// `SETTLE_FRAMES` frames so their uploads and glides finish: the frame
+/// after this one opens with its Heroes crisp.
+fn settle(
+    forest: &mut ForestRenderer,
+    refiner: &mut Refiner,
+    cameras: &[Camera],
+    frame: &telperion_render::Frame,
+    size: (u32, u32),
+) -> Result<(), String> {
+    for camera in cameras {
+        refiner.ask(forest.wanted_heroes(camera, size));
+    }
+    refiner.settle(forest)?;
+    for _ in 0..SETTLE_FRAMES {
+        forest.draw(&cameras[0], size, frame.target());
+    }
+    Ok(())
 }
 
 fn tiers(s: &ForestStats) -> String {
@@ -125,7 +188,7 @@ fn tiers(s: &ForestStats) -> String {
     )
 }
 
-fn keyframes(forest: &mut ForestRenderer, dir: &Path) -> Result<(), String> {
+fn keyframes(forest: &mut ForestRenderer, refiner: &mut Refiner, dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let (w, h) = (1920, 1080);
     let frame = forest.frame("fn-392 keyframe", (w, h));
@@ -134,6 +197,9 @@ fn keyframes(forest: &mut ForestRenderer, dir: &Path) -> Result<(), String> {
     for (i, &t) in KEYFRAMES.iter().enumerate() {
         let camera = landscape_camera_at(t);
         forest.set_wind_time(t as f32);
+        // The keyframes jump along the flight, so each waits for its own
+        // Heroes and lets them settle before it is timed and written.
+        settle(forest, refiner, &[camera], &frame, (w, h))?;
         let mut stats = ForestStats::default();
         let mut ms = 0.0;
         for _ in 0..3 {
@@ -258,6 +324,7 @@ fn percentile(sorted: &[f64], share: f64) -> f64 {
 
 fn video(
     forest: &mut ForestRenderer,
+    refiner: &mut Refiner,
     args: &VideoArgs,
     layout: &VideoLayout,
 ) -> Result<(), String> {
@@ -299,11 +366,21 @@ fn video(
     let mut rows = vec![0u8; layout.frame_bytes];
     let count = layout.frames;
     let mut gpu_ms = Vec::with_capacity(count);
+    // The opening frame and the half second after it start refined; from
+    // then on the capture only asks and collects, and never waits.
+    forest.set_wind_time(0.0);
+    let opening = [landscape_camera_at(0.0), landscape_camera_at(0.5)];
+    settle(forest, refiner, &opening, &frame, (w, h))?;
+    let mut handed = 0usize;
     let started = Instant::now();
     for index in 0..count {
         let t = index as f64 / f64::from(args.fps);
         forest.set_wind_time(t as f32);
         let camera = landscape_camera_at(t);
+        let ahead = landscape_camera_at((t + LOOK_AHEAD_S).min(args.duration));
+        refiner.ask(forest.wanted_heroes(&camera, (w, h)));
+        refiner.ask(forest.wanted_heroes(&ahead, (w, h)));
+        handed += refiner.collect(forest)?;
         forest.draw_timed(&camera, (w, h), frame.target(), session.timed());
         session.resolve(forest.gpu());
         gpu_ms.push(
@@ -361,7 +438,7 @@ fn video(
         }
         if index % args.fps as usize == 0 {
             println!(
-                "frame {index}/{count} at {t:.1} s: {:.2} ms GPU",
+                "frame {index}/{count} at {t:.1} s: {:.2} ms GPU, {handed} Hero meshes streamed",
                 gpu_ms[index]
             );
         }
@@ -419,13 +496,13 @@ fn main() -> Result<(), String> {
         let layout = validate_video_args(&video_args)?;
         let gpu = pollster::block_on(Gpu::request(None)).map_err(|e| e.to_string())?;
         validate_video_gpu_limits(video_args.size, &layout, &gpu.device.limits())?;
-        let mut forest = build(gpu)?;
-        video(&mut forest, &video_args, &layout)
+        let (mut forest, mut refiner) = build(gpu)?;
+        video(&mut forest, &mut refiner, &video_args, &layout)
     } else if args.iter().any(|a| a == "--keyframes") {
         let dir = value_after("--keyframes").unwrap_or_else(|| DEFAULT_DIR.to_string());
         let gpu = pollster::block_on(Gpu::request(None)).map_err(|e| e.to_string())?;
-        let mut forest = build(gpu)?;
-        keyframes(&mut forest, Path::new(&dir))
+        let (mut forest, mut refiner) = build(gpu)?;
+        keyframes(&mut forest, &mut refiner, Path::new(&dir))
     } else {
         Err("one of --keyframes [dir] or --video <out.mp4>".into())
     }

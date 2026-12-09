@@ -14,10 +14,13 @@ mod reflection;
 mod renderer;
 mod shadow_pack;
 mod sky;
+mod streaming;
 mod terrain;
 mod tier;
 mod tree;
 mod undergrowth;
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+pub(crate) mod wire;
 
 pub use placement::TreePlacement;
 pub use renderer::{ForestMemory, ForestRenderer, ForestStats};

@@ -34,6 +34,7 @@ pub struct CommittedNewSeg {
     pub is_epicormic: bool,
 }
 
+#[derive(Default)]
 pub struct Proposal {
     pub extras: Vec<TrialSeg>,
     pub meta_segs: Vec<CommittedNewSeg>,
@@ -44,14 +45,92 @@ pub struct Proposal {
     pub epi_parents: Vec<usize>,
 }
 
-fn steer_heading(
-    s: &Segment,
-    l_new: f64,
-    grad_light: V3,
+impl Proposal {
+    fn clear(&mut self) {
+        self.extras.clear();
+        self.meta_segs.clear();
+        self.bearer_add.clear();
+        self.cont_parents.clear();
+        self.epi_parents.clear();
+        self.c_fol_fine_new = 0.0;
+        self.d_b_fol_fine_new = 0.0;
+    }
+}
+
+/// What one candidate's proposal reads that no probe's scale changes, worked
+/// out once a year before the solver's first probe.
+#[derive(Debug, Clone, Copy)]
+pub enum CandPlan {
+    Bearer,
+    /// The epicormic shoot's seat, frame and key.
+    Epicormic {
+        mid: V3,
+        heading: V3,
+        side: V3,
+        key: u64,
+    },
+    /// The apex's frame and the turn each metre of new shoot steers it by.
+    Apex {
+        heading: V3,
+        side: V3,
+        steer: V3,
+    },
+}
+
+/// Fills `plan` with one entry per candidate, in the candidates' order.
+pub fn plan_proposals(
+    plan: &mut Vec<CandPlan>,
+    segs: &[Segment],
+    cands: &[SinkCandidate],
     year: u32,
     traits: &Traits,
     mc: &ModelConstants,
-) -> (V3, V3) {
+) {
+    plan.clear();
+    plan.extend(cands.iter().map(|cand| {
+        let s = &segs[cand.seg_idx];
+        match cand.kind {
+            SinkKind::Bearer => CandPlan::Bearer,
+            SinkKind::Epicormic => {
+                let h_par = s.heading_v3();
+                let sd_par = s.side_v3();
+                let phi_epi = unit_f64(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 1))
+                    * 2.0
+                    * std::f64::consts::PI;
+                let (h_out, _) = tilt_from_frame(h_par, sd_par, phi_epi, traits.insertion_at(s.pa));
+                let h_epi = unit_or(
+                    add(
+                        scale(h_out, 1.0 - mc.epicormic_up_blend),
+                        scale([0.0, 0.0, 1.0], mc.epicormic_up_blend),
+                    ),
+                    [0.0, 0.0, 1.0],
+                );
+                CandPlan::Epicormic {
+                    mid: s.midpoint_v3(),
+                    heading: h_epi,
+                    side: parallel_transport(sd_par, h_par, h_epi),
+                    key: key_mix(s.key, u64::from(year), TAG_EPI_KEY, 0),
+                }
+            }
+            SinkKind::Apex => CandPlan::Apex {
+                heading: s.heading_v3(),
+                side: s.side_v3(),
+                steer: steer_dir(s, cand.grad_light, year, traits, mc),
+            },
+        }
+    }));
+}
+
+/// The apex's new heading and side after `l_new` metres of steering.
+#[inline]
+fn steered(h: V3, sd: V3, steer: V3, l_new: f64) -> (V3, V3) {
+    let h_new = unit_or(add(h, scale(steer, l_new)), h);
+    (h_new, parallel_transport(sd, h, h_new))
+}
+
+/// The turn one metre of new shoot steers an apex by: tropism, light seeking
+/// and wander, which the shoot's length only scales.
+fn steer_dir(s: &Segment, grad_light: V3, year: u32, traits: &Traits, mc: &ModelConstants) -> V3 {
     let h = s.heading_v3();
     let sd = s.side_v3();
     let lam_c = traits.lam_clamped(mc);
@@ -114,16 +193,10 @@ fn steer_heading(
     // instead of following a rigid predetermined rail; vertical trunk leaders
     // keep their authored phototropism.
     let seek = traits.phototropism + if s.order > 0 { 0.24 } else { 0.0 };
-    let delta = scale(
-        add(
-            add(scale(trop_perp, tau), scale(g_perp, seek)),
-            scale(eta, traits.wander_at(s.pa)),
-        ),
-        l_new,
-    );
-    let h_new = unit_or(add(h, delta), h);
-    let s_new = parallel_transport(sd, h, h_new);
-    (h_new, s_new)
+    add(
+        add(scale(trop_perp, tau), scale(g_perp, seek)),
+        scale(eta, traits.wander_at(s.pa)),
+    )
 }
 
 fn tilt_from_frame(h: V3, sd: V3, phi: f64, angle: f64) -> (V3, V3) {
@@ -135,8 +208,15 @@ fn tilt_from_frame(h: V3, sd: V3, phi: f64, angle: f64) -> (V3, V3) {
     (h_out, s_out)
 }
 
-/// Pass 4a: pure monotone proposal generator `BuildProposal(s)` for any scalar `s >= 0`.
+/// Pass 4a: pure monotone proposal generator `BuildProposal(s)` for any scalar `s >= 0`,
+/// written into `prop`, whose buffers are reused. `plan` is `plan_proposals` of the
+/// same candidates. A probe reads only the trial wood, the bearers' new shoots and the
+/// foliage cost; the new segments' commit records and the parents a commit retires or
+/// wakes are written only where `record` asks, so the commit's proposal is the same.
+#[allow(clippy::too_many_arguments)]
 pub fn build_proposal(
+    prop: &mut Proposal,
+    plan: &[CandPlan],
     s_scale: f64,
     segs: &[Segment],
     cands: &[SinkCandidate],
@@ -144,35 +224,31 @@ pub fn build_proposal(
     year: u32,
     traits: &Traits,
     mc: &ModelConstants,
-) -> Proposal {
-    let mut extras = Vec::new();
-    let mut meta_segs = Vec::new();
-    let mut bearer_add = Vec::new();
-    let mut cont_parents = Vec::new();
-    let mut epi_parents = Vec::new();
-    let mut total_new_shoots = 0u64;
-
+    record: bool,
+) {
+    prop.clear();
     if s_scale <= 0.0 {
-        return Proposal {
-            extras,
-            meta_segs,
-            bearer_add,
-            c_fol_fine_new: 0.0,
-            d_b_fol_fine_new: 0.0,
-            cont_parents,
-            epi_parents,
-        };
+        return;
     }
+    let Proposal {
+        extras,
+        meta_segs,
+        bearer_add,
+        cont_parents,
+        epi_parents,
+        ..
+    } = prop;
+    let mut total_new_shoots = 0u64;
 
     let n_base = segs.len();
     let a_f = traits.fine_shoot_leaf_m2;
     let v_f = traits.fine_shoot_wood_vol(r_ls);
     let pa_step_eff = traits.pa_step_eff(mc);
 
-    for cand in cands {
+    for (cand, step) in cands.iter().zip(plan) {
         let s = &segs[cand.seg_idx];
-        match cand.kind {
-            SinkKind::Bearer => {
+        match *step {
+            CandPlan::Bearer => {
                 let x = (s_scale * cand.ref_share * f64::from(cand.room))
                     .min(f64::from(cand.room))
                     .max(0.0);
@@ -183,28 +259,17 @@ pub fn build_proposal(
                     total_new_shoots += u64::from(n_add);
                 }
             }
-            SinkKind::Epicormic => {
+            CandPlan::Epicormic {
+                mid,
+                heading: h_epi,
+                side: s_epi,
+                key,
+            } => {
                 let l_epi = (s_scale * cand.ref_share * cand.l_cap).min(cand.l_cap);
                 if l_epi < mc.min_flush_m {
                     continue;
                 }
-                let mid = s.midpoint_v3();
-                let h_par = s.heading_v3();
-                let sd_par = s.side_v3();
-                let phi_epi = unit_f64(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 1))
-                    * 2.0
-                    * std::f64::consts::PI;
-                let (h_out, _) = tilt_from_frame(h_par, sd_par, phi_epi, traits.insertion_at(s.pa));
-                let h_epi = unit_or(
-                    add(
-                        scale(h_out, 1.0 - mc.epicormic_up_blend),
-                        scale([0.0, 0.0, 1.0], mc.epicormic_up_blend),
-                    ),
-                    [0.0, 0.0, 1.0],
-                );
-                let s_epi = parallel_transport(sd_par, h_par, h_epi);
                 let tip = add(mid, scale(h_epi, l_epi));
-                let key = key_mix(s.key, u64::from(year), TAG_EPI_KEY, 0);
                 let init_shoots = traits.birth_n_init(key, l_epi, mc);
                 let path_len = (s.path_len - 0.5 * s.length).max(0.0) + l_epi;
                 extras.push(TrialSeg {
@@ -216,37 +281,45 @@ pub fn build_proposal(
                     fine_vol: f64::from(init_shoots) * v_f,
                     is_stem: false,
                 });
-                meta_segs.push(CommittedNewSeg {
-                    parent: cand.seg_idx,
-                    key,
-                    base: mid,
-                    tip,
-                    heading: h_epi,
-                    side: s_epi,
-                    length: l_epi,
-                    path_len,
-                    pa: cand.pa_new,
-                    order: 1,
-                    flags: FLAG_ALIVE
-                        | if cand.pa_new < 1.0 {
-                            FLAG_TERMINAL_ALIVE
-                        } else {
-                            0
-                        },
-                    init_shoots,
-                    is_epicormic: true,
-                });
-                epi_parents.push(cand.seg_idx);
+                if record {
+                    meta_segs.push(CommittedNewSeg {
+                        parent: cand.seg_idx,
+                        key,
+                        base: mid,
+                        tip,
+                        heading: h_epi,
+                        side: s_epi,
+                        length: l_epi,
+                        path_len,
+                        pa: cand.pa_new,
+                        order: 1,
+                        flags: FLAG_ALIVE
+                            | if cand.pa_new < 1.0 {
+                                FLAG_TERMINAL_ALIVE
+                            } else {
+                                0
+                            },
+                        init_shoots,
+                        is_epicormic: true,
+                    });
+                    epi_parents.push(cand.seg_idx);
+                }
                 total_new_shoots += u64::from(init_shoots);
             }
-            SinkKind::Apex => {
+            CandPlan::Apex {
+                heading,
+                side,
+                steer,
+            } => {
                 let l_new = (s_scale * cand.ref_share * cand.l_cap).min(cand.l_cap);
                 if l_new < mc.min_flush_m {
                     continue;
                 }
                 let base = s.tip_v3();
-                let (h_prime, s_prime) = steer_heading(s, l_new, cand.grad_light, year, traits, mc);
-                cont_parents.push(cand.seg_idx);
+                let (h_prime, s_prime) = steered(heading, side, steer, l_new);
+                if record {
+                    cont_parents.push(cand.seg_idx);
+                }
 
                 if cand.do_relay {
                     let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_RELAY_DOM, 1))
@@ -283,21 +356,24 @@ pub fn build_proposal(
                             fine_vol: f64::from(init_shoots) * v_f,
                             is_stem: ord_f == 0,
                         });
-                        meta_segs.push(CommittedNewSeg {
-                            parent: cand.seg_idx,
-                            key,
-                            base,
-                            tip,
-                            heading: hf,
-                            side: sf,
-                            length: l_new,
-                            path_len: s.path_len + l_new,
-                            pa: pa_f,
-                            order: ord_f,
-                            flags: FLAG_ALIVE | if pa_f < 1.0 { FLAG_TERMINAL_ALIVE } else { 0 },
-                            init_shoots,
-                            is_epicormic: false,
-                        });
+                        if record {
+                            meta_segs.push(CommittedNewSeg {
+                                parent: cand.seg_idx,
+                                key,
+                                base,
+                                tip,
+                                heading: hf,
+                                side: sf,
+                                length: l_new,
+                                path_len: s.path_len + l_new,
+                                pa: pa_f,
+                                order: ord_f,
+                                flags: FLAG_ALIVE
+                                    | if pa_f < 1.0 { FLAG_TERMINAL_ALIVE } else { 0 },
+                                init_shoots,
+                                is_epicormic: false,
+                            });
+                        }
                         total_new_shoots += u64::from(init_shoots);
                     }
                 } else {
@@ -315,26 +391,28 @@ pub fn build_proposal(
                         fine_vol: f64::from(cont_shoots) * v_f,
                         is_stem: s.order == 0,
                     });
-                    meta_segs.push(CommittedNewSeg {
-                        parent: cand.seg_idx,
-                        key: cont_key,
-                        base,
-                        tip: cont_tip,
-                        heading: h_prime,
-                        side: s_prime,
-                        length: l_new,
-                        path_len: s.path_len + l_new,
-                        pa: pa_cont,
-                        order: s.order,
-                        flags: FLAG_ALIVE
-                            | if pa_cont < 1.0 {
-                                FLAG_TERMINAL_ALIVE
-                            } else {
-                                0
-                            },
-                        init_shoots: cont_shoots,
-                        is_epicormic: false,
-                    });
+                    if record {
+                        meta_segs.push(CommittedNewSeg {
+                            parent: cand.seg_idx,
+                            key: cont_key,
+                            base,
+                            tip: cont_tip,
+                            heading: h_prime,
+                            side: s_prime,
+                            length: l_new,
+                            path_len: s.path_len + l_new,
+                            pa: pa_cont,
+                            order: s.order,
+                            flags: FLAG_ALIVE
+                                | if pa_cont < 1.0 {
+                                    FLAG_TERMINAL_ALIVE
+                                } else {
+                                    0
+                                },
+                            init_shoots: cont_shoots,
+                            is_epicormic: false,
+                        });
+                    }
                     total_new_shoots += u64::from(cont_shoots);
 
                     let pa_lat = s.pa + pa_step_eff;
@@ -459,21 +537,23 @@ pub fn build_proposal(
                                 fine_vol: f64::from(lat_shoots) * v_f,
                                 is_stem: false,
                             });
-                            meta_segs.push(CommittedNewSeg {
-                                parent: cont_idx,
-                                key: lat_key,
-                                base: attach_pos,
-                                tip: lat_tip,
-                                heading: h_lat,
-                                side: s_lat,
-                                length: l_lat_j,
-                                path_len: s.path_len + t_attach * l_new + l_lat_j,
-                                pa: pa_lat,
-                                order: s.order.saturating_add(1),
-                                flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
-                                init_shoots: lat_shoots,
-                                is_epicormic: false,
-                            });
+                            if record {
+                                meta_segs.push(CommittedNewSeg {
+                                    parent: cont_idx,
+                                    key: lat_key,
+                                    base: attach_pos,
+                                    tip: lat_tip,
+                                    heading: h_lat,
+                                    side: s_lat,
+                                    length: l_lat_j,
+                                    path_len: s.path_len + t_attach * l_new + l_lat_j,
+                                    pa: pa_lat,
+                                    order: s.order.saturating_add(1),
+                                    flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
+                                    init_shoots: lat_shoots,
+                                    is_epicormic: false,
+                                });
+                            }
                             total_new_shoots += u64::from(lat_shoots);
                         }
                     }
@@ -483,14 +563,6 @@ pub fn build_proposal(
     }
 
     let c_fol_fine_new = (total_new_shoots as f64) * traits.fine_shoot_build_cost(r_ls);
-    let d_b_fol_fine_new = c_fol_fine_new / (1.0 + traits.growth_resp);
-    Proposal {
-        extras,
-        meta_segs,
-        bearer_add,
-        c_fol_fine_new,
-        d_b_fol_fine_new,
-        cont_parents,
-        epi_parents,
-    }
+    prop.c_fol_fine_new = c_fol_fine_new;
+    prop.d_b_fol_fine_new = c_fol_fine_new / (1.0 + traits.growth_resp);
 }
