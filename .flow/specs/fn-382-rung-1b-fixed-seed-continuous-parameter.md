@@ -1,3 +1,8 @@
+---
+id: fn-382-rung-1b-fixed-seed-continuous-parameter
+title: "Rung 1B: fixed-seed continuous parameter walks and date palm on the closed-loop bench"
+---
+
 # Rung 1B: fixed-seed continuous parameter walks and date palm on the closed-loop bench
 
 ## Conversation Evidence

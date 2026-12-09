@@ -1,61 +1,7 @@
 {
-  "$schema": "https://flow-next.dev/schema/flow-config.schema.json",
-  "chart": {
-    "claimStaleAfter": 24,
-    "maxDecisions": 12
-  },
-  "features": {
-    "staleAfterCommits": 50
-  },
-  "judge": {
-    "enabled": true
-  },
-  "land": {
-    "mergeVerdictCommand": "",
-    "patienceMinutes": 30
-  },
-  "memory": {
-    "enabled": true
-  },
-  "pilot": {
-    "autonomy": "ready",
-    "gateClasses": []
-  },
-  "pipeline": {
-    "qa": "auto"
-  },
-  "planSync": {
-    "crossSpec": false,
-    "enabled": false
-  },
-  "review": {
-    "backend": "codex",
-    "fanoutExecution": "concurrent",
-    "maxIterations": 2
-  },
-  "scouts": {
-    "github": true
-  },
   "tracker": {
-    "charts": "off",
-    "conflictTiebreak": "always-ask",
-    "enabled": false,
-    "perEvent": {
-      "capture": "off",
-      "completionReview": "off",
-      "interview": "off",
-      "land": {
-        "merged": "off"
-      },
-      "makePr": "off",
-      "plan": "off",
-      "qa": "off",
-      "resolvePr": "off",
-      "work": {
-        "done": "off",
-        "firstClaim": "off"
-      }
-    },
+    "type": null,
+    "readyState": null,
     "perTracker": {
       "apiVersion": null,
       "authScheme": null,
@@ -69,11 +15,6 @@
       "sslVerify": true,
       "statusMap": {},
       "teamId": null
-    },
-    "provenance": null,
-    "readyState": null,
-    "staleAfterHours": 24,
-    "type": null,
-    "version": 1
+    }
   }
 }

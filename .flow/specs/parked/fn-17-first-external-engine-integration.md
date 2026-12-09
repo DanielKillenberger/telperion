@@ -1,3 +1,9 @@
+---
+id: fn-17-first-external-engine-integration
+title: First external engine integration
+after: fn-22-hero-tree-through-a-rust-wgpu-renderer
+---
+
 # First external engine integration
 
 ## Conversation Evidence

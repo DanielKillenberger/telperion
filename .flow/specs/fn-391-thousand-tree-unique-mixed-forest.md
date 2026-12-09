@@ -1,3 +1,8 @@
+---
+id: fn-391-thousand-tree-unique-mixed-forest
+title: Thousand-tree unique mixed forest renderer (Rung C)
+---
+
 # fn-391 — Thousand-tree unique mixed forest renderer (Rung C: 1,024 seeded trees in ≤ 4 ms GPU)
 
 ## Goal & Context

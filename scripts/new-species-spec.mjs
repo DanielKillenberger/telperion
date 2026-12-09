@@ -6,10 +6,10 @@
 //     [--base-for "Yggdrasil (fn-10)"] [--context "mature open-grown"] [--dry-run]
 //
 // Every placeholder must be filled; a leftover {{...}} fails the run naming it.
-import { execFileSync } from 'node:child_process';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
 const option = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
@@ -47,12 +47,19 @@ const body = template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
 const leftover = body.match(/\{\{[^}]*\}\}/);
 if (leftover) { console.error(`unfilled placeholder: ${leftover[0]}`); process.exit(2); }
 
-const plan = join(tmpdir(), `species-spec-${id}-${process.pid}.md`);
-await writeFile(plan, body);
 const title = `${common} as a real species`;
-if (flag('--dry-run')) { console.log(`title: ${title}\nplan: ${plan}`); process.exit(0); }
+const specId = `${id}-as-a-real-species`;
+const frontmatter = `---\nid: ${specId}\ntitle: ${title}\n---\n\n`;
+const fullSpec = `${frontmatter}${body}`;
+if (flag('--dry-run')) {
+  const plan = join(tmpdir(), `species-spec-${id}-${process.pid}.md`);
+  await writeFile(plan, fullSpec);
+  console.log(`id: ${specId}\ntitle: ${title}\nplan: ${plan}`);
+  process.exit(0);
+}
 
-const flowctl = process.env.FLOWCTL ?? 'flowctl';
-const out = execFileSync(flowctl, ['spec', 'create', '--title', title, '--plan-file', plan, '--json'], { encoding: 'utf8' });
-const created = JSON.parse(out);
-console.log(`${created.id}\t${plan}`);
+const openDir = fileURLToPath(new URL('../.flow/specs/open', import.meta.url));
+await mkdir(openDir, { recursive: true });
+const specPath = join(openDir, `${specId}.md`);
+await writeFile(specPath, fullSpec, { flag: 'wx' });
+console.log(`${specId}\t${specPath}`);

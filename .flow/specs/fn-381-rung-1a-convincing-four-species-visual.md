@@ -1,3 +1,8 @@
+---
+id: fn-381-rung-1a-convincing-four-species-visual
+title: "Rung 1A: convincing four-species visual fidelity on the closed-loop bench"
+---
+
 # Rung 1A: convincing four-species visual fidelity on the closed-loop bench
 
 ## Conversation Evidence

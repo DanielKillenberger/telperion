@@ -1,3 +1,8 @@
+---
+id: fn-387-020-live-harness-polish-and-living
+title: 0.2.0 live-harness polish and living growth dynamics
+---
+
 # 0.2.0 live-harness polish, botanical spruce validation, and living growth dynamics
 
 ## Purpose

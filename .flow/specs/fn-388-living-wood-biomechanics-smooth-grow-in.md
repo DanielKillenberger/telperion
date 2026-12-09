@@ -1,3 +1,8 @@
+---
+id: fn-388-living-wood-biomechanics-smooth-grow-in
+title: Living wood biomechanics, smooth grow-in, and consumer wind contract
+---
+
 # Living wood biomechanics, smooth grow-in, and portable consumer wind contract
 
 ## Purpose

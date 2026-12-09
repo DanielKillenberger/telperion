@@ -1,3 +1,8 @@
+---
+id: fn-390-unique-mixed-forest-renderer-rung-b-8
+title: "Unique mixed forest renderer (Rung B: 8-tree proof)"
+---
+
 # Unique mixed forest renderer (Rung B: 8-tree proof)
 
 ## Goal

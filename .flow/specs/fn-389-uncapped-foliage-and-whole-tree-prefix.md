@@ -1,3 +1,8 @@
+---
+id: fn-389-uncapped-foliage-and-whole-tree-prefix
+title: Uncapped foliage and whole-tree prefix LOD
+---
+
 # Uncapped foliage and whole-tree prefix LOD
 
 ## Goal

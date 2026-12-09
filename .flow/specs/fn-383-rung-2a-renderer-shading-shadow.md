@@ -1,3 +1,8 @@
+---
+id: fn-383-rung-2a-renderer-shading-shadow
+title: "Rung 2A: renderer shading, shadow filtering, and species-true bark/leaf materials"
+---
+
 # Rung 2A: renderer shading, shadow filtering, and species-true bark/leaf materials (`0.2.0` visual fidelity)
 
 ## Conversation Evidence
