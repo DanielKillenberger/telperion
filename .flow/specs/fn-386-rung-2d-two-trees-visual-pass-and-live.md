@@ -1,3 +1,8 @@
+---
+id: fn-386-rung-2d-two-trees-visual-pass-and-live
+title: "Rung 2D: Two Trees visual pass and live WebGPU verification"
+---
+
 # Rung 2D: Two Trees Supernatural Visual Pass + Live WebGPU Verification (0.2.0 RC)
 
 ## Goal

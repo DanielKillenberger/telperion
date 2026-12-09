@@ -1,6 +1,8 @@
 # Telperion
 
-A runtime tree generator built toward one continuous botanical tree space, every species a point in it (STRATEGY.md, "The tree space"); today's generator uses space colonization for the crown and botanical rules below the crossover, with one bias field for everything supernatural. Strategy lives in `STRATEGY.md`; specs and tasks in `.flow/` via `flowctl`.
+A runtime tree generator built toward one continuous botanical tree space, every species a point in it (STRATEGY.md, "The tree space"); today's generator uses space colonization for the crown and botanical rules below the crossover, with one bias field for everything supernatural. Strategy lives in `STRATEGY.md`; specs live in `.flow/specs/`.
+
+Use the Flow skill for development work in this repository.
 
 ## Dispatch and escalation (owner)
 
@@ -14,7 +16,7 @@ fn-13 task 5 consumed a full weekly quota on 22 full-forest GPU captures and ima
 
 - **Small before large.** Never start a 1,024-tree capture until the specific defect reproduces and is fixed on the 8-tree forest with a red/green test. At most one full-forest capture per commit.
 - **Read summaries, not receipts.** Agents read `OUTCOME.json`, `INSPECTION.md` and `metrics.json`. Never open `receipt.json`, videos or frame sequences. View every image a verdict rests on (owner, 2026-10-03, which removed the earlier cap of four per capture after fn-190 judged eight rounds without looking at their stills). Raw receipts, videos and frame directories are gitignored and stay on disk.
-- **Review.** `review.backend` is `codex` (owner, 2026-09-26). Every review dispatch, plan, task or completion, runs inside the queue: `telperion-heavy 8 --threads 2 -- <the flowctl review command>`. A reviewer's sandbox is read-only, but it can still start the test suites itself. Inside the queue, whatever it starts shares one 8 GB scope with no swap and 2 threads. On 2026-10-22, fn-308's three-reviewer fan-out ran `walks` three times at once outside the queue, and the owner's desktop reached load 156 with 15 GB swapped (host). A review covers the child's own diff, and a task with no code change, or only `.flow/` and evidence, skips review with the reason recorded (fn-322). The QA pipeline stage is on `auto` (owner, 2026-09-19): `flow --auto` puts the spec's acceptance to Jev's `qa-gate` preset and drives the harness only when the answer is UI-observable and code resolves a startable target, so a generator, CLI or preset spec still skips it. A QA pass drives `npm run dev`, never a full-forest capture; the capture budget above is unchanged.
+- **Review.** Review uses `codex` (owner, 2026-09-26). Every review dispatch runs inside the queue: `telperion-heavy 8 --threads 2 -- <the review command>`. A reviewer's sandbox is read-only, but it can still start the test suites itself. Inside the queue, whatever it starts shares one 8 GB scope with no swap and 2 threads. On 2026-10-22, fn-308's three-reviewer fan-out ran `walks` three times at once outside the queue, and the owner's desktop reached load 156 with 15 GB swapped (host). A review covers the child's own diff, and a change with no code change, or only `.flow/` and evidence, skips review with the reason recorded (fn-322). The QA pipeline stage is on `auto` (owner, 2026-09-19): `flow --auto` puts the spec's acceptance to Jev's `qa-gate` preset and drives the harness only when the answer is UI-observable and code resolves a startable target, so a generator, CLI or preset spec still skips it. A QA pass drives `npm run dev`, never a full-forest capture; the capture budget above is unchanged.
 
 ## Generator evolution (owner, 2026-09-20)
 
@@ -64,7 +66,7 @@ Three things hold them: the one pipeline, whose stages are private to it so a se
 
 ## Pull requests (owner, 2026-09-20)
 
-The format and the procedure are `docs/pr-format.md`. Every run of `/flow-next:make-pr`, by hand or under `flow --auto`, follows that file in place of the skill's body phases and does not read the skill's `workflow.md` or its companion files. The body is Change, Proof, Look here, Decisions and Open, 1,500 characters for a small diff and at most 4,000 for a large one, ending in the make-pr marker. The reason: bodies had reached 57 KB, and fn-72 recorded about 30k tokens of skill reading before a three-criterion fix could open its PR.
+The format and the procedure are `docs/pr-format.md`. Every PR opened via the Flow skill follows that file. The body is Change, Proof, Look here, Decisions and Open, 1,500 characters for a small diff and at most 4,000 for a large one. The reason: bodies had reached 57 KB, and fn-72 recorded about 30k tokens of overhead before a three-criterion fix could open its PR.
 
 ## TypeSafe (owner, 2026-09-16)
 
@@ -76,29 +78,12 @@ Jev selects; it never supplies a number. Code extracts every candidate and owns 
 
 Two uses fit (owner, 2026-09-16). Screening source literature: Jev judges which candidates are a measured value at a stated age and under what growing condition, and code copies the number; every such value is checked against its source text before it reaches a preset. Tuning presets: Jev maps each of the owner's written verdict notes to the preset rows that answer it and the direction to move them, and may rank candidate values code proposed from their measured comparison; the value that ships is one code proposed and a render measured. First use: OWIC's "1 to 2 ft per year for trees 10 to 30 years old", cited as O1 behind the oak's 2.4 m ten-year height, is a site-classification criterion, not a measurement.
 
-<!-- BEGIN FLOW-NEXT -->
-<!-- flow-next:snippet:v3 -->
-
-## Flow-Next
-
-This project uses Flow-Next for ALL task tracking. `flowctl` is the flow-next plugin install's `scripts/flowctl` — every flow-next skill resolves it itself; outside a skill, run it by path (last line). Do NOT create markdown TODOs or use TodoWrite. Cold session: `flowctl brief` first — one bounded call (specs, ready tasks, memory); go deeper with `show`/`cat`/`anchor <task-id>`.
-
-- Lifecycle: `flowctl brief` / `show fn-N.M` / `start fn-N.M` / `done fn-N.M --summary-file s.md --evidence-json e.json` (e.json: `{"commits": ["<sha>"], "tests": ["<cmd>"], "prs": []}`)
-- BEFORE any other flowctl operation, or when unsure of a flag: run `flowctl usage` (CLI cheatsheet) or `flowctl --help`.
-- BEFORE bridging work to another model/CLI (`codex exec`, `cursor-agent`, `claude -p`, `grok`) or picking an implementation/review model: run `flowctl usage --orchestration` and follow "Orchestration & model steering" exactly.
-- Creating a spec: write it directly with `flowctl spec create --title "Short title" --plan-file plan.md --json`. Scaffold cascade (first match wins): `SPEC.md` -> `spec.md` -> bundled template.
-- Building, implementing or delivering a spec, whether a person or another agent asks: invoke `flow-next:flow-next-flow <spec-id>`; it picks the route. `flow-next:flow-next-plan` (task breakdown) runs only when a person asks for a plan or a task breakdown, or when flow routes there.
-- Substantial replies (reports, reviews, multi-section answers): invoke `flow-next:flow-next-prose` BEFORE drafting — the artifact prose contract applies to chat replies too. Short conversational turns skip it.
-- Running `flowctl` by hand: it is not on PATH. Resolve it the way the skills do - the plugin install's `scripts/flowctl` (Claude/Droid: plugin-root env var; Codex: `${CODEX_HOME:-$HOME/.codex}/scripts/flowctl`; Cursor/Grok: two levels above any flow-next SKILL.md) - or update/reinstall the flow-next plugin. A repo with no `.flow/` yet: run `flow-next:flow-next-setup`.
-<!-- END FLOW-NEXT -->
-
 A dispatched agent that reaches a review's round cap returns to the session that dispatched it; only the host session conducting the run resets a review counter (host, 2026-10-21; fn-301 recorded a worker resetting one).
 
 ## Evidence retention
 
-Follow `docs/evidence-retention.md` when collecting or staging evidence. Keep final summaries and reusable verification sources; put raw run output in ignored `.flow/evidence/<spec>/raw/`. Inspect evidence count and size before a PR. Never remove executable test fixtures as if they were generated output. A closed spec keeps its spec, its summary and its verdict sheets, and loses its task files and other working evidence unless something live still reads them ("Closed specs" in that doc; owner, 2026-10-24).
+Follow `docs/evidence-retention.md` when collecting or staging evidence. Keep final summaries and reusable verification sources; put raw run output in ignored `.flow/evidence/<spec>/raw/`. Inspect evidence count and size before a PR. Never remove executable test fixtures as if they were generated output. A closed spec keeps its spec, its summary and its verdict sheets, and loses its other working evidence unless something live still reads them ("Closed specs" in that doc; owner, 2026-10-24).
 
-<!-- flow-next:model-routing:start -->
 ## Model routing
 
 The host conducts and Opus builds (owner, 9 Nov 2026: "you orchestrate the goal build and have opus do the build work. They should escalate to you for questions."). The host session writes specs, freezes protocols, makes every design judgment and reads every result; a dispatched Opus worker writes the code, runs the measurements and drafts the result, and stops and asks the host at any question about how the system should work ("Dispatch and escalation"). The host keeps push, review dispatch, spec state and the goal log.
@@ -108,33 +93,3 @@ The host judges per dispatch which model the work needs and logs the choice with
 implementer: opus
 thinking scout: fable
 fast scout: haiku
-
-<!-- Scaffolded by /flow-next:setup as an EXAMPLE to edit. Every routing line
-     below is commented out, so nothing is routed until you uncomment one.
-     These are your preferences to fill in - never detected facts. flow-next
-     does not know which models your account serves and never writes one here. -->
-
-<!-- Grammar: <tier>: <model>   or   <tier>: <model> at <effort>
-     Name the model ids YOUR harness and account actually serve - ask the
-     harness for its list, then invoke one; ids change and vary per account. -->
-
-<!-- reviewer: <model>                  - anything grading work someone else
-     produced. Prefer a different family than the writer: a same-family review
-     is not an independent verdict. Advice, not enforcement. -->
-<!-- implementer: <model> at <effort>   - work handed to another harness (plan
-     here, implement cheaper or faster there). Absent = the session model
-     implements. -->
-<!-- fast scout: <model>                - mechanical inventory scanning, where
-     the cheapest tier is the correct one. -->
-<!-- thinking scout: <model>            - analysis that degrades badly on a
-     fast tier. -->
-
-<!-- Unset is the default and the doctrine: planning, capture, interview,
-     requirement analysis, every verdict, and the worker run on the session
-     model. Effort strings pass through to the host untranslated. -->
-
-<!-- Resolution at each dispatch site: an explicit instruction in the moment,
-     then this block, then the agent definition's own default, then the session
-     model. A model this harness cannot reach falls back to the session model
-     with one note - routing never fails closed, and nothing here is validated. -->
-<!-- flow-next:model-routing:end -->

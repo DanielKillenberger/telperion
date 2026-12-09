@@ -1,3 +1,8 @@
+---
+id: fn-385-rung-2c-direct-grower-to-field-and-slim
+title: "Rung 2C: Direct Grower-to-Field and Slim Fast Wasm"
+---
+
 # Rung 2C: Direct Grower-to-Field (R3), Detach `telperion-space` from Wasm, and Hit `<= 250 KB` Brotli / `<= 124 ms` Wasm Targets
 
 ## Baseline Measurements (checked on `21148369d`)

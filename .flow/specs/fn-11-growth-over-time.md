@@ -1,3 +1,11 @@
+---
+id: fn-11-growth-over-time
+title: Growth over time
+after:
+  - fn-9-real-species-profiles-and-procedural
+  - fn-24-continuous-tree-space-habit-and-leaf-as
+---
+
 # Growth over time
 
 ## Goal

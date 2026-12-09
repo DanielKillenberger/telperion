@@ -51,7 +51,7 @@ A species run's pull requests go in together as one GitHub stack (`gh stack`, ow
 - **Landing.** The fix's commit on the stack changes the render tools the runner builds, so the next `species <id>` reruns Tune on the stack without a master merge.
 - **Linear.** Stack branches are rebased, never merged into. `gh stack rebase` brings master up the stack.
 - **Merge.** Each PR merges as soon as it is ready, from the bottom of the stack up (owner, 2026-09-26): a gap PR keeps every other preset byte-identical, so it is safe on master alone. The species PR merges after the owner ticks the checklist. The rest of the stack is then rebased onto master.
-- **Admission.** The species spec is driven by `add-species` and the runner, not selected by `flow --auto`, so `flowctl spec chain`'s single-parent rule does not gate it; its dependencies stay for the record.
+- **Admission.** The species spec is driven by `add-species` and the runner, not selected by `flow --auto`; its `after` dependencies stay for the record.
 
 ## One command per species
 
@@ -62,7 +62,7 @@ node scripts/new-species-spec.mjs --id european-ash --scientific "Fraxinus excel
   --common "European ash" --model "Rauh" --organs "pinnate compound leaf, samara"
 ```
 
-The script fills the taxon, the catalogue id, the architectural model and the organs, refuses a leftover placeholder, and creates the spec through `flowctl spec create`. The spec is then refined, marked ready and worked as one task; the routing block in `AGENTS.md` sends species specs to the value tier. A species may not change generator or renderer code and may not hand-edit a generated file; a form or organ the field cannot express is a gap that becomes its own spec (fn-35 keeps the coverage file of architectural models). fn-34 is the worked example: three species in one spec, of which two shipped and one waits on a gap spec. A species is judged on reference-matched pairs (fn-36-reference-matched-stills-and-the): each reference record carries a shot block, the runner renders the matched still, and the compare script writes the pair and the numbers before the owner looks.
+The script fills the taxon, the catalogue id, the architectural model and the organs, refuses a leftover placeholder, and writes the spec under `.flow/specs/open/`. The spec is then refined and worked under the Flow skill; the routing block in `AGENTS.md` sends species specs to the value tier. A species may not change generator or renderer code and may not hand-edit a generated file; a form or organ the field cannot express is a gap that becomes its own spec (fn-35 keeps the coverage file of architectural models). fn-34 is the worked example: three species in one spec, of which two shipped and one waits on a gap spec. A species is judged on reference-matched pairs (fn-36-reference-matched-stills-and-the): each reference record carries a shot block, the runner renders the matched still, and the compare script writes the pair and the numbers before the owner looks.
 
 ## Executable examples
 

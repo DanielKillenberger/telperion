@@ -1,3 +1,8 @@
+---
+id: fn-384-rung-2b-core-closed-loop-pipeline-port
+title: "Rung 2B: Core Closed-Loop Pipeline Port"
+---
+
 # Rung 2B: Port Closed-Loop Grower & Realizer into `telperion-core`
 
 ## Goal

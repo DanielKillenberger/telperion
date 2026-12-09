@@ -1,3 +1,8 @@
+---
+id: fn-380-silver-birch-3rd-species-check-and
+title: Silver birch 3rd-species check and refreshed owner viewer
+---
+
 # Third-species generalization check: Silver birch (Betula pendula) and refreshed owner viewer
 
 Child 3 of goal spec `fn-377-closed-loop-bench-overnight-goal` targeting **G5** (Silver birch third-species proof on the exact same zero-branch continuous engine) and **G6** (Fable 5.2 `SHIP` + refreshed side-by-side owner viewer comparing Bench v2.3 oak, spruce, and birch directly against PR #163 stills on `http://127.0.0.1:8766/raw/viewer.html`).

@@ -1,3 +1,9 @@
+---
+id: fn-16-environment-and-damage-response
+title: Environment and damage response
+after: fn-11-growth-over-time
+---
+
 # Environment and damage response
 
 ## Conversation Evidence

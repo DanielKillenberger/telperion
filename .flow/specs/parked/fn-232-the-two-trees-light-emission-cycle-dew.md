@@ -1,3 +1,8 @@
+---
+id: fn-232-the-two-trees-light-emission-cycle-dew
+title: "The Two Trees' light: emission, cycle, dew and two trees in one frame"
+---
+
 # The Two Trees' light: emission, cycle, dew and two trees in one frame
 
 ## Goal & Context

@@ -1,3 +1,11 @@
+---
+id: fn-56-european-ash-as-a-real-species
+title: European ash as a real species
+after:
+  - fn-33-flowers-cones-and-compound-leaves-as
+  - fn-198-tree-space-f-the-engine-in-production
+---
+
 ## Conversation Evidence
 
 > user (2026-09-14, on the tree set for fn-10): "Mallorn (Lothlórien), White Tree of Gondor, Yggdrasil (Norse ash)"
