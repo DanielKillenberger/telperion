@@ -62,12 +62,12 @@ pub(super) fn fbm(x: f64, z: f64, octaves: u32, salt: u64) -> f64 {
     sum / total
 }
 
-/// Where the creek runs at this distance along the valley. Past 150 m from
-/// the middle it swings away round a wooded headland, about 80 m by the
-/// valley's ends: toward -x upstream and +x downstream, away from where the
-/// aerial keys look, so their views end on a wooded flank, not a notch.
+/// Where the creek runs at this distance along the valley. Past 105 m from
+/// the middle it swings strongly round a wooded headland, about 105 m by the
+/// valley's ends: toward -x upstream and +x downstream, so both aerial and
+/// creek-level views end on a rising wooded flank instead of an open notch.
 pub fn creek_x(z: f64) -> f64 {
-    let headland = z.signum() * 80.0 * smoothstep(150.0, 285.0, z.abs());
+    let headland = z.signum() * 105.0 * smoothstep(105.0, 240.0, z.abs());
     24.0 * (z * 0.0115).sin() + 11.0 * (z * 0.022).cos() + headland
 }
 
@@ -112,13 +112,14 @@ pub fn terrain_height(x: f64, z: f64) -> f64 {
     let outcrops =
         smoothstep(30.0, 80.0, d) * 2.4 * smoothstep(0.62, 0.8, fbm(x / 22.0, z / 22.0, 2, 97));
     let hills = floor + flank + rolling.max(-0.5 * floor) + outcrops;
-    // Past the forest the ground settles into low hills, about 14 to 32 m,
-    // that fade into the haze, still notched where the creek leaves.
+    // Past the forested ridge crests (`r > 235 m`), roll the far apron gently
+    // down so the tree-clad skyline crests form the silhouette against the
+    // distant mountains instead of a bare outer plateau.
     let r = x.hypot(z);
     let angle = z.atan2(x);
-    let crest = 12.0 + 16.0 * fbm(angle.cos() * 2.6 + 9.0, angle.sin() * 2.6, 3, 53);
-    let horizon = floor + crest * smoothstep(8.0, 60.0, d);
-    let blended = hills + smoothstep(222.0, 280.0, r) * (horizon - hills);
+    let crest = 14.0 + 12.0 * fbm(angle.cos() * 2.6 + 9.0, angle.sin() * 2.6, 3, 53);
+    let horizon = floor + crest * smoothstep(8.0, 52.0, d);
+    let blended = hills + smoothstep(232.0, 278.0, r) * (horizon - hills);
     strata(blended + crags(x, z, d), d)
 }
 
@@ -151,9 +152,9 @@ fn meadow(x: f64, z: f64, slope: f64) -> f64 {
     (floor * drift * (1.0 - smoothstep(0.12, 0.35, slope))).clamp(0.0, 1.0)
 }
 
-/// Trunk shade at a place: how far the trees standing round it darken the
-/// floor, each a strong root-collar core over its first 3.5 m and a soft
-/// crown shade out to 7.5 m, combined as overlapping shade.
+/// Canopy and trunk shade at a place: how far the trees standing round it
+/// darken the floor, scaled by each tree's maturity so dense interlocking
+/// groves root into deep mossy woodland humus while open glades stay sunlit.
 pub(super) struct Shade {
     cells: Vec<Vec<usize>>,
     side: usize,
@@ -161,11 +162,12 @@ pub(super) struct Shade {
 }
 
 impl Shade {
-    const CORE: f64 = 3.5;
-    const REACH: f64 = 7.5;
+    const CORE: f64 = 3.8;
+    const REACH: f64 = 9.0;
+    const CELL: f64 = 12.5;
 
     pub(super) fn new(trees: &[LandscapeTree]) -> Self {
-        let cell = Self::REACH;
+        let cell = Self::CELL;
         let side = (EXTENT_M / cell).ceil() as usize + 1;
         let mut cells = vec![Vec::new(); side * side];
         for (i, tree) in trees.iter().enumerate() {
@@ -183,13 +185,13 @@ impl Shade {
         (inside(col) && inside(row)).then(|| row as usize * side + col as usize)
     }
 
-    /// The distance to every tree within one cell of a place.
+    /// Every tree index and distance within one cell of a place.
     fn reaches<'a>(
         &'a self,
         trees: &'a [LandscapeTree],
         x: f64,
         z: f64,
-    ) -> impl Iterator<Item = f64> + 'a {
+    ) -> impl Iterator<Item = (usize, f64)> + 'a {
         let offsets = [-1.0, 0.0, 1.0];
         offsets
             .into_iter()
@@ -198,16 +200,19 @@ impl Shade {
                 Self::index(self.side, self.cell, x + dx * self.cell, z + dz * self.cell)
             })
             .flat_map(move |index| self.cells[index].iter())
-            .map(move |&i| (trees[i].position.x - x).hypot(trees[i].position.z - z))
+            .map(move |&i| (i, (trees[i].position.x - x).hypot(trees[i].position.z - z)))
     }
 
     pub(super) fn at(&self, trees: &[LandscapeTree], x: f64, z: f64) -> f64 {
         let open: f64 = self
             .reaches(trees, x, z)
-            .map(|reach| {
-                let core = 1.0 - smoothstep(0.8, Self::CORE, reach);
-                let crown = 1.0 - smoothstep(Self::CORE, Self::REACH, reach);
-                (1.0 - 0.62 * core) * (1.0 - 0.34 * crown)
+            .map(|(i, reach)| {
+                let maturity = (trees[i].age / 50.0).clamp(0.55, 1.35);
+                let core_r = Self::CORE * maturity;
+                let reach_r = Self::REACH * maturity;
+                let core = 1.0 - smoothstep(0.8, core_r, reach);
+                let crown = 1.0 - smoothstep(core_r * 0.75, reach_r, reach);
+                (1.0 - 0.68 * core) * (1.0 - 0.44 * crown)
             })
             .product();
         1.0 - open
@@ -215,7 +220,9 @@ impl Shade {
 
     /// How far the nearest trunk stands, within one cell; infinite past it.
     pub(super) fn nearest(&self, trees: &[LandscapeTree], x: f64, z: f64) -> f64 {
-        self.reaches(trees, x, z).fold(f64::INFINITY, f64::min)
+        self.reaches(trees, x, z)
+            .map(|(_, reach)| reach)
+            .fold(f64::INFINITY, f64::min)
     }
 }
 

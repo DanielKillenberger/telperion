@@ -159,9 +159,10 @@ impl ForestRenderer {
     ) {
         let mut veg_row = *ctx.row;
         if ctx.wide_shadow {
-            // On wide forest shadow maps (texel >= 2 cm), use hardware 2x2 linear
-            // comparison (radius 0) so wide cascade stays fast without multi-tap stalls.
-            veg_row.shadow_filter_texels = 0.0;
+            // On wide forest shadow maps (texel >= 2 cm), use a tight 4-tap
+            // rotated PCF kernel (1.0 texel) so wide valley shadows stay smooth
+            // and solid without blocky single-tap edges.
+            veg_row.shadow_filter_texels = 1.0;
         }
         let near_uniform = match ctx.near_light {
             Some(ref nl) => NearCascadeUniform::active(nl, ctx.row),

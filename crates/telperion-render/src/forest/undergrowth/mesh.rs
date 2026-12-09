@@ -122,19 +122,19 @@ fn push_strand(mesh: &mut GrowthMesh, s: &Strand) {
     mesh.indices.extend_from_slice(&[l, r, tip]);
 }
 
-/// A meadow tuft: five arched strands fanned round the root, 0.38 to
-/// 0.58 m tall and reaching about 0.28 m out (25 triangles).
+/// A meadow tuft: five slender arched strands fanned round the root, 0.30 to
+/// 0.50 m tall and reaching about 0.36 m out (25 triangles).
 pub(crate) fn tuft() -> GrowthMesh {
     let mut mesh = GrowthMesh::default();
     for i in 0..5u32 {
         push_strand(
             &mut mesh,
             &Strand {
-                yaw: TAU * (i as f32 + 0.6 * jitter(i, 1)) / 5.0,
-                offset: 0.02 + 0.04 * jitter(i, 2),
-                reach: 0.12 + 0.16 * jitter(i, 3),
-                height: 0.38 + 0.20 * jitter(i, 4),
-                width: 0.06 + 0.025 * jitter(i, 5),
+                yaw: TAU * (i as f32 + 0.65 * jitter(i, 1)) / 5.0,
+                offset: 0.03 + 0.06 * jitter(i, 2),
+                reach: 0.16 + 0.20 * jitter(i, 3),
+                height: 0.30 + 0.20 * jitter(i, 4),
+                width: 0.026 + 0.012 * jitter(i, 5),
                 embed: -0.05,
                 hint: 0.7 + 0.3 * jitter(i, 6),
             },

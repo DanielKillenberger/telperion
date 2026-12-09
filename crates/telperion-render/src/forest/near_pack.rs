@@ -21,7 +21,7 @@ use crate::{
     shadow::Light,
 };
 
-const TARGET_NEAR_SHADOW_INSTANCES: u32 = 180_000;
+const TARGET_NEAR_SHADOW_INSTANCES: u32 = 240_000;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct NearShadowKey {
