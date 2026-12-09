@@ -159,11 +159,17 @@ fn measure_mode(
 }
 
 fn main() -> Result<(), String> {
-    let out_arg = std::env::args()
-        .nth(1)
-        .ok_or("usage: forest_grove <out-dir>")?;
-    let out = Path::new(&out_arg);
-    std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let no_stills = args.iter().any(|a| a == "--no-stills");
+    let out_arg = args.iter().find(|a| !a.starts_with("--"));
+    let out = if no_stills {
+        None
+    } else {
+        let dir = out_arg.ok_or("usage: forest_grove <out-dir> | --no-stills")?;
+        let path = Path::new(dir);
+        std::fs::create_dir_all(path).map_err(|e| e.to_string())?;
+        Some(path.to_path_buf())
+    };
 
     let gpu = pollster::block_on(Gpu::request(None)).map_err(|e| e.to_string())?;
     let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
@@ -183,7 +189,7 @@ fn main() -> Result<(), String> {
             spec.yaw_deg.to_radians(),
         );
         forest
-            .add_tree(&built, &family, placement)
+            .add_tree_with_recipe(&built, family, placement)
             .map_err(|e| e.to_string())?;
         let coarsest_tris = built
             .foliage
@@ -252,35 +258,40 @@ fn main() -> Result<(), String> {
         far: 600.0,
     };
 
-    forest.set_tier_policy(TierPolicy::default());
-    let still_est = forest
-        .render(&establishing, STILL_SIZE.0, STILL_SIZE.1)
-        .map_err(|e| e.to_string())?;
-    write_png(&out.join("grove-establishing-tiered.png"), &still_est).map_err(|e| e.to_string())?;
+    if let Some(out) = out.as_deref() {
+        forest.set_tier_policy(TierPolicy::default());
+        let still_est = forest
+            .render(&establishing, STILL_SIZE.0, STILL_SIZE.1)
+            .map_err(|e| e.to_string())?;
+        write_png(&out.join("grove-establishing-tiered.png"), &still_est)
+            .map_err(|e| e.to_string())?;
 
-    let still_wide = forest
-        .render(&wide, STILL_SIZE.0, STILL_SIZE.1)
-        .map_err(|e| e.to_string())?;
-    write_png(&out.join("grove-wide-tiered.png"), &still_wide).map_err(|e| e.to_string())?;
+        let still_wide = forest
+            .render(&wide, STILL_SIZE.0, STILL_SIZE.1)
+            .map_err(|e| e.to_string())?;
+        write_png(&out.join("grove-wide-tiered.png"), &still_wide).map_err(|e| e.to_string())?;
 
-    // Side-by-side visual parity check: All-Hero vs Tiered on the wide view
-    forest.set_tier_policy(TierPolicy {
-        forced: Some(ForestTier::Hero),
-        ..TierPolicy::default()
-    });
-    let still_wide_hero = forest
-        .render(&wide, STILL_SIZE.0, STILL_SIZE.1)
-        .map_err(|e| e.to_string())?;
-    write_png(&out.join("grove-wide-all-hero.png"), &still_wide_hero).map_err(|e| e.to_string())?;
+        // Side-by-side visual parity check: All-Hero vs Tiered on the wide view
+        forest.set_tier_policy(TierPolicy {
+            forced: Some(ForestTier::Hero),
+            ..TierPolicy::default()
+        });
+        let still_wide_hero = forest
+            .render(&wide, STILL_SIZE.0, STILL_SIZE.1)
+            .map_err(|e| e.to_string())?;
+        write_png(&out.join("grove-wide-all-hero.png"), &still_wide_hero)
+            .map_err(|e| e.to_string())?;
 
-    // Live spatial wind gust still on the establishing view
-    forest.set_tier_policy(TierPolicy::default());
-    forest.set_scene(scene(0.65));
-    forest.set_wind_time(1.8);
-    let still_wind = forest
-        .render(&establishing, STILL_SIZE.0, STILL_SIZE.1)
-        .map_err(|e| e.to_string())?;
-    write_png(&out.join("grove-establishing-wind.png"), &still_wind).map_err(|e| e.to_string())?;
+        // Live spatial wind gust still on the establishing view
+        forest.set_tier_policy(TierPolicy::default());
+        forest.set_scene(scene(0.65));
+        forest.set_wind_time(1.8);
+        let still_wind = forest
+            .render(&establishing, STILL_SIZE.0, STILL_SIZE.1)
+            .map_err(|e| e.to_string())?;
+        write_png(&out.join("grove-establishing-wind.png"), &still_wind)
+            .map_err(|e| e.to_string())?;
+    }
 
     // Reset to calm and warm up GPU clocks for deterministic 1920x1080 timing.
     forest.set_scene(scene(0.0));
@@ -294,6 +305,15 @@ fn main() -> Result<(), String> {
         .gpu()
         .device
         .poll(wgpu::PollType::wait_indefinitely());
+    let mem = forest.gpu_bytes();
+    println!(
+        "gpu_bytes: total={:.2} MB (wood={:.2} MB, foliage={:.2} MB, table={:.2} MB, hero={:.2} MB)",
+        mem.total as f64 / (1024.0 * 1024.0),
+        mem.wood_arena as f64 / (1024.0 * 1024.0),
+        mem.foliage_arena as f64 / (1024.0 * 1024.0),
+        mem.gpu_table as f64 / (1024.0 * 1024.0),
+        mem.hero_pool as f64 / (1024.0 * 1024.0),
+    );
     println!("\nmode,H/M/F/C,draws,foliage_inst,veg_p50_ms,sel_p50_ms,shd_p50_ms,srf_p50_ms,total_p50_ms,total_p95_ms");
     measure_mode(
         &mut forest,

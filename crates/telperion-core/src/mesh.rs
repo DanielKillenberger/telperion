@@ -9,7 +9,7 @@ use crate::{
 };
 
 /// One element mesh drawn once per instance matrix.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Foliage {
     pub element: foliage::Element,
     pub instances: foliage::Instances,
@@ -21,7 +21,7 @@ pub struct Foliage {
 /// pipeline's CPU reference build, an indexed surface, for consumers without
 /// a GPU: built by `build`, and none from `drawn`, the renderer's tree, which
 /// surfaces the curve on the device instead (fn-351).
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct TreeMesh {
     pub wood: Option<SurfaceMesh>,
     #[cfg(feature = "geometry")]

@@ -1,7 +1,7 @@
 //! Drawing what the curve's passes wrote (fn-208): the wood's depth first,
 //! then the bark over the nearest surface alone, tubes and ribbons through
 //! the same pipelines, and both into the sun's map.
-use super::{CurveGpu, StaticWood, VERTEX_FLOATS};
+use super::{CurveGpu, VERTEX_FLOATS};
 use crate::pass::{lit_pipeline, prepass_pipeline, Depth, Stage, Surface};
 use crate::{device::Gpu, FrameStats};
 
@@ -158,36 +158,17 @@ impl CurveDraw {
         pass.draw_indexed_indirect(&t.args, 20);
     }
 
-    /// Static coarse wood: depth prepass then shaded bark pass, one indexed draw each.
-    pub(crate) fn draw_static(
-        &self,
-        pass: &mut wgpu::RenderPass<'_>,
-        wood: &StaticWood,
-        smooth: bool,
-        wind: &wgpu::BindGroup,
-    ) -> FrameStats {
-        let lit = if smooth { &self.smooth } else { &self.plain };
-        pass.set_bind_group(1, wind, &[]);
-        pass.set_vertex_buffer(0, wood.vertices().slice(..));
-        pass.set_index_buffer(wood.indices().slice(..), wgpu::IndexFormat::Uint32);
-        for pipeline in [&lit.depth, &lit.shaded] {
-            pass.set_pipeline(pipeline);
-            pass.draw_indexed(0..wood.index_count(), 0, 0..1);
-        }
-        FrameStats {
-            draw_calls: 2,
-            triangles: wood.triangles(),
-            instances: 1,
-        }
-    }
-
-    /// Static coarse wood into the sun's map.
+    /// Pre-tessellated static wood into the sun's map using the tree's
+    /// hierarchical wind pose buffer.
     pub(crate) fn draw_static_shadow(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
-        wood: &StaticWood,
+        wood: &super::StaticWood,
         wind: &wgpu::BindGroup,
     ) {
+        if wood.index_count() == 0 {
+            return;
+        }
         pass.set_pipeline(&self.shadow);
         pass.set_bind_group(1, &self.empty, &[]);
         pass.set_bind_group(2, wind, &[]);

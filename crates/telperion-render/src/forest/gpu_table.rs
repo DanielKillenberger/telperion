@@ -1,0 +1,445 @@
+//! Flat GPU forest descriptor tables (`ForestTreeGpu`, `ForestMaterialGpu`)
+//! and growing storage buffers (`ForestGpuTable`), paired with lightweight
+//! 1-cantilever per-tree far wind (`FarWindState`).
+
+mod wind;
+pub(crate) use wind::{step_far_wind, FarWindState};
+
+use std::collections::HashMap;
+
+use bytemuck::{Pod, Zeroable};
+use telperion_core::{
+    foliage::Reference, material::MaterialParams, supernatural::Reflection, surface::Bounds,
+};
+
+use crate::{
+    buffer::{Owned, Region},
+    device::{Gpu, RenderError, Result},
+    forest::TreePlacement,
+    scene::BandShares,
+};
+
+/// Per-tree descriptor read by batched forest shaders (`112` bytes, 16-byte aligned).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
+pub(crate) struct ForestTreeGpu {
+    /// World origin and yaw: `(pos.x, pos.y, pos.z, yaw_rad)`.
+    pub pos_yaw: [f32; 4],
+    /// Rotation, material index, and height: `(sin_yaw, cos_yaw, material_id, height)`.
+    pub sin_cos_mat_h: [f32; 4],
+    /// Leaf quantization box min and element radius: `(min.x, min.y, min.z, leaf_radius)`.
+    pub box_min_radius: [f32; 4],
+    /// Leaf quantization box extent and active prefix share: `(ext.x, ext.y, ext.z, prefix)`.
+    pub box_ext_prefix: [f32; 4],
+    /// Tree-local crown AABB min and validity flag: `(min.x, min.y, min.z, valid)`.
+    pub crown_min_valid: [f32; 4],
+    /// Tree-local crown AABB max and deterministic phase: `(max.x, max.y, max.z, phase)`.
+    pub crown_max_phase: [f32; 4],
+    /// 1-cantilever local trunk sway state: `(bend_x, bend_z, gust, inv_height)`.
+    pub wind_sway: [f32; 4],
+}
+
+impl ForestTreeGpu {
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn new(
+        placement: TreePlacement,
+        material_id: u32,
+        local_bounds: Bounds,
+        leaf_reference: Reference,
+        leaf_radius: f32,
+        prefix_share: f32,
+        crown: Option<Bounds>,
+        phase: f32,
+    ) -> Self {
+        let (sin_y, cos_y) = placement.yaw_rad.sin_cos();
+        let height = (local_bounds.max.y - local_bounds.min.y).max(0.5) as f32;
+        let (crown_min_valid, crown_max_phase) = match crown {
+            Some(c) => (
+                [c.min.x as f32, c.min.y as f32, c.min.z as f32, 1.0],
+                [c.max.x as f32, c.max.y as f32, c.max.z as f32, phase],
+            ),
+            None => ([0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, phase]),
+        };
+        Self {
+            pos_yaw: [
+                placement.position.x as f32,
+                placement.position.y as f32,
+                placement.position.z as f32,
+                placement.yaw_rad as f32,
+            ],
+            sin_cos_mat_h: [sin_y as f32, cos_y as f32, material_id as f32, height],
+            box_min_radius: [
+                leaf_reference.min.x as f32,
+                leaf_reference.min.y as f32,
+                leaf_reference.min.z as f32,
+                leaf_radius,
+            ],
+            box_ext_prefix: [
+                leaf_reference.extent.x as f32,
+                leaf_reference.extent.y as f32,
+                leaf_reference.extent.z as f32,
+                prefix_share.clamp(1e-4, 1.0),
+            ],
+            crown_min_valid,
+            crown_max_phase,
+            wind_sway: [0.0, 0.0, 0.0, 1.0 / height],
+        }
+    }
+}
+
+/// Deduplicated material row read by batched forest shaders (`256` bytes, 16-byte aligned).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
+pub(crate) struct ForestMaterialGpu {
+    pub bark: [f32; 4],
+    pub bark_extra: [f32; 4],
+    pub bark_shoot: [f32; 4],
+    pub bark_mature: [f32; 4],
+    pub bark_detail: [f32; 4],
+    pub leaf_front: [f32; 4],
+    pub leaf_back: [f32; 4],
+    pub transmission: [f32; 4],
+    pub leaf_variation: [f32; 4],
+    pub leaf_detail: [f32; 4],
+    pub leaf_colour_detail: [f32; 4],
+    pub margin: [f32; 4],
+    pub canopy: [f32; 4],
+    pub crown_shade: [f32; 4],
+    pub leaf_dead: [f32; 4],
+    pub leaf_reflection: [f32; 4],
+}
+
+impl ForestMaterialGpu {
+    pub(crate) fn from_params(
+        m: &MaterialParams,
+        r: &Reflection,
+        band_shares: &BandShares,
+        section_roundness: f64,
+        colouring: f64,
+    ) -> Self {
+        let smooth_flag = if crate::wood::smooth_bark(m) {
+            1.0
+        } else {
+            0.0
+        };
+        let v4 = |a: f64, b: f64, c: f64, d: f64| [a as f32, b as f32, c as f32, d as f32];
+        Self {
+            bark: v4(m.bark_red, m.bark_green, m.bark_blue, m.bark_roughness),
+            bark_extra: v4(
+                m.bark_reflectance,
+                m.sky_occlusion_strength,
+                m.bark_mottle_strength,
+                smooth_flag,
+            ),
+            bark_shoot: v4(m.shoot_red, m.shoot_green, m.shoot_blue, m.shoot_radius),
+            bark_mature: v4(m.mature_red, m.mature_green, m.mature_blue, m.mature_radius),
+            bark_detail: v4(
+                m.mature_span,
+                m.cavity_strength,
+                m.bark_mottle_scale,
+                m.furrow_strength,
+            ),
+            leaf_front: v4(
+                m.leaf_front_red,
+                m.leaf_front_green,
+                m.leaf_front_blue,
+                m.interior_darkening,
+            ),
+            leaf_back: v4(
+                m.leaf_back_red,
+                m.leaf_back_green,
+                m.leaf_back_blue,
+                section_roundness,
+            ),
+            transmission: v4(
+                m.transmission_red,
+                m.transmission_green,
+                m.transmission_blue,
+                m.transmission_strength,
+            ),
+            leaf_variation: v4(
+                m.hue_range_low,
+                m.hue_range_high,
+                m.brightness_range_low,
+                m.brightness_range_high,
+            ),
+            leaf_detail: v4(
+                m.thickness,
+                m.cuticle_gloss,
+                m.leaf_reflectance,
+                m.blade_mottle_scale,
+            ),
+            leaf_colour_detail: [
+                m.blade_mottle_strength as f32,
+                band_shares.at(m.margin_width),
+                r.margin as f32,
+                r.roughness as f32,
+            ],
+            margin: v4(m.margin_red, m.margin_green, m.margin_blue, m.margin_width),
+            canopy: v4(
+                m.canopy_normal,
+                m.light_wrap,
+                m.diffuse_transmission,
+                m.leaf_sheen,
+            ),
+            crown_shade: v4(
+                m.crown_shade,
+                m.lobe_shade,
+                m.orientation_strength,
+                m.weathering_strength,
+            ),
+            leaf_dead: v4(
+                m.leaf_dead_red,
+                m.leaf_dead_green,
+                m.leaf_dead_blue,
+                colouring,
+            ),
+            leaf_reflection: v4(r.back_tint[0], r.back_tint[1], r.back_tint[2], r.back),
+        }
+    }
+}
+
+/// Manages growing GPU storage buffers for `ForestTreeGpu` and `ForestMaterialGpu`.
+pub(crate) struct ForestGpuTable {
+    trees: Vec<ForestTreeGpu>,
+    materials: Vec<ForestMaterialGpu>,
+    material_map: HashMap<[u8; size_of::<ForestMaterialGpu>()], u32>,
+    trees_buf: Option<Owned>,
+    materials_buf: Option<Owned>,
+    trees_dirty: bool,
+    materials_dirty: bool,
+    trees_gen: u64,
+    materials_gen: u64,
+    max_storage_bytes: u64,
+}
+
+impl ForestGpuTable {
+    pub(crate) fn new(limits: &wgpu::Limits) -> Self {
+        let max_storage_bytes = limits
+            .max_buffer_size
+            .min(limits.max_storage_buffer_binding_size)
+            & !3;
+        Self {
+            trees: Vec::new(),
+            materials: Vec::new(),
+            material_map: HashMap::new(),
+            trees_buf: None,
+            materials_buf: None,
+            trees_dirty: true,
+            materials_dirty: true,
+            trees_gen: 0,
+            materials_gen: 0,
+            max_storage_bytes,
+        }
+    }
+
+    pub(crate) fn intern_material(&mut self, mat: ForestMaterialGpu) -> Result<u32> {
+        let key: [u8; size_of::<ForestMaterialGpu>()] = bytemuck::cast(mat);
+        if let Some(&id) = self.material_map.get(&key) {
+            return Ok(id);
+        }
+        let next_bytes = ((self.materials.len() + 1) as u64)
+            .saturating_mul(size_of::<ForestMaterialGpu>() as u64);
+        let limit = self
+            .max_storage_bytes
+            .min(u64::from(u32::MAX).saturating_mul(size_of::<ForestMaterialGpu>() as u64));
+        if self.materials.len() >= u32::MAX as usize || next_bytes > self.max_storage_bytes {
+            return Err(RenderError::Oversize {
+                buffer: "forest materials",
+                bytes: next_bytes,
+                limit,
+            });
+        }
+        let id = self.materials.len() as u32;
+        self.materials.push(mat);
+        self.material_map.insert(key, id);
+        self.materials_dirty = true;
+        Ok(id)
+    }
+
+    pub(crate) fn push_tree(&mut self, tree: ForestTreeGpu) -> Result<u32> {
+        let next_bytes =
+            ((self.trees.len() + 1) as u64).saturating_mul(size_of::<ForestTreeGpu>() as u64);
+        let limit = self
+            .max_storage_bytes
+            .min(u64::from(u32::MAX).saturating_mul(size_of::<ForestTreeGpu>() as u64));
+        if self.trees.len() >= u32::MAX as usize || next_bytes > self.max_storage_bytes {
+            return Err(RenderError::Oversize {
+                buffer: "forest trees",
+                bytes: next_bytes,
+                limit,
+            });
+        }
+        let id = self.trees.len() as u32;
+        self.trees.push(tree);
+        self.trees_dirty = true;
+        Ok(id)
+    }
+
+    pub(crate) fn trees(&self) -> &[ForestTreeGpu] {
+        &self.trees
+    }
+
+    pub(crate) fn trees_mut(&mut self) -> &mut [ForestTreeGpu] {
+        self.trees_dirty = true;
+        &mut self.trees
+    }
+
+    #[cfg(test)]
+    pub(crate) fn materials(&self) -> &[ForestMaterialGpu] {
+        &self.materials
+    }
+
+    pub(crate) fn sync(&mut self, gpu: &Gpu) {
+        if self.trees_dirty || self.trees_buf.is_none() {
+            let dummy = [ForestTreeGpu::zeroed()];
+            let slice = if self.trees.is_empty() {
+                &dummy[..]
+            } else {
+                &self.trees[..]
+            };
+            if upload_table(
+                gpu,
+                &mut self.trees_buf,
+                "forest trees",
+                bytemuck::cast_slice(slice),
+                self.max_storage_bytes,
+            ) {
+                self.trees_gen = self.trees_gen.wrapping_add(1);
+            }
+            self.trees_dirty = false;
+        }
+        if self.materials_dirty || self.materials_buf.is_none() {
+            let dummy = [ForestMaterialGpu::zeroed()];
+            let slice = if self.materials.is_empty() {
+                &dummy[..]
+            } else {
+                &self.materials[..]
+            };
+            if upload_table(
+                gpu,
+                &mut self.materials_buf,
+                "forest materials",
+                bytemuck::cast_slice(slice),
+                self.max_storage_bytes,
+            ) {
+                self.materials_gen = self.materials_gen.wrapping_add(1);
+            }
+            self.materials_dirty = false;
+        }
+    }
+
+    pub(crate) fn trees_buffer(&self) -> Option<&wgpu::Buffer> {
+        self.trees_buf.as_deref()
+    }
+
+    pub(crate) fn materials_buffer(&self) -> Option<&wgpu::Buffer> {
+        self.materials_buf.as_deref()
+    }
+
+    pub(crate) fn generations(&self) -> (u64, u64) {
+        (self.trees_gen, self.materials_gen)
+    }
+
+    pub(crate) fn bytes(&self) -> u64 {
+        self.trees_buf.as_ref().map_or(0, |b| b.size())
+            + self.materials_buf.as_ref().map_or(0, |b| b.size())
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.trees.clear();
+        self.materials.clear();
+        self.material_map.clear();
+        self.trees_dirty = true;
+        self.materials_dirty = true;
+    }
+}
+
+fn upload_table(
+    gpu: &Gpu,
+    slot: &mut Option<Owned>,
+    label: &'static str,
+    bytes: &[u8],
+    hard_limit: u64,
+) -> bool {
+    let needed = (bytes.len() as u64).max(16).div_ceil(4) * 4;
+    if let Some(buf) = slot.as_ref() {
+        if needed <= buf.size() {
+            gpu.queue.write_buffer(buf, 0, bytes);
+            return false;
+        }
+    }
+    let aligned_limit = hard_limit & !3;
+    let alloc = Region::capacity_for(needed).min(aligned_limit).max(needed);
+    let buf = Owned::create(
+        gpu,
+        &wgpu::BufferDescriptor {
+            label: Some(label),
+            size: alloc,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        },
+    );
+    gpu.queue.write_buffer(&buf, 0, bytes);
+    *slot = Some(buf);
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gpu_table_structs_are_16_byte_aligned_and_deduplicate_materials() {
+        assert_eq!(size_of::<ForestTreeGpu>() % 16, 0);
+        assert_eq!(size_of::<ForestMaterialGpu>() % 16, 0);
+        assert_eq!(size_of::<ForestTreeGpu>(), 112);
+        assert_eq!(size_of::<ForestMaterialGpu>(), 256);
+
+        let limits = wgpu::Limits::default();
+        let mut table = ForestGpuTable::new(&limits);
+        let m1 = ForestMaterialGpu::from_params(
+            &MaterialParams::default(),
+            &Reflection::NONE,
+            &BandShares::default(),
+            0.0,
+            1.0,
+        );
+        let mp2 = MaterialParams {
+            bark_red: 0.42,
+            ..MaterialParams::default()
+        };
+        let m2 = ForestMaterialGpu::from_params(
+            &mp2,
+            &Reflection::NONE,
+            &BandShares::default(),
+            0.0,
+            1.0,
+        );
+        assert_eq!(table.intern_material(m1).unwrap(), 0);
+        assert_eq!(table.intern_material(m1).unwrap(), 0);
+        assert_eq!(table.intern_material(m2).unwrap(), 1);
+        assert_eq!(table.materials().len(), 2);
+
+        // Hardware storage binding limit returns RenderError::Oversize cleanly without panicking.
+        let tiny = wgpu::Limits {
+            max_buffer_size: 256,
+            max_storage_buffer_binding_size: 224,
+            ..wgpu::Limits::default()
+        };
+        let mut bounded = ForestGpuTable::new(&tiny);
+        assert_eq!(bounded.push_tree(ForestTreeGpu::zeroed()).unwrap(), 0);
+        assert_eq!(bounded.push_tree(ForestTreeGpu::zeroed()).unwrap(), 1);
+        let err = bounded
+            .push_tree(ForestTreeGpu::zeroed())
+            .expect_err("3rd tree (336 B) exceeds 224 B storage binding limit");
+        assert!(matches!(
+            err,
+            RenderError::Oversize {
+                buffer: "forest trees",
+                bytes: 336,
+                limit: 224,
+            }
+        ));
+    }
+}

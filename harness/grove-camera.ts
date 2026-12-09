@@ -6,8 +6,15 @@ export interface CameraPose {
 }
 
 export type CameraPresetId = "establishing" | "wide" | "hero";
+export type ForestScale = 8 | 64 | 256 | 1024;
+export const FOREST_SCALES: readonly ForestScale[] = [8, 64, 256, 1024];
 
-export const CAMERA_PRESETS: Record<CameraPresetId, { label: string; pose: CameraPose }> = {
+export interface CameraPreset {
+  readonly label: string;
+  readonly pose: CameraPose;
+}
+
+export const CAMERA_PRESETS: Record<CameraPresetId, CameraPreset> = {
   establishing: {
     label: "Establishing",
     pose: { position: [3.0, 5.5, 42.0], target: [-2.0, 9.0, -35.0] },
@@ -22,6 +29,39 @@ export const CAMERA_PRESETS: Record<CameraPresetId, { label: string; pose: Camer
   },
 };
 
+/** Returns extent-scaled Establishing, Wide, and Hero Close-up camera presets. */
+export function cameraPresetsForScale(
+  scale: ForestScale,
+  halfExtent: number,
+  heroFocus: Vec3 = [-9.0, 0.0, 10.0],
+): Record<CameraPresetId, CameraPreset> {
+  if (scale === 8) return CAMERA_PRESETS;
+  const h = Math.max(halfExtent, 40);
+  return {
+    establishing: {
+      label: "Establishing",
+      pose: {
+        position: [heroFocus[0] + 10.0, 11.5, h + 30.0],
+        target: [0.0, 10.0, -h * 0.45],
+      },
+    },
+    wide: {
+      label: `Wide All ${scale}`,
+      pose: {
+        position: [h * 0.9 + 36.0, Math.max(48.0, h * 0.55), h * 1.15 + 48.0],
+        target: [0.0, 10.0, -h * 0.05],
+      },
+    },
+    hero: {
+      label: "Hero Close-up",
+      pose: {
+        position: [heroFocus[0] + 8.5, 5.2, heroFocus[2] + 16.5],
+        target: [heroFocus[0], 7.0, heroFocus[2]],
+      },
+    },
+  };
+}
+
 export interface GroveCamera {
   readonly target: Vec3;
   readonly yaw: number;
@@ -30,7 +70,7 @@ export interface GroveCamera {
 }
 
 const MIN_DISTANCE = 3.0;
-const MAX_DISTANCE = 420.0;
+const MAX_DISTANCE = 960.0;
 const MIN_EYE_Y = 0.45;
 const MIN_ELEVATION = -0.35;
 const MAX_ELEVATION = Math.PI * 0.49;
@@ -135,7 +175,7 @@ export function flyStep(cam: GroveCamera, keys: ReadonlySet<string>, dtSec: numb
   const right: Vec3 = [-forward[2] / rightLen, 0, forward[0] / rightLen];
 
   const boost = keys.has("ShiftLeft") || keys.has("ShiftRight") ? 2.4 : 1.0;
-  const speed = clamp(cam.distance * 0.45, 10, 48) * boost;
+  const speed = clamp(cam.distance * 0.45, 10, 110) * boost;
   let mx = forward[0] * fwd + right[0] * strafe;
   let my = forward[1] * fwd + lift;
   let mz = forward[2] * fwd + right[2] * strafe;

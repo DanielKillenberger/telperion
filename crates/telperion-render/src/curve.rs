@@ -252,6 +252,21 @@ impl CurveGpu {
         viewport: (u32, u32),
         light: &crate::shadow::Light,
     ) -> Option<bool> {
+        self.fit_sides(gpu, camera, viewport, light, true)
+    }
+
+    /// Fits the camera view and, when `need_sun` is true, the sun view as well.
+    /// Passing `need_sun = false` (e.g. on wide forest shadow maps where Hero
+    /// trees cast static `Mid` wood) drops `self.sun` and sizes `Shared`
+    /// strictly to the camera view's feedback budget.
+    pub(crate) fn fit_sides(
+        &mut self,
+        gpu: &Gpu,
+        camera: &Camera,
+        viewport: (u32, u32),
+        light: &crate::shadow::Light,
+        need_sun: bool,
+    ) -> Option<bool> {
         let Some(pipelines) = compiled(gpu) else {
             self.views = None;
             return None;
@@ -279,7 +294,11 @@ impl CurveGpu {
         let held = |b: Budget, f: &Feedback| b.within(f.capacity());
         let wanted = [
             held(budget(pixels, nearest[0]), &self.feedback[0]),
-            held(budget(texels, nearest[1]), &self.feedback[1]),
+            if need_sun {
+                held(budget(texels, nearest[1]), &self.feedback[1])
+            } else {
+                Budget::ZERO
+            },
         ];
         if self.shared.as_ref().is_none_or(|s| !s.fits(wanted)) {
             self.forget();
@@ -291,13 +310,19 @@ impl CurveGpu {
             (!current).then(|| Target::new(gpu, label, budget, (self, shared), &pipelines))
         };
         let camera_target = made(&self.camera, "curve camera", wanted[0]);
-        let sun_target = made(&self.sun, "curve sun", wanted[1]);
+        let sun_target = need_sun
+            .then(|| made(&self.sun, "curve sun", wanted[1]))
+            .flatten();
         if camera_target.is_some() {
             self.surfaced_camera = None;
         }
-        let remade = sun_target.is_some();
         self.camera = camera_target.or(self.camera.take());
-        self.sun = sun_target.or(self.sun.take());
+        let remade = sun_target.is_some();
+        self.sun = if need_sun {
+            sun_target.or(self.sun.take())
+        } else {
+            None
+        };
         let d = light.direction;
         let sun_view = Viewer {
             eye: Vec3::ZERO,
@@ -326,7 +351,9 @@ impl CurveGpu {
             Side::Camera => (&self.camera, &views[0]),
             Side::Sun => (&self.sun, &views[1]),
         };
-        let t = target.as_ref().expect("fitted with its views");
+        let Some(t) = target.as_ref() else {
+            return false;
+        };
         gpu.queue
             .write_buffer(&t.config, 0, bytemuck::cast_slice(&self.config(t, view)));
         encoder.clear_buffer(&t.totals, 0, None);
@@ -347,7 +374,9 @@ impl CurveGpu {
             Side::Camera => &self.camera,
             Side::Sun => &self.sun,
         };
-        let t = target.as_ref().expect("fitted with its views");
+        let Some(t) = target.as_ref() else {
+            return;
+        };
         let groups = self.count.div_ceil(256).max(1);
         let row = groups.min(gpu.device.limits().max_compute_workgroups_per_dimension);
         for (k, pipeline) in pipelines.iter().enumerate() {

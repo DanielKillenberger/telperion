@@ -17,7 +17,7 @@ use crate::{
 /// Low-triangle elements spend more time in fragment shading than vertex work,
 /// so a depth prepass wins; dense high-triangle elements are vertex-bound and
 /// draw faster in a single `Depth::Surface` pass.
-const PREPASS_MAX_COARSEST_TRIS: u32 = 64;
+pub(crate) const PREPASS_MAX_COARSEST_TRIS: u32 = 64;
 
 /// Positions, normals and surface coordinates step per vertex. Nothing steps per
 /// instance any more: the placement is looked up, not fed in.
@@ -30,7 +30,7 @@ const COORD: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![2 => Float32x
 /// with no normal has no cup and no curl to see. The whole element is summed,
 /// whichever level ends up drawn: a coarse level's vertices are the fine
 /// one's, so the leaf keeps the shading it had.
-fn normals(element: &Element) -> Vec<f32> {
+pub(crate) fn normals(element: &Element) -> Vec<f32> {
     let mut summed = vec![Vec3::ZERO; element.positions.len()];
     for triangle in element.indices.as_chunks::<3>().0 {
         let [a, b, c] = triangle.map(|i| element.positions[i as usize]);
@@ -64,12 +64,29 @@ fn normals(element: &Element) -> Vec<f32> {
         .collect()
 }
 
-fn positions(element: &Element) -> Vec<f32> {
+pub(crate) fn positions(element: &Element) -> Vec<f32> {
     element
         .positions
         .iter()
         .flat_map(|p| [p.x as f32, p.y as f32, p.z as f32])
         .collect()
+}
+
+/// Surface centre and first connector vertex index for shadow caster expansion.
+/// Trailing vertices with no surface coordinate form the connector and stay fixed
+/// while expanding the surface about its own centre.
+pub(crate) fn caster_shape(element: &Element) -> [f32; 4] {
+    let end = element
+        .coords
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .rposition(|uv| *uv != [0.0; 2])
+        .map_or(element.positions.len(), |i| i + 1);
+    element_bounds(&element.positions[..end]).map_or([0.0; 4], |b| {
+        let c = (b.min + b.max) * 0.5;
+        [c.x as f32, c.y as f32, c.z as f32, end as f32]
+    })
 }
 
 /// The element as it stands at the origin, which is what the leaf view frames.
@@ -284,19 +301,7 @@ impl Foliage {
 
     fn submit_element(&mut self, gpu: &Gpu, element: &telperion_core::foliage::Element) {
         self.bounds = element_bounds(&element.positions);
-        // The trailing vertices with no surface coordinate form the connector.
-        // Keep it fixed while expanding the surface about its own centre.
-        let end = element
-            .coords
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .rposition(|uv| *uv != [0.0; 2])
-            .map_or(element.positions.len(), |i| i + 1);
-        self.caster_shape = element_bounds(&element.positions[..end]).map_or([0.0; 4], |b| {
-            let c = (b.min + b.max) * 0.5;
-            [c.x as f32, c.y as f32, c.z as f32, end as f32]
-        });
+        self.caster_shape = caster_shape(element);
         if element.level_indices.is_empty() {
             return;
         }
@@ -418,20 +423,19 @@ impl Foliage {
             };
         }
         let mut draws = 0;
-        let levels = self.select.levels().len();
-        let coarsest_tris = self
-            .select
-            .levels()
-            .first()
-            .map_or(0, |l| l.len() as u32 / 3);
-        let pipelines: &[&wgpu::RenderPipeline] = if coarsest_tris <= PREPASS_MAX_COARSEST_TRIS {
-            &[&self.depth, &self.pipeline]
-        } else {
-            &[&self.plain]
-        };
-        for pipeline in pipelines {
-            pass.set_pipeline(pipeline);
-            for level in 0..levels {
+        let levels = self.select.levels();
+        let has_plain = levels
+            .iter()
+            .any(|l| (l.len() as u32 / 3) > PREPASS_MAX_COARSEST_TRIS);
+        let has_prepass = levels
+            .iter()
+            .any(|l| (l.len() as u32 / 3) <= PREPASS_MAX_COARSEST_TRIS);
+        if has_plain {
+            pass.set_pipeline(&self.plain);
+            for (level, range) in levels.iter().enumerate() {
+                if (range.len() as u32 / 3) <= PREPASS_MAX_COARSEST_TRIS {
+                    continue;
+                }
                 let Some((arguments, offset)) = self.select.arguments(level) else {
                     break;
                 };
@@ -440,6 +444,24 @@ impl Foliage {
                 }
                 pass.draw_indexed_indirect(arguments, offset);
                 draws += 1;
+            }
+        }
+        if has_prepass {
+            for pipeline in [&self.depth, &self.pipeline] {
+                pass.set_pipeline(pipeline);
+                for (level, range) in levels.iter().enumerate() {
+                    if (range.len() as u32 / 3) > PREPASS_MAX_COARSEST_TRIS {
+                        continue;
+                    }
+                    let Some((arguments, offset)) = self.select.arguments(level) else {
+                        break;
+                    };
+                    if !self.select.bind_level(pass, level) {
+                        break;
+                    }
+                    pass.draw_indexed_indirect(arguments, offset);
+                    draws += 1;
+                }
             }
         }
         let instances = self.select.instances();
@@ -496,6 +518,16 @@ impl Foliage {
     /// The element's bounds at the origin, which frames the leaf view.
     pub fn bounds(&self) -> Option<Bounds> {
         self.bounds
+    }
+
+    /// Total GPU buffer bytes held by this crown and its selection state.
+    pub(crate) fn bytes(&self) -> u64 {
+        let elem = [&self.positions, &self.normals, &self.coords, &self.indices]
+            .into_iter()
+            .flatten()
+            .map(|h| h.buffer().size())
+            .sum::<u64>();
+        elem + self.select.bytes()
     }
 
     /// The live placement range, for a caller that wants to see what went up.

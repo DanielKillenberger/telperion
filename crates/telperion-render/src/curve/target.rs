@@ -23,6 +23,15 @@ pub struct Budget {
 }
 
 impl Budget {
+    /// An empty budget for a view that is not surfaced (e.g. `Side::Sun` on wide
+    /// forest shadow maps where Hero trees cast static `Mid` wood).
+    pub const ZERO: Self = Self {
+        rings: 0,
+        vertices: 0,
+        tube_indices: 0,
+        ribbon_indices: 0,
+    };
+
     /// The budget of a view of `pixels`, within what the device's bindings
     /// and buffers hold: the records, the vertices and the indices each in
     /// two bindings, a slice's alignment spare, and every buffer under
@@ -140,8 +149,15 @@ impl Shared {
 
     /// What the two views ask between them: the larger of each.
     fn wanted(budgets: [Budget; 2]) -> [u64; 3] {
-        let [a, b] = budgets.map(|b| Slices::of(b).bytes());
-        std::array::from_fn(|k| a[k].max(b[k]))
+        let [a, b] = budgets.map(|b| {
+            if b == Budget::ZERO {
+                [0; 3]
+            } else {
+                Slices::of(b).bytes()
+            }
+        });
+        let base = Slices::of(Budget::ZERO).bytes();
+        std::array::from_fn(|k| a[k].max(b[k]).max(base[k]))
     }
 
     /// Whether these are the buffers `budgets` ask for.

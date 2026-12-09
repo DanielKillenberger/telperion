@@ -368,6 +368,10 @@ impl Scene {
         &self.layout
     }
 
+    pub(crate) fn bind_group(&self) -> &wgpu::BindGroup {
+        &self.bind_group
+    }
+
     /// Allocates a scene-shaped uniform buffer and matching bind group without
     /// duplicating the room's sky/ground geometry.
     pub(crate) fn create_uniform_buffer(

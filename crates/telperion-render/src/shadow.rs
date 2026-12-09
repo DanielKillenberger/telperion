@@ -269,6 +269,10 @@ impl Shadow {
         pass.set_bind_group(2, &self.sampled, &[]);
     }
 
+    pub(crate) fn sampled(&self) -> &wgpu::BindGroup {
+        &self.sampled
+    }
+
     /// The map as the device holds it, a depth per texel, row by row. The
     /// device is waited on and 4 MB come back, so this belongs to a check or a
     /// record and never to a frame.

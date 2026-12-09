@@ -31,8 +31,22 @@ impl Scene {
         light: &Light,
         view: View,
     ) {
+        self.set_frame_with_row(gpu, &self.row, camera, viewport, light, view);
+    }
+
+    /// Writes the frame's uniform block using an explicit `SceneRow` override
+    /// (e.g. wide-forest shadow filter cap without mutating the stored row).
+    pub(crate) fn set_frame_with_row(
+        &self,
+        gpu: &Gpu,
+        row: &crate::SceneRow,
+        camera: &crate::Camera,
+        viewport: (u32, u32),
+        light: &Light,
+        view: View,
+    ) {
         let input = FrameInput {
-            row: &self.row,
+            row,
             material: &self.material,
             reflection: &self.reflection,
             stalk: self.stalk,

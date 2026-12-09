@@ -1,0 +1,438 @@
+//! Deduplicated element geometry buckets (`ElementBucket`) and paged resident
+//! stratified foliage placement storage (`FoliageArena`).
+
+use std::{collections::HashMap, ops::Range};
+
+use telperion_core::{
+    foliage::{Element, Leaf},
+    mesh,
+};
+
+use super::{sync_slice, DEFAULT_PAGE_BYTES};
+use crate::{
+    buffer::{self, Owned},
+    device::{Gpu, RenderError, Result},
+    foliage,
+};
+
+const LEAF_BYTES: u64 = size_of::<Leaf>() as u64;
+
+/// Default resident stratified foliage prefix share for trees over `FULL_RESIDENT_THRESHOLD`.
+pub(crate) const DEFAULT_RESIDENT_PREFIX: f32 = 0.15;
+/// Trees with at most this many placements keep 100% resident placements in `FoliageArena`.
+pub(crate) const FULL_RESIDENT_THRESHOLD: usize = 2_048;
+
+/// Deduplicated element geometry shared across all trees using the same element.
+pub(crate) struct ElementBucket {
+    pub(crate) coarsest_range: Range<u32>,
+    pub(crate) coarsest_tris: u32,
+    pub(crate) caster_shape: [f32; 4],
+    staging: Option<BucketStaging>,
+    gpu: Option<BucketGpu>,
+}
+
+struct BucketStaging {
+    positions: Vec<f32>,
+    normals: Vec<f32>,
+    coords: Vec<f32>,
+    indices: Vec<u32>,
+}
+
+struct BucketGpu {
+    positions: Owned,
+    normals: Owned,
+    coords: Owned,
+    indices: Owned,
+}
+
+impl ElementBucket {
+    fn from_element(element: &Element) -> Self {
+        let coarsest_range = match element.levels.first() {
+            Some(level) => level.indices.clone(),
+            None => 0..element.indices.len() as u32,
+        };
+        let index_data = if !element.level_indices.is_empty() {
+            element.level_indices.clone()
+        } else {
+            element.indices.clone()
+        };
+        let staging =
+            (!index_data.is_empty() && !element.positions.is_empty()).then(|| BucketStaging {
+                positions: foliage::positions(element),
+                normals: foliage::normals(element),
+                coords: buffer::attributes(&element.coords, element.positions.len() * 2)
+                    .into_owned(),
+                indices: index_data,
+            });
+        Self {
+            coarsest_tris: coarsest_range.len() as u32 / 3,
+            coarsest_range,
+            caster_shape: foliage::caster_shape(element),
+            staging,
+            gpu: None,
+        }
+    }
+
+    fn sync(&mut self, gpu: &Gpu) {
+        let Some(s) = self.staging.take() else { return };
+        let make = |label, usage, bytes: &[u8]| {
+            let size = (bytes.len() as u64).max(4);
+            let buf = Owned::create(
+                gpu,
+                &wgpu::BufferDescriptor {
+                    label: Some(label),
+                    size,
+                    usage: usage | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                },
+            );
+            gpu.queue.write_buffer(&buf, 0, bytes);
+            buf
+        };
+        self.gpu = Some(BucketGpu {
+            positions: make(
+                "foliage bucket positions",
+                wgpu::BufferUsages::VERTEX,
+                bytemuck::cast_slice(&s.positions),
+            ),
+            normals: make(
+                "foliage bucket normals",
+                wgpu::BufferUsages::VERTEX,
+                bytemuck::cast_slice(&s.normals),
+            ),
+            coords: make(
+                "foliage bucket coords",
+                wgpu::BufferUsages::VERTEX,
+                bytemuck::cast_slice(&s.coords),
+            ),
+            indices: make(
+                "foliage bucket indices",
+                wgpu::BufferUsages::INDEX,
+                bytemuck::cast_slice(&s.indices),
+            ),
+        });
+    }
+
+    pub(crate) fn buffers(
+        &self,
+    ) -> Option<(&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer)> {
+        let g = self.gpu.as_ref()?;
+        Some((&g.positions, &g.normals, &g.coords, &g.indices))
+    }
+
+    pub(crate) fn bytes(&self) -> u64 {
+        self.gpu.as_ref().map_or(0, |g| {
+            g.positions.size() + g.normals.size() + g.coords.size() + g.indices.size()
+        })
+    }
+}
+
+/// Location of one tree's resident stratified foliage prefix inside `FoliageArena`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct FoliageSpan {
+    pub bucket: u32,
+    pub page: u32,
+    pub first_placement: u32,
+    pub resident_count: u32,
+    pub total_count: u32,
+    pub resident_share: f32,
+}
+
+/// One paged GPU storage buffer of packed 12-byte leaf placements (`3 × u32`).
+pub(crate) struct FoliagePage {
+    placements_cpu: Vec<Leaf>,
+    buffer: Option<Owned>,
+    uploaded: usize,
+    generation: u64,
+}
+
+impl FoliagePage {
+    fn new() -> Self {
+        Self {
+            placements_cpu: Vec::new(),
+            buffer: None,
+            uploaded: 0,
+            generation: 0,
+        }
+    }
+
+    pub(crate) fn buffer(&self) -> Option<&wgpu::Buffer> {
+        self.buffer.as_deref()
+    }
+
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    pub(crate) fn bytes(&self) -> u64 {
+        self.buffer.as_ref().map_or(0, |b| b.size())
+    }
+
+    fn sync(&mut self, gpu: &Gpu, max_bytes: u64) {
+        if self.uploaded < self.placements_cpu.len() {
+            let changed = sync_slice(
+                gpu,
+                &mut self.buffer,
+                "foliage arena placements",
+                wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                bytemuck::cast_slice(&self.placements_cpu),
+                self.uploaded as u64 * LEAF_BYTES,
+                max_bytes,
+            );
+            self.uploaded = self.placements_cpu.len();
+            if changed {
+                self.generation = self.generation.wrapping_add(1);
+            }
+        }
+    }
+}
+
+/// Deduplicated element geometry buckets + paged resident foliage placements.
+pub(crate) struct FoliageArena {
+    buckets: Vec<ElementBucket>,
+    bucket_map: HashMap<(u64, u64), u32>,
+    pages: Vec<FoliagePage>,
+    page_cap: u64,
+    hard_limit: u64,
+    resident_prefix: f32,
+}
+
+impl FoliageArena {
+    pub(crate) fn new(limits: &wgpu::Limits) -> Self {
+        Self::with_resident_prefix(limits, DEFAULT_RESIDENT_PREFIX)
+    }
+
+    pub(crate) fn with_resident_prefix(limits: &wgpu::Limits, resident_prefix: f32) -> Self {
+        let hard_limit = limits
+            .max_buffer_size
+            .min(limits.max_storage_buffer_binding_size)
+            & !3;
+        Self {
+            buckets: Vec::new(),
+            bucket_map: HashMap::new(),
+            pages: Vec::new(),
+            page_cap: DEFAULT_PAGE_BYTES.min(hard_limit),
+            hard_limit,
+            resident_prefix: resident_prefix.clamp(1e-4, 1.0),
+        }
+    }
+
+    /// Deduplicates `element` by deterministic content hash and returns its bucket index.
+    pub(crate) fn intern_element(&mut self, element: &Element) -> u32 {
+        let key = element_hash(element);
+        if let Some(&id) = self.bucket_map.get(&key) {
+            return id;
+        }
+        let id = self.buckets.len() as u32;
+        self.buckets.push(ElementBucket::from_element(element));
+        self.bucket_map.insert(key, id);
+        id
+    }
+
+    /// Packs a tree's resident stratified prefix placements into a page and
+    /// deduplicates its `Element` into an `ElementBucket`.
+    pub(crate) fn push_foliage(&mut self, foliage: &mesh::Foliage) -> Result<FoliageSpan> {
+        let bucket = self.intern_element(&foliage.element);
+        let leaves = &foliage.instances.leaves;
+        let total = leaves.len();
+        if total == 0 {
+            return Ok(FoliageSpan {
+                bucket,
+                page: 0,
+                first_placement: 0,
+                resident_count: 0,
+                total_count: 0,
+                resident_share: 1.0,
+            });
+        }
+        let resident_count = if total <= FULL_RESIDENT_THRESHOLD {
+            total
+        } else {
+            ((total as f32 * self.resident_prefix).ceil() as usize).clamp(1, total)
+        };
+        let bytes = (resident_count as u64)
+            .checked_mul(LEAF_BYTES)
+            .unwrap_or(u64::MAX);
+        let max_leaves = (u32::MAX / 3) as usize;
+        if resident_count > max_leaves || bytes > self.hard_limit {
+            return Err(RenderError::Oversize {
+                buffer: "foliage arena placements",
+                bytes,
+                limit: self.hard_limit,
+            });
+        }
+
+        let needs_new_page = self.pages.last().is_none_or(|p| {
+            let next = p.placements_cpu.len() as u64 + resident_count as u64;
+            !p.placements_cpu.is_empty()
+                && (next > max_leaves as u64 || next.saturating_mul(LEAF_BYTES) > self.page_cap)
+        });
+        if needs_new_page {
+            self.pages.push(FoliagePage::new());
+        }
+        let page_idx = (self.pages.len() - 1) as u32;
+        let page = self.pages.last_mut().unwrap();
+        let first_placement = page.placements_cpu.len() as u32;
+        page.placements_cpu
+            .extend_from_slice(&leaves[..resident_count]);
+
+        Ok(FoliageSpan {
+            bucket,
+            page: page_idx,
+            first_placement,
+            resident_count: resident_count as u32,
+            total_count: total as u32,
+            resident_share: resident_count as f32 / total as f32,
+        })
+    }
+
+    pub(crate) fn sync(&mut self, gpu: &Gpu) {
+        for bucket in &mut self.buckets {
+            bucket.sync(gpu);
+        }
+        let hard = self.hard_limit;
+        for page in &mut self.pages {
+            page.sync(gpu, hard);
+        }
+    }
+
+    pub(crate) fn buckets(&self) -> &[ElementBucket] {
+        &self.buckets
+    }
+
+    pub(crate) fn bucket(&self, id: u32) -> Option<&ElementBucket> {
+        self.buckets.get(id as usize)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn pages(&self) -> &[FoliagePage] {
+        &self.pages
+    }
+
+    pub(crate) fn page(&self, id: u32) -> Option<&FoliagePage> {
+        self.pages.get(id as usize)
+    }
+
+    pub(crate) fn bytes(&self) -> u64 {
+        let b: u64 = self.buckets.iter().map(ElementBucket::bytes).sum();
+        let p: u64 = self.pages.iter().map(FoliagePage::bytes).sum();
+        b + p
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.buckets.clear();
+        self.bucket_map.clear();
+        self.pages.clear();
+    }
+}
+
+/// Deterministic 128-bit FNV-1a content hash of `Element` geometry & levels.
+pub(crate) fn element_hash(element: &Element) -> (u64, u64) {
+    let mut h1: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut h2: u64 = 0x8422_2325_cbf2_9ce4;
+    let mut mix = |word: u64| {
+        h1 = (h1 ^ word).wrapping_mul(0x0100_0000_01b3);
+        h2 = (h2 ^ word.rotate_left(23)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    };
+    mix(element.section_roundness.to_bits());
+    mix(element.positions.len() as u64);
+    for p in &element.positions {
+        mix(p.x.to_bits());
+        mix(p.y.to_bits());
+        mix(p.z.to_bits());
+    }
+    mix(element.indices.len() as u64);
+    for &i in &element.indices {
+        mix(u64::from(i));
+    }
+    mix(element.coords.len() as u64);
+    for &c in &element.coords {
+        mix(u64::from(c.to_bits()));
+    }
+    mix(element.level_indices.len() as u64);
+    for &i in &element.level_indices {
+        mix(u64::from(i));
+    }
+    mix(element.levels.len() as u64);
+    for l in &element.levels {
+        mix(u64::from(l.indices.start));
+        mix(u64::from(l.indices.end));
+        mix(l.deviation.to_bits());
+    }
+    (h1, h2)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use telperion_core::{
+        foliage::{ElementParams, Instances, Reference},
+        math::Vec3,
+        pipeline::executor,
+    };
+
+    fn make_foliage(element: Element, count: usize) -> mesh::Foliage {
+        let mut instances = Instances::new(Reference::spanning(
+            Vec3::new(-2.0, 0.0, -2.0),
+            Vec3::new(2.0, 4.0, 2.0),
+        ));
+        let id = [
+            1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0,
+        ];
+        for _ in 0..count {
+            instances.push(&id);
+        }
+        mesh::Foliage { element, instances }
+    }
+
+    #[test]
+    fn foliage_arena_deduplicates_elements_pages_prefixes_and_refuses_oversize() {
+        let e1 = executor::element(ElementParams::default()).expect("element 1");
+        let e2 = executor::element(ElementParams::default()).expect("element 2");
+        let alt = ElementParams {
+            section_roundness: 0.8,
+            ..ElementParams::default()
+        };
+        let e3 = executor::element(alt).expect("element 3");
+        assert_eq!(element_hash(&e1), element_hash(&e2));
+        assert_ne!(element_hash(&e1), element_hash(&e3));
+
+        let limits = wgpu::Limits {
+            max_buffer_size: 48_000,
+            max_storage_buffer_binding_size: 48_000,
+            ..wgpu::Limits::default()
+        };
+        let mut arena = FoliageArena::new(&limits);
+        let small = arena.push_foliage(&make_foliage(e1, 500)).unwrap();
+        assert_eq!(
+            (small.bucket, small.resident_count, small.total_count),
+            (0, 500, 500)
+        );
+        assert_eq!(small.resident_share, 1.0);
+
+        let large = arena.push_foliage(&make_foliage(e2, 10_000)).unwrap();
+        assert_eq!(
+            (large.bucket, large.resident_count, large.total_count),
+            (0, 1500, 10_000)
+        );
+        assert!((large.resident_share - 0.15).abs() < 1e-5);
+
+        let other = arena
+            .push_foliage(&make_foliage(e3.clone(), 15_000))
+            .unwrap();
+        assert_eq!((other.bucket, other.page, other.first_placement), (1, 1, 0));
+        assert_eq!(arena.buckets().len(), 2);
+        assert_eq!(arena.pages().len(), 2);
+
+        let err = arena
+            .push_foliage(&make_foliage(e3, 30_000))
+            .expect_err("4500 resident leaves * 12 B = 54_000 B > 48_000 B");
+        assert!(matches!(
+            err,
+            RenderError::Oversize {
+                buffer: "foliage arena placements",
+                ..
+            }
+        ));
+    }
+}
