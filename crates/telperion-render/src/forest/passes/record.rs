@@ -154,6 +154,9 @@ impl ForestRenderer {
         if !map {
             return;
         }
+        if let Some((terrain, pipelines)) = self.terrain_parts() {
+            terrain.draw_shadow(pipelines, &mut pass, &self.batch_light_group);
+        }
         let hero_stride = shadow_foliage_stride(ForestTier::Hero, ctx.stride, ctx.wide_shadow);
         for &i in ctx.heroes {
             let Some(slot) = self.hero_pool.get(i) else {
@@ -267,7 +270,13 @@ impl ForestRenderer {
         );
         self.scene.bind(&mut pass);
         self.shadow.bind(&mut pass);
-        let room = self.scene.draw(&mut pass, View::Whole, false);
+        // Sculpted ground replaces the flat disc; it is drawn after the trees
+        // so the depth they wrote keeps it from shading what they cover.
+        let terrain = self.terrain_parts();
+        let room = match terrain {
+            Some(_) => self.scene.draw_sky(&mut pass),
+            None => self.scene.draw(&mut pass, View::Whole, false),
+        };
         stats.draw_calls += room.draw_calls;
         stats.triangles = stats.triangles.saturating_add(room.triangles);
 
@@ -349,6 +358,14 @@ impl ForestRenderer {
                         stats.foliage_instances.saturating_add(drawn.instances);
                 }
             }
+        }
+
+        if let Some((terrain, pipelines)) = terrain {
+            self.scene.bind(&mut pass);
+            self.shadow.bind(&mut pass);
+            terrain.draw(pipelines, &mut pass);
+            stats.draw_calls += 1;
+            stats.triangles = stats.triangles.saturating_add(terrain.triangles());
         }
     }
 }

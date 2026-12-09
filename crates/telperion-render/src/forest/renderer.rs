@@ -17,6 +17,7 @@ use crate::{
         hero_pool::{HeroPool, HeroSource},
         pack_cache::BatchState,
         shadow_pack::ShadowState,
+        terrain::{TerrainGpu, TerrainPipelines},
         tree::{reset_hero_wind, ForestTree},
         TierPolicy, TreePlacement,
     },
@@ -49,6 +50,8 @@ pub struct ForestMemory {
     pub foliage_arena: u64,
     pub gpu_table: u64,
     pub hero_pool: u64,
+    /// The sculpted ground's vertex and index buffers; zero on flat ground.
+    pub terrain: u64,
     pub total: u64,
 }
 
@@ -81,6 +84,10 @@ pub struct ForestRenderer {
     pub(super) revision: u64,
     surface: Surface,
     pub(super) frame_failed: Arc<Mutex<Option<String>>>,
+    /// Sculpted ground in place of the flat disc, and its pipelines, built
+    /// the first time a surface is set (fn-392).
+    pub(super) terrain: Option<TerrainGpu>,
+    pub(super) terrain_pipelines: Option<TerrainPipelines>,
 }
 
 impl ForestRenderer {
@@ -150,6 +157,8 @@ impl ForestRenderer {
             revision: 0,
             surface,
             frame_failed: Arc::default(),
+            terrain: None,
+            terrain_pipelines: None,
         }
     }
 
@@ -189,12 +198,14 @@ impl ForestRenderer {
             + self.shadow_state.foliage_bytes();
         let gpu_table = self.gpu_table.bytes();
         let hero_pool = self.hero_pool.bytes();
+        let terrain = self.terrain.as_ref().map_or(0, TerrainGpu::bytes);
         ForestMemory {
             wood_arena,
             foliage_arena,
             gpu_table,
             hero_pool,
-            total: wood_arena + foliage_arena + gpu_table + hero_pool,
+            terrain,
+            total: wood_arena + foliage_arena + gpu_table + hero_pool + terrain,
         }
     }
 

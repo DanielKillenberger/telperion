@@ -64,3 +64,6 @@ experiments/voxel-field/out/
 
 # Looks `species <id> --look` writes for the dev server; a run's, not the repo's.
 /harness/looks/
+
+# Rendered fly-through videos (fn-392)
+demos/

@@ -1,0 +1,158 @@
+//! A deterministic valley for a forest to stand in (fn-392): the ground and
+//! its cover, where every tree stands and which stand it belongs to, the
+//! golden-hour sky it is lit under, and a 26-second flight through it. The
+//! native fly-through capture and the browser's landscape page build the
+//! same valley from these functions.
+//!
+//! Nothing here names a family. Each tree carries the `Stand` it grows in -
+//! the open valley knoll, the pale-barked glade, the shade-tolerant mid
+//! slope, the evergreen ridge - and the caller binds each stand to the
+//! family it grows there.
+mod flight;
+mod ground;
+mod stand;
+
+use telperion_core::math::Vec3;
+
+use crate::{device::RenderError, device::Result, SceneRow};
+
+pub use flight::{landscape_camera_at, FLIGHT_SECONDS};
+pub use ground::{creek_x, landscape_terrain, terrain_height, trail_x, WATER_LEVEL};
+pub use stand::{landscape_specs, ROOT_SINK};
+
+/// The ground's edge in metres; it is centred on the origin.
+pub const EXTENT_M: f64 = 720.0;
+/// Vertices along each side of the ground's mesh.
+pub const RESOLUTION: usize = 256;
+
+/// The four stands the valley grows, by where they stand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Stand {
+    /// Open-grown valley trees on the floor and the meadow's knolls.
+    Knoll,
+    /// Pale-barked, light-demanding trees in sunlit glades.
+    Glade,
+    /// Shade-tolerant trees of the lower and middle slopes.
+    Shade,
+    /// Dark evergreen stands on the high ridges.
+    Ridge,
+}
+
+impl Stand {
+    pub const ALL: [Stand; 4] = [Stand::Knoll, Stand::Glade, Stand::Shade, Stand::Ridge];
+}
+
+/// One tree of the valley: its stand, its own seed and whole age, and where
+/// it is planted, base sunk `ROOT_SINK` into the ground, turned by `yaw`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LandscapeTree {
+    pub stand: Stand,
+    pub seed: u32,
+    pub age: f64,
+    pub position: Vec3,
+    pub yaw: f64,
+    /// One of the six curated showcase trees beside the flight's low stretch.
+    pub hero: bool,
+}
+
+/// The valley's alpine golden hour: a low golden-amber sun across the
+/// valley, a crisp clear blue zenith over a luminous pale horizon with a
+/// warm halo round the sun, clear air to the mid valley, soft blue-gold
+/// depth on the far hills, and a light breeze.
+pub fn landscape_scene_row() -> SceneRow {
+    SceneRow {
+        sun_azimuth: 112.0,
+        sun_elevation: 21.0,
+        sun_red: 4.1,
+        sun_green: 3.15,
+        sun_blue: 2.05,
+        sky_zenith_red: 0.06,
+        sky_zenith_green: 0.19,
+        sky_zenith_blue: 0.62,
+        sky_horizon_red: 0.72,
+        sky_horizon_green: 0.74,
+        sky_horizon_blue: 0.78,
+        sky_glow: 1.9,
+        haze_distance: 1150.0,
+        wind_strength: 0.44,
+        wind_direction: 62.0,
+        wind_gust: 0.36,
+        ..SceneRow::default()
+    }
+}
+
+/// A named mood for the valley: `golden`, `mist` or `noon`.
+pub fn landscape_mood_row(mood: &str) -> Result<SceneRow> {
+    let golden = landscape_scene_row();
+    let row = match mood {
+        "golden" => golden,
+        "mist" => SceneRow {
+            sun_elevation: 11.0,
+            sun_red: 2.1,
+            sun_green: 1.95,
+            sun_blue: 1.7,
+            sky_zenith_red: 0.30,
+            sky_zenith_green: 0.36,
+            sky_zenith_blue: 0.44,
+            sky_horizon_red: 0.70,
+            sky_horizon_green: 0.72,
+            sky_horizon_blue: 0.74,
+            sky_glow: 0.9,
+            haze_distance: 190.0,
+            wind_strength: 0.18,
+            ..golden
+        },
+        "noon" => SceneRow {
+            sun_azimuth: 150.0,
+            sun_elevation: 58.0,
+            sun_red: 3.064,
+            sun_green: 2.854,
+            sun_blue: 2.374,
+            sky_zenith_red: 0.11,
+            sky_zenith_green: 0.22,
+            sky_zenith_blue: 0.56,
+            sky_horizon_red: 0.60,
+            sky_horizon_green: 0.70,
+            sky_horizon_blue: 0.84,
+            sky_glow: 0.6,
+            haze_distance: 1400.0,
+            ..golden
+        },
+        other => {
+            return Err(RenderError::Scene(format!(
+                "there is no landscape mood \"{other}\"; one of golden, mist, noon"
+            )))
+        }
+    };
+    row.validate()?;
+    Ok(row)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_mood_is_a_row_the_renderer_will_have() {
+        for mood in ["golden", "mist", "noon"] {
+            landscape_mood_row(mood).unwrap().validate().unwrap();
+        }
+        assert_eq!(landscape_mood_row("golden").unwrap(), landscape_scene_row());
+        let golden = landscape_scene_row();
+        assert_eq!((golden.sun_azimuth, golden.sun_elevation), (112.0, 21.0));
+        assert!(golden.sun_red > golden.sun_green && golden.sun_green > golden.sun_blue);
+        let refused = landscape_mood_row("dusk").unwrap_err().to_string();
+        assert!(
+            refused.contains("dusk") && refused.contains("mist"),
+            "{refused}"
+        );
+    }
+
+    #[test]
+    fn the_valley_is_the_same_valley_every_time() {
+        assert_eq!(landscape_specs(96), landscape_specs(96));
+        let a = landscape_terrain(&landscape_specs(32));
+        let b = landscape_terrain(&landscape_specs(32));
+        assert_eq!(a, b);
+    }
+}

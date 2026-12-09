@@ -575,6 +575,18 @@ impl Scene {
         pass.set_bind_group(0, &self.bind_group, &[]);
     }
 
+    /// Draws the outdoor sky alone, for a frame whose ground is drawn by
+    /// someone else (a forest's sculpted terrain, fn-392).
+    pub(crate) fn draw_sky(&self, pass: &mut wgpu::RenderPass<'_>) -> crate::FrameStats {
+        pass.set_pipeline(&self.sky);
+        pass.draw(0..3, 0..1);
+        crate::FrameStats {
+            draw_calls: 1,
+            triangles: 1,
+            instances: 0,
+        }
+    }
+
     /// Draws the room: the sky behind everything outdoors, then the ground and
     /// the 1.75 m person, which share a buffer and one call. A frame that
     /// imitates a photograph leaves the person out and keeps the floor.

@@ -1,0 +1,414 @@
+import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+
+import { loadModule } from "../src/browser/module";
+import { WebForestRenderer } from "../src/browser/render/telperion_render.js";
+import {
+  bindGroveInput,
+  cameraFromPose,
+  eyeOfCamera,
+  flyStep,
+  type GroveCamera,
+} from "./grove-camera";
+import {
+  EMPTY_STATS,
+  type BuildProgress,
+  type ForestFrameStats,
+  type HudMetrics,
+} from "./grove-hud";
+import {
+  LandscapeHud,
+  type LandscapeDensity,
+  type LandscapeMood,
+} from "./landscape-hud";
+import {
+  MOVE_KEYS,
+  applyPose,
+  clampAboveTerrain,
+  loadValleyForest,
+  sampleSplinePose,
+  stepBlendPose,
+  type ResumeBlend,
+} from "./landscape-tour";
+import "./landscape.css";
+
+const DEFAULT_DENSITY: LandscapeDensity = 256;
+const DEFAULT_MOOD: LandscapeMood = "golden";
+const DEFAULT_DURATION_S = 26.0;
+const MAX_PIXEL_RATIO = 1.5;
+
+function LandscapeViewer() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const rendererRef = useRef<WebForestRenderer | null>(null);
+  const readyRef = useRef<boolean>(false);
+  const rafIdRef = useRef<number>(0);
+  const observerRef = useRef<ResizeObserver | null>(null);
+  const cameraRef = useRef<GroveCamera>(
+    cameraFromPose({ position: [-140, 94, 232], target: [30, 18, -60] }),
+  );
+  const keysRef = useRef<Set<string>>(new Set());
+  const sceneRowRef = useRef<Record<string, number>>({});
+  const windRef = useRef<number>(0.44);
+  const windTimeRef = useRef<number>(0);
+  const buildTokenRef = useRef<number>(0);
+  const loadingRef = useRef<boolean>(true);
+  const tourPlayingRef = useRef<boolean>(true);
+  const tourTimeRef = useRef<number>(0);
+  const durationRef = useRef<number>(DEFAULT_DURATION_S);
+  const resumeBlendRef = useRef<ResumeBlend | null>(null);
+
+  const [error, setError] = useState<string | null>(null);
+  const [density, setDensity] = useState<LandscapeDensity>(DEFAULT_DENSITY);
+  const [mood, setMood] = useState<LandscapeMood>(DEFAULT_MOOD);
+  const [windStrength, setWindStrength] = useState<number>(0.44);
+  const [tourPlaying, setTourPlaying] = useState<boolean>(true);
+  const [tourTime, setTourTime] = useState<number>(0);
+  const [duration, setDuration] = useState<number>(DEFAULT_DURATION_S);
+  const [hudHidden, setHudHidden] = useState<boolean>(false);
+  const [progress, setProgress] = useState<BuildProgress | null>({
+    current: 0,
+    total: DEFAULT_DENSITY,
+    label: "Initializing WebGPU valley…",
+  });
+  const [hud, setHud] = useState<HudMetrics>({
+    fps: 0,
+    frameMs: 0,
+    gpuMb: 0,
+    stats: EMPTY_STATS,
+  });
+
+  const teardown = useCallback(() => {
+    readyRef.current = false;
+    loadingRef.current = false;
+    buildTokenRef.current += 1;
+    if (rafIdRef.current !== 0) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = 0;
+    }
+    if (observerRef.current) {
+      observerRef.current.disconnect();
+      observerRef.current = null;
+    }
+    const active = rendererRef.current;
+    if (active) {
+      rendererRef.current = null;
+      try {
+        active.dispose();
+      } catch {
+        // Best-effort cleanup on fatal error or unmount.
+      }
+      try {
+        active.free();
+      } catch {
+        // Best-effort cleanup on fatal error or unmount.
+      }
+    }
+  }, []);
+
+  const failFatal = useCallback(
+    (message: string) => {
+      teardown();
+      setProgress(null);
+      setError(message);
+    },
+    [teardown],
+  );
+
+  const syncCamera = useCallback((cam: GroveCamera, liftTarget = false) => {
+    if (!readyRef.current || !rendererRef.current) return;
+    const safe = clampAboveTerrain(cam, liftTarget);
+    cameraRef.current = safe;
+    applyPose(rendererRef.current, { position: eyeOfCamera(safe), target: safe.target });
+  }, []);
+
+  const applyMood = useCallback((nextMood: LandscapeMood) => {
+    const renderer = rendererRef.current;
+    if (!readyRef.current || !renderer) return;
+    const row = JSON.parse(WebForestRenderer.landscapeMoodJson(nextMood)) as Record<string, number>;
+    sceneRowRef.current = row;
+    const nextWind = typeof row.windStrength === "number" ? row.windStrength : 0.44;
+    windRef.current = nextWind;
+    setMood(nextMood);
+    setWindStrength(nextWind);
+    renderer.setScene(JSON.stringify(row));
+  }, []);
+
+  const populateValley = useCallback(
+    async (count: LandscapeDensity) => {
+      const renderer = rendererRef.current;
+      if (!readyRef.current || !renderer) return;
+      const token = ++buildTokenRef.current;
+      loadingRef.current = true;
+      const isCurrent = () =>
+        readyRef.current && buildTokenRef.current === token && rendererRef.current === renderer;
+      try {
+        const done = await loadValleyForest(renderer, count, isCurrent, (p) => {
+          if (isCurrent()) setProgress(p);
+        });
+        if (done && isCurrent()) loadingRef.current = false;
+      } catch (e) {
+        if (isCurrent()) {
+          failFatal(e instanceof Error ? e.message : String(e));
+        }
+      }
+    },
+    [failFatal],
+  );
+
+  const pauseForFreeFly = useCallback(() => {
+    if (tourPlayingRef.current) {
+      tourPlayingRef.current = false;
+      resumeBlendRef.current = null;
+      setTourPlaying(false);
+    }
+  }, []);
+
+  const toggleTour = useCallback(() => {
+    if (!readyRef.current || !rendererRef.current) return;
+    const next = !tourPlayingRef.current;
+    tourPlayingRef.current = next;
+    setTourPlaying(next);
+    if (!next) {
+      resumeBlendRef.current = null;
+      return;
+    }
+    const eye = eyeOfCamera(cameraRef.current);
+    const target = cameraRef.current.target;
+    const spline = sampleSplinePose(tourTimeRef.current);
+    const dist = Math.hypot(
+      eye[0] - spline.position[0],
+      eye[1] - spline.position[1],
+      eye[2] - spline.position[2],
+    );
+    resumeBlendRef.current = dist > 0.25 ? { from: { position: eye, target }, elapsed: 0 } : null;
+  }, []);
+
+  const seekTour = useCallback((timeS: number) => {
+    if (!readyRef.current || !rendererRef.current) return;
+    const clamped = Math.min(durationRef.current, Math.max(0, timeS));
+    tourTimeRef.current = clamped;
+    resumeBlendRef.current = null;
+    setTourTime(clamped);
+    const pose = sampleSplinePose(clamped);
+    cameraRef.current = cameraFromPose(pose);
+    applyPose(rendererRef.current, pose);
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    if (!("gpu" in navigator) || !(navigator as Navigator & { gpu?: unknown }).gpu) {
+      setProgress(null);
+      setError(
+        "WebGPU is not available in this browser. Open this page in a recent Chromium, Chrome, or Edge browser with WebGPU enabled.",
+      );
+      return;
+    }
+
+    let disposed = false;
+
+    const resizeCanvas = () => {
+      const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+      const w = Math.max(1, Math.round((canvas.clientWidth || 1) * ratio));
+      const h = Math.max(1, Math.round((canvas.clientHeight || 1) * ratio));
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+      if (readyRef.current && rendererRef.current) {
+        rendererRef.current.resize(w, h);
+      }
+    };
+
+    const start = async () => {
+      try {
+        await loadModule();
+        if (disposed) return;
+        const len = WebForestRenderer.landscapeDuration();
+        durationRef.current = len;
+        setDuration(len);
+
+        resizeCanvas();
+        const created = (await WebForestRenderer.create(canvas)) as WebForestRenderer;
+        if (disposed) {
+          created.dispose();
+          created.free();
+          return;
+        }
+        rendererRef.current = created;
+        readyRef.current = true;
+        applyMood(DEFAULT_MOOD);
+
+        const initialPose = sampleSplinePose(0);
+        cameraRef.current = cameraFromPose(initialPose);
+        applyPose(created, initialPose);
+
+        const observer = new ResizeObserver(resizeCanvas);
+        observerRef.current = observer;
+        observer.observe(canvas);
+        void populateValley(DEFAULT_DENSITY);
+
+        let lastMs = performance.now();
+        let lastPresentedMs = lastMs;
+        let emaDt = 16.7;
+        let lastHudMs = lastMs;
+
+        const tick = (now: number) => {
+          const active = rendererRef.current;
+          if (disposed || !readyRef.current || !active) return;
+          const dtSec = Math.min(Math.max(0.1, now - lastMs) * 0.001, 0.1);
+          lastMs = now;
+
+          try {
+            if (MOVE_KEYS.some((k) => keysRef.current.has(k))) {
+              pauseForFreeFly();
+              const moved = flyStep(cameraRef.current, keysRef.current, dtSec);
+              if (moved !== cameraRef.current) syncCamera(moved, true);
+            } else if (tourPlayingRef.current && !loadingRef.current) {
+              tourTimeRef.current = (tourTimeRef.current + dtSec) % durationRef.current;
+              const targetPose = sampleSplinePose(tourTimeRef.current);
+              let activePose = targetPose;
+              if (resumeBlendRef.current) {
+                const stepped = stepBlendPose(resumeBlendRef.current, targetPose, dtSec);
+                activePose = stepped.pose;
+                if (stepped.done) resumeBlendRef.current = null;
+              }
+              cameraRef.current = cameraFromPose(activePose);
+              applyPose(active, activePose);
+            }
+
+            if (windRef.current > 0) {
+              windTimeRef.current += dtSec;
+              active.setWindTime(windTimeRef.current);
+            }
+
+            const stats = JSON.parse(active.draw()) as ForestFrameStats;
+            if (!stats.skipped) {
+              const presentedDtMs = Math.max(0.1, now - lastPresentedMs);
+              lastPresentedMs = now;
+              emaDt = emaDt * 0.88 + presentedDtMs * 0.12;
+            }
+            if (now - lastHudMs >= 100) {
+              lastHudMs = now;
+              const gpuMb = active.gpuBytes() / (1024 * 1024);
+              setHud({ fps: emaDt > 0 ? 1000 / emaDt : 0, frameMs: emaDt, gpuMb, stats });
+              if (tourPlayingRef.current) setTourTime(tourTimeRef.current);
+            }
+          } catch (e) {
+            failFatal(e instanceof Error ? e.message : String(e));
+            return;
+          }
+          rafIdRef.current = requestAnimationFrame(tick);
+        };
+        rafIdRef.current = requestAnimationFrame(tick);
+      } catch (e) {
+        if (!disposed) {
+          failFatal(e instanceof Error ? e.message : String(e));
+        }
+      }
+    };
+
+    void start();
+    return () => {
+      disposed = true;
+      teardown();
+    };
+  }, [applyMood, failFatal, pauseForFreeFly, populateValley, syncCamera, teardown]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    return bindGroveInput(
+      canvas,
+      () => cameraRef.current,
+      (next) => {
+        if (!readyRef.current || !rendererRef.current) return;
+        pauseForFreeFly();
+        syncCamera(next, false);
+      },
+      keysRef.current,
+    );
+  }, [pauseForFreeFly, syncCamera]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (e.code === "KeyH" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+        e.preventDefault();
+        setHudHidden((prev) => !prev);
+      } else if (
+        e.code === "Space" &&
+        tag !== "BUTTON" &&
+        tag !== "A" &&
+        tag !== "INPUT" &&
+        tag !== "TEXTAREA" &&
+        tag !== "SELECT"
+      ) {
+        if (!readyRef.current || !rendererRef.current) return;
+        e.preventDefault();
+        toggleTour();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [toggleTour]);
+
+  const selectDensity = (next: LandscapeDensity) => {
+    if (!readyRef.current || !rendererRef.current) return;
+    setDensity(next);
+    void populateValley(next);
+  };
+
+  const updateWind = (value: number) => {
+    if (!readyRef.current || !rendererRef.current) return;
+    setWindStrength(value);
+    windRef.current = value;
+    const nextRow = { ...sceneRowRef.current, windStrength: value };
+    sceneRowRef.current = nextRow;
+    rendererRef.current.setScene(JSON.stringify(nextRow));
+    if (value === 0) {
+      windTimeRef.current = 0;
+      rendererRef.current.setWindTime(0);
+    }
+  };
+
+  return (
+    <div className="ls-root">
+      <canvas ref={canvasRef} className="ls-canvas" />
+
+      {!error && (
+        <LandscapeHud
+          hud={hud}
+          progress={progress}
+          density={density}
+          mood={mood}
+          windStrength={windStrength}
+          tourPlaying={tourPlaying}
+          tourTime={tourTime}
+          duration={duration}
+          hudHidden={hudHidden}
+          onToggleTour={toggleTour}
+          onSeekTour={seekTour}
+          onSelectDensity={selectDensity}
+          onSelectMood={applyMood}
+          onWindChange={updateWind}
+          onToggleHud={() => setHudHidden((prev) => !prev)}
+        />
+      )}
+
+      {error && (
+        <div className="ls-error-backdrop">
+          <div className="ls-glass ls-error-card">
+            <h1 className="ls-error-title">Unable to start WebGPU Valley Landscape</h1>
+            <p className="ls-error-body">{error}</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <LandscapeViewer />
+  </StrictMode>,
+);

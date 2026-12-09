@@ -100,6 +100,11 @@ pub(crate) fn forest_foliage() -> String {
     ))
 }
 
+/// The sculpted ground under a forest, lit like the trees standing on it.
+pub(crate) fn forest_terrain() -> String {
+    lit(include_str!("shaders/forest_terrain.wgsl"))
+}
+
 pub(crate) fn forest_shadow() -> String {
     format!("{LEAF}\n{}", include_str!("shaders/forest_shadow.wgsl"))
 }
@@ -120,5 +125,6 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("forest wood", forest_wood()),
         ("forest foliage", forest_foliage()),
         ("forest shadow", forest_shadow()),
+        ("forest terrain", forest_terrain()),
     ]
 }

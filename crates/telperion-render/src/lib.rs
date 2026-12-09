@@ -59,7 +59,8 @@ pub use curve::{viewer as curve_viewer, CurveReport};
 pub use device::{Gpu, RenderError, Result};
 pub use encoder::{Encoder, Recorded};
 pub use forest::{
-    ForestMemory, ForestRenderer, ForestStats, ForestTier, TierPolicy, TreePlacement,
+    landscape, ForestMemory, ForestRenderer, ForestStats, ForestTier, TerrainMesh, TierPolicy,
+    TreePlacement,
 };
 pub use scene::{
     figure_counts, figure_lit, figure_placement, figure_placement_from, figure_points,
