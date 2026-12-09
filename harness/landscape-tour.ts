@@ -116,6 +116,8 @@ export async function loadValleyForest(
   onProgress({ current: 0, total: count, label: "Sculpting valley terrain…" });
   renderer.clear();
   renderer.loadLandscapeTerrain(count);
+  renderer.loadLandscapeUndergrowth(count);
+  renderer.setCinemaGrade(true);
 
   const specs = JSON.parse(WebForestRenderer.landscapeSpecsJson(count)) as LandscapeTreeSpec[];
   const total = specs.length;

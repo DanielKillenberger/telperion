@@ -402,12 +402,69 @@ fn sky_radiance(direction: vec3<f32>) -> vec3<f32> {
     // how a sky reads: most of its change is in the first few degrees.
     let height = sqrt(clamp(direction.y, 0.0, 1.0));
     let gradient = mix(u.sky_horizon.rgb, u.sky_zenith.rgb, height);
+    return gradient + sun_glow_radiance(direction);
+}
+
+/// The glow round the sun, a broad halo under a tight one, as a multiple of
+/// the sun the row states.
+fn sun_glow_radiance(direction: vec3<f32>) -> vec3<f32> {
     // Powers as products, so a direction facing away from the sun is a
     // clean nought and never a power of nought.
     let facing = max(dot(direction, u.sun_direction.xyz), 0.0);
     let broad = facing * facing * facing;
     let tight = broad * broad * broad * broad * broad * broad * broad * broad;
-    return gradient + u.sun.rgb * (u.atmosphere.x * (0.03 * broad + 0.08 * tight));
+    return u.sun.rgb * (u.atmosphere.x * (0.03 * broad + 0.08 * tight));
+}
+
+/// The clear blue of a valley's mid sky (fn-393): the row's zenith opened
+/// toward cerulean as far as the zenith is blue, so a grey sky stays grey.
+fn valley_cerulean() -> vec3<f32> {
+    let z = u.sky_zenith.rgb;
+    let blue = clamp((z.b - z.r) * 2.5, 0.0, 1.0);
+    return mix(z, z * vec3<f32>(3.2, 2.3, 1.35), blue);
+}
+
+/// The low sun's forward scatter in the air between the eye and a far
+/// surface (fn-393): warm light thrown toward the eye the more nearly it
+/// looks into the sun, as far as `atmosphere.w` asks. Nought on every frame
+/// that does not ask, which is every frame but a sculpted valley's, so the
+/// haze it is added to is the plain skyline there.
+fn haze_scatter(view_dir: vec3<f32>) -> vec3<f32> {
+    let facing = max(dot(view_dir, u.sun_direction.xyz), 0.0);
+    let forward = facing * facing * facing * facing * facing;
+    return u.sun.rgb * (0.22 * forward * u.atmosphere.w);
+}
+
+/// Aerial haze over a lit forest surface, shared by its wood, leaves and
+/// ground so a ridge and the trees on it fade alike. Without a sculpted
+/// valley (`atmosphere.w` nought) it is the skyline's colour over distance
+/// past 60 m, exactly as before. Over a valley the near and middle ground
+/// keep their colour, the scatter wakes only past about 100 m, and ridges
+/// from 180 to 400 m sink into a veil cooled toward the mid sky's blue away
+/// from the sun and warmed toward it.
+fn aerial_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
+    let reach = u.atmosphere.y;
+    if (reach <= 0.0) {
+        return radiance;
+    }
+    let delta = world - u.eye.xyz;
+    let dist = length(delta);
+    let view = delta / max(dist, 1e-6);
+    let beyond = max(dist - 60.0, 0.0);
+    let plain = (1.0 - exp(-beyond / max(reach * 2.0, 1.0))) * 0.72;
+    let across = vec3<f32>(delta.x, 0.0, delta.z);
+    let skyline = sky_radiance(across / max(length(across), 1e-6));
+    let valley = u.atmosphere.w;
+    let far = smoothstep(130.0, 540.0, dist);
+    // The valley's veil stops at 0.36 and rises gently, so high aerial views
+    // keep their wooded far ridges crisp (fn-393: 0.62, then 0.48, milky).
+    let factor = mix(plain, 0.36 * far, valley);
+    let scatter = haze_scatter(view) * mix(1.0, smoothstep(100.0, 260.0, dist), valley);
+    let blue = sqrt(max(u.sky_horizon.rgb * valley_cerulean(), vec3<f32>(0.0))) * 1.25;
+    let level = normalize(across + vec3<f32>(0.0, 1e-6, 0.0));
+    let away = 1.0 - max(dot(level, u.sun_direction.xyz), 0.0);
+    let veil = mix(skyline, blue, 0.45 * away * valley) + scatter;
+    return mix(radiance, veil, factor);
 }
 
 /// The ground's tonal field at a place on it, in 0..1: value noise on the leaf

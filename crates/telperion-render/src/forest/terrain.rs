@@ -8,7 +8,7 @@ use wgpu::util::DeviceExt;
 use crate::{
     buffer::Owned,
     device::{Gpu, RenderError, Result},
-    forest::{batch::ForestBatch, ForestRenderer},
+    forest::{batch::ForestBatch, reflection::PlanarReflection, ForestRenderer},
     pass::{depth_pipeline, lit_pipeline, Depth, Stage, Surface},
     shaders,
 };
@@ -122,9 +122,11 @@ pub(crate) fn check_limits(
     Ok(index_count as u32)
 }
 
-/// The two pipelines the ground is drawn through, compiled once.
+/// The pipelines the ground is drawn through, compiled once: lit into the
+/// frame, lit at one sample into the creek's mirror, and into the sun's map.
 pub(crate) struct TerrainPipelines {
     lit: wgpu::RenderPipeline,
+    mirror: wgpu::RenderPipeline,
     caster: wgpu::RenderPipeline,
 }
 
@@ -133,6 +135,7 @@ impl TerrainPipelines {
         gpu: &Gpu,
         scene_layout: &wgpu::BindGroupLayout,
         shadow_layout: &wgpu::BindGroupLayout,
+        mirror_layout: &wgpu::BindGroupLayout,
         batch: &ForestBatch,
         surface: Surface,
     ) -> Self {
@@ -144,15 +147,37 @@ impl TerrainPipelines {
                 attributes,
             })
         };
+        let groups = [
+            Some(scene_layout),
+            None,
+            Some(shadow_layout),
+            Some(mirror_layout),
+        ];
         let lit = lit_pipeline(
             gpu,
-            &[Some(scene_layout), None, Some(shadow_layout)],
+            &groups,
             &module,
             surface,
             &[buffer(&ATTRIBUTES)],
             Depth::Surface,
             Stage::LIT,
             "forest terrain",
+        );
+        let mirror = lit_pipeline(
+            gpu,
+            &groups,
+            &module,
+            Surface {
+                format: surface.format,
+                samples: 1,
+            },
+            &[buffer(&ATTRIBUTES)],
+            Depth::Surface,
+            Stage {
+                vertex: "vertex",
+                fragment: "mirror_fragment",
+            },
+            "forest terrain mirror",
         );
         let caster = depth_pipeline(
             gpu,
@@ -162,7 +187,11 @@ impl TerrainPipelines {
             &[buffer(&ATTRIBUTES[..1])],
             "forest terrain shadow",
         );
-        Self { lit, caster }
+        Self {
+            lit,
+            mirror,
+            caster,
+        }
     }
 }
 
@@ -220,9 +249,19 @@ impl TerrainGpu {
         self.index_count / 3
     }
 
-    /// Draws the lit surface; the scene and shadow groups are already bound.
+    /// Draws the lit surface; the scene, shadow and mirror groups are bound.
     pub(crate) fn draw(&self, pipelines: &TerrainPipelines, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_pipeline(&pipelines.lit);
+        self.draw_indexed(pass);
+    }
+
+    /// Draws what stands above the water into the creek's mirror.
+    pub(crate) fn draw_mirror(
+        &self,
+        pipelines: &TerrainPipelines,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) {
+        pass.set_pipeline(&pipelines.mirror);
         self.draw_indexed(pass);
     }
 
@@ -260,27 +299,48 @@ pub(crate) fn caster_bounds(terrain: Bounds) -> Bounds {
 
 impl ForestRenderer {
     /// Stands the forest on this sculpted surface in place of the flat
-    /// ground disc, or back on the disc with `None`. The surface casts into
-    /// the shared shadow map, so the cached map is redrawn.
+    /// ground disc, under the valley's clouded sky with the creek's mirror,
+    /// or back on the disc with `None`. The surface casts into the shared
+    /// shadow map, so the cached map is redrawn.
     pub fn set_terrain(&mut self, terrain: Option<&TerrainMesh>) -> Result<()> {
         self.terrain = match terrain {
             Some(mesh) => {
                 let uploaded = TerrainGpu::upload(&self.gpu, mesh)?;
+                let mirror = match self.reflection.take() {
+                    Some(mirror) => mirror,
+                    None => PlanarReflection::new(
+                        &self.gpu,
+                        &self.scene,
+                        self.csm.layout(),
+                        &self.batch,
+                        self.surface(),
+                    ),
+                };
                 if self.terrain_pipelines.is_none() {
                     self.terrain_pipelines = Some(TerrainPipelines::new(
                         &self.gpu,
                         self.scene.layout(),
-                        self.shadow.layout(),
+                        self.csm.layout(),
+                        mirror.layout(),
                         &self.batch,
                         self.surface(),
                     ));
                 }
+                self.reflection = Some(mirror);
+                self.scene.set_scatter(1.0);
                 Some(uploaded)
             }
-            None => None,
+            None => {
+                if let Some(mirror) = self.reflection.as_mut() {
+                    mirror.release();
+                }
+                self.scene.set_scatter(0.0);
+                None
+            }
         };
         self.revision = self.revision.wrapping_add(1);
         self.shadow_state.invalidate();
+        self.near_shadow_state.invalidate();
         Ok(())
     }
 
@@ -293,90 +353,15 @@ impl ForestRenderer {
     pub(super) fn terrain_parts(&self) -> Option<(&TerrainGpu, &TerrainPipelines)> {
         Some((self.terrain.as_ref()?, self.terrain_pipelines.as_ref()?))
     }
+
+    /// The surface, its pipelines and the creek's mirror, while one is set.
+    pub(super) fn valley_parts(
+        &self,
+    ) -> Option<(&TerrainGpu, &TerrainPipelines, &PlanarReflection)> {
+        let (terrain, pipelines) = self.terrain_parts()?;
+        Some((terrain, pipelines, self.reflection.as_ref()?))
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn quad() -> TerrainMesh {
-        TerrainMesh {
-            positions: vec![
-                [0.0, 0.0, 0.0],
-                [1.0, 0.5, 0.0],
-                [0.0, 0.0, 1.0],
-                [1.0, 2.0, 1.0],
-            ],
-            normals: vec![[0.0, 1.0, 0.0]; 4],
-            meta: vec![[0.0, 1.0, 0.0, 0.0]; 4],
-            indices: vec![0, 1, 2, 2, 1, 3],
-        }
-    }
-
-    #[test]
-    fn a_sound_mesh_is_taken_and_its_box_holds_every_vertex() {
-        let mesh = quad();
-        mesh.validate().unwrap();
-        let b = mesh.bounds().unwrap();
-        assert_eq!((b.min.y, b.max.y), (0.0, 2.0));
-        assert_eq!(mesh.interleaved().len(), 40);
-        assert_eq!(&mesh.interleaved()[10..13], &[1.0, 0.5, 0.0]);
-    }
-
-    #[test]
-    fn a_broken_mesh_is_refused_by_what_is_wrong() {
-        let mut short = quad();
-        short.normals.pop();
-        assert!(short
-            .validate()
-            .unwrap_err()
-            .to_string()
-            .contains("normals"));
-        let mut past = quad();
-        past.indices[5] = 9;
-        assert!(past.validate().unwrap_err().to_string().contains("index 9"));
-        let mut torn = quad();
-        torn.indices.pop();
-        assert!(torn
-            .validate()
-            .unwrap_err()
-            .to_string()
-            .contains("triangles"));
-        let mut nan = quad();
-        nan.positions[1][1] = f32::NAN;
-        assert!(nan.validate().unwrap_err().to_string().contains("finite"));
-        assert!(TerrainMesh::default().bounds().is_none());
-    }
-
-    #[test]
-    fn an_oversize_surface_is_refused_by_name() {
-        let limits = wgpu::Limits {
-            max_buffer_size: 4_000,
-            ..wgpu::Limits::default()
-        };
-        assert_eq!(check_limits(&limits, 100, 999).unwrap(), 999);
-        let error = check_limits(&limits, 101, 3).unwrap_err().to_string();
-        assert!(error.contains("terrain vertices"), "{error}");
-        let error = check_limits(&limits, 3, 1_001).unwrap_err().to_string();
-        assert!(error.contains("terrain indices"), "{error}");
-    }
-
-    #[test]
-    fn caster_bounds_preserves_full_terrain_span() {
-        let mut hill = quad();
-        hill.positions = vec![
-            [-200.0, -2.5, -180.0],
-            [240.0, 42.0, -180.0],
-            [-200.0, 5.0, 210.0],
-            [240.0, 18.0, 210.0],
-        ];
-        let expected = hill.bounds().unwrap();
-        assert_eq!(expected.min, Vec3::new(-200.0, -2.5, -180.0));
-        assert_eq!(expected.max, Vec3::new(240.0, 42.0, 210.0));
-        assert_eq!(caster_bounds(expected), expected);
-        if let Ok(gpu) = pollster::block_on(Gpu::request(None)) {
-            let uploaded = TerrainGpu::upload(&gpu, &hill).unwrap();
-            assert_eq!(uploaded.caster_bounds(), expected);
-        }
-    }
-}
+mod tests;

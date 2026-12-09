@@ -26,6 +26,7 @@ pub const RESOLUTION: u32 = 2_048;
 /// depth-only pipelines are drawn under.
 pub struct Shadow {
     view: wgpu::TextureView,
+    sampler: wgpu::Sampler,
     /// The map itself, which only a host-side readback has any use for: the
     /// view keeps the texture alive for a frame on its own.
     #[cfg(not(target_arch = "wasm32"))]
@@ -144,6 +145,7 @@ impl Shadow {
 
         Self {
             view,
+            sampler,
             #[cfg(not(target_arch = "wasm32"))]
             map,
             sampled,
@@ -269,8 +271,12 @@ impl Shadow {
         pass.set_bind_group(2, &self.sampled, &[]);
     }
 
-    pub(crate) fn sampled(&self) -> &wgpu::BindGroup {
-        &self.sampled
+    pub(crate) fn view(&self) -> &wgpu::TextureView {
+        &self.view
+    }
+
+    pub(crate) fn sampler(&self) -> &wgpu::Sampler {
+        &self.sampler
     }
 
     /// The map as the device holds it, a depth per texel, row by row. The

@@ -2,7 +2,9 @@
 //! bind group builders.
 
 mod draw;
+mod mirror;
 mod pack;
+pub(crate) use mirror::MirrorPipelines;
 use pack::{storage_entry, uniform_entry};
 pub(crate) use pack::{
     FoliagePackBuffer, ForestLightUniform, PackFoliageJob, PackWoodJob, WoodPackBuffer,
@@ -54,6 +56,10 @@ pub(crate) struct ForestBatch {
     /// The depth-only module, kept so sculpted ground builds its caster
     /// from the same source without compiling it twice.
     pub(super) shadow_module: wgpu::ShaderModule,
+    /// The lit modules, kept so the creek's mirror builds its one-sample
+    /// pipelines from the same source (fn-393).
+    wood_module: wgpu::ShaderModule,
+    foliage_module: wgpu::ShaderModule,
 }
 
 impl ForestBatch {
@@ -238,6 +244,8 @@ impl ForestBatch {
             shadow_wood,
             shadow_foliage,
             shadow_module: shadow_mod,
+            wood_module: wood_mod,
+            foliage_module: foliage_mod,
         }
     }
 

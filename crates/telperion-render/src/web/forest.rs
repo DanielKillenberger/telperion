@@ -221,6 +221,28 @@ impl WebForestRenderer {
         }
     }
 
+    /// Sets the tier policy's hero capacity, hero and mid thresholds in
+    /// pixels, and the mid and far foliage prefix shares; the rest stays.
+    #[wasm_bindgen(js_name = setTierPolicy)]
+    pub fn set_tier_policy(
+        &self,
+        max_heroes: u32,
+        hero_px: f64,
+        mid_px: f64,
+        mid_prefix: f32,
+        far_prefix: f32,
+    ) {
+        if let Ok(mut live) = self.borrow() {
+            let mut policy = live.forest.tier_policy();
+            policy.max_heroes = max_heroes as usize;
+            policy.hero_px = hero_px;
+            policy.mid_px = mid_px;
+            policy.mid_prefix = mid_prefix;
+            policy.far_prefix = far_prefix;
+            live.forest.set_tier_policy(policy);
+        }
+    }
+
     /// Updates the camera position and look-at target (metres, Y up).
     #[wasm_bindgen(js_name = setCamera)]
     pub fn set_camera(&self, px: f64, py: f64, pz: f64, tx: f64, ty: f64, tz: f64) {
@@ -324,6 +346,51 @@ impl WebForestRenderer {
         if let Ok(mut live) = self.borrow() {
             let _ = live.forest.set_terrain(None);
         }
+    }
+
+    /// Builds the valley floor's undergrowth for `tree_count` trees and lays it.
+    #[wasm_bindgen(js_name = loadLandscapeUndergrowth)]
+    pub fn load_landscape_undergrowth(&self, tree_count: u32) -> std::result::Result<(), JsValue> {
+        let specs = landscape::landscape_specs(tree_count as usize);
+        let data = landscape::landscape_undergrowth(&specs);
+        let mut live = self.borrow()?;
+        live.forest.set_undergrowth(Some(&data)).map_err(js_val)
+    }
+
+    /// Removes the undergrowth from the floor.
+    #[wasm_bindgen(js_name = clearUndergrowth)]
+    pub fn clear_undergrowth(&self) {
+        if let Ok(mut live) = self.borrow() {
+            let _ = live.forest.set_undergrowth(None);
+        }
+    }
+
+    /// Turns the cinema grade on or off.
+    #[wasm_bindgen(js_name = setCinemaGrade)]
+    pub fn set_cinema_grade(&self, enabled: bool) {
+        if let Ok(mut live) = self.borrow() {
+            live.forest.set_cinema_grade(enabled);
+        }
+    }
+
+    /// The forest's live GPU bytes by owner, as JSON.
+    #[wasm_bindgen(js_name = memoryJson)]
+    pub fn memory_json(&self) -> String {
+        let mem = self
+            .borrow()
+            .map(|live| live.forest.gpu_bytes())
+            .unwrap_or_default();
+        json!({
+            "woodArena": mem.wood_arena,
+            "foliageArena": mem.foliage_arena,
+            "gpuTable": mem.gpu_table,
+            "heroPool": mem.hero_pool,
+            "terrain": mem.terrain,
+            "undergrowth": mem.undergrowth,
+            "post": mem.post,
+            "total": mem.total,
+        })
+        .to_string()
     }
 
     /// Returns `tree_count` deterministic valley placements as compact JSON.

@@ -75,6 +75,8 @@ pub(crate) struct HeroSlot {
     pub(crate) organ_group: Option<wgpu::BindGroup>,
     pub(crate) light_uniform: Owned,
     pub(crate) light_group: wgpu::BindGroup,
+    pub(crate) near_light_uniform: Owned,
+    pub(crate) near_light_group: wgpu::BindGroup,
     pub(crate) last_selection: Option<(Camera, (u32, u32), Option<f32>)>,
 }
 
@@ -145,6 +147,8 @@ impl HeroSlot {
         let (scene_uniform, scene_group) = scene.create_uniform_buffer(gpu, "hero tree uniforms");
         let (light_uniform, light_group) =
             shadow.create_light_buffer(gpu, "hero tree light uniforms");
+        let (near_light_uniform, near_light_group) =
+            shadow.create_light_buffer(gpu, "hero tree near light uniforms");
 
         Ok(Self {
             tree_id,
@@ -164,6 +168,8 @@ impl HeroSlot {
             organ_group,
             light_uniform,
             light_group,
+            near_light_uniform,
+            near_light_group,
             last_selection: None,
         })
     }
@@ -187,6 +193,7 @@ impl HeroSlot {
             + self.scene_uniform.size()
             + self.organ_uniform.as_ref().map_or(0, |b| b.size())
             + self.light_uniform.size()
+            + self.near_light_uniform.size()
     }
 }
 

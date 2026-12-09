@@ -175,6 +175,10 @@ pub struct Scene {
     wind_time: f32,
     /// Realized leaf prefix share written into `leaf_box_extent.w`.
     foliage_prefix: f32,
+    /// How much of the low sun's forward scatter the haze takes, written
+    /// into `atmosphere.w` (fn-393): one over a forest's sculpted valley,
+    /// nought everywhere else, which leaves every other frame as it was.
+    scatter: f32,
     layout: wgpu::BindGroupLayout,
     bind_group: wgpu::BindGroup,
     uniforms: crate::buffer::Owned,
@@ -342,6 +346,7 @@ impl Scene {
             motion: telperion_core::motion::MotionRig::default(),
             wind_time: 0.0,
             foliage_prefix: 1.0,
+            scatter: 0.0,
             layout,
             bind_group,
             uniforms,
@@ -482,6 +487,11 @@ impl Scene {
         self.foliage_prefix = share.clamp(1e-4, 1.0);
     }
 
+    /// How much of the low sun's forward scatter the haze takes (fn-393).
+    pub(crate) fn set_scatter(&mut self, share: f32) {
+        self.scatter = share.clamp(0.0, 1.0);
+    }
+
     /// The box the flowers that are up were quantised against, and their
     /// floret; none where the tree flowers nowhere, and then no organ block
     /// is written.
@@ -573,18 +583,6 @@ impl Scene {
     /// leaves the room out still needs the light.
     pub fn bind(&self, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_bind_group(0, &self.bind_group, &[]);
-    }
-
-    /// Draws the outdoor sky alone, for a frame whose ground is drawn by
-    /// someone else (a forest's sculpted terrain, fn-392).
-    pub(crate) fn draw_sky(&self, pass: &mut wgpu::RenderPass<'_>) -> crate::FrameStats {
-        pass.set_pipeline(&self.sky);
-        pass.draw(0..3, 0..1);
-        crate::FrameStats {
-            draw_calls: 1,
-            triangles: 1,
-            instances: 0,
-        }
     }
 
     /// Draws the room: the sky behind everything outdoors, then the ground and

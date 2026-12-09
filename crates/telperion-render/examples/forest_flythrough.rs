@@ -13,9 +13,9 @@ use telperion_core::{mesh, presets::Preset, Family};
 use telperion_render::{
     landscape::{
         landscape_camera_at, landscape_scene_row, landscape_specs, landscape_terrain,
-        LandscapeTree, Stand, FLIGHT_SECONDS,
+        landscape_undergrowth, LandscapeTree, Stand, FLIGHT_SECONDS,
     },
-    write_png, ForestRenderer, ForestStats, Gpu, Session, TreePlacement, STILL_FORMAT,
+    write_png, ForestRenderer, ForestStats, Gpu, Session, TierPolicy, TreePlacement, STILL_FORMAT,
 };
 
 const TREES: usize = 1024;
@@ -71,12 +71,26 @@ fn grow(batch: &[LandscapeTree]) -> Result<Vec<Grown>, String> {
 fn build(gpu: Gpu) -> Result<ForestRenderer, String> {
     let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
     forest.set_scene(landscape_scene_row());
+    // Eight showcase trees resident at once, and fuller crowns further out.
+    forest.set_tier_policy(TierPolicy {
+        max_heroes: 8,
+        hero_px: 460.0,
+        mid_px: 150.0,
+        mid_prefix: 0.22,
+        far_prefix: 0.07,
+        ..Default::default()
+    });
     let started = Instant::now();
     let specs = landscape_specs(TREES);
     let terrain = landscape_terrain(&specs);
     forest
         .set_terrain(Some(&terrain))
         .map_err(|e| e.to_string())?;
+    let undergrowth = landscape_undergrowth(&specs);
+    forest
+        .set_undergrowth(Some(&undergrowth))
+        .map_err(|e| e.to_string())?;
+    forest.set_cinema_grade(true);
     let mut leaves = 0usize;
     for batch in specs.chunks(BATCH) {
         for (tree, family, built) in grow(batch)? {
@@ -92,6 +106,14 @@ fn build(gpu: Gpu) -> Result<ForestRenderer, String> {
         forest.len(),
         terrain.positions.len(),
         started.elapsed().as_secs_f64()
+    );
+    println!(
+        "undergrowth: {} tufts, {} fronds, {} reeds, {} stones, {:.1} MB on the GPU; cinema grade on",
+        undergrowth.tufts.len(),
+        undergrowth.fronds.len(),
+        undergrowth.reeds.len(),
+        undergrowth.stones.len(),
+        forest.gpu_bytes().undergrowth as f64 / 1e6
     );
     Ok(forest)
 }

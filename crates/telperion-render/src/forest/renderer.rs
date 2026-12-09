@@ -13,12 +13,17 @@ use crate::{
     forest::{
         arena::{FoliageArena, WoodArena},
         batch::ForestBatch,
+        csm::ForestShadow,
         gpu_table::{step_far_wind, ForestGpuTable},
         hero_pool::{HeroPool, HeroSource},
+        near_pack::NearShadowState,
         pack_cache::BatchState,
+        post::{CinemaPost, PostPipelines},
+        reflection::PlanarReflection,
         shadow_pack::ShadowState,
         terrain::{TerrainGpu, TerrainPipelines},
         tree::{reset_hero_wind, ForestTree},
+        undergrowth::{UndergrowthGpu, UndergrowthPipelines},
         TierPolicy, TreePlacement,
     },
     pass::{self, Surface, Target, MULTISAMPLE},
@@ -52,6 +57,10 @@ pub struct ForestMemory {
     pub hero_pool: u64,
     /// The sculpted ground's vertex and index buffers; zero on flat ground.
     pub terrain: u64,
+    /// The undergrowth's meshes, kinds and instances; zero without any.
+    pub undergrowth: u64,
+    /// The cinema grade's picture and glow textures; zero while it is off.
+    pub post: u64,
     pub total: u64,
 }
 
@@ -62,6 +71,7 @@ pub struct ForestRenderer {
     pub(super) gpu: Gpu,
     pub(super) scene: Scene,
     pub(super) shadow: Shadow,
+    pub(super) csm: ForestShadow,
     pub(super) curve_draw: CurveDraw,
     pub(super) foliage_pipelines: FoliagePipelines,
     pub(super) wind_layout: wgpu::BindGroupLayout,
@@ -74,9 +84,10 @@ pub struct ForestRenderer {
     pub(super) batch_light_group: wgpu::BindGroup,
     pub(super) batch_state: BatchState,
     pub(super) shadow_state: ShadowState,
+    pub(super) near_shadow_state: NearShadowState,
     pub(super) frame_index: u64,
     pub(super) trees: Vec<ForestTree>,
-    bounds: Option<Bounds>,
+    pub(super) bounds: Option<Bounds>,
     pub(super) policy: TierPolicy,
     pub(super) wind_time: f32,
     pub(super) wind_revision: u64,
@@ -88,6 +99,16 @@ pub struct ForestRenderer {
     /// the first time a surface is set (fn-392).
     pub(super) terrain: Option<TerrainGpu>,
     pub(super) terrain_pipelines: Option<TerrainPipelines>,
+    /// The valley's clouded sky and the creek's mirror, built with the
+    /// first sculpted surface and released with the last (fn-393).
+    pub(super) reflection: Option<PlanarReflection>,
+    /// The floor's instanced undergrowth and its pipelines (fn-393).
+    pub(super) undergrowth: Option<UndergrowthGpu>,
+    pub(super) undergrowth_pipelines: Option<UndergrowthPipelines>,
+    /// The optional cinema grade, off by default, and what it draws with.
+    pub(super) cinema_grade: bool,
+    pub(super) post: Option<CinemaPost>,
+    pub(super) post_pipelines: Option<PostPipelines>,
 }
 
 impl ForestRenderer {
@@ -108,6 +129,7 @@ impl ForestRenderer {
             ),
         };
         let shadow = Shadow::new(&gpu);
+        let csm = ForestShadow::new(&gpu, &shadow);
         let scene = Scene::new(&gpu, surface, &shadow);
         let wind_layout = WindGpu::make_layout(&gpu);
         let wood_plain = crate::shaders::module(&gpu, "wood", crate::shaders::wood(false));
@@ -126,15 +148,17 @@ impl ForestRenderer {
         let wood_arena = WoodArena::new(&limits);
         let foliage_arena = FoliageArena::new(&limits);
         let gpu_table = ForestGpuTable::new(&limits);
-        let batch = ForestBatch::new(&gpu, scene.layout(), shadow.layout(), surface);
+        let batch = ForestBatch::new(&gpu, scene.layout(), csm.layout(), surface);
         let (batch_light_uniform, batch_light_group) =
             batch.create_shadow_light_buffer(&gpu, "forest batch wood shadow light");
+        let near_shadow_state = NearShadowState::new(&gpu, &batch);
         let policy = TierPolicy::default();
         let hero_pool = HeroPool::with_capacity(policy.max_heroes);
         Self {
             gpu,
             scene,
             shadow,
+            csm,
             curve_draw,
             foliage_pipelines,
             wind_layout,
@@ -147,6 +171,7 @@ impl ForestRenderer {
             batch_light_group,
             batch_state: BatchState::new(),
             shadow_state: ShadowState::new(),
+            near_shadow_state,
             frame_index: 0,
             trees: Vec::new(),
             bounds: None,
@@ -159,6 +184,12 @@ impl ForestRenderer {
             frame_failed: Arc::default(),
             terrain: None,
             terrain_pipelines: None,
+            reflection: None,
+            undergrowth: None,
+            undergrowth_pipelines: None,
+            cinema_grade: false,
+            post: None,
+            post_pipelines: None,
         }
     }
 
@@ -183,7 +214,7 @@ impl ForestRenderer {
     }
 
     pub fn shadow_cached(&self) -> bool {
-        self.shadow_state.cached()
+        self.shadow_state.cached() && self.near_shadow_state.cached()
     }
 
     /// Reports live GPU buffer bytes held by the forest arenas, descriptor tables,
@@ -192,20 +223,36 @@ impl ForestRenderer {
         let wood_arena = self.wood_arena.bytes()
             + self.batch_state.wood_bytes()
             + self.shadow_state.wood_bytes()
-            + self.batch_light_uniform.size();
+            + self.near_shadow_state.wood_bytes()
+            + self.batch_light_uniform.size()
+            + self.csm.uniform_bytes();
         let foliage_arena = self.foliage_arena.bytes()
             + self.batch_state.foliage_bytes()
-            + self.shadow_state.foliage_bytes();
+            + self.shadow_state.foliage_bytes()
+            + self.near_shadow_state.foliage_bytes();
         let gpu_table = self.gpu_table.bytes();
         let hero_pool = self.hero_pool.bytes();
-        let terrain = self.terrain.as_ref().map_or(0, TerrainGpu::bytes);
+        // The creek's mirror is the ground's own, and lives only while it does.
+        let terrain = self.terrain.as_ref().map_or(0, |ground| {
+            ground.bytes() + self.reflection.as_ref().map_or(0, PlanarReflection::bytes)
+        });
+        let undergrowth = self.undergrowth.as_ref().map_or(0, UndergrowthGpu::bytes);
+        let post = self.post_bytes();
         ForestMemory {
             wood_arena,
             foliage_arena,
             gpu_table,
             hero_pool,
             terrain,
-            total: wood_arena + foliage_arena + gpu_table + hero_pool + terrain,
+            undergrowth,
+            post,
+            total: wood_arena
+                + foliage_arena
+                + gpu_table
+                + hero_pool
+                + terrain
+                + undergrowth
+                + post,
         }
     }
 
@@ -310,6 +357,7 @@ impl ForestRenderer {
         });
         self.revision = self.revision.wrapping_add(1);
         self.shadow_state.invalidate();
+        self.near_shadow_state.invalidate();
         self.batch_state.invalidate();
         Ok(index)
     }
@@ -323,6 +371,10 @@ impl ForestRenderer {
         self.hero_pool.clear();
         self.batch_state.clear();
         self.shadow_state.clear();
+        self.near_shadow_state.clear();
+        if let Some(mirror) = self.reflection.as_mut() {
+            mirror.packs.clear();
+        }
         self.bounds = None;
         self.wind_active = false;
         self.revision = self.revision.wrapping_add(1);
@@ -376,6 +428,7 @@ impl ForestRenderer {
             self.policy = policy;
             self.hero_pool.set_capacity(policy.max_heroes);
             self.shadow_state.invalidate();
+            self.near_shadow_state.invalidate();
             self.batch_state.invalidate();
             for slot in self.hero_pool.slots_mut() {
                 slot.last_selection = None;
@@ -493,12 +546,16 @@ impl ForestRenderer {
                 slot.last_selection = None;
             }
             self.shadow_state.invalidate();
+            self.near_shadow_state.invalidate();
             self.batch_state.invalidate();
+            if let Some(mirror) = self.reflection.as_mut() {
+                mirror.packs.invalidate();
+            }
         }
     }
 }
 
-fn union_bounds(a: Bounds, b: Bounds) -> Bounds {
+pub(super) fn union_bounds(a: Bounds, b: Bounds) -> Bounds {
     Bounds {
         min: Vec3::new(
             a.min.x.min(b.min.x),

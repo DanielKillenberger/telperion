@@ -35,6 +35,14 @@ struct ForestMaterialGpu {
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
 @group(1) @binding(1) var<storage, read> materials: array<ForestMaterialGpu>;
 
+struct NearCascade {
+    matrix: mat4x4<f32>,
+    params: vec4<f32>,
+};
+
+@group(2) @binding(2) var near_shadow_map: texture_depth_2d;
+@group(2) @binding(3) var<uniform> near_cascade: NearCascade;
+
 @group(3) @binding(0) var<storage, read> placements: array<u32>;
 @group(3) @binding(1) var<storage, read> packed: array<vec2<u32>>;
 
@@ -67,7 +75,7 @@ fn forest_shadow_tap(uv: vec2<f32>, z: f32) -> f32 {
     return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, z);
 }
 
-fn forest_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
+fn forest_wide_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
     let receiver = world + normal * u.shadow_offset.x;
     let position = u.light_view_projection * vec4<f32>(receiver, 1.0);
     let ndc = position.xyz / position.w;
@@ -89,18 +97,38 @@ fn forest_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
     );
 }
 
-fn forest_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
-    let dist_scale = u.atmosphere.y;
-    if (dist_scale <= 0.0) {
-        return radiance;
+fn forest_near_tap(uv: vec2<f32>, z: f32) -> f32 {
+    return textureSampleCompareLevel(near_shadow_map, shadow_sampler, uv, z);
+}
+
+fn forest_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
+    if (near_cascade.params.x > 0.5) {
+        let near_recv = world + normal * near_cascade.params.z;
+        let near_pos = near_cascade.matrix * vec4<f32>(near_recv, 1.0);
+        let near_ndc = near_pos.xyz / near_pos.w;
+        let near_uv = vec2<f32>(0.5 + 0.5 * near_ndc.x, 0.5 - 0.5 * near_ndc.y);
+        let edge = min(min(near_uv.x, 1.0 - near_uv.x), min(near_uv.y, 1.0 - near_uv.y));
+        if (edge > 0.02 && near_ndc.z >= 0.0 && near_ndc.z <= 1.0) {
+            let step = near_cascade.params.y * max(near_cascade.params.w * 0.5, 0.5);
+            let o0 = vec2<f32>(0.75, 0.25) * step;
+            let o1 = vec2<f32>(-0.25, 0.75) * step;
+            let near_val = 0.25 * (
+                forest_near_tap(near_uv + o0, near_ndc.z)
+                + forest_near_tap(near_uv + o1, near_ndc.z)
+                + forest_near_tap(near_uv - o0, near_ndc.z)
+                + forest_near_tap(near_uv - o1, near_ndc.z)
+            );
+            if (edge >= 0.14) {
+                return near_val;
+            }
+            return mix(forest_wide_sunlight(world, normal), near_val, smoothstep(0.02, 0.14, edge));
+        }
     }
-    let delta = world - u.eye.xyz;
-    let dist = length(delta);
-    let beyond = max(dist - 60.0, 0.0);
-    let factor = (1.0 - exp(-beyond / max(dist_scale * 2.0, 1.0))) * 0.72;
-    let across = vec3<f32>(delta.x, 0.0, delta.z);
-    let skyline = sky_radiance(across / max(length(across), 1e-6));
-    return mix(radiance, skyline, factor);
+    return forest_wide_sunlight(world, normal);
+}
+
+fn forest_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
+    return aerial_haze(world, radiance);
 }
 
 @vertex

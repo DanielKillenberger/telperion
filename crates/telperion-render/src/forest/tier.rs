@@ -29,7 +29,8 @@ pub struct TierPolicy {
     /// clamp to `horizon_prefix`; between `horizon_px` and `mid_px`, foliage prefix
     /// smoothly interpolates from `horizon_prefix` up to `far_prefix`.
     pub horizon_px: f64,
-    /// Foliage prefix share for Mid tier (default 0.15, matching resident `FoliageArena` prefix).
+    /// Foliage prefix share for Mid tier (default 0.15, within the resident
+    /// `FoliageArena` prefix of 0.22, which bounds it).
     pub mid_prefix: f32,
     /// Foliage prefix share at the Mid/Far boundary (`mid_px`, default 0.05).
     pub far_prefix: f32,

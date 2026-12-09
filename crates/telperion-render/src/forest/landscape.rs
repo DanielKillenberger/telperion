@@ -9,6 +9,7 @@
 //! slope, the evergreen ridge - and the caller binds each stand to the
 //! family it grows there.
 mod flight;
+mod floor;
 mod ground;
 mod stand;
 
@@ -17,13 +18,14 @@ use telperion_core::math::Vec3;
 use crate::{device::RenderError, device::Result, SceneRow};
 
 pub use flight::{landscape_camera_at, FLIGHT_SECONDS};
+pub use floor::landscape_undergrowth;
 pub use ground::{creek_x, landscape_terrain, terrain_height, trail_x, WATER_LEVEL};
 pub use stand::{landscape_specs, ROOT_SINK};
 
 /// The ground's edge in metres; it is centred on the origin.
-pub const EXTENT_M: f64 = 720.0;
-/// Vertices along each side of the ground's mesh.
-pub const RESOLUTION: usize = 256;
+pub const EXTENT_M: f64 = 560.0;
+/// Vertices along each side of the ground's mesh, about 1.46 m apart.
+pub const RESOLUTION: usize = 384;
 
 /// The four stands the valley grows, by where they stand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -51,30 +53,29 @@ pub struct LandscapeTree {
     pub age: f64,
     pub position: Vec3,
     pub yaw: f64,
-    /// One of the six curated showcase trees beside the flight's low stretch.
+    /// One of the eight curated showcase trees beside the flight's low stretch.
     pub hero: bool,
 }
 
-/// The valley's alpine golden hour: a low golden-amber sun across the
-/// valley, a crisp clear blue zenith over a luminous pale horizon with a
-/// warm halo round the sun, clear air to the mid valley, soft blue-gold
-/// depth on the far hills, and a light breeze.
+/// The valley's golden hour: a low rich golden sun raking down the gorge, a
+/// deep sapphire zenith over a warm gold horizon with a bright halo round
+/// the sun, golden haze filling the far valley, and a light breeze.
 pub fn landscape_scene_row() -> SceneRow {
     SceneRow {
-        sun_azimuth: 112.0,
-        sun_elevation: 21.0,
-        sun_red: 4.1,
-        sun_green: 3.15,
-        sun_blue: 2.05,
-        sky_zenith_red: 0.06,
-        sky_zenith_green: 0.19,
-        sky_zenith_blue: 0.62,
-        sky_horizon_red: 0.72,
+        sun_azimuth: 110.0,
+        sun_elevation: 18.5,
+        sun_red: 4.3,
+        sun_green: 3.05,
+        sun_blue: 1.85,
+        sky_zenith_red: 0.035,
+        sky_zenith_green: 0.13,
+        sky_zenith_blue: 0.52,
+        sky_horizon_red: 0.86,
         sky_horizon_green: 0.74,
-        sky_horizon_blue: 0.78,
-        sky_glow: 1.9,
-        haze_distance: 1150.0,
-        wind_strength: 0.44,
+        sky_horizon_blue: 0.58,
+        sky_glow: 2.1,
+        haze_distance: 680.0,
+        wind_strength: 0.40,
         wind_direction: 62.0,
         wind_gust: 0.36,
         ..SceneRow::default()
@@ -139,7 +140,7 @@ mod tests {
         }
         assert_eq!(landscape_mood_row("golden").unwrap(), landscape_scene_row());
         let golden = landscape_scene_row();
-        assert_eq!((golden.sun_azimuth, golden.sun_elevation), (112.0, 21.0));
+        assert_eq!((golden.sun_azimuth, golden.sun_elevation), (110.0, 18.5));
         assert!(golden.sun_red > golden.sun_green && golden.sun_green > golden.sun_blue);
         let refused = landscape_mood_row("dusk").unwrap_err().to_string();
         assert!(

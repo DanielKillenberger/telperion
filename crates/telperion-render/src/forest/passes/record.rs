@@ -4,10 +4,9 @@
 use crate::{
     curve,
     forest::{
+        csm::{contained_in_near_cascade, NearCascadeUniform},
         passes::FrameContext,
         renderer::{ForestRenderer, ForestStats},
-        tree::{shadow_foliage_stride, WoodCaster},
-        ForestTier,
     },
     pass::{pass, Target},
     view::View,
@@ -54,6 +53,7 @@ impl ForestRenderer {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn record_selection_and_pack(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
@@ -61,6 +61,7 @@ impl ForestRenderer {
         viewport: (u32, u32),
         heroes: &[usize],
         map: bool,
+        near_map: bool,
         timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
     ) {
         let mut selected: Vec<(usize, bool, u32)> = Vec::new();
@@ -91,7 +92,11 @@ impl ForestRenderer {
             }
             slot.last_selection = Some(sel_key);
         }
-        let has_packs = self.batch_state.veg_dirty || (map && self.shadow_state.dirty);
+        let mirror = self.reflection.as_ref().filter(|m| m.active());
+        let has_packs = self.batch_state.veg_dirty
+            || (map && self.shadow_state.dirty)
+            || (near_map && self.near_shadow_state.dirty)
+            || mirror.is_some_and(|m| m.packs.veg_dirty);
         if !selected.is_empty() || has_packs || timestamps.is_some() {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("forest selection and pack"),
@@ -123,104 +128,21 @@ impl ForestRenderer {
                     &self.wood_arena,
                 );
             }
-        }
-    }
-
-    pub(super) fn record_shadow(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        ctx: &FrameContext<'_>,
-        map: bool,
-        timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
-    ) {
-        if map {
-            let hero_stride = shadow_foliage_stride(ForestTier::Hero, ctx.stride, ctx.wide_shadow);
-            for &i in ctx.heroes {
-                if let Some(slot) = self.hero_pool.get(i) {
-                    self.trees[i].write_hero_light_uniform(
-                        slot,
-                        &self.gpu,
-                        ctx.row,
-                        &ctx.light,
-                        hero_stride,
-                    );
-                }
+            if near_map {
+                self.near_shadow_state.dispatch_packs(
+                    &self.gpu,
+                    &mut pass,
+                    &self.batch,
+                    &self.wood_arena,
+                );
             }
-        }
-        if !map && timestamps.is_none() {
-            return;
-        }
-        let mut pass = self.shadow.begin(encoder, map, timestamps);
-        if !map {
-            return;
-        }
-        if let Some((terrain, pipelines)) = self.terrain_parts() {
-            terrain.draw_shadow(pipelines, &mut pass, &self.batch_light_group);
-        }
-        let hero_stride = shadow_foliage_stride(ForestTier::Hero, ctx.stride, ctx.wide_shadow);
-        for &i in ctx.heroes {
-            let Some(slot) = self.hero_pool.get(i) else {
-                continue;
-            };
-            pass.set_bind_group(0, &slot.light_group, &[]);
-            let wind = slot.wind_gpu.group();
-            match self.trees[i].shadow_wood_kind(Some(slot), ForestTier::Hero, ctx.wide_shadow) {
-                WoodCaster::Hero => {
-                    if let Some(hero) = slot.wood_hero.as_ref() {
-                        self.curve_draw.draw_shadow(&mut pass, hero, wind, false);
-                    }
-                }
-                WoodCaster::HeroMid => {
-                    if let Some(wood) = slot.wood_mid_shadow.as_ref() {
-                        self.curve_draw.draw_static_shadow(&mut pass, wood, wind);
-                    }
-                }
-                WoodCaster::Mid | WoodCaster::Far | WoodCaster::None => {}
-            }
-            slot.foliage.draw_shadow(&mut pass, hero_stride, wind);
-        }
-
-        if let Some(shadow_trees_group) = self.batch_state.shadow_trees_group() {
-            for (p, pack) in self.shadow_state.wood_packs.iter().enumerate() {
-                let count = pack.index_count();
-                if count == 0 {
-                    continue;
-                }
-                if let (Some(verts), Some(indices)) = (
-                    self.wood_arena
-                        .page(p as u32)
-                        .and_then(|pg| pg.vertices_buffer()),
-                    pack.indices_buffer(),
-                ) {
-                    self.batch.draw_shadow_wood(
-                        &mut pass,
-                        &self.batch_light_group,
-                        shadow_trees_group,
-                        verts,
-                        indices,
-                        count,
-                    );
-                }
-            }
-            for (&(bucket_id, _), slot) in &self.shadow_state.foliage_packs {
-                let count = slot.pack.instance_count();
-                if count == 0 {
-                    continue;
-                }
-                if let (Some(bucket), Some(batch_group), Some((_, light_group))) = (
-                    self.foliage_arena.bucket(bucket_id),
-                    slot.group(),
-                    self.shadow_state.bucket_lights.get(bucket_id as usize),
-                ) {
-                    self.batch.draw_shadow_foliage(
-                        &mut pass,
-                        light_group,
-                        shadow_trees_group,
-                        batch_group,
-                        bucket,
-                        count,
-                    );
-                }
+            if let Some(mirror) = mirror {
+                mirror.packs.dispatch_veg_packs(
+                    &self.gpu,
+                    &mut pass,
+                    &self.batch,
+                    &self.wood_arena,
+                );
             }
         }
     }
@@ -230,16 +152,20 @@ impl ForestRenderer {
         encoder: &mut wgpu::CommandEncoder,
         ctx: &FrameContext<'_>,
         target: Target<'_>,
-        timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
+        mut timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
         stats: &mut ForestStats,
     ) {
         let mut veg_row = *ctx.row;
         if ctx.wide_shadow {
             // On wide forest shadow maps (texel >= 2 cm), use hardware 2x2 linear
-            // comparison (radius 0) so Hero trees, batched crowns, and ground stay
-            // crisp without multi-tap texture stalls.
+            // comparison (radius 0) so wide cascade stays fast without multi-tap stalls.
             veg_row.shadow_filter_texels = 0.0;
         }
+        let near_uniform = match ctx.near_light {
+            Some(ref nl) => NearCascadeUniform::active(nl, ctx.row),
+            None => NearCascadeUniform::dormant(),
+        };
+        self.csm.write_uniform(&self.gpu, &near_uniform);
         self.scene.set_frame_with_row(
             &self.gpu,
             &veg_row,
@@ -248,19 +174,51 @@ impl ForestRenderer {
             &ctx.light,
             View::Whole,
         );
-        for &i in ctx.heroes {
+        let hero_use_near: Vec<bool> = ctx
+            .heroes
+            .iter()
+            .map(|&i| {
+                ctx.near_light
+                    .is_some_and(|nl| contained_in_near_cascade(self.trees[i].world_bounds, &nl))
+            })
+            .collect();
+        for (&i, &use_near) in ctx.heroes.iter().zip(&hero_use_near) {
             if let Some(slot) = self.hero_pool.get(i) {
+                let (hero_row, hero_light) = match (use_near, ctx.near_light) {
+                    (true, Some(nl)) => {
+                        let mut r = veg_row;
+                        r.shadow_filter_texels = 1.0;
+                        (r, nl)
+                    }
+                    _ => (veg_row, ctx.light),
+                };
                 self.trees[i].write_hero_scene_uniforms(
                     slot,
                     &self.gpu,
-                    &veg_row,
+                    &hero_row,
                     ctx.camera,
                     ctx.viewport,
-                    &ctx.light,
+                    &hero_light,
                 );
             }
         }
 
+        // The creek's mirror is drawn first, in its own pass, which opens the
+        // vegetation timing so the mirror's cost is counted with the frame's.
+        if self.reflection.as_ref().is_some_and(|m| m.active()) {
+            let opening = timestamps
+                .as_mut()
+                .map(|w| wgpu::RenderPassTimestampWrites {
+                    query_set: w.query_set,
+                    beginning_of_pass_write_index: w.beginning_of_pass_write_index.take(),
+                    end_of_pass_write_index: None,
+                });
+            self.record_reflection(encoder, ctx, &veg_row, opening, stats);
+        }
+
+        let timestamps = timestamps.filter(|w| {
+            w.beginning_of_pass_write_index.is_some() || w.end_of_pass_write_index.is_some()
+        });
         let mut pass = pass(
             encoder,
             "forest vegetation",
@@ -270,24 +228,32 @@ impl ForestRenderer {
         );
         self.scene.bind(&mut pass);
         self.shadow.bind(&mut pass);
-        // Sculpted ground replaces the flat disc; it is drawn after the trees
-        // so the depth they wrote keeps it from shading what they cover.
-        let terrain = self.terrain_parts();
-        let room = match terrain {
-            Some(_) => self.scene.draw_sky(&mut pass),
+        // Sculpted ground replaces the flat disc under the valley's clouded
+        // sky; it is drawn after the trees so the depth they wrote keeps it
+        // from shading what they cover.
+        let valley = self.valley_parts();
+        let room = match valley {
+            Some((_, _, mirror)) => mirror.sky().draw(&mut pass, false),
             None => self.scene.draw(&mut pass, View::Whole, false),
         };
         stats.draw_calls += room.draw_calls;
         stats.triangles = stats.triangles.saturating_add(room.triangles);
 
         // Active Hero trees (already sorted front-to-back).
-        for &i in ctx.heroes {
+        for (&i, &use_near) in ctx.heroes.iter().zip(&hero_use_near) {
             let tree = &self.trees[i];
             let Some(slot) = self.hero_pool.get(i) else {
                 continue;
             };
+            let bind_hero_shadow = |pass: &mut wgpu::RenderPass<'_>| {
+                if use_near {
+                    self.csm.bind_near_hero(pass);
+                } else {
+                    self.shadow.bind(pass);
+                }
+            };
             pass.set_bind_group(0, &slot.scene_group, &[]);
-            self.shadow.bind(&mut pass);
+            bind_hero_shadow(&mut pass);
             let wind = slot.wind_gpu.group();
             let wood_stats = slot
                 .wood_hero
@@ -297,11 +263,11 @@ impl ForestRenderer {
             stats.draw_calls += wood_stats.draw_calls;
             stats.triangles = stats.triangles.saturating_add(wood_stats.triangles);
 
-            self.shadow.bind(&mut pass);
+            bind_hero_shadow(&mut pass);
             draw_foliage_into(&slot.foliage, &mut pass, wind, stats);
             if let (Some(organ), Some(group)) = (slot.organ.as_ref(), slot.organ_group.as_ref()) {
                 pass.set_bind_group(0, group, &[]);
-                self.shadow.bind(&mut pass);
+                bind_hero_shadow(&mut pass);
                 draw_foliage_into(organ, &mut pass, wind, stats);
             }
         }
@@ -309,7 +275,7 @@ impl ForestRenderer {
         // Batched non-Hero wood (single-pass opaque) & foliage (depth-prepassed).
         if let Some(table_group) = self.batch_state.table_group() {
             let scene_group = self.scene.bind_group();
-            let shadow_group = self.shadow.sampled();
+            let shadow_group = self.csm.group();
             for (p, pack) in self.batch_state.veg_wood_packs.iter().enumerate() {
                 let count = pack.index_count();
                 if count == 0 {
@@ -360,9 +326,22 @@ impl ForestRenderer {
             }
         }
 
-        if let Some((terrain, pipelines)) = terrain {
+        // The floor's undergrowth stands on the ground and in front of it,
+        // so the ground after it shades only where none covers it.
+        if let Some((growth, pipelines)) = self.undergrowth_parts() {
+            growth.draw(
+                pipelines,
+                &mut pass,
+                self.scene.bind_group(),
+                self.csm.group(),
+                stats,
+            );
+        }
+
+        if let Some((terrain, pipelines, mirror)) = valley {
             self.scene.bind(&mut pass);
-            self.shadow.bind(&mut pass);
+            pass.set_bind_group(2, self.csm.group(), &[]);
+            pass.set_bind_group(3, mirror.group(), &[]);
             terrain.draw(pipelines, &mut pass);
             stats.draw_calls += 1;
             stats.triangles = stats.triangles.saturating_add(terrain.triangles());

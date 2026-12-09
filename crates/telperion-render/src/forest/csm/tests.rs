@@ -1,0 +1,151 @@
+use super::*;
+use crate::{shadow, FIELD_OF_VIEW};
+
+fn project(light: &Light, p: Vec3) -> (f64, f64, f64) {
+    let m = &light.view_projection;
+    let e = |r: usize| {
+        f64::from(m[r]) * p.x
+            + f64::from(m[4 + r]) * p.y
+            + f64::from(m[8 + r]) * p.z
+            + f64::from(m[12 + r])
+    };
+    (e(0), e(1), e(2))
+}
+
+fn forest_box() -> Bounds {
+    Bounds {
+        min: Vec3::new(-280.0, -4.0, -280.0),
+        max: Vec3::new(280.0, 38.0, 280.0),
+    }
+}
+
+fn cam(pos: Vec3, target: Vec3) -> Camera {
+    Camera {
+        position: pos,
+        target,
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.1,
+        far: 1500.0,
+    }
+}
+
+#[test]
+fn near_cascade_uniform_is_80_bytes() {
+    assert_eq!(size_of::<NearCascadeUniform>(), 80);
+}
+
+#[test]
+fn texel_snapping_is_invariant_under_small_and_arbitrary_camera_moves() {
+    let row = SceneRow {
+        sun_azimuth: 132.0,
+        sun_elevation: 32.0,
+        ..Default::default()
+    };
+    let cam_a = cam(Vec3::new(10.0, 6.0, 40.0), Vec3::new(10.0, 5.0, 0.0));
+    let (light_a, _) = fit_near_light(&row, &cam_a, forest_box(), NEAR_HALF_EXTENT_M);
+
+    let tiny = light_a.texel_size * 0.2;
+    let cam_tiny = cam(
+        cam_a.position + Vec3::new(tiny, 0.0, -tiny),
+        cam_a.target + Vec3::new(tiny, 0.0, -tiny),
+    );
+    assert_eq!(
+        light_a,
+        fit_near_light(&row, &cam_tiny, forest_box(), NEAR_HALF_EXTENT_M).0
+    );
+
+    for delta in [
+        Vec3::new(0.13, 0.0, -0.27),
+        Vec3::new(-1.73, 0.4, 2.19),
+        Vec3::new(11.4, -0.8, -7.6),
+    ] {
+        let (light_b, _) = fit_near_light(
+            &row,
+            &cam(cam_a.position + delta, cam_a.target + delta),
+            forest_box(),
+            NEAR_HALF_EXTENT_M,
+        );
+        let sample = Vec3::new(12.3, 4.5, 18.7);
+        let ((ax, ay, _), (bx, by, _)) = (project(&light_a, sample), project(&light_b, sample));
+        let (du, dv) = (
+            0.5 * (bx - ax) * f64::from(RESOLUTION),
+            -0.5 * (by - ay) * f64::from(RESOLUTION),
+        );
+        assert!(
+            (du - du.round()).abs() < 1e-3 && (dv - dv.round()).abs() < 1e-3,
+            "drift ({du}, {dv})"
+        );
+    }
+}
+
+#[test]
+fn near_light_is_finite_aligned_and_covers_focus_and_casters() {
+    let bounds = forest_box();
+    let camera = cam(Vec3::new(0.0, 8.0, 30.0), Vec3::new(0.0, 4.0, -10.0));
+    for (az, el) in [(135.0, 30.0), (0.0, 80.0), (215.0, 8.0), (90.0, 90.0)] {
+        let row = SceneRow {
+            sun_azimuth: az,
+            sun_elevation: el,
+            ..Default::default()
+        };
+        let wide = shadow::light(&row, &[bounds]);
+        let (near, caster_box) = fit_near_light(&row, &camera, bounds, NEAR_HALF_EXTENT_M);
+        assert!(near.view_projection.iter().all(|v| v.is_finite()));
+        assert_eq!(near.direction, wide.direction);
+        assert!(
+            (near.texel_size - (2.0 * NEAR_HALF_EXTENT_M) / f64::from(RESOLUTION)).abs() < 1e-12
+        );
+        let focus = Vec3::new(0.0, 8.0, 6.0);
+        let (fx, fy, fz) = project(&near, focus);
+        assert!(fx.abs() < 0.01 && fy.abs() < 0.01 && (fz - 0.5).abs() < 0.01);
+        let to_sun = Vec3::new(
+            f64::from(near.direction[0]),
+            f64::from(near.direction[1]),
+            f64::from(near.direction[2]),
+        );
+        let ridge = focus + to_sun * 150.0;
+        let (rx, ry, rz) = project(&near, ridge);
+        assert!(rx.abs() < 0.02 && ry.abs() < 0.02 && (0.0..=1.0).contains(&rz));
+        assert!(bounds_overlap(
+            Bounds {
+                min: ridge - Vec3::new(1.0, 1.0, 1.0),
+                max: ridge + Vec3::new(1.0, 1.0, 1.0)
+            },
+            caster_box
+        ));
+    }
+    let down = cam(Vec3::new(5.0, 90.0, 5.0), Vec3::new(5.0, 0.0, 5.0));
+    assert!(
+        fit_near_light(&SceneRow::default(), &down, bounds, NEAR_HALF_EXTENT_M)
+            .0
+            .view_projection
+            .iter()
+            .all(|v| v.is_finite())
+    );
+}
+
+#[test]
+fn frustum_and_containment_helpers_distinguish_interior_edge_and_far_trees() {
+    let camera = cam(Vec3::new(0.0, 6.0, 30.0), Vec3::new(0.0, 6.0, -10.0));
+    let (near, _) = fit_near_light(
+        &SceneRow::default(),
+        &camera,
+        forest_box(),
+        NEAR_HALF_EXTENT_M,
+    );
+    let inside = Bounds {
+        min: Vec3::new(-4.0, 0.0, 2.0),
+        max: Vec3::new(4.0, 18.0, 10.0),
+    };
+    let edge = Bounds {
+        min: Vec3::new(34.0, 0.0, 2.0),
+        max: Vec3::new(46.0, 18.0, 12.0),
+    };
+    let far = Bounds {
+        min: Vec3::new(140.0, 0.0, 140.0),
+        max: Vec3::new(150.0, 18.0, 150.0),
+    };
+    assert!(intersects_near_frustum(inside, &near) && contained_in_near_cascade(inside, &near));
+    assert!(intersects_near_frustum(edge, &near) && !contained_in_near_cascade(edge, &near));
+    assert!(!intersects_near_frustum(far, &near) && !contained_in_near_cascade(far, &near));
+}

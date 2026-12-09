@@ -44,7 +44,7 @@ function LandscapeViewer() {
   const rafIdRef = useRef<number>(0);
   const observerRef = useRef<ResizeObserver | null>(null);
   const cameraRef = useRef<GroveCamera>(
-    cameraFromPose({ position: [-140, 94, 232], target: [30, 18, -60] }),
+    cameraFromPose({ position: [-132, 93, 218], target: [28, 56, -80] }),
   );
   const keysRef = useRef<Set<string>>(new Set());
   const sceneRowRef = useRef<Record<string, number>>({});
@@ -235,6 +235,7 @@ function LandscapeViewer() {
         }
         rendererRef.current = created;
         readyRef.current = true;
+        created.setTierPolicy(8, 460, 150, 0.22, 0.07);
         applyMood(DEFAULT_MOOD);
 
         const initialPose = sampleSplinePose(0);

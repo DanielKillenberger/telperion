@@ -106,3 +106,17 @@ fn foliage(
 fn terrain(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> {
     return light.matrix * vec4<f32>(position, 1.0);
 }
+
+// The undergrowth's stones (fn-393): one shared boulder, turned, squashed
+// upright and scaled into place exactly as the lit draw places it.
+@vertex
+fn stone(
+    @location(0) position: vec3<f32>,
+    @location(4) pos_scale: vec4<f32>,
+    @location(5) rot_tint: vec4<f32>,
+) -> @builtin(position) vec4<f32> {
+    let squash = clamp(rot_tint.y, 0.3, 1.5);
+    let local = position * vec3<f32>(1.0, squash, 1.0) * pos_scale.w;
+    let world = shadow_rotate_y(local, sin(rot_tint.x), cos(rot_tint.x)) + pos_scale.xyz;
+    return light.matrix * vec4<f32>(world, 1.0);
+}

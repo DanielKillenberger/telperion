@@ -60,7 +60,7 @@ pub use device::{Gpu, RenderError, Result};
 pub use encoder::{Encoder, Recorded};
 pub use forest::{
     landscape, ForestMemory, ForestRenderer, ForestStats, ForestTier, TerrainMesh, TierPolicy,
-    TreePlacement,
+    TreePlacement, UndergrowthData, UndergrowthInstance,
 };
 pub use scene::{
     figure_counts, figure_lit, figure_placement, figure_placement_from, figure_points,

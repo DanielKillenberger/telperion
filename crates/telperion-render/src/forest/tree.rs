@@ -282,6 +282,43 @@ impl ForestTree {
         world_light: &Light,
         stride: u32,
     ) {
+        self.write_hero_light_into(
+            &slot.light_uniform,
+            slot,
+            gpu,
+            world_row,
+            world_light,
+            stride,
+        );
+    }
+
+    pub(crate) fn write_hero_near_light_uniform(
+        &self,
+        slot: &HeroSlot,
+        gpu: &Gpu,
+        world_row: &SceneRow,
+        near_light: &Light,
+        stride: u32,
+    ) {
+        self.write_hero_light_into(
+            &slot.near_light_uniform,
+            slot,
+            gpu,
+            world_row,
+            near_light,
+            stride,
+        );
+    }
+
+    fn write_hero_light_into(
+        &self,
+        buffer: &wgpu::Buffer,
+        slot: &HeroSlot,
+        gpu: &Gpu,
+        world_row: &SceneRow,
+        world_light: &Light,
+        stride: u32,
+    ) {
         let local_light = self.placement.local_light(world_light);
         let local_row = self.placement.local_scene_row(world_row);
         let local_wind =
@@ -290,7 +327,7 @@ impl ForestTree {
         let effective_stride = slot.foliage.effective_caster_stride(stride);
         crate::shadow::write_light(
             gpu,
-            &slot.light_uniform,
+            buffer,
             &local_light,
             effective_stride,
             shadow_prefix,
@@ -327,6 +364,7 @@ impl ForestTree {
             motion: self.motion,
             wind_time: slot.wind_time,
             foliage_prefix: slot.foliage.prefix_share(),
+            scatter: 0.0,
         };
         let organ_target = slot
             .organ_uniform

@@ -1,0 +1,193 @@
+//! The mirror's frame: what it packs and the one pass that draws it.
+use super::{mirrored, wants_mirror};
+use crate::{
+    forest::{
+        passes::FrameContext,
+        renderer::{ForestRenderer, ForestStats},
+        ForestTier,
+    },
+    pass::{pass, Target},
+    view::View,
+    Camera, SceneRow,
+};
+
+/// What the creek's mirror sees this frame: the mirrored eye, its half-size
+/// viewport, and every tree's batched tier and foliage prefix under that view.
+pub(in crate::forest) struct MirrorPlan {
+    pub(in crate::forest) camera: Camera,
+    pub(in crate::forest) size: (u32, u32),
+    pub(in crate::forest) tiers: Vec<ForestTier>,
+    pub(in crate::forest) prefixes: Vec<Option<f32>>,
+}
+
+impl ForestRenderer {
+    /// Classifies every tree against the mirrored camera so crowns overhanging
+    /// above the main frustum still reflect in the water below.
+    pub(in crate::forest) fn classify_mirror(
+        &self,
+        camera: &Camera,
+        viewport: (u32, u32),
+    ) -> Option<MirrorPlan> {
+        if self.terrain.is_none() || self.reflection.is_none() || !wants_mirror(camera) {
+            return None;
+        }
+        let mirror_cam = mirrored(camera);
+        let size = ((viewport.0 / 2).max(1), (viewport.1 / 2).max(1));
+        let aspect = crate::pass::aspect_of(size);
+        let planes = crate::select::frame::planes(&mirror_cam.view_projection(aspect));
+        let ppm = crate::select::frame::pixels_per_metre(
+            f64::from(size.1.max(1)),
+            mirror_cam.field_of_view,
+        );
+        let mid_prefix = Some(self.policy.mid_prefix.clamp(1e-4, 1.0));
+        let n = self.trees.len();
+        let mut tiers = Vec::with_capacity(n);
+        let mut prefixes = Vec::with_capacity(n);
+        for tree in &self.trees {
+            let (tier, prefix, _) =
+                self.policy
+                    .classify_planes(tree.world_bounds, &mirror_cam, size, &planes, ppm);
+            match tier {
+                ForestTier::Hero => {
+                    tiers.push(ForestTier::Mid);
+                    prefixes.push(mid_prefix);
+                }
+                other => {
+                    tiers.push(other);
+                    prefixes.push(prefix);
+                }
+            }
+        }
+        Some(MirrorPlan {
+            camera: mirror_cam,
+            size,
+            tiers,
+            prefixes,
+        })
+    }
+
+    /// Stands the mirror up or down for this frame and packs what the mirrored
+    /// camera sees, every visible tree batched from the same arenas.
+    pub(in crate::forest) fn prepare_mirror(
+        &mut self,
+        viewport: (u32, u32),
+        plan: Option<&MirrorPlan>,
+    ) {
+        let Some(mirror) = self.reflection.as_mut() else {
+            return;
+        };
+        mirror.ready(&self.gpu, viewport, plan.is_some());
+        let Some(plan) = plan else {
+            return;
+        };
+        if let Err(err) = mirror.packs.prepare_veg_packs(
+            &self.gpu,
+            &self.batch,
+            &self.wood_arena,
+            &self.foliage_arena,
+            &self.trees,
+            &plan.tiers,
+            &[],
+            self.revision,
+            &plan.camera,
+            plan.size,
+            self.policy,
+        ) {
+            *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+        }
+    }
+
+    /// Records the mirror's one pass: the sky from below, the packed trees,
+    /// then the ground above the water's plane.
+    pub(in crate::forest) fn record_reflection(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        ctx: &FrameContext<'_>,
+        row: &SceneRow,
+        timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
+        stats: &mut ForestStats,
+    ) {
+        let Some((terrain, pipelines, mirror)) = self.valley_parts() else {
+            return;
+        };
+        let Some(target) = mirror.target.as_ref().filter(|_| mirror.active) else {
+            return;
+        };
+        let camera = mirrored(ctx.camera);
+        self.scene.write_frame_into(
+            &self.gpu,
+            &mirror.scene_uniform,
+            row,
+            &camera,
+            target.size,
+            &ctx.light,
+        );
+        let mut pass = pass(
+            encoder,
+            "forest reflection",
+            Target {
+                colour: &target.colour,
+                depth: &target.depth,
+                resolve: None,
+            },
+            Some(self.scene.background(View::Whole)),
+            timestamps,
+        );
+        let scene_group = &mirror.scene_group;
+        let shadow_group = self.csm.group();
+        pass.set_bind_group(0, scene_group, &[]);
+        stats.draw_calls += mirror.sky.draw(&mut pass, true).draw_calls;
+        if let Some(table_group) = self.batch_state.table_group() {
+            for (p, pack) in mirror.packs.veg_wood_packs.iter().enumerate() {
+                let (Some(vertices), Some(indices)) = (
+                    self.wood_arena
+                        .page(p as u32)
+                        .and_then(|page| page.vertices_buffer()),
+                    pack.indices_buffer(),
+                ) else {
+                    continue;
+                };
+                let drawn = mirror.pipelines.draw_wood(
+                    &mut pass,
+                    [scene_group, table_group, shadow_group],
+                    vertices,
+                    indices,
+                    pack.index_count(),
+                );
+                stats.draw_calls += drawn.draw_calls;
+                stats.triangles = stats.triangles.saturating_add(drawn.triangles);
+            }
+            for (&(bucket_id, _), slot) in &mirror.packs.veg_foliage_packs {
+                let (Some(bucket), Some(batch_group)) =
+                    (self.foliage_arena.bucket(bucket_id), slot.group())
+                else {
+                    continue;
+                };
+                let drawn = mirror.pipelines.draw_foliage(
+                    &mut pass,
+                    [scene_group, table_group, shadow_group, batch_group],
+                    bucket,
+                    slot.pack.instance_count(),
+                );
+                stats.draw_calls += drawn.draw_calls;
+                stats.triangles = stats.triangles.saturating_add(drawn.triangles);
+            }
+        }
+        // The bank's reeds and stones stand in the creek beside the trees.
+        if let Some((growth, growth_pipelines)) = self.undergrowth_parts() {
+            growth.draw_mirror(
+                growth_pipelines,
+                &mut pass,
+                scene_group,
+                shadow_group,
+                stats,
+            );
+        }
+        pass.set_bind_group(0, scene_group, &[]);
+        pass.set_bind_group(2, shadow_group, &[]);
+        pass.set_bind_group(3, &mirror.fallback_group, &[]);
+        terrain.draw_mirror(pipelines, &mut pass);
+        stats.draw_calls += 1;
+        stats.triangles = stats.triangles.saturating_add(terrain.triangles());
+    }
+}

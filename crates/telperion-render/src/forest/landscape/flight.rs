@@ -10,8 +10,9 @@ use crate::{Camera, FIELD_OF_VIEW};
 
 /// The flight's length in seconds.
 pub const FLIGHT_SECONDS: f64 = 26.0;
-/// The low stretch along the creek, in seconds, kept clear of filled trees.
-pub(super) const LOW: (f64, f64) = (12.5, 20.5);
+/// How close over the ground the eye may pass before the filled trees below
+/// its track are cleared: past any tree's top on the slope beneath it.
+const CLEAR_BELOW: f64 = 54.0;
 
 /// One key: when, where the eye is, and what it looks at.
 struct Key {
@@ -32,20 +33,20 @@ const fn key(time: f64, eye: [f64; 3], aim: [f64; 3]) -> Key {
 fn keys() -> Vec<Key> {
     let over = |z: f64, dx: f64, y: f64| [creek_x(z) + dx, y, z];
     vec![
-        key(0.0, [-140.0, 94.0, 232.0], [30.0, 18.0, -60.0]),
-        key(3.2, [-110.0, 82.0, 182.0], [28.0, 14.0, -40.0]),
-        key(6.5, [-72.0, 64.0, 134.0], [14.0, 12.0, -30.0]),
+        key(0.0, [-132.0, 93.0, 218.0], [28.0, 56.0, -80.0]),
+        key(3.2, [-104.0, 82.0, 174.0], [24.0, 46.0, -60.0]),
+        key(6.5, [-72.0, 66.0, 130.0], [14.0, 26.0, -30.0]),
         key(
             9.5,
-            [creek_x(96.0) - 10.0, 44.0, 96.0],
-            over(40.0, 2.0, 5.0),
+            [creek_x(96.0) - 10.0, 42.0, 96.0],
+            over(40.0, 2.0, 6.0),
         ),
         key(12.5, over(68.0, 0.0, 7.5), over(32.0, 6.0, 6.0)),
         key(14.5, over(44.0, 0.0, 6.0), over(18.0, 4.0, 6.5)),
         key(17.5, over(10.0, 0.5, 5.0), over(-14.0, -5.0, 6.0)),
         key(20.5, over(-30.0, 0.0, 7.0), over(-60.0, 2.0, 9.0)),
-        key(23.0, [creek_x(-72.0), 40.0, -72.0], [0.0, 10.0, 20.0]),
-        key(26.0, [40.0, 80.0, -130.0], [-15.0, 26.0, 140.0]),
+        key(23.0, [creek_x(-72.0), 40.0, -72.0], [0.0, 18.0, 20.0]),
+        key(26.0, [38.0, 82.0, -124.0], [-14.0, 54.0, 150.0]),
     ]
 }
 
@@ -162,16 +163,14 @@ pub fn landscape_camera_at(time_s: f64) -> Camera {
     }
 }
 
-/// The low stretch's ground track, a second either side included, as
-/// places about a metre apart.
+/// The ground track of every stretch where the eye flies within
+/// `CLEAR_BELOW` of the ground, sampled every twentieth of a second.
 pub(super) fn corridor_track() -> Vec<(f64, f64)> {
-    let steps = 160;
+    let steps = (FLIGHT_SECONDS * 20.0) as u32;
     (0..=steps)
-        .map(|i| {
-            let t = LOW.0 - 1.0 + (LOW.1 - LOW.0 + 2.0) * f64::from(i) / f64::from(steps);
-            let eye = landscape_camera_at(t).position;
-            (eye.x, eye.z)
-        })
+        .map(|i| landscape_camera_at(f64::from(i) * 0.05).position)
+        .filter(|eye| eye.y - super::ground::terrain_height(eye.x, eye.z) < CLEAR_BELOW)
+        .map(|eye| (eye.x, eye.z))
         .collect()
 }
 
@@ -188,13 +187,13 @@ mod tests {
     use super::*;
     use crate::forest::landscape::{landscape_specs, terrain_height, Stand};
 
-    /// Tallest a tree of each stand grows by 58 years, generously, and the
+    /// Tallest a tree of each stand grows by 62 years, generously, and the
     /// half-width its crown may spread, for clearance.
     fn reach(stand: Stand) -> (f64, f64) {
         match stand {
-            Stand::Ridge => (42.0, 5.5),
-            Stand::Glade => (30.0, 5.0),
-            Stand::Knoll | Stand::Shade => (32.0, 8.0),
+            Stand::Ridge => (45.0, 5.5),
+            Stand::Glade => (32.0, 5.0),
+            Stand::Knoll | Stand::Shade => (34.0, 8.0),
         }
     }
 

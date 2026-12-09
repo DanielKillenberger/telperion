@@ -18,7 +18,7 @@ use crate::{
 const LEAF_BYTES: u64 = size_of::<Leaf>() as u64;
 
 /// Default resident stratified foliage prefix share for trees over `FULL_RESIDENT_THRESHOLD`.
-pub(crate) const DEFAULT_RESIDENT_PREFIX: f32 = 0.15;
+pub(crate) const DEFAULT_RESIDENT_PREFIX: f32 = 0.22;
 /// Trees with at most this many placements keep 100% resident placements in `FoliageArena`.
 pub(crate) const FULL_RESIDENT_THRESHOLD: usize = 2_048;
 
@@ -413,9 +413,9 @@ mod tests {
         let large = arena.push_foliage(&make_foliage(e2, 10_000)).unwrap();
         assert_eq!(
             (large.bucket, large.resident_count, large.total_count),
-            (0, 1500, 10_000)
+            (0, 2200, 10_000)
         );
-        assert!((large.resident_share - 0.15).abs() < 1e-5);
+        assert!((large.resident_share - DEFAULT_RESIDENT_PREFIX).abs() < 1e-5);
 
         let other = arena
             .push_foliage(&make_foliage(e3.clone(), 15_000))
@@ -426,7 +426,7 @@ mod tests {
 
         let err = arena
             .push_foliage(&make_foliage(e3, 30_000))
-            .expect_err("4500 resident leaves * 12 B = 54_000 B > 48_000 B");
+            .expect_err("6600 resident leaves * 12 B = 79_200 B > 48_000 B");
         assert!(matches!(
             err,
             RenderError::Oversize {

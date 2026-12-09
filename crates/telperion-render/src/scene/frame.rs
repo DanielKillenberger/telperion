@@ -17,6 +17,8 @@ pub(crate) struct FrameInput<'a> {
     pub motion: telperion_core::motion::MotionRig,
     pub wind_time: f32,
     pub foliage_prefix: f32,
+    /// The low sun's forward scatter share, `atmosphere.w` (fn-393).
+    pub scatter: f32,
 }
 
 impl Scene {
@@ -45,22 +47,7 @@ impl Scene {
         light: &Light,
         view: View,
     ) {
-        let input = FrameInput {
-            row,
-            material: &self.material,
-            reflection: &self.reflection,
-            stalk: self.stalk,
-            colouring: self.colouring,
-            mask: self.mask,
-            section_roundness: self.section_roundness,
-            leaf_radius: self.leaf_radius,
-            band_shares: &self.band_shares,
-            crown: self.crown,
-            leaf_reference: self.leaf_reference,
-            motion: self.motion,
-            wind_time: self.wind_time,
-            foliage_prefix: self.foliage_prefix,
-        };
+        let input = self.frame_input(row);
         let organ_dst = self
             .organ_reference
             .filter(|_| view != View::Leaf)
@@ -75,6 +62,51 @@ impl Scene {
             light,
             view,
         );
+    }
+
+    /// Writes the same frame's block into another buffer, from another eye
+    /// and at another size, with no flowers' block: the creek's mirror's
+    /// view of a forest frame (fn-393).
+    pub(crate) fn write_frame_into(
+        &self,
+        gpu: &Gpu,
+        buffer: &wgpu::Buffer,
+        row: &crate::SceneRow,
+        camera: &crate::Camera,
+        viewport: (u32, u32),
+        light: &Light,
+    ) {
+        let input = self.frame_input(row);
+        write_tree_uniforms(
+            gpu,
+            buffer,
+            None,
+            &input,
+            camera,
+            viewport,
+            light,
+            View::Whole,
+        );
+    }
+
+    fn frame_input<'a>(&'a self, row: &'a crate::SceneRow) -> FrameInput<'a> {
+        FrameInput {
+            row,
+            material: &self.material,
+            reflection: &self.reflection,
+            stalk: self.stalk,
+            colouring: self.colouring,
+            mask: self.mask,
+            section_roundness: self.section_roundness,
+            leaf_radius: self.leaf_radius,
+            band_shares: &self.band_shares,
+            crown: self.crown,
+            leaf_reference: self.leaf_reference,
+            motion: self.motion,
+            wind_time: self.wind_time,
+            foliage_prefix: self.foliage_prefix,
+            scatter: self.scatter,
+        }
     }
 
     /// The four wind/motion uniform rows shared identically by camera passes and
@@ -349,7 +381,12 @@ fn build_uniforms(
         leaf_reflection: colour(r.back_tint[0], r.back_tint[1], r.back_tint[2], r.back),
         bloom_eye: [0.0; 4],
         stalk: [0.0; 4],
-        atmosphere: colour(row.sky_glow, row.haze_distance, super::GROUND_REACH, 0.0),
+        atmosphere: colour(
+            row.sky_glow,
+            row.haze_distance,
+            super::GROUND_REACH,
+            f64::from(input.scatter),
+        ),
         ground_dry: colour(
             row.ground_dry_red,
             row.ground_dry_green,
