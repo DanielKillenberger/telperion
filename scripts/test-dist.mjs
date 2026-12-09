@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -100,8 +100,15 @@ if (args[0] === '--refused') {
   }
 } else {
   const present = new Set(await readdir(dist));
-  for (const file of ['telperion.js', 'telperion.wasm', 'telperion-render.wasm', 'field.js']) {
+  for (const file of ['telperion.js', 'telperion.wasm', 'field.js', 'presets.js', 'voxelize.js']) {
     if (!present.has(file)) throw Error(`dist/${file} is missing; run npm run build first`);
+  }
+  for (const absent of ['telperion-render.wasm', 'module.js', 'browser/render.d.ts', 'browser/module.d.ts']) {
+    if (existsSync(new URL(absent, dist))) throw Error(`dist/${absent} must not ship in the npm package`);
+  }
+  const mainEntry = readFileSync(new URL('telperion.js', dist), 'utf8');
+  if (/telperion-render\.wasm|createRenderer/.test(mainEntry)) {
+    throw Error('dist/telperion.js must not reference telperion-render.wasm or createRenderer');
   }
   // The core's module ships without custom sections (fn-366, lever a).
   const core = new WebAssembly.Module(readFileSync(new URL('telperion.wasm', dist)));

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -44,18 +44,13 @@ execFileSync('wasm-bindgen', ['--target', 'web', '--omit-default-module-path', '
   `${TARGET}/wasm32-unknown-unknown/release/telperion_render.wasm`],
   { cwd: root, stdio: 'inherit', timeout: 300_000 });
 // Strip duplicate JSDoc blocks from the generated JS glue: telperion_render.d.ts
-// already ships every type and doc comment, and Vite preserves JSDoc in ES lib
-// builds (`dist/module.js`). Line-leading `/** ... */` leaves line 1's
-// `/* @ts-self-types=... */` intact.
+// already ships every type and doc comment. Line-leading `/** ... */` leaves
+// line 1's `/* @ts-self-types=... */` intact.
 const glueUrl = new URL(`${OUT}/telperion_render.js`, root);
 const glue = await readFile(glueUrl, 'utf8');
 await writeFile(glueUrl, glue.replace(/^[ \t]*\/\*\*[\s\S]*?\*\/\r?\n/gm, ''));
 // The module itself sits beside src/browser/render.ts for the dev server and
-// beside dist/telperion.js for the package, under the name the entry resolves
-// at run time; the glue is bundled, the module never is.
+// tests; it stays out of dist/ and the published npm package.
 const WASM = 'telperion-render.wasm';
-await mkdir(new URL('dist/', root), { recursive: true });
-for (const dir of ['src/browser/', 'dist/']) {
-  await copyFile(new URL(`${OUT}/telperion_render_bg.wasm`, root), new URL(`${dir}${WASM}`, root));
-}
-console.log(`Built the renderer module and its glue into ${OUT}/, the module beside its entry as ${WASM}.`);
+await copyFile(new URL(`${OUT}/telperion_render_bg.wasm`, root), new URL(`src/browser/${WASM}`, root));
+console.log(`Built the renderer module and its glue into ${OUT}/, the module beside src/browser/render.ts as ${WASM}.`);
