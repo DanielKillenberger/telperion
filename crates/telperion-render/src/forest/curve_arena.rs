@@ -361,8 +361,9 @@ impl ForestCurveArena {
 
     #[cfg(test)]
     pub(crate) fn set_speculative_vert_cap_for_test(&mut self, cap: Option<u64>) {
-        for (steady, _) in &mut self.slots {
+        for (steady, fade) in &mut self.slots {
             steady.set_test_speculative_vert_cap(cap);
+            fade.set_test_speculative_vert_cap(cap);
         }
     }
 }

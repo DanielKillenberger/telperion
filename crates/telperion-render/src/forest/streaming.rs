@@ -131,15 +131,22 @@ impl ForestRenderer {
         prefixes: &mut [Option<f32>],
         heroes: &mut Vec<usize>,
         stats: &mut ForestStats,
+        allow_uploads: bool,
     ) {
         let streamed = |id: &usize| self.trees[*id].hero_source.is_streaming();
         if self.pending_heroes.is_empty() && !heroes.iter().any(streamed) {
             return;
         }
-        self.release_pending(tiers);
-        let mut budget = match self.policy.forced {
-            Some(_) => usize::MAX,
-            None => MAX_STREAMING_UPLOADS_PER_FRAME,
+        if allow_uploads {
+            self.release_pending(tiers);
+        }
+        let mut budget = if !allow_uploads {
+            0
+        } else {
+            match self.policy.forced {
+                Some(_) => usize::MAX,
+                None => MAX_STREAMING_UPLOADS_PER_FRAME,
+            }
         };
         let wanted = heroes.clone();
         heroes.retain(|&id| {

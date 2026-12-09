@@ -442,6 +442,131 @@ fn single_render_call_refuses_demanded_oversize_and_retries_grown_capacity() {
     );
 }
 
+#[test]
+fn render_freezes_fade_transition_during_capacity_retry() {
+    use crate::forest::{ForestRenderer, TierPolicy};
+    use crate::STILL_FORMAT;
+
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 16.0;
+    let built = mesh::drawn(&oak).expect("oak built");
+    let mid_y = 0.5 * (built.bounds.min.y + built.bounds.max.y);
+    let cam = Camera {
+        position: Vec3::new(0.0, mid_y, 12.0),
+        target: Vec3::new(0.0, mid_y, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 500.0,
+    };
+
+    let mut reference = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
+    reference
+        .add_tree(&built, &oak, TreePlacement::default())
+        .expect("oak added");
+    reference.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        ..TierPolicy::default()
+    });
+    reference.trees[0].spawn_blend = 0.90;
+    let expected = reference
+        .render(&cam, 1280, 720)
+        .expect("unconstrained fade render succeeds");
+    assert!(
+        (reference.trees[0].spawn_blend - 0.98).abs() < 1e-6,
+        "reference render advances spawn_blend once to 0.98"
+    );
+
+    let mut grown = ForestRenderer::new(gpu, STILL_FORMAT);
+    grown
+        .add_tree(&built, &oak, TreePlacement::default())
+        .expect("oak added");
+    grown.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        ..TierPolicy::default()
+    });
+    grown.trees[0].spawn_blend = 0.90;
+    grown.curve_arena.sync(&grown.gpu);
+    grown
+        .curve_arena
+        .set_speculative_vert_cap_for_test(Some(64));
+
+    let still = grown
+        .render(&cam, 1280, 720)
+        .expect("fading tree render() retry must keep the fade slot and grow cleanly");
+    assert!(still.has_subject());
+    assert!(
+        (grown.trees[0].spawn_blend - 0.98).abs() < 1e-6,
+        "retry must freeze transitions so spawn_blend stays at 0.98 (got {})",
+        grown.trees[0].spawn_blend
+    );
+    assert!(
+        grown.curve_arena.slots()[0].1.caps().0 > 64,
+        "fade slot feedback capacity must have grown above initial 64 vertices"
+    );
+    assert_eq!(
+        grown.curve_arena.slots()[0].0.active_segments(),
+        0,
+        "steady slot must remain idle while spawn_blend is frozen at 0.98"
+    );
+    assert_eq!(
+        still.stats.triangles, expected.stats.triangles,
+        "retried fading render() must match full unconstrained fade triangle count"
+    );
+}
+
+#[test]
+fn async_draw_then_render_preserves_oversize_error() {
+    use crate::forest::{ForestRenderer, TierPolicy};
+    use crate::STILL_FORMAT;
+
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 16.0;
+    let built = mesh::drawn(&oak).expect("oak built");
+    let mid_y = 0.5 * (built.bounds.min.y + built.bounds.max.y);
+    let cam = Camera {
+        position: Vec3::new(0.0, mid_y, 12.0),
+        target: Vec3::new(0.0, mid_y, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 500.0,
+    };
+
+    let mut limited = ForestRenderer::new(gpu, STILL_FORMAT);
+    limited
+        .add_tree(&built, &oak, TreePlacement::default())
+        .expect("oak fits initial limit");
+    limited.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        ..TierPolicy::default()
+    });
+    limited.curve_arena.set_storage_limit_for_test(16_384);
+
+    let frame = limited.frame("async oversize", (1280, 720));
+    limited.draw(&cam, (1280, 720), frame.target());
+    let _ = limited.gpu.device.poll(wgpu::PollType::wait_indefinitely());
+
+    let err = limited
+        .render(&cam, 1280, 720)
+        .expect_err("render after async demand overflow must preserve RenderError::Oversize");
+    assert!(
+        matches!(
+            err,
+            RenderError::Oversize {
+                buffer: "forest curve out_vertices" | "forest curve out_indices",
+                limit: 16_384,
+                bytes,
+            } if bytes > 16_384
+        ),
+        "expected typed Oversize error after async draw(), got {err:?}"
+    );
+}
+
 fn read_buffer_head(gpu: &Gpu, src: &wgpu::Buffer, max_bytes: u64) -> Vec<u8> {
     let bytes = src.size().min(max_bytes);
     let readback = gpu.device.create_buffer(&wgpu::BufferDescriptor {

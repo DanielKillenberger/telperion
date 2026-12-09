@@ -8,7 +8,7 @@ use telperion_core::{math::Vec3, mesh::TreeMesh, surface::Bounds, Family};
 use crate::{
     buffer::Owned,
     curve::CurveDraw,
-    device::{Gpu, Result},
+    device::{Gpu, RenderError, Result},
     foliage::FoliagePipelines,
     forest::{
         arena::{FoliageArena, WoodArena},
@@ -35,7 +35,7 @@ use crate::{
 };
 
 #[cfg(not(target_arch = "wasm32"))]
-use crate::{device::RenderError, forest::ForestTier, Frame, FrameStats, Still};
+use crate::{forest::ForestTier, Frame, FrameStats, Still};
 
 /// Per-frame statistics reported by `ForestRenderer::draw` and `draw_timed`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -98,6 +98,7 @@ pub struct ForestRenderer {
     pub(super) revision: u64,
     surface: Surface,
     pub(super) frame_failed: Arc<Mutex<Option<String>>>,
+    pub(super) last_curve_error: Option<RenderError>,
     /// Sculpted ground in place of the flat disc, and its pipelines, built
     /// the first time a surface is set (fn-392).
     pub(super) terrain: Option<TerrainGpu>,
@@ -191,6 +192,7 @@ impl ForestRenderer {
             revision: 0,
             surface,
             frame_failed: Arc::default(),
+            last_curve_error: None,
             terrain: None,
             terrain_pipelines: None,
             reflection: None,
@@ -393,6 +395,7 @@ impl ForestRenderer {
         }
         self.bounds = None;
         self.last_drawn_curve_tris = 0;
+        self.last_curve_error = None;
         self.wind_active = false;
         self.revision = self.revision.wrapping_add(1);
     }
@@ -504,7 +507,7 @@ impl ForestRenderer {
         viewport: (u32, u32),
         target: Target<'_>,
     ) -> ForestStats {
-        self.draw_with(camera, viewport, target, None)
+        self.draw_with(camera, viewport, target, None, true)
     }
 
     /// Draws the forest while recording GPU timestamp pairs for surfacing,
@@ -516,7 +519,7 @@ impl ForestRenderer {
         target: Target<'_>,
         timed: Timed<'_>,
     ) -> ForestStats {
-        self.draw_with(camera, viewport, target, Some(timed))
+        self.draw_with(camera, viewport, target, Some(timed), true)
     }
 
     /// Renders one headless still at `(width, height)` and reads it back to the host.
@@ -526,7 +529,11 @@ impl ForestRenderer {
         let (stats, curve_triangles) = {
             let mut result = None;
             for attempt in 0..2 {
-                let stats = self.draw(camera, (width, height), frame.target());
+                let stats =
+                    self.draw_with(camera, (width, height), frame.target(), None, attempt == 0);
+                if let Some(err) = self.last_curve_error.take() {
+                    return Err(self.gpu.lost().unwrap_or(err));
+                }
                 if let Some(detail) = self.frame_error() {
                     return Err(self.gpu.lost().unwrap_or(RenderError::DeviceRefused {
                         requirement: "the forest frame".into(),
@@ -578,6 +585,7 @@ impl ForestRenderer {
     pub(super) fn recover_from_error(&mut self) {
         if self.frame_error().is_some() {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            self.last_curve_error = None;
             for slot in self.hero_pool.slots_mut() {
                 if let Some(hero) = slot.wood_hero.as_mut() {
                     hero.forget();

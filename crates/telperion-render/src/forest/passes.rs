@@ -38,9 +38,13 @@ impl ForestRenderer {
         viewport: (u32, u32),
         target: Target<'_>,
         timed: Option<Timed<'_>>,
+        advance_transitions: bool,
     ) -> ForestStats {
         self.recover_from_error();
-        self.frame_index = self.frame_index.wrapping_add(1);
+        self.last_curve_error = None;
+        if advance_transitions {
+            self.frame_index = self.frame_index.wrapping_add(1);
+        }
         let graded = self.ready_post(viewport, &target);
         let scopes = self.gpu.scopes();
         let (mut veg_w, sel_w, mut shd_w, srf_w) = match timed {
@@ -57,7 +61,7 @@ impl ForestRenderer {
 
         // 1. Classify all trees once with shared frustum planes & ppm, capping Hero count.
         let (mut tiers, mut prefixes, mut casters, mut heroes, mut stats) =
-            self.classify_forest(camera, viewport);
+            self.classify_forest(camera, viewport, advance_transitions);
         if let Some(terrain) = self.terrain.as_ref() {
             casters.push(terrain.caster_bounds());
         }
@@ -65,8 +69,20 @@ impl ForestRenderer {
         // 2. Upload streamed Hero meshes within the frame's budget (drawing the
         // rest as Mid), promote active Hero trees into the LRU HeroPool, and
         // sync Hero wind state.
-        self.stage_streaming_heroes(&mut tiers, &mut prefixes, &mut heroes, &mut stats);
-        self.promote_and_sync_heroes(&world_row, &mut tiers, &mut heroes, &mut stats);
+        self.stage_streaming_heroes(
+            &mut tiers,
+            &mut prefixes,
+            &mut heroes,
+            &mut stats,
+            advance_transitions,
+        );
+        self.promote_and_sync_heroes(
+            &world_row,
+            &mut tiers,
+            &mut heroes,
+            &mut stats,
+            advance_transitions,
+        );
 
         // 3. Fit shared world light + optional texel-snapped near cascade, classify
         // the creek's mirror against the mirrored eye, finalize active prefixes,
@@ -106,6 +122,7 @@ impl ForestRenderer {
                 .map(|m| (m.tiers.as_slice(), m.prefixes.as_slice())),
             wide_shadow,
             near,
+            advance_transitions,
         );
 
         // 4. Fit Hero CurveGpu budgets, plan shadow caching, and prepare compute pack jobs.
@@ -189,6 +206,7 @@ impl ForestRenderer {
             true,
         ) {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+            self.last_curve_error = Some(err);
         }
         self.prepare_mirror(viewport, mirror_plan.as_ref());
         if map {
@@ -327,6 +345,7 @@ impl ForestRenderer {
         &mut self,
         camera: &Camera,
         viewport: (u32, u32),
+        advance_transitions: bool,
     ) -> (
         Vec<ForestTier>,
         Vec<Option<f32>>,
@@ -406,7 +425,7 @@ impl ForestRenderer {
         {
             for (i, tree) in self.trees.iter().enumerate() {
                 if tree.last_tier == ForestTier::Hero
-                    && tree.hero_blend > 1e-4
+                    && (tree.hero_blend > 1e-4 || (!advance_transitions && tree.hero_retiring))
                     && tiers[i] != ForestTier::Culled
                     && self.hero_pool.get(i).is_some()
                     && !heroes.contains(&i)
@@ -473,6 +492,7 @@ impl ForestRenderer {
         tiers: &mut [ForestTier],
         heroes: &mut Vec<usize>,
         stats: &mut ForestStats,
+        advance_transitions: bool,
     ) {
         if !heroes.is_empty() {
             let trees = &self.trees;
@@ -508,7 +528,11 @@ impl ForestRenderer {
         }
         let windy = world_row.wind_strength > 0.0;
         for &id in heroes.iter() {
-            let prefix = self.glide_hero(id);
+            let prefix = if advance_transitions {
+                self.glide_hero(id)
+            } else {
+                self.hero_pool.get(id).and_then(|s| s.requested_prefix)
+            };
             if let Some(slot) = self.hero_pool.get_mut(id) {
                 slot.foliage.set_prefix(prefix);
                 slot.requested_prefix = prefix;
@@ -539,6 +563,7 @@ impl ForestRenderer {
         mirror: Option<(&[ForestTier], &[Option<f32>])>,
         wide_shadow: bool,
         near: Option<(Light, Bounds)>,
+        advance_transitions: bool,
     ) -> Vec<usize> {
         let mut any_row_changed = false;
         let mut any_prefix_changed = false;
@@ -546,7 +571,7 @@ impl ForestRenderer {
         let gpu_trees = self.gpu_table.trees();
         let mut next_fades = Vec::with_capacity(self.trees.len());
         for (i, (tree, &tier)) in self.trees.iter_mut().zip(tiers).enumerate() {
-            if tree.spawn_blend < 1.0 {
+            if advance_transitions && tree.spawn_blend < 1.0 {
                 tree.spawn_blend = (tree.spawn_blend + 0.08).min(1.0);
             }
             let next_prefix = match tier {
