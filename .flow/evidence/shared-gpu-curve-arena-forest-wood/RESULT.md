@@ -51,7 +51,7 @@ Inspected `keyframe-0-00.5s.png`, `keyframe-2-08.0s.png`, `keyframe-3-11.5s.png`
 
 All commands ran with `CARGO_TARGET_DIR=/home/daniel/Projects/telperion/target-track3a` after the final code edit:
 
-- `cargo test --profile ci -p telperion-render --lib`: **159 passed, 0 failed, 3 ignored** (includes `shader_tests`, `tint_rule_tests`, `compile_size`, `forest::curve_arena::tests`, `forest::arena::tests`)
+- `cargo test --profile ci -p telperion-render --lib`: **162 passed, 0 failed, 3 ignored** (includes `shader_tests`, `tint_rule_tests`, `compile_size`, `forest::curve_arena::tests`, `forest::arena::tests`)
 - `cargo test --profile ci -p telperion-render --test forest`: **10 passed, 0 failed**
 - `cargo test --profile ci -p telperion-render --test conformance`: **5 passed, 0 failed, 1 ignored**
 - `cargo test --profile ci -p telperion-render --test wind_motion`: **1 passed, 0 failed**

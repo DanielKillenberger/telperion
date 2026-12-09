@@ -199,7 +199,11 @@ fn real_oak_gpu_tessellation_scales_continuously_with_distance_and_culls_behind(
         arena.finish(&mut encoder);
         gpu.submit([encoder.finish()]);
         arena.submitted();
-        arena.read_drawn_triangles_blocking(&gpu)
+        let (tris, needs_redraw) = arena
+            .read_drawn_triangles_blocking(&gpu)
+            .expect("read_drawn_triangles_blocking");
+        assert!(!needs_redraw, "small active tree must not overflow");
+        tris
     };
 
     let cam_at = |z: f64, look_z: f64| Camera {
@@ -349,6 +353,92 @@ fn demanded_output_exceeding_storage_limit_refuses_by_name() {
             } if bytes > 8_192
         ),
         "unexpected error: {err:?}"
+    );
+}
+
+#[test]
+fn single_render_call_refuses_demanded_oversize_and_retries_grown_capacity() {
+    use crate::forest::{ForestRenderer, TierPolicy};
+    use crate::STILL_FORMAT;
+
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 16.0;
+    let built = mesh::drawn(&oak).expect("oak built");
+    let mid_y = 0.5 * (built.bounds.min.y + built.bounds.max.y);
+    let cam = Camera {
+        position: Vec3::new(0.0, mid_y, 12.0),
+        target: Vec3::new(0.0, mid_y, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 500.0,
+    };
+
+    // 1. Tight storage limit: first ForestRenderer::render() call must return RenderError::Oversize
+    // directly rather than silently returning capacity-clamped wood.
+    let mut limited = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
+    limited
+        .add_tree(&built, &oak, TreePlacement::default())
+        .expect("oak fits initial limit");
+    limited.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        ..TierPolicy::default()
+    });
+    limited.curve_arena.set_storage_limit_for_test(16_384);
+    let err = limited
+        .render(&cam, 1280, 720)
+        .expect_err("first render() call past storage limit must refuse by name");
+    assert!(
+        matches!(
+            err,
+            RenderError::Oversize {
+                buffer: "forest curve out_vertices" | "forest curve out_indices",
+                limit: 16_384,
+                bytes,
+            } if bytes > 16_384
+        ),
+        "unexpected error from render(): {err:?}"
+    );
+
+    // 2. Speculative under-allocation within device limit: first render() call must
+    // automatically grow capacity and redraw full un-truncated wood matching unconstrained output.
+    let mut reference = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
+    reference
+        .add_tree(&built, &oak, TreePlacement::default())
+        .expect("oak added");
+    reference.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        ..TierPolicy::default()
+    });
+    let expected = reference
+        .render(&cam, 1280, 720)
+        .expect("unconstrained render succeeds");
+
+    let mut grown = ForestRenderer::new(gpu, STILL_FORMAT);
+    grown
+        .add_tree(&built, &oak, TreePlacement::default())
+        .expect("oak added");
+    grown.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        ..TierPolicy::default()
+    });
+    grown.curve_arena.sync(&grown.gpu);
+    grown
+        .curve_arena
+        .set_speculative_vert_cap_for_test(Some(64));
+    let still = grown
+        .render(&cam, 1280, 720)
+        .expect("single render() call must grow and redraw cleanly");
+    assert!(still.has_subject());
+    assert_eq!(
+        still.stats.triangles, expected.stats.triangles,
+        "retried render() must match full unconstrained triangle count"
+    );
+    assert!(
+        grown.curve_arena.slots()[0].0.caps().0 > 64,
+        "feedback capacity must have grown above initial 64 vertices"
     );
 }
 

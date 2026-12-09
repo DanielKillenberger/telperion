@@ -70,6 +70,8 @@ pub(crate) struct TessellateSlot {
     row_groups: u32,
     groups_total: u32,
     dirty: bool,
+    #[cfg(test)]
+    test_speculative_vert_cap: Option<u64>,
 }
 
 impl TessellateSlot {
@@ -114,7 +116,14 @@ impl TessellateSlot {
             row_groups: 0,
             groups_total: 0,
             dirty: false,
+            #[cfg(test)]
+            test_speculative_vert_cap: None,
         }
+    }
+
+    #[cfg(test)]
+    pub(super) fn set_test_speculative_vert_cap(&mut self, cap: Option<u64>) {
+        self.test_speculative_vert_cap = cap;
     }
 
     pub(super) fn invalidate(&mut self) {
@@ -145,11 +154,24 @@ impl TessellateSlot {
         }
     }
 
-    pub(super) fn read_drawn_triangles_blocking(&mut self, gpu: &Gpu) -> u32 {
+    pub(super) fn read_drawn_triangles_blocking(
+        &mut self,
+        gpu: &Gpu,
+        storage_hard_limit: u64,
+    ) -> Result<(u32, bool)> {
         if self.active_segments == 0 {
-            return 0;
+            return Ok((0, false));
         }
-        self.feedback.read_blocking(gpu) / 3
+        let indices = self.feedback.read_blocking(gpu, &self.draw_args);
+        if let Err(err) = check_demand_limits(
+            self.feedback.demand_vertices(),
+            self.feedback.demand_indices(),
+            storage_hard_limit,
+        ) {
+            self.mark_idle();
+            return Err(err);
+        }
+        Ok((indices / 3, self.feedback.has_pending_growth()))
     }
 
     pub(super) fn draw_buffers(&self) -> Option<(&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer)> {
@@ -206,25 +228,13 @@ impl TessellateSlot {
             self.mark_idle();
             return Ok(());
         }
-        let req_v_bytes = self.feedback.demand_vertices().saturating_mul(VERTEX_BYTES);
-        if self.feedback.demand_vertices() > u64::from(u32::MAX) || req_v_bytes > storage_hard_limit
-        {
+        if let Err(err) = check_demand_limits(
+            self.feedback.demand_vertices(),
+            self.feedback.demand_indices(),
+            storage_hard_limit,
+        ) {
             self.mark_idle();
-            return Err(RenderError::Oversize {
-                buffer: "forest curve out_vertices",
-                bytes: req_v_bytes,
-                limit: storage_hard_limit,
-            });
-        }
-        let req_i_bytes = self.feedback.demand_indices().saturating_mul(INDEX_BYTES);
-        if self.feedback.demand_indices() > u64::from(u32::MAX) || req_i_bytes > storage_hard_limit
-        {
-            self.mark_idle();
-            return Err(RenderError::Oversize {
-                buffer: "forest curve out_indices",
-                bytes: req_i_bytes,
-                limit: storage_hard_limit,
-            });
+            return Err(err);
         }
         let (Some(points_buf), Some(segs_buf)) = (page.points_buffer(), page.segments_buffer())
         else {
@@ -312,6 +322,8 @@ impl TessellateSlot {
         };
         let max_v_limit = (storage_hard_limit / VERTEX_BYTES).min(u64::from(u32::MAX));
         let max_i_limit = (storage_hard_limit / INDEX_BYTES).min(u64::from(u32::MAX));
+        #[cfg(test)]
+        let est_verts = self.test_speculative_vert_cap.take().unwrap_or(est_verts);
         let target_verts = est_verts
             .min(max_v_limit)
             .max(self.feedback.cap_vertices().min(max_v_limit))
@@ -433,4 +445,24 @@ impl TessellateSlot {
     pub(super) fn submitted(&mut self) {
         self.feedback.map();
     }
+}
+
+fn check_demand_limits(demand_v: u64, demand_i: u64, storage_hard_limit: u64) -> Result<()> {
+    let req_v_bytes = demand_v.saturating_mul(VERTEX_BYTES);
+    if demand_v > u64::from(u32::MAX) || req_v_bytes > storage_hard_limit {
+        return Err(RenderError::Oversize {
+            buffer: "forest curve out_vertices",
+            bytes: req_v_bytes,
+            limit: storage_hard_limit,
+        });
+    }
+    let req_i_bytes = demand_i.saturating_mul(INDEX_BYTES);
+    if demand_i > u64::from(u32::MAX) || req_i_bytes > storage_hard_limit {
+        return Err(RenderError::Oversize {
+            buffer: "forest curve out_indices",
+            bytes: req_i_bytes,
+            limit: storage_hard_limit,
+        });
+    }
+    Ok(())
 }

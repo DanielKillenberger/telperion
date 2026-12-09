@@ -112,6 +112,10 @@ impl CurveFeedback {
         std::mem::take(&mut self.pending_growth)
     }
 
+    pub(super) fn has_pending_growth(&self) -> bool {
+        self.pending_growth
+    }
+
     pub(super) fn copy(&mut self, encoder: &mut wgpu::CommandEncoder, draw_args: &wgpu::Buffer) {
         if self.needs_copy && self.copy == CopyState::Idle {
             encoder.copy_buffer_to_buffer(draw_args, 0, &self.staging, 0, DRAW_ARGS_BYTES);
@@ -169,11 +173,21 @@ impl CurveFeedback {
         overflowed
     }
 
-    pub(super) fn read_blocking(&mut self, gpu: &Gpu) -> u32 {
+    pub(super) fn read_blocking(&mut self, gpu: &Gpu, draw_args: &wgpu::Buffer) -> u32 {
         if self.copy == CopyState::Queued {
             self.map();
         }
         if self.copy == CopyState::Mapping {
+            let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+            let _ = self.read(gpu);
+        }
+        if self.needs_copy && self.copy == CopyState::Idle {
+            let mut encoder = gpu.encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("forest curve feedback blocking copy"),
+            });
+            self.copy(&mut encoder, draw_args);
+            gpu.submit([encoder.finish()]);
+            self.map();
             let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
             let _ = self.read(gpu);
         }
@@ -218,28 +232,38 @@ mod tests {
         );
         drop(enc_b);
 
-        // Completing A leaves needs_copy intact so B copies cleanly on next idle opportunity.
-        assert_eq!(fb.read_blocking(&gpu), 60);
-        assert!(fb.needs_copy());
-        assert!(!fb.take_growth());
-
-        // Write overflowed demand (500 verts, 1500 indices > limits 200, 600) and read blocking.
+        // Write Frame B updated counts BEFORE A drains, then confirm read_blocking
+        // flushes Frame B's deferred copy instead of returning Frame A's stale counts.
         gpu.queue.write_buffer(
             &draw_args,
             0,
             bytemuck::cast_slice(&[198u32, 1, 0, 0, 0, 500, 1500, 0]),
         );
+        assert_eq!(fb.read_blocking(&gpu, &draw_args), 198);
+        assert!(!fb.needs_copy());
+        assert!(
+            fb.take_growth(),
+            "read_blocking must flush deferred copy and preserve overflow growth invalidation"
+        );
+        assert!(!fb.take_growth(), "take_growth consumes pending flag");
+        assert_eq!((fb.demand_vertices(), fb.demand_indices()), (500, 1500));
+
+        // Verify another pending growth cycle stays intact after direct copy + read_blocking.
+        fb.record_limits(600, 1600);
+        gpu.queue.write_buffer(
+            &draw_args,
+            0,
+            bytemuck::cast_slice(&[240u32, 1, 0, 0, 0, 700, 2100, 0]),
+        );
+        fb.request_copy();
         let mut enc_retry = gpu.encoder(&Default::default());
         fb.copy(&mut enc_retry, &draw_args);
         assert!(!fb.needs_copy());
         gpu.submit([enc_retry.finish()]);
 
-        assert_eq!(fb.read_blocking(&gpu), 198);
-        assert!(
-            fb.take_growth(),
-            "read_blocking must preserve overflow growth invalidation"
-        );
-        assert!(!fb.take_growth(), "take_growth consumes pending flag");
-        assert_eq!((fb.demand_vertices(), fb.demand_indices()), (500, 1500));
+        assert_eq!(fb.read_blocking(&gpu, &draw_args), 240);
+        assert!(fb.take_growth());
+        assert!(!fb.take_growth());
+        assert_eq!((fb.demand_vertices(), fb.demand_indices()), (700, 2100));
     }
 }

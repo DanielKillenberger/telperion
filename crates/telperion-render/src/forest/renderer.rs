@@ -523,14 +523,31 @@ impl ForestRenderer {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn render(&mut self, camera: &Camera, width: u32, height: u32) -> Result<Still> {
         let frame = self.frame("forest still", (width, height));
-        let stats = self.draw(camera, (width, height), frame.target());
-        if let Some(detail) = self.frame_error() {
-            return Err(self.gpu.lost().unwrap_or(RenderError::DeviceRefused {
-                requirement: "the forest frame".into(),
-                detail,
-            }));
-        }
-        let curve_triangles = self.curve_arena.read_drawn_triangles_blocking(&self.gpu);
+        let (stats, curve_triangles) = {
+            let mut result = None;
+            for attempt in 0..2 {
+                let stats = self.draw(camera, (width, height), frame.target());
+                if let Some(detail) = self.frame_error() {
+                    return Err(self.gpu.lost().unwrap_or(RenderError::DeviceRefused {
+                        requirement: "the forest frame".into(),
+                        detail,
+                    }));
+                }
+                let (curve_tris, needs_redraw) =
+                    self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
+                if !needs_redraw {
+                    result = Some((stats, curve_tris));
+                    break;
+                }
+                if attempt == 1 {
+                    return Err(RenderError::DeviceRefused {
+                        requirement: "forest curve output capacity".into(),
+                        detail: "output buffer capacity still overflowed after retry".into(),
+                    });
+                }
+            }
+            result.expect("bounded retry loop resolves or errors")
+        };
         let mut hero_triangles = 0u32;
         for slot in self.hero_pool.slots() {
             if self

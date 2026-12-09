@@ -304,15 +304,17 @@ impl ForestCurveArena {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn read_drawn_triangles_blocking(&mut self, gpu: &Gpu) -> u32 {
-        self.slots
-            .iter_mut()
-            .map(|(steady, fade)| {
-                steady
-                    .read_drawn_triangles_blocking(gpu)
-                    .saturating_add(fade.read_drawn_triangles_blocking(gpu))
-            })
-            .fold(0u32, u32::saturating_add)
+    pub(crate) fn read_drawn_triangles_blocking(&mut self, gpu: &Gpu) -> Result<(u32, bool)> {
+        let mut total_tris = 0u32;
+        let mut needs_redraw = false;
+        let limit = self.storage_hard_limit;
+        for (steady, fade) in &mut self.slots {
+            let (st, s_grow) = steady.read_drawn_triangles_blocking(gpu, limit)?;
+            let (ft, f_grow) = fade.read_drawn_triangles_blocking(gpu, limit)?;
+            total_tris = total_tris.saturating_add(st).saturating_add(ft);
+            needs_redraw |= s_grow || f_grow;
+        }
+        Ok((total_tris, needs_redraw))
     }
 
     pub(crate) fn invalidate(&mut self) {
@@ -350,6 +352,18 @@ impl ForestCurveArena {
     #[cfg(test)]
     pub(crate) fn slots(&self) -> &[(TessellateSlot, TessellateSlot)] {
         &self.slots
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_storage_limit_for_test(&mut self, limit: u64) {
+        self.storage_hard_limit = limit & !3;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_speculative_vert_cap_for_test(&mut self, cap: Option<u64>) {
+        for (steady, _) in &mut self.slots {
+            steady.set_test_speculative_vert_cap(cap);
+        }
     }
 }
 
