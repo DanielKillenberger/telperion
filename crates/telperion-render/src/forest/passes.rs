@@ -100,6 +100,7 @@ impl ForestRenderer {
         snap: &RetrySnapshot,
         stats: &mut ForestStats,
     ) -> Result<u32> {
+        let scopes = self.gpu.scopes();
         if let Err(err) = self.curve_arena.prepare(
             &self.gpu,
             &self.gpu_table,
@@ -111,11 +112,11 @@ impl ForestRenderer {
             viewport,
             true,
         ) {
+            self.gpu.watch(scopes, self.frame_failed.clone());
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
             return Err(self.gpu.lost().unwrap_or(err));
         }
         *stats = snap.pre_veg_stats;
-        let scopes = self.gpu.scopes();
         let mut encoder = self.gpu.encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("forest curve retry"),
         });
