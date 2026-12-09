@@ -9,7 +9,7 @@ use telperion_core::{foliage::Reference, mesh::TreeMesh, Family};
 use crate::{
     buffer::Owned,
     curve::{CurveGpu, StaticWood},
-    device::{Gpu, Result},
+    device::{Gpu, RenderError, Result},
     foliage::{Foliage, FoliagePipelines},
     forest::arena::{WOOD_MID_ERROR_M, WOOD_MID_MIN_RADIUS},
     scene::Scene,
@@ -22,12 +22,15 @@ use crate::{
 /// Default maximum number of concurrently resident Hero slots.
 pub(crate) const DEFAULT_HERO_CAPACITY: usize = 4;
 
-/// Backing source for lazy Hero promotion: either a retained `Arc<TreeMesh>` or
-/// a lightweight `Family` recipe regenerated on demand via `mesh::drawn`.
+/// Backing source for Hero promotion: a retained `Arc<TreeMesh>`, a
+/// lightweight `Family` recipe regenerated on demand via `mesh::drawn`, or
+/// nothing at all for a streamed tree, whose full mesh is refined off the
+/// render thread and handed in through `ForestRenderer::submit_hero_mesh`.
 #[derive(Clone)]
 pub(crate) enum HeroSource {
     Mesh(Arc<TreeMesh>),
     Recipe(Box<Family>),
+    Streaming,
 }
 
 enum ResolvedMesh<'a> {
@@ -52,7 +55,14 @@ impl HeroSource {
             Self::Recipe(family) => Ok(ResolvedMesh::Owned(Box::new(telperion_core::mesh::drawn(
                 family,
             )?))),
+            Self::Streaming => Err(RenderError::InvalidInput(
+                "a streamed tree is promoted only from a submitted Hero mesh".into(),
+            )),
         }
+    }
+
+    pub(crate) fn is_streaming(&self) -> bool {
+        matches!(self, Self::Streaming)
     }
 }
 
@@ -75,7 +85,12 @@ pub(crate) struct HeroSlot {
     pub(crate) organ_group: Option<wgpu::BindGroup>,
     pub(crate) light_uniform: Owned,
     pub(crate) light_group: wgpu::BindGroup,
+    pub(crate) near_light_uniform: Owned,
+    pub(crate) near_light_group: wgpu::BindGroup,
     pub(crate) last_selection: Option<(Camera, (u32, u32), Option<f32>)>,
+    /// The foliage prefix the crown was last asked to draw: `None` for the
+    /// automatic full crown, or the share it is gliding through (R4).
+    pub(crate) requested_prefix: Option<f32>,
 }
 
 impl HeroSlot {
@@ -145,6 +160,8 @@ impl HeroSlot {
         let (scene_uniform, scene_group) = scene.create_uniform_buffer(gpu, "hero tree uniforms");
         let (light_uniform, light_group) =
             shadow.create_light_buffer(gpu, "hero tree light uniforms");
+        let (near_light_uniform, near_light_group) =
+            shadow.create_light_buffer(gpu, "hero tree near light uniforms");
 
         Ok(Self {
             tree_id,
@@ -164,7 +181,10 @@ impl HeroSlot {
             organ_group,
             light_uniform,
             light_group,
+            near_light_uniform,
+            near_light_group,
             last_selection: None,
+            requested_prefix: None,
         })
     }
 
@@ -187,6 +207,7 @@ impl HeroSlot {
             + self.scene_uniform.size()
             + self.organ_uniform.as_ref().map_or(0, |b| b.size())
             + self.light_uniform.size()
+            + self.near_light_uniform.size()
     }
 }
 
@@ -293,15 +314,15 @@ impl HeroPool {
             if self.capacity == 0 {
                 break;
             }
+            let Some((source, stalk)) = lookup(tree_id) else {
+                continue;
+            };
             if self.slots.len() >= self.capacity {
                 let Some(victim) = select_eviction_victim(&self.slots, wanted) else {
                     break;
                 };
                 self.slots.swap_remove(victim);
             }
-            let Some((source, stalk)) = lookup(tree_id) else {
-                continue;
-            };
             let resolved = source.resolve()?;
             let slot = HeroSlot::build(
                 gpu,
@@ -318,6 +339,59 @@ impl HeroPool {
             promoted.push(tree_id);
         }
         Ok(promoted)
+    }
+
+    /// Builds a slot for `tree_id` from a full mesh refined off the render
+    /// thread. A full pool first evicts its least recently used slot outside
+    /// `protected` that `may_evict` lets go; when none may go, nothing is
+    /// built and `false` is returned.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn promote_mesh(
+        &mut self,
+        gpu: &Gpu,
+        scene: &Scene,
+        shadow: &Shadow,
+        foliage_pipelines: &FoliagePipelines,
+        wind_layout: &wgpu::BindGroupLayout,
+        (tree_id, mesh, stalk): (usize, &TreeMesh, [f32; 4]),
+        protected: &[usize],
+        may_evict: impl Fn(usize) -> bool,
+    ) -> Result<bool> {
+        if self.get(tree_id).is_some() {
+            return Ok(true);
+        }
+        if self.capacity == 0 {
+            return Ok(false);
+        }
+        if self.slots.len() >= self.capacity {
+            let victim = self
+                .slots
+                .iter()
+                .enumerate()
+                .filter(|(_, s)| !protected.contains(&s.tree_id) && may_evict(s.tree_id))
+                .min_by_key(|(_, s)| s.last_used_frame)
+                .map(|(idx, _)| idx);
+            let Some(victim) = victim else {
+                return Ok(false);
+            };
+            self.slots.swap_remove(victim);
+        }
+        // Stamped with the frame `ensure_heroes` is about to open, so a slot
+        // built ahead of its tier is not the first to be evicted again.
+        let stamp = self.frame.wrapping_add(1);
+        let slot = HeroSlot::build(
+            gpu,
+            scene,
+            shadow,
+            foliage_pipelines,
+            wind_layout,
+            tree_id,
+            stamp,
+            mesh,
+            stalk,
+        )?;
+        self.slots.push(slot);
+        Ok(true)
     }
 
     #[cfg(test)]
@@ -360,122 +434,4 @@ fn select_eviction_victim(slots: &[HeroSlot], wanted: &[usize]) -> Option<usize>
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
-mod tests {
-    use super::*;
-    use crate::{pass::Surface, STILL_FORMAT};
-    use telperion_core::{mesh, presets::Preset};
-
-    fn make_context(gpu: &Gpu) -> (Scene, Shadow, FoliagePipelines, wgpu::BindGroupLayout) {
-        let surface = Surface {
-            format: STILL_FORMAT,
-            samples: 1,
-        };
-        let shadow = Shadow::new(gpu);
-        let scene = Scene::new(gpu, surface, &shadow);
-        let wind_layout = WindGpu::make_layout(gpu);
-        let foliage_pipelines =
-            FoliagePipelines::new(gpu, scene.layout(), &shadow, &wind_layout, surface);
-        (scene, shadow, foliage_pipelines, wind_layout)
-    }
-
-    #[test]
-    fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
-        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
-            return;
-        };
-        let (scene, shadow, pipelines, wind_layout) = make_context(&gpu);
-        let mut f0 = Preset::OregonWhiteOak.parameters();
-        f0.age = 10.0;
-        let m0 = Arc::new(mesh::drawn(&f0).expect("tree 0"));
-        let mut f1 = Preset::SilverBirch.parameters();
-        f1.age = 10.0;
-        let m1 = Arc::new(mesh::drawn(&f1).expect("tree 1"));
-        let mut f2 = Preset::NorwaySpruce.parameters();
-        f2.age = 10.0;
-
-        let sources = [
-            HeroSource::Mesh(m0),
-            HeroSource::Mesh(m1),
-            HeroSource::Recipe(Box::new(f2)),
-        ];
-        let lookup = |id: usize| sources.get(id).map(|s| (s, [0.0; 4]));
-
-        let mut pool = HeroPool::with_capacity(2);
-        assert!(pool.is_empty());
-
-        // Frame 1: promote 0 and 1 from Arc<TreeMesh>.
-        let n = pool
-            .promote(
-                &gpu,
-                &scene,
-                &shadow,
-                &pipelines,
-                &wind_layout,
-                &[0, 1],
-                lookup,
-            )
-            .expect("promote 0,1");
-        assert_eq!(n, 2);
-        assert_eq!(pool.len(), 2);
-        assert!(pool.bytes() > 0);
-        assert!(pool.get(0).is_some() && pool.get(1).is_some());
-        assert!(
-            pool.get(0).unwrap().wood_mid_shadow.is_some(),
-            "promoted Hero slot should hold hierarchical StaticWood mid shadow"
-        );
-
-        // Frame 2: touch slot 0 so slot 1 becomes the LRU victim.
-        let n = pool
-            .promote(
-                &gpu,
-                &scene,
-                &shadow,
-                &pipelines,
-                &wind_layout,
-                &[0],
-                lookup,
-            )
-            .expect("touch 0");
-        assert_eq!(n, 0);
-
-        // Frame 3: promote 2 (Recipe) while wanting [0, 2]; slot 1 must be evicted, 0 retained.
-        let n = pool
-            .promote(
-                &gpu,
-                &scene,
-                &shadow,
-                &pipelines,
-                &wind_layout,
-                &[0, 2],
-                lookup,
-            )
-            .expect("promote 2");
-        assert_eq!(n, 1);
-        assert_eq!(pool.len(), 2);
-        assert!(pool.get(0).is_some(), "wanted slot 0 must stay resident");
-        assert!(pool.get(2).is_some(), "recipe slot 2 must be promoted");
-        assert!(
-            pool.get(1).is_none(),
-            "LRU non-wanted slot 1 must be evicted"
-        );
-
-        // Frame 4: requesting more wanted slots than capacity never evicts another wanted slot.
-        let n = pool
-            .promote(
-                &gpu,
-                &scene,
-                &shadow,
-                &pipelines,
-                &wind_layout,
-                &[0, 2, 1],
-                lookup,
-            )
-            .expect("over-capacity wanted");
-        assert_eq!(n, 0);
-        assert_eq!(pool.len(), 2);
-
-        pool.clear();
-        assert!(pool.is_empty());
-        assert_eq!(pool.bytes(), 0);
-    }
-}
+mod tests;

@@ -18,7 +18,7 @@ use crate::{
 const LEAF_BYTES: u64 = size_of::<Leaf>() as u64;
 
 /// Default resident stratified foliage prefix share for trees over `FULL_RESIDENT_THRESHOLD`.
-pub(crate) const DEFAULT_RESIDENT_PREFIX: f32 = 0.15;
+pub(crate) const DEFAULT_RESIDENT_PREFIX: f32 = 0.30;
 /// Trees with at most this many placements keep 100% resident placements in `FoliageArena`.
 pub(crate) const FULL_RESIDENT_THRESHOLD: usize = 2_048;
 
@@ -245,11 +245,7 @@ impl FoliageArena {
                 resident_share: 1.0,
             });
         }
-        let resident_count = if total <= FULL_RESIDENT_THRESHOLD {
-            total
-        } else {
-            ((total as f32 * self.resident_prefix).ceil() as usize).clamp(1, total)
-        };
+        let (resident_count, full) = self.resident_of(total, foliage.instances.source_prefix);
         let bytes = (resident_count as u64)
             .checked_mul(LEAF_BYTES)
             .unwrap_or(u64::MAX);
@@ -281,9 +277,36 @@ impl FoliageArena {
             page: page_idx,
             first_placement,
             resident_count: resident_count as u32,
-            total_count: total as u32,
-            resident_share: resident_count as f32 / total as f32,
+            total_count: u32::try_from(full).unwrap_or(u32::MAX),
+            resident_share: if full == total {
+                resident_count as f32 / total as f32
+            } else {
+                (resident_count as f64 / full as f64).clamp(1e-4, 1.0) as f32
+            },
         })
+    }
+
+    /// How many of a tree's `total` leaves stay resident, and how many leaves
+    /// its full crown holds. Leaves generated at a `source_prefix` below one
+    /// are already a prefix of that full crown, so the resident share is
+    /// taken of the full crown and none of them is thinned twice.
+    fn resident_of(&self, total: usize, source_prefix: f32) -> (usize, usize) {
+        let source = source_prefix.clamp(1e-4, 1.0);
+        if source >= 1.0 {
+            let resident = if total <= FULL_RESIDENT_THRESHOLD {
+                total
+            } else {
+                ((total as f32 * self.resident_prefix).ceil() as usize).clamp(1, total)
+            };
+            return (resident, total);
+        }
+        let full = ((total as f64 / f64::from(source)).round() as usize).max(total);
+        let resident = if full <= FULL_RESIDENT_THRESHOLD {
+            total
+        } else {
+            ((full as f32 * self.resident_prefix).ceil() as usize).clamp(1, total)
+        };
+        (resident, full)
     }
 
     pub(crate) fn sync(&mut self, gpu: &Gpu) {
@@ -413,12 +436,14 @@ mod tests {
         let large = arena.push_foliage(&make_foliage(e2, 10_000)).unwrap();
         assert_eq!(
             (large.bucket, large.resident_count, large.total_count),
-            (0, 1500, 10_000)
+            (0, 3000, 10_000)
         );
-        assert!((large.resident_share - 0.15).abs() < 1e-5);
+        assert!((large.resident_share - DEFAULT_RESIDENT_PREFIX).abs() < 1e-5);
 
+        // 3,500 resident leaves fill 42,000 B of the first 48,000 B page, so
+        // the next tree's 3,600 open a second page.
         let other = arena
-            .push_foliage(&make_foliage(e3.clone(), 15_000))
+            .push_foliage(&make_foliage(e3.clone(), 12_000))
             .unwrap();
         assert_eq!((other.bucket, other.page, other.first_placement), (1, 1, 0));
         assert_eq!(arena.buckets().len(), 2);
@@ -426,7 +451,7 @@ mod tests {
 
         let err = arena
             .push_foliage(&make_foliage(e3, 30_000))
-            .expect_err("4500 resident leaves * 12 B = 54_000 B > 48_000 B");
+            .expect_err("9000 resident leaves * 12 B = 108_000 B > 48_000 B");
         assert!(matches!(
             err,
             RenderError::Oversize {
@@ -434,5 +459,32 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn generation_time_prefix_is_kept_whole_and_shared_of_the_full_crown() {
+        let element = executor::element(ElementParams::default()).expect("element");
+        let limits = wgpu::Limits::default();
+        let mut arena = FoliageArena::new(&limits);
+
+        // 2,800 leaves generated as 28 % of a 10,000-leaf crown: within the
+        // 30 % resident share, so every one stays and none is thinned again.
+        let mut coarse = make_foliage(element.clone(), 2_800);
+        coarse.instances.source_prefix = 0.28;
+        let span = arena.push_foliage(&coarse).unwrap();
+        assert_eq!((span.resident_count, span.total_count), (2_800, 10_000));
+        assert!((span.resident_share - 0.28).abs() < 1e-5);
+
+        // A 60 % crown of the same tree is cut back to the 30 % resident share.
+        let mut rich = make_foliage(element.clone(), 6_000);
+        rich.instances.source_prefix = 0.60;
+        let span = arena.push_foliage(&rich).unwrap();
+        assert_eq!((span.resident_count, span.total_count), (3_000, 10_000));
+        assert!((span.resident_share - DEFAULT_RESIDENT_PREFIX).abs() < 1e-5);
+
+        // A full crown keeps the threshold and share it always had.
+        let full = arena.push_foliage(&make_foliage(element, 1_000)).unwrap();
+        assert_eq!((full.resident_count, full.total_count), (1_000, 1_000));
+        assert_eq!(full.resident_share, 1.0);
     }
 }

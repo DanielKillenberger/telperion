@@ -9,9 +9,11 @@ use super::light::{LightField, LightScratch};
 use super::mechanics::{solve_sections, AnnualSnapshot};
 use super::pass2::{collect_light_deposits, run_pass2a_summer, run_pass2b_turnover};
 use super::rng::{key_mix, V3};
-use super::sag::{apply_annual_creep, sag_tree, try_sag_tree, try_sag_tree_at_load, SaggedPose};
+use super::sag::{
+    apply_annual_creep, sag_tree, try_sag_tree, try_sag_tree_at_load, SagScratch, SaggedPose,
+};
 use super::sinks::build_sink_candidates;
-use super::solver::{apply_commit, solve_and_select_proposal};
+use super::solver::{apply_commit, solve_and_select_proposal, SolverScratch};
 use super::traits::{ModelConstants, Traits};
 
 /// Annual permanent wood-creep fraction baked into `arena.segs` at each cycle end
@@ -49,6 +51,9 @@ pub struct GrowthSession {
     /// True if the last annual step updated stocks/arena but its final creep pass
     /// failed on OOM, so retries resume creep before advancing or drawing.
     pending_creep: bool,
+    /// Buffers the solver's probes and the annual creep reuse from year to year.
+    solver_scratch: SolverScratch,
+    sag_scratch: SagScratch,
 }
 
 impl GrowthSession {
@@ -117,6 +122,8 @@ impl GrowthSession {
             light_scratch: LightScratch::default(),
             last_light,
             pending_creep: false,
+            solver_scratch: SolverScratch::default(),
+            sag_scratch: SagScratch::default(),
         }
     }
 
@@ -178,6 +185,7 @@ impl GrowthSession {
                 &self.last_light,
                 &self.traits,
                 ANNUAL_CREEP_FRAC,
+                &mut self.sag_scratch,
             )?;
             self.pending_creep = false;
         }
@@ -361,6 +369,7 @@ impl GrowthSession {
                     y,
                     traits,
                     mc,
+                    &mut self.solver_scratch,
                 );
                 let d_b = outcome.sections.d_b_wood * (1.0 + traits.coarse_root_ratio)
                     + (c_fol_rep + outcome.proposal.c_fol_fine_new) / (1.0 + traits.growth_resp);
@@ -399,7 +408,13 @@ impl GrowthSession {
         // reaction-wood straightening) into live segment geometry — lengths and
         // sections stay invariant so carbon stocks conserve to machine precision.
         self.pending_creep = true;
-        apply_annual_creep(&mut self.arena, &self.last_light, traits, ANNUAL_CREEP_FRAC)?;
+        apply_annual_creep(
+            &mut self.arena,
+            &self.last_light,
+            traits,
+            ANNUAL_CREEP_FRAC,
+            &mut self.sag_scratch,
+        )?;
         self.pending_creep = false;
         Ok(())
     }

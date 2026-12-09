@@ -60,6 +60,9 @@ pub struct Request {
     pub season: Option<f64>,
     /// Milliseconds from any fixed origin; stage timings are its differences.
     pub clock: fn() -> f64,
+    /// How much of the grown tree is realized past its structure; full by
+    /// default, which changes nothing.
+    pub detail: Detail,
 }
 impl Default for Request {
     fn default() -> Self {
@@ -73,7 +76,52 @@ impl Default for Request {
             schedule: Schedule::default(),
             season: None,
             clock,
+            detail: Detail::FULL,
         }
+    }
+}
+
+/// Continuous generation-time level of detail for the single pipeline.
+/// `Detail::FULL` (`min_wood_radius = 0.0`, `foliage_prefix = 1.0`) is
+/// dormant and produces byte-identical output to existing callers. The tree
+/// is always grown in full; detail reads only what is realized from it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Detail {
+    /// Minimum wood radius (metres) to realize into fine twigs and traced
+    /// curve runs; `0.0` realizes every fine twig and run.
+    pub min_wood_radius: f64,
+    /// Target fraction of full foliage instances to pack `(0.0..=1.0]`;
+    /// `1.0` packs every instance.
+    pub foliage_prefix: f64,
+}
+impl Detail {
+    pub const FULL: Self = Self {
+        min_wood_radius: 0.0,
+        foliage_prefix: 1.0,
+    };
+
+    /// A finite radius of zero or more and a finite prefix in `(0, 1]`.
+    pub fn validate(self) -> Result<()> {
+        let r = self.min_wood_radius;
+        if !r.is_finite() || r < 0.0 {
+            return Err(crate::Error::InvalidValue {
+                field: "detail.min_wood_radius",
+                value: format!("{r}"),
+            });
+        }
+        let p = self.foliage_prefix;
+        if !p.is_finite() || p <= 0.0 || p > 1.0 {
+            return Err(crate::Error::InvalidValue {
+                field: "detail.foliage_prefix",
+                value: format!("{p}"),
+            });
+        }
+        Ok(())
+    }
+}
+impl Default for Detail {
+    fn default() -> Self {
+        Self::FULL
     }
 }
 impl Request {
@@ -241,8 +289,11 @@ pub fn build(family: &Family, request: Request) -> Result<Built> {
     if let Some(f) = request.field {
         field::Frame::side(f.n)?;
     }
+    request.detail.validate()?;
     let started = (request.clock)();
-    let mut skeleton = skeleton(GrowInput::of(family)?)?;
+    let mut input = GrowInput::of(family)?;
+    input.min_wood_radius = request.detail.min_wood_radius;
+    let mut skeleton = skeleton(input)?;
     let outputs = from_tree(family, &mut skeleton.tree, request, started)?;
     Ok(Built { skeleton, outputs })
 }
@@ -254,6 +305,7 @@ pub(crate) fn from_tree(
     request: Request,
     started: f64,
 ) -> Result<Outputs> {
+    request.detail.validate()?;
     crate::memory::stage::at(crate::memory::stage::CLOTHE);
     let inputs = Inputs::of(family, grown_envelope(tree));
     clothe(tree, &inputs)?;

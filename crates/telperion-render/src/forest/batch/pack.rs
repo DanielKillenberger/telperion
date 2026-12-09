@@ -385,7 +385,9 @@ mod limit_tests {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
-    use crate::{pass::Surface, scene::Scene, shadow::Shadow, STILL_FORMAT};
+    use crate::{
+        forest::csm::ForestShadow, pass::Surface, scene::Scene, shadow::Shadow, STILL_FORMAT,
+    };
 
     #[test]
     fn batched_forest_pipelines_compile_and_pack_compute_outputs_cleanly() {
@@ -397,8 +399,9 @@ mod tests {
             samples: 1,
         };
         let shadow = Shadow::new(&gpu);
+        let csm = ForestShadow::new(&gpu, &shadow);
         let scene = Scene::new(&gpu, surface, &shadow);
-        let batch = ForestBatch::new(&gpu, scene.layout(), shadow.layout(), surface);
+        let batch = ForestBatch::new(&gpu, scene.layout(), csm.layout(), surface);
 
         let mut f_buf = FoliagePackBuffer::new(&gpu);
         let f_jobs = [

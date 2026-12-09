@@ -107,6 +107,9 @@ pub(crate) struct FoliagePipelines {
     depth: wgpu::RenderPipeline,
     pipeline: wgpu::RenderPipeline,
     plain: wgpu::RenderPipeline,
+    depth_fade: wgpu::RenderPipeline,
+    pipeline_fade: wgpu::RenderPipeline,
+    plain_fade: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
     select: SelectPipelines,
 }
@@ -167,10 +170,49 @@ impl FoliagePipelines {
             crate::pass::Stage::LIT,
             "foliage surface",
         );
+        let depth_fade = crate::pass::prepass_pipeline(
+            gpu,
+            &groups,
+            &shader,
+            surface,
+            &buffers,
+            crate::pass::Stage {
+                vertex: "vertex",
+                fragment: "depth_fade",
+            },
+            "foliage depth fade",
+        );
+        let fade_stage = crate::pass::Stage {
+            vertex: "vertex",
+            fragment: "fragment_fade",
+        };
+        let pipeline_fade = crate::pass::lit_pipeline(
+            gpu,
+            &groups,
+            &shader,
+            surface,
+            &buffers,
+            crate::pass::Depth::Prepassed,
+            fade_stage,
+            "foliage fade",
+        );
+        let plain_fade = crate::pass::lit_pipeline(
+            gpu,
+            &groups,
+            &shader,
+            surface,
+            &buffers,
+            crate::pass::Depth::Surface,
+            fade_stage,
+            "foliage surface fade",
+        );
         Self {
             depth,
             pipeline,
             plain,
+            depth_fade,
+            pipeline_fade,
+            plain_fade,
             // The sun sees a position and a placement. The placements are bound
             // through the same layout the frame draws a level through; the list
             // beside them is not read: the sun uses a fixed placement stride.
@@ -197,6 +239,9 @@ pub struct Foliage {
     depth: wgpu::RenderPipeline,
     pipeline: wgpu::RenderPipeline,
     plain: wgpu::RenderPipeline,
+    depth_fade: wgpu::RenderPipeline,
+    pipeline_fade: wgpu::RenderPipeline,
+    plain_fade: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
     select: Select,
     positions: Option<Held>,
@@ -229,6 +274,9 @@ impl Foliage {
             depth: pipelines.depth.clone(),
             pipeline: pipelines.pipeline.clone(),
             plain: pipelines.plain.clone(),
+            depth_fade: pipelines.depth_fade.clone(),
+            pipeline_fade: pipelines.pipeline_fade.clone(),
+            plain_fade: pipelines.plain_fade.clone(),
             shadow: pipelines.shadow.clone(),
             select: Select::with_shared(gpu, &pipelines.select),
             positions: None,
@@ -396,6 +444,16 @@ impl Foliage {
         view: View,
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
+        self.draw_with_fade(pass, view, wind, false)
+    }
+
+    pub(crate) fn draw_with_fade(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        view: View,
+        wind: &wgpu::BindGroup,
+        crossfade: bool,
+    ) -> FrameStats {
         if view == View::Bare {
             return FrameStats::default();
         }
@@ -430,8 +488,18 @@ impl Foliage {
         let has_prepass = levels
             .iter()
             .any(|l| (l.len() as u32 / 3) <= PREPASS_MAX_COARSEST_TRIS);
+        let plain_pipe = if crossfade {
+            &self.plain_fade
+        } else {
+            &self.plain
+        };
+        let prepass_pipes = if crossfade {
+            [&self.depth_fade, &self.pipeline_fade]
+        } else {
+            [&self.depth, &self.pipeline]
+        };
         if has_plain {
-            pass.set_pipeline(&self.plain);
+            pass.set_pipeline(plain_pipe);
             for (level, range) in levels.iter().enumerate() {
                 if (range.len() as u32 / 3) <= PREPASS_MAX_COARSEST_TRIS {
                     continue;
@@ -447,7 +515,7 @@ impl Foliage {
             }
         }
         if has_prepass {
-            for pipeline in [&self.depth, &self.pipeline] {
+            for pipeline in prepass_pipes {
                 pass.set_pipeline(pipeline);
                 for (level, range) in levels.iter().enumerate() {
                     if (range.len() as u32 / 3) > PREPASS_MAX_COARSEST_TRIS {

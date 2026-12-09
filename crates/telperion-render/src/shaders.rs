@@ -100,13 +100,33 @@ pub(crate) fn forest_foliage() -> String {
     ))
 }
 
-/// The sculpted ground under a forest, lit like the trees standing on it.
+/// The sculpted ground under a forest, lit like the trees standing on it,
+/// with the creek's water in front of it.
 pub(crate) fn forest_terrain() -> String {
-    lit(include_str!("shaders/forest_terrain.wgsl"))
+    lit(&format!(
+        "{}\n{}",
+        include_str!("shaders/forest_water.wgsl"),
+        include_str!("shaders/forest_terrain.wgsl")
+    ))
+}
+
+/// The clouded golden-hour sky over sculpted ground and its mirror (fn-393).
+pub(crate) fn forest_sky() -> String {
+    lit(include_str!("shaders/forest_sky.wgsl"))
 }
 
 pub(crate) fn forest_shadow() -> String {
     format!("{LEAF}\n{}", include_str!("shaders/forest_shadow.wgsl"))
+}
+
+/// The forest floor's instanced undergrowth, lit like the ground (fn-393).
+pub(crate) fn forest_undergrowth() -> String {
+    lit(include_str!("shaders/forest_undergrowth.wgsl"))
+}
+
+/// The optional cinema grade's bloom and composite passes (fn-393).
+pub(crate) fn forest_post() -> String {
+    include_str!("shaders/forest_post.wgsl").to_string()
 }
 
 /// Every drawing pass's source by name.
@@ -126,5 +146,8 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("forest foliage", forest_foliage()),
         ("forest shadow", forest_shadow()),
         ("forest terrain", forest_terrain()),
+        ("forest sky", forest_sky()),
+        ("forest undergrowth", forest_undergrowth()),
+        ("forest post", forest_post()),
     ]
 }

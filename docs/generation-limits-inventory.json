@@ -2818,5 +2818,71 @@
     "site": "if plan . rings . len ( ) < 2 {",
     "classification": "algorithm",
     "reason": "A closed tube requires at least two rings to form a stretch; fewer rings emit zero vertices and indices when precomputing coarse wood buffer sizes (fn-389)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline.rs",
+    "site": "if ! p . is_finite ( ) | | p < = 0 . 0 | | p > 1 . 0 {",
+    "classification": "parameter",
+    "reason": "Explicit input validation for caller-supplied Detail::foliage_prefix (must lie in (0, 1])."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline.rs",
+    "site": "if ! r . is_finite ( ) | | r < 0 . 0 {",
+    "classification": "parameter",
+    "reason": "Explicit input validation for caller-supplied Detail::min_wood_radius (must be finite and non-negative)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/drawn.rs",
+    "site": ". clamp ( 1e - 4 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Keep reported foliage source_prefix positive and finite for renderer 1/sqrt(prefix) scaling; never truncates generation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/prefix.rs",
+    "site": ". clamp ( 1 , n )",
+    "classification": "algorithm",
+    "reason": "Bound caller-requested generation-time foliage prefix slice index within existing leaf count 1..=n."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/prefix.rs",
+    "site": ". clamp ( 1e - 4 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Keep reported foliage source_prefix positive and finite for renderer 1/sqrt(prefix) scaling; never truncates generation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/prefix.rs",
+    "site": "if prefix > = 1 . 0 | | n = = 0 {",
+    "classification": "algorithm",
+    "reason": "Early exit keeping full foliage unchanged when Detail::foliage_prefix is 1.0 or the crown has no leaves."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". clamp ( 1e - 4 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Keep reported foliage source_prefix positive and finite for renderer 1/sqrt(prefix) scaling; never truncates generation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive scale denominator guard converting world Detail::min_wood_radius into grower coordinates."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": "if floor > 0 . 0 & & pts . iter ( ) . all ( | p | p . 1 . max ( 0 . 00025 ) < floor ) {",
+    "classification": "algorithm",
+    "reason": "Caller-requested Detail::min_wood_radius skips emitting wood nodes thinner than the requested LOD radius; dormant at 0.0."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( 1 )",
+    "classification": "numeric",
+    "reason": "Non-zero denominator guard when computing foliage source_prefix share."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . 00025 )",
+    "classification": "numeric",
+    "reason": "Minimum physical twig tip radius floor (0.25 mm) in Detail::min_wood_radius check."
   }
 ]

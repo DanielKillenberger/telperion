@@ -1,0 +1,132 @@
+//! The batched wood and foliage at one sample, for the creek's mirror
+//! (fn-393): the frame's own modules, layouts and vertex streams, drawn into
+//! the half-size reflected picture the water reads back.
+use super::{ForestBatch, FOLIAGE_NRM, FOLIAGE_POS, FOLIAGE_UV, WOOD_ATTRS};
+use crate::{
+    curve::VERTEX_FLOATS,
+    device::Gpu,
+    forest::arena::ElementBucket,
+    pass::{lit_pipeline, Depth, Stage, Surface},
+    FrameStats,
+};
+
+/// The two one-sample pipelines the mirror draws the packed trees through.
+pub(crate) struct MirrorPipelines {
+    wood: wgpu::RenderPipeline,
+    foliage: wgpu::RenderPipeline,
+}
+
+impl ForestBatch {
+    /// Builds the mirror's wood and foliage pipelines into `format` at one
+    /// sample, under the same groups as the frame's single-pass draws.
+    pub(crate) fn mirror_pipelines(
+        &self,
+        gpu: &Gpu,
+        scene_layout: &wgpu::BindGroupLayout,
+        shadow_layout: &wgpu::BindGroupLayout,
+        format: wgpu::TextureFormat,
+    ) -> MirrorPipelines {
+        let surface = Surface { format, samples: 1 };
+        let vtx = |attributes, stride: u64| {
+            Some(wgpu::VertexBufferLayout {
+                array_stride: stride,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes,
+            })
+        };
+        let wood = lit_pipeline(
+            gpu,
+            &[
+                Some(scene_layout),
+                Some(&self.table_layout),
+                Some(shadow_layout),
+            ],
+            &self.wood_module,
+            surface,
+            &[vtx(&WOOD_ATTRS, VERTEX_FLOATS * 4)],
+            Depth::Surface,
+            Stage::LIT,
+            "forest wood mirror",
+        );
+        let foliage = lit_pipeline(
+            gpu,
+            &[
+                Some(scene_layout),
+                Some(&self.table_layout),
+                Some(shadow_layout),
+                Some(&self.foliage_batch_layout),
+            ],
+            &self.foliage_module,
+            surface,
+            &[
+                vtx(&FOLIAGE_POS, 12),
+                vtx(&FOLIAGE_NRM, 12),
+                vtx(&FOLIAGE_UV, 8),
+            ],
+            Depth::Surface,
+            Stage::LIT,
+            "forest foliage mirror",
+        );
+        MirrorPipelines { wood, foliage }
+    }
+}
+
+impl MirrorPipelines {
+    /// Draws one packed wood page; `groups` are the scene, the tables and
+    /// the shadow maps.
+    pub(crate) fn draw_wood(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        groups: [&wgpu::BindGroup; 3],
+        vertices: &wgpu::Buffer,
+        indices: &wgpu::Buffer,
+        index_count: u32,
+    ) -> FrameStats {
+        if index_count == 0 {
+            return FrameStats::default();
+        }
+        for (slot, group) in (0u32..).zip(groups) {
+            pass.set_bind_group(slot, group, &[]);
+        }
+        pass.set_pipeline(&self.wood);
+        pass.set_vertex_buffer(0, vertices.slice(..));
+        pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(0..index_count, 0, 0..1);
+        FrameStats {
+            draw_calls: 1,
+            triangles: index_count / 3,
+            instances: 1,
+        }
+    }
+
+    /// Draws one packed foliage bucket at its coarsest level; `groups` are
+    /// the scene, the tables, the shadow maps and the bucket's placements.
+    pub(crate) fn draw_foliage(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        groups: [&wgpu::BindGroup; 4],
+        bucket: &ElementBucket,
+        instance_count: u32,
+    ) -> FrameStats {
+        if instance_count == 0 || bucket.coarsest_range.is_empty() {
+            return FrameStats::default();
+        }
+        let Some((pos, nrm, uv, idx)) = bucket.buffers() else {
+            return FrameStats::default();
+        };
+        for (slot, group) in (0u32..).zip(groups) {
+            pass.set_bind_group(slot, group, &[]);
+        }
+        pass.set_pipeline(&self.foliage);
+        pass.set_vertex_buffer(0, pos.slice(..));
+        pass.set_vertex_buffer(1, nrm.slice(..));
+        pass.set_vertex_buffer(2, uv.slice(..));
+        pass.set_index_buffer(idx.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(bucket.coarsest_range.clone(), 0, 0..instance_count);
+        FrameStats {
+            draw_calls: 1,
+            triangles: bucket.coarsest_tris.saturating_mul(instance_count),
+            instances: instance_count,
+        }
+    }
+}

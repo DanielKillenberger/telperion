@@ -35,6 +35,14 @@ struct ForestMaterialGpu {
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
 @group(1) @binding(1) var<storage, read> materials: array<ForestMaterialGpu>;
 
+struct NearCascade {
+    matrix: mat4x4<f32>,
+    params: vec4<f32>,
+};
+
+@group(2) @binding(2) var near_shadow_map: texture_depth_2d;
+@group(2) @binding(3) var<uniform> near_cascade: NearCascade;
+
 struct Varying {
     @builtin(position) @invariant clip: vec4<f32>,
     @location(0) normal: vec3<f32>,
@@ -42,6 +50,7 @@ struct Varying {
     @location(2) surface: vec3<f32>,
     @location(3) radius_depth: vec2<f32>,
     @location(4) @interpolate(flat) mat_id: u32,
+    @location(5) @interpolate(flat) fade: f32,
 };
 
 fn forest_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
@@ -64,7 +73,7 @@ fn forest_shadow_tap(uv: vec2<f32>, z: f32) -> f32 {
     return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, z);
 }
 
-fn forest_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
+fn forest_wide_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
     let receiver = world + normal * u.shadow_offset.x;
     let position = u.light_view_projection * vec4<f32>(receiver, 1.0);
     let ndc = position.xyz / position.w;
@@ -86,18 +95,38 @@ fn forest_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
     );
 }
 
-fn forest_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
-    let dist_scale = u.atmosphere.y;
-    if (dist_scale <= 0.0) {
-        return radiance;
+fn forest_near_tap(uv: vec2<f32>, z: f32) -> f32 {
+    return textureSampleCompareLevel(near_shadow_map, shadow_sampler, uv, z);
+}
+
+fn forest_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
+    if (near_cascade.params.x > 0.5) {
+        let near_recv = world + normal * near_cascade.params.z;
+        let near_pos = near_cascade.matrix * vec4<f32>(near_recv, 1.0);
+        let near_ndc = near_pos.xyz / near_pos.w;
+        let near_uv = vec2<f32>(0.5 + 0.5 * near_ndc.x, 0.5 - 0.5 * near_ndc.y);
+        let edge = min(min(near_uv.x, 1.0 - near_uv.x), min(near_uv.y, 1.0 - near_uv.y));
+        if (edge > 0.02 && near_ndc.z >= 0.0 && near_ndc.z <= 1.0) {
+            let step = near_cascade.params.y * max(near_cascade.params.w * 0.5, 0.5);
+            let o0 = vec2<f32>(0.75, 0.25) * step;
+            let o1 = vec2<f32>(-0.25, 0.75) * step;
+            let near_val = 0.25 * (
+                forest_near_tap(near_uv + o0, near_ndc.z)
+                + forest_near_tap(near_uv + o1, near_ndc.z)
+                + forest_near_tap(near_uv - o0, near_ndc.z)
+                + forest_near_tap(near_uv - o1, near_ndc.z)
+            );
+            if (edge >= 0.14) {
+                return near_val;
+            }
+            return mix(forest_wide_sunlight(world, normal), near_val, smoothstep(0.02, 0.14, edge));
+        }
     }
-    let delta = world - u.eye.xyz;
-    let dist = length(delta);
-    let beyond = max(dist - 60.0, 0.0);
-    let factor = (1.0 - exp(-beyond / max(dist_scale * 2.0, 1.0))) * 0.72;
-    let across = vec3<f32>(delta.x, 0.0, delta.z);
-    let skyline = sky_radiance(across / max(length(across), 1e-6));
-    return mix(radiance, skyline, factor);
+    return forest_wide_sunlight(world, normal);
+}
+
+fn forest_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
+    return aerial_haze(world, radiance);
 }
 
 @vertex
@@ -133,6 +162,7 @@ fn vertex(
     out.surface = vec3<f32>(coord.x, cos(coord.y), sin(coord.y));
     out.radius_depth = vec2<f32>(radius, forest_crown_depth(position, tree));
     out.mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
+    out.fade = tree.pos_yaw.w;
     return out;
 }
 
@@ -140,11 +170,19 @@ fn vertex(
 fn depth_only() {}
 
 @fragment
-fn fragment(in: Varying) -> @location(0) vec4<f32> {
+fn depth_fade(in: Varying) {
+    if (mid_fade_discard(in.clip, in.fade)) {
+        discard;
+    }
+}
+
+fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let n = normalize(in.normal);
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(n), 1.0);
     }
+    let dx = dpdx(in.world);
+    let dy = dpdy(in.world);
     let radius = in.radius_depth.x;
     let depth = in.radius_depth.y;
     let circle = normalize(in.surface.yz);
@@ -162,6 +200,15 @@ fn fragment(in: Varying) -> @location(0) vec4<f32> {
         mottle += mat.bark_extra.z * (2.0 * noise - 1.0);
     }
 
+    // Procedural vertical bark-ridge relief and crevice darkening, faded with pixel footprint.
+    let ridge_cells = max(footprint.x * 22.0, footprint.y * 2.2);
+    let ridge_keep = bark_pass(ridge_cells * 0.5) * mat.bark_detail.w * (1.0 - 0.55 * mat.bark_extra.w);
+    let ridge_a = value_noise(vec2<f32>(dot(arc, vec2<f32>(18.0, 13.0)), in.surface.x * 2.2));
+    let ridge_b = value_noise(vec2<f32>(dot(arc, vec2<f32>(-13.0, 18.0)) + 17.3, in.surface.x * 2.2 + 9.1));
+    let crevice = smoothstep(0.28, 0.68, 0.5 * (ridge_a + ridge_b));
+    let ridge_h = (crevice - 0.5) * 0.018 * ridge_keep;
+    let n_lit = relief_normal(n, in.world, dx, dy, dpdx(ridge_h), dpdy(ridge_h));
+
     let age_t = clamp(
         (radius - mat.bark_mature.w) / max(mat.bark_detail.x, 1e-6),
         0.0,
@@ -173,22 +220,36 @@ fn fragment(in: Varying) -> @location(0) vec4<f32> {
     let base_bark = select(old, mix(old, mat.bark_shoot.rgb, youth), mat.bark_shoot.w > 0.0);
 
     // Filtered sub-pixel furrow and ground contact darkening.
-    let furrow_shade = 1.0 - 0.14 * mat.bark_detail.w * mat.bark_detail.y;
+    let furrow_shade = 1.0 - mat.bark_detail.w * (0.14 * mat.bark_detail.y + 0.24 * ridge_keep * (1.0 - crevice));
     let base_contact = 1.0 - smoothstep(0.0, max(radius, 0.001), max(in.world.y, 0.0));
     let contact = 1.0 - mat.bark_detail.y * base_contact;
     let colour = clamp(base_bark * mottle * furrow_shade, vec3<f32>(0.0), vec3<f32>(1.0));
 
     let sky = 0.5 * (u.sky_zenith.rgb + u.sky_horizon.rgb);
-    let amb = ambient(n) - sky * (0.5 + 0.5 * n.y) * mat.bark_extra.y * depth;
+    let amb = ambient(n_lit) - sky * (0.5 + 0.5 * n_lit.y) * mat.bark_extra.y * depth;
     let shadow = forest_sunlight(in.world, n);
-    let sun = u.sun.rgb * max(dot(n, u.sun_direction.xyz), 0.0) * shadow;
+    let sun = u.sun.rgb * max(dot(n_lit, u.sun_direction.xyz), 0.0) * shadow;
 
     var mirrored = vec2<f32>(0.0);
     if (mat.bark_extra.x > 0.0 && any(sun > vec3<f32>(0.0))) {
         let to_eye = normalize(u.eye.xyz - in.world);
         let rough = clamp(mat.bark.w + 0.15 * mat.bark_detail.w, 0.0, 1.0);
-        mirrored = highlight(n, u.sun_direction.xyz, to_eye, mat.bark_extra.x, rough);
+        mirrored = highlight(n_lit, u.sun_direction.xyz, to_eye, mat.bark_extra.x, rough);
     }
     let radiance = (colour * (amb + sun * (1.0 - mirrored.x)) + sun * mirrored.x * mirrored.y) * contact;
     return vec4<f32>(tone(forest_haze(in.world, radiance)), 1.0);
+}
+
+@fragment
+fn fragment(in: Varying) -> @location(0) vec4<f32> {
+    return shade_forest_wood(in);
+}
+
+@fragment
+fn fragment_fade(in: Varying) -> @location(0) vec4<f32> {
+    let out = shade_forest_wood(in);
+    if (mid_fade_discard(in.clip, in.fade)) {
+        discard;
+    }
+    return out;
 }

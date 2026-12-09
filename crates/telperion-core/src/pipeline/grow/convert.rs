@@ -310,6 +310,7 @@ pub fn convert_to_tree_at(
         bias,
         seed,
         season,
+        0.0,
     )
 }
 
@@ -335,6 +336,8 @@ fn seg_steps(length: f64, is_rosette_stem: bool) -> usize {
 }
 
 /// Convert borrowed closed-loop session parts into a `Tree` at `season` without cloning `Arena` or `LightField`.
+/// Fine twigs thinner than `min_wood_radius` world metres keep their foliage spans
+/// but add no wood nodes (`Detail`, R1); `0.0` realizes every twig.
 #[allow(clippy::too_many_arguments)]
 pub fn convert_to_tree_parts(
     arena: &Arena,
@@ -349,6 +352,7 @@ pub fn convert_to_tree_parts(
     bias: SupernaturalParams,
     seed: u32,
     season: SeasonPose,
+    min_wood_radius: f64,
 ) -> Result<Tree> {
     let segs = &arena.segs;
     let n = segs.len();
@@ -701,6 +705,7 @@ pub fn convert_to_tree_parts(
             traits,
             flowering,
             scale,
+            min_wood_radius,
             &mut tree,
         )?;
         if let Some(c) = carried.as_mut() {
@@ -744,6 +749,7 @@ pub(crate) fn tree_from_parts(
         input.bias_supernatural,
         input.seed,
         season,
+        input.min_wood_radius,
     )
 }
 

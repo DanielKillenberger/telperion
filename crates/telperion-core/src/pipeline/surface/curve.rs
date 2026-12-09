@@ -127,14 +127,19 @@ pub(crate) fn rows(height: f64, params: &SurfaceParams) -> Result<Curve> {
 }
 
 pub(crate) fn traced(tree: &Tree, height: f64, params: &SurfaceParams) -> Result<Traced> {
-    traced_with(tree, height, params, false)
+    traced_with(tree, height, params, false, 0.0)
 }
 
+/// The curve with its paths, tracing only runs whose widest ring reaches
+/// `min_radius` metres; the widest run is always traced, and `0.0` traces
+/// every run (generation-time detail, R1). A kept run whose parent run was
+/// left out hangs from its nearest traced ancestor.
 pub(crate) fn traced_with(
     tree: &Tree,
     height: f64,
     params: &SurfaceParams,
     track_nodes: bool,
+    min_radius: f64,
 ) -> Result<Traced> {
     tree.validate()?;
     let mut out = rows(height, params)?;
@@ -160,7 +165,14 @@ pub(crate) fn traced_with(
         rounds: &rounds,
     };
     let mut scratch = Scratch::new(at.longest()?)?;
-    let ordered = rings::rank(at, &mut scratch)?;
+    let mut ordered = rings::rank(at, &mut scratch)?;
+    if min_radius > 0.0 {
+        let mut rank = 0usize;
+        ordered.retain(|&(_, largest)| {
+            rank += 1;
+            rank == 1 || largest >= min_radius
+        });
+    }
     out.points = reserved(paths.nodes.len() + paths.runs.len())?;
     out.runs = reserved(ordered.len())?;
     let mut order = reserved(ordered.len())?;
@@ -186,7 +198,10 @@ pub(crate) fn traced_with(
                 binormal,
             });
         }
-        let parent_path = paths.runs[path_id].parent;
+        let mut parent_path = paths.runs[path_id].parent;
+        while parent_path != usize::MAX && path_to_run[parent_path] == u32::MAX {
+            parent_path = paths.runs[parent_path].parent;
+        }
         let parent = if parent_path == usize::MAX {
             u32::MAX
         } else {

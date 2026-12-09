@@ -72,6 +72,18 @@ pub(crate) struct ForestTree {
     pub(crate) hero_source: HeroSource,
     pub(crate) last_tier: ForestTier,
     pub(crate) active_prefix: f32,
+    /// 1080p-normalized projected height from the last classification
+    /// (`0` when culled), which the hysteresis, glide and streaming read.
+    pub(crate) norm_px: f64,
+    /// How far the Hero crown has glided from the share `Mid` handed it
+    /// (`0`) to its full leaves (`1`); zero whenever the tree is not Hero.
+    pub(crate) hero_blend: f32,
+    /// True while a demoting Hero holds its slot to finish its downward glide
+    /// to `Mid` without snapping.
+    pub(crate) hero_retiring: bool,
+    /// Screen-door fade-in progress for newly streamed trees (`0 -> 1`); `1`
+    /// for trees placed before the first frame.
+    pub(crate) spawn_blend: f32,
 }
 
 impl AsMut<FarWindState> for ForestTree {
@@ -176,8 +188,12 @@ impl ForestTree {
             foliage,
             far_wind,
             hero_source,
-            last_tier: ForestTier::Mid,
+            last_tier: ForestTier::Culled,
             active_prefix,
+            norm_px: 0.0,
+            hero_blend: 0.0,
+            hero_retiring: false,
+            spawn_blend: 1.0,
         })
     }
 
@@ -282,6 +298,43 @@ impl ForestTree {
         world_light: &Light,
         stride: u32,
     ) {
+        self.write_hero_light_into(
+            &slot.light_uniform,
+            slot,
+            gpu,
+            world_row,
+            world_light,
+            stride,
+        );
+    }
+
+    pub(crate) fn write_hero_near_light_uniform(
+        &self,
+        slot: &HeroSlot,
+        gpu: &Gpu,
+        world_row: &SceneRow,
+        near_light: &Light,
+        stride: u32,
+    ) {
+        self.write_hero_light_into(
+            &slot.near_light_uniform,
+            slot,
+            gpu,
+            world_row,
+            near_light,
+            stride,
+        );
+    }
+
+    fn write_hero_light_into(
+        &self,
+        buffer: &wgpu::Buffer,
+        slot: &HeroSlot,
+        gpu: &Gpu,
+        world_row: &SceneRow,
+        world_light: &Light,
+        stride: u32,
+    ) {
         let local_light = self.placement.local_light(world_light);
         let local_row = self.placement.local_scene_row(world_row);
         let local_wind =
@@ -290,7 +343,7 @@ impl ForestTree {
         let effective_stride = slot.foliage.effective_caster_stride(stride);
         crate::shadow::write_light(
             gpu,
-            &slot.light_uniform,
+            buffer,
             &local_light,
             effective_stride,
             shadow_prefix,
@@ -327,6 +380,12 @@ impl ForestTree {
             motion: self.motion,
             wind_time: slot.wind_time,
             foliage_prefix: slot.foliage.prefix_share(),
+            scatter: 0.0,
+            hero_fade: if self.hero_blend < 0.999 {
+                self.hero_blend.max(0.001)
+            } else {
+                0.0
+            },
         };
         let organ_target = slot
             .organ_uniform

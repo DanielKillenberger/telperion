@@ -21,6 +21,7 @@ import {
   type LandscapeDensity,
   type LandscapeMood,
 } from "./landscape-hud";
+import { LandscapeWorkerPool } from "./landscape-pool";
 import {
   MOVE_KEYS,
   applyPose,
@@ -35,7 +36,8 @@ import "./landscape.css";
 const DEFAULT_DENSITY: LandscapeDensity = 256;
 const DEFAULT_MOOD: LandscapeMood = "golden";
 const DEFAULT_DURATION_S = 26.0;
-const MAX_PIXEL_RATIO = 1.5;
+const MAX_PIXEL_RATIO = 1.25;
+const MAX_CANVAS_PIXELS = 1920 * 1080;
 
 function LandscapeViewer() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -44,7 +46,7 @@ function LandscapeViewer() {
   const rafIdRef = useRef<number>(0);
   const observerRef = useRef<ResizeObserver | null>(null);
   const cameraRef = useRef<GroveCamera>(
-    cameraFromPose({ position: [-140, 94, 232], target: [30, 18, -60] }),
+    cameraFromPose({ position: [-132, 93, 218], target: [28, 56, -80] }),
   );
   const keysRef = useRef<Set<string>>(new Set());
   const sceneRowRef = useRef<Record<string, number>>({});
@@ -56,6 +58,10 @@ function LandscapeViewer() {
   const tourTimeRef = useRef<number>(0);
   const durationRef = useRef<number>(DEFAULT_DURATION_S);
   const resumeBlendRef = useRef<ResumeBlend | null>(null);
+  const specIdsRef = useRef<Map<number, number>>(new Map());
+  const inFlightRef = useRef<Set<number>>(new Set());
+  const failedHeroesRef = useRef<Set<number>>(new Set());
+  const poolRef = useRef<LandscapeWorkerPool | null>(null);
 
   const [error, setError] = useState<string | null>(null);
   const [density, setDensity] = useState<LandscapeDensity>(DEFAULT_DENSITY);
@@ -88,6 +94,13 @@ function LandscapeViewer() {
     if (observerRef.current) {
       observerRef.current.disconnect();
       observerRef.current = null;
+    }
+    inFlightRef.current.clear();
+    failedHeroesRef.current.clear();
+    specIdsRef.current.clear();
+    if (poolRef.current) {
+      poolRef.current.dispose();
+      poolRef.current = null;
     }
     const active = rendererRef.current;
     if (active) {
@@ -136,15 +149,25 @@ function LandscapeViewer() {
   const populateValley = useCallback(
     async (count: LandscapeDensity) => {
       const renderer = rendererRef.current;
-      if (!readyRef.current || !renderer) return;
+      const pool = poolRef.current;
+      if (!readyRef.current || !renderer || !pool) return;
       const token = ++buildTokenRef.current;
       loadingRef.current = true;
+      inFlightRef.current.clear();
+      failedHeroesRef.current.clear();
       const isCurrent = () =>
         readyRef.current && buildTokenRef.current === token && rendererRef.current === renderer;
       try {
-        const done = await loadValleyForest(renderer, count, isCurrent, (p) => {
-          if (isCurrent()) setProgress(p);
-        });
+        const done = await loadValleyForest(
+          renderer,
+          pool,
+          count,
+          isCurrent,
+          (p) => {
+            if (isCurrent()) setProgress(p);
+          },
+          specIdsRef.current,
+        );
         if (done && isCurrent()) loadingRef.current = false;
       } catch (e) {
         if (isCurrent()) {
@@ -209,8 +232,14 @@ function LandscapeViewer() {
 
     const resizeCanvas = () => {
       const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
-      const w = Math.max(1, Math.round((canvas.clientWidth || 1) * ratio));
-      const h = Math.max(1, Math.round((canvas.clientHeight || 1) * ratio));
+      let w = Math.max(1, Math.round((canvas.clientWidth || 1) * ratio));
+      let h = Math.max(1, Math.round((canvas.clientHeight || 1) * ratio));
+      const pixels = w * h;
+      if (pixels > MAX_CANVAS_PIXELS) {
+        const scale = Math.sqrt(MAX_CANVAS_PIXELS / pixels);
+        w = Math.max(1, Math.round(w * scale));
+        h = Math.max(1, Math.round(h * scale));
+      }
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
       if (readyRef.current && rendererRef.current) {
@@ -234,7 +263,10 @@ function LandscapeViewer() {
           return;
         }
         rendererRef.current = created;
+        poolRef.current = new LandscapeWorkerPool();
         readyRef.current = true;
+        created.setTierPolicy(4, 380, 150, 0.3, 0.08);
+        created.enableSmoothTransitions();
         applyMood(DEFAULT_MOOD);
 
         const initialPose = sampleSplinePose(0);
@@ -253,7 +285,8 @@ function LandscapeViewer() {
 
         const tick = (now: number) => {
           const active = rendererRef.current;
-          if (disposed || !readyRef.current || !active) return;
+          const pool = poolRef.current;
+          if (disposed || !readyRef.current || !active || !pool) return;
           const dtSec = Math.min(Math.max(0.1, now - lastMs) * 0.001, 0.1);
           lastMs = now;
 
@@ -278,6 +311,48 @@ function LandscapeViewer() {
             if (windRef.current > 0) {
               windTimeRef.current += dtSec;
               active.setWindTime(windTimeRef.current);
+            }
+
+            if (!loadingRef.current && inFlightRef.current.size < 2) {
+              const wanted = active.wantedHeroes();
+              const token = buildTokenRef.current;
+              for (const treeId of wanted) {
+                if (inFlightRef.current.size >= 2) break;
+                if (inFlightRef.current.has(treeId) || failedHeroesRef.current.has(treeId)) {
+                  continue;
+                }
+                const specId = specIdsRef.current.get(treeId);
+                if (specId === undefined) continue;
+                inFlightRef.current.add(treeId);
+                void pool
+                  .refineHero(specId)
+                  .then((bytes) => {
+                    if (
+                      readyRef.current &&
+                      buildTokenRef.current === token &&
+                      rendererRef.current === active
+                    ) {
+                      active.submitHeroMeshBytes(treeId, bytes);
+                    }
+                  })
+                  .catch((err: unknown) => {
+                    if (
+                      !readyRef.current ||
+                      buildTokenRef.current !== token ||
+                      rendererRef.current !== active
+                    ) {
+                      return;
+                    }
+                    failedHeroesRef.current.add(treeId);
+                    const msg = err instanceof Error ? err.message : String(err);
+                    failFatal(`Hero refinement failed for tree ${treeId}: ${msg}`);
+                  })
+                  .finally(() => {
+                    if (buildTokenRef.current === token) {
+                      inFlightRef.current.delete(treeId);
+                    }
+                  });
+              }
             }
 
             const stats = JSON.parse(active.draw()) as ForestFrameStats;

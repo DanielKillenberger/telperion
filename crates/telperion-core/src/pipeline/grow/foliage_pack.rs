@@ -48,6 +48,9 @@ pub struct CarriedCrown {
     pub season_leaf_keep: f64,
     /// Relative blade/needle scale during spring leaf expansion (`1.0` at full leaf).
     pub season_leaf_scale: f64,
+    /// True when coarse `min_wood_radius` omitted fine twig nodes while keeping
+    /// their spans here, so `grown_envelope` folds the spans too.
+    pub omitted_wood: bool,
 }
 
 #[cfg(feature = "geometry")]
@@ -209,12 +212,16 @@ fn allocate_conifer_spans(bearers: &[CarriedBearer], elem_y_max: f64, budget: us
 /// Pack all carried cauline sprays into `Instances` quantized over `reference`.
 /// When `owners` is `Some`, records each instance's bearing `Tree` node index
 /// in exact lockstep (fallibly pre-reserved; zero cost when `None`).
+/// Below a `prefix` of one, each spray the full crown draws is kept by its own
+/// key with that chance, at its full-crown size and seat, and
+/// `Instances::source_prefix` is the share kept (`Detail`, R1).
 #[cfg(feature = "geometry")]
 pub fn place_carried_sprays(
     crown: &CarriedCrown,
     element: &Element,
     reference: Reference,
     max_instances: usize,
+    prefix: f64,
     mut owners: Option<&mut Vec<u32>>,
 ) -> Result<Instances> {
     if crown.bearers.is_empty() || crown.total_leaf <= 0.0 {
@@ -277,7 +284,14 @@ pub fn place_carried_sprays(
     let traits = &crown.traits;
     let light_bias = (0.35 + 0.55 * traits.twig_light_seek).clamp(0.0, 0.95);
 
-    let total_inst: usize = counts.iter().sum();
+    let thinning = prefix < 1.0;
+    let full_inst: usize = counts.iter().sum();
+    let total_inst = if thinning {
+        ((full_inst as f64) * prefix * 1.05).ceil() as usize + 16
+    } else {
+        full_inst
+    };
+    let mut full_drawn = 0usize;
     let mut instances = Instances::new(reference);
     if let Some(ref mut v) = owners {
         v.try_reserve_exact(total_inst).map_err(|_| Error::Memory {
@@ -324,14 +338,20 @@ pub fn place_carried_sprays(
         if sum_w <= 1e-12 {
             continue;
         }
-        jitters.clear();
-        let mut sum_j2 = 0.0_f64;
-        for slot in 0..n_inst {
-            let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
-            let j = 0.85 + 0.30 * unit_f64(key_mix(k, 10, 11, 12));
-            sum_j2 += j * j;
-            jitters.push(j);
-        }
+        let sum_j2 = if thinning {
+            // Expected E[j^2] for j ~ Uniform(0.85, 1.15) is 1.0^2 + 0.30^2/12 = 1.0075.
+            (n_inst as f64) * 1.0075
+        } else {
+            jitters.clear();
+            let mut acc = 0.0_f64;
+            for slot in 0..n_inst {
+                let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
+                let j = 0.85 + 0.30 * unit_f64(key_mix(k, 10, 11, 12));
+                acc += j * j;
+                jitters.push(j);
+            }
+            acc
+        };
         // The spray's size at a scale of one; the scale enlarges it once.
         let rel_sc = (eff_raw[bi] / (elem_area * sum_j2.max(1e-9)))
             .sqrt()
@@ -353,13 +373,24 @@ pub fn place_carried_sprays(
             .max(traits.twig_plagiotropy)
             .clamp(0.0, 1.0);
 
-        for (slot, &j) in jitters.iter().take(use_inst).enumerate() {
+        for slot in 0..use_inst {
             let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
             if crown.season_leaf_keep < 1.0
                 && unit_f64(key_mix(k, 21, 22, 23)) >= crown.season_leaf_keep
             {
                 continue;
             }
+            if thinning && round <= 0.0 {
+                full_drawn += 1;
+                if unit_f64(key_mix(k, 53, 59, 61)) >= prefix {
+                    continue;
+                }
+            }
+            let j = if thinning {
+                0.85 + 0.30 * unit_f64(key_mix(k, 10, 11, 12))
+            } else {
+                jitters[slot]
+            };
             let target_w = ((slot as f64) + 0.5) * (sum_w / (use_inst as f64));
             let raw_idx = cum_w.partition_point(|&cw| cw < target_w);
             let sp_idx = if raw_idx < n_sp { raw_idx } else { n_sp - 1 };
@@ -389,6 +420,12 @@ pub fn place_carried_sprays(
             let span_fit = 1.0 - round * (1.0 - fit_sc);
             let eff_shoot_world = shoot_world * span_fit;
             if span_world < eff_shoot_world && unit_f64(key_mix(k, 29, 31, 37)) < round {
+                continue;
+            }
+            if !thinning || round > 0.0 {
+                full_drawn += 1;
+            }
+            if thinning && round > 0.0 && unit_f64(key_mix(k, 53, 59, 61)) >= prefix {
                 continue;
             }
             let avail = if span_world > eff_shoot_world {
@@ -490,6 +527,9 @@ pub fn place_carried_sprays(
             }
         }
     }
-
+    if thinning {
+        let kept = instances.len() as f32 / full_drawn.max(1) as f32;
+        instances.source_prefix = kept.clamp(1e-4, 1.0);
+    }
     Ok(instances)
 }

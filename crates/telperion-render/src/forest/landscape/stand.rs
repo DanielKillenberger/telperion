@@ -1,7 +1,8 @@
-//! Where the valley's trees stand: six curated showcase trees beside the
-//! flight's low corridor, then blue-noise dart throwing for the rest, every
-//! tree zoned to a stand by its elevation and planted a little into the
-//! ground beneath it.
+//! Where the valley's trees stand: eight curated showcase trees framing the
+//! flight's low corridor, then blue-noise dart throwing for the gorge and a
+//! skyline band on the far crests, every
+//! tree zoned to a stand by its elevation, given an understory or a mature
+//! age, and planted a little into the ground beneath it.
 use std::f64::consts::TAU;
 
 use telperion_core::math::Vec3;
@@ -15,15 +16,24 @@ use super::{
 /// How far a trunk is set into the ground so none floats on a slope.
 pub const ROOT_SINK: f64 = 0.18;
 /// The disc the filled forest grows in, before it widens to fit a count:
-/// out over every hill the flight sees, so each ridge line is crowned with
-/// trees against the sky.
-const FOREST_RADIUS: f64 = 310.0;
-const MIN_GAP: f64 = 10.5;
-const MAX_GAP: f64 = 14.5;
-const CREEK_CLEAR: f64 = 7.5;
-const TRAIL_CLEAR: f64 = 3.5;
+/// the gorge and both its flanks up to the ridge lines, packed close so the
+/// slopes read as one continuous wood.
+const FOREST_RADIUS: f64 = 200.0;
+/// The ring beyond it where the skyline band stands on the far crests and
+/// the headland, inside the ground's mesh with room for a crown.
+const MANTLE_OUTER: f64 = 262.0;
+/// The skyline band's share of the filled trees, in 64ths: 174 of 1,016.
+const MANTLE_SHARE: usize = 11;
+const MIN_GAP: f64 = 6.4;
+const MAX_GAP: f64 = 9.6;
+const CREEK_CLEAR: f64 = 6.8;
+const TRAIL_CLEAR: f64 = 3.0;
 /// The clear tube round the flight's low stretch, in metres.
 const CORRIDOR_CLEAR: f64 = 15.0;
+/// How far a filled tree keeps from a showcase tree's trunk.
+const HERO_CLEAR: f64 = 10.0;
+/// The share of filled trees that are young understory.
+const UNDERSTORY: f64 = 0.35;
 const FIRST_SEED: u32 = 10_000;
 
 /// A tree planted at a place: its base sunk into the ground there.
@@ -38,10 +48,10 @@ fn planted(stand: Stand, seed: u32, age: f64, x: f64, z: f64, yaw: f64) -> Lands
     }
 }
 
-/// The six showcase trees: the monumental valley tree on its knoll at the
-/// creek's bend, a trio of pale-barked glade trees, and a shade tree and a
-/// ridge tree framing the meadow's entrance. Each stands 8 to 13 m off the
-/// low flight line.
+/// The eight showcase trees: the monumental valley tree on its knoll at the
+/// creek's bend, a glade of four pale-barked trees on both banks, two shade
+/// trees and a ridge tree framing the creek corridor. Each stands 8 to 13 m
+/// off the low flight line.
 pub(super) fn heroes() -> Vec<LandscapeTree> {
     let bank = |z: f64, offset: f64| creek_x(z) + offset;
     vec![
@@ -51,7 +61,19 @@ pub(super) fn heroes() -> Vec<LandscapeTree> {
         planted(Stand::Glade, 9004, 49.0, bank(3.5, -13.0), 3.5, 5.3),
         planted(Stand::Shade, 9005, 54.0, bank(-40.0, 11.0), -40.0, 2.7),
         planted(Stand::Ridge, 9006, 50.0, bank(-52.0, -12.5), -52.0, 0.9),
+        planted(Stand::Glade, 9007, 46.0, bank(-20.0, 10.5), -20.0, 3.4),
+        planted(Stand::Shade, 9008, 52.0, bank(58.0, 12.5), 58.0, 5.9),
     ]
+}
+
+/// A filled tree's age: about a third young understory of 12 to 25 years,
+/// the rest mature canopy of 36 to 62, each a whole year.
+fn age(id: u64) -> f64 {
+    if unit(id, 6) < UNDERSTORY {
+        12.0 + (unit(id, 4) * 14.0).floor().min(13.0)
+    } else {
+        36.0 + (unit(id, 4) * 27.0).floor().min(26.0)
+    }
 }
 
 /// The stand a tree at this height belongs to: valley floor and meadow
@@ -93,7 +115,7 @@ fn open_ground(x: f64, z: f64, heroes: &[LandscapeTree], track: &[(f64, f64)]) -
         && flight::track_distance(track, x, z) >= CORRIDOR_CLEAR
         && heroes
             .iter()
-            .all(|h| (h.position.x - x).hypot(h.position.z - z) >= 13.0)
+            .all(|h| (h.position.x - x).hypot(h.position.z - z) >= HERO_CLEAR)
 }
 
 /// Blue noise on a bucket grid: a dart lands where no tree stands closer
@@ -150,43 +172,93 @@ impl Darts {
     }
 }
 
-/// `count` trees: the showcase six first, then the filled forest, each with
-/// its own seed, a whole age from 24 to 58 years and a yaw anywhere round.
-/// The disc widens past 310 m only when a count does not fit inside it.
-pub fn landscape_specs(count: usize) -> Vec<LandscapeTree> {
-    let mut trees: Vec<LandscapeTree> = heroes().into_iter().take(count).collect();
-    let heroes = trees.clone();
-    let track = flight::corridor_track();
-    let mut radius = FOREST_RADIUS;
-    let mut seed = FIRST_SEED;
-    let mut throw = 0u64;
-    while trees.len() < count {
-        let mut darts = Darts::new(radius);
-        for tree in &trees {
+/// How many of `count` trees stand in the skyline band.
+fn mantle_count(count: usize) -> usize {
+    count.saturating_sub(heroes().len()) * MANTLE_SHARE / 64
+}
+
+/// How often a skyline dart landing at height `y` and depth `z` is kept: the
+/// higher the more often, and as often as on a crest along the far shoulders
+/// past 110 m up and down the valley, which the aerial shots see against
+/// the sky, so trees stand there continuously instead of leaving them bare.
+fn crest_keep(y: f64, z: f64) -> f64 {
+    let ridge = smoothstep(8.0, 20.0, y);
+    let shoulder = smoothstep(110.0, 150.0, z.abs()) * smoothstep(5.0, 13.0, y);
+    0.18 + 0.82 * ridge.max(shoulder)
+}
+
+/// Throws darts into a ring and plants the ones that land on open ground.
+struct Planting {
+    heroes: Vec<LandscapeTree>,
+    track: Vec<(f64, f64)>,
+    seed: u32,
+    throw: u64,
+}
+
+impl Planting {
+    /// Plants until `trees` holds `target`, or 400,000 throws land nowhere,
+    /// in the ring from `inner` to `outer`. On the crests (`crest`) a dart
+    /// keeps by `crest_keep`, so the band crowns the ridges and far shoulders.
+    fn scatter(
+        &mut self,
+        trees: &mut Vec<LandscapeTree>,
+        target: usize,
+        ring: (f64, f64),
+        crest: bool,
+    ) {
+        let (inner, outer) = ring;
+        let mut darts = Darts::new(outer);
+        for tree in trees.iter() {
             let own = gap(tree.position.y, tree.position.x, tree.position.z);
             darts.add(tree.position.x, tree.position.z, own);
         }
-        let budget = throw + 400_000;
-        while trees.len() < count && throw < budget {
-            throw += 1;
-            let r = radius * unit(throw, 1).sqrt();
-            let angle = TAU * unit(throw, 2);
+        let budget = self.throw + 400_000;
+        while trees.len() < target && self.throw < budget {
+            self.throw += 1;
+            let r = (inner * inner + (outer * outer - inner * inner) * unit(self.throw, 1)).sqrt();
+            let angle = TAU * unit(self.throw, 2);
             let (x, z) = (r * angle.cos(), r * angle.sin());
             let y = terrain_height(x, z);
             let own = gap(y, x, z);
-            if !darts.fits(x, z, own) || !open_ground(x, z, &heroes, &track) {
+            let kept = !crest || unit(self.throw, 7) < crest_keep(y, z);
+            if !kept || !darts.fits(x, z, own) || !open_ground(x, z, &self.heroes, &self.track) {
                 continue;
             }
             darts.add(x, z, own);
-            let id = u64::from(seed);
+            let id = u64::from(self.seed);
             let stand = zone(y, x, z, unit(id, 3));
-            let age = 24.0 + (unit(id, 4) * 35.0).floor().min(34.0);
-            let mut tree = planted(stand, seed, age, x, z, TAU * unit(id, 5));
+            let mut tree = planted(stand, self.seed, age(id), x, z, TAU * unit(id, 5));
             tree.hero = false;
             trees.push(tree);
-            seed += 1;
+            self.seed += 1;
         }
+    }
+}
+
+/// `count` trees: the showcase eight first, then the filled gorge, then a
+/// skyline band on the far crests, each with its own seed, an understory or
+/// mature age and a yaw anywhere round. The gorge's disc widens past 200 m
+/// only when its share does not fit inside it, and whatever the band cannot
+/// hold goes back to the widening disc.
+pub fn landscape_specs(count: usize) -> Vec<LandscapeTree> {
+    let mut trees: Vec<LandscapeTree> = heroes().into_iter().take(count).collect();
+    let mut planting = Planting {
+        heroes: trees.clone(),
+        track: flight::corridor_track(),
+        seed: FIRST_SEED,
+        throw: 0,
+    };
+    let gorge = count - mantle_count(count);
+    let mut radius = FOREST_RADIUS;
+    planting.scatter(&mut trees, gorge, (0.0, radius), false);
+    while trees.len() < gorge {
         radius += 15.0;
+        planting.scatter(&mut trees, gorge, (0.0, radius), false);
+    }
+    planting.scatter(&mut trees, count, (FOREST_RADIUS, MANTLE_OUTER), true);
+    while trees.len() < count {
+        radius += 15.0;
+        planting.scatter(&mut trees, count, (0.0, radius), false);
     }
     trees
 }
@@ -199,20 +271,41 @@ mod tests {
     fn a_thousand_trees_stand_apart_on_open_ground_and_none_floats() {
         let trees = landscape_specs(1024);
         assert_eq!(trees.len(), 1024);
-        assert_eq!(trees.iter().filter(|t| t.hero).count(), 6);
+        assert_eq!(trees.iter().filter(|t| t.hero).count(), 8);
         let mut seeds: Vec<u32> = trees.iter().map(|t| t.seed).collect();
         seeds.sort_unstable();
         seeds.dedup();
         assert_eq!(seeds.len(), 1024, "every tree has its own seed");
         let heroes = heroes();
         let track = flight::corridor_track();
-        for tree in &trees {
+        let gorge = 1024 - mantle_count(1024);
+        assert_eq!(mantle_count(1024), 174);
+        for (i, tree) in trees.iter().enumerate() {
             let p = tree.position;
+            let r = p.x.hypot(p.z);
+            assert!(
+                p.x.abs() < 272.0 && p.z.abs() < 272.0,
+                "{p:?} is off the ground"
+            );
             let ground = terrain_height(p.x, p.z);
             assert!((p.y - (ground - ROOT_SINK)).abs() < 1e-9, "{p:?} floats");
-            assert!((24.0..=58.0).contains(&tree.age) && tree.age.fract() == 0.0);
+            let young = (12.0..=25.0).contains(&tree.age);
+            let mature = (36.0..=62.0).contains(&tree.age);
+            assert!(
+                (young || mature) && tree.age.fract() == 0.0,
+                "age {}",
+                tree.age
+            );
             assert!((0.0..TAU).contains(&tree.yaw));
-            if !tree.hero {
+            if tree.hero {
+                assert!(mature, "a showcase tree is mature");
+            } else {
+                if i < gorge {
+                    assert!(r <= FOREST_RADIUS, "{p:?} is inside the gorge");
+                } else {
+                    let band = FOREST_RADIUS..=MANTLE_OUTER;
+                    assert!(band.contains(&r), "{p:?} is on the skyline band");
+                }
                 assert!(
                     open_ground(p.x, p.z, &heroes, &track),
                     "{p:?} stands in the open"
@@ -220,6 +313,9 @@ mod tests {
             }
         }
         let filled: Vec<_> = trees.iter().filter(|t| !t.hero).collect();
+        let young = filled.iter().filter(|t| t.age <= 25.0).count() as f64;
+        let share = young / filled.len() as f64;
+        assert!((0.28..=0.42).contains(&share), "understory share {share}");
         for (i, a) in filled.iter().enumerate() {
             for b in &filled[i + 1..] {
                 let d = (a.position.x - b.position.x).hypot(a.position.z - b.position.z);
@@ -255,7 +351,7 @@ mod tests {
                 *bins.entry(v.floor() as i64).or_insert(0) += 1;
             }
             let most = bins.values().max().copied().unwrap_or(0);
-            assert!(most <= 10, "{most} trees share one metre band");
+            assert!(most <= 12, "{most} trees share one metre band");
         }
     }
 
@@ -264,6 +360,6 @@ mod tests {
         let few = landscape_specs(4);
         assert_eq!(few.len(), 4);
         assert!(few.iter().all(|t| t.hero));
-        assert_eq!(landscape_specs(64)[..6], heroes()[..]);
+        assert_eq!(landscape_specs(64)[..8], heroes()[..]);
     }
 }

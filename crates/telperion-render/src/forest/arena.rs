@@ -22,10 +22,12 @@ const VERTEX_BYTES: u64 = VERTEX_FLOATS * 4;
 const INDEX_BYTES: u64 = 4;
 
 /// Cutoff radii and tessellation tolerances (m) for batched Mid and Far wood.
-pub(crate) const WOOD_MID_MIN_RADIUS: f64 = 0.08;
-pub(crate) const WOOD_MID_ERROR_M: f64 = 0.06;
-pub(crate) const WOOD_FAR_MIN_RADIUS: f64 = 0.14;
-pub(crate) const WOOD_FAR_ERROR_M: f64 = 0.12;
+/// Keeps trunks and primary limbs (>= 45 mm radius) in Mid while keeping Far
+/// wood compact enough for 1,024 unique trees without GPU memory spikes.
+pub(crate) const WOOD_MID_MIN_RADIUS: f64 = 0.045;
+pub(crate) const WOOD_MID_ERROR_M: f64 = 0.055;
+pub(crate) const WOOD_FAR_MIN_RADIUS: f64 = 0.095;
+pub(crate) const WOOD_FAR_ERROR_M: f64 = 0.11;
 
 /// Location of one tree's coarse wood mesh inside a `WoodArena` page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

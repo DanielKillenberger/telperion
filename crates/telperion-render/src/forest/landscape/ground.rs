@@ -1,7 +1,7 @@
-//! The valley's ground: a winding creek on a flat bed, a sunlit meadow
-//! floor, rolling wooded hills on both flanks and low hills fading into
-//! the haze,
-//! as one smooth height field, and the mesh with its four cover weights.
+//! The valley's ground: a winding creek on a flat bed between mossy banks,
+//! a narrow rolling floor, wooded gorge flanks climbing to bedded, craggy
+//! ridges on both sides, and low hills fading into the haze, as one
+//! smooth height field, and the mesh with its four cover weights.
 use super::{LandscapeTree, EXTENT_M, RESOLUTION};
 use crate::forest::TerrainMesh;
 
@@ -62,9 +62,28 @@ pub(super) fn fbm(x: f64, z: f64, octaves: u32, salt: u64) -> f64 {
     sum / total
 }
 
-/// Where the creek runs at this distance along the valley.
+/// Where the creek runs at this distance along the valley. Past 150 m from
+/// the middle it swings away round a wooded headland, about 80 m by the
+/// valley's ends: toward -x upstream and +x downstream, away from where the
+/// aerial keys look, so their views end on a wooded flank, not a notch.
 pub fn creek_x(z: f64) -> f64 {
-    24.0 * (z * 0.0115).sin() + 11.0 * (z * 0.022).cos()
+    let headland = z.signum() * 80.0 * smoothstep(150.0, 285.0, z.abs());
+    24.0 * (z * 0.0115).sin() + 11.0 * (z * 0.022).cos() + headland
+}
+
+/// Rocky ground on the upper slopes, `across` metres from the creek: ridged
+/// noise over cells about 45 m across, in about -0.8 to +1.2 m.
+fn crags(x: f64, z: f64, across: f64) -> f64 {
+    let ridged = 1.0 - (2.0 * fbm(x / 45.0, z / 45.0, 3, 113) - 1.0).abs();
+    smoothstep(70.0, 170.0, across) * 2.0 * (ridged * ridged - 0.4)
+}
+
+/// Bedded rock: the height cut into soft steps 4.5 m high, each riser over
+/// the top 45 % of its step, and blended in only on the upper slopes.
+fn strata(height: f64, across: f64) -> f64 {
+    let s = height / 4.5;
+    let stepped = (s.floor() + smoothstep(0.55, 1.0, s.fract())) * 4.5;
+    height + 0.35 * smoothstep(80.0, 170.0, across) * (stepped - height)
 }
 
 /// Where the footpath runs: along the creek's sunlit bank, wandering.
@@ -76,28 +95,31 @@ pub fn trail_x(z: f64) -> f64 {
 pub fn terrain_height(x: f64, z: f64) -> f64 {
     let across = x - creek_x(z);
     let d = across.abs();
-    // The bed lies flat under the water and rises through damp banks into
-    // a gently rolling meadow floor between 0.8 and 5 m.
-    let rise = smoothstep(BED_HALF_WIDTH - 0.2, 13.0, d);
-    let meadow = 0.8 + 2.4 * smoothstep(10.0, 70.0, d) + 1.8 * fbm(x / 48.0, z / 48.0, 3, 11);
+    // The bed lies flat under the water and climbs steep damp banks into a
+    // narrow rolling floor between 0.7 and 4.3 m.
+    let rise = smoothstep(BED_HALF_WIDTH - 0.2, 11.0, d);
+    let meadow = 0.7 + 2.0 * smoothstep(9.0, 40.0, d) + 1.6 * fbm(x / 40.0, z / 40.0, 3, 11);
     let floor = WATER_LEVEL + rise * meadow;
-    // Each flank climbs gently to its own wooded ridge line, about 22 to
-    // 38 m, rising and falling along the valley, broken by knolls at two
-    // scales so no slope is a smooth wall.
+    // Each flank climbs out of the gorge to its own wooded ridge line, about
+    // 18 to 42 m, rising and falling along the valley, broken by knolls at
+    // two scales and by rocky outcrops so no slope is a smooth wall.
     let side = if across >= 0.0 { 1 } else { 2 };
-    let ridge = 20.0 + 8.0 * fbm(z / 130.0 + 7.0 * f64::from(side), 0.5, 2, 23);
-    let flank = smoothstep(50.0, 190.0, d) * ridge * (0.85 + 0.3 * fbm(x / 70.0, z / 70.0, 3, 31));
+    let ridge = 22.0 + 16.0 * fbm(z / 120.0 + 7.0 * f64::from(side), 0.5, 2, 23);
+    let flank = smoothstep(24.0, 150.0, d) * ridge * (0.85 + 0.3 * fbm(x / 60.0, z / 60.0, 3, 31));
     let knolls =
-        5.0 * (fbm(x / 36.0, z / 36.0, 3, 41) - 0.5) + 6.0 * (fbm(x / 95.0, z / 95.0, 4, 37) - 0.5);
-    let rolling = smoothstep(25.0, 110.0, d) * knolls;
-    let hills = floor + flank + rolling.max(-0.5 * floor);
-    // Past the forest the ground settles into low hills, about 16 to 32 m,
+        4.5 * (fbm(x / 30.0, z / 30.0, 3, 41) - 0.5) + 5.5 * (fbm(x / 80.0, z / 80.0, 4, 37) - 0.5);
+    let rolling = smoothstep(18.0, 90.0, d) * knolls;
+    let outcrops =
+        smoothstep(30.0, 80.0, d) * 2.4 * smoothstep(0.62, 0.8, fbm(x / 22.0, z / 22.0, 2, 97));
+    let hills = floor + flank + rolling.max(-0.5 * floor) + outcrops;
+    // Past the forest the ground settles into low hills, about 14 to 32 m,
     // that fade into the haze, still notched where the creek leaves.
     let r = x.hypot(z);
     let angle = z.atan2(x);
     let crest = 12.0 + 16.0 * fbm(angle.cos() * 2.6 + 9.0, angle.sin() * 2.6, 3, 53);
-    let horizon = floor + crest * smoothstep(8.0, 70.0, d);
-    hills + smoothstep(280.0, 330.0, r) * (horizon - hills)
+    let horizon = floor + crest * smoothstep(8.0, 60.0, d);
+    let blended = hills + smoothstep(222.0, 280.0, r) * (horizon - hills);
+    strata(blended + crags(x, z, d), d)
 }
 
 /// Water signed-distance channel in `0..=1`: `0.5` at the shoreline
@@ -114,33 +136,35 @@ pub(super) fn trail_distance(x: f64, z: f64) -> f64 {
 
 /// Path signed-distance channel in `0..=1`: `0.5` at the path edge (half width
 /// `1.8 m`), `0.0` at `>= +3 m` off-path, `1.0` at `<= -3 m` interior, faded
-/// smoothly to `0.0` past `|z| = 250..300 m`.
+/// smoothly to `0.0` past `|z| = 205..250 m`.
 fn trail(x: f64, z: f64) -> f64 {
-    let end_push = smoothstep(250.0, 300.0, z.abs()) * 4.8;
+    let end_push = smoothstep(205.0, 250.0, z.abs()) * 4.8;
     let dist = trail_distance(x, z) - 1.8 + end_push;
     (0.5 - dist / 6.0).clamp(0.0, 1.0)
 }
 
-/// Sunlit meadow: the open valley floor in drifts, thinning up the slopes.
+/// Sunlit meadow: the gorge's open floor in drifts, thinning up the slopes.
 fn meadow(x: f64, z: f64, slope: f64) -> f64 {
     let d = (x - creek_x(z)).abs();
-    let floor = 1.0 - smoothstep(30.0, 100.0, d);
+    let floor = 1.0 - smoothstep(14.0, 60.0, d);
     let drift = 0.6 + 0.8 * fbm(x / 30.0, z / 30.0, 2, 61);
     (floor * drift * (1.0 - smoothstep(0.12, 0.35, slope))).clamp(0.0, 1.0)
 }
 
 /// Trunk shade at a place: how far the trees standing round it darken the
-/// floor, each over ten metres, combined as overlapping shade.
-struct Shade {
+/// floor, each a strong root-collar core over its first 3.5 m and a soft
+/// crown shade out to 7.5 m, combined as overlapping shade.
+pub(super) struct Shade {
     cells: Vec<Vec<usize>>,
     side: usize,
     cell: f64,
 }
 
 impl Shade {
-    const REACH: f64 = 10.0;
+    const CORE: f64 = 3.5;
+    const REACH: f64 = 7.5;
 
-    fn new(trees: &[LandscapeTree]) -> Self {
+    pub(super) fn new(trees: &[LandscapeTree]) -> Self {
         let cell = Self::REACH;
         let side = (EXTENT_M / cell).ceil() as usize + 1;
         let mut cells = vec![Vec::new(); side * side];
@@ -159,22 +183,39 @@ impl Shade {
         (inside(col) && inside(row)).then(|| row as usize * side + col as usize)
     }
 
-    fn at(&self, trees: &[LandscapeTree], x: f64, z: f64) -> f64 {
-        let mut open = 1.0;
-        for dz in [-1.0, 0.0, 1.0] {
-            for dx in [-1.0, 0.0, 1.0] {
-                let (px, pz) = (x + dx * self.cell, z + dz * self.cell);
-                let Some(index) = Self::index(self.side, self.cell, px, pz) else {
-                    continue;
-                };
-                for &i in &self.cells[index] {
-                    let p = trees[i].position;
-                    let reach = (p.x - x).hypot(p.z - z);
-                    open *= 1.0 - 0.8 * (1.0 - smoothstep(2.0, Self::REACH, reach));
-                }
-            }
-        }
+    /// The distance to every tree within one cell of a place.
+    fn reaches<'a>(
+        &'a self,
+        trees: &'a [LandscapeTree],
+        x: f64,
+        z: f64,
+    ) -> impl Iterator<Item = f64> + 'a {
+        let offsets = [-1.0, 0.0, 1.0];
+        offsets
+            .into_iter()
+            .flat_map(move |dz| offsets.into_iter().map(move |dx| (dx, dz)))
+            .filter_map(move |(dx, dz)| {
+                Self::index(self.side, self.cell, x + dx * self.cell, z + dz * self.cell)
+            })
+            .flat_map(move |index| self.cells[index].iter())
+            .map(move |&i| (trees[i].position.x - x).hypot(trees[i].position.z - z))
+    }
+
+    pub(super) fn at(&self, trees: &[LandscapeTree], x: f64, z: f64) -> f64 {
+        let open: f64 = self
+            .reaches(trees, x, z)
+            .map(|reach| {
+                let core = 1.0 - smoothstep(0.8, Self::CORE, reach);
+                let crown = 1.0 - smoothstep(Self::CORE, Self::REACH, reach);
+                (1.0 - 0.62 * core) * (1.0 - 0.34 * crown)
+            })
+            .product();
         1.0 - open
+    }
+
+    /// How far the nearest trunk stands, within one cell; infinite past it.
+    pub(super) fn nearest(&self, trees: &[LandscapeTree], x: f64, z: f64) -> f64 {
+        self.reaches(trees, x, z).fold(f64::INFINITY, f64::min)
     }
 }
 
@@ -205,9 +246,11 @@ pub fn landscape_terrain(trees: &[LandscapeTree]) -> TerrainMesh {
             let len = (gx * gx + 1.0 + gz * gz).sqrt();
             let normal = [-gx / len, 1.0 / len, -gz / len];
             let slope = 1.0 - normal[1];
-            let far_wood = smoothstep(300.0, 340.0, x.hypot(z));
+            let far_wood = smoothstep(222.0, 262.0, x.hypot(z));
             let meadow_cover = meadow(x, z, slope) * (1.0 - far_wood);
-            let trunk_shade = shade.at(trees, x, z);
+            // Trees shade the floor below 0.82, so the far woods' whole
+            // shade alone reaches the shader's unbroken-woodland paint.
+            let trunk_shade = 0.82 * shade.at(trees, x, z);
             let canopy_shade = 1.0 - (1.0 - trunk_shade) * (1.0 - far_wood);
             mesh.positions
                 .push([x as f32, height(col, row) as f32, z as f32]);
@@ -245,17 +288,19 @@ mod tests {
                 "waterline must encode 0.5 at z={z}"
             );
             assert_eq!(water(creek_x(z) + 20.0, z), 0.0);
-            assert!(trail(trail_x(z), z) > 0.75);
-            assert!(
-                (trail(trail_x(z) + 1.8, z) - 0.5).abs() < 1e-12,
-                "path edge must encode 0.5 at z={z}"
-            );
+            if z.abs() <= 200.0 {
+                assert!(trail(trail_x(z), z) > 0.75);
+                assert!(
+                    (trail(trail_x(z) + 1.8, z) - 0.5).abs() < 1e-12,
+                    "path edge must encode 0.5 at z={z}"
+                );
+            }
             assert_eq!(trail(trail_x(z) + 10.0, z), 0.0);
             let meadow = terrain_height(creek_x(z) + 30.0, z);
             assert!((0.8..=7.5).contains(&meadow), "meadow {meadow} at {z}");
         }
-        assert_eq!(trail(trail_x(305.0), 305.0), 0.0);
-        assert_eq!(trail(trail_x(-305.0), -305.0), 0.0);
+        assert_eq!(trail(trail_x(260.0), 260.0), 0.0);
+        assert_eq!(trail(trail_x(-260.0), -260.0), 0.0);
         let ridges: Vec<f64> = (-200..=200)
             .step_by(40)
             .flat_map(|z| {
@@ -266,7 +311,7 @@ mod tests {
         let (low, high) = ridges
             .iter()
             .fold((f64::MAX, f64::MIN), |(l, h), &v| (l.min(v), h.max(v)));
-        assert!(low > 14.0 && high < 46.0, "ridges {low}..{high}");
+        assert!(low > 12.0 && high < 58.0, "ridges {low}..{high}");
     }
 
     #[test]
@@ -277,7 +322,7 @@ mod tests {
         assert_eq!(mesh.indices.len(), (RESOLUTION - 1).pow(2) * 6);
         let b = mesh.bounds().unwrap();
         assert!((b.max.x - EXTENT_M / 2.0).abs() < 1e-3 && (b.min.z + EXTENT_M / 2.0).abs() < 1e-3);
-        // Wooded hills, never walls: nothing stands 60 m over the creek.
+        // A wooded gorge, never cliffs: nothing stands 60 m over the creek.
         assert!(b.min.y >= -1e-6 && b.max.y < 60.0, "{b:?}");
         for (normal, cover) in mesh.normals.iter().zip(&mesh.meta) {
             let len = normal.iter().map(|v| v * v).sum::<f32>().sqrt();

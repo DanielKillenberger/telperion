@@ -1,6 +1,7 @@
 //! Shared-pass frame orchestration for `ForestRenderer`: single-pass frustum &
 //! tier classification, LRU Hero promotion, arena/table sync, and pass dispatch.
 mod record;
+mod shadow;
 
 use telperion_core::surface::Bounds;
 
@@ -8,13 +9,14 @@ use crate::{
     curve,
     forest::{
         batch::{ForestBatch, ForestLightUniform},
-        renderer::{ForestRenderer, ForestStats},
+        csm::{bounds_overlap, fit_near_light, intersects_near_frustum, NEAR_HALF_EXTENT_M},
+        renderer::{union_bounds, ForestRenderer, ForestStats},
         shadow_pack::ShadowState,
         tree::{reset_hero_wind, WoodCaster, WIDE_SHADOW_TEXEL_M},
         ForestTier,
     },
     pass::Target,
-    shadow::{self, Light},
+    shadow::Light,
     Camera, Timed,
 };
 
@@ -23,6 +25,7 @@ pub(super) struct FrameContext<'a> {
     pub(super) viewport: (u32, u32),
     pub(super) row: &'a crate::SceneRow,
     pub(super) light: Light,
+    pub(super) near_light: Option<Light>,
     pub(super) wide_shadow: bool,
     pub(super) stride: u32,
     pub(super) heroes: &'a [usize],
@@ -38,8 +41,9 @@ impl ForestRenderer {
     ) -> ForestStats {
         self.recover_from_error();
         self.frame_index = self.frame_index.wrapping_add(1);
+        let graded = self.ready_post(viewport, &target);
         let scopes = self.gpu.scopes();
-        let (veg_w, sel_w, mut shd_w, srf_w) = match timed {
+        let (mut veg_w, sel_w, mut shd_w, srf_w) = match timed {
             Some(t) => (
                 Some(t.vegetation),
                 Some(t.selection),
@@ -52,20 +56,57 @@ impl ForestRenderer {
         let world_row = *self.scene.row();
 
         // 1. Classify all trees once with shared frustum planes & ppm, capping Hero count.
-        let (mut tiers, prefixes, mut casters, mut heroes, mut stats) =
+        let (mut tiers, mut prefixes, mut casters, mut heroes, mut stats) =
             self.classify_forest(camera, viewport);
         if let Some(terrain) = self.terrain.as_ref() {
             casters.push(terrain.caster_bounds());
         }
 
-        // 2. Promote active Hero trees into the LRU HeroPool and sync Hero wind state.
+        // 2. Upload streamed Hero meshes within the frame's budget (drawing the
+        // rest as Mid), promote active Hero trees into the LRU HeroPool, and
+        // sync Hero wind state.
+        self.stage_streaming_heroes(&mut tiers, &mut prefixes, &mut heroes, &mut stats);
         self.promote_and_sync_heroes(&world_row, &mut tiers, &mut heroes, &mut stats);
 
-        // 3. Fit shared world light, finalize active prefixes, and sync arenas & GPU table.
-        let light = shadow::light(&world_row, &casters);
+        // 3. Fit shared world light + optional texel-snapped near cascade, classify
+        // the creek's mirror against the mirrored eye, finalize active prefixes,
+        // and sync arenas & GPU table.
+        let light = crate::shadow::light(&world_row, &casters);
         let wide_shadow = light.texel_size >= WIDE_SHADOW_TEXEL_M;
         let stride = world_row.caster_stride as u32;
-        self.sync_prefixes_and_gpu(&tiers, &prefixes, wide_shadow);
+        let has_stones = self
+            .undergrowth
+            .as_ref()
+            .is_some_and(|growth| growth.has_stones());
+        let near = if wide_shadow && (!self.trees.is_empty() || has_stones) {
+            let forest_bounds = match (self.bounds, self.terrain.as_ref().map(|t| t.bounds)) {
+                (Some(tb), Some(gb)) => union_bounds(tb, gb),
+                (Some(tb), None) => tb,
+                (None, Some(gb)) => gb,
+                (None, None) => Bounds {
+                    min: telperion_core::math::Vec3::ZERO,
+                    max: telperion_core::math::Vec3::new(1.0, 1.0, 1.0),
+                },
+            };
+            Some(fit_near_light(
+                &world_row,
+                camera,
+                forest_bounds,
+                NEAR_HALF_EXTENT_M,
+            ))
+        } else {
+            None
+        };
+        let mirror_plan = self.classify_mirror(camera, viewport);
+        let fading = self.sync_prefixes_and_gpu(
+            &tiers,
+            &prefixes,
+            mirror_plan
+                .as_ref()
+                .map(|m| (m.tiers.as_slice(), m.prefixes.as_slice())),
+            wide_shadow,
+            near,
+        );
 
         // 4. Fit Hero CurveGpu budgets, plan shadow caching, and prepare compute pack jobs.
         let fitted_heroes = self.fit_heroes(camera, viewport, &light, wide_shadow, &heroes);
@@ -84,6 +125,42 @@ impl ForestRenderer {
             batch_shadow_stride,
             &tiers,
         );
+        let (near_map, near_light) = if let Some((nl, nb)) = near {
+            let (nmap, near_hash, near_batched) = self.near_shadow_state.plan(
+                &self.trees,
+                &self.hero_pool,
+                self.policy,
+                self.revision,
+                self.wind_revision,
+                self.wind_time,
+                &world_row,
+                nl,
+                nb,
+                &tiers,
+                &heroes,
+            );
+            if nmap {
+                if let Err(err) = self.near_shadow_state.prepare_packs(
+                    &self.gpu,
+                    &self.batch,
+                    &self.wood_arena,
+                    &self.foliage_arena,
+                    &self.trees,
+                    &near_batched,
+                    self.revision,
+                    &nl,
+                    world_row.wind_strength as f32,
+                    near_hash,
+                ) {
+                    *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
+                        Some(err.to_string());
+                }
+            }
+            (nmap, Some(nl))
+        } else {
+            self.near_shadow_state.mark_dormant();
+            (false, None)
+        };
 
         if let Err(err) = self.batch_state.prepare_veg_packs(
             &self.gpu,
@@ -93,6 +170,7 @@ impl ForestRenderer {
             &self.trees,
             &tiers,
             &heroes,
+            &fading,
             self.revision,
             camera,
             viewport,
@@ -100,6 +178,7 @@ impl ForestRenderer {
         ) {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
         }
+        self.prepare_mirror(viewport, mirror_plan.as_ref());
         if map {
             let wood_light = ForestLightUniform {
                 matrix: light.view_projection,
@@ -132,6 +211,7 @@ impl ForestRenderer {
             viewport,
             row: &world_row,
             light,
+            near_light,
             wide_shadow,
             stride,
             heroes: &heroes,
@@ -142,9 +222,17 @@ impl ForestRenderer {
         });
 
         // 5. ONE compute pass for Hero foliage selection + batched wood/foliage packing.
-        self.record_selection_and_pack(&mut encoder, camera, viewport, &heroes, map, sel_w);
+        self.record_selection_and_pack(
+            &mut encoder,
+            camera,
+            viewport,
+            &heroes,
+            map,
+            near_map,
+            sel_w,
+        );
 
-        // 6. Shadow phase: Hero `Side::Sun` surfacing (tight maps only), then shared 2048×2048 depth pass.
+        // 6. Shadow phase: Hero `Side::Sun` surfacing (tight maps only), then 2-cascade depth passes.
         let sun_heroes: Vec<usize> = fitted_heroes
             .iter()
             .copied()
@@ -168,7 +256,7 @@ impl ForestRenderer {
         if !sun_heroes.is_empty() {
             self.record_surfacing(&mut encoder, &sun_heroes, curve::Side::Sun, sun_writes);
         }
-        self.record_shadow(&mut encoder, &ctx, map, shd_w);
+        self.record_shadow(&mut encoder, &ctx, map, near_map, shd_w);
 
         // 7. Camera surfacing pass (skip Hero trees whose `shared` camera curve is still current).
         let camera_heroes: Vec<usize> = fitted_heroes
@@ -186,8 +274,27 @@ impl ForestRenderer {
             .collect();
         self.record_surfacing(&mut encoder, &camera_heroes, curve::Side::Camera, srf_w);
 
-        // 8. Vegetation pass (ONE multisampled pass: sky+ground, Heroes, batched wood & foliage).
-        self.record_vegetation(&mut encoder, &ctx, target, veg_w, &mut stats);
+        // 8. Vegetation pass (ONE multisampled pass: sky+ground, Heroes, batched
+        // wood & foliage, undergrowth), into the target or, under the cinema
+        // grade, into its offscreen picture followed by the grade's passes.
+        match (graded, self.post.as_ref(), self.post_pipelines.as_ref()) {
+            (true, Some(post), Some(pipelines)) => {
+                let inner = post.inner(target, self.surface().samples);
+                let veg_start = veg_w.as_mut().map(|w| wgpu::RenderPassTimestampWrites {
+                    query_set: w.query_set,
+                    beginning_of_pass_write_index: w.beginning_of_pass_write_index.take(),
+                    end_of_pass_write_index: None,
+                });
+                self.record_vegetation(&mut encoder, &ctx, inner, veg_start, &mut stats);
+                post.record(
+                    &mut encoder,
+                    pipelines,
+                    target.resolve.unwrap_or(target.colour),
+                    veg_w,
+                );
+            }
+            _ => self.record_vegetation(&mut encoder, &ctx, target, veg_w, &mut stats),
+        }
 
         self.gpu.submit([encoder.finish()]);
         for &i in &fitted_heroes {
@@ -223,30 +330,117 @@ impl ForestRenderer {
         let mut casters = Vec::with_capacity(n);
         let mut hero_candidates: Vec<(usize, f64)> = Vec::new();
 
+        let mut norms = Vec::with_capacity(n);
+        let rank_hold = if self.policy.forced.is_none() && self.policy.hero_hold < 1.0 {
+            self.policy.hero_hold * self.policy.hero_hold
+        } else {
+            1.0
+        };
         for (i, tree) in self.trees.iter().enumerate() {
-            let (tier, prefix, dist_sq) =
-                self.policy
-                    .classify_planes(tree.world_bounds, camera, viewport, &planes, ppm);
+            let c = self.policy.classify_with(
+                tree.world_bounds,
+                camera,
+                viewport,
+                &planes,
+                ppm,
+                tree.last_tier,
+            );
+            let mut tier = c.tier;
+            let mut prefix = c.prefix;
+            // Defer Hero promotion while a newly streamed tree is still fading
+            // in so the Mid <-> Hero crossfade never cancels an unfinished
+            // spawn fade (or draws a full Hero beside a partially faded Mid).
+            if tier == ForestTier::Hero && self.policy.forced.is_none() && tree.spawn_blend < 0.999
+            {
+                tier = ForestTier::Mid;
+                prefix = Some(self.policy.mid_prefix_at(c.norm_px));
+            }
             if tier == ForestTier::Hero {
-                hero_candidates.push((i, dist_sq));
+                // Incumbent Heroes keep a distance-rank advantage matching `hero_hold`,
+                // preventing single-frame rank-swap snaps at the `max_heroes` boundary.
+                let rank_dist_sq = if tree.last_tier == ForestTier::Hero {
+                    c.dist_sq * rank_hold
+                } else {
+                    c.dist_sq
+                };
+                hero_candidates.push((i, rank_dist_sq));
             }
             tiers.push(tier);
             prefixes.push(prefix);
+            norms.push(c.norm_px);
             casters.push(tree.world_bounds);
         }
 
         hero_candidates.sort_by(|a, b| a.1.total_cmp(&b.1));
         let cap = self.policy.max_heroes;
-        let heroes: Vec<usize> = hero_candidates.iter().take(cap).map(|&(i, _)| i).collect();
-        let mid_prefix = Some(self.policy.mid_prefix.clamp(1e-4, 1.0));
+        let mut heroes: Vec<usize> = hero_candidates.iter().take(cap).map(|&(i, _)| i).collect();
         for &(i, _) in hero_candidates.iter().skip(cap) {
             tiers[i] = ForestTier::Mid;
-            prefixes[i] = mid_prefix;
+            prefixes[i] = Some(self.policy.mid_prefix_at(norms[i]));
+        }
+
+        // Preserve any resident Hero that was displaced past `cap` or fell
+        // below `hero_hold` while still blended above `Mid`, holding its slot
+        // inside `cap` until `glide_hero` ramps its crown down to zero.
+        let mut retiring = Vec::new();
+        if self.policy.forced.is_none()
+            && self.policy.hero_ramp > 0.0
+            && self.policy.hero_ramp_rate > 0.0
+            && cap > 0
+        {
+            for (i, tree) in self.trees.iter().enumerate() {
+                if tree.last_tier == ForestTier::Hero
+                    && tree.hero_blend > 1e-4
+                    && tiers[i] != ForestTier::Culled
+                    && self.hero_pool.get(i).is_some()
+                    && !heroes.contains(&i)
+                {
+                    retiring.push(i);
+                }
+            }
+            if !retiring.is_empty() {
+                let mut kept: Vec<usize> = heroes
+                    .iter()
+                    .copied()
+                    .filter(|&i| self.trees[i].last_tier == ForestTier::Hero)
+                    .collect();
+                let newcomers: Vec<usize> = heroes
+                    .iter()
+                    .copied()
+                    .filter(|&i| self.trees[i].last_tier != ForestTier::Hero)
+                    .collect();
+                for &i in &retiring {
+                    if kept.len() < cap {
+                        kept.push(i);
+                        tiers[i] = ForestTier::Hero;
+                        prefixes[i] = None;
+                    }
+                }
+                for i in newcomers {
+                    if kept.len() < cap {
+                        kept.push(i);
+                    } else {
+                        tiers[i] = ForestTier::Mid;
+                        prefixes[i] = Some(self.policy.mid_prefix_at(norms[i]));
+                    }
+                }
+                heroes = kept;
+            }
         }
 
         let mut stats = ForestStats::default();
-        for (tree, &tier) in self.trees.iter_mut().zip(&tiers) {
+        for (i, ((tree, &tier), &norm_px)) in
+            self.trees.iter_mut().zip(&tiers).zip(&norms).enumerate()
+        {
             tree.last_tier = tier;
+            tree.norm_px = norm_px;
+            if tier == ForestTier::Hero {
+                tree.hero_retiring = retiring.contains(&i);
+                tree.spawn_blend = 1.0;
+            } else {
+                tree.hero_blend = 0.0;
+                tree.hero_retiring = false;
+            }
             match tier {
                 ForestTier::Hero => stats.hero_trees += 1,
                 ForestTier::Mid => stats.mid_trees += 1,
@@ -273,7 +467,14 @@ impl ForestRenderer {
                 &self.foliage_pipelines,
                 &self.wind_layout,
                 heroes,
-                |id| trees.get(id).map(|t| (&t.hero_source, t.stalk)),
+                // A streamed tree is never resolved here: its slot was
+                // built from a submitted mesh in `stage_streaming_heroes`.
+                |id| {
+                    trees
+                        .get(id)
+                        .filter(|t| !t.hero_source.is_streaming())
+                        .map(|t| (&t.hero_source, t.stalk))
+                },
             );
             if let Err(err) = promoted {
                 *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
@@ -291,8 +492,10 @@ impl ForestRenderer {
         }
         let windy = world_row.wind_strength > 0.0;
         for &id in heroes.iter() {
+            let prefix = self.glide_hero(id);
             if let Some(slot) = self.hero_pool.get_mut(id) {
-                slot.foliage.set_prefix(None);
+                slot.foliage.set_prefix(prefix);
+                slot.requested_prefix = prefix;
                 if windy {
                     slot.ensure_wind_maps(&self.gpu);
                     if slot.wind_revision != self.wind_revision
@@ -317,35 +520,96 @@ impl ForestRenderer {
         &mut self,
         tiers: &[ForestTier],
         prefixes: &[Option<f32>],
+        mirror: Option<(&[ForestTier], &[Option<f32>])>,
         wide_shadow: bool,
-    ) {
+        near: Option<(Light, Bounds)>,
+    ) -> Vec<usize> {
+        let mut any_row_changed = false;
         let mut any_prefix_changed = false;
+        let mut fading = Vec::new();
         let gpu_trees = self.gpu_table.trees();
+        let mut next_fades = Vec::with_capacity(self.trees.len());
         for (i, (tree, &tier)) in self.trees.iter_mut().zip(tiers).enumerate() {
+            if tree.spawn_blend < 1.0 {
+                tree.spawn_blend = (tree.spawn_blend + 0.08).min(1.0);
+            }
             let next_prefix = match tier {
-                ForestTier::Hero => 1.0,
+                // Hero trees draw their own full foliage pass outside the
+                // batched table; during crossfade the batched Mid half must
+                // match `mid_prefix_at(norm_px)`, while steady Heroes keep
+                // `mid_prefix` aligned for the creek's planar mirror.
+                ForestTier::Hero => {
+                    let target = if tree.hero_blend < 0.999 {
+                        self.policy.mid_prefix_at(tree.norm_px)
+                    } else {
+                        mirror
+                            .and_then(|(mt, mp)| {
+                                matches!(mt.get(i), Some(ForestTier::Mid | ForestTier::Far))
+                                    .then(|| mp[i].unwrap_or(self.policy.mid_prefix))
+                            })
+                            .unwrap_or(self.policy.mid_prefix)
+                    };
+                    tree.active_foliage_count(target).1
+                }
                 ForestTier::Mid | ForestTier::Far => {
                     let target = prefixes[i].unwrap_or(self.policy.far_prefix);
                     tree.active_foliage_count(target).1
                 }
                 ForestTier::Culled => {
-                    let target = if wide_shadow {
-                        self.policy.horizon_prefix
+                    let mirror_target = mirror.and_then(|(mt, mp)| {
+                        matches!(mt.get(i), Some(ForestTier::Mid | ForestTier::Far))
+                            .then(|| mp[i].unwrap_or(self.policy.far_prefix))
+                    });
+                    let target = if let Some(mirror_prefix) = mirror_target {
+                        mirror_prefix
                     } else {
-                        tree.foliage.map_or(1.0, |s| s.resident_share)
+                        let in_near = near.is_some_and(|(nl, nb)| {
+                            bounds_overlap(tree.world_bounds, nb)
+                                && intersects_near_frustum(tree.world_bounds, &nl)
+                        });
+                        if wide_shadow && !in_near {
+                            self.policy.horizon_prefix
+                        } else {
+                            tree.foliage.map_or(1.0, |s| s.resident_share)
+                        }
                     };
                     tree.active_foliage_count(target).1
                 }
             };
             tree.active_prefix = next_prefix;
-            if (gpu_trees[i].box_ext_prefix[3] - next_prefix).abs() > 1e-6 {
+            let fade = if tier == ForestTier::Hero && tree.hero_blend < 0.999 {
+                fading.push(i);
+                tree.hero_blend.clamp(0.0, 0.999)
+            } else if tier != ForestTier::Culled && tree.spawn_blend < 0.999 {
+                fading.push(i);
+                -(1.0 - tree.spawn_blend).clamp(0.001, 0.999)
+            } else {
+                0.0
+            };
+            next_fades.push(fade);
+            let prefix_changed = (gpu_trees[i].box_ext_prefix[3] - next_prefix).abs() > 1e-6;
+            if prefix_changed {
                 any_prefix_changed = true;
+                any_row_changed = true;
+            } else if (gpu_trees[i].pos_yaw[3] - fade).abs() > 1e-6 {
+                any_row_changed = true;
+            }
+        }
+        if any_row_changed {
+            let gpu_trees_mut = self.gpu_table.trees_mut();
+            for ((tree, &fade), row) in self
+                .trees
+                .iter()
+                .zip(&next_fades)
+                .zip(gpu_trees_mut.iter_mut())
+            {
+                row.box_ext_prefix[3] = tree.active_prefix;
+                row.pos_yaw[3] = fade;
             }
         }
         if any_prefix_changed {
-            let gpu_trees_mut = self.gpu_table.trees_mut();
-            for (tree, row) in self.trees.iter().zip(gpu_trees_mut.iter_mut()) {
-                row.box_ext_prefix[3] = tree.active_prefix;
+            if let Some(mirror) = self.reflection.as_mut() {
+                mirror.packs.invalidate();
             }
         }
         self.wood_arena.sync(&self.gpu);
@@ -353,6 +617,7 @@ impl ForestRenderer {
         self.gpu_table.sync(&self.gpu);
         self.batch_state
             .sync_table_groups(&self.gpu, &self.batch, &self.gpu_table);
+        fading
     }
 
     fn fit_heroes(

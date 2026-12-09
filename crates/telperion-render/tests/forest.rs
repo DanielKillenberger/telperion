@@ -759,6 +759,89 @@ fn add_tree_preserves_caller_supplied_mesh_on_hero_promotion() {
 }
 
 #[test]
+fn streamed_trees_draw_mid_until_submitted_hero_meshes_upload_one_a_frame() {
+    use std::sync::Arc;
+    use telperion_core::Detail;
+
+    let Some(gpu) = gpu() else { return };
+    let (family, full) = grow(Preset::OregonWhiteOak, 77, 14.0);
+    let coarse = mesh::drawn_with_detail(
+        &family,
+        Detail {
+            min_wood_radius: 0.014,
+            foliage_prefix: 0.30,
+        },
+    )
+    .expect("coarse mesh");
+    assert!(coarse.foliage.instances.source_prefix < 1.0);
+
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    // Thresholds low enough that both trees want Hero from where the camera stands.
+    forest.set_tier_policy(TierPolicy {
+        hero_px: 100.0,
+        mid_px: 40.0,
+        horizon_px: 10.0,
+        ..TierPolicy::default()
+    });
+    let place = |x: f64| TreePlacement::new(Vec3::new(x, 0.0, 0.0), 0.0);
+    let a = forest
+        .add_tree_streaming(&coarse, &family, place(-4.0))
+        .expect("tree a");
+    let b = forest
+        .add_tree_streaming(&coarse, &family, place(4.0))
+        .expect("tree b");
+
+    let bounds = coarse.bounds;
+    let mid_y = 0.5 * (bounds.min.y + bounds.max.y);
+    let camera = Camera {
+        position: Vec3::new(0.0, mid_y, 25.0),
+        target: Vec3::new(0.0, mid_y, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.1,
+        far: 500.0,
+    };
+    let viewport = (1280, 720);
+    let frame = forest.frame("streamed heroes", viewport);
+    let draw = |forest: &mut ForestRenderer| {
+        let stats = forest.draw(&camera, viewport, frame.target());
+        assert!(
+            forest.frame_error().is_none(),
+            "a streamed tree must never be generated inside draw: {:?}",
+            forest.frame_error()
+        );
+        stats
+    };
+
+    // Nothing submitted yet: both draw as Mid from their coarse crowns.
+    let waiting = draw(&mut forest);
+    assert_eq!((waiting.hero_trees, waiting.mid_trees), (0, 2));
+    assert!(waiting.foliage_instances > 0);
+    let mut wanted = forest.wanted_heroes(&camera, viewport);
+    wanted.sort_unstable();
+    assert_eq!(wanted, vec![a, b]);
+
+    let err = forest.submit_hero_mesh(99, Arc::new(full.clone()));
+    assert!(matches!(err, Err(RenderError::InvalidInput(_))));
+    forest.submit_hero_mesh(a, Arc::new(full.clone())).unwrap();
+    forest.submit_hero_mesh(b, Arc::new(full)).unwrap();
+    assert!(forest.has_pending_heroes());
+    assert!(forest.wanted_heroes(&camera, viewport).is_empty());
+
+    // One upload a frame: one Hero now, the other still Mid.
+    let first = draw(&mut forest);
+    assert_eq!((first.hero_trees, first.mid_trees), (1, 1));
+    assert!(forest.has_pending_heroes());
+
+    let second = draw(&mut forest);
+    assert_eq!((second.hero_trees, second.mid_trees), (2, 0));
+    assert!(!forest.has_pending_heroes());
+    assert!(forest.wanted_heroes(&camera, viewport).is_empty());
+
+    forest.clear();
+    assert!(!forest.has_pending_heroes());
+}
+
+#[test]
 fn sculpted_terrain_renders_with_shadows_and_clears_back_to_flat_ground() {
     use telperion_render::landscape::{landscape_terrain, terrain_height, ROOT_SINK};
     let Some(gpu) = gpu() else { return };
