@@ -165,7 +165,6 @@ impl ForestRenderer {
         if let Err(err) = self.batch_state.prepare_veg_packs(
             &self.gpu,
             &self.batch,
-            &self.wood_arena,
             &self.foliage_arena,
             &self.trees,
             &tiers,
@@ -175,6 +174,19 @@ impl ForestRenderer {
             camera,
             viewport,
             self.policy,
+        ) {
+            *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+        }
+        if let Err(err) = self.curve_arena.prepare(
+            &self.gpu,
+            &self.gpu_table,
+            &self.trees,
+            &tiers,
+            &fading,
+            self.revision,
+            camera,
+            viewport,
+            true,
         ) {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
         }
@@ -297,6 +309,7 @@ impl ForestRenderer {
         }
 
         self.gpu.submit([encoder.finish()]);
+        self.curve_arena.submitted();
         for &i in &fitted_heroes {
             if let Some(hero) = self.hero_pool.get_mut(i).and_then(|s| s.wood_hero.as_mut()) {
                 hero.submitted();
@@ -613,6 +626,7 @@ impl ForestRenderer {
             }
         }
         self.wood_arena.sync(&self.gpu);
+        self.curve_arena.sync(&self.gpu);
         self.foliage_arena.sync(&self.gpu);
         self.gpu_table.sync(&self.gpu);
         self.batch_state

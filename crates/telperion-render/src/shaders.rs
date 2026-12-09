@@ -89,6 +89,10 @@ pub(crate) fn forest_pack() -> String {
     include_str!("shaders/forest_pack.wgsl").to_string()
 }
 
+pub(crate) fn forest_curve() -> String {
+    include_str!("shaders/forest_curve.wgsl").to_string()
+}
+
 pub(crate) fn forest_wood() -> String {
     lit(include_str!("shaders/forest_wood.wgsl"))
 }
@@ -142,6 +146,7 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("select", select()),
         ("curve", curve()),
         ("forest pack", forest_pack()),
+        ("forest curve", forest_curve()),
         ("forest wood", forest_wood()),
         ("forest foliage", forest_foliage()),
         ("forest shadow", forest_shadow()),

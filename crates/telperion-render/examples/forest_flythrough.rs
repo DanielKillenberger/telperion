@@ -219,6 +219,19 @@ fn keyframes(forest: &mut ForestRenderer, refiner: &mut Refiner, dir: &Path) -> 
     if let Some(error) = forest.frame_error() {
         return Err(error);
     }
+    let mem = forest.gpu_bytes();
+    let mib = |b: u64| b as f64 / (1024.0 * 1024.0);
+    println!(
+        "gpu_bytes: total={:.2} MiB | wood={:.2} MiB | foliage={:.2} MiB | gpu_table={:.2} MiB | hero_pool={:.2} MiB | terrain={:.2} MiB | undergrowth={:.2} MiB | post={:.2} MiB",
+        mib(mem.total),
+        mib(mem.wood_arena),
+        mib(mem.foliage_arena),
+        mib(mem.gpu_table),
+        mib(mem.hero_pool),
+        mib(mem.terrain),
+        mib(mem.undergrowth),
+        mib(mem.post),
+    );
     println!("wrote {} keyframes to {}", KEYFRAMES.len(), dir.display());
     Ok(())
 }

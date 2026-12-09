@@ -4,51 +4,34 @@ use super::ForestBatch;
 use crate::{forest::arena::ElementBucket, FrameStats};
 
 impl ForestBatch {
-    /// Draws one packed wood page (either prepass + lit or single-pass plain).
+    /// Draws one GPU-tessellated wood page through an indirect argument buffer.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn draw_wood(
+    pub(crate) fn draw_wood_indirect(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         scene_group: &wgpu::BindGroup,
         table_group: &wgpu::BindGroup,
         shadow_group: &wgpu::BindGroup,
         wood_vertices: &wgpu::Buffer,
-        packed_indices: &wgpu::Buffer,
-        index_count: u32,
-        prepass: bool,
+        wood_indices: &wgpu::Buffer,
+        indirect_args: &wgpu::Buffer,
+        triangles: u32,
         crossfade: bool,
     ) -> FrameStats {
-        if index_count == 0 {
-            return FrameStats::default();
-        }
         pass.set_bind_group(0, scene_group, &[]);
         pass.set_bind_group(1, table_group, &[]);
         pass.set_bind_group(2, shadow_group, &[]);
         pass.set_vertex_buffer(0, wood_vertices.slice(..));
-        pass.set_index_buffer(packed_indices.slice(..), wgpu::IndexFormat::Uint32);
-        let calls = if prepass {
-            let (depth, lit) = if crossfade {
-                (&self.wood_depth_fade, &self.wood_lit_fade)
-            } else {
-                (&self.wood_depth, &self.wood_lit)
-            };
-            pass.set_pipeline(depth);
-            pass.draw_indexed(0..index_count, 0, 0..1);
-            pass.set_pipeline(lit);
-            pass.draw_indexed(0..index_count, 0, 0..1);
-            2
+        pass.set_index_buffer(wood_indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.set_pipeline(if crossfade {
+            &self.wood_plain_fade
         } else {
-            pass.set_pipeline(if crossfade {
-                &self.wood_plain_fade
-            } else {
-                &self.wood_plain
-            });
-            pass.draw_indexed(0..index_count, 0, 0..1);
-            1
-        };
+            &self.wood_plain
+        });
+        pass.draw_indexed_indirect(indirect_args, 0);
         FrameStats {
-            draw_calls: calls,
-            triangles: index_count / 3,
+            draw_calls: 1,
+            triangles,
             instances: 1,
         }
     }

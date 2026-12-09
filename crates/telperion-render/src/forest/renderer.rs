@@ -14,6 +14,7 @@ use crate::{
         arena::{FoliageArena, WoodArena},
         batch::ForestBatch,
         csm::ForestShadow,
+        curve_arena::ForestCurveArena,
         gpu_table::{step_far_wind, ForestGpuTable},
         hero_pool::{HeroPool, HeroSource},
         near_pack::NearShadowState,
@@ -76,6 +77,7 @@ pub struct ForestRenderer {
     pub(super) foliage_pipelines: FoliagePipelines,
     pub(super) wind_layout: wgpu::BindGroupLayout,
     pub(super) wood_arena: WoodArena,
+    pub(super) curve_arena: ForestCurveArena,
     pub(super) foliage_arena: FoliageArena,
     pub(super) gpu_table: ForestGpuTable,
     pub(super) batch: ForestBatch,
@@ -149,6 +151,7 @@ impl ForestRenderer {
             FoliagePipelines::new(&gpu, scene.layout(), &shadow, &wind_layout, surface);
         let limits = gpu.device.limits();
         let wood_arena = WoodArena::new(&limits);
+        let curve_arena = ForestCurveArena::new(&gpu);
         let foliage_arena = FoliageArena::new(&limits);
         let gpu_table = ForestGpuTable::new(&limits);
         let batch = ForestBatch::new(&gpu, scene.layout(), csm.layout(), surface);
@@ -166,6 +169,7 @@ impl ForestRenderer {
             foliage_pipelines,
             wind_layout,
             wood_arena,
+            curve_arena,
             foliage_arena,
             gpu_table,
             batch,
@@ -225,7 +229,7 @@ impl ForestRenderer {
     /// pack buffers, and resident Hero pool.
     pub fn gpu_bytes(&self) -> ForestMemory {
         let wood_arena = self.wood_arena.bytes()
-            + self.batch_state.wood_bytes()
+            + self.curve_arena.bytes()
             + self.shadow_state.wood_bytes()
             + self.near_shadow_state.wood_bytes()
             + self.batch_light_uniform.size()
@@ -335,6 +339,7 @@ impl ForestRenderer {
             placement,
             self.policy.mid_prefix,
             hero_source,
+            &mut self.curve_arena,
             &mut self.wood_arena,
             &mut self.foliage_arena,
             &mut self.gpu_table,
@@ -373,6 +378,7 @@ impl ForestRenderer {
     pub fn clear(&mut self) {
         self.trees.clear();
         self.wood_arena.clear();
+        self.curve_arena.clear();
         self.foliage_arena.clear();
         self.gpu_table.clear();
         self.hero_pool.clear();
@@ -381,7 +387,7 @@ impl ForestRenderer {
         self.shadow_state.clear();
         self.near_shadow_state.clear();
         if let Some(mirror) = self.reflection.as_mut() {
-            mirror.packs.clear();
+            mirror.clear_packs();
         }
         self.bounds = None;
         self.wind_active = false;
@@ -514,6 +520,12 @@ impl ForestRenderer {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn render(&mut self, camera: &Camera, width: u32, height: u32) -> Result<Still> {
         let frame = self.frame("forest still", (width, height));
+        let prior_curve_tris = self
+            .curve_arena
+            .draw_targets(false)
+            .chain(self.curve_arena.draw_targets(true))
+            .map(|(_, _, _, tris)| tris)
+            .fold(0u32, u32::saturating_add);
         let stats = self.draw(camera, (width, height), frame.target());
         if let Some(detail) = self.frame_error() {
             return Err(self.gpu.lost().unwrap_or(RenderError::DeviceRefused {
@@ -521,6 +533,7 @@ impl ForestRenderer {
                 detail,
             }));
         }
+        let curve_triangles = self.curve_arena.read_drawn_triangles_blocking(&self.gpu);
         let mut hero_triangles = 0u32;
         for slot in self.hero_pool.slots() {
             if self
@@ -538,7 +551,11 @@ impl ForestRenderer {
         }
         let frame_stats = FrameStats {
             draw_calls: stats.draw_calls,
-            triangles: stats.triangles.saturating_add(hero_triangles),
+            triangles: stats
+                .triangles
+                .saturating_sub(prior_curve_tris)
+                .saturating_add(curve_triangles)
+                .saturating_add(hero_triangles),
             instances: stats.foliage_instances,
         };
         crate::headless::readback(&self.gpu, &frame, width, height, frame_stats)
@@ -556,6 +573,7 @@ impl ForestRenderer {
             self.shadow_state.invalidate();
             self.near_shadow_state.invalidate();
             self.batch_state.invalidate();
+            self.curve_arena.invalidate();
             if let Some(mirror) = self.reflection.as_mut() {
                 mirror.packs.invalidate();
             }

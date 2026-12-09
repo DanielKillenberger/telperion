@@ -96,56 +96,69 @@ impl ForestRenderer {
         }
         let mirror = self.reflection.as_ref().filter(|m| m.active());
         let has_packs = self.batch_state.veg_dirty
+            || self.curve_arena.dirty()
             || (map && self.shadow_state.dirty)
             || (near_map && self.near_shadow_state.dirty)
             || mirror.is_some_and(|m| m.packs.veg_dirty);
         if !selected.is_empty() || has_packs || timestamps.is_some() {
-            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                label: Some("forest selection and pack"),
-                timestamp_writes: timestamps,
-            });
-            for &(i, is_organ, active) in &selected {
-                if let Some(slot) = self.hero_pool.get(i) {
-                    if is_organ {
-                        if let Some(organ) = slot.organ.as_ref() {
-                            organ.dispatch_into_pass(&self.gpu, &mut pass, active);
+            {
+                let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                    label: Some("forest selection and pack"),
+                    timestamp_writes: timestamps,
+                });
+                for &(i, is_organ, active) in &selected {
+                    if let Some(slot) = self.hero_pool.get(i) {
+                        if is_organ {
+                            if let Some(organ) = slot.organ.as_ref() {
+                                organ.dispatch_into_pass(&self.gpu, &mut pass, active);
+                            }
+                        } else {
+                            slot.foliage
+                                .dispatch_into_pass(&self.gpu, &mut pass, active);
                         }
-                    } else {
-                        slot.foliage
-                            .dispatch_into_pass(&self.gpu, &mut pass, active);
+                    }
+                }
+                self.batch_state
+                    .dispatch_veg_packs(&self.gpu, &mut pass, &self.batch);
+                self.curve_arena.dispatch(&mut pass);
+                if map {
+                    self.shadow_state.dispatch_packs(
+                        &self.gpu,
+                        &mut pass,
+                        &self.batch,
+                        &self.wood_arena,
+                    );
+                }
+                if near_map {
+                    self.near_shadow_state.dispatch_packs(
+                        &self.gpu,
+                        &mut pass,
+                        &self.batch,
+                        &self.wood_arena,
+                    );
+                }
+                if let Some(mirror) = mirror {
+                    mirror
+                        .packs
+                        .dispatch_veg_packs(&self.gpu, &mut pass, &self.batch);
+                    if mirror.packs.veg_dirty {
+                        for (p, pack) in mirror.wood_packs.iter().enumerate() {
+                            if pack.index_count() == 0 {
+                                continue;
+                            }
+                            if let Some(src) = self
+                                .wood_arena
+                                .page(p as u32)
+                                .and_then(|pg| pg.indices_buffer())
+                            {
+                                self.batch
+                                    .dispatch_pack_wood(&self.gpu, &mut pass, src, pack);
+                            }
+                        }
                     }
                 }
             }
-            self.batch_state.dispatch_veg_packs(
-                &self.gpu,
-                &mut pass,
-                &self.batch,
-                &self.wood_arena,
-            );
-            if map {
-                self.shadow_state.dispatch_packs(
-                    &self.gpu,
-                    &mut pass,
-                    &self.batch,
-                    &self.wood_arena,
-                );
-            }
-            if near_map {
-                self.near_shadow_state.dispatch_packs(
-                    &self.gpu,
-                    &mut pass,
-                    &self.batch,
-                    &self.wood_arena,
-                );
-            }
-            if let Some(mirror) = mirror {
-                mirror.packs.dispatch_veg_packs(
-                    &self.gpu,
-                    &mut pass,
-                    &self.batch,
-                    &self.wood_arena,
-                );
-            }
+            self.curve_arena.finish(encoder);
         }
     }
 
@@ -288,43 +301,26 @@ impl ForestRenderer {
         if let Some(table_group) = self.batch_state.table_group() {
             let scene_group = self.scene.bind_group();
             let shadow_group = self.csm.group();
-            for (wood_packs, fol_packs, crossfade) in [
-                (
-                    &self.batch_state.veg_wood_packs,
-                    &self.batch_state.veg_foliage_packs,
-                    false,
-                ),
-                (
-                    &self.batch_state.fade_wood_packs,
-                    &self.batch_state.fade_foliage_packs,
-                    true,
-                ),
+            for (fol_packs, crossfade) in [
+                (&self.batch_state.veg_foliage_packs, false),
+                (&self.batch_state.fade_foliage_packs, true),
             ] {
-                for (p, pack) in wood_packs.iter().enumerate() {
-                    let count = pack.index_count();
-                    if count == 0 {
-                        continue;
-                    }
-                    if let (Some(verts), Some(indices)) = (
-                        self.wood_arena
-                            .page(p as u32)
-                            .and_then(|pg| pg.vertices_buffer()),
-                        pack.indices_buffer(),
-                    ) {
-                        let drawn = self.batch.draw_wood(
-                            &mut pass,
-                            scene_group,
-                            table_group,
-                            shadow_group,
-                            verts,
-                            indices,
-                            count,
-                            false,
-                            crossfade,
-                        );
-                        stats.draw_calls += drawn.draw_calls;
-                        stats.triangles = stats.triangles.saturating_add(drawn.triangles);
-                    }
+                for (verts, indices, indirect_args, tris) in
+                    self.curve_arena.draw_targets(crossfade)
+                {
+                    let drawn = self.batch.draw_wood_indirect(
+                        &mut pass,
+                        scene_group,
+                        table_group,
+                        shadow_group,
+                        verts,
+                        indices,
+                        indirect_args,
+                        tris,
+                        crossfade,
+                    );
+                    stats.draw_calls += drawn.draw_calls;
+                    stats.triangles = stats.triangles.saturating_add(drawn.triangles);
                 }
                 for (&(bucket_id, _), slot) in fol_packs {
                     let count = slot.pack.instance_count();

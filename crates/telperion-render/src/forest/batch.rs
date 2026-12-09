@@ -14,7 +14,7 @@ use crate::{
     buffer::Owned,
     curve::VERTEX_FLOATS,
     device::Gpu,
-    pass::{depth_pipeline, lit_pipeline, prepass_pipeline, Depth, Stage, Surface},
+    pass::{depth_pipeline, lit_pipeline, Depth, Stage, Surface},
     shaders,
 };
 
@@ -47,11 +47,7 @@ pub(crate) struct ForestBatch {
     foliage_batch_layout: wgpu::BindGroupLayout,
     shadow_light_layout: wgpu::BindGroupLayout,
     shadow_trees_layout: wgpu::BindGroupLayout,
-    pub(super) wood_depth: wgpu::RenderPipeline,
-    pub(super) wood_lit: wgpu::RenderPipeline,
     pub(super) wood_plain: wgpu::RenderPipeline,
-    pub(super) wood_depth_fade: wgpu::RenderPipeline,
-    pub(super) wood_lit_fade: wgpu::RenderPipeline,
     pub(super) wood_plain_fade: wgpu::RenderPipeline,
     pub(super) foliage_plain: wgpu::RenderPipeline,
     pub(super) foliage_plain_fade: wgpu::RenderPipeline,
@@ -153,31 +149,8 @@ impl ForestBatch {
                 attributes,
             })
         };
-        let depth_stage = Stage {
-            vertex: "vertex",
-            fragment: "depth_only",
-        };
         let wood_buf = [vtx(&WOOD_ATTRS, VERTEX_FLOATS * 4)];
         let wood_groups = [Some(scene_layout), Some(&table_layout), Some(shadow_layout)];
-        let wood_depth = prepass_pipeline(
-            gpu,
-            &wood_groups,
-            &wood_mod,
-            surface,
-            &wood_buf,
-            depth_stage,
-            "forest wood depth",
-        );
-        let wood_lit = lit_pipeline(
-            gpu,
-            &wood_groups,
-            &wood_mod,
-            surface,
-            &wood_buf,
-            Depth::Prepassed,
-            Stage::LIT,
-            "forest wood",
-        );
         let wood_plain = lit_pipeline(
             gpu,
             &wood_groups,
@@ -188,33 +161,10 @@ impl ForestBatch {
             Stage::LIT,
             "forest wood plain",
         );
-        let depth_fade_stage = Stage {
-            vertex: "vertex",
-            fragment: "depth_fade",
-        };
         let lit_fade_stage = Stage {
             vertex: "vertex",
             fragment: "fragment_fade",
         };
-        let wood_depth_fade = prepass_pipeline(
-            gpu,
-            &wood_groups,
-            &wood_mod,
-            surface,
-            &wood_buf,
-            depth_fade_stage,
-            "forest wood depth fade",
-        );
-        let wood_lit_fade = lit_pipeline(
-            gpu,
-            &wood_groups,
-            &wood_mod,
-            surface,
-            &wood_buf,
-            Depth::Prepassed,
-            lit_fade_stage,
-            "forest wood fade",
-        );
         let wood_plain_fade = lit_pipeline(
             gpu,
             &wood_groups,
@@ -288,11 +238,7 @@ impl ForestBatch {
             foliage_batch_layout,
             shadow_light_layout,
             shadow_trees_layout,
-            wood_depth,
-            wood_lit,
             wood_plain,
-            wood_depth_fade,
-            wood_lit_fade,
             wood_plain_fade,
             foliage_plain,
             foliage_plain_fade,

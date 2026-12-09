@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use crate::{
     device::{Gpu, Result},
     forest::{
-        arena::{FoliageArena, WoodArena},
-        batch::{FoliagePackBuffer, ForestBatch, PackFoliageJob, PackWoodJob, WoodPackBuffer},
+        arena::FoliageArena,
+        batch::{FoliagePackBuffer, ForestBatch, PackFoliageJob},
         gpu_table::ForestGpuTable,
         tree::ForestTree,
         ForestTier, TierPolicy,
@@ -66,11 +66,9 @@ impl FoliageBatchSlot {
 pub(super) struct BatchState {
     table_group: Option<(u64, u64, wgpu::BindGroup)>,
     shadow_trees_group: Option<(u64, wgpu::BindGroup)>,
-    pub(super) veg_wood_packs: Vec<WoodPackBuffer>,
     pub(super) veg_foliage_packs: BTreeMap<(u32, u32), FoliageBatchSlot>,
     /// Separate pack buffers solely for the 1-2 trees currently crossfading or
     /// fading in, keeping full hardware Early-Z on all steady Mid/Far trees.
-    pub(super) fade_wood_packs: Vec<WoodPackBuffer>,
     pub(super) fade_foliage_packs: BTreeMap<(u32, u32), FoliageBatchSlot>,
     veg_pack_key: Option<VegPackKey>,
     pub(super) veg_dirty: bool,
@@ -81,9 +79,7 @@ impl BatchState {
         Self {
             table_group: None,
             shadow_trees_group: None,
-            veg_wood_packs: Vec::new(),
             veg_foliage_packs: BTreeMap::new(),
-            fade_wood_packs: Vec::new(),
             fade_foliage_packs: BTreeMap::new(),
             veg_pack_key: None,
             veg_dirty: false,
@@ -93,9 +89,7 @@ impl BatchState {
     pub(super) fn clear(&mut self) {
         self.table_group = None;
         self.shadow_trees_group = None;
-        self.veg_wood_packs.clear();
         self.veg_foliage_packs.clear();
-        self.fade_wood_packs.clear();
         self.fade_foliage_packs.clear();
         self.veg_pack_key = None;
         self.veg_dirty = false;
@@ -103,14 +97,6 @@ impl BatchState {
 
     pub(super) fn invalidate(&mut self) {
         self.veg_pack_key = None;
-    }
-
-    pub(super) fn wood_bytes(&self) -> u64 {
-        self.veg_wood_packs
-            .iter()
-            .chain(&self.fade_wood_packs)
-            .map(WoodPackBuffer::bytes)
-            .sum()
     }
 
     pub(super) fn foliage_bytes(&self) -> u64 {
@@ -162,15 +148,14 @@ impl BatchState {
         self.shadow_trees_group.as_ref().map(|(_, g)| g)
     }
 
-    /// Prepares batched vegetation pack jobs: steady Mid/Far trees into the
-    /// zero-discard `veg_*` packs, and the 1-2 fading trees into `fade_*` packs
-    /// so Early-Z stays active on the rest of the forest.
+    /// Prepares batched foliage pack jobs: steady Mid/Far trees into the
+    /// zero-discard `veg_foliage_packs`, and the 1-2 fading trees into
+    /// `fade_foliage_packs` so Early-Z stays active on the rest of the forest.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn prepare_veg_packs(
         &mut self,
         gpu: &Gpu,
         batch: &ForestBatch,
-        wood_arena: &WoodArena,
         foliage_arena: &FoliageArena,
         trees: &[ForestTree],
         tiers: &[ForestTier],
@@ -194,17 +179,7 @@ impl BatchState {
             return Ok(());
         }
 
-        let num_wood_pages = wood_arena.pages().len();
-        while self.veg_wood_packs.len() < num_wood_pages {
-            self.veg_wood_packs.push(WoodPackBuffer::new(gpu));
-        }
-        while self.fade_wood_packs.len() < num_wood_pages {
-            self.fade_wood_packs.push(WoodPackBuffer::new(gpu));
-        }
-        let mut wood_jobs: Vec<(Vec<PackWoodJob>, u32)> = vec![(Vec::new(), 0); num_wood_pages];
         let mut fol_jobs: BTreeMap<(u32, u32), (Vec<PackFoliageJob>, u32)> = BTreeMap::new();
-        let mut fade_wood_jobs: Vec<(Vec<PackWoodJob>, u32)> =
-            vec![(Vec::new(), 0); num_wood_pages];
         let mut fade_fol_jobs: BTreeMap<(u32, u32), (Vec<PackFoliageJob>, u32)> = BTreeMap::new();
 
         // Pack visible trees front-to-back, routing fading trees to `fade_*`.
@@ -226,23 +201,11 @@ impl BatchState {
 
         for (i, is_fading, _) in visible {
             let tree = &trees[i];
-            let tier = tiers[i];
-            let (w_jobs, f_jobs) = if is_fading {
-                (&mut fade_wood_jobs, &mut fade_fol_jobs)
+            let f_jobs = if is_fading {
+                &mut fade_fol_jobs
             } else {
-                (&mut wood_jobs, &mut fol_jobs)
+                &mut fol_jobs
             };
-            if let Some(span) = tree.veg_wood_span(tier) {
-                if let Some((jobs, out_offset)) = w_jobs.get_mut(span.page as usize) {
-                    jobs.push(PackWoodJob {
-                        first_index: span.first_index,
-                        out_offset: *out_offset,
-                        index_count: span.index_count,
-                        base_vertex: span.base_vertex,
-                    });
-                    *out_offset = out_offset.saturating_add(span.index_count);
-                }
-            }
             if let Some(span) = tree.foliage {
                 let count = tree.active_foliage_count(tree.active_prefix).0;
                 if count > 0 {
@@ -262,12 +225,6 @@ impl BatchState {
             }
         }
 
-        for (p, (jobs, total)) in wood_jobs.iter().enumerate() {
-            self.veg_wood_packs[p].prepare(gpu, jobs, *total)?;
-        }
-        for (p, (jobs, total)) in fade_wood_jobs.iter().enumerate() {
-            self.fade_wood_packs[p].prepare(gpu, jobs, *total)?;
-        }
         for (packs, jobs_map) in [
             (&mut self.veg_foliage_packs, &fol_jobs),
             (&mut self.fade_foliage_packs, &fade_fol_jobs),
@@ -299,20 +256,9 @@ impl BatchState {
         gpu: &Gpu,
         pass: &mut wgpu::ComputePass<'_>,
         batch: &ForestBatch,
-        wood_arena: &WoodArena,
     ) {
         if !self.veg_dirty {
             return;
-        }
-        for packs in [&self.veg_wood_packs, &self.fade_wood_packs] {
-            for (p, pack) in packs.iter().enumerate() {
-                if pack.index_count() == 0 {
-                    continue;
-                }
-                if let Some(src) = wood_arena.page(p as u32).and_then(|pg| pg.indices_buffer()) {
-                    batch.dispatch_pack_wood(gpu, pass, src, pack);
-                }
-            }
         }
         for slot in self
             .veg_foliage_packs

@@ -21,12 +21,9 @@ const VERTEX_WORDS: usize = VERTEX_FLOATS as usize;
 const VERTEX_BYTES: u64 = VERTEX_FLOATS * 4;
 const INDEX_BYTES: u64 = 4;
 
-/// Cutoff radii and tessellation tolerances (m) for batched Mid and Far wood.
-/// Keeps trunks and primary limbs (>= 45 mm radius) in Mid while keeping Far
-/// wood compact enough for 1,024 unique trees without GPU memory spikes.
-pub(crate) const WOOD_MID_MIN_RADIUS: f64 = 0.045;
-pub(crate) const WOOD_MID_ERROR_M: f64 = 0.055;
-pub(crate) const WOOD_FAR_MIN_RADIUS: f64 = 0.095;
+/// Cutoff radius and tessellation tolerance (m) for compact static Far wood
+/// retained solely for cached shadow maps and planar creek reflections.
+pub(crate) const WOOD_FAR_MIN_RADIUS: f64 = 0.085;
 pub(crate) const WOOD_FAR_ERROR_M: f64 = 0.11;
 
 /// Location of one tree's coarse wood mesh inside a `WoodArena` page.
@@ -212,27 +209,20 @@ impl WoodArena {
         }))
     }
 
-    /// Generates and packs Mid (`0.08 m / 0.06 m`) and Far (`0.14 m / 0.12 m`)
-    /// coarse wood spans for `tree_id`.
-    pub(crate) fn push_tree(
-        &mut self,
-        tree_id: u32,
-        curve: &Curve,
-    ) -> Result<(Option<WoodSpan>, Option<WoodSpan>)> {
+    /// Generates and packs compact static Far (`0.085 m / 0.11 m`) wood spans
+    /// for `tree_id`, falling back to full radius when no limb reaches `0.085 m`.
+    pub(crate) fn push_tree(&mut self, tree_id: u32, curve: &Curve) -> Result<Option<WoodSpan>> {
         if curve.clusters.is_empty() {
-            return Ok((None, None));
+            return Ok(None);
         }
-        let mid_coarse = curve.coarse_prefix(WOOD_MID_MIN_RADIUS, WOOD_MID_ERROR_M)?;
-        let mid = match self.push_coarse(tree_id, &mid_coarse)? {
-            Some(span) => Some(span),
-            None => {
-                let full = curve.coarse_prefix(0.0, WOOD_MID_ERROR_M)?;
-                self.push_coarse(tree_id, &full)?
-            }
-        };
         let far_coarse = curve.coarse_prefix(WOOD_FAR_MIN_RADIUS, WOOD_FAR_ERROR_M)?;
-        let far = self.push_coarse(tree_id, &far_coarse)?;
-        Ok((mid, far))
+        match self.push_coarse(tree_id, &far_coarse)? {
+            Some(span) => Ok(Some(span)),
+            None => {
+                let full = curve.coarse_prefix(0.0, WOOD_FAR_ERROR_M)?;
+                self.push_coarse(tree_id, &full)
+            }
+        }
     }
 
     pub(crate) fn sync(&mut self, gpu: &Gpu) {
@@ -272,7 +262,7 @@ pub(crate) fn clamped_alloc_size(needed: u64, hard_limit: u64, with_headroom: bo
 /// Uploads `all_bytes` into `slot`, doing an incremental `write_buffer` when the
 /// existing GPU buffer has room or reallocating with headroom clamped to `hard_limit`.
 /// Returns `true` when the underlying `wgpu::Buffer` was newly allocated.
-pub(super) fn sync_slice(
+pub(in crate::forest) fn sync_slice(
     gpu: &Gpu,
     slot: &mut Option<Owned>,
     label: &'static str,
@@ -372,8 +362,8 @@ mod tests {
         let limits = gpu.device.limits();
 
         let mut wood = WoodArena::new(&limits);
-        let (mid, far) = wood.push_tree(0, &built.curve).expect("wood pushed");
-        assert!(mid.is_some() && far.is_some());
+        let far = wood.push_tree(0, &built.curve).expect("wood pushed");
+        assert!(far.is_some());
         assert_eq!(wood.bytes(), 0);
         wood.sync(&gpu);
         assert!(wood.bytes() > 0);
