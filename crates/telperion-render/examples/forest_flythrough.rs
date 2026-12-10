@@ -109,6 +109,17 @@ struct DispatchState {
     failed: bool,
 }
 
+/// Unwind-safe cancellation guard that wakes all condvar waiters on drop.
+struct CancelOnDrop<'a>(&'a (Mutex<DispatchState>, Condvar));
+
+impl Drop for CancelOnDrop<'_> {
+    fn drop(&mut self) {
+        let (lock, cvar) = self.0;
+        lock.lock().unwrap_or_else(|e| e.into_inner()).failed = true;
+        cvar.notify_all();
+    }
+}
+
 /// Runs `produce(idx)` dynamically across `workers` threads while bounding
 /// outstanding work to `window` slots ahead of `committed`, delivering every
 /// result to `commit(idx, item)` on the caller thread in deterministic `0..total`
@@ -165,7 +176,10 @@ where
                         st = cvar.wait(st).unwrap_or_else(|e| e.into_inner());
                     }
                 };
+                // Cancel waiters if `produce` unwinds so no worker or caller deadlocks.
+                let cancel_on_panic = CancelOnDrop(gate);
                 let msg = produce(idx).map(|item| (idx, item));
+                std::mem::forget(cancel_on_panic);
                 let is_err = msg.is_err();
                 if is_err {
                     let (lock, cvar) = gate;
@@ -179,50 +193,43 @@ where
         }
         drop(tx);
 
-        for msg in rx {
-            match msg {
-                Ok((idx, item)) => {
-                    pending[idx] = Some(item);
-                    let mut advanced = false;
-                    while let Some(ready) = pending.get_mut(next_commit).and_then(Option::take) {
-                        match commit(next_commit, ready) {
-                            Ok(()) => {
-                                next_commit += 1;
-                                advanced = true;
-                            }
-                            Err(e) => {
-                                first_err = Some(e);
-                                break;
+        // On normal exit, early error, or `commit` panic, drop `rx` (unblocking
+        // `tx.send`) and run `CancelOnDrop` (waking condvar waiters) before join.
+        {
+            let _cancel = CancelOnDrop(&gate);
+            for msg in rx {
+                match msg {
+                    Ok((idx, item)) => {
+                        pending[idx] = Some(item);
+                        let mut advanced = false;
+                        while let Some(ready) = pending.get_mut(next_commit).and_then(Option::take)
+                        {
+                            match commit(next_commit, ready) {
+                                Ok(()) => {
+                                    next_commit += 1;
+                                    advanced = true;
+                                }
+                                Err(e) => {
+                                    first_err = Some(e);
+                                    break;
+                                }
                             }
                         }
+                        if first_err.is_some() {
+                            break;
+                        }
+                        if advanced {
+                            let (lock, cvar) = &gate;
+                            lock.lock().unwrap_or_else(|e| e.into_inner()).committed = next_commit;
+                            cvar.notify_all();
+                        }
                     }
-                    if first_err.is_some() {
-                        let (lock, cvar) = &gate;
-                        lock.lock().unwrap_or_else(|e| e.into_inner()).failed = true;
-                        cvar.notify_all();
+                    Err(e) => {
+                        first_err = Some(e);
                         break;
                     }
-                    if advanced {
-                        let (lock, cvar) = &gate;
-                        lock.lock().unwrap_or_else(|e| e.into_inner()).committed = next_commit;
-                        cvar.notify_all();
-                    }
-                }
-                Err(e) => {
-                    let (lock, cvar) = &gate;
-                    lock.lock().unwrap_or_else(|e| e.into_inner()).failed = true;
-                    cvar.notify_all();
-                    first_err = Some(e);
-                    break;
                 }
             }
-        }
-        // Dropping `rx` unblocks any worker still parked in `tx.send(...)` on early error;
-        // also wake any workers waiting on the window condvar before joining.
-        {
-            let (lock, cvar) = &gate;
-            lock.lock().unwrap_or_else(|e| e.into_inner()).failed = true;
-            cvar.notify_all();
         }
         for handle in handles {
             if handle.join().is_err() && first_err.is_none() {
@@ -797,5 +804,50 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(err, "boom");
+    }
+
+    #[test]
+    fn windowed_dispatch_unwinds_cleanly_on_producer_and_commit_panics() {
+        use std::time::Duration;
+
+        // Producer panic on job 0 with window < total must wake waiting workers and return Err.
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let res = run_windowed(
+                64,
+                4,
+                8,
+                |idx| {
+                    if idx == 0 {
+                        panic!("producer boom");
+                    }
+                    Ok(idx)
+                },
+                |_idx, _v| Ok(()),
+            );
+            let _ = tx.send(res);
+        });
+        let producer_res = rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("producer panic must not deadlock");
+        assert_eq!(producer_res.unwrap_err(), "a grower panicked");
+
+        // Commit panic must cancel waiting workers and unwind cleanly without hanging teardown.
+        let (tx2, rx2) = mpsc::channel();
+        std::thread::spawn(move || {
+            let res = std::panic::catch_unwind(|| {
+                let _ = run_windowed(64, 4, 8, Ok, |idx, _v| {
+                    if idx == 2 {
+                        panic!("commit boom");
+                    }
+                    Ok(())
+                });
+            });
+            let _ = tx2.send(res.is_err());
+        });
+        let panicked = rx2
+            .recv_timeout(Duration::from_secs(5))
+            .expect("commit panic must not deadlock");
+        assert!(panicked);
     }
 }
