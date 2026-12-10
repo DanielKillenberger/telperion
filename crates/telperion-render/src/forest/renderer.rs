@@ -92,6 +92,8 @@ pub struct ForestRenderer {
     pub(super) frame_index: u64,
     pub(super) last_drawn_curve_tris: u32,
     pub(super) last_drawn_foliage: (u32, u32),
+    pub(super) last_drawn_mirror_tris: u32,
+    pub(super) last_stats: ForestStats,
     pub(super) trees: Vec<ForestTree>,
     pub(super) bounds: Option<Bounds>,
     pub(super) policy: TierPolicy,
@@ -190,6 +192,8 @@ impl ForestRenderer {
             frame_index: 0,
             last_drawn_curve_tris: 0,
             last_drawn_foliage: (0, 0),
+            last_drawn_mirror_tris: 0,
+            last_stats: ForestStats::default(),
             trees: Vec::new(),
             bounds: None,
             policy,
@@ -284,6 +288,16 @@ impl ForestRenderer {
     /// Transient GPU view-evaluated foliage selector bytes (scratch + compacted output + indirect args).
     pub fn foliage_selector_bytes(&self) -> u64 {
         self.foliage_selector.bytes()
+    }
+
+    /// Per-frame statistics recorded by the most recent `draw`, `draw_timed`, or `render`.
+    pub fn last_stats(&self) -> ForestStats {
+        self.last_stats
+    }
+
+    /// Cumulative number of resident Hero slots evicted by the LRU `HeroPool`.
+    pub fn hero_evictions(&self) -> u64 {
+        self.hero_pool.evictions()
     }
 
     /// Allocates an offscreen `Frame` matching this renderer's format and sample count.
@@ -415,6 +429,8 @@ impl ForestRenderer {
         self.bounds = None;
         self.last_drawn_curve_tris = 0;
         self.last_drawn_foliage = (0, 0);
+        self.last_drawn_mirror_tris = 0;
+        self.last_stats = ForestStats::default();
         self.last_curve_error = None;
         self.last_foliage_error = None;
         self.wind_active = false;

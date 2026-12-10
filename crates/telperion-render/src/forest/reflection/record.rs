@@ -188,12 +188,12 @@ impl ForestRenderer {
         row: &SceneRow,
         timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
         stats: &mut ForestStats,
-    ) {
+    ) -> u32 {
         let Some((terrain, pipelines, mirror)) = self.valley_parts() else {
-            return;
+            return 0;
         };
         let Some(target) = mirror.target.as_ref().filter(|_| mirror.active) else {
-            return;
+            return 0;
         };
         let camera = mirrored(ctx.camera);
         self.scene.write_frame_into(
@@ -219,6 +219,7 @@ impl ForestRenderer {
         let shadow_group = self.csm.group();
         pass.set_bind_group(0, scene_group, &[]);
         stats.draw_calls += mirror.sky.draw(&mut pass, true).draw_calls;
+        let mut mirror_foliage_tris = 0u32;
         if let Some(table_group) = self.batch_state.table_group() {
             for (p, pack) in mirror.wood_packs.iter().enumerate() {
                 let (Some(vertices), Some(indices)) = (
@@ -239,6 +240,7 @@ impl ForestRenderer {
                 stats.draw_calls += drawn.draw_calls;
                 stats.triangles = stats.triangles.saturating_add(drawn.triangles);
             }
+            let mut fallback_tris = 0u32;
             for (&(bucket_id, _), slot) in &mirror.foliage.slots {
                 if !slot.active() {
                     continue;
@@ -253,8 +255,11 @@ impl ForestRenderer {
                     slot,
                 );
                 stats.draw_calls += drawn.draw_calls;
-                stats.triangles = stats.triangles.saturating_add(drawn.triangles);
+                fallback_tris = fallback_tris.saturating_add(drawn.triangles);
             }
+            let (_, emitted_tris) = mirror.foliage.reported_counts(fallback_tris);
+            stats.triangles = stats.triangles.saturating_add(emitted_tris);
+            mirror_foliage_tris = emitted_tris;
         }
         // The bank's reeds and stones stand in the creek beside the trees.
         if let Some((growth, growth_pipelines)) = self.undergrowth_parts() {
@@ -272,5 +277,6 @@ impl ForestRenderer {
         terrain.draw_mirror(pipelines, &mut pass);
         stats.draw_calls += 1;
         stats.triangles = stats.triangles.saturating_add(terrain.triangles());
+        mirror_foliage_tris
     }
 }

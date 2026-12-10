@@ -179,7 +179,7 @@ impl ForestRenderer {
         target: Target<'_>,
         mut timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
         stats: &mut ForestStats,
-    ) -> (u32, u32, u32) {
+    ) -> (u32, u32, u32, u32) {
         let mut veg_row = *ctx.row;
         if ctx.wide_shadow {
             // On wide forest shadow maps (texel >= 2 cm), use a tight 4-tap
@@ -231,6 +231,7 @@ impl ForestRenderer {
 
         // The creek's mirror is drawn first, in its own pass, which opens the
         // vegetation timing so the mirror's cost is counted with the frame's.
+        let mut mirror_tris = 0u32;
         if self.reflection.as_ref().is_some_and(|m| m.active()) {
             let opening = timestamps
                 .as_mut()
@@ -239,7 +240,7 @@ impl ForestRenderer {
                     beginning_of_pass_write_index: w.beginning_of_pass_write_index.take(),
                     end_of_pass_write_index: None,
                 });
-            self.record_reflection(encoder, ctx, &veg_row, opening, stats);
+            mirror_tris = self.record_reflection(encoder, ctx, &veg_row, opening, stats);
         }
 
         let timestamps = timestamps.filter(|w| {
@@ -383,7 +384,7 @@ impl ForestRenderer {
             stats.draw_calls += 1;
             stats.triangles = stats.triangles.saturating_add(terrain.triangles());
         }
-        (curve_tris, foliage_inst, foliage_tris)
+        (curve_tris, foliage_inst, foliage_tris, mirror_tris)
     }
 }
 

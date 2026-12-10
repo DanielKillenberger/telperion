@@ -71,8 +71,17 @@ impl ForestRenderer {
             self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
         let (fol_inst, fol_tris, foliage_redraw) =
             self.foliage_selector.read_drawn_blocking(&self.gpu)?;
+        let hard_limit = self.foliage_selector.hard_limit();
+        let (mirror_tris, mirror_redraw) =
+            if let Some(mirror) = self.reflection.as_mut().filter(|m| m.active()) {
+                let (_, m_tris, m_redraw) =
+                    mirror.foliage.read_drawn_blocking(&self.gpu, hard_limit)?;
+                (m_tris, m_redraw)
+            } else {
+                (0, false)
+            };
         self.check_draw_errors()?;
-        if !curve_redraw && !foliage_redraw {
+        if !curve_redraw && !foliage_redraw && !mirror_redraw {
             let (est_inst, est_tris) = self.last_drawn_foliage;
             stats.foliage_instances = stats
                 .foliage_instances
@@ -81,10 +90,15 @@ impl ForestRenderer {
             stats.triangles = stats
                 .triangles
                 .saturating_sub(est_tris)
-                .saturating_add(fol_tris);
+                .saturating_add(fol_tris)
+                .saturating_sub(self.last_drawn_mirror_tris)
+                .saturating_add(mirror_tris);
+            self.last_stats = stats;
             return Ok((stats, curve_tris));
         }
-        let curve_tris = self.retry_dynamic_frame(camera, viewport, target, &snap, &mut stats)?;
+        let curve_tris =
+            self.retry_dynamic_frame(camera, viewport, target, &snap, &mut stats, mirror_redraw)?;
+        self.last_stats = stats;
         Ok((stats, curve_tris))
     }
 
@@ -113,6 +127,7 @@ impl ForestRenderer {
         target: Target<'_>,
         snap: &RetrySnapshot,
         stats: &mut ForestStats,
+        retry_mirror: bool,
     ) -> Result<u32> {
         let scopes = self.gpu.scopes();
         if let Err(err) = self.foliage_selector.prepare(
@@ -149,20 +164,53 @@ impl ForestRenderer {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
             return Err(self.gpu.lost().unwrap_or(err));
         }
+        if retry_mirror {
+            let mirror_plan = self.classify_mirror(camera, viewport);
+            self.prepare_mirror(viewport, mirror_plan.as_ref());
+            if let Some(detail) = self.frame_error() {
+                self.gpu.watch(scopes, self.frame_failed.clone());
+                return Err(self.gpu.lost().unwrap_or(RenderError::DeviceRefused {
+                    requirement: "the reflection foliage buffer".into(),
+                    detail,
+                }));
+            }
+        }
         *stats = snap.pre_veg_stats;
         let mut encoder = self.gpu.encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("forest dynamic retry"),
         });
         self.foliage_selector.clear_cursors(&mut encoder);
-        if self.curve_arena.dirty() || self.foliage_selector.dirty() {
+        if retry_mirror {
+            if let Some(mirror) = self.reflection.as_ref().filter(|m| m.active()) {
+                mirror.foliage.clear_cursor(&mut encoder);
+            }
+        }
+        let mirror_dirty = retry_mirror
+            && self
+                .reflection
+                .as_ref()
+                .is_some_and(|m| m.active() && m.foliage.dirty());
+        if self.curve_arena.dirty() || self.foliage_selector.dirty() || mirror_dirty {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("forest dynamic retry"),
                 timestamp_writes: None,
             });
             self.foliage_selector.dispatch(&mut pass);
             self.curve_arena.dispatch(&mut pass);
+            if mirror_dirty {
+                if let Some(mirror) = self.reflection.as_ref().filter(|m| m.active()) {
+                    mirror
+                        .foliage
+                        .dispatch(&self.foliage_selector.pipelines, &mut pass);
+                }
+            }
         }
         self.foliage_selector.finish(&mut encoder);
+        if retry_mirror {
+            if let Some(mirror) = self.reflection.as_mut().filter(|m| m.active()) {
+                mirror.foliage.finish(&mut encoder);
+            }
+        }
         self.curve_arena.finish(&mut encoder);
         let ctx = FrameContext {
             camera,
@@ -174,20 +222,35 @@ impl ForestRenderer {
             stride: snap.stride,
             heroes: &snap.heroes,
         };
-        let (curve_drawn, fol_est_inst, fol_est_tris) =
+        let (curve_drawn, fol_est_inst, fol_est_tris, mirror_est_tris) =
             self.record_present(&mut encoder, &ctx, target, snap.graded, None, stats);
         self.last_drawn_curve_tris = curve_drawn;
         self.last_drawn_foliage = (fol_est_inst, fol_est_tris);
+        self.last_drawn_mirror_tris = mirror_est_tris;
         self.gpu.submit([encoder.finish()]);
         self.foliage_selector.submitted();
+        if retry_mirror {
+            if let Some(mirror) = self.reflection.as_mut().filter(|m| m.active()) {
+                mirror.foliage.submitted();
+            }
+        }
         self.curve_arena.submitted();
         self.gpu.watch(scopes, self.frame_failed.clone());
         let (curve_tris, curve_still) =
             self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
         let (fol_inst, fol_tris, fol_still) =
             self.foliage_selector.read_drawn_blocking(&self.gpu)?;
+        let hard_limit = self.foliage_selector.hard_limit();
+        let (mirror_tris, mirror_still) = if let Some(mirror) =
+            self.reflection.as_mut().filter(|m| m.active())
+        {
+            let (_, m_tris, m_still) = mirror.foliage.read_drawn_blocking(&self.gpu, hard_limit)?;
+            (m_tris, m_still)
+        } else {
+            (0, false)
+        };
         self.check_draw_errors()?;
-        if curve_still || fol_still {
+        if curve_still || fol_still || mirror_still {
             return Err(RenderError::DeviceRefused {
                 requirement: "forest dynamic output capacity".into(),
                 detail: "output buffer capacity still overflowed after retry".into(),
@@ -200,7 +263,9 @@ impl ForestRenderer {
         stats.triangles = stats
             .triangles
             .saturating_sub(fol_est_tris)
-            .saturating_add(fol_tris);
+            .saturating_add(fol_tris)
+            .saturating_sub(mirror_est_tris)
+            .saturating_add(mirror_tris);
         Ok(curve_tris)
     }
 
@@ -212,7 +277,7 @@ impl ForestRenderer {
         graded: bool,
         mut veg_w: Option<wgpu::RenderPassTimestampWrites<'_>>,
         stats: &mut ForestStats,
-    ) -> (u32, u32, u32) {
+    ) -> (u32, u32, u32, u32) {
         match (graded, self.post.as_ref(), self.post_pipelines.as_ref()) {
             (true, Some(post), Some(pipelines)) => {
                 let inner = post.inner(target, self.surface().samples);
@@ -498,10 +563,12 @@ impl ForestRenderer {
         // wood & foliage, undergrowth), into the target or, under the cinema
         // grade, into its offscreen picture followed by the grade's passes.
         let pre_veg_stats = stats;
-        let (curve_drawn, fol_inst, fol_tris) =
+        let (curve_drawn, fol_inst, fol_tris, mirror_tris) =
             self.record_present(&mut encoder, &ctx, target, graded, veg_w, &mut stats);
         self.last_drawn_curve_tris = curve_drawn;
         self.last_drawn_foliage = (fol_inst, fol_tris);
+        self.last_drawn_mirror_tris = mirror_tris;
+        self.last_stats = stats;
 
         self.gpu.submit([encoder.finish()]);
         self.foliage_selector.submitted();

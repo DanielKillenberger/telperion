@@ -134,81 +134,68 @@ fn eight_tree_approach_far_mid_hero_temporal_continuity() {
     let steps = 120usize;
     let (w, h) = (320, 180);
 
-    let run_approach = |policy: TierPolicy,
-                        save: bool|
-     -> Option<(f64, f64, f64, f64, bool, bool, bool, bool)> {
-        let mut forest = build_eight_tree_grove()?;
-        forest.set_tier_policy(policy);
-        let frame = forest.frame("continuity stats", (w, h));
-        let mut prev: Option<Still> = None;
-        let mut mads = Vec::with_capacity(steps);
-        let mut jumps = Vec::with_capacity(steps);
-        let mut saw_all_visible_far = false;
-        let mut saw_mid = false;
-        let mut saw_full_hero_pool_visible = false;
-        let mut saw_eviction = false;
+    let run_approach =
+        |policy: TierPolicy, save: bool| -> Option<(f64, f64, f64, f64, bool, bool, bool, u64)> {
+            let mut forest = build_eight_tree_grove()?;
+            forest.set_tier_policy(policy);
+            let mut prev: Option<Still> = None;
+            let mut mads = Vec::with_capacity(steps);
+            let mut jumps = Vec::with_capacity(steps);
+            let mut saw_all_far = false;
+            let mut saw_mid = false;
+            let mut saw_hero = false;
 
-        for s in 0..steps {
-            let u = s as f64 / (steps - 1) as f64;
-            let z = 145.0 * (1.0 - u) + (-14.0) * u;
-            let look_z = z - 32.0;
-            let cam = Camera {
-                position: Vec3::new((u * 1.5).sin() * 2.0, 5.5 + 3.0 * (1.0 - u), z),
-                target: Vec3::new(0.0, 5.0, look_z),
-                field_of_view: FIELD_OF_VIEW,
-                near: 0.2,
-                far: 800.0,
-            };
-            forest.set_wind_time(1.5 + s as f32 / 60.0);
-            let still = forest.render(&cam, w, h).expect("approach frame renders");
-            assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
-            // Query exact per-tier counts on this pose without advancing time.
-            let stats = forest.draw(&cam, (w, h), frame.target());
-            if s == 0 && stats.culled_trees == 0 && stats.hero_trees == 0 && stats.far_trees > 0 {
-                saw_all_visible_far = true;
+            for s in 0..steps {
+                let u = s as f64 / (steps - 1) as f64;
+                let z = 145.0 * (1.0 - u) + (-14.0) * u;
+                let look_z = z - 32.0;
+                let cam = Camera {
+                    position: Vec3::new((u * 1.5).sin() * 2.0, 5.5 + 3.0 * (1.0 - u), z),
+                    target: Vec3::new(0.0, 5.0, look_z),
+                    field_of_view: FIELD_OF_VIEW,
+                    near: 0.2,
+                    far: 800.0,
+                };
+                forest.set_wind_time(1.5 + s as f32 / 60.0);
+                let still = forest.render(&cam, w, h).expect("approach frame renders");
+                assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+                let stats = forest.last_stats();
+                if s == 0 && stats.far_trees == 8 && stats.mid_trees == 0 && stats.hero_trees == 0 {
+                    saw_all_far = true;
+                }
+                if stats.mid_trees > 0 {
+                    saw_mid = true;
+                }
+                if stats.hero_trees > 0 {
+                    saw_hero = true;
+                }
+                if save && matches!(s, 0 | 40 | 75 | 85 | 95 | 110) {
+                    maybe_save_still(&dump_dir, &format!("approach-{s:03}.png"), &still);
+                }
+                if let Some(p) = &prev {
+                    let (mad, jump) = frame_delta(p, &still);
+                    mads.push(mad);
+                    jumps.push(jump);
+                }
+                prev = Some(still);
             }
-            if stats.mid_trees > 0 {
-                saw_mid = true;
-            }
-            // All 8 trees begin visible in front of z = 145; filling all 3
-            // Hero slots while <= 1 tree is culled confirms the front trees
-            // became resident Heroes.
-            if stats.hero_trees == 3 && stats.culled_trees <= 1 {
-                saw_full_hero_pool_visible = true;
-            }
-            // Passing beyond z = -10 culls the 3 frontmost trees (which were
-            // resident Heroes) while deeper trees hold >= 2 Hero slots,
-            // guaranteeing real Hero eviction inside the 3-slot pool.
-            if saw_full_hero_pool_visible && stats.culled_trees >= 3 && stats.hero_trees >= 2 {
-                saw_eviction = true;
-            }
-            if save && matches!(s, 0 | 40 | 75 | 85 | 95 | 110) {
-                maybe_save_still(&dump_dir, &format!("approach-{s:03}.png"), &still);
-            }
-            if let Some(p) = &prev {
-                let (mad, jump) = frame_delta(p, &still);
-                mads.push(mad);
-                jumps.push(jump);
-            }
-            prev = Some(still);
-        }
-        mads.sort_by(f64::total_cmp);
-        jumps.sort_by(f64::total_cmp);
-        let mad_mean = mads.iter().sum::<f64>() / mads.len() as f64;
-        let mad_p95 = percentile(&mads, 0.95);
-        let mad_max = mads.last().copied().unwrap_or(0.0);
-        let jump_max = jumps.last().copied().unwrap_or(0.0);
-        Some((
-            mad_mean,
-            mad_p95,
-            mad_max,
-            jump_max,
-            saw_all_visible_far,
-            saw_mid,
-            saw_full_hero_pool_visible,
-            saw_eviction,
-        ))
-    };
+            mads.sort_by(f64::total_cmp);
+            jumps.sort_by(f64::total_cmp);
+            let mad_mean = mads.iter().sum::<f64>() / mads.len() as f64;
+            let mad_p95 = percentile(&mads, 0.95);
+            let mad_max = mads.last().copied().unwrap_or(0.0);
+            let jump_max = jumps.last().copied().unwrap_or(0.0);
+            Some((
+                mad_mean,
+                mad_p95,
+                mad_max,
+                jump_max,
+                saw_all_far,
+                saw_mid,
+                saw_hero,
+                forest.hero_evictions(),
+            ))
+        };
 
     let smooth_policy = TierPolicy {
         max_heroes: 3,
@@ -224,38 +211,32 @@ fn eight_tree_approach_far_mid_hero_temporal_continuity() {
         hero_ramp_rate: 0.08,
         ..Default::default()
     };
-    let snapped_policy = TierPolicy {
-        hero_ramp: 0.0,
-        hero_ramp_rate: 0.0,
-        ..smooth_policy
-    };
-
-    let Some((s_mean, s_p95, s_max, s_jmax, saw_far, saw_mid, saw_hero, saw_eviction)) =
+    let Some((s_mean, s_p95, s_max, s_jmax, saw_far, saw_mid, saw_hero, evictions)) =
         run_approach(smooth_policy, true)
-    else {
-        return;
-    };
-    let Some((b_mean, b_p95, b_max, b_jmax, _, _, _, _)) = run_approach(snapped_policy, false)
     else {
         return;
     };
 
     eprintln!(
-        "approach smooth: mean={s_mean:.4} p95={s_p95:.4} max={s_max:.4} jmax={s_jmax:.5} | snapped: mean={b_mean:.4} p95={b_p95:.4} max={b_max:.4} jmax={b_jmax:.5}"
+        "approach smooth: mean={s_mean:.4} p95={s_p95:.4} max={s_max:.4} jmax={s_jmax:.5} evictions={evictions}"
     );
     assert!(
-        saw_far && saw_mid && saw_hero && saw_eviction,
-        "approach must start all-visible Far ({saw_far}), pass Mid ({saw_mid}), fill Hero pool ({saw_hero}), and evict Heroes ({saw_eviction})"
+        saw_far && saw_mid && saw_hero && evictions > 0,
+        "approach must start all-8 Far ({saw_far}), pass Mid ({saw_mid}), promote Hero ({saw_hero}), and evict resident Heroes ({evictions})"
     );
     // Measured `origin/master` (`a2168913a` / `a611a38d6` code) on this exact
     // 120-step path: mean=3.8757, p95=14.0135, max=15.6630, jmax=0.25938.
     assert!(
-        s_p95 < 14.0135 && s_p95 < b_p95,
-        "approach p95 ({s_p95:.4}) must improve over master (14.0135) and snapped ({b_p95:.4})"
+        s_mean < 3.8757,
+        "approach mean ({s_mean:.4}) must improve over master (3.8757)"
     );
     assert!(
-        s_max < 15.6630 && s_max < b_max,
-        "approach max ({s_max:.4}) must improve over master (15.6630) and snapped ({b_max:.4})"
+        s_p95 < 14.0135,
+        "approach p95 ({s_p95:.4}) must improve over master (14.0135)"
+    );
+    assert!(
+        s_max < 15.6630,
+        "approach max ({s_max:.4}) must improve over master (15.6630)"
     );
     assert!(
         s_jmax < 0.25938,

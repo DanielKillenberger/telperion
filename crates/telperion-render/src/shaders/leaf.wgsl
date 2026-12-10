@@ -144,11 +144,12 @@ fn leaf_emerge_ratio_scale(
     band_coeff: f32,
 ) -> f32 {
     let pk = clamp(prefix_keep, 1e-4, 1.0);
-    let k = clamp(min(pk, raw_kept), 1e-4, 1.0);
-    let ratio = clamp(k / pk, 1e-4, 1.0);
-    if (ratio < 1.0 && rank >= ratio) {
+    let raw_ratio = clamp(raw_kept / pk, 0.0, 1.0);
+    if (raw_kept < pk && rank >= raw_ratio) {
         return 0.0;
     }
+    let k = clamp(min(pk, raw_kept), 1e-4, 1.0);
+    let ratio = clamp(k / pk, 1e-4, 1.0);
     let band = leaf_emerge_band(ratio, band_coeff);
     var w = 1.0;
     if (band > 1e-6) {

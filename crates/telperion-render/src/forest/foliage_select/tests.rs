@@ -50,11 +50,12 @@ fn cpu_leaf_emerge_scale_n(kept: f32, rank: f32, total_count: f32) -> f32 {
 /// Exact CPU mirror of WGSL `leaf_emerge_ratio_scale` in `shaders/leaf.wgsl`.
 fn cpu_leaf_emerge_ratio_scale(prefix_keep: f32, raw_kept: f32, rank: f32, coeff: f32) -> f32 {
     let pk = prefix_keep.clamp(1e-4, 1.0);
-    let k = pk.min(raw_kept).clamp(1e-4, 1.0);
-    let ratio = (k / pk).clamp(1e-4, 1.0);
-    if ratio < 1.0 && rank >= ratio {
+    let raw_ratio = (raw_kept / pk).clamp(0.0, 1.0);
+    if raw_kept < pk && rank >= raw_ratio {
         return 0.0;
     }
+    let k = pk.min(raw_kept).clamp(1e-4, 1.0);
+    let ratio = (k / pk).clamp(1e-4, 1.0);
     let band = coeff.max(0.0) * ratio * (1.0 - ratio);
     let w = if band > 1e-6 {
         ((ratio - rank) / band).clamp(0.0, 1.0)
@@ -163,6 +164,14 @@ fn smooth_leaf_emergence_preserves_area_is_continuous_and_finite() {
             );
         }
     }
+
+    // Extreme thinning below the `1e-4` scale floor still discards ranks above
+    // the unclamped `raw_kept / prefix_keep` cutoff (preserving standalone Renderer).
+    assert_eq!(
+        cpu_leaf_emerge_ratio_scale(1.0, 0.000025, 0.00007695, 0.0),
+        0.0
+    );
+    assert!(cpu_leaf_emerge_ratio_scale(1.0, 0.000025, 0.00001, 0.0) > 0.0);
 
     // Extreme clamping inputs must stay finite.
     for &bad in &[0.0_f32, -1.0, 1e-9, 2.0] {

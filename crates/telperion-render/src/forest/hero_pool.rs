@@ -220,6 +220,7 @@ pub(crate) struct HeroPool {
     capacity: usize,
     frame: u64,
     slots: Vec<HeroSlot>,
+    evictions: u64,
 }
 
 impl Default for HeroPool {
@@ -234,6 +235,7 @@ impl HeroPool {
             capacity,
             frame: 0,
             slots: Vec::with_capacity(capacity),
+            evictions: 0,
         }
     }
 
@@ -260,6 +262,11 @@ impl HeroPool {
 
     pub(crate) fn clear(&mut self) {
         self.slots.clear();
+        self.evictions = 0;
+    }
+
+    pub(crate) fn evictions(&self) -> u64 {
+        self.evictions
     }
 
     pub(crate) fn get(&self, tree_id: usize) -> Option<&HeroSlot> {
@@ -326,6 +333,7 @@ impl HeroPool {
                     break;
                 };
                 self.slots.swap_remove(victim);
+                self.evictions = self.evictions.saturating_add(1);
             }
             let resolved = source.resolve()?;
             let slot = HeroSlot::build(
