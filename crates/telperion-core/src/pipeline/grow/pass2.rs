@@ -1,7 +1,7 @@
 //! Pass 1 light deposit collection and Pass 2a/2b summer assimilation, turnover,
 //! bud decay, apex retirement, cohort aging, and bare-limb shedding.
 
-use super::arena::{mark_main_stem, Arena, Cohort, FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
+use super::arena::{mark_main_stem, Arena, Cohort, FlatCohorts, FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
 use super::light::LightField;
 use super::mechanics::AnnualSnapshot;
 use super::rng::V3;
@@ -174,7 +174,8 @@ pub fn run_pass2a_summer(
 pub struct Pass2bState {
     pub snapshot: AnnualSnapshot,
     pub n_cap_by_seg: Vec<u32>,
-    pub per_seg_cohorts: Vec<Vec<Cohort>>,
+    pub cohorts: FlatCohorts,
+    pub surv_shoots: Vec<u32>,
     pub surv_leaf: Vec<f64>,
     pub surv_fvol: Vec<f64>,
     pub n_rep: Vec<u32>,
@@ -207,7 +208,10 @@ pub fn run_pass2b_turnover(
 
     let snapshot = AnnualSnapshot::from_segments(&arena.segs, n_sap);
     let mut n_cap_by_seg = vec![0u32; n];
-    let mut per_seg_cohorts: Vec<Vec<Cohort>> = vec![Vec::new(); n];
+    let mut cohorts = FlatCohorts {
+        items: Vec::with_capacity(arena.cohorts.len()),
+        ranges: vec![(0u32, 0u16); n],
+    };
     let mut shed_area_by_seg = vec![0.0f64; n];
     let mut l_litter = 0.0f64;
 
@@ -239,7 +243,7 @@ pub fn run_pass2b_turnover(
             }
         }
 
-        let mut kept = Vec::new();
+        let start = cohorts.items.len() as u32;
         let mut shed_a = 0.0f64;
         for &c in arena.seg_cohorts(i) {
             let age_c = f64::from(year.saturating_sub(u32::from(c.birth_year)));
@@ -264,7 +268,7 @@ pub fn run_pass2b_turnover(
                 } else {
                     round_half_up_u32(new_a / a_f)
                 };
-                kept.push(Cohort {
+                cohorts.items.push(Cohort {
                     shoot_count: eff_shoots,
                     leaf_area: new_a,
                     wood_vol: new_wv,
@@ -272,11 +276,11 @@ pub fn run_pass2b_turnover(
                 });
             }
         }
-        per_seg_cohorts[i] = kept;
+        cohorts.ranges[i] = (start, (cohorts.items.len() as u32 - start) as u16);
         shed_area_by_seg[i] = shed_a;
     }
 
-    let is_main = mark_main_stem(&arena.segs);
+    let is_main = &summer.is_main;
     let mut has_live_apex = vec![false; n];
     for i in (0..n).rev() {
         if !arena.segs[i].alive() {
@@ -312,14 +316,16 @@ pub fn run_pass2b_turnover(
         if !arena.segs[i].alive() {
             detached_count += 1;
             let s = &arena.segs[i];
-            let fv: f64 = per_seg_cohorts[i].iter().map(|c| c.wood_vol).sum();
-            let la: f64 = per_seg_cohorts[i].iter().map(|c| c.leaf_area).sum();
+            let slice = cohorts.slice(i);
+            let fv: f64 = slice.iter().map(|c| c.wood_vol).sum();
+            let la: f64 = slice.iter().map(|c| c.leaf_area).sum();
             l_litter += (s.section * s.length + fv) * rho_c * (1.0 + traits.coarse_root_ratio);
             l_litter += la * traits.lma_c * (1.0 + traits.fine_root_ratio);
-            per_seg_cohorts[i].clear();
+            cohorts.clear_seg(i);
         }
     }
 
+    let mut surv_shoots = vec![0u32; n];
     let mut surv_leaf = vec![0.0f64; n];
     let mut surv_fvol = vec![0.0f64; n];
     let mut n_rep = vec![0u32; n];
@@ -331,9 +337,11 @@ pub fn run_pass2b_turnover(
         if !arena.segs[i].alive() {
             continue;
         }
-        let sl: f64 = per_seg_cohorts[i].iter().map(|c| c.leaf_area).sum();
-        let sfv: f64 = per_seg_cohorts[i].iter().map(|c| c.wood_vol).sum();
-        let n_surv: u32 = per_seg_cohorts[i].iter().map(|c| c.shoot_count).sum();
+        let slice = cohorts.slice(i);
+        let sl: f64 = slice.iter().map(|c| c.leaf_area).sum();
+        let sfv: f64 = slice.iter().map(|c| c.wood_vol).sum();
+        let n_surv: u32 = slice.iter().map(|c| c.shoot_count).sum();
+        surv_shoots[i] = n_surv;
         surv_leaf[i] = sl;
         surv_fvol[i] = sfv;
         let room_p2 = n_cap_by_seg[i].saturating_sub(n_surv);
@@ -351,7 +359,8 @@ pub fn run_pass2b_turnover(
     Pass2bState {
         snapshot,
         n_cap_by_seg,
-        per_seg_cohorts,
+        cohorts,
+        surv_shoots,
         surv_leaf,
         surv_fvol,
         n_rep,

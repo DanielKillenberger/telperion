@@ -10,6 +10,80 @@ use super::rng::{
 use super::traits::{Traits, GRAVITY};
 use crate::math::Transcendental;
 
+/// Hardware-sqrt `hypot` for normal finite magnitudes, falling back to `hypot_fixed`
+/// near overflow/underflow limits (`<= 1 ULP`, deterministic IEEE `f64`).
+#[inline]
+fn fast_hypot(x: f64, y: f64) -> f64 {
+    let ax = x.abs();
+    let ay = y.abs();
+    if ax < 1e140 && ay < 1e140 && (ax > 1e-140 || ay > 1e-140 || (ax == 0.0 && ay == 0.0)) {
+        (x * x + y * y).sqrt()
+    } else {
+        x.hypot_fixed(y)
+    }
+}
+
+/// Deterministic small-angle `sin`/`cos` accurate to `< 1e-16` for `|a| <= 0.12`
+/// (covers all annual creep, torsion, and shade-opening rotations with zero `libm` calls).
+#[inline]
+fn fast_sin_cos(a: f64) -> (f64, f64) {
+    if a.abs() <= 0.12 {
+        let a2 = a * a;
+        let s = a
+            * (1.0
+                + a2 * (-1.0 / 6.0
+                    + a2 * (1.0 / 120.0 + a2 * (-1.0 / 5040.0 + a2 * (1.0 / 362_880.0)))));
+        let c = 1.0 + a2 * (-0.5 + a2 * (1.0 / 24.0 + a2 * (-1.0 / 720.0 + a2 * (1.0 / 40_320.0))));
+        (s, c)
+    } else {
+        a.sin_cos_fixed()
+    }
+}
+
+/// Deterministic `exp(-k)` accurate to `< 2e-15` for `0 <= k <= 0.15`, else `(-k).exp_fixed()`.
+#[inline]
+fn fast_exp_neg(k: f64) -> f64 {
+    if (0.0..=0.15).contains(&k) {
+        1.0 - k
+            * (1.0
+                - k * (0.5
+                    - k * (1.0 / 6.0
+                        - k * (1.0 / 24.0
+                            - k * (1.0 / 120.0
+                                - k * (1.0 / 720.0
+                                    - k * (1.0 / 5040.0
+                                        - k * (1.0 / 40_320.0 - k * (1.0 / 362_880.0)))))))))
+    } else {
+        (-k).exp_fixed()
+    }
+}
+
+/// Deterministic `atan(t)` accurate to `< 1e-14` for `0 <= t <= 0.10`, else `t.atan2_fixed(1.0)`.
+#[inline]
+fn fast_atan_pos(t: f64) -> f64 {
+    if (0.0..=0.10).contains(&t) {
+        let t2 = t * t;
+        t * (1.0
+            + t2 * (-1.0 / 3.0
+                + t2 * (0.2 + t2 * (-1.0 / 7.0 + t2 * (1.0 / 9.0 - t2 * (1.0 / 11.0))))))
+    } else {
+        t.atan2_fixed(1.0)
+    }
+}
+
+/// Rodrigues 3x3 rotation matrix using `fast_sin_cos` for small creep angles.
+#[inline]
+fn rot_axis_angle_fast(axis: V3, angle: f64) -> Mat3 {
+    let (s, c) = fast_sin_cos(angle);
+    let t = 1.0 - c;
+    let [x, y, z] = axis;
+    [
+        [t * x * x + c, t * x * y - z * s, t * x * z + y * s],
+        [t * x * y + z * s, t * y * y + c, t * y * z - x * s],
+        [t * x * z - y * s, t * y * z + x * s, t * z * z + c],
+    ]
+}
+
 /// Analytic hanging-settle map matching `crates/telperion-space/src/sag/turn.rs`.
 /// `fall0` is angle in [0, pi] from straight down (-Z); returns settled `fall` in [0, fall0].
 #[inline]
@@ -241,7 +315,7 @@ fn sag_into(
         );
 
         let r_eff = norm(q_eff);
-        let cap_horiz = q_unbent_eff[0].hypot_fixed(q_unbent_eff[1]);
+        let cap_horiz = fast_hypot(q_unbent_eff[0], q_unbent_eff[1]);
         let min_sec = std::f64::consts::PI * traits.primary_radius_m * traits.primary_radius_m;
         let sec_stiff = s.section.max(min_sec);
         let inertia = (sec_stiff * sec_stiff) / (4.0 * std::f64::consts::PI);
@@ -252,9 +326,9 @@ fn sag_into(
         let greenness = 1.0 / (1.0 + r_norm * r_norm);
 
         let mut d_rot = MAT3_ID;
+        let mut has_rot = false;
         if r_eff > 1e-12 && inertia > 1e-18 && s.length > 0.0 {
-            let horiz = q_eff[0].hypot_fixed(q_eff[1]);
-            let fall0 = horiz.atan2_fixed(-q_eff[2]);
+            let horiz = fast_hypot(q_eff[0], q_eff[1]);
             let eff_reach = if horiz > 1e-12 {
                 r_eff * (cap_horiz / horiz).min(1.0)
             } else {
@@ -262,8 +336,20 @@ fn sag_into(
             };
             let k = (GRAVITY * eff_reach * s.length) / (e_pa * inertia);
             let k_bend = (GRAVITY * horiz.min(cap_horiz) * s.length) / (e_pa * inertia);
-            let fall1 = settle_fall(fall0, k);
-            let delta_el = (fall0 - fall1).min(k_bend).max(0.0);
+            // Exact half-angle identity for `fall0 - settle_fall(fall0, k)`:
+            // tan((fall0 - fall1)/2) = (1 - e^{-k}) * horiz / ((r_eff - q_z) + e^{-k} * (r_eff + q_z)).
+            let delta_el = if k > 1e-12 && k_bend > 1e-12 && horiz > 1e-12 {
+                let ek = fast_exp_neg(k);
+                let num = (1.0 - ek) * horiz;
+                let den = (r_eff - q_eff[2]) + ek * (r_eff + q_eff[2]);
+                if den > 1e-30 {
+                    (2.0 * fast_atan_pos(num / den)).min(k_bend).max(0.0)
+                } else {
+                    0.0
+                }
+            } else {
+                0.0
+            };
             let delta = if is_creep {
                 // Viscoelastic green-wood creep: lateral limbs (`order > 0`) creep
                 // strongly while juvenile and stiffen as heartwood thickens; main
@@ -280,7 +366,8 @@ fn sag_into(
             };
             if delta > 1e-12 && horiz > 1e-12 {
                 let axis = unit_or(cross(q_eff, [0.0, 0.0, -1.0]), [1.0, 0.0, 0.0]);
-                d_rot = rot_axis_angle(axis, delta);
+                d_rot = rot_axis_angle_fast(axis, delta);
+                has_rot = true;
             }
 
             // 3D asymmetric torsional roll around the branch axis under off-axis
@@ -293,7 +380,13 @@ fn sag_into(
                     * (1.0 + 6.0 * greenness);
                 let delta_tw = raw_tw / (1.0 + raw_tw.abs() / 0.07);
                 if delta_tw.abs() > 1e-12 {
-                    d_rot = mat_mul(&rot_axis_angle(h_turned, delta_tw), &d_rot);
+                    let tw_rot = rot_axis_angle_fast(h_turned, delta_tw);
+                    d_rot = if has_rot {
+                        mat_mul(&tw_rot, &d_rot)
+                    } else {
+                        tw_rot
+                    };
+                    has_rot = true;
                 }
             }
         }
@@ -303,14 +396,20 @@ fn sag_into(
         // - Lateral limbs (`order > 0`): gentle shade-driven epinastic opening.
         if is_creep && s.length > 0.0 {
             if s.order == 0 {
-                let h_xy = h_turned[0].hypot_fixed(h_turned[1]);
+                let h_xy = fast_hypot(h_turned[0], h_turned[1]);
                 if h_xy > 1e-5 {
                     let lean = h_xy.atan2_fixed(h_turned[2]);
                     let raw_up = lean * 0.16 * greenness;
                     let delta_up = raw_up / (1.0 + raw_up / 0.06);
                     if delta_up > 1e-12 {
                         let up_ax = unit_or(cross(h_turned, [0.0, 0.0, 1.0]), [1.0, 0.0, 0.0]);
-                        d_rot = mat_mul(&rot_axis_angle(up_ax, delta_up), &d_rot);
+                        let up_rot = rot_axis_angle_fast(up_ax, delta_up);
+                        d_rot = if has_rot {
+                            mat_mul(&up_rot, &d_rot)
+                        } else {
+                            up_rot
+                        };
+                        has_rot = true;
                     }
                 }
             } else if let Some(lf) = light {
@@ -329,17 +428,27 @@ fn sag_into(
                 let delta_open = 0.014 * shade * open_env * greenness;
                 if delta_open > 1e-12 {
                     let open_ax = unit_or(cross(h_turned, [0.0, 0.0, -1.0]), [1.0, 0.0, 0.0]);
-                    d_rot = mat_mul(&rot_axis_angle(open_ax, delta_open), &d_rot);
+                    let open_rot = rot_axis_angle_fast(open_ax, delta_open);
+                    d_rot = if has_rot {
+                        mat_mul(&open_rot, &d_rot)
+                    } else {
+                        open_rot
+                    };
+                    has_rot = true;
                 }
             }
         }
 
-        let mut r_here = mat_mul(&d_rot, &r_parent);
-        bases[i] = base_pos;
-        let mut tip_pos = if d_rot == MAT3_ID {
-            add(base_pos, mat_vec(&r_parent, d_unbent))
+        let mut r_here = if has_rot {
+            mat_mul(&d_rot, &r_parent)
         } else {
-            let h_mid = add(mat_vec(&r_parent, d_unbent), mat_vec(&r_here, d_unbent));
+            r_parent
+        };
+        bases[i] = base_pos;
+        let mut tip_pos = if !has_rot {
+            add(base_pos, d_turned)
+        } else {
+            let h_mid = add(d_turned, mat_vec(&r_here, d_unbent));
             let dir = unit_or(h_mid, mat_vec(&r_here, h_v));
             add(base_pos, scale(dir, s.length))
         };
@@ -460,5 +569,41 @@ pub fn measure_sag_delta(arena: &Arena, pose: &SaggedPose, traits: &Traits) -> S
         p50_rel_moment_diff: pct(0.50),
         p90_rel_moment_diff: pct(0.90),
         max_post_sag_stress_mpa: max_stress,
+    }
+}
+
+#[cfg(test)]
+mod fast_trig_tests {
+    use super::*;
+
+    #[test]
+    fn half_angle_delta_el_matches_settle_fall() {
+        for &angle in &[0.001_f64, 0.05, 0.4, 1.2, 1.570_796_3, 2.5, 3.1] {
+            let horiz = angle.sin_fixed();
+            let qz = -angle.cos_fixed();
+            let r_eff = 1.0_f64;
+            for &k in &[1e-6_f64, 1e-3, 0.04, 0.14, 0.5, 2.5] {
+                let want = angle - settle_fall(angle, k);
+                let ek = fast_exp_neg(k);
+                let num = (1.0 - ek) * horiz;
+                let den = (r_eff - qz) + ek * (r_eff + qz);
+                let got = 2.0 * fast_atan_pos(num / den);
+                assert!(
+                    (got - want).abs() < 1e-11,
+                    "angle={angle} k={k}: got={got} want={want}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fast_sin_cos_matches_fixed_within_ulp() {
+        for i in -12..=12 {
+            let a = f64::from(i) * 0.01;
+            let (s, c) = fast_sin_cos(a);
+            let (ws, wc) = a.sin_cos_fixed();
+            assert!((s - ws).abs() < 1e-14, "sin({a}): {s} vs {ws}");
+            assert!((c - wc).abs() < 1e-14, "cos({a}): {c} vs {wc}");
+        }
     }
 }

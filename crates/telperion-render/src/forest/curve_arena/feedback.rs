@@ -112,6 +112,7 @@ impl CurveFeedback {
         std::mem::take(&mut self.pending_growth)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn has_pending_growth(&self) -> bool {
         self.pending_growth
     }
@@ -173,6 +174,7 @@ impl CurveFeedback {
         overflowed
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn read_blocking(&mut self, gpu: &Gpu, draw_args: &wgpu::Buffer) -> u32 {
         if self.copy == CopyState::Queued {
             self.map();

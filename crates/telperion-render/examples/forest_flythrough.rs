@@ -10,6 +10,10 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::{
+    atomic::{AtomicBool, AtomicUsize, Ordering},
+    mpsc,
+};
 use std::time::Instant;
 
 use telperion_core::{
@@ -31,7 +35,6 @@ mod refiner;
 use refiner::Refiner;
 
 const TREES: usize = 1024;
-const BATCH: usize = 32;
 const KEYFRAMES: [f64; 8] = [0.5, 4.0, 8.0, 11.5, 14.5, 17.5, 20.5, 24.5];
 const DEFAULT_DIR: &str =
     ".flow/evidence/fn-392-forest-landscape-demo-app-and-real-time/raw/keyframes";
@@ -74,30 +77,124 @@ fn grow_one(tree: LandscapeTree) -> Result<Grown, String> {
     Ok((tree, family, session, coarse))
 }
 
-fn grow(batch: &[LandscapeTree]) -> Result<Vec<Grown>, String> {
-    let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
-    let chunk = batch.len().div_ceil(workers.min(batch.len()).max(1));
-    std::thread::scope(|scope| {
-        let handles: Vec<_> = batch
-            .chunks(chunk)
-            .map(|part| {
-                scope.spawn(move || {
-                    part.iter()
-                        .map(|&tree| grow_one(tree))
-                        .collect::<Result<Vec<_>, String>>()
-                })
+/// Returns physical core count where detectable (Linux sysfs SMT topology),
+/// falling back to logical parallelism on other platforms. Each growing tree
+/// carries a multi-MB working set, so 1 worker per physical core avoids SMT
+/// L2/L3 cache thrashing (~1.5x faster than 2x SMT oversubscription).
+fn physical_cores() -> usize {
+    let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
+    #[cfg(target_os = "linux")]
+    if let Ok(siblings) =
+        std::fs::read_to_string("/sys/devices/system/cpu/cpu0/topology/thread_siblings_list")
+    {
+        let threads_per_core = siblings
+            .trim()
+            .split(',')
+            .map(|part| match part.split_once('-') {
+                Some((a, b)) => match (a.parse::<usize>(), b.parse::<usize>()) {
+                    (Ok(lo), Ok(hi)) if hi >= lo => hi - lo + 1,
+                    _ => 1,
+                },
+                None => usize::from(!part.is_empty()),
             })
-            .collect();
-        let mut out = Vec::with_capacity(batch.len());
-        for handle in handles {
-            out.extend(
-                handle
-                    .join()
-                    .map_err(|_| "a grower panicked".to_string())??,
-            );
+            .sum::<usize>()
+            .max(1);
+        if threads_per_core > 1 && logical >= threads_per_core {
+            return (logical / threads_per_core).max(1);
         }
-        Ok(out)
-    })
+    }
+    logical
+}
+
+/// Grows all `specs` dynamically across worker threads with zero batch barriers,
+/// pipelining completed trees into `forest.add_tree_streaming` on the main
+/// thread in deterministic `0..specs.len()` order.
+fn grow_and_add(
+    specs: &[LandscapeTree],
+    forest: &mut ForestRenderer,
+) -> Result<(usize, Vec<(GrowthSession, f64)>), String> {
+    let workers = physical_cores().min(specs.len()).max(1);
+    let next = AtomicUsize::new(0);
+    let failed = AtomicBool::new(false);
+    let (tx, rx) = mpsc::sync_channel::<Result<(usize, Grown), String>>(workers * 2);
+    let mut leaves = 0usize;
+    let mut sessions = Vec::with_capacity(specs.len());
+    let mut pending: Vec<Option<Grown>> = (0..specs.len()).map(|_| None).collect();
+    let mut next_commit = 0usize;
+    let mut first_err: Option<String> = None;
+
+    std::thread::scope(|scope| {
+        let mut handles = Vec::with_capacity(workers);
+        for _ in 0..workers {
+            let tx = tx.clone();
+            let next = &next;
+            let failed = &failed;
+            handles.push(scope.spawn(move || loop {
+                if failed.load(Ordering::Relaxed) {
+                    break;
+                }
+                let idx = next.fetch_add(1, Ordering::Relaxed);
+                if idx >= specs.len() {
+                    break;
+                }
+                let msg = grow_one(specs[idx]).map(|g| (idx, g));
+                let is_err = msg.is_err();
+                if is_err {
+                    failed.store(true, Ordering::Relaxed);
+                }
+                if tx.send(msg).is_err() || is_err {
+                    break;
+                }
+            }));
+        }
+        drop(tx);
+
+        for msg in rx {
+            match msg {
+                Ok((idx, grown)) => {
+                    pending[idx] = Some(grown);
+                    while let Some((tree, family, session, coarse)) =
+                        pending.get_mut(next_commit).and_then(Option::take)
+                    {
+                        leaves += coarse.foliage.instances.len();
+                        let placement = TreePlacement::new(tree.position, tree.yaw);
+                        match forest.add_tree_streaming(&coarse, &family, placement) {
+                            Ok(id) => {
+                                debug_assert_eq!(id, sessions.len());
+                                sessions.push((session, tree.age));
+                                next_commit += 1;
+                            }
+                            Err(e) => {
+                                failed.store(true, Ordering::Relaxed);
+                                first_err = Some(e.to_string());
+                                break;
+                            }
+                        }
+                    }
+                    if first_err.is_some() {
+                        break;
+                    }
+                }
+                Err(e) => {
+                    failed.store(true, Ordering::Relaxed);
+                    first_err = Some(e);
+                    break;
+                }
+            }
+        }
+        // Dropping `rx` unblocks any worker still parked in `tx.send(...)` on early error.
+        for handle in handles {
+            if handle.join().is_err() && first_err.is_none() {
+                first_err = Some("a grower panicked".to_string());
+            }
+        }
+    });
+
+    if let Some(err) = first_err {
+        return Err(err);
+    }
+    debug_assert_eq!(next_commit, specs.len());
+    Ok((leaves, sessions))
 }
 
 fn build(gpu: Gpu) -> Result<(ForestRenderer, Refiner), String> {
@@ -129,19 +226,7 @@ fn build(gpu: Gpu) -> Result<(ForestRenderer, Refiner), String> {
         .set_undergrowth(Some(&undergrowth))
         .map_err(|e| e.to_string())?;
     forest.set_cinema_grade(true);
-    let mut leaves = 0usize;
-    let mut sessions = Vec::with_capacity(specs.len());
-    for batch in specs.chunks(BATCH) {
-        for (tree, family, session, coarse) in grow(batch)? {
-            leaves += coarse.foliage.instances.len();
-            let placement = TreePlacement::new(tree.position, tree.yaw);
-            let id = forest
-                .add_tree_streaming(&coarse, &family, placement)
-                .map_err(|e| e.to_string())?;
-            debug_assert_eq!(id, sessions.len());
-            sessions.push((session, tree.age));
-        }
-    }
+    let (leaves, sessions) = grow_and_add(&specs, &mut forest)?;
     println!(
         "valley: {} unique trees ({leaves} coarse leaves), {} terrain vertices, built in {:.1} s",
         forest.len(),

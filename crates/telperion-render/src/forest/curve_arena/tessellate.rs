@@ -154,6 +154,7 @@ impl TessellateSlot {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn read_drawn_triangles_blocking(
         &mut self,
         gpu: &Gpu,
