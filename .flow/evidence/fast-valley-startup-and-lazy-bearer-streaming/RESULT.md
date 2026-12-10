@@ -54,5 +54,5 @@ Accelerated 1,024-unique-tree valley startup from **`28.9 s`** to **`13.6 s`** (
 - `cargo test --profile ci -p telperion-core --lib`: **467 passed, 0 failed, 34 ignored**
 - `cargo test --profile ci -p telperion-render --lib`: **166 passed, 0 failed, 3 ignored**
 - `cargo test --profile ci -p telperion-render --test forest --test conformance --test wind_motion`: **16 passed, 0 failed, 1 ignored**
-- `cargo test --profile ci -p telperion-render --example forest_flythrough`: **2 passed, 0 failed**
+- `cargo test --profile ci -p telperion-render --example forest_flythrough`: **3 passed, 0 failed**
 - `npm run render:build`: passed with **0 warnings**

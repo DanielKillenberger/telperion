@@ -10,10 +10,7 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::{
-    atomic::{AtomicBool, AtomicUsize, Ordering},
-    mpsc,
-};
+use std::sync::{mpsc, Condvar, Mutex};
 use std::time::Instant;
 
 use telperion_core::{
@@ -106,20 +103,43 @@ fn physical_cores() -> usize {
     logical
 }
 
-/// Grows all `specs` dynamically across worker threads with zero batch barriers,
-/// pipelining completed trees into `forest.add_tree_streaming` on the main
-/// thread in deterministic `0..specs.len()` order.
-fn grow_and_add(
-    specs: &[LandscapeTree],
-    forest: &mut ForestRenderer,
-) -> Result<(usize, Vec<(GrowthSession, f64)>), String> {
-    let workers = physical_cores().min(specs.len()).max(1);
-    let next = AtomicUsize::new(0);
-    let failed = AtomicBool::new(false);
-    let (tx, rx) = mpsc::sync_channel::<Result<(usize, Grown), String>>(workers * 2);
-    let mut leaves = 0usize;
-    let mut sessions = Vec::with_capacity(specs.len());
-    let mut pending: Vec<Option<Grown>> = (0..specs.len()).map(|_| None).collect();
+struct DispatchState {
+    next: usize,
+    committed: usize,
+    failed: bool,
+}
+
+/// Runs `produce(idx)` dynamically across `workers` threads while bounding
+/// outstanding work to `window` slots ahead of `committed`, delivering every
+/// result to `commit(idx, item)` on the caller thread in deterministic `0..total`
+/// order so a slow early item cannot cause unbounded in-flight RAM growth.
+fn run_windowed<T, P, C>(
+    total: usize,
+    workers: usize,
+    window: usize,
+    produce: P,
+    mut commit: C,
+) -> Result<(), String>
+where
+    T: Send,
+    P: Fn(usize) -> Result<T, String> + Sync,
+    C: FnMut(usize, T) -> Result<(), String>,
+{
+    if total == 0 {
+        return Ok(());
+    }
+    let workers = workers.min(total).max(1);
+    let window = window.max(workers);
+    let gate = (
+        Mutex::new(DispatchState {
+            next: 0,
+            committed: 0,
+            failed: false,
+        }),
+        Condvar::new(),
+    );
+    let (tx, rx) = mpsc::sync_channel::<Result<(usize, T), String>>(window);
+    let mut pending: Vec<Option<T>> = (0..total).map(|_| None).collect();
     let mut next_commit = 0usize;
     let mut first_err: Option<String> = None;
 
@@ -127,20 +147,30 @@ fn grow_and_add(
         let mut handles = Vec::with_capacity(workers);
         for _ in 0..workers {
             let tx = tx.clone();
-            let next = &next;
-            let failed = &failed;
+            let gate = &gate;
+            let produce = &produce;
             handles.push(scope.spawn(move || loop {
-                if failed.load(Ordering::Relaxed) {
-                    break;
-                }
-                let idx = next.fetch_add(1, Ordering::Relaxed);
-                if idx >= specs.len() {
-                    break;
-                }
-                let msg = grow_one(specs[idx]).map(|g| (idx, g));
+                let idx = {
+                    let (lock, cvar) = gate;
+                    let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
+                    loop {
+                        if st.failed || st.next >= total {
+                            return;
+                        }
+                        if st.next < st.committed.saturating_add(window) {
+                            let i = st.next;
+                            st.next += 1;
+                            break i;
+                        }
+                        st = cvar.wait(st).unwrap_or_else(|e| e.into_inner());
+                    }
+                };
+                let msg = produce(idx).map(|item| (idx, item));
                 let is_err = msg.is_err();
                 if is_err {
-                    failed.store(true, Ordering::Relaxed);
+                    let (lock, cvar) = gate;
+                    lock.lock().unwrap_or_else(|e| e.into_inner()).failed = true;
+                    cvar.notify_all();
                 }
                 if tx.send(msg).is_err() || is_err {
                     break;
@@ -151,38 +181,49 @@ fn grow_and_add(
 
         for msg in rx {
             match msg {
-                Ok((idx, grown)) => {
-                    pending[idx] = Some(grown);
-                    while let Some((tree, family, session, coarse)) =
-                        pending.get_mut(next_commit).and_then(Option::take)
-                    {
-                        leaves += coarse.foliage.instances.len();
-                        let placement = TreePlacement::new(tree.position, tree.yaw);
-                        match forest.add_tree_streaming(&coarse, &family, placement) {
-                            Ok(id) => {
-                                debug_assert_eq!(id, sessions.len());
-                                sessions.push((session, tree.age));
+                Ok((idx, item)) => {
+                    pending[idx] = Some(item);
+                    let mut advanced = false;
+                    while let Some(ready) = pending.get_mut(next_commit).and_then(Option::take) {
+                        match commit(next_commit, ready) {
+                            Ok(()) => {
                                 next_commit += 1;
+                                advanced = true;
                             }
                             Err(e) => {
-                                failed.store(true, Ordering::Relaxed);
-                                first_err = Some(e.to_string());
+                                first_err = Some(e);
                                 break;
                             }
                         }
                     }
                     if first_err.is_some() {
+                        let (lock, cvar) = &gate;
+                        lock.lock().unwrap_or_else(|e| e.into_inner()).failed = true;
+                        cvar.notify_all();
                         break;
+                    }
+                    if advanced {
+                        let (lock, cvar) = &gate;
+                        lock.lock().unwrap_or_else(|e| e.into_inner()).committed = next_commit;
+                        cvar.notify_all();
                     }
                 }
                 Err(e) => {
-                    failed.store(true, Ordering::Relaxed);
+                    let (lock, cvar) = &gate;
+                    lock.lock().unwrap_or_else(|e| e.into_inner()).failed = true;
+                    cvar.notify_all();
                     first_err = Some(e);
                     break;
                 }
             }
         }
-        // Dropping `rx` unblocks any worker still parked in `tx.send(...)` on early error.
+        // Dropping `rx` unblocks any worker still parked in `tx.send(...)` on early error;
+        // also wake any workers waiting on the window condvar before joining.
+        {
+            let (lock, cvar) = &gate;
+            lock.lock().unwrap_or_else(|e| e.into_inner()).failed = true;
+            cvar.notify_all();
+        }
         for handle in handles {
             if handle.join().is_err() && first_err.is_none() {
                 first_err = Some("a grower panicked".to_string());
@@ -193,7 +234,36 @@ fn grow_and_add(
     if let Some(err) = first_err {
         return Err(err);
     }
-    debug_assert_eq!(next_commit, specs.len());
+    debug_assert_eq!(next_commit, total);
+    Ok(())
+}
+
+/// Grows all `specs` dynamically across worker threads with bounded in-flight
+/// windowing, pipelining completed trees into `forest.add_tree_streaming` on
+/// the main thread in deterministic `0..specs.len()` order.
+fn grow_and_add(
+    specs: &[LandscapeTree],
+    forest: &mut ForestRenderer,
+) -> Result<(usize, Vec<(GrowthSession, f64)>), String> {
+    let workers = physical_cores().min(specs.len()).max(1);
+    let mut leaves = 0usize;
+    let mut sessions = Vec::with_capacity(specs.len());
+    run_windowed(
+        specs.len(),
+        workers,
+        workers * 2,
+        |idx| grow_one(specs[idx]),
+        |_idx, (tree, family, session, coarse)| {
+            leaves += coarse.foliage.instances.len();
+            let placement = TreePlacement::new(tree.position, tree.yaw);
+            let id = forest
+                .add_tree_streaming(&coarse, &family, placement)
+                .map_err(|e| e.to_string())?;
+            debug_assert_eq!(id, sessions.len());
+            sessions.push((session, tree.age));
+            Ok(())
+        },
+    )?;
     Ok((leaves, sessions))
 }
 
@@ -669,5 +739,63 @@ mod tests {
         assert!(validate_video_gpu_limits(args.size, &layout, &small_buf)
             .unwrap_err()
             .contains("max_buffer_size"));
+    }
+
+    #[test]
+    fn windowed_dispatch_bounds_in_flight_items_when_first_job_stalls() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::time::Duration;
+
+        let total = 64usize;
+        let workers = 4usize;
+        let window = 8usize;
+        let live = AtomicUsize::new(0);
+        let peak_live = AtomicUsize::new(0);
+        let mut committed = Vec::with_capacity(total);
+
+        run_windowed(
+            total,
+            workers,
+            window,
+            |idx| {
+                let cur = live.fetch_add(1, Ordering::SeqCst) + 1;
+                peak_live.fetch_max(cur, Ordering::SeqCst);
+                if idx == 0 {
+                    std::thread::sleep(Duration::from_millis(60));
+                }
+                Ok(idx * 3)
+            },
+            |idx, val| {
+                assert_eq!(val, idx * 3);
+                committed.push(idx);
+                live.fetch_sub(1, Ordering::SeqCst);
+                Ok(())
+            },
+        )
+        .expect("windowed dispatch succeeds");
+
+        assert_eq!(committed, (0..total).collect::<Vec<_>>());
+        assert_eq!(live.load(Ordering::SeqCst), 0);
+        assert!(
+            peak_live.load(Ordering::SeqCst) <= window,
+            "peak in-flight {} exceeded window {window}",
+            peak_live.load(Ordering::SeqCst)
+        );
+
+        let err = run_windowed(
+            32,
+            4,
+            8,
+            |idx| {
+                if idx == 3 {
+                    Err("boom".to_string())
+                } else {
+                    Ok(idx)
+                }
+            },
+            |_idx, _v| Ok(()),
+        )
+        .unwrap_err();
+        assert_eq!(err, "boom");
     }
 }
