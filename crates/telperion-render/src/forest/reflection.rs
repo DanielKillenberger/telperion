@@ -71,6 +71,7 @@ pub(crate) struct PlanarReflection {
     /// Every visible tree's view-evaluated foliage (`FoliagePassState`) and packed coarse wood.
     pub(super) foliage: FoliagePassState,
     pub(super) wood_packs: Vec<WoodPackBuffer>,
+    pub(super) wood_key: Option<(u64, Vec<usize>)>,
     pub(super) wood_dirty: bool,
     active: bool,
 }
@@ -158,6 +159,7 @@ impl PlanarReflection {
             scene_group,
             foliage: FoliagePassState::new(gpu),
             wood_packs: Vec::new(),
+            wood_key: None,
             wood_dirty: false,
             active: false,
         }
@@ -232,6 +234,7 @@ impl PlanarReflection {
     pub(crate) fn clear_packs(&mut self) {
         self.foliage.clear();
         self.wood_packs.clear();
+        self.wood_key = None;
         self.wood_dirty = false;
     }
 

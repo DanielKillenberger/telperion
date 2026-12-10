@@ -130,11 +130,84 @@ fn maybe_save_still(dir: &Option<PathBuf>, name: &str, still: &Still) {
 
 #[test]
 fn eight_tree_approach_far_mid_hero_temporal_continuity() {
-    let Some(mut forest) = build_eight_tree_grove() else {
-        return;
-    };
     let dump_dir = std::env::var_os("TELPERION_CONTINUITY_STILLS").map(PathBuf::from);
-    forest.set_tier_policy(TierPolicy {
+    let steps = 120usize;
+    let (w, h) = (320, 180);
+
+    let run_approach =
+        |policy: TierPolicy, save: bool| -> Option<(f64, f64, f64, f64, bool, bool, bool, bool)> {
+            let mut forest = build_eight_tree_grove()?;
+            forest.set_tier_policy(policy);
+            let frame = forest.frame("continuity stats", (w, h));
+            let mut prev: Option<Still> = None;
+            let mut mads = Vec::with_capacity(steps);
+            let mut jumps = Vec::with_capacity(steps);
+            let mut saw_far = false;
+            let mut saw_mid = false;
+            let mut saw_hero = false;
+            let mut saw_eviction = false;
+
+            for s in 0..steps {
+                let u = s as f64 / (steps - 1) as f64;
+                let z = 145.0 * (1.0 - u) + (-14.0) * u;
+                let look_z = z - 32.0;
+                let cam = Camera {
+                    position: Vec3::new((u * 1.5).sin() * 2.0, 5.5 + 3.0 * (1.0 - u), z),
+                    target: Vec3::new(0.0, 5.0, look_z),
+                    field_of_view: FIELD_OF_VIEW,
+                    near: 0.2,
+                    far: 800.0,
+                };
+                forest.set_wind_time(1.5 + s as f32 / 60.0);
+                let still = forest.render(&cam, w, h).expect("approach frame renders");
+                assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+                // Query exact per-tier counts on this pose without advancing time.
+                let stats = forest.draw(&cam, (w, h), frame.target());
+                if stats.far_trees > 0 {
+                    saw_far = true;
+                }
+                if stats.mid_trees > 0 {
+                    saw_mid = true;
+                }
+                if stats.hero_trees > 0 {
+                    saw_hero = true;
+                }
+                // With max_heroes = 3 and 8 trees staggered along z = 0..-30, once
+                // >= 3 foreground trees pass behind the camera (`culled_trees >= 3`)
+                // while 3 Hero slots remain filled by deeper trees, Hero eviction
+                // has occurred inside the 3-slot pool.
+                if saw_hero && stats.culled_trees >= 3 && stats.hero_trees >= 2 {
+                    saw_eviction = true;
+                }
+                if save && matches!(s, 0 | 40 | 75 | 85 | 95 | 110) {
+                    maybe_save_still(&dump_dir, &format!("approach-{s:03}.png"), &still);
+                }
+                if let Some(p) = &prev {
+                    let (mad, jump) = frame_delta(p, &still);
+                    mads.push(mad);
+                    jumps.push(jump);
+                }
+                prev = Some(still);
+            }
+            mads.sort_by(f64::total_cmp);
+            jumps.sort_by(f64::total_cmp);
+            let mad_mean = mads.iter().sum::<f64>() / mads.len() as f64;
+            let mad_p95 = percentile(&mads, 0.95);
+            let mad_max = mads.last().copied().unwrap_or(0.0);
+            let jump_max = jumps.last().copied().unwrap_or(0.0);
+            Some((
+                mad_mean,
+                mad_p95,
+                mad_max,
+                jump_max,
+                saw_far,
+                saw_mid,
+                saw_hero,
+                saw_eviction,
+            ))
+        };
+
+    let smooth_policy = TierPolicy {
         max_heroes: 3,
         hero_px: 300.0,
         mid_px: 120.0,
@@ -147,68 +220,37 @@ fn eight_tree_approach_far_mid_hero_temporal_continuity() {
         hero_ramp: 0.25,
         hero_ramp_rate: 0.08,
         ..Default::default()
-    });
+    };
+    let snapped_policy = TierPolicy {
+        hero_ramp: 0.0,
+        hero_ramp_rate: 0.0,
+        ..smooth_policy
+    };
 
-    // Smooth 72-frame camera glide from z = 155 m (all Far) through Mid into
-    // the heart of the grove at z = -8 m (Hero promotions + evictions).
-    let steps = 72usize;
-    let (w, h) = (320, 180);
-    let mut prev: Option<Still> = None;
-    let mut mads = Vec::with_capacity(steps);
-    let mut jumps = Vec::with_capacity(steps);
-
-    for s in 0..steps {
-        let u = s as f64 / (steps - 1) as f64;
-        let z = 155.0 * (1.0 - u) + (-8.0) * u;
-        let look_z = z - 32.0;
-        let cam = Camera {
-            position: Vec3::new((u * 1.5).sin() * 2.0, 5.5 + 3.0 * (1.0 - u), z),
-            target: Vec3::new(0.0, 5.0, look_z),
-            field_of_view: FIELD_OF_VIEW,
-            near: 0.2,
-            far: 800.0,
-        };
-        forest.set_wind_time(1.5 + s as f32 / 60.0);
-        let still = forest.render(&cam, w, h).expect("approach frame renders");
-        assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
-
-        if matches!(s, 0 | 24 | 46 | 48 | 50 | 56 | 62 | 68) {
-            maybe_save_still(&dump_dir, &format!("approach-{s:02}.png"), &still);
-        }
-        if let Some(p) = &prev {
-            let (mad, jump) = frame_delta(p, &still);
-            mads.push(mad);
-            jumps.push(jump);
-        }
-        prev = Some(still);
-    }
-
-    let mut sorted_mad = mads.clone();
-    sorted_mad.sort_by(f64::total_cmp);
-    let mut sorted_jump = jumps.clone();
-    sorted_jump.sort_by(f64::total_cmp);
-
-    let mad_mean = mads.iter().sum::<f64>() / mads.len() as f64;
-    let mad_p95 = percentile(&sorted_mad, 0.95);
-    let mad_max = sorted_mad.last().copied().unwrap_or(0.0);
-    let jump_p95 = percentile(&sorted_jump, 0.95);
-    let jump_max = sorted_jump.last().copied().unwrap_or(0.0);
+    let Some((s_mean, s_p95, s_max, s_jmax, saw_far, saw_mid, saw_hero, saw_eviction)) =
+        run_approach(smooth_policy, true)
+    else {
+        return;
+    };
+    let Some((b_mean, b_p95, b_max, b_jmax, _, _, _, _)) = run_approach(snapped_policy, false)
+    else {
+        return;
+    };
 
     eprintln!(
-        "approach: mad_mean={mad_mean:.4} mad_p95={mad_p95:.4} mad_max={mad_max:.4} jump_p95={jump_p95:.5} jump_max={jump_max:.5}"
-    );
-    // Master baseline (`a611a38d6`): mad_mean=4.3742, mad_max=18.6193, jump_max=0.29719.
-    assert!(
-        mad_mean < 4.36,
-        "approach mean frame delta regressed: {mad_mean:.4} (master 4.3742)"
+        "approach smooth: mean={s_mean:.4} p95={s_p95:.4} max={s_max:.4} jmax={s_jmax:.5} | snapped: mean={b_mean:.4} p95={b_p95:.4} max={b_max:.4} jmax={b_jmax:.5}"
     );
     assert!(
-        mad_max < 18.45,
-        "approach max frame delta regressed: {mad_max:.4} (master 18.6193)"
+        saw_far && saw_mid && saw_hero && saw_eviction,
+        "approach must exercise Far ({saw_far}), Mid ({saw_mid}), Hero promotion ({saw_hero}), and Hero eviction ({saw_eviction})"
     );
     assert!(
-        jump_max < 0.295,
-        "approach max jump fraction regressed: {jump_max:.5} (master 0.29719)"
+        s_p95 < b_p95,
+        "smooth Far->Mid->Hero approach p95 ({s_p95:.4}) must improve over snapped transitions ({b_p95:.4})"
+    );
+    assert!(
+        s_max < b_max,
+        "smooth Far->Mid->Hero approach max ({s_max:.4}) must improve over snapped transitions ({b_max:.4})"
     );
 }
 

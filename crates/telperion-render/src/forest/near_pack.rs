@@ -329,10 +329,12 @@ fn near_caster_hash(
         mix(i as u64);
         if let Some(slot) = hero_pool.get(i) {
             let (shadow_active, shadow_prefix) = slot.foliage.shadow_prefix();
+            let (_, wind_blend, _) = trees[i].hero_transition_weights();
             mix(u64::from(slot.wood_mid_shadow.is_some()));
             mix(u64::from(shadow_active));
             mix(u64::from(shadow_prefix.to_bits()));
             mix(u64::from(slot.foliage.effective_caster_stride(1)));
+            mix(u64::from((wind_blend * 255.0).round() as u32));
         }
     }
     mix(near_batched.len() as u64);

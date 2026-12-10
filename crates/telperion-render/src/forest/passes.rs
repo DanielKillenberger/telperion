@@ -69,7 +69,7 @@ impl ForestRenderer {
         self.check_draw_errors()?;
         let (curve_tris, curve_redraw) =
             self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
-        let (_, foliage_redraw) = self.foliage_selector.read_drawn_blocking(&self.gpu)?;
+        let (_, _, foliage_redraw) = self.foliage_selector.read_drawn_blocking(&self.gpu)?;
         self.check_draw_errors()?;
         if !curve_redraw && !foliage_redraw {
             return Ok((stats, curve_tris));
@@ -172,7 +172,7 @@ impl ForestRenderer {
         self.gpu.watch(scopes, self.frame_failed.clone());
         let (curve_tris, curve_still) =
             self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
-        let (_, fol_still) = self.foliage_selector.read_drawn_blocking(&self.gpu)?;
+        let (_, _, fol_still) = self.foliage_selector.read_drawn_blocking(&self.gpu)?;
         self.check_draw_errors()?;
         if curve_still || fol_still {
             return Err(RenderError::DeviceRefused {
@@ -694,7 +694,7 @@ impl ForestRenderer {
         }
         let windy = world_row.wind_strength > 0.0;
         for &id in heroes.iter() {
-            let prefix = self.glide_hero(id);
+            let prefix = self.glide_hero(id, windy);
             if let Some(slot) = self.hero_pool.get_mut(id) {
                 slot.foliage.set_prefix(prefix);
                 slot.requested_prefix = prefix;

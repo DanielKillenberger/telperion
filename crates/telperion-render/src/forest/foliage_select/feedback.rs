@@ -15,14 +15,16 @@ enum CopyState {
     Mapping,
 }
 
-/// Async staging readback of `global_cursor` (`[total_demand_instances, _pad]`).
+/// Async staging readback of `global_cursor` (`[total_demand_instances, drawn_triangles]`).
 pub(super) struct FoliageFeedback {
     staging: Owned,
     copy: CopyState,
     needs_copy: bool,
     pending_growth: bool,
     mapped: Arc<Mutex<Option<bool>>>,
+    has_readback: bool,
     last_drawn_instances: u32,
+    last_drawn_tris: u32,
     demand_instances: u64,
     cap_instances: u64,
     last_max_output: u64,
@@ -44,7 +46,9 @@ impl FoliageFeedback {
             needs_copy: false,
             pending_growth: false,
             mapped: Arc::default(),
+            has_readback: false,
             last_drawn_instances: 0,
+            last_drawn_tris: 0,
             demand_instances: 0,
             cap_instances: 0,
             last_max_output: 0,
@@ -64,10 +68,21 @@ impl FoliageFeedback {
     }
 
     pub(super) fn set_idle(&mut self) {
+        self.has_readback = false;
         self.last_drawn_instances = 0;
+        self.last_drawn_tris = 0;
         self.demand_instances = 0;
         self.needs_copy = false;
         self.pending_growth = false;
+    }
+
+    pub(super) fn invalidate_counts(&mut self) {
+        self.has_readback = false;
+    }
+
+    pub(super) fn last_drawn_counts(&self) -> Option<(u32, u32)> {
+        self.has_readback
+            .then_some((self.last_drawn_instances, self.last_drawn_tris))
     }
 
     pub(super) fn record_limit(&mut self, max_output: u32) {
@@ -133,6 +148,8 @@ impl FoliageFeedback {
         let demand = u64::from(words[0]);
         self.demand_instances = demand;
         self.last_drawn_instances = demand.min(self.last_max_output) as u32;
+        self.last_drawn_tris = words[1];
+        self.has_readback = true;
         let overflowed = demand > self.last_max_output;
         let grown = (demand as f64 * FEEDBACK_HEADROOM).ceil() as u64;
         self.cap_instances = self.cap_instances.max(grown);
@@ -141,7 +158,7 @@ impl FoliageFeedback {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub(super) fn read_blocking(&mut self, gpu: &Gpu, cursor: &wgpu::Buffer) -> u32 {
+    pub(super) fn read_blocking(&mut self, gpu: &Gpu, cursor: &wgpu::Buffer) -> (u32, u32) {
         if self.copy == CopyState::Queued {
             self.map();
         }
@@ -159,6 +176,6 @@ impl FoliageFeedback {
             let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
             let _ = self.read(gpu);
         }
-        self.last_drawn_instances
+        (self.last_drawn_instances, self.last_drawn_tris)
     }
 }

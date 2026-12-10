@@ -143,17 +143,20 @@ fn classify(
         let prefix_keep = clamp(tree.box_ext_prefix.w, 1e-4, 1.0);
         let dist_keep = leaf_kept(2.0 * reach * cfg.forward.w / max(depth, 1e-4));
         let kept = clamp(min(prefix_keep, dist_keep), 1e-4, 1.0);
-        let rank = f32(local_idx) / f32(max(job.total_count, 1u));
-        drawn_scale = leaf_emerge_scale(kept, rank);
+        let total_f = f32(max(job.total_count, 1u));
+        let rank = (f32(local_idx) + 0.5) / total_f;
+        drawn_scale = leaf_emerge_scale_n(kept, rank, total_f);
 
         if (drawn_scale > 1e-4) {
             let eff_scale = scale * drawn_scale;
             var visible = true;
             if ((cfg.counts_b.w & FLAG_CULLING) != 0u) {
                 // Bound the leaf's rotated bounding sphere conservatively around
-                // `world_seat_rest` (avoiding per-leaf rotation matrix builds)
-                // plus conservative trunk wind sway.
-                let sway_pad = 2.5 * clamp(local_seat.y * tree.wind_sway.w, 0.0, 1.0) + 0.15;
+                // `world_seat_rest` plus the maximum cantilever wind displacement
+                // (`<= 0.25 * y + 0.45 * r_xz` at peak bend) so wind gusts never
+                // clip leaves swaying into the frustum even on tall 30+ m trees.
+                let s_height = clamp(local_seat.y * tree.wind_sway.w, 0.0, 1.0);
+                let sway_pad = (0.30 * abs(local_seat.y) + 0.50 * length(local_seat.xz)) * s_height + 0.25;
                 let cull_radius = (length(cfg.sphere.xyz) + cfg.sphere.w) * eff_scale + sway_pad;
                 for (var pl = 0u; pl < 6u; pl = pl + 1u) {
                     let plane = cfg.planes[pl];
@@ -167,6 +170,9 @@ fn classify(
                 if ((cfg.counts_b.w & FLAG_FORCE_COARSEST) != 0u || n_levels <= 1u) {
                     chosen = 0u;
                 } else {
+                    // Judge geometric mesh detail against true botanical leaf size
+                    // (`scale * pixels`) so prefix density-compensation stretch on
+                    // distant Far crowns does not subdivide them into Hero meshes.
                     let pixels = cfg.forward.w / depth;
                     chosen = n_levels - 1u;
                     for (var l = 0u; l < n_levels; l = l + 1u) {
@@ -250,18 +256,24 @@ fn finalize() {
     let max_out = cfg.counts_b.x;
     let slot_words = cfg.counts_b.z;
     var cursor = base;
+    var slot_tris = 0u;
     for (var l = 0u; l < n_levels; l = l + 1u) {
         let count = level_counts[l];
         let room = select(0u, max_out - cursor, cursor < max_out);
         let drawn = min(count, room);
         starts[l * slot_words] = min(cursor, max_out);
+        let idx_count = level_index_count(l);
         let arg_base = l * 5u;
-        atomicStore(&draw_args[arg_base + 0u], level_index_count(l));
+        atomicStore(&draw_args[arg_base + 0u], idx_count);
         atomicStore(&draw_args[arg_base + 1u], drawn);
         atomicStore(&draw_args[arg_base + 2u], level_first_index(l));
         atomicStore(&draw_args[arg_base + 3u], 0u);
         atomicStore(&draw_args[arg_base + 4u], 0u);
+        slot_tris += drawn * (idx_count / 3u);
         cursor += count;
+    }
+    if (slot_tris > 0u) {
+        atomicAdd(&global_cursor[1], slot_tris);
     }
 }
 

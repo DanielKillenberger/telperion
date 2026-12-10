@@ -238,7 +238,7 @@ impl ForestRenderer {
     /// static stipple. Returns `None` so the Hero draws its full crown while
     /// the complementary Bayer 4x4 screen-door crossfade blends wood, foliage,
     /// shading, and wind seamlessly over `Mid`.
-    pub(super) fn glide_hero(&mut self, id: usize) -> Option<f32> {
+    pub(super) fn glide_hero(&mut self, id: usize, windy: bool) -> Option<f32> {
         let policy = self.policy;
         let first_frame = self.frame_index <= 1;
         let tree = &mut self.trees[id];
@@ -249,17 +249,21 @@ impl ForestRenderer {
         } else {
             let rate = policy.hero_ramp_rate.max(0.0);
             if tree.hero_retiring {
-                if tree.hero_wind_blend > 1e-4 {
+                if windy && tree.hero_wind_blend > 1e-4 {
                     tree.hero_wind_blend =
                         (tree.hero_wind_blend - super::tree::HERO_WIND_RETIRE_RATE).max(0.0);
                 } else {
+                    tree.hero_wind_blend = 0.0;
                     tree.hero_blend = (tree.hero_blend - rate).max(0.0);
                 }
             } else {
                 tree.hero_blend = (tree.hero_blend + rate).min(1.0);
                 if tree.hero_blend >= 0.999 {
-                    tree.hero_wind_blend =
-                        (tree.hero_wind_blend + super::tree::HERO_WIND_BLEND_RATE).min(1.0);
+                    tree.hero_wind_blend = if windy {
+                        (tree.hero_wind_blend + super::tree::HERO_WIND_BLEND_RATE).min(1.0)
+                    } else {
+                        1.0
+                    };
                 } else {
                     tree.hero_wind_blend = 0.0;
                 }

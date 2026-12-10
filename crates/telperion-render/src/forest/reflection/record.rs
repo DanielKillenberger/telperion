@@ -134,7 +134,18 @@ impl ForestRenderer {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
             return;
         }
-        mirror.wood_dirty = mirror.foliage.dirty();
+        let wood_visible: Vec<usize> = self
+            .trees
+            .iter()
+            .zip(&plan.tiers)
+            .enumerate()
+            .filter_map(|(i, (tree, &tier))| {
+                (matches!(tier, ForestTier::Mid | ForestTier::Far) && tree.wood_far.is_some())
+                    .then_some(i)
+            })
+            .collect();
+        let next_wood_key = (self.revision, wood_visible);
+        mirror.wood_dirty = mirror.wood_key.as_ref() != Some(&next_wood_key);
         if mirror.wood_dirty {
             let num_wood_pages = self.wood_arena.pages().len();
             while mirror.wood_packs.len() < num_wood_pages {
@@ -144,11 +155,8 @@ impl ForestRenderer {
             }
             let mut wood_jobs: Vec<(Vec<crate::forest::batch::PackWoodJob>, u32)> =
                 vec![(Vec::new(), 0); num_wood_pages];
-            for (tree, &tier) in self.trees.iter().zip(&plan.tiers) {
-                if !matches!(tier, ForestTier::Mid | ForestTier::Far) {
-                    continue;
-                }
-                if let Some(span) = tree.wood_far {
+            for &i in &next_wood_key.1 {
+                if let Some(span) = self.trees[i].wood_far {
                     if let Some((jobs, out_offset)) = wood_jobs.get_mut(span.page as usize) {
                         jobs.push(crate::forest::batch::PackWoodJob {
                             first_index: span.first_index,
@@ -167,6 +175,7 @@ impl ForestRenderer {
                     return;
                 }
             }
+            mirror.wood_key = Some(next_wood_key);
         }
     }
 

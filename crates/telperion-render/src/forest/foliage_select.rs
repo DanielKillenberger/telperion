@@ -168,14 +168,18 @@ impl ForestFoliageSelector {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn read_drawn_blocking(&mut self, gpu: &Gpu) -> Result<(u32, bool)> {
-        let (s_drawn, s_grow) = self
+    pub(crate) fn read_drawn_blocking(&mut self, gpu: &Gpu) -> Result<(u32, u32, bool)> {
+        let (s_drawn, s_tris, s_grow) = self
             .steady
             .read_drawn_blocking(gpu, self.storage_hard_limit)?;
-        let (f_drawn, f_grow) = self
+        let (f_drawn, f_tris, f_grow) = self
             .fade
             .read_drawn_blocking(gpu, self.storage_hard_limit)?;
-        Ok((s_drawn.saturating_add(f_drawn), s_grow || f_grow))
+        Ok((
+            s_drawn.saturating_add(f_drawn),
+            s_tris.saturating_add(f_tris),
+            s_grow || f_grow,
+        ))
     }
 
     pub(crate) fn invalidate(&mut self) {

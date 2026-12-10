@@ -14,13 +14,16 @@ use crate::{
 const LEAF_EMERGE_BAND_COEFF: f32 = 0.45;
 const LEAF_EMERGE_RAMP_AREA: f32 = 1.0 / 3.0;
 
-/// Exact CPU mirror of WGSL `leaf_emerge_scale` in `shaders/leaf.wgsl`.
-fn cpu_leaf_emerge_scale(kept: f32, rank: f32) -> f32 {
-    let k = kept.clamp(1e-4, 1.0);
+/// Exact CPU mirror of WGSL `leaf_emerge_scale_n` in `shaders/leaf.wgsl`.
+fn cpu_leaf_emerge_scale_n(kept: f32, rank: f32, total_count: f32) -> f32 {
+    let n = total_count.max(1.0);
+    let min_k = (1.0 / n).clamp(1e-4, 1.0);
+    let k = kept.max(min_k).clamp(1e-4, 1.0);
     if rank >= k {
         return 0.0;
     }
-    let band = LEAF_EMERGE_BAND_COEFF * k * (1.0 - k);
+    let sparse_taper = (k * n - 1.0).clamp(0.0, 1.0);
+    let band = LEAF_EMERGE_BAND_COEFF * k * (1.0 - k) * sparse_taper;
     let w = if band > 1e-6 {
         ((k - rank) / band).clamp(0.0, 1.0)
     } else {
@@ -70,17 +73,17 @@ fn single_oak_forest() -> Option<ForestRenderer> {
 fn smooth_leaf_emergence_preserves_area_is_continuous_and_finite() {
     // Full kept share (`1.0`) is exact unattenuated 1.0 across all ranks.
     for i in 0..100 {
-        let r = i as f32 / 100.0;
-        let s = cpu_leaf_emerge_scale(1.0, r);
+        let r = (i as f32 + 0.5) / 100.0;
+        let s = cpu_leaf_emerge_scale_n(1.0, r, 100.0);
         assert!((s - 1.0).abs() < 1e-6, "kept=1 rank={r} gave {s}");
         let hr = cpu_leaf_emerge_ratio_scale(1.0, 1.0, r);
         assert!((hr - 1.0).abs() < 1e-6, "ratio kept=1 rank={r} gave {hr}");
     }
 
-    // For every kept share across Far/Mid/Hero, verify:
+    // For every kept share across Far/Mid/Hero on a dense crown, verify:
     // 1) strictly 0 for rank >= kept,
     // 2) monotonic non-increasing in rank (continuous ramp from 0 up to 1/sqrt(eff_kept)),
-    // 3) total projected area integral `int_0^1 scale(k, r)^2 dr == 1.0`,
+    // 3) total projected area integral `sum scale(k, r)^2 / N == 1.0`,
     // 4) zero NaNs/infs even at extreme boundaries.
     let samples = 4096usize;
     for &kept in &[0.005_f32, 0.02, 0.08, 0.20, 0.35, 0.60, 0.85, 0.99] {
@@ -88,7 +91,7 @@ fn smooth_leaf_emergence_preserves_area_is_continuous_and_finite() {
         let mut prev = f32::INFINITY;
         for i in 0..samples {
             let r = (i as f32 + 0.5) / samples as f32;
-            let s = cpu_leaf_emerge_scale(kept, r);
+            let s = cpu_leaf_emerge_scale_n(kept, r, samples as f32);
             assert!(
                 s.is_finite() && s >= 0.0,
                 "non-finite scale at k={kept} r={r}"
@@ -109,16 +112,34 @@ fn smooth_leaf_emergence_preserves_area_is_continuous_and_finite() {
             "projected area drifted at kept={kept}: {area:.4}"
         );
         // Emergence boundary just below `kept` starts near 0 (not binary 1/sqrt(k)).
-        let edge = cpu_leaf_emerge_scale(kept, kept - 1e-5);
+        let edge = cpu_leaf_emerge_scale_n(kept, kept - 1e-5, samples as f32);
         assert!(
             edge < 0.05 / kept.sqrt(),
             "emergence edge popped at kept={kept}: {edge}"
         );
     }
 
+    // Sparse finite crowns (1-leaf and 24-leaf saplings at tiny `dist_keep = 0.006`)
+    // clamp `kept >= 1 / N` and taper the band so realized discrete leaf area
+    // stays bounded around 1.0x rather than over-enlarging the sole leaf.
+    for &(total, kept) in &[(1usize, 0.08_f32), (24, 0.006), (24, 0.08), (64, 0.02)] {
+        let mut area_sum = 0.0_f64;
+        for i in 0..total {
+            let r = (i as f32 + 0.5) / total as f32;
+            let s = cpu_leaf_emerge_scale_n(kept, r, total as f32);
+            assert!(s.is_finite() && s >= 0.0);
+            area_sum += f64::from(s) * f64::from(s);
+        }
+        let area = area_sum / total as f64;
+        assert!(
+            (area - 1.0).abs() < 0.15,
+            "sparse crown area drifted for N={total} kept={kept}: {area:.4}"
+        );
+    }
+
     // Extreme clamping inputs must stay finite.
     for &bad in &[0.0_f32, -1.0, 1e-9, 2.0] {
-        let s = cpu_leaf_emerge_scale(bad, 0.0);
+        let s = cpu_leaf_emerge_scale_n(bad, 0.0, 100.0);
         assert!(s.is_finite() && s >= 0.0);
         let hr = cpu_leaf_emerge_ratio_scale(bad, bad, 0.0);
         assert!(hr.is_finite() && hr >= 0.0);
@@ -198,6 +219,9 @@ fn foliage_selector_culls_leaves_outside_six_frustum_planes() {
         side_total < front_total,
         "per-leaf frustum culling did not reduce side-clipped crown: {side_total} vs {front_total}"
     );
+    let (reported_inst, reported_tris) = forest.foliage_selector.steady.reported_counts(0);
+    assert_eq!(reported_inst, side_total);
+    assert!(reported_tris > 0);
 }
 
 #[test]

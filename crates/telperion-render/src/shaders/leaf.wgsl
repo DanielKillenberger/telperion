@@ -97,16 +97,20 @@ fn leaf_emerge_band(share: f32) -> f32 {
 }
 
 /// Continuous area-preserving linear scale factor for a leaf with unified
-/// stratified rank `rank in [0, 1)` at kept share `kept in (0, 1]`.
-/// Returns `0.0` when `rank >= kept`, ramps linearly from `0` to
-/// `1 / sqrt(eff_kept)` over `[(kept - band), kept)`, and equals `1.0` when
-/// `kept == 1.0`.
-fn leaf_emerge_scale(kept: f32, rank: f32) -> f32 {
-    let k = clamp(kept, 1e-4, 1.0);
+/// midpoint stratified rank `rank = (idx + 0.5) / total` in `(0, 1)` at kept
+/// share `kept in (0, 1]` over a finite crown of `total_count` leaves.
+/// Clamps `kept >= 1 / total_count` and tapers the emergence band smoothly to
+/// zero as `kept * total_count -> 1`, preserving exact projected crown area
+/// down to sparse 1-leaf and 24-leaf crowns as well as dense canopies.
+fn leaf_emerge_scale_n(kept: f32, rank: f32, total_count: f32) -> f32 {
+    let n = max(total_count, 1.0);
+    let min_k = clamp(1.0 / n, 1e-4, 1.0);
+    let k = clamp(max(kept, min_k), 1e-4, 1.0);
     if (rank >= k) {
         return 0.0;
     }
-    let band = leaf_emerge_band(k);
+    let sparse_taper = clamp(k * n - 1.0, 0.0, 1.0);
+    let band = leaf_emerge_band(k) * sparse_taper;
     var w = 1.0;
     if (band > 1e-6) {
         w = clamp((k - rank) / band, 0.0, 1.0);

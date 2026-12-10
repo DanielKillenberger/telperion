@@ -312,9 +312,9 @@ impl ForestRenderer {
         if let Some(table_group) = self.batch_state.table_group() {
             let scene_group = self.scene.bind_group();
             let shadow_group = self.csm.group();
-            for (fol_slots, crossfade) in [
-                (&self.foliage_selector.steady.slots, false),
-                (&self.foliage_selector.fade.slots, true),
+            for (fol_pass, crossfade) in [
+                (&self.foliage_selector.steady, false),
+                (&self.foliage_selector.fade, true),
             ] {
                 for (verts, indices, indirect_args, tris) in
                     self.curve_arena.draw_targets(crossfade)
@@ -334,7 +334,8 @@ impl ForestRenderer {
                     stats.triangles = stats.triangles.saturating_add(drawn.triangles);
                     curve_tris = curve_tris.saturating_add(drawn.triangles);
                 }
-                for (&(bucket_id, _), slot) in fol_slots {
+                let mut fallback_tris = 0u32;
+                for (&(bucket_id, _), slot) in &fol_pass.slots {
                     if !slot.active() {
                         continue;
                     }
@@ -349,11 +350,12 @@ impl ForestRenderer {
                             crossfade,
                         );
                         stats.draw_calls += drawn.draw_calls;
-                        stats.triangles = stats.triangles.saturating_add(drawn.triangles);
-                        stats.foliage_instances =
-                            stats.foliage_instances.saturating_add(drawn.instances);
+                        fallback_tris = fallback_tris.saturating_add(drawn.triangles);
                     }
                 }
+                let (emitted_inst, emitted_tris) = fol_pass.reported_counts(fallback_tris);
+                stats.foliage_instances = stats.foliage_instances.saturating_add(emitted_inst);
+                stats.triangles = stats.triangles.saturating_add(emitted_tris);
             }
         }
 

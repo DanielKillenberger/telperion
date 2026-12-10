@@ -245,21 +245,30 @@ impl FoliagePassState {
         totals
     }
 
+    pub(crate) fn reported_counts(&self, fallback_tris: u32) -> (u32, u32) {
+        if self.active_candidates == 0 {
+            return (0, 0);
+        }
+        self.feedback
+            .last_drawn_counts()
+            .unwrap_or((self.active_candidates, fallback_tris))
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn read_drawn_blocking(
         &mut self,
         gpu: &Gpu,
         hard_limit: u64,
-    ) -> Result<(u32, bool)> {
+    ) -> Result<(u32, u32, bool)> {
         if self.active_candidates == 0 {
-            return Ok((0, false));
+            return Ok((0, 0, false));
         }
-        let drawn = self.feedback.read_blocking(gpu, &self.global_cursor);
+        let (drawn, tris) = self.feedback.read_blocking(gpu, &self.global_cursor);
         if let Err(err) = check_demand_limit(self.feedback.demand_instances(), hard_limit) {
             self.mark_idle();
             return Err(err);
         }
-        Ok((drawn, self.feedback.has_pending_growth()))
+        Ok((drawn, tris, self.feedback.has_pending_growth()))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -448,7 +457,11 @@ impl FoliagePassState {
         }
 
         self.cache_key = Some(key);
-        self.active_candidates = total_candidates.min(u64::from(u32::MAX)) as u32;
+        let next_candidates = total_candidates.min(u64::from(u32::MAX)) as u32;
+        if next_candidates != self.active_candidates {
+            self.feedback.invalidate_counts();
+        }
+        self.active_candidates = next_candidates;
         self.dirty = true;
         Ok(())
     }
