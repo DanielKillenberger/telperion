@@ -131,7 +131,8 @@ fn level_of(instance: u32) -> u32 {
         // thinning, smooth emergence, enlargement and frustum bounds agree exactly.
         let draw_depth = max(dot(origin - u.eye.xyz, u.forward.xyz), 1e-4);
         let raw_kept = leaf_kept(2.0 * orig_radius * u.eye.w / draw_depth);
-        let emerge_scale = leaf_emerge_ratio_scale(prefix_keep, raw_kept, leaf_draw_rank(words));
+        let emerge_scale =
+            leaf_emerge_ratio_scale(prefix_keep, raw_kept, leaf_draw_rank(words), u.box_min.w);
         if (emerge_scale <= 1e-4) {
             return u.levels;
         }

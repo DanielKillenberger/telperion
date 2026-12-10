@@ -78,7 +78,12 @@ fn vertex(
     let raw_kept = leaf_kept(2.0 * reach * u.eye.w / depth);
     let kept = sqrt(max(min(prefix_keep, raw_kept), 1e-4));
     let leaf_draw_scale = select(
-        leaf_emerge_ratio_scale(prefix_keep, raw_kept, leaf_draw_rank(words)),
+        leaf_emerge_ratio_scale(
+            prefix_keep,
+            raw_kept,
+            leaf_draw_rank(words),
+            u.plate_profile.y,
+        ),
         1.0,
         organ,
     );

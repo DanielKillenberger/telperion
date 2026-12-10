@@ -320,6 +320,10 @@ impl Foliage {
         self.select.set_prefix(share);
     }
 
+    pub(crate) fn set_emerge_coeff(&mut self, coeff: f32) {
+        self.select.set_emerge_coeff(coeff);
+    }
+
     pub fn active_instances(&self) -> u32 {
         self.select.active_instances()
     }

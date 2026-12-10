@@ -22,26 +22,40 @@ fn cpu_leaf_emerge_scale_n(kept: f32, rank: f32, total_count: f32) -> f32 {
     if rank >= k {
         return 0.0;
     }
-    let sparse_taper = (k * n - 1.0).clamp(0.0, 1.0);
-    let band = LEAF_EMERGE_BAND_COEFF * k * (1.0 - k) * sparse_taper;
-    let w = if band > 1e-6 {
-        ((k - rank) / band).clamp(0.0, 1.0)
-    } else {
-        1.0
-    };
-    let eff_kept = (k - (1.0 - LEAF_EMERGE_RAMP_AREA) * band).max(1e-4);
+    let kn = k * n;
+    let m = (kn - 0.5).ceil().clamp(1.0, n);
+    let band = LEAF_EMERGE_BAND_COEFF * k * (1.0 - k);
+    let band_n = band * n;
+    let mut w = 1.0_f32;
+    let mut sum_w2 = m;
+    if band_n > 1e-5 {
+        w = ((k - rank) / band).clamp(0.0, 1.0);
+        let m_full = ((kn - band_n - 0.5).floor() + 1.0).clamp(0.0, m);
+        let p = (m - m_full).max(0.0);
+        if p > 0.0 {
+            let a = kn - 0.5 - m_full;
+            let inv_b = 1.0 / band_n;
+            let u = (a - 0.5 * (p - 1.0)) * inv_b;
+            let dp = p * inv_b;
+            let ramp_sum = p * u * u + p * (dp * dp - inv_b * inv_b).max(0.0) / 12.0;
+            sum_w2 = m_full + ramp_sum;
+        } else {
+            sum_w2 = m_full;
+        }
+    }
+    let eff_kept = (sum_w2 / n).max(1e-4);
     w / eff_kept.sqrt()
 }
 
 /// Exact CPU mirror of WGSL `leaf_emerge_ratio_scale` in `shaders/leaf.wgsl`.
-fn cpu_leaf_emerge_ratio_scale(prefix_keep: f32, raw_kept: f32, rank: f32) -> f32 {
+fn cpu_leaf_emerge_ratio_scale(prefix_keep: f32, raw_kept: f32, rank: f32, coeff: f32) -> f32 {
     let pk = prefix_keep.clamp(1e-4, 1.0);
     let k = pk.min(raw_kept).clamp(1e-4, 1.0);
     let ratio = (k / pk).clamp(1e-4, 1.0);
     if ratio < 1.0 && rank >= ratio {
         return 0.0;
     }
-    let band = LEAF_EMERGE_BAND_COEFF * ratio * (1.0 - ratio);
+    let band = coeff.max(0.0) * ratio * (1.0 - ratio);
     let w = if band > 1e-6 {
         ((ratio - rank) / band).clamp(0.0, 1.0)
     } else {
@@ -71,13 +85,21 @@ fn single_oak_forest() -> Option<ForestRenderer> {
 
 #[test]
 fn smooth_leaf_emergence_preserves_area_is_continuous_and_finite() {
-    // Full kept share (`1.0`) is exact unattenuated 1.0 across all ranks.
+    // Full kept share (`1.0`) is exact unattenuated 1.0 across all ranks, and
+    // standalone `coeff = 0.0` matches exact `1 / sqrt(kept)` at every rank.
     for i in 0..100 {
         let r = (i as f32 + 0.5) / 100.0;
         let s = cpu_leaf_emerge_scale_n(1.0, r, 100.0);
         assert!((s - 1.0).abs() < 1e-6, "kept=1 rank={r} gave {s}");
-        let hr = cpu_leaf_emerge_ratio_scale(1.0, 1.0, r);
+        let hr = cpu_leaf_emerge_ratio_scale(1.0, 1.0, r, LEAF_EMERGE_BAND_COEFF);
         assert!((hr - 1.0).abs() < 1e-6, "ratio kept=1 rank={r} gave {hr}");
+        if r < 0.25 {
+            let standalone = cpu_leaf_emerge_ratio_scale(1.0, 0.25, r, 0.0);
+            assert!(
+                (standalone - 2.0).abs() < 1e-6,
+                "standalone coeff=0 must preserve 1/sqrt(0.25)=2.0, got {standalone}"
+            );
+        }
     }
 
     // For every kept share across Far/Mid/Hero on a dense crown, verify:
@@ -119,29 +141,34 @@ fn smooth_leaf_emergence_preserves_area_is_continuous_and_finite() {
         );
     }
 
-    // Sparse finite crowns (1-leaf and 24-leaf saplings at tiny `dist_keep = 0.006`)
-    // clamp `kept >= 1 / N` and taper the band so realized discrete leaf area
-    // stays bounded around 1.0x rather than over-enlarging the sole leaf.
-    for &(total, kept) in &[(1usize, 0.08_f32), (24, 0.006), (24, 0.08), (64, 0.02)] {
-        let mut area_sum = 0.0_f64;
-        for i in 0..total {
-            let r = (i as f32 + 0.5) / total as f32;
-            let s = cpu_leaf_emerge_scale_n(kept, r, total as f32);
-            assert!(s.is_finite() && s >= 0.0);
-            area_sum += f64::from(s) * f64::from(s);
+    // Sparse finite crowns (1, 2, 3, 24, 64 leaves) swept across the first few
+    // discrete leaf thresholds (including `N = 24, kept = 0.006` and `0.0625`)
+    // must preserve exact `1.0x` summed projected area via O(1) discrete sum.
+    let sparse_kept = [
+        0.006_f32, 0.02, 0.0417, 0.05, 0.0625, 0.065, 0.07, 0.08, 0.105, 0.15, 0.25, 0.5, 0.85, 1.0,
+    ];
+    for &total in &[1usize, 2, 3, 24, 64] {
+        for &kept in &sparse_kept {
+            let mut area_sum = 0.0_f64;
+            for i in 0..total {
+                let r = (i as f32 + 0.5) / total as f32;
+                let s = cpu_leaf_emerge_scale_n(kept, r, total as f32);
+                assert!(s.is_finite() && s >= 0.0);
+                area_sum += f64::from(s) * f64::from(s);
+            }
+            let area = area_sum / total as f64;
+            assert!(
+                (area - 1.0).abs() < 1e-3,
+                "sparse crown area drifted for N={total} kept={kept}: {area:.6}"
+            );
         }
-        let area = area_sum / total as f64;
-        assert!(
-            (area - 1.0).abs() < 0.15,
-            "sparse crown area drifted for N={total} kept={kept}: {area:.4}"
-        );
     }
 
     // Extreme clamping inputs must stay finite.
     for &bad in &[0.0_f32, -1.0, 1e-9, 2.0] {
         let s = cpu_leaf_emerge_scale_n(bad, 0.0, 100.0);
         assert!(s.is_finite() && s >= 0.0);
-        let hr = cpu_leaf_emerge_ratio_scale(bad, bad, 0.0);
+        let hr = cpu_leaf_emerge_ratio_scale(bad, bad, 0.0, LEAF_EMERGE_BAND_COEFF);
         assert!(hr.is_finite() && hr >= 0.0);
     }
 }
@@ -209,7 +236,7 @@ fn foliage_selector_culls_leaves_outside_six_frustum_planes() {
         near: 0.2,
         far: 400.0,
     };
-    let _ = forest.render(&side_cam, w, h).expect("side render");
+    let side_still = forest.render(&side_cam, w, h).expect("side render");
     let side_counts = forest
         .foliage_selector
         .steady
@@ -221,6 +248,7 @@ fn foliage_selector_culls_leaves_outside_six_frustum_planes() {
     );
     let (reported_inst, reported_tris) = forest.foliage_selector.steady.reported_counts(0);
     assert_eq!(reported_inst, side_total);
+    assert_eq!(side_still.stats.instances, side_total);
     assert!(reported_tris > 0);
 }
 

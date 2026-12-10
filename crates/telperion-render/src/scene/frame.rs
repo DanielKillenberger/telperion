@@ -27,6 +27,9 @@ pub(crate) struct FrameInput<'a> {
     /// Hero wind blend weight in `[0, 1]` (`0` = FarWindState pose, `1` = full
     /// hierarchical WindSolver displacement).
     pub wind_blend: f32,
+    /// Smooth leaf-emergence rank band coefficient (`0` dormant for standalone
+    /// `Renderer`, `0.45` for forest Hero crowns).
+    pub emerge_coeff: f32,
 }
 
 impl Scene {
@@ -119,6 +122,7 @@ impl Scene {
             hero_fade: 0.0,
             far_wind_sway: [0.0; 3],
             wind_blend: 1.0,
+            emerge_coeff: 0.0,
         }
     }
 
@@ -382,7 +386,7 @@ fn build_uniforms(
         ),
         plate_profile: colour(
             m.plate_edge_shape,
-            0.0,
+            f64::from(input.emerge_coeff.clamp(0.0, 1.0)),
             f64::from(input.wind_blend),
             f64::from(input.hero_fade),
         ),

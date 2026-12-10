@@ -80,10 +80,9 @@ fn leaf_kept(across: f32) -> f32 {
     return r * r;
 }
 
-/// Relative width coefficient of the smooth leaf-emergence transition band in
-/// rank space (`band = coeff * k * (1 - k)`): wide band across Far/Mid prefixes
-/// while tapering smoothly to 0 at `k == 1` so full close-up crowns stay
-/// unattenuated at exact 1.0 scale.
+/// Default relative width coefficient of the smooth leaf-emergence transition
+/// band in rank space (`band = coeff * k * (1 - k)`), tapering smoothly to 0
+/// at `k == 1` so full close-up crowns stay unattenuated at exact 1.0 scale.
 const LEAF_EMERGE_BAND_COEFF: f32 = 0.45;
 /// Exact integral of `t^2` over `[0, 1]` = 1 / 3 for a linear emergence ramp
 /// `w(t) = t` (which minimizes peak single-frame scale velocity `dw/dt = 1`),
@@ -91,17 +90,17 @@ const LEAF_EMERGE_BAND_COEFF: f32 = 0.45;
 const LEAF_EMERGE_RAMP_AREA: f32 = 0.33333334;
 
 /// Smooth emergence transition band width in rank space for `share in (0, 1]`.
-fn leaf_emerge_band(share: f32) -> f32 {
+fn leaf_emerge_band(share: f32, coeff: f32) -> f32 {
     let s = clamp(share, 1e-4, 1.0);
-    return LEAF_EMERGE_BAND_COEFF * s * (1.0 - s);
+    return max(coeff, 0.0) * s * (1.0 - s);
 }
 
 /// Continuous area-preserving linear scale factor for a leaf with unified
 /// midpoint stratified rank `rank = (idx + 0.5) / total` in `(0, 1)` at kept
 /// share `kept in (0, 1]` over a finite crown of `total_count` leaves.
-/// Clamps `kept >= 1 / total_count` and tapers the emergence band smoothly to
-/// zero as `kept * total_count -> 1`, preserving exact projected crown area
-/// down to sparse 1-leaf and 24-leaf crowns as well as dense canopies.
+/// Normalizes against the exact O(1) closed-form discrete sum of squared ramp
+/// weights across all emitted midpoint ranks, preserving exact 1.0x total
+/// projected crown area for every crown size from 1 leaf to millions.
 fn leaf_emerge_scale_n(kept: f32, rank: f32, total_count: f32) -> f32 {
     let n = max(total_count, 1.0);
     let min_k = clamp(1.0 / n, 1e-4, 1.0);
@@ -109,29 +108,48 @@ fn leaf_emerge_scale_n(kept: f32, rank: f32, total_count: f32) -> f32 {
     if (rank >= k) {
         return 0.0;
     }
-    let sparse_taper = clamp(k * n - 1.0, 0.0, 1.0);
-    let band = leaf_emerge_band(k) * sparse_taper;
+    let kn = k * n;
+    let m = clamp(ceil(kn - 0.5), 1.0, n);
+    let band = leaf_emerge_band(k, LEAF_EMERGE_BAND_COEFF);
+    let band_n = band * n;
     var w = 1.0;
-    if (band > 1e-6) {
+    var sum_w2 = m;
+    if (band_n > 1e-5) {
         w = clamp((k - rank) / band, 0.0, 1.0);
+        let m_full = clamp(floor(kn - band_n - 0.5) + 1.0, 0.0, m);
+        let p = max(m - m_full, 0.0);
+        if (p > 0.0) {
+            let a = kn - 0.5 - m_full;
+            let inv_b = 1.0 / band_n;
+            let u = (a - 0.5 * (p - 1.0)) * inv_b;
+            let dp = p * inv_b;
+            let ramp_sum = p * u * u + p * max(dp * dp - inv_b * inv_b, 0.0) / 12.0;
+            sum_w2 = m_full + ramp_sum;
+        } else {
+            sum_w2 = m_full;
+        }
     }
-    let eff_kept = max(k - (1.0 - LEAF_EMERGE_RAMP_AREA) * band, 1e-4);
+    let eff_kept = max(sum_w2 / n, 1e-4);
     return w / sqrt(eff_kept);
 }
 
 /// Continuous area-preserving linear scale factor for Hero crowns whose
 /// resident buffer holds `prefix_keep` of the full crown and whose per-leaf
 /// rank `rank in [0, 1)` (`leaf_draw_rank`) filters down to `min(prefix_keep,
-/// raw_kept)`. Equals `1 / sqrt(prefix_keep)` (exact `1.0` at `prefix_keep == 1`)
-/// whenever `raw_kept >= prefix_keep`.
-fn leaf_emerge_ratio_scale(prefix_keep: f32, raw_kept: f32, rank: f32) -> f32 {
+/// raw_kept)`. Dormant (`band == 0`, exact `1 / sqrt(k)`) when `band_coeff == 0`.
+fn leaf_emerge_ratio_scale(
+    prefix_keep: f32,
+    raw_kept: f32,
+    rank: f32,
+    band_coeff: f32,
+) -> f32 {
     let pk = clamp(prefix_keep, 1e-4, 1.0);
     let k = clamp(min(pk, raw_kept), 1e-4, 1.0);
     let ratio = clamp(k / pk, 1e-4, 1.0);
     if (ratio < 1.0 && rank >= ratio) {
         return 0.0;
     }
-    let band = leaf_emerge_band(ratio);
+    let band = leaf_emerge_band(ratio, band_coeff);
     var w = 1.0;
     if (band > 1e-6) {
         w = clamp((ratio - rank) / band, 0.0, 1.0);

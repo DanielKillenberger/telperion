@@ -22,6 +22,10 @@ use crate::{
 
 /// Horizontal wind convection speed (m/s) for inter-tree gust phase lag.
 const GUST_WAVE_SPEED: f64 = 8.0;
+/// Smooth leaf-emergence rank band coefficient matching `LEAF_EMERGE_BAND_COEFF`
+/// in `shaders/leaf.wgsl` for forest Hero crowns (standalone `Renderer` keeps `0`).
+pub(crate) const HERO_EMERGE_BAND_COEFF: f32 = 0.45;
+
 /// Maximum per-frame step for easing Hero wind from `FarWindState` into full
 /// hierarchical `WindSolver` after the Bayer crossfade completes.
 pub(crate) const HERO_WIND_BLEND_RATE: f32 = 0.02;
@@ -423,6 +427,7 @@ impl ForestTree {
             hero_fade,
             far_wind_sway,
             wind_blend,
+            emerge_coeff: HERO_EMERGE_BAND_COEFF,
         };
         let organ_prefix = slot.organ.as_ref().map_or(1.0, |o| o.prefix_share());
         let organ_target = slot

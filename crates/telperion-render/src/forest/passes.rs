@@ -69,9 +69,19 @@ impl ForestRenderer {
         self.check_draw_errors()?;
         let (curve_tris, curve_redraw) =
             self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
-        let (_, _, foliage_redraw) = self.foliage_selector.read_drawn_blocking(&self.gpu)?;
+        let (fol_inst, fol_tris, foliage_redraw) =
+            self.foliage_selector.read_drawn_blocking(&self.gpu)?;
         self.check_draw_errors()?;
         if !curve_redraw && !foliage_redraw {
+            let (est_inst, est_tris) = self.last_drawn_foliage;
+            stats.foliage_instances = stats
+                .foliage_instances
+                .saturating_sub(est_inst)
+                .saturating_add(fol_inst);
+            stats.triangles = stats
+                .triangles
+                .saturating_sub(est_tris)
+                .saturating_add(fol_tris);
             return Ok((stats, curve_tris));
         }
         let curve_tris = self.retry_dynamic_frame(camera, viewport, target, &snap, &mut stats)?;
@@ -164,15 +174,18 @@ impl ForestRenderer {
             stride: snap.stride,
             heroes: &snap.heroes,
         };
-        self.last_drawn_curve_tris =
+        let (curve_drawn, fol_est_inst, fol_est_tris) =
             self.record_present(&mut encoder, &ctx, target, snap.graded, None, stats);
+        self.last_drawn_curve_tris = curve_drawn;
+        self.last_drawn_foliage = (fol_est_inst, fol_est_tris);
         self.gpu.submit([encoder.finish()]);
         self.foliage_selector.submitted();
         self.curve_arena.submitted();
         self.gpu.watch(scopes, self.frame_failed.clone());
         let (curve_tris, curve_still) =
             self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
-        let (_, _, fol_still) = self.foliage_selector.read_drawn_blocking(&self.gpu)?;
+        let (fol_inst, fol_tris, fol_still) =
+            self.foliage_selector.read_drawn_blocking(&self.gpu)?;
         self.check_draw_errors()?;
         if curve_still || fol_still {
             return Err(RenderError::DeviceRefused {
@@ -180,6 +193,14 @@ impl ForestRenderer {
                 detail: "output buffer capacity still overflowed after retry".into(),
             });
         }
+        stats.foliage_instances = stats
+            .foliage_instances
+            .saturating_sub(fol_est_inst)
+            .saturating_add(fol_inst);
+        stats.triangles = stats
+            .triangles
+            .saturating_sub(fol_est_tris)
+            .saturating_add(fol_tris);
         Ok(curve_tris)
     }
 
@@ -191,7 +212,7 @@ impl ForestRenderer {
         graded: bool,
         mut veg_w: Option<wgpu::RenderPassTimestampWrites<'_>>,
         stats: &mut ForestStats,
-    ) -> u32 {
+    ) -> (u32, u32, u32) {
         match (graded, self.post.as_ref(), self.post_pipelines.as_ref()) {
             (true, Some(post), Some(pipelines)) => {
                 let inner = post.inner(target, self.surface().samples);
@@ -477,8 +498,10 @@ impl ForestRenderer {
         // wood & foliage, undergrowth), into the target or, under the cinema
         // grade, into its offscreen picture followed by the grade's passes.
         let pre_veg_stats = stats;
-        self.last_drawn_curve_tris =
+        let (curve_drawn, fol_inst, fol_tris) =
             self.record_present(&mut encoder, &ctx, target, graded, veg_w, &mut stats);
+        self.last_drawn_curve_tris = curve_drawn;
+        self.last_drawn_foliage = (fol_inst, fol_tris);
 
         self.gpu.submit([encoder.finish()]);
         self.foliage_selector.submitted();

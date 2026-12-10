@@ -91,6 +91,7 @@ pub struct ForestRenderer {
     pub(super) near_shadow_state: NearShadowState,
     pub(super) frame_index: u64,
     pub(super) last_drawn_curve_tris: u32,
+    pub(super) last_drawn_foliage: (u32, u32),
     pub(super) trees: Vec<ForestTree>,
     pub(super) bounds: Option<Bounds>,
     pub(super) policy: TierPolicy,
@@ -188,6 +189,7 @@ impl ForestRenderer {
             near_shadow_state,
             frame_index: 0,
             last_drawn_curve_tris: 0,
+            last_drawn_foliage: (0, 0),
             trees: Vec::new(),
             bounds: None,
             policy,
@@ -412,6 +414,7 @@ impl ForestRenderer {
         }
         self.bounds = None;
         self.last_drawn_curve_tris = 0;
+        self.last_drawn_foliage = (0, 0);
         self.last_curve_error = None;
         self.last_foliage_error = None;
         self.wind_active = false;
