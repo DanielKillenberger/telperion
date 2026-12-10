@@ -11,13 +11,15 @@ use crate::{
     curve::{CurveGpu, StaticWood},
     device::{Gpu, RenderError, Result},
     foliage::{Foliage, FoliagePipelines},
-    forest::arena::{WOOD_MID_ERROR_M, WOOD_MID_MIN_RADIUS},
     scene::Scene,
     select::Level,
     shadow::Shadow,
     wind::{WindGpu, WindSolver},
     Camera,
 };
+
+const HERO_SHADOW_MIN_RADIUS: f64 = 0.045;
+const HERO_SHADOW_ERROR_M: f64 = 0.055;
 
 /// Default maximum number of concurrently resident Hero slots.
 pub(crate) const DEFAULT_HERO_CAPACITY: usize = 4;
@@ -122,11 +124,11 @@ impl HeroSlot {
         let wood_mid_shadow = if !mesh.curve.clusters.is_empty() {
             let coarse = mesh
                 .curve
-                .coarse_prefix(WOOD_MID_MIN_RADIUS, WOOD_MID_ERROR_M)?;
+                .coarse_prefix(HERO_SHADOW_MIN_RADIUS, HERO_SHADOW_ERROR_M)?;
             match StaticWood::from_coarse(gpu, &coarse, run_to_limb)? {
                 Some(wood) => Some(wood),
                 None => {
-                    let full = mesh.curve.coarse_prefix(0.0, WOOD_MID_ERROR_M)?;
+                    let full = mesh.curve.coarse_prefix(0.0, HERO_SHADOW_ERROR_M)?;
                     StaticWood::from_coarse(gpu, &full, run_to_limb)?
                 }
             }

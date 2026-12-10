@@ -6,11 +6,22 @@ use super::rng::V3;
 use super::traits::{Traits, GRAVITY};
 use crate::math::Transcendental;
 
+/// Pre-packed per-segment geometry for sequential, cache-friendly solver probes.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct BaseGeom {
+    pub(crate) parent: u32,
+    pub(crate) is_stem: bool,
+    pub(crate) len: f64,
+    pub(crate) mid: [f64; 3],
+    pub(crate) off: [f64; 3],
+}
+
 /// Frozen start-of-commit annual retirement snapshot (computed ONCE per year).
 #[derive(Debug, Clone)]
 pub struct AnnualSnapshot {
     pub t_prev: Vec<f64>,
     pub s_kept: Vec<f64>,
+    pub(crate) geom: Vec<BaseGeom>,
 }
 
 impl AnnualSnapshot {
@@ -18,18 +29,44 @@ impl AnnualSnapshot {
         Self {
             t_prev: vec![0.0; n],
             s_kept: vec![0.0; n],
+            geom: Vec::new(),
         }
     }
 
     pub fn from_segments(segs: &[Segment], n_sap: f64) -> Self {
         let keep = (1.0 - 1.0 / n_sap).clamp(0.0, 1.0);
-        let mut t_prev = Vec::with_capacity(segs.len());
-        let mut s_kept = Vec::with_capacity(segs.len());
+        let n = segs.len();
+        let mut t_prev = Vec::with_capacity(n);
+        let mut s_kept = Vec::with_capacity(n);
+        let mut geom = Vec::with_capacity(n);
         for seg in segs {
             t_prev.push(seg.section);
             s_kept.push(seg.sapwood * keep);
+            let b = seg.base_v3();
+            let t = seg.tip_v3();
+            let off = if seg.parent == u32::MAX {
+                [0.0; 3]
+            } else {
+                let pb = segs[seg.parent as usize].base_v3();
+                [b[0] - pb[0], b[1] - pb[1], b[2] - pb[2]]
+            };
+            geom.push(BaseGeom {
+                parent: seg.parent,
+                is_stem: seg.order == 0,
+                len: seg.length,
+                mid: [
+                    0.5 * (t[0] - b[0]),
+                    0.5 * (t[1] - b[1]),
+                    0.5 * (t[2] - b[2]),
+                ],
+                off,
+            });
         }
-        Self { t_prev, s_kept }
+        Self {
+            t_prev,
+            s_kept,
+            geom,
+        }
     }
 }
 
@@ -53,6 +90,28 @@ pub struct SectionSolve {
     pub c_wood: f64,
     pub mech_bound_count: usize,
     pub total_evaluated: usize,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SectionSummary {
+    pub d_b_wood: f64,
+    pub c_wood: f64,
+    pub mech_bound_count: usize,
+    pub total_evaluated: usize,
+}
+
+/// Deterministic IEEE 754 cube root for `x > 0` using bit-seeded Halley iteration
+/// (cubic convergence to `< 1e-12` in 2 steps, identical across x86_64/ARM/Wasm).
+#[inline]
+fn fast_cbrt_pos(x: f64) -> f64 {
+    if !(1e-300..=1e300).contains(&x) {
+        return x.cbrt_fixed();
+    }
+    let mut y = f64::from_bits(x.to_bits() / 3 + 0x2a9f_7893_e000_0000);
+    let y3 = y * y * y;
+    y *= (y3 + 2.0 * x) / (2.0 * y3 + x);
+    let y3 = y * y * y;
+    y * ((y3 + 2.0 * x) / (2.0 * y3 + x))
 }
 
 #[inline]
@@ -94,29 +153,47 @@ pub fn solve_mechanical_section(
         return (t_pipe, false);
     }
 
-    let moment_at = |t: f64| -> f64 {
+    let inv_cap = 1.0 / cap_coeff;
+    let m2_at = |t: f64| -> f64 {
         let qx = q_ext[0] + own_coeff[0] * t;
         let qy = q_ext[1] + own_coeff[1] * t;
-        (G2 * (qx * qx + qy * qy) + m_wind_sq).sqrt()
+        G2 * (qx * qx + qy * qy) + m_wind_sq
     };
-    let req_at = |t: f64| -> f64 { t_mech_of_moment(moment_at(t), sigma_work_pa) };
+    let ok_at = |t: f64, factor: f64| -> bool {
+        let lim = t * factor;
+        m2_at(t) <= cap_coeff * (lim * lim * lim)
+    };
+    let req_at = |t: f64| -> f64 {
+        let m2 = m2_at(t);
+        if m2 <= 0.0 {
+            0.0
+        } else {
+            fast_cbrt_pos(m2 * inv_cap)
+        }
+    };
 
-    let r0 = t_mech_of_moment(m2_0.sqrt(), sigma_work_pa);
+    let r0 = fast_cbrt_pos(m2_0 * inv_cap);
     if r0 <= t_pipe {
         return (t_pipe, false);
     }
-    // Fast path: 2 fixed-point steps cover wind-dominated and monotonic loads without 28-step bisection.
-    let r1 = req_at(r0);
+    // Fast path: algebraic check avoids a second cube root whenever opposing
+    // own-wood moment lowers M(r0) below M(t_pipe); otherwise 1-2 fixed-point
+    // steps cover wind-dominated and monotonic loads without 28-step bisection.
+    let m2_1 = m2_at(r0);
+    if m2_1 <= cap_coeff * (r0 * r0 * r0) {
+        return (r0, true);
+    }
+    let r1 = fast_cbrt_pos(m2_1 * inv_cap);
     if r1 <= r0 * 1.0005 {
         let hi_fast = r0.max(r1);
-        if req_at(hi_fast) <= hi_fast * 1.0002 {
+        if ok_at(hi_fast, 1.0002) {
             return (hi_fast, true);
         }
     }
     let r2 = req_at(r1);
     if r2 <= r1 * 1.0005 {
         let hi_fast = r1.max(r2);
-        if req_at(hi_fast) <= hi_fast * 1.0002 {
+        if ok_at(hi_fast, 1.0002) {
             return (hi_fast, true);
         }
     }
@@ -124,14 +201,14 @@ pub fn solve_mechanical_section(
     let mut lo = t_pipe;
     let mut hi = (2.0 * t_pipe).max(r0 * 1.05).max(1e-10);
     for _ in 0..64 {
-        if req_at(hi) <= hi {
+        if ok_at(hi, 1.0) {
             break;
         }
         lo = hi;
         hi *= 2.0;
     }
     assert!(
-        req_at(hi) <= hi,
+        ok_at(hi, 1.0),
         "mechanical upper bracket failed to converge: hi={hi}"
     );
 
@@ -140,14 +217,14 @@ pub fn solve_mechanical_section(
             break;
         }
         let mid = 0.5 * (lo + hi);
-        if req_at(mid) <= mid {
+        if ok_at(mid, 1.0) {
             hi = mid;
         } else {
             lo = mid;
         }
     }
 
-    let final_stress = stress_of_section(moment_at(hi), hi);
+    let final_stress = stress_of_section(m2_at(hi).sqrt(), hi);
     assert!(
         final_stress <= 1.001 * sigma_work_pa + 1e-3,
         "mechanical residual stress violated: {final_stress} > {sigma_work_pa}"
@@ -162,6 +239,10 @@ pub struct SectionScratch {
     w_sub: Vec<f64>,
     q_sub: Vec<[f64; 2]>,
     qa_sub: Vec<[f64; 3]>,
+    pub(crate) t_final: Vec<f64>,
+    pub(crate) s_final: Vec<f64>,
+    pub(crate) best_t: Vec<f64>,
+    pub(crate) best_s: Vec<f64>,
 }
 
 /// Pure bottom-up pipe + safeguarded self-weight & wind-drag mechanical solve against frozen `snapshot`.
@@ -202,6 +283,41 @@ pub fn solve_sections_with_scratch(
     traits: &Traits,
     scratch: &mut SectionScratch,
 ) -> SectionSolve {
+    let summary = solve_sections_into_scratch(
+        snapshot,
+        segs,
+        leaf_by_seg,
+        fine_vol_by_seg,
+        extras,
+        r_ls,
+        wind_drag_pa,
+        traits,
+        scratch,
+    );
+    SectionSolve {
+        t_final: scratch.t_final.clone(),
+        s_final: scratch.s_final.clone(),
+        d_b_wood: summary.d_b_wood,
+        c_wood: summary.c_wood,
+        mech_bound_count: summary.mech_bound_count,
+        total_evaluated: summary.total_evaluated,
+    }
+}
+
+/// Solves pipe + mechanical sections directly into `scratch.t_final` and
+/// `scratch.s_final` without allocating new output vectors per solver probe.
+#[allow(clippy::too_many_arguments)]
+pub fn solve_sections_into_scratch(
+    snapshot: &AnnualSnapshot,
+    segs: &[Segment],
+    leaf_by_seg: &[f64],
+    fine_vol_by_seg: &[f64],
+    extras: &[TrialSeg],
+    r_ls: f64,
+    wind_drag_pa: f64,
+    traits: &Traits,
+    scratch: &mut SectionScratch,
+) -> SectionSummary {
     let n_base = segs.len();
     let n_tot = n_base + extras.len();
     scratch.a_above.clear();
@@ -212,88 +328,49 @@ pub fn solve_sections_with_scratch(
     scratch.q_sub.resize(n_tot, [0.0; 2]);
     scratch.qa_sub.clear();
     scratch.qa_sub.resize(n_tot, [0.0; 3]);
+    scratch.t_final.clear();
+    scratch.t_final.resize(n_tot, 0.0);
+    scratch.s_final.clear();
+    scratch.s_final.resize(n_tot, 0.0);
     let a_above = &mut scratch.a_above;
     let w_sub = &mut scratch.w_sub;
     let q_sub = &mut scratch.q_sub;
     let qa_sub = &mut scratch.qa_sub;
-    let mut t_final = vec![0.0f64; n_tot];
-    let mut s_final = vec![0.0f64; n_tot];
+    let t_final = &mut scratch.t_final;
+    let s_final = &mut scratch.s_final;
 
     let sigma_pa = traits.sigma_work_pa();
     let inv_pipe = 1.0 / (r_ls * 1e4);
     let rho_c = traits.rho_c();
+    let rho_green = traits.rho_green;
+    let leaf_wet = traits.leaf_wet_kg_m2;
+    let wind_drag_sq = wind_drag_pa * wind_drag_pa;
+    let sec_g = traits.secondary_growth.clamp(0.0, 1.0);
+    let prim_floor = traits.primary_section_floor();
     let mut d_b_wood = 0.0f64;
     let mut mech_bound_count = 0usize;
     let mut total_evaluated = 0usize;
 
-    for i in (0..n_tot).rev() {
-        let (parent, base, tip, len, leaf_i, fvol_i, t_prev, s_kept, alive, is_stem) = if i < n_base
-        {
-            let s = &segs[i];
-            (
-                if s.parent == u32::MAX {
-                    usize::MAX
-                } else {
-                    s.parent as usize
-                },
-                s.base_v3(),
-                s.tip_v3(),
-                s.length,
-                leaf_by_seg[i],
-                fine_vol_by_seg[i],
-                snapshot.t_prev[i],
-                snapshot.s_kept[i],
-                s.alive(),
-                s.order == 0,
-            )
-        } else {
-            let e = &extras[i - n_base];
-            (
-                e.parent,
-                e.base,
-                e.tip,
-                e.length,
-                e.leaf_area,
-                e.fine_vol,
-                0.0,
-                0.0,
-                true,
-                e.is_stem,
-            )
-        };
-
-        if !alive {
-            t_final[i] = t_prev;
-            s_final[i] = s_kept;
-            continue;
-        }
+    // 1. Evaluate tentative new trial segments (`extras`) in reverse topological order.
+    for j in (0..extras.len()).rev() {
+        let i = n_base + j;
+        let e = &extras[j];
         total_evaluated += 1;
+        a_above[i] += e.leaf_area;
+        let t_pipe = (a_above[i] * inv_pipe).max(if e.is_stem { prim_floor } else { 0.0 });
 
-        a_above[i] += leaf_i;
-        let s_need = a_above[i] * inv_pipe;
-        let d_t_pipe = (s_need - s_kept).max(0.0);
-        let t_prim = if t_prev <= 0.0 && is_stem {
-            traits.primary_section_floor()
-        } else {
-            0.0
-        };
-        let t_pipe = (t_prev + d_t_pipe).max(t_prim);
-
-        let mid_dx = 0.5 * (tip[0] - base[0]);
-        let mid_dy = 0.5 * (tip[1] - base[1]);
-        let mid_dz = 0.5 * (tip[2] - base[2]);
-        let w_org = leaf_i * traits.leaf_wet_kg_m2 + fvol_i * traits.rho_green;
+        let mid_dx = 0.5 * (e.tip[0] - e.base[0]);
+        let mid_dy = 0.5 * (e.tip[1] - e.base[1]);
+        let mid_dz = 0.5 * (e.tip[2] - e.base[2]);
+        let w_org = e.leaf_area * leaf_wet + e.fine_vol * rho_green;
         let q_ext = [q_sub[i][0] + w_org * mid_dx, q_sub[i][1] + w_org * mid_dy];
-        let own_coeff = [
-            traits.rho_green * len * mid_dx,
-            traits.rho_green * len * mid_dy,
-        ];
+        let own_coeff = [rho_green * e.length * mid_dx, rho_green * e.length * mid_dy];
         let qa_here = [
-            qa_sub[i][0] + leaf_i * mid_dx,
-            qa_sub[i][1] + leaf_i * mid_dy,
-            qa_sub[i][2] + leaf_i * mid_dz,
+            qa_sub[i][0] + e.leaf_area * mid_dx,
+            qa_sub[i][1] + e.leaf_area * mid_dy,
+            qa_sub[i][2] + e.leaf_area * mid_dz,
         ];
-        let m_wind_sq = (wind_drag_pa * wind_drag_pa)
+        let m_wind_sq = wind_drag_sq
             * (qa_here[0] * qa_here[0] + qa_here[1] * qa_here[1] + qa_here[2] * qa_here[2]);
 
         let (t_new, mech_bound) =
@@ -301,32 +378,23 @@ pub fn solve_sections_with_scratch(
         if mech_bound {
             mech_bound_count += 1;
         }
-        let sec_g = traits.secondary_growth.clamp(0.0, 1.0);
-        let d_t = if t_prev <= 0.0 || sec_g >= 1.0 {
-            (t_new - t_prev).max(0.0)
-        } else {
-            sec_g * (t_new - t_prev).max(0.0)
-        };
-        t_final[i] = t_prev + d_t;
-        s_final[i] = s_kept + d_t;
-        d_b_wood += d_t * len * rho_c;
+        let d_t = t_new.max(0.0);
+        t_final[i] = d_t;
+        s_final[i] = d_t;
+        d_b_wood += d_t * e.length * rho_c;
 
-        let w_own = traits.rho_green * t_final[i] * len;
-        let w_here = w_sub[i] + w_org + w_own;
-        let q_here = [
-            q_ext[0] + own_coeff[0] * t_final[i],
-            q_ext[1] + own_coeff[1] * t_final[i],
-        ];
-
+        let w_here = w_sub[i] + w_org + rho_green * d_t * e.length;
+        let q_here = [q_ext[0] + own_coeff[0] * d_t, q_ext[1] + own_coeff[1] * d_t];
+        let parent = e.parent;
         if parent != usize::MAX {
             let p_base = if parent < n_base {
                 segs[parent].base_v3()
             } else {
                 extras[parent - n_base].base
             };
-            let off_x = base[0] - p_base[0];
-            let off_y = base[1] - p_base[1];
-            let off_z = base[2] - p_base[2];
+            let off_x = e.base[0] - p_base[0];
+            let off_y = e.base[1] - p_base[1];
+            let off_z = e.base[2] - p_base[2];
             a_above[parent] += a_above[i];
             w_sub[parent] += w_here;
             q_sub[parent][0] += q_here[0] + w_here * off_x;
@@ -337,13 +405,143 @@ pub fn solve_sections_with_scratch(
         }
     }
 
+    // 2. Evaluate existing arena segments sequentially using pre-packed `snapshot.geom`.
+    let has_geom = snapshot.geom.len() == n_base;
+    for i in (0..n_base).rev() {
+        let s = &segs[i];
+        let t_prev = snapshot.t_prev[i];
+        let s_kept = snapshot.s_kept[i];
+        if !s.alive() {
+            t_final[i] = t_prev;
+            s_final[i] = s_kept;
+            continue;
+        }
+        total_evaluated += 1;
+
+        let (parent, is_stem, len, mid, off) = if has_geom {
+            let g = snapshot.geom[i];
+            (g.parent, g.is_stem, g.len, g.mid, g.off)
+        } else {
+            let b = s.base_v3();
+            let t = s.tip_v3();
+            let off = if s.parent == u32::MAX {
+                [0.0; 3]
+            } else {
+                let pb = segs[s.parent as usize].base_v3();
+                [b[0] - pb[0], b[1] - pb[1], b[2] - pb[2]]
+            };
+            (
+                s.parent,
+                s.order == 0,
+                s.length,
+                [
+                    0.5 * (t[0] - b[0]),
+                    0.5 * (t[1] - b[1]),
+                    0.5 * (t[2] - b[2]),
+                ],
+                off,
+            )
+        };
+
+        let leaf_i = leaf_by_seg[i];
+        let fvol_i = fine_vol_by_seg[i];
+        a_above[i] += leaf_i;
+        let s_need = a_above[i] * inv_pipe;
+        let d_t_pipe = (s_need - s_kept).max(0.0);
+        let t_prim = if t_prev <= 0.0 && is_stem {
+            prim_floor
+        } else {
+            0.0
+        };
+        let t_pipe = (t_prev + d_t_pipe).max(t_prim);
+
+        let w_org = leaf_i * leaf_wet + fvol_i * rho_green;
+        let q_ext = [q_sub[i][0] + w_org * mid[0], q_sub[i][1] + w_org * mid[1]];
+        let own_coeff = [rho_green * len * mid[0], rho_green * len * mid[1]];
+        let qa_here = [
+            qa_sub[i][0] + leaf_i * mid[0],
+            qa_sub[i][1] + leaf_i * mid[1],
+            qa_sub[i][2] + leaf_i * mid[2],
+        ];
+        let m_wind_sq = wind_drag_sq
+            * (qa_here[0] * qa_here[0] + qa_here[1] * qa_here[1] + qa_here[2] * qa_here[2]);
+
+        let (t_new, mech_bound) =
+            solve_mechanical_section(t_pipe, q_ext, own_coeff, m_wind_sq, sigma_pa);
+        if mech_bound {
+            mech_bound_count += 1;
+        }
+        let d_t = if t_prev <= 0.0 || sec_g >= 1.0 {
+            (t_new - t_prev).max(0.0)
+        } else {
+            sec_g * (t_new - t_prev).max(0.0)
+        };
+        let tf = t_prev + d_t;
+        t_final[i] = tf;
+        s_final[i] = s_kept + d_t;
+        d_b_wood += d_t * len * rho_c;
+
+        let w_here = w_sub[i] + w_org + rho_green * tf * len;
+        let q_here = [q_ext[0] + own_coeff[0] * tf, q_ext[1] + own_coeff[1] * tf];
+        if parent != u32::MAX {
+            let p = parent as usize;
+            a_above[p] += a_above[i];
+            w_sub[p] += w_here;
+            q_sub[p][0] += q_here[0] + w_here * off[0];
+            q_sub[p][1] += q_here[1] + w_here * off[1];
+            qa_sub[p][0] += qa_here[0] + a_above[i] * off[0];
+            qa_sub[p][1] += qa_here[1] + a_above[i] * off[1];
+            qa_sub[p][2] += qa_here[2] + a_above[i] * off[2];
+        }
+    }
+
     let c_wood = d_b_wood * (1.0 + traits.coarse_root_ratio) * (1.0 + traits.growth_resp);
-    SectionSolve {
-        t_final,
-        s_final,
+    SectionSummary {
         d_b_wood,
         c_wood,
         mech_bound_count,
         total_evaluated,
+    }
+}
+
+#[cfg(test)]
+mod fast_math_tests {
+    use super::*;
+
+    #[test]
+    fn fast_cbrt_matches_cbrt_fixed_across_orders_of_magnitude() {
+        for exp in -24..=24 {
+            for &mant in &[1.0_f64, 1.732_050_8, 3.141_592_6, 7.89] {
+                let x = mant * 10.0_f64.powi(exp);
+                let got = fast_cbrt_pos(x);
+                let want = x.cbrt_fixed();
+                let rel = (got - want).abs() / want.max(1e-300);
+                assert!(
+                    rel < 1e-11,
+                    "fast_cbrt_pos({x:e}) = {got:e} vs {want:e} (rel {rel:e})"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn solve_mechanical_section_handles_opposing_and_monotonic_moments() {
+        let sigma = 20e6;
+        for &(t_pipe, q_ext, own, wind_sq) in &[
+            (1e-5, [120.0, -40.0], [15.0, 8.0], 0.0),
+            (1e-4, [200.0, 0.0], [-500.0, 0.0], 1e4),
+            (1e-3, [0.0, 0.0], [0.0, 0.0], 1e8),
+        ] {
+            let (t, bound) = solve_mechanical_section(t_pipe, q_ext, own, wind_sq, sigma);
+            assert!(t >= t_pipe);
+            let qx = q_ext[0] + own[0] * t;
+            let qy = q_ext[1] + own[1] * t;
+            let m = (GRAVITY * GRAVITY * (qx * qx + qy * qy) + wind_sq).sqrt();
+            let stress = stress_of_section(m, t);
+            assert!(
+                stress <= 1.001 * sigma + 1e-3,
+                "bound={bound} t={t} stress={stress} > {sigma}"
+            );
+        }
     }
 }

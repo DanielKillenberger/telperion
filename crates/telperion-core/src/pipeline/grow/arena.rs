@@ -76,6 +76,33 @@ impl Segment {
     }
 }
 
+/// Flat per-segment cohort staging buffer avoiding `Vec<Vec<Cohort>>` heap churn.
+#[derive(Debug, Default)]
+pub struct FlatCohorts {
+    pub items: Vec<Cohort>,
+    pub ranges: Vec<(u32, u16)>,
+}
+
+impl FlatCohorts {
+    #[inline]
+    pub fn slice(&self, idx: usize) -> &[Cohort] {
+        let (start, len) = self.ranges[idx];
+        let s = start as usize;
+        &self.items[s..s + usize::from(len)]
+    }
+
+    #[inline]
+    pub fn clear_seg(&mut self, idx: usize) {
+        self.ranges[idx] = (0, 0);
+    }
+
+    pub fn push_slice(&mut self, cohorts: &[Cohort]) -> (u32, u16) {
+        let start = self.items.len() as u32;
+        self.items.extend_from_slice(cohorts);
+        (start, cohorts.len() as u16)
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Arena {
     pub segs: Vec<Segment>,
@@ -117,6 +144,47 @@ impl Arena {
             flat.extend(list);
         }
         self.cohorts = flat;
+    }
+
+    /// Rebuild `self.cohorts` in one linear pass from `flat` plus optional new
+    /// `birth_year` shoots (`add_shoots[i]`), with zero per-segment heap allocations.
+    pub fn commit_flat_cohorts(
+        &mut self,
+        flat: &FlatCohorts,
+        add_shoots: &[u32],
+        birth_year: u16,
+        a_f: f64,
+        v_f: f64,
+    ) {
+        debug_assert_eq!(flat.ranges.len(), self.segs.len());
+        let extra_cap = add_shoots.iter().filter(|&&n| n > 0).count();
+        let mut out = Vec::with_capacity(flat.items.len() + extra_cap);
+        for (i, seg) in self.segs.iter_mut().enumerate() {
+            let start = out.len();
+            out.extend_from_slice(flat.slice(i));
+            let add = add_shoots.get(i).copied().unwrap_or(0);
+            if add > 0 {
+                let add_a = f64::from(add) * a_f;
+                let add_v = f64::from(add) * v_f;
+                if let Some(c) = out[start..].iter_mut().find(|c| c.birth_year == birth_year) {
+                    c.shoot_count += add;
+                    c.orig_leaf_area += add_a;
+                    c.leaf_area += add_a;
+                    c.wood_vol += add_v;
+                } else {
+                    out.push(Cohort {
+                        birth_year,
+                        shoot_count: add,
+                        orig_leaf_area: add_a,
+                        leaf_area: add_a,
+                        wood_vol: add_v,
+                    });
+                }
+            }
+            seg.cohort_start = start as u32;
+            seg.cohort_len = (out.len() - start) as u16;
+        }
+        self.cohorts = out;
     }
 
     /// Compact dead segments while preserving strict parent-first topological order.

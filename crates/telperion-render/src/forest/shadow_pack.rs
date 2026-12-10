@@ -227,10 +227,7 @@ impl ShadowState {
                 .then(|| hero_pool.get(i))
                 .flatten();
             if hero_slot.is_none()
-                && matches!(
-                    tree.shadow_wood_kind(hero_slot, tier, wide_shadow),
-                    WoodCaster::Mid | WoodCaster::Far
-                )
+                && tree.shadow_wood_kind(hero_slot, tier, wide_shadow) == WoodCaster::Far
             {
                 if let Some(span) = tree.shadow_wood_span(tier) {
                     if let Some((jobs, out_offset)) = wood_jobs.get_mut(span.page as usize) {

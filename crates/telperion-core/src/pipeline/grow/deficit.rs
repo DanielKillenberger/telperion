@@ -1,7 +1,7 @@
 //! Pass 2 deficit path (uniform beta-scaling & integer-K replacement bisection)
 //! and unified `finalize_reserve_and_exude`.
 
-use super::arena::{merge_year_cohort, Arena, Cohort};
+use super::arena::{Arena, FlatCohorts};
 use super::mechanics::{solve_sections, AnnualSnapshot, SectionSolve};
 use super::traits::{ModelConstants, Traits};
 
@@ -33,7 +33,7 @@ pub struct DeficitCommit {
 pub fn run_deficit_branch(
     arena: &mut Arena,
     snapshot: &AnnualSnapshot,
-    mut per_seg_cohorts: Vec<Vec<Cohort>>,
+    cohorts: &FlatCohorts,
     surv_leaf: &[f64],
     surv_fvol: &[f64],
     n_rep: &[u32],
@@ -77,7 +77,7 @@ pub fn run_deficit_branch(
             arena.segs[i].sapwood = snapshot.s_kept[i] + dt;
             d_b_w += dt * arena.segs[i].length * rho_c;
         }
-        arena.replace_all_cohorts(per_seg_cohorts);
+        arena.commit_flat_cohorts(cohorts, &[], year_u16, a_f, v_f);
         let d_b = d_b_w * (1.0 + traits.coarse_root_ratio);
         let r_g = d_b * traits.growth_resp;
         let c_left = (c_pool - (d_b + r_g)).max(0.0);
@@ -164,10 +164,11 @@ pub fn run_deficit_branch(
             arena.segs[i].sapwood = best_sol.s_final[i];
         }
     }
+    let mut add_shoots = vec![0u32; n];
     for (idx, take) in best_picks {
-        merge_year_cohort(&mut per_seg_cohorts[idx], year_u16, take, a_f, v_f);
+        add_shoots[idx] = add_shoots[idx].saturating_add(take);
     }
-    arena.replace_all_cohorts(per_seg_cohorts);
+    arena.commit_flat_cohorts(cohorts, &add_shoots, year_u16, a_f, v_f);
     let d_b_fol = (best_k as f64) * c_shoot / (1.0 + traits.growth_resp);
     let d_b = best_sol.d_b_wood * (1.0 + traits.coarse_root_ratio) + d_b_fol;
     let r_g = d_b * traits.growth_resp;

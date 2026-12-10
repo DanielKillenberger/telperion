@@ -1764,10 +1764,10 @@
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/grow/mechanics.rs",
-    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "path": "crates/telperion-core/src/pipeline/grow/light.rs",
+    "site": "if kx0 > = 0 & & ky0 > = 0 & & kz0 > = 0 & & ( kx0 as usize ) + 1 < nx & & ( ky0 as usize ) + 1 < ny & & ( kz0 as usize ) + 1 < nz {",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "Lattice interior bounds check for branchless trilinear sampling in LightField::sample_field."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/mechanics.rs",
@@ -1777,7 +1777,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/mechanics.rs",
-    "site": ". max ( 0 . 0 )",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
@@ -1792,6 +1792,24 @@
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/mechanics.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/mechanics.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative section delta clamp in split trial-segment pass of solve_sections_into_scratch."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/mechanics.rs",
+    "site": ". max ( if e . is_stem { prim_floor } else { 0 . 0 } )",
+    "classification": "numeric",
+    "reason": "Primary stem section floor in split trial-segment pass of solve_sections_into_scratch."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/mechanics.rs",
@@ -1850,18 +1868,6 @@
   {
     "path": "crates/telperion-core/src/pipeline/grow/mechanics.rs",
     "site": "if r2 < = r1 * 1 . 0005 {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/mechanics.rs",
-    "site": "if req_at ( hi_fast ) < = hi_fast * 1 . 0002 {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/mechanics.rs",
-    "site": "if req_at ( hi_fast ) < = hi_fast * 1 . 0002 {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },

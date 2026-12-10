@@ -50,13 +50,16 @@ impl BandShares {
                 let along = a.1 * w + b.1 * u + c.1 * v;
                 let across = a.2 * w + b.2 * u + c.2 * v;
                 let edge = across.abs().max(along);
-                // Every width whose band this piece falls in.
+                // Every width whose band this piece falls in (accumulated via prefix sum below).
                 let from = ((1.0 - edge) / WIDEST * STEPS as f64).max(0.0).ceil() as usize;
-                for bin in bins.iter_mut().skip(from) {
-                    *bin += piece;
+                if from <= STEPS {
+                    bins[from] += piece;
                 }
                 total += piece;
             }
+        }
+        for i in 1..=STEPS {
+            bins[i] += bins[i - 1];
         }
         Self(bins.map(|a| (a / total.max(1e-30)) as f32))
     }

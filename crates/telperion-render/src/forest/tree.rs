@@ -9,6 +9,7 @@ use crate::{
     device::{Gpu, RenderError, Result},
     forest::{
         arena::{FoliageArena, FoliageSpan, WoodArena, WoodSpan},
+        curve_arena::{CurveSpan, ForestCurveArena},
         gpu_table::{FarWindState, ForestGpuTable, ForestMaterialGpu, ForestTreeGpu},
         hero_pool::{HeroSlot, HeroSource},
         ForestTier, TreePlacement,
@@ -43,8 +44,7 @@ pub(crate) enum WoodCaster {
     None = 0,
     Hero = 1,
     HeroMid = 2,
-    Mid = 3,
-    Far = 4,
+    Far = 3,
 }
 
 /// Lightweight per-tree metadata and arena spans (~1 KB CPU, zero per-tree GPU allocations).
@@ -65,7 +65,7 @@ pub(crate) struct ForestTree {
     pub(crate) leaf_radius: f32,
     pub(crate) motion: telperion_core::motion::MotionRig,
     pub(crate) material_id: u32,
-    pub(crate) wood_mid: Option<WoodSpan>,
+    pub(crate) curve_span: Option<CurveSpan>,
     pub(crate) wood_far: Option<WoodSpan>,
     pub(crate) foliage: Option<FoliageSpan>,
     pub(crate) far_wind: FarWindState,
@@ -103,6 +103,7 @@ impl ForestTree {
         placement: TreePlacement,
         initial_prefix: f32,
         hero_source: HeroSource,
+        curve_arena: &mut ForestCurveArena,
         wood_arena: &mut WoodArena,
         foliage_arena: &mut FoliageArena,
         gpu_table: &mut ForestGpuTable,
@@ -128,8 +129,16 @@ impl ForestTree {
         .map(|v| v as f32);
         let smooth_bark = crate::wood::smooth_bark(&material);
         let section_roundness = mesh.foliage.element.section_roundness;
-        let leaf_radius = crate::select::frame::sphere(&mesh.foliage.element)[3];
-        let band_shares = BandShares::of(&mesh.foliage.element);
+        let bucket = foliage_arena.intern_element(&mesh.foliage.element);
+        let (band_shares, leaf_radius) = foliage_arena
+            .bucket(bucket)
+            .map(|b| (b.band_shares, b.leaf_radius))
+            .unwrap_or_else(|| {
+                (
+                    BandShares::of(&mesh.foliage.element),
+                    crate::select::frame::sphere(&mesh.foliage.element)[3],
+                )
+            });
         let crown = crate::submit::crown_of(&mesh.foliage);
         let leaf_reference = mesh.foliage.instances.reference;
 
@@ -141,8 +150,9 @@ impl ForestTree {
             1.0,
         );
         let material_id = gpu_table.intern_material(mat_gpu)?;
-        let (wood_mid, wood_far) = wood_arena.push_tree(tree_id, &mesh.curve)?;
-        let foliage_span = foliage_arena.push_foliage(&mesh.foliage)?;
+        let curve_span = curve_arena.push_curve(tree_id, &mesh.curve)?;
+        let wood_far = wood_arena.push_tree(tree_id, &mesh.curve)?;
+        let foliage_span = foliage_arena.push_foliage_bucket(bucket, &mesh.foliage.instances)?;
         let foliage = (foliage_span.resident_count > 0).then_some(foliage_span);
 
         let active_prefix = foliage.map_or(1.0, |s| {
@@ -183,7 +193,7 @@ impl ForestTree {
             leaf_radius,
             motion: mesh.motion,
             material_id,
-            wood_mid,
+            curve_span,
             wood_far,
             foliage,
             far_wind,
@@ -197,20 +207,9 @@ impl ForestTree {
         })
     }
 
-    /// Wood span drawn in the batched vegetation pass for `tier`.
-    pub(crate) fn veg_wood_span(&self, tier: ForestTier) -> Option<WoodSpan> {
-        match tier {
-            ForestTier::Far => self.wood_far.or(self.wood_mid),
-            _ => self.wood_mid.or(self.wood_far),
-        }
-    }
-
-    /// Wood span drawn in the batched shadow pass for `tier`.
-    pub(crate) fn shadow_wood_span(&self, tier: ForestTier) -> Option<WoodSpan> {
-        match tier {
-            ForestTier::Far | ForestTier::Culled => self.wood_far.or(self.wood_mid),
-            ForestTier::Hero | ForestTier::Mid => self.wood_mid.or(self.wood_far),
-        }
+    /// Wood span drawn in the batched shadow and reflection passes.
+    pub(crate) fn shadow_wood_span(&self, _tier: ForestTier) -> Option<WoodSpan> {
+        self.wood_far
     }
 
     pub(crate) fn shadow_wood_kind(
@@ -232,13 +231,10 @@ impl ForestTree {
                 };
             }
         }
-        let (has_mid, has_far) = (self.wood_mid.is_some(), self.wood_far.is_some());
-        match (tier, has_mid, has_far) {
-            (ForestTier::Hero | ForestTier::Mid, true, _) => WoodCaster::Mid,
-            (ForestTier::Hero | ForestTier::Mid, false, true) => WoodCaster::Far,
-            (ForestTier::Far | ForestTier::Culled, _, true) => WoodCaster::Far,
-            (ForestTier::Far | ForestTier::Culled, true, false) => WoodCaster::Mid,
-            _ => WoodCaster::None,
+        if self.wood_far.is_some() {
+            WoodCaster::Far
+        } else {
+            WoodCaster::None
         }
     }
 
