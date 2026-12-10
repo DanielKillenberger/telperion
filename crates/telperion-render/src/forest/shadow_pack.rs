@@ -340,10 +340,12 @@ fn caster_state_hash(
             mix(u64::from(shadow_prefix.to_bits()));
             mix(u64::from(effective_stride));
         } else {
-            let (active, share) = tree.active_foliage_count(tree.active_prefix);
+            let (active, _) = tree.active_foliage_count(tree.active_prefix);
+            let total = tree.foliage.map_or(1, |s| s.total_count.max(1));
+            let quantized_share = (active as f32 / total as f32).clamp(1e-4, 1.0);
             mix(0);
             mix(u64::from(active.div_ceil(batch_shadow_stride)));
-            mix(u64::from(share.to_bits()));
+            mix(u64::from(quantized_share.to_bits()));
             mix(u64::from(batch_shadow_stride));
         }
     }

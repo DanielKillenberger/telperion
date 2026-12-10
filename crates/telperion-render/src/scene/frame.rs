@@ -21,6 +21,12 @@ pub(crate) struct FrameInput<'a> {
     pub scatter: f32,
     /// Hero Bayer 4x4 screen-door crossfade threshold in (0, 1); 0 when dormant.
     pub hero_fade: f32,
+    /// Far-wind 1-cantilever pose `[bend_x, bend_z, inv_height]` used during
+    /// Mid <-> Hero wind alignment (`[0; 3]` when dormant).
+    pub far_wind_sway: [f32; 3],
+    /// Hero wind blend weight in `[0, 1]` (`0` = FarWindState pose, `1` = full
+    /// hierarchical WindSolver displacement).
+    pub wind_blend: f32,
 }
 
 impl Scene {
@@ -50,10 +56,12 @@ impl Scene {
         view: View,
     ) {
         let input = self.frame_input(row);
-        let organ_dst = self
-            .organ_reference
-            .filter(|_| view != View::Leaf)
-            .map(|(reference, radius)| (&*self.organ_uniforms, reference, radius));
+        let organ_dst =
+            self.organ_reference
+                .filter(|_| view != View::Leaf)
+                .map(|(reference, radius)| {
+                    (&*self.organ_uniforms, reference, radius, self.organ_prefix)
+                });
         write_tree_uniforms(
             gpu,
             &self.uniforms,
@@ -109,6 +117,8 @@ impl Scene {
             foliage_prefix: self.foliage_prefix,
             scatter: self.scatter,
             hero_fade: 0.0,
+            far_wind_sway: [0.0; 3],
+            wind_blend: 1.0,
         }
     }
 
@@ -124,7 +134,7 @@ impl Scene {
 pub(crate) fn write_tree_uniforms(
     gpu: &Gpu,
     buffer: &wgpu::Buffer,
-    organ_target: Option<(&wgpu::Buffer, telperion_core::foliage::Reference, f32)>,
+    organ_target: Option<(&wgpu::Buffer, telperion_core::foliage::Reference, f32, f32)>,
     input: &FrameInput<'_>,
     camera: &crate::Camera,
     viewport: (u32, u32),
@@ -139,8 +149,8 @@ pub(crate) fn write_tree_uniforms(
     }
     gpu.queue
         .write_buffer(buffer, 0, bytemuck::bytes_of(&uniforms));
-    if let Some((organ_buf, reference, radius)) = organ_target {
-        let mut organ = organ(uniforms, input.material, reference, radius);
+    if let Some((organ_buf, reference, radius, prefix)) = organ_target {
+        let mut organ = organ(uniforms, input.material, reference, radius, prefix);
         organ.stalk = input.stalk;
         if input.mask {
             organ.clay = [1.0, 1.0, 1.0, organ.clay[3]];
@@ -194,8 +204,11 @@ fn build_uniforms(
         let half = (b.max - b.min) * 0.5;
         colour(half.x, half.y, half.z, 0.0)
     });
-    let [wind, motion_trunk, motion_branch, motion_gust] =
+    let [wind, motion_trunk, motion_branch, mut motion_gust] =
         wind_uniforms(row, input.motion, input.wind_time, view);
+    motion_gust[1] = input.far_wind_sway[0];
+    motion_gust[2] = input.far_wind_sway[1];
+    motion_gust[3] = input.far_wind_sway[2];
     Uniforms {
         view_projection: camera.view_projection(aspect),
         sky: linear(SKY_LIGHT),
@@ -367,7 +380,12 @@ fn build_uniforms(
             m.blade_grain_scale,
             m.blade_grain_strength,
         ),
-        plate_profile: colour(m.plate_edge_shape, 0.0, 0.0, f64::from(input.hero_fade)),
+        plate_profile: colour(
+            m.plate_edge_shape,
+            0.0,
+            f64::from(input.wind_blend),
+            f64::from(input.hero_fade),
+        ),
         leaf_dead: colour(
             m.leaf_dead_red,
             m.leaf_dead_green,
@@ -444,6 +462,7 @@ fn organ(
     m: &telperion_core::material::MaterialParams,
     reference: telperion_core::foliage::Reference,
     radius: f32,
+    prefix: f32,
 ) -> Uniforms {
     let colour = |r: f64, g: f64, b: f64, w: f32| [r as f32, g as f32, b as f32, w];
     u.leaf_front = colour(
@@ -481,7 +500,7 @@ fn organ(
         reference.extent.x,
         reference.extent.y,
         reference.extent.z,
-        1.0,
+        prefix.clamp(1e-4, 1.0),
     );
     u
 }
@@ -515,6 +534,7 @@ mod tests {
             &m,
             telperion_core::foliage::Reference::default(),
             0.0,
+            1.0,
         );
         assert_eq!((o.leaf_reflection[3], o.reflectance[2]), (0.0, 0.0));
         assert_eq!((o.reflectance[0], o.reflectance[1]), (0.1, 0.2));
@@ -533,6 +553,7 @@ mod tests {
             &m,
             telperion_core::foliage::Reference::default(),
             0.0,
+            1.0,
         );
         assert_eq!(o.canopy, [0.0, 0.3, 0.4, 0.2]);
     }
@@ -554,6 +575,7 @@ mod tests {
             &m,
             telperion_core::foliage::Reference::default(),
             0.0,
+            1.0,
         );
         assert_eq!(o.bloom_eye, [0.2, 0.15, 0.05, 0.3]);
         assert_eq!(leaves.bloom_eye, [0.0; 4]);

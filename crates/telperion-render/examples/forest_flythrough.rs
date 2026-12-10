@@ -290,6 +290,7 @@ fn build(gpu: Gpu) -> Result<(ForestRenderer, Refiner), String> {
         mid_hold: 0.85,
         hero_ramp: 0.25,
         hero_ramp_rate: 0.08,
+        prewarm: 0.62,
         ..Default::default()
     });
     let started = Instant::now();
@@ -363,20 +364,25 @@ fn keyframes(forest: &mut ForestRenderer, refiner: &mut Refiner, dir: &Path) -> 
         // Heroes and lets them settle before it is timed and written.
         settle(forest, refiner, &[camera], &frame, (w, h))?;
         let mut stats = ForestStats::default();
-        let mut ms = 0.0;
+        let mut parts = [0.0f64; 4];
         for _ in 0..3 {
             stats = forest.draw_timed(&camera, (w, h), frame.target(), session.timed());
             session.resolve(forest.gpu());
-            ms = session
-                .read_ms(forest.gpu())
-                .map_err(|e| e.to_string())?
-                .iter()
-                .sum();
+            parts = session.read_ms(forest.gpu()).map_err(|e| e.to_string())?;
         }
+        let ms: f64 = parts.iter().sum();
         let still = forest.render(&camera, w, h).map_err(|e| e.to_string())?;
         let path = dir.join(format!("keyframe-{i}-{t:04.1}s.png"));
         write_png(&path, &still).map_err(|e| e.to_string())?;
-        println!("{i},{t:.1},{},{},{ms:.3}", tiers(&stats), stats.draw_calls);
+        println!(
+            "{i},{t:.1},{},{},{ms:.3} ({:.2}+{:.2}+{:.2}+{:.2})",
+            tiers(&stats),
+            stats.draw_calls,
+            parts[0],
+            parts[1],
+            parts[2],
+            parts[3]
+        );
     }
     if let Some(error) = forest.frame_error() {
         return Err(error);
@@ -384,10 +390,12 @@ fn keyframes(forest: &mut ForestRenderer, refiner: &mut Refiner, dir: &Path) -> 
     let mem = forest.gpu_bytes();
     let mib = |b: u64| b as f64 / (1024.0 * 1024.0);
     println!(
-        "gpu_bytes: total={:.2} MiB | wood={:.2} MiB | foliage={:.2} MiB | gpu_table={:.2} MiB | hero_pool={:.2} MiB | terrain={:.2} MiB | undergrowth={:.2} MiB | post={:.2} MiB",
+        "gpu_bytes: total={:.2} MiB | wood={:.2} MiB | foliage={:.2} MiB (resident={:.2} MiB, selector={:.2} MiB) | gpu_table={:.2} MiB | hero_pool={:.2} MiB | terrain={:.2} MiB | undergrowth={:.2} MiB | post={:.2} MiB",
         mib(mem.total),
         mib(mem.wood_arena),
         mib(mem.foliage_arena),
+        mib(forest.foliage_resident_bytes()),
+        mib(forest.foliage_selector_bytes()),
         mib(mem.gpu_table),
         mib(mem.hero_pool),
         mib(mem.terrain),

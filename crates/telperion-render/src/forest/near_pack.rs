@@ -338,11 +338,13 @@ fn near_caster_hash(
     mix(near_batched.len() as u64);
     for &i in near_batched {
         let tree = &trees[i];
-        let (active, share) = tree.active_foliage_count(tree.active_prefix);
+        let (active, _) = tree.active_foliage_count(tree.active_prefix);
+        let total = tree.foliage.map_or(1, |s| s.total_count.max(1));
+        let quantized_share = (active as f32 / total as f32).clamp(1e-4, 1.0);
         mix(i as u64);
         mix(u64::from(tree.wood_far.is_some()));
         mix(u64::from(active));
-        mix(u64::from(share.to_bits()));
+        mix(u64::from(quantized_share.to_bits()));
     }
     hash
 }

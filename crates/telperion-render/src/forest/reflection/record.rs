@@ -96,25 +96,46 @@ impl ForestRenderer {
         };
         mirror.ready(&self.gpu, viewport, plan.is_some());
         let Some(plan) = plan else {
+            mirror.wood_dirty = false;
             return;
         };
-        if let Err(err) = mirror.packs.prepare_veg_packs(
+        let mut visible: Vec<(usize, f64)> = self
+            .trees
+            .iter()
+            .zip(&plan.tiers)
+            .enumerate()
+            .filter_map(|(i, (tree, &tier))| {
+                matches!(tier, ForestTier::Mid | ForestTier::Far).then(|| {
+                    let centre = (tree.world_bounds.min + tree.world_bounds.max) * 0.5;
+                    (i, (centre - plan.camera.position).length_squared())
+                })
+            })
+            .collect();
+        visible.sort_by(|a, b| a.1.total_cmp(&b.1));
+        let hard_limit = self.foliage_selector.hard_limit();
+        if let Err(err) = mirror.foliage.prepare(
             &self.gpu,
+            &self.foliage_selector.pipelines,
             &self.batch,
             &self.foliage_arena,
+            &self.gpu_table,
             &self.trees,
-            &plan.tiers,
+            &visible,
             &[],
             &[],
             self.revision,
             &plan.camera,
             plan.size,
             self.policy,
+            true,
+            true,
+            hard_limit,
         ) {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
             return;
         }
-        if mirror.packs.veg_dirty {
+        mirror.wood_dirty = mirror.foliage.dirty();
+        if mirror.wood_dirty {
             let num_wood_pages = self.wood_arena.pages().len();
             while mirror.wood_packs.len() < num_wood_pages {
                 mirror
@@ -209,17 +230,18 @@ impl ForestRenderer {
                 stats.draw_calls += drawn.draw_calls;
                 stats.triangles = stats.triangles.saturating_add(drawn.triangles);
             }
-            for (&(bucket_id, _), slot) in &mirror.packs.veg_foliage_packs {
-                let (Some(bucket), Some(batch_group)) =
-                    (self.foliage_arena.bucket(bucket_id), slot.group())
-                else {
+            for (&(bucket_id, _), slot) in &mirror.foliage.slots {
+                if !slot.active() {
+                    continue;
+                }
+                let Some(bucket) = self.foliage_arena.bucket(bucket_id) else {
                     continue;
                 };
-                let drawn = mirror.pipelines.draw_foliage(
+                let drawn = mirror.pipelines.draw_foliage_indirect(
                     &mut pass,
-                    [scene_group, table_group, shadow_group, batch_group],
+                    [scene_group, table_group, shadow_group],
                     bucket,
-                    slot.pack.instance_count(),
+                    slot,
                 );
                 stats.draw_calls += drawn.draw_calls;
                 stats.triangles = stats.triangles.saturating_add(drawn.triangles);

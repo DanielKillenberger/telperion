@@ -3,6 +3,7 @@ mod arena;
 mod batch;
 mod csm;
 mod curve_arena;
+mod foliage_select;
 mod gpu_table;
 mod hero_pool;
 pub mod landscape;

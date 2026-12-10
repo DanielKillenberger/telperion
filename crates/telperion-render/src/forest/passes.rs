@@ -67,19 +67,23 @@ impl ForestRenderer {
     ) -> Result<(ForestStats, u32)> {
         let (mut stats, snap) = self.draw_core(camera, viewport, target, None);
         self.check_draw_errors()?;
-        let (curve_tris, needs_redraw) =
+        let (curve_tris, curve_redraw) =
             self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
+        let (_, foliage_redraw) = self.foliage_selector.read_drawn_blocking(&self.gpu)?;
         self.check_draw_errors()?;
-        if !needs_redraw {
+        if !curve_redraw && !foliage_redraw {
             return Ok((stats, curve_tris));
         }
-        let curve_tris = self.retry_curve_frame(camera, viewport, target, &snap, &mut stats)?;
+        let curve_tris = self.retry_dynamic_frame(camera, viewport, target, &snap, &mut stats)?;
         Ok((stats, curve_tris))
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     fn check_draw_errors(&mut self) -> Result<()> {
         if let Some(err) = self.last_curve_error.take() {
+            return Err(self.gpu.lost().unwrap_or(err));
+        }
+        if let Some(err) = self.last_foliage_error.take() {
             return Err(self.gpu.lost().unwrap_or(err));
         }
         if let Some(detail) = self.frame_error() {
@@ -92,7 +96,7 @@ impl ForestRenderer {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn retry_curve_frame(
+    fn retry_dynamic_frame(
         &mut self,
         camera: &Camera,
         viewport: (u32, u32),
@@ -101,6 +105,25 @@ impl ForestRenderer {
         stats: &mut ForestStats,
     ) -> Result<u32> {
         let scopes = self.gpu.scopes();
+        if let Err(err) = self.foliage_selector.prepare(
+            &self.gpu,
+            &self.batch,
+            &self.foliage_arena,
+            &self.gpu_table,
+            &self.trees,
+            &snap.tiers,
+            &snap.heroes,
+            &snap.fading,
+            self.revision,
+            camera,
+            viewport,
+            self.policy,
+            true,
+        ) {
+            self.gpu.watch(scopes, self.frame_failed.clone());
+            *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+            return Err(self.gpu.lost().unwrap_or(err));
+        }
         if let Err(err) = self.curve_arena.prepare(
             &self.gpu,
             &self.gpu_table,
@@ -118,15 +141,18 @@ impl ForestRenderer {
         }
         *stats = snap.pre_veg_stats;
         let mut encoder = self.gpu.encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("forest curve retry"),
+            label: Some("forest dynamic retry"),
         });
-        if self.curve_arena.dirty() {
+        self.foliage_selector.clear_cursors(&mut encoder);
+        if self.curve_arena.dirty() || self.foliage_selector.dirty() {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                label: Some("forest curve retry"),
+                label: Some("forest dynamic retry"),
                 timestamp_writes: None,
             });
+            self.foliage_selector.dispatch(&mut pass);
             self.curve_arena.dispatch(&mut pass);
         }
+        self.foliage_selector.finish(&mut encoder);
         self.curve_arena.finish(&mut encoder);
         let ctx = FrameContext {
             camera,
@@ -141,14 +167,16 @@ impl ForestRenderer {
         self.last_drawn_curve_tris =
             self.record_present(&mut encoder, &ctx, target, snap.graded, None, stats);
         self.gpu.submit([encoder.finish()]);
+        self.foliage_selector.submitted();
         self.curve_arena.submitted();
         self.gpu.watch(scopes, self.frame_failed.clone());
-        let (curve_tris, still_needs) =
+        let (curve_tris, curve_still) =
             self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
+        let (_, fol_still) = self.foliage_selector.read_drawn_blocking(&self.gpu)?;
         self.check_draw_errors()?;
-        if still_needs {
+        if curve_still || fol_still {
             return Err(RenderError::DeviceRefused {
-                requirement: "forest curve output capacity".into(),
+                requirement: "forest dynamic output capacity".into(),
                 detail: "output buffer capacity still overflowed after retry".into(),
             });
         }
@@ -194,6 +222,7 @@ impl ForestRenderer {
     ) -> (ForestStats, RetrySnapshot) {
         self.recover_from_error();
         self.last_curve_error = None;
+        self.last_foliage_error = None;
         self.frame_index = self.frame_index.wrapping_add(1);
         let graded = self.ready_post(viewport, &target);
         let scopes = self.gpu.scopes();
@@ -316,10 +345,11 @@ impl ForestRenderer {
             (false, None)
         };
 
-        if let Err(err) = self.batch_state.prepare_veg_packs(
+        if let Err(err) = self.foliage_selector.prepare(
             &self.gpu,
             &self.batch,
             &self.foliage_arena,
+            &self.gpu_table,
             &self.trees,
             &tiers,
             &heroes,
@@ -328,8 +358,10 @@ impl ForestRenderer {
             camera,
             viewport,
             self.policy,
+            true,
         ) {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+            self.last_foliage_error = Some(err);
         }
         if let Err(err) = self.curve_arena.prepare(
             &self.gpu,
@@ -449,6 +481,10 @@ impl ForestRenderer {
             self.record_present(&mut encoder, &ctx, target, graded, veg_w, &mut stats);
 
         self.gpu.submit([encoder.finish()]);
+        self.foliage_selector.submitted();
+        if let Some(mirror) = self.reflection.as_mut().filter(|m| m.active()) {
+            mirror.foliage.submitted();
+        }
         self.curve_arena.submitted();
         for &i in &fitted_heroes {
             if let Some(hero) = self.hero_pool.get_mut(i).and_then(|s| s.wood_hero.as_mut()) {
@@ -604,6 +640,7 @@ impl ForestRenderer {
                 tree.spawn_blend = 1.0;
             } else {
                 tree.hero_blend = 0.0;
+                tree.hero_wind_blend = 0.0;
                 tree.hero_retiring = false;
             }
             match tier {
@@ -704,7 +741,8 @@ impl ForestRenderer {
                 // match `mid_prefix_at(norm_px)`, while steady Heroes keep
                 // `mid_prefix` aligned for the creek's planar mirror.
                 ForestTier::Hero => {
-                    let target = if tree.hero_blend < 0.999 {
+                    let (_, _, in_bayer) = tree.hero_transition_weights();
+                    let target = if in_bayer {
                         self.policy.mid_prefix_at(tree.norm_px)
                     } else {
                         mirror
@@ -742,9 +780,14 @@ impl ForestRenderer {
                 }
             };
             tree.active_prefix = next_prefix;
-            let fade = if tier == ForestTier::Hero && tree.hero_blend < 0.999 {
-                fading.push(i);
-                tree.hero_blend.clamp(0.0, 0.999)
+            let fade = if tier == ForestTier::Hero {
+                let (bayer, _, in_bayer) = tree.hero_transition_weights();
+                if in_bayer {
+                    fading.push(i);
+                    bayer
+                } else {
+                    0.0
+                }
             } else if tier != ForestTier::Culled && tree.spawn_blend < 0.999 {
                 fading.push(i);
                 -(1.0 - tree.spawn_blend).clamp(0.001, 0.999)
@@ -774,7 +817,7 @@ impl ForestRenderer {
         }
         if any_prefix_changed {
             if let Some(mirror) = self.reflection.as_mut() {
-                mirror.packs.invalidate();
+                mirror.foliage.invalidate();
             }
         }
         self.wood_arena.sync(&self.gpu);

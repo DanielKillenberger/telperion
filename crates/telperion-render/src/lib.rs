@@ -290,6 +290,7 @@ impl Renderer {
             .set_leaf_reference(mesh.foliage.instances.reference);
         self.scene.set_leaf(&mesh.foliage.element);
         self.scene.set_foliage_prefix(1.0);
+        self.scene.set_organ_prefix(1.0);
         self.scene.set_motion(mesh.motion);
         self.bounds = Some(mesh.bounds);
         self.level_deviations = mesh
@@ -701,6 +702,7 @@ impl Renderer {
             }
         }
         self.scene.set_foliage_prefix(self.foliage.prefix_share());
+        self.scene.set_organ_prefix(self.organ.prefix_share());
         self.scene
             .set_frame(&self.gpu, camera, viewport, &light, self.view);
         let (shadow_active, shadow_prefix) = self.foliage.shadow_prefix();

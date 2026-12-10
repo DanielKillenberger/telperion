@@ -73,10 +73,16 @@ fn vertex(
         centre = unit_seat(unit_rachis(id), u.leaf_box_min.xyz, u.leaf_box_extent.xyz);
         reach = u.stalk.x + u.stalk.w + u.leaf_box_min.w;
     }
-    let depth = max((u.view_projection * vec4<f32>(centre, 1.0)).w, 1e-4);
+    let depth = max(dot(centre - u.eye.xyz, u.ray_forward.xyz), 1e-4);
     let prefix_keep = select(clamp(u.leaf_box_extent.w, 1e-4, 1.0), 1.0, organ);
-    let kept = sqrt(max(min(prefix_keep, leaf_kept(2.0 * reach * u.eye.w / depth)), 1e-4));
-    var world = placement * vec4<f32>(position / select(kept, 1.0, organ), 1.0);
+    let raw_kept = leaf_kept(2.0 * reach * u.eye.w / depth);
+    let kept = sqrt(max(min(prefix_keep, raw_kept), 1e-4));
+    let leaf_draw_scale = select(
+        leaf_emerge_ratio_scale(prefix_keep, raw_kept, leaf_draw_rank(words)),
+        1.0,
+        organ,
+    );
+    var world = placement * vec4<f32>(position * leaf_draw_scale, 1.0);
     var facing = (placement * vec4<f32>(normal, 0.0)).xyz;
     // A flower's stalks (fn-253) run between ends no transform of the
     // floret moves, at widths in metres: laid from the instance, never
@@ -109,10 +115,10 @@ fn vertex(
         let seat = select(placement[3].xyz, centre, organ);
         let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
         let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
-        let xform = eval_limb(seat, limbs[l_idx]);
+        let xform = blend_far_wind(seat, eval_limb(seat, limbs[l_idx]), u.motion_gust.yzw, u.plate_profile.z);
         if (!organ && !stalk) {
             let q_hinge = leaf_hinge_quat(seat, id, u.wind.w, xform.gust, u.motion_branch.z);
-            let local_pos = qrot(q_hinge, position / kept);
+            let local_pos = qrot(q_hinge, position * leaf_draw_scale);
             let local_nrm = qrot(q_hinge, normal);
             world = placement * vec4<f32>(local_pos, 1.0);
             facing = (placement * vec4<f32>(local_nrm, 0.0)).xyz;

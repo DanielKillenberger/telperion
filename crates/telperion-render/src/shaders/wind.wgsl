@@ -58,6 +58,35 @@ fn eval_limb(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
     return out;
 }
 
+/// Blends a Hero hierarchical `LimbTransform` from the tree's 1-cantilever
+/// `FarWindState` pose at `blend = 0` to full hierarchical displacement at
+/// `blend = 1`, so Mid <-> Hero crossfades overlap spatially with zero wind
+/// double-vision ghosting. Completely dormant when `far_sway.z <= 0` or `blend >= 1`.
+fn blend_far_wind(
+    rest_pos: vec3<f32>,
+    hero: LimbTransform,
+    far_sway: vec3<f32>,
+    blend: f32,
+) -> LimbTransform {
+    if (far_sway.z <= 0.0 || blend >= 1.0) {
+        return hero;
+    }
+    let s = clamp(rest_pos.y * far_sway.z, 0.0, 1.0);
+    let rv = vec3<f32>(far_sway.y, 0.0, -far_sway.x);
+    let q_chord = quat_from_rotvec(rv * (0.5 * s));
+    let q_tan = quat_from_rotvec(rv * s);
+    let far_pos = qrot(q_chord, vec3<f32>(0.0, rest_pos.y, 0.0))
+        + qrot(q_tan, vec3<f32>(rest_pos.x, 0.0, rest_pos.z));
+    let t = clamp(blend, 0.0, 1.0);
+    let smooth_t = t * t * (3.0 - 2.0 * t);
+    var out: LimbTransform;
+    out.pos = mix(far_pos, hero.pos, smooth_t);
+    let sign_q = select(1.0, -1.0, dot(q_tan, hero.rot) < 0.0);
+    out.rot = normalize(mix(q_tan, hero.rot * sign_q, smooth_t));
+    out.gust = hero.gust * smooth_t;
+    return out;
+}
+
 // Rigid petiole-hinged leaf flutter: pure pitch (blade cross-axis) and roll
 // (midrib twist) around the petiole origin (0, 0, 0). Preserves exact blade
 // geometry while rotating normals for natural canopy shimmer.

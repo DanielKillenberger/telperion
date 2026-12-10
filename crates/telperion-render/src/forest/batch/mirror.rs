@@ -5,7 +5,10 @@ use super::{ForestBatch, FOLIAGE_NRM, FOLIAGE_POS, FOLIAGE_UV, WOOD_ATTRS};
 use crate::{
     curve::VERTEX_FLOATS,
     device::Gpu,
-    forest::arena::ElementBucket,
+    forest::{
+        arena::ElementBucket,
+        foliage_select::{FoliageSelectSlot, DRAW_ARG_STRIDE},
+    },
     pass::{lit_pipeline, Depth, Stage, Surface},
     FrameStats,
 };
@@ -54,7 +57,7 @@ impl ForestBatch {
                 Some(scene_layout),
                 Some(&self.table_layout),
                 Some(shadow_layout),
-                Some(&self.foliage_batch_layout),
+                Some(&self.foliage_draw_layout),
             ],
             &self.foliage_module,
             surface,
@@ -99,34 +102,36 @@ impl MirrorPipelines {
         }
     }
 
-    /// Draws one packed foliage bucket at its coarsest level; `groups` are
-    /// the scene, the tables, the shadow maps and the bucket's placements.
-    pub(crate) fn draw_foliage(
+    /// Draws one view-evaluated foliage bucket in the mirror at level 0.
+    pub(crate) fn draw_foliage_indirect(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
-        groups: [&wgpu::BindGroup; 4],
+        groups: [&wgpu::BindGroup; 3],
         bucket: &ElementBucket,
-        instance_count: u32,
+        slot: &FoliageSelectSlot,
     ) -> FrameStats {
-        if instance_count == 0 || bucket.coarsest_range.is_empty() {
+        if !slot.active() || bucket.levels.is_empty() {
             return FrameStats::default();
         }
-        let Some((pos, nrm, uv, idx)) = bucket.buffers() else {
+        let (Some((pos, nrm, uv, idx)), Some(draw_group)) = (bucket.buffers(), slot.draw_group())
+        else {
             return FrameStats::default();
         };
-        for (slot, group) in (0u32..).zip(groups) {
-            pass.set_bind_group(slot, group, &[]);
+        for (slot_idx, group) in (0u32..).zip(groups) {
+            pass.set_bind_group(slot_idx, group, &[]);
         }
         pass.set_pipeline(&self.foliage);
         pass.set_vertex_buffer(0, pos.slice(..));
         pass.set_vertex_buffer(1, nrm.slice(..));
         pass.set_vertex_buffer(2, uv.slice(..));
         pass.set_index_buffer(idx.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(bucket.coarsest_range.clone(), 0, 0..instance_count);
+        pass.set_bind_group(3, draw_group, &[0]);
+        pass.draw_indexed_indirect(slot.draw_args(), 0 * DRAW_ARG_STRIDE);
+        let instances = slot.candidate_count();
         FrameStats {
             draw_calls: 1,
-            triangles: bucket.coarsest_tris.saturating_mul(instance_count),
-            instances: instance_count,
+            triangles: bucket.coarsest_tris.saturating_mul(instances),
+            instances,
         }
     }
 }

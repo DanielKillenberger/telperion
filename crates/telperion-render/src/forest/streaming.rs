@@ -23,11 +23,11 @@ use crate::{
 pub(crate) const MAX_STREAMING_UPLOADS_PER_FRAME: usize = 1;
 /// Share of `hero_px` from which a ready mesh is built into a spare Hero
 /// slot ahead of its tier, so the slot is resident when the tree arrives.
-const PREWARM_UPLOAD: f64 = 0.72;
+const PREWARM_UPLOAD: f64 = 0.62;
 /// Share of the `prewarm` line below which a waiting mesh is let go.
 const PREWARM_RELEASE: f64 = 0.8;
 /// Most trees the pre-warm asks for beyond `max_heroes`, closest first.
-const PREWARM_LEAD: usize = 2;
+const PREWARM_LEAD: usize = 3;
 /// Frames a submitted Hero mesh stays queued even while its tree is still
 /// approaching from a look-ahead camera query, preventing look-ahead thrash.
 const PENDING_GRACE_FRAMES: u64 = 90;
@@ -49,7 +49,7 @@ impl ForestRenderer {
     /// The streamed trees whose full mesh should be refined now, closest
     /// first: visible trees past the `prewarm` share of `hero_px` (every
     /// visible one under a forced Hero tier) that are neither resident nor
-    /// already submitted, at most `max_heroes + 2` of them.
+    /// already submitted, at most `max_heroes + PREWARM_LEAD` of them.
     pub fn wanted_heroes(&self, camera: &Camera, viewport: (u32, u32)) -> Vec<usize> {
         let forced = self.policy.forced;
         if forced.is_some_and(|tier| tier != ForestTier::Hero) {
@@ -154,6 +154,7 @@ impl ForestRenderer {
             prefixes[id] = Some(self.policy.mid_prefix_at(self.trees[id].norm_px));
             self.trees[id].last_tier = ForestTier::Mid;
             self.trees[id].hero_blend = 0.0;
+            self.trees[id].hero_wind_blend = 0.0;
             stats.hero_trees = stats.hero_trees.saturating_sub(1);
             stats.mid_trees += 1;
             false
@@ -242,13 +243,28 @@ impl ForestRenderer {
         let first_frame = self.frame_index <= 1;
         let tree = &mut self.trees[id];
         let target = if tree.hero_retiring { 0.0 } else { 1.0 };
-        tree.hero_blend = if first_frame || policy.hero_ramp <= 0.0 || policy.hero_ramp_rate <= 0.0
-        {
-            target
+        if first_frame || policy.hero_ramp <= 0.0 || policy.hero_ramp_rate <= 0.0 {
+            tree.hero_blend = target;
+            tree.hero_wind_blend = target;
         } else {
             let rate = policy.hero_ramp_rate.max(0.0);
-            tree.hero_blend + (target - tree.hero_blend).clamp(-rate, rate)
-        };
+            if tree.hero_retiring {
+                if tree.hero_wind_blend > 1e-4 {
+                    tree.hero_wind_blend =
+                        (tree.hero_wind_blend - super::tree::HERO_WIND_RETIRE_RATE).max(0.0);
+                } else {
+                    tree.hero_blend = (tree.hero_blend - rate).max(0.0);
+                }
+            } else {
+                tree.hero_blend = (tree.hero_blend + rate).min(1.0);
+                if tree.hero_blend >= 0.999 {
+                    tree.hero_wind_blend =
+                        (tree.hero_wind_blend + super::tree::HERO_WIND_BLEND_RATE).min(1.0);
+                } else {
+                    tree.hero_wind_blend = 0.0;
+                }
+            }
+        }
         None
     }
 }

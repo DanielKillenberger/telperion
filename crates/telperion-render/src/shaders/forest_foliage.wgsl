@@ -43,8 +43,15 @@ struct NearCascade {
 @group(2) @binding(2) var near_shadow_map: texture_depth_2d;
 @group(2) @binding(3) var<uniform> near_cascade: NearCascade;
 
+struct PackedLeaf {
+    placement_id: u32,
+    tree_id: u32,
+    drawn_scale: f32,
+};
+
 @group(3) @binding(0) var<storage, read> placements: array<u32>;
-@group(3) @binding(1) var<storage, read> packed: array<vec2<u32>>;
+@group(3) @binding(1) var<storage, read> packed: array<PackedLeaf>;
+@group(3) @binding(2) var<uniform> start: u32;
 
 struct Varying {
     @builtin(position) @invariant clip: vec4<f32>,
@@ -139,12 +146,11 @@ fn vertex(
     @location(1) normal: vec3<f32>,
     @location(2) coord: vec2<f32>,
 ) -> Varying {
-    let pair = packed[instance];
-    let placement_id = pair.x;
-    let tree_id = pair.y;
+    let item = packed[start + instance];
+    let placement_id = item.placement_id;
+    let tree_id = item.tree_id;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
     let mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
-    let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
 
     let base = placement_id * LEAF_WORDS;
     let words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
@@ -153,18 +159,8 @@ fn vertex(
     let local_seat = placement[3].xyz;
     let sin_y = tree.sin_cos_mat_h.x;
     let cos_y = tree.sin_cos_mat_h.y;
-    let world_seat_rest = forest_rotate_y(local_seat, sin_y, cos_y) + tree.pos_yaw.xyz;
-    let depth = max((u.view_projection * vec4<f32>(world_seat_rest, 1.0)).w, 1e-4);
 
-    let reach = tree.box_min_radius.w * leaf_scale(words);
-    let prefix_keep = clamp(tree.box_ext_prefix.w, 1e-4, 1.0);
-    let dist_keep = leaf_kept(2.0 * reach * u.eye.w / depth);
-    let kept = max(min(prefix_keep, dist_keep), 1e-4);
-    let scale_inv = 1.0 / sqrt(kept);
-    let keep_ratio = kept / prefix_keep;
-    let dropped = keep_ratio < 1.0 && leaf_draw_rank(words) >= keep_ratio;
-
-    var local_pos = (placement * vec4<f32>(position * scale_inv, 1.0)).xyz;
+    var local_pos = (placement * vec4<f32>(position * item.drawn_scale, 1.0)).xyz;
     var local_nrm = (placement * vec4<f32>(normal, 0.0)).xyz;
 
     if (u.wind.z > 0.0) {
@@ -181,6 +177,7 @@ fn vertex(
     let world_pos = forest_rotate_y(local_pos, sin_y, cos_y) + tree.pos_yaw.xyz;
     let world_nrm = forest_rotate_y(local_nrm, sin_y, cos_y);
 
+    let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
     var crown_depth = 0.0;
     var outward_world = vec3<f32>(0.0);
     var overhead = 1.0;
@@ -198,9 +195,6 @@ fn vertex(
     let offsets = vary(placement_id ^ (tree_id * 2654435761u));
     var out: Varying;
     out.clip = u.view_projection * vec4<f32>(world_pos, 1.0);
-    if (dropped) {
-        out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
-    }
     out.normal = world_nrm;
     out.world = world_pos;
     out.leaf = vec4<f32>(offsets, crown_depth, overhead);

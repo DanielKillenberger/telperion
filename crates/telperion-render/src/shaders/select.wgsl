@@ -124,18 +124,19 @@ fn level_of(instance: u32) -> u32 {
     // A leaf under THIN_PIXELS across is drawn by a share of the crown that
     // follows its size, the rest given to the unseen bucket (fn-246); a
     // floret by its inflorescence's, above.
+    var drawn = scale / sqrt(max(kept, 1e-4));
     if (!unit) {
         let prefix_keep = clamp(u.box_extent.w, 1e-4, 1.0);
         // Match foliage.wgsl's placement-origin depth and clamp so selection
-        // thinning, enlargement and frustum bounds agree exactly.
+        // thinning, smooth emergence, enlargement and frustum bounds agree exactly.
         let draw_depth = max(dot(origin - u.eye.xyz, u.forward.xyz), 1e-4);
         let raw_kept = leaf_kept(2.0 * orig_radius * u.eye.w / draw_depth);
-        kept = min(prefix_keep, raw_kept);
-        if raw_kept < prefix_keep && leaf_draw_rank(words) >= (raw_kept / prefix_keep) {
+        let emerge_scale = leaf_emerge_ratio_scale(prefix_keep, raw_kept, leaf_draw_rank(words));
+        if (emerge_scale <= 1e-4) {
             return u.levels;
         }
         // Bound frustum culling by the actual enlargement drawn in foliage.wgsl.
-        let cull_scale = scale / sqrt(max(kept, 1e-4));
+        let cull_scale = scale * emerge_scale;
         let cull_centre = origin + rot * (u.sphere.xyz * cull_scale);
         let cull_radius = u.sphere.w * cull_scale;
         for (var plane = 0u; plane < 6u; plane = plane + 1u) {
@@ -143,6 +144,7 @@ fn level_of(instance: u32) -> u32 {
                 return u.levels;
             }
         }
+        drawn = cull_scale;
     }
     // A forced level is held within the floret's own ladder, behind the
     // rachis's levels.
@@ -150,7 +152,6 @@ fn level_of(instance: u32) -> u32 {
         return clamp(u32(u.forced), stems, u.levels - 1u);
     }
     // A kept leaf is drawn enlarged, and judged at the size it is drawn.
-    let drawn = scale / sqrt(kept);
     for (var level = 0u; level < u.levels; level = level + 1u) {
         if deviations[level] * drawn * pixels < THRESHOLD {
             return level;

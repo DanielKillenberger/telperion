@@ -80,6 +80,63 @@ fn leaf_kept(across: f32) -> f32 {
     return r * r;
 }
 
+/// Relative width coefficient of the smooth leaf-emergence transition band in
+/// rank space (`band = coeff * k * (1 - k)`): wide band across Far/Mid prefixes
+/// while tapering smoothly to 0 at `k == 1` so full close-up crowns stay
+/// unattenuated at exact 1.0 scale.
+const LEAF_EMERGE_BAND_COEFF: f32 = 0.45;
+/// Exact integral of `t^2` over `[0, 1]` = 1 / 3 for a linear emergence ramp
+/// `w(t) = t` (which minimizes peak single-frame scale velocity `dw/dt = 1`),
+/// normalizing emerging-leaf scale so total projected canopy area stays invariant.
+const LEAF_EMERGE_RAMP_AREA: f32 = 0.33333334;
+
+/// Smooth emergence transition band width in rank space for `share in (0, 1]`.
+fn leaf_emerge_band(share: f32) -> f32 {
+    let s = clamp(share, 1e-4, 1.0);
+    return LEAF_EMERGE_BAND_COEFF * s * (1.0 - s);
+}
+
+/// Continuous area-preserving linear scale factor for a leaf with unified
+/// stratified rank `rank in [0, 1)` at kept share `kept in (0, 1]`.
+/// Returns `0.0` when `rank >= kept`, ramps linearly from `0` to
+/// `1 / sqrt(eff_kept)` over `[(kept - band), kept)`, and equals `1.0` when
+/// `kept == 1.0`.
+fn leaf_emerge_scale(kept: f32, rank: f32) -> f32 {
+    let k = clamp(kept, 1e-4, 1.0);
+    if (rank >= k) {
+        return 0.0;
+    }
+    let band = leaf_emerge_band(k);
+    var w = 1.0;
+    if (band > 1e-6) {
+        w = clamp((k - rank) / band, 0.0, 1.0);
+    }
+    let eff_kept = max(k - (1.0 - LEAF_EMERGE_RAMP_AREA) * band, 1e-4);
+    return w / sqrt(eff_kept);
+}
+
+/// Continuous area-preserving linear scale factor for Hero crowns whose
+/// resident buffer holds `prefix_keep` of the full crown and whose per-leaf
+/// rank `rank in [0, 1)` (`leaf_draw_rank`) filters down to `min(prefix_keep,
+/// raw_kept)`. Equals `1 / sqrt(prefix_keep)` (exact `1.0` at `prefix_keep == 1`)
+/// whenever `raw_kept >= prefix_keep`.
+fn leaf_emerge_ratio_scale(prefix_keep: f32, raw_kept: f32, rank: f32) -> f32 {
+    let pk = clamp(prefix_keep, 1e-4, 1.0);
+    let k = clamp(min(pk, raw_kept), 1e-4, 1.0);
+    let ratio = clamp(k / pk, 1e-4, 1.0);
+    if (ratio < 1.0 && rank >= ratio) {
+        return 0.0;
+    }
+    let band = leaf_emerge_band(ratio);
+    var w = 1.0;
+    if (band > 1e-6) {
+        w = clamp((ratio - rank) / band, 0.0, 1.0);
+    }
+    let eff_ratio = max(ratio - (1.0 - LEAF_EMERGE_RAMP_AREA) * band, 1e-4);
+    let eff_kept = max(pk * eff_ratio, 1e-4);
+    return w / sqrt(eff_kept);
+}
+
 /// A number in [0, 1) that is the organ's own: a hash of its stored words,
 /// so the same organs stay drawn from frame to frame and a smaller share is
 /// always a subset of a larger one.

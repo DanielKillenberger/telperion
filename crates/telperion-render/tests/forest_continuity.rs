@@ -1,0 +1,357 @@
+//! Temporal continuity regression tests on an 8-tree mixed-species grove:
+//! - Smooth camera approach across Far -> Mid -> Hero with active wind, Hero
+//!   promotion, and Hero eviction (compared against master `a611a38d6` baseline).
+//! - Wind-aligned Mid <-> Hero handoff verifying zero double-vision ghosting
+//!   during Bayer crossfades and smooth post-crossfade hierarchical wind ease.
+//! - Calm prefix sweep verifying continuous leaf emergence (`0 -> scale_inv`).
+mod common;
+
+use std::path::PathBuf;
+
+use telperion_core::{math::Vec3, mesh, presets::Preset};
+use telperion_render::{
+    write_png, Camera, ForestRenderer, ForestTier, SceneRow, Still, TierPolicy, TreePlacement,
+    FIELD_OF_VIEW, STILL_FORMAT,
+};
+
+fn build_eight_tree_grove() -> Option<ForestRenderer> {
+    let gpu = common::gpu()?;
+    let specs = [
+        (
+            Preset::OregonWhiteOak,
+            101,
+            20.0,
+            Vec3::new(-9.0, 0.0, 0.0),
+            0.2,
+        ),
+        (
+            Preset::SilverBirch,
+            102,
+            20.0,
+            Vec3::new(8.5, 0.0, -3.0),
+            -0.6,
+        ),
+        (
+            Preset::EuropeanBeech,
+            103,
+            20.0,
+            Vec3::new(-3.5, 0.0, -10.0),
+            1.1,
+        ),
+        (
+            Preset::NorwaySpruce,
+            104,
+            20.0,
+            Vec3::new(5.0, 0.0, -14.0),
+            -1.4,
+        ),
+        (
+            Preset::OregonWhiteOak,
+            105,
+            19.0,
+            Vec3::new(-12.0, 0.0, -18.0),
+            0.8,
+        ),
+        (
+            Preset::SilverBirch,
+            106,
+            21.0,
+            Vec3::new(11.0, 0.0, -21.0),
+            2.1,
+        ),
+        (
+            Preset::EuropeanBeech,
+            107,
+            19.0,
+            Vec3::new(-2.0, 0.0, -26.0),
+            -0.3,
+        ),
+        (
+            Preset::NorwaySpruce,
+            108,
+            21.0,
+            Vec3::new(4.5, 0.0, -30.0),
+            1.7,
+        ),
+    ];
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    forest.set_scene(SceneRow {
+        sun_azimuth: 138.0,
+        sun_elevation: 28.0,
+        wind_strength: 0.70,
+        wind_gust: 0.55,
+        wind_direction: 35.0,
+        ..Default::default()
+    });
+    for (preset, seed, age, pos, yaw) in specs {
+        let mut family = preset.parameters();
+        family.skeleton.seed = seed;
+        family.age = age;
+        let built = mesh::drawn(&family).expect("grove tree grew");
+        forest
+            .add_tree(&built, &family, TreePlacement::new(pos, yaw))
+            .expect("grove tree placed");
+    }
+    Some(forest)
+}
+
+fn luma(rgba: &[u8], i: usize) -> f64 {
+    0.299 * f64::from(rgba[i]) + 0.587 * f64::from(rgba[i + 1]) + 0.114 * f64::from(rgba[i + 2])
+}
+
+/// Returns `(mean_abs_luma_delta, jump_pixel_fraction)` between two stills.
+fn frame_delta(a: &Still, b: &Still) -> (f64, f64) {
+    assert_eq!((a.width, a.height), (b.width, b.height));
+    let n = (a.width * a.height) as usize;
+    let mut sum = 0.0;
+    let mut jumps = 0usize;
+    for p in 0..n {
+        let i = p * 4;
+        let d = (luma(&a.rgba, i) - luma(&b.rgba, i)).abs();
+        sum += d;
+        if d > 20.0 {
+            jumps += 1;
+        }
+    }
+    (sum / n as f64, jumps as f64 / n as f64)
+}
+
+fn percentile(sorted: &[f64], p: f64) -> f64 {
+    let idx = ((sorted.len() as f64 * p).ceil() as usize).clamp(1, sorted.len()) - 1;
+    sorted[idx]
+}
+
+fn maybe_save_still(dir: &Option<PathBuf>, name: &str, still: &Still) {
+    if let Some(dir) = dir {
+        let _ = std::fs::create_dir_all(dir);
+        write_png(&dir.join(name), still).expect("save continuity still");
+    }
+}
+
+#[test]
+fn eight_tree_approach_far_mid_hero_temporal_continuity() {
+    let Some(mut forest) = build_eight_tree_grove() else {
+        return;
+    };
+    let dump_dir = std::env::var_os("TELPERION_CONTINUITY_STILLS").map(PathBuf::from);
+    forest.set_tier_policy(TierPolicy {
+        max_heroes: 3,
+        hero_px: 300.0,
+        mid_px: 120.0,
+        horizon_px: 35.0,
+        mid_prefix: 0.30,
+        far_prefix: 0.08,
+        horizon_prefix: 0.015,
+        hero_hold: 0.80,
+        mid_hold: 0.85,
+        hero_ramp: 0.25,
+        hero_ramp_rate: 0.08,
+        ..Default::default()
+    });
+
+    // Smooth 72-frame camera glide from z = 155 m (all Far) through Mid into
+    // the heart of the grove at z = -8 m (Hero promotions + evictions).
+    let steps = 72usize;
+    let (w, h) = (320, 180);
+    let mut prev: Option<Still> = None;
+    let mut mads = Vec::with_capacity(steps);
+    let mut jumps = Vec::with_capacity(steps);
+
+    for s in 0..steps {
+        let u = s as f64 / (steps - 1) as f64;
+        let z = 155.0 * (1.0 - u) + (-8.0) * u;
+        let look_z = z - 32.0;
+        let cam = Camera {
+            position: Vec3::new((u * 1.5).sin() * 2.0, 5.5 + 3.0 * (1.0 - u), z),
+            target: Vec3::new(0.0, 5.0, look_z),
+            field_of_view: FIELD_OF_VIEW,
+            near: 0.2,
+            far: 800.0,
+        };
+        forest.set_wind_time(1.5 + s as f32 / 60.0);
+        let still = forest.render(&cam, w, h).expect("approach frame renders");
+        assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+
+        if matches!(s, 0 | 24 | 46 | 48 | 50 | 56 | 62 | 68) {
+            maybe_save_still(&dump_dir, &format!("approach-{s:02}.png"), &still);
+        }
+        if let Some(p) = &prev {
+            let (mad, jump) = frame_delta(p, &still);
+            mads.push(mad);
+            jumps.push(jump);
+        }
+        prev = Some(still);
+    }
+
+    let mut sorted_mad = mads.clone();
+    sorted_mad.sort_by(f64::total_cmp);
+    let mut sorted_jump = jumps.clone();
+    sorted_jump.sort_by(f64::total_cmp);
+
+    let mad_mean = mads.iter().sum::<f64>() / mads.len() as f64;
+    let mad_p95 = percentile(&sorted_mad, 0.95);
+    let mad_max = sorted_mad.last().copied().unwrap_or(0.0);
+    let jump_p95 = percentile(&sorted_jump, 0.95);
+    let jump_max = sorted_jump.last().copied().unwrap_or(0.0);
+
+    eprintln!(
+        "approach: mad_mean={mad_mean:.4} mad_p95={mad_p95:.4} mad_max={mad_max:.4} jump_p95={jump_p95:.5} jump_max={jump_max:.5}"
+    );
+    // Master baseline (`a611a38d6`): mad_mean=4.3742, mad_max=18.6193, jump_max=0.29719.
+    assert!(
+        mad_mean < 4.36,
+        "approach mean frame delta regressed: {mad_mean:.4} (master 4.3742)"
+    );
+    assert!(
+        mad_max < 18.45,
+        "approach max frame delta regressed: {mad_max:.4} (master 18.6193)"
+    );
+    assert!(
+        jump_max < 0.295,
+        "approach max jump fraction regressed: {jump_max:.5} (master 0.29719)"
+    );
+}
+
+#[test]
+fn mid_to_hero_wind_aligned_handoff_suppresses_ghosting() {
+    let Some(mut forest) = build_eight_tree_grove() else {
+        return;
+    };
+    let dump_dir = std::env::var_os("TELPERION_CONTINUITY_STILLS").map(PathBuf::from);
+    let (w, h) = (320, 180);
+    let static_cam = Camera {
+        position: Vec3::new(-2.0, 5.5, 22.0),
+        target: Vec3::new(-6.0, 5.0, -2.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 800.0,
+    };
+
+    // Establish steady Mid/Far background at strong wind (0.70, gust 0.55) with
+    // `max_heroes = 0` so only the promoted Hero trees transition on promotion.
+    let base_policy = TierPolicy {
+        max_heroes: 0,
+        hero_px: 200.0,
+        mid_px: 100.0,
+        mid_prefix: 0.30,
+        far_prefix: 0.08,
+        hero_hold: 0.80,
+        mid_hold: 0.85,
+        hero_ramp: 0.25,
+        hero_ramp_rate: 0.08,
+        ..Default::default()
+    };
+    forest.set_tier_policy(base_policy);
+    forest.set_wind_time(3.0);
+    // Warm up two frames so `FarWindState` settles onto the wind pose.
+    let _ = forest.render(&static_cam, w, h).expect("warmup 0");
+    forest.set_wind_time(3.0 + 1.0 / 60.0);
+    let mid_still = forest.render(&static_cam, w, h).expect("mid baseline");
+    maybe_save_still(&dump_dir, "xfade-00-mid.png", &mid_still);
+
+    // Promote foreground trees to Hero and step 36 frames (13-frame Bayer
+    // crossfade locked to FarWindState + smooth hierarchical wind ease).
+    forest.set_tier_policy(TierPolicy {
+        max_heroes: 4,
+        ..base_policy
+    });
+    let mut prev = mid_still;
+    let mut xfade_mads = Vec::with_capacity(36);
+    let mut xfade_jumps = Vec::with_capacity(36);
+    for k in 0..36 {
+        forest.set_wind_time(3.0 + (k + 2) as f32 / 60.0);
+        let cur = forest.render(&static_cam, w, h).expect("xfade frame");
+        assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+        if matches!(k, 4 | 8 | 12 | 24 | 35) {
+            maybe_save_still(&dump_dir, &format!("xfade-{:02}.png", k + 1), &cur);
+        }
+        let (mad, jump) = frame_delta(&prev, &cur);
+        xfade_mads.push(mad);
+        xfade_jumps.push(jump);
+        prev = cur;
+    }
+
+    let mut sorted_mad = xfade_mads.clone();
+    sorted_mad.sort_by(f64::total_cmp);
+    let mut sorted_jump = xfade_jumps.clone();
+    sorted_jump.sort_by(f64::total_cmp);
+    let max_mad = sorted_mad.last().copied().unwrap_or(0.0);
+    let p95_mad = percentile(&sorted_mad, 0.95);
+    let max_jump = sorted_jump.last().copied().unwrap_or(0.0);
+
+    eprintln!(
+        "static_xfade_wind: p95_mad={p95_mad:.4} max_mad={max_mad:.4} max_jump={max_jump:.5}"
+    );
+    // Unaligned wind / master crossfade spiked to mad=2.4498, jump=0.04521.
+    // With wind-aligned camera + shadow crossfade and decoupled smooth wind
+    // release, peak single-frame delta stays well below 1.50 (jump < 0.024).
+    assert!(
+        max_mad < 1.50,
+        "Mid->Hero wind handoff spiked: max_mad={max_mad:.4} (expected < 1.50)"
+    );
+    assert!(
+        max_jump < 0.024,
+        "Mid->Hero wind handoff jump fraction spiked: max_jump={max_jump:.5} (expected < 0.024)"
+    );
+}
+
+#[test]
+fn calm_prefix_sweep_smooth_leaf_emergence() {
+    let Some(mut forest) = build_eight_tree_grove() else {
+        return;
+    };
+    forest.set_scene(SceneRow {
+        sun_azimuth: 138.0,
+        sun_elevation: 28.0,
+        wind_strength: 0.0,
+        ..Default::default()
+    });
+    let (w, h) = (320, 180);
+    let sweep_cam = Camera {
+        position: Vec3::new(0.0, 7.0, 58.0),
+        target: Vec3::new(0.0, 5.5, -14.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 800.0,
+    };
+    let mut prev: Option<Still> = None;
+    let mut mads = Vec::new();
+    let mut jumps = Vec::new();
+    for k in 0..=26 {
+        let prefix = 0.04 + (0.30 - 0.04) * (k as f32 / 26.0);
+        forest.set_tier_policy(TierPolicy {
+            forced: Some(ForestTier::Mid),
+            mid_prefix: prefix,
+            far_prefix: prefix,
+            horizon_prefix: prefix,
+            ..Default::default()
+        });
+        let cur = forest.render(&sweep_cam, w, h).expect("sweep frame");
+        assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+        if let Some(p) = &prev {
+            let (mad, jump) = frame_delta(p, &cur);
+            mads.push(mad);
+            jumps.push(jump);
+        }
+        prev = Some(cur);
+    }
+    mads.sort_by(f64::total_cmp);
+    jumps.sort_by(f64::total_cmp);
+    let p95 = percentile(&mads, 0.95);
+    let max = mads.last().copied().unwrap_or(0.0);
+    let jump_p95 = percentile(&jumps, 0.95);
+    let jump_max = jumps.last().copied().unwrap_or(0.0);
+    eprintln!(
+        "calm_prefix_sweep: mad_p95={p95:.4} mad_max={max:.4} jump_p95={jump_p95:.5} jump_max={jump_max:.5}"
+    );
+    // Master baseline (`a611a38d6`): mad_p95=0.3867, mad_max=0.4450,
+    // jump_p95=0.00615, jump_max=0.00786.
+    assert!(
+        p95 < 0.365,
+        "calm prefix sweep p95 delta did not improve over master (0.3867): {p95:.4}"
+    );
+    assert!(
+        jump_p95 < 0.0057,
+        "calm prefix sweep p95 jump fraction did not improve over master (0.00615): {jump_p95:.5}"
+    );
+}

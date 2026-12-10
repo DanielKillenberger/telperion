@@ -1,0 +1,488 @@
+//! Per-pass GPU foliage selection state (`FoliagePassState`) and scratch
+//! buffers reused across steady, fading, and planar-mirror passes.
+
+use std::collections::BTreeMap;
+
+use super::{
+    check_demand_limit,
+    feedback::{FoliageFeedback, CURSOR_BYTES},
+    frame_config, max_reachable_level,
+    pipeline::FoliageSelectPipelines,
+    slot::{FoliageSelectJob, FoliageSelectSlot, PACKED_LEAF_BYTES},
+    SMALL_CANDIDATE_LEAVES,
+};
+use crate::{
+    buffer::{self, Held, Owned},
+    device::{Gpu, Result},
+    forest::{
+        arena::FoliageArena, batch::ForestBatch, gpu_table::ForestGpuTable, tree::ForestTree,
+        TierPolicy,
+    },
+    select::{slot_alignment, MAX_LEVELS},
+    Camera,
+};
+
+/// Compute scratch buffers owned by a pass state (`leaf_meta` and per-group
+/// level counts) so concurrent passes never destroy each other's bound scratch.
+pub(crate) struct FoliageScratch {
+    meta: Option<Held>,
+    groups: Option<Held>,
+    gen: u64,
+}
+
+impl FoliageScratch {
+    pub(crate) fn new() -> Self {
+        Self {
+            meta: None,
+            groups: None,
+            gen: 0,
+        }
+    }
+
+    pub(crate) fn reserve(
+        &mut self,
+        gpu: &Gpu,
+        max_candidates: u32,
+        max_levels: u32,
+        hard_limit: u64,
+    ) -> Result<(&wgpu::Buffer, &wgpu::Buffer, u64)> {
+        let cand = u64::from(max_candidates.max(1));
+        let groups = u64::from(max_candidates.div_ceil(256).max(1));
+        let levels = u64::from(max_levels.clamp(1, MAX_LEVELS as u32));
+        let prev_m = self.meta.as_ref().map(|h| h.region().capacity());
+        let prev_g = self.groups.as_ref().map(|h| h.region().capacity());
+        buffer::reserve_clamped(
+            gpu,
+            &mut self.meta,
+            "forest foliage select meta",
+            wgpu::BufferUsages::STORAGE,
+            cand * 4,
+            hard_limit,
+        )?;
+        buffer::reserve_clamped(
+            gpu,
+            &mut self.groups,
+            "forest foliage select groups",
+            wgpu::BufferUsages::STORAGE,
+            groups * levels * 4,
+            hard_limit,
+        )?;
+        if self.meta.as_ref().map(|h| h.region().capacity()) != prev_m
+            || self.groups.as_ref().map(|h| h.region().capacity()) != prev_g
+        {
+            self.gen = self.gen.wrapping_add(1);
+        }
+        Ok((
+            self.meta.as_ref().unwrap().buffer(),
+            self.groups.as_ref().unwrap().buffer(),
+            self.gen,
+        ))
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.meta = None;
+        self.groups = None;
+        self.gen = self.gen.wrapping_add(1);
+    }
+
+    pub(crate) fn bytes(&self) -> u64 {
+        self.meta.as_ref().map_or(0, |h| h.buffer().size())
+            + self.groups.as_ref().map_or(0, |h| h.buffer().size())
+    }
+}
+
+#[derive(Clone, PartialEq)]
+struct FoliagePassKey {
+    revision: u64,
+    trees_gen: u64,
+    camera: Camera,
+    viewport: (u32, u32),
+    policy: TierPolicy,
+    heroes: Vec<usize>,
+    fading: Vec<usize>,
+    force_coarsest: bool,
+    culling: bool,
+}
+
+/// Reusable GPU output buffer, atomic cursor, async feedback, and per-`(bucket, page)`
+/// indirect slots for one vegetation pass (`steady`, `fade`, or `mirror`).
+pub(crate) struct FoliagePassState {
+    scratch: FoliageScratch,
+    out_packed: Option<Held>,
+    out_gen: u64,
+    global_cursor: Owned,
+    feedback: FoliageFeedback,
+    pub(crate) slots: BTreeMap<(u32, u32), FoliageSelectSlot>,
+    cache_key: Option<FoliagePassKey>,
+    active_candidates: u32,
+    dirty: bool,
+    slot_align: u64,
+    #[cfg(test)]
+    test_speculative_cap: Option<u64>,
+}
+
+impl FoliagePassState {
+    pub(crate) fn new(gpu: &Gpu) -> Self {
+        let slot_align = slot_alignment(&gpu.device.limits());
+        let global_cursor = Owned::create(
+            gpu,
+            &wgpu::BufferDescriptor {
+                label: Some("forest foliage cursor"),
+                size: CURSOR_BYTES,
+                usage: wgpu::BufferUsages::STORAGE
+                    | wgpu::BufferUsages::COPY_SRC
+                    | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            },
+        );
+        Self {
+            scratch: FoliageScratch::new(),
+            out_packed: None,
+            out_gen: 0,
+            global_cursor,
+            feedback: FoliageFeedback::new(gpu),
+            slots: BTreeMap::new(),
+            cache_key: None,
+            active_candidates: 0,
+            dirty: false,
+            slot_align,
+            #[cfg(test)]
+            test_speculative_cap: None,
+        }
+    }
+
+    pub(crate) fn invalidate(&mut self) {
+        self.cache_key = None;
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.slots.clear();
+        self.scratch.clear();
+        self.out_packed = None;
+        self.out_gen = self.out_gen.wrapping_add(1);
+        self.cache_key = None;
+        self.active_candidates = 0;
+        self.dirty = false;
+        self.feedback.set_idle();
+    }
+
+    pub(crate) fn mark_idle(&mut self) {
+        for slot in self.slots.values_mut() {
+            slot.mark_idle();
+        }
+        self.active_candidates = 0;
+        self.dirty = false;
+        self.cache_key = None;
+        self.feedback.set_idle();
+    }
+
+    pub(crate) fn dirty(&self) -> bool {
+        self.dirty && self.active_candidates > 0
+    }
+
+    pub(crate) fn bytes(&self) -> u64 {
+        self.scratch.bytes()
+            + self.out_packed.as_ref().map_or(0, |h| h.buffer().size())
+            + self.global_cursor.size()
+            + self.feedback.bytes()
+            + self
+                .slots
+                .values()
+                .map(FoliageSelectSlot::bytes)
+                .sum::<u64>()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_test_speculative_cap(&mut self, cap: Option<u64>) {
+        self.test_speculative_cap = cap;
+        self.cache_key = None;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn out_packed_capacity(&self) -> u64 {
+        self.out_packed
+            .as_ref()
+            .map_or(0, |h| h.region().capacity() / PACKED_LEAF_BYTES)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn read_level_counts(&self, gpu: &Gpu) -> Vec<u32> {
+        let mut totals = vec![0u32; MAX_LEVELS];
+        for slot in self.slots.values() {
+            if !slot.active() {
+                continue;
+            }
+            let args_buf = slot.draw_args();
+            let levels = slot.level_count().min(MAX_LEVELS);
+            let bytes = (levels as u64) * super::DRAW_ARG_STRIDE;
+            let staging = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("test foliage draw args readback"),
+                size: bytes,
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                mapped_at_creation: false,
+            });
+            let mut enc = gpu.encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("test foliage draw args copy"),
+            });
+            enc.copy_buffer_to_buffer(args_buf, 0, &staging, 0, bytes);
+            gpu.submit([enc.finish()]);
+            let slice = staging.slice(..);
+            let (tx, rx) = std::sync::mpsc::channel();
+            slice.map_async(wgpu::MapMode::Read, move |r| {
+                let _ = tx.send(r);
+            });
+            let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+            if rx.recv().ok().and_then(std::result::Result::ok).is_some() {
+                let data = slice.get_mapped_range().expect("staging buffer mapped");
+                let words: &[u32] = bytemuck::cast_slice(&data);
+                for l in 0..levels {
+                    // DrawIndexedIndirectArgs: [index_count, instance_count, first_index, base_vertex, first_instance]
+                    totals[l] = totals[l].saturating_add(words[l * 5 + 1]);
+                }
+            }
+            staging.unmap();
+        }
+        totals
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn read_drawn_blocking(
+        &mut self,
+        gpu: &Gpu,
+        hard_limit: u64,
+    ) -> Result<(u32, bool)> {
+        if self.active_candidates == 0 {
+            return Ok((0, false));
+        }
+        let drawn = self.feedback.read_blocking(gpu, &self.global_cursor);
+        if let Err(err) = check_demand_limit(self.feedback.demand_instances(), hard_limit) {
+            self.mark_idle();
+            return Err(err);
+        }
+        Ok((drawn, self.feedback.has_pending_growth()))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn prepare(
+        &mut self,
+        gpu: &Gpu,
+        pipelines: &FoliageSelectPipelines,
+        batch: &ForestBatch,
+        foliage_arena: &FoliageArena,
+        gpu_table: &ForestGpuTable,
+        trees: &[ForestTree],
+        visible: &[(usize, f64)],
+        heroes: &[usize],
+        fading: &[usize],
+        revision: u64,
+        camera: &Camera,
+        viewport: (u32, u32),
+        policy: TierPolicy,
+        culling: bool,
+        force_coarsest: bool,
+        hard_limit: u64,
+    ) -> Result<()> {
+        let _ = self.feedback.read(gpu);
+        if self.feedback.take_growth() {
+            self.cache_key = None;
+        }
+        if let Err(err) = check_demand_limit(self.feedback.demand_instances(), hard_limit) {
+            self.mark_idle();
+            return Err(err);
+        }
+        let Some(trees_buf) = gpu_table.trees_buffer() else {
+            self.mark_idle();
+            return Ok(());
+        };
+        let trees_gen = gpu_table.generations().0;
+        let max_trees = (gpu_table.trees().len() as u32).max(1);
+        let key = FoliagePassKey {
+            revision,
+            trees_gen,
+            camera: *camera,
+            viewport,
+            policy,
+            heroes: heroes.to_vec(),
+            fading: fading.to_vec(),
+            force_coarsest,
+            culling,
+        };
+        if self.cache_key.as_ref() == Some(&key) {
+            self.dirty = false;
+            return Ok(());
+        }
+
+        let (base_cfg, forward, ppm) = frame_config(camera, viewport, culling, force_coarsest);
+        let mut jobs_map: BTreeMap<(u32, u32), (Vec<FoliageSelectJob>, u32, u32)> = BTreeMap::new();
+        let mut total_candidates = 0u64;
+        let mut max_slot_candidates = 0u32;
+        let mut max_slot_levels = 1u32;
+
+        for &(i, _) in visible {
+            let tree = &trees[i];
+            let Some(span) = tree.foliage else { continue };
+            let count = tree.active_foliage_count(tree.active_prefix).0;
+            if count == 0 {
+                continue;
+            }
+            let Some(bucket) = foliage_arena.bucket(span.bucket) else {
+                continue;
+            };
+            let level = max_reachable_level(
+                bucket,
+                tree,
+                span.max_leaf_scale,
+                camera,
+                forward,
+                ppm,
+                force_coarsest,
+            );
+            let entry = jobs_map
+                .entry((span.bucket, span.page))
+                .or_insert_with(|| (Vec::new(), 0, 0));
+            entry.0.push(FoliageSelectJob {
+                placement_base: span.first_placement,
+                out_offset: entry.1,
+                count,
+                tree_id: i as u32,
+                total_count: span.total_count.max(1),
+                ..Default::default()
+            });
+            entry.1 = entry.1.saturating_add(count);
+            entry.2 = entry.2.max(level);
+        }
+
+        for &(ref _jobs, count, _) in jobs_map.values() {
+            total_candidates = total_candidates.saturating_add(u64::from(count));
+            max_slot_candidates = max_slot_candidates.max(count);
+        }
+        for &(bucket_id, _) in jobs_map.keys() {
+            if let Some(bucket) = foliage_arena.bucket(bucket_id) {
+                max_slot_levels = max_slot_levels.max(bucket.levels.len().min(MAX_LEVELS) as u32);
+            }
+        }
+
+        if total_candidates == 0 {
+            self.mark_idle();
+            self.cache_key = Some(key);
+            return Ok(());
+        }
+
+        let max_out_limit = (hard_limit / PACKED_LEAF_BYTES).min(u64::from(u32::MAX));
+        let est_out = if total_candidates <= SMALL_CANDIDATE_LEAVES {
+            total_candidates
+        } else {
+            ((total_candidates * 2) / 3).max(SMALL_CANDIDATE_LEAVES)
+        };
+        #[cfg(test)]
+        let est_out = self.test_speculative_cap.take().unwrap_or(est_out);
+        let target_out = est_out
+            .min(max_out_limit)
+            .max(self.feedback.cap_instances().min(max_out_limit))
+            .max(1);
+
+        let prev_out = self.out_packed.as_ref().map(|h| h.region().capacity());
+        buffer::reserve_clamped(
+            gpu,
+            &mut self.out_packed,
+            "forest foliage selected",
+            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            target_out * PACKED_LEAF_BYTES,
+            hard_limit,
+        )?;
+        if self.out_packed.as_ref().map(|h| h.region().capacity()) != prev_out {
+            self.out_gen = self.out_gen.wrapping_add(1);
+        }
+        let max_output = (self.out_packed.as_ref().unwrap().region().capacity() / PACKED_LEAF_BYTES)
+            .min(u64::from(u32::MAX)) as u32;
+        self.feedback.record_limit(max_output);
+
+        let (scratch_meta, scratch_groups, scratch_gen) =
+            self.scratch
+                .reserve(gpu, max_slot_candidates, max_slot_levels, hard_limit)?;
+        let out_packed = self.out_packed.as_ref().unwrap().buffer();
+
+        for (&bp, slot) in &mut self.slots {
+            if !jobs_map.contains_key(&bp) {
+                slot.mark_idle();
+            }
+        }
+        let mut cfg = base_cfg;
+        cfg.counts_b[0] = max_output;
+        cfg.counts_b[1] = max_trees;
+
+        for (&bp, (jobs, cand_count, max_level)) in &jobs_map {
+            let (Some(bucket), Some(page)) = (foliage_arena.bucket(bp.0), foliage_arena.page(bp.1))
+            else {
+                continue;
+            };
+            let Some(page_buf) = page.buffer() else {
+                continue;
+            };
+            let slot_align = self.slot_align;
+            let slot = self
+                .slots
+                .entry(bp)
+                .or_insert_with(|| FoliageSelectSlot::new(gpu, slot_align));
+            slot.prepare(
+                gpu,
+                pipelines,
+                batch,
+                bucket,
+                page_buf,
+                page.generation(),
+                trees_buf,
+                trees_gen,
+                scratch_meta,
+                scratch_groups,
+                scratch_gen,
+                &self.global_cursor,
+                out_packed,
+                self.out_gen,
+                jobs,
+                *cand_count,
+                *max_level,
+                cfg,
+                hard_limit,
+            )?;
+        }
+
+        self.cache_key = Some(key);
+        self.active_candidates = total_candidates.min(u64::from(u32::MAX)) as u32;
+        self.dirty = true;
+        Ok(())
+    }
+
+    pub(crate) fn clear_cursor(&self, encoder: &mut wgpu::CommandEncoder) {
+        if self.dirty() {
+            encoder.clear_buffer(&self.global_cursor, 0, None);
+        }
+    }
+
+    pub(crate) fn dispatch(
+        &self,
+        pipelines: &FoliageSelectPipelines,
+        pass: &mut wgpu::ComputePass<'_>,
+    ) {
+        if !self.dirty() {
+            return;
+        }
+        for slot in self.slots.values() {
+            slot.dispatch(pipelines, pass);
+        }
+    }
+
+    pub(crate) fn finish(&mut self, encoder: &mut wgpu::CommandEncoder) {
+        if self.dirty && self.active_candidates > 0 {
+            self.feedback.request_copy();
+            self.dirty = false;
+        }
+        if self.active_candidates > 0 {
+            self.feedback.copy(encoder, &self.global_cursor);
+        }
+    }
+
+    pub(crate) fn submitted(&mut self) {
+        self.feedback.map();
+    }
+}
