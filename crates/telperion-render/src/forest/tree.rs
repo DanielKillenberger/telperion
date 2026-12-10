@@ -129,8 +129,16 @@ impl ForestTree {
         .map(|v| v as f32);
         let smooth_bark = crate::wood::smooth_bark(&material);
         let section_roundness = mesh.foliage.element.section_roundness;
-        let leaf_radius = crate::select::frame::sphere(&mesh.foliage.element)[3];
-        let band_shares = BandShares::of(&mesh.foliage.element);
+        let bucket = foliage_arena.intern_element(&mesh.foliage.element);
+        let (band_shares, leaf_radius) = foliage_arena
+            .bucket(bucket)
+            .map(|b| (b.band_shares, b.leaf_radius))
+            .unwrap_or_else(|| {
+                (
+                    BandShares::of(&mesh.foliage.element),
+                    crate::select::frame::sphere(&mesh.foliage.element)[3],
+                )
+            });
         let crown = crate::submit::crown_of(&mesh.foliage);
         let leaf_reference = mesh.foliage.instances.reference;
 
@@ -144,7 +152,7 @@ impl ForestTree {
         let material_id = gpu_table.intern_material(mat_gpu)?;
         let curve_span = curve_arena.push_curve(tree_id, &mesh.curve)?;
         let wood_far = wood_arena.push_tree(tree_id, &mesh.curve)?;
-        let foliage_span = foliage_arena.push_foliage(&mesh.foliage)?;
+        let foliage_span = foliage_arena.push_foliage_bucket(bucket, &mesh.foliage.instances)?;
         let foliage = (foliage_span.resident_count > 0).then_some(foliage_span);
 
         let active_prefix = foliage.map_or(1.0, |s| {

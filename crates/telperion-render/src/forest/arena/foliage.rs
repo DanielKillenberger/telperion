@@ -13,6 +13,7 @@ use crate::{
     buffer::{self, Owned},
     device::{Gpu, RenderError, Result},
     foliage,
+    scene::BandShares,
 };
 
 const LEAF_BYTES: u64 = size_of::<Leaf>() as u64;
@@ -27,6 +28,8 @@ pub(crate) struct ElementBucket {
     pub(crate) coarsest_range: Range<u32>,
     pub(crate) coarsest_tris: u32,
     pub(crate) caster_shape: [f32; 4],
+    pub(crate) band_shares: BandShares,
+    pub(crate) leaf_radius: f32,
     staging: Option<BucketStaging>,
     gpu: Option<BucketGpu>,
 }
@@ -68,6 +71,8 @@ impl ElementBucket {
             coarsest_tris: coarsest_range.len() as u32 / 3,
             coarsest_range,
             caster_shape: foliage::caster_shape(element),
+            band_shares: BandShares::of(element),
+            leaf_radius: crate::select::frame::sphere(element)[3],
             staging,
             gpu: None,
         }
@@ -231,9 +236,19 @@ impl FoliageArena {
 
     /// Packs a tree's resident stratified prefix placements into a page and
     /// deduplicates its `Element` into an `ElementBucket`.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn push_foliage(&mut self, foliage: &mesh::Foliage) -> Result<FoliageSpan> {
         let bucket = self.intern_element(&foliage.element);
-        let leaves = &foliage.instances.leaves;
+        self.push_foliage_bucket(bucket, &foliage.instances)
+    }
+
+    /// Packs resident stratified prefix placements for an already-interned `bucket`.
+    pub(crate) fn push_foliage_bucket(
+        &mut self,
+        bucket: u32,
+        instances: &telperion_core::foliage::Instances,
+    ) -> Result<FoliageSpan> {
+        let leaves = &instances.leaves;
         let total = leaves.len();
         if total == 0 {
             return Ok(FoliageSpan {
@@ -245,7 +260,7 @@ impl FoliageArena {
                 resident_share: 1.0,
             });
         }
-        let (resident_count, full) = self.resident_of(total, foliage.instances.source_prefix);
+        let (resident_count, full) = self.resident_of(total, instances.source_prefix);
         let bytes = (resident_count as u64)
             .checked_mul(LEAF_BYTES)
             .unwrap_or(u64::MAX);
@@ -486,5 +501,21 @@ mod tests {
         let full = arena.push_foliage(&make_foliage(element, 1_000)).unwrap();
         assert_eq!((full.resident_count, full.total_count), (1_000, 1_000));
         assert_eq!(full.resident_share, 1.0);
+    }
+
+    #[test]
+    fn bucket_caches_element_band_shares_and_leaf_radius() {
+        let element = executor::element(ElementParams::default()).expect("element");
+        let limits = wgpu::Limits::default();
+        let mut arena = FoliageArena::new(&limits);
+        let b0 = arena.intern_element(&element);
+        let b1 = arena.intern_element(&element);
+        assert_eq!(b0, b1);
+        let bucket = arena.bucket(b0).expect("interned bucket");
+        assert_eq!(bucket.band_shares, BandShares::of(&element));
+        assert_eq!(
+            bucket.leaf_radius,
+            crate::select::frame::sphere(&element)[3]
+        );
     }
 }

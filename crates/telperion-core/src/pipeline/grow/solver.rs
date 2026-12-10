@@ -1,8 +1,10 @@
 //! Pass 4b bracketed two-sided `s >= 0` solver (`solver_max_probes = 8`, probe-2 reuse,
 //! safeguarded secant + bisection with `SectionScratch` reuse) and Pass 4c atomic commit.
 
-use super::arena::{merge_year_cohort, Arena, Cohort, Segment, FLAG_TERMINAL_ALIVE};
-use super::mechanics::{solve_sections_with_scratch, AnnualSnapshot, SectionScratch, SectionSolve};
+use super::arena::{merge_year_cohort, Arena, Cohort, FlatCohorts, Segment, FLAG_TERMINAL_ALIVE};
+use super::mechanics::{
+    solve_sections_into_scratch, AnnualSnapshot, SectionScratch, SectionSolve, SectionSummary,
+};
 use super::propose::{build_proposal, plan_proposals, CandPlan, Proposal};
 use super::rng::to_f32;
 use super::sinks::SinkCandidate;
@@ -21,7 +23,7 @@ pub struct GrowthSolveOutcome {
 /// What the solver's probes reuse, within a year and from one year to the next.
 #[derive(Default)]
 pub struct SolverScratch {
-    sections: SectionScratch,
+    pub(crate) sections: SectionScratch,
     plan: Vec<CandPlan>,
     trial: Proposal,
     leaf: Vec<f64>,
@@ -36,7 +38,7 @@ pub fn solve_and_select_proposal(
     segs: &[Segment],
     base_leaf: &[f64],
     base_fvol: &[f64],
-    base_sections: SectionSolve,
+    mut base_sections: SectionSolve,
     c_wood_base: f64,
     cands: &[SinkCandidate],
     c_avail: f64,
@@ -60,7 +62,17 @@ pub fn solve_and_select_proposal(
     plan_proposals(plan, segs, cands, year, traits, mc);
     let plan: &[CandPlan] = plan;
 
-    let mut eval = |s_val: f64, probes_ref: &mut usize| -> (SectionSolve, f64) {
+    let mut best_s = 0.0f64;
+    let mut best_summary = SectionSummary {
+        d_b_wood: base_sections.d_b_wood,
+        c_wood: base_sections.c_wood,
+        mech_bound_count: base_sections.mech_bound_count,
+        total_evaluated: base_sections.total_evaluated,
+    };
+    let mut best_from_probe = false;
+    let mut best_cost = 0.0f64;
+
+    let mut eval_and_consider = |s_val: f64, probes_ref: &mut usize| -> (f64, Option<f64>) {
         build_proposal(
             trial, plan, s_val, segs, cands, r_ls, year, traits, mc, false,
         );
@@ -72,7 +84,7 @@ pub fn solve_and_select_proposal(
             leaf_buf[idx] += f64::from(n_add) * a_f;
             fvol_buf[idx] += f64::from(n_add) * v_f;
         }
-        let sec = solve_sections_with_scratch(
+        let summary = solve_sections_into_scratch(
             snapshot,
             segs,
             leaf_buf,
@@ -84,8 +96,18 @@ pub fn solve_and_select_proposal(
             sections,
         );
         *probes_ref += 1;
-        let cost = (sec.c_wood - c_wood_base).max(0.0) + trial.c_fol_fine_new;
-        (sec, cost)
+        let cost = (summary.c_wood - c_wood_base).max(0.0) + trial.c_fol_fine_new;
+        if cost <= c_avail + 1e-12 && s_val >= best_s {
+            best_s = s_val;
+            best_summary = summary;
+            best_cost = cost.min(c_avail);
+            best_from_probe = true;
+            std::mem::swap(&mut sections.t_final, &mut sections.best_t);
+            std::mem::swap(&mut sections.s_final, &mut sections.best_s);
+            (cost, Some(best_cost))
+        } else {
+            (cost, None)
+        }
     };
 
     let next_probe = |s_lo: f64, c_lo: f64, s_hi: f64, c_hi: f64, step: usize| -> f64 {
@@ -98,25 +120,11 @@ pub fn solve_and_select_proposal(
         }
     };
 
-    let mut best_s = 0.0f64;
-    let mut best_sec = base_sections;
-    let mut best_cost = 0.0f64;
-
     let mut best_cost_cur = 0.0f64;
-    let mut consider = |s_val: f64, sec: SectionSolve, cost: f64| -> Option<f64> {
-        if cost <= c_avail + 1e-12 && s_val >= best_s {
-            best_s = s_val;
-            best_sec = sec;
-            best_cost = cost.min(c_avail);
-            Some(best_cost)
-        } else {
-            None
-        }
-    };
 
     // Probe 1: s = 1.0
-    let (sec1, c1) = eval(1.0, &mut probes);
-    let ok1 = if let Some(bc) = consider(1.0, sec1, c1) {
+    let (c1, accepted1) = eval_and_consider(1.0, &mut probes);
+    let ok1 = if let Some(bc) = accepted1 {
         best_cost_cur = bc;
         true
     } else {
@@ -134,8 +142,8 @@ pub fn solve_and_select_proposal(
             if s_sat <= 1.0 + 1e-12 {
                 break 'search true;
             }
-            let (secs, cs) = eval(s_sat, &mut probes);
-            if consider(s_sat, secs, cs).is_some() {
+            let (cs, accepteds) = eval_and_consider(s_sat, &mut probes);
+            if accepteds.is_some() {
                 break 'search true;
             }
 
@@ -147,8 +155,8 @@ pub fn solve_and_select_proposal(
                 .min(s_sat);
             let mut c_hi = cs;
             while probes < max_probes && (s_hi - s_sat).abs() > 1e-12 {
-                let (secb, cb) = eval(s_hi, &mut probes);
-                if let Some(bc) = consider(s_hi, secb, cb) {
+                let (cb, acceptedb) = eval_and_consider(s_hi, &mut probes);
+                if let Some(bc) = acceptedb {
                     best_cost_cur = bc;
                     s_lo = s_hi;
                     c_lo = cb;
@@ -167,8 +175,8 @@ pub fn solve_and_select_proposal(
             {
                 let mid = next_probe(s_lo, c_lo, s_hi, c_hi, step);
                 step += 1;
-                let (secm, cm) = eval(mid, &mut probes);
-                if let Some(bc) = consider(mid, secm, cm) {
+                let (cm, acceptedm) = eval_and_consider(mid, &mut probes);
+                if let Some(bc) = acceptedm {
                     best_cost_cur = bc;
                     s_lo = mid;
                     c_lo = cm;
@@ -187,8 +195,8 @@ pub fn solve_and_select_proposal(
         let mut c_hi = c1;
         let s1 = (c_avail / c1.max(mc.eps_div)).clamp(0.0, 1.0);
         if probes < max_probes && s1 > 1e-6 && s1 < 1.0 - 1e-6 {
-            let (secm, cm) = eval(s1, &mut probes);
-            if let Some(bc) = consider(s1, secm, cm) {
+            let (cm, acceptedm) = eval_and_consider(s1, &mut probes);
+            if let Some(bc) = acceptedm {
                 best_cost_cur = bc;
                 s_lo = s1;
                 c_lo = cm;
@@ -204,8 +212,8 @@ pub fn solve_and_select_proposal(
         {
             let mid = next_probe(s_lo, c_lo, s_hi, c_hi, step);
             step += 1;
-            let (secm, cm) = eval(mid, &mut probes);
-            if let Some(bc) = consider(mid, secm, cm) {
+            let (cm, acceptedm) = eval_and_consider(mid, &mut probes);
+            if let Some(bc) = acceptedm {
                 best_cost_cur = bc;
                 s_lo = mid;
                 c_lo = cm;
@@ -216,6 +224,15 @@ pub fn solve_and_select_proposal(
         }
         false
     };
+
+    if best_from_probe {
+        std::mem::swap(&mut base_sections.t_final, &mut sections.best_t);
+        std::mem::swap(&mut base_sections.s_final, &mut sections.best_s);
+        base_sections.d_b_wood = best_summary.d_b_wood;
+        base_sections.c_wood = best_summary.c_wood;
+        base_sections.mech_bound_count = best_summary.mech_bound_count;
+        base_sections.total_evaluated = best_summary.total_evaluated;
+    }
 
     let mut proposal = Proposal::default();
     build_proposal(
@@ -238,7 +255,7 @@ pub fn solve_and_select_proposal(
     GrowthSolveOutcome {
         s_best: best_s,
         proposal,
-        sections: best_sec,
+        sections: base_sections,
         cost_growth: best_cost,
         solve_calls: probes,
         saturated,
@@ -250,7 +267,8 @@ pub fn solve_and_select_proposal(
 #[allow(clippy::too_many_arguments)]
 pub fn apply_commit(
     arena: &mut Arena,
-    mut per_seg_cohorts: Vec<Vec<Cohort>>,
+    mut cohorts: FlatCohorts,
+    mut add_shoots: Vec<u32>,
     outcome: GrowthSolveOutcome,
     r_ls: f64,
     year: u16,
@@ -273,27 +291,24 @@ pub fn apply_commit(
         arena.segs[p].dormant_buds = (arena.segs[p].dormant_buds - 1.0).max(0.0);
     }
     for &(idx, n_add) in &outcome.proposal.bearer_add {
-        merge_year_cohort(&mut per_seg_cohorts[idx], year, n_add, a_f, v_f);
+        add_shoots[idx] = add_shoots[idx].saturating_add(n_add);
     }
 
     let mc_def = ModelConstants::default();
-    let is_main = if traits.rosette_leaf_cap > 0.0 {
+    let has_rosette = traits.rosette_leaf_cap > 0.0;
+    let is_main = if has_rosette {
         super::arena::mark_main_stem(&arena.segs)
     } else {
         Vec::new()
     };
-    let mut moved_parent = vec![
-        false;
-        if traits.rosette_leaf_cap > 0.0 {
-            n_base
-        } else {
-            0
-        }
-    ];
+    let mut moved_parent = vec![false; if has_rosette { n_base } else { 0 }];
+    let new_count = outcome.proposal.meta_segs.len();
+    cohorts.ranges.reserve(new_count);
+    add_shoots.reserve(new_count);
+    arena.segs.reserve(new_count);
     for (k, m) in outcome.proposal.meta_segs.into_iter().enumerate() {
         let g_idx = n_base + k;
-        let mut init_list = Vec::new();
-        if traits.rosette_leaf_cap > 0.0
+        let range = if has_rosette
             && !m.is_epicormic
             && m.parent < n_base
             && is_main[m.parent]
@@ -303,8 +318,12 @@ pub fn apply_commit(
             let par = &arena.segs[m.parent];
             let diam_m = 2.0 * (par.section / std::f64::consts::PI).sqrt();
             let ros_move = traits.rosette_share(par.length, diam_m, true, &mc_def);
+            let mut par_list = cohorts.slice(m.parent).to_vec();
+            let par_add = std::mem::take(&mut add_shoots[m.parent]);
+            merge_year_cohort(&mut par_list, year, par_add, a_f, v_f);
+            let mut init_list = Vec::new();
             let mut stay = Vec::new();
-            for c in per_seg_cohorts[m.parent].drain(..) {
+            for c in par_list {
                 let n_mv = super::traits::round_half_up_u32(ros_move * f64::from(c.shoot_count))
                     .min(c.shoot_count);
                 let n_st = c.shoot_count - n_mv;
@@ -333,10 +352,13 @@ pub fn apply_commit(
                     });
                 }
             }
-            per_seg_cohorts[m.parent] = stay;
-        }
-        merge_year_cohort(&mut init_list, year, m.init_shoots, a_f, v_f);
-        per_seg_cohorts.push(init_list);
+            cohorts.ranges[m.parent] = cohorts.push_slice(&stay);
+            cohorts.push_slice(&init_list)
+        } else {
+            (0, 0)
+        };
+        cohorts.ranges.push(range);
+        add_shoots.push(m.init_shoots);
         arena.segs.push(Segment {
             parent: m.parent as u32,
             key: m.key,
@@ -360,5 +382,5 @@ pub fn apply_commit(
         });
     }
 
-    arena.replace_all_cohorts(per_seg_cohorts);
+    arena.commit_flat_cohorts(&cohorts, &add_shoots, year, a_f, v_f);
 }

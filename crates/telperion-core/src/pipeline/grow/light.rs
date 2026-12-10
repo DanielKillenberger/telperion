@@ -321,11 +321,12 @@ impl LightField {
         })
     }
 
+    #[inline]
     fn sample_field(&self, field: &[f32], outside: f64, p: V3) -> f64 {
         let [nx, ny, nz] = self.size;
-        let sx = p[0] / CELL + 0.5;
-        let sy = p[1] / CELL + 0.5;
-        let sz = p[2] / CELL;
+        let sx = p[0] * (1.0 / CELL) + 0.5;
+        let sy = p[1] * (1.0 / CELL) + 0.5;
+        let sz = p[2] * (1.0 / CELL);
         let ix = sx.floor() as i32;
         let iy = sy.floor() as i32;
         let iz = sz.floor() as i32;
@@ -333,17 +334,42 @@ impl LightField {
         let fy = sy - f64::from(iy);
         let fz = sz - f64::from(iz);
 
+        let kx0 = ix - self.low[0];
+        let ky0 = iy - self.low[1];
+        let kz0 = iz - self.low[2];
+        // Interior fast path: all 8 trilinear corners are in-bounds (99%+ of crown samples).
+        if kx0 >= 0
+            && ky0 >= 0
+            && kz0 >= 0
+            && (kx0 as usize) + 1 < nx
+            && (ky0 as usize) + 1 < ny
+            && (kz0 as usize) + 1 < nz
+        {
+            let layer = nx * ny;
+            let b000 = (kz0 as usize) * layer + (ky0 as usize) * nx + (kx0 as usize);
+            let b010 = b000 + nx;
+            let b100 = b000 + layer;
+            let b110 = b100 + nx;
+            let wx0 = 1.0 - fx;
+            let wy0 = 1.0 - fy;
+            let z0 = wy0 * (wx0 * f64::from(field[b000]) + fx * f64::from(field[b000 + 1]))
+                + fy * (wx0 * f64::from(field[b010]) + fx * f64::from(field[b010 + 1]));
+            let z1 = wy0 * (wx0 * f64::from(field[b100]) + fx * f64::from(field[b100 + 1]))
+                + fy * (wx0 * f64::from(field[b110]) + fx * f64::from(field[b110 + 1]));
+            return (1.0 - fz) * z0 + fz * z1;
+        }
+
         let wx = [1.0 - fx, fx];
         let wy = [1.0 - fy, fy];
         let wz = [1.0 - fz, fz];
 
         let mut sum = 0.0;
         for dz in 0..2 {
-            let kz = iz + dz as i32 - self.low[2];
+            let kz = kz0 + dz as i32;
             for dy in 0..2 {
-                let ky = iy + dy as i32 - self.low[1];
+                let ky = ky0 + dy as i32;
                 for dx in 0..2 {
-                    let kx = ix + dx as i32 - self.low[0];
+                    let kx = kx0 + dx as i32;
                     let val = if kx >= 0
                         && ky >= 0
                         && kz >= 0

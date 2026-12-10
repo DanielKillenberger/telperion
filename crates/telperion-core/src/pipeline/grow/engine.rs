@@ -6,7 +6,7 @@ use super::arena::{
 };
 use super::deficit::{finalize_reserve_and_exude, run_deficit_branch};
 use super::light::{LightField, LightScratch};
-use super::mechanics::{solve_sections, AnnualSnapshot};
+use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapshot};
 use super::pass2::{collect_light_deposits, run_pass2a_summer, run_pass2b_turnover};
 use super::rng::{key_mix, V3};
 use super::sag::{
@@ -142,6 +142,15 @@ impl GrowthSession {
         &self.traits
     }
 
+    /// Releases annual stepping scratch buffers once a session has reached its
+    /// final age (`drawn` / `try_sag_at` only read `arena`, `last_light`, and `traits`).
+    pub fn release_growth_scratch(&mut self) {
+        self.deposits = Vec::new();
+        self.light_scratch = LightScratch::default();
+        self.solver_scratch = SolverScratch::default();
+        self.sag_scratch = SagScratch::default();
+    }
+
     /// Borrow the committed segment arena without cloning.
     pub fn arena(&self) -> &Arena {
         &self.arena
@@ -275,7 +284,7 @@ impl GrowthSession {
         );
         let n = self.arena.segs.len();
 
-        let base_full = solve_sections(
+        let base_full = solve_sections_with_scratch(
             &p2b.snapshot,
             &self.arena.segs,
             &p2b.rep_leaf,
@@ -284,6 +293,7 @@ impl GrowthSession {
             r_ls,
             mc.wind_drag_pa,
             traits,
+            &mut self.solver_scratch.sections,
         );
         let c_fol_rep = (p2b.total_rep_shoots as f64) * c_shoot;
         let c_base_full = c_fol_rep + base_full.c_wood;
@@ -292,7 +302,7 @@ impl GrowthSession {
             let dc = run_deficit_branch(
                 &mut self.arena,
                 &p2b.snapshot,
-                p2b.per_seg_cohorts,
+                &p2b.cohorts,
                 &p2b.surv_leaf,
                 &p2b.surv_fvol,
                 &p2b.n_rep,
@@ -307,16 +317,13 @@ impl GrowthSession {
             );
             (dc.d_b_built, dc.r_growth, dc.c_exude, dc.c_res_next)
         } else {
-            let mut per_seg_cohorts = p2b.per_seg_cohorts;
+            let add_shoots = p2b.n_rep;
             let mut shoots_after_p2 = vec![0u32; n];
             for i in 0..n {
                 if !self.arena.segs[i].alive() {
                     continue;
                 }
-                if p2b.n_rep[i] > 0 {
-                    merge_year_cohort(&mut per_seg_cohorts[i], year_u16, p2b.n_rep[i], a_f, v_f);
-                }
-                shoots_after_p2[i] = per_seg_cohorts[i].iter().map(|c| c.shoot_count).sum();
+                shoots_after_p2[i] = p2b.surv_shoots[i].saturating_add(add_shoots[i]);
             }
             let c_avail = (c_pool - c_base_full).max(0.0);
             let cands = if c_avail > mc.eps_div {
@@ -348,7 +355,8 @@ impl GrowthSession {
                         self.arena.segs[i].sapwood = base_full.s_final[i];
                     }
                 }
-                self.arena.replace_all_cohorts(per_seg_cohorts);
+                self.arena
+                    .commit_flat_cohorts(&p2b.cohorts, &add_shoots, year_u16, a_f, v_f);
                 let d_b = base_full.d_b_wood * (1.0 + traits.coarse_root_ratio)
                     + c_fol_rep / (1.0 + traits.growth_resp);
                 let r_g = d_b * traits.growth_resp;
@@ -377,7 +385,8 @@ impl GrowthSession {
                 let spent = c_base_full + outcome.cost_growth;
                 apply_commit(
                     &mut self.arena,
-                    per_seg_cohorts,
+                    p2b.cohorts,
+                    add_shoots,
                     outcome,
                     r_ls,
                     year_u16,
