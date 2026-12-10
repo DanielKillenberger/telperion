@@ -28,3 +28,5 @@ Advance Telperion's 1,024-unique-tree forest toward a true view-evaluated contin
 ## Goal log
 
 - 2026-12-10: Merged PR #171 onto `master` (`2826f610e`), branched `integration/view-evaluated-forest`, authored goal spec and dispatched Child 1 (`shared-gpu-curve-arena-forest-wood`) in parallel with Track 2 (`extract-renderer-from-npm-package` targeting `master`).
+- 2026-12-10: Track 2 (`extract-renderer-from-npm-package`, PR #172) shipped onto `master` (`729053717`, `-65%` npm package size).
+- 2026-12-10: Child 1 (`shared-gpu-curve-arena-forest-wood`, PR #173) passed Codex Round 6 `<verdict>SHIP</verdict>`, local `scripts/gate.py` (`gate: green`), and 8/8 GitHub CI checks; squash-merged onto `integration/view-evaluated-forest` (`3d7ac68bd`: wood VRAM `551.57 → 245.73 MiB` `-55.4%`, total GPU `2965.35 → 2634.52 MiB`, 8-keyframe mean `12.227 → 11.876 ms` `84.2 FPS`). Synced `origin/master` into `integration/view-evaluated-forest` (`e632a9e73`). Starting Child 2 (`fast-valley-startup-and-lazy-bearer-streaming`).
