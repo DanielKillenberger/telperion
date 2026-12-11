@@ -57,7 +57,7 @@ Every `p95` and `max` delta metric across all four continuity suites improves ov
 
 Headless Vulkan Chromium (`1280×720`, 1,024 unique trees, full 26 s tour; MergeFoundry's built-in session browser reported `webgpu found no adapters` on this host, so headless Vulkan Chromium was used):
 
-| Metric | Child 1 (`37df24f6d`) | Child 2 (exact head) | Delta |
+| Metric | Child 1 (`37df24f6d`) | Child 2 (`b3c7fb880`) | Delta |
 |---|---:|---:|---:|
 | Effective FPS | 55.0 FPS | **58.4 FPS** | **+3.4 FPS** |
 | Skipped frames | 107 / 1,317 (8.12%) | **25 / 1,537 (1.63%)** | **-79.9% skip rate** |
@@ -74,7 +74,7 @@ Remaining browser micro-stutters (`18` `hero_decode_build` events, `16` `gpu_bac
 ## Live Browser Streaming QA & Visual Inspection
 
 - `npm run test:landscape` (headless Vulkan Chromium, density 256): **PASS** (`0` console/page errors, `nonBlank: true`, `movingRafP50Ms: 16.7 ms`, `movingRafP95Ms: 16.8 ms`).
-- Visually inspected all 8 1080p valley keyframes captured on `b3c7fb880` (`raw/keyframes-r5/keyframe-0-00.5s.png` .. `keyframe-7-24.5s.png`; R6/R7 changed only edge-case `meta.reference` depth bounds, `total_levels` morph-band capping, and `f32` draw-level reachability): distant spruce/oak ridge silhouettes stay full and crisp with zero giant-leaf blobs, close-up oak/beech/birch/spruce foliage morphs cleanly with zero spruce needle holes or NaN quads, and planar creek reflections + shadows remain sharp.
+- Visually inspected all 8 1080p valley keyframes captured on `b3c7fb880` (`raw/keyframes-r5/keyframe-0-00.5s.png` .. `keyframe-7-24.5s.png`; subsequent commits only updated edge-case `meta.reference` depth bounds, `total_levels` morph-band capping, `f32` draw-level reachability, and pre-readback `reported_fallback` count): distant spruce/oak ridge silhouettes stay full and crisp with zero giant-leaf blobs, close-up oak/beech/birch/spruce foliage morphs cleanly with zero spruce needle holes or NaN quads, and planar creek reflections + shadows remain sharp.
 
 ## Unit, GPU, Shader & Gate Verification
 

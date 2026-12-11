@@ -125,6 +125,7 @@ pub(crate) struct FoliagePassState {
     pub(crate) slots: BTreeMap<(u32, u32), FoliageSelectSlot>,
     cache_key: Option<FoliagePassKey>,
     active_candidates: u32,
+    reported_fallback: u32,
     dirty: bool,
     slot_align: u64,
     #[cfg(test)]
@@ -154,6 +155,7 @@ impl FoliagePassState {
             slots: BTreeMap::new(),
             cache_key: None,
             active_candidates: 0,
+            reported_fallback: 0,
             dirty: false,
             slot_align,
             #[cfg(test)]
@@ -172,6 +174,7 @@ impl FoliagePassState {
         self.out_gen = self.out_gen.wrapping_add(1);
         self.cache_key = None;
         self.active_candidates = 0;
+        self.reported_fallback = 0;
         self.dirty = false;
         self.feedback.set_idle();
     }
@@ -181,6 +184,7 @@ impl FoliagePassState {
             slot.mark_idle();
         }
         self.active_candidates = 0;
+        self.reported_fallback = 0;
         self.dirty = false;
         self.cache_key = None;
         self.feedback.set_idle();
@@ -336,7 +340,7 @@ impl FoliagePassState {
         }
         self.feedback
             .last_drawn_counts()
-            .unwrap_or((self.active_candidates, fallback_tris))
+            .unwrap_or((self.reported_fallback, fallback_tris))
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -642,13 +646,6 @@ impl FoliagePassState {
                 max: leaf_ref.min + leaf_ref.extent,
             };
             let world_foliage = tree.placement.world_bounds(leaf_box);
-            let max_comp = if let Some(meta) = detail_meta {
-                let total = meta.span.resident_count.max(1);
-                let base_count = meta.base_count.min(total).max(1);
-                (total as f32 / base_count as f32).sqrt()
-            } else {
-                1.0 / span.resident_share.clamp(1e-4, 1.0).sqrt()
-            };
             let centre = (world_foliage.min + world_foliage.max) * 0.5;
             let he = (world_foliage.max - world_foliage.min) * 0.5;
             if culling {
@@ -660,6 +657,13 @@ impl FoliagePassState {
                     + leaf_box.max.z.abs().max(leaf_box.min.z.abs()).powi(2))
                 .sqrt() as f32;
                 let max_sway = 0.30 * max_local_y + 0.50 * max_local_xz + 0.25;
+                let max_comp = if let Some(meta) = detail_meta {
+                    let total = meta.span.resident_count.max(1);
+                    let base_count = meta.base_count.min(total).max(1);
+                    (total as f32 / base_count as f32).sqrt()
+                } else {
+                    1.0 / span.resident_share.clamp(1e-4, 1.0).sqrt()
+                };
                 // Worst-case cluster scale is `<= 8 * max_leaf_scale * max_comp`.
                 let sphere_reach = (bucket.sphere[0] * bucket.sphere[0]
                     + bucket.sphere[1] * bucket.sphere[1]
@@ -749,33 +753,8 @@ impl FoliagePassState {
                 + (rcen[2] - eye_f32[2]) * fwd_f32[2];
             let min_depth = (cen_depth - depth_extent - ulp_pad).max(base_cfg.eye[3]);
             let max_pixels = base_cfg.forward[3] / min_depth;
-            let cluster_scale_mult = if let Some(meta) = detail_meta {
-                let b = meta.base_clusters;
-                let e = meta.extra_clusters;
-                if b.l3_count > 0 || e.l3_count > 0 {
-                    8.0
-                } else if b.l2_count > 0 || e.l2_count > 0 {
-                    4.0
-                } else if b.l1_count > 0 || e.l1_count > 0 {
-                    2.0
-                } else {
-                    1.0
-                }
-            } else if span.clusters.l3_count > 0 {
-                8.0
-            } else if span.clusters.l2_count > 0 {
-                4.0
-            } else if span.clusters.l1_count > 0 {
-                2.0
-            } else {
-                1.0
-            };
-            let level = max_reachable_level(
-                bucket,
-                span.max_leaf_scale * max_comp * cluster_scale_mult,
-                max_pixels,
-                force_coarsest,
-            );
+            let level =
+                max_reachable_level(bucket, span.max_leaf_scale, max_pixels, force_coarsest);
 
             let entry = jobs_map
                 .entry((span.bucket, page_key))
@@ -993,6 +972,7 @@ impl FoliagePassState {
             self.feedback.invalidate_counts();
         }
         self.active_candidates = next_candidates;
+        self.reported_fallback = max_surviving_out.min(u64::from(u32::MAX)) as u32;
         self.dirty = true;
         Ok(())
     }
