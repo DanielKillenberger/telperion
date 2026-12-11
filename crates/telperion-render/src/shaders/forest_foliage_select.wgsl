@@ -18,7 +18,7 @@ struct FoliageSelectConfig {
     counts_a: vec4<u32>,    // x = candidate_count, y = job_count, z = levels, w = row_groups
     counts_b: vec4<u32>,    // x = max_output, y = max_trees, z = slot_words, w = flags
     morph_split: vec4<f32>, // x = geomorph_lo, y = geomorph_hi, z = split_lo, w = split_hi
-    counts_c: vec4<u32>,    // x = vertex_count
+    counts_c: vec4<u32>,    // x = vertex_count, y = disjoint_mask, z = total_levels
 };
 
 struct ForestTreeGpu {
@@ -341,13 +341,18 @@ fn classify(
                         let d_prev = level_deviation(chosen - 1u);
                         let err_prev = d_prev * scale_px;
                         // Cap each transition's upper edge at the next level's entry
-                        // threshold so closely spaced deviation ladders finish
-                        // morphing to `lod_morph = 0` before switching to `chosen + 1`.
+                        // threshold independently of draw-level pruning (`total_levels`),
+                        // so exposing the next draw level never snaps an instance on
+                        // `chosen`, and every positive `d_self` stays continuous.
+                        let total_levels = max(n_levels, cfg.counts_c.z);
                         var band_hi = morph_hi;
-                        if (chosen + 1u < n_levels) {
+                        if (chosen + 1u < total_levels) {
                             let d_self = level_deviation(chosen);
-                            if (d_self > 1e-6) {
-                                band_hi = min(morph_hi, morph_lo * (d_prev / d_self));
+                            if (d_self > 0.0) {
+                                let ratio = d_prev / d_self;
+                                if (ratio < morph_hi / morph_lo) {
+                                    band_hi = morph_lo * ratio;
+                                }
                             }
                         }
                         if (band_hi > morph_lo) {

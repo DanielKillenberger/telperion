@@ -282,6 +282,15 @@ impl FoliagePassState {
     }
 
     #[cfg(test)]
+    pub(crate) fn active_slot_level_counts(&self) -> Vec<usize> {
+        self.slots
+            .values()
+            .filter(|slot| slot.active())
+            .map(FoliageSelectSlot::level_count)
+            .collect()
+    }
+
+    #[cfg(test)]
     pub(crate) fn read_level_counts(&self, gpu: &Gpu) -> Vec<u32> {
         let mut totals = vec![0u32; MAX_LEVELS];
         for slot in self.slots.values() {
@@ -622,24 +631,37 @@ impl FoliagePassState {
             let Some(bucket) = foliage_arena.bucket(span.bucket) else {
                 continue;
             };
+            // Conservative closest-depth upper bound on projected cluster error
+            // using the selected page's foliage bounding box (`meta.reference`
+            // for `DetailFoliagePage`, `tree.leaf_reference` for `FoliageArena`),
+            // which strictly contains every leaf and cluster rest position
+            // without bare lower-trunk inflation.
+            let leaf_ref = detail_meta.map_or(tree.leaf_reference, |meta| meta.reference);
+            let leaf_box = telperion_core::surface::Bounds {
+                min: leaf_ref.min,
+                max: leaf_ref.min + leaf_ref.extent,
+            };
+            let world_foliage = tree.placement.world_bounds(leaf_box);
             let level = max_reachable_level(
                 bucket,
-                tree,
+                telperion_core::surface::Bounds {
+                    min: telperion_core::math::Vec3::new(
+                        tree.world_bounds.min.x.min(world_foliage.min.x),
+                        tree.world_bounds.min.y.min(world_foliage.min.y),
+                        tree.world_bounds.min.z.min(world_foliage.min.z),
+                    ),
+                    max: telperion_core::math::Vec3::new(
+                        tree.world_bounds.max.x.max(world_foliage.max.x),
+                        tree.world_bounds.max.y.max(world_foliage.max.y),
+                        tree.world_bounds.max.z.max(world_foliage.max.z),
+                    ),
+                },
                 span.max_leaf_scale,
                 camera,
                 forward,
                 ppm,
                 force_coarsest,
             );
-            // Conservative closest-depth upper bound on projected cluster error
-            // using the foliage-only world bounding box (`leaf_reference`), which
-            // strictly contains every leaf and cluster rest position without bare
-            // lower-trunk inflation.
-            let leaf_box = telperion_core::surface::Bounds {
-                min: tree.leaf_reference.min,
-                max: tree.leaf_reference.min + tree.leaf_reference.extent,
-            };
-            let world_foliage = tree.placement.world_bounds(leaf_box);
             let centre = (world_foliage.min + world_foliage.max) * 0.5;
             let he = (world_foliage.max - world_foliage.min) * 0.5;
             if culling {

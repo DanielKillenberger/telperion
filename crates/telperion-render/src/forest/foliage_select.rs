@@ -269,7 +269,7 @@ fn frame_config(
 /// distant buckets while never clipping a reachable level.
 fn max_reachable_level(
     bucket: &ElementBucket,
-    tree: &ForestTree,
+    world_bounds: telperion_core::surface::Bounds,
     max_leaf_scale: f32,
     camera: &Camera,
     forward: telperion_core::math::Vec3,
@@ -280,8 +280,8 @@ fn max_reachable_level(
     if force_coarsest || n <= 1 {
         return 0;
     }
-    let centre = (tree.world_bounds.min + tree.world_bounds.max) * 0.5;
-    let radius = ((tree.world_bounds.max - tree.world_bounds.min) * 0.5).length();
+    let centre = (world_bounds.min + world_bounds.max) * 0.5;
+    let radius = ((world_bounds.max - world_bounds.min) * 0.5).length();
     let min_depth = ((centre - camera.position).dot(forward) - radius).max(camera.near.max(1e-4));
     let max_pixels = (ppm / min_depth) as f32;
     let max_scale_px = max_leaf_scale.max(0.01) * max_pixels;

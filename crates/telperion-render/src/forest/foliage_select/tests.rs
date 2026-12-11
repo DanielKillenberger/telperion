@@ -1260,6 +1260,238 @@ fn closely_spaced_disjoint_levels_finish_morph_before_switch() {
         morph_l2 > 0.95,
         "L2 must enter near unmorphed L1 (lod_morph -> 1), got lod_morph={morph_l2}"
     );
+
+    // Draw-level pruning independence (S8): on [0.10, 0.08, 0.0], an L1
+    // instance at 4.374 px/m must have the EXACT same `lod_morph` whether the
+    // slot exposes 2 draw levels (`max_draw_level = 1`) or 3 (`max_draw_level = 2`).
+    let Some(gpu3) = test_gpu() else {
+        return;
+    };
+    let tight_ref = Reference::spanning(
+        Vec3::new(-0.001, 0.999, -0.001),
+        Vec3::new(0.001, 1.001, 0.001),
+    );
+    let mut built3 = built2;
+    built3.bounds = telperion_core::surface::Bounds {
+        min: tight_ref.min,
+        max: tight_ref.min + tight_ref.extent,
+    };
+    built3.foliage.element.levels[0].deviation = 0.10;
+    built3.foliage.element.levels[1].deviation = 0.08;
+    built3.foliage.instances = Instances {
+        reference: tight_ref,
+        leaves: vec![tight_ref.pack(&m)],
+        thinned: 0,
+        source_prefix: 1.0,
+    };
+    let mut forest3 = ForestRenderer::new(gpu3, STILL_FORMAT);
+    forest3
+        .add_tree(
+            &built3,
+            &Preset::OregonWhiteOak.parameters(),
+            TreePlacement::new(Vec3::ZERO, 0.0),
+        )
+        .expect("pruned-level tree");
+    forest3.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        mid_prefix: 1.0,
+        ..Default::default()
+    });
+    let (lvls_two, morph_two) = eval_at(&mut forest3, 4.374);
+    assert_eq!(
+        forest3.foliage_selector.steady.active_slot_level_counts(),
+        vec![2],
+        "single tree at 4.374 px/m must prune slot to 2 draw levels"
+    );
+    assert_eq!((lvls_two[0], lvls_two[1]), (0, 1));
+    assert!(
+        morph_two < 0.05,
+        "pruned 2-level slot must still cap L1 morph band using L2 deviation, got lod_morph={morph_two}"
+    );
+    // Add a closer second tree sharing the same bucket so the slot now exposes all 3 levels.
+    forest3
+        .add_tree(
+            &built3,
+            &Preset::OregonWhiteOak.parameters(),
+            TreePlacement::new(Vec3::new(0.0, 0.0, 40.0), 0.0),
+        )
+        .expect("closer tree exposing L2");
+    let d_4374 = ppm / 4.374;
+    let cam_4374 = Camera {
+        position: Vec3::new(0.0, 1.0, d_4374),
+        target: Vec3::new(0.0, 1.0, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 400.0,
+    };
+    let _ = forest3.render(&cam_4374, w, h).expect("3-level render");
+    let lvls_three = forest3
+        .foliage_selector
+        .steady
+        .read_level_counts(forest3.gpu());
+    assert_eq!(
+        forest3.foliage_selector.steady.active_slot_level_counts(),
+        vec![3],
+        "closer tree must expose 3 draw levels"
+    );
+    assert_eq!((lvls_three[0], lvls_three[1], lvls_three[2]), (0, 1, 1));
+    let packed_three = forest3
+        .foliage_selector
+        .steady
+        .read_packed_leaves(forest3.gpu(), 2);
+    // L1's instance is the first packed leaf (L0 has 0, L1 has 1, L2 has 1).
+    let morph_three = ((packed_three[0][3] >> 16) & 0xFFFF) as f32 / 65535.0;
+    assert!(
+        (morph_two - morph_three).abs() < 1e-4,
+        "exposing L2 must not snap L1 lod_morph ({morph_two} vs {morph_three})"
+    );
+
+    // Sub-1e-6 deviation ladder [9e-7, 8e-7, 0.0] (S8): band capping must still
+    // apply for every positive d_self without a 1e-6 cutoff.
+    let Some(gpu4) = test_gpu() else {
+        return;
+    };
+    let mut built4 = built3;
+    built4.foliage.element.levels[0].deviation = 9.0e-7;
+    built4.foliage.element.levels[1].deviation = 8.0e-7;
+    let m_scaled = [
+        1000.0, 0.0, 0.0, 0.0, 0.0, 1000.0, 0.0, 0.0, 0.0, 0.0, 1000.0, 0.0, 0.0, 1.0, 0.0, 1.0,
+    ];
+    built4.foliage.instances = Instances {
+        reference: tight_ref,
+        leaves: vec![tight_ref.pack(&m_scaled)],
+        thinned: 0,
+        source_prefix: 1.0,
+    };
+    let mut forest4 = ForestRenderer::new(gpu4, STILL_FORMAT);
+    forest4
+        .add_tree(
+            &built4,
+            &Preset::OregonWhiteOak.parameters(),
+            TreePlacement::new(Vec3::ZERO, 0.0),
+        )
+        .expect("tiny-deviation tree");
+    forest4.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        mid_prefix: 1.0,
+        ..Default::default()
+    });
+    // scale = 1000 -> scale_px = 1000 * pixels; switch to L2 at pixels = 437.5.
+    let (lvls_tiny_lo, morph_tiny_lo) = eval_at(&mut forest4, 437.0);
+    assert_eq!((lvls_tiny_lo[0], lvls_tiny_lo[1]), (0, 1));
+    assert!(
+        morph_tiny_lo < 0.05,
+        "tiny deviation ladder [9e-7, 8e-7, 0.0] must finish morphing before L2 switch, got lod_morph={morph_tiny_lo}"
+    );
+    let (lvls_tiny_hi, morph_tiny_hi) = eval_at(&mut forest4, 438.0);
+    assert_eq!(
+        (lvls_tiny_hi[0], lvls_tiny_hi[1], lvls_tiny_hi[2]),
+        (0, 0, 1)
+    );
+    assert!(
+        morph_tiny_hi > 0.95,
+        "tiny deviation ladder [9e-7, 8e-7, 0.0] must enter L2 near lod_morph=1, got lod_morph={morph_tiny_hi}"
+    );
+}
+
+#[test]
+fn detail_page_extending_closer_than_base_bounds_retains_clusters() {
+    use std::sync::Arc;
+    use telperion_core::foliage::{Element, Instances, Reference};
+
+    let Some(gpu) = test_gpu() else {
+        return;
+    };
+    // Exact S6 streamed-detail-bounds scenario: base leaves sit at x = 10 m
+    // from the camera at origin facing +X, while the streamed DetailFoliagePage
+    // adds a 4-leaf cluster at x = 1 m (r = 0.0144 m, ppm ≈ 500 px/m).
+    // CPU depth bound must use `meta.reference` (not base `tree.leaf_reference`),
+    // otherwise CPU sees 0.72 px and omits child jobs while GPU sees 7.2 px and
+    // suppresses the parent cluster.
+    let r = 0.0144_f64;
+    let element = Element {
+        positions: vec![
+            Vec3::new(-r, 0.0, 0.0),
+            Vec3::new(r, 0.0, 0.0),
+            Vec3::new(0.0, r, 0.0),
+        ],
+        coords: vec![0.0; 6],
+        indices: vec![0, 1, 2],
+        ..Element::default()
+    };
+    let make_leaf = |reference: &Reference, x: f32| {
+        let m = [
+            1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, x, 0.0, 0.0, 1.0,
+        ];
+        reference.pack(&m)
+    };
+    let base_ref = Reference::spanning(Vec3::new(9.99, -0.01, -0.01), Vec3::new(10.01, 0.01, 0.01));
+    let mut base_built = mesh::drawn(&Preset::OregonWhiteOak.parameters()).expect("template oak");
+    base_built.curve.runs.clear();
+    base_built.curve.clusters.clear();
+    base_built.foliage = mesh::Foliage {
+        element: element.clone(),
+        instances: Instances {
+            reference: base_ref,
+            leaves: vec![make_leaf(&base_ref, 10.0); 4],
+            thinned: 0,
+            source_prefix: 1.0,
+        },
+    };
+    let detail_ref =
+        Reference::spanning(Vec3::new(0.99, -0.01, -0.01), Vec3::new(10.01, 0.01, 0.01));
+    let mut detail_built = base_built.clone();
+    let mut detail_leaves = vec![make_leaf(&detail_ref, 10.0); 4];
+    detail_leaves.extend(std::iter::repeat_n(make_leaf(&detail_ref, 1.0), 4));
+    detail_built.foliage = mesh::Foliage {
+        element,
+        instances: Instances {
+            reference: detail_ref,
+            leaves: detail_leaves,
+            thinned: 0,
+            source_prefix: 1.0,
+        },
+    };
+
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    let tree_id = forest
+        .add_tree_streaming(
+            &base_built,
+            &Preset::OregonWhiteOak.parameters(),
+            TreePlacement::new(Vec3::ZERO, 0.0),
+        )
+        .expect("streaming tree");
+    forest
+        .submit_hero_mesh(tree_id, Arc::new(detail_built))
+        .expect("submit closer detail page");
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Hero),
+        hero_ramp: 1.0,
+        hero_ramp_rate: 1.0,
+        ..Default::default()
+    });
+    // Height 414 gives ppm ≈ 500 px/m.
+    let cam = Camera {
+        position: Vec3::ZERO,
+        target: Vec3::new(10.0, 0.0, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 400.0,
+    };
+    let _ = forest.render(&cam, 414, 414).expect("detail bounds render");
+    assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+    let drawn: u32 = forest
+        .foliage_selector
+        .steady
+        .read_level_counts(forest.gpu())
+        .into_iter()
+        .sum();
+    // Base cluster at x = 10 m emits 1 L1 cluster; Extra cluster at x = 1 m
+    // splits into all 4 L0 leaves -> total 5 surviving instances.
+    assert_eq!(
+        drawn, 5,
+        "detail cluster at x=1 m must emit all 4 L0 leaves alongside 1 distant L1 cluster (total 5), got {drawn}"
+    );
 }
 
 #[test]

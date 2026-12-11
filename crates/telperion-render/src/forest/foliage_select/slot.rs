@@ -29,7 +29,7 @@ pub(super) struct FoliageSelectConfig {
     pub counts_a: [u32; 4], // candidate_count, job_count, levels, row_groups
     pub counts_b: [u32; 4], // max_output, max_trees, slot_words, flags
     pub morph_split: [f32; 4], // geomorph_lo, geomorph_hi, split_lo, split_hi
-    pub counts_c: [u32; 4], // vertex_count, 0, 0, 0
+    pub counts_c: [u32; 4], // vertex_count, disjoint_mask, total_levels, 0
 }
 
 /// Sentinel indicating no parent cluster node (`0x7FFF_FFFF`, keeping bit 31 free for anchor).
@@ -219,15 +219,18 @@ impl FoliageSelectSlot {
             self.jobs_gen = self.jobs_gen.wrapping_add(1);
         }
 
-        let n_levels = (max_draw_level as usize + 1).clamp(1, bucket.levels.len().min(MAX_LEVELS));
+        let total_levels = bucket.levels.len().min(MAX_LEVELS);
+        let n_levels = (max_draw_level as usize + 1).clamp(1, total_levels);
         cfg.sphere = bucket.sphere;
         cfg.deviations = [[0.0; 4]; 4];
         cfg.level_index_counts = [[0; 4]; 4];
         cfg.level_first_indices = [[0; 4]; 4];
-        for (l, level) in bucket.levels.iter().take(n_levels).enumerate() {
+        for (l, level) in bucket.levels.iter().take(total_levels).enumerate() {
             cfg.deviations[l >> 2][l & 3] = level.deviation;
-            cfg.level_index_counts[l >> 2][l & 3] = level.indices.len() as u32;
-            cfg.level_first_indices[l >> 2][l & 3] = level.indices.start;
+            if l < n_levels {
+                cfg.level_index_counts[l >> 2][l & 3] = level.indices.len() as u32;
+                cfg.level_first_indices[l >> 2][l & 3] = level.indices.start;
+            }
         }
         let groups_total = candidate_count.div_ceil(256).max(1);
         let row_groups = groups_total.min(gpu.device.limits().max_compute_workgroups_per_dimension);
@@ -241,7 +244,12 @@ impl FoliageSelectSlot {
         if has_limbs {
             cfg.counts_b[3] |= super::FLAG_HAS_LIMBS;
         }
-        cfg.counts_c = [bucket.vertex_count, bucket.disjoint_mask, 0, 0];
+        cfg.counts_c = [
+            bucket.vertex_count,
+            bucket.disjoint_mask,
+            total_levels as u32,
+            0,
+        ];
         gpu.queue
             .write_buffer(&self.config, 0, bytemuck::bytes_of(&cfg));
 
