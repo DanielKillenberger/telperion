@@ -5,13 +5,12 @@ use telperion_core::math::Vec3;
 
 use super::{
     flight,
-    ground::{creek_x, fbm, smoothstep, unit},
+    ground::{
+        creek_x, fbm, mesh_height, shore_clearance, site, smoothstep, trail_clearance, unit, Site,
+    },
     LandscapeTree, Stand,
 };
 
-// INTEGRATION: replace mod site_compat with super::ground::{Site, site, mesh_height, shore_clearance, trail_clearance}
-mod site_compat;
-use site_compat::{mesh_height, shore_clearance, site, trail_clearance, Site};
 mod ecology;
 #[cfg(test)]
 mod tests;

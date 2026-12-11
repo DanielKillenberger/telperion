@@ -2,7 +2,7 @@
 //! a narrow rolling floor, wooded gorge flanks climbing to bedded, craggy
 //! ridges on both sides, and low hills fading into the haze, as one
 //! smooth height field, and the mesh with its four cover weights.
-use super::{LandscapeTree, Stand, EXTENT_M, RESOLUTION};
+use super::{LandscapeTree, EXTENT_M, MAX_CROWN_RADIUS_M, RESOLUTION};
 use crate::forest::TerrainMesh;
 
 /// Water stands at this height on the creek's flat bed.
@@ -244,22 +244,6 @@ pub(super) fn site(x: f64, z: f64) -> Site {
     }
 }
 
-// INTEGRATION: delegate to LandscapeTree::{crown_radius_m, root_radius_m, canopy_density}
-pub(super) fn footprint(tree: &LandscapeTree) -> (f64, f64, f64) {
-    let age = (tree.age / 50.0).clamp(0.32, 1.35);
-    let (radius, density) = match tree.stand {
-        Stand::Ridge => (4.5, 0.80),
-        Stand::Glade => (5.0, 0.56),
-        Stand::Shade => (7.5, 0.86),
-        Stand::Knoll => (8.5, 0.72),
-    };
-    (
-        radius * age,
-        0.18 + 0.10 * radius * age,
-        density * age.min(1.0),
-    )
-}
-
 /// Canopy and trunk shade at a place: how far the trees standing round it
 /// darken the floor, scaled by each tree's maturity so dense interlocking
 /// groves root into deep mossy woodland humus while open glades stay sunlit.
@@ -270,10 +254,8 @@ pub(super) struct Shade {
 }
 
 impl Shade {
-    const CELL: f64 = 12.5;
-
     pub(super) fn new(trees: &[LandscapeTree]) -> Self {
-        let cell = Self::CELL;
+        let cell = MAX_CROWN_RADIUS_M;
         let side = (EXTENT_M / cell).ceil() as usize + 1;
         let mut cells = vec![Vec::new(); side * side];
         for (i, tree) in trees.iter().enumerate() {
@@ -314,8 +296,10 @@ impl Shade {
     pub(super) fn at(&self, trees: &[LandscapeTree], x: f64, z: f64) -> f64 {
         let (mut light, mut contact) = (1.0, 0.0_f64);
         for (i, dist) in self.reaches(trees, x, z) {
-            let (crown, root, density) = footprint(&trees[i]);
-            light *= 1.0 - density * (1.0 - smoothstep(0.25 * crown, crown, dist));
+            let tree = &trees[i];
+            let crown = tree.crown_radius_m();
+            let root = tree.root_radius_m();
+            light *= 1.0 - tree.canopy_density() * (1.0 - smoothstep(0.25 * crown, crown, dist));
             contact = contact.max(1.0 - smoothstep(root, root + 1.65, dist));
         }
         let shade = 0.48 * (1.0 - light);
@@ -324,7 +308,7 @@ impl Shade {
 
     pub(super) fn root_clearance(&self, trees: &[LandscapeTree], x: f64, z: f64) -> f64 {
         self.reaches(trees, x, z)
-            .map(|(i, dist)| dist - footprint(&trees[i]).1)
+            .map(|(i, dist)| dist - trees[i].root_radius_m())
             .fold(f64::INFINITY, f64::min)
     }
 }

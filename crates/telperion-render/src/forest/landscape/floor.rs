@@ -314,7 +314,7 @@ mod tests {
             for item in stones {
                 let [x, _, z, scale] = item.pos_scale.map(f64::from);
                 for tree in &trees {
-                    let root = super::super::ground::footprint(tree).1;
+                    let root = tree.root_radius_m();
                     let dist = (tree.position.x - x).hypot(tree.position.z - z);
                     assert!(dist > root + STONE_RADIUS * scale, "{item:?} at {tree:?}");
                 }
