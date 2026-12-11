@@ -46,11 +46,11 @@ fn vertex(
 
 // Linear albedos in daylight ranges: lush to sunlit yellow-green grass,
 // mossy woodland floor with golden leaf litter, warm gravelly path earth.
-const GRASS_LUSH = vec3<f32>(0.095, 0.145, 0.048);
-const GRASS_OLIVE = vec3<f32>(0.145, 0.185, 0.062);
+const GRASS_LUSH = vec3<f32>(0.078, 0.158, 0.041);
+const GRASS_OLIVE = vec3<f32>(0.172, 0.224, 0.057);
 const GRASS_DRY = vec3<f32>(0.200, 0.165, 0.070);
 const SOIL = vec3<f32>(0.075, 0.060, 0.038);
-const HUMUS = vec3<f32>(0.115, 0.092, 0.048);
+const HUMUS = vec3<f32>(0.139, 0.079, 0.035);
 const ROOT_LITTER = vec3<f32>(0.088, 0.068, 0.040);
 const MOSS = vec3<f32>(0.065, 0.088, 0.040);
 const MOSS_DEEP = vec3<f32>(0.050, 0.070, 0.032);
@@ -109,12 +109,20 @@ fn terrain_terrace(place: vec2<f32>) -> f32 {
 fn terrain_relief(place: vec2<f32>, texel: f32, rocky: f32, trodden: f32) -> f32 {
     let tufts = 0.045 * terrain_band(place, 0.55, texel, vec2<f32>(1.7, -4.2))
         + 0.022 * terrain_band(place, 0.21, texel, vec2<f32>(-6.1, 2.4));
-    let terrace = terrain_terrace(place);
-    let ledge = floor(terrace) + smoothstep(0.62, 0.96, fract(terrace));
-    let stone = 0.16 * ledge + 0.05 * terrain_band(place, 0.9, texel, vec2<f32>(4.4, 8.8));
-    let pebbles = smoothstep(0.58, 0.86, terrain_band(place, 0.16, texel, vec2<f32>(2.0, 9.0)));
-    let earth = 0.018 * terrain_band(place, 0.6, texel, vec2<f32>(-2.2, 5.5)) + 0.03 * pebbles;
-    return mix(mix(tufts, earth, trodden), stone, rocky);
+    var relief = tufts;
+    if (trodden > 0.0) {
+        let gravel = terrain_band(place, 0.16, texel, vec2<f32>(2.0, 9.0));
+        let earth = 0.018 * terrain_band(place, 0.6, texel, vec2<f32>(-2.2, 5.5))
+            + 0.03 * smoothstep(0.58, 0.86, gravel);
+        relief = mix(relief, earth, trodden);
+    }
+    if (rocky > 0.0) {
+        let terrace = terrain_terrace(place);
+        let ledge = floor(terrace) + smoothstep(0.62, 0.96, fract(terrace));
+        let stone = 0.16 * ledge + 0.05 * terrain_band(place, 0.9, texel, vec2<f32>(4.4, 8.8));
+        relief = mix(relief, stone, rocky);
+    }
+    return relief;
 }
 
 /// The mesh normal tilted by the relief's gradient, taken by differences a
@@ -217,9 +225,12 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     // +-6 m full span). Noise wobble is gated to the transition band so
     // cover.x == 0.0 is always strictly dry land and 1.0 always open water.
     let water_band = smoothstep(0.0, 0.15, cover.x) * (1.0 - smoothstep(0.85, 1.0, cover.x));
-    let wander = (2.6 * (terrain_fbm(place * vec2<f32>(0.2, 0.08) + vec2<f32>(3.1, 7.7), 3) - 0.5)
-        + 0.6 * (value_noise(place * vec2<f32>(0.9, 0.45) + vec2<f32>(-4.0, 2.0)) - 0.5))
-        * water_band;
+    var wander = 0.0;
+    if (water_band > 0.0) {
+        wander = (2.6 * (terrain_fbm(place * vec2<f32>(0.2, 0.08) + vec2<f32>(3.1, 7.7), 3) - 0.5)
+            + 0.6 * (value_noise(place * vec2<f32>(0.9, 0.45) + vec2<f32>(-4.0, 2.0)) - 0.5))
+            * water_band;
+    }
     let from_water = (0.5 - cover.x) * 12.0 + wander;
     // The water thickens over its first 0.35 m from the waterline, so the
     // shallows melt into the wet bank instead of ending on a line.
@@ -236,7 +247,10 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     // cover.z == 0.0 is strictly off-path and 1.0 full path.
     let mid = terrain_band(place, 2.4, texel, vec2<f32>(11.0, -7.0));
     let path_band = smoothstep(0.0, 0.15, cover.z) * (1.0 - smoothstep(0.85, 1.0, cover.z));
-    let jitter = terrain_fbm(place / 1.9 + vec2<f32>(9.0, 1.0), 4) - 0.5;
+    var jitter = 0.0;
+    if (path_band > 0.0) {
+        jitter = terrain_fbm(place / 1.9 + vec2<f32>(9.0, 1.0), 4) - 0.5;
+    }
     let tufts = terrain_band(place, 0.35, texel, vec2<f32>(-1.2, 6.3)) - 0.5;
     let wobble = (2.6 * jitter * (0.4 + 0.6 * terrain_pass(texel / 0.6))
         + 0.5 * (mid - 0.5) + 0.45 * tufts)
@@ -277,6 +291,11 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     grass = mix(grass, GRASS_DRY, smoothstep(0.58, 0.84, patches) * 0.52 * cover.y);
     grass *= (0.80 + 0.36 * fine_soft) * (0.90 + 0.20 * grit);
 
+    // Small pale heads in drifts of flowering grass. Lose individual
+    // flecks as soon as a pixel spans a flower.
+    let bloom = cover.y * sun_seen * smoothstep(0.5, 0.73, patches);
+    grass = mix(grass, vec3<f32>(0.67, 0.43, 0.095), bloom * smoothstep(0.78, 0.94, grit));
+
     // Woodland floor: deep mossy humus under interlocking groves, opening
     // in natural dappled patches onto warm forest litter.
     let humus = mix(SOIL, HUMUS, smoothstep(0.28, 0.72, mid * 0.55 + broad * 0.45));
@@ -298,11 +317,16 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     // The same dipping beds as ground.rs, weathered into thinner seams.
     let bed = world.y + dot(place, vec2<f32>(0.054, -0.032));
     let strata = value_noise(vec2<f32>(bed / 1.5 + mid * 0.35, 0.5));
-    let seam = abs(fract(bed / 1.5 + 0.13 * fine) - 0.5);
-    let crevice = (1.0 - smoothstep(0.01, 0.095, seam)) * terrain_pass(texel / 0.32);
-    var rock = mix(ROCK_GREY, ROCK_LICHEN, strata) * (0.7 + 0.55 * fine) * (1.0 - 0.42 * crevice);
-    rock = mix(rock, MOSS, smoothstep(0.55, 0.8, patches) * 0.6 * smoothstep(0.5, 0.8, n_geo.y));
-    let rocky = smoothstep(0.095, 0.26, steep + 0.055 * (mid - 0.5));
+    let layer = fract(bed / 1.5 + 0.09 * fine + 0.14 * mid);
+    let seam = abs(layer - 0.45);
+    let crevice = (1.0 - smoothstep(0.02, 0.14, seam)) * terrain_pass(texel / 0.42);
+    let lip = (1.0 - smoothstep(0.02, 0.09, abs(layer - 0.6))) * terrain_pass(texel / 0.24);
+    var rock = mix(ROCK_GREY, ROCK_LICHEN, strata) * (0.64 + 0.66 * fine);
+    rock *= 1.0 - 0.59 * crevice + 0.44 * lip;
+    let damp_shelf = smoothstep(0.43, 0.74, patches + 0.17 * crevice + 0.14 * tufts)
+        * smoothstep(0.64, 0.92, n_geo.y);
+    rock = mix(rock, MOSS_DEEP * (0.66 + 0.65 * grit), damp_shelf * 0.87);
+    let rocky = smoothstep(0.082, 0.23, steep + 0.068 * (mid - 0.5));
     albedo = mix(albedo, rock, rocky);
 
     // The trodden path: warm packed loam in gravelly patches, pale pebbles
@@ -335,16 +359,26 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     let leaves = smoothstep(0.48, 0.76, grit * 0.7 + fine * 0.3);
     albedo = mix(albedo, litter * (0.8 + 0.55 * leaves), max(root * 0.55, duff * leaves * 0.52));
 
+    if (duff > 0.0 && texel < 0.026) {
+        // Narrow russet needles in the duff, turned across the path.
+        let grain = mat2x2<f32>(0.8, 0.6, -0.6, 0.8) * place;
+        let needles = terrain_band(grain * vec2<f32>(1.0, 0.23), 0.028, texel, vec2<f32>(3.9, 1.7));
+        albedo = mix(albedo, vec3<f32>(0.32, 0.14, 0.044), duff * smoothstep(0.65, 0.89, needles));
+    }
+
     // The wet shore: the bank's own ground darkened by water to 0.46-0.76
     // of itself, pebbles showing through it and drying pale over the 1.4 m
     // above the waterline. Strictly zero when cover.x == 0.0.
     let up_shore = from_water + 0.3 * (fine - 0.5);
     let shore = select(1.0 - smoothstep(0.6, 1.4, up_shore), 0.0, cover.x <= 0.0);
     let dry = smoothstep(0.1, 1.2, up_shore) * smoothstep(0.55, 0.78, fine);
-    let cobbles = smoothstep(0.55, 0.8, terrain_band(place, 0.13, texel, vec2<f32>(3.0, -6.0)));
-    let damp = albedo * (0.46 + 0.18 * fine + 0.12 * dry);
-    let wet = mix(damp, PEBBLE * mix(0.6, 0.9, dry) * (0.85 + 0.3 * grit), cobbles * 0.6);
-    albedo = mix(albedo, wet, shore);
+    if (shore > 0.0) {
+        // Continue the actual bed stones up the bank through the wet line.
+        let damp = albedo * (0.46 + 0.18 * fine + 0.12 * dry);
+        let cobbles = creek_bed(place, texel) * (0.63 + 0.37 * dry);
+        let exposed = smoothstep(0.23, 0.72, fine + 0.28 * grit);
+        albedo = mix(albedo, mix(damp, cobbles, exposed), shore);
+    }
 
     let n = terrain_bumped(n_geo, place, texel, rocky, trodden * (1.0 - shore));
 

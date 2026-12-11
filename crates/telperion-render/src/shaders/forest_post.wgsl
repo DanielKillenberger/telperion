@@ -84,7 +84,11 @@ fn composite(in: PostVarying) -> @location(0) vec4<f32> {
     let p = sqrt(clamp(colour, vec3<f32>(0.0), vec3<f32>(1.0)));
     let curved = p * p * (vec3<f32>(3.0) - 2.0 * p);
     let graded = mix(p, curved, 0.095);
-    colour = graded * graded * vec3<f32>(1.005, 1.0, 0.993);
+    // Warm sunlit midtones, leaving cool mist, deep shade and the
+    // highlight shoulder alone.
+    let warm = smoothstep(0.0, 0.16, scene.r - scene.b);
+    let middle = smoothstep(0.05, 0.24, scene.r) * (1.0 - smoothstep(0.46, 0.88, scene.r));
+    colour = graded * graded * (vec3<f32>(1.0) + vec3<f32>(0.048, 0.011, -0.045) * warm * middle);
     let d = in.uv - vec2<f32>(0.5);
     let r2 = 2.0 * dot(d, d);
     colour *= 1.0 - params.grade.w * r2;

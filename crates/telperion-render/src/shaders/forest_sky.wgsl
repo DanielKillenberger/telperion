@@ -138,28 +138,51 @@ fn valley_veil(direction: vec3<f32>, facing: f32, rise: f32, drift: vec2<f32>) -
     return vec4<f32>(mix(u.sky_horizon.rgb, gold, 0.55) + glow, cover);
 }
 
-/// Sample a circle so the skyline closes at every azimuth. Fold each
-/// octave into a sharp crest. A high parent carries broken shoulders
-/// into the next octave while scree settles into the valleys.
-fn ridge_height(ring: vec2<f32>, freq: f32, seed: vec2<f32>) -> f32 {
+/// The same cubic interpolation as value_noise, plus its directional
+/// derivative along the ridge. One lattice lookup serves both.
+fn ridge_noise(p: vec2<f32>, along: vec2<f32>) -> vec2<f32> {
+    let cell = vec2<i32>(floor(p));
+    let f = fract(p);
+    let w = f * f * (3.0 - 2.0 * f);
+    let a = lattice_value(cell);
+    let b = lattice_value(cell + vec2<i32>(1, 0));
+    let c = lattice_value(cell + vec2<i32>(0, 1));
+    let d = lattice_value(cell + vec2<i32>(1, 1));
+    let lo = mix(a, b, w.x);
+    let hi = mix(c, d, w.x);
+    let gradient = vec2<f32>(mix(b - a, d - c, w.y), hi - lo) * 6.0 * f * (1.0 - f);
+    return vec2<f32>(mix(lo, hi, w.y), dot(gradient, along));
+}
+
+/// Sample a circle so the skyline closes at every azimuth. The smallest
+/// octaves chip the silhouette but contribute less to the flank normal.
+/// Return height, filtered slope and the broad crest that guides the mist.
+fn ridge_profile(ring: vec2<f32>, tang: vec2<f32>, freq: f32, seed: vec2<f32>) -> vec3<f32> {
     let turn = mat2x2<f32>(0.8, 0.6, -0.6, 0.8);
     let p = ring * freq + seed;
-    let mass = value_noise(p);
-    var height = 0.25 + 0.47 * mass;
+    let mass = ridge_noise(p, tang * freq);
+    var profile = vec2<f32>(0.25, 0.0) + 0.47 * mass;
+    var bulk = profile.x;
     var q = turn * p * 2.35 + vec2<f32>(7.3, -3.1);
-    var weight = 0.29;
-    var shoulder = 0.68 + 0.32 * mass;
+    var along = turn * tang * (freq * 2.35);
+    var weight = vec2<f32>(0.29);
+    var shoulder = vec2<f32>(0.68, 0.0) + 0.32 * mass;
     for (var i = 0; i < 5; i++) {
-        let flank = value_noise(q);
-        let crest = 1.0 - abs(2.0 * flank - 1.0);
-        let ridge = crest * crest;
-        // Keep some signed relief: a steep scarp above a gentler dip slope.
-        height += weight * shoulder * (0.56 * (ridge - 0.46) + 0.54 * (flank - 0.5));
-        shoulder = 0.53 + 0.47 * ridge;
-        weight *= 0.55;
+        let flank = ridge_noise(q, along);
+        let crest = 1.0 - abs(2.0 * flank.x - 1.0);
+        let side = clamp(12.0 * (flank.x - 0.5), -1.0, 1.0);
+        let ridge = vec2<f32>(crest * crest, -4.0 * crest * side * flank.y);
+        let relief = 0.56 * (ridge - vec2<f32>(0.46, 0.0)) + 0.54 * (flank - vec2<f32>(0.5, 0.0));
+        profile += weight * (shoulder.x * relief + vec2<f32>(0.0, shoulder.y * relief.x));
+        if (i == 0) {
+            bulk = profile.x;
+        }
+        shoulder = vec2<f32>(0.53, 0.0) + 0.47 * ridge;
+        weight *= vec2<f32>(0.55, 0.235);
         q = turn * q * 2.27 + vec2<f32>(3.1, 1.7);
+        along = turn * along * 2.27;
     }
-    return height;
+    return vec3<f32>(profile, bulk);
 }
 
 /// Four overlapping alpine ranges, from pale summits to wooded foothills.
@@ -175,9 +198,10 @@ fn valley_mountains(direction: vec3<f32>, clear: vec3<f32>, facing: f32) -> vec3
     let warm_mist = u.sky_horizon.rgb * vec3<f32>(0.94, 0.90, 0.84) + sun_glow;
     let haze_d = max(u.atmosphere.y, 1.0);
 
-    var out = clear;
-    // Far-to-near painter's order: distant hazy alpine ridge -> closer forested hills.
-    for (var layer = 3; layer >= 0; layer--) {
+    // Stop at the first opaque range, including on rays below the horizon.
+    var out = vec3<f32>(0.0);
+    var remaining = 1.0;
+    for (var layer = 0; layer < 4; layer++) {
         let lf = f32(layer);
         let dist = select(
             select(select(780.0, 1450.0, layer == 1), 2450.0, layer == 2),
@@ -191,55 +215,52 @@ fn valley_mountains(direction: vec3<f32>, clear: vec3<f32>, facing: f32) -> vec3
         let base_y = -0.078 + 0.021 * lf - u.eye.y / dist;
         let amp_y = 0.116 + 0.006 * lf;
 
-        let h0 = ridge_height(ring, freq, seed);
-        let ridge_y = base_y + amp_y * h0;
+        let profile = ridge_profile(ring, tang, freq, seed);
+        let ridge_y = base_y + amp_y * profile.x;
 
         let soft = 0.00085 + 0.00035 * lf;
         let mask = 1.0 - smoothstep(ridge_y - soft, ridge_y + soft, direction.y);
         if (mask <= 0.0) {
             continue;
         }
-        // Slope lighting plus 2D hillside relief so flanks have subtle 3D form.
-        let eps = 0.008;
-        let ring_r = normalize(ring + tang * eps);
-        let h1 = ridge_height(ring_r, freq, seed);
-        let slope = clamp((h0 - h1) * amp_y / eps, -1.0, 1.0);
-        let depth_below = max((ridge_y - direction.y) / amp_y, 0.0);
-        let flank_tex = valley_fbm(
-            ring * (18.5 + 2.0 * lf) + vec2<f32>(depth_below * 1.9, -depth_below * 1.3) + seed,
-            3,
-            1.0,
-        );
-        // Lose the crest's directional relief down in the misty troughs.
-        let facet = slope * sun_side * (1.0 - smoothstep(0.0, 0.14 + 0.21 * flank_tex, depth_below));
-        let lit = clamp(
-            0.42 + 0.45 * facet - 0.14 * dot(ring, sun_h) + 0.22 * (flank_tex - 0.5),
-            0.10,
-            1.0,
-        );
+        // Spreading buttresses run down from the crest. Use absolute
+        // elevation to keep the skyline's tiny teeth out of the gullies.
+        let elevation = (direction.y - base_y) / amp_y;
+        let depth = max(profile.z - elevation, 0.0);
+        let spur = ring * (21.0 + 2.0 * lf - 2.3 * elevation) + seed;
+        let flow = ridge_noise(spur, tang);
+        let drift = (flow.x - 0.5) * (1.1 + 4.6 * depth);
+        let ribs = ridge_noise(spur * 3.4 + tang * (drift + 2.2 * elevation), tang);
+        let crag = ridge_noise(spur * 10.3 + tang * (2.5 * ribs.x + 5.0 * elevation), tang);
+        let scree = crag.x;
+        let shoulder = 1.0 - smoothstep(0.0, 0.22, depth);
+        let slope = 1.85 * amp_y * profile.y * shoulder
+            + 0.97 * flow.y + 0.69 * ribs.y + 0.48 * crag.y;
+        let facet = normalize(vec3<f32>(-slope, 0.72 + flow.x, -0.56));
+        let light = vec3<f32>(sun_side, u.sun_direction.y, dot(ring, sun_h));
+        let lit = smoothstep(-0.24, 0.98, dot(facet, light) + 0.28 * (scree - 0.5));
+        let alpine = lf / 3.0;
+        let stone = mix(vec3<f32>(0.046, 0.073, 0.059), vec3<f32>(0.115, 0.12, 0.16), alpine);
+        let dust = select(0.0, smoothstep(0.50, 0.64, elevation + 0.18 * (scree - 0.5))
+            * shoulder * smoothstep(0.48, 0.94, facet.y), layer == 3);
+        let albedo = stone * (0.72 + 0.34 * ribs.x + 0.24 * scree) + vec3<f32>(0.49) * dust;
+        let light_colour = u.sun.rgb * vec3<f32>(1.0, 0.85, 0.63);
+        let shaded = albedo * (u.sky_zenith.rgb * 0.54 + light_colour * (0.71 * lit));
 
-        // Cool misty evergreen-slate on nearer hills transitioning to pale alpine blue afar.
-        let wood_near = vec3<f32>(0.034, 0.054, 0.042) * (0.84 + 0.32 * flank_tex);
-        let wood_far = vec3<f32>(0.052, 0.072, 0.098) * (0.88 + 0.24 * flank_tex);
-        let albedo = mix(wood_near, wood_far, lf / 3.0);
-        let sun_tint = u.sun.rgb * vec3<f32>(0.22, 0.20, 0.16) * lit;
-        let sky_fill = mix(u.sky_zenith.rgb, u.sky_horizon.rgb, 0.50) * vec3<f32>(0.34, 0.40, 0.52);
-        let shaded = albedo * (sky_fill + sun_tint);
-
-        // Match foreground aerial perspective seamlessly: nearest hills already sit
-        // behind the 560 m valley in golden-cool atmospheric haze (no harsh dark bar).
-        // Progressively lose contrast into the same mood as the valley.
-        // Retain the near silhouette in mist and far relief at noon.
         let extinction = 1.0 - exp(-dist / (haze_d * 3.1));
-        let fog = 0.29 + 0.53 * extinction + 0.029 * lf - (0.12 * lit + 0.09 * flank_tex - 0.09) * (1.0 - extinction);
-        let trough_mist = smoothstep(0.22, 0.97, depth_below) * (0.24 + 0.12 * lf) * (1.3 - flank_tex);
-        let atm = mix(cool_haze, warm_mist, 0.22 + 0.26 * max(facing, 0.0) + 0.33 * trough_mist);
-        let mist = clamp(fog + trough_mist * (1.0 - fog) * 0.55, 0.0, 0.92);
-        let layer_col = mix(shaded, atm * (1.0 + 0.052 * facet), mist);
-        let far_fade = select(1.0, 0.68, layer == 3);
-        out = mix(out, layer_col, mask * far_fade);
+        let fog = 0.30 + 0.41 * extinction + 0.029 * lf;
+        let pool = smoothstep(0.02, 0.66, depth + 0.19 * (0.5 - flow.x));
+        let shade = cool_haze * vec3<f32>(0.78, 0.85, 1.05);
+        let air = mix(shade, warm_mist, 0.13 + 0.21 * max(facing, 0.0) + 0.31 * pool);
+        let colour = mix(shaded, air, mix(fog, 0.94, 0.62 * pool));
+        let opacity = mask * select(1.0, 0.81, layer == 3);
+        out += remaining * opacity * colour;
+        remaining *= 1.0 - opacity;
+        if (remaining <= 0.0) {
+            break;
+        }
     }
-    return out;
+    return out + remaining * clear;
 }
 
 @fragment

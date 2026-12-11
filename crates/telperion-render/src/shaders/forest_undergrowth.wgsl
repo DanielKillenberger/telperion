@@ -211,12 +211,18 @@ fn growth_shade(in: GrowthVarying, front: bool) -> vec3<f32> {
     let rise = clamp(in.rise, 0.0, 1.0);
     var albedo = mix(kind.root.rgb, kind.tip.rgb, smoothstep(0.0, 0.85, rise));
     let tipped = smoothstep(0.62, 1.0, rise) * (0.25 + 0.75 * in.tint);
-    albedo = mix(albedo, kind.accent.rgb, tipped * 0.7);
+    let gold = kind.accent.rgb * vec3<f32>(1.42, 1.21, 0.78);
+    albedo *= vec3<f32>(0.89, 1.13, 0.92);
+    albedo = mix(albedo, gold, tipped * 0.78);
     albedo = max(hue_shift(albedo * (0.8 + 0.4 * in.hint), (in.tint - 0.5) * 0.035), vec3<f32>(0.0));
 
     let towards = u.sun_direction.xyz;
     let sun_seen = growth_sunlight(in.world, normalize(mix(up, n, 0.32)));
     let wrap = clamp((dot(n, towards) + 0.3) / 1.3, 0.0, 1.0);
+    // The warmest open meadow tufts catch a few pale seed heads.
+    let heads = select(0.0, smoothstep(0.64, 0.78, in.tint), kind.fade.w == 0.0);
+    let bloom = heads * smoothstep(0.76, 0.92, rise) * sun_seen;
+    albedo = mix(albedo, vec3<f32>(0.79, 0.53, 0.13), bloom);
     let direct = u.sun.rgb * wrap * sun_seen;
     var occlusion = (1.0 - 0.45 * clamp(in.shade, 0.0, 1.0)) * (0.45 + 0.55 * rise);
     // A grass tuft out of the sun takes a softer, fuller sky fill, so it
@@ -232,7 +238,8 @@ fn growth_shade(in: GrowthVarying, front: bool) -> vec3<f32> {
     let through = u.sun.rgb * (scatter * sun_seen * rise * kind.fade.z);
     let mirrored = max(dot(reflect(-towards, n), to_eye), 0.0);
     let glint = pow(mirrored, 16.0) * 0.04 * sun_seen;
-    let radiance = albedo * (sky_light + direct) + through * kind.tip.rgb * 1.2
+    let transmitted = mix(kind.tip.rgb, gold, tipped) * (1.24 + 0.52 * tipped);
+    let radiance = albedo * (sky_light + direct) + through * transmitted
         + u.sun.rgb * glint * rise;
     return aerial_haze(in.world, radiance);
 }
@@ -302,7 +309,12 @@ fn stone_shade(in: GrowthVarying) -> vec3<f32> {
     let rim = 1.0 - clamp(dot(n, to_eye), 0.0, 1.0);
     let sheen = sky_radiance(seen_sky) * (wet * (0.03 + 0.2 * rim * rim * rim));
     let radiance = albedo * (sky_light + direct) + u.sun.rgb * (gloss * sun_seen * terminator) + sheen;
-    return aerial_haze(p, radiance);
+    // Broken film at the actual water contact, including stones that
+    // stand beyond the bank's narrow foam band.
+    let line = abs(p.y - kind.tip.w - 0.014 - 0.022 * (grain - 0.5));
+    let collar = (1.0 - smoothstep(0.004, 0.036, line)) * near * smoothstep(0.3, 0.66, grain);
+    let froth = vec3<f32>(0.52, 0.54, 0.53) * (ambient(n) + u.sun.rgb * (0.1 + 0.18 * sun_seen));
+    return aerial_haze(p, mix(radiance, froth, 0.74 * collar));
 }
 
 @fragment

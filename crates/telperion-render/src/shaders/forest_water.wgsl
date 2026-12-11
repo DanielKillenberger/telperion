@@ -19,48 +19,47 @@ const FOAM = vec3<f32>(0.52, 0.54, 0.53);
 /// mirrored picture was drawn.
 const BANK_MIRROR = vec3<f32>(0.034, 0.054, 0.026);
 
-/// Six dispersive wavelets cross a slowly bending current. Vary their
-/// amplitudes over the bends, keeping each phase speed fixed so the
-/// pattern cannot wind up into rings over time. Unresolved waves fade.
-// xy = slopes, z = converging curvature of the same wave field.
+/// Gradient and Laplacian of quintic noise. Both derivatives vanish
+/// across each cell edge in its normal direction, so neither the mirror
+/// nor the caustics jump as the current carries a cell past a stone.
+fn creek_field(p: vec2<f32>) -> vec3<f32> {
+    let c = vec2<i32>(floor(p));
+    let a = lattice_value(c);
+    let b = lattice_value(c + vec2<i32>(1, 0));
+    let d = lattice_value(c + vec2<i32>(0, 1));
+    let e = lattice_value(c + vec2<i32>(1, 1));
+    let f = fract(p);
+    let w = f * f * f * (f * (6.0 * f - 15.0) + 10.0);
+    let diff = vec2<f32>(mix(b - a, e - d, w.y), mix(d - a, e - b, w.x));
+    let t = f * (1.0 - f);
+    return vec3<f32>(diff * 30.0 * t * t, dot(diff, 60.0 * t * (1.0 - 2.0 * f)));
+}
+
+/// Advect successively shorter ripples through the curl of a slow eddy.
+/// Each band travels at a fixed speed. Changing their weights across the
+/// channel leaves pools smooth without shearing the flow as time grows.
 fn terrain_ripple(place: vec2<f32>, time: f32, texel: f32, current: f32) -> vec3<f32> {
-    let warp = vec2<f32>(
-        value_noise(place * vec2<f32>(0.28, 0.19) + vec2<f32>(1.3, time * 0.07)),
-        value_noise(place * vec2<f32>(0.39, 0.32) + vec2<f32>(-4.1, 2.6 + time * 0.12)),
-    ) - 0.5;
-    let p = place + warp * (0.29 + 0.86 * current);
-    let cross_flow = current * (warp.x - 0.65 * warp.y);
-    var focus = 0.0;
-    let steepness = (0.022 + 0.026 * u.wind.z) * 0.62;
-    let headings = array<f32, 6>(-0.82, 1.19, -1.43, 0.26, 1.84, -0.56);
-    let lengths = array<f32, 6>(1.94, 1.63, 0.89, 0.54, 0.35, 0.21);
-    let shares = array<f32, 6>(0.76, 0.78, 0.64, 0.49, 0.39, 0.30);
+    let eddy = creek_field(place * 0.38 + vec2<f32>(1.3, time * 0.094));
+    let curl = vec2<f32>(eddy.y, -eddy.x);
+    let p = place + curl * (0.19 + 0.34 * current);
+    let turn = mat2x2<f32>(0.8, 0.6, -0.6, 0.8);
+    var basis = turn;
+    var freq = 0.94;
     var slope = vec2<f32>(0.0);
-    for (var i = 0; i < 6; i++) {
-        let heading = headings[i];
-        let dir = vec2<f32>(sin(heading), -cos(heading));
-        let k = 6.2831853 / lengths[i];
-        // Deep-water dispersion, carried on by the current where a train
-        // runs with it.
-        let omega = sqrt(9.81 * k) + 0.55 * k * max(cos(heading), 0.0);
-        let phase = k * dot(dir, p) - omega * time + f32(i) * 1.7;
-        let kept = terrain_pass(2.3 * texel / lengths[i]);
-        let fast = select(1.0 - current, current, i < 4);
-        let swell = select(-cross_flow, cross_flow, dir.x > 0.0);
-        let amplitude = steepness * shares[i] * kept * (0.52 + 0.65 * fast + 0.58 * swell);
-        slope += dir * (amplitude * cos(phase));
-        focus += amplitude * k * sin(phase);
-    }
-    let scale = 0.38;
-    let kept = terrain_pass(4.0 * texel / scale);
-    if (kept > 0.0) {
-        let q = (p + vec2<f32>(0.08, 0.55) * time) / scale;
-        let e = 0.12;
-        let h0 = terrain_fbm(q, 3);
-        let hx = terrain_fbm(q + vec2<f32>(e, 0.0), 3);
-        let hz = terrain_fbm(q + vec2<f32>(0.0, e), 3);
-        let strength = (0.0045 + 0.004 * u.wind.z) * kept / (e * scale);
-        slope += vec2<f32>(hx - h0, hz - h0) * strength;
+    var focus = 0.0;
+    var strength = (0.013 + 0.012 * u.wind.z) * (0.53 + 1.08 * current);
+    for (var i = 0; i < 5; i++) {
+        let kept = terrain_pass(2.5 * texel * freq);
+        if (kept <= 0.0) {
+            break;
+        }
+        let drift = vec2<f32>(0.13 * basis[0].x, 0.28 + 0.13 * f32(i));
+        let wave = creek_field(basis * (p + drift * time) * freq + vec2<f32>(3.1, 7.8));
+        slope += transpose(basis) * wave.xy * (strength * kept);
+        focus -= wave.z * (freq * strength * kept);
+        strength *= 0.54 + 0.29 * current;
+        freq *= 1.94;
+        basis = turn * basis;
     }
     return vec3<f32>(slope, focus);
 }
@@ -140,7 +139,8 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     let time = u.wind.w;
     let run = terrain_band(world.xz, 5.6, texel, vec2<f32>(8.3, 1.2));
     let channel = smoothstep(0.0, 4.6, -from_water);
-    let current = smoothstep(0.0, 1.0, 0.72 * channel + 0.55 * run);
+    let riffle = smoothstep(0.34, 0.68, run + 0.15 * (channel - 0.5));
+    let current = riffle * (0.64 + 0.36 * channel);
     let wave = terrain_ripple(world.xz, time, texel, current);
     let slope = wave.xy;
     let n = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
@@ -162,7 +162,7 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     let overhead = max(u.sun_direction.y, 0.0);
     // A converging bundle brightens the bed, bounded where the focus
     // would become singular. Defocused areas give some light back.
-    let convergence = clamp(wave.z * depth * 0.68, -0.55, 0.62);
+    let convergence = clamp(wave.z * min(depth * 1.35, 0.72), -0.48, 0.71);
     let caustic = 1.0 / (1.0 - convergence);
     let bed_lit = bed * (0.92 * ambient(up) + u.sun.rgb * (overhead * sun_seen * caustic));
     let through = exp(-path * vec3<f32>(2.12, 0.92, 0.79));
@@ -170,20 +170,22 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     let refracted = bed_lit * through + body * (vec3<f32>(1.0) - through);
 
     let to_sun = max(dot(mirrored, u.sun_direction.xyz), 1e-4);
-    let tight = mix(1450.0, 290.0, smoothstep(0.018, 0.18, texel));
+    let tight = mix(2300.0, 320.0, smoothstep(0.018, 0.18, texel));
     let glint = pow(to_sun, tight) * (tight * 0.011) + pow(to_sun, 90.0) * 0.1;
     let gold = vec3<f32>(1.0, 0.9, 0.68);
     let surface = mix(refracted, mirror, fresnel) + u.sun.rgb * gold * (glint * sun_seen);
 
     // Froth only where an eddy gathers at the edge, never a line along it.
-    let film = smoothstep(0.0, 0.1, -from_water) * (1.0 - smoothstep(0.1, 0.45, -from_water));
+    let bank = -from_water;
+    let film = smoothstep(0.0, 0.21, bank) * (1.0 - smoothstep(0.24, 0.94, bank));
     if (film <= 0.0) {
         return surface;
     }
-    let swirl = world.xz + 1.7 * slope + vec2<f32>(0.0, time * 0.35);
+    let swirl = world.xz + 2.7 * slope + vec2<f32>(0.0, time * 0.35);
     let eddy = terrain_fbm(swirl * vec2<f32>(1.4, 0.68), 3);
-    let fleck = smoothstep(0.45, 0.8, terrain_band(world.xz + vec2<f32>(0.0, time * 0.35),
-        0.12, texel, vec2<f32>(1.0, 7.0)));
+    let fleck = terrain_band(swirl, 0.096, texel, vec2<f32>(1.0, 7.0));
+    let lace = 1.0 - smoothstep(0.04, 0.24, abs(fleck - 0.6));
     let froth = FOAM * (ambient(up) + u.sun.rgb * (0.55 * overhead * sun_seen + 0.1));
-    return mix(surface, froth, film * smoothstep(0.54, 0.74, eddy) * (0.24 + 0.76 * fleck) * 0.61);
+    let gathered = smoothstep(0.44, 0.69, eddy + 0.12 * current);
+    return mix(surface, froth, film * gathered * (0.13 + 0.58 * lace * terrain_pass(texel / 0.096)));
 }
