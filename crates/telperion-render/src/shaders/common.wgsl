@@ -435,7 +435,12 @@ fn valley_env_radiance(dir: vec3<f32>, roughness: f32) -> vec3<f32> {
     let span = 0.035 + 0.55 * blur;
     let open = smoothstep(-span, span, dir.y);
     let floor_light = u.ground_colour.rgb * (0.5 * (u.sky_horizon.rgb + mid));
-    let radiance = mix(floor_light, sky + sun_glow_radiance(dir), open);
+    // Below a low sun a longer path through the atmosphere warms the
+    // reflection. Keep this broad band out of the direct solar highlight.
+    let horizon = (1.0 - smoothstep(0.0, 0.45, y)) * (1.0 - u.sun_direction.y);
+    let glow = sun_glow_radiance(dir) * (vec3<f32>(1.0)
+        + vec3<f32>(2.8, 1.1, 0.0) * (horizon * u.atmosphere.w));
+    let radiance = mix(floor_light, sky + glow, open);
     return mix(radiance, ambient(dir), blur);
 }
 

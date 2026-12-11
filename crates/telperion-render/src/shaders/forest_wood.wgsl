@@ -222,7 +222,7 @@ fn forest_bark_relief(arc: vec2<f32>, along: f32, pixel: vec2<f32>, radius: f32,
     if (coarse > 0.0) {
         let run = along / (spacing * 4.0);
         let ridge = forest_bark_noise(arc / (3.5 * scales.x), run);
-        profile = 0.42 * coarse * ridge;
+        profile = 0.68 * coarse * ridge;
         if (fine > 0.0) {
             let p = arc / scales.x + vec2<f32>(ridge * 0.75);
             // Flatten plate faces and round their shoulders. Widen the
@@ -231,11 +231,17 @@ fn forest_bark_relief(arc: vec2<f32>, along: f32, pixel: vec2<f32>, radius: f32,
             let face = smoothstep(-edge, edge, forest_bark_noise(p, run * 1.7)) - 0.5;
             let breaks = smoothstep(0.0, scales.x, scales.y)
                 * (bark_noise2(vec2<f32>(p.x * 0.4, along / spacing + face * 0.22)) - 0.5);
-            profile += fine * (0.56 * face + 0.32 * breaks);
+            profile += fine * (0.68 * face + 0.43 * breaks);
+            // Narrow fibre splits follow the plate warp. Stop sampling
+            // before the splits become single-pixel streaks.
+            let fibres = bark_pass(4.0 * size);
+            if (fibres > 0.0) {
+                profile += 0.22 * fibres * forest_bark_noise(p * 4.0, run * 9.0);
+            }
         }
     }
-    let lost = 0.045 * (1.0 - fine * fine) + 0.015 * (1.0 - coarse * coarse);
-    return vec4<f32>(0.32 * scales.x * profile * cut, profile * cut, cut, lost * cut * cut);
+    let lost = 0.11 * (1.0 - fine * fine) + 0.04 * (1.0 - coarse * coarse);
+    return vec4<f32>(0.44 * scales.x * profile * cut, profile * cut, cut, lost * cut * cut);
 }
 
 fn forest_bark_grain(arc: vec2<f32>, along: f32, pixel: vec2<f32>, grain: vec2<f32>) -> vec2<f32> {
@@ -299,7 +305,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let height = relief.x + grain.x * mat.bark_grain.x * 0.25;
     let n_lit = relief_normal(n, in.world, dx, dy, dpdx(height), dpdy(height));
     let recess = max(-relief.y, 0.0);
-    let cavity = 1.0 - mat.bark_detail.y * (0.12 * relief.z + 0.55 * recess);
+    let cavity = 1.0 - mat.bark_detail.y * min(0.12 * relief.z + 0.94 * recess, 0.85);
 
     // Height above the planted origin stays fixed through wind and on slopes.
     // Dampen the foot gradually above the buried section of the trunk.
@@ -310,7 +316,15 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         * clamp(0.65 + recess + (1.0 - mottle), 0.0, 1.0);
     let cover = forest_lichen(arc, in.surface.x, footprint, mat.bark_grain.zw);
     let wood = base_bark * mottle * (1.0 + grain.x) + mat.bark_tint.rgb * relief.y;
-    let colour = clamp(mix(wood, mat.lichen.rgb, cover * mat.lichen.w),
+    // Use the trunk normal for aspect so individual ridges do not
+    // alternate between sun and shade. Lichen holds moisture above the foot.
+    let shade = smoothstep(-0.45, 0.65, -dot(n, u.sun_direction.xyz));
+    let low = smoothstep(0.015, 0.08, radius) * (1.0 - smoothstep(0.2, 2.5 + radius, above));
+    let patch_cover = cover * mat.lichen.w;
+    let moss = low * shade * mat.bark.w
+        * clamp(0.38 + patch_cover + recess + 1.0 - mottle, 0.0, 1.0);
+    let stain = vec3<f32>(1.0) + moss * vec3<f32>(-0.46, 0.12, -0.38);
+    let colour = clamp(mix(wood, mat.lichen.rgb, patch_cover) * stain,
         vec3<f32>(0.0), vec3<f32>(1.0)) * (1.0 - 0.28 * damp);
 
     let sky = 0.5 * (u.sky_zenith.rgb + u.sky_horizon.rgb);
@@ -318,9 +332,12 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let cosine = max(dot(n_lit, u.sun_direction.xyz), 0.0);
     // Soft skylight and leaf bounce reach the shaded flank of the trunk.
     // The same contact and cavity factors below still darken its foot.
-    let fill = (vec3<f32>(0.06) + 0.24 * mat.leaf_front.rgb) * (1.0 - cosine * shadow);
-    let amb = ambient(n_lit) + sky * (fill - (0.5 + 0.5 * n_lit.y) * mat.bark_extra.y * depth);
-    let sun = u.sun.rgb * cosine * shadow * (1.0 - mat.bark_tint.w * recess * (1.0 - cosine));
+    let fill = (vec3<f32>(0.32) + 0.64 * mat.leaf_front.rgb) * (1.0 - cosine * shadow);
+    let overhead = mix(sky, u.sky_zenith.rgb, 0.42 * shade) * (1.0 - mat.bark_extra.y * depth);
+    let bounce = u.ground_colour.rgb * (sky + 0.08 * u.sun.rgb * shadow);
+    let amb = mix(bounce, overhead, 0.5 + 0.5 * n_lit.y) + sky * fill;
+    let occlusion = min(1.0, recess * (2.1 - 1.45 * cosine));
+    let sun = u.sun.rgb * cosine * shadow * (1.0 - mat.bark_tint.w * occlusion);
     let to_eye = normalize(u.eye.xyz - in.world);
     // Slopes too fine for a normal broaden the reflected lobe instead.
     let resolved = mat.bark.w - mat.bark_profile.w * (relief.y + grain.x) - 0.28 * damp;

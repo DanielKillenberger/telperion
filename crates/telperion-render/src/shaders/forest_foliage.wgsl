@@ -90,6 +90,7 @@ struct Varying {
     @location(4) @interpolate(flat) outward_withered: vec4<f32>,
     @location(5) @interpolate(flat) mat_id: u32,
     @location(6) @interpolate(flat) fade: f32,
+    @location(7) @interpolate(flat) warmth: f32,
 };
 
 fn forest_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
@@ -340,6 +341,13 @@ fn vertex(
     out.outward_withered = vec4<f32>(outward_world, own_withered);
     out.mat_id = mat_id;
     out.fade = tree.pos_yaw.w;
+    // Sample before wind, at the continuously moving parent/child seat.
+    // Two oblique waves break up colour over branch-sized groups of leaves.
+    let phase = tree.crown_max_phase.w;
+    let sector = sin(dot(local_seat, vec3<f32>(1.8, 2.3, -1.2)) + 6.283 * phase)
+        * sin(dot(local_seat, vec3<f32>(-1.4, 0.8, 2.1)));
+    out.warmth = (phase - 0.5 + 0.55 * sector)
+        * min(0.32, mat.leaf_variation.w - mat.leaf_variation.z) * (1.0 - own_withered);
     return out;
 }
 
@@ -372,14 +380,16 @@ fn forest_veins(uv: vec2<f32>, pixel: vec2<f32>, pairs: f32) -> f32 {
 // Beer–Lambert through a slab. Snell's law with effective index 1.4
 // bounds the internal path even when sunlight grazes the blade.
 fn forest_transmission(back_cos: f32, forward: f32, thickness: f32, vein: f32,
-    diffuse: f32, behind: vec3<f32>, visibility: f32) -> vec3<f32> {
+    shell: f32, diffuse: f32, behind: vec3<f32>, visibility: f32) -> vec3<f32> {
     let path = inverseSqrt(1.0 - (1.0 - back_cos * back_cos) / (1.4 * 1.4));
-    let depth = thickness * (1.0 + 0.85 * vein);
+    let depth = thickness * (1.0 + 1.6 * vein);
     let scatter = forward * (0.55 + 0.45 * forward);
     let beam = u.sun.rgb * (visibility * back_cos * mix(scatter, 1.0, diffuse));
-    // Only the direct path follows the sun. Diffuse sky still comes
-    // through the opposite face when the blade is in shadow.
-    return beam * exp(-depth * path) + behind * (diffuse * exp(-depth));
+    // Light through the outer crown travels through fewer overlapping
+    // blades. Warm the direct beam only, keeping blue sky in the shadows.
+    let glow = shell * (0.55 + 0.45 * forward);
+    let tint = vec3<f32>(1.0) + vec3<f32>(1.25, 0.42, -0.42) * glow;
+    return beam * tint * exp(-depth * path) + behind * (diffuse * exp(-depth));
 }
 
 fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
@@ -421,8 +431,9 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
 
     let hue = mix(mat.leaf_variation.x, mat.leaf_variation.y, in.leaf.x);
     let brightness = 1.0 + mix(mat.leaf_variation.z, mat.leaf_variation.w, in.leaf.y);
+    let vitality = vec3<f32>(1.0) + vec3<f32>(1.55, 0.42, -0.85) * in.warmth;
     let colour = clamp(
-        hue_shift(face, hue) * brightness * modulation + margin * mat.margin.rgb,
+        hue_shift(face, hue) * brightness * modulation * vitality + margin * mat.margin.rgb,
         vec3<f32>(0.0),
         vec3<f32>(1.0),
     );
@@ -439,10 +450,10 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     // foliage still provide a little reflected light below the canopy.
     let sky = 0.5 * (u.sky_zenith.rgb + u.sky_horizon.rgb);
     let exposed = (1.0 - mat.bark_extra.y * crown_depth) * interior * overhead;
-    let cool = mix(sky, u.sky_zenith.rgb, 0.24 * (1.0 - exposed));
+    let cool = mix(sky, u.sky_zenith.rgb, 0.72 * (1.0 - exposed));
     let above = cool * mix(0.10, 1.0, exposed);
     let bounce = mat.leaf_front.rgb * (0.60 * (1.0 - exposed));
-    let below = sky * (u.ground_colour.rgb * interior + bounce);
+    let below = cool * (u.ground_colour.rgb * interior + bounce);
     let shaded = mix(below, above, 0.5 + 0.5 * lit.y);
     let behind = mix(above, below, 0.5 + 0.5 * n.y);
 
@@ -454,11 +465,17 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     // A pixel spans more blade normals as it approaches a whole blade.
     // Broaden the cuticle in squared roughness and diffuse the forward peak.
     let subpixel = smoothstep(0.12, 1.0, width);
-    let through = mat.transmission.rgb * mat.transmission.w * forest_transmission(
-        max(-cosine, 0.0), forward * (1.0 - 0.20 * subpixel), mat.leaf_detail.x,
-        veins, mat.canopy.z, behind, visibility);
+    // A blade thins at the edge even without an authored coloured margin.
+    // Blend that narrow band away once the pixel cannot resolve it.
+    let thin = smoothstep(0.76, 1.0, edge) * (1.0 - subpixel) * (1.0 - mat.leaf_back.w);
+    let shell = (1.0 - crown_depth) * (1.0 - in.outward_withered.w);
+    let through = mat.transmission.rgb * vitality * mat.transmission.w * forest_transmission(
+        max(-cosine, 0.0), forward * (1.0 - 0.20 * subpixel),
+        mat.leaf_detail.x * (1.0 - 0.55 * thin), veins, shell, mat.canopy.z, behind, visibility);
 
-    let rough = clamp(1.0 - sqrt(mat.leaf_detail.y) + 0.12 * veins + 0.25 * grain, 0.0, 1.0);
+    // Keep a finite lobe even on polished blades. A subpixel blade
+    // reflects a broad hemisphere, including on the underside and rim.
+    let rough = clamp(1.0 - 1.28 * sqrt(mat.leaf_detail.y) + 0.12 * veins + 0.25 * grain, 0.36, 1.0);
     let leaf_rough = sqrt(mix(rough * rough, 1.0, subpixel));
     var mirrored = vec2<f32>(0.0);
     if (front && mat.leaf_detail.z > 0.0 && cosine > 0.0 && visibility > 0.0) {
@@ -468,7 +485,8 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     }
 
     let back = select(mat.leaf_reflection.w, 0.0, front);
-    let mirror_rough = mat.leaf_colour_detail.w;
+    let polished = mat.leaf_colour_detail.w;
+    let mirror_rough = sqrt(mix(polished * polished, 1.0, subpixel));
     var silver = vec2<f32>(0.0);
     var rim = vec2<f32>(0.0);
     if (any(direct > vec3<f32>(0.0))) {
@@ -488,8 +506,12 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
 
     // The cuticle and underside share the incident environment. The
     // underside keeps its authored tint and first claim on that energy.
-    let sky_given = sheen(n, to_eye, back);
-    let cuticle = sheen(n, to_eye, mat.canopy.w) * (1.0 - 0.85 * subpixel) * (1.0 - sky_given);
+    // Interpolated shading normals can cross the view horizon on curved
+    // blades. Use the visible side rather than a fully mirrored backface.
+    let visible = select(-n, n, dot(n, to_eye) >= 0.0);
+    let sky_given = mix(sheen(visible, to_eye, back), back, subpixel);
+    let fresnel = sheen(visible, to_eye, mat.canopy.w);
+    let cuticle = mix(fresnel, mat.canopy.w, subpixel) * (1.0 - sky_given);
     let mirror = reflect(-to_eye, n);
     let mirror_amb = valley_env_radiance(mirror, select(leaf_rough, mirror_rough, back > 0.0));
     let indirect = (colour * shaded + through) * (1.0 - sky_given - cuticle)
