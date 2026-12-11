@@ -51,6 +51,13 @@ pub(crate) struct ClusterNodeGpu {
     pub limb_geom: u32,
 }
 
+/// Upper radius edges (m) for the CPU-only 16-bin geometric cluster radius
+/// histogram used to compute a tight mathematical upper bound on frame-0
+/// surviving instances (`~1.33x` spacing across `0.06 m .. 4.0 m`).
+pub(crate) const CLUSTER_RADIUS_BIN_EDGES: [f32; 15] = [
+    0.06, 0.08, 0.11, 0.15, 0.20, 0.27, 0.36, 0.48, 0.64, 0.85, 1.15, 1.55, 2.1, 2.9, 4.0,
+];
+
 /// Location and radius bounds of one tree's `L1`/`L2`/`L3` clusters inside a page.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub(crate) struct ClusterSpan {
@@ -63,9 +70,33 @@ pub(crate) struct ClusterSpan {
     pub max_l1_radius: f32,
     pub max_l2_radius: f32,
     pub max_l3_radius: f32,
-    pub mean_l1_radius: f32,
-    pub mean_l2_radius: f32,
-    pub mean_l3_radius: f32,
+    pub l1_bins: [u32; 16],
+    pub l2_bins: [u32; 16],
+    pub l3_bins: [u32; 16],
+}
+
+#[inline]
+pub(crate) fn radius_bin(radius: f32) -> usize {
+    for (i, &edge) in CLUSTER_RADIUS_BIN_EDGES.iter().enumerate() {
+        if radius <= edge {
+            return i;
+        }
+    }
+    15
+}
+
+/// Counts clusters in `bins` whose radius may strictly exceed `r_cut`.
+/// Because bin `b` holds radii `<= edge[b]` (and bin 15 holds `> edge[14]`),
+/// every bin with `edge[b] > r_cut` (plus bin 15) is included conservatively.
+#[inline]
+pub(crate) fn count_bins_above(bins: &[u32; 16], r_cut: f32) -> u32 {
+    let mut sum = bins[15];
+    for (i, &edge) in CLUSTER_RADIUS_BIN_EDGES.iter().enumerate() {
+        if edge > r_cut {
+            sum = sum.saturating_add(bins[i]);
+        }
+    }
+    sum
 }
 
 impl ClusterSpan {
@@ -137,6 +168,7 @@ pub(crate) fn build_morton_clusters(
     mut limbs: Option<&mut [u32]>,
     reference: Reference,
     elem_sphere: [f32; 4],
+    elem_normal: [f32; 3],
     out_clusters: &mut Vec<ClusterNodeGpu>,
 ) -> ClusterSpan {
     let n0 = leaves.len();
@@ -189,7 +221,7 @@ pub(crate) fn build_morton_clusters(
     let l1_base = out_clusters.len() as u32;
     let n1 = n0.div_ceil(CLUSTER_FANOUT);
     let mut max_l1_radius = 0.0_f32;
-    let mut sum_l1_radius = 0.0_f64;
+    let mut l1_bins = [0u32; 16];
 
     for g in 0..n1 {
         let start = g * CLUSTER_FANOUT;
@@ -260,6 +292,8 @@ pub(crate) fn build_morton_clusters(
 
         let q_ref = quat_buf[0];
         let mut q_acc = [0.0_f32; 4];
+        let mut sphere_centers = [[0.0_f32; 3]; CLUSTER_FANOUT];
+        let mut sphere_radii = [0.0_f32; CLUSTER_FANOUT];
         let mut radius = 1e-4_f32;
         for k in 0..count {
             let w = if sum_w > 1e-12 {
@@ -273,17 +307,30 @@ pub(crate) fn build_morton_clusters(
                 q_acc[i] += q[i] * (w * sign);
             }
             let c_k = transformed_sphere_center(pos_buf[k], quat_buf[k], elem_center, scale_buf[k]);
-            let r_k = dist2(c_k, center).sqrt() + scale_buf[k] * elem_r;
+            let sr_k = scale_buf[k] * elem_r;
+            sphere_centers[k] = c_k;
+            sphere_radii[k] = sr_k;
+            let r_k = dist2(c_k, center).sqrt() + sr_k;
             if r_k > radius {
                 radius = r_k;
             }
         }
         let q_mean = normalize4(q_acc, q_ref);
-        // Volumetric 3D self-occlusion projection law: N leaves filling a 3D crown
-        // sub-volume of radius R ~ N^(1/3) project cross-sectional area ~ N^(2/3)
-        // (linear scale ~ N^(1/3) = N^(1/2) * N^(-1/6)), avoiding over-dense
-        // silhouette blobs while preserving exact identity for count == 1.
-        let exact_scale = sum_w.sqrt() * (count as f32).powf(-1.0 / 6.0);
+        // Combined physical projected-area scale:
+        // 1) Cauchy projection (`|n_k · n_mean|`) onto the cluster's mean face
+        //    normal (exact 1.0 when siblings are co-oriented/face-on);
+        // 2) Spatial bounding-sphere overlap occlusion (exact 1.0 when sibling
+        //    spheres do not overlap, approaching `count^(-1/6)` as they pack).
+        let proj = projected_scale_factor(
+            &sphere_centers,
+            &sphere_radii,
+            &quat_buf,
+            &scale_buf,
+            q_mean,
+            elem_normal,
+            count,
+        );
+        let exact_scale = sum_w.sqrt() * proj;
         let geom_scale = (sum_s / count as f32).max(1e-4);
         let withered = withered_w * 2.0 >= sum_w && sum_w > 0.0;
         let local_limb = limbs
@@ -294,7 +341,7 @@ pub(crate) fn build_morton_clusters(
             pack_cluster_words(q_mean, center, exact_scale, withered, box_min, box_ext);
         let limb_geom = (local_limb & 0xFFFF) | (u32::from(f32_to_f16_positive(geom_scale)) << 16);
         max_l1_radius = max_l1_radius.max(radius);
-        sum_l1_radius += f64::from(radius);
+        l1_bins[radius_bin(radius)] += 1;
         out_clusters.push(ClusterNodeGpu {
             leaf_words,
             radius,
@@ -302,14 +349,13 @@ pub(crate) fn build_morton_clusters(
             limb_geom,
         });
     }
-    let mean_l1_radius = (sum_l1_radius / n1.max(1) as f64) as f32;
 
     if n1 <= 1 {
         return ClusterSpan {
             l1_base,
             l1_count: n1 as u32,
             max_l1_radius,
-            mean_l1_radius,
+            l1_bins,
             ..Default::default()
         };
     }
@@ -325,27 +371,29 @@ pub(crate) fn build_morton_clusters(
             (transformed_sphere_center(p, q, elem_center, s), s * elem_r)
         })
         .collect();
-    let (l2_base, l2_count, max_l2_radius, mean_l2_radius) = build_parent_level(
+    let (l2_base, l2_count, max_l2_radius, l2_bins) = build_parent_level(
         out_clusters,
         l1_base,
         n1 as u32,
         &leaf_extents,
         CLUSTER_FANOUT * CLUSTER_FANOUT,
+        elem_normal,
         box_min,
         box_ext,
     );
-    let (l3_base, l3_count, max_l3_radius, mean_l3_radius) = if l2_count > 1 {
+    let (l3_base, l3_count, max_l3_radius, l3_bins) = if l2_count > 1 {
         build_parent_level(
             out_clusters,
             l2_base,
             l2_count,
             &leaf_extents,
             CLUSTER_FANOUT * CLUSTER_FANOUT * CLUSTER_FANOUT,
+            elem_normal,
             box_min,
             box_ext,
         )
     } else {
-        (0, 0, 0.0, 0.0)
+        (0, 0, 0.0, [0u32; 16])
     };
 
     ClusterSpan {
@@ -358,9 +406,9 @@ pub(crate) fn build_morton_clusters(
         max_l1_radius,
         max_l2_radius,
         max_l3_radius,
-        mean_l1_radius,
-        mean_l2_radius,
-        mean_l3_radius,
+        l1_bins,
+        l2_bins,
+        l3_bins,
     }
 }
 
@@ -374,14 +422,15 @@ fn build_parent_level(
     child_count: u32,
     leaf_extents: &[([f32; 3], f32)],
     leaves_per_parent: usize,
+    elem_normal: [f32; 3],
     box_min: [f32; 3],
     box_ext: [f32; 3],
-) -> (u32, u32, f32, f32) {
+) -> (u32, u32, f32, [u32; 16]) {
     let parent_base = clusters.len() as u32;
     let n_child = child_count as usize;
     let n_parent = n_child.div_ceil(CLUSTER_FANOUT);
     let mut max_radius = 0.0_f32;
-    let mut sum_radius = 0.0_f64;
+    let mut bins = [0u32; 16];
 
     for g in 0..n_parent {
         let start = g * CLUSTER_FANOUT;
@@ -477,11 +526,16 @@ fn build_parent_level(
             }
         }
         let q_mean = normalize4(q_acc, q_ref);
-        // Volumetric 3D self-occlusion projection law: N leaves filling a 3D crown
-        // sub-volume of radius R ~ N^(1/3) project cross-sectional area ~ N^(2/3)
-        // (linear scale ~ N^(1/3) = N^(1/2) * N^(-1/6)), avoiding over-dense
-        // silhouette blobs while preserving exact identity for count == 1.
-        let exact_scale = sum_w.sqrt() * (count as f32).powf(-1.0 / 6.0);
+        let proj = projected_scale_factor(
+            &pos_buf,
+            &rad_buf,
+            &quat_buf,
+            &scale_buf,
+            q_mean,
+            elem_normal,
+            count,
+        );
+        let exact_scale = sum_w.sqrt() * proj;
         let geom_scale = if sum_w > 1e-12 {
             (sum_geom_w / sum_w).max(1e-4)
         } else {
@@ -492,7 +546,7 @@ fn build_parent_level(
             pack_cluster_words(q_mean, center, exact_scale, withered, box_min, box_ext);
         let limb_geom = local_limb | (u32::from(f32_to_f16_positive(geom_scale)) << 16);
         max_radius = max_radius.max(radius);
-        sum_radius += f64::from(radius);
+        bins[radius_bin(radius)] += 1;
         clusters.push(ClusterNodeGpu {
             leaf_words,
             radius,
@@ -501,12 +555,7 @@ fn build_parent_level(
         });
     }
 
-    (
-        parent_base,
-        n_parent as u32,
-        max_radius,
-        (sum_radius / n_parent.max(1) as f64) as f32,
-    )
+    (parent_base, n_parent as u32, max_radius, bins)
 }
 
 #[inline]
@@ -608,20 +657,90 @@ fn f32_to_f16_positive(v: f32) -> u16 {
     ((exp_out << 10) + stored).min(0x7bff) as u16
 }
 
+/// Combined geometric projected-area scale factor in `[count^(-1/6), 1.0]`:
+/// - Returns exact `1.0` when `count <= 1` or when siblings are co-oriented
+///   and have non-overlapping bounding spheres (`d >= r_i + r_j`).
+/// - Accounts for both pairwise 3D sphere overlap (`sqrt(1 - d / (r_i + r_j))`
+///   when `d < r_i + r_j`, strictly `0` when `d >= r_i + r_j`) and Cauchy
+///   projected-area foreshortening (`|n_k · n_mean|`) across tilted 3D leaves.
+fn projected_scale_factor(
+    centers: &[[f32; 3]],
+    radii: &[f32],
+    quats: &[[f32; 4]],
+    scales: &[f32],
+    q_mean: [f32; 4],
+    elem_normal: [f32; 3],
+    count: usize,
+) -> f32 {
+    if count <= 1 {
+        return 1.0;
+    }
+    let mut sum_leaf_ov = 0.0_f32;
+    for i in 0..count {
+        let mut clear = 1.0_f32;
+        for j in 0..count {
+            if i == j {
+                continue;
+            }
+            let r_sum = radii[i] + radii[j];
+            if r_sum > 1e-6 {
+                let d = dist2(centers[i], centers[j]).sqrt();
+                if d < r_sum {
+                    let ov_ij = (1.0 - d / r_sum).sqrt();
+                    clear *= 1.0 - ov_ij;
+                }
+            }
+        }
+        sum_leaf_ov += 1.0 - clear;
+    }
+    let ov = (sum_leaf_ov / count as f32).clamp(0.0, 1.0);
+    let min_occ = (count as f32).powf(-1.0 / 6.0);
+    let occ = 1.0 - ov * (1.0 - min_occ);
+
+    let n_len2 = elem_normal[0] * elem_normal[0]
+        + elem_normal[1] * elem_normal[1]
+        + elem_normal[2] * elem_normal[2];
+    let cauchy = if n_len2 > 0.25 {
+        let n_mean = rotate_vec3(q_mean, elem_normal);
+        let mut proj_w = 0.0_f32;
+        let mut tot_w = 0.0_f32;
+        for k in 0..count {
+            let w = scales[k] * scales[k];
+            let n_k = rotate_vec3(quats[k], elem_normal);
+            let cos_k = (n_k[0] * n_mean[0] + n_k[1] * n_mean[1] + n_k[2] * n_mean[2])
+                .abs()
+                .clamp(0.0, 1.0);
+            proj_w += w * cos_k;
+            tot_w += w;
+        }
+        if tot_w > 1e-12 {
+            (proj_w / tot_w).sqrt().clamp(min_occ, 1.0)
+        } else {
+            1.0
+        }
+    } else {
+        1.0
+    };
+    (occ * cauchy).clamp(min_occ, 1.0)
+}
+
+#[inline]
+fn rotate_vec3(q: [f32; 4], v: [f32; 3]) -> [f32; 3] {
+    let (qw, qx, qy, qz) = (q[0], q[1], q[2], q[3]);
+    let tx = 2.0 * (qy * v[2] - qz * v[1]);
+    let ty = 2.0 * (qz * v[0] - qx * v[2]);
+    let tz = 2.0 * (qx * v[1] - qy * v[0]);
+    [
+        v[0] + qw * tx + (qy * tz - qz * ty),
+        v[1] + qw * ty + (qz * tx - qx * tz),
+        v[2] + qw * tz + (qx * ty - qy * tx),
+    ]
+}
+
 #[inline]
 fn transformed_sphere_center(pos: [f32; 3], q: [f32; 4], center: [f32; 3], scale: f32) -> [f32; 3] {
-    let vx = center[0] * scale;
-    let vy = center[1] * scale;
-    let vz = center[2] * scale;
-    let (qw, qx, qy, qz) = (q[0], q[1], q[2], q[3]);
-    let tx = 2.0 * (qy * vz - qz * vy);
-    let ty = 2.0 * (qz * vx - qx * vz);
-    let tz = 2.0 * (qx * vy - qy * vx);
-    [
-        pos[0] + vx + qw * tx + (qy * tz - qz * ty),
-        pos[1] + vy + qw * ty + (qz * tx - qx * tz),
-        pos[2] + vz + qw * tz + (qx * ty - qy * tx),
-    ]
+    let r = rotate_vec3(q, [center[0] * scale, center[1] * scale, center[2] * scale]);
+    [pos[0] + r[0], pos[1] + r[1], pos[2] + r[2]]
 }
 
 #[inline]
@@ -714,6 +833,7 @@ mod tests {
             Some(&mut limbs),
             reference,
             elem_sphere,
+            [0.0, 0.0, 1.0],
             &mut clusters,
         );
 
@@ -738,51 +858,43 @@ mod tests {
         }
         assert_eq!(orig_pairs, after_pairs);
 
-        // Volumetric 3D self-occlusion projection law across L0 -> L1 -> L2 -> L3
-        // (`s_parent = sqrt(sum s_k^2) * count^(-1/6)`, so projected area scales as
-        // `count^(2/3)` per fanout-4 merge with exact identity when `count == 1`).
+        // Overlap-driven 3D self-occlusion bounds: each parent group's area lies
+        // between its volumetric `count^(-1/3)` floor (coincident siblings) and
+        // its exact summed child area `sum(s_k^2)` ceiling (non-overlapping siblings).
         let leaf_area = |w: Leaf| {
             let s = f64::from(f16_abs((w[2] >> 16) as u16));
             s * s
         };
-        let expected_parent_area = |child_areas: &[f64]| -> f64 {
-            child_areas
-                .chunks(CLUSTER_FANOUT)
-                .map(|g| {
-                    let sum: f64 = g.iter().sum();
-                    sum * (g.len() as f64).powf(-1.0 / 3.0)
-                })
-                .sum()
-        };
-        let areas_l0: Vec<f64> = leaves.iter().copied().map(leaf_area).collect();
         let l1 = &clusters[span.l1_base as usize..(span.l1_base + span.l1_count) as usize];
         let l2 = &clusters[span.l2_base as usize..(span.l2_base + span.l2_count) as usize];
         let l3 = &clusters[span.l3_base as usize..(span.l3_base + span.l3_count) as usize];
+        let areas_l0: Vec<f64> = leaves.iter().copied().map(leaf_area).collect();
         let areas_l1: Vec<f64> = l1.iter().map(|c| leaf_area(c.leaf_words)).collect();
         let areas_l2: Vec<f64> = l2.iter().map(|c| leaf_area(c.leaf_words)).collect();
         let areas_l3: Vec<f64> = l3.iter().map(|c| leaf_area(c.leaf_words)).collect();
-        for (name, actual, expected) in [
-            (
-                "L1",
-                areas_l1.iter().sum::<f64>(),
-                expected_parent_area(&areas_l0),
-            ),
-            (
-                "L2",
-                areas_l2.iter().sum::<f64>(),
-                expected_parent_area(&areas_l1),
-            ),
-            (
-                "L3",
-                areas_l3.iter().sum::<f64>(),
-                expected_parent_area(&areas_l2),
-            ),
+        for (name, parents, children) in [
+            ("L1", &areas_l1, &areas_l0),
+            ("L2", &areas_l2, &areas_l1),
+            ("L3", &areas_l3, &areas_l2),
         ] {
-            assert!(
-                ((actual - expected) / expected).abs() < 2e-3,
-                "{name} projected area drifted: expected={expected} actual={actual}"
-            );
+            for (g, (&p_area, chunk)) in parents
+                .iter()
+                .zip(children.chunks(CLUSTER_FANOUT))
+                .enumerate()
+            {
+                let sum: f64 = chunk.iter().sum();
+                let lo = sum * (chunk.len() as f64).powf(-1.0 / 3.0) * (1.0 - 3e-3);
+                let hi = sum * (1.0 + 3e-3);
+                assert!(
+                    p_area >= lo && p_area <= hi,
+                    "{name}[{g}] area {p_area} outside overlap bounds [{lo}, {hi}]"
+                );
+            }
         }
+        // Radius bin totals must exactly equal each level's cluster count.
+        assert_eq!(span.l1_bins.iter().sum::<u32>(), span.l1_count);
+        assert_eq!(span.l2_bins.iter().sum::<u32>(), span.l2_count);
+        assert_eq!(span.l3_bins.iter().sum::<u32>(), span.l3_count);
 
         // Strict radius monotonicity, valid parent links, and exactly 1 anchor per group.
         for (level_name, parents, p_base, children) in [
@@ -831,6 +943,7 @@ mod tests {
                 None,
                 reference,
                 [0.0, 0.0, 0.0, 0.05],
+                [0.0, 0.0, 1.0],
                 &mut clusters,
             );
             assert_eq!(clusters.len() as u64, estimated_cluster_count(n));
@@ -863,6 +976,7 @@ mod tests {
             None,
             reference,
             [0.0, 0.0, 0.0, leaf_r],
+            [0.0, 0.0, 1.0],
             &mut clusters,
         );
         assert_eq!(span.l1_count, 1);
@@ -871,6 +985,85 @@ mod tests {
             clusters[0].radius >= 0.9 + leaf_r - 1e-3,
             "sparse cluster radius must bound outlier member spread, got {}",
             clusters[0].radius
+        );
+    }
+
+    #[test]
+    fn separated_nonoverlapping_leaves_preserve_exact_summed_area() {
+        let reference = Reference::spanning(Vec3::new(-2.0, 0.0, -2.0), Vec3::new(2.0, 4.0, 2.0));
+        let make = |x: f32, y: f32, z: f32| {
+            let m = [
+                1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, x, y, z, 1.0,
+            ];
+            reference.pack(&m)
+        };
+        let leaf_r = 0.05;
+        // 4 equal, separated, face-on leaves (pairwise distance >= 1.0 m >> 2 * 0.05 m):
+        // zero bounding-sphere overlap, so parent area must equal 4A exactly.
+        let mut separated = vec![
+            make(-0.5, 1.0, 0.0),
+            make(0.5, 1.0, 0.0),
+            make(-0.5, 2.0, 0.0),
+            make(0.5, 2.0, 0.0),
+        ];
+        let mut clusters = Vec::new();
+        let span = build_morton_clusters(
+            &mut separated,
+            None,
+            reference,
+            [0.0, 0.0, 0.0, leaf_r],
+            [0.0, 0.0, 1.0],
+            &mut clusters,
+        );
+        assert_eq!(span.l1_count, 1);
+        let p_scale = f16_abs((clusters[0].leaf_words[2] >> 16) as u16);
+        let p_area = p_scale * p_scale;
+        assert!(
+            (p_area - 4.0).abs() < 5e-3,
+            "4 non-overlapping leaves must preserve 4A summed area, got {p_area}"
+        );
+
+        // Tightly separated non-overlapping face-on leaves (d = 0.11 m > 2 * 0.05 m):
+        // still zero overlap and co-oriented, so parent area must equal 4A exactly.
+        let mut tight_sep = vec![
+            make(-0.055, 1.0, 0.0),
+            make(0.055, 1.0, 0.0),
+            make(-0.055, 1.11, 0.0),
+            make(0.055, 1.11, 0.0),
+        ];
+        let mut ts_clusters = Vec::new();
+        let _ = build_morton_clusters(
+            &mut tight_sep,
+            None,
+            reference,
+            [0.0, 0.0, 0.0, leaf_r],
+            [0.0, 0.0, 1.0],
+            &mut ts_clusters,
+        );
+        let ts_scale = f16_abs((ts_clusters[0].leaf_words[2] >> 16) as u16);
+        let ts_area = ts_scale * ts_scale;
+        assert!(
+            (ts_area - 4.0).abs() < 5e-3,
+            "4 tightly separated non-overlapping face-on leaves must preserve 4A, got {ts_area}"
+        );
+
+        // 4 coincident overlapping leaves: full overlap discounts smoothly to 4^(2/3)A.
+        let mut coincident = vec![make(0.0, 1.0, 0.0); 4];
+        let mut c_clusters = Vec::new();
+        let _ = build_morton_clusters(
+            &mut coincident,
+            None,
+            reference,
+            [0.0, 0.0, 0.0, leaf_r],
+            [0.0, 0.0, 1.0],
+            &mut c_clusters,
+        );
+        let c_scale = f16_abs((c_clusters[0].leaf_words[2] >> 16) as u16);
+        let c_area = c_scale * c_scale;
+        let expected_coincident = 4.0_f32.powf(2.0 / 3.0);
+        assert!(
+            (c_area - expected_coincident).abs() < 1e-2,
+            "4 coincident leaves should project to 4^(2/3)A ({expected_coincident}), got {c_area}"
         );
     }
 }

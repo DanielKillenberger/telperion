@@ -51,6 +51,9 @@ pub(crate) struct ElementBucket {
     pub(crate) vertex_count: u32,
     pub(crate) disjoint_mask: u32,
     pub(crate) sphere: [f32; 4],
+    /// Unit area-weighted face normal for planar/sheet elements (or `[0; 3]` for
+    /// isotropic 3D clusters whose triangle normals cancel out).
+    pub(crate) elem_normal: [f32; 3],
     pub(crate) caster_shape: [f32; 4],
     pub(crate) band_shares: BandShares,
     pub(crate) leaf_radius: f32,
@@ -135,6 +138,7 @@ impl ElementBucket {
             .first()
             .map_or(0..element.indices.len() as u32, |l| l.indices.clone());
         let sphere = crate::select::frame::sphere(element);
+        let elem_normal = element_mean_normal(element);
         // Origin-centered bounding radius (`max_v ||v||`) bounds off-center
         // blades/sprays (e.g. extending `y = 0..1` -> `1.0 m` vs sphere radius `0.5 m`).
         let leaf_radius = element
@@ -151,6 +155,7 @@ impl ElementBucket {
             vertex_count,
             disjoint_mask,
             sphere,
+            elem_normal,
             caster_shape: foliage::caster_shape(element),
             band_shares: BandShares::of(element),
             leaf_radius,
@@ -562,10 +567,12 @@ impl FoliageArena {
         if needs_new_page {
             self.pages.push(FoliagePage::new());
         }
-        let elem_sphere = self
+        let (elem_sphere, elem_normal) = self
             .buckets
             .get(bucket as usize)
-            .map_or([0.0, 0.0, 0.0, 0.05], |b| b.sphere);
+            .map_or(([0.0, 0.0, 0.0, 0.05], [0.0; 3]), |b| {
+                (b.sphere, b.elem_normal)
+            });
         let page_idx = (self.pages.len() - 1) as u32;
         let page = self.pages.last_mut().unwrap();
         let first_placement = page.placements_cpu.len() as u32;
@@ -583,6 +590,7 @@ impl FoliageArena {
             None,
             instances.reference,
             elem_sphere,
+            elem_normal,
             &mut page.clusters_cpu,
         );
 
@@ -865,6 +873,56 @@ mod tests {
             "coincident off-center y=0..1 blade cluster radius must be >= 1.0, got {}",
             l1.radius
         );
+    }
+}
+
+/// Purely geometric area-weighted mean triangle normal of an `Element`.
+/// Returns a unit vector when the element has a coherent planar face
+/// (`||sum n_t|| / sum ||n_t|| >= 0.25`), else `[0; 3]` for isotropic 3D meshes.
+fn element_mean_normal(element: &Element) -> [f32; 3] {
+    let mut sum = [0.0_f64; 3];
+    let mut area_sum = 0.0_f64;
+    let mut ref_n: Option<[f64; 3]> = None;
+    for tri in element.indices.chunks_exact(3) {
+        let (Some(a), Some(b), Some(c)) = (
+            element.positions.get(tri[0] as usize),
+            element.positions.get(tri[1] as usize),
+            element.positions.get(tri[2] as usize),
+        ) else {
+            continue;
+        };
+        let ab = [b.x - a.x, b.y - a.y, b.z - a.z];
+        let ac = [c.x - a.x, c.y - a.y, c.z - a.z];
+        let mut n = [
+            ab[1] * ac[2] - ab[2] * ac[1],
+            ab[2] * ac[0] - ab[0] * ac[2],
+            ab[0] * ac[1] - ab[1] * ac[0],
+        ];
+        let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+        if len <= 1e-12 || !len.is_finite() {
+            continue;
+        }
+        if let Some(rn) = ref_n {
+            if n[0] * rn[0] + n[1] * rn[1] + n[2] * rn[2] < 0.0 {
+                n = [-n[0], -n[1], -n[2]];
+            }
+        } else {
+            ref_n = Some(n);
+        }
+        sum[0] += n[0];
+        sum[1] += n[1];
+        sum[2] += n[2];
+        area_sum += len;
+    }
+    let norm = (sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]).sqrt();
+    if area_sum > 1e-12 && norm / area_sum >= 0.25 {
+        [
+            (sum[0] / norm) as f32,
+            (sum[1] / norm) as f32,
+            (sum[2] / norm) as f32,
+        ]
+    } else {
+        [0.0; 3]
     }
 }
 

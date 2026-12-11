@@ -179,9 +179,11 @@ impl HeroSlot {
 
         let foliage_payload = if !mesh.foliage.instances.is_empty() {
             let bucket = foliage_arena.intern_element(&mesh.foliage.element)?;
-            let elem_sphere = foliage_arena
+            let (elem_sphere, elem_normal) = foliage_arena
                 .bucket(bucket)
-                .map_or([0.0, 0.0, 0.0, 0.05], |b| b.sphere);
+                .map_or(([0.0, 0.0, 0.0, 0.05], [0.0; 3]), |b| {
+                    (b.sphere, b.elem_normal)
+                });
             let mut placements = mesh.foliage.instances.leaves.clone();
             let mut leaf_limbs = foliage_map.unwrap_or_default();
             let max_leaf_scale = placements
@@ -203,6 +205,7 @@ impl HeroSlot {
                 has_limbs.then(|| &mut leaf_limbs[..base_count]),
                 mesh.foliage.instances.reference,
                 elem_sphere,
+                elem_normal,
                 &mut clusters,
             );
             let extra_clusters = if base_count < total {
@@ -211,6 +214,7 @@ impl HeroSlot {
                     has_limbs.then(|| &mut leaf_limbs[base_count..]),
                     mesh.foliage.instances.reference,
                     elem_sphere,
+                    elem_normal,
                     &mut clusters,
                 )
             } else {

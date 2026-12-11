@@ -9,8 +9,8 @@ mod cluster;
 mod foliage;
 mod morph;
 pub(crate) use cluster::{
-    build_morton_clusters, estimated_cluster_count, ClusterNodeGpu, ClusterSpan,
-    CLUSTER_NODE_BYTES, CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX,
+    build_morton_clusters, count_bins_above, estimated_cluster_count, ClusterNodeGpu, ClusterSpan,
+    CLUSTER_FANOUT, CLUSTER_NODE_BYTES, CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX,
 };
 pub(crate) use foliage::{
     f16_abs, BucketLevel, DetailFoliagePage, ElementBucket, FoliageArena, FoliageSpan,

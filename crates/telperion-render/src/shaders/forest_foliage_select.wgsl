@@ -338,8 +338,23 @@ fn classify(
                         }
                     }
                     if (chosen > 0u) {
-                        let err_prev = level_deviation(chosen - 1u) * scale_px;
-                        lod_morph = 1.0 - smoothstep(morph_lo, morph_hi, err_prev);
+                        let d_prev = level_deviation(chosen - 1u);
+                        let err_prev = d_prev * scale_px;
+                        // Cap each transition's upper edge at the next level's entry
+                        // threshold so closely spaced deviation ladders finish
+                        // morphing to `lod_morph = 0` before switching to `chosen + 1`.
+                        var band_hi = morph_hi;
+                        if (chosen + 1u < n_levels) {
+                            let d_self = level_deviation(chosen);
+                            if (d_self > 1e-6) {
+                                band_hi = min(morph_hi, morph_lo * (d_prev / d_self));
+                            }
+                        }
+                        if (band_hi > morph_lo + 1e-6) {
+                            lod_morph = 1.0 - smoothstep(morph_lo, band_hi, err_prev);
+                        } else {
+                            lod_morph = 0.0;
+                        }
                     } else {
                         lod_morph = 0.0;
                     }

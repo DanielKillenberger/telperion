@@ -962,6 +962,12 @@ fn fresh_close_view_sizes_output_without_frame_zero_clipping() {
     let f0 = forest.render(&cam, 1280, 720).expect("frame 0");
     assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
     let cap0 = forest.foliage_selector.steady.out_packed_capacity();
+    let unclamped0 = u64::from(
+        forest
+            .foliage_selector
+            .steady
+            .read_unclamped_demand(forest.gpu()),
+    );
     let drawn0: u64 = forest
         .foliage_selector
         .steady
@@ -970,12 +976,16 @@ fn fresh_close_view_sizes_output_without_frame_zero_clipping() {
         .map(u64::from)
         .sum();
     assert!(
-        drawn0 > 65_536,
-        "test must exceed the 64k threshold to exercise close-view sizing, drew {drawn0}"
+        unclamped0 > 65_536,
+        "test must exceed the 64k threshold to exercise close-view sizing, unclamped demand={unclamped0}"
     );
     assert!(
-        cap0 >= drawn0,
-        "frame-0 output buffer ({cap0}) must fit all close-view foliage ({drawn0}) without clipping"
+        cap0 >= unclamped0,
+        "frame-0 output buffer ({cap0}) must fit unclamped GPU demand ({unclamped0}) without clipping"
+    );
+    assert_eq!(
+        drawn0, unclamped0,
+        "frame-0 drawn instances ({drawn0}) must equal unclamped GPU demand ({unclamped0})"
     );
 
     // Wait for async readback, then render a stationary frame 1 and verify exact
@@ -987,19 +997,213 @@ fn fresh_close_view_sizes_output_without_frame_zero_clipping() {
     forest.foliage_selector.steady.invalidate();
     let f1 = forest.render(&cam, 1280, 720).expect("frame 1");
     assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
-    let drawn1: u64 = forest
-        .foliage_selector
-        .steady
-        .read_level_counts(forest.gpu())
-        .into_iter()
-        .map(u64::from)
-        .sum();
+    let unclamped1 = u64::from(
+        forest
+            .foliage_selector
+            .steady
+            .read_unclamped_demand(forest.gpu()),
+    );
     assert_eq!(
-        drawn0, drawn1,
-        "stationary close view must not gain clipped foliage on frame 1 ({drawn0} -> {drawn1})"
+        unclamped0, unclamped1,
+        "stationary close view demand changed ({unclamped0} -> {unclamped1})"
     );
     assert_eq!(
         f0.rgba, f1.rgba,
         "frame 0 and frame 1 of stationary close view must be 0-pixel identical"
+    );
+
+    // Frustum-straddling close view (S6): camera aims high through the upper
+    // crowns so trunks sit outside the bottom frustum plane while crowns fill
+    // the view on a fresh ForestRenderer with zero prior feedback.
+    let Some(gpu2) = test_gpu() else {
+        return;
+    };
+    let mut forest2 = ForestRenderer::new(gpu2, STILL_FORMAT);
+    for idx in 0..10 {
+        let col = (idx % 5) as f64 - 2.0;
+        let row = (idx / 5) as f64;
+        forest2
+            .add_tree(
+                &built,
+                &family,
+                TreePlacement::new(Vec3::new(col * 5.0, 0.0, -row * 6.0), f64::from(idx) * 0.5),
+            )
+            .expect("straddling oak");
+    }
+    forest2.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Hero),
+        max_heroes: 10,
+        hero_ramp: 1.0,
+        hero_ramp_rate: 1.0,
+        ..Default::default()
+    });
+    let crown_only_cam = Camera {
+        position: Vec3::new(0.0, 12.0, 20.0),
+        target: Vec3::new(0.0, 19.0, -3.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 400.0,
+    };
+    let s0 = forest2
+        .render(&crown_only_cam, 1280, 720)
+        .expect("straddling frame 0");
+    assert!(
+        forest2.frame_error().is_none(),
+        "{:?}",
+        forest2.frame_error()
+    );
+    let scap0 = forest2.foliage_selector.steady.out_packed_capacity();
+    let sunclamped0 = u64::from(
+        forest2
+            .foliage_selector
+            .steady
+            .read_unclamped_demand(forest2.gpu()),
+    );
+    let sdrawn0: u64 = forest2
+        .foliage_selector
+        .steady
+        .read_level_counts(forest2.gpu())
+        .into_iter()
+        .map(u64::from)
+        .sum();
+    assert!(
+        scap0 >= sunclamped0 && sdrawn0 == sunclamped0 && sunclamped0 > 0,
+        "frustum-straddling close view clipped on frame 0: cap={scap0}, unclamped={sunclamped0}, drawn={sdrawn0}"
+    );
+    let _ = forest2
+        .gpu()
+        .device
+        .poll(wgpu::PollType::wait_indefinitely());
+    forest2.foliage_selector.steady.invalidate();
+    let s1 = forest2
+        .render(&crown_only_cam, 1280, 720)
+        .expect("straddling frame 1");
+    assert_eq!(
+        s0.rgba, s1.rgba,
+        "frustum-straddling close view frame 0 and frame 1 must be 0-pixel identical"
+    );
+}
+
+#[test]
+fn closely_spaced_disjoint_levels_finish_morph_before_switch() {
+    use telperion_core::foliage::{Element, Instances, Level, Reference};
+
+    let Some(gpu) = test_gpu() else {
+        return;
+    };
+    // Disjoint 3-level ladder with deviations [0.10, 0.08, 0.0] (S8):
+    // L1 -> L2 switches at `0.08 * scale_px = 0.35` -> `scale_px = 4.375 px/m`.
+    // L1 must finish morphing (`lod_morph -> 0`) before `4.375` so L2 enters
+    // at `lod_morph -> 1` with matching unmorphed L1 geometry.
+    let element = Element {
+        positions: vec![
+            // L0 (far)
+            Vec3::new(-0.2, 0.0, 0.0),
+            Vec3::new(0.2, 0.0, 0.0),
+            Vec3::new(0.0, 0.4, 0.0),
+            // L1 (mid, disjoint)
+            Vec3::new(-0.18, 0.0, 0.0),
+            Vec3::new(0.18, 0.0, 0.0),
+            Vec3::new(0.0, 0.36, 0.0),
+            // L2 (fine, disjoint)
+            Vec3::new(-0.16, 0.0, 0.0),
+            Vec3::new(0.16, 0.0, 0.0),
+            Vec3::new(0.0, 0.32, 0.0),
+        ],
+        coords: vec![0.0; 18],
+        indices: vec![6, 7, 8],
+        level_indices: vec![0, 1, 2, 3, 4, 5, 6, 7, 8],
+        levels: vec![
+            Level {
+                indices: 0..3,
+                deviation: 0.10,
+            },
+            Level {
+                indices: 3..6,
+                deviation: 0.08,
+            },
+            Level {
+                indices: 6..9,
+                deviation: 0.0,
+            },
+        ],
+        ..Element::default()
+    };
+    let reference = Reference::spanning(Vec3::new(-1.0, 0.0, -1.0), Vec3::new(1.0, 2.0, 1.0));
+    let m = [
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0,
+    ];
+    let mut built = mesh::drawn(&Preset::OregonWhiteOak.parameters()).expect("template oak");
+    built.curve.runs.clear();
+    built.curve.clusters.clear();
+    built.foliage = mesh::Foliage {
+        element,
+        instances: Instances {
+            reference,
+            leaves: vec![reference.pack(&m)],
+            thinned: 0,
+            source_prefix: 1.0,
+        },
+    };
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    forest
+        .add_tree(
+            &built,
+            &Preset::OregonWhiteOak.parameters(),
+            TreePlacement::new(Vec3::ZERO, 0.0),
+        )
+        .expect("single-leaf disjoint tree");
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        mid_prefix: 1.0,
+        ..Default::default()
+    });
+
+    let (w, h) = (320, 180);
+    let ppm = crate::select::frame::pixels_per_metre(h as f64, FIELD_OF_VIEW);
+    let eval_at = |forest: &mut ForestRenderer, scale_px: f64| -> (Vec<u32>, f32) {
+        let d = ppm / scale_px;
+        let cam = Camera {
+            position: Vec3::new(0.0, 1.0, d),
+            target: Vec3::new(0.0, 1.0, 0.0),
+            field_of_view: FIELD_OF_VIEW,
+            near: 0.2,
+            far: 400.0,
+        };
+        let _ = forest.render(&cam, w, h).expect("s8 render");
+        assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+        let lvls = forest
+            .foliage_selector
+            .steady
+            .read_level_counts(forest.gpu());
+        let packed = forest
+            .foliage_selector
+            .steady
+            .read_packed_leaves(forest.gpu(), 1);
+        assert_eq!(packed.len(), 1);
+        let morph = ((packed[0][3] >> 16) & 0xFFFF) as f32 / 65535.0;
+        (lvls, morph)
+    };
+
+    let (lvls_below, morph_below) = eval_at(&mut forest, 4.36);
+    assert_eq!(
+        (lvls_below[0], lvls_below[1], lvls_below[2]),
+        (0, 1, 0),
+        "expected L1 just below 4.375 px/m, got {lvls_below:?}"
+    );
+    assert!(
+        morph_below < 0.05,
+        "L1 must finish morphing toward unmorphed L1 before switching to L2 at 4.375 px/m, got lod_morph={morph_below}"
+    );
+
+    let (lvls_above, morph_above) = eval_at(&mut forest, 4.39);
+    assert_eq!(
+        (lvls_above[0], lvls_above[1], lvls_above[2]),
+        (0, 0, 1),
+        "expected L2 just above 4.375 px/m, got {lvls_above:?}"
+    );
+    assert!(
+        morph_above > 0.95,
+        "L2 must enter at unmorphed L1 (lod_morph -> 1) right above 4.375 px/m, got lod_morph={morph_above}"
     );
 }

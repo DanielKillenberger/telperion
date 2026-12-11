@@ -17,7 +17,8 @@ use crate::{
     device::{Gpu, Result},
     forest::{
         arena::{
-            ClusterSpan, FoliageArena, CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX, DETAIL_PAGE_FLAG,
+            count_bins_above, ClusterSpan, FoliageArena, CLUSTER_FANOUT, CLUSTER_SPLIT_HI_PX,
+            CLUSTER_SPLIT_LO_PX, DETAIL_PAGE_FLAG,
         },
         batch::ForestBatch,
         gpu_table::ForestGpuTable,
@@ -117,7 +118,7 @@ struct FoliagePassKey {
 /// indirect slots for one vegetation pass (`steady`, `fade`, or `mirror`).
 pub(crate) struct FoliagePassState {
     scratch: FoliageScratch,
-    out_packed: Option<Held>,
+    out_packed: Option<Owned>,
     out_gen: u64,
     global_cursor: Owned,
     feedback: FoliageFeedback,
@@ -191,7 +192,7 @@ impl FoliagePassState {
 
     pub(crate) fn bytes(&self) -> u64 {
         self.scratch.bytes()
-            + self.out_packed.as_ref().map_or(0, |h| h.buffer().size())
+            + self.out_packed.as_ref().map_or(0, |b| b.size())
             + self.global_cursor.size()
             + self.feedback.bytes()
             + self
@@ -211,7 +212,73 @@ impl FoliagePassState {
     pub(crate) fn out_packed_capacity(&self) -> u64 {
         self.out_packed
             .as_ref()
-            .map_or(0, |h| h.region().capacity() / PACKED_LEAF_BYTES)
+            .map_or(0, |b| b.size() / PACKED_LEAF_BYTES)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn read_unclamped_demand(&self, gpu: &Gpu) -> u32 {
+        let staging = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("test foliage cursor readback"),
+            size: CURSOR_BYTES,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut enc = gpu.encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("test foliage cursor copy"),
+        });
+        enc.copy_buffer_to_buffer(&self.global_cursor, 0, &staging, 0, CURSOR_BYTES);
+        gpu.submit([enc.finish()]);
+        let slice = staging.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |r| {
+            let _ = tx.send(r);
+        });
+        let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+        let mut total = 0u32;
+        if rx.recv().ok().and_then(std::result::Result::ok).is_some() {
+            let data = slice.get_mapped_range().expect("cursor staging mapped");
+            let words: &[u32] = bytemuck::cast_slice(&data);
+            total = words[0];
+        }
+        staging.unmap();
+        total
+    }
+
+    #[cfg(test)]
+    pub(crate) fn read_packed_leaves(&self, gpu: &Gpu, count: u32) -> Vec<[u32; 6]> {
+        let Some(out) = self.out_packed.as_ref() else {
+            return Vec::new();
+        };
+        let n = u64::from(count).min(out.size() / PACKED_LEAF_BYTES);
+        if n == 0 {
+            return Vec::new();
+        }
+        let bytes = n * PACKED_LEAF_BYTES;
+        let staging = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("test foliage out_packed readback"),
+            size: bytes,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut enc = gpu.encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("test foliage out_packed copy"),
+        });
+        enc.copy_buffer_to_buffer(out, 0, &staging, 0, bytes);
+        gpu.submit([enc.finish()]);
+        let slice = staging.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |r| {
+            let _ = tx.send(r);
+        });
+        let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+        let mut out_vec = Vec::new();
+        if rx.recv().ok().and_then(std::result::Result::ok).is_some() {
+            let data = slice.get_mapped_range().expect("out_packed staging mapped");
+            let words: &[[u32; 6]] = bytemuck::cast_slice(&data);
+            out_vec.extend_from_slice(words);
+        }
+        staging.unmap();
+        out_vec
     }
 
     #[cfg(test)]
@@ -356,9 +423,7 @@ impl FoliagePassState {
                               cs: ClusterSpan,
                               comp_scale: f32,
                               prefix_mod: f32,
-                              max_pixels: f32,
-                              centre_pixels: f32,
-                              vis_frac: f32|
+                              max_pixels: f32|
          -> u64 {
             if count == 0 || comp_scale <= 1e-5 {
                 return 0;
@@ -445,59 +510,110 @@ impl FoliagePassState {
                 });
                 entry.1 = entry.1.saturating_add(count);
             }
-            // Expected surviving instance count from centre-depth mean cluster
-            // error, smoothly interpolated across each split band and scaled by
-            // visible frustum fraction: reserves 100% L0 for close in-frustum
-            // trees on frame 0 without bloating mid-valley selector VRAM.
-            let est_err_l3 = if has_l3 {
-                cs.mean_l3_radius * centre_pixels * prefix_mod
+            // Proven conservative upper bound on surviving instances for this
+            // tree (no frustum or centre-depth underestimation): at closest
+            // `min_depth` (`max_pixels`), `eff_err(node) <= raw_err(node)` AND
+            // `eff_err(child) <= raw_err(ancestor) - hop * band_w`, so:
+            // - L3 splits iff `raw_L3 > LO`;
+            // - L2 splits only if `raw_L2 > LO` AND its L3 parent has `raw_L3 > LO + band_w`;
+            // - L1 splits only if `raw_L1 > LO`, its L2 parent has `raw_L2 > LO + band_w`,
+            //   AND its L3 grandparent has `raw_L3 > LO + 2*band_w`.
+            // Guarantees zero frame-0 clipping even when a tree's crown lies
+            // inside the view and its trunk straddles a frustum plane, while
+            // staying tight on distant valley stands.
+            let q_prefix = prefix_u16 as f32 * (1.0 / 65535.0);
+            let denom = max_pixels * q_prefix;
+            let (r_cut_0, r_cut_1, r_cut_2) = if denom > 1e-6 {
+                (
+                    (CLUSTER_SPLIT_LO_PX * 0.99) / denom,
+                    ((CLUSTER_SPLIT_LO_PX + band_w) * 0.99) / denom,
+                    ((CLUSTER_SPLIT_LO_PX + 2.0 * band_w) * 0.99) / denom,
+                )
             } else {
-                f32::INFINITY
+                (f32::INFINITY, f32::INFINITY, f32::INFINITY)
             };
-            let est_err_l2 = if has_l2 {
-                (cs.mean_l2_radius * centre_pixels * prefix_mod).min(est_err_l3 - band_w)
-            } else {
-                est_err_l3
-            };
-            let est_err_l1 = if has_l1 {
-                (cs.mean_l1_radius * centre_pixels * prefix_mod).min(est_err_l2 - band_w)
-            } else {
-                est_err_l2
-            };
-            let interp = |lo_cnt: u32, hi_cnt: u32, err: f32| -> f32 {
-                let t = ((err - CLUSTER_SPLIT_LO_PX) / band_w).clamp(0.0, 1.0);
-                lo_cnt as f32 + (hi_cnt as f32 - lo_cnt as f32) * t
-            };
-            let raw_bound = if l1_can_split && (!has_l1 || est_err_l1 > CLUSTER_SPLIT_LO_PX) {
-                if !has_l1 {
-                    count as f32
+            let fanout = CLUSTER_FANOUT as u32;
+            let (unsplit_l3, active_l2, l3_allows_l2_split, l3_allows_l1_split) = if has_l3 {
+                let split = if l3_can_split {
+                    count_bins_above(&cs.l3_bins, r_cut_0).min(cs.l3_count)
                 } else {
-                    interp(cs.l1_count, count, est_err_l1)
-                }
-            } else if l2_can_split && has_l1 && (!has_l2 || est_err_l2 > CLUSTER_SPLIT_LO_PX) {
-                if !has_l2 {
-                    cs.l1_count as f32
+                    0
+                };
+                let allow_l2 = if l2_can_split {
+                    count_bins_above(&cs.l3_bins, r_cut_1).min(split)
                 } else {
-                    interp(cs.l2_count, cs.l1_count, est_err_l2)
-                }
-            } else if l3_can_split && has_l2 && (!has_l3 || est_err_l3 > CLUSTER_SPLIT_LO_PX) {
-                if !has_l3 {
-                    cs.l2_count as f32
+                    0
+                };
+                let allow_l1 = if l1_can_split {
+                    count_bins_above(&cs.l3_bins, r_cut_2).min(allow_l2)
                 } else {
-                    interp(cs.l3_count, cs.l2_count, est_err_l3)
-                }
-            } else if has_l3 {
-                cs.l3_count as f32
+                    0
+                };
+                (
+                    cs.l3_count - split,
+                    split.saturating_mul(fanout).min(cs.l2_count),
+                    allow_l2.saturating_mul(fanout).min(cs.l2_count),
+                    allow_l1
+                        .saturating_mul(fanout)
+                        .saturating_mul(fanout)
+                        .min(cs.l1_count),
+                )
             } else {
-                count as f32
+                (0, cs.l2_count, cs.l2_count, cs.l1_count)
             };
-            let tree_bound = (raw_bound * vis_frac * 1.15).ceil().min(count as f32) as u64;
-            tree_bound
+            let (unsplit_l2, active_l1, l2_allows_l1_split) = if has_l2 {
+                let split = if l2_can_split {
+                    count_bins_above(&cs.l2_bins, r_cut_0)
+                        .min(l3_allows_l2_split)
+                        .min(active_l2)
+                } else {
+                    0
+                };
+                let allow_l1 = if l1_can_split {
+                    count_bins_above(&cs.l2_bins, r_cut_1).min(split)
+                } else {
+                    0
+                };
+                (
+                    active_l2 - split,
+                    split.saturating_mul(fanout).min(cs.l1_count),
+                    allow_l1
+                        .saturating_mul(fanout)
+                        .min(l3_allows_l1_split)
+                        .min(cs.l1_count),
+                )
+            } else {
+                (0, cs.l1_count, l3_allows_l1_split.min(cs.l1_count))
+            };
+            let (unsplit_l1, active_l0) = if has_l1 {
+                let split = if l1_can_split {
+                    count_bins_above(&cs.l1_bins, r_cut_0)
+                        .min(l2_allows_l1_split)
+                        .min(active_l1)
+                } else {
+                    0
+                };
+                (active_l1 - split, split.saturating_mul(fanout).min(count))
+            } else {
+                (0, count)
+            };
+            u64::from(
+                unsplit_l3
+                    .saturating_add(unsplit_l2)
+                    .saturating_add(unsplit_l1)
+                    .saturating_add(active_l0)
+                    .min(count),
+            )
         };
 
         for &(i, _) in visible {
             let tree = &trees[i];
-            let detail_meta = hero_pool.detail_foliage_meta(i);
+            // Coarsest reflection passes (`force_coarsest == true`, `heroes == &[]`)
+            // render `Mid`/`Far` trees from `FoliageArena` alongside `wood_far`
+            // rather than inflating mirror selector buffers with 100% Hero pages.
+            let detail_meta = (!force_coarsest)
+                .then(|| hero_pool.detail_foliage_meta(i))
+                .flatten();
             let (span, page_key) = if let Some(meta) = detail_meta {
                 (meta.span, meta.span.page | DETAIL_PAGE_FLAG)
             } else if let Some(bspan) = tree.foliage {
@@ -521,30 +637,66 @@ impl FoliagePassState {
                 force_coarsest,
             );
             // Conservative closest-depth upper bound on projected cluster error
-            // so distant trees skip L1/L0 compute threads completely.
-            let centre = (tree.world_bounds.min + tree.world_bounds.max) * 0.5;
-            let bound_r = ((tree.world_bounds.max - tree.world_bounds.min) * 0.5).length();
-            let centre_depth = (centre - camera.position)
-                .dot(forward)
-                .max(camera.near.max(1e-4));
-            let min_depth =
-                ((centre - camera.position).dot(forward) - bound_r).max(camera.near.max(1e-4));
-            let max_pixels = (ppm / min_depth) as f32;
-            let centre_pixels = (ppm / centre_depth) as f32;
-            let vis_frac = if culling && bound_r > 1e-4 {
-                let mut min_signed = f32::INFINITY;
+            // using the foliage-only world bounding box (`leaf_reference`), which
+            // strictly contains every leaf and cluster rest position without bare
+            // lower-trunk inflation.
+            let leaf_box = telperion_core::surface::Bounds {
+                min: tree.leaf_reference.min,
+                max: tree.leaf_reference.min + tree.leaf_reference.extent,
+            };
+            let world_foliage = tree.placement.world_bounds(leaf_box);
+            let centre = (world_foliage.min + world_foliage.max) * 0.5;
+            let he = (world_foliage.max - world_foliage.min) * 0.5;
+            if culling {
+                // Match `forest_foliage_select.wgsl`'s worst-case sway + leaf-scale
+                // cull padding against the exact AABB projection onto each plane so
+                // a tree is skipped only when zero leaves can pass.
+                let max_local_y = leaf_box.max.y.abs().max(leaf_box.min.y.abs()) as f32;
+                let max_local_xz = (leaf_box.max.x.abs().max(leaf_box.min.x.abs()).powi(2)
+                    + leaf_box.max.z.abs().max(leaf_box.min.z.abs()).powi(2))
+                .sqrt() as f32;
+                let max_sway = 0.30 * max_local_y + 0.50 * max_local_xz + 0.25;
+                let max_comp = if let Some(meta) = detail_meta {
+                    let total = meta.span.resident_count.max(1);
+                    let base_count = meta.base_count.min(total).max(1);
+                    (total as f32 / base_count as f32).sqrt()
+                } else {
+                    1.0 / span.resident_share.clamp(1e-4, 1.0).sqrt()
+                };
+                // Worst-case cluster scale is `<= 8 * max_leaf_scale * max_comp`.
+                let sphere_reach = (bucket.sphere[0] * bucket.sphere[0]
+                    + bucket.sphere[1] * bucket.sphere[1]
+                    + bucket.sphere[2] * bucket.sphere[2])
+                    .sqrt()
+                    + bucket.sphere[3];
+                let leaf_pad = sphere_reach * span.max_leaf_scale * max_comp * 8.0;
+                let pad = max_sway + leaf_pad;
+                let mut outside = false;
                 for p in &base_cfg.planes {
                     let sd = p[0] * centre.x as f32
                         + p[1] * centre.y as f32
                         + p[2] * centre.z as f32
                         + p[3];
-                    min_signed = min_signed.min(sd);
+                    let proj = he.x as f32 * p[0].abs()
+                        + he.y as f32 * p[1].abs()
+                        + he.z as f32 * p[2].abs();
+                    if sd < -(proj + pad) {
+                        outside = true;
+                        break;
+                    }
                 }
-                let r = bound_r as f32;
-                ((min_signed + r) / (2.0 * r)).clamp(0.15, 1.0)
-            } else {
-                1.0
-            };
+                if outside {
+                    continue;
+                }
+            }
+            // Exact minimum depth of the foliage AABB along `forward` (tighter
+            // than the sphere diagonal for tall narrow conifers while remaining
+            // a strict lower bound for every leaf and cluster centroid).
+            let depth_extent =
+                he.x * forward.x.abs() + he.y * forward.y.abs() + he.z * forward.z.abs();
+            let min_depth =
+                ((centre - camera.position).dot(forward) - depth_extent).max(camera.near.max(1e-4));
+            let max_pixels = (ppm / min_depth) as f32;
 
             let entry = jobs_map
                 .entry((span.bucket, page_key))
@@ -575,8 +727,6 @@ impl FoliagePassState {
                         comp_base,
                         prefix_mod,
                         max_pixels,
-                        centre_pixels,
-                        vis_frac,
                     ));
                     if t_hero > 1e-4 {
                         max_surviving_out = max_surviving_out.saturating_add(push_hierarchy(
@@ -588,8 +738,6 @@ impl FoliagePassState {
                             t_hero,
                             prefix_mod,
                             max_pixels,
-                            centre_pixels,
-                            vis_frac,
                         ));
                     }
                 } else {
@@ -603,8 +751,6 @@ impl FoliagePassState {
                         1.0,
                         prefix_mod,
                         max_pixels,
-                        centre_pixels,
-                        vis_frac,
                     ));
                 }
             } else {
@@ -620,8 +766,6 @@ impl FoliagePassState {
                     comp_scale,
                     prefix_mod,
                     max_pixels,
-                    centre_pixels,
-                    vis_frac,
                 ));
             }
             entry.2 = entry.2.max(level);
@@ -655,26 +799,39 @@ impl FoliagePassState {
             .max(self.feedback.cap_instances().min(max_out_limit))
             .max(1);
 
-        let prev_out = self.out_packed.as_ref().map(|h| h.region().capacity());
-        buffer::reserve_clamped(
-            gpu,
-            &mut self.out_packed,
-            "forest foliage selected",
-            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
-            target_out * PACKED_LEAF_BYTES,
-            hard_limit,
-        )?;
-        if self.out_packed.as_ref().map(|h| h.region().capacity()) != prev_out {
+        let needed_bytes = target_out.saturating_mul(PACKED_LEAF_BYTES).div_ceil(256) * 256;
+        let aligned_limit = (hard_limit / 256) * 256;
+        if needed_bytes > aligned_limit {
+            return Err(crate::device::RenderError::Oversize {
+                buffer: "forest foliage selected",
+                bytes: needed_bytes,
+                limit: hard_limit,
+            });
+        }
+        let cur_cap = self.out_packed.as_ref().map_or(0, |b| b.size());
+        if needed_bytes > cur_cap {
+            // `est_out` is already a proven conservative upper bound, so allocate
+            // directly without multiplying a second 1.25x headroom factor onto it.
+            let alloc_bytes = needed_bytes.max(256).min(aligned_limit);
+            self.out_packed = Some(Owned::create(
+                gpu,
+                &wgpu::BufferDescriptor {
+                    label: Some("forest foliage selected"),
+                    size: alloc_bytes,
+                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+                    mapped_at_creation: false,
+                },
+            ));
             self.out_gen = self.out_gen.wrapping_add(1);
         }
-        let max_output = (self.out_packed.as_ref().unwrap().region().capacity() / PACKED_LEAF_BYTES)
+        let max_output = (self.out_packed.as_ref().unwrap().size() / PACKED_LEAF_BYTES)
             .min(u64::from(u32::MAX)) as u32;
         self.feedback.record_limit(max_output);
 
         let (scratch_meta, scratch_groups, scratch_gen) =
             self.scratch
                 .reserve(gpu, max_slot_candidates, max_slot_levels, hard_limit)?;
-        let out_packed = self.out_packed.as_ref().unwrap().buffer();
+        let out_packed: &wgpu::Buffer = self.out_packed.as_ref().unwrap();
 
         for (&bp, slot) in &mut self.slots {
             if !jobs_map.contains_key(&bp) {
