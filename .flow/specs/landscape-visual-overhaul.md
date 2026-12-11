@@ -21,3 +21,8 @@ Leave the s-11 hierarchy, selection, shadow packing, hero pool and tree implemen
 ## Decision Context
 
 The operator requested stacking on unmerged hierarchical-foliage-cluster-lod at 06a6c0c41 and selected Main Codex for integration. This branch combines 371fe3e2b, cdee354ba and 2817825a0. [Verification and observations](../evidence/landscape-visual-overhaul/RESULT.md) distinguish the supplied comparison from the pinned revision's result. The single capture budget permits a comparison, not a repeated performance study.
+
+## Friction
+
+- A cold base reproduction cost about a minute. The integration test now reads the emitted GPU count directly, retaining the exact assertion. Both comparison baselines are identified in the report to resolve the difference between the brief and the checkout.
+- The built-in browser lacked an adapter. The local Vulkan runner covered the page and all three moods after that extra check. No project change required for local browser setup.
