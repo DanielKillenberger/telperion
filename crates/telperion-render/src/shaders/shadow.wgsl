@@ -4,7 +4,7 @@
 
 struct Light {
     matrix: mat4x4<f32>,
-    caster: vec4<f32>, // stride, square-root scale, padding
+    caster: vec4<f32>, // stride, square-root scale, wind_blend, padding
     centre: vec4<f32>, // surface centre, first connector vertex
     box_min: vec4<f32>,    // the box the core quantised leaf positions against
     box_extent: vec4<f32>,
@@ -31,7 +31,7 @@ fn wood(
     var pos = position;
     if (light.wind.z > 0.0) {
         let idx = min(limb, arrayLength(&limbs) - 1u);
-        pos = eval_limb(position, limbs[idx]).pos;
+        pos = blend_far_wind(position, eval_limb(position, limbs[idx]), light.motion_gust.yzw, light.caster.z).pos;
     }
     return light.matrix * vec4<f32>(pos, 1.0);
 }
@@ -65,7 +65,7 @@ fn foliage(
         let seat = placement[3].xyz;
         let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
         let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
-        let xform = eval_limb(seat, limbs[l_idx]);
+        let xform = blend_far_wind(seat, eval_limb(seat, limbs[l_idx]), light.motion_gust.yzw, light.caster.z);
         world = vec4<f32>(xform.pos + qrot(xform.rot, world.xyz - seat), 1.0);
     }
     return light.matrix * world;

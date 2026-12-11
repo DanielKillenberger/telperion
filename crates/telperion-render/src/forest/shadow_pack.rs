@@ -335,15 +335,19 @@ fn caster_state_hash(
             let (shadow_active, shadow_prefix) = slot.foliage.shadow_prefix();
             let tree_stride = shadow_foliage_stride(tier, stride, wide_shadow);
             let effective_stride = slot.foliage.effective_caster_stride(tree_stride);
+            let (_, wind_blend, _) = tree.hero_transition_weights();
             mix(1);
             mix(u64::from(shadow_active));
             mix(u64::from(shadow_prefix.to_bits()));
             mix(u64::from(effective_stride));
+            mix(u64::from((wind_blend * 255.0).round() as u32));
         } else {
-            let (active, share) = tree.active_foliage_count(tree.active_prefix);
+            let (active, _) = tree.active_foliage_count(tree.active_prefix);
+            let total = tree.foliage.map_or(1, |s| s.total_count.max(1));
+            let quantized_share = (active as f32 / total as f32).clamp(1e-4, 1.0);
             mix(0);
             mix(u64::from(active.div_ceil(batch_shadow_stride)));
-            mix(u64::from(share.to_bits()));
+            mix(u64::from(quantized_share.to_bits()));
             mix(u64::from(batch_shadow_stride));
         }
     }

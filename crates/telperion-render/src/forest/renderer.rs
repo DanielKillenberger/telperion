@@ -15,6 +15,7 @@ use crate::{
         batch::ForestBatch,
         csm::ForestShadow,
         curve_arena::ForestCurveArena,
+        foliage_select::ForestFoliageSelector,
         gpu_table::{step_far_wind, ForestGpuTable},
         hero_pool::{HeroPool, HeroSource},
         near_pack::NearShadowState,
@@ -79,6 +80,7 @@ pub struct ForestRenderer {
     pub(super) wood_arena: WoodArena,
     pub(super) curve_arena: ForestCurveArena,
     pub(super) foliage_arena: FoliageArena,
+    pub(super) foliage_selector: ForestFoliageSelector,
     pub(super) gpu_table: ForestGpuTable,
     pub(super) batch: ForestBatch,
     pub(super) hero_pool: HeroPool,
@@ -89,6 +91,9 @@ pub struct ForestRenderer {
     pub(super) near_shadow_state: NearShadowState,
     pub(super) frame_index: u64,
     pub(super) last_drawn_curve_tris: u32,
+    pub(super) last_drawn_foliage: (u32, u32),
+    pub(super) last_drawn_mirror_tris: u32,
+    pub(super) last_stats: ForestStats,
     pub(super) trees: Vec<ForestTree>,
     pub(super) bounds: Option<Bounds>,
     pub(super) policy: TierPolicy,
@@ -99,6 +104,7 @@ pub struct ForestRenderer {
     surface: Surface,
     pub(super) frame_failed: Arc<Mutex<Option<String>>>,
     pub(super) last_curve_error: Option<RenderError>,
+    pub(super) last_foliage_error: Option<RenderError>,
     /// Sculpted ground in place of the flat disc, and its pipelines, built
     /// the first time a surface is set (fn-392).
     pub(super) terrain: Option<TerrainGpu>,
@@ -155,6 +161,7 @@ impl ForestRenderer {
         let wood_arena = WoodArena::new(&limits);
         let curve_arena = ForestCurveArena::new(&gpu);
         let foliage_arena = FoliageArena::new(&limits);
+        let foliage_selector = ForestFoliageSelector::new(&gpu);
         let gpu_table = ForestGpuTable::new(&limits);
         let batch = ForestBatch::new(&gpu, scene.layout(), csm.layout(), surface);
         let (batch_light_uniform, batch_light_group) =
@@ -173,6 +180,7 @@ impl ForestRenderer {
             wood_arena,
             curve_arena,
             foliage_arena,
+            foliage_selector,
             gpu_table,
             batch,
             hero_pool,
@@ -183,6 +191,9 @@ impl ForestRenderer {
             near_shadow_state,
             frame_index: 0,
             last_drawn_curve_tris: 0,
+            last_drawn_foliage: (0, 0),
+            last_drawn_mirror_tris: 0,
+            last_stats: ForestStats::default(),
             trees: Vec::new(),
             bounds: None,
             policy,
@@ -193,6 +204,7 @@ impl ForestRenderer {
             surface,
             frame_failed: Arc::default(),
             last_curve_error: None,
+            last_foliage_error: None,
             terrain: None,
             terrain_pipelines: None,
             reflection: None,
@@ -239,7 +251,7 @@ impl ForestRenderer {
             + self.batch_light_uniform.size()
             + self.csm.uniform_bytes();
         let foliage_arena = self.foliage_arena.bytes()
-            + self.batch_state.foliage_bytes()
+            + self.foliage_selector.bytes()
             + self.shadow_state.foliage_bytes()
             + self.near_shadow_state.foliage_bytes();
         let gpu_table = self.gpu_table.bytes();
@@ -266,6 +278,26 @@ impl ForestRenderer {
                 + undergrowth
                 + post,
         }
+    }
+
+    /// Resident foliage arena bytes (element buckets + paged leaf placements).
+    pub fn foliage_resident_bytes(&self) -> u64 {
+        self.foliage_arena.bytes()
+    }
+
+    /// Transient GPU view-evaluated foliage selector bytes (scratch + compacted output + indirect args).
+    pub fn foliage_selector_bytes(&self) -> u64 {
+        self.foliage_selector.bytes()
+    }
+
+    /// Per-frame statistics recorded by the most recent `draw`, `draw_timed`, or `render`.
+    pub fn last_stats(&self) -> ForestStats {
+        self.last_stats
+    }
+
+    /// Cumulative number of resident Hero slots evicted by the LRU `HeroPool`.
+    pub fn hero_evictions(&self) -> u64 {
+        self.hero_pool.evictions()
     }
 
     /// Allocates an offscreen `Frame` matching this renderer's format and sample count.
@@ -374,7 +406,7 @@ impl ForestRenderer {
         self.revision = self.revision.wrapping_add(1);
         self.shadow_state.invalidate();
         self.near_shadow_state.invalidate();
-        self.batch_state.invalidate();
+        self.foliage_selector.invalidate();
         Ok(index)
     }
 
@@ -384,6 +416,7 @@ impl ForestRenderer {
         self.wood_arena.clear();
         self.curve_arena.clear();
         self.foliage_arena.clear();
+        self.foliage_selector.clear();
         self.gpu_table.clear();
         self.hero_pool.clear();
         self.pending_heroes.clear();
@@ -395,7 +428,11 @@ impl ForestRenderer {
         }
         self.bounds = None;
         self.last_drawn_curve_tris = 0;
+        self.last_drawn_foliage = (0, 0);
+        self.last_drawn_mirror_tris = 0;
+        self.last_stats = ForestStats::default();
         self.last_curve_error = None;
+        self.last_foliage_error = None;
         self.wind_active = false;
         self.revision = self.revision.wrapping_add(1);
     }
@@ -449,7 +486,7 @@ impl ForestRenderer {
             self.hero_pool.set_capacity(policy.max_heroes);
             self.shadow_state.invalidate();
             self.near_shadow_state.invalidate();
-            self.batch_state.invalidate();
+            self.foliage_selector.invalidate();
             for slot in self.hero_pool.slots_mut() {
                 slot.last_selection = None;
             }
@@ -559,6 +596,7 @@ impl ForestRenderer {
         if self.frame_error().is_some() {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = None;
             self.last_curve_error = None;
+            self.last_foliage_error = None;
             for slot in self.hero_pool.slots_mut() {
                 if let Some(hero) = slot.wood_hero.as_mut() {
                     hero.forget();
@@ -567,10 +605,10 @@ impl ForestRenderer {
             }
             self.shadow_state.invalidate();
             self.near_shadow_state.invalidate();
-            self.batch_state.invalidate();
+            self.foliage_selector.invalidate();
             self.curve_arena.invalidate();
             if let Some(mirror) = self.reflection.as_mut() {
-                mirror.packs.invalidate();
+                mirror.foliage.invalidate();
             }
         }
     }

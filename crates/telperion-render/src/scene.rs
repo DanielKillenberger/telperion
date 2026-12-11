@@ -175,6 +175,8 @@ pub struct Scene {
     wind_time: f32,
     /// Realized leaf prefix share written into `leaf_box_extent.w`.
     foliage_prefix: f32,
+    /// Realized organ prefix share written into the organ block's `leaf_box_extent.w`.
+    organ_prefix: f32,
     /// How much of the low sun's forward scatter the haze takes, written
     /// into `atmosphere.w` (fn-393): one over a forest's sculpted valley,
     /// nought everywhere else, which leaves every other frame as it was.
@@ -346,6 +348,7 @@ impl Scene {
             motion: telperion_core::motion::MotionRig::default(),
             wind_time: 0.0,
             foliage_prefix: 1.0,
+            organ_prefix: 1.0,
             scatter: 0.0,
             layout,
             bind_group,
@@ -485,6 +488,11 @@ impl Scene {
     /// Realized leaf prefix share written into `leaf_box_extent.w`.
     pub fn set_foliage_prefix(&mut self, share: f32) {
         self.foliage_prefix = share.clamp(1e-4, 1.0);
+    }
+
+    /// Realized organ prefix share written into the organ block's `leaf_box_extent.w`.
+    pub fn set_organ_prefix(&mut self, share: f32) {
+        self.organ_prefix = share.clamp(1e-4, 1.0);
     }
 
     /// How much of the low sun's forward scatter the haze takes (fn-393).

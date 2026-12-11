@@ -44,7 +44,8 @@ pub(crate) struct ForestBatch {
     pub(super) pack_wood: wgpu::ComputePipeline,
     pub(super) pack_wood_layout: wgpu::BindGroupLayout,
     table_layout: wgpu::BindGroupLayout,
-    foliage_batch_layout: wgpu::BindGroupLayout,
+    foliage_draw_layout: wgpu::BindGroupLayout,
+    shadow_foliage_batch_layout: wgpu::BindGroupLayout,
     shadow_light_layout: wgpu::BindGroupLayout,
     shadow_trees_layout: wgpu::BindGroupLayout,
     pub(super) wood_plain: wgpu::RenderPipeline,
@@ -126,8 +127,25 @@ impl ForestBatch {
                 storage_entry(1, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
             ],
         );
-        let foliage_batch_layout = layout(
-            "forest foliage batch",
+        let foliage_draw_layout = layout(
+            "forest foliage draw",
+            &[
+                storage_entry(0, wgpu::ShaderStages::VERTEX, true),
+                storage_entry(1, wgpu::ShaderStages::VERTEX, true),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: true,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+            ],
+        );
+        let shadow_foliage_batch_layout = layout(
+            "forest shadow foliage batch",
             &[
                 storage_entry(0, wgpu::ShaderStages::VERTEX, true),
                 storage_entry(1, wgpu::ShaderStages::VERTEX, true),
@@ -185,7 +203,7 @@ impl ForestBatch {
             Some(scene_layout),
             Some(&table_layout),
             Some(shadow_layout),
-            Some(&foliage_batch_layout),
+            Some(&foliage_draw_layout),
         ];
         let foliage_plain = lit_pipeline(
             gpu,
@@ -221,7 +239,7 @@ impl ForestBatch {
             &[
                 Some(&shadow_light_layout),
                 Some(&shadow_trees_layout),
-                Some(&foliage_batch_layout),
+                Some(&shadow_foliage_batch_layout),
             ],
             &shadow_mod,
             "foliage",
@@ -235,7 +253,8 @@ impl ForestBatch {
             pack_wood,
             pack_wood_layout,
             table_layout,
-            foliage_batch_layout,
+            foliage_draw_layout,
+            shadow_foliage_batch_layout,
             shadow_light_layout,
             shadow_trees_layout,
             wood_plain,
@@ -300,8 +319,8 @@ impl ForestBatch {
         packed: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("forest foliage batch"),
-            layout: &self.foliage_batch_layout,
+            label: Some("forest shadow foliage batch"),
+            layout: &self.shadow_foliage_batch_layout,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
@@ -310,6 +329,37 @@ impl ForestBatch {
                 wgpu::BindGroupEntry {
                     binding: 1,
                     resource: packed.as_entire_binding(),
+                },
+            ],
+        })
+    }
+
+    pub(crate) fn create_foliage_draw_group(
+        &self,
+        gpu: &Gpu,
+        placements: &wgpu::Buffer,
+        packed: &wgpu::Buffer,
+        starts: &wgpu::Buffer,
+    ) -> wgpu::BindGroup {
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("forest foliage draw"),
+            layout: &self.foliage_draw_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: placements.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: packed.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: starts,
+                        offset: 0,
+                        size: wgpu::BufferSize::new(size_of::<u32>() as u64),
+                    }),
                 },
             ],
         })

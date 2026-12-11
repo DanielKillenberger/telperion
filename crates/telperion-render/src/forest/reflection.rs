@@ -13,7 +13,7 @@ use crate::{
     device::Gpu,
     forest::{
         batch::{ForestBatch, MirrorPipelines, WoodPackBuffer},
-        pack_cache::BatchState,
+        foliage_select::FoliagePassState,
         sky::ForestSky,
     },
     pass::Surface,
@@ -68,9 +68,11 @@ pub(crate) struct PlanarReflection {
     scene_group: wgpu::BindGroup,
     sky: ForestSky,
     pipelines: MirrorPipelines,
-    /// Every visible tree's packed wood (`wood_far`) and foliage, Heroes included.
-    pub(super) packs: BatchState,
+    /// Every visible tree's view-evaluated foliage (`FoliagePassState`) and packed coarse wood.
+    pub(super) foliage: FoliagePassState,
     pub(super) wood_packs: Vec<WoodPackBuffer>,
+    pub(super) wood_key: Option<(u64, Vec<usize>)>,
+    pub(super) wood_dirty: bool,
     active: bool,
 }
 
@@ -155,8 +157,10 @@ impl PlanarReflection {
             target: None,
             scene_uniform,
             scene_group,
-            packs: BatchState::new(),
+            foliage: FoliagePassState::new(gpu),
             wood_packs: Vec::new(),
+            wood_key: None,
+            wood_dirty: false,
             active: false,
         }
     }
@@ -228,8 +232,10 @@ impl PlanarReflection {
     }
 
     pub(crate) fn clear_packs(&mut self) {
-        self.packs.clear();
+        self.foliage.clear();
         self.wood_packs.clear();
+        self.wood_key = None;
+        self.wood_dirty = false;
     }
 
     /// Bytes the mirror holds on the device while the ground stands.
@@ -239,7 +245,7 @@ impl PlanarReflection {
             u64::from(t.size.0) * u64::from(t.size.1) * 8 + t.info.size()
         });
         let wood: u64 = self.wood_packs.iter().map(WoodPackBuffer::bytes).sum();
-        picture + self.scene_uniform.size() + wood + self.packs.foliage_bytes()
+        picture + self.scene_uniform.size() + wood + self.foliage.bytes()
     }
 }
 

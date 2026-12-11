@@ -158,6 +158,9 @@ pub struct Select {
     rachis_levels: u32,
     /// Whole-crown prefix state and realized share from the last dispatch.
     prefix: prefix::Prefix,
+    /// Smooth leaf-emergence rank band coefficient (`0` dormant for standalone
+    /// `Renderer`, `0.45` for forest Hero crowns).
+    emerge_coeff: f32,
 }
 
 impl Select {
@@ -215,6 +218,7 @@ impl Select {
             rachis_levels: 0,
             reference: telperion_core::foliage::Reference::default(),
             prefix: prefix::Prefix::default(),
+            emerge_coeff: 0.0,
         }
     }
 
@@ -223,6 +227,11 @@ impl Select {
     /// distance prefix when `None`, non-finite, or `<= 0.0`.
     pub(crate) fn set_prefix(&mut self, share: Option<f32>) {
         self.prefix.set(share);
+    }
+
+    /// Sets the smooth leaf-emergence rank transition band coefficient (`0` = dormant).
+    pub(crate) fn set_emerge_coeff(&mut self, coeff: f32) {
+        self.emerge_coeff = coeff.clamp(0.0, 1.0);
     }
 
     /// The organ's rachis and pedicel lengths, which size its
@@ -547,7 +556,7 @@ impl Select {
             ),
             forward: frame::point(forward, camera.near),
             sphere: self.sphere,
-            box_min: frame::point(self.reference.min, 0.0),
+            box_min: frame::point(self.reference.min, f64::from(self.emerge_coeff)),
             box_extent: frame::point(self.reference.extent, f64::from(realized)),
             instances: active,
             levels: self.levels.len() as u32,

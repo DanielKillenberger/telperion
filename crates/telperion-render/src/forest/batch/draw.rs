@@ -1,7 +1,13 @@
 //! Batched vegetation and shadow draw helpers for `ForestBatch`.
 
 use super::ForestBatch;
-use crate::{forest::arena::ElementBucket, FrameStats};
+use crate::{
+    forest::{
+        arena::ElementBucket,
+        foliage_select::{FoliageSelectSlot, DRAW_ARG_STRIDE},
+    },
+    FrameStats,
+};
 
 impl ForestBatch {
     /// Draws one GPU-tessellated wood page through an indirect argument buffer.
@@ -36,29 +42,29 @@ impl ForestBatch {
         }
     }
 
-    /// Draws one batched foliage bucket at its coarsest level (`Level 0`).
+    /// Draws one view-evaluated foliage `(bucket, page)` slot across its
+    /// reachable `ElementBucket` levels via indirect draw arguments.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn draw_foliage(
+    pub(crate) fn draw_foliage_indirect(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         scene_group: &wgpu::BindGroup,
         table_group: &wgpu::BindGroup,
         shadow_group: &wgpu::BindGroup,
-        batch_group: &wgpu::BindGroup,
         bucket: &ElementBucket,
-        instance_count: u32,
+        slot: &FoliageSelectSlot,
         crossfade: bool,
     ) -> FrameStats {
-        if instance_count == 0 || bucket.coarsest_range.is_empty() {
+        if !slot.active() || bucket.levels.is_empty() {
             return FrameStats::default();
         }
-        let Some((pos, nrm, uv, idx)) = bucket.buffers() else {
+        let (Some((pos, nrm, uv, idx)), Some(draw_group)) = (bucket.buffers(), slot.draw_group())
+        else {
             return FrameStats::default();
         };
         pass.set_bind_group(0, scene_group, &[]);
         pass.set_bind_group(1, table_group, &[]);
         pass.set_bind_group(2, shadow_group, &[]);
-        pass.set_bind_group(3, batch_group, &[]);
         pass.set_vertex_buffer(0, pos.slice(..));
         pass.set_vertex_buffer(1, nrm.slice(..));
         pass.set_vertex_buffer(2, uv.slice(..));
@@ -68,12 +74,18 @@ impl ForestBatch {
         } else {
             &self.foliage_plain
         });
-        pass.draw_indexed(bucket.coarsest_range.clone(), 0, 0..instance_count);
-        let calls = 1;
+        let levels = (slot.max_draw_level() as usize + 1).min(bucket.levels.len());
+        let align = slot.slot_align();
+        let args = slot.draw_args();
+        for level in 0..levels {
+            pass.set_bind_group(3, draw_group, &[level as u32 * align]);
+            pass.draw_indexed_indirect(args, level as u64 * DRAW_ARG_STRIDE);
+        }
+        let instances = slot.candidate_count();
         FrameStats {
-            draw_calls: calls,
-            triangles: bucket.coarsest_tris.saturating_mul(instance_count),
-            instances: instance_count,
+            draw_calls: levels as u32,
+            triangles: bucket.coarsest_tris.saturating_mul(instances),
+            instances,
         }
     }
 

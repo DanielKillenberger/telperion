@@ -313,11 +313,12 @@ function LandscapeViewer() {
               active.setWindTime(windTimeRef.current);
             }
 
-            if (!loadingRef.current && inFlightRef.current.size < 2) {
+            const maxInFlight = Math.max(2, pool.size);
+            if (!loadingRef.current && inFlightRef.current.size < maxInFlight) {
               const wanted = active.wantedHeroes();
               const token = buildTokenRef.current;
               for (const treeId of wanted) {
-                if (inFlightRef.current.size >= 2) break;
+                if (inFlightRef.current.size >= maxInFlight) break;
                 if (inFlightRef.current.has(treeId) || failedHeroesRef.current.has(treeId)) {
                   continue;
                 }

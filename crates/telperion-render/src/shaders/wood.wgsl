@@ -30,7 +30,7 @@ fn vertex(
     var nrm = normal;
     if (u.wind.z > 0.0) {
         let idx = min(limb, arrayLength(&limbs) - 1u);
-        let xform = eval_limb(position, limbs[idx]);
+        let xform = blend_far_wind(position, eval_limb(position, limbs[idx]), u.motion_gust.yzw, u.plate_profile.z);
         pos = xform.pos;
         nrm = qrot(xform.rot, normal);
     }

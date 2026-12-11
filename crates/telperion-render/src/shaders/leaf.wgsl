@@ -80,6 +80,84 @@ fn leaf_kept(across: f32) -> f32 {
     return r * r;
 }
 
+/// Default relative width coefficient of the smooth leaf-emergence transition
+/// band in rank space (`band = coeff * k * (1 - k)`), tapering smoothly to 0
+/// at `k == 1` so full close-up crowns stay unattenuated at exact 1.0 scale.
+const LEAF_EMERGE_BAND_COEFF: f32 = 0.45;
+/// Exact integral of `t^2` over `[0, 1]` = 1 / 3 for a linear emergence ramp
+/// `w(t) = t` (which minimizes peak single-frame scale velocity `dw/dt = 1`),
+/// normalizing emerging-leaf scale so total projected canopy area stays invariant.
+const LEAF_EMERGE_RAMP_AREA: f32 = 0.33333334;
+
+/// Smooth emergence transition band width in rank space for `share in (0, 1]`.
+fn leaf_emerge_band(share: f32, coeff: f32) -> f32 {
+    let s = clamp(share, 1e-4, 1.0);
+    return max(coeff, 0.0) * s * (1.0 - s);
+}
+
+/// Continuous area-preserving linear scale factor for a leaf with unified
+/// midpoint stratified rank `rank = (idx + 0.5) / total` in `(0, 1)` at kept
+/// share `kept in (0, 1]` over a finite crown of `total_count` leaves.
+/// Normalizes against the exact O(1) closed-form discrete sum of squared ramp
+/// weights across all emitted midpoint ranks, preserving exact 1.0x total
+/// projected crown area for every crown size from 1 leaf to millions.
+fn leaf_emerge_scale_n(kept: f32, rank: f32, total_count: f32) -> f32 {
+    let n = max(total_count, 1.0);
+    let min_k = clamp(1.0 / n, 1e-4, 1.0);
+    let k = clamp(max(kept, min_k), 1e-4, 1.0);
+    if (rank >= k) {
+        return 0.0;
+    }
+    let kn = k * n;
+    let m = clamp(ceil(kn - 0.5), 1.0, n);
+    let band = leaf_emerge_band(k, LEAF_EMERGE_BAND_COEFF);
+    let band_n = band * n;
+    var w = 1.0;
+    var sum_w2 = m;
+    if (band_n > 1e-5) {
+        w = clamp((k - rank) / band, 0.0, 1.0);
+        let m_full = clamp(floor(kn - band_n - 0.5) + 1.0, 0.0, m);
+        let p = max(m - m_full, 0.0);
+        if (p > 0.0) {
+            let a = kn - 0.5 - m_full;
+            let inv_b = 1.0 / band_n;
+            let u = (a - 0.5 * (p - 1.0)) * inv_b;
+            let dp = p * inv_b;
+            let ramp_sum = p * u * u + p * max(dp * dp - inv_b * inv_b, 0.0) / 12.0;
+            sum_w2 = m_full + ramp_sum;
+        } else {
+            sum_w2 = m_full;
+        }
+    }
+    let eff_kept = max(sum_w2 / n, 1e-4);
+    return w / sqrt(eff_kept);
+}
+
+/// Continuous area-preserving linear scale factor for Hero crowns whose
+/// resident buffer holds `prefix_keep` of the full crown and whose per-leaf
+/// rank `rank in [0, 1)` (`leaf_draw_rank`) filters down to `min(prefix_keep,
+/// raw_kept)`. Dormant (`band == 0`, exact `1 / sqrt(k)`) when `band_coeff == 0`.
+fn leaf_emerge_ratio_scale(
+    prefix_keep: f32,
+    raw_kept: f32,
+    rank: f32,
+    band_coeff: f32,
+) -> f32 {
+    let pk = clamp(prefix_keep, 1e-4, 1.0);
+    let raw_ratio = clamp(raw_kept / pk, 0.0, 1.0);
+    if (raw_kept < pk && rank >= raw_ratio) {
+        return 0.0;
+    }
+    let band = max(band_coeff, 0.0) * raw_ratio * (1.0 - raw_ratio);
+    var w = 1.0;
+    if (band > 1e-12) {
+        w = clamp((raw_ratio - rank) / band, 0.0, 1.0);
+    }
+    let eff_ratio = max(raw_ratio - (1.0 - LEAF_EMERGE_RAMP_AREA) * band, 1e-4);
+    let eff_kept = max(pk * eff_ratio, 1e-4);
+    return w / sqrt(eff_kept);
+}
+
 /// A number in [0, 1) that is the organ's own: a hash of its stored words,
 /// so the same organs stay drawn from frame to frame and a smaller share is
 /// always a subset of a larger one.

@@ -96,25 +96,57 @@ impl ForestRenderer {
         };
         mirror.ready(&self.gpu, viewport, plan.is_some());
         let Some(plan) = plan else {
+            mirror.wood_dirty = false;
             return;
         };
-        if let Err(err) = mirror.packs.prepare_veg_packs(
+        let mut visible: Vec<(usize, f64)> = self
+            .trees
+            .iter()
+            .zip(&plan.tiers)
+            .enumerate()
+            .filter_map(|(i, (tree, &tier))| {
+                matches!(tier, ForestTier::Mid | ForestTier::Far).then(|| {
+                    let centre = (tree.world_bounds.min + tree.world_bounds.max) * 0.5;
+                    (i, (centre - plan.camera.position).length_squared())
+                })
+            })
+            .collect();
+        visible.sort_by(|a, b| a.1.total_cmp(&b.1));
+        let hard_limit = self.foliage_selector.hard_limit();
+        if let Err(err) = mirror.foliage.prepare(
             &self.gpu,
+            &self.foliage_selector.pipelines,
             &self.batch,
             &self.foliage_arena,
+            &self.gpu_table,
             &self.trees,
-            &plan.tiers,
+            &visible,
             &[],
             &[],
             self.revision,
             &plan.camera,
             plan.size,
             self.policy,
+            true,
+            true,
+            hard_limit,
         ) {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
             return;
         }
-        if mirror.packs.veg_dirty {
+        let wood_visible: Vec<usize> = self
+            .trees
+            .iter()
+            .zip(&plan.tiers)
+            .enumerate()
+            .filter_map(|(i, (tree, &tier))| {
+                (matches!(tier, ForestTier::Mid | ForestTier::Far) && tree.wood_far.is_some())
+                    .then_some(i)
+            })
+            .collect();
+        let next_wood_key = (self.revision, wood_visible);
+        mirror.wood_dirty = mirror.wood_key.as_ref() != Some(&next_wood_key);
+        if mirror.wood_dirty {
             let num_wood_pages = self.wood_arena.pages().len();
             while mirror.wood_packs.len() < num_wood_pages {
                 mirror
@@ -123,11 +155,8 @@ impl ForestRenderer {
             }
             let mut wood_jobs: Vec<(Vec<crate::forest::batch::PackWoodJob>, u32)> =
                 vec![(Vec::new(), 0); num_wood_pages];
-            for (tree, &tier) in self.trees.iter().zip(&plan.tiers) {
-                if !matches!(tier, ForestTier::Mid | ForestTier::Far) {
-                    continue;
-                }
-                if let Some(span) = tree.wood_far {
+            for &i in &next_wood_key.1 {
+                if let Some(span) = self.trees[i].wood_far {
                     if let Some((jobs, out_offset)) = wood_jobs.get_mut(span.page as usize) {
                         jobs.push(crate::forest::batch::PackWoodJob {
                             first_index: span.first_index,
@@ -146,6 +175,7 @@ impl ForestRenderer {
                     return;
                 }
             }
+            mirror.wood_key = Some(next_wood_key);
         }
     }
 
@@ -158,12 +188,12 @@ impl ForestRenderer {
         row: &SceneRow,
         timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
         stats: &mut ForestStats,
-    ) {
+    ) -> u32 {
         let Some((terrain, pipelines, mirror)) = self.valley_parts() else {
-            return;
+            return 0;
         };
         let Some(target) = mirror.target.as_ref().filter(|_| mirror.active) else {
-            return;
+            return 0;
         };
         let camera = mirrored(ctx.camera);
         self.scene.write_frame_into(
@@ -189,6 +219,7 @@ impl ForestRenderer {
         let shadow_group = self.csm.group();
         pass.set_bind_group(0, scene_group, &[]);
         stats.draw_calls += mirror.sky.draw(&mut pass, true).draw_calls;
+        let mut mirror_foliage_tris = 0u32;
         if let Some(table_group) = self.batch_state.table_group() {
             for (p, pack) in mirror.wood_packs.iter().enumerate() {
                 let (Some(vertices), Some(indices)) = (
@@ -209,21 +240,26 @@ impl ForestRenderer {
                 stats.draw_calls += drawn.draw_calls;
                 stats.triangles = stats.triangles.saturating_add(drawn.triangles);
             }
-            for (&(bucket_id, _), slot) in &mirror.packs.veg_foliage_packs {
-                let (Some(bucket), Some(batch_group)) =
-                    (self.foliage_arena.bucket(bucket_id), slot.group())
-                else {
+            let mut fallback_tris = 0u32;
+            for (&(bucket_id, _), slot) in &mirror.foliage.slots {
+                if !slot.active() {
+                    continue;
+                }
+                let Some(bucket) = self.foliage_arena.bucket(bucket_id) else {
                     continue;
                 };
-                let drawn = mirror.pipelines.draw_foliage(
+                let drawn = mirror.pipelines.draw_foliage_indirect(
                     &mut pass,
-                    [scene_group, table_group, shadow_group, batch_group],
+                    [scene_group, table_group, shadow_group],
                     bucket,
-                    slot.pack.instance_count(),
+                    slot,
                 );
                 stats.draw_calls += drawn.draw_calls;
-                stats.triangles = stats.triangles.saturating_add(drawn.triangles);
+                fallback_tris = fallback_tris.saturating_add(drawn.triangles);
             }
+            let (_, emitted_tris) = mirror.foliage.reported_counts(fallback_tris);
+            stats.triangles = stats.triangles.saturating_add(emitted_tris);
+            mirror_foliage_tris = emitted_tris;
         }
         // The bank's reeds and stones stand in the creek beside the trees.
         if let Some((growth, growth_pipelines)) = self.undergrowth_parts() {
@@ -241,5 +277,6 @@ impl ForestRenderer {
         terrain.draw_mirror(pipelines, &mut pass);
         stats.draw_calls += 1;
         stats.triangles = stats.triangles.saturating_add(terrain.triangles());
+        mirror_foliage_tris
     }
 }

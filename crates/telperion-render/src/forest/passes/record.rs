@@ -94,12 +94,19 @@ impl ForestRenderer {
             }
             slot.last_selection = Some(sel_key);
         }
-        let mirror = self.reflection.as_ref().filter(|m| m.active());
-        let has_packs = self.batch_state.veg_dirty
+        let has_mirror = self
+            .reflection
+            .as_ref()
+            .is_some_and(|m| m.active() && (m.foliage.dirty() || m.wood_dirty));
+        let has_packs = self.foliage_selector.dirty()
             || self.curve_arena.dirty()
             || (map && self.shadow_state.dirty)
             || (near_map && self.near_shadow_state.dirty)
-            || mirror.is_some_and(|m| m.packs.veg_dirty);
+            || has_mirror;
+        self.foliage_selector.clear_cursors(encoder);
+        if let Some(mirror) = self.reflection.as_ref().filter(|m| m.active()) {
+            mirror.foliage.clear_cursor(encoder);
+        }
         if !selected.is_empty() || has_packs || timestamps.is_some() {
             {
                 let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
@@ -118,8 +125,7 @@ impl ForestRenderer {
                         }
                     }
                 }
-                self.batch_state
-                    .dispatch_veg_packs(&self.gpu, &mut pass, &self.batch);
+                self.foliage_selector.dispatch(&mut pass);
                 self.curve_arena.dispatch(&mut pass);
                 if map {
                     self.shadow_state.dispatch_packs(
@@ -137,11 +143,11 @@ impl ForestRenderer {
                         &self.wood_arena,
                     );
                 }
-                if let Some(mirror) = mirror {
+                if let Some(mirror) = self.reflection.as_ref().filter(|m| m.active()) {
                     mirror
-                        .packs
-                        .dispatch_veg_packs(&self.gpu, &mut pass, &self.batch);
-                    if mirror.packs.veg_dirty {
+                        .foliage
+                        .dispatch(&self.foliage_selector.pipelines, &mut pass);
+                    if mirror.wood_dirty {
                         for (p, pack) in mirror.wood_packs.iter().enumerate() {
                             if pack.index_count() == 0 {
                                 continue;
@@ -159,6 +165,10 @@ impl ForestRenderer {
                 }
             }
         }
+        self.foliage_selector.finish(encoder);
+        if let Some(mirror) = self.reflection.as_mut().filter(|m| m.active()) {
+            mirror.foliage.finish(encoder);
+        }
         self.curve_arena.finish(encoder);
     }
 
@@ -169,7 +179,7 @@ impl ForestRenderer {
         target: Target<'_>,
         mut timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
         stats: &mut ForestStats,
-    ) -> u32 {
+    ) -> (u32, u32, u32, u32) {
         let mut veg_row = *ctx.row;
         if ctx.wide_shadow {
             // On wide forest shadow maps (texel >= 2 cm), use a tight 4-tap
@@ -221,6 +231,7 @@ impl ForestRenderer {
 
         // The creek's mirror is drawn first, in its own pass, which opens the
         // vegetation timing so the mirror's cost is counted with the frame's.
+        let mut mirror_tris = 0u32;
         if self.reflection.as_ref().is_some_and(|m| m.active()) {
             let opening = timestamps
                 .as_mut()
@@ -229,7 +240,7 @@ impl ForestRenderer {
                     beginning_of_pass_write_index: w.beginning_of_pass_write_index.take(),
                     end_of_pass_write_index: None,
                 });
-            self.record_reflection(encoder, ctx, &veg_row, opening, stats);
+            mirror_tris = self.record_reflection(encoder, ctx, &veg_row, opening, stats);
         }
 
         let timestamps = timestamps.filter(|w| {
@@ -265,7 +276,7 @@ impl ForestRenderer {
             let Some(slot) = self.hero_pool.get(i) else {
                 continue;
             };
-            let crossfade = tree.hero_blend < 0.999;
+            let (_, _, crossfade) = tree.hero_transition_weights();
             let bind_hero_shadow = |pass: &mut wgpu::RenderPass<'_>| {
                 if use_near {
                     self.csm.bind_near_hero(pass);
@@ -299,12 +310,14 @@ impl ForestRenderer {
         // Steady batched Mid/Far wood & foliage (zero-discard, full Early-Z),
         // followed by a tiny separate fade pass ONLY for the 1-2 fading trees.
         let mut curve_tris = 0u32;
+        let mut foliage_inst = 0u32;
+        let mut foliage_tris = 0u32;
         if let Some(table_group) = self.batch_state.table_group() {
             let scene_group = self.scene.bind_group();
             let shadow_group = self.csm.group();
-            for (fol_packs, crossfade) in [
-                (&self.batch_state.veg_foliage_packs, false),
-                (&self.batch_state.fade_foliage_packs, true),
+            for (fol_pass, crossfade) in [
+                (&self.foliage_selector.steady, false),
+                (&self.foliage_selector.fade, true),
             ] {
                 for (verts, indices, indirect_args, tris) in
                     self.curve_arena.draw_targets(crossfade)
@@ -324,30 +337,30 @@ impl ForestRenderer {
                     stats.triangles = stats.triangles.saturating_add(drawn.triangles);
                     curve_tris = curve_tris.saturating_add(drawn.triangles);
                 }
-                for (&(bucket_id, _), slot) in fol_packs {
-                    let count = slot.pack.instance_count();
-                    if count == 0 {
+                let mut fallback_tris = 0u32;
+                for (&(bucket_id, _), slot) in &fol_pass.slots {
+                    if !slot.active() {
                         continue;
                     }
-                    if let (Some(bucket), Some(batch_group)) =
-                        (self.foliage_arena.bucket(bucket_id), slot.group())
-                    {
-                        let drawn = self.batch.draw_foliage(
+                    if let Some(bucket) = self.foliage_arena.bucket(bucket_id) {
+                        let drawn = self.batch.draw_foliage_indirect(
                             &mut pass,
                             scene_group,
                             table_group,
                             shadow_group,
-                            batch_group,
                             bucket,
-                            count,
+                            slot,
                             crossfade,
                         );
                         stats.draw_calls += drawn.draw_calls;
-                        stats.triangles = stats.triangles.saturating_add(drawn.triangles);
-                        stats.foliage_instances =
-                            stats.foliage_instances.saturating_add(drawn.instances);
+                        fallback_tris = fallback_tris.saturating_add(drawn.triangles);
                     }
                 }
+                let (emitted_inst, emitted_tris) = fol_pass.reported_counts(fallback_tris);
+                stats.foliage_instances = stats.foliage_instances.saturating_add(emitted_inst);
+                stats.triangles = stats.triangles.saturating_add(emitted_tris);
+                foliage_inst = foliage_inst.saturating_add(emitted_inst);
+                foliage_tris = foliage_tris.saturating_add(emitted_tris);
             }
         }
 
@@ -371,7 +384,7 @@ impl ForestRenderer {
             stats.draw_calls += 1;
             stats.triangles = stats.triangles.saturating_add(terrain.triangles());
         }
-        curve_tris
+        (curve_tris, foliage_inst, foliage_tris, mirror_tris)
     }
 }
 

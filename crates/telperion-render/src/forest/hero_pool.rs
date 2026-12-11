@@ -137,12 +137,14 @@ impl HeroSlot {
         };
 
         let mut foliage = Foliage::with_pipelines(gpu, foliage_pipelines, false);
+        foliage.set_emerge_coeff(super::tree::HERO_EMERGE_BAND_COEFF);
         foliage.submit(gpu, &mesh.foliage, Level::Chosen);
 
         let (organ, organ_reference, organ_uniform, organ_group) =
             match mesh.organ.as_ref().filter(|o| !o.instances.is_empty()) {
                 Some(organ_mesh) => {
                     let mut organ = Foliage::with_pipelines(gpu, foliage_pipelines, true);
+                    organ.set_emerge_coeff(super::tree::HERO_EMERGE_BAND_COEFF);
                     organ.set_stalk(stalk[0], stalk[3], stalk[1]);
                     organ.submit(gpu, organ_mesh, Level::Chosen);
                     let radius =
@@ -218,6 +220,7 @@ pub(crate) struct HeroPool {
     capacity: usize,
     frame: u64,
     slots: Vec<HeroSlot>,
+    evictions: u64,
 }
 
 impl Default for HeroPool {
@@ -232,6 +235,7 @@ impl HeroPool {
             capacity,
             frame: 0,
             slots: Vec::with_capacity(capacity),
+            evictions: 0,
         }
     }
 
@@ -258,6 +262,11 @@ impl HeroPool {
 
     pub(crate) fn clear(&mut self) {
         self.slots.clear();
+        self.evictions = 0;
+    }
+
+    pub(crate) fn evictions(&self) -> u64 {
+        self.evictions
     }
 
     pub(crate) fn get(&self, tree_id: usize) -> Option<&HeroSlot> {
@@ -324,6 +333,7 @@ impl HeroPool {
                     break;
                 };
                 self.slots.swap_remove(victim);
+                self.evictions = self.evictions.saturating_add(1);
             }
             let resolved = source.resolve()?;
             let slot = HeroSlot::build(

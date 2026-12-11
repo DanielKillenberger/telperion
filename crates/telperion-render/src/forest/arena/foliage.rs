@@ -23,10 +23,19 @@ pub(crate) const DEFAULT_RESIDENT_PREFIX: f32 = 0.30;
 /// Trees with at most this many placements keep 100% resident placements in `FoliageArena`.
 pub(crate) const FULL_RESIDENT_THRESHOLD: usize = 2_048;
 
+/// One LOD index range and geometric deviation of an `ElementBucket`.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct BucketLevel {
+    pub(crate) indices: Range<u32>,
+    pub(crate) deviation: f32,
+}
+
 /// Deduplicated element geometry shared across all trees using the same element.
 pub(crate) struct ElementBucket {
     pub(crate) coarsest_range: Range<u32>,
     pub(crate) coarsest_tris: u32,
+    pub(crate) levels: Vec<BucketLevel>,
+    pub(crate) sphere: [f32; 4],
     pub(crate) caster_shape: [f32; 4],
     pub(crate) band_shares: BandShares,
     pub(crate) leaf_radius: f32,
@@ -49,11 +58,31 @@ struct BucketGpu {
 }
 
 impl ElementBucket {
-    fn from_element(element: &Element) -> Self {
-        let coarsest_range = match element.levels.first() {
-            Some(level) => level.indices.clone(),
-            None => 0..element.indices.len() as u32,
+    fn from_element(element: &Element) -> Result<Self> {
+        let levels = if !element.levels.is_empty() && !element.level_indices.is_empty() {
+            if element.levels.len() > crate::select::MAX_LEVELS {
+                return Err(RenderError::TooManyLevels {
+                    levels: element.levels.len(),
+                    limit: crate::select::MAX_LEVELS,
+                });
+            }
+            element
+                .levels
+                .iter()
+                .map(|l| BucketLevel {
+                    indices: l.indices.clone(),
+                    deviation: l.deviation as f32,
+                })
+                .collect()
+        } else {
+            vec![BucketLevel {
+                indices: 0..element.indices.len() as u32,
+                deviation: 0.0,
+            }]
         };
+        let coarsest_range = levels
+            .first()
+            .map_or(0..element.indices.len() as u32, |l| l.indices.clone());
         let index_data = if !element.level_indices.is_empty() {
             element.level_indices.clone()
         } else {
@@ -67,15 +96,18 @@ impl ElementBucket {
                     .into_owned(),
                 indices: index_data,
             });
-        Self {
+        let sphere = crate::select::frame::sphere(element);
+        Ok(Self {
             coarsest_tris: coarsest_range.len() as u32 / 3,
             coarsest_range,
+            levels,
+            sphere,
             caster_shape: foliage::caster_shape(element),
             band_shares: BandShares::of(element),
-            leaf_radius: crate::select::frame::sphere(element)[3],
+            leaf_radius: sphere[3],
             staging,
             gpu: None,
-        }
+        })
     }
 
     fn sync(&mut self, gpu: &Gpu) {
@@ -141,6 +173,9 @@ pub(crate) struct FoliageSpan {
     pub resident_count: u32,
     pub total_count: u32,
     pub resident_share: f32,
+    /// Largest per-placement scale across resident leaves, used for conservative
+    /// per-slot LOD reachability bounds.
+    pub max_leaf_scale: f32,
 }
 
 /// One paged GPU storage buffer of packed 12-byte leaf placements (`3 × u32`).
@@ -223,22 +258,23 @@ impl FoliageArena {
     }
 
     /// Deduplicates `element` by deterministic content hash and returns its bucket index.
-    pub(crate) fn intern_element(&mut self, element: &Element) -> u32 {
+    pub(crate) fn intern_element(&mut self, element: &Element) -> Result<u32> {
         let key = element_hash(element);
         if let Some(&id) = self.bucket_map.get(&key) {
-            return id;
+            return Ok(id);
         }
+        let bucket = ElementBucket::from_element(element)?;
         let id = self.buckets.len() as u32;
-        self.buckets.push(ElementBucket::from_element(element));
+        self.buckets.push(bucket);
         self.bucket_map.insert(key, id);
-        id
+        Ok(id)
     }
 
     /// Packs a tree's resident stratified prefix placements into a page and
     /// deduplicates its `Element` into an `ElementBucket`.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn push_foliage(&mut self, foliage: &mesh::Foliage) -> Result<FoliageSpan> {
-        let bucket = self.intern_element(&foliage.element);
+        let bucket = self.intern_element(&foliage.element)?;
         self.push_foliage_bucket(bucket, &foliage.instances)
     }
 
@@ -258,6 +294,7 @@ impl FoliageArena {
                 resident_count: 0,
                 total_count: 0,
                 resident_share: 1.0,
+                max_leaf_scale: 0.0,
             });
         }
         let (resident_count, full) = self.resident_of(total, instances.source_prefix);
@@ -284,8 +321,15 @@ impl FoliageArena {
         let page_idx = (self.pages.len() - 1) as u32;
         let page = self.pages.last_mut().unwrap();
         let first_placement = page.placements_cpu.len() as u32;
-        page.placements_cpu
-            .extend_from_slice(&leaves[..resident_count]);
+        let slice = &leaves[..resident_count];
+        let mut max_leaf_scale = 0.0f32;
+        for leaf in slice {
+            let s = f16_abs((leaf[2] >> 16) as u16);
+            if s.is_finite() && s > max_leaf_scale {
+                max_leaf_scale = s;
+            }
+        }
+        page.placements_cpu.extend_from_slice(slice);
 
         Ok(FoliageSpan {
             bucket,
@@ -298,6 +342,7 @@ impl FoliageArena {
             } else {
                 (resident_count as f64 / full as f64).clamp(1e-4, 1.0) as f32
             },
+            max_leaf_scale,
         })
     }
 
@@ -508,8 +553,8 @@ mod tests {
         let element = executor::element(ElementParams::default()).expect("element");
         let limits = wgpu::Limits::default();
         let mut arena = FoliageArena::new(&limits);
-        let b0 = arena.intern_element(&element);
-        let b1 = arena.intern_element(&element);
+        let b0 = arena.intern_element(&element).unwrap();
+        let b1 = arena.intern_element(&element).unwrap();
         assert_eq!(b0, b1);
         let bucket = arena.bucket(b0).expect("interned bucket");
         assert_eq!(bucket.band_shares, BandShares::of(&element));
@@ -517,5 +562,20 @@ mod tests {
             bucket.leaf_radius,
             crate::select::frame::sphere(&element)[3]
         );
+        assert_eq!(bucket.levels.len(), element.levels.len().max(1));
+    }
+}
+
+/// Decodes the unsigned magnitude of an IEEE-754 binary16 value (matching WGSL
+/// `abs(unpack2x16float(word).y)` for packed leaf scale).
+fn f16_abs(bits: u16) -> f32 {
+    let exp = ((bits >> 10) & 0x1f) as u32;
+    let mant = u32::from(bits & 0x03ff);
+    if exp == 0 {
+        (mant as f32) * (1.0 / 16_777_216.0)
+    } else if exp == 31 {
+        f32::INFINITY
+    } else {
+        f32::from_bits(((exp + 112) << 23) | (mant << 13))
     }
 }

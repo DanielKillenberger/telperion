@@ -228,6 +228,7 @@ impl Shadow {
             shape,
             reference,
             wind,
+            1.0,
         );
     }
 
@@ -354,12 +355,14 @@ pub(crate) fn light_uniform(
     shape: [f32; 4],
     reference: telperion_core::foliage::Reference,
     wind: [[f32; 4]; 4],
+    wind_blend: f32,
 ) -> [f32; 48] {
     let mut uniform = [0.0f32; 48];
     uniform[..16].copy_from_slice(&light.view_projection);
     uniform[16] = stride as f32;
     uniform[17] =
         (stride as f32 / prefix_share.clamp(crate::select::prefix::MIN_PREFIX_SHARE, 1.0)).sqrt();
+    uniform[18] = wind_blend.clamp(0.0, 1.0);
     uniform[20..24].copy_from_slice(&shape);
     let vector = |v: telperion_core::math::Vec3| [v.x as f32, v.y as f32, v.z as f32, 0.0];
     uniform[24..28].copy_from_slice(&vector(reference.min));
@@ -382,8 +385,17 @@ pub(crate) fn write_light(
     shape: [f32; 4],
     reference: telperion_core::foliage::Reference,
     wind: [[f32; 4]; 4],
+    wind_blend: f32,
 ) {
-    let uniform = light_uniform(light, stride, prefix_share, shape, reference, wind);
+    let uniform = light_uniform(
+        light,
+        stride,
+        prefix_share,
+        shape,
+        reference,
+        wind,
+        wind_blend,
+    );
     gpu.queue
         .write_buffer(buffer, 0, bytemuck::cast_slice(&uniform));
 }
