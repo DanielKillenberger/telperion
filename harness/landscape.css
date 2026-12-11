@@ -112,6 +112,8 @@
   position: absolute;
   left: 50%;
   top: 66px;
+  border-radius: 24px;
+  pointer-events: none;
   transform: translateX(-50%);
   padding: 10px 16px;
   display: flex;
@@ -320,7 +322,7 @@
   .ls-top-bar-collapsed { align-items: flex-end; }
   .ls-telemetry { max-width: 100%; padding: 7px 10px; gap: 7px; justify-content: space-between; }
   .ls-actions { align-self: flex-end; }
-  .ls-status { top: 112px; min-width: 240px; }
+  .ls-status { top: 134px; min-width: 240px; }
   .ls-dock-shell { left: 10px; right: 10px; bottom: 10px; }
   .ls-dock { padding: 10px 11px; gap: 9px; }
   .ls-transport { flex-direction: column; align-items: stretch; gap: 9px; }
@@ -334,3 +336,10 @@
   .ls-slider { width: 100%; justify-content: space-between; }
   .ls-slider input[type="range"] { flex: 1; width: auto; }
 }
+
+.ls-status-done {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 400ms ease 450ms, visibility 0s linear 850ms;
+}
+.ls-regrow { color: #a7f3d0; border-color: #a7f3d059; }

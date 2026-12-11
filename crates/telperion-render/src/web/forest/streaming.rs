@@ -1,9 +1,8 @@
 //! Streamed trees for the page (R2, R3, R5): a background Web Worker holds
 //! each tree's retained `GrowthSession` inside `WebTreeWorker`, generates its
-//! coarse mesh once at a generation-time level of detail, and refines its full
-//! Hero mesh on demand without re-growing or blocking the render thread. Only
-//! opaque wire bytes produced by `WebTreeWorker` and tree parameters cross the
-//! JavaScript boundary.
+//! coarse mesh at a generation-time level of detail, and refines its full
+//! Hero mesh on demand without re-growing or blocking the render thread.
+//! Wave results include local crown bounds alongside opaque mesh bytes.
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -26,7 +25,8 @@ use crate::forest::{
 /// `GrowthSession` to full Hero detail on demand without repeating `grow_to`.
 #[wasm_bindgen]
 pub struct WebTreeWorker {
-    sessions: HashMap<u32, (GrowthSession, f64)>,
+    sessions: HashMap<u32, GrowthSession>,
+    crown: Option<String>,
 }
 
 impl Default for WebTreeWorker {
@@ -41,6 +41,7 @@ impl WebTreeWorker {
     pub fn new() -> Self {
         Self {
             sessions: HashMap::new(),
+            crown: None,
         }
     }
 
@@ -54,33 +55,75 @@ impl WebTreeWorker {
         foliage_prefix: f64,
         min_wood_radius: f64,
     ) -> std::result::Result<Box<[u8]>, JsValue> {
-        let family = parsed(family_json).map_err(JsValue::from)?;
-        let age = family.age;
+        self.sessions.remove(&spec_id);
+        self.advance_tree_coarse(
+            spec_id,
+            family_json,
+            u32::MAX,
+            foliage_prefix,
+            min_wood_radius,
+            None,
+        )
+    }
+
+    /// Begin lazily. A spec id owns one family until clear. The optional
+    /// neighbor payload is reserved for the next wave's external canopy.
+    #[wasm_bindgen(js_name = advanceTreeCoarse)]
+    pub fn advance_tree_coarse(
+        &mut self,
+        spec_id: u32,
+        family_json: &str,
+        target_age: u32,
+        foliage_prefix: f64,
+        min_wood_radius: f64,
+        _neighbor_json: Option<String>,
+    ) -> std::result::Result<Box<[u8]>, JsValue> {
+        use std::collections::hash_map::Entry;
+        let session = match self.sessions.entry(spec_id) {
+            Entry::Occupied(slot) => slot.into_mut(),
+            Entry::Vacant(slot) => {
+                let family = parsed(family_json).map_err(JsValue::from)?;
+                slot.insert(GrowthSession::begin(family).map_err(|e| js_val(e.into()))?)
+            }
+        };
+        let age = f64::from(target_age.min(session.horizon()));
+        session.grow_to(age).map_err(|e| js_val(e.into()))?;
         let detail = Detail {
             min_wood_radius,
             foliage_prefix,
         };
-        let mut session = GrowthSession::begin(family).map_err(|e| js_val(e.into()))?;
-        session.grow_to(age).map_err(|e| js_val(e.into()))?;
         let coarse = session
             .drawn_with_detail(age, detail)
             .map_err(|e| js_val(e.into()))?;
-        let bytes = encode_tree_mesh(&coarse).map_err(js_val)?;
-        self.sessions.insert(spec_id, (session, age));
-        Ok(bytes.into_boxed_slice())
+        self.crown = crate::submit::crown_of(&coarse.foliage).map(|b| {
+            json!({
+                "min": [b.min.x, b.min.y, b.min.z],
+                "max": [b.max.x, b.max.y, b.max.z],
+            })
+            .to_string()
+        });
+        Ok(encode_tree_mesh(&coarse)
+            .map_err(js_val)?
+            .into_boxed_slice())
+    }
+
+    /// Read synchronously with the preceding advance, before the next job.
+    #[wasm_bindgen(js_name = takeCrownJson)]
+    pub fn take_crown_json(&mut self) -> Option<String> {
+        self.crown.take()
     }
 
     /// Refines tree `spec_id` to full Hero detail directly from its retained
     /// `GrowthSession` without re-running `grow_to(age)`.
     #[wasm_bindgen(js_name = refineHero)]
     pub fn refine_hero(&mut self, spec_id: u32) -> std::result::Result<Box<[u8]>, JsValue> {
-        let Some((session, age)) = self.sessions.get(&spec_id) else {
+        let Some(session) = self.sessions.get(&spec_id) else {
             return Err(JsValue::from_str(&format!(
                 "tree spec {spec_id} is not retained in this worker"
             )));
         };
         let full = session
-            .drawn_with_detail(*age, Detail::default())
+            .drawn_with_detail(f64::from(session.horizon()), Detail::default())
             .map_err(|e| js_val(e.into()))?;
         let bytes = encode_tree_mesh(&full).map_err(js_val)?;
         Ok(bytes.into_boxed_slice())
@@ -89,6 +132,7 @@ impl WebTreeWorker {
     /// Drops all retained `GrowthSession`s (for instance on valley reset).
     pub fn clear(&mut self) {
         self.sessions.clear();
+        self.crown = None;
     }
 }
 
@@ -162,6 +206,35 @@ impl WebForestRenderer {
             "woodPoints": wood_points,
         })
         .to_string())
+    }
+
+    /// Decode and pack into the next cohort without changing the live draw.
+    #[wasm_bindgen(js_name = stageGrowthTree)]
+    pub fn stage_growth_tree(
+        &self,
+        mesh_bytes: &[u8],
+        family_json: &str,
+        x: f64,
+        y: f64,
+        z: f64,
+        yaw: f64,
+    ) -> std::result::Result<(), JsValue> {
+        let family = parsed(family_json).map_err(JsValue::from)?;
+        let built = decode_tree_mesh(mesh_bytes).map_err(js_val)?;
+        let placement = TreePlacement::new(Vec3::new(x, y, z), yaw);
+        self.borrow()?
+            .forest
+            .stage_growth_tree(&built, &family, placement)
+            .map_err(js_val)?;
+        Ok(())
+    }
+
+    #[wasm_bindgen(js_name = commitGrowthWave)]
+    pub fn commit_growth_wave(&self, count: usize) -> std::result::Result<(), JsValue> {
+        self.borrow()?
+            .forest
+            .commit_growth_wave(count)
+            .map_err(js_val)
     }
 
     /// The streamed trees whose full mesh the page should refine off-thread,

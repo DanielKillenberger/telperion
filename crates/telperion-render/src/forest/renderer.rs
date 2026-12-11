@@ -122,6 +122,7 @@ pub struct ForestRenderer {
     pub(super) cinema_grade: bool,
     pub(super) post: Option<CinemaPost>,
     pub(super) post_pipelines: Option<PostPipelines>,
+    pub(super) growth_wave: Option<Box<super::streaming::GrowthWave>>,
     /// Full Hero meshes refined off the render thread for streamed trees,
     /// waiting for their budgeted upload (R3).
     pub(super) pending_heroes: Vec<(usize, Arc<TreeMesh>, u64)>,
@@ -219,6 +220,7 @@ impl ForestRenderer {
             cinema_grade: false,
             post: None,
             post_pipelines: None,
+            growth_wave: None,
             pending_heroes: Vec::new(),
         }
     }
@@ -418,6 +420,7 @@ impl ForestRenderer {
 
     /// Removes all placed trees, clears arenas and the Hero pool, and invalidates shadows.
     pub fn clear(&mut self) {
+        self.growth_wave = None;
         self.trees.clear();
         self.wood_arena.clear();
         self.curve_arena.clear();

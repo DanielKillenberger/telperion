@@ -1,7 +1,14 @@
-import type { WorkerRequest, WorkerResponse } from "./landscape-worker";
+import type { CrownBounds, WorkerRequest, WorkerResponse } from "./landscape-worker";
+
+export interface WaveMesh {
+  readonly bytes: Uint8Array;
+  readonly crown: CrownBounds | null;
+}
+
+type Job<T = WorkerRequest> = T extends { jobId: number } ? Omit<T, "jobId"> : never;
 
 interface PendingJob {
-  resolve: (bytes: Uint8Array) => void;
+  resolve: (mesh: WaveMesh) => void;
   reject: (err: Error) => void;
 }
 
@@ -31,7 +38,7 @@ export class LandscapeWorkerPool {
         if (!job) return;
         this.pending.delete(msg.jobId);
         if (msg.type === "mesh") {
-          job.resolve(new Uint8Array(msg.buffer));
+          job.resolve({ bytes: new Uint8Array(msg.buffer), crown: msg.crown });
         } else {
           job.reject(new Error(msg.message));
         }
@@ -61,34 +68,46 @@ export class LandscapeWorkerPool {
     foliagePrefix: number,
     minWoodRadius: number,
   ): Promise<Uint8Array> {
-    if (this.disposed) return Promise.reject(new Error("Worker pool disposed"));
-    const jobId = this.nextJobId++;
-    return new Promise((resolve, reject) => {
-      this.pending.set(jobId, { resolve, reject });
-      const req: WorkerRequest = {
-        type: "grow",
-        jobId,
-        specId,
-        familyJson,
-        foliagePrefix,
-        minWoodRadius,
-      };
-      this.owner(specId).postMessage(req);
+    return this.request({ type: "grow", specId, familyJson, foliagePrefix, minWoodRadius })
+      .then(({ bytes }) => bytes);
+  }
+
+  advanceTreeCoarse(
+    specId: number,
+    familyJson: string,
+    targetAge: number,
+    foliagePrefix: number,
+    minWoodRadius: number,
+    externalCanopies?: readonly unknown[],
+  ): Promise<WaveMesh> {
+    return this.request({
+      type: "grow", specId, familyJson, targetAge, foliagePrefix, minWoodRadius,
+      neighborJson: JSON.stringify(externalCanopies),
     });
   }
 
   refineHero(specId: number): Promise<Uint8Array> {
+    return this.request({ type: "refine", specId }).then(({ bytes }) => bytes);
+  }
+
+  growFloor(count: number): Promise<Uint8Array> {
+    return this.request({ type: "floor", count }).then(({ bytes }) => bytes);
+  }
+
+  private request(job: Job): Promise<WaveMesh> {
     if (this.disposed) return Promise.reject(new Error("Worker pool disposed"));
     const jobId = this.nextJobId++;
     return new Promise((resolve, reject) => {
       this.pending.set(jobId, { resolve, reject });
-      const req: WorkerRequest = { type: "refine", jobId, specId };
-      this.owner(specId).postMessage(req);
+      const req: WorkerRequest = { ...job, jobId };
+      this.owner(job.type === "floor" ? 0 : job.specId).postMessage(req);
     });
   }
 
   clear(): void {
     if (this.disposed) return;
+    for (const job of this.pending.values()) job.reject(new Error("Valley reset"));
+    this.pending.clear();
     const req: WorkerRequest = { type: "clear" };
     for (const worker of this.workers) {
       worker.postMessage(req);

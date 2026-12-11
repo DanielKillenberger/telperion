@@ -13,7 +13,13 @@ use telperion_core::{mesh::TreeMesh, Family};
 use crate::{
     device::{RenderError, Result},
     forest::{
-        hero_pool::HeroSource, renderer::ForestRenderer, ForestStats, ForestTier, TreePlacement,
+        arena::{FoliageArena, WoodArena},
+        curve_arena::ForestCurveArena,
+        gpu_table::ForestGpuTable,
+        hero_pool::HeroSource,
+        renderer::{union_bounds, ForestRenderer},
+        tree::ForestTree,
+        ForestStats, ForestTier, TreePlacement,
     },
     Camera,
 };
@@ -32,7 +38,76 @@ const PREWARM_LEAD: usize = 2;
 /// approaching from a look-ahead camera query, preventing look-ahead thrash.
 const PENDING_GRACE_FRAMES: u64 = 90;
 
+/// Pack off-screen while the previous cohort draws. Only the live arenas
+/// sync their pages to the GPU. The two curve pipeline sets alternate.
+pub(super) struct GrowthWave {
+    trees: Vec<ForestTree>,
+    wood: WoodArena,
+    curves: ForestCurveArena,
+    foliage: FoliageArena,
+    table: ForestGpuTable,
+}
+
 impl ForestRenderer {
+    /// Stage the next tree in placement order, leaving the live scene intact.
+    pub fn stage_growth_tree(
+        &mut self,
+        mesh: &TreeMesh,
+        family: &Family,
+        placement: TreePlacement,
+    ) -> Result<usize> {
+        let wave = self.growth_wave.get_or_insert_with(|| {
+            let limits = self.gpu.device.limits();
+            Box::new(GrowthWave {
+                trees: Vec::new(),
+                wood: WoodArena::new(&limits),
+                curves: ForestCurveArena::new(&self.gpu),
+                foliage: FoliageArena::new(&limits),
+                table: ForestGpuTable::new(&limits),
+            })
+        });
+        let index = wave.trees.len();
+        let tree = ForestTree::pack(
+            &self.gpu,
+            index as u32,
+            mesh,
+            family,
+            placement,
+            self.policy.mid_prefix,
+            HeroSource::Streaming,
+            &mut wave.curves,
+            &mut wave.wood,
+            &mut wave.foliage,
+            &mut wave.table,
+        )?;
+        wave.trees.push(tree);
+        Ok(index)
+    }
+
+    /// Replace the entire streamed cohort between frames. Clear the old
+    /// pages and dependent packs once, reusing the empty arenas next wave.
+    pub fn commit_growth_wave(&mut self, count: usize) -> Result<()> {
+        use std::mem::swap;
+        if count == 0 || self.growth_wave.as_ref().map(|w| w.trees.len()) != Some(count) {
+            return Err(RenderError::InvalidInput("incomplete growth wave".into()));
+        }
+        let mut wave = self.growth_wave.take().unwrap();
+        self.clear();
+        swap(&mut self.trees, &mut wave.trees);
+        swap(&mut self.wood_arena, &mut wave.wood);
+        swap(&mut self.curve_arena, &mut wave.curves);
+        swap(&mut self.foliage_arena, &mut wave.foliage);
+        swap(&mut self.gpu_table, &mut wave.table);
+        self.growth_wave = Some(wave);
+        self.bounds = self
+            .trees
+            .iter()
+            .map(|tree| tree.world_bounds)
+            .reduce(union_bounds);
+        self.set_wind_time(self.wind_time);
+        Ok(())
+    }
+
     /// Adds a tree from a coarse `mesh` (for instance one built with
     /// `GrowthSession::drawn_with_detail`), packing it as `add_tree` does but
     /// keeping neither the mesh nor its recipe: its Hero mesh streams in
@@ -297,4 +372,71 @@ fn step_toward(current: f32, target: f32, max_delta: f32) -> f32 {
     } else {
         (current - max_delta).max(target)
     }
+}
+
+#[test]
+fn growth_waves_replace_streaming_spans_and_match_single_pass() {
+    use crate::{device::Gpu, STILL_FORMAT};
+    use telperion_core::{math::Vec3, mesh::GrowthSession, presets::Preset, Detail};
+
+    let mut family = Preset::SilverBirch.parameters();
+    family.age = 18.0;
+    let detail = Detail {
+        foliage_prefix: 0.3,
+        min_wood_radius: 0.014,
+    };
+    let mut session = GrowthSession::begin(family.clone()).unwrap();
+    let waves = [4., 10., 18.].map(|age| {
+        session.grow_to(age).unwrap();
+        session.drawn_with_detail(age, detail).unwrap()
+    });
+    let mature = telperion_core::mesh::drawn_with_detail(&family, detail).unwrap();
+    let counts = |mesh: &TreeMesh| (mesh.foliage.instances.len(), mesh.curve.points.len());
+    assert_ne!(counts(&waves[0]), counts(&mature));
+    assert_eq!(counts(&waves[2]), counts(&mature));
+
+    let gpu = match pollster::block_on(Gpu::request(None)) {
+        Ok(gpu) => gpu,
+        Err(RenderError::WebGpuUnavailable(_) | RenderError::FallbackOnly { .. }) => return,
+        Err(err) => panic!("{err}"),
+    };
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    let places = [0., 8.].map(|x| TreePlacement::new(Vec3::new(x, 0., 0.), 0.));
+    let spans = |forest: &ForestRenderer| {
+        forest
+            .trees
+            .iter()
+            .map(|t| {
+                (
+                    t.wood_far,
+                    t.curve_span
+                        .map(|s| (s.page, s.first_segment, s.segment_count)),
+                    t.foliage
+                        .map(|s| (s.page, s.first_placement, s.resident_count)),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    for place in places {
+        forest.add_tree_streaming(&mature, &family, place).unwrap();
+    }
+    let expected = spans(&forest);
+    for mesh in &waves {
+        let before = spans(&forest);
+        forest.stage_growth_tree(mesh, &family, places[0]).unwrap();
+        assert!(forest.commit_growth_wave(2).is_err());
+        assert_eq!(before, spans(&forest));
+        forest.stage_growth_tree(mesh, &family, places[1]).unwrap();
+        forest.commit_growth_wave(2).unwrap();
+        assert_eq!(forest.len(), 2);
+        assert_eq!(forest.gpu_table.trees().len(), 2);
+        assert_ne!(before, spans(&forest));
+    }
+    assert_eq!(expected, spans(&forest));
+    forest
+        .stage_growth_tree(&mature, &family, places[0])
+        .unwrap();
+    forest.clear();
+    assert!(forest.commit_growth_wave(1).is_err());
+    assert!(forest.is_empty());
 }
