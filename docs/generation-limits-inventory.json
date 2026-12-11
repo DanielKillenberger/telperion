@@ -1626,6 +1626,48 @@
     "reason": "Closed-loop grower finite biological/optical discretization and solver iteration bound (fn-384)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/competition.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "Roundoff in the leaf-weighted variance cannot imply negative spread."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/competition.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "The exit distance along a forward sky ray starts at zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/competition.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "Clip an entry behind the sample to the start of the sky ray."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/competition.rs",
+    "site": "for a in 0 . . 3 {",
+    "classification": "algorithm",
+    "reason": "Accumulate the three spatial components of each shoot position."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/competition.rs",
+    "site": "for a in 0 . . 3 {",
+    "classification": "algorithm",
+    "reason": "Normalise the three spatial moments of the crown."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/competition.rs",
+    "site": "if ! c . center . iter ( ) . all ( | v | v . is_finite ( ) ) | | [ c . radius , c . half_height , c . leaf_area , c . extinction_k ] . iter ( ) . any ( | v | ! v . is_finite ( ) | | * v < 0 . ) | | ( c . leaf_area > 0 . & & ( c . radius = = 0 . | | c . half_height = = 0 . ) ) {",
+    "classification": "numeric",
+    "reason": "Reject non-finite or non-physical crown dimensions, area and extinction."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/competition.rs",
+    "site": "if dz < = - c . half_height | | c . leaf_area = = 0 . | | c . extinction_k = = 0 . {",
+    "classification": "numeric",
+    "reason": "Skip transparent crowns and crowns entirely below this slice."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",
@@ -1753,15 +1795,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/light.rs",
-    "site": "if deposits . is_empty ( ) | | extinction_k < = 0 . 0 {",
+    "site": "if low [ 0 ] > high [ 0 ] | | ( extinction_k < = 0 . 0 & & external . is_empty ( ) ) {",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/light.rs",
-    "site": "if low [ 0 ] > high [ 0 ] {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "Avoid a lattice when no leaf deposits exist or no light can be attenuated."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/light.rs",
