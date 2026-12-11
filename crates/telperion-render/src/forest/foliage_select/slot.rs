@@ -10,12 +10,12 @@ use crate::{
     select::MAX_LEVELS,
 };
 
-pub(super) const PACKED_LEAF_BYTES: u64 = 16;
+pub(super) const PACKED_LEAF_BYTES: u64 = 24;
 pub(crate) const DRAW_ARG_STRIDE: u64 = 20;
 const DRAW_ARGS_BYTES: u64 = (MAX_LEVELS as u64) * DRAW_ARG_STRIDE;
 const LEVEL_COUNTS_BYTES: u64 = (MAX_LEVELS as u64) * 4;
 
-/// Uniform config read by `forest_foliage_select.wgsl` (`368` bytes, 16-byte aligned).
+/// Uniform config read by `forest_foliage_select.wgsl` (`400` bytes, 16-byte aligned).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(super) struct FoliageSelectConfig {
@@ -28,20 +28,27 @@ pub(super) struct FoliageSelectConfig {
     pub level_first_indices: [[u32; 4]; 4],
     pub counts_a: [u32; 4], // candidate_count, job_count, levels, row_groups
     pub counts_b: [u32; 4], // max_output, max_trees, slot_words, flags
+    pub morph_split: [f32; 4], // geomorph_lo, geomorph_hi, split_lo, split_hi
+    pub counts_c: [u32; 4], // vertex_count, 0, 0, 0
 }
 
-/// One visible tree's candidate foliage range inside a `(bucket, page)` slot (`32` bytes).
+/// Sentinel indicating no parent cluster node (`0x7FFF_FFFF`, keeping bit 31 free for anchor).
+pub(super) const NO_PARENT_CLUSTER: u32 = 0x7FFF_FFFF;
+/// Job `level_flags` bit: tree has `L1` fine clusters.
+pub(super) const JOB_FLAG_HAS_L1: u32 = 4;
+
+/// One tree hierarchy level's candidate range inside a `(bucket, page)` slot (`32` bytes).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Pod, Zeroable)]
 pub(super) struct FoliageSelectJob {
-    pub placement_base: u32,
+    pub node_base: u32,
     pub out_offset: u32,
     pub count: u32,
     pub tree_id: u32,
-    pub total_count: u32,
-    pub _pad0: u32,
-    pub _pad1: u32,
-    pub _pad2: u32,
+    pub parent_base: u32,
+    pub _pad: u32,
+    pub level_flags: u32,
+    pub comp_scale_bits: u32,
 }
 
 /// GPU buffers and cached bind groups for one `(bucket, page)` foliage slot.
@@ -173,6 +180,7 @@ impl FoliageSelectSlot {
         batch: &ForestBatch,
         bucket: &ElementBucket,
         page_buf: &wgpu::Buffer,
+        clusters_buf: &wgpu::Buffer,
         leaf_limbs_buf: &wgpu::Buffer,
         has_limbs: bool,
         page_gen: u64,
@@ -190,6 +198,10 @@ impl FoliageSelectSlot {
         mut cfg: FoliageSelectConfig,
         storage_hard_limit: u64,
     ) -> Result<()> {
+        let Some(morph_buf) = bucket.morph_buffer() else {
+            self.mark_idle();
+            return Ok(());
+        };
         if jobs.is_empty() || candidate_count == 0 {
             self.mark_idle();
             return Ok(());
@@ -229,6 +241,7 @@ impl FoliageSelectSlot {
         if has_limbs {
             cfg.counts_b[3] |= super::FLAG_HAS_LIMBS;
         }
+        cfg.counts_c = [bucket.vertex_count, 0, 0, 0];
         gpu.queue
             .write_buffer(&self.config, 0, bytemuck::bytes_of(&cfg));
 
@@ -251,6 +264,7 @@ impl FoliageSelectSlot {
                 bind_key,
                 &self.config,
                 page_buf,
+                clusters_buf,
                 trees_buf,
                 self.jobs.as_ref().unwrap().buffer(),
                 scratch_meta,
@@ -268,7 +282,14 @@ impl FoliageSelectSlot {
             .as_ref()
             .is_none_or(|(pg, og, _)| *pg != page_gen || *og != out_gen)
         {
-            let group = batch.create_foliage_draw_group(gpu, page_buf, out_packed, &self.starts);
+            let group = batch.create_foliage_draw_group(
+                gpu,
+                page_buf,
+                out_packed,
+                &self.starts,
+                morph_buf,
+                clusters_buf,
+            );
             self.draw_group = Some((page_gen, out_gen, group));
         }
         self.candidate_count = candidate_count;

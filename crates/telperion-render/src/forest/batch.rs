@@ -148,6 +148,8 @@ impl ForestBatch {
                     },
                     count: None,
                 },
+                storage_entry(3, wgpu::ShaderStages::VERTEX, true),
+                storage_entry(4, wgpu::ShaderStages::VERTEX, true),
             ],
         );
         let shadow_foliage_batch_layout = layout(
@@ -361,12 +363,15 @@ impl ForestBatch {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn create_foliage_draw_group(
         &self,
         gpu: &Gpu,
         placements: &wgpu::Buffer,
         packed: &wgpu::Buffer,
         starts: &wgpu::Buffer,
+        morph_targets: &wgpu::Buffer,
+        clusters: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forest foliage draw"),
@@ -385,8 +390,16 @@ impl ForestBatch {
                     resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
                         buffer: starts,
                         offset: 0,
-                        size: wgpu::BufferSize::new(size_of::<u32>() as u64),
+                        size: wgpu::BufferSize::new(size_of::<[u32; 4]>() as u64),
                     }),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: morph_targets.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: clusters.as_entire_binding(),
                 },
             ],
         })

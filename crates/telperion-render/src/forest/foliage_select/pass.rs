@@ -8,18 +8,20 @@ use super::{
     feedback::{FoliageFeedback, CURSOR_BYTES},
     frame_config, max_reachable_level,
     pipeline::FoliageSelectPipelines,
-    slot::{FoliageSelectJob, FoliageSelectSlot, PACKED_LEAF_BYTES},
+    slot::{
+        FoliageSelectJob, FoliageSelectSlot, JOB_FLAG_HAS_L1, NO_PARENT_CLUSTER, PACKED_LEAF_BYTES,
+    },
     SMALL_CANDIDATE_LEAVES,
 };
 use crate::{
     buffer::{self, Held, Owned},
     device::{Gpu, Result},
     forest::{
-        arena::{FoliageArena, DETAIL_PAGE_FLAG},
+        arena::{ClusterSpan, FoliageArena, CLUSTER_SPLIT_LO_PX, DETAIL_PAGE_FLAG},
         batch::ForestBatch,
         gpu_table::ForestGpuTable,
         hero_pool::HeroPool,
-        tree::{active_foliage_count_for, ForestTree},
+        tree::ForestTree,
         TierPolicy,
     },
     select::{slot_alignment, MAX_LEVELS},
@@ -60,7 +62,7 @@ impl FoliageScratch {
             &mut self.meta,
             "forest foliage select meta",
             wgpu::BufferUsages::STORAGE,
-            cand * 4,
+            cand * 8,
             hard_limit,
         )?;
         buffer::reserve_clamped(
@@ -344,17 +346,101 @@ impl FoliagePassState {
         let mut max_slot_candidates = 0u32;
         let mut max_slot_levels = 1u32;
 
+        let push_hierarchy = |entry: &mut (Vec<FoliageSelectJob>, u32, u32),
+                              tree_id: u32,
+                              first_placement: u32,
+                              count: u32,
+                              cs: ClusterSpan,
+                              comp_scale: f32,
+                              prefix_mod: f32,
+                              max_pixels: f32| {
+            if count == 0 || comp_scale <= 1e-5 {
+                return;
+            }
+            let comp_scale_bits = comp_scale.to_bits();
+            let prefix_u16 = (prefix_mod.clamp(0.0, 1.0) * 65535.0).round() as u32;
+            let has_l1 = cs.l1_count > 0;
+            let has_l2 = cs.l2_count > 0;
+            let has_l3 = cs.l3_count > 0;
+            let base_flags = (prefix_u16 << 16) | (u32::from(has_l1) * JOB_FLAG_HAS_L1);
+            let l3_can_split = !has_l3
+                || (cs.max_l3_radius * max_pixels * prefix_mod > CLUSTER_SPLIT_LO_PX * 0.90);
+            let l2_can_split = !has_l2
+                || (l3_can_split
+                    && cs.max_l2_radius * max_pixels * prefix_mod > CLUSTER_SPLIT_LO_PX * 0.90);
+            let l1_can_split = !has_l1
+                || (l2_can_split
+                    && cs.max_l1_radius * max_pixels * prefix_mod > CLUSTER_SPLIT_LO_PX * 0.90);
+
+            if has_l3 {
+                entry.0.push(FoliageSelectJob {
+                    node_base: cs.l3_base,
+                    out_offset: entry.1,
+                    count: cs.l3_count,
+                    tree_id,
+                    parent_base: NO_PARENT_CLUSTER,
+                    _pad: 0,
+                    level_flags: 3 | base_flags,
+                    comp_scale_bits,
+                });
+                entry.1 = entry.1.saturating_add(cs.l3_count);
+            }
+            if has_l2 && l3_can_split {
+                entry.0.push(FoliageSelectJob {
+                    node_base: cs.l2_base,
+                    out_offset: entry.1,
+                    count: cs.l2_count,
+                    tree_id,
+                    parent_base: NO_PARENT_CLUSTER,
+                    _pad: 0,
+                    level_flags: 2 | base_flags,
+                    comp_scale_bits,
+                });
+                entry.1 = entry.1.saturating_add(cs.l2_count);
+            }
+            if has_l1 && l2_can_split {
+                entry.0.push(FoliageSelectJob {
+                    node_base: cs.l1_base,
+                    out_offset: entry.1,
+                    count: cs.l1_count,
+                    tree_id,
+                    parent_base: NO_PARENT_CLUSTER,
+                    _pad: 0,
+                    level_flags: 1 | base_flags,
+                    comp_scale_bits,
+                });
+                entry.1 = entry.1.saturating_add(cs.l1_count);
+            }
+            if l1_can_split {
+                entry.0.push(FoliageSelectJob {
+                    node_base: first_placement,
+                    out_offset: entry.1,
+                    count,
+                    tree_id,
+                    parent_base: if has_l1 {
+                        cs.l1_base
+                    } else {
+                        NO_PARENT_CLUSTER
+                    },
+                    _pad: 0,
+                    level_flags: base_flags,
+                    comp_scale_bits,
+                });
+                entry.1 = entry.1.saturating_add(count);
+            }
+        };
+
         for &(i, _) in visible {
             let tree = &trees[i];
-            let (span, page_key) = if let Some((dspan, _)) = hero_pool.detail_foliage_span(i) {
-                (dspan, dspan.page | DETAIL_PAGE_FLAG)
+            let detail_meta = hero_pool.detail_foliage_meta(i);
+            let (span, page_key) = if let Some(meta) = detail_meta {
+                (meta.span, meta.span.page | DETAIL_PAGE_FLAG)
             } else if let Some(bspan) = tree.foliage {
                 (bspan, bspan.page)
             } else {
                 continue;
             };
-            let count = active_foliage_count_for(span, tree.active_prefix).0;
-            if count == 0 {
+            if span.resident_count == 0 {
                 continue;
             }
             let Some(bucket) = foliage_arena.bucket(span.bucket) else {
@@ -369,18 +455,83 @@ impl FoliagePassState {
                 ppm,
                 force_coarsest,
             );
+            // Conservative closest-depth upper bound on projected cluster error
+            // so distant trees skip L1/L0 compute threads completely.
+            let centre = (tree.world_bounds.min + tree.world_bounds.max) * 0.5;
+            let bound_r = ((tree.world_bounds.max - tree.world_bounds.min) * 0.5).length();
+            let min_depth =
+                ((centre - camera.position).dot(forward) - bound_r).max(camera.near.max(1e-4));
+            let max_pixels = (ppm / min_depth) as f32;
+
             let entry = jobs_map
                 .entry((span.bucket, page_key))
                 .or_insert_with(|| (Vec::new(), 0, 0));
-            entry.0.push(FoliageSelectJob {
-                placement_base: span.first_placement,
-                out_offset: entry.1,
-                count,
-                tree_id: i as u32,
-                total_count: span.total_count.max(1),
-                ..Default::default()
-            });
-            entry.1 = entry.1.saturating_add(count);
+
+            if let Some(meta) = detail_meta {
+                let total = meta.span.resident_count;
+                let base_count = meta.base_count.min(total);
+                if base_count < total {
+                    // Seamless area-conserving Base (30%) -> Full (100%) promotion:
+                    // at t_hero = 0 (active_prefix == base_share), base matches FoliageArena
+                    // bit-for-bit and extra has 0 scale; at t_hero = 1 both draw at 1.0x.
+                    let base_share = (base_count as f32 / total as f32).clamp(1e-4, 1.0);
+                    let t_hero =
+                        ((tree.active_prefix - base_share) / (1.0 - base_share)).clamp(0.0, 1.0);
+                    let prefix_mod = (tree.active_prefix / base_share).clamp(1e-4, 1.0).sqrt();
+                    let t2 = t_hero * t_hero;
+                    let comp_base = ((1.0 - (1.0 - base_share) * t2) / base_share)
+                        .max(0.0)
+                        .sqrt();
+                    push_hierarchy(
+                        entry,
+                        i as u32,
+                        meta.span.first_placement,
+                        base_count,
+                        meta.base_clusters,
+                        comp_base,
+                        prefix_mod,
+                        max_pixels,
+                    );
+                    if t_hero > 1e-4 {
+                        push_hierarchy(
+                            entry,
+                            i as u32,
+                            meta.span.first_placement + base_count,
+                            total - base_count,
+                            meta.extra_clusters,
+                            t_hero,
+                            prefix_mod,
+                            max_pixels,
+                        );
+                    }
+                } else {
+                    let prefix_mod = tree.active_prefix.clamp(1e-4, 1.0).sqrt();
+                    push_hierarchy(
+                        entry,
+                        i as u32,
+                        meta.span.first_placement,
+                        total,
+                        meta.base_clusters,
+                        1.0,
+                        prefix_mod,
+                        max_pixels,
+                    );
+                }
+            } else {
+                let res_share = span.resident_share.clamp(1e-4, 1.0);
+                let comp_scale = 1.0 / res_share.sqrt();
+                let prefix_mod = (tree.active_prefix / res_share).clamp(1e-4, 1.0).sqrt();
+                push_hierarchy(
+                    entry,
+                    i as u32,
+                    span.first_placement,
+                    span.resident_count,
+                    span.clusters,
+                    comp_scale,
+                    prefix_mod,
+                    max_pixels,
+                );
+            }
             entry.2 = entry.2.max(level);
         }
 
@@ -404,7 +555,9 @@ impl FoliagePassState {
         let est_out = if total_candidates <= SMALL_CANDIDATE_LEAVES {
             total_candidates
         } else {
-            ((total_candidates * 2) / 3).max(SMALL_CANDIDATE_LEAVES)
+            // Candidates span mutually exclusive hierarchy levels (L3..L0), so at
+            // most one level survives per leaf; feedback grows cleanly if needed.
+            (total_candidates / 3).max(SMALL_CANDIDATE_LEAVES)
         };
         #[cfg(test)]
         let est_out = self.test_speculative_cap.take().unwrap_or(est_out);
@@ -449,22 +602,26 @@ impl FoliagePassState {
             };
             let is_detail = (bp.1 & DETAIL_PAGE_FLAG) != 0;
             let raw_page = bp.1 & !DETAIL_PAGE_FLAG;
-            let (page_buf, limbs_buf, page_gen) = if is_detail {
+            let (page_buf, clusters_buf, limbs_buf, page_gen) = if is_detail {
                 let Some(dpage) = hero_pool.detail_foliage_page(raw_page) else {
                     continue;
                 };
-                let (Some(pb), Some(lb)) = (dpage.placements_buffer(), dpage.limbs_buffer()) else {
+                let (Some(pb), Some(cb), Some(lb)) = (
+                    dpage.placements_buffer(),
+                    dpage.clusters_buffer(),
+                    dpage.limbs_buffer(),
+                ) else {
                     continue;
                 };
-                (pb, lb, dpage.generation())
+                (pb, cb, lb, dpage.generation())
             } else {
                 let Some(bpage) = foliage_arena.page(raw_page) else {
                     continue;
                 };
-                let Some(pb) = bpage.buffer() else {
+                let (Some(pb), Some(cb)) = (bpage.buffer(), bpage.clusters_buffer()) else {
                     continue;
                 };
-                (pb, dummy_leaf_limbs, bpage.generation())
+                (pb, cb, dummy_leaf_limbs, bpage.generation())
             };
             let slot_align = self.slot_align;
             let slot = self
@@ -477,6 +634,7 @@ impl FoliagePassState {
                 batch,
                 bucket,
                 page_buf,
+                clusters_buf,
                 limbs_buf,
                 is_detail,
                 page_gen,

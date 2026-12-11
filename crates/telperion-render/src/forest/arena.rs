@@ -5,10 +5,18 @@
 //! cleanly under device buffer/storage binding limits with zero artificial
 //! tree or leaf limits.
 
+mod cluster;
 mod foliage;
-pub(crate) use foliage::{
-    f16_abs, DetailFoliagePage, ElementBucket, FoliageArena, FoliageSpan, DETAIL_PAGE_FLAG,
+mod morph;
+pub(crate) use cluster::{
+    build_morton_clusters, estimated_cluster_count, ClusterNodeGpu, ClusterSpan,
+    CLUSTER_NODE_BYTES, CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX,
 };
+pub(crate) use foliage::{
+    f16_abs, BucketLevel, DetailFoliagePage, ElementBucket, FoliageArena, FoliageSpan,
+    DETAIL_PAGE_FLAG,
+};
+pub(crate) use morph::{build_morph_targets, MorphTarget, GEOMORPH_HI_PX, GEOMORPH_LO_PX};
 
 use telperion_core::surface::{CoarseWood, Curve};
 

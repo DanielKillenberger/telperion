@@ -8,7 +8,7 @@ struct PackFoliageJob {
     count: u32,
     tree_id: u32,
     stride: u32,
-    _pad0: u32,
+    resident_count: u32,
     _pad1: u32,
     _pad2: u32,
 };
@@ -41,8 +41,22 @@ fn pack_foliage(
     }
     let job = foliage_jobs[job_idx];
     let step = max(job.stride, 1u);
+    let avail = job.resident_count;
+    let avail_f = f32(avail);
     for (var i = lid.x; i < job.count; i += 256u) {
-        foliage_out[job.out_offset + i] = vec2<u32>(job.placement_base + i * step, job.tree_id);
+        var local_idx = i * step;
+        if (avail > 0u) {
+            if (job.count >= avail) {
+                local_idx = min(i, avail - 1u);
+            } else {
+                // Base-2 Van der Corput sequence over Morton-sorted placements:
+                // 100% spatially uniform across the 3D crown AND 100% prefix-stable
+                // as `job.count` grows (existing shadow leaves never relocate).
+                let u = f32(reverseBits(i)) * (1.0 / 4294967296.0);
+                local_idx = min(u32(u * avail_f), avail - 1u);
+            }
+        }
+        foliage_out[job.out_offset + i] = vec2<u32>(job.placement_base + local_idx, job.tree_id);
     }
 }
 

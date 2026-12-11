@@ -17,7 +17,10 @@ pub(crate) use slot::{FoliageSelectSlot, DRAW_ARG_STRIDE};
 use crate::{
     device::{Gpu, RenderError, Result},
     forest::{
-        arena::{ElementBucket, FoliageArena},
+        arena::{
+            ElementBucket, FoliageArena, CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX, GEOMORPH_HI_PX,
+            GEOMORPH_LO_PX,
+        },
         batch::ForestBatch,
         gpu_table::ForestGpuTable,
         hero_pool::HeroPool,
@@ -251,6 +254,13 @@ fn frame_config(
         level_first_indices: [[0; 4]; 4],
         counts_a: [0; 4],
         counts_b: [0, 1, 0, flags],
+        morph_split: [
+            GEOMORPH_LO_PX,
+            GEOMORPH_HI_PX,
+            CLUSTER_SPLIT_LO_PX,
+            CLUSTER_SPLIT_HI_PX,
+        ],
+        counts_c: [0; 4],
     };
     (cfg, forward, ppm)
 }
@@ -279,7 +289,7 @@ fn max_reachable_level(
     let mut finest = 0usize;
     for (l, level) in bucket.levels.iter().enumerate() {
         finest = l;
-        if level.deviation * max_scale_px < 0.5 {
+        if level.deviation * max_scale_px < GEOMORPH_LO_PX {
             break;
         }
     }

@@ -458,3 +458,83 @@ fn detail_slot_streams_full_crown_with_limbs_through_shared_selector() {
         "unified Hero promotion uses zero Bayer fade pass"
     );
 }
+
+#[test]
+fn cluster_hierarchy_reduces_instances_with_distance_and_morphs_continuously() {
+    let Some(mut forest) = single_oak_forest() else {
+        return;
+    };
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        mid_prefix: 1.0,
+        ..Default::default()
+    });
+    let (w, h) = (640, 360);
+    let mut counts = Vec::new();
+    for &z in &[160.0_f64, 70.0, 28.0, 10.0] {
+        let cam = Camera {
+            position: Vec3::new(0.0, 4.5, z),
+            target: Vec3::new(0.0, 4.5, 0.0),
+            field_of_view: FIELD_OF_VIEW,
+            near: 0.2,
+            far: 500.0,
+        };
+        let still = forest.render(&cam, w, h).expect("distance render");
+        assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+        assert!(still.has_subject(), "missing crown at z={z}");
+        counts.push(still.stats.instances);
+    }
+    // Distant L3/L2 clusters must dramatically reduce emitted instances compared
+    // to close-up L0 leaves, increasing monotonically as the camera approaches.
+    assert!(
+        counts[0] < counts[1] && counts[1] < counts[2] && counts[2] <= counts[3],
+        "expected monotonic cluster unfolding 160m->70m->28m->10m, got {counts:?}"
+    );
+    assert!(
+        counts[3] > counts[0] * 10,
+        "expected >10x cluster reduction at 160m vs 10m, got {counts:?}"
+    );
+}
+
+#[test]
+fn geomorph_band_renders_cleanly_across_element_bucket_level_handoff() {
+    let Some(mut forest) = single_oak_forest() else {
+        return;
+    };
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        mid_prefix: 1.0,
+        ..Default::default()
+    });
+    let (w, h) = (640, 360);
+    let mut saw_coarse_only = false;
+    let mut saw_fine_levels = false;
+    for step in 0..12 {
+        let z = 30.0 - (step as f64) * 2.0; // 30m -> 8m across L0/L1 ElementBucket geomorph band
+        let cam = Camera {
+            position: Vec3::new(0.0, 4.5, z),
+            target: Vec3::new(0.0, 4.5, 0.0),
+            field_of_view: FIELD_OF_VIEW,
+            near: 0.2,
+            far: 400.0,
+        };
+        let still = forest.render(&cam, w, h).expect("geomorph frame");
+        assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+        assert!(still.has_subject(), "geomorph frame blank at z={z}");
+        let lvls = forest
+            .foliage_selector
+            .steady
+            .read_level_counts(forest.gpu());
+        let fine: u32 = lvls.iter().skip(1).sum();
+        if lvls[0] > 0 && fine == 0 {
+            saw_coarse_only = true;
+        }
+        if fine > 0 {
+            saw_fine_levels = true;
+        }
+    }
+    assert!(
+        saw_coarse_only && saw_fine_levels,
+        "geomorph sweep must exercise coarse-only ({saw_coarse_only}) and finer ({saw_fine_levels}) ElementBucket levels"
+    );
+}

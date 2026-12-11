@@ -48,15 +48,33 @@ struct NearCascade {
 @group(2) @binding(3) var<uniform> near_cascade: NearCascade;
 
 struct PackedLeaf {
-    placement_id: u32,
+    node_id: u32,
     tree_id: u32,
-    drawn_scale: f32,
-    limb_id: u32,
+    comp_scale: f32,
+    limb_morph: u32,
+    parent_id: u32,
+    split_t: f32,
+};
+
+struct MorphTarget {
+    pos: vec4<f32>,
+    nrm: vec4<f32>,
+};
+
+struct ClusterNodeGpu {
+    w0: u32,
+    w1: u32,
+    w2: u32,
+    radius: f32,
+    parent_anchor: u32,
+    limb_geom: u32,
 };
 
 @group(3) @binding(0) var<storage, read> placements: array<u32>;
 @group(3) @binding(1) var<storage, read> packed: array<PackedLeaf>;
-@group(3) @binding(2) var<uniform> start: u32;
+@group(3) @binding(2) var<uniform> draw_slot: vec4<u32>; // x = start, y = level, z = vertex_count
+@group(3) @binding(3) var<storage, read> morph_targets: array<MorphTarget>;
+@group(3) @binding(4) var<storage, read> clusters: array<ClusterNodeGpu>;
 
 struct Varying {
     @builtin(position) @invariant clip: vec4<f32>,
@@ -147,41 +165,106 @@ fn forest_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
 @vertex
 fn vertex(
     @builtin(instance_index) instance: u32,
+    @builtin(vertex_index) vertex_idx: u32,
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
     @location(2) coord: vec2<f32>,
 ) -> Varying {
-    let item = packed[start + instance];
-    let placement_id = item.placement_id;
+    let item = packed[draw_slot.x + instance];
     let tree_id = item.tree_id;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
     let mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
 
-    let base = placement_id * LEAF_WORDS;
-    let words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
-    let placement = leaf_transform(words, tree.box_min_radius.xyz, tree.box_ext_prefix.xyz);
+    // 1. Continuous nested-section ElementBucket vertex geomorphing (`lod_morph in [0, 1]`).
+    let lod_morph = f32((item.limb_morph >> 16u) & 0xFFFFu) * (1.0 / 65535.0);
+    var mesh_pos = position;
+    var mesh_nrm = normal;
+    if (lod_morph > 0.0 && draw_slot.y > 0u) {
+        let m_idx = min(draw_slot.y * draw_slot.z + vertex_idx, arrayLength(&morph_targets) - 1u);
+        let mt = morph_targets[m_idx];
+        mesh_pos = mix(position, mt.pos.xyz, lod_morph);
+        let blended_nrm = mix(normal, mt.nrm.xyz, lod_morph);
+        let n_len = length(blended_nrm);
+        mesh_nrm = select(normal, blended_nrm / n_len, n_len > 1e-6);
+    }
 
-    let local_seat = placement[3].xyz;
+    // 2. Decode own leaf or cluster node.
+    let is_cluster = (item.node_id & 0x80000000u) != 0u;
+    let raw_id = item.node_id & 0x7FFFFFFFu;
+    var words = vec3<u32>(0u);
+    var own_scale = 0.0;
+    if (is_cluster) {
+        let c = clusters[min(raw_id, arrayLength(&clusters) - 1u)];
+        words = vec3<u32>(c.w0, c.w1, c.w2);
+        own_scale = leaf_scale(words);
+    } else {
+        let base = raw_id * LEAF_WORDS;
+        words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
+        own_scale = leaf_scale(words);
+    }
+
+    let own_seat = leaf_position(words, tree.box_min_radius.xyz, tree.box_ext_prefix.xyz);
+    let own_quat = leaf_quat(words.x);
+    let own_s = own_scale * item.comp_scale;
+    var own_withered = select(0.0, 1.0, leaf_withered(words));
+
+    // 3. Continuous parent -> child spatial morph with exact endpoint identity at t=0 and t=1.
+    let parent_idx = item.parent_id & 0x7FFFFFFFu;
+    let has_parent = parent_idx != 0x7FFFFFFFu;
+    let is_anchor = (item.parent_id & 0x80000000u) != 0u;
+    let split_t = clamp(item.split_t, 0.0, 1.0);
+
+    var local_seat = own_seat;
+    var rot = leaf_quat_mat(own_quat);
+    var eff_scale = own_s;
+    let own_seed = item.node_id ^ (tree_id * 2654435761u);
+    var offsets = vary(own_seed);
+
+    if (has_parent && split_t < 1.0) {
+        let p_node = clusters[min(parent_idx, arrayLength(&clusters) - 1u)];
+        let p_words = vec3<u32>(p_node.w0, p_node.w1, p_node.w2);
+        let p_seat = leaf_position(p_words, tree.box_min_radius.xyz, tree.box_ext_prefix.xyz);
+        local_seat = mix(p_seat, own_seat, split_t);
+
+        let p_quat = leaf_quat(p_words.x);
+        let q_aligned = select(own_quat, -own_quat, dot(p_quat, own_quat) < 0.0);
+        let q_mix = mix(p_quat, q_aligned, split_t);
+        let q_len = length(q_mix);
+        rot = leaf_quat_mat(select(own_quat, q_mix / q_len, q_len > 1e-6));
+
+        if (is_anchor) {
+            let p_s = leaf_scale(p_words) * item.comp_scale;
+            eff_scale = sqrt(max(mix(p_s * p_s, own_s * own_s, split_t * split_t), 0.0));
+            let p_seed = (parent_idx | 0x80000000u) ^ (tree_id * 2654435761u);
+            offsets = mix(vary(p_seed), offsets, split_t);
+            let p_withered = select(0.0, 1.0, leaf_withered(p_words));
+            own_withered = mix(p_withered, own_withered, split_t);
+        } else {
+            eff_scale = own_s * split_t;
+        }
+    }
+
     let sin_y = tree.sin_cos_mat_h.x;
     let cos_y = tree.sin_cos_mat_h.y;
 
-    var local_pos = (placement * vec4<f32>(position * item.drawn_scale, 1.0)).xyz;
-    var local_nrm = (placement * vec4<f32>(normal, 0.0)).xyz;
+    var local_pos = local_seat + rot * (mesh_pos * eff_scale);
+    var local_nrm = rot * mesh_nrm;
 
     if (u.wind.z > 0.0) {
         let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
         let wind_blend = tree.wind_meta.z;
         if (limb_count > 0u && wind_blend > 0.0) {
+            let limb_id = item.limb_morph & 0xFFFFu;
             let limb_base = u32(max(tree.wind_meta.x, 0.0) + 0.5);
             let max_idx = arrayLength(&limbs) - 1u;
-            let l_idx = min(limb_base + min(item.limb_id, limb_count - 1u), max_idx);
+            let l_idx = min(limb_base + min(limb_id, limb_count - 1u), max_idx);
             let far_sway = vec3<f32>(tree.wind_sway.x, tree.wind_sway.y, tree.wind_sway.w);
             let xform = blend_far_wind(local_seat, eval_limb(local_seat, limbs[l_idx]), far_sway, wind_blend);
-            let q_hinge = leaf_hinge_quat(local_seat, placement_id, u.wind.w, xform.gust, 0.35);
-            let h_pos = qrot(q_hinge, position * item.drawn_scale);
-            let h_nrm = qrot(q_hinge, normal);
-            local_pos = (placement * vec4<f32>(h_pos, 1.0)).xyz;
-            local_nrm = (placement * vec4<f32>(h_nrm, 0.0)).xyz;
+            let q_hinge = leaf_hinge_quat(local_seat, raw_id, u.wind.w, xform.gust, 0.35);
+            let h_pos = qrot(q_hinge, mesh_pos * eff_scale);
+            let h_nrm = qrot(q_hinge, mesh_nrm);
+            local_pos = local_seat + rot * h_pos;
+            local_nrm = rot * h_nrm;
             local_pos = xform.pos + qrot(xform.rot, local_pos - local_seat);
             local_nrm = qrot(xform.rot, local_nrm);
         } else {
@@ -214,14 +297,13 @@ fn vertex(
         }
     }
 
-    let offsets = vary(placement_id ^ (tree_id * 2654435761u));
     var out: Varying;
     out.clip = u.view_projection * vec4<f32>(world_pos, 1.0);
     out.normal = world_nrm;
     out.world = world_pos;
     out.leaf = vec4<f32>(offsets, crown_depth, overhead);
-    out.coord = vec2<f32>(coord.x, coord.y * sign(position.x));
-    out.outward_withered = vec4<f32>(outward_world, select(0.0, 1.0, leaf_withered(words)));
+    out.coord = vec2<f32>(coord.x, coord.y * sign(mesh_pos.x));
+    out.outward_withered = vec4<f32>(outward_world, own_withered);
     out.mat_id = mat_id;
     out.fade = tree.pos_yaw.w;
     return out;

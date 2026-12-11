@@ -272,6 +272,7 @@ impl ShadowState {
                         count,
                         tree_id: i as u32,
                         stride: batch_shadow_stride,
+                        resident_count: span.resident_count,
                         ..Default::default()
                     });
                     entry.1 = entry.1.saturating_add(count);

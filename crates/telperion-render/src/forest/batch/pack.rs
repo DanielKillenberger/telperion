@@ -25,7 +25,7 @@ pub(crate) struct PackFoliageJob {
     pub count: u32,
     pub tree_id: u32,
     pub stride: u32,
-    pub _pad0: u32,
+    pub resident_count: u32,
     pub _pad1: u32,
     pub _pad2: u32,
 }

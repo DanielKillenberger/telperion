@@ -291,6 +291,7 @@ impl NearShadowState {
                         count,
                         tree_id: i as u32,
                         stride: near_stride,
+                        resident_count: span.resident_count,
                         ..Default::default()
                     });
                     entry.1 = entry.1.saturating_add(count);
