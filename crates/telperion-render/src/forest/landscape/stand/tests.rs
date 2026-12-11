@@ -146,12 +146,22 @@ fn every_density_seats_roots_and_keeps_the_whole_flight_clear() {
 }
 
 #[test]
-fn the_showcase_spire_has_moved_beyond_the_trail() {
+fn a_meadow_broadleaf_frames_the_left_of_the_trail_bend() {
     let t = landscape_specs(8)[5];
     assert_eq!(t.seed, 9006);
     let p = t.position;
     assert!(trail_clearance(p.x, p.z) > t.root_radius_m() + 0.35);
     assert!(p.x < super::super::trail_x(p.z));
+    assert_eq!(t.stand, Stand::Knoll);
+
+    // Leave room for the crown on the left and keep the creek open.
+    let camera = flight::landscape_camera_at(20.5);
+    let m = camera.view_projection(16.0 / 9.0).map(f64::from);
+    let clip = |i: usize| m[i] * p.x + m[i + 4] * p.y + m[i + 8] * p.z + m[i + 12];
+    let w = clip(3);
+    assert!(w > 0.0 && clip(1).abs() < w);
+    let screen_x = 0.5 * (1.0 + clip(0) / w);
+    assert!((0.08..0.25).contains(&screen_x), "trunk at {screen_x}");
 }
 
 #[test]
