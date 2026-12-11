@@ -45,7 +45,7 @@ impl Stand {
 }
 
 /// One tree of the valley: its stand, its own seed and whole age, and where
-/// it is planted, base sunk `ROOT_SINK` into the ground, turned by `yaw`.
+/// it is planted, base seated below the downhill root flare, turned by `yaw`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LandscapeTree {
     pub stand: Stand,
@@ -55,6 +55,39 @@ pub struct LandscapeTree {
     pub yaw: f64,
     /// One of the eight curated showcase trees beside the flight's low stretch.
     pub hero: bool,
+}
+
+/// Upper bound on canopy reach for the valley's spatial queries.
+pub(super) const MAX_CROWN_RADIUS_M: f64 = 12.5;
+
+impl LandscapeTree {
+    /// Architectural radius for competition and ground shade, in metres.
+    /// The mature envelopes follow the stand clearances in the flight tests.
+    pub(super) fn crown_radius_m(&self) -> f64 {
+        let mature = match self.stand {
+            Stand::Knoll | Stand::Shade => 8.0,
+            Stand::Glade => 5.0,
+            Stand::Ridge => 5.5,
+        };
+        let growth = (self.age / 68.0).clamp(0.0, 1.0);
+        (mature * growth * (1.5 - 0.5 * growth)).min(MAX_CROWN_RADIUS_M)
+    }
+
+    /// Conservative horizontal trunk and root flare exclusion, in metres.
+    pub(super) fn root_radius_m(&self) -> f64 {
+        0.18 + 0.10 * self.crown_radius_m()
+    }
+
+    /// Fraction of light intercepted near the centre of the canopy.
+    pub(super) fn canopy_density(&self) -> f64 {
+        let closure = match self.stand {
+            Stand::Glade => 0.58,
+            Stand::Knoll => 0.76,
+            Stand::Shade => 0.94,
+            Stand::Ridge => 0.88,
+        };
+        closure * (0.35 + 0.65 * ground::smoothstep(10.0, 50.0, self.age))
+    }
 }
 
 /// The valley's golden hour: a low rich golden sun raking down the gorge, a
