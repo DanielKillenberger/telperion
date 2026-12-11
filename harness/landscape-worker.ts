@@ -1,9 +1,12 @@
 import { loadModule } from "../src/browser/module";
 import { WebForestRenderer, WebTreeWorker } from "../src/browser/render/telperion_render.js";
 
-export interface CrownBounds {
-  readonly min: [number, number, number];
-  readonly max: [number, number, number];
+export interface CrownSummary {
+  readonly center: [number, number, number];
+  readonly radius: number;
+  readonly half_height: number;
+  readonly leaf_area: number;
+  readonly extinction_k: number;
 }
 
 export type WorkerRequest =
@@ -36,7 +39,7 @@ export type WorkerResponse =
       readonly type: "mesh";
       readonly jobId: number;
       readonly buffer: ArrayBuffer;
-      readonly crown: CrownBounds | null;
+      readonly crown: CrownSummary | null;
     }
   | {
       readonly type: "error";
@@ -68,7 +71,7 @@ scope.onmessage = (ev: MessageEvent<WorkerRequest>) => {
   void ensureWorker()
     .then((w) => {
       let bytes: Uint8Array;
-      let crown: CrownBounds | null = null;
+      let crown: CrownSummary | null = null;
       if (msg.type === "floor") {
         bytes = WebForestRenderer.landscapeFloorBytes(msg.count);
       } else if (msg.type === "refine") {
@@ -80,7 +83,7 @@ scope.onmessage = (ev: MessageEvent<WorkerRequest>) => {
           msg.specId, msg.familyJson, msg.targetAge, msg.foliagePrefix,
           msg.minWoodRadius, msg.neighborJson,
         );
-        crown = JSON.parse(w.takeCrownJson() ?? "null") as CrownBounds | null;
+        crown = JSON.parse(w.takeCrownJson() ?? "null") as CrownSummary | null;
       }
       const transferable: ArrayBuffer =
         bytes.buffer instanceof ArrayBuffer &&

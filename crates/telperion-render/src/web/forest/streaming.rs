@@ -2,7 +2,7 @@
 //! each tree's retained `GrowthSession` inside `WebTreeWorker`, generates its
 //! coarse mesh at a generation-time level of detail, and refines its full
 //! Hero mesh on demand without re-growing or blocking the render thread.
-//! Wave results include local crown bounds alongside opaque mesh bytes.
+//! Wave results include summer crown measurements alongside opaque mesh bytes.
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -10,7 +10,7 @@ use serde_json::json;
 use telperion_core::{
     math::Vec3,
     mesh::{self, GrowthSession},
-    Detail,
+    CrownSummary, Detail, ExternalCanopy,
 };
 use wasm_bindgen::prelude::*;
 
@@ -19,6 +19,24 @@ use crate::forest::{
     wire::{decode_tree_mesh, encode_tree_mesh},
     TreePlacement,
 };
+
+// Each world placement packs x, y, z and yaw. Crowns stay in growth
+// coordinates until the receiving tree is known.
+type Neighborhood = ([f64; 4], Vec<([f64; 4], CrownSummary)>);
+
+fn external_canopies(payload: Option<String>) -> Result<Vec<ExternalCanopy>, JsValue> {
+    let Some(json) = payload else {
+        return Ok(Vec::new());
+    };
+    let ([x, y, z, yaw], neighbors): Neighborhood = serde_json::from_str(&json)
+        .map_err(|err| JsValue::from_str(&format!("invalid canopy neighborhood: {err}")))?;
+    Ok(neighbors
+        .into_iter()
+        .map(|([nx, ny, nz, nyaw], crown)| {
+            ExternalCanopy::from_world([x, y, z], yaw, [nx, ny, nz], nyaw, crown)
+        })
+        .collect())
+}
 
 /// Per-Web-Worker session holder: grows each tree once off the main thread,
 /// emits a coarse mesh at generation-time LOD, and refines the retained
@@ -67,7 +85,7 @@ impl WebTreeWorker {
     }
 
     /// Begin lazily. A spec id owns one family until clear. The optional
-    /// neighbor payload is reserved for the next wave's external canopy.
+    /// neighbor payload comes from the previous completed wave.
     #[wasm_bindgen(js_name = advanceTreeCoarse)]
     pub fn advance_tree_coarse(
         &mut self,
@@ -76,7 +94,7 @@ impl WebTreeWorker {
         target_age: u32,
         foliage_prefix: f64,
         min_wood_radius: f64,
-        _neighbor_json: Option<String>,
+        neighbor_json: Option<String>,
     ) -> std::result::Result<Box<[u8]>, JsValue> {
         use std::collections::hash_map::Entry;
         let session = match self.sessions.entry(spec_id) {
@@ -87,6 +105,7 @@ impl WebTreeWorker {
             }
         };
         let age = f64::from(target_age.min(session.horizon()));
+        session.set_external_canopies(external_canopies(neighbor_json)?);
         session.grow_to(age).map_err(|e| js_val(e.into()))?;
         let detail = Detail {
             min_wood_radius,
@@ -95,12 +114,9 @@ impl WebTreeWorker {
         let coarse = session
             .drawn_with_detail(age, detail)
             .map_err(|e| js_val(e.into()))?;
-        self.crown = crate::submit::crown_of(&coarse.foliage).map(|b| {
-            json!({
-                "min": [b.min.x, b.min.y, b.min.z],
-                "max": [b.max.x, b.max.y, b.max.z],
-            })
-            .to_string()
+        // The one-shot benchmark path needs no exchange between years.
+        self.crown = (target_age != u32::MAX).then(|| {
+            serde_json::to_string(&session.crown_summary()).expect("numeric crown summary")
         });
         Ok(encode_tree_mesh(&coarse)
             .map_err(js_val)?

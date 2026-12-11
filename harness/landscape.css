@@ -119,13 +119,14 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
+  width: max-content;
   min-width: 268px;
   max-width: calc(100vw - 28px);
   z-index: 3;
 }
 .ls-status-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .ls-status-text { font-size: 13px; font-weight: 500; color: #f8fafc; }
-.ls-status-pct { font-size: 12px; font-weight: 600; color: #fcd34d; font-variant-numeric: tabular-nums; }
+.ls-status-pct { white-space: nowrap; font-size: 12px; font-weight: 600; color: #fcd34d; font-variant-numeric: tabular-nums; }
 .ls-bar { height: 4px; border-radius: 999px; background: rgba(148, 163, 184, 0.24); overflow: hidden; }
 .ls-bar-fill {
   height: 100%;

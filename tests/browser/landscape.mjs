@@ -73,6 +73,10 @@ try {
     process.exit();
   }
 
+  const waves = await page.evaluate(() => performance.getEntriesByType('mark')
+    .filter((entry) => entry.name.startsWith('valley-year-'))
+    .map((entry) => ({ year: Number(entry.name.slice('valley-year-'.length)), ms: Math.round(entry.startTime) })));
+
   if (STILLS_DIR) await mkdir(STILLS_DIR, { recursive: true });
 
   // Phase 1: Moving tour (5.5 s) — verify active streaming in motion & smooth rAF pacing.
@@ -110,6 +114,7 @@ try {
   const nonBlank = stop0Buf.length > 20_000 && stop1500Buf.length > 20_000;
 
   const summary = {
+    waves,
     errors: errors.length,
     nonBlank,
     tourTimeS: Number((endMove.tourTime ?? 0).toFixed(2)),
@@ -127,6 +132,10 @@ try {
   console.log('landscape headless QA:', JSON.stringify(summary));
 
   const failures = [];
+  if (waves.length !== 6 || waves[0].year !== 8 ||
+      waves.some((w, i) => i && (w.year <= waves[i - 1].year || w.ms <= waves[i - 1].ms))) {
+    failures.push('expected six successive growth waves from year 8 to maturity');
+  }
   if (errors.length > 0) failures.push(`console/page errors: ${errors.join('; ')}`);
   if (!nonBlank) failures.push('canvas screenshot appears blank');
   if (maxHeroesInMotion < 1 || moveUploads < 1) {

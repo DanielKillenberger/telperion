@@ -23,7 +23,7 @@ import {
   type LandscapeMood,
   type LandscapeProgress,
 } from "./landscape-hud";
-import { LandscapeWorkerPool, type WaveMesh } from "./landscape-pool";
+import { LandscapeWorkerPool, type Placement, type WaveMesh } from "./landscape-pool";
 import {
   MOVE_KEYS,
   STAND_PRESET,
@@ -70,6 +70,8 @@ async function growValley(
   pool.clear();
 
   const specs = JSON.parse(WebForestRenderer.landscapeSpecsJson(count)) as LandscapeTreeSpec[];
+  const neighbors = JSON.parse(WebForestRenderer.landscapeNeighborsJson(count, 25, 8)) as number[][];
+  const placements = specs.map<Placement>(({ x, y, z, yaw }) => [x, y, z, yaw]);
   const families = specs.map((spec) => {
     const family = presetById(STAND_PRESET[spec.stand].presetId);
     family.skeleton.seed = spec.seed;
@@ -88,12 +90,14 @@ async function growValley(
     const lanes = pool.size * 4;
     const grow = async (lane: number) => {
       for (let id = lane; id < specs.length && isCurrent(); id += lanes) {
-        // Track B: derive this tree's external canopies from specs and
-        // crowns (the previous completed wave), never from partial results.
+        // Only read the previous complete wave, including early-maturing trees.
         // The mature wood cutoff would strip the saplings' thin stems.
         const sapling = wave === 0 && year < specs[id].age;
         const mesh = locked.get(id) ?? await pool.advanceTreeCoarse(
           id, families[id], year, sapling ? 1 : 0.3, sapling ? 0 : 0.014,
+          wave === 0 || !neighbors[id].length ? undefined : [
+            placements[id], neighbors[id].map((j) => [placements[j], crowns[j]]),
+          ],
         );
         ready[id] = mesh;
         if (year >= specs[id].age && year < lastYear) locked.set(id, mesh);
@@ -143,7 +147,7 @@ async function growValley(
       current: wave + 1,
       total: years.length,
       wave: true,
-      label: `Growing forest · Year ${year} / ${lastYear}`,
+      label: `Growing competing forest · Year ${year} / ${lastYear}`,
     });
   }
   crowns.forEach((_, id) => specIds.set(id, id));

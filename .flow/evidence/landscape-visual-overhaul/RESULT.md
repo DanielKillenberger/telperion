@@ -71,3 +71,24 @@ Mean **11.330 ms**, down 0.163625 ms against the unrounded R2 mean. Peak settled
 I viewed all eight originals. At 0.5 and 4 s, the alpine faces now show shaded spurs and haze separates the ridges. The repeated parallel ranges remain stylized. At 8 s, larger clearings reveal the trail and creek, with somewhat uniform exposed grass. At 11.5 and 14.5 s, backlit foliage and varied bank cover frame the shallows. At 17.5 and 20.5 s, distant reflections show conspicuous square flecks, while fine birch crowns remain speckled. The bend stays open. At 24.5 s, the fir groups and meadow gaps give a clear view across the valley. Several small rocks catch bright light. No obvious floating trunks or obstructed trail. Stills cannot establish flowing water or temporal stability.
 
 The rebuilt renderer matched the Wasm served by localhost:5179 byte for byte. Both the 1,024-tree page URL and module returned HTTP 200. The build reported the expected unused `curve_draw` field in renderer.rs, reserved for Track C. MergeFoundry had no WebGPU adapter. The 256-tree headless Vulkan streaming check passed with zero errors, two Heroes and six uploads in motion, 16.8 ms p95 and 83.3 ms maximum frame interval, 23 of 715 frames skipped, one Hero count change and two uploads after pause. The native test alone measured stopped pixel equality.
+
+## Live growth and competition · 12 Dec 2026
+
+The worker regression on ebb51055e produced identical year-13 birch meshes with and without a neighbouring year-8 crown. With the exchange wired, adding that crown 1 m uphill and 1 m along +X changed the encoded mesh from 63,831 to 62,258 bytes. Leaf area fell from 18.93 to 18.03 m². The centre moved from 20.46 to 4.73 mm on X, away from the neighbour. Clearing the worker restored identical open-sky bytes. One-shot benchmark growth also repeated byte for byte after a partially grown shaded session. Both focused Wasm tests passed using Vitest in Node with the unrelated native release setup omitted.
+
+Both guards passed 2 each with 1 ignored each. Conformance passed 5 with 1 ignored, forest 11, eight-tree continuity 5 and render library 221 with 3 ignored, including compile size. No failures. Shadow prewarm changed 0 pixels. Four Heroes promoted in motion and maximum stopped MAD and jump were 0.0000 and 0.00000. The Wasm build produced zero warnings and typecheck exited cleanly. The 1,024-tree page and module on port 5179 returned HTTP 200. The served application/wasm matched the build byte for byte, SHA-256 `81517c4c2949646544e114858472804a21cff958f2a2cc722d91f1daf188d8d4`.
+
+MergeFoundry had no suitable WebGPU adapter. Headless Chromium with Vulkan ran against that server in the 8 GB, four-thread queue. Cumulative times in milliseconds start at navigation or the Regrow click. The standard 256-tree run used 1280×720. A separate instrumented 1280×900 run counted live crowns in worker messages, checked moods and replayed at phone widths. The 1,024-tree run used the same message probe without a capture. Trees reaching maturity early still contribute a crown, while fewer trees advance.
+
+| Year | 8 | 13 | 20 | 30 | 46 | 68 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 256 standard | 1,436 | 3,023 | 4,273 | 6,286 | 9,506 | 14,455 |
+| 256 instrumented | 1,373.8 | 3,036.8 | 4,188.8 | 6,039.4 | 9,305.7 | 14,135.4 |
+| 256 Regrow | 1,186.9 | 2,820.0 | 3,989.1 | 5,838.9 | 9,085.7 | 13,921.8 |
+| 256 live crowns sent on each run with the probe | 0 | 1,096 | 991 | 782 | 654 | 396 |
+| 1,024 instrumented | 2,581.0 | 6,667.6 | 10,934.1 | 18,135.8 | 30,702.7 | 45,415.5 |
+| 1,024 live crowns sent | 0 | 7,354 | 6,992 | 5,567 | 4,721 | 2,798 |
+
+The 256-tree streaming check passed with six Heroes and 12 uploads in motion. Presented frame intervals were 16.7 ms median, 16.8 ms p95 and 50 ms maximum, with 18 of 1,073 frames skipped. After pause the Hero count changed by one with two uploads. Only the native check measures stopped pixel equality. At 1,024 trees the recent 180 presented intervals at maturity gave 16.8 ms p95. No page or console errors in the Vulkan runs. The separate 64-tree benchmark smoke check emitted no wave jobs.
+
+I inspected the motion and stop views, progress at 1280×900, 390×844 and 375×812, and the paused 17.5 s creek in Golden Hour, Morning Mist and Clear Noon. The growth readout fits all three widths. All moods rendered with 31 draws. Rotating the four distant grazing taps reduced the regular grid visible with axis-aligned taps. Some fine leaf speckle remains and the mist foreground is dark. Water within 14 m retains its single sharp sample. These checks measure live browser behaviour. The earlier 11.330 ms native GPU time predates the exchange and filter.

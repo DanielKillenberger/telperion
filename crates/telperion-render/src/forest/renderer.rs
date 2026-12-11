@@ -7,7 +7,6 @@ use telperion_core::{math::Vec3, mesh::TreeMesh, surface::Bounds, Family};
 
 use crate::{
     buffer::Owned,
-    curve::CurveDraw,
     device::{Gpu, RenderError, Result},
     foliage::FoliagePipelines,
     forest::{
@@ -75,7 +74,6 @@ pub struct ForestRenderer {
     pub(super) scene: Scene,
     pub(super) shadow: Shadow,
     pub(super) csm: ForestShadow,
-    pub(super) curve_draw: CurveDraw,
     pub(super) foliage_pipelines: FoliagePipelines,
     pub(super) wind_layout: wgpu::BindGroupLayout,
     pub(super) wood_arena: WoodArena,
@@ -149,16 +147,6 @@ impl ForestRenderer {
         let csm = ForestShadow::new(&gpu, &shadow);
         let scene = Scene::new(&gpu, surface, &shadow);
         let wind_layout = WindGpu::make_layout(&gpu);
-        let wood_plain = crate::shaders::module(&gpu, "wood", crate::shaders::wood(false));
-        let wood_smooth = crate::shaders::module(&gpu, "smooth wood", crate::shaders::wood(true));
-        let curve_draw = CurveDraw::new(
-            &gpu,
-            scene.layout(),
-            &shadow,
-            &wind_layout,
-            surface,
-            [&wood_plain, &wood_smooth],
-        );
         let foliage_pipelines =
             FoliagePipelines::new(&gpu, scene.layout(), &shadow, &wind_layout, surface);
         let limits = gpu.device.limits();
@@ -179,7 +167,6 @@ impl ForestRenderer {
             scene,
             shadow,
             csm,
-            curve_draw,
             foliage_pipelines,
             wind_layout,
             wood_arena,

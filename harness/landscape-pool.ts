@@ -1,14 +1,19 @@
-import type { CrownBounds, WorkerRequest, WorkerResponse } from "./landscape-worker";
+import type { CrownSummary, WorkerRequest, WorkerResponse } from "./landscape-worker";
+
+export type Placement = [x: number, y: number, z: number, yaw: number];
+type Neighborhood = [Placement, [Placement, CrownSummary][]];
 
 export interface WaveMesh {
   readonly bytes: Uint8Array;
-  readonly crown: CrownBounds | null;
+  readonly crown: CrownSummary;
 }
 
 type Job<T = WorkerRequest> = T extends { jobId: number } ? Omit<T, "jobId"> : never;
 
+type WorkerMesh = { bytes: Uint8Array; crown: CrownSummary | null };
+
 interface PendingJob {
-  resolve: (mesh: WaveMesh) => void;
+  resolve: (mesh: WorkerMesh) => void;
   reject: (err: Error) => void;
 }
 
@@ -72,18 +77,20 @@ export class LandscapeWorkerPool {
       .then(({ bytes }) => bytes);
   }
 
-  advanceTreeCoarse(
+  async advanceTreeCoarse(
     specId: number,
     familyJson: string,
     targetAge: number,
     foliagePrefix: number,
     minWoodRadius: number,
-    externalCanopies?: readonly unknown[],
+    neighborhood?: Neighborhood,
   ): Promise<WaveMesh> {
-    return this.request({
+    const { bytes, crown } = await this.request({
       type: "grow", specId, familyJson, targetAge, foliagePrefix, minWoodRadius,
-      neighborJson: JSON.stringify(externalCanopies),
+      neighborJson: JSON.stringify(neighborhood),
     });
+    if (!crown) throw new Error("Missing growth wave crown");
+    return { bytes, crown };
   }
 
   refineHero(specId: number): Promise<Uint8Array> {
@@ -94,7 +101,7 @@ export class LandscapeWorkerPool {
     return this.request({ type: "floor", count }).then(({ bytes }) => bytes);
   }
 
-  private request(job: Job): Promise<WaveMesh> {
+  private request(job: Job): Promise<WorkerMesh> {
     if (this.disposed) return Promise.reject(new Error("Worker pool disposed"));
     const jobId = this.nextJobId++;
     return new Promise((resolve, reject) => {

@@ -476,6 +476,22 @@ impl WebForestRenderer {
         out
     }
 
+    /// Indices into the same deterministic ordering as landscapeSpecsJson.
+    #[wasm_bindgen(js_name = landscapeNeighborsJson)]
+    pub fn landscape_neighbors_json(
+        tree_count: u32,
+        max_distance_m: f64,
+        max_neighbors: u32,
+    ) -> String {
+        let specs = landscape::landscape_specs(tree_count as usize);
+        let graph = landscape::landscape_competition_neighbors(
+            &specs,
+            max_distance_m,
+            max_neighbors as usize,
+        );
+        serde_json::to_string(&graph).expect("indices are JSON integers")
+    }
+
     /// Returns a named valley mood (`"golden"`, `"mist"`, `"noon"`) as SceneRow JSON.
     #[wasm_bindgen(js_name = landscapeMoodJson)]
     pub fn landscape_mood_json(mood: &str) -> std::result::Result<String, JsError> {

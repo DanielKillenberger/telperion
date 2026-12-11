@@ -81,7 +81,7 @@ fn terrain_untone(display: vec3<f32>) -> vec3<f32> {
 /// the ripples by at most 0.018 of the frame, `calm` less near the shore
 /// and far off; otherwise wooded banks under the sky, as a guess.
 fn terrain_mirror(clip: vec2<f32>, slope: vec2<f32>, mirrored: vec3<f32>, shade: f32,
-    calm: f32) -> vec3<f32> {
+    calm: f32, blur: f32) -> vec3<f32> {
     let woods = BANK_MIRROR * (ambient(vec3<f32>(0.0, 1.0, 0.0)) + u.sun.rgb * 0.35);
     let sky_seen = smoothstep(0.02, 0.48, mirrored.y) * (1.0 - 0.38 * shade);
     let guess = mix(woods, sky_radiance(mirrored), sky_seen);
@@ -90,7 +90,22 @@ fn terrain_mirror(clip: vec2<f32>, slope: vec2<f32>, mirrored: vec3<f32>, shade:
     let reach = length(nudge);
     let held = nudge * min(1.0, 0.018 / max(reach, 1e-6));
     let uv = clamp(screen + held, vec2<f32>(0.005), vec2<f32>(0.995));
-    let seen = textureSampleLevel(reflection_tex, reflection_sampler, uv, 0.0).rgb;
+    // Filter fine canopy gaps in the half-resolution reflection only
+    // at distant grazing angles. Keep a single sharp tap near the bank.
+    var seen: vec3<f32>;
+    if (blur > 0.0) {
+        // Rotate the kernel off the texel grid to avoid repeating square gaps.
+        let texel = vec2<f32>(blur) / vec2<f32>(textureDimensions(reflection_tex));
+        let d = vec2<f32>(0.75, 0.35) * texel;
+        let e = vec2<f32>(-0.35, 0.75) * texel;
+        seen = 0.25 * (
+            textureSampleLevel(reflection_tex, reflection_sampler, uv + d, 0.0).rgb +
+            textureSampleLevel(reflection_tex, reflection_sampler, uv - d, 0.0).rgb +
+            textureSampleLevel(reflection_tex, reflection_sampler, uv + e, 0.0).rgb +
+            textureSampleLevel(reflection_tex, reflection_sampler, uv - e, 0.0).rgb);
+    } else {
+        seen = textureSampleLevel(reflection_tex, reflection_sampler, uv, 0.0).rgb;
+    }
     return select(guess, terrain_untone(seen), reflection_info.z > 0.5);
 }
 
@@ -149,9 +164,11 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     let fresnel = 0.0204 + 0.9796 * g2 * g2 * grazing;
     var mirrored = reflect(-to_eye, n);
     mirrored.y = abs(mirrored.y);
-    let far = smoothstep(25.0, 160.0, length(u.eye.xyz - world));
+    let range_m = length(u.eye.xyz - world);
+    let far = smoothstep(25.0, 160.0, range_m);
     let calm = smoothstep(0.1, 1.2, -from_water) * (1.0 - 0.7 * far);
-    let mirror = terrain_mirror(clip, slope, mirrored, shade, calm);
+    let blur = smoothstep(14.0, 48.0, range_m) * smoothstep(0.45, 0.9, grazing);
+    let mirror = terrain_mirror(clip, slope, mirrored, shade, calm, blur);
 
     let depth = min(0.22, max(-from_water, 0.0) * 0.32) + channel * (0.53 + 0.74 * run);
     let ray = refract(-to_eye, n, 1.0 / 1.333);
