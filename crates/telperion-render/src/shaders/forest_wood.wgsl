@@ -33,6 +33,11 @@ struct ForestMaterialGpu {
     crown_shade: vec4<f32>,
     leaf_dead: vec4<f32>,
     leaf_reflection: vec4<f32>,
+    bark_profile: vec4<f32>,
+    bark_grain: vec4<f32>,
+    lichen: vec4<f32>,
+    blade_surface: vec4<f32>,
+    bark_tint: vec4<f32>,
 };
 
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
@@ -52,7 +57,7 @@ struct Varying {
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
     @location(2) surface: vec3<f32>,
-    @location(3) radius_depth: vec2<f32>,
+    @location(3) radius_depth_height: vec3<f32>,
     @location(4) @interpolate(flat) mat_id: u32,
     @location(5) @interpolate(flat) fade: f32,
 };
@@ -178,7 +183,7 @@ fn vertex(
     out.normal = world_nrm;
     out.world = world_pos;
     out.surface = vec3<f32>(coord.x, cos(coord.y), sin(coord.y));
-    out.radius_depth = vec2<f32>(radius, forest_crown_depth(position, tree));
+    out.radius_depth_height = vec3<f32>(radius, forest_crown_depth(position, tree), position.y);
     out.mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
     out.fade = tree.pos_yaw.w;
     return out;
@@ -194,6 +199,65 @@ fn depth_fade(in: Varying) {
     }
 }
 
+// Two orthogonal projections of the circular coordinate avoid a seam
+// and keep one axis resolved where the other is tangent to the cylinder.
+fn forest_bark_noise(arc: vec2<f32>, along: f32) -> f32 {
+    return bark_noise2(vec2<f32>(arc.x, along))
+        + bark_noise2(vec2<f32>(arc.y + 17.3, along + 9.1)) - 1.0;
+}
+
+// Height in metres, signed crest contrast, maturity-scaled furrow and
+// unresolved slope variance. Each band fades about a zero-height mean.
+fn forest_bark_relief(arc: vec2<f32>, along: f32, pixel: vec2<f32>, radius: f32,
+    furrow: f32, scales: vec2<f32>) -> vec4<f32> {
+    if (scales.x <= 0.0 || radius <= scales.x || furrow <= 0.0) {
+        return vec4<f32>(0.0);
+    }
+    let cut = furrow * smoothstep(1.0, 2.5, radius / scales.x);
+    let spacing = max(scales.y, 1.5 * scales.x);
+    let size = max(pixel.x / scales.x, pixel.y / spacing);
+    let coarse = bark_pass(size / 3.5);
+    let fine = bark_pass(size);
+    var profile = 0.0;
+    if (coarse > 0.0) {
+        let run = along / (spacing * 4.0);
+        let ridge = forest_bark_noise(arc / (3.5 * scales.x), run);
+        profile = 0.42 * coarse * ridge;
+        if (fine > 0.0) {
+            let p = arc / scales.x + vec2<f32>(ridge * 0.75);
+            // Flatten plate faces and round their shoulders. Widen the
+            // transition across the furrow as the pixel approaches a cell.
+            let edge = 0.18 + 0.55 * size;
+            let face = smoothstep(-edge, edge, forest_bark_noise(p, run * 1.7)) - 0.5;
+            let breaks = smoothstep(0.0, scales.x, scales.y)
+                * (bark_noise2(vec2<f32>(p.x * 0.4, along / spacing + face * 0.22)) - 0.5);
+            profile += fine * (0.56 * face + 0.32 * breaks);
+        }
+    }
+    let lost = 0.045 * (1.0 - fine * fine) + 0.015 * (1.0 - coarse * coarse);
+    return vec4<f32>(0.32 * scales.x * profile * cut, profile * cut, cut, lost * cut * cut);
+}
+
+fn forest_bark_grain(arc: vec2<f32>, along: f32, pixel: vec2<f32>, grain: vec2<f32>) -> vec2<f32> {
+    if (grain.x <= 0.0 || grain.y <= 0.0) { return vec2<f32>(0.0); }
+    let kept = bark_pass(max(pixel.x, pixel.y) / grain.x);
+    var value = 0.0;
+    if (kept > 0.0) {
+        value = forest_bark_noise(arc / grain.x, along / grain.x) * grain.y * kept;
+    }
+    return vec2<f32>(value, 0.08 * grain.y * grain.y * (1.0 - kept * kept));
+}
+
+fn forest_lichen(arc: vec2<f32>, along: f32, pixel: vec2<f32>, detail: vec2<f32>) -> f32 {
+    if (detail.x <= 0.0 || detail.y <= 0.0) { return 0.0; }
+    let kept = bark_pass(max(pixel.x, pixel.y) / detail.x);
+    let mean = smooth_share(detail.y);
+    if (kept <= 0.0) { return mean; }
+    let field = forest_bark_noise(arc / detail.x, along / detail.x);
+    let spot = smooth_presence(detail.y, clamp(0.5 + 0.85 * field, 0.0, 1.0));
+    return mix(mean, spot, kept);
+}
+
 fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let n = normalize(in.normal);
     if (is_clay()) {
@@ -201,8 +265,8 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     }
     let dx = dpdx(in.world);
     let dy = dpdy(in.world);
-    let radius = in.radius_depth.x;
-    let depth = in.radius_depth.y;
+    let radius = in.radius_depth_height.x;
+    let depth = in.radius_depth_height.y;
     let circle = normalize(in.surface.yz);
     let arc = circle * radius;
     let footprint = vec2<f32>(length(dpdx(arc)) + length(dpdy(arc)), fwidth(in.surface.x));
@@ -218,15 +282,6 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         mottle += mat.bark_extra.z * (2.0 * noise - 1.0);
     }
 
-    // Procedural vertical bark-ridge relief and crevice darkening, faded with pixel footprint.
-    let ridge_cells = max(footprint.x * 22.0, footprint.y * 2.2);
-    let ridge_keep = bark_pass(ridge_cells * 0.5) * mat.bark_detail.w * (1.0 - 0.55 * mat.bark_extra.w);
-    let ridge_a = value_noise(vec2<f32>(dot(arc, vec2<f32>(18.0, 13.0)), in.surface.x * 2.2));
-    let ridge_b = value_noise(vec2<f32>(dot(arc, vec2<f32>(-13.0, 18.0)) + 17.3, in.surface.x * 2.2 + 9.1));
-    let crevice = smoothstep(0.28, 0.68, 0.5 * (ridge_a + ridge_b));
-    let ridge_h = (crevice - 0.5) * 0.018 * ridge_keep;
-    let n_lit = relief_normal(n, in.world, dx, dy, dpdx(ridge_h), dpdy(ridge_h));
-
     let age_t = clamp(
         (radius - mat.bark_mature.w) / max(mat.bark_detail.x, 1e-6),
         0.0,
@@ -237,24 +292,45 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let youth = 1.0 - smoothstep(mat.bark_shoot.w, 2.0 * mat.bark_shoot.w, radius);
     let base_bark = select(old, mix(old, mat.bark_shoot.rgb, youth), mat.bark_shoot.w > 0.0);
 
-    // Filtered sub-pixel furrow and ground contact darkening.
-    let furrow_shade = 1.0 - mat.bark_detail.w * (0.14 * mat.bark_detail.y + 0.24 * ridge_keep * (1.0 - crevice));
-    let base_contact = 1.0 - smoothstep(0.0, max(radius, 0.001), max(in.world.y, 0.0));
-    let contact = 1.0 - mat.bark_detail.y * base_contact;
-    let colour = clamp(base_bark * mottle * furrow_shade, vec3<f32>(0.0), vec3<f32>(1.0));
+    // The same radius transition drives colour and the depth of old furrows.
+    let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
+    let relief = forest_bark_relief(arc, in.surface.x, footprint, radius, furrow, mat.bark_profile.xy);
+    let grain = forest_bark_grain(arc, in.surface.x, footprint, mat.bark_grain.xy);
+    let height = relief.x + grain.x * mat.bark_grain.x * 0.25;
+    let n_lit = relief_normal(n, in.world, dx, dy, dpdx(height), dpdy(height));
+    let recess = max(-relief.y, 0.0);
+    let cavity = 1.0 - mat.bark_detail.y * (0.12 * relief.z + 0.55 * recess);
+
+    // Height above the planted origin stays fixed through wind and on slopes.
+    // Dampen the foot gradually above the buried section of the trunk.
+    let above = max(in.radius_depth_height.z, 0.0);
+    let foot = 1.0 - smoothstep(0.0, 0.22 + radius, above);
+    let contact = 1.0 - mat.bark_detail.y * foot;
+    let damp = smoothstep(0.01, 0.10, radius) * (1.0 - smoothstep(0.12, 0.85 + radius, above))
+        * clamp(0.65 + recess + (1.0 - mottle), 0.0, 1.0);
+    let cover = forest_lichen(arc, in.surface.x, footprint, mat.bark_grain.zw);
+    let wood = base_bark * mottle * (1.0 + grain.x) + mat.bark_tint.rgb * relief.y;
+    let colour = clamp(mix(wood, mat.lichen.rgb, cover * mat.lichen.w),
+        vec3<f32>(0.0), vec3<f32>(1.0)) * (1.0 - 0.28 * damp);
 
     let sky = 0.5 * (u.sky_zenith.rgb + u.sky_horizon.rgb);
     let amb = ambient(n_lit) - sky * (0.5 + 0.5 * n_lit.y) * mat.bark_extra.y * depth;
     let shadow = forest_sunlight(in.world, n);
-    let sun = u.sun.rgb * max(dot(n_lit, u.sun_direction.xyz), 0.0) * shadow;
-
+    let cosine = max(dot(n_lit, u.sun_direction.xyz), 0.0);
+    let sun = u.sun.rgb * cosine * shadow * (1.0 - mat.bark_tint.w * recess * (1.0 - cosine));
+    let to_eye = normalize(u.eye.xyz - in.world);
+    // Slopes too fine for a normal broaden the reflected lobe instead.
+    let resolved = mat.bark.w - mat.bark_profile.w * (relief.y + grain.x) - 0.28 * damp;
+    let rough = clamp(sqrt(max(resolved, 0.0) * max(resolved, 0.0) + relief.w + grain.y), 0.0, 1.0);
     var mirrored = vec2<f32>(0.0);
-    if (mat.bark_extra.x > 0.0 && any(sun > vec3<f32>(0.0))) {
-        let to_eye = normalize(u.eye.xyz - in.world);
-        let rough = clamp(mat.bark.w + 0.15 * mat.bark_detail.w, 0.0, 1.0);
+    if (cosine > 0.0 && shadow > 0.0) {
         mirrored = highlight(n_lit, u.sun_direction.xyz, to_eye, mat.bark_extra.x, rough);
     }
-    let radiance = (colour * (amb + sun * (1.0 - mirrored.x)) + sun * mirrored.x * mirrored.y) * contact;
+    let reflected = valley_env_radiance(reflect(-to_eye, n_lit), rough);
+    let share = sheen(n_lit, to_eye, mat.bark_extra.x) * (1.0 - 0.85 * rough);
+    let indirect = mix(colour * amb, reflected * (1.0 - mat.bark_extra.y * depth), share);
+    let direct = sun * mix(colour, vec3<f32>(mirrored.y), mirrored.x);
+    let radiance = max((indirect + direct) * (contact * cavity), vec3<f32>(0.0));
     return vec4<f32>(tone(forest_haze(in.world, radiance)), 1.0);
 }
 
