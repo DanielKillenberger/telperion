@@ -300,7 +300,7 @@ impl Shade {
             let crown = tree.crown_radius_m();
             let root = tree.root_radius_m();
             light *= 1.0 - tree.canopy_density() * (1.0 - smoothstep(0.25 * crown, crown, dist));
-            contact = contact.max(1.0 - smoothstep(root, root + 1.65, dist));
+            contact = contact.max(1.0 - smoothstep(0.35 * root, root + 1.25, dist));
         }
         let shade = 0.48 * (1.0 - light);
         shade + (0.82 - shade) * contact

@@ -325,11 +325,15 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
 
     // Roots: humus and golden fallen litter gathered at every trunk's
     // collar, so the tree stands in the ground rather than on it.
-    let root = smoothstep(0.48, 0.76, shade) * (1.0 - rocky) * (1.0 - trodden) * (1.0 - deep_wood);
+    // Break up the interpolated collar with the same metre-scale patches
+    // and smaller tufts as the meadow. Leave the wooded apron untouched.
+    let dapple = 0.55 * (mid - 0.5) + 0.30 * (fine - 0.5) + 0.15 * tufts;
+    let gathered = shade * (1.0 + 0.68 * dapple);
+    let root = smoothstep(0.39, 0.86, gathered) * (1.0 - rocky) * (1.0 - trodden) * (1.0 - deep_wood);
     let litter = mix(ROOT_LITTER, HUMUS, smoothstep(0.3, 0.7, patches)) * (0.75 + 0.5 * fine);
-    let duff = smoothstep(0.09, 0.45, shade) * (1.0 - rocky) * (1.0 - deep_wood);
+    let duff = smoothstep(0.07, 0.53, gathered) * (1.0 - rocky) * (1.0 - deep_wood);
     let leaves = smoothstep(0.48, 0.76, grit * 0.7 + fine * 0.3);
-    albedo = mix(albedo, litter * (0.8 + 0.55 * leaves), max(root * 0.77, duff * leaves * 0.58));
+    albedo = mix(albedo, litter * (0.8 + 0.55 * leaves), max(root * 0.55, duff * leaves * 0.52));
 
     // The wet shore: the bank's own ground darkened by water to 0.46-0.76
     // of itself, pebbles showing through it and drying pale over the 1.4 m
@@ -348,11 +352,11 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     // and warm sunlit valley bounce suppressed beneath dense groves.
     let towards = u.sun_direction.xyz;
     let terminator = smoothstep(-0.05, 0.12, dot(n_geo, towards));
-    let grove_ao = 1.0 - 0.38 * smoothstep(0.05, 0.48, shade);
-    let occlusion = grove_ao * (1.0 - 0.42 * root);
-    let direct = u.sun.rgb * max(dot(n, towards), 0.0) * terminator * sun_seen * (1.0 - 0.25 * root);
+    let grove_ao = 1.0 - 0.29 * smoothstep(0.03, 0.53, gathered);
+    let occlusion = grove_ao * (1.0 - 0.19 * root);
+    let direct = u.sun.rgb * max(dot(n, towards), 0.0) * terminator * sun_seen * (1.0 - 0.13 * root);
     let bounce = u.sun.rgb * vec3<f32>(1.0, 0.82, 0.6) * (0.024 * (1.0 - 0.72 * shade));
-    let sky_light = (ambient(n) * (1.0 - 0.34 * shade) * (0.84 + 0.16 * mid) + bounce) * occlusion;
+    let sky_light = (ambient(n) * (1.0 - 0.25 * shade) * (0.84 + 0.16 * mid) + bounce) * occlusion;
     // Grass lit from behind glows along its edges at a low sun; stone takes
     // a little grazing sheen, and the wet bank (roughness about 0.3) a
     // tighter one with the sky mirrored in it.

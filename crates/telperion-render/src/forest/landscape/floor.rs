@@ -191,26 +191,15 @@ fn reeds(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
     })
 }
 
-/// A stone sunk 0.28 of its scale under the lowest of the ground at its
+/// Sink each stone by a share of its scale below the lowest ground at its
 /// middle and four points round its rim, so it never floats on a slope.
-fn stone(
-    x: f64,
-    z: f64,
-    scale: f64,
-    squash: f64,
-    yaw: f64,
-    shade: f64,
-    tint: f64,
-) -> UndergrowthInstance {
+fn stone(x: f64, z: f64, scale: f64, sink: f64, turn: [f64; 4]) -> UndergrowthInstance {
     let rim = 0.75 * scale;
     let low = [(0.0, 0.0), (rim, 0.0), (-rim, 0.0), (0.0, rim), (0.0, -rim)]
         .iter()
         .map(|&(dx, dz)| mesh_height(x + dx, z + dz))
         .fold(f64::INFINITY, f64::min);
-    instance(
-        [x, low - 0.28 * scale, z, scale],
-        [yaw, squash, shade, tint],
-    )
+    instance([x, low - sink * scale, z, scale], turn)
 }
 
 /// Maximum horizontal radius of the shared stone mesh before scaling.
@@ -239,10 +228,8 @@ fn river_stones(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
             x,
             z,
             scale,
-            squash,
-            TAU * unit(n, 45),
-            floor.shade(x, z),
-            unit(n, 46),
+            0.28,
+            [TAU * unit(n, 45), squash, floor.shade(x, z), unit(n, 46)],
         ))
     })
 }
@@ -266,15 +253,14 @@ fn boulders(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
         if unit(n, 53) > 0.5 * (0.12 + 0.55 * rocky + 0.35 * rooted) {
             return None;
         }
-        let squash = 0.66 + 0.38 * unit(n, 54);
+        // Low slabs merge into the exposed ledges on steeper slopes.
+        let squash = 0.62 + 0.30 * unit(n, 54);
         Some(stone(
             x,
             z,
             scale,
-            squash,
-            TAU * unit(n, 55),
-            shade,
-            unit(n, 56),
+            0.37 + 0.07 * rocky,
+            [TAU * unit(n, 55), squash, shade, unit(n, 56)],
         ))
     })
 }

@@ -265,7 +265,11 @@ fn stone_shade(in: GrowthVarying) -> vec3<f32> {
 
     let grain = value_noise(p.xz * 9.0 + vec2<f32>(p.y * 5.0));
     let speck = value_noise(p.xy * 31.0 + vec2<f32>(p.z * 17.0));
-    var albedo = mix(kind.root.rgb, kind.tip.rgb, smoothstep(0.25, 0.75, h0 * 0.7 + in.tint * 0.6));
+    // Dry outcrops share the slate of the ledges. Keep the warmer
+    // granite and bright wet reflections on the creek stones.
+    let damp = 1.0 - smoothstep(kind.tip.w + 0.12, kind.tip.w + 1.3, p.y);
+    let granite = mix(kind.root.rgb, kind.tip.rgb, smoothstep(0.25, 0.75, h0 * 0.65 + in.tint * 0.35));
+    var albedo = granite * mix(vec3<f32>(0.40, 0.48, 0.56), vec3<f32>(1.0), damp);
     albedo *= (0.78 + 0.3 * grain) * (0.9 + 0.22 * speck) * (0.85 + 0.3 * in.hint);
     // Fractures follow the same tilted bedding as the gorge. Pale mineral
     // veins sit just above dark, damp joints. Fade before subpixel speckle.
@@ -274,22 +278,25 @@ fn stone_shade(in: GrowthVarying) -> vec3<f32> {
     let crack = (1.0 - smoothstep(0.02, 0.095, abs(seam - 0.45))) * near;
     let vein = (1.0 - smoothstep(0.01, 0.045, abs(seam - 0.55))) * near;
     albedo *= (1.0 - 0.36 * crack) * (1.0 + 0.31 * vein);
-    let damp = 1.0 - smoothstep(kind.tip.w + 0.12, kind.tip.w + 1.3, p.y);
     let cap = n_geo.y + (grain - 0.5) * 0.35 + 0.27 * in.shade + 0.09 * damp;
-    let moss = smoothstep(0.60, 0.93, cap) * smoothstep(0.28, 0.67, h0 + 0.15 * in.shade);
-    albedo = mix(albedo, kind.accent.rgb * (0.75 + 0.5 * h0), moss);
+    let lichen = smoothstep(0.24, 0.76, cap) * smoothstep(0.32, 0.64, h0);
+    let moss = smoothstep(0.40, 0.85, cap) * smoothstep(0.19, 0.59, h0 + 0.15 * in.shade);
+    albedo = mix(albedo, vec3<f32>(0.084, 0.095, 0.058), 0.75 * lichen);
+    albedo = mix(albedo, kind.accent.rgb * (0.68 + 0.36 * h0), moss);
+    let skirt = (1.0 - damp) * (1.0 - smoothstep(0.27, 0.69, in.rise + 0.18 * (h0 - 0.5)));
+    albedo = mix(albedo, vec3<f32>(0.032, 0.028, 0.019), skirt);
     let wet = 1.0 - smoothstep(kind.tip.w + 0.05, kind.tip.w + 0.30, p.y);
     albedo *= 1.0 - 0.45 * wet;
 
     let towards = u.sun_direction.xyz;
-    let sun_seen = growth_sunlight(p, n_geo);
+    let sun_seen = growth_sunlight(p, n_geo) * (1.0 - 0.76 * skirt);
     let terminator = smoothstep(-0.05, 0.12, dot(n_geo, towards));
     let direct = u.sun.rgb * max(dot(n, towards), 0.0) * terminator * sun_seen;
     let under = smoothstep(-0.7, 0.4, n_geo.y) * smoothstep(0.08, 0.39, in.rise);
     let sky_light = ambient(n) * (1.0 - 0.4 * clamp(in.shade, 0.0, 1.0)) * (0.45 + 0.55 * under);
     let half_way = normalize(towards + to_eye);
     let lit = max(dot(n, half_way), 0.0);
-    let gloss = pow(lit, 14.0) * 0.025 * (1.0 - moss) + pow(lit, 86.0) * 0.41 * wet * (1.0 - 0.65 * moss);
+    let gloss = pow(lit, 14.0) * 0.009 * (1.0 - moss) + pow(lit, 86.0) * 0.41 * wet * (1.0 - 0.65 * moss);
     var seen_sky = reflect(-to_eye, n);
     seen_sky.y = abs(seen_sky.y);
     let rim = 1.0 - clamp(dot(n, to_eye), 0.0, 1.0);

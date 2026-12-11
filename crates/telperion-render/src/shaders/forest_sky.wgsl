@@ -138,21 +138,31 @@ fn valley_veil(direction: vec3<f32>, facing: f32, rise: f32, drift: vec2<f32>) -
     return vec4<f32>(mix(u.sky_horizon.rgb, gold, 0.55) + glow, cover);
 }
 
-/// Periodic 2D coordinates on a circle around the horizon so distant mountain
-/// ranges wrap 360 degrees seamlessly with zero azimuth seam.
-fn ridge_height(ring: vec2<f32>, freq: f32, seed: vec2<f32>, jagged: f32) -> f32 {
+/// Sample a circle so the skyline closes at every azimuth. Fold each
+/// octave into a sharp crest. A high parent carries broken shoulders
+/// into the next octave while scree settles into the valleys.
+fn ridge_height(ring: vec2<f32>, freq: f32, seed: vec2<f32>) -> f32 {
+    let turn = mat2x2<f32>(0.8, 0.6, -0.6, 0.8);
     let p = ring * freq + seed;
-    let broad = valley_fbm(p, 4, 1.0);
-    let mid = valley_fbm(p * 2.3 + vec2<f32>(7.3, -3.1), 3, 1.0);
-    let crown_fuzz = jagged * (value_noise(ring * (freq * 22.0) + seed * 3.7) - 0.5);
-    return broad * 0.68 + mid * 0.32 + crown_fuzz;
+    let mass = value_noise(p);
+    var height = 0.25 + 0.47 * mass;
+    var q = turn * p * 2.35 + vec2<f32>(7.3, -3.1);
+    var weight = 0.29;
+    var shoulder = 0.68 + 0.32 * mass;
+    for (var i = 0; i < 5; i++) {
+        let flank = value_noise(q);
+        let crest = 1.0 - abs(2.0 * flank - 1.0);
+        let ridge = crest * crest;
+        // Keep some signed relief: a steep scarp above a gentler dip slope.
+        height += weight * shoulder * (0.56 * (ridge - 0.46) + 0.54 * (flank - 0.5));
+        shoulder = 0.53 + 0.47 * ridge;
+        weight *= 0.55;
+        q = turn * q * 2.27 + vec2<f32>(3.1, 1.7);
+    }
+    return height;
 }
 
-/// Four overlapping atmospheric distant forested mountain ranges behind the
-/// sculpted valley: low, softly rolling ridges shaded with cool alpine
-/// blue-slate shadow flanks, warm sunlit faces, misty troughs, and subtle
-/// evergreen canopy texture on the closer hills so the valley dissolves
-/// organically into endless mountain country.
+/// Four overlapping alpine ranges, from pale summits to wooded foothills.
 fn valley_mountains(direction: vec3<f32>, clear: vec3<f32>, facing: f32) -> vec3<f32> {
     let horiz = length(direction.xz);
     let ring = select(vec2<f32>(1.0, 0.0), direction.xz / max(horiz, 1e-4), horiz > 1e-4);
@@ -176,33 +186,34 @@ fn valley_mountains(direction: vec3<f32>, clear: vec3<f32>, facing: f32) -> vec3
         );
         let freq = 2.5 + 0.75 * lf;
         let seed = vec2<f32>(lf * 13.7 + 4.2, lf * -9.3 + 1.8);
-        let jagged = select(0.0, select(0.036, 0.020, layer == 1), layer <= 1);
         // Space the nearer foothills down into the valley. The camera's
         // height changes their apparent elevation, including in the mirror.
         let base_y = -0.078 + 0.021 * lf - u.eye.y / dist;
         let amp_y = 0.116 + 0.006 * lf;
 
-        let h0 = ridge_height(ring, freq, seed, jagged);
+        let h0 = ridge_height(ring, freq, seed);
         let ridge_y = base_y + amp_y * h0;
 
-        let soft = 0.0018 + 0.0012 * lf;
+        let soft = 0.00085 + 0.00035 * lf;
         let mask = 1.0 - smoothstep(ridge_y - soft, ridge_y + soft, direction.y);
         if (mask <= 0.0) {
             continue;
         }
         // Slope lighting plus 2D hillside relief so flanks have subtle 3D form.
-        let eps = 0.012;
+        let eps = 0.008;
         let ring_r = normalize(ring + tang * eps);
-        let h1 = ridge_height(ring_r, freq, seed, 0.0);
-        let slope = clamp((h1 - h0) / eps * 0.60, -1.0, 1.0);
+        let h1 = ridge_height(ring_r, freq, seed);
+        let slope = clamp((h0 - h1) * amp_y / eps, -1.0, 1.0);
         let depth_below = max((ridge_y - direction.y) / amp_y, 0.0);
         let flank_tex = valley_fbm(
             ring * (18.5 + 2.0 * lf) + vec2<f32>(depth_below * 1.9, -depth_below * 1.3) + seed,
             3,
             1.0,
         );
+        // Lose the crest's directional relief down in the misty troughs.
+        let facet = slope * sun_side * (1.0 - smoothstep(0.0, 0.14 + 0.21 * flank_tex, depth_below));
         let lit = clamp(
-            0.38 + 0.50 * slope * sun_side + 0.16 * dot(ring, sun_h) + 0.16 * (flank_tex - 0.5),
+            0.42 + 0.45 * facet - 0.14 * dot(ring, sun_h) + 0.22 * (flank_tex - 0.5),
             0.10,
             1.0,
         );
@@ -223,7 +234,8 @@ fn valley_mountains(direction: vec3<f32>, clear: vec3<f32>, facing: f32) -> vec3
         let fog = 0.29 + 0.53 * extinction + 0.029 * lf - (0.12 * lit + 0.09 * flank_tex - 0.09) * (1.0 - extinction);
         let trough_mist = smoothstep(0.22, 0.97, depth_below) * (0.24 + 0.12 * lf) * (1.3 - flank_tex);
         let atm = mix(cool_haze, warm_mist, 0.22 + 0.26 * max(facing, 0.0) + 0.33 * trough_mist);
-        let layer_col = mix(shaded, atm, clamp(fog + trough_mist * (1.0 - fog) * 0.55, 0.0, 0.92));
+        let mist = clamp(fog + trough_mist * (1.0 - fog) * 0.55, 0.0, 0.92);
+        let layer_col = mix(shaded, atm * (1.0 + 0.052 * facet), mist);
         let far_fade = select(1.0, 0.68, layer == 3);
         out = mix(out, layer_col, mask * far_fade);
     }

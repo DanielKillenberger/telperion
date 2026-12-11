@@ -19,28 +19,22 @@ const FOAM = vec3<f32>(0.52, 0.54, 0.53);
 /// mirrored picture was drawn.
 const BANK_MIRROR = vec3<f32>(0.034, 0.054, 0.026);
 
-/// The slope of the creek's surface: six wavelets 1.6 to 0.21 m long, each
-/// a straight train on its own fixed heading, four running downstream
-/// (towards -z) and two across it on the breeze, over a fine fBm whose
-/// gradient drifts with the current. A slow warp moves the place itself a
-/// few centimetres to bend the crests; no heading or phase is ever taken
-/// from noise, so no phase grows with distance into contour rings. A band
-/// fades once its wavelength spans under a few pixels, so the far water
-/// settles into a calm mirror instead of sparkling noise.
+/// Six dispersive wavelets cross a slowly bending current. Vary their
+/// amplitudes over the bends, keeping each phase speed fixed so the
+/// pattern cannot wind up into rings over time. Unresolved waves fade.
 // xy = slopes, z = converging curvature of the same wave field.
 fn terrain_ripple(place: vec2<f32>, time: f32, texel: f32, current: f32) -> vec3<f32> {
     let warp = vec2<f32>(
-        value_noise(place * 0.31 + vec2<f32>(1.3, time * 0.07)),
-        value_noise(place * 0.31 + vec2<f32>(-4.1, 2.6 - time * 0.05)),
+        value_noise(place * vec2<f32>(0.28, 0.19) + vec2<f32>(1.3, time * 0.07)),
+        value_noise(place * vec2<f32>(0.39, 0.32) + vec2<f32>(-4.1, 2.6 + time * 0.12)),
     ) - 0.5;
-    // Two streams slide past each other. Blend amplitudes, never the
-    // coefficient of time in a phase (that would wind up at the banks).
-    let p = place + warp * (0.24 + 0.29 * current);
+    let p = place + warp * (0.29 + 0.86 * current);
+    let cross_flow = current * (warp.x - 0.65 * warp.y);
     var focus = 0.0;
     let steepness = (0.022 + 0.026 * u.wind.z) * 0.62;
-    let headings = array<f32, 6>(-0.34, 0.27, -1.02, 0.86, 1.62, -0.58);
-    let lengths = array<f32, 6>(1.6, 1.05, 0.72, 0.47, 0.31, 0.21);
-    let shares = array<f32, 6>(1.0, 0.85, 0.7, 0.58, 0.46, 0.36);
+    let headings = array<f32, 6>(-0.82, 1.19, -1.43, 0.26, 1.84, -0.56);
+    let lengths = array<f32, 6>(1.94, 1.63, 0.89, 0.54, 0.35, 0.21);
+    let shares = array<f32, 6>(0.76, 0.78, 0.64, 0.49, 0.39, 0.30);
     var slope = vec2<f32>(0.0);
     for (var i = 0; i < 6; i++) {
         let heading = headings[i];
@@ -52,7 +46,8 @@ fn terrain_ripple(place: vec2<f32>, time: f32, texel: f32, current: f32) -> vec3
         let phase = k * dot(dir, p) - omega * time + f32(i) * 1.7;
         let kept = terrain_pass(2.3 * texel / lengths[i]);
         let fast = select(1.0 - current, current, i < 4);
-        let amplitude = steepness * shares[i] * kept * (0.52 + 0.75 * fast);
+        let swell = select(-cross_flow, cross_flow, dir.x > 0.0);
+        let amplitude = steepness * shares[i] * kept * (0.52 + 0.65 * fast + 0.58 * swell);
         slope += dir * (amplitude * cos(phase));
         focus += amplitude * k * sin(phase);
     }
