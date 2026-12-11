@@ -12,9 +12,9 @@ use telperion_core::{
 use super::*;
 use crate::{
     buffer::Held,
-    curve::VERTEX_FLOATS,
     device::{Gpu, RenderError},
     forest::{
+        arena::FOREST_WOOD_VERTEX_FLOATS,
         gpu_table::{ForestGpuTable, ForestMaterialGpu, ForestTreeGpu},
         TreePlacement,
     },
@@ -65,6 +65,7 @@ fn push_dummy_tree_row(table: &mut ForestGpuTable, tree_id: u32, bounds: Bounds)
         1.0,
         None,
         0.0,
+        [0.0; 4],
     );
     dummy_row.wind_sway = [0.0; 4];
     let pushed = table.push_tree(dummy_row).expect("tree row pushed");
@@ -241,14 +242,14 @@ fn real_oak_gpu_tessellation_scales_continuously_with_distance_and_culls_behind(
     assert_eq!(arena.draw_targets(false).count(), 1);
     assert_eq!(arena.draw_targets(true).count(), 0);
 
-    // Inspect emitted GPU vertices to verify finite 40-byte layout, unit normals, and tree_id.
+    // Inspect emitted GPU vertices to verify finite 44-byte layout, unit normals, tree_id, and limb.
     let (vbuf, _, _, _) = arena
         .draw_targets(false)
         .next()
         .expect("steady output buffer");
-    let raw_v = read_buffer_head(&gpu, vbuf, VERTEX_FLOATS * 4 * 4);
+    let raw_v = read_buffer_head(&gpu, vbuf, FOREST_WOOD_VERTEX_FLOATS * 4 * 4);
     let floats: &[f32] = bytemuck::cast_slice(&raw_v);
-    for chunk in floats.chunks_exact(VERTEX_FLOATS as usize) {
+    for chunk in floats.chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize) {
         assert!(
             chunk[..9].iter().all(|v| v.is_finite()),
             "non-finite vertex: {chunk:?}"
@@ -259,6 +260,7 @@ fn real_oak_gpu_tessellation_scales_continuously_with_distance_and_culls_behind(
             "normal not unit length: {n_len}"
         );
         assert_eq!(chunk[9].to_bits(), 0, "word 9 must encode tree_id=0");
+        assert_eq!(chunk[10].to_bits(), 0, "word 10 must encode local_limb=0");
     }
 
     // Turning camera away culls all segments cleanly to 0 triangles.
@@ -643,6 +645,250 @@ fn render_freezes_automatic_tier_promotion_during_capacity_retry() {
     assert_eq!(
         still.stats.triangles, expected.stats.triangles,
         "retried render() must match unconstrained reference triangle count"
+    );
+}
+
+#[test]
+fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    // Build a synthetic curve with one fluted trunk run (r=0.35 m) and one
+    // fine twig run (r=0.005 m < WOOD_CURVE_MIN_RADIUS) on limb 3.
+    let mut curve = Curve {
+        points: vec![
+            CurvePoint {
+                centre: Vec3::new(0.0, 0.0, 0.0),
+                radius: 0.35,
+                along: 0.0,
+                normal: Vec3::new(1.0, 0.0, 0.0),
+                binormal: Vec3::new(0.0, 0.0, 1.0),
+            },
+            CurvePoint {
+                centre: Vec3::new(0.0, 2.0, 0.0),
+                radius: 0.35,
+                along: 2.0,
+                normal: Vec3::new(1.0, 0.0, 0.0),
+                binormal: Vec3::new(0.0, 0.0, 1.0),
+            },
+            CurvePoint {
+                centre: Vec3::new(0.5, 2.0, 0.0),
+                radius: 0.005,
+                along: 0.0,
+                normal: Vec3::new(0.0, 1.0, 0.0),
+                binormal: Vec3::new(0.0, 0.0, 1.0),
+            },
+            CurvePoint {
+                centre: Vec3::new(1.5, 2.5, 0.0),
+                radius: 0.004,
+                along: 1.1,
+                normal: Vec3::new(0.0, 1.0, 0.0),
+                binormal: Vec3::new(0.0, 0.0, 1.0),
+            },
+        ],
+        runs: vec![
+            CurveRun {
+                first: 0,
+                count: 2,
+                largest_radius: 0.35,
+                trunk: true,
+                parent: u32::MAX,
+                section: None,
+            },
+            CurveRun {
+                first: 2,
+                count: 2,
+                largest_radius: 0.005,
+                trunk: false,
+                parent: 1,
+                section: None,
+            },
+        ],
+        clusters: Vec::new(),
+        sections: Vec::new(),
+        lobe_depth: 0.22,
+        twist_rate: 0.5,
+        height: 4.0,
+        lobes: 5,
+    };
+    let (pts, segs) = pack_detail_tree_curve(0, &curve, &[0, 3]);
+    assert_eq!(segs.len(), 2, "both trunk and fine twig must pack");
+    assert_eq!(segs[1].flags >> 8, 3, "fine twig must carry local_limb=3");
+
+    let mut page = CurvePage::new();
+    let (first_segment, segment_count) = page.push_packed(&pts, &segs);
+    let hard_limit = gpu
+        .device
+        .limits()
+        .max_buffer_size
+        .min(gpu.device.limits().max_storage_buffer_binding_size)
+        & !3;
+    page.upload_full(&gpu, hard_limit);
+    let span = CurveSpan {
+        page: 0,
+        first_segment,
+        segment_count,
+    };
+
+    let mut table = ForestGpuTable::new(&gpu.device.limits());
+    let mat_id = table
+        .intern_material(ForestMaterialGpu::zeroed())
+        .expect("material");
+    let mut row = ForestTreeGpu::new(
+        TreePlacement::default(),
+        mat_id,
+        Bounds {
+            min: Vec3::new(-1.0, 0.0, -1.0),
+            max: Vec3::new(2.0, 3.0, 1.0),
+        },
+        telperion_core::foliage::Reference {
+            min: Vec3::ZERO,
+            extent: Vec3::new(1.0, 1.0, 1.0),
+        },
+        0.05,
+        1.0,
+        None,
+        0.0,
+        [
+            curve.lobe_depth as f32,
+            curve.twist_rate as f32,
+            curve.lobes as f32,
+            (1.0 / curve.height) as f32,
+        ],
+    );
+    row.wind_meta = [0.0, 4.0, 0.0, 0.0]; // detail_blend = 0.0
+    table.push_tree(row).expect("tree");
+    table.sync(&gpu);
+
+    let mut arena = ForestCurveArena::new(&gpu);
+    let close_cam = Camera {
+        position: Vec3::new(0.0, 1.5, 4.0),
+        target: Vec3::new(0.0, 1.5, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.1,
+        far: 500.0,
+    };
+    let run_detail =
+        |arena: &mut ForestCurveArena, table: &ForestGpuTable, hash: u64| -> (u32, Vec<f32>) {
+            arena
+                .prepare_selected_with_detail(
+                    &gpu,
+                    table,
+                    &[],
+                    &[(span, 16.0)],
+                    std::slice::from_ref(&page),
+                    hash,
+                    1,
+                    &close_cam,
+                    (1920, 1080),
+                    true,
+                )
+                .expect("prepare detail");
+            let mut enc = gpu.encoder(&Default::default());
+            {
+                let mut pass = enc.begin_compute_pass(&Default::default());
+                arena.dispatch(&mut pass);
+            }
+            arena.finish(&mut enc);
+            gpu.submit([enc.finish()]);
+            arena.submitted();
+            let (tris, _) = arena.read_drawn_triangles_blocking(&gpu).expect("read");
+            let (vbuf, _, _, _) = arena.draw_targets(false).next().expect("detail vbuf");
+            let raw = read_buffer_head(&gpu, vbuf, FOREST_WOOD_VERTEX_FLOATS * 4 * 64);
+            let floats: Vec<f32> = bytemuck::cast_slice(&raw).to_vec();
+            (tris, floats)
+        };
+
+    // At detail_blend = 0.0, fine twig is culled while fluted trunk emits > 0 tris
+    // with radial lobe modulation matching `lobe_depth = 0.22`.
+    let (tris_zero, verts_zero) = run_detail(&mut arena, &table, 1);
+    assert!(
+        tris_zero >= 24,
+        "close fluted trunk must tessellate finely, got {tris_zero}"
+    );
+    let mut min_r = f32::INFINITY;
+    let mut max_r = 0.0f32;
+    for chunk in verts_zero
+        .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
+        .take(24)
+    {
+        assert!(chunk[..9].iter().all(|v| v.is_finite()));
+        let r = chunk[8];
+        if r > 0.1 {
+            min_r = min_r.min(r);
+            max_r = max_r.max(r);
+        }
+    }
+    assert!(
+        max_r / min_r > 1.25,
+        "fluted trunk must modulate radius (min={min_r:.4}, max={max_r:.4})"
+    );
+
+    // At detail_blend = 1.0, fine twig emits additional geometry cleanly.
+    table.trees_mut()[0].wind_meta[3] = 1.0;
+    table.sync(&gpu);
+    let (tris_full, _) = run_detail(&mut arena, &table, 2);
+    assert!(
+        tris_full > tris_zero,
+        "detail_blend=1.0 must emit fine twigs ({tris_full} > {tris_zero})"
+    );
+
+    // Sub-pixel ribbon taper: compare ribbon emitted at r_px ~ 0.25 vs r_px ~ 0.60
+    // on a non-trunk segment (so taper applies).
+    curve.runs[0].trunk = false;
+    let (r_pts, r_segs) = pack_detail_tree_curve(0, &curve, &[0, 3]);
+    let mut r_page = CurvePage::new();
+    let (rf, rc) = r_page.push_packed(&r_pts, &r_segs);
+    r_page.upload_full(&gpu, hard_limit);
+    let r_span = CurveSpan {
+        page: 0,
+        first_segment: rf,
+        segment_count: rc,
+    };
+    let ribbon_radius_at_z = |z: f64, hash: u64| -> f32 {
+        let cam = Camera {
+            position: Vec3::new(0.0, 1.0, z),
+            target: Vec3::new(0.0, 1.0, 0.0),
+            field_of_view: FIELD_OF_VIEW,
+            near: 0.1,
+            far: 5_000.0,
+        };
+        let mut a = ForestCurveArena::new(&gpu);
+        a.prepare_selected_with_detail(
+            &gpu,
+            &table,
+            &[],
+            &[(r_span, z * z)],
+            std::slice::from_ref(&r_page),
+            hash,
+            1,
+            &cam,
+            (1920, 1080),
+            true,
+        )
+        .expect("ribbon prepare");
+        let mut enc = gpu.encoder(&Default::default());
+        {
+            let mut pass = enc.begin_compute_pass(&Default::default());
+            a.dispatch(&mut pass);
+        }
+        a.finish(&mut enc);
+        gpu.submit([enc.finish()]);
+        a.submitted();
+        let (tris, _) = a.read_drawn_triangles_blocking(&gpu).expect("ribbon read");
+        assert!(tris >= 2, "expected ribbon at z={z}, got {tris} tris");
+        let (vbuf, _, _, _) = a.draw_targets(false).next().expect("ribbon vbuf");
+        let raw = read_buffer_head(&gpu, vbuf, FOREST_WOOD_VERTEX_FLOATS * 4);
+        let floats: &[f32] = bytemuck::cast_slice(&raw);
+        assert!(floats[..9].iter().all(|v| v.is_finite()));
+        floats[8]
+    };
+    // At 1080p fov=45deg, ppm ≈ 1303.6 -> r=0.35 m gives r_px ≈ 0.25 at z=1800, r_px ≈ 0.60 at z=760.
+    let far_w = ribbon_radius_at_z(1800.0, 10);
+    let mid_w = ribbon_radius_at_z(760.0, 11);
+    assert!(
+        far_w > 0.0 && far_w < mid_w && (mid_w - 0.35).abs() < 1e-3,
+        "sub-pixel ribbon must taper smoothly from 0 ({far_w:.4}) up to full radius 0.35 ({mid_w:.4})"
     );
 }
 

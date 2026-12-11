@@ -265,7 +265,7 @@ function LandscapeViewer() {
         rendererRef.current = created;
         poolRef.current = new LandscapeWorkerPool();
         readyRef.current = true;
-        created.setTierPolicy(4, 380, 150, 0.3, 0.08);
+        created.setTierPolicy(16, 380, 150, 0.3, 0.08);
         created.enableSmoothTransitions();
         applyMood(DEFAULT_MOOD);
 

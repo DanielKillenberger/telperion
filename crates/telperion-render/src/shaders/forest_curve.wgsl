@@ -39,6 +39,8 @@ struct ForestTreeGpu {
     crown_min_valid: vec4<f32>,
     crown_max_phase: vec4<f32>,
     wind_sway: vec4<f32>,
+    curve_shape: vec4<f32>,
+    wind_meta: vec4<f32>,
 };
 
 struct Point {
@@ -63,9 +65,13 @@ struct Point {
 
 const TAU: f32 = 6.28318530718;
 const POINT_WORDS: u32 = 8u;
-const VERTEX_FLOATS: u32 = 10u;
+const VERTEX_FLOATS: u32 = 11u;
 const FLAG_ROOT: u32 = 1u;
 const FLAG_TRUNK: u32 = 2u;
+const FLAG_FINE_TWIG: u32 = 4u;
+const RIBBON_CULL_PX: f32 = 0.18;
+const RIBBON_FULL_PX: f32 = 0.55;
+const TUBE_START_PX: f32 = 1.15;
 
 fn index_of(group: vec3<u32>, local: u32) -> u32 {
     return (group.x + group.y * cfg.row_groups) * 256u + local;
@@ -151,13 +157,20 @@ fn count_segments(
     }
 
     let tree = trees[min(seg.tree_id, cfg.max_trees - 1u)];
+    let is_fine = (seg.flags & FLAG_FINE_TWIG) != 0u;
+    let detail_scale = select(1.0, clamp(tree.wind_meta.w, 0.0, 1.0), is_fine);
+    if (is_fine && detail_scale <= 1e-4) {
+        seg_counts[tid] = vec2<u32>(0u, src_id);
+        return;
+    }
+
     let sin_y = tree.sin_cos_mat_h.x;
     let cos_y = tree.sin_cos_mat_h.y;
     let wp0 = rotate_y(p0.centre, sin_y, cos_y) + tree.pos_yaw.xyz;
     let wp1 = rotate_y(p1.centre, sin_y, cos_y) + tree.pos_yaw.xyz;
     let world_mid = 0.5 * (wp0 + wp1);
     let half_len = 0.5 * length(span);
-    let max_r = max(p0.radius, p1.radius);
+    let max_r = max(p0.radius, p1.radius) * detail_scale;
 
     if (cfg.culling != 0u) {
         // Pad bounding sphere by 2.5 m so trunk/branch wind sway never clips at screen edges.
@@ -185,14 +198,14 @@ fn count_segments(
 
     var verts = 0u;
     var indices = 0u;
-    if (!is_root && r_px < 0.28) {
+    if (!is_root && r_px < RIBBON_CULL_PX) {
         verts = 0u;
         indices = 0u;
-    } else if (r_px < 1.15) {
+    } else if (r_px < TUBE_START_PX) {
         verts = 4u;
         indices = 6u;
     } else {
-        let sides = clamp(u32(round(2.6 * sqrt(r_px))), 4u, 12u);
+        let sides = clamp(u32(round(2.6 * sqrt(r_px))), 4u, 24u);
         verts = 2u * sides;
         indices = 6u * sides;
     }
@@ -288,6 +301,7 @@ fn write_vertex(
     radius: f32,
     clear: bool,
     tree_id: u32,
+    local_limb: u32,
 ) {
     let b = at * VERTEX_FLOATS;
     let y = select(pos.y, 0.0, clear && pos.y < 0.0);
@@ -301,15 +315,18 @@ fn write_vertex(
     out_vertices[b + 7u] = angle;
     out_vertices[b + 8u] = radius;
     out_vertices[b + 9u] = bitcast<f32>(tree_id);
+    out_vertices[b + 10u] = bitcast<f32>(local_limb);
 }
 
 fn emit_ribbon_end(
     p: Point,
+    drawn_r: f32,
     tg: vec3<f32>,
     local_eye: vec3<f32>,
     v_at: u32,
     clear: bool,
     tree_id: u32,
+    local_limb: u32,
 ) {
     var view = p.centre - local_eye;
     let vlen = length(view);
@@ -333,8 +350,8 @@ fn emit_ribbon_end(
     let n1 = normalize(facing + side * 0.65);
     let a0 = atan2(dot(n0, p.binormal), dot(n0, p.normal));
     let a1 = atan2(dot(n1, p.binormal), dot(n1, p.normal));
-    write_vertex(v_at + 0u, p.centre - side * p.radius, n0, p.along, a0, p.radius, clear, tree_id);
-    write_vertex(v_at + 1u, p.centre + side * p.radius, n1, p.along, a1, p.radius, clear, tree_id);
+    write_vertex(v_at + 0u, p.centre - side * drawn_r, n0, p.along, a0, drawn_r, clear, tree_id, local_limb);
+    write_vertex(v_at + 1u, p.centre + side * drawn_r, n1, p.along, a1, drawn_r, clear, tree_id, local_limb);
 }
 
 fn ortho_frame(p: Point, fallback_tg: vec3<f32>) -> mat3x3<f32> {
@@ -381,18 +398,40 @@ fn emit_segments(
     let seg = segments[count_rec.y];
     let p0 = load_point(seg.p0);
     let p1 = load_point(seg.p1);
-    let clear = (seg.flags & FLAG_TRUNK) == 0u;
+    let tree = trees[min(seg.tree_id, cfg.max_trees - 1u)];
+    let is_root = (seg.flags & FLAG_ROOT) != 0u;
+    let is_trunk = (seg.flags & FLAG_TRUNK) != 0u;
+    let is_fine = (seg.flags & FLAG_FINE_TWIG) != 0u;
+    let local_limb = seg.flags >> 8u;
+    let detail_scale = select(1.0, clamp(tree.wind_meta.w, 0.0, 1.0), is_fine);
+    let r0 = p0.radius * detail_scale;
+    let r1 = p1.radius * detail_scale;
+    let clear = !is_trunk;
     let tg = normalize(p1.centre - p0.centre);
 
+    let sin_y = tree.sin_cos_mat_h.x;
+    let cos_y = tree.sin_cos_mat_h.y;
+    let wp0 = rotate_y(p0.centre, sin_y, cos_y) + tree.pos_yaw.xyz;
+    let wp1 = rotate_y(p1.centre, sin_y, cos_y) + tree.pos_yaw.xyz;
+    let w_span = wp1 - wp0;
+    let w_len_sq = dot(w_span, w_span);
+    let t_near = select(
+        0.5,
+        clamp(dot(cfg.eye.xyz - wp0, w_span) / max(w_len_sq, 1e-10), 0.0, 1.0),
+        w_len_sq > 1e-10,
+    );
+    let dist = length(wp0 + w_span * t_near - cfg.eye.xyz);
+    let r_px = (max(r0, r1) * cfg.forward.w) / max(dist, cfg.eye.w);
+
     if (v_cnt == 4u) {
-        let tree = trees[min(seg.tree_id, cfg.max_trees - 1u)];
         let local_eye = rotate_y(
             cfg.eye.xyz - tree.pos_yaw.xyz,
-            -tree.sin_cos_mat_h.x,
-            tree.sin_cos_mat_h.y,
+            -sin_y,
+            cos_y,
         );
-        emit_ribbon_end(p0, tg, local_eye, v_off, clear, seg.tree_id);
-        emit_ribbon_end(p1, tg, local_eye, v_off + 2u, clear, seg.tree_id);
+        let taper = select(smoothstep(RIBBON_CULL_PX, RIBBON_FULL_PX, r_px), 1.0, is_root);
+        emit_ribbon_end(p0, r0 * taper, tg, local_eye, v_off, clear, seg.tree_id, local_limb);
+        emit_ribbon_end(p1, r1 * taper, tg, local_eye, v_off + 2u, clear, seg.tree_id, local_limb);
         out_indices[i_off + 0u] = v_off + 0u;
         out_indices[i_off + 1u] = v_off + 1u;
         out_indices[i_off + 2u] = v_off + 2u;
@@ -405,20 +444,52 @@ fn emit_segments(
     let sides = i_cnt / 6u;
     let f0 = ortho_frame(p0, tg);
     let f1 = ortho_frame(p1, tg);
-    let slope = clamp((p1.radius - p0.radius) / max(p1.along - p0.along, 1e-4), -2.0, 2.0);
+    let slope = clamp((r1 - r0) / max(p1.along - p0.along, 1e-4), -2.0, 2.0);
     let ring1 = v_off + sides;
+
+    let lobe_depth = tree.curve_shape.x;
+    let twist_rate = tree.curve_shape.y;
+    let lobes = u32(max(tree.curve_shape.z, 0.0) + 0.5);
+    let inv_h = tree.curve_shape.w;
+    let flute_active = is_trunk && lobes > 0u && lobe_depth != 0.0 && inv_h > 0.0;
+    let flute_d = select(0.0, lobe_depth * smoothstep(4.0, 10.0, r_px), flute_active);
+    let phase0 = TAU * twist_rate * (p0.along * inv_h);
+    let phase1 = TAU * twist_rate * (p1.along * inv_h);
 
     for (var k = 0u; k < sides; k++) {
         let angle = TAU * f32(k) / f32(sides);
         let ca = cos(angle);
         let sa = sin(angle);
+
         let rad0 = f0[0] * ca + f0[1] * sa;
-        let nrm0 = normalize(rad0 - f0[2] * slope);
-        write_vertex(v_off + k, p0.centre + rad0 * p0.radius, nrm0, p0.along, angle, p0.radius, clear, seg.tree_id);
+        let around0 = f0[1] * ca - f0[0] * sa;
+        var prof0 = 1.0;
+        var turn0 = 0.0;
+        if (flute_d != 0.0) {
+            let a0 = f32(lobes) * (angle + phase0);
+            prof0 = 1.0 + flute_d * cos(a0);
+            turn0 = -flute_d * f32(lobes) * sin(a0);
+        }
+        let w0 = r0 * prof0;
+        let nr0 = max(r0, 1e-5);
+        let nw0 = nr0 * prof0;
+        let nrm0 = normalize(rad0 * nw0 - around0 * (nr0 * turn0) - f0[2] * (nw0 * slope * prof0));
+        write_vertex(v_off + k, p0.centre + rad0 * w0, nrm0, p0.along, angle, w0, clear, seg.tree_id, local_limb);
 
         let rad1 = f1[0] * ca + f1[1] * sa;
-        let nrm1 = normalize(rad1 - f1[2] * slope);
-        write_vertex(ring1 + k, p1.centre + rad1 * p1.radius, nrm1, p1.along, angle, p1.radius, clear, seg.tree_id);
+        let around1 = f1[1] * ca - f1[0] * sa;
+        var prof1 = 1.0;
+        var turn1 = 0.0;
+        if (flute_d != 0.0) {
+            let a1 = f32(lobes) * (angle + phase1);
+            prof1 = 1.0 + flute_d * cos(a1);
+            turn1 = -flute_d * f32(lobes) * sin(a1);
+        }
+        let w1 = r1 * prof1;
+        let nr1 = max(r1, 1e-5);
+        let nw1 = nr1 * prof1;
+        let nrm1 = normalize(rad1 * nw1 - around1 * (nr1 * turn1) - f1[2] * (nw1 * slope * prof1));
+        write_vertex(ring1 + k, p1.centre + rad1 * w1, nrm1, p1.along, angle, w1, clear, seg.tree_id, local_limb);
     }
 
     for (var k = 0u; k < sides; k++) {

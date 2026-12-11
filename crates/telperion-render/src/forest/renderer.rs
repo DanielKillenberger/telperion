@@ -26,6 +26,7 @@ use crate::{
         terrain::{TerrainGpu, TerrainPipelines},
         tree::{reset_hero_wind, ForestTree},
         undergrowth::{UndergrowthGpu, UndergrowthPipelines},
+        wind_pool::ForestWindPool,
         TierPolicy, TreePlacement,
     },
     pass::{self, Surface, Target, MULTISAMPLE},
@@ -36,7 +37,7 @@ use crate::{
 };
 
 #[cfg(not(target_arch = "wasm32"))]
-use crate::{forest::ForestTier, Frame, FrameStats, Still};
+use crate::{Frame, FrameStats, Still};
 
 /// Per-frame statistics reported by `ForestRenderer::draw` and `draw_timed`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -84,6 +85,7 @@ pub struct ForestRenderer {
     pub(super) gpu_table: ForestGpuTable,
     pub(super) batch: ForestBatch,
     pub(super) hero_pool: HeroPool,
+    pub(super) wind_pool: ForestWindPool,
     pub(super) batch_light_uniform: Owned,
     pub(super) batch_light_group: wgpu::BindGroup,
     pub(super) batch_state: BatchState,
@@ -169,6 +171,7 @@ impl ForestRenderer {
         let near_shadow_state = NearShadowState::new(&gpu, &batch);
         let policy = TierPolicy::default();
         let hero_pool = HeroPool::with_capacity(policy.max_heroes);
+        let wind_pool = ForestWindPool::new(&gpu);
         Self {
             gpu,
             scene,
@@ -184,6 +187,7 @@ impl ForestRenderer {
             gpu_table,
             batch,
             hero_pool,
+            wind_pool,
             batch_light_uniform,
             batch_light_group,
             batch_state: BatchState::new(),
@@ -254,7 +258,7 @@ impl ForestRenderer {
             + self.foliage_selector.bytes()
             + self.shadow_state.foliage_bytes()
             + self.near_shadow_state.foliage_bytes();
-        let gpu_table = self.gpu_table.bytes();
+        let gpu_table = self.gpu_table.bytes() + self.wind_pool.bytes();
         let hero_pool = self.hero_pool.bytes();
         // The creek's mirror is the ground's own, and lives only while it does.
         let terrain = self.terrain.as_ref().map_or(0, |ground| {
@@ -419,6 +423,7 @@ impl ForestRenderer {
         self.foliage_selector.clear();
         self.gpu_table.clear();
         self.hero_pool.clear();
+        self.wind_pool.clear(&self.gpu);
         self.pending_heroes.clear();
         self.batch_state.clear();
         self.shadow_state.clear();
@@ -487,9 +492,7 @@ impl ForestRenderer {
             self.shadow_state.invalidate();
             self.near_shadow_state.invalidate();
             self.foliage_selector.invalidate();
-            for slot in self.hero_pool.slots_mut() {
-                slot.last_selection = None;
-            }
+            self.curve_arena.invalidate();
         }
     }
 
@@ -565,28 +568,12 @@ impl ForestRenderer {
         let frame = self.frame("forest still", (width, height));
         let (stats, curve_triangles) =
             self.draw_blocking(camera, (width, height), frame.target())?;
-        let mut hero_triangles = 0u32;
-        for slot in self.hero_pool.slots() {
-            if self
-                .trees
-                .get(slot.tree_id)
-                .is_some_and(|t| t.last_tier == ForestTier::Hero)
-            {
-                if let Some(target) = slot.wood_hero.as_ref().and_then(|c| c.camera.as_ref()) {
-                    let report = target.report(&self.gpu);
-                    hero_triangles = hero_triangles
-                        .saturating_add(report.tube_triangles)
-                        .saturating_add(report.ribbon_triangles);
-                }
-            }
-        }
         let frame_stats = FrameStats {
             draw_calls: stats.draw_calls,
             triangles: stats
                 .triangles
                 .saturating_sub(self.last_drawn_curve_tris)
-                .saturating_add(curve_triangles)
-                .saturating_add(hero_triangles),
+                .saturating_add(curve_triangles),
             instances: stats.foliage_instances,
         };
         crate::headless::readback(&self.gpu, &frame, width, height, frame_stats)
@@ -597,12 +584,6 @@ impl ForestRenderer {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = None;
             self.last_curve_error = None;
             self.last_foliage_error = None;
-            for slot in self.hero_pool.slots_mut() {
-                if let Some(hero) = slot.wood_hero.as_mut() {
-                    hero.forget();
-                }
-                slot.last_selection = None;
-            }
             self.shadow_state.invalidate();
             self.near_shadow_state.invalidate();
             self.foliage_selector.invalidate();

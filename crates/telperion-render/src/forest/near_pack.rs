@@ -9,12 +9,12 @@ use crate::{
     buffer::Owned,
     device::{Gpu, Result},
     forest::{
-        arena::{FoliageArena, WoodArena},
+        arena::{FoliageArena, WoodArena, DETAIL_PAGE_FLAG},
         batch::{ForestBatch, ForestLightUniform, PackFoliageJob, PackWoodJob, WoodPackBuffer},
         csm::{bounds_overlap, intersects_near_frustum},
         hero_pool::HeroPool,
         pack_cache::FoliageBatchSlot,
-        tree::ForestTree,
+        tree::{active_foliage_count_for, ForestTree},
         ForestTier, TierPolicy,
     },
     scene::SceneRow,
@@ -46,6 +46,7 @@ pub(super) struct NearShadowState {
     pub(super) wood_packs: Vec<WoodPackBuffer>,
     pub(super) foliage_packs: BTreeMap<(u32, u32), FoliageBatchSlot>,
     pub(super) bucket_lights: Vec<(Owned, wgpu::BindGroup)>,
+    pub(super) detail_bucket_lights: Vec<(Owned, wgpu::BindGroup)>,
     pub(super) batch_light_uniform: Owned,
     pub(super) batch_light_group: wgpu::BindGroup,
     pack_key: Option<NearPackKey>,
@@ -63,6 +64,7 @@ impl NearShadowState {
             wood_packs: Vec::new(),
             foliage_packs: BTreeMap::new(),
             bucket_lights: Vec::new(),
+            detail_bucket_lights: Vec::new(),
             batch_light_uniform,
             batch_light_group,
             pack_key: None,
@@ -77,6 +79,7 @@ impl NearShadowState {
         self.wood_packs.clear();
         self.foliage_packs.clear();
         self.bucket_lights.clear();
+        self.detail_bucket_lights.clear();
         self.pack_key = None;
         self.dirty = false;
         self.near_heroes.clear();
@@ -105,7 +108,12 @@ impl NearShadowState {
 
     pub(super) fn foliage_bytes(&self) -> u64 {
         let packs: u64 = self.foliage_packs.values().map(|s| s.pack.bytes()).sum();
-        let lights: u64 = self.bucket_lights.iter().map(|(b, _)| b.size()).sum();
+        let lights: u64 = self
+            .bucket_lights
+            .iter()
+            .chain(self.detail_bucket_lights.iter())
+            .map(|(b, _)| b.size())
+            .sum();
         packs + lights
     }
 
@@ -178,6 +186,8 @@ impl NearShadowState {
         batch: &ForestBatch,
         wood_arena: &WoodArena,
         foliage_arena: &FoliageArena,
+        hero_pool: &HeroPool,
+        dummy_leaf_limbs: &wgpu::Buffer,
         trees: &[ForestTree],
         near_batched: &[usize],
         revision: u64,
@@ -193,10 +203,14 @@ impl NearShadowState {
         ForestBatch::write_shadow_light(gpu, &self.batch_light_uniform, &wood_light);
 
         let mut total_leaves = 0u32;
-        for &i in near_batched {
+        for &i in near_batched.iter().chain(self.near_heroes.iter()) {
             let tree = &trees[i];
-            total_leaves =
-                total_leaves.saturating_add(tree.active_foliage_count(tree.active_prefix).0);
+            let active = if let Some((span, _)) = hero_pool.detail_foliage_span(i) {
+                active_foliage_count_for(span, tree.active_prefix).0
+            } else {
+                tree.active_foliage_count(tree.active_prefix).0
+            };
+            total_leaves = total_leaves.saturating_add(active);
         }
         let near_stride = total_leaves
             .div_ceil(TARGET_NEAR_SHADOW_INSTANCES)
@@ -207,6 +221,11 @@ impl NearShadowState {
             self.bucket_lights
                 .push(batch.create_shadow_light_buffer(gpu, "forest near shadow bucket light"));
         }
+        while self.detail_bucket_lights.len() < num_buckets {
+            self.detail_bucket_lights.push(
+                batch.create_shadow_light_buffer(gpu, "forest near shadow detail bucket light"),
+            );
+        }
         for (b, bucket) in foliage_arena.buckets().iter().enumerate() {
             let uniform = ForestLightUniform {
                 matrix: near_light.view_projection,
@@ -214,10 +233,16 @@ impl NearShadowState {
                 centre: bucket.caster_shape,
             };
             ForestBatch::write_shadow_light(gpu, &self.bucket_lights[b].0, &uniform);
+            let detail_uniform = ForestLightUniform {
+                matrix: near_light.view_projection,
+                caster: [near_stride as f32, wind_strength, 16.0, 1.0],
+                centre: bucket.caster_shape,
+            };
+            ForestBatch::write_shadow_light(gpu, &self.detail_bucket_lights[b].0, &detail_uniform);
         }
 
         let key = NearPackKey {
-            revision,
+            revision: revision ^ hero_pool.detail_revision(),
             caster_hash: caster_hash ^ u64::from(near_stride),
         };
         if self.pack_key.as_ref() == Some(&key) {
@@ -245,12 +270,20 @@ impl NearShadowState {
                     *out_offset = out_offset.saturating_add(span.index_count);
                 }
             }
-            if let Some(span) = tree.foliage {
-                let active = tree.active_foliage_count(tree.active_prefix).0;
+        }
+        for &i in near_batched.iter().chain(self.near_heroes.iter()) {
+            let tree = &trees[i];
+            let active_span = if let Some((span, _)) = hero_pool.detail_foliage_span(i) {
+                Some((span, span.page | DETAIL_PAGE_FLAG))
+            } else {
+                tree.foliage.map(|span| (span, span.page))
+            };
+            if let Some((span, page_key)) = active_span {
+                let active = active_foliage_count_for(span, tree.active_prefix).0;
                 let count = active.div_ceil(near_stride);
                 if count > 0 {
                     let entry = fol_jobs
-                        .entry((span.bucket, span.page))
+                        .entry((span.bucket, page_key))
                         .or_insert_with(|| (Vec::new(), 0));
                     entry.0.push(PackFoliageJob {
                         placement_base: span.first_placement,
@@ -279,9 +312,18 @@ impl NearShadowState {
                 .entry(*bp)
                 .or_insert_with(|| FoliageBatchSlot::new(gpu));
             slot.pack.prepare(gpu, jobs, *total)?;
-            if let Some(page) = foliage_arena.page(bp.1) {
+            let is_detail = (bp.1 & DETAIL_PAGE_FLAG) != 0;
+            let raw_page = bp.1 & !DETAIL_PAGE_FLAG;
+            if is_detail {
+                if let Some(dpage) = hero_pool.detail_foliage_page(raw_page) {
+                    if let (Some(pb), Some(lb)) = (dpage.placements_buffer(), dpage.limbs_buffer())
+                    {
+                        slot.sync_group(gpu, batch, pb, dpage.generation(), lb);
+                    }
+                }
+            } else if let Some(page) = foliage_arena.page(raw_page) {
                 if let Some(page_buf) = page.buffer() {
-                    slot.sync_group(gpu, batch, page_buf, page.generation());
+                    slot.sync_group(gpu, batch, page_buf, page.generation(), dummy_leaf_limbs);
                 }
             }
         }
@@ -324,16 +366,20 @@ fn near_caster_hash(
         hash ^= word;
         hash = hash.wrapping_mul(PRIME);
     };
+    mix(hero_pool.detail_revision());
     mix(near_heroes.len() as u64);
     for &i in near_heroes {
         mix(i as u64);
         if let Some(slot) = hero_pool.get(i) {
-            let (shadow_active, shadow_prefix) = slot.foliage.shadow_prefix();
-            let (_, wind_blend, _) = trees[i].hero_transition_weights();
+            let wind_blend = trees[i].wind_blend();
             mix(u64::from(slot.wood_mid_shadow.is_some()));
-            mix(u64::from(shadow_active));
-            mix(u64::from(shadow_prefix.to_bits()));
-            mix(u64::from(slot.foliage.effective_caster_stride(1)));
+            if let Some((span, _)) = hero_pool.detail_foliage_span(i) {
+                let (active, _) = active_foliage_count_for(span, trees[i].active_prefix);
+                let total = span.total_count.max(1);
+                let quantized_share = (active as f32 / total as f32).clamp(1e-4, 1.0);
+                mix(u64::from(active));
+                mix(u64::from(quantized_share.to_bits()));
+            }
             mix(u64::from((wind_blend * 255.0).round() as u32));
         }
     }

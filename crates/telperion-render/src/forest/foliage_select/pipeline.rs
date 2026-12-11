@@ -58,7 +58,16 @@ impl FoliageSelectPipelines {
         );
         let scatter_layout = make(
             "forest foliage scatter",
-            &[uniform(0), ro(3), rw(4), rw(5), rw(8), rw(9), rw(10)],
+            &[
+                uniform(0),
+                ro(3),
+                rw(4),
+                rw(5),
+                rw(8),
+                rw(9),
+                rw(10),
+                ro(11),
+            ],
         );
         let pipe = |label, bgl: &wgpu::BindGroupLayout, ep| {
             let pl = gpu
@@ -115,6 +124,7 @@ pub(super) fn build_slot_groups(
     starts: &wgpu::Buffer,
     draw_args: &wgpu::Buffer,
     out_packed: &wgpu::Buffer,
+    leaf_limbs: &wgpu::Buffer,
 ) -> SlotComputeGroups {
     fn e<'a>(binding: u32, buf: &'a wgpu::Buffer) -> wgpu::BindGroupEntry<'a> {
         wgpu::BindGroupEntry {
@@ -170,6 +180,7 @@ pub(super) fn build_slot_groups(
                 e(8, starts),
                 e(9, draw_args),
                 e(10, out_packed),
+                e(11, leaf_limbs),
             ],
         ),
     }

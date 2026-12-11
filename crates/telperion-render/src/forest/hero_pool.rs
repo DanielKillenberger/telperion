@@ -1,30 +1,45 @@
-//! Bounded LRU `HeroPool` holding full live GPU resources (`CurveGpu`, 100%
-//! `Foliage`, optional `Organ`, full hierarchical `WindSolver` + `WindGpu`, and
-//! per-tree uniform buffers) exclusively for the closest Hero trees.
+//! Bounded LRU `HeroPool` holding compact streamed detail data (full curves
+//! with `< 14 mm` twigs, `100%` foliage placements + per-leaf limb indices,
+//! `WindSolver`, compact `StaticWood` shadows, and optional flowering `organ`)
+//! packed into shared paged GPU detail buffers fed straight into
+//! `ForestCurveArena`, `ForestFoliageSelector`, and `ForestWindPool`.
 
 use std::sync::Arc;
 
-use telperion_core::{foliage::Reference, mesh::TreeMesh, Family};
+use telperion_core::{
+    foliage::{Leaf, Reference},
+    mesh::TreeMesh,
+    surface::POINT_WORDS,
+    Family,
+};
 
 use crate::{
     buffer::Owned,
-    curve::{CurveGpu, StaticWood},
+    curve::StaticWood,
     device::{Gpu, RenderError, Result},
     foliage::{Foliage, FoliagePipelines},
+    forest::{
+        arena::{f16_abs, DetailFoliagePage, FoliageArena, FoliageSpan},
+        curve_arena::{
+            pack_detail_tree_curve, CurvePage, CurveSegmentGpu, CurveSpan, CURVE_PAGE_BYTES,
+            PAGE_SEGMENT_CEILING, POINT_BYTES, SEGMENT_BYTES,
+        },
+    },
     scene::Scene,
     select::Level,
     shadow::Shadow,
     wind::{WindGpu, WindSolver},
-    Camera,
 };
 
 const HERO_SHADOW_MIN_RADIUS: f64 = 0.045;
 const HERO_SHADOW_ERROR_M: f64 = 0.055;
+const DETAIL_FOLIAGE_PAGE_BYTES: u64 = 64 * 1024 * 1024;
+const LEAF_BYTES: u64 = size_of::<Leaf>() as u64;
 
-/// Default maximum number of concurrently resident Hero slots.
-pub(crate) const DEFAULT_HERO_CAPACITY: usize = 4;
+/// Default maximum number of concurrently resident full-detail tree slots.
+pub(crate) const DEFAULT_HERO_CAPACITY: usize = 16;
 
-/// Backing source for Hero promotion: a retained `Arc<TreeMesh>`, a
+/// Backing source for detail promotion: a retained `Arc<TreeMesh>`, a
 /// lightweight `Family` recipe regenerated on demand via `mesh::drawn`, or
 /// nothing at all for a streamed tree, whose full mesh is refined off the
 /// render thread and handed in through `ForestRenderer::submit_hero_mesh`.
@@ -68,31 +83,40 @@ impl HeroSource {
     }
 }
 
-/// Full live Hero-tier GPU state for one promoted forest tree.
+pub(crate) struct DetailCurveData {
+    points: Vec<[u32; POINT_WORDS]>,
+    segments: Vec<CurveSegmentGpu>,
+    pub(crate) span: Option<CurveSpan>,
+}
+
+pub(crate) struct DetailFoliageData {
+    pub(crate) bucket: u32,
+    placements: Vec<Leaf>,
+    leaf_limbs: Vec<u32>,
+    pub(crate) reference: Reference,
+    pub(crate) max_leaf_scale: f32,
+    pub(crate) span: Option<FoliageSpan>,
+}
+
+/// Compact full-detail GPU/CPU state for one promoted forest tree.
 pub(crate) struct HeroSlot {
     pub(crate) tree_id: usize,
     pub(crate) last_used_frame: u64,
-    pub(crate) wood_hero: Option<CurveGpu>,
+    pub(crate) detail_curve: Option<DetailCurveData>,
+    pub(crate) detail_foliage: Option<DetailFoliageData>,
     pub(crate) wood_mid_shadow: Option<StaticWood>,
-    pub(crate) foliage: Foliage,
     pub(crate) organ: Option<Foliage>,
     pub(crate) organ_reference: Option<(Reference, f32)>,
     pub(crate) wind: WindSolver,
     pub(crate) wind_gpu: WindGpu,
     pub(crate) wind_time: f32,
     pub(crate) wind_revision: u64,
-    pub(crate) scene_uniform: Owned,
-    pub(crate) scene_group: wgpu::BindGroup,
     pub(crate) organ_uniform: Option<Owned>,
     pub(crate) organ_group: Option<wgpu::BindGroup>,
     pub(crate) light_uniform: Owned,
     pub(crate) light_group: wgpu::BindGroup,
     pub(crate) near_light_uniform: Owned,
     pub(crate) near_light_group: wgpu::BindGroup,
-    pub(crate) last_selection: Option<(Camera, (u32, u32), Option<f32>)>,
-    /// The foliage prefix the crown was last asked to draw: `None` for the
-    /// automatic full crown, or the share it is gliding through (R4).
-    pub(crate) requested_prefix: Option<f32>,
 }
 
 impl HeroSlot {
@@ -102,6 +126,7 @@ impl HeroSlot {
         scene: &Scene,
         shadow: &Shadow,
         foliage_pipelines: &FoliagePipelines,
+        foliage_arena: &mut FoliageArena,
         wind_layout: &wgpu::BindGroupLayout,
         tree_id: usize,
         last_used_frame: u64,
@@ -118,27 +143,55 @@ impl HeroSlot {
             Some(&mesh.foliage.instances),
             mesh.organ.as_ref().map(|o| &o.instances),
         );
-        let run_to_limb = wind.run_to_limb();
-        let wood_hero =
-            (!mesh.curve.clusters.is_empty()).then(|| CurveGpu::new(gpu, &mesh.curve, run_to_limb));
+        let run_to_limb = wind.run_to_limb().to_vec();
+        let (foliage_map, organ_map) = wind.take_lazy_maps();
+
+        let detail_curve = if !mesh.curve.runs.is_empty() {
+            let (points, segments) =
+                pack_detail_tree_curve(tree_id as u32, &mesh.curve, &run_to_limb);
+            (!points.is_empty() && !segments.is_empty()).then_some(DetailCurveData {
+                points,
+                segments,
+                span: None,
+            })
+        } else {
+            None
+        };
+
+        let detail_foliage = if !mesh.foliage.instances.is_empty() {
+            let bucket = foliage_arena.intern_element(&mesh.foliage.element)?;
+            let placements = mesh.foliage.instances.leaves.clone();
+            let max_leaf_scale = placements
+                .iter()
+                .map(|w| f16_abs((w[2] >> 16) as u16))
+                .filter(|s| s.is_finite())
+                .fold(0.0_f32, f32::max);
+            Some(DetailFoliageData {
+                bucket,
+                placements,
+                leaf_limbs: foliage_map.unwrap_or_default(),
+                reference: mesh.foliage.instances.reference,
+                max_leaf_scale,
+                span: None,
+            })
+        } else {
+            None
+        };
+
         let wood_mid_shadow = if !mesh.curve.clusters.is_empty() {
             let coarse = mesh
                 .curve
                 .coarse_prefix(HERO_SHADOW_MIN_RADIUS, HERO_SHADOW_ERROR_M)?;
-            match StaticWood::from_coarse(gpu, &coarse, run_to_limb)? {
+            match StaticWood::from_coarse(gpu, &coarse, &run_to_limb)? {
                 Some(wood) => Some(wood),
                 None => {
                     let full = mesh.curve.coarse_prefix(0.0, HERO_SHADOW_ERROR_M)?;
-                    StaticWood::from_coarse(gpu, &full, run_to_limb)?
+                    StaticWood::from_coarse(gpu, &full, &run_to_limb)?
                 }
             }
         } else {
             None
         };
-
-        let mut foliage = Foliage::with_pipelines(gpu, foliage_pipelines, false);
-        foliage.set_emerge_coeff(super::tree::HERO_EMERGE_BAND_COEFF);
-        foliage.submit(gpu, &mesh.foliage, Level::Chosen);
 
         let (organ, organ_reference, organ_uniform, organ_group) =
             match mesh.organ.as_ref().filter(|o| !o.instances.is_empty()) {
@@ -147,6 +200,9 @@ impl HeroSlot {
                     organ.set_emerge_coeff(super::tree::HERO_EMERGE_BAND_COEFF);
                     organ.set_stalk(stalk[0], stalk[3], stalk[1]);
                     organ.submit(gpu, organ_mesh, Level::Chosen);
+                    if let Some(limbs) = organ_map {
+                        organ.set_limbs(gpu, &limbs);
+                    }
                     let radius =
                         crate::select::frame::sphere(&crate::card::carded(&organ_mesh.element))[3];
                     let (buf, group) = scene.create_uniform_buffer(gpu, "hero organ uniforms");
@@ -161,7 +217,6 @@ impl HeroSlot {
             };
 
         let wind_gpu = WindGpu::with_layout(gpu, wind_layout.clone());
-        let (scene_uniform, scene_group) = scene.create_uniform_buffer(gpu, "hero tree uniforms");
         let (light_uniform, light_group) =
             shadow.create_light_buffer(gpu, "hero tree light uniforms");
         let (near_light_uniform, near_light_group) =
@@ -170,57 +225,45 @@ impl HeroSlot {
         Ok(Self {
             tree_id,
             last_used_frame,
-            wood_hero,
+            detail_curve,
+            detail_foliage,
             wood_mid_shadow,
-            foliage,
             organ,
             organ_reference,
             wind,
             wind_gpu,
             wind_time: 0.0,
             wind_revision: 0,
-            scene_uniform,
-            scene_group,
             organ_uniform,
             organ_group,
             light_uniform,
             light_group,
             near_light_uniform,
             near_light_group,
-            last_selection: None,
-            requested_prefix: None,
         })
     }
 
-    pub(crate) fn ensure_wind_maps(&mut self, gpu: &Gpu) {
-        let (foliage_map, organ_map) = self.wind.take_lazy_maps();
-        if let Some(limbs) = foliage_map {
-            self.foliage.set_limbs(gpu, &limbs);
-        }
-        if let (Some(limbs), Some(organ)) = (organ_map, self.organ.as_mut()) {
-            organ.set_limbs(gpu, &limbs);
-        }
-    }
-
     pub(crate) fn bytes(&self) -> u64 {
-        self.wood_hero.as_ref().map_or(0, CurveGpu::bytes)
-            + self.wood_mid_shadow.as_ref().map_or(0, StaticWood::bytes)
-            + self.foliage.bytes()
+        self.wood_mid_shadow.as_ref().map_or(0, StaticWood::bytes)
             + self.organ.as_ref().map_or(0, Foliage::bytes)
             + self.wind_gpu.bytes()
-            + self.scene_uniform.size()
             + self.organ_uniform.as_ref().map_or(0, |b| b.size())
             + self.light_uniform.size()
             + self.near_light_uniform.size()
     }
 }
 
-/// LRU cache of live `HeroSlot`s bounded to `capacity` (default `8`).
+/// LRU cache of compact full-detail `HeroSlot`s packed into shared paged GPU
+/// detail curve and foliage storage buffers.
 pub(crate) struct HeroPool {
     capacity: usize,
     frame: u64,
     slots: Vec<HeroSlot>,
     evictions: u64,
+    detail_curve_pages: Vec<CurvePage>,
+    detail_foliage_pages: Vec<DetailFoliagePage>,
+    detail_revision: u64,
+    pages_dirty: bool,
 }
 
 impl Default for HeroPool {
@@ -236,17 +279,26 @@ impl HeroPool {
             frame: 0,
             slots: Vec::with_capacity(capacity),
             evictions: 0,
+            detail_curve_pages: Vec::new(),
+            detail_foliage_pages: Vec::new(),
+            detail_revision: 0,
+            pages_dirty: false,
         }
     }
 
     pub(crate) fn set_capacity(&mut self, capacity: usize) {
         self.capacity = capacity;
+        let mut evicted = false;
         while self.slots.len() > self.capacity {
             if let Some(idx) = select_eviction_victim(&self.slots, &[]) {
                 self.slots.swap_remove(idx);
+                evicted = true;
             } else {
                 break;
             }
+        }
+        if evicted {
+            self.pages_dirty = true;
         }
     }
 
@@ -263,10 +315,18 @@ impl HeroPool {
     pub(crate) fn clear(&mut self) {
         self.slots.clear();
         self.evictions = 0;
+        self.detail_curve_pages.clear();
+        self.detail_foliage_pages.clear();
+        self.detail_revision = self.detail_revision.wrapping_add(1);
+        self.pages_dirty = false;
     }
 
     pub(crate) fn evictions(&self) -> u64 {
         self.evictions
+    }
+
+    pub(crate) fn detail_revision(&self) -> u64 {
+        self.detail_revision
     }
 
     pub(crate) fn get(&self, tree_id: usize) -> Option<&HeroSlot> {
@@ -277,7 +337,6 @@ impl HeroPool {
         self.slots.iter_mut().find(|s| s.tree_id == tree_id)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn slots(&self) -> &[HeroSlot] {
         &self.slots
     }
@@ -286,8 +345,165 @@ impl HeroPool {
         &mut self.slots
     }
 
+    pub(crate) fn detail_curve_pages(&self) -> &[CurvePage] {
+        &self.detail_curve_pages
+    }
+
+    pub(crate) fn detail_curve_span(&self, tree_id: usize) -> Option<CurveSpan> {
+        self.get(tree_id)
+            .and_then(|s| s.detail_curve.as_ref())
+            .and_then(|c| c.span)
+    }
+
+    pub(crate) fn detail_foliage_page(&self, page: u32) -> Option<&DetailFoliagePage> {
+        self.detail_foliage_pages.get(page as usize)
+    }
+
+    pub(crate) fn detail_foliage_span(&self, tree_id: usize) -> Option<(FoliageSpan, Reference)> {
+        self.get(tree_id)
+            .and_then(|s| s.detail_foliage.as_ref())
+            .and_then(|f| f.span.map(|span| (span, f.reference)))
+    }
+
     pub(crate) fn bytes(&self) -> u64 {
-        self.slots.iter().map(HeroSlot::bytes).sum()
+        let curve_bytes: u64 = self
+            .detail_curve_pages
+            .iter()
+            .map(CurvePage::resident_bytes)
+            .sum();
+        let foliage_bytes: u64 = self
+            .detail_foliage_pages
+            .iter()
+            .map(DetailFoliagePage::bytes)
+            .sum();
+        let slot_bytes: u64 = self.slots.iter().map(HeroSlot::bytes).sum();
+        curve_bytes + foliage_bytes + slot_bytes
+    }
+
+    /// Repacks and uploads shared GPU detail curve & foliage pages whenever
+    /// slot membership changed since the last sync.
+    pub(crate) fn sync_detail_pages(&mut self, gpu: &Gpu) -> Result<()> {
+        if !self.pages_dirty {
+            return Ok(());
+        }
+        let hard_limit = gpu
+            .device
+            .limits()
+            .max_buffer_size
+            .min(gpu.device.limits().max_storage_buffer_binding_size)
+            & !3;
+        let curve_cap = CURVE_PAGE_BYTES.min(hard_limit);
+        let fol_cap = DETAIL_FOLIAGE_PAGE_BYTES.min(hard_limit);
+
+        for page in &mut self.detail_curve_pages {
+            page.clear_cpu();
+        }
+        let mut active_curve_pages = 0usize;
+        for slot in &mut self.slots {
+            let Some(curve) = slot.detail_curve.as_mut() else {
+                continue;
+            };
+            let p_bytes = (curve.points.len() as u64)
+                .checked_mul(POINT_BYTES)
+                .unwrap_or(u64::MAX);
+            let s_bytes = (curve.segments.len() as u64)
+                .checked_mul(SEGMENT_BYTES)
+                .unwrap_or(u64::MAX);
+            if curve.points.len() > u32::MAX as usize || p_bytes > hard_limit {
+                return Err(RenderError::Oversize {
+                    buffer: "forest detail curve points",
+                    bytes: p_bytes,
+                    limit: hard_limit,
+                });
+            }
+            if curve.segments.len() as u64 > PAGE_SEGMENT_CEILING || s_bytes > hard_limit {
+                return Err(RenderError::Oversize {
+                    buffer: "forest detail curve segments",
+                    bytes: s_bytes,
+                    limit: hard_limit.min(PAGE_SEGMENT_CEILING * SEGMENT_BYTES),
+                });
+            }
+            let needs_new = active_curve_pages == 0 || {
+                let p = &self.detail_curve_pages[active_curve_pages - 1];
+                let next_p = p.point_len() as u64 + curve.points.len() as u64;
+                let next_s = p.segment_len() as u64 + curve.segments.len() as u64;
+                p.point_len() > 0
+                    && (next_p > u64::from(u32::MAX)
+                        || next_s > PAGE_SEGMENT_CEILING
+                        || next_p.saturating_mul(POINT_BYTES) > curve_cap
+                        || next_s.saturating_mul(SEGMENT_BYTES) > curve_cap)
+            };
+            if needs_new {
+                active_curve_pages += 1;
+                if self.detail_curve_pages.len() < active_curve_pages {
+                    self.detail_curve_pages.push(CurvePage::new());
+                }
+            }
+            let page_idx = (active_curve_pages - 1) as u32;
+            let (first_segment, segment_count) = self.detail_curve_pages[page_idx as usize]
+                .push_packed(&curve.points, &curve.segments);
+            curve.span = Some(CurveSpan {
+                page: page_idx,
+                first_segment,
+                segment_count,
+            });
+        }
+        self.detail_curve_pages.truncate(active_curve_pages);
+        for page in &mut self.detail_curve_pages {
+            page.upload_full(gpu, hard_limit);
+        }
+
+        for page in &mut self.detail_foliage_pages {
+            page.clear_cpu();
+        }
+        let mut active_fol_pages = 0usize;
+        for slot in &mut self.slots {
+            let Some(fol) = slot.detail_foliage.as_mut() else {
+                continue;
+            };
+            let count = fol.placements.len() as u64;
+            let p_bytes = count.checked_mul(LEAF_BYTES).unwrap_or(u64::MAX);
+            if count > u64::from(u32::MAX) || p_bytes > hard_limit {
+                return Err(RenderError::Oversize {
+                    buffer: "detail foliage placements",
+                    bytes: p_bytes,
+                    limit: hard_limit,
+                });
+            }
+            let needs_new = active_fol_pages == 0 || {
+                let p = &self.detail_foliage_pages[active_fol_pages - 1];
+                let next = p.len() as u64 + count;
+                p.len() > 0
+                    && (next > u64::from(u32::MAX) || next.saturating_mul(LEAF_BYTES) > fol_cap)
+            };
+            if needs_new {
+                active_fol_pages += 1;
+                if self.detail_foliage_pages.len() < active_fol_pages {
+                    self.detail_foliage_pages.push(DetailFoliagePage::new());
+                }
+            }
+            let page_idx = (active_fol_pages - 1) as u32;
+            let first_placement = self.detail_foliage_pages[page_idx as usize]
+                .push_slice(&fol.placements, &fol.leaf_limbs);
+            let total_count = fol.placements.len() as u32;
+            fol.span = Some(FoliageSpan {
+                bucket: fol.bucket,
+                page: page_idx,
+                first_placement,
+                resident_count: total_count,
+                total_count,
+                resident_share: 1.0,
+                max_leaf_scale: fol.max_leaf_scale,
+            });
+        }
+        self.detail_foliage_pages.truncate(active_fol_pages);
+        for page in &mut self.detail_foliage_pages {
+            page.upload(gpu, hard_limit);
+        }
+
+        self.detail_revision = self.detail_revision.wrapping_add(1);
+        self.pages_dirty = false;
+        Ok(())
     }
 
     /// Promotes all `wanted` Hero `tree_id`s up to `capacity`, touching already
@@ -300,6 +516,7 @@ impl HeroPool {
         scene: &Scene,
         shadow: &Shadow,
         foliage_pipelines: &FoliagePipelines,
+        foliage_arena: &mut FoliageArena,
         wind_layout: &wgpu::BindGroupLayout,
         wanted: &[usize],
         lookup: F,
@@ -310,7 +527,6 @@ impl HeroPool {
         self.frame = self.frame.wrapping_add(1);
         let now = self.frame;
 
-        // Touch already resident wanted slots first so none can be evicted.
         for slot in &mut self.slots {
             if wanted.contains(&slot.tree_id) {
                 slot.last_used_frame = now;
@@ -334,6 +550,7 @@ impl HeroPool {
                 };
                 self.slots.swap_remove(victim);
                 self.evictions = self.evictions.saturating_add(1);
+                self.pages_dirty = true;
             }
             let resolved = source.resolve()?;
             let slot = HeroSlot::build(
@@ -341,6 +558,7 @@ impl HeroPool {
                 scene,
                 shadow,
                 foliage_pipelines,
+                foliage_arena,
                 wind_layout,
                 tree_id,
                 now,
@@ -348,6 +566,7 @@ impl HeroPool {
                 stalk,
             )?;
             self.slots.push(slot);
+            self.pages_dirty = true;
             promoted.push(tree_id);
         }
         Ok(promoted)
@@ -364,6 +583,7 @@ impl HeroPool {
         scene: &Scene,
         shadow: &Shadow,
         foliage_pipelines: &FoliagePipelines,
+        foliage_arena: &mut FoliageArena,
         wind_layout: &wgpu::BindGroupLayout,
         (tree_id, mesh, stalk): (usize, &TreeMesh, [f32; 4]),
         protected: &[usize],
@@ -387,15 +607,16 @@ impl HeroPool {
                 return Ok(false);
             };
             self.slots.swap_remove(victim);
+            self.evictions = self.evictions.saturating_add(1);
+            self.pages_dirty = true;
         }
-        // Stamped with the frame `ensure_heroes` is about to open, so a slot
-        // built ahead of its tier is not the first to be evicted again.
         let stamp = self.frame.wrapping_add(1);
         let slot = HeroSlot::build(
             gpu,
             scene,
             shadow,
             foliage_pipelines,
+            foliage_arena,
             wind_layout,
             tree_id,
             stamp,
@@ -403,6 +624,7 @@ impl HeroPool {
             stalk,
         )?;
         self.slots.push(slot);
+        self.pages_dirty = true;
         Ok(true)
     }
 
@@ -414,6 +636,7 @@ impl HeroPool {
         scene: &Scene,
         shadow: &Shadow,
         foliage_pipelines: &FoliagePipelines,
+        foliage_arena: &mut FoliageArena,
         wind_layout: &wgpu::BindGroupLayout,
         wanted: &[usize],
         lookup: F,
@@ -427,6 +650,7 @@ impl HeroPool {
                 scene,
                 shadow,
                 foliage_pipelines,
+                foliage_arena,
                 wind_layout,
                 wanted,
                 lookup,

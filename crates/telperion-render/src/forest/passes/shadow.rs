@@ -2,9 +2,7 @@
 //! forest map + Cascade 0 texel-snapped near map).
 use crate::{
     forest::{
-        passes::FrameContext,
-        renderer::ForestRenderer,
-        tree::{shadow_foliage_stride, WoodCaster},
+        arena::DETAIL_PAGE_FLAG, passes::FrameContext, renderer::ForestRenderer, tree::WoodCaster,
         ForestTier,
     },
     shadow::Light,
@@ -51,16 +49,9 @@ impl ForestRenderer {
         timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
     ) {
         if map {
-            let hero_stride = shadow_foliage_stride(ForestTier::Hero, ctx.stride, ctx.wide_shadow);
             for &i in ctx.heroes {
                 if let Some(slot) = self.hero_pool.get(i) {
-                    self.trees[i].write_hero_light_uniform(
-                        slot,
-                        &self.gpu,
-                        ctx.row,
-                        &ctx.light,
-                        hero_stride,
-                    );
+                    self.trees[i].write_hero_light_uniform(slot, &self.gpu, ctx.row, &ctx.light);
                 }
             }
         }
@@ -79,27 +70,19 @@ impl ForestRenderer {
                 growth.draw_caster(pipelines, &mut pass, &self.batch_light_group);
             }
         }
-        let hero_stride = shadow_foliage_stride(ForestTier::Hero, ctx.stride, ctx.wide_shadow);
         for &i in ctx.heroes {
             let Some(slot) = self.hero_pool.get(i) else {
                 continue;
             };
-            pass.set_bind_group(0, &slot.light_group, &[]);
-            let wind = slot.wind_gpu.group();
-            match self.trees[i].shadow_wood_kind(Some(slot), ForestTier::Hero, ctx.wide_shadow) {
-                WoodCaster::Hero => {
-                    if let Some(hero) = slot.wood_hero.as_ref() {
-                        self.curve_draw.draw_shadow(&mut pass, hero, wind, false);
-                    }
+            if self.trees[i].shadow_wood_kind(Some(slot), ForestTier::Hero, ctx.wide_shadow)
+                == WoodCaster::HeroMid
+            {
+                if let Some(wood) = slot.wood_mid_shadow.as_ref() {
+                    pass.set_bind_group(0, &slot.light_group, &[]);
+                    self.curve_draw
+                        .draw_static_shadow(&mut pass, wood, slot.wind_gpu.group());
                 }
-                WoodCaster::HeroMid => {
-                    if let Some(wood) = slot.wood_mid_shadow.as_ref() {
-                        self.curve_draw.draw_static_shadow(&mut pass, wood, wind);
-                    }
-                }
-                WoodCaster::Far | WoodCaster::None => {}
             }
-            slot.foliage.draw_shadow(&mut pass, hero_stride, wind);
         }
 
         if let Some(shadow_trees_group) = self.batch_state.shadow_trees_group() {
@@ -124,15 +107,20 @@ impl ForestRenderer {
                     );
                 }
             }
-            for (&(bucket_id, _), slot) in &self.shadow_state.foliage_packs {
+            for (&(bucket_id, page_key), slot) in &self.shadow_state.foliage_packs {
                 let count = slot.pack.instance_count();
                 if count == 0 {
                     continue;
                 }
+                let lights = if (page_key & DETAIL_PAGE_FLAG) != 0 {
+                    &self.shadow_state.detail_bucket_lights
+                } else {
+                    &self.shadow_state.bucket_lights
+                };
                 if let (Some(bucket), Some(batch_group), Some((_, light_group))) = (
                     self.foliage_arena.bucket(bucket_id),
                     slot.group(),
-                    self.shadow_state.bucket_lights.get(bucket_id as usize),
+                    lights.get(bucket_id as usize),
                 ) {
                     self.batch.draw_shadow_foliage(
                         &mut pass,
@@ -154,16 +142,9 @@ impl ForestRenderer {
         near_light: &Light,
         timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
     ) {
-        const HERO_NEAR_STRIDE: u32 = 4;
         for &i in &self.near_shadow_state.near_heroes {
             if let Some(slot) = self.hero_pool.get(i) {
-                self.trees[i].write_hero_near_light_uniform(
-                    slot,
-                    &self.gpu,
-                    ctx.row,
-                    near_light,
-                    HERO_NEAR_STRIDE,
-                );
+                self.trees[i].write_hero_near_light_uniform(slot, &self.gpu, ctx.row, near_light);
             }
         }
         let mut pass = self.csm.begin_near(encoder, true, timestamps);
@@ -186,12 +167,11 @@ impl ForestRenderer {
             let Some(slot) = self.hero_pool.get(i) else {
                 continue;
             };
-            pass.set_bind_group(0, &slot.near_light_group, &[]);
-            let wind = slot.wind_gpu.group();
             if let Some(wood) = slot.wood_mid_shadow.as_ref() {
-                self.curve_draw.draw_static_shadow(&mut pass, wood, wind);
+                pass.set_bind_group(0, &slot.near_light_group, &[]);
+                self.curve_draw
+                    .draw_static_shadow(&mut pass, wood, slot.wind_gpu.group());
             }
-            slot.foliage.draw_shadow(&mut pass, HERO_NEAR_STRIDE, wind);
         }
         if let Some(shadow_trees_group) = self.batch_state.shadow_trees_group() {
             for (p, pack) in self.near_shadow_state.wood_packs.iter().enumerate() {
@@ -215,15 +195,20 @@ impl ForestRenderer {
                     );
                 }
             }
-            for (&(bucket_id, _), slot) in &self.near_shadow_state.foliage_packs {
+            for (&(bucket_id, page_key), slot) in &self.near_shadow_state.foliage_packs {
                 let count = slot.pack.instance_count();
                 if count == 0 {
                     continue;
                 }
+                let lights = if (page_key & DETAIL_PAGE_FLAG) != 0 {
+                    &self.near_shadow_state.detail_bucket_lights
+                } else {
+                    &self.near_shadow_state.bucket_lights
+                };
                 if let (Some(bucket), Some(batch_group), Some((_, light_group))) = (
                     self.foliage_arena.bucket(bucket_id),
                     slot.group(),
-                    self.near_shadow_state.bucket_lights.get(bucket_id as usize),
+                    lights.get(bucket_id as usize),
                 ) {
                     self.batch.draw_shadow_foliage(
                         &mut pass,

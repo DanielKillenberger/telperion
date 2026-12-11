@@ -3,10 +3,9 @@
 //! the half-size reflected picture the water reads back.
 use super::{ForestBatch, FOLIAGE_NRM, FOLIAGE_POS, FOLIAGE_UV, WOOD_ATTRS};
 use crate::{
-    curve::VERTEX_FLOATS,
     device::Gpu,
     forest::{
-        arena::ElementBucket,
+        arena::{ElementBucket, FOREST_WOOD_VERTEX_FLOATS},
         foliage_select::{FoliageSelectSlot, DRAW_ARG_STRIDE},
     },
     pass::{lit_pipeline, Depth, Stage, Surface},
@@ -46,7 +45,7 @@ impl ForestBatch {
             ],
             &self.wood_module,
             surface,
-            &[vtx(&WOOD_ATTRS, VERTEX_FLOATS * 4)],
+            &[vtx(&WOOD_ATTRS, FOREST_WOOD_VERTEX_FLOATS * 4)],
             Depth::Surface,
             Stage::LIT,
             "forest wood mirror",

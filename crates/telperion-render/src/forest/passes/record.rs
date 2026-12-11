@@ -1,8 +1,7 @@
-//! Compute and render pass recording helpers for `ForestRenderer`: Hero curve
-//! surfacing, combined selection + batched packing, shared shadow map, and ONE
-//! multisampled vegetation pass.
+//! Compute and render pass recording helpers for `ForestRenderer`: unified
+//! foliage selection + batched packing, unified wood curve tessellation,
+//! and ONE multisampled vegetation pass.
 use crate::{
-    curve,
     forest::{
         csm::{contained_in_near_cascade, NearCascadeUniform},
         passes::FrameContext,
@@ -14,43 +13,19 @@ use crate::{
 };
 
 impl ForestRenderer {
-    pub(super) fn record_surfacing(
+    pub(super) fn record_curve_tessellation(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
-        heroes: &[usize],
-        side: curve::Side,
         timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
     ) {
-        let mut ready = Vec::with_capacity(heroes.len());
-        for &i in heroes {
-            if let Some(hero) = self.hero_pool.get(i).and_then(|s| s.wood_hero.as_ref()) {
-                if hero.prepare_surface(&self.gpu, encoder, side) {
-                    ready.push(i);
-                }
-            }
+        if self.curve_arena.dirty() || timestamps.is_some() {
+            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("forest wood curve tessellation"),
+                timestamp_writes: timestamps,
+            });
+            self.curve_arena.dispatch(&mut pass);
         }
-        if !ready.is_empty() || timestamps.is_some() {
-            let label = match side {
-                curve::Side::Sun => "forest sun surfacing",
-                curve::Side::Camera => "forest surfacing",
-            };
-            {
-                let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                    label: Some(label),
-                    timestamp_writes: timestamps,
-                });
-                for &i in &ready {
-                    if let Some(hero) = self.hero_pool.get(i).and_then(|s| s.wood_hero.as_ref()) {
-                        hero.surface_into_pass(&self.gpu, &mut pass, side);
-                    }
-                }
-            }
-            for &i in &ready {
-                if let Some(hero) = self.hero_pool.get_mut(i).and_then(|s| s.wood_hero.as_mut()) {
-                    hero.finish_surface(encoder, side);
-                }
-            }
-        }
+        self.curve_arena.finish(encoder);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -64,42 +39,25 @@ impl ForestRenderer {
         near_map: bool,
         timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
     ) {
-        let mut selected: Vec<(usize, bool, u32)> = Vec::new();
+        let mut selected_organs: Vec<(usize, u32)> = Vec::new();
         for &i in heroes {
-            let local_camera = self.trees[i].placement.local_camera(camera);
             let Some(slot) = self.hero_pool.get_mut(i) else {
                 continue;
             };
-            // The requested prefix is part of the key, so a gliding crown
-            // is selected again as its share rises (R4).
-            let sel_key = (local_camera, viewport, slot.requested_prefix);
-            if slot.last_selection == Some(sel_key) {
-                continue;
-            }
-            if let Some(active) = slot.foliage.prepare_dispatch(
-                &self.gpu,
-                encoder,
-                &local_camera,
-                viewport,
-                View::Whole,
-            ) {
-                selected.push((i, false, active));
-            }
             if let Some(organ) = slot.organ.as_mut() {
+                let local_camera = self.trees[i].placement.local_camera(camera);
                 if let Some(active) =
                     organ.prepare_dispatch(&self.gpu, encoder, &local_camera, viewport, View::Whole)
                 {
-                    selected.push((i, true, active));
+                    selected_organs.push((i, active));
                 }
             }
-            slot.last_selection = Some(sel_key);
         }
         let has_mirror = self
             .reflection
             .as_ref()
             .is_some_and(|m| m.active() && (m.foliage.dirty() || m.wood_dirty));
         let has_packs = self.foliage_selector.dirty()
-            || self.curve_arena.dirty()
             || (map && self.shadow_state.dirty)
             || (near_map && self.near_shadow_state.dirty)
             || has_mirror;
@@ -107,59 +65,49 @@ impl ForestRenderer {
         if let Some(mirror) = self.reflection.as_ref().filter(|m| m.active()) {
             mirror.foliage.clear_cursor(encoder);
         }
-        if !selected.is_empty() || has_packs || timestamps.is_some() {
-            {
-                let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                    label: Some("forest selection and pack"),
-                    timestamp_writes: timestamps,
-                });
-                for &(i, is_organ, active) in &selected {
-                    if let Some(slot) = self.hero_pool.get(i) {
-                        if is_organ {
-                            if let Some(organ) = slot.organ.as_ref() {
-                                organ.dispatch_into_pass(&self.gpu, &mut pass, active);
-                            }
-                        } else {
-                            slot.foliage
-                                .dispatch_into_pass(&self.gpu, &mut pass, active);
+        if !selected_organs.is_empty() || has_packs || timestamps.is_some() {
+            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("forest selection and pack"),
+                timestamp_writes: timestamps,
+            });
+            for &(i, active) in &selected_organs {
+                if let Some(organ) = self.hero_pool.get(i).and_then(|s| s.organ.as_ref()) {
+                    organ.dispatch_into_pass(&self.gpu, &mut pass, active);
+                }
+            }
+            self.foliage_selector.dispatch(&mut pass);
+            if map {
+                self.shadow_state.dispatch_packs(
+                    &self.gpu,
+                    &mut pass,
+                    &self.batch,
+                    &self.wood_arena,
+                );
+            }
+            if near_map {
+                self.near_shadow_state.dispatch_packs(
+                    &self.gpu,
+                    &mut pass,
+                    &self.batch,
+                    &self.wood_arena,
+                );
+            }
+            if let Some(mirror) = self.reflection.as_ref().filter(|m| m.active()) {
+                mirror
+                    .foliage
+                    .dispatch(&self.foliage_selector.pipelines, &mut pass);
+                if mirror.wood_dirty {
+                    for (p, pack) in mirror.wood_packs.iter().enumerate() {
+                        if pack.index_count() == 0 {
+                            continue;
                         }
-                    }
-                }
-                self.foliage_selector.dispatch(&mut pass);
-                self.curve_arena.dispatch(&mut pass);
-                if map {
-                    self.shadow_state.dispatch_packs(
-                        &self.gpu,
-                        &mut pass,
-                        &self.batch,
-                        &self.wood_arena,
-                    );
-                }
-                if near_map {
-                    self.near_shadow_state.dispatch_packs(
-                        &self.gpu,
-                        &mut pass,
-                        &self.batch,
-                        &self.wood_arena,
-                    );
-                }
-                if let Some(mirror) = self.reflection.as_ref().filter(|m| m.active()) {
-                    mirror
-                        .foliage
-                        .dispatch(&self.foliage_selector.pipelines, &mut pass);
-                    if mirror.wood_dirty {
-                        for (p, pack) in mirror.wood_packs.iter().enumerate() {
-                            if pack.index_count() == 0 {
-                                continue;
-                            }
-                            if let Some(src) = self
-                                .wood_arena
-                                .page(p as u32)
-                                .and_then(|pg| pg.indices_buffer())
-                            {
-                                self.batch
-                                    .dispatch_pack_wood(&self.gpu, &mut pass, src, pack);
-                            }
+                        if let Some(src) = self
+                            .wood_arena
+                            .page(p as u32)
+                            .and_then(|pg| pg.indices_buffer())
+                        {
+                            self.batch
+                                .dispatch_pack_wood(&self.gpu, &mut pass, src, pack);
                         }
                     }
                 }
@@ -169,7 +117,6 @@ impl ForestRenderer {
         if let Some(mirror) = self.reflection.as_mut().filter(|m| m.active()) {
             mirror.foliage.finish(encoder);
         }
-        self.curve_arena.finish(encoder);
     }
 
     pub(super) fn record_vegetation(
@@ -209,7 +156,7 @@ impl ForestRenderer {
             })
             .collect();
         for (&i, &use_near) in ctx.heroes.iter().zip(&hero_use_near) {
-            if let Some(slot) = self.hero_pool.get(i) {
+            if let Some(slot) = self.hero_pool.get(i).filter(|s| s.organ.is_some()) {
                 let (hero_row, hero_light) = match (use_near, ctx.near_light) {
                     (true, Some(nl)) => {
                         let mut r = veg_row;
@@ -218,7 +165,7 @@ impl ForestRenderer {
                     }
                     _ => (veg_row, ctx.light),
                 };
-                self.trees[i].write_hero_scene_uniforms(
+                self.trees[i].write_hero_organ_uniforms(
                     slot,
                     &self.gpu,
                     &hero_row,
@@ -266,44 +213,20 @@ impl ForestRenderer {
         stats.draw_calls += room.draw_calls;
         stats.triangles = stats.triangles.saturating_add(room.triangles);
 
-        // Active Hero trees (already sorted front-to-back).
+        // Optional flowering organs on promoted detail trees (wood and leaves
+        // draw through the unified ForestCurveArena + ForestFoliageSelector passes).
         for (&i, &use_near) in ctx.heroes.iter().zip(&hero_use_near) {
-            let tree = &self.trees[i];
-            if tree.hero_blend <= 0.001 {
-                // On the opening/closing frame of a crossfade, Mid covers 100% of pixels.
-                continue;
-            }
             let Some(slot) = self.hero_pool.get(i) else {
                 continue;
             };
-            let (_, _, crossfade) = tree.hero_transition_weights();
-            let bind_hero_shadow = |pass: &mut wgpu::RenderPass<'_>| {
-                if use_near {
-                    self.csm.bind_near_hero(pass);
-                } else {
-                    self.shadow.bind(pass);
-                }
-            };
-            pass.set_bind_group(0, &slot.scene_group, &[]);
-            bind_hero_shadow(&mut pass);
-            let wind = slot.wind_gpu.group();
-            let wood_stats = slot
-                .wood_hero
-                .as_ref()
-                .map(|h| {
-                    self.curve_draw
-                        .draw_with_fade(&mut pass, h, tree.smooth_bark, wind, crossfade)
-                })
-                .unwrap_or_default();
-            stats.draw_calls += wood_stats.draw_calls;
-            stats.triangles = stats.triangles.saturating_add(wood_stats.triangles);
-
-            bind_hero_shadow(&mut pass);
-            draw_foliage_into(&slot.foliage, &mut pass, wind, crossfade, stats);
             if let (Some(organ), Some(group)) = (slot.organ.as_ref(), slot.organ_group.as_ref()) {
                 pass.set_bind_group(0, group, &[]);
-                bind_hero_shadow(&mut pass);
-                draw_foliage_into(organ, &mut pass, wind, crossfade, stats);
+                if use_near {
+                    self.csm.bind_near_hero(&mut pass);
+                } else {
+                    self.shadow.bind(&mut pass);
+                }
+                draw_foliage_into(organ, &mut pass, slot.wind_gpu.group(), false, stats);
             }
         }
 

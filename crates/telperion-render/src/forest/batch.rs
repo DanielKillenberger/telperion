@@ -12,14 +12,14 @@ pub(crate) use pack::{
 
 use crate::{
     buffer::Owned,
-    curve::VERTEX_FLOATS,
     device::Gpu,
+    forest::arena::FOREST_WOOD_VERTEX_FLOATS,
     pass::{depth_pipeline, lit_pipeline, Depth, Stage, Surface},
     shaders,
 };
 
-const WOOD_ATTRS: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![
-    0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32, 4 => Uint32
+const WOOD_ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
+    0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32, 4 => Uint32, 5 => Uint32
 ];
 const WOOD_SHADOW_ATTRS: [wgpu::VertexAttribute; 2] = [
     wgpu::VertexAttribute {
@@ -125,6 +125,7 @@ impl ForestBatch {
             &[
                 storage_entry(0, wgpu::ShaderStages::VERTEX, true),
                 storage_entry(1, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
+                storage_entry(2, wgpu::ShaderStages::VERTEX, true),
             ],
         );
         let foliage_draw_layout = layout(
@@ -149,6 +150,7 @@ impl ForestBatch {
             &[
                 storage_entry(0, wgpu::ShaderStages::VERTEX, true),
                 storage_entry(1, wgpu::ShaderStages::VERTEX, true),
+                storage_entry(2, wgpu::ShaderStages::VERTEX, true),
             ],
         );
         let shadow_light_layout = layout(
@@ -157,7 +159,10 @@ impl ForestBatch {
         );
         let shadow_trees_layout = layout(
             "forest shadow trees",
-            &[storage_entry(0, wgpu::ShaderStages::VERTEX, true)],
+            &[
+                storage_entry(0, wgpu::ShaderStages::VERTEX, true),
+                storage_entry(1, wgpu::ShaderStages::VERTEX, true),
+            ],
         );
 
         let vtx = |attributes, stride: u64| {
@@ -167,7 +172,7 @@ impl ForestBatch {
                 attributes,
             })
         };
-        let wood_buf = [vtx(&WOOD_ATTRS, VERTEX_FLOATS * 4)];
+        let wood_buf = [vtx(&WOOD_ATTRS, FOREST_WOOD_VERTEX_FLOATS * 4)];
         let wood_groups = [Some(scene_layout), Some(&table_layout), Some(shadow_layout)];
         let wood_plain = lit_pipeline(
             gpu,
@@ -231,7 +236,7 @@ impl ForestBatch {
             &[Some(&shadow_light_layout), Some(&shadow_trees_layout)],
             &shadow_mod,
             "wood",
-            &[vtx(&WOOD_SHADOW_ATTRS, VERTEX_FLOATS * 4)],
+            &[vtx(&WOOD_SHADOW_ATTRS, FOREST_WOOD_VERTEX_FLOATS * 4)],
             "forest wood shadow",
         );
         let shadow_foliage = depth_pipeline(
@@ -280,6 +285,7 @@ impl ForestBatch {
         gpu: &Gpu,
         trees: &wgpu::Buffer,
         materials: &wgpu::Buffer,
+        limbs: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forest tables"),
@@ -293,6 +299,10 @@ impl ForestBatch {
                     binding: 1,
                     resource: materials.as_entire_binding(),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: limbs.as_entire_binding(),
+                },
             ],
         })
     }
@@ -301,14 +311,21 @@ impl ForestBatch {
         &self,
         gpu: &Gpu,
         trees: &wgpu::Buffer,
+        limbs: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forest shadow trees"),
             layout: &self.shadow_trees_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: trees.as_entire_binding(),
-            }],
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: trees.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: limbs.as_entire_binding(),
+                },
+            ],
         })
     }
 
@@ -317,6 +334,7 @@ impl ForestBatch {
         gpu: &Gpu,
         placements: &wgpu::Buffer,
         packed: &wgpu::Buffer,
+        leaf_limbs: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forest shadow foliage batch"),
@@ -329,6 +347,10 @@ impl ForestBatch {
                 wgpu::BindGroupEntry {
                     binding: 1,
                     resource: packed.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: leaf_limbs.as_entire_binding(),
                 },
             ],
         })

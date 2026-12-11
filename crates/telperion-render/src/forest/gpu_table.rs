@@ -19,7 +19,7 @@ use crate::{
     scene::BandShares,
 };
 
-/// Per-tree descriptor read by batched forest shaders (`112` bytes, 16-byte aligned).
+/// Per-tree descriptor read by batched forest shaders (`144` bytes, 16-byte aligned).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestTreeGpu {
@@ -37,6 +37,10 @@ pub(crate) struct ForestTreeGpu {
     pub crown_max_phase: [f32; 4],
     /// 1-cantilever local trunk sway state: `(bend_x, bend_z, gust, inv_height)`.
     pub wind_sway: [f32; 4],
+    /// Fluted trunk cross-section shape: `(lobe_depth, twist_rate, lobes, inv_curve_height)`.
+    pub curve_shape: [f32; 4],
+    /// Shared hierarchical wind & detail glide: `(limb_base, limb_count, wind_blend, detail_blend)`.
+    pub wind_meta: [f32; 4],
 }
 
 impl ForestTreeGpu {
@@ -50,6 +54,7 @@ impl ForestTreeGpu {
         prefix_share: f32,
         crown: Option<Bounds>,
         phase: f32,
+        curve_shape: [f32; 4],
     ) -> Self {
         let (sin_y, cos_y) = placement.yaw_rad.sin_cos();
         let height = (local_bounds.max.y - local_bounds.min.y).max(0.5) as f32;
@@ -83,6 +88,8 @@ impl ForestTreeGpu {
             crown_min_valid,
             crown_max_phase,
             wind_sway: [0.0, 0.0, 0.0, 1.0 / height],
+            curve_shape,
+            wind_meta: [0.0; 4],
         }
     }
 }
@@ -393,7 +400,7 @@ mod tests {
     fn gpu_table_structs_are_16_byte_aligned_and_deduplicate_materials() {
         assert_eq!(size_of::<ForestTreeGpu>() % 16, 0);
         assert_eq!(size_of::<ForestMaterialGpu>() % 16, 0);
-        assert_eq!(size_of::<ForestTreeGpu>(), 112);
+        assert_eq!(size_of::<ForestTreeGpu>(), 144);
         assert_eq!(size_of::<ForestMaterialGpu>(), 256);
 
         let limits = wgpu::Limits::default();
@@ -423,8 +430,8 @@ mod tests {
 
         // Hardware storage binding limit returns RenderError::Oversize cleanly without panicking.
         let tiny = wgpu::Limits {
-            max_buffer_size: 256,
-            max_storage_buffer_binding_size: 224,
+            max_buffer_size: 320,
+            max_storage_buffer_binding_size: 288,
             ..wgpu::Limits::default()
         };
         let mut bounded = ForestGpuTable::new(&tiny);
@@ -432,13 +439,13 @@ mod tests {
         assert_eq!(bounded.push_tree(ForestTreeGpu::zeroed()).unwrap(), 1);
         let err = bounded
             .push_tree(ForestTreeGpu::zeroed())
-            .expect_err("3rd tree (336 B) exceeds 224 B storage binding limit");
+            .expect_err("3rd tree (432 B) exceeds 288 B storage binding limit");
         assert!(matches!(
             err,
             RenderError::Oversize {
                 buffer: "forest trees",
-                bytes: 336,
-                limit: 224,
+                bytes: 432,
+                limit: 288,
             }
         ));
     }

@@ -9,12 +9,12 @@ use super::{
 };
 use crate::{
     buffer::{self, Held, Owned},
-    curve::VERTEX_FLOATS,
     device::{Gpu, RenderError, Result},
+    forest::arena::FOREST_WOOD_VERTEX_FLOATS,
     Camera,
 };
 
-const VERTEX_BYTES: u64 = VERTEX_FLOATS * 4;
+const VERTEX_BYTES: u64 = FOREST_WOOD_VERTEX_FLOATS * 4;
 const INDEX_BYTES: u64 = 4;
 const SEG_COUNT_BYTES: u64 = 8;
 const SEG_OFFSET_BYTES: u64 = 8;
@@ -44,6 +44,7 @@ struct SlotCacheKey {
     points_gen: u64,
     segments_gen: u64,
     trees_gen: u64,
+    detail_hash: u64,
     camera: Camera,
     viewport: (u32, u32),
     culling: u32,
@@ -217,6 +218,7 @@ impl TessellateSlot {
         active_segments: u32,
         mut cfg: CurveFrameConfig,
         revision: u64,
+        detail_hash: u64,
         camera: &Camera,
         viewport: (u32, u32),
         storage_hard_limit: u64,
@@ -247,6 +249,7 @@ impl TessellateSlot {
             points_gen: page.points_gen,
             segments_gen: page.segments_gen,
             trees_gen,
+            detail_hash,
             camera: *camera,
             viewport,
             culling: cfg.culling,

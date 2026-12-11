@@ -227,6 +227,98 @@ impl FoliagePage {
     }
 }
 
+/// Bit flag tagging a detail-pool foliage page key (`DETAIL_PAGE_FLAG | idx`)
+/// so `FoliagePassState` and shadow packs distinguish base vs detail pages.
+pub(crate) const DETAIL_PAGE_FLAG: u32 = 0x8000_0000;
+
+/// One paged GPU storage pair for streamed close-up `100%` foliage placements
+/// (`3 × u32` per leaf) and their parallel per-leaf `local_limb_id` (`u32`).
+pub(crate) struct DetailFoliagePage {
+    placements_cpu: Vec<Leaf>,
+    limbs_cpu: Vec<u32>,
+    placements: Option<Owned>,
+    limbs: Option<Owned>,
+    generation: u64,
+}
+
+impl DetailFoliagePage {
+    pub(crate) fn new() -> Self {
+        Self {
+            placements_cpu: Vec::new(),
+            limbs_cpu: Vec::new(),
+            placements: None,
+            limbs: None,
+            generation: 0,
+        }
+    }
+
+    pub(crate) fn clear_cpu(&mut self) {
+        self.placements_cpu.clear();
+        self.limbs_cpu.clear();
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.placements_cpu.len()
+    }
+
+    pub(crate) fn push_slice(&mut self, leaves: &[Leaf], limbs: &[u32]) -> u32 {
+        let first = self.placements_cpu.len() as u32;
+        self.placements_cpu.extend_from_slice(leaves);
+        if limbs.len() == leaves.len() {
+            self.limbs_cpu.extend_from_slice(limbs);
+        } else {
+            self.limbs_cpu
+                .extend((0..leaves.len()).map(|i| limbs.get(i).copied().unwrap_or(0)));
+        }
+        first
+    }
+
+    pub(crate) fn upload(&mut self, gpu: &Gpu, max_bytes: u64) {
+        if self.placements_cpu.is_empty() {
+            return;
+        }
+        let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST;
+        let p_changed = sync_slice(
+            gpu,
+            &mut self.placements,
+            "detail foliage placements",
+            usage,
+            bytemuck::cast_slice(&self.placements_cpu),
+            0,
+            max_bytes,
+        );
+        let l_changed = sync_slice(
+            gpu,
+            &mut self.limbs,
+            "detail foliage limbs",
+            usage,
+            bytemuck::cast_slice(&self.limbs_cpu),
+            0,
+            max_bytes,
+        );
+        if p_changed || l_changed {
+            self.generation = self.generation.wrapping_add(1);
+        }
+    }
+
+    pub(crate) fn placements_buffer(&self) -> Option<&wgpu::Buffer> {
+        self.placements.as_deref()
+    }
+
+    pub(crate) fn limbs_buffer(&self) -> Option<&wgpu::Buffer> {
+        self.limbs.as_deref()
+    }
+
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    pub(crate) fn bytes(&self) -> u64 {
+        self.placements.as_ref().map_or(0, |b| b.size())
+            + self.limbs.as_ref().map_or(0, |b| b.size())
+    }
+}
+
 /// Deduplicated element geometry buckets + paged resident foliage placements.
 pub(crate) struct FoliageArena {
     buckets: Vec<ElementBucket>,
@@ -568,7 +660,7 @@ mod tests {
 
 /// Decodes the unsigned magnitude of an IEEE-754 binary16 value (matching WGSL
 /// `abs(unpack2x16float(word).y)` for packed leaf scale).
-fn f16_abs(bits: u16) -> f32 {
+pub(crate) fn f16_abs(bits: u16) -> f32 {
     let exp = ((bits >> 10) & 0x1f) as u32;
     let mant = u32::from(bits & 0x03ff);
     if exp == 0 {

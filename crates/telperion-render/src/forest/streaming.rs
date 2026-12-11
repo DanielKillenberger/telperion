@@ -23,11 +23,11 @@ use crate::{
 pub(crate) const MAX_STREAMING_UPLOADS_PER_FRAME: usize = 1;
 /// Share of `hero_px` from which a ready mesh is built into a spare Hero
 /// slot ahead of its tier, so the slot is resident when the tree arrives.
-const PREWARM_UPLOAD: f64 = 0.62;
+const PREWARM_UPLOAD: f64 = 0.55;
 /// Share of the `prewarm` line below which a waiting mesh is let go.
 const PREWARM_RELEASE: f64 = 0.8;
 /// Most trees the pre-warm asks for beyond `max_heroes`, closest first.
-const PREWARM_LEAD: usize = 3;
+const PREWARM_LEAD: usize = 4;
 /// Frames a submitted Hero mesh stays queued even while its tree is still
 /// approaching from a look-ahead camera query, preventing look-ahead thrash.
 const PENDING_GRACE_FRAMES: u64 = 90;
@@ -154,6 +154,7 @@ impl ForestRenderer {
             prefixes[id] = Some(self.policy.mid_prefix_at(self.trees[id].norm_px));
             self.trees[id].last_tier = ForestTier::Mid;
             self.trees[id].hero_blend = 0.0;
+            self.trees[id].detail_blend = 0.0;
             self.trees[id].hero_wind_blend = 0.0;
             stats.hero_trees = stats.hero_trees.saturating_sub(1);
             stats.mid_trees += 1;
@@ -189,6 +190,7 @@ impl ForestRenderer {
             &self.scene,
             &self.shadow,
             &self.foliage_pipelines,
+            &mut self.foliage_arena,
             &self.wind_layout,
             (id, mesh.as_ref(), trees[id].stalk),
             protected,
@@ -232,19 +234,18 @@ impl ForestRenderer {
         });
     }
 
-    /// Steps tree `id`'s Hero crossfade blend toward `0` (retiring) or `1`
-    /// (active Hero) at most `hero_ramp_rate` a frame (at once on the first
-    /// frame), so every transition completes cleanly and never parks at a
-    /// static stipple. Returns `None` so the Hero draws its full crown while
-    /// the complementary Bayer 4x4 screen-door crossfade blends wood, foliage,
-    /// shading, and wind seamlessly over `Mid`.
-    pub(super) fn glide_hero(&mut self, id: usize, windy: bool) -> Option<f32> {
+    /// Steps tree `id`'s continuous detail, foliage-prefix, and hierarchical-wind
+    /// glides toward `0` (retiring) or `1` (active detail) at most
+    /// `hero_ramp_rate` per frame (immediately on frame 1 or when ramping is off),
+    /// with zero Bayer screen-door tree crossfade.
+    pub(super) fn glide_hero(&mut self, id: usize, windy: bool) {
         let policy = self.policy;
         let first_frame = self.frame_index <= 1;
         let tree = &mut self.trees[id];
         let target = if tree.hero_retiring { 0.0 } else { 1.0 };
         if first_frame || policy.hero_ramp <= 0.0 || policy.hero_ramp_rate <= 0.0 {
             tree.hero_blend = target;
+            tree.detail_blend = target;
             tree.hero_wind_blend = target;
         } else {
             let rate = policy.hero_ramp_rate.max(0.0);
@@ -254,21 +255,18 @@ impl ForestRenderer {
                         (tree.hero_wind_blend - super::tree::HERO_WIND_RETIRE_RATE).max(0.0);
                 } else {
                     tree.hero_wind_blend = 0.0;
-                    tree.hero_blend = (tree.hero_blend - rate).max(0.0);
                 }
+                tree.hero_blend = (tree.hero_blend - rate).max(0.0);
+                tree.detail_blend = (tree.detail_blend - rate).max(0.0);
             } else {
                 tree.hero_blend = (tree.hero_blend + rate).min(1.0);
-                if tree.hero_blend >= 0.999 {
-                    tree.hero_wind_blend = if windy {
-                        (tree.hero_wind_blend + super::tree::HERO_WIND_BLEND_RATE).min(1.0)
-                    } else {
-                        1.0
-                    };
+                tree.detail_blend = (tree.detail_blend + rate).min(1.0);
+                tree.hero_wind_blend = if windy {
+                    (tree.hero_wind_blend + super::tree::HERO_WIND_BLEND_RATE).min(1.0)
                 } else {
-                    tree.hero_wind_blend = 0.0;
-                }
+                    1.0
+                };
             }
         }
-        None
     }
 }

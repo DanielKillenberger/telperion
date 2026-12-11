@@ -38,6 +38,7 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
     ];
     let lookup = |id: usize| sources.get(id).map(|s| (s, [0.0; 4]));
 
+    let mut foliage_arena = FoliageArena::new(&gpu.device.limits());
     let mut pool = HeroPool::with_capacity(2);
     assert!(pool.is_empty());
 
@@ -48,15 +49,24 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
             &scene,
             &shadow,
             &pipelines,
+            &mut foliage_arena,
             &wind_layout,
             &[0, 1],
             lookup,
         )
         .expect("promote 0,1");
+    pool.sync_detail_pages(&gpu).expect("sync detail pages");
     assert_eq!(n, 2);
     assert_eq!(pool.len(), 2);
     assert!(pool.bytes() > 0);
+    assert!(
+        pool.bytes() < 32 * 1024 * 1024,
+        "2 compact detail slots must stay well under 32 MiB, got {} B",
+        pool.bytes()
+    );
     assert!(pool.get(0).is_some() && pool.get(1).is_some());
+    assert!(pool.detail_curve_span(0).is_some());
+    assert!(pool.detail_foliage_span(0).is_some());
     assert!(
         pool.get(0).unwrap().wood_mid_shadow.is_some(),
         "promoted Hero slot should hold hierarchical StaticWood mid shadow"
@@ -69,6 +79,7 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
             &scene,
             &shadow,
             &pipelines,
+            &mut foliage_arena,
             &wind_layout,
             &[0],
             lookup,
@@ -83,6 +94,7 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
             &scene,
             &shadow,
             &pipelines,
+            &mut foliage_arena,
             &wind_layout,
             &[0, 2],
             lookup,
@@ -104,6 +116,7 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
             &scene,
             &shadow,
             &pipelines,
+            &mut foliage_arena,
             &wind_layout,
             &[0, 2, 1],
             lookup,
@@ -124,6 +137,7 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
             &scene,
             &shadow,
             &pipelines,
+            &mut foliage_arena,
             &wind_layout,
             (7, &mesh::drawn(&f1).expect("tree 7"), [0.0; 4]),
             &[0, 2],
@@ -137,6 +151,7 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
             &scene,
             &shadow,
             &pipelines,
+            &mut foliage_arena,
             &wind_layout,
             (7, &mesh::drawn(&f1).expect("tree 7"), [0.0; 4]),
             &[0],

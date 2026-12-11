@@ -127,7 +127,11 @@ pub(crate) fn forest_sky() -> String {
 }
 
 pub(crate) fn forest_shadow() -> String {
-    format!("{LEAF}\n{}", include_str!("shaders/forest_shadow.wgsl"))
+    format!(
+        "{LEAF}\n{}\n{}",
+        include_str!("shaders/wind.wgsl"),
+        include_str!("shaders/forest_shadow.wgsl")
+    )
 }
 
 /// The forest floor's instanced undergrowth, lit like the ground (fn-393).

@@ -10,7 +10,7 @@ use crate::{
     select::MAX_LEVELS,
 };
 
-pub(super) const PACKED_LEAF_BYTES: u64 = 12;
+pub(super) const PACKED_LEAF_BYTES: u64 = 16;
 pub(crate) const DRAW_ARG_STRIDE: u64 = 20;
 const DRAW_ARGS_BYTES: u64 = (MAX_LEVELS as u64) * DRAW_ARG_STRIDE;
 const LEVEL_COUNTS_BYTES: u64 = (MAX_LEVELS as u64) * 4;
@@ -173,6 +173,8 @@ impl FoliageSelectSlot {
         batch: &ForestBatch,
         bucket: &ElementBucket,
         page_buf: &wgpu::Buffer,
+        leaf_limbs_buf: &wgpu::Buffer,
+        has_limbs: bool,
         page_gen: u64,
         trees_buf: &wgpu::Buffer,
         trees_gen: u64,
@@ -224,10 +226,20 @@ impl FoliageSelectSlot {
             row_groups,
         ];
         cfg.counts_b[2] = self.slot_align / 4;
+        if has_limbs {
+            cfg.counts_b[3] |= super::FLAG_HAS_LIMBS;
+        }
         gpu.queue
             .write_buffer(&self.config, 0, bytemuck::bytes_of(&cfg));
 
-        let bind_key: SlotBindKey = (page_gen, trees_gen, self.jobs_gen, scratch_gen, out_gen, 0);
+        let bind_key: SlotBindKey = (
+            page_gen,
+            trees_gen,
+            self.jobs_gen,
+            scratch_gen,
+            out_gen,
+            u64::from(has_limbs),
+        );
         if self
             .compute_groups
             .as_ref()
@@ -248,6 +260,7 @@ impl FoliageSelectSlot {
                 &self.starts,
                 &self.draw_args,
                 out_packed,
+                leaf_limbs_buf,
             ));
         }
         if self
