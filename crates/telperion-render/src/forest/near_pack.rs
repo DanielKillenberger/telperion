@@ -175,13 +175,8 @@ impl NearShadowState {
             }
         }
 
-        let caster_hash = near_caster_hash(
-            trees,
-            hero_pool,
-            &near_heroes,
-            &near_batched,
-            near_stride,
-        );
+        let caster_hash =
+            near_caster_hash(trees, hero_pool, &near_heroes, &near_batched, near_stride);
         let key = NearShadowKey {
             revision,
             wind_revision,

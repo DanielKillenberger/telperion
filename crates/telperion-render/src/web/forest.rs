@@ -332,12 +332,9 @@ impl WebForestRenderer {
         };
         live.stats = stats;
         let in_flight = Arc::clone(&live.in_flight);
-        live.forest
-            .gpu()
-            .queue
-            .on_submitted_work_done(move || {
-                in_flight.fetch_sub(1, Ordering::AcqRel);
-            });
+        live.forest.gpu().queue.on_submitted_work_done(move || {
+            in_flight.fetch_sub(1, Ordering::AcqRel);
+        });
         Ok(stats_json(stats, live.forest.shadow_cached(), false))
     }
 

@@ -170,7 +170,11 @@ fn wide_valley_shadows_stay_camera_and_frustum_invariant() {
     // Wide valley spread (>= 400 m) guarantees wide_shadow == true (CSM active).
     for (x, z) in [(-200.0, -200.0), (200.0, 200.0), (0.0, 0.0), (14.0, -12.0)] {
         forest
-            .add_tree_with_recipe(&built, family.clone(), crate::TreePlacement::new(Vec3::new(x, 0.0, z), 0.0))
+            .add_tree_with_recipe(
+                &built,
+                family.clone(),
+                crate::TreePlacement::new(Vec3::new(x, 0.0, z), 0.0),
+            )
             .expect("add valley tree");
     }
     let viewport = (640, 360);
