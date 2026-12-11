@@ -124,7 +124,7 @@ fn level_of(instance: u32) -> u32 {
     // A leaf under THIN_PIXELS across is drawn by a share of the crown that
     // follows its size, the rest given to the unseen bucket (fn-246); a
     // floret by its inflorescence's, above.
-    var drawn = scale / sqrt(max(kept, 1e-4));
+    var drawn = scale / sqrt(kept);
     if (!unit) {
         let prefix_keep = clamp(u.box_extent.w, 1e-4, 1.0);
         // Match foliage.wgsl's placement-origin depth and clamp so selection
@@ -146,7 +146,7 @@ fn level_of(instance: u32) -> u32 {
             }
         }
         if (u.box_min.w <= 0.0) {
-            drawn = scale / sqrt(max(min(prefix_keep, raw_kept), 1e-12));
+            drawn = scale / sqrt(min(prefix_keep, raw_kept));
         } else {
             drawn = cull_scale;
         }
