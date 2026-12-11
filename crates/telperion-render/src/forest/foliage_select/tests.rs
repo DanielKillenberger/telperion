@@ -1206,4 +1206,220 @@ fn closely_spaced_disjoint_levels_finish_morph_before_switch() {
         morph_above > 0.95,
         "L2 must enter at unmorphed L1 (lod_morph -> 1) right above 4.375 px/m, got lod_morph={morph_above}"
     );
+
+    // Ultra-close strictly decreasing ladder [0.1000001, 0.10, 0.0] (S8):
+    // L1's morph band spans [0.35, 0.35000035] px (~3.5e-7 px, still representable
+    // in f32). Verify L1 enters near lod_morph = 1 (not snapped to 0) and exits
+    // near lod_morph = 0 before L2 enters near lod_morph = 1.
+    let Some(gpu2) = test_gpu() else {
+        return;
+    };
+    let mut built2 = built;
+    built2.foliage.element.levels[0].deviation = 0.100_000_1;
+    built2.foliage.element.levels[1].deviation = 0.10;
+    let mut forest2 = ForestRenderer::new(gpu2, STILL_FORMAT);
+    forest2
+        .add_tree(
+            &built2,
+            &Preset::OregonWhiteOak.parameters(),
+            TreePlacement::new(Vec3::ZERO, 0.0),
+        )
+        .expect("ultra-close disjoint tree");
+    forest2.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        mid_prefix: 1.0,
+        ..Default::default()
+    });
+    let (lvls_entry, morph_entry) = eval_at(&mut forest2, 3.499_996_8);
+    assert_eq!(
+        (lvls_entry[0], lvls_entry[1], lvls_entry[2]),
+        (0, 1, 0),
+        "expected L1 right after entry on [0.1000001, 0.10, 0.0], got {lvls_entry:?}"
+    );
+    assert!(
+        morph_entry > 0.75,
+        "L1 must enter smoothly from L0 (not snap to 0) on [0.1000001, 0.10, 0.0], got lod_morph={morph_entry}"
+    );
+    let (lvls_exit, morph_exit) = eval_at(&mut forest2, 3.499_998_8);
+    assert_eq!(
+        (lvls_exit[0], lvls_exit[1], lvls_exit[2]),
+        (0, 1, 0),
+        "expected L1 right before L2 switch on [0.1000001, 0.10, 0.0], got {lvls_exit:?}"
+    );
+    assert!(
+        morph_exit < 0.25,
+        "L1 must finish morphing toward unmorphed L1 before L2 switch, got lod_morph={morph_exit}"
+    );
+    let (lvls_l2, morph_l2) = eval_at(&mut forest2, 3.500_01);
+    assert_eq!(
+        (lvls_l2[0], lvls_l2[1], lvls_l2[2]),
+        (0, 0, 1),
+        "expected L2 right after 3.50 px/m on [0.1000001, 0.10, 0.0], got {lvls_l2:?}"
+    );
+    assert!(
+        morph_l2 > 0.95,
+        "L2 must enter near unmorphed L1 (lod_morph -> 1), got lod_morph={morph_l2}"
+    );
+}
+
+#[test]
+fn large_world_coordinate_tree_retains_child_instances_without_pruning_drop() {
+    use telperion_core::foliage::{Element, Instances, Reference};
+
+    let Some(gpu) = test_gpu() else {
+        return;
+    };
+    // Exact S6 large-world-coordinate scenario: tree at x = 16_777_217.0,
+    // camera at x = 16_777_214.0 facing +X. In f64 the separation is 3 m,
+    // whereas in f32 `16_777_217` rounds to `16_777_216` (2 m). With root
+    // radius ~0.0144 m and ppm ~ 500 px/m, CPU f64 error (2.4 px) would omit
+    // child jobs while GPU f32 error (3.6 px > 2.8 px) suppresses the root,
+    // dropping the crown completely unless depth is bounded in shader f32 space.
+    let r = 0.0144_f64;
+    let element = Element {
+        positions: vec![
+            Vec3::new(-r, 0.0, 0.0),
+            Vec3::new(r, 0.0, 0.0),
+            Vec3::new(0.0, r, 0.0),
+        ],
+        coords: vec![0.0; 6],
+        indices: vec![0, 1, 2],
+        ..Element::default()
+    };
+    let reference =
+        Reference::spanning(Vec3::new(-0.01, -0.01, -0.01), Vec3::new(0.01, 0.01, 0.01));
+    let m = [
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+    ];
+    let mut built = mesh::drawn(&Preset::OregonWhiteOak.parameters()).expect("template oak");
+    built.curve.runs.clear();
+    built.curve.clusters.clear();
+    built.foliage = mesh::Foliage {
+        element,
+        instances: Instances {
+            reference,
+            leaves: vec![reference.pack(&m); 4],
+            thinned: 0,
+            source_prefix: 1.0,
+        },
+    };
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    forest
+        .add_tree(
+            &built,
+            &Preset::OregonWhiteOak.parameters(),
+            TreePlacement::new(Vec3::new(16_777_217.0, 0.0, 0.0), 0.0),
+        )
+        .expect("far-origin tree");
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        mid_prefix: 1.0,
+        ..Default::default()
+    });
+    // Viewport height 414 gives ppm = 414 / (2 * tan(22.5 deg)) ≈ 500 px/m.
+    let cam = Camera {
+        position: Vec3::new(16_777_214.0, 0.0, 0.0),
+        target: Vec3::new(16_777_224.0, 0.0, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 400.0,
+    };
+    let _ = forest.render(&cam, 414, 414).expect("large-coord render");
+    assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+    let drawn: u32 = forest
+        .foliage_selector
+        .steady
+        .read_level_counts(forest.gpu())
+        .into_iter()
+        .sum();
+    assert_eq!(
+        drawn, 4,
+        "all 4 L0 child leaves must survive at x=16_777_217 without CPU/GPU f32 depth mismatch dropping the crown, got {drawn}"
+    );
+}
+
+#[test]
+fn reflected_hero_preserves_per_limb_wind_ids() {
+    use std::collections::BTreeSet;
+
+    let Some(mut forest) = single_oak_forest() else {
+        return;
+    };
+    forest.set_scene(crate::SceneRow {
+        sun_azimuth: 138.0,
+        sun_elevation: 28.0,
+        wind_strength: 0.70,
+        wind_gust: 0.55,
+        wind_direction: 35.0,
+        ..Default::default()
+    });
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Hero),
+        hero_ramp: 1.0,
+        hero_ramp_rate: 1.0,
+        ..Default::default()
+    });
+    forest.set_wind_time(1.5);
+    let cam = Camera {
+        position: Vec3::new(0.0, 5.0, 14.0),
+        target: Vec3::new(0.0, 4.5, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 400.0,
+    };
+    // Render once to promote the Hero slot and populate `DetailFoliagePage` + `WindPool`.
+    let _ = forest.render(&cam, 320, 180).expect("hero promote render");
+    assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+    assert!(forest.hero_pool.detail_foliage_meta(0).is_some());
+
+    // Run a coarsest reflection pass (`force_coarsest = true`, matching `prepare_mirror`)
+    // and verify the emitted reflected foliage preserves multiple distinct per-limb IDs
+    // instead of collapsing every reflected leaf onto limb 0 (S10).
+    let hard_limit = forest.foliage_selector.hard_limit();
+    let mut mirror_pass = super::pass::FoliagePassState::new(forest.gpu());
+    mirror_pass
+        .prepare(
+            forest.gpu(),
+            &forest.foliage_selector.pipelines,
+            &forest.batch,
+            &forest.foliage_arena,
+            &forest.hero_pool,
+            forest.wind_pool.dummy_leaf_limbs(),
+            &forest.gpu_table,
+            &forest.trees,
+            &[(0, 196.0)],
+            &[],
+            &[],
+            forest.revision,
+            &cam,
+            (320, 180),
+            forest.policy,
+            true,
+            true,
+            hard_limit,
+        )
+        .expect("mirror prepare");
+    let mut enc = forest.gpu().encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("test mirror foliage select"),
+    });
+    mirror_pass.clear_cursor(&mut enc);
+    {
+        let mut cpass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: Some("test mirror foliage pass"),
+            timestamp_writes: None,
+        });
+        mirror_pass.dispatch(&forest.foliage_selector.pipelines, &mut cpass);
+    }
+    forest.gpu().submit([enc.finish()]);
+    let drawn: u32 = mirror_pass
+        .read_level_counts(forest.gpu())
+        .into_iter()
+        .sum();
+    assert!(drawn > 64, "reflected hero must emit foliage, got {drawn}");
+    let packed = mirror_pass.read_packed_leaves(forest.gpu(), drawn);
+    let unique_limbs: BTreeSet<u32> = packed.iter().map(|w| w[3] & 0xFFFF).collect();
+    assert!(
+        unique_limbs.len() > 4,
+        "reflected windy Hero foliage must retain multiple distinct per-limb IDs (got {unique_limbs:?})"
+    );
 }

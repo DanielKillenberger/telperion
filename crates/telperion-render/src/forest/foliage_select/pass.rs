@@ -608,12 +608,7 @@ impl FoliagePassState {
 
         for &(i, _) in visible {
             let tree = &trees[i];
-            // Coarsest reflection passes (`force_coarsest == true`, `heroes == &[]`)
-            // render `Mid`/`Far` trees from `FoliageArena` alongside `wood_far`
-            // rather than inflating mirror selector buffers with 100% Hero pages.
-            let detail_meta = (!force_coarsest)
-                .then(|| hero_pool.detail_foliage_meta(i))
-                .flatten();
+            let detail_meta = hero_pool.detail_foliage_meta(i);
             let (span, page_key) = if let Some(meta) = detail_meta {
                 (meta.span, meta.span.page | DETAIL_PAGE_FLAG)
             } else if let Some(bspan) = tree.foliage {
@@ -689,14 +684,69 @@ impl FoliagePassState {
                     continue;
                 }
             }
-            // Exact minimum depth of the foliage AABB along `forward` (tighter
-            // than the sphere diagonal for tall narrow conifers while remaining
-            // a strict lower bound for every leaf and cluster centroid).
+            // Exact minimum depth of the foliage AABB along `forward` computed in
+            // the shader's `f32` world coordinate representation (`tree_pos_f32`,
+            // `base_cfg.eye`, `base_cfg.forward`) with an `f32` ULP margin so CPU
+            // job pruning and survivor bounds can never underestimate GPU depth
+            // even at large world coordinates (e.g. `x = 16_777_217`).
+            let sin_y = tree.placement.yaw_rad.sin() as f32;
+            let cos_y = tree.placement.yaw_rad.cos() as f32;
+            let tpos = [
+                tree.placement.position.x as f32,
+                tree.placement.position.y as f32,
+                tree.placement.position.z as f32,
+            ];
+            let lmin = [
+                leaf_box.min.x as f32,
+                leaf_box.min.y as f32,
+                leaf_box.min.z as f32,
+            ];
+            let lmax = [
+                leaf_box.max.x as f32,
+                leaf_box.max.y as f32,
+                leaf_box.max.z as f32,
+            ];
+            let lcen = [
+                0.5 * (lmin[0] + lmax[0]),
+                0.5 * (lmin[1] + lmax[1]),
+                0.5 * (lmin[2] + lmax[2]),
+            ];
+            let lhe = [
+                0.5 * (lmax[0] - lmin[0]),
+                0.5 * (lmax[1] - lmin[1]),
+                0.5 * (lmax[2] - lmin[2]),
+            ];
+            let rcen = [
+                lcen[0] * cos_y + lcen[2] * sin_y + tpos[0],
+                lcen[1] + tpos[1],
+                -lcen[0] * sin_y + lcen[2] * cos_y + tpos[2],
+            ];
+            let whe = [
+                lhe[0] * cos_y.abs() + lhe[2] * sin_y.abs(),
+                lhe[1],
+                lhe[0] * sin_y.abs() + lhe[2] * cos_y.abs(),
+            ];
+            let eye_f32 = [base_cfg.eye[0], base_cfg.eye[1], base_cfg.eye[2]];
+            let fwd_f32 = [
+                base_cfg.forward[0],
+                base_cfg.forward[1],
+                base_cfg.forward[2],
+            ];
+            let max_coord = tpos[0]
+                .abs()
+                .max(tpos[1].abs())
+                .max(tpos[2].abs())
+                .max(eye_f32[0].abs())
+                .max(eye_f32[1].abs())
+                .max(eye_f32[2].abs());
+            let ulp_pad = max_coord * f32::EPSILON * 4.0;
             let depth_extent =
-                he.x * forward.x.abs() + he.y * forward.y.abs() + he.z * forward.z.abs();
-            let min_depth =
-                ((centre - camera.position).dot(forward) - depth_extent).max(camera.near.max(1e-4));
-            let max_pixels = (ppm / min_depth) as f32;
+                whe[0] * fwd_f32[0].abs() + whe[1] * fwd_f32[1].abs() + whe[2] * fwd_f32[2].abs();
+            let cen_depth = (rcen[0] - eye_f32[0]) * fwd_f32[0]
+                + (rcen[1] - eye_f32[1]) * fwd_f32[1]
+                + (rcen[2] - eye_f32[2]) * fwd_f32[2];
+            let min_depth = (cen_depth - depth_extent - ulp_pad).max(base_cfg.eye[3]);
+            let max_pixels = base_cfg.forward[3] / min_depth;
 
             let entry = jobs_map
                 .entry((span.bucket, page_key))
@@ -713,7 +763,15 @@ impl FoliagePassState {
                     let base_share = (base_count as f32 / total as f32).clamp(1e-4, 1.0);
                     let raw_t =
                         ((tree.active_prefix - base_share) / (1.0 - base_share)).clamp(0.0, 1.0);
-                    let t_hero = raw_t.min(tree.detail_blend.clamp(0.0, 1.0));
+                    // In coarsest reflection passes (`force_coarsest == true`),
+                    // keep Base (30%) on `DetailFoliagePage` so every reflected
+                    // Hero leaf retains its exact per-limb wind ID without
+                    // expanding `Extra (70%)` into the mirror selector buffer.
+                    let t_hero = if force_coarsest {
+                        0.0
+                    } else {
+                        raw_t.min(tree.detail_blend.clamp(0.0, 1.0))
+                    };
                     let prefix_mod = (tree.active_prefix / base_share).clamp(1e-4, 1.0).sqrt();
                     let t2 = t_hero * t_hero;
                     let comp_base =

@@ -350,8 +350,9 @@ fn classify(
                                 band_hi = min(morph_hi, morph_lo * (d_prev / d_self));
                             }
                         }
-                        if (band_hi > morph_lo + 1e-6) {
-                            lod_morph = 1.0 - smoothstep(morph_lo, band_hi, err_prev);
+                        if (band_hi > morph_lo) {
+                            let u = clamp((err_prev - morph_lo) / (band_hi - morph_lo), 0.0, 1.0);
+                            lod_morph = 1.0 - u * u * (3.0 - 2.0 * u);
                         } else {
                             lod_morph = 0.0;
                         }

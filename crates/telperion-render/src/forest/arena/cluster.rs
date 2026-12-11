@@ -526,9 +526,10 @@ fn build_parent_level(
             }
         }
         let q_mean = normalize4(q_acc, q_ref);
-        let proj = projected_scale_factor(
-            &pos_buf,
-            &rad_buf,
+        let leaves_per_child = (leaves_per_parent / CLUSTER_FANOUT).max(1);
+        let proj = projected_parent_scale_factor(
+            &leaf_extents[leaf_lo..leaf_hi],
+            leaves_per_child,
             &quat_buf,
             &scale_buf,
             q_mean,
@@ -657,6 +658,89 @@ fn f32_to_f16_positive(v: f32) -> u16 {
     ((exp_out << 10) + stored).min(0x7bff) as u16
 }
 
+/// Parent-level (`L2`/`L3`) projected-area scale factor driven by actual
+/// cross-child constituent leaf bounding-sphere overlap (so separated
+/// non-overlapping leaves whose enclosing `L1`/`L2` spheres touch still
+/// preserve exact summed area) plus Cauchy face-normal projection.
+fn projected_parent_scale_factor(
+    leaf_extents: &[([f32; 3], f32)],
+    leaves_per_child: usize,
+    quats: &[[f32; 4]],
+    scales: &[f32],
+    q_mean: [f32; 4],
+    elem_normal: [f32; 3],
+    count: usize,
+) -> f32 {
+    if count <= 1 {
+        return 1.0;
+    }
+    let n = leaf_extents.len();
+    let mut sum_leaf_ov = 0.0_f32;
+    if n > 1 {
+        for i in 0..n {
+            let ci = i / leaves_per_child;
+            let (pi, ri) = leaf_extents[i];
+            let mut clear = 1.0_f32;
+            for (j, &(pj, rj)) in leaf_extents.iter().enumerate() {
+                if j / leaves_per_child == ci {
+                    continue;
+                }
+                let r_sum = ri + rj;
+                if r_sum > 1e-6 {
+                    let d = dist2(pi, pj).sqrt();
+                    if d < r_sum {
+                        let ov_ij = (1.0 - d / r_sum).sqrt();
+                        clear *= 1.0 - ov_ij;
+                    }
+                }
+            }
+            sum_leaf_ov += 1.0 - clear;
+        }
+    }
+    let ov = if n > 0 {
+        (sum_leaf_ov / n as f32).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let min_occ = (count as f32).powf(-1.0 / 6.0);
+    let occ = 1.0 - ov * (1.0 - min_occ);
+    let cauchy = cauchy_normal_factor(quats, scales, q_mean, elem_normal, count, min_occ);
+    (occ * cauchy).clamp(min_occ, 1.0)
+}
+
+fn cauchy_normal_factor(
+    quats: &[[f32; 4]],
+    scales: &[f32],
+    q_mean: [f32; 4],
+    elem_normal: [f32; 3],
+    count: usize,
+    min_occ: f32,
+) -> f32 {
+    let n_len2 = elem_normal[0] * elem_normal[0]
+        + elem_normal[1] * elem_normal[1]
+        + elem_normal[2] * elem_normal[2];
+    if n_len2 <= 0.25 {
+        return 1.0;
+    }
+    let n_mean = rotate_vec3(q_mean, elem_normal);
+    let mut proj_w = 0.0_f32;
+    let mut tot_w = 0.0_f32;
+    for k in 0..count {
+        let w = scales[k] * scales[k];
+        let n_k = rotate_vec3(quats[k], elem_normal);
+        let cos_k = (n_k[0] * n_mean[0] + n_k[1] * n_mean[1] + n_k[2] * n_mean[2])
+            .abs()
+            .clamp(0.0, 1.0);
+        proj_w += w * cos_k;
+        tot_w += w;
+    }
+    if tot_w > 1e-12 {
+        (proj_w / tot_w).sqrt().clamp(min_occ, 1.0)
+    } else {
+        1.0
+    }
+}
+
 /// Combined geometric projected-area scale factor in `[count^(-1/6), 1.0]`:
 /// - Returns exact `1.0` when `count <= 1` or when siblings are co-oriented
 ///   and have non-overlapping bounding spheres (`d >= r_i + r_j`).
@@ -696,31 +780,7 @@ fn projected_scale_factor(
     let ov = (sum_leaf_ov / count as f32).clamp(0.0, 1.0);
     let min_occ = (count as f32).powf(-1.0 / 6.0);
     let occ = 1.0 - ov * (1.0 - min_occ);
-
-    let n_len2 = elem_normal[0] * elem_normal[0]
-        + elem_normal[1] * elem_normal[1]
-        + elem_normal[2] * elem_normal[2];
-    let cauchy = if n_len2 > 0.25 {
-        let n_mean = rotate_vec3(q_mean, elem_normal);
-        let mut proj_w = 0.0_f32;
-        let mut tot_w = 0.0_f32;
-        for k in 0..count {
-            let w = scales[k] * scales[k];
-            let n_k = rotate_vec3(quats[k], elem_normal);
-            let cos_k = (n_k[0] * n_mean[0] + n_k[1] * n_mean[1] + n_k[2] * n_mean[2])
-                .abs()
-                .clamp(0.0, 1.0);
-            proj_w += w * cos_k;
-            tot_w += w;
-        }
-        if tot_w > 1e-12 {
-            (proj_w / tot_w).sqrt().clamp(min_occ, 1.0)
-        } else {
-            1.0
-        }
-    } else {
-        1.0
-    };
+    let cauchy = cauchy_normal_factor(quats, scales, q_mean, elem_normal, count, min_occ);
     (occ * cauchy).clamp(min_occ, 1.0)
 }
 
@@ -1064,6 +1124,69 @@ mod tests {
         assert!(
             (c_area - expected_coincident).abs() < 1e-2,
             "4 coincident leaves should project to 4^(2/3)A ({expected_coincident}), got {c_area}"
+        );
+
+        // 5 separated face-on leaves (S9 L2 case): enclosing L1 spheres overlap,
+        // yet all constituent leaves are >= 0.51 m apart (>> 2 * 0.05 m), so L2
+        // must preserve exact 5A summed area.
+        let ref5 = Reference::spanning(Vec3::new(0.0, 0.0, -1.0), Vec3::new(4.0, 4.0, 1.0));
+        let make5 = |x: f32, y: f32| {
+            let m = [
+                1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, x, y, 0.0, 1.0,
+            ];
+            ref5.pack(&m)
+        };
+        let mut five = vec![
+            make5(0.0, 0.0),
+            make5(1.0, 0.0),
+            make5(0.0, 1.0),
+            make5(1.0, 1.0),
+            make5(1.12, 0.5),
+        ];
+        let mut five_clusters = Vec::new();
+        let five_span = build_morton_clusters(
+            &mut five,
+            None,
+            ref5,
+            [0.0, 0.0, 0.0, leaf_r],
+            [0.0, 0.0, 1.0],
+            &mut five_clusters,
+        );
+        assert_eq!(five_span.l2_count, 1);
+        let l2_s = f16_abs((five_clusters[five_span.l2_base as usize].leaf_words[2] >> 16) as u16);
+        assert!(
+            (l2_s * l2_s - 5.0).abs() < 1e-2,
+            "5 separated non-overlapping leaves must preserve 5A at L2, got {}",
+            l2_s * l2_s
+        );
+
+        // 17 separated face-on leaves on a 0.5 m grid through L3: must preserve exact 17A.
+        let ref17 = Reference::spanning(Vec3::new(0.0, 0.0, -1.0), Vec3::new(4.0, 4.0, 1.0));
+        let mut seventeen: Vec<Leaf> = (0..17)
+            .map(|i| {
+                let x = (i % 5) as f32 * 0.5;
+                let y = (i / 5) as f32 * 0.5;
+                let m = [
+                    1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, x, y, 0.0, 1.0,
+                ];
+                ref17.pack(&m)
+            })
+            .collect();
+        let mut sev_clusters = Vec::new();
+        let sev_span = build_morton_clusters(
+            &mut seventeen,
+            None,
+            ref17,
+            [0.0, 0.0, 0.0, leaf_r],
+            [0.0, 0.0, 1.0],
+            &mut sev_clusters,
+        );
+        assert_eq!(sev_span.l3_count, 1);
+        let l3_s = f16_abs((sev_clusters[sev_span.l3_base as usize].leaf_words[2] >> 16) as u16);
+        assert!(
+            (l3_s * l3_s - 17.0).abs() < 5e-2,
+            "17 separated non-overlapping leaves must preserve 17A at L3, got {}",
+            l3_s * l3_s
         );
     }
 }
