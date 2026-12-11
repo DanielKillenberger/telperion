@@ -867,3 +867,169 @@ fn all_presets_survive_grow_in_and_full_year_playback() {
         }
     }
 }
+
+fn competition_tree(seed: u64) -> super::GrowthSession {
+    super::GrowthSession::begin(
+        GrowthTraits::default().to_traits(),
+        ModelConstants::default(),
+        seed,
+    )
+}
+
+fn neighbor(x: f64, crown: crate::CrownSummary) -> crate::ExternalCanopy {
+    crate::ExternalCanopy::from_world([0.; 3], 0., [x, 0., 0.], 0., crown)
+}
+
+#[test]
+fn competition_saplings_shift_away_and_carry_fewer_shoots_on_the_shaded_flank() {
+    let mut adult = competition_tree(42);
+    adult.grow_to(40);
+    let crown = adult.crown_summary();
+    let counts = |t: &super::GrowthSession| {
+        let mut n = [0u64; 2];
+        for (i, s) in t.arena().segs.iter().enumerate() {
+            if s.alive() {
+                n[(s.midpoint_v3()[0] > 0.) as usize] += t.arena().seg_shoots(i) as u64;
+            }
+        }
+        n
+    };
+    for seed in [1001, 42, 123] {
+        let mut solo = competition_tree(seed);
+        let mut shaded = competition_tree(seed);
+        shaded.set_external_canopies(vec![neighbor(4., crown)]);
+        solo.grow_to(15);
+        shaded.grow_to(15);
+        let dx = shaded.crown_summary().center[0] - solo.crown_summary().center[0];
+        let [left, right] = counts(&solo);
+        let [gap, shade] = counts(&shaded);
+        eprintln!("{seed}: dx={dx:.4} m, shoots [-X,+X] [{left},{right}] -> [{gap},{shade}]");
+        assert!(dx < -0.01);
+        // Fewer live shoots both in absolute count and as a share of
+        // the crown, so a uniformly smaller tree cannot pass.
+        assert!(shade * 4 < right * 3 && shade * left < right * gap);
+    }
+}
+
+#[test]
+fn competition_peers_branch_apart_in_five_year_waves() {
+    for seed in [1001, 42, 123] {
+        let mut a = competition_tree(seed);
+        let mut b = competition_tree(seed + 1);
+        let mut solo_a = competition_tree(seed);
+        let mut solo_b = competition_tree(seed + 1);
+        for year in [5, 10, 15, 20, 25] {
+            a.set_external_canopies(vec![neighbor(2., b.crown_summary())]);
+            b.set_external_canopies(vec![neighbor(-2., a.crown_summary())]);
+            a.grow_to(year);
+            b.grow_to(year);
+        }
+        solo_a.grow_to(25);
+        solo_b.grow_to(25);
+        let dx_a = a.crown_summary().center[0] - solo_a.crown_summary().center[0];
+        let dx_b = b.crown_summary().center[0] - solo_b.crown_summary().center[0];
+        eprintln!(
+            "pair {seed}: dx={dx_a:.4}, {dx_b:.4} m, extra separation {:.4} m",
+            dx_b - dx_a
+        );
+        assert!(dx_a < -0.05 && dx_b > 0.05);
+    }
+}
+
+#[test]
+#[ignore = "timing probe for five synchronized waves"]
+fn competition_speed() {
+    let mut peer = competition_tree(42);
+    let waves = [5, 10, 15, 20, 25].map(|year| {
+        let canopy = peer.crown_summary();
+        peer.grow_to(year);
+        (year, canopy)
+    });
+    let mut times = [Vec::new(), Vec::new()];
+    for round in 0..12 {
+        for mode in [round % 2, 1 - round % 2] {
+            let mut tree = competition_tree(1001);
+            let start = std::time::Instant::now();
+            for (year, crown) in waves {
+                if mode == 1 {
+                    tree.set_external_canopies(
+                        (0..8)
+                            .map(|i| {
+                                let a = i as f64 * std::f64::consts::FRAC_PI_4;
+                                crate::ExternalCanopy::from_world(
+                                    [0.; 3],
+                                    0.,
+                                    [3. * a.cos(), 0., 3. * a.sin()],
+                                    a,
+                                    crown,
+                                )
+                            })
+                            .collect(),
+                    );
+                }
+                tree.grow_to(year);
+                std::hint::black_box(tree.crown_summary());
+            }
+            times[mode].push(start.elapsed().as_micros());
+        }
+    }
+    for samples in &mut times {
+        samples.sort();
+        eprintln!("growth us {samples:?}");
+    }
+}
+
+#[test]
+fn competition_all_nine_sky_rays_reach_beyond_the_sapling_grid() {
+    use super::light::{sky_directions, LightScratch};
+    let p = [-0.25, -0.25, 1.0];
+    let mut scratch = LightScratch::default();
+    for (ray, share) in sky_directions() {
+        // At ten metres this sphere intersects only this ray. A full
+        // diameter at k=0.5 and unit leaf area density gives depth 1.
+        let crown = crate::CrownSummary {
+            center: std::array::from_fn(|a| p[a] + 10. * ray[a]),
+            radius: 1.,
+            half_height: 1.,
+            leaf_area: 4. * std::f64::consts::PI / 3.,
+            extinction_k: 0.5,
+        };
+        let canopy = neighbor(0., crown);
+        for count in [1, 2] {
+            let field = LightField::try_build_with_neighbors(
+                &[(p, 1e-10)],
+                0.5,
+                &mut scratch,
+                &[canopy, canopy][..count],
+            )
+            .unwrap();
+            let expected = 1. - share * (1. - (-(count as f64)).exp());
+            assert_eq!(field.node_count, 8);
+            assert!((field.sample(p) - expected).abs() < 1e-6, "{ray:?}");
+            let beyond = std::array::from_fn(|a| p[a] + 2. * ray[a]);
+            assert!((field.sample(beyond) - expected).abs() < 1e-6);
+        }
+    }
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn competition_empty_neighbors_keep_wood_and_foliage_bytes() {
+    use crate::{mesh::GrowthSession, presets::Preset};
+    let mut f = Preset::Ordinary.parameters();
+    f.age = 15.;
+    let mut solo = GrowthSession::begin(f.clone()).unwrap();
+    let mut cleared = GrowthSession::begin(f).unwrap();
+    cleared.set_external_canopies(vec![neighbor(0., solo.crown_summary())]);
+    cleared.set_external_canopies(vec![]);
+    solo.grow_to(15.).unwrap();
+    cleared.grow_to(15.).unwrap();
+    assert_eq!(solo.crown_summary(), cleared.crown_summary());
+    let a = solo.drawn(15.).unwrap();
+    let b = cleared.drawn(15.).unwrap();
+    assert!(!a.curve.points.is_empty() && !a.foliage.instances.leaves.is_empty());
+    assert_eq!(a.curve.packed(), b.curve.packed());
+    assert_eq!(a.curve.packed_clusters(), b.curve.packed_clusters());
+    assert_eq!(a.curve, b.curve);
+    assert_eq!(a.foliage.instances, b.foliage.instances);
+}

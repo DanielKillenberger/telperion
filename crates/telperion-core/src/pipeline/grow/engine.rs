@@ -15,6 +15,7 @@ use super::sag::{
 use super::sinks::build_sink_candidates;
 use super::solver::{apply_commit, solve_and_select_proposal, SolverScratch};
 use super::traits::{ModelConstants, Traits};
+use super::{CrownSummary, ExternalCanopy};
 
 /// Annual permanent wood-creep fraction baked into `arena.segs` at each cycle end
 /// so branches visibly droop under weight during growth while subsequent shoots
@@ -46,6 +47,7 @@ pub struct GrowthSession {
     max_eps_flow: f64,
     max_eps_stock: f64,
     deposits: Vec<(V3, f64)>,
+    external: Vec<ExternalCanopy>,
     light_scratch: LightScratch,
     last_light: LightField,
     /// True if the last annual step updated stocks/arena but its final creep pass
@@ -119,12 +121,21 @@ impl GrowthSession {
             max_eps_flow: 0.0,
             max_eps_stock: 0.0,
             deposits: Vec::new(),
+            external: Vec::new(),
             light_scratch: LightScratch::default(),
             last_light,
             pending_creep: false,
             solver_scratch: SolverScratch::default(),
             sag_scratch: SagScratch::default(),
         }
+    }
+
+    pub fn crown_summary(&self) -> CrownSummary {
+        CrownSummary::measure(&self.arena, self.traits.extinction_k)
+    }
+
+    pub fn set_external_canopies(&mut self, canopies: Vec<ExternalCanopy>) {
+        self.external = canopies;
     }
 
     /// Whole years simulated so far.
@@ -222,10 +233,11 @@ impl GrowthSession {
         let a_f = traits.fine_shoot_leaf_m2;
         let year_u16 = y as u16;
         let h_tree = collect_light_deposits(&self.arena, traits, mc, &mut self.deposits);
-        let light = LightField::try_build_with_scratch(
+        let light = LightField::try_build_with_neighbors(
             &self.deposits,
             traits.extinction_k,
             &mut self.light_scratch,
+            &self.external,
         )?;
         self.age = y;
 
