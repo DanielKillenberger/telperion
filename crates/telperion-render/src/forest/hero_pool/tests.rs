@@ -179,7 +179,7 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
             &pipelines,
             &mut foliage_arena,
             &wind_layout,
-            (7, &mesh::drawn(&f1).expect("tree 7"), [0.0; 4]),
+            (7, &mesh::drawn(&f1).expect("tree 7"), [0.0; 4], None),
             &[0, 2],
             |_| true,
         )
@@ -193,7 +193,7 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
             &pipelines,
             &mut foliage_arena,
             &wind_layout,
-            (7, &mesh::drawn(&f1).expect("tree 7"), [0.0; 4]),
+            (7, &mesh::drawn(&f1).expect("tree 7"), [0.0; 4], None),
             &[0],
             |_| true,
         )

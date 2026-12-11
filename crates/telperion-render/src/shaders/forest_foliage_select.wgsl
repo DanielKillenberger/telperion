@@ -251,6 +251,7 @@ fn classify(
                         if (is_anchor) {
                             let p_s = cluster_scale(p_node);
                             eff_scale = comp_scale * sqrt(max(mix(p_s * p_s, own_s * own_s, split_t * split_t), 0.0));
+                            geom_scale = mix(cluster_geom_scale(p_node), geom_scale, split_t);
                         } else {
                             eff_scale = own_s * comp_scale * split_t;
                         }
@@ -262,6 +263,7 @@ fn classify(
             var allow_l0 = true;
             var p_pos = vec3<f32>(0.0);
             var p_scale = 0.0;
+            var p_geom = 1.0;
             var is_anchor = false;
             if (has_l1) {
                 let p_idx = job.parent_base + (local_idx >> 2u);
@@ -277,6 +279,7 @@ fn classify(
                     } else {
                         p_pos = cluster_pos(p_node, tree);
                         p_scale = cluster_scale(p_node);
+                        p_geom = cluster_geom_scale(p_node);
                     }
                 }
             } else {
@@ -292,6 +295,7 @@ fn classify(
                     local_seat = mix(p_pos, own_pos, split_t);
                     if (is_anchor) {
                         eff_scale = comp_scale * sqrt(max(mix(p_scale * p_scale, own_scale * own_scale, split_t * split_t), 0.0));
+                        geom_scale = mix(p_geom, own_scale, split_t);
                     } else {
                         eff_scale = own_scale * comp_scale * split_t;
                     }
@@ -425,7 +429,7 @@ fn finalize() {
         starts[s_base + 0u] = min(cursor, max_out);
         starts[s_base + 1u] = l;
         starts[s_base + 2u] = v_count;
-        starts[s_base + 3u] = 0u;
+        starts[s_base + 3u] = (cfg.counts_c.y >> l) & 1u;
         let idx_count = level_index_count(l);
         let arg_base = l * 5u;
         atomicStore(&draw_args[arg_base + 0u], idx_count);

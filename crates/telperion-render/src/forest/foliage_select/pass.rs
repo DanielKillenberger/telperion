@@ -11,7 +11,6 @@ use super::{
     slot::{
         FoliageSelectJob, FoliageSelectSlot, JOB_FLAG_HAS_L1, NO_PARENT_CLUSTER, PACKED_LEAF_BYTES,
     },
-    SMALL_CANDIDATE_LEAVES,
 };
 use crate::{
     buffer::{self, Held, Owned},
@@ -346,6 +345,7 @@ impl FoliagePassState {
         let (base_cfg, forward, ppm) = frame_config(camera, viewport, culling, force_coarsest);
         let mut jobs_map: BTreeMap<(u32, u32), (Vec<FoliageSelectJob>, u32, u32)> = BTreeMap::new();
         let mut total_candidates = 0u64;
+        let mut max_surviving_out = 0u64;
         let mut max_slot_candidates = 0u32;
         let mut max_slot_levels = 1u32;
 
@@ -356,9 +356,12 @@ impl FoliagePassState {
                               cs: ClusterSpan,
                               comp_scale: f32,
                               prefix_mod: f32,
-                              max_pixels: f32| {
+                              max_pixels: f32,
+                              centre_pixels: f32,
+                              vis_frac: f32|
+         -> u64 {
             if count == 0 || comp_scale <= 1e-5 {
-                return;
+                return 0;
             }
             let comp_scale_bits = comp_scale.to_bits();
             let prefix_u16 = (prefix_mod.clamp(0.0, 1.0) * 65535.0).round() as u32;
@@ -442,6 +445,54 @@ impl FoliagePassState {
                 });
                 entry.1 = entry.1.saturating_add(count);
             }
+            // Expected surviving instance count from centre-depth mean cluster
+            // error, smoothly interpolated across each split band and scaled by
+            // visible frustum fraction: reserves 100% L0 for close in-frustum
+            // trees on frame 0 without bloating mid-valley selector VRAM.
+            let est_err_l3 = if has_l3 {
+                cs.mean_l3_radius * centre_pixels * prefix_mod
+            } else {
+                f32::INFINITY
+            };
+            let est_err_l2 = if has_l2 {
+                (cs.mean_l2_radius * centre_pixels * prefix_mod).min(est_err_l3 - band_w)
+            } else {
+                est_err_l3
+            };
+            let est_err_l1 = if has_l1 {
+                (cs.mean_l1_radius * centre_pixels * prefix_mod).min(est_err_l2 - band_w)
+            } else {
+                est_err_l2
+            };
+            let interp = |lo_cnt: u32, hi_cnt: u32, err: f32| -> f32 {
+                let t = ((err - CLUSTER_SPLIT_LO_PX) / band_w).clamp(0.0, 1.0);
+                lo_cnt as f32 + (hi_cnt as f32 - lo_cnt as f32) * t
+            };
+            let raw_bound = if l1_can_split && (!has_l1 || est_err_l1 > CLUSTER_SPLIT_LO_PX) {
+                if !has_l1 {
+                    count as f32
+                } else {
+                    interp(cs.l1_count, count, est_err_l1)
+                }
+            } else if l2_can_split && has_l1 && (!has_l2 || est_err_l2 > CLUSTER_SPLIT_LO_PX) {
+                if !has_l2 {
+                    cs.l1_count as f32
+                } else {
+                    interp(cs.l2_count, cs.l1_count, est_err_l2)
+                }
+            } else if l3_can_split && has_l2 && (!has_l3 || est_err_l3 > CLUSTER_SPLIT_LO_PX) {
+                if !has_l3 {
+                    cs.l2_count as f32
+                } else {
+                    interp(cs.l3_count, cs.l2_count, est_err_l3)
+                }
+            } else if has_l3 {
+                cs.l3_count as f32
+            } else {
+                count as f32
+            };
+            let tree_bound = (raw_bound * vis_frac * 1.15).ceil().min(count as f32) as u64;
+            tree_bound
         };
 
         for &(i, _) in visible {
@@ -473,9 +524,27 @@ impl FoliagePassState {
             // so distant trees skip L1/L0 compute threads completely.
             let centre = (tree.world_bounds.min + tree.world_bounds.max) * 0.5;
             let bound_r = ((tree.world_bounds.max - tree.world_bounds.min) * 0.5).length();
+            let centre_depth = (centre - camera.position)
+                .dot(forward)
+                .max(camera.near.max(1e-4));
             let min_depth =
                 ((centre - camera.position).dot(forward) - bound_r).max(camera.near.max(1e-4));
             let max_pixels = (ppm / min_depth) as f32;
+            let centre_pixels = (ppm / centre_depth) as f32;
+            let vis_frac = if culling && bound_r > 1e-4 {
+                let mut min_signed = f32::INFINITY;
+                for p in &base_cfg.planes {
+                    let sd = p[0] * centre.x as f32
+                        + p[1] * centre.y as f32
+                        + p[2] * centre.z as f32
+                        + p[3];
+                    min_signed = min_signed.min(sd);
+                }
+                let r = bound_r as f32;
+                ((min_signed + r) / (2.0 * r)).clamp(0.15, 1.0)
+            } else {
+                1.0
+            };
 
             let entry = jobs_map
                 .entry((span.bucket, page_key))
@@ -495,10 +564,9 @@ impl FoliagePassState {
                     let t_hero = raw_t.min(tree.detail_blend.clamp(0.0, 1.0));
                     let prefix_mod = (tree.active_prefix / base_share).clamp(1e-4, 1.0).sqrt();
                     let t2 = t_hero * t_hero;
-                    let comp_base = ((1.0 - (1.0 - base_share) * t2) / base_share)
-                        .max(0.0)
-                        .sqrt();
-                    push_hierarchy(
+                    let comp_base =
+                        (1.0 - (1.0 - base_share) * t2).max(0.0).sqrt() / base_share.sqrt();
+                    max_surviving_out = max_surviving_out.saturating_add(push_hierarchy(
                         entry,
                         i as u32,
                         meta.span.first_placement,
@@ -507,9 +575,11 @@ impl FoliagePassState {
                         comp_base,
                         prefix_mod,
                         max_pixels,
-                    );
+                        centre_pixels,
+                        vis_frac,
+                    ));
                     if t_hero > 1e-4 {
-                        push_hierarchy(
+                        max_surviving_out = max_surviving_out.saturating_add(push_hierarchy(
                             entry,
                             i as u32,
                             meta.span.first_placement + base_count,
@@ -518,11 +588,13 @@ impl FoliagePassState {
                             t_hero,
                             prefix_mod,
                             max_pixels,
-                        );
+                            centre_pixels,
+                            vis_frac,
+                        ));
                     }
                 } else {
                     let prefix_mod = tree.active_prefix.clamp(1e-4, 1.0).sqrt();
-                    push_hierarchy(
+                    max_surviving_out = max_surviving_out.saturating_add(push_hierarchy(
                         entry,
                         i as u32,
                         meta.span.first_placement,
@@ -531,13 +603,15 @@ impl FoliagePassState {
                         1.0,
                         prefix_mod,
                         max_pixels,
-                    );
+                        centre_pixels,
+                        vis_frac,
+                    ));
                 }
             } else {
                 let res_share = span.resident_share.clamp(1e-4, 1.0);
                 let comp_scale = 1.0 / res_share.sqrt();
                 let prefix_mod = (tree.active_prefix / res_share).clamp(1e-4, 1.0).sqrt();
-                push_hierarchy(
+                max_surviving_out = max_surviving_out.saturating_add(push_hierarchy(
                     entry,
                     i as u32,
                     span.first_placement,
@@ -546,7 +620,9 @@ impl FoliagePassState {
                     comp_scale,
                     prefix_mod,
                     max_pixels,
-                );
+                    centre_pixels,
+                    vis_frac,
+                ));
             }
             entry.2 = entry.2.max(level);
         }
@@ -568,14 +644,10 @@ impl FoliagePassState {
         }
 
         let max_out_limit = (hard_limit / PACKED_LEAF_BYTES).min(u64::from(u32::MAX));
-        let est_out = if total_candidates <= SMALL_CANDIDATE_LEAVES {
-            total_candidates
-        } else {
-            // Candidates span mutually exclusive hierarchy levels (L3..L0) and
-            // distant trees collapse into L3/L2 clusters; feedback grows cleanly
-            // to the exact observed peak if any frame exceeds the initial estimate.
-            (total_candidates / 12).max(SMALL_CANDIDATE_LEAVES)
-        };
+        // Exact per-tree hierarchy surviving bound guarantees fresh close views
+        // never clip visible foliage before readback, while distant L3/L2 trees
+        // contribute only their collapsed cluster counts.
+        let est_out = max_surviving_out.max(1);
         #[cfg(test)]
         let est_out = self.test_speculative_cap.take().unwrap_or(est_out);
         let target_out = est_out

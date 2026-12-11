@@ -35,7 +35,6 @@ use crate::{
 const FLAG_CULLING: u32 = 1;
 const FLAG_FORCE_COARSEST: u32 = 2;
 pub(super) const FLAG_HAS_LIMBS: u32 = 4;
-const SMALL_CANDIDATE_LEAVES: u64 = 64_000;
 
 /// Top-level GPU foliage selector owned by `ForestRenderer`: holds compiled
 /// compute pipelines and steady + fading pass states.

@@ -148,6 +148,7 @@ impl HeroSlot {
         last_used_frame: u64,
         mesh: &TreeMesh,
         stalk: [f32; 4],
+        base_resident_count: Option<u32>,
         hard_limit: u64,
     ) -> Result<(
         Self,
@@ -178,7 +179,9 @@ impl HeroSlot {
 
         let foliage_payload = if !mesh.foliage.instances.is_empty() {
             let bucket = foliage_arena.intern_element(&mesh.foliage.element)?;
-            let leaf_radius = foliage_arena.bucket(bucket).map_or(0.05, |b| b.leaf_radius);
+            let elem_sphere = foliage_arena
+                .bucket(bucket)
+                .map_or([0.0, 0.0, 0.0, 0.05], |b| b.sphere);
             let mut placements = mesh.foliage.instances.leaves.clone();
             let mut leaf_limbs = foliage_map.unwrap_or_default();
             let max_leaf_scale = placements
@@ -187,14 +190,19 @@ impl HeroSlot {
                 .filter(|s| s.is_finite())
                 .fold(0.0_f32, f32::max);
             let total = placements.len();
-            let base_count = foliage_arena.resident_count_for_full(total).min(total);
+            let base_count = base_resident_count
+                .map_or_else(
+                    || foliage_arena.resident_count_for_full(total),
+                    |c| c as usize,
+                )
+                .min(total);
             let mut clusters = Vec::new();
             let has_limbs = leaf_limbs.len() == total;
             let base_clusters = build_morton_clusters(
                 &mut placements[..base_count],
                 has_limbs.then(|| &mut leaf_limbs[..base_count]),
                 mesh.foliage.instances.reference,
-                leaf_radius,
+                elem_sphere,
                 &mut clusters,
             );
             let extra_clusters = if base_count < total {
@@ -202,7 +210,7 @@ impl HeroSlot {
                     &mut placements[base_count..],
                     has_limbs.then(|| &mut leaf_limbs[base_count..]),
                     mesh.foliage.instances.reference,
-                    leaf_radius,
+                    elem_sphere,
                     &mut clusters,
                 )
             } else {
@@ -575,7 +583,7 @@ impl HeroPool {
         lookup: F,
     ) -> Result<Vec<usize>>
     where
-        F: Fn(usize) -> Option<(&'a HeroSource, [f32; 4])>,
+        F: Fn(usize) -> Option<(&'a HeroSource, [f32; 4], Option<u32>)>,
     {
         self.frame = self.frame.wrapping_add(1);
         let now = self.frame;
@@ -594,7 +602,7 @@ impl HeroPool {
             if self.capacity == 0 {
                 break;
             }
-            let Some((source, stalk)) = lookup(tree_id) else {
+            let Some((source, stalk, base_resident)) = lookup(tree_id) else {
                 continue;
             };
             let (slot_idx, evicted) =
@@ -621,6 +629,7 @@ impl HeroPool {
                 now,
                 &resolved,
                 stalk,
+                base_resident,
                 hard_limit,
             )?;
             if evicted {
@@ -645,7 +654,7 @@ impl HeroPool {
         foliage_pipelines: &FoliagePipelines,
         foliage_arena: &mut FoliageArena,
         wind_layout: &wgpu::BindGroupLayout,
-        (tree_id, mesh, stalk): (usize, &TreeMesh, [f32; 4]),
+        (tree_id, mesh, stalk, base_resident): (usize, &TreeMesh, [f32; 4], Option<u32>),
         protected: &[usize],
         may_evict: impl Fn(usize) -> bool,
     ) -> Result<bool> {
@@ -686,6 +695,7 @@ impl HeroPool {
             stamp,
             mesh,
             stalk,
+            base_resident,
             hard_limit,
         )?;
         if evicted {
@@ -720,7 +730,7 @@ impl HeroPool {
                 foliage_arena,
                 wind_layout,
                 wanted,
-                lookup,
+                |id| lookup(id).map(|(s, st)| (s, st, None)),
             )?
             .len())
     }

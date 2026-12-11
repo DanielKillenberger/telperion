@@ -16,7 +16,7 @@ pub(crate) use foliage::{
     f16_abs, BucketLevel, DetailFoliagePage, ElementBucket, FoliageArena, FoliageSpan,
     DETAIL_PAGE_FLAG,
 };
-pub(crate) use morph::{build_morph_targets, MorphTarget, GEOMORPH_HI_PX, GEOMORPH_LO_PX};
+pub(crate) use morph::{build_morph_bundle, MorphTarget, GEOMORPH_HI_PX, GEOMORPH_LO_PX};
 
 use telperion_core::surface::{CoarseWood, Curve};
 

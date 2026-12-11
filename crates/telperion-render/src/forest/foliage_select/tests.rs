@@ -722,4 +722,284 @@ fn prewarm_detail_install_at_zero_blend_is_pixel_identical_for_nonzero_page_offs
         "installing a streamed DetailFoliagePage at detail_blend=0 changed {diff_px} pixels (max channel diff={max_ch}, before_inst={}, after_inst={}, before_lvls={before_lvls:?}, after_lvls={after_lvls:?}, prefix={before_prefix}->{after_prefix}, shd={before_shd}->{after_shd})",
         before.stats.instances, after.stats.instances
     );
+
+    // Coarse-to-full streaming with unequal resident counts (20% coarse mesh
+    // uploaded to FoliageArena -> 100% full mesh submitted to HeroPool): the
+    // detail page must preserve the exact 20% resident base hierarchy so
+    // installation at detail_blend=0 is also exact 0-pixel identical.
+    let Some(gpu2) = test_gpu() else {
+        return;
+    };
+    let mut coarse = built.clone();
+    let full_total = built.foliage.instances.leaves.len();
+    let coarse_count = (full_total / 5).max(1);
+    coarse.foliage.instances.leaves.truncate(coarse_count);
+    coarse.foliage.instances.source_prefix = coarse_count as f32 / full_total as f32;
+
+    let mut forest2 = ForestRenderer::new(gpu2, STILL_FORMAT);
+    forest2
+        .add_tree_streaming(&coarse, &family, TreePlacement::new(Vec3::ZERO, 0.0))
+        .expect("coarse tree 0");
+    forest2
+        .add_tree_streaming(
+            &coarse,
+            &family,
+            TreePlacement::new(Vec3::new(24.0, 0.0, 0.0), 0.7),
+        )
+        .expect("coarse tree 1");
+    assert_eq!(
+        forest2.trees[1]
+            .foliage
+            .expect("coarse foliage")
+            .resident_count as usize,
+        coarse_count
+    );
+    forest2.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        mid_prefix: 0.60,
+        ..Default::default()
+    });
+    let before2 = forest2.render(&cam, 320, 180).expect("before coarse->full");
+    let before2_lvls = forest2
+        .foliage_selector
+        .steady
+        .read_level_counts(forest2.gpu());
+    let before2_share = forest2.trees[1]
+        .foliage
+        .expect("coarse foliage")
+        .resident_share;
+    let mut hero_full = built;
+    hero_full.curve.runs.clear();
+    hero_full.curve.clusters.clear();
+    forest2
+        .submit_hero_mesh(1, Arc::new(hero_full))
+        .expect("submit full hero mesh over 20% coarse");
+    let after2 = forest2.render(&cam, 320, 180).expect("after coarse->full");
+    assert!(
+        forest2.frame_error().is_none(),
+        "{:?}",
+        forest2.frame_error()
+    );
+    let detail_meta = forest2
+        .hero_pool
+        .detail_foliage_meta(1)
+        .expect("detail meta installed");
+    assert_eq!(
+        detail_meta.base_count as usize, coarse_count,
+        "detail page base_count must match tree's 20% resident count ({coarse_count}), not 30% default"
+    );
+    let after2_lvls = forest2
+        .foliage_selector
+        .steady
+        .read_level_counts(forest2.gpu());
+    let mut diff2_px = 0usize;
+    let mut max2_ch = 0u8;
+    for (a, b) in before2
+        .rgba
+        .chunks_exact(4)
+        .zip(after2.rgba.chunks_exact(4))
+    {
+        let d = (0..4).map(|c| a[c].abs_diff(b[c])).max().unwrap_or(0);
+        if d > 0 {
+            diff2_px += 1;
+            max2_ch = max2_ch.max(d);
+        }
+    }
+    let after2_share = detail_meta.base_count as f32 / detail_meta.span.resident_count as f32;
+    assert_eq!(
+        diff2_px, 0,
+        "20%-coarse -> 100%-full DetailFoliagePage install at detail_blend=0 changed {diff2_px} pixels (max_ch={max2_ch}, inst={}->{}, lvls={before2_lvls:?}->{after2_lvls:?}, share={before2_share}->{after2_share}, total_full={full_total}, span_total={})",
+        before2.stats.instances, after2.stats.instances, forest2.trees[1].foliage.unwrap().total_count
+    );
+}
+
+#[test]
+fn cluster_split_boundary_is_visually_continuous_under_wind() {
+    let Some(mut forest) = single_oak_forest() else {
+        return;
+    };
+    forest.set_scene(crate::SceneRow {
+        sun_azimuth: 138.0,
+        sun_elevation: 28.0,
+        wind_strength: 0.70,
+        wind_gust: 0.55,
+        wind_direction: 35.0,
+        ..Default::default()
+    });
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Hero),
+        hero_ramp: 1.0,
+        hero_ramp_rate: 1.0,
+        ..Default::default()
+    });
+    // Hold wind_time fixed with active hierarchical limb/hinge wind so camera
+    // motion isolates rendered continuity across the cluster split and
+    // ElementBucket morph boundary (S1).
+    forest.set_wind_time(2.25);
+
+    let (w, h) = (640, 360);
+    let steps = 48usize;
+    let mut prev: Option<Vec<u8>> = None;
+    let mut mads = Vec::with_capacity(steps);
+    let mut first_inst = 0u32;
+    let mut last_inst = 0u32;
+    let mut saw_coarse = false;
+    let mut saw_fine = false;
+
+    for s in 0..steps {
+        let u = s as f64 / (steps - 1) as f64;
+        // Logarithmic zoom keeps screen-space parallax per step nearly constant
+        // so any cluster-split or wind-hinge discontinuity spikes cleanly above
+        // the baseline curve.
+        let z = 42.0 * (10.0_f64 / 42.0).powf(u);
+        let cam = Camera {
+            position: Vec3::new(0.0, 4.5, z),
+            target: Vec3::new(0.0, 4.5, 0.0),
+            field_of_view: FIELD_OF_VIEW,
+            near: 0.2,
+            far: 400.0,
+        };
+        let still = forest.render(&cam, w, h).expect("wind split frame");
+        assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+        assert!(still.has_subject(), "missing oak at z={z}");
+        let lvls = forest
+            .foliage_selector
+            .steady
+            .read_level_counts(forest.gpu());
+        let fine: u32 = lvls.iter().skip(1).sum();
+        if lvls[0] > 0 {
+            saw_coarse = true;
+        }
+        if fine > 0 {
+            saw_fine = true;
+        }
+        if s == 0 {
+            first_inst = still.stats.instances;
+        }
+        last_inst = still.stats.instances;
+        if let Some(p) = &prev {
+            let n = (w * h) as usize;
+            let mut sum = 0.0_f64;
+            for px in 0..n {
+                let i = px * 4;
+                let la = 0.299 * f64::from(p[i])
+                    + 0.587 * f64::from(p[i + 1])
+                    + 0.114 * f64::from(p[i + 2]);
+                let lb = 0.299 * f64::from(still.rgba[i])
+                    + 0.587 * f64::from(still.rgba[i + 1])
+                    + 0.114 * f64::from(still.rgba[i + 2]);
+                sum += (la - lb).abs();
+            }
+            mads.push(sum / n as f64);
+        }
+        prev = Some(still.rgba);
+    }
+
+    assert!(
+        last_inst > first_inst * 2,
+        "sweep must traverse cluster split ({first_inst} -> {last_inst})"
+    );
+    assert!(
+        saw_coarse && saw_fine,
+        "sweep must traverse ElementBucket levels across split (coarse={saw_coarse}, fine={saw_fine})"
+    );
+    // Check local continuity (deviation above the linear midpoint of adjacent
+    // steps) so smooth zoom-area growth is separated from any single-frame
+    // split or wind-hinge discontinuity spike.
+    let mut max_spike = 0.0_f64;
+    for k in 1..mads.len() - 1 {
+        let spike = mads[k] - 0.5 * (mads[k - 1] + mads[k + 1]);
+        if spike > max_spike {
+            max_spike = spike;
+        }
+    }
+    let max_mad = mads.iter().copied().fold(0.0_f64, f64::max);
+    assert!(
+        max_spike < 0.50 && max_mad < 7.5,
+        "windy cluster split had a visual discontinuity spike: max_spike={max_spike:.4}, max_mad={max_mad:.4}"
+    );
+}
+
+#[test]
+fn fresh_close_view_sizes_output_without_frame_zero_clipping() {
+    let Some(gpu) = test_gpu() else {
+        return;
+    };
+    let mut family = Preset::OregonWhiteOak.parameters();
+    family.skeleton.seed = 42;
+    family.age = 20.0;
+    let built = mesh::drawn(&family).expect("oak grew");
+
+    // Place 10 close oaks (> 100k visible placements) so frame 0 would overflow
+    // an underestimated speculative cap on a fresh close view (S6).
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    for idx in 0..10 {
+        let col = (idx % 5) as f64 - 2.0;
+        let row = (idx / 5) as f64;
+        forest
+            .add_tree(
+                &built,
+                &family,
+                TreePlacement::new(Vec3::new(col * 5.0, 0.0, -row * 6.0), f64::from(idx) * 0.5),
+            )
+            .expect("close oak");
+    }
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Hero),
+        max_heroes: 10,
+        hero_ramp: 1.0,
+        hero_ramp_rate: 1.0,
+        ..Default::default()
+    });
+    let cam = Camera {
+        position: Vec3::new(0.0, 6.0, 26.0),
+        target: Vec3::new(0.0, 5.0, -3.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 400.0,
+    };
+
+    let f0 = forest.render(&cam, 1280, 720).expect("frame 0");
+    assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+    let cap0 = forest.foliage_selector.steady.out_packed_capacity();
+    let drawn0: u64 = forest
+        .foliage_selector
+        .steady
+        .read_level_counts(forest.gpu())
+        .into_iter()
+        .map(u64::from)
+        .sum();
+    assert!(
+        drawn0 > 65_536,
+        "test must exceed the 64k threshold to exercise close-view sizing, drew {drawn0}"
+    );
+    assert!(
+        cap0 >= drawn0,
+        "frame-0 output buffer ({cap0}) must fit all close-view foliage ({drawn0}) without clipping"
+    );
+
+    // Wait for async readback, then render a stationary frame 1 and verify exact
+    // 0-pixel identity (no frame-0 clipping jump after feedback readback).
+    let _ = forest
+        .gpu()
+        .device
+        .poll(wgpu::PollType::wait_indefinitely());
+    forest.foliage_selector.steady.invalidate();
+    let f1 = forest.render(&cam, 1280, 720).expect("frame 1");
+    assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+    let drawn1: u64 = forest
+        .foliage_selector
+        .steady
+        .read_level_counts(forest.gpu())
+        .into_iter()
+        .map(u64::from)
+        .sum();
+    assert_eq!(
+        drawn0, drawn1,
+        "stationary close view must not gain clipped foliage on frame 1 ({drawn0} -> {drawn1})"
+    );
+    assert_eq!(
+        f0.rgba, f1.rgba,
+        "frame 0 and frame 1 of stationary close view must be 0-pixel identical"
+    );
 }

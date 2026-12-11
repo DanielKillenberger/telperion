@@ -11,10 +11,16 @@
 //!   same diagonals, same normals).
 //! - A hand-built component without `sections` collapses dropped transverse
 //!   sections coherently so quad diagonals never invert.
-//! - A newly appearing component with zero kept vertices in `levels[l - 1]`
-//!   (e.g., needles added over a coarse conifer card) collapses to a single
-//!   point on the nearest kept vertex of `levels[l - 1]`, producing zero
-//!   non-degenerate triangles at `lod_morph = 1.0`.
+//! - A newly appearing component in a nested transition collapses to a single
+//!   point on the nearest kept vertex of `levels[l - 1]`.
+//! - When `levels[l]` and `levels[l - 1]` use completely disjoint vertex sets
+//!   (e.g., coarse conifer spray envelopes vs mid/coarse needle sprays in
+//!   `spray_lod.rs`), `levels[l]` packs both disjoint index slices and tags
+//!   them in `MorphTarget::pos[3]` (`-1.0` fine partner, `+1.0` coarse partner)
+//!   so `forest_foliage.wgsl` performs an area-conserving `cos`/`sin` partner
+//!   transition (`cos^2 + sin^2 == 1`) whose surviving triangle sets match
+//!   `levels[l]` identically at `lod_morph = 0.0` and `levels[l - 1]`
+//!   identically at `lod_morph = 1.0`.
 
 use std::ops::Range;
 
@@ -39,46 +45,53 @@ pub(crate) struct MorphTarget {
     pub nrm: [f32; 4],
 }
 
-/// Builds the flat `levels.len() * vertex_count` table of vertex collapse
-/// targets from flattened `positions` (`3 * V`), `normals` (`3 * V`),
-/// `coords` (`2 * V`, or empty), optional `sections` (`Element::anatomy.sections`),
-/// `levels`, and `indices`.
-pub(crate) fn build_morph_targets(
-    positions: &[f32],
-    normals: &[f32],
-    coords: &[f32],
-    sections: &[Range<usize>],
-    levels: &[BucketLevel],
-    indices: &[u32],
-) -> Vec<MorphTarget> {
-    let v_count = positions.len() / 3;
-    if v_count == 0 || levels.is_empty() {
-        return Vec::new();
-    }
-    let collapse = build_collapse_indices(positions, normals, coords, sections, levels, indices);
-    let mut out = Vec::with_capacity(levels.len() * v_count);
-    for &dst in &collapse {
-        out.push(target_of(positions, normals, dst));
-    }
-    out
+/// Morph targets plus rewritten per-level index ranges (identical to the input
+/// on nested levels; carrying both disjoint partners on disjoint level pairs).
+pub(crate) struct MorphBundle {
+    pub(crate) targets: Vec<MorphTarget>,
+    pub(crate) levels: Vec<BucketLevel>,
+    pub(crate) indices: Vec<u32>,
+    /// Bit `l` is set iff level `l` uses a disjoint partner transition.
+    pub(crate) disjoint_mask: u32,
 }
 
-/// Returns the flat `[L * V]` collapsed vertex index for each `(level, vertex)`.
-fn build_collapse_indices(
+/// Builds per-level morph targets and GPU index ranges from flattened
+/// `positions` (`3 * V`), `normals` (`3 * V`), `coords` (`2 * V`, or empty),
+/// optional `sections` (`Element::anatomy.sections`), `levels`, and `indices`.
+pub(crate) fn build_morph_bundle(
     positions: &[f32],
     normals: &[f32],
     coords: &[f32],
     sections: &[Range<usize>],
     levels: &[BucketLevel],
     indices: &[u32],
-) -> Vec<usize> {
+) -> MorphBundle {
     let v_count = positions.len() / 3;
-    let mut out = Vec::with_capacity(levels.len() * v_count);
-
-    // Level 0 (coarsest) maps every vertex to itself.
-    for v in 0..v_count {
-        out.push(v);
+    if v_count == 0 || levels.is_empty() {
+        return MorphBundle {
+            targets: Vec::new(),
+            levels: levels.to_vec(),
+            indices: indices.to_vec(),
+            disjoint_mask: 0,
+        };
     }
+
+    let mut targets = Vec::with_capacity(levels.len() * v_count);
+    let mut out_levels = Vec::with_capacity(levels.len());
+    let mut out_indices = Vec::with_capacity(indices.len());
+    let mut disjoint_mask = 0u32;
+
+    // Level 0 (coarsest): exact unmorphed identity.
+    for v in 0..v_count {
+        targets.push(target_of(positions, normals, v));
+    }
+    let l0_start = (levels[0].indices.start as usize).min(indices.len());
+    let l0_end = (levels[0].indices.end as usize).min(indices.len());
+    out_indices.extend_from_slice(&indices[l0_start..l0_end]);
+    out_levels.push(BucketLevel {
+        indices: 0..out_indices.len() as u32,
+        deviation: levels[0].deviation,
+    });
 
     let valid_base_sections = !sections.is_empty()
         && sections
@@ -101,7 +114,8 @@ fn build_collapse_indices(
         let prev = &levels[l - 1].indices;
         let p_start = (prev.start as usize).min(indices.len());
         let p_end = (prev.end as usize).min(indices.len());
-        for &idx in &indices[p_start..p_end] {
+        let prev_slice = &indices[p_start..p_end];
+        for &idx in prev_slice {
             let vi = idx as usize;
             if vi < v_count && !is_kept[vi] {
                 is_kept[vi] = true;
@@ -109,77 +123,139 @@ fn build_collapse_indices(
             }
         }
 
-        let mut map: Vec<usize> = (0..v_count).collect();
-        if kept_all.is_empty() {
-            out.extend_from_slice(&map);
-            continue;
-        }
-
         let cur = &levels[l].indices;
         let c_start = (cur.start as usize).min(indices.len());
         let c_end = (cur.end as usize).min(indices.len());
-        let components = connected_components(v_count, &indices[c_start..c_end]);
+        let cur_slice = &indices[c_start..c_end];
 
-        for comp in components {
-            let comp_kept: Vec<usize> = comp.iter().copied().filter(|&v| is_kept[v]).collect();
-            if comp_kept.is_empty() {
-                // Newly added component (e.g., needle appearing over a coarse
-                // card): collapse every vertex in the component to ONE point
-                // on `levels[l - 1]` so all its triangles have zero area at t=1.
-                let mut cx = 0.0_f64;
-                let mut cy = 0.0_f64;
-                let mut cz = 0.0_f64;
-                for &v in &comp {
-                    cx += f64::from(positions[v * 3]);
-                    cy += f64::from(positions[v * 3 + 1]);
-                    cz += f64::from(positions[v * 3 + 2]);
-                }
-                let inv = 1.0 / comp.len().max(1) as f64;
-                let anchor = nearest_point(positions, &kept_all, cx * inv, cy * inv, cz * inv);
-                for &v in &comp {
-                    map[v] = anchor;
-                }
-                continue;
+        let cur_has_kept = cur_slice
+            .iter()
+            .any(|&idx| (idx as usize) < v_count && is_kept[idx as usize]);
+
+        let idx_start = out_indices.len() as u32;
+        if !kept_all.is_empty() && !cur_slice.is_empty() && !cur_has_kept {
+            // Disjoint vertex sets between `levels[l - 1]` and `levels[l]`
+            // (e.g., coarse conifer envelope vs needle spray): include both
+            // slices and perform an area-conserving cos/sin partner transition
+            // with exact discrete endpoints at lod_morph = 0 and lod_morph = 1.
+            if l < 32 {
+                disjoint_mask |= 1u32 << l;
             }
+            out_indices.extend_from_slice(cur_slice);
+            out_indices.extend_from_slice(prev_slice);
+            out_levels.push(BucketLevel {
+                indices: idx_start..out_indices.len() as u32,
+                deviation: levels[l].deviation,
+            });
 
-            let min_v = comp.iter().copied().min().unwrap_or(0);
-            let shift = min_v.saturating_sub(base_sec_min);
-            // `levels::anchors` always retains section 0 (base) and the tip
-            // section in every level, so every leaflet component's `min_v` is
-            // anchored at `base_sec_min + shift` even when intermediate
-            // sections are absent from `comp` on coarse-to-mid levels.
-            let fits_shifted = valid_base_sections
-                && min_v >= base_sec_min
-                && base_sec_max + shift <= v_count
-                && comp_kept
-                    .iter()
-                    .all(|&u| u >= base_sec_min + shift && u < base_sec_max + shift)
-                && sections
-                    .iter()
-                    .filter(|r| {
-                        let s = r.start + shift;
-                        let e = r.end + shift;
-                        (s..e).any(|u| is_kept[u])
-                    })
-                    .count()
-                    >= 2;
-
-            if fits_shifted {
-                let shifted: Vec<Range<usize>> = sections
-                    .iter()
-                    .map(|r| (r.start + shift)..(r.end + shift))
-                    .collect();
-                collapse_component_exact_sections(positions, &comp, &shifted, &is_kept, &mut map);
-            } else {
-                collapse_component_inferred_sections(
-                    positions, normals, coords, &comp, &is_kept, &mut map,
-                );
+            let mut level_targets: Vec<MorphTarget> = (0..v_count)
+                .map(|v| target_of(positions, normals, v))
+                .collect();
+            for comp in connected_components(v_count, cur_slice) {
+                let c = component_centroid(positions, &comp);
+                for &v in &comp {
+                    let mut t = target_of(positions, normals, v);
+                    t.pos = [c[0], c[1], c[2], -1.0];
+                    level_targets[v] = t;
+                }
             }
+            for comp in connected_components(v_count, prev_slice) {
+                let c = component_centroid(positions, &comp);
+                for &v in &comp {
+                    let mut t = target_of(positions, normals, v);
+                    t.pos = [c[0], c[1], c[2], 1.0];
+                    level_targets[v] = t;
+                }
+            }
+            targets.extend_from_slice(&level_targets);
+            continue;
         }
 
-        out.extend_from_slice(&map);
+        // Nested level transition: copy raw index range verbatim and build
+        // exact section-coherent vertex collapse targets (`pos[3] = 0.0`).
+        out_indices.extend_from_slice(cur_slice);
+        out_levels.push(BucketLevel {
+            indices: idx_start..out_indices.len() as u32,
+            deviation: levels[l].deviation,
+        });
+
+        let mut map: Vec<usize> = (0..v_count).collect();
+        if !kept_all.is_empty() {
+            let components = connected_components(v_count, cur_slice);
+            for comp in components {
+                let comp_kept: Vec<usize> = comp.iter().copied().filter(|&v| is_kept[v]).collect();
+                if comp_kept.is_empty() {
+                    let c = component_centroid(positions, &comp);
+                    let anchor = nearest_point(
+                        positions,
+                        &kept_all,
+                        f64::from(c[0]),
+                        f64::from(c[1]),
+                        f64::from(c[2]),
+                    );
+                    for &v in &comp {
+                        map[v] = anchor;
+                    }
+                    continue;
+                }
+
+                let min_v = comp.iter().copied().min().unwrap_or(0);
+                let shift = min_v.saturating_sub(base_sec_min);
+                let fits_shifted = valid_base_sections
+                    && min_v >= base_sec_min
+                    && base_sec_max + shift <= v_count
+                    && comp_kept
+                        .iter()
+                        .all(|&u| u >= base_sec_min + shift && u < base_sec_max + shift)
+                    && sections
+                        .iter()
+                        .filter(|r| {
+                            let s = r.start + shift;
+                            let e = r.end + shift;
+                            (s..e).any(|u| is_kept[u])
+                        })
+                        .count()
+                        >= 2;
+
+                if fits_shifted {
+                    let shifted: Vec<Range<usize>> = sections
+                        .iter()
+                        .map(|r| (r.start + shift)..(r.end + shift))
+                        .collect();
+                    collapse_component_exact_sections(
+                        positions, &comp, &shifted, &is_kept, &mut map,
+                    );
+                } else {
+                    collapse_component_inferred_sections(
+                        positions, normals, coords, &comp, &is_kept, &mut map,
+                    );
+                }
+            }
+        }
+        for &dst in &map {
+            targets.push(target_of(positions, normals, dst));
+        }
     }
-    out
+
+    MorphBundle {
+        targets,
+        levels: out_levels,
+        indices: out_indices,
+        disjoint_mask,
+    }
+}
+
+fn component_centroid(positions: &[f32], comp: &[usize]) -> [f32; 3] {
+    let mut cx = 0.0_f64;
+    let mut cy = 0.0_f64;
+    let mut cz = 0.0_f64;
+    for &v in comp {
+        cx += f64::from(positions[v * 3]);
+        cy += f64::from(positions[v * 3 + 1]);
+        cz += f64::from(positions[v * 3 + 2]);
+    }
+    let inv = 1.0 / comp.len().max(1) as f64;
+    [(cx * inv) as f32, (cy * inv) as f32, (cz * inv) as f32]
 }
 
 /// Connected components of vertices referenced by `tris`, each sorted ascending.
@@ -385,16 +461,16 @@ fn collapse_component_inferred_sections(
 
 /// Convenience builder directly from an `Element` (used by unit tests).
 #[cfg(test)]
-pub(crate) fn build_morph_targets_for_element(
+pub(crate) fn build_morph_bundle_for_element(
     element: &Element,
     levels: &[BucketLevel],
     indices: &[u32],
-) -> Vec<MorphTarget> {
+) -> MorphBundle {
     let positions = crate::foliage::positions(element);
     let normals = crate::foliage::normals(element);
     let coords = crate::buffer::attributes(&element.coords, element.positions.len() * 2);
     let sections = element.anatomy.as_ref().map_or(&[][..], |a| &a.sections);
-    build_morph_targets(&positions, &normals, &coords, sections, levels, indices)
+    build_morph_bundle(&positions, &normals, &coords, sections, levels, indices)
 }
 
 fn target_of(positions: &[f32], normals: &[f32], v: usize) -> MorphTarget {
@@ -482,13 +558,99 @@ mod tests {
     use std::collections::HashSet;
     use telperion_core::{mesh, presets::Preset};
 
-    fn canonical_tri(tri: [usize; 3]) -> Option<[usize; 3]> {
-        if tri[0] == tri[1] || tri[1] == tri[2] || tri[2] == tri[0] {
+    fn eval_gpu_morph_pos(p: [f32; 3], mt: MorphTarget, t: f32) -> [f32; 3] {
+        let mix3 = |a: [f32; 3], b: [f32; 3], s: f32| {
+            [
+                a[0] + (b[0] - a[0]) * s,
+                a[1] + (b[1] - a[1]) * s,
+                a[2] + (b[2] - a[2]) * s,
+            ]
+        };
+        let mt_p = [mt.pos[0], mt.pos[1], mt.pos[2]];
+        if mt.pos[3] > 0.5 {
+            let s = if t >= 1.0 - 1e-6 {
+                1.0
+            } else {
+                (t * std::f32::consts::FRAC_PI_2).sin()
+            };
+            mix3(mt_p, p, s)
+        } else if mt.pos[3] < -0.5 {
+            let s = if t >= 1.0 - 1e-6 {
+                0.0
+            } else {
+                (t * std::f32::consts::FRAC_PI_2).cos()
+            };
+            mix3(mt_p, p, s)
+        } else {
+            mix3(p, mt_p, t)
+        }
+    }
+
+    fn qpos(p: [f32; 3]) -> [i32; 3] {
+        [
+            (p[0] * 100_000.0).round() as i32,
+            (p[1] * 100_000.0).round() as i32,
+            (p[2] * 100_000.0).round() as i32,
+        ]
+    }
+
+    fn tri_area(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> f32 {
+        let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let cx = ab[1] * ac[2] - ab[2] * ac[1];
+        let cy = ab[2] * ac[0] - ab[0] * ac[2];
+        let cz = ab[0] * ac[1] - ab[1] * ac[0];
+        0.5 * (cx * cx + cy * cy + cz * cz).sqrt()
+    }
+
+    fn canonical_pos_tri(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> Option<[[i32; 3]; 3]> {
+        if tri_area(a, b, c) <= 1e-10 {
             return None;
         }
-        let mut s = tri;
+        let mut s = [qpos(a), qpos(b), qpos(c)];
         s.sort_unstable();
+        if s[0] == s[1] || s[1] == s[2] {
+            return None;
+        }
         Some(s)
+    }
+
+    fn raw_tri_set(positions: &[f32], indices: &[u32]) -> HashSet<[[i32; 3]; 3]> {
+        indices
+            .chunks_exact(3)
+            .filter_map(|t| {
+                let p = |idx: u32| {
+                    let i = idx as usize * 3;
+                    [positions[i], positions[i + 1], positions[i + 2]]
+                };
+                canonical_pos_tri(p(t[0]), p(t[1]), p(t[2]))
+            })
+            .collect()
+    }
+
+    fn morphed_tri_set_and_area(
+        positions: &[f32],
+        indices: &[u32],
+        targets: &[MorphTarget],
+        level_offset: usize,
+        t: f32,
+    ) -> (HashSet<[[i32; 3]; 3]>, f32) {
+        let mut set = HashSet::new();
+        let mut area = 0.0_f32;
+        for tri in indices.chunks_exact(3) {
+            let p = |idx: u32| {
+                let v = idx as usize;
+                let base = [positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]];
+                eval_gpu_morph_pos(base, targets[level_offset + v], t)
+            };
+            let (a, b, c) = (p(tri[0]), p(tri[1]), p(tri[2]));
+            let ta = tri_area(a, b, c);
+            if let Some(key) = canonical_pos_tri(a, b, c) {
+                set.insert(key);
+                area += ta;
+            }
+        }
+        (set, area)
     }
 
     #[test]
@@ -503,13 +665,14 @@ mod tests {
             Preset::Telperion,
             Preset::Laurelin,
         ];
+        let mut saw_disjoint_spruce = false;
         for preset in presets {
             let mut family = preset.parameters();
             family.age = 10.0;
             let built = mesh::drawn(&family).expect("preset built");
             let element = &built.foliage.element;
             assert!(!element.levels.is_empty(), "{preset:?} missing levels");
-            let levels: Vec<BucketLevel> = element
+            let raw_levels: Vec<BucketLevel> = element
                 .levels
                 .iter()
                 .map(|l| BucketLevel {
@@ -517,18 +680,15 @@ mod tests {
                     deviation: l.deviation as f32,
                 })
                 .collect();
-            let indices = &element.level_indices;
+            let raw_indices = &element.level_indices;
             let positions = crate::foliage::positions(element);
             let normals = crate::foliage::normals(element);
-            let coords = crate::buffer::attributes(&element.coords, element.positions.len() * 2);
-            let sections = element.anatomy.as_ref().map_or(&[][..], |a| &a.sections);
             let v_count = element.positions.len();
-            let collapse =
-                build_collapse_indices(&positions, &normals, &coords, sections, &levels, indices);
-            let targets = build_morph_targets_for_element(element, &levels, indices);
-            assert_eq!(targets.len(), levels.len() * v_count);
+            let bundle = build_morph_bundle_for_element(element, &raw_levels, raw_indices);
+            assert_eq!(bundle.targets.len(), raw_levels.len() * v_count);
+            assert_eq!(bundle.levels.len(), raw_levels.len());
 
-            for (i, t) in targets.iter().enumerate() {
+            for (i, t) in bundle.targets.iter().enumerate() {
                 assert!(t.pos.iter().all(|v| v.is_finite()), "non-finite pos at {i}");
                 assert!(t.nrm.iter().all(|v| v.is_finite()), "non-finite nrm at {i}");
                 let nlen = (t.nrm[0] * t.nrm[0] + t.nrm[1] * t.nrm[1] + t.nrm[2] * t.nrm[2]).sqrt();
@@ -540,75 +700,81 @@ mod tests {
 
             // Level 0 is exact identity.
             for v in 0..v_count {
-                let t = targets[v];
+                let t = bundle.targets[v];
                 assert_eq!(&t.pos[..3], &positions[v * 3..v * 3 + 3]);
                 assert_eq!(&t.nrm[..3], &normals[v * 3..v * 3 + 3]);
             }
 
-            // For every l >= 1:
-            // - Every surviving non-degenerate collapsed triangle of levels[l]
-            //   must belong to levels[l - 1]'s exact discrete triangle set
-            //   (zero inverted diagonals, zero stray stretched triangles).
-            // - For section-nested transitions (where levels[l - 1] vertices are
-            //   a subset of levels[l] vertices), the collapsed triangle set must
-            //   equal levels[l - 1] identically.
-            for l in 1..levels.len() {
-                let prev = &levels[l - 1].indices;
-                let cur = &levels[l].indices;
-                let prev_verts: HashSet<usize> = indices[prev.start as usize..prev.end as usize]
-                    .iter()
-                    .map(|&i| i as usize)
-                    .collect();
-                let cur_verts: HashSet<usize> = indices[cur.start as usize..cur.end as usize]
-                    .iter()
-                    .map(|&i| i as usize)
-                    .collect();
-                let prev_tris: HashSet<[usize; 3]> = indices
-                    [prev.start as usize..prev.end as usize]
-                    .chunks_exact(3)
-                    .filter_map(|t| canonical_tri([t[0] as usize, t[1] as usize, t[2] as usize]))
-                    .collect();
-                let collapsed_tris: HashSet<[usize; 3]> = indices
-                    [cur.start as usize..cur.end as usize]
-                    .chunks_exact(3)
-                    .filter_map(|t| {
-                        let map = |idx: u32| collapse[l * v_count + idx as usize];
-                        canonical_tri([map(t[0]), map(t[1]), map(t[2])])
-                    })
-                    .collect();
-                if !collapsed_tris.is_subset(&prev_tris) {
-                    let stray: Vec<_> = collapsed_tris.difference(&prev_tris).collect();
-                    let sources: Vec<_> = indices[cur.start as usize..cur.end as usize]
-                        .chunks_exact(3)
-                        .filter(|t| {
-                            let map = |idx: u32| collapse[l * v_count + idx as usize];
-                            canonical_tri([map(t[0]), map(t[1]), map(t[2])])
-                                .is_some_and(|ct| stray.contains(&&ct))
-                        })
-                        .map(|t| {
-                            let map = |idx: u32| collapse[l * v_count + idx as usize];
-                            ([t[0], t[1], t[2]], [map(t[0]), map(t[1]), map(t[2])])
-                        })
-                        .collect();
-                    panic!(
-                        "{preset:?} L{l} -> L{} stray={stray:?} sources={sources:?}",
-                        l - 1
+            // For EVERY l >= 1 across ALL 8 presets (nested AND disjoint, including
+            // NorwaySpruce's far envelope <-> mid needles <-> coarse needles):
+            // - At lod_morph = 0.0: surviving triangles equal raw levels[l] identically.
+            // - At lod_morph = 1.0: surviving triangles equal raw levels[l - 1] identically.
+            // - At lod_morph = 0.5: total area stays strictly positive (zero hole/blink).
+            for l in 1..raw_levels.len() {
+                let prev_r = &raw_levels[l - 1].indices;
+                let cur_r = &raw_levels[l].indices;
+                let out_r = &bundle.levels[l].indices;
+                let prev_tris = raw_tri_set(
+                    &positions,
+                    &raw_indices[prev_r.start as usize..prev_r.end as usize],
+                );
+                let cur_tris = raw_tri_set(
+                    &positions,
+                    &raw_indices[cur_r.start as usize..cur_r.end as usize],
+                );
+                let out_slice = &bundle.indices[out_r.start as usize..out_r.end as usize];
+
+                let (tris_t0, area_t0) = morphed_tri_set_and_area(
+                    &positions,
+                    out_slice,
+                    &bundle.targets,
+                    l * v_count,
+                    0.0,
+                );
+                let (tris_t1, area_t1) = morphed_tri_set_and_area(
+                    &positions,
+                    out_slice,
+                    &bundle.targets,
+                    l * v_count,
+                    1.0,
+                );
+                let (_tris_mid, area_mid) = morphed_tri_set_and_area(
+                    &positions,
+                    out_slice,
+                    &bundle.targets,
+                    l * v_count,
+                    0.5,
+                );
+
+                assert_eq!(
+                    tris_t0, cur_tris,
+                    "{preset:?} L{l} at lod_morph=0.0 diverged from discrete fine mesh"
+                );
+                assert_eq!(
+                    tris_t1,
+                    prev_tris,
+                    "{preset:?} L{l} at lod_morph=1.0 diverged from discrete coarse mesh L{}",
+                    l - 1
+                );
+                assert!(
+                    area_mid > 0.25 * area_t0.min(area_t1),
+                    "{preset:?} L{l} dipped at midpoint t=0.5 (area_mid={area_mid}, t0={area_t0}, t1={area_t1})"
+                );
+                if preset == Preset::NorwaySpruce && (bundle.disjoint_mask & (1u32 << l)) != 0 {
+                    saw_disjoint_spruce = true;
+                    // Exact cos^2(pi/4) + sin^2(pi/4) = 0.5 + 0.5 area conservation at t=0.5.
+                    let expected_mid = 0.5 * (area_t0 + area_t1);
+                    assert!(
+                        (area_mid - expected_mid).abs() <= 1e-4 * expected_mid.max(1e-6),
+                        "spruce disjoint L{l} midpoint area drifted: {area_mid} vs {expected_mid}"
                     );
-                }
-                if prev_verts.is_subset(&cur_verts) {
-                    assert_eq!(
-                        collapsed_tris, prev_tris,
-                        "{preset:?} L{l} -> L{} collapsed triangle set diverged from discrete coarse mesh",
-                        l - 1
-                    );
-                }
-                for &u in &prev_verts {
-                    let t = targets[l * v_count + u];
-                    assert_eq!(&t.pos[..3], &positions[u * 3..u * 3 + 3]);
-                    assert_eq!(&t.nrm[..3], &normals[u * 3..u * 3 + 3]);
                 }
             }
         }
+        assert!(
+            saw_disjoint_spruce,
+            "NorwaySpruce must exercise disjoint envelope/needle partner transitions"
+        );
     }
 
     #[test]
@@ -642,27 +808,22 @@ mod tests {
             },
         ];
 
+        let expected = raw_tri_set(&positions, &level0);
         for sections in [&[0..2, 2..4, 4..6][..], &[][..]] {
-            let collapse =
-                build_collapse_indices(&positions, &normals, &coords, sections, &levels, &indices);
+            let bundle =
+                build_morph_bundle(&positions, &normals, &coords, sections, &levels, &indices);
             let v_count = 6;
-            assert_eq!(collapse[v_count + 2], 0);
-            assert_eq!(collapse[v_count + 3], 1);
-
-            let expected: HashSet<[usize; 3]> = level0
-                .chunks_exact(3)
-                .filter_map(|t| canonical_tri([t[0] as usize, t[1] as usize, t[2] as usize]))
-                .collect();
-            let collapsed: HashSet<[usize; 3]> = level1
-                .chunks_exact(3)
-                .filter_map(|t| {
-                    canonical_tri([
-                        collapse[v_count + t[0] as usize],
-                        collapse[v_count + t[1] as usize],
-                        collapse[v_count + t[2] as usize],
-                    ])
-                })
-                .collect();
+            assert_eq!(bundle.disjoint_mask, 0);
+            assert_eq!(&bundle.targets[v_count + 2].pos[..3], &positions[0..3]);
+            assert_eq!(&bundle.targets[v_count + 3].pos[..3], &positions[3..6]);
+            let r1 = &bundle.levels[1].indices;
+            let (collapsed, _) = morphed_tri_set_and_area(
+                &positions,
+                &bundle.indices[r1.start as usize..r1.end as usize],
+                &bundle.targets,
+                v_count,
+                1.0,
+            );
             assert_eq!(
                 collapsed, expected,
                 "collapsed twisted strip must match discrete coarse diagonal exactly"

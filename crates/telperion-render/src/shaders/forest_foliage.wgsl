@@ -181,17 +181,29 @@ fn vertex(
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
     let mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
 
-    // 1. Continuous nested-section ElementBucket vertex geomorphing (`lod_morph in [0, 1]`).
+    // 1. Continuous ElementBucket vertex geomorphing (`lod_morph in [0, 1]`):
+    //    - Nested levels (`mt.pos.w == 0`): linear collapse onto coarse section vertices.
+    //    - Disjoint levels (`draw_slot.w != 0`, e.g. coarse envelope vs needle spray):
+    //      area-conserving sin/cos partner transition (`sin^2 + cos^2 == 1`) with
+    //      exact discrete triangle sets at both `lod_morph = 0` and `lod_morph = 1`.
     let lod_morph = f32((item.limb_morph >> 16u) & 0xFFFFu) * (1.0 / 65535.0);
     var mesh_pos = position;
     var mesh_nrm = normal;
-    if (lod_morph > 0.0 && draw_slot.y > 0u) {
+    if (draw_slot.y > 0u && (lod_morph > 0.0 || draw_slot.w != 0u)) {
         let m_idx = min(draw_slot.y * draw_slot.z + vertex_idx, arrayLength(&morph_targets) - 1u);
         let mt = morph_targets[m_idx];
-        mesh_pos = mix(position, mt.pos.xyz, lod_morph);
-        let blended_nrm = mix(normal, mt.nrm.xyz, lod_morph);
-        let n_len = length(blended_nrm);
-        mesh_nrm = select(normal, blended_nrm / n_len, n_len > 1e-6);
+        if (mt.pos.w > 0.5) {
+            let s = select(sin(lod_morph * 1.57079632679), 1.0, lod_morph >= 1.0 - 1e-6);
+            mesh_pos = mix(mt.pos.xyz, position, s);
+        } else if (mt.pos.w < -0.5) {
+            let s = select(cos(lod_morph * 1.57079632679), 0.0, lod_morph >= 1.0 - 1e-6);
+            mesh_pos = mix(mt.pos.xyz, position, s);
+        } else if (lod_morph > 0.0) {
+            mesh_pos = mix(position, mt.pos.xyz, lod_morph);
+            let blended_nrm = mix(normal, mt.nrm.xyz, lod_morph);
+            let n_len = length(blended_nrm);
+            mesh_nrm = select(normal, blended_nrm / n_len, n_len > 1e-6);
+        }
     }
 
     // 2. Decode own leaf or cluster node.
@@ -224,6 +236,8 @@ fn vertex(
     var rot = leaf_quat_mat(own_quat);
     var eff_scale = own_s;
     let own_seed = forest_leaf_seed(words, tree_id);
+    var p_seed_val = own_seed;
+    var morph_hinge = false;
     var offsets = vary(own_seed);
 
     if (has_parent && split_t < 1.0) {
@@ -242,6 +256,8 @@ fn vertex(
             let p_s = leaf_scale(p_words) * item.comp_scale;
             eff_scale = sqrt(max(mix(p_s * p_s, own_s * own_s, split_t * split_t), 0.0));
             let p_seed = forest_leaf_seed(p_words, tree_id);
+            p_seed_val = p_seed;
+            morph_hinge = true;
             offsets = mix(vary(p_seed), offsets, split_t);
             let p_withered = select(0.0, 1.0, leaf_withered(p_words));
             own_withered = mix(p_withered, own_withered, split_t);
@@ -266,7 +282,14 @@ fn vertex(
             let l_idx = min(limb_base + min(limb_id, limb_count - 1u), max_idx);
             let far_sway = vec3<f32>(tree.wind_sway.x, tree.wind_sway.y, tree.wind_sway.w);
             let xform = blend_far_wind(local_seat, eval_limb(local_seat, limbs[l_idx]), far_sway, wind_blend);
-            let q_hinge = leaf_hinge_quat(local_seat, own_seed, u.wind.w, xform.gust, 0.35);
+            var q_hinge = leaf_hinge_quat(local_seat, own_seed, u.wind.w, xform.gust, 0.35);
+            if (morph_hinge) {
+                let q_hp = leaf_hinge_quat(local_seat, p_seed_val, u.wind.w, xform.gust, 0.35);
+                let q_ha = select(q_hinge, -q_hinge, dot(q_hp, q_hinge) < 0.0);
+                let q_hm = mix(q_hp, q_ha, split_t);
+                let q_hl = length(q_hm);
+                q_hinge = select(q_hinge, q_hm / q_hl, q_hl > 1e-6);
+            }
             let h_pos = qrot(q_hinge, mesh_pos * eff_scale);
             let h_nrm = qrot(q_hinge, mesh_nrm);
             local_pos = local_seat + rot * h_pos;

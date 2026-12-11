@@ -241,7 +241,7 @@ impl FoliageSelectSlot {
         if has_limbs {
             cfg.counts_b[3] |= super::FLAG_HAS_LIMBS;
         }
-        cfg.counts_c = [bucket.vertex_count, 0, 0, 0];
+        cfg.counts_c = [bucket.vertex_count, bucket.disjoint_mask, 0, 0];
         gpu.queue
             .write_buffer(&self.config, 0, bytemuck::bytes_of(&cfg));
 

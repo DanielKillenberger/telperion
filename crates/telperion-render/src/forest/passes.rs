@@ -765,7 +765,7 @@ impl ForestRenderer {
                     trees
                         .get(id)
                         .filter(|t| !t.hero_source.is_streaming())
-                        .map(|t| (&t.hero_source, t.stalk))
+                        .map(|t| (&t.hero_source, t.stalk, t.foliage.map(|s| s.resident_count)))
                 },
             );
             if let Err(err) = promoted {

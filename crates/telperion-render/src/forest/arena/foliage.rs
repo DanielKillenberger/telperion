@@ -19,7 +19,7 @@ use telperion_core::{
 };
 
 use super::{
-    build_morph_targets, build_morton_clusters, sync_slice, ClusterNodeGpu, ClusterSpan,
+    build_morph_bundle, build_morton_clusters, sync_slice, ClusterNodeGpu, ClusterSpan,
     MorphTarget, CLUSTER_NODE_BYTES, DEFAULT_PAGE_BYTES,
 };
 use crate::{
@@ -49,6 +49,7 @@ pub(crate) struct ElementBucket {
     pub(crate) coarsest_tris: u32,
     pub(crate) levels: Vec<BucketLevel>,
     pub(crate) vertex_count: u32,
+    pub(crate) disjoint_mask: u32,
     pub(crate) sphere: [f32; 4],
     pub(crate) caster_shape: [f32; 4],
     pub(crate) band_shares: BandShares,
@@ -75,7 +76,7 @@ struct BucketGpu {
 
 impl ElementBucket {
     fn from_element(element: &Element) -> Result<Self> {
-        let levels = if !element.levels.is_empty() && !element.level_indices.is_empty() {
+        let raw_levels = if !element.levels.is_empty() && !element.level_indices.is_empty() {
             if element.levels.len() > crate::select::MAX_LEVELS {
                 return Err(RenderError::TooManyLevels {
                     levels: element.levels.len(),
@@ -96,47 +97,63 @@ impl ElementBucket {
                 deviation: 0.0,
             }]
         };
-        let coarsest_range = levels
-            .first()
-            .map_or(0..element.indices.len() as u32, |l| l.indices.clone());
-        let index_data = if !element.level_indices.is_empty() {
+        let raw_index_data = if !element.level_indices.is_empty() {
             element.level_indices.clone()
         } else {
             element.indices.clone()
         };
         let vertex_count = element.positions.len() as u32;
-        let staging = (!index_data.is_empty() && !element.positions.is_empty()).then(|| {
-            let positions = foliage::positions(element);
-            let normals = foliage::normals(element);
-            let coords =
-                buffer::attributes(&element.coords, element.positions.len() * 2).into_owned();
-            let sections = element.anatomy.as_ref().map_or(&[][..], |a| &a.sections);
-            let morph_targets = build_morph_targets(
-                &positions,
-                &normals,
-                &coords,
-                sections,
-                &levels,
-                &index_data,
-            );
-            BucketStaging {
-                positions,
-                normals,
-                coords,
-                indices: index_data,
-                morph_targets,
-            }
-        });
+        let (levels, disjoint_mask, staging) =
+            if !raw_index_data.is_empty() && !element.positions.is_empty() {
+                let positions = foliage::positions(element);
+                let normals = foliage::normals(element);
+                let coords =
+                    buffer::attributes(&element.coords, element.positions.len() * 2).into_owned();
+                let sections = element.anatomy.as_ref().map_or(&[][..], |a| &a.sections);
+                let bundle = build_morph_bundle(
+                    &positions,
+                    &normals,
+                    &coords,
+                    sections,
+                    &raw_levels,
+                    &raw_index_data,
+                );
+                let levels = bundle.levels;
+                let disjoint_mask = bundle.disjoint_mask;
+                let staging = BucketStaging {
+                    positions,
+                    normals,
+                    coords,
+                    indices: bundle.indices,
+                    morph_targets: bundle.targets,
+                };
+                (levels, disjoint_mask, Some(staging))
+            } else {
+                (raw_levels, 0, None)
+            };
+        let coarsest_range = levels
+            .first()
+            .map_or(0..element.indices.len() as u32, |l| l.indices.clone());
         let sphere = crate::select::frame::sphere(element);
+        // Origin-centered bounding radius (`max_v ||v||`) bounds off-center
+        // blades/sprays (e.g. extending `y = 0..1` -> `1.0 m` vs sphere radius `0.5 m`).
+        let leaf_radius = element
+            .positions
+            .iter()
+            .map(|p| (p.x * p.x + p.y * p.y + p.z * p.z).sqrt() as f32)
+            .filter(|r| r.is_finite())
+            .fold(0.0_f32, f32::max)
+            .max(1e-4);
         Ok(Self {
             coarsest_tris: coarsest_range.len() as u32 / 3,
             coarsest_range,
             levels,
             vertex_count,
+            disjoint_mask,
             sphere,
             caster_shape: foliage::caster_shape(element),
             band_shares: BandShares::of(element),
-            leaf_radius: sphere[3],
+            leaf_radius,
             staging,
             gpu: None,
         })
@@ -545,10 +562,10 @@ impl FoliageArena {
         if needs_new_page {
             self.pages.push(FoliagePage::new());
         }
-        let leaf_radius = self
+        let elem_sphere = self
             .buckets
             .get(bucket as usize)
-            .map_or(0.05, |b| b.leaf_radius);
+            .map_or([0.0, 0.0, 0.0, 0.05], |b| b.sphere);
         let page_idx = (self.pages.len() - 1) as u32;
         let page = self.pages.last_mut().unwrap();
         let first_placement = page.placements_cpu.len() as u32;
@@ -565,7 +582,7 @@ impl FoliageArena {
             &mut page.placements_cpu[first_placement as usize..],
             None,
             instances.reference,
-            leaf_radius,
+            elem_sphere,
             &mut page.clusters_cpu,
         );
 
@@ -809,11 +826,45 @@ mod tests {
         assert_eq!(b0, b1);
         let bucket = arena.bucket(b0).expect("interned bucket");
         assert_eq!(bucket.band_shares, BandShares::of(&element));
-        assert_eq!(
-            bucket.leaf_radius,
-            crate::select::frame::sphere(&element)[3]
+        let expected_origin_r = element
+            .positions
+            .iter()
+            .map(|p| (p.x * p.x + p.y * p.y + p.z * p.z).sqrt() as f32)
+            .fold(0.0_f32, f32::max);
+        assert!(
+            (bucket.leaf_radius - expected_origin_r).abs() < 1e-6,
+            "leaf_radius {} != origin-centered bound {expected_origin_r}",
+            bucket.leaf_radius
         );
         assert_eq!(bucket.levels.len(), element.levels.len().max(1));
+
+        // Off-center blade extending y = 0..1: bounding sphere radius is 0.5,
+        // but tips reach 1.0 m from the placement origin so both bucket.leaf_radius
+        // and coincident unit-scale clusters must report >= 1.0 m.
+        let blade = Element {
+            positions: vec![
+                Vec3::new(-0.05, 0.0, 0.0),
+                Vec3::new(0.05, 0.0, 0.0),
+                Vec3::new(0.0, 1.0, 0.0),
+            ],
+            indices: vec![0, 1, 2],
+            ..Element::default()
+        };
+        let b_blade = arena.intern_element(&blade).unwrap();
+        let blade_bucket = arena.bucket(b_blade).unwrap();
+        assert!(
+            (blade_bucket.leaf_radius - 1.0).abs() < 1e-5,
+            "off-center y=0..1 blade leaf_radius must be 1.0, got {}",
+            blade_bucket.leaf_radius
+        );
+        let span = arena.push_foliage(&make_foliage(blade, 4)).unwrap();
+        let page = arena.page(span.page).unwrap();
+        let l1 = page.clusters_cpu[span.clusters.l1_base as usize];
+        assert!(
+            l1.radius >= 0.99,
+            "coincident off-center y=0..1 blade cluster radius must be >= 1.0, got {}",
+            l1.radius
+        );
     }
 }
 
