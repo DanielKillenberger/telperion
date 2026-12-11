@@ -783,6 +783,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
                     &close_cam,
                     (1920, 1080),
                     true,
+                    true,
                 )
                 .expect("prepare detail");
             let mut enc = gpu.encoder(&Default::default());
@@ -866,6 +867,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
             1,
             &cam,
             (1920, 1080),
+            true,
             true,
         )
         .expect("ribbon prepare");
@@ -954,6 +956,7 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
             1,
             &cam,
             (1920, 1080),
+            true,
             true,
         )
         .expect("prepare shared");
@@ -1148,6 +1151,7 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
         &fcam,
         (1920, 1080),
         true,
+        true,
     )
     .unwrap();
     let mut fe = gpu.encoder(&Default::default());
@@ -1330,6 +1334,107 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
     assert!(
         rt.curve_arena.detail_draw_targets().next().is_some(),
         "tight shadow map must have an active detail indirect draw target"
+    );
+
+    // 5. Tight-map off-camera 30 mm branch shadow test: a detail branch positioned
+    // far outside the camera frustum (y = 22 m, outside top frustum + 2.5 m pad)
+    // is culled when `detail_culling = true` (wide shadow) and emitted when
+    // `detail_culling = false` (tight shadow map).
+    let off_cam_branch = Curve {
+        points: vec![
+            CurvePoint {
+                centre: Vec3::new(-1.0, 22.0, 0.0),
+                radius: 0.030,
+                along: 0.0,
+                normal: Vec3::new(0.0, 1.0, 0.0),
+                binormal: Vec3::new(0.0, 0.0, 1.0),
+            },
+            CurvePoint {
+                centre: Vec3::new(1.0, 22.0, 0.0),
+                radius: 0.030,
+                along: 2.0,
+                normal: Vec3::new(0.0, 1.0, 0.0),
+                binormal: Vec3::new(0.0, 0.0, 1.0),
+            },
+        ],
+        runs: vec![CurveRun {
+            first: 0,
+            count: 2,
+            largest_radius: 0.030,
+            trunk: false,
+            parent: u32::MAX,
+            section: None,
+        }],
+        ..Curve::default()
+    };
+    let hard_limit = rt
+        .gpu
+        .device
+        .limits()
+        .max_buffer_size
+        .min(rt.gpu.device.limits().max_storage_buffer_binding_size)
+        & !3;
+    let (b_pts, b_segs) = pack_detail_tree_curve(0, &off_cam_branch, &[0]);
+    let mut b_page = CurvePage::new();
+    let (bf, bc) = b_page.push_packed(&b_pts, &b_segs);
+    b_page.upload_full(&rt.gpu, hard_limit);
+    let b_span = CurveSpan {
+        page: 0,
+        first_segment: bf,
+        segment_count: bc,
+    };
+    let mut bt = ForestGpuTable::new(&rt.gpu.device.limits());
+    push_dummy_tree_row(
+        &mut bt,
+        0,
+        Bounds {
+            min: Vec3::new(-2.0, 0.0, -2.0),
+            max: Vec3::new(2.0, 23.0, 2.0),
+        },
+    );
+    bt.sync(&rt.gpu);
+    let low_cam = Camera {
+        position: Vec3::new(0.0, 1.0, 8.0),
+        target: Vec3::new(0.0, 1.0, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 500.0,
+    };
+    let run_off_cam = |detail_culling: bool| -> u32 {
+        let mut a = ForestCurveArena::new(&rt.gpu);
+        a.prepare_selected_with_detail(
+            &rt.gpu,
+            &bt,
+            &[],
+            &[(b_span, 64.0)],
+            std::slice::from_ref(&b_page),
+            1,
+            1,
+            &low_cam,
+            (1280, 720),
+            true,
+            detail_culling,
+        )
+        .unwrap();
+        let mut e = rt.gpu.encoder(&Default::default());
+        a.clear_cursor(&mut e);
+        {
+            let mut p = e.begin_compute_pass(&Default::default());
+            a.dispatch(&mut p);
+        }
+        a.finish(&mut e);
+        rt.gpu.submit([e.finish()]);
+        a.submitted();
+        a.read_drawn_triangles_blocking(&rt.gpu).unwrap().0
+    };
+    assert_eq!(
+        run_off_cam(true),
+        0,
+        "wide-shadow camera-culled detail must cull off-camera 30 mm branch"
+    );
+    assert!(
+        run_off_cam(false) >= 16,
+        "tight-shadow detail_culling=false must retain off-camera 30 mm branch for shadow casting"
     );
 }
 

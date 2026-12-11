@@ -162,6 +162,7 @@ impl ForestRenderer {
             camera,
             viewport,
             true,
+            snap.wide_shadow,
         ) {
             self.gpu.watch(scopes, self.frame_failed.clone());
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
@@ -467,6 +468,7 @@ impl ForestRenderer {
             camera,
             viewport,
             true,
+            wide_shadow,
         ) {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
             self.last_curve_error = Some(err);

@@ -170,6 +170,7 @@ impl ForestCurveArena {
         camera: &Camera,
         viewport: (u32, u32),
         culling: bool,
+        detail_culling: bool,
     ) -> Result<()> {
         let mut visible: Vec<(CurveSpan, bool, f64)> = Vec::new();
         let mut detail_visible: Vec<(CurveSpan, f64)> = Vec::new();
@@ -208,6 +209,7 @@ impl ForestCurveArena {
             camera,
             viewport,
             culling,
+            detail_culling,
         )
     }
 
@@ -234,6 +236,7 @@ impl ForestCurveArena {
             camera,
             viewport,
             culling,
+            culling,
         )
     }
 
@@ -250,6 +253,7 @@ impl ForestCurveArena {
         camera: &Camera,
         viewport: (u32, u32),
         culling: bool,
+        detail_culling: bool,
     ) -> Result<()> {
         self.sync(gpu);
         let (Some(pipelines), Some(shared)) = (self.pipelines.as_ref(), self.shared.as_mut())
@@ -359,17 +363,19 @@ impl ForestCurveArena {
         }
 
         let cfg = frame_config(camera, viewport, culling);
-        let make_key = |page: &CurvePage, jobs: &[CurveJobGpu], d_hash: u64| SlotCacheKey {
-            revision,
-            points_gen: page.points_gen,
-            segments_gen: page.segments_gen,
-            trees_gen,
-            detail_hash: d_hash,
-            camera: *camera,
-            viewport,
-            culling: cfg.culling,
-            jobs: jobs.to_vec(),
-        };
+        let detail_cfg = frame_config(camera, viewport, detail_culling);
+        let make_key =
+            |page: &CurvePage, jobs: &[CurveJobGpu], d_hash: u64, cull_flag: u32| SlotCacheKey {
+                revision,
+                points_gen: page.points_gen,
+                segments_gen: page.segments_gen,
+                trees_gen,
+                detail_hash: d_hash,
+                camera: *camera,
+                viewport,
+                culling: cull_flag,
+                jobs: jobs.to_vec(),
+            };
 
         let mut steady_keys = Vec::with_capacity(n_pages);
         let mut fade_keys = Vec::with_capacity(n_pages);
@@ -378,8 +384,8 @@ impl ForestCurveArena {
 
         for (p, page) in self.pages.iter().enumerate() {
             let (steady, fade) = &self.slots[p];
-            let sk = make_key(page, &steady_jobs[p].0, 0);
-            let fk = make_key(page, &fade_jobs[p].0, 0);
+            let sk = make_key(page, &steady_jobs[p].0, 0, cfg.culling);
+            let fk = make_key(page, &fade_jobs[p].0, 0, cfg.culling);
             if steady_jobs[p].1 > 0 {
                 any_changed |= !steady.matches_cache(&sk, steady_jobs[p].1);
             } else {
@@ -395,7 +401,7 @@ impl ForestCurveArena {
         }
         for (p, page) in detail_pages.iter().enumerate() {
             let slot = &self.detail_slots[p];
-            let dk = make_key(page, &detail_jobs[p].0, detail_hash);
+            let dk = make_key(page, &detail_jobs[p].0, detail_hash, detail_cfg.culling);
             if detail_jobs[p].1 > 0 {
                 any_changed |= !slot.matches_cache(&dk, detail_jobs[p].1);
             } else {
@@ -458,7 +464,7 @@ impl ForestCurveArena {
                 max_trees,
                 &detail_jobs[p].0,
                 detail_jobs[p].1,
-                cfg,
+                detail_cfg,
                 dk,
                 shared,
                 self.storage_hard_limit,

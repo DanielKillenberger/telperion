@@ -21,9 +21,12 @@ const REF_VIEWPORT_HEIGHT: f64 = 1080.0;
 /// Screen-size thresholds and foliage prefixes governing forest tier selection.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TierPolicy {
-    /// Minimum 1080p-normalized projected vertical height (px) for full-detail
-    /// streaming residency (`< 14 mm` fine twigs, `100%` foliage placements, and
-    /// hierarchical wind poses inside the shared forest arenas).
+    /// 1080p-normalized projected vertical height (px) at which retained/recipe
+    /// trees promote to full-detail residency (`< 14 mm` fine twigs, `100%`
+    /// foliage placements, and hierarchical wind poses inside the shared forest
+    /// arenas). Ready streamed meshes (`add_tree_streaming`) may promote earlier
+    /// at `hero_px * PREWARM_UPLOAD` (`0.55 * hero_px`) so their detail glides
+    /// start smoothly before reaching `hero_px`.
     pub hero_px: f64,
     /// Minimum 1080p-normalized projected vertical height (px) for Mid wood and Mid foliage prefix.
     pub mid_px: f64,
