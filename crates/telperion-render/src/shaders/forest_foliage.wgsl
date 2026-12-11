@@ -11,6 +11,9 @@ struct ForestTreeGpu {
     crown_min_valid: vec4<f32>,
     crown_max_phase: vec4<f32>,
     wind_sway: vec4<f32>,
+    curve_shape: vec4<f32>,
+    wind_meta: vec4<f32>,
+    shadow_meta: vec4<f32>,
 };
 
 struct ForestMaterialGpu {
@@ -34,6 +37,7 @@ struct ForestMaterialGpu {
 
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
 @group(1) @binding(1) var<storage, read> materials: array<ForestMaterialGpu>;
+@group(1) @binding(2) var<storage, read> limbs: array<LimbPose>;
 
 struct NearCascade {
     matrix: mat4x4<f32>,
@@ -47,6 +51,7 @@ struct PackedLeaf {
     placement_id: u32,
     tree_id: u32,
     drawn_scale: f32,
+    limb_id: u32,
 };
 
 @group(3) @binding(0) var<storage, read> placements: array<u32>;
@@ -164,14 +169,31 @@ fn vertex(
     var local_nrm = (placement * vec4<f32>(normal, 0.0)).xyz;
 
     if (u.wind.z > 0.0) {
-        let s = clamp(local_seat.y * tree.wind_sway.w, 0.0, 1.0);
-        let rv = vec3<f32>(tree.wind_sway.y, 0.0, -tree.wind_sway.x);
-        let q_chord = quat_from_rotvec(rv * (0.5 * s));
-        let q_tan = quat_from_rotvec(rv * s);
-        let swayed_seat = qrot(q_chord, vec3<f32>(0.0, local_seat.y, 0.0))
-            + qrot(q_tan, vec3<f32>(local_seat.x, 0.0, local_seat.z));
-        local_pos = swayed_seat + qrot(q_tan, local_pos - local_seat);
-        local_nrm = qrot(q_tan, local_nrm);
+        let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
+        let wind_blend = tree.wind_meta.z;
+        if (limb_count > 0u && wind_blend > 0.0) {
+            let limb_base = u32(max(tree.wind_meta.x, 0.0) + 0.5);
+            let max_idx = arrayLength(&limbs) - 1u;
+            let l_idx = min(limb_base + min(item.limb_id, limb_count - 1u), max_idx);
+            let far_sway = vec3<f32>(tree.wind_sway.x, tree.wind_sway.y, tree.wind_sway.w);
+            let xform = blend_far_wind(local_seat, eval_limb(local_seat, limbs[l_idx]), far_sway, wind_blend);
+            let q_hinge = leaf_hinge_quat(local_seat, placement_id, u.wind.w, xform.gust, 0.35);
+            let h_pos = qrot(q_hinge, position * item.drawn_scale);
+            let h_nrm = qrot(q_hinge, normal);
+            local_pos = (placement * vec4<f32>(h_pos, 1.0)).xyz;
+            local_nrm = (placement * vec4<f32>(h_nrm, 0.0)).xyz;
+            local_pos = xform.pos + qrot(xform.rot, local_pos - local_seat);
+            local_nrm = qrot(xform.rot, local_nrm);
+        } else {
+            let s = clamp(local_seat.y * tree.wind_sway.w, 0.0, 1.0);
+            let rv = vec3<f32>(tree.wind_sway.y, 0.0, -tree.wind_sway.x);
+            let q_chord = quat_from_rotvec(rv * (0.5 * s));
+            let q_tan = quat_from_rotvec(rv * s);
+            let swayed_seat = qrot(q_chord, vec3<f32>(0.0, local_seat.y, 0.0))
+                + qrot(q_tan, vec3<f32>(local_seat.x, 0.0, local_seat.z));
+            local_pos = swayed_seat + qrot(q_tan, local_pos - local_seat);
+            local_nrm = qrot(q_tan, local_nrm);
+        }
     }
 
     let world_pos = forest_rotate_y(local_pos, sin_y, cos_y) + tree.pos_yaw.xyz;

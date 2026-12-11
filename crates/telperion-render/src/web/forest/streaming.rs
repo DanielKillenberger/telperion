@@ -174,6 +174,29 @@ impl WebForestRenderer {
         Ok(wanted.into_iter().map(|id| id as u32).collect())
     }
 
+    /// The streamed trees whose full mesh the page should refine off-thread,
+    /// closest first, for an arbitrary look-ahead camera pose `(px,py,pz) -> (tx,ty,tz)`.
+    #[wasm_bindgen(js_name = wantedHeroesAt)]
+    pub fn wanted_heroes_at(
+        &self,
+        px: f64,
+        py: f64,
+        pz: f64,
+        tx: f64,
+        ty: f64,
+        tz: f64,
+    ) -> std::result::Result<Box<[u32]>, JsValue> {
+        let live = self.borrow()?;
+        let size = (live.config.width, live.config.height);
+        let cam = crate::Camera {
+            position: Vec3::new(px, py, pz),
+            target: Vec3::new(tx, ty, tz),
+            ..live.camera
+        };
+        let wanted = live.forest.wanted_heroes(&cam, size);
+        Ok(wanted.into_iter().map(|id| id as u32).collect())
+    }
+
     /// Queues a full Hero `TreeMesh` encoded by `WebTreeWorker::refineHero`;
     /// never runs generation or meshing on the render thread. The next frames
     /// upload it within the per-frame GPU budget.
@@ -199,8 +222,9 @@ impl WebForestRenderer {
     }
 
     /// Enables hysteresis (`hero_hold = 0.80`, `mid_hold = 0.85`), smooth
-    /// Bayer 4x4 Hero crossfade (`0.08`/frame) with wind alignment, and early
-    /// Hero pre-warming (`0.62`).
+    /// distance-coupled detail/foliage/wind glides (`0.06`/frame), and early
+    /// Hero pre-warming (`0.42`) so streamed trees upload quietly before the
+    /// close-up ramp begins.
     #[wasm_bindgen(js_name = enableSmoothTransitions)]
     pub fn enable_smooth_transitions(&self) {
         if let Ok(mut live) = self.borrow() {
@@ -208,8 +232,8 @@ impl WebForestRenderer {
             policy.hero_hold = 0.80;
             policy.mid_hold = 0.85;
             policy.hero_ramp = 0.25;
-            policy.hero_ramp_rate = 0.08;
-            policy.prewarm = 0.62;
+            policy.hero_ramp_rate = 0.06;
+            policy.prewarm = 0.50;
             policy.horizon_prefix = 0.015;
             live.forest.set_tier_policy(policy);
         }

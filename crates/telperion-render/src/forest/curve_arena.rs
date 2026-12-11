@@ -1,10 +1,10 @@
 //! Shared paged GPU curve arena and view-evaluated wood tessellation for
-//! non-Hero forest trees.
+//! all forest trees (coarse base pages and streamed close-up detail pages).
 //!
-//! Stores filtered, chord-simplified `CurvePoint` runs and `CurveSegmentGpu`
-//! records once per unique placed tree, then dynamically tessellates all
-//! active `Mid`/`Far` segments on the GPU based on camera frustum and
-//! projected pixel radius into a shared indirect vertex/index buffer pair.
+//! Stores simplified `CurvePoint` runs and `CurveSegmentGpu` records once per
+//! unique placed tree, then dynamically tessellates all active base and detail
+//! segments on the GPU based on camera frustum and projected pixel radius into
+//! ONE shared transient vertex/index buffer pair.
 
 mod feedback;
 mod pack;
@@ -13,31 +13,35 @@ mod tessellate;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
 
-pub(crate) use pack::CurveSpan;
-use pack::{pack_tree_curve, CurveJobGpu, CurvePage, POINT_BYTES, SEGMENT_BYTES};
+pub(crate) use pack::{
+    pack_detail_tree_curve, CurvePage, CurveSegmentGpu, CurveSpan, POINT_BYTES, SEGMENT_BYTES,
+};
+use pack::{pack_tree_curve, CurveJobGpu};
 
 use telperion_core::surface::Curve;
 
 use crate::{
     device::{Gpu, RenderError, Result},
-    forest::{gpu_table::ForestGpuTable, tree::ForestTree, ForestTier},
+    forest::{gpu_table::ForestGpuTable, hero_pool::HeroPool, tree::ForestTree, ForestTier},
     pass::aspect_of,
     select::frame::{pixels_per_metre, planes},
     Camera,
 };
 use pipeline::CurvePipelines;
-use tessellate::{CurveFrameConfig, TessellateSlot};
+use tessellate::{CurveFrameConfig, SharedCurveOutput, SlotCacheKey, TessellateSlot};
 
-const CURVE_PAGE_BYTES: u64 = 128 * 1024 * 1024 - 4096;
-/// Worst-case indices per segment (`sides = 12` -> `6 * 12 = 72` indices),
+pub(crate) const CURVE_PAGE_BYTES: u64 = 128 * 1024 * 1024 - 4096;
+/// Worst-case indices per segment (`sides = 24` -> `6 * 24 = 144` indices),
 /// capping single-page segment counts so prefix-sum `u32` totals cannot wrap.
-const WORST_INDICES_PER_SEGMENT: u64 = 72;
-pub(super) const PAGE_SEGMENT_CEILING: u64 = (u32::MAX as u64) / WORST_INDICES_PER_SEGMENT;
+const WORST_INDICES_PER_SEGMENT: u64 = 144;
+pub(crate) const PAGE_SEGMENT_CEILING: u64 = (u32::MAX as u64) / WORST_INDICES_PER_SEGMENT;
 
 /// Shared paged GPU curve arena and view-evaluated compute tessellator.
 pub(crate) struct ForestCurveArena {
     pages: Vec<CurvePage>,
     slots: Vec<(TessellateSlot, TessellateSlot)>,
+    detail_slots: Vec<TessellateSlot>,
+    shared: Option<SharedCurveOutput>,
     pipelines: Option<CurvePipelines>,
     page_cap: u64,
     storage_hard_limit: u64,
@@ -47,6 +51,7 @@ impl ForestCurveArena {
     pub(crate) fn new(gpu: &Gpu) -> Self {
         let mut arena = Self::with_limits(&gpu.device.limits());
         arena.pipelines = Some(CurvePipelines::new(gpu));
+        arena.shared = Some(SharedCurveOutput::new(gpu));
         arena
     }
 
@@ -58,6 +63,8 @@ impl ForestCurveArena {
         Self {
             pages: Vec::new(),
             slots: Vec::new(),
+            detail_slots: Vec::new(),
+            shared: None,
             pipelines: None,
             page_cap: CURVE_PAGE_BYTES.min(storage_hard_limit),
             storage_hard_limit,
@@ -68,6 +75,7 @@ impl ForestCurveArena {
     pub(crate) fn new_with_limits(gpu: &Gpu, limits: &wgpu::Limits) -> Self {
         let mut arena = Self::with_limits(limits);
         arena.pipelines = Some(CurvePipelines::new(gpu));
+        arena.shared = Some(SharedCurveOutput::new(gpu));
         arena
     }
 
@@ -157,30 +165,55 @@ impl ForestCurveArena {
         trees: &[ForestTree],
         tiers: &[ForestTier],
         fading: &[usize],
+        hero_pool: &HeroPool,
         revision: u64,
         camera: &Camera,
         viewport: (u32, u32),
         culling: bool,
+        detail_culling: bool,
     ) -> Result<()> {
         let mut visible: Vec<(CurveSpan, bool, f64)> = Vec::new();
+        let mut detail_visible: Vec<(CurveSpan, f64)> = Vec::new();
+        let mut detail_hash: u64 = hero_pool.detail_revision();
         for (i, (tree, &tier)) in trees.iter().zip(tiers).enumerate() {
-            let is_fading = fading.contains(&i);
-            let include = matches!(tier, ForestTier::Mid | ForestTier::Far)
-                || (tier == ForestTier::Hero && is_fading);
-            if !include {
+            if tier == ForestTier::Culled {
                 continue;
             }
+            let is_fading = fading.contains(&i);
+            let centre = (tree.world_bounds.min + tree.world_bounds.max) * 0.5;
+            let dist_sq = (centre - camera.position).length_squared();
+            if !is_fading {
+                if let Some(span) = hero_pool.detail_curve_span(i) {
+                    detail_visible.push((span, dist_sq));
+                    let bits = tree.detail_blend.to_bits() as u64;
+                    detail_hash = detail_hash
+                        .wrapping_mul(0x9e37_79b9_7f4a_7c15)
+                        .wrapping_add((i as u64) ^ (bits << 17));
+                    continue;
+                }
+            }
             if let Some(span) = tree.curve_span {
-                let centre = (tree.world_bounds.min + tree.world_bounds.max) * 0.5;
-                visible.push((span, is_fading, (centre - camera.position).length_squared()));
+                visible.push((span, is_fading, dist_sq));
             }
         }
         visible.sort_by(|a, b| a.2.total_cmp(&b.2));
-        self.prepare_selected(
-            gpu, gpu_table, &visible, revision, camera, viewport, culling,
+        detail_visible.sort_by(|a, b| a.1.total_cmp(&b.1));
+        self.prepare_selected_with_detail(
+            gpu,
+            gpu_table,
+            &visible,
+            &detail_visible,
+            hero_pool.detail_curve_pages(),
+            detail_hash,
+            revision,
+            camera,
+            viewport,
+            culling,
+            detail_culling,
         )
     }
 
+    #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
     pub(super) fn prepare_selected(
         &mut self,
@@ -192,17 +225,91 @@ impl ForestCurveArena {
         viewport: (u32, u32),
         culling: bool,
     ) -> Result<()> {
+        self.prepare_selected_with_detail(
+            gpu,
+            gpu_table,
+            visible,
+            &[],
+            &[],
+            0,
+            revision,
+            camera,
+            viewport,
+            culling,
+            culling,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn prepare_selected_with_detail(
+        &mut self,
+        gpu: &Gpu,
+        gpu_table: &ForestGpuTable,
+        visible: &[(CurveSpan, bool, f64)],
+        detail_visible: &[(CurveSpan, f64)],
+        detail_pages: &[CurvePage],
+        detail_hash: u64,
+        revision: u64,
+        camera: &Camera,
+        viewport: (u32, u32),
+        culling: bool,
+        detail_culling: bool,
+    ) -> Result<()> {
         self.sync(gpu);
-        let Some(pipelines) = self.pipelines.as_ref() else {
+        let (Some(pipelines), Some(shared)) = (self.pipelines.as_ref(), self.shared.as_mut())
+        else {
             return Ok(());
         };
+        let detail_count_changed = self.detail_slots.len() != detail_pages.len();
+        self.detail_slots.truncate(detail_pages.len());
+        while self.detail_slots.len() < detail_pages.len() {
+            self.detail_slots.push(TessellateSlot::new(gpu));
+        }
+
+        // Poll async feedback across all slots and check aggregate demand against limits.
+        let mut any_growth = shared.take_pending_growth();
+        let mut total_demand_v = 0u64;
+        let mut total_demand_i = 0u64;
+        for (steady, fade) in &mut self.slots {
+            let (sg, sv, si) = steady.poll_feedback(gpu);
+            let (fg, fv, fi) = fade.poll_feedback(gpu);
+            any_growth |= sg || fg;
+            total_demand_v = total_demand_v.saturating_add(sv).saturating_add(fv);
+            total_demand_i = total_demand_i.saturating_add(si).saturating_add(fi);
+        }
+        for slot in &mut self.detail_slots {
+            let (dg, dv, di) = slot.poll_feedback(gpu);
+            any_growth |= dg;
+            total_demand_v = total_demand_v.saturating_add(dv);
+            total_demand_i = total_demand_i.saturating_add(di);
+        }
+        if total_demand_v > 0 || total_demand_i > 0 {
+            if let Err(err) =
+                shared.note_demand(total_demand_v, total_demand_i, self.storage_hard_limit)
+            {
+                for (steady, fade) in &mut self.slots {
+                    steady.mark_idle();
+                    fade.mark_idle();
+                }
+                for slot in &mut self.detail_slots {
+                    slot.mark_idle();
+                }
+                return Err(err);
+            }
+            any_growth |= shared.take_pending_growth();
+        }
+
         let Some(trees_buf) = gpu_table.trees_buffer() else {
             for (steady, fade) in &mut self.slots {
                 steady.mark_idle();
                 fade.mark_idle();
             }
+            for slot in &mut self.detail_slots {
+                slot.mark_idle();
+            }
             return Ok(());
         };
+
         let trees_gen = gpu_table.generations().0;
         let max_trees = gpu_table.trees().len() as u32;
         let n_pages = self.pages.len();
@@ -224,9 +331,99 @@ impl ForestCurveArena {
                 *off = off.saturating_add(span.segment_count);
             }
         }
+        let mut detail_jobs: Vec<(Vec<CurveJobGpu>, u32)> =
+            vec![(Vec::new(), 0); detail_pages.len()];
+        for &(span, _) in detail_visible {
+            if let Some((jobs, off)) = detail_jobs.get_mut(span.page as usize) {
+                jobs.push(CurveJobGpu {
+                    first_seg: span.first_segment,
+                    seg_count: span.segment_count,
+                    out_offset: *off,
+                    _pad: 0,
+                });
+                *off = off.saturating_add(span.segment_count);
+            }
+        }
+
+        let total_active_segments: u64 = steady_jobs
+            .iter()
+            .chain(&fade_jobs)
+            .chain(&detail_jobs)
+            .map(|(_, segs)| u64::from(*segs))
+            .sum();
+        if total_active_segments == 0 {
+            for (steady, fade) in &mut self.slots {
+                steady.mark_idle();
+                fade.mark_idle();
+            }
+            for slot in &mut self.detail_slots {
+                slot.mark_idle();
+            }
+            return Ok(());
+        }
 
         let cfg = frame_config(camera, viewport, culling);
+        let detail_cfg = frame_config(camera, viewport, detail_culling);
+        let make_key =
+            |page: &CurvePage, jobs: &[CurveJobGpu], d_hash: u64, cull_flag: u32| SlotCacheKey {
+                revision,
+                points_gen: page.points_gen,
+                segments_gen: page.segments_gen,
+                trees_gen,
+                detail_hash: d_hash,
+                camera: *camera,
+                viewport,
+                culling: cull_flag,
+                jobs: jobs.to_vec(),
+            };
+
+        let mut steady_keys = Vec::with_capacity(n_pages);
+        let mut fade_keys = Vec::with_capacity(n_pages);
+        let mut detail_keys = Vec::with_capacity(detail_pages.len());
+        let mut any_changed = any_growth || detail_count_changed;
+
         for (p, page) in self.pages.iter().enumerate() {
+            let (steady, fade) = &self.slots[p];
+            let sk = make_key(page, &steady_jobs[p].0, 0, cfg.culling);
+            let fk = make_key(page, &fade_jobs[p].0, 0, cfg.culling);
+            if steady_jobs[p].1 > 0 {
+                any_changed |= !steady.matches_cache(&sk, steady_jobs[p].1);
+            } else {
+                any_changed |= steady.is_active();
+            }
+            if fade_jobs[p].1 > 0 {
+                any_changed |= !fade.matches_cache(&fk, fade_jobs[p].1);
+            } else {
+                any_changed |= fade.is_active();
+            }
+            steady_keys.push(sk);
+            fade_keys.push(fk);
+        }
+        for (p, page) in detail_pages.iter().enumerate() {
+            let slot = &self.detail_slots[p];
+            let dk = make_key(page, &detail_jobs[p].0, detail_hash, detail_cfg.culling);
+            if detail_jobs[p].1 > 0 {
+                any_changed |= !slot.matches_cache(&dk, detail_jobs[p].1);
+            } else {
+                any_changed |= slot.is_active();
+            }
+            detail_keys.push(dk);
+        }
+
+        if !any_changed && shared.buffers().is_some() {
+            return Ok(());
+        }
+
+        let _ = shared.reserve(gpu, total_active_segments, self.storage_hard_limit)?;
+
+        // Any dirty frame re-packs all active slots from shared cursor = [0, 0]
+        // into the single shared vertex/index buffer pair.
+        for ((p, page), (sk, fk)) in self
+            .pages
+            .iter()
+            .enumerate()
+            .zip(steady_keys.into_iter().zip(fade_keys))
+        {
             let (steady, fade) = &mut self.slots[p];
             steady.prepare(
                 gpu,
@@ -238,9 +435,8 @@ impl ForestCurveArena {
                 &steady_jobs[p].0,
                 steady_jobs[p].1,
                 cfg,
-                revision,
-                camera,
-                viewport,
+                sk,
+                shared,
                 self.storage_hard_limit,
             )?;
             fade.prepare(
@@ -253,9 +449,24 @@ impl ForestCurveArena {
                 &fade_jobs[p].0,
                 fade_jobs[p].1,
                 cfg,
-                revision,
-                camera,
-                viewport,
+                fk,
+                shared,
+                self.storage_hard_limit,
+            )?;
+        }
+        for ((p, page), dk) in detail_pages.iter().enumerate().zip(detail_keys) {
+            self.detail_slots[p].prepare(
+                gpu,
+                pipelines,
+                page,
+                trees_buf,
+                trees_gen,
+                max_trees,
+                &detail_jobs[p].0,
+                detail_jobs[p].1,
+                detail_cfg,
+                dk,
+                shared,
                 self.storage_hard_limit,
             )?;
         }
@@ -266,6 +477,15 @@ impl ForestCurveArena {
         self.slots
             .iter()
             .any(|(steady, fade)| steady.dirty() || fade.dirty())
+            || self.detail_slots.iter().any(TessellateSlot::dirty)
+    }
+
+    pub(crate) fn clear_cursor(&self, encoder: &mut wgpu::CommandEncoder) {
+        if self.dirty() {
+            if let Some(shared) = self.shared.as_ref() {
+                shared.clear_cursor(encoder);
+            }
+        }
     }
 
     pub(crate) fn dispatch(&self, pass: &mut wgpu::ComputePass<'_>) {
@@ -276,12 +496,18 @@ impl ForestCurveArena {
             steady.dispatch(pipelines, pass);
             fade.dispatch(pipelines, pass);
         }
+        for slot in &self.detail_slots {
+            slot.dispatch(pipelines, pass);
+        }
     }
 
     pub(crate) fn finish(&mut self, encoder: &mut wgpu::CommandEncoder) {
         for (steady, fade) in &mut self.slots {
             steady.finish(encoder);
             fade.finish(encoder);
+        }
+        for slot in &mut self.detail_slots {
+            slot.finish(encoder);
         }
     }
 
@@ -290,16 +516,42 @@ impl ForestCurveArena {
             steady.submitted();
             fade.submitted();
         }
+        for slot in &mut self.detail_slots {
+            slot.submitted();
+        }
     }
 
     pub(crate) fn draw_targets(
         &self,
         crossfade: bool,
     ) -> impl Iterator<Item = (&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, u32)> {
-        self.slots.iter().filter_map(move |(steady, fade)| {
+        let shared = self.shared.as_ref().and_then(SharedCurveOutput::buffers);
+        let base = self.slots.iter().filter_map(move |(steady, fade)| {
+            let (v, i) = shared?;
             let slot = if crossfade { fade } else { steady };
-            slot.draw_buffers()
-                .map(|(v, i, args)| (v, i, args, slot.last_triangles()))
+            slot.draw_args()
+                .map(|args| (v, i, args, slot.last_triangles()))
+        });
+        let detail = self.detail_slots.iter().filter_map(move |slot| {
+            if crossfade {
+                return None;
+            }
+            let (v, i) = shared?;
+            slot.draw_args()
+                .map(|args| (v, i, args, slot.last_triangles()))
+        });
+        base.chain(detail)
+    }
+
+    /// Indirect draw spans for active detail curve slots in the shared transient
+    /// vertex/index pair (used by tight/near shadow maps for close-up branch detail).
+    pub(crate) fn detail_draw_targets(
+        &self,
+    ) -> impl Iterator<Item = (&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer)> {
+        let shared = self.shared.as_ref().and_then(SharedCurveOutput::buffers);
+        self.detail_slots.iter().filter_map(move |slot| {
+            let (v, i) = shared?;
+            slot.draw_args().map(|args| (v, i, args))
         })
     }
 
@@ -307,12 +559,38 @@ impl ForestCurveArena {
     pub(crate) fn read_drawn_triangles_blocking(&mut self, gpu: &Gpu) -> Result<(u32, bool)> {
         let mut total_tris = 0u32;
         let mut needs_redraw = false;
-        let limit = self.storage_hard_limit;
+        let mut total_demand_v = 0u64;
+        let mut total_demand_i = 0u64;
         for (steady, fade) in &mut self.slots {
-            let (st, s_grow) = steady.read_drawn_triangles_blocking(gpu, limit)?;
-            let (ft, f_grow) = fade.read_drawn_triangles_blocking(gpu, limit)?;
+            let (st, s_grow, sv, si) = steady.read_drawn_triangles_blocking(gpu);
+            let (ft, f_grow, fv, fi) = fade.read_drawn_triangles_blocking(gpu);
             total_tris = total_tris.saturating_add(st).saturating_add(ft);
             needs_redraw |= s_grow || f_grow;
+            total_demand_v = total_demand_v.saturating_add(sv).saturating_add(fv);
+            total_demand_i = total_demand_i.saturating_add(si).saturating_add(fi);
+        }
+        for slot in &mut self.detail_slots {
+            let (dt, d_grow, dv, di) = slot.read_drawn_triangles_blocking(gpu);
+            total_tris = total_tris.saturating_add(dt);
+            needs_redraw |= d_grow;
+            total_demand_v = total_demand_v.saturating_add(dv);
+            total_demand_i = total_demand_i.saturating_add(di);
+        }
+        if (total_demand_v > 0 || total_demand_i > 0) && self.shared.is_some() {
+            let shared = self.shared.as_mut().unwrap();
+            match shared.note_demand(total_demand_v, total_demand_i, self.storage_hard_limit) {
+                Ok(overflowed) => needs_redraw |= overflowed,
+                Err(err) => {
+                    for (steady, fade) in &mut self.slots {
+                        steady.mark_idle();
+                        fade.mark_idle();
+                    }
+                    for slot in &mut self.detail_slots {
+                        slot.mark_idle();
+                    }
+                    return Err(err);
+                }
+            }
         }
         Ok((total_tris, needs_redraw))
     }
@@ -322,11 +600,18 @@ impl ForestCurveArena {
             steady.invalidate();
             fade.invalidate();
         }
+        for slot in &mut self.detail_slots {
+            slot.invalidate();
+        }
     }
 
     pub(crate) fn clear(&mut self) {
         self.pages.clear();
         self.slots.clear();
+        self.detail_slots.clear();
+        if let Some(shared) = self.shared.as_mut() {
+            shared.reset_caps();
+        }
     }
 
     pub(crate) fn resident_bytes(&self) -> u64 {
@@ -334,10 +619,17 @@ impl ForestCurveArena {
     }
 
     pub(crate) fn transient_bytes(&self) -> u64 {
-        self.slots
-            .iter()
-            .map(|(steady, fade)| steady.bytes() + fade.bytes())
-            .sum()
+        self.shared.as_ref().map_or(0, SharedCurveOutput::bytes)
+            + self
+                .slots
+                .iter()
+                .map(|(steady, fade)| steady.bytes() + fade.bytes())
+                .sum::<u64>()
+            + self
+                .detail_slots
+                .iter()
+                .map(TessellateSlot::bytes)
+                .sum::<u64>()
     }
 
     pub(crate) fn bytes(&self) -> u64 {
@@ -355,15 +647,19 @@ impl ForestCurveArena {
     }
 
     #[cfg(test)]
+    pub(crate) fn shared_caps(&self) -> (u64, u64) {
+        self.shared.as_ref().map_or((0, 0), SharedCurveOutput::caps)
+    }
+
+    #[cfg(test)]
     pub(crate) fn set_storage_limit_for_test(&mut self, limit: u64) {
         self.storage_hard_limit = limit & !3;
     }
 
     #[cfg(test)]
     pub(crate) fn set_speculative_vert_cap_for_test(&mut self, cap: Option<u64>) {
-        for (steady, fade) in &mut self.slots {
-            steady.set_test_speculative_vert_cap(cap);
-            fade.set_test_speculative_vert_cap(cap);
+        if let Some(shared) = self.shared.as_mut() {
+            shared.set_test_speculative_vert_cap(cap);
         }
     }
 }

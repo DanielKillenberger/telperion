@@ -37,15 +37,17 @@ pub(crate) const HERO_WIND_RETIRE_RATE: f32 = 0.06;
 /// so Hero trees cast static `Mid` wood shadows and wider foliage strides.
 pub(crate) const WIDE_SHADOW_TEXEL_M: f64 = 0.02;
 
-pub(crate) fn shadow_foliage_stride(tier: ForestTier, stride: u32, wide_shadow: bool) -> u32 {
-    if !wide_shadow {
-        return stride.max(1);
-    }
-    match tier {
-        ForestTier::Hero | ForestTier::Culled => stride.max(4),
-        ForestTier::Mid => stride.max(2),
-        ForestTier::Far => stride.max(1),
-    }
+/// Active candidate count and continuous clamped prefix share for any
+/// `FoliageSpan` (base or detail) at `target_prefix`, keeping a floor of at
+/// least `resident_count.min(24)` so distant trees never vanish.
+pub(crate) fn active_foliage_count_for(span: FoliageSpan, target_prefix: f32) -> (u32, f32) {
+    let total = span.total_count.max(1) as f32;
+    let floor = span.resident_count.min(24).max(1);
+    let floor_share = (floor as f32 / total).clamp(1e-4, 1.0);
+    let resident_share = (span.resident_count as f32 / total).clamp(floor_share, 1.0);
+    let share = target_prefix.clamp(floor_share, resident_share);
+    let count = ((total * share).ceil() as u32).clamp(floor, span.resident_count);
+    (count, share)
 }
 
 /// Effective wood geometry cast into the shared shadow map for a tree on a frame.
@@ -53,7 +55,7 @@ pub(crate) fn shadow_foliage_stride(tier: ForestTier, stride: u32, wide_shadow: 
 #[repr(u8)]
 pub(crate) enum WoodCaster {
     None = 0,
-    Hero = 1,
+    HeroDetail = 1,
     HeroMid = 2,
     Far = 3,
 }
@@ -69,11 +71,9 @@ pub(crate) struct ForestTree {
     pub(crate) stalk: [f32; 4],
     pub(crate) colouring: f64,
     pub(crate) section_roundness: f64,
-    pub(crate) smooth_bark: bool,
     pub(crate) band_shares: BandShares,
     pub(crate) crown: Option<Bounds>,
     pub(crate) leaf_reference: telperion_core::foliage::Reference,
-    pub(crate) leaf_radius: f32,
     pub(crate) motion: telperion_core::motion::MotionRig,
     pub(crate) material_id: u32,
     pub(crate) curve_span: Option<CurveSpan>,
@@ -86,12 +86,15 @@ pub(crate) struct ForestTree {
     /// 1080p-normalized projected height from the last classification
     /// (`0` when culled), which the hysteresis, glide and streaming read.
     pub(crate) norm_px: f64,
-    /// How far the Hero crown has glided from the share `Mid` handed it
-    /// (`0`) to its full leaves (`1`); zero whenever the tree is not Hero.
+    /// How far a promoted detail tree's foliage has glided from `Mid`'s share
+    /// (`0`) to full density (`1`); zero whenever the tree is not Hero.
     pub(crate) hero_blend: f32,
-    /// Post-crossfade wind alignment progress (`0` = `FarWindState`, `1` = full
-    /// hierarchical `WindSolver`), decoupled so Bayer crossfades always run at
-    /// full 16-level smoothness with zero wind ghosting.
+    /// How far a promoted detail tree's `< 14 mm` fine twigs have scaled in
+    /// (`0` = coarse only, `1` = full fine twigs) inside `forest_curve.wgsl`.
+    pub(crate) detail_blend: f32,
+    /// Hierarchical wind blend progress (`0` = `FarWindState`, `1` = full
+    /// hierarchical `WindSolver`) in `forest_wood.wgsl`, `forest_foliage.wgsl`,
+    /// and `forest_shadow.wgsl`.
     pub(crate) hero_wind_blend: f32,
     /// True while a demoting Hero holds its slot to finish its downward glide
     /// to `Mid` without snapping.
@@ -142,8 +145,17 @@ impl ForestTree {
             bloom.pedicel,
         ]
         .map(|v| v as f32);
-        let smooth_bark = crate::wood::smooth_bark(&material);
         let section_roundness = mesh.foliage.element.section_roundness;
+        let curve_shape = [
+            mesh.curve.lobe_depth as f32,
+            mesh.curve.twist_rate as f32,
+            mesh.curve.lobes as f32,
+            if mesh.curve.height > 1e-4 {
+                (1.0 / mesh.curve.height) as f32
+            } else {
+                0.0
+            },
+        ];
         let bucket = foliage_arena.intern_element(&mesh.foliage.element)?;
         let (band_shares, leaf_radius) = foliage_arena
             .bucket(bucket)
@@ -187,6 +199,7 @@ impl ForestTree {
             active_prefix,
             crown,
             phase,
+            curve_shape,
         );
         gpu_row.wind_sway = far_wind.wind_sway();
         let pushed_id = gpu_table.push_tree(gpu_row)?;
@@ -201,11 +214,9 @@ impl ForestTree {
             stalk,
             colouring: 1.0,
             section_roundness,
-            smooth_bark,
             band_shares,
             crown,
             leaf_reference,
-            leaf_radius,
             motion: mesh.motion,
             material_id,
             curve_span,
@@ -217,6 +228,7 @@ impl ForestTree {
             active_prefix,
             norm_px: 0.0,
             hero_blend: 0.0,
+            detail_blend: 0.0,
             hero_wind_blend: 0.0,
             hero_retiring: false,
             spawn_blend: 1.0,
@@ -234,17 +246,14 @@ impl ForestTree {
         tier: ForestTier,
         wide_shadow: bool,
     ) -> WoodCaster {
-        if tier == ForestTier::Hero {
+        if !wide_shadow && tier == ForestTier::Hero {
             if let Some(slot) = hero_slot {
-                let has_hero = slot.wood_hero.as_ref().is_some_and(|h| h.sun.is_some());
-                let has_hero_mid = slot.wood_mid_shadow.is_some();
-                return match (wide_shadow, has_hero, has_hero_mid) {
-                    (true, _, true) => WoodCaster::HeroMid,
-                    (true, true, false) => WoodCaster::Hero,
-                    (false, true, _) => WoodCaster::Hero,
-                    (false, false, true) => WoodCaster::HeroMid,
-                    _ => WoodCaster::None,
-                };
+                if slot.detail_curve.is_some() {
+                    return WoodCaster::HeroDetail;
+                }
+                if slot.wood_mid_shadow.is_some() {
+                    return WoodCaster::HeroMid;
+                }
             }
         }
         if self.wood_far.is_some() {
@@ -254,6 +263,13 @@ impl ForestTree {
         }
     }
 
+    /// Fixed camera-invariant shadow prefix share for valley CSM cascades
+    /// (`wide_shadow == true`), matching the tree's resident base foliage.
+    pub(crate) fn base_shadow_prefix(&self) -> f32 {
+        self.foliage
+            .map_or(1.0, |s| s.resident_share.clamp(1e-4, 1.0))
+    }
+
     /// Active resident candidate count and continuous clamped prefix share for
     /// `target_prefix` (`0` when no foliage), keeping a floor of at least
     /// `resident_count.min(24)` so distant trees never vanish.
@@ -261,26 +277,13 @@ impl ForestTree {
         let Some(span) = self.foliage else {
             return (0, 1.0);
         };
-        let total = span.total_count.max(1) as f32;
-        let floor = span.resident_count.min(24).max(1);
-        let floor_share = (floor as f32 / total).clamp(1e-4, 1.0);
-        let resident_share = (span.resident_count as f32 / total).clamp(floor_share, 1.0);
-        let share = target_prefix.clamp(floor_share, resident_share);
-        let count = ((total * share).ceil() as u32).clamp(floor, span.resident_count);
-        (count, share)
+        active_foliage_count_for(span, target_prefix)
     }
 
-    /// Returns `(bayer_fade, wind_blend, in_bayer_crossfade)` for this Hero:
-    /// while `hero_blend < 1`, Mid and Hero crossfade cleanly across all 16
-    /// Bayer levels while Hero stays locked to `FarWindState` (`wind_blend = 0`);
-    /// once `hero_blend >= 1`, Mid is gone and Hero eases smoothly into full
-    /// hierarchical wind (`wind_blend = hero_wind_blend`).
-    pub(crate) fn hero_transition_weights(&self) -> (f32, f32, bool) {
-        if self.hero_blend >= 0.999 {
-            (0.0, self.hero_wind_blend.clamp(0.0, 1.0), false)
-        } else {
-            (self.hero_blend.clamp(0.001, 0.999), 0.0, true)
-        }
+    /// Returns the hierarchical wind alignment progress (`0` = `FarWindState`,
+    /// `1` = full hierarchical `WindSolver`) for this tree.
+    pub(crate) fn wind_blend(&self) -> f32 {
+        self.hero_wind_blend.clamp(0.0, 1.0)
     }
 
     pub(crate) fn update_hero_wind(
@@ -293,7 +296,6 @@ impl ForestTree {
     ) -> bool {
         let strength = world_row.wind_strength as f32;
         if strength > 0.0 {
-            slot.ensure_wind_maps(gpu);
             let world_rad = world_row.wind_direction.to_radians();
             let lag = ((self.placement.position.x * world_rad.cos()
                 + self.placement.position.z * world_rad.sin())
@@ -324,16 +326,8 @@ impl ForestTree {
         gpu: &Gpu,
         world_row: &SceneRow,
         world_light: &Light,
-        stride: u32,
     ) {
-        self.write_hero_light_into(
-            &slot.light_uniform,
-            slot,
-            gpu,
-            world_row,
-            world_light,
-            stride,
-        );
+        self.write_hero_light_into(&slot.light_uniform, slot, gpu, world_row, world_light);
     }
 
     pub(crate) fn write_hero_near_light_uniform(
@@ -342,16 +336,8 @@ impl ForestTree {
         gpu: &Gpu,
         world_row: &SceneRow,
         near_light: &Light,
-        stride: u32,
     ) {
-        self.write_hero_light_into(
-            &slot.near_light_uniform,
-            slot,
-            gpu,
-            world_row,
-            near_light,
-            stride,
-        );
+        self.write_hero_light_into(&slot.near_light_uniform, slot, gpu, world_row, near_light);
     }
 
     fn write_hero_light_into(
@@ -361,35 +347,33 @@ impl ForestTree {
         gpu: &Gpu,
         world_row: &SceneRow,
         world_light: &Light,
-        stride: u32,
     ) {
         let local_light = self.placement.local_light(world_light);
         let local_row = self.placement.local_scene_row(world_row);
         let mut local_wind =
             crate::scene::wind_uniforms(&local_row, self.motion, slot.wind_time, View::Whole);
-        let (_, wind_blend, _) = self.hero_transition_weights();
+        let wind_blend = self.wind_blend();
         if wind_blend < 0.999 {
             let sway = self.far_wind.wind_sway();
             local_wind[3][1] = sway[0];
             local_wind[3][2] = sway[1];
             local_wind[3][3] = sway[3];
         }
-        let (_, shadow_prefix) = slot.foliage.shadow_prefix();
-        let effective_stride = slot.foliage.effective_caster_stride(stride);
         crate::shadow::write_light(
             gpu,
             buffer,
             &local_light,
-            effective_stride,
-            shadow_prefix,
-            slot.foliage.caster_shape,
+            1,
+            1.0,
+            [0.0; 4],
             self.leaf_reference,
             local_wind,
             wind_blend,
         );
     }
 
-    pub(crate) fn write_hero_scene_uniforms(
+    /// Writes uniforms for optional flowering `organ` geometry on a detail slot.
+    pub(crate) fn write_hero_organ_uniforms(
         &self,
         slot: &HeroSlot,
         gpu: &Gpu,
@@ -398,16 +382,22 @@ impl ForestTree {
         viewport: (u32, u32),
         world_light: &Light,
     ) {
+        let Some((organ_buf, (reference, radius))) =
+            slot.organ_uniform.as_ref().zip(slot.organ_reference)
+        else {
+            return;
+        };
         let local_camera = self.placement.local_camera(world_camera);
         let local_light = self.placement.local_light(world_light);
         let local_row = self.placement.local_scene_row(world_row);
-        let (hero_fade, wind_blend, _) = self.hero_transition_weights();
+        let wind_blend = self.wind_blend();
         let far_wind_sway = if wind_blend < 0.999 {
             let sway = self.far_wind.wind_sway();
             [sway[0], sway[1], sway[3]]
         } else {
             [0.0; 3]
         };
+        let organ_prefix = slot.organ.as_ref().map_or(1.0, |o| o.prefix_share());
         let input = FrameInput {
             row: &local_row,
             material: &self.material,
@@ -416,29 +406,23 @@ impl ForestTree {
             colouring: self.colouring,
             mask: false,
             section_roundness: self.section_roundness,
-            leaf_radius: self.leaf_radius,
+            leaf_radius: radius,
             band_shares: &self.band_shares,
             crown: self.crown,
-            leaf_reference: self.leaf_reference,
+            leaf_reference: reference,
             motion: self.motion,
             wind_time: slot.wind_time,
-            foliage_prefix: slot.foliage.prefix_share(),
+            foliage_prefix: organ_prefix,
             scatter: 0.0,
-            hero_fade,
+            hero_fade: 0.0,
             far_wind_sway,
             wind_blend,
             emerge_coeff: HERO_EMERGE_BAND_COEFF,
         };
-        let organ_prefix = slot.organ.as_ref().map_or(1.0, |o| o.prefix_share());
-        let organ_target = slot
-            .organ_uniform
-            .as_ref()
-            .zip(slot.organ_reference)
-            .map(|(buf, (reference, radius))| (&**buf, reference, radius, organ_prefix));
         crate::scene::write_tree_uniforms(
             gpu,
-            &slot.scene_uniform,
-            organ_target,
+            organ_buf,
+            None,
             &input,
             &local_camera,
             viewport,

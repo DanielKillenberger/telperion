@@ -15,7 +15,11 @@ use crate::{
     buffer::{self, Held, Owned},
     device::{Gpu, Result},
     forest::{
-        arena::FoliageArena, batch::ForestBatch, gpu_table::ForestGpuTable, tree::ForestTree,
+        arena::{FoliageArena, DETAIL_PAGE_FLAG},
+        batch::ForestBatch,
+        gpu_table::ForestGpuTable,
+        hero_pool::HeroPool,
+        tree::{active_foliage_count_for, ForestTree},
         TierPolicy,
     },
     select::{slot_alignment, MAX_LEVELS},
@@ -94,6 +98,8 @@ impl FoliageScratch {
 #[derive(Clone, PartialEq)]
 struct FoliagePassKey {
     revision: u64,
+    detail_revision: u64,
+    prefix_hash: u64,
     trees_gen: u64,
     camera: Camera,
     viewport: (u32, u32),
@@ -278,6 +284,8 @@ impl FoliagePassState {
         pipelines: &FoliageSelectPipelines,
         batch: &ForestBatch,
         foliage_arena: &FoliageArena,
+        hero_pool: &HeroPool,
+        dummy_leaf_limbs: &wgpu::Buffer,
         gpu_table: &ForestGpuTable,
         trees: &[ForestTree],
         visible: &[(usize, f64)],
@@ -305,8 +313,17 @@ impl FoliagePassState {
         };
         let trees_gen = gpu_table.generations().0;
         let max_trees = (gpu_table.trees().len() as u32).max(1);
+        let mut prefix_hash = 0u64;
+        for &(i, _) in visible {
+            let bits = trees[i].active_prefix.to_bits() as u64;
+            prefix_hash = prefix_hash
+                .wrapping_mul(0x9e37_79b9_7f4a_7c15)
+                .wrapping_add((i as u64) ^ (bits << 17));
+        }
         let key = FoliagePassKey {
             revision,
+            detail_revision: hero_pool.detail_revision(),
+            prefix_hash,
             trees_gen,
             camera: *camera,
             viewport,
@@ -329,8 +346,14 @@ impl FoliagePassState {
 
         for &(i, _) in visible {
             let tree = &trees[i];
-            let Some(span) = tree.foliage else { continue };
-            let count = tree.active_foliage_count(tree.active_prefix).0;
+            let (span, page_key) = if let Some((dspan, _)) = hero_pool.detail_foliage_span(i) {
+                (dspan, dspan.page | DETAIL_PAGE_FLAG)
+            } else if let Some(bspan) = tree.foliage {
+                (bspan, bspan.page)
+            } else {
+                continue;
+            };
+            let count = active_foliage_count_for(span, tree.active_prefix).0;
             if count == 0 {
                 continue;
             }
@@ -347,7 +370,7 @@ impl FoliagePassState {
                 force_coarsest,
             );
             let entry = jobs_map
-                .entry((span.bucket, span.page))
+                .entry((span.bucket, page_key))
                 .or_insert_with(|| (Vec::new(), 0, 0));
             entry.0.push(FoliageSelectJob {
                 placement_base: span.first_placement,
@@ -421,12 +444,27 @@ impl FoliagePassState {
         cfg.counts_b[1] = max_trees;
 
         for (&bp, (jobs, cand_count, max_level)) in &jobs_map {
-            let (Some(bucket), Some(page)) = (foliage_arena.bucket(bp.0), foliage_arena.page(bp.1))
-            else {
+            let Some(bucket) = foliage_arena.bucket(bp.0) else {
                 continue;
             };
-            let Some(page_buf) = page.buffer() else {
-                continue;
+            let is_detail = (bp.1 & DETAIL_PAGE_FLAG) != 0;
+            let raw_page = bp.1 & !DETAIL_PAGE_FLAG;
+            let (page_buf, limbs_buf, page_gen) = if is_detail {
+                let Some(dpage) = hero_pool.detail_foliage_page(raw_page) else {
+                    continue;
+                };
+                let (Some(pb), Some(lb)) = (dpage.placements_buffer(), dpage.limbs_buffer()) else {
+                    continue;
+                };
+                (pb, lb, dpage.generation())
+            } else {
+                let Some(bpage) = foliage_arena.page(raw_page) else {
+                    continue;
+                };
+                let Some(pb) = bpage.buffer() else {
+                    continue;
+                };
+                (pb, dummy_leaf_limbs, bpage.generation())
             };
             let slot_align = self.slot_align;
             let slot = self
@@ -439,7 +477,9 @@ impl FoliagePassState {
                 batch,
                 bucket,
                 page_buf,
-                page.generation(),
+                limbs_buf,
+                is_detail,
+                page_gen,
                 trees_buf,
                 trees_gen,
                 scratch_meta,

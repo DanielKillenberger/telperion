@@ -26,6 +26,9 @@ struct ForestTreeGpu {
     crown_min_valid: vec4<f32>,
     crown_max_phase: vec4<f32>,
     wind_sway: vec4<f32>,
+    curve_shape: vec4<f32>,
+    wind_meta: vec4<f32>,
+    shadow_meta: vec4<f32>,
 };
 
 struct FoliageSelectJob {
@@ -43,6 +46,7 @@ struct PackedLeaf {
     placement_id: u32,
     tree_id: u32,
     drawn_scale: f32,
+    limb_id: u32,
 };
 
 @group(0) @binding(0) var<uniform> cfg: FoliageSelectConfig;
@@ -56,6 +60,7 @@ struct PackedLeaf {
 @group(0) @binding(8) var<storage, read_write> starts: array<u32>;
 @group(0) @binding(9) var<storage, read_write> draw_args: array<atomic<u32>>;
 @group(0) @binding(10) var<storage, read_write> out_packed: array<PackedLeaf>;
+@group(0) @binding(11) var<storage, read> leaf_limbs: array<u32>;
 
 const WORKGROUP: u32 = 256u;
 const MAX_LEVELS: u32 = 16u;
@@ -63,6 +68,7 @@ const WORDS: u32 = WORKGROUP / 32u;
 const THRESHOLD: f32 = 0.5;
 const FLAG_CULLING: u32 = 1u;
 const FLAG_FORCE_COARSEST: u32 = 2u;
+const FLAG_HAS_LIMBS: u32 = 4u;
 
 var<workgroup> members: array<atomic<u32>, (MAX_LEVELS + 1u) * WORDS>;
 var<workgroup> sums: array<u32, WORKGROUP>;
@@ -308,5 +314,9 @@ fn scatter(
     let job = jobs[find_job(tid)];
     let placement_id = job.placement_base + (tid - job.out_offset);
     let drawn_scale = unpack2x16float(packed_meta >> 16u).x;
-    out_packed[dst] = PackedLeaf(placement_id, job.tree_id, drawn_scale);
+    var limb_id = 0u;
+    if ((cfg.counts_b.w & FLAG_HAS_LIMBS) != 0u) {
+        limb_id = leaf_limbs[min(placement_id, arrayLength(&leaf_limbs) - 1u)];
+    }
+    out_packed[dst] = PackedLeaf(placement_id, job.tree_id, drawn_scale, limb_id);
 }

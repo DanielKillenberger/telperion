@@ -20,6 +20,7 @@ use crate::{
         arena::{ElementBucket, FoliageArena},
         batch::ForestBatch,
         gpu_table::ForestGpuTable,
+        hero_pool::HeroPool,
         tree::ForestTree,
         ForestTier, TierPolicy,
     },
@@ -30,6 +31,7 @@ use crate::{
 
 const FLAG_CULLING: u32 = 1;
 const FLAG_FORCE_COARSEST: u32 = 2;
+pub(super) const FLAG_HAS_LIMBS: u32 = 4;
 const SMALL_CANDIDATE_LEAVES: u64 = 64_000;
 
 /// Top-level GPU foliage selector owned by `ForestRenderer`: holds compiled
@@ -73,6 +75,8 @@ impl ForestFoliageSelector {
         gpu: &Gpu,
         batch: &ForestBatch,
         foliage_arena: &FoliageArena,
+        hero_pool: &HeroPool,
+        dummy_leaf_limbs: &wgpu::Buffer,
         gpu_table: &ForestGpuTable,
         trees: &[ForestTree],
         tiers: &[ForestTier],
@@ -87,12 +91,10 @@ impl ForestFoliageSelector {
         let mut steady_vis: Vec<(usize, f64)> = Vec::new();
         let mut fade_vis: Vec<(usize, f64)> = Vec::new();
         for (i, (tree, &tier)) in trees.iter().zip(tiers).enumerate() {
-            let is_fading = fading.contains(&i);
-            let include = matches!(tier, ForestTier::Mid | ForestTier::Far)
-                || (tier == ForestTier::Hero && is_fading);
-            if !include {
+            if tier == ForestTier::Culled {
                 continue;
             }
+            let is_fading = fading.contains(&i);
             let centre = (tree.world_bounds.min + tree.world_bounds.max) * 0.5;
             let dist_sq = (centre - camera.position).length_squared();
             if is_fading {
@@ -109,6 +111,8 @@ impl ForestFoliageSelector {
             &self.pipelines,
             batch,
             foliage_arena,
+            hero_pool,
+            dummy_leaf_limbs,
             gpu_table,
             trees,
             &steady_vis,
@@ -127,6 +131,8 @@ impl ForestFoliageSelector {
             &self.pipelines,
             batch,
             foliage_arena,
+            hero_pool,
+            dummy_leaf_limbs,
             gpu_table,
             trees,
             &fade_vis,

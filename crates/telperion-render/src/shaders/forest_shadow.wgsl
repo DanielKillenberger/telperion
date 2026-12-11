@@ -4,7 +4,7 @@
 
 struct ForestLight {
     matrix: mat4x4<f32>,
-    caster: vec4<f32>, // x = stride (>= 1), y = wind_strength, z = max_scale, w = reserved
+    caster: vec4<f32>, // x = stride (>= 1), y = wind_strength, z = max_scale, w = has_limbs (> 0.5)
     centre: vec4<f32>, // xyz = surface centre, w = first connector vertex
 };
 
@@ -16,47 +16,50 @@ struct ForestTreeGpu {
     crown_min_valid: vec4<f32>,
     crown_max_phase: vec4<f32>,
     wind_sway: vec4<f32>,
+    curve_shape: vec4<f32>,
+    wind_meta: vec4<f32>,
+    shadow_meta: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> light: ForestLight;
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
+@group(1) @binding(1) var<storage, read> limbs: array<LimbPose>;
 
 @group(2) @binding(0) var<storage, read> placements: array<u32>;
 @group(2) @binding(1) var<storage, read> packed: array<vec2<u32>>;
+@group(2) @binding(2) var<storage, read> leaf_limbs: array<u32>;
 
 fn shadow_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
     return vec3<f32>(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
-}
-
-fn shadow_quat(r: vec3<f32>) -> vec4<f32> {
-    let angle = length(r);
-    if (angle < 1e-5) {
-        return normalize(vec4<f32>(0.5 * r, 1.0));
-    }
-    let half = 0.5 * angle;
-    return vec4<f32>(r * (sin(half) / angle), cos(half));
-}
-
-fn shadow_qrot(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> {
-    let t = 2.0 * cross(q.xyz, v);
-    return v + q.w * t + cross(q.xyz, t);
 }
 
 @vertex
 fn wood(
     @location(0) position: vec3<f32>,
     @location(4) limb: u32,
+    @location(5) local_limb: u32,
 ) -> @builtin(position) vec4<f32> {
     let tree_id = limb;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
     var local_pos = position;
     if (light.caster.y > 0.0) {
-        let s = clamp(position.y * tree.wind_sway.w, 0.0, 1.0);
-        let rv = vec3<f32>(tree.wind_sway.y, 0.0, -tree.wind_sway.x);
-        let q_chord = shadow_quat(rv * (0.5 * s));
-        let q_tan = shadow_quat(rv * s);
-        local_pos = shadow_qrot(q_chord, vec3<f32>(0.0, position.y, 0.0))
-            + shadow_qrot(q_tan, vec3<f32>(position.x, 0.0, position.z));
+        let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
+        let wind_blend = tree.wind_meta.z;
+        if (limb_count > 0u && wind_blend > 0.0) {
+            let limb_base = u32(max(tree.wind_meta.x, 0.0) + 0.5);
+            let max_idx = arrayLength(&limbs) - 1u;
+            let l_idx = min(limb_base + min(local_limb, limb_count - 1u), max_idx);
+            let far_sway = vec3<f32>(tree.wind_sway.x, tree.wind_sway.y, tree.wind_sway.w);
+            let xform = blend_far_wind(position, eval_limb(position, limbs[l_idx]), far_sway, wind_blend);
+            local_pos = xform.pos;
+        } else {
+            let s = clamp(position.y * tree.wind_sway.w, 0.0, 1.0);
+            let rv = vec3<f32>(tree.wind_sway.y, 0.0, -tree.wind_sway.x);
+            let q_chord = quat_from_rotvec(rv * (0.5 * s));
+            let q_tan = quat_from_rotvec(rv * s);
+            local_pos = qrot(q_chord, vec3<f32>(0.0, position.y, 0.0))
+                + qrot(q_tan, vec3<f32>(position.x, 0.0, position.z));
+        }
     }
     let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
         + tree.pos_yaw.xyz;
@@ -74,7 +77,7 @@ fn foliage(
     let tree_id = pair.y;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
 
-    let prefix = clamp(tree.box_ext_prefix.w, 1e-4, 1.0);
+    let prefix = clamp(tree.shadow_meta.x, 1e-4, 1.0);
     let stride = max(light.caster.x, 1.0);
     let cap = select(16.0, light.caster.z, light.caster.z > 0.0);
     let expand_scale = min(sqrt(stride / prefix), cap);
@@ -87,13 +90,25 @@ fn foliage(
     let local_seat = placement[3].xyz;
     var local_pos = (placement * vec4<f32>(local, 1.0)).xyz;
     if (light.caster.y > 0.0) {
-        let s = clamp(local_seat.y * tree.wind_sway.w, 0.0, 1.0);
-        let rv = vec3<f32>(tree.wind_sway.y, 0.0, -tree.wind_sway.x);
-        let q_chord = shadow_quat(rv * (0.5 * s));
-        let q_tan = shadow_quat(rv * s);
-        let swayed_seat = shadow_qrot(q_chord, vec3<f32>(0.0, local_seat.y, 0.0))
-            + shadow_qrot(q_tan, vec3<f32>(local_seat.x, 0.0, local_seat.z));
-        local_pos = swayed_seat + shadow_qrot(q_tan, local_pos - local_seat);
+        let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
+        let wind_blend = tree.wind_meta.z;
+        if (limb_count > 0u && wind_blend > 0.0 && light.caster.w > 0.5) {
+            let limb_base = u32(max(tree.wind_meta.x, 0.0) + 0.5);
+            let local_limb = leaf_limbs[min(placement_id, arrayLength(&leaf_limbs) - 1u)];
+            let max_idx = arrayLength(&limbs) - 1u;
+            let l_idx = min(limb_base + min(local_limb, limb_count - 1u), max_idx);
+            let far_sway = vec3<f32>(tree.wind_sway.x, tree.wind_sway.y, tree.wind_sway.w);
+            let xform = blend_far_wind(local_seat, eval_limb(local_seat, limbs[l_idx]), far_sway, wind_blend);
+            local_pos = xform.pos + qrot(xform.rot, local_pos - local_seat);
+        } else {
+            let s = clamp(local_seat.y * tree.wind_sway.w, 0.0, 1.0);
+            let rv = vec3<f32>(tree.wind_sway.y, 0.0, -tree.wind_sway.x);
+            let q_chord = quat_from_rotvec(rv * (0.5 * s));
+            let q_tan = quat_from_rotvec(rv * s);
+            let swayed_seat = qrot(q_chord, vec3<f32>(0.0, local_seat.y, 0.0))
+                + qrot(q_tan, vec3<f32>(local_seat.x, 0.0, local_seat.z));
+            local_pos = swayed_seat + qrot(q_tan, local_pos - local_seat);
+        }
     }
     let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
         + tree.pos_yaw.xyz;

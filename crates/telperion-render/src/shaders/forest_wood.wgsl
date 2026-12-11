@@ -11,6 +11,9 @@ struct ForestTreeGpu {
     crown_min_valid: vec4<f32>,
     crown_max_phase: vec4<f32>,
     wind_sway: vec4<f32>,
+    curve_shape: vec4<f32>,
+    wind_meta: vec4<f32>,
+    shadow_meta: vec4<f32>,
 };
 
 struct ForestMaterialGpu {
@@ -34,6 +37,7 @@ struct ForestMaterialGpu {
 
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
 @group(1) @binding(1) var<storage, read> materials: array<ForestMaterialGpu>;
+@group(1) @binding(2) var<storage, read> limbs: array<LimbPose>;
 
 struct NearCascade {
     matrix: mat4x4<f32>,
@@ -136,19 +140,33 @@ fn vertex(
     @location(2) coord: vec2<f32>,
     @location(3) radius: f32,
     @location(4) limb: u32,
+    @location(5) local_limb: u32,
 ) -> Varying {
     let tree_id = limb;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
     var local_pos = position;
     var local_nrm = normal;
     if (u.wind.z > 0.0) {
-        let s = clamp(position.y * tree.wind_sway.w, 0.0, 1.0);
-        let rv = vec3<f32>(tree.wind_sway.y, 0.0, -tree.wind_sway.x);
-        let q_chord = quat_from_rotvec(rv * (0.5 * s));
-        let q_tan = quat_from_rotvec(rv * s);
-        local_pos = qrot(q_chord, vec3<f32>(0.0, position.y, 0.0))
-            + qrot(q_tan, vec3<f32>(position.x, 0.0, position.z));
-        local_nrm = qrot(q_tan, normal);
+        let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
+        let wind_blend = tree.wind_meta.z;
+        if (limb_count > 0u && wind_blend > 0.0) {
+            let limb_base = u32(max(tree.wind_meta.x, 0.0) + 0.5);
+            let max_idx = arrayLength(&limbs) - 1u;
+            let l_idx = min(limb_base + min(local_limb, limb_count - 1u), max_idx);
+            let hero = eval_limb(position, limbs[l_idx]);
+            let far_sway = vec3<f32>(tree.wind_sway.x, tree.wind_sway.y, tree.wind_sway.w);
+            let xform = blend_far_wind(position, hero, far_sway, wind_blend);
+            local_pos = xform.pos;
+            local_nrm = qrot(xform.rot, normal);
+        } else {
+            let s = clamp(position.y * tree.wind_sway.w, 0.0, 1.0);
+            let rv = vec3<f32>(tree.wind_sway.y, 0.0, -tree.wind_sway.x);
+            let q_chord = quat_from_rotvec(rv * (0.5 * s));
+            let q_tan = quat_from_rotvec(rv * s);
+            local_pos = qrot(q_chord, vec3<f32>(0.0, position.y, 0.0))
+                + qrot(q_tan, vec3<f32>(position.x, 0.0, position.z));
+            local_nrm = qrot(q_tan, normal);
+        }
     }
     let sin_y = tree.sin_cos_mat_h.x;
     let cos_y = tree.sin_cos_mat_h.y;

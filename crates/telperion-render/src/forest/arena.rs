@@ -6,19 +6,24 @@
 //! tree or leaf limits.
 
 mod foliage;
-pub(crate) use foliage::{ElementBucket, FoliageArena, FoliageSpan};
+pub(crate) use foliage::{
+    f16_abs, DetailFoliagePage, ElementBucket, FoliageArena, FoliageSpan, DETAIL_PAGE_FLAG,
+};
 
 use telperion_core::surface::{CoarseWood, Curve};
 
 use crate::{
     buffer::{Owned, Region},
-    curve::VERTEX_FLOATS,
     device::{Gpu, RenderError, Result},
 };
 
+/// Floats per forest wood vertex (`44` bytes): position(3), normal(3),
+/// along/angle(2), radius(1), tree_id(1), local_limb(1).
+pub(crate) const FOREST_WOOD_VERTEX_FLOATS: u64 = 11;
+
 pub(super) const DEFAULT_PAGE_BYTES: u64 = 64 * 1024 * 1024;
-const VERTEX_WORDS: usize = VERTEX_FLOATS as usize;
-const VERTEX_BYTES: u64 = VERTEX_FLOATS * 4;
+const VERTEX_WORDS: usize = FOREST_WOOD_VERTEX_FLOATS as usize;
+const VERTEX_BYTES: u64 = FOREST_WOOD_VERTEX_FLOATS * 4;
 const INDEX_BYTES: u64 = 4;
 
 /// Cutoff radius and tessellation tolerance (m) for compact static Far wood
@@ -197,6 +202,7 @@ impl WoodArena {
                 c[1].to_bits(),
                 r.to_bits(),
                 tree_id,
+                0,
             ]);
         }
         page.indices_cpu.extend_from_slice(&mesh.indices);

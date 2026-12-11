@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use crate::{buffer::Owned, device::Gpu};
 
 pub(super) const DRAW_ARGS_BYTES: u64 = 32;
-const FEEDBACK_HEADROOM: f64 = 1.25;
+pub(super) const FEEDBACK_HEADROOM: f64 = 1.25;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 enum CopyState {
@@ -61,25 +61,12 @@ impl CurveFeedback {
         self.staging.size()
     }
 
-    #[cfg(test)]
-    pub(super) fn caps(&self) -> (u64, u64) {
-        (self.cap_vertices, self.cap_indices)
-    }
-
     pub(super) fn demand_vertices(&self) -> u64 {
         self.demand_vertices
     }
 
     pub(super) fn demand_indices(&self) -> u64 {
         self.demand_indices
-    }
-
-    pub(super) fn cap_vertices(&self) -> u64 {
-        self.cap_vertices
-    }
-
-    pub(super) fn cap_indices(&self) -> u64 {
-        self.cap_indices
     }
 
     pub(super) fn last_drawn_indices(&self) -> u32 {
@@ -161,13 +148,17 @@ impl CurveFeedback {
         drop(view);
         self.staging.unmap();
         self.last_drawn_indices = words[0];
+        let i_base = u64::from(words[2]);
         let demand_v = u64::from(words[5]);
         let demand_i = u64::from(words[6]);
+        let v_base = u64::from(words[7]);
         self.demand_vertices = demand_v;
         self.demand_indices = demand_i;
-        let overflowed = demand_v > self.last_max_v || demand_i > self.last_max_i;
-        let grown_v = (demand_v as f64 * FEEDBACK_HEADROOM).ceil() as u64;
-        let grown_i = (demand_i as f64 * FEEDBACK_HEADROOM).ceil() as u64;
+        let v_end = v_base.saturating_add(demand_v);
+        let i_end = i_base.saturating_add(demand_i);
+        let overflowed = v_end > self.last_max_v || i_end > self.last_max_i;
+        let grown_v = (v_end as f64 * FEEDBACK_HEADROOM).ceil() as u64;
+        let grown_i = (i_end as f64 * FEEDBACK_HEADROOM).ceil() as u64;
         self.cap_vertices = self.cap_vertices.max(grown_v);
         self.cap_indices = self.cap_indices.max(grown_i);
         self.pending_growth |= overflowed;

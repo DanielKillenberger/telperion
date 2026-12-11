@@ -52,7 +52,10 @@ impl CurvePipelines {
             "forest curve scan_local",
             &[uniform(0), rw(5), rw(6), rw(7)],
         );
-        let scan_blocks_layout = make("forest curve scan_blocks", &[uniform(0), rw(7), rw(8)]);
+        let scan_blocks_layout = make(
+            "forest curve scan_blocks",
+            &[uniform(0), rw(7), rw(8), rw(11)],
+        );
         let scan_add_layout = make("forest curve scan_add", &[uniform(0), rw(6), rw(7)]);
         let emit_layout = make(
             "forest curve emit",
@@ -128,6 +131,7 @@ pub(super) fn build_groups(
     seg_offsets: &wgpu::Buffer,
     scan_blocks: &wgpu::Buffer,
     draw_args: &wgpu::Buffer,
+    shared_cursor: &wgpu::Buffer,
     out_vertices: &wgpu::Buffer,
     out_indices: &wgpu::Buffer,
 ) -> PassGroups {
@@ -171,7 +175,12 @@ pub(super) fn build_groups(
         scan_blocks: make(
             "forest curve scan_blocks",
             &pipelines.scan_blocks_layout,
-            &[e(0, config), e(7, scan_blocks), e(8, draw_args)],
+            &[
+                e(0, config),
+                e(7, scan_blocks),
+                e(8, draw_args),
+                e(11, shared_cursor),
+            ],
         ),
         scan_add: make(
             "forest curve scan_add",

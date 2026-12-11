@@ -39,6 +39,43 @@ const DEFAULT_DURATION_S = 26.0;
 const MAX_PIXEL_RATIO = 1.25;
 const MAX_CANVAS_PIXELS = 1920 * 1080;
 
+function parseInitialParams(): { density: LandscapeDensity; bench: boolean } {
+  const params = new URLSearchParams(window.location.search);
+  const rawDensity = Number(params.get("density"));
+  const density: LandscapeDensity =
+    rawDensity === 64 || rawDensity === 256 || rawDensity === 512 || rawDensity === 1024
+      ? rawDensity
+      : DEFAULT_DENSITY;
+  const bench = params.get("bench") === "1";
+  return { density, bench };
+}
+
+interface BenchFrameSample {
+  readonly t: number;
+  readonly rafDtMs: number;
+  readonly presentedDtMs: number;
+  readonly jsTotalMs: number;
+  readonly windMs: number;
+  readonly decodeMs: number;
+  readonly wantedMs: number;
+  readonly drawCpuMs: number;
+  readonly hudMs: number;
+  readonly skipped: boolean;
+  readonly uploaded: boolean;
+  readonly hadPending: boolean;
+  readonly heroTrees: number;
+  readonly midTrees: number;
+  readonly farTrees: number;
+  readonly culledTrees: number;
+  readonly draws: number;
+  readonly triangles: number;
+  readonly foliageInstances: number;
+  readonly gpuMb: number;
+  readonly shadowCached: boolean;
+  readonly inFlightWorkers: number;
+  readonly readyQueue: number;
+}
+
 function LandscapeViewer() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<WebForestRenderer | null>(null);
@@ -60,11 +97,19 @@ function LandscapeViewer() {
   const resumeBlendRef = useRef<ResumeBlend | null>(null);
   const specIdsRef = useRef<Map<number, number>>(new Map());
   const inFlightRef = useRef<Set<number>>(new Set());
+  const readyMeshesRef = useRef<Array<{ treeId: number; bytes: Uint8Array }>>([]);
   const failedHeroesRef = useRef<Set<number>>(new Set());
   const poolRef = useRef<LandscapeWorkerPool | null>(null);
 
+  const initialRef = useRef<{ density: LandscapeDensity; bench: boolean } | null>(null);
+  if (initialRef.current === null) {
+    initialRef.current = parseInitialParams();
+  }
+  const initialDensity = initialRef.current.density;
+  const benchEnabled = initialRef.current.bench;
+
   const [error, setError] = useState<string | null>(null);
-  const [density, setDensity] = useState<LandscapeDensity>(DEFAULT_DENSITY);
+  const [density, setDensity] = useState<LandscapeDensity>(initialDensity);
   const [mood, setMood] = useState<LandscapeMood>(DEFAULT_MOOD);
   const [windStrength, setWindStrength] = useState<number>(0.44);
   const [tourPlaying, setTourPlaying] = useState<boolean>(true);
@@ -73,7 +118,7 @@ function LandscapeViewer() {
   const [hudHidden, setHudHidden] = useState<boolean>(false);
   const [progress, setProgress] = useState<BuildProgress | null>({
     current: 0,
-    total: DEFAULT_DENSITY,
+    total: initialDensity,
     label: "Initializing WebGPU valley…",
   });
   const [hud, setHud] = useState<HudMetrics>({
@@ -96,6 +141,7 @@ function LandscapeViewer() {
       observerRef.current = null;
     }
     inFlightRef.current.clear();
+    readyMeshesRef.current.length = 0;
     failedHeroesRef.current.clear();
     specIdsRef.current.clear();
     if (poolRef.current) {
@@ -154,6 +200,7 @@ function LandscapeViewer() {
       const token = ++buildTokenRef.current;
       loadingRef.current = true;
       inFlightRef.current.clear();
+      readyMeshesRef.current.length = 0;
       failedHeroesRef.current.clear();
       const isCurrent = () =>
         readyRef.current && buildTokenRef.current === token && rendererRef.current === renderer;
@@ -265,7 +312,7 @@ function LandscapeViewer() {
         rendererRef.current = created;
         poolRef.current = new LandscapeWorkerPool();
         readyRef.current = true;
-        created.setTierPolicy(4, 380, 150, 0.3, 0.08);
+        created.setTierPolicy(16, 380, 150, 0.3, 0.08);
         created.enableSmoothTransitions();
         applyMood(DEFAULT_MOOD);
 
@@ -276,19 +323,38 @@ function LandscapeViewer() {
         const observer = new ResizeObserver(resizeCanvas);
         observerRef.current = observer;
         observer.observe(canvas);
-        void populateValley(DEFAULT_DENSITY);
+        const loadStartMs = performance.now();
+        let loadDurationMs = 0;
+        let loadRecorded = false;
+        const benchFrames: BenchFrameSample[] = [];
+        void populateValley(initialDensity);
 
         let lastMs = performance.now();
         let lastPresentedMs = lastMs;
         let emaDt = 16.7;
         let lastHudMs = lastMs;
+        let lastGpuMb = 0;
+        let prevEye = eyeOfCamera(cameraRef.current);
+        let smoothVel: [number, number, number] = [0, 0, 0];
+        let totalFrames = 0;
+        let skippedFrames = 0;
+        let heroUploads = 0;
+        let lastUploadMs = 0;
+        const recentRafMs: number[] = [];
 
         const tick = (now: number) => {
           const active = rendererRef.current;
           const pool = poolRef.current;
           if (disposed || !readyRef.current || !active || !pool) return;
-          const dtSec = Math.min(Math.max(0.1, now - lastMs) * 0.001, 0.1);
+          const tickStartMs = performance.now();
+          const rafDtMs = Math.max(0.1, now - lastMs);
+          const dtSec = Math.min(rafDtMs * 0.001, 0.1);
           lastMs = now;
+          if (!loadingRef.current && !loadRecorded) {
+            loadRecorded = true;
+            loadDurationMs = now - loadStartMs;
+            lastPresentedMs = now;
+          }
 
           try {
             if (MOVE_KEYS.some((k) => keysRef.current.has(k))) {
@@ -308,18 +374,111 @@ function LandscapeViewer() {
               applyPose(active, activePose);
             }
 
+            const curEye = eyeOfCamera(cameraRef.current);
+            const invDt = 1 / Math.max(dtSec, 1e-3);
+            smoothVel = [
+              smoothVel[0] * 0.7 + (curEye[0] - prevEye[0]) * invDt * 0.3,
+              smoothVel[1] * 0.7 + (curEye[1] - prevEye[1]) * invDt * 0.3,
+              smoothVel[2] * 0.7 + (curEye[2] - prevEye[2]) * invDt * 0.3,
+            ];
+            prevEye = curEye;
+
+            const tWind0 = performance.now();
             if (windRef.current > 0) {
               windTimeRef.current += dtSec;
               active.setWindTime(windTimeRef.current);
             }
+            const windMs = performance.now() - tWind0;
 
+            // Drain at most ONE refined mesh decode with a 120 ms cooldown
+            // between uploads so back-to-back WASM decodes never stack into a
+            // multi-frame main-thread hiccup.
+            let decodeMs = 0;
+            let uploadedThisFrame = false;
+            if (
+              !loadingRef.current &&
+              readyMeshesRef.current.length > 0 &&
+              !active.hasPendingHeroes() &&
+              now - lastUploadMs >= 120
+            ) {
+              const nextMesh = readyMeshesRef.current.shift();
+              if (nextMesh) {
+                const tDec0 = performance.now();
+                active.submitHeroMeshBytes(nextMesh.treeId, nextMesh.bytes);
+                decodeMs = performance.now() - tDec0;
+                heroUploads += 1;
+                lastUploadMs = now;
+                uploadedThisFrame = true;
+              }
+            }
+
+            const tWanted0 = performance.now();
             const maxInFlight = Math.max(2, pool.size);
-            if (!loadingRef.current && inFlightRef.current.size < maxInFlight) {
-              const wanted = active.wantedHeroes();
+            if (
+              !loadingRef.current &&
+              inFlightRef.current.size < maxInFlight &&
+              readyMeshesRef.current.length < maxInFlight
+            ) {
+              const currentWanted = Array.from(active.wantedHeroes());
+              // Look 0.8 s ahead along the tour spline or free-fly velocity so
+              // workers finish refining trees before they enter the visible ramp.
+              let aheadWanted: number[] = [];
+              if (tourPlayingRef.current) {
+                const aheadPose = sampleSplinePose(
+                  (tourTimeRef.current + 0.8) % durationRef.current,
+                );
+                aheadWanted = Array.from(
+                  active.wantedHeroesAt(
+                    aheadPose.position[0],
+                    aheadPose.position[1],
+                    aheadPose.position[2],
+                    aheadPose.target[0],
+                    aheadPose.target[1],
+                    aheadPose.target[2],
+                  ),
+                );
+              } else {
+                const speed = Math.hypot(smoothVel[0], smoothVel[1], smoothVel[2]);
+                if (speed > 0.5) {
+                  const lead = Math.min(25, speed * 0.8) / speed;
+                  const dx = smoothVel[0] * lead;
+                  const dy = smoothVel[1] * lead;
+                  const dz = smoothVel[2] * lead;
+                  const tgt = cameraRef.current.target;
+                  aheadWanted = Array.from(
+                    active.wantedHeroesAt(
+                      curEye[0] + dx,
+                      curEye[1] + dy,
+                      curEye[2] + dz,
+                      tgt[0] + dx,
+                      tgt[1] + dy,
+                      tgt[2] + dz,
+                    ),
+                  );
+                }
+              }
+              const wanted: number[] = [];
+              const seen = new Set<number>();
+              for (const id of currentWanted) {
+                if (!seen.has(id)) {
+                  seen.add(id);
+                  wanted.push(id);
+                }
+              }
+              for (const id of aheadWanted) {
+                if (!seen.has(id)) {
+                  seen.add(id);
+                  wanted.push(id);
+                }
+              }
               const token = buildTokenRef.current;
               for (const treeId of wanted) {
                 if (inFlightRef.current.size >= maxInFlight) break;
-                if (inFlightRef.current.has(treeId) || failedHeroesRef.current.has(treeId)) {
+                if (
+                  inFlightRef.current.has(treeId) ||
+                  failedHeroesRef.current.has(treeId) ||
+                  readyMeshesRef.current.some((m) => m.treeId === treeId)
+                ) {
                   continue;
                 }
                 const specId = specIdsRef.current.get(treeId);
@@ -333,7 +492,7 @@ function LandscapeViewer() {
                       buildTokenRef.current === token &&
                       rendererRef.current === active
                     ) {
-                      active.submitHeroMeshBytes(treeId, bytes);
+                      readyMeshesRef.current.push({ treeId, bytes });
                     }
                   })
                   .catch((err: unknown) => {
@@ -355,19 +514,82 @@ function LandscapeViewer() {
                   });
               }
             }
+            const wantedMs = performance.now() - tWanted0;
 
+            const hadPending = !loadingRef.current && active.hasPendingHeroes();
+            const tDraw0 = performance.now();
             const stats = JSON.parse(active.draw()) as ForestFrameStats;
-            if (!stats.skipped) {
-              const presentedDtMs = Math.max(0.1, now - lastPresentedMs);
+            const drawCpuMs = performance.now() - tDraw0;
+            totalFrames += 1;
+            let presentedDtMs = 0;
+            if (stats.skipped) {
+              skippedFrames += 1;
+            } else {
+              presentedDtMs = Math.max(0.1, now - lastPresentedMs);
               lastPresentedMs = now;
               emaDt = emaDt * 0.88 + presentedDtMs * 0.12;
+              recentRafMs.push(presentedDtMs);
+              if (recentRafMs.length > 180) recentRafMs.shift();
             }
+            let hudMs = 0;
             if (now - lastHudMs >= 100) {
+              const tHud0 = performance.now();
               lastHudMs = now;
-              const gpuMb = active.gpuBytes() / (1024 * 1024);
-              setHud({ fps: emaDt > 0 ? 1000 / emaDt : 0, frameMs: emaDt, gpuMb, stats });
+              lastGpuMb = active.gpuBytes() / (1024 * 1024);
+              setHud({ fps: emaDt > 0 ? 1000 / emaDt : 0, frameMs: emaDt, gpuMb: lastGpuMb, stats });
               if (tourPlayingRef.current) setTourTime(tourTimeRef.current);
+              hudMs = performance.now() - tHud0;
             }
+            const jsTotalMs = performance.now() - tickStartMs;
+            if (benchEnabled && !loadingRef.current) {
+              benchFrames.push({
+                t: tourTimeRef.current,
+                rafDtMs,
+                presentedDtMs,
+                jsTotalMs,
+                windMs,
+                decodeMs,
+                wantedMs,
+                drawCpuMs,
+                hudMs,
+                skipped: Boolean(stats.skipped),
+                uploaded: uploadedThisFrame,
+                hadPending,
+                heroTrees: stats.hero,
+                midTrees: stats.mid,
+                farTrees: stats.far,
+                culledTrees: stats.culled,
+                draws: stats.drawCalls,
+                triangles: stats.triangles,
+                foliageInstances: stats.foliageInstances,
+                gpuMb: lastGpuMb,
+                shadowCached: Boolean(stats.shadowCached),
+                inFlightWorkers: inFlightRef.current.size,
+                readyQueue: readyMeshesRef.current.length,
+              });
+              (window as unknown as { __landscapeBench?: Record<string, unknown> }).__landscapeBench = {
+                density: initialDensity,
+                width: canvas.width,
+                height: canvas.height,
+                loadMs: loadDurationMs,
+                durationS: durationRef.current,
+                frames: benchFrames,
+              };
+            }
+            (window as unknown as { __landscapeMetrics?: Record<string, unknown> }).__landscapeMetrics =
+              {
+                ready: readyRef.current,
+                loading: loadingRef.current,
+                tourPlaying: tourPlayingRef.current,
+                tourTime: tourTimeRef.current,
+                inFlight: inFlightRef.current.size,
+                heroUploads,
+                totalFrames,
+                skippedFrames,
+                emaMs: emaDt,
+                recentRafMs: recentRafMs.slice(),
+                stats,
+              };
           } catch (e) {
             failFatal(e instanceof Error ? e.message : String(e));
             return;

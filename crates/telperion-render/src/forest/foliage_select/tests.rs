@@ -193,27 +193,17 @@ fn smooth_leaf_emergence_preserves_area_is_continuous_and_finite() {
 }
 
 #[test]
-fn hero_transition_weights_keep_wind_locked_during_bayer_crossfade() {
+fn wind_blend_clamps_smoothly_without_bayer_crossfade() {
     let Some(mut forest) = single_oak_forest() else {
         return;
     };
     let tree = &mut forest.trees[0];
-    tree.hero_blend = 0.35;
-    tree.hero_wind_blend = 0.0;
-    let (bayer, wind, in_bayer) = tree.hero_transition_weights();
-    assert!(in_bayer);
-    assert!((bayer - 0.35).abs() < 1e-5);
-    assert_eq!(
-        wind, 0.0,
-        "Hero must lock to FarWindState during Bayer crossfade"
-    );
-
-    tree.hero_blend = 1.0;
+    tree.hero_wind_blend = -0.2;
+    assert_eq!(tree.wind_blend(), 0.0);
     tree.hero_wind_blend = 0.4;
-    let (bayer, wind, in_bayer) = tree.hero_transition_weights();
-    assert!(!in_bayer);
-    assert_eq!(bayer, 0.0);
-    assert!((wind - 0.4).abs() < 1e-5);
+    assert!((tree.wind_blend() - 0.4).abs() < 1e-5);
+    tree.hero_wind_blend = 1.5;
+    assert_eq!(tree.wind_blend(), 1.0);
 }
 
 #[test]
@@ -412,4 +402,59 @@ fn foliage_selector_refuses_demand_beyond_device_storage_limit_with_oversize() {
         }
         other => panic!("expected RenderError::Oversize, got {other:?}"),
     }
+}
+
+#[test]
+fn detail_slot_streams_full_crown_with_limbs_through_shared_selector() {
+    let Some(mut forest) = single_oak_forest() else {
+        return;
+    };
+    let cam = Camera {
+        position: Vec3::new(0.0, 4.0, 14.0),
+        target: Vec3::new(0.0, 4.0, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 400.0,
+    };
+    // 1. Mid draws capped 30% resident prefix through the shared selector.
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        mid_prefix: 0.30,
+        ..Default::default()
+    });
+    let mid_still = forest.render(&cam, 320, 180).expect("mid render");
+    let mid_leaves = mid_still.stats.instances;
+    assert!(mid_leaves > 0);
+
+    // 2. Hero promotes into the compact unified detail pool and draws 100% of
+    // leaves + per-leaf limbs through the exact same shared selector with zero
+    // Bayer fade and compact VRAM (< 32 MiB).
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Hero),
+        max_heroes: 4,
+        ..Default::default()
+    });
+    let mut row = *forest.scene();
+    row.wind_strength = 0.6;
+    row.wind_gust = 0.4;
+    forest.set_scene(row);
+    forest.set_wind_time(1.5);
+    let hero_still = forest.render(&cam, 320, 180).expect("hero render");
+    assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+    assert!(hero_still.has_subject());
+    assert!(
+        hero_still.stats.instances > mid_leaves * 2,
+        "Hero detail slot must route full 100% crown ({}) > 2x Mid 30% ({mid_leaves})",
+        hero_still.stats.instances
+    );
+    assert!(
+        forest.gpu_bytes().hero_pool < 32 * 1024 * 1024,
+        "compact detail pool must stay well under 32 MiB, got {} B",
+        forest.gpu_bytes().hero_pool
+    );
+    assert_eq!(
+        forest.foliage_selector.fade.reported_counts(0).0,
+        0,
+        "unified Hero promotion uses zero Bayer fade pass"
+    );
 }

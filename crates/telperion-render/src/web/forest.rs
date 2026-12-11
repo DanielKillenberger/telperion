@@ -4,7 +4,7 @@ use std::{
     cell::RefCell,
     rc::Rc,
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicU32, Ordering},
         Arc,
     },
 };
@@ -30,6 +30,12 @@ use super::{compile_programs, frame_of, growing::parsed, js_error};
 /// Streamed trees and their Hero meshes (R3, R5).
 mod streaming;
 
+/// Maximum GPU submissions allowed in flight simultaneously on the browser
+/// swapchain: double-buffered pipelining prevents Chromium `on_submitted_work_done`
+/// IPC latency from straddling a 16.7 ms vsync and dropping frames, while still
+/// preventing unbounded GPU queue backlog.
+const MAX_IN_FLIGHT_FRAMES: u32 = 2;
+
 /// Everything one forest canvas owns. Held behind a cell so disposal drops the
 /// device and surface cleanly with the page lifecycle.
 struct LiveForest {
@@ -40,9 +46,8 @@ struct LiveForest {
     forest: ForestRenderer,
     camera: Camera,
     stats: crate::ForestStats,
-    /// True while a previously submitted GPU frame is still in flight; prevents
-    /// `requestAnimationFrame` from piling up duplicate frames behind the GPU.
-    drawing: Arc<AtomicBool>,
+    /// Number of submitted GPU frames currently in flight.
+    in_flight: Arc<AtomicU32>,
 }
 
 impl LiveForest {
@@ -69,7 +74,7 @@ impl LiveForest {
             forest,
             camera,
             stats: crate::ForestStats::default(),
-            drawing: Arc::new(AtomicBool::new(false)),
+            in_flight: Arc::new(AtomicU32::new(0)),
         })
     }
 
@@ -310,22 +315,26 @@ impl WebForestRenderer {
         if let Some(lost) = live.forest.gpu().lost() {
             return Err(js_val(lost));
         }
-        if live.drawing.swap(true, Ordering::AcqRel) {
+        let prev = live
+            .in_flight
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+                (n < MAX_IN_FLIGHT_FRAMES).then_some(n + 1)
+            });
+        if prev.is_err() {
             return Ok(stats_json(live.stats, live.forest.shadow_cached(), true));
         }
         let stats = match live.draw() {
             Ok(stats) => stats,
             Err(err) => {
-                live.drawing.store(false, Ordering::Release);
+                live.in_flight.fetch_sub(1, Ordering::AcqRel);
                 return Err(js_val(err));
             }
         };
         live.stats = stats;
-        let drawing = Arc::clone(&live.drawing);
-        live.forest
-            .gpu()
-            .queue
-            .on_submitted_work_done(move || drawing.store(false, Ordering::Release));
+        let in_flight = Arc::clone(&live.in_flight);
+        live.forest.gpu().queue.on_submitted_work_done(move || {
+            in_flight.fetch_sub(1, Ordering::AcqRel);
+        });
         Ok(stats_json(stats, live.forest.shadow_cached(), false))
     }
 

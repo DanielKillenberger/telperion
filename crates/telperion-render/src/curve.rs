@@ -198,6 +198,7 @@ impl CurveGpu {
     }
 
     /// True when `shared` already holds the surfaced camera wood for `(camera, viewport)`.
+    #[allow(dead_code)]
     pub(crate) fn camera_is_current(&self, camera: &Camera, viewport: (u32, u32)) -> bool {
         self.camera.is_some() && self.surfaced_camera == Some(viewer(camera, viewport))
     }

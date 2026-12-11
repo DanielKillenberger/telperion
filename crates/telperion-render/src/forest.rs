@@ -21,6 +21,7 @@ mod terrain;
 mod tier;
 mod tree;
 mod undergrowth;
+mod wind_pool;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 pub(crate) mod wire;
 

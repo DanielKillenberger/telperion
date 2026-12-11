@@ -1,0 +1,34 @@
+---
+id: unified-continuous-forest-lod-goal
+title: Unified continuous forest LOD with zero HeroPool cliff and hierarchical foliage
+kind: goal
+after: [continuous-view-evaluated-forest-foliage]
+---
+
+## Goal
+
+Eliminate structural and granular LOD pop-in across Telperion's 1,024-unique-tree forest (`landscape.html` and native `ForestRenderer`) by replacing the two-world `Mid ↔ Hero` split (`~2,088 MiB` 4-slot `HeroPool` + Bayer screen-door tree swaps) with one unified view-evaluated GPU streaming pipeline for wood, foliage, and wind, upgrading flat random-rank foliage thinning to a spatially coherent hierarchical cluster LOD with nested element geomorphing, and making forest shadows continuous — while cutting VRAM well below `2,635 MiB` and sustaining real-time `60+ FPS` (`<= 15.5 ms` mean GPU at 1080p60).
+
+## Acceptance Criteria
+
+- **G1 (One unified streaming GPU forest pipeline — zero `Mid ↔ Hero` cliff):** Close-up wood (`< 14 mm` twigs + fluted trunk lobes), close-up foliage (`30% → 100%`), and hierarchical `WindSolver` poses stream directly into the shared view-evaluated forest arenas (`ForestCurveArena`, `FoliageArena`, `ForestFoliageSelector`, `ForestWindPool`), deleting `HeroPool`'s monolithic per-slot `CurveGpu` (~`520 MiB/slot`) and `Mid ↔ Hero` Bayer tree swaps, recovering `>= 1 GiB` of valley VRAM, and supporting `>= 16` concurrent full-detail trees with smooth wood sub-pixel fade-in.
+- **G2 (Spatially coherent hierarchical foliage LOD & nested element geomorphing):** Flat golden-stride `1/sqrt(k)` leaf inflation is replaced by a Morton-spatial leaf cluster hierarchy whose parent clusters smoothly split into their local child leaves, paired with continuous vertex geomorphing across nested `ElementBucket` levels (`levels.rs`), removing granular shoot-level snaps and random-rank canopy bubbling.
+- **G3 (Continuous forest shadows & 1,024-tree 1080p60 proof):** Discrete shadow foliage stride and wood caster tier jumps are replaced by continuous distance-weighted shadow LOD; 8-tree temporal continuity measurably improves over PR #176 across `Far → Close`; 1,024-tree 1080p60 fly-through sustains `<= 15.5 ms` mean GPU (`>= 64 FPS`), reduced VRAM, clean visual inspection across stills, Codex `SHIP`, and `scripts/gate.py` green.
+
+## Boundaries
+
+- Zero impostor billboards, zero archetype cloning, zero species/anatomy branches in `telperion-render` or `.wgsl` shaders (`STRATEGY.md`).
+- Single-tree `Renderer` (`crates/telperion-render/src/lib.rs`, `curve.rs`, `foliage.rs`) and `telperion-core` botanical growth laws stay intact.
+- Flat-ground `set_terrain(None)` mode, planar creek reflections, and flowering `organ` support stay intact.
+- No artificial tree, leaf, or segment limits (`generation_limit_guard` stays green).
+
+## Children
+
+1. `unified-streaming-forest-detail-arenas` — Unify streaming fine wood (`< 14 mm` twigs + trunk fluting), streaming `100%` foliage, smooth wood sub-pixel fade-in, and shared `ForestWindPool` into the shared forest arenas, deleting `HeroPool`'s `~2 GiB` per-slot `CurveGpu`/`Foliage` split and `Mid ↔ Hero` Bayer swaps.
+2. `hierarchical-foliage-cluster-lod` (`after: [unified-streaming-forest-detail-arenas]`) — Morton-spatial leaf cluster hierarchy with smooth parent-to-child splitting and continuous `ElementBucket` nested-section vertex geomorphing.
+3. `continuous-shadow-and-valley-proof` (`after: [hierarchical-foliage-cluster-lod]`) — Continuous distance-weighted forest shadow LOD (wood + foliage) and full 1,024-tree 1080p60 showcase, browser `landscape.html`, and continuity proof.
+
+## Goal log
+
+- 2026-12-11: Merged PR #176 (`1877f9725`) onto `master`. Owner approved Path B architecture (port trunk fluting into `ForestCurveArena` and delete `HeroPool` wood completely; Morton-spatial cluster hierarchy + `ElementBucket` geomorphing; start immediately on Child 1 `unified-streaming-forest-detail-arenas`).
+- 2026-12-11: Built and gate-verified Child 1 (`unified-streaming-forest-detail-arenas`, code commit `d92813b61`). Valley 1,024-tree VRAM dropped from `2,634.71 MiB` (4 Heroes) to `918.23 MiB` (16 concurrent full-detail trees, `-1.68 GiB` / `-65.1%`; `hero_pool = 211.31 MiB`), 1,560-frame 1080p60 `--video` ran at `14.85 ms` mean GPU (`67 FPS`), 8-tree continuity improved across all metrics (`approach mean 3.6535` vs `3.8611`, `handoff max_mad 1.3764` vs `1.4360`), and `scripts/gate.py` passed green. Proceeding to Codex R2 re-review and PR.

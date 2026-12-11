@@ -280,7 +280,7 @@ fn build(gpu: Gpu) -> Result<(ForestRenderer, Refiner), String> {
     // Six showcase trees resident at once, fuller crowns further out, and
     // hysteresis bands with a glide so no tier change lands in one frame.
     forest.set_tier_policy(TierPolicy {
-        max_heroes: 4,
+        max_heroes: 16,
         hero_px: 380.0,
         mid_px: 150.0,
         mid_prefix: 0.30,

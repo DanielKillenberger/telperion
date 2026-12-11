@@ -23,11 +23,11 @@ use crate::{
 pub(crate) const MAX_STREAMING_UPLOADS_PER_FRAME: usize = 1;
 /// Share of `hero_px` from which a ready mesh is built into a spare Hero
 /// slot ahead of its tier, so the slot is resident when the tree arrives.
-const PREWARM_UPLOAD: f64 = 0.62;
+pub(super) const PREWARM_UPLOAD: f64 = 0.55;
 /// Share of the `prewarm` line below which a waiting mesh is let go.
 const PREWARM_RELEASE: f64 = 0.8;
 /// Most trees the pre-warm asks for beyond `max_heroes`, closest first.
-const PREWARM_LEAD: usize = 3;
+const PREWARM_LEAD: usize = 2;
 /// Frames a submitted Hero mesh stays queued even while its tree is still
 /// approaching from a look-ahead camera query, preventing look-ahead thrash.
 const PENDING_GRACE_FRAMES: u64 = 90;
@@ -154,6 +154,7 @@ impl ForestRenderer {
             prefixes[id] = Some(self.policy.mid_prefix_at(self.trees[id].norm_px));
             self.trees[id].last_tier = ForestTier::Mid;
             self.trees[id].hero_blend = 0.0;
+            self.trees[id].detail_blend = 0.0;
             self.trees[id].hero_wind_blend = 0.0;
             stats.hero_trees = stats.hero_trees.saturating_sub(1);
             stats.mid_trees += 1;
@@ -162,7 +163,7 @@ impl ForestRenderer {
         if budget == 0 {
             return;
         }
-        let line = self.policy.hero_px * PREWARM_UPLOAD;
+        let line = self.policy.hero_px * self.policy.prewarm.min(PREWARM_UPLOAD);
         let mut early: Vec<(usize, f64)> = self
             .pending_heroes
             .iter()
@@ -189,10 +190,11 @@ impl ForestRenderer {
             &self.scene,
             &self.shadow,
             &self.foliage_pipelines,
+            &mut self.foliage_arena,
             &self.wind_layout,
             (id, mesh.as_ref(), trees[id].stalk),
             protected,
-            |victim| ahead.is_none_or(|norm| trees[victim].norm_px < norm),
+            |victim| ahead.is_none_or(|norm| trees[victim].norm_px < norm * self.policy.hero_hold),
         );
         match placed {
             Ok(false) => false,
@@ -204,6 +206,7 @@ impl ForestRenderer {
                 self.pending_heroes.swap_remove(at);
                 *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
                     Some(err.to_string());
+                self.last_detail_error = Some(err);
                 false
             }
         }
@@ -232,43 +235,61 @@ impl ForestRenderer {
         });
     }
 
-    /// Steps tree `id`'s Hero crossfade blend toward `0` (retiring) or `1`
-    /// (active Hero) at most `hero_ramp_rate` a frame (at once on the first
-    /// frame), so every transition completes cleanly and never parks at a
-    /// static stipple. Returns `None` so the Hero draws its full crown while
-    /// the complementary Bayer 4x4 screen-door crossfade blends wood, foliage,
-    /// shading, and wind seamlessly over `Mid`.
-    pub(super) fn glide_hero(&mut self, id: usize, windy: bool) -> Option<f32> {
+    /// Steps tree `id`'s continuous detail, foliage-prefix, and hierarchical-wind
+    /// glides smoothly toward its distance-coupled target (`0` when retiring or
+    /// at the prewarm edge, smoothly ramping to `1` as projected height grows,
+    /// or `1` immediately when forced/unramped), rate-limited by `hero_ramp_rate`
+    /// so late arrivals never burst and stopping the camera never triggers a pop.
+    pub(super) fn glide_hero(&mut self, id: usize, windy: bool) {
         let policy = self.policy;
         let first_frame = self.frame_index <= 1;
         let tree = &mut self.trees[id];
-        let target = if tree.hero_retiring { 0.0 } else { 1.0 };
+        let target = if tree.hero_retiring {
+            0.0
+        } else if policy.forced.is_some() || policy.hero_ramp <= 0.0 || policy.hero_ramp_rate <= 0.0
+        {
+            1.0
+        } else {
+            let (start, end) = if tree.hero_source.is_streaming() {
+                (
+                    policy.hero_px * PREWARM_UPLOAD,
+                    policy.hero_px * (1.0 + policy.hero_ramp),
+                )
+            } else {
+                (
+                    policy.hero_px * policy.hero_hold,
+                    policy.hero_px * (policy.hero_hold + policy.hero_ramp),
+                )
+            };
+            let t = ((tree.norm_px - start) / (end - start).max(1.0)).clamp(0.0, 1.0) as f32;
+            t * t * (3.0 - 2.0 * t)
+        };
         if first_frame || policy.hero_ramp <= 0.0 || policy.hero_ramp_rate <= 0.0 {
             tree.hero_blend = target;
+            tree.detail_blend = target;
             tree.hero_wind_blend = target;
         } else {
             let rate = policy.hero_ramp_rate.max(0.0);
-            if tree.hero_retiring {
-                if windy && tree.hero_wind_blend > 1e-4 {
-                    tree.hero_wind_blend =
-                        (tree.hero_wind_blend - super::tree::HERO_WIND_RETIRE_RATE).max(0.0);
+            tree.hero_blend = step_toward(tree.hero_blend, target, rate);
+            tree.detail_blend = step_toward(tree.detail_blend, target, rate);
+            tree.hero_wind_blend = if windy {
+                let wind_rate = if target < tree.hero_wind_blend {
+                    super::tree::HERO_WIND_RETIRE_RATE
                 } else {
-                    tree.hero_wind_blend = 0.0;
-                    tree.hero_blend = (tree.hero_blend - rate).max(0.0);
-                }
+                    super::tree::HERO_WIND_BLEND_RATE
+                };
+                step_toward(tree.hero_wind_blend, target, wind_rate)
             } else {
-                tree.hero_blend = (tree.hero_blend + rate).min(1.0);
-                if tree.hero_blend >= 0.999 {
-                    tree.hero_wind_blend = if windy {
-                        (tree.hero_wind_blend + super::tree::HERO_WIND_BLEND_RATE).min(1.0)
-                    } else {
-                        1.0
-                    };
-                } else {
-                    tree.hero_wind_blend = 0.0;
-                }
-            }
+                target
+            };
         }
-        None
+    }
+}
+
+fn step_toward(current: f32, target: f32, max_delta: f32) -> f32 {
+    if current < target {
+        (current + max_delta).min(target)
+    } else {
+        (current - max_delta).max(target)
     }
 }

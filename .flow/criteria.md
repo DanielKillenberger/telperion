@@ -19,12 +19,8 @@ G1, G3). Optional
 scope hints live in the prose itself (e.g. `(scope: src/api/**)`). G-ids are
 stable identity - do not renumber (same rule as spec R-IDs).
 
-## Examples (commented out)
+## Active Criteria
 
-Uncomment or replace with your own. Commented lines are ignored by the parser.
-
-<!-- - **G1:** Every route change regenerates the API contract. -->
-<!-- - **G2:** No new dependency without a health check (scope: package.json). -->
-<!-- - **G3:** User-facing strings live in the i18n catalog (scope: src/ui/**). -->
-
-Uncomment or replace the examples above with your project's standing criteria.
+- **G1:** Any change touching `harness/`, `crates/telperion-render/src/web/`, or forest streaming/LOD runs live browser verification on the affected page (`index.html`, `landscape.html`; `docs/gpu-tests.md`, "Live harness proof") before handoff or PR: when working inside MergeFoundry, use MergeFoundry's built-in session browser (`browser_open`/`browser_run`) first so the owner can watch live and step in, falling back to the standalone headless runner (`npm run test:render` / `npm run test:landscape`) only when MergeFoundry's browser cannot do the job (e.g. missing WebGPU adapter or scripted CI/telemetry), and state why; outside MergeFoundry, run the headless script directly. Native `forest_flythrough` and `npm run render:build` do not substitute for the browser page. (scope: harness/**, crates/telperion-render/src/web/**, crates/telperion-render/src/forest/**)
+- **G2:** Streaming/pool mutations on a hot camera path (slot promotion, eviction, wind/table sync) must do `O(changed)` GPU uploads, never re-upload all resident slots on a single-slot change, and must be tested via `add_tree_streaming` (not only synchronous `add_tree_with_recipe`). (scope: crates/telperion-render/src/forest/**)
+- **G3:** LOD/detail transitions must be continuous in screen-space distance (`norm_px`), never an arrival-triggered jump to full detail across mid-ground trees, and must be verified both in motion and immediately after camera stop. (scope: crates/telperion-render/src/forest/**)
