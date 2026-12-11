@@ -139,22 +139,26 @@ fn seated(mut tree: LandscapeTree, site: Site, track: &[(f64, f64)]) -> Option<L
     Some(tree)
 }
 
-/// At most two full-grown crowns can contribute to a pair's clearance.
+/// One empty cell around the valley makes every 3-by-3 lookup contiguous per row.
 struct Neighbours {
     side: usize,
+    cell_m: f64,
     cells: Vec<Vec<usize>>,
 }
 
 impl Neighbours {
-    const CELL: f64 = 2.0 * super::MAX_CROWN_RADIUS_M;
-
-    fn new(radius: f64, trees: &[LandscapeTree]) -> Self {
+    fn new(radius: f64, reach: f64, trees: &[LandscapeTree]) -> Self {
         let extent = trees.iter().fold(radius, |r, t| {
             r.max(t.position.x.abs()).max(t.position.z.abs())
         });
-        let side = 2 * (extent / Self::CELL).ceil() as usize + 3;
+        // Keep storage linear even for a sparse stand or a tiny query radius.
+        let cell_m = reach
+            .max(extent / (trees.len() as f64).sqrt().max(12.0))
+            .max(1.0);
+        let side = 2 * (extent / cell_m).ceil() as usize + 3;
         let mut grid = Self {
             side,
+            cell_m,
             cells: vec![Vec::new(); side * side],
         };
         for (i, t) in trees.iter().enumerate() {
@@ -164,7 +168,7 @@ impl Neighbours {
     }
 
     fn slot(&self, p: Vec3) -> usize {
-        let axis = |v: f64| (v / Self::CELL + (self.side / 2) as f64).floor() as usize;
+        let axis = |v: f64| ((v / self.cell_m).floor() + (self.side / 2) as f64) as usize;
         axis(p.z) * self.side + axis(p.x)
     }
 
@@ -173,24 +177,70 @@ impl Neighbours {
         self.cells[slot].push(index);
     }
 
+    fn nearby(&self, p: Vec3) -> impl Iterator<Item = usize> + '_ {
+        let slot = self.slot(p);
+        [slot - self.side, slot, slot + self.side]
+            .into_iter()
+            .flat_map(|row| &self.cells[row - 1..=row + 1])
+            .flatten()
+            .copied()
+    }
+
+    fn shelter(&self, trees: &[LandscapeTree], x: f64, z: f64) -> f64 {
+        self.nearby(Vec3::new(x, 0.0, z))
+            .map(|i| {
+                let t = &trees[i];
+                let d2 = (x - t.position.x).powi(2) + (z - t.position.z).powi(2);
+                t.canopy_density() * (1.0 - smoothstep(0.0, (1.5 * t.crown_radius_m()).powi(2), d2))
+            })
+            .fold(0.0, f64::max)
+    }
+
     fn fits(&self, trees: &[LandscapeTree], candidate: &LandscapeTree) -> bool {
         let p = candidate.position;
-        let slot = self.slot(p);
-        for row in [slot - self.side, slot, slot + self.side] {
-            for cell in &self.cells[row - 1..=row + 1] {
-                for &i in cell {
-                    let other = &trees[i];
-                    let q = other.position;
-                    if (p.x - q.x).powi(2) + (p.z - q.z).powi(2)
-                        < ecology::separation(candidate, other).powi(2)
-                    {
-                        return false;
-                    }
-                }
+        self.nearby(p).all(|i| {
+            let q = trees[i].position;
+            (p.x - q.x).powi(2) + (p.z - q.z).powi(2)
+                >= ecology::separation(candidate, &trees[i]).powi(2)
+        })
+    }
+}
+
+/// Other tree indices within the inclusive horizontal radius, nearest first
+/// with input index breaking ties. The cap applies per tree, so only uncapped
+/// lists guarantee reciprocal links. With bounded local density and fixed
+/// radius and cap, the grid visits a constant number of candidates per tree.
+pub fn landscape_competition_neighbors(
+    trees: &[LandscapeTree],
+    max_distance_m: f64,
+    max_neighbors: usize,
+) -> Vec<Vec<usize>> {
+    if max_neighbors == 0 || max_distance_m < 0.0 || max_distance_m.is_nan() {
+        return vec![Vec::new(); trees.len()];
+    }
+    let grid = Neighbours::new(0.0, max_distance_m, trees);
+    let mut candidates = Vec::new();
+    let mut result = Vec::with_capacity(trees.len());
+    for (i, tree) in trees.iter().enumerate() {
+        let p = tree.position;
+        candidates.clear();
+        for j in grid.nearby(p) {
+            let q = trees[j].position;
+            let d2 = (p.x - q.x).powi(2) + (p.z - q.z).powi(2);
+            if i != j && d2 <= max_distance_m.powi(2) {
+                candidates.push((d2, j));
             }
         }
-        true
+        let order =
+            |a: &(f64, usize), b: &(f64, usize)| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1));
+        if candidates.len() > max_neighbors {
+            candidates.select_nth_unstable_by(max_neighbors, order);
+            candidates.truncate(max_neighbors);
+        }
+        candidates.sort_unstable_by(order);
+        result.push(candidates.iter().map(|&(_, j)| j).collect());
     }
+    result
 }
 
 fn mantle_count(count: usize) -> usize {
@@ -230,7 +280,7 @@ impl Planting {
     fn scatter(&mut self, target: usize, radius: f64, crest: bool) {
         let start = self.trees.len();
         let mature_end = target - ((target - start) * 35 + 50) / 100;
-        let mut grid = Neighbours::new(radius, &self.trees);
+        let mut grid = Neighbours::new(radius, 2.0 * super::MAX_CROWN_RADIUS_M, &self.trees);
         let end = self.attempt + 500_000;
         while self.trees.len() < target && self.attempt < end {
             self.attempt += 1;
@@ -244,11 +294,15 @@ impl Planting {
             {
                 continue;
             }
-            let soil = site(x, z);
-            if unit(id, 7) >= ecology::retention(soil, x, z, young) {
+            let Some(soil) = ecology::retained_site(x, z, r, young, unit(id, 7)) else {
                 continue;
-            }
-            let stand = ecology::niche(soil, x, z, unit(id, 3));
+            };
+            let shelter = if young {
+                grid.shelter(&self.trees, x, z)
+            } else {
+                0.0
+            };
+            let stand = ecology::niche(soil, x, z, shelter, unit(id, 3));
             let age = if young {
                 12.0 + (unit(id, 4) * 14.0).floor()
             } else {

@@ -221,7 +221,7 @@ fn lower_slopes_respond_to_aspect_and_drainage_and_banks_favour_glades() {
     let frequency = |s: Site, offset: f64, target: Stand| {
         (0..1000)
             .filter(|i| {
-                ecology::niche(s, creek_x(0.0) + offset, 0.0, f64::from(*i) / 1000.0) == target
+                ecology::niche(s, creek_x(0.0) + offset, 0.0, 0.0, f64::from(*i) / 1000.0) == target
             })
             .count()
     };
@@ -273,4 +273,135 @@ fn veterans_reserve_more_space_and_only_allow_tolerant_recruits_close() {
     };
     assert!(ecology::separation(&veteran, &peer) > ecology::separation(&peer, &peer));
     assert!(ecology::separation(&veteran, &tolerant) < ecology::separation(&veteran, &pioneer));
+}
+
+#[test]
+fn competition_is_reciprocal_until_capped_and_breaks_ties_by_index() {
+    let mut trees = [(-3.0, 4.0), (3.0, 4.0), (0.0, 0.0), (0.0, -5.1)]
+        .map(|(x, z)| tree(Stand::Shade, 1, 45.0, x, z, 0.0));
+    trees[0].position.y = 10.0;
+    let graph = landscape_competition_neighbors(&trees, 5.0, usize::MAX);
+    assert_eq!(graph, [vec![2], vec![2], vec![0, 1], vec![]]);
+    assert_eq!(
+        landscape_competition_neighbors(&trees, 5.0, 1),
+        [vec![2], vec![2], vec![0], vec![]]
+    );
+    assert_eq!(
+        landscape_competition_neighbors(&trees, 5.0, 0),
+        vec![Vec::<usize>::new(); 4]
+    );
+    assert!(landscape_competition_neighbors(&[], 5.0, 1).is_empty());
+}
+
+#[test]
+fn competition_matches_an_exhaustive_search_across_grid_boundaries() {
+    let trees = landscape_specs(256);
+    for (radius, cap) in [(8.0, 4), (25.0, 8), (42.0, 12)] {
+        let graph = landscape_competition_neighbors(&trees, radius, cap);
+        for (i, tree) in trees.iter().enumerate() {
+            let mut expected = Vec::new();
+            for (j, other) in trees.iter().enumerate() {
+                let delta = tree.position - other.position;
+                let distance = delta.x.hypot(delta.z);
+                if i != j && distance <= radius {
+                    expected.push((distance, j));
+                }
+            }
+            expected.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            let nearest: Vec<_> = expected.iter().take(cap).map(|pair| pair.1).collect();
+            assert_eq!(graph[i], nearest, "tree {i} at radius {radius}");
+        }
+    }
+}
+
+#[test]
+fn competition_cost_for_a_thousand_trees() {
+    let trees = landscape_specs(1024);
+    let query = || landscape_competition_neighbors(&trees, 25.0, 8);
+    let expected = query();
+    assert!(expected.iter().any(|row| row.len() == 8));
+    let mut samples = [std::time::Duration::ZERO; 11];
+    for elapsed in &mut samples {
+        let start = std::time::Instant::now();
+        let graph = query();
+        *elapsed = start.elapsed();
+        assert_eq!(graph, expected);
+    }
+    samples.sort_unstable();
+    eprintln!(
+        "1024 trees, median competition time {:?}, range {:?}–{:?}",
+        samples[5], samples[0], samples[10]
+    );
+}
+
+#[test]
+fn the_gorge_alternates_between_clearings_and_multi_age_groves() {
+    let trees = landscape_specs(1024);
+    let (mut clear, mut dense, mut layered) = (0, 0, 0);
+    // Sample 20 m neighbourhoods on a 10 m lattice inside the gorge.
+    for x in -14..=14 {
+        for z in -14..=14 {
+            let (x, z) = (10.0 * f64::from(x), 10.0 * f64::from(z));
+            if x.hypot(z) > 145.0 {
+                continue;
+            }
+            let mut stems = 0;
+            let (mut veteran, mut pole, mut recruit) = (false, false, false);
+            for t in &trees {
+                if (x - t.position.x).powi(2) + (z - t.position.z).powi(2) <= 400.0 {
+                    stems += 1;
+                    veteran |= t.age >= 58.0;
+                    pole |= (36.0..=45.0).contains(&t.age);
+                    recruit |= t.age <= 25.0 && t.stand == Stand::Shade;
+                }
+            }
+            clear += usize::from(stems == 0);
+            dense += usize::from(stems >= 16);
+            layered += usize::from(veteran && pole && recruit);
+        }
+    }
+    eprintln!("{clear} empty, {dense} dense, {layered} mixed-age neighbourhoods");
+    assert!(clear >= 15 && dense >= 85 && layered >= 200);
+}
+
+#[test]
+fn the_creek_opens_onto_meadow_opposite_each_gallery() {
+    let trees = landscape_specs(1024);
+    for (bank, bend) in [(-27.0, 38.0), (27.0, 0.0), (-27.0, -34.0)] {
+        let stems = |offset: f64| {
+            trees
+                .iter()
+                .filter(|t| {
+                    let p = t.position;
+                    (p.x - creek_x(p.z) - offset).hypot(p.z - bend) <= 18.0
+                })
+                .count()
+        };
+        let (opening, gallery) = (stems(bank), stems(-bank));
+        eprintln!("bend {bend}: {opening} stems facing {gallery}");
+        assert!(opening <= 1 && gallery >= 8);
+    }
+}
+
+#[test]
+fn added_crowns_leave_the_approach_to_each_showcase_open() {
+    let trees = landscape_specs(1024);
+    let times = [13.5, 16.5, 17.0, 16.0, 19.5, 20.5, 17.5, 11.5];
+    for (hero, time) in trees.iter().zip(times) {
+        let eye = flight::landscape_camera_at(time).position;
+        let ray = hero.position - eye;
+        for t in &trees[HERO_COUNT..] {
+            let p = t.position - eye;
+            let u = (p.x * ray.x + p.z * ray.z) / (ray.x * ray.x + ray.z * ray.z);
+            if (0.0..1.0).contains(&u) {
+                let d = (p.x - ray.x * u).hypot(p.z - ray.z * u);
+                assert!(
+                    d > t.crown_radius_m(),
+                    "{} covers {} at {time}s",
+                    t.seed,
+                    hero.seed
+                );
+            }
+        }
+    }
 }

@@ -20,7 +20,7 @@ use crate::{device::RenderError, device::Result, SceneRow};
 pub use flight::{landscape_camera_at, FLIGHT_SECONDS};
 pub use floor::landscape_undergrowth;
 pub use ground::{creek_x, landscape_terrain, terrain_height, trail_x, WATER_LEVEL};
-pub use stand::{landscape_specs, ROOT_SINK};
+pub use stand::{landscape_competition_neighbors, landscape_specs, ROOT_SINK};
 
 /// The ground's edge in metres; it is centred on the origin.
 pub const EXTENT_M: f64 = 560.0;
