@@ -11,6 +11,7 @@ use crate::{
     forest::{
         batch::{ForestBatch, ForestLightUniform},
         csm::{bounds_overlap, fit_near_light, intersects_near_frustum, NEAR_HALF_EXTENT_M},
+        near_pack::NearShadowState,
         renderer::{union_bounds, ForestRenderer, ForestStats},
         shadow_pack::ShadowState,
         tree::{active_foliage_count_for, reset_hero_wind, WIDE_SHADOW_TEXEL_M},
@@ -352,16 +353,16 @@ impl ForestRenderer {
             .undergrowth
             .as_ref()
             .is_some_and(|growth| growth.has_stones());
+        let forest_bounds = match (self.bounds, self.terrain.as_ref().map(|t| t.bounds)) {
+            (Some(tb), Some(gb)) => union_bounds(tb, gb),
+            (Some(tb), None) => tb,
+            (None, Some(gb)) => gb,
+            (None, None) => Bounds {
+                min: telperion_core::math::Vec3::ZERO,
+                max: telperion_core::math::Vec3::new(1.0, 1.0, 1.0),
+            },
+        };
         let near = if wide_shadow && (!self.trees.is_empty() || has_stones) {
-            let forest_bounds = match (self.bounds, self.terrain.as_ref().map(|t| t.bounds)) {
-                (Some(tb), Some(gb)) => union_bounds(tb, gb),
-                (Some(tb), None) => tb,
-                (None, Some(gb)) => gb,
-                (None, None) => Bounds {
-                    min: telperion_core::math::Vec3::ZERO,
-                    max: telperion_core::math::Vec3::new(1.0, 1.0, 1.0),
-                },
-            };
             Some(fit_near_light(
                 &world_row,
                 camera,
@@ -399,6 +400,7 @@ impl ForestRenderer {
             &tiers,
         );
         let (near_map, near_light) = if let Some((nl, nb)) = near {
+            let near_stride = NearShadowState::compute_stride(&self.trees, forest_bounds);
             let (nmap, near_hash, near_batched) = self.near_shadow_state.plan(
                 &self.trees,
                 &self.hero_pool,
@@ -409,8 +411,7 @@ impl ForestRenderer {
                 &world_row,
                 nl,
                 nb,
-                &tiers,
-                &heroes,
+                near_stride,
             );
             if nmap {
                 if let Err(err) = self.near_shadow_state.prepare_packs(
@@ -425,6 +426,7 @@ impl ForestRenderer {
                     self.revision,
                     &nl,
                     world_row.wind_strength as f32,
+                    near_stride,
                     near_hash,
                 ) {
                     *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
@@ -475,9 +477,14 @@ impl ForestRenderer {
         }
         self.prepare_mirror(viewport, mirror_plan.as_ref());
         if map {
+            let wide_wind = if wide_shadow {
+                0.0
+            } else {
+                world_row.wind_strength as f32
+            };
             let wood_light = ForestLightUniform {
                 matrix: light.view_projection,
-                caster: [1.0, world_row.wind_strength as f32, 16.0, 0.0],
+                caster: [1.0, wide_wind, 16.0, 0.0],
                 centre: [0.0; 4],
             };
             ForestBatch::write_shadow_light(&self.gpu, &self.batch_light_uniform, &wood_light);
@@ -492,7 +499,7 @@ impl ForestRenderer {
                 &self.hero_pool,
                 self.revision,
                 &light,
-                world_row.wind_strength as f32,
+                wide_wind,
                 wide_shadow,
                 batch_shadow_stride,
                 caster_hash,
@@ -835,7 +842,7 @@ impl ForestRenderer {
         let mut any_row_changed = false;
         let mut any_prefix_changed = false;
         let mut fading = Vec::new();
-        let mut next_rows: Vec<(f32, telperion_core::foliage::Reference, [f32; 4])> =
+        let mut next_rows: Vec<(f32, telperion_core::foliage::Reference, [f32; 4], f32)> =
             Vec::with_capacity(self.trees.len());
         let gpu_trees = self.gpu_table.trees();
         for (i, (tree, &tier)) in self.trees.iter_mut().zip(tiers).enumerate() {
@@ -910,21 +917,28 @@ impl ForestRenderer {
                 active_ref.extent.y as f32,
                 active_ref.extent.z as f32,
             ];
+            let shadow_prefix = if wide_shadow {
+                tree.base_shadow_prefix()
+            } else {
+                next_prefix
+            };
             let prefix_changed = (row.box_ext_prefix[3] - next_prefix).abs() > 1e-6;
             let ref_changed =
                 row.box_min_radius[0..3] != ref_min || row.box_ext_prefix[0..3] != ref_ext;
-            let meta_changed = row.wind_meta != wind_meta || (row.pos_yaw[3] - fade).abs() > 1e-6;
+            let meta_changed = row.wind_meta != wind_meta
+                || (row.pos_yaw[3] - fade).abs() > 1e-6
+                || (row.shadow_meta[0] - shadow_prefix).abs() > 1e-6;
             if prefix_changed {
                 any_prefix_changed = true;
                 any_row_changed = true;
             } else if ref_changed || meta_changed {
                 any_row_changed = true;
             }
-            next_rows.push((fade, active_ref, wind_meta));
+            next_rows.push((fade, active_ref, wind_meta, shadow_prefix));
         }
         if any_row_changed {
             let gpu_trees_mut = self.gpu_table.trees_mut();
-            for ((tree, (fade, active_ref, wind_meta)), row) in self
+            for ((tree, (fade, active_ref, wind_meta, shadow_prefix)), row) in self
                 .trees
                 .iter()
                 .zip(next_rows)
@@ -939,6 +953,7 @@ impl ForestRenderer {
                 row.box_ext_prefix[3] = tree.active_prefix;
                 row.pos_yaw[3] = fade;
                 row.wind_meta = wind_meta;
+                row.shadow_meta[0] = shadow_prefix;
             }
         }
         if any_prefix_changed {

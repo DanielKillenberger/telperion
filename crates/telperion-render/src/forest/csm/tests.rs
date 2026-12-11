@@ -149,3 +149,88 @@ fn frustum_and_containment_helpers_distinguish_interior_edge_and_far_trees() {
     assert!(intersects_near_frustum(edge, &near) && !contained_in_near_cascade(edge, &near));
     assert!(!intersects_near_frustum(far, &near) && !contained_in_near_cascade(far, &near));
 }
+
+#[test]
+fn wide_valley_shadows_stay_camera_and_frustum_invariant() {
+    let Ok(gpu) = pollster::block_on(crate::device::Gpu::request(None)) else {
+        return;
+    };
+    let mut family = telperion_core::presets::Preset::OregonWhiteOak.parameters();
+    family.skeleton.seed = 42;
+    family.age = 14.0;
+    let built = telperion_core::mesh::drawn(&family).expect("build oak");
+    let mut forest = crate::ForestRenderer::new(gpu, crate::STILL_FORMAT);
+    forest.set_scene(SceneRow {
+        sun_azimuth: 135.0,
+        sun_elevation: 30.0,
+        wind_strength: 0.45,
+        wind_gust: 0.35,
+        ..Default::default()
+    });
+    // Wide valley spread (>= 400 m) guarantees wide_shadow == true (CSM active).
+    for (x, z) in [(-200.0, -200.0), (200.0, 200.0), (0.0, 0.0), (14.0, -12.0)] {
+        forest
+            .add_tree_with_recipe(&built, family.clone(), crate::TreePlacement::new(Vec3::new(x, 0.0, z), 0.0))
+            .expect("add valley tree");
+    }
+    let viewport = (640, 360);
+    let frame = forest.frame("wide shadow invariance", viewport);
+    let poses = [
+        cam(Vec3::new(0.0, 12.0, 95.0), Vec3::new(0.0, 8.0, 0.0)),
+        cam(Vec3::new(10.0, 14.0, 75.0), Vec3::new(5.0, 8.0, -5.0)),
+        cam(Vec3::new(25.0, 16.0, 55.0), Vec3::new(14.0, 8.0, -12.0)),
+        // Turn completely away so trees cross Mid/Far -> Culled.
+        cam(Vec3::new(25.0, 16.0, 55.0), Vec3::new(25.0, 16.0, 155.0)),
+    ];
+
+    let _ = forest.draw(&poses[0], viewport, frame.target());
+    let expected_shadow_prefixes: Vec<f32> = forest
+        .trees
+        .iter()
+        .map(crate::forest::tree::ForestTree::base_shadow_prefix)
+        .collect();
+    let base_stride = crate::forest::shadow_pack::ShadowState::compute_stride(
+        &forest.trees,
+        &forest.hero_pool,
+        1,
+        true,
+    );
+    let base_near_stride = crate::forest::near_pack::NearShadowState::compute_stride(
+        &forest.trees,
+        forest.bounds.expect("forest bounds"),
+    );
+
+    for (step, pose) in poses.iter().enumerate().skip(1) {
+        forest.set_wind_time(step as f32 * 0.35);
+        let _ = forest.draw(pose, viewport, frame.target());
+        assert!(
+            forest.shadow_state.cached(),
+            "wide shadow cascade must remain cached across camera move/turn/wind step {step}"
+        );
+        assert_eq!(
+            crate::forest::shadow_pack::ShadowState::compute_stride(
+                &forest.trees,
+                &forest.hero_pool,
+                1,
+                true,
+            ),
+            base_stride,
+            "wide shadow stride must stay constant across camera poses"
+        );
+        assert_eq!(
+            crate::forest::near_pack::NearShadowState::compute_stride(
+                &forest.trees,
+                forest.bounds.expect("forest bounds"),
+            ),
+            base_near_stride,
+            "near shadow stride must stay constant across camera poses"
+        );
+        for (i, &expected) in expected_shadow_prefixes.iter().enumerate() {
+            let actual = forest.gpu_table.trees()[i].shadow_meta[0];
+            assert!(
+                (actual - expected).abs() < 1e-6,
+                "tree {i} shadow_meta[0] drifted on step {step}: expected {expected}, got {actual}"
+            );
+        }
+    }
+}

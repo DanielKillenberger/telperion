@@ -3,7 +3,7 @@
 - **Spec:** [unified-streaming-forest-detail-arenas.md](../../specs/unified-streaming-forest-detail-arenas.md)
 - **Goal:** [unified-continuous-forest-lod-goal.md](../../specs/open/unified-continuous-forest-lod-goal.md) (Child 1 of 3)
 - **Base commit:** `1877f9725793babb608be6cbc1d4674a38fafb36` (`master` after PR #176)
-- **Verified code commit:** updated on branch `unified-streaming-forest-detail-arenas` (with O(1)-slot incremental `HeroPool` uploads, distance-coupled `glide_hero`, look-ahead streaming in `landscape.tsx`, and live headless `npm run test:landscape` QA)
+- **Verified code commit:** updated on branch `unified-streaming-forest-detail-arenas` (with O(1)-slot incremental `HeroPool` uploads, distance-coupled `glide_hero`, camera-invariant valley CSM shadows & fixed shadow strides, 2-in-flight WebGPU frame pacing, look-ahead streaming in `landscape.tsx`, and live headless `npm run test:landscape` QA)
 - **Date:** 2026-12-11
 
 ## Summary of Changes
@@ -61,10 +61,12 @@ Mean across 8 keyframes: **`14.42 ms` (`69.3 FPS`)**, `60–117` draw calls, `16
 
 ## Live Browser Streaming QA (`npm run test:landscape`)
 
+- Checked MergeFoundry's built-in session browser first (`browser_open` / `browser_run` on `http://localhost:5175/landscape.html`); it reported `webgpu found no adapters`, so live WebGPU verification fell back to headless Vulkan Chromium (`npm run test:landscape`).
 - Headless Chromium (`--headless=new` + Vulkan WebGPU) on `landscape.html` at density `256`:
   - **0 console/page errors**, non-blank WebGPU output.
-  - **Active streaming in motion:** `maxHeroesInMotion = 9`, `moveUploads = 14`, **locked 60 FPS main-thread pacing (`movingRafP50Ms = 16.7 ms`, `movingRafP95Ms = 16.7 ms`, `movingRafMaxMs = 66.6 ms`)** (down from `33.3 ms p50 / 116.7 ms p95 / 200 ms max` before O(1)-slot incremental uploads + decode pacing + eviction hysteresis).
-  - **Zero post-stop pop burst:** visually inspected `landscape-motion.png`, `landscape-stop-0ms.png`, and `landscape-stop-1500ms.png` (trees visually steady across `H 5 → H 8` quiet background promotions, locked `60 FPS / 16.7 ms`).
+  - **Active streaming & smooth 60 FPS pacing in motion:** `movingRafP50Ms = 16.7 ms`, `movingRafP95Ms = 16.8 ms`, `skippedFrames = 23 / 874 (2.6%)` (down from `58 / 856` and `34–46 FPS` HUD judder before 2-in-flight WebGPU pipelining, camera-invariant valley shadows, and `120 ms` decode spacing), `postStopHeroDelta = 0`.
+  - **Camera-invariant valley CSM shadows (`csm::tests::wide_valley_shadows_stay_camera_and_frustum_invariant`):** fixed `shadow_meta.x = base_shadow_prefix()` in `ForestTreeGpu` / `forest_shadow.wgsl`, fixed forest-wide `near_stride` and `batch_shadow_stride`, calm cached Cascade 1 wide distant shadows (eliminating 4 Hz snapping and per-frame wide-map rebuilds), and removed frustum-culled sub-texel detail twigs from Cascade 0 near shadow maps.
+  - Visually inspected `landscape-motion.png`, `landscape-stop-0ms.png`, and `landscape-stop-1500ms.png` (locked `60 FPS / 16.7 ms`, crisp hillside and canopy shadows with zero post-stop pop).
 - Native Rust async streaming move-then-stop test (`async_streaming_promotes_in_motion_without_post_stop_pop_burst`): `heroes_in_motion = 4`, `max_stop_mad = 0.0000`, `max_stop_jump = 0.00000`.
 
 ## 8-Tree Temporal Continuity (`tests/forest_continuity.rs`)

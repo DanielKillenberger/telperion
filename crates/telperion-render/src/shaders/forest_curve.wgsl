@@ -41,6 +41,7 @@ struct ForestTreeGpu {
     wind_sway: vec4<f32>,
     curve_shape: vec4<f32>,
     wind_meta: vec4<f32>,
+    shadow_meta: vec4<f32>,
 };
 
 struct Point {

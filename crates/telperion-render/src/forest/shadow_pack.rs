@@ -109,13 +109,10 @@ impl ShadowState {
         if !wide_shadow {
             return stride.max(1);
         }
+        let _ = hero_pool;
         let mut total_leaves = 0u32;
-        for (i, tree) in trees.iter().enumerate() {
-            let active = if let Some((span, _)) = hero_pool.detail_foliage_span(i) {
-                active_foliage_count_for(span, tree.active_prefix).0
-            } else {
-                tree.active_foliage_count(tree.active_prefix).0
-            };
+        for tree in trees {
+            let active = tree.foliage.map_or(0, |span| span.resident_count);
             total_leaves = total_leaves.saturating_add(active);
         }
         let auto_stride = total_leaves
@@ -141,17 +138,14 @@ impl ShadowState {
     ) -> (bool, u64) {
         let wide_shadow = light.texel_size >= WIDE_SHADOW_TEXEL_M;
         // On a wide valley cascade (>= 2 cm/texel, typically ~30 cm/texel),
-        // wind sway over 1/60 s is sub-texel; quantize wide-cascade wind
-        // updates to 4 Hz while keeping tight maps and the near CSM cascade exact.
-        let wind = (world_row.wind_strength > 0.0).then_some([
+        // Cascade 0 handles all nearby 60 Hz swaying shadows; Cascade 1 keeps
+        // calm rest-pose distant shadows so they never 4 Hz snap or force
+        // per-frame full-valley shadow rebuilds.
+        let wind = (!wide_shadow && world_row.wind_strength > 0.0).then_some([
             (world_row.wind_direction as f32).to_bits(),
             (world_row.wind_strength as f32).to_bits(),
             (world_row.wind_gust as f32).to_bits(),
-            if wide_shadow {
-                (wind_time * 4.0).floor().to_bits()
-            } else {
-                wind_time.to_bits()
-            },
+            wind_time.to_bits(),
         ]);
         let caster_hash = caster_state_hash(
             trees,
@@ -261,7 +255,12 @@ impl ShadowState {
                 tree.foliage.map(|span| (span, span.page))
             };
             if let Some((span, page_key)) = active_span {
-                let active = active_foliage_count_for(span, tree.active_prefix).0;
+                let target_prefix = if wide_shadow {
+                    tree.base_shadow_prefix()
+                } else {
+                    tree.active_prefix
+                };
+                let active = active_foliage_count_for(span, target_prefix).0;
                 let count = active.div_ceil(batch_shadow_stride);
                 if count > 0 {
                     let entry = fol_jobs
@@ -352,6 +351,12 @@ fn caster_state_hash(
     };
     mix(trees.len() as u64);
     mix(hero_pool.detail_revision());
+    mix(u64::from(batch_shadow_stride));
+    if wide_shadow {
+        // Wide valley shadows are camera-invariant: every tree casts its fixed
+        // base_shadow_prefix and wood_far regardless of camera frustum or LOD.
+        return hash;
+    }
     for (i, (tree, &tier)) in trees.iter().zip(tiers).enumerate() {
         let hero_slot = (tier == ForestTier::Hero)
             .then(|| hero_pool.get(i))

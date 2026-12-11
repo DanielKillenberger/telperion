@@ -246,9 +246,9 @@ impl ForestTree {
         tier: ForestTier,
         wide_shadow: bool,
     ) -> WoodCaster {
-        if tier == ForestTier::Hero {
+        if !wide_shadow && tier == ForestTier::Hero {
             if let Some(slot) = hero_slot {
-                if !wide_shadow && slot.detail_curve.is_some() {
+                if slot.detail_curve.is_some() {
                     return WoodCaster::HeroDetail;
                 }
                 if slot.wood_mid_shadow.is_some() {
@@ -261,6 +261,13 @@ impl ForestTree {
         } else {
             WoodCaster::None
         }
+    }
+
+    /// Fixed camera-invariant shadow prefix share for valley CSM cascades
+    /// (`wide_shadow == true`), matching the tree's resident base foliage.
+    pub(crate) fn base_shadow_prefix(&self) -> f32 {
+        self.foliage
+            .map_or(1.0, |s| s.resident_share.clamp(1e-4, 1.0))
     }
 
     /// Active resident candidate count and continuous clamped prefix share for

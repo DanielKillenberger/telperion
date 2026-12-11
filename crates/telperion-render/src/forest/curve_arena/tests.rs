@@ -1338,7 +1338,8 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
     );
 
     // 4. Tight shadow map (`wide_shadow == false`) must use HeroDetail (drawing
-    // detail curve arena wood including 30 mm branches), while wide shadow uses HeroMid.
+    // detail curve arena wood including 30 mm branches), while wide valley
+    // shadow maps use camera-invariant Far wood so Hero swaps never pop shadows.
     let tight_slot = rt.hero_pool.get(0).expect("resident hero slot");
     assert_eq!(
         rt.trees[0].shadow_wood_kind(Some(tight_slot), ForestTier::Hero, false),
@@ -1347,8 +1348,8 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
     );
     assert_eq!(
         rt.trees[0].shadow_wood_kind(Some(tight_slot), ForestTier::Hero, true),
-        crate::forest::tree::WoodCaster::HeroMid,
-        "wide shadow map must use compact HeroMid wood caster"
+        crate::forest::tree::WoodCaster::Far,
+        "wide shadow map must use camera-invariant Far wood caster"
     );
     assert!(
         rt.curve_arena.detail_draw_targets().next().is_some(),

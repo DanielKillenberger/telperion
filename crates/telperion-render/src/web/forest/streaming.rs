@@ -233,7 +233,7 @@ impl WebForestRenderer {
             policy.mid_hold = 0.85;
             policy.hero_ramp = 0.25;
             policy.hero_ramp_rate = 0.06;
-            policy.prewarm = 0.42;
+            policy.prewarm = 0.50;
             policy.horizon_prefix = 0.015;
             live.forest.set_tier_policy(policy);
         }

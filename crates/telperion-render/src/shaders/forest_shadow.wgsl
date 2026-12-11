@@ -18,6 +18,7 @@ struct ForestTreeGpu {
     wind_sway: vec4<f32>,
     curve_shape: vec4<f32>,
     wind_meta: vec4<f32>,
+    shadow_meta: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> light: ForestLight;
@@ -76,7 +77,7 @@ fn foliage(
     let tree_id = pair.y;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
 
-    let prefix = clamp(tree.box_ext_prefix.w, 1e-4, 1.0);
+    let prefix = clamp(tree.shadow_meta.x, 1e-4, 1.0);
     let stride = max(light.caster.x, 1.0);
     let cap = select(16.0, light.caster.z, light.caster.z > 0.0);
     let expand_scale = min(sqrt(stride / prefix), cap);

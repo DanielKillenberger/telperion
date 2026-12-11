@@ -11,11 +11,11 @@ use crate::{
     forest::{
         arena::{FoliageArena, WoodArena, DETAIL_PAGE_FLAG},
         batch::{ForestBatch, ForestLightUniform, PackFoliageJob, PackWoodJob, WoodPackBuffer},
-        csm::{bounds_overlap, intersects_near_frustum},
+        csm::{bounds_overlap, intersects_near_frustum, NEAR_HALF_EXTENT_M},
         hero_pool::HeroPool,
         pack_cache::FoliageBatchSlot,
         tree::{active_foliage_count_for, ForestTree},
-        ForestTier, TierPolicy,
+        TierPolicy,
     },
     scene::SceneRow,
     shadow::Light,
@@ -117,6 +117,25 @@ impl NearShadowState {
         packs + lights
     }
 
+    /// Computes a fixed, camera-invariant shadow leaf stride for the near
+    /// cascade from the whole forest's base foliage density so moving the
+    /// camera or promoting Heroes never snaps `near_stride` mid-flight.
+    pub(super) fn compute_stride(trees: &[ForestTree], forest_bounds: Bounds) -> u32 {
+        let total_base: u64 = trees
+            .iter()
+            .filter_map(|t| t.foliage)
+            .map(|s| u64::from(s.resident_count))
+            .sum();
+        let dx = (forest_bounds.max.x - forest_bounds.min.x).max(1.0);
+        let dz = (forest_bounds.max.z - forest_bounds.min.z).max(1.0);
+        let near_area = (2.0 * NEAR_HALF_EXTENT_M).powi(2);
+        let share = (near_area / (dx * dz)).clamp(0.05, 1.0);
+        let est_near = ((total_base as f64) * share * 1.25).ceil() as u64;
+        (est_near.min(u64::from(u32::MAX)) as u32)
+            .div_ceil(TARGET_NEAR_SHADOW_INSTANCES)
+            .clamp(1, 8)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(super) fn plan(
         &mut self,
@@ -129,8 +148,7 @@ impl NearShadowState {
         world_row: &SceneRow,
         near_light: Light,
         near_caster_bounds: Bounds,
-        tiers: &[ForestTier],
-        heroes: &[usize],
+        near_stride: u32,
     ) -> (bool, u64, Vec<usize>) {
         let wind = (world_row.wind_strength > 0.0).then_some([
             (world_row.wind_direction as f32).to_bits(),
@@ -140,30 +158,30 @@ impl NearShadowState {
         ]);
 
         let mut near_heroes = Vec::new();
-        for &i in heroes {
-            if let Some(tree) = trees.get(i) {
-                if bounds_overlap(tree.world_bounds, near_caster_bounds)
-                    && intersects_near_frustum(tree.world_bounds, &near_light)
-                {
-                    near_heroes.push(i);
-                }
-            }
-        }
-
         let mut near_batched = Vec::new();
-        for (i, (tree, &tier)) in trees.iter().zip(tiers).enumerate() {
-            let is_hero = tier == ForestTier::Hero && hero_pool.get(i).is_some();
-            if is_hero {
+        for (i, tree) in trees.iter().enumerate() {
+            if !bounds_overlap(tree.world_bounds, near_caster_bounds)
+                || !intersects_near_frustum(tree.world_bounds, &near_light)
+            {
                 continue;
             }
-            if bounds_overlap(tree.world_bounds, near_caster_bounds)
-                && intersects_near_frustum(tree.world_bounds, &near_light)
+            if hero_pool
+                .get(i)
+                .is_some_and(|slot| slot.wood_mid_shadow.is_some())
             {
+                near_heroes.push(i);
+            } else {
                 near_batched.push(i);
             }
         }
 
-        let caster_hash = near_caster_hash(trees, hero_pool, &near_heroes, &near_batched);
+        let caster_hash = near_caster_hash(
+            trees,
+            hero_pool,
+            &near_heroes,
+            &near_batched,
+            near_stride,
+        );
         let key = NearShadowKey {
             revision,
             wind_revision,
@@ -193,6 +211,7 @@ impl NearShadowState {
         revision: u64,
         near_light: &Light,
         wind_strength: f32,
+        near_stride: u32,
         caster_hash: u64,
     ) -> Result<()> {
         let wood_light = ForestLightUniform {
@@ -201,20 +220,6 @@ impl NearShadowState {
             centre: [0.0; 4],
         };
         ForestBatch::write_shadow_light(gpu, &self.batch_light_uniform, &wood_light);
-
-        let mut total_leaves = 0u32;
-        for &i in near_batched.iter().chain(self.near_heroes.iter()) {
-            let tree = &trees[i];
-            let active = if let Some((span, _)) = hero_pool.detail_foliage_span(i) {
-                active_foliage_count_for(span, tree.active_prefix).0
-            } else {
-                tree.active_foliage_count(tree.active_prefix).0
-            };
-            total_leaves = total_leaves.saturating_add(active);
-        }
-        let near_stride = total_leaves
-            .div_ceil(TARGET_NEAR_SHADOW_INSTANCES)
-            .clamp(1, 16);
 
         let num_buckets = foliage_arena.buckets().len();
         while self.bucket_lights.len() < num_buckets {
@@ -279,7 +284,7 @@ impl NearShadowState {
                 tree.foliage.map(|span| (span, span.page))
             };
             if let Some((span, page_key)) = active_span {
-                let active = active_foliage_count_for(span, tree.active_prefix).0;
+                let active = active_foliage_count_for(span, tree.base_shadow_prefix()).0;
                 let count = active.div_ceil(near_stride);
                 if count > 0 {
                     let entry = fol_jobs
@@ -358,6 +363,7 @@ fn near_caster_hash(
     hero_pool: &HeroPool,
     near_heroes: &[usize],
     near_batched: &[usize],
+    near_stride: u32,
 ) -> u64 {
     const OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
     const PRIME: u64 = 0x0100_0000_01b3;
@@ -367,32 +373,16 @@ fn near_caster_hash(
         hash = hash.wrapping_mul(PRIME);
     };
     mix(hero_pool.detail_revision());
+    mix(u64::from(near_stride));
     mix(near_heroes.len() as u64);
     for &i in near_heroes {
         mix(i as u64);
-        if let Some(slot) = hero_pool.get(i) {
-            let wind_blend = trees[i].wind_blend();
-            mix(u64::from(slot.wood_mid_shadow.is_some()));
-            if let Some((span, _)) = hero_pool.detail_foliage_span(i) {
-                let (active, _) = active_foliage_count_for(span, trees[i].active_prefix);
-                let total = span.total_count.max(1);
-                let quantized_share = (active as f32 / total as f32).clamp(1e-4, 1.0);
-                mix(u64::from(active));
-                mix(u64::from(quantized_share.to_bits()));
-            }
-            mix(u64::from((wind_blend * 255.0).round() as u32));
-        }
+        mix(u64::from((trees[i].wind_blend() * 255.0).round() as u32));
     }
     mix(near_batched.len() as u64);
     for &i in near_batched {
-        let tree = &trees[i];
-        let (active, _) = tree.active_foliage_count(tree.active_prefix);
-        let total = tree.foliage.map_or(1, |s| s.total_count.max(1));
-        let quantized_share = (active as f32 / total as f32).clamp(1e-4, 1.0);
         mix(i as u64);
-        mix(u64::from(tree.wood_far.is_some()));
-        mix(u64::from(active));
-        mix(u64::from(quantized_share.to_bits()));
+        mix(u64::from(trees[i].wood_far.is_some()));
     }
     hash
 }

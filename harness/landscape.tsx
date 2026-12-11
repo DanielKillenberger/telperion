@@ -290,6 +290,7 @@ function LandscapeViewer() {
         let totalFrames = 0;
         let skippedFrames = 0;
         let heroUploads = 0;
+        let lastUploadMs = 0;
         const recentRafMs: number[] = [];
 
         const tick = (now: number) => {
@@ -331,13 +332,20 @@ function LandscapeViewer() {
               active.setWindTime(windTimeRef.current);
             }
 
-            // Drain at most ONE refined mesh decode per frame when the renderer
-            // has no pending upload, preventing burst main-thread decode stalls.
-            if (!loadingRef.current && readyMeshesRef.current.length > 0 && !active.hasPendingHeroes()) {
+            // Drain at most ONE refined mesh decode with a 120 ms cooldown
+            // between uploads so back-to-back WASM decodes never stack into a
+            // multi-frame main-thread hiccup.
+            if (
+              !loadingRef.current &&
+              readyMeshesRef.current.length > 0 &&
+              !active.hasPendingHeroes() &&
+              now - lastUploadMs >= 120
+            ) {
               const nextMesh = readyMeshesRef.current.shift();
               if (nextMesh) {
                 active.submitHeroMeshBytes(nextMesh.treeId, nextMesh.bytes);
                 heroUploads += 1;
+                lastUploadMs = now;
               }
             }
 
