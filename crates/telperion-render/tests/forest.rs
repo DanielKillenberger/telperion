@@ -743,9 +743,10 @@ fn add_tree_preserves_caller_supplied_mesh_on_hero_promotion() {
         near: 0.1,
         far: 500.0,
     };
-    let viewport = (1280, 720);
-    let frame = forest.frame("custom hero mesh", viewport);
-    let stats = forest.draw(&camera, viewport, frame.target());
+    // The first nonblocking draw estimates all candidates, including cluster
+    // parents. Read the GPU's emitted count for this exact frame instead.
+    forest.render(&camera, 1280, 720).expect("custom hero mesh");
+    let stats = forest.last_stats();
     assert!(
         forest.frame_error().is_none(),
         "GPU error: {:?}",
