@@ -31,3 +31,4 @@ Eliminate structural and granular LOD pop-in across Telperion's 1,024-unique-tre
 ## Goal log
 
 - 2026-12-11: Merged PR #176 (`1877f9725`) onto `master`. Owner approved Path B architecture (port trunk fluting into `ForestCurveArena` and delete `HeroPool` wood completely; Morton-spatial cluster hierarchy + `ElementBucket` geomorphing; start immediately on Child 1 `unified-streaming-forest-detail-arenas`).
+- 2026-12-11: Built and gate-verified Child 1 (`unified-streaming-forest-detail-arenas`, code commit `d92813b61`). Valley 1,024-tree VRAM dropped from `2,634.71 MiB` (4 Heroes) to `918.23 MiB` (16 concurrent full-detail trees, `-1.68 GiB` / `-65.1%`; `hero_pool = 211.31 MiB`), 1,560-frame 1080p60 `--video` ran at `14.85 ms` mean GPU (`67 FPS`), 8-tree continuity improved across all metrics (`approach mean 3.6535` vs `3.8611`, `handoff max_mad 1.3764` vs `1.4360`), and `scripts/gate.py` passed green. Proceeding to Codex R2 re-review and PR.
