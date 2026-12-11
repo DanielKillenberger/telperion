@@ -25,9 +25,44 @@ pub(crate) struct PackFoliageJob {
     pub count: u32,
     pub tree_id: u32,
     pub stride: u32,
-    pub _pad0: u32,
-    pub _pad1: u32,
+    pub resident_count: u32,
+    pub perm_step: u32,
     pub _pad2: u32,
+}
+
+/// Returns a step `s` with `gcd(s, n) == 1` near `n / phi`, defining a single
+/// prefix-stable, duplicate-free low-discrepancy bijection
+/// `i -> (i * s) % n` over `0..n` for all `1..=n`.
+pub(crate) fn coprime_golden_step(n: u32) -> u32 {
+    if n <= 2 {
+        return 1;
+    }
+    let target = ((f64::from(n) * 0.618_033_988_749_894_9).round() as u32).clamp(1, n - 1);
+    if gcd_u32(target, n) == 1 {
+        return target;
+    }
+    for delta in 1..n {
+        if let Some(hi) = target.checked_add(delta) {
+            if hi < n && gcd_u32(hi, n) == 1 {
+                return hi;
+            }
+        }
+        if let Some(lo) = target.checked_sub(delta) {
+            if lo >= 1 && gcd_u32(lo, n) == 1 {
+                return lo;
+            }
+        }
+    }
+    1
+}
+
+fn gcd_u32(mut a: u32, mut b: u32) -> u32 {
+    while b != 0 {
+        let t = a % b;
+        a = b;
+        b = t;
+    }
+    a
 }
 
 /// One tree's workgroup job for `pack_wood` (`16` bytes).
@@ -379,6 +414,73 @@ mod limit_tests {
         // Payloads exceeding hard_limit are refused cleanly instead of allocating oversize.
         assert_eq!(Region::capacity_for_clamped(128 * MIB + 4, hard), None);
         assert_eq!(region.fit_clamped(128 * MIB + 4, hard), None);
+    }
+
+    #[test]
+    fn coprime_golden_step_is_duplicate_free_and_prefix_stable_across_full_range() {
+        fn mul_mod_u32(a_in: u32, b_in: u32, m: u32) -> u32 {
+            if m <= 1 {
+                return 0;
+            }
+            let add_mod = |x: u32, y: u32| -> u32 {
+                let rem = m - x;
+                if y >= rem {
+                    y - rem
+                } else {
+                    x + y
+                }
+            };
+            let mut a = a_in % m;
+            let mut b = b_in % m;
+            let mut res = 0u32;
+            while a > 0 {
+                if (a & 1) != 0 {
+                    res = add_mod(res, b);
+                }
+                b = add_mod(b, b);
+                a >>= 1;
+            }
+            res
+        }
+
+        for avail in [1u32, 2, 3, 7, 24, 30, 100, 1024, 4096] {
+            let step = coprime_golden_step(avail);
+            assert!(step >= 1 && (avail <= 2 || step < avail));
+            assert_eq!(
+                gcd_u32(step, avail),
+                1,
+                "step={step} not coprime to {avail}"
+            );
+
+            let mut seen = vec![false; avail as usize];
+            let mut full = Vec::with_capacity(avail as usize);
+            for i in 0..avail {
+                let idx = mul_mod_u32(i, step, avail);
+                assert!(
+                    !seen[idx as usize],
+                    "duplicate index {idx} at i={i} for avail={avail}"
+                );
+                seen[idx as usize] = true;
+                full.push(idx);
+            }
+            assert!(
+                seen.iter().all(|&s| s),
+                "bijection missed an index for avail={avail}"
+            );
+            // Prefix stability: every prefix 0..k uses the exact same ordering as 0..avail.
+            for k in [1, avail / 2, (avail * 4 / 5).max(1), avail] {
+                let prefix: Vec<u32> = (0..k).map(|i| mul_mod_u32(i, step, avail)).collect();
+                assert_eq!(&prefix[..], &full[..k as usize]);
+            }
+        }
+        // Large u32 overflow check (must match u64 reference).
+        let big_m = 200_000_003u32;
+        let big_step = coprime_golden_step(big_m);
+        for i in [0u32, 1, 99_999, 199_999_999] {
+            let got = mul_mod_u32(i, big_step, big_m);
+            let want = ((u64::from(i) * u64::from(big_step)) % u64::from(big_m)) as u32;
+            assert_eq!(got, want);
+        }
     }
 }
 

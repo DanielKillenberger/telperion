@@ -8,8 +8,8 @@ struct PackFoliageJob {
     count: u32,
     tree_id: u32,
     stride: u32,
-    _pad0: u32,
-    _pad1: u32,
+    resident_count: u32,
+    perm_step: u32,
     _pad2: u32,
 };
 
@@ -29,6 +29,28 @@ struct PackWoodJob {
 @group(0) @binding(5) var<storage, read> wood_src_indices: array<u32>;
 @group(0) @binding(6) var<storage, read_write> wood_out_indices: array<u32>;
 
+fn add_mod_u32(x: u32, y: u32, m: u32) -> u32 {
+    let rem = m - x;
+    return select(x + y, y - rem, y >= rem);
+}
+
+fn mul_mod_u32(a_in: u32, b_in: u32, m: u32) -> u32 {
+    if (m <= 1u) {
+        return 0u;
+    }
+    var a = a_in % m;
+    var b = b_in % m;
+    var res = 0u;
+    while (a > 0u) {
+        if ((a & 1u) != 0u) {
+            res = add_mod_u32(res, b, m);
+        }
+        b = add_mod_u32(b, b, m);
+        a = a >> 1u;
+    }
+    return res;
+}
+
 @compute @workgroup_size(256)
 fn pack_foliage(
     @builtin(workgroup_id) wg: vec3<u32>,
@@ -41,8 +63,17 @@ fn pack_foliage(
     }
     let job = foliage_jobs[job_idx];
     let step = max(job.stride, 1u);
+    let avail = job.resident_count;
+    let perm_step = max(job.perm_step, 1u);
     for (var i = lid.x; i < job.count; i += 256u) {
-        foliage_out[job.out_offset + i] = vec2<u32>(job.placement_base + i * step, job.tree_id);
+        var local_idx = i * step;
+        if (avail > 0u) {
+            // Exact coprime golden-ratio bijection over Morton-sorted
+            // placements: single ordering for all 1..=avail, strictly
+            // duplicate-free, spatially uniform, and 100% prefix-stable.
+            local_idx = mul_mod_u32(i, perm_step, avail);
+        }
+        foliage_out[job.out_offset + i] = vec2<u32>(job.placement_base + local_idx, job.tree_id);
     }
 }
 

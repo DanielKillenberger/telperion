@@ -765,7 +765,7 @@ impl ForestRenderer {
                     trees
                         .get(id)
                         .filter(|t| !t.hero_source.is_streaming())
-                        .map(|t| (&t.hero_source, t.stalk))
+                        .map(|t| (&t.hero_source, t.stalk, t.foliage.map(|s| s.resident_count)))
                 },
             );
             if let Err(err) = promoted {
@@ -853,7 +853,18 @@ impl ForestRenderer {
             let active_ref = detail_fol.map_or(tree.leaf_reference, |(_, r)| r);
             let active_count = |target: f32| -> f32 {
                 if let Some((span, _)) = detail_fol {
-                    active_foliage_count_for(span, target).1
+                    let base_count = tree
+                        .foliage
+                        .map_or(span.resident_count, |b| b.resident_count)
+                        .min(span.resident_count);
+                    let extra = span.resident_count.saturating_sub(base_count);
+                    let allowed = base_count.saturating_add(
+                        ((extra as f32) * tree.detail_blend.clamp(0.0, 1.0)).round() as u32,
+                    );
+                    let (raw_count, _) = active_foliage_count_for(span, target);
+                    let capped = raw_count.min(allowed);
+                    let total = span.total_count.max(1);
+                    (capped as f32 / total as f32).clamp(1e-4, 1.0)
                 } else {
                     tree.active_foliage_count(target).1
                 }

@@ -49,7 +49,7 @@ impl FoliageSelectPipelines {
         };
         let classify_layout = make(
             "forest foliage classify",
-            &[uniform(0), ro(1), ro(2), ro(3), rw(4), rw(5)],
+            &[uniform(0), ro(1), ro(2), ro(3), rw(4), rw(5), ro(12)],
         );
         let prefix_layout = make("forest foliage prefix", &[uniform(0), rw(5), rw(6)]);
         let finalize_layout = make(
@@ -67,6 +67,7 @@ impl FoliageSelectPipelines {
                 rw(9),
                 rw(10),
                 ro(11),
+                ro(12),
             ],
         );
         let pipe = |label, bgl: &wgpu::BindGroupLayout, ep| {
@@ -115,6 +116,7 @@ pub(super) fn build_slot_groups(
     key: SlotBindKey,
     config: &wgpu::Buffer,
     placements: &wgpu::Buffer,
+    clusters: &wgpu::Buffer,
     trees: &wgpu::Buffer,
     jobs: &wgpu::Buffer,
     leaf_meta: &wgpu::Buffer,
@@ -151,6 +153,7 @@ pub(super) fn build_slot_groups(
                 e(3, jobs),
                 e(4, leaf_meta),
                 e(5, group_counts),
+                e(12, clusters),
             ],
         ),
         prefix: make(
@@ -181,6 +184,7 @@ pub(super) fn build_slot_groups(
                 e(9, draw_args),
                 e(10, out_packed),
                 e(11, leaf_limbs),
+                e(12, clusters),
             ],
         ),
     }

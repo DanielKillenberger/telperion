@@ -6,8 +6,11 @@ use crate::{
     buffer::Owned,
     device::{Gpu, Result},
     forest::{
-        arena::{FoliageArena, WoodArena, DETAIL_PAGE_FLAG},
-        batch::{ForestBatch, ForestLightUniform, PackFoliageJob, PackWoodJob, WoodPackBuffer},
+        arena::{FoliageArena, FoliageSpan, WoodArena, DETAIL_PAGE_FLAG},
+        batch::{
+            coprime_golden_step, ForestBatch, ForestLightUniform, PackFoliageJob, PackWoodJob,
+            WoodPackBuffer,
+        },
         hero_pool::HeroPool,
         pack_cache::FoliageBatchSlot,
         tree::{active_foliage_count_for, ForestTree, WoodCaster, WIDE_SHADOW_TEXEL_M},
@@ -250,31 +253,48 @@ impl ShadowState {
                 }
             }
             let active_span = if let Some((span, _)) = hero_pool.detail_foliage_span(i) {
-                Some((span, span.page | DETAIL_PAGE_FLAG))
+                Some((span, span.page | DETAIL_PAGE_FLAG, true))
             } else {
-                tree.foliage.map(|span| (span, span.page))
+                tree.foliage.map(|span| (span, span.page, false))
             };
-            if let Some((span, page_key)) = active_span {
-                let target_prefix = if wide_shadow {
-                    tree.base_shadow_prefix()
-                } else {
-                    tree.active_prefix
-                };
-                let active = active_foliage_count_for(span, target_prefix).0;
-                let count = active.div_ceil(batch_shadow_stride);
-                if count > 0 {
+            if let Some((span, page_key, is_detail)) = active_span {
+                let (active, base_count) = shadow_active_counts(tree, span, is_detail, wide_shadow);
+                let base_active = active.min(base_count);
+                let base_out = base_active.div_ceil(batch_shadow_stride).min(base_count);
+                if base_out > 0 {
                     let entry = fol_jobs
                         .entry((span.bucket, page_key))
                         .or_insert_with(|| (Vec::new(), 0));
                     entry.0.push(PackFoliageJob {
                         placement_base: span.first_placement,
                         out_offset: entry.1,
-                        count,
+                        count: base_out,
                         tree_id: i as u32,
                         stride: batch_shadow_stride,
-                        ..Default::default()
+                        resident_count: base_count,
+                        perm_step: coprime_golden_step(base_count),
+                        _pad2: 0,
                     });
-                    entry.1 = entry.1.saturating_add(count);
+                    entry.1 = entry.1.saturating_add(base_out);
+                }
+                let extra_avail = span.resident_count.saturating_sub(base_count);
+                let extra_active = active.saturating_sub(base_count).min(extra_avail);
+                let extra_out = extra_active.div_ceil(batch_shadow_stride).min(extra_avail);
+                if extra_out > 0 {
+                    let entry = fol_jobs
+                        .entry((span.bucket, page_key))
+                        .or_insert_with(|| (Vec::new(), 0));
+                    entry.0.push(PackFoliageJob {
+                        placement_base: span.first_placement + base_count,
+                        out_offset: entry.1,
+                        count: extra_out,
+                        tree_id: i as u32,
+                        stride: batch_shadow_stride,
+                        resident_count: extra_avail,
+                        perm_step: coprime_golden_step(extra_avail),
+                        _pad2: 0,
+                    });
+                    entry.1 = entry.1.saturating_add(extra_out);
                 }
             }
         }
@@ -368,12 +388,17 @@ fn caster_state_hash(
         }
         mix(u64::from(tree.material_id));
         if let Some((span, _)) = hero_pool.detail_foliage_span(i) {
-            let (active, _) = active_foliage_count_for(span, tree.active_prefix);
+            let (active, base_count) = shadow_active_counts(tree, span, true, wide_shadow);
             let total = span.total_count.max(1);
             let quantized_share = (active as f32 / total as f32).clamp(1e-4, 1.0);
             let wind_blend = tree.wind_blend();
+            let base_out = active.min(base_count).div_ceil(batch_shadow_stride);
+            let extra_out = active
+                .saturating_sub(base_count)
+                .div_ceil(batch_shadow_stride);
             mix(1);
-            mix(u64::from(active.div_ceil(batch_shadow_stride)));
+            mix(u64::from(base_out));
+            mix(u64::from(extra_out));
             mix(u64::from(quantized_share.to_bits()));
             mix(u64::from(batch_shadow_stride));
             mix(u64::from((wind_blend * 255.0).round() as u32));
@@ -388,4 +413,35 @@ fn caster_state_hash(
         }
     }
     hash
+}
+
+fn shadow_active_counts(
+    tree: &ForestTree,
+    span: FoliageSpan,
+    is_detail: bool,
+    wide_shadow: bool,
+) -> (u32, u32) {
+    let base_count = if is_detail {
+        tree.foliage
+            .map_or(span.resident_count, |b| b.resident_count)
+            .min(span.resident_count)
+    } else {
+        span.resident_count
+    };
+    let target_prefix = if wide_shadow {
+        tree.base_shadow_prefix()
+    } else {
+        tree.active_prefix
+    };
+    let mut active = active_foliage_count_for(span, target_prefix).0;
+    if is_detail {
+        if wide_shadow {
+            active = active.min(base_count);
+        } else {
+            let extra = span.resident_count.saturating_sub(base_count);
+            let allowed_extra = ((extra as f32) * tree.detail_blend.clamp(0.0, 1.0)).round() as u32;
+            active = active.min(base_count.saturating_add(allowed_extra));
+        }
+    }
+    (active, base_count)
 }

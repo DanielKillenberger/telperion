@@ -192,7 +192,12 @@ impl ForestRenderer {
             &self.foliage_pipelines,
             &mut self.foliage_arena,
             &self.wind_layout,
-            (id, mesh.as_ref(), trees[id].stalk),
+            (
+                id,
+                mesh.as_ref(),
+                trees[id].stalk,
+                trees[id].foliage.map(|s| s.resident_count),
+            ),
             protected,
             |victim| ahead.is_none_or(|norm| trees[victim].norm_px < norm * self.policy.hero_hold),
         );

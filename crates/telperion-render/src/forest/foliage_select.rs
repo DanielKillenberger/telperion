@@ -17,7 +17,10 @@ pub(crate) use slot::{FoliageSelectSlot, DRAW_ARG_STRIDE};
 use crate::{
     device::{Gpu, RenderError, Result},
     forest::{
-        arena::{ElementBucket, FoliageArena},
+        arena::{
+            ElementBucket, FoliageArena, CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX, GEOMORPH_HI_PX,
+            GEOMORPH_LO_PX,
+        },
         batch::ForestBatch,
         gpu_table::ForestGpuTable,
         hero_pool::HeroPool,
@@ -32,7 +35,6 @@ use crate::{
 const FLAG_CULLING: u32 = 1;
 const FLAG_FORCE_COARSEST: u32 = 2;
 pub(super) const FLAG_HAS_LIMBS: u32 = 4;
-const SMALL_CANDIDATE_LEAVES: u64 = 64_000;
 
 /// Top-level GPU foliage selector owned by `ForestRenderer`: holds compiled
 /// compute pipelines and steady + fading pass states.
@@ -220,7 +222,7 @@ fn frame_config(
     viewport: (u32, u32),
     culling: bool,
     force_coarsest: bool,
-) -> (FoliageSelectConfig, telperion_core::math::Vec3, f64) {
+) -> FoliageSelectConfig {
     let aspect = aspect_of(viewport);
     let view_proj = camera.view_projection(aspect);
     let raw_fwd = camera.target - camera.position;
@@ -231,7 +233,7 @@ fn frame_config(
     };
     let ppm = pixels_per_metre(f64::from(viewport.1.max(1)), camera.field_of_view);
     let flags = u32::from(culling) * FLAG_CULLING | u32::from(force_coarsest) * FLAG_FORCE_COARSEST;
-    let cfg = FoliageSelectConfig {
+    FoliageSelectConfig {
         eye: [
             camera.position.x as f32,
             camera.position.y as f32,
@@ -251,8 +253,14 @@ fn frame_config(
         level_first_indices: [[0; 4]; 4],
         counts_a: [0; 4],
         counts_b: [0, 1, 0, flags],
-    };
-    (cfg, forward, ppm)
+        morph_split: [
+            GEOMORPH_LO_PX,
+            GEOMORPH_HI_PX,
+            CLUSTER_SPLIT_LO_PX,
+            CLUSTER_SPLIT_HI_PX,
+        ],
+        counts_c: [0; 4],
+    }
 }
 
 /// Conservative upper bound on the finest `ElementBucket` level any leaf of
@@ -260,26 +268,19 @@ fn frame_config(
 /// distant buckets while never clipping a reachable level.
 fn max_reachable_level(
     bucket: &ElementBucket,
-    tree: &ForestTree,
     max_leaf_scale: f32,
-    camera: &Camera,
-    forward: telperion_core::math::Vec3,
-    ppm: f64,
+    max_pixels: f32,
     force_coarsest: bool,
 ) -> u32 {
     let n = bucket.levels.len();
     if force_coarsest || n <= 1 {
         return 0;
     }
-    let centre = (tree.world_bounds.min + tree.world_bounds.max) * 0.5;
-    let radius = ((tree.world_bounds.max - tree.world_bounds.min) * 0.5).length();
-    let min_depth = ((centre - camera.position).dot(forward) - radius).max(camera.near.max(1e-4));
-    let max_pixels = (ppm / min_depth) as f32;
     let max_scale_px = max_leaf_scale.max(0.01) * max_pixels;
     let mut finest = 0usize;
     for (l, level) in bucket.levels.iter().enumerate() {
         finest = l;
-        if level.deviation * max_scale_px < 0.5 {
+        if level.deviation * max_scale_px < GEOMORPH_LO_PX {
             break;
         }
     }

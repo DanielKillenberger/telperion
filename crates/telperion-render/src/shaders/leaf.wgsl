@@ -15,9 +15,8 @@ const LEAF_WITHERED: u32 = 0x80000000u;
 /// The largest a dropped component leaves the other three.
 const LEAF_RANGE: f32 = 0.7071067811865476;
 
-/// The rotation word 0 carries, as the three columns of its matrix: side, the
-/// leaf's own axis, face.
-fn leaf_rotation(word: u32) -> mat3x3<f32> {
+/// The unit quaternion `(w, x, y, z)` stored in rotation word 0.
+fn leaf_quat(word: u32) -> vec4<f32> {
     let codes = vec3<f32>(
         f32(word & 1023u),
         f32((word >> 10u) & 1023u),
@@ -33,6 +32,11 @@ fn leaf_rotation(word: u32) -> mat3x3<f32> {
     } else if (largest == 2u) {
         q = q.xywz;
     }
+    return q;
+}
+
+/// Converts a unit quaternion `(w, x, y, z)` to its 3x3 column-major basis.
+fn leaf_quat_mat(q: vec4<f32>) -> mat3x3<f32> {
     let w = q.x;
     let x = q.y;
     let y = q.z;
@@ -42,6 +46,12 @@ fn leaf_rotation(word: u32) -> mat3x3<f32> {
         vec3<f32>(2.0 * (x * y - z * w), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z + x * w)),
         vec3<f32>(2.0 * (x * z + y * w), 2.0 * (y * z - x * w), 1.0 - 2.0 * (x * x + y * y)),
     );
+}
+
+/// The rotation word 0 carries, as the three columns of its matrix: side, the
+/// leaf's own axis, face.
+fn leaf_rotation(word: u32) -> mat3x3<f32> {
+    return leaf_quat_mat(leaf_quat(word));
 }
 
 /// The uniform scale a leaf carries, out of the high half of word 2. A scale
