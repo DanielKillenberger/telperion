@@ -370,6 +370,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn collar_shade_fades_into_the_canopy_within_one_mesh_cell() {
+        let trees = super::super::landscape_specs(1);
+        let tree = &trees[0];
+        let shade = Shade::new(&trees);
+        let at = |d| shade.at(&trees, tree.position.x + d, tree.position.z);
+        let root = tree.root_radius_m();
+        let cell = EXTENT_M / (RESOLUTION - 1) as f64;
+        assert!(at(0.0) > 0.48);
+        assert!(at(root) < at(0.0));
+        assert!(at(root + cell) <= 0.48 * tree.canopy_density());
+    }
+
+    #[test]
     fn flight_clears_the_rendered_mesh_at_sixty_frames_per_second() {
         use super::super::{landscape_camera_at, FLIGHT_SECONDS};
         for frame in 0..=(FLIGHT_SECONDS * 60.0) as u32 {

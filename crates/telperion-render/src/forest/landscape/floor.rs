@@ -303,6 +303,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn hillside_boulders_sit_deeper_than_the_river_bed_offset() {
+        let trees = landscape_specs(8);
+        let floor = Floor {
+            trees: &trees,
+            shade: Shade::new(&trees),
+        };
+        let stones = boulders(&floor);
+        assert!(!stones.is_empty());
+        for item in stones {
+            let [x, y, z, scale] = item.pos_scale.map(f64::from);
+            assert!(y <= mesh_height(x, z) - 0.35 * scale, "{item:?}");
+        }
+    }
+
+    #[test]
     fn both_stone_beds_clear_root_collars() {
         let trees = landscape_specs(1024);
         let floor = Floor {
