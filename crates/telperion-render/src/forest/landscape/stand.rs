@@ -37,7 +37,8 @@ fn tree(stand: Stand, seed: u32, age: f64, x: f64, z: f64, yaw: f64) -> Landscap
 }
 
 /// The bend's open-grown veteran faces the raking sun. The pale grove
-/// opposite frames the next turn, with the dark spire beyond the path.
+/// opposite frames the next turn. A second open-grown crown stands
+/// beyond the path, where the low meadow still excludes ridge trees.
 fn heroes() -> [LandscapeTree; HERO_COUNT] {
     let bank = |z: f64, offset: f64| creek_x(z) + offset;
     [
@@ -46,7 +47,7 @@ fn heroes() -> [LandscapeTree; HERO_COUNT] {
         tree(Stand::Glade, 9003, 44.0, bank(-7.5, -12.0), -7.5, 4.1),
         tree(Stand::Glade, 9004, 49.0, bank(3.5, -13.0), 3.5, 5.3),
         tree(Stand::Shade, 9005, 54.0, bank(-40.0, 11.0), -40.0, 2.7),
-        tree(Stand::Ridge, 9006, 50.0, bank(-52.0, -16.0), -52.0, 0.9),
+        tree(Stand::Knoll, 9006, 50.0, bank(-56.0, -16.0), -56.0, 0.9),
         tree(Stand::Glade, 9007, 46.0, bank(-20.0, 10.5), -20.0, 3.4),
         tree(Stand::Shade, 9008, 52.0, bank(58.0, 12.5), 58.0, 5.9),
     ]
