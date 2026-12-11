@@ -2,7 +2,7 @@
 //! a narrow rolling floor, wooded gorge flanks climbing to bedded, craggy
 //! ridges on both sides, and low hills fading into the haze, as one
 //! smooth height field, and the mesh with its four cover weights.
-use super::{LandscapeTree, EXTENT_M, RESOLUTION};
+use super::{LandscapeTree, Stand, EXTENT_M, RESOLUTION};
 use crate::forest::TerrainMesh;
 
 /// Water stands at this height on the creek's flat bed.
@@ -71,19 +71,20 @@ pub fn creek_x(z: f64) -> f64 {
     24.0 * (z * 0.0115).sin() + 11.0 * (z * 0.022).cos() + headland
 }
 
-/// Rocky ground on the upper slopes, `across` metres from the creek: ridged
-/// noise over cells about 45 m across, in about -0.8 to +1.2 m.
-fn crags(x: f64, z: f64, across: f64) -> f64 {
-    let ridged = 1.0 - (2.0 * fbm(x / 45.0, z / 45.0, 3, 113) - 1.0).abs();
-    smoothstep(70.0, 170.0, across) * 2.0 * (ridged * ridged - 0.4)
+/// Tributary cuts follow the flank down towards the creek. The two banks
+/// meet the stream at different angles and have independent divides.
+fn drainage(x: f64, z: f64, across: f64) -> f64 {
+    let bend = 30.0 * (fbm(x / 68.0, z / 52.0, 2, 109) - 0.5);
+    let along = z + bend + across * 0.29;
+    let divide = fbm(across / 95.0, along / 32.0, 3, 113);
+    1.0 - smoothstep(0.0, 0.24, (divide - 0.5).abs())
 }
 
-/// Bedded rock: the height cut into soft steps 4.5 m high, each riser over
-/// the top 45 % of its step, and blended in only on the upper slopes.
-fn strata(height: f64, across: f64) -> f64 {
-    let s = height / 4.5;
-    let stepped = (s.floor() + smoothstep(0.55, 1.0, s.fract())) * 4.5;
-    height + 0.35 * smoothstep(80.0, 170.0, across) * (stepped - height)
+/// A gently dipping bed with a sharper exposed scarp on the upper slopes.
+fn strata(height: f64, x: f64, z: f64, d: f64) -> f64 {
+    let bed = (height + 0.054 * x - 0.032 * z) / 4.5;
+    let t = bed - bed.floor();
+    height + 2.05 * smoothstep(55.0, 145.0, d) * (smoothstep(0.48, 0.98, t) - t)
 }
 
 /// Where the footpath runs: along the creek's sunlit bank, wandering.
@@ -120,14 +121,23 @@ pub fn terrain_height(x: f64, z: f64) -> f64 {
     let crest = 14.0 + 12.0 * fbm(angle.cos() * 2.6 + 9.0, angle.sin() * 2.6, 3, 53);
     let horizon = floor + crest * smoothstep(8.0, 52.0, d);
     let blended = hills + smoothstep(232.0, 278.0, r) * (horizon - hills);
-    strata(blended + crags(x, z, d), d)
+    if d <= 24.0 {
+        return blended;
+    }
+    let spur = fbm(x / 53.0, (z + 0.18 * across) / 24.0, 3, 107);
+    let relief = 6.0 * (spur - 0.36) - 3.4 * drainage(x, z, across);
+    // A low foothill cannot be incised below its floodplain.
+    let gain = smoothstep(24.0, 98.0, d) * smoothstep(1.0, 9.0, blended);
+    // Let the backslope fall away behind the crest, keeping the aerial reveal open.
+    let backslope = 3.0 * smoothstep(165.0, 220.0, d);
+    strata(blended + gain * relief, x, z, d) - backslope
 }
 
 /// Water signed-distance channel in `0..=1`: `0.5` at the shoreline
 /// (`BED_HALF_WIDTH + 0.6`), `0.0` at `>= +6 m` dry land, `1.0` at `<= -6 m`
 /// open water.
 pub(super) fn water(x: f64, z: f64) -> f64 {
-    let dist = (x - creek_x(z)).abs() - (BED_HALF_WIDTH + 0.6);
+    let dist = shore_clearance(x, z);
     (0.5 - dist / 12.0).clamp(0.0, 1.0)
 }
 
@@ -139,8 +149,7 @@ pub(super) fn trail_distance(x: f64, z: f64) -> f64 {
 /// `1.8 m`), `0.0` at `>= +3 m` off-path, `1.0` at `<= -3 m` interior, faded
 /// smoothly to `0.0` past `|z| = 205..250 m`.
 fn trail(x: f64, z: f64) -> f64 {
-    let end_push = smoothstep(205.0, 250.0, z.abs()) * 4.8;
-    let dist = trail_distance(x, z) - 1.8 + end_push;
+    let dist = trail_clearance(x, z);
     (0.5 - dist / 6.0).clamp(0.0, 1.0)
 }
 
@@ -150,6 +159,105 @@ fn meadow(x: f64, z: f64, slope: f64) -> f64 {
     let floor = 1.0 - smoothstep(14.0, 60.0, d);
     let drift = 0.6 + 0.8 * fbm(x / 30.0, z / 30.0, 2, 61);
     (floor * drift * (1.0 - smoothstep(0.12, 0.35, slope))).clamp(0.0, 1.0)
+}
+
+/// Signed distances in metres, positive on dry ground and off the trail.
+pub(super) fn shore_clearance(x: f64, z: f64) -> f64 {
+    (x - creek_x(z)).abs() - (BED_HALF_WIDTH + 0.6)
+}
+
+pub(super) fn trail_clearance(x: f64, z: f64) -> f64 {
+    trail_distance(x, z) - 1.8 + smoothstep(205.0, 250.0, z.abs()) * 4.8
+}
+
+const SPACING: f64 = EXTENT_M / (RESOLUTION - 1) as f64;
+
+fn coord(i: usize) -> f64 {
+    -EXTENT_M / 2.0 + i as f64 * SPACING
+}
+
+/// Interpolate the uploaded triangles, split along b-c, including the last row.
+pub(super) fn mesh_height(x: f64, z: f64) -> f64 {
+    let cell = |v: f64| {
+        let mut i = (((v + EXTENT_M / 2.0) / SPACING) as usize).min(RESOLUTION - 2);
+        // The f32 vertex can land a few microns either side of the f64 grid.
+        if i > 0 && v < f64::from(coord(i) as f32) {
+            i -= 1;
+        } else if i + 2 < RESOLUTION && v > f64::from(coord(i + 1) as f32) {
+            i += 1;
+        }
+        let a = f64::from(coord(i) as f32);
+        let b = f64::from(coord(i + 1) as f32);
+        (i, ((v - a) / (b - a)).clamp(0.0, 1.0))
+    };
+    let ((i, u), (j, v)) = (cell(x), cell(z));
+    let h = |i, j| f64::from(terrain_height(coord(i), coord(j)) as f32);
+    let (b, c) = (h(i + 1, j), h(i, j + 1));
+    if u + v <= 1.0 {
+        h(i, j) * (1.0 - u - v) + b * u + c * v
+    } else {
+        h(i + 1, j + 1) * (u + v - 1.0) + b * (1.0 - v) + c * (1.0 - u)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Site {
+    pub height: f64,
+    /// Y-up. The horizontal component points downhill (+X east, +Z south).
+    pub normal: [f64; 3],
+    pub slope: f64,
+    pub moisture: f64,
+    pub meadow: f64,
+    pub rock: f64,
+    pub exposure: f64,
+}
+
+fn ground_normal(gx: f64, gz: f64) -> [f64; 3] {
+    let len = (gx * gx + 1.0 + gz * gz).sqrt();
+    [-gx / len, 1.0 / len, -gz / len]
+}
+
+/// Continuous habitat fields before trees cast their shade. Use the mesh's
+/// sampling scale so the rock threshold matches forest_terrain.wgsl.
+pub(super) fn site(x: f64, z: f64) -> Site {
+    let height = terrain_height(x, z);
+    let at = |dx, dz| terrain_height(x + dx, z + dz);
+    let normal = ground_normal(
+        (at(SPACING, 0.0) - at(-SPACING, 0.0)) / (2.0 * SPACING),
+        (at(0.0, SPACING) - at(0.0, -SPACING)) / (2.0 * SPACING),
+    );
+    let slope = 1.0 - normal[1];
+    let across = x - creek_x(z);
+    let hollow = drainage(x, z, across) * smoothstep(24.0, 98.0, across.abs());
+    let high = smoothstep(3.0, 32.0, height);
+    let bank = 1.0 - smoothstep(0.0, 19.0, shore_clearance(x, z));
+    let moisture = (0.48 - 0.37 * high + 0.52 * bank + 0.42 * hollow - 0.3 * slope).clamp(0.0, 1.0);
+    let rock = smoothstep(0.095, 0.26, slope);
+    Site {
+        height,
+        normal,
+        slope,
+        moisture,
+        meadow: meadow(x, z, slope) * (1.0 - rock),
+        rock,
+        exposure: high * (1.0 - 0.72 * hollow),
+    }
+}
+
+// INTEGRATION: delegate to LandscapeTree::{crown_radius_m, root_radius_m, canopy_density}
+pub(super) fn footprint(tree: &LandscapeTree) -> (f64, f64, f64) {
+    let age = (tree.age / 50.0).clamp(0.32, 1.35);
+    let (radius, density) = match tree.stand {
+        Stand::Ridge => (4.5, 0.80),
+        Stand::Glade => (5.0, 0.56),
+        Stand::Shade => (7.5, 0.86),
+        Stand::Knoll => (8.5, 0.72),
+    };
+    (
+        radius * age,
+        0.18 + 0.10 * radius * age,
+        density * age.min(1.0),
+    )
 }
 
 /// Canopy and trunk shade at a place: how far the trees standing round it
@@ -162,8 +270,6 @@ pub(super) struct Shade {
 }
 
 impl Shade {
-    const CORE: f64 = 3.8;
-    const REACH: f64 = 9.0;
     const CELL: f64 = 12.5;
 
     pub(super) fn new(trees: &[LandscapeTree]) -> Self {
@@ -203,25 +309,22 @@ impl Shade {
             .map(move |&i| (i, (trees[i].position.x - x).hypot(trees[i].position.z - z)))
     }
 
+    /// Broad shade occupies 0..0.48. Only root collars can lift it to
+    /// 0.82, leaving the top of the range for the distant wooded apron.
     pub(super) fn at(&self, trees: &[LandscapeTree], x: f64, z: f64) -> f64 {
-        let open: f64 = self
-            .reaches(trees, x, z)
-            .map(|(i, reach)| {
-                let maturity = (trees[i].age / 50.0).clamp(0.55, 1.35);
-                let core_r = Self::CORE * maturity;
-                let reach_r = Self::REACH * maturity;
-                let core = 1.0 - smoothstep(0.8, core_r, reach);
-                let crown = 1.0 - smoothstep(core_r * 0.75, reach_r, reach);
-                (1.0 - 0.68 * core) * (1.0 - 0.44 * crown)
-            })
-            .product();
-        1.0 - open
+        let (mut light, mut contact) = (1.0, 0.0_f64);
+        for (i, dist) in self.reaches(trees, x, z) {
+            let (crown, root, density) = footprint(&trees[i]);
+            light *= 1.0 - density * (1.0 - smoothstep(0.25 * crown, crown, dist));
+            contact = contact.max(1.0 - smoothstep(root, root + 1.65, dist));
+        }
+        let shade = 0.48 * (1.0 - light);
+        shade + (0.82 - shade) * contact
     }
 
-    /// How far the nearest trunk stands, within one cell; infinite past it.
-    pub(super) fn nearest(&self, trees: &[LandscapeTree], x: f64, z: f64) -> f64 {
+    pub(super) fn root_clearance(&self, trees: &[LandscapeTree], x: f64, z: f64) -> f64 {
         self.reaches(trees, x, z)
-            .map(|(_, reach)| reach)
+            .map(|(i, dist)| dist - footprint(&trees[i]).1)
             .fold(f64::INFINITY, f64::min)
     }
 }
@@ -230,8 +333,7 @@ impl Shade {
 /// from the height field's central differences, and each vertex's cover.
 pub fn landscape_terrain(trees: &[LandscapeTree]) -> TerrainMesh {
     let n = RESOLUTION;
-    let spacing = EXTENT_M / (n - 1) as f64;
-    let coord = |i: usize| -EXTENT_M / 2.0 + i as f64 * spacing;
+    let spacing = SPACING;
     let heights: Vec<f64> = (0..n * n)
         .map(|k| terrain_height(coord(k % n), coord(k / n)))
         .collect();
@@ -250,14 +352,13 @@ pub fn landscape_terrain(trees: &[LandscapeTree]) -> TerrainMesh {
             let (b, f) = (row.saturating_sub(1), (row + 1).min(n - 1));
             let gx = (height(r, row) - height(l, row)) / ((r - l) as f64 * spacing);
             let gz = (height(col, f) - height(col, b)) / ((f - b) as f64 * spacing);
-            let len = (gx * gx + 1.0 + gz * gz).sqrt();
-            let normal = [-gx / len, 1.0 / len, -gz / len];
+            let normal = ground_normal(gx, gz);
             let slope = 1.0 - normal[1];
             let far_wood = smoothstep(222.0, 262.0, x.hypot(z));
             let meadow_cover = meadow(x, z, slope) * (1.0 - far_wood);
             // Trees shade the floor below 0.82, so the far woods' whole
             // shade alone reaches the shader's unbroken-woodland paint.
-            let trunk_shade = 0.82 * shade.at(trees, x, z);
+            let trunk_shade = shade.at(trees, x, z);
             let canopy_shade = 1.0 - (1.0 - trunk_shade) * (1.0 - far_wood);
             mesh.positions
                 .push([x as f32, height(col, row) as f32, z as f32]);
@@ -283,6 +384,52 @@ pub fn landscape_terrain(trees: &[LandscapeTree]) -> TerrainMesh {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn flight_clears_the_rendered_mesh_at_sixty_frames_per_second() {
+        use super::super::{landscape_camera_at, FLIGHT_SECONDS};
+        for frame in 0..=(FLIGHT_SECONDS * 60.0) as u32 {
+            let eye = landscape_camera_at(f64::from(frame) / 60.0).position;
+            assert!(eye.y - mesh_height(eye.x, eye.z) >= 2.8, "frame {frame}");
+        }
+    }
+
+    #[test]
+    fn site_fields_follow_the_ground_and_drainage() {
+        for z in (-200..=200).step_by(11).map(f64::from) {
+            let bank = site(creek_x(z) + 5.6, z);
+            assert!(bank.moisture > 0.9 && bank.exposure == 0.0);
+            for d in [-150.0, -35.0, 0.0, 64.0, 165.0] {
+                let x = creek_x(z) + d;
+                let s = site(x, z);
+                assert_eq!(s, site(x, z));
+                assert_eq!(s.height, terrain_height(x, z));
+                assert!((s.normal.iter().map(|a| a * a).sum::<f64>() - 1.0).abs() < 1e-12);
+                assert_eq!(s.slope, 1.0 - s.normal[1]);
+                for field in [s.slope, s.moisture, s.meadow, s.rock, s.exposure] {
+                    assert!((0.0..=1.0).contains(&field));
+                }
+                if d.abs() >= 150.0 {
+                    assert!(s.moisture < bank.moisture && s.exposure > 0.0);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn mesh_height_tracks_both_uploaded_triangles() {
+        let mesh = landscape_terrain(&[]);
+        for cell in mesh.indices.chunks_exact(6).step_by(137) {
+            for tri in cell.chunks_exact(3) {
+                let [a, b, c] = [0, 1, 2].map(|i| mesh.positions[tri[i] as usize].map(f64::from));
+                for t in [0.0, 0.3, 1.0] {
+                    let [x, y, z] =
+                        [0, 1, 2].map(|i| a[i] * t + (1.0 - t) * (0.4 * b[i] + 0.6 * c[i]));
+                    assert!((mesh_height(x, z) - y).abs() < 1e-6, "{x} {z}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn water_lies_flat_on_the_bed_and_the_flanks_rise_into_ridges() {

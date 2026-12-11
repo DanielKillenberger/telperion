@@ -52,7 +52,7 @@ fn extract(in: PostVarying) -> @location(0) vec4<f32> {
     let knee = max(params.grade.y, 1e-4);
     let soft = clamp(bright - threshold + knee, 0.0, 2.0 * knee);
     let kept = max(soft * soft / (4.0 * knee), bright - threshold) / max(bright, 1e-4);
-    let warm = vec3<f32>(1.04, 1.0, 0.9);
+    let warm = vec3<f32>(1.018, 1.0, 0.966);
     return vec4<f32>(colour * kept * warm, 1.0);
 }
 
@@ -77,14 +77,14 @@ fn blur(in: PostVarying) -> @location(0) vec4<f32> {
 fn composite(in: PostVarying) -> @location(0) vec4<f32> {
     let scene = post_source(in.uv);
     let glow = textureSampleLevel(glow_tex, post_sampler, in.uv, 0.0).rgb;
-    var colour = scene + glow * vec3<f32>(1.06, 0.99, 0.88) * params.grade.z;
+    var colour = scene + glow * params.grade.z;
     colour = colour / (vec3<f32>(1.0) + max(colour - vec3<f32>(0.85), vec3<f32>(0.0)) * 0.35);
     // A gentle S-curve in a perceptual space, mixed in lightly so the
     // shadows keep their detail.
     let p = sqrt(clamp(colour, vec3<f32>(0.0), vec3<f32>(1.0)));
     let curved = p * p * (vec3<f32>(3.0) - 2.0 * p);
-    let graded = mix(p, curved, 0.12);
-    colour = graded * graded * vec3<f32>(1.015, 1.0, 0.975);
+    let graded = mix(p, curved, 0.095);
+    colour = graded * graded * vec3<f32>(1.005, 1.0, 0.993);
     let d = in.uv - vec2<f32>(0.5);
     let r2 = 2.0 * dot(d, d);
     colour *= 1.0 - params.grade.w * r2;

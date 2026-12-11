@@ -103,7 +103,11 @@ fn vertex(in: GrowthVertex) -> GrowthVarying {
     var out: GrowthVarying;
     out.clip = u.view_projection * vec4<f32>(world, 1.0);
     out.world = world;
-    out.normal = growth_turn(in.normal, s, c);
+    // Inverse transpose of the local lean and horizontal wind shear.
+    // A quadratic tip displacement contributes its derivative to the normal.
+    let turned = growth_turn(in.normal, s, c);
+    let shear = vec2<f32>(c, -s) * in.rot_tint.y + along * (3.0 * bend) + across * (2.0 * flutter);
+    out.normal = vec3<f32>(turned.x, turned.y - dot(turned.xz, shear), turned.z);
     out.rise = in.rise;
     out.hint = in.hint;
     out.shade = in.rot_tint.z;
@@ -139,7 +143,10 @@ fn growth_tap(uv: vec2<f32>, z: f32) -> f32 {
 
 /// The forest's wide map: four rotated hardware taps, or one where wide.
 fn growth_wide_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
-    let receiver = world + normal * u.shadow_offset.x;
+    // At normal incidence the receiver needs little separation. Keep
+    // the full offset only where a grazing ray runs along the surface.
+    let incidence = clamp(dot(normal, u.sun_direction.xyz), 0.0, 1.0);
+    let receiver = world + normal * (u.shadow_offset.x * (1.0 - 0.55 * incidence));
     let position = u.light_view_projection * vec4<f32>(receiver, 1.0);
     let ndc = position.xyz / position.w;
     let uv = vec2<f32>(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y);
@@ -163,13 +170,14 @@ fn growth_near_tap(uv: vec2<f32>, z: f32) -> f32 {
 /// The near cascade where it reaches, blended into the wide map at its rim.
 fn growth_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
     if (near_cascade.params.x > 0.5) {
-        let near_recv = world + normal * near_cascade.params.z;
+        let incidence = clamp(dot(normal, u.sun_direction.xyz), 0.0, 1.0);
+        let near_recv = world + normal * (near_cascade.params.z * (1.0 - 0.65 * incidence));
         let near_pos = near_cascade.matrix * vec4<f32>(near_recv, 1.0);
         let near_ndc = near_pos.xyz / near_pos.w;
         let near_uv = vec2<f32>(0.5 + 0.5 * near_ndc.x, 0.5 - 0.5 * near_ndc.y);
         let edge = min(min(near_uv.x, 1.0 - near_uv.x), min(near_uv.y, 1.0 - near_uv.y));
         if (edge > 0.02 && near_ndc.z >= 0.0 && near_ndc.z <= 1.0) {
-            let reach = near_cascade.params.y * max(near_cascade.params.w * 0.5, 0.5);
+            let reach = near_cascade.params.y * max(near_cascade.params.w * 0.41, 0.5);
             let o0 = vec2<f32>(0.75, 0.25) * reach;
             let o1 = vec2<f32>(-0.25, 0.75) * reach;
             let near_val = 0.25 * (
@@ -197,7 +205,9 @@ fn growth_shade(in: GrowthVarying, front: bool) -> vec3<f32> {
     if (!front) {
         facing = -facing;
     }
-    let n = normalize(mix(facing, vec3<f32>(0.0, 1.0, 0.0), 0.55));
+    let up = vec3<f32>(0.0, 1.0, 0.0);
+    let sky_share = select(0.54, 0.36, kind.fade.w == 1.0);
+    let n = normalize(mix(facing, up, sky_share));
     let rise = clamp(in.rise, 0.0, 1.0);
     var albedo = mix(kind.root.rgb, kind.tip.rgb, smoothstep(0.0, 0.85, rise));
     let tipped = smoothstep(0.62, 1.0, rise) * (0.25 + 0.75 * in.tint);
@@ -205,7 +215,7 @@ fn growth_shade(in: GrowthVarying, front: bool) -> vec3<f32> {
     albedo = max(hue_shift(albedo * (0.8 + 0.4 * in.hint), (in.tint - 0.5) * 0.035), vec3<f32>(0.0));
 
     let towards = u.sun_direction.xyz;
-    let sun_seen = growth_sunlight(in.world, vec3<f32>(0.0, 1.0, 0.0));
+    let sun_seen = growth_sunlight(in.world, normalize(mix(up, n, 0.32)));
     let wrap = clamp((dot(n, towards) + 0.3) / 1.3, 0.0, 1.0);
     let direct = u.sun.rgb * wrap * sun_seen;
     var occlusion = (1.0 - 0.45 * clamp(in.shade, 0.0, 1.0)) * (0.45 + 0.55 * rise);
@@ -214,9 +224,12 @@ fn growth_shade(in: GrowthVarying, front: bool) -> vec3<f32> {
     // dark dash; a sunlit one keeps its warm backlit pop unchanged.
     let shadowed = select(0.0, 1.0 - sun_seen, kind.fade.w < 0.5);
     occlusion = mix(occlusion, 0.6 + 0.4 * occlusion, 0.7 * shadowed) * (1.0 + 0.2 * shadowed);
-    let sky_light = ambient(n) * occlusion;
+    let contact = smoothstep(0.48, 0.8, in.shade) * (1.0 - rise);
+    let sky_light = ambient(n) * occlusion * (1.0 - 0.42 * contact);
     let behind = clamp(dot(-to_eye, towards), 0.0, 1.0);
-    let through = u.sun.rgb * (behind * behind * behind * sun_seen * rise * kind.fade.z);
+    let back = max(dot(-facing, towards), 0.0);
+    let scatter = (0.12 + 0.82 * behind * behind * behind) * (0.28 + 0.72 * back);
+    let through = u.sun.rgb * (scatter * sun_seen * rise * kind.fade.z);
     let mirrored = max(dot(reflect(-towards, n), to_eye), 0.0);
     let glint = pow(mirrored, 16.0) * 0.04 * sun_seen;
     let radiance = albedo * (sky_light + direct) + through * kind.tip.rgb * 1.2
@@ -254,7 +267,16 @@ fn stone_shade(in: GrowthVarying) -> vec3<f32> {
     let speck = value_noise(p.xy * 31.0 + vec2<f32>(p.z * 17.0));
     var albedo = mix(kind.root.rgb, kind.tip.rgb, smoothstep(0.25, 0.75, h0 * 0.7 + in.tint * 0.6));
     albedo *= (0.78 + 0.3 * grain) * (0.9 + 0.22 * speck) * (0.85 + 0.3 * in.hint);
-    let moss = smoothstep(0.54, 0.78, n_geo.y + (grain - 0.5) * 0.32 + 0.12 * in.shade + 0.1 * in.rise);
+    // Fractures follow the same tilted bedding as the gorge. Pale mineral
+    // veins sit just above dark, damp joints. Fade before subpixel speckle.
+    let level = p.y + dot(p.xz, vec2<f32>(0.054, -0.032));
+    let seam = fract(level * 3.2 + 0.36 * h0 + 0.16 * in.tint);
+    let crack = (1.0 - smoothstep(0.02, 0.095, abs(seam - 0.45))) * near;
+    let vein = (1.0 - smoothstep(0.01, 0.045, abs(seam - 0.55))) * near;
+    albedo *= (1.0 - 0.36 * crack) * (1.0 + 0.31 * vein);
+    let damp = 1.0 - smoothstep(kind.tip.w + 0.12, kind.tip.w + 1.3, p.y);
+    let cap = n_geo.y + (grain - 0.5) * 0.35 + 0.27 * in.shade + 0.09 * damp;
+    let moss = smoothstep(0.60, 0.93, cap) * smoothstep(0.28, 0.67, h0 + 0.15 * in.shade);
     albedo = mix(albedo, kind.accent.rgb * (0.75 + 0.5 * h0), moss);
     let wet = 1.0 - smoothstep(kind.tip.w + 0.05, kind.tip.w + 0.30, p.y);
     albedo *= 1.0 - 0.45 * wet;
@@ -263,11 +285,11 @@ fn stone_shade(in: GrowthVarying) -> vec3<f32> {
     let sun_seen = growth_sunlight(p, n_geo);
     let terminator = smoothstep(-0.05, 0.12, dot(n_geo, towards));
     let direct = u.sun.rgb * max(dot(n, towards), 0.0) * terminator * sun_seen;
-    let under = smoothstep(-0.7, 0.4, n_geo.y);
+    let under = smoothstep(-0.7, 0.4, n_geo.y) * smoothstep(0.08, 0.39, in.rise);
     let sky_light = ambient(n) * (1.0 - 0.4 * clamp(in.shade, 0.0, 1.0)) * (0.45 + 0.55 * under);
     let half_way = normalize(towards + to_eye);
     let lit = max(dot(n, half_way), 0.0);
-    let gloss = pow(lit, 14.0) * 0.025 * (1.0 - moss) + pow(lit, 60.0) * 0.35 * wet;
+    let gloss = pow(lit, 14.0) * 0.025 * (1.0 - moss) + pow(lit, 86.0) * 0.41 * wet * (1.0 - 0.65 * moss);
     var seen_sky = reflect(-to_eye, n);
     seen_sky.y = abs(seen_sky.y);
     let rim = 1.0 - clamp(dot(n, to_eye), 0.0, 1.0);

@@ -144,7 +144,10 @@ fn terrain_tap(uv: vec2<f32>, z: f32) -> f32 {
 }
 
 fn terrain_wide_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
-    let receiver = world + normal * u.shadow_offset.x;
+    // At normal incidence the receiver needs little separation. Keep
+    // the full offset only where a grazing ray runs along the surface.
+    let incidence = clamp(dot(normal, u.sun_direction.xyz), 0.0, 1.0);
+    let receiver = world + normal * (u.shadow_offset.x * (1.0 - 0.55 * incidence));
     let position = u.light_view_projection * vec4<f32>(receiver, 1.0);
     let ndc = position.xyz / position.w;
     let uv = vec2<f32>(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y);
@@ -167,13 +170,14 @@ fn terrain_near_tap(uv: vec2<f32>, z: f32) -> f32 {
 
 fn terrain_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
     if (near_cascade.params.x > 0.5) {
-        let near_recv = world + normal * near_cascade.params.z;
+        let incidence = clamp(dot(normal, u.sun_direction.xyz), 0.0, 1.0);
+        let near_recv = world + normal * (near_cascade.params.z * (1.0 - 0.65 * incidence));
         let near_pos = near_cascade.matrix * vec4<f32>(near_recv, 1.0);
         let near_ndc = near_pos.xyz / near_pos.w;
         let near_uv = vec2<f32>(0.5 + 0.5 * near_ndc.x, 0.5 - 0.5 * near_ndc.y);
         let edge = min(min(near_uv.x, 1.0 - near_uv.x), min(near_uv.y, 1.0 - near_uv.y));
         if (edge > 0.02 && near_ndc.z >= 0.0 && near_ndc.z <= 1.0) {
-            let reach = near_cascade.params.y * max(near_cascade.params.w * 0.5, 0.5);
+            let reach = near_cascade.params.y * max(near_cascade.params.w * 0.41, 0.5);
             let o0 = vec2<f32>(0.75, 0.25) * reach;
             let o1 = vec2<f32>(-0.25, 0.75) * reach;
             let near_val = 0.25 * (
@@ -198,7 +202,8 @@ fn terrain_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
 }
 
 /// The ground's lit colour at one fragment, before the tone curve.
-fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>, raw_cover: vec4<f32>) -> vec3<f32> {
+fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
+    raw_cover: vec4<f32>, mirror: bool) -> vec3<f32> {
     let n_geo = normalize(normal);
     let place = world.xz;
     let dx = dpdx(world);
@@ -208,17 +213,10 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>, raw_cover
     let shade = cover.w;
     let steep = 1.0 - n_geo.y;
 
-    // Tens of metres, metres, then a few centimetres: patches, tufts, grit.
-    let broad = terrain_fbm(place / 27.0, 3);
-    let patches = terrain_fbm(place / 9.0 + vec2<f32>(31.0, -17.0), 2);
-    let mid = terrain_band(place, 2.4, texel, vec2<f32>(11.0, -7.0));
-    let fine = terrain_band(place, 0.42, texel, vec2<f32>(-3.0, 5.0));
-    let grit = terrain_band(place, 0.11, texel, vec2<f32>(7.0, 2.0));
-
     // Signed distance from the waterline, decoded from cover.x (0.5 = edge,
     // +-6 m full span). Noise wobble is gated to the transition band so
     // cover.x == 0.0 is always strictly dry land and 1.0 always open water.
-    let water_band = smoothstep(0.0, 0.15, cover.x) * smoothstep(1.0, 0.85, cover.x);
+    let water_band = smoothstep(0.0, 0.15, cover.x) * (1.0 - smoothstep(0.85, 1.0, cover.x));
     let wander = (2.6 * (terrain_fbm(place * vec2<f32>(0.2, 0.08) + vec2<f32>(3.1, 7.7), 3) - 0.5)
         + 0.6 * (value_noise(place * vec2<f32>(0.9, 0.45) + vec2<f32>(-4.0, 2.0)) - 0.5))
         * water_band;
@@ -236,7 +234,8 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>, raw_cover
     // +-3 m full span). Four octaves of world noise wave the edge by about
     // 0.45 m and tufts push in over it, gated to the transition band so
     // cover.z == 0.0 is strictly off-path and 1.0 full path.
-    let path_band = smoothstep(0.0, 0.15, cover.z) * smoothstep(1.0, 0.85, cover.z);
+    let mid = terrain_band(place, 2.4, texel, vec2<f32>(11.0, -7.0));
+    let path_band = smoothstep(0.0, 0.15, cover.z) * (1.0 - smoothstep(0.85, 1.0, cover.z));
     let jitter = terrain_fbm(place / 1.9 + vec2<f32>(9.0, 1.0), 4) - 0.5;
     let tufts = terrain_band(place, 0.35, texel, vec2<f32>(-1.2, 6.3)) - 0.5;
     let wobble = (2.6 * jitter * (0.4 + 0.6 * terrain_pass(texel / 0.6))
@@ -244,6 +243,27 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>, raw_cover
         * path_band;
     let from_path = (0.5 - cover.z) * 6.0 + wobble;
     let scuff = 0.22 + fwidth(from_path);
+
+    // All derivatives above are uniform across a quad. Mirror terrain
+    // has no second reflection and never needs the streambed shader.
+    if (mirror && world.y < reflection_info.w + MIRROR_CLIP) {
+        discard;
+    }
+    let sun_seen = terrain_sunlight(world, n_geo);
+    var creek = vec3<f32>(0.0);
+    if (!mirror && open > 0.0) {
+        creek = terrain_water(world, clip, from_water, sun_seen, shade, texel);
+        if (open >= 1.0) {
+            return terrain_haze(world, creek);
+        }
+    }
+
+    // Tens of metres, metres, then a few centimetres: patches, tufts, grit.
+    let broad = terrain_fbm(place / 27.0, 3);
+    let patches = terrain_fbm(place / 9.0 + vec2<f32>(31.0, -17.0), 2);
+    let fine = terrain_band(place, 0.42, texel, vec2<f32>(-3.0, 5.0));
+    let grit = terrain_band(place, 0.11, texel, vec2<f32>(7.0, 2.0));
+
     let trodden = select(
         select(1.0 - smoothstep(-scuff, scuff, from_path), 1.0, cover.z >= 1.0),
         0.0,
@@ -275,11 +295,14 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>, raw_cover
 
     // Weathered grey stone where the slope steepens: strata banded by
     // height, ledge faces dark in their crevices, moss facing the sky.
-    let strata = value_noise(vec2<f32>(world.y / 1.3 + mid * 1.6, 0.5));
-    let crevice = smoothstep(0.55, 0.95, fract(terrain_terrace(place)));
+    // The same dipping beds as ground.rs, weathered into thinner seams.
+    let bed = world.y + dot(place, vec2<f32>(0.054, -0.032));
+    let strata = value_noise(vec2<f32>(bed / 1.5 + mid * 0.35, 0.5));
+    let seam = abs(fract(bed / 1.5 + 0.13 * fine) - 0.5);
+    let crevice = (1.0 - smoothstep(0.01, 0.095, seam)) * terrain_pass(texel / 0.32);
     var rock = mix(ROCK_GREY, ROCK_LICHEN, strata) * (0.7 + 0.55 * fine) * (1.0 - 0.42 * crevice);
     rock = mix(rock, MOSS, smoothstep(0.55, 0.8, patches) * 0.6 * smoothstep(0.5, 0.8, n_geo.y));
-    let rocky = smoothstep(0.14, 0.3, steep + 0.12 * (mid - 0.5));
+    let rocky = smoothstep(0.095, 0.26, steep + 0.055 * (mid - 0.5));
     albedo = mix(albedo, rock, rocky);
 
     // The trodden path: warm packed loam in gravelly patches, pale pebbles
@@ -302,18 +325,20 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>, raw_cover
 
     // Roots: humus and golden fallen litter gathered at every trunk's
     // collar, so the tree stands in the ground rather than on it.
-    let root = smoothstep(0.35, 0.72, shade) * (1.0 - rocky) * (1.0 - trodden) * (1.0 - deep_wood);
+    let root = smoothstep(0.48, 0.76, shade) * (1.0 - rocky) * (1.0 - trodden) * (1.0 - deep_wood);
     let litter = mix(ROOT_LITTER, HUMUS, smoothstep(0.3, 0.7, patches)) * (0.75 + 0.5 * fine);
-    albedo = mix(albedo, litter, root * 0.65);
+    let duff = smoothstep(0.09, 0.45, shade) * (1.0 - rocky) * (1.0 - deep_wood);
+    let leaves = smoothstep(0.48, 0.76, grit * 0.7 + fine * 0.3);
+    albedo = mix(albedo, litter * (0.8 + 0.55 * leaves), max(root * 0.77, duff * leaves * 0.58));
 
-    // The wet shore: the bank's own ground darkened by water to 0.58-0.72
+    // The wet shore: the bank's own ground darkened by water to 0.46-0.76
     // of itself, pebbles showing through it and drying pale over the 1.4 m
     // above the waterline. Strictly zero when cover.x == 0.0.
     let up_shore = from_water + 0.3 * (fine - 0.5);
     let shore = select(1.0 - smoothstep(0.6, 1.4, up_shore), 0.0, cover.x <= 0.0);
     let dry = smoothstep(0.1, 1.2, up_shore) * smoothstep(0.55, 0.78, fine);
     let cobbles = smoothstep(0.55, 0.8, terrain_band(place, 0.13, texel, vec2<f32>(3.0, -6.0)));
-    let damp = albedo * (0.58 + 0.14 * fine);
+    let damp = albedo * (0.46 + 0.18 * fine + 0.12 * dry);
     let wet = mix(damp, PEBBLE * mix(0.6, 0.9, dry) * (0.85 + 0.3 * grit), cobbles * 0.6);
     albedo = mix(albedo, wet, shore);
 
@@ -321,10 +346,9 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>, raw_cover
 
     // Golden sun, cool sky fill grounded by interlocking canopy & root AO,
     // and warm sunlit valley bounce suppressed beneath dense groves.
-    let sun_seen = terrain_sunlight(world, n_geo);
     let towards = u.sun_direction.xyz;
     let terminator = smoothstep(-0.05, 0.12, dot(n_geo, towards));
-    let grove_ao = 1.0 - 0.44 * smoothstep(0.08, 0.82, shade);
+    let grove_ao = 1.0 - 0.38 * smoothstep(0.05, 0.48, shade);
     let occlusion = grove_ao * (1.0 - 0.42 * root);
     let direct = u.sun.rgb * max(dot(n, towards), 0.0) * terminator * sun_seen * (1.0 - 0.25 * root);
     let bounce = u.sun.rgb * vec3<f32>(1.0, 0.82, 0.6) * (0.024 * (1.0 - 0.72 * shade));
@@ -345,8 +369,8 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>, raw_cover
     var radiance = albedo * (sky_light + direct) + glow * albedo * 6.0 + sheen
         + u.sun.rgb * (gloss * sun_seen * terminator);
 
-    if (open > 0.0) {
-        radiance = mix(radiance, terrain_water(world, clip, from_water, sun_seen, shade, texel), open);
+    if (!mirror) {
+        radiance = mix(radiance, creek, open);
     }
     return terrain_haze(world, radiance);
 }
@@ -356,7 +380,7 @@ fn fragment(in: TerrainVarying) -> @location(0) vec4<f32> {
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(normalize(in.normal)), 1.0);
     }
-    return vec4<f32>(tone(terrain_shade(in.clip.xy, in.normal, in.world, in.cover)), 1.0);
+    return vec4<f32>(tone(terrain_shade(in.clip.xy, in.normal, in.world, in.cover, false)), 1.0);
 }
 
 /// The ground in the creek's mirror: the same shading, kept only above the
@@ -364,9 +388,6 @@ fn fragment(in: TerrainVarying) -> @location(0) vec4<f32> {
 /// front of the banks, trees and sky it mirrors.
 @fragment
 fn mirror_fragment(in: TerrainVarying) -> @location(0) vec4<f32> {
-    let colour = terrain_shade(in.clip.xy, in.normal, in.world, in.cover);
-    if (in.world.y < reflection_info.w + MIRROR_CLIP) {
-        discard;
-    }
+    let colour = terrain_shade(in.clip.xy, in.normal, in.world, in.cover, true);
     return vec4<f32>(tone(colour), 1.0);
 }

@@ -81,12 +81,12 @@ fn valley_fbm(p: vec2<f32>, octaves: i32, fine: f32) -> f32 {
 /// over cells about 1.1 km across, thresholded into banks whose cover
 /// itself drifts over tens of kilometres.
 fn valley_cumulus(place: vec2<f32>, fine: f32) -> f32 {
-    let q = place / 1100.0;
+    let q = place / 805.0;
     let warp = vec2<f32>(
         valley_fbm(q * 0.7 + vec2<f32>(4.1, 9.3), 3, 1.0),
         valley_fbm(q * 0.7 + vec2<f32>(-6.2, 1.4), 3, 1.0),
     ) - 0.5;
-    let raw = valley_fbm(q + 1.5 * warp, 5, fine);
+    let raw = valley_fbm(q + 0.86 * warp, 5, fine);
     let cover = value_noise(place / 9000.0 + vec2<f32>(2.7, -1.9));
     return smoothstep(0.43 + 0.08 * cover, 0.70, raw);
 }
@@ -106,14 +106,19 @@ fn valley_bank(direction: vec3<f32>, facing: f32, rise: f32, drift: vec2<f32>) -
     let across = u.sun_direction.xz;
     let toward = across / max(length(across), 1e-3);
     let ahead = valley_cumulus(place + toward * 260.0, fine);
-    let lit = exp(-2.6 * max(ahead - 0.3 * density, 0.0)) * (1.0 - 0.4 * density);
+    // Grazing sunlight crosses a longer section of the cloud. Let an
+    // exposed crest catch the sun while the optically thick base stays cool.
+    let path = mix(3.25, 1.75, clamp(u.sun_direction.y, 0.0, 1.0));
+    let optical_depth = path * (0.82 * ahead + 0.28 * density);
+    let rim = max(density - ahead, 0.0);
+    let lit = clamp(exp(-optical_depth) + 0.52 * rim, 0.0, 1.0);
     let crest = u.sun.rgb * vec3<f32>(0.22, 0.21, 0.19) + u.sky_horizon.rgb * 0.25;
     let slate = mix(u.sky_horizon.rgb, u.sky_zenith.rgb, 0.45) * vec3<f32>(0.78, 0.80, 0.98)
         + u.sun.rgb * 0.025;
-    let edge = smoothstep(0.0, 0.3, density) * (1.0 - density);
+    let edge = smoothstep(0.0, 0.3, density) * (1.0 - density) + 0.24 * rim;
     let silver = u.sun.rgb * (0.018 * valley_phase(facing, 0.72) * edge);
     let colour = mix(slate, crest, lit) + silver;
-    return vec4<f32>(colour, density * rise * 0.96);
+    return vec4<f32>(colour, (1.0 - exp(-2.75 * density)) * rise);
 }
 
 /// The cirrus veil: softly warped high filaments catching the low sun's gold.
@@ -156,9 +161,9 @@ fn valley_mountains(direction: vec3<f32>, clear: vec3<f32>, facing: f32) -> vec3
     let sun_side = dot(tang, sun_h);
     let sun_glow = u.sun.rgb * vec3<f32>(1.0, 0.84, 0.60) * (0.010 * valley_phase(facing, 0.68));
     // Cool atmospheric perspective sky-haze blend (never a flat solid beige wall).
-    let cool_haze = mix(u.sky_horizon.rgb, valley_cerulean(), 0.34) * vec3<f32>(0.88, 0.90, 0.96) + sun_glow;
+    let cool_haze = mix(u.sky_horizon.rgb, valley_cerulean(), 0.50) * vec3<f32>(0.88, 0.90, 0.96) + sun_glow;
     let warm_mist = u.sky_horizon.rgb * vec3<f32>(0.94, 0.90, 0.84) + sun_glow;
-    let haze_d = max(u.atmosphere.y, 240.0);
+    let haze_d = max(u.atmosphere.y, 1.0);
 
     var out = clear;
     // Far-to-near painter's order: distant hazy alpine ridge -> closer forested hills.
@@ -172,9 +177,10 @@ fn valley_mountains(direction: vec3<f32>, clear: vec3<f32>, facing: f32) -> vec3
         let freq = 2.5 + 0.75 * lf;
         let seed = vec2<f32>(lf * 13.7 + 4.2, lf * -9.3 + 1.8);
         let jagged = select(0.0, select(0.036, 0.020, layer == 1), layer <= 1);
-        // Gentle, rolling alpine horizons (-0.035..+0.055) with natural valley dips.
-        let base_y = -0.042 + 0.014 * lf;
-        let amp_y = 0.056 + 0.012 * lf;
+        // Space the nearer foothills down into the valley. The camera's
+        // height changes their apparent elevation, including in the mirror.
+        let base_y = -0.078 + 0.021 * lf - u.eye.y / dist;
+        let amp_y = 0.116 + 0.006 * lf;
 
         let h0 = ridge_height(ring, freq, seed, jagged);
         let ridge_y = base_y + amp_y * h0;
@@ -189,9 +195,9 @@ fn valley_mountains(direction: vec3<f32>, clear: vec3<f32>, facing: f32) -> vec3
         let ring_r = normalize(ring + tang * eps);
         let h1 = ridge_height(ring_r, freq, seed, 0.0);
         let slope = clamp((h1 - h0) / eps * 0.60, -1.0, 1.0);
-        let depth_below = clamp((ridge_y - direction.y) / max(amp_y, 0.02), 0.0, 1.0);
+        let depth_below = max((ridge_y - direction.y) / amp_y, 0.0);
         let flank_tex = valley_fbm(
-            ring * (6.5 + 2.0 * lf) + vec2<f32>(depth_below * 5.0, -depth_below * 4.0) + seed,
+            ring * (18.5 + 2.0 * lf) + vec2<f32>(depth_below * 1.9, -depth_below * 1.3) + seed,
             3,
             1.0,
         );
@@ -211,9 +217,12 @@ fn valley_mountains(direction: vec3<f32>, clear: vec3<f32>, facing: f32) -> vec3
 
         // Match foreground aerial perspective seamlessly: nearest hills already sit
         // behind the 560 m valley in golden-cool atmospheric haze (no harsh dark bar).
-        let fog = clamp(0.64 + 0.09 * lf - 0.06 * (1.0 - exp(-dist / (haze_d * 2.5))), 0.55, 0.90);
-        let trough_mist = smoothstep(0.32, 1.0, depth_below) * (0.22 + 0.08 * lf);
-        let atm = mix(cool_haze, warm_mist, 0.42 + 0.38 * trough_mist);
+        // Progressively lose contrast into the same mood as the valley.
+        // Retain the near silhouette in mist and far relief at noon.
+        let extinction = 1.0 - exp(-dist / (haze_d * 3.1));
+        let fog = 0.29 + 0.53 * extinction + 0.029 * lf - (0.12 * lit + 0.09 * flank_tex - 0.09) * (1.0 - extinction);
+        let trough_mist = smoothstep(0.22, 0.97, depth_below) * (0.24 + 0.12 * lf) * (1.3 - flank_tex);
+        let atm = mix(cool_haze, warm_mist, 0.22 + 0.26 * max(facing, 0.0) + 0.33 * trough_mist);
         let layer_col = mix(shaded, atm, clamp(fog + trough_mist * (1.0 - fog) * 0.55, 0.0, 0.92));
         let far_fade = select(1.0, 0.68, layer == 3);
         out = mix(out, layer_col, mask * far_fade);
@@ -251,7 +260,7 @@ fn fragment(in: ValleySky) -> @location(0) vec4<f32> {
     colour += u.sun.rgb * vec3<f32>(1.0, 0.9, 0.7) * (24.0 * disc * (1.0 - bank.a) * (1.0 - 0.6 * veil.a));
     // Distant forested mountain ranges rise behind the sculpted valley so no view
     // ever drops into an abrupt horizon void.
-    if (direction.y < 0.14) {
+    if (direction.y < 0.14 + max(-u.eye.y, 0.0) / 780.0) {
         colour = valley_mountains(direction, colour, facing);
     }
     // A slow gradient stair-steps into bands at eight bits, so each pixel
