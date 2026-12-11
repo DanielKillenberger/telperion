@@ -1,6 +1,6 @@
 //! Texel-snapped 2-Cascade Shadow Map (CSM) support for `ForestRenderer`:
 //! pairs the wide forest shadow map (Cascade 1) with a tight 2048×2048 near
-//! cascade (~76 m span, ~3.7 cm/texel, Cascade 0) snapped to sun-space texels.
+//! cascade (108 m span, ~5.3 cm/texel, Cascade 0) snapped to sun-space texels.
 use bytemuck::{Pod, Zeroable};
 use telperion_core::{math::Vec3, surface::Bounds};
 

@@ -33,8 +33,7 @@ pub(crate) const HERO_WIND_BLEND_RATE: f32 = 0.02;
 /// Maximum per-frame step for easing Hero wind back onto `FarWindState` before
 /// a retiring Hero begins its Bayer crossfade back to `Mid`.
 pub(crate) const HERO_WIND_RETIRE_RATE: f32 = 0.06;
-/// Shadow-map texel width (m) at or above which `< 3 cm` twigs are sub-texel,
-/// so Hero trees cast static `Mid` wood shadows and wider foliage strides.
+/// Shadow-map width at which the view needs a second, snapped cascade.
 pub(crate) const WIDE_SHADOW_TEXEL_M: f64 = 0.02;
 
 /// Active candidate count and continuous clamped prefix share for any
@@ -48,16 +47,6 @@ pub(crate) fn active_foliage_count_for(span: FoliageSpan, target_prefix: f32) ->
     let share = target_prefix.clamp(floor_share, resident_share);
     let count = ((total * share).ceil() as u32).clamp(floor, span.resident_count);
     (count, share)
-}
-
-/// Effective wood geometry cast into the shared shadow map for a tree on a frame.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[repr(u8)]
-pub(crate) enum WoodCaster {
-    None = 0,
-    HeroDetail = 1,
-    HeroMid = 2,
-    Far = 3,
 }
 
 /// Lightweight per-tree metadata and arena spans (~1 KB CPU, zero per-tree GPU allocations).
@@ -75,7 +64,6 @@ pub(crate) struct ForestTree {
     pub(crate) crown: Option<Bounds>,
     pub(crate) leaf_reference: telperion_core::foliage::Reference,
     pub(crate) motion: telperion_core::motion::MotionRig,
-    pub(crate) material_id: u32,
     pub(crate) curve_span: Option<CurveSpan>,
     pub(crate) wood_far: Option<WoodSpan>,
     pub(crate) foliage: Option<FoliageSpan>,
@@ -218,7 +206,6 @@ impl ForestTree {
             crown,
             leaf_reference,
             motion: mesh.motion,
-            material_id,
             curve_span,
             wood_far,
             foliage,
@@ -233,41 +220,6 @@ impl ForestTree {
             hero_retiring: false,
             spawn_blend: 1.0,
         })
-    }
-
-    /// Wood span drawn in the batched shadow and reflection passes.
-    pub(crate) fn shadow_wood_span(&self, _tier: ForestTier) -> Option<WoodSpan> {
-        self.wood_far
-    }
-
-    pub(crate) fn shadow_wood_kind(
-        &self,
-        hero_slot: Option<&HeroSlot>,
-        tier: ForestTier,
-        wide_shadow: bool,
-    ) -> WoodCaster {
-        if !wide_shadow && tier == ForestTier::Hero {
-            if let Some(slot) = hero_slot {
-                if slot.detail_curve.is_some() {
-                    return WoodCaster::HeroDetail;
-                }
-                if slot.wood_mid_shadow.is_some() {
-                    return WoodCaster::HeroMid;
-                }
-            }
-        }
-        if self.wood_far.is_some() {
-            WoodCaster::Far
-        } else {
-            WoodCaster::None
-        }
-    }
-
-    /// Fixed camera-invariant shadow prefix share for valley CSM cascades
-    /// (`wide_shadow == true`), matching the tree's resident base foliage.
-    pub(crate) fn base_shadow_prefix(&self) -> f32 {
-        self.foliage
-            .map_or(1.0, |s| s.resident_share.clamp(1e-4, 1.0))
     }
 
     /// Active resident candidate count and continuous clamped prefix share for
@@ -318,58 +270,6 @@ impl ForestTree {
             slot.wind_revision = wind_revision;
             reset_hero_wind(slot, gpu)
         }
-    }
-
-    pub(crate) fn write_hero_light_uniform(
-        &self,
-        slot: &HeroSlot,
-        gpu: &Gpu,
-        world_row: &SceneRow,
-        world_light: &Light,
-    ) {
-        self.write_hero_light_into(&slot.light_uniform, slot, gpu, world_row, world_light);
-    }
-
-    pub(crate) fn write_hero_near_light_uniform(
-        &self,
-        slot: &HeroSlot,
-        gpu: &Gpu,
-        world_row: &SceneRow,
-        near_light: &Light,
-    ) {
-        self.write_hero_light_into(&slot.near_light_uniform, slot, gpu, world_row, near_light);
-    }
-
-    fn write_hero_light_into(
-        &self,
-        buffer: &wgpu::Buffer,
-        slot: &HeroSlot,
-        gpu: &Gpu,
-        world_row: &SceneRow,
-        world_light: &Light,
-    ) {
-        let local_light = self.placement.local_light(world_light);
-        let local_row = self.placement.local_scene_row(world_row);
-        let mut local_wind =
-            crate::scene::wind_uniforms(&local_row, self.motion, slot.wind_time, View::Whole);
-        let wind_blend = self.wind_blend();
-        if wind_blend < 0.999 {
-            let sway = self.far_wind.wind_sway();
-            local_wind[3][1] = sway[0];
-            local_wind[3][2] = sway[1];
-            local_wind[3][3] = sway[3];
-        }
-        crate::shadow::write_light(
-            gpu,
-            buffer,
-            &local_light,
-            1,
-            1.0,
-            [0.0; 4],
-            self.leaf_reference,
-            local_wind,
-            wind_blend,
-        );
     }
 
     /// Writes uniforms for optional flowering `organ` geometry on a detail slot.

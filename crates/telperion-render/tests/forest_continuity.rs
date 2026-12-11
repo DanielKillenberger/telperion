@@ -556,3 +556,73 @@ fn async_streaming_promotes_in_motion_without_post_stop_pop_burst() {
         "stopping camera at mid-range must not trigger a post-stop pop burst (mad={max_stop_mad:.4}, jump={max_stop_jump:.5})"
     );
 }
+
+/// A prewarmed slot changes residency only. With the camera, sun, visible
+/// prefix and wind held still, even a single changed shadow pixel is a pop.
+#[test]
+fn eight_tree_shadow_is_identical_when_detail_arrives_before_promotion() {
+    let Some(gpu) = common::gpu() else { return };
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    let mut family = Preset::OregonWhiteOak.parameters();
+    family.age = 22.0;
+    let mesh = std::sync::Arc::new(mesh::drawn(&family).unwrap());
+    // The last tree forces the wide cascade. The first casts into the near one.
+    for x in [0.0, -8.0, 8.0, -16.0, 16.0, -24.0, 24.0, 200.0] {
+        forest
+            .add_tree_streaming(
+                &mesh,
+                &family,
+                TreePlacement::new(Vec3::new(x, 0.0, 0.0), 0.0),
+            )
+            .unwrap();
+    }
+    forest.set_scene(SceneRow {
+        sun_azimuth: 138.0,
+        sun_elevation: 28.0,
+        wind_strength: 0.0,
+        ..Default::default()
+    });
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        prewarm: 0.0,
+        ..Default::default()
+    });
+    let camera = Camera {
+        position: Vec3::new(0.0, 7.0, 20.0),
+        target: Vec3::new(0.0, 2.0, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 800.0,
+    };
+    let before = forest.render(&camera, 640, 360).unwrap();
+    assert!(before.has_subject());
+    forest.submit_hero_mesh(0, mesh).unwrap();
+    let after = forest.render(&camera, 640, 360).unwrap();
+    assert!(!forest.has_pending_heroes());
+    assert_eq!(forest.last_stats().hero_trees, 0);
+    let changed = before
+        .rgba
+        .chunks_exact(4)
+        .zip(after.rgba.chunks_exact(4))
+        .filter(|(a, b)| a != b)
+        .count();
+    eprintln!(
+        "prewarm shadow changed pixels={changed}, delta={:?}",
+        frame_delta(&before, &after)
+    );
+    assert_eq!(changed, 0);
+    assert!(forest.shadow_cached(), "prewarming must preserve both maps");
+
+    // Rebuild the maps with the slot installed. Reusing cached depth alone
+    // must not hide a change in which wood or leaves cast into the near map.
+    forest.set_tier_policy(TierPolicy {
+        prewarm: 0.5,
+        ..forest.tier_policy()
+    });
+    let rebuilt = forest.render(&camera, 640, 360).unwrap();
+    assert!(!forest.shadow_cached());
+    assert!(
+        before.rgba == rebuilt.rgba,
+        "rebuilt shadow changed on prewarm"
+    );
+}

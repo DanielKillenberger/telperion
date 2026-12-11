@@ -22,23 +22,6 @@ use crate::{
 const WOOD_ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
     0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32, 4 => Uint32, 5 => Uint32
 ];
-const WOOD_SHADOW_ATTRS: [wgpu::VertexAttribute; 3] = [
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x3,
-        offset: 0,
-        shader_location: 0,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Uint32,
-        offset: 36,
-        shader_location: 4,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Uint32,
-        offset: 40,
-        shader_location: 5,
-    },
-];
 const FOLIAGE_POS: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Float32x3];
 const FOLIAGE_NRM: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![1 => Float32x3];
 const FOLIAGE_UV: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![2 => Float32x2];
@@ -244,7 +227,7 @@ impl ForestBatch {
             &[Some(&shadow_light_layout), Some(&shadow_trees_layout)],
             &shadow_mod,
             "wood",
-            &[vtx(&WOOD_SHADOW_ATTRS, FOREST_WOOD_VERTEX_FLOATS * 4)],
+            &[vtx(&WOOD_ATTRS, FOREST_WOOD_VERTEX_FLOATS * 4)],
             "forest wood shadow",
         );
         let shadow_foliage = depth_pipeline(

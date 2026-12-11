@@ -1,48 +1,120 @@
-//! Shadow cache planning (`ShadowPlan`) and batched shadow packing buffers for
-//! `ForestRenderer`.
+//! Both orthographic cascades sample the same resident Morton ordering.
+//! Only the texel footprint and the near map's caster volume differ.
 use std::collections::BTreeMap;
+use telperion_core::surface::Bounds;
 
 use crate::{
     buffer::Owned,
     device::{Gpu, Result},
     forest::{
-        arena::{FoliageArena, FoliageSpan, WoodArena, DETAIL_PAGE_FLAG},
+        arena::{FoliageArena, WoodArena, DETAIL_PAGE_FLAG},
         batch::{
             coprime_golden_step, ForestBatch, ForestLightUniform, PackFoliageJob, PackWoodJob,
             WoodPackBuffer,
         },
+        csm::intersects_near_frustum,
+        gpu_table::ForestTreeGpu,
         hero_pool::HeroPool,
         pack_cache::FoliageBatchSlot,
-        tree::{active_foliage_count_for, ForestTree, WoodCaster, WIDE_SHADOW_TEXEL_M},
-        ForestTier, TierPolicy,
+        tree::ForestTree,
     },
     scene::SceneRow,
     shadow::Light,
+    Camera,
 };
 
-const TARGET_WIDE_SHADOW_INSTANCES: u32 = 340_000;
+/// Smoothly saturate the number of independent samples at one per 2x2
+/// footprint on the crown. Keep enough samples for the 16x expansion limit.
+/// Fractional counts become fractional *area* on the last leaf, so crossing a
+/// whole number leaves every earlier caster in place at the same scale.
+fn sample_count(resident: u32, total: u32, crown: Bounds, footprint: f64, stride: f64) -> f32 {
+    let d = crown.max - crown.min;
+    let area = (d.x * d.y + d.x * d.z + d.y * d.z) / 3.0;
+    let n = f64::from(resident);
+    let overlap = 4.0 * footprint * footprint * n / area.max(1e-9);
+    let floor = (f64::from(total) / (16.0 * 16.0)).max(1.0).min(n);
+    (n / (stride.max(1.0) + overlap)).clamp(floor, n) as f32
+}
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct ShadowFootprint<'a> {
+    pub camera: &'a Camera,
+    pub planes: [[f32; 4]; 6],
+    pub ppm: f64,
+    pub world_texel: f64,
+    pub near_texel: Option<f64>,
+    pub stride: f64,
+}
+
+impl ShadowFootprint<'_> {
+    pub(super) fn metadata(&self, tree: &ForestTree) -> [f32; 4] {
+        let centre = (tree.world_bounds.min + tree.world_bounds.max) * 0.5;
+        // The curve arena stops emitting a tree once its bounding sphere
+        // leaves the camera. Ease out its overlay and limb wind while that
+        // sphere crosses the edge. Off-screen trunks and leaves still cast.
+        let edge = if tree.detail_blend > 0.0 || tree.wind_blend() > 0.0 {
+            let radius = 0.5 * (tree.world_bounds.max - tree.world_bounds.min).length();
+            let margin = self
+                .planes
+                .iter()
+                .map(|p| {
+                    f64::from(p[0]) * centre.x
+                        + f64::from(p[1]) * centre.y
+                        + f64::from(p[2]) * centre.z
+                        + f64::from(p[3])
+                })
+                .fold(0.0, f64::min);
+            let t = (1.0 + margin / radius.max(1e-6)).clamp(0.0, 1.0) as f32;
+            t * t * (3.0 - 2.0 * t)
+        } else {
+            0.0
+        };
+        let Some(span) = tree.foliage else {
+            return [edge, 0.0, 0.0, 0.0];
+        };
+        let crown = tree.crown.unwrap_or(tree.local_bounds);
+        // Euclidean distance stays continuous on a pan, including behind the eye.
+        let pixel = (centre - self.camera.position).length() / self.ppm;
+        let count = |width| {
+            sample_count(
+                span.resident_count,
+                span.total_count,
+                crown,
+                width,
+                self.stride,
+            )
+        };
+        let world = if self.near_texel.is_some() {
+            self.world_texel
+        } else {
+            self.world_texel.max(pixel)
+        };
+        [
+            edge,
+            span.total_count as f32,
+            count(world),
+            self.near_texel.map_or(0.0, |texel| count(texel.max(pixel))),
+        ]
+    }
+}
+
+#[derive(PartialEq)]
 struct ShadowKey {
     revision: u64,
-    wind_revision: u64,
     light: Light,
-    caster_stride: u32,
-    batch_shadow_stride: u32,
-    policy: TierPolicy,
-    caster_hash: u64,
-    wind: Option<[u32; 4]>,
+    wind: Option<(u64, f32, f64, f64, f64)>,
+    // Full fractional count and independent curve/wind glides affect depth.
+    casters: Vec<(usize, f32, f32, f32)>,
 }
 
-#[derive(Clone, PartialEq, Eq)]
-struct ShdPackKey {
+#[derive(PartialEq)]
+struct PackKey {
     revision: u64,
-    wide_shadow: bool,
-    batch_shadow_stride: u32,
-    caster_hash: u64,
+    detail_revision: u64,
+    // Only integer sample counts affect the packed index lists.
+    counts: Vec<(usize, u32)>,
 }
 
-/// Shadow cache invalidation state and batched shadow pack buffers.
+#[derive(Default)]
 pub(super) struct ShadowState {
     key: Option<ShadowKey>,
     reused: bool,
@@ -50,46 +122,36 @@ pub(super) struct ShadowState {
     pub(super) foliage_packs: BTreeMap<(u32, u32), FoliageBatchSlot>,
     pub(super) bucket_lights: Vec<(Owned, wgpu::BindGroup)>,
     pub(super) detail_bucket_lights: Vec<(Owned, wgpu::BindGroup)>,
-    pack_key: Option<ShdPackKey>,
+    pub(super) detail_light: Option<(Owned, wgpu::BindGroup)>,
+    pack_key: Option<PackKey>,
     pub(super) dirty: bool,
 }
 
 impl ShadowState {
     pub(super) fn new() -> Self {
-        Self {
-            key: None,
-            reused: false,
-            wood_packs: Vec::new(),
-            foliage_packs: BTreeMap::new(),
-            bucket_lights: Vec::new(),
-            detail_bucket_lights: Vec::new(),
-            pack_key: None,
-            dirty: false,
-        }
+        Self::default()
     }
-
     pub(super) fn clear(&mut self) {
-        self.key = None;
-        self.reused = false;
-        self.wood_packs.clear();
-        self.foliage_packs.clear();
-        self.bucket_lights.clear();
-        self.detail_bucket_lights.clear();
-        self.pack_key = None;
-        self.dirty = false;
+        *self = Self::new();
     }
-
     pub(super) fn invalidate(&mut self) {
         self.key = None;
         self.pack_key = None;
     }
-
+    pub(super) fn mark_dormant(&mut self) {
+        self.key = None;
+        self.reused = true;
+        self.dirty = false;
+    }
     pub(super) fn cached(&self) -> bool {
         self.reused
     }
-
     pub(super) fn wood_bytes(&self) -> u64 {
-        self.wood_packs.iter().map(WoodPackBuffer::bytes).sum()
+        self.wood_packs
+            .iter()
+            .map(WoodPackBuffer::bytes)
+            .sum::<u64>()
+            + self.detail_light.as_ref().map_or(0, |(b, _)| b.size())
     }
 
     pub(super) fn foliage_bytes(&self) -> u64 {
@@ -103,78 +165,72 @@ impl ShadowState {
         packs + lights
     }
 
-    pub(super) fn compute_stride(
-        trees: &[ForestTree],
-        hero_pool: &HeroPool,
-        stride: u32,
-        wide_shadow: bool,
-    ) -> u32 {
-        if !wide_shadow {
-            return stride.max(1);
-        }
-        let _ = hero_pool;
-        let mut total_leaves = 0u32;
-        for tree in trees {
-            let active = tree.foliage.map_or(0, |span| span.resident_count);
-            total_leaves = total_leaves.saturating_add(active);
-        }
-        let auto_stride = total_leaves
-            .div_ceil(TARGET_WIDE_SHADOW_INSTANCES)
-            .clamp(2, 16);
-        stride.max(auto_stride)
-    }
-
     #[allow(clippy::too_many_arguments)]
     pub(super) fn plan(
         &mut self,
         trees: &[ForestTree],
-        hero_pool: &HeroPool,
-        policy: TierPolicy,
+        rows: &[ForestTreeGpu],
         revision: u64,
         wind_revision: u64,
         wind_time: f32,
-        world_row: &SceneRow,
+        row: &SceneRow,
         light: Light,
-        stride: u32,
-        batch_shadow_stride: u32,
-        tiers: &[ForestTier],
-    ) -> (bool, u64) {
-        let wide_shadow = light.texel_size >= WIDE_SHADOW_TEXEL_M;
-        // On a wide valley cascade (>= 2 cm/texel, typically ~30 cm/texel),
-        // Cascade 0 handles all nearby 60 Hz swaying shadows; Cascade 1 keeps
-        // calm rest-pose distant shadows so they never 4 Hz snap or force
-        // per-frame full-valley shadow rebuilds.
-        let wind = (!wide_shadow && world_row.wind_strength > 0.0).then_some([
-            (world_row.wind_direction as f32).to_bits(),
-            (world_row.wind_strength as f32).to_bits(),
-            (world_row.wind_gust as f32).to_bits(),
-            wind_time.to_bits(),
-        ]);
-        let caster_hash = caster_state_hash(
-            trees,
-            hero_pool,
-            tiers,
-            stride,
-            batch_shadow_stride,
-            wide_shadow,
-        );
+        wide: bool,
+        near: bool,
+    ) -> bool {
+        let wind = (!wide && row.wind_strength > 0.0).then_some((
+            wind_revision,
+            wind_time,
+            row.wind_direction,
+            row.wind_strength,
+            row.wind_gust,
+        ));
+        let casters = trees
+            .iter()
+            .zip(rows)
+            .enumerate()
+            .filter(|(_, (tree, _))| !near || intersects_near_frustum(tree.world_bounds, &light))
+            .map(|(i, (tree, r))| {
+                (
+                    i,
+                    r.shadow_meta[if near { 3 } else { 2 }],
+                    if wide {
+                        0.0
+                    } else {
+                        tree.detail_blend * r.shadow_meta[0]
+                    },
+                    if wind.is_some() {
+                        tree.wind_blend() * r.shadow_meta[0]
+                    } else {
+                        0.0
+                    },
+                )
+            })
+            .collect();
         let key = ShadowKey {
             revision,
-            wind_revision: if wide_shadow { 0 } else { wind_revision },
             light,
-            caster_stride: stride,
-            batch_shadow_stride,
-            policy,
-            caster_hash,
             wind,
+            casters,
         };
-        let map = self.key.as_ref() != Some(&key);
-        self.reused = !map;
-        self.key = Some(key);
-        (map, caster_hash)
+        // A lateral pan can change projected area by a fraction of a
+        // single leaf. Compare against the last rendered map (never the
+        // previous request) so sub-leaf motion cannot accumulate drift.
+        self.reused = self.key.as_ref().is_some_and(|old| {
+            old.revision == key.revision
+                && old.light == key.light
+                && old.wind == key.wind
+                && old.casters.len() == key.casters.len()
+                && old.casters.iter().zip(&key.casters).all(|(a, b)| {
+                    a.0 == b.0 && (a.1 - b.1).abs() < 0.25 && a.2 == b.2 && a.3 == b.3
+                })
+        });
+        if !self.reused {
+            self.key = Some(key);
+        }
+        !self.reused
     }
 
-    /// Prepares batched shadow pack jobs and per-bucket shadow light uniforms.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn prepare_packs(
         &mut self,
@@ -184,44 +240,68 @@ impl ShadowState {
         foliage_arena: &FoliageArena,
         dummy_leaf_limbs: &wgpu::Buffer,
         trees: &[ForestTree],
-        tiers: &[ForestTier],
         hero_pool: &HeroPool,
-        revision: u64,
-        light: &Light,
-        wind_strength: f32,
-        wide_shadow: bool,
-        batch_shadow_stride: u32,
-        caster_hash: u64,
+        wood_light: &Owned,
+        wide: bool,
+        near: bool,
     ) -> Result<()> {
-        let num_buckets = foliage_arena.buckets().len();
-        while self.bucket_lights.len() < num_buckets {
-            self.bucket_lights
-                .push(batch.create_shadow_light_buffer(gpu, "forest shadow bucket light"));
-        }
-        while self.detail_bucket_lights.len() < num_buckets {
-            self.detail_bucket_lights
-                .push(batch.create_shadow_light_buffer(gpu, "forest shadow detail bucket light"));
-        }
-        for (b, bucket) in foliage_arena.buckets().iter().enumerate() {
-            let uniform = ForestLightUniform {
-                matrix: light.view_projection,
-                caster: [batch_shadow_stride as f32, wind_strength, 16.0, 0.0],
-                centre: bucket.caster_shape,
-            };
-            ForestBatch::write_shadow_light(gpu, &self.bucket_lights[b].0, &uniform);
-            let detail_uniform = ForestLightUniform {
-                matrix: light.view_projection,
-                caster: [batch_shadow_stride as f32, wind_strength, 16.0, 1.0],
-                centre: bucket.caster_shape,
-            };
-            ForestBatch::write_shadow_light(gpu, &self.detail_bucket_lights[b].0, &detail_uniform);
+        let plan = self.key.as_ref().expect("shadow plan before packs");
+        let wind_strength = plan.wind.map_or(0.0, |w| w.3 as f32);
+        let uniform = ForestLightUniform {
+            matrix: plan.light.view_projection,
+            caster: [0.0, wind_strength, 0.0, 0.0],
+            centre: [0.0; 4],
+        };
+        ForestBatch::write_shadow_light(gpu, wood_light, &uniform);
+        if !wide && plan.casters.iter().any(|&(_, _, detail, _)| detail > 0.0) {
+            let (buf, _) = self.detail_light.get_or_insert_with(|| {
+                batch.create_shadow_light_buffer(gpu, "forest curve shadow light")
+            });
+            ForestBatch::write_shadow_light(
+                gpu,
+                buf,
+                &ForestLightUniform {
+                    caster: [plan.light.texel_size as f32, wind_strength, 0.0, 0.0],
+                    ..uniform
+                },
+            );
+        } else {
+            self.detail_light = None;
         }
 
-        let key = ShdPackKey {
-            revision: revision ^ hero_pool.detail_revision(),
-            wide_shadow,
-            batch_shadow_stride,
-            caster_hash,
+        for (b, bucket) in foliage_arena.buckets().iter().enumerate() {
+            for (detail, lights) in [
+                (false, &mut self.bucket_lights),
+                (true, &mut self.detail_bucket_lights),
+            ] {
+                if b == lights.len() {
+                    lights
+                        .push(batch.create_shadow_light_buffer(gpu, "forest shadow bucket light"));
+                }
+                ForestBatch::write_shadow_light(
+                    gpu,
+                    &lights[b].0,
+                    &ForestLightUniform {
+                        matrix: plan.light.view_projection,
+                        caster: [near as u8 as f32, wind_strength, 16.0, detail as u8 as f32],
+                        centre: bucket.caster_shape,
+                    },
+                );
+            }
+        }
+        let limb_pages = plan.wind.is_some();
+        let key = PackKey {
+            revision: plan.revision,
+            detail_revision: if limb_pages {
+                hero_pool.detail_revision()
+            } else {
+                0
+            },
+            counts: plan
+                .casters
+                .iter()
+                .map(|&(i, count, _, _)| (i, count.ceil() as u32))
+                .collect(),
         };
         if self.pack_key.as_ref() == Some(&key) {
             self.dirty = false;
@@ -235,70 +315,40 @@ impl ShadowState {
         let mut wood_jobs: Vec<(Vec<PackWoodJob>, u32)> = vec![(Vec::new(), 0); num_wood_pages];
         let mut fol_jobs: BTreeMap<(u32, u32), (Vec<PackFoliageJob>, u32)> = BTreeMap::new();
 
-        for (i, (tree, &tier)) in trees.iter().zip(tiers).enumerate() {
-            let hero_slot = (tier == ForestTier::Hero)
-                .then(|| hero_pool.get(i))
-                .flatten();
-            if tree.shadow_wood_kind(hero_slot, tier, wide_shadow) == WoodCaster::Far {
-                if let Some(span) = tree.shadow_wood_span(tier) {
-                    if let Some((jobs, out_offset)) = wood_jobs.get_mut(span.page as usize) {
-                        jobs.push(PackWoodJob {
-                            first_index: span.first_index,
-                            out_offset: *out_offset,
-                            index_count: span.index_count,
-                            base_vertex: span.base_vertex,
-                        });
-                        *out_offset = out_offset.saturating_add(span.index_count);
-                    }
-                }
+        for &(i, count) in &key.counts {
+            let tree = &trees[i];
+            if let Some(span) = tree.wood_far {
+                let (jobs, offset) = &mut wood_jobs[span.page as usize];
+                jobs.push(PackWoodJob {
+                    first_index: span.first_index,
+                    out_offset: *offset,
+                    index_count: span.index_count,
+                    base_vertex: span.base_vertex,
+                });
+                *offset += span.index_count;
             }
-            let active_span = if let Some((span, _)) = hero_pool.detail_foliage_span(i) {
-                Some((span, span.page | DETAIL_PAGE_FLAG, true))
-            } else {
-                tree.foliage.map(|span| (span, span.page, false))
-            };
-            if let Some((span, page_key, is_detail)) = active_span {
-                let (active, base_count) = shadow_active_counts(tree, span, is_detail, wide_shadow);
-                let base_active = active.min(base_count);
-                let base_out = base_active.div_ceil(batch_shadow_stride).min(base_count);
-                if base_out > 0 {
-                    let entry = fol_jobs
-                        .entry((span.bucket, page_key))
-                        .or_insert_with(|| (Vec::new(), 0));
-                    entry.0.push(PackFoliageJob {
-                        placement_base: span.first_placement,
-                        out_offset: entry.1,
-                        count: base_out,
-                        tree_id: i as u32,
-                        stride: batch_shadow_stride,
-                        resident_count: base_count,
-                        perm_step: coprime_golden_step(base_count),
-                        _pad2: 0,
-                    });
-                    entry.1 = entry.1.saturating_add(base_out);
-                }
-                let extra_avail = span.resident_count.saturating_sub(base_count);
-                let extra_active = active.saturating_sub(base_count).min(extra_avail);
-                let extra_out = extra_active.div_ceil(batch_shadow_stride).min(extra_avail);
-                if extra_out > 0 {
-                    let entry = fol_jobs
-                        .entry((span.bucket, page_key))
-                        .or_insert_with(|| (Vec::new(), 0));
-                    entry.0.push(PackFoliageJob {
-                        placement_base: span.first_placement + base_count,
-                        out_offset: entry.1,
-                        count: extra_out,
-                        tree_id: i as u32,
-                        stride: batch_shadow_stride,
-                        resident_count: extra_avail,
-                        perm_step: coprime_golden_step(extra_avail),
-                        _pad2: 0,
-                    });
-                    entry.1 = entry.1.saturating_add(extra_out);
-                }
-            }
+            let Some(base) = tree.foliage else { continue };
+            // The selector builds this same resident prefix before sorting the
+            // extra placements. A detail page adds limb IDs, never new ranks.
+            let (span, page) = hero_pool
+                .detail_foliage_meta(i)
+                .filter(|d| limb_pages && d.base_count == base.resident_count)
+                .map_or((base, base.page), |d| {
+                    (d.span, d.span.page | DETAIL_PAGE_FLAG)
+                });
+            let (jobs, offset) = fol_jobs.entry((span.bucket, page)).or_default();
+            jobs.push(PackFoliageJob {
+                placement_base: span.first_placement,
+                out_offset: *offset,
+                count,
+                tree_id: i as u32,
+                stride: 1,
+                resident_count: base.resident_count,
+                perm_step: coprime_golden_step(base.resident_count),
+                _pad2: 0,
+            });
+            *offset += count;
         }
-
         for (p, (jobs, total)) in wood_jobs.iter().enumerate() {
             self.wood_packs[p].prepare(gpu, jobs, *total)?;
         }
@@ -354,94 +404,25 @@ impl ShadowState {
     }
 }
 
-fn caster_state_hash(
-    trees: &[ForestTree],
-    hero_pool: &HeroPool,
-    tiers: &[ForestTier],
-    _stride: u32,
-    batch_shadow_stride: u32,
-    wide_shadow: bool,
-) -> u64 {
-    const OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
-    const PRIME: u64 = 0x0100_0000_01b3;
-    let mut hash = OFFSET_BASIS;
-    let mut mix = |word: u64| {
-        hash ^= word;
-        hash = hash.wrapping_mul(PRIME);
-    };
-    mix(trees.len() as u64);
-    mix(hero_pool.detail_revision());
-    mix(u64::from(batch_shadow_stride));
-    if wide_shadow {
-        // Wide valley shadows are camera-invariant: every tree casts its fixed
-        // base_shadow_prefix and wood_far regardless of camera frustum or LOD.
-        return hash;
-    }
-    for (i, (tree, &tier)) in trees.iter().zip(tiers).enumerate() {
-        let hero_slot = (tier == ForestTier::Hero)
-            .then(|| hero_pool.get(i))
-            .flatten();
-        let wood_kind = tree.shadow_wood_kind(hero_slot, tier, wide_shadow);
-        mix(wood_kind as u64);
-        if wood_kind == WoodCaster::HeroDetail {
-            mix(u64::from((tree.detail_blend * 255.0).round() as u32));
-        }
-        mix(u64::from(tree.material_id));
-        if let Some((span, _)) = hero_pool.detail_foliage_span(i) {
-            let (active, base_count) = shadow_active_counts(tree, span, true, wide_shadow);
-            let total = span.total_count.max(1);
-            let quantized_share = (active as f32 / total as f32).clamp(1e-4, 1.0);
-            let wind_blend = tree.wind_blend();
-            let base_out = active.min(base_count).div_ceil(batch_shadow_stride);
-            let extra_out = active
-                .saturating_sub(base_count)
-                .div_ceil(batch_shadow_stride);
-            mix(1);
-            mix(u64::from(base_out));
-            mix(u64::from(extra_out));
-            mix(u64::from(quantized_share.to_bits()));
-            mix(u64::from(batch_shadow_stride));
-            mix(u64::from((wind_blend * 255.0).round() as u32));
-        } else {
-            let (active, _) = tree.active_foliage_count(tree.active_prefix);
-            let total = tree.foliage.map_or(1, |s| s.total_count.max(1));
-            let quantized_share = (active as f32 / total as f32).clamp(1e-4, 1.0);
-            mix(0);
-            mix(u64::from(active.div_ceil(batch_shadow_stride)));
-            mix(u64::from(quantized_share.to_bits()));
-            mix(u64::from(batch_shadow_stride));
-        }
-    }
-    hash
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use telperion_core::math::Vec3;
 
-fn shadow_active_counts(
-    tree: &ForestTree,
-    span: FoliageSpan,
-    is_detail: bool,
-    wide_shadow: bool,
-) -> (u32, u32) {
-    let base_count = if is_detail {
-        tree.foliage
-            .map_or(span.resident_count, |b| b.resident_count)
-            .min(span.resident_count)
-    } else {
-        span.resident_count
-    };
-    let target_prefix = if wide_shadow {
-        tree.base_shadow_prefix()
-    } else {
-        tree.active_prefix
-    };
-    let mut active = active_foliage_count_for(span, target_prefix).0;
-    if is_detail {
-        if wide_shadow {
-            active = active.min(base_count);
-        } else {
-            let extra = span.resident_count.saturating_sub(base_count);
-            let allowed_extra = ((extra as f32) * tree.detail_blend.clamp(0.0, 1.0)).round() as u32;
-            active = active.min(base_count.saturating_add(allowed_extra));
-        }
+    #[test]
+    fn crown_footprint_crosses_an_integer_one_fractional_caster_at_a_time() {
+        let crown = Bounds {
+            min: Vec3::ZERO,
+            max: Vec3::new(4.0, 4.0, 4.0),
+        };
+        // 400 resident samples on 16 m². At 10 cm the 2x2 footprint
+        // gives exactly two resident leaves per selected caster.
+        let count = |width| sample_count(400, 1000, crown, width, 1.0);
+        let (before, at, after) = (count(0.09999), count(0.1), count(0.10001));
+        assert_eq!(at, 200.0);
+        assert!((200.0..200.03).contains(&before) && before > at);
+        assert!((199.97..200.0).contains(&after));
+        assert!(count(0.05) > before && count(0.20) < after);
+        assert!(count(100.0) * 16.0 * 16.0 >= 1000.0);
     }
-    (active, base_count)
 }

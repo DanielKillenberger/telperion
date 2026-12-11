@@ -108,8 +108,8 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
     assert!(pool.detail_curve_span(0).is_some());
     assert!(pool.detail_foliage_span(0).is_some());
     assert!(
-        pool.get(0).unwrap().wood_mid_shadow.is_some(),
-        "promoted Hero slot should hold hierarchical StaticWood mid shadow"
+        pool.detail_curve_span(0).unwrap().segment_count > 0,
+        "promoted slot must have curve segments for the shared shadow draw"
     );
 
     // Frame 2: touch slot 0 so slot 1 becomes the LRU victim.
