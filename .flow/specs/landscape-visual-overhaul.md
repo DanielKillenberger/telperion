@@ -13,6 +13,7 @@ Show the three Stage 2 changes together in the running valley and measure their 
 - **R1:** Use the same stand traits for placement, root clearance and ground shade. Place against the sculpted terrain and its actual mesh. All stand, floor and shader checks pass without relaxing thresholds.
 - **R2:** Validate golden, mist and noon, build the browser renderer without warnings and pass both guards and the eight-tree continuity checks with zero post-stop pixel change.
 - **R3:** After green checks, inspect all eight 1080p views from one 1,024-tree flight capture and compare mean GPU time and peak renderer memory against 15.5 ms or less and below 1,200 MiB.
+- **R4:** For the second polish pass, retain the first eight stills and capture one new set after the combined checks. Compare the same views and budgets, then rebuild the live renderer on port 5179.
 
 ## Boundaries
 
@@ -21,6 +22,10 @@ Leave the s-11 hierarchy, selection, shadow packing, hero pool and tree implemen
 ## Decision Context
 
 The operator requested stacking on unmerged hierarchical-foliage-cluster-lod at 06a6c0c41 and selected Main Codex for integration. This branch combines 371fe3e2b, cdee354ba and 2817825a0. [Verification and observations](../evidence/landscape-visual-overhaul/RESULT.md) distinguish the supplied comparison from the pinned revision's result. The single capture budget permits a comparison, not a repeated performance study.
+
+## Second polish pass
+
+The coordinator requested more light in shaded bark and foliage, filtered highlights on small leaves and a gentler onset of morning mist. Hillside boulders sit deeper and use darker slate tones. Root shade fades closer to the collar, distant ridges have sharper relief and creek ripples are broader. At 20.5 s, an open-grown knoll oak replaces the sparse ridge spruce at seed 9006, four metres farther along the bend. Regression tests cover hillside seating, collar shade and the oak's framing and trail clearance.
 
 ## Friction
 
