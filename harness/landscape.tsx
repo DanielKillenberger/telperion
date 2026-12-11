@@ -63,6 +63,7 @@ async function growValley(
   isCurrent: () => boolean,
   onProgress: (progress: LandscapeProgress | null) => void,
   specIds: Map<number, number>,
+  initialLoad: boolean,
 ): Promise<boolean> {
   onProgress({ current: 0, total: count, label: "Planting the valley…" });
   specIds.clear();
@@ -108,10 +109,13 @@ async function growValley(
         renderer.setCinemaGrade(true);
       }
       let id = 0;
+      // A cold start can pack the waiting saplings before the very first
+      // draw. Once the camera is live, share every frame with it.
       while (id < specs.length) {
-        await new Promise(requestAnimationFrame);
+        const beforeFirstDraw = initialLoad && wave === 0 && id === 0 && !!ready[0];
+        if (!beforeFirstDraw) await new Promise(requestAnimationFrame);
         if (!isCurrent()) return;
-        const deadline = performance.now() + 5;
+        const deadline = beforeFirstDraw ? Infinity : performance.now() + 5;
         while (ready[id] && performance.now() < deadline) {
           const mesh = ready[id]!;
           const { x, y, z, yaw } = specs[id];
@@ -306,7 +310,7 @@ function LandscapeViewer() {
         const args = [pool, count, isCurrent, report, specIdsRef.current] as const;
         const done = benchEnabled
           ? await loadValleyForest(await renderer, ...args)
-          : await growValley(Promise.resolve(renderer), ...args);
+          : await growValley(Promise.resolve(renderer), ...args, creating !== undefined);
         if (done && isCurrent()) loadingRef.current = false;
       } catch (e) {
         if (isCurrent()) {
