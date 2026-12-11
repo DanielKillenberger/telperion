@@ -538,3 +538,188 @@ fn geomorph_band_renders_cleanly_across_element_bucket_level_handoff() {
         "geomorph sweep must exercise coarse-only ({saw_coarse_only}) and finer ({saw_fine_levels}) ElementBucket levels"
     );
 }
+
+#[test]
+fn effective_cluster_error_blocks_premature_child_split_and_partitions_continuously() {
+    use crate::forest::arena::{CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX};
+
+    let lo = CLUSTER_SPLIT_LO_PX;
+    let hi = CLUSTER_SPLIT_HI_PX;
+    let w = hi - lo;
+    let smooth = |e: f32| -> f32 {
+        let t = ((e - lo) / w).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    let eval = |r3: f32, r2: f32, r1: f32| -> (u32, f32) {
+        let e3 = r3;
+        let e2 = r2.min(e3 - w);
+        let e1 = r1.min(e2 - w);
+        let emit_l3 = e3 <= lo;
+        let emit_l2 = e3 > lo && e2 <= lo;
+        let emit_l1 = e2 > lo && e1 <= lo;
+        let emit_l0 = e1 > lo;
+        let active_count =
+            u32::from(emit_l3) + u32::from(emit_l2) + u32::from(emit_l1) + u32::from(emit_l0);
+        assert_eq!(
+            active_count, 1,
+            "partition broke for raw=({r3},{r2},{r1}) eff=({e3},{e2},{e1})"
+        );
+        if emit_l3 {
+            (3, 1.0)
+        } else if emit_l2 {
+            (2, smooth(e3))
+        } else if emit_l1 {
+            (1, smooth(e2))
+        } else {
+            (0, smooth(e1))
+        }
+    };
+
+    // Exhaustive sweep including inverted/closer-child cases (r2 > r3, r1 > r2).
+    let errs = [
+        0.0_f32,
+        lo * 0.5,
+        lo - 1e-4,
+        lo,
+        lo + 1e-4,
+        0.5 * (lo + hi),
+        hi - 1e-4,
+        hi,
+        hi + 1e-4,
+        hi + w - 1e-4,
+        hi + w + 1e-4,
+        hi + 2.0 * w + 1.0,
+        50.0,
+    ];
+    for &r3 in &errs {
+        for &r2 in &errs {
+            for &r1 in &errs {
+                let (lvl, t) = eval(r3, r2, r1);
+                if r3 < hi {
+                    // While L3 is still unsplit or morphing into L2, L1/L0 must never activate
+                    // even when a closer child has huge raw error (e.g. r2 = 50, r1 = 50).
+                    assert!(
+                        lvl >= 2,
+                        "descendant L{lvl} split prematurely while L3 err={r3} < hi={hi} (r2={r2}, r1={r1})"
+                    );
+                }
+                if r3 > lo && r3 < hi {
+                    assert_eq!(lvl, 2);
+                    assert!((0.0..=1.0).contains(&t));
+                    if (r3 - lo) > 0.01 && (hi - r3) > 0.01 {
+                        assert!(t > 0.0 && t < 1.0);
+                    }
+                }
+            }
+        }
+    }
+
+    // Continuous handoff check even when children are strictly closer (raw_child = 100.0):
+    // sweeping r3 across [lo, hi + 3w] must never jump to a non-zero child split_t.
+    let (lvl_before, t_before) = eval(hi - 1e-4, 100.0, 100.0);
+    let (lvl_after, t_after) = eval(hi + 1e-4, 100.0, 100.0);
+    assert_eq!(lvl_before, 2);
+    assert!(t_before > 0.999);
+    assert_eq!(lvl_after, 1);
+    assert!(
+        t_after < 1e-3,
+        "L2->L1 handoff jumped at r3==hi: t_after={t_after}"
+    );
+}
+
+#[test]
+fn prewarm_detail_install_at_zero_blend_is_pixel_identical_for_nonzero_page_offset() {
+    use std::sync::Arc;
+
+    let Some(gpu) = test_gpu() else {
+        return;
+    };
+    let mut family = Preset::OregonWhiteOak.parameters();
+    family.skeleton.seed = 42;
+    family.age = 22.0;
+    let built = mesh::drawn(&family).expect("oak grew");
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    // Two streamed trees share one FoliageArena page so tree #1 has `first_placement > 0`.
+    let id0 = forest
+        .add_tree_streaming(&built, &family, TreePlacement::new(Vec3::ZERO, 0.0))
+        .expect("tree 0");
+    let id1 = forest
+        .add_tree_streaming(
+            &built,
+            &family,
+            TreePlacement::new(Vec3::new(24.0, 0.0, 0.0), 0.7),
+        )
+        .expect("tree 1");
+    assert_eq!((id0, id1), (0, 1));
+    assert!(
+        forest.trees[1]
+            .foliage
+            .expect("tree 1 foliage")
+            .first_placement
+            > 0,
+        "tree 1 must have a non-zero page offset to exercise seed invariance"
+    );
+
+    // Mid with `mid_prefix = 0.60 > resident_share (0.30)` exercises both:
+    // 1) detail install starting at `t_hero = 0` (`detail_blend = 0`),
+    // 2) page-offset-invariant leaf hinge/tint seeds when switching to DetailFoliagePage.
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        mid_prefix: 0.60,
+        ..Default::default()
+    });
+    let cam = Camera {
+        position: Vec3::new(24.0, 4.5, 16.0),
+        target: Vec3::new(24.0, 4.5, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 400.0,
+    };
+    let before = forest
+        .render(&cam, 320, 180)
+        .expect("before detail install");
+    assert!(before.has_subject());
+    assert!(forest.hero_pool.detail_foliage_meta(1).is_none());
+    let before_lvls = forest
+        .foliage_selector
+        .steady
+        .read_level_counts(forest.gpu());
+    let before_prefix = forest.trees[1].active_prefix;
+    let before_shd = forest.gpu_table.trees()[1].shadow_meta[0];
+
+    // Install ONLY the streamed DetailFoliagePage (keeping base wood curve
+    // unchanged) so the pixel comparison isolates foliage page handoff & seeds.
+    let mut hero_foliage_only = built.clone();
+    hero_foliage_only.curve.runs.clear();
+    hero_foliage_only.curve.clusters.clear();
+    forest
+        .submit_hero_mesh(1, Arc::new(hero_foliage_only))
+        .expect("submit prewarm hero mesh");
+    let after = forest.render(&cam, 320, 180).expect("after detail install");
+    assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+    assert!(
+        forest.hero_pool.detail_foliage_meta(1).is_some(),
+        "prewarmed tree 1 should now have a resident DetailFoliagePage"
+    );
+    assert_eq!(forest.trees[1].detail_blend, 0.0);
+    let after_lvls = forest
+        .foliage_selector
+        .steady
+        .read_level_counts(forest.gpu());
+    let after_prefix = forest.trees[1].active_prefix;
+    let after_shd = forest.gpu_table.trees()[1].shadow_meta[0];
+    let mut diff_px = 0usize;
+    let mut max_ch = 0u8;
+    for (a, b) in before.rgba.chunks_exact(4).zip(after.rgba.chunks_exact(4)) {
+        let d = (0..4).map(|c| a[c].abs_diff(b[c])).max().unwrap_or(0);
+        if d > 0 {
+            diff_px += 1;
+            max_ch = max_ch.max(d);
+        }
+    }
+    assert_eq!(
+        diff_px, 0,
+        "installing a streamed DetailFoliagePage at detail_blend=0 changed {diff_px} pixels (max channel diff={max_ch}, before_inst={}, after_inst={}, before_lvls={before_lvls:?}, after_lvls={after_lvls:?}, prefix={before_prefix}->{after_prefix}, shd={before_shd}->{after_shd})",
+        before.stats.instances, after.stats.instances
+    );
+}

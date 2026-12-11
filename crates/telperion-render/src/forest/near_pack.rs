@@ -10,7 +10,10 @@ use crate::{
     device::{Gpu, Result},
     forest::{
         arena::{FoliageArena, WoodArena, DETAIL_PAGE_FLAG},
-        batch::{ForestBatch, ForestLightUniform, PackFoliageJob, PackWoodJob, WoodPackBuffer},
+        batch::{
+            coprime_golden_step, ForestBatch, ForestLightUniform, PackFoliageJob, PackWoodJob,
+            WoodPackBuffer,
+        },
         csm::{bounds_overlap, intersects_near_frustum, NEAR_HALF_EXTENT_M},
         hero_pool::HeroPool,
         pack_cache::FoliageBatchSlot,
@@ -274,13 +277,22 @@ impl NearShadowState {
         for &i in near_batched.iter().chain(self.near_heroes.iter()) {
             let tree = &trees[i];
             let active_span = if let Some((span, _)) = hero_pool.detail_foliage_span(i) {
-                Some((span, span.page | DETAIL_PAGE_FLAG))
+                Some((span, span.page | DETAIL_PAGE_FLAG, true))
             } else {
-                tree.foliage.map(|span| (span, span.page))
+                tree.foliage.map(|span| (span, span.page, false))
             };
-            if let Some((span, page_key)) = active_span {
-                let active = active_foliage_count_for(span, tree.base_shadow_prefix()).0;
-                let count = active.div_ceil(near_stride);
+            if let Some((span, page_key, is_detail)) = active_span {
+                let base_count = if is_detail {
+                    tree.foliage
+                        .map_or(span.resident_count, |b| b.resident_count)
+                        .min(span.resident_count)
+                } else {
+                    span.resident_count
+                };
+                let active = active_foliage_count_for(span, tree.base_shadow_prefix())
+                    .0
+                    .min(base_count);
+                let count = active.div_ceil(near_stride).min(base_count);
                 if count > 0 {
                     let entry = fol_jobs
                         .entry((span.bucket, page_key))
@@ -291,8 +303,9 @@ impl NearShadowState {
                         count,
                         tree_id: i as u32,
                         stride: near_stride,
-                        resident_count: span.resident_count,
-                        ..Default::default()
+                        resident_count: base_count,
+                        perm_step: coprime_golden_step(base_count),
+                        _pad2: 0,
                     });
                     entry.1 = entry.1.saturating_add(count);
                 }

@@ -5,7 +5,7 @@
 //! zero species branches and zero impostor billboards: every cluster renders
 //! using the bucket's own `Element` geometry, stores area-conserving scale,
 //! hemisphere-aligned mean orientation, local centroid, anchor limb, parent
-//! pointer + anchor flag, and strictly monotonic bounding radius so
+//! pointer + anchor flag, and true spatial bounding radius so
 //! `forest_foliage_select.wgsl` can split `L3 -> L2 -> L1 -> L0` continuously
 //! without double-drawing or popping.
 
@@ -25,13 +25,8 @@ pub(crate) const CLUSTER_ANCHOR_BIT: u32 = 0x8000_0000;
 
 /// Projected cluster radius thresholds (pixels) over which a cluster splits
 /// continuously into its children (`split_t = smoothstep(LO, HI, err)`).
-pub(crate) const CLUSTER_SPLIT_LO_PX: f32 = 1.8;
-pub(crate) const CLUSTER_SPLIT_HI_PX: f32 = 3.4;
-
-/// Minimum `parent.radius / max(child.radius)` ratio (> `SPLIT_HI / SPLIT_LO = 1.8`)
-/// so every `L3 -> L2` and `L2 -> L1` spatial morph completes (`split_t = 1`)
-/// before any child cluster begins splitting further.
-pub(crate) const RADIUS_MONOTONICITY_RATIO: f32 = 1.95;
+pub(crate) const CLUSTER_SPLIT_LO_PX: f32 = 2.8;
+pub(crate) const CLUSTER_SPLIT_HI_PX: f32 = 5.6;
 
 /// Size in bytes of one [`ClusterNodeGpu`] record (`24` bytes).
 pub(crate) const CLUSTER_NODE_BYTES: u64 = size_of::<ClusterNodeGpu>() as u64;
@@ -46,7 +41,7 @@ pub(crate) struct ClusterNodeGpu {
     /// Packed `Leaf` words (`[rot_word, xy_unorm, z_unorm | f16_scale | withered]`):
     /// decoded by the exact same `leaf.wgsl` helpers as `L0` leaves.
     pub leaf_words: [u32; 3],
-    /// Local-space bounding radius (m), strictly monotonic from `L1` to `L2` to `L3`.
+    /// Local-space bounding radius (m), non-decreasing from `L1` to `L2` to `L3`.
     pub radius: f32,
     /// Low 31 bits: parent cluster index in this page (`NO_PARENT_CLUSTER` if root).
     /// Bit 31 (`CLUSTER_ANCHOR_BIT`): set on the anchor child of its parent cluster.
@@ -260,6 +255,7 @@ pub(crate) fn build_morton_clusters(
 
         let q_ref = quat_buf[0];
         let mut q_acc = [0.0_f32; 4];
+        let mut radius = 1e-4_f32;
         for k in 0..count {
             let w = if sum_w > 1e-12 {
                 scale_buf[k] * scale_buf[k]
@@ -271,12 +267,13 @@ pub(crate) fn build_morton_clusters(
             for i in 0..4 {
                 q_acc[i] += q[i] * (w * sign);
             }
+            let r_k = dist2(pos_buf[k], center).sqrt() + scale_buf[k] * leaf_r;
+            if r_k > radius {
+                radius = r_k;
+            }
         }
         let q_mean = normalize4(q_acc, q_ref);
         let exact_scale = sum_w.sqrt();
-        // Error radius tracks the cluster's projected element size (`exact_scale * leaf_r`),
-        // scaling naturally by 2x per fanout-4 level without sparse-gap blow-up.
-        let radius = (exact_scale * leaf_r).max(1e-4);
         let geom_scale = (sum_s / count as f32).max(1e-4);
         let withered = withered_w * 2.0 >= sum_w && sum_w > 0.0;
         let local_limb = limbs
@@ -305,10 +302,34 @@ pub(crate) fn build_morton_clusters(
     }
 
     // 3. Build L2 (fanout 4 over L1) and optional L3 (fanout 4 over L2).
-    let (l2_base, l2_count, max_l2_radius) =
-        build_parent_level(out_clusters, l1_base, n1 as u32, leaf_r, box_min, box_ext);
+    let leaf_extents: Vec<([f32; 3], f32)> = leaves
+        .iter()
+        .map(|&leaf| {
+            let p = decode_pos(leaf, box_min, box_ext);
+            let s = f16_abs((leaf[2] >> 16) as u16);
+            let s = if s.is_finite() && s > 0.0 { s } else { 0.0 };
+            (p, s * leaf_r)
+        })
+        .collect();
+    let (l2_base, l2_count, max_l2_radius) = build_parent_level(
+        out_clusters,
+        l1_base,
+        n1 as u32,
+        &leaf_extents,
+        CLUSTER_FANOUT * CLUSTER_FANOUT,
+        box_min,
+        box_ext,
+    );
     let (l3_base, l3_count, max_l3_radius) = if l2_count > 1 {
-        build_parent_level(out_clusters, l2_base, l2_count, leaf_r, box_min, box_ext)
+        build_parent_level(
+            out_clusters,
+            l2_base,
+            l2_count,
+            &leaf_extents,
+            CLUSTER_FANOUT * CLUSTER_FANOUT * CLUSTER_FANOUT,
+            box_min,
+            box_ext,
+        )
     } else {
         (0, 0, 0.0)
     };
@@ -327,12 +348,15 @@ pub(crate) fn build_morton_clusters(
 }
 
 /// Builds one parent cluster level over `child_base..child_base + child_count`,
-/// writing each child's `parent_anchor` pointer (and anchor bit on the closest child).
+/// writing each child's `parent_anchor` pointer (and anchor bit on the closest child)
+/// and computing the exact bounding radius over the parent's leaf span.
+#[allow(clippy::too_many_arguments)]
 fn build_parent_level(
     clusters: &mut Vec<ClusterNodeGpu>,
     child_base: u32,
     child_count: u32,
-    leaf_r: f32,
+    leaf_extents: &[([f32; 3], f32)],
+    leaves_per_parent: usize,
     box_min: [f32; 3],
     box_ext: [f32; 3],
 ) -> (u32, u32, f32) {
@@ -350,13 +374,13 @@ fn build_parent_level(
         let mut pos_buf = [[0.0_f32; 3]; CLUSTER_FANOUT];
         let mut scale_buf = [0.0_f32; CLUSTER_FANOUT];
         let mut geom_buf = [0.0_f32; CLUSTER_FANOUT];
+        let mut rad_buf = [0.0_f32; CLUSTER_FANOUT];
         let mut quat_buf = [[1.0_f32, 0.0, 0.0, 0.0]; CLUSTER_FANOUT];
 
         let mut sum_w = 0.0_f32;
         let mut sum_geom_w = 0.0_f32;
         let mut withered_w = 0.0_f32;
         let mut center = [0.0_f32; 3];
-        let mut max_child_radius = 0.0_f32;
 
         for k in 0..count {
             let child = clusters[child_base as usize + start + k];
@@ -368,6 +392,7 @@ fn build_parent_level(
             pos_buf[k] = p;
             scale_buf[k] = s;
             geom_buf[k] = geom;
+            rad_buf[k] = child.radius;
             quat_buf[k] = decode_quat(child.leaf_words[0]);
             sum_w += w;
             sum_geom_w += geom * w;
@@ -377,7 +402,6 @@ fn build_parent_level(
             center[0] += p[0] * w;
             center[1] += p[1] * w;
             center[2] += p[2] * w;
-            max_child_radius = max_child_radius.max(child.radius);
         }
         if sum_w > 1e-12 {
             center[0] /= sum_w;
@@ -422,6 +446,18 @@ fn build_parent_level(
                 q_acc[i] += q[i] * (w * sign);
             }
         }
+        let leaf_lo = (g * leaves_per_parent).min(leaf_extents.len());
+        let leaf_hi = ((g + 1) * leaves_per_parent).min(leaf_extents.len());
+        let mut radius = 1e-4_f32;
+        for &r_c in &rad_buf[..count] {
+            radius = radius.max(r_c);
+        }
+        for &(lp, lr) in &leaf_extents[leaf_lo..leaf_hi] {
+            let r_k = dist2(lp, center).sqrt() + lr;
+            if r_k > radius {
+                radius = r_k;
+            }
+        }
         let q_mean = normalize4(q_acc, q_ref);
         let exact_scale = sum_w.sqrt();
         let geom_scale = if sum_w > 1e-12 {
@@ -430,7 +466,6 @@ fn build_parent_level(
             geom_buf[anchor_k].max(1e-4)
         };
         let withered = withered_w * 2.0 >= sum_w && sum_w > 0.0;
-        let radius = (exact_scale * leaf_r).max(max_child_radius * RADIUS_MONOTONICITY_RATIO);
         let leaf_words =
             pack_cluster_words(q_mean, center, exact_scale, withered, box_min, box_ext);
         let limb_geom = local_limb | (u32::from(f32_to_f16_positive(geom_scale)) << 16);
@@ -695,10 +730,9 @@ mod tests {
                         "{level_name} parent pointer mismatch"
                     );
                     assert!(
-                        pnode.radius + 1e-5 >= c.radius * RADIUS_MONOTONICITY_RATIO,
-                        "{level_name}[{g}] radius {} < {} * child radius {}",
+                        pnode.radius + 1e-5 >= c.radius,
+                        "{level_name}[{g}] spatial radius {} < child radius {}",
                         pnode.radius,
-                        RADIUS_MONOTONICITY_RATIO,
                         c.radius
                     );
                     if (c.parent_anchor & CLUSTER_ANCHOR_BIT) != 0 {
@@ -728,5 +762,32 @@ mod tests {
                 (span.l1_count + span.l2_count + span.l3_count) as usize
             );
         }
+    }
+
+    #[test]
+    fn sparse_cluster_radius_includes_member_spread() {
+        let reference = Reference::spanning(Vec3::new(-2.0, 0.0, -2.0), Vec3::new(2.0, 4.0, 2.0));
+        let make = |x: f32, y: f32, z: f32| {
+            let m = [
+                1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, x, y, z, 1.0,
+            ];
+            reference.pack(&m)
+        };
+        let leaf_r = 0.05;
+        let mut leaves = vec![
+            make(0.0, 1.0, 0.0),
+            make(0.0, 1.0, 0.0),
+            make(0.0, 1.0, 0.0),
+            make(1.2, 1.0, 0.0),
+        ];
+        let mut clusters = Vec::new();
+        let span = build_morton_clusters(&mut leaves, None, reference, leaf_r, &mut clusters);
+        assert_eq!(span.l1_count, 1);
+        // Centroid is at x = 0.3, so furthest leaf at x = 1.2 is 0.9 m from centroid (+ 0.05 m leaf_r).
+        assert!(
+            clusters[0].radius >= 0.9 + leaf_r - 1e-3,
+            "sparse cluster radius must bound outlier member spread, got {}",
+            clusters[0].radius
+        );
     }
 }

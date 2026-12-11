@@ -91,6 +91,12 @@ fn forest_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
     return vec3<f32>(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
 }
 
+/// Tree-local shading & wind-phase seed derived from packed leaf/cluster words
+/// (invariant to page offsets across shared `FoliageArena` and `DetailFoliagePage`).
+fn forest_leaf_seed(w: vec3<u32>, tree_id: u32) -> u32 {
+    return w.x ^ (w.y * 1664525u) ^ (w.z * 1013904223u) ^ (tree_id * 2654435761u);
+}
+
 fn forest_band(at: f32, low: f32, high: f32, footprint: f32) -> f32 {
     let half = 0.5 * max(footprint, 1e-6);
     let start = max(at - half, 0.0);
@@ -217,7 +223,7 @@ fn vertex(
     var local_seat = own_seat;
     var rot = leaf_quat_mat(own_quat);
     var eff_scale = own_s;
-    let own_seed = item.node_id ^ (tree_id * 2654435761u);
+    let own_seed = forest_leaf_seed(words, tree_id);
     var offsets = vary(own_seed);
 
     if (has_parent && split_t < 1.0) {
@@ -235,7 +241,7 @@ fn vertex(
         if (is_anchor) {
             let p_s = leaf_scale(p_words) * item.comp_scale;
             eff_scale = sqrt(max(mix(p_s * p_s, own_s * own_s, split_t * split_t), 0.0));
-            let p_seed = (parent_idx | 0x80000000u) ^ (tree_id * 2654435761u);
+            let p_seed = forest_leaf_seed(p_words, tree_id);
             offsets = mix(vary(p_seed), offsets, split_t);
             let p_withered = select(0.0, 1.0, leaf_withered(p_words));
             own_withered = mix(p_withered, own_withered, split_t);
@@ -260,7 +266,7 @@ fn vertex(
             let l_idx = min(limb_base + min(limb_id, limb_count - 1u), max_idx);
             let far_sway = vec3<f32>(tree.wind_sway.x, tree.wind_sway.y, tree.wind_sway.w);
             let xform = blend_far_wind(local_seat, eval_limb(local_seat, limbs[l_idx]), far_sway, wind_blend);
-            let q_hinge = leaf_hinge_quat(local_seat, raw_id, u.wind.w, xform.gust, 0.35);
+            let q_hinge = leaf_hinge_quat(local_seat, own_seed, u.wind.w, xform.gust, 0.35);
             let h_pos = qrot(q_hinge, mesh_pos * eff_scale);
             let h_nrm = qrot(q_hinge, mesh_nrm);
             local_pos = local_seat + rot * h_pos;

@@ -108,12 +108,21 @@ impl ElementBucket {
         let staging = (!index_data.is_empty() && !element.positions.is_empty()).then(|| {
             let positions = foliage::positions(element);
             let normals = foliage::normals(element);
-            let morph_targets = build_morph_targets(&positions, &normals, &levels, &index_data);
+            let coords =
+                buffer::attributes(&element.coords, element.positions.len() * 2).into_owned();
+            let sections = element.anatomy.as_ref().map_or(&[][..], |a| &a.sections);
+            let morph_targets = build_morph_targets(
+                &positions,
+                &normals,
+                &coords,
+                sections,
+                &levels,
+                &index_data,
+            );
             BucketStaging {
                 positions,
                 normals,
-                coords: buffer::attributes(&element.coords, element.positions.len() * 2)
-                    .into_owned(),
+                coords,
                 indices: index_data,
                 morph_targets,
             }
@@ -676,6 +685,13 @@ pub(crate) fn element_hash(element: &Element) -> (u64, u64) {
         mix(u64::from(l.indices.start));
         mix(u64::from(l.indices.end));
         mix(l.deviation.to_bits());
+    }
+    if let Some(a) = element.anatomy.as_ref() {
+        mix(a.sections.len() as u64);
+        for s in &a.sections {
+            mix(s.start as u64);
+            mix(s.end as u64);
+        }
     }
     (h1, h2)
 }

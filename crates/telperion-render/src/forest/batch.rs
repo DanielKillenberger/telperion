@@ -5,10 +5,11 @@ mod draw;
 mod mirror;
 mod pack;
 pub(crate) use mirror::MirrorPipelines;
-use pack::{storage_entry, uniform_entry};
 pub(crate) use pack::{
-    FoliagePackBuffer, ForestLightUniform, PackFoliageJob, PackWoodJob, WoodPackBuffer,
+    coprime_golden_step, FoliagePackBuffer, ForestLightUniform, PackFoliageJob, PackWoodJob,
+    WoodPackBuffer,
 };
+use pack::{storage_entry, uniform_entry};
 
 use crate::{
     buffer::Owned,

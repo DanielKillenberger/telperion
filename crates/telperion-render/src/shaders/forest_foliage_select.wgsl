@@ -67,7 +67,7 @@ struct PackedLeaf {
 @group(0) @binding(1) var<storage, read> placements: array<u32>;
 @group(0) @binding(2) var<storage, read> trees: array<ForestTreeGpu>;
 @group(0) @binding(3) var<storage, read> jobs: array<FoliageSelectJob>;
-@group(0) @binding(4) var<storage, read_write> leaf_meta: array<vec2<u32>>;
+@group(0) @binding(4) var<storage, read_write> leaf_meta: array<u32>;
 @group(0) @binding(5) var<storage, read_write> group_counts: array<u32>;
 @group(0) @binding(6) var<storage, read_write> level_counts: array<u32>;
 @group(0) @binding(7) var<storage, read_write> global_cursor: array<atomic<u32>>;
@@ -150,20 +150,30 @@ fn cluster_screen_err(c: ClusterNodeGpu, tree: ForestTreeGpu, prefix_mod: f32) -
     return c.radius * (cfg.forward.w / d) * prefix_mod;
 }
 
-/// Returns true iff every ancestor above `start_parent` splits (`err > split_lo`).
-fn ancestors_split(start_parent: u32, tree: ForestTreeGpu, prefix_mod: f32, split_lo: f32) -> bool {
-    var cur = start_parent;
+/// Effective projected screen error of cluster `node_idx`, clamped below each
+/// ancestor by `band_w = split_hi - split_lo` per hierarchy level:
+///   eff_err(root)  = raw_err(root)
+///   eff_err(child) = min(raw_err(child), eff_err(parent) - band_w)
+///
+/// Guarantees strict monotonicity `eff_err(parent) >= eff_err(child) + band_w`,
+/// so no descendant can split while any ancestor is still morphing, AND every
+/// level handoff starts continuously at `split_t = 0.0` with zero jump even
+/// when a child lies closer to the camera than its parent.
+fn cluster_eff_err(node_idx: u32, tree: ForestTreeGpu, prefix_mod: f32, band_w: f32) -> f32 {
+    let n0 = clusters[node_idx];
+    var err = cluster_screen_err(n0, tree, prefix_mod);
+    var p = n0.parent_anchor & NO_PARENT;
+    var shift = band_w;
     for (var hop = 0u; hop < 3u; hop = hop + 1u) {
-        if (cur == NO_PARENT) {
-            return true;
+        if (p == NO_PARENT) {
+            break;
         }
-        let anc = clusters[cur];
-        if (cluster_screen_err(anc, tree, prefix_mod) <= split_lo) {
-            return false;
-        }
-        cur = anc.parent_anchor & NO_PARENT;
+        let anc = clusters[p];
+        err = min(err, cluster_screen_err(anc, tree, prefix_mod) - shift);
+        p = anc.parent_anchor & NO_PARENT;
+        shift = shift + band_w;
     }
-    return true;
+    return err;
 }
 
 @compute @workgroup_size(256)
@@ -204,6 +214,7 @@ fn classify(
         let morph_hi = cfg.morph_split.y;
         let split_lo = cfg.morph_split.z;
         let split_hi = cfg.morph_split.w;
+        let band_w = max(split_hi - split_lo, 1e-4);
 
         var emit_node = false;
         var local_seat = vec3<f32>(0.0);
@@ -211,51 +222,55 @@ fn classify(
         var geom_scale = 1.0;
 
         if (node_level > 0u) {
-            // Cluster node (L1, L2, or L3): emit iff self does NOT split AND all ancestors DO split.
+            // Cluster node (L1, L2, or L3): exact single-level partition via
+            // monotonic effective error `eff_err(child) <= eff_err(parent) - band_w`.
             let c_node = clusters[job.node_base + local_idx];
-            if (cluster_screen_err(c_node, tree, prefix_mod) <= split_lo) {
-                let p_idx = c_node.parent_anchor & NO_PARENT;
-                let own_s = cluster_scale(c_node);
-                geom_scale = cluster_geom_scale(c_node);
-                if (p_idx == NO_PARENT) {
+            let raw_self = cluster_screen_err(c_node, tree, prefix_mod);
+            let p_idx = c_node.parent_anchor & NO_PARENT;
+            let own_s = cluster_scale(c_node);
+            geom_scale = cluster_geom_scale(c_node);
+            if (p_idx == NO_PARENT) {
+                if (raw_self <= split_lo) {
                     emit_node = true;
                     split_t = 1.0;
                     local_seat = cluster_pos(c_node, tree);
                     eff_scale = own_s * comp_scale;
-                } else {
-                    let p_node = clusters[p_idx];
-                    let err_p = cluster_screen_err(p_node, tree, prefix_mod);
-                    if (err_p > split_lo && ancestors_split(p_node.parent_anchor & NO_PARENT, tree, prefix_mod, split_lo)) {
-                        split_t = smoothstep(split_lo, split_hi, err_p);
-                        let is_anchor = (c_node.parent_anchor & ANCHOR_BIT) != 0u;
-                        if (is_anchor || split_t > 1e-5) {
-                            emit_node = true;
-                            let own_pos = cluster_pos(c_node, tree);
-                            let p_pos = cluster_pos(p_node, tree);
-                            local_seat = mix(p_pos, own_pos, split_t);
-                            if (is_anchor) {
-                                let p_s = cluster_scale(p_node);
-                                eff_scale = comp_scale * sqrt(max(mix(p_s * p_s, own_s * own_s, split_t * split_t), 0.0));
-                            } else {
-                                eff_scale = own_s * comp_scale * split_t;
-                            }
+                }
+            } else {
+                let p_node = clusters[p_idx];
+                let eff_p = cluster_eff_err(p_idx, tree, prefix_mod, band_w);
+                let eff_self = min(raw_self, eff_p - band_w);
+                if (eff_p > split_lo && eff_self <= split_lo) {
+                    split_t = smoothstep(split_lo, split_hi, eff_p);
+                    let is_anchor = (c_node.parent_anchor & ANCHOR_BIT) != 0u;
+                    if (is_anchor || split_t > 1e-5) {
+                        emit_node = true;
+                        let own_pos = cluster_pos(c_node, tree);
+                        let p_pos = cluster_pos(p_node, tree);
+                        local_seat = mix(p_pos, own_pos, split_t);
+                        if (is_anchor) {
+                            let p_s = cluster_scale(p_node);
+                            eff_scale = comp_scale * sqrt(max(mix(p_s * p_s, own_s * own_s, split_t * split_t), 0.0));
+                        } else {
+                            eff_scale = own_s * comp_scale * split_t;
                         }
                     }
                 }
             }
         } else {
-            // L0 leaf placement: emit iff L1 parent and all higher ancestors DO split.
+            // L0 leaf placement: emit iff L1 parent's effective error exceeds `split_lo`.
             var allow_l0 = true;
             var p_pos = vec3<f32>(0.0);
             var p_scale = 0.0;
             var is_anchor = false;
             if (has_l1) {
-                let p_node = clusters[job.parent_base + (local_idx >> 2u)];
-                let err_p = cluster_screen_err(p_node, tree, prefix_mod);
-                if (err_p <= split_lo || !ancestors_split(p_node.parent_anchor & NO_PARENT, tree, prefix_mod, split_lo)) {
+                let p_idx = job.parent_base + (local_idx >> 2u);
+                let p_node = clusters[p_idx];
+                let eff_p = cluster_eff_err(p_idx, tree, prefix_mod, band_w);
+                if (eff_p <= split_lo) {
                     allow_l0 = false;
                 } else {
-                    split_t = smoothstep(split_lo, split_hi, err_p);
+                    split_t = smoothstep(split_lo, split_hi, eff_p);
                     is_anchor = (local_idx & 3u) == 0u;
                     if (!is_anchor && split_t <= 1e-5) {
                         allow_l0 = false;
@@ -339,11 +354,9 @@ fn classify(
         for (var before = 0u; before < word; before += 1u) {
             rank += countOneBits(atomicLoad(&members[chosen * WORDS + before]));
         }
-        let morph_u16 = u32(clamp(lod_morph, 0.0, 1.0) * 65535.0 + 0.5);
-        leaf_meta[tid] = vec2<u32>(
-            ((morph_u16 << 16u) | (chosen << 8u)) | rank,
-            bitcast<u32>(split_t),
-        );
+        let morph_q = u32(clamp(lod_morph, 0.0, 1.0) * 511.0 + 0.5);
+        let split_q = u32(clamp(split_t, 0.0, 1.0) * 1023.0 + 0.5);
+        leaf_meta[tid] = (split_q << 22u) | (morph_q << 13u) | (chosen << 8u) | rank;
     }
     if (local < n_levels) {
         var count = 0u;
@@ -443,12 +456,12 @@ fn scatter(
         return;
     }
     let packed_meta = leaf_meta[tid];
-    let level = (packed_meta.x >> 8u) & 0x1Fu;
+    let level = (packed_meta >> 8u) & 0x1Fu;
     let n_levels = min(cfg.counts_a.z, MAX_LEVELS);
     if (level >= n_levels) {
         return;
     }
-    let local_rank = packed_meta.x & 0xFFu;
+    let local_rank = packed_meta & 0xFFu;
     let level_start = starts[level * cfg.counts_b.z];
     let dst = level_start + group_counts[level * groups + group] + local_rank;
     if (dst >= cfg.counts_b.x) {
@@ -487,9 +500,10 @@ fn scatter(
         }
     }
 
-    let morph_u16 = (packed_meta.x >> 16u) & 0xFFFFu;
+    let morph_q = (packed_meta >> 13u) & 0x1FFu;
+    let morph_u16 = (morph_q * 65535u + 255u) / 511u;
     let limb_morph = (limb_id & 0xFFFFu) | (morph_u16 << 16u);
-    let split_t = bitcast<f32>(packed_meta.y);
+    let split_t = f32((packed_meta >> 22u) & 0x3FFu) * (1.0 / 1023.0);
     out_packed[dst] = PackedLeaf(
         node_id,
         job.tree_id,

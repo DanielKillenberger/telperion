@@ -17,7 +17,9 @@ use crate::{
     buffer::{self, Held, Owned},
     device::{Gpu, Result},
     forest::{
-        arena::{ClusterSpan, FoliageArena, CLUSTER_SPLIT_LO_PX, DETAIL_PAGE_FLAG},
+        arena::{
+            ClusterSpan, FoliageArena, CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX, DETAIL_PAGE_FLAG,
+        },
         batch::ForestBatch,
         gpu_table::ForestGpuTable,
         hero_pool::HeroPool,
@@ -62,7 +64,7 @@ impl FoliageScratch {
             &mut self.meta,
             "forest foliage select meta",
             wgpu::BufferUsages::STORAGE,
-            cand * 8,
+            cand * 4,
             hard_limit,
         )?;
         buffer::reserve_clamped(
@@ -318,9 +320,10 @@ impl FoliagePassState {
         let mut prefix_hash = 0u64;
         for &(i, _) in visible {
             let bits = trees[i].active_prefix.to_bits() as u64;
+            let detail_bits = trees[i].detail_blend.to_bits() as u64;
             prefix_hash = prefix_hash
                 .wrapping_mul(0x9e37_79b9_7f4a_7c15)
-                .wrapping_add((i as u64) ^ (bits << 17));
+                .wrapping_add((i as u64) ^ (bits << 17) ^ (detail_bits << 3));
         }
         let key = FoliagePassKey {
             revision,
@@ -363,14 +366,25 @@ impl FoliagePassState {
             let has_l2 = cs.l2_count > 0;
             let has_l3 = cs.l3_count > 0;
             let base_flags = (prefix_u16 << 16) | (u32::from(has_l1) * JOB_FLAG_HAS_L1);
-            let l3_can_split = !has_l3
-                || (cs.max_l3_radius * max_pixels * prefix_mod > CLUSTER_SPLIT_LO_PX * 0.90);
-            let l2_can_split = !has_l2
-                || (l3_can_split
-                    && cs.max_l2_radius * max_pixels * prefix_mod > CLUSTER_SPLIT_LO_PX * 0.90);
-            let l1_can_split = !has_l1
-                || (l2_can_split
-                    && cs.max_l1_radius * max_pixels * prefix_mod > CLUSTER_SPLIT_LO_PX * 0.90);
+            let band_w = (CLUSTER_SPLIT_HI_PX - CLUSTER_SPLIT_LO_PX).max(1e-4);
+            let max_err_l3 = if has_l3 {
+                cs.max_l3_radius * max_pixels * prefix_mod
+            } else {
+                f32::INFINITY
+            };
+            let max_err_l2 = if has_l2 {
+                (cs.max_l2_radius * max_pixels * prefix_mod).min(max_err_l3 - band_w)
+            } else {
+                max_err_l3
+            };
+            let max_err_l1 = if has_l1 {
+                (cs.max_l1_radius * max_pixels * prefix_mod).min(max_err_l2 - band_w)
+            } else {
+                max_err_l2
+            };
+            let l3_can_split = !has_l3 || max_err_l3 > CLUSTER_SPLIT_LO_PX * 0.90;
+            let l2_can_split = !has_l2 || max_err_l2 > CLUSTER_SPLIT_LO_PX * 0.90;
+            let l1_can_split = !has_l1 || max_err_l1 > CLUSTER_SPLIT_LO_PX * 0.90;
 
             if has_l3 {
                 entry.0.push(FoliageSelectJob {
@@ -472,11 +486,13 @@ impl FoliagePassState {
                 let base_count = meta.base_count.min(total);
                 if base_count < total {
                     // Seamless area-conserving Base (30%) -> Full (100%) promotion:
-                    // at t_hero = 0 (active_prefix == base_share), base matches FoliageArena
-                    // bit-for-bit and extra has 0 scale; at t_hero = 1 both draw at 1.0x.
+                    // gate by `tree.detail_blend` so installing a streamed detail
+                    // page starts at `t_hero = 0` (exact match to FoliageArena even
+                    // if `mid_prefix > base_share`) and glides smoothly to 1.0.
                     let base_share = (base_count as f32 / total as f32).clamp(1e-4, 1.0);
-                    let t_hero =
+                    let raw_t =
                         ((tree.active_prefix - base_share) / (1.0 - base_share)).clamp(0.0, 1.0);
+                    let t_hero = raw_t.min(tree.detail_blend.clamp(0.0, 1.0));
                     let prefix_mod = (tree.active_prefix / base_share).clamp(1e-4, 1.0).sqrt();
                     let t2 = t_hero * t_hero;
                     let comp_base = ((1.0 - (1.0 - base_share) * t2) / base_share)
@@ -555,9 +571,10 @@ impl FoliagePassState {
         let est_out = if total_candidates <= SMALL_CANDIDATE_LEAVES {
             total_candidates
         } else {
-            // Candidates span mutually exclusive hierarchy levels (L3..L0), so at
-            // most one level survives per leaf; feedback grows cleanly if needed.
-            (total_candidates / 3).max(SMALL_CANDIDATE_LEAVES)
+            // Candidates span mutually exclusive hierarchy levels (L3..L0) and
+            // distant trees collapse into L3/L2 clusters; feedback grows cleanly
+            // to the exact observed peak if any frame exceeds the initial estimate.
+            (total_candidates / 12).max(SMALL_CANDIDATE_LEAVES)
         };
         #[cfg(test)]
         let est_out = self.test_speculative_cap.take().unwrap_or(est_out);
