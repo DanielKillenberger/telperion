@@ -472,9 +472,13 @@ fn aerial_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
     // in short visibility, keeping some ridge contrast even in mist.
     let density = 1360.0 / (680.0 + reach);
     let optical_distance = dist * density;
-    let far = smoothstep(130.0, 540.0, optical_distance);
+    // In short visibility ease in only the first veil. Rejoin the
+    // original curve once forward scatter is fully developed.
+    let onset = smoothstep(100.0, 260.0, optical_distance);
+    let mist = smoothstep(1.0, 1.6, density);
+    let far = smoothstep(130.0, 540.0, optical_distance) * mix(1.0, onset, mist);
     let factor = mix(plain, 0.36 * density * far, valley);
-    let scatter = haze_scatter(view) * mix(1.0, smoothstep(100.0, 260.0, optical_distance), valley);
+    let scatter = haze_scatter(view) * mix(1.0, onset, valley);
     let blue = sqrt(max(u.sky_horizon.rgb * valley_cerulean(), vec3<f32>(0.0))) * 1.25;
     let level = normalize(across + vec3<f32>(0.0, 1e-6, 0.0));
     let away = 1.0 - max(dot(level, u.sun_direction.xyz), 0.0);

@@ -440,8 +440,8 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let sky = 0.5 * (u.sky_zenith.rgb + u.sky_horizon.rgb);
     let exposed = (1.0 - mat.bark_extra.y * crown_depth) * interior * overhead;
     let cool = mix(sky, u.sky_zenith.rgb, 0.24 * (1.0 - exposed));
-    let above = cool * exposed;
-    let bounce = mat.leaf_front.rgb * (0.42 * (1.0 - exposed));
+    let above = cool * mix(0.10, 1.0, exposed);
+    let bounce = mat.leaf_front.rgb * (0.60 * (1.0 - exposed));
     let below = sky * (u.ground_colour.rgb * interior + bounce);
     let shaded = mix(below, above, 0.5 + 0.5 * lit.y);
     let behind = mix(above, below, 0.5 + 0.5 * n.y);
@@ -451,15 +451,20 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let direct = incident * wrapped(dot(lit, u.sun_direction.xyz), mat.canopy.y);
     let cosine = dot(n, u.sun_direction.xyz);
     let forward = max(dot(to_eye, -u.sun_direction.xyz), 0.0);
+    // A pixel spans more blade normals as it approaches a whole blade.
+    // Broaden the cuticle in squared roughness and diffuse the forward peak.
+    let subpixel = smoothstep(0.12, 1.0, width);
     let through = mat.transmission.rgb * mat.transmission.w * forest_transmission(
-        max(-cosine, 0.0), forward, mat.leaf_detail.x, veins, mat.canopy.z, behind, visibility);
+        max(-cosine, 0.0), forward * (1.0 - 0.20 * subpixel), mat.leaf_detail.x,
+        veins, mat.canopy.z, behind, visibility);
 
-    let subpixel = smoothstep(0.5, 2.0, width);
     let rough = clamp(1.0 - sqrt(mat.leaf_detail.y) + 0.12 * veins + 0.25 * grain, 0.0, 1.0);
-    let leaf_rough = mix(rough, 1.0, subpixel);
+    let leaf_rough = sqrt(mix(rough * rough, 1.0, subpixel));
     var mirrored = vec2<f32>(0.0);
     if (front && mat.leaf_detail.z > 0.0 && cosine > 0.0 && visibility > 0.0) {
         mirrored = highlight(n, u.sun_direction.xyz, to_eye, mat.leaf_detail.z, leaf_rough);
+        // Return unresolved grazing reflection to the diffuse term.
+        mirrored.x -= subpixel * max(mirrored.x - mat.leaf_detail.z, 0.0);
     }
 
     let back = select(mat.leaf_reflection.w, 0.0, front);
@@ -484,7 +489,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     // The cuticle and underside share the incident environment. The
     // underside keeps its authored tint and first claim on that energy.
     let sky_given = sheen(n, to_eye, back);
-    let cuticle = sheen(n, to_eye, mat.canopy.w) * (1.0 - 0.65 * subpixel) * (1.0 - sky_given);
+    let cuticle = sheen(n, to_eye, mat.canopy.w) * (1.0 - 0.85 * subpixel) * (1.0 - sky_given);
     let mirror = reflect(-to_eye, n);
     let mirror_amb = valley_env_radiance(mirror, select(leaf_rough, mirror_rough, back > 0.0));
     let indirect = (colour * shaded + through) * (1.0 - sky_given - cuticle)

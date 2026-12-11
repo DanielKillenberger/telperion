@@ -314,9 +314,12 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         vec3<f32>(0.0), vec3<f32>(1.0)) * (1.0 - 0.28 * damp);
 
     let sky = 0.5 * (u.sky_zenith.rgb + u.sky_horizon.rgb);
-    let amb = ambient(n_lit) - sky * (0.5 + 0.5 * n_lit.y) * mat.bark_extra.y * depth;
     let shadow = forest_sunlight(in.world, n);
     let cosine = max(dot(n_lit, u.sun_direction.xyz), 0.0);
+    // Soft skylight and leaf bounce reach the shaded flank of the trunk.
+    // The same contact and cavity factors below still darken its foot.
+    let fill = (vec3<f32>(0.06) + 0.24 * mat.leaf_front.rgb) * (1.0 - cosine * shadow);
+    let amb = ambient(n_lit) + sky * (fill - (0.5 + 0.5 * n_lit.y) * mat.bark_extra.y * depth);
     let sun = u.sun.rgb * cosine * shadow * (1.0 - mat.bark_tint.w * recess * (1.0 - cosine));
     let to_eye = normalize(u.eye.xyz - in.world);
     // Slopes too fine for a normal broaden the reflected lobe instead.
