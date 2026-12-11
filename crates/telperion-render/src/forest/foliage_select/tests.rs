@@ -54,15 +54,13 @@ fn cpu_leaf_emerge_ratio_scale(prefix_keep: f32, raw_kept: f32, rank: f32, coeff
     if raw_kept < pk && rank >= raw_ratio {
         return 0.0;
     }
-    let k = pk.min(raw_kept).clamp(1e-4, 1.0);
-    let ratio = (k / pk).clamp(1e-4, 1.0);
-    let band = coeff.max(0.0) * ratio * (1.0 - ratio);
-    let w = if band > 1e-6 {
-        ((ratio - rank) / band).clamp(0.0, 1.0)
+    let band = coeff.max(0.0) * raw_ratio * (1.0 - raw_ratio);
+    let w = if band > 1e-12 {
+        ((raw_ratio - rank) / band).clamp(0.0, 1.0)
     } else {
         1.0
     };
-    let eff_ratio = (ratio - (1.0 - LEAF_EMERGE_RAMP_AREA) * band).max(1e-4);
+    let eff_ratio = (raw_ratio - (1.0 - LEAF_EMERGE_RAMP_AREA) * band).max(1e-4);
     let eff_kept = (pk * eff_ratio).max(1e-4);
     w / eff_kept.sqrt()
 }
@@ -166,12 +164,24 @@ fn smooth_leaf_emergence_preserves_area_is_continuous_and_finite() {
     }
 
     // Extreme thinning below the `1e-4` scale floor still discards ranks above
-    // the unclamped `raw_kept / prefix_keep` cutoff (preserving standalone Renderer).
+    // the unclamped `raw_kept / prefix_keep` cutoff (preserving standalone Renderer),
+    // and Hero emergence (`coeff > 0`) ramps smoothly from `0` across that same rank.
     assert_eq!(
         cpu_leaf_emerge_ratio_scale(1.0, 0.000025, 0.00007695, 0.0),
         0.0
     );
     assert!(cpu_leaf_emerge_ratio_scale(1.0, 0.000025, 0.00001, 0.0) > 0.0);
+    let hero_rank = 1288.0 / 16_777_216.0;
+    assert_eq!(
+        cpu_leaf_emerge_ratio_scale(1.0, hero_rank - 1e-7, hero_rank, LEAF_EMERGE_BAND_COEFF),
+        0.0
+    );
+    let just_entered =
+        cpu_leaf_emerge_ratio_scale(1.0, hero_rank + 1e-7, hero_rank, LEAF_EMERGE_BAND_COEFF);
+    assert!(
+        just_entered > 0.0 && just_entered < 1.0,
+        "Hero emergence below 1e-4 must start near 0 without jumping: {just_entered}"
+    );
 
     // Extreme clamping inputs must stay finite.
     for &bad in &[0.0_f32, -1.0, 1e-9, 2.0] {

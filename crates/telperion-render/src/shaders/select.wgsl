@@ -145,7 +145,11 @@ fn level_of(instance: u32) -> u32 {
                 return u.levels;
             }
         }
-        drawn = cull_scale;
+        if (u.box_min.w <= 0.0) {
+            drawn = scale / sqrt(max(min(prefix_keep, raw_kept), 1e-12));
+        } else {
+            drawn = cull_scale;
+        }
     }
     // A forced level is held within the floret's own ladder, behind the
     // rachis's levels.

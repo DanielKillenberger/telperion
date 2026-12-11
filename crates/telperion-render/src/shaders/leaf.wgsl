@@ -148,14 +148,12 @@ fn leaf_emerge_ratio_scale(
     if (raw_kept < pk && rank >= raw_ratio) {
         return 0.0;
     }
-    let k = clamp(min(pk, raw_kept), 1e-4, 1.0);
-    let ratio = clamp(k / pk, 1e-4, 1.0);
-    let band = leaf_emerge_band(ratio, band_coeff);
+    let band = max(band_coeff, 0.0) * raw_ratio * (1.0 - raw_ratio);
     var w = 1.0;
-    if (band > 1e-6) {
-        w = clamp((ratio - rank) / band, 0.0, 1.0);
+    if (band > 1e-12) {
+        w = clamp((raw_ratio - rank) / band, 0.0, 1.0);
     }
-    let eff_ratio = max(ratio - (1.0 - LEAF_EMERGE_RAMP_AREA) * band, 1e-4);
+    let eff_ratio = max(raw_ratio - (1.0 - LEAF_EMERGE_RAMP_AREA) * band, 1e-4);
     let eff_kept = max(pk * eff_ratio, 1e-4);
     return w / sqrt(eff_kept);
 }
