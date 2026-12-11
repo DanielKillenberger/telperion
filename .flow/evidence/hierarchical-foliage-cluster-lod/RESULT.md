@@ -37,7 +37,7 @@
 
 Every `p95` and `max` delta metric across all four continuity suites improves over Child 1.
 
-## 1,024-Tree Valley Performance & VRAM (`1920×1080`, `forest_flythrough --keyframes`)
+## 1,024-Tree Valley Performance & VRAM (`1920×1080`, `forest_flythrough --keyframes`, measured on `b3c7fb880`)
 
 - **Mean GPU across 8 1080p keyframes:** **`13.91 ms` (`71.9 FPS`)** vs Child 1's `14.42 ms` (`69.3 FPS`) — **-3.5% GPU time (+2.6 FPS)**, well inside the `<= 15.5 ms` (`>= 64 FPS`) target.
 - **Peak GPU VRAM:** **`1,198.56 MiB`** (within the `<= 1,200 MiB` ceiling: `wood=391.24`, `foliage=468.17` (`resident=342.32`, `selector=100.49`), `hero_pool=271.20`, `terrain=53.26`, `undergrowth=4.08`, `post=9.89`, `gpu_table=0.71`).
@@ -53,7 +53,7 @@ Every `p95` and `max` delta metric across all four continuity suites improves ov
 | 6 | 20.5 | 16 / 81 / 121 / 806 | 119 | 17.213 | 19.851 (`15.01+1.30+2.18+1.35`) | +15.3% |
 | 7 | 24.5 | 16 / 82 / 217 / 709 | 68 | 11.051 | **10.978** (`6.54+1.07+2.50+0.86`) | **-0.7%** |
 
-## 1,024-Tree Browser Flythrough Benchmark (`BENCH_DENSITY=1024 npm run bench:landscape`)
+## 1,024-Tree Browser Flythrough Benchmark (`BENCH_DENSITY=1024 npm run bench:landscape`, measured on `b3c7fb880`)
 
 Headless Vulkan Chromium (`1280×720`, 1,024 unique trees, full 26 s tour; MergeFoundry's built-in session browser reported `webgpu found no adapters` on this host, so headless Vulkan Chromium was used):
 
@@ -74,7 +74,7 @@ Remaining browser micro-stutters (`18` `hero_decode_build` events, `16` `gpu_bac
 ## Live Browser Streaming QA & Visual Inspection
 
 - `npm run test:landscape` (headless Vulkan Chromium, density 256): **PASS** (`0` console/page errors, `nonBlank: true`, `movingRafP50Ms: 16.7 ms`, `movingRafP95Ms: 16.8 ms`).
-- Visually inspected all 8 exact-head 1080p valley keyframes (`raw/keyframes-r5/keyframe-0-00.5s.png` .. `keyframe-7-24.5s.png`): distant spruce/oak ridge silhouettes stay full and crisp with zero giant-leaf blobs, close-up oak/beech/birch/spruce foliage morphs cleanly with zero spruce needle holes or NaN quads, and planar creek reflections + shadows remain sharp.
+- Visually inspected all 8 1080p valley keyframes captured on `b3c7fb880` (`raw/keyframes-r5/keyframe-0-00.5s.png` .. `keyframe-7-24.5s.png`; R6/R7 changed only edge-case `meta.reference` depth bounds, `total_levels` morph-band capping, and `f32` draw-level reachability): distant spruce/oak ridge silhouettes stay full and crisp with zero giant-leaf blobs, close-up oak/beech/birch/spruce foliage morphs cleanly with zero spruce needle holes or NaN quads, and planar creek reflections + shadows remain sharp.
 
 ## Unit, GPU, Shader & Gate Verification
 

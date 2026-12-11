@@ -418,7 +418,7 @@ impl FoliagePassState {
             return Ok(());
         }
 
-        let (base_cfg, forward, ppm) = frame_config(camera, viewport, culling, force_coarsest);
+        let base_cfg = frame_config(camera, viewport, culling, force_coarsest);
         let mut jobs_map: BTreeMap<(u32, u32), (Vec<FoliageSelectJob>, u32, u32)> = BTreeMap::new();
         let mut total_candidates = 0u64;
         let mut max_surviving_out = 0u64;
@@ -642,26 +642,13 @@ impl FoliagePassState {
                 max: leaf_ref.min + leaf_ref.extent,
             };
             let world_foliage = tree.placement.world_bounds(leaf_box);
-            let level = max_reachable_level(
-                bucket,
-                telperion_core::surface::Bounds {
-                    min: telperion_core::math::Vec3::new(
-                        tree.world_bounds.min.x.min(world_foliage.min.x),
-                        tree.world_bounds.min.y.min(world_foliage.min.y),
-                        tree.world_bounds.min.z.min(world_foliage.min.z),
-                    ),
-                    max: telperion_core::math::Vec3::new(
-                        tree.world_bounds.max.x.max(world_foliage.max.x),
-                        tree.world_bounds.max.y.max(world_foliage.max.y),
-                        tree.world_bounds.max.z.max(world_foliage.max.z),
-                    ),
-                },
-                span.max_leaf_scale,
-                camera,
-                forward,
-                ppm,
-                force_coarsest,
-            );
+            let max_comp = if let Some(meta) = detail_meta {
+                let total = meta.span.resident_count.max(1);
+                let base_count = meta.base_count.min(total).max(1);
+                (total as f32 / base_count as f32).sqrt()
+            } else {
+                1.0 / span.resident_share.clamp(1e-4, 1.0).sqrt()
+            };
             let centre = (world_foliage.min + world_foliage.max) * 0.5;
             let he = (world_foliage.max - world_foliage.min) * 0.5;
             if culling {
@@ -673,13 +660,6 @@ impl FoliagePassState {
                     + leaf_box.max.z.abs().max(leaf_box.min.z.abs()).powi(2))
                 .sqrt() as f32;
                 let max_sway = 0.30 * max_local_y + 0.50 * max_local_xz + 0.25;
-                let max_comp = if let Some(meta) = detail_meta {
-                    let total = meta.span.resident_count.max(1);
-                    let base_count = meta.base_count.min(total).max(1);
-                    (total as f32 / base_count as f32).sqrt()
-                } else {
-                    1.0 / span.resident_share.clamp(1e-4, 1.0).sqrt()
-                };
                 // Worst-case cluster scale is `<= 8 * max_leaf_scale * max_comp`.
                 let sphere_reach = (bucket.sphere[0] * bucket.sphere[0]
                     + bucket.sphere[1] * bucket.sphere[1]
@@ -769,6 +749,33 @@ impl FoliagePassState {
                 + (rcen[2] - eye_f32[2]) * fwd_f32[2];
             let min_depth = (cen_depth - depth_extent - ulp_pad).max(base_cfg.eye[3]);
             let max_pixels = base_cfg.forward[3] / min_depth;
+            let cluster_scale_mult = if let Some(meta) = detail_meta {
+                let b = meta.base_clusters;
+                let e = meta.extra_clusters;
+                if b.l3_count > 0 || e.l3_count > 0 {
+                    8.0
+                } else if b.l2_count > 0 || e.l2_count > 0 {
+                    4.0
+                } else if b.l1_count > 0 || e.l1_count > 0 {
+                    2.0
+                } else {
+                    1.0
+                }
+            } else if span.clusters.l3_count > 0 {
+                8.0
+            } else if span.clusters.l2_count > 0 {
+                4.0
+            } else if span.clusters.l1_count > 0 {
+                2.0
+            } else {
+                1.0
+            };
+            let level = max_reachable_level(
+                bucket,
+                span.max_leaf_scale * max_comp * cluster_scale_mult,
+                max_pixels,
+                force_coarsest,
+            );
 
             let entry = jobs_map
                 .entry((span.bucket, page_key))

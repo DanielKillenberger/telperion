@@ -1568,6 +1568,106 @@ fn large_world_coordinate_tree_retains_child_instances_without_pruning_drop() {
         drawn, 4,
         "all 4 L0 child leaves must survive at x=16_777_217 without CPU/GPU f32 depth mismatch dropping the crown, got {drawn}"
     );
+
+    // Exact S8 large-coordinate draw-level reachability case: tree at
+    // x = 16_777_217 with tight bounds, unit-scale leaf, and a two-level
+    // ladder [0.00192, 0.0]. Moving camera along +X from 16_777_214.20 to
+    // 16_777_214.40 at ppm ≈ 500 keeps GPU f32 camera identical (error 0.48 px),
+    // so CPU draw-level reachability must use shader f32 max_pixels and expose
+    // L1 with identical lod_morph on both frames (no silhouette jump).
+    let Some(gpu2) = test_gpu() else {
+        return;
+    };
+    use telperion_core::foliage::Level;
+    let two_lvl_elem = Element {
+        positions: vec![
+            Vec3::new(-0.01, 0.0, 0.0),
+            Vec3::new(0.01, 0.0, 0.0),
+            Vec3::new(0.0, 0.02, 0.0),
+            Vec3::new(-0.009, 0.0, 0.0),
+            Vec3::new(0.009, 0.0, 0.0),
+            Vec3::new(0.0, 0.018, 0.0),
+        ],
+        coords: vec![0.0; 12],
+        indices: vec![3, 4, 5],
+        level_indices: vec![0, 1, 2, 3, 4, 5],
+        levels: vec![
+            Level {
+                indices: 0..3,
+                deviation: 0.00192,
+            },
+            Level {
+                indices: 3..6,
+                deviation: 0.0,
+            },
+        ],
+        ..Element::default()
+    };
+    let tight = Reference::spanning(
+        Vec3::new(-0.001, -0.001, -0.001),
+        Vec3::new(0.001, 0.001, 0.001),
+    );
+    let mut built2 = built;
+    built2.bounds = telperion_core::surface::Bounds {
+        min: tight.min,
+        max: tight.min + tight.extent,
+    };
+    built2.foliage = mesh::Foliage {
+        element: two_lvl_elem,
+        instances: Instances {
+            reference: tight,
+            leaves: vec![tight.pack(&m)],
+            thinned: 0,
+            source_prefix: 1.0,
+        },
+    };
+    let mut forest2 = ForestRenderer::new(gpu2, STILL_FORMAT);
+    forest2
+        .add_tree(
+            &built2,
+            &Preset::OregonWhiteOak.parameters(),
+            TreePlacement::new(Vec3::new(16_777_217.0, 0.0, 0.0), 0.0),
+        )
+        .expect("far-origin two-level tree");
+    forest2.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        mid_prefix: 1.0,
+        ..Default::default()
+    });
+    let eval_cam = |f: &mut ForestRenderer, cam_x: f64| -> (Vec<u32>, f32) {
+        let c = Camera {
+            position: Vec3::new(cam_x, 0.0, 0.0),
+            target: Vec3::new(cam_x + 10.0, 0.0, 0.0),
+            field_of_view: FIELD_OF_VIEW,
+            near: 0.2,
+            far: 400.0,
+        };
+        let _ = f
+            .render(&c, 414, 414)
+            .expect("large-coord two-level render");
+        assert!(f.frame_error().is_none(), "{:?}", f.frame_error());
+        let lvls = f.foliage_selector.steady.read_level_counts(f.gpu());
+        let packed = f.foliage_selector.steady.read_packed_leaves(f.gpu(), 1);
+        assert_eq!(packed.len(), 1);
+        let morph = ((packed[0][3] >> 16) & 0xFFFF) as f32 / 65535.0;
+        (lvls, morph)
+    };
+    let (lvls_a, morph_a) = eval_cam(&mut forest2, 16_777_214.20);
+    let (lvls_b, morph_b) = eval_cam(&mut forest2, 16_777_214.40);
+    assert_eq!(
+        (lvls_a[0], lvls_a[1]),
+        (0, 1),
+        "L1 must already be exposed at cam_x=16_777_214.20 (got {lvls_a:?})"
+    );
+    assert_eq!(
+        (lvls_b[0], lvls_b[1]),
+        (0, 1),
+        "L1 must stay exposed at cam_x=16_777_214.40 (got {lvls_b:?})"
+    );
+    assert!(
+        (morph_a - morph_b).abs() < 1e-4,
+        "identical GPU f32 view at x=16_777_217 must produce identical lod_morph ({morph_a} vs {morph_b})"
+    );
 }
 
 #[test]

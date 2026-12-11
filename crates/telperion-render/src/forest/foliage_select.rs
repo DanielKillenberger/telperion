@@ -222,7 +222,7 @@ fn frame_config(
     viewport: (u32, u32),
     culling: bool,
     force_coarsest: bool,
-) -> (FoliageSelectConfig, telperion_core::math::Vec3, f64) {
+) -> FoliageSelectConfig {
     let aspect = aspect_of(viewport);
     let view_proj = camera.view_projection(aspect);
     let raw_fwd = camera.target - camera.position;
@@ -233,7 +233,7 @@ fn frame_config(
     };
     let ppm = pixels_per_metre(f64::from(viewport.1.max(1)), camera.field_of_view);
     let flags = u32::from(culling) * FLAG_CULLING | u32::from(force_coarsest) * FLAG_FORCE_COARSEST;
-    let cfg = FoliageSelectConfig {
+    FoliageSelectConfig {
         eye: [
             camera.position.x as f32,
             camera.position.y as f32,
@@ -260,8 +260,7 @@ fn frame_config(
             CLUSTER_SPLIT_HI_PX,
         ],
         counts_c: [0; 4],
-    };
-    (cfg, forward, ppm)
+    }
 }
 
 /// Conservative upper bound on the finest `ElementBucket` level any leaf of
@@ -269,21 +268,14 @@ fn frame_config(
 /// distant buckets while never clipping a reachable level.
 fn max_reachable_level(
     bucket: &ElementBucket,
-    world_bounds: telperion_core::surface::Bounds,
     max_leaf_scale: f32,
-    camera: &Camera,
-    forward: telperion_core::math::Vec3,
-    ppm: f64,
+    max_pixels: f32,
     force_coarsest: bool,
 ) -> u32 {
     let n = bucket.levels.len();
     if force_coarsest || n <= 1 {
         return 0;
     }
-    let centre = (world_bounds.min + world_bounds.max) * 0.5;
-    let radius = ((world_bounds.max - world_bounds.min) * 0.5).length();
-    let min_depth = ((centre - camera.position).dot(forward) - radius).max(camera.near.max(1e-4));
-    let max_pixels = (ppm / min_depth) as f32;
     let max_scale_px = max_leaf_scale.max(0.01) * max_pixels;
     let mut finest = 0usize;
     for (l, level) in bucket.levels.iter().enumerate() {
