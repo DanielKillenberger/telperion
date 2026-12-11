@@ -1277,11 +1277,30 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
     streamed
         .submit_hero_mesh(id, Arc::clone(&full))
         .expect("submit");
-    streamed.draw(&prewarm_cam, (1280, 720), frame.target());
-    streamed.draw(&prewarm_cam, (1280, 720), frame.target());
+    for _ in 0..20 {
+        streamed.draw(&prewarm_cam, (1280, 720), frame.target());
+    }
+    let mid_detail = streamed.trees[id].detail_blend;
+    let mid_hero = streamed.trees[id].hero_blend;
     assert!(
-        streamed.trees[id].detail_blend > 0.0 && streamed.trees[id].hero_blend > 0.0,
-        "prewarmed streamed tree at ~270 px must begin detail/foliage glide immediately (detail={}, hero={})",
+        mid_detail > 0.0 && mid_detail < 0.30 && mid_hero > 0.0 && mid_hero < 0.30,
+        "prewarmed streamed tree stopped at ~270 px must stay distance-coupled without bursting to 1.0 (detail={mid_detail}, hero={mid_hero})"
+    );
+    // Moving closer (~500 px) smoothly drives both blends up to 1.0.
+    let z_close = h * ppm / 500.0;
+    let near_cam = Camera {
+        position: Vec3::new(0.0, mid_y, z_close),
+        target: Vec3::new(0.0, mid_y, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 500.0,
+    };
+    for _ in 0..20 {
+        streamed.draw(&near_cam, (1280, 720), frame.target());
+    }
+    assert!(
+        streamed.trees[id].detail_blend > 0.95 && streamed.trees[id].hero_blend > 0.95,
+        "approaching streamed tree to ~500 px must reach full detail (detail={}, hero={})",
         streamed.trees[id].detail_blend,
         streamed.trees[id].hero_blend
     );

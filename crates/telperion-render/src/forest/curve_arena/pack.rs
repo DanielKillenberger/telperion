@@ -88,14 +88,6 @@ impl CurvePage {
         self.uploaded_segments = 0;
     }
 
-    pub(crate) fn point_len(&self) -> usize {
-        self.points_cpu.len()
-    }
-
-    pub(crate) fn segment_len(&self) -> usize {
-        self.segments_cpu.len()
-    }
-
     pub(crate) fn push_packed(
         &mut self,
         pts: &[[u32; POINT_WORDS]],

@@ -776,10 +776,6 @@ impl ForestRenderer {
                 heroes.retain(|&id| self.hero_pool.get(id).is_some());
             }
         }
-        if let Err(err) = self.hero_pool.sync_detail_pages(&self.gpu) {
-            *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
-            self.last_detail_error = Some(err);
-        }
         let windy = world_row.wind_strength > 0.0;
         for &id in heroes.iter() {
             self.glide_hero(id, windy);
@@ -815,7 +811,6 @@ impl ForestRenderer {
         let wind_entries: Vec<(usize, &[crate::wind::LimbPose])> = self
             .hero_pool
             .slots()
-            .iter()
             .filter_map(|slot| {
                 let id = slot.tree_id;
                 (id < self.trees.len() && self.trees[id].hero_wind_blend > 0.0)

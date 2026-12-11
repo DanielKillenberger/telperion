@@ -3,7 +3,7 @@
 - **Spec:** [unified-streaming-forest-detail-arenas.md](../../specs/unified-streaming-forest-detail-arenas.md)
 - **Goal:** [unified-continuous-forest-lod-goal.md](../../specs/open/unified-continuous-forest-lod-goal.md) (Child 1 of 3)
 - **Base commit:** `1877f9725793babb608be6cbc1d4674a38fafb36` (`master` after PR #176)
-- **Verified code commit:** `d92813b617c6bd09f211714333b34075ef25e366`
+- **Verified code commit:** updated on branch `unified-streaming-forest-detail-arenas` (with O(1)-slot incremental `HeroPool` uploads, distance-coupled `glide_hero`, look-ahead streaming in `landscape.tsx`, and live headless `npm run test:landscape` QA)
 - **Date:** 2026-12-11
 
 ## Summary of Changes
@@ -23,20 +23,20 @@
 
 ## 1,024-Tree Valley GPU Memory Breakdown (`1920×1080`)
 
-Measured with `forest_flythrough --keyframes` on `d92813b61` (1,024 unique trees, 18,041,181 coarse leaves, 16 concurrent full-detail slots) vs PR #176 baseline (`1877f9725`, 4 Hero slots):
+Measured with `forest_flythrough --keyframes` (1,024 unique trees, 18,041,181 coarse leaves, 16 concurrent full-detail slots with O(1)-slot incremental uploads) vs PR #176 baseline (`1877f9725`, 4 Hero slots):
 
-| Component | Baseline (`1877f9725`, 4 Heroes) | Unified (`d92813b61`, 16 Heroes) | Delta |
+| Component | Baseline (`1877f9725`, 4 Heroes) | Unified (16 Heroes, incremental) | Delta |
 |---|---:|---:|---:|
-| `wood_arena` (`WoodArena` + `ForestCurveArena` + shadow packs) | 245.73 MiB | 368.48 MiB | +122.75 MiB |
-| `foliage_arena` (`FoliageArena` + `ForestFoliageSelector` + shadow packs) | 245.73 MiB | 270.53 MiB (`resident=206.27`, `selector=52.05`) | +24.80 MiB |
+| `wood_arena` (`WoodArena` + `ForestCurveArena` + shadow packs) | 245.73 MiB | 391.75 MiB | +146.02 MiB |
+| `foliage_arena` (`FoliageArena` + `ForestFoliageSelector` + shadow packs) | 245.73 MiB | 267.77 MiB (`resident=206.27`, `selector=48.44`) | +22.04 MiB |
 | `gpu_table` (`ForestGpuTable` + `ForestWindPool`) | 0.54 MiB | 0.69 MiB | +0.15 MiB |
-| `hero_pool` (detail pages + `wood_mid_shadow` + `WindGpu` + `organ`) | 2,088.30 MiB (4 slots, ~522 MiB/slot) | **211.31 MiB** (16 slots, ~13.2 MiB/slot) | **-1,876.99 MiB (-89.9%)** |
-| `terrain` (valley + creek mirror) | 40.44 MiB | 53.26 MiB | +12.82 MiB |
+| `hero_pool` (16 recyclable per-slot detail pages + `wood_mid_shadow` + `WindGpu` + `organ`) | 2,088.30 MiB (4 slots, ~522 MiB/slot) | **255.73 MiB** (16 slots, ~16.0 MiB/slot) | **-1,832.57 MiB (-87.8%)** |
+| `terrain` (valley + creek mirror) | 40.44 MiB | 49.46 MiB | +9.02 MiB |
 | `undergrowth` | 4.08 MiB | 4.08 MiB | 0.00 MiB |
 | `post` (cinema grade) | 9.89 MiB | 9.89 MiB | 0.00 MiB |
-| **Total GPU VRAM** | **2,634.71 MiB** | **918.23 MiB** | **-1,716.48 MiB (-65.1% / -1.68 GiB)** |
+| **Total GPU VRAM** | **2,634.71 MiB** | **979.37 MiB** | **-1,655.34 MiB (-62.8% / -1.62 GiB)** |
 
-Target R5 (`<= 1,200 MiB`, saving `>= 1.4 GiB`): **PASS** (`918.23 MiB`, saving `1.68 GiB` at `4×` the concurrent full-detail tree count).
+Target R5 (`<= 1,200 MiB`, saving `>= 1.4 GiB`): **PASS** (`979.37 MiB`, saving `1.62 GiB` at `4×` the concurrent full-detail tree count with `O(1 slot)` GPU upload per promotion).
 
 ## 1,024-Tree Valley GPU Performance (`1920×1080@60`)
 
@@ -46,18 +46,26 @@ Target R5 (`<= 1,200 MiB`, saving `>= 1.4 GiB`): **PASS** (`918.23 MiB`, saving 
 - Target R5 (`<= 15.5 ms` mean GPU / `>= 64 FPS`): **PASS**.
 
 ### 8 Valley Keyframes (`--keyframes`)
-Mean across 8 keyframes: **`14.46 ms` (`69.2 FPS`)**, `31–64` draw calls, `15–16` active full-detail trees at every keyframe:
+Mean across 8 keyframes: **`14.42 ms` (`69.3 FPS`)**, `60–117` draw calls, `16/16` active full-detail trees at every keyframe:
 
 | Keyframe | `t` (s) | H / M / F / C | Draws | GPU ms (`veg + sel + shd + srf`) |
 |---:|---:|---:|---:|---:|
-| 0 | 0.5 | 16 / 49 / 562 / 397 | 31 | 10.871 (`7.56 + 0.43 + 1.47 + 1.40`) |
-| 1 | 4.0 | 16 / 79 / 422 / 507 | 40 | 9.317 (`7.78 + 0.07 + 1.46 + 0.00`) |
-| 2 | 8.0 | 15 / 94 / 279 / 636 | 46 | 19.177 (`15.81 + 0.65 + 1.77 + 0.94`) |
-| 3 | 11.5 | 16 / 103 / 192 / 713 | 53 | 19.045 (`17.04 + 0.08 + 1.93 + 0.00`) |
-| 4 | 14.5 | 16 / 103 / 160 / 745 | 52 | 16.098 (`12.59 + 0.65 + 1.93 + 0.93`) |
-| 5 | 17.5 | 16 / 85 / 204 / 719 | 51 | 14.412 (`12.40 + 0.08 + 1.93 + 0.00`) |
-| 6 | 20.5 | 16 / 81 / 121 / 806 | 64 | 16.013 (`12.71 + 0.68 + 1.82 + 0.81`) |
-| 7 | 24.5 | 16 / 82 / 217 / 709 | 38 | 10.761 (`7.57 + 0.47 + 2.02 + 0.70`) |
+| 0 | 0.5 | 16 / 49 / 562 / 397 | 60 | 8.478 (`6.90 + 0.07 + 1.50 + 0.00`) |
+| 1 | 4.0 | 16 / 79 / 422 / 507 | 78 | 9.462 (`7.54 + 0.08 + 1.84 + 0.00`) |
+| 2 | 8.0 | 16 / 93 / 279 / 636 | 82 | 18.898 (`14.86 + 0.77 + 1.77 + 1.50`) |
+| 3 | 11.5 | 16 / 103 / 192 / 713 | 102 | 18.367 (`16.31 + 0.08 + 1.98 + 0.00`) |
+| 4 | 14.5 | 16 / 103 / 160 / 745 | 109 | 16.843 (`12.53 + 0.85 + 1.96 + 1.50`) |
+| 5 | 17.5 | 16 / 85 / 204 / 719 | 117 | 15.045 (`12.67 + 0.08 + 2.29 + 0.00`) |
+| 6 | 20.5 | 16 / 81 / 121 / 806 | 113 | 17.213 (`13.15 + 0.85 + 1.87 + 1.35`) |
+| 7 | 24.5 | 16 / 82 / 217 / 709 | 68 | 11.051 (`7.62 + 0.58 + 2.00 + 0.85`) |
+
+## Live Browser Streaming QA (`npm run test:landscape`)
+
+- Headless Chromium (`--headless=new` + Vulkan WebGPU) on `landscape.html` at density `256`:
+  - **0 console/page errors**, non-blank WebGPU output.
+  - **Active streaming in motion:** `maxHeroesInMotion = 9`, `moveUploads = 14`, **locked 60 FPS main-thread pacing (`movingRafP50Ms = 16.7 ms`, `movingRafP95Ms = 16.7 ms`, `movingRafMaxMs = 66.6 ms`)** (down from `33.3 ms p50 / 116.7 ms p95 / 200 ms max` before O(1)-slot incremental uploads + decode pacing + eviction hysteresis).
+  - **Zero post-stop pop burst:** visually inspected `landscape-motion.png`, `landscape-stop-0ms.png`, and `landscape-stop-1500ms.png` (trees visually steady across `H 5 → H 8` quiet background promotions, locked `60 FPS / 16.7 ms`).
+- Native Rust async streaming move-then-stop test (`async_streaming_promotes_in_motion_without_post_stop_pop_burst`): `heroes_in_motion = 4`, `max_stop_mad = 0.0000`, `max_stop_jump = 0.00000`.
 
 ## 8-Tree Temporal Continuity (`tests/forest_continuity.rs`)
 

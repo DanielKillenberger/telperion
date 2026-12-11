@@ -52,6 +52,8 @@ A spec rests only on claims somebody ran. A defect spec's repro is run as a stan
 
 Two checkouts of the same crate never share a `target/` directory. Test binary names do not depend on the checkout path, so cargo reuses the other checkout's binary without rebuilding: fn-92 counted four crashes against the fix that most likely came from the base binary.
 
+Native stills and synchronous helpers do not prove browser streaming or interactive motion (owner, 2026-12-11). Any change to `harness/`, `crates/telperion-render/src/web/`, or `ForestRenderer` streaming/LOD must run the live headless harness check on the affected page (`docs/gpu-tests.md`, "Live harness proof") before asking the owner to inspect it, and must test async streaming paths (`add_tree_streaming`) directly rather than only `add_tree_with_recipe` or `SETTLE_FRAMES`-settled keyframes. On failure to obtain a headless WebGPU adapter, report `inconclusive`, never pass.
+
 ## Design principles (owner, 2026-09-25)
 
 STRATEGY.md's "Our approach" is enforced by structure, not policing; `docs/principles.md` is the guide, and Jev review of specs and designs is planned in fn-156. Five questions steer every decision:

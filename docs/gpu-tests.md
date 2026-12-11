@@ -84,3 +84,24 @@ GPU process can take WebGPU away until a reboot (fn-235).
   trees on a WebGPU device in a worker. `npm run rust:test:wasm`
   (`scripts/test-wasm.mjs`) runs it, only in a browser that has WebGPU,
   and no CI job runs it: CI has no GPU runner.
+
+## Live harness proof
+
+Any change touching `harness/`, `crates/telperion-render/src/web/`, or
+`ForestRenderer` streaming/LOD must prove the affected browser page live
+before handoff or PR (`.flow/criteria.md` `G1`, `AGENTS.md`):
+
+- **Single-tree harness (`index.html`):** `npm run test:render`
+  (`scripts/test-render.mjs`).
+- **Valley landscape harness (`landscape.html`):** `npm run test:landscape`
+  (`scripts/test-landscape.mjs` -> `tests/browser/landscape.mjs`), launched
+  strictly headless (`--headless=new` with Vulkan WebGPU flags, never opening
+  a visible desktop window) at default density `256` (small-before-large; no
+  1,024-tree capture burn). It verifies zero page/console errors, non-blank
+  WebGPU output, active streaming Hero promotions *during* camera motion,
+  bounded main-thread `rAF` frame pacing (catching multi-hundred-MB GPU
+  upload stalls), and calm post-stop pixel deltas (catching delayed pop-in
+  bursts), saving 3 compact stills under `.flow/evidence/` `raw/` when
+  `LANDSCAPE_STILLS_DIR` is set. If headless Chromium cannot obtain a
+  hardware WebGPU adapter on the host, the script exits with `INCONCLUSIVE`
+  and must be reported as inconclusive rather than passed.

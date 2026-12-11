@@ -267,10 +267,6 @@ impl DetailFoliagePage {
         self.limbs_cpu.clear();
     }
 
-    pub(crate) fn len(&self) -> usize {
-        self.placements_cpu.len()
-    }
-
     pub(crate) fn push_slice(&mut self, leaves: &[Leaf], limbs: &[u32]) -> u32 {
         let first = self.placements_cpu.len() as u32;
         self.placements_cpu.extend_from_slice(leaves);

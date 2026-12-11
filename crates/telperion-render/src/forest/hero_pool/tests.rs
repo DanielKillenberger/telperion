@@ -55,9 +55,49 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
             lookup,
         )
         .expect("promote 0,1");
-    pool.sync_detail_pages(&gpu).expect("sync detail pages");
     assert_eq!(n, 2);
     assert_eq!(pool.len(), 2);
+    let upload_slot1 = pool.last_upload_bytes();
+    assert!(
+        upload_slot1 > 0,
+        "second slot must upload its own detail bytes"
+    );
+    // Incremental upload invariant: promoting one additional identical tree must
+    // upload ONLY that tree's bytes, never repacking all resident slots.
+    let mut inc_pool = HeroPool::with_capacity(4);
+    let identical: Vec<HeroSource> = (0..4).map(|_| sources[0].clone()).collect();
+    let inc_lookup = |id: usize| identical.get(id).map(|s| (s, [0.0; 4]));
+    inc_pool
+        .promote(
+            &gpu,
+            &scene,
+            &shadow,
+            &pipelines,
+            &mut foliage_arena,
+            &wind_layout,
+            &[0],
+            inc_lookup,
+        )
+        .expect("promote 0");
+    let single_slot_bytes = inc_pool.last_upload_bytes();
+    inc_pool
+        .promote(
+            &gpu,
+            &scene,
+            &shadow,
+            &pipelines,
+            &mut foliage_arena,
+            &wind_layout,
+            &[0, 1, 2, 3],
+            inc_lookup,
+        )
+        .expect("promote 1..3");
+    assert_eq!(
+        inc_pool.last_upload_bytes(),
+        single_slot_bytes,
+        "4th slot promotion must upload O(1 slot) bytes ({}), not all 4 slots",
+        single_slot_bytes
+    );
     assert!(pool.bytes() > 0);
     assert!(
         pool.bytes() < 32 * 1024 * 1024,

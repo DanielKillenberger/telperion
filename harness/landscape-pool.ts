@@ -20,7 +20,7 @@ export class LandscapeWorkerPool {
       typeof navigator !== "undefined" && typeof navigator.hardwareConcurrency === "number"
         ? navigator.hardwareConcurrency
         : 4;
-    const count = workerCount ?? Math.min(4, Math.max(2, cores - 1));
+    const count = workerCount ?? Math.min(6, Math.max(2, cores - 1));
     this.workers = Array.from({ length: count }, () => {
       const worker = new Worker(new URL("./landscape-worker.ts", import.meta.url), {
         type: "module",

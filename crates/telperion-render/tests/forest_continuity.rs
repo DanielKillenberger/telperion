@@ -387,3 +387,172 @@ fn calm_prefix_sweep_smooth_leaf_emergence() {
         "calm prefix sweep p95 jump fraction did not improve over master (0.00615): {jump_p95:.5}"
     );
 }
+
+#[test]
+fn async_streaming_promotes_in_motion_without_post_stop_pop_burst() {
+    use std::{collections::VecDeque, sync::Arc};
+    use telperion_core::Detail;
+
+    let Some(gpu) = common::gpu() else { return };
+    let coarse_detail = Detail {
+        min_wood_radius: 0.014,
+        foliage_prefix: 0.30,
+    };
+    let specs = [
+        (
+            Preset::OregonWhiteOak,
+            101,
+            20.0,
+            Vec3::new(-6.0, 0.0, 0.0),
+            0.2,
+        ),
+        (
+            Preset::SilverBirch,
+            102,
+            20.0,
+            Vec3::new(6.0, 0.0, -3.0),
+            -0.6,
+        ),
+        (
+            Preset::EuropeanBeech,
+            103,
+            20.0,
+            Vec3::new(-3.0, 0.0, -10.0),
+            1.1,
+        ),
+        (
+            Preset::NorwaySpruce,
+            104,
+            20.0,
+            Vec3::new(4.5, 0.0, -14.0),
+            -1.4,
+        ),
+    ];
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    forest.set_scene(SceneRow {
+        sun_azimuth: 138.0,
+        sun_elevation: 28.0,
+        wind_strength: 0.0,
+        ..Default::default()
+    });
+    let mut full_meshes = Vec::with_capacity(specs.len());
+    for (preset, seed, age, pos, yaw) in specs {
+        let mut family = preset.parameters();
+        family.skeleton.seed = seed;
+        family.age = age;
+        let coarse = mesh::drawn_with_detail(&family, coarse_detail).expect("coarse tree");
+        let full = Arc::new(mesh::drawn(&family).expect("full tree"));
+        forest
+            .add_tree_streaming(&coarse, &family, TreePlacement::new(pos, yaw))
+            .expect("streamed tree placed");
+        full_meshes.push(full);
+    }
+    forest.set_tier_policy(TierPolicy {
+        max_heroes: 4,
+        hero_px: 380.0,
+        mid_px: 150.0,
+        horizon_px: 40.0,
+        mid_prefix: 0.30,
+        far_prefix: 0.08,
+        horizon_prefix: 0.015,
+        hero_hold: 0.80,
+        mid_hold: 0.85,
+        hero_ramp: 0.25,
+        hero_ramp_rate: 0.06,
+        prewarm: 0.42,
+        forced: None,
+    });
+
+    let (w, h) = (320, 180);
+    // Simulate async Web Worker latency: meshes requested by `wanted_heroes`
+    // arrive 6 frames later via `submit_hero_mesh`.
+    let worker_latency = 6usize;
+    let mut in_flight: VecDeque<(usize, usize)> = VecDeque::new();
+    let mut requested = vec![false; specs.len()];
+    let mut heroes_promoted_in_motion = 0u32;
+
+    let move_frames = 60usize;
+    let stop_frames = 25usize;
+    let mut stop_cam = Camera {
+        position: Vec3::new(0.0, 5.5, 68.0),
+        target: Vec3::new(0.0, 5.0, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 800.0,
+    };
+    let mut prev: Option<Still> = None;
+    let mut post_stop_mads = Vec::new();
+    let mut post_stop_jumps = Vec::new();
+
+    for frame in 0..(move_frames + stop_frames) {
+        while in_flight.front().is_some_and(|&(due, _)| due <= frame) {
+            let (_, id) = in_flight.pop_front().unwrap();
+            forest
+                .submit_hero_mesh(id, Arc::clone(&full_meshes[id]))
+                .expect("submit streamed hero");
+        }
+        let cam = if frame < move_frames {
+            let u = frame as f64 / (move_frames - 1) as f64;
+            let z = 68.0 * (1.0 - u) + 32.0 * u;
+            let c = Camera {
+                position: Vec3::new(0.0, 5.5, z),
+                target: Vec3::new(0.0, 5.0, z - 36.0),
+                field_of_view: FIELD_OF_VIEW,
+                near: 0.2,
+                far: 800.0,
+            };
+            stop_cam = c;
+            c
+        } else {
+            stop_cam
+        };
+        // Query current + look-ahead pose just as `landscape.tsx` does.
+        for id in forest.wanted_heroes(&cam, (w, h)) {
+            if !requested[id] {
+                requested[id] = true;
+                in_flight.push_back((frame + worker_latency, id));
+            }
+        }
+        if frame < move_frames {
+            let ahead_u = ((frame + 12).min(move_frames - 1)) as f64 / (move_frames - 1) as f64;
+            let az = 68.0 * (1.0 - ahead_u) + 32.0 * ahead_u;
+            let ahead_cam = Camera {
+                position: Vec3::new(0.0, 5.5, az),
+                target: Vec3::new(0.0, 5.0, az - 36.0),
+                ..cam
+            };
+            for id in forest.wanted_heroes(&ahead_cam, (w, h)) {
+                if !requested[id] {
+                    requested[id] = true;
+                    in_flight.push_back((frame + worker_latency, id));
+                }
+            }
+        }
+
+        let still = forest.render(&cam, w, h).expect("streaming frame renders");
+        assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+        let stats = forest.last_stats();
+        if frame < move_frames {
+            heroes_promoted_in_motion = heroes_promoted_in_motion.max(stats.hero_trees);
+        } else if let Some(p) = &prev {
+            let (mad, jump) = frame_delta(p, &still);
+            post_stop_mads.push(mad);
+            post_stop_jumps.push(jump);
+        }
+        prev = Some(still);
+    }
+
+    let max_stop_mad = post_stop_mads.iter().copied().fold(0.0_f64, f64::max);
+    let max_stop_jump = post_stop_jumps.iter().copied().fold(0.0_f64, f64::max);
+    eprintln!(
+        "async_streaming_move_stop: heroes_in_motion={heroes_promoted_in_motion} max_stop_mad={max_stop_mad:.4} max_stop_jump={max_stop_jump:.5}"
+    );
+    assert!(
+        heroes_promoted_in_motion > 0,
+        "streamed heroes must promote during motion, not wait until camera stops"
+    );
+    assert!(
+        max_stop_mad < 0.35 && max_stop_jump < 0.005,
+        "stopping camera at mid-range must not trigger a post-stop pop burst (mad={max_stop_mad:.4}, jump={max_stop_jump:.5})"
+    );
+}
