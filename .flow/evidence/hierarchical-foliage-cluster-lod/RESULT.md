@@ -23,7 +23,7 @@
 
 ## 8-Tree Temporal Continuity (`tests/forest_continuity.rs`)
 
-| Test | Metric | Child 1 (`d92813b61` / `37df24f6d`) | Child 2 (exact head) | Delta |
+| Test | Metric | Child 1 (`d92813b61` / `37df24f6d`) | Child 2 (`b3c7fb880`) | Delta |
 |---|---|---:|---:|---:|
 | Calm prefix sweep | `mad_p95` | 0.3553 | **0.1757** | **-50.5%** |
 | Calm prefix sweep | `mad_max` | 0.4450 (master) | **0.1835** | **-58.8%** |
@@ -82,4 +82,6 @@ Remaining browser micro-stutters (`18` `hero_decode_build` events, `16` `gpu_bac
 - `cargo test --profile ci -p telperion-render --lib -- compile_size tint_rules tint_mix forest::`: **95 passed, 0 failed** (including exact 8-preset & noncoplanar geomorph triangle-set equality with zero skips on `NorwaySpruce`, closely spaced `[0.10, 0.08, 0.0]`, ultra-close `[0.1000001, 0.10, 0.0]`, sub-`1e-6` `[9e-7, 8e-7, 0.0]`, and draw-pruned `n_levels=2 -> 3` invariant disjoint geomorph handoffs, off-center `y = 0..1` blade & sparse cluster radius, exact summed area preservation across `L1` (`4A`), `L2` (`5A`), and `L3` (`17A`) for separated non-overlapping face-on leaves plus `4^(2/3)A` for coincident leaves, monotonic effective cluster error partition, duplicate-free `coprime_golden_step` bijection, windy cluster split visual continuity, frame-0 `100k+` normal / frustum-straddling / large-coordinate (`x = 16,777,217`) / closer-detail-page (`meta.reference`) output sizing verified against unclamped `global_cursor[0]` GPU demand, reflected Hero per-limb wind preservation under `force_coarsest`, and 0-pixel prewarm `DetailFoliagePage` install for both `30% -> 100%` and `20% -> 100%` at non-zero page offset).
 - `cargo test --profile ci -p telperion-render --test conformance --test thinning --test wind_motion --test forest_continuity`: **12 passed, 0 failed**.
 - `npm run render:build && npm run build && node scripts/artifact-budgets.mjs`: **PASS** (`dist/telperion.wasm: 933,690 B` < `1,338,000 B` ceiling).
-- Codex review & `scripts/gate.py` results recorded on final branch commit.
+- **Codex review:** `<verdict>SHIP</verdict>` on `16303e797c11dc7611bcdb9fdb9240e4d5fa3d0f` (`by=gpt-6.2-sol`); all blockers `S1`–`S10`, `S13`, `S14` closed (`S11`/`S12` non-blocking nits; `S15` table label fixed in this `.flow/`-only commit).
+- **Local gate (`telperion-heavy 8 --threads 4 -- python3 scripts/gate.py`):** **`gate: green`** on `16303e797` (`720/720` Rust tests in `rust-render` + `rust-jev` in `109 s` vs `1,560 s` budget; `rust-core` + `rust-wasm` green receipts; `27/27` node test files / `215/215` tests + `tsc --noEmit`; `package` ceilings green).
+- **Live browser QA (`npm run test:landscape` on `16303e797`):** **PASS** (`0` errors, `nonBlank: true`, `movingRafP50Ms: 16.7 ms`, `movingRafP95Ms: 16.8 ms`).
