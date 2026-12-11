@@ -132,6 +132,7 @@ impl HeroSlot {
         last_used_frame: u64,
         mesh: &TreeMesh,
         stalk: [f32; 4],
+        hard_limit: u64,
     ) -> Result<Self> {
         crate::submit::fits(&gpu.device.limits(), mesh)?;
 
@@ -177,6 +178,7 @@ impl HeroSlot {
         } else {
             None
         };
+        validate_detail_payload(detail_curve.as_ref(), detail_foliage.as_ref(), hard_limit)?;
 
         let wood_mid_shadow = if !mesh.curve.clusters.is_empty() {
             let coarse = mesh
@@ -264,6 +266,8 @@ pub(crate) struct HeroPool {
     detail_foliage_pages: Vec<DetailFoliagePage>,
     detail_revision: u64,
     pages_dirty: bool,
+    #[cfg(test)]
+    test_storage_limit: Option<u64>,
 }
 
 impl Default for HeroPool {
@@ -283,7 +287,28 @@ impl HeroPool {
             detail_foliage_pages: Vec::new(),
             detail_revision: 0,
             pages_dirty: false,
+            #[cfg(test)]
+            test_storage_limit: None,
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_storage_limit_for_test(&mut self, limit: Option<u64>) {
+        self.test_storage_limit = limit.map(|l| l & !3);
+    }
+
+    fn hard_limit(&self, gpu: &Gpu) -> u64 {
+        let device_limit = gpu
+            .device
+            .limits()
+            .max_buffer_size
+            .min(gpu.device.limits().max_storage_buffer_binding_size)
+            & !3;
+        #[cfg(test)]
+        if let Some(limit) = self.test_storage_limit {
+            return device_limit.min(limit);
+        }
+        device_limit
     }
 
     pub(crate) fn set_capacity(&mut self, capacity: usize) {
@@ -386,12 +411,7 @@ impl HeroPool {
         if !self.pages_dirty {
             return Ok(());
         }
-        let hard_limit = gpu
-            .device
-            .limits()
-            .max_buffer_size
-            .min(gpu.device.limits().max_storage_buffer_binding_size)
-            & !3;
+        let hard_limit = self.hard_limit(gpu);
         let curve_cap = CURVE_PAGE_BYTES.min(hard_limit);
         let fol_cap = DETAIL_FOLIAGE_PAGE_BYTES.min(hard_limit);
 
@@ -544,15 +564,16 @@ impl HeroPool {
             let Some((source, stalk)) = lookup(tree_id) else {
                 continue;
             };
-            if self.slots.len() >= self.capacity {
+            let victim = if self.slots.len() >= self.capacity {
                 let Some(victim) = select_eviction_victim(&self.slots, wanted) else {
                     break;
                 };
-                self.slots.swap_remove(victim);
-                self.evictions = self.evictions.saturating_add(1);
-                self.pages_dirty = true;
-            }
+                Some(victim)
+            } else {
+                None
+            };
             let resolved = source.resolve()?;
+            let hard_limit = self.hard_limit(gpu);
             let slot = HeroSlot::build(
                 gpu,
                 scene,
@@ -564,7 +585,12 @@ impl HeroPool {
                 now,
                 &resolved,
                 stalk,
+                hard_limit,
             )?;
+            if let Some(victim) = victim {
+                self.slots.swap_remove(victim);
+                self.evictions = self.evictions.saturating_add(1);
+            }
             self.slots.push(slot);
             self.pages_dirty = true;
             promoted.push(tree_id);
@@ -595,7 +621,7 @@ impl HeroPool {
         if self.capacity == 0 {
             return Ok(false);
         }
-        if self.slots.len() >= self.capacity {
+        let victim = if self.slots.len() >= self.capacity {
             let victim = self
                 .slots
                 .iter()
@@ -606,11 +632,12 @@ impl HeroPool {
             let Some(victim) = victim else {
                 return Ok(false);
             };
-            self.slots.swap_remove(victim);
-            self.evictions = self.evictions.saturating_add(1);
-            self.pages_dirty = true;
-        }
+            Some(victim)
+        } else {
+            None
+        };
         let stamp = self.frame.wrapping_add(1);
+        let hard_limit = self.hard_limit(gpu);
         let slot = HeroSlot::build(
             gpu,
             scene,
@@ -622,7 +649,12 @@ impl HeroPool {
             stamp,
             mesh,
             stalk,
+            hard_limit,
         )?;
+        if let Some(victim) = victim {
+            self.slots.swap_remove(victim);
+            self.evictions = self.evictions.saturating_add(1);
+        }
         self.slots.push(slot);
         self.pages_dirty = true;
         Ok(true)
@@ -657,6 +689,55 @@ impl HeroPool {
             )?
             .len())
     }
+}
+
+fn validate_detail_payload(
+    curve: Option<&DetailCurveData>,
+    foliage: Option<&DetailFoliageData>,
+    hard_limit: u64,
+) -> Result<()> {
+    if let Some(curve) = curve {
+        let p_bytes = (curve.points.len() as u64)
+            .checked_mul(POINT_BYTES)
+            .unwrap_or(u64::MAX);
+        if curve.points.len() > u32::MAX as usize || p_bytes > hard_limit {
+            return Err(RenderError::Oversize {
+                buffer: "forest detail curve points",
+                bytes: p_bytes,
+                limit: hard_limit,
+            });
+        }
+        let s_bytes = (curve.segments.len() as u64)
+            .checked_mul(SEGMENT_BYTES)
+            .unwrap_or(u64::MAX);
+        if curve.segments.len() as u64 > PAGE_SEGMENT_CEILING || s_bytes > hard_limit {
+            return Err(RenderError::Oversize {
+                buffer: "forest detail curve segments",
+                bytes: s_bytes,
+                limit: hard_limit.min(PAGE_SEGMENT_CEILING * SEGMENT_BYTES),
+            });
+        }
+    }
+    if let Some(fol) = foliage {
+        let count = fol.placements.len() as u64;
+        let p_bytes = count.checked_mul(LEAF_BYTES).unwrap_or(u64::MAX);
+        if count > u64::from(u32::MAX) || p_bytes > hard_limit {
+            return Err(RenderError::Oversize {
+                buffer: "detail foliage placements",
+                bytes: p_bytes,
+                limit: hard_limit,
+            });
+        }
+        let l_bytes = count.checked_mul(4).unwrap_or(u64::MAX);
+        if l_bytes > hard_limit {
+            return Err(RenderError::Oversize {
+                buffer: "detail foliage limbs",
+                bytes: l_bytes,
+                limit: hard_limit,
+            });
+        }
+    }
+    Ok(())
 }
 
 /// Returns the index of the least-recently-used slot whose `tree_id` is not in `wanted`.

@@ -23,7 +23,7 @@ use crate::{
 pub(crate) const MAX_STREAMING_UPLOADS_PER_FRAME: usize = 1;
 /// Share of `hero_px` from which a ready mesh is built into a spare Hero
 /// slot ahead of its tier, so the slot is resident when the tree arrives.
-const PREWARM_UPLOAD: f64 = 0.55;
+pub(super) const PREWARM_UPLOAD: f64 = 0.55;
 /// Share of the `prewarm` line below which a waiting mesh is let go.
 const PREWARM_RELEASE: f64 = 0.8;
 /// Most trees the pre-warm asks for beyond `max_heroes`, closest first.
@@ -206,6 +206,7 @@ impl ForestRenderer {
                 self.pending_heroes.swap_remove(at);
                 *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
                     Some(err.to_string());
+                self.last_detail_error = Some(err);
                 false
             }
         }

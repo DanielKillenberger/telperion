@@ -1,7 +1,17 @@
 //! Deduplicated element geometry buckets (`ElementBucket`) and paged resident
 //! stratified foliage placement storage (`FoliageArena`).
 
-use std::{collections::HashMap, ops::Range};
+use std::{
+    collections::HashMap,
+    ops::Range,
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+static NEXT_FOLIAGE_PAGE_GEN: AtomicU64 = AtomicU64::new(1);
+
+fn next_foliage_page_gen() -> u64 {
+    NEXT_FOLIAGE_PAGE_GEN.fetch_add(1, Ordering::Relaxed)
+}
 
 use telperion_core::{
     foliage::{Element, Leaf},
@@ -221,7 +231,7 @@ impl FoliagePage {
             );
             self.uploaded = self.placements_cpu.len();
             if changed {
-                self.generation = self.generation.wrapping_add(1);
+                self.generation = next_foliage_page_gen();
             }
         }
     }
@@ -297,7 +307,7 @@ impl DetailFoliagePage {
             max_bytes,
         );
         if p_changed || l_changed {
-            self.generation = self.generation.wrapping_add(1);
+            self.generation = next_foliage_page_gen();
         }
     }
 

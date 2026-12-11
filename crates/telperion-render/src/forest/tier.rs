@@ -21,9 +21,11 @@ const REF_VIEWPORT_HEIGHT: f64 = 1080.0;
 /// Screen-size thresholds and foliage prefixes governing forest tier selection.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TierPolicy {
-    /// Minimum 1080p-normalized projected vertical height (px) for full GPU Curve + Hero foliage.
+    /// Minimum 1080p-normalized projected vertical height (px) for full-detail
+    /// streaming residency (`< 14 mm` fine twigs, `100%` foliage placements, and
+    /// hierarchical wind poses inside the shared forest arenas).
     pub hero_px: f64,
-    /// Minimum 1080p-normalized projected vertical height (px) for Mid static wood + Mid foliage prefix.
+    /// Minimum 1080p-normalized projected vertical height (px) for Mid wood and Mid foliage prefix.
     pub mid_px: f64,
     /// 1080p-normalized projected vertical height (px) at or below which Far trees
     /// clamp to `horizon_prefix`; between `horizon_px` and `mid_px`, foliage prefix
@@ -36,8 +38,9 @@ pub struct TierPolicy {
     pub far_prefix: f32,
     /// Minimum foliage prefix share floor for tiny horizon-distant trees (default 0.008).
     pub horizon_prefix: f32,
-    /// Maximum concurrently resident Hero trees in the LRU `HeroPool` (default 4);
-    /// excess Hero candidates smoothly render as batched Mid.
+    /// Maximum concurrently resident full-detail trees in the LRU `HeroPool`
+    /// (default 4 on `TierPolicy::default()`; valley presets raise this to 16);
+    /// excess candidates continue smoothly on their coarse resident arena spans.
     pub max_heroes: usize,
     /// Optional fixed tier override for visible (in-frustum) trees, used for
     /// deterministic measurements and tests. Trees outside the camera frustum

@@ -55,6 +55,7 @@ pub(crate) fn active_foliage_count_for(span: FoliageSpan, target_prefix: f32) ->
 #[repr(u8)]
 pub(crate) enum WoodCaster {
     None = 0,
+    HeroDetail = 1,
     HeroMid = 2,
     Far = 3,
 }
@@ -243,10 +244,13 @@ impl ForestTree {
         &self,
         hero_slot: Option<&HeroSlot>,
         tier: ForestTier,
-        _wide_shadow: bool,
+        wide_shadow: bool,
     ) -> WoodCaster {
         if tier == ForestTier::Hero {
             if let Some(slot) = hero_slot {
+                if !wide_shadow && slot.detail_curve.is_some() {
+                    return WoodCaster::HeroDetail;
+                }
                 if slot.wood_mid_shadow.is_some() {
                     return WoodCaster::HeroMid;
                 }

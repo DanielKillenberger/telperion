@@ -1,9 +1,13 @@
 //! Transient GPU tessellation buffers and dispatch helpers for `ForestCurveArena`.
+//!
+//! All base and detail `TessellateSlot`s share ONE `SharedCurveOutput`
+//! (`out_vertices`, `out_indices`, and atomic `cursor`) so the entire forest
+//! emits wood geometry into a single transient vertex/index buffer pair.
 
 use bytemuck::{Pod, Zeroable};
 
 use super::{
-    feedback::{CurveFeedback, DRAW_ARGS_BYTES},
+    feedback::{CurveFeedback, DRAW_ARGS_BYTES, FEEDBACK_HEADROOM},
     pack::{CurveJobGpu, CurvePage},
     pipeline::{build_groups, BindKey, CurvePipelines, PassGroups},
 };
@@ -19,6 +23,7 @@ const INDEX_BYTES: u64 = 4;
 const SEG_COUNT_BYTES: u64 = 8;
 const SEG_OFFSET_BYTES: u64 = 8;
 const BLOCK_BYTES: u64 = 8;
+const CURSOR_BYTES: u64 = 8;
 const SMALL_ACTIVE_SEGS: u64 = 25_000;
 
 /// Uniform parameters read by `forest_curve.wgsl` (`160` bytes, 16-byte aligned).
@@ -39,19 +44,203 @@ pub(super) struct CurveFrameConfig {
 }
 
 #[derive(Clone, PartialEq)]
-struct SlotCacheKey {
-    revision: u64,
-    points_gen: u64,
-    segments_gen: u64,
-    trees_gen: u64,
-    detail_hash: u64,
-    camera: Camera,
-    viewport: (u32, u32),
-    culling: u32,
-    jobs: Vec<CurveJobGpu>,
+pub(super) struct SlotCacheKey {
+    pub revision: u64,
+    pub points_gen: u64,
+    pub segments_gen: u64,
+    pub trees_gen: u64,
+    pub detail_hash: u64,
+    pub camera: Camera,
+    pub viewport: (u32, u32),
+    pub culling: u32,
+    pub jobs: Vec<CurveJobGpu>,
 }
 
-/// Reusable GPU buffers and indirect draw output for one compute pass (`steady` or `fade`).
+/// Single shared transient vertex/index output pair + atomic write cursor for
+/// all `ForestCurveArena` base and detail curve pages.
+pub(super) struct SharedCurveOutput {
+    cursor: Owned,
+    out_vertices: Option<Held>,
+    out_indices: Option<Held>,
+    out_gen: u64,
+    cap_vertices: u64,
+    cap_indices: u64,
+    last_max_v: u32,
+    last_max_i: u32,
+    pending_growth: bool,
+    #[cfg(test)]
+    test_speculative_vert_cap: Option<u64>,
+}
+
+impl SharedCurveOutput {
+    pub(super) fn new(gpu: &Gpu) -> Self {
+        let cursor = Owned::create(
+            gpu,
+            &wgpu::BufferDescriptor {
+                label: Some("forest curve shared cursor"),
+                size: CURSOR_BYTES,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            },
+        );
+        Self {
+            cursor,
+            out_vertices: None,
+            out_indices: None,
+            out_gen: 0,
+            cap_vertices: 0,
+            cap_indices: 0,
+            last_max_v: 0,
+            last_max_i: 0,
+            pending_growth: false,
+            #[cfg(test)]
+            test_speculative_vert_cap: None,
+        }
+    }
+
+    pub(super) fn clear_cursor(&self, encoder: &mut wgpu::CommandEncoder) {
+        encoder.clear_buffer(&self.cursor, 0, None);
+    }
+
+    pub(super) fn cursor_buffer(&self) -> &wgpu::Buffer {
+        &self.cursor
+    }
+
+    pub(super) fn buffers(&self) -> Option<(&wgpu::Buffer, &wgpu::Buffer)> {
+        Some((
+            self.out_vertices.as_ref()?.buffer(),
+            self.out_indices.as_ref()?.buffer(),
+        ))
+    }
+
+    pub(super) fn out_gen(&self) -> u64 {
+        self.out_gen
+    }
+
+    pub(super) fn max_counts(&self) -> (u32, u32) {
+        (self.last_max_v, self.last_max_i)
+    }
+
+    #[cfg(test)]
+    pub(super) fn caps(&self) -> (u64, u64) {
+        (self.cap_vertices, self.cap_indices)
+    }
+
+    #[cfg(test)]
+    pub(super) fn set_test_speculative_vert_cap(&mut self, cap: Option<u64>) {
+        self.test_speculative_vert_cap = cap;
+    }
+
+    pub(super) fn bytes(&self) -> u64 {
+        let held = |h: &Option<Held>| h.as_ref().map_or(0, |b| b.buffer().size());
+        self.cursor.size() + held(&self.out_vertices) + held(&self.out_indices)
+    }
+
+    pub(super) fn take_pending_growth(&mut self) -> bool {
+        std::mem::take(&mut self.pending_growth)
+    }
+
+    /// Incorporates aggregate vertex/index demand across all active slots,
+    /// returning `true` if the combined demand overflowed the last dispatched
+    /// shared capacity.
+    pub(super) fn note_demand(
+        &mut self,
+        total_demand_v: u64,
+        total_demand_i: u64,
+        storage_hard_limit: u64,
+    ) -> Result<bool> {
+        check_demand_limits(total_demand_v, total_demand_i, storage_hard_limit)?;
+        let overflowed = total_demand_v > u64::from(self.last_max_v)
+            || total_demand_i > u64::from(self.last_max_i);
+        let grown_v = (total_demand_v as f64 * FEEDBACK_HEADROOM).ceil() as u64;
+        let grown_i = (total_demand_i as f64 * FEEDBACK_HEADROOM).ceil() as u64;
+        self.cap_vertices = self.cap_vertices.max(grown_v);
+        self.cap_indices = self.cap_indices.max(grown_i);
+        if overflowed {
+            self.pending_growth = true;
+        }
+        Ok(overflowed)
+    }
+
+    /// Ensures the shared transient vertex/index buffer pair fits the frame's
+    /// active segment estimate and feedback high-water marks. Returns `true`
+    /// if either buffer reallocated.
+    pub(super) fn reserve(
+        &mut self,
+        gpu: &Gpu,
+        total_active_segments: u64,
+        storage_hard_limit: u64,
+    ) -> Result<bool> {
+        let (est_verts, est_indices) = if total_active_segments <= 4_096 {
+            (total_active_segments * 48, total_active_segments * 144)
+        } else if total_active_segments <= SMALL_ACTIVE_SEGS {
+            (total_active_segments * 24, total_active_segments * 72)
+        } else {
+            (
+                ((total_active_segments / 2).saturating_add(500_000))
+                    .min(total_active_segments * 24),
+                (total_active_segments.saturating_add(900_000)).min(total_active_segments * 72),
+            )
+        };
+        let max_v_limit = (storage_hard_limit / VERTEX_BYTES).min(u64::from(u32::MAX));
+        let max_i_limit = (storage_hard_limit / INDEX_BYTES).min(u64::from(u32::MAX));
+        #[cfg(test)]
+        let est_verts = self.test_speculative_vert_cap.take().unwrap_or(est_verts);
+        let target_verts = est_verts
+            .min(max_v_limit)
+            .max(self.cap_vertices.min(max_v_limit))
+            .max(1);
+        let target_indices = est_indices
+            .min(max_i_limit)
+            .max(self.cap_indices.min(max_i_limit))
+            .max(6);
+
+        let prev_v_cap = self.out_vertices.as_ref().map(|h| h.region().capacity());
+        let prev_i_cap = self.out_indices.as_ref().map(|h| h.region().capacity());
+        buffer::reserve_clamped(
+            gpu,
+            &mut self.out_vertices,
+            "forest curve out_vertices",
+            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_SRC,
+            target_verts * VERTEX_BYTES,
+            storage_hard_limit,
+        )?;
+        buffer::reserve_clamped(
+            gpu,
+            &mut self.out_indices,
+            "forest curve out_indices",
+            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_SRC,
+            target_indices * INDEX_BYTES,
+            storage_hard_limit,
+        )?;
+        let changed = self.out_vertices.as_ref().map(|h| h.region().capacity()) != prev_v_cap
+            || self.out_indices.as_ref().map(|h| h.region().capacity()) != prev_i_cap;
+        if changed {
+            self.out_gen = self.out_gen.wrapping_add(1);
+        }
+        self.last_max_v = (self.out_vertices.as_ref().unwrap().region().capacity() / VERTEX_BYTES)
+            .min(u64::from(u32::MAX)) as u32;
+        self.last_max_i = ((self.out_indices.as_ref().unwrap().region().capacity() / INDEX_BYTES)
+            .min(u64::from(u32::MAX)) as u32
+            / 6)
+            * 6;
+        Ok(changed)
+    }
+
+    pub(super) fn reset_caps(&mut self) {
+        self.out_vertices = None;
+        self.out_indices = None;
+        self.out_gen = self.out_gen.wrapping_add(1);
+        self.cap_vertices = 0;
+        self.cap_indices = 0;
+        self.last_max_v = 0;
+        self.last_max_i = 0;
+        self.pending_growth = false;
+    }
+}
+
+/// Per-page scan scratch and indirect draw arguments targeting the shared
+/// `SharedCurveOutput` vertex/index buffer pair.
 pub(crate) struct TessellateSlot {
     config: Owned,
     jobs: Option<Held>,
@@ -59,20 +248,15 @@ pub(crate) struct TessellateSlot {
     seg_offsets: Option<Held>,
     scan_blocks: Option<Held>,
     draw_args: Owned,
-    out_vertices: Option<Held>,
-    out_indices: Option<Held>,
     feedback: CurveFeedback,
     jobs_gen: u64,
     scan_gen: u64,
-    out_gen: u64,
     groups: Option<PassGroups>,
     cache_key: Option<SlotCacheKey>,
     active_segments: u32,
     row_groups: u32,
     groups_total: u32,
     dirty: bool,
-    #[cfg(test)]
-    test_speculative_vert_cap: Option<u64>,
 }
 
 impl TessellateSlot {
@@ -105,26 +289,16 @@ impl TessellateSlot {
             seg_offsets: None,
             scan_blocks: None,
             draw_args,
-            out_vertices: None,
-            out_indices: None,
             feedback: CurveFeedback::new(gpu),
             jobs_gen: 0,
             scan_gen: 0,
-            out_gen: 0,
             groups: None,
             cache_key: None,
             active_segments: 0,
             row_groups: 0,
             groups_total: 0,
             dirty: false,
-            #[cfg(test)]
-            test_speculative_vert_cap: None,
         }
-    }
-
-    #[cfg(test)]
-    pub(super) fn set_test_speculative_vert_cap(&mut self, cap: Option<u64>) {
-        self.test_speculative_vert_cap = cap;
     }
 
     pub(super) fn invalidate(&mut self) {
@@ -142,6 +316,10 @@ impl TessellateSlot {
         self.dirty && self.active_segments > 0
     }
 
+    pub(super) fn is_active(&self) -> bool {
+        self.active_segments > 0
+    }
+
     #[cfg(test)]
     pub(super) fn active_segments(&self) -> u32 {
         self.active_segments
@@ -155,41 +333,35 @@ impl TessellateSlot {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(super) fn read_drawn_triangles_blocking(
-        &mut self,
-        gpu: &Gpu,
-        storage_hard_limit: u64,
-    ) -> Result<(u32, bool)> {
-        if self.active_segments == 0 {
-            return Ok((0, false));
+    pub(super) fn poll_feedback(&mut self, gpu: &Gpu) -> (bool, u64, u64) {
+        let _ = self.feedback.read(gpu);
+        let grew = self.feedback.take_growth();
+        if grew {
+            self.cache_key = None;
         }
-        let indices = self.feedback.read_blocking(gpu, &self.draw_args);
-        if let Err(err) = check_demand_limits(
+        (
+            grew,
             self.feedback.demand_vertices(),
             self.feedback.demand_indices(),
-            storage_hard_limit,
-        ) {
-            self.mark_idle();
-            return Err(err);
-        }
-        Ok((indices / 3, self.feedback.has_pending_growth()))
+        )
     }
 
-    pub(super) fn draw_buffers(&self) -> Option<(&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer)> {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn read_drawn_triangles_blocking(&mut self, gpu: &Gpu) -> (u32, bool, u64, u64) {
         if self.active_segments == 0 {
-            return None;
+            return (0, false, 0, 0);
         }
-        Some((
-            self.out_vertices.as_ref()?.buffer(),
-            self.out_indices.as_ref()?.buffer(),
-            &self.draw_args,
-        ))
+        let indices = self.feedback.read_blocking(gpu, &self.draw_args);
+        (
+            indices / 3,
+            self.feedback.has_pending_growth(),
+            self.feedback.demand_vertices(),
+            self.feedback.demand_indices(),
+        )
     }
 
-    #[cfg(test)]
-    pub(super) fn caps(&self) -> (u64, u64) {
-        self.feedback.caps()
+    pub(super) fn draw_args(&self) -> Option<&wgpu::Buffer> {
+        (self.active_segments > 0).then_some(&self.draw_args)
     }
 
     pub(super) fn bytes(&self) -> u64 {
@@ -200,9 +372,11 @@ impl TessellateSlot {
             + held(&self.seg_offsets)
             + held(&self.scan_blocks)
             + self.draw_args.size()
-            + held(&self.out_vertices)
-            + held(&self.out_indices)
             + self.feedback.bytes()
+    }
+
+    pub(super) fn matches_cache(&self, key: &SlotCacheKey, active_segments: u32) -> bool {
+        self.cache_key.as_ref() == Some(key) && self.active_segments == active_segments
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -217,48 +391,23 @@ impl TessellateSlot {
         jobs: &[CurveJobGpu],
         active_segments: u32,
         mut cfg: CurveFrameConfig,
-        revision: u64,
-        detail_hash: u64,
-        camera: &Camera,
-        viewport: (u32, u32),
+        key: SlotCacheKey,
+        shared: &SharedCurveOutput,
         storage_hard_limit: u64,
     ) -> Result<()> {
-        let _ = self.feedback.read(gpu);
-        if self.feedback.take_growth() {
-            self.cache_key = None;
-        }
         if jobs.is_empty() || active_segments == 0 {
             self.mark_idle();
             return Ok(());
-        }
-        if let Err(err) = check_demand_limits(
-            self.feedback.demand_vertices(),
-            self.feedback.demand_indices(),
-            storage_hard_limit,
-        ) {
-            self.mark_idle();
-            return Err(err);
         }
         let (Some(points_buf), Some(segs_buf)) = (page.points_buffer(), page.segments_buffer())
         else {
             self.mark_idle();
             return Ok(());
         };
-        let key = SlotCacheKey {
-            revision,
-            points_gen: page.points_gen,
-            segments_gen: page.segments_gen,
-            trees_gen,
-            detail_hash,
-            camera: *camera,
-            viewport,
-            culling: cfg.culling,
-            jobs: jobs.to_vec(),
-        };
-        if self.cache_key.as_ref() == Some(&key) && self.active_segments == active_segments {
-            self.dirty = false;
+        let Some((out_vertices, out_indices)) = shared.buffers() else {
+            self.mark_idle();
             return Ok(());
-        }
+        };
 
         let segs_u64 = u64::from(active_segments);
         let block_count = active_segments.div_ceil(256).max(1);
@@ -316,59 +465,9 @@ impl TessellateSlot {
             self.scan_gen = self.scan_gen.wrapping_add(1);
         }
 
-        let (est_verts, est_indices) = if segs_u64 <= SMALL_ACTIVE_SEGS {
-            (segs_u64 * 24, segs_u64 * 72)
-        } else {
-            (
-                ((segs_u64 / 2).saturating_add(500_000)).min(segs_u64 * 24),
-                (segs_u64.saturating_add(900_000)).min(segs_u64 * 72),
-            )
-        };
-        let max_v_limit = (storage_hard_limit / VERTEX_BYTES).min(u64::from(u32::MAX));
-        let max_i_limit = (storage_hard_limit / INDEX_BYTES).min(u64::from(u32::MAX));
-        #[cfg(test)]
-        let est_verts = self.test_speculative_vert_cap.take().unwrap_or(est_verts);
-        let target_verts = est_verts
-            .min(max_v_limit)
-            .max(self.feedback.cap_vertices().min(max_v_limit))
-            .max(1);
-        let target_indices = est_indices
-            .min(max_i_limit)
-            .max(self.feedback.cap_indices().min(max_i_limit))
-            .max(6);
-
-        let prev_v_cap = self.out_vertices.as_ref().map(|h| h.region().capacity());
-        let prev_i_cap = self.out_indices.as_ref().map(|h| h.region().capacity());
-        buffer::reserve_clamped(
-            gpu,
-            &mut self.out_vertices,
-            "forest curve out_vertices",
-            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_SRC,
-            target_verts * VERTEX_BYTES,
-            storage_hard_limit,
-        )?;
-        buffer::reserve_clamped(
-            gpu,
-            &mut self.out_indices,
-            "forest curve out_indices",
-            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_SRC,
-            target_indices * INDEX_BYTES,
-            storage_hard_limit,
-        )?;
-        if self.out_vertices.as_ref().map(|h| h.region().capacity()) != prev_v_cap
-            || self.out_indices.as_ref().map(|h| h.region().capacity()) != prev_i_cap
-        {
-            self.out_gen = self.out_gen.wrapping_add(1);
-        }
-
         let groups_total = active_segments.div_ceil(256).max(1);
         let row_groups = groups_total.min(gpu.device.limits().max_compute_workgroups_per_dimension);
-        let max_vertices = (self.out_vertices.as_ref().unwrap().region().capacity() / VERTEX_BYTES)
-            .min(u64::from(u32::MAX)) as u32;
-        let max_indices = ((self.out_indices.as_ref().unwrap().region().capacity() / INDEX_BYTES)
-            .min(u64::from(u32::MAX)) as u32
-            / 6)
-            * 6;
+        let (max_vertices, max_indices) = shared.max_counts();
 
         cfg.segment_count = active_segments;
         cfg.block_count = block_count;
@@ -387,7 +486,7 @@ impl TessellateSlot {
             trees_gen,
             self.jobs_gen,
             self.scan_gen,
-            self.out_gen,
+            shared.out_gen(),
         );
         if self.groups.as_ref().is_none_or(|g| g.key != bind_key) {
             self.groups = Some(build_groups(
@@ -403,8 +502,9 @@ impl TessellateSlot {
                 self.seg_offsets.as_ref().unwrap().buffer(),
                 self.scan_blocks.as_ref().unwrap().buffer(),
                 &self.draw_args,
-                self.out_vertices.as_ref().unwrap().buffer(),
-                self.out_indices.as_ref().unwrap().buffer(),
+                shared.cursor_buffer(),
+                out_vertices,
+                out_indices,
             ));
         }
 
@@ -451,7 +551,11 @@ impl TessellateSlot {
     }
 }
 
-fn check_demand_limits(demand_v: u64, demand_i: u64, storage_hard_limit: u64) -> Result<()> {
+pub(super) fn check_demand_limits(
+    demand_v: u64,
+    demand_i: u64,
+    storage_hard_limit: u64,
+) -> Result<()> {
     let req_v_bytes = demand_v.saturating_mul(VERTEX_BYTES);
     if demand_v > u64::from(u32::MAX) || req_v_bytes > storage_hard_limit {
         return Err(RenderError::Oversize {

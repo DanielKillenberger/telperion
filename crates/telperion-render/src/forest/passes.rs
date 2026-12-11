@@ -101,6 +101,9 @@ impl ForestRenderer {
 
     #[cfg(not(target_arch = "wasm32"))]
     fn check_draw_errors(&mut self) -> Result<()> {
+        if let Some(err) = self.last_detail_error.take() {
+            return Err(self.gpu.lost().unwrap_or(err));
+        }
         if let Some(err) = self.last_curve_error.take() {
             return Err(self.gpu.lost().unwrap_or(err));
         }
@@ -180,6 +183,7 @@ impl ForestRenderer {
             label: Some("forest dynamic retry"),
         });
         self.foliage_selector.clear_cursors(&mut encoder);
+        self.curve_arena.clear_cursor(&mut encoder);
         if retry_mirror {
             if let Some(mirror) = self.reflection.as_ref().filter(|m| m.active()) {
                 mirror.foliage.clear_cursor(&mut encoder);
@@ -308,6 +312,7 @@ impl ForestRenderer {
         self.recover_from_error();
         self.last_curve_error = None;
         self.last_foliage_error = None;
+        self.last_detail_error = None;
         self.frame_index = self.frame_index.wrapping_add(1);
         let graded = self.ready_post(viewport, &target);
         let scopes = self.gpu.scopes();
@@ -597,6 +602,29 @@ impl ForestRenderer {
             );
             let mut tier = c.tier;
             let mut prefix = c.prefix;
+            // Promote prewarmed/resident streamed detail trees as soon as they
+            // cross the prewarm line (with hero_hold hysteresis) instead of
+            // holding them behind the 380 px cliff, while honoring forced tiers
+            // and spawn fades.
+            if tier != ForestTier::Culled
+                && tier != ForestTier::Hero
+                && self.policy.forced.is_none()
+                && tree.spawn_blend >= 0.999
+                && tree.hero_source.is_streaming()
+                && (self.hero_pool.get(i).is_some()
+                    || self.pending_heroes.iter().any(|(p, _, _)| *p == i))
+            {
+                let prewarm_enter = self.policy.hero_px * super::streaming::PREWARM_UPLOAD;
+                let threshold = if tree.last_tier == ForestTier::Hero {
+                    prewarm_enter * self.policy.hero_hold
+                } else {
+                    prewarm_enter
+                };
+                if c.norm_px >= threshold {
+                    tier = ForestTier::Hero;
+                    prefix = None;
+                }
+            }
             // Defer Hero promotion while a newly streamed tree is still fading
             // in so the Mid <-> Hero crossfade never cancels an unfinished
             // spawn fade (or draws a full Hero beside a partially faded Mid).
@@ -734,6 +762,7 @@ impl ForestRenderer {
             if let Err(err) = promoted {
                 *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
                     Some(err.to_string());
+                self.last_detail_error = Some(err);
                 for &id in heroes.iter() {
                     if self.hero_pool.get(id).is_none() {
                         tiers[id] = ForestTier::Mid;
@@ -747,6 +776,7 @@ impl ForestRenderer {
         }
         if let Err(err) = self.hero_pool.sync_detail_pages(&self.gpu) {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+            self.last_detail_error = Some(err);
         }
         let windy = world_row.wind_strength > 0.0;
         for &id in heroes.iter() {
@@ -801,6 +831,7 @@ impl ForestRenderer {
             Err(err) => {
                 *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
                     Some(err.to_string());
+                self.last_detail_error = Some(err);
             }
         }
 

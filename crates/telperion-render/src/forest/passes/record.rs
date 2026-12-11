@@ -19,6 +19,7 @@ impl ForestRenderer {
         timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
     ) {
         if self.curve_arena.dirty() || timestamps.is_some() {
+            self.curve_arena.clear_cursor(encoder);
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("forest wood curve tessellation"),
                 timestamp_writes: timestamps,

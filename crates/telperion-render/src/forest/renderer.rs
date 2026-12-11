@@ -107,6 +107,7 @@ pub struct ForestRenderer {
     pub(super) frame_failed: Arc<Mutex<Option<String>>>,
     pub(super) last_curve_error: Option<RenderError>,
     pub(super) last_foliage_error: Option<RenderError>,
+    pub(super) last_detail_error: Option<RenderError>,
     /// Sculpted ground in place of the flat disc, and its pipelines, built
     /// the first time a surface is set (fn-392).
     pub(super) terrain: Option<TerrainGpu>,
@@ -209,6 +210,7 @@ impl ForestRenderer {
             frame_failed: Arc::default(),
             last_curve_error: None,
             last_foliage_error: None,
+            last_detail_error: None,
             terrain: None,
             terrain_pipelines: None,
             reflection: None,

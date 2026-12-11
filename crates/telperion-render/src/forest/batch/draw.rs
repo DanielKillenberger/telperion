@@ -110,6 +110,24 @@ impl ForestBatch {
         pass.draw_indexed(0..index_count, 0, 0..1);
     }
 
+    /// Draws one GPU-tessellated detail wood span into a tight/near shadow map.
+    pub(crate) fn draw_shadow_wood_indirect(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        light_group: &wgpu::BindGroup,
+        shadow_trees_group: &wgpu::BindGroup,
+        wood_vertices: &wgpu::Buffer,
+        wood_indices: &wgpu::Buffer,
+        indirect_args: &wgpu::Buffer,
+    ) {
+        pass.set_pipeline(&self.shadow_wood);
+        pass.set_bind_group(0, light_group, &[]);
+        pass.set_bind_group(1, shadow_trees_group, &[]);
+        pass.set_vertex_buffer(0, wood_vertices.slice(..));
+        pass.set_index_buffer(wood_indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed_indirect(indirect_args, 0);
+    }
+
     /// Draws one batched foliage bucket into the shared shadow map.
     pub(crate) fn draw_shadow_foliage(
         &self,

@@ -1,10 +1,18 @@
 //! CPU-side curve run filtering, chord/radius simplification, and paged
 //! GPU resident storage for `ForestCurveArena`.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use bytemuck::{Pod, Zeroable};
 use telperion_core::surface::{Curve, CurvePoint, POINT_WORDS};
 
 use crate::{buffer::Owned, device::Gpu, forest::arena::sync_slice};
+
+static NEXT_CURVE_PAGE_GEN: AtomicU64 = AtomicU64::new(1);
+
+fn next_curve_page_gen() -> u64 {
+    NEXT_CURVE_PAGE_GEN.fetch_add(1, Ordering::Relaxed)
+}
 
 /// Minimum run radius (metres) included in resident forest curve wood.
 /// Matches `COARSE.min_wood_radius` (`14 mm`) while allowing `Detail::FULL`
@@ -122,7 +130,9 @@ impl CurvePage {
             limit,
         );
         self.uploaded_points = self.points_cpu.len();
-        self.points_gen = self.points_gen.wrapping_add(u64::from(p_changed));
+        if p_changed {
+            self.points_gen = next_curve_page_gen();
+        }
         let s_changed = sync_slice(
             gpu,
             &mut self.segments,
@@ -133,7 +143,9 @@ impl CurvePage {
             limit,
         );
         self.uploaded_segments = self.segments_cpu.len();
-        self.segments_gen = self.segments_gen.wrapping_add(u64::from(s_changed));
+        if s_changed {
+            self.segments_gen = next_curve_page_gen();
+        }
     }
 
     pub(super) fn points_buffer(&self) -> Option<&wgpu::Buffer> {
@@ -162,7 +174,9 @@ impl CurvePage {
                 limit,
             );
             self.uploaded_points = self.points_cpu.len();
-            self.points_gen = self.points_gen.wrapping_add(u64::from(changed));
+            if changed {
+                self.points_gen = next_curve_page_gen();
+            }
         }
         if self.uploaded_segments < self.segments_cpu.len() {
             let changed = sync_slice(
@@ -175,7 +189,9 @@ impl CurvePage {
                 limit,
             );
             self.uploaded_segments = self.segments_cpu.len();
-            self.segments_gen = self.segments_gen.wrapping_add(u64::from(changed));
+            if changed {
+                self.segments_gen = next_curve_page_gen();
+            }
         }
     }
 }

@@ -74,9 +74,10 @@ impl ForestRenderer {
             let Some(slot) = self.hero_pool.get(i) else {
                 continue;
             };
-            if self.trees[i].shadow_wood_kind(Some(slot), ForestTier::Hero, ctx.wide_shadow)
-                == WoodCaster::HeroMid
-            {
+            if matches!(
+                self.trees[i].shadow_wood_kind(Some(slot), ForestTier::Hero, ctx.wide_shadow),
+                WoodCaster::HeroMid | WoodCaster::HeroDetail
+            ) {
                 if let Some(wood) = slot.wood_mid_shadow.as_ref() {
                     pass.set_bind_group(0, &slot.light_group, &[]);
                     self.curve_draw
@@ -86,6 +87,18 @@ impl ForestRenderer {
         }
 
         if let Some(shadow_trees_group) = self.batch_state.shadow_trees_group() {
+            if !ctx.wide_shadow {
+                for (verts, indices, args) in self.curve_arena.detail_draw_targets() {
+                    self.batch.draw_shadow_wood_indirect(
+                        &mut pass,
+                        &self.batch_light_group,
+                        shadow_trees_group,
+                        verts,
+                        indices,
+                        args,
+                    );
+                }
+            }
             for (p, pack) in self.shadow_state.wood_packs.iter().enumerate() {
                 let count = pack.index_count();
                 if count == 0 {
@@ -174,6 +187,16 @@ impl ForestRenderer {
             }
         }
         if let Some(shadow_trees_group) = self.batch_state.shadow_trees_group() {
+            for (verts, indices, args) in self.curve_arena.detail_draw_targets() {
+                self.batch.draw_shadow_wood_indirect(
+                    &mut pass,
+                    &self.near_shadow_state.batch_light_group,
+                    shadow_trees_group,
+                    verts,
+                    indices,
+                    args,
+                );
+            }
             for (p, pack) in self.near_shadow_state.wood_packs.iter().enumerate() {
                 let count = pack.index_count();
                 if count == 0 {

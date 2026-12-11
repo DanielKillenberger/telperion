@@ -62,7 +62,9 @@ struct Point {
 @group(0) @binding(8) var<storage, read_write> draw_args: array<atomic<u32>>;
 @group(0) @binding(9) var<storage, read_write> out_vertices: array<f32>;
 @group(0) @binding(10) var<storage, read_write> out_indices: array<u32>;
+@group(0) @binding(11) var<storage, read_write> shared_cursor: array<atomic<u32>>;
 
+const PI: f32 = 3.14159265359;
 const TAU: f32 = 6.28318530718;
 const POINT_WORDS: u32 = 8u;
 const VERTEX_FLOATS: u32 = 11u;
@@ -72,6 +74,30 @@ const FLAG_FINE_TWIG: u32 = 4u;
 const RIBBON_CULL_PX: f32 = 0.18;
 const RIBBON_FULL_PX: f32 = 0.55;
 const TUBE_START_PX: f32 = 1.15;
+const RIBBON_VERTS: u32 = 6u;
+const RIBBON_INDICES: u32 = 12u;
+const MIN_TUBE_SIDES: u32 = 8u;
+const MAX_TUBE_SIDES: u32 = 24u;
+
+fn endpoint_r_px(wp: vec3<f32>, r: f32) -> f32 {
+    let dist = length(wp - cfg.eye.xyz);
+    return (r * cfg.forward.w) / max(dist, cfg.eye.w);
+}
+
+fn tube_sides(r_px: f32) -> u32 {
+    return clamp(u32(round(2.6 * sqrt(max(r_px, 0.0)))), MIN_TUBE_SIDES, MAX_TUBE_SIDES);
+}
+
+// Area/silhouette-matched circumradius factor so an N-sided tube matches the
+// camera-facing ribbon width within ~4% across all roll angles at N=8 and
+// converges to 1.0 as N grows.
+fn tube_radius_match(sides: u32) -> f32 {
+    return 1.0 / sqrt(max(cos(PI / f32(sides)), 0.5));
+}
+
+fn endpoint_flute_depth(r_px: f32, lobe_depth: f32, enabled: bool) -> f32 {
+    return select(0.0, lobe_depth * smoothstep(4.0, 10.0, r_px), enabled);
+}
 
 fn index_of(group: vec3<u32>, local: u32) -> u32 {
     return (group.x + group.y * cfg.row_groups) * 256u + local;
@@ -202,12 +228,13 @@ fn count_segments(
         verts = 0u;
         indices = 0u;
     } else if (r_px < TUBE_START_PX) {
-        verts = 4u;
-        indices = 6u;
+        verts = RIBBON_VERTS;
+        indices = RIBBON_INDICES;
     } else {
-        let sides = clamp(u32(round(2.6 * sqrt(r_px))), 4u, 24u);
-        verts = 2u * sides;
-        indices = 6u * sides;
+        let s0 = tube_sides(endpoint_r_px(wp0, p0.radius * detail_scale));
+        let s1 = tube_sides(endpoint_r_px(wp1, p1.radius * detail_scale));
+        verts = s0 + s1;
+        indices = 3u * (s0 + s1);
     }
     let packed = (verts & 0xFFFFu) | ((indices & 0xFFFFu) << 16u);
     seg_counts[tid] = vec2<u32>(packed, src_id);
@@ -268,15 +295,19 @@ fn scan_blocks_pass(@builtin(local_invocation_index) local: u32) {
         workgroupBarrier();
     }
     if (local == 0u) {
-        let capped_idx = min(carry.y, cfg.max_indices);
+        let v_base = atomicAdd(&shared_cursor[0], carry.x);
+        let i_base = atomicAdd(&shared_cursor[1], carry.y);
+        let v_avail = select(0u, cfg.max_vertices - v_base, v_base < cfg.max_vertices);
+        let i_avail = select(0u, cfg.max_indices - i_base, i_base < cfg.max_indices);
+        let capped_idx = select(0u, min(carry.y, i_avail), v_avail > 0u);
         atomicStore(&draw_args[0], capped_idx);
         atomicStore(&draw_args[1], select(0u, 1u, capped_idx > 0u));
-        atomicStore(&draw_args[2], 0u);
+        atomicStore(&draw_args[2], i_base);
         atomicStore(&draw_args[3], 0u);
         atomicStore(&draw_args[4], 0u);
         atomicStore(&draw_args[5], carry.x);
         atomicStore(&draw_args[6], carry.y);
-        atomicStore(&draw_args[7], 0u);
+        atomicStore(&draw_args[7], v_base);
     }
 }
 
@@ -345,13 +376,76 @@ fn emit_ribbon_end(
     if (dot(raw_facing, raw_facing) > 1e-10) {
         facing = normalize(raw_facing);
     }
-    // Tilt edge normals partly toward the eye so the interpolated centre stays non-zero.
-    let n0 = normalize(facing - side * 0.65);
-    let n1 = normalize(facing + side * 0.65);
-    let a0 = atan2(dot(n0, p.binormal), dot(n0, p.normal));
-    let a1 = atan2(dot(n1, p.binormal), dot(n1, p.normal));
-    write_vertex(v_at + 0u, p.centre - side * drawn_r, n0, p.along, a0, drawn_r, clear, tree_id, local_limb);
-    write_vertex(v_at + 1u, p.centre + side * drawn_r, n1, p.along, a1, drawn_r, clear, tree_id, local_limb);
+    // 3-vertex cylindrical strip matching the front hemisphere of an 8-sided
+    // tube: left silhouette (-side), front crest (+facing * 0.85 * r), right (+side).
+    let n_left = normalize(facing * 0.25 - side);
+    let n_mid = facing;
+    let n_right = normalize(facing * 0.25 + side);
+    let a_left = atan2(dot(n_left, p.binormal), dot(n_left, p.normal));
+    let a_mid = atan2(dot(n_mid, p.binormal), dot(n_mid, p.normal));
+    let a_right = atan2(dot(n_right, p.binormal), dot(n_right, p.normal));
+    write_vertex(v_at + 0u, p.centre - side * drawn_r, n_left, p.along, a_left, drawn_r, clear, tree_id, local_limb);
+    write_vertex(v_at + 1u, p.centre + facing * (drawn_r * 0.85), n_mid, p.along, a_mid, drawn_r, clear, tree_id, local_limb);
+    write_vertex(v_at + 2u, p.centre + side * drawn_r, n_right, p.along, a_right, drawn_r, clear, tree_id, local_limb);
+}
+
+fn emit_zipper(at: u32, a: u32, na: u32, b: u32, nb: u32) {
+    var i = 0u;
+    var j = 0u;
+    var n = 0u;
+    loop {
+        if (i >= na && j >= nb) {
+            break;
+        }
+        if (j >= nb || (i < na && (i + 1u) * nb <= (j + 1u) * na)) {
+            out_indices[at + n + 0u] = a + (i % na);
+            out_indices[at + n + 1u] = a + ((i + 1u) % na);
+            out_indices[at + n + 2u] = b + (j % nb);
+            i += 1u;
+        } else {
+            out_indices[at + n + 0u] = a + (i % na);
+            out_indices[at + n + 1u] = b + ((j + 1u) % nb);
+            out_indices[at + n + 2u] = b + (j % nb);
+            j += 1u;
+        }
+        n += 3u;
+    }
+}
+
+fn emit_ring_vertices(
+    p: Point,
+    base_r: f32,
+    frame: mat3x3<f32>,
+    slope: f32,
+    sides: u32,
+    flute_d: f32,
+    lobes: u32,
+    phase: f32,
+    v_start: u32,
+    clear: bool,
+    tree_id: u32,
+    local_limb: u32,
+) {
+    let r = base_r * tube_radius_match(sides);
+    let nr = max(r, 1e-5);
+    for (var k = 0u; k < sides; k++) {
+        let angle = TAU * f32(k) / f32(sides);
+        let ca = cos(angle);
+        let sa = sin(angle);
+        let rad = frame[0] * ca + frame[1] * sa;
+        let around = frame[1] * ca - frame[0] * sa;
+        var prof = 1.0;
+        var turn = 0.0;
+        if (flute_d != 0.0) {
+            let a = f32(lobes) * (angle + phase);
+            prof = 1.0 + flute_d * cos(a);
+            turn = -flute_d * f32(lobes) * sin(a);
+        }
+        let w = r * prof;
+        let nw = nr * prof;
+        let nrm = normalize(rad * nw - around * (nr * turn) - frame[2] * (nw * slope * prof));
+        write_vertex(v_start + k, p.centre + rad * w, nrm, p.along, angle, w, clear, tree_id, local_limb);
+    }
 }
 
 fn ortho_frame(p: Point, fallback_tg: vec3<f32>) -> mat3x3<f32> {
@@ -390,10 +484,18 @@ fn emit_segments(
     let off = seg_offsets[tid];
     let v_off = off.x;
     let i_off = off.y;
-    if (v_off + v_cnt > cfg.max_vertices || i_off + i_cnt > cfg.max_indices) {
+    let i_base = atomicLoad(&draw_args[2]);
+    let v_base = atomicLoad(&draw_args[7]);
+    if (v_base >= cfg.max_vertices
+        || i_base >= cfg.max_indices
+        || v_off + v_cnt > cfg.max_vertices - v_base
+        || i_off + i_cnt > cfg.max_indices - i_base)
+    {
         atomicMin(&draw_args[0], i_off);
         return;
     }
+    let v_dst = v_base + v_off;
+    let i_dst = i_base + i_off;
 
     let seg = segments[count_rec.y];
     let p0 = load_point(seg.p0);
@@ -413,97 +515,60 @@ fn emit_segments(
     let cos_y = tree.sin_cos_mat_h.y;
     let wp0 = rotate_y(p0.centre, sin_y, cos_y) + tree.pos_yaw.xyz;
     let wp1 = rotate_y(p1.centre, sin_y, cos_y) + tree.pos_yaw.xyz;
-    let w_span = wp1 - wp0;
-    let w_len_sq = dot(w_span, w_span);
-    let t_near = select(
-        0.5,
-        clamp(dot(cfg.eye.xyz - wp0, w_span) / max(w_len_sq, 1e-10), 0.0, 1.0),
-        w_len_sq > 1e-10,
-    );
-    let dist = length(wp0 + w_span * t_near - cfg.eye.xyz);
-    let r_px = (max(r0, r1) * cfg.forward.w) / max(dist, cfg.eye.w);
 
-    if (v_cnt == 4u) {
+    if (v_cnt == RIBBON_VERTS) {
+        let w_span = wp1 - wp0;
+        let w_len_sq = dot(w_span, w_span);
+        let t_near = select(
+            0.5,
+            clamp(dot(cfg.eye.xyz - wp0, w_span) / max(w_len_sq, 1e-10), 0.0, 1.0),
+            w_len_sq > 1e-10,
+        );
+        let dist = length(wp0 + w_span * t_near - cfg.eye.xyz);
+        let r_px = (max(r0, r1) * cfg.forward.w) / max(dist, cfg.eye.w);
         let local_eye = rotate_y(
             cfg.eye.xyz - tree.pos_yaw.xyz,
             -sin_y,
             cos_y,
         );
         let taper = select(smoothstep(RIBBON_CULL_PX, RIBBON_FULL_PX, r_px), 1.0, is_root);
-        emit_ribbon_end(p0, r0 * taper, tg, local_eye, v_off, clear, seg.tree_id, local_limb);
-        emit_ribbon_end(p1, r1 * taper, tg, local_eye, v_off + 2u, clear, seg.tree_id, local_limb);
-        out_indices[i_off + 0u] = v_off + 0u;
-        out_indices[i_off + 1u] = v_off + 1u;
-        out_indices[i_off + 2u] = v_off + 2u;
-        out_indices[i_off + 3u] = v_off + 2u;
-        out_indices[i_off + 4u] = v_off + 1u;
-        out_indices[i_off + 5u] = v_off + 3u;
+        emit_ribbon_end(p0, r0 * taper, tg, local_eye, v_dst, clear, seg.tree_id, local_limb);
+        emit_ribbon_end(p1, r1 * taper, tg, local_eye, v_dst + 3u, clear, seg.tree_id, local_limb);
+        out_indices[i_dst + 0u] = v_dst + 0u;
+        out_indices[i_dst + 1u] = v_dst + 1u;
+        out_indices[i_dst + 2u] = v_dst + 3u;
+        out_indices[i_dst + 3u] = v_dst + 3u;
+        out_indices[i_dst + 4u] = v_dst + 1u;
+        out_indices[i_dst + 5u] = v_dst + 4u;
+        out_indices[i_dst + 6u] = v_dst + 1u;
+        out_indices[i_dst + 7u] = v_dst + 2u;
+        out_indices[i_dst + 8u] = v_dst + 4u;
+        out_indices[i_dst + 9u] = v_dst + 4u;
+        out_indices[i_dst + 10u] = v_dst + 2u;
+        out_indices[i_dst + 11u] = v_dst + 5u;
         return;
     }
 
-    let sides = i_cnt / 6u;
+    let r_px0 = endpoint_r_px(wp0, r0);
+    let r_px1 = endpoint_r_px(wp1, r1);
+    let s0 = min(tube_sides(r_px0), v_cnt - 1u);
+    let s1 = max(v_cnt - s0, 1u);
     let f0 = ortho_frame(p0, tg);
     let f1 = ortho_frame(p1, tg);
     let slope = clamp((r1 - r0) / max(p1.along - p0.along, 1e-4), -2.0, 2.0);
-    let ring1 = v_off + sides;
+    let ring1 = v_dst + s0;
 
     let lobe_depth = tree.curve_shape.x;
     let twist_rate = tree.curve_shape.y;
     let lobes = u32(max(tree.curve_shape.z, 0.0) + 0.5);
     let inv_h = tree.curve_shape.w;
     let flute_active = is_trunk && lobes > 0u && lobe_depth != 0.0 && inv_h > 0.0;
-    let flute_d = select(0.0, lobe_depth * smoothstep(4.0, 10.0, r_px), flute_active);
+    let flute_d0 = endpoint_flute_depth(r_px0, lobe_depth, flute_active);
+    let flute_d1 = endpoint_flute_depth(r_px1, lobe_depth, flute_active);
     let phase0 = TAU * twist_rate * (p0.along * inv_h);
     let phase1 = TAU * twist_rate * (p1.along * inv_h);
 
-    for (var k = 0u; k < sides; k++) {
-        let angle = TAU * f32(k) / f32(sides);
-        let ca = cos(angle);
-        let sa = sin(angle);
-
-        let rad0 = f0[0] * ca + f0[1] * sa;
-        let around0 = f0[1] * ca - f0[0] * sa;
-        var prof0 = 1.0;
-        var turn0 = 0.0;
-        if (flute_d != 0.0) {
-            let a0 = f32(lobes) * (angle + phase0);
-            prof0 = 1.0 + flute_d * cos(a0);
-            turn0 = -flute_d * f32(lobes) * sin(a0);
-        }
-        let w0 = r0 * prof0;
-        let nr0 = max(r0, 1e-5);
-        let nw0 = nr0 * prof0;
-        let nrm0 = normalize(rad0 * nw0 - around0 * (nr0 * turn0) - f0[2] * (nw0 * slope * prof0));
-        write_vertex(v_off + k, p0.centre + rad0 * w0, nrm0, p0.along, angle, w0, clear, seg.tree_id, local_limb);
-
-        let rad1 = f1[0] * ca + f1[1] * sa;
-        let around1 = f1[1] * ca - f1[0] * sa;
-        var prof1 = 1.0;
-        var turn1 = 0.0;
-        if (flute_d != 0.0) {
-            let a1 = f32(lobes) * (angle + phase1);
-            prof1 = 1.0 + flute_d * cos(a1);
-            turn1 = -flute_d * f32(lobes) * sin(a1);
-        }
-        let w1 = r1 * prof1;
-        let nr1 = max(r1, 1e-5);
-        let nw1 = nr1 * prof1;
-        let nrm1 = normalize(rad1 * nw1 - around1 * (nr1 * turn1) - f1[2] * (nw1 * slope * prof1));
-        write_vertex(ring1 + k, p1.centre + rad1 * w1, nrm1, p1.along, angle, w1, clear, seg.tree_id, local_limb);
-    }
-
-    for (var k = 0u; k < sides; k++) {
-        let next_k = (k + 1u) % sides;
-        let a0 = v_off + k;
-        let a1 = v_off + next_k;
-        let b0 = ring1 + k;
-        let b1 = ring1 + next_k;
-        let i_at = i_off + k * 6u;
-        out_indices[i_at + 0u] = a0;
-        out_indices[i_at + 1u] = a1;
-        out_indices[i_at + 2u] = b0;
-        out_indices[i_at + 3u] = b0;
-        out_indices[i_at + 4u] = a1;
-        out_indices[i_at + 5u] = b1;
-    }
+    emit_ring_vertices(p0, r0, f0, slope, s0, flute_d0, lobes, phase0, v_dst, clear, seg.tree_id, local_limb);
+    emit_ring_vertices(p1, r1, f1, slope, s1, flute_d1, lobes, phase1, ring1, clear, seg.tree_id, local_limb);
+    emit_zipper(i_dst, v_dst, s0, ring1, s1);
 }

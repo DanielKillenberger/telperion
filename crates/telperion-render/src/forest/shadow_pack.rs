@@ -356,7 +356,11 @@ fn caster_state_hash(
         let hero_slot = (tier == ForestTier::Hero)
             .then(|| hero_pool.get(i))
             .flatten();
-        mix(tree.shadow_wood_kind(hero_slot, tier, wide_shadow) as u64);
+        let wood_kind = tree.shadow_wood_kind(hero_slot, tier, wide_shadow);
+        mix(wood_kind as u64);
+        if wood_kind == WoodCaster::HeroDetail {
+            mix(u64::from((tree.detail_blend * 255.0).round() as u32));
+        }
         mix(u64::from(tree.material_id));
         if let Some((span, _)) = hero_pool.detail_foliage_span(i) {
             let (active, _) = active_foliage_count_for(span, tree.active_prefix);

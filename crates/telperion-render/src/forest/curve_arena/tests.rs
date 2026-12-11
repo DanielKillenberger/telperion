@@ -193,6 +193,7 @@ fn real_oak_gpu_tessellation_scales_continuously_with_distance_and_culls_behind(
             .expect("prepare");
         assert!(arena.dirty(), "fresh camera pose must schedule compute");
         let mut encoder = gpu.encoder(&Default::default());
+        arena.clear_cursor(&mut encoder);
         {
             let mut pass = encoder.begin_compute_pass(&Default::default());
             arena.dispatch(&mut pass);
@@ -222,7 +223,7 @@ fn real_oak_gpu_tessellation_scales_continuously_with_distance_and_culls_behind(
         far_tris > 0 && far_tris < mid_tris && mid_tris < close_tris,
         "expected strict continuous LOD growth with proximity: far={far_tris}, mid={mid_tris}, close={close_tris}"
     );
-    let (cap_v, cap_i) = arena.slots()[0].0.caps();
+    let (cap_v, cap_i) = arena.shared_caps();
     assert!(cap_v > 0 && cap_i >= u64::from(close_tris) * 3);
     assert!(arena.slots()[0].0.active_segments() > 0);
 
@@ -275,7 +276,7 @@ fn real_oak_gpu_tessellation_scales_continuously_with_distance_and_culls_behind(
     assert!(arena.transient_bytes() > 0);
 
     arena.clear();
-    assert_eq!(arena.bytes(), 0);
+    assert!(arena.resident_bytes() == 0 && arena.slots().is_empty());
     let _ = Held::buffer;
 }
 
@@ -439,7 +440,7 @@ fn single_render_call_refuses_demanded_oversize_and_retries_grown_capacity() {
         "retried render() must match full unconstrained triangle count"
     );
     assert!(
-        grown.curve_arena.slots()[0].0.caps().0 > 64,
+        grown.curve_arena.shared_caps().0 > 64,
         "feedback capacity must have grown above initial 64 vertices"
     );
 }
@@ -505,7 +506,7 @@ fn render_freezes_fade_transition_during_capacity_retry() {
         grown.trees[0].spawn_blend
     );
     assert!(
-        grown.curve_arena.slots()[0].1.caps().0 > 64,
+        grown.curve_arena.shared_caps().0 > 64,
         "fade slot feedback capacity must have grown above initial 64 vertices"
     );
     assert_eq!(
@@ -637,7 +638,7 @@ fn render_freezes_automatic_tier_promotion_during_capacity_retry() {
         "spawn_blend should advance once to 1.0"
     );
     assert!(
-        grown.curve_arena.slots()[0].0.caps().0 > 64,
+        grown.curve_arena.shared_caps().0 > 64,
         "steady slot feedback capacity must grow above initial 64 vertices"
     );
     assert!(grown.curve_arena.slots()[0].0.active_segments() > 0);
@@ -785,6 +786,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
                 )
                 .expect("prepare detail");
             let mut enc = gpu.encoder(&Default::default());
+            arena.clear_cursor(&mut enc);
             {
                 let mut pass = enc.begin_compute_pass(&Default::default());
                 arena.dispatch(&mut pass);
@@ -868,6 +870,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         )
         .expect("ribbon prepare");
         let mut enc = gpu.encoder(&Default::default());
+        a.clear_cursor(&mut enc);
         {
             let mut pass = enc.begin_compute_pass(&Default::default());
             a.dispatch(&mut pass);
@@ -889,6 +892,444 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
     assert!(
         far_w > 0.0 && far_w < mid_w && (mid_w - 0.35).abs() < 1e-3,
         "sub-pixel ribbon must taper smoothly from 0 ({far_w:.4}) up to full radius 0.35 ({mid_w:.4})"
+    );
+}
+
+#[test]
+fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let hard_limit = gpu
+        .device
+        .limits()
+        .max_buffer_size
+        .min(gpu.device.limits().max_storage_buffer_binding_size)
+        & !3;
+
+    // 1. Base page + detail page must emit into ONE shared vertex/index buffer pair.
+    let base_curve = synthetic_curve(8, 0.25, true);
+    let detail_curve = synthetic_curve(8, 0.25, true);
+    let (d_pts, d_segs) = pack_detail_tree_curve(1, &detail_curve, &[0]);
+    let mut d_page = CurvePage::new();
+    let (df, dc) = d_page.push_packed(&d_pts, &d_segs);
+    d_page.upload_full(&gpu, hard_limit);
+    let d_span = CurveSpan {
+        page: 0,
+        first_segment: df,
+        segment_count: dc,
+    };
+
+    let mut table = ForestGpuTable::new(&gpu.device.limits());
+    let bounds = Bounds {
+        min: Vec3::new(-2.0, 0.0, -2.0),
+        max: Vec3::new(2.0, 5.0, 2.0),
+    };
+    push_dummy_tree_row(&mut table, 0, bounds);
+    push_dummy_tree_row(&mut table, 1, bounds);
+    table.trees_mut()[1].pos_yaw[0] = 3.0;
+    table.trees_mut()[1].wind_meta[3] = 1.0;
+    table.sync(&gpu);
+
+    let mut arena = ForestCurveArena::new(&gpu);
+    let b_span = arena
+        .push_curve(0, &base_curve)
+        .expect("base pushed")
+        .expect("non-empty base");
+    let cam = Camera {
+        position: Vec3::new(1.5, 2.5, 10.0),
+        target: Vec3::new(1.5, 2.5, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.1,
+        far: 500.0,
+    };
+    arena
+        .prepare_selected_with_detail(
+            &gpu,
+            &table,
+            &[(b_span, false, 100.0)],
+            &[(d_span, 100.0)],
+            std::slice::from_ref(&d_page),
+            1,
+            1,
+            &cam,
+            (1920, 1080),
+            true,
+        )
+        .expect("prepare shared");
+    let mut enc = gpu.encoder(&Default::default());
+    arena.clear_cursor(&mut enc);
+    {
+        let mut pass = enc.begin_compute_pass(&Default::default());
+        arena.dispatch(&mut pass);
+    }
+    arena.finish(&mut enc);
+    gpu.submit([enc.finish()]);
+    arena.submitted();
+    let (tris, redraw) = arena.read_drawn_triangles_blocking(&gpu).expect("read");
+    assert!(!redraw && tris > 0);
+    let targets: Vec<_> = arena.draw_targets(false).collect();
+    assert_eq!(targets.len(), 2, "expected base + detail draw target");
+    assert!(
+        std::ptr::eq(targets[0].0, targets[1].0) && std::ptr::eq(targets[0].1, targets[1].1),
+        "base and detail slots must share one transient vertex/index buffer pair"
+    );
+    let args0: [u32; 8] = bytemuck::pod_read_unaligned(&read_buffer_head(&gpu, targets[0].2, 32));
+    let args1: [u32; 8] = bytemuck::pod_read_unaligned(&read_buffer_head(&gpu, targets[1].2, 32));
+    assert!(args0[0] > 0 && args1[0] > 0);
+    assert_eq!(
+        args1[2], args0[0],
+        "detail first_index ({}) must start right after base indices ({})",
+        args1[2], args0[0]
+    );
+
+    // 2. Ribbon-to-tube transition at 1.15 px viewed broadside with ring frame
+    // rotated 45 degrees around branch axis: projected X width must stay within 10%.
+    let c45 = std::f64::consts::FRAC_1_SQRT_2;
+    let branch_45 = Curve {
+        points: vec![
+            CurvePoint {
+                centre: Vec3::new(0.0, 0.0, 0.0),
+                radius: 0.10,
+                along: 0.0,
+                normal: Vec3::new(c45, 0.0, c45),
+                binormal: Vec3::new(-c45, 0.0, c45),
+            },
+            CurvePoint {
+                centre: Vec3::new(0.0, 1.0, 0.0),
+                radius: 0.10,
+                along: 1.0,
+                normal: Vec3::new(c45, 0.0, c45),
+                binormal: Vec3::new(-c45, 0.0, c45),
+            },
+        ],
+        runs: vec![CurveRun {
+            first: 0,
+            count: 2,
+            largest_radius: 0.10,
+            trunk: false,
+            parent: u32::MAX,
+            section: None,
+        }],
+        ..Curve::default()
+    };
+    let measure_half_width = |z: f64| -> (u32, f32, f32) {
+        let mut a = ForestCurveArena::new(&gpu);
+        let sp = a.push_curve(0, &branch_45).unwrap().unwrap();
+        let mut t = ForestGpuTable::new(&gpu.device.limits());
+        push_dummy_tree_row(&mut t, 0, bounds);
+        t.sync(&gpu);
+        let c = Camera {
+            position: Vec3::new(0.0, 0.5, z),
+            target: Vec3::new(0.0, 0.5, 0.0),
+            field_of_view: FIELD_OF_VIEW,
+            near: 0.1,
+            far: 5_000.0,
+        };
+        a.prepare_selected(&gpu, &t, &[(sp, false, z * z)], 1, &c, (1920, 1080), true)
+            .unwrap();
+        let mut e = gpu.encoder(&Default::default());
+        a.clear_cursor(&mut e);
+        {
+            let mut p = e.begin_compute_pass(&Default::default());
+            a.dispatch(&mut p);
+        }
+        a.finish(&mut e);
+        gpu.submit([e.finish()]);
+        a.submitted();
+        let (tr, _) = a.read_drawn_triangles_blocking(&gpu).unwrap();
+        let (vb, _, ab, _) = a.draw_targets(false).next().unwrap();
+        let da: [u32; 8] = bytemuck::pod_read_unaligned(&read_buffer_head(&gpu, ab, 32));
+        let v_cnt = da[5] as usize;
+        let raw = read_buffer_head(&gpu, vb, (v_cnt as u64) * FOREST_WOOD_VERTEX_FLOATS * 4);
+        let floats: &[f32] = bytemuck::cast_slice(&raw);
+        let mut max_x = 0.0f32;
+        let mut max_nz = -1.0f32;
+        for v in floats.chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize) {
+            max_x = max_x.max(v[0].abs());
+            max_nz = max_nz.max(v[5]);
+        }
+        (tr, max_x, max_nz)
+    };
+    let ppm = crate::select::frame::pixels_per_metre(1080.0, FIELD_OF_VIEW);
+    let z_ribbon = 0.10 * ppm / 1.13;
+    let z_tube = 0.10 * ppm / 1.17;
+    let (tris_rib, w_rib, nz_rib) = measure_half_width(z_ribbon);
+    let (tris_tube, w_tube, nz_tube) = measure_half_width(z_tube);
+    assert_eq!(tris_rib, 4, "3-vertex curved ribbon emits 4 triangles");
+    assert!(
+        tris_tube >= 16,
+        "tube starts at >=8 sides (16 tris), got {tris_tube}"
+    );
+    let width_ratio = w_tube / w_rib;
+    assert!(
+        (0.92..=1.08).contains(&width_ratio),
+        "45-deg ribbon->tube width must stay within +-8%: ribbon={w_rib:.4}, tube={w_tube:.4}, ratio={width_ratio:.4}"
+    );
+    assert!(
+        nz_rib > 0.95 && nz_tube > 0.90,
+        "front-facing normals must match across ribbon->tube: rib={nz_rib:.3}, tube={nz_tube:.3}"
+    );
+
+    // 3. Adjoining fluted trunk segments with different endpoint radii (10 px -> 6 px)
+    // must emit identical ring vertices at the shared middle point (zero seam).
+    let z_trunk = 10.0;
+    let r_mid = 6.0 * z_trunk / ppm;
+    let r_bot = 10.0 * z_trunk / ppm;
+    let r_top = 4.5 * z_trunk / ppm;
+    let fluted_two_seg = Curve {
+        points: vec![
+            CurvePoint {
+                centre: Vec3::new(0.0, 0.0, 0.0),
+                radius: r_bot,
+                along: 0.0,
+                normal: Vec3::new(1.0, 0.0, 0.0),
+                binormal: Vec3::new(0.0, 0.0, 1.0),
+            },
+            CurvePoint {
+                centre: Vec3::new(0.0, 2.0, 0.0),
+                radius: r_mid,
+                along: 2.0,
+                normal: Vec3::new(1.0, 0.0, 0.0),
+                binormal: Vec3::new(0.0, 0.0, 1.0),
+            },
+            CurvePoint {
+                centre: Vec3::new(0.0, 4.0, 0.0),
+                radius: r_top,
+                along: 4.0,
+                normal: Vec3::new(1.0, 0.0, 0.0),
+                binormal: Vec3::new(0.0, 0.0, 1.0),
+            },
+        ],
+        runs: vec![CurveRun {
+            first: 0,
+            count: 3,
+            largest_radius: r_bot,
+            trunk: true,
+            parent: u32::MAX,
+            section: None,
+        }],
+        lobe_depth: 0.25,
+        twist_rate: 0.4,
+        height: 4.0,
+        lobes: 5,
+        ..Curve::default()
+    };
+    let (f_pts, f_segs) = pack_detail_tree_curve(0, &fluted_two_seg, &[0]);
+    assert_eq!(f_segs.len(), 2, "two trunk segments");
+    let mut f_page = CurvePage::new();
+    let (ff, fc) = f_page.push_packed(&f_pts, &f_segs);
+    f_page.upload_full(&gpu, hard_limit);
+    let f_span = CurveSpan {
+        page: 0,
+        first_segment: ff,
+        segment_count: fc,
+    };
+    let mut ft = ForestGpuTable::new(&gpu.device.limits());
+    push_dummy_tree_row(&mut ft, 0, bounds);
+    ft.trees_mut()[0].curve_shape = [0.25, 0.4, 5.0, 0.25];
+    ft.sync(&gpu);
+    let mut fa = ForestCurveArena::new(&gpu);
+    let fcam = Camera {
+        position: Vec3::new(0.0, 2.0, z_trunk),
+        target: Vec3::new(0.0, 2.0, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.1,
+        far: 500.0,
+    };
+    fa.prepare_selected_with_detail(
+        &gpu,
+        &ft,
+        &[],
+        &[(f_span, z_trunk * z_trunk)],
+        std::slice::from_ref(&f_page),
+        7,
+        1,
+        &fcam,
+        (1920, 1080),
+        true,
+    )
+    .unwrap();
+    let mut fe = gpu.encoder(&Default::default());
+    fa.clear_cursor(&mut fe);
+    {
+        let mut p = fe.begin_compute_pass(&Default::default());
+        fa.dispatch(&mut p);
+    }
+    fa.finish(&mut fe);
+    gpu.submit([fe.finish()]);
+    fa.submitted();
+    let _ = fa.read_drawn_triangles_blocking(&gpu).unwrap();
+    let (vb, _, ab, _) = fa.draw_targets(false).next().unwrap();
+    let da: [u32; 8] = bytemuck::pod_read_unaligned(&read_buffer_head(&gpu, ab, 32));
+    let v_cnt = da[5] as usize;
+    let raw = read_buffer_head(&gpu, vb, (v_cnt as u64) * FOREST_WOOD_VERTEX_FLOATS * 4);
+    let floats: &[f32] = bytemuck::cast_slice(&raw);
+    let mid_verts: Vec<[f32; 3]> = floats
+        .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
+        .filter(|v| (v[1] - 2.0).abs() < 1e-4)
+        .map(|v| [v[0], v[1], v[2]])
+        .collect();
+    assert!(
+        mid_verts.len() >= 16 && mid_verts.len() % 2 == 0,
+        "expected two matching rings at y=2.0, got {} verts",
+        mid_verts.len()
+    );
+    let half = mid_verts.len() / 2;
+    for k in 0..half {
+        for c in 0..3 {
+            assert!(
+                (mid_verts[k][c] - mid_verts[half + k][c]).abs() < 1e-5,
+                "shared trunk ring vertex {k} mismatch: {:?} vs {:?}",
+                mid_verts[k],
+                mid_verts[half + k]
+            );
+        }
+    }
+}
+
+#[test]
+fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
+    use crate::forest::{ForestRenderer, TierPolicy};
+    use crate::STILL_FORMAT;
+    use std::sync::Arc;
+
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 16.0;
+    let coarse = mesh::drawn_with_detail(
+        &oak,
+        Detail {
+            min_wood_radius: 0.014,
+            foliage_prefix: 0.30,
+        },
+    )
+    .expect("coarse oak");
+    let full = Arc::new(mesh::drawn(&oak).expect("full oak"));
+    let mid_y = 0.5 * (coarse.bounds.min.y + coarse.bounds.max.y);
+
+    // 1. Capacity round-trip 1 -> 0 -> 1 must not reuse stale bind groups on recreated detail pages.
+    let mut rt = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
+    rt.add_tree(&full, &oak, TreePlacement::default())
+        .expect("added");
+    let close_cam = Camera {
+        position: Vec3::new(0.0, mid_y, 8.0),
+        target: Vec3::new(0.0, mid_y, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 500.0,
+    };
+    rt.set_tier_policy(TierPolicy {
+        max_heroes: 1,
+        forced: Some(ForestTier::Hero),
+        ..TierPolicy::default()
+    });
+    let s1 = rt.render(&close_cam, 640, 360).expect("render max=1 (A)");
+    assert!(s1.has_subject() && rt.hero_pool.len() == 1);
+    rt.set_tier_policy(TierPolicy {
+        max_heroes: 0,
+        ..TierPolicy::default()
+    });
+    let s0 = rt.render(&close_cam, 640, 360).expect("render max=0");
+    assert!(s0.has_subject() && rt.hero_pool.is_empty());
+    rt.set_tier_policy(TierPolicy {
+        max_heroes: 1,
+        forced: Some(ForestTier::Hero),
+        ..TierPolicy::default()
+    });
+    let s2 = rt.render(&close_cam, 640, 360).expect("render max=1 (B)");
+    assert!(s2.has_subject() && rt.hero_pool.len() == 1);
+
+    // 2. Prewarmed streamed tree at ~260 px (< hero_px=380) must activate detail glides immediately.
+    let mut streamed = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
+    let id = streamed
+        .add_tree_streaming(&coarse, &oak, TreePlacement::default())
+        .expect("streamed");
+    streamed.set_tier_policy(TierPolicy {
+        hero_px: 380.0,
+        mid_px: 120.0,
+        prewarm: 0.68,
+        hero_hold: 0.80,
+        hero_ramp: 0.25,
+        hero_ramp_rate: 0.20,
+        max_heroes: 4,
+        ..TierPolicy::default()
+    });
+    let h = coarse.bounds.max.y - coarse.bounds.min.y;
+    let ppm = crate::select::frame::pixels_per_metre(1080.0, FIELD_OF_VIEW);
+    let z_prewarm = h * ppm / 270.0;
+    let prewarm_cam = Camera {
+        position: Vec3::new(0.0, mid_y, z_prewarm),
+        target: Vec3::new(0.0, mid_y, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 500.0,
+    };
+    let frame = streamed.frame("prewarm", (1280, 720));
+    streamed.draw(&prewarm_cam, (1280, 720), frame.target());
+    assert_eq!(streamed.wanted_heroes(&prewarm_cam, (1280, 720)), vec![id]);
+    streamed
+        .submit_hero_mesh(id, Arc::clone(&full))
+        .expect("submit");
+    streamed.draw(&prewarm_cam, (1280, 720), frame.target());
+    streamed.draw(&prewarm_cam, (1280, 720), frame.target());
+    assert!(
+        streamed.trees[id].detail_blend > 0.0 && streamed.trees[id].hero_blend > 0.0,
+        "prewarmed streamed tree at ~270 px must begin detail/foliage glide immediately (detail={}, hero={})",
+        streamed.trees[id].detail_blend,
+        streamed.trees[id].hero_blend
+    );
+
+    // 3. Oversized detail payload must fail with typed RenderError::Oversize and not install slot.
+    let mut oversize = ForestRenderer::new(gpu, STILL_FORMAT);
+    oversize
+        .add_tree(&full, &oak, TreePlacement::default())
+        .expect("added");
+    oversize.set_tier_policy(TierPolicy {
+        max_heroes: 1,
+        forced: Some(ForestTier::Hero),
+        ..TierPolicy::default()
+    });
+    oversize.hero_pool.set_storage_limit_for_test(Some(1_024));
+    let err = oversize
+        .render(&close_cam, 640, 360)
+        .expect_err("oversized detail slot must return RenderError::Oversize");
+    assert!(
+        matches!(
+            err,
+            RenderError::Oversize {
+                buffer: "forest detail curve points"
+                    | "forest detail curve segments"
+                    | "detail foliage placements"
+                    | "detail foliage limbs",
+                ..
+            }
+        ),
+        "expected typed RenderError::Oversize, got {err:?}"
+    );
+    assert!(
+        oversize.hero_pool.is_empty(),
+        "rejected oversize slot must not stay resident in hero_pool"
+    );
+
+    // 4. Tight shadow map (`wide_shadow == false`) must use HeroDetail (drawing
+    // detail curve arena wood including 30 mm branches), while wide shadow uses HeroMid.
+    let tight_slot = rt.hero_pool.get(0).expect("resident hero slot");
+    assert_eq!(
+        rt.trees[0].shadow_wood_kind(Some(tight_slot), ForestTier::Hero, false),
+        crate::forest::tree::WoodCaster::HeroDetail,
+        "tight shadow map must cast full detail curve wood"
+    );
+    assert_eq!(
+        rt.trees[0].shadow_wood_kind(Some(tight_slot), ForestTier::Hero, true),
+        crate::forest::tree::WoodCaster::HeroMid,
+        "wide shadow map must use compact HeroMid wood caster"
+    );
+    assert!(
+        rt.curve_arena.detail_draw_targets().next().is_some(),
+        "tight shadow map must have an active detail indirect draw target"
     );
 }
 
