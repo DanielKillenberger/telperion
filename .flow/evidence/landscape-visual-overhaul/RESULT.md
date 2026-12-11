@@ -1,6 +1,10 @@
 # Integrated landscape · 11 Dec 2026
 
-The [Stage 3 spec](../../specs/landscape-visual-overhaul.md) stacks the three contributions on 06a6c0c41. Revision 2310c2a29 contains the tested code. All runs used the shared 8 GB queue with four threads.
+The [Stage 3 branch](../../specs/landscape-visual-overhaul.md) rebased without conflicts onto PR #178 at 67b1d73293b73d1c3757b6e67ec17abbfae78716. The original nonblocking 12-leaf assertion passed unchanged after 16303e797 corrected the fallback count. Both guards passed 2 tests each with 1 ignored each. The render library passed 212 with 3 ignored, forest passed 10 and continuity passed 4. The diff passed the whitespace check.
+
+## Original integration before rebase
+
+Revision 2310c2a29 on 06a6c0c41 supplied the measurements below. The capture and browser checks were not repeated after the rebase. All runs used the shared 8 GB queue with four threads.
 
 ## Combined checks
 
@@ -24,7 +28,7 @@ RTX 3080, 1920×1080, 1,024 unique trees, 17,009,646 coarse leaves, cinema grade
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | GPU (ms) | 5.098 | 7.009 | 12.571 | 19.820 | 13.994 | 14.175 | 18.183 | 10.710 |
 
-Mean **12.695 ms**, 1.045 ms under the brief's 13.74 ms. Peak settled renderer allocation **1,105.77 MiB**, 70.54 MiB under 1,176.31 MiB. Both pass. The [pinned revision's report](../hierarchical-foliage-cluster-lod/RESULT.md) lists 13.86 ms and 1,199.62 MiB. These numbers compare different stands. No speedup attribution or motion guarantee follows from one settled run. Memory is the maximum of eight renderer GPU resource counts, excluding driver overhead and transients between samples.
+Mean **12.695 ms**, 1.045 ms under the brief's 13.74 ms. Peak settled renderer allocation **1,105.77 MiB**, 70.54 MiB under 1,176.31 MiB. Both pass. The report at 06a6c0c41 listed 13.86 ms and 1,199.62 MiB. These numbers compare different stands. No speedup attribution or motion guarantee follows from one settled run. Memory is the maximum of eight renderer GPU resource counts, excluding driver overhead and transients between samples.
 
 ## Visual inspection
 

@@ -24,5 +24,5 @@ The operator requested stacking on unmerged hierarchical-foliage-cluster-lod at 
 
 ## Friction
 
-- A cold base reproduction cost about a minute. The integration test now reads the emitted GPU count directly, retaining the exact assertion. Both comparison baselines are identified in the report to resolve the difference between the brief and the checkout.
+- A cold base reproduction cost about a minute. The original integration used blocking readback. The clean rebase onto PR #178 at 67b1d7329 restored the original draw assertion after upstream fixed the reported count in 16303e797. Both comparison baselines are identified in the report to resolve the difference between the brief and the checkout.
 - The built-in browser lacked an adapter. The local Vulkan runner covered the page and all three moods after that extra check. No project change required for local browser setup.
