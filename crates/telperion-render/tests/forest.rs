@@ -61,6 +61,48 @@ fn darkened_pixels_in_region(
     darkened
 }
 
+/// With furrows disabled, cavity strength affects only the foot of the
+/// trunk. Placing it well above sea level catches absolute-Y contact.
+#[test]
+fn forest_basal_contact_follows_the_planted_origin() {
+    let Some(gpu) = gpu() else { return };
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    let mut family = Preset::OregonWhiteOak.parameters();
+    family.age = 20.0;
+    family.material.ridge_scale = 0.0;
+    let tree = mesh::drawn(&family).unwrap();
+    let base = Vec3::new(0.0, 20.0, 0.0);
+    let camera = Camera {
+        position: base + Vec3::new(0.0, 0.42, 1.3),
+        target: base + Vec3::new(0.0, 0.42, 0.0),
+        field_of_view: 44.0,
+        near: 0.05,
+        far: 80.0,
+    };
+    let mut draw = |cavity| {
+        forest.clear();
+        family.material.cavity_strength = cavity;
+        forest
+            .add_tree(&tree, &family, TreePlacement::new(base, 0.0))
+            .unwrap();
+        let still = forest.render(&camera, 128, 128).unwrap();
+        assert!(forest.frame_error().is_none());
+        still.rgba
+    };
+    let unshaded = draw(0.0);
+    let shaded = draw(1.0);
+    let darkened = |rows: std::ops::Range<usize>| {
+        let pixels = rows.start * 128 * 4..rows.end * 128 * 4;
+        unshaded[pixels.clone()]
+            .iter()
+            .zip(&shaded[pixels])
+            .filter(|(a, b)| a.saturating_sub(**b) > 2)
+            .count()
+    };
+    assert!(darkened(80..128) > 0, "the elevated trunk lost its contact");
+    assert_eq!(darkened(0..32), 0, "contact reached up the trunk");
+}
+
 #[test]
 fn two_placed_trees_occupy_distinct_regions_and_cast_shadows() {
     let Some(gpu) = gpu() else { return };
