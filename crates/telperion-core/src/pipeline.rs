@@ -28,7 +28,7 @@ use crate::{presets::Family, tree::Tree, Result};
 #[cfg(feature = "geometry")]
 use field::Grid;
 use foliage::{plan, Element, Instances};
-#[cfg(test)]
+#[cfg(all(test, feature = "geometry"))]
 pub(crate) use input::grown_envelope;
 pub(crate) use input::{GrowInput, Inputs, PlanInput};
 use surface::SurfaceMesh;
