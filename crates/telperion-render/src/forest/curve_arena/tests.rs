@@ -1539,3 +1539,14 @@ fn read_buffer_head(gpu: &Gpu, src: &wgpu::Buffer, max_bytes: u64) -> Vec<u8> {
     readback.unmap();
     data
 }
+
+#[test]
+fn growing_sapling_keeps_fine_branches_after_trunk_crosses_cutoff() {
+    let mut curve = synthetic_curve(2, 0.015, true);
+    let mut branch = synthetic_curve(2, 0.003, false);
+    branch.runs[0].first = 2;
+    curve.points.extend(branch.points);
+    curve.runs.extend(branch.runs);
+    let (_, segments) = pack_tree_curve(&curve);
+    assert_eq!(segments.len(), 2);
+}

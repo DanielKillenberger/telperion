@@ -86,10 +86,24 @@ test("a skipped draw cannot hide an annual step, even for the last tree", async 
     await growValley(Promise.resolve(renderer), pool, 64, () => frames < 10, () => {}, eligible, metrics, true);
     expect(presented).toEqual([1, 2]);
     expect(immature.length).toBeGreaterThan(0);
-    expect(immature.every(n => n === 0)).toBe(true);
+    expect(immature.every(n => n === 1)).toBe(true);
     expect(eligible.get(0)).toBe(0);
   } finally {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  }
+});
+
+test("the retained worker refines the current year, including before maturity", async () => {
+  await loadModule();
+  const worker = new WebTreeWorker();
+  try {
+    const horizon = wire({ ...family, age: 60 });
+    for (const age of [1, 8, 13, 60]) {
+      const expected = worker.advanceTreeCoarse(0, horizon, age, 1, 0);
+      expect(Buffer.from(worker.refineHero(0)).equals(expected)).toBe(true);
+    }
+  } finally {
+    worker.free();
   }
 });
