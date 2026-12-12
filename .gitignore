@@ -1,5 +1,6 @@
 node_modules
 dist
+/dist-site/
 *.tsbuildinfo
 
 # reference art, kept local: third-party concept art used only to

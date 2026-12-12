@@ -298,11 +298,14 @@ export function GrowerDev() {
       </div>
       <nav className="line">
         <a href="grove.html">Grove</a>
-        <a href="landscape.html">Landscape</a>
+        <a href="./landscape.html" aria-label="Valley Landscape">Landscape</a>
         <button aria-label={open ? "Hide panel" : "Show panel"} title="Toggle panel (H)" aria-expanded={open} aria-controls="drawer" onClick={() => setOpen(!open)}>
           <Icon name="panel"/>{open ? "Hide" : "Show"}<span> panel</span>
         </button>
       </nav>
+      <a className="credit" href="https://killenberger.com" target="_blank" rel="noopener noreferrer">
+        Built by Daniel Killenberger <span aria-hidden="true">↗</span>
+      </a>
     </header>
     <aside className="glass" id="drawer" hidden={!open} aria-label="Tree tools">
       <div className="tabs">
