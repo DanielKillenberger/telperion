@@ -191,11 +191,14 @@ pub(super) fn pack_tree_curve(
     curve: &Curve,
     full_wood: bool,
 ) -> (Vec<[u32; POINT_WORDS]>, Vec<CurveSegmentGpu>) {
-    let keep_all = full_wood
-        || !curve
-            .runs
-            .iter()
-            .any(|r| r.count >= 2 && r.largest_radius >= WOOD_CURVE_MIN_RADIUS);
+    if full_wood {
+        // Match the incoming detail page even before the Hero glide begins.
+        return pack_detail_tree_curve(curve, &[]);
+    }
+    let keep_all = !curve
+        .runs
+        .iter()
+        .any(|r| r.count >= 2 && r.largest_radius >= WOOD_CURVE_MIN_RADIUS);
     let kept_runs = curve
         .runs
         .iter()

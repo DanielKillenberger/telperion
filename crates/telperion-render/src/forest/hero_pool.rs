@@ -641,30 +641,33 @@ impl HeroPool {
         protected: &[usize],
         may_evict: impl Fn(usize) -> bool,
     ) -> Result<bool> {
-        if self.get(tree_id).is_some() {
-            return Ok(true);
-        }
         if self.capacity == 0 {
             return Ok(false);
         }
-        let (slot_idx, evicted) = if let Some(empty) = self.slots.iter().position(Option::is_none) {
-            (empty, false)
-        } else if self.slots.len() < self.capacity {
-            (self.slots.len(), false)
-        } else {
-            let victim = self
-                .slots
-                .iter()
-                .enumerate()
-                .filter_map(|(idx, s)| s.as_ref().map(|slot| (idx, slot)))
-                .filter(|(_, s)| !protected.contains(&s.tree_id) && may_evict(s.tree_id))
-                .min_by_key(|(_, s)| s.last_used_frame)
-                .map(|(idx, _)| idx);
-            let Some(victim) = victim else {
-                return Ok(false);
+        // Build a replacement before touching the old slot or its pages.
+        let existing = self
+            .slots
+            .iter()
+            .position(|s| s.as_ref().is_some_and(|s| s.tree_id == tree_id));
+        let (slot_idx, evicted) =
+            if let Some(index) = existing.or_else(|| self.slots.iter().position(Option::is_none)) {
+                (index, false)
+            } else if self.slots.len() < self.capacity {
+                (self.slots.len(), false)
+            } else {
+                let victim = self
+                    .slots
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(idx, s)| s.as_ref().map(|slot| (idx, slot)))
+                    .filter(|(_, s)| !protected.contains(&s.tree_id) && may_evict(s.tree_id))
+                    .min_by_key(|(_, s)| s.last_used_frame)
+                    .map(|(idx, _)| idx);
+                let Some(victim) = victim else {
+                    return Ok(false);
+                };
+                (victim, true)
             };
-            (victim, true)
-        };
         let stamp = self.frame.wrapping_add(1);
         let hard_limit = self.hard_limit(gpu);
         let (slot, curve, foliage) = HeroSlot::build(

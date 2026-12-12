@@ -148,6 +148,7 @@ export class LandscapeWorkerPool {
   }
 }
 
+export const HERO_SPACING_MS = 45;
 export const HERO_LOOKAHEAD_S = 0.8;
 
 // A prewarm may be too small to displace any resident indefinitely.
@@ -159,7 +160,7 @@ export function nextHeroIndex(
   elapsedMs: number,
   movingUploadCostMs = 0,
 ): number {
-  if (!ready.length || elapsedMs < 45) return -1;
+  if (!ready.length || elapsedMs < HERO_SPACING_MS) return -1;
   // During motion, budget a tenth of main-thread time for decoding and
   // drawing new meshes. Always allow progress by the next prediction.
   if (elapsedMs < HERO_LOOKAHEAD_S * 1000 &&

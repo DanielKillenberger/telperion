@@ -29,3 +29,7 @@ R1–R3 cover the live valley, growth packing and verification. [Evidence](../ev
 ## Friction
 
 Host memory pressure delayed the first build by five minutes. Group jobs in one queue admission. The built-in browser lacked WebGPU, so use headless Vulkan for GPU checks. The cold Vitest setup took 150 seconds to build native helpers. Reuse the local build within this worktree. These are local setup costs.
+
+## Review decisions
+
+Full sapling base curves use the detail packer and the same effective fine radius across promotion. At the final age, even for a Year 12 recruit, restore ordinary base packing. Carry the resident Hero's effective fine radius into the glide. A failed replacement keeps its old slot and GPU row and returns the storage error. Annual replacements share the admission clock and the renderer's frame budget with ordinary promotions. A 2 ms growth packing window left more time for drawing in the live probe.

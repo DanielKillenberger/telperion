@@ -22,3 +22,5 @@ The worker reads the committed summer, and queued uploads must match the display
 The Rust packing regression, retained-year comparison, and replacement through Years 8–14 passed. The two focused Vitest files passed all nine tests. Generation and shader size guards passed. The renderer built without warnings and typecheck found no errors.
 
 The initial full tour reached 16 Heroes and zero errors, with 16.8 ms moving p95. Growth p95 failed at 66.7 ms. The initial version rebuilt even invisible cached slots. Limit annual replacement to current Heroes and visible prewarm candidates, retiring all other old detail.
+
+The visible-only run still missed growth pacing at 66.6 ms. An isolated 2 ms packing-window probe passed at 50.1 ms with 16.8 ms moving p95. The first three reviewers identified five distinct issues covering age-12 maturity, equal prewarm coverage, the radius glide, replacement failure and simultaneous uploads. Their shared-readonly shells could not open the queue lock. They read the diff and sources without running tests.

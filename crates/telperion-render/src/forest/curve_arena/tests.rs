@@ -1551,6 +1551,9 @@ fn growing_sapling_keeps_fine_branches_after_trunk_crosses_cutoff() {
     curve.points.extend(branch.points);
     curve.runs.extend(branch.runs);
     assert_eq!(pack_tree_curve(&curve, false).1.len(), 1);
-    let (_, segments) = pack_tree_curve(&curve, true);
+    let (points, segments) = pack_tree_curve(&curve, true);
+    let (hero_points, hero_segments) = pack_detail_tree_curve(&curve, &[0, 0]);
+    assert_eq!(points, hero_points);
+    assert_eq!(segments, hero_segments);
     assert_eq!(segments.len(), 2);
 }

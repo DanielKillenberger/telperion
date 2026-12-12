@@ -71,8 +71,7 @@ impl ForestRenderer {
             (tree.last_tier == ForestTier::Hero
                 || (tree.last_tier != ForestTier::Culled
                     && tree.norm_px >= self.policy.hero_px * self.policy.prewarm))
-                && (self.hero_pool.get(id).is_some()
-                    || self.pending_heroes.iter().any(|(p, _, _)| *p == id))
+                && self.hero_pool.get(id).is_some()
         })
     }
 
@@ -99,6 +98,7 @@ impl ForestRenderer {
             blade,
             Some(old.atlas_layers),
         )?;
+        let previous_row = self.gpu_table.trees()[tree_id];
         let mut tree = ForestTree::pack(
             &self.gpu,
             tree_id as u32,
@@ -113,6 +113,40 @@ impl ForestRenderer {
             &mut self.gpu_table,
             assignment.layers,
         )?;
+        let replacement = hero.as_ref().or_else(|| full_wood.then_some(mesh));
+        if let Some(detail) = replacement.filter(|_| self.needs_hero_refresh(tree_id)) {
+            let result = self.hero_pool.promote_mesh(
+                &self.gpu,
+                &self.scene,
+                &self.shadow,
+                &self.foliage_pipelines,
+                &mut self.foliage_arena,
+                &self.wind_layout,
+                (
+                    tree_id,
+                    detail,
+                    tree.stalk,
+                    tree.foliage.map(|s| s.resident_count),
+                ),
+                &[],
+                |_| false,
+            );
+            if let Err(err) = result {
+                self.gpu_table.trees_mut()[tree_id] = previous_row;
+                self.dead_bytes += self.packed_bytes(&tree);
+                return Err(err);
+            }
+            self.replaced_hero = true;
+            tree.hero_blend = old.hero_blend;
+            tree.detail_blend = if old.hero_source.full_wood() {
+                1.0
+            } else {
+                old.detail_blend
+            };
+            tree.hero_wind_blend = old.hero_wind_blend;
+        } else {
+            self.hero_pool.remove(tree_id);
+        }
         if self.atlas.commit(&self.gpu, assignment) {
             self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);
         }
@@ -120,18 +154,6 @@ impl ForestRenderer {
         tree.norm_px = old.norm_px;
         tree.far_wind.resume(old.far_wind);
         self.gpu_table.trees_mut()[tree_id].wind_sway = tree.far_wind.wind_sway();
-        let resident = self.hero_pool.get(tree_id).is_some();
-        let replacement = if self.needs_hero_refresh(tree_id) {
-            hero.or_else(|| full_wood.then(|| mesh.clone()))
-        } else {
-            None
-        };
-        if resident && replacement.is_some() {
-            tree.hero_blend = old.hero_blend;
-            tree.detail_blend = old.detail_blend;
-            tree.hero_wind_blend = old.hero_wind_blend;
-        }
-        self.hero_pool.remove(tree_id);
         self.pending_heroes.retain(|(id, _, _)| *id != tree_id);
         self.live_bytes = self.live_bytes - retired + self.packed_bytes(&tree);
         self.dead_bytes += retired;
@@ -156,15 +178,6 @@ impl ForestRenderer {
             Some(union_bounds(bounds, next))
         };
         self.invalidate_growth();
-        if let Some(detail) = replacement {
-            // A pending tree just freed a queue entry. A resident consumes
-            // its replacement immediately, without displacing a queued tree.
-            self.pending_heroes
-                .push((tree_id, Arc::new(detail), self.frame_index));
-            if resident {
-                self.upload_pending(tree_id, &[], None);
-            }
-        }
         // Amortize copying: reclaim only after retiring a whole live set,
         // with a small floor to avoid repeatedly repacking young saplings.
         if self.dead_bytes > self.live_bytes.max(24 * 1024 * 1024) {
@@ -336,6 +349,7 @@ impl ForestRenderer {
         heroes: &mut Vec<usize>,
         stats: &mut ForestStats,
     ) {
+        let replaced = std::mem::take(&mut self.replaced_hero);
         let streamed = |id: &usize| self.trees[*id].hero_source.is_streaming();
         if self.pending_heroes.is_empty() && !heroes.iter().any(streamed) {
             return;
@@ -343,7 +357,7 @@ impl ForestRenderer {
         self.release_pending(tiers);
         let mut budget = match self.policy.forced {
             Some(_) => usize::MAX,
-            None => MAX_STREAMING_UPLOADS_PER_FRAME,
+            None => MAX_STREAMING_UPLOADS_PER_FRAME - usize::from(replaced),
         };
         let wanted = heroes.clone();
         heroes.retain(|&id| {
@@ -710,6 +724,11 @@ mod tests {
                 )
                 .unwrap();
             let young = year <= 12;
+            if year == 13 {
+                // The stored glide can be low even though the sapling drew
+                // its real twig radii before the annual handoff.
+                forest.trees[id].detail_blend = 0.05;
+            }
             let mesh = if young { &full } else { &coarse };
             let expected = crate::forest::curve_arena::pack_detail_tree_curve(&full.curve, &[])
                 .1
@@ -731,8 +750,34 @@ mod tests {
             assert_eq!(forest.hero_pool.len(), 1);
             assert_eq!(forest.trees[id].detail_blend, 1.);
             assert!(!forest.has_pending_heroes());
+            if year == 13 {
+                forest.policy.forced = None;
+                forest.policy.hero_ramp = 0.25;
+                forest.policy.hero_ramp_rate = 0.06;
+                forest.trees[id].norm_px = 0.;
+                forest.glide_hero(id, false);
+                assert!((forest.trees[id].detail_blend - 0.94).abs() < 1e-5);
+                forest.policy.forced = Some(ForestTier::Hero);
+            }
             image(&mut forest);
         }
+        let before = forest.hero_pool.detail_curve_span(id);
+        let row = forest.gpu_table.trees()[id];
+        forest.hero_pool.set_storage_limit_for_test(Some(4));
+        session.grow_to(15.).unwrap();
+        let next = session.drawn(15.).unwrap();
+        let failed = forest.update_streamed(
+            id,
+            &next,
+            &family,
+            place(3),
+            anatomy(&next.foliage.element).unwrap(),
+            true,
+            None,
+        );
+        assert!(matches!(failed, Err(RenderError::Oversize { .. })));
+        assert_eq!(forest.hero_pool.detail_curve_span(id), before);
+        assert_eq!(forest.gpu_table.trees()[id], row);
         assert!(forest.needs_hero_refresh(id));
         forest.trees[id].last_tier = ForestTier::Culled;
         assert!(!forest.needs_hero_refresh(id));
