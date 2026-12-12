@@ -410,12 +410,11 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     // A polished underside contributes its own reflection. The cuticle
     // keeps its filtered roughness as the reflected share grows from zero.
     let sky_share = light.exposed;
-    // Evaluate the sky once, using each surface's squared roughness
-    // to filter from the sharp reflection to the diffuse hemisphere.
-    let sharp = valley_env_radiance(mirror,0.0)*sky_share;
-    let broad = ambient(mirror)*sky_share;
-    let environment = mix(sharp,broad,rough*rough);
-    let underside = mix(sharp,broad,mirrors.polish*mirrors.polish);
+    let environment = valley_env_radiance(mirror,rough)*sky_share;
+    var underside = vec3f(0.0);
+    if (!front && mirrors.back.w > 0.0) {
+        underside = valley_env_radiance(mirror,mirrors.polish)*sky_share;
+    }
     let radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
         environment,underside,mirrors,front,margin,rough,subpixel);
     return vec4<f32>(tone(forest_haze(in.world, max(radiance, vec3<f32>(0.0)))), 1.0);
