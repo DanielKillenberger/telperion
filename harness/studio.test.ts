@@ -3,6 +3,7 @@ import { renderToStaticMarkup as render } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PRESETS } from "../src/browser/core";
 import { AgeDial, position, years } from "./Dock";
+import { Lighting } from "./Lighting";
 import { tabs } from "./GrowerDev";
 import { Dials, Studio } from "./dials";
 import { presetToParams } from "./family";
@@ -38,6 +39,22 @@ describe("drawer", () => {
     for (const path of ["/canopy/size","/traits/form/primaryRadiusM","/supernatural/enabled","/material/furrowStrength"])
       expect(html).toContain('id="gd-' + path + '"');
     expect(html).not.toContain("casterStride");
+  });
+  it("offers exact edits as well as sliders for sun and wind", () => {
+    const scene = { sunAzimuth: 34.5, sunElevation: 12.5, windStrength: 0.125 };
+    const html = render(createElement(Lighting, { scene, change: () => {} }));
+    expect(html.match(/type="number"/g)).toHaveLength(3);
+    expect(html).toContain('value="0.125"');
+  });
+  it.each(["telperion", "laurelin"])("sculpts the effective rows on %s", id => {
+    const params = presetToParams(PRESETS.find(tree => tree.id === id)!);
+    const active = render(createElement(Studio, { ...editor, params }));
+    params.family.supernatural.enabled = false;
+    const natural = render(createElement(Studio, { ...editor, params }));
+    for (const path of ["/material/leafFrontRed", "/canopy/size", "/bloom/open"]) {
+      expect(active).toContain('id="gd-/supernatural' + path + '"');
+      expect(natural).toContain('id="gd-' + path + '"');
+    }
   });
   it("renders exactly one field per mature trait apart from the two dock inputs", () => {
     const html = render(createElement(Dials, editor));

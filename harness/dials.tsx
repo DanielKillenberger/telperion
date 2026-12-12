@@ -149,8 +149,11 @@ export function Studio(editor: Editor) {
         <summary>{title}</summary>
         {title === "Flowers" && <p>Visible during bloom on flowering trees.</p>}
         {entries.map(([label, path, window]) => {
-          const c = rows.find(row => row.id === path)!;
-          return <Dial key={path} {...editor} c={c} label={label} window={window} />;
+          const { family } = editor.params;
+          const override = "/supernatural" + path;
+          const active = family.supernatural.enabled && readRow(family, override) !== undefined ? override : path;
+          const c = rows.find(row => row.id === active)!;
+          return <Dial key={active} {...editor} c={c} label={label} window={window} />;
         })}
       </details>)}
   </>;

@@ -20,6 +20,7 @@ import { normalizeSeed, type GrowerParams } from "./params";
 export interface LookState {
   opened: Opened | null;
   error: string | null;
+  dismiss(): void;
 }
 
 /** Opens the page's look, if it names one, through `apply`, which puts a
@@ -43,7 +44,7 @@ export function useLook(apply: (params: GrowerParams) => void): LookState {
     return () => { cancelled = true; };
   }, [apply]);
 
-  return { opened, error };
+  return { opened, error, dismiss: () => setError(null) };
 }
 
 /** Where the look comes from, which tree the dials hold, and the switch
@@ -51,8 +52,7 @@ export function useLook(apply: (params: GrowerParams) => void): LookState {
 export function LookControls({ state, params, apply }: {
   state: LookState; params: GrowerParams; apply: (params: GrowerParams) => void;
 }) {
-  const { opened, error } = state;
-  if (error !== null) return <div role="alert" className="gd-note gd-warn">{error}</div>;
+  const { opened } = state;
   if (opened === null) return null;
   const s = opened.source;
   const from = s === null

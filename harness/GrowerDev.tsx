@@ -65,7 +65,8 @@ export function GrowerDev() {
     const media = matchMedia("(max-width: 960px)");
     const resize = () => { setMobile(media.matches); setOpen(!media.matches); };
     const toggle = (event: KeyboardEvent) => {
-      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement) return;
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target instanceof HTMLInputElement && !["range", "checkbox"].includes(event.target.type)) return;
       if (event.key.toLowerCase() === "h") setOpen(value => !value);
       if (event.key === "Escape") setOpen(false);
     };
@@ -323,6 +324,9 @@ export function GrowerDev() {
       busy={!ready || pending || refused} play={kind => submit(params, kind)}
       progress={growing ?? (view === "leaf" && !stats?.foliageInstances ? "No foliage at this age" : null)} />
     <div className="errors">
+      {look.error && <div role="alert" className="glass">{look.error}
+        <button onClick={look.dismiss}>Dismiss</button>
+      </div>}
       {linkError && <div role="alert" className="glass">{linkError}. Showing the default tree.
         <button onClick={() => setLinkError(null)}>Dismiss</button>
       </div>}

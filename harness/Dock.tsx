@@ -27,8 +27,8 @@ export const years = (x: number) => x <= 316 ? 1 + Math.round(x / 4) : 80 + x - 
 
 export function AgeDial({ age, onChange }: { age: number; onChange: (age: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const [end, setEnd] = useState(300);
-  if (age > end) setEnd(age);
+  const [dragEnd, setDragEnd] = useState<number | null>(null);
+  const end = Math.max(300, age, dragEnd ?? 0);
   const invalid = draft !== null && normalizeAge(draft) === null;
   return <div className="age">
     <div className="line">
@@ -47,6 +47,11 @@ export function AgeDial({ age, onChange }: { age: number; onChange: (age: number
       <span>{invalid ? "Use 1+" : "years"}</span>
     </div>
     <input id="gd-age" aria-label="Age slider" aria-valuetext={age + " years"} type="range"
+      onPointerDown={event => {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setDragEnd(end);
+      }}
+      onLostPointerCapture={() => setDragEnd(null)}
       min={0} max={position(end)} step={1} value={position(age)}
       onKeyDown={event => {
         if (!event.key.startsWith("Arrow")) return;

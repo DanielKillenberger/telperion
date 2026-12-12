@@ -12,7 +12,6 @@ const moods = {
 export function Lighting({ scene, change }: { scene: SceneRow; change: (patch: SceneRow) => void }) {
   const groups = new Map<string, string[]>();
   for (const key of Object.keys(scene)) {
-    if (["sunAzimuth", "sunElevation", "windStrength"].includes(key)) continue;
     const group = key.match(/^(sun|sky|ground|wind)/)?.[0] ?? "Haze & shadows";
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group)!.push(key);
