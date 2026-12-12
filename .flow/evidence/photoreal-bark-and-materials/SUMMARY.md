@@ -152,3 +152,28 @@ The methodology is frozen in [Matched protocol](#matched-protocol). The first tw
 Both Hero medians met the 0.15 ms target. The 0.001 ms wide difference is within the spread and both wide medians were 0.257 ms. Establishing added 0.018 ms. This is a small positive cost, not an exact zero. The trunk filling the frame and its forced-Mid counterpart remain the costliest increases. The fixed filter recovered about 0.53 ms on each relative to the previous paired changes.
 
 I checked all 21 fresh [optimized native stills](raw/opt1/) beside the matching originals. The close trunk and forced Mid retain the same large plate faces and shadowed seams. At 2.77 m the lit oak fork and shaded birch trunk keep their ridges and transverse bands. At 8 m the bough grain is visible through the leaves. The backlit tips at 18 m are yellow-green, with comparatively little difference in the distant wide view. Grazing oak still has broader, softer grooves than the original. Some plate contours repeat and the combined Laurelin trunk is still quite dark. The isolated leaf remains bright with clear secondary veins.
+
+## One 1,024-tree valley capture
+
+On 12 Dec 2026 at 21:58 Zurich, commit `9351f1de6d615e195fbaa2d5d944af326e393ee4` ran the unchanged native example once. The run used 1,024 unique trees, 16,063,311 coarse leaves, grading on, 1920 × 1080 and the same RTX 3080. The native keyframe loop settles each pose and records the last of three timed draws. It then renders a still and reads the live allocation. This measures settled poses only. [Local log](raw/valley-935.log) and [eight stills](raw/keyframes/).
+
+```sh
+telperion-heavy 8 --threads 4 -- cargo run --profile ci -p telperion-render --example forest_flythrough -- --keyframes .flow/evidence/photoreal-bark-and-materials/raw/keyframes
+```
+
+I inspected each of the eight captures.
+
+| Time (s) | Hero/Mid/Far/culled | GPU ms | Historical R3 ms | Inspection |
+|---|---|---:|---:|---|
+| 0.5 | 12/37/569/406 | 4.504 | 4.955 | Warm haze softens the farther trees. The forest edge is distinct against the mountains. |
+| 4.0 | 13/56/484/471 | 6.666 | 6.702 | The lit foreground crowns stand out from a low-contrast hillside. |
+| 8.0 | 16/106/300/602 | 11.294 | 11.393 | Pale trunks and bright sprays line the stream. The far bank is dark. |
+| 11.5 | 16/109/246/653 | 16.904 | 15.159 | The left birch group is much brighter than the shaded conifers across the creek. |
+| 14.5 | 16/117/195/696 | 18.062 | 17.867 | Dark oak at right retains visible branches under green sprays. This is the slowest pose. |
+| 17.5 | 16/123/180/705 | 15.225 | 14.904 | The left birch has clear horizontal marks and fine drooping shoots. The densest tips still look wiry. |
+| 20.5 | 16/108/104/796 | 17.682 | 17.514 | Left trunk separates from the crown. Some low vegetation on the right bank falls into deep shade. |
+| 24.5 | 16/72/294/642 | 11.787 | 12.112 | Green and grey crown layers frame the stream below the mountain ridge. |
+
+Mean of the eight reported totals was **12.765500 ms**. Three poses exceeded 16.67 ms. The difference from the [historical R3 reference](../continuous-tree-space-fidelity/SUMMARY.md#one-1024-tree-flight-at-1920--1080) is **+0.189750 ms**. That run predates e2045acf3, in particular its earlier Hero activation. At 11.5 s the surface pass alone accounted for 1.84 ms compared to 0.00 in R3. There is no exact 1,024-tree A/B timing or memory attribution.
+
+**The 1,138.91 MiB settled peak missed the 1,100 MiB cap by 38.91 MiB.** The final frame also held 1,138.91 MiB. The historical peak was 1,098.06 MiB. Wood reported 460.18 MiB versus 419.34 previously, accounting for the difference within rounding. Foliage was 420.97 MiB, Hero pool 171.85 MiB, terrain 49.97 MiB, GPU table 0.71 MiB, undergrowth 4.00 MiB and post 9.89 MiB. The atlas reported exactly **22,369,600 bytes** with four live bark and four live leaf layers. ForestRenderer::gpu_bytes in forest/renderer.rs accounts for wood arenas, shadow buffers and uniforms separately from the material atlas. None of those allocation paths or the example differ from e2045acf3 in this branch. The historical comparison cannot isolate which of the earlier changes increased wood residency. No further large capture was run.
