@@ -34,7 +34,7 @@ fn camera() -> Camera {
     }
 }
 
-fn shoot() -> (Family, TreeMesh) {
+fn shoot(tip_radius: f64) -> (Family, TreeMesh) {
     let mut family = Preset::SilverBirch.parameters();
     family.age = 5.0;
     let mut mesh = mesh::drawn(&family).unwrap();
@@ -43,7 +43,7 @@ fn shoot() -> (Family, TreeMesh) {
     let angle = 0.12_f64.atan();
     let tip = |t: f64| CurvePoint {
         centre: Vec3::new(0.12 * t, 5.0 + t, 0.0),
-        radius: 0.0015 - t * 0.00075,
+        radius: 0.0015 + t * (tip_radius - 0.0015),
         along: 5.0 + t,
         normal: Vec3::new(angle.cos(), -angle.sin(), 0.0),
         binormal: -Vec3::Z,
@@ -114,41 +114,45 @@ fn check(still: &Still, x_offsets: &[f64]) {
 #[test]
 fn standalone_shoot_is_connected() {
     let Some(gpu) = common::gpu() else { return };
-    let (family, mesh) = shoot();
-    let mut hero = Renderer::new(gpu, STILL_FORMAT);
-    hero.set_scene(scene());
-    hero.set_family(&family);
-    hero.submit(&mesh).unwrap();
-    check(&render(&mut hero, &camera(), SIZE, SIZE).unwrap(), &[0.0]);
+    for tip_radius in [0.00075, 0.0003] {
+        let (family, mesh) = shoot(tip_radius);
+        let mut hero = Renderer::new(gpu.clone(), STILL_FORMAT);
+        hero.set_scene(scene());
+        hero.set_family(&family);
+        hero.submit(&mesh).unwrap();
+        check(&render(&mut hero, &camera(), SIZE, SIZE).unwrap(), &[0.0]);
+    }
 }
 
 #[test]
 fn eight_streamed_shoots_are_connected() {
     let Some(gpu) = common::gpu() else { return };
-    let (family, mesh) = shoot();
-    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
-    forest.set_scene(scene());
-    forest.set_tier_policy(TierPolicy {
-        max_heroes: 8,
-        forced: Some(ForestTier::Hero),
-        ..Default::default()
-    });
-    let offsets = std::array::from_fn::<_, 8, _>(|i| (i as f64 - 3.5) * 0.311);
-    let mut coarse = mesh.clone();
-    coarse.curve = Curve::of_runs(mesh.curve.points[..2].to_vec(), vec![mesh.curve.runs[0]]);
-    for x in offsets {
-        let id = forest
-            .add_tree_streaming(
-                &coarse,
-                &family,
-                TreePlacement::new(Vec3::new(x, 0.0, 0.0), 0.0),
-            )
-            .unwrap();
-        forest.submit_hero_mesh(id, Arc::new(mesh.clone())).unwrap();
+    for tip_radius in [0.00075, 0.0003] {
+        let (family, mesh) = shoot(tip_radius);
+        let mut forest = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
+        forest.set_scene(scene());
+        forest.set_tier_policy(TierPolicy {
+            max_heroes: 8,
+            forced: Some(ForestTier::Hero),
+            ..Default::default()
+        });
+        let offsets = std::array::from_fn::<_, 8, _>(|i| (i as f64 - 3.5) * 0.311);
+        let mut coarse = mesh.clone();
+        coarse.curve = Curve::of_runs(mesh.curve.points[..2].to_vec(), vec![mesh.curve.runs[0]]);
+        for x in offsets {
+            let id = forest
+                .add_tree_streaming(
+                    &coarse,
+                    &family,
+                    TreePlacement::new(Vec3::new(x, 0.0, 0.0), 0.0),
+                )
+                .unwrap();
+            forest.submit_hero_mesh(id, Arc::new(mesh.clone())).unwrap();
+        }
+        let frame = forest.frame("twigs", (SIZE, SIZE));
+        for _ in 0..16 {
+            forest.draw(&camera(), (SIZE, SIZE), frame.target());
+        }
+        check(&forest.render(&camera(), SIZE, SIZE).unwrap(), &offsets);
     }
-    let frame = forest.frame("twigs", (SIZE, SIZE));
-    for _ in 0..16 {
-        forest.draw(&camera(), (SIZE, SIZE), frame.target());
-    }
-    check(&forest.render(&camera(), SIZE, SIZE).unwrap(), &offsets);
 }
