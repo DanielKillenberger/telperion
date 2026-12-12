@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.3.0
+
+12 Dec 2026 · Against 0.2.1.
+
+### Breaking change to the npm API
+
+- **`telperion` now ships only the engine-agnostic CPU generator, presets and spatial field.** Extracting `telperion-render` cut the npm package size by 65%. The package no longer exports `createRenderer`, renderer types or `./telperion-render.wasm`. Use your engine to draw the generated meshes and foliage, or build the reference renderer from this repository.
+
+### Workspace
+
+- The WebGPU bindings and shared viewer tools moved to the private `@telperion/render` workspace in `packages/render/`. Four apps now consume the workspace packages independently in `apps/studio/`, `apps/landscape/`, `apps/grove/` and `apps/field-probe/`.
+
+### Growth and geometry
+
+- Rust `GrowthSession` instances can exchange crown summaries each year. The grower's `LightField` uses Beer–Lambert attenuation to account for neighbouring trees competing for canopy light.
+- Seeded changes in stem curvature and gradual bud recruitment give individual trees distinct silhouettes as they grow. Branch attachments follow bends, and irregular wood cross-sections give limbs a more organic, less rubbery shape.
+
+### Reference WebGPU renderer and demos
+
+- **Valley Landscape** streams 1,024 distinct trees across sculpted terrain in ecological groves. A shared GPU curve arena holds the wood. Foliage detail varies continuously with the view as clusters refine and leaf geometry blends between levels. Foreground twigs stay visible through live growth at every age.
+- **Photorealistic materials.** Procedural 3D bark combines bevelled Voronoi plates, parallax occlusion mapping (POM) and horizon self-shadowing. Filtered fibres preserve grain at walking distance, and four-point quadrature smooths coarse mip levels. Dual-lobe transmission lights translucent leaves from behind.
+- Browser WebGPU now uses sRGB canvas views. The [matched grove comparison](.flow/evidence/photoreal-bark-and-materials/SUMMARY.md#live-canvas-comparison) measured **MAE 0.00/255** against the native render.
+- **Tree Studio** removes the age cap, previews real generated trees on preset cards and lets you save and share trees. `npm run site:build` builds the static demos for Cloudflare Pages.
+
 ## 0.2.1
 
 Against 0.2.0 (tagged 6 Dec 2026).

@@ -1,6 +1,8 @@
 # telperion
 
-A procedural tree generator with seeded specimens and named species presets. One Rust core grows every tree botanically, year by year, on the CPU; consumers choose surface meshes, instanced foliage, structural data or spatial fields. What changed since 0.1.4 is in [CHANGELOG.md](CHANGELOG.md).
+A procedural tree generator with seeded specimens and named species presets. One Rust core grows every tree botanically, year by year, on the CPU; consumers choose surface meshes, instanced foliage, structural data or spatial fields. See the [changelog](CHANGELOG.md) for release notes.
+
+[Try Tree Studio and Valley Landscape](https://telperion.killenberger.com) in a WebGPU browser.
 
 https://github.com/user-attachments/assets/47c668ef-1174-4dfc-9d89-cf11f4834613
 
@@ -28,7 +30,7 @@ engine.release(); // returned arrays are owned copies and remain usable
 engine.dispose();
 ```
 
-`ORDINARY`, `TELPERION` and `LAURELIN` come from Rust preset metadata. Parameters define the family; the seed selects a specimen. `PRESETS` contains all eight shipped presets; `TWO_TREES` contains Telperion and Laurelin. The npm package ships only this engine-agnostic generator (`telperion.wasm`, `telperion/presets`, `telperion/field`, `telperion/field/voxelize`) with no runtime dependencies; `crates/telperion-render` and `src/browser/render.ts` live in the repository as the reference WebGPU renderer and demo harness. The native core uses pinned `libm` and `slotmap`; its optional `json` feature supplies the wire schema used by the Wasm binding.
+`ORDINARY`, `TELPERION` and `LAURELIN` come from Rust preset metadata. Parameters define the family; the seed selects a specimen. `PRESETS` contains all eight shipped presets; `TWO_TREES` contains Telperion and Laurelin. The npm package ships only this engine-agnostic generator (`telperion.wasm`, `telperion/presets`, `telperion/field`, `telperion/field/voxelize`) with no runtime dependencies. The reference WebGPU renderer and apps live in the [repository workspace](#build-and-develop). The native core uses pinned `libm` and `slotmap`; its optional `json` feature supplies the wire schema used by the Wasm binding.
 
 For a block-based consumer, request occupancy read out to a grid, without constructing a wood surface or transferring render buffers:
 
@@ -72,7 +74,7 @@ describes the entry point, the voxelizer's dials, and the Node smoke.
 
 Every tree is grown year by year from its seed through one cycle, on one grower, on the CPU, and the tree at any year on the way to a later age is the tree asked for at that year ([docs/pipeline.md](docs/pipeline.md), fn-355). The core uses pinned
 pure-Rust `libm` for transcendental functions. Run
-`npm run wasm:build && npx vitest run harness/parity.test.ts` to compare the
+`npm run wasm:build && npx vitest run tests/parity.test.ts` to compare the
 preset node buffers byte for byte across native and wasm targets. An earlier,
 separate growth path was removed on 2026-10-02 (fn-181); [docs/growth-path.md](docs/growth-path.md)
 keeps its design and why it did not hold.
@@ -89,7 +91,7 @@ The native entry is `mesh::{build, drawn, GrowthSession}` and `pipeline::build` 
 
 Paths below `pipeline/` are in `crates/telperion-core/src`.
 
-`crates/telperion-render` draws that output on wgpu, and is the repository's reference WebGPU renderer and demo suite (not shipped in the npm package). It compiles to two targets from one code path: a wasm module the dev harness loads through `src/browser/render.ts`, which takes a family's parameters as every other entry does and generates and uploads inside its own linear memory, and a native offscreen target whose `headless` example writes a PNG at the hero pose and, on request, a GPU timing record. The renderer owns the whole scene - ground, sky, one sun and the single depth map it casts its shadow through, a 1.75 m person for scale, camera, physical hierarchical spring-damper wind (`windStrength`, `windDirection`, `windGust` on `SceneRow`) driven from the core's `MotionRig`, and the whole, bare, single-leaf and clay views - and it never names a species: only the headless entry point resolves a preset id. `beginGrowth(family)` advances a tree incrementally year by year and renders either full seasonal phenology (`draw(age)`) or smooth multi-year unfolding (`drawUnfolding(age)`). Appearance is numbers, not textures: a material row on the family carries the bark and leaf colours, the bark's roughness, the hue and brightness ranges each leaf varies inside and how far the crown's interior is darkened, while a separate scene row carries the sun, the sky, the ground, wind, and the shadow controls; both reach the shaders as uniforms and no shader path branches on a species. Colour and depth are drawn at four samples a pixel where the adapter offers them and resolved into the single-sample target, and one filmic tone map closes every lit frame. The clay view draws the neutral room this renderer started as - no material, no sun, no tone map - so geometry can still be judged with nothing over it. The crown is not one draw: a compute pass reads every placement, projects the leaf element's extent to a pixel size and gives that leaf the coarsest level whose outline deviation projects under half a pixel, or the unseen bucket if it is outside the frustum; the renderer caches that selection when the camera holds the whole tree and issues one indexed indirect draw per level. A level is a subset of the element's own sections, so a coarse leaf's vertices are a fine leaf's and no placement, count or bound changes with the level drawn.
+`crates/telperion-render` draws that output on wgpu, and is the repository's reference WebGPU renderer and demo suite (not shipped in the npm package). It compiles to two targets from one code path: a Wasm module the apps load through `packages/render/render.ts`, which takes a family's parameters as every other entry does and generates and uploads inside its own linear memory, and a native offscreen target whose `headless` example writes a PNG at the hero pose and, on request, a GPU timing record. The renderer owns the whole scene - ground, sky, one sun and the single depth map it casts its shadow through, a 1.75 m person for scale, camera, physical hierarchical spring-damper wind (`windStrength`, `windDirection`, `windGust` on `SceneRow`) driven from the core's `MotionRig`, and the whole, bare, single-leaf and clay views - and it never names a species: only the headless entry point resolves a preset id. `beginGrowth(family)` advances a tree incrementally year by year and renders either full seasonal phenology (`draw(age)`) or smooth multi-year unfolding (`drawUnfolding(age)`). Appearance is numbers, not textures: a material row on the family carries the bark and leaf colours, the bark's roughness, the hue and brightness ranges each leaf varies inside and how far the crown's interior is darkened, while a separate scene row carries the sun, the sky, the ground, wind, and the shadow controls; both reach the shaders as uniforms and no shader path branches on a species. Colour and depth are drawn at four samples a pixel where the adapter offers them and resolved into the single-sample target, and one filmic tone map closes every lit frame. The clay view draws the neutral room this renderer started as - no material, no sun, no tone map - so geometry can still be judged with nothing over it. The crown is not one draw: a compute pass reads every placement, projects the leaf element's extent to a pixel size and gives that leaf the coarsest level whose outline deviation projects under half a pixel, or the unseen bucket if it is outside the frustum; the renderer caches that selection when the camera holds the whole tree and issues one indexed indirect draw per level. A level is a subset of the element's own sections, so a coarse leaf's vertices are a fine leaf's and no placement, count or bound changes with the level drawn.
 
 The sun writes one 2,048-square depth map with 5×5 PCF filtering. Wood casters are a prefix of whole runs ordered by largest radius; foliage casters use a fixed placement stride at the coarsest level, scaling each retained surface by the square root of the stride about its centre, and move with the structural wind limbs. The connector stays fixed. The shared read averages a square of comparisons after offsetting the receiver along its normal; taps outside the map are lit. The caster sets do not depend on camera selection.
 
@@ -98,6 +100,15 @@ The tree grows; no authored envelope shapes it. Each bud carries a continuous ph
 Botanical and output changes have separate owners. A representative development exercise and the retained test mapping are in [the migration guide](tests/migration/README.md#changing-a-rule-or-an-output). Native mesh-free examples are exercised in `crates/telperion-core/src/suite/field.rs`; browser binding ownership and failure recovery are checked in `tests/browser/bindings.mjs`, and the page on a real GPU in `tests/browser/render.mjs`.
 
 ## Build and develop
+
+The root package builds the generator from `crates/telperion-core/`, `crates/telperion-wasm/` and `src/`. The private `@telperion/render` workspace in `packages/render/` wraps `crates/telperion-render/` for the browser. Run npm commands from the repository root.
+
+| App | Source | Path on the dev server |
+| --- | --- | --- |
+| Tree Studio | `apps/studio/` | `/` |
+| Valley Landscape | `apps/landscape/` | `/landscape.html` |
+| Grove | `apps/grove/` | `/grove.html` |
+| Field probe | `apps/field-probe/` | `/field-probe.html` |
 
 Install Rust through rustup, then:
 
@@ -115,13 +126,19 @@ npm test
 npm run catalogue:check
 npm run typecheck
 npm run build
+npm run test:dist
+npm run site:build
 npx playwright install chromium
 npm run test:bindings
 npm run test:render
 npm run dev
 ```
 
-The repository pins Rust in `rust-toolchain.toml`, and `render:build` checks the installed `wasm-bindgen` against the version the crate pins before it generates the glue - a mismatch fails with the command to run. `dev` (and `test`) regenerates both Wasm modules and the preset metadata for the repository harness, `typecheck` regenerates the renderer module and glue, and `build` regenerates only `telperion.wasm`, the preset metadata, and the generator bundle in `dist/`. Build the Wasm modules before running the Node harness tests from a clean checkout. The published npm package ships only `telperion.wasm`, fetched at run time from beside `dist/telperion.js` and `dist/field.js`; consumers do not need Rust or `telperion-render.wasm`. The development viewer exposes every generator parameter, the material and scene rows through the same numeric controls, the eight presets and the whole, bare, single-leaf and clay views, with a GPU timing session on the button beside them.
+The repository pins Rust in `rust-toolchain.toml`. The renderer build checks the installed `wasm-bindgen` version before generating the browser bindings.
+
+- `npm run dev` builds both Wasm modules, checks the preset metadata and starts Vite for all four apps. `npm test` does the same preparation before running the tests. `npm run typecheck` builds the renderer bindings before checking TypeScript.
+- `npm run build` writes the npm package files to `dist/`. The generator loads `telperion.wasm` beside `telperion.js` or `field.js`. Consumers need neither Rust nor the reference renderer. `npm run test:dist` checks the built package.
+- `npm run site:build` writes Tree Studio, Valley Landscape and Grove to `dist-site/` for static hosting on Cloudflare Pages. The field probe is development-only.
 
 A still without a browser, from the same renderer:
 
@@ -319,8 +336,9 @@ Open `/?species=norway-spruce&seed=1` to load a full-foliage specimen directly.
 
 Browser consumers can use `presetById('oregon-white-oak')` (from the main
 entry or `telperion/presets`), set `family.skeleton.seed`, then pass the
-family to `TreeEngine.build`, `growField`, or (in the repo harness)
-`src/browser/render.ts`'s `setTree` and `beginGrowth`; an id in its place is refused. Native
+family to `TreeEngine.build` or `growField`. In the workspace, the renderer
+returned by `createRenderer` from `@telperion/render` takes the same family
+in `setTree` and `beginGrowth`. These methods reject a preset id alone. Native
 consumers use `Preset::OregonWhiteOak.parameters()` or
 `Preset::NorwaySpruce.parameters()`. Unknown identities are rejected. Natural
 presets disable the separate supernatural group; Telperion and Laurelin enable
