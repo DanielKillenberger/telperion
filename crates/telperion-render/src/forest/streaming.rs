@@ -476,6 +476,41 @@ mod tests {
     }
 
     #[test]
+    fn shrinking_tree_releases_shadow_bounds_before_compaction() {
+        let Some(mut forest) = forest() else { return };
+        let mut family = Family::default();
+        family.age = 2.;
+        let small = mesh::drawn(&family).unwrap();
+        for i in 0..8 {
+            // Spread two casters far enough apart to enable the near cascade.
+            let placement = if i == 7 {
+                TreePlacement::new(Vec3::new(220., 0., 0.), 0.)
+            } else {
+                place(i)
+            };
+            forest
+                .add_tree_streaming(&small, &family, placement)
+                .unwrap();
+        }
+        let original = forest.bounds().unwrap();
+        let mut taller = family.clone();
+        taller.age = 16.;
+        let large = mesh::drawn(&taller).unwrap();
+        forest
+            .update_tree_streaming(3, &large, &taller, place(3))
+            .unwrap();
+        assert!(forest.bounds().unwrap().max.y > original.max.y);
+        forest
+            .update_tree_streaming(3, &small, &family, place(3))
+            .unwrap();
+        assert_eq!(forest.bounds(), Some(original));
+        let before = image(&mut forest);
+        forest.compact_growth_arenas();
+        assert_eq!(forest.bounds(), Some(original));
+        assert!(image(&mut forest) == before);
+    }
+
+    #[test]
     fn compact_growth_arenas_reclaims_dead_spans_without_changing_pixels() {
         let Some(mut forest) = forest() else { return };
         let mut family = Family::default();

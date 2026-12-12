@@ -1,10 +1,12 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { loadModule } from "../src/browser/module";
 import { presetById } from "../src/browser/presets";
-import { WebTreeWorker } from "../src/browser/render/telperion_render.js";
+import { WebForestRenderer, WebTreeWorker } from "../src/browser/render/telperion_render.js";
 import { wire } from "../src/browser/wire";
 import type { CrownSummary } from "./landscape-worker";
+import { growValley, growthMetrics } from "./landscape-growth";
+import type { LandscapeWorkerPool } from "./landscape-pool";
 
 function growBirch(worker: WebTreeWorker, json: string, compete: boolean) {
   worker.clear();
@@ -50,5 +52,38 @@ test("one-shot benchmark growth is deterministic after a shaded session", async 
     expect(worker.takeCrownJson()).toBeUndefined();
   } finally {
     worker.free();
+  }
+});
+
+test("a skipped draw cannot hide an annual step, even for the last tree", async () => {
+  const tree = { stand: "glade", age: 2, seed: 7, x: 0, y: 0, z: 0, yaw: 0 };
+  vi.spyOn(WebForestRenderer, "landscapeSpecsJson").mockReturnValue(JSON.stringify([tree]));
+  vi.spyOn(WebForestRenderer, "landscapeNeighborsJson").mockReturnValue("[[]]");
+  const metrics = growthMetrics();
+  const presented: number[] = [];
+  let frames = 0;
+  vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => setImmediate(() => {
+    // Suppress the first two draws after year one is packed.
+    if (++frames >= 4 && metrics.growthStepsApplied !== metrics.growthStepsPresented) {
+      presented.push(metrics.growthStepsApplied);
+      metrics.growthStepsPresented = metrics.growthStepsApplied;
+    }
+    run(performance.now());
+  }));
+  const pool = {
+    size: 1, clear() {}, growFloor: async () => new Uint8Array(),
+    advanceTreeCoarse: async () => ({ bytes: new Uint8Array(), crown: {} }),
+  } as unknown as LandscapeWorkerPool;
+  const renderer = {
+    loadLandscapeTerrain() {}, clearUndergrowth() {}, setCinemaGrade() {}, setLandscapeFloorBytes() {},
+    addTreeMeshBytes: () => '{"index":0}', updateTreeMeshBytes() {},
+    growthCompactions: () => 0, compactGrowthArenas() {},
+  } as unknown as WebForestRenderer;
+  try {
+    await growValley(Promise.resolve(renderer), pool, 64, () => frames < 10, () => {}, new Map(), metrics, true);
+    expect(presented).toEqual([1, 2]);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   }
 });
