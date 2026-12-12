@@ -527,6 +527,7 @@ function LandscapeViewer() {
             if (stats.skipped) {
               skippedFrames += 1;
             } else {
+              growthRef.current.growthStepsPresented = growthRef.current.growthStepsApplied;
               presentedDtMs = Math.max(0.1, now - lastPresentedMs);
               lastPresentedMs = now;
               emaDt = emaDt * 0.88 + presentedDtMs * 0.12;

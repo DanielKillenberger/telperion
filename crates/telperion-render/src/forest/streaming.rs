@@ -79,11 +79,26 @@ impl ForestRenderer {
         self.pending_heroes.retain(|(id, _, _)| *id != tree_id);
         self.live_bytes = self.live_bytes - retired + self.packed_bytes(&tree);
         self.dead_bytes += retired;
-        self.bounds = Some(
-            self.bounds
-                .map_or(tree.world_bounds, |b| union_bounds(b, tree.world_bounds)),
-        );
+        let prev = old.world_bounds;
+        let next = tree.world_bounds;
         self.trees[tree_id] = tree;
+        // Most updates only extend the box. If a tree owned an extreme and
+        // shrank away from it, the near shadow fit must forget it immediately.
+        let bounds = self.bounds.unwrap_or(prev);
+        let retracts = (prev.min.x == bounds.min.x && next.min.x > prev.min.x)
+            || (prev.min.y == bounds.min.y && next.min.y > prev.min.y)
+            || (prev.min.z == bounds.min.z && next.min.z > prev.min.z)
+            || (prev.max.x == bounds.max.x && next.max.x < prev.max.x)
+            || (prev.max.y == bounds.max.y && next.max.y < prev.max.y)
+            || (prev.max.z == bounds.max.z && next.max.z < prev.max.z);
+        self.bounds = if retracts {
+            self.trees
+                .iter()
+                .map(|t| t.world_bounds)
+                .reduce(union_bounds)
+        } else {
+            Some(union_bounds(bounds, next))
+        };
         self.invalidate_growth();
         // Amortize copying: reclaim only after retiring a whole live set,
         // with a small floor to avoid repeatedly repacking young saplings.

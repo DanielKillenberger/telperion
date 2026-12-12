@@ -7,7 +7,7 @@ import { STAND_PRESET, type LandscapeTreeSpec } from "./landscape-tour";
 
 export function growthMetrics() {
   return {
-    growthStepsApplied: 0, treesSprouted: 0, treesMature: 0, meanTreeAge: 0,
+    growthStepsApplied: 0, growthStepsPresented: 0, treesSprouted: 0, treesMature: 0, meanTreeAge: 0,
     maxTreeAge: 0, firstTreeMs: 0, compactions: 0, growthMs: 0, packMs: 0,
   };
 }
@@ -44,6 +44,9 @@ export async function growValley(
   const lastYear = Math.max(...specs.map((tree) => tree.age));
   const total = specs.reduce((sum, tree) => sum + tree.age, 0);
   const ages = new Uint32Array(count);
+  // A skipped WebGPU draw leaves the packed year live. Only that tree must
+  // wait for presentation before dispatching its next year.
+  const lastPackedStep = new Uint32Array(count);
   const rendererIds: (number | undefined)[] = [];
   const crowns: GrowthMesh["crown"][] = [];
   const ready: { id: number; age: number; mesh: GrowthMesh }[] = [];
@@ -62,7 +65,10 @@ export async function growValley(
         year++;
         pending = specs.flatMap((tree, id) => tree.age >= year ? [id] : []);
       }
-      const at = pending.findIndex(id => running[id % pool.size] < 2 && ages[id] === year - 1);
+      const at = pending.findIndex(id =>
+        running[id % pool.size] < 2 && ages[id] === year - 1 &&
+        lastPackedStep[id] <= metrics.growthStepsPresented,
+      );
       if (at < 0) return;
       const [id] = pending.splice(at, 1);
       const age = ages[id] + 1;
@@ -92,7 +98,7 @@ export async function growValley(
   renderer.clearUndergrowth();
   renderer.setCinemaGrade(true);
   let lastHud = started;
-  while (metrics.growthStepsApplied < total) {
+  while (metrics.growthStepsPresented < total) {
     await new Promise(requestAnimationFrame);
     if (!isCurrent()) return false;
     if (error) throw error;
@@ -114,7 +120,8 @@ export async function growValley(
       }
       ages[id] = age;
       if (age === specs[id].age) metrics.treesMature++;
-      metrics.meanTreeAge = ++metrics.growthStepsApplied / count;
+      lastPackedStep[id] = ++metrics.growthStepsApplied;
+      metrics.meanTreeAge = metrics.growthStepsApplied / count;
       if (age > metrics.maxTreeAge) {
         metrics.maxTreeAge = age;
         if (age % 10 === 0) performance.mark(`valley-year-${age}`);
@@ -123,7 +130,7 @@ export async function growValley(
     metrics.packMs += performance.now() - begin;
     metrics.compactions = renderer.growthCompactions();
     dispatch();
-    if (begin - lastHud >= 100 || metrics.growthStepsApplied === total) {
+    if (begin - lastHud >= 100 || metrics.growthStepsPresented === total) {
       lastHud = begin;
       onProgress({
         current: metrics.growthStepsApplied, total, annual: true,

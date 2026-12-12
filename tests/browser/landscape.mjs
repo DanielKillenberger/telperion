@@ -66,7 +66,7 @@ try {
   });
   const readyState = await page.waitForFunction(
     () => {
-      const errEl = document.querySelector('.landscape-error, [role="alert"]');
+      const errEl = document.querySelector('.landscape-error, [role="alert"] .ls-error-body');
       if (errEl && errEl.textContent && errEl.textContent.trim().length > 0) {
         return { kind: 'error', text: errEl.textContent.trim() };
       }
@@ -81,7 +81,7 @@ try {
   );
   const init = await readyState.jsonValue();
   if (init.kind === 'error') {
-    const adapterUnavailable = /WebGPU|adapter|software|GPU/i.test(init.text);
+    const adapterUnavailable = /^(?:WebGPU is (?:unavailable:|not available in this browser)|no hardware GPU adapter;)/i.test(init.text);
     if (adapterUnavailable) {
       console.log(`INCONCLUSIVE: headless Chromium WebGPU unavailable (${init.text})`);
       process.exitCode = 2;
@@ -161,7 +161,7 @@ try {
   if (!probe.partial || !(firstTreeMs > 0 && firstTreeMs < 5000)) {
     failures.push('did not see individual saplings arrive within five seconds');
   }
-  if (treesMature !== 256 || !compactions || probe.steps.length < 20 ||
+  if (init.metrics.growthStepsPresented !== growthStepsApplied || treesMature !== 256 || !compactions || probe.steps.length < 20 ||
       probe.steps.some((n, i) => i && n <= probe.steps[i - 1])) {
     failures.push('annual updates did not advance monotonically to maturity');
   }
