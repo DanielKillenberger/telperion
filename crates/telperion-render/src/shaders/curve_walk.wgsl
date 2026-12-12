@@ -335,8 +335,12 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool) -> Ring {
     r.slope = slope;
     let depth = select(0.0, abs(cfg.lobe_depth) * mix(smoothstep(0.028, 0.115, p.radius), 1.0, smoothstep(0.075, 0.15, cfg.lobe_depth)), cfg.lobes > 0u);
     let rho = p.radius * (1.0 + depth) * pixels_at(p.centre);
-    let tilt = p.normal.y * p.normal.y + p.binormal.y * p.binormal.y;
-    r.sides = sides(rho, 0.5 * error, bend(depth) * (1.0 + oval_load(p.radius) * tilt));
+    var curvature = bend(depth);
+    if (!shaped) {
+        let tilt = p.normal.y * p.normal.y + p.binormal.y * p.binormal.y;
+        curvature *= 1.0 + oval_load(p.radius) * tilt;
+    }
+    r.sides = sides(rho, 0.5 * error, curvature);
     r.tube = shaped || rho >= cfg.ribbon;
     r.section = 0xFFFFFFFFu;
     return r;

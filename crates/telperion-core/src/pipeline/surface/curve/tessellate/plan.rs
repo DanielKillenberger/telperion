@@ -76,11 +76,14 @@ impl Curve {
             } else {
                 0.0
             };
-            // For projected load L, both angular derivatives of the
-            // unit polar ellipse are bounded in length by 1 + L.
-            let load = super::super::super::section::oval_load(point.radius, self.lobe_depth);
-            let tilt = point.normal.y * point.normal.y + point.binormal.y * point.binormal.y;
-            let bend = self.bend(depth) * (1.0 + load * tilt);
+            let mut bend = self.bend(depth);
+            if !shaped {
+                // For projected load L, both angular derivatives of the
+                // unit polar ellipse are bounded in length by 1 + L.
+                let load = super::super::super::section::oval_load(point.radius, self.lobe_depth);
+                let tilt = point.normal.y * point.normal.y + point.binormal.y * point.binormal.y;
+                bend *= 1.0 + load * tilt;
+            }
             let rho = point.radius * (1.0 + depth) * viewer.pixels_at(point.centre);
             let exact = exact_sides(rho, 0.5 * error, bend);
             if tubes && (!exact.is_finite() || exact > f64::from(MOST_SIDES)) {
