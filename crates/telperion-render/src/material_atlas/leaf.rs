@@ -211,35 +211,19 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         assert!(rows[9 * 32][7] > 0.01);
     }
 
-    #[test]
-    fn hero_and_batched_forest_light_the_same_isolated_element() {
-        use crate::{
-            render, Camera, ForestRenderer, ForestTier, Renderer, SceneRow, TierPolicy,
-            STILL_FORMAT,
-        };
-        use telperion_core::{
-            foliage::{Instances, Reference},
-            math::Vec3,
-            mesh::{Foliage, TreeMesh},
-            pipeline::executor,
-            surface::Bounds,
-            Family,
-        };
-        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
-            return;
-        };
-        let mut family = Family::default();
-        let m = &mut family.material;
-        m.vein_contrast = 0.6;
-        m.transmission_strength = 0.45;
-        m.diffuse_transmission = 0.5;
-        m.blade_grain_scale = 64.;
-        m.blade_grain_strength = 0.2;
-        m.hue_range_low = 0.;
-        m.hue_range_high = 0.;
-        m.brightness_range_low = 0.;
-        m.brightness_range_high = 0.;
-        m.interior_darkening = 0.;
+    use crate::{
+        render, Camera, ForestRenderer, ForestTier, Renderer, SceneRow, TierPolicy, STILL_FORMAT,
+    };
+    use telperion_core::{
+        foliage::{Instances, Reference},
+        math::Vec3,
+        mesh::{Foliage, TreeMesh},
+        pipeline::executor,
+        surface::Bounds,
+        Family,
+    };
+
+    fn isolated_leaf(family: &Family) -> (TreeMesh, Camera) {
         let element = executor::element(family.element).unwrap();
         let min = Vec3::new(-0.1, 1., -0.1);
         let max = Vec3::new(0.1, 1.2, 0.1);
@@ -262,6 +246,82 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
             near: 0.001,
             far: 10.,
         };
+
+        (tree, camera)
+    }
+
+    #[test]
+    fn blade_grain_changes_albedo_without_mottle_in_both_draws() {
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let mut family = Family::default();
+        let m = &mut family.material;
+        m.blade_grain_scale = 32.;
+        m.blade_mottle_strength = 0.;
+        m.leaf_sheen = 0.;
+        m.transmission_strength = 0.;
+        m.interior_darkening = 0.;
+        // Equal hemispheres and no sun isolate albedo from normal and gloss.
+        let scene = SceneRow {
+            sun_red: 0.,
+            sun_green: 0.,
+            sun_blue: 0.,
+            ground_red: 1.,
+            ground_green: 1.,
+            ground_blue: 1.,
+            ..Default::default()
+        };
+        let (tree, camera) = isolated_leaf(&family);
+        let mut hero = Renderer::with_samples(gpu.clone(), STILL_FORMAT, 1);
+        hero.submit(&tree).unwrap();
+        hero.set_scene(scene);
+        hero.set_figure(false);
+        let mut forest = ForestRenderer::with_samples(gpu, STILL_FORMAT, 1);
+        forest.set_scene(scene);
+        forest.set_tier_policy(TierPolicy {
+            forced: Some(ForestTier::Mid),
+            ..Default::default()
+        });
+        let [plain, grain] = [0., 0.6].map(|strength| {
+            family.material.blade_grain_strength = strength;
+            hero.set_family(&family);
+            forest.clear();
+            forest.add_tree(&tree, &family, Default::default()).unwrap();
+            let a = render(&mut hero, &camera, 256, 256).unwrap();
+            let b = forest.render(&camera, 256, 256).unwrap();
+            assert_eq!(forest.last_stats().mid_trees, 1);
+            [a.rgba, b.rgba]
+        });
+        for (a, b) in plain.iter().zip(grain) {
+            let changed = a
+                .chunks_exact(4)
+                .zip(b.chunks_exact(4))
+                .filter(|(x, y)| x[1].abs_diff(y[1]) > 2)
+                .count();
+            assert!(changed > 500, "only {changed} pixels changed albedo");
+        }
+    }
+
+    #[test]
+    fn hero_and_batched_forest_light_the_same_isolated_element() {
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let mut family = Family::default();
+        let m = &mut family.material;
+        m.vein_contrast = 0.6;
+        m.transmission_strength = 0.45;
+        m.diffuse_transmission = 0.5;
+        m.blade_grain_scale = 64.;
+        m.blade_grain_strength = 0.2;
+        m.hue_range_low = 0.;
+        m.hue_range_high = 0.;
+        m.brightness_range_low = 0.;
+        m.brightness_range_high = 0.;
+        m.interior_darkening = 0.;
+        let (tree, camera) = isolated_leaf(&family);
+        let Bounds { min, max } = tree.bounds;
         let mut hero = Renderer::with_samples(gpu.clone(), STILL_FORMAT, 1);
         hero.submit(&tree).unwrap();
         hero.set_family(&family);
