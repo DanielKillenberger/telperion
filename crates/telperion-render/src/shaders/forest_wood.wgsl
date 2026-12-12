@@ -234,8 +234,10 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
 
     // The same radius transition drives colour and the depth of old furrows.
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
-    let sample = bark_surface(in.surface, in.surface, radius, in.world, n, mat.bark_profile.x,
-        0.32 + 0.75 * furrow, i32(mat.atlas_layers.x));
+    let hit = bark_trace(in.surface, radius, in.world, n, footprint,
+        bark_depth(radius, mat.bark_profile.x, furrow), i32(mat.atlas_layers.x), mat.bark_tint.w);
+    let sample = bark_surface(in.surface, hit, radius, in.world, n, mat.bark_profile.x,
+        0.32 + 0.75 * furrow, i32(mat.atlas_layers.x), mat.bark_grain.xy);
     let n_lit = sample.normal;
     let recess = max(-sample.height, 0.0);
     let cavity = sample.cavity;
@@ -268,14 +270,12 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     // Slopes too fine for a normal broaden the reflected lobe instead.
     let rough = bark_roughness(sample, mat.bark.w, mat.bark_profile.w,
         mat.bark_detail.w, age, patch_cover, damp);
-    var mirrored = vec2<f32>(0.0);
-    if (cosine > 0.0 && shadow > 0.0) {
-        mirrored = highlight(n_lit, u.sun_direction.xyz, to_eye, mat.bark_extra.x, rough);
-    }
-    let reflected = valley_env_radiance(reflect(-to_eye, n_lit), rough);
-    let share = sheen(n_lit, to_eye, mat.bark_extra.x) * (1.0 - 0.85 * rough);
-    let indirect = mix(colour * amb, reflected * (1.0 - mat.bark_extra.y * depth), share);
-    let direct = sun * mix(colour, vec3<f32>(mirrored.y), mirrored.x);
+    let finish = bark_light(n_lit, in.world, in.surface.x, colour, sample,
+        rough, mat.bark_extra.x, shadow, patch_cover);
+    let reflected = valley_env_radiance(reflect(-to_eye, n_lit), finish.rough);
+    let share = sheen(n_lit, to_eye, finish.specular) * (1.0 - 0.85 * finish.rough);
+    let indirect = mix(finish.pigment * amb, reflected * (1.0 - mat.bark_extra.y * depth), share);
+    let direct = sun * hit.shade * finish.direct;
     let radiance = max((indirect + direct) * (contact * cavity), vec3<f32>(0.0));
     return vec4<f32>(tone(forest_haze(in.world, radiance)), 1.0);
 }

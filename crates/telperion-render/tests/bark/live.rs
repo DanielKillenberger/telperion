@@ -388,3 +388,29 @@ fn overcast_wood_does_not_depend_on_shadow_visibility() {
     };
     assert_eq!(rows[0][..3], [0.0; 3]);
 }
+
+#[test]
+fn the_first_hit_moves_with_the_eye_and_its_horizon_with_the_sun() {
+    let Some(rows) = heights(
+        Preset::OregonWhiteOak.parameters().material,
+        4096,
+        r#"
+    let uv = vec4f((vec2f(f32(id.x % 64u), f32(id.x / 64u)) + 0.5) / 64.0, 0, 0);
+    let ray = vec4f(0.065, 0.0, 0.0, 0.0);
+    let travel = bark_intersect(uv, ray, 0.0, 0, 0.0, 1.0 / 13.0);
+    let hit = uv - travel * ray;
+    let floor = 127.0 / 255.0 - bark_ray_height(uv, 0.0, 0, 0.0);
+    let straight = bark_intersect(uv, vec4f(0), 0.0, 0, 0.0, 0.2);
+    result[id.x] = vec4f(straight - floor, travel - floor,
+        bark_horizon(hit, ray, 0.0, 0, 0.0, travel, 0.35),
+        bark_horizon(hit, -ray, 0.0, 0, 0.0, travel, 0.35));
+"#,
+    ) else {
+        return;
+    };
+    assert!(rows.iter().all(|r| r[0].abs() < 1e-5));
+    assert!(rows.iter().any(|r| r[1] < -0.1));
+    assert!(rows.iter().any(|r| r[1] > 0.1));
+    assert!(rows.iter().any(|r| r[2] - r[3] > 0.5));
+    assert!(rows.iter().any(|r| r[3] - r[2] > 0.5));
+}

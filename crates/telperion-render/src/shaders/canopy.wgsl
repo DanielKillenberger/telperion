@@ -146,6 +146,46 @@ struct LeafMirrors {
     sheen: f32,
 }
 
+// GGX with height-correlated Smith visibility, in pi-scaled units like
+// the diffuse term. Approximate Kulla–Conty with a linear directional
+// escape loss k*(0.5+0.5*cos), whose cosine-weighted average is 5k/6.
+// The multiple scatter contribution consumes the same Fresnel budget.
+fn cuticle_ggx(nl: f32, nv: f32, nh: f32, rough: f32, f0: f32, rise: f32) -> vec2f {
+    let alpha = rough * rough;
+    let a2 = alpha * alpha;
+    let d = 1.0 - nh * nh * (1.0 - a2);
+    let v = nl * sqrt(nv*nv*(1.0 - a2) + a2) + nv * sqrt(nl*nl*(1.0 - a2) + a2);
+    let single = a2 / max(2.0 * d*d * v, 1e-6);
+    let k = 0.68 * alpha;
+    let avg = 1.0 - k * (5.0 / 6.0);
+    let weight = smoothstep(0.0, 0.02, f0);
+    let fresnel = f0 + (1.0 - f0) * weight / 21.0;
+    let bounce = fresnel*fresnel*avg / (1.0 - fresnel*(1.0 - avg));
+    let reflected = mix(f0, 1.0, rise * weight);
+    let multiple = 0.3 * k * (1.0+nl) * (1.0+nv) * bounce;
+    return vec2f(reflected, reflected * single + multiple);
+}
+
+fn cuticle_glint(n: vec3f, sun: vec3f, eye: vec3f, f0: f32, rough: f32, blur: f32) -> vec2f {
+    let nv = dot(n, eye);
+    if (nv <= 0.0) { return vec2f(0.0); }
+    // The unresolved endpoint is the original unit-roughness reflection.
+    let mean = vec2f(f0, 0.25 * f0);
+    if (blur >= 1.0) { return mean; }
+    let h = normalize(eye + sun);
+    let nh = saturate(dot(n,h));
+    let nl = saturate(dot(n,sun));
+    let edge = 1.0 - saturate(dot(h,eye));
+    let rise = edge*edge*edge*edge*edge;
+    let wax = max(0.28, rough * (0.56 + 0.44 * blur));
+    let broad = mix(rough, 1.0, 0.24);
+    // Scale the authored dielectric reference (0.04) to a wax index
+    // of 1.44. Zero reflectance still removes both components.
+    let coat = cuticle_ggx(nl,nv,nh,wax,0.81*f0,rise);
+    let cells = cuticle_ggx(nl,nv,nh,broad,f0,rise);
+    return mix(mix(cells, coat, 0.58 * (1.0-rough)), mean, blur);
+}
+
 fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec3f,
     colour: vec3f, ambient_light: vec3f, through: vec3f, environment: vec3f,
     underside: vec3f, m: LeafMirrors, front: bool, margin: f32, rough: f32, subpixel: f32) -> vec3f {
@@ -156,8 +196,7 @@ fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec
     var rim = vec2f(0.0);
     if (cosine > 0.0 && any(incident > vec3f(0.0))) {
         if (front && m.cuticle > 0.0) {
-            glint = highlight(n,sun,eye,m.cuticle,rough);
-            glint.x -= subpixel*max(glint.x-m.cuticle,0.0);
+            glint = cuticle_glint(n,sun,eye,m.cuticle,rough,subpixel);
         }
         if (back > 0.0) {
             silver = highlight(n,sun,eye,back,m.polish);
@@ -182,5 +221,5 @@ fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec
     let indirect = (colour*ambient_light + through)*(1.0-sky_given-cuticle)
         + environment*cuticle + underside*m.back.rgb*sky_given;
     return indirect + direct*colour*(1.0-glint.x-added*share)
-        + incident*cosine*(metal + glint.x*glint.y);
+        + incident*cosine*(metal + glint.y);
 }

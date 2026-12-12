@@ -60,11 +60,11 @@ fn tissue_sample(uv: vec2f, p: BakeInputs, resolve: f32) -> TissueSample {
     let cells = tissue(uv*p.y.x + 31.0) * p.y.y * smoothstep(0.0,1.0,p.y.x);
     let grain = cells*resolve;
     let mottle = tissue(uv*p.y.w + 7.0).x * smoothstep(0.0,1.0,p.y.w);
-    let slopes = vec2f(branch_strength * lateral.y,
+    let slopes = 1.24 * vec2f(branch_strength * lateral.y,
         veins*rib.y + branch_strength*network.y*0.45 + axial*strand.y*0.34);
     let cup = vec2f(0.09*(s-0.5), side*(0.05 + 0.1*camber + 0.53*roundness));
-    let normal = normalize(vec3f(cup + slopes + cells.yz*0.24, 1.0));
-    let resolved = normalize(vec3f(cup + slopes + grain.yz*0.24, 1.0));
+    let normal = normalize(vec3f(cup + slopes + cells.yz*0.36, 1.0));
+    let resolved = normalize(vec3f(cup + slopes + grain.yz*0.36, 1.0));
 
     let edge = max(s,r);
     let margin = smoothstep(-0.001,0.001,edge-1.0+p.y.z) * min(1.0,p.y.z*512.0);

@@ -65,10 +65,10 @@ fn bark_coords(circle: vec2f, along: f32, radius: f32) -> vec4f {
         around.y + 0.37, along / 0.48 - 0.32 * arc.x + 0.57);
 }
 
-fn bark_surface(surface: vec3f, mapped: vec3f, radius: f32, world: vec3f, n: vec3f,
-    ridge: f32, strength: f32, layer: i32) -> BarkSample {
+fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, world: vec3f, n: vec3f,
+    ridge: f32, strength: f32, layer: i32, grain: vec2f) -> BarkSample {
     let circle = normalize(surface.yz);
-    let uv = bark_coords(normalize(mapped.yz), mapped.x, radius);
+    let uv = hit.uv;
     let w = smoothstep(0.22, 0.78, circle.x * circle.x);
     // Increasing angle spans a line of constant branch distance. Orient it
     // by the UV Jacobian, then orthogonalize against the smooth wood normal.
@@ -78,13 +78,14 @@ fn bark_surface(surface: vec3f, mapped: vec3f, radius: f32, world: vec3f, n: vec
     let across = (dpdx(world) * dv.y - dpdy(world) * dv.x) * sign(du.x * dv.y - du.y * dv.x);
     // Use the limiting mip as a subpixel twig's circumference vanishes.
     // Explicit gradients let the resolved taps run only where needed.
-    let x = dpdx(uv);
-    let y = dpdy(uv);
+    let base_uv = hit.base;
+    let x = dpdx(base_uv);
+    let y = dpdy(base_uv);
     let along = dpdx(world) * dv.x + dpdy(world) * dv.y;
     // Suppress subpixel cavity contrast before the final mip.
     let pixel = max(length(dpdx(world)), length(dpdy(world)));
     let blur = smoothstep(0.0005, 0.0010, pixel);
-    let fine = 1.0 - 0.65 * blur;
+    let fine = 1.0 - 0.82 * blur;
     let span = max(length(dpdx(circle)), length(dpdy(circle)));
     let kept = 1.0 - smoothstep(0.24, 0.85, span);
     if (kept <= 0.0) {
@@ -120,7 +121,21 @@ fn bark_surface(surface: vec3f, mapped: vec3f, radius: f32, world: vec3f, n: vec
     let z = sqrt(max(0.02, 1.0 - dot(xy, xy)));
     // Average unresolved slopes more strongly than height and pigment.
     let slope = relief * strength * (1.0 - 0.85 * blur);
-    let normal = normalize(n * z + (t * xy.x + up * xy.y) * slope);
+    var normal = normalize(n * z + (t * xy.x + up * xy.y) * slope);
+    let micro = grain.y * kept * smoothstep(0.0, 0.001, grain.x)
+        * (1.0 - smoothstep(4.0, 6.0, distance(world, u.eye.xyz)))
+        * (1.0 - smoothstep(0.0004, 0.0012, pixel));
+    if (micro > 0.0) {
+        var fibre = vec3f(0.0);
+        if (w < 1.0) { fibre = cork(uv.xy, grain.x, pixel) * vec3f(1.0, -circle.y, 1.0); }
+        if (w > 0.0) {
+            let other = cork(uv.zw, grain.x, pixel) * vec3f(1.0, circle.x, 1.0);
+            fibre = mix(fibre, other, w);
+        }
+        fibre *= micro;
+        detail.z += 0.62 * fibre.x;
+        normal = normalize(normal - 0.39 * (t * fibre.y + up * fibre.z));
+    }
     return BarkSample(normal, (packed.z - centre) * relief * strength,
         mix(1.0, packed.w, relief * strength), vec4f(detail.xy, 2.0 * fine * (detail.zw - centre)));
 }
@@ -132,3 +147,169 @@ fn bark_roughness(sample: BarkSample, base: f32, variation: f32,
     return saturate(mix(young, sample.detail.x, age) + 0.55 * variation * cover - 0.28 * damp);
 }
 // End bark sample
+
+// The atlas stores a unit height around 128. A mature furrow spans about
+// 0.6 of that range. Smooth periderm retains only the shallow relief.
+fn bark_depth(radius: f32, ridge: f32, furrow: f32) -> f32 {
+    return bark_relief(radius, ridge) * smoothstep(0.0, 0.02, ridge)
+        * (0.003 + 0.031 * furrow);
+}
+
+fn bark_ray_height(uv: vec4f, blend: f32, layer: i32, lod: f32) -> f32 {
+    var h = 0.0;
+    if (blend < 1.0) {
+        h = textureSampleLevel(bark_atlas_a, bark_repeat, uv.xy, layer, lod).z;
+    }
+    if (blend > 0.0) {
+        h = mix(h, textureSampleLevel(bark_atlas_a, bark_repeat, uv.zw, layer, lod).z, blend);
+    }
+    return h - 128.0 / 255.0;
+}
+
+fn bark_intersect(uv: vec4f, ray: vec4f, blend: f32, layer: i32, lod: f32, stride: f32) -> f32 {
+    let crest = 127.0 / 255.0;
+    var gap = crest - bark_ray_height(uv, blend, layer, lod);
+    var travel = 0.0;
+    for (var i = 0; i < 13; i++) {
+        let next = min(1.0, travel + stride);
+        let residual = crest - next - bark_ray_height(uv - next * ray, blend, layer, lod);
+        if (residual <= 0.0) {
+            travel = mix(travel, next, gap / max(gap - residual, 1e-6));
+            break;
+        }
+        gap = residual;
+        travel = next;
+    }
+    return travel;
+}
+
+fn bark_horizon(hit: vec4f, light: vec4f, blend: f32, layer: i32, lod: f32,
+    travel: f32, cosine: f32) -> f32 {
+    let height = 127.0 / 255.0 - travel;
+    var horizon = 0.0;
+    for (var i = 1; i <= 4; i++) {
+        let reach = 0.055 * f32(i*i);
+        let blocker = bark_ray_height(hit + reach * light, blend, layer, lod);
+        let excess = blocker - height - reach * cosine;
+        horizon = max(horizon, smoothstep(0.025, 0.12 + reach * 0.13, excess));
+    }
+    return horizon;
+}
+
+struct BarkHit { coord: vec3f, base: vec4f, uv: vec4f, shade: f32 }
+
+// Project the view and light rays through the same local surface Jacobian.
+// March in both charts at fixed LOD, stopping at the first crossing.
+fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: vec2f,
+    depth: f32, layer: i32, occlusion: f32) -> BarkHit {
+    let dx = dpdx(world);
+    let dy = dpdy(world);
+    let sx = dpdx(surface);
+    let sy = dpdy(surface);
+    let circle = normalize(surface.yz);
+    let uv = bark_coords(circle, surface.x, radius);
+    let ux = dpdx(uv);
+    let uy = dpdy(uv);
+    let eye = u.eye.xyz - world;
+    let view = normalize(eye);
+    let facing = dot(view, n);
+    let pixel = max(footprint.x, footprint.y);
+    let fade = (1.0 - smoothstep(10.0, 16.0, length(eye))) * bark_pass(pixel / 0.010)
+        * smoothstep(0.13, 0.55, facing);
+    if (depth * fade <= 0.0) { return BarkHit(surface, uv, uv, 1.0); }
+    let rx = cross(dy, n);
+    let ry = cross(n, dx);
+    let det = dot(dx, rx);
+    let inverse = sign(det) / max(abs(det), 1e-10);
+    let step = vec2f(dot(view, rx), dot(view, ry)) * (inverse * depth / max(facing, 0.38));
+    let ray = (ux * step.x + uy * step.y) * fade;
+    let blend = smoothstep(0.22, 0.78, circle.x * circle.x);
+    // Resolve a physical profile along the ray. Changing its mip with
+    // the viewport moves crossings between frames. Only the contrast
+    // and projected ray length fade with the pixel.
+    let lod = log2(max(1.0, depth / 0.012));
+    let stride = 1.0 / mix(5.0, 13.0, smoothstep(0.0, 0.015, depth));
+    let travel = bark_intersect(uv, ray, blend, layer, lod, stride);
+    let sun = u.sun_direction.xyz;
+    let cosine = dot(n, sun);
+    var horizon = 0.0;
+    if (cosine > 0.0 && occlusion > 0.0) {
+        let east = vec2f(dot(sun, rx), dot(sun, ry)) * (inverse * depth);
+        let light = ux * east.x + uy * east.y;
+        horizon = bark_horizon(uv - travel * ray, light, blend, layer, lod, travel, cosine);
+    }
+    let coord = surface - (sx * step.x + sy * step.y) * (travel * fade);
+    let shade = occlusion * fade * smoothstep(0.0, 0.22, cosine) * horizon;
+    return BarkHit(coord, uv, uv - travel * ray, 1.0 - 0.72 * shade);
+}
+
+// A continuous projection around the stem, elongated along its axis.
+// Each octave loses its contrast before the cells become subpixel.
+fn cork(uv: vec2f, size: f32, pixel: f32) -> vec3f {
+    let cell = max(0.55 * size, 1e-5);
+    let q = uv * vec2f(0.36, 0.48) / cell;
+    let fibre = bark_noise2_box(q * vec2f(1.65, 0.23), vec2f(0.0));
+    let pit = bark_noise2_box(q * 2.7, vec2f(0.0));
+    let strand = bark_pass(pixel * 1.65 / cell);
+    let pore = bark_pass(pixel * 2.7 / cell);
+    return strand * vec3f(fibre.x - 0.5, fibre.y, 0.14*fibre.z)
+        + pore * vec3f(0.21 - smoothstep(0.62, 0.92, pit.x), -0.55*pit.yz);
+}
+
+// Oren–Nayar's projected azimuth term without angles. The tangential
+// dot divided by max(N.L,N.V) is cos(phi) sin(alpha) tan(beta).
+fn cork_diffuse(n: vec3f, eye: vec3f, light: vec3f, rough: f32) -> f32 {
+    let nl = saturate(dot(n, light));
+    let nv = saturate(dot(n, eye));
+    let tangent = max(0.0, dot(eye, light) - nl*nv);
+    let variance = 0.36 * rough * rough;
+    let a = 1.0 - 0.5 * variance / (variance + 0.33);
+    let b = 0.45 * variance / (variance + 0.09);
+    return a + b * tangent / max(0.22, max(nl,nv));
+}
+
+struct BarkLight { pigment: vec3f, direct: vec3f, rough: f32, specular: f32 }
+
+fn bark_light(n: vec3f, world: vec3f, along: f32, colour: vec3f, sample: BarkSample,
+    roughness: f32, f0: f32, shadow: f32, cover: f32) -> BarkLight {
+    let light = u.sun_direction.xyz;
+    let eye = u.eye.xyz - world;
+    let view = normalize(eye);
+    let axis = dpdx(world) * dpdx(along) + dpdy(world) * dpdy(along);
+    let close = 1.0 - smoothstep(9.0, 16.0, length(eye));
+    var pigment = colour;
+    var rough = roughness;
+    var diffuse = 1.0;
+    var mirror = f0;
+    var stretch = 1.0;
+    if (close > 0.0) {
+        let cavity = saturate(-3.5 * sample.height) * close;
+        let crest = saturate(4.0 * sample.height) * close;
+        pigment *= vec3f(1.0) - cavity * vec3f(0.12, 0.24, 0.32);
+        rough = mix(rough, 0.59 + 0.18 * rough, crest);
+        rough = saturate(rough + close * (0.11 * cover - 0.085 * sample.detail.z));
+        rough = mix(rough, 0.99, cavity);
+        mirror *= 1.0 - 0.85 * cavity;
+        diffuse = mix(1.0, cork_diffuse(n, view, light, rough), close);
+        // A strand catches a longer highlight across its width than along it.
+        let h = light + view;
+        let alignment = dot(axis,h) * inverseSqrt(max(1e-22, dot(axis,axis) * dot(h,h)));
+        stretch += close * crest * (0.04 - 0.2 * alignment * alignment);
+    }
+    var direct = pigment * diffuse;
+    let nl = dot(n, light);
+    let nv = dot(n, view);
+    if (mirror > 0.0 && min(nl, nv) > 0.0 && shadow > 0.0) {
+        let h = normalize(light + view);
+        let edge = 1.0 - saturate(dot(h, view));
+        let rise = edge*edge*edge*edge*edge * smoothstep(0.0, 0.02, f0);
+        let share = mix(mirror, 1.0, rise) * (1.0 - close * saturate(-3.0 * sample.height) * 0.75);
+        let nh = saturate(dot(n,h));
+        let alpha = max(0.08, rough * rough);
+        let d = 1.0 - nh*nh*(1.0-alpha*alpha);
+        let visibility = 0.5 / mix(2.0*nl*nv, nl+nv, alpha);
+        let specular = alpha*alpha * visibility / (d*d);
+        direct = mix(direct, vec3f(specular * stretch), share);
+    }
+    return BarkLight(pigment, direct, rough, mirror);
+}
