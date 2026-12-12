@@ -82,8 +82,13 @@ impl ForestCurveArena {
     /// Simplifies and packs `curve` for `tree_id` into the arena, creating a
     /// new storage page when the current page would exceed `page_cap` or the
     /// `u32` output prefix-sum segment bound.
-    pub(crate) fn push_curve(&mut self, tree_id: u32, curve: &Curve) -> Result<Option<CurveSpan>> {
-        let (points, segments) = pack_tree_curve(curve);
+    pub(crate) fn push_curve(
+        &mut self,
+        tree_id: u32,
+        curve: &Curve,
+        full_wood: bool,
+    ) -> Result<Option<CurveSpan>> {
+        let (points, segments) = pack_tree_curve(curve, full_wood);
         if points.is_empty() || segments.is_empty() {
             return Ok(None);
         }

@@ -22,7 +22,10 @@ import {
   type LandscapeMood,
   type LandscapeProgress,
 } from "./landscape-hud";
-import { HERO_LOOKAHEAD_S, LandscapeWorkerPool, nextHeroIndex } from "./landscape-pool";
+import {
+  discardMismatchedHeroes, HERO_LOOKAHEAD_S, LandscapeWorkerPool, nextHeroIndex,
+  type HeroMesh, type PlacedTrees,
+} from "./landscape-pool";
 import {
   MOVE_KEYS,
   applyPose,
@@ -97,9 +100,9 @@ function LandscapeViewer() {
   const tourTimeRef = useRef<number>(0);
   const durationRef = useRef<number>(DEFAULT_DURATION_S);
   const resumeBlendRef = useRef<ResumeBlend | null>(null);
-  const specIdsRef = useRef<Map<number, number>>(new Map());
+  const specIdsRef = useRef<PlacedTrees>(new Map());
   const inFlightRef = useRef<Set<number>>(new Set());
-  const readyMeshesRef = useRef<Array<{ treeId: number; bytes: Uint8Array }>>([]);
+  const readyMeshesRef = useRef<Array<HeroMesh & { treeId: number }>>([]);
   const failedHeroesRef = useRef<Set<number>>(new Set());
   const poolRef = useRef<LandscapeWorkerPool | null>(null);
 
@@ -393,6 +396,7 @@ function LandscapeViewer() {
             let decodeMs = 0;
             let uploadedThisFrame = false;
             const ready = readyMeshesRef.current;
+            discardMismatchedHeroes(ready, specIdsRef.current);
             const speed = Math.hypot(...smoothVel);
             const index = nextHeroIndex(
               ready, active, performance.now() - lastUploadMs,
@@ -478,18 +482,18 @@ function LandscapeViewer() {
                 ) {
                   continue;
                 }
-                const specId = specIdsRef.current.get(treeId);
+                const specId = specIdsRef.current.get(treeId)?.id;
                 if (specId === undefined) continue;
                 inFlightRef.current.add(treeId);
                 void pool
                   .refineHero(specId)
-                  .then((bytes) => {
+                  .then((mesh) => {
                     if (
                       readyRef.current &&
                       buildTokenRef.current === token &&
                       rendererRef.current === active
                     ) {
-                      readyMeshesRef.current.push({ treeId, bytes });
+                      readyMeshesRef.current.push({ treeId, ...mesh });
                     }
                   })
                   .catch((err: unknown) => {

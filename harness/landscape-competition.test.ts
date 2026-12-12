@@ -60,7 +60,7 @@ test("a skipped draw cannot hide an annual step, even for the last tree", async 
   vi.spyOn(WebForestRenderer, "landscapeSpecsJson").mockReturnValue(JSON.stringify([tree]));
   vi.spyOn(WebForestRenderer, "landscapeNeighborsJson").mockReturnValue("[[]]");
   const metrics = growthMetrics();
-  const eligible = new Map<number, number>();
+  const eligible = new Map<number, { id: number; age: number }>();
   const immature: number[] = [];
   const presented: number[] = [];
   let frames = 0;
@@ -87,7 +87,7 @@ test("a skipped draw cannot hide an annual step, even for the last tree", async 
     expect(presented).toEqual([1, 2]);
     expect(immature.length).toBeGreaterThan(0);
     expect(immature.every(n => n === 1)).toBe(true);
-    expect(eligible.get(0)).toBe(0);
+    expect(eligible.get(0)).toEqual({ id: 0, age: 2 });
   } finally {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -102,6 +102,7 @@ test("the retained worker refines the current year, including before maturity", 
     for (const age of [1, 8, 13, 60]) {
       const expected = worker.advanceTreeCoarse(0, horizon, age, 1, 0);
       expect(Buffer.from(worker.refineHero(0)).equals(expected)).toBe(true);
+      expect(worker.currentAge(0)).toBe(age);
     }
   } finally {
     worker.free();

@@ -2,7 +2,7 @@ import { presetById } from "../src/browser/presets";
 import { wire } from "../src/browser/wire";
 import { WebForestRenderer } from "../src/browser/render/telperion_render.js";
 import type { LandscapeDensity, LandscapeProgress } from "./landscape-hud";
-import type { GrowthMesh, LandscapeWorkerPool, Placement } from "./landscape-pool";
+import type { GrowthMesh, LandscapeWorkerPool, PlacedTrees, Placement } from "./landscape-pool";
 import { STAND_PRESET, type LandscapeTreeSpec } from "./landscape-tour";
 
 export function growthMetrics() {
@@ -20,7 +20,7 @@ export async function growValley(
   count: LandscapeDensity,
   isCurrent: () => boolean,
   onProgress: (progress: LandscapeProgress | null) => void,
-  specIds: Map<number, number>,
+  specIds: PlacedTrees,
   metrics: ReturnType<typeof growthMetrics>,
   initialLoad: boolean,
 ): Promise<boolean> {
@@ -49,7 +49,7 @@ export async function growValley(
   const lastPackedStep = new Uint32Array(count);
   const rendererIds: (number | undefined)[] = [];
   const crowns: GrowthMesh["crown"][] = [];
-  const ready: { id: number; age: number; mesh: GrowthMesh }[] = [];
+  const ready: { id: number; age: number; mesh: GrowthMesh; hero?: Uint8Array }[] = [];
   const running = new Uint8Array(pool.size);
   let year = 1;
   let pending = specs.map((_, id) => id);
@@ -104,26 +104,32 @@ export async function growValley(
     if (error) throw error;
     const begin = performance.now();
     while (ready.length && performance.now() - begin < 4) {
-      const { id, age, mesh } = ready.shift()!;
+      const { id, age, mesh, hero } = ready.shift()!;
       const treeId = rendererIds[id];
       const args = [mesh.bytes, families[id], ...placements[id]] as const;
       if (treeId === undefined) {
-        const { index } = JSON.parse(renderer.addTreeMeshBytes(...args)) as { index: number };
+        const { index } = JSON.parse(renderer.addTreeMeshBytes(...args, true)) as { index: number };
         rendererIds[id] = index;
         if (++metrics.treesSprouted === 1) {
           metrics.firstTreeMs = performance.now() - started;
           performance.mark("valley-first-tree");
         }
       } else {
-        renderer.updateTreeMeshBytes(treeId, ...args);
+        // Keep the previous year visible until both meshes can be replaced
+        // together. No next advance is eligible until this year is presented.
+        if (age > 12 && !hero && renderer.needsHeroRefresh(treeId)) {
+          void pool.refineHero(id).then(detail => {
+            if (!isCurrent()) return;
+            if (detail.age !== age) throw new Error("Hero and growth years diverged");
+            ready.push({ id, age, mesh, hero: detail.bytes });
+          }).catch(fail);
+          continue;
+        }
+        renderer.updateTreeMeshBytes(treeId, ...args, age <= 12, hero);
       }
       ages[id] = age;
-      // Only the last packed year is stable. The owning worker can now
-      // refine this session without racing any further annual updates.
-      if (age === specs[id].age) {
-        specIds.set(rendererIds[id]!, id);
-        metrics.treesMature++;
-      }
+      specIds.set(rendererIds[id]!, { id, age });
+      if (age === specs[id].age) metrics.treesMature++;
       lastPackedStep[id] = ++metrics.growthStepsApplied;
       metrics.meanTreeAge = metrics.growthStepsApplied / count;
       if (age > metrics.maxTreeAge) {

@@ -187,21 +187,19 @@ impl CurvePage {
     }
 }
 
-pub(super) fn pack_tree_curve(curve: &Curve) -> (Vec<[u32; POINT_WORDS]>, Vec<CurveSegmentGpu>) {
-    let mut kept_runs: Vec<_> = curve
-        .runs
-        .iter()
-        .copied()
-        .filter(|r| r.count >= 2 && r.largest_radius >= WOOD_CURVE_MIN_RADIUS)
-        .collect();
-    if kept_runs.is_empty() {
-        kept_runs = curve
+pub(super) fn pack_tree_curve(
+    curve: &Curve,
+    full_wood: bool,
+) -> (Vec<[u32; POINT_WORDS]>, Vec<CurveSegmentGpu>) {
+    let keep_all = full_wood
+        || !curve
             .runs
             .iter()
-            .copied()
-            .filter(|r| r.count >= 2)
-            .collect();
-    }
+            .any(|r| r.count >= 2 && r.largest_radius >= WOOD_CURVE_MIN_RADIUS);
+    let kept_runs = curve
+        .runs
+        .iter()
+        .filter(|r| r.count >= 2 && (keep_all || r.largest_radius >= WOOD_CURVE_MIN_RADIUS));
     let mut points = Vec::new();
     let mut segments = Vec::new();
     for run in kept_runs {

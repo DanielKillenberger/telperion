@@ -10,7 +10,10 @@ export interface GrowthMesh {
 
 type Job<T = WorkerRequest> = T extends { jobId: number } ? Omit<T, "jobId"> : never;
 
-type WorkerMesh = { bytes: Uint8Array; crown: CrownSummary | null };
+export type HeroMesh = { bytes: Uint8Array; age: number };
+export type PlacedTrees = Map<number, { id: number; age: number }>;
+
+type WorkerMesh = { bytes: Uint8Array; age?: number; crown: CrownSummary | null };
 
 interface PendingJob {
   request: Exclude<WorkerRequest, { type: "clear" }>;
@@ -45,7 +48,7 @@ export class LandscapeWorkerPool {
         queue.shift();
         if (queue.length) worker.postMessage(queue[0].request);
         if (msg.type === "mesh") {
-          job.resolve({ bytes: new Uint8Array(msg.buffer), crown: msg.crown });
+          job.resolve({ bytes: new Uint8Array(msg.buffer), crown: msg.crown, age: msg.age });
         } else {
           job.reject(new Error(msg.message));
         }
@@ -95,8 +98,10 @@ export class LandscapeWorkerPool {
     return { bytes, crown };
   }
 
-  refineHero(specId: number): Promise<Uint8Array> {
-    return this.request({ type: "refine", specId }).then(({ bytes }) => bytes);
+  async refineHero(specId: number): Promise<HeroMesh> {
+    const { bytes, age } = await this.request({ type: "refine", specId });
+    if (age === undefined) throw new Error("Missing Hero age");
+    return { bytes, age };
   }
 
   growFloor(count: number): Promise<Uint8Array> {
@@ -161,4 +166,14 @@ export function nextHeroIndex(
       (elapsedMs < movingUploadCostMs * 10 || renderer.hasPendingHeroes())) return -1;
   const nearest = renderer.wantedHeroes().find(id => ready.some(m => m.treeId === id));
   return Math.max(0, ready.findIndex(m => m.treeId === nearest));
+}
+
+// The worker can be one summer ahead of the displayed tree, or the
+// displayed tree can advance while a result waits for upload budget.
+export function discardMismatchedHeroes(
+  ready: { treeId: number; age: number }[], placed: PlacedTrees,
+) {
+  for (let i = ready.length - 1; i >= 0; i--) {
+    if (placed.get(ready[i].treeId)?.age !== ready[i].age) ready.splice(i, 1);
+  }
 }

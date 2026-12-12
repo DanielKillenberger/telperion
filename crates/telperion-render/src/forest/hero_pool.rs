@@ -50,7 +50,7 @@ pub(crate) const DEFAULT_HERO_CAPACITY: usize = 16;
 pub(crate) enum HeroSource {
     Mesh(Arc<TreeMesh>),
     Recipe(Box<Family>),
-    Streaming,
+    Streaming { full_wood: bool },
 }
 
 enum ResolvedMesh<'a> {
@@ -75,14 +75,18 @@ impl HeroSource {
             Self::Recipe(family) => Ok(ResolvedMesh::Owned(Box::new(telperion_core::mesh::drawn(
                 family,
             )?))),
-            Self::Streaming => Err(RenderError::InvalidInput(
+            Self::Streaming { .. } => Err(RenderError::InvalidInput(
                 "a streamed tree is promoted only from a submitted Hero mesh".into(),
             )),
         }
     }
 
     pub(crate) fn is_streaming(&self) -> bool {
-        matches!(self, Self::Streaming)
+        matches!(self, Self::Streaming { .. })
+    }
+
+    pub(crate) fn full_wood(&self) -> bool {
+        matches!(self, Self::Streaming { full_wood: true })
     }
 }
 

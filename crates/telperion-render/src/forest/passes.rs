@@ -898,7 +898,13 @@ impl ForestRenderer {
                 limb_base as f32,
                 limb_count as f32,
                 tree.hero_wind_blend,
-                tree.detail_blend,
+                // Full sapling runs are already visible in the base arena.
+                // Prewarming must not shrink them away on the detail page.
+                if tree.hero_source.full_wood() {
+                    1.0
+                } else {
+                    tree.detail_blend
+                },
             ];
             let row = &gpu_trees[i];
             let ref_min = [

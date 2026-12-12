@@ -11,7 +11,7 @@ import {
 } from "./grove-camera";
 import type { BuildProgress } from "./grove-hud";
 import type { LandscapeDensity } from "./landscape-hud";
-import type { LandscapeWorkerPool } from "./landscape-pool";
+import type { LandscapeWorkerPool, PlacedTrees } from "./landscape-pool";
 
 export type StandId = "knoll" | "glade" | "shade" | "ridge";
 
@@ -113,7 +113,7 @@ export async function loadValleyForest(
   count: LandscapeDensity,
   isCurrent: () => boolean,
   onProgress: (progress: BuildProgress | null) => void,
-  specIdsOut: Map<number, number>,
+  specIdsOut: PlacedTrees,
 ): Promise<boolean> {
   onProgress({ current: 0, total: count, label: "Sculpting valley terrain…" });
   specIdsOut.clear();
@@ -150,9 +150,9 @@ export async function loadValleyForest(
         );
         if (!isCurrent() || failed) return;
         const res = JSON.parse(
-          renderer.addTreeMeshBytes(bytes, familyJson, spec.x, spec.y, spec.z, spec.yaw),
+          renderer.addTreeMeshBytes(bytes, familyJson, spec.x, spec.y, spec.z, spec.yaw, false),
         ) as { index: number };
-        specIdsOut.set(res.index, specId);
+        specIdsOut.set(res.index, { id: specId, age: spec.age });
         completed += 1;
         onProgress({
           current: completed,

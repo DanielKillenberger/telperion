@@ -168,7 +168,7 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
 
     // A streamed tree is promoted only from a mesh handed to `promote_mesh`;
     // looked up as a source it refuses rather than generating anything.
-    let streaming = HeroSource::Streaming;
+    let streaming = HeroSource::Streaming { full_wood: false };
     assert!(streaming.resolve().is_err());
     let full = pool.get(0).is_some() && pool.get(2).is_some();
     assert!(full);

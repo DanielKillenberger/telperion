@@ -25,3 +25,7 @@ Use the session's committed year and the existing slot pool. Keep showing the pr
 ## Digest
 
 R1–R3 cover the live valley, growth packing and verification. [Evidence](../evidence/live-growing-twigs/SUMMARY.md). No open questions.
+
+## Friction
+
+Host memory pressure delayed the first build by five minutes. Group jobs in one queue admission. The built-in browser lacked WebGPU, so use headless Vulkan for GPU checks. The cold Vitest setup took 150 seconds to build native helpers. Reuse the local build within this worktree. These are local setup costs.
