@@ -111,33 +111,49 @@ fn bark_flakes(arc: vec2<f32>, along: f32, spacing: f32, pixel: vec2<f32>,
     return 0.012 * mix(mean, fine.x * face * shoulder * shoulder, band);
 }
 
-// The grain below the relief: noise at the row's cell size over the surface
-// in metres, one field on each axis of the circle so the trunk has no seam
-// and no stretched tangent, box-averaged over the pixel's own extent on each
-// axis, with the gradient the same integral gives. It leaves the picture by
-// that averaging and nothing else.
-fn bark_grain_field(surface: vec3<f32>, radius: f32, scale: f32, footprint: vec2<f32>) -> vec4<f32> {
-    let p = vec3(normalize(surface.yz) * radius, surface.x) / scale;
-    let pixel = footprint / scale;
-    let across = bark_noise2_box(p.xz, pixel);
-    let around = bark_noise2_box(p.yz + vec2(0.0, 61.7), pixel);
-    return 0.5 * vec4(across.x + around.x, across.y, around.y, across.z + around.z);
+// Two projections keep the circular seam out of texture derivatives. The
+// flatter projection gives way to the other before it folds back on itself.
+struct BarkSample { normal: vec3f, height: f32, cavity: f32, detail: vec4f }
+
+fn bark_coords(circle: vec2f, along: f32, radius: f32) -> vec4f {
+    let arc = circle * radius;
+    let drift = bark_noise2(vec2f(dot(arc, vec2f(5.1, 3.7)), along * 2.3)) - 0.5;
+    let around = arc / 0.36 + 0.066 * drift;
+    return vec4f(around.x, along / 0.48 + 0.32 * arc.y,
+        around.y + 0.37, along / 0.48 - 0.32 * arc.x + 0.57);
 }
 
-// A factor on the colour, and the grain's height differences over one pixel
-// that tilt every shading cell's normal: exactly one and nought at the mean.
-fn bark_grain(surface: vec3<f32>, sx: vec3<f32>, sy: vec3<f32>, radius: f32,
-    footprint: vec2<f32>) -> vec3<f32> {
-    let scale = u.grain.x;
-    let field = bark_grain_field(surface, radius, scale, footprint);
-    let here = vec3(normalize(surface.yz) * radius, surface.x);
-    let right = vec3(normalize((surface + sx).yz) * radius, surface.x + sx.x) - here;
-    let up = vec3(normalize((surface + sy).yz) * radius, surface.x + sy.x) - here;
-    // A cell's relief is a third of its width at full strength.
-    let height = u.grain.y * scale / 3.0;
-    return vec3(1.0 + u.grain.y * (2.0 * field.x - 1.0),
-        dot(field.yzw, right) / scale * height, dot(field.yzw, up) / scale * height);
+fn bark_surface(surface: vec3f, mapped: vec3f, radius: f32, world: vec3f, n: vec3f,
+    ridge: f32, strength: f32, layer: i32) -> BarkSample {
+    let circle = normalize(surface.yz);
+    let uv = bark_coords(normalize(mapped.yz), mapped.x, radius);
+    let w = smoothstep(0.12, 0.88, circle.x * circle.x);
+    let a = textureSample(bark_atlas_a, bark_repeat, uv.xy, layer);
+    let b = textureSample(bark_atlas_a, bark_repeat, uv.zw, layer);
+    let detail = mix(textureSample(bark_atlas_b, bark_repeat, uv.xy, layer),
+        textureSample(bark_atlas_b, bark_repeat, uv.zw, layer), w);
+    let centre = 128.0 / 255.0;
+    let packed = mix(a, b, w);
+    let relief = mix(0.22, 1.0, smoothstep(0.25, 2.5, radius / max(ridge, 0.0001)));
+    let xy = vec2f(mix(-circle.y * (a.x - centre), circle.x * (b.x - centre), w),
+        packed.y - centre) * (255.0 / 127.0);
+
+    // Increasing angle spans a line of constant branch distance. Orient it
+    // by the UV Jacobian, then orthogonalize against the smooth wood normal.
+    let side = vec2f(-circle.y, circle.x);
+    let du = vec2f(dot(dpdx(circle), side), dot(dpdy(circle), side));
+    let dv = vec2f(dpdx(surface.x), dpdy(surface.x));
+    let across = (dpdx(world) * dv.y - dpdy(world) * dv.x) * sign(du.x * dv.y - du.y * dv.x);
+    let tangent = across - n * dot(n, across);
+    let t = tangent * inverseSqrt(max(dot(tangent, tangent), 1e-24));
+    let axis = cross(n, t);
+    let up = axis * sign(dot(axis, dpdx(world) * dv.x + dpdy(world) * dv.y));
+    let z = sqrt(max(0.02, 1.0 - dot(xy, xy)));
+    let normal = normalize(n * z + (t * xy.x + up * xy.y) * relief * strength);
+    return BarkSample(normal, (packed.z - centre) * relief * strength,
+        mix(1.0, packed.w, relief * strength), vec4f(detail.xy, 2.0 * (detail.zw - centre)));
 }
+// End bark sample
 
 // The same nominal depth and integrated face bands anchor colour and the
 // constant-height shortcut. Their units become metres only at the end.

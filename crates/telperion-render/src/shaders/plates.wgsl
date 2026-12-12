@@ -294,20 +294,24 @@ fn bark_plate_beside(site: vec3<f32>) -> f32 {
 // it lies on that side.
 fn bark_plate_identity(circle: vec2<f32>, along: f32, radius: f32,
     ridge_scale: f32, footprint: vec2<f32>, plate: vec4<f32>,
-    structure: vec3<f32>) -> vec2<f32> {
+    structure: vec3<f32>) -> vec3<f32> {
     if (plate.x <= 0.0 || ridge_scale <= 0.0 || radius <= ridge_scale) {
-        return vec2(0.5, 0.0);
+        return vec3(0.5, 0.0, 0.0);
     }
     let girth = 0.3 + 0.7 * smoothstep(2.5, 20.0, radius / ridge_scale);
     let arc = circle * radius / ridge_scale;
     let field = bark_plate_field(arc, along, ridge_scale, girth, footprint, vec2(0.5),
         plate, structure);
-    if (!SMOOTH_BARK || structure.z <= 0.0) { return vec2(field.identity, 0.0); }
+    // These authored plate controls are outside the atlas key. Keep the
+    // resolved lip and dome as colour relief from this same network read.
+    let mean = bark_plate_mean(plate.z, bark_peel_lift(plate.w, structure.z), structure.y);
+    let lip = (field.relief - mean) * bark_pass(max(footprint.x, footprint.y) / (plate.x * girth));
+    if (!SMOOTH_BARK || structure.z <= 0.0) { return vec3(field.identity, 0.0, lip); }
     let share = structure.z * smoothstep(2.0, 5.0, 2.0 * radius / ridge_scale);
     let beside = bark_plate_beside(field.beside);
     let here = mix(smooth_presence(share, beside),
         smooth_presence(share, field.own), field.side);
-    return vec2(field.identity, mix(smooth_share(share), here, field.kept));
+    return vec3(field.identity, mix(smooth_share(share), here, field.kept), lip);
 }
 
 // How deep the network cuts, in the units the rest of the field is written in:

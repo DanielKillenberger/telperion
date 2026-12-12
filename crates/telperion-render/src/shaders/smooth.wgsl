@@ -1,16 +1,5 @@
-// Smooth bark, the other half of the catalogue's trunks. A beech or a birch
-// has no furrow to shade: what the eye reads on it is colour at two scales,
-// lichen patches and lenticel dashes. Both are spots about sites scattered in
-// the space the bark passes through - the circle embedding in metres and the
-// run along the wood - so, like the plate network, neither has an angular
-// seam to hide. A spot's site may stand off the surface, and then the surface
-// cuts it small: that is where the spread of sizes comes from.
-//
-// Both are footprint-faded on both axes. A spot too small to resolve costs no
-// hash and returns the mean its field carries, so a distant trunk converges
-// on one colour instead of shimmering, and both enter the colour as a mix at
-// a weight that does not depend on the height, which keeps the fn-29 rule.
-
+// Hero adds authored lenticel placement and peeling to the atlas. The
+// lichen field below remains the reference for the smooth_means probe.
 // The soft rim a spot is drawn with, in its own radii.
 const SMOOTH_RIM = 0.15;
 
@@ -22,8 +11,8 @@ fn smooth_disc(distance: f32, pixel: f32, rim: f32) -> f32 {
 }
 
 // Lichen patches are spheres about sites anywhere in their cells, reaching
-// past them, so the twenty-seven cells about this point are read. The layer
-// is read once a fragment, like the mottle; the relief never reads it.
+// past them, so the twenty-seven cells about this point are read. The draw
+// reads the filtered mask baked in bark_bake.wgsl.
 const LICHEN_REACH = 0.55; // the largest patch's radius, in cells
 const LICHEN_SMALL = 0.2; // the smallest patch against the largest
 const LICHEN_LONG = 1.25; // how far a patch may be drawn out along one axis
@@ -92,25 +81,12 @@ fn lichen_layer(arc: vec2<f32>, along: f32, footprint: vec2<f32>, scale: f32,
     return mix(mean, lichen_octave(p, pixel, share), retained);
 }
 
-// Lichen over this fragment, two octaves: patches at the row's scale and the
-// small spots at two fifths of it, combined as two independent covers are.
-fn lichen(circle: vec2<f32>, along: f32, radius: f32, footprint: vec2<f32>) -> f32 {
-    let scale = u.lichen_detail.x;
-    let share = u.lichen_detail.y;
-    let arc = circle * radius;
-    let thin = smooth_thin(footprint, radius);
-    let large = lichen_layer(arc, along, footprint, scale, share, 0.0, thin);
-    let small = lichen_layer(arc, along, footprint, 0.4 * scale, share, 17.0, thin);
-    return large + small - large * small;
-}
-
 // Lenticels are short dashes across the wood. A dash's site stands anywhere
 // across the arc of its cell - a site held near its cell's middle would thin
 // the dashes wherever the trunk's circle runs along a cell edge - so the nine
 // cells about this point across the arc are read. Along the wood a dash stays
 // inside its own row of cells, so one row is enough: nine hashes, where a
-// full search reads twenty-seven, which matters because the dash also cuts a
-// groove into the relief, and the relief is read a dozen times a pixel.
+// full search reads twenty-seven, while the groove also informs the view ray.
 const LENTICEL_REACH = 0.8; // the longest dash's half-length, in cells across
 const LENTICEL_ROW = 0.3; // a dash's half-height, at most, in cells along
 const LENTICEL_JITTER = 0.15; // how far a site wanders along its row
@@ -214,15 +190,6 @@ fn lenticel_dash(circle: vec2<f32>, along: f32, radius: f32, footprint: vec2<f32
 fn lenticel_groove(circle: vec2<f32>, along: f32, radius: f32, footprint: vec2<f32>) -> f32 {
     let bowl = lenticel_dash(circle, along, radius, footprint, u.lenticel, LENTICEL_GROOVE_CELLS).y;
     return LENTICEL_DEPTH * LENTICEL_THIN * u.lenticel.y * u.lenticel.z * bowl;
-}
-
-// How much of a spot across the wood a pixel can still hold on wood of this
-// radius. Once a pixel's arc is half the radius the whole visible side of a
-// twig is a few pixels, and a spot across it is averaged by the pixel anyway:
-// the spot field returns its mean there and spends no hash on it, which is
-// most of the wood in a whole tree.
-fn smooth_thin(footprint: vec2<f32>, radius: f32) -> f32 {
-    return bark_pass(footprint.x / max(radius, 1e-6));
 }
 
 // Smooth bark's colour for this fragment's wood, before the relief tints it:

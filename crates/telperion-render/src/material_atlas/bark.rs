@@ -20,3 +20,183 @@ pub(super) fn inputs(m: &MaterialParams) -> super::Inputs {
         .map(|x| x as f32),
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use crate::{
+        buffer,
+        device::Gpu,
+        material_atlas::{Anatomy, MaterialAtlas, Pair},
+        shaders,
+    };
+
+    fn material() -> MaterialParams {
+        MaterialParams {
+            ridge_scale: 0.03,
+            plate_scale: 0.055,
+            furrow_strength: 0.55,
+            mature_radius: 0.12,
+            mature_furrow_strength: 0.73,
+            bark_roughness: 0.65,
+            roughness_detail: 0.18,
+            cavity_strength: 0.7,
+            bark_grain_scale: 0.003,
+            bark_grain_strength: 0.28,
+            lichen_scale: 0.03,
+            lichen_coverage: 0.43,
+            bark_mottle_scale: 0.16,
+            ..Default::default()
+        }
+    }
+
+    // The production pair has no COPY_SRC usage. Sample a 32² grid of
+    // fixed UVs at every mip through the same views the draw binds.
+    fn texels(gpu: &Gpu, pair: &Pair, layer: u32) -> Vec<u8> {
+        let src = format!(
+            r#"
+@group(0) @binding(0) var a: texture_2d_array<f32>;
+@group(0) @binding(1) var b: texture_2d_array<f32>;
+@group(0) @binding(2) var<storage,read_write> result: array<vec2u>;
+@compute @workgroup_size(8,8)
+fn probe(@builtin(global_invocation_id) id: vec3u) {{
+    let p = vec2i((id.xy * 16u + 7u) >> vec2u(id.z));
+    result[id.x + 32u * id.y + 1024u * id.z] = vec2u(
+        pack4x8unorm(textureLoad(a, p, {layer}, i32(id.z))),
+        pack4x8unorm(textureLoad(b, p, {layer}, i32(id.z))));
+}}"#
+        );
+        let shader = shaders::module(gpu, "bark probe", src);
+        let pipeline = gpu
+            .device
+            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some("bark probe"),
+                layout: None,
+                module: &shader,
+                entry_point: Some("probe"),
+                compilation_options: Default::default(),
+                cache: None,
+            });
+        let mut held = None;
+        buffer::reserve(
+            gpu,
+            &mut held,
+            "bark probe",
+            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            1024 * 8 * 10,
+        );
+        let output = held.unwrap();
+        let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("bark probe"),
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&pair.views[0]),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&pair.views[1]),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: output.buffer().as_entire_binding(),
+                },
+            ],
+        });
+        let mut encoder = gpu.encoder(&Default::default());
+        {
+            let mut pass = encoder.begin_compute_pass(&Default::default());
+            pass.set_pipeline(&pipeline);
+            pass.set_bind_group(0, &group, &[]);
+            pass.dispatch_workgroups(4, 4, 10);
+        }
+        gpu.submit([encoder.finish()]);
+        buffer::read(gpu, &output).unwrap()
+    }
+
+    #[test]
+    fn same_bark_in_hero_and_nonzero_forest_slot() {
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let mut hero = MaterialAtlas::new(&gpu);
+        let mut forest = MaterialAtlas::new(&gpu);
+        let blade = Anatomy::default();
+        hero.hero(&gpu, &material(), blade);
+        for (index, m) in [MaterialParams::default(), material()]
+            .into_iter()
+            .enumerate()
+        {
+            let assignment = forest.assign(&gpu, &m, blade, None).unwrap();
+            assert_eq!(assignment.layers[0], index as u32);
+            forest.commit(&gpu, assignment);
+        }
+        let expected = texels(&gpu, &hero.bark.pair, 0);
+        assert!(expected == texels(&gpu, &forest.bark.pair, 1));
+        assert!(expected != texels(&gpu, &forest.bark.pair, 0));
+        assert_eq!(forest.bytes(), 3 * super::super::PAIR_BYTES);
+    }
+
+    #[test]
+    fn fixed_uv_walk_preserves_detail_across_every_bake_dial() {
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let atlas = MaterialAtlas::new(&gpu);
+        let bake = |values| {
+            atlas.bark.pair.bake(&gpu, &atlas.bark.pipeline, 0, &values);
+            texels(&gpu, &atlas.bark.pair, 0)
+        };
+        let values = inputs(&material()).values;
+        let a = bake(values);
+        let normals = |image: &[u8]| {
+            image
+                .chunks_exact(8)
+                .map(|v| v[0].abs_diff(128) as usize + v[1].abs_diff(128) as usize)
+                .sum::<usize>()
+        };
+        assert!(normals(&a[..8192]) > 1024 * 10);
+        assert_eq!(normals(&a[8192 * 8..]), 0);
+        for i in 0..values.len() {
+            let mut next = values;
+            next[i] += 0.01;
+            let b = bake(next);
+            let mut worst_mean = 0.0_f32;
+            for (left, right) in a.chunks_exact(8192).zip(b.chunks_exact(8192)) {
+                for channel in 0..8 {
+                    let mad = left
+                        .iter()
+                        .zip(right)
+                        .skip(channel)
+                        .step_by(8)
+                        .map(|(x, y)| x.abs_diff(*y) as f32)
+                        .sum::<f32>()
+                        / 1024.;
+                    worst_mean = worst_mean.max(mad);
+                }
+            }
+            assert!(
+                worst_mean < 16.0,
+                "dial {i} moved a channel by {worst_mean}/255"
+            );
+        }
+    }
+
+    #[test]
+    fn both_draws_use_the_same_uv_projection_and_normal_decode() {
+        let hero = shaders::wood(true);
+        let forest = shaders::forest_wood();
+        fn sampler(src: &str) -> &str {
+            src.split_once("struct BarkSample")
+                .unwrap()
+                .1
+                .split_once("// End bark sample")
+                .unwrap()
+                .0
+        }
+        assert_eq!(sampler(&hero), sampler(&forest));
+        assert!(hero.contains("i32(u.atlas_layers.x)"));
+        assert!(forest.contains("i32(mat.atlas_layers.x)"));
+    }
+}
