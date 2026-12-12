@@ -62,7 +62,7 @@ mod tests {
             .split_once("struct BarkSample")
             .unwrap()
             .1
-            .split_once("fn bark_coords")
+            .split_once("fn bark_relief")
             .unwrap()
             .0;
         let roughness = hero

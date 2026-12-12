@@ -85,6 +85,18 @@ fn sample(x: f32, y: f32, radius: f32) -> f32 {{
     bytemuck::cast_slice(&buffer::read(gpu, &output).unwrap()).to_vec()
 }
 
+fn deviations(rows: &[[f32; 4]]) -> [f64; 4] {
+    std::array::from_fn(|c| {
+        let mean = rows.iter().map(|r| f64::from(r[c])).sum::<f64>() / rows.len() as f64;
+        (rows
+            .iter()
+            .map(|r| (f64::from(r[c]) - mean).powi(2))
+            .sum::<f64>()
+            / rows.len() as f64)
+            .sqrt()
+    })
+}
+
 #[test]
 fn surface_lengths_young_wood_wrap_and_plate_drift() {
     let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
@@ -168,18 +180,10 @@ fn mature_girth_strengthens_an_axial_field() {
         sample(x + 0.0005, y, 0.6), sample(x, y + 0.0005, 0.6));
 "#,
     );
-    let deviation = |channel: usize| {
-        let mean = rows.iter().map(|r| f64::from(r[channel])).sum::<f64>() / rows.len() as f64;
-        (rows
-            .iter()
-            .map(|r| (f64::from(r[channel]) - mean).powi(2))
-            .sum::<f64>()
-            / rows.len() as f64)
-            .sqrt()
-    };
+    let [branch, trunk, ..] = deviations(&rows);
     let across: f64 = rows.iter().map(|r| f64::from((r[2] - r[1]).abs())).sum();
     let along: f64 = rows.iter().map(|r| f64::from((r[3] - r[1]).abs())).sum();
-    let girth = deviation(1) / deviation(0);
+    let girth = trunk / branch;
     eprintln!(
         "mature trunk/branch height deviation {girth}; across/along slope {}",
         across / along
@@ -223,15 +227,7 @@ fn either_unresolved_axis_leaves_little_relief_and_furrows_can_close() {
     result[id.x].w = bark_height(circle, along, 0.4, vec2f(0), 0.0);
 "#,
     );
-    let deviations = std::array::from_fn::<_, 4, _>(|c| {
-        let mean = rows.iter().map(|r| f64::from(r[c])).sum::<f64>() / rows.len() as f64;
-        (rows
-            .iter()
-            .map(|r| (f64::from(r[c]) - mean).powi(2))
-            .sum::<f64>()
-            / rows.len() as f64)
-            .sqrt()
-    });
+    let deviations = deviations(&rows);
     eprintln!("height deviations: resolved / unresolved arc / unresolved axial / closed furrows {deviations:?}");
     assert!(rows.iter().flatten().all(|v| v.is_finite()));
     assert!(deviations[0] > 0.0001, "the resolved field lost its relief");
@@ -273,15 +269,7 @@ fn resolved_scales_survive_until_the_two_pixel_boundary() {
         bark_pass(0.5), bark_pass(1.0));
 "#,
     );
-    let deviations = std::array::from_fn::<_, 4, _>(|c| {
-        let mean = rows.iter().map(|r| f64::from(r[c])).sum::<f64>() / rows.len() as f64;
-        (rows
-            .iter()
-            .map(|r| (f64::from(r[c]) - mean).powi(2))
-            .sum::<f64>()
-            / rows.len() as f64)
-            .sqrt()
-    });
+    let deviations = deviations(&rows);
     eprintln!(
         "distance-series height deviation near/far: {}/{}",
         deviations[0], deviations[1]
@@ -368,10 +356,10 @@ fn twig_relief_starts_flat_and_grows_continuously() {
         256,
         r#"
     let r = f32(id.x) * 0.001;
-    result[id.x] = vec4f(bark_relief(r, u.bark_detail.x));
+    result[id.x] = vec4f(bark_relief(r, u.bark_detail.x), sample(0.0, 2.0, max(r, 0.001)), 0, 0);
 "#,
     );
-    assert_eq!(rows[10][0], 0.0);
+    assert_eq!(&rows[10][..2], &[0.0, 0.0]);
     assert!(rows[100][0] > 0.5);
     for pair in rows.windows(2) {
         assert!((0.0..0.03).contains(&(pair[1][0] - pair[0][0])));

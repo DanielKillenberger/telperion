@@ -1,85 +1,5 @@
-// Hero adds authored lenticel placement and peeling to the atlas. The
-// lichen field below remains the reference for the smooth_means probe.
-// The soft rim a spot is drawn with, in its own radii.
+// Lichen lives in the shared atlas. Hero adds pores and peeling.
 const SMOOTH_RIM = 0.15;
-
-// A spot's disc: one at its site, nought past its rim, the rim `rim` of its
-// radius wide and widened by the footprint the way every band of the bark
-// field is.
-fn smooth_disc(distance: f32, pixel: f32, rim: f32) -> f32 {
-    return 1.0 - bark_edge(1.0 - rim, 1.0 + rim, distance, pixel);
-}
-
-// Lichen patches are spheres about sites anywhere in their cells, reaching
-// past them, so the twenty-seven cells about this point are read. The draw
-// reads the filtered mask baked in bark_bake.wgsl.
-const LICHEN_REACH = 0.55; // the largest patch's radius, in cells
-const LICHEN_SMALL = 0.2; // the smallest patch against the largest
-const LICHEN_LONG = 1.25; // how far a patch may be drawn out along one axis
-const LICHEN_LOBE = 0.3; // how far its outline swells and bites in, lobe by lobe
-const LICHEN_RIM = 0.06; // its edge, in its own radii: a thallus stops sharply
-// What one octave averages to is 1 - exp(-rate * share): patches overlap as
-// independent covers do. The rate is measured over a sweep of rings of the
-// field and pinned by the smooth means test, as the plate means are.
-const LICHEN_RATE = 0.133;
-
-fn lichen_octave(p: vec3<f32>, pixel: f32, share: f32) -> f32 {
-    let base = floor(p);
-    var cover = 0.0;
-    for (var z = -1; z <= 1; z++) {
-        for (var y = -1; y <= 1; y++) {
-            for (var x = -1; x <= 1; x++) {
-                let id = base + vec3(f32(x), f32(y), f32(z));
-                let a = bark_hash(id.xy + vec2(23.0, 41.0) * id.z + vec2(7.3, 1.9));
-                let b = bark_hash(id.xy + vec2(13.0, 31.0) * id.z + vec2(61.7, 17.3));
-                let present = smooth_presence(share, fract(a * 91.7 + b * 13.9));
-                let site = id + vec3(a, b, fract(a * 43.7 + b * 71.3));
-                let size = fract(a * 17.3 + b * 31.1);
-                let radius = LICHEN_REACH * mix(LICHEN_SMALL, 1.0, size);
-                // Most of the twenty-seven cannot reach: a patch is shaped and
-                // its filtered rim worked out only where this pixel can touch
-                // it, at the furthest its longest axis and lobe carry it.
-                let reach = (1.0 + LICHEN_RIM + pixel / radius) * LICHEN_LONG * (1.0 + LICHEN_LOBE);
-                if (present > 0.0 && length(p - site) < reach * radius) {
-                    // A sphere drawn out along its own three axes and lobed by
-                    // its own phases, so no two cut the bark to one disc.
-                    let axes = mix(vec3(1.0 / LICHEN_LONG), vec3(LICHEN_LONG),
-                        fract(vec3(a * 53.3 + b * 7.1, a * 11.9 + b * 61.7, a * 37.1 + b * 23.9)));
-                    let offset = (p - site) * axes;
-                    let span = length(offset);
-                    let phase = 6.2831855 * vec3(a, b, fract(a * 7.7 + b * 3.3));
-                    let lobe = dot(sin(5.0 * offset / max(span, 1e-5) + phase), vec3(1.0 / 3.0));
-                    let distance = span / (radius * (1.0 + LICHEN_LOBE * lobe));
-                    // The small spots are the bright young ones; a broad patch
-                    // is thinner and lets the bark through.
-                    let shade = mix(1.0, 0.45, size);
-                    cover = max(cover, smooth_disc(distance, pixel / radius, LICHEN_RIM) * shade * present);
-                }
-            }
-        }
-    }
-    return cover;
-}
-
-fn lichen_mean(share: f32) -> f32 {
-    return 1.0 - exp(-LICHEN_RATE * smooth_share(share));
-}
-
-// One octave of patches over cells of `scale` metres, faded to its mean as
-// the largest patch drops from two pixels across to one (fn-71: its disc is
-// already the edge integral, so it leaves at the pixel, not an octave
-// before it) or the wood under it grows too thin to hold one across, which
-// `thin` says. The outline is the sphere's own cut: a warp
-// to fray it cost the birch's whole tree 0.07 ms and the spots read round.
-fn lichen_layer(arc: vec2<f32>, along: f32, footprint: vec2<f32>, scale: f32,
-    share: f32, salt: f32, thin: f32) -> f32 {
-    let mean = lichen_mean(share);
-    let pixel = max(footprint.x, footprint.y) / scale;
-    let retained = bark_pass(0.5 * pixel / LICHEN_REACH) * thin;
-    if (retained <= 0.0) { return mean; }
-    let p = vec3(arc, along) / scale + salt;
-    return mix(mean, lichen_octave(p, pixel, share), retained);
-}
 
 // Lenticels are short dashes across the wood. A dash's site stands anywhere
 // across the arc of its cell - a site held near its cell's middle would thin
@@ -97,8 +17,6 @@ const LENTICEL_SHARE = 0.8; // the share of cells holding a dash
 // groove is a bowl across the whole dash rather than the dash's rim, so its
 // walls lean no steeper than the relief's own and the shading integrates.
 const LENTICEL_DEPTH = 0.5;
-// A bowl fills this much of what the dash's disc fills, over the same cell.
-const LENTICEL_BOWL = 0.3;
 
 // The most cells a dash's box reaches each side of the point, across the
 // arc and along the rows, for the colour a fragment reads once; the groove
@@ -110,30 +28,25 @@ const LENTICEL_GROOVE_CELLS = vec2<i32>(1, 0);
 
 // The dash over this point, as box-averaged values in 0..1: the dash as
 // colour reads it, and the bowl its groove is cut to. `row` is the lenticel
-// row: rows per metre, the longest dash, strength and tint. A dash is a
-// rounded bar, its length across the wood and its thickness along it, and
-// its box integral is the product of one span on each axis, exact; the
-// cells read grow with the box, so a dash leaves the picture by that
-// averaging alone, wider and fainter, never in a step (fn-71). Dashes that
-// overlap cover as independent covers do.
+// row: rows per metre, longest dash, strength and tint. Integrate each
+// axis over the pixel. At close range the cross-section narrows toward
+// both tips. Unresolved marks retain the same area in a rectangular box.
+// Dashes that overlap cover as independent covers do.
 fn lenticel_dash(circle: vec2<f32>, along: f32, radius: f32, footprint: vec2<f32>,
     row: vec4<f32>, cells: vec2<i32>) -> vec2<f32> {
     let half = 0.5 * row.y;
     let thin = LENTICEL_THIN * row.y;
     let across = half / LENTICEL_REACH;
     let pitch = max(1.0 / max(row.x, 1e-3), thin / LENTICEL_ROW);
-    // A spheroid of radii half, half and thin, one to a cell of across,
-    // across and pitch, fills this much of it before its size and presence;
-    // dashes that overlap cover as independent covers do. Wood whose pixel
-    // spans half its radius reads that mean: a quarter of its circumference
-    // is under the pixel, and no dash around it can be read.
+    // The tangent rectangle at depth d has area 4 * (1 - d²) in
+    // half-lengths. Integrating from -1 to 1 gives 16/3. Both profiles
+    // have the same integral, regardless of the width of their rims.
     let sizes = (1.0 - pow(LENTICEL_SMALL, 4.0)) / (4.0 * (1.0 - LENTICEL_SMALL));
-    let filled = smooth_share(LENTICEL_SHARE) * sizes * 4.18879
-        * LENTICEL_REACH * LENTICEL_REACH * (thin / pitch)
-        * (1.0 + 0.6 * SMOOTH_RIM * SMOOTH_RIM);
-    if (footprint.x >= 0.5 * radius) {
-        return vec2(1.0 - exp(-filled), 1.0 - exp(-LENTICEL_BOWL * filled));
-    }
+    let filled = smooth_share(LENTICEL_SHARE) * sizes * (16.0 / 3.0)
+        * LENTICEL_REACH * LENTICEL_REACH * (thin / pitch);
+    let mean = vec2f(1.0 - exp(-filled));
+    let kept = bark_pass(max(footprint.x / min(0.5 * radius, row.y), footprint.y / pitch));
+    if (kept <= 0.0) { return mean; }
     let p = vec3(circle * radius / across, along / pitch);
     let base = floor(p);
     let tangent = vec2(-circle.y, circle.x);
@@ -147,9 +60,10 @@ fn lenticel_dash(circle: vec2<f32>, along: f32, radius: f32, footprint: vec2<f32
     // the box can touch, one row for a box under two thirds of a pitch.
     let reach = min(i32(ceil(0.5 * footprint.x / across + LENTICEL_REACH)), cells.x);
     let here = fract(p.z);
-    let spread = 0.5 * footprint.y / pitch + LENTICEL_JITTER + thin / pitch;
+    let spread = 0.5 * footprint.y / pitch + LENTICEL_JITTER + 1.15 * thin / pitch;
     let rows = vec2<i32>(max(i32(ceil(here - spread - 0.5)), -cells.y),
         min(i32(floor(here + spread - 0.5)), cells.y));
+    if (rows.x > rows.y) { return mean * (1.0 - kept); }
     let ring = radius / across;
     var clear = vec2(1.0);
     for (var y = -reach; y <= reach; y++) {
@@ -173,16 +87,23 @@ fn lenticel_dash(circle: vec2<f32>, along: f32, radius: f32, footprint: vec2<f32
             let height = thin * size * cut;
             let u = dot(offset.xy, tangent) / length;
             let v = offset.z / height;
-            let dash = bark_span(u, footprint.x / length, SMOOTH_RIM)
-                * bark_span(v, footprint.y / height, SMOOTH_RIM);
+            // Narrow the last third of a resolved dash. As the pixel
+            // widens restore its integrated rectangular coverage.
+            let pixel = footprint.x / length;
+            // The end profile averages 0.21 over each half-length.
+            // Redistribute that area into the centre as the tips sharpen.
+            let end = smoothstep(0.58, 1.0, abs(u));
+            let taper = 1.0 + (0.21 - end) * 0.7 * (1.0 - smoothstep(0.1, 0.7, pixel));
+            let dash = bark_span(u, pixel, 0.065)
+                * bark_span(v / taper, footprint.y / (height * taper), SMOOTH_RIM);
             // The bowl is a ramp from the rim to the middle on each axis.
-            let bowl = bark_span(u, footprint.x / length, 1.0)
+            let bowl = bark_span(u, pixel, 0.38)
                 * bark_span(v, footprint.y / height, 1.0);
             clear *= vec2(1.0) - vec2(dash, bowl) * present;
         }
         }
     }
-    return vec2(1.0) - clear;
+    return mix(mean, vec2(1.0) - clear, kept);
 }
 
 // The groove a dash cuts into the relief, in metres, so the cavity and the

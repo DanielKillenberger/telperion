@@ -69,14 +69,17 @@ fn bark_height(circle: vec2f, along: f32, radius: f32, footprint: vec2f,
     let layer = i32(u.atlas_layers.x);
     let a = textureSampleLevel(bark_atlas_a, bark_repeat, uv.xy, layer, lod).z;
     let b = textureSampleLevel(bark_atlas_a, bark_repeat, uv.zw, layer, lod).z;
-    let height = mix(a, b, smoothstep(0.12, 0.88, circle.x * circle.x)) - 128.0 / 255.0;
+    let height = mix(a, b, smoothstep(0.22, 0.78, circle.x * circle.x)) - 128.0 / 255.0;
     return parallax_scale(radius) * (0.0038 * height - groove);
 }
 
 fn parallax_scale(radius: f32) -> f32 {
     let ridge = u.bark_detail.x;
-    return smoothstep(1.0, 2.5, radius / max(ridge, 0.0001))
-        * smoothstep(0.0, 0.02, ridge) * (0.32 + 0.75 * bark_furrow(radius));
+    // Domes and lifted edges stand proud in the view-ray walk. These
+    // authored controls are per draw, independent of the baked layer.
+    let proud = smoothstep(0.0, 0.01, u.plate.x) * (u.plate.z + u.plate.w);
+    return bark_relief(radius, ridge) * smoothstep(0.0, 0.02, ridge)
+        * (0.32 + 0.75 * bark_furrow(radius)) * (1.0 + 0.20 * proud);
 }
 
 // How old the bark is at a radius: none below the row's start radius, all
@@ -176,14 +179,17 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let strength = 0.32 + 0.75 * bark_furrow(in.radius);
     var surface = in.surface;
     let scale = smoothstep(1.0, 2.5, in.radius / max(u.bark_detail.x, 0.0001));
+    // Once the ray walk fits inside a pixel the filtered shading sample
+    // already covers it. Fade its displacement before omitting the walk.
+    let resolved = bark_pass(max(footprint.x, footprint.y) / 0.009);
     let amplitude = 0.0019 * parallax_scale(in.radius);
-    if (u.bark_structure.z > 0.0 && amplitude > 0.0) {
+    let facing = dot(base_normal, normalize(u.eye.xyz - in.world));
+    if (u.bark_structure.z > 0.0 && amplitude > 0.0 && facing > 0.24 && resolved > 0.0) {
         let flat = bark_height(circle, surface.x, in.radius, footprint,
             bark_groove(circle, surface.x, in.radius, footprint));
         let moved = bark_parallax(surface, sx, sy, base_normal, dx, dy, in.world,
             flat, vec2f(0.0, amplitude), in.radius, footprint);
-        let facing = dot(base_normal, normalize(u.eye.xyz - in.world));
-        surface = mix(surface, moved, smoothstep(0.24, 0.65, facing));
+        surface = mix(surface, moved, resolved * smoothstep(0.24, 0.65, facing));
     }
     let sample = bark_surface(in.surface, surface, in.radius, in.world, base_normal,
         u.bark_detail.x, strength, i32(u.atlas_layers.x));
@@ -222,10 +228,13 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let foot = 1.0 - smoothstep(0.0, 0.22 + in.radius, above);
     let contact = max(foot, socket_contact(base_normal, dx, dy, nx, ny, in.radius));
     let visibility = sample.cavity * (1.0 - u.bark_colour_detail.z * contact);
-    let groove = -LENTICEL_DEPTH * LENTICEL_THIN * u.lenticel.y * dash.y;
+    // A curled rim stands proud of the peeled face. Shade its actual
+    // filtered plate slope alongside the impressed pore.
+    let groove = scale * (-LENTICEL_DEPTH * LENTICEL_THIN * u.lenticel.y * dash.y
+        + 0.018 * u.plate.x * u.peel.w * identity.z);
     let slope = vec2f(dpdx(groove), dpdy(groove));
     var n = sample.normal;
-    if (SMOOTH_BARK && u.lenticel.z > 0.0) {
+    if (SMOOTH_BARK && (u.lenticel.z > 0.0 || u.peel.w > 0.0)) {
         n = relief_normal(n, in.world, dx, dy, slope.x, slope.y);
     }
     let cosine = max(dot(n, u.sun_direction.xyz), 0.0);
@@ -240,7 +249,8 @@ fn shade_wood(in: Varying) -> vec4<f32> {
             u.reflectance.x, rough);
     }
     let direct = sun * mix(colour, vec3f(mirrored.y), mirrored.x);
-    let indirect = colour * occluded_ambient(n, depth_in_crown(in.world));
+    let indirect = colour * wood_ambient(n, u.bark_colour_detail.w * depth_in_crown(in.world),
+        u.leaf_front.rgb, cosine * shadow);
     return vec4f(tone((direct + indirect) * visibility), 1.0);
 }
 

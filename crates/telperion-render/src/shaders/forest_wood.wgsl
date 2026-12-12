@@ -205,7 +205,24 @@ fn depth_fade(in: Varying) {
 struct BarkSample { normal: vec3f, height: f32, cavity: f32, detail: vec4f }
 
 fn bark_relief(radius: f32, ridge: f32) -> f32 {
-    return mix(0.22, 1.0, smoothstep(0.25, 2.5, radius / max(ridge, 0.0001)));
+    // Thin shoots carry pigment, but no projecting ridges. Mature relief
+    // continues to deepen as the girth grows beyond the initial transition.
+    let ratio = radius / max(ridge, 0.0001);
+    return smoothstep(0.0, 0.0001, ridge) * smoothstep(1.0, 2.5, ratio)
+        * (0.72 + 0.28 * smoothstep(2.5, 20.0, ratio));
+}
+
+// Integrate the two diffuse hemispheres and let the shaded side see
+// skylight from the horizon and sunlight scattered by leaves and ground.
+fn wood_ambient(n: vec3f, occlusion: f32, leaf: vec3f, direct: f32) -> vec3f {
+    let sky = 0.5 * (u.sky_zenith.rgb + u.sky_horizon.rgb);
+    let up = 0.5 + 0.5 * n.y;
+    let diffuse = mix(u.ground_colour.rgb * sky, sky * (1.0 - occlusion), up);
+    let floor_sun = u.sun.rgb * max(u.sun_direction.y, 0.0);
+    let bounce = mix(u.ground_colour.rgb, leaf, 0.35 + 0.45 * up);
+    let scatter = sky * (0.57 + 0.22 * up)
+        + floor_sun * bounce * vec3f(0.64, 0.44, 0.30);
+    return diffuse + scatter * (1.0 - direct);
 }
 
 fn bark_coords(circle: vec2f, along: f32, radius: f32) -> vec4f {
@@ -220,7 +237,7 @@ fn bark_surface(surface: vec3f, mapped: vec3f, radius: f32, world: vec3f, n: vec
     ridge: f32, strength: f32, layer: i32) -> BarkSample {
     let circle = normalize(surface.yz);
     let uv = bark_coords(normalize(mapped.yz), mapped.x, radius);
-    let w = smoothstep(0.12, 0.88, circle.x * circle.x);
+    let w = smoothstep(0.22, 0.78, circle.x * circle.x);
     // Increasing angle spans a line of constant branch distance. Orient it
     // by the UV Jacobian, then orthogonalize against the smooth wood normal.
     let side = vec2f(-circle.y, circle.x);
@@ -232,22 +249,34 @@ fn bark_surface(surface: vec3f, mapped: vec3f, radius: f32, world: vec3f, n: vec
     let x = dpdx(uv);
     let y = dpdy(uv);
     let along = dpdx(world) * dv.x + dpdy(world) * dv.y;
+    // Suppress subpixel cavity contrast before the final mip.
+    let pixel = max(length(dpdx(world)), length(dpdy(world)));
+    let fine = 1.0 - 0.65 * smoothstep(0.0005, 0.0010, pixel);
     let span = max(length(dpdx(circle)), length(dpdy(circle)));
     let kept = 1.0 - smoothstep(0.24, 0.85, span);
     if (kept <= 0.0) {
         let mean = textureLoad(bark_atlas_b, vec2i(0), layer, 9);
         return BarkSample(n, 0.0, 1.0, vec4f(mean.xy, 0.0, 0.0));
     }
-    let a = textureSampleGrad(bark_atlas_a, bark_repeat, uv.xy, layer, x.xy, y.xy);
-    let b = textureSampleGrad(bark_atlas_a, bark_repeat, uv.zw, layer, x.zw, y.zw);
-    var detail = mix(textureSampleGrad(bark_atlas_b, bark_repeat, uv.xy, layer, x.xy, y.xy),
-        textureSampleGrad(bark_atlas_b, bark_repeat, uv.zw, layer, x.zw, y.zw), w);
+    // On the broad face of either projection its neighbour has zero
+    // weight. Sample only the live projections, with their original gradients.
+    var a = vec4f(0.0);
+    var b = vec4f(0.0);
+    var detail = vec4f(0.0);
+    if (w < 1.0) {
+        a = textureSampleGrad(bark_atlas_a, bark_repeat, uv.xy, layer, x.xy, y.xy);
+        detail = textureSampleGrad(bark_atlas_b, bark_repeat, uv.xy, layer, x.xy, y.xy);
+    }
+    if (w > 0.0) {
+        b = textureSampleGrad(bark_atlas_a, bark_repeat, uv.zw, layer, x.zw, y.zw);
+        detail = mix(detail, textureSampleGrad(bark_atlas_b, bark_repeat, uv.zw, layer, x.zw, y.zw), w);
+    }
     if (kept < 1.0) {
         detail = mix(textureLoad(bark_atlas_b, vec2i(0), layer, 9), detail, kept);
     }
     let centre = 128.0 / 255.0;
     let packed = mix(a, b, w);
-    let relief = kept * bark_relief(radius, ridge);
+    let relief = fine * kept * bark_relief(radius, ridge);
     let xy = vec2f(mix(-circle.y * (a.x - centre), circle.x * (b.x - centre), w),
         packed.y - centre) * (255.0 / 127.0);
 
@@ -258,7 +287,7 @@ fn bark_surface(surface: vec3f, mapped: vec3f, radius: f32, world: vec3f, n: vec
     let z = sqrt(max(0.02, 1.0 - dot(xy, xy)));
     let normal = normalize(n * z + (t * xy.x + up * xy.y) * relief * strength);
     return BarkSample(normal, (packed.z - centre) * relief * strength,
-        mix(1.0, packed.w, relief * strength), vec4f(detail.xy, 2.0 * (detail.zw - centre)));
+        mix(1.0, packed.w, relief * strength), vec4f(detail.xy, 2.0 * fine * (detail.zw - centre)));
 }
 fn bark_roughness(sample: BarkSample, base: f32, variation: f32,
     furrow: f32, age: f32, cover: f32, damp: f32) -> f32 {
@@ -328,15 +357,9 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let colour = clamp(mix(wood, mat.lichen.rgb, patch_cover) * stain,
         vec3<f32>(0.0), vec3<f32>(1.0)) * (1.0 - 0.28 * damp);
 
-    let sky = 0.5 * (u.sky_zenith.rgb + u.sky_horizon.rgb);
     let shadow = forest_sunlight(in.world, n);
     let cosine = max(dot(n_lit, u.sun_direction.xyz), 0.0);
-    // Soft skylight and leaf bounce reach the shaded flank of the trunk.
-    // The same contact and cavity factors below still darken its foot.
-    let fill = (vec3<f32>(0.32) + 0.64 * mat.leaf_front.rgb) * (1.0 - cosine * shadow);
-    let overhead = mix(sky, u.sky_zenith.rgb, 0.42 * shade) * (1.0 - mat.bark_extra.y * depth);
-    let bounce = u.ground_colour.rgb * (sky + 0.08 * u.sun.rgb * shadow);
-    let amb = mix(bounce, overhead, 0.5 + 0.5 * n_lit.y) + sky * fill;
+    let amb = wood_ambient(n_lit, mat.bark_extra.y * depth, mat.leaf_front.rgb, cosine * shadow);
     let occlusion = min(1.0, recess * (2.1 - 1.45 * cosine));
     let sun = u.sun.rgb * cosine * shadow * (1.0 - mat.bark_tint.w * occlusion);
     let to_eye = normalize(u.eye.xyz - in.world);

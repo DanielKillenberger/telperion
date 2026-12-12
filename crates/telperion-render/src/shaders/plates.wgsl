@@ -40,8 +40,8 @@ struct BarkCell {
 
 fn bark_network(p: vec3<f32>, stretch: vec3<f32>) -> BarkCell {
     let base = floor(p);
-    var first = 64.0;
-    var second = 64.0;
+    var first = 4096.0;
+    var second = 4096.0;
     var nearest = vec3(0.0);
     var next = vec3(0.0);
     var seed = 0.0;
@@ -58,7 +58,9 @@ fn bark_network(p: vec3<f32>, stretch: vec3<f32>) -> BarkCell {
                 // makes one plate broad and its neighbour narrow off one row.
                 let weight = mix(0.72, 1.28, fract(a * 17.3 + b * 31.1));
                 let offset = (id + 0.15 + 0.7 * jitter - p) * stretch;
-                let distance = length(offset) / weight;
+                // Rank squared distances. Only the nearest two need roots
+                // for the physical width of the wall between them.
+                let distance = dot(offset, offset) / (weight * weight);
                 if (distance < first) {
                     second = first;
                     next = nearest;
@@ -77,7 +79,7 @@ fn bark_network(p: vec3<f32>, stretch: vec3<f32>) -> BarkCell {
     // apart the two sites happened to fall. The site across that boundary is
     // kept too, for a colour that has to change across it; its seed is read
     // only where that colour is, so the loop the relief pays for is unchanged.
-    return BarkCell(0.5 * (second - first) / max(length(next - nearest), 0.001), seed,
+    return BarkCell(0.5 * (sqrt(second) - sqrt(first)) / max(length(next - nearest), 0.001), seed,
         nearest.z / max(stretch.z, 0.001), next);
 }
 
@@ -100,8 +102,6 @@ const BARK_ROUGH_RIM = 0.3038;
 const BARK_ROUGH_FURROW_FACE = 1.64;
 const BARK_ROUGH_FURROW_DOME = 2.4;
 const BARK_ROUGH_FURROW_RIM = 1.44;
-// How proud a plate stands of its furrow, as a fraction of its own width,
-// and how much of that width the wall between the two takes.
 // How far the furrow row opens the floor, as a fraction of a plate's width at
 // the top of its range, and how fast each of the three levels falls per unit
 // of the row. Measured over the same sweep, pinned by the same test.
@@ -109,7 +109,7 @@ const BARK_PLATE_FURROW = 0.2;
 const BARK_PLATE_FURROW_FACE = 1.744;
 const BARK_PLATE_FURROW_DOME = 2.376;
 const BARK_PLATE_FURROW_RIM = 1.619;
-const BARK_PLATE_DEPTH = 0.045;
+
 const BARK_PLATE_WALL = 0.14;
 // Peel: how many plates wide a fully curled strip is stretched across the
 // wood, how far its lower edge lifts against a whole rim, and what a curl
@@ -154,16 +154,14 @@ fn bark_plate_size(cell_scale: f32, girth: f32) -> f32 {
 // width; identity is the plate's own as colour reads it. The rest is for a
 // colour that changes whole from one plate to the next, the peel: this
 // plate's identity unfaded, where in the lattice the site across the nearer
-// boundary stands, the share of a pixel on this side of that boundary, and
-// how much the footprint keeps. The neighbour's own value is read by the peel
-// alone, where the peel is on: hashing it here would bill every plate.
+// boundary stands, and the share of a pixel on this side of that boundary.
+// Only the peel needs the neighbouring value.
 struct BarkPlate {
     relief: f32,
     identity: f32,
     own: f32,
     beside: vec3<f32>,
     side: f32,
-    kept: f32,
 };
 
 // One profile's face, dome and rim, integrated across its edge. Appearance
@@ -177,10 +175,6 @@ fn bark_plate_profile(edge: f32, pixel: f32, floor: f32, wall: f32,
         + profile.z * PEEL_LIFT * rim * smoothstep(0.0, 0.25, lean);
 }
 
-fn bark_plate_wall() -> f32 {
-    return mix(BARK_PLATE_WALL, 0.06, u.plate_profile.x);
-}
-
 // The network at a point, read at a footprint under half a plate. `structure`
 // is the identity row, the furrow width and the peel's curl.
 fn bark_plate_field(arc: vec2<f32>, along: f32, ridge_scale: f32, girth: f32,
@@ -192,7 +186,7 @@ fn bark_plate_field(arc: vec2<f32>, along: f32, ridge_scale: f32, girth: f32,
     let curl = select(0.0, structure.z, SMOOTH_BARK);
     let mean = bark_plate_mean(dome, bark_peel_lift(edge_lift, curl), structure.y);
     let size = bark_plate_size(plate.x, girth);
-    let far = BarkPlate(mean, 0.5, 0.5, vec3(0.5), 1.0, 0.0);
+    let far = BarkPlate(mean, 0.5, 0.5, vec3(0.5), 1.0);
     if (size <= 0.0) { return far; }
     let run = size * (1.0 + max(plate.y, 0.0));
     // A curling strip runs across the wood: its cell is wider than a plate,
@@ -209,10 +203,8 @@ fn bark_plate_field(arc: vec2<f32>, along: f32, ridge_scale: f32, girth: f32,
     // are measured in widths in both directions once the elongation below has
     // brought the cross-cut back, so their footprint is a width in both.
     let pixel = max(footprint.x, footprint.y) / size;
-    // A plate leaves the picture by its walls' edge integrals alone (fn-71):
-    // the caller keeps every footprint it reads the network at under half a
-    // plate, where an edge's integral stands for the wall it crosses, and
-    // averages more reads across a wider pixel instead of fading the band.
+    // The caller blends the wall integral into the plate mean from
+    // half a cell per pixel until the entire cell is unresolved.
     let elongated = 1.0 + max(plate.y, 0.0);
     // Where the surface stands in the network's own space: the circle
     // embedding in plate widths, and the trunk's run in cells of one plate.
@@ -264,7 +256,7 @@ fn bark_plate_field(arc: vec2<f32>, along: f32, ridge_scale: f32, girth: f32,
     let inside = clamp(edge / max(pixel, 1e-5), 0.0, 1.0);
     return BarkPlate(relief, mix(0.5, own, inside), own,
         select(vec3(0.5), warped + network.next / stretch, SMOOTH_BARK),
-        clamp(0.5 + edge / max(pixel, PEEL_FRAY), 0.5, 1.0), 1.0);
+        clamp(0.5 + edge / max(pixel, PEEL_FRAY), 0.5, 1.0));
 }
 
 // One plate's own value in 0..1, from its site's seed.
@@ -299,24 +291,22 @@ fn bark_plate_identity(circle: vec2<f32>, along: f32, radius: f32,
         return vec3(0.5, 0.0, 0.0);
     }
     let girth = 0.3 + 0.7 * smoothstep(2.5, 20.0, radius / ridge_scale);
+    let kept = bark_pass(max(footprint.x, footprint.y) / (plate.x * girth));
+    let maturity = smoothstep(1.0, 2.5, radius / ridge_scale)
+        * smoothstep(0.0, 0.002, min(plate.x, ridge_scale));
+    let share = structure.z * maturity;
+    if (kept <= 0.0) { return vec3(0.5, smooth_share(share), 0.0); }
     let arc = circle * radius / ridge_scale;
     let field = bark_plate_field(arc, along, ridge_scale, girth, footprint, vec2(0.5),
         plate, structure);
     // These authored plate controls are outside the atlas key. Keep the
     // resolved lip and dome as colour relief from this same network read.
     let mean = bark_plate_mean(plate.z, bark_peel_lift(plate.w, structure.z), structure.y);
-    let lip = (field.relief - mean) * bark_pass(max(footprint.x, footprint.y) / (plate.x * girth));
-    if (!SMOOTH_BARK || structure.z <= 0.0) { return vec3(field.identity, 0.0, lip); }
-    let share = structure.z * smoothstep(2.0, 5.0, 2.0 * radius / ridge_scale);
+    let own = mix(0.5, field.identity, maturity * kept);
+    let lip = (field.relief - mean) * kept;
+    if (!SMOOTH_BARK || structure.z <= 0.0) { return vec3(own, 0.0, lip); }
     let beside = bark_plate_beside(field.beside);
     let here = mix(smooth_presence(share, beside),
         smooth_presence(share, field.own), field.side);
-    return vec3(field.identity, mix(smooth_share(share), here, field.kept), lip);
-}
-
-// How deep the network cuts, in the units the rest of the field is written in:
-// a plate stands a fixed fraction of its own width proud of its furrow, and a
-// width is metres, so the ridge scale converts it.
-fn bark_plate_depth(plate: vec4<f32>, ridge_scale: f32, girth: f32) -> f32 {
-    return mix(BARK_PLATE_DEPTH, 0.03, u.plate_profile.x) * bark_plate_size(plate.x, girth) / max(ridge_scale, 1e-6);
+    return vec3(own, mix(smooth_share(share), here, kept), lip);
 }
