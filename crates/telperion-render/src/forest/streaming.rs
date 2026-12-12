@@ -784,7 +784,18 @@ mod tests {
         assert_eq!(forest.hero_pool.detail_curve_span(id), before);
         assert_eq!(forest.gpu_table.trees()[id], row);
         assert!(forest.needs_hero_refresh(id));
-        forest.trees[id].last_tier = ForestTier::Culled;
+        // A real cull retires both the visible tier and the remaining glide.
+        forest.policy.forced = None;
+        let away = Camera {
+            position: Vec3::new(0., 4., 24.),
+            target: Vec3::new(0., 4., 48.),
+            field_of_view: 48.,
+            near: 0.1,
+            far: 200.,
+        };
+        forest.render(&away, 512, 288).unwrap();
+        assert_eq!(forest.trees[id].last_tier, ForestTier::Culled);
+        assert_eq!(forest.trees[id].detail_blend, 0.);
         assert!(!forest.needs_hero_refresh(id));
         assert_ne!(
             forest

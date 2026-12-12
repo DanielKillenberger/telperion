@@ -29,6 +29,7 @@ R1–R3 cover the live valley, growth packing and verification. [Evidence](../ev
 ## Friction
 
 Host memory pressure delayed the first build by five minutes. Group jobs in one queue admission. The built-in browser lacked WebGPU, so use headless Vulkan for GPU checks. The cold Vitest setup took 150 seconds to build native helpers. Reuse the local build within this worktree. These are local setup costs.
+The final tour first hit its 180 s timeout during concurrent host load. The unchanged test passed after 14½ minutes waiting for an 8 GB queue slot. Schedule an idle window with at least 10 GB available. Shared-readonly reviewers could not open the queue lock. Keep heavy commands on the queued builder and give reviewers read-only access to results. Both are local setup issues.
 
 ## Review decisions
 
