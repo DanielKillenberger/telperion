@@ -388,21 +388,22 @@ function LandscapeViewer() {
             }
             const windMs = performance.now() - tWind0;
 
-            // The bounded renderer queue can hold a look-ahead mesh for 90
-            // frames. Keep feeding visible trees at most once per 45 ms.
+            // Decode at most one tree into the renderer's free upload slot.
+            // A predicted tree can wait there for 90 frames, so serve the
+            // closest ready tree in the current view before any prediction.
             let decodeMs = 0;
             let uploadedThisFrame = false;
-            if (
-              readyMeshesRef.current.length > 0 &&
-              now - lastUploadMs >= 45
-            ) {
-              const nextMesh = readyMeshesRef.current.shift();
+            const ready = readyMeshesRef.current;
+            if (ready.length && !active.hasPendingHeroes() && performance.now() - lastUploadMs >= 45) {
+              const nearest = active.wantedHeroes().find(id => ready.some(m => m.treeId === id));
+              const index = ready.findIndex(m => m.treeId === nearest);
+              const [nextMesh] = ready.splice(Math.max(0, index), 1);
               if (nextMesh) {
                 const tDec0 = performance.now();
                 active.submitHeroMeshBytes(nextMesh.treeId, nextMesh.bytes);
                 decodeMs = performance.now() - tDec0;
                 heroUploads += 1;
-                lastUploadMs = now;
+                lastUploadMs = tDec0;
                 uploadedThisFrame = true;
               }
             }
