@@ -83,7 +83,8 @@ fn bark_surface(surface: vec3f, mapped: vec3f, radius: f32, world: vec3f, n: vec
     let along = dpdx(world) * dv.x + dpdy(world) * dv.y;
     // Suppress subpixel cavity contrast before the final mip.
     let pixel = max(length(dpdx(world)), length(dpdy(world)));
-    let fine = 1.0 - 0.65 * smoothstep(0.0005, 0.0010, pixel);
+    let blur = smoothstep(0.0005, 0.0010, pixel);
+    let fine = 1.0 - 0.65 * blur;
     let span = max(length(dpdx(circle)), length(dpdy(circle)));
     let kept = 1.0 - smoothstep(0.24, 0.85, span);
     if (kept <= 0.0) {
@@ -117,7 +118,9 @@ fn bark_surface(surface: vec3f, mapped: vec3f, radius: f32, world: vec3f, n: vec
     let axis = cross(n, t);
     let up = axis * sign(dot(axis, along));
     let z = sqrt(max(0.02, 1.0 - dot(xy, xy)));
-    let normal = normalize(n * z + (t * xy.x + up * xy.y) * relief * strength);
+    // Average unresolved slopes more strongly than height and pigment.
+    let slope = relief * strength * (1.0 - 0.85 * blur);
+    let normal = normalize(n * z + (t * xy.x + up * xy.y) * slope);
     return BarkSample(normal, (packed.z - centre) * relief * strength,
         mix(1.0, packed.w, relief * strength), vec4f(detail.xy, 2.0 * fine * (detail.zw - centre)));
 }

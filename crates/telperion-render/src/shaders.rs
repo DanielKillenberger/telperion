@@ -122,7 +122,10 @@ pub(crate) fn forest_foliage_select() -> String {
 }
 
 pub(crate) fn forest_wood() -> String {
-    lit(include_str!("shaders/forest_wood.wgsl"))
+    lit(concat!(
+        include_str!("shaders/bark.wgsl"),
+        include_str!("shaders/forest_wood.wgsl")
+    ))
 }
 
 pub(crate) fn forest_foliage() -> String {
