@@ -173,11 +173,13 @@ fn emit_ring(r: u32) {
         if (dot(across, across) > 1e-12) { side = normalize(across); }
         var facing = -view - tg * dot(-view, tg);
         if (dot(facing, facing) > 1e-12) { facing = normalize(facing); } else { facing = p.normal; }
+        let width = select(max(p.radius, ribbon_coverage(p.radius, pixels_at(p.centre))),
+            p.radius, cfg.orthographic != 0u);
         let normals = array<vec3<f32>, 3>(-side, facing, side);
         for (var k = 0u; k < 3u; k++) {
             let n = normals[k];
             let angle = atan2(dot(n, p.binormal), dot(n, p.normal));
-            put(v + k, p.centre + side * (p.radius * (f32(k) - 1.0)), n, p.along, angle, p.radius);
+            put(v + k, p.centre + side * (width * (f32(k) - 1.0)), n, p.along, angle, p.radius);
         }
         if ((flags & QUAD) != 0u) {
             let a = previous.z;

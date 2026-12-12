@@ -937,6 +937,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". max ( 0 . 38 * near * tip / pixels )",
+    "classification": "algorithm",
+    "reason": "A perspective ribbon gains subpixel raster coverage near the viewer. Geometry counts and the grown radius are unchanged."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
     "site": "const SCALES : [ f64 ;",
     "classification": "algorithm",
     "reason": "The error scales a budget may draw at (host decision 2): a frame over budget coarsens evenly and names its scale; past the last it is refused by name. It limits drawing, never the tree."

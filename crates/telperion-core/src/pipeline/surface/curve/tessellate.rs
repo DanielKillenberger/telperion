@@ -303,9 +303,17 @@ impl Curve {
         } else {
             p.normal
         };
-        // At the wood's true width, which the multisampled rasteriser covers
-        // by its share (host decision 16).
-        let half = p.radius;
+        // The projected ribbon footprint matches ribbon.wgsl. Leave
+        // orthographic shadow and measurement views at the true width.
+        let mut half = p.radius;
+        if !viewer.orthographic {
+            let pixels = viewer.pixels_at(p.centre);
+            let near = crate::math::smoothstep(45.0, 105.0, pixels);
+            let tip = crate::math::smoothstep(0.035, 0.12, p.radius * pixels);
+            if pixels > 0.0 {
+                half = half.max(0.38 * near * tip / pixels);
+            }
+        }
         for (offset, normal) in [(-1.0, -side), (0.0, facing), (1.0, side)] {
             let angle = normal.dot(p.binormal).atan2_fixed(normal.dot(p.normal));
             let at = p.centre + side * (half * offset);

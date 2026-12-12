@@ -225,7 +225,8 @@ fn count_segments(
 
     var verts = 0u;
     var indices = 0u;
-    if (!is_root && r_px < RIBBON_CULL_PX) {
+    if (!is_root && r_px < RIBBON_CULL_PX &&
+        ribbon_coverage(max_r, cfg.forward.w / max(dist, cfg.eye.w)) == 0.0) {
         verts = 0u;
         indices = 0u;
     } else if (r_px < TUBE_START_PX) {
@@ -352,7 +353,8 @@ fn write_vertex(
 
 fn emit_ribbon_end(
     p: Point,
-    drawn_r: f32,
+    radius: f32,
+    taper: f32,
     tg: vec3<f32>,
     local_eye: vec3<f32>,
     v_at: u32,
@@ -367,6 +369,8 @@ fn emit_ribbon_end(
     } else {
         view = vec3<f32>(0.0, 0.0, 1.0);
     }
+    let pixels = cfg.forward.w / max(vlen, cfg.eye.w);
+    let drawn_r = max(radius * taper, ribbon_coverage(radius, pixels));
     let across = cross(tg, view);
     var side = p.binormal;
     if (dot(across, across) > 1e-10) {
@@ -542,8 +546,8 @@ fn emit_segments(
             cos_y,
         );
         let taper = select(smoothstep(RIBBON_CULL_PX, RIBBON_FULL_PX, r_px), 1.0, is_root);
-        emit_ribbon_end(p0, r0 * taper, tg, local_eye, v_dst, clear, seg.tree_id, local_limb);
-        emit_ribbon_end(p1, r1 * taper, tg, local_eye, v_dst + 3u, clear, seg.tree_id, local_limb);
+        emit_ribbon_end(p0, r0, taper, tg, local_eye, v_dst, clear, seg.tree_id, local_limb);
+        emit_ribbon_end(p1, r1, taper, tg, local_eye, v_dst + 3u, clear, seg.tree_id, local_limb);
         out_indices[i_dst + 0u] = v_dst + 0u;
         out_indices[i_dst + 1u] = v_dst + 1u;
         out_indices[i_dst + 2u] = v_dst + 3u;
