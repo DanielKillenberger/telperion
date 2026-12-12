@@ -16,7 +16,7 @@ fn leaf_scatter(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, behind: vec3f
     let depth = relief_depth.y / max(1.0-relief_depth.y, 0.001) * (1.0 + relief_depth.x);
     let beam = transmitted(n,eye,sun,row.rgb,row.w,depth,1.0);
     let broad = row.rgb * (row.w * diffuse * exp(-depth));
-    let warm = 1.0 + vec3f(0.44,0.17,-0.16)*shell;
-    return incident * warm * (beam*(1.0-0.82*diffuse) + broad*max(dot(-n,sun),0.0))
+    let warm = 1.0 + vec3f(0.35,0.08,-0.18)*shell;
+    return incident * warm * (beam*(1.0-diffuse) + broad*max(dot(-n,sun),0.0))
         + behind*broad;
 }

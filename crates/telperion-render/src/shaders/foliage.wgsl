@@ -209,12 +209,19 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     }
     let uv = vec2f(in.coord.x, 0.5 + 0.5*in.coord.y);
     let layer = i32(u.atlas_layers.y);
-    let shape = textureSample(leaf_atlas_a, leaf_clamp, uv, layer);
-    let surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
+    var shape = textureSample(leaf_atlas_a, leaf_clamp, uv, layer);
+    var surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
+    // The flower block has positive stamen width even for a zero-length
+    // rachis. Petals have their own uniform transmission, no leaf texture.
+    let flower = u.stalk.z > 0.0;
+    if (flower) {
+        shape = vec4f(vec2f(128.0/255.0), 0.0, u.leaf_detail.w/(1.0+u.leaf_detail.w));
+        surface = vec4f(1.0-u.leaf_colour_detail.z, 128.0/255.0, 0.0, 0.0);
+    }
     let n = leaf_normal(geometric, in.world, in.coord, shape.xy, select(-1.0,1.0,front));
     let width = max(pixel.x,pixel.y);
     let subpixel = smoothstep(0.12,1.0,width);
-    let margin = mix(surface.z, u.leaf_colour_detail.w, smoothstep(0.5,2.0,width));
+    let margin = mix(surface.z, select(u.leaf_colour_detail.w,0.0,flower), smoothstep(0.5,2.0,width));
     let modulation = 1.0 + 0.42*shape.z
         + u.leaf_colour_detail.y * ((surface.y - 128.0/255.0)/0.49);
     let hue = mix(u.leaf_variation.x, u.leaf_variation.y, in.leaf.x);
@@ -240,7 +247,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         u.leaf_front.rgb, interior, exposed);
     let shaded = mix(light.below,light.above,0.5 + 0.5*lit.y)*own;
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
-    let shell = (1.0-in.leaf.z)*(1.0-in.withered);
+    let shell = select((1.0-in.leaf.z)*(1.0-in.withered),0.0,flower);
     let through = leaf_scatter(n,eye,sun,incident,behind,u.transmission,
         shape.zw,u.canopy.z,shell)*own;
 
@@ -249,7 +256,8 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let mirrors = LeafMirrors(u.leaf_reflection, u.reflectance.y, u.reflectance.z,
         sqrt(mix(polish*polish,1.0,subpixel)), u.canopy.w);
     let mirror = reflect(-eye,n);
-    let environment = ambient(mirror)*light.exposed*own;
+    let blur = select(rough,mirrors.polish,!front && mirrors.back.w > 0.0);
+    let environment = valley_env_radiance(mirror,blur)*light.exposed*own;
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
         environment,mirrors,front,margin,rough,subpixel);
     // A flower's stalk is the shoot's young wood (fn-253): its colour under

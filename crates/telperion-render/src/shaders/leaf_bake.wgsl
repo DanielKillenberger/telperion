@@ -1,7 +1,7 @@
 // One continuous field in (distance along, signed distance across). The
 // lattice lives entirely in UV. Only its interpolant sees the row's scales.
 fn lattice(cell: vec2f) -> f32 {
-    var h = u32(cell.x) * 1597334677u ^ u32(cell.y) * 3812015801u;
+    var h = (u32(cell.x) * 1597334677u) ^ (u32(cell.y) * 3812015801u);
     h = (h ^ (h >> 16u)) * 2246822519u;
     return f32(h >> 8u) / 8388608.0 - 1.0;
 }
@@ -65,12 +65,13 @@ fn tissue_sample(uv: vec2f, p: BakeInputs, resolve: f32) -> TissueSample {
     let cup = vec2f(0.09*(s-0.5), side*(0.05 + 0.1*camber + 0.53*roundness));
     let normal = normalize(vec3f(cup + slopes + cells.yz*0.24, 1.0));
     let resolved = normalize(vec3f(cup + slopes + grain.yz*0.24, 1.0));
-    let rough = clamp(1.0 - 1.28*sqrt(p.x.w) + 0.12*relief + 0.16*grain.x, 0.32, 1.0);
+    let rough = clamp(1.0 - 0.74*sqrt(p.x.w) + 0.12*relief + 0.16*grain.x, 0.24, 1.0);
 
     let edge = max(s,r);
     let margin = smoothstep(-0.001,0.001,edge-1.0+p.y.z) * min(1.0,p.y.z*512.0);
-    let thin = max(margin, smoothstep(0.80,1.0,edge))*(1.0-roundness);
-    let depth = p.x.z * (0.87 - 0.16*thin + 1.5*relief + 0.17*mottle + 0.06*grain.x);
+    // A coloured band may cover half the leaf. Only its outer lip is papery.
+    let thin = smoothstep(0.96-0.35*p.y.z,1.0,edge)*(1.0-roundness);
+    let depth = p.x.z * (1.0 - 0.24*thin + 1.5*relief + 0.08*warp + 0.06*grain.x);
     return TissueSample(vec4f(resolved.xy, relief, depth), vec3f(rough, mottle, margin), normal);
 }
 

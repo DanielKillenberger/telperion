@@ -407,7 +407,8 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let mirrors = LeafMirrors(mat.leaf_reflection, mat.leaf_detail.z, mat.leaf_colour_detail.z,
         sqrt(mix(polish*polish,1.0,subpixel)), mat.canopy.w);
     let mirror = reflect(-eye,n);
-    let environment = ambient(mirror)*light.exposed;
+    let blur = select(rough,mirrors.polish,!front && mirrors.back.w > 0.0);
+    let environment = valley_env_radiance(mirror,blur)*light.exposed;
     let radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
         environment,mirrors,front,margin,rough,subpixel);
     return vec4<f32>(tone(forest_haze(in.world, max(radiance, vec3<f32>(0.0)))), 1.0);

@@ -158,7 +158,7 @@ fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec
     let visible = select(-n,n,dot(n,eye)>=0.0);
     let sky_given = mix(sheen(visible,eye,back),back,subpixel);
     let cuticle = mix(sheen(visible,eye,m.sheen),m.sheen,subpixel)*(1.0-sky_given);
-    let indirect = (colour*ambient_light + through)*(1.0-sky_given)
+    let indirect = (colour*ambient_light + through)*(1.0-sky_given-cuticle)
         + environment*(m.back.rgb*sky_given + cuticle);
     return indirect + direct*colour*(1.0-glint.x-added*share)
         + incident*cosine*(metal + glint.x*glint.y);

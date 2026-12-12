@@ -112,7 +112,8 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     for (var i=0u;i<4u;i++) {
         let angle = f32(i)*0.15;
         let eye = vec3f(sin(angle),0,cos(angle));
-        light[i] = leaf_scatter(n,eye,-n,vec3f(1),vec3f(0),vec4f(1),shape.zw,0.5,1.0).g;
+        let diffuse = select(0.5,1.0,id.y == 1u);
+        light[i] = leaf_scatter(n,eye,-n,vec3f(1),vec3f(0),vec4f(1),shape.zw,diffuse,1.0).g;
     }
     rows[at+2u] = light;
 }
@@ -202,6 +203,8 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         assert!(flat[8..]
             .windows(2)
             .all(|x| x[0] > x[1] && x[0] - x[1] < 0.1));
+        // The second mip was probed at the fully diffuse endpoint.
+        assert_eq!(rows[32][8], rows[32][11]);
         let thicker = slots[4][13][8];
         assert!(thicker < flat[8] && thicker > flat[8] * 0.95);
         assert_eq!(flat[7], 0.);
@@ -314,5 +317,26 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
             );
         }
         assert!((levels[0] - levels[1]).abs() > 10., "{levels:?}");
+
+        // Put only the floret pass on stage. A leaf-only change must not
+        // imprint the tree's venation or coloured margin on this organ.
+        let mut flowers = tree;
+        flowers.organ = Some(flowers.foliage.clone());
+        flowers.foliage.instances = Instances::new(Reference::spanning(min, max));
+        family.bloom.rachis = 0.;
+        hero.submit(&flowers).unwrap();
+        hero.set_family(&family);
+        let plain = render(&mut hero, &camera, 128, 128).unwrap();
+        assert!(plain.stats.instances > 0);
+        family.material.vein_contrast = 0.;
+        family.material.margin_width = 0.4;
+        family.material.margin_red = 0.7;
+        family.material.blade_grain_strength = 0.;
+        hero.set_family(&family);
+        let changed = render(&mut hero, &camera, 128, 128).unwrap();
+        assert!(
+            plain.rgba == changed.rgba,
+            "leaf detail leaked into a floret"
+        );
     }
 }
