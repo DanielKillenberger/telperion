@@ -104,3 +104,62 @@ fn crown_chord(position: vec3<f32>, direction: vec3<f32>, centre: vec3<f32>,
 fn through_crown(chord: f32, shade: f32) -> f32 {
     return max(1.0 - shade * chord, 0.0);
 }
+
+// Same filtered cuticle, sky and ground exchange for either draw path.
+struct LeafLight {
+    above: vec3f,
+    below: vec3f,
+    exposed: f32,
+}
+
+fn leaf_light(sky: vec3f, ground: vec3f, front: vec3f, interior: f32,
+    exposed: f32) -> LeafLight {
+    let indirect = sky * (1.0-exposed) * (0.07 + 0.45*front);
+    return LeafLight(sky*exposed + indirect, sky*ground*(0.5*interior + 0.5*exposed) + indirect, exposed);
+}
+
+fn leaf_roughness(surface: vec4f, subpixel: f32) -> f32 {
+    // Normal variance is stored at eight times its physical value.
+    let squared = min(1.0, surface.x*surface.x + 0.5*surface.w);
+    return sqrt(mix(squared,1.0,subpixel));
+}
+
+struct LeafMirrors {
+    back: vec4f,
+    cuticle: f32,
+    rim: f32,
+    polish: f32,
+    sheen: f32,
+}
+
+fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec3f,
+    colour: vec3f, ambient_light: vec3f, through: vec3f, environment: vec3f,
+    m: LeafMirrors, front: bool, margin: f32, rough: f32, subpixel: f32) -> vec3f {
+    let back = select(m.back.w,0.0,front);
+    let cosine = max(dot(n,sun),0.0);
+    var glint = vec2f(0.0);
+    var silver = vec2f(0.0);
+    var rim = vec2f(0.0);
+    if (cosine > 0.0 && any(incident > vec3f(0.0))) {
+        if (front && m.cuticle > 0.0) {
+            glint = highlight(n,sun,eye,m.cuticle,rough);
+            glint.x -= subpixel*max(glint.x-m.cuticle,0.0);
+        }
+        if (back > 0.0) {
+            silver = highlight(n,sun,eye,back,m.polish);
+        }
+        if (m.rim > 0.0 && margin > 0.0) {
+            rim = highlight(n,sun,eye,m.rim,m.polish);
+        }
+    }
+    let added = silver.x + margin*rim.x;
+    let share = min(1.0, (1.0-glint.x)/max(added,1e-6));
+    let metal = (m.back.rgb*(silver.x*silver.y) + colour*(margin*rim.x*rim.y))*share;
+    let visible = select(-n,n,dot(n,eye)>=0.0);
+    let sky_given = mix(sheen(visible,eye,back),back,subpixel);
+    let cuticle = mix(sheen(visible,eye,m.sheen),m.sheen,subpixel)*(1.0-sky_given);
+    let indirect = (colour*ambient_light + through)*(1.0-sky_given)
+        + environment*(m.back.rgb*sky_given + cuticle);
+    return indirect + direct*colour*(1.0-glint.x-added*share)
+        + incident*cosine*(metal + glint.x*glint.y);
+}

@@ -194,3 +194,20 @@ fn leaf_transform(words: vec3<u32>, box_min: vec3<f32>, box_extent: vec3<f32>) -
         vec4<f32>(at, 1.0),
     );
 }
+
+// Resolve the two axes of signed leaf coordinates on the actual triangle,
+// including reflected UVs. A degenerate mapping contributes no tilt.
+fn leaf_normal(n: vec3f, world: vec3f, coord: vec2f, encoded: vec2f, face_sign: f32) -> vec3f {
+    let dx = dpdx(world);
+    let dy = dpdy(world);
+    let cx = dpdx(coord);
+    let cy = dpdy(coord);
+    let along = dx*cy.y - dy*cx.y;
+    let across = dy*cx.x - dx*cy.x;
+    let orientation = sign(cx.x*cy.y - cy.x*cx.y) * face_sign;
+    let tilt = (encoded - 128.0/255.0) * (orientation/0.49);
+    let t = along * inverseSqrt(max(dot(along,along),1e-24));
+    let b = across * inverseSqrt(max(dot(across,across),1e-24));
+    let offset = tilt.x*t + tilt.y*b;
+    return normalize(n + (offset - n*dot(n,offset)));
+}

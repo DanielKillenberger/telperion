@@ -80,3 +80,239 @@ pub(super) fn inputs(m: &MaterialParams, anatomy: Anatomy) -> super::Inputs {
         geometry: anatomy.geometry,
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use crate::{
+        buffer,
+        device::Gpu,
+        material_atlas::{Cache, Pair},
+        shaders,
+    };
+
+    // Read real quantized atlas slices at fixed coordinates. Each row returns
+    // shape, surface, then on-axis and off-axis transmission under white light.
+    fn probe(gpu: &Gpu, pair: &Pair) -> Vec<[f32; 12]> {
+        let source = include_str!("../shaders/transmission.wgsl").to_owned()
+            + r#"
+@group(0) @binding(0) var a: texture_2d_array<f32>;
+@group(0) @binding(1) var b: texture_2d_array<f32>;
+@group(0) @binding(2) var<storage,read_write> rows: array<vec4f>;
+@compute @workgroup_size(32)
+fn probe(@builtin(global_invocation_id) id: vec3u) {
+    let mip = i32(id.y);
+    let xy = vec2i(197, 256 + 8*i32(id.x)) >> vec2u(id.y);
+    let shape = textureLoad(a,xy,i32(id.z),mip);
+    let surface = textureLoad(b,xy,i32(id.z),mip);
+    let at = 3u*(id.x + 32u*(id.y + 10u*id.z));
+    rows[at] = shape;
+    rows[at+1u] = surface;
+    let n = vec3f(0,0,1);
+    var light = vec4f(0);
+    for (var i=0u;i<4u;i++) {
+        let angle = f32(i)*0.15;
+        let eye = vec3f(sin(angle),0,cos(angle));
+        light[i] = leaf_scatter(n,eye,-n,vec3f(1),vec3f(0),vec4f(1),shape.zw,0.5,1.0).g;
+    }
+    rows[at+2u] = light;
+}
+"#;
+        let module = shaders::module(gpu, "leaf probe", source);
+        let pipeline = gpu
+            .device
+            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: None,
+                layout: None,
+                module: &module,
+                entry_point: Some("probe"),
+                compilation_options: Default::default(),
+                cache: None,
+            });
+        let mut output = None;
+        buffer::reserve(
+            gpu,
+            &mut output,
+            "leaf probes",
+            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            32 * 10 * 48 * u64::from(pair.layers()),
+        );
+        let output = output.unwrap();
+        let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&pair.views[0]),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&pair.views[1]),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: output.buffer().as_entire_binding(),
+                },
+            ],
+        });
+        let mut encoder = gpu.encoder(&Default::default());
+        {
+            let mut pass = encoder.begin_compute_pass(&Default::default());
+            pass.set_pipeline(&pipeline);
+            pass.set_bind_group(0, &group, &[]);
+            pass.dispatch_workgroups(1, 10, pair.layers());
+        }
+        gpu.submit([encoder.finish()]);
+        bytemuck::cast_slice(&buffer::read(gpu, &output).unwrap()).to_vec()
+    }
+
+    #[test]
+    fn leaf_optics_follow_the_row_and_never_the_slot() {
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let cache = Cache::new(&gpu, shaders::leaf_bake(), wgpu::AddressMode::ClampToEdge);
+        let pair = Pair::new(&gpu, 26);
+        let base = [
+            7., 0.55, 0.6, 0.25, 90., 0.32, 0.05, 5., 0.12, 0.034, 0.016, 0.12,
+        ];
+        for layer in 0..pair.layers() {
+            let mut p = base;
+            if layer >= 2 {
+                p[(layer as usize - 2) % 12] += if layer < 14 { 0.01 } else { -0.01 };
+            }
+            pair.bake(&gpu, &cache.pipeline, layer, &p);
+        }
+        let rows = probe(&gpu, &pair);
+        let slots = rows.chunks_exact(320).collect::<Vec<_>>();
+        assert_eq!(slots[0], slots[1]);
+        for (dial, slot) in slots[2..].iter().enumerate() {
+            // A narrow edge can cross one probe. The field away from it
+            // cannot reseed as a result of either 0.01 step on each dial.
+            let mean = (0..32)
+                .map(|i| (0..8).map(|c| (slot[i][c] - rows[i][c]).abs()).sum::<f32>())
+                .sum::<f32>()
+                / 32.;
+            assert!(mean < 0.12, "dial {dial} moved {mean} per texel");
+        }
+        let rib = rows[0];
+        let flat = rows[13];
+        assert!(rib[2] > flat[2] + 0.2 && rib[3] > flat[3]);
+        assert!(rib[8] < flat[8] * 0.75);
+        assert!(flat[8..]
+            .windows(2)
+            .all(|x| x[0] > x[1] && x[0] - x[1] < 0.1));
+        let thicker = slots[4][13][8];
+        assert!(thicker < flat[8] && thicker > flat[8] * 0.95);
+        assert_eq!(flat[7], 0.);
+        assert!(rows[9 * 32][7] > 0.01);
+    }
+
+    #[test]
+    fn hero_and_batched_forest_light_the_same_isolated_element() {
+        use crate::{
+            render, Camera, ForestRenderer, ForestTier, Renderer, SceneRow, TierPolicy,
+            STILL_FORMAT,
+        };
+        use telperion_core::{
+            foliage::{Instances, Reference},
+            math::Vec3,
+            mesh::{Foliage, TreeMesh},
+            pipeline::executor,
+            surface::Bounds,
+            Family,
+        };
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let mut family = Family::default();
+        let m = &mut family.material;
+        m.vein_contrast = 0.6;
+        m.transmission_strength = 0.45;
+        m.diffuse_transmission = 0.5;
+        m.blade_grain_scale = 64.;
+        m.blade_grain_strength = 0.2;
+        m.hue_range_low = 0.;
+        m.hue_range_high = 0.;
+        m.brightness_range_low = 0.;
+        m.brightness_range_high = 0.;
+        m.interior_darkening = 0.;
+        let element = executor::element(family.element).unwrap();
+        let min = Vec3::new(-0.1, 1., -0.1);
+        let max = Vec3::new(0.1, 1.2, 0.1);
+        let mut instances = Instances::new(Reference::spanning(min, max));
+        instances.push(&[
+            1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 1., 0., 1.,
+        ]);
+        let tree = TreeMesh {
+            wood: None,
+            curve: Default::default(),
+            foliage: Foliage { element, instances },
+            organ: None,
+            bounds: Bounds { min, max },
+            motion: Default::default(),
+        };
+        let camera = Camera {
+            position: Vec3::new(0., 1.055, 0.25),
+            target: Vec3::new(0., 1.055, 0.),
+            field_of_view: 38.,
+            near: 0.001,
+            far: 10.,
+        };
+        let mut hero = Renderer::with_samples(gpu.clone(), STILL_FORMAT, 1);
+        hero.submit(&tree).unwrap();
+        hero.set_family(&family);
+        hero.set_figure(false);
+        let mut forest = ForestRenderer::with_samples(gpu, STILL_FORMAT, 1);
+        forest.set_tier_policy(TierPolicy {
+            forced: Some(ForestTier::Mid),
+            ..Default::default()
+        });
+        // Occupy slot zero with another material outside the frustum.
+        // The visible Mid draw must fetch layer one while Hero fetches zero.
+        let mut other = family.clone();
+        other.material.thickness = 8.;
+        forest
+            .add_tree(
+                &tree,
+                &other,
+                crate::TreePlacement::new(Vec3::new(30., 0., 0.), 0.),
+            )
+            .unwrap();
+        forest.add_tree(&tree, &family, Default::default()).unwrap();
+        let mut levels = Vec::new();
+        for azimuth in [15., 180.] {
+            let scene = SceneRow {
+                sun_azimuth: azimuth,
+                sun_elevation: 15.,
+                ..Default::default()
+            };
+            hero.set_scene(scene);
+            forest.set_scene(scene);
+            let a = render(&mut hero, &camera, 128, 128).unwrap();
+            let b = forest.render(&camera, 128, 128).unwrap();
+            assert_eq!(forest.last_stats().mid_trees, 1);
+            assert_eq!(b.stats.instances, 1);
+            // Avoid silhouette coverage, ground and sky. Compare the centre of
+            // the actual leaf under identical light, allowing raster rounding.
+            let mut error = 0.;
+            let mut green = 0.;
+            for y in 52..76 {
+                for x in 56..72 {
+                    let at = 4 * (128 * y + x);
+                    green += f64::from(a.rgba[at + 1]);
+                    for c in at..at + 3 {
+                        error += f64::from(a.rgba[c].abs_diff(b.rgba[c]));
+                    }
+                }
+            }
+            levels.push(green / 384.);
+            assert!(
+                error / (384. * 3.) < 2.,
+                "mean channel error {}",
+                error / (384. * 3.)
+            );
+        }
+        assert!((levels[0] - levels[1]).abs() > 10., "{levels:?}");
+    }
+}
