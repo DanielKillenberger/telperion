@@ -2,7 +2,7 @@
 
 12 Dec 2026. Base `e2045acf3fb0db36dcf688bc104fd1b96a47e381`. All native runs use the ci profile and the desktop RTX 3080 under the 8 GiB, four-thread queue. The [R3 report](../continuous-tree-space-fidelity/SUMMARY.md#r3-integration) gives the historical 12.575750 ms and 1,098.06 MiB reference. That capture predates the final Hero arrival and free-look changes. The coordinator approved this comparison and one candidate-only valley run.
 
-The coordinator approved [Tree Studio grain](#tree-studio-grain) at 885013806 following the [live canvas comparison](#live-canvas-comparison) and [walk-distance proof](#walk-distance-checkpoint). [Final measurements](#final-measurements) cover the subsequent filter optimization.
+The coordinator approved [Tree Studio grain](#tree-studio-grain) at 885013806 following the [live canvas comparison](#live-canvas-comparison) and [walk-distance proof](#walk-distance-checkpoint). [Final measurements](#final-measurements) cover the subsequent filter optimization. [Revised timings](#revised-five-pair-timings) cover the review fixes.
 
 ## Matched protocol
 
@@ -23,7 +23,7 @@ The 1920×1080 Hero timing uses `frames` in bare-close mode with seed 7, preset 
 
 A warm diffuse cavity floor, Oren–Nayar azimuth term and strand-oriented dielectric highlight retain the sky and ground bounce. The relief affects shading and view displacement inside the geometric silhouette.
 
-The two wood paths share projection, relief, shadow, grain and direct response. Hero retains its editable depth scaling and analytic bark markings. The batched material row carries old and young furrow, ridge and occlusion, without Hero's depth override or analytic marking controls. The forest keeps its own ambient valley reflection and haze.
+The two wood paths share projection, relief, shadow, grain and direct response. Both paths read the authored depth strength, including zero. Hero also retains its analytic bark markings. The batched material row carries old and young furrow, ridge and occlusion. The forest keeps its own ambient valley reflection and haze.
 
 Both foliage passes call the shared filter and leaf optics. Two normal-variance-filtered GGX lobes split the highlight. The wax layer maps an authored 0.04 reference to 0.0324, with analytic directional escape loss approximating multiple scattering. This is an approximation to Kulla–Conty, without a new lookup table. The thin slab uses an index of 1.44, a normal-bent forward lobe, vein-dependent optical depth and stronger red and blue absorption where green dominates. The bake strengthens cell and vein slopes in the existing mip chain. The GPU probe checks the resolved peak, off-axis response, finiteness and the final rough endpoint.
 
@@ -117,21 +117,21 @@ Bundled headless Chromium ran on NVIDIA Ampere with rgba8unorm-srgb canvas views
 | Oak, 3 m | [PNG](raw/browser/paused/oak-branches-3m.png) | [PNG](raw/browser/oak-branches-3m.png) | The upper right fork retains lighter plates with finer striations around the joint. |
 | Oak, 8 m | [PNG](raw/browser/paused/oak-8m.png) | [PNG](raw/browser/oak-8m.png) | Broad facets remain visible on the main limbs. The difference on small outer branches is subtler than on beech. |
 
-The fresh Wasm is 2,670,397 bytes. The renderer build, typecheck and rustfmt passed. Inside the 8 GiB four-thread scope the final log recorded 243 library tests passed, including all eight live bark tests. All five active conformance cases passed. Forest continuity again reported zero prewarm pixel changes and stopped MAD 0.0000. The shell ended with SIGTERM after logging the final transmission result, so I repeated the requested checks in the foreground. All 15 tests across bark_detail, smooth_bark, smooth_means, lobe_shade, prefix_lod and transmission and both enabled compile_size tests passed. Beech resolution mean/p95 was 1.2914/3.50 and birch was 3.6792/12.50. The oak trunk was 3.7225/14.25, exactly at the p95 limit. Grazing oak and spruce had zero redraw error.
+The 885013806 Wasm was 2,670,397 bytes. The renderer build, typecheck and rustfmt passed. Inside the 8 GiB four-thread scope the final log recorded 243 library tests passed, including all eight live bark tests. All five active conformance cases passed. Forest continuity again reported zero prewarm pixel changes and stopped MAD 0.0000. The shell ended with SIGTERM after logging the final transmission result, so I repeated the requested checks in the foreground. All 15 tests across bark_detail, smooth_bark, smooth_means, lobe_shade, prefix_lod and transmission and both enabled compile_size tests passed. Beech resolution mean/p95 was 1.2914/3.50 and birch was 3.6792/12.50. The oak trunk was 3.7225/14.25, exactly at the p95 limit. Grazing oak and spruce had zero redraw error.
 
 ## Final measurements
 
 The [approved comparison sheet](studio.jpg) shows Tree Studio with the canvas correction on the left (3d1f2a6fd) and the subsequent grain fix on the right (885013806). Rows follow the four cameras above. At that checkpoint the first five complete pairs versus e2045acf3 missed the close-view target. Oak added 0.4301 ms (0.4208 to 0.4444), birch added 0.1607 ms (0.1003 to 0.3124) and the grove trunk added 0.727 ms (0.720 to 0.732). The grove wide view added 0.003 ms and establishing added 0.037 ms.
 
-The final filter changes only the evaluation of the two micro-grain octaves. Projecting the pixel box onto the smoothstep basis gives a second-order approximation with four hashes per octave. For the symmetric basis b on [−1,1], the integrals of b², b′² and b″² are 26/35, 12/5 and 24. Dividing each successive ratio by 24 gives 7/52 for value and 5/12 for slope. The reciprocal fit matches the small-width response, stays positive and gives way to the existing Nyquist fade. It approximates the integral near lattice boundaries. There is no distance-based mip bias or change to the limb, parallax or bake controls.
+The fixed-cost filter at 9351f1de6 changes only the evaluation of the two micro-grain octaves. Projecting the pixel box onto the smoothstep basis gives a second-order approximation with four hashes per octave. For the symmetric basis b on [−1,1], the integrals of b², b′² and b″² are 26/35, 12/5 and 24. Dividing each successive ratio by 24 gives 7/52 for value and 5/12 for slope. The reciprocal fit matches the small-width response, stays positive and gives way to the existing Nyquist fade. It approximates the integral near lattice boundaries. There is no distance-based mip bias or change to the limb, parallax or bake controls.
 
 I compared all four fresh [Chromium captures](raw/browser/opt1/) with 885013806 using the same adapter, camera, bare tree and sRGB view. Thin bark striations still connect the grey beech trunk to its side limb, and the sunlit oak forks retain chiseled faces and recessed seams. On the four sheet crops the mean absolute changes in 8-bit RGB were 0.04571, 0, 0.01519 and 0. Both closer crops had a p99 difference of one level. Crop bounds in the same order are 790×735 at (774,180), 690×685 at (742,208), 930×620 at (958,0) and 810×750 at (595,102). Browser errors were empty. The Wasm build (2,672,445 bytes) and TypeScript checks passed.
 
 The native batch on this filter passed all 243 active library tests and 37 active tests across 14 selected integration binaries, with five existing ignores overall. The cross-resolution mean and p95 were 3.7183 and 14.25 on oak, 1.2761 and 3.50 on beech and 3.6607 and 12.50 on birch. Both grazing redraws were exact. The asynchronous forest test promoted four Heroes in motion with 0.0000 maximum stopped MAD. Prewarm changed zero shadow pixels. No limits changed.
 
-### Paired RTX 3080 timings
+### Paired RTX 3080 timings before review
 
-The methodology is frozen in [Matched protocol](#matched-protocol). The first two entries are Hero. All others are eight-tree views. Each cell gives the median and the full range in ms. Differences use each whole pair. Four Hero reports in attempts 2, 4 and 5 failed the built-in p95 contention check and gave no p50. The first five complete valid pairs, attempts 1, 3, 6, 7 and 8, include a large outlier in attempt 3. All 20 retained Hero reports were valid and all ten grove runs reported **22,369,600 atlas bytes**, unchanged at 512² with ten mips and 4+4 layers. [Local timing log](raw/opt1-valid.log).
+These measurements cover 9351f1de6, the build captured in the valley below. The methodology is frozen in [Matched protocol](#matched-protocol). The first two entries are Hero. All others are eight-tree views. Each cell gives the median and the full range in ms. Differences use each whole pair. Four Hero reports in attempts 2, 4 and 5 failed the built-in p95 contention check and gave no p50. The first five complete valid pairs, attempts 1, 3, 6, 7 and 8, include a large outlier in attempt 3. All 20 retained Hero reports were valid and all ten grove runs reported **22,369,600 atlas bytes**, unchanged at 512² with ten mips and 4+4 layers. [Local timing log](raw/opt1-valid.log).
 
 | 1080p | e2045acf3 | Candidate | Paired delta |
 |---|---:|---:|---:|
@@ -176,6 +176,42 @@ I inspected each of the eight captures.
 
 Mean of the eight reported totals was **12.765500 ms**. Three poses exceeded 16.67 ms. The difference from the [historical R3 reference](../continuous-tree-space-fidelity/SUMMARY.md#one-1024-tree-flight-at-1920--1080) is **+0.189750 ms**. That run predates e2045acf3, in particular its earlier Hero activation. At 11.5 s the surface pass alone accounted for 1.84 ms compared to 0.00 in R3. There is no exact 1,024-tree A/B timing or memory attribution.
 
-**The 1,138.91 MiB settled peak missed the 1,100 MiB cap by 38.91 MiB.** The final frame also held 1,138.91 MiB. The historical peak was 1,098.06 MiB. Wood reported 460.18 MiB versus 419.34 previously, accounting for the difference within rounding. Foliage was 420.97 MiB, Hero pool 171.85 MiB, terrain 49.97 MiB, GPU table 0.71 MiB, undergrowth 4.00 MiB and post 9.89 MiB. The atlas reported exactly **22,369,600 bytes** with four live bark and four live leaf layers. ForestRenderer::gpu_bytes in forest/renderer.rs accounts for wood arenas, shadow buffers and uniforms separately from the material atlas. None of those allocation paths or the example differ from e2045acf3 in this branch. The historical comparison cannot isolate which of the earlier changes increased wood residency. No further large capture was run.
+**The 1,138.91 MiB settled peak missed the 1,100 MiB cap by 38.91 MiB.** The last pose also held 1,138.91 MiB. The historical peak was 1,098.06 MiB. Wood reported 460.18 MiB versus 419.34 previously, accounting for the difference within rounding. Foliage was 420.97 MiB, Hero pool 171.85 MiB, terrain 49.97 MiB, GPU table 0.71 MiB, undergrowth 4.00 MiB and post 9.89 MiB. The atlas reported exactly **22,369,600 bytes** with four live bark and four live leaf layers. ForestRenderer::gpu_bytes in forest/renderer.rs accounts for wood arenas, shadow buffers and uniforms separately from the material atlas. None of those allocation paths or the example differ from e2045acf3 in this branch. The historical comparison cannot isolate which of the earlier changes increased wood residency. No further large capture was run.
 
 The coordinator accepted the absolute miss as an external base-branch wood allocation issue for this materials PR. The +40.84 MiB wood difference is relative to historical R3. The material allocation is unchanged. No forest allocation change or second valley run is authorized.
+
+## Material endpoint fixes
+
+The new fixed-mesh bark_detail regression failed on the first implementation. Switching young furrow strength from 0.1 to 1.0 changed the trunk even with zero ridge scale. The revised bake uses ridge width for the shared cut profile and limits the main plate shoulder to nonzero axial scale. Per-pixel strength follows the local radius. The two atlas inputs for pore and curl coverage now remain separate until the bake. Their union supplies loose skin. The new regression checks the smooth endpoint and the fully mature endpoint for exact equality while requiring a difference on a young ridged control.
+
+The Forest table replaces an unread smooth flag with the authored depth. An explicit row test covers the value. The byte layout and allocations remain unchanged. At zero there is no view walk or horizon march. Hero retains its additional analytic plate lift.
+
+The five-pair establishing result before review was positive in every pair. In three-pair diagnostics, applying an additional physical cutoff to leaf lobes returned +0.021 ms, a simplified reflected endpoint +0.016 ms and reorganizing shadow taps +0.027 ms. None gave a reliable improvement. Restoring the original leaf optics in isolation still cost +0.025 ms. Those experiments were discarded. A Forest twig spanning at most 0.55 pixel in radius now uses its base pigment and mottle under the same direct and ambient light, transitioning continuously to full relief by 1.5 pixels. The common frame computes derivatives before that branch. This brought the establishing median change to −0.044 ms in the three-pair diagnostic.
+
+### Revised five-pair timings
+
+Same RTX 3080, e2045acf3 binaries and cameras as above. Each cell gives the median in ms and the range across five interleaved pairs. Deltas use the difference within each pair. All 20 Hero timestamp reports were valid. All ten Forest readings gave 22,369,600 atlas bytes. The final guard against plate pigment on ridgeless bark has GPU test coverage. It is the identity at every measured preset's ridge scale (at least 0.002 m).
+
+| 1080p | e2045acf3 | Candidate | Paired delta |
+|---|---:|---:|---:|
+| oregon-white-oak | 1.5063 (1.4971…1.5124) | 1.6364 (1.6302…1.6404) | 0.1301 (0.1178…0.1433) |
+| silver-birch | 1.8125 (1.7981…1.8186) | 1.6927 (1.6783…1.6998) | -0.1198 (-0.1280…-0.1024) |
+| establishing | 0.9110 (0.9010…0.9400) | 0.8860 (0.8780…0.8900) | -0.0250 (-0.0520…-0.0110) |
+| wind | 1.0400 (1.0390…1.0640) | 1.0090 (1.0010…1.0160) | -0.0330 (-0.0630…-0.0230) |
+| wide | 0.2570 (0.2550…0.2610) | 0.2580 (0.2570…0.2620) | 0.0000 (-0.0040…0.0060) |
+| trunk | 0.8580 (0.8530…0.8630) | 1.0560 (1.0490…1.0610) | 0.1980 (0.1960…0.2000) |
+| mid-trunk | 0.5120 (0.5060…0.5140) | 0.7100 (0.7010…0.7150) | 0.1980 (0.1950…0.2050) |
+| canopy | 0.7100 (0.7010…0.7190) | 0.6960 (0.6950…0.7010) | -0.0130 (-0.0210…-0.0060) |
+| oak | 0.3340 (0.3320…0.3380) | 0.4080 (0.4020…0.4080) | 0.0720 (0.0690…0.0760) |
+| birch | 1.2730 (1.2620…1.2770) | 1.3860 (1.3770…1.3930) | 0.1150 (0.1000…0.1240) |
+| bough | 0.8510 (0.8460…0.8560) | 0.8530 (0.8470…0.8580) | 0.0010 (0.0000…0.0020) |
+| backlit | 0.9360 (0.9240…0.9620) | 0.9060 (0.8960…0.9160) | -0.0310 (-0.0560…-0.0080) |
+| sunlit | 0.4500 (0.4450…0.4540) | 0.4320 (0.4300…0.4340) | -0.0180 (-0.0220…-0.0150) |
+
+Both Hero medians and every Hero pair are within +0.15 ms. Establishing improved in every pair and wide had zero paired median change. The two Forest views filled by a single trunk cost an additional 0.198 ms apiece. These are the views where the base Mid shader lacked parallax and horizon taps. The one larger capture above predates the endpoint and subpixel changes.
+
+I inspected the ten revised Hero and eleven grove stills. The grazing trunk has shaded seams alongside lighter ridges. Spruce cuts are softer and beech shows thin vertical fibres. The pale birch has distinct laid-over strips and horizontal marks. The isolated backlit blade is bright yellow-green with dark veins. The grove oak retains ridges on its shaded trunk and the lit birch boughs still stand apart from the foliage. The wide and backlit poses show fine green sprays and thin dark branches. Distant shoots read mainly as silhouettes.
+
+The revised Wasm build is 2,674,590 bytes. TypeScript passed. I inspected all eight new Chromium images from Tree Studio, grove and the 64-tree landscape. Hardware NVIDIA Ampere used only rgba8unorm-srgb canvas views. The probes recorded zero errors. The lit grove leaves stand out over a dark but patterned trunk. Creekside shows pale birches and sunlit yellow-green grasses. Studio beech and oak retain texture on the main forks. Compared with the approved Studio crops, mean absolute differences on the 0–255 scale were 0.04571 and 0.00000 for beech at 2.5 and 7 m, 0.01968 and 0.00293 for oak at 3 and 8 m. The 99th percentile was at most 1.
+
+The final focused run of the render library plus bark_detail, canopy_terms, conformance, forest, forest_continuity, lobe_shade, prefix_lod, smooth_bark, smooth_means and transmission passed 288 tests with four existing ignores. Prewarm changed zero shadow pixels. Moving then stopping gave 0.0000 maximum stopped MAD. An initial attempt to mask plate scale in the CPU input key failed only_surface_inputs_select_a_layer. Keeping the input and masking just the baked pigment preserves that contract. A new GPU test samples the ridgeless output with pores across ten mip levels.

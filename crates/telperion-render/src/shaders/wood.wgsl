@@ -175,8 +175,9 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let strength = 0.32 + 0.75 * bark_furrow(in.radius);
     let scale = smoothstep(1.0, 2.5, in.radius / max(u.bark_detail.x, 0.0001));
     let depth = parallax_scale(in.radius);
+    let frame = bark_frame(in.world, in.surface, in.radius);
     let hit = bark_trace(in.surface, in.radius, in.world, base_normal, footprint,
-        depth * u.bark_structure.z * 1.8, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y);
+        depth * u.bark_structure.z * 1.8, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y, frame);
     // Ink-thin marks are attached to the outer skin. Moving them down
     // to the floor of a deep fissure makes them crawl between mips.
     let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
@@ -205,7 +206,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
             }
         }
     }
-    let sample = bark_surface(in.surface, hit, in.radius, in.world, base_normal,
+    let sample = bark_surface(in.surface, hit, in.radius, frame, base_normal,
         u.bark_detail.x, strength, i32(u.atlas_layers.x), u.grain.xy);
     let seen = normalize(surface.yz);
     // At arm’s length the rolled lip and pore share a finite penumbra.
@@ -261,7 +262,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let sun = u.sun.rgb * cosine * shadow * (1.0 - u.bark_structure.y * occlusion);
     let rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
         u.bark_detail.w, age, cover, damp);
-    let finish = bark_light(n, in.world, in.surface.x, colour, sample,
+    let finish = bark_light(n, in.world, frame, colour, sample,
         rough, u.reflectance.x, shadow, cover);
     let direct = sun * hit.shade * finish.direct;
     let indirect = finish.pigment * wood_ambient(n, u.bark_colour_detail.w * depth_in_crown(in.world),

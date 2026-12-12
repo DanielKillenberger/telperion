@@ -21,11 +21,11 @@ Keep the bark relief visible from a macro view through a normal walk across the 
 
 ## Boundaries
 
-Material shaders, atlas implementation, narrow tests and this evidence. The coordinator extended the scope for R3b to the canvas setup in device.rs, web.rs and web/forest.rs. No growth, harness, streaming, preset, geometry or allocation changes. No push or merge.
+Material shaders, atlas implementation, narrow tests and this evidence. The coordinator extended the scope for R3b to the canvas setup in device.rs, web.rs and web/forest.rs. For the endpoint fixes the coordinator also authorized replacing the unused smooth flag in forest/gpu_table.rs with the authored depth and correcting the highlight paragraph in README.md. No growth, harness, streaming, preset, geometry or allocation changes. No push or merge.
 
 ## Decision Context
 
-The operator selected Main Codex gpt-6.3-astra high for implementation and review. Base e2045acf3 has two Hero fixed-point corrections and no Forest displacement. Both sample the same two circular projections. Use the atlas already bound in both passes. The Forest table carries radius, ridge, furrow and occlusion but lacks the Hero depth override and smooth-mark controls.
+The operator selected Main Codex gpt-6.3-astra high for implementation and review. Base e2045acf3 has two Hero fixed-point corrections and no Forest displacement. Both sample the same two circular projections. Use the atlas already bound in both passes. At the base the Forest table carried radius, ridge, furrow and occlusion but lacked the Hero depth override and smooth-mark controls.
 
 Use [Tatarchuk's filtered visibility and intersection method](https://cgg.mff.cuni.cz/~pepca/lectures/pdf/Tatarchuk-ParallaxOcclusionMapping-Sketch-print.pdf), [rough diffuse theory](https://arxiv.org/abs/2410.18026), [microfacet multiple scattering](https://gpuopen.com/download/publications/Bounded_VNDF_Sampling_for_the_Smith-GGX_BRDF_%28Supplementary_Document%29.pdf) and [Habel et al. on leaf thickness and transmission](https://www.cg.tuwien.ac.at/research/publications/2007/Habel_2007_RTT/) as references for real-time approximations.
 
@@ -47,7 +47,11 @@ On the sRGB build the beech grain control changed the 2.5 m patch by less than o
 
 ## Filter cost
 
-On the approved build the close Hero oak and birch exceeded the requested 0.15 ms budget. The coordinator requested the same appearance at walking distances with lower filtering cost before the sole valley run. Replace the variable lattice traversal for the two fine octaves with a fixed four-site estimate of value and slope. Keep the footprint from the actual texture derivatives, the baked mid-scale bundles and the independent limb skin response. [Final measurements](../evidence/photoreal-bark-and-materials/SUMMARY.md#final-measurements).
+On the approved build the close Hero oak and birch exceeded the requested 0.15 ms budget. The coordinator requested the same appearance at walking distances with lower filtering cost before the sole valley run. Replace the variable lattice traversal for the two fine octaves with a fixed four-site estimate of value and slope. Keep the footprint from the actual texture derivatives, the baked mid-scale bundles and the independent limb skin response. [Revised timings](../evidence/photoreal-bark-and-materials/SUMMARY.md#revised-five-pair-timings).
+
+## Endpoint and distance checks
+
+The same full-radius trunk must render identically when changing young furrow strength if ridge scale is zero or the wood is fully mature. A young ridged control must respond. Keep longitudinal ridges with zero plate scale and omit the transverse plate networks at that endpoint. Zero depth disables the height walk in both passes. The Forest material row carries this value in its existing fourth bark-extra component. Avoid detailed lighting for shoots too thin to resolve, retaining pigment, sunlight, crown bounce and shadow. Compare the small scenes again against the same base, including establishing and wide.
 
 ## R4 disposition
 

@@ -66,7 +66,21 @@ fn bark_coords(circle: vec2f, along: f32, radius: f32) -> vec4f {
         around.y + 0.37, run - 0.32 * arc.x + 0.57);
 }
 
-fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, world: vec3f, n: vec3f,
+// Take all derivatives before branching on projected radius. Both the
+// view walk and the atlas sampler see the same undisturbed gradients.
+struct BarkFrame {
+    dx: vec3f, dy: vec3f, sx: vec3f, sy: vec3f,
+    cx: vec2f, cy: vec2f, uv: vec4f, ux: vec4f, uy: vec4f,
+}
+
+fn bark_frame(world: vec3f, surface: vec3f, radius: f32) -> BarkFrame {
+    let circle = normalize(surface.yz);
+    let uv = bark_coords(circle, surface.x, radius);
+    return BarkFrame(dpdx(world), dpdy(world), dpdx(surface), dpdy(surface),
+        dpdx(circle), dpdy(circle), uv, dpdx(uv), dpdy(uv));
+}
+
+fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: vec3f,
     ridge: f32, strength: f32, layer: i32, grain: vec2f) -> BarkSample {
     let circle = normalize(surface.yz);
     let uv = hit.uv;
@@ -74,20 +88,19 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, world: vec3f, n: vec3
     // Increasing angle spans a line of constant branch distance. Orient it
     // by the UV Jacobian, then orthogonalize against the smooth wood normal.
     let side = vec2f(-circle.y, circle.x);
-    let du = vec2f(dot(dpdx(circle), side), dot(dpdy(circle), side));
-    let dv = vec2f(dpdx(surface.x), dpdy(surface.x));
-    let across = (dpdx(world) * dv.y - dpdy(world) * dv.x) * sign(du.x * dv.y - du.y * dv.x);
+    let du = vec2f(dot(frame.cx, side), dot(frame.cy, side));
+    let dv = vec2f(frame.sx.x, frame.sy.x);
+    let across = (frame.dx * dv.y - frame.dy * dv.x) * sign(du.x * dv.y - du.y * dv.x);
     // Use the limiting mip as a subpixel twig's circumference vanishes.
     // Explicit gradients let the resolved taps run only where needed.
-    let base_uv = hit.base;
-    let x = dpdx(base_uv);
-    let y = dpdy(base_uv);
-    let along = dpdx(world) * dv.x + dpdy(world) * dv.y;
+    let x = frame.ux;
+    let y = frame.uy;
+    let along = frame.dx * dv.x + frame.dy * dv.y;
     // Filter pore contrast independently of the ridges in the mip chain.
-    let pixel = max(length(dpdx(world)), length(dpdy(world)));
+    let pixel = max(length(frame.dx), length(frame.dy));
     let blur = smoothstep(0.0005, 0.002, pixel);
     let poreContrast = 1.0 - 0.82 * blur;
-    let span = max(length(dpdx(circle)), length(dpdy(circle)));
+    let span = max(length(frame.cx), length(frame.cy));
     let kept = 1.0 - smoothstep(0.24, 0.85, span);
     if (kept <= 0.0) {
         let mean = textureLoad(bark_atlas_b, vec2i(0), layer, 9);
@@ -128,7 +141,8 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, world: vec3f, n: vec3
     let up = axis * sign(dot(axis, along));
     let z = sqrt(max(0.02, 1.0 - dot(xy, xy)));
     let shallow = kept * skin * (0.32 + 0.24 * smoothstep(0.01, 0.05, radius));
-    let slope = max(relief, shallow) * strength;
+    let ridged = smoothstep(0.0, 0.002, ridge);
+    let slope = max(relief, shallow) * mix(0.32, strength, ridged);
     var normal = normalize(n * z + (t * xy.x + up * xy.y) * slope);
     let cell = max(1.15 * grain.x, 1e-5);
     let micro = grain.y * kept * skin * smoothstep(0.0, 0.001, grain.x)
@@ -148,7 +162,7 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, world: vec3f, n: vec3
         normal = normalize(normal - 0.30 * (t * fibre.y + up * fibre.z));
     }
     let pigment = 2.0 * skin * (detail.zw - centre);
-    return BarkSample(normal, depth * slope,
+    return BarkSample(normal, depth * slope * ridged,
         mix(1.0, packed.w, slope), vec4f(detail.xy, pigment.x, pigment.y * poreContrast));
 }
 fn bark_roughness(sample: BarkSample, base: f32, variation: f32,
@@ -208,20 +222,18 @@ fn bark_horizon(hit: vec4f, light: vec4f, blend: f32, layer: i32, lod: f32,
     return horizon;
 }
 
-struct BarkHit { coord: vec3f, base: vec4f, uv: vec4f, shade: f32 }
+struct BarkHit { coord: vec3f, uv: vec4f, shade: f32 }
 
 // Project the view and light rays through the same local surface Jacobian.
 // March in both charts at fixed LOD, stopping at the first crossing.
 fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: vec2f,
-    depth: f32, ridge: f32, layer: i32, occlusion: f32) -> BarkHit {
-    let dx = dpdx(world);
-    let dy = dpdy(world);
-    let sx = dpdx(surface);
-    let sy = dpdy(surface);
+    depth: f32, ridge: f32, layer: i32, occlusion: f32, frame: BarkFrame) -> BarkHit {
+    let dx = frame.dx;
+    let dy = frame.dy;
     let circle = normalize(surface.yz);
-    let uv = bark_coords(circle, surface.x, radius);
-    let ux = dpdx(uv);
-    let uy = dpdy(uv);
+    let uv = frame.uv;
+    let ux = frame.ux;
+    let uy = frame.uy;
     let eye = u.eye.xyz - world;
     let view = normalize(eye);
     let facing = dot(view, n);
@@ -231,7 +243,7 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
     let fade = (1.0 - smoothstep(0.64*reach,reach,length(eye)))
         * bark_pass(pixel / max(0.0001,0.84*extent))
         * smoothstep(0.13, 0.55, facing);
-    if (depth * fade <= 0.0) { return BarkHit(surface, uv, uv, 1.0); }
+    if (depth * fade <= 0.0) { return BarkHit(surface, uv, 1.0); }
     let rx = cross(dy, n);
     let ry = cross(n, dx);
     let det = dot(dx, rx);
@@ -253,9 +265,9 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
         let light = ux * east.x + uy * east.y;
         horizon = bark_horizon(uv - travel * ray, light, blend, layer, lod, travel, cosine);
     }
-    let coord = surface - (sx * step.x + sy * step.y) * (travel * fade);
+    let coord = surface - (frame.sx * step.x + frame.sy * step.y) * (travel * fade);
     let shade = occlusion * fade * smoothstep(0.0, 0.22, cosine) * horizon;
-    return BarkHit(coord, uv, uv - travel * ray, 1.0 - 0.72 * shade);
+    return BarkHit(coord, uv - travel * ray, 1.0 - 0.72 * shade);
 }
 
 // Project the pixel box onto the cubic lattice basis instead of visiting
@@ -314,12 +326,12 @@ fn cork_diffuse(n: vec3f, eye: vec3f, light: vec3f, rough: f32) -> f32 {
 
 struct BarkLight { pigment: vec3f, direct: vec3f, rough: f32, specular: f32 }
 
-fn bark_light(n: vec3f, world: vec3f, along: f32, colour: vec3f, sample: BarkSample,
+fn bark_light(n: vec3f, world: vec3f, frame: BarkFrame, colour: vec3f, sample: BarkSample,
     roughness: f32, f0: f32, shadow: f32, cover: f32) -> BarkLight {
     let light = u.sun_direction.xyz;
     let eye = u.eye.xyz - world;
     let view = normalize(eye);
-    let axis = dpdx(world) * dpdx(along) + dpdy(world) * dpdy(along);
+    let axis = frame.dx * frame.sx.x + frame.dy * frame.sy.x;
     let close = 1.0 - smoothstep(24.0, 36.0, length(eye));
     var pigment = colour;
     var rough = roughness;

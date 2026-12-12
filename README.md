@@ -183,13 +183,15 @@ bounce; leaf interior darkening still multiplies the remaining ambient light.
 All nineteen of those additions default to zero. Zero scale disables mottling;
 zero width disables the margin. A needle stays matte and uniform through its row.
 
-The highlight is physical on both materials. `barkReflectance` and
-`leafReflectance` (0–1, default 0.04, a dielectric) are Schlick's reflectance
-at normal incidence, the foot of one Blinn-Phong lobe normalised to the
-hemisphere, whose width follows `barkRoughness` on wood and `cuticleGloss` on
-the blade's front face; what the lobe mirrors is taken from the sun's diffuse
-rather than added to it, so over every direction a surface returns at most its
-Fresnel share of the sun. Below the relief, `barkGrainScale` (0–0.05 metres, a
+Wood uses a rough diffuse response and a GGX highlight. `barkRoughness`
+sets its base width. The darkest crevices reflect less light than the ridges.
+A leaf's front highlight combines a sharper waxy cuticle with a broader
+epidermal reflection. `cuticleGloss` narrows the highlight, and unresolved
+surface variation broadens it again. A multiple-scattering approximation
+returns some light lost between the microscopic facets. `barkReflectance`
+and `leafReflectance` (0–1, default 0.04) set the normal-incidence reference
+for Schlick Fresnel. Each surface gives up the reflected share of its
+direct diffuse light. Below the relief, `barkGrainScale` (0–0.05 metres, a
 cell) with `barkGrainStrength` (0–1), and `bladeGrainScale` (0–256 cells per
 blade length) with `bladeGrainStrength` (0–1), vary the colour and tilt the
 normal at the pixel and fade to their mean with the footprint like the mottle,

@@ -69,18 +69,25 @@ fn relief(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec3f {
     let scales = p.x.y / (0.018 + p.x.y);
     let large = retained(10.0*size);
     let small = retained(22.0*size);
-    let shoulder = bevel(main.x)*large;
+    // At zero axial scale the stem carries only wandering longitudinal
+    // ridges. Introduce transverse boundaries as the spacing resolves.
+    let shoulder = bevel(main.x)*large*smoothstep(0.0,0.012,p.x.y);
     let flake = bevel(split.x)*small;
     let overlap = split.y*smoothstep(0.0,0.13,split.x)*small;
     let cut = 0.20 - (1.0-smoothstep(0.01,0.26,abs(spine+0.21*forks)));
     let crosscut = band(q,vec2f(8,32),pixel) + 0.16*chips;
     let tear = smoothstep(0.36,0.70,crosscut) * retained(38.0*size);
+    // One atlas is shared along the whole stem. Ridge spacing determines
+    // the width of the underlying cuts. Age-dependent strength belongs
+    // to the draw, where the local branch radius is available.
+    let wide = smoothstep(0.010,0.044,p.x.x);
     let ridge = (0.32 + 0.24*broad)*shoulder + 0.12*coarse + 0.14*spine + 0.080*forks
-        + (0.105 + 0.13*p.x.z)*cut*retained(30.0*size);
+        + (0.105 + 0.13*wide)*cut*retained(30.0*size);
     let plates = scales*((0.43-0.29*long)*flake + 0.22*overlap - 0.15*tear);
-    let skin = p.z.w*long;
+    let loose = p.z.w + (1.0 - p.z.w)*p.x.z;
+    let skin = loose*long*smoothstep(0.0,0.002,p.x.x);
     let curl = smoothstep(0.18,0.49,crosscut) - 1.45*smoothstep(0.44,0.68,crosscut);
-    let bark = smoothstep(0.0,0.02,p.x.x) * ((ridge+plates)*(1.0-0.97*p.z.w)
+    let bark = smoothstep(0.0,0.02,p.x.x) * ((ridge+plates)*(1.0-0.97*loose)
         + skin*curl*retained(43.0*size)*0.24);
     let fibre = mix(band(q,vec2f(237,53),pixel),band(q,vec2f(127,29),pixel),
         p.y.w/(0.005+p.y.w));
@@ -92,13 +99,13 @@ fn relief(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec3f {
     let creases = band(run, vec2f(7, 38), pixel);
     // Where furrows already break up the surface, the exposed fibres
     // occupy a smaller fraction of its projected area.
-    let amount = p.z.x * p.y.w / (0.001 + p.y.w) * (1.0 - 0.55*p.x.z);
+    let amount = p.z.x * p.y.w / (0.001 + p.y.w) * (1.0 - 0.55*wide);
     let grain = amount * (0.37*fibre + 0.20*grit + 1.31*bundles + 1.14*folds + 0.50*creases);
     let stripe = band(uv+vec2f(0,0.001*chips),vec2f(11,93),pixel);
     // Wider tears remain after the narrow pores disappear. Use the
     // unwarped axial coordinate so the strips follow the circumference.
     let paper = band(uv + vec2f(0,0.004*coarse),vec2f(8,31),pixel);
-    let dashes = p.z.w * (0.67*smoothstep(0.26,0.80,stripe)*retained(102.0*size)
+    let dashes = loose * (0.67*smoothstep(0.26,0.80,stripe)*retained(102.0*size)
         + 1.45*smoothstep(0.24,0.67,paper)*retained(32.0*size));
     return vec3f(bark+0.075*grain, grain - 0.36*dashes - 0.34*skin*tear,
         (0.43*chips + 0.44*grit + 0.24*fibre*p.z.x*p.y.w/(0.001+p.y.w))
@@ -136,7 +143,7 @@ fn evaluate(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
     let micro = h.z + 0.38 * band(uv, vec2f(5,6), footprint);
     // The mature endpoint of roughness. Only the draw knows how much
     // of that endpoint this part of the tree has actually reached.
-    let rough = p.y.x + p.y.y * (recess * (0.5 + 0.5 * p.x.w)
+    let rough = p.y.x + p.y.y * (recess * (0.5 + 0.5 * p.x.w * smoothstep(0.0,0.002,p.x.x))
         - 1.4 * h.x + 0.36 * h.y);
     let centre = 128.0 / 255.0;
     return SurfacePair(vec4f(centre + normal.xy * (127.0 / 255.0), centre + h.x, cavity),

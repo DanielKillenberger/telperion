@@ -164,3 +164,43 @@ fn bark_contrast(
     }
     changes
 }
+
+#[test]
+fn young_furrows_are_dormant_without_ridges_and_on_fully_mature_wood() {
+    let Some(gpu) = common::gpu() else { return };
+    let family = Preset::OregonWhiteOak.parameters();
+    let tree = mesh::build(&family).unwrap();
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    renderer.submit(&tree).unwrap();
+    renderer.set_view(View::Bare);
+    let camera = Camera {
+        position: Vec3::new(1.1, 1.6, 0.0),
+        target: Vec3::new(0.0, 1.6, 0.0),
+        field_of_view: 30.0,
+        near: 0.01,
+        far: 100.0,
+    };
+    let mut trunk = |ridge_scale, mature_radius, furrow_strength| {
+        renderer.set_material(MaterialParams {
+            ridge_scale,
+            mature_radius,
+            mature_span: 0.02,
+            mature_furrow_strength: 1.0,
+            furrow_strength,
+            roughness_detail: 0.4,
+            ..family.material
+        });
+        let image = render(&mut renderer, &camera, 320, 320).unwrap();
+        image
+            .rgba
+            .chunks_exact(320 * 4)
+            .skip(120)
+            .take(80)
+            .flat_map(|row| &row[140 * 4..180 * 4])
+            .copied()
+            .collect::<Vec<_>>()
+    };
+    assert!(trunk(0.032, 0.0, 0.1) != trunk(0.032, 0.0, 1.0));
+    assert!(trunk(0.0, 0.0, 0.1) == trunk(0.0, 0.0, 1.0));
+    assert!(trunk(0.032, 0.03, 0.1) == trunk(0.032, 0.03, 1.0));
+}

@@ -5,13 +5,12 @@ pub(super) fn inputs(m: &MaterialParams) -> super::Inputs {
     // Spend the last bake channel on the fraction of loose outer skin.
     let pores = m.lenticel_strength * (m.lenticel_density * m.lenticel_length).min(1.0);
     let peel = m.peel_curl * (m.ridge_scale / 0.002).min(1.0);
-    let skin = peel + (1.0 - peel) * pores;
     super::Inputs {
         geometry: 0,
         values: [
             m.ridge_scale,
             m.plate_scale,
-            m.furrow_strength,
+            pores,
             m.mature_furrow_strength,
             m.bark_roughness,
             m.roughness_detail,
@@ -20,7 +19,7 @@ pub(super) fn inputs(m: &MaterialParams) -> super::Inputs {
             m.bark_grain_strength,
             m.lichen_scale,
             m.lichen_coverage,
-            skin,
+            peel,
         ]
         .map(|x| x as f32),
     }
@@ -53,6 +52,28 @@ mod tests {
             bark_mottle_scale: 0.16,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn pores_do_not_activate_plates_or_curls_without_ridges() {
+        let Some(gpu) = super::super::test_gpu() else {
+            return;
+        };
+        let mut atlas = MaterialAtlas::new(&gpu);
+        let mut m = MaterialParams {
+            ridge_scale: 0.0,
+            lenticel_strength: 0.5,
+            lenticel_length: 0.01,
+            lenticel_density: 10.0,
+            peel_curl: 0.6,
+            ..material()
+        };
+        atlas.hero(&gpu, &m, Anatomy::default());
+        let smooth = texels(&gpu, &atlas.bark.pair, 0);
+        m.plate_scale = 0.0;
+        m.peel_curl = 0.0;
+        atlas.hero(&gpu, &m, Anatomy::default());
+        assert!(smooth == texels(&gpu, &atlas.bark.pair, 0));
     }
 
     // The production pair has no COPY_SRC usage. Sample a 32² grid of

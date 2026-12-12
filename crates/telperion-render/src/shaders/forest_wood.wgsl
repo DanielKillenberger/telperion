@@ -232,11 +232,27 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let youth = 1.0 - smoothstep(mat.bark_shoot.w, 2.0 * mat.bark_shoot.w, radius);
     let base_bark = select(old, mix(old, mat.bark_shoot.rgb, youth), mat.bark_shoot.w > 0.0);
 
+    // A subpixel shoot has no resolved sides. Integrate down to the
+    // shoot pigment under the same crown light and shadow as the limb.
+    let frame = bark_frame(in.world, in.surface, radius);
+    let shadow = forest_sunlight(in.world, n);
+    let resolved = smoothstep(0.55, 1.5, radius * in.clip.w * u.eye.w);
+    var mean = vec3f(0.0);
+    if (resolved < 1.0) {
+        let direct = max(0.0, dot(n, u.sun_direction.xyz)) * shadow;
+        let ambient = wood_ambient(n, mat.bark_extra.y * depth, mat.leaf_front.rgb, direct);
+        mean = base_bark * mottle * (ambient + u.sun.rgb * direct);
+        if (resolved <= 0.0) {
+            return vec4f(tone(forest_haze(in.world, mean)), 1.0);
+        }
+    }
+
     // The same radius transition drives colour and the depth of old furrows.
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     let hit = bark_trace(in.surface, radius, in.world, n, footprint,
-        bark_depth(radius, mat.bark_profile.x, furrow), mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w);
-    let sample = bark_surface(in.surface, hit, radius, in.world, n, mat.bark_profile.x,
+        bark_depth(radius, mat.bark_profile.x, furrow) * mat.bark_extra.w * 1.8,
+        mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w, frame);
+    let sample = bark_surface(in.surface, hit, radius, frame, n, mat.bark_profile.x,
         0.32 + 0.75 * furrow, i32(mat.atlas_layers.x), mat.bark_grain.xy);
     let n_lit = sample.normal;
     let recess = max(-sample.height, 0.0);
@@ -261,7 +277,6 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let colour = clamp(mix(wood, mat.lichen.rgb, patch_cover) * stain,
         vec3<f32>(0.0), vec3<f32>(1.0)) * (1.0 - 0.28 * damp);
 
-    let shadow = forest_sunlight(in.world, n);
     let cosine = max(dot(n_lit, u.sun_direction.xyz), 0.0);
     let amb = wood_ambient(n_lit, mat.bark_extra.y * depth, mat.leaf_front.rgb, cosine * shadow);
     let occlusion = min(1.0, recess * (2.1 - 1.45 * cosine));
@@ -270,14 +285,14 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     // Slopes too fine for a normal broaden the reflected lobe instead.
     let rough = bark_roughness(sample, mat.bark.w, mat.bark_profile.w,
         mat.bark_detail.w, age, patch_cover, damp);
-    let finish = bark_light(n_lit, in.world, in.surface.x, colour, sample,
+    let finish = bark_light(n_lit, in.world, frame, colour, sample,
         rough, mat.bark_extra.x, shadow, patch_cover);
     let reflected = valley_env_radiance(reflect(-to_eye, n_lit), finish.rough);
     let share = sheen(n_lit, to_eye, finish.specular) * (1.0 - 0.85 * finish.rough);
     let indirect = mix(finish.pigment * amb, reflected * (1.0 - mat.bark_extra.y * depth), share);
     let direct = sun * hit.shade * finish.direct;
     let radiance = max((indirect + direct) * (contact * cavity), vec3<f32>(0.0));
-    return vec4<f32>(tone(forest_haze(in.world, radiance)), 1.0);
+    return vec4<f32>(tone(forest_haze(in.world, mix(mean, radiance, resolved))), 1.0);
 }
 
 @fragment
