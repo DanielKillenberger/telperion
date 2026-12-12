@@ -87,11 +87,15 @@ fn shoot(tip_radius: f64) -> (Family, TreeMesh) {
 }
 
 fn check(still: &Still, x_offsets: &[f64]) {
+    check_at(still, x_offsets, PPM);
+}
+
+fn check_at(still: &Still, x_offsets: &[f64], ppm: f64) {
     let mut gaps = 0;
     let mut width = 0;
     for offset in x_offsets {
-        for row in 10..155 {
-            let x = (256.0 + PPM * offset + (row as f64 + 0.5) * 0.12).floor() as usize;
+        for row in 10..ppm as usize - 5 {
+            let x = (256.0 + ppm * offset + (row as f64 + 0.5) * 0.12).floor() as usize;
             let y = 255 - row;
             let value = |x| {
                 let i = 4 * (y * SIZE as usize + x);
@@ -105,7 +109,7 @@ fn check(still: &Still, x_offsets: &[f64]) {
     }
     println!(
         "missing rows={gaps}/{} maximum width={width}",
-        x_offsets.len() * 145
+        x_offsets.len() * (ppm as usize - 15)
     );
     assert_eq!(gaps, 0);
     assert!(width <= 2);
@@ -157,6 +161,17 @@ fn eight_streamed_shoots_are_connected() {
         let frame = forest.frame("twigs", (SIZE, SIZE));
         for _ in 0..16 {
             forest.draw(&camera(2.0), (SIZE, SIZE), frame.target());
+        }
+        // At 65 px/m a 0.75 mm tip still clears the coverage ramp.
+        // A close-mid Hero should show the shoot before reaching 105 px/m.
+        if tip_radius == 0.00075 {
+            let mut approach = camera(8.0);
+            approach.field_of_view = 2.0 * (256.0_f64 / (65.0 * 8.0)).atan().to_degrees();
+            check_at(
+                &forest.render(&approach, SIZE, SIZE).unwrap(),
+                &offsets,
+                65.0,
+            );
         }
         // Hold projected scale fixed and widen the FOV. The outer
         // shoots approach the frustum edges, far from the optical axis.
