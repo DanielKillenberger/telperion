@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { LandscapeWorkerPool } from "./landscape-pool";
+import { LandscapeWorkerPool, nextHeroIndex } from "./landscape-pool";
 import type { WorkerRequest, WorkerResponse } from "./landscape-worker";
 
 const workers: TestWorker[] = [];
@@ -51,4 +51,12 @@ it("discards queued work at reset and ignores the old in-flight result", async (
   expect(worker.messages.map(m => m.type)).toEqual(["floor", "clear", "grow"]);
   worker.finish(2);
   await fresh;
+});
+
+it("keeps a stranded prewarm from blocking nearer ready trees", () => {
+  const ready = [{ treeId: 4 }, { treeId: 7 }, { treeId: 3 }];
+  const view = { hasPendingHeroes: () => true, wantedHeroes: () => Uint32Array.of(3, 7) };
+  expect(nextHeroIndex(ready, view, 44)).toBe(-1);
+  expect(nextHeroIndex(ready, view, 800)).toBe(2);
+  expect(nextHeroIndex(ready, { ...view, hasPendingHeroes: () => false }, 45)).toBe(2);
 });

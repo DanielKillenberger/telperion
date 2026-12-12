@@ -142,3 +142,13 @@ export class LandscapeWorkerPool {
     }
   }
 }
+
+export function nextHeroIndex(
+  ready: readonly { treeId: number }[],
+  renderer: { hasPendingHeroes(): boolean; wantedHeroes(): Uint32Array },
+  elapsedMs: number,
+): number {
+  if (!ready.length || renderer.hasPendingHeroes() || elapsedMs < 45) return -1;
+  const nearest = renderer.wantedHeroes().find(id => ready.some(m => m.treeId === id));
+  return Math.max(0, ready.findIndex(m => m.treeId === nearest));
+}

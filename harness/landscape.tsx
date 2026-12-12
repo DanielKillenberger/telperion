@@ -22,7 +22,7 @@ import {
   type LandscapeMood,
   type LandscapeProgress,
 } from "./landscape-hud";
-import { LandscapeWorkerPool } from "./landscape-pool";
+import { LandscapeWorkerPool, nextHeroIndex } from "./landscape-pool";
 import {
   MOVE_KEYS,
   applyPose,
@@ -394,10 +394,9 @@ function LandscapeViewer() {
             let decodeMs = 0;
             let uploadedThisFrame = false;
             const ready = readyMeshesRef.current;
-            if (ready.length && !active.hasPendingHeroes() && performance.now() - lastUploadMs >= 45) {
-              const nearest = active.wantedHeroes().find(id => ready.some(m => m.treeId === id));
-              const index = ready.findIndex(m => m.treeId === nearest);
-              const [nextMesh] = ready.splice(Math.max(0, index), 1);
+            const index = nextHeroIndex(ready, active, performance.now() - lastUploadMs);
+            if (index >= 0) {
+              const [nextMesh] = ready.splice(index, 1);
               if (nextMesh) {
                 const tDec0 = performance.now();
                 active.submitHeroMeshBytes(nextMesh.treeId, nextMesh.bytes);
