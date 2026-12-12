@@ -284,3 +284,17 @@ fn the_highlight_returns_at_most_its_fresnel_share_of_the_sun() {
         "a smooth lobe peaks above a chalk one: {smooth} {chalk}"
     );
 }
+
+#[test]
+fn a_sunlit_floor_returns_light_to_the_leaf_underside() {
+    let Some(gpu) = common::gpu() else { return };
+    let rows = evaluate(
+        &gpu,
+        1,
+        "let ground = vec3f(0.25,0.5,0.125);
+         let open = leaf_light(vec3f(0),ground,vec3f(0),1.0,1.0,vec3f(2));
+         let closed = leaf_light(vec3f(0),ground,vec3f(0),1.0,0.0,vec3f(2));
+         result[0] = vec4f(open.below,closed.below.g + open.above.g);",
+    );
+    assert_eq!(rows[0], [0.5, 1.0, 0.25, 0.0]);
+}

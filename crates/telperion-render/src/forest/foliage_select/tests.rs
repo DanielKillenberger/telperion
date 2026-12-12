@@ -1037,9 +1037,14 @@ fn fresh_close_view_sizes_output_without_frame_zero_clipping() {
         hero_ramp_rate: 1.0,
         ..Default::default()
     });
+    // Aim up by half the vertical field so the lower plane cuts the
+    // actual crown in half, independent of the specimen's height.
+    let crown = crate::submit::crown_of(&built.foliage).expect("leafy oak");
+    let cut = 0.5 * (crown.min.y + crown.max.y);
+    let rise = 23.0 * (0.5 * FIELD_OF_VIEW).to_radians().tan();
     let crown_only_cam = Camera {
-        position: Vec3::new(0.0, 12.0, 20.0),
-        target: Vec3::new(0.0, 19.0, -3.0),
+        position: Vec3::new(0.0, cut, 20.0),
+        target: Vec3::new(0.0, cut + rise, -3.0),
         field_of_view: FIELD_OF_VIEW,
         near: 0.2,
         far: 400.0,

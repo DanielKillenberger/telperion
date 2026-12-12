@@ -28,3 +28,9 @@ See the [integrated results](../evidence/continuous-tree-space-fidelity/SUMMARY.
 ## Digest
 
 Combine all four tracks, verify generated artifacts and continuous motion, then inspect the one coordinated landscape run and Hero views. R2 choices remain open to the operator.
+
+## Integration seam
+
+The 20-year seed-42 oak's crown reached 7.509 m. The old upward view at 12 m missed all foliage and reported zero demand. Its lower frustum plane now bisects the measured crown. The same positive demand, full output and identical stationary pixel checks remain.
+
+The eight-tree approach peaked at 15.8052 mean absolute luma difference and 0.25997 jump fraction during close passage. Both exceeded the existing limits. The shared leaf illumination previously bounced skylight from the ground but omitted incident sun. Include the floor's upward solar irradiance scaled by ground reflectance and overhead exposure. Verify both the open and fully shaded cases and keep the camera path, wind and all thresholds intact.

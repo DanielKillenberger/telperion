@@ -395,7 +395,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let incident = u.sun.rgb * forest_sunlight(in.world, receiver);
     let direct = incident * wrapped(dot(lit,sun), mat.canopy.y);
     let light = leaf_light(0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb), u.ground_colour.rgb,
-        mat.leaf_front.rgb, interior, exposed);
+        mat.leaf_front.rgb, interior, exposed, u.sun.rgb * max(sun.y, 0.0));
     let shaded = mix(light.below,light.above,0.5 + 0.5*lit.y);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let shell = (1.0-in.leaf.z)*(1.0-in.outward_withered.w);

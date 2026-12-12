@@ -113,9 +113,13 @@ struct LeafLight {
 }
 
 fn leaf_light(sky: vec3f, ground: vec3f, front: vec3f, interior: f32,
-    exposed: f32) -> LeafLight {
+    exposed: f32, sun_on_ground: vec3f) -> LeafLight {
     let indirect = sky * (1.0-exposed) * (0.07 + 0.45*front);
-    return LeafLight(sky*exposed + indirect, sky*ground*(0.5*interior + 0.5*exposed) + indirect, exposed);
+    // The ground returns both skylight and incident sunlight. The same
+    // overhead visibility attenuates the sunlit share under a dense crown.
+    let floor_light = sky + sun_on_ground * exposed;
+    let below = floor_light * ground * (0.5*interior + 0.5*exposed);
+    return LeafLight(sky*exposed + indirect, below + indirect, exposed);
 }
 
 fn leaf_roughness(surface: vec4f, subpixel: f32) -> f32 {
