@@ -20,6 +20,7 @@ fn-217's design (DESIGN.md in its evidence, sections 3.3-3.5, 6 and 7) split the
 ## Boundaries
 
 After the release. Depends on fn-217, fn-218, fn-219.
+
 ## Decision Context
 
 The operator named this parked spec on 12 Dec 2026. The implementation uses
@@ -40,7 +41,12 @@ version or release notes change.
 
 Local queue pressure delayed the cold build and initial pair by several
 30-second ticks. Source inspection and test writing overlapped admission.
-Local load only, no repository change proposed.
+This came from local load. No project change needed.
+
+Review admission took over eight minutes to show a session. The three
+requests eventually reached the existing queue. Showing admission state
+during the wait would help diagnose delays in MergeFoundry. This belongs
+with the local tooling, outside the tree renderer.
 
 ## Digest
 

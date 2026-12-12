@@ -269,7 +269,7 @@ mod tests {
 }
 
 /// A common ground and depth buffer for two trees. The second tree's origin
-/// is displaced by (x,z) metres. Both cameras share the same projection.
+/// is displaced by (x,z) metres. Both renderers must use [`STILL_FORMAT`].
 pub fn render_pair(
     first: &mut Renderer,
     second: &mut Renderer,
@@ -281,13 +281,15 @@ pub fn render_pair(
     use telperion_core::math::Vec3;
     if first.gpu.device != second.gpu.device
         || first.samples() != second.samples()
-        || first.colour_format() != second.colour_format()
+        || first.colour_format() != STILL_FORMAT
+        || second.colour_format() != STILL_FORMAT
         || first.scene() != second.scene()
         || first.view() != View::Whole
         || second.view() != View::Whole
     {
         return Err(RenderError::Scene(
-            "paired trees need one device, surface, scene and whole view".into(),
+            "paired trees need one device, RGBA8 sRGB, equal samples, one scene and whole views"
+                .into(),
         ));
     }
     let delta = Vec3::new(offset[0], 0.0, offset[1]);

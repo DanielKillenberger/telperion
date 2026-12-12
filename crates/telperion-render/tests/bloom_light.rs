@@ -47,7 +47,7 @@ fn light_is_seekable_and_each_term_changes_the_picture() {
     assert_ne!(falling, draw(rows, 0.5));
     assert_eq!(falling, draw(rows, 0.0));
 
-    let mut peer = Renderer::new(gpu, STILL_FORMAT);
+    let mut peer = Renderer::new(gpu.clone(), STILL_FORMAT);
     peer.submit(&tree).unwrap();
     peer.set_family(&family);
     let offset = [(bounds.max.x - bounds.min.x) * 0.5, 0.0];
@@ -57,6 +57,15 @@ fn light_is_seekable_and_each_term_changes_the_picture() {
         falling,
         render(&mut renderer, &camera, 256, 256).unwrap().rgba
     );
+
+    // Two matching surfaces can still disagree with the RGBA readback.
+    let bgra = wgpu::TextureFormat::Bgra8UnormSrgb;
+    let mut a = Renderer::new(gpu.clone(), bgra);
+    let mut b = Renderer::new(gpu, bgra);
+    assert!(matches!(
+        render_pair(&mut a, &mut b, offset, &camera, (32, 32)),
+        Err(telperion_render::RenderError::Scene(_))
+    ));
 }
 
 #[test]

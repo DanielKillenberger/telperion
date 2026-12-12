@@ -77,3 +77,14 @@ sessions, both orbits and software adapter refusal. The first orbit
 while nextest used the GPU missed the 33 ms worst-frame bound at 100 ms.
 After those GPU tests completed both orbits peaked at 16.8 ms. No threshold
 or assertion changed. The optional soak was off.
+
+## Gate and review checks
+
+The first full gate exposed four stale catalogue digests, the redundant
+zero phase in a preset and a preset reference inside a renderer library
+test. After updating the digests, omitting the default and moving the
+preset check to integration, the full gate passed 1,322 nextest cases,
+137 core tests without geometry and 260 Node checks. The package stayed
+under its artifact ceilings. Both generation_limit_guard and compile_size
+passed. A subsequent paired readback regression reproduced the acceptance
+of two BGRA targets and passed after requiring RGBA8 sRGB on both.
