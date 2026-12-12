@@ -1,0 +1,34 @@
+# Needle and leaf attachment
+
+Seed 101, native optimized builds, baseline efa323d19. The [before](needle-before.png) and [after](needle-after.png) show the same 34 cm window through an eight-year Norway spruce. Diagnostic orthographic depth rasterization of the indexed foliage and sampled Hermite tubes uses flat colours and a ±8 cm depth slice. The cut at the bottom clips a neighbouring branch. This isolates geometry and does not exercise lighting, wind or renderer LOD.
+
+## Contact
+
+`cargo test --profile ci -p telperion-core --lib attachment_tests -- --nocapture` under `telperion-heavy 8 --threads 4`. At age eight the test unpacks each matrix, transforms each indexed peg centre (or the blade base where simplification dropped the peg), and measures positive clearance outside the nearest swept radius. Straight runs are exact, curved ones use 32 chords per Hermite interval. Embedded bases have zero exposed gap. This measures the nominal wood volume, excluding bark lobes and raster tessellation.
+
+| Preset | Max gap before, mm | Max gap after, mm |
+| --- | ---: | ---: |
+| Norway spruce | 46.392 | 0 |
+| Norway spruce, 14 mm detail floor | 618.560 | 0 |
+| Silver birch | 178.773 | 0 |
+| Oregon white oak | 53.837 | 0 |
+| European beech | 104.727 | 0 |
+| Telperion | 272.422 | 0 |
+| Laurelin | 272.422 | 0 |
+| Ordinary | 73.160 | 0 |
+
+At full detail 42,197 of 44,208 spruce bases were outside on the baseline. All 44,640 on the fix were embedded. At 25 years the second test matches each bearing edge to an actual straight two-ring run at 0, 1.5 and 14 mm detail floors. Spruce has 14,232 full spans and 6,183 fork starts. The intermediate floor exposed 5.71 mm of socket shift before pinning bearing joints. All seven carried presets now have maximum axis error below 2e-15 m. Date palm uses the separate existing rosette attachment path and has no carried spray.
+
+## Cost
+
+Median microseconds for 11 native `mesh::drawn` builds, seed 101, optimized with JSON enabled. Triangle totals sum `mesh::build` CPU wood and finest indexed foliage times instance count. These are geometry costs, not GPU timings. Queue and compilation time excluded.
+
+| Preset and age | Build µs before → after | Triangles before → after |
+| --- | ---: | ---: |
+| Spruce 8 | 1,258 → 1,287 | 737,346 → 742,992 |
+| Spruce 25 | 27,811 → 29,822 | 26,696,034 → 26,634,610 |
+| Birch 25 | 14,329 → 13,929 | 9,125,976 → 9,119,166 |
+| Oak 25 | 12,183 → 12,449 | 2,439,376 → 2,424,974 |
+| Palm 25 | 5,819 → 6,299 | 721,936 → 721,936 |
+
+Straight joints increase the 25-year spruce's run count from 9,600 to 17,903 and its curve points from 35,182 to 37,302. The 14 mm floor now keeps a real representative shoot and its supporting wood. The age-eight coarse spruce has 68 runs and 88 sprays versus one run and 383 mostly unsupported sprays. The existing age-50 coarse crown extent, run share and prefix checks pass. No forest capture.
