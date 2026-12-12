@@ -10,12 +10,18 @@
 
 import { useEffect, useState } from "react";
 
+import { PRESETS, type TreePreset } from "../src/browser/core";
+import { Icon } from "./Dock";
+import { Portrait } from "./Portrait";
+import { fromRecipe, recipe, resetTree, savedTrees, sourceTree, updateTree, type SavedTree } from "./trees";
+
 import { fetchLook, showing, type Opened } from "./look";
 import { normalizeSeed, type GrowerParams } from "./params";
 
 export interface LookState {
   opened: Opened | null;
   error: string | null;
+  dismiss(): void;
 }
 
 /** Opens the page's look, if it names one, through `apply`, which puts a
@@ -39,7 +45,7 @@ export function useLook(apply: (params: GrowerParams) => void): LookState {
     return () => { cancelled = true; };
   }, [apply]);
 
-  return { opened, error };
+  return { opened, error, dismiss: () => setError(null) };
 }
 
 /** Where the look comes from, which tree the dials hold, and the switch
@@ -47,8 +53,7 @@ export function useLook(apply: (params: GrowerParams) => void): LookState {
 export function LookControls({ state, params, apply }: {
   state: LookState; params: GrowerParams; apply: (params: GrowerParams) => void;
 }) {
-  const { opened, error } = state;
-  if (error !== null) return <div role="alert" className="gd-note gd-warn">{error}</div>;
+  const { opened } = state;
   if (opened === null) return null;
   const s = opened.source;
   const from = s === null
@@ -74,4 +79,68 @@ export function LookControls({ state, params, apply }: {
       </div>
     </fieldset>
   );
+}
+
+export function Trees({ state, params, apply, count, select }: {
+  state: LookState;
+  params: GrowerParams;
+  apply(params: GrowerParams): void;
+  count: number;
+  select(tree: TreePreset): void;
+}) {
+  const [name, setName] = useState("");
+  const [notice, setNotice] = useState("");
+  const [trees, setTrees] = useState<SavedTree[]>([]);
+  const [link, setLink] = useState("");
+  const active = sourceTree(params);
+  const current = () => recipe(params, state.opened?.preset);
+  useEffect(() => { setLink(""); setNotice(""); }, [params]);
+  useEffect(() => {
+    try { setTrees(savedTrees(localStorage)); }
+    catch { setNotice("My Trees is unavailable in this browser."); }
+  }, []);
+  const update = (title: string, save: boolean) => {
+    try {
+      setTrees(updateTree(localStorage, title, save ? current() : undefined));
+      setNotice(save ? "Saved in this browser." : "Tree removed.");
+      setName("");
+    } catch (error) { setNotice(String(error)); }
+  };
+  const copy = async () => {
+    try {
+      const url = new URL(current(), location.href).href;
+      try { await navigator.clipboard.writeText(url); setNotice("Link copied."); }
+      catch { setLink(url); setNotice("Select and copy this link."); }
+    } catch (error) { setNotice(String(error)); }
+  };
+  return <>
+    <h2>Choose a tree</h2>
+    <div className="cards">{PRESETS.map(tree =>
+      <button key={tree.id} title={tree.note} aria-label={tree.name.toLowerCase()}
+        aria-pressed={active?.id === tree.id} onClick={() => select(tree)}>
+        <Portrait tree={tree}/>{tree.name}
+      </button>)}</div>
+    <div className="line custom">
+      <span>{count} custom {count === 1 ? "trait" : "traits"}</span>
+      <button onClick={() => apply(resetTree(params))}>Reset to preset</button>
+    </div>
+    <h2>My Trees</h2>
+    <form className="line" onSubmit={event => { event.preventDefault(); update(name.trim(), true); }}>
+      <input value={name} aria-label="Tree name" placeholder="Name your tree" onChange={e => setName(e.target.value)}/>
+      <button className="accent" disabled={!name.trim()}>
+        {trees.some(t => t.name === name.trim()) ? "Replace look" : "Save look"}
+      </button>
+    </form>
+    <button className="copy" onClick={copy}><Icon name="link"/>Copy share link</button>
+    {notice && <p role="status">{notice}</p>}
+    {link && <input aria-label="Share link" readOnly value={link} onFocus={e => e.target.select()} />}
+    {trees.map(tree => <div className="line saved" key={tree.name}>
+      <button onClick={() => {
+        try { apply(fromRecipe(tree.search)); }
+        catch (error) { setNotice(String(error)); }
+      }}><Portrait tree={tree.search}/><span>{tree.name}</span></button>
+      <button aria-label={"Delete " + tree.name} onClick={() => update(tree.name, false)}>Delete</button>
+    </div>)}
+    <LookControls state={state} params={params} apply={apply} />
+  </>;
 }

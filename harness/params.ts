@@ -50,9 +50,9 @@ export function normalizeSeed(raw: string): number | null {
 /** An age in a link (`?age=`): whole years from one, strictly parsed as a
  *  seed is. Null where the text is not one, and the preset's age stands. */
 export function normalizeAge(raw: string): number | null {
-  if (!/^\d{1,6}$/.test(raw)) return null;
+  if (!/^\d+$/.test(raw)) return null;
   const value = Number(raw);
-  return value >= 1 ? value : null;
+  return Number.isSafeInteger(value) && value >= 1 ? value : null;
 }
 
 /** A fresh seed, drawn from the platform CSPRNG so consecutive rerolls

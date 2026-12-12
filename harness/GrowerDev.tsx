@@ -15,25 +15,27 @@
  * anywhere in the loop.
  * ------------------------------------------------------------------ */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 
-import { PRESETS, presetById, type TreePreset } from "../src/browser/core";
+import { type TreePreset } from "../src/browser/core";
 import type { FrameStats, SceneRow, Submitted, TimingReport, View } from "../src/browser/render";
 
-import { LookControls, useLook } from "./LookControls";
-import { AgeDial, Dials, Traits } from "./dials";
+import { Trees, useLook } from "./LookControls";
+import { Dials, Studio } from "./dials";
 import { presetToParams, toFamily } from "./family";
 import {
   OPENING_PARAMS,
   type GrowerParams,
-  normalizeAge,
   normalizeSeed,
   randomSeed,
 } from "./params";
 import { createStage, type Stage } from "./rust-stage";
 import { type Held, type Job, type Kind, release, stageRun } from "./grow-in";
 import { latestBuild } from "./latest-build";
-import { describeTiming } from "./timing";
+import { Lighting, Telemetry } from "./Lighting";
+import { Dock, Icon } from "./Dock";
+import { changed, controls } from "./panel";
+import { fromRecipe, sourceTree } from "./trees";
 import "./grower-dev.css";
 
 /** A build this cheap, in milliseconds, runs on every notch of a dial;
@@ -42,6 +44,8 @@ import "./grower-dev.css";
  *  take seconds, so the measured last build decides the schedule. */
 const BUILD_LIVE_MS = 80;
 const BUILD_SETTLE_MS = 250;
+
+export const tabs = ["Trees", "Studio", "Catalogue", "Light & Stage"] as const;
 
 export function GrowerDev() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -52,9 +56,27 @@ export function GrowerDev() {
 
   const [ready, setReady] = useState(false);
   const [buildError, setBuildError] = useState<string | null>(null);
-  /* A build that failed - a preset with no engine species, a tree over
-     the browser's memory - shows its error instead of a tree: the tree
-     still on the canvas is not the one asked for. */
+  // Restore the entire last successful request after a refusal.
+  const [working, setWorking] = useState<GrowerParams | null>(null);
+  const [tab, setTab] = useState<typeof tabs[number]>("Trees");
+  const [mobile, setMobile] = useState(() => matchMedia("(max-width: 960px)").matches);
+  const [open, setOpen] = useState(!mobile);
+  useEffect(() => {
+    const media = matchMedia("(max-width: 960px)");
+    const resize = () => { setMobile(media.matches); setOpen(!media.matches); };
+    const toggle = (event: KeyboardEvent) => {
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target instanceof HTMLInputElement && !["range", "checkbox"].includes(event.target.type)) return;
+      if (event.key.toLowerCase() === "h") setOpen(value => !value);
+      if (event.key === "Escape") setOpen(false);
+    };
+    media.addEventListener("change", resize);
+    window.addEventListener("keydown", toggle);
+    return () => {
+      media.removeEventListener("change", resize);
+      window.removeEventListener("keydown", toggle);
+    };
+  }, []);
   const [refused, setRefused] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
 
@@ -94,14 +116,7 @@ export function GrowerDev() {
 
   const [initialLink] = useState(() => {
     try {
-      const query = new URLSearchParams(window.location.search);
-      const id = query.get("species");
-      const initial = id ? presetToParams(presetById(id)) : OPENING_PARAMS;
-      const seed = query.has("seed") ? normalizeSeed(query.get("seed")!) : null;
-      const age = query.has("age") ? normalizeAge(query.get("age")!) : null;
-      const seeded = seed === null ? initial : { ...initial, seed };
-      const params = age === null ? seeded : { ...seeded, family: { ...seeded.family, age } };
-      return { params, error: null };
+      return { params: fromRecipe(window.location.search), error: null };
     } catch (error) {
       return { params: OPENING_PARAMS, error: String(error) };
     }
@@ -148,12 +163,14 @@ export function GrowerDev() {
   const submit = useCallback((next: GrowerParams, kind: Kind) => buildsRef.current?.submit({ params: next, kind }, (submitted) => {
     setBuildError(null);
     setRefused(false);
+    setWorking(next);
     setStats(submitted);
     stageRef.current?.frameIfWaiting();
   }, (error) => { setBuildError(String(error)); setRefused(true); }), []);
 
   useEffect(() => {
     if (!ready) return;
+    setGrowing(null);
     let cancelBuild: (() => void) | undefined;
     const build = (): void => {
       try {
@@ -196,16 +213,18 @@ export function GrowerDev() {
     setScene(stageRef.current?.scene() ?? null);
   }, [ready]);
 
-  /* A row the renderer will not have leaves the sky exactly where it
-     was, and says so in its own words beside the boxes. */
-  useEffect(() => {
-    if (!ready || scene === null) return;
+  const [sceneError, setSceneError] = useState<string | null>(null);
+  const changeScene = (patch: SceneRow) => {
+    if (!scene || !stageRef.current) return;
     try {
-      stageRef.current?.setScene(scene);
+      const next = { ...scene, ...patch };
+      stageRef.current.setScene(next);
+      setScene(next);
+      setSceneError(null);
     } catch (error) {
-      setBuildError(String(error));
+      setSceneError(String(error));
     }
-  }, [scene, ready]);
+  };
 
   /* The renderer's own numbers, four times a second. They belong to
      frames rather than to trees the panel asked for - the drawn
@@ -226,6 +245,7 @@ export function GrowerDev() {
 
   /* The age rebuilds through the same engine path as any dial. */
   const setAge = useCallback((age: number) => {
+    stageRef.current?.frameNext();
     setParams((prev) => ({ ...prev, family: { ...prev.family, age } }));
   }, []);
 
@@ -240,22 +260,10 @@ export function GrowerDev() {
      reaches all of the preset's terms, so this puts the owner ON the
      authored tree rather than near it, with the whole parameter set
      under their hands to argue with. */
-  const loadPreset = useCallback((preset: TreePreset) => {
-    setParams((prev) => ({ ...presetToParams(preset), seed: prev.seed }));
-    stageRef.current?.frameNext();
-  }, []);
-
-  const reset = useCallback(() => {
-    setSeedText(String(OPENING_PARAMS.seed));
-    // A fresh object rather than OPENING_PARAMS itself: reset from an
-    // already-default state still has to rebuild and re-frame, and
-    // React elides a state write that is the same reference.
-    setParams({ ...OPENING_PARAMS });
-    /* Not `frame()`. `setParams` is asynchronous and the tree on the
-       canvas right now is the one being replaced; `frameNext` frames
-       the tree this click actually builds. */
-    stageRef.current?.frameNext();
-  }, []);
+  const loadPreset = (preset: TreePreset) => {
+    applyLook({ ...presetToParams(preset), seed: params.seed });
+    if (mobile) setOpen(false);
+  };
 
   const runTiming = useCallback(async () => {
     const stage = stageRef.current;
@@ -271,154 +279,72 @@ export function GrowerDev() {
     }
   }, []);
 
-  const seedValid = normalizeSeed(seedText) !== null;
-
-  return (
-    <div className="gd">
-      <canvas className={refused ? "gd-canvas gd-refused" : "gd-canvas"} ref={canvasRef} />
-
-      <aside className="gd-panel">
-        <h1 className="gd-title">grower</h1>
-        {linkError && <div role="alert" className="gd-note gd-warn">
-          {linkError}. Showing the default tree; choose a preset below.
-          <button className="gd-button" onClick={() => setLinkError(null)}>dismiss link error</button>
-        </div>}
-        <LookControls state={look} params={params} apply={applyLook} />
-        {buildError && <div role="alert" className="gd-note gd-warn">
-          {buildError}
-          <button className="gd-button" onClick={() => setLoadAttempt(n => n + 1)}>retry build</button>
-        </div>}
-        {!ready && !buildError && <p role="status" className="gd-note">Starting the renderer…</p>}
-        <p className="gd-note">
-          clay. flat grey, neutral sky, no bloom. this is the judging mode.
-          drag to walk round the tree, wheel to come in.
-        </p>
-
-        <div className="gd-row">
-          <label className="gd-label" htmlFor="gd-seed">
-            seed
-          </label>
-          <input
-            id="gd-seed"
-            className={seedValid ? "gd-seed" : "gd-seed gd-seed-bad"}
-            type="text"
-            inputMode="numeric"
-            value={seedText}
-            onChange={(event) => commitSeed(event.target.value)}
-            aria-invalid={!seedValid}
-          />
-          <button className="gd-button" type="button" onClick={reroll}>
-            reroll
-          </button>
+  const count = useMemo(() => controls(params.preset).flatMap(g => g.controls)
+    .filter(c => changed(c, params.family, params.preset)).length, [params]);
+  const tree = useMemo(() => sourceTree(params)?.name, [params]) ?? look.opened?.name ?? "Custom tree";
+  const pending = params !== working && !refused;
+  const age = params.family.age;
+  return <main className={open ? "gd open" : "gd"}>
+    <canvas className={refused ? "gd-canvas gd-refused" : "gd-canvas"} ref={canvasRef}
+      aria-label="Tree preview. Drag to orbit, shift-drag to pan, scroll to zoom."/>
+    <header className="glass">
+      <h1><Icon name="leaf"/>Telperion <span><span className="extra">· </span>Tree Studio</span></h1>
+      <div className="summary line">
+        <strong>{count ? "Custom · " : ""}{tree}</strong>
+        <span>{age}y</span>
+        <span className="gd-note">{refused ? "Build refused" : !ready ? "Starting renderer…" :
+          pending || !stats ? "Growing…" :
+          <>{stats.foliageInstances.toLocaleString()} foliage<span className="extra"> instances</span> · {stats.buildMs.toFixed(0)} ms</>}</span>
+      </div>
+      <nav className="line">
+        <a href="grove.html">Grove</a>
+        <a href="./landscape.html" aria-label="Valley Landscape">Landscape</a>
+        <button aria-label={open ? "Hide panel" : "Show panel"} title="Toggle panel (H)" aria-expanded={open} aria-controls="drawer" onClick={() => setOpen(!open)}>
+          <Icon name="panel"/>{open ? "Hide" : "Show"}<span> panel</span>
+        </button>
+      </nav>
+      <a className="credit" href="https://killenberger.com" target="_blank" rel="noopener noreferrer">
+        Built by Daniel Killenberger <span aria-hidden="true">↗</span>
+      </a>
+    </header>
+    <aside className="glass" id="drawer" hidden={!open} aria-label="Tree tools">
+      <div className="tabs">
+        {tabs.map(name => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>)}
+      </div>
+      <div className="scroll" key={tab}>
+        {tab === "Trees" && <Trees state={look} params={params} apply={applyLook} select={loadPreset} count={count}/>}
+        {tab === "Studio" && <Studio params={params} setParams={setParams}/>}
+        {tab === "Catalogue" && <Dials params={params} setParams={setParams}/>}
+        {tab === "Light & Stage" && scene && <Lighting scene={scene} change={changeScene}/>}
+        <div hidden={tab !== "Light & Stage"}>
+          <Telemetry stats={frameStats} timing={timing} measuring={measuring} run={runTiming}/>
         </div>
-
-        <AgeDial age={params.family.age} onChange={setAge} />
-        <div className="gd-row">
-          <button className="gd-button" type="button" disabled={!ready} onClick={() => submit(params, "grow")}>
-            grow in
-          </button>
-          <button className="gd-button" type="button" disabled={!ready} onClick={() => submit(params, "year")}>
-            play the year
-          </button>
-          {growing !== null && <span role="status" className="gd-value">{growing}</span>}
-        </div>
-        {scene !== null && <div className="gd-row">
-          <label className="gd-label" htmlFor="gd-wind">
-            wind
-          </label>
-          <input
-            id="gd-wind"
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={scene.windStrength ?? 0}
-            onChange={(event) => {
-              const strength = Number(event.target.value);
-              setScene((prev) => (prev === null ? prev : { ...prev, windStrength: strength }));
-            }}
-          />
-          <span className="gd-value">{Math.round((scene.windStrength ?? 0) * 100)}%</span>
-        </div>}
-
-        <div className="gd-row">
-          {PRESETS.map((preset) => (
-            <button
-              className="gd-button"
-              type="button"
-              key={preset.id}
-              title={preset.note}
-              onClick={() => loadPreset(preset)}
-            >
-              {preset.name.toLowerCase()}
-            </button>
-          ))}
-        </div>
-
-        <div className="gd-row">
-          <label htmlFor="gd-view">view</label>
-          <select id="gd-view" value={view} onChange={event => setView(event.target.value as View)}>
-            <option value="whole">whole tree</option>
-            <option value="bare">bare branches</option>
-            <option value="leaf">single leaf</option>
-          </select>
-        </div>
-        {view === "leaf" && <p className="gd-note">One placed foliage unit with its connector, at generated scale. Empty foliage leaves an empty canvas.</p>}
-        {scene !== null && <fieldset>
-          <legend>Scene</legend>
-          <Traits prefix="scene" values={scene} onChange={(key, number) =>
-            setScene(prev => (prev === null ? prev : { ...prev, [key]: number }))} />
-        </fieldset>}
-        <Dials params={params} setParams={setParams} />
-
-        <div className="gd-row">
-          <button className="gd-button" type="button" onClick={() => stageRef.current?.frame()}>
-            reframe
-          </button>
-          <button className="gd-button" type="button" onClick={reset}>
-            reset
-          </button>
-          <button
-            className="gd-button"
-            type="button"
-            disabled={measuring || !ready}
-            onClick={() => { void runTiming(); }}
-          >
-            {measuring ? "timing..." : "gpu timing"}
-          </button>
-        </div>
-
-        <p className="gd-note">
-          {stats === null
-            ? "building..."
-            : `${stats.foliageInstances.toLocaleString()} foliage instances, ${stats.buildMs.toFixed(1)} ms`}
-        </p>
-
-        {/* The renderer's half, which the build cannot know: what the
-            scene actually cost on the last frame, at the view standing
-            now. */}
-        <p className="gd-note">
-          {frameStats === null
-            ? "no renderer yet"
-            : `${frameStats.drawCalls.toLocaleString()} scene draws, ${frameStats.triangles.toLocaleString()} tris drawn, ${frameStats.instances.toLocaleString()} instances drawn`}
-        </p>
-
-        <p className="gd-note gd-warn">
-          {measuring
-            ? "timing - do not resize the window"
-            : timing === null
-              ? "no timing yet. chrome quantizes webgpu timestamps to 100 us unless its developer features are on."
-              : describeTiming(timing)}
-        </p>
-
-        <p className="gd-note gd-warn">
-          one swept surface, lobed section winding along its own length,
-          flared into the ground. spiral bends the centreline; surface
-          twist winds the skin. foliage grows on the young wood at the
-          end of every shoot and is culled to a shell, so what you are
-          looking at is the outside of the canopy and not its filling.
-        </p>
-      </aside>
+      </div>
+    </aside>
+    <Dock key={loadAttempt} age={age} setAge={setAge} seed={seedText} setSeed={commitSeed} reroll={reroll}
+      view={view} setView={setView} frame={() => stageRef.current?.frame()}
+      scene={scene} wind={windStrength => changeScene({windStrength})}
+      busy={!ready || pending || refused} play={kind => submit(params, kind)}
+      progress={growing ?? (view === "leaf" && !stats?.foliageInstances ? "No foliage at this age" : null)} />
+    <div className="errors">
+      {look.error && <div role="alert" className="glass">{look.error}
+        <button onClick={look.dismiss}>Dismiss</button>
+      </div>}
+      {linkError && <div role="alert" className="glass">{linkError}. Showing the default tree.
+        <button onClick={() => setLinkError(null)}>Dismiss</button>
+      </div>}
+      {sceneError && <div role="alert" className="glass">{sceneError}
+        <button onClick={() => setSceneError(null)}>Dismiss</button>
+      </div>}
+      {buildError && <div role="alert" className="glass">{buildError}
+        {refused && <button className="accent" onClick={() => {
+          applyLook({ ...(working ?? OPENING_PARAMS) });
+          setBuildError(null);
+          setRefused(false);
+          setLoadAttempt(n => n + 1);
+        }}>Restore {(working ?? OPENING_PARAMS).family.age}y tree</button>}
+        <button onClick={() => setLoadAttempt(n => n + 1)}>Retry build</button>
+      </div>}
     </div>
-  );
+  </main>;
 }
