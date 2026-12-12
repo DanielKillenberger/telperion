@@ -12,30 +12,101 @@ after: fn-11-growth-over-time
 
 This approves the preceding seven-item roadmap, including this outcome. [paraphrase]
 
-## Goal & Context
+## Goal
 
-Make light, competition, pruning and breakage influence a tree's subsequent growth rather than merely altering its current appearance. [paraphrase]
+A growing tree answers what stands beside it and what is cut from it. A solid obstacle takes sky light from the years that follow, and a cut removes wood and changes how the survivor grows on: it sprouts, a lateral takes over a lost leader, or it dies, as the species' own traits decide. Both act on a `GrowthSession` between years, so a consumer applies an event and grows on through the one cycle.
 
-## Architecture & Data Models
+Canopy competition, the first half of R1, is already on `master` (`grow/competition.rs`, `ExternalCanopy`). This spec adds solid obstacles and cuts. Fable scout `s-497` refined it on 13 Dec 2026 and the host locked the calls under Decision Context.
 
-Keep one lean, engine-independent core with small boundaries between botanical state and requested representations. [strategy:The core and integration]
+## Architecture
+
+All of it lives in `telperion-core`, engine-independent, behind three types and two session calls.
+
+```rust
+// crates/telperion-core/src/lib.rs
+pub use pipeline::grow::{CutOutcome, Occluder, Solid};
+
+// crates/telperion-core/src/mesh.rs
+impl GrowthSession {
+    /// Replace the solid obstacles for subsequent years. Empty restores open sky.
+    pub fn set_occluders(&mut self, occluders: Vec<Occluder>);
+    /// Remove every part of the tree inside `region`, as drawn in summer.
+    pub fn cut(&mut self, region: &Solid) -> Result<CutOutcome>;
+}
+```
+
+```text
+crates/telperion-core/src/pipeline/grow/
+  solid.rs              new  Solid: convex, points p with n·p <= d per face, in the
+                             receiving tree's Z-up growth coordinates. World
+                             constructors take the tree's position and yaw like
+                             ExternalCanopy::from_world. One face is a half-space,
+                             six a box. validate, ray chord, first segment point inside.
+                             Occluder: a Solid and an attenuation per metre
+                             (f64::INFINITY is opaque).
+  damage.rs             new  cut: sever, remove, compact, restate stocks and reserve.
+  light.rs                   occluder optical depth beside the neighbours' on all
+                             nine sky rays and on samples outside the lattice.
+  arena.rs                   Segment.wound: u8 in a spare padding byte; FLAG_SEVERED.
+  sinks.rs pass2.rs
+  propose.rs traits.rs       three response terms, each exactly zero on an uncut tree.
+  environment_tests.rs  new
+```
+
+A cut is tested against the drawn summer pose (the sag pass at full leaf load). An axis is severed where its centreline first enters the region. The wood beyond that point goes, with every branch attached to it. The severed segment keeps the cohorts and dormant buds of the share that stays. The arena is compacted, the stocks restated, and the reserve scaled by the share of sapwood carbon that survives.
+
+Three response terms follow a cut:
+
+1. **Wound release.** `wound` is `0..=255`, set at a cut and halved every year. The epicormic wake probability gains `branch_activity * r_release * (wound / 255) * length * light * hydraulics`, with `ModelConstants::r_release = 3.0`.
+2. **Reiteration.** A sprout on a severed segment inherits that segment's order, so a sprout on a topped trunk is a new leader.
+3. **Promotion.** On the nearest surviving lateral of a severed axis, the highest living apex takes that axis's order.
 
 ## Acceptance Criteria
 
-- **R1:** Defined light and competition conditions change subsequent growth in observable, species-plausible ways; no error surface beyond R3. [paraphrase]
-- **R2:** Pruning and breakage alter structure and future development while preserving the surviving specimen; no error surface beyond R3. [paraphrase]
-- **R3:** Compare controlled scenarios with identical starting specimens and documented event histories. Repeated or invalid damage, empty surviving structures and resource limits have explicit behavior; report fidelity and runtime limits. [inferred]
+R1–R3 are the captured outcome. R4–R14 replace them with testable criteria: R4–R6 for R1, R7–R11 for R2 and R11–R14 for R3.
+
+- **R1:** Defined light and competition conditions change subsequent growth in observable, species-plausible ways; no error surface beyond R3. [paraphrase] *Superseded by R4–R6.*
+- **R2:** Pruning and breakage alter structure and future development while preserving the surviving specimen; no error surface beyond R3. [paraphrase] *Superseded by R7–R10.*
+- **R3:** Compare controlled scenarios with identical starting specimens and documented event histories. Repeated or invalid damage, empty surviving structures and resource limits have explicit behavior; report fidelity and runtime limits. [inferred] *Superseded by R11–R14.*
+
+Obstacles:
+
+- **R4:** The light an occluder takes is exact on all nine sky rays. A sample's loss equals the sum of `share * (1 - exp(-a * chord))` over the rays to `1e-6`, at a lattice node and outside the lattice. A sample inside an opaque solid reads `0`.
+- **R5:** Ordinary at seeds 1001, 42 and 123, grown 30 years beside an opaque wall 3 m away, moves its crown centre away from the wall and carries fewer live shoots on the wall side than the same seed in the open, in count and in share.
+- **R6:** An invalid occluder (no face, a non-finite number, a zero normal, a negative or NaN attenuation) fails the next `grow_to` with `Error::InvalidInput("occluder")`. An opaque solid that contains the root collar fails it with `Error::InvalidInput("occluder encloses the tree's base")`. Both leave the session unchanged.
+
+Damage:
+
+- **R7:** Every segment that survives whole keeps its key, base, tip, heading, side, length, section, sapwood, age and cohorts bit for bit; only `wound`, and the `order` of a promoted apex, may change. No surviving segment has a removed parent, and `drawn(committed)` builds.
+- **R8:** `CutOutcome::removed_carbon` equals the fall in the stocks to `1e-9` relative. Over the 15 years after a cut `max_eps_flow` and `max_eps_stock` stay below `1e-9`.
+- **R9:** Ordinary at seeds 1001, 42 and 123, topped at 30% of its height in year 25, carries at least 3 sprouts on pre-cut wood within 2 years. By year 40 it is alive, at least 1.5 times the cut height, with an order-0 tip grown after the cut above the cut.
+- **R10:** The traits decide the answer, with no species branch. A Date palm topped below its crown dies with 0 sprouts. A Norway spruce topped at 60% reaches at least 1.4 times the cut height through promotion with 0 sprouts. Ordinary with `bud_stock_per_m = 0` sheds a leafless severed stub within 3 years.
+- **R11:** An invalid region fails with `Error::InvalidInput("cut region")`. A region that contains the root collar fails with `Error::InvalidInput("the cut leaves no tree")`. A cut that misses, and the same cut repeated, return a zero outcome and leave later growth bit-identical. A cut on a dead tree succeeds.
+
+Invariance, determinism and evidence:
+
+- **R12:** An uncut tree with no occluder, and one whose occluders were set and then cleared, draws the curve and foliage of `master` byte for byte. `size_of::<Segment>()` is unchanged.
+- **R13:** Repeat runs of one scenario are bit-identical. `Solid`, `Occluder` and `CutOutcome` serialize under the `json` feature.
+- **R14:** `.flow/evidence/fn-16-environment-and-damage-response/SCENARIOS.md` covers the six natural presets: paired runs from one starting specimen, metrics 1, 2, 5 and 15 years after the event, microseconds per cut and per growth year with 0 and 8 occluders, paired stills for the owner's eye, and the recorded fidelity limits.
 
 ## Boundaries
 
-A full ecosystem, climate model, root/soil simulation and every disease are outside this initial response model. [inferred]
+- Prevailing wind is not in this spec. It waits for its own spec, `prevailing-wind-shapes-growth`.
+- No Wasm binding, web worker, Studio or landscape UI. This PR is the core API, its tests and the paired stills.
+- No package version bump and no `CHANGELOG.md` edit: `release/0.3.0` is in flight.
+- A full ecosystem, a climate model, root and soil simulation and disease stay outside. [inferred]
 
 ## Decision Context
 
-Depends on growth over time, whose first implementation (fn-11) fn-181 removed on 2026-10-02; it now waits for the growth rewrite's own spec. Wind animation and legendary templates are not prerequisites for applying explicit damage events. [paraphrase]
+- **Depends on growth over time.** fn-11's first implementation was removed by fn-181 on 2026-10-02. The one cycle that replaced it (fn-384) and its incremental session (fn-387) are on `master`, so the dependency is met.
+- **Host calls, 13 Dec 2026.** Keep lateral promotion, which a topped conifer needs. Scale the reserve with the surviving sapwood. Accept weak regrowth from a stump as a recorded limit until the model has a root reserve.
+- **Consumer scope.** Core first; the browser surfaces follow once the owner has seen the stills.
 
 ## Requirement coverage
 
-| Requirement | Task |
+| Requirement | Where |
 |---|---|
-| R1–R3 | TBD during planning |
+| R4–R6 | `solid.rs`, `light.rs`, `occluder_*` tests |
+| R7–R11 | `damage.rs`, `arena.rs`, `sinks.rs`, `pass2.rs`, `propose.rs`, `cut_*` tests |
+| R12–R13 | `occluder_*` and `cut_*` tests, `competition_*` unchanged |
+| R14 | `.flow/evidence/fn-16-environment-and-damage-response/SCENARIOS.md` |
