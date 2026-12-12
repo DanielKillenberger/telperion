@@ -169,7 +169,7 @@ pub(crate) fn traced_with(
     let mut ordered = rings::rank(at, &mut scratch)?;
     if min_radius > 0.0 {
         let mut supports = filled(paths.runs.len(), false)?;
-        if tree.carried.is_some() {
+        if !paths.pinned.is_empty() {
             // Paths are parent-first. Keep the complete connection from
             // each realized shoot back to the trunk, pruning bare wood.
             for (id, run) in paths.runs.iter().enumerate().rev() {

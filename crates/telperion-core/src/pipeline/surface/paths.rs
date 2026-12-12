@@ -44,10 +44,10 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     if n < 2 {
         return Ok(result);
     }
-    if let Some(crown) = &tree.carried {
+    let mut edges = tree.bearing_edges().peekable();
+    if edges.peek().is_some() {
         result.pinned = filled(n, false)?;
-        for span in crown.bearers.iter().flat_map(|b| &b.spans) {
-            let i = span.node as usize;
+        for i in edges {
             result.pinned[i] = true;
             result.pinned[nodes[i].parent.unwrap() as usize] = true;
         }
