@@ -344,6 +344,9 @@ impl Curve {
                 -self.lobe_depth * lobes * a.sin_fixed(),
             )
         };
+        let (scale, derivative) = super::super::section::oval(p.radius, radial.y, around.y);
+        let turn = turn * scale + profile * derivative;
+        let profile = profile * scale;
         let width = p.radius * profile;
         let normal =
             radial * width - around * (p.radius * turn) - tangent(p) * (width * slope * profile);

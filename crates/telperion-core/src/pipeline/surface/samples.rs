@@ -146,7 +146,10 @@ fn branch_run(
     let first = path_nodes[1];
     let pr = nodes[attach].radius;
     let away = (nodes[first].position - nodes[attach].position).normalized();
-    let inscribed = pr * (1.0 - depth) * (std::f64::consts::PI / segments as f64).cos_fixed();
+    // Allow for the narrow side of a loaded parent at any inclination.
+    let narrow = super::section::oval(pr, 0.0, 1.0).0;
+    let inscribed =
+        pr * narrow * (1.0 - depth) * (std::f64::consts::PI / segments as f64).cos_fixed();
     let sink = (params.fork_socket * pr).min(params.socket_containment * inscribed);
     let contained = (inscribed * inscribed - sink * sink).max(0.0).sqrt() / (1.0 + depth);
     samples.push(Sample {
@@ -154,12 +157,56 @@ fn branch_run(
         r: (nodes[first].start_radius * swell).min(contained) * flare(nodes[attach].position.y),
         d: distance[attach],
     });
-    for (&i, girth) in path_nodes.iter().zip(girths).skip(1) {
+    // A collar surrounds the exit from the bearer. Keep the sunk ring
+    // untouched. Translate only a fraction of the added wood down the
+    // projected gravity vector, leaving both sides wider than the limb.
+    let down = away * away.y - Vec3::Y;
+    // Retained leaf bases and rachises are attached after the radius
+    // solve. They carry no secondary growth or woody bud scars.
+    let strength = if tree.in_clothing(first) {
+        0.0
+    } else {
+        (swell - 1.0) / (swell - 1.0 + 0.35)
+    };
+    for (k, (&i, girth)) in path_nodes.iter().zip(girths).enumerate().skip(1) {
         let swelling =
             1.0 + (swell - 1.0) * (-(distance[i] - distance[attach]) / pr.max(1e-9)).exp_fixed();
+        let mut p = nodes[i].position;
+        let mut r = girth * swelling;
+        let weight = strength * super::section::maturity(nodes[i].radius);
+        if weight > 0.0 {
+            let along = distance[i] - distance[attach];
+            let reach = pr + 3.0 * nodes[first].start_radius;
+            let collar = girth
+                * weight
+                * (0.30 + 0.25 * down.length_squared())
+                * (1.0 - crate::math::smoothstep(pr, pr + reach, along));
+            r += collar;
+            p += down * (0.55 * collar * crate::math::smoothstep(0.0, pr, along));
+
+            // Accentuate the grown bend at a bud, never kink straight
+            // subdivisions of an internode. Key the amount, not the
+            // direction. Short neighbouring edges limit the displacement.
+            if let Some(&next) = path_nodes.get(k + 1) {
+                let prev = path_nodes[k - 1];
+                let incoming = (nodes[i].position - nodes[prev].position).normalized();
+                let outgoing = (nodes[next].position - nodes[i].position).normalized();
+                let elbow = incoming - outgoing;
+                let span = (distance[i] - distance[prev]).min(distance[next] - distance[i]);
+                let key = f64::from(crate::tree::mix32(tree.key(i))) / f64::from(u32::MAX);
+                let size = girth.min(span) * weight * (0.5 + key);
+                // A fork can leave a drop in girth even on a straight axis.
+                let bend = elbow.length();
+                let drop = (1.0 - nodes[next].radius / nodes[i].radius).abs();
+                // A gradual arc and a steady taper have no discrete scar.
+                let scar = crate::math::smoothstep(0.08, 0.28, bend + drop);
+                p += elbow * (0.18 * size * scar / (1.0 + bend));
+                r += 0.15 * size * scar;
+            }
+        }
         samples.push(Sample {
-            p: nodes[i].position,
-            r: girth * swelling * flare(nodes[i].position.y),
+            p,
+            r: r * flare(nodes[i].position.y),
             d: distance[i],
         });
     }

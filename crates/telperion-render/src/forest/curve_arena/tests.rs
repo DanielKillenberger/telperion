@@ -1076,11 +1076,16 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
 
     // 3. Adjoining fluted trunk segments with different endpoint radii (10 px -> 6 px)
     // must emit identical ring vertices at the shared middle point (zero seam).
-    let z_trunk = 10.0;
+    check_shared_ring(&gpu, hard_limit, bounds, ppm, true);
+    check_shared_ring(&gpu, hard_limit, bounds, ppm, false);
+}
+
+fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk: bool) {
+    let z_trunk = if trunk { 10.0 } else { 25.0 };
     let r_mid = 6.0 * z_trunk / ppm;
     let r_bot = 10.0 * z_trunk / ppm;
     let r_top = 4.5 * z_trunk / ppm;
-    let fluted_two_seg = Curve {
+    let mut fluted_two_seg = Curve {
         points: vec![
             CurvePoint {
                 centre: Vec3::new(0.0, 0.0, 0.0),
@@ -1108,7 +1113,7 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
             first: 0,
             count: 3,
             largest_radius: r_bot,
-            trunk: true,
+            trunk,
             parent: u32::MAX,
             section: None,
         }],
@@ -1118,11 +1123,17 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
         lobes: 5,
         ..Curve::default()
     };
+    if !trunk {
+        for p in &mut fluted_two_seg.points {
+            p.centre = Vec3::new(p.along - 2.0, 2.0, 0.0);
+            p.normal = Vec3::Y;
+        }
+    }
     let (f_pts, f_segs) = pack_detail_tree_curve(0, &fluted_two_seg, &[0]);
-    assert_eq!(f_segs.len(), 2, "two trunk segments");
+    assert_eq!(f_segs.len(), 2, "two segments");
     let mut f_page = CurvePage::new();
     let (ff, fc) = f_page.push_packed(&f_pts, &f_segs);
-    f_page.upload_full(&gpu, hard_limit);
+    f_page.upload_full(gpu, hard_limit);
     let f_span = CurveSpan {
         page: 0,
         first_segment: ff,
@@ -1131,8 +1142,8 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
     let mut ft = ForestGpuTable::new(&gpu.device.limits());
     push_dummy_tree_row(&mut ft, 0, bounds);
     ft.trees_mut()[0].curve_shape = [0.25, 0.4, 5.0, 0.25];
-    ft.sync(&gpu);
-    let mut fa = ForestCurveArena::new(&gpu);
+    ft.sync(gpu);
+    let mut fa = ForestCurveArena::new(gpu);
     let fcam = Camera {
         position: Vec3::new(0.0, 2.0, z_trunk),
         target: Vec3::new(0.0, 2.0, 0.0),
@@ -1141,7 +1152,7 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
         far: 500.0,
     };
     fa.prepare_selected_with_detail(
-        &gpu,
+        gpu,
         &ft,
         &[],
         &[(f_span, z_trunk * z_trunk)],
@@ -1163,28 +1174,41 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
     fa.finish(&mut fe);
     gpu.submit([fe.finish()]);
     fa.submitted();
-    let _ = fa.read_drawn_triangles_blocking(&gpu).unwrap();
+    let _ = fa.read_drawn_triangles_blocking(gpu).unwrap();
     let (vb, _, ab, _) = fa.draw_targets(false).next().unwrap();
-    let da: [u32; 8] = bytemuck::pod_read_unaligned(&read_buffer_head(&gpu, ab, 32));
+    let da: [u32; 8] = bytemuck::pod_read_unaligned(&read_buffer_head(gpu, ab, 32));
     let v_cnt = da[5] as usize;
-    let raw = read_buffer_head(&gpu, vb, (v_cnt as u64) * FOREST_WOOD_VERTEX_FLOATS * 4);
+    let raw = read_buffer_head(gpu, vb, (v_cnt as u64) * FOREST_WOOD_VERTEX_FLOATS * 4);
     let floats: &[f32] = bytemuck::cast_slice(&raw);
     let mid_verts: Vec<[f32; 3]> = floats
         .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
-        .filter(|v| (v[1] - 2.0).abs() < 1e-4)
+        .filter(|v| {
+            if trunk {
+                (v[1] - 2.0).abs() < 1e-4
+            } else {
+                v[0].abs() < 1e-4
+            }
+        })
         .map(|v| [v[0], v[1], v[2]])
         .collect();
     assert!(
         mid_verts.len() >= 16 && mid_verts.len() % 2 == 0,
-        "expected two matching rings at y=2.0, got {} verts",
+        "expected two matching rings at the joint, got {} verts",
         mid_verts.len()
     );
     let half = mid_verts.len() / 2;
+    if !trunk {
+        // Opposite poles of the gravity ellipse differ only by the odd
+        // flute harmonic. A circular branch or a plain oval fails this.
+        let top = mid_verts[0][1] - 2.0;
+        let bottom = 2.0 - mid_verts[half / 2][1];
+        assert!(top > bottom * 1.05, "missing limb flutes {top} {bottom}");
+    }
     for k in 0..half {
         for c in 0..3 {
             assert!(
                 (mid_verts[k][c] - mid_verts[half + k][c]).abs() < 1e-5,
-                "shared trunk ring vertex {k} mismatch: {:?} vs {:?}",
+                "shared ring vertex {k} mismatch: {:?} vs {:?}",
                 mid_verts[k],
                 mid_verts[half + k]
             );

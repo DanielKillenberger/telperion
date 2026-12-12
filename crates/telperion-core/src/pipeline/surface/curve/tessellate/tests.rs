@@ -340,3 +340,28 @@ fn wood_other_than_a_trunks_is_surfaced_off_the_ground() {
     assert!(on > 0, "no wood was set onto the ground");
     assert!(trunk && foot < 0.0, "the trunk's buried foot: {foot}");
 }
+
+#[test]
+fn the_loaded_section_is_taller_only_on_inclined_heavy_wood() {
+    let curve = Curve {
+        height: 1.0,
+        ..Curve::default()
+    };
+    let mut point = CurvePoint {
+        centre: Vec3::ZERO,
+        radius: 0.10,
+        along: 0.0,
+        normal: Vec3::Y,
+        binormal: Vec3::Z,
+    };
+    let axes = |p: &CurvePoint| {
+        [0.0, std::f64::consts::FRAC_PI_2].map(|a| curve.vertex(p, a, 0.0).0.length())
+    };
+    let [up, across] = axes(&point);
+    assert!(up > across * 1.09 && up < across * 1.10);
+    point.radius = 0.004;
+    assert_eq!(axes(&point), [0.004; 2]);
+    point.radius = 0.10;
+    point.normal = Vec3::X;
+    assert_eq!(axes(&point), [0.10; 2]);
+}

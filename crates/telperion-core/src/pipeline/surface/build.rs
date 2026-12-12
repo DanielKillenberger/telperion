@@ -373,11 +373,11 @@ pub(super) fn emit_run(
         let (normal, binormal) = frame[i];
         let phase = std::f64::consts::TAU * params.twist_rate * (s.d / height);
         for sample in angular {
-            let width = s.r * sample.profile(params, phase);
-            vertex(
-                s.p + (normal * sample.cos + binormal * sample.sin) * width,
-                [s.d as f32, sample.angle as f32],
-            )?;
+            let radial = normal * sample.cos + binormal * sample.sin;
+            let around_y = binormal.y * sample.cos - normal.y * sample.sin;
+            let oval = section::oval(s.r, radial.y, around_y).0;
+            let width = s.r * (sample.profile(params, phase) * oval);
+            vertex(s.p + radial * width, [s.d as f32, sample.angle as f32])?;
         }
     }
     if !caps {
