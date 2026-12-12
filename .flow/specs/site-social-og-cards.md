@@ -25,3 +25,5 @@ Site HTML, site build configuration, static artwork, tests and Flow records only
 ## Friction
 
 The session browser stalled for over a minute opening Studio. Headless Chromium verified the same local build. A bounded navigation timeout would help in MergeFoundry, outside this repository.
+
+The read-only review environment could not open the heavy queue lock. The reviewer inspected files and Git objects directly without launching tests. A writable queue lock for sandboxed reviews belongs in local tooling.
