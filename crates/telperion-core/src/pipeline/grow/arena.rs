@@ -1,5 +1,5 @@
 //! Flat parent-first `Vec<Segment>` arena paired with flat `Vec<Cohort>` sidecar
-//! (`BENCH-V2-DESIGN.md` §4: 128-byte `Segment`, zero per-segment heap allocations).
+//! (`BENCH-V2-DESIGN.md` §4: zero per-segment heap allocations).
 
 use super::rng::{from_f32, V3};
 use super::traits::Traits;
