@@ -128,26 +128,40 @@ fn bark_surface(surface: vec3f, mapped: vec3f, radius: f32, world: vec3f, n: vec
     let circle = normalize(surface.yz);
     let uv = bark_coords(normalize(mapped.yz), mapped.x, radius);
     let w = smoothstep(0.12, 0.88, circle.x * circle.x);
-    let a = textureSample(bark_atlas_a, bark_repeat, uv.xy, layer);
-    let b = textureSample(bark_atlas_a, bark_repeat, uv.zw, layer);
-    let detail = mix(textureSample(bark_atlas_b, bark_repeat, uv.xy, layer),
-        textureSample(bark_atlas_b, bark_repeat, uv.zw, layer), w);
-    let centre = 128.0 / 255.0;
-    let packed = mix(a, b, w);
-    let relief = mix(0.22, 1.0, smoothstep(0.25, 2.5, radius / max(ridge, 0.0001)));
-    let xy = vec2f(mix(-circle.y * (a.x - centre), circle.x * (b.x - centre), w),
-        packed.y - centre) * (255.0 / 127.0);
-
     // Increasing angle spans a line of constant branch distance. Orient it
     // by the UV Jacobian, then orthogonalize against the smooth wood normal.
     let side = vec2f(-circle.y, circle.x);
     let du = vec2f(dot(dpdx(circle), side), dot(dpdy(circle), side));
     let dv = vec2f(dpdx(surface.x), dpdy(surface.x));
     let across = (dpdx(world) * dv.y - dpdy(world) * dv.x) * sign(du.x * dv.y - du.y * dv.x);
+    // Use the limiting mip as a subpixel twig's circumference vanishes.
+    // Explicit gradients let the resolved taps run only where needed.
+    let x = dpdx(uv);
+    let y = dpdy(uv);
+    let along = dpdx(world) * dv.x + dpdy(world) * dv.y;
+    let span = max(length(dpdx(circle)), length(dpdy(circle)));
+    let kept = 1.0 - smoothstep(0.24, 0.85, span);
+    if (kept <= 0.0) {
+        let mean = textureLoad(bark_atlas_b, vec2i(0), layer, 9);
+        return BarkSample(n, 0.0, 1.0, vec4f(mean.xy, 0.0, 0.0));
+    }
+    let a = textureSampleGrad(bark_atlas_a, bark_repeat, uv.xy, layer, x.xy, y.xy);
+    let b = textureSampleGrad(bark_atlas_a, bark_repeat, uv.zw, layer, x.zw, y.zw);
+    var detail = mix(textureSampleGrad(bark_atlas_b, bark_repeat, uv.xy, layer, x.xy, y.xy),
+        textureSampleGrad(bark_atlas_b, bark_repeat, uv.zw, layer, x.zw, y.zw), w);
+    if (kept < 1.0) {
+        detail = mix(textureLoad(bark_atlas_b, vec2i(0), layer, 9), detail, kept);
+    }
+    let centre = 128.0 / 255.0;
+    let packed = mix(a, b, w);
+    let relief = kept * mix(0.22, 1.0, smoothstep(0.25, 2.5, radius / max(ridge, 0.0001)));
+    let xy = vec2f(mix(-circle.y * (a.x - centre), circle.x * (b.x - centre), w),
+        packed.y - centre) * (255.0 / 127.0);
+
     let tangent = across - n * dot(n, across);
     let t = tangent * inverseSqrt(max(dot(tangent, tangent), 1e-24));
     let axis = cross(n, t);
-    let up = axis * sign(dot(axis, dpdx(world) * dv.x + dpdy(world) * dv.y));
+    let up = axis * sign(dot(axis, along));
     let z = sqrt(max(0.02, 1.0 - dot(xy, xy)));
     let normal = normalize(n * z + (t * xy.x + up * xy.y) * relief * strength);
     return BarkSample(normal, (packed.z - centre) * relief * strength,

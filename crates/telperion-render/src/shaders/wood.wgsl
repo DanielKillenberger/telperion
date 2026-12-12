@@ -69,7 +69,14 @@ fn bark_height(circle: vec2f, along: f32, radius: f32, footprint: vec2f,
     let layer = i32(u.atlas_layers.x);
     let a = textureSampleLevel(bark_atlas_a, bark_repeat, uv.xy, layer, lod).z;
     let b = textureSampleLevel(bark_atlas_a, bark_repeat, uv.zw, layer, lod).z;
-    return 0.0038 * (mix(a, b, smoothstep(0.12, 0.88, circle.x * circle.x)) - 128.0 / 255.0) - groove;
+    let height = mix(a, b, smoothstep(0.12, 0.88, circle.x * circle.x)) - 128.0 / 255.0;
+    return parallax_scale(radius) * (0.0038 * height - groove);
+}
+
+fn parallax_scale(radius: f32) -> f32 {
+    let ridge = u.bark_detail.x;
+    return smoothstep(1.0, 2.5, radius / max(ridge, 0.0001))
+        * smoothstep(0.0, 0.02, ridge) * (0.32 + 0.75 * bark_furrow(radius));
 }
 
 // How old the bark is at a radius: none below the row's start radius, all
@@ -169,7 +176,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let strength = 0.32 + 0.75 * bark_furrow(in.radius);
     var surface = in.surface;
     let scale = smoothstep(1.0, 2.5, in.radius / max(u.bark_detail.x, 0.0001));
-    let amplitude = 0.0019 * scale * strength * smoothstep(0.0, 0.02, u.bark_detail.x);
+    let amplitude = 0.0019 * parallax_scale(in.radius);
     if (u.bark_structure.z > 0.0 && amplitude > 0.0) {
         let flat = bark_height(circle, surface.x, in.radius, footprint,
             bark_groove(circle, surface.x, in.radius, footprint));
@@ -183,13 +190,13 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let seen = normalize(surface.yz);
     let identity = bark_plate_identity(seen, surface.x, in.radius, u.bark_detail.x,
         footprint, u.plate, vec3(u.bark_structure.xw, u.peel.w));
-    var dash = 0.0;
+    var dash = vec2f(0.0);
     if (SMOOTH_BARK && u.lenticel.z > 0.0 && u.lenticel.y > 0.0) {
         dash = u.lenticel.z * lenticel_dash(seen, surface.x, in.radius, footprint,
-            u.lenticel, LENTICEL_REACH_CELLS).x;
+            u.lenticel, LENTICEL_REACH_CELLS);
     }
     let cover = sample.detail.y * u.lichen.w;
-    let bark = smooth_colour(base, vec3f(cover, dash, identity.y));
+    let bark = smooth_colour(base, vec3f(cover, dash.x, identity.y));
     let crest = max(sample.height, 0.0);
     let recess = max(-sample.height, 0.0);
     let grey = dot(bark, vec3f(0.2126, 0.7152, 0.0722));
@@ -208,18 +215,24 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let low = smoothstep(0.015, 0.08, in.radius) * (1.0 - smoothstep(0.2, 2.5 + in.radius, above));
     let moss = low * shade * u.bark.w * saturate(0.38 + cover + recess + 1.0 - mottle);
     let stain = vec3f(1.0) + moss * vec3f(-0.46, 0.12, -0.38);
-    let grain = 1.0 + sample.detail.z + 0.075 * sample.detail.w;
+    let grain = 1.0 + sample.detail.z
+        + 0.6 * u.bark_colour_detail.y * smoothstep(0.0, 0.02, u.bark_colour_detail.x) * sample.detail.w;
     let colour = saturate(albedo * plate * mottle * grain * stain) * (1.0 - 0.28 * damp);
 
     let foot = 1.0 - smoothstep(0.0, 0.22 + in.radius, above);
     let contact = max(foot, socket_contact(base_normal, dx, dy, nx, ny, in.radius));
     let visibility = sample.cavity * (1.0 - u.bark_colour_detail.z * contact);
-    let n = sample.normal;
+    let groove = -LENTICEL_DEPTH * LENTICEL_THIN * u.lenticel.y * dash.y;
+    let slope = vec2f(dpdx(groove), dpdy(groove));
+    var n = sample.normal;
+    if (SMOOTH_BARK && u.lenticel.z > 0.0) {
+        n = relief_normal(n, in.world, dx, dy, slope.x, slope.y);
+    }
     let cosine = max(dot(n, u.sun_direction.xyz), 0.0);
     let occlusion = min(1.0, recess * (2.1 - 1.45 * cosine));
     let shadow = sunlight(in.world, base_normal);
     let sun = u.sun.rgb * cosine * shadow * (1.0 - u.bark_structure.y * occlusion);
-    let rough = saturate(sample.detail.x - 0.28 * damp);
+    let rough = saturate(sample.detail.x + 0.55 * u.bark_detail.z * cover - 0.28 * damp);
     var mirrored = vec2f(0.0);
     if (u.reflectance.x > 0.0 && cosine > 0.0 && shadow > 0.0) {
         mirrored = highlight(n, u.sun_direction.xyz, normalize(u.eye.xyz - in.world),

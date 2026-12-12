@@ -217,26 +217,40 @@ fn bark_surface(surface: vec3f, mapped: vec3f, radius: f32, world: vec3f, n: vec
     let circle = normalize(surface.yz);
     let uv = bark_coords(normalize(mapped.yz), mapped.x, radius);
     let w = smoothstep(0.12, 0.88, circle.x * circle.x);
-    let a = textureSample(bark_atlas_a, bark_repeat, uv.xy, layer);
-    let b = textureSample(bark_atlas_a, bark_repeat, uv.zw, layer);
-    let detail = mix(textureSample(bark_atlas_b, bark_repeat, uv.xy, layer),
-        textureSample(bark_atlas_b, bark_repeat, uv.zw, layer), w);
-    let centre = 128.0 / 255.0;
-    let packed = mix(a, b, w);
-    let relief = mix(0.22, 1.0, smoothstep(0.25, 2.5, radius / max(ridge, 0.0001)));
-    let xy = vec2f(mix(-circle.y * (a.x - centre), circle.x * (b.x - centre), w),
-        packed.y - centre) * (255.0 / 127.0);
-
     // Increasing angle spans a line of constant branch distance. Orient it
     // by the UV Jacobian, then orthogonalize against the smooth wood normal.
     let side = vec2f(-circle.y, circle.x);
     let du = vec2f(dot(dpdx(circle), side), dot(dpdy(circle), side));
     let dv = vec2f(dpdx(surface.x), dpdy(surface.x));
     let across = (dpdx(world) * dv.y - dpdy(world) * dv.x) * sign(du.x * dv.y - du.y * dv.x);
+    // Use the limiting mip as a subpixel twig's circumference vanishes.
+    // Explicit gradients let the resolved taps run only where needed.
+    let x = dpdx(uv);
+    let y = dpdy(uv);
+    let along = dpdx(world) * dv.x + dpdy(world) * dv.y;
+    let span = max(length(dpdx(circle)), length(dpdy(circle)));
+    let kept = 1.0 - smoothstep(0.24, 0.85, span);
+    if (kept <= 0.0) {
+        let mean = textureLoad(bark_atlas_b, vec2i(0), layer, 9);
+        return BarkSample(n, 0.0, 1.0, vec4f(mean.xy, 0.0, 0.0));
+    }
+    let a = textureSampleGrad(bark_atlas_a, bark_repeat, uv.xy, layer, x.xy, y.xy);
+    let b = textureSampleGrad(bark_atlas_a, bark_repeat, uv.zw, layer, x.zw, y.zw);
+    var detail = mix(textureSampleGrad(bark_atlas_b, bark_repeat, uv.xy, layer, x.xy, y.xy),
+        textureSampleGrad(bark_atlas_b, bark_repeat, uv.zw, layer, x.zw, y.zw), w);
+    if (kept < 1.0) {
+        detail = mix(textureLoad(bark_atlas_b, vec2i(0), layer, 9), detail, kept);
+    }
+    let centre = 128.0 / 255.0;
+    let packed = mix(a, b, w);
+    let relief = kept * mix(0.22, 1.0, smoothstep(0.25, 2.5, radius / max(ridge, 0.0001)));
+    let xy = vec2f(mix(-circle.y * (a.x - centre), circle.x * (b.x - centre), w),
+        packed.y - centre) * (255.0 / 127.0);
+
     let tangent = across - n * dot(n, across);
     let t = tangent * inverseSqrt(max(dot(tangent, tangent), 1e-24));
     let axis = cross(n, t);
-    let up = axis * sign(dot(axis, dpdx(world) * dv.x + dpdy(world) * dv.y));
+    let up = axis * sign(dot(axis, along));
     let z = sqrt(max(0.02, 1.0 - dot(xy, xy)));
     let normal = normalize(n * z + (t * xy.x + up * xy.y) * relief * strength);
     return BarkSample(normal, (packed.z - centre) * relief * strength,
@@ -289,7 +303,9 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let damp = smoothstep(0.01, 0.10, radius) * (1.0 - smoothstep(0.12, 0.85 + radius, above))
         * clamp(0.65 + recess + (1.0 - mottle), 0.0, 1.0);
     let cover = sample.detail.y;
-    let wood = base_bark * mottle * (1.0 + sample.detail.z + 0.075 * sample.detail.w) + mat.bark_tint.rgb * sample.height;
+    let grain = 1.0 + sample.detail.z
+        + 0.6 * mat.bark_extra.z * smoothstep(0.0, 0.02, mottle_scale) * sample.detail.w;
+    let wood = base_bark * mottle * grain + mat.bark_tint.rgb * sample.height;
     // Use the trunk normal for aspect so individual ridges do not
     // alternate between sun and shade. Lichen holds moisture above the foot.
     let shade = smoothstep(-0.45, 0.65, -dot(n, u.sun_direction.xyz));
@@ -314,7 +330,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let sun = u.sun.rgb * cosine * shadow * (1.0 - mat.bark_tint.w * occlusion);
     let to_eye = normalize(u.eye.xyz - in.world);
     // Slopes too fine for a normal broaden the reflected lobe instead.
-    let rough = saturate(sample.detail.x - 0.28 * damp);
+    let rough = saturate(sample.detail.x + 0.55 * mat.bark_profile.w * patch_cover - 0.28 * damp);
     var mirrored = vec2<f32>(0.0);
     if (cosine > 0.0 && shadow > 0.0) {
         mirrored = highlight(n_lit, u.sun_direction.xyz, to_eye, mat.bark_extra.x, rough);

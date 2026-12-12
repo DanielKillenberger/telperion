@@ -51,12 +51,13 @@ fn relief(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec3f {
     let bark = smoothstep(0.0, 0.02, p.x.x) * (ridge + plates);
     let fibre = mix(band(q, vec2f(211,46), pixel), band(q, vec2f(95,22), pixel),
         p.y.w / (0.005 + p.y.w));
-    let grain = p.z.x * p.y.w / (0.001 + p.y.w) * (0.75 * fibre + 0.5 * grit);
+    let grain = p.z.x * p.y.w / (0.001 + p.y.w) * (0.76 * fibre + 0.73 * grit);
     let fine = band(uv, vec2f(17,123), pixel);
     let dashes = smoothstep(0.48, 0.85, fine + 0.12 * grit) * retained(132.0 * size)
-        * (1.0 - p.x.z) * long * scales;
+        * (1.0 - p.x.z) * long * scales * smoothstep(0.0, 0.002, p.x.x);
     return vec3f(bark + 0.055 * grain, grain - 0.18 * dashes,
-        (0.43 * chips + 0.44 * grit + 0.24 * fibre) * smoothstep(0.0, 0.002, p.x.x + p.y.w));
+        (0.43 * chips + 0.44 * grit + 0.24 * fibre * p.z.x * p.y.w / (0.001 + p.y.w))
+            * smoothstep(0.0, 0.002, p.x.x + p.y.w * p.z.x));
 }
 
 fn evaluate(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
@@ -78,7 +79,7 @@ fn evaluate(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
         retained(46.0 * footprint.x));
     let micro = h.z + 0.25 * band(uv, vec2f(5,6), footprint) * p.z.w / (0.32 + p.z.w);
     let rough = p.y.x + p.y.y * (recess * (0.5 + 0.5 * max(p.x.z, p.x.w))
-        + 0.55 * lichen - 1.4 * h.x + 0.36 * micro);
+        - 1.4 * h.x + 0.36 * h.z);
     let centre = 128.0 / 255.0;
     return SurfacePair(vec4f(centre + normal.xy * (127.0 / 255.0), centre + h.x, cavity),
         vec4f(rough, lichen, centre + 0.5 * h.y, centre + 0.5 * micro));

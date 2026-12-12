@@ -7,7 +7,12 @@ pub(super) fn inputs(m: &MaterialParams) -> super::Inputs {
             m.ridge_scale,
             m.plate_scale,
             m.furrow_strength,
-            m.mature_furrow_strength,
+            // An absent age transition has only the ordinary endpoint.
+            if m.mature_radius > 0.0 {
+                m.mature_furrow_strength
+            } else {
+                m.furrow_strength
+            },
             m.bark_roughness,
             m.roughness_detail,
             m.cavity_strength,
@@ -139,6 +144,25 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
     }
 
     #[test]
+    fn dormant_grain_and_mature_endpoint_leave_the_atlas_alone() {
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let mut atlas = MaterialAtlas::new(&gpu);
+        let mut m = MaterialParams {
+            mature_radius: 0.0,
+            bark_grain_strength: 0.0,
+            ..material()
+        };
+        atlas.hero(&gpu, &m, Anatomy::default());
+        let expected = texels(&gpu, &atlas.bark.pair, 0);
+        m.mature_furrow_strength = 0.95;
+        m.bark_grain_scale = 0.018;
+        atlas.hero(&gpu, &m, Anatomy::default());
+        assert!(expected == texels(&gpu, &atlas.bark.pair, 0));
+    }
+
+    #[test]
     fn fixed_uv_walk_preserves_detail_across_every_bake_dial() {
         let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
             return;
@@ -177,7 +201,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
                 }
             }
             assert!(
-                worst_mean < 16.0,
+                worst_mean > 0.0 && worst_mean < 16.0,
                 "dial {i} moved a channel by {worst_mean}/255"
             );
         }
