@@ -117,7 +117,7 @@ fn colony(field: f32, coverage: f32, keep: f32) -> f32 {
     return mix(mix(0.034, 0.33, coverage), mask, keep);
 }
 
-fn evaluate(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
+fn bark_texel(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
     let h = relief(uv, footprint, p);
     let dx = vec2f(0.5 * footprint.x, 0.0);
     let dy = vec2f(0.0, 0.5 * footprint.y);
@@ -148,4 +148,21 @@ fn evaluate(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
     let centre = 128.0 / 255.0;
     return SurfacePair(vec4f(centre + normal.xy * (127.0 / 255.0), centre + h.x, cavity),
         vec4f(rough, lichen, centre + 0.5 * h.y, centre + 0.5 * micro));
+}
+
+// Integrate slopes and occlusion together. Rebuilding a single normal
+// from the mean height of a cut misses the opposite slopes of its lips.
+fn evaluate(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
+    let count = select(1u, 2u, footprint.x >= 4.0 / 512.0);
+    let step = footprint / f32(count);
+    var sum: SurfacePair;
+    for (var y = 0u; y < count; y++) {
+        for (var x = 0u; x < count; x++) {
+            let site_uv = uv - 0.5 * footprint + (vec2f(f32(x), f32(y)) + 0.5) * step;
+            let sample = bark_texel(site_uv, step, p);
+            sum.a += sample.a;
+            sum.b += sample.b;
+        }
+    }
+    return SurfacePair(sum.a / f32(count * count), sum.b / f32(count * count));
 }

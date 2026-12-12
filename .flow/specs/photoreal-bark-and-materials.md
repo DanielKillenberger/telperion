@@ -47,7 +47,7 @@ On the sRGB build the beech grain control changed the 2.5 m patch by less than o
 
 ## Filter cost
 
-On the approved build the close Hero oak and birch exceeded the requested 0.15 ms budget. The coordinator requested the same appearance at walking distances with lower filtering cost before the sole valley run. Replace the variable lattice traversal for the two fine octaves with a fixed four-site estimate of value and slope. Keep the footprint from the actual texture derivatives, the baked mid-scale bundles and the independent limb skin response. [Revised timings](../evidence/photoreal-bark-and-materials/SUMMARY.md#revised-five-pair-timings).
+On the approved build the close Hero oak and birch exceeded the requested 0.15 ms budget. The coordinator requested the same appearance at walking distances with lower filtering cost before the sole valley run. Replace the variable lattice traversal for the two fine octaves with a fixed four-site estimate of value and slope. Keep the footprint from the actual texture derivatives, the baked mid-scale bundles and the independent limb skin response. [Final timings](../evidence/photoreal-bark-and-materials/SUMMARY.md#final-five-pair-timings).
 
 ## Endpoint and distance checks
 
@@ -68,3 +68,5 @@ Two local measurement shells exited during the fourth and fifth pairs. Running t
 The first Tree Studio gallery preview timed out after 20 seconds and the verification shell was interrupted after logging its last result. Combining each pair into a single preview image and running the confirmation tests in a separate foreground invocation resolved both local issues.
 
 GPU contention during the optimized measurements invalidated three pairs, about 75 seconds of work. Preserve each attempt, accept only whole pairs that return four valid timestamp reports and schedule the sole valley measurement separately from other GPU work. Bundled Chromium with explicit Vulkan flags resolved the earlier adapter failure. These are local scheduling and launch issues.
+
+The first full gate exposed bark_distance, which was absent from the focused batch. Include it alongside smooth_bark for any bark filtering change. Reusing the probe after the full build selected a different wgpu artifact by timestamp. Pinning the same library as the reference build restored the measurement in under a minute. This local linking issue joins the earlier core artifact issue and needs no product change.

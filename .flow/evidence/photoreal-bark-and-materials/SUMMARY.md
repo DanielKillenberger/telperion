@@ -2,7 +2,7 @@
 
 12 Dec 2026. Base `e2045acf3fb0db36dcf688bc104fd1b96a47e381`. All native runs use the ci profile and the desktop RTX 3080 under the 8 GiB, four-thread queue. The [R3 report](../continuous-tree-space-fidelity/SUMMARY.md#r3-integration) gives the historical 12.575750 ms and 1,098.06 MiB reference. That capture predates the final Hero arrival and free-look changes. The coordinator approved this comparison and one candidate-only valley run.
 
-The coordinator approved [Tree Studio grain](#tree-studio-grain) at 885013806 following the [live canvas comparison](#live-canvas-comparison) and [walk-distance proof](#walk-distance-checkpoint). [Final measurements](#final-measurements) cover the subsequent filter optimization. [Revised timings](#revised-five-pair-timings) cover the review fixes.
+The coordinator approved [Tree Studio grain](#tree-studio-grain) at 885013806 following the [live canvas comparison](#live-canvas-comparison) and [walk-distance proof](#walk-distance-checkpoint). [Final measurements](#final-measurements) cover the subsequent filter optimization. [Revised timings](#revised-five-pair-timings) cover the review fixes and [final timings](#final-five-pair-timings) include the mip correction.
 
 ## Matched protocol
 
@@ -215,3 +215,33 @@ I inspected the ten revised Hero and eleven grove stills. The grazing trunk has 
 The revised Wasm build is 2,674,590 bytes. TypeScript passed. I inspected all eight new Chromium images from Tree Studio, grove and the 64-tree landscape. Hardware NVIDIA Ampere used only rgba8unorm-srgb canvas views. The probes recorded zero errors. The lit grove leaves stand out over a dark but patterned trunk. Creekside shows pale birches and sunlit yellow-green grasses. Studio beech and oak retain texture on the main forks. Compared with the approved Studio crops, mean absolute differences on the 0–255 scale were 0.04571 and 0.00000 for beech at 2.5 and 7 m, 0.01968 and 0.00293 for oak at 3 and 8 m. The 99th percentile was at most 1.
 
 The final focused run of the render library plus bark_detail, canopy_terms, conformance, forest, forest_continuity, lobe_shade, prefix_lod, smooth_bark, smooth_means and transmission passed 288 tests with four existing ignores. Prewarm changed zero shadow pixels. Moving then stopping gave 0.0000 maximum stopped MAD. An initial attempt to mask plate scale in the CPU input key failed only_surface_inputs_select_a_layer. Keeping the input and masking just the baked pigment preserves that contract. A new GPU test samples the ridgeless output with pores across ten mip levels.
+
+## Coarse bark mip correction
+
+The first full gate passed 1,314 of 1,315 active tests. The oak strip in bark_distance at 2× had mean error 6.623006/255 and p95 18.75 against limits 5.7 and 15.5. At 4× it measured 7.945642 and 21.50. Each coarse texel evaluated a single normal and cavity at its centre, missing adjacent slopes.
+
+On footprints at least four base texels wide, the bake now averages four subcell evaluations of both atlas outputs. The two finest mips stay intact. Integrating the second finest as well had negligible benefit in the failing strip (3.926843 versus 3.926857), so it keeps its original cost. The change adds about 19% to the number of bark evaluations at bake time, with no extra texture space or per-frame instructions. The original test passes at 2× with 3.926857 mean and 12.50 p95, and at 4× with 6.699834 and 18.50. No assertion or threshold changed.
+
+### Final five-pair timings
+
+All five consecutive pairs were valid. Same 1080p median and range protocol. The Hero oak median was +0.1300 ms and the mean of the five deltas was +0.13842 ms. Pair four reached +0.1720 ms, the only pair above +0.15 ms. Wide was within 0.001 ms of the base and establishing was faster in every pair. Each grove reported the same 22,369,600 bytes for materials.
+
+| 1080p | e2045acf3 | Candidate | Paired delta |
+|---|---:|---:|---:|
+| oregon-white-oak | 1.5165 (1.5104…1.5217) | 1.6466 (1.6404…1.6906) | 0.1300 (0.1300…0.1720) |
+| silver-birch | 1.8289 (1.8125…1.8340) | 1.7070 (1.7060…1.7111) | -0.1178 (-0.1280…-0.1055) |
+| establishing | 0.9120 (0.9030…0.9340) | 0.8770 (0.8620…0.8810) | -0.0430 (-0.0640…-0.0260) |
+| wind | 1.0380 (1.0360…1.0600) | 1.0000 (0.9930…1.0100) | -0.0430 (-0.0530…-0.0280) |
+| wide | 0.2560 (0.2540…0.2620) | 0.2570 (0.2540…0.2590) | -0.0010 (-0.0070…0.0030) |
+| trunk | 0.8560 (0.8540…0.8620) | 1.0530 (1.0480…1.0570) | 0.1950 (0.1940…0.1970) |
+| mid-trunk | 0.5090 (0.5070…0.5110) | 0.7090 (0.7050…0.7140) | 0.2010 (0.1980…0.2030) |
+| canopy | 0.7100 (0.7030…0.7150) | 0.6940 (0.6800…0.7020) | -0.0170 (-0.0230…-0.0080) |
+| oak | 0.3310 (0.3280…0.3320) | 0.4040 (0.4020…0.4100) | 0.0760 (0.0720…0.0790) |
+| birch | 1.2620 (1.2530…1.2640) | 1.3690 (1.3560…1.3810) | 0.1090 (0.1000…0.1170) |
+| bough | 0.8460 (0.8330…0.8500) | 0.8420 (0.8380…0.8470) | 0.0010 (-0.0060…0.0050) |
+| backlit | 0.9330 (0.9280…0.9500) | 0.8880 (0.8850…0.9050) | -0.0480 (-0.0550…-0.0260) |
+| sunlit | 0.4500 (0.4480…0.4520) | 0.4300 (0.4270…0.4340) | -0.0190 (-0.0230…-0.0150) |
+
+The updated [ten Hero and eleven grove stills](raw/mipfix/) preserve the bark and crown observations above. I inspected all 21 as well as the [eight new Chromium stills](raw/browser/mipfix/). In matched Studio crops against 885013806 the beech at 7 m retains more individual flecks and vertical streaks, the oak at 8 m retains dark seams up the main branch and the two closer trunks show little change. Mean absolute differences in 8-bit levels were 0.0982 and 0.6255 for beech at 2.5 and 7 m, 0.2705 and 0.3731 for oak at 3 and 8 m. These are still comparisons. The hardware NVIDIA sRGB runs reported no canvas errors on any page.
+
+The 2,675,294-byte Wasm build and typecheck passed. The render library and 17 focused suites passed 301 tests with five existing ignores. This included bark_distance, the earlier focused checks, bark_depth, bark_resolution, bark_parallax, bark_structure_colour, bark_occlusion and bark_plates. Prewarm changed zero shadow pixels and maximum stopped MAD remained 0.0000. The single 1,024-tree measurement remains specific to 9351f1de6.
