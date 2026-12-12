@@ -714,6 +714,9 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
     };
     let (pts, segs) = pack_detail_tree_curve(0, &curve, &[0, 3]);
     assert_eq!(segs.len(), 2, "both trunk and fine twig must pack");
+    assert_eq!(std::mem::size_of_val(&segs[0]), 8, "store only start and flags");
+    assert_eq!(pts[segs[1].p0 as usize], curve.points[2].pack());
+    assert_eq!(pts[segs[1].p0 as usize + 1], curve.points[3].pack());
     assert_eq!(segs[1].flags >> 8, 3, "fine twig must carry local_limb=3");
 
     let mut page = CurvePage::new();
@@ -1364,6 +1367,7 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
     // Tight shadows add the tapered detail draw to the same permanent
     // scaffold used in the valley. Neither path replaces the trunk.
     let scaffold = rt.trees[0].wood_far.expect("resident wood");
+    assert!(rt.shadow_state.wood_bytes() < u64::from(scaffold.index_count) * 4, "shadow draws must reuse the resident indices");
     assert!(
         rt.shadow_state.wood_packs[scaffold.page as usize].index_count() >= scaffold.index_count
     );
