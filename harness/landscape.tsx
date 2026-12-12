@@ -338,6 +338,7 @@ function LandscapeViewer() {
         let skippedFrames = 0;
         let heroUploads = 0;
         let lastUploadMs = 0;
+        let uploadCostMs = 0;
         const recentRafMs: number[] = [];
 
         const tick = (now: number) => {
@@ -392,7 +393,11 @@ function LandscapeViewer() {
             let decodeMs = 0;
             let uploadedThisFrame = false;
             const ready = readyMeshesRef.current;
-            const index = nextHeroIndex(ready, active, performance.now() - lastUploadMs);
+            const speed = Math.hypot(...smoothVel);
+            const index = nextHeroIndex(
+              ready, active, performance.now() - lastUploadMs,
+              tourPlayingRef.current || speed > 0.5 ? uploadCostMs : 0,
+            );
             if (index >= 0) {
               const [nextMesh] = ready.splice(index, 1);
               if (nextMesh) {
@@ -431,7 +436,6 @@ function LandscapeViewer() {
                   ),
                 );
               } else {
-                const speed = Math.hypot(smoothVel[0], smoothVel[1], smoothVel[2]);
                 if (speed > 0.5) {
                   const lead = Math.min(25, speed * HERO_LOOKAHEAD_S) / speed;
                   const dx = smoothVel[0] * lead;
@@ -513,6 +517,7 @@ function LandscapeViewer() {
             const tDraw0 = performance.now();
             const stats = JSON.parse(active.draw()) as ForestFrameStats;
             const drawCpuMs = performance.now() - tDraw0;
+            if (uploadedThisFrame) uploadCostMs = decodeMs + drawCpuMs;
             totalFrames += 1;
             let presentedDtMs = 0;
             if (stats.skipped) {

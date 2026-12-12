@@ -62,3 +62,13 @@ it("keeps a stranded prewarm from blocking nearer ready trees", () => {
   expect(nextHeroIndex(ready, view, 800)).toBe(2);
   expect(nextHeroIndex(ready, { ...view, hasPendingHeroes: () => false }, 45)).toBe(2);
 });
+
+it("paces expensive uploads during motion without delaying cheap or stationary ones", () => {
+  const view = { hasPendingHeroes: () => false, wantedHeroes: () => Uint32Array.of(7) };
+  const ready = [{ treeId: 7 }];
+  expect(nextHeroIndex(ready, view, 45, 4)).toBe(0);
+  expect(nextHeroIndex(ready, view, 45, 30)).toBe(-1);
+  expect(nextHeroIndex(ready, view, 300, 30)).toBe(0);
+  expect(nextHeroIndex(ready, view, 800, 150)).toBe(0);
+  expect(nextHeroIndex(ready, view, 45)).toBe(0);
+});

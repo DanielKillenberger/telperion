@@ -152,9 +152,13 @@ export function nextHeroIndex(
   ready: readonly { treeId: number }[],
   renderer: { hasPendingHeroes(): boolean; wantedHeroes(): Uint32Array },
   elapsedMs: number,
+  movingUploadCostMs = 0,
 ): number {
   if (!ready.length || elapsedMs < 45) return -1;
-  if (elapsedMs < HERO_LOOKAHEAD_S * 1000 && renderer.hasPendingHeroes()) return -1;
+  // During motion, budget a tenth of main-thread time for decoding and
+  // drawing new meshes. Always allow progress by the next prediction.
+  if (elapsedMs < HERO_LOOKAHEAD_S * 1000 &&
+      (elapsedMs < movingUploadCostMs * 10 || renderer.hasPendingHeroes())) return -1;
   const nearest = renderer.wantedHeroes().find(id => ready.some(m => m.treeId === id));
   return Math.max(0, ready.findIndex(m => m.treeId === nearest));
 }
