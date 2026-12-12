@@ -6,9 +6,10 @@ mod common;
 /// the canopy file, and reads back the `vec4` rows it wrote.
 fn evaluate(gpu: &telperion_render::Gpu, rows: u64, body: &str) -> Vec<[f32; 4]> {
     let source = format!(
-        "{}\n@group(0) @binding(0) var<storage, read_write> result: array<vec4<f32>>;\n\
+        "{}\n{}\n@group(0) @binding(0) var<storage, read_write> result: array<vec4<f32>>;\n\
          @compute @workgroup_size(1) fn main() {{\n{body}\n}}\n",
-        include_str!("../src/shaders/canopy.wgsl")
+        include_str!("../src/shaders/canopy.wgsl"),
+        include_str!("../src/shaders/transmission.wgsl")
     );
     let shader = gpu
         .device
@@ -147,12 +148,16 @@ fn diffuse_transmission_reaches_a_leaf_lit_from_behind_at_any_angle() {
         "let to_sun = vec3<f32>(1.0, 0.0, 0.0);\n\
          let sun = vec3<f32>(3.0);\n\
          let sky = vec3<f32>(0.5);\n\
-         let leaf = vec3<f32>(0.1, 0.2, 0.05);\n\
+         let leaf = vec4f(0.1, 0.2, 0.05, 1.0);\n\
          let away = normalize(vec3<f32>(-0.6, 0.0, 0.8));\n\
-         result[0] = vec4(diffuse_through(away, to_sun, sun, 1.0, sky, leaf), 0.0);\n\
-         result[1] = vec4(diffuse_through(-away, to_sun, sun, 1.0, sky, leaf), 0.0);\n\
-         result[2] = vec4(diffuse_through(away, to_sun, sun, 0.0, sky, leaf), 0.0);\n\
-         result[3] = vec4(diffuse_through(away, to_sun, sun, 1.0, vec3<f32>(0.0), leaf), 0.0);",
+         result[0] = vec4(leaf_scatter(away, away, to_sun, sun, sky, \
+             leaf, vec2f(0.0), 1.0, 0.0), 0.0);\n\
+         result[1] = vec4(leaf_scatter(-away, away, to_sun, sun, sky, \
+             leaf, vec2f(0.0), 1.0, 0.0), 0.0);\n\
+         result[2] = vec4(leaf_scatter(away, away, to_sun, vec3f(0.0), sky, \
+             leaf, vec2f(0.0), 1.0, 0.0), 0.0);\n\
+         result[3] = vec4(leaf_scatter(away, away, to_sun, sun, vec3f(0.0), \
+             leaf, vec2f(0.0), 1.0, 0.0), 0.0);",
     );
     for (channel, t) in [0.1_f32, 0.2, 0.05].into_iter().enumerate() {
         // Facing away from the sun: the sun through the far face at its

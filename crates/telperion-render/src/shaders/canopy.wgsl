@@ -35,15 +35,6 @@ fn wrapped(cosine: f32, wrap: f32) -> f32 {
     return max(cosine + wrap, 0.0) / (1.0 + wrap);
 }
 
-/// A thin leaf's diffuse transmission: what reaches its far face, the sun
-/// where the map lets it through and the sky behind, leaving the near face
-/// evenly in every direction. `transmittance` is tint, strength and the
-/// thickness's attenuation together.
-fn diffuse_through(normal: vec3<f32>, to_sun: vec3<f32>, sun: vec3<f32>,
-    visibility: f32, sky_behind: vec3<f32>, transmittance: vec3<f32>) -> vec3<f32> {
-    return transmittance * (sun * (visibility * max(dot(-normal, to_sun), 0.0)) + sky_behind);
-}
-
 /// The share of the sky a cuticle returns toward the eye: Schlick's Fresnel on
 /// the reflectance `f0` at normal incidence, rising to all of it at grazing.
 /// A reflectance of zero returns nothing at any angle.

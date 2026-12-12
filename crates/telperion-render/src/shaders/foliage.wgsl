@@ -211,9 +211,8 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let layer = i32(u.atlas_layers.y);
     var shape = textureSample(leaf_atlas_a, leaf_clamp, uv, layer);
     var surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
-    // The flower block has positive stamen width even for a zero-length
-    // rachis. Petals have their own uniform transmission, no leaf texture.
-    let flower = u.stalk.z > 0.0;
+    // Petals have uniform transmission regardless of stalk dimensions.
+    let flower = u.crown_shade.z > 0.0;
     if (flower) {
         shape = vec4f(vec2f(128.0/255.0), 0.0, u.leaf_detail.w/(1.0+u.leaf_detail.w));
         surface = vec4f(1.0-u.leaf_colour_detail.z, 128.0/255.0, 0.0, 0.0);

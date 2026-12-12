@@ -70,8 +70,7 @@ struct Uniforms {
     /// crown's outward direction, the sun's wrap past the terminator, the
     /// diffuse share of its transmission, and its sheen. All zero is a card.
     canopy: vec4<f32>,
-    /// How much of the sky one crown radius of leaves takes from a leaf that
-    /// reads it through the mass; the rest is reserved. Zero sees through.
+    /// Sky loss through one crown radius, local shade, organ draw, reserved.
     crown_shade: vec4<f32>,
     /// Smooth bark: a lichen patch's colour and how far it covers the bark,
     /// the size of the cells its patches scatter over and the share holding

@@ -34,3 +34,9 @@ Combine all four tracks, verify generated artifacts and continuous motion, then 
 The 20-year seed-42 oak's crown reached 7.509 m. The old upward view at 12 m missed all foliage and reported zero demand. Its lower frustum plane now bisects the measured crown. The same positive demand, full output and identical stationary pixel checks remain.
 
 The eight-tree approach peaked at 15.8052 mean absolute luma difference and 0.25997 jump fraction during close passage. Both exceeded the existing limits. The shared leaf illumination previously bounced skylight from the ground but omitted incident sun. Include the floor's upward solar irradiance scaled by ground reflectance and overhead exposure. Verify both the open and fully shaded cases and keep the camera path, wind and all thresholds intact.
+
+## Review scope
+
+The four diffuse transmission assertions now exercise the shared production leaf scatter function. The standalone organ block identifies its own draw even when the caller sets the material without a family. The reserved third crown shade component carries the flag, leaving both atlas indices and the frozen layout unchanged.
+
+The coordinating session selected two track-level issues for R2 to preserve the single R1 capture. The older bark probes still measure the reference field, including its zero relief for a 1 cm twig at 4 cm ridge scale. The atlas retains 22% before filtering and strength. Restore live coverage of the intended behavior with unchanged assertions. Blade grain currently drives normals, roughness and thickness, while the documented independent colour term needs restoring in both passes. Neither follow-up is claimed solved by this integration.

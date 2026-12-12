@@ -486,6 +486,8 @@ fn organ(
         m.bloom_front_blue,
         u.transmission[3],
     );
+    // Organ draws can arrive before the family supplies any stalk dimensions.
+    u.crown_shade[2] = 1.0;
     u.leaf_detail[1] = 0.0;
     u.leaf_colour_detail[1] = 0.0;
     u.margin[3] = 0.0;
@@ -563,6 +565,8 @@ mod tests {
             1.0,
         );
         assert_eq!(o.canopy, [0.0, 0.3, 0.4, 0.2]);
+        assert_eq!(o.stalk, [0.0; 4]);
+        assert_eq!((leaves.crown_shade[2], o.crown_shade[2]), (0.0, 1.0));
     }
 
     /// The eye is the flowers' alone (fn-217 F1): the organ's block carries
