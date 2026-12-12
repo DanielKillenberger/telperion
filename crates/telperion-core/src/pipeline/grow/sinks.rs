@@ -33,6 +33,7 @@ pub struct SinkCandidate {
     pub u_draw: f64,
     pub grad_light: V3,
     pub pa_new: f64,
+    pub share: f64,
 }
 
 /// Pass 3: compute non-compounding sink weights, exact `c_est`, and pre-drawn keyed uniforms.
@@ -79,6 +80,7 @@ pub fn build_sink_candidates(
             let tip = s.tip_v3();
             let l_tip = light.sample(tip);
             let g_tip = traits.hydraulic_g(tip[2], s.path_len, mc);
+            let g_lateral = g_tip * f64::from(s.recruitment);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], s.path_len, mc);
             let c_be_tip = traits.break_even_c(path_sap_tip[i], r_ls, n_sap)
                 * traits.clear_be_mult(tip[2], h_tree, is_main[i], s.drive);
@@ -110,7 +112,7 @@ pub fn build_sink_candidates(
 
                 let pa_lat = s.pa + pa_step_eff;
                 let (m_lat_cap, l_lat_full, _) =
-                    traits.lateral_burst(s.pa, l_cap, l_cap, g_tip, mc);
+                    traits.lateral_burst(s.pa, l_cap, l_cap, g_lateral, mc);
                 let (m_full, n_bl) = if pa_lat < 1.0 && l_lat_full >= mc.min_flush_m {
                     (
                         m_lat_cap * (1.0 - relay),
@@ -141,7 +143,7 @@ pub fn build_sink_candidates(
                         c_est,
                         ref_share: 0.0,
                         l_cap,
-                        g_val: g_tip,
+                        g_val: g_lateral,
                         room: 0,
                         relay,
                         u_draw: unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_DRAW, 0)),
@@ -157,6 +159,7 @@ pub fn build_sink_candidates(
                             ]
                         },
                         pa_new: s.pa,
+                        share: 1.0,
                     });
                 }
             }
@@ -183,6 +186,7 @@ pub fn build_sink_candidates(
                         u_draw: unit_f64(key_mix(s.key, u64::from(year), TAG_BEARER_DRAW, 0)),
                         grad_light: [0.0; 3],
                         pa_new: s.pa,
+                        share: 1.0,
                     });
                 }
             }
@@ -205,8 +209,7 @@ pub fn build_sink_candidates(
                     s.pa.max(pa_step_eff.max(mc.epi_pa_floor).min(mc.epi_pa_cap))
                         .min(1.0);
                 let share = super::trait_curves::smoothstep(0.0, mc.r_wake, p_wake - u_wake);
-                let pa_epi = traits.recruited_pa(pa_epi, share, mc);
-                let v_epi = traits.vigor(pa_epi, mc);
+                let v_epi = traits.vigor(pa_epi, mc) * share * f64::from(s.recruitment);
                 let l_cap_epi = traits.shoot_max_m * v_epi * g_mid;
                 if l_cap_epi >= mc.min_flush_m {
                     let e_k = ((p_mid - c_be_mid) / traits.p_max).clamp(0.0, 1.0);
@@ -229,6 +232,7 @@ pub fn build_sink_candidates(
                             u_draw: 0.0,
                             grad_light: [0.0; 3],
                             pa_new: pa_epi,
+                            share,
                         });
                     }
                 }

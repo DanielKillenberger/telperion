@@ -28,6 +28,7 @@ pub struct CommittedNewSeg {
     pub length: f64,
     pub path_len: f64,
     pub pa: f64,
+    pub share: f64,
     pub order: u8,
     pub flags: u8,
     pub init_shoots: u32,
@@ -213,7 +214,12 @@ fn steer_dir(
     } else {
         eta
     };
-    let seek = traits.phototropism + if s.order > 0 { 0.32 * activity } else { 0.0 };
+    let seek = traits.phototropism
+        + if s.order > 0 {
+            (0.24 + 0.4 * traits.phototropism) * activity
+        } else {
+            0.0
+        };
     add(
         add(scale(trop_perp, tau), scale(g_perp, seek)),
         scale(drift, traits.wander_at(s.pa)),
@@ -313,6 +319,7 @@ pub fn build_proposal(
                         length: l_epi,
                         path_len,
                         pa: cand.pa_new,
+                        share: cand.share,
                         order: 1,
                         flags: FLAG_ALIVE
                             | if cand.pa_new < 1.0 {
@@ -384,6 +391,7 @@ pub fn build_proposal(
                         length: l_new,
                         path_len: s.path_len + l_new,
                         pa: pa_cont,
+                        share: 1.0,
                         order: s.order,
                         flags: FLAG_ALIVE
                             | if pa_cont < 1.0 {
@@ -417,7 +425,7 @@ pub fn build_proposal(
                     });
                     if record {
                         let mature_pa = (s.pa + mc.relay_pa_frac * pa_step_eff).min(1.0);
-                        let pa = traits.recruited_pa(mature_pa, share, mc);
+                        let pa = 1.0 - share * (1.0 - mature_pa);
                         meta_segs.push(CommittedNewSeg {
                             parent: cand.seg_idx,
                             key,
@@ -428,6 +436,7 @@ pub fn build_proposal(
                             length,
                             path_len: s.path_len + length,
                             pa,
+                            share,
                             order: s.order.saturating_add(1),
                             flags: FLAG_ALIVE | if pa < 1.0 { FLAG_TERMINAL_ALIVE } else { 0 },
                             init_shoots,
@@ -509,7 +518,8 @@ pub fn build_proposal(
                                 side: s_lat,
                                 length: l_lat_j,
                                 path_len: s.path_len + t_attach * l_new + l_lat_j,
-                                pa: traits.recruited_pa(pa_lat, bud, mc),
+                                pa: 1.0 - bud * (1.0 - pa_lat),
+                                share: bud,
                                 order: s.order.saturating_add(1),
                                 flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
                                 init_shoots: lat_shoots,

@@ -22,6 +22,9 @@ pub struct Segment {
     pub key: u64,
     /// Signed competitive tendency, inherited along the axis and renewed at forks.
     pub drive: f32,
+    /// Fraction of potential growth carried by this axis and its descendants.
+    /// Kept independent of physiological age, whose vigor exponent can be near zero.
+    pub recruitment: f32,
     pub base: [f32; 3],
     pub tip: [f32; 3],
     pub heading: [f32; 3],
@@ -55,7 +58,7 @@ impl Segment {
     pub fn extension(&self, traits: &Traits, mc: &super::ModelConstants) -> f64 {
         let drive = f64::from(self.drive) * traits.branch_activity();
         let v = traits.vigor(self.pa, mc);
-        v + 0.40 * drive * v * (1.0 - v)
+        f64::from(self.recruitment) * (v + 0.40 * drive * v * (1.0 - v))
     }
 
     #[inline]
