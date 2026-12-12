@@ -2944,5 +2944,41 @@
     "site": ". max ( 0 . 00025 )",
     "classification": "numeric",
     "reason": "Minimum physical twig tip radius floor (0.25 mm) in Detail::min_wood_radius check."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "A point's projection onto a capsule's segment stays between its two ends; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": ". max ( points . len ( ) . min ( 2 ) )",
+    "classification": "algorithm",
+    "reason": "The widest run always yields a capsule: its first two rings stand for it when none reaches the fit's radius (or its one ring, a sphere). Every ring that reaches the radius is still kept."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": ". min ( 2 )",
+    "classification": "algorithm",
+    "reason": "Part of the widest run's floor of two rings above; it adds rings, never removes them."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": "if ! self . min_radius . is_finite ( ) | | self . min_radius < 0 . 0 {",
+    "classification": "parameter",
+    "reason": "The fit's min_radius control is refused by name when negative or not finite; it selects which runs carry capsules and caps no count."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": "if ! self . segment_error . is_finite ( ) | | self . segment_error < = 0 . 0 {",
+    "classification": "parameter",
+    "reason": "The fit's segment_error control is refused by name at zero or below or not finite; it sets how closely a capsule fits, not how many there are."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": "while i + 1 < points . len ( ) {",
+    "classification": "algorithm",
+    "reason": "Walks a run's kept rings once, each capsule ending on a later ring; it ends at the run's last ring, not at a count."
   }
 ]

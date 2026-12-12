@@ -93,6 +93,9 @@ pub struct SurfaceRun {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WoodRun {
     pub chunk: u32,
+    /// The `Curve::runs` index this piece draws; the pieces of a split run
+    /// share it.
+    pub run: u32,
     pub span: SurfaceRun,
 }
 
