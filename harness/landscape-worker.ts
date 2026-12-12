@@ -39,6 +39,7 @@ export type WorkerResponse =
       readonly type: "mesh";
       readonly jobId: number;
       readonly buffer: ArrayBuffer;
+      readonly age?: number;
       readonly crown: CrownSummary | null;
     }
   | {
@@ -71,11 +72,13 @@ scope.onmessage = (ev: MessageEvent<WorkerRequest>) => {
   void ensureWorker()
     .then((w) => {
       let bytes: Uint8Array;
+      let age: number | undefined;
       let crown: CrownSummary | null = null;
       if (msg.type === "floor") {
         bytes = WebForestRenderer.landscapeFloorBytes(msg.count);
       } else if (msg.type === "refine") {
         bytes = w.refineHero(msg.specId);
+        age = w.currentAge(msg.specId);
       } else if (msg.targetAge === undefined) {
         bytes = w.growCoarse(msg.specId, msg.familyJson, msg.foliagePrefix, msg.minWoodRadius);
       } else {
@@ -91,7 +94,7 @@ scope.onmessage = (ev: MessageEvent<WorkerRequest>) => {
         bytes.byteLength === bytes.buffer.byteLength
           ? bytes.buffer
           : bytes.slice().buffer;
-      scope.postMessage({ type: "mesh", jobId, crown, buffer: transferable }, [transferable]);
+      scope.postMessage({ type: "mesh", jobId, crown, age, buffer: transferable }, [transferable]);
     })
     .catch((err: unknown) => {
       const message = err instanceof Error ? err.message : String(err);

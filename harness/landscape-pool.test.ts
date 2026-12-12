@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { LandscapeWorkerPool, nextHeroIndex } from "./landscape-pool";
+import { discardMismatchedHeroes, LandscapeWorkerPool, nextHeroIndex } from "./landscape-pool";
 import type { WorkerRequest, WorkerResponse } from "./landscape-worker";
 
 const workers: TestWorker[] = [];
@@ -11,7 +11,7 @@ class TestWorker {
   finish(index: number) {
     const job = this.messages[index];
     if (job.type === "clear") throw new Error("no reply for clear");
-    this.onmessage({ data: { type: "mesh", jobId: job.jobId, buffer: new ArrayBuffer(1), crown: null } });
+    this.onmessage({ data: { type: "mesh", jobId: job.jobId, buffer: new ArrayBuffer(1), crown: null, age: 8 } });
   }
 }
 
@@ -71,4 +71,14 @@ it("paces expensive uploads during motion without delaying cheap or stationary o
   expect(nextHeroIndex(ready, view, 300, 30)).toBe(0);
   expect(nextHeroIndex(ready, view, 800, 150)).toBe(0);
   expect(nextHeroIndex(ready, view, 45)).toBe(0);
+});
+
+it("drops late and ahead-of-display Hero results before upload", () => {
+  const placed = new Map([[4, { id: 0, age: 8 }], [6, { id: 1, age: 7 }]]);
+  const ready = [{ treeId: 4, age: 8 }, { treeId: 6, age: 8 }];
+  discardMismatchedHeroes(ready, placed);
+  expect(ready).toEqual([{ treeId: 4, age: 8 }]);
+  placed.set(4, { id: 0, age: 9 });
+  discardMismatchedHeroes(ready, placed);
+  expect(ready).toEqual([]);
 });

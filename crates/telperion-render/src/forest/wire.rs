@@ -18,6 +18,13 @@ use crate::{
     material_atlas::{anatomy, Anatomy},
 };
 
+/// Use the committed summer, even while the session is still growing.
+pub(crate) fn refine_hero(session: &telperion_core::mesh::GrowthSession) -> Result<Vec<u8>> {
+    let age = session.committed().clamp(1, session.horizon());
+    let full = session.drawn_with_detail(f64::from(age), telperion_core::Detail::default())?;
+    encode_tree_mesh(&full)
+}
+
 const MAGIC: &[u8; 4] = b"TMW1";
 const VERSION: u32 = 2;
 
@@ -525,6 +532,21 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
 mod tests {
     use super::*;
     use telperion_core::{mesh, Detail, Family};
+
+    #[test]
+    fn refine_hero_uses_grown_summer_with_sub_threshold_twigs() {
+        let mut family = Family::default();
+        family.age = 60.0;
+        let mut session = mesh::GrowthSession::begin(family).unwrap();
+        session.grow_to(8.0).unwrap();
+        let (full, _) = decode_tree_mesh(&refine_hero(&session).unwrap()).unwrap();
+        assert_eq!(full.curve, session.drawn(8.0).unwrap().curve);
+        assert!(full
+            .curve
+            .runs
+            .iter()
+            .any(|run| !run.trunk && run.count >= 2 && run.largest_radius < 0.014));
+    }
 
     #[test]
     fn tree_mesh_wire_round_trips_coarse_and_full_drawn_trees() {

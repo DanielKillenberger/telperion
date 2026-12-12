@@ -168,7 +168,7 @@ impl ForestTree {
         );
         mat_gpu.atlas_layers[..2].copy_from_slice(&atlas_layers);
         let material_id = gpu_table.intern_material(mat_gpu)?;
-        let curve_span = curve_arena.push_curve(tree_id, &mesh.curve)?;
+        let curve_span = curve_arena.push_curve(tree_id, &mesh.curve, hero_source.full_wood())?;
         let wood_far = wood_arena.push_tree(tree_id, &mesh.curve)?;
         let foliage_span = foliage_arena.push_foliage_bucket(bucket, &mesh.foliage.instances)?;
         let foliage = (foliage_span.resident_count > 0).then_some(foliage_span);

@@ -59,9 +59,24 @@ impl ForestRenderer {
             family,
             placement,
             anatomy(&mesh.foliage.element)?,
+            false,
+            None,
         )
     }
 
+    pub(crate) fn needs_hero_refresh(&self, id: usize) -> bool {
+        // The LRU can still hold trees far behind the camera. Let their
+        // outdated slots go instead of re-meshing every year off screen.
+        self.trees.get(id).is_some_and(|tree| {
+            (tree.last_tier == ForestTier::Hero
+                || tree.detail_blend > 0.0
+                || (tree.last_tier != ForestTier::Culled
+                    && tree.norm_px >= self.policy.hero_px * self.policy.prewarm))
+                && self.hero_pool.get(id).is_some()
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn update_streamed(
         &mut self,
         tree_id: usize,
@@ -69,6 +84,8 @@ impl ForestRenderer {
         family: &Family,
         placement: TreePlacement,
         blade: Anatomy,
+        full_wood: bool,
+        hero: Option<TreeMesh>,
     ) -> Result<()> {
         let old = self
             .trees
@@ -82,6 +99,7 @@ impl ForestRenderer {
             blade,
             Some(old.atlas_layers),
         )?;
+        let previous_row = self.gpu_table.trees()[tree_id];
         let mut tree = ForestTree::pack(
             &self.gpu,
             tree_id as u32,
@@ -89,13 +107,47 @@ impl ForestRenderer {
             family,
             placement,
             self.policy.mid_prefix,
-            HeroSource::Streaming,
+            HeroSource::Streaming { full_wood },
             &mut self.curve_arena,
             &mut self.wood_arena,
             &mut self.foliage_arena,
             &mut self.gpu_table,
             assignment.layers,
         )?;
+        let replacement = hero.as_ref().or_else(|| full_wood.then_some(mesh));
+        if let Some(detail) = replacement.filter(|_| self.needs_hero_refresh(tree_id)) {
+            let result = self.hero_pool.promote_mesh(
+                &self.gpu,
+                &self.scene,
+                &self.shadow,
+                &self.foliage_pipelines,
+                &mut self.foliage_arena,
+                &self.wind_layout,
+                (
+                    tree_id,
+                    detail,
+                    tree.stalk,
+                    tree.foliage.map(|s| s.resident_count),
+                ),
+                &[],
+                |_| false,
+            );
+            if let Err(err) = result {
+                self.gpu_table.trees_mut()[tree_id] = previous_row;
+                self.dead_bytes += self.packed_bytes(&tree);
+                return Err(err);
+            }
+            self.replaced_hero = true;
+            tree.hero_blend = old.hero_blend;
+            tree.detail_blend = if old.hero_source.full_wood() && !full_wood {
+                1.0
+            } else {
+                old.detail_blend
+            };
+            tree.hero_wind_blend = old.hero_wind_blend;
+        } else {
+            self.hero_pool.remove(tree_id);
+        }
         if self.atlas.commit(&self.gpu, assignment) {
             self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);
         }
@@ -103,7 +155,6 @@ impl ForestRenderer {
         tree.norm_px = old.norm_px;
         tree.far_wind.resume(old.far_wind);
         self.gpu_table.trees_mut()[tree_id].wind_sway = tree.far_wind.wind_sway();
-        self.hero_pool.remove(tree_id);
         self.pending_heroes.retain(|(id, _, _)| *id != tree_id);
         self.live_bytes = self.live_bytes - retired + self.packed_bytes(&tree);
         self.dead_bytes += retired;
@@ -187,7 +238,13 @@ impl ForestRenderer {
         family: &Family,
         placement: TreePlacement,
     ) -> Result<usize> {
-        self.add_streamed(mesh, family, placement, anatomy(&mesh.foliage.element)?)
+        self.add_streamed(
+            mesh,
+            family,
+            placement,
+            anatomy(&mesh.foliage.element)?,
+            false,
+        )
     }
 
     pub(crate) fn add_streamed(
@@ -196,8 +253,15 @@ impl ForestRenderer {
         family: &Family,
         placement: TreePlacement,
         blade: Anatomy,
+        full_wood: bool,
     ) -> Result<usize> {
-        self.add_tree_inner(mesh, family, placement, HeroSource::Streaming, blade)
+        self.add_tree_inner(
+            mesh,
+            family,
+            placement,
+            HeroSource::Streaming { full_wood },
+            blade,
+        )
     }
 
     /// The streamed trees whose full mesh should be refined now, closest
@@ -286,6 +350,7 @@ impl ForestRenderer {
         heroes: &mut Vec<usize>,
         stats: &mut ForestStats,
     ) {
+        let replaced = std::mem::take(&mut self.replaced_hero);
         let streamed = |id: &usize| self.trees[*id].hero_source.is_streaming();
         if self.pending_heroes.is_empty() && !heroes.iter().any(streamed) {
             return;
@@ -293,7 +358,7 @@ impl ForestRenderer {
         self.release_pending(tiers);
         let mut budget = match self.policy.forced {
             Some(_) => usize::MAX,
-            None => MAX_STREAMING_UPLOADS_PER_FRAME,
+            None => MAX_STREAMING_UPLOADS_PER_FRAME - usize::from(replaced),
         };
         let wanted = heroes.clone();
         heroes.retain(|&id| {
@@ -353,7 +418,11 @@ impl ForestRenderer {
                 trees[id].foliage.map(|s| s.resident_count),
             ),
             protected,
-            |victim| ahead.is_none_or(|norm| trees[victim].norm_px < norm * self.policy.hero_hold),
+            |victim| {
+                // A visible prewarm can still own the tail of a twig glide.
+                trees[victim].detail_blend == 0.0
+                    && ahead.is_none_or(|norm| trees[victim].norm_px < norm * self.policy.hero_hold)
+            },
         );
         match placed {
             Ok(false) => false,
@@ -506,7 +575,7 @@ mod tests {
         let bytes = crate::forest::wire::encode_tree_mesh(&mesh).unwrap();
         let (decoded, blade) = crate::forest::wire::decode_tree_mesh(&bytes).unwrap();
         forest
-            .add_streamed(&decoded, &family, place(1), blade)
+            .add_streamed(&decoded, &family, place(1), blade, false)
             .unwrap();
         assert_eq!(forest.trees[1].atlas_layers, [0, 0]);
         assert_eq!(forest.gpu_bytes().material_atlas, 2 * pair);
@@ -629,5 +698,198 @@ mod tests {
         assert_eq!(forest.dead_bytes, 0);
         assert!(image(&mut forest) == before);
         assert!(forest.gpu_bytes().total < bytes);
+    }
+
+    #[test]
+    fn growing_hero_replaces_one_slot_and_keeps_its_glide() {
+        let Some(mut forest) = forest() else { return };
+        let mut family = Family::default();
+        family.age = 60.;
+        let mut session = GrowthSession::begin(family.clone()).unwrap();
+        session.grow_to(8.).unwrap();
+        let first = session.drawn(8.).unwrap();
+        let id = forest
+            .add_tree_streaming(&first, &family, place(3))
+            .unwrap();
+        forest.policy.forced = Some(ForestTier::Hero);
+        forest.submit_hero_mesh(id, Arc::new(first)).unwrap();
+        image(&mut forest);
+        let initial = forest.hero_pool.detail_curve_span(id).unwrap();
+        for year in 9..=14 {
+            let age = f64::from(year);
+            session.grow_to(age).unwrap();
+            let full = session.drawn(age).unwrap();
+            let coarse = session
+                .drawn_with_detail(
+                    age,
+                    Detail {
+                        min_wood_radius: 0.014,
+                        foliage_prefix: 0.3,
+                    },
+                )
+                .unwrap();
+            let young = year <= 12;
+            if year == 13 {
+                // The stored glide can be low even though the sapling drew
+                // its real twig radii before the annual handoff.
+                forest.trees[id].detail_blend = 0.05;
+            }
+            let mesh = if young { &full } else { &coarse };
+            let expected = crate::forest::curve_arena::pack_detail_tree_curve(&full.curve, &[])
+                .1
+                .len();
+            forest
+                .update_streamed(
+                    id,
+                    mesh,
+                    &family,
+                    place(3),
+                    anatomy(&mesh.foliage.element).unwrap(),
+                    young,
+                    (!young).then(|| full.clone()),
+                )
+                .unwrap();
+            let span = forest.hero_pool.detail_curve_span(id).unwrap();
+            assert_eq!(span.page, initial.page);
+            assert_eq!(span.segment_count as usize, expected);
+            assert_eq!(forest.hero_pool.len(), 1);
+            assert_eq!(forest.trees[id].detail_blend, 1.);
+            assert!(!forest.has_pending_heroes());
+            if year == 13 {
+                forest.policy.forced = None;
+                forest.policy.hero_ramp = 0.25;
+                forest.policy.hero_ramp_rate = 0.06;
+                forest.trees[id].norm_px = 0.;
+                forest.glide_hero(id, false);
+                assert!((forest.trees[id].detail_blend - 0.94).abs() < 1e-5);
+                forest.policy.forced = Some(ForestTier::Hero);
+            }
+            image(&mut forest);
+        }
+        let before = forest.hero_pool.detail_curve_span(id);
+        let row = forest.gpu_table.trees()[id];
+        forest.hero_pool.set_storage_limit_for_test(Some(4));
+        session.grow_to(15.).unwrap();
+        let next = session.drawn(15.).unwrap();
+        let failed = forest.update_streamed(
+            id,
+            &next,
+            &family,
+            place(3),
+            anatomy(&next.foliage.element).unwrap(),
+            true,
+            None,
+        );
+        assert!(matches!(failed, Err(RenderError::Oversize { .. })));
+        assert_eq!(forest.hero_pool.detail_curve_span(id), before);
+        assert_eq!(forest.gpu_table.trees()[id], row);
+        assert!(forest.needs_hero_refresh(id));
+        // A real cull retires both the visible tier and the remaining glide.
+        forest.policy.forced = None;
+        let away = Camera {
+            position: Vec3::new(0., 4., 24.),
+            target: Vec3::new(0., 4., 48.),
+            field_of_view: 48.,
+            near: 0.1,
+            far: 200.,
+        };
+        forest.render(&away, 512, 288).unwrap();
+        assert_eq!(forest.trees[id].last_tier, ForestTier::Culled);
+        assert_eq!(forest.trees[id].detail_blend, 0.);
+        assert!(!forest.needs_hero_refresh(id));
+        assert_ne!(
+            forest
+                .hero_pool
+                .detail_curve_span(id)
+                .unwrap()
+                .segment_count,
+            initial.segment_count
+        );
+    }
+
+    #[test]
+    fn prewarmed_sapling_glides_only_when_full_packing_ends() {
+        let Some(mut forest) = forest() else { return };
+        forest.policy.forced = None;
+        forest.policy.hero_px = 220.;
+        forest.policy.mid_px = 150.;
+        forest.policy.prewarm = 0.5;
+        forest.policy.hero_ramp = 0.25;
+        forest.policy.hero_ramp_rate = 0.06;
+        let mut family = Family::default();
+        family.age = 60.;
+        let mut session = GrowthSession::begin(family.clone()).unwrap();
+        session.grow_to(11.).unwrap();
+        let first = session.drawn(11.).unwrap();
+        let placement = TreePlacement::default();
+        let blade = anatomy(&first.foliage.element).unwrap();
+        let id = forest
+            .add_streamed(&first, &family, placement, blade, true)
+            .unwrap();
+        forest.submit_hero_mesh(id, Arc::new(first)).unwrap();
+        for age in 11..=13 {
+            if age > 11 {
+                session.grow_to(age as f64).unwrap();
+                let full = session.drawn(age as f64).unwrap();
+                let coarse = session
+                    .drawn_with_detail(
+                        age as f64,
+                        Detail {
+                            min_wood_radius: 0.014,
+                            foliage_prefix: 0.3,
+                        },
+                    )
+                    .unwrap();
+                let mesh = if age == 12 { &full } else { &coarse };
+                forest
+                    .update_streamed(
+                        id,
+                        mesh,
+                        &family,
+                        placement,
+                        anatomy(&mesh.foliage.element).unwrap(),
+                        age == 12,
+                        (age == 13).then(|| full.clone()),
+                    )
+                    .unwrap();
+            }
+            let bounds = forest.trees[id].world_bounds;
+            let target = (bounds.max + bounds.min) * 0.5;
+            let z = (bounds.max.y - bounds.min.y)
+                * crate::select::frame::pixels_per_metre(1080., 48.)
+                / 112.;
+            let camera = Camera {
+                position: target + Vec3::new(0., 0., z),
+                target,
+                field_of_view: 48.,
+                near: 0.1,
+                far: 500.,
+            };
+            forest.render(&camera, 512, 288).unwrap();
+            assert!(forest.needs_hero_refresh(id));
+            assert_ne!(forest.trees[id].last_tier, ForestTier::Hero);
+            let expected = if age == 13 { 0.94 } else { 1. };
+            assert!((forest.gpu_table.trees()[id].wind_meta[3] - expected).abs() < 1e-5);
+            if age < 13 {
+                assert_eq!(forest.trees[id].detail_blend, 0.);
+                continue;
+            }
+            // A closer arrival competes for the last occupied page.
+            forest.hero_pool.set_capacity(1);
+            forest.policy.max_heroes = 1;
+            let near = TreePlacement::new(Vec3::new(0., 0., z * 0.65), 0.);
+            let detail = session.drawn(13.).unwrap();
+            let other = forest.add_tree_streaming(&detail, &family, near).unwrap();
+            forest.trees[other].spawn_blend = 1.;
+            forest.submit_hero_mesh(other, Arc::new(detail)).unwrap();
+            forest.render(&camera, 512, 288).unwrap();
+            assert!(forest.hero_pool.get(id).is_some());
+            assert!(forest.has_pending_heroes());
+            for _ in 0..16 {
+                forest.render(&camera, 512, 288).unwrap();
+            }
+            assert!(forest.hero_pool.get(other).is_some());
+            assert!(!forest.has_pending_heroes());
+        }
     }
 }

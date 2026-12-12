@@ -80,24 +80,27 @@ fn empty_and_sapling_curves_pack_and_refuse_oversize_cleanly() {
         ..wgpu::Limits::default()
     };
     let mut arena = ForestCurveArena::with_limits(&limits);
-    assert!(arena.push_curve(0, &Curve::default()).unwrap().is_none());
+    assert!(arena
+        .push_curve(0, &Curve::default(), false)
+        .unwrap()
+        .is_none());
 
     // Straight/gently curved 16-point trunk within page limit (64 pt max = 2 KB, 63 segs = 1 KB).
     let small = synthetic_curve(16, 0.08, true);
-    let s0 = arena.push_curve(0, &small).unwrap().unwrap();
+    let s0 = arena.push_curve(0, &small, false).unwrap().unwrap();
     assert_eq!(s0.page, 0);
     assert!(s0.segment_count >= 1);
 
     // Sub-threshold sapling falls back to keeping all runs so saplings never vanish.
     let sapling = synthetic_curve(10, 0.006, true);
-    let s1 = arena.push_curve(1, &sapling).unwrap().unwrap();
+    let s1 = arena.push_curve(1, &sapling, false).unwrap().unwrap();
     assert_eq!(s1.page, 0);
 
     // Repeated large trees spill onto page 1 rather than exceeding `page_cap`.
     let curved = synthetic_curve(80, 0.12, true);
     let mut spilled = false;
     for id in 2..20u32 {
-        let span = arena.push_curve(id, &curved).unwrap().unwrap();
+        let span = arena.push_curve(id, &curved, false).unwrap().unwrap();
         if span.page > 0 {
             spilled = true;
             break;
@@ -118,7 +121,7 @@ fn empty_and_sapling_curves_pack_and_refuse_oversize_cleanly() {
     };
     let mut tiny = ForestCurveArena::with_limits(&tiny_limits);
     let err = tiny
-        .push_curve(0, &huge)
+        .push_curve(0, &huge, false)
         .expect_err("single oversize curve must fail");
     assert!(matches!(
         err,
@@ -149,7 +152,7 @@ fn real_oak_gpu_tessellation_scales_continuously_with_distance_and_culls_behind(
     let mut table = ForestGpuTable::new(&gpu.device.limits());
     push_dummy_tree_row(&mut table, 0, built.bounds);
     let span = arena
-        .push_curve(0, &built.curve)
+        .push_curve(0, &built.curve, false)
         .expect("pushed")
         .expect("non-empty span");
 
@@ -302,7 +305,7 @@ fn demanded_output_exceeding_storage_limit_refuses_by_name() {
 
     let dense = synthetic_curve(200, 0.25, true);
     let span = arena
-        .push_curve(0, &dense)
+        .push_curve(0, &dense, false)
         .expect("input curve fits 8 KiB limit")
         .expect("non-empty span");
     arena.sync(&gpu);
@@ -975,7 +978,7 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
 
     let mut arena = ForestCurveArena::new(&gpu);
     let b_span = arena
-        .push_curve(0, &base_curve)
+        .push_curve(0, &base_curve, false)
         .expect("base pushed")
         .expect("non-empty base");
     let cam = Camera {
@@ -1058,7 +1061,7 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
     };
     let measure_half_width = |z: f64| -> (u32, f32, f32) {
         let mut a = ForestCurveArena::new(&gpu);
-        let sp = a.push_curve(0, &branch_45).unwrap().unwrap();
+        let sp = a.push_curve(0, &branch_45, false).unwrap().unwrap();
         let mut t = ForestGpuTable::new(&gpu.device.limits());
         push_dummy_tree_row(&mut t, 0, bounds);
         t.sync(&gpu);
@@ -1538,4 +1541,19 @@ fn read_buffer_head(gpu: &Gpu, src: &wgpu::Buffer, max_bytes: u64) -> Vec<u8> {
     let data = slice.get_mapped_range().expect("mapped").to_vec();
     readback.unmap();
     data
+}
+
+#[test]
+fn growing_sapling_keeps_fine_branches_after_trunk_crosses_cutoff() {
+    let mut curve = synthetic_curve(2, 0.015, true);
+    let mut branch = synthetic_curve(2, 0.003, false);
+    branch.runs[0].first = 2;
+    curve.points.extend(branch.points);
+    curve.runs.extend(branch.runs);
+    assert_eq!(pack_tree_curve(&curve, false).1.len(), 1);
+    let (points, segments) = pack_tree_curve(&curve, true);
+    let (hero_points, hero_segments) = pack_detail_tree_curve(&curve, &[0, 0]);
+    assert_eq!(points, hero_points);
+    assert_eq!(segments, hero_segments);
+    assert_eq!(segments.len(), 2);
 }

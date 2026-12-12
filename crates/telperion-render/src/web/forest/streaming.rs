@@ -138,11 +138,15 @@ impl WebTreeWorker {
                 "tree spec {spec_id} is not retained in this worker"
             )));
         };
-        let full = session
-            .drawn_with_detail(f64::from(session.horizon()), Detail::default())
-            .map_err(|e| js_val(e.into()))?;
-        let bytes = encode_tree_mesh(&full).map_err(js_val)?;
-        Ok(bytes.into_boxed_slice())
+        Ok(crate::forest::wire::refine_hero(session)
+            .map_err(js_val)?
+            .into_boxed_slice())
+    }
+
+    /// Read synchronously with refinement before processing another job.
+    #[wasm_bindgen(js_name = currentAge)]
+    pub fn current_age(&self, spec_id: u32) -> Option<u32> {
+        self.sessions.get(&spec_id).map(GrowthSession::committed)
     }
 
     /// Drops all retained `GrowthSession`s (for instance on valley reset).
@@ -205,6 +209,7 @@ impl WebForestRenderer {
         y: f64,
         z: f64,
         yaw_rad: f64,
+        full_wood: bool,
     ) -> std::result::Result<String, JsValue> {
         let family = parsed(family_json).map_err(JsValue::from)?;
         let (built, blade) = decode_tree_mesh(mesh_bytes).map_err(js_val)?;
@@ -214,7 +219,7 @@ impl WebForestRenderer {
         let mut live = self.borrow()?;
         let index = live
             .forest
-            .add_streamed(&built, &family, placement, blade)
+            .add_streamed(&built, &family, placement, blade, full_wood)
             .map_err(js_val)?;
         Ok(json!({
             "index": index,
@@ -235,14 +240,27 @@ impl WebForestRenderer {
         y: f64,
         z: f64,
         yaw: f64,
+        full_wood: bool,
+        hero_bytes: Option<Box<[u8]>>,
     ) -> std::result::Result<(), JsValue> {
         let family = parsed(family_json).map_err(JsValue::from)?;
         let (built, blade) = decode_tree_mesh(mesh_bytes).map_err(js_val)?;
         let placement = TreePlacement::new(Vec3::new(x, y, z), yaw);
+        let hero = hero_bytes
+            .as_deref()
+            .map(decode_tree_mesh)
+            .transpose()
+            .map_err(js_val)?
+            .map(|(mesh, _)| mesh);
         self.borrow()?
             .forest
-            .update_streamed(tree_id, &built, &family, placement, blade)
+            .update_streamed(tree_id, &built, &family, placement, blade, full_wood, hero)
             .map_err(js_val)
+    }
+
+    #[wasm_bindgen(js_name = needsHeroRefresh)]
+    pub fn needs_hero_refresh(&self, tree_id: usize) -> Result<bool, JsValue> {
+        Ok(self.borrow()?.forest.needs_hero_refresh(tree_id))
     }
 
     #[wasm_bindgen(js_name = compactGrowthArenas)]

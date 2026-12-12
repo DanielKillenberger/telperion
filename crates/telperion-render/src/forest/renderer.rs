@@ -127,6 +127,7 @@ pub struct ForestRenderer {
     pub(super) compactions: u32,
     /// Full Hero meshes refined off the render thread for streamed trees,
     /// waiting for their budgeted upload (R3).
+    pub(super) replaced_hero: bool,
     pub(super) pending_heroes: Vec<(usize, Arc<TreeMesh>, u64)>,
 }
 
@@ -216,6 +217,7 @@ impl ForestRenderer {
             live_bytes: 0,
             dead_bytes: 0,
             compactions: 0,
+            replaced_hero: false,
             pending_heroes: Vec::new(),
         }
     }
@@ -447,6 +449,7 @@ impl ForestRenderer {
         self.gpu_table.clear();
         self.hero_pool.clear();
         self.wind_pool.clear(&self.gpu);
+        self.replaced_hero = false;
         self.pending_heroes.clear();
         self.batch_state.clear();
         self.shadow_state.clear();
