@@ -4,10 +4,12 @@
 use bytemuck::{Pod, Zeroable};
 
 use super::ForestBatch;
+use crate::forest::arena::WoodSpan;
 use crate::{
     buffer::{self, Held, Owned},
     device::{Gpu, Result},
 };
+use wgpu::util::DrawIndexedIndirectArgs;
 
 /// Maximum byte size of a buffer bound as a storage buffer under `limits`.
 pub(crate) fn storage_hard_limit(limits: &wgpu::Limits) -> u64 {
@@ -63,16 +65,6 @@ fn gcd_u32(mut a: u32, mut b: u32) -> u32 {
         b = t;
     }
     a
-}
-
-/// One tree's workgroup job for `pack_wood` (`16` bytes).
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Pod, Zeroable)]
-pub(crate) struct PackWoodJob {
-    pub first_index: u32,
-    pub out_offset: u32,
-    pub index_count: u32,
-    pub base_vertex: u32,
 }
 
 /// Light uniform block read by `forest_shadow.wgsl` (`96` bytes).
@@ -167,64 +159,54 @@ impl FoliagePackBuffer {
     }
 }
 
-/// Reusable GPU buffers for one `pack_wood` dispatch sequence.
-pub(crate) struct WoodPackBuffer {
-    params: Owned,
-    jobs: Option<Held>,
-    indices: Option<Held>,
-    job_count: u32,
+/// A page of cached caster or reflection draws. The arena's local indices
+/// stay in place, with each tree's vertex offset in its draw command.
+#[derive(Default)]
+pub(crate) struct WoodDraws {
+    commands: Option<Held>,
+    count: u32,
     index_count: u32,
 }
 
-impl WoodPackBuffer {
-    pub(crate) fn new(gpu: &Gpu) -> Self {
-        Self {
-            params: make_params_buffer(gpu, "forest pack wood params"),
-            jobs: None,
-            indices: None,
-            job_count: 0,
-            index_count: 0,
-        }
-    }
-
+impl WoodDraws {
     pub(crate) fn prepare(
-        &mut self,
+        pages: &mut Vec<Self>,
         gpu: &Gpu,
-        jobs: &[PackWoodJob],
-        total_indices: u32,
+        page_count: usize,
+        spans: impl Iterator<Item = WoodSpan>,
     ) -> Result<()> {
-        self.job_count = 0;
-        self.index_count = 0;
-        if jobs.is_empty() || total_indices == 0 {
-            return Ok(());
+        let mut commands = vec![Vec::new(); page_count];
+        for span in spans {
+            commands[span.page as usize].push(DrawIndexedIndirectArgs {
+                index_count: span.index_count,
+                instance_count: 1,
+                first_index: span.first_index,
+                // Shared pages are at most 64 MiB. A larger single mesh
+                // occupies its own page with base vertex zero.
+                base_vertex: span.base_vertex as i32,
+                first_instance: 0,
+            });
         }
-        let hard_limit = storage_hard_limit(&gpu.device.limits());
-        buffer::write_clamped(
-            gpu,
-            &mut self.jobs,
-            "forest pack wood jobs",
-            wgpu::BufferUsages::STORAGE,
-            bytemuck::cast_slice(jobs),
-            hard_limit,
-        )?;
-        buffer::reserve_clamped(
-            gpu,
-            &mut self.indices,
-            "forest packed wood indices",
-            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_SRC,
-            u64::from(total_indices) * 4,
-            hard_limit,
-        )?;
-        let job_count = jobs.len() as u32;
-        gpu.queue
-            .write_buffer(&self.params, 0, bytemuck::cast_slice(&[job_count, 0, 0, 0]));
-        self.job_count = job_count;
-        self.index_count = total_indices;
+        pages.resize_with(page_count, Self::default);
+        for (page, draws) in pages.iter_mut().zip(commands) {
+            buffer::write_clamped(
+                gpu,
+                &mut page.commands,
+                "forest wood draws",
+                wgpu::BufferUsages::INDIRECT | wgpu::BufferUsages::COPY_SRC,
+                bytemuck::cast_slice(&draws),
+                gpu.device.limits().max_buffer_size,
+            )?;
+            page.count = draws.len() as u32;
+            page.index_count = draws.iter().map(|d| d.index_count).sum();
+        }
         Ok(())
     }
 
-    pub(crate) fn indices_buffer(&self) -> Option<&wgpu::Buffer> {
-        self.indices.as_ref().map(Held::buffer)
+    pub(crate) fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        if let Some(commands) = &self.commands {
+            pass.multi_draw_indexed_indirect(commands.buffer(), 0, self.count);
+        }
     }
 
     pub(crate) fn index_count(&self) -> u32 {
@@ -232,9 +214,7 @@ impl WoodPackBuffer {
     }
 
     pub(crate) fn bytes(&self) -> u64 {
-        self.params.size()
-            + self.jobs.as_ref().map_or(0, |h| h.buffer().size())
-            + self.indices.as_ref().map_or(0, |h| h.buffer().size())
+        self.commands.as_ref().map_or(0, |h| h.buffer().size())
     }
 }
 
@@ -274,50 +254,6 @@ impl ForestBatch {
             gpu.device.limits().max_compute_workgroups_per_dimension,
         );
         pass.set_pipeline(&self.pack_foliage);
-        pass.set_bind_group(0, &group, &[]);
-        pass.dispatch_workgroups(x, y, 1);
-    }
-
-    pub(crate) fn dispatch_pack_wood(
-        &self,
-        gpu: &Gpu,
-        pass: &mut wgpu::ComputePass<'_>,
-        src_indices: &wgpu::Buffer,
-        buf: &WoodPackBuffer,
-    ) {
-        if buf.job_count == 0 || buf.index_count == 0 {
-            return;
-        }
-        let (Some(jobs), Some(out)) = (&buf.jobs, &buf.indices) else {
-            return;
-        };
-        let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("forest pack wood"),
-            layout: &self.pack_wood_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: buf.params.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: jobs.buffer().as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 5,
-                    resource: src_indices.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 6,
-                    resource: out.buffer().as_entire_binding(),
-                },
-            ],
-        });
-        let (x, y) = dispatch_grid(
-            buf.job_count,
-            gpu.device.limits().max_compute_workgroups_per_dimension,
-        );
-        pass.set_pipeline(&self.pack_wood);
         pass.set_bind_group(0, &group, &[]);
         pass.dispatch_workgroups(x, y, 1);
     }
@@ -528,30 +464,24 @@ mod tests {
         f_buf.prepare(&gpu, &f_jobs, 5).expect("foliage prepare");
 
         let src_data: [u32; 6] = [0, 1, 2, 1, 3, 2];
-        let mut src_held = None;
-        buffer::write(
-            &gpu,
-            &mut src_held,
-            "pack wood test src",
-            wgpu::BufferUsages::STORAGE,
-            bytemuck::cast_slice(&src_data),
-        );
-        let mut w_buf = WoodPackBuffer::new(&gpu);
-        let w_jobs = [
-            PackWoodJob {
+        let spans = [
+            WoodSpan {
+                page: 0,
                 first_index: 0,
-                out_offset: 0,
                 index_count: 3,
                 base_vertex: 100,
+                vertex_count: 3,
             },
-            PackWoodJob {
+            WoodSpan {
+                page: 0,
                 first_index: 3,
-                out_offset: 3,
                 index_count: 3,
                 base_vertex: 200,
+                vertex_count: 4,
             },
         ];
-        w_buf.prepare(&gpu, &w_jobs, 6).expect("wood prepare");
+        let mut pages = Vec::new();
+        WoodDraws::prepare(&mut pages, &gpu, 1, spans.into_iter()).expect("wood prepare");
 
         let mut enc = gpu.encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("pack test"),
@@ -559,7 +489,6 @@ mod tests {
         {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
             batch.dispatch_pack_foliage(&gpu, &mut pass, &f_buf);
-            batch.dispatch_pack_wood(&gpu, &mut pass, src_held.as_ref().unwrap().buffer(), &w_buf);
         }
         gpu.submit([enc.finish()]);
 
@@ -569,8 +498,14 @@ mod tests {
         assert_eq!(pairs, &[[10, 2], [12, 2], [14, 2], [100, 7], [101, 7]]);
 
         let w_raw =
-            crate::buffer::read(&gpu, w_buf.indices.as_ref().unwrap()).expect("wood readback");
-        let indices: &[u32] = bytemuck::cast_slice(&w_raw);
+            crate::buffer::read(&gpu, pages[0].commands.as_ref().unwrap()).expect("wood readback");
+        let draws: &[DrawIndexedIndirectArgs] = bytemuck::cast_slice(&w_raw);
+        let mut indices = Vec::new();
+        for draw in draws {
+            assert_eq!((draw.instance_count, draw.first_instance), (1, 0));
+            let range = draw.first_index..draw.first_index + draw.index_count;
+            indices.extend(range.map(|i| src_data[i as usize] + draw.base_vertex as u32));
+        }
         assert_eq!(indices, &[100, 101, 102, 201, 203, 202]);
     }
 }

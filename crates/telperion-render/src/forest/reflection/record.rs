@@ -96,7 +96,6 @@ impl ForestRenderer {
         };
         mirror.ready(&self.gpu, viewport, plan.is_some());
         let Some(plan) = plan else {
-            mirror.wood_dirty = false;
             return;
         };
         let mut visible: Vec<(usize, f64)> = self
@@ -147,35 +146,19 @@ impl ForestRenderer {
             })
             .collect();
         let next_wood_key = (self.revision, wood_visible);
-        mirror.wood_dirty = mirror.wood_key.as_ref() != Some(&next_wood_key);
-        if mirror.wood_dirty {
-            let num_wood_pages = self.wood_arena.pages().len();
-            while mirror.wood_packs.len() < num_wood_pages {
-                mirror
-                    .wood_packs
-                    .push(crate::forest::batch::WoodPackBuffer::new(&self.gpu));
-            }
-            let mut wood_jobs: Vec<(Vec<crate::forest::batch::PackWoodJob>, u32)> =
-                vec![(Vec::new(), 0); num_wood_pages];
-            for &i in &next_wood_key.1 {
-                if let Some(span) = self.trees[i].wood_far {
-                    if let Some((jobs, out_offset)) = wood_jobs.get_mut(span.page as usize) {
-                        jobs.push(crate::forest::batch::PackWoodJob {
-                            first_index: span.first_index,
-                            out_offset: *out_offset,
-                            index_count: span.index_count,
-                            base_vertex: span.base_vertex,
-                        });
-                        *out_offset = out_offset.saturating_add(span.index_count);
-                    }
-                }
-            }
-            for (p, (jobs, total)) in wood_jobs.iter().enumerate() {
-                if let Err(err) = mirror.wood_packs[p].prepare(&self.gpu, jobs, *total) {
-                    *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
-                        Some(err.to_string());
-                    return;
-                }
+        if mirror.wood_key.as_ref() != Some(&next_wood_key) {
+            if let Err(err) = crate::forest::batch::WoodDraws::prepare(
+                &mut mirror.wood_packs,
+                &self.gpu,
+                self.wood_arena.pages().len(),
+                next_wood_key
+                    .1
+                    .iter()
+                    .filter_map(|&i| self.trees[i].wood_far),
+            ) {
+                *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
+                    Some(err.to_string());
+                return;
             }
             mirror.wood_key = Some(next_wood_key);
         }
@@ -228,7 +211,9 @@ impl ForestRenderer {
                     self.wood_arena
                         .page(p as u32)
                         .and_then(|page| page.vertices_buffer()),
-                    pack.indices_buffer(),
+                    self.wood_arena
+                        .page(p as u32)
+                        .and_then(|pg| pg.indices_buffer()),
                 ) else {
                     continue;
                 };
@@ -237,7 +222,7 @@ impl ForestRenderer {
                     [scene_group, table_group, shadow_group],
                     vertices,
                     indices,
-                    pack.index_count(),
+                    pack,
                 );
                 stats.draw_calls += drawn.draw_calls;
                 stats.triangles = stats.triangles.saturating_add(drawn.triangles);

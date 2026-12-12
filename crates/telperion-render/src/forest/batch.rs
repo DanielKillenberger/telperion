@@ -6,8 +6,7 @@ mod mirror;
 mod pack;
 pub(crate) use mirror::MirrorPipelines;
 pub(crate) use pack::{
-    coprime_golden_step, FoliagePackBuffer, ForestLightUniform, PackFoliageJob, PackWoodJob,
-    WoodPackBuffer,
+    coprime_golden_step, FoliagePackBuffer, ForestLightUniform, PackFoliageJob, WoodDraws,
 };
 use pack::{storage_entry, uniform_entry};
 
@@ -30,8 +29,6 @@ const FOLIAGE_UV: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![2 => Flo
 pub(crate) struct ForestBatch {
     pub(super) pack_foliage: wgpu::ComputePipeline,
     pub(super) pack_foliage_layout: wgpu::BindGroupLayout,
-    pub(super) pack_wood: wgpu::ComputePipeline,
-    pub(super) pack_wood_layout: wgpu::BindGroupLayout,
     table_layout: wgpu::BindGroupLayout,
     foliage_draw_layout: wgpu::BindGroupLayout,
     shadow_foliage_batch_layout: wgpu::BindGroupLayout,
@@ -79,15 +76,6 @@ impl ForestBatch {
                 storage_entry(2, wgpu::ShaderStages::COMPUTE, false),
             ],
         );
-        let pack_wood_layout = layout(
-            "forest pack wood",
-            &[
-                uniform_entry(3, wgpu::ShaderStages::COMPUTE),
-                storage_entry(4, wgpu::ShaderStages::COMPUTE, true),
-                storage_entry(5, wgpu::ShaderStages::COMPUTE, true),
-                storage_entry(6, wgpu::ShaderStages::COMPUTE, false),
-            ],
-        );
         let compute = |label, bgl: &wgpu::BindGroupLayout, entry| {
             let pl = gpu
                 .device
@@ -107,7 +95,6 @@ impl ForestBatch {
                 })
         };
         let pack_foliage = compute("forest pack foliage", &pack_foliage_layout, "pack_foliage");
-        let pack_wood = compute("forest pack wood", &pack_wood_layout, "pack_wood");
 
         let table_layout = layout(
             "forest tables",
@@ -246,8 +233,6 @@ impl ForestBatch {
         Self {
             pack_foliage,
             pack_foliage_layout,
-            pack_wood,
-            pack_wood_layout,
             table_layout,
             foliage_draw_layout,
             shadow_foliage_batch_layout,

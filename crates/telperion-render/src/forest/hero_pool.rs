@@ -161,8 +161,7 @@ impl HeroSlot {
         let (foliage_map, organ_map) = wind.take_lazy_maps();
 
         let curve_payload = if !mesh.curve.runs.is_empty() {
-            let (points, segments) =
-                pack_detail_tree_curve(tree_id as u32, &mesh.curve, &run_to_limb);
+            let (points, segments) = pack_detail_tree_curve(&mesh.curve, &run_to_limb);
             (!points.is_empty() && !segments.is_empty())
                 .then_some(DetailCurvePayload { points, segments })
         } else {
@@ -504,6 +503,7 @@ impl HeroPool {
             page.upload_full(gpu, hard_limit);
             page.clear_cpu();
             slot.detail_curve = Some(CurveSpan {
+                tree_id: slot.tree_id as u32,
                 page: slot_idx as u32,
                 first_segment,
                 segment_count,

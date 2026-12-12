@@ -32,6 +32,7 @@ const MAX_LOCAL_LIMB: u32 = 0x00FF_FFFF;
 /// Location of one tree's curve segments inside a `ForestCurveArena` page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct CurveSpan {
+    pub tree_id: u32,
     pub page: u32,
     pub first_segment: u32,
     pub segment_count: u32,
@@ -40,9 +41,8 @@ pub(crate) struct CurveSpan {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Pod, Zeroable)]
 pub(crate) struct CurveSegmentGpu {
-    pub tree_id: u32,
+    /// Both packers append contiguous runs, so the end is always p0 + 1.
     pub p0: u32,
-    pub p1: u32,
     pub flags: u32,
 }
 
@@ -52,7 +52,7 @@ pub(crate) struct CurveJobGpu {
     pub first_seg: u32,
     pub seg_count: u32,
     pub out_offset: u32,
-    pub _pad: u32,
+    pub tree_id: u32,
 }
 
 /// One storage-paged slice of simplified `CurvePoint`s and `CurveSegmentGpu`s.
@@ -100,7 +100,6 @@ impl CurvePage {
         for &seg in segs {
             self.segments_cpu.push(CurveSegmentGpu {
                 p0: seg.p0 + pt_base,
-                p1: seg.p1 + pt_base,
                 ..seg
             });
         }
@@ -188,10 +187,7 @@ impl CurvePage {
     }
 }
 
-pub(super) fn pack_tree_curve(
-    tree_id: u32,
-    curve: &Curve,
-) -> (Vec<[u32; POINT_WORDS]>, Vec<CurveSegmentGpu>) {
+pub(super) fn pack_tree_curve(curve: &Curve) -> (Vec<[u32; POINT_WORDS]>, Vec<CurveSegmentGpu>) {
     let mut kept_runs: Vec<_> = curve
         .runs
         .iter()
@@ -225,9 +221,7 @@ pub(super) fn pack_tree_curve(
         let flags = if run.trunk { FLAG_ROOT | FLAG_TRUNK } else { 0 };
         for k in 0..(kept.len() - 1) as u32 {
             segments.push(CurveSegmentGpu {
-                tree_id,
                 p0: base + k,
-                p1: base + k + 1,
                 flags,
             });
         }
@@ -238,7 +232,6 @@ pub(super) fn pack_tree_curve(
 /// Packs all runs of a full close-up `Curve` (including `< 14 mm` fine twigs)
 /// with per-run hierarchical `local_limb_id` packed into `flags >> 8`.
 pub(crate) fn pack_detail_tree_curve(
-    tree_id: u32,
     curve: &Curve,
     run_to_limb: &[u32],
 ) -> (Vec<[u32; POINT_WORDS]>, Vec<CurveSegmentGpu>) {
@@ -285,9 +278,7 @@ pub(crate) fn pack_detail_tree_curve(
         }
         for k in 0..(kept.len() - 1) as u32 {
             segments.push(CurveSegmentGpu {
-                tree_id,
                 p0: base + k,
-                p1: base + k + 1,
                 flags,
             });
         }

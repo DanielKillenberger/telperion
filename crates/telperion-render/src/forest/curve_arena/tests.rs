@@ -712,9 +712,13 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         height: 4.0,
         lobes: 5,
     };
-    let (pts, segs) = pack_detail_tree_curve(0, &curve, &[0, 3]);
+    let (pts, segs) = pack_detail_tree_curve(&curve, &[0, 3]);
     assert_eq!(segs.len(), 2, "both trunk and fine twig must pack");
-    assert_eq!(std::mem::size_of_val(&segs[0]), 8, "store only start and flags");
+    assert_eq!(
+        std::mem::size_of_val(&segs[0]),
+        8,
+        "store only start and flags"
+    );
     assert_eq!(pts[segs[1].p0 as usize], curve.points[2].pack());
     assert_eq!(pts[segs[1].p0 as usize + 1], curve.points[3].pack());
     assert_eq!(segs[1].flags >> 8, 3, "fine twig must carry local_limb=3");
@@ -729,6 +733,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         & !3;
     page.upload_full(&gpu, hard_limit);
     let span = CurveSpan {
+        tree_id: 0,
         page: 0,
         first_segment,
         segment_count,
@@ -842,11 +847,12 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
     // Sub-pixel ribbon taper: compare ribbon emitted at r_px ~ 0.25 vs r_px ~ 0.60
     // on a non-trunk segment (so taper applies).
     curve.runs[0].trunk = false;
-    let (r_pts, r_segs) = pack_detail_tree_curve(0, &curve, &[0, 3]);
+    let (r_pts, r_segs) = pack_detail_tree_curve(&curve, &[0, 3]);
     let mut r_page = CurvePage::new();
     let (rf, rc) = r_page.push_packed(&r_pts, &r_segs);
     r_page.upload_full(&gpu, hard_limit);
     let r_span = CurveSpan {
+        tree_id: 0,
         page: 0,
         first_segment: rf,
         segment_count: rc,
@@ -915,11 +921,12 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
     // 1. Base page + detail page must emit into ONE shared vertex/index buffer pair.
     let base_curve = synthetic_curve(8, 0.25, true);
     let detail_curve = synthetic_curve(8, 0.25, true);
-    let (d_pts, d_segs) = pack_detail_tree_curve(1, &detail_curve, &[0]);
+    let (d_pts, d_segs) = pack_detail_tree_curve(&detail_curve, &[0]);
     let mut d_page = CurvePage::new();
     let (df, dc) = d_page.push_packed(&d_pts, &d_segs);
     d_page.upload_full(&gpu, hard_limit);
     let d_span = CurveSpan {
+        tree_id: 1,
         page: 0,
         first_segment: df,
         segment_count: dc,
@@ -1132,12 +1139,13 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
             p.normal = Vec3::Y;
         }
     }
-    let (f_pts, f_segs) = pack_detail_tree_curve(0, &fluted_two_seg, &[0]);
+    let (f_pts, f_segs) = pack_detail_tree_curve(&fluted_two_seg, &[0]);
     assert_eq!(f_segs.len(), 2, "two segments");
     let mut f_page = CurvePage::new();
     let (ff, fc) = f_page.push_packed(&f_pts, &f_segs);
     f_page.upload_full(gpu, hard_limit);
     let f_span = CurveSpan {
+        tree_id: 0,
         page: 0,
         first_segment: ff,
         segment_count: fc,
@@ -1367,7 +1375,10 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
     // Tight shadows add the tapered detail draw to the same permanent
     // scaffold used in the valley. Neither path replaces the trunk.
     let scaffold = rt.trees[0].wood_far.expect("resident wood");
-    assert!(rt.shadow_state.wood_bytes() < u64::from(scaffold.index_count) * 4, "shadow draws must reuse the resident indices");
+    assert!(
+        rt.shadow_state.wood_bytes() < u64::from(scaffold.index_count) * 4,
+        "shadow draws must reuse the resident indices"
+    );
     assert!(
         rt.shadow_state.wood_packs[scaffold.page as usize].index_count() >= scaffold.index_count
     );
@@ -1415,11 +1426,12 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
         .max_buffer_size
         .min(rt.gpu.device.limits().max_storage_buffer_binding_size)
         & !3;
-    let (b_pts, b_segs) = pack_detail_tree_curve(0, &off_cam_branch, &[0]);
+    let (b_pts, b_segs) = pack_detail_tree_curve(&off_cam_branch, &[0]);
     let mut b_page = CurvePage::new();
     let (bf, bc) = b_page.push_packed(&b_pts, &b_segs);
     b_page.upload_full(&rt.gpu, hard_limit);
     let b_span = CurveSpan {
+        tree_id: 0,
         page: 0,
         first_segment: bf,
         segment_count: bc,

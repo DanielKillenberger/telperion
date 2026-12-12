@@ -20,8 +20,7 @@ use crate::{
 
 const VERTEX_BYTES: u64 = FOREST_WOOD_VERTEX_FLOATS * 4;
 const INDEX_BYTES: u64 = 4;
-const SEG_COUNT_BYTES: u64 = 8;
-const SEG_OFFSET_BYTES: u64 = 8;
+const SEGMENT_WORK_BYTES: u64 = 16;
 const BLOCK_BYTES: u64 = 8;
 const CURSOR_BYTES: u64 = 8;
 const SMALL_ACTIVE_SEGS: u64 = 25_000;
@@ -244,8 +243,7 @@ impl SharedCurveOutput {
 pub(crate) struct TessellateSlot {
     config: Owned,
     jobs: Option<Held>,
-    seg_counts: Option<Held>,
-    seg_offsets: Option<Held>,
+    segment_work: Option<Held>,
     scan_blocks: Option<Held>,
     draw_args: Owned,
     feedback: CurveFeedback,
@@ -285,8 +283,7 @@ impl TessellateSlot {
         Self {
             config,
             jobs: None,
-            seg_counts: None,
-            seg_offsets: None,
+            segment_work: None,
             scan_blocks: None,
             draw_args,
             feedback: CurveFeedback::new(gpu),
@@ -368,8 +365,7 @@ impl TessellateSlot {
         let held = |h: &Option<Held>| h.as_ref().map_or(0, |b| b.buffer().size());
         self.config.size()
             + held(&self.jobs)
-            + held(&self.seg_counts)
-            + held(&self.seg_offsets)
+            + held(&self.segment_work)
             + held(&self.scan_blocks)
             + self.draw_args.size()
             + self.feedback.bytes()
@@ -444,24 +440,18 @@ impl TessellateSlot {
             self.jobs_gen = self.jobs_gen.wrapping_add(1);
         }
         let c1 = reserve_or_write(
-            &mut self.seg_counts,
-            "forest curve seg_counts",
-            segs_u64 * SEG_COUNT_BYTES,
+            &mut self.segment_work,
+            "forest curve segment_work",
+            segs_u64 * SEGMENT_WORK_BYTES,
             None,
         )?;
         let c2 = reserve_or_write(
-            &mut self.seg_offsets,
-            "forest curve seg_offsets",
-            segs_u64 * SEG_OFFSET_BYTES,
-            None,
-        )?;
-        let c3 = reserve_or_write(
             &mut self.scan_blocks,
             "forest curve scan_blocks",
             u64::from(block_count) * BLOCK_BYTES,
             None,
         )?;
-        if c1 || c2 || c3 {
+        if c1 || c2 {
             self.scan_gen = self.scan_gen.wrapping_add(1);
         }
 
@@ -498,8 +488,7 @@ impl TessellateSlot {
                 segs_buf,
                 trees_buf,
                 self.jobs.as_ref().unwrap().buffer(),
-                self.seg_counts.as_ref().unwrap().buffer(),
-                self.seg_offsets.as_ref().unwrap().buffer(),
+                self.segment_work.as_ref().unwrap().buffer(),
                 self.scan_blocks.as_ref().unwrap().buffer(),
                 &self.draw_args,
                 shared.cursor_buffer(),

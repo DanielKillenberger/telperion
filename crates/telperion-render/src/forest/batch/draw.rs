@@ -96,9 +96,10 @@ impl ForestBatch {
         light_group: &wgpu::BindGroup,
         shadow_trees_group: &wgpu::BindGroup,
         wood_vertices: &wgpu::Buffer,
-        packed_indices: &wgpu::Buffer,
-        index_count: u32,
+        wood_indices: &wgpu::Buffer,
+        draws: &super::WoodDraws,
     ) {
+        let index_count = draws.index_count();
         if index_count == 0 {
             return;
         }
@@ -106,8 +107,8 @@ impl ForestBatch {
         pass.set_bind_group(0, light_group, &[]);
         pass.set_bind_group(1, shadow_trees_group, &[]);
         pass.set_vertex_buffer(0, wood_vertices.slice(..));
-        pass.set_index_buffer(packed_indices.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..index_count, 0, 0..1);
+        pass.set_index_buffer(wood_indices.slice(..), wgpu::IndexFormat::Uint32);
+        draws.draw(pass);
     }
 
     /// Draws one GPU-tessellated detail wood span into a tight/near shadow map.
