@@ -175,9 +175,9 @@ function LandscapeViewer() {
     [teardown],
   );
 
-  const syncCamera = useCallback((cam: GroveCamera, liftTarget = false) => {
+  const syncCamera = useCallback((cam: GroveCamera) => {
     if (!readyRef.current || !rendererRef.current) return;
-    const safe = clampAboveTerrain(cam, liftTarget);
+    const safe = clampAboveTerrain(cam);
     cameraRef.current = safe;
     applyPose(rendererRef.current, { position: eyeOfCamera(safe), target: safe.target });
   }, []);
@@ -243,13 +243,8 @@ function LandscapeViewer() {
     }
     const eye = eyeOfCamera(cameraRef.current);
     const target = cameraRef.current.target;
-    const spline = sampleSplinePose(tourTimeRef.current);
-    const dist = Math.hypot(
-      eye[0] - spline.position[0],
-      eye[1] - spline.position[1],
-      eye[2] - spline.position[2],
-    );
-    resumeBlendRef.current = dist > 0.25 ? { from: { position: eye, target }, elapsed: 0 } : null;
+    // An in-place turn changes the aim even when the eye is still on the spline.
+    resumeBlendRef.current = { from: { position: eye, target }, elapsed: 0 };
   }, []);
 
   const seekTour = useCallback((timeS: number) => {
@@ -361,8 +356,8 @@ function LandscapeViewer() {
           try {
             if (MOVE_KEYS.some((k) => keysRef.current.has(k))) {
               pauseForFreeFly();
-              const moved = flyStep(cameraRef.current, keysRef.current, dtSec);
-              if (moved !== cameraRef.current) syncCamera(moved, true);
+              const moved = flyStep(cameraRef.current, keysRef.current, dtSec, "look");
+              if (moved !== cameraRef.current) syncCamera(moved);
             } else if (tourPlayingRef.current && (!benchEnabled || !loadingRef.current)) {
               tourTimeRef.current = (tourTimeRef.current + dtSec) % durationRef.current;
               const targetPose = sampleSplinePose(tourTimeRef.current);
@@ -625,9 +620,10 @@ function LandscapeViewer() {
       (next) => {
         if (!readyRef.current || !rendererRef.current) return;
         pauseForFreeFly();
-        syncCamera(next, false);
+        syncCamera(next);
       },
       keysRef.current,
+      "look",
     );
   }, [pauseForFreeFly, syncCamera]);
 

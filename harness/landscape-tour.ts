@@ -68,24 +68,10 @@ export function stepBlendPose(blend: ResumeBlend, targetPose: CameraPose, dtSec:
   };
 }
 
-export function clampAboveTerrain(cam: GroveCamera, liftTarget = false): GroveCamera {
+export function clampAboveTerrain(cam: GroveCamera): GroveCamera {
   const eye = eyeOfCamera(cam);
   const floor = WebForestRenderer.landscapeTerrainHeight(eye[0], eye[2]) + TERRAIN_CLEARANCE_M;
   if (eye[1] >= floor) return cam;
-  if (!liftTarget) {
-    const ratio = (floor - cam.target[1]) / Math.max(cam.distance, 1e-3);
-    if (ratio <= 0.96) {
-      const clampedEl = Math.min(
-        Math.PI * 0.49,
-        Math.max(cam.elevation, Math.asin(Math.max(-0.96, ratio))),
-      );
-      const next: GroveCamera = { ...cam, elevation: clampedEl };
-      const nextEye = eyeOfCamera(next);
-      const nextFloor =
-        WebForestRenderer.landscapeTerrainHeight(nextEye[0], nextEye[2]) + TERRAIN_CLEARANCE_M;
-      if (nextEye[1] >= nextFloor) return next;
-    }
-  }
   const lift = floor - eye[1];
   return { ...cam, target: [cam.target[0], cam.target[1] + lift, cam.target[2]] };
 }

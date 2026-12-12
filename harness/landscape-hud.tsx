@@ -297,7 +297,7 @@ export function LandscapeHud(props: LandscapeHudProps) {
             <span className={`ls-mode-dot ${tourPlaying ? "ls-mode-tour" : "ls-mode-free"}`} />
             {tourPlaying
               ? "Cinematic Tour · Drag, scroll, or press WASD to take free-fly control"
-              : "Free-Fly · Drag orbit · Right-drag or Shift+drag pan · Scroll zoom · WASD + QE fly"}
+              : "Free-Fly · Drag look · Right-drag or Shift+drag pan · Scroll dolly · WASD + QE fly"}
           </div>
         </div>
       </section>

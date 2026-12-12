@@ -69,6 +69,10 @@ export interface GroveCamera {
   readonly distance: number;
 }
 
+type CameraMode = "orbit" | "look";
+
+const LOOK_LIMIT = (82 * Math.PI) / 180;
+const LOOK_PER_PX = Math.PI / 900;
 const MIN_DISTANCE = 3.0;
 const MAX_DISTANCE = 960.0;
 const MIN_EYE_Y = 0.45;
@@ -86,24 +90,67 @@ export function cameraFromPose(pose: CameraPose): GroveCamera {
   const dx = pose.position[0] - pose.target[0];
   const dy = pose.position[1] - pose.target[1];
   const dz = pose.position[2] - pose.target[2];
-  const distance = clamp(Math.hypot(dx, dy, dz), MIN_DISTANCE, MAX_DISTANCE);
+  const distance = Math.hypot(dx, dy, dz) || MIN_DISTANCE;
   const flat = Math.hypot(dx, dz);
   return {
     target: pose.target,
     yaw: Math.atan2(dx, dz),
-    elevation: clamp(Math.atan2(dy, flat), MIN_ELEVATION, MAX_ELEVATION),
+    elevation: Math.atan2(dy, flat),
     distance,
   };
 }
 
+function forwardOf(cam: GroveCamera): Vec3 {
+  const flat = Math.cos(cam.elevation);
+  return [-flat * Math.sin(cam.yaw), -Math.sin(cam.elevation), -flat * Math.cos(cam.yaw)];
+}
+
+function cameraAxes(cam: GroveCamera) {
+  const sin = Math.sin(cam.yaw);
+  const cos = Math.cos(cam.yaw);
+  const tilt = Math.sin(cam.elevation);
+  const right: Vec3 = [cos, 0, -sin];
+  const up: Vec3 = [-tilt * sin, Math.cos(cam.elevation), -tilt * cos];
+  return { right, up };
+}
+
 export function eyeOfCamera(cam: GroveCamera): Vec3 {
-  const flat = cam.distance * Math.cos(cam.elevation);
-  const eyeY = Math.max(MIN_EYE_Y, cam.target[1] + cam.distance * Math.sin(cam.elevation));
+  const f = forwardOf(cam);
   return [
-    cam.target[0] + flat * Math.sin(cam.yaw),
-    eyeY,
-    cam.target[2] + flat * Math.cos(cam.yaw),
+    cam.target[0] - cam.distance * f[0],
+    Math.max(MIN_EYE_Y, cam.target[1] - cam.distance * f[1]),
+    cam.target[2] - cam.distance * f[2],
   ];
+}
+
+/** Only the eye has a floor. The point we look at can be underground. */
+function translate(cam: GroveCamera, dx: number, dy: number, dz: number): GroveCamera {
+  const lift = Math.max(dy, MIN_EYE_Y - eyeOfCamera(cam)[1]);
+  return { ...cam, target: [cam.target[0] + dx, cam.target[1] + lift, cam.target[2] + dz] };
+}
+
+export function lookDrag(cam: GroveCamera, dx: number, dy: number): GroveCamera {
+  const eye = eyeOfCamera(cam);
+  const next = {
+    ...cam,
+    yaw: cam.yaw - dx * LOOK_PER_PX,
+    elevation: clamp(cam.elevation + dy * LOOK_PER_PX, -LOOK_LIMIT, LOOK_LIMIT),
+  };
+  const f = forwardOf(next);
+  return {
+    ...next,
+    target: [
+      eye[0] + f[0] * cam.distance,
+      eye[1] + f[1] * cam.distance,
+      eye[2] + f[2] * cam.distance,
+    ],
+  };
+}
+
+export function dollyWheel(cam: GroveCamera, deltaY: number): GroveCamera {
+  const f = forwardOf(cam);
+  const metres = -deltaY / 100;
+  return translate(cam, metres * f[0], metres * f[1], metres * f[2]);
 }
 
 export function orbitDrag(cam: GroveCamera, dx: number, dy: number): GroveCamera {
@@ -120,18 +167,22 @@ export function orbitDrag(cam: GroveCamera, dx: number, dy: number): GroveCamera
   return next;
 }
 
-export function panDrag(cam: GroveCamera, dx: number, dy: number): GroveCamera {
+export function panDrag(
+  cam: GroveCamera,
+  dx: number,
+  dy: number,
+  mode: CameraMode = "orbit",
+): GroveCamera {
   const step = cam.distance * PAN_PER_PX;
-  const sinYaw = Math.sin(cam.yaw);
-  const cosYaw = Math.cos(cam.yaw);
-  const sinEl = Math.sin(cam.elevation);
-  const cosEl = Math.cos(cam.elevation);
-  const right: Vec3 = [cosYaw, 0, -sinYaw];
-  const up: Vec3 = [-sinEl * sinYaw, cosEl, -sinEl * cosYaw];
+  const { right, up } = cameraAxes(cam);
+  const x = (up[0] * dy - right[0] * dx) * step;
+  const y = up[1] * dy * step;
+  const z = (up[2] * dy - right[2] * dx) * step;
+  if (mode === "look") return translate(cam, x, y, z);
   const target: Vec3 = [
-    cam.target[0] + (up[0] * dy - right[0] * dx) * step,
-    Math.max(0.2, cam.target[1] + (up[1] * dy - right[1] * dx) * step),
-    cam.target[2] + (up[2] * dy - right[2] * dx) * step,
+    cam.target[0] + x,
+    Math.max(0.2, cam.target[1] + y),
+    cam.target[2] + z,
   ];
   return { ...cam, target };
 }
@@ -153,7 +204,12 @@ export function zoomPinch(cam: GroveCamera, distanceRatio: number): GroveCamera 
 }
 
 /** Smooth WASD + QE fly-through: moves camera eye and target together. */
-export function flyStep(cam: GroveCamera, keys: ReadonlySet<string>, dtSec: number): GroveCamera {
+export function flyStep(
+  cam: GroveCamera,
+  keys: ReadonlySet<string>,
+  dtSec: number,
+  mode: CameraMode = "orbit",
+): GroveCamera {
   let fwd = 0;
   let strafe = 0;
   let lift = 0;
@@ -165,31 +221,16 @@ export function flyStep(cam: GroveCamera, keys: ReadonlySet<string>, dtSec: numb
   if (keys.has("KeyQ")) lift -= 1;
   if (fwd === 0 && strafe === 0 && lift === 0) return cam;
 
-  const eye = eyeOfCamera(cam);
-  const fx = cam.target[0] - eye[0];
-  const fy = cam.target[1] - eye[1];
-  const fz = cam.target[2] - eye[2];
-  const flen = Math.hypot(fx, fy, fz) || 1;
-  const forward: Vec3 = [fx / flen, fy / flen, fz / flen];
-  const rightLen = Math.hypot(-forward[2], forward[0]) || 1;
-  const right: Vec3 = [-forward[2] / rightLen, 0, forward[0] / rightLen];
-
+  const forward = forwardOf(cam);
+  const { right, up } = cameraAxes(cam);
+  const vertical: Vec3 = mode === "look" ? up : [0, 1, 0];
   const boost = keys.has("ShiftLeft") || keys.has("ShiftRight") ? 2.4 : 1.0;
   const speed = clamp(cam.distance * 0.45, 10, 110) * boost;
-  let mx = forward[0] * fwd + right[0] * strafe;
-  let my = forward[1] * fwd + lift;
-  let mz = forward[2] * fwd + right[2] * strafe;
-  const mlen = Math.hypot(mx, my, mz) || 1;
-  mx = (mx / mlen) * speed * dtSec;
-  my = (my / mlen) * speed * dtSec;
-  mz = (mz / mlen) * speed * dtSec;
-
-  const nextEyeY = eye[1] + my;
-  const clampedDy = nextEyeY < MIN_EYE_Y ? MIN_EYE_Y - eye[1] : my;
-  return {
-    ...cam,
-    target: [cam.target[0] + mx, cam.target[1] + clampedDy, cam.target[2] + mz],
-  };
+  const mx = forward[0] * fwd + right[0] * strafe + vertical[0] * lift;
+  const my = forward[1] * fwd + vertical[1] * lift;
+  const mz = forward[2] * fwd + right[2] * strafe + vertical[2] * lift;
+  const step = speed * dtSec / (Math.hypot(mx, my, mz) || 1);
+  return translate(cam, mx * step, my * step, mz * step);
 }
 
 const FLY_KEYS = new Set([
@@ -203,12 +244,13 @@ const FLY_KEYS = new Set([
   "ShiftRight",
 ]);
 
-/** Binds orbit/pan pointer drag, two-finger pinch/pan, wheel zoom, and WASD+QE fly keys. */
+/** Binds orbit or free-look, pan pointer drag, two-finger pinch/pan, wheel zoom, and WASD+QE fly keys. */
 export function bindGroveInput(
   canvas: HTMLCanvasElement,
   getCamera: () => GroveCamera,
   setCamera: (next: GroveCamera) => void,
   keys: Set<string>,
+  mode: CameraMode = "orbit",
 ): () => void {
   const pointers = new Map<number, { x: number; y: number }>();
   let panMode = false;
@@ -253,8 +295,10 @@ export function bindGroveInput(
       const dist = Math.hypot(b.x - a.x, b.y - a.y);
       let next = getCamera();
       if (pinchDist > 1 && dist > 1) {
-        next = panDrag(next, midX - pinchMidX, midY - pinchMidY);
-        next = zoomPinch(next, pinchDist / dist);
+        next = panDrag(next, midX - pinchMidX, midY - pinchMidY, mode);
+        next = mode === "look"
+          ? dollyWheel(next, pinchDist - dist)
+          : zoomPinch(next, pinchDist / dist);
       }
       pinchMidX = midX;
       pinchMidY = midY;
@@ -262,8 +306,9 @@ export function bindGroveInput(
       setCamera(next);
       return;
     }
-    const move = panMode || e.shiftKey ? panDrag : orbitDrag;
-    setCamera(move(getCamera(), dx, dy));
+    const cam = getCamera();
+    if (panMode || e.shiftKey) setCamera(panDrag(cam, dx, dy, mode));
+    else setCamera(mode === "look" ? lookDrag(cam, dx, dy) : orbitDrag(cam, dx, dy));
   };
 
   const onPointerUp = (e: PointerEvent) => {
@@ -281,7 +326,12 @@ export function bindGroveInput(
 
   const onWheel = (e: WheelEvent) => {
     e.preventDefault();
-    setCamera(zoomWheel(getCamera(), e.deltaY));
+    if (mode === "look") {
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1;
+      setCamera(dollyWheel(getCamera(), e.deltaY * unit));
+    } else {
+      setCamera(zoomWheel(getCamera(), e.deltaY));
+    }
   };
 
   const onContextMenu = (e: MouseEvent) => e.preventDefault();
