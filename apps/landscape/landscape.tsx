@@ -1,3 +1,4 @@
+import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
 import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -264,14 +265,6 @@ function LandscapeViewer() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    if (!("gpu" in navigator) || !(navigator as Navigator & { gpu?: unknown }).gpu) {
-      setProgress(null);
-      setError(
-        "WebGPU is not available in this browser. Open this page in a recent Chromium, Chrome, or Edge browser with WebGPU enabled.",
-      );
-      return;
-    }
-
     let disposed = false;
 
     const resizeCanvas = () => {
@@ -673,6 +666,9 @@ function LandscapeViewer() {
       rendererRef.current.setWindTime(0);
     }
   };
+
+  const issue = webGpuIssue(error);
+  if (issue) return <WebGpuCard issue={issue} diagnosticClassName="landscape-error"/>;
 
   return (
     <div className="ls-root">

@@ -21,3 +21,11 @@ Only the private render package, app TypeScript and CSS, tests and Flow records 
 ## Decision Context
 
 On efa323d19, a null requestAdapter result exposed “WebGPU is unavailable: No suitable graphics adapter found” and backend lists on all three pages. With navigator.gpu missing, Studio still showed that list while Landscape and Grove gave Chromium-only advice. Check capability before mounting a canvas and preserve actual renderer errors when present.
+
+## Browser proof
+
+With WebGPU missing and with requestAdapter returning null, headless Chromium showed the card on all three pages at 1280×900, 390×844 and 375×812. No overflow at rest or horizontal overflow with details open. Verified exact diagnostics, full URL copying, blocked clipboard recovery, reload and the existing browser tests’ alert and Landscape error selectors.
+
+## Friction
+
+On 13 Dec 2026 a redundant server launch queued for about a minute after resuming. Check for the surviving server first. This was local setup.

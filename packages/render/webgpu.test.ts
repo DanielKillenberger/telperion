@@ -7,7 +7,7 @@ const raw = "Error: WebGPU is unavailable: No suitable graphics adapter found; n
 const limit = "max_storage_buffers_per_shader_stage: 12 wanted, 8 available";
 
 it("detects a missing API before mounting a renderer", () => {
-  expect(webGpuIssue(null, {})).toEqual({ kind: "missing", raw: "navigator.gpu is unavailable" });
+  expect(webGpuIssue(null, {})).toEqual({ kind: "missing", raw: "WebGPU is unavailable: navigator.gpu is missing" });
   expect(webGpuIssue(null, { gpu: {} })).toBeNull();
 });
 
@@ -15,6 +15,7 @@ it.each([
   [raw, "adapter"],
   ["webgpu found no adapters", "adapter"],
   ["No suitable graphics adapter found", "adapter"],
+  ["No hardware adapter", "adapter"],
   ["no hardware GPU adapter", "adapter"],
   ['no hardware GPU adapter; the only one offered was the software fallback "SwiftShader"', "software"],
   ["Error: FallbackOnly", "software"],

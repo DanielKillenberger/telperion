@@ -15,6 +15,7 @@
  * anywhere in the loop.
  * ------------------------------------------------------------------ */
 
+import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
 import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 
 import { type TreePreset } from "telperion";
@@ -284,6 +285,9 @@ export function GrowerDev() {
   const tree = useMemo(() => sourceTree(params)?.name, [params]) ?? look.opened?.name ?? "Custom tree";
   const pending = params !== working && !refused;
   const age = params.family.age;
+  const issue = !ready && webGpuIssue(buildError);
+  if (issue) return <WebGpuCard issue={issue}/>;
+
   return <main className={open ? "gd open" : "gd"}>
     <canvas className={refused ? "gd-canvas gd-refused" : "gd-canvas"} ref={canvasRef}
       aria-label="Tree preview. Drag to orbit, shift-drag to pan, scroll to zoom."/>
