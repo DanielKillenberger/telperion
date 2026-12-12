@@ -2311,9 +2311,15 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": "if base . positions . is_empty ( ) | | traits . rosette_leaf_cap > 0 . 0 | | traits . cauline_frac < = 0 . 0 {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Fit the shared shootlet to short internodes without stretching it on longer wood, which carries multiple shootlets."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": "if base . positions . is_empty ( ) | | traits . cauline_frac < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Skip cauline grouping where the blade or the cauline structure is absent."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",

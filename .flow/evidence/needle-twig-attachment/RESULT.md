@@ -49,3 +49,7 @@ At the supported 5 cm twig reach with zero fork probability, seed 101, age eight
 ## Crown refinement
 
 A single coarse support per bearer lost over 70% of the eight-year spruce sprays, so the reduced tree now retains each primary axis. Unthinned coarse counts are 261, 9,197 and 56,579 sprays at ages eight, 25 and 50, respectively, compared with 310, 11,185 and 70,584 at full detail. The thinned count divided by `source_prefix` must reproduce the exact eligible count for the same wood floor within 0.01 spray. Using exact size jitter before thinning fixes an off-by-one count at eight years. This tests the renderer's estimate against actual leaf counts without growing a second tree in production.
+
+## Live streaming
+
+MergeFoundry's browser could not obtain a WebGPU adapter. The Vulkan hardware runner (`npm run test:landscape` inside the 8 GB, four-thread queue) passed the 256-tree growth and motion check on 9c28aa6e6. All 10,120 annual steps ran. The check recorded 327 Hero uploads during growth, eight while moving, no page errors, 16.8 ms moving p95 and 467.7 MB peak reported GPU buffers. This checks streaming, separate from the matched geometry close-ups.
