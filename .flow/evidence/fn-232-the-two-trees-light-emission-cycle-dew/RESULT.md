@@ -68,3 +68,12 @@ reverse seek and a paired draw followed by a solo draw. The studio at
 held seed 1, age 82, wind 0, 193,375 foliage placements and the same
 1,410 ms build while submitted instances moved from 209,840 to 209,682
 in 2.3 s. Both screenshots inspected. No page, console or request errors.
+
+The MergeFoundry browser launch timed out. Chromium's initial adapter
+request also failed. With the locally installed Chromium 153 headless
+shell as CHROMIUM_EXECUTABLE and RENDER_HEADLESS=1, npm run test:render
+passed eight presets, the age dial, whole/bare/leaf views, both timing
+sessions, both orbits and software adapter refusal. The first orbit
+while nextest used the GPU missed the 33 ms worst-frame bound at 100 ms.
+After those GPU tests completed both orbits peaked at 16.8 ms. No threshold
+or assertion changed. The optional soak was off.
