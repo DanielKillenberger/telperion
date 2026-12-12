@@ -20,3 +20,38 @@ fn-217's design (DESIGN.md in its evidence, sections 3.3-3.5, 6 and 7) split the
 ## Boundaries
 
 After the release. Depends on fn-217, fn-218, fn-219.
+## Decision Context
+
+The operator named this parked spec on 12 Dec 2026. The implementation uses
+fn-217 DESIGN.md at 83d46c41e (sections 6 and 7), with fn-218 and fn-219
+presets already on master. The operator selected Main Codex gpt-6.3-astra
+high for this build. Codex reviews the shared layout and draw paths.
+
+The studio and native hero views use presentation seconds. The 28-second
+cycle compresses the legend for inspection. Separate sun maps do not cast
+across trees. Each tree receives both flower lights, with no trunk
+occlusion for the diffuse emitter. Forest streaming and its lighting are
+outside the hero and paired still contract. No pool simulation, postprocess,
+version or release notes change.
+
+[Measured results and rendered sheets](../evidence/fn-232-the-two-trees-light-emission-cycle-dew/RESULT.md)
+
+## Friction
+
+Local queue pressure delayed the cold build and initial pair by several
+30-second ticks. Source inspection and test writing overlapped admission.
+Local load only, no repository change proposed.
+
+## Digest
+
+No inferred requirements. The same tree draws in daylight or at any
+moment of the light cycle without regrowing.
+
+| Acceptance | Proof |
+|---|---|
+| R1, R3 | Independent clock, seek test and two crossings |
+| R2 | Floret, diffuse and airlight ablations |
+| R4 | One depth buffer and shared light in the paired still |
+| R5 | Natural preset comparison, GPU timings and viewed strip |
+
+No open design questions.
