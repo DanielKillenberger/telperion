@@ -151,9 +151,11 @@ fn early_hero_inherits_the_far_crown_before_the_mid_line() {
         near: 0.1,
         far: 5_000.0,
     };
-    let planes = crate::select::frame::planes(&cam.view_projection(crate::pass::aspect_of(VIEWPORT)));
+    let planes =
+        crate::select::frame::planes(&cam.view_projection(crate::pass::aspect_of(VIEWPORT)));
     let ppm = crate::select::frame::pixels_per_metre(f64::from(VIEWPORT.1), FIELD_OF_VIEW);
     let (tier, prefix, _) = policy.classify_planes(bounds(), &cam, VIEWPORT, &planes, ppm);
     assert_eq!(tier, ForestTier::Far);
-    assert_eq!(prefix, Some(policy.mid_prefix_at(px)));
+    assert!(prefix.unwrap() < policy.far_prefix);
+    assert_eq!(prefix, Some(policy.coarse_prefix_at(px)));
 }

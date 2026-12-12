@@ -143,12 +143,18 @@ export class LandscapeWorkerPool {
   }
 }
 
+export const HERO_LOOKAHEAD_S = 0.8;
+
+// A prewarm may be too small to displace any resident indefinitely.
+// Let it hold the decoder only for the prediction window, then drain
+// one result even if the entire ready queue belongs to the old view.
 export function nextHeroIndex(
   ready: readonly { treeId: number }[],
   renderer: { hasPendingHeroes(): boolean; wantedHeroes(): Uint32Array },
   elapsedMs: number,
 ): number {
-  if (!ready.length || renderer.hasPendingHeroes() || elapsedMs < 45) return -1;
+  if (!ready.length || elapsedMs < 45) return -1;
+  if (elapsedMs < HERO_LOOKAHEAD_S * 1000 && renderer.hasPendingHeroes()) return -1;
   const nearest = renderer.wantedHeroes().find(id => ready.some(m => m.treeId === id));
   return Math.max(0, ready.findIndex(m => m.treeId === nearest));
 }

@@ -621,7 +621,7 @@ impl ForestRenderer {
             if tier == ForestTier::Hero && self.policy.forced.is_none() && tree.spawn_blend < 0.999
             {
                 tier = ForestTier::Mid;
-                prefix = Some(self.policy.mid_prefix_at(c.norm_px));
+                prefix = Some(self.policy.coarse_prefix_at(c.norm_px));
             }
             if tier == ForestTier::Hero {
                 // Incumbent Heroes keep a distance-rank advantage matching `hero_hold`,
@@ -644,7 +644,7 @@ impl ForestRenderer {
         let mut heroes: Vec<usize> = hero_candidates.iter().take(cap).map(|&(i, _)| i).collect();
         for &(i, _) in hero_candidates.iter().skip(cap) {
             tiers[i] = ForestTier::Mid;
-            prefixes[i] = Some(self.policy.mid_prefix_at(norms[i]));
+            prefixes[i] = Some(self.policy.coarse_prefix_at(norms[i]));
         }
 
         // Preserve any resident detail Hero that was displaced past `cap` or fell
@@ -691,7 +691,7 @@ impl ForestRenderer {
                         kept.push(i);
                     } else {
                         tiers[i] = ForestTier::Mid;
-                        prefixes[i] = Some(self.policy.mid_prefix_at(norms[i]));
+                        prefixes[i] = Some(self.policy.coarse_prefix_at(norms[i]));
                     }
                 }
                 heroes = kept;
@@ -854,8 +854,8 @@ impl ForestRenderer {
             };
             let next_prefix = match tier {
                 ForestTier::Hero => {
-                    let mid = self.policy.mid_prefix_at(tree.norm_px);
-                    let target = mid + (1.0 - mid) * tree.hero_blend.clamp(0.0, 1.0);
+                    let coarse = self.policy.coarse_prefix_at(tree.norm_px);
+                    let target = coarse + (1.0 - coarse) * tree.hero_blend.clamp(0.0, 1.0);
                     active_count(target)
                 }
                 ForestTier::Mid | ForestTier::Far => {

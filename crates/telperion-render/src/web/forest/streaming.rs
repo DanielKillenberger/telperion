@@ -315,7 +315,7 @@ impl WebForestRenderer {
 
     /// Enables hysteresis (`hero_hold = 0.80`, `mid_hold = 0.85`), smooth
     /// distance-coupled detail/foliage/wind glides (`0.06`/frame), and early
-    /// Hero pre-warming (`0.42`) so streamed trees upload quietly before the
+    /// Hero pre-warming (`0.50`) so streamed trees upload quietly before the
     /// close-up ramp begins.
     #[wasm_bindgen(js_name = enableSmoothTransitions)]
     pub fn enable_smooth_transitions(&self) {

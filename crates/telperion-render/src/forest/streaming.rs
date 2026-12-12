@@ -305,7 +305,7 @@ impl ForestRenderer {
                 return true;
             }
             tiers[id] = ForestTier::Mid;
-            prefixes[id] = Some(self.policy.mid_prefix_at(self.trees[id].norm_px));
+            prefixes[id] = Some(self.policy.coarse_prefix_at(self.trees[id].norm_px));
             self.trees[id].last_tier = ForestTier::Mid;
             self.trees[id].hero_blend = 0.0;
             self.trees[id].detail_blend = 0.0;

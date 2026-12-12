@@ -22,7 +22,7 @@ import {
   type LandscapeMood,
   type LandscapeProgress,
 } from "./landscape-hud";
-import { LandscapeWorkerPool, nextHeroIndex } from "./landscape-pool";
+import { HERO_LOOKAHEAD_S, LandscapeWorkerPool, nextHeroIndex } from "./landscape-pool";
 import {
   MOVE_KEYS,
   applyPose,
@@ -388,9 +388,7 @@ function LandscapeViewer() {
             }
             const windMs = performance.now() - tWind0;
 
-            // Decode at most one tree into the renderer's free upload slot.
-            // A predicted tree can wait there for 90 frames, so serve the
-            // closest ready tree in the current view before any prediction.
+            // Decode at most once per frame, closest ready tree first.
             let decodeMs = 0;
             let uploadedThisFrame = false;
             const ready = readyMeshesRef.current;
@@ -420,7 +418,7 @@ function LandscapeViewer() {
               let aheadWanted: number[] = [];
               if (tourPlayingRef.current) {
                 const aheadPose = sampleSplinePose(
-                  (tourTimeRef.current + 0.8) % durationRef.current,
+                  (tourTimeRef.current + HERO_LOOKAHEAD_S) % durationRef.current,
                 );
                 aheadWanted = Array.from(
                   active.wantedHeroesAt(
@@ -435,7 +433,7 @@ function LandscapeViewer() {
               } else {
                 const speed = Math.hypot(smoothVel[0], smoothVel[1], smoothVel[2]);
                 if (speed > 0.5) {
-                  const lead = Math.min(25, speed * 0.8) / speed;
+                  const lead = Math.min(25, speed * HERO_LOOKAHEAD_S) / speed;
                   const dx = smoothVel[0] * lead;
                   const dy = smoothVel[1] * lead;
                   const dz = smoothVel[2] * lead;

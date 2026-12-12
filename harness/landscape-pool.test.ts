@@ -57,6 +57,8 @@ it("keeps a stranded prewarm from blocking nearer ready trees", () => {
   const ready = [{ treeId: 4 }, { treeId: 7 }, { treeId: 3 }];
   const view = { hasPendingHeroes: () => true, wantedHeroes: () => Uint32Array.of(3, 7) };
   expect(nextHeroIndex(ready, view, 44)).toBe(-1);
+  expect(nextHeroIndex(ready, view, 45)).toBe(-1);
+  expect(nextHeroIndex(ready, { ...view, wantedHeroes: () => new Uint32Array() }, 800)).toBe(0);
   expect(nextHeroIndex(ready, view, 800)).toBe(2);
   expect(nextHeroIndex(ready, { ...view, hasPendingHeroes: () => false }, 45)).toBe(2);
 });
