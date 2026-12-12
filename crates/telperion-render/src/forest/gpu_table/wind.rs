@@ -31,6 +31,17 @@ pub(crate) struct FarWindState {
 }
 
 impl FarWindState {
+    /// Carry the spring state across growth while adopting the new trunk's rig.
+    pub(crate) fn resume(&mut self, old: Self) {
+        self.bend_x = old.bend_x;
+        self.bend_z = old.bend_z;
+        self.vel_x = old.vel_x;
+        self.vel_z = old.vel_z;
+        self.gust = old.gust;
+        self.last_time = old.last_time;
+        self.active = old.active;
+    }
+
     pub(crate) fn new(placement: TreePlacement, motion: MotionRig, local_bounds: Bounds) -> Self {
         let height = motion
             .height

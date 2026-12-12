@@ -253,6 +253,17 @@ pub(crate) struct FoliageSpan {
     pub clusters: ClusterSpan,
 }
 
+impl FoliageSpan {
+    fn node_count(&self) -> u32 {
+        self.clusters.l1_count + self.clusters.l2_count + self.clusters.l3_count
+    }
+
+    pub(crate) fn packed_bytes(&self) -> u64 {
+        u64::from(self.resident_count) * LEAF_BYTES
+            + u64::from(self.node_count()) * CLUSTER_NODE_BYTES
+    }
+}
+
 /// One paged GPU storage buffer of Morton-ordered 12-byte leaf placements
 /// (`3 × u32`) paired with its bottom-up `ClusterNodeGpu` hierarchy buffer.
 pub(crate) struct FoliagePage {
@@ -555,18 +566,7 @@ impl FoliageArena {
             });
         }
 
-        let needs_new_page = self.pages.last().is_none_or(|p| {
-            let next = p.placements_cpu.len() as u64 + resident_count as u64;
-            let next_c = p.clusters_cpu.len() as u64 + est_clusters;
-            !p.placements_cpu.is_empty()
-                && (next > max_leaves as u64
-                    || next.saturating_mul(LEAF_BYTES) > self.page_cap
-                    || next_c > u64::from(u32::MAX)
-                    || next_c.saturating_mul(CLUSTER_NODE_BYTES) > self.page_cap)
-        });
-        if needs_new_page {
-            self.pages.push(FoliagePage::new());
-        }
+        self.make_room(resident_count, est_clusters);
         let (elem_sphere, elem_normal) = self
             .buckets
             .get(bucket as usize)
@@ -608,6 +608,64 @@ impl FoliageArena {
             max_leaf_scale,
             clusters,
         })
+    }
+
+    fn make_room(&mut self, resident_count: usize, est_clusters: u64) {
+        let max_leaves = (u32::MAX / 3) as usize;
+        let needs_new_page = self.pages.last().is_none_or(|p| {
+            let next = p.placements_cpu.len() as u64 + resident_count as u64;
+            let next_c = p.clusters_cpu.len() as u64 + est_clusters;
+            !p.placements_cpu.is_empty()
+                && (next > max_leaves as u64
+                    || next.saturating_mul(LEAF_BYTES) > self.page_cap
+                    || next_c > u64::from(u32::MAX)
+                    || next_c.saturating_mul(CLUSTER_NODE_BYTES) > self.page_cap)
+        });
+        if needs_new_page {
+            self.pages.push(FoliagePage::new());
+        }
+    }
+
+    pub(crate) fn compact<'a>(&mut self, spans: impl Iterator<Item = &'a mut FoliageSpan>) {
+        use super::cluster::{CLUSTER_ANCHOR_BIT, NO_PARENT_CLUSTER};
+        let old = std::mem::take(&mut self.pages);
+        for span in spans {
+            let src = &old[span.page as usize];
+            let n = span.resident_count as usize;
+            let start = span.first_placement as usize;
+            let count = span.node_count();
+            self.make_room(n, u64::from(count));
+            span.page = (self.pages.len() - 1) as u32;
+            let dst = self.pages.last_mut().unwrap();
+            span.first_placement = dst.placements_cpu.len() as u32;
+            dst.placements_cpu
+                .extend_from_slice(&src.placements_cpu[start..start + n]);
+            if count == 0 {
+                continue;
+            }
+            // L1, L2 and L3 occupy one contiguous run. Preserve the anchor
+            // flag and the root sentinel while moving page-relative parents.
+            let c = &mut span.clusters;
+            let base = c.l1_base;
+            let next = dst.clusters_cpu.len() as u32;
+            let nodes = &src.clusters_cpu[base as usize..(base + count) as usize];
+            dst.clusters_cpu
+                .extend(nodes.iter().copied().map(|mut node| {
+                    let parent = node.parent_anchor & NO_PARENT_CLUSTER;
+                    if parent != NO_PARENT_CLUSTER {
+                        node.parent_anchor =
+                            (node.parent_anchor & CLUSTER_ANCHOR_BIT) | (parent - base + next);
+                    }
+                    node
+                }));
+            c.l1_base = next;
+            if c.l2_count > 0 {
+                c.l2_base = next + c.l1_count;
+            }
+            if c.l3_count > 0 {
+                c.l3_base = next + c.l1_count + c.l2_count;
+            }
+        }
     }
 
     /// Resident leaf count that `FoliageArena` keeps for a full crown of `total` leaves.

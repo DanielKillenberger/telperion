@@ -151,6 +151,18 @@ impl GrowthSession {
         })
     }
 
+    /// Current committed summer crown in local grower coordinates.
+    pub fn crown_summary(&self) -> crate::CrownSummary {
+        self.inner.crown_summary()
+    }
+
+    /// Replace the neighbours for subsequent years, in stable order.
+    /// Exchange committed summaries before advancing any tree in a wave.
+    /// An empty vector restores open sky. Invalid crowns fail on growth.
+    pub fn set_external_canopies(&mut self, canopies: Vec<crate::ExternalCanopy>) {
+        self.inner.set_external_canopies(canopies);
+    }
+
     /// Whole years simulated so far.
     pub fn committed(&self) -> u32 {
         self.inner.committed()

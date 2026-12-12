@@ -13,7 +13,10 @@ use telperion_core::{mesh::TreeMesh, Family};
 use crate::{
     device::{RenderError, Result},
     forest::{
-        hero_pool::HeroSource, renderer::ForestRenderer, ForestStats, ForestTier, TreePlacement,
+        hero_pool::HeroSource,
+        renderer::{union_bounds, ForestRenderer},
+        tree::ForestTree,
+        ForestStats, ForestTier, TreePlacement,
     },
     Camera,
 };
@@ -33,6 +36,119 @@ const PREWARM_LEAD: usize = 2;
 const PENDING_GRACE_FRAMES: u64 = 90;
 
 impl ForestRenderer {
+    pub(super) fn packed_bytes(&self, tree: &ForestTree) -> u64 {
+        tree.wood_far.map_or(0, |s| s.packed_bytes())
+            + tree
+                .curve_span
+                .map_or(0, |s| self.curve_arena.packed_bytes(s))
+            + tree.foliage.as_ref().map_or(0, |s| s.packed_bytes())
+    }
+
+    /// Append one new growth state. Only that tree changes spans and GPU row.
+    pub fn update_tree_streaming(
+        &mut self,
+        tree_id: usize,
+        mesh: &TreeMesh,
+        family: &Family,
+        placement: TreePlacement,
+    ) -> Result<()> {
+        let old = self
+            .trees
+            .get(tree_id)
+            .filter(|t| t.hero_source.is_streaming())
+            .ok_or_else(|| RenderError::InvalidInput(format!("no streamed tree {tree_id}")))?;
+        let retired = self.packed_bytes(old);
+        let mut tree = ForestTree::pack(
+            &self.gpu,
+            tree_id as u32,
+            mesh,
+            family,
+            placement,
+            self.policy.mid_prefix,
+            HeroSource::Streaming,
+            &mut self.curve_arena,
+            &mut self.wood_arena,
+            &mut self.foliage_arena,
+            &mut self.gpu_table,
+        )?;
+        tree.last_tier = old.last_tier;
+        tree.norm_px = old.norm_px;
+        tree.far_wind.resume(old.far_wind);
+        self.gpu_table.trees_mut()[tree_id].wind_sway = tree.far_wind.wind_sway();
+        self.hero_pool.remove(tree_id);
+        self.pending_heroes.retain(|(id, _, _)| *id != tree_id);
+        self.live_bytes = self.live_bytes - retired + self.packed_bytes(&tree);
+        self.dead_bytes += retired;
+        let prev = old.world_bounds;
+        let next = tree.world_bounds;
+        self.trees[tree_id] = tree;
+        // Most updates only extend the box. If a tree owned an extreme and
+        // shrank away from it, the near shadow fit must forget it immediately.
+        let bounds = self.bounds.unwrap_or(prev);
+        let retracts = (prev.min.x == bounds.min.x && next.min.x > prev.min.x)
+            || (prev.min.y == bounds.min.y && next.min.y > prev.min.y)
+            || (prev.min.z == bounds.min.z && next.min.z > prev.min.z)
+            || (prev.max.x == bounds.max.x && next.max.x < prev.max.x)
+            || (prev.max.y == bounds.max.y && next.max.y < prev.max.y)
+            || (prev.max.z == bounds.max.z && next.max.z < prev.max.z);
+        self.bounds = if retracts {
+            self.trees
+                .iter()
+                .map(|t| t.world_bounds)
+                .reduce(union_bounds)
+        } else {
+            Some(union_bounds(bounds, next))
+        };
+        self.invalidate_growth();
+        // Amortize copying: reclaim only after retiring a whole live set,
+        // with a small floor to avoid repeatedly repacking young saplings.
+        if self.dead_bytes > self.live_bytes.max(24 * 1024 * 1024) {
+            self.compact_growth_arenas();
+        }
+        Ok(())
+    }
+
+    fn invalidate_growth(&mut self) {
+        self.revision = self.revision.wrapping_add(1);
+        self.shadow_state.invalidate();
+        self.near_shadow_state.invalidate();
+        self.foliage_selector.invalidate();
+        self.curve_arena.invalidate();
+    }
+
+    /// Repack only currently referenced spans. Keep the pipelines, material
+    /// and element tables, wind states, and tree identities intact.
+    pub fn compact_growth_arenas(&mut self) {
+        if self.dead_bytes == 0 {
+            return;
+        }
+        self.wood_arena
+            .compact(self.trees.iter_mut().filter_map(|t| t.wood_far.as_mut()));
+        self.curve_arena
+            .compact(self.trees.iter_mut().filter_map(|t| t.curve_span.as_mut()));
+        self.foliage_arena
+            .compact(self.trees.iter_mut().filter_map(|t| t.foliage.as_mut()));
+        self.bounds = self
+            .trees
+            .iter()
+            .map(|tree| tree.world_bounds)
+            .reduce(union_bounds);
+        self.dead_bytes = 0;
+        self.compactions += 1;
+        self.batch_state.clear();
+        self.shadow_state.clear();
+        self.near_shadow_state.clear();
+        self.foliage_selector.clear();
+        if let Some(mirror) = self.reflection.as_mut() {
+            mirror.clear_packs();
+        }
+        self.invalidate_growth();
+    }
+
+    pub fn growth_compactions(&self) -> u32 {
+        self.compactions
+    }
+
     /// Adds a tree from a coarse `mesh` (for instance one built with
     /// `GrowthSession::drawn_with_detail`), packing it as `add_tree` does but
     /// keeping neither the mesh nor its recipe: its Hero mesh streams in
@@ -296,5 +412,141 @@ fn step_toward(current: f32, target: f32, max_delta: f32) -> f32 {
         (current + max_delta).min(target)
     } else {
         (current - max_delta).max(target)
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use crate::{device::Gpu, STILL_FORMAT};
+    use telperion_core::{
+        math::Vec3,
+        mesh::{self, GrowthSession},
+        Detail,
+    };
+
+    fn forest() -> Option<ForestRenderer> {
+        let gpu = match pollster::block_on(Gpu::request(None)) {
+            Ok(gpu) => gpu,
+            Err(RenderError::WebGpuUnavailable(_) | RenderError::FallbackOnly { .. }) => {
+                return None
+            }
+            Err(err) => panic!("{err}"),
+        };
+        let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+        forest.policy.forced = Some(ForestTier::Mid);
+        Some(forest)
+    }
+
+    fn place(id: usize) -> TreePlacement {
+        TreePlacement::new(Vec3::new((id as f64 - 3.5) * 4., 0., 0.), 0.)
+    }
+
+    fn image(forest: &mut ForestRenderer) -> Vec<u8> {
+        let camera = Camera {
+            position: Vec3::new(0., 4., 24.),
+            target: Vec3::new(0., 3., 0.),
+            field_of_view: 48.,
+            near: 0.1,
+            far: 200.,
+        };
+        let still = forest.render(&camera, 512, 288).unwrap();
+        assert!(still.has_subject());
+        still.rgba
+    }
+
+    #[test]
+    fn update_tree_streaming_preserves_neighbors_and_matches_single_pass() {
+        let Some(mut forest) = forest() else { return };
+        let mut family = Family::default();
+        family.age = 12.;
+        let mut session = GrowthSession::begin(family.clone()).unwrap();
+        session.grow_to(1.).unwrap();
+        let sprout = session.drawn_with_detail(1., Detail::default()).unwrap();
+        let mature = mesh::drawn(&family).unwrap();
+        for i in 0..8 {
+            let m = if i == 3 { &sprout } else { &mature };
+            assert_eq!(forest.add_tree_streaming(m, &family, place(i)).unwrap(), i);
+        }
+        let neighbor = forest.trees[4].curve_span;
+        let initial = image(&mut forest);
+        for year in 2..=12 {
+            let age = f64::from(year);
+            session.grow_to(age).unwrap();
+            let next = session.drawn_with_detail(age, Detail::default()).unwrap();
+            forest
+                .update_tree_streaming(3, &next, &family, place(3))
+                .unwrap();
+            assert_eq!(forest.len(), 8);
+            assert_eq!(forest.gpu_table.trees().len(), 8);
+            assert_eq!(forest.trees[4].curve_span, neighbor);
+            assert_eq!(forest.trees[3].spawn_blend, 1.);
+        }
+        let grown = image(&mut forest);
+        assert!(grown != initial);
+        forest
+            .update_tree_streaming(3, &mature, &family, place(3))
+            .unwrap();
+        assert!(image(&mut forest) == grown);
+    }
+
+    #[test]
+    fn shrinking_tree_releases_shadow_bounds_before_compaction() {
+        let Some(mut forest) = forest() else { return };
+        let mut family = Family::default();
+        family.age = 2.;
+        let small = mesh::drawn(&family).unwrap();
+        for i in 0..8 {
+            // Spread two casters far enough apart to enable the near cascade.
+            let placement = if i == 7 {
+                TreePlacement::new(Vec3::new(220., 0., 0.), 0.)
+            } else {
+                place(i)
+            };
+            forest
+                .add_tree_streaming(&small, &family, placement)
+                .unwrap();
+        }
+        let original = forest.bounds().unwrap();
+        let mut taller = family.clone();
+        taller.age = 16.;
+        let large = mesh::drawn(&taller).unwrap();
+        forest
+            .update_tree_streaming(3, &large, &taller, place(3))
+            .unwrap();
+        assert!(forest.bounds().unwrap().max.y > original.max.y);
+        forest
+            .update_tree_streaming(3, &small, &family, place(3))
+            .unwrap();
+        assert_eq!(forest.bounds(), Some(original));
+        let before = image(&mut forest);
+        forest.compact_growth_arenas();
+        assert_eq!(forest.bounds(), Some(original));
+        assert!(image(&mut forest) == before);
+    }
+
+    #[test]
+    fn compact_growth_arenas_reclaims_dead_spans_without_changing_pixels() {
+        let Some(mut forest) = forest() else { return };
+        let mut family = Family::default();
+        family.age = 12.;
+        let mesh = mesh::drawn(&family).unwrap();
+        for i in 0..8 {
+            forest.add_tree_streaming(&mesh, &family, place(i)).unwrap();
+        }
+        let live = forest.live_bytes;
+        for i in [5, 7, 2, 3, 2, 1, 7, 0] {
+            forest
+                .update_tree_streaming(i, &mesh, &family, place(i))
+                .unwrap();
+        }
+        assert!(forest.dead_bytes > 0);
+        let before = image(&mut forest);
+        let bytes = forest.gpu_bytes().total;
+        forest.compact_growth_arenas();
+        assert_eq!(forest.live_bytes, live);
+        assert_eq!(forest.dead_bytes, 0);
+        assert!(image(&mut forest) == before);
+        assert!(forest.gpu_bytes().total < bytes);
     }
 }

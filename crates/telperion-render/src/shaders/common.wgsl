@@ -424,6 +424,26 @@ fn valley_cerulean() -> vec3<f32> {
     return mix(z, z * vec3<f32>(3.2, 2.3, 1.35), blue);
 }
 
+/// A broad reflection of the scene, without the solar disc (the direct
+/// highlight accounts for it). Rough surfaces widen the horizon and
+/// approach the diffuse hemisphere. The creek mirror uses the same sky.
+fn valley_env_radiance(dir: vec3<f32>, roughness: f32) -> vec3<f32> {
+    let blur = clamp(roughness * roughness, 0.0, 1.0);
+    let y = clamp(dir.y, 0.0, 1.0);
+    let mid = mix(u.sky_zenith.rgb, valley_cerulean(), u.atmosphere.w);
+    let sky = mix(u.sky_horizon.rgb, mix(mid, u.sky_zenith.rgb, y), sqrt(y));
+    let span = 0.035 + 0.55 * blur;
+    let open = smoothstep(-span, span, dir.y);
+    let floor_light = u.ground_colour.rgb * (0.5 * (u.sky_horizon.rgb + mid));
+    // Below a low sun a longer path through the atmosphere warms the
+    // reflection. Keep this broad band out of the direct solar highlight.
+    let horizon = (1.0 - smoothstep(0.0, 0.45, y)) * (1.0 - u.sun_direction.y);
+    let glow = sun_glow_radiance(dir) * (vec3<f32>(1.0)
+        + vec3<f32>(2.8, 1.1, 0.0) * (horizon * u.atmosphere.w));
+    let radiance = mix(floor_light, sky + glow, open);
+    return mix(radiance, ambient(dir), blur);
+}
+
 /// The low sun's forward scatter in the air between the eye and a far
 /// surface (fn-393): warm light thrown toward the eye the more nearly it
 /// looks into the sun, as far as `atmosphere.w` asks. Nought on every frame
@@ -438,10 +458,8 @@ fn haze_scatter(view_dir: vec3<f32>) -> vec3<f32> {
 /// Aerial haze over a lit forest surface, shared by its wood, leaves and
 /// ground so a ridge and the trees on it fade alike. Without a sculpted
 /// valley (`atmosphere.w` nought) it is the skyline's colour over distance
-/// past 60 m, exactly as before. Over a valley the near and middle ground
-/// keep their colour, the scatter wakes only past about 100 m, and ridges
-/// from 180 to 400 m sink into a veil cooled toward the mid sky's blue away
-/// from the sun and warmed toward it.
+/// past 60 m, exactly as before. A valley's authored visibility controls
+/// both how soon the veil starts and how much of a far ridge it hides.
 fn aerial_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
     let reach = u.atmosphere.y;
     if (reach <= 0.0) {
@@ -455,11 +473,17 @@ fn aerial_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
     let across = vec3<f32>(delta.x, 0.0, delta.z);
     let skyline = sky_radiance(across / max(length(across), 1e-6));
     let valley = u.atmosphere.w;
-    let far = smoothstep(130.0, 540.0, dist);
-    // The valley's veil stops at 0.36 and rises gently, so high aerial views
-    // keep their wooded far ridges crisp (fn-393: 0.62, then 0.48, milky).
-    let factor = mix(plain, 0.36 * far, valley);
-    let scatter = haze_scatter(view) * mix(1.0, smoothstep(100.0, 260.0, dist), valley);
+    // The 680 m reference retains its 0.36 veil. Density tends to two
+    // in short visibility, keeping some ridge contrast even in mist.
+    let density = 1360.0 / (680.0 + reach);
+    let optical_distance = dist * density;
+    // In short visibility ease in only the first veil. Rejoin the
+    // original curve once forward scatter is fully developed.
+    let onset = smoothstep(100.0, 260.0, optical_distance);
+    let mist = smoothstep(1.0, 1.6, density);
+    let far = smoothstep(130.0, 540.0, optical_distance) * mix(1.0, onset, mist);
+    let factor = mix(plain, 0.36 * density * far, valley);
+    let scatter = haze_scatter(view) * mix(1.0, onset, valley);
     let blue = sqrt(max(u.sky_horizon.rgb * valley_cerulean(), vec3<f32>(0.0))) * 1.25;
     let level = normalize(across + vec3<f32>(0.0, 1e-6, 0.0));
     let away = 1.0 - max(dot(level, u.sun_direction.xyz), 0.0);

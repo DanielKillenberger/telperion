@@ -25,9 +25,13 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
   { id: "finale", label: "Crane Finale", timeS: 24 },
 ];
 
+export interface LandscapeProgress extends BuildProgress {
+  annual?: boolean;
+}
+
 interface LandscapeHudProps {
   hud: HudMetrics;
-  progress: BuildProgress | null;
+  progress: LandscapeProgress | null;
   density: LandscapeDensity;
   mood: LandscapeMood;
   windStrength: number;
@@ -170,16 +174,20 @@ export function LandscapeHud(props: LandscapeHudProps) {
       </header>
 
       {progress && (
-        <div className="ls-glass ls-status" role="status" aria-live="polite">
+        <div
+          className={`ls-glass ls-status${progress.current === progress.total ? " ls-status-done" : ""}`}
+          role="status"
+          aria-live="polite"
+        >
           <div className="ls-status-row">
             <span className="ls-status-text">
-              {progress.current === 0
+              {progress.current === 0 || progress.annual
                 ? progress.label
                 : `Growing ${progress.current} / ${progress.total} unique trees…`}
             </span>
             {progress.current > 0 && (
               <span className="ls-status-pct">
-                {Math.round((progress.current / progress.total) * 100)}%
+                {Math.floor((progress.current / progress.total) * 100)}%
               </span>
             )}
           </div>
@@ -266,6 +274,10 @@ export function LandscapeHud(props: LandscapeHudProps) {
                 </button>
               ))}
             </div>
+
+            <button type="button" className="ls-btn ls-regrow" onClick={() => onSelectDensity(density)}>
+              Regrow
+            </button>
 
             <label className="ls-slider">
               <span className="ls-slider-label">Wind</span>

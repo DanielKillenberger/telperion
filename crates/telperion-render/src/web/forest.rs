@@ -365,33 +365,52 @@ impl WebForestRenderer {
     /// keeping 100% of shoreline reeds and mossy boulders.
     #[wasm_bindgen(js_name = loadLandscapeUndergrowth)]
     pub fn load_landscape_undergrowth(&self, tree_count: u32) -> std::result::Result<(), JsValue> {
-        let specs = landscape::landscape_specs(tree_count as usize);
-        let mut data = landscape::landscape_undergrowth(&specs);
-        let keep_share = if tree_count <= 256 {
-            0.45_f64
-        } else if tree_count <= 512 {
-            0.70_f64
-        } else {
-            1.0_f64
-        };
-        if keep_share < 1.0 {
-            let thin = |items: &mut Vec<crate::forest::UndergrowthInstance>| {
-                let target = ((items.len() as f64) * keep_share).round() as usize;
-                if target < items.len() && target > 0 {
-                    let mut kept = Vec::with_capacity(target);
-                    let step = items.len() as f64 / target as f64;
-                    for i in 0..target {
-                        let idx = ((i as f64) * step).floor() as usize;
-                        kept.push(items[idx.min(items.len() - 1)]);
-                    }
-                    *items = kept;
-                }
-            };
-            thin(&mut data.tufts);
-            thin(&mut data.fronds);
-        }
+        let data = valley_floor(tree_count);
         let mut live = self.borrow()?;
         live.forest.set_undergrowth(Some(&data)).map_err(js_val)
+    }
+
+    /// Scatter the floor off-thread. Each of the four layers carries its
+    /// byte length followed by the packed instance records.
+    #[wasm_bindgen(js_name = landscapeFloorBytes)]
+    pub fn landscape_floor_bytes(tree_count: u32) -> Box<[u8]> {
+        let floor = valley_floor(tree_count);
+        let mut out = Vec::new();
+        for layer in floor.layers() {
+            let bytes: &[u8] = bytemuck::cast_slice(layer);
+            out.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+            out.extend_from_slice(bytes);
+        }
+        out.into_boxed_slice()
+    }
+
+    #[wasm_bindgen(js_name = setLandscapeFloorBytes)]
+    pub fn set_landscape_floor_bytes(&self, bytes: &[u8]) -> std::result::Result<(), JsValue> {
+        let invalid = || JsValue::from_str("invalid valley floor layer");
+        let mut rest = bytes;
+        let mut data = crate::forest::UndergrowthData::default();
+        for layer in [
+            &mut data.tufts,
+            &mut data.fronds,
+            &mut data.reeds,
+            &mut data.stones,
+        ] {
+            let (len, tail) = rest.split_first_chunk::<4>().ok_or_else(invalid)?;
+            let (records, tail) = tail
+                .split_at_checked(u32::from_le_bytes(*len) as usize)
+                .ok_or_else(invalid)?;
+            *layer = bytemuck::try_cast_slice(records)
+                .map_err(|_| invalid())?
+                .to_vec();
+            rest = tail;
+        }
+        if !rest.is_empty() {
+            return Err(invalid());
+        }
+        self.borrow()?
+            .forest
+            .set_undergrowth(Some(&data))
+            .map_err(js_val)
     }
 
     /// Removes the undergrowth from the floor.
@@ -455,6 +474,22 @@ impl WebForestRenderer {
         }
         out.push(']');
         out
+    }
+
+    /// Indices into the same deterministic ordering as landscapeSpecsJson.
+    #[wasm_bindgen(js_name = landscapeNeighborsJson)]
+    pub fn landscape_neighbors_json(
+        tree_count: u32,
+        max_distance_m: f64,
+        max_neighbors: u32,
+    ) -> String {
+        let specs = landscape::landscape_specs(tree_count as usize);
+        let graph = landscape::landscape_competition_neighbors(
+            &specs,
+            max_distance_m,
+            max_neighbors as usize,
+        );
+        serde_json::to_string(&graph).expect("indices are JSON integers")
     }
 
     /// Returns a named valley mood (`"golden"`, `"mist"`, `"noon"`) as SceneRow JSON.
@@ -529,4 +564,33 @@ fn stand_name(stand: Stand) -> &'static str {
 
 fn js_val(error: RenderError) -> JsValue {
     JsValue::from(js_error(error))
+}
+
+fn valley_floor(tree_count: u32) -> crate::forest::UndergrowthData {
+    let specs = landscape::landscape_specs(tree_count as usize);
+    let mut data = landscape::landscape_undergrowth(&specs);
+    let keep_share = if tree_count <= 256 {
+        0.45_f64
+    } else if tree_count <= 512 {
+        0.70_f64
+    } else {
+        1.0_f64
+    };
+    if keep_share < 1.0 {
+        let thin = |items: &mut Vec<crate::forest::UndergrowthInstance>| {
+            let target = ((items.len() as f64) * keep_share).round() as usize;
+            if target < items.len() && target > 0 {
+                let mut kept = Vec::with_capacity(target);
+                let step = items.len() as f64 / target as f64;
+                for i in 0..target {
+                    let idx = ((i as f64) * step).floor() as usize;
+                    kept.push(items[idx.min(items.len() - 1)]);
+                }
+                *items = kept;
+            }
+        };
+        thin(&mut data.tufts);
+        thin(&mut data.fronds);
+    }
+    data
 }

@@ -17,9 +17,9 @@ const BLOOM_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const THRESHOLD: f32 = 0.68;
 const KNEE: f32 = 0.22;
 /// How strongly the glow is laid back over the picture.
-const STRENGTH: f32 = 0.24;
+const STRENGTH: f32 = 0.18;
 /// How far the corners darken.
-const VIGNETTE: f32 = 0.12;
+const VIGNETTE: f32 = 0.085;
 
 /// The grade's four pipelines and what they bind, compiled once.
 pub(crate) struct PostPipelines {
@@ -355,4 +355,27 @@ mod tests {
         assert_eq!(bloom_size((3, 2)), (1, 1));
         assert_eq!(bloom_size((0, 0)), (1, 1));
     }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn graded_landscape_clears_terrain_and_mirror_together() {
+    use crate::landscape::{landscape_camera_at, landscape_scene_row, landscape_terrain};
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let mut forest = ForestRenderer::new(gpu, crate::STILL_FORMAT);
+    forest.set_scene(landscape_scene_row());
+    forest.set_cinema_grade(true);
+    let camera = landscape_camera_at(17.5);
+    let flat = forest.render(&camera, 160, 90).unwrap();
+    forest.set_terrain(Some(&landscape_terrain(&[]))).unwrap();
+    let valley = forest.render(&camera, 160, 90).unwrap();
+    assert!(forest.reflection.as_ref().unwrap().active());
+    assert_ne!(flat.rgba, valley.rgba);
+    forest.set_terrain(None).unwrap();
+    assert!(!forest.reflection.as_ref().unwrap().active());
+    assert_eq!(forest.gpu_bytes().terrain, 0);
+    let restored = forest.render(&camera, 160, 90).unwrap();
+    assert_eq!(flat.rgba, restored.rgba);
 }

@@ -3,6 +3,7 @@
 //! interior rather than a singular grid vertex (intentional departure from origin-anchored prod).
 
 use super::rng::V3;
+use super::ExternalCanopy;
 use crate::math::Transcendental;
 
 pub const CELL: f64 = 0.5;
@@ -36,10 +37,11 @@ pub struct LightScratch {
     density: Vec<f32>,
     above_depth: Vec<f32>,
     depth: Vec<f32>,
+    external: Vec<f32>,
 }
 
 /// Standard overcast sky directions (zenith + 60 deg ring + 30 deg ring, 9 rays summing to 1).
-fn sky_directions() -> [(V3, f64); 9] {
+pub(super) fn sky_directions() -> [(V3, f64); 9] {
     let std_cum = |deg: f64| -> f64 {
         let s = deg.to_radians().sin_fixed();
         (s * s * 0.5 + (2.0 / 3.0) * s * s * s) / (7.0 / 6.0)
@@ -76,6 +78,7 @@ pub struct LightField {
     light: Vec<f32>,
     density: Vec<f32>,
     pub node_count: usize,
+    external: Vec<ExternalCanopy>,
 }
 
 impl LightField {
@@ -101,15 +104,26 @@ impl LightField {
         extinction_k: f64,
         scratch: &mut LightScratch,
     ) -> crate::Result<Self> {
-        if deposits.is_empty() || extinction_k <= 0.0 {
-            return Ok(Self {
-                low: [0; 3],
-                size: [1, 1, 1],
-                light: vec![1.0],
-                density: vec![0.0],
-                node_count: 1,
-            });
+        Self::try_build_with_neighbors(deposits, extinction_k, scratch, &[])
+    }
+
+    pub(super) fn try_build_with_neighbors(
+        deposits: &[(V3, f64)],
+        extinction_k: f64,
+        scratch: &mut LightScratch,
+        external: &[ExternalCanopy],
+    ) -> crate::Result<Self> {
+        for crown in external {
+            crown.validate()?;
         }
+        let mut canopies = Vec::new();
+        canopies
+            .try_reserve_exact(external.len())
+            .map_err(|_| crate::Error::Memory {
+                store: "external canopies",
+                needed: std::mem::size_of_val(external) as u64,
+            })?;
+        canopies.extend_from_slice(external);
 
         let mut low = [i32::MAX; 3];
         let mut high = [i32::MIN; 3];
@@ -124,12 +138,14 @@ impl LightField {
                 high[a] = high[a].max(n + 1);
             }
         }
-        if low[0] > high[0] {
+        if low[0] > high[0] || (extinction_k <= 0.0 && external.is_empty()) {
             return Ok(Self {
                 low: [0; 3],
-                size: [1, 1, 1],
+                // With no deposits, evaluate the external sky at every query.
+                size: [usize::from(external.is_empty()); 3],
                 light: vec![1.0],
                 density: vec![0.0],
+                external: canopies,
                 node_count: 1,
             });
         }
@@ -205,6 +221,12 @@ impl LightField {
         let mut above_depth = &mut scratch.above_depth[..layer];
         let mut depth = &mut scratch.depth[..layer];
 
+        let shade = &mut scratch.external;
+        shade.clear();
+        if !external.is_empty() {
+            shade.try_reserve_exact(layer).map_err(refused)?;
+            shade.resize(layer, 0.);
+        }
         for (toward, share) in dirs {
             if share <= 0.0 {
                 continue;
@@ -233,11 +255,28 @@ impl LightField {
                 let k_off = k * layer;
                 let here = &density[k_off..k_off + layer];
                 let l_slice = &mut light[k_off..k_off + layer];
+                // The local sweep propagates only self-depth. A neighbour
+                // chord already covers the whole forward ray, even beyond
+                // the top and sides of this grid, so add it only at sampling.
+                if !external.is_empty() {
+                    shade.fill(0.);
+                    let origin = [
+                        (low[0] as f64 - 0.5) * CELL,
+                        (low[1] as f64 - 0.5) * CELL,
+                        (low[2] as f64 + k as f64) * CELL,
+                    ];
+                    for crown in external {
+                        crown.add_depth(shade, nx, origin, toward);
+                    }
+                }
+                let flux = |idx: usize, d: f32| {
+                    share_f32 * fast_exp_neg(if shade.is_empty() { d } else { d + shade[idx] })
+                };
                 if k + 1 == nz {
                     for idx in 0..layer {
                         let d = half_k_path * here[idx];
                         depth[idx] = d;
-                        l_slice[idx] += share_f32 * fast_exp_neg(d);
+                        l_slice[idx] += flux(idx, d);
                     }
                     std::mem::swap(&mut above_depth, &mut depth);
                     continue;
@@ -248,7 +287,7 @@ impl LightField {
                     for idx in 0..layer {
                         let d = above_depth[idx] + half_k_path * (here[idx] + above_rho[idx]);
                         depth[idx] = d;
-                        l_slice[idx] += share_f32 * fast_exp_neg(d);
+                        l_slice[idx] += flux(idx, d);
                     }
                 } else {
                     for j in 0..ny {
@@ -264,7 +303,7 @@ impl LightField {
                                     + half_k_path
                                         * (here[row + i] + bilinear(above_rho, nx, ny, xf, yf));
                                 depth[row + i] = d;
-                                l_slice[row + i] += share_f32 * fast_exp_neg(d);
+                                l_slice[row + i] += flux(row + i, d);
                             }
                             for i in i_lo..i_hi {
                                 let x0 = (i as i32 + dx_i) as usize;
@@ -282,7 +321,7 @@ impl LightField {
                                     + w11 * above_rho[a11];
                                 let d = d0 + half_k_path * (here[row + i] + rho0);
                                 depth[row + i] = d;
-                                l_slice[row + i] += share_f32 * fast_exp_neg(d);
+                                l_slice[row + i] += flux(row + i, d);
                             }
                             for i in i_hi..nx {
                                 let xf = i as f32 + ox;
@@ -290,7 +329,7 @@ impl LightField {
                                     + half_k_path
                                         * (here[row + i] + bilinear(above_rho, nx, ny, xf, yf));
                                 depth[row + i] = d;
-                                l_slice[row + i] += share_f32 * fast_exp_neg(d);
+                                l_slice[row + i] += flux(row + i, d);
                             }
                         } else {
                             let yf = j as f32 + oy;
@@ -300,7 +339,7 @@ impl LightField {
                                     + half_k_path
                                         * (here[row + i] + bilinear(above_rho, nx, ny, xf, yf));
                                 depth[row + i] = d;
-                                l_slice[row + i] += share_f32 * fast_exp_neg(d);
+                                l_slice[row + i] += flux(row + i, d);
                             }
                         }
                     }
@@ -318,6 +357,7 @@ impl LightField {
             light,
             density: density_out,
             node_count: nodes,
+            external: canopies,
         })
     }
 
@@ -359,6 +399,23 @@ impl LightField {
             return (1.0 - fz) * z0 + fz * z1;
         }
 
+        // A bud or gradient probe can reach beyond the focal leaf lattice.
+        // There is no local density there, but the same neighbour sky remains.
+        let outside = if outside == 1. && !self.external.is_empty() {
+            static SKY: std::sync::LazyLock<[(V3, f64); 9]> =
+                std::sync::LazyLock::new(sky_directions);
+            SKY.iter()
+                .map(|&(ray, share)| {
+                    let mut depth = [0.];
+                    for crown in &self.external {
+                        crown.add_depth(&mut depth, 1, p, ray);
+                    }
+                    share * f64::from(fast_exp_neg(depth[0]))
+                })
+                .sum()
+        } else {
+            outside
+        };
         let wx = [1.0 - fx, fx];
         let wy = [1.0 - fy, fy];
         let wz = [1.0 - fz, fz];
@@ -388,7 +445,7 @@ impl LightField {
         sum
     }
 
-    /// Trilinear irradiance sample in [0, 1]; outside the lattice returns 1.0 (unshaded sky).
+    /// Trilinear irradiance sample in [0, 1]; outside the lattice only neighbours shade.
     pub fn sample(&self, p: V3) -> f64 {
         self.sample_field(&self.light, 1.0, p).clamp(0.0, 1.0)
     }
@@ -435,6 +492,7 @@ impl LightField {
                 size: [1, 1, 1],
                 light: vec![1.0],
                 density: vec![0.0],
+                external: Vec::new(),
                 node_count: 1,
             };
         }
@@ -456,6 +514,7 @@ impl LightField {
                 size: [1, 1, 1],
                 light: vec![1.0],
                 density: vec![0.0],
+                external: Vec::new(),
                 node_count: 1,
             };
         }
@@ -534,6 +593,7 @@ impl LightField {
             light,
             density,
             node_count: nodes,
+            external: Vec::new(),
         }
     }
 }

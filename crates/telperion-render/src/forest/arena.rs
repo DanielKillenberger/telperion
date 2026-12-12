@@ -44,8 +44,15 @@ pub(crate) const WOOD_FAR_ERROR_M: f64 = 0.11;
 pub(crate) struct WoodSpan {
     pub page: u32,
     pub base_vertex: u32,
+    pub vertex_count: u32,
     pub first_index: u32,
     pub index_count: u32,
+}
+
+impl WoodSpan {
+    pub(crate) fn packed_bytes(self) -> u64 {
+        u64::from(self.vertex_count) * VERTEX_BYTES + u64::from(self.index_count) * INDEX_BYTES
+    }
 }
 
 /// One paged slice of static coarse wood vertices and source indices.
@@ -176,18 +183,7 @@ impl WoodArena {
             });
         }
 
-        let needs_new_page = self.pages.last().is_none_or(|p| {
-            let next_v = p.vertices_cpu.len() as u64 + v_count as u64;
-            let next_i = p.indices_cpu.len() as u64 + i_count as u64;
-            !p.vertices_cpu.is_empty()
-                && (next_v > u64::from(u32::MAX)
-                    || next_i > u64::from(u32::MAX)
-                    || next_v.saturating_mul(VERTEX_BYTES) > self.vertex_page_cap
-                    || next_i.saturating_mul(INDEX_BYTES) > self.index_page_cap)
-        });
-        if needs_new_page {
-            self.pages.push(WoodPage::new());
-        }
+        self.make_room(v_count, i_count);
         let page_idx = (self.pages.len() - 1) as u32;
         let page = self.pages.last_mut().unwrap();
         let base_vertex = page.vertices_cpu.len() as u32;
@@ -218,9 +214,46 @@ impl WoodArena {
         Ok(Some(WoodSpan {
             page: page_idx,
             base_vertex,
+            vertex_count: v_count as u32,
             first_index,
             index_count: i_count as u32,
         }))
+    }
+
+    fn make_room(&mut self, v_count: usize, i_count: usize) {
+        let needs_new_page = self.pages.last().is_none_or(|p| {
+            let next_v = p.vertices_cpu.len() as u64 + v_count as u64;
+            let next_i = p.indices_cpu.len() as u64 + i_count as u64;
+            !p.vertices_cpu.is_empty()
+                && (next_v > u64::from(u32::MAX)
+                    || next_i > u64::from(u32::MAX)
+                    || next_v.saturating_mul(VERTEX_BYTES) > self.vertex_page_cap
+                    || next_i.saturating_mul(INDEX_BYTES) > self.index_page_cap)
+        });
+        if needs_new_page {
+            self.pages.push(WoodPage::new());
+        }
+    }
+
+    pub(crate) fn compact<'a>(&mut self, spans: impl Iterator<Item = &'a mut WoodSpan>) {
+        let old = std::mem::take(&mut self.pages);
+        for span in spans {
+            let src = &old[span.page as usize];
+            let v = span.base_vertex as usize;
+            let i = span.first_index as usize;
+            let nv = span.vertex_count as usize;
+            let ni = span.index_count as usize;
+            self.make_room(nv, ni);
+            span.page = (self.pages.len() - 1) as u32;
+            let dst = self.pages.last_mut().unwrap();
+            span.base_vertex = dst.vertices_cpu.len() as u32;
+            span.first_index = dst.indices_cpu.len() as u32;
+            dst.vertices_cpu
+                .extend_from_slice(&src.vertices_cpu[v..v + nv]);
+            // Indices are relative to base_vertex.
+            dst.indices_cpu
+                .extend_from_slice(&src.indices_cpu[i..i + ni]);
+        }
     }
 
     /// Generates and packs compact static Far (`0.085 m / 0.11 m`) wood spans

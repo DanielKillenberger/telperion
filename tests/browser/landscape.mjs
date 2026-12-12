@@ -43,10 +43,30 @@ try {
     timeout: 30_000,
   });
 
-  // Wait up to 60 s for the 256-tree valley to finish initial coarse load or report WebGPU error.
+  // Observe the draw loop through growth, including partial first passes.
+  // Use presented intervals so a dropped frame counts against the budget.
+  await page.evaluate(() => {
+    const probe = window.growthProbe = { steps: [], peakMb: 0, intervals: [], partial: false };
+    let last = -1;
+    const sample = () => {
+      const m = window.__landscapeMetrics;
+      if (m?.ready) {
+        probe.peakMb = Math.max(probe.peakMb, m.gpuMb);
+        if (m.totalFrames !== last && !m.stats.skipped && m.recentRafMs.length) {
+          probe.intervals.push(m.recentRafMs.at(-1));
+          last = m.totalFrames;
+        }
+        if (m.treesSprouted > 0 && m.treesSprouted < 256) probe.partial = true;
+        if (m.growthStepsApplied !== probe.steps.at(-1)) probe.steps.push(m.growthStepsApplied);
+        if (!m.loading) return;
+      }
+      requestAnimationFrame(sample);
+    };
+    sample();
+  });
   const readyState = await page.waitForFunction(
     () => {
-      const errEl = document.querySelector('.landscape-error, [role="alert"]');
+      const errEl = document.querySelector('.landscape-error, [role="alert"] .ls-error-body');
       if (errEl && errEl.textContent && errEl.textContent.trim().length > 0) {
         return { kind: 'error', text: errEl.textContent.trim() };
       }
@@ -57,11 +77,11 @@ try {
       return null;
     },
     null,
-    { timeout: 60_000, polling: 200 },
+    { timeout: 180_000, polling: 200 },
   );
   const init = await readyState.jsonValue();
   if (init.kind === 'error') {
-    const adapterUnavailable = /WebGPU|adapter|software|GPU/i.test(init.text);
+    const adapterUnavailable = /^(?:WebGPU is (?:unavailable:|not available in this browser)|no hardware GPU adapter;)/i.test(init.text);
     if (adapterUnavailable) {
       console.log(`INCONCLUSIVE: headless Chromium WebGPU unavailable (${init.text})`);
       process.exitCode = 2;
@@ -73,6 +93,16 @@ try {
     process.exit();
   }
 
+  const probe = await page.evaluate(() => window.growthProbe);
+  const { firstTreeMs, growthMs, growthStepsApplied, treesMature, compactions, packMs } = init.metrics;
+  const growthP95 = percentile(probe.intervals, 0.95);
+  const growth = {
+    firstTreeMs, growthMs, growthStepsApplied, treesMature, compactions, packMs,
+    stepsPerSecond: growthStepsApplied * 1000 / growthMs,
+    growthP95, peakMb: probe.peakMb, updates: probe.steps.length,
+    samples: probe.steps.filter((_, i) => i % Math.ceil(probe.steps.length / 8) === 0),
+  };
+  console.log('live growth', JSON.stringify(growth));
   if (STILLS_DIR) await mkdir(STILLS_DIR, { recursive: true });
 
   // Phase 1: Moving tour (5.5 s) — verify active streaming in motion & smooth rAF pacing.
@@ -110,6 +140,7 @@ try {
   const nonBlank = stop0Buf.length > 20_000 && stop1500Buf.length > 20_000;
 
   const summary = {
+    settledMb: endMove.gpuMb,
     errors: errors.length,
     nonBlank,
     tourTimeS: Number((endMove.tourTime ?? 0).toFixed(2)),
@@ -127,6 +158,14 @@ try {
   console.log('landscape headless QA:', JSON.stringify(summary));
 
   const failures = [];
+  if (!probe.partial || !(firstTreeMs > 0 && firstTreeMs < 5000)) {
+    failures.push('did not see individual saplings arrive within five seconds');
+  }
+  if (init.metrics.growthStepsPresented !== growthStepsApplied || treesMature !== 256 || !compactions || probe.steps.length < 20 ||
+      probe.steps.some((n, i) => i && n <= probe.steps[i - 1])) {
+    failures.push('annual updates did not advance monotonically to maturity');
+  }
+  if (!growthP95 || growthP95 > 55) failures.push(`growth p95 stalled at ${growthP95} ms`);
   if (errors.length > 0) failures.push(`console/page errors: ${errors.join('; ')}`);
   if (!nonBlank) failures.push('canvas screenshot appears blank');
   if (maxHeroesInMotion < 1 || moveUploads < 1) {

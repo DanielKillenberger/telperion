@@ -7,7 +7,6 @@ use telperion_core::{math::Vec3, mesh::TreeMesh, surface::Bounds, Family};
 
 use crate::{
     buffer::Owned,
-    curve::CurveDraw,
     device::{Gpu, RenderError, Result},
     foliage::FoliagePipelines,
     forest::{
@@ -75,7 +74,6 @@ pub struct ForestRenderer {
     pub(super) scene: Scene,
     pub(super) shadow: Shadow,
     pub(super) csm: ForestShadow,
-    pub(super) curve_draw: CurveDraw,
     pub(super) foliage_pipelines: FoliagePipelines,
     pub(super) wind_layout: wgpu::BindGroupLayout,
     pub(super) wood_arena: WoodArena,
@@ -122,6 +120,9 @@ pub struct ForestRenderer {
     pub(super) cinema_grade: bool,
     pub(super) post: Option<CinemaPost>,
     pub(super) post_pipelines: Option<PostPipelines>,
+    pub(super) live_bytes: u64,
+    pub(super) dead_bytes: u64,
+    pub(super) compactions: u32,
     /// Full Hero meshes refined off the render thread for streamed trees,
     /// waiting for their budgeted upload (R3).
     pub(super) pending_heroes: Vec<(usize, Arc<TreeMesh>, u64)>,
@@ -148,16 +149,6 @@ impl ForestRenderer {
         let csm = ForestShadow::new(&gpu, &shadow);
         let scene = Scene::new(&gpu, surface, &shadow);
         let wind_layout = WindGpu::make_layout(&gpu);
-        let wood_plain = crate::shaders::module(&gpu, "wood", crate::shaders::wood(false));
-        let wood_smooth = crate::shaders::module(&gpu, "smooth wood", crate::shaders::wood(true));
-        let curve_draw = CurveDraw::new(
-            &gpu,
-            scene.layout(),
-            &shadow,
-            &wind_layout,
-            surface,
-            [&wood_plain, &wood_smooth],
-        );
         let foliage_pipelines =
             FoliagePipelines::new(&gpu, scene.layout(), &shadow, &wind_layout, surface);
         let limits = gpu.device.limits();
@@ -178,7 +169,6 @@ impl ForestRenderer {
             scene,
             shadow,
             csm,
-            curve_draw,
             foliage_pipelines,
             wind_layout,
             wood_arena,
@@ -219,6 +209,9 @@ impl ForestRenderer {
             cinema_grade: false,
             post: None,
             post_pipelines: None,
+            live_bytes: 0,
+            dead_bytes: 0,
+            compactions: 0,
             pending_heroes: Vec::new(),
         }
     }
@@ -404,6 +397,7 @@ impl ForestRenderer {
             self.wind_active = true;
         }
         let world_bounds = tree.world_bounds;
+        self.live_bytes += self.packed_bytes(&tree);
         self.trees.push(tree);
         self.bounds = Some(match self.bounds {
             Some(existing) => union_bounds(existing, world_bounds),
@@ -418,6 +412,9 @@ impl ForestRenderer {
 
     /// Removes all placed trees, clears arenas and the Hero pool, and invalidates shadows.
     pub fn clear(&mut self) {
+        self.live_bytes = 0;
+        self.dead_bytes = 0;
+        self.compactions = 0;
         self.trees.clear();
         self.wood_arena.clear();
         self.curve_arena.clear();

@@ -1,9 +1,19 @@
 import { loadModule } from "../src/browser/module";
-import { WebTreeWorker } from "../src/browser/render/telperion_render.js";
+import { WebForestRenderer, WebTreeWorker } from "../src/browser/render/telperion_render.js";
+
+export interface CrownSummary {
+  readonly center: [number, number, number];
+  readonly radius: number;
+  readonly half_height: number;
+  readonly leaf_area: number;
+  readonly extinction_k: number;
+}
 
 export type WorkerRequest =
   | {
       readonly type: "grow";
+      readonly targetAge?: number;
+      readonly neighborJson?: string;
       readonly jobId: number;
       readonly specId: number;
       readonly familyJson: string;
@@ -16,6 +26,11 @@ export type WorkerRequest =
       readonly specId: number;
     }
   | {
+      readonly type: "floor";
+      readonly jobId: number;
+      readonly count: number;
+    }
+  | {
       readonly type: "clear";
     };
 
@@ -24,6 +39,7 @@ export type WorkerResponse =
       readonly type: "mesh";
       readonly jobId: number;
       readonly buffer: ArrayBuffer;
+      readonly crown: CrownSummary | null;
     }
   | {
       readonly type: "error";
@@ -54,17 +70,28 @@ scope.onmessage = (ev: MessageEvent<WorkerRequest>) => {
   const jobId = msg.jobId;
   void ensureWorker()
     .then((w) => {
-      const bytes =
-        msg.type === "grow"
-          ? w.growCoarse(msg.specId, msg.familyJson, msg.foliagePrefix, msg.minWoodRadius)
-          : w.refineHero(msg.specId);
+      let bytes: Uint8Array;
+      let crown: CrownSummary | null = null;
+      if (msg.type === "floor") {
+        bytes = WebForestRenderer.landscapeFloorBytes(msg.count);
+      } else if (msg.type === "refine") {
+        bytes = w.refineHero(msg.specId);
+      } else if (msg.targetAge === undefined) {
+        bytes = w.growCoarse(msg.specId, msg.familyJson, msg.foliagePrefix, msg.minWoodRadius);
+      } else {
+        bytes = w.advanceTreeCoarse(
+          msg.specId, msg.familyJson, msg.targetAge, msg.foliagePrefix,
+          msg.minWoodRadius, msg.neighborJson,
+        );
+        crown = JSON.parse(w.takeCrownJson() ?? "null") as CrownSummary | null;
+      }
       const transferable: ArrayBuffer =
         bytes.buffer instanceof ArrayBuffer &&
         bytes.byteOffset === 0 &&
         bytes.byteLength === bytes.buffer.byteLength
           ? bytes.buffer
           : bytes.slice().buffer;
-      scope.postMessage({ type: "mesh", jobId, buffer: transferable }, [transferable]);
+      scope.postMessage({ type: "mesh", jobId, crown, buffer: transferable }, [transferable]);
     })
     .catch((err: unknown) => {
       const message = err instanceof Error ? err.message : String(err);

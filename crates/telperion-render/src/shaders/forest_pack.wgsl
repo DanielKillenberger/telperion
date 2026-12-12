@@ -73,7 +73,10 @@ fn pack_foliage(
             // duplicate-free, spatially uniform, and 100% prefix-stable.
             local_idx = mul_mod_u32(i, perm_step, avail);
         }
-        foliage_out[job.out_offset + i] = vec2<u32>(job.placement_base + local_idx, job.tree_id);
+        // A leaf occupies three words, so a valid placement never needs
+        // bit 31. Mark the fractional tail without increasing the pair size.
+        let tail = select(0u, 0x80000000u, avail > 0u && i + 1u == job.count);
+        foliage_out[job.out_offset + i] = vec2<u32>((job.placement_base + local_idx) | tail, job.tree_id);
     }
 }
 

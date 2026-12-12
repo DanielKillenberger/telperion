@@ -22,7 +22,7 @@ mod beside;
 mod frame;
 mod person;
 pub(crate) use band::BandShares;
-pub(crate) use frame::{wind_uniforms, write_tree_uniforms, FrameInput};
+pub(crate) use frame::{write_tree_uniforms, FrameInput};
 /// The scene row - the sun, the sky and the ground as numbers - and the room's
 /// own geometry, each beside this file rather than in it so none of the three
 /// outgrows the project's line rule.

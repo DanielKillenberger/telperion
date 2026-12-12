@@ -111,18 +111,7 @@ impl ForestCurveArena {
             });
         }
 
-        let needs_new_page = self.pages.last().is_none_or(|p| {
-            let next_p = p.points_cpu.len() as u64 + points.len() as u64;
-            let next_s = p.segments_cpu.len() as u64 + segments.len() as u64;
-            !p.points_cpu.is_empty()
-                && (next_p > u64::from(u32::MAX)
-                    || next_s > PAGE_SEGMENT_CEILING
-                    || next_p.saturating_mul(POINT_BYTES) > self.page_cap
-                    || next_s.saturating_mul(SEGMENT_BYTES) > self.page_cap)
-        });
-        if needs_new_page {
-            self.pages.push(CurvePage::new());
-        }
+        self.make_room(points.len(), segments.len());
         let page_idx = (self.pages.len() - 1) as u32;
         let page = self.pages.last_mut().unwrap();
         let pt_base = page.points_cpu.len() as u32;
@@ -142,6 +131,57 @@ impl ForestCurveArena {
             first_segment,
             segment_count,
         }))
+    }
+
+    fn make_room(&mut self, points: usize, segments: usize) {
+        let needs_new_page = self.pages.last().is_none_or(|p| {
+            let next_p = p.points_cpu.len() as u64 + points as u64;
+            let next_s = p.segments_cpu.len() as u64 + segments as u64;
+            !p.points_cpu.is_empty()
+                && (next_p > u64::from(u32::MAX)
+                    || next_s > PAGE_SEGMENT_CEILING
+                    || next_p.saturating_mul(POINT_BYTES) > self.page_cap
+                    || next_s.saturating_mul(SEGMENT_BYTES) > self.page_cap)
+        });
+        if needs_new_page {
+            self.pages.push(CurvePage::new());
+        }
+    }
+
+    fn span_segments(&self, span: CurveSpan) -> &[CurveSegmentGpu] {
+        let start = span.first_segment as usize;
+        &self.pages[span.page as usize].segments_cpu[start..start + span.segment_count as usize]
+    }
+
+    pub(crate) fn packed_bytes(&self, span: CurveSpan) -> u64 {
+        let segs = self.span_segments(span);
+        let points = segs.last().unwrap().p1 + 1 - segs[0].p0;
+        u64::from(points) * POINT_BYTES + u64::from(span.segment_count) * SEGMENT_BYTES
+    }
+
+    pub(crate) fn compact<'a>(&mut self, spans: impl Iterator<Item = &'a mut CurveSpan>) {
+        let old = std::mem::take(&mut self.pages);
+        self.slots.clear();
+        for span in spans {
+            let src = &old[span.page as usize];
+            let start = span.first_segment as usize;
+            let segs = &src.segments_cpu[start..start + span.segment_count as usize];
+            // pack_tree_curve emits runs in point order without gaps.
+            let base = segs[0].p0;
+            let points = &src.points_cpu[base as usize..=segs.last().unwrap().p1 as usize];
+            self.make_room(points.len(), segs.len());
+            span.page = (self.pages.len() - 1) as u32;
+            let dst = self.pages.last_mut().unwrap();
+            span.first_segment = dst.segments_cpu.len() as u32;
+            let next = dst.points_cpu.len() as u32;
+            dst.points_cpu.extend_from_slice(points);
+            dst.segments_cpu
+                .extend(segs.iter().map(|s| CurveSegmentGpu {
+                    p0: s.p0 - base + next,
+                    p1: s.p1 - base + next,
+                    ..*s
+                }));
+        }
     }
 
     pub(crate) fn sync(&mut self, gpu: &Gpu) {

@@ -3,7 +3,7 @@
 //! gap under a tuft or a stone: arched grass strands, a rosette of keeled
 //! fronds, slender reed stalks, and a faceted granite boulder.
 use std::collections::HashMap;
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
 use bytemuck::{Pod, Zeroable};
 
@@ -105,6 +105,12 @@ fn push_strand(mesh: &mut GrowthMesh, s: &Strand) {
     for k in 0..3 {
         let t = k as f32 / 3.0;
         let (c, tangent) = s.at(t);
+        // Twist a folded ribbon progressively away from its basal plane.
+        let side = add(
+            side,
+            normalize(cross(side, tangent)),
+            (s.hint - 0.85) * 5.0 * t,
+        );
         let normal = cross(side, tangent);
         let half = 0.5 * s.width * (1.0 - t).powf(0.8);
         let hint = s.hint * (0.8 + 0.3 * t);
@@ -132,8 +138,8 @@ pub(crate) fn tuft() -> GrowthMesh {
             &Strand {
                 yaw: TAU * (i as f32 + 0.65 * jitter(i, 1)) / 5.0,
                 offset: 0.03 + 0.06 * jitter(i, 2),
-                reach: 0.16 + 0.20 * jitter(i, 3),
-                height: 0.30 + 0.20 * jitter(i, 4),
+                reach: 0.08 + 0.28 * jitter(i, 3),
+                height: 0.24 + 0.31 * jitter(i, 4),
                 width: 0.026 + 0.012 * jitter(i, 5),
                 embed: -0.05,
                 hint: 0.7 + 0.3 * jitter(i, 6),
@@ -143,7 +149,7 @@ pub(crate) fn tuft() -> GrowthMesh {
     mesh
 }
 
-/// A reed clump: five slender stalks 0.85 to 1.38 m tall, gently bending,
+/// A reed clump: three upright culms surrounded by two splayed basal leaves,
 /// clustered within about 0.22 m (25 triangles).
 pub(crate) fn reed() -> GrowthMesh {
     let mut mesh = GrowthMesh::default();
@@ -153,8 +159,8 @@ pub(crate) fn reed() -> GrowthMesh {
             &Strand {
                 yaw: TAU * (i as f32 + 0.8 * jitter(i, 11)) / 5.0,
                 offset: 0.03 + 0.11 * jitter(i, 12),
-                reach: 0.04 + 0.10 * jitter(i, 13),
-                height: 0.85 + 0.53 * jitter(i, 14),
+                reach: if i < 3 { 0.08 } else { 0.32 } + 0.08 * jitter(i, 13),
+                height: if i < 3 { 1.04 } else { 0.4 } + 0.33 * jitter(i, 14),
                 width: 0.024 + 0.008 * jitter(i, 15),
                 embed: -0.08,
                 hint: 0.7 + 0.3 * jitter(i, 16),
@@ -166,7 +172,7 @@ pub(crate) fn reed() -> GrowthMesh {
 
 /// A fern rosette: six wide fronds radiating from a low crown, arching to
 /// about 0.48 m and out to about 0.68 m, each keeled along its midrib and
-/// tapered to a diamond (48 triangles).
+/// carrying two opposing pairs of swept pinnae (48 triangles).
 pub(crate) fn frond() -> GrowthMesh {
     let mut mesh = GrowthMesh::default();
     let (length, height, width, embed) = (0.62, 0.48, 0.21, -0.05);
@@ -186,26 +192,30 @@ pub(crate) fn frond() -> GrowthMesh {
         let (base, tangent) = at(0.0);
         let base = mesh.push(base, 0.0, cross(side, tangent), hint * 0.8);
         let mut rows = Vec::with_capacity(2);
-        for t in [0.35f32, 0.7] {
+        for t in [0.32f32, 0.68] {
             let (c, tangent) = at(t);
             let up = normalize(cross(side, tangent));
-            let half = 0.5 * width * (PI * t).sin().powf(0.7);
-            let keel = 0.3 * half;
-            let left = add(add(c, side, -half), up, -keel);
-            let right = add(add(c, side, half), up, -keel);
-            let l = mesh.push(left, t, add(up, side, -0.35), hint);
-            let m = mesh.push(c, t, up, hint * 1.05);
-            let r = mesh.push(right, t, add(up, side, 0.35), hint);
-            rows.push((l, m, r));
+            let mut row = [0; 4];
+            for (k, sign) in [-1.0, 1.0].into_iter().enumerate() {
+                let edge = add(c, side, sign * 0.033);
+                row[k] = mesh.push(edge, t, up, hint);
+                let (ahead, _) = at(t + 0.12);
+                let leaflet = add(
+                    add(ahead, side, sign * width * (0.7 - 0.23 * t)),
+                    up,
+                    -0.027,
+                );
+                row[k + 2] = mesh.push(leaflet, t + 0.12, add(up, side, sign * 0.38), hint * 1.1);
+            }
+            rows.push(row);
         }
         let (tip, tangent) = at(1.0);
         let tip = mesh.push(tip, 1.0, cross(side, tangent), hint * 1.1);
-        let ((l1, m1, r1), (l2, m2, r2)) = (rows[0], rows[1]);
+        let ([l, r, a, b], [u, v, c, d]) = (rows[0], rows[1]);
         mesh.indices
-            .extend_from_slice(&[base, m1, l1, base, r1, m1]);
+            .extend_from_slice(&[base, r, l, l, r, u, r, v, u, u, v, tip]);
         mesh.indices
-            .extend_from_slice(&[l1, m1, l2, m1, m2, l2, m1, r1, m2, r1, r2, m2]);
-        mesh.indices.extend_from_slice(&[l2, m2, tip, m2, r2, tip]);
+            .extend_from_slice(&[l, u, a, r, b, v, u, tip, c, v, d, tip]);
     }
     mesh
 }
@@ -291,6 +301,15 @@ fn stone_radius(p: [f32; 3]) -> f32 {
             radius = radius.min((0.84 + 0.1 * jitter(k, 33)) / facing);
         }
     }
+    // Sheared shoulder and an oblique fracture across the opposite end.
+    for facing in [
+        0.74 * p[0] + 0.61 * p[1] - 0.27 * p[2],
+        -0.83 * p[0] + 0.4 * p[1] + 0.38 * p[2],
+    ] {
+        if facing > 0.0 {
+            radius = radius.min(0.73 / facing);
+        }
+    }
     radius
 }
 
@@ -304,6 +323,10 @@ pub(crate) fn stone() -> GrowthMesh {
         .map(|&p| {
             let r = stone_radius(p);
             let mut q = [p[0] * r, p[1] * r, p[2] * r];
+            // Offset slabs leave a sloping shelf and a chipped upper lip.
+            let lip = 0.71 - 0.14 * q[0] + 0.09 * q[2];
+            let step = ((q[2] + 0.3 * q[0] + 0.16) * 4.0).clamp(0.0, 1.0);
+            q[1] = q[1].min(lip + 0.17 * step);
             if q[1] < -0.42 {
                 q[1] = -0.42 + (q[1] + 0.42) * 0.25;
             }
@@ -378,6 +401,10 @@ mod tests {
         sound(&reed, -0.08);
         sound(&frond, -0.05);
         sound(&stone, -0.04);
+        assert!(stone
+            .vertices
+            .iter()
+            .all(|v| v.pos[0].hypot(v.pos[2]) <= 1.21));
         assert_eq!(tuft.triangles(), 25);
         assert_eq!(reed.triangles(), 25);
         assert_eq!(frond.triangles(), 48);

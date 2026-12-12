@@ -97,7 +97,7 @@ impl ForestTreeGpu {
     }
 }
 
-/// Deduplicated material row read by batched forest shaders (`256` bytes, 16-byte aligned).
+/// Deduplicated material row read by batched forest shaders (`336` bytes, 16-byte aligned).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestMaterialGpu {
@@ -117,6 +117,11 @@ pub(crate) struct ForestMaterialGpu {
     pub crown_shade: [f32; 4],
     pub leaf_dead: [f32; 4],
     pub leaf_reflection: [f32; 4],
+    pub bark_profile: [f32; 4],
+    pub bark_grain: [f32; 4],
+    pub lichen: [f32; 4],
+    pub blade_surface: [f32; 4],
+    pub bark_tint: [f32; 4],
 }
 
 impl ForestMaterialGpu {
@@ -205,6 +210,37 @@ impl ForestMaterialGpu {
                 colouring,
             ),
             leaf_reflection: v4(r.back_tint[0], r.back_tint[1], r.back_tint[2], r.back),
+            bark_profile: v4(
+                m.ridge_scale,
+                m.plate_scale,
+                m.mature_furrow_strength,
+                m.roughness_detail,
+            ),
+            bark_grain: v4(
+                m.bark_grain_scale,
+                m.bark_grain_strength,
+                m.lichen_scale,
+                m.lichen_coverage,
+            ),
+            lichen: v4(
+                m.lichen_red,
+                m.lichen_green,
+                m.lichen_blue,
+                m.lichen_strength,
+            ),
+            blade_surface: v4(
+                m.vein_scale,
+                m.vein_contrast,
+                m.blade_grain_scale,
+                m.blade_grain_strength,
+            ),
+            // Signed contrast across one ridge, applied about the bark's mean.
+            bark_tint: v4(
+                m.crest_red * m.crest_strength - m.fissure_red * m.fissure_strength,
+                m.crest_green * m.crest_strength - m.fissure_green * m.fissure_strength,
+                m.crest_blue * m.crest_strength - m.fissure_blue * m.fissure_strength,
+                m.directional_occlusion,
+            ),
         }
     }
 }
@@ -265,6 +301,16 @@ impl ForestGpuTable {
         self.material_map.insert(key, id);
         self.materials_dirty = true;
         Ok(id)
+    }
+
+    pub(crate) fn set_tree(&mut self, id: u32, tree: ForestTreeGpu) -> Result<()> {
+        if let Some(row) = self.trees_mut().get_mut(id as usize) {
+            *row = tree;
+        } else {
+            debug_assert_eq!(id as usize, self.trees.len());
+            self.push_tree(tree)?;
+        }
+        Ok(())
     }
 
     pub(crate) fn push_tree(&mut self, tree: ForestTreeGpu) -> Result<u32> {
@@ -400,11 +446,84 @@ mod tests {
     use super::*;
 
     #[test]
+    fn forest_surface_rows_match_both_shader_layouts() {
+        let params = MaterialParams {
+            ridge_scale: 0.04,
+            plate_scale: 0.09,
+            mature_furrow_strength: 0.7,
+            roughness_detail: 0.2,
+            bark_grain_scale: 0.003,
+            bark_grain_strength: 0.35,
+            lichen_scale: 0.05,
+            lichen_coverage: 0.4,
+            lichen_red: 0.3,
+            lichen_green: 0.5,
+            lichen_blue: 0.2,
+            lichen_strength: 0.8,
+            vein_scale: 7.0,
+            vein_contrast: 0.6,
+            blade_grain_scale: 80.0,
+            blade_grain_strength: 0.3,
+            crest_red: 0.2,
+            crest_green: 0.1,
+            crest_blue: 0.0,
+            crest_strength: 0.5,
+            fissure_red: -0.1,
+            fissure_green: 0.0,
+            fissure_blue: 0.2,
+            fissure_strength: 0.25,
+            directional_occlusion: 0.6,
+            ..MaterialParams::default()
+        };
+        let row = ForestMaterialGpu::from_params(
+            &params,
+            &Reflection::NONE,
+            &BandShares::default(),
+            0.0,
+            1.0,
+        );
+        assert_eq!(row.bark_profile, [0.04, 0.09, 0.7, 0.2]);
+        assert_eq!(row.bark_grain, [0.003, 0.35, 0.05, 0.4]);
+        assert_eq!(row.lichen, [0.3, 0.5, 0.2, 0.8]);
+        assert_eq!(row.blade_surface, [7.0, 0.6, 80.0, 0.3]);
+        assert_eq!(row.bark_tint, [0.125, 0.05, -0.05, 0.6]);
+        for shader in [
+            crate::shaders::forest_wood(),
+            crate::shaders::forest_foliage(),
+        ] {
+            let module = naga::front::wgsl::parse_str(&shader).unwrap();
+            let (_, ty) = module
+                .types
+                .iter()
+                .find(|(_, ty)| ty.name.as_deref() == Some("ForestMaterialGpu"))
+                .unwrap();
+            let naga::TypeInner::Struct { members, span } = &ty.inner else {
+                panic!()
+            };
+            assert_eq!(*span as usize, size_of::<ForestMaterialGpu>());
+            macro_rules! matches_offset {
+                ($field:ident) => {
+                    assert!(members
+                        .iter()
+                        .any(|m| m.name.as_deref() == Some(stringify!($field))
+                            && m.offset as usize
+                                == std::mem::offset_of!(ForestMaterialGpu, $field)));
+                };
+            }
+            matches_offset!(bark_profile);
+            matches_offset!(bark_grain);
+            matches_offset!(lichen);
+            matches_offset!(blade_surface);
+            matches_offset!(bark_tint);
+        }
+    }
+
+    #[test]
     fn gpu_table_structs_are_16_byte_aligned_and_deduplicate_materials() {
         assert_eq!(size_of::<ForestTreeGpu>() % 16, 0);
         assert_eq!(size_of::<ForestMaterialGpu>() % 16, 0);
         assert_eq!(size_of::<ForestTreeGpu>(), 160);
-        assert_eq!(size_of::<ForestMaterialGpu>(), 256);
+        assert_eq!(size_of::<ForestMaterialGpu>(), 336);
 
         let limits = wgpu::Limits::default();
         let mut table = ForestGpuTable::new(&limits);

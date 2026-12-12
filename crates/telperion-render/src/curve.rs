@@ -18,7 +18,6 @@ mod static_wood;
 mod target;
 pub(crate) use draw::CurveDraw;
 use feedback::Feedback;
-pub(crate) use static_wood::StaticWood;
 pub use target::{Budget, CurveReport};
 use target::{Shared, Target};
 

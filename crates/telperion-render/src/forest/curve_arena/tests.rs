@@ -1337,20 +1337,13 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
         "rejected oversize slot must not stay resident in hero_pool"
     );
 
-    // 4. Tight shadow map (`wide_shadow == false`) must use HeroDetail (drawing
-    // detail curve arena wood including 30 mm branches), while wide valley
-    // shadow maps use camera-invariant Far wood so Hero swaps never pop shadows.
-    let tight_slot = rt.hero_pool.get(0).expect("resident hero slot");
-    assert_eq!(
-        rt.trees[0].shadow_wood_kind(Some(tight_slot), ForestTier::Hero, false),
-        crate::forest::tree::WoodCaster::HeroDetail,
-        "tight shadow map must cast full detail curve wood"
+    // Tight shadows add the tapered detail draw to the same permanent
+    // scaffold used in the valley. Neither path replaces the trunk.
+    let scaffold = rt.trees[0].wood_far.expect("resident wood");
+    assert!(
+        rt.shadow_state.wood_packs[scaffold.page as usize].index_count() >= scaffold.index_count
     );
-    assert_eq!(
-        rt.trees[0].shadow_wood_kind(Some(tight_slot), ForestTier::Hero, true),
-        crate::forest::tree::WoodCaster::Far,
-        "wide shadow map must use camera-invariant Far wood caster"
-    );
+    assert!(rt.shadow_state.detail_light.is_some());
     assert!(
         rt.curve_arena.detail_draw_targets().next().is_some(),
         "tight shadow map must have an active detail indirect draw target"

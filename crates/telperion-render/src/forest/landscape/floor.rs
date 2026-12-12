@@ -7,7 +7,7 @@ use std::f64::consts::TAU;
 
 use super::{
     ground::{
-        creek_x, fbm, smoothstep, terrain_height, trail_distance, unit, water, Shade,
+        creek_x, fbm, mesh_height, site, smoothstep, trail_distance, unit, water, Shade,
         BED_HALF_WIDTH, WATER_LEVEL,
     },
     LandscapeTree,
@@ -31,14 +31,6 @@ fn r2(n: u64) -> (f64, f64) {
     const A2: f64 = 0.569_840_290_998_053_3;
     let k = n as f64;
     ((0.5 + k * A1).fract(), (0.5 + k * A2).fract())
-}
-
-/// How upright the ground stands at a place: its normal's height.
-fn upright(x: f64, z: f64) -> f64 {
-    let e = 0.6;
-    let gx = (terrain_height(x + e, z) - terrain_height(x - e, z)) / (2.0 * e);
-    let gz = (terrain_height(x, z + e) - terrain_height(x, z - e)) / (2.0 * e);
-    1.0 / (1.0 + gx * gx + gz * gz).sqrt()
 }
 
 fn instance(at: [f64; 4], turn: [f64; 4]) -> UndergrowthInstance {
@@ -76,11 +68,11 @@ struct Floor<'a> {
 impl Floor<'_> {
     /// Trunk shade as the ground's cover paints it, below 0.82.
     fn shade(&self, x: f64, z: f64) -> f64 {
-        0.82 * self.shade.at(self.trees, x, z)
+        self.shade.at(self.trees, x, z)
     }
 
-    fn nearest(&self, x: f64, z: f64) -> f64 {
-        self.shade.nearest(self.trees, x, z)
+    fn root_clearance(&self, x: f64, z: f64) -> f64 {
+        self.shade.root_clearance(self.trees, x, z)
     }
 }
 
@@ -103,13 +95,16 @@ fn tufts(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
         if unit(n, 11) > margin * clump * lit {
             return None;
         }
-        if unit(n, 12) > smoothstep(0.72, 0.86, upright(x, z)) {
+        let habitat = site(x, z);
+        let light = 0.32 + 0.68 * habitat.meadow;
+        if unit(n, 12) > light * (1.0 - habitat.rock) || floor.root_clearance(x, z) < 0.1 {
             return None;
         }
         let sunny = fbm(x / 23.0, z / 23.0, 2, 709);
-        let tint = (0.55 * sunny + 0.45 * unit(n, 13)) * (1.0 - 0.5 * shade);
+        let tint = (0.45 * sunny + 0.35 * unit(n, 13) + 0.2 * (1.0 - habitat.moisture))
+            * (1.0 - 0.5 * shade);
         Some(instance(
-            [x, terrain_height(x, z), z, 0.85 + 0.85 * unit(n, 14)],
+            [x, mesh_height(x, z), z, 0.85 + 0.85 * unit(n, 14)],
             [TAU * unit(n, 15), 0.26 * (unit(n, 16) - 0.5), shade, tint],
         ))
     })
@@ -129,14 +124,15 @@ fn fronds(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
         let bank =
             0.5 * smoothstep(1.5, 3.0, from_water) * (1.0 - smoothstep(14.0, 24.0, from_water));
         let clump = 0.15 + 0.85 * smoothstep(0.35, 0.68, fbm(x / 11.0, z / 11.0, 3, 811));
-        if unit(n, 21) > woods.max(bank) * clump || floor.nearest(x, z) < 1.2 {
+        if unit(n, 21) > woods.max(bank) * clump || floor.root_clearance(x, z) < 0.25 {
             return None;
         }
-        if upright(x, z) < 0.74 {
+        let habitat = site(x, z);
+        if unit(n, 26) > (0.3 + 0.9 * habitat.moisture) * (1.0 - habitat.rock) {
             return None;
         }
         Some(instance(
-            [x, terrain_height(x, z), z, 0.75 + 0.9 * unit(n, 22)],
+            [x, mesh_height(x, z), z, 0.75 + 0.9 * unit(n, 22)],
             [
                 TAU * unit(n, 23),
                 0.12 * (unit(n, 24) - 0.5),
@@ -178,10 +174,10 @@ fn reeds(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
             return None;
         }
         let wet = 1.0 - 0.55 * smoothstep(0.0, 2.2, from_water);
-        if unit(n, 32) > reed_bed(z, side) * wet {
+        if unit(n, 32) > reed_bed(z, side) * wet || floor.root_clearance(x, z) < 0.2 {
             return None;
         }
-        let y = terrain_height(x, z).max(WATER_LEVEL);
+        let y = mesh_height(x, z).max(WATER_LEVEL);
         let drift = fbm(z / 12.0, side * 4.0 + 11.0, 2, 913) - 0.5;
         Some(instance(
             [x, y, z, 0.65 + 0.9 * unit(n, 33)],
@@ -195,27 +191,20 @@ fn reeds(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
     })
 }
 
-/// A stone sunk 0.28 of its scale under the lowest of the ground at its
+/// Sink each stone by a share of its scale below the lowest ground at its
 /// middle and four points round its rim, so it never floats on a slope.
-fn stone(
-    x: f64,
-    z: f64,
-    scale: f64,
-    squash: f64,
-    yaw: f64,
-    shade: f64,
-    tint: f64,
-) -> UndergrowthInstance {
+fn stone(x: f64, z: f64, scale: f64, sink: f64, turn: [f64; 4]) -> UndergrowthInstance {
     let rim = 0.75 * scale;
     let low = [(0.0, 0.0), (rim, 0.0), (-rim, 0.0), (0.0, rim), (0.0, -rim)]
         .iter()
-        .map(|&(dx, dz)| terrain_height(x + dx, z + dz))
+        .map(|&(dx, dz)| mesh_height(x + dx, z + dz))
         .fold(f64::INFINITY, f64::min);
-    instance(
-        [x, low - 0.28 * scale, z, scale],
-        [yaw, squash, shade, tint],
-    )
+    instance([x, low - sink * scale, z, scale], turn)
 }
+
+/// Maximum horizontal radius of the shared stone mesh before scaling.
+/// The same bound covers yaw, and squash only changes the vertical axis.
+const STONE_RADIUS: f64 = 1.21;
 
 fn river_stones(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
     scatter(RIVER_STONES, 40_000, 3 << 22, |n, a, b| {
@@ -231,15 +220,16 @@ fn river_stones(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
         }
         let size = unit(n, 43);
         let scale = 0.28 + 0.67 * size * size;
-        let squash = 0.5 + 0.3 * unit(n, 44);
+        if floor.root_clearance(x, z) <= STONE_RADIUS * scale {
+            return None;
+        }
+        let squash = 0.39 + 0.27 * unit(n, 44);
         Some(stone(
             x,
             z,
             scale,
-            squash,
-            TAU * unit(n, 45),
-            floor.shade(x, z),
-            unit(n, 46),
+            0.28,
+            [TAU * unit(n, 45), squash, floor.shade(x, z), unit(n, 46)],
         ))
     })
 }
@@ -253,24 +243,24 @@ fn boulders(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
             return None;
         }
         let scale = 0.45 + unit(n, 52).powf(1.5);
-        if trail_distance(x, z) < 2.4 + scale {
+        if trail_distance(x, z) < 2.4 + scale || floor.root_clearance(x, z) <= STONE_RADIUS * scale
+        {
             return None;
         }
         let shade = floor.shade(x, z);
-        let rocky = smoothstep(0.92, 0.7, upright(x, z));
+        let rocky = site(x, z).rock;
         let rooted = smoothstep(0.2, 0.45, shade);
         if unit(n, 53) > 0.5 * (0.12 + 0.55 * rocky + 0.35 * rooted) {
             return None;
         }
-        let squash = 0.6 + 0.3 * unit(n, 54);
+        // Low slabs merge into the exposed ledges on steeper slopes.
+        let squash = 0.62 + 0.30 * unit(n, 54);
         Some(stone(
             x,
             z,
             scale,
-            squash,
-            TAU * unit(n, 55),
-            shade,
-            unit(n, 56),
+            0.37 + 0.07 * rocky,
+            [TAU * unit(n, 55), squash, shade, unit(n, 56)],
         ))
     })
 }
@@ -299,6 +289,41 @@ mod tests {
     use super::*;
 
     #[test]
+    fn hillside_boulders_sit_deeper_than_the_river_bed_offset() {
+        let trees = landscape_specs(8);
+        let floor = Floor {
+            trees: &trees,
+            shade: Shade::new(&trees),
+        };
+        let stones = boulders(&floor);
+        assert!(!stones.is_empty());
+        for item in stones {
+            let [x, y, z, scale] = item.pos_scale.map(f64::from);
+            assert!(y <= mesh_height(x, z) - 0.35 * scale, "{item:?}");
+        }
+    }
+
+    #[test]
+    fn both_stone_beds_clear_root_collars() {
+        let trees = landscape_specs(1024);
+        let floor = Floor {
+            trees: &trees,
+            shade: Shade::new(&trees),
+        };
+        for stones in [river_stones(&floor), boulders(&floor)] {
+            assert!(!stones.is_empty());
+            for item in stones {
+                let [x, _, z, scale] = item.pos_scale.map(f64::from);
+                for tree in &trees {
+                    let root = tree.root_radius_m();
+                    let dist = (tree.position.x - x).hypot(tree.position.z - z);
+                    assert!(dist > root + STONE_RADIUS * scale, "{item:?} at {tree:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn the_floor_is_the_same_every_time_and_keeps_off_the_water_and_the_path() {
         let trees = landscape_specs(64);
         let floor = landscape_undergrowth(&trees);
@@ -316,7 +341,7 @@ mod tests {
             let [x, y, z, _] = item.pos_scale.map(f64::from);
             assert!(x.hypot(z) <= REACH_M + 1e-6, "{item:?}");
             assert!(
-                (y - terrain_height(x, z).max(WATER_LEVEL)).abs() < 3.0,
+                (y - mesh_height(x, z).max(WATER_LEVEL)).abs() < 3.0,
                 "{item:?}"
             );
         }
@@ -326,12 +351,12 @@ mod tests {
                 water(x, z) <= 0.46 && trail_distance(x, z) >= 1.35,
                 "{item:?}"
             );
-            assert!((y - terrain_height(x, z)).abs() < 1e-3, "{item:?}");
+            assert!((y - mesh_height(x, z)).abs() < 1e-3, "{item:?}");
         }
         for item in &floor.stones {
             let [x, y, z, scale] = item.pos_scale.map(f64::from);
             assert!(
-                y <= terrain_height(x, z) - 0.25 * scale,
+                y <= mesh_height(x, z) - 0.25 * scale,
                 "a stone floats: {item:?}"
             );
             assert!((0.28..=1.46).contains(&scale), "{item:?}");

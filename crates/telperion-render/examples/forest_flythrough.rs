@@ -357,6 +357,7 @@ fn keyframes(forest: &mut ForestRenderer, refiner: &mut Refiner, dir: &Path) -> 
     let frame = forest.frame("fn-392 keyframe", (w, h));
     let session = Session::new(forest.gpu())?;
     println!("keyframe,t_s,H/M/F/C,draws,gpu_ms(veg+sel+shd+srf)");
+    let mut peak_bytes = 0;
     for (i, &t) in KEYFRAMES.iter().enumerate() {
         let camera = landscape_camera_at(t);
         forest.set_wind_time(t as f32);
@@ -372,6 +373,7 @@ fn keyframes(forest: &mut ForestRenderer, refiner: &mut Refiner, dir: &Path) -> 
         }
         let ms: f64 = parts.iter().sum();
         let still = forest.render(&camera, w, h).map_err(|e| e.to_string())?;
+        peak_bytes = peak_bytes.max(forest.gpu_bytes().total);
         let path = dir.join(format!("keyframe-{i}-{t:04.1}s.png"));
         write_png(&path, &still).map_err(|e| e.to_string())?;
         println!(
@@ -402,6 +404,7 @@ fn keyframes(forest: &mut ForestRenderer, refiner: &mut Refiner, dir: &Path) -> 
         mib(mem.undergrowth),
         mib(mem.post),
     );
+    println!("peak settled keyframe memory: {:.2} MiB", mib(peak_bytes));
     println!("wrote {} keyframes to {}", KEYFRAMES.len(), dir.display());
     Ok(())
 }

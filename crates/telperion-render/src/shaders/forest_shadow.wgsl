@@ -4,7 +4,7 @@
 
 struct ForestLight {
     matrix: mat4x4<f32>,
-    caster: vec4<f32>, // x = stride (>= 1), y = wind_strength, z = max_scale, w = has_limbs (> 0.5)
+    caster: vec4<f32>, // x = near flag (foliage) or detail texel width (wood), y = wind_strength, z = max_scale, w = has_limbs (> 0.5)
     centre: vec4<f32>, // xyz = surface centre, w = first connector vertex
 };
 
@@ -18,7 +18,7 @@ struct ForestTreeGpu {
     wind_sway: vec4<f32>,
     curve_shape: vec4<f32>,
     wind_meta: vec4<f32>,
-    shadow_meta: vec4<f32>,
+    shadow_meta: vec4<f32>, // overlay edge fade, full leaf count, world and near counts
 };
 
 @group(0) @binding(0) var<uniform> light: ForestLight;
@@ -36,29 +36,42 @@ fn shadow_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
 @vertex
 fn wood(
     @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(3) radius: f32,
     @location(4) limb: u32,
     @location(5) local_limb: u32,
 ) -> @builtin(position) vec4<f32> {
     let tree_id = limb;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
-    var local_pos = position;
+    // The resident wood remains intact. Only the shared curve overlay
+    // grows radially, weighted by how much of a light texel it resolves.
+    var rest = position;
+    if (light.caster.x > 0.0) {
+        let detail = tree.wind_meta.w * tree.shadow_meta.x;
+        if (detail <= 0.0) {
+            return vec4<f32>(0.0, 0.0, -1.0, 1.0);
+        }
+        let resolved = smoothstep(0.0, light.caster.x, 2.0 * radius);
+        rest -= normal * radius * (1.0 - resolved * detail);
+    }
+    var local_pos = rest;
     if (light.caster.y > 0.0) {
         let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
-        let wind_blend = tree.wind_meta.z;
+        let wind_blend = tree.wind_meta.z * tree.shadow_meta.x;
         if (limb_count > 0u && wind_blend > 0.0) {
             let limb_base = u32(max(tree.wind_meta.x, 0.0) + 0.5);
             let max_idx = arrayLength(&limbs) - 1u;
             let l_idx = min(limb_base + min(local_limb, limb_count - 1u), max_idx);
             let far_sway = vec3<f32>(tree.wind_sway.x, tree.wind_sway.y, tree.wind_sway.w);
-            let xform = blend_far_wind(position, eval_limb(position, limbs[l_idx]), far_sway, wind_blend);
+            let xform = blend_far_wind(rest, eval_limb(rest, limbs[l_idx]), far_sway, wind_blend);
             local_pos = xform.pos;
         } else {
-            let s = clamp(position.y * tree.wind_sway.w, 0.0, 1.0);
+            let s = clamp(rest.y * tree.wind_sway.w, 0.0, 1.0);
             let rv = vec3<f32>(tree.wind_sway.y, 0.0, -tree.wind_sway.x);
             let q_chord = quat_from_rotvec(rv * (0.5 * s));
             let q_tan = quat_from_rotvec(rv * s);
-            local_pos = qrot(q_chord, vec3<f32>(0.0, position.y, 0.0))
-                + qrot(q_tan, vec3<f32>(position.x, 0.0, position.z));
+            local_pos = qrot(q_chord, vec3<f32>(0.0, rest.y, 0.0))
+                + qrot(q_tan, vec3<f32>(rest.x, 0.0, rest.z));
         }
     }
     let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
@@ -73,16 +86,16 @@ fn foliage(
     @location(0) position: vec3<f32>,
 ) -> @builtin(position) vec4<f32> {
     let pair = packed[instance];
-    let placement_id = pair.x;
+    let placement_id = pair.x & 0x7fffffffu;
     let tree_id = pair.y;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
 
-    let prefix = clamp(tree.shadow_meta.x, 1e-4, 1.0);
-    let stride = max(light.caster.x, 1.0);
-    let cap = select(16.0, light.caster.z, light.caster.z > 0.0);
-    let expand_scale = min(sqrt(stride / prefix), cap);
+    let count = select(tree.shadow_meta.z, tree.shadow_meta.w, light.caster.x > 0.5);
+    let tail_area = count - (ceil(count) - 1.0);
+    let weight = select(1.0, tail_area, (pair.x & 0x80000000u) != 0u);
+    let expand_scale = min(sqrt(weight * tree.shadow_meta.y / count), light.caster.z);
     let expanded = light.centre.xyz + (position - light.centre.xyz) * expand_scale;
-    let local = select(position, expanded, vertex_idx < u32(light.centre.w));
+    let local = select(position * sqrt(weight), expanded, vertex_idx < u32(light.centre.w));
 
     let base = placement_id * LEAF_WORDS;
     let words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
@@ -91,7 +104,7 @@ fn foliage(
     var local_pos = (placement * vec4<f32>(local, 1.0)).xyz;
     if (light.caster.y > 0.0) {
         let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
-        let wind_blend = tree.wind_meta.z;
+        let wind_blend = tree.wind_meta.z * tree.shadow_meta.x;
         if (limb_count > 0u && wind_blend > 0.0 && light.caster.w > 0.5) {
             let limb_base = u32(max(tree.wind_meta.x, 0.0) + 0.5);
             let local_limb = leaf_limbs[min(placement_id, arrayLength(&leaf_limbs) - 1u)];

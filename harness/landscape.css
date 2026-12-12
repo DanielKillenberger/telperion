@@ -112,18 +112,21 @@
   position: absolute;
   left: 50%;
   top: 66px;
+  border-radius: 24px;
+  pointer-events: none;
   transform: translateX(-50%);
   padding: 10px 16px;
   display: flex;
   flex-direction: column;
   gap: 7px;
+  width: max-content;
   min-width: 268px;
   max-width: calc(100vw - 28px);
   z-index: 3;
 }
 .ls-status-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .ls-status-text { font-size: 13px; font-weight: 500; color: #f8fafc; }
-.ls-status-pct { font-size: 12px; font-weight: 600; color: #fcd34d; font-variant-numeric: tabular-nums; }
+.ls-status-pct { white-space: nowrap; font-size: 12px; font-weight: 600; color: #fcd34d; font-variant-numeric: tabular-nums; }
 .ls-bar { height: 4px; border-radius: 999px; background: rgba(148, 163, 184, 0.24); overflow: hidden; }
 .ls-bar-fill {
   height: 100%;
@@ -320,7 +323,7 @@
   .ls-top-bar-collapsed { align-items: flex-end; }
   .ls-telemetry { max-width: 100%; padding: 7px 10px; gap: 7px; justify-content: space-between; }
   .ls-actions { align-self: flex-end; }
-  .ls-status { top: 112px; min-width: 240px; }
+  .ls-status { top: 134px; min-width: 240px; }
   .ls-dock-shell { left: 10px; right: 10px; bottom: 10px; }
   .ls-dock { padding: 10px 11px; gap: 9px; }
   .ls-transport { flex-direction: column; align-items: stretch; gap: 9px; }
@@ -334,3 +337,10 @@
   .ls-slider { width: 100%; justify-content: space-between; }
   .ls-slider input[type="range"] { flex: 1; width: auto; }
 }
+
+.ls-status-done {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 400ms ease 450ms, visibility 0s linear 850ms;
+}
+.ls-regrow { color: #a7f3d0; border-color: #a7f3d059; }

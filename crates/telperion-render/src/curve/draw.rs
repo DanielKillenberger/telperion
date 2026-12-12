@@ -196,23 +196,4 @@ impl CurveDraw {
         pass.draw_indexed_indirect(&t.args, 0);
         pass.draw_indexed_indirect(&t.args, 20);
     }
-
-    /// Pre-tessellated static wood into the sun's map using the tree's
-    /// hierarchical wind pose buffer.
-    pub(crate) fn draw_static_shadow(
-        &self,
-        pass: &mut wgpu::RenderPass<'_>,
-        wood: &super::StaticWood,
-        wind: &wgpu::BindGroup,
-    ) {
-        if wood.index_count() == 0 {
-            return;
-        }
-        pass.set_pipeline(&self.shadow);
-        pass.set_bind_group(1, &self.empty, &[]);
-        pass.set_bind_group(2, wind, &[]);
-        pass.set_vertex_buffer(0, wood.vertices().slice(..));
-        pass.set_index_buffer(wood.indices().slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..wood.index_count(), 0, 0..1);
-    }
 }

@@ -1,6 +1,6 @@
 //! Bounded LRU `HeroPool` holding compact streamed detail slots (`< 14 mm`
 //! twigs, `100%` foliage placements + per-leaf limb indices, `WindSolver`,
-//! compact `StaticWood` shadows, and optional flowering `organ`).
+//! and optional flowering `organ`).
 //!
 //! Each resident slot owns one recyclable `(CurvePage, DetailFoliagePage)` GPU
 //! buffer pair uploaded **once** on promotion (`O(1 slot)` bytes), never
@@ -19,7 +19,6 @@ use telperion_core::{
 
 use crate::{
     buffer::Owned,
-    curve::StaticWood,
     device::{Gpu, RenderError, Result},
     foliage::{Foliage, FoliagePipelines},
     forest::{
@@ -38,8 +37,6 @@ use crate::{
     wind::{WindGpu, WindSolver},
 };
 
-const HERO_SHADOW_MIN_RADIUS: f64 = 0.045;
-const HERO_SHADOW_ERROR_M: f64 = 0.055;
 const LEAF_BYTES: u64 = size_of::<Leaf>() as u64;
 
 /// Default maximum number of concurrently resident full-detail tree slots.
@@ -120,7 +117,6 @@ pub(crate) struct HeroSlot {
     pub(crate) last_used_frame: u64,
     pub(crate) detail_curve: Option<CurveSpan>,
     pub(crate) detail_foliage: Option<DetailFoliageMeta>,
-    pub(crate) wood_mid_shadow: Option<StaticWood>,
     pub(crate) organ: Option<Foliage>,
     pub(crate) organ_reference: Option<(Reference, f32)>,
     pub(crate) wind: WindSolver,
@@ -129,10 +125,6 @@ pub(crate) struct HeroSlot {
     pub(crate) wind_revision: u64,
     pub(crate) organ_uniform: Option<Owned>,
     pub(crate) organ_group: Option<wgpu::BindGroup>,
-    pub(crate) light_uniform: Owned,
-    pub(crate) light_group: wgpu::BindGroup,
-    pub(crate) near_light_uniform: Owned,
-    pub(crate) near_light_group: wgpu::BindGroup,
 }
 
 impl HeroSlot {
@@ -140,7 +132,7 @@ impl HeroSlot {
     fn build(
         gpu: &Gpu,
         scene: &Scene,
-        shadow: &Shadow,
+        _shadow: &Shadow,
         foliage_pipelines: &FoliagePipelines,
         foliage_arena: &mut FoliageArena,
         wind_layout: &wgpu::BindGroupLayout,
@@ -236,21 +228,6 @@ impl HeroSlot {
         };
         validate_detail_payload(curve_payload.as_ref(), foliage_payload.as_ref(), hard_limit)?;
 
-        let wood_mid_shadow = if !mesh.curve.clusters.is_empty() {
-            let coarse = mesh
-                .curve
-                .coarse_prefix(HERO_SHADOW_MIN_RADIUS, HERO_SHADOW_ERROR_M)?;
-            match StaticWood::from_coarse(gpu, &coarse, &run_to_limb)? {
-                Some(wood) => Some(wood),
-                None => {
-                    let full = mesh.curve.coarse_prefix(0.0, HERO_SHADOW_ERROR_M)?;
-                    StaticWood::from_coarse(gpu, &full, &run_to_limb)?
-                }
-            }
-        } else {
-            None
-        };
-
         let (organ, organ_reference, organ_uniform, organ_group) =
             match mesh.organ.as_ref().filter(|o| !o.instances.is_empty()) {
                 Some(organ_mesh) => {
@@ -275,17 +252,11 @@ impl HeroSlot {
             };
 
         let wind_gpu = WindGpu::with_layout(gpu, wind_layout.clone());
-        let (light_uniform, light_group) =
-            shadow.create_light_buffer(gpu, "hero tree light uniforms");
-        let (near_light_uniform, near_light_group) =
-            shadow.create_light_buffer(gpu, "hero tree near light uniforms");
-
         let slot = Self {
             tree_id,
             last_used_frame,
             detail_curve: None,
             detail_foliage: None,
-            wood_mid_shadow,
             organ,
             organ_reference,
             wind,
@@ -294,21 +265,14 @@ impl HeroSlot {
             wind_revision: 0,
             organ_uniform,
             organ_group,
-            light_uniform,
-            light_group,
-            near_light_uniform,
-            near_light_group,
         };
         Ok((slot, curve_payload, foliage_payload))
     }
 
     pub(crate) fn bytes(&self) -> u64 {
-        self.wood_mid_shadow.as_ref().map_or(0, StaticWood::bytes)
-            + self.organ.as_ref().map_or(0, Foliage::bytes)
+        self.organ.as_ref().map_or(0, Foliage::bytes)
             + self.wind_gpu.bytes()
             + self.organ_uniform.as_ref().map_or(0, |b| b.size())
-            + self.light_uniform.size()
-            + self.near_light_uniform.size()
     }
 }
 
@@ -436,6 +400,17 @@ impl HeroPool {
         self.evictions = 0;
         self.last_upload_bytes = 0;
         self.detail_revision = self.detail_revision.wrapping_add(1);
+    }
+
+    pub(crate) fn remove(&mut self, tree_id: usize) {
+        if let Some(slot) = self
+            .slots
+            .iter_mut()
+            .find(|s| s.as_ref().is_some_and(|s| s.tree_id == tree_id))
+        {
+            *slot = None;
+            self.detail_revision = self.detail_revision.wrapping_add(1);
+        }
     }
 
     pub(crate) fn evictions(&self) -> u64 {
