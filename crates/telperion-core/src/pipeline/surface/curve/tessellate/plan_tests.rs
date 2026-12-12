@@ -189,7 +189,7 @@ fn tapering_flutes_resolve_the_changing_crest() {
         lobe_depth: 0.05,
         ..Default::default()
     };
-    let errors = super::super::super::ladder(&curve.points, curve.twisting());
+    let errors = super::super::super::ladder(&curve.points, &curve);
     assert!(errors[1] >= 0.0010874, "missing crest deviation {errors:?}");
     let viewer = Viewer {
         eye: Vec3::new(0.0, 0.0, 10.0),
@@ -204,7 +204,7 @@ fn tapering_flutes_resolve_the_changing_crest() {
         &curve.points[2],
         &viewer,
         0.25,
-        0.0,
+        curve.outline(&curve.points[0], &curve.points[2]),
         curve.lobe_depth,
     );
     let crest = |t: f64| {
@@ -235,7 +235,7 @@ fn horizontal_taper_resolves_the_narrow_axis() {
         lobe_depth: 0.05,
         ..Default::default()
     };
-    let errors = super::super::super::ladder(&curve.points, curve.twisting());
+    let errors = super::super::super::ladder(&curve.points, &curve);
     let axis = |t: f64| {
         let mut p = curve.points[0];
         p.radius = 0.029 - 0.019 * t;
@@ -256,7 +256,7 @@ fn horizontal_taper_resolves_the_narrow_axis() {
         &curve.points[2],
         &viewer,
         0.25,
-        0.0,
+        curve.outline(&curve.points[0], &curve.points[2]),
         curve.lobe_depth,
     );
     for i in 0..1000 {

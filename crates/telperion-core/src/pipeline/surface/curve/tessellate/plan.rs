@@ -123,7 +123,7 @@ impl Curve {
                 b,
                 viewer,
                 0.5 * error,
-                self.phase(a, b),
+                self.outline(a, b),
                 self.twisting().1,
             );
             if tubes && (!exact.is_finite() || exact > MOST_PIECES as f64) {
@@ -177,14 +177,7 @@ impl Curve {
             let span = &self.points[c.first as usize..(c.first + c.count) as usize];
             for w in span.windows(2) {
                 d.stretches += 1;
-                d.root_sag += sag(
-                    &w[0],
-                    &w[1],
-                    self.phase(&w[0], &w[1]),
-                    self.twisting().1,
-                    0.0,
-                )
-                .sqrt();
+                d.root_sag += sag(&w[0], &w[1], self.outline(&w[0], &w[1]), 0.0).sqrt();
             }
         }
         d
@@ -203,12 +196,31 @@ impl Curve {
         }
     }
 
-    /// How far the lobes turn between `a` and `b`, in lobe radians, times
-    /// the root of their depth: `R·phase²` is what the stretch's outline,
-    /// interpolated between its ends' phases, can sag. 0 untwisted.
-    pub(super) fn phase(&self, a: &CurvePoint, b: &CurvePoint) -> f64 {
+    /// Eight times the outline sag from twist and linear taper. Mirrored
+    /// in curve_walk. For a smoothstep S over width w ending at h,
+    /// |S'| ≤ 1.5/w and |(rS)''| ≤ 6h/w².
+    fn outline(&self, a: &CurvePoint, b: &CurvePoint) -> f64 {
+        use crate::math::smoothstep;
         let (twist, depth) = self.twisting();
-        twist * (b.along - a.along).abs() * depth.sqrt()
+        let (lo, hi) = (a.radius.min(b.radius), a.radius.max(b.radius));
+        let phase = twist * (b.along - a.along).abs() * depth.sqrt();
+        let dr = hi - lo;
+        let mut sag = hi * phase * phase;
+        let fade = depth * (1.0 - smoothstep(0.075, 0.15, depth));
+        if hi > 0.028 && lo < 0.115 {
+            sag += 6.0 * 0.115 * fade * (dr / 0.087).powi(2);
+        }
+        if hi > 0.01 && lo < 0.075 {
+            // Narrow axis r/sqrt(1+L): bound half of |(rL)''| plus
+            // 3r L'²/4, and the cross term with the fading crest.
+            let load = 0.36 * smoothstep(0.0, 0.04, self.lobe_depth);
+            let slope = 1.5 * (0.20 / 0.061 + load / 0.03);
+            let bend = 3.0 * (0.20 * 0.075 / (0.061 * 0.061) + load * 0.04 / (0.03 * 0.03));
+            let r = hi.min(0.075);
+            let oval = (1.0 + depth) * (bend + 0.75 * r * slope * slope);
+            sag += (oval + r * slope * 1.5 * fade / 0.087) * dr * dr;
+        }
+        sag
     }
 
     /// The most a lobed ring stands out past its radius, as a factor of it.
@@ -313,19 +325,18 @@ pub(super) fn sides(rho: f64, error: f64, bend: f64) -> u32 {
 /// - a cubic sags at most `max|B''|/(8m²)`, `B''` six times its control
 ///   points' second differences at either end, which holds where the end
 ///   tangents are parallel but the curve is not straight;
-/// - twisting lobes, `phase` lobe radians a metre of radius apart at its
-///   ends, stand `R·|d|·(nΔφ)²/8` off their interpolated outline.
+/// - the changing outline adds its own sag to the larger bound.
 fn exact_pieces(
     a: &CurvePoint,
     b: &CurvePoint,
     viewer: &Viewer,
     error: f64,
-    phase: f64,
+    outline: f64,
     depth: f64,
 ) -> f64 {
     let pixels = viewer.pixels_at(a.centre).max(viewer.pixels_at(b.centre));
     let count = |inset| {
-        (sag(a, b, phase, depth, inset) * pixels / (8.0 * error))
+        (sag(a, b, outline, inset) * pixels / (8.0 * error))
             .sqrt()
             .ceil()
     };
@@ -342,12 +353,12 @@ fn exact_pieces(
 }
 
 #[cfg(test)]
-fn pieces(a: &CurvePoint, b: &CurvePoint, viewer: &Viewer, error: f64, phase: f64) -> usize {
-    (exact_pieces(a, b, viewer, error, phase, 0.0) as usize).clamp(1, MOST_PIECES)
+fn pieces(a: &CurvePoint, b: &CurvePoint, viewer: &Viewer, error: f64, outline: f64) -> usize {
+    (exact_pieces(a, b, viewer, error, outline, 0.0) as usize).clamp(1, MOST_PIECES)
 }
 
 /// What `pieces` cuts against, in metres: the stretch's sag uncut, times 8.
-fn sag(a: &CurvePoint, b: &CurvePoint, phase: f64, depth: f64, inset: f64) -> f64 {
+fn sag(a: &CurvePoint, b: &CurvePoint, outline: f64, inset: f64) -> f64 {
     let (ta, tb) = (tangent(a), tangent(b));
     let turn = ta.dot(tb).clamp(-1.0, 1.0).acos_fixed();
     let length = b.centre.distance(a.centre);
@@ -359,15 +370,6 @@ fn sag(a: &CurvePoint, b: &CurvePoint, phase: f64, depth: f64, inset: f64) -> f6
     let bent = (chord - (ta * 2.0 + tb) * (length / 3.0))
         .length()
         .max((chord - (ta + tb * 2.0) * (length / 3.0)).length());
-    let radius = a.radius.max(b.radius);
-    // For a linear taper, the crest r·smoothstep(lo,hi,r) has maximum
-    // absolute second derivative 6hi/(hi-lo)² at the upper end of the fade.
-    let mut outline = radius * phase * phase;
-    if radius > 0.028 && a.radius.min(b.radius) < 0.115 && depth > 0.0 {
-        let fade = depth * (1.0 - crate::math::smoothstep(0.075, 0.15, depth));
-        let dr = (a.radius - b.radius) / 0.087;
-        outline += 6.0 * 0.115 * fade * dr * dr;
-    }
     (length * turn).max(6.0 * bent) + outline
 }
 

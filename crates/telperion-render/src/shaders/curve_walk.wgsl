@@ -150,19 +150,29 @@ fn pieces(a: Point, b: Point, error: f32) -> u32 {
     let bent = max(length(start), length(end));
     let twist = twisting();
     let phase = twist.x * abs(b.along - a.along) * sqrt(twist.y);
-    var winding = max(a.radius, b.radius) * phase * phase;
-    // Same crest curvature bound as the CPU plan's sag.
-    if (max(a.radius,b.radius) > 0.028 && min(a.radius,b.radius) < 0.115 && twist.y > 0.0) {
-        let fade = twist.y * (1.0 - smoothstep(0.075, 0.15, twist.y));
-        let dr = (a.radius - b.radius) / 0.087;
-        winding += 6.0 * 0.115 * fade * dr * dr;
+    // Same crest and gravity ellipse curvature bounds as Curve::outline.
+    let lo = min(a.radius, b.radius);
+    let hi = max(a.radius, b.radius);
+    let dr = hi - lo;
+    var winding = hi * phase * phase;
+    let fade = twist.y * (1.0 - smoothstep(0.075, 0.15, twist.y));
+    if (hi > 0.028 && lo < 0.115) {
+        winding += 6.0 * 0.115 * fade * (dr / 0.087) * (dr / 0.087);
+    }
+    if (hi > 0.01 && lo < 0.075) {
+        let load = 0.36 * smoothstep(0.0, 0.04, cfg.lobe_depth);
+        let slope = 1.5 * (0.20 / 0.061 + load / 0.03);
+        let bend = 3.0 * (0.20 * 0.075 / (0.061 * 0.061) + load * 0.04 / (0.03 * 0.03));
+        let r = min(hi, 0.075);
+        let oval = (1.0 + twist.y) * (bend + 0.75 * r * slope * slope);
+        winding += (oval + r * slope * 1.5 * fade / 0.087) * dr * dr;
     }
     let sag = max(span * turn, 6.0 * bent) + winding;
     var m = ceil(sqrt(sag * pixels / (8.0 * error)));
     // The cubic remainder samples its linear second derivative at least
     // a third of a piece in from either end (plan::exact_pieces).
-    if (m > 1.0 && cfg.lobe_depth > 0.0) {
-        let step = (end - start) * (smoothstep(0.0, 0.015, cfg.lobe_depth) / (3.0 * m));
+    if (m > 1.0 && twist.y > 0.0) {
+        let step = (end - start) * (smoothstep(0.0, 0.015, twist.y) / (3.0 * m));
         let bound = max(length(start + step), length(end - step));
         let tighter = max(span * turn, 6.0 * bound) + winding;
         m = ceil(sqrt(tighter * pixels / (8.0 * error)));

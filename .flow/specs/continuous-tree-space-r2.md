@@ -35,3 +35,5 @@ Compare matched Hero and valley views with R1. Accept against the live atlas, mo
 The first integration review identified cases the individual track checks missed. Keep invalid authored lobe depth for the existing validator. Fade the derived bark contribution with the shared ridge enable ramp, including both young and mature wood. Report these material dependencies in the catalogue for planning and expansion. Account for the changing crest height on tapered rings in the cluster error and in both CPU and GPU subdivision. Only the sunlight term depends on direct visibility under an overcast sky.
 
 The migrated bark probes validate their WGSL without requiring an adapter, fail if a device refuses the request and exercise both disabled ridge bakes through the production height decode.
+
+The second review extended the taper check to the narrow axis of horizontal limbs. Bound the ellipse in both subdivision plans and track its contraction in cluster reduction. For zero lobes, omit the cubic tightening in both plans even with positive authored depth. Compare the emitted geometry on the device against the reference.
