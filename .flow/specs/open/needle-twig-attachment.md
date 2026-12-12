@@ -20,7 +20,7 @@ Core generation and evidence only. No renderer special cases, growth caps, fores
 
 ## Decision Context
 
-The standalone contact test failed on efa323d19 with 46.39 mm maximum exposed gap on full Norway spruce and 618.56 mm at a 14 mm wood floor. Birch reached 178.77 mm. Measure the base vertex actually indexed, since simplified needles omit peg triangles. [Evidence](../../evidence/needle-twig-attachment/SUMMARY.md).
+The standalone contact test failed on efa323d19 with 46.39 mm maximum exposed gap on full Norway spruce and 618.56 mm at a 14 mm wood floor. Birch reached 178.77 mm. Measure the base vertex actually indexed, since simplified needles omit peg triangles. [Evidence](../../evidence/needle-twig-attachment/RESULT.md), [before](../../evidence/needle-twig-attachment/needle-before.png), [after](../../evidence/needle-twig-attachment/needle-after.png).
 
 ## Digest
 

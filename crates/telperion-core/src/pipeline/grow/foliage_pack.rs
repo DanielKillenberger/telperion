@@ -508,7 +508,15 @@ pub fn place_carried_sprays(
             let sc = sc as f32;
 
             let y_ax = to_yup(dir);
-            let x_ref = unit_or(cross(dir, [0.0, 0.0, 1.0]), flank);
+            // Multi-leaf sprays turn about their stem to face the light.
+            // Tilting the whole axis would move the petioles off the wood.
+            let roll = if axis_length > 0.0 {
+                (1.0 - round) * (1.0 - p_eff)
+            } else {
+                0.0
+            };
+            let up = add(scale([0.0, 0.0, 1.0], 1.0 - roll), scale(rad_v, roll));
+            let x_ref = unit_or(cross(dir, up), flank);
             let x_ax = to_yup(x_ref);
             let z_ax = Vec3::new(
                 x_ax.y * y_ax.z - x_ax.z * y_ax.y,

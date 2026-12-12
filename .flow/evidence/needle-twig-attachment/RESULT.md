@@ -25,10 +25,14 @@ Median microseconds for 11 native `mesh::drawn` builds, seed 101, optimized with
 
 | Preset and age | Build µs before → after | Triangles before → after |
 | --- | ---: | ---: |
-| Spruce 8 | 1,258 → 1,287 | 737,346 → 742,992 |
-| Spruce 25 | 27,811 → 29,822 | 26,696,034 → 26,634,610 |
-| Birch 25 | 14,329 → 13,929 | 9,125,976 → 9,119,166 |
-| Oak 25 | 12,183 → 12,449 | 2,439,376 → 2,424,974 |
-| Palm 25 | 5,819 → 6,299 | 721,936 → 721,936 |
+| Spruce 8 | 1,314 → 1,306 | 737,346 → 742,992 |
+| Spruce 25 | 30,085 → 31,021 | 26,696,034 → 26,634,610 |
+| Birch 25 | 15,069 → 14,689 | 9,125,976 → 9,119,166 |
+| Oak 25 | 13,062 → 12,985 | 2,439,376 → 2,424,974 |
+| Palm 25 | 6,665 → 6,249 | 721,936 → 721,936 |
 
 Straight joints increase the 25-year spruce's run count from 9,600 to 17,903 and its curve points from 35,182 to 37,302. The 14 mm floor now keeps a real representative shoot and its supporting wood. The age-eight coarse spruce has 68 runs and 88 sprays versus one run and 383 mostly unsupported sprays. The existing age-50 coarse crown extent, run share and prefix checks pass. No forest capture.
+
+## Detail transitions
+
+Re-indexing the blade base into the peg broke the renderer's exact level endpoints. Each reduced shaft now starts on the shoot axis. Each broadleaf keeps one side of its real petiole, including both caps, as a separate connected component through all levels. This adds four triangles per reduced leaf, no triangles at full resolution. Rolling leaf clusters about the stem retains the light response without moving their bases. The unchanged renderer's preset morph endpoint and smooth bark resolution tests passed, including birch mean 3.9224/255 and p95 14.50/255. No renderer or shader changes.

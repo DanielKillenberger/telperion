@@ -191,6 +191,11 @@ fn build_conifer_frond(base: &Element, density: f64) -> (Element, f64) {
             &mut coords,
             has_coords,
         );
+        // A simplified shaft has no peg triangles. Its base vertex
+        // therefore reaches the shoot axis itself.
+        if i != 0 && base.anatomy.is_some() {
+            positions[v_off as usize] = orig;
+        }
         let use_coarse = if i == 0 {
             &base.indices[..]
         } else {
@@ -234,6 +239,40 @@ fn build_conifer_frond(base: &Element, density: f64) -> (Element, f64) {
     )
 }
 
+/// Keep one side of the petiole, including both cap centres, at every
+/// resolution. Give it its own vertices so the other three sides can
+/// collapse together without pulling it off the blade or twig.
+fn retain_petiole(base: &mut Element) {
+    let Some(anatomy) = &base.anatomy else {
+        return;
+    };
+    let start = anatomy.vertices.end;
+    let strip = anatomy.indices.end..anatomy.indices.end + 12;
+    let next = base.positions.len() as u32;
+    for i in [0, 1, 4, 5, 8, 9] {
+        base.positions.push(base.positions[start + i]);
+        base.coords
+            .extend_from_within(2 * (start + i)..2 * (start + i + 1));
+    }
+    for idx in &mut base.indices[strip.clone()] {
+        let i = *idx - start as u32;
+        *idx = next + (i / 4) * 2 + i % 4;
+    }
+    let old = std::mem::take(&mut base.level_indices);
+    for level in &mut base.levels {
+        let first = base.level_indices.len() as u32;
+        if level.deviation == 0. {
+            base.level_indices.extend_from_slice(&base.indices);
+        } else {
+            base.level_indices
+                .extend_from_slice(&old[level.indices.start as usize..level.indices.end as usize]);
+            base.level_indices
+                .extend_from_slice(&base.indices[strip.clone()]);
+        }
+        level.indices = first..base.level_indices.len() as u32;
+    }
+}
+
 /// The composite and the length of wood between its origin and last attachment.
 pub fn build_composite_spray(
     mut base: Element,
@@ -243,21 +282,6 @@ pub fn build_composite_spray(
     if base.positions.is_empty() || traits.rosette_leaf_cap > 0.0 || traits.cauline_frac <= 0.0 {
         return (base, 0.);
     }
-    // Simplification collapses the connector onto the blade. Make the
-    // remaining triangles reach the connector foot, on every carried LOD.
-    if let (Some(anatomy), Some(finest)) = (&base.anatomy, base.levels.last()) {
-        let blade = anatomy.sections[0].start as u32;
-        let foot = base
-            .positions
-            .iter()
-            .position(|&p| p == Vec3::ZERO)
-            .expect("connector centre") as u32;
-        for idx in &mut base.level_indices[..finest.indices.start as usize] {
-            if *idx == blade {
-                *idx = foot;
-            }
-        }
-    }
     let base_area = element_optical_area(&base);
     let ratio = target_area / base_area;
     if ratio > 7.5 {
@@ -266,6 +290,7 @@ pub fn build_composite_spray(
         .clamp(0.0, 1.0);
         return build_conifer_frond(&base, density);
     }
+    retain_petiole(&mut base);
     let k = ratio.round().clamp(1.0, 5.0) as usize;
     if k <= 1 {
         return (base, 0.);

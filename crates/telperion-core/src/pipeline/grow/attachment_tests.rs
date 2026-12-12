@@ -71,12 +71,14 @@ fn packed_bases_touch_emitted_wood() {
         let leaves = built.outputs.leaves.unwrap().instances;
         let elem = built.outputs.element.unwrap();
         let base = build_element(f.element).unwrap();
-        let stride = base.positions.len();
+        // The first copy always has the full blade and connector. Its
+        // indices include any duplicated vertices at petiole seams.
+        let stride = 1 + *elem.indices[..base.indices.len()].iter().max().unwrap() as usize;
         let count = 1 + (*elem.indices.iter().max().unwrap() as usize) / stride;
         let roots: Vec<_> = (0..count)
             .map(|i| {
                 let first = i * stride;
-                let peg = first + stride - 2;
+                let peg = first + base.positions.len() - 2;
                 if elem.indices.contains(&(peg as u32)) {
                     elem.positions[peg]
                 } else {
@@ -84,6 +86,16 @@ fn packed_bases_touch_emitted_wood() {
                 }
             })
             .collect();
+        // All nested simplifications retain the same seats. Mid/far
+        // envelopes with a separate vertex set use disjoint geometry.
+        for level in &elem.levels {
+            let ix = &elem.level_indices[level.indices.start as usize..level.indices.end as usize];
+            if ix.iter().any(|&v| (v as usize) < stride) {
+                for &root in &roots {
+                    assert!(ix.iter().any(|&v| elem.positions[v as usize] == root));
+                }
+            }
+        }
         let mut segments = Vec::new();
         for run in &curve.runs {
             let start = run.first as usize;
