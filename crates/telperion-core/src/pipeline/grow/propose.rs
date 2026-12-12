@@ -405,8 +405,10 @@ pub fn build_proposal(
                 }
                 total_new_shoots += u64::from(cont_shoots);
 
+                // The parent flush is already funded. Its buds can start
+                // arbitrarily small as their recruitment rises from zero.
                 let length = share * l_new;
-                if length >= mc.min_flush_m {
+                if length > 0.0 {
                     let key = key_mix(s.key, u64::from(year), TAG_RELAY_SIS, 0);
                     let skew = unit_f64(key) - 0.5;
                     let phi = phi0 + std::f64::consts::PI + skew;
@@ -492,9 +494,6 @@ pub fn build_proposal(
                         let ins_j = ins_lat * (1.0 + 0.40 * pitch + 0.08 * inter);
                         let strength = unit_f64(key_mix(lat_key, 10, 11, 12));
                         let l_lat_j = l_lat * bud * (0.76 + 0.48 * strength) * (1.0 - 0.26 * inter);
-                        if l_lat_j < mc.min_flush_m {
-                            continue;
-                        }
                         let (h_lat, s_lat) = tilt_from_frame(leader, frame, phi, ins_j);
                         let lat_tip = add(attach_pos, scale(h_lat, l_lat_j));
                         let lat_shoots = traits.birth_n_init(lat_key, l_lat_j, mc);
