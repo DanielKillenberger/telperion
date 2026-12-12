@@ -197,17 +197,34 @@ fn leaf_transform(words: vec3<u32>, box_min: vec3<f32>, box_extent: vec3<f32>) -
 
 // Resolve the two axes of signed leaf coordinates on the actual triangle,
 // including reflected UVs. A degenerate mapping contributes no tilt.
-fn leaf_normal(n: vec3f, world: vec3f, coord: vec2f, encoded: vec2f, face_sign: f32) -> vec3f {
+fn leaf_normal(n: vec3f, world: vec3f, coord: vec2f, encoded: vec2f, face_sign: f32, blur: f32) -> vec3f {
     let dx = dpdx(world);
     let dy = dpdy(world);
     let cx = dpdx(coord);
     let cy = dpdy(coord);
+    // No preferred tilt survives a full footprint. Take derivatives
+    // before the early return so every quad sees the same neighbours.
+    if (blur >= 1.0) {
+        return n;
+    }
     let along = dx*cy.y - dy*cx.y;
     let across = dy*cx.x - dx*cy.x;
     let orientation = sign(cx.x*cy.y - cy.x*cx.y) * face_sign;
-    let tilt = (encoded - 128.0/255.0) * (orientation/0.49);
+    let tilt = (encoded - 128.0/255.0) * (orientation*(1.0-blur)/0.49);
     let t = along * inverseSqrt(max(dot(along,along),1e-24));
     let b = across * inverseSqrt(max(dot(across,across),1e-24));
     let offset = tilt.x*t + tilt.y*b;
     return normalize(n + (offset - n*dot(n,offset)));
+}
+
+// Signed roughness variation and mottling. The former already includes
+// the grain strength used for the same cells' normal and thickness.
+fn leaf_detail_fields(surface: vec4f) -> vec2f {
+    return (surface.xy - 128.0/255.0)/0.49;
+}
+
+// Fade to the broad lobe as a pixel covers a blade. Unresolved normal
+// variance advances the transition, but leaves resolved detail alone.
+fn leaf_filter(width: f32, variance: f32) -> f32 {
+    return smoothstep(0.06, 0.6, width * (1.0 + variance));
 }

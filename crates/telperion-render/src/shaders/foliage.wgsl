@@ -200,6 +200,11 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     if (in.withered > 0.5) {
         face = select(mix(face, u.leaf_dead.rgb, u.leaf_dead.w), u.leaf_dead.rgb, u.leaf_dead.w >= 1.0);
     }
+    let sun = u.sun_direction.xyz;
+    // A transmitting sheet receives sunlight on the sunward side, even
+    // when the eye sees the other face. Bias into light, never into itself.
+    let receiver = geometric * dot(geometric, sun);
+    let incident = u.sun.rgb * sunlight(in.world, receiver);
     let pixel = fwidth(in.coord);
     // A floret's eye (fn-217 F1): its petals turn toward the eye's colour
     // from their base up the row's share of their length, and the stamens,
@@ -215,14 +220,14 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let flower = u.crown_shade.z > 0.0;
     if (flower) {
         shape = vec4f(vec2f(128.0/255.0), 0.0, u.leaf_detail.w/(1.0+u.leaf_detail.w));
-        surface = vec4f(1.0-u.leaf_colour_detail.z, 128.0/255.0, 0.0, 0.0);
+        surface = vec4f(vec2f(128.0/255.0), 0.0, 0.0);
     }
-    let n = leaf_normal(geometric, in.world, in.coord, shape.xy, select(-1.0,1.0,front));
     let width = max(pixel.x,pixel.y);
-    let subpixel = smoothstep(0.12,1.0,width);
+    let subpixel = leaf_filter(width, surface.w);
+    let n = leaf_normal(geometric, in.world, in.coord, shape.xy, select(-1.0,1.0,front), subpixel);
     let margin = mix(surface.z, select(u.leaf_colour_detail.w,0.0,flower), smoothstep(0.5,2.0,width));
-    let modulation = 1.0 + 0.42*shape.z
-        + u.leaf_colour_detail.y * ((surface.y - 128.0/255.0)/0.49);
+    let fields = leaf_detail_fields(surface);
+    let modulation = 1.0 + 0.42*shape.z + fields.x + u.leaf_colour_detail.y*fields.y;
     let hue = mix(u.leaf_variation.x, u.leaf_variation.y, in.leaf.x);
     let brightness = 1.0 + mix(u.leaf_variation.z, u.leaf_variation.w, in.leaf.y);
     let colour = clamp(hue_shift(face, hue) * brightness
@@ -233,35 +238,30 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     if (u.canopy.x > 0.0 && u.crown_centre.w > 0.5) {
         lit = canopy_normal(n, crown_outward(in.world, u.crown_centre.xyz, u.crown_radii.xyz), u.canopy.x);
     }
-    let exposed = (1.0 - u.bark_colour_detail.w*in.leaf.z)*interior*crown_sky(in.world);
+    // Local cover blocks the open sky, not the light returned by that cover.
     let own = 1.0 - u.crown_shade.y * in.mass;
+    let exposed = (1.0 - u.bark_colour_detail.w*in.leaf.z)*interior*crown_sky(in.world)*own;
     let eye = normalize(u.eye.xyz - in.world);
-    let sun = u.sun_direction.xyz;
-    // A transmitting sheet receives sunlight on the sunward side, even
-    // when the eye sees the other face. Bias into light, never into itself.
-    let receiver = geometric * dot(geometric, sun);
-    let incident = u.sun.rgb * sunlight(in.world, receiver);
     let direct = incident * wrapped(dot(lit,sun), u.canopy.y);
     let light = leaf_light(0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb), u.ground_colour.rgb,
-        u.leaf_front.rgb, interior, exposed, u.sun.rgb * max(sun.y, 0.0));
-    let shaded = mix(light.below,light.above,0.5 + 0.5*lit.y)*own;
+        leaf_bounce(u.leaf_front.rgb, u.canopy.y), interior, exposed, u.sun.rgb * max(sun.y, 0.0));
+    let shaded = leaf_ambient(light, lit.y, u.sky_horizon.rgb, u.canopy.y, shape.w);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let shell = select((1.0-in.leaf.z)*(1.0-in.withered),0.0,flower);
-    let through = leaf_scatter(n,eye,sun,incident,behind,u.transmission,
-        shape.zw,u.canopy.z,shell)*own;
+    let through = leaf_scatter(n,eye,sun,incident*(own*(1.0-0.5*subpixel)),behind,
+        u.transmission,shape.zw,u.canopy.z,shell);
 
-    let rough = leaf_roughness(surface,subpixel);
+    let rough = leaf_roughness(u.leaf_colour_detail.z,shape.z,fields.x,surface.w,subpixel);
     let polish = u.reflectance.w;
     let mirrors = LeafMirrors(u.leaf_reflection, u.reflectance.y, u.reflectance.z,
         sqrt(mix(polish*polish,1.0,subpixel)), u.canopy.w);
     let mirror = reflect(-eye,n);
-    // A polished underside contributes its own reflection. The cuticle
-    // keeps its filtered roughness as the reflected share grows from zero.
-    let sky_share = light.exposed*own;
-    let environment = valley_env_radiance(mirror,rough)*sky_share;
+    // The cuticle reflects the same diffuse hemispheres as the leaf.
+    // Keep the directional valley reflection on polished undersides.
+    let environment = leaf_environment(light, mirror.y, rough);
     var underside = vec3f(0.0);
     if (!front && mirrors.back.w > 0.0) {
-        underside = valley_env_radiance(mirror,mirrors.polish)*sky_share;
+        underside = valley_env_radiance(mirror,mirrors.polish)*light.exposed;
     }
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
         environment,underside,mirrors,front,margin,rough,subpixel);

@@ -66,7 +66,7 @@ pub(super) fn inputs(m: &MaterialParams, anatomy: Anatomy) -> super::Inputs {
             m.vein_scale,
             m.vein_contrast,
             m.thickness,
-            m.cuticle_gloss,
+            0., // Gloss is applied to the filtered roughness variation at draw time.
             m.blade_grain_scale,
             m.blade_grain_strength,
             m.margin_width,

@@ -77,17 +77,12 @@ fn crown_chord(position: vec3<f32>, direction: vec3<f32>, centre: vec3<f32>,
     radii: vec3<f32>) -> f32 {
     let r = max(radii, vec3<f32>(1e-6));
     let q = (position - centre) / r;
-    let d = direction / r;
-    let a = max(dot(d, d), 1e-12);
-    let b = dot(q, d);
-    let discriminant = b * b - a * (dot(q, q) - 1.0);
-    if (discriminant <= 0.0) {
-        return 0.0;
-    }
-    let root = sqrt(discriminant);
-    let far = (-b + root) / a;
-    let near = max((-b - root) / a, 0.0);
-    return max(far - near, 0.0) * sqrt(a);
+    // Solve in unit-sphere distances directly. The forward interval is
+    // the far crossing clipped to the length of the entire chord.
+    let d = normalize(direction / r);
+    let along = -dot(q,d);
+    let half_span = sqrt(max(0.0, along*along + 1.0 - dot(q,q)));
+    return clamp(along + half_span, 0.0, 2.0*half_span);
 }
 
 /// The share of the sky that reaches a leaf along a direction through the
@@ -103,9 +98,16 @@ struct LeafLight {
     exposed: f32,
 }
 
-fn leaf_light(sky: vec3f, ground: vec3f, front: vec3f, interior: f32,
+fn leaf_bounce(front: vec3f, wrap: f32) -> vec3f {
+    return min(vec3f(0.88), 0.45*front + vec3f(0.86, 1.0, 0.46)*wrap);
+}
+
+fn leaf_light(sky: vec3f, ground: vec3f, scatter: vec3f, interior: f32,
     exposed: f32, sun_on_ground: vec3f) -> LeafLight {
-    let indirect = sky * (1.0-exposed) * (0.07 + 0.45*front);
+    // Oblique skylight and light returned by neighbouring leaves reach
+    // both hemispheres even when the chord overhead closes. The far face
+    // transmits this diffuse field through the same optical depth as sun.
+    let indirect = sky * (1.0-exposed) * (0.07 + scatter);
     // The ground returns both skylight and incident sunlight. The same
     // overhead visibility attenuates the sunlit share under a dense crown.
     let floor_light = sky + sun_on_ground * exposed;
@@ -113,10 +115,27 @@ fn leaf_light(sky: vec3f, ground: vec3f, front: vec3f, interior: f32,
     return LeafLight(sky*exposed + indirect, below + indirect, exposed);
 }
 
-fn leaf_roughness(surface: vec4f, subpixel: f32) -> f32 {
+// Light from the horizon wraps onto the near face. Thick tissue returns
+// more of it here as the far face loses transmission.
+fn leaf_ambient(light: LeafLight, y: f32, horizon: vec3f, wrap: f32, thickness: f32) -> vec3f {
+    return mix(light.below,light.above,0.5 + 0.5*y)
+        + horizon * (wrap * (0.45 + 1.6*thickness) * (1.0-0.5*y));
+}
+
+fn leaf_roughness(gloss: f32, relief: f32, grain: f32, variance: f32, subpixel: f32) -> f32 {
+    let rough = clamp(1.0 - 0.74*sqrt(gloss) + 0.12*relief + 0.16*grain, 0.24, 1.0);
     // Normal variance is stored at eight times its physical value.
-    let squared = min(1.0, surface.x*surface.x + 0.5*surface.w);
+    let squared = min(1.0, rough*rough + variance);
     return sqrt(mix(squared,1.0,subpixel));
+}
+
+// A smooth reflection crosses the horizon sharply. As variance fills
+// the footprint, converge to the diffuse hemispherical average.
+fn leaf_environment(light: LeafLight, y: f32, rough: f32) -> vec3f {
+    let blur = rough*rough;
+    let span = 0.035 + 0.55*blur;
+    let sky = mix(smoothstep(-span,span,y), 0.5 + 0.5*y, blur);
+    return mix(light.below,light.above,sky);
 }
 
 struct LeafMirrors {
@@ -152,11 +171,14 @@ fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec
     let added = silver.x + margin*rim.x;
     let share = min(1.0, (1.0-glint.x)/max(added,1e-6));
     let metal = (m.back.rgb*(silver.x*silver.y) + colour*(margin*rim.x*rim.y))*share;
-    let visible = select(-n,n,dot(n,eye)>=0.0);
-    // As the metal coverage vanishes so must its grazing reflection.
-    let coverage = smoothstep(0.0,0.04,back);
-    let sky_given = mix(back,sheen(visible,eye,back),coverage*(1.0-subpixel));
-    let cuticle = mix(sheen(visible,eye,m.sheen),m.sheen,subpixel)*(1.0-sky_given);
+    // The cuticle and polished back share a grazing angle. Integrate
+    // its Fresnel rise away as the footprint covers the whole surface.
+    let grazing = 1.0 - saturate(abs(dot(n,eye)));
+    let square = grazing*grazing;
+    let rise = square*square*grazing*(1.0-subpixel);
+    let sky_given = back + (1.0-back)*rise*smoothstep(0.0,0.04,back);
+    let sheen_share = select(0.0, m.sheen + (1.0-m.sheen)*rise, m.sheen > 0.0);
+    let cuticle = sheen_share*(1.0-sky_given);
     let indirect = (colour*ambient_light + through)*(1.0-sky_given-cuticle)
         + environment*cuticle + underside*m.back.rgb*sky_given;
     return indirect + direct*colour*(1.0-glint.x-added*share)
