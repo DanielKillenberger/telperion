@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { presetById } from "../src/browser/core";
-import { GROUPS } from "../src/browser/parameters.generated";
+import { presetById } from "telperion";
+import { GROUPS } from "telperion/internal/parameters";
 
 import { presetToParams } from "./family";
 import { changed, controls, matches, reset, resetAll, type Control } from "./panel";

@@ -7,12 +7,12 @@ import { createHash } from 'node:crypto';
 const output = process.env.GENERATION_OUTPUT;
 if (!output) throw Error('GENERATION_OUTPUT required');
 const completed = process.env.GENERATION_COMPLETED === '1';
-const server = await createServer({ server: { host: '127.0.0.1', port: 0 } });
+const server = await createServer({ configFile: 'vite.site.config.ts', server: { host: '127.0.0.1', port: 0 } });
 await server.listen();
 const url = `http://127.0.0.1:${server.httpServer.address().port}`;
 const flags = ['--no-sandbox','--enable-unsafe-webgpu','--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--ignore-gpu-blocklist'];
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||'/usr/bin/chromium',headless:false,args:flags});
-const result = {date:new Date().toISOString(),browser:browser.version(),flags,viewport:{width:1280,height:720},backend:'cpu',protocol:completed?'hero frame with renderer queue completion':'default camera frame submission and owned CPU output',wasmSha256:createHash('sha256').update(await readFile('src/browser/render/telperion_render_bg.wasm')).digest('hex'),rows:[],gaps:[...(completed?['display compositor presentation is not measured']:['GPU completion is not exposed: frame timing measures submission only']),'phone hardware','native rendering delivery','peak CPU/GPU memory','attachment setup separate from placement']};
+const result = {date:new Date().toISOString(),browser:browser.version(),flags,viewport:{width:1280,height:720},backend:'cpu',protocol:completed?'hero frame with renderer queue completion':'default camera frame submission and owned CPU output',wasmSha256:createHash('sha256').update(await readFile('packages/render/render/telperion_render_bg.wasm')).digest('hex'),rows:[],gaps:[...(completed?['display compositor presentation is not measured']:['GPU completion is not exposed: frame timing measures submission only']),'phone hardware','native rendering delivery','peak CPU/GPU memory','attachment setup separate from placement']};
 try {
  for (const preset of ['oregon-white-oak','norway-spruce']) for (const seed of [1,7]) {
   const page = await browser.newPage({viewport:result.viewport});
@@ -23,9 +23,9 @@ try {
   if (!navigation.url.startsWith(url)) throw Error('unexpected navigation: ' + JSON.stringify(navigation));
   const row = await page.evaluate(async ({preset,seed,completed})=>{
    const begin=performance.now();
-   const {createRenderer}=await import('/src/browser/render.ts');
+   const {createRenderer}=await import('/packages/render/render.ts');
    const {TreeEngine,presetById}=await import('/src/browser/core.ts');
-   const {presetToParams,toFamily}=await import('/harness/family.ts');
+   const {presetToParams,toFamily}=await import('/packages/render/family.ts');
    const family=toFamily({...presetToParams(presetById(preset)),seed});
    let device, hardware, deviceCount=0;
    const originalRequest=GPUAdapter.prototype.requestDevice;

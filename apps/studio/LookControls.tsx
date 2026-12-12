@@ -10,13 +10,13 @@
 
 import { useEffect, useState } from "react";
 
-import { PRESETS, type TreePreset } from "../src/browser/core";
+import { PRESETS, type TreePreset } from "telperion";
 import { Icon } from "./Dock";
 import { Portrait } from "./Portrait";
 import { fromRecipe, recipe, resetTree, savedTrees, sourceTree, updateTree, type SavedTree } from "./trees";
 
-import { fetchLook, showing, type Opened } from "./look";
-import { normalizeSeed, type GrowerParams } from "./params";
+import { fetchLook, showing, type Opened } from "@telperion/render/look";
+import { normalizeSeed, type GrowerParams } from "@telperion/render/params";
 
 export interface LookState {
   opened: Opened | null;

@@ -1,4 +1,4 @@
-import type { TimingReport } from "../src/browser/render";
+import type { TimingReport } from "./render";
 
 /** The timing session as the panel says it, and the old sweep's honesty
  *  rule kept word for word: WITHOUT A VALID VERDICT THERE IS NO

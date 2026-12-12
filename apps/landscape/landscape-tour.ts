@@ -1,6 +1,6 @@
-import { presetById } from "../src/browser/presets";
-import { WebForestRenderer } from "../src/browser/render/telperion_render.js";
-import { wire } from "../src/browser/wire";
+import { presetById } from "telperion/presets";
+import { WebForestRenderer } from "@telperion/render/bindings";
+import { wire } from "telperion/internal/wire";
 import {
   aimFromEye,
   cameraFromPose,
@@ -8,8 +8,8 @@ import {
   type CameraPose,
   type GroveCamera,
   type Vec3,
-} from "./grove-camera";
-import type { BuildProgress } from "./grove-hud";
+} from "@telperion/render/camera";
+import type { BuildProgress } from "@telperion/render/metrics";
 import type { LandscapeDensity } from "./landscape-hud";
 import type { LandscapeWorkerPool, PlacedTrees } from "./landscape-pool";
 

@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
  * checked here, before the module is generated, and the fix is printed as the
  * command to run. */
 const root = new URL('../', import.meta.url);
-const OUT = 'src/browser/render';
+const OUT = 'packages/render/render';
 // Cargo builds into CARGO_TARGET_DIR when set; the module is read from there.
 const TARGET = resolve(fileURLToPath(root), process.env.CARGO_TARGET_DIR ?? 'target');
 
@@ -49,8 +49,8 @@ execFileSync('wasm-bindgen', ['--target', 'web', '--omit-default-module-path', '
 const glueUrl = new URL(`${OUT}/telperion_render.js`, root);
 const glue = await readFile(glueUrl, 'utf8');
 await writeFile(glueUrl, glue.replace(/^[ \t]*\/\*\*[\s\S]*?\*\/\r?\n/gm, ''));
-// The module itself sits beside src/browser/render.ts for the dev server and
+// The module itself sits beside packages/render/render.ts for the dev server and
 // tests; it stays out of dist/ and the published npm package.
 const WASM = 'telperion-render.wasm';
-await copyFile(new URL(`${OUT}/telperion_render_bg.wasm`, root), new URL(`src/browser/${WASM}`, root));
-console.log(`Built the renderer module and its glue into ${OUT}/, the module beside src/browser/render.ts as ${WASM}.`);
+await copyFile(new URL(`${OUT}/telperion_render_bg.wasm`, root), new URL(`packages/render/${WASM}`, root));
+console.log(`Built the renderer module and its glue into ${OUT}/, the module beside packages/render/render.ts as ${WASM}.`);

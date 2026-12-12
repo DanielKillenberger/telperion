@@ -1,9 +1,9 @@
 import { expect, test, vi } from "vitest";
 
-import { loadModule } from "../src/browser/module";
-import { presetById } from "../src/browser/presets";
-import { WebForestRenderer, WebTreeWorker } from "../src/browser/render/telperion_render.js";
-import { wire } from "../src/browser/wire";
+import { loadModule } from "@telperion/render/module";
+import { presetById } from "telperion/presets";
+import { WebForestRenderer, WebTreeWorker } from "@telperion/render/bindings";
+import { wire } from "telperion/internal/wire";
 import type { CrownSummary } from "./landscape-worker";
 import { growValley, growthMetrics } from "./landscape-growth";
 import type { LandscapeWorkerPool } from "./landscape-pool";

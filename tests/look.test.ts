@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { presetById, type Family } from "../src/browser/core";
+import { presetById, type Family } from "telperion";
 
-import { presetToParams, toFamily } from "./family";
-import { fetchLook, open, showing } from "./look";
-import { writeRow } from "./rows";
+import { presetToParams, toFamily } from "@telperion/render/family";
+import { fetchLook, open, showing } from "@telperion/render/look";
+import { writeRow } from "@telperion/render/rows";
 
 /* A look on the dials (fn-166). The runner's look is written by the
    runner itself, so the family the harness draws is compared with the
@@ -26,7 +26,7 @@ function runnerLook(): { printed: string; body: Record<string, unknown> } {
   copyFileSync(FIXTURE, join(tuning, "1/result.json"));
   const printed = execFileSync(SPECIES, ["european-beech", "--look", "--run-dir", join(dir, "run")],
     { cwd: dir, encoding: "utf8" });
-  const body = JSON.parse(readFileSync(join(dir, "harness/looks/european-beech.json"), "utf8"));
+  const body = JSON.parse(readFileSync(join(dir, "apps/studio/looks/european-beech.json"), "utf8"));
   return { printed, body };
 }
 
@@ -89,7 +89,7 @@ describe("fetchLook", () => {
     const answers = [new Response("", { status: 404 }), new Response("<!doctype html>", { headers: { "content-type": "text/html" } })];
     for (const answer of answers) {
       const missing = (async () => answer) as typeof fetch;
-      await expect(fetchLook("gone", null, missing)).rejects.toThrow("look gone: the dev server has no /harness/looks/gone.json");
+      await expect(fetchLook("gone", null, missing)).rejects.toThrow("look gone: the dev server has no /apps/studio/looks/gone.json");
     }
     await expect(fetchLook("../secret", null, fetch)).rejects.toThrow("look ../secret: a look is named");
     const served = (async () => Response.json({ shellDepth: 0.5 })) as typeof fetch;

@@ -1,6 +1,6 @@
-import type { FrameStats, SceneRow, TimingReport } from "../src/browser/render";
+import type { FrameStats, SceneRow, TimingReport } from "@telperion/render";
 import { NumberBox } from "./dials";
-import { describeTiming } from "./timing";
+import { describeTiming } from "@telperion/render/timing";
 
 const moods = {
   Daylight: [135, 30, 3.064, 2.854, 2.374, 0.6],

@@ -1,7 +1,7 @@
 /* ------------------------------------------------------------------ *
  * A LOOK: A TREE SOMEBODY WANTS THE OWNER TO SEE
  *
- * A named file under `harness/looks/`, served by the dev server and
+ * A named file under `apps/studio/looks/`, served by the dev server and
  * never committed. `species <id> --look` writes a run's kept tree there
  * with the families core makes of it; a host drops a plain overlay (the
  * JSON `headless --family` takes) there to show a candidate without a
@@ -10,14 +10,14 @@
  * family, and the harness refuses to draw a tree that differs from it.
  * ------------------------------------------------------------------ */
 
-import { presetById, type Family } from "../src/browser/core";
-import { PARAMETERS } from "../src/browser/parameters.generated";
+import { presetById, type Family } from "telperion";
+import { PARAMETERS } from "telperion/internal/parameters";
 
 import { presetToParams, toFamily } from "./family";
 import type { GrowerParams } from "./params";
 
 /** Where the dev server serves looks from. */
-export const LOOKS = "/harness/looks";
+export const LOOKS = "/apps/studio/looks";
 
 /** Where a runner's look comes from, as the panel says it. */
 export interface LookSource {

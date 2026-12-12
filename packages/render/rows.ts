@@ -9,8 +9,8 @@
  * shows.
  * ------------------------------------------------------------------ */
 
-import type { Family } from "../src/browser/core";
-import { PARAMETERS, type Parameter } from "../src/browser/parameters.generated";
+import type { Family } from "telperion";
+import { PARAMETERS, type Parameter } from "telperion/internal/parameters";
 
 /** A row's value: a number, a switch, or unset where the row is optional. */
 export type Value = number | boolean | undefined;

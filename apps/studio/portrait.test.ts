@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { PRESETS, TreeEngine } from "../src/browser/core";
+import { PRESETS, TreeEngine } from "telperion";
 import { portrait, SIZE } from "./portrait-raster";
 
 const hash = (image: Uint8ClampedArray) => createHash("sha256").update(image).digest("hex");

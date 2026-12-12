@@ -1,6 +1,6 @@
-import { presetById } from "../src/browser/presets";
-import { wire } from "../src/browser/wire";
-import { WebForestRenderer } from "../src/browser/render/telperion_render.js";
+import { presetById } from "telperion/presets";
+import { wire } from "telperion/internal/wire";
+import { WebForestRenderer } from "@telperion/render/bindings";
 import type { LandscapeDensity, LandscapeProgress } from "./landscape-hud";
 import { HERO_SPACING_MS, type GrowthMesh, type LandscapeWorkerPool, type PlacedTrees, type Placement } from "./landscape-pool";
 import { STAND_PRESET, type LandscapeTreeSpec } from "./landscape-tour";

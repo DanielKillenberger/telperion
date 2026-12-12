@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { PRESETS } from "../src/browser/core";
-import { PARAMETERS, type Parameter } from "../src/browser/parameters.generated";
+import { PRESETS } from "telperion";
+import { PARAMETERS, type Parameter } from "telperion/internal/parameters";
 
 import { admit, readRow, shownRows, slider } from "./rows";
 

@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { presetById } from '../src/browser/presets';
-import { wire } from '../src/browser/wire';
+import { presetById } from 'telperion/presets';
+import { wire } from 'telperion/internal/wire';
 
 type Core = WebAssembly.Exports & {
   memory: WebAssembly.Memory;

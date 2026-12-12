@@ -1,5 +1,5 @@
-import { initializeTreeCore, type Family } from "../src/browser/core";
-import { toFamily } from "./family";
+import { initializeTreeCore, type Family } from "telperion";
+import { toFamily } from "@telperion/render/family";
 import { portrait, SIZE } from "./portrait-raster";
 import { fromRecipe } from "./trees";
 

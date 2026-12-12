@@ -7,8 +7,8 @@ import {
   type Submitted,
   type TimingReport,
   type View,
-} from "../src/browser/render";
-import type { Family } from "../src/browser/presets";
+} from "./render";
+import type { Family } from "telperion/presets";
 
 import { eyeOf, orbitOf, pan, push, turn, type Orbit } from "./orbit";
 

@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
-import { NORWAY_SPRUCE, OREGON_WHITE_OAK } from "../src/browser/presets";
-import type { Family } from "../src/browser/presets";
-import type { Growth, Submitted } from "../src/browser/render";
-import { wire } from "../src/browser/wire";
+import { NORWAY_SPRUCE, OREGON_WHITE_OAK } from "telperion/presets";
+import type { Family } from "telperion/presets";
+import type { Growth, Submitted } from "@telperion/render";
+import { wire } from "telperion/internal/wire";
 import {
   DRAWS_A_YEAR,
   draw,

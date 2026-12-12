@@ -1,7 +1,7 @@
 import { WebRenderer, type WebGrowth } from "./render/telperion_render.js";
 import { loadModule } from "./module";
-import type { Family } from "./presets";
-import { wire } from "./wire";
+import type { Family } from "telperion/presets";
+import { wire } from "telperion/internal/wire";
 
 /* ------------------------------------------------------------------ *
  * THE RENDERER, AS A PAGE HOLDS IT

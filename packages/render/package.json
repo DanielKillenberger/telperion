@@ -1,0 +1,24 @@
+{
+  "name": "@telperion/render",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./render.ts",
+    "./bindings": "./render/telperion_render.js",
+    "./family": "./family.ts",
+    "./rows": "./rows.ts",
+    "./params": "./params.ts",
+    "./panel": "./panel.ts",
+    "./orbit": "./orbit.ts",
+    "./look": "./look.ts",
+    "./timing": "./timing.ts",
+    "./rust-stage": "./rust-stage.ts",
+    "./latest-build": "./latest-build.ts",
+    "./module": "./module.ts",
+    "./camera": "./camera.ts",
+    "./metrics": "./metrics.ts"
+  },
+  "dependencies": {
+    "telperion": "file:../.."
+  }
+}

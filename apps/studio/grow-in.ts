@@ -1,6 +1,6 @@
-import type { Family } from "../src/browser/presets";
-import type { Growth, Submitted } from "../src/browser/render";
-import { wire } from "../src/browser/wire";
+import type { Family } from "telperion/presets";
+import type { Growth, Submitted } from "@telperion/render";
+import { wire } from "telperion/internal/wire";
 
 /* ------------------------------------------------------------------ *
  * THE TREE GROWS IN (fn-270 R6; host rulings, 2026-10-14)

@@ -53,7 +53,7 @@ shed nodes with their death year and keeps their slots and topology unchanged;
 reads filter dead wood and order the structural segment before local nodes.
 The legacy full-envelope builder retains its existing compaction path.
 The core uses pinned pure-Rust `libm` for transcendental functions. Run
-`npm run wasm:build && npx vitest run harness/parity.test.ts` to compare the
+`npm run wasm:build && npx vitest run tests/parity.test.ts` to compare the
 five preset node buffers byte for byte across native and wasm targets.
 The native `Specimen::build(&family)` path starts at a seedling and grows to
 `family.age`; `advance(years)` continues its retained frontiers. Age supports
@@ -193,7 +193,7 @@ of the preceding bytes. Lengths and native indices encode as u64; unlimited
 canopy counts encode as UINT64_MAX, compacted identity indices as UINT32_MAX.
 The adapters restore native sentinels on import. Invalid size, schema, checksum
 or payload refuses before replacement. The current staging limit is 512 MiB.
-`harness/parity.test.ts` exchanges snapshots in both directions between native
+`tests/parity.test.ts` exchanges snapshots in both directions between native
 and wasm, advances them, and compares earlier and frontier node/placement bytes
 for every preset.
 

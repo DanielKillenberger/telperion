@@ -17,24 +17,24 @@
 
 import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 
-import { type TreePreset } from "../src/browser/core";
-import type { FrameStats, SceneRow, Submitted, TimingReport, View } from "../src/browser/render";
+import { type TreePreset } from "telperion";
+import type { FrameStats, SceneRow, Submitted, TimingReport, View } from "@telperion/render";
 
 import { Trees, useLook } from "./LookControls";
 import { Dials, Studio } from "./dials";
-import { presetToParams, toFamily } from "./family";
+import { presetToParams, toFamily } from "@telperion/render/family";
 import {
   OPENING_PARAMS,
   type GrowerParams,
   normalizeSeed,
   randomSeed,
-} from "./params";
-import { createStage, type Stage } from "./rust-stage";
+} from "@telperion/render/params";
+import { createStage, type Stage } from "@telperion/render/rust-stage";
 import { type Held, type Job, type Kind, release, stageRun } from "./grow-in";
-import { latestBuild } from "./latest-build";
+import { latestBuild } from "@telperion/render/latest-build";
 import { Lighting, Telemetry } from "./Lighting";
 import { Dock, Icon } from "./Dock";
-import { changed, controls } from "./panel";
+import { changed, controls } from "@telperion/render/panel";
 import { fromRecipe, sourceTree } from "./trees";
 import "./grower-dev.css";
 

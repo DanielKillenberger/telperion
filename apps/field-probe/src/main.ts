@@ -7,11 +7,14 @@ import type { Case, Message, Timed } from "./worker";
 
 /* 0.1.4's end-to-end time per tree (TEST5.md, PROBE.md). */
 const OLD: Record<string, number> = { "oregon-white-oak": 290, "silver-birch": 350, "norway-spruce": 240 };
-const SPECIES = ["oregon-white-oak", "silver-birch", "norway-spruce", "date-palm"];
+declare const __PROBE_PRESETS__: (Case["preset"] & { id: string })[];
+const SPECIES = __PROBE_PRESETS__;
 const SEEDS = [1, 1234, 5678];
 
 const cases: Case[] = [];
-for (let round = 0; round < 2; round++) for (const species of SPECIES) for (const seed of SEEDS) cases.push({ species, seed });
+for (let round = 0; round < 2; round++) for (const preset of SPECIES) {
+  for (const seed of SEEDS) cases.push({ species: preset.id, seed, preset });
+}
 
 const rows: Timed[] = [];
 const status = (text: string) => { const s = document.querySelector("#status"); if (s) s.textContent = text; };

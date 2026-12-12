@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  CAMERA_PRESETS, cameraFromPose, dollyWheel, eyeOfCamera, flyStep, lookDrag, orbitDrag, panDrag, zoomWheel,
+  cameraFromPose, dollyWheel, eyeOfCamera, flyStep, lookDrag, orbitDrag, panDrag, zoomWheel,
   type GroveCamera, type Vec3,
-} from "./grove-camera";
-
-import { RESUME_BLEND_S, stepBlendPose } from "./landscape-tour";
+} from "@telperion/render/camera";
+import { CAMERA_PRESETS } from "./grove-camera";
 
 const pose = { position: [12, 20, 30], target: [12, 20, -70] } as const;
 const start = cameraFromPose(pose);
@@ -78,17 +77,4 @@ it("keeps Grove flight on the visible ray after panning to the eye floor", () =>
   const moved = flyStep(cam, new Set(["KeyW"]), 0.1);
   expect(moved.target[1]).toBe(cam.target[1]);
   expect(moved.target[2]).toBeLessThan(cam.target[2]);
-});
-
-it("resumes through a half-turn without crossing the eye or reversing as the tour moves", () => {
-  const blend = { from: pose, elapsed: 0 };
-  const aim = (x: number) => ({ position: pose.position, target: [x, 20, 130] as const });
-  const mid = stepBlendPose(blend, aim(12.01), RESUME_BLEND_S / 2).pose;
-  expect(mid.target[0]).toBeCloseTo(112, 4);
-  expect(Math.hypot(...ray(cameraFromPose(mid)))).toBeCloseTo(100);
-  const next = stepBlendPose(blend, aim(11.99), 0.01).pose;
-  expect(next.target[0]).toBeGreaterThan(110);
-  const end = stepBlendPose(blend, aim(11.98), RESUME_BLEND_S);
-  expect(end.done).toBe(true);
-  close(end.pose.target, aim(11.98).target);
 });

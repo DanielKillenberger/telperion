@@ -23,7 +23,7 @@ try {
       pending.push(module.getCompilationInfo());
       return module;
     };
-    const { createRenderer } = await import('/src/browser/render.ts');
+    const { createRenderer } = await import('/packages/render/render.ts');
     const renderer = await createRenderer(document.querySelector('canvas'));
     try {
       const reports = await Promise.all(pending);

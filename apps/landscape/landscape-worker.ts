@@ -1,5 +1,5 @@
-import { loadModule } from "../src/browser/module";
-import { WebForestRenderer, WebTreeWorker } from "../src/browser/render/telperion_render.js";
+import { loadModule } from "@telperion/render/module";
+import { WebForestRenderer, WebTreeWorker } from "@telperion/render/bindings";
 
 export interface CrownSummary {
   readonly center: [number, number, number];

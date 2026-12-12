@@ -7,12 +7,12 @@
  * finds one by its words.
  * ------------------------------------------------------------------ */
 
-import type { Family } from "../src/browser/core";
+import type { Family } from "telperion";
 import {
   GROUPS,
   type Group,
   type Parameter,
-} from "../src/browser/parameters.generated";
+} from "telperion/internal/parameters";
 import { readRow, shownRows, writeRow } from "./rows";
 
 /** One control: a catalogue row. */

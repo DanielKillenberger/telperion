@@ -1,5 +1,5 @@
-import type { Family, TreeOutput } from "../src/browser/core";
-import { LEAF_WORDS, leafPosition, leafRotation, leafScale, leafWords, type Vector } from "../src/browser/leaf";
+import type { Family, TreeOutput } from "telperion";
+import { LEAF_WORDS, leafPosition, leafRotation, leafScale, leafWords, type Vector } from "telperion";
 
 export const SIZE = 180;
 

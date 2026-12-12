@@ -1,5 +1,4 @@
 import { defineConfig, type Plugin } from "vite";
-import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 
 /* The library call sites name their Wasm as `new URL("./name.wasm",
@@ -23,9 +22,7 @@ function wasmBesideEntry(): Plugin {
   };
 }
 
-/* Two builds out of one config.
- *
- * `vite build` emits the LIBRARY (`telperion.js`, `core.js`, `presets.js`,
+/* `vite build` emits the LIBRARY (`telperion.js`, `core.js`, `presets.js`,
  * `field.js`, `voxelize.js` + `telperion.wasm`): src/index.ts (the
  * engine-agnostic generator core, presets, wood normal decoder and packed
  * leaf helpers), src/field/index.ts (the slim growth-and-field entry a
@@ -33,12 +30,7 @@ function wasmBesideEntry(): Plugin {
  * its own entry), and src/browser/presets.ts (the presets as plain data with
  * no Wasm, fn-317). `telperion.wasm` is placed beside the entries by
  * `scripts/build-wasm.mjs` and fetched at run time, never inlined. The
- * reference WebGPU renderer (`src/browser/render.ts`) is excluded from the
- * npm package build and lives in the repo for the dev harness. The library
- * has no runtime dependencies, so nothing is left external.
- *
- * `vite` serves the HARNESS: the clay room the trees are judged in.
- * React is a dev dependency and appears nowhere in the library. */
+ * library has no runtime dependencies, so nothing is left external. */
 const CORE = /\/src\/(browser\/(core|wire)\.ts|wasm-source\.ts)$/;
 /* The presets compute their constants and touch nothing else; marked so,
  * an entry that never reads them (the field) does not import their chunk
@@ -47,7 +39,7 @@ const PURE = /\/src\/browser\/presets(\.generated)?\.ts$/;
 const chunk: [RegExp, string][] = [[CORE, "core"], [PURE, "presets"]];
 
 export default defineConfig({
-  plugins: [react(), wasmBesideEntry()],
+  plugins: [wasmBesideEntry()],
   build: {
     lib: {
       entry: {

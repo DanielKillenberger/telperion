@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { PRESETS } from "../src/browser/core";
-import { wire } from "../src/browser/wire";
+import { PRESETS } from "telperion";
+import { wire } from "telperion/internal/wire";
 
 import { presetToParams, toFamily } from "./family";
 import { DEFAULT_PARAMS } from "./params";

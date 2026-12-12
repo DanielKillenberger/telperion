@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ORDINARY } from "../src/browser/core";
+import { ORDINARY } from "telperion";
 import { presetToParams, toFamily } from "./family";
 
 it("carries every surface-detail control from the generated row through the panel", () => {

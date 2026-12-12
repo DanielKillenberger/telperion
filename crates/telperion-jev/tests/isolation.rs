@@ -39,7 +39,7 @@ fn failure_names_the_file_and_the_rule() {
 }
 
 #[test]
-fn a_render_subdirectory_of_the_browser_source_is_scanned() {
+fn the_renderer_workspace_is_scanned() {
     let root = std::env::temp_dir().join(format!(
         "jev-isolation-{}-{}",
         std::process::id(),
@@ -48,7 +48,7 @@ fn a_render_subdirectory_of_the_browser_source_is_scanned() {
             .unwrap()
             .as_nanos()
     ));
-    let dir = root.join("src/browser/render");
+    let dir = root.join("packages/render");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
         dir.join("bindings.ts"),
@@ -62,7 +62,7 @@ fn a_render_subdirectory_of_the_browser_source_is_scanned() {
     assert_eq!(
         hits,
         vec![IsolationHit {
-            file: PathBuf::from("src/browser/render/bindings.ts"),
+            file: PathBuf::from("packages/render/bindings.ts"),
             marker: ENDPOINT.to_string(),
         }]
     );

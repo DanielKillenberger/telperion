@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from "react";
-import type { SceneRow, View } from "../src/browser/render";
-import { normalizeAge, normalizeSeed } from "./params";
+import type { SceneRow, View } from "@telperion/render";
+import { normalizeAge, normalizeSeed } from "@telperion/render/params";
 
 const paths = {
   leaf: "M4 20 16 8M6 18C0 6 14 6 21 3c-1 11-2 18-15 15ZM10 14v-4m3 1h4",

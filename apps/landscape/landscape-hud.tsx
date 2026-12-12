@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-import type { BuildProgress, HudMetrics } from "./grove-hud";
+import type { BuildProgress, HudMetrics } from "@telperion/render/metrics";
 
 export type LandscapeDensity = 64 | 256 | 512 | 1024;
 export const LANDSCAPE_DENSITIES: readonly LandscapeDensity[] = [64, 256, 512, 1024];

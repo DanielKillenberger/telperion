@@ -13,7 +13,7 @@ use telperion_core::{catalogue, params, presets::Preset};
 
 /// Where the dev server serves looks from, under the repository root; the
 /// directory is ignored.
-pub const DIR: &str = "harness/looks";
+pub const DIR: &str = "apps/studio/looks";
 
 /// The dev server's address, as `npm run dev` serves it.
 pub const SERVER: &str = "http://localhost:5173";

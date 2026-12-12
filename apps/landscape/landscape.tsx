@@ -2,20 +2,20 @@ import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import { growValley, growthMetrics } from "./landscape-growth";
-import { loadModule } from "../src/browser/module";
-import { WebForestRenderer } from "../src/browser/render/telperion_render.js";
+import { loadModule } from "@telperion/render/module";
+import { WebForestRenderer } from "@telperion/render/bindings";
 import {
   bindGroveInput,
   cameraFromPose,
   eyeOfCamera,
   flyStep,
   type GroveCamera,
-} from "./grove-camera";
+} from "@telperion/render/camera";
 import {
   EMPTY_STATS,
   type ForestFrameStats,
   type HudMetrics,
-} from "./grove-hud";
+} from "@telperion/render/metrics";
 import {
   LandscapeHud,
   type LandscapeDensity,

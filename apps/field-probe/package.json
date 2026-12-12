@@ -1,0 +1,11 @@
+{
+  "name": "@telperion/field-probe",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm --prefix ../.. run wasm:build && vite ../.. --config ../../vite.site.config.ts --mode field-probe"
+  },
+  "dependencies": {
+    "telperion": "file:../.."
+  }
+}

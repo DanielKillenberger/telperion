@@ -23,7 +23,7 @@ try {
     for (const build of ['scripts/build-wasm.mjs', 'scripts/build-render.mjs']) {
       execFileSync(process.execPath, [build], { stdio: 'inherit', timeout: 900_000 });
     }
-    server = await createServer({ server: { host: '127.0.0.1', port: 0 } });
+    server = await createServer({ configFile: 'vite.site.config.ts', server: { host: '127.0.0.1', port: 0 } });
     await server.listen();
     process.env.BROWSER_URL = `http://127.0.0.1:${server.httpServer.address().port}`;
   }

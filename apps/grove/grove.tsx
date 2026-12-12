@@ -1,29 +1,26 @@
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import { loadModule } from "../src/browser/module";
-import { presetById } from "../src/browser/presets";
-import { WebForestRenderer } from "../src/browser/render/telperion_render.js";
-import { wire } from "../src/browser/wire";
+import { loadModule } from "@telperion/render/module";
+import { presetById } from "telperion/presets";
+import { WebForestRenderer } from "@telperion/render/bindings";
+import { wire } from "telperion/internal/wire";
 import {
   bindGroveInput,
   cameraFromPose,
-  cameraPresetsForScale,
   eyeOfCamera,
   flyStep,
-  type CameraPresetId,
-  type ForestScale,
   type GroveCamera,
   type Vec3,
-} from "./grove-camera";
+} from "@telperion/render/camera";
 import {
   EMPTY_STATS,
-  GroveHud,
   type BuildProgress,
   type ForestFrameStats,
   type HudMetrics,
-  type TierMode,
-} from "./grove-hud";
+} from "@telperion/render/metrics";
+import { cameraPresetsForScale, type CameraPresetId, type ForestScale } from "./grove-camera";
+import { GroveHud, type TierMode } from "./grove-hud";
 import "./grove.css";
 
 interface GroveTreeSpec {

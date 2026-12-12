@@ -1,9 +1,9 @@
-import { PRESETS, presetById } from "../src/browser/core";
-import { PARAMETERS } from "../src/browser/parameters.generated";
-import { presetToParams } from "./family";
-import { difference } from "./look";
-import { normalizeAge, normalizeSeed, OPENING_PARAMS, type GrowerParams } from "./params";
-import { admit, readRow, writeRow } from "./rows";
+import { PRESETS, presetById } from "telperion";
+import { PARAMETERS } from "telperion/internal/parameters";
+import { presetToParams } from "@telperion/render/family";
+import { difference } from "@telperion/render/look";
+import { normalizeAge, normalizeSeed, OPENING_PARAMS, type GrowerParams } from "@telperion/render/params";
+import { admit, readRow, writeRow } from "@telperion/render/rows";
 
 const bases = PRESETS.map(tree => ({ tree, family: presetToParams(tree).preset }));
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Renderer, SceneRow } from "../src/browser/render";
-import { OREGON_WHITE_OAK } from "../src/browser/presets";
+import type { Renderer, SceneRow } from "./render";
+import { OREGON_WHITE_OAK } from "telperion/presets";
 
 const state = vi.hoisted(() => ({
   wind: 0,
@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
   onResize: undefined as (() => void) | undefined,
 }));
 
-vi.mock("../src/browser/render", () => ({
+vi.mock("./render", () => ({
   createRenderer: async (_canvas: HTMLCanvasElement, onResize?: () => void): Promise<Renderer> => {
     state.onResize = onResize;
     return {

@@ -41,8 +41,8 @@ vi.mock("./render/telperion_render.js", () => ({
 }));
 
 const { createRenderer } = await import("./render");
-const { OREGON_WHITE_OAK } = await import("./presets");
-const { wire } = await import("./wire");
+const { OREGON_WHITE_OAK } = await import("telperion/presets");
+const { wire } = await import("telperion/internal/wire");
 const OAK = wire(OREGON_WHITE_OAK);
 const canvas = { clientWidth: 4, clientHeight: 4, width: 0, height: 0 } as unknown as HTMLCanvasElement;
 const flush = async () => { await new Promise(resolve => setTimeout(resolve, 0)); };

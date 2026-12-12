@@ -152,7 +152,7 @@ your weekly limit", a replay's missing answer as `replay: ...`).
 
 ## The look
 
-`species <id> --look` writes the tree Tune kept to `harness/looks/<id>.json`,
+`species <id> --look` writes the tree Tune kept to `apps/studio/looks/<id>.json`,
 an ignored path the dev server (`npm run dev`) serves, and prints the URL
 that opens it, `http://localhost:5173/?look=<id>&seed=<n>` at the
 revision's fixed seed. The file carries the overlay
@@ -173,7 +173,7 @@ A run with no kept tree is refused naming its `result.json`; an overlay row
 the preset's family does not have is refused naming its path, with core's
 replacement where the catalogue retired it. A look is also a plain
 overlay, the JSON `headless --family` takes: a host drops one at
-`harness/looks/<name>.json` and opens `?species=<preset>&look=<name>`,
+`apps/studio/looks/<name>.json` and opens `?species=<preset>&look=<name>`,
 and the harness lays it over that shipped preset, refusing a row the
 family lacks by its path.
 

@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from "react";
-import type { TreePreset } from "../src/browser/core";
-import { wire } from "../src/browser/wire";
+import type { TreePreset } from "telperion";
+import { wire } from "telperion/internal/wire";
 import type { Preview } from "./portrait-worker";
 
 type Sample = TreePreset | string;

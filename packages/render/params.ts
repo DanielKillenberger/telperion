@@ -8,7 +8,7 @@
  * a control without a line here.
  * ------------------------------------------------------------------ */
 
-import { ORDINARY, presetById, type Family } from "../src/browser/core";
+import { ORDINARY, presetById, type Family } from "telperion";
 import { presetToParams } from "./family";
 
 /** Seeds are unsigned 32-bit integers, and nothing else is a seed. */

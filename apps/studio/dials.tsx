@@ -1,8 +1,8 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { Changed } from "./changed";
-import { changed, controls, matches, reset, resetAll, type Control } from "./panel";
-import type { GrowerParams } from "./params";
-import { admit, readRow, slider, writeRow, type Value } from "./rows";
+import { changed, controls, matches, reset, resetAll, type Control } from "@telperion/render/panel";
+import type { GrowerParams } from "@telperion/render/params";
+import { admit, readRow, slider, writeRow, type Value } from "@telperion/render/rows";
 import { resetTree } from "./trees";
 
 export interface Editor {

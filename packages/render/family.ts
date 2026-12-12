@@ -1,4 +1,4 @@
-import type { Family, TreePreset } from "../src/browser/core";
+import type { Family, TreePreset } from "telperion";
 
 import type { GrowerParams } from "./params";
 

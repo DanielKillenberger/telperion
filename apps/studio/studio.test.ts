@@ -1,14 +1,14 @@
 import { createElement } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { PRESETS } from "../src/browser/core";
+import { PRESETS } from "telperion";
 import { AgeDial, position, years } from "./Dock";
 import { Lighting } from "./Lighting";
 import { tabs } from "./GrowerDev";
 import { Dials, Studio } from "./dials";
-import { presetToParams } from "./family";
-import { normalizeAge, OPENING_PARAMS } from "./params";
-import { shownRows, writeRow } from "./rows";
+import { presetToParams } from "@telperion/render/family";
+import { normalizeAge, OPENING_PARAMS } from "@telperion/render/params";
+import { shownRows, writeRow } from "@telperion/render/rows";
 import { fromRecipe, recipe, resetTree, savedTrees, updateTree } from "./trees";
 
 describe("age on the dock and in links", () => {

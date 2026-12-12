@@ -10,7 +10,7 @@ let server;
 try {
   if (!process.env.BROWSER_URL) {
     execFileSync(process.execPath, ['scripts/build-wasm.mjs'], { stdio: 'inherit', timeout: 600_000 });
-    server = await createServer({ server: { host: '127.0.0.1', port: 0 } });
+    server = await createServer({ optimizeDeps: { noDiscovery: true }, server: { host: '127.0.0.1', port: 0 } });
     await server.listen();
     process.env.BROWSER_URL = `http://127.0.0.1:${server.httpServer.address().port}`;
   }
