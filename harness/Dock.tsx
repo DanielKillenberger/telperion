@@ -21,14 +21,14 @@ export function Icon({ name }: { name: keyof typeof paths }) {
 }
 
 // The first 79 years get four times as much travel per year. Retain the
-// expanded end while scrubbing back so the track never moves under a drag.
+// expanded end while focused so pointer and keyboard edits can reverse.
 export const position = (age: number) => age <= 80 ? (age - 1) * 4 : 316 + age - 80;
 export const years = (x: number) => x <= 316 ? 1 + Math.round(x / 4) : 80 + x - 316;
 
 export function AgeDial({ age, onChange }: { age: number; onChange: (age: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const [dragEnd, setDragEnd] = useState<number | null>(null);
-  const end = Math.max(300, age, dragEnd ?? 0);
+  const [focusedEnd, setFocusedEnd] = useState<number | null>(null);
+  const end = Math.max(300, age, focusedEnd ?? 0);
   const invalid = draft !== null && normalizeAge(draft) === null;
   return <div className="age">
     <div className="line">
@@ -47,11 +47,8 @@ export function AgeDial({ age, onChange }: { age: number; onChange: (age: number
       <span>{invalid ? "Use 1+" : "years"}</span>
     </div>
     <input id="gd-age" aria-label="Age slider" aria-valuetext={age + " years"} type="range"
-      onPointerDown={event => {
-        event.currentTarget.setPointerCapture(event.pointerId);
-        setDragEnd(end);
-      }}
-      onLostPointerCapture={() => setDragEnd(null)}
+      onFocus={() => setFocusedEnd(end)}
+      onBlur={() => setFocusedEnd(null)}
       min={0} max={position(end)} step={1} value={position(age)}
       onKeyDown={event => {
         if (!event.key.startsWith("Arrow")) return;
