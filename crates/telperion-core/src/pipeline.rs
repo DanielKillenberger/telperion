@@ -89,8 +89,9 @@ impl Default for Request {
 /// is always grown in full; detail reads only what is realized from it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Detail {
-    /// Minimum wood radius (metres) to realize into fine twigs and traced
-    /// curve runs; `0.0` realizes every fine twig and run.
+    /// Detail floor in metres for fine twigs and bare curve runs. Shoots
+    /// below it share a bearing axis and keep its connection to the trunk.
+    /// Zero realizes every fine twig and run.
     pub min_wood_radius: f64,
     /// Target fraction of full foliage instances to pack `(0.0..=1.0]`;
     /// `1.0` packs every instance.

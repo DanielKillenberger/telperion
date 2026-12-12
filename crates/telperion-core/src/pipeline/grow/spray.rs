@@ -87,7 +87,7 @@ pub(super) fn append_transformed_aniso(
     }
 }
 
-fn build_conifer_frond(base: &Element, density: f64) -> Element {
+fn build_conifer_frond(base: &Element, density: f64) -> (Element, f64) {
     // `base.levels[0]` is a 1-ring needle (8 tris) for hero/far LOD;
     // `base.levels[1]` keeps both t=0.2 and t=0.8 rings (16 tris) so close-up
     // needles stay parallel-sided 4-sided shafts with blunt tips (never diamond
@@ -131,6 +131,7 @@ fn build_conifer_frond(base: &Element, density: f64) -> Element {
         0
     });
     let mut mid_needles = Vec::with_capacity(n_needles.div_ceil(4));
+    let mut axis_length = 0.0_f64;
     let golden = 2.399963229728653_f64;
 
     for i in 0..n_needles {
@@ -169,8 +170,8 @@ fn build_conifer_frond(base: &Element, density: f64) -> Element {
         let roll_up = Vec3::new(roll_j.sin_fixed() * 0.35, 0.82, 0.55);
         let dir = Vec3::new(rx * lateral, forward, rz * lateral + 0.05);
         let sc = (1.02 - 0.20 * f * f) * (0.85 + 0.26 * unit_f64(key_mix(k, 13, 14, 15)));
-        let seat_r = 0.0008;
-        let orig = Vec3::new(rx * seat_r, y_pos, rz * seat_r);
+        axis_length = axis_length.max(y_pos);
+        let orig = Vec3::new(0., y_pos, 0.);
         let v_off = positions.len() as u32;
         let use_fine = if i == 0 {
             &base.indices[..]
@@ -218,22 +219,44 @@ fn build_conifer_frond(base: &Element, density: f64) -> Element {
         &mut coords,
         has_coords,
     );
-    Element {
-        section_roundness: base.section_roundness,
-        positions,
-        indices,
-        coords,
-        anatomy: base.anatomy.clone(),
-        level_indices,
-        levels,
-        stalk: 0.0,
-    }
+    (
+        Element {
+            section_roundness: base.section_roundness,
+            positions,
+            indices,
+            coords,
+            anatomy: base.anatomy.clone(),
+            level_indices,
+            levels,
+            stalk: 0.0,
+        },
+        axis_length,
+    )
 }
 
-/// Build a real-scale composite spray from `base` given target per-instance optical area.
-pub fn build_composite_spray(base: Element, target_area: f64, traits: &Traits) -> Element {
+/// The composite and the length of wood between its origin and last attachment.
+pub fn build_composite_spray(
+    mut base: Element,
+    target_area: f64,
+    traits: &Traits,
+) -> (Element, f64) {
     if base.positions.is_empty() || traits.rosette_leaf_cap > 0.0 || traits.cauline_frac <= 0.0 {
-        return base;
+        return (base, 0.);
+    }
+    // Simplification collapses the connector onto the blade. Make the
+    // remaining triangles reach the connector foot, on every carried LOD.
+    if let (Some(anatomy), Some(finest)) = (&base.anatomy, base.levels.last()) {
+        let blade = anatomy.sections[0].start as u32;
+        let foot = base
+            .positions
+            .iter()
+            .position(|&p| p == Vec3::ZERO)
+            .expect("connector centre") as u32;
+        for idx in &mut base.level_indices[..finest.indices.start as usize] {
+            if *idx == blade {
+                *idx = foot;
+            }
+        }
     }
     let base_area = element_optical_area(&base);
     let ratio = target_area / base_area;
@@ -245,7 +268,7 @@ pub fn build_composite_spray(base: Element, target_area: f64, traits: &Traits) -
     }
     let k = ratio.round().clamp(1.0, 5.0) as usize;
     if k <= 1 {
-        return base;
+        return (base, 0.);
     }
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
@@ -256,12 +279,12 @@ pub fn build_composite_spray(base: Element, target_area: f64, traits: &Traits) -
         .lateral_planarity
         .max(traits.twig_plagiotropy)
         .clamp(0.0, 1.0);
-    let stem_len = 0.032 * (k as f64);
 
+    let axis_length = 0.032 * k as f64;
     let mut max_sc = 0.0_f64;
     for i in 0..k {
         let f = (i as f64) / ((k - 1).max(1) as f64);
-        let y_pos = f * stem_len;
+
         let phi_raw = (i as f64) * traits.phyllotaxis_rad;
         let side = if (i % 2) == 0 { 1.0 } else { -1.0 };
         let dir = if i + 1 == k {
@@ -279,7 +302,7 @@ pub fn build_composite_spray(base: Element, target_area: f64, traits: &Traits) -
         append_transformed_aniso(
             &base,
             &base.indices,
-            Vec3::new(0.0, y_pos, 0.0),
+            Vec3::new(0., f * axis_length, 0.),
             dir,
             Vec3::new(0.0, 0.0, 1.0),
             sc,
@@ -324,14 +347,17 @@ pub fn build_composite_spray(base: Element, target_area: f64, traits: &Traits) -
             deviation: 0.0,
         });
     }
-    Element {
-        section_roundness: base.section_roundness,
-        positions,
-        indices,
-        coords,
-        anatomy: base.anatomy.clone(),
-        level_indices,
-        levels,
-        stalk: 0.0,
-    }
+    (
+        Element {
+            section_roundness: base.section_roundness,
+            positions,
+            indices,
+            coords,
+            anatomy: base.anatomy.clone(),
+            level_indices,
+            levels,
+            stalk: 0.0,
+        },
+        axis_length,
+    )
 }

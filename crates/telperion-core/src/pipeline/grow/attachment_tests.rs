@@ -135,3 +135,81 @@ fn packed_bases_touch_emitted_wood() {
     }
     assert!(worst < 0.0005, "worst gap {worst} m");
 }
+
+// Trace every support, even when the optical area assigned it no instance.
+#[test]
+fn every_span_is_a_straight_wood_run_and_forks_share_nodes() {
+    use crate::tree::NodeKind;
+    use std::collections::HashMap;
+    let key = |p: Vec3| [p.x.to_bits(), p.y.to_bits(), p.z.to_bits()];
+    for preset in [
+        Preset::NorwaySpruce,
+        Preset::OregonWhiteOak,
+        Preset::SilverBirch,
+        Preset::EuropeanBeech,
+        Preset::Telperion,
+        Preset::Laurelin,
+        Preset::Ordinary,
+    ] {
+        for floor in [0., 0.0015, 0.014] {
+            let mut family = preset.parameters();
+            family.skeleton.seed = 101;
+            family.age = 25.;
+            let built = pipeline::build(
+                &family,
+                Request {
+                    detail: Detail {
+                        min_wood_radius: floor,
+                        foliage_prefix: 0.25,
+                    },
+                    ..Request::drawn()
+                },
+            )
+            .unwrap();
+            let tree = &built.skeleton.tree;
+            let curve = built.outputs.curve.unwrap();
+            let ends: HashMap<_, _> = curve
+                .runs
+                .iter()
+                .filter(|run| run.count == 2)
+                .map(|run| {
+                    let i = run.first as usize;
+                    (key(curve.points[i + 1].centre), curve.points[i])
+                })
+                .collect();
+            let mut forks = 0;
+            let mut spans = 0;
+            let mut worst = 0_f64;
+            for bearer in &tree.carried.as_ref().unwrap().bearers {
+                assert!(!bearer.spans.is_empty());
+                for span in &bearer.spans {
+                    let tip = &tree.nodes[span.node as usize];
+                    assert_eq!(tip.kind, NodeKind::Twig);
+                    let base = &tree.nodes[tip.parent.unwrap() as usize];
+                    if base.branch != tip.branch && base.kind == NodeKind::Twig {
+                        forks += 1;
+                        assert_eq!(span.node, tip.branch);
+                        assert_eq!(
+                            tree.nodes[base.branch as usize].parent,
+                            Some(bearer.node_idx as u32)
+                        );
+                    }
+                    let socket = ends[&key(tip.position)];
+                    let dir = socket.normal.cross(socket.binormal);
+                    let offset = base.position - socket.centre;
+                    worst = worst.max(offset.cross(dir).length());
+                    assert!(dir.dot(tip.position - base.position) > 0.);
+                    spans += 1;
+                }
+            }
+            eprintln!(
+                "{preset:?} {floor}: {spans} spans {forks} forks, maximum axis error {worst}"
+            );
+            assert!(spans > 0);
+            if floor == 0. {
+                assert!(forks > 0);
+            }
+            assert!(worst < 1e-7);
+        }
+    }
+}

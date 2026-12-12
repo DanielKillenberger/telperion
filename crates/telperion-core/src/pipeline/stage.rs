@@ -14,6 +14,8 @@ use crate::{
 
 /// Stage 3's artifacts: what the leaves and the field read.
 pub(super) struct Prepared {
+    #[cfg_attr(not(feature = "geometry"), allow(dead_code))]
+    pub(super) axis_length: f64,
     pub(super) element: Option<Element>,
     pub(super) leaf_plan: Option<plan::Plan>,
     /// The quantisation box, present exactly where leaves are placed.
@@ -24,7 +26,7 @@ pub(super) struct Prepared {
 
 /// Build the drawn leaf element for `tree`: composite spray when the tree carries
 /// a closed-loop cauline crown (and no apical rosette), else the single element.
-pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> Element {
+pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> (Element, f64) {
     #[cfg(feature = "geometry")]
     if input.canopy.rosette_fronds <= 0.0 {
         if let Some(carried) = tree.carried.as_ref() {
@@ -34,7 +36,7 @@ pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> Elem
     }
     #[cfg(not(feature = "geometry"))]
     let _ = (tree, input);
-    raw
+    (raw, 0.)
 }
 
 /// The element and the leaf plan, each only where read, and the box where
@@ -99,9 +101,12 @@ pub(super) fn prepare(
         }
         ms = (request.clock)() - start;
     }
+    let mut axis_length = 0.;
     if request.leaves {
         if let Some(raw) = element.take() {
-            element = Some(leaf_element(tree, input, raw));
+            let (drawn, length) = leaf_element(tree, input, raw);
+            element = Some(drawn);
+            axis_length = length;
         }
     }
     // Leaves are placed only where the geometry is compiled in.
@@ -117,6 +122,7 @@ pub(super) fn prepare(
     #[cfg(not(feature = "geometry"))]
     let reference = places.then_some(Reference::default());
     Ok(Prepared {
+        axis_length,
         element,
         leaf_plan,
         reference,

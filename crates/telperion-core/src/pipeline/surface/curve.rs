@@ -133,7 +133,8 @@ pub(crate) fn traced(tree: &Tree, height: f64, params: &SurfaceParams) -> Result
 /// The curve with its paths, tracing only runs whose widest ring reaches
 /// `min_radius` metres; the widest run is always traced, and `0.0` traces
 /// every run (generation-time detail, R1). A kept run whose parent run was
-/// left out hangs from its nearest traced ancestor.
+/// left out hangs from its nearest traced ancestor. Bearing shoots and
+/// their ancestors remain connected even below the detail floor.
 pub(crate) fn traced_with(
     tree: &Tree,
     height: f64,
@@ -167,10 +168,21 @@ pub(crate) fn traced_with(
     let mut scratch = Scratch::new(at.longest()?)?;
     let mut ordered = rings::rank(at, &mut scratch)?;
     if min_radius > 0.0 {
+        let mut supports = filled(paths.runs.len(), false)?;
+        if tree.carried.is_some() {
+            // Paths are parent-first. Keep the complete connection from
+            // each realized shoot back to the trunk, pruning bare wood.
+            for (id, run) in paths.runs.iter().enumerate().rev() {
+                supports[id] |= paths.pinned[paths.nodes[run.start + 1]];
+                if supports[id] && run.parent != usize::MAX {
+                    supports[run.parent] = true;
+                }
+            }
+        }
         let mut rank = 0usize;
-        ordered.retain(|&(_, largest)| {
+        ordered.retain(|&(id, largest)| {
             rank += 1;
-            rank == 1 || largest >= min_radius
+            rank == 1 || largest >= min_radius || supports[id]
         });
     }
     out.points = reserved(paths.nodes.len() + paths.runs.len())?;
