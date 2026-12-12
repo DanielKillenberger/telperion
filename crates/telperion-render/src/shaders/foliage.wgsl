@@ -256,10 +256,16 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let mirrors = LeafMirrors(u.leaf_reflection, u.reflectance.y, u.reflectance.z,
         sqrt(mix(polish*polish,1.0,subpixel)), u.canopy.w);
     let mirror = reflect(-eye,n);
-    let blur = select(rough,mirrors.polish,!front && mirrors.back.w > 0.0);
-    let environment = valley_env_radiance(mirror,blur)*light.exposed*own;
+    // A polished underside contributes its own reflection. The cuticle
+    // keeps its filtered roughness as the reflected share grows from zero.
+    let sky_share = light.exposed*own;
+    let environment = valley_env_radiance(mirror,rough)*sky_share;
+    var underside = vec3f(0.0);
+    if (!front && mirrors.back.w > 0.0) {
+        underside = valley_env_radiance(mirror,mirrors.polish)*sky_share;
+    }
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
-        environment,mirrors,front,margin,rough,subpixel);
+        environment,underside,mirrors,front,margin,rough,subpixel);
     // A flower's stalk is the shoot's young wood (fn-253): its colour under
     // the light the face reads, with nothing passed through or mirrored.
     if (in.stalk > 0.5) {

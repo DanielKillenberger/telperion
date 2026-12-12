@@ -134,7 +134,7 @@ struct LeafMirrors {
 
 fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec3f,
     colour: vec3f, ambient_light: vec3f, through: vec3f, environment: vec3f,
-    m: LeafMirrors, front: bool, margin: f32, rough: f32, subpixel: f32) -> vec3f {
+    underside: vec3f, m: LeafMirrors, front: bool, margin: f32, rough: f32, subpixel: f32) -> vec3f {
     let back = select(m.back.w,0.0,front);
     let cosine = max(dot(n,sun),0.0);
     var glint = vec2f(0.0);
@@ -147,19 +147,23 @@ fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec
         }
         if (back > 0.0) {
             silver = highlight(n,sun,eye,back,m.polish);
+            silver.x *= smoothstep(0.0,0.04,back);
         }
         if (m.rim > 0.0 && margin > 0.0) {
             rim = highlight(n,sun,eye,m.rim,m.polish);
+            rim.x *= smoothstep(0.0,0.04,m.rim);
         }
     }
     let added = silver.x + margin*rim.x;
     let share = min(1.0, (1.0-glint.x)/max(added,1e-6));
     let metal = (m.back.rgb*(silver.x*silver.y) + colour*(margin*rim.x*rim.y))*share;
     let visible = select(-n,n,dot(n,eye)>=0.0);
-    let sky_given = mix(sheen(visible,eye,back),back,subpixel);
+    // As the metal coverage vanishes so must its grazing reflection.
+    let coverage = smoothstep(0.0,0.04,back);
+    let sky_given = mix(back,sheen(visible,eye,back),coverage*(1.0-subpixel));
     let cuticle = mix(sheen(visible,eye,m.sheen),m.sheen,subpixel)*(1.0-sky_given);
     let indirect = (colour*ambient_light + through)*(1.0-sky_given-cuticle)
-        + environment*(m.back.rgb*sky_given + cuticle);
+        + environment*cuticle + underside*m.back.rgb*sky_given;
     return indirect + direct*colour*(1.0-glint.x-added*share)
         + incident*cosine*(metal + glint.x*glint.y);
 }
