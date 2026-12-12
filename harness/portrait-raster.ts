@@ -23,6 +23,7 @@ function colors(family: Family) {
     shoot: display([m.shootRed, m.shootGreen, m.shootBlue]),
     bark: display([m.barkRed, m.barkGreen, m.barkBlue]),
     leaf: display(leaf),
+    withered: display([m.leafDeadRed, m.leafDeadGreen, m.leafDeadBlue]),
     bloom: display([m.bloomFrontRed, m.bloomFrontGreen, m.bloomFrontBlue]),
   };
 }
@@ -86,6 +87,11 @@ export function portrait(family: Family, tree: TreeOutput): Uint8ClampedArray<Ar
     for (let i = 1; i < batch.positions.length; i += 3) length = Math.max(length, batch.positions[i]);
     for (let i = 0; i < batch.leaves.length / LEAF_WORDS; i++) {
       const words = leafWords(batch.leaves, i);
+      // The sign bit marks a stalk in the organ buffer and a dead leaf
+      // in foliage. leafScale returns the magnitude for both.
+      const marked = (words[2] & 0x80000000) !== 0;
+      if (bloom && marked) continue;
+      const tint = bloom ? palette.bloom : marked ? palette.withered : palette.leaf;
       const [x, y, z] = leafPosition(words, batch.reference);
       const size = leafScale(words) * length;
       if (!size) continue;
@@ -95,7 +101,7 @@ export function portrait(family: Family, tree: TreeOutput): Uint8ClampedArray<Ar
       for (let k = 0; k < steps; k++) {
         const along = size * k / steps;
         dab(cx + (x + along * axis[0]) * scale, cy - (y + along * axis[1]) * scale, z + along * axis[2],
-          bloom ? 1.1 : 1.45, bloom ? palette.bloom : palette.leaf, light);
+          bloom ? 1.1 : 1.45, tint, light);
       }
     }
   }

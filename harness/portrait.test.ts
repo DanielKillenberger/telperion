@@ -20,7 +20,12 @@ it("projects each shipped sample with a distinct silhouette and transparent marg
     expect(alpha.slice(0, SIZE).some(Boolean)).toBe(false);
     silhouettes.add(hash(alpha));
     if (output.organ) {
-      expect(hash(portrait(family, { ...output, organ: undefined }))).not.toBe(hash(pixels));
+      const bare = hash(portrait(family, { ...output, organ: undefined }));
+      expect(bare).not.toBe(hash(pixels));
+      // A batch of stalks without florets contributes no flower marks.
+      const leaves = output.organ.leaves.slice();
+      for (let i = 2; i < leaves.length; i += 3) leaves[i] |= 0x80000000;
+      expect(hash(portrait(family, { ...output, organ: { ...output.organ, leaves } }))).toBe(bare);
     }
   }
   expect(silhouettes.size).toBe(PRESETS.length);
