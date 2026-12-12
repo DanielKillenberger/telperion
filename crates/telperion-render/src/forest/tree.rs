@@ -9,6 +9,7 @@ use crate::{
     device::{Gpu, RenderError, Result},
     forest::{
         arena::{FoliageArena, FoliageSpan, WoodArena, WoodSpan},
+        contact::local_contacts,
         curve_arena::{CurveSpan, ForestCurveArena},
         gpu_table::{FarWindState, ForestGpuTable, ForestMaterialGpu, ForestTreeGpu},
         hero_pool::{HeroSlot, HeroSource},
@@ -17,6 +18,7 @@ use crate::{
     scene::{BandShares, FrameInput, SceneRow},
     shadow::Light,
     view::View,
+    wind::Contact,
     Camera,
 };
 
@@ -248,7 +250,10 @@ impl ForestTree {
         world_row: &SceneRow,
         seconds: f32,
         wind_revision: u64,
+        contacts: &[Contact],
     ) -> bool {
+        slot.wind
+            .set_contacts(&local_contacts(&self.placement, contacts));
         let strength = world_row.wind_strength as f32;
         if strength > 0.0 {
             let world_rad = world_row.wind_direction.to_radians();
@@ -265,6 +270,12 @@ impl ForestTree {
                 local_dir_rad,
                 world_row.wind_gust as f32,
             );
+            slot.wind_gpu.upload(gpu, slot.wind.poses());
+            slot.wind_revision = wind_revision;
+            true
+        } else if slot.wind.touched() {
+            slot.wind_time = seconds;
+            slot.wind.advance_lagged(seconds, 0.0, 0.0, 0.0, 0.0);
             slot.wind_gpu.upload(gpu, slot.wind.poses());
             slot.wind_revision = wind_revision;
             true
@@ -316,6 +327,7 @@ impl ForestTree {
             leaf_reference: reference,
             motion: self.motion,
             wind_time: slot.wind_time,
+            contact_posed: slot.wind.contact_moved(),
             foliage_prefix: organ_prefix,
             scatter: 0.0,
             hero_fade: 0.0,

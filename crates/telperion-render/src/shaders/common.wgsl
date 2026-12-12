@@ -123,6 +123,8 @@ struct Uniforms {
     /// Core `MotionRig` spatial gust term: `(gust_wavelength, reserved, reserved, reserved)`.
     motion_gust: vec4<f32>,
     atlas_layers: vec4<u32>, // bark, leaf, reserved, reserved
+    /// A contact holds the limbs off rest with no wind to open their sway.
+    contact: vec4<f32>, // posed, reserved, reserved, reserved
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;

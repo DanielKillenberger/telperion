@@ -16,6 +16,7 @@
     "./latest-build": "./latest-build.ts",
     "./module": "./module.ts",
     "./camera": "./camera.ts",
+    "./contact": "./contact.ts",
     "./metrics": "./metrics.ts"
   },
   "dependencies": {

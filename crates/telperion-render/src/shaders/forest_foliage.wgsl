@@ -271,7 +271,7 @@ fn vertex(
     var local_pos = local_seat + rot * (mesh_pos * eff_scale);
     var local_nrm = rot * mesh_nrm;
 
-    if (u.wind.z > 0.0) {
+    if (u.wind.z > 0.0 || tree.wind_meta.y > 0.0) {
         let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
         let wind_blend = tree.wind_meta.z;
         if (limb_count > 0u && wind_blend > 0.0) {

@@ -55,7 +55,7 @@ fn wood(
         rest -= normal * radius * (1.0 - resolved * detail);
     }
     var local_pos = rest;
-    if (light.caster.y > 0.0) {
+    if (light.caster.y > 0.0 || tree.wind_meta.y > 0.0) {
         let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
         let wind_blend = tree.wind_meta.z * tree.shadow_meta.x;
         if (limb_count > 0u && wind_blend > 0.0) {
@@ -102,7 +102,7 @@ fn foliage(
     let placement = leaf_transform(words, tree.box_min_radius.xyz, tree.box_ext_prefix.xyz);
     let local_seat = placement[3].xyz;
     var local_pos = (placement * vec4<f32>(local, 1.0)).xyz;
-    if (light.caster.y > 0.0) {
+    if (light.caster.y > 0.0 || tree.wind_meta.y > 0.0) {
         let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
         let wind_blend = tree.wind_meta.z * tree.shadow_meta.x;
         if (limb_count > 0u && wind_blend > 0.0 && light.caster.w > 0.5) {

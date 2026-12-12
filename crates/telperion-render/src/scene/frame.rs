@@ -17,6 +17,8 @@ pub(crate) struct FrameInput<'a> {
     pub leaf_reference: telperion_core::foliage::Reference,
     pub motion: telperion_core::motion::MotionRig,
     pub wind_time: f32,
+    /// A contact holds the limbs off rest, opening their sway in calm.
+    pub contact_posed: bool,
     pub foliage_prefix: f32,
     /// The low sun's forward scatter share, `atmosphere.w` (fn-393).
     pub scatter: f32,
@@ -119,6 +121,7 @@ impl Scene {
             leaf_reference: self.leaf_reference,
             motion: self.motion,
             wind_time: self.wind_time,
+            contact_posed: self.contact_posed,
             foliage_prefix: self.foliage_prefix,
             scatter: self.scatter,
             hero_fade: 0.0,
@@ -425,6 +428,7 @@ fn build_uniforms(
         motion_branch,
         motion_gust,
         atlas_layers: [input.atlas_layers[0], input.atlas_layers[1], 0, 0],
+        contact: [f32::from(u8::from(input.contact_posed)), 0.0, 0.0, 0.0],
     }
 }
 

@@ -16,6 +16,7 @@ const fake = vi.hoisted(() => ({
   compiled: undefined as Promise<void> | undefined,
   created: 0,
   builds: [] as string[],
+  contacts: [] as number[][],
 }));
 
 vi.mock("./render/telperion_render.js", () => ({
@@ -32,6 +33,7 @@ vi.mock("./render/telperion_render.js", () => ({
         },
         growTo: (handle: { grow(age: number): number }, age: number) => handle.grow(age),
         drawGrowth: (_handle: unknown, at: number) => JSON.stringify({ foliageInstances: at }),
+        setContacts: (packed: Float32Array) => { fake.contacts.push([...packed]); },
         resize: () => undefined,
         dispose: () => undefined,
         free: () => undefined,
@@ -53,6 +55,7 @@ beforeEach(() => {
   fake.compiled = Promise.resolve();
   fake.created = 0;
   fake.builds = [];
+  fake.contacts = [];
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -124,3 +127,10 @@ it.each(["setTree", "beginGrowth"] as const)(
     expect(fake.builds).toEqual([]);
   },
 );
+
+it("setContacts hands the bindings each contact packed as seven floats", async () => {
+  const renderer = await createRenderer(canvas);
+  renderer.setContacts([{ centre: [0, 3, 1], radius: 0.5, push: [2, 0, 0] }]);
+  renderer.setContacts([]);
+  expect(fake.contacts).toEqual([[0, 3, 1, 0.5, 2, 0, 0], []]);
+});
