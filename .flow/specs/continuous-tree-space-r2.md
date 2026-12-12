@@ -29,3 +29,9 @@ See the [measurements and friction dispositions](../evidence/continuous-tree-spa
 ## Digest
 
 Compare matched Hero and valley views with R1. Accept against the live atlas, motion and resource checks above. The host owns publication.
+
+## Review corrections
+
+The first integration review identified cases the individual track checks missed. Keep invalid authored lobe depth for the existing validator. Fade the derived bark contribution with the shared ridge enable ramp, including both young and mature wood. Report these material dependencies in the catalogue for planning and expansion. Account for the changing crest height on tapered rings in the cluster error and in both CPU and GPU subdivision. Only the sunlight term depends on direct visibility under an overcast sky.
+
+The migrated bark probes validate their WGSL without requiring an adapter, fail if a device refuses the request and exercise both disabled ridge bakes through the production height decode.

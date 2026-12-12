@@ -118,7 +118,14 @@ impl Curve {
         for pair in kept.windows(2) {
             let (ga, gb) = (first + pair[0], first + pair[1]);
             let (a, b) = (&self.points[ga], &self.points[gb]);
-            let exact = exact_pieces(a, b, viewer, 0.5 * error, self.phase(a, b), self.lobe_depth);
+            let exact = exact_pieces(
+                a,
+                b,
+                viewer,
+                0.5 * error,
+                self.phase(a, b),
+                self.twisting().1,
+            );
             if tubes && (!exact.is_finite() || exact > MOST_PIECES as f64) {
                 return Err(Error::InvalidInput(
                     "coarse wood error below tessellation precision",
@@ -170,7 +177,14 @@ impl Curve {
             let span = &self.points[c.first as usize..(c.first + c.count) as usize];
             for w in span.windows(2) {
                 d.stretches += 1;
-                d.root_sag += sag(&w[0], &w[1], self.phase(&w[0], &w[1]), 0.0).sqrt();
+                d.root_sag += sag(
+                    &w[0],
+                    &w[1],
+                    self.phase(&w[0], &w[1]),
+                    self.twisting().1,
+                    0.0,
+                )
+                .sqrt();
             }
         }
         d
@@ -311,7 +325,7 @@ fn exact_pieces(
 ) -> f64 {
     let pixels = viewer.pixels_at(a.centre).max(viewer.pixels_at(b.centre));
     let count = |inset| {
-        (sag(a, b, phase, inset) * pixels / (8.0 * error))
+        (sag(a, b, phase, depth, inset) * pixels / (8.0 * error))
             .sqrt()
             .ceil()
     };
@@ -333,7 +347,7 @@ fn pieces(a: &CurvePoint, b: &CurvePoint, viewer: &Viewer, error: f64, phase: f6
 }
 
 /// What `pieces` cuts against, in metres: the stretch's sag uncut, times 8.
-fn sag(a: &CurvePoint, b: &CurvePoint, phase: f64, inset: f64) -> f64 {
+fn sag(a: &CurvePoint, b: &CurvePoint, phase: f64, depth: f64, inset: f64) -> f64 {
     let (ta, tb) = (tangent(a), tangent(b));
     let turn = ta.dot(tb).clamp(-1.0, 1.0).acos_fixed();
     let length = b.centre.distance(a.centre);
@@ -346,7 +360,15 @@ fn sag(a: &CurvePoint, b: &CurvePoint, phase: f64, inset: f64) -> f64 {
         .length()
         .max((chord - (ta + tb * 2.0) * (length / 3.0)).length());
     let radius = a.radius.max(b.radius);
-    (length * turn).max(6.0 * bent) + radius * phase * phase
+    // For a linear taper, the crest r·smoothstep(lo,hi,r) has maximum
+    // absolute second derivative 6hi/(hi-lo)² at the upper end of the fade.
+    let mut outline = radius * phase * phase;
+    if radius > 0.028 && a.radius.min(b.radius) < 0.115 && depth > 0.0 {
+        let fade = depth * (1.0 - crate::math::smoothstep(0.075, 0.15, depth));
+        let dr = (a.radius - b.radius) / 0.087;
+        outline += 6.0 * 0.115 * fade * dr * dr;
+    }
+    (length * turn).max(6.0 * bent) + outline
 }
 
 /// The sums a curve's most demanding view is bounded by (`Curve::demand`).

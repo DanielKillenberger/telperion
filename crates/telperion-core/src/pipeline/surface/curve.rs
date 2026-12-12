@@ -309,9 +309,9 @@ fn ring_extent(p: &CurvePoint) -> Vec3 {
 
 impl Curve {
     /// How fast twisting lobes turn, in lobe radians a metre along, and
-    /// their depth: (0, 0) where the outline is round or does not twist.
+    /// their depth, including the depth of untwisted flutes.
     pub(super) fn twisting(&self) -> (f64, f64) {
-        if self.lobes == 0 || self.lobe_depth == 0.0 || self.twist_rate == 0.0 {
+        if self.lobes == 0 || self.lobe_depth == 0.0 {
             return (0.0, 0.0);
         }
         let rate = std::f64::consts::TAU * self.twist_rate / self.height;
@@ -334,6 +334,8 @@ fn ladder(span: &[CurvePoint], (twist, depth): (f64, f64)) -> [f32; LEVELS] {
             let b = (a + step).min(last);
             let (pa, pb) = (&span[a], &span[b]);
             let length = (pb.along - pa.along).max(1e-12);
+            let crest = |r: f64| r * depth * super::section::fluting(r, depth);
+            let (ca, cb) = (crest(pa.radius), crest(pb.radius));
             for p in &span[a + 1..b] {
                 let t = ((p.along - pa.along) / length).clamp(0.0, 1.0);
                 let line = pa.centre + (pb.centre - pa.centre) * t;
@@ -342,7 +344,9 @@ fn ladder(span: &[CurvePoint], (twist, depth): (f64, f64)) -> [f32; LEVELS] {
                 // rings' phases stands `R·|d|·min(2, (nΔφ)²/8)` off it.
                 let phase = twist * (pb.along - pa.along);
                 let lobes = p.radius * depth * (phase * phase / 8.0).min(2.0);
-                worst = worst.max(p.centre.distance(line) + (p.radius - radius).abs() + lobes);
+                let taper = (crest(p.radius) - (ca + (cb - ca) * t)).abs();
+                worst =
+                    worst.max(p.centre.distance(line) + (p.radius - radius).abs() + lobes + taper);
             }
             a = b;
         }

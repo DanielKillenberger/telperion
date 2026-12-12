@@ -182,14 +182,31 @@ fn tapering_flutes_resolve_the_changing_crest() {
     for (p, radius) in points.iter_mut().zip([0.115, 0.0715, 0.028]) {
         p.radius = radius;
     }
-    let curve = Curve { points, height: 1.0, lobes: 4, lobe_depth: 0.05, ..Default::default() };
+    let curve = Curve {
+        points,
+        height: 1.0,
+        lobes: 4,
+        lobe_depth: 0.05,
+        ..Default::default()
+    };
     let errors = super::super::super::ladder(&curve.points, curve.twisting());
     assert!(errors[1] >= 0.0010874, "missing crest deviation {errors:?}");
     let viewer = Viewer {
-        eye: Vec3::new(0.0, 0.0, 10.0), forward: Vec3::new(0.0, 0.0, -1.0),
-        pixels_per_metre: 1000.0, near: 0.01, orthographic: true, planes: None,
+        eye: Vec3::new(0.0, 0.0, 10.0),
+        forward: Vec3::new(0.0, 0.0, -1.0),
+        pixels_per_metre: 1000.0,
+        near: 0.01,
+        orthographic: true,
+        planes: None,
     };
-    let count = exact_pieces(&curve.points[0], &curve.points[2], &viewer, 0.25, 0.0, curve.lobe_depth);
+    let count = exact_pieces(
+        &curve.points[0],
+        &curve.points[2],
+        &viewer,
+        0.25,
+        0.0,
+        curve.lobe_depth,
+    );
     let crest = |t: f64| {
         let radius = 0.115 - 0.087 * t;
         radius * (1.0 + 0.05 * crate::pipeline::surface::section::fluting(radius, 0.05))

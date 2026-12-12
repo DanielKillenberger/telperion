@@ -177,7 +177,12 @@ impl Inputs {
         let furrow = m.furrow_strength + mature * (m.mature_furrow_strength - m.furrow_strength);
         let mut surface = family.surface;
         let wood = family.traits.to_traits().branch_activity();
-        surface.lobe_depth += (0.9 - surface.lobe_depth) * 0.08 * furrow * wood;
+        // Keep invalid authored values intact for the surface check, in its
+        // original error order. Match the renderer's ridge enable ramp.
+        if (0.0..=0.9).contains(&surface.lobe_depth) {
+            let ridges = crate::math::smoothstep(0.0, 0.0001, m.ridge_scale);
+            surface.lobe_depth += (0.9 - surface.lobe_depth) * 0.08 * furrow * wood * ridges;
+        }
         Self::with_surface(family, grown_envelope(tree), surface)
     }
 

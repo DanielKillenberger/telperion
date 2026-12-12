@@ -16,7 +16,7 @@ fn capabilities() -> naga::valid::Capabilities {
     )
 }
 
-fn check(name: &str, source: &str) -> Result<(), String> {
+pub(crate) fn check(name: &str, source: &str) -> Result<(), String> {
     let module = naga::front::wgsl::parse_str(source)
         .map_err(|e| format!("{name}: {}", e.emit_to_string(source)))?;
     let flags = naga::valid::ValidationFlags::all();

@@ -224,6 +224,7 @@ fn furrows_follow_the_stem_and_fade_on_fine_wood() {
     use crate::{pipeline::Inputs, Family};
     let tree = stepped(true, false);
     let mut family = Family::default();
+    family.material.ridge_scale = 0.04;
     family.material.furrow_strength = 0.0;
     family.material.mature_furrow_strength = 1.0;
     family.material.mature_span = 0.2;
@@ -249,7 +250,10 @@ fn bark_sweep_preserves_disabled_ridges_and_invalid_authored_depth() {
     family.material.ridge_scale = 0.04;
     family.material.furrow_strength = 1.0;
     family.surface.lobe_depth = -0.01;
-    assert!(section(&family).validate().is_err(), "negative depth repaired by furrows");
+    assert!(
+        section(&family).validate().is_err(),
+        "negative depth repaired by furrows"
+    );
     family.surface.lobe_depth = 0.0;
     for onset in [0.0, 0.25] {
         family.material.mature_radius = onset;

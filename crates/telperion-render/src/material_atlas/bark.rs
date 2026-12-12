@@ -56,7 +56,7 @@ mod tests {
         probe(gpu, pair, layer, false)
     }
 
-    fn probe(gpu: &Gpu, pair: &Pair, layer: u32, young: bool) -> Vec<u8> {
+    fn probe_source(layer: u32, young: bool) -> String {
         let hero = shaders::wood(true);
         let sample = hero
             .split_once("struct BarkSample")
@@ -72,7 +72,7 @@ mod tests {
             .split_once("// End bark sample")
             .unwrap()
             .0;
-        let src = format!(
+        format!(
             r#"
 struct BarkSample{sample}
 fn bark_roughness{roughness}
@@ -93,8 +93,11 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
     }}
     result[id.x + 32u * id.y + 1024u * id.z] = vec2u(pack4x8unorm(first), pack4x8unorm(second));
 }}"#
-        );
-        let shader = shaders::module(gpu, "bark probe", src);
+        )
+    }
+
+    fn probe(gpu: &Gpu, pair: &Pair, layer: u32, young: bool) -> Vec<u8> {
+        let shader = shaders::module(gpu, "bark probe", probe_source(layer, young));
         let pipeline = gpu
             .device
             .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
@@ -145,7 +148,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
 
     #[test]
     fn same_bark_in_hero_and_nonzero_forest_slot() {
-        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        let Some(gpu) = super::super::test_gpu() else {
             return;
         };
         let mut hero = MaterialAtlas::new(&gpu);
@@ -168,7 +171,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
 
     #[test]
     fn mature_endpoint_only_changes_roughness_and_dormant_grain_changes_nothing() {
-        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        let Some(gpu) = super::super::test_gpu() else {
             return;
         };
         let mut atlas = MaterialAtlas::new(&gpu);
@@ -192,7 +195,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
 
     #[test]
     fn fixed_uv_walk_preserves_detail_across_every_bake_dial() {
-        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        let Some(gpu) = super::super::test_gpu() else {
             return;
         };
         let atlas = MaterialAtlas::new(&gpu);
@@ -237,7 +240,8 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
 
     #[test]
     fn lichen_fades_to_its_resolved_mean() {
-        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        crate::shader_tests::check("lichen probe", &probe_source(0, false)).unwrap();
+        let Some(gpu) = super::super::test_gpu() else {
             return;
         };
         let mut atlas = MaterialAtlas::new(&gpu);

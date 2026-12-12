@@ -136,7 +136,7 @@ crate::catalogue::rows! {
                 [2.0, 4.0]).span([6.0, 18.0]),
         },
         /// How many ridges run up around the trunk. Raising it gives the
-        /// bark more flutes; zero is a plain round bole.
+        /// bark more flutes; zero leaves the section unfluted.
         pub lobes: u32 = "lobes" "lobes" Rail::closed(0.0, 16.0) => [Expand] {
             wire: 79,
             check: input(Site::Surface, 2, "surface parameters"),
@@ -145,20 +145,16 @@ crate::catalogue::rows! {
             dial: bounded("surface_lobes", "how many ridges run up around the trunk", [2.0, 4.0]),
         },
         /// How deep the flutes between those ridges cut, as a share of the
-        /// wood's own radius. Raising it makes the fluting more pronounced. At
-        /// zero the bole is plainly round whatever the ridge count says, and any
-        /// rise starts cutting the flutes.
+        /// wood's own radius. Bark furrows add to this authored depth as a
+        /// function of stem girth, ridge scale and branching activity.
         pub lobe_depth: f64 = "lobeDepth" "share of radius"
             Rail::closed(0.0, 0.9) => [Plan, Expand] {
             wire: 80,
             check: input(Site::Surface, 3, "surface parameters"),
-            note: "Never dormant: at `lobes` zero the section is round, but a junction's \
-                contained ring still shrinks by `1 + lobeDepth` and the leaf box and plan scale \
-                by it. With `surfaceContact` above zero, leaf seating scales by it too; the \
-                socket's inscribed radius shrinks by it.",
+            note: "The effective depth also sets the junction clearance, leaf box, \
+                contact seating and plan scale, including when `lobes` is zero.",
             dial: bounded("surface_lobe_depth", "how deep the flutes between those ridges cut, \
-                as a share of the radius; at zero the bole is plainly round whatever the ridge \
-                count says, and any rise starts cutting the flutes", [0.15, 0.3]),
+                as a share of the radius, before the contribution from bark", [0.15, 0.3]),
         },
         /// How many turns those ridges make over the tree's height. Raising
         /// it winds them more tightly around the trunk.
@@ -166,7 +162,7 @@ crate::catalogue::rows! {
             Rail::closed(-64.0, 64.0) => [Expand] {
             wire: 81,
             check: input(Site::Surface, 4, "surface parameters"),
-            applies: "unless `lobes` and `lobeDepth` are both above zero",
+            applies: "unless `lobes` and the effective flute depth are both above zero",
             dial: bounded("twist_rate", "how many turns those ridges make over the tree's height",
                 [1.0, 2.0]).span([-1.2, 3.6]),
         },

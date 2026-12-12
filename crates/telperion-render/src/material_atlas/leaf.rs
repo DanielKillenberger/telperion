@@ -169,7 +169,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
 
     #[test]
     fn leaf_optics_follow_the_row_and_never_the_slot() {
-        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        let Some(gpu) = super::super::test_gpu() else {
             return;
         };
         let cache = Cache::new(&gpu, shaders::leaf_bake(), wgpu::AddressMode::ClampToEdge);
@@ -252,7 +252,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
 
     #[test]
     fn blade_grain_changes_albedo_without_mottle_in_both_draws() {
-        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        let Some(gpu) = super::super::test_gpu() else {
             return;
         };
         let mut family = Family::default();
@@ -305,7 +305,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
 
     #[test]
     fn hero_and_batched_forest_light_the_same_isolated_element() {
-        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        let Some(gpu) = super::super::test_gpu() else {
             return;
         };
         let mut family = Family::default();

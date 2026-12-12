@@ -117,7 +117,7 @@ fn bend(d: f32) -> f32 {
 
 // Twisting lobes' turn in lobe radians a metre along, and their depth.
 fn twisting() -> vec2<f32> {
-    if (cfg.lobes == 0u || cfg.lobe_depth == 0.0 || cfg.twist_rate == 0.0) { return vec2(0.0); }
+    if (cfg.lobes == 0u || cfg.lobe_depth == 0.0) { return vec2(0.0); }
     let rate = TAU * cfg.twist_rate / cfg.height;
     return vec2(f32(cfg.lobes) * abs(rate), abs(cfg.lobe_depth));
 }
@@ -150,7 +150,13 @@ fn pieces(a: Point, b: Point, error: f32) -> u32 {
     let bent = max(length(start), length(end));
     let twist = twisting();
     let phase = twist.x * abs(b.along - a.along) * sqrt(twist.y);
-    let winding = max(a.radius, b.radius) * phase * phase;
+    var winding = max(a.radius, b.radius) * phase * phase;
+    // Same crest curvature bound as the CPU plan's sag.
+    if (max(a.radius,b.radius) > 0.028 && min(a.radius,b.radius) < 0.115 && twist.y > 0.0) {
+        let fade = twist.y * (1.0 - smoothstep(0.075, 0.15, twist.y));
+        let dr = (a.radius - b.radius) / 0.087;
+        winding += 6.0 * 0.115 * fade * dr * dr;
+    }
     let sag = max(span * turn, 6.0 * bent) + winding;
     var m = ceil(sqrt(sag * pixels / (8.0 * error)));
     // The cubic remainder samples its linear second derivative at least

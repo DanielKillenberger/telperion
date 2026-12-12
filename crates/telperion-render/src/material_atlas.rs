@@ -9,6 +9,18 @@ pub(crate) use leaf::{anatomy, Anatomy};
 use pair::{Pair, PAIR_BYTES};
 use telperion_core::material::MaterialParams;
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+fn test_gpu() -> Option<Gpu> {
+    match pollster::block_on(Gpu::request(None)) {
+        Ok(gpu) => Some(gpu),
+        Err(error @ (RenderError::WebGpuUnavailable(_) | RenderError::FallbackOnly { .. })) => {
+            eprintln!("skipped: {error}");
+            None
+        }
+        Err(error) => panic!("the device was there and still refused: {error}"),
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 struct Inputs {
     values: [f32; 12],

@@ -52,9 +52,9 @@ fn wood_ambient(n: vec3f, occlusion: f32, leaf: vec3f, direct: f32) -> vec3f {
     let diffuse = mix(u.ground_colour.rgb * sky, sky * (1.0 - occlusion), up);
     let floor_sun = u.sun.rgb * max(u.sun_direction.y, 0.0);
     let bounce = mix(u.ground_colour.rgb, leaf, 0.35 + 0.45 * up);
-    let scatter = sky * (0.57 + 0.22 * up)
-        + floor_sun * bounce * vec3f(0.64, 0.44, 0.30);
-    return diffuse + scatter * (1.0 - direct);
+    let horizon = sky * (0.57 + 0.22 * up);
+    let scatter = floor_sun * bounce * vec3f(0.64, 0.44, 0.30);
+    return diffuse + horizon + scatter * (1.0 - direct);
 }
 
 fn bark_coords(circle: vec2f, along: f32, radius: f32) -> vec4f {
