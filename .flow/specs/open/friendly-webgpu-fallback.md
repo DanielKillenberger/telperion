@@ -29,3 +29,9 @@ With WebGPU missing and with requestAdapter returning null, headless Chromium sh
 ## Friction
 
 On 13 Dec 2026 a redundant server launch queued for about a minute after resuming. Check for the surviving server first. This was local setup.
+
+The session browser did not respond within five minutes. Headless Playwright allowed both pre-load stubs and hardware Vulkan checks. The GPU queue took about five minutes. For Grove, read the draw count instead of parsing compact foliage labels, which cost 45 seconds on the first check. MergeFoundry review requests also waited over ten minutes without acknowledgement. Reuse request IDs when retrying. These were local tooling delays.
+
+## Checks on 068f2a43b
+
+Studio rendered 66,198 foliage instances and Grove drew during growth. Landscape streaming QA reached 256 mature trees with zero browser errors and nine uploads during movement. Typecheck, site build, 274 Vitest tests and the local gate passed. The gate ran 393 Jev tests and reused matching green receipts for the unchanged core, renderer and Wasm suites.
