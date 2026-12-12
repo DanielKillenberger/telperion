@@ -191,6 +191,10 @@ impl MaterialAtlas {
         }
     }
 
+    pub fn live_layers(&self) -> [usize; 2] {
+        [&self.bark, &self.leaf].map(|cache| cache.slots.iter().filter(|s| s.users > 0).count())
+    }
+
     pub fn bytes(&self) -> u64 {
         (u64::from(self.bark.pair.layers()) + u64::from(self.leaf.pair.layers())) * PAIR_BYTES
     }

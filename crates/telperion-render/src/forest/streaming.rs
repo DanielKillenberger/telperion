@@ -515,6 +515,7 @@ mod tests {
             .update_tree_streaming(1, &mesh, &family, place(1))
             .unwrap();
         assert_eq!(forest.trees[1].atlas_layers, [1, 0]);
+        assert_eq!(forest.material_atlas_layers(), [2, 1]);
         assert_eq!(forest.gpu_bytes().material_atlas, 3 * pair);
         for _ in 0..4 {
             family.material.vein_scale += 0.01;
@@ -523,10 +524,12 @@ mod tests {
                 .unwrap();
             assert_eq!(forest.trees[1].atlas_layers, [1, 1]);
             assert_eq!(forest.trees[0].atlas_layers, [0, 0]);
+            assert_eq!(forest.material_atlas_layers(), [2, 2]);
             assert_eq!(forest.gpu_bytes().material_atlas, 4 * pair);
         }
         image(&mut forest);
         forest.clear();
+        assert_eq!(forest.material_atlas_layers(), [0, 0]);
         assert_eq!(forest.gpu_bytes().material_atlas, 2 * pair);
         forest.add_tree_streaming(&mesh, &family, place(0)).unwrap();
         assert_eq!(forest.trees[0].atlas_layers, [0, 0]);

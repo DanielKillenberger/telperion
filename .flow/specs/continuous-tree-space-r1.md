@@ -1,0 +1,30 @@
+---
+id: continuous-tree-space-r1
+title: Measure the four integrated tree-space fidelity tracks
+after: [continuous-tree-space-fidelity, landscape-growth-presentation]
+---
+
+## Goal
+
+Integrate the four local branches on the merged landscape and give the operator one measured R1 result for selecting R2 work.
+
+## Acceptance Criteria
+
+- **R1** Include the complete distinct-tree growth, organic wood, bark and luminous foliage changes. Keep the same botanical pipeline and material keys. No species-based shading, parameter-hash seeds, artificial limits or weakened checks.
+- **R2** Run both guards, renderer conformance, both core library configurations, the eight-preset pipeline check, render library, forest and continuity, Wasm build, typecheck and the landscape competition test. Report failures and skipped tests.
+- **R3** After the small forest checks, capture one 1,024-tree RTX 3080 run of the eight settled 1080p keyframes. Compare the mean with 11.330 ms and the peak with 1,100 MiB. Report exact texture bytes and active slices separately.
+- **R4** Inspect every keyframe and all Hero PNGs for the six requested families plus a palm smoke check. Record the three or four most useful next changes as recommendations.
+
+## Boundaries
+
+No R2 tuning, push or PR. The single native run measures settled poses. It does not establish sustained speed or browser frame pacing.
+
+## Decision Context
+
+The operator selected Main Codex gpt-6.3-astra high for integration. Tracks 1 and 2 here use the operator's integration order, distinct trees then organic wood. The keyframe example reads active layer counts on demand because allocated texture capacity includes vacant slots. The standard example uses unmodified open-sky growth. The single-run budget precludes estimating timing spread.
+
+See the [integrated results](../evidence/continuous-tree-space-fidelity/SUMMARY.md#r1-integration).
+
+## Digest
+
+Combine all four tracks, verify generated artifacts and continuous motion, then inspect the one coordinated landscape run and Hero views. R2 choices remain open to the operator.

@@ -244,6 +244,11 @@ impl ForestRenderer {
         self.shadow_state.cached() && self.near_shadow_state.cached()
     }
 
+    /// Unique live [bark, leaf] slices. GPU bytes also include spare capacity.
+    pub fn material_atlas_layers(&self) -> [usize; 2] {
+        self.atlas.live_layers()
+    }
+
     /// Reports live GPU bytes held by material arrays, forest arenas, descriptor tables,
     /// pack buffers, and resident Hero pool.
     pub fn gpu_bytes(&self) -> ForestMemory {
