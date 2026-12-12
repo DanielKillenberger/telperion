@@ -312,7 +312,10 @@ impl Curve {
             let tip = crate::math::smoothstep(0.02, 0.048, p.radius * pixels);
             if pixels > 0.0 {
                 let projected = side.cross(viewer.forward).length();
-                half = half.max(0.46 * near * tip * projected / pixels);
+                let resolved = crate::math::smoothstep(0.46, 1.0, p.radius * pixels);
+                let stroke =
+                    p.radius.max(0.46 / pixels) * (projected + (1.0 - projected) * resolved);
+                half += (stroke - half) * near * tip;
             }
         }
         for (offset, normal) in [(-1.0, -side), (0.0, facing), (1.0, side)] {

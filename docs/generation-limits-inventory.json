@@ -937,7 +937,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
-    "site": ". max ( 0 . 38 * near * tip / pixels )",
+    "site": ". max ( 0 . 46 / pixels )",
     "classification": "algorithm",
     "reason": "A perspective ribbon gains subpixel raster coverage near the viewer. Geometry counts and the grown radius are unchanged."
   },

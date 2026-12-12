@@ -233,7 +233,7 @@ fn count_segments(
     var verts = 0u;
     var indices = 0u;
     if (!is_root && r_px < RIBBON_CULL_PX &&
-        ribbon_coverage(max_r, max(ribbon_pixels(wp0), ribbon_pixels(wp1))) == 0.0) {
+        ribbon_weight(max_r, max(ribbon_pixels(wp0), ribbon_pixels(wp1))) == 0.0) {
         verts = 0u;
         indices = 0u;
     } else if (r_px < TUBE_START_PX) {
@@ -383,10 +383,10 @@ fn emit_ribbon_end(
     if (dot(across, across) > 1e-10) {
         side = normalize(across);
     }
-    let drawn_r = max(radius * taper, ribbon_width(radius, pixels, side, local_forward));
-    // Keep the original distance taper on unresolved wood. Extra
-    // raster coverage must never age the shoot or deepen bark relief.
-    let material_r = min(radius, drawn_r);
+    // Restore true width up close, retaining the original distant taper.
+    // Extra sample coverage only moves positions, never the bark input.
+    let material_r = radius * max(taper, ribbon_weight(radius, pixels));
+    let drawn_r = ribbon_width(radius, pixels, side, local_forward, taper);
     let raw_facing = -view - tg * dot(-view, tg);
     var facing = p.normal;
     if (dot(raw_facing, raw_facing) > 1e-10) {

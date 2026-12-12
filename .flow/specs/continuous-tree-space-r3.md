@@ -26,3 +26,9 @@ The operator specified Main Codex gpt-6.3-astra high. Use the GPU pixel checks t
 ## Digest
 
 See the [measurements](../evidence/continuous-tree-space-fidelity/SUMMARY.md#r3-integration). The host owns publication.
+
+## Decisions after measurement
+
+- At 14.5 and 17.5 seconds the nearest trees already reach full Hero weight. Retain 380 px and 16 slots. A final-year upload publishes its worker ID only once no later growth mesh can supersede it. The existing token and queue own regeneration, the existing throttle owns uploads.
+- Use the same perspective stroke in both renderers. Ease its 0.46 px half-width in over 45–105 pixels per metre and 0.02–0.048 projected radius. Account for the projected cross-section at the edge of the lens. Return to the physical section as a radius resolves from 0.46 to 1 pixel. Keep the distant forest fade and the real shoot radius in the close material. Leave orthographic geometry alone.
+- All valid Hero runs with at least two points still pack, including the first and last point of a simplified shoot. Keep the 2 mm chord-plus-radius tolerance. Reuse contiguous point adjacency and the job's tree identity. Store counts and offsets together to stay within eight storage bindings. Use the arena's local indices for cached shadow and mirror draws, with a base vertex per tree. Reserve transient growth headroom once. Retain all R2 precision and capacity bounds.

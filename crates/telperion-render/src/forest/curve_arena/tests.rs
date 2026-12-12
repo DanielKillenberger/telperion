@@ -777,42 +777,45 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         near: 0.1,
         far: 500.0,
     };
-    let run_detail =
-        |arena: &mut ForestCurveArena, table: &ForestGpuTable, hash: u64| -> (u32, Vec<f32>) {
-            arena
-                .prepare_selected_with_detail(
-                    &gpu,
-                    table,
-                    &[],
-                    &[(span, 16.0)],
-                    std::slice::from_ref(&page),
-                    hash,
-                    1,
-                    &close_cam,
-                    (1920, 1080),
-                    true,
-                    true,
-                )
-                .expect("prepare detail");
-            let mut enc = gpu.encoder(&Default::default());
-            arena.clear_cursor(&mut enc);
-            {
-                let mut pass = enc.begin_compute_pass(&Default::default());
-                arena.dispatch(&mut pass);
-            }
-            arena.finish(&mut enc);
-            gpu.submit([enc.finish()]);
-            arena.submitted();
-            let (tris, _) = arena.read_drawn_triangles_blocking(&gpu).expect("read");
-            let (vbuf, _, _, _) = arena.draw_targets(false).next().expect("detail vbuf");
-            let raw = read_buffer_head(&gpu, vbuf, FOREST_WOOD_VERTEX_FLOATS * 4 * 64);
-            let floats: Vec<f32> = bytemuck::cast_slice(&raw).to_vec();
-            (tris, floats)
-        };
+    let run_detail = |arena: &mut ForestCurveArena,
+                      table: &ForestGpuTable,
+                      hash: u64,
+                      cam: &Camera|
+     -> (u32, Vec<f32>) {
+        arena
+            .prepare_selected_with_detail(
+                &gpu,
+                table,
+                &[],
+                &[(span, 16.0)],
+                std::slice::from_ref(&page),
+                hash,
+                1,
+                cam,
+                (1920, 1080),
+                true,
+                true,
+            )
+            .expect("prepare detail");
+        let mut enc = gpu.encoder(&Default::default());
+        arena.clear_cursor(&mut enc);
+        {
+            let mut pass = enc.begin_compute_pass(&Default::default());
+            arena.dispatch(&mut pass);
+        }
+        arena.finish(&mut enc);
+        gpu.submit([enc.finish()]);
+        arena.submitted();
+        let (tris, _) = arena.read_drawn_triangles_blocking(&gpu).expect("read");
+        let (vbuf, _, _, _) = arena.draw_targets(false).next().expect("detail vbuf");
+        let raw = read_buffer_head(&gpu, vbuf, FOREST_WOOD_VERTEX_FLOATS * 4 * 64);
+        let floats: Vec<f32> = bytemuck::cast_slice(&raw).to_vec();
+        (tris, floats)
+    };
 
     // At detail_blend = 0.0, fine twig is culled while fluted trunk emits > 0 tris
     // with radial lobe modulation matching `lobe_depth = 0.22`.
-    let (tris_zero, verts_zero) = run_detail(&mut arena, &table, 1);
+    let (tris_zero, verts_zero) = run_detail(&mut arena, &table, 1, &close_cam);
     assert!(
         tris_zero >= 24,
         "close fluted trunk must tessellate finely, got {tris_zero}"
@@ -835,25 +838,37 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         "fluted trunk must modulate radius (min={min_r:.4}, max={max_r:.4})"
     );
 
-    // The ribbon at 10% blend is wider than its physical radius. Its
-    // bark input must stay at the shoot radius on every emitted vertex.
-    table.trees_mut()[0].wind_meta[3] = 0.1;
-    table.sync(&gpu);
-    let (_, partial) = run_detail(&mut arena, &table, 3);
-    let tip: Vec<_> = partial
-        .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
-        .filter(|v| v[10].to_bits() == 3)
-        .collect();
-    assert_eq!(tip.len(), 6);
-    for (i, vertex) in tip.iter().enumerate() {
-        let physical = curve.points[2 + i / 3].radius as f32 * 0.1;
-        assert!((vertex[8] - physical).abs() < 1e-8);
+    // Coverage moves the silhouette. Test the material radius separately
+    // both on the optical axis and near the edge of a wide lens.
+    let wide = Camera {
+        position: Vec3::new(-0.6, 2.0, 0.4),
+        target: Vec3::new(-0.6, 2.0, 0.0),
+        field_of_view: 2.0 * (540.0_f64 / 64.0).atan().to_degrees(),
+        ..close_cam
+    };
+    for (hash, blend, cam) in [(3, 0.1, &close_cam), (4, 0.3, &wide)] {
+        table.trees_mut()[0].wind_meta[3] = blend;
+        table.sync(&gpu);
+        let (triangles, partial) = run_detail(&mut arena, &table, hash, cam);
+        // The one trunk zipper has one triangle per ring vertex, the
+        // ribbon has four triangles and six vertices. Ignore unused capacity
+        // left over from the preceding view in the shared output buffer.
+        let tip: Vec<_> = partial
+            .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
+            .take(triangles as usize + 2)
+            .filter(|v| v[10].to_bits() == 3)
+            .collect();
+        assert_eq!(tip.len(), 6);
+        for (i, vertex) in tip.iter().enumerate() {
+            let physical = curve.points[2 + i / 3].radius as f32 * blend;
+            assert!((vertex[8] - physical).abs() < 1e-8);
+        }
     }
 
     // At detail_blend = 1.0, fine twig emits additional geometry cleanly.
     table.trees_mut()[0].wind_meta[3] = 1.0;
     table.sync(&gpu);
-    let (tris_full, _) = run_detail(&mut arena, &table, 2);
+    let (tris_full, _) = run_detail(&mut arena, &table, 2, &close_cam);
     assert!(
         tris_full > tris_zero,
         "detail_blend=1.0 must emit fine twigs ({tris_full} > {tris_zero})"

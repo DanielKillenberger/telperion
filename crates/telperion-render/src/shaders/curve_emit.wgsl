@@ -173,7 +173,7 @@ fn emit_ring(r: u32) {
         if (dot(across, across) > 1e-12) { side = normalize(across); }
         var facing = -view - tg * dot(-view, tg);
         if (dot(facing, facing) > 1e-12) { facing = normalize(facing); } else { facing = p.normal; }
-        let width = select(max(p.radius, ribbon_width(p.radius, pixels_at(p.centre), side, cfg.forward.xyz)),
+        let width = select(ribbon_width(p.radius, pixels_at(p.centre), side, cfg.forward.xyz, 1.0),
             p.radius, cfg.orthographic != 0u);
         let normals = array<vec3<f32>, 3>(-side, facing, side);
         for (var k = 0u; k < 3u; k++) {

@@ -120,10 +120,12 @@ fn standalone_shoot_is_connected() {
         hero.set_scene(scene());
         hero.set_family(&family);
         hero.submit(&mesh).unwrap();
-        check(
-            &render(&mut hero, &camera(2.0), SIZE, SIZE).unwrap(),
-            &[0.0],
-        );
+        for (distance, offset) in [(2.0, 0.0), (0.4, 3.5 * 0.311)] {
+            let mut cam = camera(distance);
+            cam.position.x -= offset;
+            cam.target.x -= offset;
+            check(&render(&mut hero, &cam, SIZE, SIZE).unwrap(), &[offset]);
+        }
     }
 }
 
