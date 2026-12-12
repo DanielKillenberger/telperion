@@ -1,5 +1,7 @@
 //! A GLB read back as a reader would: the container, the JSON and every
 //! accessor's bytes, each checked against the view it reads.
+// Each test binary reads the part of it it needs.
+#![allow(dead_code)]
 use serde_json::Value;
 
 pub struct Glb {

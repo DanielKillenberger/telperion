@@ -32,17 +32,17 @@ pub(crate) fn foliage(
                     "motion hierarchy does not match the leaves",
                 ));
             }
-            let run = |&limb: &u32| rig.limbs.get(limb as usize).map(|l| l.run);
-            let runs: Option<Vec<u32>> = rig.foliage_limbs.iter().map(run).collect();
-            let runs = runs.ok_or(Error::InvalidInput(
+            // `rig::joints` holds each limb to the run of its own index.
+            let joint = |&limb: &u32| j.of_run.get(limb as usize).copied();
+            let joints: Option<Vec<u16>> = rig.foliage_limbs.iter().map(joint).collect();
+            joints.ok_or(Error::InvalidInput(
                 "leaf limb outside the motion hierarchy",
-            ))?;
-            runs.iter().map(|&r| j.of_run[r as usize]).collect()
+            ))?
         }
         _ => Vec::new(),
     };
     if let Some(meshes) = element(doc, &leaves.element, "leaf", &[LEAF, DEAD]) {
-        let kind = |i: usize| usize::from(withered(leaves.instances.leaves[i]));
+        let kind = |i: usize| Some(usize::from(withered(leaves.instances.leaves[i])));
         place(doc, root, leaves, &meshes, kind, &owners, joints);
     }
     if let Some(organ) = &mesh.organ {
@@ -51,7 +51,10 @@ pub(crate) fn foliage(
                 (Some(rig), Some(j)) => nearest_joints(organ, rig, j),
                 _ => Vec::new(),
             };
-            place(doc, root, organ, &meshes, |_| 0, &nearest, joints);
+            // A flagged organ instance is a rachis, which the renderer draws as a
+            // stalk alone (`foliage.wgsl`); stalks are not exported.
+            let floret = |i| (!withered(organ.instances.leaves[i])).then_some(0);
+            place(doc, root, organ, &meshes, floret, &nearest, joints);
         }
     }
     Ok(())
@@ -86,21 +89,24 @@ fn element(doc: &mut Doc, e: &Element, name: &str, materials: &[usize]) -> Optio
     Some(meshes.collect())
 }
 
-/// One instancing node a (joint, kind) group, under the joint's node where
+/// One instancing node a (joint, kind) group, an instance `kind` names no
+/// mesh for left out, under the joint's node where
 /// `owners` names one for each instance, else under the root.
 fn place(
     doc: &mut Doc,
     root: usize,
     foliage: &Foliage,
     meshes: &[usize],
-    kind: impl Fn(usize) -> usize,
+    kind: impl Fn(usize) -> Option<usize>,
     owners: &[u16],
     joints: Option<&Joints>,
 ) {
     let mut groups: BTreeMap<(Option<u16>, usize), Vec<usize>> = BTreeMap::new();
     for i in 0..foliage.instances.len() {
         let joint = owners.get(i).copied().filter(|_| joints.is_some());
-        groups.entry((joint, kind(i))).or_default().push(i);
+        if let Some(kind) = kind(i) {
+            groups.entry((joint, kind)).or_default().push(i);
+        }
     }
     for ((joint, kind), members) in groups {
         let mut t = Vec::with_capacity(members.len() * 3);
@@ -144,6 +150,9 @@ fn place(
 fn decompose(m: &[f32; 16]) -> ([f32; 4], f32) {
     let col = |c: usize| Vec3::new(m[c * 4] as f64, m[c * 4 + 1] as f64, m[c * 4 + 2] as f64);
     let scale = col(0).length();
+    if !(scale > 0.0 && scale.is_finite()) {
+        return ([0.0, 0.0, 0.0, 1.0], 0.0);
+    }
     let [x, y, z] = [col(0) / scale, col(1) / scale, col(2) / scale];
     let (m00, m11, m22) = (x.x, y.y, z.z);
     let trace = m00 + m11 + m22;
@@ -185,4 +194,16 @@ fn nearest_joints(organ: &Foliage, rig: &MotionHierarchy, joints: &Joints) -> Ve
                 .map_or(0, |l| l.0)
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_leaf_of_no_size_turns_nowhere() {
+        let ([x, y, z, w], scale) = super::decompose(&[0.0; 16]);
+        assert_eq!(([x, y, z, w], scale), ([0.0, 0.0, 0.0, 1.0], 0.0));
+        let mut m = [0.0f32; 16];
+        (m[0], m[5], m[10], m[15]) = (2.0, 2.0, 2.0, 1.0);
+        assert_eq!(super::decompose(&m), ([0.0, 0.0, 0.0, 1.0], 2.0));
+    }
 }

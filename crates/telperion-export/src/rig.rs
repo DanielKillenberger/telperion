@@ -39,7 +39,12 @@ pub(crate) fn joints(
     fit: Fit,
 ) -> Result<Joints> {
     let curve = &mesh.curve;
-    if rig.limbs.len() != curve.runs.len() {
+    let limb_per_run = rig
+        .limbs
+        .iter()
+        .enumerate()
+        .all(|(i, l)| l.run as usize == i);
+    if rig.limbs.len() != curve.runs.len() || !limb_per_run {
         return Err(Error::InvalidInput(
             "motion hierarchy does not match the curve",
         ));

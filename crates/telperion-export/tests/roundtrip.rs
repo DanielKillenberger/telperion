@@ -4,7 +4,7 @@
 mod glb;
 use glb::{parse, Glb};
 use serde_json::Value;
-use telperion_core::{mesh, presets::Preset, Error};
+use telperion_core::{foliage::withered, mesh, presets::Preset, Error};
 use telperion_export::{export, write, Fit, Options, Scene};
 
 fn index(v: &Value) -> usize {
@@ -176,7 +176,9 @@ fn preset(p: Preset) {
         inward < 0.01,
         "{p:?}: {inward:.4} of the wood's area faces inward"
     );
-    let organs = built.organ.as_ref().map_or(0, |o| o.instances.len());
+    // Florets only: a flagged organ instance is a rachis, a stalk alone.
+    let florets = |o: &mesh::Foliage| o.instances.leaves.iter().filter(|&&l| !withered(l)).count();
+    let organs = built.organ.as_ref().map_or(0, florets);
     assert_eq!(
         seen.instances,
         built.foliage.instances.len() + organs,

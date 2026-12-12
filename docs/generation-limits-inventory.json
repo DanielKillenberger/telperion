@@ -2953,18 +2953,6 @@
   },
   {
     "path": "crates/telperion-core/src/colliders.rs",
-    "site": ". max ( points . len ( ) . min ( 2 ) )",
-    "classification": "algorithm",
-    "reason": "The widest run always yields a capsule: its first two rings stand for it when none reaches the fit's radius (or its one ring, a sphere). Every ring that reaches the radius is still kept."
-  },
-  {
-    "path": "crates/telperion-core/src/colliders.rs",
-    "site": ". min ( 2 )",
-    "classification": "algorithm",
-    "reason": "Part of the widest run's floor of two rings above; it adds rings, never removes them."
-  },
-  {
-    "path": "crates/telperion-core/src/colliders.rs",
     "site": "if ! self . min_radius . is_finite ( ) | | self . min_radius < 0 . 0 {",
     "classification": "parameter",
     "reason": "The fit's min_radius control is refused by name when negative or not finite; it selects which runs carry capsules and caps no count."
@@ -2980,5 +2968,11 @@
     "site": "while i + 1 < points . len ( ) {",
     "classification": "algorithm",
     "reason": "Walks a run's kept rings once, each capsule ending on a later ring; it ends at the run's last ring, not at a count."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": ". min ( if widest { 2 } else { 0 } )",
+    "classification": "algorithm",
+    "reason": "The widest run always yields a capsule: with no ring reaching the fit's radius its first two rings stand for it (or its one ring, a sphere); any other such run keeps none. It adds rings to the trunk, never removes any."
   }
 ]

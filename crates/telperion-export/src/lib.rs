@@ -87,9 +87,15 @@ pub fn write(scene: &Scene) -> Result<Vec<u8>> {
     let wood = mesh.wood.as_ref().ok_or(Error::InvalidInput(
         "glb export needs the CPU wood surface (mesh::build)",
     ))?;
+    scene.material.validate()?;
     let runs = mesh.curve.runs.len();
     if scene.colliders.iter().any(|c| c.run as usize >= runs) {
         return Err(Error::InvalidInput("capsule run outside the curve"));
+    }
+    let drawable =
+        |c: &Capsule| c.a.is_finite() && c.b.is_finite() && c.radius.is_finite() && c.radius >= 0.0;
+    if !scene.colliders.iter().all(drawable) {
+        return Err(Error::InvalidInput("capsule geometry"));
     }
     let mut doc = Doc::default();
     doc.materials = materials(scene.material);

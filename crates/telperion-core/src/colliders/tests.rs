@@ -223,3 +223,53 @@ fn orders_count_parent_hops_whatever_the_run_order() {
     curve.runs[1].parent = 2;
     assert_eq!(orders(&curve).unwrap(), [0, 2, 1]);
 }
+
+#[test]
+fn a_kept_limb_always_carries_its_rings_that_reach_the_radius() {
+    let fit = Fit {
+        min_radius: 0.03,
+        max_order: 2,
+        segment_error: 0.01,
+    };
+    // One ring reaches the radius: the limb carries it as a sphere.
+    let mut curve = forked();
+    curve.points[16].radius = 0.04;
+    curve.points[17].radius = 0.02;
+    curve.points[18].radius = 0.01;
+    let twig: Vec<_> = super::fit(&curve, fit)
+        .unwrap()
+        .into_iter()
+        .filter(|c| c.run == 2)
+        .collect();
+    assert_eq!(twig.len(), 1);
+    assert_eq!(
+        (twig[0].a, twig[0].b),
+        (curve.points[16].centre, curve.points[16].centre)
+    );
+    assert!((twig[0].radius - 0.04).abs() < 1e-12);
+    // A narrow socket before the rings that reach it: they start after it.
+    curve.points[16].radius = 0.02;
+    curve.points[17].radius = 0.04;
+    curve.points[18].radius = 0.04;
+    let twig: Vec<_> = super::fit(&curve, fit)
+        .unwrap()
+        .into_iter()
+        .filter(|c| c.run == 2)
+        .collect();
+    assert_eq!(twig.len(), 1);
+    assert_eq!(
+        (twig[0].a, twig[0].b),
+        (curve.points[17].centre, curve.points[18].centre)
+    );
+}
+
+#[test]
+fn a_run_whose_points_lie_past_the_curve_is_refused_by_name() {
+    let mut curve = forked();
+    curve.runs[2].count = 4;
+    let refused = Error::InvalidInput("curve run points");
+    assert_eq!(super::fit(&curve, Fit::default()).unwrap_err(), refused);
+    assert_eq!(scaffold(&curve, Fit::default()).unwrap_err(), refused);
+    curve.runs[2] = run(u32::MAX, 2, 1, 0.04);
+    assert_eq!(super::fit(&curve, Fit::default()).unwrap_err(), refused);
+}

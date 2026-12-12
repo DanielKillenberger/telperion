@@ -1,8 +1,13 @@
 //! The wood's CPU surface as one mesh, a primitive a chunk: the chunk's
 //! positions, its folded normals read back to unit vectors, and its
-//! sixteen-bit indices, with each vertex's joint where the wood is skinned.
+//! sixteen-bit indices (thirty-two where a full chunk uses vertex 65,535,
+//! which glTF reserves for primitive restart), with each vertex's joint
+//! where the wood is skinned.
 use crate::{
-    doc::{Doc, Layout, ARRAY_BUFFER, ELEMENT_ARRAY_BUFFER, UNSIGNED_BYTE, UNSIGNED_SHORT, VEC3},
+    doc::{
+        Doc, Layout, ARRAY_BUFFER, ELEMENT_ARRAY_BUFFER, UNSIGNED_BYTE, UNSIGNED_INT,
+        UNSIGNED_SHORT, VEC3,
+    },
     rig::Joints,
     BARK,
 };
@@ -19,6 +24,11 @@ pub(crate) fn wood(doc: &mut Doc, wood: &SurfaceMesh, joints: Option<&Joints>) -
             continue;
         }
         let vertices = chunk.positions.len() / 3;
+        let fits = chunk.normals.len() == vertices * 2
+            && chunk.indices.iter().all(|&i| usize::from(i) < vertices);
+        if !fits {
+            return Err(Error::InvalidInput("wood chunk buffers disagree"));
+        }
         let normals: Vec<f32> = chunk
             .normals
             .chunks_exact(2)
@@ -32,19 +42,26 @@ pub(crate) fn wood(doc: &mut Doc, wood: &SurfaceMesh, joints: Option<&Joints>) -
             "NORMAL": doc.floats(&normals, VEC3, Some(ARRAY_BUFFER)),
         });
         if let Some(joints) = joints {
-            let [bound, weights] = skin(doc, wood, index, chunk, joints);
+            let [bound, weights] = skin(doc, wood, index, chunk, joints)?;
             attributes["JOINTS_0"] = json!(bound);
             attributes["WEIGHTS_0"] = json!(weights);
         }
-        let bytes: Vec<u8> = chunk.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
+        let wide = chunk.indices.contains(&u16::MAX);
+        let bytes: Vec<u8> = match wide {
+            true => chunk
+                .indices
+                .iter()
+                .flat_map(|&i| u32::from(i).to_le_bytes())
+                .collect(),
+            false => chunk.indices.iter().flat_map(|i| i.to_le_bytes()).collect(),
+        };
         let scalar = Layout {
-            component: UNSIGNED_SHORT,
+            component: if wide { UNSIGNED_INT } else { UNSIGNED_SHORT },
             kind: "SCALAR",
             normalized: false,
         };
         let count = chunk.indices.len();
         let indices = doc.accessor(&bytes, count, scalar, Some(ELEMENT_ARRAY_BUFFER));
-        debug_assert!(chunk.indices.iter().all(|&i| usize::from(i) < vertices));
         primitives.push(json!({
             "attributes": attributes,
             "indices": indices,
@@ -67,13 +84,17 @@ fn skin(
     index: usize,
     chunk: &SurfaceChunk,
     joints: &Joints,
-) -> [usize; 2] {
+) -> Result<[usize; 2]> {
     let vertices = chunk.positions.len() / 3;
     let mut of_vertex = vec![0u16; vertices];
+    let broken = || Error::InvalidInput("wood run table outside its chunk or curve");
     for piece in wood.run_table.iter().filter(|p| p.chunk as usize == index) {
-        let joint = joints.of_run[piece.run as usize];
-        let span =
-            &chunk.indices[piece.span.first_index as usize..][..piece.span.index_count as usize];
+        let joint = *joints.of_run.get(piece.run as usize).ok_or_else(broken)?;
+        let (first, count) = (
+            piece.span.first_index as usize,
+            piece.span.index_count as usize,
+        );
+        let span = chunk.indices.get(first..first + count).ok_or_else(broken)?;
         for &v in span {
             of_vertex[usize::from(v)] = joint;
         }
@@ -94,8 +115,8 @@ fn skin(
         kind: "VEC4",
         normalized: true,
     };
-    [
+    Ok([
         doc.accessor(&bound, vertices, shorts, Some(ARRAY_BUFFER)),
         doc.accessor(&bytes, vertices, weights, Some(ARRAY_BUFFER)),
-    ]
+    ])
 }

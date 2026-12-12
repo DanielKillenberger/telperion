@@ -60,10 +60,15 @@ pub struct Capsule {
     pub order: u32,
 }
 
-/// Every run's parent hops from a root run; a parent link out of range or
-/// in a loop is refused.
+/// Every run's parent hops from a root run; a run whose points lie past the
+/// curve's, or a parent link out of range or in a loop, is refused.
 pub fn orders(curve: &Curve) -> Result<Vec<u32>> {
     let n = curve.runs.len();
+    let points = curve.points.len();
+    let inside = |r: &CurveRun| (r.first as usize).checked_add(r.count as usize) <= Some(points);
+    if !curve.runs.iter().all(inside) {
+        return Err(Error::InvalidInput("curve run points"));
+    }
     let broken = || Error::InvalidInput("curve run parents");
     let mut order = vec![u32::MAX; n];
     let mut chain = Vec::new();
@@ -135,19 +140,12 @@ pub fn fit(curve: &Curve, fit: Fit) -> Result<Vec<Capsule>> {
         if !kept[i] {
             continue;
         }
-        let points = curve.run_points(run);
-        let mut n = points
-            .iter()
-            .take_while(|p| p.radius >= fit.min_radius)
-            .count();
-        if i == 0 {
-            n = n.max(points.len().min(2));
-        }
-        if n == 0 || (n == 1 && i != 0) {
+        let rings = reaching(curve.run_points(run), fit.min_radius, i == 0);
+        if rings.is_empty() {
             continue;
         }
         let start = out.len();
-        for (a, b, radius) in segments(&points[..n], fit.segment_error) {
+        for (a, b, radius) in segments(rings, fit.segment_error) {
             let parent = match out.len() > start {
                 true => (out.len() - 1) as u32,
                 false => u32::MAX,
@@ -182,6 +180,17 @@ pub fn fit(curve: &Curve, fit: Fit) -> Result<Vec<Capsule>> {
         out[first].parent = nearest.map_or(u32::MAX, |c| c as u32);
     }
     Ok(out)
+}
+
+/// The rings a run's capsules cover: from its first ring that reaches
+/// `min_radius` to the next that falls below it, one ring standing as a
+/// sphere. The widest run with none reaching it keeps its first two.
+fn reaching(points: &[CurvePoint], min_radius: f64, widest: bool) -> &[CurvePoint] {
+    let Some(from) = points.iter().position(|p| p.radius >= min_radius) else {
+        return &points[..points.len().min(if widest { 2 } else { 0 })];
+    };
+    let rest = &points[from..];
+    &rest[..rest.iter().take_while(|p| p.radius >= min_radius).count()]
 }
 
 /// The greedy chain of capsules along `points`: each extended ring by ring
