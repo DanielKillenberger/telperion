@@ -26,7 +26,7 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
 ];
 
 export interface LandscapeProgress extends BuildProgress {
-  wave?: boolean;
+  annual?: boolean;
 }
 
 interface LandscapeHudProps {
@@ -181,15 +181,13 @@ export function LandscapeHud(props: LandscapeHudProps) {
         >
           <div className="ls-status-row">
             <span className="ls-status-text">
-              {progress.current === 0 || progress.wave
+              {progress.current === 0 || progress.annual
                 ? progress.label
                 : `Growing ${progress.current} / ${progress.total} unique trees…`}
             </span>
             {progress.current > 0 && (
               <span className="ls-status-pct">
-                {progress.wave
-                  ? `Wave ${progress.current}/${progress.total}`
-                  : `${Math.round((progress.current / progress.total) * 100)}%`}
+                {Math.floor((progress.current / progress.total) * 100)}%
               </span>
             )}
           </div>

@@ -120,7 +120,9 @@ pub struct ForestRenderer {
     pub(super) cinema_grade: bool,
     pub(super) post: Option<CinemaPost>,
     pub(super) post_pipelines: Option<PostPipelines>,
-    pub(super) growth_wave: Option<Box<super::streaming::GrowthWave>>,
+    pub(super) live_bytes: u64,
+    pub(super) dead_bytes: u64,
+    pub(super) compactions: u32,
     /// Full Hero meshes refined off the render thread for streamed trees,
     /// waiting for their budgeted upload (R3).
     pub(super) pending_heroes: Vec<(usize, Arc<TreeMesh>, u64)>,
@@ -207,7 +209,9 @@ impl ForestRenderer {
             cinema_grade: false,
             post: None,
             post_pipelines: None,
-            growth_wave: None,
+            live_bytes: 0,
+            dead_bytes: 0,
+            compactions: 0,
             pending_heroes: Vec::new(),
         }
     }
@@ -393,6 +397,7 @@ impl ForestRenderer {
             self.wind_active = true;
         }
         let world_bounds = tree.world_bounds;
+        self.live_bytes += self.packed_bytes(&tree);
         self.trees.push(tree);
         self.bounds = Some(match self.bounds {
             Some(existing) => union_bounds(existing, world_bounds),
@@ -407,7 +412,9 @@ impl ForestRenderer {
 
     /// Removes all placed trees, clears arenas and the Hero pool, and invalidates shadows.
     pub fn clear(&mut self) {
-        self.growth_wave = None;
+        self.live_bytes = 0;
+        self.dead_bytes = 0;
+        self.compactions = 0;
         self.trees.clear();
         self.wood_arena.clear();
         self.curve_arena.clear();

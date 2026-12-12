@@ -1,8 +1,7 @@
 import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import { presetById } from "../src/browser/presets";
-import { wire } from "../src/browser/wire";
+import { growValley, growthMetrics } from "./landscape-growth";
 import { loadModule } from "../src/browser/module";
 import { WebForestRenderer } from "../src/browser/render/telperion_render.js";
 import {
@@ -23,11 +22,9 @@ import {
   type LandscapeMood,
   type LandscapeProgress,
 } from "./landscape-hud";
-import { LandscapeWorkerPool, type Placement, type WaveMesh } from "./landscape-pool";
+import { LandscapeWorkerPool } from "./landscape-pool";
 import {
   MOVE_KEYS,
-  STAND_PRESET,
-  type LandscapeTreeSpec,
   applyPose,
   clampAboveTerrain,
   loadValleyForest,
@@ -52,106 +49,6 @@ function parseInitialParams(): { density: LandscapeDensity; bench: boolean } {
       : DEFAULT_DENSITY;
   const bench = params.get("bench") === "1";
   return { density, bench };
-}
-
-/** Each worker advances its own sessions. Only the packer touches the
- * renderer, always in spec order, so completion order never changes ids. */
-async function growValley(
-  rendererReady: Promise<WebForestRenderer>,
-  pool: LandscapeWorkerPool,
-  count: LandscapeDensity,
-  isCurrent: () => boolean,
-  onProgress: (progress: LandscapeProgress | null) => void,
-  specIds: Map<number, number>,
-  initialLoad: boolean,
-): Promise<boolean> {
-  onProgress({ current: 0, total: count, label: "Planting the valley…" });
-  specIds.clear();
-  pool.clear();
-
-  const specs = JSON.parse(WebForestRenderer.landscapeSpecsJson(count)) as LandscapeTreeSpec[];
-  const neighbors = JSON.parse(WebForestRenderer.landscapeNeighborsJson(count, 25, 8)) as number[][];
-  const placements = specs.map<Placement>(({ x, y, z, yaw }) => [x, y, z, yaw]);
-  const families = specs.map((spec) => {
-    const family = presetById(STAND_PRESET[spec.stand].presetId);
-    family.skeleton.seed = spec.seed;
-    family.age = spec.age;
-    return wire(family);
-  });
-  const lastYear = Math.max(...specs.map((tree) => tree.age));
-  const years = [...[8, 13, 20, 30, 46].filter((year) => year < lastYear), lastYear];
-  const locked = new Map<number, WaveMesh>();
-  let crowns: WaveMesh["crown"][] = [];
-  for (const [wave, year] of years.entries()) {
-    const ready: (WaveMesh | undefined)[] = [];
-    const nextCrowns: WaveMesh["crown"][] = [];
-    // Queue a few jobs per owner so a frame on the main thread cannot
-    // leave the workers idle, while bounding work left over after a reset.
-    const lanes = pool.size * 4;
-    const grow = async (lane: number) => {
-      for (let id = lane; id < specs.length && isCurrent(); id += lanes) {
-        // Only read the previous complete wave, including early-maturing trees.
-        // The mature wood cutoff would strip the saplings' thin stems.
-        const sapling = wave === 0 && year < specs[id].age;
-        const mesh = locked.get(id) ?? await pool.advanceTreeCoarse(
-          id, families[id], year, sapling ? 1 : 0.3, sapling ? 0 : 0.014,
-          wave === 0 || !neighbors[id].length ? undefined : [
-            placements[id], neighbors[id].map((j) => [placements[j], crowns[j]]),
-          ],
-        );
-        ready[id] = mesh;
-        if (year >= specs[id].age && year < lastYear) locked.set(id, mesh);
-      }
-    };
-    const pack = async () => {
-      const renderer = await rendererReady;
-      if (!isCurrent()) return;
-      if (wave === 0) {
-        renderer.clear();
-        renderer.loadLandscapeTerrain(count);
-        renderer.clearUndergrowth();
-        renderer.setCinemaGrade(true);
-      }
-      let id = 0;
-      // A cold start can pack the waiting saplings before the very first
-      // draw. Once the camera is live, share every frame with it.
-      while (id < specs.length) {
-        const beforeFirstDraw = initialLoad && wave === 0 && id === 0 && !!ready[0];
-        if (!beforeFirstDraw) await new Promise(requestAnimationFrame);
-        if (!isCurrent()) return;
-        const deadline = beforeFirstDraw ? Infinity : performance.now() + 5;
-        while (ready[id] && performance.now() < deadline) {
-          const mesh = ready[id]!;
-          const { x, y, z, yaw } = specs[id];
-          renderer.stageGrowthTree(mesh.bytes, families[id], x, y, z, yaw);
-          nextCrowns[id] = mesh.crown;
-          ready[id++] = undefined;
-        }
-      }
-      return renderer;
-    };
-    // Scatter grass and stones while the first cohort is already on screen.
-    const jobs = Array.from({ length: lanes }, (_, i) => grow(i));
-    if (wave === 1) {
-      jobs.push(Promise.all([rendererReady, pool.growFloor(count)]).then(([renderer, bytes]) => {
-        if (isCurrent()) renderer.setLandscapeFloorBytes(bytes);
-      }));
-    }
-    const [renderer] = await Promise.all([pack(), ...jobs]);
-    if (!renderer || !isCurrent()) return false;
-    renderer.commitGrowthWave(specs.length);
-    crowns = nextCrowns;
-    performance.clearMarks(`valley-year-${year}`);
-    performance.mark(`valley-year-${year}`);
-    onProgress({
-      current: wave + 1,
-      total: years.length,
-      wave: true,
-      label: `Growing competing forest · Year ${year} / ${lastYear}`,
-    });
-  }
-  crowns.forEach((_, id) => specIds.set(id, id));
-  return true;
 }
 
 interface BenchFrameSample {
@@ -194,6 +91,7 @@ function LandscapeViewer() {
   const windRef = useRef<number>(0.44);
   const windTimeRef = useRef<number>(0);
   const buildTokenRef = useRef<number>(0);
+  const growthRef = useRef(growthMetrics());
   const loadingRef = useRef<boolean>(true);
   const tourPlayingRef = useRef<boolean>(true);
   const tourTimeRef = useRef<number>(0);
@@ -303,6 +201,7 @@ function LandscapeViewer() {
       if (!renderer || !pool) return;
       const token = ++buildTokenRef.current;
       loadingRef.current = true;
+      growthRef.current = growthMetrics();
       inFlightRef.current.clear();
       readyMeshesRef.current.length = 0;
       failedHeroesRef.current.clear();
@@ -314,7 +213,7 @@ function LandscapeViewer() {
         const args = [pool, count, isCurrent, report, specIdsRef.current] as const;
         const done = benchEnabled
           ? await loadValleyForest(await renderer, ...args)
-          : await growValley(Promise.resolve(renderer), ...args, creating !== undefined);
+          : await growValley(Promise.resolve(renderer), ...args, growthRef.current, creating !== undefined);
         if (done && isCurrent()) loadingRef.current = false;
       } catch (e) {
         if (isCurrent()) {
@@ -405,7 +304,7 @@ function LandscapeViewer() {
         poolRef.current = new LandscapeWorkerPool();
         resizeCanvas();
         const creating = WebForestRenderer.create(canvas) as Promise<WebForestRenderer>;
-        // Grow saplings while WebGPU compiles the scene pipelines.
+        // Start the floor and first saplings while WebGPU compiles pipelines.
         if (!benchEnabled) void populateValley(initialDensity, creating);
         const created = await creating;
         if (disposed || !poolRef.current) {
@@ -635,6 +534,7 @@ function LandscapeViewer() {
               if (recentRafMs.length > 180) recentRafMs.shift();
             }
             let hudMs = 0;
+            if (loadingRef.current && !benchEnabled) lastGpuMb = active.gpuBytes() / (1024 * 1024);
             if (now - lastHudMs >= 100) {
               const tHud0 = performance.now();
               lastHudMs = now;
@@ -681,6 +581,8 @@ function LandscapeViewer() {
             }
             (window as unknown as { __landscapeMetrics?: Record<string, unknown> }).__landscapeMetrics =
               {
+                ...growthRef.current,
+                gpuMb: lastGpuMb,
                 ready: readyRef.current,
                 loading: loadingRef.current,
                 tourPlaying: tourPlayingRef.current,

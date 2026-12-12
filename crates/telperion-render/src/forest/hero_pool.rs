@@ -402,6 +402,17 @@ impl HeroPool {
         self.detail_revision = self.detail_revision.wrapping_add(1);
     }
 
+    pub(crate) fn remove(&mut self, tree_id: usize) {
+        if let Some(slot) = self
+            .slots
+            .iter_mut()
+            .find(|s| s.as_ref().is_some_and(|s| s.tree_id == tree_id))
+        {
+            *slot = None;
+            self.detail_revision = self.detail_revision.wrapping_add(1);
+        }
+    }
+
     pub(crate) fn evictions(&self) -> u64 {
         self.evictions
     }

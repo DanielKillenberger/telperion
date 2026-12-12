@@ -2,7 +2,7 @@
 //! each tree's retained `GrowthSession` inside `WebTreeWorker`, generates its
 //! coarse mesh at a generation-time level of detail, and refines its full
 //! Hero mesh on demand without re-growing or blocking the render thread.
-//! Wave results include summer crown measurements alongside opaque mesh bytes.
+//! Annual growth results include summer crown measurements alongside opaque mesh bytes.
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -85,7 +85,7 @@ impl WebTreeWorker {
     }
 
     /// Begin lazily. A spec id owns one family until clear. The optional
-    /// neighbor payload comes from the previous completed wave.
+    /// neighbor payload comes from the latest available crowns.
     #[wasm_bindgen(js_name = advanceTreeCoarse)]
     pub fn advance_tree_coarse(
         &mut self,
@@ -224,10 +224,11 @@ impl WebForestRenderer {
         .to_string())
     }
 
-    /// Decode and pack into the next cohort without changing the live draw.
-    #[wasm_bindgen(js_name = stageGrowthTree)]
-    pub fn stage_growth_tree(
+    #[wasm_bindgen(js_name = updateTreeMeshBytes)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn update_tree_mesh_bytes(
         &self,
+        tree_id: usize,
         mesh_bytes: &[u8],
         family_json: &str,
         x: f64,
@@ -240,17 +241,19 @@ impl WebForestRenderer {
         let placement = TreePlacement::new(Vec3::new(x, y, z), yaw);
         self.borrow()?
             .forest
-            .stage_growth_tree(&built, &family, placement)
-            .map_err(js_val)?;
+            .update_tree_streaming(tree_id, &built, &family, placement)
+            .map_err(js_val)
+    }
+
+    #[wasm_bindgen(js_name = compactGrowthArenas)]
+    pub fn compact_growth_arenas(&self) -> std::result::Result<(), JsValue> {
+        self.borrow()?.forest.compact_growth_arenas();
         Ok(())
     }
 
-    #[wasm_bindgen(js_name = commitGrowthWave)]
-    pub fn commit_growth_wave(&self, count: usize) -> std::result::Result<(), JsValue> {
-        self.borrow()?
-            .forest
-            .commit_growth_wave(count)
-            .map_err(js_val)
+    #[wasm_bindgen(js_name = growthCompactions)]
+    pub fn growth_compactions(&self) -> std::result::Result<u32, JsValue> {
+        Ok(self.borrow()?.forest.growth_compactions())
     }
 
     /// The streamed trees whose full mesh the page should refine off-thread,

@@ -303,6 +303,16 @@ impl ForestGpuTable {
         Ok(id)
     }
 
+    pub(crate) fn set_tree(&mut self, id: u32, tree: ForestTreeGpu) -> Result<()> {
+        if let Some(row) = self.trees_mut().get_mut(id as usize) {
+            *row = tree;
+        } else {
+            debug_assert_eq!(id as usize, self.trees.len());
+            self.push_tree(tree)?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn push_tree(&mut self, tree: ForestTreeGpu) -> Result<u32> {
         let next_bytes =
             ((self.trees.len() + 1) as u64).saturating_mul(size_of::<ForestTreeGpu>() as u64);

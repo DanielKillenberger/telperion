@@ -22,7 +22,7 @@ const family = presetById("silver-birch");
 family.age = 20;
 const json = wire(family);
 
-test("a neighbouring summer crown changes the next wave, and clear restores open sky", async () => {
+test("a neighbouring summer crown changes subsequent growth, and clear restores open sky", async () => {
   await loadModule();
   const worker = new WebTreeWorker();
   try {

@@ -190,8 +190,7 @@ impl ForestTree {
             curve_shape,
         );
         gpu_row.wind_sway = far_wind.wind_sway();
-        let pushed_id = gpu_table.push_tree(gpu_row)?;
-        debug_assert_eq!(pushed_id, tree_id);
+        gpu_table.set_tree(tree_id, gpu_row)?;
 
         Ok(Self {
             placement,

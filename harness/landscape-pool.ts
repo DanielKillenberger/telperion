@@ -3,7 +3,7 @@ import type { CrownSummary, WorkerRequest, WorkerResponse } from "./landscape-wo
 export type Placement = [x: number, y: number, z: number, yaw: number];
 type Neighborhood = [Placement, [Placement, CrownSummary][]];
 
-export interface WaveMesh {
+export interface GrowthMesh {
   readonly bytes: Uint8Array;
   readonly crown: CrownSummary;
 }
@@ -84,12 +84,12 @@ export class LandscapeWorkerPool {
     foliagePrefix: number,
     minWoodRadius: number,
     neighborhood?: Neighborhood,
-  ): Promise<WaveMesh> {
+  ): Promise<GrowthMesh> {
     const { bytes, crown } = await this.request({
       type: "grow", specId, familyJson, targetAge, foliagePrefix, minWoodRadius,
       neighborJson: JSON.stringify(neighborhood),
     });
-    if (!crown) throw new Error("Missing growth wave crown");
+    if (!crown) throw new Error("Missing growth crown");
     return { bytes, crown };
   }
 
