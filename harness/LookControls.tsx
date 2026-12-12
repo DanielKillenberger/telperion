@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 
 import { PRESETS, type TreePreset } from "../src/browser/core";
 import { Icon } from "./Dock";
+import { Portrait } from "./Portrait";
 import { fromRecipe, recipe, resetTree, savedTrees, sourceTree, updateTree, type SavedTree } from "./trees";
 
 import { fetchLook, showing, type Opened } from "./look";
@@ -80,39 +81,6 @@ export function LookControls({ state, params, apply }: {
   );
 }
 
-// Small botanical emblems. Shape comes from shoot habit, and colour from
-// the actual upper leaf material, including a legendary override.
-function Portrait({ tree }: { tree: TreePreset }) {
-  const { apicalControl, crownClearFrac } = tree.traits.form;
-  const material = tree.supernatural.enabled ? tree.supernatural.material : tree.material;
-  const color = tree.supernatural.enabled
-    ? [material.marginRed ?? tree.supernatural.backRed, material.marginGreen ?? tree.supernatural.backGreen,
-      material.marginBlue ?? tree.supernatural.backBlue]
-    : [tree.material.leafFrontRed, tree.material.leafFrontGreen, tree.material.leafFrontBlue];
-  const tint = "rgb(" + color.map(n => Math.round(210 * Math.sqrt(n / Math.max(...color, 0.001)))).join(" ") + ")";
-  const spread = 1.53 - apicalControl;
-  return <svg viewBox="0 0 64 56" width="66" height="54" aria-hidden="true">
-    <path d="M29 52Q33 41 32 10Q33 39 35 52Z" fill="#dec5a1"/>
-    <g fill={tint} stroke={tint}>
-      {Array.from({length: 25}, (_, i) => {
-        const t = i / 25;
-        const side = i % 2 ? 1 : -1;
-        const y = 8 + t * (35 - crownClearFrac * 35);
-        const x = side * (5 + spread * (12 * Math.sin(t*3) + 7*t));
-        return tree.canopy.rosetteFronds > 0 ?
-          <path key={i} d="M32 17 Q48 -2 58 24 Q46 10 32 17" opacity=".72"
-            transform={`rotate(${(t-.5)*106 + (side < 0 ? 180 : 0)} 32 17) translate(0 ${i%4})`} /> :
-          tree.traits.form.whorlStrength > 0.5 ?
-            <path key={i} d={`M32 ${y-6}l${side*(4+t*17)} ${7+t*3} L32 ${y+3}Z`} opacity=".7"/> :
-          <g key={i} opacity={0.38 + (i % 5) * 0.12}>
-            <path d={`M32 ${y+7}l${x} -7`} />
-            <ellipse cx={32 + x * (0.42 + i%3 * 0.18)} cy={y} rx={spread * 8} ry={5+i%3} />
-          </g>;
-      })}
-    </g>
-  </svg>;
-}
-
 export function Trees({ state, params, apply, count, select }: {
   state: LookState;
   params: GrowerParams;
@@ -170,7 +138,7 @@ export function Trees({ state, params, apply, count, select }: {
       <button onClick={() => {
         try { apply(fromRecipe(tree.search)); }
         catch (error) { setNotice(String(error)); }
-      }}>{tree.name}</button>
+      }}><Portrait tree={tree.search}/><span>{tree.name}</span></button>
       <button aria-label={"Delete " + tree.name} onClick={() => update(tree.name, false)}>Delete</button>
     </div>)}
     <LookControls state={state} params={params} apply={apply} />
