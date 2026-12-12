@@ -308,7 +308,7 @@ impl Curve {
         let mut half = p.radius;
         if !viewer.orthographic {
             let pixels = viewer.pixels_at(p.centre);
-            let near = crate::math::smoothstep(45.0, 105.0, pixels);
+            let near = crate::math::smoothstep(25.0, 65.0, pixels);
             let tip = crate::math::smoothstep(0.02, 0.048, p.radius * pixels);
             if pixels > 0.0 {
                 let projected = side.cross(viewer.forward).length();

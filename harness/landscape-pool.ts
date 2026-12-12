@@ -13,6 +13,7 @@ type Job<T = WorkerRequest> = T extends { jobId: number } ? Omit<T, "jobId"> : n
 type WorkerMesh = { bytes: Uint8Array; crown: CrownSummary | null };
 
 interface PendingJob {
+  request: Exclude<WorkerRequest, { type: "clear" }>;
   resolve: (mesh: WorkerMesh) => void;
   reject: (err: Error) => void;
 }
@@ -22,8 +23,7 @@ interface PendingJob {
  * retained-session Hero refinement off the browser render thread.
  */
 export class LandscapeWorkerPool {
-  private readonly workers: Worker[];
-  private readonly pending = new Map<number, PendingJob>();
+  private readonly workers: { worker: Worker; queue: PendingJob[] }[];
   private nextJobId = 1;
   private disposed = false;
 
@@ -37,11 +37,13 @@ export class LandscapeWorkerPool {
       const worker = new Worker(new URL("./landscape-worker.ts", import.meta.url), {
         type: "module",
       });
+      const queue: PendingJob[] = [];
       worker.onmessage = (ev: MessageEvent<WorkerResponse>) => {
         const msg = ev.data;
-        const job = this.pending.get(msg.jobId);
-        if (!job) return;
-        this.pending.delete(msg.jobId);
+        const job = queue[0];
+        if (job?.request.jobId !== msg.jobId) return; // reply from a cleared valley
+        queue.shift();
+        if (queue.length) worker.postMessage(queue[0].request);
         if (msg.type === "mesh") {
           job.resolve({ bytes: new Uint8Array(msg.buffer), crown: msg.crown });
         } else {
@@ -50,12 +52,9 @@ export class LandscapeWorkerPool {
       };
       worker.onerror = (ev: ErrorEvent) => {
         const err = new Error(ev.message || "Tree worker crashed");
-        for (const [id, job] of this.pending) {
-          this.pending.delete(id);
-          job.reject(err);
-        }
+        this.cancel(err);
       };
-      return worker;
+      return { worker, queue };
     });
   }
 
@@ -63,8 +62,11 @@ export class LandscapeWorkerPool {
     return this.workers.length;
   }
 
-  private owner(specId: number): Worker {
-    return this.workers[specId % this.workers.length];
+  private cancel(err: Error): void {
+    for (const { queue } of this.workers) {
+      for (const job of queue) job.reject(err);
+      queue.length = 0;
+    }
   }
 
   growCoarse(
@@ -105,18 +107,28 @@ export class LandscapeWorkerPool {
     if (this.disposed) return Promise.reject(new Error("Worker pool disposed"));
     const jobId = this.nextJobId++;
     return new Promise((resolve, reject) => {
-      this.pending.set(jobId, { resolve, reject });
-      const req: WorkerRequest = { ...job, jobId };
-      this.owner(job.type === "floor" ? 0 : job.specId).postMessage(req);
+      const id = job.type === "floor" ? 0 : job.specId;
+      const { worker, queue } = this.workers[id % this.size];
+      // Only the head has crossed the worker boundary. Pass waiting years
+      // of other trees, keeping same-session dependencies and Hero order.
+      let at = queue.length;
+      if (job.type === "refine") {
+        while (at > 1) {
+          const before = queue[at - 1].request;
+          if (before.type !== "grow" || before.specId === id) break;
+          at--;
+        }
+      }
+      queue.splice(at, 0, { request: { ...job, jobId }, resolve, reject });
+      if (at === 0) worker.postMessage(queue[0].request);
     });
   }
 
   clear(): void {
     if (this.disposed) return;
-    for (const job of this.pending.values()) job.reject(new Error("Valley reset"));
-    this.pending.clear();
+    this.cancel(new Error("Valley reset"));
     const req: WorkerRequest = { type: "clear" };
-    for (const worker of this.workers) {
+    for (const { worker } of this.workers) {
       worker.postMessage(req);
     }
   }
@@ -124,12 +136,8 @@ export class LandscapeWorkerPool {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    const err = new Error("Worker pool disposed");
-    for (const [, job] of this.pending) {
-      job.reject(err);
-    }
-    this.pending.clear();
-    for (const worker of this.workers) {
+    this.cancel(new Error("Worker pool disposed"));
+    for (const { worker } of this.workers) {
       worker.terminate();
     }
   }

@@ -233,7 +233,7 @@ fn count_segments(
     var verts = 0u;
     var indices = 0u;
     if (!is_root && r_px < RIBBON_CULL_PX &&
-        ribbon_weight(max_r, max(ribbon_pixels(wp0), ribbon_pixels(wp1))) == 0.0) {
+        ribbon_weight(max_r, max(ribbon_pixels(wp0), ribbon_pixels(wp1)), is_fine) == 0.0) {
         verts = 0u;
         indices = 0u;
     } else if (r_px < TUBE_START_PX) {
@@ -362,6 +362,7 @@ fn emit_ribbon_end(
     p: Point,
     radius: f32,
     taper: f32,
+    fine: bool,
     pixels: f32,
     tg: vec3<f32>,
     local_eye: vec3<f32>,
@@ -385,8 +386,9 @@ fn emit_ribbon_end(
     }
     // Restore true width up close, retaining the original distant taper.
     // Extra sample coverage only moves positions, never the bark input.
-    let material_r = radius * max(taper, ribbon_weight(radius, pixels));
-    let drawn_r = ribbon_width(radius, pixels, side, local_forward, taper);
+    let weight = ribbon_weight(radius, pixels, fine);
+    let material_r = radius * max(taper, weight);
+    let drawn_r = ribbon_width(radius, pixels, side, local_forward, taper, weight);
     let raw_facing = -view - tg * dot(-view, tg);
     var facing = p.normal;
     if (dot(raw_facing, raw_facing) > 1e-10) {
@@ -559,8 +561,8 @@ fn emit_segments(
         );
         let local_forward = rotate_y(cfg.forward.xyz, -sin_y, cos_y);
         let taper = select(smoothstep(RIBBON_CULL_PX, RIBBON_FULL_PX, r_px), 1.0, is_root);
-        emit_ribbon_end(p0, r0, taper, ribbon_pixels(wp0), tg, local_eye, local_forward, v_dst, clear, job.tree_id, local_limb);
-        emit_ribbon_end(p1, r1, taper, ribbon_pixels(wp1), tg, local_eye, local_forward, v_dst + 3u, clear, job.tree_id, local_limb);
+        emit_ribbon_end(p0, r0, taper, is_fine, ribbon_pixels(wp0), tg, local_eye, local_forward, v_dst, clear, job.tree_id, local_limb);
+        emit_ribbon_end(p1, r1, taper, is_fine, ribbon_pixels(wp1), tg, local_eye, local_forward, v_dst + 3u, clear, job.tree_id, local_limb);
         out_indices[i_dst + 0u] = v_dst + 0u;
         out_indices[i_dst + 1u] = v_dst + 1u;
         out_indices[i_dst + 2u] = v_dst + 3u;

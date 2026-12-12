@@ -309,7 +309,8 @@ function LandscapeViewer() {
         }
         rendererRef.current = created;
         readyRef.current = true;
-        created.setTierPolicy(16, 380, 150, 0.3, 0.08);
+        // Request at 110 normalized px, start the detail glide at 121, full at 275.
+        created.setTierPolicy(16, 220, 150, 0.3, 0.08);
         created.enableSmoothTransitions();
         applyMood(DEFAULT_MOOD);
 
@@ -387,15 +388,13 @@ function LandscapeViewer() {
             }
             const windMs = performance.now() - tWind0;
 
-            // Drain at most ONE refined mesh decode with a 120 ms cooldown
-            // between uploads so back-to-back WASM decodes never stack into a
-            // multi-frame main-thread hiccup.
+            // Space decodes by at least 45 ms, never more than one per frame.
             let decodeMs = 0;
             let uploadedThisFrame = false;
             if (
               readyMeshesRef.current.length > 0 &&
               !active.hasPendingHeroes() &&
-              now - lastUploadMs >= 120
+              now - lastUploadMs >= 45
             ) {
               const nextMesh = readyMeshesRef.current.shift();
               if (nextMesh) {
