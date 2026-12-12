@@ -115,6 +115,10 @@ fn bark_flakes(arc: vec2<f32>, along: f32, spacing: f32, pixel: vec2<f32>,
 // flatter projection gives way to the other before it folds back on itself.
 struct BarkSample { normal: vec3f, height: f32, cavity: f32, detail: vec4f }
 
+fn bark_relief(radius: f32, ridge: f32) -> f32 {
+    return mix(0.22, 1.0, smoothstep(0.25, 2.5, radius / max(ridge, 0.0001)));
+}
+
 fn bark_coords(circle: vec2f, along: f32, radius: f32) -> vec4f {
     let arc = circle * radius;
     let drift = bark_noise2(vec2f(dot(arc, vec2f(5.1, 3.7)), along * 2.3)) - 0.5;
@@ -154,7 +158,7 @@ fn bark_surface(surface: vec3f, mapped: vec3f, radius: f32, world: vec3f, n: vec
     }
     let centre = 128.0 / 255.0;
     let packed = mix(a, b, w);
-    let relief = kept * mix(0.22, 1.0, smoothstep(0.25, 2.5, radius / max(ridge, 0.0001)));
+    let relief = kept * bark_relief(radius, ridge);
     let xy = vec2f(mix(-circle.y * (a.x - centre), circle.x * (b.x - centre), w),
         packed.y - centre) * (255.0 / 127.0);
 

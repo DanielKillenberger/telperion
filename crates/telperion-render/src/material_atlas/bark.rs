@@ -236,6 +236,41 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
     }
 
     #[test]
+    fn lichen_fades_to_its_resolved_mean() {
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let mut atlas = MaterialAtlas::new(&gpu);
+        let mut worst = 0.0_f64;
+        for scale in [0.015, 0.04, 1.0] {
+            for share in [0.25, 0.5, 0.75, 1.0] {
+                let m = MaterialParams {
+                    lichen_scale: scale,
+                    lichen_coverage: share,
+                    ..material()
+                };
+                atlas.hero(&gpu, &m, Anatomy::default());
+                let bytes = texels(&gpu, &atlas.bark.pair, 0);
+                let mean = |mip: usize| {
+                    bytes
+                        .chunks_exact(8192)
+                        .nth(mip)
+                        .unwrap()
+                        .chunks_exact(8)
+                        .map(|v| f64::from(v[5]))
+                        .sum::<f64>()
+                        / (1024.0 * 255.0)
+                };
+                let (near, far) = (mean(0), mean(9));
+                eprintln!("lichen {scale} {share}: {near:.4} -> {far:.4}");
+                assert!(near > 0.0);
+                worst = worst.max((near - far).abs());
+            }
+        }
+        assert!(worst <= 0.015, "lichen mean shifted by {worst}");
+    }
+
+    #[test]
     fn both_draws_use_the_same_uv_projection_and_normal_decode() {
         let hero = shaders::wood(true);
         let forest = shaders::forest_wood();
@@ -252,3 +287,8 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
         assert!(forest.contains("i32(mat.atlas_layers.x)"));
     }
 }
+
+// These contracts need the private production bake and its texture views.
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "../../tests/bark/live.rs"]
+mod live;
