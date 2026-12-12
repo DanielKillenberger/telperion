@@ -209,3 +209,97 @@ The built-in browser could not supply WebGPU. The isolated queued `npm run test:
 | Errors | 0 | 0 |
 
 Both saw four uploads and a Hero count delta of three after stopping. This moving window varies between runs. Compare stopped MAD using the separate deterministic streaming test.
+
+## R3 integration
+
+[Follow-up spec](../../specs/continuous-tree-space-r3.md) · 12 Dec 2026 · native RTX 3080 · [Hero](raw/r3-hero/) · [Valley](raw/r3-keyframes/) · [Browser](raw/r3-browser/)
+
+### Close shoots
+
+At 160 pixels per metre, the 1.5 mm shoot starts at a projected radius of 0.24 px. The regression counts missing rows and checks that no row touches more than two columns. The eight-tree case submits the refined mesh through the streaming API. The full-weight perspective stroke uses the same forward depth and screen-plane correction in both renderers. The readback checks physical material radius separately at 10% and 30% detail weight.
+
+| Reproduction | Standalone missing / 145 | Eight streamed trees missing / 1,160 |
+|---|---:|---:|
+| R2 with a 0.75 mm tip | 10 | 1,051 |
+| First coverage adjustment with a 0.30 mm tip | 17 | 191 |
+| Before depth correction, wide lens with a 0.75 mm tip | unmeasured | 170 |
+| Final, both tips, centered and wide lens, each test | 0 | 0 |
+
+On the matched 128-tree stand the nearest eight trees at 14.5 s and nearest ten at 17.5 s reached full detail. Keep 380 px and the 16 slots. The detail packer retains both endpoints of every valid run and the test reads the twig endpoints back from packed points. The 2 mm simplification bounds chord and radius error together. The straight three-point repro still joins its endpoints when reduced to a single segment. This checks raster continuity and retention, without proving that every authored leaf touches its parent surface.
+
+### Occupancy diagnosis before the valley capture
+
+Use the native flight poses on the eight closest placements to the 14.5 s camera, then the first 128 placements from the same valley. Temporary instrumentation summed live spans before reading buffer allocations, and sampled transient demand after settling. The following amounts are bytes, excluding driver padding. Each live static and resident total equals its allocated total on these settled stands.
+
+| Stand and measurement | R1 | R2 | R3 |
+|---|---:|---:|---:|
+| 8 static wood | 608,180 | 815,476 | 815,476 |
+| 8 resident curves | 608,896 | 700,880 | 590,168 |
+| 8 total MiB | 126.50 | 126.87 | 124.10 |
+| 128 static vertices and indices | 16,276,272 | 23,918,232 | 23,918,232 |
+| 128 resident curves | 15,897,520 | 19,066,000 | 16,060,504 |
+| 128 wide shadow wood | 7,033,736 | 10,377,236 | 3,200 |
+| 128 near shadow wood | 2,724,600 | 4,010,968 | 1,544 |
+| 128 peak vertex demand / allocation | 23,719,608 / 62,035,908 | 28,631,724 / 62,677,560 | 49,965,784 / 62,677,560 |
+| 128 peak index demand / allocation | 4,658,784 / 10,779,264 | 5,614,068 / 10,895,904 | 9,505,824 / 10,895,904 |
+| 128 transient including scratch | 121,161,472 | 123,117,340 | 123,117,288 |
+| 128 wood including 176 uniform bytes | 163,093,776 | 180,489,952 | 163,100,944 |
+| 128 total MiB | 515.63 | 533.93 | 495.39 |
+| 128 mean GPU ms | 6.199625 | 6.194500 | 6.035250 |
+
+R2 emitted more real vertices and indices. CPU sizing alone measured 51,666,340 vertex and 27,274,824 index bytes across the R1 valley's static meshes. The R2 values rose to 77,282,524 and 41,045,688 bytes. The standalone reduction-level demand bound does not allocate the forest buffers. Keep the precision fix. Instead reuse the local indices for both cascades and the mirror, store the tree once per job, derive the adjacent endpoint and apply output growth headroom only once. In isolation, sharing indices and compacting segments matched all 16 small-stand PNGs byte for byte before the final coverage adjustments. The 128-tree Hero pool fell from 183.32 to 164.88 MiB and terrain including reflection from 31.50 to 27.99 MiB. Reflected draws now count each indexed command.
+
+### Browser and review
+
+The built-in browser lacked a WebGPU adapter. The queued Vulkan run of `npm run test:landscape` used the live server at localhost port 5179 with the same SHA-256 as the rebuilt renderer Wasm, `3e6eecf237ca92b788e09a34ab0c83a1176f6da5a6024d6e65d2afdff7a0eb0e`. The renderer build emitted zero warnings, TypeScript had zero errors and all three landscape competition tests passed.
+
+On 256 trees, the R2 reproduction logged zero uploads and zero Heroes before the last year. The R3 run showed its first Hero at step 4,292, a maximum of 11 and 71 uploads during growth. The [growth still](raw/r3-browser/landscape-growing.png) shows H 1 at 42%, year 18/68, with a fine branch network on the left bank. Younger, unfinished trees still use coarse wood. There were 10,120 steps and 37 compactions. First tree 1,211.4 ms, maturity 88.7304 s, growth p95 33.4 ms and peak allocation 488.95 MiB.
+
+The motion check now starts at Creekside to remove dependence on the time the last tree finished. It measured 10 Heroes, four *additional* uploads and 16.7 / 16.7 / 16.8 ms median / p95 / max. No page or console errors. Across growth and motion, 468 of 5,411 frames were skipped. Settled allocation was 360.77 MiB at 21.80 s. The browser still finished four uploads and changed its Hero count by three during the stopped interval. The deterministic streaming test separately reported 0.0000 maximum stopped MAD, 0.00000 maximum jump and zero prewarm shadow pixels changed. The R2 motion sample at 17.83 s covered a different stretch, so its memory and upload counts are not directly comparable.
+
+Three independent Main Codex review rounds covered the complete R3 diff from `b8192114d`. The last reviewed code at `101a96b41b77438f134f73de9b6ec65fcc493700` received SHIP after the projection, material, reflection statistics, documentation and generation inventory fixes. Only tracked evidence and spec closeout follow that review, exempt under the repository's evidence-only rule.
+
+### Narrow checks and Hero inspection
+
+All commands ran under `telperion-heavy 8 --threads 4 --` with Cargo's ci profile. Every suite below had zero failures. The core minimal build still prints its existing unused import warnings. Filtered checks overlap the library totals.
+
+| Suite | Passed | Ignored |
+|---|---:|---:|
+| Generation limit guard | 2 | 1 |
+| Compile size | 2 | 1 |
+| Conformance | 5 | 1 |
+| Core library | 487 | 35 |
+| Core library without default features | 137 | 4 |
+| Render library | 241 | 3 |
+| Tessellation plan | 9 | 0 |
+| Curve | 5 | 0 |
+| Twig coverage | 2 | 0 |
+| Forest | 11 | 0 |
+| Forest continuity | 5 | 0 |
+| Canopy terms | 7 | 0 |
+| Bark distance | 1 | 0 |
+| Grain | 2 | 0 |
+| Smooth means | 1 | 0 |
+
+The 40 Hero stills repeat R2's age, seeds, lighting, size and cameras. I reviewed the contact sheet, enlarged the oak and birch views and compared the bare birch junction at 1:1. The lower left drooping arcs now remain legible against the green horizon. The foliage views reveal a connected network through the birch leaves, with darker shoots under the oak clusters. The birch's blunt limb ends and wiry outlines remain visible. Its lower skirt is still narrow. The pale close trunk and shaded oak bark retain the R2 treatment.
+
+### One 1,024-tree flight at 1920 × 1080
+
+The single authorized R3 run used the unchanged eight poses, native ci example and default moods. All eight tier counts match R2. GPU mean **12.575750 ms** missed the 12.0 ms requirement by **0.575750 ms**. Peak settled allocation **1,098.06 MiB** passed by **1.94 MiB**. R2 measured 11.518375 ms and 1,198.61 MiB. The atlas stayed at **22,369,600 bytes**, four live bark and four live leaf slices.
+
+| [PNG](raw/r3-keyframes/) | R2 ms | R3 ms | R3 vegetation / selection / shadows / surface ms | Inspection |
+|---|---:|---:|---|---|
+| keyframe-0-00.5s.png | 4.286 | 4.955 | 4.95 / 0 / 0 / 0 | Hazy crown layers remain distinct at the ridge. |
+| keyframe-1-04.0s.png | 6.642 | 6.702 | 4.96 / 0 / 1.75 / 0 | Fine treetops against the light, low contrast in the distance. |
+| keyframe-2-08.0s.png | 10.490 | 11.393 | 8.09 / 0 / 3.30 / 0 | Bright birch line stands out against dark ground. |
+| keyframe-3-11.5s.png | 13.459 | 15.159 | 11.88 / 0 / 3.28 / 0 | Dark bank and foreground evergreen overlap. Highest vegetation time. |
+| keyframe-4-14.5s.png | 17.100 | 17.867 | 11.41 / 1.41 / 3.24 / 1.81 | Slowest frame. The native right crop now shows shoots between separated oak leaf sprays. Shaded wood still merges into the crown. |
+| keyframe-5-17.5s.png | 13.357 | 14.904 | 11.50 / 0 / 3.41 / 0 | Native left crop shows a much more connected birch. The drooping tips can look like angular wire against sky. |
+| keyframe-6-20.5s.png | 15.871 | 17.514 | 10.66 / 1.22 / 4.23 / 1.40 | Second frame above 16.67 ms. Highest shadow time. Very dark hillside. |
+| keyframe-7-24.5s.png | 10.942 | 12.112 | 5.82 / 1.00 / 4.14 / 1.15 | Creek and canopy read clearly again in the wider view. |
+
+The 100.55 MiB decrease comprises wood 489.49 → 419.34 MiB, Hero pool 191.61 → 171.85 MiB and terrain including mirror 60.60 → 49.97 MiB, subject to rounding. Foliage held at 420.97 MiB. Mean component times from rounded pass measurements show vegetation +0.855 ms and shadows +0.261 ms, with selection and surface slightly cheaper. One sample per pose cannot identify a particular bottleneck. The clearest next experiment is to measure the cost of expanding fine near-camera ribbons outside the visible frustum and profile their draw and shadow work separately on the small stands. Preserve prewarm, close-up coverage and the unchanged tier policy. This experiment and a further large capture require a separate decision.
+
+### Operational friction
+
+The R1 comparison waited 90 seconds behind live QA and compiled in a separate target. Native verification queued for about three minutes behind browser work, and Vitest's native helper setup took about 104 seconds. Group checks into a single admitted service and reuse only that checkout's outputs. The built-in browser lacked a hardware adapter, so live telemetry used the scripted Vulkan harness. These are local scheduling and setup issues. No repository scheduling change.
