@@ -2,7 +2,7 @@
 
 12 Dec 2026. Base `e2045acf3fb0db36dcf688bc104fd1b96a47e381`. All native runs use the ci profile and the desktop RTX 3080 under the 8 GiB, four-thread queue. The [R3 report](../continuous-tree-space-fidelity/SUMMARY.md#r3-integration) gives the historical 12.575750 ms and 1,098.06 MiB reference. That capture predates the final Hero arrival and free-look changes. The coordinator approved this comparison and one candidate-only valley run.
 
-**Current checkpoint** — [Walk-distance comparison](#walk-distance-checkpoint). The earlier numbers below describe the paused build. The 1,024-tree capture, independent review and full gate remain reserved pending operator inspection.
+**Current checkpoint** — [Live canvas comparison](#live-canvas-comparison) after the [walk-distance comparison](#walk-distance-checkpoint). The 1,024-tree capture, independent review and full gate remain reserved pending operator inspection.
 
 ## Matched protocol
 
@@ -106,8 +106,27 @@ Five alternating base/candidate pairs on the RTX 3080 as described above. The lo
 
 Both Hero draws met the +0.15 ms target. Wide deltas ranged from −0.002 to +0.010 ms. The median was close to zero but positive. The most expensive increase was the grove birch view. All ten timed grove passes reported **22,369,600 atlas bytes**, unchanged at 512², ten mips and four layers each for bark and foliage. The valley's GPU time and settled VRAM remain unmeasured on this build.
 
-### Checkpoint checks
+### Walk-distance checks
 
 Inside the 8 GiB four-thread queue, rustfmt passed on the changed Rust files. Both enabled generation_limit_guard tests and both enabled compile_size tests passed. The renderer library passed 243 active tests, including the eight live bark probes. Across 17 integration binaries 55 tests passed with three existing ignores. Coverage included bark_depth, bark_detail, bark_occlusion, bark_parallax, bark_plates, bark_resolution, bark_structure_colour, canopy_terms, conformance, forest, forest_continuity, leaf_mirrors, lobe_shade, prefix_lod, smooth_bark, smooth_means and transmission. All five enabled conformance tests passed. Prewarm shadow changed zero pixels and the maximum stopped MAD was 0.0000.
 
 In 8-bit levels the resolution mean/p95 was 3.5435/14.00 for the trunk, 1.9025/5.50 for grazing oak, 0.9371/2.75 for grazing spruce, 3.1399/11.75 for birch and 2.4598/7.00 for beech. Grazing redraws had zero worst difference. The browser renderer build and typecheck completed without warnings or errors. The local Wasm is 2,667,401 bytes. Operator inspection of the live landscape, the sole large capture, independent review and the full gate remain pending.
+
+## Live canvas comparison
+
+12 Dec 2026. Playwright's bundled headless Chromium with Vulkan reported NVIDIA Ampere and a non-fallback adapter for all three pages. The earlier Chromium adapter limitation is resolved for this run. [canvas.mjs](canvas.mjs) starts and shuts down a temporary Vite server. Run it after building both Wasm modules with `telperion-heavy 8 --threads 4 -- node .flow/evidence/photoreal-bark-and-materials/canvas.mjs`. It records the configured canvas format and the actual views created on acquired frames and checks for network, console, page and GPU errors.
+
+On 1c4772ff0 all three pages selected rgba8unorm with an empty view list. The probe failed with `grove-hero expected rgba8unorm-srgb, got rgba8unorm` and the same mismatch for landscape and tree. With the correction the storage format stays rgba8unorm. Every observed canvas view used rgba8unorm-srgb. The final result was `Canvas failures []`. No console, page, WebGPU validation or network errors were recorded. BGRA uses the same suffix conversion but was not the format selected on this machine.
+
+| 1920 × 1080 Chromium capture | Original canvas | Corrected canvas |
+|---|---|---|
+| Hero Close-up, eight trees, wind 0, sun 132° | [PNG](raw/browser/grove-hero-linear.png) | [PNG](raw/browser/grove-hero-srgb.png) |
+| Same oak, panned and zoomed through the grove controls | [PNG](raw/browser/grove-trunk-linear.png) | [PNG](raw/browser/grove-trunk-srgb.png) |
+| 64 mature trees at Creekside, tour paused at 16 seconds | [PNG](raw/browser/landscape-linear.png) | [PNG](raw/browser/landscape-srgb.png) |
+| Single tree, default pose | [PNG](raw/browser/tree-linear.png) | [PNG](raw/browser/tree-srgb.png) |
+
+The original native grove-canopy still has a different camera. For the [matched native render](raw/browser/grove-hero-native.png) use forest_grove's eight trees, zero wind, eye (−1.5, 4.5, 24.5), target (−9, 6.8, 10), FIELD_OF_VIEW, near 0.5, far 2500. Compare packed 8-bit RGB for the 1920 × 765 area starting at (0, 130), clear of controls. Mean absolute channel error fell from 61.2723 to **0**. Both corrected and native buffers have SHA-256 `b01de86e6ca706605b64b3ed1a9a5db5bcf7f13bba866e8ac38a071f8e0416db`.
+
+I inspected each pair and the native reference. The 112 × 540 shaded trunk patch at (933, 240) rose from mean RGB 6.82 to 42.07 out of 255. Dark fissures now separate grey plate faces and the leaves show translucent green blades around darker veins. The single tree has discernible lower branches and ground shadow. In the valley both riverbanks, hillside and birch trunks retain detail in shade.
+
+The browser render build and TypeScript check passed without warnings. The Wasm is 2,669,053 bytes. Seven device-filtered tests, two enabled compile_size tests, the graded landscape post-processing test and all five forest_continuity tests passed. The asynchronous run promoted four Heroes in motion with stopped MAD 0.0000 and zero prewarm shadow changes. Rust formatting and diff checks passed. This checkpoint leaves the large capture, independent review and repository gate for after operator inspection.

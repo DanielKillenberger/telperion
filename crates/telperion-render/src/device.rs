@@ -135,6 +135,12 @@ pub struct Gpu {
     pub(crate) programs: std::rc::Rc<crate::programs::Pending>,
 }
 
+/// The canvas keeps its preferred storage format. Its view encodes the
+/// shaders' linear output on write, just like the native still target.
+pub(crate) fn canvas_format(config: &wgpu::SurfaceConfiguration) -> wgpu::TextureFormat {
+    config.format.add_srgb_suffix()
+}
+
 impl Gpu {
     /// A frame's two error scopes, out of memory and validation.
     pub(crate) fn scopes(&self) -> [wgpu::ErrorScopeGuard; 2] {
@@ -306,6 +312,10 @@ impl Gpu {
                 ))
             })?;
         config.alpha_mode = wgpu::CompositeAlphaMode::Opaque;
+        let format = canvas_format(&config);
+        if format != config.format {
+            config.view_formats.push(format);
+        }
         Ok(config)
     }
 
