@@ -2742,12 +2742,6 @@
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/stage.rs",
-    "site": "if input . canopy . rosette_fronds < = 0 . 0 {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",
     "site": ". clamp ( 0 . 002 , 0 . 005 )",
     "classification": "algorithm",

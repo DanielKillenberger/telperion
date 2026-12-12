@@ -478,7 +478,10 @@ pub fn append_carried_twigs(
         };
         let r0 = r_pipe.clamp(0.0010, b_info.r_par.min(0.0038).max(0.0010));
         let mut leaf_spans = Vec::with_capacity(16);
-        let coarse = floor > r0;
+        // Retain the joints of short primaries. Even one merged step
+        // would admit a shootlet too long for either natural internode.
+        let step_length = 0.36;
+        let coarse = floor > r0 && traits.twig_reach_m >= step_length;
         for tw in 0..n_twigs {
             let k = key_mix(s.key, TAG_TWIG, tw as u64, 0);
             let u_al = ((tw as f64) + 0.25 + 0.5 * unit_f64(k)) / (n_twigs as f64);
@@ -535,7 +538,7 @@ pub fn append_carried_twigs(
             let n_steps = if coarse {
                 1
             } else {
-                ((len / 0.36).round() as usize).clamp(2, 4)
+                ((len / step_length).round() as usize).clamp(2, 4)
             };
             let ds = len / (n_steps as f64);
             chain.clear();

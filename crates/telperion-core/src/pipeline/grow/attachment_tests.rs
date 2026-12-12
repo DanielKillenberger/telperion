@@ -271,29 +271,35 @@ fn single_carried_leaves_keep_their_petiole() {
 fn reduced_spruce_keeps_the_crown_density_before_prefix_thinning() {
     let mut f = Preset::NorwaySpruce.parameters();
     f.skeleton.seed = 101;
-    for age in [8., 25., 50.] {
-        f.age = age;
-        let draw = |floor, prefix| {
-            let detail = Detail {
-                min_wood_radius: floor,
-                foliage_prefix: prefix,
+    for short in [false, true] {
+        if short {
+            f.traits.form.twig_reach_m = 0.05;
+            f.traits.form.twig_fork_prob = 0.;
+        }
+        for age in [8., 25., 50.] {
+            f.age = age;
+            let draw = |floor, prefix| {
+                let detail = Detail {
+                    min_wood_radius: floor,
+                    foliage_prefix: prefix,
+                };
+                crate::mesh::drawn_with_detail(&f, detail)
+                    .unwrap()
+                    .foliage
+                    .instances
             };
-            crate::mesh::drawn_with_detail(&f, detail)
-                .unwrap()
-                .foliage
-                .instances
-        };
-        let full = draw(0., 1.).len() as f64;
-        let coarse = draw(0.014, 1.).len() as f64;
-        let thinned = draw(0.014, 0.3);
-        let implied = thinned.len() as f64 / f64::from(thinned.source_prefix);
-        assert!(
-            (implied - coarse).abs() < 0.01,
-            "{age}: {implied} vs {coarse}"
-        );
-        assert!(
-            (implied / full - 1.).abs() < 0.25,
-            "{age}: {implied} vs {full}"
-        );
+            let full = draw(0., 1.).len() as f64;
+            let coarse = draw(0.014, 1.).len() as f64;
+            let thinned = draw(0.014, 0.3);
+            let implied = thinned.len() as f64 / f64::from(thinned.source_prefix);
+            assert!(
+                (implied - coarse).abs() < 0.01,
+                "{age}: {implied} vs {coarse}"
+            );
+            assert!(
+                (implied / full - 1.).abs() < 0.25,
+                "{age}: {implied} vs {full}"
+            );
+        }
     }
 }

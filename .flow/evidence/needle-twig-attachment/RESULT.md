@@ -31,7 +31,7 @@ Median microseconds for 11 native `mesh::drawn` builds, seed 101, optimized with
 | Oak 25 | 13,062 → 12,200 | 2,439,376 → 2,424,974 |
 | Palm 25 | 6,665 → 5,963 | 721,936 → 721,936 |
 
-Straight joints increase the 25-year spruce's run count from 9,600 to 17,903 and its curve points from 35,182 to 37,302. The 14 mm floor keeps one straight run per primary shoot and the supporting structure. The age-eight coarse spruce has 150 runs and 261 sprays versus one run and 383 mostly unsupported sprays. The existing age-50 coarse crown extent, run share and prefix checks pass. No 1,024-tree capture.
+Straight joints increase the 25-year spruce's run count from 9,600 to 17,903 and its curve points from 35,182 to 37,302. For the shipped spruce the 14 mm floor keeps one straight run per primary shoot and the supporting structure. The age-eight coarse spruce has 150 runs and 261 sprays versus one run and 383 mostly unsupported sprays. The existing age-50 coarse crown extent, run share and prefix checks pass. No 1,024-tree capture.
 
 ## Detail transitions
 
@@ -43,7 +43,7 @@ A standalone repeat at 25 years checked only two-ring wood, which contains every
 
 ## Short shoots
 
-At the supported 5 cm twig reach with zero fork probability, seed 101, age eight, the old allocator rejected every shoot at both detail floors on 22acd6c9f. The shared shootlet now shortens with reach and carries fewer needles at the same density. Full and 14 mm detail produced respectively 54 and 154 sprays of 12 needles, with zero outside bases. The shipped spruce retains 144 needles per spray.
+At the supported 5 cm twig reach with zero fork probability, seed 101, age eight, the old allocator rejected every shoot at both detail floors on 22acd6c9f. The shared shootlet now shortens with reach and carries fewer needles at the same density. Merging short internodes at coarse detail initially admitted 154 sprays versus 54 at full detail. Retaining joints when the authored reach is below one primary step produced 54 sprays of 12 needles at both floors, with zero outside bases. The density and prefix checks cover the same boundary at 8, 25 and 50 years. The shipped spruce retains 144 needles per spray.
 
 
 ## Crown refinement
