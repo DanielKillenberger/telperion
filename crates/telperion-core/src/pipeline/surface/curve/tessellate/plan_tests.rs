@@ -219,3 +219,51 @@ fn tapering_flutes_resolve_the_changing_crest() {
         assert!((crest(t) - (a + (b - a) * (count * t - s))).abs() <= 0.00025);
     }
 }
+
+#[test]
+fn horizontal_taper_resolves_the_narrow_axis() {
+    let mut points = straight(3, 1.0);
+    for (p, r) in points.iter_mut().zip([0.029, 0.0195, 0.01]) {
+        p.centre = Vec3::Z * p.along;
+        p.binormal = Vec3::new(0.0, 1.0, 0.0);
+        p.radius = r;
+    }
+    let curve = Curve {
+        points,
+        height: 1.0,
+        lobes: 4,
+        lobe_depth: 0.05,
+        ..Default::default()
+    };
+    let errors = super::super::super::ladder(&curve.points, curve.twisting());
+    let axis = |t: f64| {
+        let mut p = curve.points[0];
+        p.radius = 0.029 - 0.019 * t;
+        curve.vertex(&p, 0.0, 0.0).0.x
+    };
+    let off = (axis(0.5) - 0.5 * (axis(0.0) + axis(1.0))).abs();
+    assert!(errors[1] as f64 >= off - 1e-9, "{errors:?} for {off} m");
+    let viewer = Viewer {
+        eye: Vec3::Z,
+        forward: Vec3::Z * -1.0,
+        pixels_per_metre: 1000.0,
+        near: 0.01,
+        orthographic: true,
+        planes: None,
+    };
+    let count = exact_pieces(
+        &curve.points[0],
+        &curve.points[2],
+        &viewer,
+        0.25,
+        0.0,
+        curve.lobe_depth,
+    );
+    for i in 0..1000 {
+        let t = f64::from(i) / 1000.0;
+        let s = (count * t).floor();
+        let a = axis(s / count);
+        let b = axis((s + 1.0) / count);
+        assert!((axis(t) - (a + (b - a) * (count * t - s))).abs() <= 0.00025);
+    }
+}

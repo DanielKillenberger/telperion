@@ -265,3 +265,44 @@ fn wood_resting_on_the_ground_surfaces_off_it_on_the_device() {
         "{device:?} against {reference:?}"
     );
 }
+
+#[test]
+fn unused_lobe_depth_does_not_change_device_subdivision() {
+    use telperion_core::{
+        math::Vec3,
+        surface::{CurvePoint, CurveRun},
+    };
+    let Some(gpu) = gpu() else { return };
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    let (mut mesh, _) = tree("ordinary");
+    let (s, c) = std::f64::consts::FRAC_PI_8.sin_cos();
+    let points = [0.0, 1.0].map(|x| CurvePoint {
+        centre: Vec3::new(x, 0.0, 0.0),
+        radius: 0.25,
+        along: x,
+        normal: Vec3::new(-s, c, 0.0),
+        binormal: Vec3::Z,
+    });
+    mesh.curve = Curve::of_runs(
+        points.to_vec(),
+        vec![CurveRun {
+            first: 0,
+            count: 2,
+            trunk: true,
+            parent: u32::MAX,
+            section: None,
+            largest_radius: 0.25,
+        }],
+    );
+    mesh.curve.lobe_depth = 0.05;
+    renderer.submit(&mesh).unwrap();
+    let camera = Camera {
+        position: Vec3::Z * (f64::from(SIZE.1) / 17.0),
+        target: Vec3::default(),
+        field_of_view: 90.0,
+        near: 0.1,
+        far: 100.0,
+    };
+    render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+    compare(&renderer, &mesh.curve, &camera, SIZE, 1.0);
+}
