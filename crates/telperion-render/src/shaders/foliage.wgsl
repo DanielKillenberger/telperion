@@ -231,7 +231,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let n = leaf_normal(geometric, in.world, in.coord, shape.xy, select(-1.0,1.0,front), subpixel);
     let margin = mix(surface.z, select(u.leaf_colour_detail.w,0.0,flower), smoothstep(0.5,2.0,width));
     let fields = leaf_detail_fields(surface);
-    let modulation = 1.0 + 0.42*shape.z + fields.x + u.leaf_colour_detail.y*fields.y;
+    let modulation = 1.0 + 0.67*shape.z + fields.x + u.leaf_colour_detail.y*fields.y*1.48;
     let hue = mix(u.leaf_variation.x, u.leaf_variation.y, in.leaf.x);
     let brightness = 1.0 + mix(u.leaf_variation.z, u.leaf_variation.w, in.leaf.y);
     let colour = clamp(hue_shift(face, hue) * brightness
@@ -253,7 +253,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let shaded = leaf_ambient(light, lit.y, u.sky_horizon.rgb, u.canopy.y, shape.w);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let shell = select((1.0-in.leaf.z)*(1.0-in.withered),0.0,flower);
-    let through = leaf_scatter(n,eye,sun,incident*(own*(1.0-0.5*subpixel)),behind,
+    let through = leaf_scatter(n,eye,sun,incident*(own*(1.0-0.24*subpixel)),behind,
         u.transmission,shape.zw,u.canopy.z,shell);
 
     let rough = leaf_roughness(u.leaf_colour_detail.z,shape.z,fields.x,surface.w,subpixel);

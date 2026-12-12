@@ -11,7 +11,7 @@ use wasm_bindgen_futures::future_to_promise;
 use web_sys::HtmlCanvasElement;
 
 use crate::{
-    device::{Gpu, RenderError, Result},
+    device::{canvas_format, Gpu, RenderError, Result},
     hero_pose,
     pass::attachment,
     Camera, FrameStats, Renderer, SceneRow, Submitted, Target, Timed, View, DEPTH_FORMAT,
@@ -74,7 +74,7 @@ impl Live {
         let config = gpu.surface_config(&surface, width, height)?;
         surface.configure(&gpu.device, &config);
         let camera = hero_pose(EMPTY, aspect(&config), GROUND_REACH);
-        let renderer = Renderer::new(gpu, config.format);
+        let renderer = Renderer::new(gpu, canvas_format(&config));
         let (colour, depth) = attachments(&renderer, width, height);
         Ok(Self {
             surface,
@@ -110,7 +110,7 @@ impl Live {
     /// left unwritten.
     fn draw(&mut self, timed: Option<Timed<'_>>) -> Result<()> {
         let frame = self.texture()?;
-        let canvas = frame.texture.create_view(&Default::default());
+        let canvas = canvas_view(&frame, self.renderer.colour_format());
         // The canvas takes one sample a pixel either way: it is what the
         // multisampled attachment resolves into, or, where there is none, the
         // attachment itself.
@@ -184,6 +184,13 @@ async fn compile_programs(gpu: &Gpu) -> Result<()> {
         None => Ok(()),
     };
     crate::programs::first_cause(gpu.lost(), ready, scoped)
+}
+
+fn canvas_view(frame: &wgpu::SurfaceTexture, format: wgpu::TextureFormat) -> wgpu::TextureView {
+    frame.texture.create_view(&wgpu::TextureViewDescriptor {
+        format: Some(format),
+        ..Default::default()
+    })
 }
 
 fn aspect(config: &wgpu::SurfaceConfiguration) -> f64 {

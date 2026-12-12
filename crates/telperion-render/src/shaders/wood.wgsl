@@ -65,21 +65,17 @@ fn bark_groove(circle: vec2f, along: f32, radius: f32, footprint: vec2f) -> f32 
 fn bark_height(circle: vec2f, along: f32, radius: f32, footprint: vec2f,
     groove: f32) -> f32 {
     let uv = bark_coords(circle, along, radius);
-    let lod = log2(max(1.0, max(footprint.x / 0.36, footprint.y / 0.48) * 512.0));
-    let layer = i32(u.atlas_layers.x);
-    let a = textureSampleLevel(bark_atlas_a, bark_repeat, uv.xy, layer, lod).z;
-    let b = textureSampleLevel(bark_atlas_a, bark_repeat, uv.zw, layer, lod).z;
-    let height = mix(a, b, smoothstep(0.22, 0.78, circle.x * circle.x)) - 128.0 / 255.0;
-    return parallax_scale(radius) * (0.0038 * height - groove);
+    let depth = parallax_scale(radius);
+    let width = max(footprint.x / 0.36, footprint.y / 0.48) * 512.0;
+    let lod = log2(max(max(1.0, depth / 0.012), width));
+    let h = bark_ray_height(uv, smoothstep(0.22, 0.78, circle.x * circle.x),
+        i32(u.atlas_layers.x), lod);
+    return depth * h - groove;
 }
 
 fn parallax_scale(radius: f32) -> f32 {
-    let ridge = u.bark_detail.x;
-    // Domes and lifted edges stand proud in the view-ray walk. These
-    // authored controls are per draw, independent of the baked layer.
     let proud = smoothstep(0.0, 0.01, u.plate.x) * (u.plate.z + u.plate.w);
-    return bark_relief(radius, ridge) * smoothstep(0.0, 0.02, ridge)
-        * (0.32 + 0.75 * bark_furrow(radius)) * (1.0 + 0.20 * proud);
+    return bark_depth(radius, u.bark_detail.x, bark_furrow(radius)) * (1.0 + 0.2 * proud);
 }
 
 // How old the bark is at a radius: none below the row's start radius, all
@@ -96,8 +92,8 @@ fn bark_furrow(radius: f32) -> f32 {
         u.mature_radius.x > 0.0);
 }
 
-// Approximate the below-crest intersection by walking away from the eye
-// along its tangent projection, then refining against the filtered field.
+// Resolve the impressed pore below the interpolated atlas hit. The
+// lenticel is analytic and too narrow to encode in the repeating atlas.
 fn bark_parallax(surface: vec3<f32>, sx: vec3<f32>, sy: vec3<f32>, n: vec3<f32>,
     dx: vec3<f32>, dy: vec3<f32>, world: vec3<f32>, here: f32,
     colour_range: vec2<f32>, radius: f32, footprint: vec2<f32>) -> vec3<f32> {
@@ -177,28 +173,51 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let youth = 1.0 - smoothstep(u.shoot.w, max(2.0 * u.shoot.w, 1e-6), in.radius);
     let base = select(old, mix(old, u.shoot.rgb, youth), u.shoot.w > 0.0);
     let strength = 0.32 + 0.75 * bark_furrow(in.radius);
-    var surface = in.surface;
     let scale = smoothstep(1.0, 2.5, in.radius / max(u.bark_detail.x, 0.0001));
-    // Once the ray walk fits inside a pixel the filtered shading sample
-    // already covers it. Fade its displacement before omitting the walk.
-    let resolved = bark_pass(max(footprint.x, footprint.y) / 0.009);
-    let amplitude = 0.0019 * parallax_scale(in.radius);
-    let facing = dot(base_normal, normalize(u.eye.xyz - in.world));
-    if (u.bark_structure.z > 0.0 && amplitude > 0.0 && facing > 0.24 && resolved > 0.0) {
-        let flat = bark_height(circle, surface.x, in.radius, footprint,
-            bark_groove(circle, surface.x, in.radius, footprint));
-        let moved = bark_parallax(surface, sx, sy, base_normal, dx, dy, in.world,
-            flat, vec2f(0.0, amplitude), in.radius, footprint);
-        surface = mix(surface, moved, resolved * smoothstep(0.24, 0.65, facing));
+    let depth = parallax_scale(in.radius);
+    let frame = bark_frame(in.world, in.surface, in.radius);
+    let hit = bark_trace(in.surface, in.radius, in.world, base_normal, footprint,
+        depth * u.bark_structure.z * 1.8, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y, frame);
+    // Ink-thin marks are attached to the outer skin. Moving them down
+    // to the floor of a deep fissure makes them crawl between mips.
+    let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
+        * smoothstep(0.0, 1.0, u.lenticel.x);
+    let skin = saturate(lenticels + u.peel.w);
+    var surface = mix(hit.coord, in.surface, skin * 0.90);
+    let range = distance(u.eye.xyz, in.world);
+    if (SMOOTH_BARK && lenticels > 0.0 && u.bark_structure.z > 0.0) {
+        let facing = dot(base_normal, normalize(u.eye.xyz - in.world));
+        let width = max(footprint.x, footprint.y);
+        // Once the entire depression fits in the pixel, the box-averaged
+        // groove supplies its normal without another search for its floor.
+        let depression = LENTICEL_DEPTH * LENTICEL_THIN * u.lenticel.y
+            * lenticels * u.bark_structure.z;
+        let resolved = (1.0 - smoothstep(10.0, 16.0, range))
+            * bark_pass(width / max(depression, 1e-8))
+            * smoothstep(0.24, 0.65, facing) * scale;
+        if (resolved > 0.0) {
+            let c = normalize(surface.yz);
+            let pore = bark_groove(c, surface.x, in.radius, footprint);
+            if (pore > 0.0) {
+                let top = bark_height(c, surface.x, in.radius, footprint, 0.0);
+                let moved = bark_parallax(surface, sx, sy, base_normal, dx, dy, in.world,
+                    top - pore, vec2f(top, 0.0), in.radius, footprint);
+                surface = mix(surface, moved, resolved);
+            }
+        }
     }
-    let sample = bark_surface(in.surface, surface, in.radius, in.world, base_normal,
-        u.bark_detail.x, strength, i32(u.atlas_layers.x));
+    let sample = bark_surface(in.surface, hit, in.radius, frame, base_normal,
+        u.bark_detail.x, strength, i32(u.atlas_layers.x), u.grain.xy);
     let seen = normalize(surface.yz);
+    // At arm’s length the rolled lip and pore share a finite penumbra.
+    // Keep the original analytic profile for a macro view.
+    let lip = 0.05 * u.lenticel.y * lenticels * smoothstep(0.55, 1.2, range);
+    let plate_foot = max(footprint, vec2f(lip));
     let identity = bark_plate_identity(seen, surface.x, in.radius, u.bark_detail.x,
-        footprint, u.plate, vec3(u.bark_structure.xw, u.peel.w));
+        plate_foot, u.plate, vec3(u.bark_structure.xw, u.peel.w));
     var dash = vec2f(0.0);
     if (SMOOTH_BARK && u.lenticel.z > 0.0 && u.lenticel.y > 0.0) {
-        dash = u.lenticel.z * lenticel_dash(seen, surface.x, in.radius, footprint,
+        dash = u.lenticel.z * lenticel_dash(seen, surface.x, in.radius, plate_foot,
             u.lenticel, LENTICEL_REACH_CELLS);
     }
     let cover = sample.detail.y * u.lichen.w;
@@ -243,13 +262,10 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let sun = u.sun.rgb * cosine * shadow * (1.0 - u.bark_structure.y * occlusion);
     let rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
         u.bark_detail.w, age, cover, damp);
-    var mirrored = vec2f(0.0);
-    if (u.reflectance.x > 0.0 && cosine > 0.0 && shadow > 0.0) {
-        mirrored = highlight(n, u.sun_direction.xyz, normalize(u.eye.xyz - in.world),
-            u.reflectance.x, rough);
-    }
-    let direct = sun * mix(colour, vec3f(mirrored.y), mirrored.x);
-    let indirect = colour * wood_ambient(n, u.bark_colour_detail.w * depth_in_crown(in.world),
+    let finish = bark_light(n, in.world, frame, colour, sample,
+        rough, u.reflectance.x, shadow, cover);
+    let direct = sun * hit.shade * finish.direct;
+    let indirect = finish.pigment * wood_ambient(n, u.bark_colour_detail.w * depth_in_crown(in.world),
         u.leaf_front.rgb, cosine * shadow);
     return vec4f(tone((direct + indirect) * visibility), 1.0);
 }

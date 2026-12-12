@@ -25,7 +25,7 @@ use crate::{
     Camera, SceneRow, Target, DEPTH_FORMAT, FIELD_OF_VIEW,
 };
 
-use super::{compile_programs, frame_of, growing::parsed, js_error};
+use super::{canvas_format, canvas_view, compile_programs, frame_of, growing::parsed, js_error};
 
 /// Streamed trees and their Hero meshes (R3, R5).
 mod streaming;
@@ -57,7 +57,7 @@ impl LiveForest {
         let surface = gpu.create_surface(wgpu::SurfaceTarget::Canvas(canvas))?;
         let config = gpu.surface_config(&surface, width, height)?;
         surface.configure(&gpu.device, &config);
-        let forest = ForestRenderer::new(gpu, config.format);
+        let forest = ForestRenderer::new(gpu, canvas_format(&config));
         let (colour, depth) = forest_attachments(&forest, width, height);
         let camera = Camera {
             position: Vec3::new(3.0, 5.5, 42.0),
@@ -104,7 +104,7 @@ impl LiveForest {
 
     fn draw(&mut self) -> Result<crate::ForestStats> {
         let frame = self.texture()?;
-        let canvas = frame.texture.create_view(&Default::default());
+        let canvas = canvas_view(&frame, self.forest.surface().format);
         let target = match &self.colour {
             Some(colour) => Target {
                 colour,

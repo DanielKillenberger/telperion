@@ -94,6 +94,7 @@ mod tests {
     // shape, surface, then on-axis and off-axis transmission under white light.
     fn probe(gpu: &Gpu, pair: &Pair) -> Vec<[f32; 12]> {
         let source = include_str!("../shaders/transmission.wgsl").to_owned()
+            + include_str!("../shaders/canopy.wgsl")
             + r#"
 @group(0) @binding(0) var a: texture_2d_array<f32>;
 @group(0) @binding(1) var b: texture_2d_array<f32>;
@@ -114,6 +115,16 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let eye = vec3f(sin(angle),0,cos(angle));
         let diffuse = select(0.5,1.0,id.y == 1u);
         light[i] = leaf_scatter(n,eye,-n,vec3f(1),vec3f(0),vec4f(1),shape.zw,diffuse,1.0).g;
+    }
+    // The last mip repeats one texel. Use those duplicate rays to sweep
+    // from a resolved cuticle to the fully filtered endpoint.
+    if (mip == 9) {
+        let blur = f32(id.x) / 31.0;
+        let rough = leaf_roughness(0.6,shape.z,0.0,surface.w,blur);
+        let sun = vec3f(0.6,0.0,0.8);
+        let spec = cuticle_glint(n,sun,reflect(-sun,n),0.04,rough,blur);
+        let away = cuticle_glint(n,sun,sun,0.04,rough,blur);
+        light = vec4f(spec,away);
     }
     rows[at+2u] = light;
 }
@@ -208,7 +219,12 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let thicker = slots[4][13][8];
         assert!(thicker < flat[8] && thicker > flat[8] * 0.95);
         assert_eq!(flat[7], 0.);
-        assert!(rows[9 * 32][7] > 0.01);
+        let mirror = &rows[9 * 32..10 * 32];
+        assert!(mirror[0][7] > 0.01);
+        assert!(mirror[0][9] > 2.0 * mirror[0][11]);
+        assert!(mirror[0][9] > mirror[31][9]);
+        assert_eq!(mirror[31][8..], [0.04, 0.01, 0.04, 0.01]);
+        assert!(mirror.iter().all(|r| r[8..].iter().all(|v| v.is_finite())));
     }
 
     use crate::{

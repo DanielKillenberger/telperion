@@ -134,11 +134,6 @@ impl ForestMaterialGpu {
         section_roundness: f64,
         colouring: f64,
     ) -> Self {
-        let smooth_flag = if crate::wood::smooth_bark(m) {
-            1.0
-        } else {
-            0.0
-        };
         let v4 = |a: f64, b: f64, c: f64, d: f64| [a as f32, b as f32, c as f32, d as f32];
         Self {
             atlas_layers: [0; 4],
@@ -147,7 +142,7 @@ impl ForestMaterialGpu {
                 m.bark_reflectance,
                 m.sky_occlusion_strength,
                 m.bark_mottle_strength,
-                smooth_flag,
+                m.depth_strength,
             ),
             bark_shoot: v4(m.shoot_red, m.shoot_green, m.shoot_blue, m.shoot_radius),
             bark_mature: v4(m.mature_red, m.mature_green, m.mature_blue, m.mature_radius),
@@ -476,6 +471,7 @@ mod tests {
             fissure_blue: 0.2,
             fissure_strength: 0.25,
             directional_occlusion: 0.6,
+            depth_strength: 0.25,
             ..MaterialParams::default()
         };
         let row = ForestMaterialGpu::from_params(
@@ -485,6 +481,7 @@ mod tests {
             0.0,
             1.0,
         );
+        assert_eq!(row.bark_extra[3], 0.25);
         assert_eq!(row.bark_profile, [0.04, 0.09, 0.7, 0.2]);
         assert_eq!(row.bark_grain, [0.003, 0.35, 0.05, 0.4]);
         assert_eq!(row.lichen, [0.3, 0.5, 0.2, 0.8]);
