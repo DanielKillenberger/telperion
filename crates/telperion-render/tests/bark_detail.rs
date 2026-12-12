@@ -1,7 +1,9 @@
 //! Surface shading alone must not move a wood silhouette.
 mod common;
 use common::surface;
-use telperion_core::{material::MaterialParams, math::Vec3, mesh, surface::SurfaceMesh};
+use telperion_core::{
+    material::MaterialParams, math::Vec3, mesh, presets::Preset, surface::SurfaceMesh,
+};
 use telperion_render::{render, Camera, Renderer, View, STILL_FORMAT};
 
 fn hash(mesh: &SurfaceMesh) -> u64 {
@@ -90,7 +92,32 @@ fn curve_points_are_refused_before_upload_when_only_their_binding_limit_is_excee
 #[test]
 fn bark_relief_is_visible_beyond_the_macro_view() {
     let Some(gpu) = common::gpu() else { return };
-    let mut family = telperion_core::presets::Preset::OregonWhiteOak.parameters();
+    let changes = bark_contrast(gpu, Preset::OregonWhiteOak, [3.0, 8.0, 18.0], |m| {
+        m.ridge_scale = 0.0
+    });
+    eprintln!("Bark RGB change at 3, 8 and 18 m: {changes:?}");
+    assert!(changes.iter().all(|&delta| delta > 4.0));
+}
+
+#[test]
+fn smooth_grain_survives_the_walk_back_from_a_trunk() {
+    let Some(gpu) = common::gpu() else { return };
+    let changes = bark_contrast(gpu, Preset::EuropeanBeech, [2.5, 7.0, 18.0], |m| {
+        m.bark_grain_strength = 0.0
+    });
+    eprintln!("Grain RGB change at 2.5, 7 and 18 m: {changes:?}");
+    // A resolved grain must contribute more than one quantization step
+    // even in the few pixels left across the trunk at the far pose.
+    assert!(changes.iter().all(|&delta| delta > 1.0));
+}
+
+fn bark_contrast(
+    gpu: telperion_render::Gpu,
+    preset: Preset,
+    distances: [f64; 3],
+    disable: impl Fn(&mut MaterialParams),
+) -> Vec<f64> {
+    let mut family = preset.parameters();
     family.skeleton.seed = 7;
     let tree = mesh::build(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
@@ -105,7 +132,9 @@ fn bark_relief_is_visible_beyond_the_macro_view() {
         ..family.material
     };
     let mut changes = Vec::new();
-    for distance in [3.0, 8.0, 18.0] {
+    let mut control = material;
+    disable(&mut control);
+    for distance in distances {
         let camera = Camera {
             position: Vec3::new(distance, 1.6, 0.0),
             target: Vec3::new(0.0, 1.6, 0.0),
@@ -113,11 +142,8 @@ fn bark_relief_is_visible_beyond_the_macro_view() {
             near: 0.01,
             far: 100.0,
         };
-        let [flat, relief] = [0.0, material.ridge_scale].map(|ridge_scale| {
-            renderer.set_material(MaterialParams {
-                ridge_scale,
-                ..material
-            });
+        let [flat, relief] = [control, material].map(|row| {
+            renderer.set_material(row);
             render(&mut renderer, &camera, 960, 960).unwrap();
             render(&mut renderer, &camera, 960, 960).unwrap()
         });
@@ -136,6 +162,5 @@ fn bark_relief_is_visible_beyond_the_macro_view() {
         }
         changes.push(sum as f64 / (12 * w * h) as f64);
     }
-    eprintln!("Bark RGB change at 3, 8 and 18 m: {changes:?}");
-    assert!(changes.iter().all(|&delta| delta > 4.0));
+    changes
 }
