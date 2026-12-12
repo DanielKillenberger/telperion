@@ -30,6 +30,22 @@ fn lit(stages: &str) -> String {
     format!("{PRELUDE}\n{WIND}\n{TRANSMISSION}\n{CANOPY}\n{stages}")
 }
 
+pub(crate) fn bark_bake() -> String {
+    [
+        include_str!("shaders/material_bake.wgsl"),
+        include_str!("shaders/bark_bake.wgsl"),
+    ]
+    .join("\n")
+}
+
+pub(crate) fn leaf_bake() -> String {
+    [
+        include_str!("shaders/material_bake.wgsl"),
+        include_str!("shaders/leaf_bake.wgsl"),
+    ]
+    .join("\n")
+}
+
 pub(crate) fn scene() -> String {
     lit(include_str!("shaders/scene.wgsl"))
 }
@@ -148,6 +164,8 @@ pub(crate) fn forest_post() -> String {
 #[cfg(test)]
 pub(crate) fn all() -> Vec<(&'static str, String)> {
     vec![
+        ("bark bake", bark_bake()),
+        ("leaf bake", leaf_bake()),
         ("scene", scene()),
         ("sky", sky()),
         ("foliage", foliage()),

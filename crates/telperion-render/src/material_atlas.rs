@@ -7,7 +7,7 @@ mod pair;
 use crate::device::{Gpu, RenderError, Result};
 pub(crate) use leaf::{anatomy, Anatomy};
 use pair::{Pair, PAIR_BYTES};
-use telperion_core::{foliage::Element, material::MaterialParams};
+use telperion_core::material::MaterialParams;
 
 #[derive(Clone, Copy, PartialEq)]
 struct Inputs {
@@ -30,12 +30,8 @@ struct Cache {
 }
 
 impl Cache {
-    fn new(gpu: &Gpu, shader: &str, mode: wgpu::AddressMode) -> Self {
-        let module = crate::shaders::module(
-            gpu,
-            "material bake",
-            format!("{}\n{shader}", include_str!("shaders/material_bake.wgsl")),
-        );
+    fn new(gpu: &Gpu, shader: String, mode: wgpu::AddressMode) -> Self {
+        let module = crate::shaders::module(gpu, "material bake", shader);
         let pipeline = gpu
             .device
             .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
@@ -129,14 +125,10 @@ pub(crate) struct Assignment {
 impl MaterialAtlas {
     pub fn new(gpu: &Gpu) -> Self {
         Self {
-            bark: Cache::new(
-                gpu,
-                include_str!("shaders/bark_bake.wgsl"),
-                wgpu::AddressMode::Repeat,
-            ),
+            bark: Cache::new(gpu, crate::shaders::bark_bake(), wgpu::AddressMode::Repeat),
             leaf: Cache::new(
                 gpu,
-                include_str!("shaders/leaf_bake.wgsl"),
+                crate::shaders::leaf_bake(),
                 wgpu::AddressMode::ClampToEdge,
             ),
         }
@@ -146,11 +138,11 @@ impl MaterialAtlas {
         &self,
         gpu: &Gpu,
         m: &MaterialParams,
-        e: &Element,
+        blade: Anatomy,
         old: Option<Layers>,
     ) -> Result<Assignment> {
         let bark = bark::inputs(m);
-        let leaf = leaf::inputs(m, anatomy(e)?);
+        let leaf = leaf::inputs(m, blade);
         let layers = [
             self.bark.index(&bark, old.map(|v| v[0])),
             self.leaf.index(&leaf, old.map(|v| v[1])),
@@ -263,7 +255,7 @@ impl MaterialAtlas {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use telperion_core::math::Vec3;
+    use telperion_core::{foliage::Element, math::Vec3};
 
     #[test]
     fn only_surface_inputs_select_a_layer() {
@@ -302,11 +294,7 @@ mod tests {
 
     #[test]
     fn bake_receives_only_three_continuous_vectors_and_two_single_slice_outputs() {
-        for shader in [
-            include_str!("shaders/bark_bake.wgsl"),
-            include_str!("shaders/leaf_bake.wgsl"),
-        ] {
-            let source = format!("{}\n{shader}", include_str!("shaders/material_bake.wgsl"));
+        for source in [crate::shaders::bark_bake(), crate::shaders::leaf_bake()] {
             let module = naga::front::wgsl::parse_str(&source).unwrap();
             assert_eq!(module.global_variables.len(), 3);
             for (_, var) in module.global_variables.iter() {

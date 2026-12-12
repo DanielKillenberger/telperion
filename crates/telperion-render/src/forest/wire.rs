@@ -13,10 +13,13 @@ use telperion_core::{
     tree::{Section, SectionRing},
 };
 
-use crate::device::{RenderError, Result};
+use crate::{
+    device::{RenderError, Result},
+    material_atlas::{anatomy, Anatomy},
+};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 struct Writer {
     out: Vec<u8>,
@@ -254,6 +257,13 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
     let mut w = Writer::new(approx);
     w.out.extend_from_slice(MAGIC);
     w.u32(VERSION);
+    // The worker mesh omits section metadata for morphing. Carry only
+    // the atlas descriptor alongside it, leaving that geometry unchanged.
+    let blade = anatomy(&mesh.foliage.element)?;
+    for value in blade.span {
+        w.f32(value);
+    }
+    w.out.extend_from_slice(&blade.geometry.to_le_bytes());
 
     w.bounds(mesh.bounds);
     let m = mesh.motion;
@@ -338,7 +348,7 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
 }
 
 /// Decodes a `TreeMesh` previously encoded by `encode_tree_mesh`.
-pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<TreeMesh> {
+pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
     let mut r = Reader::new(bytes);
     if r.take(4)? != MAGIC {
         return Err(RenderError::InvalidInput(
@@ -352,6 +362,10 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<TreeMesh> {
         )));
     }
 
+    let blade = Anatomy {
+        span: [r.f32()?, r.f32()?, r.f32()?, r.f32()?],
+        geometry: u64::from_le_bytes(r.take(8)?.try_into().expect("8 bytes")),
+    };
     let bounds = r.bounds()?;
     let motion = MotionRig {
         height: r.f32()?,
@@ -494,14 +508,17 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<TreeMesh> {
         ));
     }
 
-    Ok(TreeMesh {
-        wood: None,
-        curve,
-        foliage,
-        organ,
-        bounds,
-        motion,
-    })
+    Ok((
+        TreeMesh {
+            wood: None,
+            curve,
+            foliage,
+            organ,
+            bounds,
+            motion,
+        },
+        blade,
+    ))
 }
 
 #[cfg(test)]
@@ -525,7 +542,8 @@ mod tests {
 
         for original in [&full, &coarse] {
             let bytes = encode_tree_mesh(original).expect("encode");
-            let decoded = decode_tree_mesh(&bytes).expect("decode");
+            let (decoded, blade) = decode_tree_mesh(&bytes).expect("decode");
+            assert_eq!(blade, anatomy(&original.foliage.element).unwrap());
             assert_eq!(decoded.bounds, original.bounds);
             assert_eq!(decoded.motion, original.motion);
             assert_eq!(decoded.curve, original.curve);

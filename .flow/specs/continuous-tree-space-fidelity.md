@@ -47,7 +47,7 @@ fn anatomy(element: &Element) -> Result<Anatomy>
 fn bark::inputs(m: &MaterialParams) -> Inputs
 fn leaf::inputs(m: &MaterialParams, anatomy: Anatomy) -> Inputs
 fn MaterialAtlas::new(gpu: &Gpu) -> Self
-fn assign(&self, gpu: &Gpu, m: &MaterialParams, e: &Element, old: Option<Layers>) -> Result<Assignment>
+fn assign(&self, gpu: &Gpu, m: &MaterialParams, blade: Anatomy, old: Option<Layers>) -> Result<Assignment>
 fn commit(&mut self, gpu: &Gpu, a: Assignment) -> bool
 fn hero(&mut self, gpu: &Gpu, m: &MaterialParams, blade: Anatomy)
 fn clear(&mut self, gpu: &Gpu)
@@ -56,11 +56,11 @@ fn Renderer::material_atlas_bytes(&self) -> u64
 fn ForestRenderer::gpu_bytes(&self) -> ForestMemory
 ```
 
-Pack Assignment.layers before committing. Only commit a successful pack. A true result means refresh wide, near and batch groups. Both shadow paths share the same arrays. ForestMemory.material_atlas includes spare capacity and all mips, as does total.
+Worker wire version 2 carries the same 24-byte Anatomy descriptor as the native path, preserving existing morph geometry. Keep the worker and consumer on the same build. Pack Assignment.layers before committing. Only commit a successful pack. A true result means refresh wide, near and batch groups. Both shadow paths share the same arrays. ForestMemory.material_atlas includes spare capacity and all mips, as does total.
 
 ## Boundaries
 
-Paths relative to crates/telperion-render/src. Stage 0 freezes layout, group construction, shader assembly, scene, material_atlas.rs, material_atlas/pair.rs and shaders/material_bake.wgsl. Leave shared files and this spec alone during parallel work. Each track writes its own follow-up spec and tests.
+Paths are relative to crates/telperion-render/src unless they start with crates/.  Stage 0 freezes layout, group construction, shader assembly, scene, material_atlas.rs, material_atlas/pair.rs and shaders/material_bake.wgsl. Leave shared files and this spec alone during parallel work. Each track writes its own follow-up spec and tests.
 
 | Exclusive owner | Paths |
 |---|---|
@@ -77,7 +77,7 @@ The existing 21 material vectors all have consumers. Appending one aligned vecto
 
 ## Friction
 
-Cold compilation and shared memory admission delayed capture. Reuse the built example for every pose. The built-in browser lacked WebGPU, so use the existing Vulkan runner for telemetry. Both issues are local setup.
+Cold compilation and shared memory admission delayed capture. Reuse the built example for every pose. The built-in browser lacked WebGPU, so use the existing Vulkan runner for telemetry. Queueing the five tests together amortizes the additional four-minute wait for a slot. These delays are local setup.
 
 ## Digest
 

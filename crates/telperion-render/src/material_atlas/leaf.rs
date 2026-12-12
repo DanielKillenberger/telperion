@@ -3,10 +3,10 @@ use telperion_core::{foliage::Element, material::MaterialParams};
 use crate::device::{RenderError, Result};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Debug, PartialEq, Clone, Copy)]
 pub(crate) struct Anatomy {
-    span: [f32; 4],
-    geometry: u64,
+    pub(crate) span: [f32; 4],
+    pub(crate) geometry: u64,
 }
 
 /// Blade dimensions in metres, excluding the connector and independent of

@@ -327,6 +327,7 @@ impl ForestRenderer {
             family,
             placement,
             HeroSource::Mesh(Arc::new(mesh.clone())),
+            crate::material_atlas::anatomy(&mesh.foliage.element)?,
         )
     }
 
@@ -345,6 +346,7 @@ impl ForestRenderer {
             &family,
             placement,
             HeroSource::Recipe(Box::new(recipe)),
+            crate::material_atlas::anatomy(&mesh.foliage.element)?,
         )
     }
 
@@ -361,6 +363,7 @@ impl ForestRenderer {
         family: &Family,
         placement: TreePlacement,
         hero_source: HeroSource,
+        blade: crate::material_atlas::Anatomy,
     ) -> Result<usize> {
         let index = self.trees.len();
         let tree_id = u32::try_from(index).map_err(|_| crate::device::RenderError::Oversize {
@@ -373,12 +376,9 @@ impl ForestRenderer {
                 .max_storage_buffer_binding_size
                 .min(self.gpu.device.limits().max_buffer_size),
         })?;
-        let assignment = self.atlas.assign(
-            &self.gpu,
-            &family.drawn_material(),
-            &mesh.foliage.element,
-            None,
-        )?;
+        let assignment = self
+            .atlas
+            .assign(&self.gpu, &family.drawn_material(), blade, None)?;
         let mut tree = ForestTree::pack(
             &self.gpu,
             tree_id,

@@ -211,7 +211,7 @@ impl WebForestRenderer {
         }
     }
 
-    /// Total live GPU buffer bytes held by the forest arenas, tables, and Hero pool.
+    /// Total live GPU bytes including the material atlas and forest buffers.
     #[wasm_bindgen(js_name = gpuBytes)]
     pub fn gpu_bytes(&self) -> f64 {
         self.borrow()
@@ -440,6 +440,7 @@ impl WebForestRenderer {
             "woodArena": mem.wood_arena,
             "foliageArena": mem.foliage_arena,
             "gpuTable": mem.gpu_table,
+            "materialAtlas": mem.material_atlas,
             "heroPool": mem.hero_pool,
             "terrain": mem.terrain,
             "undergrowth": mem.undergrowth,

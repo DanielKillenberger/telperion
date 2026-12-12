@@ -18,6 +18,7 @@ use crate::{
         tree::ForestTree,
         ForestStats, ForestTier, TreePlacement,
     },
+    material_atlas::{anatomy, Anatomy},
     Camera,
 };
 
@@ -52,6 +53,23 @@ impl ForestRenderer {
         family: &Family,
         placement: TreePlacement,
     ) -> Result<()> {
+        self.update_streamed(
+            tree_id,
+            mesh,
+            family,
+            placement,
+            anatomy(&mesh.foliage.element)?,
+        )
+    }
+
+    pub(crate) fn update_streamed(
+        &mut self,
+        tree_id: usize,
+        mesh: &TreeMesh,
+        family: &Family,
+        placement: TreePlacement,
+        blade: Anatomy,
+    ) -> Result<()> {
         let old = self
             .trees
             .get(tree_id)
@@ -61,7 +79,7 @@ impl ForestRenderer {
         let assignment = self.atlas.assign(
             &self.gpu,
             &family.drawn_material(),
-            &mesh.foliage.element,
+            blade,
             Some(old.atlas_layers),
         )?;
         let mut tree = ForestTree::pack(
@@ -169,7 +187,17 @@ impl ForestRenderer {
         family: &Family,
         placement: TreePlacement,
     ) -> Result<usize> {
-        self.add_tree_inner(mesh, family, placement, HeroSource::Streaming)
+        self.add_streamed(mesh, family, placement, anatomy(&mesh.foliage.element)?)
+    }
+
+    pub(crate) fn add_streamed(
+        &mut self,
+        mesh: &TreeMesh,
+        family: &Family,
+        placement: TreePlacement,
+        blade: Anatomy,
+    ) -> Result<usize> {
+        self.add_tree_inner(mesh, family, placement, HeroSource::Streaming, blade)
     }
 
     /// The streamed trees whose full mesh should be refined now, closest
@@ -475,7 +503,11 @@ mod tests {
         assert_eq!(forest.gpu_bytes().material_atlas, 2 * pair);
         forest.add_tree_streaming(&mesh, &family, place(0)).unwrap();
         family.material.bark_red += 0.01;
-        forest.add_tree_streaming(&mesh, &family, place(1)).unwrap();
+        let bytes = crate::forest::wire::encode_tree_mesh(&mesh).unwrap();
+        let (decoded, blade) = crate::forest::wire::decode_tree_mesh(&bytes).unwrap();
+        forest
+            .add_streamed(&decoded, &family, place(1), blade)
+            .unwrap();
         assert_eq!(forest.trees[1].atlas_layers, [0, 0]);
         assert_eq!(forest.gpu_bytes().material_atlas, 2 * pair);
         family.material.ridge_scale += 0.01;
