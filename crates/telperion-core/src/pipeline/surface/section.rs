@@ -49,10 +49,14 @@ pub(super) fn fluting(radius: f64, depth: f64) -> f64 {
 /// of axis is needed on an upright stem. Stay inside the curve's bounds.
 /// Mirrored in curve_emit and forest_curve.
 pub(super) fn oval(radius: f64, depth: f64, radial_y: f64, around_y: f64) -> (f64, f64) {
-    let load = 0.20 * crate::math::smoothstep(0.014, 0.075, radius)
-        + 0.36
-            * crate::math::smoothstep(0.0, 0.04, depth)
-            * crate::math::smoothstep(0.01, 0.04, radius);
+    let load = oval_load(radius, depth);
     let scale = 1.0 / (1.0 + load * around_y * around_y).sqrt();
     (scale, load * around_y * radial_y * scale * scale * scale)
+}
+
+pub(super) fn oval_load(radius: f64, depth: f64) -> f64 {
+    0.20 * crate::math::smoothstep(0.014, 0.075, radius)
+        + 0.36
+            * crate::math::smoothstep(0.0, 0.04, depth)
+            * crate::math::smoothstep(0.01, 0.04, radius)
 }

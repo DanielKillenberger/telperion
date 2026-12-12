@@ -26,10 +26,6 @@ The operator specified Main Codex gpt-6.3-astra high for integration and review.
 
 See the [measurements and friction dispositions](../evidence/continuous-tree-space-fidelity/SUMMARY.md#r2-integration).
 
-## Digest
-
-Compare matched Hero and valley views with R1. Accept against the live atlas, motion and resource checks above. The host owns publication.
-
 ## Review corrections
 
 The first integration review identified cases the individual track checks missed. Keep invalid authored lobe depth for the existing validator. Fade the derived bark contribution with the shared ridge enable ramp, including both young and mature wood. Report these material dependencies in the catalogue for planning and expansion. Account for the changing crest height on tapered rings in the cluster error and in both CPU and GPU subdivision. Only the sunlight term depends on direct visibility under an overcast sky.
@@ -37,3 +33,9 @@ The first integration review identified cases the individual track checks missed
 The migrated bark probes validate their WGSL without requiring an adapter, fail if a device refuses the request and exercise both disabled ridge bakes through the production height decode.
 
 The second review extended the taper check to the narrow axis of horizontal limbs. Bound the ellipse in both subdivision plans and track its contraction in cluster reduction. For zero lobes, omit the cubic tightening in both plans even with positive authored depth. Compare the emitted geometry on the device against the reference.
+
+The third review showed that reducing a cluster across a transition can cost more rings than drawing its individual stretches. Size for the most demanding reachable level in each cluster and use the projected ellipse load for the angular error in both executors. The generation inventory classifies this traversal and the 75 mm end of the load transition as drawing calculations.
+
+## Digest
+
+Compare matched Hero and valley views with R1. Accept against the live atlas, motion and resource checks above. The host owns publication.

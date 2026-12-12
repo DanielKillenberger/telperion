@@ -76,7 +76,11 @@ impl Curve {
             } else {
                 0.0
             };
-            let bend = self.bend(depth);
+            // For projected load L, both angular derivatives of the
+            // unit polar ellipse are bounded in length by 1 + L.
+            let load = super::super::super::section::oval_load(point.radius, self.lobe_depth);
+            let tilt = point.normal.y * point.normal.y + point.binormal.y * point.binormal.y;
+            let bend = self.bend(depth) * (1.0 + load * tilt);
             let rho = point.radius * (1.0 + depth) * viewer.pixels_at(point.centre);
             let exact = exact_sides(rho, 0.5 * error, bend);
             if tubes && (!exact.is_finite() || exact > f64::from(MOST_SIDES)) {
@@ -175,10 +179,24 @@ impl Curve {
                 continue;
             }
             let span = &self.points[c.first as usize..(c.first + c.count) as usize];
-            for w in span.windows(2) {
-                d.stretches += 1;
-                d.root_sag += sag(&w[0], &w[1], self.outline(&w[0], &w[1]), 0.0).sqrt();
+            // A retained stretch can cross a taper transition that most of
+            // its children miss. Bound each possible ladder level once.
+            let last = span.len() - 1;
+            d.stretches += last as u64;
+            let mut worst = 0.0_f64;
+            for k in 0..LEVELS {
+                let step = 1 << k;
+                let mut sum = 0.0;
+                for (i, chunk) in span[..last].chunks(step).enumerate() {
+                    let (a, b) = (&chunk[0], &span[i * step + chunk.len()]);
+                    sum += sag(a, b, self.outline(a, b), 0.0).sqrt();
+                }
+                worst = worst.max(sum);
+                if step >= last {
+                    break;
+                }
             }
+            d.root_sag += worst;
         }
         d
     }
@@ -379,8 +397,8 @@ pub struct Demand {
     pub clusters: u64,
     /// Rings of shaped runs, which are never cut.
     pub shaped: u64,
-    /// Stretches between neighbouring points of round runs, and the sum of
-    /// the roots of their sags.
+    /// Adjacent stretches and the sum of each cluster’s largest sum of
+    /// square roots of sag over its ring levels.
     pub stretches: u64,
     pub root_sag: f64,
 }
@@ -388,7 +406,7 @@ pub struct Demand {
 impl Demand {
     /// The most a view could ask that sees none of the curve nearer than
     /// `pixels` a metre, within `error` pixels: rings, vertices, tube
-    /// indices and ribbon indices. Every point kept, every stretch cut as
+    /// indices and ribbon indices. Bound all retained levels, stretches cut as
     /// `pieces` would at `pixels` (`ceil(√x) ≤ √x + 1`, so the roots' sum
     /// bounds them all), every ring a tube of `MOST_SIDES` capped at both
     /// ends.

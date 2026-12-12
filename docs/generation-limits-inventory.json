@@ -943,6 +943,18 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
+    "site": "for k in 0 . . LEVELS {",
+    "classification": "algorithm",
+    "reason": "Size the drawing buffers for every possible ring reduction level of this cluster. The number of clusters and the tree's growth are unrestricted."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
+    "site": ". min ( 0 . 075 )",
+    "classification": "algorithm",
+    "reason": "The gravity ellipse stops changing above 75 mm radius. Its curvature bound needs only radii within that transition. Actual ring radii and growth remain unrestricted."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
     "site": ". clamp ( - 1 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "The cosine between two unit tangents is held in [-1, 1] against rounding before its arc cosine. It does not limit generated populations."

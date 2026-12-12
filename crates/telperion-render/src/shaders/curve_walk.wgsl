@@ -122,10 +122,14 @@ fn twisting() -> vec2<f32> {
     return vec2(f32(cfg.lobes) * abs(rate), abs(cfg.lobe_depth));
 }
 
-fn sides(rho: f32, error: f32, depth: f32) -> u32 {
+fn oval_load(radius: f32) -> f32 {
+    return 0.20 * smoothstep(0.014, 0.075, radius)
+        + 0.36 * smoothstep(0.0, 0.04, cfg.lobe_depth) * smoothstep(0.01, 0.04, radius);
+}
+
+fn sides(rho: f32, error: f32, b: f32) -> u32 {
     var exact = 3.0;
     if (rho > error) { exact = PI / acos(1.0 - error / rho); }
-    let b = bend(depth);
     if (b > 1.0) { exact = max(exact, TAU * sqrt(rho * b / (8.0 * error))); }
     var n = 3u;
     // cap: n doubles to MOST_SIDES.
@@ -331,7 +335,8 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool) -> Ring {
     r.slope = slope;
     let depth = select(0.0, abs(cfg.lobe_depth) * mix(smoothstep(0.028, 0.115, p.radius), 1.0, smoothstep(0.075, 0.15, cfg.lobe_depth)), cfg.lobes > 0u);
     let rho = p.radius * (1.0 + depth) * pixels_at(p.centre);
-    r.sides = sides(rho, 0.5 * error, depth);
+    let tilt = p.normal.y * p.normal.y + p.binormal.y * p.binormal.y;
+    r.sides = sides(rho, 0.5 * error, bend(depth) * (1.0 + oval_load(p.radius) * tilt));
     r.tube = shaped || rho >= cfg.ribbon;
     r.section = 0xFFFFFFFFu;
     return r;
