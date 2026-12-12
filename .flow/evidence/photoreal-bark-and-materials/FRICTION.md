@@ -15,3 +15,5 @@
 12 Dec 2026, 20:55 Zurich. The checkpoint shell exited with SIGTERM during the fourth timing pair, after three complete pairs in about 75 seconds. Resume at the interrupted pair from the same binaries and discard its partial sample. Separate measurement logs per pair would make interrupted batches cheaper to resume.
 
 12 Dec 2026, 20:57 Zurich. The resumed process stopped during pair five after about 40 seconds. A foreground queue invocation finished that pair in 23 seconds. Both incomplete pairs were excluded, retaining the first five complete pairs in chronological order.
+
+12 Dec 2026, 21:41 Zurich. The gallery preview stopped after 20 seconds without a desktop screenshot. The concurrent verification shell returned SIGTERM even though its log contained all results through transmission. Rerun the requested narrow checks in a foreground scope and retry the gallery with fewer image elements. Keep long tool previews apart from the measurement shell.

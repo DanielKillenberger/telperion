@@ -2,7 +2,7 @@
 
 12 Dec 2026. Base `e2045acf3fb0db36dcf688bc104fd1b96a47e381`. All native runs use the ci profile and the desktop RTX 3080 under the 8 GiB, four-thread queue. The [R3 report](../continuous-tree-space-fidelity/SUMMARY.md#r3-integration) gives the historical 12.575750 ms and 1,098.06 MiB reference. That capture predates the final Hero arrival and free-look changes. The coordinator approved this comparison and one candidate-only valley run.
 
-**Current checkpoint** — [Live canvas comparison](#live-canvas-comparison) after the [walk-distance comparison](#walk-distance-checkpoint). The 1,024-tree capture, independent review and full gate remain reserved pending operator inspection.
+**Current checkpoint** — [Tree Studio grain](#tree-studio-grain) follows the [live canvas comparison](#live-canvas-comparison) after the [walk-distance comparison](#walk-distance-checkpoint). The 1,024-tree capture, independent review and full gate remain reserved pending operator inspection.
 
 ## Matched protocol
 
@@ -130,3 +130,29 @@ The original native grove-canopy still has a different camera. For the [matched 
 I inspected each pair and the native reference. The 112 × 540 shaded trunk patch at (933, 240) rose from mean RGB 6.82 to 42.07 out of 255. Dark fissures now separate grey plate faces and the leaves show translucent green blades around darker veins. The single tree has discernible lower branches and ground shadow. In the valley both riverbanks, hillside and birch trunks retain detail in shade.
 
 The browser render build and TypeScript check passed without warnings. The Wasm is 2,669,053 bytes. Seven device-filtered tests, two enabled compile_size tests, the graded landscape post-processing test and all five forest_continuity tests passed. The asynchronous run promoted four Heroes in motion with stopped MAD 0.0000 and zero prewarm shadow changes. Rust formatting and diff checks passed. This checkpoint leaves the large capture, independent review and repository gate for after operator inspection.
+
+## Tree Studio grain
+
+12 Dec 2026. The operator saw texture on beech only at extreme zoom. On 3d1f2a6fd the new smooth_grain_survives_the_walk_back_from_a_trunk test failed. Fixed seed 7, the same wood mesh, no analytic plates or view displacement and the same 16 cm × 1 m patch as the existing oak test. Mean absolute RGB change when enabling the shipped grain was effectively zero. The regression now passes at each distance.
+
+| Grain contribution in 8-bit levels | 2.5 m | 7 m | 18 m |
+|---|---:|---:|---:|
+| 3d1f2a6fd | 0.000034 | 0 | 0 |
+| New material | 8.389 | 6.025 | 2.390 |
+
+The atlas now uses the unmodified gradients of both projections. The fibre and pore integrals use the projected width in lattice cells. Grain contrast follows the resolvable area. Additional bundles, folds and transverse creases occupy the same 512² atlas. The surface response develops from 4 to 13 mm radius and blends into the full ridge response. Parallax and horizon tracing retain the original macro depth control. No preset lookup or new resource was introduced.
+
+The initial version raised oak resolution error to 4.3934/17.50 and birch to 4.4058/14.25. Reducing fine warp in the cut profile, widening the paper lip and limiting shading contrast in deep recesses brought both within their original bounds. No test limit changed.
+
+### Chromium inspection
+
+Bundled headless Chromium ran on NVIDIA Ampere with rgba8unorm-srgb canvas views and zero console, network or WebGPU errors. I inspected the four matched 1920 × 1080 pairs from Tree Studio on temporary Vite, then closed the server. Use the preset URL with seed 1, preset age, bare branches and the default lighting. Set the live renderer's camera target to (0, 3.5, 0) metres and eye to (distance × cos 35°, 3.5, distance × sin 35°). The original screenshot was unavailable to this session so the angle is a reconstruction. All pairs use the same camera and mesh.
+
+| Camera | Before | After | Inspection |
+|---|---|---|---|
+| Beech, 2.5 m | [PNG](raw/browser/paused/beech-2m5.png) | [PNG](raw/browser/beech-2m5.png) | Vertical bundles and creases now cross the light and shaded faces. The side limb has grain between the lichen marks. |
+| Beech, 7 m | [PNG](raw/browser/paused/beech-7m.png) | [PNG](raw/browser/beech-7m.png) | Broader grain remains on the trunk and lower limbs. Fine twigs taper to smooth skin. |
+| Oak, 3 m | [PNG](raw/browser/paused/oak-branches-3m.png) | [PNG](raw/browser/oak-branches-3m.png) | The upper right fork retains lighter plates with finer striations around the joint. |
+| Oak, 8 m | [PNG](raw/browser/paused/oak-8m.png) | [PNG](raw/browser/oak-8m.png) | Broad facets remain visible on the main limbs. The difference on small outer branches is subtler than on beech. |
+
+The fresh Wasm is 2,670,397 bytes. The renderer build, typecheck and rustfmt passed. Inside the 8 GiB four-thread scope the final log recorded 243 library tests passed, including all eight live bark tests. All five active conformance cases passed. Forest continuity again reported zero prewarm pixel changes and stopped MAD 0.0000. The shell ended with SIGTERM after logging the final transmission result, so I repeated the requested checks in the foreground. All 15 tests across bark_detail, smooth_bark, smooth_means, lobe_shade, prefix_lod and transmission and both enabled compile_size tests passed. Beech resolution mean/p95 was 1.2914/3.50 and birch was 3.6792/12.50. The oak trunk was 3.7225/14.25, exactly at the p95 limit. Grazing oak and spruce had zero redraw error. Earlier paired GPU measurements predate this filtering change. The operator checkpoint precedes new timings, the large capture, review and gate.

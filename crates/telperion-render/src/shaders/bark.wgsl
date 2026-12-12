@@ -80,13 +80,8 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, world: vec3f, n: vec3
     // Use the limiting mip as a subpixel twig's circumference vanishes.
     // Explicit gradients let the resolved taps run only where needed.
     let base_uv = hit.base;
-    // A narrow angular cone limits the finest shading band at distance.
-    // Preserve anisotropy and use the actual pixel if it is wider.
-    let range = distance(world,u.eye.xyz);
-    let cone = min(0.006, 0.0021*range) * smoothstep(0.45,1.05,range);
-    let scale = max(1.0,cone/max(1e-6,min(length(dpdx(world)),length(dpdy(world)))));
-    let x = dpdx(base_uv)*scale;
-    let y = dpdy(base_uv)*scale;
+    let x = dpdx(base_uv);
+    let y = dpdy(base_uv);
     let along = dpdx(world) * dv.x + dpdy(world) * dv.y;
     // Filter pore contrast independently of the ridges in the mip chain.
     let pixel = max(length(dpdx(world)), length(dpdy(world)));
@@ -116,7 +111,14 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, world: vec3f, n: vec3
     }
     let centre = 128.0 / 255.0;
     let packed = mix(a, b, w);
-    let relief = kept * bark_relief(radius, ridge);
+    // Fine texture develops before the limb can carry projecting plates.
+    // Only the macro profile drives parallax and horizon shadow.
+    let skin = smoothstep(0.004, 0.013, radius);
+    let relief = kept * skin * bark_relief(radius, ridge);
+    // Deep crevices cover only part of a texel. Compress the darkest
+    // response before lighting so a narrow cut cannot black out its rim.
+    let height = packed.z - centre;
+    let depth = height / (1.0 + 2.2 * abs(height));
     let xy = vec2f(mix(-circle.y * (a.x - centre), circle.x * (b.x - centre), w),
         packed.y - centre) * (255.0 / 127.0);
 
@@ -125,24 +127,29 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, world: vec3f, n: vec3
     let axis = cross(n, t);
     let up = axis * sign(dot(axis, along));
     let z = sqrt(max(0.02, 1.0 - dot(xy, xy)));
-    let slope = relief * strength;
+    let shallow = kept * skin * (0.32 + 0.24 * smoothstep(0.01, 0.05, radius));
+    let slope = max(relief, shallow) * strength;
     var normal = normalize(n * z + (t * xy.x + up * xy.y) * slope);
-    let micro = grain.y * kept * smoothstep(0.0, 0.001, grain.x)
-        * (1.0 - 0.8*smoothstep(0.55,1.35,range)) * (1.0 - smoothstep(4.0,6.0,range))
-        * (1.0 - smoothstep(0.0005, 0.004, pixel));
+    let cell = max(1.15 * grain.x, 1e-5);
+    let micro = grain.y * kept * skin * smoothstep(0.0, 0.001, grain.x)
+        * bark_pass(pixel / cell);
     if (micro > 0.0) {
+        let width = abs(x) + abs(y);
         var fibre = vec3f(0.0);
-        if (w < 1.0) { fibre = cork(uv.xy, grain.x, pixel) * vec3f(1.0, -circle.y, 1.0); }
+        if (w < 1.0) {
+            fibre = cork(uv.xy, cell, width.xy) * vec3f(1.0, -circle.y, 1.0);
+        }
         if (w > 0.0) {
-            let other = cork(uv.zw, grain.x, pixel) * vec3f(1.0, circle.x, 1.0);
+            let other = cork(uv.zw, cell, width.zw) * vec3f(1.0, circle.x, 1.0);
             fibre = mix(fibre, other, w);
         }
         fibre *= micro;
-        detail.z += 0.62 * fibre.x;
-        normal = normalize(normal - 0.39 * (t * fibre.y + up * fibre.z));
+        detail.z += 0.28 * fibre.x;
+        normal = normalize(normal - 0.30 * (t * fibre.y + up * fibre.z));
     }
-    return BarkSample(normal, (packed.z - centre) * relief * strength,
-        mix(1.0, packed.w, relief * strength), vec4f(detail.xy, 2.0 * (detail.zw - centre) * vec2f(1.0, poreContrast)));
+    let pigment = 2.0 * skin * (detail.zw - centre);
+    return BarkSample(normal, depth * slope,
+        mix(1.0, packed.w, slope), vec4f(detail.xy, pigment.x, pigment.y * poreContrast));
 }
 fn bark_roughness(sample: BarkSample, base: f32, variation: f32,
     furrow: f32, age: f32, cover: f32, damp: f32) -> f32 {
@@ -253,15 +260,21 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
 
 // A continuous projection around the stem, elongated along its axis.
 // Each octave loses its contrast before the cells become subpixel.
-fn cork(uv: vec2f, size: f32, pixel: f32) -> vec3f {
-    let cell = max(1.15 * size, 1e-5);
-    let q = uv * vec2f(0.36, 0.48) / cell;
-    let fibre = bark_noise2_box(q * vec2f(1.65, 0.23), vec2f(0.0));
-    let pit = bark_noise2_box(q * 2.7, vec2f(0.0));
-    let strand = bark_pass(pixel * 1.65 / cell);
-    let pore = bark_pass(pixel * 2.7 / cell);
-    return strand * vec3f(fibre.x - 0.5, fibre.y, 0.14*fibre.z)
-        + pore * vec3f(0.21 - smoothstep(0.62, 0.92, pit.x), -0.55*pit.yz);
+fn cork(uv: vec2f, cell: f32, width: vec2f) -> vec3f {
+    let scale = vec2f(0.36, 0.48) / cell;
+    let pitch = scale * vec2f(1.65, 0.23);
+    let box = max(width * pitch, vec2f(0.001));
+    let strand = bark_pass(0.5 * max(box.x, box.y));
+    if (strand <= 0.0) { return vec3f(0.0); }
+    let fibre = bark_noise2_box(uv * pitch, box);
+    var detail = strand * vec3f(fibre.x - 0.5, fibre.y, 0.14*fibre.z);
+    let poreBox = max(width * (2.7 * scale), vec2f(0.001));
+    let pore = bark_pass(0.5 * max(poreBox.x, poreBox.y));
+    if (pore > 0.0) {
+        let pit = bark_noise2_box(uv * (2.7 * scale), poreBox);
+        detail += pore * vec3f(0.21 - smoothstep(0.62, 0.92, pit.x), -0.55*pit.yz);
+    }
+    return detail;
 }
 
 // Oren–Nayar's projected azimuth term without angles. The tangential

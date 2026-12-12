@@ -60,8 +60,8 @@ fn relief(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec3f {
     let chips = band(uv, vec2f(39,43), pixel);
     let grit = band(uv, vec2f(213,197), pixel);
     let drift = 0.032*coarse + 0.011*band(uv,vec2f(15,10),pixel)
-        + 0.004*chips + 0.001*grit;
-    let q = uv + vec2f(drift, 0.041*band(uv,vec2f(6,4),pixel) + 0.006*chips);
+        + 0.0025*chips + 0.00035*grit;
+    let q = uv + vec2f(drift, 0.041*band(uv,vec2f(6,4),pixel) + 0.003*chips);
     let spine = band(q,vec2f(12,4),pixel);
     let forks = band(q,vec2f(49,13),pixel);
     let main = plate(q,vec2f(9,3));
@@ -72,26 +72,35 @@ fn relief(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec3f {
     let shoulder = bevel(main.x)*large;
     let flake = bevel(split.x)*small;
     let overlap = split.y*smoothstep(0.0,0.13,split.x)*small;
-    let cut = 0.20 - (1.0-smoothstep(0.02,0.17,abs(spine+0.29*forks)));
+    let cut = 0.20 - (1.0-smoothstep(0.01,0.26,abs(spine+0.21*forks)));
     let crosscut = band(q,vec2f(8,32),pixel) + 0.16*chips;
     let tear = smoothstep(0.36,0.70,crosscut) * retained(38.0*size);
     let ridge = (0.32 + 0.24*broad)*shoulder + 0.12*coarse + 0.14*spine + 0.080*forks
-        + (0.12 + 0.16*p.x.z)*cut*retained(30.0*size);
+        + (0.105 + 0.13*p.x.z)*cut*retained(30.0*size);
     let plates = scales*((0.43-0.29*long)*flake + 0.22*overlap - 0.15*tear);
     let skin = p.z.w*long;
-    let curl = smoothstep(0.24,0.48,crosscut) - 1.45*smoothstep(0.48,0.59,crosscut);
+    let curl = smoothstep(0.18,0.49,crosscut) - 1.45*smoothstep(0.44,0.68,crosscut);
     let bark = smoothstep(0.0,0.02,p.x.x) * ((ridge+plates)*(1.0-0.97*p.z.w)
         + skin*curl*retained(43.0*size)*0.24);
     let fibre = mix(band(q,vec2f(237,53),pixel),band(q,vec2f(127,29),pixel),
         p.y.w/(0.005+p.y.w));
-    let grain = p.z.x*p.y.w/(0.001+p.y.w)*(1.14*fibre+0.98*grit);
+    // A bundle spans several strands. Follow the broad drift without
+    // moving the whole bundle with each subpixel chip or pore.
+    let run = uv + vec2f(0.012 * coarse, 0.004 * chips);
+    let bundles = band(run, vec2f(48, 12), pixel);
+    let folds = band(run, vec2f(18, 6), pixel);
+    let creases = band(run, vec2f(7, 38), pixel);
+    // Where furrows already break up the surface, the exposed fibres
+    // occupy a smaller fraction of its projected area.
+    let amount = p.z.x * p.y.w / (0.001 + p.y.w) * (1.0 - 0.55*p.x.z);
+    let grain = amount * (0.37*fibre + 0.20*grit + 1.31*bundles + 1.14*folds + 0.50*creases);
     let stripe = band(uv+vec2f(0,0.001*chips),vec2f(11,93),pixel);
     // Wider tears remain after the narrow pores disappear. Use the
     // unwarped axial coordinate so the strips follow the circumference.
     let paper = band(uv + vec2f(0,0.004*coarse),vec2f(8,31),pixel);
-    let dashes = p.z.w * (smoothstep(0.35,0.76,stripe)*retained(102.0*size)
+    let dashes = p.z.w * (0.67*smoothstep(0.26,0.80,stripe)*retained(102.0*size)
         + 1.45*smoothstep(0.24,0.67,paper)*retained(32.0*size));
-    return vec3f(bark+0.075*grain, grain - 0.43*dashes - 0.34*skin*tear,
+    return vec3f(bark+0.075*grain, grain - 0.36*dashes - 0.34*skin*tear,
         (0.43*chips + 0.44*grit + 0.24*fibre*p.z.x*p.y.w/(0.001+p.y.w))
             * smoothstep(0.0,0.002,p.x.x+p.y.w*p.z.x));
 }
@@ -111,9 +120,9 @@ fn evaluate(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
     // The narrow lips cannot keep their full slope beyond the base
     // texel. Preserve broad relief and fade the steep component first.
     let resolved = 1.0 - smoothstep(1.0, 4.0, 512.0 * footprint.x);
-    let slope = mix(0.0075, 0.007, resolved);
+    let slope = mix(0.0068, 0.0060, resolved);
     let normal = normalize(vec3f(-slope * gradient / (footprint * vec2f(0.36, 0.48)), 1.0));
-    let recess = smoothstep(0.03, 0.40, -h.x);
+    let recess = smoothstep(0.04, 0.53, -h.x);
     let cavity = 1.0 - p.y.z * recess;
     // Crossfade two fixed patch scales. Each octave returns to its
     // own areal mean once its outline is smaller than a pixel.
