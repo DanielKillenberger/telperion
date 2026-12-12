@@ -95,12 +95,12 @@ pub fn build_sink_candidates(
                 };
                 // A more dominant axis yields less to its competitor. Spread
                 // each keyed bud's recruitment over a band of abortion rates.
-                let pressure = p_relay * (1.0 - 0.65 * f64::from(s.drive));
+                let pressure = p_relay * (1.0 - 0.65 * (1.0 - p_relay) * f64::from(s.drive));
                 let relay = traits.branch_activity()
                     * super::trait_curves::smoothstep(
-                        0.0,
-                        0.035 + 0.50 * u_abort,
-                        pressure * 1.55 - u_abort,
+                        0.64 * u_abort,
+                        0.09 + 0.91 * u_abort,
+                        pressure,
                     );
                 let n_fork = 1.0 + relay;
                 let n_b = traits.cauline_frac.clamp(0.0, 1.0)
@@ -204,6 +204,8 @@ pub fn build_sink_candidates(
                 let pa_epi =
                     s.pa.max(pa_step_eff.max(mc.epi_pa_floor).min(mc.epi_pa_cap))
                         .min(1.0);
+                let share = super::trait_curves::smoothstep(0.0, mc.r_wake, p_wake - u_wake);
+                let pa_epi = traits.recruited_pa(pa_epi, share, mc);
                 let v_epi = traits.vigor(pa_epi, mc);
                 let l_cap_epi = traits.shoot_max_m * v_epi * g_mid;
                 if l_cap_epi >= mc.min_flush_m {

@@ -54,7 +54,8 @@ impl Segment {
 
     pub fn extension(&self, traits: &Traits, mc: &super::ModelConstants) -> f64 {
         let drive = f64::from(self.drive) * traits.branch_activity();
-        traits.vigor(self.pa, mc) * (1.0 + 0.16 * drive)
+        let v = traits.vigor(self.pa, mc);
+        v + 0.40 * drive * v * (1.0 - v)
     }
 
     #[inline]

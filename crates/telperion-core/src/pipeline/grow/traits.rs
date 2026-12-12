@@ -324,6 +324,22 @@ impl Traits {
         (1.0 - pa).max(0.0).powf_fixed(alpha)
     }
     #[inline]
+    pub fn recruited_pa(&self, pa: f64, share: f64, mc: &ModelConstants) -> f64 {
+        // When the vigor exponent is below one, invert it to prevent
+        // a nearly exhausted new bud regaining full vigor next year.
+        if share == 1.0 {
+            return pa;
+        }
+        let lam = self.lam_clamped(mc);
+        let capacity = if lam < 0.5 {
+            share.powf_fixed((1.0 - lam) / lam)
+        } else {
+            share
+        };
+        1.0 - capacity * (1.0 - pa)
+    }
+
+    #[inline]
     pub fn pa_step_yr(&self, pa: f64, mc: &ModelConstants) -> f64 {
         let rate = self.pa_aging_rate * mc.pa_rate_mult;
         (pa + rate * (mc.pa_age_base + mc.pa_age_slope * pa)).min(1.0)

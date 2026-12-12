@@ -417,7 +417,7 @@ pub fn build_proposal(
                     });
                     if record {
                         let mature_pa = (s.pa + mc.relay_pa_frac * pa_step_eff).min(1.0);
-                        let pa = 1.0 - share * (1.0 - mature_pa);
+                        let pa = traits.recruited_pa(mature_pa, share, mc);
                         meta_segs.push(CommittedNewSeg {
                             parent: cand.seg_idx,
                             key,
@@ -509,7 +509,7 @@ pub fn build_proposal(
                                 side: s_lat,
                                 length: l_lat_j,
                                 path_len: s.path_len + t_attach * l_new + l_lat_j,
-                                pa: 1.0 - bud * (1.0 - pa_lat),
+                                pa: traits.recruited_pa(pa_lat, bud, mc),
                                 order: s.order.saturating_add(1),
                                 flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
                                 init_shoots: lat_shoots,
