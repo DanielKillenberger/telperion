@@ -136,15 +136,16 @@ export function lookDrag(cam: GroveCamera, dx: number, dy: number): GroveCamera 
     yaw: cam.yaw - dx * LOOK_PER_PX,
     elevation: clamp(cam.elevation + dy * LOOK_PER_PX, -LOOK_LIMIT, LOOK_LIMIT),
   };
-  const f = forwardOf(next);
-  return {
-    ...next,
-    target: [
-      eye[0] + f[0] * cam.distance,
-      eye[1] + f[1] * cam.distance,
-      eye[2] + f[2] * cam.distance,
-    ],
-  };
+  return { ...next, target: aimFromEye(eye, next) };
+}
+
+export function aimFromEye(eye: Vec3, cam: GroveCamera): Vec3 {
+  const f = forwardOf(cam);
+  return [
+    eye[0] + f[0] * cam.distance,
+    eye[1] + f[1] * cam.distance,
+    eye[2] + f[2] * cam.distance,
+  ];
 }
 
 export function dollyWheel(cam: GroveCamera, deltaY: number): GroveCamera {
@@ -221,7 +222,14 @@ export function flyStep(
   if (keys.has("KeyQ")) lift -= 1;
   if (fwd === 0 && strafe === 0 && lift === 0) return cam;
 
-  const forward = forwardOf(cam);
+  // A Grove pan can put the orbit below the floor. Use the actual eye
+  // for flight so W follows the visible ray even when its height clamps.
+  const eye = eyeOfCamera(cam);
+  const fx = cam.target[0] - eye[0];
+  const fy = cam.target[1] - eye[1];
+  const fz = cam.target[2] - eye[2];
+  const length = Math.hypot(fx, fy, fz) || 1;
+  const forward: Vec3 = [fx / length, fy / length, fz / length];
   const { right, up } = cameraAxes(cam);
   const vertical: Vec3 = mode === "look" ? up : [0, 1, 0];
   const boost = keys.has("ShiftLeft") || keys.has("ShiftRight") ? 2.4 : 1.0;

@@ -2,6 +2,8 @@ import { presetById } from "../src/browser/presets";
 import { WebForestRenderer } from "../src/browser/render/telperion_render.js";
 import { wire } from "../src/browser/wire";
 import {
+  aimFromEye,
+  cameraFromPose,
   eyeOfCamera,
   type CameraPose,
   type GroveCamera,
@@ -26,6 +28,7 @@ export interface LandscapeTreeSpec {
 export interface ResumeBlend {
   readonly from: CameraPose;
   elapsed: number;
+  yawDelta?: number;
 }
 
 export const STAND_PRESET: Record<StandId, { presetId: string; label: string }> = {
@@ -58,14 +61,23 @@ export function stepBlendPose(blend: ResumeBlend, targetPose: CameraPose, dtSec:
 } {
   blend.elapsed += dtSec;
   const u = Math.min(1, blend.elapsed / RESUME_BLEND_S);
+  if (u === 1) return { pose: targetPose, done: true };
   const ease = u * u * (3 - 2 * u);
-  return {
-    pose: {
-      position: lerp3(blend.from.position, targetPose.position, ease),
-      target: lerp3(blend.from.target, targetPose.target, ease),
-    },
-    done: u >= 1,
-  };
+  const position = lerp3(blend.from.position, targetPose.position, ease);
+  const from = cameraFromPose(blend.from);
+  const to = cameraFromPose(targetPose);
+  // Start on the shorter arc. Unwrap against the preceding aim so a
+  // moving tour crossing the opposite heading cannot reverse the turn.
+  const previous = blend.yawDelta ?? 0;
+  const delta = to.yaw - from.yaw - previous;
+  blend.yawDelta = previous + Math.atan2(Math.sin(delta), Math.cos(delta));
+  const target = aimFromEye(position, {
+    ...from,
+    yaw: from.yaw + blend.yawDelta * ease,
+    elevation: from.elevation + (to.elevation - from.elevation) * ease,
+    distance: from.distance + (to.distance - from.distance) * ease,
+  });
+  return { pose: { position, target }, done: false };
 }
 
 export function clampAboveTerrain(cam: GroveCamera): GroveCamera {
