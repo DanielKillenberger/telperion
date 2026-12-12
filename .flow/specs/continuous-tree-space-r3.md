@@ -37,7 +37,7 @@ See the [measurements](../evidence/continuous-tree-space-fidelity/SUMMARY.md#r3-
 
 The [R3 proof](../evidence/continuous-tree-space-fidelity/SUMMARY.md#r3-integration) records the test counts, measurements and native inspections. Both close-up tests report zero missing rows on both lenses and both tip sizes. During 256-tree growth the first Hero appeared at step 4,292 and up to 11 were visible before maturity. Moving p95 was 16.7 ms with no browser errors. Prewarm shadow changes and stopped MAD were zero.
 
-The only R3 valley capture passed the allocation target at 1,098.06 MiB, down 100.55 MiB. Its 12.575750 ms mean exceeds the 12.0 ms requirement. The timing criterion stays open. Main Codex reviewed the full code diff through SHIP at `101a96b41`. The full workspace gate awaits the host's timing disposition and final commit.
+The only R3 valley capture passed the allocation target at 1,098.06 MiB, down 100.55 MiB. Its 12.575750 ms mean exceeds the 12.0 ms requirement. Main Codex reviewed the full code diff through SHIP at `101a96b41`. After inspecting R3 the operator accepted this timing miss for shipment and reserved GPU and Far-tree work for follow-up. The [landscape camera follow-up](landscape-free-look.md) carries the final gate and PR authorization.
 
 ## Friction
 

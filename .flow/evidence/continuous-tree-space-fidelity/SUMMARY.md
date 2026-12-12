@@ -303,3 +303,13 @@ The 100.55 MiB decrease comprises wood 489.49 → 419.34 MiB, Hero pool 191.61 �
 ### Operational friction
 
 The R1 comparison waited 90 seconds behind live QA and compiled in a separate target. Native verification queued for about three minutes behind browser work, and Vitest's native helper setup took about 104 seconds. Group checks into a single admitted service and reuse only that checkout's outputs. The built-in browser lacked a hardware adapter, so live telemetry used the scripted Vulkan harness. These are local scheduling and setup issues. No repository scheduling change.
+
+## Landscape free-look
+
+The operator accepted the R3 timing miss for shipment. GPU and Far-tree work remain separate. The [camera follow-up](../../specs/landscape-free-look.md) changes TypeScript and its tests only. The original R3 capture remains the native proof.
+
+On 12 Dec 2026 the embedded browser lacked WebGPU, so headless Chromium with Vulkan drove the served landscape on port 5179. The network Wasm and local build matched. In a paused 64-tree Creekside view we observed the renderer's real camera calls. Dragging 90 px right and 38 px up moved the eye 17.4341 m on the base. On `89608bef4` it moved 7.3 × 10⁻¹⁵ m while retaining a 24.5415 m view distance. A −100 px wheel event translated the eye 1 m with no measurable turn. Opposite right and Shift pans returned exactly. W flew along the view. A steep downward dolly reached 1.5 m terrain clearance and turning there did not shift the eye. No browser errors or failed requests. The new desktop hint fits at 1280×900. At 390×844 and 375×812 the existing compact layout fits with the desktop hint hidden.
+
+- Vitest passed 8 camera and 3 competition checks. TypeScript passed. Both pre-gate Rust guards passed 2 with 1 ignored measurement each. Review returned SHIP in round 2 after regressions proved the Grove floor and tour turn fixes.
+- `npm run test:landscape` passed on 256 trees. First visible tree 1,069.8 ms, maturity 90.954 s, 10,120 steps, first Hero at step 4,134, 68 uploads and up to 10 visible Heroes during growth. Growth p95 33.4 ms. Moving p50/p95 16.7/16.8 ms, maximum 50 ms. Settled 349.41 MiB. Zero errors.
+- Local queue waits included a 30-second reproduction admission and about one minute for the guards behind Vulkan QA. Keep GPU work serialized. No product change needed.
