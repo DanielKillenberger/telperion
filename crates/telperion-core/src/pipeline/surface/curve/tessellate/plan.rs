@@ -68,10 +68,16 @@ impl Curve {
             return Ok(None);
         }
         let run = &self.runs[c.run as usize];
-        let (lobe, bend) = (self.lobe(), self.bend());
         let shaped = run.section.is_some();
         let ring = |point: CurvePoint, slope: f64, shape: Option<(u32, usize, usize)>| {
-            let rho = point.radius * lobe * viewer.pixels_at(point.centre);
+            let depth = if self.lobes > 0 {
+                self.lobe_depth.abs()
+                    * super::super::super::section::fluting(point.radius, self.lobe_depth)
+            } else {
+                0.0
+            };
+            let bend = self.bend(depth);
+            let rho = point.radius * (1.0 + depth) * viewer.pixels_at(point.centre);
             let exact = exact_sides(rho, 0.5 * error, bend);
             if tubes && (!exact.is_finite() || exact > f64::from(MOST_SIDES)) {
                 return Err(Error::InvalidInput(
@@ -112,7 +118,7 @@ impl Curve {
         for pair in kept.windows(2) {
             let (ga, gb) = (first + pair[0], first + pair[1]);
             let (a, b) = (&self.points[ga], &self.points[gb]);
-            let exact = exact_pieces(a, b, viewer, 0.5 * error, self.phase(a, b));
+            let exact = exact_pieces(a, b, viewer, 0.5 * error, self.phase(a, b), self.lobe_depth);
             if tubes && (!exact.is_finite() || exact > MOST_PIECES as f64) {
                 return Err(Error::InvalidInput(
                     "coarse wood error below tessellation precision",
@@ -164,7 +170,7 @@ impl Curve {
             let span = &self.points[c.first as usize..(c.first + c.count) as usize];
             for w in span.windows(2) {
                 d.stretches += 1;
-                d.root_sag += sag(&w[0], &w[1], self.phase(&w[0], &w[1])).sqrt();
+                d.root_sag += sag(&w[0], &w[1], self.phase(&w[0], &w[1]), 0.0).sqrt();
             }
         }
         d
@@ -174,10 +180,10 @@ impl Curve {
     /// polygon's sag over `Δθ` is at most `Δθ²/8` of its outline's second
     /// derivative, `R(1 + |d|(n + 1)²)` for `R(1 + d·cos(nθ))`, against the
     /// circle `R(1 + |d|)` the radius in pixels already holds. 1 unlobed.
-    pub(super) fn bend(&self) -> f64 {
+    pub(super) fn bend(&self, depth: f64) -> f64 {
         if self.lobes > 0 && self.lobe_depth != 0.0 {
             let n = f64::from(self.lobes) + 1.0;
-            (1.0 + self.lobe_depth.abs() * n * n) / (1.0 + self.lobe_depth.abs())
+            (1.0 + depth * n * n) / (1.0 + depth)
         } else {
             1.0
         }
@@ -295,24 +301,47 @@ pub(super) fn sides(rho: f64, error: f64, bend: f64) -> u32 {
 ///   tangents are parallel but the curve is not straight;
 /// - twisting lobes, `phase` lobe radians a metre of radius apart at its
 ///   ends, stand `R·|d|·(nΔφ)²/8` off their interpolated outline.
-fn exact_pieces(a: &CurvePoint, b: &CurvePoint, viewer: &Viewer, error: f64, phase: f64) -> f64 {
+fn exact_pieces(
+    a: &CurvePoint,
+    b: &CurvePoint,
+    viewer: &Viewer,
+    error: f64,
+    phase: f64,
+    depth: f64,
+) -> f64 {
     let pixels = viewer.pixels_at(a.centre).max(viewer.pixels_at(b.centre));
-    (sag(a, b, phase) * pixels / (8.0 * error)).sqrt().ceil()
+    let count = |inset| {
+        (sag(a, b, phase, inset) * pixels / (8.0 * error))
+            .sqrt()
+            .ceil()
+    };
+    let m = count(0.0);
+    // Recover some of the extra cost of fluted rings. The cubic interpolation
+    // remainder on [u,v] is (t-u)(t-v) B''((u+t+v)/3)/2. Thus the second
+    // derivative only needs bounding in [1/(3m),1-1/(3m)] or wider. Fewer
+    // pieces only narrow that interval. Ease this saving in with flute depth.
+    if m > 1.0 && depth > 0.0 {
+        count(crate::math::smoothstep(0.0, 0.015, depth) / (3.0 * m))
+    } else {
+        m
+    }
 }
 
 #[cfg(test)]
 fn pieces(a: &CurvePoint, b: &CurvePoint, viewer: &Viewer, error: f64, phase: f64) -> usize {
-    (exact_pieces(a, b, viewer, error, phase) as usize).clamp(1, MOST_PIECES)
+    (exact_pieces(a, b, viewer, error, phase, 0.0) as usize).clamp(1, MOST_PIECES)
 }
 
 /// What `pieces` cuts against, in metres: the stretch's sag uncut, times 8.
-fn sag(a: &CurvePoint, b: &CurvePoint, phase: f64) -> f64 {
+fn sag(a: &CurvePoint, b: &CurvePoint, phase: f64, inset: f64) -> f64 {
     let (ta, tb) = (tangent(a), tangent(b));
     let turn = ta.dot(tb).clamp(-1.0, 1.0).acos_fixed();
     let length = b.centre.distance(a.centre);
     // The control points' second differences, from the chord so that a
     // straight stretch reads zero without cancelling world coordinates.
     let chord = b.centre - a.centre;
+    // B''(1)/6 - B''(0)/6 shifts the two signed extrema equally.
+    let chord = chord + ((ta + tb) * length - chord * 2.0) * inset;
     let bent = (chord - (ta * 2.0 + tb) * (length / 3.0))
         .length()
         .max((chord - (ta + tb * 2.0) * (length / 3.0)).length());

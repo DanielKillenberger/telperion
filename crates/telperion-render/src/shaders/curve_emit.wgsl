@@ -74,11 +74,13 @@ fn tube_vertex(p: Point, angle: f32, slope: f32) -> array<vec3<f32>, 2> {
     var turn = 0.0;
     if (cfg.lobes > 0u) {
         let a = f32(cfg.lobes) * (angle + phase);
-        profile = 1.0 + cfg.lobe_depth * cos(a);
-        turn = -cfg.lobe_depth * f32(cfg.lobes) * sin(a);
+        let depth = cfg.lobe_depth * mix(smoothstep(0.028, 0.115, p.radius), 1.0, smoothstep(0.075, 0.15, cfg.lobe_depth));
+        profile = 1.0 + depth * cos(a);
+        turn = -depth * f32(cfg.lobes) * sin(a);
     }
     // Gravity ellipse and angular derivative, as in section::oval.
-    let load_factor = 0.20 * smoothstep(0.014, 0.075, p.radius);
+    let load_factor = 0.20 * smoothstep(0.014, 0.075, p.radius)
+        + 0.36 * smoothstep(0.0, 0.04, cfg.lobe_depth) * smoothstep(0.01, 0.04, p.radius);
     if (load_factor > 0.0) {
         let oval = inverseSqrt(1.0 + load_factor * around.y * around.y);
         let derivative = load_factor * around.y * radial.y * oval * oval * oval;

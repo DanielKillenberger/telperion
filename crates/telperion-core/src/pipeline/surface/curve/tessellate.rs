@@ -339,12 +339,11 @@ impl Curve {
             (1.0, 0.0)
         } else {
             let a = lobes * (angle + phase);
-            (
-                1.0 + self.lobe_depth * a.cos_fixed(),
-                -self.lobe_depth * lobes * a.sin_fixed(),
-            )
+            let depth = self.lobe_depth * super::super::section::fluting(p.radius, self.lobe_depth);
+            (1.0 + depth * a.cos_fixed(), -depth * lobes * a.sin_fixed())
         };
-        let (scale, derivative) = super::super::section::oval(p.radius, radial.y, around.y);
+        let (scale, derivative) =
+            super::super::section::oval(p.radius, self.lobe_depth, radial.y, around.y);
         let turn = turn * scale + profile * derivative;
         let profile = profile * scale;
         let width = p.radius * profile;

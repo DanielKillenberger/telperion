@@ -429,6 +429,8 @@ fn emit_ring_vertices(
 ) {
     let r = base_r * tube_radius_match(sides);
     let nr = max(r, 1e-5);
+    let load_factor = 0.20 * smoothstep(0.014, 0.075, base_r)
+        + 0.36 * smoothstep(0.0, 0.04, trees[tree_id].curve_shape.x) * smoothstep(0.01, 0.04, base_r);
     for (var k = 0u; k < sides; k++) {
         let angle = TAU * f32(k) / f32(sides);
         let ca = cos(angle);
@@ -443,7 +445,6 @@ fn emit_ring_vertices(
             turn = -flute_d * f32(lobes) * sin(a);
         }
         // Gravity ellipse and angular derivative, as in section::oval.
-        let load_factor = 0.20 * smoothstep(0.014, 0.075, base_r);
         if (load_factor > 0.0) {
             let oval = inverseSqrt(1.0 + load_factor * around.y * around.y);
             let derivative = load_factor * around.y * rad.y * oval * oval * oval;
@@ -572,9 +573,9 @@ fn emit_segments(
     let lobes = u32(max(tree.curve_shape.z, 0.0) + 0.5);
     let inv_h = tree.curve_shape.w;
     let flute_active = lobes > 0u && lobe_depth != 0.0 && inv_h > 0.0;
-    let limb0 = select(0.65 * smoothstep(0.014, 0.075, r0), 1.0, is_trunk);
+    let limb0 = mix(smoothstep(0.028, 0.115, r0), 1.0, smoothstep(0.075, 0.15, lobe_depth));
     let flute_d0 = endpoint_flute_depth(r_px0, lobe_depth * limb0, flute_active);
-    let limb1 = select(0.65 * smoothstep(0.014, 0.075, r1), 1.0, is_trunk);
+    let limb1 = mix(smoothstep(0.028, 0.115, r1), 1.0, smoothstep(0.075, 0.15, lobe_depth));
     let flute_d1 = endpoint_flute_depth(r_px1, lobe_depth * limb1, flute_active);
     let phase0 = TAU * twist_rate * (p0.along * inv_h);
     let phase1 = TAU * twist_rate * (p1.along * inv_h);

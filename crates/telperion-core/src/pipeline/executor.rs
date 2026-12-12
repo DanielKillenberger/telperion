@@ -1,7 +1,7 @@
 //! The pipeline's stages as tools and tests reach them: a family's grown
 //! tree and its expansion, and the CPU steps that make its artifacts,
 //! never a stage to chain. `docs/pipeline.md` has the rationale.
-use super::{grown_envelope, GrowInput, Inputs, Request};
+use super::{GrowInput, Inputs, Request};
 use crate::{
     envelope::Envelope,
     math::Vec3,
@@ -26,7 +26,7 @@ pub struct Grown {
 /// Stage 2: the family read once into its stage inputs, and its skeleton.
 pub fn grow(family: &Family) -> Result<Grown> {
     let tree = super::skeleton(GrowInput::of(family)?)?.tree;
-    let inputs = Inputs::of(family, grown_envelope(&tree));
+    let inputs = Inputs::grown(family, &tree);
     Ok(Grown { tree, inputs })
 }
 
@@ -58,7 +58,7 @@ fn check_shell(inputs: &Inputs) -> Result<()> {
 /// tree stays inside the pipeline: nothing outside it converts the engine's
 /// structure (fn-198).
 pub fn expand(tree: Tree, family: &Family) -> Result<Expansion> {
-    let inputs = Inputs::of(family, grown_envelope(&tree));
+    let inputs = Inputs::grown(family, &tree);
     Grown { tree, inputs }.expansion()
 }
 

@@ -97,10 +97,6 @@ fn nearest(c: Cluster) -> f32 {
     return cfg.forward.w / max(depth, cfg.eye.w);
 }
 
-fn lobe() -> f32 {
-    return select(1.0, 1.0 + abs(cfg.lobe_depth), cfg.lobes > 0u);
-}
-
 // Whether any of cluster `i` stands inside the frustum.
 fn visible(i: u32) -> bool {
     if (cfg.culling == 0u) { return true; }
@@ -113,10 +109,9 @@ fn visible(i: u32) -> bool {
 }
 
 // How much more a lobed outline bends than its circle (the CPU's `bend`).
-fn bend() -> f32 {
+fn bend(d: f32) -> f32 {
     if (cfg.lobes == 0u || cfg.lobe_depth == 0.0) { return 1.0; }
     let n = f32(cfg.lobes) + 1.0;
-    let d = abs(cfg.lobe_depth);
     return (1.0 + d * n * n) / (1.0 + d);
 }
 
@@ -127,10 +122,10 @@ fn twisting() -> vec2<f32> {
     return vec2(f32(cfg.lobes) * abs(rate), abs(cfg.lobe_depth));
 }
 
-fn sides(rho: f32, error: f32) -> u32 {
+fn sides(rho: f32, error: f32, depth: f32) -> u32 {
     var exact = 3.0;
     if (rho > error) { exact = PI / acos(1.0 - error / rho); }
-    let b = bend();
+    let b = bend(depth);
     if (b > 1.0) { exact = max(exact, TAU * sqrt(rho * b / (8.0 * error))); }
     var n = 3u;
     // cap: n doubles to MOST_SIDES.
@@ -150,12 +145,22 @@ fn pieces(a: Point, b: Point, error: f32) -> u32 {
     let span = distance(a.centre, b.centre);
     let pixels = max(pixels_at(a.centre), pixels_at(b.centre));
     let chord = b.centre - a.centre;
-    let bent = max(length(chord - (ta * 2.0 + tb) * (span / 3.0)),
-        length(chord - (ta + tb * 2.0) * (span / 3.0)));
+    let start = chord - (ta * 2.0 + tb) * (span / 3.0);
+    let end = (ta + tb * 2.0) * (span / 3.0) - chord;
+    let bent = max(length(start), length(end));
     let twist = twisting();
     let phase = twist.x * abs(b.along - a.along) * sqrt(twist.y);
-    let sag = max(span * turn, 6.0 * bent) + max(a.radius, b.radius) * phase * phase;
-    let m = ceil(sqrt(sag * pixels / (8.0 * error)));
+    let winding = max(a.radius, b.radius) * phase * phase;
+    let sag = max(span * turn, 6.0 * bent) + winding;
+    var m = ceil(sqrt(sag * pixels / (8.0 * error)));
+    // The cubic remainder samples its linear second derivative at least
+    // a third of a piece in from either end (plan::exact_pieces).
+    if (m > 1.0 && cfg.lobe_depth > 0.0) {
+        let step = (end - start) * (smoothstep(0.0, 0.015, cfg.lobe_depth) / (3.0 * m));
+        let bound = max(length(start + step), length(end - step));
+        let tighter = max(span * turn, 6.0 * bound) + winding;
+        m = ceil(sqrt(tighter * pixels / (8.0 * error)));
+    }
     return clamp(u32(m), 1u, MOST_PIECES);
 }
 
@@ -308,8 +313,9 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool) -> Ring {
     var r: Ring;
     r.p = p;
     r.slope = slope;
-    let rho = p.radius * lobe() * pixels_at(p.centre);
-    r.sides = sides(rho, 0.5 * error);
+    let depth = select(0.0, abs(cfg.lobe_depth) * mix(smoothstep(0.028, 0.115, p.radius), 1.0, smoothstep(0.075, 0.15, cfg.lobe_depth)), cfg.lobes > 0u);
+    let rho = p.radius * (1.0 + depth) * pixels_at(p.centre);
+    r.sides = sides(rho, 0.5 * error, depth);
     r.tube = shaped || rho >= cfg.ribbon;
     r.section = 0xFFFFFFFFu;
     return r;

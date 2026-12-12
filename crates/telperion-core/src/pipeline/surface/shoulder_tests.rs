@@ -186,3 +186,56 @@ fn loaded_collar_stays_seated_and_walks_with_swell() {
     assert_eq!(rachis[1].centre, tree.nodes[21].position);
     assert_eq!(rachis[7].centre, tree.nodes[27].position);
 }
+
+#[test]
+fn a_child_socket_follows_the_crook_even_with_no_sink() {
+    let mut tree = stepped(true, false);
+    for n in &mut tree.nodes[21..31] {
+        n.branch = 21;
+    }
+    tree.nodes[27].position.z += 0.015;
+    tree.nodes.push(Node {
+        position: tree.nodes[27].position + Vec3::Y * 0.4,
+        parent: Some(27),
+        radius: 0.005,
+        start_radius: 0.005,
+        base_radius: 0.005,
+        branch: tree.nodes.len() as u32,
+        ..Node::root()
+    });
+    let params = SurfaceParams {
+        fork_socket: 0.0,
+        ..SurfaceParams::default()
+    };
+    let curve = super::curve(&tree, 18.0, &params).unwrap();
+    let child = curve.runs.iter().find(|run| run.count == 2).unwrap();
+    let parent = &curve.runs[child.parent as usize];
+    let knuckle = curve.run_points(parent)[7];
+    assert!(knuckle.centre.z > tree.nodes[27].position.z);
+    assert_eq!(curve.run_points(child)[0].centre, knuckle.centre);
+    assert_eq!(
+        curve.run_points(child)[1].centre,
+        tree.nodes.last().unwrap().position
+    );
+}
+
+#[test]
+fn furrows_follow_the_stem_and_fade_on_fine_wood() {
+    use crate::{pipeline::Inputs, Family};
+    let tree = stepped(true, false);
+    let mut family = Family::default();
+    family.material.furrow_strength = 0.0;
+    family.material.mature_furrow_strength = 1.0;
+    family.material.mature_span = 0.2;
+    let depth = |f: &Family| Inputs::grown(f, &tree).surface.params.lobe_depth;
+    family.material.mature_radius = 0.5;
+    assert_eq!(depth(&family), 0.0);
+    family.material.mature_radius = 0.4;
+    let half = depth(&family);
+    family.material.mature_radius = 0.3;
+    assert!(half > 0.0 && (2.0 * half - depth(&family)).abs() < 1e-12);
+    family.traits.form.branch_readiness = 0.0;
+    assert_eq!(depth(&family), 0.0);
+    assert_eq!(super::section::fluting(0.006, 0.05), 0.0);
+    assert_eq!(super::section::fluting(0.15, 0.05), 1.0);
+}

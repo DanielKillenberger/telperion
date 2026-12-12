@@ -34,7 +34,7 @@ fn a_lobed_ring_takes_the_sides_its_outline_needs() {
             height: 1.0,
             ..Curve::default()
         };
-        let n = sides(rho * (1.0 + depth), 0.25, curve.bend());
+        let n = sides(rho * (1.0 + depth), 0.25, curve.bend(depth));
         let off = polygon_error(rho, lobes, depth, n);
         assert!(
             off <= 0.25,
@@ -136,4 +136,42 @@ fn parallel_tangents_on_a_bent_stretch_are_still_cut() {
         "{m} pieces stand {} px off",
         worst * 1000.0
     );
+}
+
+#[test]
+fn tighter_piece_count_holds_the_chord_error_at_fluted_elbows() {
+    let mut pair = straight(2, 1.0);
+    let mut saved = false;
+    for (start, end) in [(0.4, 0.4), (0.25, -0.5), (0.0, 0.2), (-0.6, 0.9)] {
+        for (point, angle) in pair.iter_mut().zip([start, end]) {
+            let (s, c) = f64::sin_cos(angle);
+            point.normal = Vec3::new(c, -s, 0.0);
+        }
+        let (a, b) = (&pair[0], &pair[1]);
+        for pixels in [2.0, 8.5, 20.0, 50.0, 500.0, 2000.0] {
+            let viewer = Viewer {
+                eye: Vec3::Z,
+                forward: Vec3::Z * -1.0,
+                pixels_per_metre: pixels,
+                near: 0.01,
+                orthographic: true,
+                planes: None,
+            };
+            let old = pieces(a, b, &viewer, 0.25, 0.0);
+            for depth in [0.005, 0.015, 0.05] {
+                let m = exact_pieces(a, b, &viewer, 0.25, 0.0, depth) as usize;
+                assert!(m <= old);
+                saved |= m < old;
+                let at = |j: f64| hermite(a, b, j / m as f64).centre;
+                for j in 0..m {
+                    let (lo, hi) = (at(j as f64), at((j + 1) as f64));
+                    for k in 1..32 {
+                        let t = k as f64 / 32.0;
+                        assert!(lo.lerp(hi, t).distance(at(j as f64 + t)) * pixels <= 0.25);
+                    }
+                }
+            }
+        }
+    }
+    assert!(saved);
 }

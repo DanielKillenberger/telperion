@@ -28,7 +28,9 @@ use crate::{presets::Family, tree::Tree, Result};
 #[cfg(feature = "geometry")]
 use field::Grid;
 use foliage::{plan, Element, Instances};
-pub(crate) use input::{grown_envelope, GrowInput, Inputs, PlanInput};
+#[cfg(test)]
+pub(crate) use input::grown_envelope;
+pub(crate) use input::{GrowInput, Inputs, PlanInput};
 use surface::SurfaceMesh;
 
 /// How stages independent of each other are run. `Concurrent` falls back to
@@ -307,7 +309,7 @@ pub(crate) fn from_tree(
 ) -> Result<Outputs> {
     request.detail.validate()?;
     crate::memory::stage::at(crate::memory::stage::CLOTHE);
-    let inputs = Inputs::of(family, grown_envelope(tree));
+    let inputs = Inputs::grown(family, tree);
     clothe(tree, &inputs)?;
     fitted(tree);
     // The skeleton's time keeps the clothing it always held.
