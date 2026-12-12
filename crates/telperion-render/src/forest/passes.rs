@@ -709,7 +709,19 @@ impl ForestRenderer {
                 tree.spawn_blend = 1.0;
             } else {
                 tree.hero_blend = 0.0;
-                tree.detail_blend = 0.0;
+                // A prewarmed sapling can leave full packing below the Hero
+                // threshold. Its resident page still draws during the glide.
+                tree.detail_blend = if tier != ForestTier::Culled
+                    && tree.detail_blend > 0.0
+                    && tree.hero_source.is_streaming()
+                    && self.policy.forced.is_none()
+                    && self.policy.hero_ramp_rate > 0.0
+                    && self.hero_pool.get(i).is_some()
+                {
+                    (tree.detail_blend - self.policy.hero_ramp_rate).max(0.0)
+                } else {
+                    0.0
+                };
                 tree.hero_wind_blend = 0.0;
                 tree.hero_retiring = false;
             }

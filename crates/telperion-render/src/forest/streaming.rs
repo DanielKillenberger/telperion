@@ -138,7 +138,7 @@ impl ForestRenderer {
             }
             self.replaced_hero = true;
             tree.hero_blend = old.hero_blend;
-            tree.detail_blend = if old.hero_source.full_wood() {
+            tree.detail_blend = if old.hero_source.full_wood() && !full_wood {
                 1.0
             } else {
                 old.detail_blend
@@ -789,5 +789,74 @@ mod tests {
                 .segment_count,
             initial.segment_count
         );
+    }
+
+    #[test]
+    fn prewarmed_sapling_glides_only_when_full_packing_ends() {
+        let Some(mut forest) = forest() else { return };
+        forest.policy.forced = None;
+        forest.policy.hero_px = 220.;
+        forest.policy.mid_px = 150.;
+        forest.policy.prewarm = 0.5;
+        forest.policy.hero_ramp = 0.25;
+        forest.policy.hero_ramp_rate = 0.06;
+        let mut family = Family::default();
+        family.age = 60.;
+        let mut session = GrowthSession::begin(family.clone()).unwrap();
+        session.grow_to(11.).unwrap();
+        let first = session.drawn(11.).unwrap();
+        let placement = TreePlacement::default();
+        let blade = anatomy(&first.foliage.element).unwrap();
+        let id = forest
+            .add_streamed(&first, &family, placement, blade, true)
+            .unwrap();
+        forest.submit_hero_mesh(id, Arc::new(first)).unwrap();
+        for age in 11..=13 {
+            if age > 11 {
+                session.grow_to(age as f64).unwrap();
+                let full = session.drawn(age as f64).unwrap();
+                let coarse = session
+                    .drawn_with_detail(
+                        age as f64,
+                        Detail {
+                            min_wood_radius: 0.014,
+                            foliage_prefix: 0.3,
+                        },
+                    )
+                    .unwrap();
+                let mesh = if age == 12 { &full } else { &coarse };
+                forest
+                    .update_streamed(
+                        id,
+                        mesh,
+                        &family,
+                        placement,
+                        anatomy(&mesh.foliage.element).unwrap(),
+                        age == 12,
+                        (age == 13).then(|| full.clone()),
+                    )
+                    .unwrap();
+            }
+            let bounds = forest.trees[id].world_bounds;
+            let target = (bounds.max + bounds.min) * 0.5;
+            let z = (bounds.max.y - bounds.min.y)
+                * crate::select::frame::pixels_per_metre(1080., 48.)
+                / 112.;
+            let camera = Camera {
+                position: target + Vec3::new(0., 0., z),
+                target,
+                field_of_view: 48.,
+                near: 0.1,
+                far: 500.,
+            };
+            forest.render(&camera, 512, 288).unwrap();
+            assert!(forest.needs_hero_refresh(id));
+            assert_ne!(forest.trees[id].last_tier, ForestTier::Hero);
+            let expected = if age == 13 { 0.94 } else { 1. };
+            assert!((forest.gpu_table.trees()[id].wind_meta[3] - expected).abs() < 1e-5);
+            if age < 13 {
+                assert_eq!(forest.trees[id].detail_blend, 0.);
+            }
+        }
     }
 }
