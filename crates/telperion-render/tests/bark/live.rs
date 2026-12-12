@@ -365,3 +365,24 @@ fn twig_relief_starts_flat_and_grows_continuously() {
         assert!((0.0..0.03).contains(&(pair[1][0] - pair[0][0])));
     }
 }
+
+#[test]
+fn overcast_wood_does_not_depend_on_shadow_visibility() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let rows = heights(
+        &gpu,
+        MaterialParams::default(),
+        64,
+        r#"
+    u.sky_horizon = vec4f(0.5);
+    u.sky_zenith = vec4f(0.5);
+    let n = vec3f(0, 1, 0);
+    let a = wood_ambient(n, 0.0, vec3f(0.1), 1.0);
+    let b = wood_ambient(n, 0.0, vec3f(0.1), 0.0);
+    result[id.x] = vec4f(a - b, sample(0.0, 2.0, 0.4));
+"#,
+    );
+    assert_eq!(rows[0][..3], [0.0; 3]);
+}
