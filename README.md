@@ -129,7 +129,9 @@ The studio supplies presentation seconds independently of season. Native callers
 by its own flowers. Period and phase set the cycle length in seconds and offset in turns.
 Depth controls the dip, and shape sharpens the peak. Below one second the dip fades
 to steady light at zero. Below one metre per second the drop count fades to zero too.
-The still runner accepts `--time` and `--beside` for a pair on shared ground, with
+Dew requires a target that supports additive blending. Native callers can check
+`Renderer::frame_error()` after drawing. The still runner accepts `--time`
+and `--beside` for a pair on shared ground, with
 separate sun maps and two diffuse sources. For example, at the first crossover
 
 ```sh

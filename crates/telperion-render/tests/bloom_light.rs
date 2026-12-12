@@ -61,11 +61,21 @@ fn light_is_seekable_and_each_term_changes_the_picture() {
     // Two matching surfaces can still disagree with the RGBA readback.
     let bgra = wgpu::TextureFormat::Bgra8UnormSrgb;
     let mut a = Renderer::new(gpu.clone(), bgra);
-    let mut b = Renderer::new(gpu, bgra);
+    let mut b = Renderer::new(gpu.clone(), bgra);
     assert!(matches!(
         render_pair(&mut a, &mut b, offset, &camera, (32, 32)),
         Err(telperion_render::RenderError::Scene(_))
     ));
+
+    // A float target can carry the unlit tree without supporting additive blending.
+    let mut float = Renderer::with_samples(gpu, wgpu::TextureFormat::Rgba32Float, 1);
+    float.submit(&tree).unwrap();
+    let frame = telperion_render::Frame::new(&float, "float", (32, 32));
+    float.draw(&camera, (32, 32), frame.target());
+    assert_eq!(float.frame_error(), None);
+    float.set_family(&family);
+    float.draw(&camera, (32, 32), frame.target());
+    assert!(float.frame_error().unwrap().contains("dew"));
 }
 
 #[test]

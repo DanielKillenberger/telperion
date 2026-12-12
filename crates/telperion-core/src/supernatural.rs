@@ -120,6 +120,7 @@ crate::catalogue::rows! {
             blend: Blend::Coupled,
             dial: LEGENDARY,
         },
+        #[cfg_attr(feature = "json", serde(default))]
         pub light: BloomLight,
         pub material: SupernaturalMaterial,
         pub bloom: SupernaturalBloom,

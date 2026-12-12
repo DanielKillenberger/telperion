@@ -106,7 +106,7 @@ fn element_bounds(positions: &[Vec3]) -> Option<Bounds> {
 pub(crate) struct FoliagePipelines {
     depth: wgpu::RenderPipeline,
     pipeline: wgpu::RenderPipeline,
-    dew: wgpu::RenderPipeline,
+    dew: Option<wgpu::RenderPipeline>,
     plain: wgpu::RenderPipeline,
     depth_fade: wgpu::RenderPipeline,
     pipeline_fade: wgpu::RenderPipeline,
@@ -210,19 +210,26 @@ impl FoliagePipelines {
         Self {
             depth,
             pipeline,
-            dew: crate::pass::lit_pipeline(
-                gpu,
-                &groups,
-                &shader,
-                surface,
-                &[],
-                crate::pass::Depth::Additive,
-                crate::pass::Stage {
-                    vertex: "dew_vertex",
-                    fragment: "dew_fragment",
-                },
-                "dew",
-            ),
+            dew: surface
+                .format
+                .guaranteed_format_features(gpu.device.features())
+                .flags
+                .contains(wgpu::TextureFormatFeatureFlags::BLENDABLE)
+                .then(|| {
+                    crate::pass::lit_pipeline(
+                        gpu,
+                        &groups,
+                        &shader,
+                        surface,
+                        &[],
+                        crate::pass::Depth::Additive,
+                        crate::pass::Stage {
+                            vertex: "dew_vertex",
+                            fragment: "dew_fragment",
+                        },
+                        "dew",
+                    )
+                }),
             plain,
             depth_fade,
             pipeline_fade,
@@ -252,7 +259,7 @@ impl FoliagePipelines {
 pub struct Foliage {
     depth: wgpu::RenderPipeline,
     pipeline: wgpu::RenderPipeline,
-    dew: wgpu::RenderPipeline,
+    dew: Option<wgpu::RenderPipeline>,
     plain: wgpu::RenderPipeline,
     depth_fade: wgpu::RenderPipeline,
     pipeline_fade: wgpu::RenderPipeline,
@@ -453,13 +460,21 @@ impl Foliage {
             .dispatch(gpu, encoder, camera, viewport, view.selects(), timestamps);
     }
 
+    pub fn supports_dew(&self) -> bool {
+        self.dew.is_some()
+    }
+
     pub fn draw_dew(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         wind: &wgpu::BindGroup,
         drops: u32,
     ) -> FrameStats {
-        pass.set_pipeline(&self.dew);
+        pass.set_pipeline(
+            self.dew
+                .as_ref()
+                .expect("blendable target checked before draw"),
+        );
         pass.set_bind_group(3, wind, &[]);
         assert!(self.select.bind_level(pass, 0));
         pass.draw(0..6, 0..drops);

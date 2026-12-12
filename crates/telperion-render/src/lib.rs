@@ -689,6 +689,22 @@ impl Renderer {
             self.sun.forget();
             self.last_selection = None;
         }
+        self.scene.lighting = if self.view == View::Whole {
+            let mut frame = self.bloom.frame(Default::default());
+            if let Layer::First(peer) | Layer::Last(_, peer) = layer {
+                frame.sources[1] = peer;
+            }
+            frame
+        } else {
+            Default::default()
+        };
+        if self.scene.lighting.dew[3] > 0.0 && !self.organ.supports_dew() {
+            *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(format!(
+                "falling dew requires additive blending, unavailable on {:?}",
+                self.surface.format
+            ));
+            return FrameStats::default();
+        }
         let scopes = self.gpu.scopes();
         // The person casts wherever the room draws it, so the sun's map
         // holds it and the shadow it throws beside the tree's (fn-310).
@@ -734,15 +750,6 @@ impl Renderer {
         }
         self.scene.set_foliage_prefix(self.foliage.prefix_share());
         self.scene.set_organ_prefix(self.organ.prefix_share());
-        self.scene.lighting = if self.view == View::Whole {
-            let mut frame = self.bloom.frame(Default::default());
-            if let Layer::First(peer) | Layer::Last(_, peer) = layer {
-                frame.sources[1] = peer;
-            }
-            frame
-        } else {
-            Default::default()
-        };
         self.scene
             .set_frame(&self.gpu, camera, viewport, &light, self.view);
         let (shadow_active, shadow_prefix) = self.foliage.shadow_prefix();

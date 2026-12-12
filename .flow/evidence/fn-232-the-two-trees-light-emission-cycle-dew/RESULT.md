@@ -88,3 +88,7 @@ preset check to integration, the full gate passed 1,322 nextest cases,
 under its artifact ceilings. Both generation_limit_guard and compile_size
 passed. A subsequent paired readback regression reproduced the acceptance
 of two BGRA targets and passed after requiring RGBA8 sRGB on both.
+Older saved supernatural groups failed to load without a light field.
+An RGBA32 float target also failed GPU validation even with the lights
+off. Both failures reproduced in focused tests. They now pass with a
+neutral default and a check for additive blending before drawing dew.
