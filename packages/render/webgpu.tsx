@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import "./webgpu.css";
 
 type Issue = {
@@ -17,7 +17,7 @@ export function webGpuIssue(raw: string | null, browser: object = navigator): Is
   if (/^(FallbackOnly\b|no hardware GPU adapter; the only one offered was the software fallback)/i.test(message)) {
     return { kind: "software", raw };
   }
-  if (/^(the GPU device was refused on |DeviceRefused\b)/i.test(message)) {
+  if (/^(the GPU device was refused on (?:limits|the device request):|DeviceRefused\b)/i.test(message)) {
     const limit = /^(?:the GPU device was refused on limits|DeviceRefused):\s*(.+)/i.exec(message)?.[1];
     return { kind: "device", raw, limit };
   }
@@ -34,7 +34,11 @@ const headlines = {
   device: "The GPU couldn’t start this scene",
 };
 
-export function WebGpuCard({ issue, diagnosticClassName }: { issue: Issue; diagnosticClassName?: string }) {
+export function WebGpuCard({ issue, diagnosticClassName, children }: {
+  issue: Issue;
+  diagnosticClassName?: string;
+  children?: ReactNode;
+}) {
   const [copy, setCopy] = useState<"idle" | "done" | "manual">("idle");
   const copyLink = async () => {
     try {
@@ -62,10 +66,11 @@ export function WebGpuCard({ issue, diagnosticClassName }: { issue: Issue; diagn
         <li><strong>Opened from a chat or social app?</strong>
           Choose “Open in Browser” or copy the link below. Apps like Slack, WhatsApp and X often disable WebGPU.</li>
         <li><strong>Try a supported browser</strong>
-          Use Chrome or Edge 113+ on desktop, or Safari 26+ on macOS or iOS.</li>
+          Use the latest desktop Chrome or Edge, or Safari 26+ on macOS or iOS. Chrome 113 introduced WebGPU, but Telperion needs newer features.</li>
         <li><strong>Check hardware acceleration</strong>
           Enable “Use graphics acceleration” in settings. On Linux, check chrome://gpu and the WebGPU flag in chrome://flags.</li>
       </ul>
+      {children}
       <div className="gpu-actions">
         <button onClick={copyLink} aria-live="polite">{copy === "done" ? "Copied!" : "Copy page link"}</button>
         <button onClick={() => window.location.reload()}>Try again</button>

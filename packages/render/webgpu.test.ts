@@ -30,7 +30,8 @@ it.each(["Error: the GPU device was refused on limits: ", "DeviceRefused: "])(
   },
 );
 
-it.each(["the GPU device was lost: reset", "the browser refused the GPU program", "bad tree: found no adapters"])(
+it.each(["the GPU device was refused on the wood's programs: Validation Error",
+  "the GPU device was lost: reset", "the browser refused the GPU program", "bad tree: found no adapters"])(
   "keeps unrelated failures distinct even without the API: %s", error => {
     expect(webGpuIssue(error, {})).toBeNull();
   },

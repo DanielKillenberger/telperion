@@ -258,3 +258,11 @@ span.portrait { font-size:22px;letter-spacing:2px }
 @media (max-width:960px) {
   .gd .credit { grid-column:1/-1;justify-self:center }
 }
+
+.gpu-help .glass {
+  padding: 14px;
+  margin-bottom: 14px;
+  border: 1px solid #e4c78c66;
+  color: #ffdfab;
+}
+.gpu-help .glass button { display: block; margin-top: 10px }

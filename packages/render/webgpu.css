@@ -59,7 +59,7 @@
 }
 
 .gpu-help button { cursor: pointer; font-weight: 600 }
-.gpu-help button:first-child { background: #d2f29a; color: #192515; min-width: 155px }
+.gpu-actions button:first-child { background: #d2f29a; color: #192515; min-width: 155px }
 .gpu-help button:hover { filter: brightness(1.12) }
 .gpu-help input { box-sizing: border-box; width: 100% }
 .gpu-help :focus-visible { outline: 2px solid #d2f29a; outline-offset: 3px }

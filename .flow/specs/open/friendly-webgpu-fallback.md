@@ -35,3 +35,9 @@ The session browser did not respond within five minutes. Headless Playwright all
 ## Checks on 068f2a43b
 
 Studio rendered 66,198 foliage instances and Grove drew during growth. Landscape streaming QA reached 256 mature trees with zero browser errors and nine uploads during movement. Typecheck, site build, 274 Vitest tests and the local gate passed. The gate ran 393 Jev tests and reused matching green receipts for the unchanged core, renderer and Wasm suites.
+
+## Review corrections
+
+Studio now retains invalid recipe and look alerts on the card. On 068f2a43b, a missing API with `?%2Funknown=1&look=Invalid` hid both. Both appeared and dismissed independently after the fix. Only acquisition and limits failures get device guidance. The wood-program validation diagnostic failed this distinction before the fix and passed afterward.
+
+The renderer reads `GPUAdapter.info` through the pinned wgpu backend. [Chrome added that property in 127](https://developer.chrome.com/blog/new-in-webgpu-127), so the card identifies 113 as the WebGPU launch and recommends current desktop Chrome or Edge. Rechecked both missing-API and no-adapter paths on all three apps and viewport sizes.
