@@ -23,9 +23,17 @@ fn leaf_scatter(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, behind: vec3f
     let green = saturate(row.g - 0.5*(row.r+row.b));
     let absorption = green * saturate(depth) * (0.4 + 0.6*relief_depth.x);
     let tint = row.rgb * (1.0 - absorption * vec3f(0.58,0.0,0.84));
-    let beam = transmitted(n,eye,sun,tint,row.w,depth,1.0);
+    var beam = vec3f(0.0);
+    if (dot(n,sun) < 0.0 && diffuse < 1.0) {
+        beam = transmitted(n,eye,sun,tint,row.w,depth,1.0);
+    }
     let broad = tint * (row.w * diffuse * exp(-depth));
-    let warm = 1.0 + vec3f(0.35,0.08,-0.18)*shell;
+    // Thin, exposed tissue receives the strongest forward illumination.
+    // Keep the diffuse endpoint independent of view and the veins dense.
+    let leaf = saturate(3.0*green)*shell;
+    let scatter = leaf*(1.0-0.75*relief_depth.x);
+    let warm = 1.0 + vec3f(0.35,0.08,-0.18)*shell
+        + scatter*vec3f(1.65,0.87,0.08);
     return incident * warm * (beam*(1.0-diffuse) + broad*max(dot(-n,sun),0.0))
-        + behind*broad;
+        + behind*broad*(1.0 + scatter*vec3f(0.85,0.68,0.04));
 }

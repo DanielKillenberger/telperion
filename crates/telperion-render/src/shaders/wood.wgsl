@@ -65,10 +65,12 @@ fn bark_groove(circle: vec2f, along: f32, radius: f32, footprint: vec2f) -> f32 
 fn bark_height(circle: vec2f, along: f32, radius: f32, footprint: vec2f,
     groove: f32) -> f32 {
     let uv = bark_coords(circle, along, radius);
-    let lod = log2(max(1.0, max(footprint.x / 0.36, footprint.y / 0.48) * 512.0));
+    let depth = parallax_scale(radius);
+    let width = max(footprint.x / 0.36, footprint.y / 0.48) * 512.0;
+    let lod = log2(max(max(1.0, depth / 0.012), width));
     let h = bark_ray_height(uv, smoothstep(0.22, 0.78, circle.x * circle.x),
         i32(u.atlas_layers.x), lod);
-    return parallax_scale(radius) * h - groove;
+    return depth * h - groove;
 }
 
 fn parallax_scale(radius: f32) -> f32 {
@@ -174,7 +176,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let scale = smoothstep(1.0, 2.5, in.radius / max(u.bark_detail.x, 0.0001));
     let depth = parallax_scale(in.radius);
     let hit = bark_trace(in.surface, in.radius, in.world, base_normal, footprint,
-        depth * u.bark_structure.z * 1.8, i32(u.atlas_layers.x), u.bark_structure.y);
+        depth * u.bark_structure.z * 1.8, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y);
     // Ink-thin marks are attached to the outer skin. Moving them down
     // to the floor of a deep fissure makes them crawl between mips.
     let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)

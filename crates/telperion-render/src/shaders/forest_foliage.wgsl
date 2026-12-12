@@ -379,7 +379,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let n = leaf_normal(geometric, in.world, in.coord, shape.xy, select(-1.0,1.0,front), subpixel);
     let margin = mix(surface.z, mat.leaf_colour_detail.y, smoothstep(0.5,2.0,width));
     let fields = leaf_detail_fields(surface);
-    let modulation = 1.0 + 0.42*shape.z + fields.x + mat.leaf_colour_detail.x*fields.y;
+    let modulation = 1.0 + 0.67*shape.z + fields.x + mat.leaf_colour_detail.x*fields.y*1.48;
     let hue = mix(mat.leaf_variation.x, mat.leaf_variation.y, in.leaf.x);
     let brightness = 1.0 + mix(mat.leaf_variation.z, mat.leaf_variation.w, in.leaf.y);
     let vitality = vec3<f32>(1.0) + vec3<f32>(1.55, 0.42, -0.85) * in.warmth;
@@ -399,7 +399,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let shaded = leaf_ambient(light, lit.y, u.sky_horizon.rgb, mat.canopy.y, shape.w);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let shell = (1.0-in.leaf.z)*(1.0-in.outward_withered.w);
-    let through = leaf_scatter(n,eye,sun,incident*(1.0-0.5*subpixel),behind,mat.transmission,
+    let through = leaf_scatter(n,eye,sun,incident*(1.0-0.24*subpixel),behind,mat.transmission,
         shape.zw,mat.canopy.z,shell)*vitality;
 
     let rough = leaf_roughness(mat.leaf_detail.y,shape.z,fields.x,surface.w,subpixel);

@@ -6,13 +6,14 @@ after: [continuous-tree-space-r3]
 
 ## Goal
 
-Make the same bark feel deep on a nearby trunk and the same leaves transmit and reflect light in both views without increasing forest memory or distant cost.
+Keep the bark relief visible from a macro view through a normal walk across the grove. Let sunlight pick out veins, warm the outer crown and separate it from the interior in both renderers without increasing forest memory or distant cost.
 
 ## Acceptance Criteria
 
 - R1. Use continuous material and radius controls, shared filtered height intersections, three or four sun samples, fine fibre and pore detail, rough diffuse, warm matte recesses and dielectric highlights. Fade out the walks on twigs and at distance. Preserve the lit and shaded sides.
 - R2. Share cuticle and epidermal reflection with variance filtering, energy compensation, refracted forward scattering, differential vein absorption and cell relief. Preserve shaded canopy bounce.
 - R3. Inspect matched Hero and eight-tree images including grazing bark and backlighting. Compare five alternating RTX 3080 pairs for close oak and birch and the grove at rest, close, wide and in wind. Target less than 0.15 ms added close Hero cost and zero distant cost. Keep 22,369,600 atlas bytes.
+- R3a. After the operator saw no texture change on the live walk, inspect matched grove trunk, bough and crown views at about 3, 8 and 18 m. Require broad ridge and fissure contrast through the mip chain, papery bark where authored and visibly warmer transmitted sunlight. Stop with a fresh local Wasm build for operator inspection before R4's large capture, independent review or gate.
 - R4. Preserve all thresholds including continuity and resolution. Only after small-stand proof, inspect eight frames from one 1,024-tree 1080p run, compare GPU mean with the historical pre-e2045acf3 R3 measurement (12.575750 ms, 1,098.06 MiB) and keep settled allocation under 1,100 MiB.
 - R5. Run requested narrow checks, Wasm and TypeScript builds, live proof, independent Main Codex review through SHIP and the repository gate. Leave a clean local branch.
 
@@ -32,8 +33,16 @@ Use [Tatarchuk's filtered visibility and intersection method](https://cgg.mff.cu
 
 [inferred] Repeat the R3 seed and young-tree poses alongside a larger trunk. Share resolved shading across both draws. R1–R2 cover materials, R3–R4 cover visual and measured proof, R5 covers delivery. The generator and renderer layouts stay fixed.
 
+## Walk-distance checkpoint
+
+The operator reported “i don't see any changes to textures” on the live landscape. Reproduced on the paused build with a lower-trunk comparison holding the mesh and camera fixed. The old extra contrast filters retained only 2.7% of the normal response above 1 mm per pixel. The new distance test disables the analytic plate overlay and the view walk, so the baked relief itself has to remain visible.
+
+Keep the 512² atlas. Two stretched, irregular networks supply the outer plates and smaller overlapping scales. A separate baked skin coverage follows pore density, span, strength and curl. Both draws already evaluate the broad mottling at full stem coordinates, freeing its redundant bake input. Normal, height and cavity use the filtered mip response. Only fine pigment and fibre detail receive an extra cutoff. Ridge width, local girth, footprint and view direction bound both ray walks. Lift transmitted light where exposed green tissue faces the sun, with dense veins absorbing more light. [Measured comparison](../evidence/photoreal-bark-and-materials/SUMMARY.md#walk-distance-checkpoint).
+
 ## Friction
 
 Local RAM contention added an initial 23 queue ticks, two further waits of eight and four minutes and several shorter waits. The operator requested batching and the sibling branch also used the same desk. Grouping related builds and checks amortized the delay. The live browser connection stalled for over two minutes. The headless render fallback reported no WebGPU adapter. The dedicated Chromium bark probe needs a headless override here. No desktop window was opened. The local evidence harness initially selected a different core build by timestamp after a guard ran. Pinning it to the artifact linked with the base example resolved the mismatch without changing production tooling.
 
-The final batch queued for a further 24 ticks while only 4 GiB was available, even after the sibling job had finished. The remedy is local capacity and scheduling. The [intermediate proof](../evidence/photoreal-bark-and-materials/SUMMARY.md#intermediate-measurements-before-the-final-footprint-adjustment) distinguishes the timed shader from the latest changes. Final timings, the single valley run, review and gate remain pending.
+The pre-checkpoint batch queued for a further 24 ticks while only 4 GiB was available, even after the sibling job had finished. The remedy is local capacity and scheduling. The [intermediate proof](../evidence/photoreal-bark-and-materials/SUMMARY.md#intermediate-measurements-before-the-final-footprint-adjustment) distinguishes the timed shader from the latest changes. After RAM recovered the coordinator resumed the small stand and requested a visual checkpoint. The single valley run, review and gate await that checkpoint.
+
+Two local measurement shells exited during the fourth and fifth pairs. Running the remaining pair in the foreground and retaining only whole before/after pairs completed the sample. Keep individual logs per pair for future long measurements.

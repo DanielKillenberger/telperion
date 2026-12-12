@@ -54,15 +54,15 @@ fn tissue_sample(uv: vec2f, p: BakeInputs, resolve: f32) -> TissueSample {
     let strand = ridge((fract(side*2.5 + 0.035*warp + 0.5)-0.5)/0.23);
     let veins = (1.0-roundness)*p.x.y;
     let branch_strength = veins*(1.0-axial);
-    let relief = max(veins*rib.x, branch_strength*(0.74*lateral.x + 0.32*network.x))
+    let relief = max(veins*rib.x, branch_strength*(0.94*lateral.x + 0.49*network.x))
         + 0.18*axial*strand.x;
 
     let cells = tissue(uv*p.y.x + 31.0) * p.y.y * smoothstep(0.0,1.0,p.y.x);
     let grain = cells*resolve;
     let mottle = tissue(uv*p.y.w + 7.0).x * smoothstep(0.0,1.0,p.y.w);
-    let slopes = 1.24 * vec2f(branch_strength * lateral.y,
+    let slopes = 1.54 * vec2f(branch_strength * lateral.y,
         veins*rib.y + branch_strength*network.y*0.45 + axial*strand.y*0.34);
-    let cup = vec2f(0.09*(s-0.5), side*(0.05 + 0.1*camber + 0.53*roundness));
+    let cup = vec2f(0.18*(s-0.5), side*(0.09 + 0.45*camber + 0.53*roundness));
     let normal = normalize(vec3f(cup + slopes + cells.yz*0.36, 1.0));
     let resolved = normalize(vec3f(cup + slopes + grain.yz*0.36, 1.0));
 
@@ -70,10 +70,10 @@ fn tissue_sample(uv: vec2f, p: BakeInputs, resolve: f32) -> TissueSample {
     let margin = smoothstep(-0.001,0.001,edge-1.0+p.y.z) * min(1.0,p.y.z*512.0);
     // A coloured band may cover half the leaf. Only its outer lip is papery.
     let thin = smoothstep(0.96-0.35*p.y.z,1.0,edge)*(1.0-roundness);
-    let depth = p.x.z * (1.0 - 0.24*thin + 1.5*relief + 0.08*warp + 0.06*grain.x);
+    let depth = p.x.z * (1.0 - 0.24*thin + 1.80*relief + 0.23*warp + 0.06*grain.x);
     // The signed roughness variation also drives pigment. Keep the two
     // independent spatial fields separate through the mip integration.
-    return TissueSample(vec4f(resolved.xy, relief, depth), vec3f(grain.x, mottle, margin), normal);
+    return TissueSample(vec4f(resolved.xy, relief, depth), vec3f(grain.x, 0.86*mottle + 0.42*warp*smoothstep(0.0,1.0,p.y.w), margin), normal);
 }
 
 fn evaluate(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {

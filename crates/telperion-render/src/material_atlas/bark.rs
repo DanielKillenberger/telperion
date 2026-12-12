@@ -1,6 +1,11 @@
 use telperion_core::material::MaterialParams;
 
 pub(super) fn inputs(m: &MaterialParams) -> super::Inputs {
+    // Mottling already follows the full-size coordinates in both draws.
+    // Spend the last bake channel on the fraction of loose outer skin.
+    let pores = m.lenticel_strength * (m.lenticel_density * m.lenticel_length).min(1.0);
+    let peel = m.peel_curl * (m.ridge_scale / 0.002).min(1.0);
+    let skin = peel + (1.0 - peel) * pores;
     super::Inputs {
         geometry: 0,
         values: [
@@ -15,7 +20,7 @@ pub(super) fn inputs(m: &MaterialParams) -> super::Inputs {
             m.bark_grain_strength,
             m.lichen_scale,
             m.lichen_coverage,
-            m.bark_mottle_scale,
+            skin,
         ]
         .map(|x| x as f32),
     }

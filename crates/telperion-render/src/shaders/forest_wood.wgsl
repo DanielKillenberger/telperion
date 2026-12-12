@@ -235,7 +235,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     // The same radius transition drives colour and the depth of old furrows.
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     let hit = bark_trace(in.surface, radius, in.world, n, footprint,
-        bark_depth(radius, mat.bark_profile.x, furrow), i32(mat.atlas_layers.x), mat.bark_tint.w);
+        bark_depth(radius, mat.bark_profile.x, furrow), mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w);
     let sample = bark_surface(in.surface, hit, radius, in.world, n, mat.bark_profile.x,
         0.32 + 0.75 * furrow, i32(mat.atlas_layers.x), mat.bark_grain.xy);
     let n_lit = sample.normal;

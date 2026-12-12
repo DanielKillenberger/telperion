@@ -123,7 +123,7 @@ fn leaf_ambient(light: LeafLight, y: f32, horizon: vec3f, wrap: f32, thickness: 
 }
 
 fn leaf_roughness(gloss: f32, relief: f32, grain: f32, variance: f32, subpixel: f32) -> f32 {
-    let rough = clamp(1.0 - 0.74*sqrt(gloss) + 0.12*relief + 0.16*grain, 0.24, 1.0);
+    let rough = clamp(1.0 - 0.83*sqrt(gloss) + 0.12*relief + 0.16*grain, 0.24, 1.0);
     // Normal variance is stored at eight times its physical value.
     let squared = min(1.0, rough*rough + variance);
     return sqrt(mix(squared,1.0,subpixel));
@@ -177,13 +177,13 @@ fn cuticle_glint(n: vec3f, sun: vec3f, eye: vec3f, f0: f32, rough: f32, blur: f3
     let nl = saturate(dot(n,sun));
     let edge = 1.0 - saturate(dot(h,eye));
     let rise = edge*edge*edge*edge*edge;
-    let wax = max(0.28, rough * (0.56 + 0.44 * blur));
+    let wax = max(0.30, rough * (0.48 + 0.52 * blur));
     let broad = mix(rough, 1.0, 0.24);
     // Scale the authored dielectric reference (0.04) to a wax index
     // of 1.44. Zero reflectance still removes both components.
     let coat = cuticle_ggx(nl,nv,nh,wax,0.81*f0,rise);
     let cells = cuticle_ggx(nl,nv,nh,broad,f0,rise);
-    return mix(mix(cells, coat, 0.58 * (1.0-rough)), mean, blur);
+    return mix(mix(cells, coat, 0.85 * (1.0-rough*rough)), mean, blur);
 }
 
 fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec3f,

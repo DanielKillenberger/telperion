@@ -86,3 +86,56 @@ fn curve_points_are_refused_before_upload_when_only_their_binding_limit_is_excee
         telperion_render::fits(&limits, &tree).expect_err("the points passed the binding limit");
     assert!(error.to_string().contains("wood points"), "{error}");
 }
+
+#[test]
+fn bark_relief_is_visible_beyond_the_macro_view() {
+    let Some(gpu) = common::gpu() else { return };
+    let mut family = telperion_core::presets::Preset::OregonWhiteOak.parameters();
+    family.skeleton.seed = 7;
+    let tree = mesh::build(&family).unwrap();
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    renderer.submit(&tree).unwrap();
+    renderer.set_view(View::Bare);
+    // Hold mesh, pigment and camera fixed. Disable the separate analytic
+    // plates and view walk so only the filtered atlas can supply contrast.
+    let material = MaterialParams {
+        plate_cell_scale: 0.0,
+        plate_identity: 0.0,
+        depth_strength: 0.0,
+        ..family.material
+    };
+    let mut changes = Vec::new();
+    for distance in [3.0, 8.0, 18.0] {
+        let camera = Camera {
+            position: Vec3::new(distance, 1.6, 0.0),
+            target: Vec3::new(0.0, 1.6, 0.0),
+            field_of_view: 38.0,
+            near: 0.01,
+            far: 100.0,
+        };
+        let [flat, relief] = [0.0, material.ridge_scale].map(|ridge_scale| {
+            renderer.set_material(MaterialParams {
+                ridge_scale,
+                ..material
+            });
+            render(&mut renderer, &camera, 960, 960).unwrap();
+            render(&mut renderer, &camera, 960, 960).unwrap()
+        });
+        // Centre on the same 16 cm by 1 m patch of the lower trunk.
+        let pixels = 480.0 / (distance * 19_f64.to_radians().tan());
+        let w = (0.08 * pixels) as usize;
+        let h = (0.50 * pixels) as usize;
+        let mut sum = 0_u64;
+        for y in 480 - h..480 + h {
+            for x in 480 - w..480 + w {
+                let i = 4 * (960 * y + x);
+                for c in i..i + 3 {
+                    sum += u64::from(flat.rgba[c].abs_diff(relief.rgba[c]));
+                }
+            }
+        }
+        changes.push(sum as f64 / (12 * w * h) as f64);
+    }
+    eprintln!("Bark RGB change at 3, 8 and 18 m: {changes:?}");
+    assert!(changes.iter().all(|&delta| delta > 4.0));
+}

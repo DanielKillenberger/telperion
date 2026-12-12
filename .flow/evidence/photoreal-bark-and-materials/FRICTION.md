@@ -11,3 +11,7 @@
 12 Dec 2026, 18:00 Zurich. Desktop memory dropped to 5–6 GiB available with no active heavy scope. The last probe waited four ticks and the next admitted run has waited over six. Informed the coordinator to stagger work. Keep using the full queue reservation.
 
 12 Dec 2026, 18:09 Zurich. The queued final batch has waited 24 ticks. At 18:08 no heavy scope was running but the machine still had 4 GiB available and 55 GiB in swap. Admission needs 10 GiB available including the configured reserve. Defer the remaining work until the desk has room, without bypassing the queue.
+
+12 Dec 2026, 20:55 Zurich. The checkpoint shell exited with SIGTERM during the fourth timing pair, after three complete pairs in about 75 seconds. Resume at the interrupted pair from the same binaries and discard its partial sample. Separate measurement logs per pair would make interrupted batches cheaper to resume.
+
+12 Dec 2026, 20:57 Zurich. The resumed process stopped during pair five after about 40 seconds. A foreground queue invocation finished that pair in 23 seconds. Both incomplete pairs were excluded, retaining the first five complete pairs in chronological order.
