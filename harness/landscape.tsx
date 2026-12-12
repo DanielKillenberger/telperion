@@ -398,7 +398,6 @@ function LandscapeViewer() {
             let decodeMs = 0;
             let uploadedThisFrame = false;
             if (
-              !loadingRef.current &&
               readyMeshesRef.current.length > 0 &&
               !active.hasPendingHeroes() &&
               now - lastUploadMs >= 120
@@ -417,7 +416,7 @@ function LandscapeViewer() {
             const tWanted0 = performance.now();
             const maxInFlight = Math.max(2, pool.size);
             if (
-              !loadingRef.current &&
+              (!loadingRef.current || (!benchEnabled && specIdsRef.current.size > 0)) &&
               inFlightRef.current.size < maxInFlight &&
               readyMeshesRef.current.length < maxInFlight
             ) {
@@ -518,7 +517,7 @@ function LandscapeViewer() {
             }
             const wantedMs = performance.now() - tWanted0;
 
-            const hadPending = !loadingRef.current && active.hasPendingHeroes();
+            const hadPending = active.hasPendingHeroes();
             const tDraw0 = performance.now();
             const stats = JSON.parse(active.draw()) as ForestFrameStats;
             const drawCpuMs = performance.now() - tDraw0;

@@ -110,7 +110,6 @@ export async function growValley(
       if (treeId === undefined) {
         const { index } = JSON.parse(renderer.addTreeMeshBytes(...args)) as { index: number };
         rendererIds[id] = index;
-        specIds.set(index, id);
         if (++metrics.treesSprouted === 1) {
           metrics.firstTreeMs = performance.now() - started;
           performance.mark("valley-first-tree");
@@ -119,7 +118,12 @@ export async function growValley(
         renderer.updateTreeMeshBytes(treeId, ...args);
       }
       ages[id] = age;
-      if (age === specs[id].age) metrics.treesMature++;
+      // Only the last packed year is stable. The owning worker can now
+      // refine this session without racing any further annual updates.
+      if (age === specs[id].age) {
+        specIds.set(rendererIds[id]!, id);
+        metrics.treesMature++;
+      }
       lastPackedStep[id] = ++metrics.growthStepsApplied;
       metrics.meanTreeAge = metrics.growthStepsApplied / count;
       if (age > metrics.maxTreeAge) {
