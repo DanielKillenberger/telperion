@@ -1141,3 +1141,57 @@ fn readiness_walk_adds_small_buds_without_reseating_their_neighbours() {
     }
     assert!(previous.len() >= 2);
 }
+
+#[test]
+fn first_lateral_and_relay_begin_at_vanishing_length() {
+    // Bisect first emergence independently of where a lineage's draw places it.
+    // The supporting flush is fully funded and can carry even a tiny new bud.
+    let mc = ModelConstants {
+        seed_init_nsc: 10.0,
+        ..Default::default()
+    };
+    for relay in [false, true] {
+        let mut traits = GrowthTraits::default().to_traits();
+        traits.whorl_strength = 0.0;
+        traits.sympodial_abort = 0.0;
+        if relay {
+            traits.shoot_max_m = 4.5;
+            traits.apical_control = 0.05;
+            traits.branch_readiness = 5.0;
+        }
+        let mut lo = 0.0;
+        let mut hi = if relay { 1.0 } else { 5.0 };
+        let mut first = None;
+        for _ in 0..52 {
+            let mid = (lo + hi) * 0.5;
+            if relay {
+                traits.sympodial_abort = mid;
+            } else {
+                traits.branch_readiness = mid;
+            }
+            let g = grow_closed_loop(&traits, &mc, 7, 1);
+            let bud = g
+                .arena
+                .segs
+                .iter()
+                .find(|s| s.birth_year == 1 && s.order > 0 && (s.parent == 0) == relay);
+            if let Some(s) = bud {
+                hi = mid;
+                first = Some((s.length, s.recruitment));
+                assert!(s.tip_v3().iter().all(|v| v.is_finite()));
+                assert!(s.section.is_finite());
+            } else {
+                lo = mid;
+            }
+        }
+        let (length, share) = first.expect("the bud never emerged");
+        assert!(
+            length > 0.0 && length < 1e-12,
+            "relay={relay} length={length:e}"
+        );
+        assert!(
+            share > 0.0 && share < 1e-12,
+            "relay={relay} share={share:e}"
+        );
+    }
+}
