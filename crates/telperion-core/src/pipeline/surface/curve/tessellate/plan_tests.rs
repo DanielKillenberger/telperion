@@ -267,3 +267,62 @@ fn horizontal_taper_resolves_the_narrow_axis() {
         assert!((axis(t) - (a + (b - a) * (count * t - s))).abs() <= 0.00025);
     }
 }
+
+fn taper_fixture(points: Vec<CurvePoint>, pixels: f64) -> (Curve, Viewer) {
+    let run = CurveRun {
+        first: 0,
+        count: points.len() as u32,
+        trunk: true,
+        parent: u32::MAX,
+        section: None,
+        largest_radius: points[0].radius,
+    };
+    let viewer = Viewer {
+        eye: Vec3::Z,
+        forward: Vec3::Z * -1.0,
+        pixels_per_metre: pixels,
+        near: 0.01,
+        orthographic: true,
+        planes: None,
+    };
+    (Curve::of_runs(points, vec![run]), viewer)
+}
+
+#[test]
+fn taper_demand_covers_a_reduced_stretch_crossing_the_ellipse_transition() {
+    let mut points = straight(3, 0.46);
+    points[1].along = 0.44;
+    points[1].centre.y = 0.44;
+    for (p, r) in points.iter_mut().zip([0.30, 0.08, 0.07]) {
+        p.radius = r;
+    }
+    let (curve, viewer) = taper_fixture(points, 1000.0);
+    for error in [0.5, 1.0, 2.0, 4.0] {
+        let actual = curve.plan(0, &viewer, error).unwrap().rings.len() as u64;
+        let reserved = curve.demand().at(viewer.pixels_per_metre, error)[0];
+        assert!(reserved >= actual, "{reserved} rings reserved for {actual}");
+    }
+}
+
+#[test]
+fn taper_ellipse_stays_within_the_angular_error() {
+    let mut points = straight(2, 1.0);
+    let (s, c) = (std::f64::consts::PI / 24.0).sin_cos();
+    for p in &mut points {
+        p.centre = Vec3::Z * p.along;
+        p.normal = Vec3::new(s, c, 0.0);
+        p.binormal = Vec3::new(-c, s, 0.0);
+        p.radius = 0.04;
+    }
+    let (mut curve, viewer) = taper_fixture(points, 600.0);
+    curve.lobe_depth = 0.05;
+    let n = curve.plan(0, &viewer, 0.5).unwrap().rings[0].sides;
+    let step = std::f64::consts::TAU / f64::from(n);
+    let at = |t| curve.vertex(&curve.points[0], t, 0.0).0;
+    for i in 0..n {
+        let a = f64::from(i) * step;
+        let off =
+            at(a + 0.5 * step).distance(at(a).lerp(at(a + step), 0.5)) * viewer.pixels_per_metre;
+        assert!(off <= 0.25, "{n} sides stand {off} px off");
+    }
+}
