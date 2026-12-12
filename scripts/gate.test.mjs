@@ -158,8 +158,10 @@ describe('the gate reruns only what a change can affect', () => {
     expect(gate().ran).toEqual(['package', 'rust-jev', 'rust-render', 'node']);
     commitChange('catalogue/file');
     expect(gate().ran).toEqual(['package', 'rust-core', 'node']);
-    commitChange('harness/file');
-    expect(gate().ran).toEqual(['package', 'node']);
+    commitChange('apps/file');
+    expect(gate().ran).toEqual(['package', 'rust-jev', 'node']);
+    commitChange('packages/file');
+    expect(gate().ran).toEqual(['package', 'rust-jev', 'node']);
   });
 
   it('reruns the jev suite and the node checks for a browser source change', () => {

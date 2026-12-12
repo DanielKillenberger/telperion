@@ -43,7 +43,7 @@ export const SUITES = {
   'rust-jev': {
     profile: 'ci',
     inputs: [
-      'crates/telperion-jev', CORE, RENDER, WASM, 'src',
+      'crates/telperion-jev', CORE, RENDER, WASM, 'src', 'packages', 'apps',
       '.flow/specs/fn-11-growth-over-time.md', 'docs/parameters.md',
     ],
   },
@@ -52,7 +52,7 @@ export const SUITES = {
   node: {
     profile: 'release',
     inputs: [
-      CORE, RENDER, WASM, 'crates/telperion-jev', 'src', 'harness', 'tests',
+      CORE, RENDER, WASM, 'crates/telperion-jev', 'src', 'packages', 'apps', 'tests',
       'catalogue', '.gitattributes',
       'scripts/build-wasm.mjs', 'scripts/build-render.mjs',
       'scripts/catalogue-check.mjs', 'scripts/catalogue-pages.mjs',
@@ -60,7 +60,7 @@ export const SUITES = {
       'scripts/ci-key.test.mjs', 'scripts/wgpu-family.test.mjs',
       'scripts/gate.py', 'scripts/gate.test.mjs',
       'package.json', 'package-lock.json',
-      'tsconfig.json', 'tsconfig.build.json', 'vite.config.ts', 'vitest.config.ts',
+      'tsconfig.json', 'tsconfig.build.json', 'vite.config.ts', 'vite.site.config.ts', 'vite.workspace.ts', 'vitest.config.ts',
     ],
   },
 };

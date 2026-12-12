@@ -51,7 +51,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "npm run wasm:build && npm run render:build && vite",
+    "dev": "npm run wasm:build && npm run render:build && vite --config vite.site.config.ts",
     "prebuild": "node -e \"import('node:fs').then(f => f.rmSync('dist', { recursive: true, force: true }))\"",
     "build": "npm run wasm:build && tsc -p tsconfig.build.json && vite build",
     "site:build": "cargo build --release --target wasm32-unknown-unknown -p telperion-wasm && npm run render:build && vite build --config vite.site.config.ts",
@@ -78,14 +78,13 @@
     "species:quick": "cargo build --release -p telperion-render --example headless && node tests/species.mjs"
   },
   "devDependencies": {
-    "@types/react": "19.0.0",
-    "@types/react-dom": "19.0.0",
-    "@vitejs/plugin-react": "^4.3.4",
     "playwright": "^1.63.0",
-    "react": "19.0.0",
-    "react-dom": "19.0.0",
     "typescript": "5.7.2",
     "vite": "^6.0.0",
     "vitest": "^4.1.11"
-  }
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ]
 }

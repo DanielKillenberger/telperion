@@ -10,6 +10,8 @@ const FORBIDDEN_CRATES: &[&str] = &[
     "crates/telperion-render",
     "crates/telperion-wasm",
     "src",
+    "packages",
+    "apps",
 ];
 
 const FORBIDDEN_MARKERS: &[&str] = &[ENDPOINT, "telperion-jev", "telperion_jev"];

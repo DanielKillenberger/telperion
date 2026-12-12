@@ -39,7 +39,7 @@ species needs is its own spec, never a patch inside this run.
      writes the spec; the species spec depends on it; the run continues once
      it lands on the stack.
    - **The owner's look.** Run `target/release/species <species> --look`,
-     which writes the kept tree to `harness/looks/<species>.json` and prints
+     which writes the kept tree to `apps/studio/looks/<species>.json` and prints
      the harness URL that opens it (`npm run dev`). Hand the owner that URL
      and the checklist. Only they run `species <species> --accept`. A
      refused look names the file or the overlay row; hand it to the host.

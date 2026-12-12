@@ -87,7 +87,7 @@ GPU process can take WebGPU away until a reboot (fn-235).
 
 ## Live harness proof
 
-Any change touching `harness/`, `crates/telperion-render/src/web/`, or
+Any change touching `apps/`, `packages/render/`, `crates/telperion-render/src/web/`, or
 `ForestRenderer` streaming/LOD must prove the affected browser page live
 before handoff or PR (`.flow/criteria.md` `G1`, `AGENTS.md`):
 

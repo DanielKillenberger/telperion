@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Telperion — Valley Landscape</title>
+    <style>
+      html,
+      body,
+      #root {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #0b111c;
+      }
+      .site-links {
+        position: fixed;
+        z-index: 4;
+        bottom: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        padding: 0 5px;
+        border: 1px solid #ffffff29;
+        border-radius: 999px;
+        background: #101a19e8;
+        backdrop-filter: blur(14px);
+        font: 13px/1.4 system-ui, sans-serif;
+        white-space: nowrap;
+      }
+      .site-links a { padding: 9px 12px; color: #d6e1dc; text-decoration: none; }
+      .site-links a:first-child { color: #d2f29a; font-weight: 600; }
+      .site-links a:hover { text-decoration: underline; }
+      #root .ls-dock-shell { bottom: 56px; }
+      #root .ls-link[href="/"], #root:has(.ls-top-bar-collapsed) + .site-links { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <nav class="site-links" aria-label="Telperion">
+      <a href="./">Tree Studio</a>
+      <a href="https://killenberger.com" target="_blank" rel="noopener noreferrer">Built by Daniel Killenberger <span aria-hidden="true">↗</span></a>
+    </nav>
+    <script type="module" src="/apps/landscape/landscape.tsx"></script>
+  </body>
+</html>

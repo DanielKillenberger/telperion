@@ -172,8 +172,8 @@ async function session(browser, preset, flags, turning = false) {
   await page.bringToFront();
   const measured = await page.evaluate(async ({ id, seed, turning }) => {
     const { presetById } = await import('/src/browser/core.ts');
-    const { presetToParams, toFamily } = await import('/harness/family.ts');
-    const { createRenderer } = await import('/src/browser/render.ts');
+    const { presetToParams, toFamily } = await import('/packages/render/family.ts');
+    const { createRenderer } = await import('/packages/render/render.ts');
     const canvas = document.querySelector('canvas');
     /* Who the browser says is drawing. The Rust report cannot name the
        adapter in a browser - WebGPU tells the module nothing about the

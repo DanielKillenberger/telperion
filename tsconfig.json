@@ -12,8 +12,16 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "paths": {
+      "telperion": ["./src/index.ts"],
+      "telperion/presets": ["./src/browser/presets.ts"],
+      "telperion/field": ["./src/field/index.ts"],
+      "telperion/internal/wire": ["./src/browser/wire.ts"],
+      "telperion/internal/parameters": ["./src/browser/parameters.generated.ts"],
+      "telperion/internal/wasm-source": ["./src/wasm-source.ts"]
+    }
   },
-  "include": ["src/**/*.ts", "harness/**/*.ts", "harness/**/*.tsx"],
+  "include": ["src/**/*.ts", "packages/**/*.ts", "apps/**/*.ts", "apps/**/*.tsx"],
   "exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.setup.ts"]
 }
