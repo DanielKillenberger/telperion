@@ -22,3 +22,13 @@ Keep species out of renderer decisions. Verify the small stands, browser streami
 ## Decision Context
 
 The R2 sweep takes a geometric furrow contribution from ridge scale and young and mature furrow strength. Set those strengths to zero for the shading-only pair. The existing core sweep checks still exercise the independent geometry effect.
+
+## Results
+
+All four checks passed at their original limits. A single shared bark sampler filters unresolved slopes while preserving depth and weathering. Local cover controls the sky contribution, and the blade atlas uses the physical leaf footprint when a sparse crown scales up the visible leaves. See the [measured results](../evidence/continuous-tree-space-fidelity/SUMMARY.md#earlier-hero-arrival-and-renderer-gate).
+
+Main Codex gpt-6.3-astra high returned SHIP in round 2 on `48e887a76` for the two follow-ups together. Only evidence and spec prose follow that review. The PR carries the clean full gate result.
+
+## Friction
+
+The queued verification ran together with the [landscape work](landscape-early-twigs.md#friction). No separate operational issue.

@@ -285,7 +285,7 @@ The 40 Hero stills repeat R2's age, seeds, lighting, size and cameras. I reviewe
 
 ### One 1,024-tree flight at 1920 × 1080
 
-The single authorized R3 run used the unchanged eight poses, native ci example and default moods. All eight tier counts match R2. GPU mean **12.575750 ms** missed the 12.0 ms requirement by **0.575750 ms**. Peak settled allocation **1,098.06 MiB** passed by **1.94 MiB**. R2 measured 11.518375 ms and 1,198.61 MiB. The atlas stayed at **22,369,600 bytes**, four live bark and four live leaf slices.
+**Pre-fix capture.** This measurement predates free-look, earlier Hero arrival and the renderer gate fixes. The single authorized R3 run used the unchanged eight poses, native ci example and default moods. All eight tier counts match R2. GPU mean **12.575750 ms** missed the 12.0 ms requirement by **0.575750 ms**. Peak settled allocation **1,098.06 MiB** passed by **1.94 MiB**. R2 measured 11.518375 ms and 1,198.61 MiB. The atlas stayed at **22,369,600 bytes**, four live bark and four live leaf slices.
 
 | [PNG](raw/r3-keyframes/) | R2 ms | R3 ms | R3 vegetation / selection / shadows / surface ms | Inspection |
 |---|---:|---:|---|---|
@@ -313,3 +313,30 @@ On 12 Dec 2026 the embedded browser lacked WebGPU, so headless Chromium with Vul
 - Vitest passed 8 camera and 3 competition checks. TypeScript passed. Both pre-gate Rust guards passed 2 with 1 ignored measurement each. Review returned SHIP in round 2 after regressions proved the Grove floor and tour turn fixes.
 - `npm run test:landscape` passed on 256 trees. First visible tree 1,069.8 ms, maturity 90.954 s, 10,120 steps, first Hero at step 4,134, 68 uploads and up to 10 visible Heroes during growth. Growth p95 33.4 ms. Moving p50/p95 16.7/16.8 ms, maximum 50 ms. Settled 349.41 MiB. Zero errors.
 - Local queue waits included a 30-second reproduction admission and about one minute for the guards behind Vulkan QA. Keep GPU work serialized. No product change needed.
+
+## Earlier Hero arrival and renderer gate
+
+The [approach change](../../specs/landscape-early-twigs.md) keeps 16 slots and moves the landscape prewarm request, first detail and full detail from 190/209/475 to 110/121/275 normalized pixels. The 0.8 s predicted query still runs. The 25–65 px/m coverage ramp is for detailed shoots. Coarse forest work retains 45–105 px/m. The perspective CPU path and standalone Hero use the same earlier footprint. Eight streamed shoots at 65 px/m went from 70/400 missing scanlines to zero, at most two columns wide. The 160 px/m close views still passed. Prewarm shadow changes were zero, maximum stopped MAD 0.0000.
+
+The [gate follow-up](../../specs/fidelity-render-gate.md) resolves the four failures in the first full gate on `b82c63cc5` (1,305 passed, 4 failed, 53 skipped).
+
+| Contract | Before | Result |
+|---|---|---|
+| Bark relief | A geometry input changed the mesh | With both geometric furrow strengths zero, both meshes hash to 9947438540253957983. A 20 mm ridge on the lower stem resolves the shading signal at 160×160. |
+| Birch resolution mean / p95 | 4.7861 / 17.25, then 4.8434 / 17.50 after the earlier stroke | 4.0385 / 14.75 under 4.05 / 17. Identical redraw. |
+| Local cover | Upper face 0.64 vs underside 0.49 rounded, below required difference | A quadratic response admits oblique sky with partial cover. Both face differences exceed 0.15 and both underside ratios stay under 0.8. |
+| 6% crown prefix | Oak ratio 1.506 | Oak 1.496, beech 1.320 and spruce 0.861. Filter the atlas using the physical leaf footprint. Keep counts, area scale and shadow policy. |
+
+Attenuating all bark detail together reduced depth and weathering below their visibility limits. Instead, attenuate unresolved slopes separately and share the WGSL sampler source across draws. Depth and weathering differences are 0.2434 and 0.4191 code values against a minimum of 0.2. Surface relief, canopy, LOD, conformance, forest, curve and guard checks passed in one targeted run (87 passed, 4 ignored measurements). Fifteen focused Vitest tests passed, including two that failed on the original pool.
+
+Independent review exposed two handoff faults. A queued prediction could wait indefinitely and block every closer mesh. Give it at most the 0.8 s prediction interval before allowing the closest ready request through. At 121 px, zero-blend Hero promotion jumped from 5.4835% to 8% of the crown. The Hero glide now starts on the same distance curve as Far and Mid. Both regressions failed first and now pass.
+
+On an RTX 3080, scripted Vulkan Chromium at 1280×900 grew 64 trees with the tour paused, then jumped to Creekside at 16 s. The old view showed 2, 4 and 8 Heroes around 0.2, 0.5 and 1 s. The revised view showed 7, 8 and 15, reaching 16 at the 2 s sample. The opening views already had 1 and 5 respectively. The shortest observed interval between submissions fell from about 133 to 48.0 ms. These are individual observations with variable growth timing. The [Creekside view](raw/motionfinal.png) shows fine shoots along the left bank. Small isolated marks persist in distant crowns and the hillside stays dark.
+
+In the 256-tree motion window, letting all ready uploads bypass a pending prediction produced 38 uploads and 66.6 ms moving p95. An indefinite hold gave 16.8 ms but could starve a close tree. Bounding the wait alone yielded 25 uploads and 50 ms. Keep one decode per frame at most, at least 45 ms apart. During motion, use the last decode and draw cost to pace submissions toward a tenth of main-thread time. Workers finish the active request, then serve mature refinements before queued annual work on the same worker.
+
+The final Vulkan browser test on port 5179 recorded first visible tree at 1686.8 ms, maturity at 105.783 s, 10,120 annual steps, 37 compactions, first Hero at step 2,999 and 128 uploads with up to 16 Heroes during growth. See the [growth view](raw/motion-final/landscape-growing.png). Growth p95 was 50.0 ms. Creekside motion had 9 more uploads, p50/p95/max 16.7/16.8/100 ms, 401.67 MiB settled and zero browser errors. The stopped interval saw 13 more uploads and a Hero count change of 10. Long individual frames remain possible. The served Wasm matched the local build byte for byte. TypeScript and the warning-free render build passed.
+
+The queued checks waited one minute for admission, native helper setup took about 110 seconds and formatting waited two minutes behind browser QA. Batch dependent checks together. No repository scheduling change.
+
+Main Codex gpt-6.3-astra high returned SHIP in round 2 on `48e887a76` for the two follow-ups together.

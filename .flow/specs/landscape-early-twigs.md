@@ -23,3 +23,13 @@ The streamed policy already requests at half the Hero line and begins showing de
 |---|---:|---:|---:|
 | Before | 190 | 209 | 475 |
 | Landscape | 110 | 121 | 275 |
+
+## Results
+
+[Measured results](../evidence/continuous-tree-space-fidelity/SUMMARY.md#earlier-hero-arrival-and-renderer-gate) cover the eight streamed shoots, two live camera jumps and the 256-tree growth run. Keep annual work on its owning worker and serve queued mature refinements first. Use a 45 ms minimum interval. During motion, pace costly submissions using the last decode and draw time. A blocked prediction can delay the next submission for up to one 0.8 s prediction window. The closest wanted result goes first, with one old result draining if the view has changed completely.
+
+The independent review reproduced indefinite blocking behind a prewarm and a crown share step from 5.48% to 8% at 121 px. The tests now require bounded progress and the same distance curve through Far, Mid and initial Hero detail. Main Codex gpt-6.3-astra high returned SHIP in round 2 on `48e887a76` for the two follow-ups together. Only spec and evidence prose follow that review. The PR carries the gate result on the clean final commit.
+
+## Friction
+
+The live checks waited one minute for queue admission and native helper preparation took about 110 seconds. Formatting also waited two minutes behind live QA. Batch dependent checks on the same checkout. Operational only, no repository change.
