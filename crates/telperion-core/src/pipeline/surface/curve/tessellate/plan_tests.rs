@@ -326,3 +326,22 @@ fn taper_ellipse_stays_within_the_angular_error() {
         assert!(off <= 0.25, "{n} sides stand {off} px off");
     }
 }
+
+#[test]
+fn a_shaped_cell_has_no_gravity_ellipse() {
+    let mut points = straight(2, 1.0);
+    for p in &mut points {
+        p.centre = Vec3::Z * p.along;
+        p.binormal = Vec3::new(0.0, 1.0, 0.0);
+    }
+    let (mut curve, viewer) = taper_fixture(points, 260.0);
+    curve.runs[0].section = Some(0);
+    let plan = curve.plan(0, &viewer, 0.5).unwrap();
+    assert_eq!(plan.rings[0].sides, 24);
+    let world = Viewer {
+        pixels_per_metre: 1.0,
+        ..viewer
+    };
+    let coarse = curve.plan_coarse(0, &world, 0.000007).unwrap().unwrap();
+    assert_eq!(coarse.rings[0].sides, 384);
+}
