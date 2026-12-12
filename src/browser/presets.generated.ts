@@ -2852,17 +2852,17 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "light": {
           "blue": 1,
           "depth": 0.98,
-          "dropSize": 0.085,
-          "drops": 0.003,
+          "dropSize": 0.13,
+          "drops": 0.16,
           "fallSpeed": 3.8,
           "green": 0.62,
-          "haze": 0.095,
+          "haze": 0.087,
           "period": 28,
           "phase": 0,
-          "reach": 0.95,
+          "reach": 1.45,
           "red": 0.23,
           "shape": 0.32,
-          "strength": 3.2
+          "strength": 6
         },
         "marginReflectance": 0,
         "material": {
@@ -3313,17 +3313,17 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "light": {
           "blue": 0.035,
           "depth": 0.98,
-          "dropSize": 0.085,
-          "drops": 0.003,
+          "dropSize": 0.119,
+          "drops": 0.048,
           "fallSpeed": 3.8,
           "green": 0.36,
-          "haze": 0.095,
+          "haze": 0.085,
           "period": 28,
           "phase": 0.5,
-          "reach": 0.95,
+          "reach": 1.1,
           "red": 1,
           "shape": 0.32,
-          "strength": 3.2
+          "strength": 4.4
         },
         "marginReflectance": 0.9,
         "material": {
