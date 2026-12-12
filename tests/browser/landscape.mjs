@@ -72,6 +72,17 @@ try {
     };
     sample();
   });
+  if (STILLS_DIR) {
+    await mkdir(STILLS_DIR, { recursive: true });
+    const growing = await page.waitForFunction(() => {
+      const m = window.__landscapeMetrics;
+      if (document.querySelector('.landscape-error, [role="alert"] .ls-error-body') || (m?.ready && !m.loading)) return 'done';
+      if (m?.ready && m.treesMature < 256 && !m.stats.skipped && m.stats.hero > 0) return 'hero';
+    }, null, { timeout: 180_000, polling: 100 });
+    if (await growing.jsonValue() === 'hero') {
+      await page.screenshot({ path: join(STILLS_DIR, 'landscape-growing.png') });
+    }
+  }
   const readyState = await page.waitForFunction(
     () => {
       const errEl = document.querySelector('.landscape-error, [role="alert"] .ls-error-body');
@@ -113,9 +124,13 @@ try {
     samples: probe.steps.filter((_, i) => i % Math.ceil(probe.steps.length / 8) === 0),
   };
   console.log('live growth', JSON.stringify(growth));
-  if (STILLS_DIR) await mkdir(STILLS_DIR, { recursive: true });
 
   // Phase 1: Moving tour (5.5 s) — verify active streaming in motion & smooth rAF pacing.
+  // Maturity time varies across machines. Begin at the same foreground
+  // chapter every time, and count only new uploads in this window.
+  const creek = page.getByRole('button', { name: /Creekside/ });
+  await creek.click();
+  await creek.blur();
   const movingSamples = [];
   for (let i = 0; i < 11; i++) {
     await page.waitForTimeout(500);
@@ -130,7 +145,7 @@ try {
   const movingRafP50 = percentile(endMove.recentRafMs ?? [], 0.5);
   const movingRafP95 = percentile(endMove.recentRafMs ?? [], 0.95);
   const movingRafMax = Math.max(0, ...(endMove.recentRafMs ?? [0]));
-  const moveUploads = endMove.heroUploads ?? 0;
+  const moveUploads = endMove.heroUploads - init.metrics.heroUploads;
 
   // Phase 2: Stop camera (`Space`) and observe 1.5 s post-stop behavior.
   await page.keyboard.press('Space');

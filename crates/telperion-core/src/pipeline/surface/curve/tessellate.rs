@@ -309,7 +309,7 @@ impl Curve {
         if !viewer.orthographic {
             let pixels = viewer.pixels_at(p.centre);
             let near = crate::math::smoothstep(45.0, 105.0, pixels);
-            let tip = crate::math::smoothstep(0.035, 0.12, p.radius * pixels);
+            let tip = crate::math::smoothstep(0.02, 0.048, p.radius * pixels);
             if pixels > 0.0 {
                 half = half.max(0.38 * near * tip / pixels);
             }

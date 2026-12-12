@@ -7,7 +7,7 @@
 use bytemuck::{Pod, Zeroable};
 
 use super::{
-    feedback::{CurveFeedback, DRAW_ARGS_BYTES, FEEDBACK_HEADROOM},
+    feedback::{CurveFeedback, DRAW_ARGS_BYTES},
     pack::{CurveJobGpu, CurvePage},
     pipeline::{build_groups, BindKey, CurvePipelines, PassGroups},
 };
@@ -151,10 +151,10 @@ impl SharedCurveOutput {
         check_demand_limits(total_demand_v, total_demand_i, storage_hard_limit)?;
         let overflowed = total_demand_v > u64::from(self.last_max_v)
             || total_demand_i > u64::from(self.last_max_i);
-        let grown_v = (total_demand_v as f64 * FEEDBACK_HEADROOM).ceil() as u64;
-        let grown_i = (total_demand_i as f64 * FEEDBACK_HEADROOM).ceil() as u64;
-        self.cap_vertices = self.cap_vertices.max(grown_v);
-        self.cap_indices = self.cap_indices.max(grown_i);
+        // Region already reserves growth space on allocation. Keep the
+        // measured high water here so the margin is applied just once.
+        self.cap_vertices = self.cap_vertices.max(total_demand_v);
+        self.cap_indices = self.cap_indices.max(total_demand_i);
         if overflowed {
             self.pending_growth = true;
         }
