@@ -1,0 +1,60 @@
+//! Exercise the draw-time terms on the same uploaded mesh. Changing the
+//! clock must neither rebuild the tree nor leave particle history behind.
+mod common;
+use telperion_core::{mesh, presets::Preset};
+use telperion_render::{hero_pose, render, render_pair, Renderer, GROUND_REACH, STILL_FORMAT};
+
+#[test]
+fn light_is_seekable_and_each_term_changes_the_picture() {
+    let Some(gpu) = common::gpu() else { return };
+    let mut family = Preset::EuropeanBeech.parameters();
+    family.age = 40.0;
+    family.skeleton.seed = 1;
+    family.supernatural.enabled = true;
+    family.supernatural.flowering.set(12, 1.0);
+    let tree = mesh::drawn(&family).unwrap();
+    assert!(tree.organ.as_ref().is_some_and(|o| !o.instances.is_empty()));
+    let mut renderer = Renderer::new(gpu.clone(), STILL_FORMAT);
+    let bounds = renderer.submit(&tree).unwrap().bounds;
+    let camera = hero_pose(bounds, 1.0, GROUND_REACH);
+    let mut draw = |rows, seconds| {
+        family.supernatural.light = rows;
+        renderer.set_family(&family);
+        renderer.set_time(seconds);
+        render(&mut renderer, &camera, 256, 256).unwrap().rgba
+    };
+    let mut rows = Preset::Telperion.parameters().supernatural.light;
+    let neutral = draw(Default::default(), 0.0);
+    rows.strength = 0.0;
+    assert_eq!(neutral, draw(rows, 7.0));
+    rows.strength = 3.0;
+    rows.drops = 0.0;
+    rows.haze = 0.0;
+    rows.reach = 0.0;
+    let petals = draw(rows, 0.0);
+    assert_ne!(petals, neutral);
+    rows.reach = 1.0;
+    let reflected = draw(rows, 0.0);
+    assert_ne!(reflected, petals);
+    rows.haze = 0.2;
+    let glow = draw(rows, 0.0);
+    assert_ne!(glow, reflected);
+    assert_ne!(glow, draw(rows, 14.0));
+    rows.depth = 0.0;
+    rows.drops = 0.5;
+    let falling = draw(rows, 0.0);
+    assert_ne!(falling, glow);
+    assert_ne!(falling, draw(rows, 0.5));
+    assert_eq!(falling, draw(rows, 0.0));
+
+    let mut peer = Renderer::new(gpu, STILL_FORMAT);
+    peer.submit(&tree).unwrap();
+    peer.set_family(&family);
+    let offset = [(bounds.max.x - bounds.min.x) * 0.5, 0.0];
+    let pair = render_pair(&mut renderer, &mut peer, offset, &camera, (256, 256)).unwrap();
+    assert_ne!(pair.rgba, falling);
+    assert_eq!(
+        falling,
+        render(&mut renderer, &camera, 256, 256).unwrap().rgba
+    );
+}

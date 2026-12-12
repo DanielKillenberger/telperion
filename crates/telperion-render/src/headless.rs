@@ -267,3 +267,57 @@ mod tests {
         assert!(error.to_string().contains("telperion.png"), "{error}");
     }
 }
+
+/// A common ground and depth buffer for two trees. The second tree's origin
+/// is displaced by (x,z) metres. Both cameras share the same projection.
+pub fn render_pair(
+    first: &mut Renderer,
+    second: &mut Renderer,
+    offset: [f64; 2],
+    camera: &Camera,
+    size: (u32, u32),
+) -> Result<Still> {
+    use crate::{Layer, View};
+    use telperion_core::math::Vec3;
+    if first.gpu.device != second.gpu.device
+        || first.samples() != second.samples()
+        || first.colour_format() != second.colour_format()
+        || first.scene() != second.scene()
+        || first.view() != View::Whole
+        || second.view() != View::Whole
+    {
+        return Err(RenderError::Scene(
+            "paired trees need one device, surface, scene and whole view".into(),
+        ));
+    }
+    let delta = Vec3::new(offset[0], 0.0, offset[1]);
+    let other_eye = Camera {
+        position: camera.position - delta,
+        target: camera.target - delta,
+        ..*camera
+    };
+    let frame = Frame::new(first, "pair", size);
+    let a = first.bloom.frame(delta * -1.0).sources[0];
+    let b = second.bloom.frame(delta).sources[0];
+    let mut stats = first.draw_with(camera, size, frame.target().kept(), None, Layer::First(b));
+    stats = stats
+        + second.draw_with(
+            &other_eye,
+            size,
+            frame.target(),
+            None,
+            Layer::Last(first, a),
+        );
+    for tree in [&*first, &*second] {
+        if let Some(detail) = tree.frame_error() {
+            return Err(tree.gpu().lost().unwrap_or(RenderError::DeviceRefused {
+                requirement: "paired frame".into(),
+                detail,
+            }));
+        }
+        if let Some(wood) = tree.curve_report() {
+            stats.triangles += wood.tube_triangles + wood.ribbon_triangles;
+        }
+    }
+    readback(first.gpu(), &frame, size.0, size.1, stats)
+}

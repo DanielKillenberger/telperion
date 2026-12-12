@@ -123,6 +123,21 @@ npm run dev
 
 The repository pins Rust in `rust-toolchain.toml`, and `render:build` checks the installed `wasm-bindgen` against the version the crate pins before it generates the glue - a mismatch fails with the command to run. `dev` (and `test`) regenerates both Wasm modules and the preset metadata for the repository harness, `typecheck` regenerates the renderer module and glue, and `build` regenerates only `telperion.wasm`, the preset metadata, and the generator bundle in `dist/`. Build the Wasm modules before running the Node harness tests from a clean checkout. The published npm package ships only `telperion.wasm`, fetched at run time from beside `dist/telperion.js` and `dist/field.js`; consumers do not need Rust or `telperion-render.wasm`. The development viewer exposes every generator parameter, the material and scene rows through the same numeric controls, the eight presets and the whole, bare, single-leaf and clay views, with a GPU timing session on the button beside them.
 
+Flowering families can emit light through the numeric rows under `/supernatural/light`.
+The studio supplies presentation seconds independently of season. Native callers use
+`Renderer::set_time(seconds)`. A zero strength or a disabled group leaves the tree unlit
+by its own flowers. Period and phase set the cycle length in seconds and offset in turns.
+Depth controls the dip, and shape sharpens the peak. Below one second the dip fades
+to steady light at zero. Below one metre per second the drop count fades to zero too.
+The still runner accepts `--time` and `--beside` for a pair on shared ground, with
+separate sun maps and two diffuse sources. For example, at the first crossover
+
+```sh
+cargo run --profile ci -p telperion-render --example headless -- \
+  --preset telperion --beside laurelin --seed 1 --time 7 --size 1152x680 \
+  --camera '{"azimuth":0,"elevation":-6,"fill":0.72,"targetHeight":0.47}' --out /tmp/pair.png
+```
+
 A still without a browser, from the same renderer:
 
 ```sh

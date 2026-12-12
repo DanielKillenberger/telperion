@@ -302,6 +302,7 @@ impl ForestTree {
         };
         let organ_prefix = slot.organ.as_ref().map_or(1.0, |o| o.prefix_share());
         let input = FrameInput {
+            lighting: Default::default(),
             atlas_layers: self.atlas_layers,
             row: &local_row,
             material: &self.material,

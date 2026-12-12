@@ -13,7 +13,7 @@ use crate::{
     pipeline::grow::{FormTraits, WoodTraits},
     radius::RadiusParams,
     supernatural::{
-        Supernatural, SupernaturalBloom, SupernaturalCanopy, SupernaturalFlowering,
+        BloomLight, Supernatural, SupernaturalBloom, SupernaturalCanopy, SupernaturalFlowering,
         SupernaturalInternode, SupernaturalMaterial, SupernaturalPrimary,
     },
     surface::SurfaceParams,
@@ -137,6 +137,7 @@ groups! {
     MaterialParams: material;
     BloomParams: bloom;
     Supernatural: supernatural;
+    BloomLight: supernatural.light;
     SupernaturalMaterial: supernatural.material;
     SupernaturalBloom: supernatural.bloom;
     SupernaturalCanopy: supernatural.canopy;
