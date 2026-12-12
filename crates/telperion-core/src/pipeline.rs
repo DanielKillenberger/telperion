@@ -90,7 +90,7 @@ impl Default for Request {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Detail {
     /// Detail floor in metres for fine twigs and bare curve runs. Shoots
-    /// below it share a bearing axis and keep its connection to the trunk.
+    /// below it retain a primary axis and its connection to the trunk.
     /// Zero realizes every fine twig and run.
     pub min_wood_radius: f64,
     /// Target fraction of full foliage instances to pack `(0.0..=1.0]`;

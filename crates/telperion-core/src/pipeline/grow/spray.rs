@@ -87,7 +87,13 @@ pub(super) fn append_transformed_aniso(
     }
 }
 
-fn build_conifer_frond(base: &Element, density: f64) -> (Element, f64) {
+/// Short primary twigs have two internodes and vary down to roughly
+/// half the authored reach. Size the shared shoot for those shorter axes.
+pub(super) fn shootlet_spacing(traits: &Traits) -> f64 {
+    traits.twig_reach_m * 0.25
+}
+
+fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, f64) {
     // `base.levels[0]` is a 1-ring needle (8 tris) for hero/far LOD;
     // `base.levels[1]` keeps both t=0.2 and t=0.8 rings (16 tris) so close-up
     // needles stay parallel-sided 4-sided shafts with blunt tips (never diamond
@@ -118,8 +124,10 @@ fn build_conifer_frond(base: &Element, density: f64) -> (Element, f64) {
     } else {
         density
     };
-    let n_needles = (100.0 + 44.0 * d_c).round() as usize;
+    // Keep needle length and axial density when the shoot shrinks.
     let shoot_len = 0.140 + 0.015 * d_c;
+    let fit = (spacing / shoot_len).min(1.);
+    let n_needles = ((100.0 + 44.0 * d_c) * fit).round() as usize;
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
     let mut positions = Vec::with_capacity(n_base_v * n_needles);
@@ -139,7 +147,7 @@ fn build_conifer_frond(base: &Element, density: f64) -> (Element, f64) {
         let f = (i as f64) / ((n_needles - 1).max(1) as f64);
         let jitter_y =
             (unit_f64(key_mix(k, 1, 2, 3)) - 0.5) * 0.90 * (shoot_len / (n_needles as f64));
-        let y_pos = 0.003 + f * shoot_len + jitter_y;
+        let y_pos = 0.003 + f * (fit * shoot_len) + fit * jitter_y;
         // Start phase at +PI/2 so needle 0 is naturally an upper-combed needle.
         let raw_phi = std::f64::consts::FRAC_PI_2
             + (i as f64) * golden
@@ -279,7 +287,7 @@ pub fn build_composite_spray(
     target_area: f64,
     traits: &Traits,
 ) -> (Element, f64) {
-    if base.positions.is_empty() || traits.rosette_leaf_cap > 0.0 || traits.cauline_frac <= 0.0 {
+    if base.positions.is_empty() || traits.cauline_frac <= 0.0 {
         return (base, 0.);
     }
     let base_area = element_optical_area(&base);
@@ -288,7 +296,7 @@ pub fn build_composite_spray(
         let density = ((ratio.ln_fixed() - 7.5_f64.ln_fixed())
             / (120.0_f64.ln_fixed() - 7.5_f64.ln_fixed()))
         .clamp(0.0, 1.0);
-        return build_conifer_frond(&base, density);
+        return build_conifer_frond(&base, density, shootlet_spacing(traits));
     }
     retain_petiole(&mut base);
     let k = ratio.round().clamp(1.0, 5.0) as usize;

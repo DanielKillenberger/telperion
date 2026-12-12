@@ -348,7 +348,8 @@ fn push_twig_chain(
 }
 
 /// Append carried light-guided meso-twigs to `tree` and return the `CarriedCrown` for Stage 4.
-/// Below the detail floor one primary shoot carries the reduced crown.
+/// Below the detail floor retain one straight run per primary shoot.
+/// Dropping whole shoots would thin the crown before prefix selection.
 #[allow(clippy::too_many_arguments)]
 pub fn append_carried_twigs(
     arena: &Arena,
@@ -478,7 +479,6 @@ pub fn append_carried_twigs(
         let r0 = r_pipe.clamp(0.0010, b_info.r_par.min(0.0038).max(0.0010));
         let mut leaf_spans = Vec::with_capacity(16);
         let coarse = floor > r0;
-        let n_twigs = if coarse { 1 } else { n_twigs };
         for tw in 0..n_twigs {
             let k = key_mix(s.key, TAG_TWIG, tw as u64, 0);
             let u_al = ((tw as f64) + 0.25 + 0.5 * unit_f64(k)) / (n_twigs as f64);

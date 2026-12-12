@@ -28,11 +28,16 @@ pub(super) struct Prepared {
 /// a closed-loop cauline crown (and no apical rosette), else the single element.
 pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> (Element, f64) {
     #[cfg(feature = "geometry")]
-    if input.canopy.rosette_fronds <= 0.0 {
-        if let Some(carried) = tree.carried.as_ref() {
-            let target_area = super::grow::SHOOTLET_TARGET_AREA;
-            return super::grow::build_composite_spray(raw, target_area, &carried.traits);
-        }
+    if let Some(carried) = tree.carried.as_ref() {
+        // A mixed crown shares one blade with its rosettes. It still
+        // needs the petiole at every resolution, but no grouping.
+        let target_area =
+            if input.canopy.rosette_fronds > 0. || carried.traits.rosette_leaf_cap > 0. {
+                0.
+            } else {
+                super::grow::SHOOTLET_TARGET_AREA
+            };
+        return super::grow::build_composite_spray(raw, target_area, &carried.traits);
     }
     #[cfg(not(feature = "geometry"))]
     let _ = (tree, input);

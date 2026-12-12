@@ -11,12 +11,12 @@ The owner found Norway spruce needles suspended beside the wood. Keep the econom
 ## Acceptance Criteria
 
 - **R1** Every sub-twig forks at its actual parent node. Every carried span has emitted wood, including when detail omits fine twigs.
-- **R2** Measure every packed base against the drawn wood on spruce and across presets. [inferred] Require less than 0.5 mm of exposed gap for seed 101 at eight years, including coarse spruce. Preserve natural phyllotaxis.
-- **R3** Compare close-ups, build cost and triangles. Preserve the shared pipeline, shading, growth and detail budgets. Run both guards, gate and independent review through SHIP.
+- **R2** Measure every packed base against the drawn wood on spruce and across presets. [inferred] Require less than 0.5 mm of exposed gap for seed 101 at eight years, including coarse spruce. Preserve natural phyllotaxis. The 5 cm reach, zero-fork boundary must keep attached sprays at both floors.
+- **R3** Compare close-ups, build cost and triangles. Preserve the shared pipeline, shading, growth and detail budgets. Run both guards, gate and independent review through SHIP. [inferred] Preserve density across refinement within 25% at 8, 25 and 50 years and report the exact pre-thinning count at each wood floor.
 
 ## Boundaries
 
-Core generation and evidence only. No renderer special cases, growth caps, forest captures, push or merge.
+Core generation, matching API documentation and evidence. No renderer special cases, growth caps, 1,024-tree captures, push or merge.
 
 ## Decision Context
 

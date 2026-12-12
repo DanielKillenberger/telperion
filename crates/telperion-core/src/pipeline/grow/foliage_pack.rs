@@ -263,9 +263,11 @@ pub fn place_carried_sprays(
             elem_y_max = p.y;
         }
     }
-    if elem_y_max <= 1e-4 {
-        elem_y_max = 0.15;
-    }
+    // Terminal tips can overhang the end of a short internode. Reserve
+    // space up to its nominal length, always fitting every actual base.
+    elem_y_max = elem_y_max
+        .min(super::spray::shootlet_spacing(&crown.traits))
+        .max(axis_length);
     let sc_unit = if crown.scale > 1e-6 { crown.scale } else { 1.0 };
     let (counts_raw, eff_raw) = allocate_counts(&crown.bearers, crown.total_leaf, budget);
     let counts = if round <= 0.0 {
@@ -348,7 +350,9 @@ pub fn place_carried_sprays(
         if sum_w <= 1e-12 {
             continue;
         }
-        let sum_j2 = if thinning {
+        // Rounded foliage must make the same fit decisions before and
+        // after thinning, so it uses the exact full-set scale jitters.
+        let sum_j2 = if thinning && round <= 0.0 {
             // Expected E[j^2] for j ~ Uniform(0.85, 1.15) is 1.0^2 + 0.30^2/12 = 1.0075.
             (n_inst as f64) * 1.0075
         } else {
@@ -396,7 +400,7 @@ pub fn place_carried_sprays(
                     continue;
                 }
             }
-            let j = if thinning {
+            let j = if thinning && round <= 0.0 {
                 0.85 + 0.30 * unit_f64(key_mix(k, 10, 11, 12))
             } else {
                 jitters[slot]

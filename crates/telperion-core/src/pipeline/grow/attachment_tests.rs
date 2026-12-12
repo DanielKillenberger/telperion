@@ -57,95 +57,115 @@ fn packed_bases_touch_emitted_wood() {
         let mut f = preset.parameters();
         f.age = 8.;
         f.skeleton.seed = 101;
-        let request = Request {
-            detail: Detail {
-                min_wood_radius: floor,
-                foliage_prefix: 1.,
-            },
-            ..Request::drawn()
-        };
-        let started = std::time::Instant::now();
-        let built = pipeline::build(&f, request).unwrap();
-        let elapsed = started.elapsed();
-        let curve = built.outputs.curve.unwrap();
-        let leaves = built.outputs.leaves.unwrap().instances;
-        let elem = built.outputs.element.unwrap();
-        let base = build_element(f.element).unwrap();
-        // The first copy always has the full blade and connector. Its
-        // indices include any duplicated vertices at petiole seams.
-        let stride = 1 + *elem.indices[..base.indices.len()].iter().max().unwrap() as usize;
-        let count = 1 + (*elem.indices.iter().max().unwrap() as usize) / stride;
-        let roots: Vec<_> = (0..count)
-            .map(|i| {
-                let first = i * stride;
-                let peg = first + base.positions.len() - 2;
-                if elem.indices.contains(&(peg as u32)) {
-                    elem.positions[peg]
-                } else {
-                    elem.positions[first]
-                }
-            })
-            .collect();
-        // All nested simplifications retain the same seats. Mid/far
-        // envelopes with a separate vertex set use disjoint geometry.
-        for level in &elem.levels {
-            let ix = &elem.level_indices[level.indices.start as usize..level.indices.end as usize];
-            if ix.iter().any(|&v| (v as usize) < stride) {
-                for &root in &roots {
-                    assert!(ix.iter().any(|&v| elem.positions[v as usize] == root));
-                }
+        worst = worst.max(measure_bases(&f, preset, floor));
+    }
+    assert!(worst < 0.0005, "worst gap {worst} m");
+}
+
+#[test]
+fn short_unforked_shoots_keep_attached_needles() {
+    let preset = Preset::NorwaySpruce;
+    let mut f = preset.parameters();
+    f.age = 8.;
+    f.skeleton.seed = 101;
+    f.traits.form.twig_reach_m = 0.05;
+    f.traits.form.twig_fork_prob = 0.;
+    f.validate().unwrap();
+    for floor in [0., 0.014] {
+        assert!(measure_bases(&f, preset, floor) < 0.0005);
+    }
+}
+
+fn measure_bases(f: &crate::Family, preset: Preset, floor: f64) -> f64 {
+    let request = Request {
+        detail: Detail {
+            min_wood_radius: floor,
+            foliage_prefix: 1.,
+        },
+        ..Request::drawn()
+    };
+    let built = pipeline::build(f, request).unwrap();
+    let curve = built.outputs.curve.unwrap();
+    let leaves = built.outputs.leaves.unwrap().instances;
+    let elem = built.outputs.element.unwrap();
+    let base = build_element(f.element).unwrap();
+    // The first copy always has the full blade and connector. Its
+    // indices include any duplicated vertices at petiole seams.
+    let stride = 1 + *elem.indices[..base.indices.len()].iter().max().unwrap() as usize;
+    let count = 1 + (*elem.indices.iter().max().unwrap() as usize) / stride;
+    let roots: Vec<_> = (0..count)
+        .map(|i| {
+            let first = i * stride;
+            let peg = first + base.positions.len() - 2;
+            if elem.indices.contains(&(peg as u32)) {
+                elem.positions[peg]
+            } else {
+                elem.positions[first]
             }
-        }
-        let mut segments = Vec::new();
-        for run in &curve.runs {
-            let start = run.first as usize;
-            for pair in curve.points[start..start + run.count as usize].windows(2) {
-                sample(pair[0], pair[1], &mut segments);
-            }
-        }
-        eprintln!("{preset:?} {floor} {elapsed:?} {} runs {} pts {} instances x {count} bases, {} tris, {} chords, step {:?}",curve.runs.len(),curve.points.len(),leaves.len(),elem.indices.len()/3*leaves.len(),segments.len(),leaves.reference.step());
-        let mut max = 0_f64;
-        let mut loose = 0;
-        let mut candidates = Vec::new();
-        for m in leaves.matrices() {
-            let p = transform_point(&m, Vec3::ZERO);
-            let reach = roots
-                .iter()
-                .map(|&root| transform_point(&m, root).distance(p))
-                .fold(0., f64::max);
-            candidates.clear();
-            candidates.extend(
-                segments
-                    .iter()
-                    .copied()
-                    .filter(|s| s.gap(p) <= reach + 0.001),
-            );
+        })
+        .collect();
+    // All nested simplifications retain the same seats. Mid/far
+    // envelopes with a separate vertex set use disjoint geometry.
+    for level in &elem.levels {
+        let ix = &elem.level_indices[level.indices.start as usize..level.indices.end as usize];
+        if ix.iter().any(|&v| (v as usize) < stride) {
             for &root in &roots {
-                let q = transform_point(&m, root);
-                let mut gap = candidates
+                assert!(ix.iter().any(|&v| elem.positions[v as usize] == root));
+            }
+        }
+    }
+    let mut segments = Vec::new();
+    for run in &curve.runs {
+        let start = run.first as usize;
+        for pair in curve.points[start..start + run.count as usize].windows(2) {
+            sample(pair[0], pair[1], &mut segments);
+        }
+    }
+    eprintln!(
+        "{preset:?} {floor} {} runs, {} instances x {count} bases",
+        curve.runs.len(),
+        leaves.len()
+    );
+    let mut max = 0_f64;
+    let mut loose = 0;
+    let mut candidates = Vec::new();
+    for m in leaves.matrices() {
+        let p = transform_point(&m, Vec3::ZERO);
+        let reach = roots
+            .iter()
+            .map(|&root| transform_point(&m, root).distance(p))
+            .fold(0., f64::max);
+        candidates.clear();
+        candidates.extend(
+            segments
+                .iter()
+                .copied()
+                .filter(|s| s.gap(p) <= reach + 0.001),
+        );
+        for &root in &roots {
+            let q = transform_point(&m, root);
+            let mut gap = candidates
+                .iter()
+                .map(|s| s.gap(q))
+                .fold(f64::INFINITY, f64::min);
+            if gap > 0.001 {
+                gap = segments
                     .iter()
                     .map(|s| s.gap(q))
                     .fold(f64::INFINITY, f64::min);
-                if gap > 0.001 {
-                    gap = segments
-                        .iter()
-                        .map(|s| s.gap(q))
-                        .fold(f64::INFINITY, f64::min);
-                }
-                if gap > 0. {
-                    loose += 1;
-                }
-                max = max.max(gap);
             }
+            if gap > 0. {
+                loose += 1;
+            }
+            max = max.max(gap);
         }
-        eprintln!(
-            "{preset:?} {floor} max {:.5} mm; {loose} outside",
-            max * 1000.
-        );
-        assert!(!leaves.is_empty());
-        worst = worst.max(max);
     }
-    assert!(worst < 0.0005, "worst gap {worst} m");
+    eprintln!(
+        "{preset:?} {floor} max {:.5} mm; {loose} outside",
+        max * 1000.
+    );
+    assert!(!leaves.is_empty());
+    max
 }
 
 // Trace every support, even when the optical area assigned it no instance.
@@ -223,5 +243,57 @@ fn every_span_is_a_straight_wood_run_and_forks_share_nodes() {
             }
             assert!(worst < 1e-7);
         }
+    }
+}
+
+#[test]
+fn stale_carried_nodes_are_refused_on_expansion() {
+    use crate::pipeline::executor::{expand, grow};
+    let f = Preset::NorwaySpruce.parameters();
+    let mut tree = grow(&f).unwrap().expansion().unwrap().tree().clone();
+    tree.nodes.truncate(tree.crossover);
+    assert!(matches!(
+        expand(tree, &f).and_then(|e| e.curve()),
+        Err(crate::Error::InvalidInput("foliage bearing edge"))
+    ));
+}
+
+#[test]
+fn single_carried_leaves_keep_their_petiole() {
+    let mut f = Preset::SilverBirch.parameters();
+    f.age = 8.;
+    f.skeleton.seed = 101;
+    f.traits.form.rosette_leaf_cap = 0.01;
+    assert!(measure_bases(&f, Preset::SilverBirch, 0.) < 0.0005);
+}
+
+#[test]
+fn reduced_spruce_keeps_the_crown_density_before_prefix_thinning() {
+    let mut f = Preset::NorwaySpruce.parameters();
+    f.skeleton.seed = 101;
+    for age in [8., 25., 50.] {
+        f.age = age;
+        let draw = |floor, prefix| {
+            let detail = Detail {
+                min_wood_radius: floor,
+                foliage_prefix: prefix,
+            };
+            crate::mesh::drawn_with_detail(&f, detail)
+                .unwrap()
+                .foliage
+                .instances
+        };
+        let full = draw(0., 1.).len() as f64;
+        let coarse = draw(0.014, 1.).len() as f64;
+        let thinned = draw(0.014, 0.3);
+        let implied = thinned.len() as f64 / f64::from(thinned.source_prefix);
+        assert!(
+            (implied - coarse).abs() < 0.01,
+            "{age}: {implied} vs {coarse}"
+        );
+        assert!(
+            (implied / full - 1.).abs() < 0.25,
+            "{age}: {implied} vs {full}"
+        );
     }
 }

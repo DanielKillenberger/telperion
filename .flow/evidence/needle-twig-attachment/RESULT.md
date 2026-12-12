@@ -25,14 +25,27 @@ Median microseconds for 11 native `mesh::drawn` builds, seed 101, optimized with
 
 | Preset and age | Build µs before → after | Triangles before → after |
 | --- | ---: | ---: |
-| Spruce 8 | 1,314 → 1,306 | 737,346 → 742,992 |
-| Spruce 25 | 30,085 → 31,021 | 26,696,034 → 26,634,610 |
-| Birch 25 | 15,069 → 14,689 | 9,125,976 → 9,119,166 |
-| Oak 25 | 13,062 → 12,985 | 2,439,376 → 2,424,974 |
-| Palm 25 | 6,665 → 6,249 | 721,936 → 721,936 |
+| Spruce 8 | 1,314 → 1,287 | 737,346 → 742,992 |
+| Spruce 25 | 30,085 → 30,391 | 26,696,034 → 26,634,610 |
+| Birch 25 | 15,069 → 14,305 | 9,125,976 → 9,119,166 |
+| Oak 25 | 13,062 → 12,200 | 2,439,376 → 2,424,974 |
+| Palm 25 | 6,665 → 5,963 | 721,936 → 721,936 |
 
-Straight joints increase the 25-year spruce's run count from 9,600 to 17,903 and its curve points from 35,182 to 37,302. The 14 mm floor now keeps a real representative shoot and its supporting wood. The age-eight coarse spruce has 68 runs and 88 sprays versus one run and 383 mostly unsupported sprays. The existing age-50 coarse crown extent, run share and prefix checks pass. No forest capture.
+Straight joints increase the 25-year spruce's run count from 9,600 to 17,903 and its curve points from 35,182 to 37,302. The 14 mm floor keeps one straight run per primary shoot and the supporting structure. The age-eight coarse spruce has 150 runs and 261 sprays versus one run and 383 mostly unsupported sprays. The existing age-50 coarse crown extent, run share and prefix checks pass. No 1,024-tree capture.
 
 ## Detail transitions
 
-Re-indexing the blade base into the peg broke the renderer's exact level endpoints. Each reduced shaft now starts on the shoot axis. Each broadleaf keeps one side of its real petiole, including both caps, as a separate connected component through all levels. This adds four triangles per reduced leaf, no triangles at full resolution. Rolling leaf clusters about the stem retains the light response without moving their bases. The unchanged renderer's preset morph endpoint and smooth bark resolution tests passed, including birch mean 3.9224/255 and p95 14.50/255. No renderer or shader changes.
+Re-indexing the blade base into the peg broke the renderer's exact level endpoints. Each reduced shaft now starts on the shoot axis. Each broadleaf keeps one side of its real petiole, including both caps, as a separate connected component through all levels. This adds four triangles per reduced leaf, no triangles at full resolution. Rolling leaf clusters about the stem retains the light response without moving their bases. The unchanged renderer's preset morph endpoint and smooth bark resolution tests passed, including birch mean 3.9224/255 and p95 14.50/255. The renderer and Wasm binding changed only in documentation.
+
+## Mature cross-check
+
+A standalone repeat at 25 years checked only two-ring wood, which contains every support. All 1,610,640 full-detail spruce bases and 1,324,368 coarse spruce bases were inside. The worst centre clearance across the seven presets was 0.04151 mm on one silver birch terminal petiole after packing. Its indexed cap still intersected the twig by at least 0.147 mm, measured along the four radial edges from its centre. Every other sampled base centre was inside.
+
+## Short shoots
+
+At the supported 5 cm twig reach with zero fork probability, seed 101, age eight, the old allocator rejected every shoot at both detail floors on 22acd6c9f. The shared shootlet now shortens with reach and carries fewer needles at the same density. Full and 14 mm detail produced respectively 54 and 154 sprays of 12 needles, with zero outside bases. The shipped spruce retains 144 needles per spray.
+
+
+## Crown refinement
+
+A single coarse support per bearer lost over 70% of the eight-year spruce sprays, so the reduced tree now retains each primary axis. Unthinned coarse counts are 261, 9,197 and 56,579 sprays at ages eight, 25 and 50, respectively, compared with 310, 11,185 and 70,584 at full detail. The thinned count divided by `source_prefix` must reproduce the exact eligible count for the same wood floor within 0.01 spray. Using exact size jitter before thinning fixes an off-by-one count at eight years. This tests the renderer's estimate against actual leaf counts without growing a second tree in production.
