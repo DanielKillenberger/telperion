@@ -1,0 +1,1 @@
+- 12 Dec 2026. The first contact probe queued for memory (2 GB available to the queue, 8 needed, one 30-second tick). Overlap with evidence preparation. Local scheduling only.
