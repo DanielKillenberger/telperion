@@ -25,8 +25,8 @@ struct Varying {
     @builtin(position) @invariant clip: vec4<f32>,
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
-    // Colour variation and crown depth per placement.
-    @location(2) @interpolate(flat) leaf: vec3<f32>,
+    // Colour variation, crown depth and enlargement per placement.
+    @location(2) @interpolate(flat) leaf: vec4<f32>,
     @location(3) coord: vec2<f32>,
     // How deep the placement stands in its own mass; none without the row.
     @location(4) @interpolate(flat) mass: f32,
@@ -142,7 +142,7 @@ fn vertex(
     // Restore the side before interpolation, then fold in the fragment.
     // Shared coarse triangles can cross the midrib without erasing it.
     out.coord = vec2<f32>(coord.x, coord.y * sign(position.x));
-    out.leaf = vec3<f32>(offsets, depth_in_crown(placement[3].xyz));
+    out.leaf = vec4<f32>(offsets, depth_in_crown(placement[3].xyz), leaf_draw_scale);
     out.mass = 0.0;
     out.withered = select(0.0, 1.0, leaf_withered(words) && !rachis);
     if (u.crown_shade.y > 0.0) {
@@ -214,8 +214,12 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     }
     let uv = vec2f(in.coord.x, 0.5 + 0.5*in.coord.y);
     let layer = i32(u.atlas_layers.y);
-    var shape = textureSample(leaf_atlas_a, leaf_clamp, uv, layer);
-    var surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
+    // A prefix representative covers several leaves. Retain the physical
+    // leaf's filtering footprint even when its silhouette is enlarged.
+    let dx = dpdx(uv) * in.leaf.w;
+    let dy = dpdy(uv) * in.leaf.w;
+    var shape = textureSampleGrad(leaf_atlas_a, leaf_clamp, uv, layer, dx, dy);
+    var surface = textureSampleGrad(leaf_atlas_b, leaf_clamp, uv, layer, dx, dy);
     // Petals have uniform transmission regardless of stalk dimensions.
     let flower = u.crown_shade.z > 0.0;
     if (flower) {
@@ -238,8 +242,9 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     if (u.canopy.x > 0.0 && u.crown_centre.w > 0.5) {
         lit = canopy_normal(n, crown_outward(in.world, u.crown_centre.xyz, u.crown_radii.xyz), u.canopy.x);
     }
-    // Local cover blocks the open sky, not the light returned by that cover.
-    let own = 1.0 - u.crown_shade.y * in.mass;
+    // At the canopy surface, partial overhead cover admits oblique sky.
+    // The full depth of the local mass applies the authored attenuation.
+    let own = 1.0 - u.crown_shade.y * in.mass * in.mass;
     let exposed = (1.0 - u.bark_colour_detail.w*in.leaf.z)*interior*crown_sky(in.world)*own;
     let eye = normalize(u.eye.xyz - in.world);
     let direct = incident * wrapped(dot(lit,sun), u.canopy.y);
