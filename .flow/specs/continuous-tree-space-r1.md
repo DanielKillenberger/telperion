@@ -40,3 +40,7 @@ The eight-tree approach peaked at 15.8052 mean absolute luma difference and 0.25
 The four diffuse transmission assertions now exercise the shared production leaf scatter function. The standalone organ block identifies its own draw even when the caller sets the material without a family. The reserved third crown shade component carries the flag, leaving both atlas indices and the frozen layout unchanged.
 
 The coordinating session selected two track-level issues for R2 to preserve the single R1 capture. The older bark probes still measure the reference field, including its zero relief for a 1 cm twig at 4 cm ridge scale. The atlas retains 22% before filtering and strength. Restore live coverage of the intended behavior with unchanged assertions. Blade grain currently drives normals, roughness and thickness, while the documented independent colour term needs restoring in both passes. Neither follow-up is claimed solved by this integration.
+
+## Friction
+
+The first integrated oak fixture and eight-tree approach took about a minute to isolate. Framing the grown crown now keeps the fixture relevant as growth changes. Run the small approach before the expensive capture on every combined revision. A standalone Vite server died during a 95-second test and disconnected its hot-reload client. A second shell exited 143 roughly 70 seconds into the browser check. Use the existing self-contained landscape command in a separate queue invocation. Both interruptions were local to verification.
