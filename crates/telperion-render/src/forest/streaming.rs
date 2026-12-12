@@ -69,6 +69,7 @@ impl ForestRenderer {
         // outdated slots go instead of re-meshing every year off screen.
         self.trees.get(id).is_some_and(|tree| {
             (tree.last_tier == ForestTier::Hero
+                || tree.detail_blend > 0.0
                 || (tree.last_tier != ForestTier::Culled
                     && tree.norm_px >= self.policy.hero_px * self.policy.prewarm))
                 && self.hero_pool.get(id).is_some()
@@ -417,7 +418,11 @@ impl ForestRenderer {
                 trees[id].foliage.map(|s| s.resident_count),
             ),
             protected,
-            |victim| ahead.is_none_or(|norm| trees[victim].norm_px < norm * self.policy.hero_hold),
+            |victim| {
+                // A visible prewarm can still own the tail of a twig glide.
+                trees[victim].detail_blend == 0.0
+                    && ahead.is_none_or(|norm| trees[victim].norm_px < norm * self.policy.hero_hold)
+            },
         );
         match placed {
             Ok(false) => false,
@@ -856,7 +861,24 @@ mod tests {
             assert!((forest.gpu_table.trees()[id].wind_meta[3] - expected).abs() < 1e-5);
             if age < 13 {
                 assert_eq!(forest.trees[id].detail_blend, 0.);
+                continue;
             }
+            // A closer arrival competes for the last occupied page.
+            forest.hero_pool.set_capacity(1);
+            forest.policy.max_heroes = 1;
+            let near = TreePlacement::new(Vec3::new(0., 0., z * 0.65), 0.);
+            let detail = session.drawn(13.).unwrap();
+            let other = forest.add_tree_streaming(&detail, &family, near).unwrap();
+            forest.trees[other].spawn_blend = 1.;
+            forest.submit_hero_mesh(other, Arc::new(detail)).unwrap();
+            forest.render(&camera, 512, 288).unwrap();
+            assert!(forest.hero_pool.get(id).is_some());
+            assert!(forest.has_pending_heroes());
+            for _ in 0..16 {
+                forest.render(&camera, 512, 288).unwrap();
+            }
+            assert!(forest.hero_pool.get(other).is_some());
+            assert!(!forest.has_pending_heroes());
         }
     }
 }
