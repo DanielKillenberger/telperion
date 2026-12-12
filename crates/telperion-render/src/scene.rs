@@ -133,6 +133,7 @@ struct Uniforms {
     motion_branch: [f32; 4],
     /// Core `MotionRig` spatial gust term: `(gust_wavelength, reserved, reserved, reserved)`.
     motion_gust: [f32; 4],
+    atlas_layers: [u32; 4],
 }
 
 /// The room and the light every pipeline draws under. Owns the one uniform
@@ -144,7 +145,7 @@ pub struct Scene {
     row: SceneRow,
     /// What the subject is made of, as the family stated it. It arrives with
     /// the tree and outlives nothing: a second tree brings its own row.
-    material: MaterialParams,
+    pub(crate) material: MaterialParams,
     /// The supernatural group's leaf mirrors, which arrive with the
     /// material and are none on every natural family.
     reflection: Reflection,

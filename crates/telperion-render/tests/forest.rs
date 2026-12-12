@@ -582,7 +582,7 @@ fn batched_forest_enforces_max_heroes_reports_memory_and_keeps_draws_low() {
     assert!(mem.wood_arena > 0 && mem.foliage_arena > 0 && mem.gpu_table > 0 && mem.hero_pool > 0);
     assert_eq!(
         mem.total,
-        mem.wood_arena + mem.foliage_arena + mem.gpu_table + mem.hero_pool
+        mem.wood_arena + mem.foliage_arena + mem.gpu_table + mem.hero_pool + mem.material_atlas
     );
 
     // Pure batched Mid draw calls stay tiny (sky + ground + 1 wood page + <= 4 element buckets * 2).
@@ -747,7 +747,7 @@ fn sixty_four_unique_trees_batch_draws_and_evict_lru_heroes_across_opposite_pose
     assert!(mem.wood_arena > 0 && mem.foliage_arena > 0 && mem.gpu_table > 0 && mem.hero_pool > 0);
     assert_eq!(
         mem.total,
-        mem.wood_arena + mem.foliage_arena + mem.gpu_table + mem.hero_pool
+        mem.wood_arena + mem.foliage_arena + mem.gpu_table + mem.hero_pool + mem.material_atlas
     );
 }
 

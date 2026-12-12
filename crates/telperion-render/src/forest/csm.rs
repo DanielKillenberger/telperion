@@ -4,6 +4,7 @@
 use bytemuck::{Pod, Zeroable};
 use telperion_core::{math::Vec3, surface::Bounds};
 
+use crate::material_atlas::MaterialAtlas;
 use crate::{
     buffer::Owned,
     device::Gpu,
@@ -49,33 +50,18 @@ impl NearCascadeUniform {
 }
 
 /// Owns the near-cascade `Shadow` (`2048×2048`), `NearCascadeUniform` buffer,
-/// a 2-binding Hero bind group matching `Shadow::layout()`, and the combined
-/// 4-binding `@group(2)` bind group for forest wood, foliage, and terrain.
+/// the Hero group matching `Shadow::layout()`, and the combined
+/// 10-binding `@group(2)` bind group for forest wood, foliage, and terrain.
 pub(crate) struct ForestShadow {
     near: Shadow,
-    near_sampled: wgpu::BindGroup,
     uniform: Owned,
     layout: wgpu::BindGroupLayout,
     group: wgpu::BindGroup,
 }
 
 impl ForestShadow {
-    pub(crate) fn new(gpu: &Gpu, wide: &Shadow) -> Self {
-        let near = Shadow::new(gpu);
-        let near_sampled = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("forest near shadow hero"),
-            layout: wide.layout(),
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(near.view()),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(wide.sampler()),
-                },
-            ],
-        });
+    pub(crate) fn new(gpu: &Gpu, wide: &Shadow, atlas: &MaterialAtlas) -> Self {
+        let near = Shadow::new(gpu, atlas);
         let uniform = Owned::create(
             gpu,
             &wgpu::BufferDescriptor {
@@ -101,24 +87,41 @@ impl ForestShadow {
             has_dynamic_offset: false,
             min_binding_size: None,
         };
-        let layout = gpu
-            .device
-            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("forest csm shadow"),
-                entries: &[
-                    frag_entry(0, depth_ty),
-                    frag_entry(
-                        1,
-                        wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
-                    ),
-                    frag_entry(2, depth_ty),
-                    frag_entry(3, uniform_ty),
-                ],
-            });
-        let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("forest csm shadow"),
-            layout: &layout,
-            entries: &[
+        let layout = crate::material_atlas::layout(
+            gpu,
+            &[
+                frag_entry(0, depth_ty),
+                frag_entry(
+                    1,
+                    wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                ),
+                frag_entry(2, depth_ty),
+                frag_entry(3, uniform_ty),
+            ],
+        );
+        let group = Self::sampled_group(gpu, &layout, wide, &near, &uniform, atlas);
+        let this = Self {
+            near,
+            uniform,
+            layout,
+            group,
+        };
+        this.write_uniform(gpu, &NearCascadeUniform::dormant());
+        this
+    }
+
+    fn sampled_group(
+        gpu: &Gpu,
+        layout: &wgpu::BindGroupLayout,
+        wide: &Shadow,
+        near: &Shadow,
+        uniform: &Owned,
+        atlas: &MaterialAtlas,
+    ) -> wgpu::BindGroup {
+        atlas.group(
+            gpu,
+            layout,
+            &[
                 wgpu::BindGroupEntry {
                     binding: 0,
                     resource: wgpu::BindingResource::TextureView(wide.view()),
@@ -136,18 +139,13 @@ impl ForestShadow {
                     resource: uniform.as_entire_binding(),
                 },
             ],
-        });
-        let this = Self {
-            near,
-            near_sampled,
-            uniform,
-            layout,
-            group,
-        };
-        this.write_uniform(gpu, &NearCascadeUniform::dormant());
-        this
+        )
     }
-
+    pub(crate) fn rebind(&mut self, gpu: &Gpu, wide: &mut Shadow, atlas: &MaterialAtlas) {
+        wide.rebind(gpu, atlas);
+        self.near.rebind(gpu, atlas);
+        self.group = Self::sampled_group(gpu, &self.layout, wide, &self.near, &self.uniform, atlas);
+    }
     pub(crate) fn layout(&self) -> &wgpu::BindGroupLayout {
         &self.layout
     }
@@ -157,7 +155,7 @@ impl ForestShadow {
     }
 
     pub(crate) fn bind_near_hero(&self, pass: &mut wgpu::RenderPass<'_>) {
-        pass.set_bind_group(2, &self.near_sampled, &[]);
+        self.near.bind(pass);
     }
 
     pub(crate) fn begin_near<'encoder>(

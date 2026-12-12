@@ -55,6 +55,7 @@ pub(crate) struct ForestTree {
     #[allow(dead_code)]
     pub(crate) local_bounds: Bounds,
     pub(crate) world_bounds: Bounds,
+    pub(crate) atlas_layers: crate::material_atlas::Layers,
     pub(crate) material: MaterialParams,
     pub(crate) reflection: Reflection,
     pub(crate) stalk: [f32; 4],
@@ -113,6 +114,7 @@ impl ForestTree {
         wood_arena: &mut WoodArena,
         foliage_arena: &mut FoliageArena,
         gpu_table: &mut ForestGpuTable,
+        atlas_layers: crate::material_atlas::Layers,
     ) -> Result<Self> {
         if !placement.is_finite() {
             return Err(RenderError::InvalidInput(format!(
@@ -157,13 +159,14 @@ impl ForestTree {
         let crown = crate::submit::crown_of(&mesh.foliage);
         let leaf_reference = mesh.foliage.instances.reference;
 
-        let mat_gpu = ForestMaterialGpu::from_params(
+        let mut mat_gpu = ForestMaterialGpu::from_params(
             &material,
             &reflection,
             &band_shares,
             section_roundness,
             1.0,
         );
+        mat_gpu.atlas_layers[..2].copy_from_slice(&atlas_layers);
         let material_id = gpu_table.intern_material(mat_gpu)?;
         let curve_span = curve_arena.push_curve(tree_id, &mesh.curve)?;
         let wood_far = wood_arena.push_tree(tree_id, &mesh.curve)?;
@@ -197,6 +200,7 @@ impl ForestTree {
             local_bounds,
             world_bounds,
             material,
+            atlas_layers,
             reflection,
             stalk,
             colouring: 1.0,
@@ -298,6 +302,7 @@ impl ForestTree {
         };
         let organ_prefix = slot.organ.as_ref().map_or(1.0, |o| o.prefix_share());
         let input = FrameInput {
+            atlas_layers: self.atlas_layers,
             row: &local_row,
             material: &self.material,
             reflection: &self.reflection,

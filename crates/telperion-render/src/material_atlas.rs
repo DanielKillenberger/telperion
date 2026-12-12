@@ -1,0 +1,341 @@
+//! Shared material cache for one Hero or all live trees in a forest.
+//! A key is the evaluator's actual f32 input, never a species or seed.
+mod bark;
+mod leaf;
+mod pair;
+
+use crate::device::{Gpu, RenderError, Result};
+pub(crate) use leaf::{anatomy, Anatomy};
+use pair::{Pair, PAIR_BYTES};
+use telperion_core::{foliage::Element, material::MaterialParams};
+
+#[derive(Clone, Copy, PartialEq)]
+struct Inputs {
+    values: [f32; 12],
+    // CPU identity only. Never sent to WGSL.
+    geometry: u64,
+}
+pub(crate) type Layers = [u32; 2];
+
+struct Slot {
+    inputs: Inputs,
+    users: usize,
+}
+
+struct Cache {
+    slots: Vec<Slot>,
+    pair: Pair,
+    pipeline: wgpu::ComputePipeline,
+    sampler: wgpu::Sampler,
+}
+
+impl Cache {
+    fn new(gpu: &Gpu, shader: &str, mode: wgpu::AddressMode) -> Self {
+        let module = crate::shaders::module(
+            gpu,
+            "material bake",
+            format!("{}\n{shader}", include_str!("shaders/material_bake.wgsl")),
+        );
+        let pipeline = gpu
+            .device
+            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some("material bake"),
+                layout: None,
+                module: &module,
+                entry_point: Some("bake"),
+                compilation_options: Default::default(),
+                cache: None,
+            });
+        let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("material atlas"),
+            address_mode_u: mode,
+            address_mode_v: mode,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            anisotropy_clamp: 4,
+            ..Default::default()
+        });
+        let pair = Pair::new(gpu, 1);
+        pair.bake(gpu, &pipeline, 0, &[0.; 12]);
+        Self {
+            slots: Vec::new(),
+            pair,
+            pipeline,
+            sampler,
+        }
+    }
+
+    // Resolve both indices before packing a tree. Commit only after the
+    // fallible arena uploads, so a rejected tree owns no atlas resources.
+    fn index(&self, inputs: &Inputs, old: Option<u32>) -> u32 {
+        self.slots
+            .iter()
+            .position(|s| s.users > 0 && s.inputs == *inputs)
+            .or_else(|| {
+                self.slots
+                    .iter()
+                    .enumerate()
+                    .position(|(i, s)| s.users == 0 || (old == Some(i as u32) && s.users == 1))
+            })
+            .unwrap_or(self.slots.len()) as u32
+    }
+
+    fn commit(&mut self, gpu: &Gpu, inputs: Inputs, old: Option<u32>, layer: u32) -> bool {
+        if let Some(id) = old {
+            self.slots[id as usize].users -= 1;
+        }
+        if layer as usize == self.slots.len() {
+            self.slots.push(Slot { inputs, users: 0 });
+        }
+        let slot = &mut self.slots[layer as usize];
+        let dirty = slot.users == 0 && (slot.inputs != inputs || old != Some(layer));
+        slot.inputs = inputs;
+        slot.users += 1;
+        while self.slots.last().is_some_and(|s| s.users == 0) {
+            self.slots.pop();
+        }
+        // Amortize reallocations while retaining the actual device ceiling.
+        let count = (self.slots.len() as u32)
+            .next_power_of_two()
+            .min(gpu.device.limits().max_texture_array_layers);
+        if self.pair.layers() != count {
+            self.pair = Pair::new(gpu, count);
+            for (i, s) in self.slots.iter().enumerate().filter(|(_, s)| s.users > 0) {
+                self.pair
+                    .bake(gpu, &self.pipeline, i as u32, &s.inputs.values);
+            }
+            return true;
+        }
+        if dirty {
+            self.pair.bake(gpu, &self.pipeline, layer, &inputs.values);
+        }
+        false
+    }
+}
+
+pub(crate) struct MaterialAtlas {
+    bark: Cache,
+    leaf: Cache,
+}
+
+pub(crate) struct Assignment {
+    pub layers: Layers,
+    old: Option<Layers>,
+    bark: Inputs,
+    leaf: Inputs,
+}
+
+impl MaterialAtlas {
+    pub fn new(gpu: &Gpu) -> Self {
+        Self {
+            bark: Cache::new(
+                gpu,
+                include_str!("shaders/bark_bake.wgsl"),
+                wgpu::AddressMode::Repeat,
+            ),
+            leaf: Cache::new(
+                gpu,
+                include_str!("shaders/leaf_bake.wgsl"),
+                wgpu::AddressMode::ClampToEdge,
+            ),
+        }
+    }
+
+    pub fn assign(
+        &self,
+        gpu: &Gpu,
+        m: &MaterialParams,
+        e: &Element,
+        old: Option<Layers>,
+    ) -> Result<Assignment> {
+        let bark = bark::inputs(m);
+        let leaf = leaf::inputs(m, anatomy(e)?);
+        let layers = [
+            self.bark.index(&bark, old.map(|v| v[0])),
+            self.leaf.index(&leaf, old.map(|v| v[1])),
+        ];
+        let limit = gpu.device.limits().max_texture_array_layers;
+        for (buffer, index) in [("bark atlas", layers[0]), ("leaf atlas", layers[1])] {
+            if index >= limit {
+                return Err(RenderError::Oversize {
+                    buffer,
+                    bytes: (u64::from(index) + 1) * PAIR_BYTES,
+                    limit: u64::from(limit) * PAIR_BYTES,
+                });
+            }
+        }
+        Ok(Assignment {
+            layers,
+            old,
+            bark,
+            leaf,
+        })
+    }
+
+    /// True if the sampled bind groups must be rebuilt.
+    pub fn commit(&mut self, gpu: &Gpu, a: Assignment) -> bool {
+        let bark = self
+            .bark
+            .commit(gpu, a.bark, a.old.map(|v| v[0]), a.layers[0]);
+        let leaf = self
+            .leaf
+            .commit(gpu, a.leaf, a.old.map(|v| v[1]), a.layers[1]);
+        bark || leaf
+    }
+
+    /// The standalone renderer has one live subject, always at (0,0).
+    pub fn hero(&mut self, gpu: &Gpu, m: &MaterialParams, blade: Anatomy) {
+        let old = (!self.bark.slots.is_empty()).then_some(0);
+        self.bark.commit(gpu, bark::inputs(m), old, 0);
+        self.leaf.commit(gpu, leaf::inputs(m, blade), old, 0);
+    }
+
+    pub fn clear(&mut self, gpu: &Gpu) {
+        for cache in [&mut self.bark, &mut self.leaf] {
+            cache.slots.clear();
+            cache.pair = Pair::new(gpu, 1);
+            cache.pair.bake(gpu, &cache.pipeline, 0, &[0.; 12]);
+        }
+    }
+
+    pub fn bytes(&self) -> u64 {
+        (u64::from(self.bark.pair.layers()) + u64::from(self.leaf.pair.layers())) * PAIR_BYTES
+    }
+
+    fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 6] {
+        std::array::from_fn(|i| wgpu::BindGroupLayoutEntry {
+            binding: i as u32 + 4,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: if i < 4 {
+                wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2Array,
+                    multisampled: false,
+                }
+            } else {
+                wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)
+            },
+            count: None,
+        })
+    }
+
+    fn entries(&self) -> [wgpu::BindGroupEntry<'_>; 6] {
+        use wgpu::BindingResource::{Sampler, TextureView};
+        let resources = [
+            TextureView(&self.bark.pair.views[0]),
+            TextureView(&self.bark.pair.views[1]),
+            TextureView(&self.leaf.pair.views[0]),
+            TextureView(&self.leaf.pair.views[1]),
+            Sampler(&self.bark.sampler),
+            Sampler(&self.leaf.sampler),
+        ];
+        std::array::from_fn(|i| wgpu::BindGroupEntry {
+            binding: i as u32 + 4,
+            resource: resources[i].clone(),
+        })
+    }
+}
+
+pub fn layout(gpu: &Gpu, shadow: &[wgpu::BindGroupLayoutEntry]) -> wgpu::BindGroupLayout {
+    gpu.device
+        .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("shadow and material atlas"),
+            entries: &[shadow, &MaterialAtlas::layout_entries()].concat(),
+        })
+}
+
+impl MaterialAtlas {
+    pub fn group(
+        &self,
+        gpu: &Gpu,
+        layout: &wgpu::BindGroupLayout,
+        shadow: &[wgpu::BindGroupEntry<'_>],
+    ) -> wgpu::BindGroup {
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("shadow and material atlas"),
+            layout,
+            entries: &[shadow, &self.entries()].concat(),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use telperion_core::math::Vec3;
+
+    #[test]
+    fn only_surface_inputs_select_a_layer() {
+        let mut e = Element {
+            positions: vec![Vec3::ZERO, Vec3::X, Vec3::Y],
+            ..Default::default()
+        };
+        let mut m = MaterialParams::default();
+        let original = anatomy(&e).unwrap();
+        let b = bark::inputs(&m);
+        let l = leaf::inputs(&m, original);
+        m.bark_red += 0.01;
+        m.lichen_green += 0.01;
+        m.leaf_front_red += 0.01;
+        m.transmission_blue += 0.01;
+        assert!(b == bark::inputs(&m));
+        assert!(l == leaf::inputs(&m, original));
+        m.plate_scale += 0.01;
+        assert!(b != bark::inputs(&m));
+        assert!(l == leaf::inputs(&m, original));
+        let b = bark::inputs(&m);
+        m.vein_scale += 0.01;
+        assert!(b == bark::inputs(&m));
+        assert!(l != leaf::inputs(&m, original));
+
+        e.level_indices.push(1);
+        let current = leaf::inputs(&m, original);
+        assert!(current == leaf::inputs(&m, anatomy(&e).unwrap()));
+        // Same bounding box, different anatomy. The cache distinguishes
+        // the two without sending their identities to the compute shader.
+        e.positions[0].x += 0.01;
+        let next = leaf::inputs(&m, anatomy(&e).unwrap());
+        assert!(current != next);
+        assert_eq!(current.values, next.values);
+    }
+
+    #[test]
+    fn bake_receives_only_three_continuous_vectors_and_two_single_slice_outputs() {
+        for shader in [
+            include_str!("shaders/bark_bake.wgsl"),
+            include_str!("shaders/leaf_bake.wgsl"),
+        ] {
+            let source = format!("{}\n{shader}", include_str!("shaders/material_bake.wgsl"));
+            let module = naga::front::wgsl::parse_str(&source).unwrap();
+            assert_eq!(module.global_variables.len(), 3);
+            for (_, var) in module.global_variables.iter() {
+                let binding = var.binding.as_ref().unwrap();
+                assert_eq!(binding.group, 0);
+                match &module.types[var.ty].inner {
+                    naga::TypeInner::Struct { members, span } => {
+                        assert_eq!(binding.binding, 0);
+                        assert_eq!(*span, 48);
+                        for member in members {
+                            assert!(matches!(
+                                module.types[member.ty].inner,
+                                naga::TypeInner::Vector {
+                                    size: naga::VectorSize::Quad,
+                                    scalar: naga::Scalar::F32
+                                }
+                            ));
+                        }
+                    }
+                    naga::TypeInner::Image {
+                        arrayed: false,
+                        dim: naga::ImageDimension::D2,
+                        ..
+                    } => {
+                        assert!(matches!(binding.binding, 1 | 2));
+                    }
+                    _ => panic!("unexpected material bake input"),
+                }
+            }
+        }
+    }
+}

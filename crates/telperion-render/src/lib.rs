@@ -17,6 +17,7 @@ mod forest;
 #[cfg(not(target_arch = "wasm32"))]
 mod headless;
 mod mass;
+mod material_atlas;
 mod pass;
 mod programs;
 #[cfg(any(test, target_arch = "wasm32"))]
@@ -134,6 +135,8 @@ pub struct Renderer {
     gpu: Gpu,
     scene: scene::Scene,
     shadow: shadow::Shadow,
+    atlas: material_atlas::MaterialAtlas,
+    blade: material_atlas::Anatomy,
     wood: wood::Wood,
     foliage: foliage::Foliage,
     /// The flowers (fn-216): a second foliage drawn by the same shader under
@@ -199,7 +202,8 @@ impl Renderer {
                 samples,
             ),
         };
-        let shadow = shadow::Shadow::new(&gpu);
+        let atlas = material_atlas::MaterialAtlas::new(&gpu);
+        let shadow = shadow::Shadow::new(&gpu, &atlas);
         let scene = scene::Scene::new(&gpu, surface, &shadow);
         let wind_gpu = wind::WindGpu::new(&gpu);
         let wood = wood::Wood::new(&gpu, scene.layout(), &shadow, wind_gpu.layout(), surface);
@@ -223,6 +227,8 @@ impl Renderer {
             gpu,
             scene,
             shadow,
+            atlas,
+            blade: Default::default(),
             wood,
             foliage,
             organ,
@@ -269,6 +275,7 @@ impl Renderer {
     /// rather than sitting on the renderer, so no later frame inherits it.
     pub fn submit_at(&mut self, mesh: &TreeMesh, level: Level) -> Result<Submitted> {
         fits(&self.gpu.device.limits(), mesh)?;
+        let blade = material_atlas::anatomy(&mesh.foliage.element)?;
         self.sun.forget();
         self.last_selection = None;
         self.wind.set_tree(
@@ -289,6 +296,8 @@ impl Renderer {
         self.scene
             .set_leaf_reference(mesh.foliage.instances.reference);
         self.scene.set_leaf(&mesh.foliage.element);
+        self.blade = blade;
+        self.atlas.hero(&self.gpu, &self.scene.material, self.blade);
         self.scene.set_foliage_prefix(1.0);
         self.scene.set_organ_prefix(1.0);
         self.scene.set_motion(mesh.motion);
@@ -417,11 +426,17 @@ impl Renderer {
         self.scene.placement()
     }
 
+    /// Live atlas texels, including every mip of both surface pairs.
+    pub fn material_atlas_bytes(&self) -> u64 {
+        self.atlas.bytes()
+    }
+
     /// What the tree that is up is made of, as the family stated it. It is set
     /// beside the tree rather than carried by the mesh: a mesh is geometry,
     /// and no vertex of it changes when the bark does.
     pub fn set_material(&mut self, material: MaterialParams) {
         self.wood.set_material(&material);
+        self.atlas.hero(&self.gpu, &material, self.blade);
         self.scene.set_material(material);
     }
 

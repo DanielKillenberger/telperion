@@ -9,6 +9,7 @@
 //! each surface's centre to preserve area. Neither caster set reads camera
 //! selection. Placement reordering changes the subset; future vertex motion
 //! must move the caster by the same rule as the visible surface.
+use crate::material_atlas::MaterialAtlas;
 use crate::{device::Gpu, scene::DEPTH_FORMAT};
 
 /// Where the sun stands and what its map covers, kept beside this file
@@ -40,7 +41,7 @@ pub struct Shadow {
 }
 
 impl Shadow {
-    pub fn new(gpu: &Gpu) -> Self {
+    pub fn new(gpu: &Gpu, atlas: &MaterialAtlas) -> Self {
         let map = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("shadow map"),
             size: wgpu::Extent3d {
@@ -72,43 +73,28 @@ impl Shadow {
             compare: Some(wgpu::CompareFunction::LessEqual),
             ..Default::default()
         });
-        let sampled_layout =
-            gpu.device
-                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                    label: Some("shadow"),
-                    entries: &[
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 0,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Texture {
-                                sample_type: wgpu::TextureSampleType::Depth,
-                                view_dimension: wgpu::TextureViewDimension::D2,
-                                multisampled: false,
-                            },
-                            count: None,
-                        },
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 1,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
-                            count: None,
-                        },
-                    ],
-                });
-        let sampled = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("shadow"),
-            layout: &sampled_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
+        let sampled_layout = crate::material_atlas::layout(
+            gpu,
+            &[
+                wgpu::BindGroupLayoutEntry {
                     binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&view),
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
                 },
-                wgpu::BindGroupEntry {
+                wgpu::BindGroupLayoutEntry {
                     binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                    count: None,
                 },
             ],
-        });
+        );
+        let sampled = Self::sampled_group(gpu, &sampled_layout, &view, &sampler, atlas);
 
         let light = crate::buffer::Owned::create(
             gpu,
@@ -157,6 +143,32 @@ impl Shadow {
         }
     }
 
+    fn sampled_group(
+        gpu: &Gpu,
+        layout: &wgpu::BindGroupLayout,
+        view: &wgpu::TextureView,
+        sampler: &wgpu::Sampler,
+        atlas: &MaterialAtlas,
+    ) -> wgpu::BindGroup {
+        atlas.group(
+            gpu,
+            layout,
+            &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        )
+    }
+    pub(crate) fn rebind(&mut self, gpu: &Gpu, atlas: &MaterialAtlas) {
+        self.sampled =
+            Self::sampled_group(gpu, &self.sampled_layout, &self.view, &self.sampler, atlas);
+    }
     /// The layout a lit pipeline samples the map through, and the one a
     /// depth-only pipeline is drawn under.
     pub fn layout(&self) -> &wgpu::BindGroupLayout {
