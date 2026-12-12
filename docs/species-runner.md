@@ -175,7 +175,8 @@ replacement where the catalogue retired it. A look is also a plain
 overlay, the JSON `headless --family` takes: a host drops one at
 `apps/studio/looks/<name>.json` and opens `?species=<preset>&look=<name>`,
 and the harness lays it over that shipped preset, refusing a row the
-family lacks by its path.
+family lacks by its path. If a name is absent from `apps/studio/looks/`,
+the dev server also reads local looks left in `harness/looks/` by older checkouts.
 
 ## The tuning config
 

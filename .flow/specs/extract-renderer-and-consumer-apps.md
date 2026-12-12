@@ -29,6 +29,8 @@ The root export map stays unchanged. TypeScript, Vite and Vitest resolve generat
 
 The gate and GitHub Actions read the updated suite keys and run root npm commands, so neither needs a second workspace list. The two generator-only browser runners disable Vite dependency discovery because they serve their own blank test page and load source modules directly.
 
+Existing local look files remain readable in dev when no copy exists in the new location. Both generations of ignored build output stay ignored so upgrading a checkout does not dirty the gate.
+
 ## Friction
 
 - The built-in browser could not get a WebGPU adapter. The documented headless Vulkan path proved the pages. A hardware adapter for the session browser would save the extra 30-second check on this machine.

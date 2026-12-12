@@ -1,4 +1,4 @@
-import { copyFileSync } from "node:fs";
+import { copyFileSync, existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
@@ -19,6 +19,11 @@ function rootPages(probeOnly: boolean): Plugin {
         const path = url.pathname === "/" ? (probeOnly ? "/field-probe.html" : "/index.html") : url.pathname;
         const page = [...pages, probe].find(file => path === "/" + basename(file));
         if (page) req.url = "/" + page + url.search;
+        // Git cannot move local, ignored looks when an existing checkout upgrades.
+        const look = /^\/apps\/studio\/looks\/([a-z0-9][a-z0-9-]*\.json)$/.exec(path);
+        if (look && !existsSync(resolve(server.config.root, "." + path))) {
+          req.url = "/harness/looks/" + look[1] + url.search;
+        }
         next();
       });
     },

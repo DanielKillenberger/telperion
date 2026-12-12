@@ -66,5 +66,10 @@ experiments/voxel-field/out/
 # Looks `species <id> --look` writes for the dev server; a run's, not the repo's.
 /apps/studio/looks/
 
+# Existing checkouts keep their local looks and pre-workspace build products.
+/harness/looks/
+/src/browser/render/
+/src/browser/telperion-render.wasm
+
 # Rendered fly-through videos (fn-392)
 demos/
