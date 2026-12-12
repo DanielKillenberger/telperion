@@ -49,6 +49,10 @@ On the sRGB build the beech grain control changed the 2.5 m patch by less than o
 
 On the approved build the close Hero oak and birch exceeded the requested 0.15 ms budget. The coordinator requested the same appearance at walking distances with lower filtering cost before the sole valley run. Replace the variable lattice traversal for the two fine octaves with a fixed four-site estimate of value and slope. Keep the footprint from the actual texture derivatives, the baked mid-scale bundles and the independent limb skin response. [Final measurements](../evidence/photoreal-bark-and-materials/SUMMARY.md#final-measurements).
 
+## R4 disposition
+
+The sole approved run peaked at 1,138.91 MiB. The coordinator accepted the missed 1,100 MiB absolute target as an external wood allocation issue on the inherited base. The material budget remains fixed. Historical wood residency rose from 419.34 to 460.18 MiB, while the atlas still reported 22,369,600 bytes. The allocation code is unchanged from e2045acf3. The coordinator ruled out another large capture and changes to the forest arenas. [Measurement and limits of the comparison](../evidence/photoreal-bark-and-materials/SUMMARY.md#one-1024-tree-valley-capture).
+
 ## Friction
 
 Local RAM contention added an initial 23 queue ticks, two further waits of eight and four minutes and several shorter waits. The operator requested batching and the sibling branch also used the same desk. Grouping related builds and checks amortized the delay. The live browser connection stalled for over two minutes. The headless render fallback reported no WebGPU adapter. The dedicated Chromium bark probe needs a headless override here. No desktop window was opened. The local evidence harness initially selected a different core build by timestamp after a guard ran. Pinning it to the artifact linked with the base example resolved the mismatch without changing production tooling.
