@@ -113,3 +113,99 @@ Three Main Codex gpt-6.3-astra high reviewers reported four findings across corr
 The built-in browser had no WebGPU adapter. The first headless Vulkan check reached 256 mature trees but lost its separate Vite server, reporting 26 connection errors. The next managed run was interrupted by SIGTERM before it returned metrics.
 
 The isolated queued `npm run test:landscape` **passed** on the reviewed build, with its own Vite server and headless Chromium Vulkan at 1280×720. The first tree arrived after 799.6 ms. All 256 trees matured in 89.50 s with 10,120 growth steps, 37 compactions and 33.3 ms growth p95. Motion reached six Heroes, 14 uploads and tour time 16.65 s with 16.7/16.8/66.7 ms median/p95/max, 337 skipped frames across 5,528 frames and zero errors. Settled memory was 297.37 MiB. Four uploads and a Hero count change of three followed the stop. This variable section of the tour does not establish pacing for the entire route.
+
+## R2 integration
+
+12 Dec 2026. [Acceptance and scope](../../specs/continuous-tree-space-r2.md). Main Codex gpt-6.3-astra high integrated five commits over R1 `0ea84543f`. The foliage, bark and wood tracks touched 34 distinct source and test files, with no overlap.
+
+### What changed
+
+- The leaf bake separates signed pigment grain from mottling. Both standalone Hero and batched Mid now show grain under uniform lighting with mottle disabled. The same filtered grain varies roughness, with gloss applied in the draw. Local shade retains light reflected by surrounding leaves. Projected width and normal variance attenuate fine glints and tilt.
+- Bark keeps the 36 × 48 cm repeat and 512² layers. Sharper ridges and tapered lenticels fade with footprint, and the same indirect light reaches shaded wood in both paths. A 1 cm twig at 4 cm ridge scale now has zero relief. Six live GPU checks replace the obsolete field probes, with lichen tested against the production layers and lenticels and curls in `smooth_means`.
+- Branch bends move the corresponding child attachment. The grown stem and bark drive the section supplied to both curve executors. Ring radius attenuates fine furrows. Surface generation retains the existing curve layout.
+
+### Operational friction
+
+The parallel R2 jobs competed for 8 GB queue slots. Foliage waited two 30-second cycles on its initial trial and one on each subsequent admission it recorded. Wood reported about three minutes total and replaced contended timing pairs. The bark track shared the queue, with no separate delay duration available. Batch related checks, stagger GPU measurements and keep sources still while conformance reads them. The integrations need no change to repository scheduling. A cold competition run spent about 110 seconds in setup and 120 ms on the tests. The full gate can reuse the built helpers.
+
+Central integration waited four minutes for the 40-view Hero batch while the Rust and TypeScript suites occupied the queue. It took another 30 seconds to admit the browser batch. The intermediate browser check was interrupted during setup after roughly 40 seconds. A further queue wait of one minute preceded the reduced-curve regression run. The final build ran its checks in one batch to avoid repeated admission. All durations above are local scheduling or build costs.
+
+### Matched Hero views
+
+Inspected all 40 [R2 PNGs](raw/r2-hero/) with the same filenames, cameras, lighting, seeds and age as [R1](raw/r1-hero/). The oak and beech bare junctions and the birch trunk also have [Stage 0](raw/baseline/) views. Growth changed between Stage 0 and R1, so those branches cannot be compared point for point.
+
+- The most visible gain is in the overlapping leaves of oak and beech. Green blades now separate where R1 collapsed into black. The broad leaves still look rather flat in the densest fans. Oak's foreground crook and the swelling at beech's fork stand out more. The lit oak bark retains a soft patch between fissures.
+- Birch lenticels taper cleanly. The white trunk loses some side-to-side modelling under the brighter bounce. Its dangling shoots still read as wires. The extra seeds retain clear variation in the height of the first dense branches.
+- Spruce resolves some green between the dark needles. The backlit trunk is close to silhouette and many long limbs remain smooth. The palm smoke view retains the radial fronds and a busy lower edge.
+- Telperion shows a dotted trunk through the silver foliage but retains very dark overlapping leaves. Laurelin's gold rims separate the leaves clearly, occasionally reading as outlines. Their lichen fields and forks look very similar.
+
+### Narrow verification
+
+Each row gives passed / failed / ignored. Subsets are identified to avoid double counting.
+
+| Check | R1 | R2 |
+|---|---|---|
+| Generation limit guard | 2 / 0 / 1 | 2 / 0 / 1 |
+| Compile size (renderer subset) | 2 / 0 / 1 | 2 / 0 / 1 |
+| Conformance | 5 / 0 / 1 | 5 / 0 / 1 |
+| Core, including all eight presets | 478 / 0 / 35 | 487 / 0 / 35 |
+| Core without default features | 137 / 0 / 4 | 137 / 0 / 4 |
+| Renderer | 232 / 0 / 3 | 241 / 0 / 3 |
+| Live bark probes (renderer subset) | — | 7 / 0 / 0 |
+| Forest | 11 / 0 / 0 | 11 / 0 / 0 |
+| Forest continuity | 5 / 0 / 0 | 5 / 0 / 0 |
+| Canopy terms | 7 / 0 / 0 | 7 / 0 / 0 |
+| CPU and device curve comparison | — | 5 / 0 / 0 |
+| Bark distance, smooth means, grain | — | 1, 1, 2 passed with no failures or ignores |
+| Vitest landscape competition | 3 / 0 / 0 | 3 / 0 / 0 |
+
+The R2 renderer Wasm build emitted zero warnings. TypeScript reported zero errors. The minimal core configuration retained its R1 unused import warnings. A new test re-export was restricted to its geometry consumers and the minimal suite passed again. Both revisions had zero prewarm pixel changes, 0.0000 maximum stopped MAD and 0.00000 stopped jump. The approach mean/p95/max changed from 3.4791/13.2354/15.6117 to 3.2728/12.1702/14.0702 and peak jump from 0.25837 to 0.25021 with three evictions in each run.
+
+### Independent review and regressions
+
+The first three reviewers identified overlapping gaps in the atlas probes, wood validation and geometry, stage metadata and sky lighting. The test shaders now validate before device selection. A device refusal fails a check. Tests read disabled ridges from the live atlas. With zero sunlight, varying the shadow lookup changed RGB before the sky term was separated. Invalid depth could be concealed by derived furrows. An untwisted taper could lose a crest of 1.087 mm. All three cases failed before the fixes and passed afterwards.
+
+The second review found two more geometry cases. A horizontal limb tapering from 29 to 10 mm lost 0.864 mm on the narrow axis. The reference kept 62 vertices on an unlobed bend where the device emitted 50. Both tests failed on the first fix and passed once both plans accounted for the gravity ellipse and used effective depth for cubic tightening. The generation guard flagged the ellipse transition endpoint. The inventory records its role in the error estimate. It places no limit on ring radius.
+
+The third review reproduced a four-ring reservation for a reduced curve needing twenty and a 0.2936 px polygon deviation at a 0.25 px allowance. The fixes cover all reachable reduction levels during allocation and account for projected load when choosing polygon sides. The level traversal visits fewer than twice as many full stretches as the original level, plus partial ends. Buffer demand is calculated on submission. Both new cases passed among eight plan tests. No thresholds changed.
+
+The fourth review found a shaped cell whose polygon grew from 24 sides to 48 even though its profile bypassed the gravity ellipse. The correction excludes these cells in both plans. The regression checks 24 sides on screen and 384 in the strict 7 µm coarse plan. The ninth plan test and the five device comparisons passed. The fifth independent static review by Main Codex gpt-6.3-astra high returned **SHIP** on `943923a77fcd2c73cf1cc3cce17db212854b7bc8`. All S1–S10 are resolved. The proof-only closeout under .flow skips separate code review per AGENTS.md.
+
+### Single matched valley capture
+
+**Timing passed. Memory missed.** The one 1,024-tree RTX 3080 run at `943923a77` averaged **11.518375 ms** over eight 1920 × 1080 poses, 0.134250 ms below R1 and 0.188375 ms above R3. Peak settled allocation was **1,198.61 MiB**, up 113.46 MiB over R1 and 98.61 MiB above the 1,100 MiB threshold. One sample per pose cannot establish a sustained speedup or frame pacing.
+
+The command was `telperion-heavy 8 --threads 4 -- cargo run --profile ci -p telperion-render --example forest_flythrough -- --keyframes .flow/evidence/continuous-tree-space-fidelity/raw/r2-keyframes`. It built the same 16,063,311 coarse leaves in 18.4 s versus 16.3 s. All eight poses have identical H/M/F/C counts to R1. The camera, moods, 20-frame settling and last of three GPU readings match R1.
+
+| [PNG](raw/r2-keyframes/) | R1 ms | R2 ms | Vegetation / selection / shadows / surface ms | Draws | R2 inspection |
+|---|---:|---:|---|---:|---|
+| keyframe-0-00.5s.png | 4.311 | 4.286 | 4.28 / 0 / 0 / 0 | 58 | Strong mountain depth. Low contrast washes away the far stand. |
+| keyframe-1-04.0s.png | 8.635 | 6.642 | 4.85 / 0 / 1.79 / 0 | 60 | Silver trunks stand clear of the river. Thin conifers still blend into the mist. |
+| keyframe-2-08.0s.png | 10.480 | 10.490 | 7.46 / 0 / 3.03 / 0 | 77 | Distinct pale crowns and dark spruce. The right hill has areas of near black. |
+| keyframe-3-11.5s.png | 13.841 | 13.459 | 10.70 / 0 / 2.76 / 0 | 109 | The right bank resolves more side branches. Dense ground cover stays dark. Highest vegetation cost. |
+| keyframe-4-14.5s.png | 15.659 | 17.100 | 10.38 / 1.58 / 2.91 / 2.23 | 94 | Slowest, over a 16.67 ms frame. Surface cost rose from 1.40 ms. Left crown has fewer black points but still looks stippled. |
+| keyframe-5-17.5s.png | 13.253 | 13.357 | 10.22 / 0 / 3.14 / 0 | 109 | Best backlighting. The white stem nearly clips. Several low birch branches repeat at the same angle. |
+| keyframe-6-20.5s.png | 15.981 | 15.871 | 9.57 / 1.26 / 3.75 / 1.28 | 113 | More legible right-hand branches at native scale, but leaves still merge into flat green bands. |
+| keyframe-7-24.5s.png | 11.061 | 10.942 | 4.97 / 1.03 / 3.88 / 1.07 | 67 | Strong ridge silhouettes. Gaps on the right slope are conspicuous. |
+
+I inspected all eight frames and compared native-scale R1 and R2 crops at 14.5 and 20.5 s. The largest visual gain is on shaded foliage. The R2 lighting preserves distinct branches and reduces dark stippling. Fine-crown breakup remains visible and stills cannot establish temporal shimmer.
+
+The **22,369,600-byte** material atlas remained unchanged at four live bark and four live leaf layers. In MiB the wood bucket rose from 380.68 to 489.49, foliage from 420.96 to 420.97, Hero pool from 190.98 to 191.61 and terrain including reflection from 56.61 to 60.60. GPU table, undergrowth and post remained at 0.71, 4.00 and 9.89. Totals use allocated bytes before driver padding. Wood includes curves, shadows and uniforms. The breakdown cannot identify a single responsible buffer. Prioritize separating occupied and allocated bytes for those buffers on small stands and profiling the 14.5 s surface pass before changing the material resolution.
+
+### Live browser
+
+The built-in browser could not supply WebGPU. The isolated queued `npm run test:landscape` passed in headless Chromium Vulkan at 1280 × 720 with **zero errors**. The earlier terminal session ended during the Wasm build, 18 seconds into its live step. Running the check in its own queued user service preserved the full result. Both R1 and R2 reached 256 mature trees after 10,120 steps and 37 compactions.
+
+| Metric | R1 | R2 |
+|---|---:|---:|
+| First tree, ms | 799.6 | 1,157.6 |
+| Maturity, s | 89.50 | 91.3112 |
+| Growth p95, ms | 33.3 | 33.3 |
+| Moving median / p95 / max, ms | 16.7 / 16.8 / 66.7 | 16.7 / 16.8 / 33.4 |
+| Sampled tour time, s | 16.65 | 17.83 |
+| Heroes / uploads in motion | 6 / 14 | 6 / 15 |
+| Skipped / total frames | 337 / 5,528 | 358 / 5,564 |
+| Settled memory, MiB | 297.37 | 319.68 |
+| Errors | 0 | 0 |
+
+Both saw four uploads and a Hero count delta of three after stopping. This moving window varies between runs. Compare stopped MAD using the separate deterministic streaming test.

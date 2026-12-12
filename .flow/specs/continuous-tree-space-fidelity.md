@@ -84,8 +84,8 @@ The existing 21 material vectors all have consumers. Appending one aligned vecto
 
 Cold compilation and shared memory admission delayed capture. Reuse the built example for every pose. The built-in browser lacked WebGPU, so use the existing Vulkan runner for telemetry. Queueing the five tests together amortizes the additional four-minute wait for a slot. These delays are local setup.
 
-R2 foliage, bark and wood shared the local queue. Batch checks and captures per track and stagger GPU measurements. This is an operational scheduling issue. See the [track dispositions](../evidence/continuous-tree-space-fidelity/SUMMARY.md#r2-integration).
+R2 foliage, bark and wood shared the local queue. Batch checks and captures per track and stagger GPU measurements. This is an operational scheduling issue. The foliage track logged about two minutes of waits, wood about three, and bark shared the queue without a separate duration. The isolated live runner completed after interrupted terminal sessions. See the [track dispositions](../evidence/continuous-tree-space-fidelity/SUMMARY.md#r2-integration).
 
 ## Digest
 
-Tracks 1 and 2 own surface geometry and growth. Tracks 3 and 4 have separate shader entry files and no shared edits. Stage 0 requires neutral pictures, independent cache keys, streamed reuse and exact byte accounting. R1 integrates the surfaces. R2 tests live bark, filters foliage and shapes wood under the same layout and a 1,100 MiB valley budget.
+Tracks 1 and 2 own surface geometry and growth. Tracks 3 and 4 have separate shader entry files and no shared edits. Stage 0 requires neutral pictures, independent cache keys, streamed reuse and exact byte accounting. R1 integrates the surfaces. R2 tests live bark, filters foliage and shapes wood under the same layout. R2 averaged 11.518375 ms but missed the 1,100 MiB valley budget at 1,198.61 MiB. Wood accounts for 108.81 MiB of the increase over R1. The atlas remained at 22,369,600 bytes.

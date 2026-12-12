@@ -36,6 +36,12 @@ The second review extended the taper check to the narrow axis of horizontal limb
 
 The third review showed that reducing a cluster across a transition can cost more rings than drawing its individual stretches. Size for the most demanding reachable level in each cluster and use the projected ellipse load for the angular error in both executors. The generation inventory classifies this traversal and the 75 mm end of the load transition as drawing calculations.
 
+The fourth review confined the ellipse multiplier to round wood. Shaped sections emit their own profile, so they retain their previous side calculation. The fifth review returned SHIP.
+
+## Friction
+
+Use one queue admission for related checks and a separate service for long-running live proof. Local waits, setup time and terminal interruptions require no repository scheduling changes. Individual track timings and dispositions are in the [summary](../evidence/continuous-tree-space-fidelity/SUMMARY.md#r2-integration).
+
 ## Digest
 
-Compare matched Hero and valley views with R1. Accept against the live atlas, motion and resource checks above. The host owns publication.
+The matched R2 run passed the timing target at 11.518375 ms. R4 remains open on memory at 1,198.61 MiB versus a strict 1,100 MiB target. The single authorized capture is preserved. The host owns publication.
