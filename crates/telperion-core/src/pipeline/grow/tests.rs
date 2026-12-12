@@ -1033,3 +1033,62 @@ fn competition_empty_neighbors_keep_wood_and_foliage_bytes() {
     assert_eq!(a.curve, b.curve);
     assert_eq!(a.foliage.instances, b.foliage.instances);
 }
+
+#[test]
+fn branching_is_dormant_on_an_unbranched_axis() {
+    let mc = ModelConstants::default();
+    let palm = crate::presets::Preset::DatePalm
+        .parameters()
+        .traits
+        .to_traits();
+    assert_eq!(palm.branch_readiness, 0.0);
+    let mut competing = palm;
+    competing.sympodial_abort = 1.0;
+    competing.whorl_strength = 1.0;
+    for seed in 1..=10 {
+        let a = grow_closed_loop(&palm, &mc, seed, 40);
+        let b = grow_closed_loop(&competing, &mc, seed, 40);
+        assert!(a.alive && b.alive);
+        assert!(a
+            .arena
+            .segs
+            .iter()
+            .chain(&b.arena.segs)
+            .all(|s| s.order == 0));
+        assert_eq!(a.sagged.tips, b.sagged.tips);
+    }
+}
+
+#[test]
+fn relay_walk_keeps_the_leader_and_recruits_a_weak_sister_first() {
+    // A single flush above the inhibition zone isolates the fork from
+    // subsequent years of feedback. The sibling shares the leader's parent,
+    // while ordinary laterals attach along the new leader.
+    let mut traits = GrowthTraits::default().to_traits();
+    traits.shoot_max_m = 4.5;
+    let mc = ModelConstants::default();
+    let mut previous = 0.0;
+    let mut leader = None;
+    let mut intermediate = false;
+    for tick in 0..=100 {
+        traits.sympodial_abort = f64::from(tick) * 0.01;
+        let g = grow_closed_loop(&traits, &mc, 7, 1);
+        let mut fork = g.arena.segs.iter().filter(|s| s.parent == 0);
+        let primary = fork.next().unwrap();
+        assert_eq!(*leader.get_or_insert(primary.key), primary.key);
+        let mut fraction = 0.0;
+        if let Some(sister) = fork.next() {
+            fraction = sister.length / primary.length;
+            if fraction < 0.5 {
+                assert!(sister.pa > 0.5);
+                intermediate = true;
+            }
+        }
+        assert!(
+            (0.0..0.25).contains(&(fraction - previous)),
+            "{tick}: {previous} -> {fraction}"
+        );
+        previous = fraction;
+    }
+    assert!(intermediate && previous > 0.99);
+}

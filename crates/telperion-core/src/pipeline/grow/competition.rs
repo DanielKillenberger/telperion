@@ -98,6 +98,21 @@ impl ExternalCanopy {
         Ok(())
     }
 
+    /// Horizontal bias toward open sky. Unlike a local light derivative,
+    /// the neighbour's angular extent still matters in uniform shade.
+    pub(super) fn gap(&self, tip: V3) -> V3 {
+        let c = self.0;
+        let dx = tip[0] - c.center[0];
+        let dy = tip[1] - c.center[1];
+        let dz = tip[2] - c.center[2];
+        let area = c.extinction_k * c.leaf_area;
+        let distance = (dx * dx + dy * dy + dz * dz + CELL * CELL).sqrt();
+        let cover = area / (area + std::f64::consts::PI * distance * distance);
+        let above = 0.5 * (1.0 - dz / distance);
+        let weight = cover * above / distance;
+        [dx * weight, dy * weight, 0.0]
+    }
+
     /// For a horizontal lattice slice, clip work to the projection of the
     /// spheroid along the sky ray. No distance cutoff or shared world grid.
     pub(super) fn add_depth(&self, depth: &mut [f32], nx: usize, origin: V3, ray: V3) {

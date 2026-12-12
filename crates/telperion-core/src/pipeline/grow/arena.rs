@@ -20,6 +20,8 @@ pub struct Cohort {
 pub struct Segment {
     pub parent: u32, // u32::MAX for root collar
     pub key: u64,
+    /// Signed competitive tendency, inherited along the axis and renewed at forks.
+    pub drive: f32,
     pub base: [f32; 3],
     pub tip: [f32; 3],
     pub heading: [f32; 3],
@@ -40,6 +42,21 @@ pub struct Segment {
 }
 
 impl Segment {
+    pub fn drive_draw(key: u64) -> f32 {
+        (2.0 * super::rng::unit_f64(key ^ 0x4452_4956) - 1.0) as f32
+    }
+
+    pub fn child_drive(&self, key: u64, order: u8) -> f32 {
+        let renewal = if order == self.order { 0.035 } else { 0.55 };
+        let draw = Self::drive_draw(key);
+        self.drive + renewal * (draw - self.drive)
+    }
+
+    pub fn extension(&self, traits: &Traits, mc: &super::ModelConstants) -> f64 {
+        let drive = f64::from(self.drive) * traits.branch_activity();
+        traits.vigor(self.pa, mc) * (1.0 + 0.16 * drive)
+    }
+
     #[inline]
     pub fn alive(&self) -> bool {
         self.flags & FLAG_ALIVE != 0

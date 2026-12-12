@@ -60,7 +60,14 @@ pub struct GrowthSession {
 
 impl GrowthSession {
     /// Start a fresh seedling session at year 0.
-    pub fn begin(traits: Traits, mc: ModelConstants, seed: u64) -> Self {
+    pub fn begin(mut traits: Traits, mc: ModelConstants, seed: u64) -> Self {
+        // Correlate the seedling's apical dominance with the competition
+        // inherited by its axes. Keep the perturbation inside the trait range.
+        let key = key_mix(seed, 0, 0x524F_4F54, 0);
+        let drive = Segment::drive_draw(key);
+        let lam = traits.apical_control;
+        let activity = traits.branch_activity();
+        traits.apical_control += activity * (lam - 0.05) * (0.99 - lam) * 0.25 * f64::from(drive);
         let r_ls_0 = traits.r_ls(traits.shoot_max_m, &mc);
         let a_f = traits.fine_shoot_leaf_m2;
         let v_f_0 = traits.fine_shoot_wood_vol(r_ls_0);
@@ -70,7 +77,8 @@ impl GrowthSession {
         let mut arena = Arena {
             segs: vec![Segment {
                 parent: u32::MAX,
-                key: key_mix(seed, 0, 0x524F_4F54, 0),
+                drive,
+                key,
                 base: [0.0, 0.0, 0.0],
                 tip: [0.0, 0.0, traits.shoot_max_m as f32],
                 heading: [0.0, 0.0, 1.0],
