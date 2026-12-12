@@ -432,7 +432,6 @@
 /supernatural/light/reach = 1.45
 /supernatural/light/haze = 0.087
 /supernatural/light/period = 28
-/supernatural/light/phase = 0
 /supernatural/light/depth = 0.98
 /supernatural/light/shape = 0.32
 /supernatural/light/drops = 0.16
