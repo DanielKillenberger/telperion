@@ -258,20 +258,43 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
     return BarkHit(coord, uv, uv - travel * ray, 1.0 - 0.72 * shade);
 }
 
+// Project the pixel box onto the cubic lattice basis instead of visiting
+// neighbouring cells for each strand. For basis b, the box response near
+// zero width is 1 - w² integral(b'²)/(24 integral(b²)). For smoothstep
+// this coefficient is 7/52, and for its derivative it is 5/12. A rational
+// approximation stays positive through the octave's Nyquist fade.
+fn cork_filtered(p: vec2f, width: vec2f) -> vec3f {
+    let c = floor(p);
+    let f = fract(p);
+    let a = bark_hash(c);
+    let b = bark_hash(c + vec2f(1.0, 0.0));
+    let d = bark_hash(c + vec2f(0.0, 1.0));
+    let e = bark_hash(c + vec2f(1.0));
+    let w = f*f*(3.0 - 2.0*f);
+    let slope = 6.0*f*(1.0-f);
+    let rows = mix(vec2f(a,d), vec2f(b,e), w.x);
+    let value = mix(rows.x, rows.y, w.y);
+    let grad = slope * vec2f(mix(b-a, e-d, w.y), rows.y-rows.x);
+    let square = width * width;
+    let mean = 1.0 / (1.0 + (7.0/52.0) * square);
+    let derivative = 1.0 / (1.0 + (5.0/12.0) * square);
+    return vec3f(0.5 + (value - 0.5) * mean.x * mean.y, grad * derivative * mean.yx);
+}
+
 // A continuous projection around the stem, elongated along its axis.
 // Each octave loses its contrast before the cells become subpixel.
 fn cork(uv: vec2f, cell: f32, width: vec2f) -> vec3f {
     let scale = vec2f(0.36, 0.48) / cell;
     let pitch = scale * vec2f(1.65, 0.23);
-    let box = max(width * pitch, vec2f(0.001));
+    let box = width * pitch;
     let strand = bark_pass(0.5 * max(box.x, box.y));
     if (strand <= 0.0) { return vec3f(0.0); }
-    let fibre = bark_noise2_box(uv * pitch, box);
+    let fibre = cork_filtered(uv * pitch, box);
     var detail = strand * vec3f(fibre.x - 0.5, fibre.y, 0.14*fibre.z);
-    let poreBox = max(width * (2.7 * scale), vec2f(0.001));
+    let poreBox = width * (2.7 * scale);
     let pore = bark_pass(0.5 * max(poreBox.x, poreBox.y));
     if (pore > 0.0) {
-        let pit = bark_noise2_box(uv * (2.7 * scale), poreBox);
+        let pit = cork_filtered(uv * (2.7 * scale), poreBox);
         detail += pore * vec3f(0.21 - smoothstep(0.62, 0.92, pit.x), -0.55*pit.yz);
     }
     return detail;

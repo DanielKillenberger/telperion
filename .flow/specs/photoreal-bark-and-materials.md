@@ -45,12 +45,18 @@ Keep the 512² atlas. Two stretched, irregular networks supply the outer plates 
 
 On the sRGB build the beech grain control changed the 2.5 m patch by less than one ten-thousandth of an 8-bit level and had no effect at 7 or 18 m. The old draw forced coarser mips with distance and suppressed fibre contrast before the grain became subpixel. Measure the actual projected widths of the two texture charts, integrate the noise under each pixel, and bake the wider bundles and folds into the existing mip chain. The normal and pigment response can develop on a young limb before it can carry full-depth displacement. [Live comparison](../evidence/photoreal-bark-and-materials/SUMMARY.md#tree-studio-grain).
 
+## Filter cost
+
+On the approved build the close Hero oak and birch exceeded the requested 0.15 ms budget. The coordinator requested the same appearance at walking distances with lower filtering cost before the sole valley run. Replace the variable lattice traversal for the two fine octaves with a fixed four-site estimate of value and slope. Keep the footprint from the actual texture derivatives, the baked mid-scale bundles and the independent limb skin response. [Final measurements](../evidence/photoreal-bark-and-materials/SUMMARY.md#final-measurements).
+
 ## Friction
 
 Local RAM contention added an initial 23 queue ticks, two further waits of eight and four minutes and several shorter waits. The operator requested batching and the sibling branch also used the same desk. Grouping related builds and checks amortized the delay. The live browser connection stalled for over two minutes. The headless render fallback reported no WebGPU adapter. The dedicated Chromium bark probe needs a headless override here. No desktop window was opened. The local evidence harness initially selected a different core build by timestamp after a guard ran. Pinning it to the artifact linked with the base example resolved the mismatch without changing production tooling.
 
-The pre-checkpoint batch queued for a further 24 ticks while only 4 GiB was available, even after the sibling job had finished. The remedy is local capacity and scheduling. The [intermediate proof](../evidence/photoreal-bark-and-materials/SUMMARY.md#intermediate-measurements-before-the-final-footprint-adjustment) distinguishes the timed shader from the latest changes. After RAM recovered the coordinator resumed the small stand and requested a visual checkpoint. The single valley run, review and gate await that checkpoint.
+The pre-checkpoint batch queued for a further 24 ticks while only 4 GiB was available, even after the sibling job had finished. The remedy is local capacity and scheduling. After RAM recovered the coordinator resumed the small stand and requested a visual checkpoint. The coordinator approved the visual result at 885013806 and requested a cheaper filter before the single valley capture.
 
 Two local measurement shells exited during the fourth and fifth pairs. Running the remaining pair in the foreground and retaining only whole before/after pairs completed the sample. Keep individual logs per pair for future long measurements.
 
 The first Tree Studio gallery preview timed out after 20 seconds and the verification shell was interrupted after logging its last result. Combining each pair into a single preview image and running the confirmation tests in a separate foreground invocation resolved both local issues.
+
+GPU contention during the optimized measurements invalidated three pairs, about 75 seconds of work. Preserve each attempt, accept only whole pairs that return four valid timestamp reports and schedule the sole valley measurement separately from other GPU work. Bundled Chromium with explicit Vulkan flags resolved the earlier adapter failure. These are local scheduling and launch issues.

@@ -17,3 +17,5 @@
 12 Dec 2026, 20:57 Zurich. The resumed process stopped during pair five after about 40 seconds. A foreground queue invocation finished that pair in 23 seconds. Both incomplete pairs were excluded, retaining the first five complete pairs in chronological order.
 
 12 Dec 2026, 21:41 Zurich. The gallery preview stopped after 20 seconds without a desktop screenshot. The concurrent verification shell returned SIGTERM even though its log contained all results through transmission. Rerun the requested narrow checks in a foreground scope and retry the gallery with fewer image elements. Keep long tool previews apart from the measurement shell.
+
+12 Dec 2026, 21:54 Zurich. The timestamp validator rejected pair two of the optimized run because the base oak p95 was 2.4 times the median. This costs one complete pair, about 24 seconds. Keep the first five whole pairs with four valid Hero reports each and preserve all attempts in the local log. Schedule paired measurements on an idle GPU.
