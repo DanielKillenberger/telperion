@@ -46,7 +46,10 @@ try {
   // Observe the draw loop through growth, including partial first passes.
   // Use presented intervals so a dropped frame counts against the budget.
   await page.evaluate(() => {
-    const probe = window.growthProbe = { steps: [], peakMb: 0, intervals: [], partial: false };
+    const probe = window.growthProbe = {
+      steps: [], peakMb: 0, intervals: [], partial: false,
+      firstHeroStep: null, growingHeroes: 0, growingUploads: 0,
+    };
     let last = -1;
     const sample = () => {
       const m = window.__landscapeMetrics;
@@ -57,6 +60,11 @@ try {
           last = m.totalFrames;
         }
         if (m.treesSprouted > 0 && m.treesSprouted < 256) probe.partial = true;
+        if (m.loading && m.treesMature < 256 && !m.stats.skipped) {
+          probe.growingUploads = Math.max(probe.growingUploads, m.heroUploads);
+          probe.growingHeroes = Math.max(probe.growingHeroes, m.stats.hero);
+          if (m.stats.hero > 0) probe.firstHeroStep ??= m.growthStepsApplied;
+        }
         if (m.growthStepsApplied !== probe.steps.at(-1)) probe.steps.push(m.growthStepsApplied);
         if (!m.loading) return;
       }
@@ -100,6 +108,8 @@ try {
     firstTreeMs, growthMs, growthStepsApplied, treesMature, compactions, packMs,
     stepsPerSecond: growthStepsApplied * 1000 / growthMs,
     growthP95, peakMb: probe.peakMb, updates: probe.steps.length,
+    firstHeroStep: probe.firstHeroStep, growingHeroes: probe.growingHeroes,
+    growingUploads: probe.growingUploads,
     samples: probe.steps.filter((_, i) => i % Math.ceil(probe.steps.length / 8) === 0),
   };
   console.log('live growth', JSON.stringify(growth));
@@ -158,6 +168,9 @@ try {
   console.log('landscape headless QA:', JSON.stringify(summary));
 
   const failures = [];
+  if (!probe.growingHeroes || !probe.growingUploads) {
+    failures.push('no refined Hero drawn while the valley was growing');
+  }
   if (!probe.partial || !(firstTreeMs > 0 && firstTreeMs < 5000)) {
     failures.push('did not see individual saplings arrive within five seconds');
   }
