@@ -58,3 +58,12 @@ fn light_is_seekable_and_each_term_changes_the_picture() {
         render(&mut renderer, &camera, 256, 256).unwrap().rgba
     );
 }
+
+#[test]
+fn the_pair_is_half_a_period_apart() {
+    let a = Preset::Telperion.parameters().supernatural.light;
+    let b = Preset::Laurelin.parameters().supernatural.light;
+    assert!(a.period > 0.0 && a.depth > 0.0);
+    assert_eq!((a.period, a.depth, a.shape), (b.period, b.depth, b.shape));
+    assert_eq!((b.phase - a.phase).abs(), 0.5);
+}

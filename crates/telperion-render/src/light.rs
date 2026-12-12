@@ -102,11 +102,16 @@ impl Renderer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use telperion_core::presets::Preset;
+
     #[test]
     fn the_two_lights_cross_twice_and_repeat() {
-        let a = Preset::Telperion.parameters().supernatural.light;
-        let b = Preset::Laurelin.parameters().supernatural.light;
+        let a = BloomLight {
+            period: 16.0,
+            depth: 1.0,
+            shape: 0.5,
+            ..BloomLight::NONE
+        };
+        let b = BloomLight { phase: 0.5, ..a };
         assert!(cycle(a, 0.0) > 0.99 && cycle(b, 0.0) < 0.05);
         assert!(cycle(b, a.period / 2.0) > 0.99 && cycle(a, a.period / 2.0) < 0.05);
         for t in [0.25, 0.75] {
