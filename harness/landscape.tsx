@@ -388,12 +388,12 @@ function LandscapeViewer() {
             }
             const windMs = performance.now() - tWind0;
 
-            // Space decodes by at least 45 ms, never more than one per frame.
+            // The bounded renderer queue can hold a look-ahead mesh for 90
+            // frames. Keep feeding visible trees at most once per 45 ms.
             let decodeMs = 0;
             let uploadedThisFrame = false;
             if (
               readyMeshesRef.current.length > 0 &&
-              !active.hasPendingHeroes() &&
               now - lastUploadMs >= 45
             ) {
               const nextMesh = readyMeshesRef.current.shift();
