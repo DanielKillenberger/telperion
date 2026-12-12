@@ -28,6 +28,7 @@ pub struct CommittedNewSeg {
     pub length: f64,
     pub path_len: f64,
     pub pa: f64,
+    pub share: f64,
     pub order: u8,
     pub flags: u8,
     pub init_shoots: u32,
@@ -115,7 +116,7 @@ pub fn plan_proposals(
             SinkKind::Apex => CandPlan::Apex {
                 heading: s.heading_v3(),
                 side: s.side_v3(),
-                steer: steer_dir(s, cand.grad_light, year, traits, mc),
+                steer: steer_dir(s, segs[0].key, cand.grad_light, year, traits, mc),
             },
         }
     }));
@@ -130,7 +131,14 @@ fn steered(h: V3, sd: V3, steer: V3, l_new: f64) -> (V3, V3) {
 
 /// The turn one metre of new shoot steers an apex by: tropism, light seeking
 /// and wander, which the shoot's length only scales.
-fn steer_dir(s: &Segment, grad_light: V3, year: u32, traits: &Traits, mc: &ModelConstants) -> V3 {
+fn steer_dir(
+    s: &Segment,
+    root: u64,
+    grad_light: V3,
+    year: u32,
+    traits: &Traits,
+    mc: &ModelConstants,
+) -> V3 {
     let h = s.heading_v3();
     let sd = s.side_v3();
     let lam_c = traits.lam_clamped(mc);
@@ -149,7 +157,11 @@ fn steer_dir(s: &Segment, grad_light: V3, year: u32, traits: &Traits, mc: &Model
     } else {
         let tip = s.tip_v3();
         let r_h = tip[0].hypot_fixed(tip[1]);
-        let theta = traits.bough_pitch_at(s.pa, r_h);
+        let theta = traits.bough_pitch_at(s.pa, r_h)
+            + (1.0 - s.pa)
+                * traits.branch_activity()
+                * (1.0 - traits.whorl_strength)
+                * (0.26 + 0.35 * f64::from(s.drive));
         let hxy = h[0].hypot_fixed(h[1]);
         let (ux, uy) = if hxy > mc.eps_vec {
             (h[0] / hxy, h[1] / hxy)
@@ -188,14 +200,29 @@ fn steer_dir(s: &Segment, grad_light: V3, year: u32, traits: &Traits, mc: &Model
 
     let trop_perp = sub(u_trop, scale(h, dot(u_trop, h)));
     let eta = wander_perp(key_mix(s.key, u64::from(year), TAG_WANDER, 0), h, sd);
-    // Lateral branches actively steer toward local light gradients and away from
-    // crowded neighbouring foliage so growth organically discovers open 3D space
-    // instead of following a rigid predetermined rail; vertical trunk leaders
-    // keep their authored phototropism.
-    let seek = traits.phototropism + if s.order > 0 { 0.24 } else { 0.0 };
+    let activity = traits.branch_activity();
+    let drift = if s.order == 0 {
+        // Transport the seed's preferred bend with the stem. The slow
+        // oscillation changes curvature without consulting the final age.
+        let phase = unit_f64(root) * std::f64::consts::TAU;
+        let bend = 0.28 + 0.80 * (phase + 0.55 * s.path_len).sin_fixed();
+        let sweep = wander_perp(root ^ TAG_WANDER, h, sd);
+        add(
+            scale(eta, 1.0 - 0.30 * activity),
+            scale(sweep, bend * activity),
+        )
+    } else {
+        eta
+    };
+    let seek = traits.phototropism
+        + if s.order > 0 {
+            (0.24 + 0.4 * traits.phototropism) * activity
+        } else {
+            0.0
+        };
     add(
         add(scale(trop_perp, tau), scale(g_perp, seek)),
-        scale(eta, traits.wander_at(s.pa)),
+        scale(drift, traits.wander_at(s.pa)),
     )
 }
 
@@ -292,6 +319,7 @@ pub fn build_proposal(
                         length: l_epi,
                         path_len,
                         pa: cand.pa_new,
+                        share: cand.share,
                         order: 1,
                         flags: FLAG_ALIVE
                             | if cand.pa_new < 1.0 {
@@ -321,241 +349,182 @@ pub fn build_proposal(
                     cont_parents.push(cand.seg_idx);
                 }
 
-                if cand.do_relay {
-                    let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_RELAY_DOM, 1))
-                        * 2.0
-                        * std::f64::consts::PI;
-                    let ins = traits.insertion_at(s.pa);
-                    let forks = [
-                        (
-                            TAG_RELAY_DOM,
-                            phi0,
-                            mc.relay_dom_angle_frac * ins,
-                            traits.pa_step_yr(s.pa, mc),
-                            s.order,
-                        ),
-                        (
-                            TAG_RELAY_SIS,
-                            phi0 + std::f64::consts::PI,
-                            mc.relay_sis_angle_frac * ins,
-                            (s.pa + mc.relay_pa_frac * pa_step_eff).min(1.0),
-                            s.order.saturating_add(1),
-                        ),
-                    ];
-                    for (tag, phi, ang, pa_f, ord_f) in forks {
-                        let (hf, sf) = tilt_from_frame(h_prime, s_prime, phi, ang);
-                        let tip = add(base, scale(hf, l_new));
-                        let key = key_mix(s.key, u64::from(year), tag, 0);
-                        let init_shoots = traits.birth_n_init(key, l_new, mc);
-                        extras.push(TrialSeg {
-                            parent: cand.seg_idx,
-                            base,
-                            tip,
-                            length: l_new,
-                            leaf_area: f64::from(init_shoots) * a_f,
-                            fine_vol: f64::from(init_shoots) * v_f,
-                            is_stem: ord_f == 0,
-                        });
-                        if record {
-                            meta_segs.push(CommittedNewSeg {
-                                parent: cand.seg_idx,
-                                key,
-                                base,
-                                tip,
-                                heading: hf,
-                                side: sf,
-                                length: l_new,
-                                path_len: s.path_len + l_new,
-                                pa: pa_f,
-                                order: ord_f,
-                                flags: FLAG_ALIVE
-                                    | if pa_f < 1.0 { FLAG_TERMINAL_ALIVE } else { 0 },
-                                init_shoots,
-                                is_epicormic: false,
-                            });
-                        }
-                        total_new_shoots += u64::from(init_shoots);
-                    }
+                // The leader keeps its key as the sister acquires a share.
+                // Recruitment persists in the descendant sinks, so a
+                // tiny first flush cannot resume as a full leader next year.
+                let share = cand.relay;
+                let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_RELAY_DOM, 1))
+                    * std::f64::consts::TAU;
+                let ins = traits.insertion_at(s.pa);
+                let (leader, frame) = if share > 0.0 {
+                    tilt_from_frame(
+                        h_prime,
+                        s_prime,
+                        phi0,
+                        share * mc.relay_dom_angle_frac * ins,
+                    )
                 } else {
-                    let cont_idx = n_base + extras.len();
-                    let cont_tip = add(base, scale(h_prime, l_new));
-                    let cont_key = key_mix(s.key, u64::from(year), TAG_CONT_KEY, 0);
-                    let pa_cont = traits.pa_step_yr(s.pa, mc);
-                    let cont_shoots = traits.birth_n_init(cont_key, l_new, mc);
+                    (h_prime, s_prime)
+                };
+                let cont_idx = n_base + extras.len();
+                let cont_tip = add(base, scale(leader, l_new));
+                let cont_key = key_mix(s.key, u64::from(year), TAG_CONT_KEY, 0);
+                let pa_cont = traits.pa_step_yr(s.pa, mc);
+                let cont_shoots = traits.birth_n_init(cont_key, l_new, mc);
+                extras.push(TrialSeg {
+                    parent: cand.seg_idx,
+                    base,
+                    tip: cont_tip,
+                    length: l_new,
+                    leaf_area: f64::from(cont_shoots) * a_f,
+                    fine_vol: f64::from(cont_shoots) * v_f,
+                    is_stem: s.order == 0,
+                });
+                if record {
+                    meta_segs.push(CommittedNewSeg {
+                        parent: cand.seg_idx,
+                        key: cont_key,
+                        base,
+                        tip: cont_tip,
+                        heading: leader,
+                        side: frame,
+                        length: l_new,
+                        path_len: s.path_len + l_new,
+                        pa: pa_cont,
+                        share: 1.0,
+                        order: s.order,
+                        flags: FLAG_ALIVE
+                            | if pa_cont < 1.0 {
+                                FLAG_TERMINAL_ALIVE
+                            } else {
+                                0
+                            },
+                        init_shoots: cont_shoots,
+                        is_epicormic: false,
+                    });
+                }
+                total_new_shoots += u64::from(cont_shoots);
+
+                // The parent flush is already funded. Its buds can start
+                // arbitrarily small as their recruitment rises from zero.
+                let length = share * l_new;
+                if length > 0.0 {
+                    let key = key_mix(s.key, u64::from(year), TAG_RELAY_SIS, 0);
+                    let skew = unit_f64(key) - 0.5;
+                    let phi = phi0 + std::f64::consts::PI + skew;
+                    let angle = mc.relay_sis_angle_frac * ins * (1.0 + 0.45 * skew);
+                    let (heading, side) = tilt_from_frame(h_prime, s_prime, phi, angle);
+                    let tip = add(base, scale(heading, length));
+                    let init_shoots = traits.birth_n_init(key, length, mc);
                     extras.push(TrialSeg {
                         parent: cand.seg_idx,
                         base,
-                        tip: cont_tip,
-                        length: l_new,
-                        leaf_area: f64::from(cont_shoots) * a_f,
-                        fine_vol: f64::from(cont_shoots) * v_f,
-                        is_stem: s.order == 0,
+                        tip,
+                        length,
+                        leaf_area: f64::from(init_shoots) * a_f,
+                        fine_vol: f64::from(init_shoots) * v_f,
+                        is_stem: false,
                     });
                     if record {
+                        let pa = (s.pa + mc.relay_pa_frac * pa_step_eff).min(1.0);
                         meta_segs.push(CommittedNewSeg {
                             parent: cand.seg_idx,
-                            key: cont_key,
+                            key,
                             base,
-                            tip: cont_tip,
-                            heading: h_prime,
-                            side: s_prime,
-                            length: l_new,
-                            path_len: s.path_len + l_new,
-                            pa: pa_cont,
-                            order: s.order,
-                            flags: FLAG_ALIVE
-                                | if pa_cont < 1.0 {
-                                    FLAG_TERMINAL_ALIVE
-                                } else {
-                                    0
-                                },
-                            init_shoots: cont_shoots,
+                            tip,
+                            heading,
+                            side,
+                            length,
+                            path_len: s.path_len + length,
+                            pa,
+                            share,
+                            order: s.order.saturating_add(1),
+                            flags: FLAG_ALIVE | if pa < 1.0 { FLAG_TERMINAL_ALIVE } else { 0 },
+                            init_shoots,
                             is_epicormic: false,
                         });
                     }
-                    total_new_shoots += u64::from(cont_shoots);
+                    total_new_shoots += u64::from(init_shoots);
+                }
 
-                    let pa_lat = s.pa + pa_step_eff;
-                    let (m_exp, l_lat, t_start) =
-                        traits.lateral_burst(s.pa, l_new, cand.l_cap, cand.g_val, mc);
-                    if pa_lat < 1.0 && l_lat >= mc.min_flush_m {
-                        let m_fl = m_exp.floor();
-                        let m = (m_fl as u32) + u32::from(cand.u_draw < (m_exp - m_fl));
-                        let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_KEY, 999))
-                            * 2.0
-                            * std::f64::consts::PI;
-                        let ins_lat = traits.insertion_at(s.pa);
-                        let p_eff = traits.planarity_at(s.pa);
-                        let bn_p = unit_or(cross(h_prime, s_prime), any_perp(h_prime));
-                        let flank_p = unit_or(cross([0.0, 0.0, 1.0], h_prime), s_prime);
-                        let phi_f = dot(flank_p, bn_p).atan2_fixed(dot(flank_p, s_prime));
-                        let pa_band = if traits.pa_step_branch > 0.10 {
-                            traits.pa_step_branch
+                let pa_lat = s.pa + pa_step_eff;
+                let (m_exp, l_lat, t_start) =
+                    traits.lateral_burst(s.pa, l_new, cand.l_cap, cand.g_val, mc);
+                if pa_lat < 1.0 && l_lat >= mc.min_flush_m {
+                    let expected = m_exp * (1.0 - share);
+                    let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_KEY, 999))
+                        * std::f64::consts::TAU;
+                    let ins_lat = traits.insertion_at(s.pa);
+                    let p_eff = traits.planarity_at(s.pa);
+                    let bn_p = unit_or(cross(leader, frame), any_perp(leader));
+                    let flank_p = unit_or(cross([0.0, 0.0, 1.0], leader), frame);
+                    let phi_f = dot(flank_p, bn_p).atan2_fixed(dot(flank_p, frame));
+                    let whorl = traits.whorl_at(s.pa);
+                    for j in 0..expected.ceil() as u32 {
+                        let lat_key = key_mix(s.key, u64::from(year), TAG_LAT_KEY, u64::from(j));
+                        let bud = super::trait_curves::smoothstep(
+                            0.0,
+                            0.22,
+                            expected - f64::from(j) - 0.78 * cand.u_draw,
+                        );
+                        if bud == 0.0 {
+                            continue;
+                        }
+                        // A bud's rank stays fixed when a neighbour wakes.
+                        let rank =
+                            (f64::from(j) + 0.5 + unit_f64(lat_key) * 0.5) / (expected + 1.0);
+                        let t_base = t_start + (1.0 - t_start) * rank;
+                        let inter = if j % 3 == 2 { whorl } else { 0.0 };
+                        let t_attach = t_base + whorl * (0.83 + 0.16 * rank - t_base)
+                            - inter * (0.55 - 0.34 * rank);
+                        let attach_pos = add(base, scale(leader, t_attach * l_new));
+                        let phi_jitter = (unit_f64(key_mix(lat_key, 4, 5, 6)) - 0.5) * 0.65;
+                        let phi_sp = phi0 + f64::from(j) * traits.phyllotaxis_rad + phi_jitter;
+                        let phi = if p_eff > 0.0 {
+                            let target = phi_f + std::f64::consts::PI * f64::from(j & 1);
+                            let mut d = (target - phi_sp).rem_euclid(std::f64::consts::TAU);
+                            if d > std::f64::consts::PI {
+                                d -= std::f64::consts::TAU;
+                            }
+                            phi_sp + p_eff * d
                         } else {
-                            0.10
+                            phi_sp
                         };
-                        let u_raw = s.pa / pa_band;
-                        let u_w = if u_raw < 0.0 {
-                            0.0
-                        } else if u_raw > 1.0 {
-                            1.0
-                        } else {
-                            u_raw
-                        };
-                        let ws = if traits.whorl_strength < 0.0 {
-                            0.0
-                        } else if traits.whorl_strength > 1.0 {
-                            1.0
-                        } else {
-                            traits.whorl_strength
-                        };
-                        let whorl_w = ws * (1.0 - u_w * u_w * u_w);
-                        let n_whorl_raw = (f64::from(m) * 0.68).ceil() as u32;
-                        let n_whorl = if m <= 3 {
-                            m
-                        } else if n_whorl_raw < 2 {
-                            2
-                        } else if n_whorl_raw > m {
-                            m
-                        } else {
-                            n_whorl_raw
-                        };
-                        let n_inter = m.saturating_sub(n_whorl);
-                        for j in 0..m {
-                            let lat_key =
-                                key_mix(s.key, u64::from(year), TAG_LAT_KEY, u64::from(j));
-                            let t_base =
-                                t_start + (1.0 - t_start) * (f64::from(j + 1) / f64::from(m + 1));
-                            let is_inter = whorl_w > 0.0 && n_inter > 0 && j >= n_whorl;
-                            let t_attach = if whorl_w > 0.0 {
-                                let u_t = unit_f64(key_mix(lat_key, 1, 2, 3));
-                                let t_org = if is_inter {
-                                    let idx_i = j - n_whorl;
-                                    0.28 + 0.50
-                                        * ((f64::from(idx_i) + 0.25 + 0.50 * u_t)
-                                            / f64::from(n_inter))
-                                } else {
-                                    0.83 + 0.16
-                                        * ((f64::from(j) + 0.20 + 0.60 * u_t) / f64::from(n_whorl))
-                                };
-                                t_base + whorl_w * (t_org - t_base)
-                            } else {
-                                t_base
-                            };
-                            let attach_pos = add(base, scale(h_prime, t_attach * l_new));
-                            let phi_jitter = if whorl_w > 0.0 {
-                                (unit_f64(key_mix(lat_key, 4, 5, 6)) - 0.5) * 0.50 * whorl_w
-                            } else {
-                                0.0
-                            };
-                            let phi_sp = phi0 + f64::from(j) * traits.phyllotaxis_rad + phi_jitter;
-                            let phi = if p_eff > 0.0 {
-                                let target = phi_f + std::f64::consts::PI * f64::from(j & 1);
-                                let mut d = (target - phi_sp).rem_euclid(std::f64::consts::TAU);
-                                if d > std::f64::consts::PI {
-                                    d -= std::f64::consts::TAU;
-                                }
-                                phi_sp + p_eff * d
-                            } else {
-                                phi_sp
-                            };
-                            let ins_j = if whorl_w > 0.0 {
-                                let pitch_j =
-                                    (unit_f64(key_mix(lat_key, 7, 8, 9)) - 0.5) * 0.34 * whorl_w
-                                        + if is_inter { 0.08 * whorl_w } else { 0.0 };
-                                let raw_ins = ins_lat + pitch_j;
-                                if raw_ins < 0.35 {
-                                    0.35
-                                } else if raw_ins > 2.20 {
-                                    2.20
-                                } else {
-                                    raw_ins
-                                }
-                            } else {
-                                ins_lat
-                            };
-                            let l_lat_j = if whorl_w > 0.0 {
-                                let u_l = unit_f64(key_mix(lat_key, 10, 11, 12));
-                                let factor = if is_inter {
-                                    0.60 + 0.28 * u_l
-                                } else {
-                                    0.78 + 0.44 * u_l
-                                };
-                                l_lat * (1.0 + whorl_w * (factor - 1.0))
-                            } else {
-                                l_lat
-                            };
-                            let (h_lat, s_lat) = tilt_from_frame(h_prime, s_prime, phi, ins_j);
-                            let lat_tip = add(attach_pos, scale(h_lat, l_lat_j));
-                            let lat_shoots = traits.birth_n_init(lat_key, l_lat_j, mc);
-                            extras.push(TrialSeg {
+                        let pitch = unit_f64(key_mix(lat_key, 7, 8, 9)) - 0.5;
+                        let ins_j = ins_lat * (1.0 + 0.40 * pitch + 0.08 * inter);
+                        let strength = unit_f64(key_mix(lat_key, 10, 11, 12));
+                        let l_lat_j = l_lat * bud * (0.76 + 0.48 * strength) * (1.0 - 0.26 * inter);
+                        let (h_lat, s_lat) = tilt_from_frame(leader, frame, phi, ins_j);
+                        let lat_tip = add(attach_pos, scale(h_lat, l_lat_j));
+                        let lat_shoots = traits.birth_n_init(lat_key, l_lat_j, mc);
+                        extras.push(TrialSeg {
+                            parent: cont_idx,
+                            base: attach_pos,
+                            tip: lat_tip,
+                            length: l_lat_j,
+                            leaf_area: f64::from(lat_shoots) * a_f,
+                            fine_vol: f64::from(lat_shoots) * v_f,
+                            is_stem: false,
+                        });
+                        if record {
+                            meta_segs.push(CommittedNewSeg {
                                 parent: cont_idx,
+                                key: lat_key,
                                 base: attach_pos,
                                 tip: lat_tip,
+                                heading: h_lat,
+                                side: s_lat,
                                 length: l_lat_j,
-                                leaf_area: f64::from(lat_shoots) * a_f,
-                                fine_vol: f64::from(lat_shoots) * v_f,
-                                is_stem: false,
+                                path_len: s.path_len + t_attach * l_new + l_lat_j,
+                                pa: pa_lat,
+                                share: bud,
+                                order: s.order.saturating_add(1),
+                                flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
+                                init_shoots: lat_shoots,
+                                is_epicormic: false,
                             });
-                            if record {
-                                meta_segs.push(CommittedNewSeg {
-                                    parent: cont_idx,
-                                    key: lat_key,
-                                    base: attach_pos,
-                                    tip: lat_tip,
-                                    heading: h_lat,
-                                    side: s_lat,
-                                    length: l_lat_j,
-                                    path_len: s.path_len + t_attach * l_new + l_lat_j,
-                                    pa: pa_lat,
-                                    order: s.order.saturating_add(1),
-                                    flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
-                                    init_shoots: lat_shoots,
-                                    is_epicormic: false,
-                                });
-                            }
-                            total_new_shoots += u64::from(lat_shoots);
                         }
+                        total_new_shoots += u64::from(lat_shoots);
                     }
                 }
             }

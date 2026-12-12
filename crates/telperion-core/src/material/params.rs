@@ -96,7 +96,7 @@ crate::catalogue::rows! {
         /// The furrow strength old bark takes in place of `furrow_strength`,
         /// over the same radius range as its colour: how deep it fissures.
         pub mature_furrow_strength: f64 = "matureFurrowStrength" "-"
-            Bounds::closed(0.0, 1.0) => [Draw] {
+            Bounds::closed(0.0, 1.0) => [Plan, Expand, Draw] {
             wire: 248,
             check: input(Site::Material, 98, "bark mature furrow strength"),
             applies: "`matureRadius` zero, or `ridgeScale` zero",
@@ -105,7 +105,7 @@ crate::catalogue::rows! {
         },
         /// Metres. The radius at which bark starts to turn old; zero means no
         /// wood is old.
-        pub mature_radius: f64 = "matureRadius" "m" Bounds::closed(0.0, 2.0) => [Draw] {
+        pub mature_radius: f64 = "matureRadius" "m" Bounds::closed(0.0, 2.0) => [Plan, Expand, Draw] {
             wire: 249,
             check: input(Site::Material, 99, "bark mature radius"),
             dial: bounded("material_mature_radius", "the metres of radius at which bark starts \
@@ -113,7 +113,7 @@ crate::catalogue::rows! {
         },
         /// Metres. How much further the radius grows before the bark is wholly
         /// old; zero turns it at once.
-        pub mature_span: f64 = "matureSpan" "m" Bounds::closed(0.0, 2.0) => [Draw] {
+        pub mature_span: f64 = "matureSpan" "m" Bounds::closed(0.0, 2.0) => [Plan, Expand, Draw] {
             wire: 250,
             check: input(Site::Material, 100, "bark mature span"),
             applies: "`matureRadius` zero",
@@ -333,7 +333,7 @@ crate::catalogue::rows! {
                 is darkened toward a shaded mass", [0.15, 0.3]),
         },
         /// Circumferential ridge spacing in metres; zero disables relief.
-        pub ridge_scale: f64 = "ridgeScale" "m" Bounds::closed(0.0, 1.0) => [Draw] {
+        pub ridge_scale: f64 = "ridgeScale" "m" Bounds::closed(0.0, 1.0) => [Plan, Expand, Draw] {
             wire: 163,
             check: input(Site::Material, 62, "bark ridge scale"),
             dial: bounded("material_ridge_scale", "the metres between the bark's circumferential \
@@ -349,7 +349,7 @@ crate::catalogue::rows! {
                 metres; larger lengthens and deepens the furrows", [0.15, 0.3]),
         },
         /// Furrow width and depth together; zero leaves tightly packed scales.
-        pub furrow_strength: f64 = "furrowStrength" "-" Bounds::closed(0.0, 1.0) => [Draw] {
+        pub furrow_strength: f64 = "furrowStrength" "-" Bounds::closed(0.0, 1.0) => [Plan, Expand, Draw] {
             wire: 165,
             check: input(Site::Material, 64, "bark furrow strength"),
             applies: "`ridgeScale` zero",

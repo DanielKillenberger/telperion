@@ -8,10 +8,7 @@ use crate::{
     device::{Gpu, Result},
     forest::{
         arena::{FoliageArena, WoodArena, DETAIL_PAGE_FLAG},
-        batch::{
-            coprime_golden_step, ForestBatch, ForestLightUniform, PackFoliageJob, PackWoodJob,
-            WoodPackBuffer,
-        },
+        batch::{coprime_golden_step, ForestBatch, ForestLightUniform, PackFoliageJob, WoodDraws},
         csm::intersects_near_frustum,
         gpu_table::ForestTreeGpu,
         hero_pool::HeroPool,
@@ -118,7 +115,7 @@ struct PackKey {
 pub(super) struct ShadowState {
     key: Option<ShadowKey>,
     reused: bool,
-    pub(super) wood_packs: Vec<WoodPackBuffer>,
+    pub(super) wood_packs: Vec<WoodDraws>,
     pub(super) foliage_packs: BTreeMap<(u32, u32), FoliageBatchSlot>,
     pub(super) bucket_lights: Vec<(Owned, wgpu::BindGroup)>,
     pub(super) detail_bucket_lights: Vec<(Owned, wgpu::BindGroup)>,
@@ -147,10 +144,7 @@ impl ShadowState {
         self.reused
     }
     pub(super) fn wood_bytes(&self) -> u64 {
-        self.wood_packs
-            .iter()
-            .map(WoodPackBuffer::bytes)
-            .sum::<u64>()
+        self.wood_packs.iter().map(WoodDraws::bytes).sum::<u64>()
             + self.detail_light.as_ref().map_or(0, |(b, _)| b.size())
     }
 
@@ -308,25 +302,16 @@ impl ShadowState {
             return Ok(());
         }
 
-        let num_wood_pages = wood_arena.pages().len();
-        while self.wood_packs.len() < num_wood_pages {
-            self.wood_packs.push(WoodPackBuffer::new(gpu));
-        }
-        let mut wood_jobs: Vec<(Vec<PackWoodJob>, u32)> = vec![(Vec::new(), 0); num_wood_pages];
+        WoodDraws::prepare(
+            &mut self.wood_packs,
+            gpu,
+            wood_arena.pages().len(),
+            key.counts.iter().filter_map(|&(i, _)| trees[i].wood_far),
+        )?;
         let mut fol_jobs: BTreeMap<(u32, u32), (Vec<PackFoliageJob>, u32)> = BTreeMap::new();
 
         for &(i, count) in &key.counts {
             let tree = &trees[i];
-            if let Some(span) = tree.wood_far {
-                let (jobs, offset) = &mut wood_jobs[span.page as usize];
-                jobs.push(PackWoodJob {
-                    first_index: span.first_index,
-                    out_offset: *offset,
-                    index_count: span.index_count,
-                    base_vertex: span.base_vertex,
-                });
-                *offset += span.index_count;
-            }
             let Some(base) = tree.foliage else { continue };
             // The selector builds this same resident prefix before sorting the
             // extra placements. A detail page adds limb IDs, never new ranks.
@@ -348,9 +333,6 @@ impl ShadowState {
                 _pad2: 0,
             });
             *offset += count;
-        }
-        for (p, (jobs, total)) in wood_jobs.iter().enumerate() {
-            self.wood_packs[p].prepare(gpu, jobs, *total)?;
         }
         for (&bp, slot) in &mut self.foliage_packs {
             if !fol_jobs.contains_key(&bp) {
@@ -388,15 +370,9 @@ impl ShadowState {
         gpu: &Gpu,
         pass: &mut wgpu::ComputePass<'_>,
         batch: &ForestBatch,
-        wood_arena: &WoodArena,
     ) {
         if !self.dirty {
             return;
-        }
-        for (p, pack) in self.wood_packs.iter().enumerate() {
-            if let Some(src) = wood_arena.page(p as u32).and_then(|pg| pg.indices_buffer()) {
-                batch.dispatch_pack_wood(gpu, pass, src, pack);
-            }
         }
         for slot in self.foliage_packs.values() {
             batch.dispatch_pack_foliage(gpu, pass, &slot.pack);

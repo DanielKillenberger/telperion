@@ -1,6 +1,6 @@
 // Shared GPU view-evaluated forest wood tessellation: evaluates active Mid/Far
 // tree curve segments continuously from camera position, frustum planes, and
-// pixels_per_metre, emitting 40-byte vertices and u32 indices via parallel
+// pixels_per_metre, emitting 44-byte vertices and u32 indices via parallel
 // prefix scan into one shared transient buffer pair for indirect drawing.
 
 struct CurveFrameConfig {
@@ -18,9 +18,7 @@ struct CurveFrameConfig {
 };
 
 struct CurveSegment {
-    tree_id: u32,
     p0: u32,
-    p1: u32,
     flags: u32,
 };
 
@@ -28,7 +26,7 @@ struct CurveJob {
     first_seg: u32,
     seg_count: u32,
     out_offset: u32,
-    _pad: u32,
+    tree_id: u32,
 };
 
 struct ForestTreeGpu {
@@ -57,8 +55,12 @@ struct Point {
 @group(0) @binding(2) var<storage, read> segments: array<CurveSegment>;
 @group(0) @binding(3) var<storage, read> trees: array<ForestTreeGpu>;
 @group(0) @binding(4) var<storage, read> jobs: array<CurveJob>;
-@group(0) @binding(5) var<storage, read_write> seg_counts: array<vec2<u32>>;
-@group(0) @binding(6) var<storage, read_write> seg_offsets: array<vec2<u32>>;
+// One binding keeps emission at WebGPU's eight storage buffers.
+struct SegmentWork {
+    counts_job: vec2<u32>,
+    offsets: vec2<u32>,
+};
+@group(0) @binding(5) var<storage, read_write> work: array<SegmentWork>;
 @group(0) @binding(7) var<storage, read_write> scan_blocks: array<vec2<u32>>;
 @group(0) @binding(8) var<storage, read_write> draw_args: array<atomic<u32>>;
 @group(0) @binding(9) var<storage, read_write> out_vertices: array<f32>;
@@ -79,6 +81,11 @@ const RIBBON_VERTS: u32 = 6u;
 const RIBBON_INDICES: u32 = 12u;
 const MIN_TUBE_SIDES: u32 = 8u;
 const MAX_TUBE_SIDES: u32 = 24u;
+
+// Match standalone perspective coverage, including at the frustum edges.
+fn ribbon_pixels(wp: vec3<f32>) -> f32 {
+    return cfg.forward.w / max(dot(wp - cfg.eye.xyz, cfg.forward.xyz), cfg.eye.w);
+}
 
 fn endpoint_r_px(wp: vec3<f32>, r: f32) -> f32 {
     let dist = length(wp - cfg.eye.xyz);
@@ -146,7 +153,7 @@ fn load_point(i: u32) -> Point {
     return p;
 }
 
-fn find_src_segment(tid: u32) -> u32 {
+fn find_job(tid: u32) -> u32 {
     var lo = 0u;
     var hi = cfg.job_count;
     loop {
@@ -160,8 +167,7 @@ fn find_src_segment(tid: u32) -> u32 {
             hi = mid;
         }
     }
-    let job = jobs[lo];
-    return job.first_seg + (tid - job.out_offset);
+    return lo;
 }
 
 @compute @workgroup_size(256)
@@ -173,21 +179,22 @@ fn count_segments(
     if (tid >= cfg.segment_count || cfg.job_count == 0u) {
         return;
     }
-    let src_id = find_src_segment(tid);
-    let seg = segments[src_id];
+    let job_id = find_job(tid);
+    let job = jobs[job_id];
+    let seg = segments[job.first_seg + (tid - job.out_offset)];
     let p0 = load_point(seg.p0);
-    let p1 = load_point(seg.p1);
+    let p1 = load_point(seg.p0 + 1u);
     let span = p1.centre - p0.centre;
     if (dot(span, span) < 1e-10) {
-        seg_counts[tid] = vec2<u32>(0u, src_id);
+        work[tid].counts_job = vec2<u32>(0u, job_id);
         return;
     }
 
-    let tree = trees[min(seg.tree_id, cfg.max_trees - 1u)];
+    let tree = trees[min(job.tree_id, cfg.max_trees - 1u)];
     let is_fine = (seg.flags & FLAG_FINE_TWIG) != 0u;
     let detail_scale = select(1.0, clamp(tree.wind_meta.w, 0.0, 1.0), is_fine);
     if (is_fine && detail_scale <= 1e-4) {
-        seg_counts[tid] = vec2<u32>(0u, src_id);
+        work[tid].counts_job = vec2<u32>(0u, job_id);
         return;
     }
 
@@ -205,7 +212,7 @@ fn count_segments(
         for (var k = 0u; k < 6u; k++) {
             let pl = cfg.planes[k];
             if (dot(pl.xyz, world_mid) + pl.w < -sphere_r) {
-                seg_counts[tid] = vec2<u32>(0u, src_id);
+                work[tid].counts_job = vec2<u32>(0u, job_id);
                 return;
             }
         }
@@ -225,7 +232,8 @@ fn count_segments(
 
     var verts = 0u;
     var indices = 0u;
-    if (!is_root && r_px < RIBBON_CULL_PX) {
+    if (!is_root && r_px < RIBBON_CULL_PX &&
+        ribbon_weight(max_r, max(ribbon_pixels(wp0), ribbon_pixels(wp1)), is_fine) == 0.0) {
         verts = 0u;
         indices = 0u;
     } else if (r_px < TUBE_START_PX) {
@@ -238,7 +246,7 @@ fn count_segments(
         indices = 3u * (s0 + s1);
     }
     let packed = (verts & 0xFFFFu) | ((indices & 0xFFFFu) << 16u);
-    seg_counts[tid] = vec2<u32>(packed, src_id);
+    work[tid].counts_job = vec2<u32>(packed, job_id);
 }
 
 var<workgroup> scan: array<vec2<u32>, 256>;
@@ -264,13 +272,13 @@ fn scan_local(
     let tid = index_of(group, local);
     var v = vec2<u32>(0u);
     if (tid < cfg.segment_count) {
-        let packed = seg_counts[tid].x;
+        let packed = work[tid].counts_job.x;
         v = vec2<u32>(packed & 0xFFFFu, packed >> 16u);
     }
     scan[local] = v;
     scan_shared(local);
     if (tid < cfg.segment_count) {
-        seg_offsets[tid] = scan[local] - v;
+        work[tid].offsets = scan[local] - v;
     }
     let block = group.x + group.y * cfg.row_groups;
     if (local == 255u && block < cfg.block_count) {
@@ -321,7 +329,7 @@ fn scan_add(
     if (tid >= cfg.segment_count) {
         return;
     }
-    seg_offsets[tid] += scan_blocks[group.x + group.y * cfg.row_groups];
+    work[tid].offsets += scan_blocks[group.x + group.y * cfg.row_groups];
 }
 
 fn write_vertex(
@@ -352,9 +360,13 @@ fn write_vertex(
 
 fn emit_ribbon_end(
     p: Point,
-    drawn_r: f32,
+    radius: f32,
+    taper: f32,
+    fine: bool,
+    pixels: f32,
     tg: vec3<f32>,
     local_eye: vec3<f32>,
+    local_forward: vec3<f32>,
     v_at: u32,
     clear: bool,
     tree_id: u32,
@@ -372,6 +384,11 @@ fn emit_ribbon_end(
     if (dot(across, across) > 1e-10) {
         side = normalize(across);
     }
+    // Restore true width up close, retaining the original distant taper.
+    // Extra sample coverage only moves positions, never the bark input.
+    let weight = ribbon_weight(radius, pixels, fine);
+    let material_r = radius * max(taper, weight);
+    let drawn_r = ribbon_width(radius, pixels, side, local_forward, taper, weight);
     let raw_facing = -view - tg * dot(-view, tg);
     var facing = p.normal;
     if (dot(raw_facing, raw_facing) > 1e-10) {
@@ -385,9 +402,9 @@ fn emit_ribbon_end(
     let a_left = atan2(dot(n_left, p.binormal), dot(n_left, p.normal));
     let a_mid = atan2(dot(n_mid, p.binormal), dot(n_mid, p.normal));
     let a_right = atan2(dot(n_right, p.binormal), dot(n_right, p.normal));
-    write_vertex(v_at + 0u, p.centre - side * drawn_r, n_left, p.along, a_left, drawn_r, clear, tree_id, local_limb);
-    write_vertex(v_at + 1u, p.centre + facing * (drawn_r * 0.85), n_mid, p.along, a_mid, drawn_r, clear, tree_id, local_limb);
-    write_vertex(v_at + 2u, p.centre + side * drawn_r, n_right, p.along, a_right, drawn_r, clear, tree_id, local_limb);
+    write_vertex(v_at + 0u, p.centre - side * drawn_r, n_left, p.along, a_left, material_r, clear, tree_id, local_limb);
+    write_vertex(v_at + 1u, p.centre + facing * (drawn_r * 0.85), n_mid, p.along, a_mid, material_r, clear, tree_id, local_limb);
+    write_vertex(v_at + 2u, p.centre + side * drawn_r, n_right, p.along, a_right, material_r, clear, tree_id, local_limb);
 }
 
 fn emit_zipper(at: u32, a: u32, na: u32, b: u32, nb: u32) {
@@ -429,6 +446,8 @@ fn emit_ring_vertices(
 ) {
     let r = base_r * tube_radius_match(sides);
     let nr = max(r, 1e-5);
+    let load_factor = 0.20 * smoothstep(0.014, 0.075, base_r)
+        + 0.36 * smoothstep(0.0, 0.04, trees[tree_id].curve_shape.x) * smoothstep(0.01, 0.04, base_r);
     for (var k = 0u; k < sides; k++) {
         let angle = TAU * f32(k) / f32(sides);
         let ca = cos(angle);
@@ -441,6 +460,13 @@ fn emit_ring_vertices(
             let a = f32(lobes) * (angle + phase);
             prof = 1.0 + flute_d * cos(a);
             turn = -flute_d * f32(lobes) * sin(a);
+        }
+        // Gravity ellipse and angular derivative, as in section::oval.
+        if (load_factor > 0.0) {
+            let oval = inverseSqrt(1.0 + load_factor * around.y * around.y);
+            let derivative = load_factor * around.y * rad.y * oval * oval * oval;
+            turn = turn * oval + prof * derivative;
+            prof *= oval;
         }
         let w = r * prof;
         let nw = nr * prof;
@@ -475,14 +501,14 @@ fn emit_segments(
     if (tid >= cfg.segment_count) {
         return;
     }
-    let count_rec = seg_counts[tid];
+    let count_rec = work[tid].counts_job;
     let packed = count_rec.x;
     let v_cnt = packed & 0xFFFFu;
     let i_cnt = packed >> 16u;
     if (v_cnt == 0u || i_cnt == 0u) {
         return;
     }
-    let off = seg_offsets[tid];
+    let off = work[tid].offsets;
     let v_off = off.x;
     let i_off = off.y;
     let i_base = atomicLoad(&draw_args[2]);
@@ -498,10 +524,11 @@ fn emit_segments(
     let v_dst = v_base + v_off;
     let i_dst = i_base + i_off;
 
-    let seg = segments[count_rec.y];
+    let job = jobs[count_rec.y];
+    let seg = segments[job.first_seg + (tid - job.out_offset)];
     let p0 = load_point(seg.p0);
-    let p1 = load_point(seg.p1);
-    let tree = trees[min(seg.tree_id, cfg.max_trees - 1u)];
+    let p1 = load_point(seg.p0 + 1u);
+    let tree = trees[min(job.tree_id, cfg.max_trees - 1u)];
     let is_root = (seg.flags & FLAG_ROOT) != 0u;
     let is_trunk = (seg.flags & FLAG_TRUNK) != 0u;
     let is_fine = (seg.flags & FLAG_FINE_TWIG) != 0u;
@@ -532,9 +559,10 @@ fn emit_segments(
             -sin_y,
             cos_y,
         );
+        let local_forward = rotate_y(cfg.forward.xyz, -sin_y, cos_y);
         let taper = select(smoothstep(RIBBON_CULL_PX, RIBBON_FULL_PX, r_px), 1.0, is_root);
-        emit_ribbon_end(p0, r0 * taper, tg, local_eye, v_dst, clear, seg.tree_id, local_limb);
-        emit_ribbon_end(p1, r1 * taper, tg, local_eye, v_dst + 3u, clear, seg.tree_id, local_limb);
+        emit_ribbon_end(p0, r0, taper, is_fine, ribbon_pixels(wp0), tg, local_eye, local_forward, v_dst, clear, job.tree_id, local_limb);
+        emit_ribbon_end(p1, r1, taper, is_fine, ribbon_pixels(wp1), tg, local_eye, local_forward, v_dst + 3u, clear, job.tree_id, local_limb);
         out_indices[i_dst + 0u] = v_dst + 0u;
         out_indices[i_dst + 1u] = v_dst + 1u;
         out_indices[i_dst + 2u] = v_dst + 3u;
@@ -563,13 +591,15 @@ fn emit_segments(
     let twist_rate = tree.curve_shape.y;
     let lobes = u32(max(tree.curve_shape.z, 0.0) + 0.5);
     let inv_h = tree.curve_shape.w;
-    let flute_active = is_trunk && lobes > 0u && lobe_depth != 0.0 && inv_h > 0.0;
-    let flute_d0 = endpoint_flute_depth(r_px0, lobe_depth, flute_active);
-    let flute_d1 = endpoint_flute_depth(r_px1, lobe_depth, flute_active);
+    let flute_active = lobes > 0u && lobe_depth != 0.0 && inv_h > 0.0;
+    let limb0 = mix(smoothstep(0.028, 0.115, r0), 1.0, smoothstep(0.075, 0.15, lobe_depth));
+    let flute_d0 = endpoint_flute_depth(r_px0, lobe_depth * limb0, flute_active);
+    let limb1 = mix(smoothstep(0.028, 0.115, r1), 1.0, smoothstep(0.075, 0.15, lobe_depth));
+    let flute_d1 = endpoint_flute_depth(r_px1, lobe_depth * limb1, flute_active);
     let phase0 = TAU * twist_rate * (p0.along * inv_h);
     let phase1 = TAU * twist_rate * (p1.along * inv_h);
 
-    emit_ring_vertices(p0, r0, f0, slope, s0, flute_d0, lobes, phase0, v_dst, clear, seg.tree_id, local_limb);
-    emit_ring_vertices(p1, r1, f1, slope, s1, flute_d1, lobes, phase1, ring1, clear, seg.tree_id, local_limb);
+    emit_ring_vertices(p0, r0, f0, slope, s0, flute_d0, lobes, phase0, v_dst, clear, job.tree_id, local_limb);
+    emit_ring_vertices(p1, r1, f1, slope, s1, flute_d1, lobes, phase1, ring1, clear, job.tree_id, local_limb);
     emit_zipper(i_dst, v_dst, s0, ring1, s1);
 }

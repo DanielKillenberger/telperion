@@ -2,6 +2,8 @@ import { presetById } from "../src/browser/presets";
 import { WebForestRenderer } from "../src/browser/render/telperion_render.js";
 import { wire } from "../src/browser/wire";
 import {
+  aimFromEye,
+  cameraFromPose,
   eyeOfCamera,
   type CameraPose,
   type GroveCamera,
@@ -26,6 +28,7 @@ export interface LandscapeTreeSpec {
 export interface ResumeBlend {
   readonly from: CameraPose;
   elapsed: number;
+  yawDelta?: number;
 }
 
 export const STAND_PRESET: Record<StandId, { presetId: string; label: string }> = {
@@ -58,34 +61,29 @@ export function stepBlendPose(blend: ResumeBlend, targetPose: CameraPose, dtSec:
 } {
   blend.elapsed += dtSec;
   const u = Math.min(1, blend.elapsed / RESUME_BLEND_S);
+  if (u === 1) return { pose: targetPose, done: true };
   const ease = u * u * (3 - 2 * u);
-  return {
-    pose: {
-      position: lerp3(blend.from.position, targetPose.position, ease),
-      target: lerp3(blend.from.target, targetPose.target, ease),
-    },
-    done: u >= 1,
-  };
+  const position = lerp3(blend.from.position, targetPose.position, ease);
+  const from = cameraFromPose(blend.from);
+  const to = cameraFromPose(targetPose);
+  // Start on the shorter arc. Unwrap against the preceding aim so a
+  // moving tour crossing the opposite heading cannot reverse the turn.
+  const previous = blend.yawDelta ?? 0;
+  const delta = to.yaw - from.yaw - previous;
+  blend.yawDelta = previous + Math.atan2(Math.sin(delta), Math.cos(delta));
+  const target = aimFromEye(position, {
+    ...from,
+    yaw: from.yaw + blend.yawDelta * ease,
+    elevation: from.elevation + (to.elevation - from.elevation) * ease,
+    distance: from.distance + (to.distance - from.distance) * ease,
+  });
+  return { pose: { position, target }, done: false };
 }
 
-export function clampAboveTerrain(cam: GroveCamera, liftTarget = false): GroveCamera {
+export function clampAboveTerrain(cam: GroveCamera): GroveCamera {
   const eye = eyeOfCamera(cam);
   const floor = WebForestRenderer.landscapeTerrainHeight(eye[0], eye[2]) + TERRAIN_CLEARANCE_M;
   if (eye[1] >= floor) return cam;
-  if (!liftTarget) {
-    const ratio = (floor - cam.target[1]) / Math.max(cam.distance, 1e-3);
-    if (ratio <= 0.96) {
-      const clampedEl = Math.min(
-        Math.PI * 0.49,
-        Math.max(cam.elevation, Math.asin(Math.max(-0.96, ratio))),
-      );
-      const next: GroveCamera = { ...cam, elevation: clampedEl };
-      const nextEye = eyeOfCamera(next);
-      const nextFloor =
-        WebForestRenderer.landscapeTerrainHeight(nextEye[0], nextEye[2]) + TERRAIN_CLEARANCE_M;
-      if (nextEye[1] >= nextFloor) return next;
-    }
-  }
   const lift = floor - eye[1];
   return { ...cam, target: [cam.target[0], cam.target[1] + lift, cam.target[2]] };
 }

@@ -404,6 +404,11 @@ fn keyframes(forest: &mut ForestRenderer, refiner: &mut Refiner, dir: &Path) -> 
         mib(mem.undergrowth),
         mib(mem.post),
     );
+    let [bark, leaf] = forest.material_atlas_layers();
+    println!(
+        "material atlas: {} bytes, {bark} live bark layers, {leaf} live leaf layers",
+        mem.material_atlas
+    );
     println!("peak settled keyframe memory: {:.2} MiB", mib(peak_bytes));
     println!("wrote {} keyframes to {}", KEYFRAMES.len(), dir.display());
     Ok(())

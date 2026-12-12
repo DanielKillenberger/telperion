@@ -1,4 +1,4 @@
-//! Bark changes shading, never the bytes that locate a silhouette.
+//! Surface shading alone must not move a wood silhouette.
 mod common;
 use common::surface;
 use telperion_core::{material::MaterialParams, math::Vec3, mesh, surface::SurfaceMesh};
@@ -23,9 +23,14 @@ fn relief_moves_the_light_while_every_wood_mesh_byte_holds() {
     let Some(gpu) = common::gpu() else { return };
     let mut family = common::ordinary();
     family.skeleton.growth.max_nodes = Some(400);
+    // Ridge scale also enables the stem's geometric furrows. Hold those
+    // at zero so this pair isolates the baked relief and roughness.
+    family.material.furrow_strength = 0.0;
+    family.material.mature_furrow_strength = 0.0;
+    let plain_material = family.material;
     let off = mesh::build(&family).unwrap();
     family.material = MaterialParams {
-        ridge_scale: 0.08,
+        ridge_scale: 0.02,
         plate_scale: 0.12,
         roughness_detail: 0.3,
         ..family.material
@@ -43,10 +48,11 @@ fn relief_moves_the_light_while_every_wood_mesh_byte_holds() {
     );
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&off).unwrap();
+    renderer.set_material(plain_material);
     renderer.set_view(View::Bare);
     let camera = Camera {
-        position: Vec3::new(2.5, 2.0, 3.5),
-        target: Vec3::new(0.0, 2.0, 0.0),
+        position: Vec3::new(0.5, 0.6, 0.8),
+        target: Vec3::new(0.0, 0.6, 0.0),
         field_of_view: 38.0,
         near: 0.01,
         far: 100.0,

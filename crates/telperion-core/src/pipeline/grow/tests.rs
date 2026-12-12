@@ -1033,3 +1033,165 @@ fn competition_empty_neighbors_keep_wood_and_foliage_bytes() {
     assert_eq!(a.curve, b.curve);
     assert_eq!(a.foliage.instances, b.foliage.instances);
 }
+
+#[test]
+fn branching_is_dormant_on_an_unbranched_axis() {
+    let mc = ModelConstants::default();
+    let palm = crate::presets::Preset::DatePalm
+        .parameters()
+        .traits
+        .to_traits();
+    assert_eq!(palm.branch_readiness, 0.0);
+    let mut competing = palm;
+    competing.sympodial_abort = 1.0;
+    competing.whorl_strength = 1.0;
+    for seed in 1..=10 {
+        let a = grow_closed_loop(&palm, &mc, seed, 40);
+        let b = grow_closed_loop(&competing, &mc, seed, 40);
+        assert!(a.alive && b.alive);
+        assert!(a
+            .arena
+            .segs
+            .iter()
+            .chain(&b.arena.segs)
+            .all(|s| s.order == 0));
+        assert_eq!(a.sagged.tips, b.sagged.tips);
+    }
+}
+
+#[test]
+fn relay_walk_keeps_the_leader_and_recruits_a_weak_sister_first() {
+    // Fully fund a first flush above the inhibition zone, then check that
+    // the sister stays weak in year two even at minimum apical control.
+    // The sister shares the leader's parent, unlike ordinary laterals.
+    let mut traits = GrowthTraits::default().to_traits();
+    traits.shoot_max_m = 4.5;
+    traits.apical_control = 0.05;
+    let mc = ModelConstants {
+        seed_init_nsc: 10.0,
+        ..Default::default()
+    };
+    let mut previous = 0.0;
+    let mut leader = None;
+    let mut intermediate = false;
+    for tick in 0..=100 {
+        traits.sympodial_abort = f64::from(tick) * 0.01;
+        let g = grow_closed_loop(&traits, &mc, 7, 2);
+        let mut fork = g
+            .arena
+            .segs
+            .iter()
+            .filter(|s| s.parent == 0 && s.birth_year == 1);
+        let primary = fork.next().unwrap();
+        assert_eq!(*leader.get_or_insert(primary.key), primary.key);
+        let mut fraction = 0.0;
+        if let Some(sister) = fork.next() {
+            fraction = sister.length / primary.length;
+            if fraction < 0.5 {
+                assert_eq!(sister.pa, mc.relay_pa_frac * traits.pa_step_eff(&mc));
+                assert!((f64::from(sister.recruitment) - fraction).abs() < 1e-6);
+                assert!(sister.extension(&traits, &mc) <= 1.4 * fraction + 1e-6);
+                let idx = g
+                    .arena
+                    .segs
+                    .iter()
+                    .position(|s| s.key == sister.key)
+                    .unwrap();
+                for child in g.arena.segs.iter().filter(|s| s.parent as usize == idx) {
+                    assert!(child.length <= traits.shoot_max_m * fraction * 1.4);
+                }
+                intermediate = true;
+            }
+        }
+        assert!(
+            (0.0..0.25).contains(&(fraction - previous)),
+            "{tick}: {previous} -> {fraction}"
+        );
+        previous = fraction;
+    }
+    assert!(intermediate && previous > 0.99);
+}
+
+#[test]
+fn readiness_walk_adds_small_buds_without_reseating_their_neighbours() {
+    use super::rng::{norm, sub, V3};
+    use std::collections::HashMap;
+
+    let mc = ModelConstants {
+        seed_init_nsc: 10.0,
+        ..Default::default()
+    };
+    let mut traits = GrowthTraits::default().to_traits();
+    let mut previous = HashMap::<u64, (V3, V3)>::new();
+    for tick in 0..=500 {
+        traits.branch_readiness = f64::from(tick) * 0.01;
+        let g = grow_closed_loop(&traits, &mc, 7, 1);
+        let mut current = HashMap::new();
+        for s in g.arena.segs.iter().filter(|s| s.order > 0) {
+            if let Some((base, tip)) = previous.remove(&s.key) {
+                assert!(norm(sub(base, s.base_v3())) < 0.01);
+                assert!(norm(sub(tip, s.tip_v3())) < 0.03);
+            } else {
+                assert!(s.length < 0.025, "tick {tick}: {}", s.length);
+            }
+            current.insert(s.key, (s.base_v3(), s.tip_v3()));
+        }
+        assert!(previous.is_empty());
+        previous = current;
+    }
+    assert!(previous.len() >= 2);
+}
+
+#[test]
+fn first_lateral_and_relay_begin_at_vanishing_length() {
+    // Bisect first emergence independently of where a lineage's draw places it.
+    // The supporting flush is fully funded and can carry even a tiny new bud.
+    let mc = ModelConstants {
+        seed_init_nsc: 10.0,
+        ..Default::default()
+    };
+    for relay in [false, true] {
+        let mut traits = GrowthTraits::default().to_traits();
+        traits.whorl_strength = 0.0;
+        traits.sympodial_abort = 0.0;
+        if relay {
+            traits.shoot_max_m = 4.5;
+            traits.apical_control = 0.05;
+            traits.branch_readiness = 5.0;
+        }
+        let mut lo = 0.0;
+        let mut hi = if relay { 1.0 } else { 5.0 };
+        let mut first = None;
+        for _ in 0..52 {
+            let mid = (lo + hi) * 0.5;
+            if relay {
+                traits.sympodial_abort = mid;
+            } else {
+                traits.branch_readiness = mid;
+            }
+            let g = grow_closed_loop(&traits, &mc, 7, 1);
+            let bud = g
+                .arena
+                .segs
+                .iter()
+                .find(|s| s.birth_year == 1 && s.order > 0 && (s.parent == 0) == relay);
+            if let Some(s) = bud {
+                hi = mid;
+                first = Some((s.length, s.recruitment));
+                assert!(s.tip_v3().iter().all(|v| v.is_finite()));
+                assert!(s.section.is_finite());
+            } else {
+                lo = mid;
+            }
+        }
+        let (length, share) = first.expect("the bud never emerged");
+        assert!(
+            length > 0.0 && length < 1e-12,
+            "relay={relay} length={length:e}"
+        );
+        assert!(
+            share > 0.0 && share < 1e-12,
+            "relay={relay} share={share:e}"
+        );
+    }
+}

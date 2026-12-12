@@ -712,8 +712,15 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         height: 4.0,
         lobes: 5,
     };
-    let (pts, segs) = pack_detail_tree_curve(0, &curve, &[0, 3]);
+    let (pts, segs) = pack_detail_tree_curve(&curve, &[0, 3]);
     assert_eq!(segs.len(), 2, "both trunk and fine twig must pack");
+    assert_eq!(
+        std::mem::size_of_val(&segs[0]),
+        8,
+        "store only start and flags"
+    );
+    assert_eq!(pts[segs[1].p0 as usize], curve.points[2].pack());
+    assert_eq!(pts[segs[1].p0 as usize + 1], curve.points[3].pack());
     assert_eq!(segs[1].flags >> 8, 3, "fine twig must carry local_limb=3");
 
     let mut page = CurvePage::new();
@@ -726,6 +733,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         & !3;
     page.upload_full(&gpu, hard_limit);
     let span = CurveSpan {
+        tree_id: 0,
         page: 0,
         first_segment,
         segment_count,
@@ -769,42 +777,45 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         near: 0.1,
         far: 500.0,
     };
-    let run_detail =
-        |arena: &mut ForestCurveArena, table: &ForestGpuTable, hash: u64| -> (u32, Vec<f32>) {
-            arena
-                .prepare_selected_with_detail(
-                    &gpu,
-                    table,
-                    &[],
-                    &[(span, 16.0)],
-                    std::slice::from_ref(&page),
-                    hash,
-                    1,
-                    &close_cam,
-                    (1920, 1080),
-                    true,
-                    true,
-                )
-                .expect("prepare detail");
-            let mut enc = gpu.encoder(&Default::default());
-            arena.clear_cursor(&mut enc);
-            {
-                let mut pass = enc.begin_compute_pass(&Default::default());
-                arena.dispatch(&mut pass);
-            }
-            arena.finish(&mut enc);
-            gpu.submit([enc.finish()]);
-            arena.submitted();
-            let (tris, _) = arena.read_drawn_triangles_blocking(&gpu).expect("read");
-            let (vbuf, _, _, _) = arena.draw_targets(false).next().expect("detail vbuf");
-            let raw = read_buffer_head(&gpu, vbuf, FOREST_WOOD_VERTEX_FLOATS * 4 * 64);
-            let floats: Vec<f32> = bytemuck::cast_slice(&raw).to_vec();
-            (tris, floats)
-        };
+    let run_detail = |arena: &mut ForestCurveArena,
+                      table: &ForestGpuTable,
+                      hash: u64,
+                      cam: &Camera|
+     -> (u32, Vec<f32>) {
+        arena
+            .prepare_selected_with_detail(
+                &gpu,
+                table,
+                &[],
+                &[(span, 16.0)],
+                std::slice::from_ref(&page),
+                hash,
+                1,
+                cam,
+                (1920, 1080),
+                true,
+                true,
+            )
+            .expect("prepare detail");
+        let mut enc = gpu.encoder(&Default::default());
+        arena.clear_cursor(&mut enc);
+        {
+            let mut pass = enc.begin_compute_pass(&Default::default());
+            arena.dispatch(&mut pass);
+        }
+        arena.finish(&mut enc);
+        gpu.submit([enc.finish()]);
+        arena.submitted();
+        let (tris, _) = arena.read_drawn_triangles_blocking(&gpu).expect("read");
+        let (vbuf, _, _, _) = arena.draw_targets(false).next().expect("detail vbuf");
+        let raw = read_buffer_head(&gpu, vbuf, FOREST_WOOD_VERTEX_FLOATS * 4 * 64);
+        let floats: Vec<f32> = bytemuck::cast_slice(&raw).to_vec();
+        (tris, floats)
+    };
 
     // At detail_blend = 0.0, fine twig is culled while fluted trunk emits > 0 tris
     // with radial lobe modulation matching `lobe_depth = 0.22`.
-    let (tris_zero, verts_zero) = run_detail(&mut arena, &table, 1);
+    let (tris_zero, verts_zero) = run_detail(&mut arena, &table, 1, &close_cam);
     assert!(
         tris_zero >= 24,
         "close fluted trunk must tessellate finely, got {tris_zero}"
@@ -827,10 +838,37 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         "fluted trunk must modulate radius (min={min_r:.4}, max={max_r:.4})"
     );
 
+    // Coverage moves the silhouette. Test the material radius separately
+    // both on the optical axis and near the edge of a wide lens.
+    let wide = Camera {
+        position: Vec3::new(-0.6, 2.0, 0.4),
+        target: Vec3::new(-0.6, 2.0, 0.0),
+        field_of_view: 2.0 * (540.0_f64 / 64.0).atan().to_degrees(),
+        ..close_cam
+    };
+    for (hash, blend, cam) in [(3, 0.1, &close_cam), (4, 0.3, &wide)] {
+        table.trees_mut()[0].wind_meta[3] = blend;
+        table.sync(&gpu);
+        let (triangles, partial) = run_detail(&mut arena, &table, hash, cam);
+        // The one trunk zipper has one triangle per ring vertex, the
+        // ribbon has four triangles and six vertices. Ignore unused capacity
+        // left over from the preceding view in the shared output buffer.
+        let tip: Vec<_> = partial
+            .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
+            .take(triangles as usize + 2)
+            .filter(|v| v[10].to_bits() == 3)
+            .collect();
+        assert_eq!(tip.len(), 6);
+        for (i, vertex) in tip.iter().enumerate() {
+            let physical = curve.points[2 + i / 3].radius as f32 * blend;
+            assert!((vertex[8] - physical).abs() < 1e-8);
+        }
+    }
+
     // At detail_blend = 1.0, fine twig emits additional geometry cleanly.
     table.trees_mut()[0].wind_meta[3] = 1.0;
     table.sync(&gpu);
-    let (tris_full, _) = run_detail(&mut arena, &table, 2);
+    let (tris_full, _) = run_detail(&mut arena, &table, 2, &close_cam);
     assert!(
         tris_full > tris_zero,
         "detail_blend=1.0 must emit fine twigs ({tris_full} > {tris_zero})"
@@ -839,11 +877,12 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
     // Sub-pixel ribbon taper: compare ribbon emitted at r_px ~ 0.25 vs r_px ~ 0.60
     // on a non-trunk segment (so taper applies).
     curve.runs[0].trunk = false;
-    let (r_pts, r_segs) = pack_detail_tree_curve(0, &curve, &[0, 3]);
+    let (r_pts, r_segs) = pack_detail_tree_curve(&curve, &[0, 3]);
     let mut r_page = CurvePage::new();
     let (rf, rc) = r_page.push_packed(&r_pts, &r_segs);
     r_page.upload_full(&gpu, hard_limit);
     let r_span = CurveSpan {
+        tree_id: 0,
         page: 0,
         first_segment: rf,
         segment_count: rc,
@@ -912,11 +951,12 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
     // 1. Base page + detail page must emit into ONE shared vertex/index buffer pair.
     let base_curve = synthetic_curve(8, 0.25, true);
     let detail_curve = synthetic_curve(8, 0.25, true);
-    let (d_pts, d_segs) = pack_detail_tree_curve(1, &detail_curve, &[0]);
+    let (d_pts, d_segs) = pack_detail_tree_curve(&detail_curve, &[0]);
     let mut d_page = CurvePage::new();
     let (df, dc) = d_page.push_packed(&d_pts, &d_segs);
     d_page.upload_full(&gpu, hard_limit);
     let d_span = CurveSpan {
+        tree_id: 1,
         page: 0,
         first_segment: df,
         segment_count: dc,
@@ -1076,11 +1116,16 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
 
     // 3. Adjoining fluted trunk segments with different endpoint radii (10 px -> 6 px)
     // must emit identical ring vertices at the shared middle point (zero seam).
-    let z_trunk = 10.0;
+    check_shared_ring(&gpu, hard_limit, bounds, ppm, true);
+    check_shared_ring(&gpu, hard_limit, bounds, ppm, false);
+}
+
+fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk: bool) {
+    let z_trunk = if trunk { 10.0 } else { 25.0 };
     let r_mid = 6.0 * z_trunk / ppm;
     let r_bot = 10.0 * z_trunk / ppm;
     let r_top = 4.5 * z_trunk / ppm;
-    let fluted_two_seg = Curve {
+    let mut fluted_two_seg = Curve {
         points: vec![
             CurvePoint {
                 centre: Vec3::new(0.0, 0.0, 0.0),
@@ -1108,7 +1153,7 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
             first: 0,
             count: 3,
             largest_radius: r_bot,
-            trunk: true,
+            trunk,
             parent: u32::MAX,
             section: None,
         }],
@@ -1118,12 +1163,19 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
         lobes: 5,
         ..Curve::default()
     };
-    let (f_pts, f_segs) = pack_detail_tree_curve(0, &fluted_two_seg, &[0]);
-    assert_eq!(f_segs.len(), 2, "two trunk segments");
+    if !trunk {
+        for p in &mut fluted_two_seg.points {
+            p.centre = Vec3::new(p.along - 2.0, 2.0, 0.0);
+            p.normal = Vec3::Y;
+        }
+    }
+    let (f_pts, f_segs) = pack_detail_tree_curve(&fluted_two_seg, &[0]);
+    assert_eq!(f_segs.len(), 2, "two segments");
     let mut f_page = CurvePage::new();
     let (ff, fc) = f_page.push_packed(&f_pts, &f_segs);
-    f_page.upload_full(&gpu, hard_limit);
+    f_page.upload_full(gpu, hard_limit);
     let f_span = CurveSpan {
+        tree_id: 0,
         page: 0,
         first_segment: ff,
         segment_count: fc,
@@ -1131,8 +1183,8 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
     let mut ft = ForestGpuTable::new(&gpu.device.limits());
     push_dummy_tree_row(&mut ft, 0, bounds);
     ft.trees_mut()[0].curve_shape = [0.25, 0.4, 5.0, 0.25];
-    ft.sync(&gpu);
-    let mut fa = ForestCurveArena::new(&gpu);
+    ft.sync(gpu);
+    let mut fa = ForestCurveArena::new(gpu);
     let fcam = Camera {
         position: Vec3::new(0.0, 2.0, z_trunk),
         target: Vec3::new(0.0, 2.0, 0.0),
@@ -1141,7 +1193,7 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
         far: 500.0,
     };
     fa.prepare_selected_with_detail(
-        &gpu,
+        gpu,
         &ft,
         &[],
         &[(f_span, z_trunk * z_trunk)],
@@ -1163,28 +1215,41 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
     fa.finish(&mut fe);
     gpu.submit([fe.finish()]);
     fa.submitted();
-    let _ = fa.read_drawn_triangles_blocking(&gpu).unwrap();
+    let _ = fa.read_drawn_triangles_blocking(gpu).unwrap();
     let (vb, _, ab, _) = fa.draw_targets(false).next().unwrap();
-    let da: [u32; 8] = bytemuck::pod_read_unaligned(&read_buffer_head(&gpu, ab, 32));
+    let da: [u32; 8] = bytemuck::pod_read_unaligned(&read_buffer_head(gpu, ab, 32));
     let v_cnt = da[5] as usize;
-    let raw = read_buffer_head(&gpu, vb, (v_cnt as u64) * FOREST_WOOD_VERTEX_FLOATS * 4);
+    let raw = read_buffer_head(gpu, vb, (v_cnt as u64) * FOREST_WOOD_VERTEX_FLOATS * 4);
     let floats: &[f32] = bytemuck::cast_slice(&raw);
     let mid_verts: Vec<[f32; 3]> = floats
         .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
-        .filter(|v| (v[1] - 2.0).abs() < 1e-4)
+        .filter(|v| {
+            if trunk {
+                (v[1] - 2.0).abs() < 1e-4
+            } else {
+                v[0].abs() < 1e-4
+            }
+        })
         .map(|v| [v[0], v[1], v[2]])
         .collect();
     assert!(
         mid_verts.len() >= 16 && mid_verts.len() % 2 == 0,
-        "expected two matching rings at y=2.0, got {} verts",
+        "expected two matching rings at the joint, got {} verts",
         mid_verts.len()
     );
     let half = mid_verts.len() / 2;
+    if !trunk {
+        // Opposite poles of the gravity ellipse differ only by the odd
+        // flute harmonic. A circular branch or a plain oval fails this.
+        let top = mid_verts[0][1] - 2.0;
+        let bottom = 2.0 - mid_verts[half / 2][1];
+        assert!(top > bottom * 1.05, "missing limb flutes {top} {bottom}");
+    }
     for k in 0..half {
         for c in 0..3 {
             assert!(
                 (mid_verts[k][c] - mid_verts[half + k][c]).abs() < 1e-5,
-                "shared trunk ring vertex {k} mismatch: {:?} vs {:?}",
+                "shared ring vertex {k} mismatch: {:?} vs {:?}",
                 mid_verts[k],
                 mid_verts[half + k]
             );
@@ -1341,6 +1406,10 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
     // scaffold used in the valley. Neither path replaces the trunk.
     let scaffold = rt.trees[0].wood_far.expect("resident wood");
     assert!(
+        rt.shadow_state.wood_bytes() < u64::from(scaffold.index_count) * 4,
+        "shadow draws must reuse the resident indices"
+    );
+    assert!(
         rt.shadow_state.wood_packs[scaffold.page as usize].index_count() >= scaffold.index_count
     );
     assert!(rt.shadow_state.detail_light.is_some());
@@ -1387,11 +1456,12 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
         .max_buffer_size
         .min(rt.gpu.device.limits().max_storage_buffer_binding_size)
         & !3;
-    let (b_pts, b_segs) = pack_detail_tree_curve(0, &off_cam_branch, &[0]);
+    let (b_pts, b_segs) = pack_detail_tree_curve(&off_cam_branch, &[0]);
     let mut b_page = CurvePage::new();
     let (bf, bc) = b_page.push_packed(&b_pts, &b_segs);
     b_page.upload_full(&rt.gpu, hard_limit);
     let b_span = CurveSpan {
+        tree_id: 0,
         page: 0,
         first_segment: bf,
         segment_count: bc,

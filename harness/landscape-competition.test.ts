@@ -60,10 +60,13 @@ test("a skipped draw cannot hide an annual step, even for the last tree", async 
   vi.spyOn(WebForestRenderer, "landscapeSpecsJson").mockReturnValue(JSON.stringify([tree]));
   vi.spyOn(WebForestRenderer, "landscapeNeighborsJson").mockReturnValue("[[]]");
   const metrics = growthMetrics();
+  const eligible = new Map<number, number>();
+  const immature: number[] = [];
   const presented: number[] = [];
   let frames = 0;
   vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => setImmediate(() => {
     // Suppress the first two draws after year one is packed.
+    if (metrics.treesSprouted && !metrics.treesMature) immature.push(eligible.size);
     if (++frames >= 4 && metrics.growthStepsApplied !== metrics.growthStepsPresented) {
       presented.push(metrics.growthStepsApplied);
       metrics.growthStepsPresented = metrics.growthStepsApplied;
@@ -80,8 +83,11 @@ test("a skipped draw cannot hide an annual step, even for the last tree", async 
     growthCompactions: () => 0, compactGrowthArenas() {},
   } as unknown as WebForestRenderer;
   try {
-    await growValley(Promise.resolve(renderer), pool, 64, () => frames < 10, () => {}, new Map(), metrics, true);
+    await growValley(Promise.resolve(renderer), pool, 64, () => frames < 10, () => {}, eligible, metrics, true);
     expect(presented).toEqual([1, 2]);
+    expect(immature.length).toBeGreaterThan(0);
+    expect(immature.every(n => n === 0)).toBe(true);
+    expect(eligible.get(0)).toBe(0);
   } finally {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();

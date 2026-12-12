@@ -148,7 +148,7 @@ pub fn run_pass2a_summer(
         let l_mid = light.sample(mid);
         let p_mid_i = traits.gross_per_m2(l_mid, mid[2], mid_path, mc);
         let c_be_i = traits.break_even_c(path_sap_mid[i], r_ls, n_sap)
-            * traits.clear_be_mult(mid[2], h_tree, is_main[i]);
+            * traits.clear_be_mult(mid[2], h_tree, is_main[i], s.drive);
         c_be_mid[i] = c_be_i;
 
         let a_i = arena.seg_leaf_area(i);
@@ -236,8 +236,8 @@ pub fn run_pass2b_turnover(
             let g_tip = traits.hydraulic_g(tip[2], arena.segs[i].path_len, mc);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], arena.segs[i].path_len, mc);
             let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap)
-                * traits.clear_be_mult(tip[2], h_tree, summer.is_main[i]);
-            let l_cap = traits.shoot_max_m * traits.vigor(arena.segs[i].pa, mc) * g_tip;
+                * traits.clear_be_mult(tip[2], h_tree, summer.is_main[i], arena.segs[i].drive);
+            let l_cap = traits.shoot_max_m * arena.segs[i].extension(traits, mc) * g_tip;
             if p_tip <= c_be_tip || l_cap < mc.min_flush_m {
                 arena.segs[i].flags &= !FLAG_TERMINAL_ALIVE;
             }

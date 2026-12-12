@@ -30,6 +30,22 @@ fn lit(stages: &str) -> String {
     format!("{PRELUDE}\n{WIND}\n{TRANSMISSION}\n{CANOPY}\n{stages}")
 }
 
+pub(crate) fn bark_bake() -> String {
+    [
+        include_str!("shaders/material_bake.wgsl"),
+        include_str!("shaders/bark_bake.wgsl"),
+    ]
+    .join("\n")
+}
+
+pub(crate) fn leaf_bake() -> String {
+    [
+        include_str!("shaders/material_bake.wgsl"),
+        include_str!("shaders/leaf_bake.wgsl"),
+    ]
+    .join("\n")
+}
+
 pub(crate) fn scene() -> String {
     lit(include_str!("shaders/scene.wgsl"))
 }
@@ -78,7 +94,8 @@ pub(crate) fn select() -> String {
 
 pub(crate) fn curve() -> String {
     format!(
-        "{}\n{}\n{}",
+        "{}\n{}\n{}\n{}",
+        include_str!("shaders/ribbon.wgsl"),
         include_str!("shaders/curve.wgsl"),
         include_str!("shaders/curve_walk.wgsl"),
         include_str!("shaders/curve_emit.wgsl")
@@ -90,7 +107,11 @@ pub(crate) fn forest_pack() -> String {
 }
 
 pub(crate) fn forest_curve() -> String {
-    include_str!("shaders/forest_curve.wgsl").to_string()
+    concat!(
+        include_str!("shaders/ribbon.wgsl"),
+        include_str!("shaders/forest_curve.wgsl")
+    )
+    .to_string()
 }
 
 pub(crate) fn forest_foliage_select() -> String {
@@ -101,7 +122,10 @@ pub(crate) fn forest_foliage_select() -> String {
 }
 
 pub(crate) fn forest_wood() -> String {
-    lit(include_str!("shaders/forest_wood.wgsl"))
+    lit(concat!(
+        include_str!("shaders/bark.wgsl"),
+        include_str!("shaders/forest_wood.wgsl")
+    ))
 }
 
 pub(crate) fn forest_foliage() -> String {
@@ -148,6 +172,8 @@ pub(crate) fn forest_post() -> String {
 #[cfg(test)]
 pub(crate) fn all() -> Vec<(&'static str, String)> {
     vec![
+        ("bark bake", bark_bake()),
+        ("leaf bake", leaf_bake()),
         ("scene", scene()),
         ("sky", sky()),
         ("foliage", foliage()),

@@ -35,15 +35,6 @@ fn wrapped(cosine: f32, wrap: f32) -> f32 {
     return max(cosine + wrap, 0.0) / (1.0 + wrap);
 }
 
-/// A thin leaf's diffuse transmission: what reaches its far face, the sun
-/// where the map lets it through and the sky behind, leaving the near face
-/// evenly in every direction. `transmittance` is tint, strength and the
-/// thickness's attenuation together.
-fn diffuse_through(normal: vec3<f32>, to_sun: vec3<f32>, sun: vec3<f32>,
-    visibility: f32, sky_behind: vec3<f32>, transmittance: vec3<f32>) -> vec3<f32> {
-    return transmittance * (sun * (visibility * max(dot(-normal, to_sun), 0.0)) + sky_behind);
-}
-
 /// The share of the sky a cuticle returns toward the eye: Schlick's Fresnel on
 /// the reflectance `f0` at normal incidence, rising to all of it at grazing.
 /// A reflectance of zero returns nothing at any angle.
@@ -86,21 +77,110 @@ fn crown_chord(position: vec3<f32>, direction: vec3<f32>, centre: vec3<f32>,
     radii: vec3<f32>) -> f32 {
     let r = max(radii, vec3<f32>(1e-6));
     let q = (position - centre) / r;
-    let d = direction / r;
-    let a = max(dot(d, d), 1e-12);
-    let b = dot(q, d);
-    let discriminant = b * b - a * (dot(q, q) - 1.0);
-    if (discriminant <= 0.0) {
-        return 0.0;
-    }
-    let root = sqrt(discriminant);
-    let far = (-b + root) / a;
-    let near = max((-b - root) / a, 0.0);
-    return max(far - near, 0.0) * sqrt(a);
+    // Solve in unit-sphere distances directly. The forward interval is
+    // the far crossing clipped to the length of the entire chord.
+    let d = normalize(direction / r);
+    let along = -dot(q,d);
+    let half_span = sqrt(max(0.0, along*along + 1.0 - dot(q,q)));
+    return clamp(along + half_span, 0.0, 2.0*half_span);
 }
 
 /// The share of the sky that reaches a leaf along a direction through the
 /// mass: each crown radius of chord takes `shade` of it, none at zero.
 fn through_crown(chord: f32, shade: f32) -> f32 {
     return max(1.0 - shade * chord, 0.0);
+}
+
+// Same filtered cuticle, sky and ground exchange for either draw path.
+struct LeafLight {
+    above: vec3f,
+    below: vec3f,
+    exposed: f32,
+}
+
+fn leaf_bounce(front: vec3f, wrap: f32) -> vec3f {
+    return min(vec3f(0.88), 0.45*front + vec3f(0.86, 1.0, 0.46)*wrap);
+}
+
+fn leaf_light(sky: vec3f, ground: vec3f, scatter: vec3f, interior: f32,
+    exposed: f32, sun_on_ground: vec3f) -> LeafLight {
+    // Oblique skylight and light returned by neighbouring leaves reach
+    // both hemispheres even when the chord overhead closes. The far face
+    // transmits this diffuse field through the same optical depth as sun.
+    let indirect = sky * (1.0-exposed) * (0.07 + scatter);
+    // The ground returns both skylight and incident sunlight. The same
+    // overhead visibility attenuates the sunlit share under a dense crown.
+    let floor_light = sky + sun_on_ground * exposed;
+    let below = floor_light * ground * (0.5*interior + 0.5*exposed);
+    return LeafLight(sky*exposed + indirect, below + indirect, exposed);
+}
+
+// Light from the horizon wraps onto the near face. Thick tissue returns
+// more of it here as the far face loses transmission.
+fn leaf_ambient(light: LeafLight, y: f32, horizon: vec3f, wrap: f32, thickness: f32) -> vec3f {
+    return mix(light.below,light.above,0.5 + 0.5*y)
+        + horizon * (wrap * (0.45 + 1.6*thickness) * (1.0-0.5*y));
+}
+
+fn leaf_roughness(gloss: f32, relief: f32, grain: f32, variance: f32, subpixel: f32) -> f32 {
+    let rough = clamp(1.0 - 0.74*sqrt(gloss) + 0.12*relief + 0.16*grain, 0.24, 1.0);
+    // Normal variance is stored at eight times its physical value.
+    let squared = min(1.0, rough*rough + variance);
+    return sqrt(mix(squared,1.0,subpixel));
+}
+
+// A smooth reflection crosses the horizon sharply. As variance fills
+// the footprint, converge to the diffuse hemispherical average.
+fn leaf_environment(light: LeafLight, y: f32, rough: f32) -> vec3f {
+    let blur = rough*rough;
+    let span = 0.035 + 0.55*blur;
+    let sky = mix(smoothstep(-span,span,y), 0.5 + 0.5*y, blur);
+    return mix(light.below,light.above,sky);
+}
+
+struct LeafMirrors {
+    back: vec4f,
+    cuticle: f32,
+    rim: f32,
+    polish: f32,
+    sheen: f32,
+}
+
+fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec3f,
+    colour: vec3f, ambient_light: vec3f, through: vec3f, environment: vec3f,
+    underside: vec3f, m: LeafMirrors, front: bool, margin: f32, rough: f32, subpixel: f32) -> vec3f {
+    let back = select(m.back.w,0.0,front);
+    let cosine = max(dot(n,sun),0.0);
+    var glint = vec2f(0.0);
+    var silver = vec2f(0.0);
+    var rim = vec2f(0.0);
+    if (cosine > 0.0 && any(incident > vec3f(0.0))) {
+        if (front && m.cuticle > 0.0) {
+            glint = highlight(n,sun,eye,m.cuticle,rough);
+            glint.x -= subpixel*max(glint.x-m.cuticle,0.0);
+        }
+        if (back > 0.0) {
+            silver = highlight(n,sun,eye,back,m.polish);
+            silver.x *= smoothstep(0.0,0.04,back);
+        }
+        if (m.rim > 0.0 && margin > 0.0) {
+            rim = highlight(n,sun,eye,m.rim,m.polish);
+            rim.x *= smoothstep(0.0,0.04,m.rim);
+        }
+    }
+    let added = silver.x + margin*rim.x;
+    let share = min(1.0, (1.0-glint.x)/max(added,1e-6));
+    let metal = (m.back.rgb*(silver.x*silver.y) + colour*(margin*rim.x*rim.y))*share;
+    // The cuticle and polished back share a grazing angle. Integrate
+    // its Fresnel rise away as the footprint covers the whole surface.
+    let grazing = 1.0 - saturate(abs(dot(n,eye)));
+    let square = grazing*grazing;
+    let rise = square*square*grazing*(1.0-subpixel);
+    let sky_given = back + (1.0-back)*rise*smoothstep(0.0,0.04,back);
+    let sheen_share = select(0.0, m.sheen + (1.0-m.sheen)*rise, m.sheen > 0.0);
+    let cuticle = sheen_share*(1.0-sky_given);
+    let indirect = (colour*ambient_light + through)*(1.0-sky_given-cuticle)
+        + environment*cuticle + underside*m.back.rgb*sky_given;
+    return indirect + direct*colour*(1.0-glint.x-added*share)
+        + incident*cosine*(metal + glint.x*glint.y);
 }

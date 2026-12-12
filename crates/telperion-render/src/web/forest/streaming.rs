@@ -207,14 +207,14 @@ impl WebForestRenderer {
         yaw_rad: f64,
     ) -> std::result::Result<String, JsValue> {
         let family = parsed(family_json).map_err(JsValue::from)?;
-        let built = decode_tree_mesh(mesh_bytes).map_err(js_val)?;
+        let (built, blade) = decode_tree_mesh(mesh_bytes).map_err(js_val)?;
         let leaves = built.foliage.instances.len();
         let wood_points = built.curve.points.len();
         let placement = TreePlacement::new(Vec3::new(x, y, z), yaw_rad);
         let mut live = self.borrow()?;
         let index = live
             .forest
-            .add_tree_streaming(&built, &family, placement)
+            .add_streamed(&built, &family, placement, blade)
             .map_err(js_val)?;
         Ok(json!({
             "index": index,
@@ -237,11 +237,11 @@ impl WebForestRenderer {
         yaw: f64,
     ) -> std::result::Result<(), JsValue> {
         let family = parsed(family_json).map_err(JsValue::from)?;
-        let built = decode_tree_mesh(mesh_bytes).map_err(js_val)?;
+        let (built, blade) = decode_tree_mesh(mesh_bytes).map_err(js_val)?;
         let placement = TreePlacement::new(Vec3::new(x, y, z), yaw);
         self.borrow()?
             .forest
-            .update_tree_streaming(tree_id, &built, &family, placement)
+            .update_streamed(tree_id, &built, &family, placement, blade)
             .map_err(js_val)
     }
 
@@ -298,7 +298,7 @@ impl WebForestRenderer {
         tree_id: u32,
         mesh_bytes: &[u8],
     ) -> std::result::Result<(), JsValue> {
-        let built = decode_tree_mesh(mesh_bytes).map_err(js_val)?;
+        let (built, _) = decode_tree_mesh(mesh_bytes).map_err(js_val)?;
         let mut live = self.borrow()?;
         live.forest
             .submit_hero_mesh(tree_id as usize, Arc::new(built))
@@ -315,7 +315,7 @@ impl WebForestRenderer {
 
     /// Enables hysteresis (`hero_hold = 0.80`, `mid_hold = 0.85`), smooth
     /// distance-coupled detail/foliage/wind glides (`0.06`/frame), and early
-    /// Hero pre-warming (`0.42`) so streamed trees upload quietly before the
+    /// Hero pre-warming (`0.50`) so streamed trees upload quietly before the
     /// close-up ramp begins.
     #[wasm_bindgen(js_name = enableSmoothTransitions)]
     pub fn enable_smooth_transitions(&self) {

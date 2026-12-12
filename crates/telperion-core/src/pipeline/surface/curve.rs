@@ -289,7 +289,7 @@ fn clusters(curve: &Curve, index: u32, run: &CurveRun, out: &mut Vec<CurveCluste
             bounds,
             largest_radius: largest,
             smallest_radius: smallest,
-            errors: ladder(span, curve.twisting()),
+            errors: ladder(span, curve),
         });
         if end + 1 >= points.len() {
             break;
@@ -309,9 +309,9 @@ fn ring_extent(p: &CurvePoint) -> Vec3 {
 
 impl Curve {
     /// How fast twisting lobes turn, in lobe radians a metre along, and
-    /// their depth: (0, 0) where the outline is round or does not twist.
+    /// their depth, including the depth of untwisted flutes.
     pub(super) fn twisting(&self) -> (f64, f64) {
-        if self.lobes == 0 || self.lobe_depth == 0.0 || self.twist_rate == 0.0 {
+        if self.lobes == 0 || self.lobe_depth == 0.0 {
             return (0.0, 0.0);
         }
         let rate = std::f64::consts::TAU * self.twist_rate / self.height;
@@ -323,7 +323,16 @@ impl Curve {
 /// `2^k`-th point and the last, and a point it leaves out is measured from
 /// the line between its kept neighbours at its share of the distance along,
 /// in centre and radius together.
-fn ladder(span: &[CurvePoint], (twist, depth): (f64, f64)) -> [f32; LEVELS] {
+fn ladder(span: &[CurvePoint], curve: &Curve) -> [f32; LEVELS] {
+    let (twist, depth) = curve.twisting();
+    // Track the narrow axis independently so taper of the ellipse cannot
+    // cancel taper of the flutes. Upright rings have no contraction.
+    let crest = |r: f64| r * depth * super::section::fluting(r, depth);
+    let contraction = |p: &CurvePoint| {
+        let tilt = (p.normal.y * p.normal.y + p.binormal.y * p.binormal.y).sqrt();
+        let scale = super::section::oval(p.radius, curve.lobe_depth, 0.0, tilt).0;
+        (p.radius + crest(p.radius)) * (1.0 - scale)
+    };
     let mut errors = [0.0f32; LEVELS];
     let last = span.len() - 1;
     for k in 1..LEVELS {
@@ -334,6 +343,8 @@ fn ladder(span: &[CurvePoint], (twist, depth): (f64, f64)) -> [f32; LEVELS] {
             let b = (a + step).min(last);
             let (pa, pb) = (&span[a], &span[b]);
             let length = (pb.along - pa.along).max(1e-12);
+            let (oa, ob) = (contraction(pa), contraction(pb));
+            let (ca, cb) = (crest(pa.radius), crest(pb.radius));
             for p in &span[a + 1..b] {
                 let t = ((p.along - pa.along) / length).clamp(0.0, 1.0);
                 let line = pa.centre + (pb.centre - pa.centre) * t;
@@ -342,7 +353,11 @@ fn ladder(span: &[CurvePoint], (twist, depth): (f64, f64)) -> [f32; LEVELS] {
                 // rings' phases stands `R·|d|·min(2, (nΔφ)²/8)` off it.
                 let phase = twist * (pb.along - pa.along);
                 let lobes = p.radius * depth * (phase * phase / 8.0).min(2.0);
-                worst = worst.max(p.centre.distance(line) + (p.radius - radius).abs() + lobes);
+                let taper = (crest(p.radius) - (ca + (cb - ca) * t)).abs();
+                let oval = (contraction(p) - (oa + (ob - oa) * t)).abs();
+                worst = worst.max(
+                    p.centre.distance(line) + (p.radius - radius).abs() + lobes + taper + oval,
+                );
             }
             a = b;
         }

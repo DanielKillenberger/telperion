@@ -937,9 +937,27 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". max ( 0 . 46 / pixels )",
+    "classification": "algorithm",
+    "reason": "A perspective ribbon gains subpixel raster coverage near the viewer. Geometry counts and the grown radius are unchanged."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
     "site": "const SCALES : [ f64 ;",
     "classification": "algorithm",
     "reason": "The error scales a budget may draw at (host decision 2): a frame over budget coarsens evenly and names its scale; past the last it is refused by name. It limits drawing, never the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
+    "site": "for k in 0 . . LEVELS {",
+    "classification": "algorithm",
+    "reason": "Size the drawing buffers for every possible ring reduction level of this cluster. The number of clusters and the tree's growth are unrestricted."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
+    "site": ". min ( 0 . 075 )",
+    "classification": "algorithm",
+    "reason": "The gravity ellipse stops changing above 75 mm radius. Its curvature bound needs only radii within that transition. Actual ring radii and growth remain unrestricted."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",

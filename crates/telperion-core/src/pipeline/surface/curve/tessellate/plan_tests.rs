@@ -34,7 +34,7 @@ fn a_lobed_ring_takes_the_sides_its_outline_needs() {
             height: 1.0,
             ..Curve::default()
         };
-        let n = sides(rho * (1.0 + depth), 0.25, curve.bend());
+        let n = sides(rho * (1.0 + depth), 0.25, curve.bend(depth));
         let off = polygon_error(rho, lobes, depth, n);
         assert!(
             off <= 0.25,
@@ -136,4 +136,212 @@ fn parallel_tangents_on_a_bent_stretch_are_still_cut() {
         "{m} pieces stand {} px off",
         worst * 1000.0
     );
+}
+
+#[test]
+fn tighter_piece_count_holds_the_chord_error_at_fluted_elbows() {
+    let mut pair = straight(2, 1.0);
+    let mut saved = false;
+    for (start, end) in [(0.4, 0.4), (0.25, -0.5), (0.0, 0.2), (-0.6, 0.9)] {
+        for (point, angle) in pair.iter_mut().zip([start, end]) {
+            let (s, c) = f64::sin_cos(angle);
+            point.normal = Vec3::new(c, -s, 0.0);
+        }
+        let (a, b) = (&pair[0], &pair[1]);
+        for pixels in [2.0, 8.5, 20.0, 50.0, 500.0, 2000.0] {
+            let viewer = Viewer {
+                eye: Vec3::Z,
+                forward: Vec3::Z * -1.0,
+                pixels_per_metre: pixels,
+                near: 0.01,
+                orthographic: true,
+                planes: None,
+            };
+            let old = pieces(a, b, &viewer, 0.25, 0.0);
+            for depth in [0.005, 0.015, 0.05] {
+                let m = exact_pieces(a, b, &viewer, 0.25, 0.0, depth) as usize;
+                assert!(m <= old);
+                saved |= m < old;
+                let at = |j: f64| hermite(a, b, j / m as f64).centre;
+                for j in 0..m {
+                    let (lo, hi) = (at(j as f64), at((j + 1) as f64));
+                    for k in 1..32 {
+                        let t = k as f64 / 32.0;
+                        assert!(lo.lerp(hi, t).distance(at(j as f64 + t)) * pixels <= 0.25);
+                    }
+                }
+            }
+        }
+    }
+    assert!(saved);
+}
+
+#[test]
+fn tapering_flutes_resolve_the_changing_crest() {
+    let mut points = straight(3, 1.0);
+    for (p, radius) in points.iter_mut().zip([0.115, 0.0715, 0.028]) {
+        p.radius = radius;
+    }
+    let curve = Curve {
+        points,
+        height: 1.0,
+        lobes: 4,
+        lobe_depth: 0.05,
+        ..Default::default()
+    };
+    let errors = super::super::super::ladder(&curve.points, &curve);
+    assert!(errors[1] >= 0.0010874, "missing crest deviation {errors:?}");
+    let viewer = Viewer {
+        eye: Vec3::new(0.0, 0.0, 10.0),
+        forward: Vec3::new(0.0, 0.0, -1.0),
+        pixels_per_metre: 1000.0,
+        near: 0.01,
+        orthographic: true,
+        planes: None,
+    };
+    let count = exact_pieces(
+        &curve.points[0],
+        &curve.points[2],
+        &viewer,
+        0.25,
+        curve.outline(&curve.points[0], &curve.points[2]),
+        curve.lobe_depth,
+    );
+    let crest = |t: f64| {
+        let radius = 0.115 - 0.087 * t;
+        radius * (1.0 + 0.05 * crate::pipeline::surface::section::fluting(radius, 0.05))
+    };
+    for i in 0..1000 {
+        let t = i as f64 / 1000.0;
+        let s = (count * t).floor();
+        let a = crest(s / count);
+        let b = crest((s + 1.0) / count);
+        assert!((crest(t) - (a + (b - a) * (count * t - s))).abs() <= 0.00025);
+    }
+}
+
+#[test]
+fn horizontal_taper_resolves_the_narrow_axis() {
+    let mut points = straight(3, 1.0);
+    for (p, r) in points.iter_mut().zip([0.029, 0.0195, 0.01]) {
+        p.centre = Vec3::Z * p.along;
+        p.binormal = Vec3::new(0.0, 1.0, 0.0);
+        p.radius = r;
+    }
+    let curve = Curve {
+        points,
+        height: 1.0,
+        lobes: 4,
+        lobe_depth: 0.05,
+        ..Default::default()
+    };
+    let errors = super::super::super::ladder(&curve.points, &curve);
+    let axis = |t: f64| {
+        let mut p = curve.points[0];
+        p.radius = 0.029 - 0.019 * t;
+        curve.vertex(&p, 0.0, 0.0).0.x
+    };
+    let off = (axis(0.5) - 0.5 * (axis(0.0) + axis(1.0))).abs();
+    assert!(errors[1] as f64 >= off - 1e-9, "{errors:?} for {off} m");
+    let viewer = Viewer {
+        eye: Vec3::Z,
+        forward: Vec3::Z * -1.0,
+        pixels_per_metre: 1000.0,
+        near: 0.01,
+        orthographic: true,
+        planes: None,
+    };
+    let count = exact_pieces(
+        &curve.points[0],
+        &curve.points[2],
+        &viewer,
+        0.25,
+        curve.outline(&curve.points[0], &curve.points[2]),
+        curve.lobe_depth,
+    );
+    for i in 0..1000 {
+        let t = f64::from(i) / 1000.0;
+        let s = (count * t).floor();
+        let a = axis(s / count);
+        let b = axis((s + 1.0) / count);
+        assert!((axis(t) - (a + (b - a) * (count * t - s))).abs() <= 0.00025);
+    }
+}
+
+fn taper_fixture(points: Vec<CurvePoint>, pixels: f64) -> (Curve, Viewer) {
+    let run = CurveRun {
+        first: 0,
+        count: points.len() as u32,
+        trunk: true,
+        parent: u32::MAX,
+        section: None,
+        largest_radius: points[0].radius,
+    };
+    let viewer = Viewer {
+        eye: Vec3::Z,
+        forward: Vec3::Z * -1.0,
+        pixels_per_metre: pixels,
+        near: 0.01,
+        orthographic: true,
+        planes: None,
+    };
+    (Curve::of_runs(points, vec![run]), viewer)
+}
+
+#[test]
+fn taper_demand_covers_a_reduced_stretch_crossing_the_ellipse_transition() {
+    let mut points = straight(3, 0.46);
+    points[1].along = 0.44;
+    points[1].centre.y = 0.44;
+    for (p, r) in points.iter_mut().zip([0.30, 0.08, 0.07]) {
+        p.radius = r;
+    }
+    let (curve, viewer) = taper_fixture(points, 1000.0);
+    for error in [0.5, 1.0, 2.0, 4.0] {
+        let actual = curve.plan(0, &viewer, error).unwrap().rings.len() as u64;
+        let reserved = curve.demand().at(viewer.pixels_per_metre, error)[0];
+        assert!(reserved >= actual, "{reserved} rings reserved for {actual}");
+    }
+}
+
+#[test]
+fn taper_ellipse_stays_within_the_angular_error() {
+    let mut points = straight(2, 1.0);
+    let (s, c) = (std::f64::consts::PI / 24.0).sin_cos();
+    for p in &mut points {
+        p.centre = Vec3::Z * p.along;
+        p.normal = Vec3::new(s, c, 0.0);
+        p.binormal = Vec3::new(-c, s, 0.0);
+        p.radius = 0.04;
+    }
+    let (mut curve, viewer) = taper_fixture(points, 600.0);
+    curve.lobe_depth = 0.05;
+    let n = curve.plan(0, &viewer, 0.5).unwrap().rings[0].sides;
+    let step = std::f64::consts::TAU / f64::from(n);
+    let at = |t| curve.vertex(&curve.points[0], t, 0.0).0;
+    for i in 0..n {
+        let a = f64::from(i) * step;
+        let off =
+            at(a + 0.5 * step).distance(at(a).lerp(at(a + step), 0.5)) * viewer.pixels_per_metre;
+        assert!(off <= 0.25, "{n} sides stand {off} px off");
+    }
+}
+
+#[test]
+fn a_shaped_cell_has_no_gravity_ellipse() {
+    let mut points = straight(2, 1.0);
+    for p in &mut points {
+        p.centre = Vec3::Z * p.along;
+        p.binormal = Vec3::new(0.0, 1.0, 0.0);
+    }
+    let (mut curve, viewer) = taper_fixture(points, 260.0);
+    curve.runs[0].section = Some(0);
+    let plan = curve.plan(0, &viewer, 0.5).unwrap();
+    assert_eq!(plan.rings[0].sides, 24);
+    let world = Viewer {
+        pixels_per_metre: 1.0,
+        ..viewer
+    };
+    let coarse = curve.plan_coarse(0, &world, 0.000007).unwrap().unwrap();
+    assert_eq!(coarse.rings[0].sides, 384);
 }

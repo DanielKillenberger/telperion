@@ -663,7 +663,8 @@ mod tests {
             format: crate::STILL_FORMAT,
             samples: 1,
         };
-        let shadow = crate::shadow::Shadow::new(&gpu);
+        let atlas = crate::material_atlas::MaterialAtlas::new(&gpu);
+        let shadow = crate::shadow::Shadow::new(&gpu, &atlas);
         let scene = crate::scene::Scene::new(&gpu, surface, &shadow);
         let wind = crate::wind::WindGpu::new(&gpu);
         let mut foliage =

@@ -362,6 +362,8 @@ pub fn apply_commit(
         arena.segs.push(Segment {
             parent: m.parent as u32,
             key: m.key,
+            drive: arena.segs[m.parent].child_drive(m.key, m.order),
+            recruitment: arena.segs[m.parent].recruitment * m.share as f32,
             base: to_f32(m.base),
             tip: to_f32(m.tip),
             heading: to_f32(m.heading),

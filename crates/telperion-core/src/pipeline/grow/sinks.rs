@@ -29,10 +29,11 @@ pub struct SinkCandidate {
     pub l_cap: f64,
     pub g_val: f64,
     pub room: u32,
-    pub do_relay: bool,
+    pub relay: f64,
     pub u_draw: f64,
     pub grad_light: V3,
     pub pa_new: f64,
+    pub share: f64,
 }
 
 /// Pass 3: compute non-compounding sink weights, exact `c_est`, and pre-drawn keyed uniforms.
@@ -72,17 +73,18 @@ pub fn build_sink_candidates(
         let g_mid = traits.hydraulic_g(mid[2], mid_path, mc);
         let p_mid = traits.gross_per_m2(l_mid, mid[2], mid_path, mc);
         let c_be_mid = traits.break_even_c(path_sap_mid[i], r_ls, n_sap)
-            * traits.clear_be_mult(mid[2], h_tree, is_main[i]);
+            * traits.clear_be_mult(mid[2], h_tree, is_main[i], s.drive);
 
         // 1. Living terminal apex sink.
         if s.terminal_alive() {
             let tip = s.tip_v3();
             let l_tip = light.sample(tip);
             let g_tip = traits.hydraulic_g(tip[2], s.path_len, mc);
+            let g_lateral = g_tip * f64::from(s.recruitment);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], s.path_len, mc);
             let c_be_tip = traits.break_even_c(path_sap_tip[i], r_ls, n_sap)
-                * traits.clear_be_mult(tip[2], h_tree, is_main[i]);
-            let v_self = traits.vigor(s.pa, mc);
+                * traits.clear_be_mult(tip[2], h_tree, is_main[i], s.drive);
+            let v_self = s.extension(traits, mc);
             let l_cap = traits.shoot_max_m * v_self * g_tip;
             if p_tip > c_be_tip && l_cap >= mc.min_flush_m {
                 let e_k = ((p_tip - c_be_tip) / traits.p_max).clamp(0.0, 1.0);
@@ -93,8 +95,16 @@ pub fn build_sink_candidates(
                 } else {
                     0.0
                 };
-                let do_relay = u_abort < p_relay;
-                let n_fork = if do_relay { 2.0 } else { 1.0 };
+                // A more dominant axis yields less to its competitor. Spread
+                // each keyed bud's recruitment over a band of abortion rates.
+                let pressure = p_relay * (1.0 - 0.65 * (1.0 - p_relay) * f64::from(s.drive));
+                let relay = traits.branch_activity()
+                    * super::trait_curves::smoothstep(
+                        0.64 * u_abort,
+                        0.05 + 0.95 * u_abort,
+                        pressure,
+                    );
+                let n_fork = 1.0 + relay;
                 let n_b = traits.cauline_frac.clamp(0.0, 1.0)
                     * mc.init_fill_frac
                     * mc.spray_pack
@@ -102,10 +112,10 @@ pub fn build_sink_candidates(
 
                 let pa_lat = s.pa + pa_step_eff;
                 let (m_lat_cap, l_lat_full, _) =
-                    traits.lateral_burst(s.pa, l_cap, l_cap, g_tip, mc);
-                let (m_full, n_bl) = if !do_relay && pa_lat < 1.0 && l_lat_full >= mc.min_flush_m {
+                    traits.lateral_burst(s.pa, l_cap, l_cap, g_lateral, mc);
+                let (m_full, n_bl) = if pa_lat < 1.0 && l_lat_full >= mc.min_flush_m {
                     (
-                        m_lat_cap,
+                        m_lat_cap * (1.0 - relay),
                         traits.cauline_frac.clamp(0.0, 1.0)
                             * mc.init_fill_frac
                             * mc.spray_pack
@@ -116,7 +126,7 @@ pub fn build_sink_candidates(
                 };
                 let a_est = (n_fork * n_b + m_full * n_bl) * a_f;
                 let l_est = n_fork * l_cap + m_full * l_lat_full;
-                let prim_wood_c = if s.order == 0 && !do_relay {
+                let prim_wood_c = if s.order == 0 {
                     traits.primary_section_floor() * l_cap * traits.c_wood_cr()
                 } else {
                     0.0
@@ -133,20 +143,23 @@ pub fn build_sink_candidates(
                         c_est,
                         ref_share: 0.0,
                         l_cap,
-                        g_val: g_tip,
+                        g_val: g_lateral,
                         room: 0,
-                        do_relay,
+                        relay,
                         u_draw: unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_DRAW, 0)),
                         grad_light: {
                             let gl = light.gradient(tip);
                             let gc = light.crowding_avoidance(tip);
+                            let gap = light.canopy_gap(tip);
+                            let reach = 1.2 * traits.branch_activity();
                             [
-                                gl[0] + 0.30 * gc[0],
-                                gl[1] + 0.30 * gc[1],
+                                gl[0] + 0.30 * gc[0] + reach * gap[0],
+                                gl[1] + 0.30 * gc[1] + reach * gap[1],
                                 gl[2] + 0.30 * gc[2],
                             ]
                         },
                         pa_new: s.pa,
+                        share: 1.0,
                     });
                 }
             }
@@ -169,10 +182,11 @@ pub fn build_sink_candidates(
                         l_cap: 0.0,
                         g_val: g_mid,
                         room,
-                        do_relay: false,
+                        relay: 0.0,
                         u_draw: unit_f64(key_mix(s.key, u64::from(year), TAG_BEARER_DRAW, 0)),
                         grad_light: [0.0; 3],
                         pa_new: s.pa,
+                        share: 1.0,
                     });
                 }
             }
@@ -183,7 +197,8 @@ pub fn build_sink_candidates(
         if s.dormant_buds >= 1.0 && p_mid > c_be_mid && s.peak_distal_leaf > 0.0 {
             let delta_loss =
                 (1.0 - a_above_summer[i] / s.peak_distal_leaf.max(1e-3)).clamp(0.0, 1.0);
-            let p_wake = mc.r_wake
+            let p_wake = traits.branch_activity()
+                * mc.r_wake
                 * s.length
                 * (delta_loss * delta_loss)
                 * (l_mid / (l_mid + traits.light_half))
@@ -193,7 +208,8 @@ pub fn build_sink_candidates(
                 let pa_epi =
                     s.pa.max(pa_step_eff.max(mc.epi_pa_floor).min(mc.epi_pa_cap))
                         .min(1.0);
-                let v_epi = traits.vigor(pa_epi, mc);
+                let share = super::trait_curves::smoothstep(0.0, mc.r_wake, p_wake - u_wake);
+                let v_epi = traits.vigor(pa_epi, mc) * share * f64::from(s.recruitment);
                 let l_cap_epi = traits.shoot_max_m * v_epi * g_mid;
                 if l_cap_epi >= mc.min_flush_m {
                     let e_k = ((p_mid - c_be_mid) / traits.p_max).clamp(0.0, 1.0);
@@ -212,10 +228,11 @@ pub fn build_sink_candidates(
                             l_cap: l_cap_epi,
                             g_val: g_mid,
                             room: 0,
-                            do_relay: false,
+                            relay: 0.0,
                             u_draw: 0.0,
                             grad_light: [0.0; 3],
                             pa_new: pa_epi,
+                            share,
                         });
                     }
                 }

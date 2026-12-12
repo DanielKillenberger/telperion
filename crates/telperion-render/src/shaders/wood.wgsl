@@ -55,22 +55,31 @@ fn depth_fade(@builtin(position) clip: vec4<f32>) {
 }
 
 
-// Filter the physical footprint, not atan2's discontinuous derivative. Both
-// grain directions resolve at the same surface scale on a trunk and a limb.
-// A lenticel's groove is cut into the same height, where the row has one.
-// A lenticel's groove is cut into the same height, where the row has one.
-// Read at the footprint given; a cell wider than twice the groove's depth
-// across shares the fragment's one read of it (fn-71 round 4), the bowl
-// being under the cell either way.
-fn bark_groove(circle: vec2<f32>, along: f32, radius: f32, footprint: vec2<f32>) -> f32 {
+// Explicit LOD for the dependent reads along the view ray. The final
+// shading sample still uses the two full anisotropic footprints.
+fn bark_groove(circle: vec2f, along: f32, radius: f32, footprint: vec2f) -> f32 {
     if (!SMOOTH_BARK || u.lenticel.z <= 0.0 || u.lenticel.y <= 0.0) { return 0.0; }
     return lenticel_groove(circle, along, radius, footprint);
 }
 
-fn bark_height(circle: vec2<f32>, along: f32, radius: f32, footprint: vec2<f32>,
+fn bark_height(circle: vec2f, along: f32, radius: f32, footprint: vec2f,
     groove: f32) -> f32 {
-    return bark_field_filtered(circle, along, radius, u.bark_detail.x, u.bark_detail.y,
-        footprint, bark_furrow(radius), u.plate, vec3(u.bark_structure.xw, u.peel.w)) - groove;
+    let uv = bark_coords(circle, along, radius);
+    let lod = log2(max(1.0, max(footprint.x / 0.36, footprint.y / 0.48) * 512.0));
+    let layer = i32(u.atlas_layers.x);
+    let a = textureSampleLevel(bark_atlas_a, bark_repeat, uv.xy, layer, lod).z;
+    let b = textureSampleLevel(bark_atlas_a, bark_repeat, uv.zw, layer, lod).z;
+    let height = mix(a, b, smoothstep(0.22, 0.78, circle.x * circle.x)) - 128.0 / 255.0;
+    return parallax_scale(radius) * (0.0038 * height - groove);
+}
+
+fn parallax_scale(radius: f32) -> f32 {
+    let ridge = u.bark_detail.x;
+    // Domes and lifted edges stand proud in the view-ray walk. These
+    // authored controls are per draw, independent of the baked layer.
+    let proud = smoothstep(0.0, 0.01, u.plate.x) * (u.plate.z + u.plate.w);
+    return bark_relief(radius, ridge) * smoothstep(0.0, 0.02, ridge)
+        * (0.32 + 0.75 * bark_furrow(radius)) * (1.0 + 0.20 * proud);
 }
 
 // How old the bark is at a radius: none below the row's start radius, all
@@ -85,50 +94,6 @@ fn bark_age(radius: f32) -> f32 {
 fn bark_furrow(radius: f32) -> f32 {
     return select(u.bark_detail.w, mix(u.bark_detail.w, u.mature.w, bark_age(radius)),
         u.mature_radius.x > 0.0);
-}
-
-// A furrow floor is dark because its own crest stands between it and the sun.
-// Walk the height field across the surface towards the sun, and compare what
-// the bark rises to against what the sun ray rises to over the same ground.
-// No new light and no second map: the field already in hand answers it, and
-// the asymmetry a cavity term cannot give comes out of the walk's direction.
-fn bark_shade(surface: vec3<f32>, sx: vec3<f32>, sy: vec3<f32>, n: vec3<f32>,
-    dx: vec3<f32>, dy: vec3<f32>, radius: f32, footprint: vec2<f32>,
-    here: f32, amplitude: f32, groove: f32) -> f32 {
-    if (u.bark_structure.y <= 0.0 || amplitude <= 0.0) { return 1.0; }
-    let rise = dot(n, u.sun_direction.xyz);
-    let across = u.sun_direction.xyz - n * rise;
-    let span = length(across);
-    // A sun below the surface's own horizon lights none of it to shade.
-    if (span < 1e-4 || rise <= 0.0) { return 1.0; }
-    let rx = cross(dy, n);
-    let ry = cross(n, dx);
-    let det = dot(dx, rx);
-    let inverse = sign(det) / max(abs(det), 1e-10);
-    let toward = across / span;
-    // Pixels to step for one metre across the surface towards the sun.
-    let steps = vec2(dot(toward, rx), dot(toward, ry)) * inverse;
-    let slope = rise / span;
-    // How far a crest can stand from the floor it shades: a third of the
-    // ridge's own shoulder, or a plate's wall where the plates are the
-    // coarser structure. A walk longer than that leaves the furrow and
-    // measures another one - which is what the first walk did once the
-    // network became a cellular partition of the surface, whose cells are
-    // smaller than the lattice they are drawn from.
-    let reach = max(0.35 * u.bark_detail.x,
-        (bark_plate_wall() + BARK_PLATE_FURROW * u.bark_structure.w) * u.plate.x);
-    // Three steps rather than two: a partition of the surface puts the crest
-    // that shades this floor anywhere between here and a wall away, at any
-    // bearing, and two steps over that reach can stride across it.
-    var blocked = 0.0;
-    for (var i = 1; i <= 3; i++) {
-        let ground = reach * f32(i) / 3.0;
-        let walked = steps * ground;
-        let coord = surface + walked.x * sx + walked.y * sy;
-        let there = bark_height(normalize(coord.yz), coord.x, radius, footprint, groove);
-        blocked = max(blocked, (there - here - ground * slope) / amplitude);
-    }
-    return 1.0 - u.bark_structure.y * clamp(blocked, 0.0, 1.0);
 }
 
 // Approximate the below-crest intersection by walking away from the eye
@@ -181,75 +146,6 @@ fn socket_contact(n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
     return clamp(-radius * minimum, 0.0, 1.0);
 }
 
-// Appearance carries mottle, geometric contact, crown depth and relief
-// maturity; structure carries what the plate network says about this
-// fragment - which way it faces, which plate it belongs to, and how much of
-// the sun its own crest leaves it.
-// The mean of a rectified height over a shading cell the height crosses as
-// a ramp of half-spread `spread`: the cell's box average of max(t, 0), which
-// a kink taken at the cell's mean height understates on every cell the
-// mean crossing runs through, and by more the wider the cell.
-fn bark_rectified(t: f32, spread: f32) -> f32 {
-    if (abs(t) >= spread) { return max(t, 0.0); }
-    let lifted = t + spread;
-    return lifted * lifted / (4.0 * spread);
-}
-
-fn bark_light(n: vec3<f32>, height: f32, spread: f32, world: vec3<f32>, shadow: f32,
-    variance: f32, appearance: vec4<f32>, colour_range: vec2<f32>,
-    structure: vec3<f32>, bark: vec3<f32>) -> vec3<f32> {
-    // The slopes the footprint lost still tilt the wood inside the pixel: the
-    // sun's cosine over those tilts averages below the filtered normal's, and
-    // the sky's affine share with it, so a far trunk keeps the shade its
-    // resolved relief cast rather than lightening as the relief filters out.
-    let facets = inverseSqrt(1.0 + variance);
-    let sun = u.sun.rgb * max(dot(n, u.sun_direction.xyz), 0.0) * facets * shadow * structure.z;
-    // Roughness is the width of the one lobe the sun glances off a trunk in:
-    // chalk spreads it over the whole face, a smooth young bark keeps a
-    // narrow sheen along the light. The lobe is normalised and its foot is
-    // the row's reflectance, so what it mirrors is taken from the diffuse
-    // rather than added to it. No second light - the sun is the only thing
-    // bright enough to glance off a trunk.
-    let detail = height / max(0.055 * u.bark_detail.x, 0.0001);
-    let roughness = clamp(u.bark.w + u.bark_detail.z * (detail + variance), 0.0, 1.0);
-    var mirrored = vec2<f32>(0.0);
-    // Exactly nothing without reflectance or reflected sun: a shadowed
-    // socket needs no eye vector or specular exponentiation.
-    if (u.reflectance.x > 0.0 && any(sun > vec3<f32>(0.0))) {
-        mirrored = highlight(n, u.sun_direction.xyz, normalize(u.eye.xyz - world),
-            u.reflectance.x, roughness);
-    }
-    // The field's mean is the untinted face, including its constant far path.
-    // Each signed side is affine until saturation; splitting at zero adds a
-    // kink, but never the tint-times-cavity quadratic of the original map.
-    let t = clamp((height - colour_range.x) / max(colour_range.y, 1e-10), -1.0, 1.0);
-    let crest = bark_rectified(t, spread) * appearance.w;
-    let fissure = bark_rectified(-t, spread) * appearance.w;
-    // Apply cavity to the base here: multiplying tinted colour by it would
-    // introduce height squared and change the mean as the footprint widens.
-    let cavity_weight = 1.0 - u.bark_colour_detail.z * fissure;
-    // A weathered face is greyer and paler than the fresh wood a furrow keeps.
-    // Greying the base row rather than the tinted albedo keeps the whole map
-    // affine in the filtered height: the offset below is a constant vector.
-    // The base is this fragment's own wood, the bark row, old bark's or young
-    // wood's colour by radius, which is one colour over the whole footprint.
-    let grey = dot(bark, vec3<f32>(0.2126, 0.7152, 0.0722));
-    let weathered = vec3<f32>(grey) - bark + u.weathering.rgb;
-    let albedo = bark * cavity_weight + u.fissure.rgb * u.fissure.w * fissure
-        + u.crest.rgb * u.crest.w * crest
-        + weathered * u.weathering.w * crest
-        + u.orientation.rgb * u.orientation.w * structure.x;
-    // What one plate keeps against its neighbours: a gain per channel, so the
-    // value and the cast move together. A linear map on the albedo, so the
-    // height affinity the filtered colour rests on survives it.
-    let own = u.bark_structure.x * (2.0 * structure.y - 1.0);
-    let plate = vec3<f32>(1.0) + own * vec3<f32>(0.42, 0.34, 0.22);
-    let colour = clamp(albedo * plate * appearance.x, vec3<f32>(0.0), vec3<f32>(1.0));
-    let contact = 1.0 - u.bark_colour_detail.z * appearance.y;
-    return (colour * (occluded_ambient(n * facets, appearance.z) + sun * (1.0 - mirrored.x))
-        + sun * mirrored.x * mirrored.y * cavity_weight) * contact;
-}
-
 fn shade_wood(in: Varying) -> vec4<f32> {
     let base_normal = normalize(in.normal);
     if (is_clay()) {
@@ -276,136 +172,86 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     }
     // Ground contact and concave joined necks use geometry, independently
     // of relief height. Derivatives above stay outside material branches.
-    let base = 1.0 - smoothstep(0.0, max(in.radius, 0.0001), max(in.world.y, 0.0));
-    let maturity = smoothstep(2.0, 5.0, 2.0 * in.radius / max(u.bark_detail.x, 0.000001))
-        * select(0.0, 1.0, u.bark_detail.x > 0.0);
-    // Maturity carries relief by radius in ridge widths; youth carries colour
-    // by radius in shoot radii. Wood below the row's radius is the shoot's
-    // colour, gives it up to the bark's by twice that, and mottle, cavity and
-    // occlusion still act on it. A row with no radius takes the bark alone.
-    // Old bark takes the row's colour over the same way, by its radius range.
-    let old = select(u.bark.rgb, mix(u.bark.rgb, u.mature.rgb, bark_age(in.radius)),
-        u.mature_radius.x > 0.0);
-    let youth = 1.0 - smoothstep(u.shoot.w, 2.0 * u.shoot.w, in.radius);
-    let bark = select(old, mix(old, u.shoot.rgb, youth), u.shoot.w > 0.0);
-    let furrow = bark_furrow(in.radius);
-    var contact = base;
-    if (u.bark_colour_detail.z > 0.0) {
-        contact = max(contact, socket_contact(base_normal, dx, dy, nx, ny, in.radius));
-    }
-    // The side turned away from the sun and the foot of the trunk are where
-    // damp things settle. One weight; the row's tint says what it looks like.
-    let away = clamp(0.5 - 0.5 * dot(base_normal, u.sun_direction.xyz), 0.0, 1.0);
-    let orientation = away * mix(0.55, 1.0, 1.0 - smoothstep(0.0, 2.5, in.world.y));
-    var appearance = vec4<f32>(mottle, contact, depth_in_crown(in.world), maturity);
-    let colour_range = bark_colour_range(in.radius, u.bark_detail.x, u.bark_detail.y,
-        furrow, u.plate, u.bark_structure.w, u.peel.w);
-    let shadow = sunlight(in.world, base_normal);
-    // Where the eye is actually looking on the surface, once the relief has
-    // depth. Every field read below starts from here; the world position,
-    // the geometric contact and the crown depth remain the fragment's own.
+    let age = bark_age(in.radius);
+    let old = mix(u.bark.rgb, u.mature.rgb, age);
+    let youth = 1.0 - smoothstep(u.shoot.w, max(2.0 * u.shoot.w, 1e-6), in.radius);
+    let base = select(old, mix(old, u.shoot.rgb, youth), u.shoot.w > 0.0);
+    let strength = 0.32 + 0.75 * bark_furrow(in.radius);
     var surface = in.surface;
-    if (u.bark_structure.z > 0.0 && colour_range.y > 0.0) {
-        let flat = bark_height(circle, in.surface.x, in.radius, footprint,
-            bark_groove(circle, in.surface.x, in.radius, footprint));
-        surface = bark_parallax(in.surface, sx, sy, base_normal, dx, dy, in.world,
-            flat, colour_range, in.radius, footprint);
+    let scale = smoothstep(1.0, 2.5, in.radius / max(u.bark_detail.x, 0.0001));
+    // Once the ray walk fits inside a pixel the filtered shading sample
+    // already covers it. Fade its displacement before omitting the walk.
+    let resolved = bark_pass(max(footprint.x, footprint.y) / 0.009);
+    let amplitude = 0.0019 * parallax_scale(in.radius);
+    let facing = dot(base_normal, normalize(u.eye.xyz - in.world));
+    if (u.bark_structure.z > 0.0 && amplitude > 0.0 && facing > 0.24 && resolved > 0.0) {
+        let flat = bark_height(circle, surface.x, in.radius, footprint,
+            bark_groove(circle, surface.x, in.radius, footprint));
+        let moved = bark_parallax(surface, sx, sy, base_normal, dx, dy, in.world,
+            flat, vec2f(0.0, amplitude), in.radius, footprint);
+        surface = mix(surface, moved, resolved * smoothstep(0.24, 0.65, facing));
     }
+    let sample = bark_surface(in.surface, surface, in.radius, in.world, base_normal,
+        u.bark_detail.x, strength, i32(u.atlas_layers.x));
     let seen = normalize(surface.yz);
-    // The grain below the relief, once per fragment like the mottle: a
-    // factor on the colour, and height differences over one pixel that tilt
-    // the pixel's normal. Its exact mean once its cells are under
-    // two pixels, so far wood is smooth between its features again.
-    var grain = vec3<f32>(1.0, 0.0, 0.0);
-    if (u.grain.x > 0.0 && u.grain.y > 0.0 && footprint.x < in.radius) {
-        grain = bark_grain(surface, sx, sy, in.radius, footprint);
-        appearance.x *= grain.x;
-    }
-    let spacing = clamp(u.bark_detail.y, u.bark_detail.x * 1.5, u.bark_detail.x * 2.0);
-    let pixel = footprint / max(vec2(u.bark_detail.x, spacing), vec2(0.000001));
-    let band = max(pixel.x, pixel.y);
-    // The relief is band-limited to the pixel (host, fn-246): each band of
-    // the field is kept while its features span four pixels or more and is
-    // its mean once they span two, and the slopes it gives up go to the
-    // roughness below. So a pixel is one shading cell, read at its own
-    // footprint, and nothing the pixel cannot hold reaches its lighting.
-    let plate_band = select(vec2(0.0), footprint / u.plate.x, u.plate.x > 0.0);
-    // Wood whose pixel spans past the coarse macro-furrow band reads its
-    // means; twigs whose pixel spans their own radius still take the fast path.
-    let sparse = band >= 18.0 || max(plate_band.x, plate_band.y) >= 10.0 || footprint.x >= in.radius;
-    // One plate identity per fragment, read at its footprint: a plate keeps
-    // one colour across its whole face.
     let identity = bark_plate_identity(seen, surface.x, in.radius, u.bark_detail.x,
         footprint, u.plate, vec3(u.bark_structure.xw, u.peel.w));
-    let own = identity.x;
-    // Smooth bark's colour, once a fragment like the plate's identity, and
-    // only in the pipeline built with it; it colours the wood the relief then
-    // tints, so bark_light is unchanged.
-    var surface_colour = bark;
-    if (SMOOTH_BARK) {
-        var cover = vec3(0.0);
-        if (u.lichen.w > 0.0 && u.lichen_detail.x > 0.0) {
-            cover.x = u.lichen.w * lichen(seen, surface.x, in.radius, footprint);
-        }
-        if (u.lenticel.z > 0.0 && u.lenticel.y > 0.0) {
-            cover.y = u.lenticel.z
-                * lenticel_dash(seen, surface.x, in.radius, footprint, u.lenticel,
-                    LENTICEL_REACH_CELLS).x;
-        }
-        if (u.peel.w > 0.0) { cover.z = identity.y; }
-        if (any(cover > vec3(0.0))) { surface_colour = smooth_colour(bark, cover); }
+    var dash = vec2f(0.0);
+    if (SMOOTH_BARK && u.lenticel.z > 0.0 && u.lenticel.y > 0.0) {
+        dash = u.lenticel.z * lenticel_dash(seen, surface.x, in.radius, footprint,
+            u.lenticel, LENTICEL_REACH_CELLS);
     }
-    // Lost slope variance remains a roughness contribution (Toksvig): the
-    // flakes the footprint filters, the ridge shoulders the box and the
-    // band limit take, and the plate walls the band limit takes. Fully
-    // resolved and young wood add none.
-    let fine = max(pixel.x / 0.19, pixel.y / 0.19 + pixel.x * 5.64);
-    let retained = bark_box(fine) * bark_pass(fine);
-    let fine_slope = 0.012 / (0.19 * 0.3);
-    let broad_slope = 0.095 * furrow / mix(0.04, 0.28, furrow);
-    // A ridge shoulder is box-filtered by the footprint it is read at: the
-    // edge integral keeps the pixel's own width, so the slope variance it
-    // keeps falls as sqrt(3/5) of the shoulder over that footprint.
-    let shoulder = mix(0.04, 0.28, furrow);
-    let coarse = sqrt(min(1.0, 0.775 * shoulder / max(pixel.x, 1e-6))) * bark_resolved(band);
-    let variance = (fine_slope * fine_slope * (1.0 - retained * retained)
-        + (broad_slope * broad_slope + 0.05 * 0.05 / (0.3 * 0.3)) * (1.0 - coarse * coarse)
-        + bark_lost_variance(footprint, in.radius, u.bark_detail.x, u.plate))
-        * smoothstep(2.0, 5.0, 2.0 * in.radius / max(u.bark_detail.x, 0.000001))
-        * select(0.0, 1.0, u.bark_detail.x > 0.0);
-    // The groove once a fragment, at the pixel's footprint.
-    let groove = bark_groove(seen, surface.x, in.radius, footprint);
-    // Wood with no relief has a constant height, and sparse wood reads its
-    // mean: shade either once.
-    if (u.bark_detail.x <= 0.0 || in.radius <= u.bark_detail.x || sparse) {
-        let height = bark_height(seen, surface.x, in.radius, footprint, groove);
-        var n = base_normal;
-        if (u.grain.y > 0.0) {
-            n = relief_normal(base_normal, in.world, dx, dy, grain.y, grain.z);
-        }
-        return vec4<f32>(tone(bark_light(n, height, 0.0, in.world, shadow,
-            variance, appearance, colour_range, vec3<f32>(orientation, own, 1.0),
-            surface_colour)), 1.0);
+    let cover = sample.detail.y * u.lichen.w;
+    let bark = smooth_colour(base, vec3f(cover, dash.x, identity.y));
+    let crest = max(sample.height, 0.0);
+    let recess = max(-sample.height, 0.0);
+    let grey = dot(bark, vec3f(0.2126, 0.7152, 0.0722));
+    let weathered = vec3f(grey) - bark + u.weathering.rgb;
+    let above = max(in.world.y, 0.0);
+    let shade = smoothstep(-0.45, 0.65, -dot(base_normal, u.sun_direction.xyz));
+    let away = saturate(0.5 - 0.5 * dot(base_normal, u.sun_direction.xyz));
+    let orientation = away * mix(0.55, 1.0, 1.0 - smoothstep(0.0, 2.5, above));
+    let albedo = bark + u.fissure.rgb * u.fissure.w * recess
+        + (u.crest.rgb * u.crest.w + weathered * u.weathering.w) * crest
+        + u.orientation.rgb * u.orientation.w * orientation;
+    let own = u.bark_structure.x * (2.0 * identity.x - 1.0);
+    let plate = vec3f(1.0 + 0.12 * scale * identity.z) + own * vec3f(0.42, 0.34, 0.22);
+    let damp = smoothstep(0.01, 0.10, in.radius) * (1.0 - smoothstep(0.12, 0.85 + in.radius, above))
+        * saturate(0.65 + recess + (1.0 - mottle));
+    let low = smoothstep(0.015, 0.08, in.radius) * (1.0 - smoothstep(0.2, 2.5 + in.radius, above));
+    let moss = low * shade * u.bark.w * saturate(0.38 + cover + recess + 1.0 - mottle);
+    let stain = vec3f(1.0) + moss * vec3f(-0.46, 0.12, -0.38);
+    let grain = 1.0 + sample.detail.z
+        + 0.6 * u.bark_colour_detail.y * smoothstep(0.0, 0.02, u.bark_colour_detail.x) * sample.detail.w;
+    let colour = saturate(albedo * plate * mottle * grain * stain) * (1.0 - 0.28 * damp);
+
+    let foot = 1.0 - smoothstep(0.0, 0.22 + in.radius, above);
+    let contact = max(foot, socket_contact(base_normal, dx, dy, nx, ny, in.radius));
+    let visibility = sample.cavity * (1.0 - u.bark_colour_detail.z * contact);
+    // A curled rim stands proud of the peeled face. Shade its actual
+    // filtered plate slope alongside the impressed pore.
+    let groove = scale * (-LENTICEL_DEPTH * LENTICEL_THIN * u.lenticel.y * dash.y
+        + 0.018 * u.plate.x * u.peel.w * identity.z);
+    let slope = vec2f(dpdx(groove), dpdy(groove));
+    var n = sample.normal;
+    if (SMOOTH_BARK && (u.lenticel.z > 0.0 || u.peel.w > 0.0)) {
+        n = relief_normal(n, in.world, dx, dy, slope.x, slope.y);
     }
-    // The pixel's four corners, each read at the pixel's footprint: their
-    // differences are the band-limited relief's slope across the pixel, and
-    // their mean its height.
-    var h = vec4(0.0);
-    for (var k = 0; k < 4; k++) {
-        let corner = vec2(f32(k % 2), f32(k / 2)) - vec2(0.5);
-        let coord = surface + corner.x * sx + corner.y * sy;
-        h[k] = bark_height(normalize(coord.yz), coord.x, in.radius, footprint, groove);
+    let cosine = max(dot(n, u.sun_direction.xyz), 0.0);
+    let occlusion = min(1.0, recess * (2.1 - 1.45 * cosine));
+    let shadow = sunlight(in.world, base_normal);
+    let sun = u.sun.rgb * cosine * shadow * (1.0 - u.bark_structure.y * occlusion);
+    let rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
+        u.bark_detail.w, age, cover, damp);
+    var mirrored = vec2f(0.0);
+    if (u.reflectance.x > 0.0 && cosine > 0.0 && shadow > 0.0) {
+        mirrored = highlight(n, u.sun_direction.xyz, normalize(u.eye.xyz - in.world),
+            u.reflectance.x, rough);
     }
-    let centre = dot(h, vec4(0.25));
-    let direct = bark_shade(surface, sx, sy, base_normal, dx, dy, in.radius,
-        footprint, centre, colour_range.y, groove);
-    let step = 0.5 * vec2(h.y + h.w - h.x - h.z, h.z + h.w - h.x - h.y);
-    let n = relief_normal(base_normal, in.world, dx, dy, step.x + grain.y, step.y + grain.z);
-    // Half the height the ramp across the pixel spans, in the range the
-    // tints are read over: the pixel's own rectified mean.
-    let spread = 0.5 * length(step) / max(colour_range.y, 1e-10);
-    return vec4<f32>(tone(bark_light(n, centre, spread, in.world, shadow, variance,
-        appearance, colour_range, vec3<f32>(orientation, own, direct), surface_colour)), 1.0);
+    let direct = sun * mix(colour, vec3f(mirrored.y), mirrored.x);
+    let indirect = colour * wood_ambient(n, u.bark_colour_detail.w * depth_in_crown(in.world),
+        u.leaf_front.rgb, cosine * shadow);
+    return vec4f(tone((direct + indirect) * visibility), 1.0);
 }
 
 @fragment

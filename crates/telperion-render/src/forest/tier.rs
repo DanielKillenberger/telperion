@@ -182,30 +182,29 @@ impl TierPolicy {
             ForestTier::Hero | ForestTier::Mid => self.mid_px * self.mid_hold.clamp(0.0, 1.0),
             _ => self.mid_px,
         };
-        let lo = self.horizon_prefix.clamp(1e-4, 1.0);
-        let hi = self.mid_prefix.clamp(lo, 1.0);
-        let far = self.far_prefix.clamp(lo, hi);
         if norm_px >= hero_at {
-            classified(ForestTier::Hero, None, norm_px)
-        } else if norm_px >= mid_at {
-            classified(ForestTier::Mid, Some(self.mid_prefix_at(norm_px)), norm_px)
-        } else if norm_px <= self.horizon_px {
-            classified(ForestTier::Far, Some(lo), norm_px)
-        } else {
-            let t = ((norm_px - self.horizon_px) / (self.mid_px - self.horizon_px).max(1.0))
-                .clamp(0.0, 1.0) as f32;
-            let prefix = (lo + (far - lo) * t.powf(1.6)).clamp(lo, far);
-            classified(ForestTier::Far, Some(prefix), norm_px)
+            return classified(ForestTier::Hero, None, norm_px);
         }
+        let tier = if norm_px >= mid_at {
+            ForestTier::Mid
+        } else {
+            ForestTier::Far
+        };
+        classified(tier, Some(self.coarse_prefix_at(norm_px)), norm_px)
     }
 
-    /// The foliage prefix a `Mid` tree draws at `norm_px`: `far_prefix` at
-    /// `mid_px` (and below it, inside the hold band) rising to `mid_prefix`
-    /// at `hero_px`.
-    pub(crate) fn mid_prefix_at(&self, norm_px: f64) -> f32 {
+    /// A single distance curve for Far, Mid and the start of the Hero glide.
+    /// Streamed detail can arrive below the Mid line, where a Mid floor
+    /// would add leaves even at zero blend.
+    pub(crate) fn coarse_prefix_at(&self, norm_px: f64) -> f32 {
         let lo = self.horizon_prefix.clamp(1e-4, 1.0);
         let hi = self.mid_prefix.clamp(lo, 1.0);
         let far = self.far_prefix.clamp(lo, hi);
+        if norm_px < self.mid_px {
+            let t = ((norm_px - self.horizon_px) / (self.mid_px - self.horizon_px).max(1.0))
+                .clamp(0.0, 1.0) as f32;
+            return (lo + (far - lo) * t.powf(1.6)).clamp(lo, far);
+        }
         let t = ((norm_px - self.mid_px) / (self.hero_px - self.mid_px).max(1.0)).clamp(0.0, 1.0)
             as f32;
         (far + (hi - far) * t.powf(1.5)).clamp(lo, hi)

@@ -74,8 +74,17 @@ fn tube_vertex(p: Point, angle: f32, slope: f32) -> array<vec3<f32>, 2> {
     var turn = 0.0;
     if (cfg.lobes > 0u) {
         let a = f32(cfg.lobes) * (angle + phase);
-        profile = 1.0 + cfg.lobe_depth * cos(a);
-        turn = -cfg.lobe_depth * f32(cfg.lobes) * sin(a);
+        let depth = cfg.lobe_depth * mix(smoothstep(0.028, 0.115, p.radius), 1.0, smoothstep(0.075, 0.15, cfg.lobe_depth));
+        profile = 1.0 + depth * cos(a);
+        turn = -depth * f32(cfg.lobes) * sin(a);
+    }
+    // Gravity ellipse and angular derivative, as in section::oval.
+    let load_factor = oval_load(p.radius);
+    if (load_factor > 0.0) {
+        let oval = inverseSqrt(1.0 + load_factor * around.y * around.y);
+        let derivative = load_factor * around.y * radial.y * oval * oval * oval;
+        turn = turn * oval + profile * derivative;
+        profile *= oval;
     }
     let width = p.radius * profile;
     let normal = radial * width - around * (p.radius * turn) - tangent(p) * (width * slope * profile);
@@ -164,11 +173,14 @@ fn emit_ring(r: u32) {
         if (dot(across, across) > 1e-12) { side = normalize(across); }
         var facing = -view - tg * dot(-view, tg);
         if (dot(facing, facing) > 1e-12) { facing = normalize(facing); } else { facing = p.normal; }
+        let pixels = pixels_at(p.centre);
+        let width = select(ribbon_width(p.radius, pixels, side, cfg.forward.xyz, 1.0,
+            ribbon_weight(p.radius, pixels, true)), p.radius, cfg.orthographic != 0u);
         let normals = array<vec3<f32>, 3>(-side, facing, side);
         for (var k = 0u; k < 3u; k++) {
             let n = normals[k];
             let angle = atan2(dot(n, p.binormal), dot(n, p.normal));
-            put(v + k, p.centre + side * (p.radius * (f32(k) - 1.0)), n, p.along, angle, p.radius);
+            put(v + k, p.centre + side * (width * (f32(k) - 1.0)), n, p.along, angle, p.radius);
         }
         if ((flags & QUAD) != 0u) {
             let a = previous.z;

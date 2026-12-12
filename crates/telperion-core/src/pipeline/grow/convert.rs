@@ -777,7 +777,7 @@ pub fn grow(input: GrowInput<'_>) -> Result<Tree> {
         session.last_light(),
         &sagged,
         session.committed(),
-        &traits,
+        session.traits(),
         &input,
         SeasonPose::summer(),
     )

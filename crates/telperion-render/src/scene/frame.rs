@@ -4,6 +4,7 @@ use super::*;
 /// Per-subject parameters needed to pack the shared `Uniforms` block.
 pub(crate) struct FrameInput<'a> {
     pub row: &'a SceneRow,
+    pub atlas_layers: crate::material_atlas::Layers,
     pub material: &'a MaterialParams,
     pub reflection: &'a Reflection,
     pub stalk: [f32; 4],
@@ -104,6 +105,7 @@ impl Scene {
 
     fn frame_input<'a>(&'a self, row: &'a crate::SceneRow) -> FrameInput<'a> {
         FrameInput {
+            atlas_layers: [0; 2],
             row,
             material: &self.material,
             reflection: &self.reflection,
@@ -422,6 +424,7 @@ fn build_uniforms(
         motion_trunk,
         motion_branch,
         motion_gust,
+        atlas_layers: [input.atlas_layers[0], input.atlas_layers[1], 0, 0],
     }
 }
 
@@ -483,6 +486,8 @@ fn organ(
         m.bloom_front_blue,
         u.transmission[3],
     );
+    // Organ draws can arrive before the family supplies any stalk dimensions.
+    u.crown_shade[2] = 1.0;
     u.leaf_detail[1] = 0.0;
     u.leaf_colour_detail[1] = 0.0;
     u.margin[3] = 0.0;
@@ -560,6 +565,8 @@ mod tests {
             1.0,
         );
         assert_eq!(o.canopy, [0.0, 0.3, 0.4, 0.2]);
+        assert_eq!(o.stalk, [0.0; 4]);
+        assert_eq!((leaves.crown_shade[2], o.crown_shade[2]), (0.0, 1.0));
     }
 
     /// The eye is the flowers' alone (fn-217 F1): the organ's block carries

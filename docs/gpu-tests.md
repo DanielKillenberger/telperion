@@ -109,7 +109,9 @@ before handoff or PR (`.flow/criteria.md` `G1`, `AGENTS.md`):
     WebGPU output, active streaming Hero promotions *during* camera motion,
     bounded main-thread `rAF` frame pacing (catching multi-hundred-MB GPU
     upload stalls), and calm post-stop pixel deltas (catching delayed pop-in
-    bursts), saving 3 compact stills under `.flow/evidence/` `raw/` when
-    `LANDSCAPE_STILLS_DIR` is set.
+    bursts). It checks for Hero uploads and visible detail during growth, then
+    measures new uploads from the Creekside chapter. Set `LANDSCAPE_STILLS_DIR`
+    under ignored `raw/` to save a growth still when a Hero appears, one
+    moving view and the two stopped views.
 - If the browser cannot obtain a hardware WebGPU adapter on the host, report
   `inconclusive` (the standalone script exits with `INCONCLUSIVE`), never pass.

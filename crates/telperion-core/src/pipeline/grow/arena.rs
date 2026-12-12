@@ -1,5 +1,5 @@
 //! Flat parent-first `Vec<Segment>` arena paired with flat `Vec<Cohort>` sidecar
-//! (`BENCH-V2-DESIGN.md` §4: 128-byte `Segment`, zero per-segment heap allocations).
+//! (`BENCH-V2-DESIGN.md` §4: zero per-segment heap allocations).
 
 use super::rng::{from_f32, V3};
 use super::traits::Traits;
@@ -20,6 +20,11 @@ pub struct Cohort {
 pub struct Segment {
     pub parent: u32, // u32::MAX for root collar
     pub key: u64,
+    /// Signed competitive tendency, inherited along the axis and renewed at forks.
+    pub drive: f32,
+    /// Fraction of potential growth carried by this axis and its descendants.
+    /// Kept independent of physiological age, whose vigor exponent can be near zero.
+    pub recruitment: f32,
     pub base: [f32; 3],
     pub tip: [f32; 3],
     pub heading: [f32; 3],
@@ -40,6 +45,22 @@ pub struct Segment {
 }
 
 impl Segment {
+    pub fn drive_draw(key: u64) -> f32 {
+        (2.0 * super::rng::unit_f64(key ^ 0x4452_4956) - 1.0) as f32
+    }
+
+    pub fn child_drive(&self, key: u64, order: u8) -> f32 {
+        let renewal = if order == self.order { 0.035 } else { 0.55 };
+        let draw = Self::drive_draw(key);
+        self.drive + renewal * (draw - self.drive)
+    }
+
+    pub fn extension(&self, traits: &Traits, mc: &super::ModelConstants) -> f64 {
+        let drive = f64::from(self.drive) * traits.branch_activity();
+        let v = traits.vigor(self.pa, mc);
+        f64::from(self.recruitment) * (v + 0.40 * drive * v * (1.0 - v))
+    }
+
     #[inline]
     pub fn alive(&self) -> bool {
         self.flags & FLAG_ALIVE != 0

@@ -50,9 +50,10 @@ pub struct ForestStats {
     pub culled_trees: u32,
 }
 
-/// Breakdown of live GPU buffer bytes held by `ForestRenderer`.
+/// Breakdown of live GPU bytes held by `ForestRenderer`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ForestMemory {
+    pub material_atlas: u64,
     pub wood_arena: u64,
     pub foliage_arena: u64,
     pub gpu_table: u64,
@@ -73,6 +74,7 @@ pub struct ForestRenderer {
     pub(super) gpu: Gpu,
     pub(super) scene: Scene,
     pub(super) shadow: Shadow,
+    pub(super) atlas: crate::material_atlas::MaterialAtlas,
     pub(super) csm: ForestShadow,
     pub(super) foliage_pipelines: FoliagePipelines,
     pub(super) wind_layout: wgpu::BindGroupLayout,
@@ -145,8 +147,9 @@ impl ForestRenderer {
                 samples,
             ),
         };
-        let shadow = Shadow::new(&gpu);
-        let csm = ForestShadow::new(&gpu, &shadow);
+        let atlas = crate::material_atlas::MaterialAtlas::new(&gpu);
+        let shadow = Shadow::new(&gpu, &atlas);
+        let csm = ForestShadow::new(&gpu, &shadow, &atlas);
         let scene = Scene::new(&gpu, surface, &shadow);
         let wind_layout = WindGpu::make_layout(&gpu);
         let foliage_pipelines =
@@ -169,6 +172,7 @@ impl ForestRenderer {
             scene,
             shadow,
             csm,
+            atlas,
             foliage_pipelines,
             wind_layout,
             wood_arena,
@@ -240,7 +244,12 @@ impl ForestRenderer {
         self.shadow_state.cached() && self.near_shadow_state.cached()
     }
 
-    /// Reports live GPU buffer bytes held by the forest arenas, descriptor tables,
+    /// Unique live [bark, leaf] slices. GPU bytes also include spare capacity.
+    pub fn material_atlas_layers(&self) -> [usize; 2] {
+        self.atlas.live_layers()
+    }
+
+    /// Reports live GPU bytes held by material arrays, forest arenas, descriptor tables,
     /// pack buffers, and resident Hero pool.
     pub fn gpu_bytes(&self) -> ForestMemory {
         let wood_arena = self.wood_arena.bytes()
@@ -261,7 +270,9 @@ impl ForestRenderer {
         });
         let undergrowth = self.undergrowth.as_ref().map_or(0, UndergrowthGpu::bytes);
         let post = self.post_bytes();
+        let material_atlas = self.atlas.bytes();
         ForestMemory {
+            material_atlas,
             wood_arena,
             foliage_arena,
             gpu_table,
@@ -269,7 +280,8 @@ impl ForestRenderer {
             terrain,
             undergrowth,
             post,
-            total: wood_arena
+            total: material_atlas
+                + wood_arena
                 + foliage_arena
                 + gpu_table
                 + hero_pool
@@ -320,6 +332,7 @@ impl ForestRenderer {
             family,
             placement,
             HeroSource::Mesh(Arc::new(mesh.clone())),
+            crate::material_atlas::anatomy(&mesh.foliage.element)?,
         )
     }
 
@@ -338,6 +351,7 @@ impl ForestRenderer {
             &family,
             placement,
             HeroSource::Recipe(Box::new(recipe)),
+            crate::material_atlas::anatomy(&mesh.foliage.element)?,
         )
     }
 
@@ -354,6 +368,7 @@ impl ForestRenderer {
         family: &Family,
         placement: TreePlacement,
         hero_source: HeroSource,
+        blade: crate::material_atlas::Anatomy,
     ) -> Result<usize> {
         let index = self.trees.len();
         let tree_id = u32::try_from(index).map_err(|_| crate::device::RenderError::Oversize {
@@ -366,6 +381,9 @@ impl ForestRenderer {
                 .max_storage_buffer_binding_size
                 .min(self.gpu.device.limits().max_buffer_size),
         })?;
+        let assignment = self
+            .atlas
+            .assign(&self.gpu, &family.drawn_material(), blade, None)?;
         let mut tree = ForestTree::pack(
             &self.gpu,
             tree_id,
@@ -378,7 +396,11 @@ impl ForestRenderer {
             &mut self.wood_arena,
             &mut self.foliage_arena,
             &mut self.gpu_table,
+            assignment.layers,
         )?;
+        if self.atlas.commit(&self.gpu, assignment) {
+            self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);
+        }
         if tree.hero_source.is_streaming() && self.frame_index > 0 {
             tree.spawn_blend = 0.0;
         }
@@ -416,6 +438,8 @@ impl ForestRenderer {
         self.dead_bytes = 0;
         self.compactions = 0;
         self.trees.clear();
+        self.atlas.clear(&self.gpu);
+        self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);
         self.wood_arena.clear();
         self.curve_arena.clear();
         self.foliage_arena.clear();

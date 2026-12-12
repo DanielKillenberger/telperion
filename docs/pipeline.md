@@ -102,7 +102,7 @@ The wood is handed over as curves, not triangles (`telperion_core::surface::Curv
 | `clusters` | up to `CLUSTER` (32) points of one run, neighbours sharing an end | a sphere round every ring (lobes included), largest and smallest radius, and for each of `LEVELS` ring levels (level `k` keeps every `2^k`-th point) the most a left-out ring stands off its kept neighbours, monotone |
 | `sections` | shaped run | the cell (`tree::Section`), as the tree keeps it: the palm's leaf bases |
 
-Its tree-wide rows are the section's `lobes`, `lobeDepth` and `twistRate`, and the tree's height. A ring point `p` at angle `θ` stands at `centre + (normal cos θ + binormal sin θ) · radius · (1 + lobeDepth cos(lobes (θ + phase)))`, where `phase = 2π · twistRate · along / height`. A shaped run's ring is the cell's own (`Section::vertex`). The bark's coordinates are `(along, θ)`.
+Its tree-wide rows are the section's `lobes`, `lobeDepth` and `twistRate`, and the tree's height. A ring point `p` at angle `θ` stands at `centre + (normal cos θ + binormal sin θ) · radius · oval · (1 + d cos(lobes (θ + phase)))`, where `phase = 2π · twistRate · along / height`. The effective depth `d` is zero without lobes. Otherwise it multiplies the shared depth (including mature furrows) by `section::fluting`, which fades small flutes from 28 to 115 mm radius and retains deep authored lobes. The gravity ellipse `oval = 1 / sqrt(1 + load · around.y²)` narrows inclined limbs across gravity. Its load varies with ring radius and shared depth. The vertical stem remains circular before fluting. A shaped run's ring is the cell's own (`Section::vertex`). The bark's coordinates are `(along, θ)`.
 
 On the GPU a point is 32 bytes (`CurvePoint::pack`, `POINT_WORDS`; host decision 8):
 - float32 centre, radius and distance along;
@@ -113,7 +113,7 @@ A ring drawn from a packed point stands within 1e-6 of its run's radius and two 
 `Curve::tessellate(&Viewer, error, budget)` is the CPU reference of the surface at the screen's error (fn-208, host decisions 2, 3 and 5). It surfaces the curve for one view within `error` pixels:
 - **Ring level:** each cluster keeps the coarsest ring level whose error stands under half the budget at its nearest depth.
 - **Pieces:** a curved stretch between kept rings is cut along its Hermite curve until its chords sag under that half (`Lθ/(8m²)`).
-- **Sides:** each ring takes the fewest sides, `3·2^k`, whose polygon stands within the other half (`ceil(π / acos(1 − e/ρ))`).
+- **Sides:** each ring takes the fewest sides, `3·2^k`, whose polygon stands within the other half (`ceil(π / acos(1 − e/ρ))`). When the curvature factor `b` exceeds one, require at least `2π sqrt(ρ b / (8e))` sides as well. The flute factor is `(1 + d (lobes + 1)²)/(1 + d)`. On round runs multiply it by `1 + load (normal.y² + binormal.y²)` to bound the projected ellipse. Shaped cells have their own profile and omit this multiplier.
 - **Normals:** analytic, from the tube's radial direction, the lobes' turn and the radius's slope along the curve.
 - **Bark coordinates:** `(along, angle)`, as the sweep's.
 - **Budget:** a budget of triangles coarsens the error by 2, 4 or 8 and reports the scale; past that it refuses by name.

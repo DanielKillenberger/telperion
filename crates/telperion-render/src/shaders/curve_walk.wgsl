@@ -97,10 +97,6 @@ fn nearest(c: Cluster) -> f32 {
     return cfg.forward.w / max(depth, cfg.eye.w);
 }
 
-fn lobe() -> f32 {
-    return select(1.0, 1.0 + abs(cfg.lobe_depth), cfg.lobes > 0u);
-}
-
 // Whether any of cluster `i` stands inside the frustum.
 fn visible(i: u32) -> bool {
     if (cfg.culling == 0u) { return true; }
@@ -113,24 +109,27 @@ fn visible(i: u32) -> bool {
 }
 
 // How much more a lobed outline bends than its circle (the CPU's `bend`).
-fn bend() -> f32 {
+fn bend(d: f32) -> f32 {
     if (cfg.lobes == 0u || cfg.lobe_depth == 0.0) { return 1.0; }
     let n = f32(cfg.lobes) + 1.0;
-    let d = abs(cfg.lobe_depth);
     return (1.0 + d * n * n) / (1.0 + d);
 }
 
 // Twisting lobes' turn in lobe radians a metre along, and their depth.
 fn twisting() -> vec2<f32> {
-    if (cfg.lobes == 0u || cfg.lobe_depth == 0.0 || cfg.twist_rate == 0.0) { return vec2(0.0); }
+    if (cfg.lobes == 0u || cfg.lobe_depth == 0.0) { return vec2(0.0); }
     let rate = TAU * cfg.twist_rate / cfg.height;
     return vec2(f32(cfg.lobes) * abs(rate), abs(cfg.lobe_depth));
 }
 
-fn sides(rho: f32, error: f32) -> u32 {
+fn oval_load(radius: f32) -> f32 {
+    return 0.20 * smoothstep(0.014, 0.075, radius)
+        + 0.36 * smoothstep(0.0, 0.04, cfg.lobe_depth) * smoothstep(0.01, 0.04, radius);
+}
+
+fn sides(rho: f32, error: f32, b: f32) -> u32 {
     var exact = 3.0;
     if (rho > error) { exact = PI / acos(1.0 - error / rho); }
-    let b = bend();
     if (b > 1.0) { exact = max(exact, TAU * sqrt(rho * b / (8.0 * error))); }
     var n = 3u;
     // cap: n doubles to MOST_SIDES.
@@ -150,12 +149,38 @@ fn pieces(a: Point, b: Point, error: f32) -> u32 {
     let span = distance(a.centre, b.centre);
     let pixels = max(pixels_at(a.centre), pixels_at(b.centre));
     let chord = b.centre - a.centre;
-    let bent = max(length(chord - (ta * 2.0 + tb) * (span / 3.0)),
-        length(chord - (ta + tb * 2.0) * (span / 3.0)));
+    let start = chord - (ta * 2.0 + tb) * (span / 3.0);
+    let end = (ta + tb * 2.0) * (span / 3.0) - chord;
+    let bent = max(length(start), length(end));
     let twist = twisting();
     let phase = twist.x * abs(b.along - a.along) * sqrt(twist.y);
-    let sag = max(span * turn, 6.0 * bent) + max(a.radius, b.radius) * phase * phase;
-    let m = ceil(sqrt(sag * pixels / (8.0 * error)));
+    // Same crest and gravity ellipse curvature bounds as Curve::outline.
+    let lo = min(a.radius, b.radius);
+    let hi = max(a.radius, b.radius);
+    let dr = hi - lo;
+    var winding = hi * phase * phase;
+    let fade = twist.y * (1.0 - smoothstep(0.075, 0.15, twist.y));
+    if (hi > 0.028 && lo < 0.115) {
+        winding += 6.0 * 0.115 * fade * (dr / 0.087) * (dr / 0.087);
+    }
+    if (hi > 0.01 && lo < 0.075) {
+        let load = 0.36 * smoothstep(0.0, 0.04, cfg.lobe_depth);
+        let slope = 1.5 * (0.20 / 0.061 + load / 0.03);
+        let bend = 3.0 * (0.20 * 0.075 / (0.061 * 0.061) + load * 0.04 / (0.03 * 0.03));
+        let r = min(hi, 0.075);
+        let oval = (1.0 + twist.y) * (bend + 0.75 * r * slope * slope);
+        winding += (oval + r * slope * 1.5 * fade / 0.087) * dr * dr;
+    }
+    let sag = max(span * turn, 6.0 * bent) + winding;
+    var m = ceil(sqrt(sag * pixels / (8.0 * error)));
+    // The cubic remainder samples its linear second derivative at least
+    // a third of a piece in from either end (plan::exact_pieces).
+    if (m > 1.0 && twist.y > 0.0) {
+        let step = (end - start) * (smoothstep(0.0, 0.015, twist.y) / (3.0 * m));
+        let bound = max(length(start + step), length(end - step));
+        let tighter = max(span * turn, 6.0 * bound) + winding;
+        m = ceil(sqrt(tighter * pixels / (8.0 * error)));
+    }
     return clamp(u32(m), 1u, MOST_PIECES);
 }
 
@@ -308,8 +333,14 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool) -> Ring {
     var r: Ring;
     r.p = p;
     r.slope = slope;
-    let rho = p.radius * lobe() * pixels_at(p.centre);
-    r.sides = sides(rho, 0.5 * error);
+    let depth = select(0.0, abs(cfg.lobe_depth) * mix(smoothstep(0.028, 0.115, p.radius), 1.0, smoothstep(0.075, 0.15, cfg.lobe_depth)), cfg.lobes > 0u);
+    let rho = p.radius * (1.0 + depth) * pixels_at(p.centre);
+    var curvature = bend(depth);
+    if (!shaped) {
+        let tilt = p.normal.y * p.normal.y + p.binormal.y * p.binormal.y;
+        curvature *= 1.0 + oval_load(p.radius) * tilt;
+    }
+    r.sides = sides(rho, 0.5 * error, curvature);
     r.tube = shaped || rho >= cfg.ribbon;
     r.section = 0xFFFFFFFFu;
     return r;

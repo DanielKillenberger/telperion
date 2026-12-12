@@ -158,7 +158,35 @@ impl Inputs {
     /// The inputs of every stage past the skeleton, under `envelope`: the
     /// grown tree's (`grown_envelope`), or for the suite's scaffold trees the
     /// family's own; read off the family as the supernatural group applies it.
+    #[cfg(test)]
     pub(crate) fn of(family: &Family, envelope: Envelope) -> Self {
+        Self::with_surface(family, envelope, family.surface)
+    }
+
+    /// One ridge depth per tree, using the bark at the base of the stem.
+    /// The sweep fades that depth by each ring's own radius. The same
+    /// section goes to the leaf box, contacts and both curve executors.
+    pub(crate) fn grown(family: &Family, tree: &Tree) -> Self {
+        let m = family.drawn_material();
+        let base = tree.nodes.first().map_or(0.0, |n| n.radius);
+        let mature = if m.mature_radius > 0.0 {
+            crate::math::smoothstep(m.mature_radius, m.mature_radius + m.mature_span, base)
+        } else {
+            0.0
+        };
+        let furrow = m.furrow_strength + mature * (m.mature_furrow_strength - m.furrow_strength);
+        let mut surface = family.surface;
+        let wood = family.traits.to_traits().branch_activity();
+        // Keep invalid authored values intact for the surface check, in its
+        // original error order. Match the renderer's ridge enable ramp.
+        if (0.0..=0.9).contains(&surface.lobe_depth) {
+            let ridges = crate::math::smoothstep(0.0, 0.0001, m.ridge_scale);
+            surface.lobe_depth += (0.9 - surface.lobe_depth) * 0.08 * furrow * wood * ridges;
+        }
+        Self::with_surface(family, grown_envelope(tree), surface)
+    }
+
+    fn with_surface(family: &Family, envelope: Envelope, surface: SurfaceParams) -> Self {
         let applied = family.applied();
         let family = &*applied;
         let skeleton = &family.skeleton;
@@ -168,7 +196,7 @@ impl Inputs {
                 element: family.element,
                 envelope,
                 canopy: family.canopy,
-                surface: family.surface,
+                surface,
                 seed: skeleton.seed,
                 #[cfg(feature = "geometry")]
                 twig: twigs.as_ref().map(placement).map_err(Clone::clone),
@@ -177,13 +205,13 @@ impl Inputs {
                 #[cfg(feature = "geometry")]
                 reach: twigs.map(|twigs| {
                     let (radii, canopy) = (family.radii, family.canopy);
-                    Reach::from_params(envelope, &twigs, radii, &family.surface, canopy)
+                    Reach::from_params(envelope, &twigs, radii, &surface, canopy)
                 }),
             },
             #[cfg(feature = "geometry")]
             surface: SurfaceInput {
                 height: envelope.height,
-                params: family.surface,
+                params: surface,
             },
             #[cfg(feature = "geometry")]
             leaves: LeafInput {

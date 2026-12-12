@@ -46,7 +46,10 @@ try {
   // Observe the draw loop through growth, including partial first passes.
   // Use presented intervals so a dropped frame counts against the budget.
   await page.evaluate(() => {
-    const probe = window.growthProbe = { steps: [], peakMb: 0, intervals: [], partial: false };
+    const probe = window.growthProbe = {
+      steps: [], peakMb: 0, intervals: [], partial: false,
+      firstHeroStep: null, growingHeroes: 0, growingUploads: 0,
+    };
     let last = -1;
     const sample = () => {
       const m = window.__landscapeMetrics;
@@ -57,6 +60,11 @@ try {
           last = m.totalFrames;
         }
         if (m.treesSprouted > 0 && m.treesSprouted < 256) probe.partial = true;
+        if (m.loading && m.treesMature < 256 && !m.stats.skipped) {
+          probe.growingUploads = Math.max(probe.growingUploads, m.heroUploads);
+          probe.growingHeroes = Math.max(probe.growingHeroes, m.stats.hero);
+          if (m.stats.hero > 0) probe.firstHeroStep ??= m.growthStepsApplied;
+        }
         if (m.growthStepsApplied !== probe.steps.at(-1)) probe.steps.push(m.growthStepsApplied);
         if (!m.loading) return;
       }
@@ -64,6 +72,20 @@ try {
     };
     sample();
   });
+  if (STILLS_DIR) {
+    await mkdir(STILLS_DIR, { recursive: true });
+    const growing = await page.waitForFunction(() => {
+      const m = window.__landscapeMetrics;
+      if (document.querySelector('.landscape-error, [role="alert"] .ls-error-body') || (m?.ready && !m.loading)) return 'done';
+      // The HUD refreshes more slowly than the underlying frame counters.
+      const badge = document.querySelector('.ls-badge-h')?.textContent ?? '';
+      if (m?.ready && m.treesMature < 256 && !m.stats.skipped && m.stats.hero > 0 &&
+          /H\s+[1-9]/.test(badge)) return 'hero';
+    }, null, { timeout: 180_000, polling: 100 });
+    if (await growing.jsonValue() === 'hero') {
+      await page.screenshot({ path: join(STILLS_DIR, 'landscape-growing.png') });
+    }
+  }
   const readyState = await page.waitForFunction(
     () => {
       const errEl = document.querySelector('.landscape-error, [role="alert"] .ls-error-body');
@@ -100,12 +122,18 @@ try {
     firstTreeMs, growthMs, growthStepsApplied, treesMature, compactions, packMs,
     stepsPerSecond: growthStepsApplied * 1000 / growthMs,
     growthP95, peakMb: probe.peakMb, updates: probe.steps.length,
+    firstHeroStep: probe.firstHeroStep, growingHeroes: probe.growingHeroes,
+    growingUploads: probe.growingUploads,
     samples: probe.steps.filter((_, i) => i % Math.ceil(probe.steps.length / 8) === 0),
   };
   console.log('live growth', JSON.stringify(growth));
-  if (STILLS_DIR) await mkdir(STILLS_DIR, { recursive: true });
 
   // Phase 1: Moving tour (5.5 s) — verify active streaming in motion & smooth rAF pacing.
+  // Maturity time varies across machines. Begin at the same foreground
+  // chapter every time, and count only new uploads in this window.
+  const creek = page.getByRole('button', { name: /Creekside/ });
+  await creek.click();
+  await creek.blur();
   const movingSamples = [];
   for (let i = 0; i < 11; i++) {
     await page.waitForTimeout(500);
@@ -120,7 +148,7 @@ try {
   const movingRafP50 = percentile(endMove.recentRafMs ?? [], 0.5);
   const movingRafP95 = percentile(endMove.recentRafMs ?? [], 0.95);
   const movingRafMax = Math.max(0, ...(endMove.recentRafMs ?? [0]));
-  const moveUploads = endMove.heroUploads ?? 0;
+  const moveUploads = endMove.heroUploads - init.metrics.heroUploads;
 
   // Phase 2: Stop camera (`Space`) and observe 1.5 s post-stop behavior.
   await page.keyboard.press('Space');
@@ -158,6 +186,9 @@ try {
   console.log('landscape headless QA:', JSON.stringify(summary));
 
   const failures = [];
+  if (!probe.growingHeroes || !probe.growingUploads) {
+    failures.push('no refined Hero drawn while the valley was growing');
+  }
   if (!probe.partial || !(firstTreeMs > 0 && firstTreeMs < 5000)) {
     failures.push('did not see individual saplings arrive within five seconds');
   }

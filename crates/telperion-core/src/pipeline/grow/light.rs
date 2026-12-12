@@ -450,6 +450,12 @@ impl LightField {
         self.sample_field(&self.light, 1.0, p).clamp(0.0, 1.0)
     }
 
+    pub fn canopy_gap(&self, p: V3) -> V3 {
+        self.external
+            .iter()
+            .fold([0.0; 3], |sum, c| super::rng::add(sum, c.gap(p)))
+    }
+
     /// Finite-difference 3D light gradient at `p` over +/- CELL.
     pub fn gradient(&self, p: V3) -> V3 {
         let gx = (self.sample([p[0] + CELL, p[1], p[2]]) - self.sample([p[0] - CELL, p[1], p[2]]))

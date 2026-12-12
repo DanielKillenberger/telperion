@@ -57,7 +57,7 @@ impl ForestRenderer {
         let has_mirror = self
             .reflection
             .as_ref()
-            .is_some_and(|m| m.active() && (m.foliage.dirty() || m.wood_dirty));
+            .is_some_and(|m| m.active() && m.foliage.dirty());
         let has_packs = self.foliage_selector.dirty()
             || (map && self.shadow_state.dirty)
             || (near_map && self.near_shadow_state.dirty)
@@ -78,40 +78,17 @@ impl ForestRenderer {
             }
             self.foliage_selector.dispatch(&mut pass);
             if map {
-                self.shadow_state.dispatch_packs(
-                    &self.gpu,
-                    &mut pass,
-                    &self.batch,
-                    &self.wood_arena,
-                );
+                self.shadow_state
+                    .dispatch_packs(&self.gpu, &mut pass, &self.batch);
             }
             if near_map {
-                self.near_shadow_state.dispatch_packs(
-                    &self.gpu,
-                    &mut pass,
-                    &self.batch,
-                    &self.wood_arena,
-                );
+                self.near_shadow_state
+                    .dispatch_packs(&self.gpu, &mut pass, &self.batch);
             }
             if let Some(mirror) = self.reflection.as_ref().filter(|m| m.active()) {
                 mirror
                     .foliage
                     .dispatch(&self.foliage_selector.pipelines, &mut pass);
-                if mirror.wood_dirty {
-                    for (p, pack) in mirror.wood_packs.iter().enumerate() {
-                        if pack.index_count() == 0 {
-                            continue;
-                        }
-                        if let Some(src) = self
-                            .wood_arena
-                            .page(p as u32)
-                            .and_then(|pg| pg.indices_buffer())
-                        {
-                            self.batch
-                                .dispatch_pack_wood(&self.gpu, &mut pass, src, pack);
-                        }
-                    }
-                }
             }
         }
         self.foliage_selector.finish(encoder);

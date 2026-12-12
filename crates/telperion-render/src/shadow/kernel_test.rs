@@ -50,7 +50,8 @@ fn kernel_averages_comparisons_and_offsets_the_receiver() {
         }
         Err(error) => panic!("{error}"),
     };
-    let shadow = Shadow::new(&gpu);
+    let atlas = crate::material_atlas::MaterialAtlas::new(&gpu);
+    let shadow = Shadow::new(&gpu, &atlas);
     let module = gpu
         .device
         .create_shader_module(wgpu::ShaderModuleDescriptor {

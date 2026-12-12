@@ -6,6 +6,8 @@ pub(super) struct Run {
     pub trunk: bool,
     /// Index of the topological parent `Run` in `Paths::runs`, or `usize::MAX` for a root run.
     pub parent: usize,
+    /// Index in Paths::nodes of the parent ring this socket follows.
+    pub socket: usize,
 }
 pub(super) struct Paths {
     pub nodes: Vec<usize>,
@@ -88,7 +90,12 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     }
     let mut s = 0;
     while s < seeds.len() {
-        let (attach, mut at, parent) = seeds[s];
+        let (socket, mut at, parent) = seeds[s];
+        let attach = if parent == usize::MAX {
+            0
+        } else {
+            result.nodes[socket]
+        };
         let run_id = result.runs.len();
         let start = result.nodes.len();
         result.nodes.extend([attach, at]);
@@ -100,7 +107,7 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
             let mut k = first[at];
             while k != usize::MAX {
                 if k != leader {
-                    seeds.push((at, k, run_id));
+                    seeds.push((result.nodes.len() - 1, k, run_id));
                 }
                 k = next[k];
             }
@@ -125,6 +132,7 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
             // trunk below the fork like any run that forks off, unburied.
             trunk: attach == 0,
             parent,
+            socket,
         });
         s += 1;
     }

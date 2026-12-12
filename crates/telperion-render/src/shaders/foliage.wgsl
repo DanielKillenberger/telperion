@@ -25,9 +25,8 @@ struct Varying {
     @builtin(position) @invariant clip: vec4<f32>,
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
-    // One seed and crown depth per placement. Carry the seed once for both
-    // colour variation and mottle, instead of adding another vertex varying.
-    @location(2) @interpolate(flat) leaf: vec3<f32>,
+    // Colour variation, crown depth and enlargement per placement.
+    @location(2) @interpolate(flat) leaf: vec4<f32>,
     @location(3) coord: vec2<f32>,
     // How deep the placement stands in its own mass; none without the row.
     @location(4) @interpolate(flat) mass: f32,
@@ -143,7 +142,7 @@ fn vertex(
     // Restore the side before interpolation, then fold in the fragment.
     // Shared coarse triangles can cross the midrib without erasing it.
     out.coord = vec2<f32>(coord.x, coord.y * sign(position.x));
-    out.leaf = vec3<f32>(offsets, depth_in_crown(placement[3].xyz));
+    out.leaf = vec4<f32>(offsets, depth_in_crown(placement[3].xyz), leaf_draw_scale);
     out.mass = 0.0;
     out.withered = select(0.0, 1.0, leaf_withered(words) && !rachis);
     if (u.crown_shade.y > 0.0) {
@@ -160,42 +159,6 @@ fn depth_fade(@builtin(position) clip: vec4<f32>) {
     if (u.plate_profile.w > 0.0 && bayer4x4(clip.xy) >= u.plate_profile.w) {
         discard;
     }
-}
-
-// Vein widths are in leaf coordinates; a pixel footprint filters the lines
-// on every level, without a level-dependent phase or per-triangle randomness.
-fn vein_tone(coord: vec2<f32>) -> f32 {
-    let across = abs(coord.y);
-    let width = max(fwidth(coord.y), 0.001);
-    let midrib = 1.0 - smoothstep(0.015, 0.015 + width, across);
-    let phase = coord.x * u.leaf_detail.x - 0.65 * across;
-    let pair_distance = abs(fract(phase + 0.5) - 0.5);
-    let pair_width = max(fwidth(phase), 0.001);
-    let secondary = (1.0 - smoothstep(0.018, 0.018 + pair_width, pair_distance))
-        * (1.0 - smoothstep(0.65, 0.95, across))
-        * (1.0 - smoothstep(0.25, 0.75, pair_width));
-    let margin = smoothstep(0.86 - width, 1.0, across);
-    let vein = max(midrib, secondary * 0.6);
-    return 1.0 + u.leaf_detail.y * (1.0 - u.leaf_detail.z)
-        * (0.8 * vein - 0.25 * margin);
-}
-
-// The cells between the veins: filtered noise in leaf coordinates at the
-// row's count per leaf length, each leaf's own by its seed. It fades an
-// octave before the mottle above it, from two pixels a cell to one, because
-// its tilt of the normal is not linear in it.
-fn leaf_cells(coord: vec2<f32>, seed: vec2<f32>, pixel: vec2<f32>) -> f32 {
-    let across = vec2(1.0, 0.5) * u.grain.z;
-    return bark_noise2_filtered(coord * across + seed * 53.0, 2.0 * pixel * across);
-}
-
-// The grain here, and its differences over one pixel each way across the
-// screen, for the tilt of the normal.
-fn leaf_grain(coord: vec2<f32>, seed: vec2<f32>, pixel: vec2<f32>,
-    cx: vec2<f32>, cy: vec2<f32>) -> vec3<f32> {
-    let here = leaf_cells(coord, seed, pixel);
-    return vec3(here, leaf_cells(coord + cx, seed, pixel) - here,
-        leaf_cells(coord + cy, seed, pixel) - here);
 }
 
 /// The share of a pixel's footprint on the leaf, `at` in a leaf coordinate
@@ -226,9 +189,9 @@ fn crown_sky(world: vec3<f32>) -> f32 {
 fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     // A leaf has no back. Nothing is culled, so the face the eye sees takes the
     // light; without the flip half the crown would read as holes.
-    var n = normalize(select(-in.normal, in.normal, front));
+    let geometric = normalize(select(-in.normal, in.normal, front));
     if (is_clay()) {
-        return vec4<f32>(u.clay.rgb * clay_light(n), 1.0);
+        return vec4<f32>(u.clay.rgb * clay_light(geometric), 1.0);
     }
     // A leaf is paler underneath, and the eye is shown whichever face it is
     // looking at; the seeded offset is the leaf's own and applies to both. A
@@ -237,7 +200,11 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     if (in.withered > 0.5) {
         face = select(mix(face, u.leaf_dead.rgb, u.leaf_dead.w), u.leaf_dead.rgb, u.leaf_dead.w >= 1.0);
     }
-    let scale = u.leaf_colour_detail.x;
+    let sun = u.sun_direction.xyz;
+    // A transmitting sheet receives sunlight on the sunward side, even
+    // when the eye sees the other face. Bias into light, never into itself.
+    let receiver = geometric * dot(geometric, sun);
+    let incident = u.sun.rgb * sunlight(in.world, receiver);
     let pixel = fwidth(in.coord);
     // A floret's eye (fn-217 F1): its petals turn toward the eye's colour
     // from their base up the row's share of their length, and the stamens,
@@ -245,149 +212,64 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     if (u.bloom_eye.w > 0.0) {
         face = mix(face, u.bloom_eye.rgb, band(in.coord.x, 0.0, u.bloom_eye.w, pixel.x));
     }
-    // Geometry derivatives before any row branch: WGSL wants them in
-    // uniform control flow, including in Chromium.
-    let dx = dpdx(in.world);
-    let dy = dpdy(in.world);
-    let cx = dpdx(in.coord);
-    let cy = dpdy(in.coord);
-    let veins = vein_tone(in.coord);
-    var modulation = 1.0;
-    if (scale > 0.0 && u.leaf_colour_detail.y > 0.0) {
-        let mottle = bark_noise2_filtered(in.coord * scale + in.leaf.xy * 37.0, pixel * scale);
-        modulation += u.leaf_colour_detail.y * (2.0 * mottle - 1.0);
+    let uv = vec2f(in.coord.x, 0.5 + 0.5*in.coord.y);
+    let layer = i32(u.atlas_layers.y);
+    // A prefix representative covers several leaves. Retain the physical
+    // leaf's filtering footprint even when its silhouette is enlarged.
+    let dx = dpdx(uv) * in.leaf.w;
+    let dy = dpdy(uv) * in.leaf.w;
+    var shape = textureSampleGrad(leaf_atlas_a, leaf_clamp, uv, layer, dx, dy);
+    var surface = textureSampleGrad(leaf_atlas_b, leaf_clamp, uv, layer, dx, dy);
+    // Petals have uniform transmission regardless of stalk dimensions.
+    let flower = u.crown_shade.z > 0.0;
+    if (flower) {
+        shape = vec4f(vec2f(128.0/255.0), 0.0, u.leaf_detail.w/(1.0+u.leaf_detail.w));
+        surface = vec4f(vec2f(128.0/255.0), 0.0, 0.0);
     }
-    // The grain below the mottle: a factor on the colour and a tilt of the
-    // normal, a cell's relief a third of its width at full strength, read
-    // off how far a pixel walks the leaf against the world.
-    if (u.grain.z > 0.0 && u.grain.w > 0.0) {
-        let grain = leaf_grain(in.coord, in.leaf.xy, pixel, cx, cy);
-        modulation += u.grain.w * (2.0 * grain.x - 1.0);
-        let metres = length(dx) / max(length(cx), 1e-6);
-        let height = u.grain.w * metres / (3.0 * u.grain.z);
-        n = relief_normal(n, in.world, dx, dy, grain.y * height, grain.z * height);
-    }
-    let edge = max(abs(in.coord.y), in.coord.x);
-    let width = max(pixel.x, pixel.y);
-    // The band's coordinate does not run with the leaf's area, so as the
-    // footprint grows past the leaf the share it tends to is weighed to the
-    // band's measured area share.
-    let area = u.leaf_colour_detail.w / max(u.margin.w, 1e-6);
-    let margin = band(edge, 1.0 - u.margin.w, 1.0, width)
-        * mix(1.0, area, smoothstep(0.5, 2.0, width))
-        * select(0.0, 1.0, u.margin.w > 0.0);
+    let width = max(pixel.x,pixel.y);
+    let subpixel = leaf_filter(width, surface.w);
+    let n = leaf_normal(geometric, in.world, in.coord, shape.xy, select(-1.0,1.0,front), subpixel);
+    let margin = mix(surface.z, select(u.leaf_colour_detail.w,0.0,flower), smoothstep(0.5,2.0,width));
+    let fields = leaf_detail_fields(surface);
+    let modulation = 1.0 + 0.42*shape.z + fields.x + u.leaf_colour_detail.y*fields.y;
     let hue = mix(u.leaf_variation.x, u.leaf_variation.y, in.leaf.x);
     let brightness = 1.0 + mix(u.leaf_variation.z, u.leaf_variation.w, in.leaf.y);
     let colour = clamp(hue_shift(face, hue) * brightness
-        * veins * modulation + margin * u.margin.rgb,
+        * modulation + margin * u.margin.rgb,
         vec3<f32>(0.0), vec3<f32>(1.0));
-    // A leaf in a mass is lit as part of it: the normal the light arriving
-    // at it is read by - sky, sun and what passes through - bends from the
-    // face toward the crown's outward direction by the row's canopy normal,
-    // and is the face's own at zero or with no crown. What the face itself
-    // reflects, the sun's glint and the sky's sheen, stays the face's.
+    let interior = 1.0 - u.leaf_front.w*in.leaf.z;
     var lit = n;
     if (u.canopy.x > 0.0 && u.crown_centre.w > 0.5) {
-        let outward = crown_outward(in.world, u.crown_centre.xyz, u.crown_radii.xyz);
-        lit = canopy_normal(n, outward, u.canopy.x);
+        lit = canopy_normal(n, crown_outward(in.world, u.crown_centre.xyz, u.crown_radii.xyz), u.canopy.x);
     }
-    let to_eye = normalize(u.eye.xyz - in.world);
-    // Deep in the crown there is no sky to see: thousands of leaves stand
-    // between this one and it, and what is left reads as a shaded mass rather
-    // than as speckle. The sun is not attenuated - what reaches through is
-    // the dapple the shared normal-offset comparison kernel reads.
-    let interior = 1.0 - u.leaf_front.w * in.leaf.z;
-    // The sky a leaf reads, over it, behind it and in its sheen, is what the
-    // crown standing over it lets through, so a crown's underside falls into
-    // its own shade.
-    let overhead = crown_sky(in.world);
-    var shaded = occluded_ambient(lit, in.leaf.z) * interior;
-    if (u.crown_shade.x > 0.0) {
-        shaded *= overhead;
+    // At the canopy surface, partial overhead cover admits oblique sky.
+    // The full depth of the local mass applies the authored attenuation.
+    let own = 1.0 - u.crown_shade.y * in.mass * in.mass;
+    let exposed = (1.0 - u.bark_colour_detail.w*in.leaf.z)*interior*crown_sky(in.world)*own;
+    let eye = normalize(u.eye.xyz - in.world);
+    let direct = incident * wrapped(dot(lit,sun), u.canopy.y);
+    let light = leaf_light(0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb), u.ground_colour.rgb,
+        leaf_bounce(u.leaf_front.rgb, u.canopy.y), interior, exposed, u.sun.rgb * max(sun.y, 0.0));
+    let shaded = leaf_ambient(light, lit.y, u.sky_horizon.rgb, u.canopy.y, shape.w);
+    let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
+    let shell = select((1.0-in.leaf.z)*(1.0-in.withered),0.0,flower);
+    let through = leaf_scatter(n,eye,sun,incident*(own*(1.0-0.5*subpixel)),behind,
+        u.transmission,shape.zw,u.canopy.z,shell);
+
+    let rough = leaf_roughness(u.leaf_colour_detail.z,shape.z,fields.x,surface.w,subpixel);
+    let polish = u.reflectance.w;
+    let mirrors = LeafMirrors(u.leaf_reflection, u.reflectance.y, u.reflectance.z,
+        sqrt(mix(polish*polish,1.0,subpixel)), u.canopy.w);
+    let mirror = reflect(-eye,n);
+    // The cuticle reflects the same diffuse hemispheres as the leaf.
+    // Keep the directional valley reflection on polished undersides.
+    let environment = leaf_environment(light, mirror.y, rough);
+    var underside = vec3f(0.0);
+    if (!front && mirrors.back.w > 0.0) {
+        underside = valley_env_radiance(mirror,mirrors.polish)*light.exposed;
     }
-    // One comparison result gates reflection and transmission alike. The
-    // original face normal still offsets the receiver, as before this term.
-    let visibility = sunlight(in.world, n);
-    let direct = u.sun.rgb * wrapped(dot(lit, u.sun_direction.xyz), u.canopy.y) * visibility;
-    var through = u.sun.rgb * transmitted(lit, to_eye,
-        u.sun_direction.xyz, u.transmission.rgb, u.transmission.w,
-        u.leaf_detail.w, visibility);
-    if (u.canopy.z > 0.0) {
-        // A thin leaf scatters what passes through it: the row's share leaves
-        // the near face evenly, and carries the sky behind the leaf with it.
-        let transmittance = u.transmission.rgb * (u.transmission.w * exp(-u.leaf_detail.w));
-        let behind = occluded_ambient(-lit, in.leaf.z) * interior * overhead;
-        through = mix(through, diffuse_through(lit, u.sun_direction.xyz, u.sun.rgb,
-            visibility, behind, transmittance), u.canopy.z);
-    }
-    let gloss = u.leaf_colour_detail.z;
-    // Sub-pixel foliage stabilization (fn-383 Rung 2A): when a pixel spans
-    // more than half an element, broaden cuticle highlight and damp grazing
-    // sky sheen to suppress silhouette sparkle without changing resolved
-    // close-up surfaces (width < 0.5).
-    let subpixel = smoothstep(0.5, 2.0, width);
-    var mirrored = vec2<f32>(0.0);
-    // A fully shadowed or backlit face has no reflected sun to glint, and
-    // the back has no cuticle. Its width follows the gloss row and its
-    // foot is the row's reflectance, taken from the diffuse.
-    if (front && u.reflectance.y > 0.0 && any(direct > vec3<f32>(0.0))) {
-        let leaf_rough = mix(1.0 - gloss, 1.0, 0.5 * subpixel);
-        mirrored = highlight(n, u.sun_direction.xyz, to_eye, u.reflectance.y, leaf_rough);
-    }
-    // The supernatural group's mirrors (fn-217 E2): a metal's on the
-    // underside, tinted by the group's back tint, and on the margin band of
-    // either face, tinted by the colour the band shows. Each takes its share
-    // of the sun from the face's diffuse, as the cuticle's glint does: the
-    // front glint and the underside's are never on one face, and within the
-    // band the rim's share adds to the face's, the two together at most all
-    // of it. None of it at a reflectance of zero, on every natural leaf.
-    let back = select(u.leaf_reflection.w, 0.0, front);
-    let rough = u.reflectance.w;
-    var silver = vec2<f32>(0.0);
-    var rim = vec2<f32>(0.0);
-    if (any(direct > vec3<f32>(0.0))) {
-        if (back > 0.0) {
-            silver = highlight(n, u.sun_direction.xyz, to_eye, back, rough);
-        }
-        if (u.reflectance.z > 0.0 && margin > 0.0) {
-            rim = highlight(n, u.sun_direction.xyz, to_eye, u.reflectance.z, rough);
-        }
-    }
-    // The two mirrors share what the cuticle's glint leaves: past it, both
-    // are scaled down together, in what they reflect as in what they take.
-    let added = silver.x + margin * rim.x;
-    let room = max(1.0 - mirrored.x, 0.0);
-    let share = select(1.0, room / added, added > room);
-    let given = mirrored.x + added * share;
-    let metal = (u.leaf_reflection.rgb * (silver.x * silver.y)
-        + colour * (margin * rim.x * rim.y)) * share;
-    // The leaves of its own mass standing over it take their share of the
-    // sky and of what passes through, so a clump's face is lit and what
-    // hangs under it falls into its shade.
-    var own = 1.0;
-    if (u.crown_shade.y > 0.0) {
-        own = 1.0 - u.crown_shade.y * in.mass;
-        shaded *= own;
-        through *= own;
-    }
-    // The underside's metal mirrors the sky as well, its share taken from
-    // the sky's diffuse on that face.
-    let sky_given = sheen(n, to_eye, back);
-    var radiance = colour * (shaded * (1.0 - sky_given) + direct * (1.0 - given)) + through
-        + direct * mirrored.x * mirrored.y + direct * metal;
-    let mirror = reflect(-to_eye, n);
-    if (u.canopy.w > 0.0) {
-        // The cuticle returns the sky its own face mirrors, most of it at
-        // grazing. Reflection is the surface's, so it reads the face, as the
-        // sun's glint does; the bent normal stands for light arriving through
-        // the mass, and on its silhouette would mirror the sky off every rim.
-        radiance += sheen(n, to_eye, u.canopy.w) * (1.0 - 0.65 * subpixel)
-            * occluded_ambient(mirror, in.leaf.z) * interior * overhead * own;
-    }
-    if (back > 0.0) {
-        radiance += u.leaf_reflection.rgb * sky_given * occluded_ambient(mirror, in.leaf.z)
-            * interior * overhead * own;
-    }
+    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
+        environment,underside,mirrors,front,margin,rough,subpixel);
     // A flower's stalk is the shoot's young wood (fn-253): its colour under
     // the light the face reads, with nothing passed through or mirrored.
     if (in.stalk > 0.5) {

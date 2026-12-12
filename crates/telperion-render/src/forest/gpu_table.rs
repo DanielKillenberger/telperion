@@ -97,8 +97,8 @@ impl ForestTreeGpu {
     }
 }
 
-/// Deduplicated material row read by batched forest shaders (`336` bytes, 16-byte aligned).
-#[repr(C)]
+/// Deduplicated material row read by batched forest shaders (`352` bytes, 16-byte aligned).
+#[repr(C, align(16))]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestMaterialGpu {
     pub bark: [f32; 4],
@@ -122,6 +122,8 @@ pub(crate) struct ForestMaterialGpu {
     pub lichen: [f32; 4],
     pub blade_surface: [f32; 4],
     pub bark_tint: [f32; 4],
+    /// Zero-based bark_atlas_layer, leaf_atlas_layer and two reserved words.
+    pub atlas_layers: [u32; 4],
 }
 
 impl ForestMaterialGpu {
@@ -139,6 +141,7 @@ impl ForestMaterialGpu {
         };
         let v4 = |a: f64, b: f64, c: f64, d: f64| [a as f32, b as f32, c as f32, d as f32];
         Self {
+            atlas_layers: [0; 4],
             bark: v4(m.bark_red, m.bark_green, m.bark_blue, m.bark_roughness),
             bark_extra: v4(
                 m.bark_reflectance,
@@ -515,6 +518,7 @@ mod tests {
             matches_offset!(lichen);
             matches_offset!(blade_surface);
             matches_offset!(bark_tint);
+            matches_offset!(atlas_layers);
         }
     }
 
@@ -523,7 +527,7 @@ mod tests {
         assert_eq!(size_of::<ForestTreeGpu>() % 16, 0);
         assert_eq!(size_of::<ForestMaterialGpu>() % 16, 0);
         assert_eq!(size_of::<ForestTreeGpu>(), 160);
-        assert_eq!(size_of::<ForestMaterialGpu>(), 336);
+        assert_eq!(size_of::<ForestMaterialGpu>(), 352);
 
         let limits = wgpu::Limits::default();
         let mut table = ForestGpuTable::new(&limits);

@@ -133,3 +133,29 @@ fn hero_glide_runs_from_the_hold_line_and_is_full_when_dormant() {
     };
     assert_eq!(forced.hero_glide(0.0), 1.0);
 }
+
+#[test]
+fn early_hero_inherits_the_far_crown_before_the_mid_line() {
+    let policy = TierPolicy {
+        hero_px: 220.0,
+        mid_prefix: 0.3,
+        far_prefix: 0.08,
+        horizon_prefix: 0.015,
+        ..banded()
+    };
+    let px = policy.hero_px * super::super::streaming::PREWARM_UPLOAD;
+    let cam = Camera {
+        position: Vec3::new(0.0, 8.0, distance_for(px)),
+        target: Vec3::new(0.0, 8.0, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.1,
+        far: 5_000.0,
+    };
+    let planes =
+        crate::select::frame::planes(&cam.view_projection(crate::pass::aspect_of(VIEWPORT)));
+    let ppm = crate::select::frame::pixels_per_metre(f64::from(VIEWPORT.1), FIELD_OF_VIEW);
+    let (tier, prefix, _) = policy.classify_planes(bounds(), &cam, VIEWPORT, &planes, ppm);
+    assert_eq!(tier, ForestTier::Far);
+    assert!(prefix.unwrap() < policy.far_prefix);
+    assert_eq!(prefix, Some(policy.coarse_prefix_at(px)));
+}

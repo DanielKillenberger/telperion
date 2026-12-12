@@ -923,7 +923,7 @@ How many sides each piece of wood is drawn with. Raising it makes the wood round
 
 ### `/surface/lobes`
 
-How many ridges run up around the trunk. Raising it gives the bark more flutes; zero is a plain round bole.
+How many ridges run up around the trunk. Raising it gives the bark more flutes; zero leaves the section unfluted.
 
 - count (u32), lobes, [0, 16], default 5
 - read by expand; removed growth path: as the direct build
@@ -933,13 +933,13 @@ How many ridges run up around the trunk. Raising it gives the bark more flutes; 
 
 ### `/surface/lobeDepth`
 
-How deep the flutes between those ridges cut, as a share of the wood's own radius. Raising it makes the fluting more pronounced. At zero the bole is plainly round whatever the ridge count says, and any rise starts cutting the flutes.
+How deep the flutes between those ridges cut, as a share of the wood's own radius. Bark furrows add to this authored depth as a function of stem girth, ridge scale and branching activity.
 
 - real, share of radius, [0, 0.9], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Surface site, rank 3, as invalid input `surface parameters`
-- note: Never dormant: at `lobes` zero the section is round, but a junction's contained ring still shrinks by `1 + lobeDepth` and the leaf box and plan scale by it. With `surfaceContact` above zero, leaf seating scales by it too; the socket's inscribed radius shrinks by it.
-- blend: linear; dial: `surface_lobe_depth` (how deep the flutes between those ridges cut, as a share of the radius; at zero the bole is plainly round whatever the ridge count says, and any rise starts cutting the flutes), window its bounds (validated bound), steps 0.15 and 0.3
+- note: The effective depth also sets the junction clearance, leaf box, contact seating and plan scale, including when `lobes` is zero.
+- blend: linear; dial: `surface_lobe_depth` (how deep the flutes between those ridges cut, as a share of the radius, before the contribution from bark), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/surface/twistRate`
 
@@ -948,7 +948,7 @@ How many turns those ridges make over the tree's height. Raising it winds them m
 - real, turns over the height, [-64, 64], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Surface site, rank 4, as invalid input `surface parameters`
-- dormant: unless `lobes` and `lobeDepth` are both above zero
+- dormant: unless `lobes` and the effective flute depth are both above zero
 - blend: linear; dial: `twist_rate` (how many turns those ridges make over the tree's height), window its bounds (validated bound), steps 1 and 2, presets span [-1.2, 3.6]
 
 ### `/surface/flareRadius`
@@ -1732,7 +1732,7 @@ The blue channel of `mature_red`.
 The furrow strength old bark takes in place of `furrow_strength`, over the same radius range as its colour: how deep it fissures.
 
 - real, -, [0, 1], default 1
-- read by draw; removed growth path: as the direct build
+- read by plan, expand, draw; removed growth path: as the direct build
 - checked: Material site, rank 98, as invalid input `bark mature furrow strength`
 - dormant: `matureRadius` zero, or `ridgeScale` zero
 - blend: linear; dial: `material_mature_furrow_strength` (the width and depth of old bark's furrows, which thick wood grows into), window its bounds (validated bound), steps 0.15 and 0.3
@@ -1742,7 +1742,7 @@ The furrow strength old bark takes in place of `furrow_strength`, over the same 
 Metres. The radius at which bark starts to turn old; zero means no wood is old.
 
 - real, m, [0, 2], default 0
-- read by draw; removed growth path: as the direct build
+- read by plan, expand, draw; removed growth path: as the direct build
 - checked: Material site, rank 99, as invalid input `bark mature radius`
 - blend: linear; dial: `material_mature_radius` (the metres of radius at which bark starts to turn old; zero leaves no wood old), window its bounds (validated bound), steps 0.015 and 0.03
 
@@ -1751,7 +1751,7 @@ Metres. The radius at which bark starts to turn old; zero means no wood is old.
 Metres. How much further the radius grows before the bark is wholly old; zero turns it at once.
 
 - real, m, [0, 2], default 0
-- read by draw; removed growth path: as the direct build
+- read by plan, expand, draw; removed growth path: as the direct build
 - checked: Material site, rank 100, as invalid input `bark mature span`
 - dormant: `matureRadius` zero
 - blend: linear; dial: `material_mature_span` (the metres more of radius over which bark turns wholly old), window its bounds (validated bound), steps 0.015 and 0.03
@@ -1994,7 +1994,7 @@ How far a leaf deep inside the crown is darkened towards a shaded mass.
 Circumferential ridge spacing in metres; zero disables relief.
 
 - real, m, [0, 1], default 0
-- read by draw; removed growth path: as the direct build
+- read by plan, expand, draw; removed growth path: as the direct build
 - checked: Material site, rank 62, as invalid input `bark ridge scale`
 - blend: linear; dial: `material_ridge_scale` (the metres between the bark's circumferential ridges; zero leaves no relief), window its bounds (validated bound), steps 0.02 and 0.04, presets span [0, 0.12]
 
@@ -2013,7 +2013,7 @@ Axial scale control in metres; spacing is bounded to 1.5–2 ridge widths. Large
 Furrow width and depth together; zero leaves tightly packed scales.
 
 - real, -, [0, 1], default 1
-- read by draw; removed growth path: as the direct build
+- read by plan, expand, draw; removed growth path: as the direct build
 - checked: Material site, rank 64, as invalid input `bark furrow strength`
 - dormant: `ridgeScale` zero
 - blend: linear; dial: `material_furrow_strength` (the width and depth of the bark's furrows together; at zero no furrow is cut at all, and any rise starts them), window its bounds (validated bound), steps 0.15 and 0.3

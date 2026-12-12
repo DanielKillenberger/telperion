@@ -83,7 +83,7 @@ impl ForestCurveArena {
     /// new storage page when the current page would exceed `page_cap` or the
     /// `u32` output prefix-sum segment bound.
     pub(crate) fn push_curve(&mut self, tree_id: u32, curve: &Curve) -> Result<Option<CurveSpan>> {
-        let (points, segments) = pack_tree_curve(tree_id, curve);
+        let (points, segments) = pack_tree_curve(curve);
         if points.is_empty() || segments.is_empty() {
             return Ok(None);
         }
@@ -122,11 +122,11 @@ impl ForestCurveArena {
         page.segments_cpu.reserve(segments.len());
         for mut seg in segments {
             seg.p0 += pt_base;
-            seg.p1 += pt_base;
             page.segments_cpu.push(seg);
         }
 
         Ok(Some(CurveSpan {
+            tree_id,
             page: page_idx,
             first_segment,
             segment_count,
@@ -155,7 +155,7 @@ impl ForestCurveArena {
 
     pub(crate) fn packed_bytes(&self, span: CurveSpan) -> u64 {
         let segs = self.span_segments(span);
-        let points = segs.last().unwrap().p1 + 1 - segs[0].p0;
+        let points = segs.last().unwrap().p0 + 2 - segs[0].p0;
         u64::from(points) * POINT_BYTES + u64::from(span.segment_count) * SEGMENT_BYTES
     }
 
@@ -168,7 +168,7 @@ impl ForestCurveArena {
             let segs = &src.segments_cpu[start..start + span.segment_count as usize];
             // pack_tree_curve emits runs in point order without gaps.
             let base = segs[0].p0;
-            let points = &src.points_cpu[base as usize..=segs.last().unwrap().p1 as usize];
+            let points = &src.points_cpu[base as usize..segs.last().unwrap().p0 as usize + 2];
             self.make_room(points.len(), segs.len());
             span.page = (self.pages.len() - 1) as u32;
             let dst = self.pages.last_mut().unwrap();
@@ -178,7 +178,6 @@ impl ForestCurveArena {
             dst.segments_cpu
                 .extend(segs.iter().map(|s| CurveSegmentGpu {
                     p0: s.p0 - base + next,
-                    p1: s.p1 - base + next,
                     ..*s
                 }));
         }
@@ -366,7 +365,7 @@ impl ForestCurveArena {
                     first_seg: span.first_segment,
                     seg_count: span.segment_count,
                     out_offset: *off,
-                    _pad: 0,
+                    tree_id: span.tree_id,
                 });
                 *off = off.saturating_add(span.segment_count);
             }
@@ -379,7 +378,7 @@ impl ForestCurveArena {
                     first_seg: span.first_segment,
                     seg_count: span.segment_count,
                     out_offset: *off,
-                    _pad: 0,
+                    tree_id: span.tree_id,
                 });
                 *off = off.saturating_add(span.segment_count);
             }

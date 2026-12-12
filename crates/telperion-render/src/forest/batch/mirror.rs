@@ -82,8 +82,9 @@ impl MirrorPipelines {
         groups: [&wgpu::BindGroup; 3],
         vertices: &wgpu::Buffer,
         indices: &wgpu::Buffer,
-        index_count: u32,
+        draws: &super::WoodDraws,
     ) -> FrameStats {
+        let index_count = draws.index_count();
         if index_count == 0 {
             return FrameStats::default();
         }
@@ -93,11 +94,11 @@ impl MirrorPipelines {
         pass.set_pipeline(&self.wood);
         pass.set_vertex_buffer(0, vertices.slice(..));
         pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..index_count, 0, 0..1);
+        draws.draw(pass);
         FrameStats {
-            draw_calls: 1,
+            draw_calls: draws.draw_count(),
             triangles: index_count / 3,
-            instances: 1,
+            instances: draws.draw_count(),
         }
     }
 

@@ -111,9 +111,7 @@ impl WoodPage {
                 gpu,
                 &mut self.indices,
                 "wood arena indices",
-                wgpu::BufferUsages::STORAGE
-                    | wgpu::BufferUsages::INDEX
-                    | wgpu::BufferUsages::COPY_DST,
+                wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
                 bytemuck::cast_slice(&self.indices_cpu),
                 self.uploaded_indices as u64 * INDEX_BYTES,
                 max_i,
@@ -136,10 +134,7 @@ pub(crate) struct WoodArena {
 impl WoodArena {
     pub(crate) fn new(limits: &wgpu::Limits) -> Self {
         let vertex_hard_limit = limits.max_buffer_size & !3;
-        let index_hard_limit = limits
-            .max_buffer_size
-            .min(limits.max_storage_buffer_binding_size)
-            & !3;
+        let index_hard_limit = vertex_hard_limit;
         Self {
             pages: Vec::new(),
             vertex_page_cap: DEFAULT_PAGE_BYTES.min(vertex_hard_limit),

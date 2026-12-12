@@ -139,3 +139,130 @@ fn a_lateral_starting_its_own_run_keeps_its_base() {
         assert!(radii.iter().all(|&r| r == own), "{wide}: {radii:?}");
     }
 }
+
+#[test]
+fn loaded_collar_stays_seated_and_walks_with_swell() {
+    let mut tree = stepped(true, false);
+    // One genuine elbow beyond the collar, between straight internodes.
+    for k in 21..31 {
+        tree.nodes[k].branch = 21;
+        tree.nodes[k].position.x = (k - 20) as f64 * 0.3;
+        tree.nodes[k].position.z = (k as f64 - 27.0).max(0.0) * 0.12;
+    }
+    tree.keys = (0..tree.nodes.len() as u32)
+        .map(crate::tree::mix32)
+        .collect();
+    let limb = |tree: &Tree, swell| {
+        let params = SurfaceParams {
+            fork_swell: swell,
+            lobe_depth: 0.0,
+            ..plain()
+        };
+        let curve = super::curve(tree, 18.0, &params).unwrap();
+        let run = curve.runs.iter().find(|r| !r.trunk).unwrap();
+        curve.run_points(run).to_vec()
+    };
+    let at = tree.nodes[10].position;
+    let mut previous = limb(&tree, 1.0);
+    for k in 1..=100 {
+        let now = limb(&tree, 1.0 + 0.0035 * f64::from(k));
+        assert_eq!(now.len(), previous.len());
+        for (a, b) in now.iter().zip(&previous) {
+            assert!(a.centre.distance(b.centre) + (a.radius - b.radius).abs() < 0.004);
+        }
+        // The whole socket lies inside the parent's cylindrical facets.
+        assert_eq!(now[0].centre, previous[0].centre);
+        assert!(now[0].centre.distance(at).hypot(now[0].radius) < 0.49);
+        previous = now;
+    }
+    assert_eq!(previous, limb(&tree, 1.35));
+    assert!(previous[1].centre.y < at.y && previous[1].radius > 0.4);
+    assert!(previous[7].centre.z < 0.0);
+    assert!(previous[7].radius > previous[6].radius && previous[7].radius > previous[8].radius);
+    tree.keys[27] ^= 123;
+    assert_ne!(previous[7].centre, limb(&tree, 1.35)[7].centre);
+    tree.clothing = Some(21);
+    let rachis = limb(&tree, 1.35);
+    assert_eq!(rachis[1].centre, tree.nodes[21].position);
+    assert_eq!(rachis[7].centre, tree.nodes[27].position);
+}
+
+#[test]
+fn a_child_socket_follows_the_crook_even_with_no_sink() {
+    let mut tree = stepped(true, false);
+    for n in &mut tree.nodes[21..31] {
+        n.branch = 21;
+    }
+    tree.nodes[27].position.z += 0.015;
+    tree.nodes.push(Node {
+        position: tree.nodes[27].position + Vec3::Y * 0.4,
+        parent: Some(27),
+        radius: 0.005,
+        start_radius: 0.005,
+        base_radius: 0.005,
+        branch: tree.nodes.len() as u32,
+        ..Node::root()
+    });
+    let params = SurfaceParams {
+        fork_socket: 0.0,
+        ..SurfaceParams::default()
+    };
+    let curve = super::curve(&tree, 18.0, &params).unwrap();
+    let child = curve.runs.iter().find(|run| run.count == 2).unwrap();
+    let parent = &curve.runs[child.parent as usize];
+    let knuckle = curve.run_points(parent)[7];
+    assert!(knuckle.centre.z > tree.nodes[27].position.z);
+    assert_eq!(curve.run_points(child)[0].centre, knuckle.centre);
+    assert_eq!(
+        curve.run_points(child)[1].centre,
+        tree.nodes.last().unwrap().position
+    );
+}
+
+#[test]
+fn furrows_follow_the_stem_and_fade_on_fine_wood() {
+    use crate::{pipeline::Inputs, Family};
+    let tree = stepped(true, false);
+    let mut family = Family::default();
+    family.material.ridge_scale = 0.04;
+    family.material.furrow_strength = 0.0;
+    family.material.mature_furrow_strength = 1.0;
+    family.material.mature_span = 0.2;
+    let depth = |f: &Family| Inputs::grown(f, &tree).surface.params.lobe_depth;
+    family.material.mature_radius = 0.5;
+    assert_eq!(depth(&family), 0.0);
+    family.material.mature_radius = 0.4;
+    let half = depth(&family);
+    family.material.mature_radius = 0.3;
+    assert!(half > 0.0 && (2.0 * half - depth(&family)).abs() < 1e-12);
+    family.traits.form.branch_readiness = 0.0;
+    assert_eq!(depth(&family), 0.0);
+    assert_eq!(super::section::fluting(0.006, 0.05), 0.0);
+    assert_eq!(super::section::fluting(0.15, 0.05), 1.0);
+}
+
+#[test]
+fn bark_sweep_preserves_disabled_ridges_and_invalid_authored_depth() {
+    use crate::{pipeline::Inputs, Family};
+    let tree = stepped(true, false);
+    let mut family = Family::default();
+    let section = |f: &Family| Inputs::grown(f, &tree).surface.params;
+    family.material.ridge_scale = 0.04;
+    family.material.furrow_strength = 1.0;
+    family.surface.lobe_depth = -0.01;
+    assert!(
+        section(&family).validate().is_err(),
+        "negative depth repaired by furrows"
+    );
+    family.surface.lobe_depth = 0.0;
+    for onset in [0.0, 0.25] {
+        family.material.mature_radius = onset;
+        family.material.mature_furrow_strength = 1.0;
+        family.material.ridge_scale = 0.0;
+        assert_eq!(section(&family).lobe_depth, 0.0);
+        family.material.ridge_scale = 0.00005;
+        let halfway = section(&family).lobe_depth;
+        family.material.ridge_scale = 0.0001;
+        assert!(halfway > 0.0 && (2.0 * halfway - section(&family).lobe_depth).abs() < 1e-12);
+    }
+}

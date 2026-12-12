@@ -48,15 +48,12 @@ impl CurvePipelines {
             "forest curve count",
             &[uniform(0), ro(1), ro(2), ro(3), ro(4), rw(5)],
         );
-        let scan_local_layout = make(
-            "forest curve scan_local",
-            &[uniform(0), rw(5), rw(6), rw(7)],
-        );
+        let scan_local_layout = make("forest curve scan_local", &[uniform(0), rw(5), rw(7)]);
         let scan_blocks_layout = make(
             "forest curve scan_blocks",
             &[uniform(0), rw(7), rw(8), rw(11)],
         );
-        let scan_add_layout = make("forest curve scan_add", &[uniform(0), rw(6), rw(7)]);
+        let scan_add_layout = make("forest curve scan_add", &[uniform(0), rw(5), rw(7)]);
         let emit_layout = make(
             "forest curve emit",
             &[
@@ -64,8 +61,8 @@ impl CurvePipelines {
                 ro(1),
                 ro(2),
                 ro(3),
+                ro(4),
                 rw(5),
-                rw(6),
                 rw(8),
                 rw(9),
                 rw(10),
@@ -127,8 +124,7 @@ pub(super) fn build_groups(
     segments: &wgpu::Buffer,
     trees: &wgpu::Buffer,
     jobs: &wgpu::Buffer,
-    seg_counts: &wgpu::Buffer,
-    seg_offsets: &wgpu::Buffer,
+    segment_work: &wgpu::Buffer,
     scan_blocks: &wgpu::Buffer,
     draw_args: &wgpu::Buffer,
     shared_cursor: &wgpu::Buffer,
@@ -159,18 +155,13 @@ pub(super) fn build_groups(
                 e(2, segments),
                 e(3, trees),
                 e(4, jobs),
-                e(5, seg_counts),
+                e(5, segment_work),
             ],
         ),
         scan_local: make(
             "forest curve scan_local",
             &pipelines.scan_local_layout,
-            &[
-                e(0, config),
-                e(5, seg_counts),
-                e(6, seg_offsets),
-                e(7, scan_blocks),
-            ],
+            &[e(0, config), e(5, segment_work), e(7, scan_blocks)],
         ),
         scan_blocks: make(
             "forest curve scan_blocks",
@@ -185,7 +176,7 @@ pub(super) fn build_groups(
         scan_add: make(
             "forest curve scan_add",
             &pipelines.scan_add_layout,
-            &[e(0, config), e(6, seg_offsets), e(7, scan_blocks)],
+            &[e(0, config), e(5, segment_work), e(7, scan_blocks)],
         ),
         emit: make(
             "forest curve emit",
@@ -195,8 +186,8 @@ pub(super) fn build_groups(
                 e(1, points),
                 e(2, segments),
                 e(3, trees),
-                e(5, seg_counts),
-                e(6, seg_offsets),
+                e(4, jobs),
+                e(5, segment_work),
                 e(8, draw_args),
                 e(9, out_vertices),
                 e(10, out_indices),

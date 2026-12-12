@@ -18,6 +18,7 @@ use crate::{
         tree::ForestTree,
         ForestStats, ForestTier, TreePlacement,
     },
+    material_atlas::{anatomy, Anatomy},
     Camera,
 };
 
@@ -52,12 +53,35 @@ impl ForestRenderer {
         family: &Family,
         placement: TreePlacement,
     ) -> Result<()> {
+        self.update_streamed(
+            tree_id,
+            mesh,
+            family,
+            placement,
+            anatomy(&mesh.foliage.element)?,
+        )
+    }
+
+    pub(crate) fn update_streamed(
+        &mut self,
+        tree_id: usize,
+        mesh: &TreeMesh,
+        family: &Family,
+        placement: TreePlacement,
+        blade: Anatomy,
+    ) -> Result<()> {
         let old = self
             .trees
             .get(tree_id)
             .filter(|t| t.hero_source.is_streaming())
             .ok_or_else(|| RenderError::InvalidInput(format!("no streamed tree {tree_id}")))?;
         let retired = self.packed_bytes(old);
+        let assignment = self.atlas.assign(
+            &self.gpu,
+            &family.drawn_material(),
+            blade,
+            Some(old.atlas_layers),
+        )?;
         let mut tree = ForestTree::pack(
             &self.gpu,
             tree_id as u32,
@@ -70,7 +94,11 @@ impl ForestRenderer {
             &mut self.wood_arena,
             &mut self.foliage_arena,
             &mut self.gpu_table,
+            assignment.layers,
         )?;
+        if self.atlas.commit(&self.gpu, assignment) {
+            self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);
+        }
         tree.last_tier = old.last_tier;
         tree.norm_px = old.norm_px;
         tree.far_wind.resume(old.far_wind);
@@ -159,7 +187,17 @@ impl ForestRenderer {
         family: &Family,
         placement: TreePlacement,
     ) -> Result<usize> {
-        self.add_tree_inner(mesh, family, placement, HeroSource::Streaming)
+        self.add_streamed(mesh, family, placement, anatomy(&mesh.foliage.element)?)
+    }
+
+    pub(crate) fn add_streamed(
+        &mut self,
+        mesh: &TreeMesh,
+        family: &Family,
+        placement: TreePlacement,
+        blade: Anatomy,
+    ) -> Result<usize> {
+        self.add_tree_inner(mesh, family, placement, HeroSource::Streaming, blade)
     }
 
     /// The streamed trees whose full mesh should be refined now, closest
@@ -267,7 +305,7 @@ impl ForestRenderer {
                 return true;
             }
             tiers[id] = ForestTier::Mid;
-            prefixes[id] = Some(self.policy.mid_prefix_at(self.trees[id].norm_px));
+            prefixes[id] = Some(self.policy.coarse_prefix_at(self.trees[id].norm_px));
             self.trees[id].last_tier = ForestTier::Mid;
             self.trees[id].hero_blend = 0.0;
             self.trees[id].detail_blend = 0.0;
@@ -453,6 +491,49 @@ mod tests {
         let still = forest.render(&camera, 512, 288).unwrap();
         assert!(still.has_subject());
         still.rgba
+    }
+
+    #[test]
+    fn streamed_atlas_shares_reuses_and_releases_layers() {
+        let Some(mut forest) = forest() else { return };
+        let mut family = Family::default();
+        family.age = 6.;
+        let mesh = mesh::drawn(&family).unwrap();
+        let pair = 2_796_200;
+        assert_eq!(forest.gpu_bytes().material_atlas, 2 * pair);
+        forest.add_tree_streaming(&mesh, &family, place(0)).unwrap();
+        family.material.bark_red += 0.01;
+        let bytes = crate::forest::wire::encode_tree_mesh(&mesh).unwrap();
+        let (decoded, blade) = crate::forest::wire::decode_tree_mesh(&bytes).unwrap();
+        forest
+            .add_streamed(&decoded, &family, place(1), blade)
+            .unwrap();
+        assert_eq!(forest.trees[1].atlas_layers, [0, 0]);
+        assert_eq!(forest.gpu_bytes().material_atlas, 2 * pair);
+        family.material.ridge_scale += 0.01;
+        forest
+            .update_tree_streaming(1, &mesh, &family, place(1))
+            .unwrap();
+        assert_eq!(forest.trees[1].atlas_layers, [1, 0]);
+        assert_eq!(forest.material_atlas_layers(), [2, 1]);
+        assert_eq!(forest.gpu_bytes().material_atlas, 3 * pair);
+        for _ in 0..4 {
+            family.material.vein_scale += 0.01;
+            forest
+                .update_tree_streaming(1, &mesh, &family, place(1))
+                .unwrap();
+            assert_eq!(forest.trees[1].atlas_layers, [1, 1]);
+            assert_eq!(forest.trees[0].atlas_layers, [0, 0]);
+            assert_eq!(forest.material_atlas_layers(), [2, 2]);
+            assert_eq!(forest.gpu_bytes().material_atlas, 4 * pair);
+        }
+        image(&mut forest);
+        forest.clear();
+        assert_eq!(forest.material_atlas_layers(), [0, 0]);
+        assert_eq!(forest.gpu_bytes().material_atlas, 2 * pair);
+        forest.add_tree_streaming(&mesh, &family, place(0)).unwrap();
+        assert_eq!(forest.trees[0].atlas_layers, [0, 0]);
+        image(&mut forest);
     }
 
     #[test]

@@ -5,7 +5,6 @@ use std::sync::{Arc, Mutex};
 use crate::{buffer::Owned, device::Gpu};
 
 pub(super) const DRAW_ARGS_BYTES: u64 = 32;
-pub(super) const FEEDBACK_HEADROOM: f64 = 1.25;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 enum CopyState {
@@ -25,8 +24,6 @@ pub(super) struct CurveFeedback {
     last_drawn_indices: u32,
     demand_vertices: u64,
     demand_indices: u64,
-    cap_vertices: u64,
-    cap_indices: u64,
     last_max_v: u64,
     last_max_i: u64,
 }
@@ -50,8 +47,6 @@ impl CurveFeedback {
             last_drawn_indices: 0,
             demand_vertices: 0,
             demand_indices: 0,
-            cap_vertices: 0,
-            cap_indices: 0,
             last_max_v: 0,
             last_max_i: 0,
         }
@@ -157,10 +152,6 @@ impl CurveFeedback {
         let v_end = v_base.saturating_add(demand_v);
         let i_end = i_base.saturating_add(demand_i);
         let overflowed = v_end > self.last_max_v || i_end > self.last_max_i;
-        let grown_v = (v_end as f64 * FEEDBACK_HEADROOM).ceil() as u64;
-        let grown_i = (i_end as f64 * FEEDBACK_HEADROOM).ceil() as u64;
-        self.cap_vertices = self.cap_vertices.max(grown_v);
-        self.cap_indices = self.cap_indices.max(grown_i);
         self.pending_growth |= overflowed;
         overflowed
     }

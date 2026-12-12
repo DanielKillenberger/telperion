@@ -35,3 +35,28 @@ pub(super) fn reshape(section: &Section, samples: &mut [Sample]) {
 pub(super) fn square(section: &Section, frame: &mut [(Vec3, Vec3)]) {
     frame.fill((section.across, section.axis));
 }
+
+/// Ease in above the forest's fine shoot range. All lengths are metres.
+pub(super) fn fluting(radius: f64, depth: f64) -> f64 {
+    // Keep deliberately deep, authored sections on fine runs too.
+    let authored = crate::math::smoothstep(0.075, 0.15, depth);
+    authored + (1.0 - authored) * crate::math::smoothstep(0.028, 0.115, radius)
+}
+
+/// Polar radius and angular derivative of an ellipse with its major axis
+/// along gravity projected into the ring. The azimuthal tangent's vertical
+/// component is sin(inclination) * sin(angle from that axis), so no choice
+/// of axis is needed on an upright stem. Stay inside the curve's bounds.
+/// Mirrored in curve_emit and forest_curve.
+pub(super) fn oval(radius: f64, depth: f64, radial_y: f64, around_y: f64) -> (f64, f64) {
+    let load = oval_load(radius, depth);
+    let scale = 1.0 / (1.0 + load * around_y * around_y).sqrt();
+    (scale, load * around_y * radial_y * scale * scale * scale)
+}
+
+pub(super) fn oval_load(radius: f64, depth: f64) -> f64 {
+    0.20 * crate::math::smoothstep(0.014, 0.075, radius)
+        + 0.36
+            * crate::math::smoothstep(0.0, 0.04, depth)
+            * crate::math::smoothstep(0.01, 0.04, radius)
+}

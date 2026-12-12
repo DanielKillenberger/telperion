@@ -68,10 +68,23 @@ impl Curve {
             return Ok(None);
         }
         let run = &self.runs[c.run as usize];
-        let (lobe, bend) = (self.lobe(), self.bend());
         let shaped = run.section.is_some();
         let ring = |point: CurvePoint, slope: f64, shape: Option<(u32, usize, usize)>| {
-            let rho = point.radius * lobe * viewer.pixels_at(point.centre);
+            let depth = if self.lobes > 0 {
+                self.lobe_depth.abs()
+                    * super::super::super::section::fluting(point.radius, self.lobe_depth)
+            } else {
+                0.0
+            };
+            let mut bend = self.bend(depth);
+            if !shaped {
+                // For projected load L, both angular derivatives of the
+                // unit polar ellipse are bounded in length by 1 + L.
+                let load = super::super::super::section::oval_load(point.radius, self.lobe_depth);
+                let tilt = point.normal.y * point.normal.y + point.binormal.y * point.binormal.y;
+                bend *= 1.0 + load * tilt;
+            }
+            let rho = point.radius * (1.0 + depth) * viewer.pixels_at(point.centre);
             let exact = exact_sides(rho, 0.5 * error, bend);
             if tubes && (!exact.is_finite() || exact > f64::from(MOST_SIDES)) {
                 return Err(Error::InvalidInput(
@@ -112,7 +125,14 @@ impl Curve {
         for pair in kept.windows(2) {
             let (ga, gb) = (first + pair[0], first + pair[1]);
             let (a, b) = (&self.points[ga], &self.points[gb]);
-            let exact = exact_pieces(a, b, viewer, 0.5 * error, self.phase(a, b));
+            let exact = exact_pieces(
+                a,
+                b,
+                viewer,
+                0.5 * error,
+                self.outline(a, b),
+                self.twisting().1,
+            );
             if tubes && (!exact.is_finite() || exact > MOST_PIECES as f64) {
                 return Err(Error::InvalidInput(
                     "coarse wood error below tessellation precision",
@@ -162,10 +182,24 @@ impl Curve {
                 continue;
             }
             let span = &self.points[c.first as usize..(c.first + c.count) as usize];
-            for w in span.windows(2) {
-                d.stretches += 1;
-                d.root_sag += sag(&w[0], &w[1], self.phase(&w[0], &w[1])).sqrt();
+            // A retained stretch can cross a taper transition that most of
+            // its children miss. Bound each possible ladder level once.
+            let last = span.len() - 1;
+            d.stretches += last as u64;
+            let mut worst = 0.0_f64;
+            for k in 0..LEVELS {
+                let step = 1 << k;
+                let mut sum = 0.0;
+                for (i, chunk) in span[..last].chunks(step).enumerate() {
+                    let (a, b) = (&chunk[0], &span[i * step + chunk.len()]);
+                    sum += sag(a, b, self.outline(a, b), 0.0).sqrt();
+                }
+                worst = worst.max(sum);
+                if step >= last {
+                    break;
+                }
             }
+            d.root_sag += worst;
         }
         d
     }
@@ -174,21 +208,40 @@ impl Curve {
     /// polygon's sag over `Δθ` is at most `Δθ²/8` of its outline's second
     /// derivative, `R(1 + |d|(n + 1)²)` for `R(1 + d·cos(nθ))`, against the
     /// circle `R(1 + |d|)` the radius in pixels already holds. 1 unlobed.
-    pub(super) fn bend(&self) -> f64 {
+    pub(super) fn bend(&self, depth: f64) -> f64 {
         if self.lobes > 0 && self.lobe_depth != 0.0 {
             let n = f64::from(self.lobes) + 1.0;
-            (1.0 + self.lobe_depth.abs() * n * n) / (1.0 + self.lobe_depth.abs())
+            (1.0 + depth * n * n) / (1.0 + depth)
         } else {
             1.0
         }
     }
 
-    /// How far the lobes turn between `a` and `b`, in lobe radians, times
-    /// the root of their depth: `R·phase²` is what the stretch's outline,
-    /// interpolated between its ends' phases, can sag. 0 untwisted.
-    pub(super) fn phase(&self, a: &CurvePoint, b: &CurvePoint) -> f64 {
+    /// Eight times the outline sag from twist and linear taper. Mirrored
+    /// in curve_walk. For a smoothstep S over width w ending at h,
+    /// |S'| ≤ 1.5/w and |(rS)''| ≤ 6h/w².
+    fn outline(&self, a: &CurvePoint, b: &CurvePoint) -> f64 {
+        use crate::math::smoothstep;
         let (twist, depth) = self.twisting();
-        twist * (b.along - a.along).abs() * depth.sqrt()
+        let (lo, hi) = (a.radius.min(b.radius), a.radius.max(b.radius));
+        let phase = twist * (b.along - a.along).abs() * depth.sqrt();
+        let dr = hi - lo;
+        let mut sag = hi * phase * phase;
+        let fade = depth * (1.0 - smoothstep(0.075, 0.15, depth));
+        if hi > 0.028 && lo < 0.115 {
+            sag += 6.0 * 0.115 * fade * (dr / 0.087).powi(2);
+        }
+        if hi > 0.01 && lo < 0.075 {
+            // Narrow axis r/sqrt(1+L): bound half of |(rL)''| plus
+            // 3r L'²/4, and the cross term with the fading crest.
+            let load = 0.36 * smoothstep(0.0, 0.04, self.lobe_depth);
+            let slope = 1.5 * (0.20 / 0.061 + load / 0.03);
+            let bend = 3.0 * (0.20 * 0.075 / (0.061 * 0.061) + load * 0.04 / (0.03 * 0.03));
+            let r = hi.min(0.075);
+            let oval = (1.0 + depth) * (bend + 0.75 * r * slope * slope);
+            sag += (oval + r * slope * 1.5 * fade / 0.087) * dr * dr;
+        }
+        sag
     }
 
     /// The most a lobed ring stands out past its radius, as a factor of it.
@@ -293,31 +346,52 @@ pub(super) fn sides(rho: f64, error: f64, bend: f64) -> u32 {
 /// - a cubic sags at most `max|B''|/(8m²)`, `B''` six times its control
 ///   points' second differences at either end, which holds where the end
 ///   tangents are parallel but the curve is not straight;
-/// - twisting lobes, `phase` lobe radians a metre of radius apart at its
-///   ends, stand `R·|d|·(nΔφ)²/8` off their interpolated outline.
-fn exact_pieces(a: &CurvePoint, b: &CurvePoint, viewer: &Viewer, error: f64, phase: f64) -> f64 {
+/// - the changing outline adds its own sag to the larger bound.
+fn exact_pieces(
+    a: &CurvePoint,
+    b: &CurvePoint,
+    viewer: &Viewer,
+    error: f64,
+    outline: f64,
+    depth: f64,
+) -> f64 {
     let pixels = viewer.pixels_at(a.centre).max(viewer.pixels_at(b.centre));
-    (sag(a, b, phase) * pixels / (8.0 * error)).sqrt().ceil()
+    let count = |inset| {
+        (sag(a, b, outline, inset) * pixels / (8.0 * error))
+            .sqrt()
+            .ceil()
+    };
+    let m = count(0.0);
+    // Recover some of the extra cost of fluted rings. The cubic interpolation
+    // remainder on [u,v] is (t-u)(t-v) B''((u+t+v)/3)/2. Thus the second
+    // derivative only needs bounding in [1/(3m),1-1/(3m)] or wider. Fewer
+    // pieces only narrow that interval. Ease this saving in with flute depth.
+    if m > 1.0 && depth > 0.0 {
+        count(crate::math::smoothstep(0.0, 0.015, depth) / (3.0 * m))
+    } else {
+        m
+    }
 }
 
 #[cfg(test)]
-fn pieces(a: &CurvePoint, b: &CurvePoint, viewer: &Viewer, error: f64, phase: f64) -> usize {
-    (exact_pieces(a, b, viewer, error, phase) as usize).clamp(1, MOST_PIECES)
+fn pieces(a: &CurvePoint, b: &CurvePoint, viewer: &Viewer, error: f64, outline: f64) -> usize {
+    (exact_pieces(a, b, viewer, error, outline, 0.0) as usize).clamp(1, MOST_PIECES)
 }
 
 /// What `pieces` cuts against, in metres: the stretch's sag uncut, times 8.
-fn sag(a: &CurvePoint, b: &CurvePoint, phase: f64) -> f64 {
+fn sag(a: &CurvePoint, b: &CurvePoint, outline: f64, inset: f64) -> f64 {
     let (ta, tb) = (tangent(a), tangent(b));
     let turn = ta.dot(tb).clamp(-1.0, 1.0).acos_fixed();
     let length = b.centre.distance(a.centre);
     // The control points' second differences, from the chord so that a
     // straight stretch reads zero without cancelling world coordinates.
     let chord = b.centre - a.centre;
+    // B''(1)/6 - B''(0)/6 shifts the two signed extrema equally.
+    let chord = chord + ((ta + tb) * length - chord * 2.0) * inset;
     let bent = (chord - (ta * 2.0 + tb) * (length / 3.0))
         .length()
         .max((chord - (ta + tb * 2.0) * (length / 3.0)).length());
-    let radius = a.radius.max(b.radius);
-    (length * turn).max(6.0 * bent) + radius * phase * phase
+    (length * turn).max(6.0 * bent) + outline
 }
 
 /// The sums a curve's most demanding view is bounded by (`Curve::demand`).
@@ -326,8 +400,8 @@ pub struct Demand {
     pub clusters: u64,
     /// Rings of shaped runs, which are never cut.
     pub shaped: u64,
-    /// Stretches between neighbouring points of round runs, and the sum of
-    /// the roots of their sags.
+    /// Adjacent stretches and the sum of each cluster’s largest sum of
+    /// square roots of sag over its ring levels.
     pub stretches: u64,
     pub root_sag: f64,
 }
@@ -335,7 +409,7 @@ pub struct Demand {
 impl Demand {
     /// The most a view could ask that sees none of the curve nearer than
     /// `pixels` a metre, within `error` pixels: rings, vertices, tube
-    /// indices and ribbon indices. Every point kept, every stretch cut as
+    /// indices and ribbon indices. Bound all retained levels, stretches cut as
     /// `pieces` would at `pixels` (`ceil(√x) ≤ √x + 1`, so the roots' sum
     /// bounds them all), every ring a tube of `MOST_SIDES` capped at both
     /// ends.

@@ -139,30 +139,19 @@ impl AttachmentSurface<'static> {
             let angular = rounds.of(sides);
             let base = rings.len() / 3;
             let shape = section::of(tree, &paths, path);
-            // Query exactly the float32 vertices submitted by build(), kept
-            // off the ground as it keeps them (fn-301, surface clearance).
-            let mut put = |p: Vec3| {
-                let mut xyz = [p.x as f32, p.y as f32, p.z as f32];
-                if !path.trunk {
-                    super::build::clear(&mut xyz);
-                }
-                rings.extend(xyz);
-            };
-            for (i, s) in samples.iter().enumerate() {
-                if let Some(shape) = shape {
-                    let ring = shape.ring(i, samples.len());
-                    for sample in angular {
-                        put(shape.vertex(ring, sample.cos, sample.sin));
-                    }
-                    continue;
-                }
-                let (normal, binormal) = frame[i];
-                let phase = std::f64::consts::TAU * params.twist_rate * (s.d / height);
-                for sample in angular {
-                    let profile = sample.profile(params, phase);
-                    put(s.p + (normal * sample.cos + binormal * sample.sin) * (s.r * profile));
-                }
-            }
+            // Contact queries and the drawn mesh must use identical facets.
+            emit_run(
+                &samples,
+                &frame,
+                Ring {
+                    params,
+                    height,
+                    angular,
+                },
+                (shape, path.trunk),
+                false,
+                |xyz, _| rings.extend(xyz),
+            )?;
             let offset = usize::from(path.trunk && params.flare_depth > 0.0);
             let piece = Piece {
                 run: 0,

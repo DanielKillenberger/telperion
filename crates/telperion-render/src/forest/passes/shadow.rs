@@ -82,7 +82,9 @@ impl ForestRenderer {
                     self.wood_arena
                         .page(p as u32)
                         .and_then(|pg| pg.vertices_buffer()),
-                    pack.indices_buffer(),
+                    self.wood_arena
+                        .page(p as u32)
+                        .and_then(|pg| pg.indices_buffer()),
                 ) {
                     self.batch.draw_shadow_wood(
                         pass,
@@ -90,7 +92,7 @@ impl ForestRenderer {
                         shadow_trees_group,
                         verts,
                         indices,
-                        count,
+                        pack,
                     );
                 }
             }

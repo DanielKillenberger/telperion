@@ -4,12 +4,17 @@
 use super::traits::{ModelConstants, Traits};
 
 #[inline]
-fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
+pub(super) fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
     let t = ((x - edge0) / (edge1 - edge0).max(1e-9)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
 impl Traits {
+    /// Ease branching effects out at the unbranched end of the space.
+    pub fn branch_activity(&self) -> f64 {
+        smoothstep(0.0, 1.0, self.branch_readiness)
+    }
+
     /// PA-continuous insertion angle (rad) over `pa in [0, 1]`.
     #[inline]
     pub fn insertion_at(&self, pa: f64) -> f64 {
@@ -70,8 +75,14 @@ impl Traits {
         self.lateral_planarity.clamp(0.0, 1.0) * smoothstep(e0, e1, pa)
     }
 
+    pub fn whorl_at(&self, pa: f64) -> f64 {
+        let pa_band = self.pa_step_branch.max(0.10);
+        let u = (pa / pa_band).clamp(0.0, 1.0);
+        self.branch_activity() * self.whorl_strength.clamp(0.0, 1.0) * (1.0 - u * u * u)
+    }
+
     /// Continuous lateral burst `(m_exp, l_lat, t_attach_start)` for an apex flush.
-    /// Dormant (`whorl_strength <= 0`): exact alternate spiral branching.
+    /// Dormant (`whorl_strength <= 0`): alternate spiral branching.
     /// Active (`whorl_strength > 0`): smoothly blends low-PA leaders (`pa < pa_step_branch`) into
     /// radial annual whorls clustered at the flush apex, strictly monotone non-decreasing in `l_new`.
     #[inline]
@@ -94,9 +105,7 @@ impl Traits {
         if self.whorl_strength <= 0.0 {
             return (m_alt, l_alt, self.acrotony_start);
         }
-        let pa_band = self.pa_step_branch.max(0.10);
-        let u = (pa / pa_band).clamp(0.0, 1.0);
-        let w = self.whorl_strength.clamp(0.0, 1.0) * (1.0 - u * u * u);
+        let w = self.whorl_at(pa);
         if w <= 0.0 {
             return (m_alt, l_alt, self.acrotony_start);
         }
@@ -113,7 +122,7 @@ impl Traits {
     /// Continuous lower-bole self-pruning multiplier on break-even cost for non-main-stem
     /// branches below `crown_clear_frac * h_tree`. Dormant (`1.0`) when `crown_clear_frac <= 0`.
     #[inline]
-    pub fn clear_be_mult(&self, z: f64, h_tree: f64, is_main: bool) -> f64 {
+    pub fn clear_be_mult(&self, z: f64, h_tree: f64, is_main: bool, drive: f32) -> f64 {
         if is_main || self.crown_clear_frac <= 0.0 {
             return 1.0;
         }
@@ -122,6 +131,6 @@ impl Traits {
             return 1.0;
         }
         let u = (1.0 - (z.max(0.0) / z_clear)).clamp(0.0, 1.0);
-        1.0 + 3.0 * u * u
+        1.0 + (3.0 - 1.2 * f64::from(drive) * self.branch_activity()) * u * u
     }
 }

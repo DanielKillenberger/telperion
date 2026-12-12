@@ -22,7 +22,7 @@ import {
   type LandscapeMood,
   type LandscapeProgress,
 } from "./landscape-hud";
-import { LandscapeWorkerPool } from "./landscape-pool";
+import { HERO_LOOKAHEAD_S, LandscapeWorkerPool, nextHeroIndex } from "./landscape-pool";
 import {
   MOVE_KEYS,
   applyPose,
@@ -175,9 +175,9 @@ function LandscapeViewer() {
     [teardown],
   );
 
-  const syncCamera = useCallback((cam: GroveCamera, liftTarget = false) => {
+  const syncCamera = useCallback((cam: GroveCamera) => {
     if (!readyRef.current || !rendererRef.current) return;
-    const safe = clampAboveTerrain(cam, liftTarget);
+    const safe = clampAboveTerrain(cam);
     cameraRef.current = safe;
     applyPose(rendererRef.current, { position: eyeOfCamera(safe), target: safe.target });
   }, []);
@@ -243,13 +243,8 @@ function LandscapeViewer() {
     }
     const eye = eyeOfCamera(cameraRef.current);
     const target = cameraRef.current.target;
-    const spline = sampleSplinePose(tourTimeRef.current);
-    const dist = Math.hypot(
-      eye[0] - spline.position[0],
-      eye[1] - spline.position[1],
-      eye[2] - spline.position[2],
-    );
-    resumeBlendRef.current = dist > 0.25 ? { from: { position: eye, target }, elapsed: 0 } : null;
+    // An in-place turn changes the aim even when the eye is still on the spline.
+    resumeBlendRef.current = { from: { position: eye, target }, elapsed: 0 };
   }, []);
 
   const seekTour = useCallback((timeS: number) => {
@@ -314,7 +309,8 @@ function LandscapeViewer() {
         }
         rendererRef.current = created;
         readyRef.current = true;
-        created.setTierPolicy(16, 380, 150, 0.3, 0.08);
+        // Request at 110 normalized px, start the detail glide at 121, full at 275.
+        created.setTierPolicy(16, 220, 150, 0.3, 0.08);
         created.enableSmoothTransitions();
         applyMood(DEFAULT_MOOD);
 
@@ -342,6 +338,7 @@ function LandscapeViewer() {
         let skippedFrames = 0;
         let heroUploads = 0;
         let lastUploadMs = 0;
+        let uploadCostMs = 0;
         const recentRafMs: number[] = [];
 
         const tick = (now: number) => {
@@ -361,8 +358,8 @@ function LandscapeViewer() {
           try {
             if (MOVE_KEYS.some((k) => keysRef.current.has(k))) {
               pauseForFreeFly();
-              const moved = flyStep(cameraRef.current, keysRef.current, dtSec);
-              if (moved !== cameraRef.current) syncCamera(moved, true);
+              const moved = flyStep(cameraRef.current, keysRef.current, dtSec, "look");
+              if (moved !== cameraRef.current) syncCamera(moved);
             } else if (tourPlayingRef.current && (!benchEnabled || !loadingRef.current)) {
               tourTimeRef.current = (tourTimeRef.current + dtSec) % durationRef.current;
               const targetPose = sampleSplinePose(tourTimeRef.current);
@@ -392,24 +389,23 @@ function LandscapeViewer() {
             }
             const windMs = performance.now() - tWind0;
 
-            // Drain at most ONE refined mesh decode with a 120 ms cooldown
-            // between uploads so back-to-back WASM decodes never stack into a
-            // multi-frame main-thread hiccup.
+            // Decode at most once per frame, closest ready tree first.
             let decodeMs = 0;
             let uploadedThisFrame = false;
-            if (
-              !loadingRef.current &&
-              readyMeshesRef.current.length > 0 &&
-              !active.hasPendingHeroes() &&
-              now - lastUploadMs >= 120
-            ) {
-              const nextMesh = readyMeshesRef.current.shift();
+            const ready = readyMeshesRef.current;
+            const speed = Math.hypot(...smoothVel);
+            const index = nextHeroIndex(
+              ready, active, performance.now() - lastUploadMs,
+              tourPlayingRef.current || speed > 0.5 ? uploadCostMs : 0,
+            );
+            if (index >= 0) {
+              const [nextMesh] = ready.splice(index, 1);
               if (nextMesh) {
                 const tDec0 = performance.now();
                 active.submitHeroMeshBytes(nextMesh.treeId, nextMesh.bytes);
                 decodeMs = performance.now() - tDec0;
                 heroUploads += 1;
-                lastUploadMs = now;
+                lastUploadMs = tDec0;
                 uploadedThisFrame = true;
               }
             }
@@ -417,7 +413,7 @@ function LandscapeViewer() {
             const tWanted0 = performance.now();
             const maxInFlight = Math.max(2, pool.size);
             if (
-              !loadingRef.current &&
+              (!loadingRef.current || (!benchEnabled && specIdsRef.current.size > 0)) &&
               inFlightRef.current.size < maxInFlight &&
               readyMeshesRef.current.length < maxInFlight
             ) {
@@ -427,7 +423,7 @@ function LandscapeViewer() {
               let aheadWanted: number[] = [];
               if (tourPlayingRef.current) {
                 const aheadPose = sampleSplinePose(
-                  (tourTimeRef.current + 0.8) % durationRef.current,
+                  (tourTimeRef.current + HERO_LOOKAHEAD_S) % durationRef.current,
                 );
                 aheadWanted = Array.from(
                   active.wantedHeroesAt(
@@ -440,9 +436,8 @@ function LandscapeViewer() {
                   ),
                 );
               } else {
-                const speed = Math.hypot(smoothVel[0], smoothVel[1], smoothVel[2]);
                 if (speed > 0.5) {
-                  const lead = Math.min(25, speed * 0.8) / speed;
+                  const lead = Math.min(25, speed * HERO_LOOKAHEAD_S) / speed;
                   const dx = smoothVel[0] * lead;
                   const dy = smoothVel[1] * lead;
                   const dz = smoothVel[2] * lead;
@@ -518,10 +513,11 @@ function LandscapeViewer() {
             }
             const wantedMs = performance.now() - tWanted0;
 
-            const hadPending = !loadingRef.current && active.hasPendingHeroes();
+            const hadPending = active.hasPendingHeroes();
             const tDraw0 = performance.now();
             const stats = JSON.parse(active.draw()) as ForestFrameStats;
             const drawCpuMs = performance.now() - tDraw0;
+            if (uploadedThisFrame) uploadCostMs = decodeMs + drawCpuMs;
             totalFrames += 1;
             let presentedDtMs = 0;
             if (stats.skipped) {
@@ -626,9 +622,10 @@ function LandscapeViewer() {
       (next) => {
         if (!readyRef.current || !rendererRef.current) return;
         pauseForFreeFly();
-        syncCamera(next, false);
+        syncCamera(next);
       },
       keysRef.current,
+      "look",
     );
   }, [pauseForFreeFly, syncCamera]);
 

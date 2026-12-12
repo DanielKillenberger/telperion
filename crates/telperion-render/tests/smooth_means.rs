@@ -1,8 +1,5 @@
-//! Smooth bark's far reads average to what its near reads average to. Lichen
-//! fades to a mean once a pixel cannot resolve it; lenticels and a curling
-//! strip leave by their box integrals (fn-71), whose average over the surface
-//! is the field's own; a far mean that is not the near mean is a step in
-//! colour as a trunk recedes, which no distance tolerance would explain.
+//! Lenticels and curls retain their mean under filtering. Lichen is tested
+//! against the baked layers in material_atlas::bark.
 mod common;
 
 /// Every probe samples the surface of a cylinder a few cells across, one ring
@@ -21,15 +18,13 @@ fn read(id: u32, footprint: vec2<f32>) -> vec4<f32> {
     let circle = vec2(cos(f32(i) * 0.02454369), sin(f32(i) * 0.02454369));
     let share = SHARE;
     let row = vec4(30.0, 0.05, 1.0, -1.0);
-    let lichen = lichen_layer(circle * (3.1 + 0.0917 * j), 0.173 * j, footprint, 1.0, share, 0.0,
-        1.0);
     let dash = lenticel_dash(circle, 0.0087 * j, 0.12 + 0.0031 * j, footprint, row,
         LENTICEL_REACH_CELLS);
     let plate = vec4(0.032, 0.0, 0.0, 0.0);
     let strip = vec3(0.0, 0.0, share);
     let peel = bark_plate_field(circle * (5.0 + 0.1 * j), 0.0157 * j, 0.032, 1.0,
         min(footprint, vec2(0.016)), vec2(0.5), plate, strip).relief;
-    return vec4(lichen, dash.x, peel, dash.y);
+    return vec4(dash, peel, 0.0);
 }
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     result[id.x] = read(id.x, vec2(0.0));
@@ -124,20 +119,19 @@ fn every_smooth_layer_fades_to_the_mean_its_field_averages_to() {
         };
         let mean =
             |c: usize| values.iter().map(|v| f64::from(v[c])).sum::<f64>() / values.len() as f64;
-        let (lichen, lenticel, peel, groove) = (mean(0), mean(1), mean(2), mean(3));
+        let (lenticel, groove, peel) = (mean(0), mean(1), mean(2));
         eprintln!(
-            "share {share}: lichen {lichen:.4} far {:.4}, lenticel {lenticel:.4} far {:.4}, \
+            "share {share}: lenticel {lenticel:.4} far {:.4}, \
              its groove {groove:.4} far {:.4}, a strip curled {share} {peel:.4} far {:.4}",
-            far[0], far[1], far[3], far[2]
+            far[0], far[1], far[2]
         );
         for (name, near, far, tolerance) in [
-            ("lichen", lichen, far[0], 0.015),
-            ("lenticel", lenticel, far[1], 0.004),
+            ("lenticel", lenticel, far[0], 0.004),
             // The groove keeps to its own row of cells, the relief reading
             // it a dozen times a pixel, so a box of several rows misses the
             // dashes of the rows beside: six per cent of a groove a
             // millimetre deep, under a hundredth of the relief it is cut in.
-            ("a lenticel's groove", groove, far[3], 0.01),
+            ("a lenticel's groove", groove, far[1], 0.01),
             // A box read of the strip's relief at half a plate, the widest
             // its caller reads it at, carries a mean four to five per cent
             // over the point read's (fn-71): the wall's rim is a product of

@@ -70,8 +70,7 @@ struct Uniforms {
     /// crown's outward direction, the sun's wrap past the terminator, the
     /// diffuse share of its transmission, and its sheen. All zero is a card.
     canopy: vec4<f32>,
-    /// How much of the sky one crown radius of leaves takes from a leaf that
-    /// reads it through the mass; the rest is reserved. Zero sees through.
+    /// Sky loss through one crown radius, local shade, organ draw, reserved.
     crown_shade: vec4<f32>,
     /// Smooth bark: a lichen patch's colour and how far it covers the bark,
     /// the size of the cells its patches scatter over and the share holding
@@ -123,6 +122,7 @@ struct Uniforms {
     motion_branch: vec4<f32>,
     /// Core `MotionRig` spatial gust term: `(gust_wavelength, reserved, reserved, reserved)`.
     motion_gust: vec4<f32>,
+    atlas_layers: vec4<u32>, // bark, leaf, reserved, reserved
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
@@ -541,3 +541,11 @@ fn mid_fade_discard(clip: vec4<f32>, fade: f32) -> bool {
     }
     return false;
 }
+
+// Lit group 2. Texture arrays use linear RGBA8 with ten mip levels.
+@group(2) @binding(4) var bark_atlas_a: texture_2d_array<f32>;
+@group(2) @binding(5) var bark_atlas_b: texture_2d_array<f32>;
+@group(2) @binding(6) var leaf_atlas_a: texture_2d_array<f32>;
+@group(2) @binding(7) var leaf_atlas_b: texture_2d_array<f32>;
+@group(2) @binding(8) var bark_repeat: sampler;
+@group(2) @binding(9) var leaf_clamp: sampler;

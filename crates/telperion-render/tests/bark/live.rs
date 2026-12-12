@@ -1,0 +1,390 @@
+//! Sample the live bark layers through the Hero's projection, LOD and
+//! physical height decode. Only the camera and rasterization are omitted.
+use crate::{
+    buffer,
+    material_atlas::{Anatomy, MaterialAtlas},
+    shaders,
+};
+use telperion_core::{material::MaterialParams, presets::Preset};
+
+fn heights(material: MaterialParams, count: u32, body: &str) -> Option<Vec<[f32; 4]>> {
+    let wood = shaders::wood(true)
+        .replace(
+            "@group(0) @binding(0) var<uniform> u: Uniforms;",
+            "var<private> u: Uniforms;",
+        )
+        .replace("@group(2)", "@group(0)");
+    let src = format!(
+        r#"{wood}
+@group(0) @binding(10) var<storage,read_write> result: array<vec4f>;
+fn sample(x: f32, y: f32, radius: f32) -> f32 {{
+    let angle = x / radius;
+    return bark_height(vec2f(cos(angle), sin(angle)), y, radius, vec2f(0), 0.0);
+}}
+@compute @workgroup_size(64) fn probe(@builtin(global_invocation_id) id: vec3u) {{
+    u.bark_detail = vec4f({:?}, 0, 0, {:?});
+    u.plate = vec4f({:?}, {:?}, {:?}, {:?});
+    {body}
+}}"#,
+        material.ridge_scale,
+        material.furrow_strength,
+        material.plate_cell_scale,
+        material.plate_elongation,
+        material.plate_dome,
+        material.plate_edge_lift
+    );
+    crate::shader_tests::check("live bark", &src).unwrap();
+    let gpu = &super::super::test_gpu()?;
+    let mut atlas = MaterialAtlas::new(gpu);
+    atlas.hero(gpu, &material, Anatomy::default());
+    let shader = shaders::module(gpu, "live bark", src);
+    let pipeline = gpu
+        .device
+        .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("live bark"),
+            layout: None,
+            module: &shader,
+            entry_point: Some("probe"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+    let mut held = None;
+    buffer::reserve(
+        gpu,
+        &mut held,
+        "live bark",
+        wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+        u64::from(count) * 16,
+    );
+    let output = held.unwrap();
+    let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: None,
+        layout: &pipeline.get_bind_group_layout(0),
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: wgpu::BindingResource::TextureView(&atlas.bark.pair.views[0]),
+            },
+            wgpu::BindGroupEntry {
+                binding: 8,
+                resource: wgpu::BindingResource::Sampler(&atlas.bark.sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 10,
+                resource: output.buffer().as_entire_binding(),
+            },
+        ],
+    });
+    let mut encoder = gpu.encoder(&Default::default());
+    {
+        let mut pass = encoder.begin_compute_pass(&Default::default());
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, &group, &[]);
+        pass.dispatch_workgroups(count.div_ceil(64), 1, 1);
+    }
+    gpu.submit([encoder.finish()]);
+    Some(bytemuck::cast_slice(&buffer::read(gpu, &output).unwrap()).to_vec())
+}
+
+fn deviations(rows: &[[f32; 4]]) -> [f64; 4] {
+    std::array::from_fn(|c| {
+        let mean = rows.iter().map(|r| f64::from(r[c])).sum::<f64>() / rows.len() as f64;
+        (rows
+            .iter()
+            .map(|r| (f64::from(r[c]) - mean).powi(2))
+            .sum::<f64>()
+            / rows.len() as f64)
+            .sqrt()
+    })
+}
+
+#[test]
+fn surface_lengths_young_wood_wrap_and_plate_drift() {
+    let m = MaterialParams {
+        ridge_scale: 0.04,
+        plate_scale: 0.18,
+        furrow_strength: 1.0,
+        ..Default::default()
+    };
+    let Some(rows) = heights(
+        m,
+        4097,
+        r#"
+    if (id.x >= 4096u) { return; }
+    let angle = f32(id.x) * 6.2831853 / 4096.0;
+    let circle = vec2(cos(angle), sin(angle));
+    result[id.x] = vec4(
+        bark_height(circle, 2.0, 0.4, vec2f(0), 0.0),
+        bark_height(circle, 2.0, 0.8, vec2f(0), 0.0),
+        bark_height(circle, 2.0, 0.01, vec2f(0), 0.0),
+        bark_height(circle, 2.19, 0.4, vec2f(0), 0.0));
+    if (id.x == 0u) {
+        let wrap = vec2(
+            bark_height(vec2(-1.0, 0.000001), 2.0, 0.4, vec2f(0), 0.0),
+            bark_height(vec2(-1.0, -0.000001), 2.0, 0.4, vec2f(0), 0.0));
+        result[4096] = vec4(wrap, 0.0, 0.0);
+    }
+"#,
+    ) else {
+        return;
+    };
+    let field = &rows[..4096];
+    assert!(
+        field.iter().all(|r| r[2] == 0.0),
+        "young wood still has relief"
+    );
+    eprintln!("wrap samples: {:?}", rows[4096]);
+    assert!((rows[4096][0] - rows[4096][1]).abs() < 1e-6, "angular wrap");
+    for plate_scale in [0.18, 0.0] {
+        let disabled = MaterialParams {
+            ridge_scale: 0.0,
+            plate_scale,
+            ..m
+        };
+        let flat = heights(
+            disabled,
+            64,
+            "result[id.x] = vec4f(sample(f32(id.x) * 0.01, 2.0, 0.4));",
+        )
+        .unwrap();
+        assert!(flat.iter().all(|row| row[0] == 0.0), "disabled ridge field");
+    }
+    let peaks = |channel: usize| {
+        (0..4096)
+            .filter(|&i| {
+                field[i][channel] > field[(i + 4095) % 4096][channel]
+                    && field[i][channel] > field[(i + 1) % 4096][channel]
+            })
+            .count()
+    };
+    let (narrow, wide) = (peaks(0), peaks(1));
+    println!("ridge peaks around 0.4/0.8 m radii: {narrow}/{wide}");
+    assert!(narrow > 20, "mature wood needs resolved ridges");
+    assert!(
+        wide as f32 / narrow as f32 > 1.6 && (wide as f32 / narrow as f32) < 2.4,
+        "doubling circumference must double the ridge count: {narrow}/{wide}"
+    );
+    let drift: f32 = field.iter().map(|r| (r[0] - r[3]).abs()).sum();
+    assert!(drift > 0.1, "plates must change along the run: {drift}");
+}
+
+#[test]
+fn mature_girth_strengthens_an_axial_field() {
+    let m = MaterialParams {
+        ridge_scale: 0.032,
+        plate_scale: 0.055,
+        furrow_strength: 1.0,
+        ..Default::default()
+    };
+    let Some(rows) = heights(
+        m,
+        16384,
+        r#"
+    let x = f32(id.x % 128u) * 0.01;
+    let y = 1.0 + f32(id.x / 128u) * 0.01;
+    result[id.x] = vec4(sample(x, y, 0.12), sample(x, y, 0.6),
+        sample(x + 0.0005, y, 0.6), sample(x, y + 0.0005, 0.6));
+"#,
+    ) else {
+        return;
+    };
+    let [branch, trunk, ..] = deviations(&rows);
+    let across: f64 = rows.iter().map(|r| f64::from((r[2] - r[1]).abs())).sum();
+    let along: f64 = rows.iter().map(|r| f64::from((r[3] - r[1]).abs())).sum();
+    let girth = trunk / branch;
+    eprintln!(
+        "mature trunk/branch height deviation {girth}; across/along slope {}",
+        across / along
+    );
+    assert!(
+        girth > 1.3,
+        "mature trunk relief must exceed mature branch relief: {girth}"
+    );
+    assert!(
+        across > along * 1.3,
+        "grain must be longer along the run: {across}/{along}"
+    );
+    assert!(rows.iter().flatten().all(|h| h.is_finite()));
+}
+
+#[test]
+fn either_unresolved_axis_leaves_little_relief_and_furrows_can_close() {
+    let m = MaterialParams {
+        ridge_scale: 0.014,
+        plate_scale: 0.022,
+        furrow_strength: 1.0,
+        ..Default::default()
+    };
+    let Some(rows) = heights(
+        m,
+        4096,
+        r#"
+    let angle = f32(id.x % 64u) * 0.013;
+    let along = 1.0 + f32(id.x / 64u) * 0.0027;
+    let circle = vec2(cos(angle), sin(angle));
+    result[id.x] = vec4(
+        bark_height(circle, along, 0.4, vec2(0.0), 0.0),
+        bark_height(circle, along, 0.4, vec2(0.5, 0.0), 0.0),
+        bark_height(circle, along, 0.4, vec2(0.0, 0.5), 0.0),
+        0.0);
+    u.bark_detail.w = 0.0;
+    result[id.x].w = bark_height(circle, along, 0.4, vec2f(0), 0.0);
+"#,
+    ) else {
+        return;
+    };
+    let deviations = deviations(&rows);
+    eprintln!("height deviations: resolved / unresolved arc / unresolved axial / closed furrows {deviations:?}");
+    assert!(rows.iter().flatten().all(|v| v.is_finite()));
+    assert!(deviations[0] > 0.0001, "the resolved field lost its relief");
+    // The field leaves by its edge integrals alone (fn-71): its caller reads
+    // it under a ridge width a cell, and a box of thirty-six widths on either
+    // axis, which no caller reads, keeps under a tenth of the resolved relief.
+    assert!(
+        deviations[1] < deviations[0] * 0.1 && deviations[2] < deviations[0] * 0.1,
+        "an unresolved coordinate still modulates height: {deviations:?}"
+    );
+    assert!(
+        deviations[3] > deviations[0] * 0.05 && deviations[3] < deviations[0] * 0.6,
+        "closing furrows must retain low scales independently: {deviations:?}"
+    );
+}
+
+#[test]
+fn resolved_scales_survive_until_the_two_pixel_boundary() {
+    let m = MaterialParams {
+        ridge_scale: 0.032,
+        plate_scale: 0.055,
+        furrow_strength: 1.0,
+        ..Default::default()
+    };
+    let Some(rows) = heights(
+        m,
+        4096,
+        r#"
+    let angle = f32(id.x % 64u) * 0.013;
+    let along = 1.0 + f32(id.x / 64u) * 0.0027;
+    let circle = vec2(cos(angle), sin(angle));
+    result[id.x] = vec4(
+        bark_height(circle, along, 0.4, vec2(0.001414), 0.0),
+        bark_height(circle, along, 0.4, vec2(0.006514), 0.0),
+        bark_pass(0.5), bark_pass(1.0));
+"#,
+    ) else {
+        return;
+    };
+    let deviations = deviations(&rows);
+    eprintln!(
+        "distance-series height deviation near/far: {}/{}",
+        deviations[0], deviations[1]
+    );
+    assert!(rows.iter().flatten().all(|v| v.is_finite()));
+    // At 4x, 32 mm columns still span 4.9 pixels at the facing surface.
+    // Preserve at least a quarter of their resolved height variation.
+    assert!(
+        deviations[1] >= deviations[0] * 0.25,
+        "resolved far scales vanished: {deviations:?}"
+    );
+    assert!(
+        rows.iter().all(|r| r[2] == 1.0 && r[3] == 0.0),
+        "whole bands must not fade before two pixels, and must vanish at one"
+    );
+}
+
+const COUNT: usize = 128 * 128;
+#[test]
+fn revised_profiles_reduce_the_rejected_broad_relief() {
+    let oak = Preset::OregonWhiteOak.parameters().material;
+    let spruce = Preset::NorwaySpruce.parameters().material;
+    let prior_oak = MaterialParams {
+        plate_dome: 0.85,
+        plate_edge_lift: 0.8,
+        plate_furrow_width: 0.15,
+        plate_cell_scale: 0.084,
+        furrow_strength: 1.0,
+        ..oak
+    };
+    let prior_spruce = MaterialParams {
+        plate_dome: 0.75,
+        plate_edge_lift: 0.9,
+        plate_cell_scale: 0.028,
+        plate_furrow_width: 0.0,
+        ..spruce
+    };
+    let mut ranges = [0.0; 4];
+    for (range, m) in ranges
+        .iter_mut()
+        .zip([prior_oak, oak, prior_spruce, spruce])
+    {
+        let Some(values) = heights(
+            m,
+            COUNT as u32,
+            r#"
+    let x = -0.2 + (f32(id.x % 128u) + 0.5) * (0.4 / 128.0);
+    let along = 1.8 + (f32(id.x / 128u) + 0.5) * (0.4 / 128.0);
+    let circle = vec2(cos(x / 0.4), sin(x / 0.4));
+    result[id.x] = vec4f(bark_height(circle, along, 0.4, vec2f(0.001), 0.0));
+    "#,
+        ) else {
+            return;
+        };
+        assert_eq!(values.len(), COUNT);
+        assert!(values.iter().flatten().all(|v| v.is_finite()));
+        let mut sorted: Vec<f32> = values.iter().map(|v| v[0]).collect();
+        sorted.sort_by(f32::total_cmp);
+        *range = sorted[(COUNT - 1) * 95 / 100] - sorted[(COUNT - 1) * 5 / 100];
+    }
+    for (species, before, after) in [
+        ("oak", ranges[0], ranges[1]),
+        ("spruce", ranges[2], ranges[3]),
+    ] {
+        eprintln!("{species} physical height p95-p5: before {before:.9} m, after {after:.9} m, ratio {:.6}; radius .4m, square .4m, footprint .001m, 128x128 samples", after / before);
+        assert!(before > 0.0);
+        assert!(
+            after > 0.0005 && after < before * 0.9,
+            "{species} needs resolved but shallower relief than the rejected rows: {before} -> {after}"
+        );
+    }
+}
+
+#[test]
+fn twig_relief_starts_flat_and_grows_continuously() {
+    let m = MaterialParams {
+        ridge_scale: 0.04,
+        ..Default::default()
+    };
+    let Some(rows) = heights(
+        m,
+        256,
+        r#"
+    let r = f32(id.x) * 0.001;
+    result[id.x] = vec4f(bark_relief(r, u.bark_detail.x), sample(0.0, 2.0, max(r, 0.001)), 0, 0);
+"#,
+    ) else {
+        return;
+    };
+    assert_eq!(&rows[10][..2], &[0.0, 0.0]);
+    assert!(rows[100][0] > 0.5);
+    for pair in rows.windows(2) {
+        assert!((0.0..0.03).contains(&(pair[1][0] - pair[0][0])));
+    }
+}
+
+#[test]
+fn overcast_wood_does_not_depend_on_shadow_visibility() {
+    let Some(rows) = heights(
+        MaterialParams::default(),
+        64,
+        r#"
+    u.sky_horizon = vec4f(0.5);
+    u.sky_zenith = vec4f(0.5);
+    let n = vec3f(0, 1, 0);
+    let a = wood_ambient(n, 0.0, vec3f(0.1), 1.0);
+    let b = wood_ambient(n, 0.0, vec3f(0.1), 0.0);
+    result[id.x] = vec4f(a - b, sample(0.0, 2.0, 0.4));
+"#,
+    ) else {
+        return;
+    };
+    assert_eq!(rows[0][..3], [0.0; 3]);
+}

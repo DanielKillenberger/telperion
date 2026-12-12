@@ -399,7 +399,11 @@ fn sag_into(
                 let h_xy = fast_hypot(h_turned[0], h_turned[1]);
                 if h_xy > 1e-5 {
                     let lean = h_xy.atan2_fixed(h_turned[2]);
-                    let raw_up = lean * 0.16 * greenness;
+                    let response = 1.0
+                        - traits.branch_activity()
+                            * (1.0 - traits.whorl_strength)
+                            * (0.72 - 0.20 * f64::from(s.drive));
+                    let raw_up = lean * 0.16 * greenness * response;
                     let delta_up = raw_up / (1.0 + raw_up / 0.06);
                     if delta_up > 1e-12 {
                         let up_ax = unit_or(cross(h_turned, [0.0, 0.0, 1.0]), [1.0, 0.0, 0.0]);
@@ -425,8 +429,14 @@ fn sag_into(
                 } else {
                     0.0
                 };
-                let delta_open = 0.014 * shade * open_env * greenness;
-                if delta_open > 1e-12 {
+                // Vigorous, low-PA axes lift toward the sky in good
+                // light, retaining their lateral habit under suppression.
+                let lift = traits.branch_activity()
+                    * (1.0 - traits.whorl_strength)
+                    * (1.0 - s.pa)
+                    * (0.018 + 0.014 * f64::from(s.drive));
+                let delta_open = (0.014 * shade - lift * l_here) * open_env * greenness;
+                if delta_open.abs() > 1e-12 {
                     let open_ax = unit_or(cross(h_turned, [0.0, 0.0, -1.0]), [1.0, 0.0, 0.0]);
                     let open_rot = rot_axis_angle_fast(open_ax, delta_open);
                     d_rot = if has_rot {

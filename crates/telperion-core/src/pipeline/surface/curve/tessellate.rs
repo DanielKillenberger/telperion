@@ -303,9 +303,21 @@ impl Curve {
         } else {
             p.normal
         };
-        // At the wood's true width, which the multisampled rasteriser covers
-        // by its share (host decision 16).
-        let half = p.radius;
+        // The projected ribbon footprint matches ribbon.wgsl. Leave
+        // orthographic shadow and measurement views at the true width.
+        let mut half = p.radius;
+        if !viewer.orthographic {
+            let pixels = viewer.pixels_at(p.centre);
+            let near = crate::math::smoothstep(25.0, 65.0, pixels);
+            let tip = crate::math::smoothstep(0.02, 0.048, p.radius * pixels);
+            if pixels > 0.0 {
+                let projected = side.cross(viewer.forward).length();
+                let resolved = crate::math::smoothstep(0.46, 1.0, p.radius * pixels);
+                let stroke =
+                    p.radius.max(0.46 / pixels) * (projected + (1.0 - projected) * resolved);
+                half += (stroke - half) * near * tip;
+            }
+        }
         for (offset, normal) in [(-1.0, -side), (0.0, facing), (1.0, side)] {
             let angle = normal.dot(p.binormal).atan2_fixed(normal.dot(p.normal));
             let at = p.centre + side * (half * offset);
@@ -339,11 +351,13 @@ impl Curve {
             (1.0, 0.0)
         } else {
             let a = lobes * (angle + phase);
-            (
-                1.0 + self.lobe_depth * a.cos_fixed(),
-                -self.lobe_depth * lobes * a.sin_fixed(),
-            )
+            let depth = self.lobe_depth * super::super::section::fluting(p.radius, self.lobe_depth);
+            (1.0 + depth * a.cos_fixed(), -depth * lobes * a.sin_fixed())
         };
+        let (scale, derivative) =
+            super::super::section::oval(p.radius, self.lobe_depth, radial.y, around.y);
+        let turn = turn * scale + profile * derivative;
+        let profile = profile * scale;
         let width = p.radius * profile;
         let normal =
             radial * width - around * (p.radius * turn) - tangent(p) * (width * slope * profile);
