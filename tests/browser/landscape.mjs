@@ -77,7 +77,10 @@ try {
     const growing = await page.waitForFunction(() => {
       const m = window.__landscapeMetrics;
       if (document.querySelector('.landscape-error, [role="alert"] .ls-error-body') || (m?.ready && !m.loading)) return 'done';
-      if (m?.ready && m.treesMature < 256 && !m.stats.skipped && m.stats.hero > 0) return 'hero';
+      // The HUD refreshes more slowly than the underlying frame counters.
+      const badge = document.querySelector('.ls-badge-h')?.textContent ?? '';
+      if (m?.ready && m.treesMature < 256 && !m.stats.skipped && m.stats.hero > 0 &&
+          /H\s+[1-9]/.test(badge)) return 'hero';
     }, null, { timeout: 180_000, polling: 100 });
     if (await growing.jsonValue() === 'hero') {
       await page.screenshot({ path: join(STILLS_DIR, 'landscape-growing.png') });

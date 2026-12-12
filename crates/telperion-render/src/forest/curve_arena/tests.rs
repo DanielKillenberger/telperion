@@ -835,6 +835,21 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         "fluted trunk must modulate radius (min={min_r:.4}, max={max_r:.4})"
     );
 
+    // The ribbon at 10% blend is wider than its physical radius. Its
+    // bark input must stay at the shoot radius on every emitted vertex.
+    table.trees_mut()[0].wind_meta[3] = 0.1;
+    table.sync(&gpu);
+    let (_, partial) = run_detail(&mut arena, &table, 3);
+    let tip: Vec<_> = partial
+        .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
+        .filter(|v| v[10].to_bits() == 3)
+        .collect();
+    assert_eq!(tip.len(), 6);
+    for (i, vertex) in tip.iter().enumerate() {
+        let physical = curve.points[2 + i / 3].radius as f32 * 0.1;
+        assert!((vertex[8] - physical).abs() < 1e-8);
+    }
+
     // At detail_blend = 1.0, fine twig emits additional geometry cleanly.
     table.trees_mut()[0].wind_meta[3] = 1.0;
     table.sync(&gpu);

@@ -24,11 +24,11 @@ fn scene() -> SceneRow {
     }
 }
 
-fn camera() -> Camera {
+fn camera(distance: f64) -> Camera {
     Camera {
-        position: Vec3::new(0.0, 5.0, 2.0),
+        position: Vec3::new(0.0, 5.0, distance),
         target: Vec3::new(0.0, 5.0, 0.0),
-        field_of_view: 2.0 * 0.8_f64.atan().to_degrees(),
+        field_of_view: 2.0 * (1.6 / distance).atan().to_degrees(),
         near: 0.05,
         far: 100.0,
     }
@@ -120,7 +120,10 @@ fn standalone_shoot_is_connected() {
         hero.set_scene(scene());
         hero.set_family(&family);
         hero.submit(&mesh).unwrap();
-        check(&render(&mut hero, &camera(), SIZE, SIZE).unwrap(), &[0.0]);
+        check(
+            &render(&mut hero, &camera(2.0), SIZE, SIZE).unwrap(),
+            &[0.0],
+        );
     }
 }
 
@@ -151,8 +154,15 @@ fn eight_streamed_shoots_are_connected() {
         }
         let frame = forest.frame("twigs", (SIZE, SIZE));
         for _ in 0..16 {
-            forest.draw(&camera(), (SIZE, SIZE), frame.target());
+            forest.draw(&camera(2.0), (SIZE, SIZE), frame.target());
         }
-        check(&forest.render(&camera(), SIZE, SIZE).unwrap(), &offsets);
+        // Hold projected scale fixed and widen the FOV. The outer
+        // shoots approach the frustum edges, far from the optical axis.
+        for distance in [2.0, 0.4] {
+            check(
+                &forest.render(&camera(distance), SIZE, SIZE).unwrap(),
+                &offsets,
+            );
+        }
     }
 }

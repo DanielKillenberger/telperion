@@ -96,9 +96,9 @@ impl MirrorPipelines {
         pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
         draws.draw(pass);
         FrameStats {
-            draw_calls: 1,
+            draw_calls: draws.draw_count(),
             triangles: index_count / 3,
-            instances: 1,
+            instances: draws.draw_count(),
         }
     }
 

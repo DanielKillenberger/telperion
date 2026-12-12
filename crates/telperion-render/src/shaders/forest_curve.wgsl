@@ -82,6 +82,11 @@ const RIBBON_INDICES: u32 = 12u;
 const MIN_TUBE_SIDES: u32 = 8u;
 const MAX_TUBE_SIDES: u32 = 24u;
 
+// Match standalone perspective coverage, including at the frustum edges.
+fn ribbon_pixels(wp: vec3<f32>) -> f32 {
+    return cfg.forward.w / max(dot(wp - cfg.eye.xyz, cfg.forward.xyz), cfg.eye.w);
+}
+
 fn endpoint_r_px(wp: vec3<f32>, r: f32) -> f32 {
     let dist = length(wp - cfg.eye.xyz);
     return (r * cfg.forward.w) / max(dist, cfg.eye.w);
@@ -228,7 +233,7 @@ fn count_segments(
     var verts = 0u;
     var indices = 0u;
     if (!is_root && r_px < RIBBON_CULL_PX &&
-        ribbon_coverage(max_r, cfg.forward.w / max(dist, cfg.eye.w)) == 0.0) {
+        ribbon_coverage(max_r, max(ribbon_pixels(wp0), ribbon_pixels(wp1))) == 0.0) {
         verts = 0u;
         indices = 0u;
     } else if (r_px < TUBE_START_PX) {
@@ -357,8 +362,10 @@ fn emit_ribbon_end(
     p: Point,
     radius: f32,
     taper: f32,
+    pixels: f32,
     tg: vec3<f32>,
     local_eye: vec3<f32>,
+    local_forward: vec3<f32>,
     v_at: u32,
     clear: bool,
     tree_id: u32,
@@ -371,13 +378,15 @@ fn emit_ribbon_end(
     } else {
         view = vec3<f32>(0.0, 0.0, 1.0);
     }
-    let pixels = cfg.forward.w / max(vlen, cfg.eye.w);
-    let drawn_r = max(radius * taper, ribbon_coverage(radius, pixels));
     let across = cross(tg, view);
     var side = p.binormal;
     if (dot(across, across) > 1e-10) {
         side = normalize(across);
     }
+    let drawn_r = max(radius * taper, ribbon_width(radius, pixels, side, local_forward));
+    // Keep the original distance taper on unresolved wood. Extra
+    // raster coverage must never age the shoot or deepen bark relief.
+    let material_r = min(radius, drawn_r);
     let raw_facing = -view - tg * dot(-view, tg);
     var facing = p.normal;
     if (dot(raw_facing, raw_facing) > 1e-10) {
@@ -391,9 +400,9 @@ fn emit_ribbon_end(
     let a_left = atan2(dot(n_left, p.binormal), dot(n_left, p.normal));
     let a_mid = atan2(dot(n_mid, p.binormal), dot(n_mid, p.normal));
     let a_right = atan2(dot(n_right, p.binormal), dot(n_right, p.normal));
-    write_vertex(v_at + 0u, p.centre - side * drawn_r, n_left, p.along, a_left, drawn_r, clear, tree_id, local_limb);
-    write_vertex(v_at + 1u, p.centre + facing * (drawn_r * 0.85), n_mid, p.along, a_mid, drawn_r, clear, tree_id, local_limb);
-    write_vertex(v_at + 2u, p.centre + side * drawn_r, n_right, p.along, a_right, drawn_r, clear, tree_id, local_limb);
+    write_vertex(v_at + 0u, p.centre - side * drawn_r, n_left, p.along, a_left, material_r, clear, tree_id, local_limb);
+    write_vertex(v_at + 1u, p.centre + facing * (drawn_r * 0.85), n_mid, p.along, a_mid, material_r, clear, tree_id, local_limb);
+    write_vertex(v_at + 2u, p.centre + side * drawn_r, n_right, p.along, a_right, material_r, clear, tree_id, local_limb);
 }
 
 fn emit_zipper(at: u32, a: u32, na: u32, b: u32, nb: u32) {
@@ -548,9 +557,10 @@ fn emit_segments(
             -sin_y,
             cos_y,
         );
+        let local_forward = rotate_y(cfg.forward.xyz, -sin_y, cos_y);
         let taper = select(smoothstep(RIBBON_CULL_PX, RIBBON_FULL_PX, r_px), 1.0, is_root);
-        emit_ribbon_end(p0, r0, taper, tg, local_eye, v_dst, clear, job.tree_id, local_limb);
-        emit_ribbon_end(p1, r1, taper, tg, local_eye, v_dst + 3u, clear, job.tree_id, local_limb);
+        emit_ribbon_end(p0, r0, taper, ribbon_pixels(wp0), tg, local_eye, local_forward, v_dst, clear, job.tree_id, local_limb);
+        emit_ribbon_end(p1, r1, taper, ribbon_pixels(wp1), tg, local_eye, local_forward, v_dst + 3u, clear, job.tree_id, local_limb);
         out_indices[i_dst + 0u] = v_dst + 0u;
         out_indices[i_dst + 1u] = v_dst + 1u;
         out_indices[i_dst + 2u] = v_dst + 3u;

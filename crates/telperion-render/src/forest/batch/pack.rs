@@ -203,6 +203,10 @@ impl WoodDraws {
         Ok(())
     }
 
+    pub(crate) fn draw_count(&self) -> u32 {
+        self.count
+    }
+
     pub(crate) fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         if let Some(commands) = &self.commands {
             pass.multi_draw_indexed_indirect(commands.buffer(), 0, self.count);
@@ -497,6 +501,7 @@ mod tests {
         let pairs: &[[u32; 2]] = bytemuck::cast_slice(&f_raw);
         assert_eq!(pairs, &[[10, 2], [12, 2], [14, 2], [100, 7], [101, 7]]);
 
+        assert_eq!(pages[0].draw_count(), 2);
         let w_raw =
             crate::buffer::read(&gpu, pages[0].commands.as_ref().unwrap()).expect("wood readback");
         let draws: &[DrawIndexedIndirectArgs] = bytemuck::cast_slice(&w_raw);
