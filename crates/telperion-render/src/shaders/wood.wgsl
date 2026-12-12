@@ -232,7 +232,8 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let occlusion = min(1.0, recess * (2.1 - 1.45 * cosine));
     let shadow = sunlight(in.world, base_normal);
     let sun = u.sun.rgb * cosine * shadow * (1.0 - u.bark_structure.y * occlusion);
-    let rough = saturate(sample.detail.x + 0.55 * u.bark_detail.z * cover - 0.28 * damp);
+    let rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
+        u.bark_detail.w, age, cover, damp);
     var mirrored = vec2f(0.0);
     if (u.reflectance.x > 0.0 && cosine > 0.0 && shadow > 0.0) {
         mirrored = highlight(n, u.sun_direction.xyz, normalize(u.eye.xyz - in.world),

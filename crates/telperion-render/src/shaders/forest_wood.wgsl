@@ -256,6 +256,13 @@ fn bark_surface(surface: vec3f, mapped: vec3f, radius: f32, world: vec3f, n: vec
     return BarkSample(normal, (packed.z - centre) * relief * strength,
         mix(1.0, packed.w, relief * strength), vec4f(detail.xy, 2.0 * (detail.zw - centre)));
 }
+fn bark_roughness(sample: BarkSample, base: f32, variation: f32,
+    furrow: f32, age: f32, cover: f32, damp: f32) -> f32 {
+    let recess = saturate(-1.85 * sample.height);
+    let young = base + variation * (recess * (0.5 + 0.5 * furrow)
+        - 1.4 * sample.height + 0.36 * sample.detail.z);
+    return saturate(mix(young, sample.detail.x, age) + 0.55 * variation * cover - 0.28 * damp);
+}
 // End bark sample
 
 fn shade_forest_wood(in: Varying) -> vec4<f32> {
@@ -330,7 +337,8 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let sun = u.sun.rgb * cosine * shadow * (1.0 - mat.bark_tint.w * occlusion);
     let to_eye = normalize(u.eye.xyz - in.world);
     // Slopes too fine for a normal broaden the reflected lobe instead.
-    let rough = saturate(sample.detail.x + 0.55 * mat.bark_profile.w * patch_cover - 0.28 * damp);
+    let rough = bark_roughness(sample, mat.bark.w, mat.bark_profile.w,
+        mat.bark_detail.w, age, patch_cover, damp);
     var mirrored = vec2<f32>(0.0);
     if (cosine > 0.0 && shadow > 0.0) {
         mirrored = highlight(n_lit, u.sun_direction.xyz, to_eye, mat.bark_extra.x, rough);

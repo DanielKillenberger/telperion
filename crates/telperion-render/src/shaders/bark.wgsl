@@ -167,6 +167,13 @@ fn bark_surface(surface: vec3f, mapped: vec3f, radius: f32, world: vec3f, n: vec
     return BarkSample(normal, (packed.z - centre) * relief * strength,
         mix(1.0, packed.w, relief * strength), vec4f(detail.xy, 2.0 * (detail.zw - centre)));
 }
+fn bark_roughness(sample: BarkSample, base: f32, variation: f32,
+    furrow: f32, age: f32, cover: f32, damp: f32) -> f32 {
+    let recess = saturate(-1.85 * sample.height);
+    let young = base + variation * (recess * (0.5 + 0.5 * furrow)
+        - 1.4 * sample.height + 0.36 * sample.detail.z);
+    return saturate(mix(young, sample.detail.x, age) + 0.55 * variation * cover - 0.28 * damp);
+}
 // End bark sample
 
 // The same nominal depth and integrated face bands anchor colour and the

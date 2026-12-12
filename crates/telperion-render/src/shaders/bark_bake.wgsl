@@ -78,8 +78,10 @@ fn evaluate(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
     let lichen = mix(0.31 * coverage, spot * smoothstep(0.0, 0.07, coverage),
         retained(46.0 * footprint.x));
     let micro = h.z + 0.25 * band(uv, vec2f(5,6), footprint) * p.z.w / (0.32 + p.z.w);
-    let rough = p.y.x + p.y.y * (recess * (0.5 + 0.5 * max(p.x.z, p.x.w))
-        - 1.4 * h.x + 0.36 * h.z);
+    // The mature endpoint of roughness. Only the draw knows how much
+    // of that endpoint this part of the tree has actually reached.
+    let rough = p.y.x + p.y.y * (recess * (0.5 + 0.5 * p.x.w)
+        - 1.4 * h.x + 0.36 * h.y);
     let centre = 128.0 / 255.0;
     return SurfacePair(vec4f(centre + normal.xy * (127.0 / 255.0), centre + h.x, cavity),
         vec4f(rough, lichen, centre + 0.5 * h.y, centre + 0.5 * micro));

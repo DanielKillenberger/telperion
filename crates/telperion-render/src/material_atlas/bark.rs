@@ -7,12 +7,7 @@ pub(super) fn inputs(m: &MaterialParams) -> super::Inputs {
             m.ridge_scale,
             m.plate_scale,
             m.furrow_strength,
-            // An absent age transition has only the ordinary endpoint.
-            if m.mature_radius > 0.0 {
-                m.mature_furrow_strength
-            } else {
-                m.furrow_strength
-            },
+            m.mature_furrow_strength,
             m.bark_roughness,
             m.roughness_detail,
             m.cavity_strength,
@@ -58,17 +53,45 @@ mod tests {
     // The production pair has no COPY_SRC usage. Sample a 32² grid of
     // fixed UVs at every mip through the same views the draw binds.
     fn texels(gpu: &Gpu, pair: &Pair, layer: u32) -> Vec<u8> {
+        probe(gpu, pair, layer, false)
+    }
+
+    fn probe(gpu: &Gpu, pair: &Pair, layer: u32, young: bool) -> Vec<u8> {
+        let hero = shaders::wood(true);
+        let sample = hero
+            .split_once("struct BarkSample")
+            .unwrap()
+            .1
+            .split_once("fn bark_coords")
+            .unwrap()
+            .0;
+        let roughness = hero
+            .split_once("fn bark_roughness")
+            .unwrap()
+            .1
+            .split_once("// End bark sample")
+            .unwrap()
+            .0;
         let src = format!(
             r#"
+struct BarkSample{sample}
+fn bark_roughness{roughness}
 @group(0) @binding(0) var a: texture_2d_array<f32>;
 @group(0) @binding(1) var b: texture_2d_array<f32>;
 @group(0) @binding(2) var<storage,read_write> result: array<vec2u>;
 @compute @workgroup_size(8,8)
 fn probe(@builtin(global_invocation_id) id: vec3u) {{
     let p = vec2i((id.xy * 16u + 7u) >> vec2u(id.z));
-    result[id.x + 32u * id.y + 1024u * id.z] = vec2u(
-        pack4x8unorm(textureLoad(a, p, {layer}, i32(id.z))),
-        pack4x8unorm(textureLoad(b, p, {layer}, i32(id.z))));
+    let first = textureLoad(a, p, {layer}, i32(id.z));
+    var second = textureLoad(b, p, {layer}, i32(id.z));
+    if ({young}) {{
+        let sample = BarkSample(vec3f(0,0,1), first.z - 128.0 / 255.0, first.w,
+            vec4f(second.xy, 2.0 * (second.zw - 128.0 / 255.0)));
+        // A 5 cm branch below the 12 cm mature threshold.
+        second.x = bark_roughness(sample, 0.65, 0.18, 0.55,
+            smoothstep(0.12f, 0.2f, 0.05f), 0.0, 0.0);
+    }}
+    result[id.x + 32u * id.y + 1024u * id.z] = vec2u(pack4x8unorm(first), pack4x8unorm(second));
 }}"#
         );
         let shader = shaders::module(gpu, "bark probe", src);
@@ -144,22 +167,27 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
     }
 
     #[test]
-    fn dormant_grain_and_mature_endpoint_leave_the_atlas_alone() {
+    fn mature_endpoint_only_changes_roughness_and_dormant_grain_changes_nothing() {
         let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
             return;
         };
         let mut atlas = MaterialAtlas::new(&gpu);
         let mut m = MaterialParams {
-            mature_radius: 0.0,
+            mature_radius: 0.12,
             bark_grain_strength: 0.0,
             ..material()
         };
         atlas.hero(&gpu, &m, Anatomy::default());
         let expected = texels(&gpu, &atlas.bark.pair, 0);
-        m.mature_furrow_strength = 0.95;
         m.bark_grain_scale = 0.018;
         atlas.hero(&gpu, &m, Anatomy::default());
         assert!(expected == texels(&gpu, &atlas.bark.pair, 0));
+        let young = probe(&gpu, &atlas.bark.pair, 0, true);
+        m.mature_furrow_strength = 0.95;
+        atlas.hero(&gpu, &m, Anatomy::default());
+        let mature = texels(&gpu, &atlas.bark.pair, 0);
+        assert!(expected != mature);
+        assert!(young == probe(&gpu, &atlas.bark.pair, 0, true));
     }
 
     #[test]
