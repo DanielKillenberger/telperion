@@ -350,7 +350,7 @@ pub fn build_proposal(
                 }
 
                 // The leader keeps its key as the sister acquires a share.
-                // A weak sister starts near physiological exhaustion, so a
+                // Recruitment persists in the descendant sinks, so a
                 // tiny first flush cannot resume as a full leader next year.
                 let share = cand.relay;
                 let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_RELAY_DOM, 1))
@@ -424,8 +424,7 @@ pub fn build_proposal(
                         is_stem: false,
                     });
                     if record {
-                        let mature_pa = (s.pa + mc.relay_pa_frac * pa_step_eff).min(1.0);
-                        let pa = 1.0 - share * (1.0 - mature_pa);
+                        let pa = (s.pa + mc.relay_pa_frac * pa_step_eff).min(1.0);
                         meta_segs.push(CommittedNewSeg {
                             parent: cand.seg_idx,
                             key,
@@ -518,7 +517,7 @@ pub fn build_proposal(
                                 side: s_lat,
                                 length: l_lat_j,
                                 path_len: s.path_len + t_attach * l_new + l_lat_j,
-                                pa: 1.0 - bud * (1.0 - pa_lat),
+                                pa: pa_lat,
                                 share: bud,
                                 order: s.order.saturating_add(1),
                                 flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,

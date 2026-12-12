@@ -101,7 +101,7 @@ pub fn build_sink_candidates(
                 let relay = traits.branch_activity()
                     * super::trait_curves::smoothstep(
                         0.64 * u_abort,
-                        0.09 + 0.91 * u_abort,
+                        0.05 + 0.95 * u_abort,
                         pressure,
                     );
                 let n_fork = 1.0 + relay;
