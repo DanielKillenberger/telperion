@@ -143,7 +143,16 @@ impl Session {
     }
 
     pub fn metrics(&self, n: u64) -> Result<Value, Stop> {
-        read_json(&self.iter(n).join("metrics.json"))
+        let mut m = read_json(&self.iter(n).join("metrics.json"))?;
+        if m["status"] == "ok" {
+            let mean = serde_json::from_value(m["mean"].clone())
+                .map_err(|e| refuse("io", e.to_string()))?;
+            let judged = crate::measure::judge(&mean, &self.brief.targets);
+            for key in ["targets", "distance", "met"] {
+                m[key] = judged[key].clone();
+            }
+        }
+        Ok(m)
     }
 
     pub fn patch(&self, n: u64) -> Result<Value, Stop> {
