@@ -49,12 +49,28 @@ box, all fixed before the second pass.
 | Check | Result |
 |---|---|
 | `npm run typecheck` | pass |
-| `npm test` | 43 files, 369 tests pass at 868421b9d; 99 Studio and relay tests pass after round 1 |
+| `npm test` | 43 files, 373 tests pass (gate's node suite at 1952bb5a7 and 868421b9d) |
 | `npm run site:build` | pass |
 | `generation_limit_guard`, `compile_size` | pass |
 | `node scripts/artifact-budgets.mjs` | pass (ceilings only, no PR base) |
-| `telperion-heavy 8 --threads 4 -- python3 scripts/gate.py --full` | GATE |
+| `telperion-heavy 8 --threads 4 -- python3 scripts/gate.py --full` (868421b9d) | exit 1: 1,030 run, 1,025 passed, 5 failed, 54 skipped; core without geometry 157 passed. All 5 failures are `rust-render` tests refused a GPU device with "Parent device is lost"; this branch changes no file under `crates/` |
+| `gate.py` on 1952bb5a7 | exit 1: node suite 373 passed, package check passed, Rust suites skipped on green receipts except `rust-render`, whose failed set reran 4 of 5 still refused with "Parent device is lost" |
 
 ## Review
 
-REVIEW
+Cross-family review on Main Codex, `gpt-6.3-astra`, one reviewer across the
+correctness, contracts and integration lenses.
+
+- Round 1 (868421b9d): NEEDS_WORK, 19 findings (C-S1..7, K-S1..7, I-S1..5).
+  All fixed except cancelling a patch at the 25 s timeout (C-S2, I-S1),
+  declined: old trees grow longer than 25 s (oak at 200 years, 104 s) and the
+  owner rules out artificial limits; the reply says `still-growing` and the
+  `pending` guard stops a second edit. The reviewer accepted the decline.
+- Round 2 (6a4b72bc1): NEEDS_WORK, 2 findings (image metadata outside the
+  64 KiB cap, scalar `params`). Both fixed.
+- Round 3 (1952bb5a7): SHIP, 0 open findings.
+
+## Friction
+
+One entry (`FRICTION.md`): no WebGPU adapter for an agent's browser on this
+desk. A local setup problem on the owner's machine, so reported, not specced.
