@@ -43,7 +43,11 @@ export async function startSession(mcp: string, signal?: AbortSignal): Promise<C
   const response = await fetch(new URL("/api/mcp/sessions", mcp), { method: "POST", credentials: "omit", signal });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw Error(body.error ?? `Could not start a live session (${response.status})`);
-  return body;
+  // Connect to the relay that answered: behind a proxy or `wrangler dev`,
+  // the Worker may name its route's host instead.
+  const socket = new URL(`/api/mcp/sessions/${body.sessionCode}/ws`, mcp);
+  socket.protocol = socket.protocol === "https:" ? "wss:" : "ws:";
+  return { ...body, wsUrl: socket.href } as Created;
 }
 
 export function prompt(code: string, url: string, notes: string) {

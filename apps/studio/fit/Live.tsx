@@ -4,8 +4,6 @@ import type { Created } from "../../../workers/mcp/src/protocol";
 import { connect, mcpUrl, prompt, startSession, type Host, type Status } from "./mcp-client";
 import type { FitSession } from "./session";
 
-const url = mcpUrl(import.meta.env.VITE_MCP_URL, location.origin, location.hostname);
-
 function pill(status: Status) {
   switch (status.kind) {
     case "connecting": return "Connecting…";
@@ -23,13 +21,14 @@ function Copy({ text, label, children = "Copy", className }:
   return <button className={className} aria-label={label} onClick={() => navigator.clipboard.writeText(text).then(() => {
     setDone(true);
     setTimeout(() => setDone(false), 1500);
-  })}>{done ? "Copied" : children}</button>;
+  })}>{done ? children.replace("Copy", "✓ Copied") : children}</button>;
 }
 
 export interface Stage { view: View; setView(view: View): void; reframe(): void }
 
 /** The hosted MCP session card: start, share the code, watch the AI work. */
 export function Live({ fit, stage }: { fit: FitSession; stage: Stage }) {
+  const url = mcpUrl(import.meta.env.VITE_MCP_URL, location.origin, location.hostname);
   const [created, setCreated] = useState<Created | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "connecting" });
   const [notes, setNotes] = useState("");
@@ -91,8 +90,11 @@ export function Live({ fit, stage }: { fit: FitSession; stage: Stage }) {
         <code>{url}</code>
         <Copy text={url} label="Copy MCP URL"/>
       </div>
-      <textarea value={notes} onChange={e => setNotes(e.target.value)} aria-label="Research notes for the AI"
-        placeholder="Research notes or links for the AI (optional)"/>
+      <label className="fit-field">
+        <span>Research notes for the AI (optional)</span>
+        <textarea value={notes} onChange={e => setNotes(e.target.value)}
+          placeholder="Species, field notes, links to sources…"/>
+      </label>
       <Copy className="accent" text={prompt(created.sessionCode, url, notes)}>Copy prompt for Claude / ChatGPT</Copy>
       <details>
         <summary>How to add the MCP URL</summary>
