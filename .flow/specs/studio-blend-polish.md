@@ -41,7 +41,7 @@ Two real UX bugs reproduced live on `https://telperion.killenberger.com/`:
 - **Live proof: inconclusive.** The MergeFoundry session browser and headless Chromium on this machine expose no hardware WebGPU adapter (the session browser shows Studio's WebGPU card; headless Chromium with Vulkan flags returns a software adapter Studio refuses with "WebGPU needs a hardware graphics adapter"). Behaviour is proven by the unit tests below; the owner should check Blend → Push and Blend → Edit in Sculpt once on the deployed site.
 
 ## Evidence
-- `npm run typecheck`: pass. `npm test`: 49 files, 444 tests passed. `npm run site:build`: pass.
+- `npm run typecheck`: pass. `npm test`: 50 files, 459 tests passed (on b713bec65). `npm run site:build`: pass.
 - New tests: `apps/studio/fit/session.test.ts` (blend into Sculpt commits a step citing every changed wood row to the blend source with `window.prompt` never called; a hand edit still prompts) and `apps/studio/limb-poke.test.ts` (`pushBlock` is empty for a built Whole/Bare tree and names Leaf, timing, growth and no-tree blocks).
 - No Rust crate or `packages/` change.
 - Friction: `.flow/evidence/studio-blend-polish/FRICTION.md`.
