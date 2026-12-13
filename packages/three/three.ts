@@ -4,15 +4,25 @@
  * flowers are one instanced mesh each, every placement's matrix rebuilt by
  * `leafTransform` and its colour varied by the family's own rows
  * (`./colour`). Only standard materials and instancing are used, so the same
- * group draws under `WebGLRenderer` and `WebGPURenderer`. */
+ * group draws under `WebGLRenderer` and `WebGPURenderer`.
+ *
+ * An output built with `motion` also moves: each mesh carries the limb its
+ * vertices or placements ride on, and its material bends them by the limbs'
+ * poses (`./bend`), under `WebGLRenderer`. */
 import {
-  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Mesh,
-  MeshStandardMaterial, type Material, type MeshStandardMaterialParameters, type Object3D,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Mesh, MeshDepthMaterial,
+  MeshDistanceMaterial, MeshStandardMaterial, RGBADepthPacking, type Material, type MeshStandardMaterialParameters, type Object3D,
 } from "three";
-import { decodeNormals, LEAF_WORDS, leafTransform, leafWords, type Family, type LeafReference, type SurfaceChunk, type TreeOutput } from "telperion";
+import {
+  decodeNormals, deformPoint, LEAF_WORDS, leafTransform, leafWords,
+  type Contact, type Family, type LeafReference, type SurfaceChunk, type TreeMotion, type TreeOutput, type Vector,
+} from "telperion";
+import { bend, poseTexture, type BendUniforms } from "./bend";
 import { instanceColours, type Rgb, type Variation } from "./colour";
 
 type Rows = Family["material"];
+/** A moving tree's solver and what its materials read of it. */
+interface Moving { solver: TreeMotion; uniforms: BendUniforms }
 
 /** The tree's meshes, owning every geometry and material they draw with. */
 export class TelperionThreeTree extends Group {
@@ -22,30 +32,75 @@ export class TelperionThreeTree extends Group {
   /** The instanced meshes whose instance buffers this tree frees. */
   private readonly instanced: InstancedMesh[];
 
-  constructor(private readonly parts: Mesh[] = [], private readonly materials: Material[] = []) {
+  constructor(private readonly parts: Mesh[] = [], private readonly materials: Material[] = [], private moving?: Moving) {
     super();
     this.meshes = [...parts];
     this.instanced = parts.filter(part => part instanceof InstancedMesh);
     if (parts.length) this.add(...parts);
   }
 
+  /** The motion this tree was built with; a tree without one says how to get it. */
+  private get motion(): Moving {
+    if (!this.moving) throw Error("This tree does not move: build its output with { motion: true }");
+    return this.moving;
+  }
+  /** The poses the tree is drawn with: the pose texture's own floats. */
+  private get poses(): Float32Array { return this.motion.uniforms.telperionPoses.value.image.data as Float32Array; }
+
+  /** The wind from the next `updateMotion` on (`TreeMotion.setWind`). */
+  setWind(strength: number, direction?: number, gust?: number): void { this.motion.solver.setWind(strength, direction, gust); }
+
+  /** The spheres pressing on the tree, in its own space (`TreeMotion.setContacts`). */
+  setContacts(contacts: readonly Contact[]): void { this.motion.solver.setContacts(contacts); }
+
+  /** Steps the limbs to `timeSeconds` and returns whether any is off rest.
+   * The poses are uploaded only while one is; a tree at rest draws as a still
+   * one and costs no upload. */
+  updateMotion(timeSeconds: number): boolean {
+    const { solver, uniforms } = this.motion;
+    solver.advance(timeSeconds);
+    const moves = !solver.settled();
+    if (moves) uniforms.telperionPoses.value.needsUpdate = true;
+    uniforms.telperionMoving.value = moves;
+    return moves;
+  }
+
+  /** Draws the tree with `poses`, for a consumer stepping the solver itself:
+   * `POSE_FLOATS` floats for each of the tree's limbs, or it is refused by name. */
+  applyPoses(poses: Float32Array): void {
+    const { uniforms } = this.motion, held = this.poses;
+    if (poses.length !== held.length) throw Error(`The tree's limbs take ${held.length} pose floats, not ${poses.length}`);
+    if (poses !== held) held.set(poses);
+    uniforms.telperionPoses.value.needsUpdate = uniforms.telperionMoving.value = true;
+  }
+
+  /** Where `restPoint`, a point of limb `limbId` at rest in the tree's own
+   * space, stands as the tree is drawn. */
+  deformPoint(limbId: number, restPoint: readonly [number, number, number]): Vector {
+    return deformPoint(this.poses, limbId, restPoint);
+  }
+
   /** Three.js clones through here. A clone shares this tree's geometries and
    * materials, which this tree frees, and owns the instance buffers Three.js
-   * copied for its own instanced meshes. */
+   * copied for its own instanced meshes. A moving tree's clone is drawn, and
+   * casts its shadow, with the same poses and holds no motion of its own. */
   copy(source: Object3D, recursive?: boolean): this {
     const had = this.children.length;
     super.copy(source, recursive);
     const copied = this.children.slice(had);
+    copied.forEach((child, k) => shadowed(child, source.children[k]));
     this.meshes.push(...copied);
     for (const child of copied) if (child instanceof InstancedMesh) this.instanced.push(child);
     return this;
   }
 
-  /** Frees every geometry, material and instance buffer the tree allocated
-   * and removes its meshes; a second call does nothing. */
+  /** Frees every geometry, material, instance buffer and pose texture the
+   * tree allocated and removes its meshes; a second call does nothing. */
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.moving?.uniforms.telperionPoses.value.dispose();
+    this.moving = undefined;
     for (const part of this.parts) part.geometry.dispose();
     for (const mesh of this.instanced) mesh.dispose();
     for (const material of this.materials) material.dispose();
@@ -65,11 +120,16 @@ export function buildThreeTree(output: TreeOutput, family: Family): TelperionThr
   const m = family.material;
   const variation = rows(m);
   const parts: Mesh[] = [], materials: Material[] = [];
-  const material = (parameters: MeshStandardMaterialParameters) => {
-    const made = new MeshStandardMaterial(parameters);
+  const moving: Moving | undefined = output.motion && {
+    solver: output.motion,
+    uniforms: { telperionPoses: { value: poseTexture(output.motion.poses()) }, telperionMoving: { value: false } },
+  };
+  const own = <M extends Material>(made: M): M => {
+    if (moving) bend(made, moving.uniforms);
     materials.push(made);
     return made;
   };
+  const material = (parameters: MeshStandardMaterialParameters) => own(new MeshStandardMaterial(parameters));
   if (output.surface) {
     const bark = material({ color: new Color(m.barkRed, m.barkGreen, m.barkBlue), roughness: m.barkRoughness });
     output.surface.chunks.forEach((chunk, k) => parts.push(wood(chunk, k, bark)));
@@ -79,13 +139,43 @@ export function buildThreeTree(output: TreeOutput, family: Family): TelperionThr
     const { positions, indices, leaves, reference } = output.foliage;
     const base: Rgb = [m.leafFrontRed, m.leafFrontGreen, m.leafFrontBlue];
     parts.push(placements("foliage", positions, indices, leaves, reference, material(leaf), base, variation));
+    if (moving) ride(parts.at(-1)!, output.foliage.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
   if (output.organ) {
     const { positions, indices, leaves, reference } = output.organ;
     const base: Rgb = [m.bloomFrontRed, m.bloomFrontGreen, m.bloomFrontBlue];
     parts.push(placements("flowers", positions, indices, leaves, reference, material(leaf), base, variation));
+    if (moving) ride(parts.at(-1)!, output.organ.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
-  return new TelperionThreeTree(parts, materials);
+  if (moving && output.surface) {
+    output.surface.chunks.forEach((chunk, k) => ride(parts[k], chunk.limbIds, chunk.positions.length / 3, BufferAttribute));
+  }
+  if (moving) {
+    const shadow = { customDepthMaterial: own(new MeshDepthMaterial({ depthPacking: RGBADepthPacking })), customDistanceMaterial: own(new MeshDistanceMaterial()) };
+    for (const part of parts) shadowed(part, shadow);
+  }
+  return new TelperionThreeTree(parts, materials, moving);
+}
+
+/** Three.js draws a shadow with its own depth materials, which know no
+ * bend: a moving mesh casts its shadow through `from`'s bent ones. */
+function shadowed(mesh: Object3D, from: Pick<Object3D, "customDepthMaterial" | "customDistanceMaterial">): void {
+  mesh.customDepthMaterial = from.customDepthMaterial;
+  mesh.customDistanceMaterial = from.customDistanceMaterial;
+}
+
+/** Gives `mesh` the limb each of its `count` vertices or placements rides
+ * on, as the `aLimbId` its bent material reads. A bend moves a mesh out of
+ * the bounds it has at rest, so a moving mesh is never culled by them. */
+function ride(
+  mesh: Mesh, limbIds: Uint32Array | undefined, count: number,
+  Attribute: typeof BufferAttribute | typeof InstancedBufferAttribute,
+): void {
+  if (limbIds?.length !== count) {
+    throw Error(`The ${mesh.name} has ${count} vertices or placements and ${limbIds?.length ?? "no"} limb ids: its motion is of another build`);
+  }
+  mesh.geometry.setAttribute("aLimbId", new Attribute(limbIds, 1));
+  mesh.frustumCulled = false;
 }
 
 /** Every row the adapter reads, each a finite number, and the variation among them. */

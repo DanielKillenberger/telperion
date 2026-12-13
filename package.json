@@ -57,6 +57,7 @@
     "site:build": "cargo build --release --target wasm32-unknown-unknown -p telperion-wasm && npm run render:build && vite build --config vite.site.config.ts",
     "test:dist": "node scripts/test-dist.mjs",
     "test:bindings": "node scripts/test-bindings.mjs",
+    "test:three": "node scripts/test-three.mjs",
     "pretest": "npm run wasm:build && npm run render:build",
     "test": "vitest run",
     "pretypecheck": "npm run render:build",
