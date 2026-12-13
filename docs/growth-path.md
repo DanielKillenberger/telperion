@@ -14,7 +14,7 @@ it on the day of removal. The code is gone, so nothing below names something
 that still exists.
 
 What remains: `Family.age`, the age the species' literature dimensions refer to
-(the species runner pins it beside the height as the growth reference), and
+(core tests pin it beside the height as the growth reference), and
 the catalogue's `growth` column, which records how the growth path read each
 row. The growth traits (`/growth`: `workBudget`, `rate`, `shape`,
 `sheddingTolerance`, `apicalControlLoss`, `leafLifetime`, `resizeTolerance`)

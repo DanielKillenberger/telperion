@@ -60,6 +60,11 @@ fn run() -> Result<(), String> {
     renderer.set_scene(arguments.scene);
     renderer.set_figure(arguments.figure);
 
+    renderer.set_time(arguments.seconds);
+    if let Some(id) = &arguments.beside {
+        drop(tree);
+        return pair(&arguments, &mut renderer, id);
+    }
     let (width, height) = arguments.size;
     // The leaf view frames the element, the others the whole tree; the
     // renderer knows which, so the pose is solved on whatever is on stage.
@@ -102,6 +107,49 @@ fn run() -> Result<(), String> {
     Ok(())
 }
 
+fn pair(args: &Arguments, first: &mut Renderer, id: &str) -> Result<(), String> {
+    use telperion_core::{math::Vec3, surface::Bounds};
+    use telperion_render::{render_pair, Shot};
+    let mut family = Preset::from_id(id)
+        .ok_or_else(|| format!("unknown tree {id}"))?
+        .parameters();
+    family.skeleton.seed = args.seed;
+    let tree = mesh::drawn(&family).map_err(|e| e.to_string())?;
+    let mut second = Renderer::new(first.gpu().clone(), STILL_FORMAT);
+    let b = second.submit(&tree).map_err(|e| e.to_string())?.bounds;
+    second.set_family(&family);
+    second.set_figure(false);
+    second.set_scene(args.scene);
+    second.set_time(args.seconds);
+    let a = first.bounds().unwrap();
+    let shot = args.shot.unwrap_or(Shot {
+        azimuth: 0.0,
+        elevation: 4.0,
+        ..Default::default()
+    });
+    let (sin, cos) = shot.azimuth.to_radians().sin_cos();
+    let span = |v: Bounds| {
+        let d = v.max - v.min;
+        (d.x * cos).hypot(d.z * sin)
+    };
+    let delta = Vec3::new(cos, 0.0, -sin) * ((span(a) + span(b)) * 0.47);
+    let lo = b.min + delta;
+    let hi = b.max + delta;
+    let bounds = Bounds {
+        min: Vec3::new(a.min.x.min(lo.x), a.min.y.min(lo.y), a.min.z.min(lo.z)),
+        max: Vec3::new(a.max.x.max(hi.x), a.max.y.max(hi.y), a.max.z.max(hi.z)),
+    };
+    let camera = shot_pose(
+        bounds,
+        args.size.0 as f64 / args.size.1 as f64,
+        GROUND_REACH,
+        &shot,
+    );
+    let still = render_pair(first, &mut second, [delta.x, delta.z], &camera, args.size)
+        .map_err(|e| e.to_string())?;
+    write_png(&args.out, &still).map_err(|e| e.to_string())
+}
+
 /// The walk between two families as a numbered PNG sequence. Every frame is one
 /// point between the two rows at the one seed, built and uploaded on its own.
 /// A frame count holds the camera at the hero pose of the first frame's bounds,
@@ -130,6 +178,7 @@ fn transition(arguments: &Arguments, from: Family, to: Family) -> Result<(), Str
     let frames = arguments.schedule.frames();
     let mut fixed: Option<Camera> = None;
     for frame in 0..frames {
+        renderer.set_time(arguments.seconds + frame as f64 / FPS as f64);
         let step = arguments.schedule.at(frame);
         let at = step.blend;
         let family = blend::families(&from, &to, at).map_err(|error| error.to_string())?;

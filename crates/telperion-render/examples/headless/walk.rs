@@ -11,7 +11,7 @@ use telperion_render::{SceneRow, Shot, View};
 pub const FPS: u32 = 24;
 
 pub const USAGE: &str = "usage: headless --preset <id> --seed <n> --out <png> [--size WxH] \
-                         [--view whole|bare|leaf|clay] [--level <n>] [--timing <json>] [--orbit] \
+                         [--view whole|bare|leaf|clay] [--level <n>] [--time <seconds>] [--beside <preset>] [--timing <json>] [--orbit] \
                          [--scene <json>] [--camera <json>] [--no-figure] [--to <preset>] \
                          [--frames <n>] [--walk <seconds>] [--hold <seconds>] [--sweep <degrees>] \
                          [--family <json>] [--to-family <json>]";
@@ -31,6 +31,8 @@ pub struct Arguments {
     /// The level every leaf the frame shows is held at, judged against the
     /// element once there is an element to judge it against.
     pub level: Option<u32>,
+    pub seconds: f64,
+    pub beside: Option<String>,
     pub timing: Option<PathBuf>,
     /// The sun, sky and ground the stills are drawn under. Stated as the
     /// row's own JSON, read against the default: a flag that names two fields
@@ -159,6 +161,7 @@ pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Arguments, Strin
     let (mut walk, mut hold, mut sweep) = (None, None, None);
     let mut family = None;
     let mut to_family = None;
+    let (mut seconds, mut beside) = (0.0, None);
     let mut args = arguments;
     while let Some(flag) = args.next() {
         let mut value = || args.next().ok_or(format!("{flag} needs a value\n{USAGE}"));
@@ -201,6 +204,8 @@ pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Arguments, Strin
             "--out" => out = Some(PathBuf::from(value()?)),
             "--family" => family = Some(PathBuf::from(value()?)),
             "--to-family" => to_family = Some(PathBuf::from(value()?)),
+            "--time" => seconds = number("--time", &value()?, "nonnegative seconds", |s| s >= 0.0)?,
+            "--beside" => beside = Some(value()?),
             "--timing" => timing = Some(PathBuf::from(value()?)),
             "--scene" => {
                 let raw = value()?;
@@ -231,6 +236,13 @@ pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Arguments, Strin
             }
             other => return Err(format!("unknown argument \"{other}\"\n{USAGE}")),
         }
+    }
+    if beside.is_some()
+        && (to.is_some() || timing.is_some() || view != View::Whole || level.is_some())
+    {
+        return Err(
+            "--beside takes a whole still with automatic levels and no --to or --timing".into(),
+        );
     }
     if to.is_none() && frames.is_some() {
         return Err(format!(
@@ -277,6 +289,8 @@ pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Arguments, Strin
         size,
         view,
         level,
+        seconds,
+        beside,
         timing,
         scene,
         shot,

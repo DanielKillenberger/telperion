@@ -28,5 +28,5 @@ fn fragment(in: Sky) -> @location(0) vec4<f32> {
     // highest. The pixel is the hash's only input: one frame, one picture.
     let pixel = vec2<u32>(in.clip.xy);
     let offset = vary(pixel.y * 65536u + pixel.x).x - 0.5;
-    return vec4<f32>(tone(sky_radiance(direction)) * (1.0 + offset / 96.0), 1.0);
+    return vec4<f32>(tone(sky_radiance(direction) + airlight(direction,1e10)) * (1.0 + offset / 96.0), 1.0);
 }

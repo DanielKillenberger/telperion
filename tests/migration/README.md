@@ -52,8 +52,7 @@ REFERENCE_OUTPUT=/tmp/telperion-surface-reference node crates/telperion-core/tes
 ```
 
 The exporter runs its native comparison itself. Matched pictures now come from the
-Rust renderer's own stills - `npm run species:qa`, or the `headless` example for a
-single tree.
+Rust renderer’s `headless` example.
 
 ## Retained test ownership
 
@@ -98,22 +97,9 @@ The existing tests exercise those boundaries with small fixtures. Full-size pres
 
 ## Species evidence and replay
 
-From the repository root, after installing the pinned Rust toolchain and Node
-dependencies:
+The following protocol is historical. To replay it, use the runner and instructions
+from revision `3cc8b1823`.
 
-```sh
-npm run species:qa -- --output /tmp/species-replay
-# or, for the numbers alone, without a GPU:
-npm run species:measure -- --output /tmp/species-replay
-```
-
-Both scripts build the examples they run. Nothing in this path serves a page or
-launches a browser: the stills come from `target/release/examples/headless`, one
-process per still, and a machine with no hardware adapter fails them with the
-renderer's own words rather than drawing something softer.
-
-Use a new output directory for a new measurement run. Without `--output`, bulk
-artifacts go to a uniquely named OS temporary directory printed at startup.
 The runner uses the durable [seed manifest](../../.flow/evidence/fn9/seeds.json):
 12 fixed and 12 fresh per species. Fresh seeds were drawn with OS cryptographic
 randomness after calibration and committed before generation. Replay never

@@ -129,7 +129,7 @@ fn sources(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
 /// source that names the preset.
 fn pins(root: &Path, id: &str) -> Vec<Value> {
     let mut out = vec![json!({"path": IDENTITY, "why": "the digest over every preset's family"})];
-    let identity = format!("catalogue/{id}/pins.json");
+    let identity = format!("crates/telperion-core/tests/pins/{id}.json");
     if root.join(&identity).is_file() {
         out.push(json!({"path": identity, "why": "the species' pinned specimen"}));
     }

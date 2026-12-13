@@ -3,7 +3,6 @@ members = [
     "crates/telperion-core",
     "crates/telperion-render",
     "crates/telperion-wasm",
-    "crates/telperion-jev",
     "crates/telperion-tune",
 ]
 resolver = "2"

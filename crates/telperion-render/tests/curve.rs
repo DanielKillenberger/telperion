@@ -306,3 +306,50 @@ fn unused_lobe_depth_does_not_change_device_subdivision() {
     render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
     compare(&renderer, &mesh.curve, &camera, SIZE, 1.0);
 }
+
+/// At 1.85 pixels the circular bound needs six sides and the curvature
+/// bound needs twelve. The two tilts straddle the CPU's rounding at one.
+#[test]
+fn nearly_vertical_rings_follow_the_cpu_oval_bound() {
+    use telperion_core::{
+        math::Vec3,
+        surface::{CurvePoint, CurveRun},
+    };
+    let Some(gpu) = gpu() else { return };
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    let (mut mesh, _) = tree("ordinary");
+    let radius = 0.02;
+    let camera = Camera {
+        position: Vec3::Z * (f64::from(SIZE.1) * radius / (2.0 * 1.85)),
+        target: Vec3::default(),
+        field_of_view: 90.0,
+        near: 0.1,
+        far: 100.0,
+    };
+    for (tilt, sides) in [(f32::EPSILON, 6), (2.0 * f32::EPSILON, 12)] {
+        let (s, c) = f64::from(tilt).sin_cos();
+        let points = [0.0, 1.0].map(|along| CurvePoint {
+            centre: Vec3::new(-s, c, 0.0) * along,
+            radius,
+            along,
+            normal: Vec3::new(c, s, 0.0),
+            binormal: -Vec3::Z,
+        });
+        mesh.curve = Curve::of_runs(
+            points.to_vec(),
+            vec![CurveRun {
+                first: 0,
+                count: 2,
+                trunk: true,
+                parent: u32::MAX,
+                section: None,
+                largest_radius: radius,
+            }],
+        );
+        renderer.submit(&mesh).unwrap();
+        render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+        compare(&renderer, &mesh.curve, &camera, SIZE, 1.0);
+        // Two rings and their cap centres.
+        assert_eq!(renderer.curve_report().unwrap().vertices, 2 * (sides + 1));
+    }
+}

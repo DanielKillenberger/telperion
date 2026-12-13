@@ -1,6 +1,5 @@
-//! A family as a preset value file and back: the writer the species runner's
-//! Accept stage calls, and the reader that checks what it wrote. A value file
-//! holds only the rows that differ from the default family, one `<path> =
+//! A family as a preset value file and back. A value file holds only the
+//! rows that differ from the default family, one `<path> =
 //! <value>` line each (`grammar.rs`).
 use super::grammar;
 use super::space::{self, Cell};
