@@ -33,6 +33,9 @@ pub(super) struct Plan {
     /// Whether it is a trunk's run, whose buried foot stands below the
     /// ground (`emit`).
     pub(super) trunk: bool,
+    /// Whether it is a surface root run, exempt from the `y = 0` clamp and
+    /// shaped by the root oval rule.
+    pub(super) root: bool,
 }
 
 impl Curve {
@@ -80,7 +83,11 @@ impl Curve {
             if !shaped {
                 // For projected load L, both angular derivatives of the
                 // unit polar ellipse are bounded in length by 1 + L.
-                let load = super::super::super::section::oval_load(point.radius, self.lobe_depth);
+                let load = if run.root {
+                    super::super::super::section::root_oval_load(point.radius, point.centre.y)
+                } else {
+                    super::super::super::section::oval_load(point.radius, self.lobe_depth)
+                };
                 let tilt = point.normal.y * point.normal.y + point.binormal.y * point.binormal.y;
                 bend *= 1.0 + load * tilt;
             }
@@ -115,6 +122,7 @@ impl Curve {
             return Ok(Some(Plan {
                 rings,
                 trunk: run.trunk,
+                root: run.root,
             }));
         }
         let kept = kept_indices(c, viewer, 0.5 * error)?;
@@ -168,6 +176,7 @@ impl Curve {
         Ok(Some(Plan {
             rings,
             trunk: run.trunk,
+            root: run.root,
         }))
     }
 

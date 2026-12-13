@@ -120,7 +120,13 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
     let traced_curve = drawn_from.or(alone);
     let base_radius = traced_curve
         .as_ref()
-        .and_then(|(c, _)| c.runs.first().map(|r| r.largest_radius))
+        .and_then(|(c, _)| {
+            c.runs
+                .iter()
+                .find(|r| r.trunk)
+                .or_else(|| c.runs.first())
+                .map(|r| r.largest_radius)
+        })
         .or_else(|| tree.nodes.first().map(|n| n.radius))
         .unwrap_or(0.05);
     let tree_bounds = traced_curve

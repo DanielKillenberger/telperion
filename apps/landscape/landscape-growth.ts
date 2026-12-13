@@ -3,7 +3,7 @@ import { wire } from "telperion/internal/wire";
 import { WebForestRenderer } from "@telperion/render/bindings";
 import type { LandscapeDensity, LandscapeProgress } from "./landscape-hud";
 import { HERO_SPACING_MS, type GrowthMesh, type LandscapeWorkerPool, type PlacedTrees, type Placement } from "./landscape-pool";
-import { STAND_PRESET, type LandscapeTreeSpec } from "./landscape-tour";
+import { applySlopeRootRetraction, STAND_PRESET, type LandscapeTreeSpec } from "./landscape-tour";
 
 export function growthMetrics() {
   return {
@@ -40,6 +40,7 @@ export async function growValley(
     const family = presetById(STAND_PRESET[spec.stand].presetId);
     family.skeleton.seed = spec.seed;
     family.age = spec.age;
+    applySlopeRootRetraction(family, spec);
     return wire(family);
   });
   const lastYear = Math.max(...specs.map((tree) => tree.age));

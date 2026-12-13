@@ -61,7 +61,7 @@ fn wood_low(m: &TreeMesh, params: &SurfaceParams) -> f64 {
         let vertices = run.count as usize * run.sides(segments) + 2;
         for v in at..at + vertices {
             let y = f64::from(drawn[3 * v + 1]);
-            if !(run.trunk && y < 0.) {
+            if !((run.trunk || run.root) && y < 0.) {
                 low = low.min(y);
             }
         }
@@ -76,7 +76,7 @@ fn wood_low(m: &TreeMesh, params: &SurfaceParams) -> f64 {
 /// (host, 2026-10-21), reported beside the drawn vertices.
 fn bark_low(m: &TreeMesh) -> f64 {
     let c = &m.curve;
-    let runs = c.runs.iter().filter(|r| !r.trunk);
+    let runs = c.runs.iter().filter(|r| !r.trunk && !r.root);
     runs.flat_map(|r| &c.points[r.first as usize..(r.first + r.count) as usize])
         .map(|p| p.centre.y - p.radius)
         .fold(f64::INFINITY, f64::min)

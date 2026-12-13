@@ -64,7 +64,7 @@ fn cell_vertex(s: u32, k: u32, samples: u32, angle: f32) -> array<vec3<f32>, 2> 
     return array(p, normalize(p - centre));
 }
 
-fn tube_vertex(p: Point, angle: f32, slope: f32) -> array<vec3<f32>, 2> {
+fn tube_vertex(p: Point, angle: f32, slope: f32, is_root: bool) -> array<vec3<f32>, 2> {
     let c = cos(angle);
     let s = sin(angle);
     let radial = p.normal * c + p.binormal * s;
@@ -78,8 +78,8 @@ fn tube_vertex(p: Point, angle: f32, slope: f32) -> array<vec3<f32>, 2> {
         profile = 1.0 + depth * cos(a);
         turn = -depth * f32(cfg.lobes) * sin(a);
     }
-    // Gravity ellipse and angular derivative, as in section::oval.
-    let load_factor = oval_load(p.radius);
+    // Gravity / root-buttress ellipse and angular derivative, as in section::oval.
+    let load_factor = select(oval_load(p.radius), root_oval_load(p.radius, p.centre.y), is_root);
     if (load_factor > 0.0) {
         let oval = inverseSqrt(1.0 + load_factor * around.y * around.y);
         let derivative = load_factor * around.y * radial.y * oval * oval * oval;
@@ -128,7 +128,8 @@ fn cap(at: u32, centre: u32, p: Point, start: u32, n: u32, away: f32) {
 fn emit_ring(r: u32) {
     let flags = record(r, 13u);
     if (flags == 0u) { return; }
-    clear = (flags & TRUNK) == 0u;
+    let is_root = (flags & ROOT) != 0u;
+    clear = (flags & (TRUNK | ROOT)) == 0u;
     ring_run = record(r, 22u);
     var f: array<f32, 12>;
     for (var k = 0u; k < 12u; k++) { f[k] = bitcast<f32>(record(r, k)); }
@@ -155,7 +156,7 @@ fn emit_ring(r: u32) {
             if (section != 0xFFFFFFFFu) {
                 at = cell_vertex(section, index, samples, angle);
             } else {
-                at = tube_vertex(p, angle, slope);
+                at = tube_vertex(p, angle, slope, is_root);
             }
             put(v + k, at[0], at[1], p.along, angle, p.radius);
         }

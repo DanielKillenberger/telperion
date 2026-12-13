@@ -57,6 +57,8 @@ use rings::Resweep;
 use rings::Swept;
 #[cfg(feature = "geometry")]
 pub(crate) use rings::{drawn_from, rings, Rings, Sweep};
+#[cfg(all(test, feature = "geometry"))]
+pub(crate) use section::root_oval_load;
 #[cfg(feature = "geometry")]
 use {
     crate::{math::Transcendental, tree::Tree},

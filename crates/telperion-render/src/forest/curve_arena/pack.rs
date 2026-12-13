@@ -27,6 +27,7 @@ pub(crate) const SEGMENT_BYTES: u64 = size_of::<CurveSegmentGpu>() as u64;
 const FLAG_ROOT: u32 = 1;
 const FLAG_TRUNK: u32 = 2;
 const FLAG_FINE_TWIG: u32 = 4;
+const FLAG_SURFACE_ROOT: u32 = 8;
 const MAX_LOCAL_LIMB: u32 = 0x00FF_FFFF;
 
 /// Location of one tree's curve segments inside a `ForestCurveArena` page.
@@ -219,7 +220,10 @@ pub(super) fn pack_tree_curve(
         for &idx in &kept {
             points.push(slice[idx].pack());
         }
-        let flags = if run.trunk { FLAG_ROOT | FLAG_TRUNK } else { 0 };
+        let mut flags = if run.trunk { FLAG_ROOT | FLAG_TRUNK } else { 0 };
+        if run.root {
+            flags |= FLAG_SURFACE_ROOT;
+        }
         for k in 0..(kept.len() - 1) as u32 {
             segments.push(CurveSegmentGpu {
                 p0: base + k,
@@ -273,6 +277,9 @@ pub(crate) fn pack_detail_tree_curve(
         let mut flags = limb << 8;
         if run.trunk {
             flags |= FLAG_ROOT | FLAG_TRUNK;
+        }
+        if run.root {
+            flags |= FLAG_SURFACE_ROOT;
         }
         if is_fine {
             flags |= FLAG_FINE_TWIG;

@@ -167,6 +167,8 @@ struct Limb {
     // Composed world state at this limb's collar for child inheritance.
     base_world: V3,
     base_quat: Quat,
+    /// True only on ground-rooted trunks of trees with surface roots so `y <= 0` stays fixed.
+    ground_anchor: bool,
 }
 
 /// Compact curve point sample kept for lazy foliage/organ limb assignment.
@@ -337,18 +339,25 @@ impl WindSolver {
         }
 
         // First pass: extract rest geometry and sanitized parent links.
+        let has_surface_roots = curve.runs.iter().any(|r| r.root);
         let mut raw_pivots = Vec::with_capacity(n);
         let mut raw_dirs = Vec::with_capacity(n);
         let mut raw_lens = Vec::with_capacity(n);
         let mut raw_radii = Vec::with_capacity(n);
         let mut parents = Vec::with_capacity(n);
         let mut is_trunk = Vec::with_capacity(n);
+        let mut is_root = Vec::with_capacity(n);
         for (ri, run) in curve.runs.iter().enumerate() {
             let a = run.first as usize;
             let b = a + (run.count as usize).saturating_sub(1);
-            let p0 = curve.points.get(a).map_or(V3::ZERO, |p| {
+            let mut p0 = curve.points.get(a).map_or(V3::ZERO, |p| {
                 V3(p.centre.x as f32, p.centre.y as f32, p.centre.z as f32)
             });
+            // Keep the trunk cantilever hinge at ground level (y >= 0) only on trees with
+            // surface roots so dormant trees (`plate = 0`, e.g. date-palm) stay bit-identical.
+            if has_surface_roots && run.trunk && p0.1 < 0.0 {
+                p0.1 = 0.0;
+            }
             let p1 = curve.points.get(b).map_or(p0, |p| {
                 V3(p.centre.x as f32, p.centre.y as f32, p.centre.z as f32)
             });
@@ -374,7 +383,8 @@ impl WindSolver {
             raw_lens.push(len);
             raw_radii.push(r);
             parents.push(par);
-            is_trunk.push(run.trunk || par == u32::MAX);
+            is_trunk.push(run.trunk || (!run.root && par == u32::MAX));
+            is_root.push(run.root);
         }
 
         // Topological root-to-tip order + depth over all runs (cycle-safe).
@@ -437,7 +447,9 @@ impl WindSolver {
             }
             let mut candidates: Vec<(usize, f32)> = (0..n)
                 .filter(|&i| {
-                    depth[i] == d && (parents[i] == u32::MAX || selected[parents[i] as usize])
+                    !is_root[i]
+                        && depth[i] == d
+                        && (parents[i] == u32::MAX || selected[parents[i] as usize])
                 })
                 .map(|i| (i, sub_reach[i] * raw_radii[i].sqrt()))
                 .collect();
@@ -536,6 +548,13 @@ impl WindSolver {
                 self.run_to_limb[parents[i] as usize]
             };
             let inv_len = 1.0 / raw_lens[i];
+            let ground_anchor =
+                has_surface_roots && compact_parent == u32::MAX && raw_pivots[i].1 <= 0.001;
+            let packed_weight = if ground_anchor {
+                -depth_weight
+            } else {
+                depth_weight
+            };
             self.limbs.push(Limb {
                 parent: compact_parent,
                 pivot: raw_pivots[i],
@@ -549,12 +568,13 @@ impl WindSolver {
                 vel: V3::ZERO,
                 base_world: raw_pivots[i],
                 base_quat: Quat::IDENTITY,
+                ground_anchor,
             });
             self.poses.push(LimbPose {
                 base_rest: [raw_pivots[i].0, raw_pivots[i].1, raw_pivots[i].2, inv_len],
                 base_world: [raw_pivots[i].0, raw_pivots[i].1, raw_pivots[i].2, 0.0],
                 base_quat: Quat::IDENTITY.arr(),
-                dir: [raw_dirs[i].0, raw_dirs[i].1, raw_dirs[i].2, depth_weight],
+                dir: [raw_dirs[i].0, raw_dirs[i].1, raw_dirs[i].2, packed_weight],
                 bend: [0.0; 4],
             });
         }
@@ -570,6 +590,9 @@ impl WindSolver {
         let stride = (n / 6000).max(1);
         self.samples.reserve(n.min(16_000));
         for (ri, run) in curve.runs.iter().enumerate() {
+            if run.root {
+                continue;
+            }
             let limb = self.run_to_limb[ri];
             let pts = curve.run_points(run);
             if pts.is_empty() {
@@ -796,7 +819,11 @@ impl WindSolver {
                 let p = &self.limbs[parent as usize];
                 let rel = self.limbs[i].pivot.sub(p.pivot);
                 let proj = rel.dot(p.dir);
-                let s = (proj * p.inv_len).clamp(0.0, 1.0);
+                let s = if p.ground_anchor {
+                    (self.limbs[i].pivot.1 * p.inv_len).clamp(0.0, 1.0)
+                } else {
+                    (proj * p.inv_len).clamp(0.0, 1.0)
+                };
                 let axial = p.dir.scale(proj);
                 let off = rel.sub(axial);
                 let q_chord = Quat::from_rotvec(p.bend.scale(0.5 * s));

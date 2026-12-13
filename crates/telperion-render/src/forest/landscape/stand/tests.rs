@@ -405,3 +405,86 @@ fn added_crowns_leave_the_approach_to_each_showcase_open() {
         }
     }
 }
+
+#[test]
+fn slope_root_retraction_keeps_every_root_within_3cm_of_valley_terrain() {
+    use crate::TreePlacement;
+    use telperion_core::{pipeline, presets::Preset};
+
+    let trees = landscape_specs(64);
+    let mut tested_sloped = 0usize;
+    let mut tested_flat = 0usize;
+    // Sample a mix of flat valley-floor showcases and the steepest sloped trees in the stand.
+    let mut indexed: Vec<(usize, f64)> = trees
+        .iter()
+        .enumerate()
+        .map(|(i, t)| (i, site(t.position.x, t.position.z).slope))
+        .collect();
+    indexed.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let mut picks: Vec<usize> = indexed.iter().take(6).map(|&(i, _)| i).collect();
+    picks.extend(indexed.iter().rev().take(4).map(|&(i, _)| i));
+
+    for idx in picks {
+        let t = trees[idx];
+        let slope = site(t.position.x, t.position.z).slope;
+        let preset = match t.stand {
+            Stand::Knoll => Preset::OregonWhiteOak,
+            Stand::Glade => Preset::SilverBirch,
+            Stand::Shade => Preset::EuropeanBeech,
+            Stand::Ridge => Preset::NorwaySpruce,
+        };
+        let mut family = preset.parameters();
+        family.skeleton.seed = t.seed;
+        family.age = t.age;
+        let base_reach = family.traits.roots.reach;
+        t.apply_slope_root_retraction(&mut family);
+        if family.traits.roots.reach < base_reach {
+            tested_sloped += 1;
+        } else {
+            tested_flat += 1;
+        }
+        assert!(
+            family.traits.roots.reach <= base_reach,
+            "slope retraction must never expand root reach"
+        );
+        let built = pipeline::build(&family, pipeline::Request::drawn()).unwrap();
+        let placement = TreePlacement::new(t.position, t.yaw);
+        let curve = built.outputs.curve.as_ref().unwrap();
+        let segs = family.surface.radial_segments.max(family.surface.lobes * 4) as usize;
+        let (positions, _) = curve.rings(segs).unwrap();
+        let mut v_at = 0usize;
+        for run in &curve.runs {
+            let sides = run.sides(segs);
+            let verts = run.count as usize * sides + 2;
+            if run.root {
+                for ring in 0..run.count as usize {
+                    let base = v_at + ring * sides;
+                    let mut min_float = f64::INFINITY;
+                    for side in 0..sides {
+                        let vi = base + side;
+                        let local = telperion_core::math::Vec3::new(
+                            f64::from(positions[3 * vi]),
+                            f64::from(positions[3 * vi + 1]),
+                            f64::from(positions[3 * vi + 2]),
+                        );
+                        let w = placement.world_point(local);
+                        let ground = mesh_height(w.x, w.z);
+                        min_float = min_float.min(w.y - ground);
+                    }
+                    assert!(
+                        min_float <= 0.03,
+                        "tree {} (stand={:?}, slope={slope:.3}) root ring {ring} floated {:.4} m > 3 cm above terrain",
+                        t.seed,
+                        t.stand,
+                        min_float
+                    );
+                }
+            }
+            v_at += verts;
+        }
+    }
+    assert!(
+        tested_sloped >= 4 && tested_flat >= 1,
+        "expected both retracted sloped trees and un-retracted flat trees (retracted={tested_sloped}, full={tested_flat})"
+    );
+}

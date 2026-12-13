@@ -74,6 +74,7 @@ const VERTEX_FLOATS: u32 = 11u;
 const FLAG_ROOT: u32 = 1u;
 const FLAG_TRUNK: u32 = 2u;
 const FLAG_FINE_TWIG: u32 = 4u;
+const FLAG_SURFACE_ROOT: u32 = 8u;
 const RIBBON_CULL_PX: f32 = 0.18;
 const RIBBON_FULL_PX: f32 = 0.55;
 const TUBE_START_PX: f32 = 1.15;
@@ -441,13 +442,19 @@ fn emit_ring_vertices(
     phase: f32,
     v_start: u32,
     clear: bool,
+    is_surface_root: bool,
     tree_id: u32,
     local_limb: u32,
 ) {
     let r = base_r * tube_radius_match(sides);
     let nr = max(r, 1e-5);
-    let load_factor = 0.20 * smoothstep(0.014, 0.075, base_r)
+    var load_factor = 0.20 * smoothstep(0.014, 0.075, base_r)
         + 0.36 * smoothstep(0.0, 0.04, trees[tree_id].curve_shape.x) * smoothstep(0.01, 0.04, base_r);
+    if (is_surface_root && base_r > 0.0) {
+        let a = clamp((base_r - p.centre.y) / 0.6, base_r / 32.0, base_r);
+        let ratio = base_r / a;
+        load_factor = max(ratio * ratio - 1.0, 0.0);
+    }
     for (var k = 0u; k < sides; k++) {
         let angle = TAU * f32(k) / f32(sides);
         let ca = cos(angle);
@@ -532,11 +539,12 @@ fn emit_segments(
     let is_root = (seg.flags & FLAG_ROOT) != 0u;
     let is_trunk = (seg.flags & FLAG_TRUNK) != 0u;
     let is_fine = (seg.flags & FLAG_FINE_TWIG) != 0u;
+    let is_surface_root = (seg.flags & FLAG_SURFACE_ROOT) != 0u;
     let local_limb = seg.flags >> 8u;
     let detail_scale = select(1.0, clamp(tree.wind_meta.w, 0.0, 1.0), is_fine);
     let r0 = p0.radius * detail_scale;
     let r1 = p1.radius * detail_scale;
-    let clear = !is_trunk;
+    let clear = !is_trunk && !is_surface_root;
     let tg = normalize(p1.centre - p0.centre);
 
     let sin_y = tree.sin_cos_mat_h.x;
@@ -599,7 +607,7 @@ fn emit_segments(
     let phase0 = TAU * twist_rate * (p0.along * inv_h);
     let phase1 = TAU * twist_rate * (p1.along * inv_h);
 
-    emit_ring_vertices(p0, r0, f0, slope, s0, flute_d0, lobes, phase0, v_dst, clear, job.tree_id, local_limb);
-    emit_ring_vertices(p1, r1, f1, slope, s1, flute_d1, lobes, phase1, ring1, clear, job.tree_id, local_limb);
+    emit_ring_vertices(p0, r0, f0, slope, s0, flute_d0, lobes, phase0, v_dst, clear, is_surface_root, job.tree_id, local_limb);
+    emit_ring_vertices(p1, r1, f1, slope, s1, flute_d1, lobes, phase1, ring1, clear, is_surface_root, job.tree_id, local_limb);
     emit_zipper(i_dst, v_dst, s0, ring1, s1);
 }

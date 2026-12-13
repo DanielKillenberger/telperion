@@ -127,6 +127,14 @@ fn oval_load(radius: f32) -> f32 {
         + 0.36 * smoothstep(0.0, 0.04, cfg.lobe_depth) * smoothstep(0.01, 0.04, radius);
 }
 
+// Root-flagged ring oval load, mirrored from section::root_oval_load.
+fn root_oval_load(radius: f32, y: f32) -> f32 {
+    if (radius <= 0.0) { return 0.0; }
+    let a = clamp((radius - y) / 0.6, radius / 32.0, radius);
+    let ratio = radius / a;
+    return max(ratio * ratio - 1.0, 0.0);
+}
+
 fn sides(rho: f32, error: f32, b: f32, oval: f32) -> u32 {
     var exact = 3.0;
     if (rho > error) { exact = PI / acos(1.0 - error / rho); }
@@ -241,13 +249,14 @@ struct Walk {
     ribbon_start: u32,   // vertex indices, and its sides
     sides: u32,
     trunk: bool,         // the cluster is a trunk's run's
+    root: bool,          // the cluster is a surface root run's
     run: u32,
 };
 
 // Record flags: the ring's polygon, the strip to the previous polygon, the
 // caps at its start and end, its ribbon vertices, the quad to the previous
-// ribbon, and whether it is a trunk's (its cluster's flag 8), whose buried
-// foot stands below the ground.
+// ribbon, whether it is a trunk's (cluster flag 8), and whether it is a
+// surface root's (cluster flag 16).
 const POLYGON: u32 = 1u;
 const STRIP: u32 = 2u;
 const CAP_START: u32 = 4u;
@@ -255,6 +264,7 @@ const CAP_END: u32 = 8u;
 const RIBBON: u32 = 16u;
 const QUAD: u32 = 32u;
 const TRUNK: u32 = 64u;
+const ROOT: u32 = 128u;
 
 fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3<u32>, run: u32) {
     let p = ring.p;
@@ -315,6 +325,7 @@ fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base
         if (!after) { flags |= CAP_END; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
     }
     if ((*w).trunk) { flags |= TRUNK; }
+    if ((*w).root) { flags |= ROOT; }
     if (write && base.x + (*w).counts.x < cfg.ring_budget) {
         let previous = vec3((*w).tube_start, (*w).sides, (*w).ribbon_start);
         put_record(base.x + (*w).counts.x, ring, flags, vec3(v, t, r), previous, (*w).run);
@@ -334,7 +345,7 @@ fn push(w: ptr<function, Walk>, ring: Ring, held: bool, write: bool, base: vec4<
     (*w).pending = ring;
 }
 
-fn ring_at(p: Point, slope: f32, error: f32, shaped: bool) -> Ring {
+fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_root: bool) -> Ring {
     var r: Ring;
     r.p = p;
     r.slope = slope;
@@ -343,7 +354,8 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool) -> Ring {
     var oval = 0.0;
     if (!shaped) {
         let tilt = p.normal.y * p.normal.y + p.binormal.y * p.binormal.y;
-        oval = oval_load(p.radius) * tilt;
+        let load = select(oval_load(p.radius), root_oval_load(p.radius, p.centre.y), is_root);
+        oval = load * tilt;
     }
     r.sides = sides(rho, 0.5 * error, bend(depth), oval);
     r.tube = shaped || rho >= cfg.ribbon;
@@ -357,12 +369,13 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     var w: Walk;
     let c = cluster(i);
     w.trunk = (c.flags & 8u) != 0u;
+    w.root = (c.flags & 16u) != 0u;
     w.run = c.run;
     let half = 0.5 * error;
     var held = false;
     if ((c.flags & 4u) != 0u) {
         for (var k = 0u; k < c.count; k++) {
-            var r = ring_at(point(c.first + k), slope(c.first + k, c.run_first, c.run_count), error, true);
+            var r = ring_at(point(c.first + k), slope(c.first + k, c.run_first, c.run_count), error, true, false);
             r.section = c.flags >> 8u;
             r.index = k;
             r.samples = c.count;
@@ -389,13 +402,13 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let n = pieces(a, b, half);
             for (var j = 0u; j < n; j++) {
                 let t = f32(j) / f32(n);
-                push(&w, ring_at(hermite(a, b, t), sa + (sb - sa) * t, error, false), held, write, base);
+                push(&w, ring_at(hermite(a, b, t), sa + (sb - sa) * t, error, false, w.root), held, write, base);
                 held = true;
             }
             ka = kb;
         }
         let end = c.first + last;
-        push(&w, ring_at(point(end), slope(end, c.run_first, c.run_count), error, false), held, write, base);
+        push(&w, ring_at(point(end), slope(end, c.run_first, c.run_count), error, false, w.root), held, write, base);
         held = true;
     }
     if (held) { settle(&w, false, false, write, base); }

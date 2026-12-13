@@ -15,7 +15,7 @@ fn eval_limb_cpu(pos: V3, pose: &LimbPose) -> (V3, Quat) {
 
     let rel = pos.sub(base_rest);
     let proj = rel.dot(dir);
-    let s = (proj * pose.base_rest[3]).clamp(0.0, 1.0);
+    let s = (if pose.dir[3] < 0.0 { pos.1 } else { proj } * pose.base_rest[3]).clamp(0.0, 1.0);
     let axial = dir.scale(proj);
     let off = rel.sub(axial);
     let q_chord = Quat::from_rotvec(bend.scale(0.5 * s));
@@ -245,5 +245,97 @@ fn laurelin_wind_step_and_lazy_map_budget() {
     assert!(
         step_ms < 1.0 && map_ms < 80.0,
         "Laurelin wind budget regressed: step={step_ms:.3}ms map={map_ms:.2}ms"
+    );
+}
+
+#[test]
+fn root_vertices_below_ground_stay_stationary_and_ridge_tracks_trunk_at_wind_1() {
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 40.0;
+    let built = mesh::drawn(&oak).expect("oak 40 builds");
+    let mut solver = WindSolver::default();
+    solver.set_tree(
+        &built.curve,
+        built.motion,
+        built.bounds,
+        Some(&built.foliage.instances),
+        built.organ.as_ref().map(|o| &o.instances),
+    );
+    // Warm up strong wind (strength = 1.0, gust = 0.8).
+    for step in 1..=120 {
+        solver.advance(step as f32 / 30.0, 1.0, 0.35, 0.8);
+    }
+    let poses = solver.poses();
+    let trunk_limb = solver.run_to_limb()[0] as usize;
+    let trunk_pose = &poses[trunk_limb];
+    assert!(
+        V3(trunk_pose.bend[0], trunk_pose.bend[1], trunk_pose.bend[2]).len() > 0.01,
+        "trunk should visibly bend under wind strength 1.0"
+    );
+
+    let mut checked_ground = 0usize;
+    let mut checked_ridge = 0usize;
+    for (ri, run) in built.curve.runs.iter().enumerate() {
+        if !run.root {
+            continue;
+        }
+        let lid = solver.run_to_limb()[ri] as usize;
+        assert_eq!(lid, trunk_limb, "root run {ri} must attach to trunk limb");
+        let pose = &poses[lid];
+        for pt in built.curve.run_points(run) {
+            let p = V3(pt.centre.x as f32, pt.centre.y as f32, pt.centre.z as f32);
+            if p.1 <= 0.0 {
+                let (moved, _) = eval_limb_cpu(p, pose);
+                let drift = moved.sub(p).len();
+                assert!(
+                    drift < 1e-6,
+                    "root vertex at y={:.3} drifted {:.6} m under wind=1.0",
+                    p.1,
+                    drift
+                );
+                checked_ground += 1;
+            } else {
+                // Ridge vertex at height y > 0 must track the trunk's displacement at height y within 1 mm.
+                let (moved_root, _) = eval_limb_cpu(p, pose);
+                let trunk_at_y = V3(0.0, p.1, 0.0);
+                let (moved_trunk, _) = eval_limb_cpu(trunk_at_y, trunk_pose);
+                let root_disp = moved_root.sub(p);
+                let trunk_disp = moved_trunk.sub(trunk_at_y);
+                let diff = root_disp.sub(trunk_disp).len();
+                assert!(
+                    diff < 0.001,
+                    "ridge vertex {p:?} diverged {:.4} m from trunk at y={:.3} (limit 1 mm)",
+                    diff,
+                    p.1
+                );
+                checked_ridge += 1;
+            }
+        }
+    }
+    assert!(checked_ground > 0 && checked_ridge > 0);
+
+    // Dormant tree (`date-palm`, plate=0) keeps its original buried trunk pivot and
+    // positive `dir[3]` weight so wind output stays bit-identical to pre-roots behaviour.
+    let mut palm = Preset::DatePalm.parameters();
+    palm.age = 20.0;
+    let palm_built = mesh::drawn(&palm).expect("palm builds");
+    assert!(palm_built.curve.runs.iter().all(|r| !r.root));
+    let mut palm_solver = WindSolver::default();
+    palm_solver.set_tree(
+        &palm_built.curve,
+        palm_built.motion,
+        palm_built.bounds,
+        Some(&palm_built.foliage.instances),
+        palm_built.organ.as_ref().map(|o| &o.instances),
+    );
+    let palm_trunk_pt0 = palm_built.curve.run_points(&palm_built.curve.runs[0])[0].centre;
+    let palm_pose = &palm_solver.poses()[0];
+    assert!(
+        palm_pose.dir[3] > 0.0,
+        "dormant date-palm must not enable root ground-anchor flag"
+    );
+    assert_eq!(
+        palm_pose.base_rest[1], palm_trunk_pt0.y as f32,
+        "dormant date-palm must preserve its original buried trunk pivot unchanged"
     );
 }

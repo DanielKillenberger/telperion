@@ -10,3 +10,7 @@
 /material/leafDeadRed = 0.299
 /material/leafDeadGreen = 0.0814
 /material/leafDeadBlue = 0.0093
+
+# Surface roots, flare ridges, and buttresses (visible-roots-flare-and-buttress).
+/surface/flareRadius = 1.3
+/traits/roots/plate = 0.7

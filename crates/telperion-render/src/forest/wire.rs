@@ -302,7 +302,7 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
     for run in &c.runs {
         w.u32(run.first);
         w.u32(run.count);
-        w.u8(u8::from(run.trunk));
+        w.u8(u8::from(run.trunk) | (u8::from(run.root) << 1));
         w.u32(run.parent);
         w.u32(run.section.unwrap_or(u32::MAX));
         w.f64(run.largest_radius);
@@ -407,7 +407,9 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
     for _ in 0..n_runs {
         let first = r.u32()?;
         let count = r.u32()?;
-        let trunk = r.u8()? != 0;
+        let run_flags = r.u8()?;
+        let trunk = (run_flags & 1) != 0;
+        let root = (run_flags & 2) != 0;
         let parent = r.u32()?;
         let sec = r.u32()?;
         let largest_radius = r.f64()?;
@@ -415,6 +417,7 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
             first,
             count,
             trunk,
+            root,
             parent,
             section: (sec != u32::MAX).then_some(sec),
             largest_radius,

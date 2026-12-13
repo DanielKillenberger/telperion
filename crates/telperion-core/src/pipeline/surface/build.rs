@@ -335,13 +335,14 @@ pub(super) struct Ring<'a> {
 }
 
 /// A run's vertices, ring by ring, then its two caps where `caps` asks. A
-/// vertex of wood other than a `trunk`'s below the ground is set onto it
-/// (fn-301, surface clearance); a trunk's buried foot stays below it.
+/// vertex of wood other than a `trunk` or `root` run below the ground is set
+/// onto it (fn-301, surface clearance); a trunk's buried foot and surface root
+/// runs stay below it.
 pub(super) fn emit_run(
     samples: &[Sample],
     frame: &[(Vec3, Vec3)],
     ring: Ring,
-    (shape, trunk): (Option<&crate::tree::Section>, bool),
+    (shape, trunk, root): (Option<&crate::tree::Section>, bool, bool),
     caps: bool,
     mut emit: impl FnMut([f32; 3], [f32; 2]),
 ) -> Result<()> {
@@ -355,7 +356,7 @@ pub(super) fn emit_run(
         if !xyz.iter().all(|v| v.is_finite()) {
             return Err(Error::InvalidInput("surface float32 position overflow"));
         }
-        if !trunk {
+        if !trunk && !root {
             clear(&mut xyz);
         }
         emit(xyz, coord);
@@ -373,10 +374,15 @@ pub(super) fn emit_run(
         let (normal, binormal) = frame[i];
         let phase = std::f64::consts::TAU * params.twist_rate * (s.d / height);
         let relief = section::fluting(s.r, params.lobe_depth);
+        let load = if root {
+            section::root_oval_load(s.r, s.p.y)
+        } else {
+            section::oval_load(s.r, params.lobe_depth)
+        };
         for sample in angular {
             let radial = normal * sample.cos + binormal * sample.sin;
             let around_y = binormal.y * sample.cos - normal.y * sample.sin;
-            let oval = section::oval(s.r, params.lobe_depth, radial.y, around_y).0;
+            let oval = section::oval_with_load(load, radial.y, around_y).0;
             let width = s.r * ((1.0 + relief * (sample.profile(params, phase) - 1.0)) * oval);
             vertex(s.p + radial * width, [s.d as f32, sample.angle as f32])?;
         }

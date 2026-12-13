@@ -1,0 +1,68 @@
+//! Continuous surface root, flare ridge, and buttress traits (`/traits/roots/*`).
+use crate::catalogue::{value, Blend, Bounds, Dial, Growth, Site};
+
+const TRAIT: Dial =
+    Dial::Excluded("Root architecture species trait calibrated from botanical sources.");
+
+crate::catalogue::rows! {
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
+    pub struct RootTraits in "/traits/roots" {
+        /// Share of stem bending capacity carried by surface lateral roots; dormant at zero.
+        pub plate: f64 = "plate" "-" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 449, check: value(Site::Traits, 0, "plate"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// Real-valued count of major surface lateral roots leaving the collar.
+        pub count: f64 = "count" "-" Bounds::closed(0.0, 16.0) => [Grow] {
+            wire: 450, check: value(Site::Traits, 1, "count"), growth: Growth::Same,
+            applies: "`plate` above zero",
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// Section height-over-width ratio at the trunk collar minus one (0 round, >0 fluted buttress).
+        pub buttress: f64 = "buttress" "-" Bounds::closed(0.0, 30.0) => [Grow] {
+            wire: 451, check: value(Site::Traits, 2, "buttress"), growth: Growth::Same,
+            applies: "`plate` above zero",
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// Surface root exposure along the lateral outside the collar (0 buried past collar, 1 high riding); collar buttress stays anchored 0.6a below ground per the emitter rule.
+        pub exposure: f64 = "exposure" "-" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 452, check: value(Site::Traits, 3, "exposure"), growth: Growth::Same,
+            applies: "`plate` above zero",
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// Distance from the trunk collar to full root burial, in collar radii.
+        pub reach: f64 = "reach" "collar radii" Bounds::closed(0.0, 40.0) => [Grow] {
+            wire: 453, check: value(Site::Traits, 4, "reach"), growth: Growth::Same,
+            applies: "`plate` above zero",
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// Horizontal heading wander amplitude and gentle vertical undulation along surface roots.
+        pub sinuosity: f64 = "sinuosity" "rad" Bounds::closed(0.0, 1.5) => [Grow] {
+            wire: 454, check: value(Site::Traits, 5, "sinuosity"), growth: Growth::Same,
+            applies: "`plate` above zero",
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// Expected area-conserving fork sites per 1.2 metres of surface root run.
+        pub forking: f64 = "forking" "1/1.2m" Bounds::closed(0.0, 3.0) => [Grow] {
+            wire: 455, check: value(Site::Traits, 6, "forking"), growth: Growth::Same,
+            applies: "`plate` above zero",
+            blend: Blend::Linear, dial: TRAIT,
+        },
+    }
+}
+
+impl Default for RootTraits {
+    /// Catalogue default: dormant at `plate = 0` so unspecified families and monocots stay byte-identical.
+    fn default() -> Self {
+        Self {
+            plate: 0.0,
+            count: 6.5,
+            buttress: 1.0,
+            exposure: 0.5,
+            reach: 7.0,
+            sinuosity: 0.35,
+            forking: 0.6,
+        }
+    }
+}

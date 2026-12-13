@@ -220,7 +220,7 @@ impl Curve {
     fn emit(&self, plan: &plan::Plan, viewer: &Viewer, out: &mut Tessellation) {
         let from = out.positions.len();
         self.emit_rings(plan, viewer, out);
-        if !plan.trunk {
+        if !plan.trunk && !plan.root {
             out.positions[from..]
                 .chunks_exact_mut(3)
                 .for_each(super::super::build::clear);
@@ -239,7 +239,7 @@ impl Curve {
             let mut tube_start = 0;
             if before || after {
                 tube_start = vertices(out);
-                self.polygon(ring, out);
+                self.polygon(ring, plan.root, out);
                 if before {
                     zipper(out, previous.0, rings[i - 1].sides, tube_start, ring.sides);
                 }
@@ -267,12 +267,12 @@ impl Curve {
     }
 
     /// A tube ring's vertices.
-    fn polygon(&self, ring: &Ring, out: &mut Tessellation) {
+    fn polygon(&self, ring: &Ring, root: bool, out: &mut Tessellation) {
         for k in 0..ring.sides {
             let angle = std::f64::consts::TAU * f64::from(k) / f64::from(ring.sides);
             let (position, normal) = match ring.shape {
                 Some(shape) => self.cell_vertex(shape, angle),
-                None => self.vertex(&ring.point, angle, ring.slope),
+                None => self.vertex(&ring.point, angle, ring.slope, root),
             };
             push(
                 out,
@@ -341,7 +341,7 @@ impl Curve {
 
     /// A ring's point at `angle`, with the tube's own normal there: the
     /// radial direction tilted by the lobes' turn and the radius's slope.
-    fn vertex(&self, p: &CurvePoint, angle: f64, slope: f64) -> (Vec3, Vec3) {
+    fn vertex(&self, p: &CurvePoint, angle: f64, slope: f64, root: bool) -> (Vec3, Vec3) {
         let (sin, cos) = angle.sin_cos_fixed();
         let radial = p.normal * cos + p.binormal * sin;
         let around = p.binormal * cos - p.normal * sin;
@@ -354,8 +354,12 @@ impl Curve {
             let depth = self.lobe_depth * super::super::section::fluting(p.radius, self.lobe_depth);
             (1.0 + depth * a.cos_fixed(), -depth * lobes * a.sin_fixed())
         };
-        let (scale, derivative) =
-            super::super::section::oval(p.radius, self.lobe_depth, radial.y, around.y);
+        let load = if root {
+            super::super::section::root_oval_load(p.radius, p.centre.y)
+        } else {
+            super::super::section::oval_load(p.radius, self.lobe_depth)
+        };
+        let (scale, derivative) = super::super::section::oval_with_load(load, radial.y, around.y);
         let turn = turn * scale + profile * derivative;
         let profile = profile * scale;
         let width = p.radius * profile;

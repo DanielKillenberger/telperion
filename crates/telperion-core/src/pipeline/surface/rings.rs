@@ -182,7 +182,13 @@ pub(super) fn rings_mode(
     let height = height.max(1e-6);
     let rounds = angular::Rounds::new(segments, params)?;
     let distance = distances(tree)?;
-    out.along = distance.iter().copied().fold(0.0, f64::max);
+    let root_along = tree
+        .roots
+        .iter()
+        .flat_map(|r| &r.samples)
+        .map(|s| s.along)
+        .fold(0.0_f64, f64::max);
+    out.along = distance.iter().copied().fold(0.0, f64::max).max(root_along);
     let at = Swept {
         tree,
         height,
@@ -287,7 +293,11 @@ pub(super) fn written(
         };
         let sides = run[0].sides;
         let ring = samples.len() * sides;
-        let shape = (at.section(path_id), at.paths.runs[path_id].trunk);
+        let shape = (
+            at.section(path_id),
+            at.is_trunk(path_id),
+            at.is_root(path_id),
+        );
         let mut v = 0;
         emit_run(
             samples,
@@ -356,7 +366,11 @@ impl Scratch {
     /// Samples path `path_id`'s run and frames it.
     pub(super) fn sweep(&mut self, at: Swept, path_id: usize) -> (&[Sample], &[(Vec3, Vec3)]) {
         at.sample(path_id, &mut self.samples);
-        let seed = seed(at.tree, at.paths, &at.paths.runs[path_id]);
+        let seed = if at.is_root(path_id) {
+            Some((Vec3::Y, Vec3::Y))
+        } else {
+            seed(at.tree, at.paths, &at.paths.runs[path_id])
+        };
         frames(&self.samples, &mut self.directions, &mut self.frame, seed);
         if let Some(shape) = at.section(path_id) {
             section::square(shape, &mut self.frame);
@@ -398,14 +412,37 @@ impl Swept<'_> {
         self.params.flare_depth * self.height > 0.0
     }
 
-    /// The most samples a run takes: one a node of the longest path, and one
-    /// more for a buried foot.
+    /// Total runs: stem/branch paths followed by surface root runs.
+    pub(super) fn run_count(&self) -> usize {
+        self.paths.runs.len() + self.tree.roots.len()
+    }
+
+    pub(super) fn is_root(&self, path_id: usize) -> bool {
+        path_id >= self.paths.runs.len()
+    }
+
+    pub(super) fn is_trunk(&self, path_id: usize) -> bool {
+        path_id < self.paths.runs.len() && self.paths.runs[path_id].trunk
+    }
+
+    /// The most samples a run takes: one a node of the longest path (plus a buried
+    /// foot), or the longest root run.
     pub(super) fn longest(&self) -> Result<usize> {
         let runs = self.paths.runs.iter();
-        let longest = runs.map(|p| p.end - p.start).max().unwrap_or(0);
-        longest
+        let longest_path = runs
+            .map(|p| p.end - p.start)
+            .max()
+            .unwrap_or(0)
             .checked_add(1)
-            .ok_or(Error::ResourceLimit("surface samples"))
+            .ok_or(Error::ResourceLimit("surface samples"))?;
+        let longest_root = self
+            .tree
+            .roots
+            .iter()
+            .map(|r| r.samples.len())
+            .max()
+            .unwrap_or(0);
+        Ok(longest_path.max(longest_root))
     }
 
     /// What every ring of `sides` sides of this sweep is drawn with.
@@ -417,13 +454,27 @@ impl Swept<'_> {
         }
     }
 
-    /// The rings a path's run is swept in: one a node, and a buried foot.
+    /// The rings a path's run is swept in: one a node (and a buried foot), or root samples.
     pub(super) fn rings(&self, path_id: usize) -> usize {
+        if let Some(root_idx) = path_id.checked_sub(self.paths.runs.len()) {
+            return self.tree.roots[root_idx].samples.len();
+        }
         let path = &self.paths.runs[path_id];
         path.end - path.start + usize::from(path.trunk && self.buried())
     }
 
     pub(super) fn sample(&self, path_id: usize, samples: &mut Vec<Sample>) {
+        if let Some(root_idx) = path_id.checked_sub(self.paths.runs.len()) {
+            samples.clear();
+            for s in &self.tree.roots[root_idx].samples {
+                samples.push(Sample {
+                    p: s.position,
+                    r: s.radius,
+                    d: s.along,
+                });
+            }
+            return;
+        }
         let (tree, height, params) = (self.tree, self.height, self.params);
         let path = &self.paths.runs[path_id];
         sample_path(
@@ -439,6 +490,9 @@ impl Swept<'_> {
 
     /// The cell a path's run is drawn as, if the tree shapes it.
     pub(super) fn section(&self, path_id: usize) -> Option<&Section> {
+        if self.is_root(path_id) {
+            return None;
+        }
         section::of(self.tree, self.paths, &self.paths.runs[path_id])
     }
 
@@ -455,7 +509,11 @@ impl Swept<'_> {
         layout: &Layout,
     ) {
         for pieces in layout.runs() {
-            let path = &self.paths.runs[ordered[pieces[0].run].0];
+            let path_id = ordered[pieces[0].run].0;
+            if self.is_root(path_id) {
+                continue;
+            }
+            let path = &self.paths.runs[path_id];
             let nodes = &self.paths.nodes[path.start..path.end];
             let offset = usize::from(path.trunk && self.buried());
             chunks::record(edges, nodes, pieces, offset, layout.shift);
@@ -477,18 +535,22 @@ pub(super) fn distances(tree: &Tree) -> Result<Vec<f64>> {
     Ok(distance)
 }
 
-/// Every path with its run's largest sample radius, widest first. Ties keep
-/// path order, so the order is deterministic.
+/// Every path with its run's largest sample radius: stem/branch paths widest
+/// first, then surface root runs widest first. Ties keep path order, so the
+/// trunk remains run 0 even under extreme buttress aspect ratios.
 pub(super) fn rank(at: Swept, scratch: &mut Scratch) -> Result<Vec<(usize, f64)>> {
     let mut ordered = widths(at, scratch)?;
-    ordered.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let n_paths = at.paths.runs.len();
+    ordered[..n_paths].sort_by(|a, b| b.1.total_cmp(&a.1));
+    ordered[n_paths..].sort_by(|a, b| b.1.total_cmp(&a.1));
     Ok(ordered)
 }
 
 /// Every path with its run's largest sample radius, in path order.
 fn widths(at: Swept, scratch: &mut Scratch) -> Result<Vec<(usize, f64)>> {
-    let mut out = reserved(at.paths.runs.len())?;
-    for path_id in 0..at.paths.runs.len() {
+    let total = at.run_count();
+    let mut out = reserved(total)?;
+    for path_id in 0..total {
         at.sample(path_id, &mut scratch.samples);
         out.push((path_id, widest(&scratch.samples)));
     }

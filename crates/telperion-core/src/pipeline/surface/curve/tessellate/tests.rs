@@ -32,6 +32,7 @@ fn twig() -> (Curve, impl Fn(Vec3) -> Option<f64>) {
         first: 0,
         count: count as u32,
         trunk: false,
+        root: false,
         parent: u32::MAX,
         section: None,
         largest_radius: 0.002,
@@ -332,6 +333,9 @@ fn wood_other_than_a_trunks_is_surfaced_off_the_ground() {
             foot = ys.fold(foot, f32::min);
             continue;
         }
+        if plan.root {
+            continue;
+        }
         for y in ys {
             assert!(y >= 0.0, "cluster {c}: a vertex {y} m below the ground");
             on += usize::from(y == 0.0);
@@ -355,7 +359,7 @@ fn the_loaded_section_is_taller_only_on_inclined_heavy_wood() {
         binormal: Vec3::Z,
     };
     let axes = |p: &CurvePoint| {
-        [0.0, std::f64::consts::FRAC_PI_2].map(|a| curve.vertex(p, a, 0.0).0.length())
+        [0.0, std::f64::consts::FRAC_PI_2].map(|a| curve.vertex(p, a, 0.0, false).0.length())
     };
     let [up, across] = axes(&point);
     assert!(up > across * 1.09 && up < across * 1.10);

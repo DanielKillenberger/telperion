@@ -45,7 +45,7 @@ fn quat_from_rotvec(r: vec3<f32>) -> vec4<f32> {
 fn eval_limb(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
     let rel = pos - limb.base_rest.xyz;
     let proj = dot(rel, limb.dir.xyz);
-    let s = clamp(proj * limb.base_rest.w, 0.0, 1.0);
+    let s = clamp(select(proj, pos.y, limb.dir.w < 0.0) * limb.base_rest.w, 0.0, 1.0);
     let axial = limb.dir.xyz * proj;
     let off = rel - axial;
     let q_chord = quat_from_rotvec(limb.bend.xyz * (0.5 * s));

@@ -148,7 +148,7 @@ impl AttachmentSurface<'static> {
                     height,
                     angular,
                 },
-                (shape, path.trunk),
+                (shape, path.trunk, false),
                 false,
                 |xyz, _| rings.extend(xyz),
             )?;

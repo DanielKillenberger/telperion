@@ -79,7 +79,7 @@
 /radii/forkExponent = 2.9
 
 # A beech stands on a modest flare, not the oak's buttress.
-/surface/flareRadius = 1.5
+/surface/flareRadius = 1.25
 /element/length = 0.08
 /element/width = 0.05
 /element/connectorLength = 0.008
@@ -292,3 +292,10 @@
 /traits/form/twigPlagiotropy = 0.84
 /traits/form/twigLightSeek = 0.62
 /traits/form/twigForkProb = 0.9
+/traits/roots/plate = 0.85
+/traits/roots/count = 8.0
+/traits/roots/buttress = 1.6
+/traits/roots/exposure = 0.85
+/traits/roots/reach = 11.0
+/traits/roots/sinuosity = 0.5
+/traits/roots/forking = 0.8

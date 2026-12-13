@@ -474,7 +474,7 @@ impl WebForestRenderer {
             }
             let _ = write!(
                 out,
-                r#"{{"x":{:.4},"y":{:.4},"z":{:.4},"yaw":{:.4},"seed":{},"age":{},"stand":"{}"}}"#,
+                r#"{{"x":{:.4},"y":{:.4},"z":{:.4},"yaw":{:.4},"seed":{},"age":{},"stand":"{}","safeRootReachM":{:.4}}}"#,
                 t.position.x,
                 t.position.y,
                 t.position.z,
@@ -482,6 +482,7 @@ impl WebForestRenderer {
                 t.seed,
                 t.age as u32,
                 stand_name(t.stand),
+                t.safe_root_reach_m(),
             );
         }
         out.push(']');
