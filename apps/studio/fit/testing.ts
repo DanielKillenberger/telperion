@@ -25,13 +25,14 @@ export interface Options {
   delay?: number;
   visible?: boolean;
   paired?: boolean;
+  occupied?: boolean;
   human?: boolean;
   offline?: boolean;
   floretInstances?: number | ((params: GrowerParams) => number);
 }
 
 export function fakeStudio({ image = "data:image/webp;base64," + "A".repeat(4000), capture, delay = 0,
-  visible = true, paired = false, human = false, offline = false, floretInstances }: Options = {}) {
+  visible = true, paired = false, occupied = false, human = false, offline = false, floretInstances }: Options = {}) {
   let head = 0;
   let view: View = "whole";
   let orbit: Orbit | null = FRAMED;
@@ -97,6 +98,7 @@ export function fakeStudio({ image = "data:image/webp;base64," + "A".repeat(4000
     },
     busy: () => log.busy,
     visible: () => visible,
+    occupied: () => occupied,
   };
   return { host, steps, log, scene };
 }

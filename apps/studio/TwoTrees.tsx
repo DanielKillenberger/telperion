@@ -1,74 +1,219 @@
-import { useEffect, useRef, useState } from "react";
-import { TWO_TREES } from "telperion";
-import { wire } from "telperion/internal/wire";
-import { loadModule } from "@telperion/render/module";
-import { WebPair } from "@telperion/render/bindings";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
+import { PRESETS } from "telperion";
+import type { SceneRow } from "@telperion/render";
+import type { Stage } from "@telperion/render/rust-stage";
+import { Icon } from "./Dock";
+import {
+  FEATURED, SPEEDS, TWILIGHT, cycleOf, familyOf, openingSeconds, phaseAt, presetOf, valueText, wrap, type Cycle,
+} from "./two-trees";
 import "./two-trees.css";
 
-const twilight = {
-  sunRed: .38, sunGreen: .45, sunBlue: .6, skyGlow: .05,
-  skyZenithRed: .009, skyZenithGreen: .016, skyZenithBlue: .052,
-  skyHorizonRed: .079, skyHorizonGreen: .105, skyHorizonBlue: .18,
-};
+/* ------------------------------------------------------------------ *
+ * TWO TREES, LIVE ON THE STUDIO'S OWN CANVAS
+ *
+ * One click stands two shipped trees side by side on the stage the
+ * editor already has - its canvas, its device, its frame loop - and
+ * gives their light a clock a person can play, hold and scrub. The
+ * tree being edited is not touched: its dials, scene, view and camera
+ * wait where they were and come back with Back to Studio.
+ * ------------------------------------------------------------------ */
 
-export function TwoTrees({ seed }: { seed: number }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [open, setOpen] = useState(false);
-  const [status, setStatus] = useState("");
-  const [phase, choose] = useState<number | null>(null);
-  const seek = useRef<number | null>(null);
-  const period = TWO_TREES[0].supernatural.light.period;
+type Ids = readonly [string, string];
+
+/** The least time between two writes of the playing clock to the page. */
+const WRITE_EVERY_MS = 100;
+
+/** What the canvas is asked to hold: `shown` is the pair on it (null
+ *  while the first one grows and the single tree is still up), `asked`
+ *  the pair wanted, `leaving` set once the single tree is asked back. */
+interface Pair { shown: Ids | null; asked: Ids; leaving: boolean }
+
+export interface TwoTrees {
+  /** The pair on the canvas, or null while one tree is. */
+  shown: Ids | null;
+  /** The pair asked for, which differs from `shown` while it grows. */
+  asked: Ids | null;
+  /** Whether the canvas is the pair's to draw on: single-tree builds
+   *  stand aside from the ask until the way back. */
+  holding: boolean;
+  /** What is growing, in the words the status area shows, or null. */
+  status: string | null;
+  enter(): void;
+  choose(side: 0 | 1, id: string): void;
+  leave(): void;
+  /** A single tree went up: the pair is gone and its dusk with it. */
+  restored(): void;
+}
+
+/** The Studio's pair, over the stage it already owns. `fail` is the
+ *  Studio's error surface; a pair that cannot grow leaves the canvas as
+ *  it was and says why there. */
+export function useTwoTrees(stage: RefObject<Stage | null>, ready: boolean, fail: (message: string) => void): TwoTrees {
+  const [pair, setPair] = useState<Pair | null>(null);
+  /* The scene the editor was under, to put back. */
+  const scene = useRef<SceneRow | null>(null);
+
+  // A new stage starts with one tree and its own scene.
+  useEffect(() => {
+    if (ready) return;
+    scene.current = null;
+    setPair(null);
+  }, [ready]);
 
   useEffect(() => {
-    if (!open) return;
-    const surface = canvas.current!;
-    let closed = false, request = 0, pair: WebPair | undefined;
-    const fail = (error: unknown) => { if (!closed) setStatus(String(error)); };
-    async function start() {
-      await loadModule();
-      if (closed) return;
-      const [left, right] = TWO_TREES.map(f => wire({ ...f, skeleton: { ...f.skeleton, seed } }));
-      const view = await WebPair.create(surface, left, right, JSON.stringify(twilight));
-      if (closed) { view.free(); return; }
-      pair = view;
-      const start = performance.now();
-      function frame(now: number) {
-        const ratio = Math.min(2, devicePixelRatio);
-        const w = Math.max(1, Math.round(surface.clientWidth * ratio));
-        const h = Math.max(1, Math.round(surface.clientHeight * ratio));
-        if (surface.width !== w) surface.width = w;
-        if (surface.height !== h) surface.height = h;
+    const live = stage.current;
+    if (pair === null || pair.leaving || pair.shown === pair.asked || live === null) return;
+    const { shown, asked } = pair;
+    /* Growing two trees holds the thread, so the status is painted first:
+       a frame for the commit, then a task so that frame reaches the screen. */
+    let timer = 0;
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
         try {
-          view.frame(w, h, seek.current ?? period / 4 + (now - start) / 1000);
-          request = requestAnimationFrame(frame);
-        } catch (error) { fail(error); }
-      }
-      setStatus("");
-      request = requestAnimationFrame(frame);
-    }
-    start().catch(fail);
-    return () => { closed = true; cancelAnimationFrame(request); pair?.free(); };
-  }, [open, seed, period]);
+          const under = live.scene();
+          live.setPair(familyOf(asked[0]), familyOf(asked[1]));
+          if (shown === null) {
+            scene.current = under;
+            live.setScene({ ...under, ...TWILIGHT });
+            live.setTime(openingSeconds(presetOf(asked[0])));
+            live.setPlayback({ playing: !matchMedia("(prefers-reduced-motion: reduce)").matches, speed: 1 });
+          }
+          if (cycleOf(presetOf(asked[0]), presetOf(asked[1])) === null) live.setPlayback({ playing: false });
+          setPair({ shown: asked, asked, leaving: false });
+        } catch (error) {
+          fail(String(error));
+          setPair(shown === null ? null : { shown, asked: shown, leaving: false });
+        }
+      });
+    });
+    return () => { cancelAnimationFrame(frame); window.clearTimeout(timer); };
+  }, [pair, stage, fail]);
 
-  return <>
-    <button className="pair-open" onClick={() => {
-      setStatus("Growing both trees…");
-      setOpen(true);
-      dialog.current!.showModal();
-    }}>View the Two Trees together</button>
-    <dialog className="two-trees" ref={dialog} aria-label="Two Trees of Valinor" onClose={() => setOpen(false)}>
-      {open && <canvas ref={canvas} aria-label="Telperion and Laurelin"/>}
-      <div className="line"><strong>Telperion &amp; Laurelin</strong>
-        <button onClick={() => dialog.current!.close()}>Close</button></div>
-      {status && <p role="status">{status}</p>}
-      <div className="line">
-        {["Cycle", "Silver", "Mingling", "Gold"].map((label, i) => {
-          const time = i === 0 ? null : (i - 1) * period / 4;
-          return <button key={label} aria-pressed={phase === time}
-            onClick={() => { seek.current = time; choose(time); }}>{label}</button>;
-        })}
+  const enter = useCallback(() => setPair(now => now ?? { shown: null, asked: FEATURED, leaving: false }), []);
+  const choose = useCallback((side: 0 | 1, id: string) => setPair(now => {
+    if (now === null || now.shown === null || now.leaving) return now;
+    const asked: Ids = side === 0 ? [id, now.asked[1]] : [now.asked[0], id];
+    return { ...now, asked: asked.join() === now.shown.join() ? now.shown : asked };
+  }), []);
+  const leave = useCallback(() => setPair(now => now && now.shown && { ...now, asked: now.shown, leaving: true }), []);
+  const restored = useCallback(() => {
+    const under = scene.current;
+    scene.current = null;
+    if (under !== null) stage.current?.setScene(under);
+    // A build that lands while the first pair still grows changes nothing.
+    setPair(now => (now !== null && now.shown === null ? now : null));
+  }, [stage]);
+
+  const growing = pair !== null && !pair.leaving && pair.shown !== pair.asked;
+  return {
+    shown: pair?.shown ?? null,
+    asked: pair?.asked ?? null,
+    holding: pair !== null && !pair.leaving,
+    status: pair?.leaving ? "Returning to Studio…" : growing ? "Growing the Two Trees…" : null,
+    enter, choose, leave, restored,
+  };
+}
+
+/** The pair's top row: the way back, which trees, and the camera. */
+export function PairBar({ two, stage }: { two: TwoTrees; stage: Stage }) {
+  const asked = two.asked!;
+  const busy = two.status !== null;
+  return <header className="glass pair-bar">
+    <button aria-label="Back to Studio" disabled={busy} onClick={two.leave}>
+      <Icon name="back"/><span>Back<span className="extra"> to Studio</span></span>
+    </button>
+    <h1>Two Trees <span>{two.shown!.map(id => presetOf(id).name).join(" & ")}</span></h1>
+    {two.status && <span role="status" className="gd-note">{two.status}</span>}
+    <details className="choose">
+      <summary>Choose trees</summary>
+      <div className="glass">
+        {(["Left tree", "Right tree"] as const).map((label, side) => <label key={label}>{label}
+          <select value={asked[side]} disabled={busy} onChange={event => two.choose(side as 0 | 1, event.target.value)}>
+            {PRESETS.map(tree => <option key={tree.id} value={tree.id}>{tree.name}</option>)}
+          </select>
+        </label>)}
       </div>
-    </dialog>
-  </>;
+    </details>
+    <div className="zoom line" role="group" aria-label="Zoom">
+      <button aria-label="Zoom out" onClick={() => stage.zoom(2)}>−</button>
+      <button aria-label="Zoom in" onClick={() => stage.zoom(-2)}>+</button>
+    </div>
+    <button onClick={() => stage.frame()}><Icon name="frame"/>Frame both</button>
+  </header>;
+}
+
+/** The light's clock: play or hold it, scrub it, jump to a named
+ *  instant, change its speed. `listen` is where the stage's frame
+ *  callback reports the time, so the scrubber follows playback by
+ *  writing two elements and never by re-rendering the Studio. */
+export function LightCycle({ stage, cycle, listen }: {
+  stage: Stage;
+  cycle: Cycle | null;
+  listen: MutableRefObject<((seconds: number) => void) | null>;
+}) {
+  const range = useRef<HTMLInputElement>(null);
+  const clock = useRef<HTMLOutputElement>(null);
+  const [playing, setPlaying] = useState(() => stage.playback()?.playing ?? false);
+  const [speed, setSpeed] = useState(() => stage.playback()?.speed ?? 1);
+  const [phase, setPhase] = useState<string | null>(null);
+  const [said, say] = useState("");
+
+  /* When the page was last written. Playback reports every frame and the
+     page takes ten a second: the thumb moves about a pixel in that time,
+     and a page left alone between them composites for free. A seek or a
+     hold is written exactly. */
+  const written = useRef(-Infinity);
+
+  const show = useCallback((seconds: number, exact = false) => {
+    if (cycle === null) return;
+    const now = performance.now();
+    if (!exact && now - written.current < WRITE_EVERY_MS) return;
+    written.current = now;
+    const at = wrap(seconds, cycle.period);
+    if (range.current) {
+      range.current.value = String(at);
+      range.current.setAttribute("aria-valuetext", valueText(cycle, seconds));
+    }
+    if (clock.current) clock.current.textContent = `${at.toFixed(1)} s`;
+    setPhase(phaseAt(cycle, seconds)?.name ?? null);
+  }, [cycle]);
+  useEffect(() => {
+    listen.current = show;
+    // Another pair is up: its clock may have been held for want of a light.
+    setPlaying(stage.playback()?.playing ?? false);
+    show(stage.playback()?.seconds ?? 0, true);
+    return () => { listen.current = null; };
+  }, [show, stage, listen]);
+
+  if (cycle === null) return <section className="cycle glass" aria-label="Light cycle">
+    <p>Neither tree carries a light that moves.</p>
+  </section>;
+
+  const run = (next: boolean) => {
+    stage.setPlayback({ playing: next });
+    setPlaying(next);
+    if (!next) show(stage.playback()?.seconds ?? 0, true);
+  };
+  /* A seek holds: the instant asked for stays up to be looked at. */
+  const seek = (seconds: number) => { run(false); stage.setTime(seconds); show(seconds, true); };
+  return <section className="cycle glass" aria-label="Light cycle">
+    <button className="accent" aria-label={playing ? "Pause the light cycle" : "Play the light cycle"}
+      onClick={() => run(!playing)}><Icon name={playing ? "pause" : "play"}/></button>
+    <div className="now">
+      <strong>Light Cycle</strong>
+      <span>{phase && <>{phase} · </>}<output ref={clock}/></span>
+    </div>
+    <input ref={range} type="range" aria-label="Light cycle position" min={0} max={cycle.period} step={0.01}
+      defaultValue={0} onChange={event => seek(event.target.valueAsNumber)}/>
+    <select aria-label="Playback speed" value={speed} onChange={event => {
+      const next = Number(event.target.value);
+      stage.setPlayback({ speed: next });
+      setSpeed(next);
+    }}>{SPEEDS.map(value => <option key={value} value={value}>{value}×</option>)}</select>
+    {cycle.checkpoints.length > 0 && <div className="phases" role="group" aria-label="Jump to a phase">
+      {cycle.checkpoints.map(point => <button key={point.name} aria-label={point.name} aria-current={phase === point.name}
+        onClick={() => { seek(point.seconds); say(point.name); }}>{point.label}</button>)}
+    </div>}
+    <span className="said" role="status">{said}</span>
+  </section>;
 }
