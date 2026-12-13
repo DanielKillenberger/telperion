@@ -6,6 +6,8 @@ const paths = {
   leaf: "M4 20 16 8M6 18C0 6 14 6 21 3c-1 11-2 18-15 15ZM10 14v-4m3 1h4",
   grow: "M12 21v-7C12 5 17 4 22 4c0 7-4 10-10 10Zm0 2C5 16 2 13 2 8c6 0 10 3 10 8ZM6 21h12",
   play: "M6 4v16l14-8Z",
+  pause: "M7 4v16M17 4v16",
+  back: "M11 5l-7 7 7 7M4 12h16",
   dice: "M3 6q0-3 3-3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3ZM7 7h.5m4.25 5h.5m4.25 5h.5",
   frame: "M9 4H4v5m0 6v5h5m6 0h5v-5m0-6V4h-5M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
   panel: "M3 5h18v14H3Zm11 0v14",

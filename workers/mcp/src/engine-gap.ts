@@ -47,7 +47,7 @@ function renderReportEngineGapPrompt(args: { target_species?: string; observed_l
 2. Run at least one concrete boundary/extreme experiment in live Studio (apply_patch + capture_view + get_studio_state). Record starting preset, age, seed, exact patched values, measured metrics (height_m, bounds, foliage_instances, floret_instances, flowering), and visual observations. Keep /traits/wood/ citation rules (never invent citations).
 3. Prove structural or geometric unreachability: state the exact missing botanical, structural, or geometric mechanism that makes the target unreachable under any valid dial combination (distinguishing an engine gap from untuned dials or dormant prerequisites).
 4. Propose a continuous tree-space capability per STRATEGY.md and docs/principles.md: continuous numeric parameter(s) or pipeline mechanism inside the one pipeline (grow -> plan -> expand -> cull -> draw), dormant at 0 (waking smoothly with zero pop), zero species switches or fallback paths, plus a concrete verifiable acceptance check.
-5. Call draft_engine_gap_issue with all collected proof (pass session_code when live to attach the current Studio snapshot). Show the complete draft (title, labels, markdown_body, and filing link or gh command) to the user and require explicit confirmation before filing (via gh issue create --repo ${GITHUB_REPO} locally or the 1-click GitHub URL remotely — NEVER auto-post).`;
+5. Call the draft_engine_gap_issue tool (tools/call) with all collected proof (pass session_code when live to attach the current Studio snapshot). This protocol is the report-engine-gap MCP prompt (prompts/get), not a callable tool; draft_engine_gap_issue is the only engine-gap tool. Show the complete draft (title, labels, markdown_body, and filing link or gh command) to the user and require explicit confirmation before filing (by running its gh_cli_command, which files to ${GITHUB_REPO} without needing any repository label, locally, or the 1-click GitHub URL remotely — NEVER auto-post).`;
 }
 
 export type PromptLookup =
@@ -379,7 +379,7 @@ function buildGhCliCommand(title: string, body: string): string {
   const lines = new Set(safeBody.split("\n"));
   let delim = "TELPERION_GAP_BODY";
   for (let n = 1; lines.has(delim); n++) delim = `TELPERION_GAP_BODY_${n}`;
-  return `gh issue create --repo ${GITHUB_REPO} --label engine-gap --title ${shellSingleQuote(title)} --body-file - <<'${delim}'\n${safeBody}\n${delim}`;
+  return `gh issue create --repo ${GITHUB_REPO} --title ${shellSingleQuote(title)} --body-file - <<'${delim}'\n${safeBody}\n${delim}`;
 }
 
 export function buildEngineGapDraft(input: EngineGapInput, snapshot?: StudioSnapshot): EngineGapDraft {
@@ -389,6 +389,7 @@ export function buildEngineGapDraft(input: EngineGapInput, snapshot?: StudioSnap
   const gh_cli_command = buildGhCliCommand(title, markdown_body);
   const notes = [
     "No GitHub issue has been created. Show the complete title, labels, and markdown_body to the user and obtain explicit confirmation before filing via gh_cli_command (local) or github_new_issue_url (remote).",
+    "labels is the recommended label only: gh_cli_command adds none, so it files even where the repository has no engine-gap label, and the [engine-gap] title prefix keeps the issue easy to find.",
   ];
   if (github_url_truncated) {
     notes.push("github_new_issue_url was truncated to stay within browser URL length limits; have the user paste the full markdown_body (or use gh_cli_command).");

@@ -105,6 +105,19 @@ describe("MCP client", () => {
     expect(paired.ok ? "" : paired.error).toMatch(/^paired · /);
   });
 
+  it("refuses every tool while the Two Trees hold the canvas, and changes nothing", async () => {
+    const studio = fakeStudio({ occupied: true });
+    const before = JSON.stringify([studio.host.view(), studio.host.camera(), studio.scene, studio.host.draft()]);
+    const calls = [["get_studio_state", {}], ["capture_view", {}], ["set_view", { view: "leaf" }], ["set_scene", { sunElevation: 60 }],
+      ["apply_patch", { set: { [path]: 1 } }], ["set_tree_metadata", { common_name: "Beech" }]] as const;
+    for (const [tool, args] of calls) {
+      const reply = await answer(studio.host, call(tool, args));
+      expect(reply.ok ? "" : reply.error).toMatch(/^two-trees\. Studio is showing the Two Trees .* Back to Studio/);
+    }
+    expect(JSON.stringify([studio.host.view(), studio.host.camera(), studio.scene, studio.host.draft()])).toBe(before);
+    expect(studio.steps).toHaveLength(1);
+  });
+
   it("asks for a visible tab before drawing, and reports a slow build as still growing", async () => {
     const hidden = fakeStudio({ visible: false });
     for (const tool of ["apply_patch", "select_preset", "set_tree_basics", "revert_to_step", "set_view", "capture_view"] as const) {

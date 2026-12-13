@@ -41,6 +41,8 @@ export interface Studio {
   draft: DraftState;
   /** Whether publishing asks the person for a human check. */
   human: boolean;
+  /** Whether the Two Trees hold the canvas. */
+  occupied: boolean;
   openPublish(): void;
 }
 
@@ -89,6 +91,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       send: fields => publish(props.current.fit.tools.params(), fields, "", new AbortController().signal),
       busy: publishing,
       visible: () => document.visibilityState !== "hidden",
+      occupied: () => props.current.studio.occupied,
     };
   });
   useEffect(() => () => link.current?.close(), []);

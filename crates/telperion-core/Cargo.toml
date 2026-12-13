@@ -19,8 +19,12 @@ query-count = []
 # where 32-bit Wasm memory traps; a measurement build only, never shipped.
 measure-ceiling = []
 json = ["dep:serde", "dep:serde_json", "slotmap/serde"]
+# `wind::LimbPose` as plain bytes, for a renderer that uploads the poses as
+# they stand.
+bytemuck = ["dep:bytemuck"]
 
 [dependencies]
+bytemuck = { version = "1", features = ["derive"], optional = true }
 libm = { version = "=0.2.16", default-features = false }
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
