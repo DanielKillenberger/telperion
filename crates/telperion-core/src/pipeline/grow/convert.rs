@@ -3,7 +3,7 @@
 //! light-guided meso-twigs + `CarriedCrown`, and applies `/supernatural` scale, flowering,
 //! and `/skeleton/bias/supernatural` writhe/spiral displacement. Zero species branches.
 
-use super::arena::{try_mark_main_stem, Arena};
+use super::arena::{try_mark_main_stem, Arena, FLAG_SEVERED};
 use super::engine::{GrownTree, GrowthSession};
 use super::light::LightField;
 use super::rng::V3;
@@ -437,6 +437,7 @@ pub fn convert_to_tree_parts(
     let mut seg_spans: Vec<Option<SegSpan>> = try_vec(n, None, "skeleton")?;
     let mut seg_elong = try_vec(n, 0.0_f64, "skeleton")?;
     let mut seg_p0 = try_vec(n, Vec3::ZERO, "skeleton")?;
+    let mut severed = Vec::new();
 
     // Emit segments in parent-before-child topological order (arena invariant: parent < child).
     for i in 0..n {
@@ -661,6 +662,9 @@ pub fn convert_to_tree_parts(
         }
         seg_first_node[i] = first_emitted;
         seg_tip_node[i] = par_node;
+        if is_main[i] && s.flags & FLAG_SEVERED != 0 {
+            severed.push(par_node);
+        }
         seg_elong[i] = elong;
         seg_p0[i] = p0;
         seg_spans[i] = Some(SegSpan {
@@ -677,6 +681,7 @@ pub fn convert_to_tree_parts(
         frames,
         keys,
         grown: lengths,
+        severed,
         year: Some(Year {
             age: f64::from(age),
             budburst: 0.0,

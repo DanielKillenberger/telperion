@@ -21,6 +21,7 @@ const SHARED = [
 const CORE = 'crates/telperion-core';
 const RENDER = 'crates/telperion-render';
 const WASM = 'crates/telperion-wasm';
+const EXPORT = 'crates/telperion-export';
 // What the core crate's tests read beyond the crate: the migration fixtures
 // and the species profiles and benchmark protocol under the evidence tree.
 const CORE_TESTS = [
@@ -34,15 +35,24 @@ const CORE_TESTS = [
 export const SUITES = {
   'rust-core': { profile: 'ci', inputs: [CORE, ...CORE_TESTS] },
   'rust-render': { profile: 'ci', inputs: [CORE, RENDER] },
-  'rust-wasm': { profile: 'ci', inputs: [CORE, WASM] },
+  // The small crates beside the binding: the glTF exporter tests with it.
+  'rust-wasm': { profile: 'ci', inputs: [CORE, WASM, EXPORT] },
+  // The harness draws through the render crate, and its tests read the wasm
+  // crate's manifest to hold that nothing under it depends on it.
+  'rust-tune': {
+    profile: 'ci',
+    inputs: ['crates/telperion-tune', CORE, RENDER, `${WASM}/Cargo.toml`],
+  },
   node: {
     profile: 'release',
     inputs: [
       CORE, RENDER, WASM, 'src', 'packages', 'apps', 'tests',
+      'functions', 'library', 'migrations', 'scripts/library-check.mjs', 'scripts/library-seed.mjs',
       'scripts/build-wasm.mjs', 'scripts/build-render.mjs',
       'scripts/artifact-budgets.mjs', 'scripts/artifact-budgets.json', 'scripts/artifact-budgets.test.mjs',
       'scripts/ci-key.test.mjs', 'scripts/wgpu-family.test.mjs',
       'scripts/gate.py', 'scripts/gate.test.mjs',
+      'scripts/studio-bridge.mjs', 'scripts/studio-bridge.d.mts', 'scripts/studio-bridge.test.mjs',
       'package.json', 'package-lock.json',
       'tsconfig.json', 'tsconfig.build.json', 'vite.config.ts', 'vite.site.config.ts', 'vite.workspace.ts', 'vitest.config.ts',
     ],

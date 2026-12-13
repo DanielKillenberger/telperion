@@ -1,0 +1,11 @@
+// Node 22.18+ reads the two generated TS data tables directly.
+import { CATALOGUE } from "../src/browser/presets.generated.ts";
+import { CORE_VERSION, PARAMETERS_REVISION } from "../src/browser/parameters.generated.ts";
+
+for (const { id, name, note, family } of CATALOGUE) {
+  const values = [id, id, "official", "published", name, "", JSON.stringify([id]), "Telperion", "MIT",
+    note, JSON.stringify(family), family.skeleton.seed, family.age, CORE_VERSION, PARAMETERS_REVISION,
+    '{"sources":[],"notes":"","citations":{}}', "{}", null, 0, 0, 0];
+  const sql = values.map(v => typeof v === "string" ? "'" + v.replaceAll("'", "''") + "'" : String(v));
+  console.log("INSERT INTO trees VALUES (" + sql.join(",") + ") ON CONFLICT(id) DO NOTHING;");
+}

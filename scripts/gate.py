@@ -170,7 +170,8 @@ def doc_tests() -> list[str]:
 # run apart they took 1,649 s against the pool's 1,241 s median (measured
 # 2026-11-01), so the pool's JUnit report says which suites came out green.
 RUST = {
-    "rust-wasm": ("telperion-wasm",),
+    "rust-tune": ("telperion-tune",),
+    "rust-wasm": ("telperion-wasm", "telperion-export"),
     "rust-render": ("telperion-render",),
     "rust-core": ("telperion-core",),
 }

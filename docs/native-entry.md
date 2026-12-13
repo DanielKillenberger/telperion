@@ -33,6 +33,8 @@ The seed and the age are arguments of `growth`: `begin`'s `seed` grows the tree,
 - `structure`: six floats and three words a node.
 - `field`: the occupancy grid of `n` cells a side.
 
+Two consumers read those outputs and change none of them: `colliders::fit(&curve, Fit)` returns capsules along the trunk and the scaffold runs a `Fit` selects, and `mesh::rigged(&family)` returns `build`'s mesh with its `MotionHierarchy` from the same build. `crates/telperion-export` writes both, with the mesh, as glTF 2.0 binary.
+
 ## What is promised
 
 - **Parameters, never a name.** The entry reads a parameter table and refuses a preset's id. Tests: `native_entry::a_native_entry_takes_parameters_and_a_seed_and_returns_the_trees_data_at_any_age` (`crates/telperion-core/tests/native_entry.rs`), which grows the oak from parameter text; `a_preset_id_is_refused_and_its_parameters_build` (`crates/telperion-wasm/src/generate/tests.rs`).

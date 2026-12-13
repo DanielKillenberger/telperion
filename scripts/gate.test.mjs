@@ -17,7 +17,7 @@ if [ "$1" = nextest ] && [ "$2" = --version ]; then echo "cargo-nextest 0.9.145"
 if [ "$1" = nextest ] && [ "$2" = list ]; then
   printf '{"rust-suites":{'
   sep=''
-  for p in telperion-core telperion-render telperion-wasm $EXTRA_PACKAGE; do
+  for p in telperion-core telperion-render telperion-wasm telperion-export telperion-tune $EXTRA_PACKAGE; do
     printf '%s"%s":{"binary-name":"%s","binary-id":"%s","package-name":"%s","testcases":{"one":{"ignored":false},"two":{"ignored":false}}}' "$sep" "$p" "$p" "$p" "$p"
     sep=','
   done
@@ -101,6 +101,7 @@ function ran(log) {
   const found = [];
   const suite = line => line.includes(' run ') && !line.includes(' -R ');
   if (lines.some(l => l.startsWith('npm run build'))) found.push('package');
+  if (lines.some(l => suite(l) && l.includes('-p telperion-tune'))) found.push('rust-tune');
   if (lines.some(l => suite(l) && l.includes('-p telperion-wasm'))) found.push('rust-wasm');
   if (lines.some(l => suite(l) && l.includes('-p telperion-render'))) found.push('rust-render');
   if (lines.some(l => suite(l) && l.includes('-p telperion-core'))) found.push('rust-core');
@@ -108,7 +109,7 @@ function ran(log) {
   return found;
 }
 
-const ALL = ['package', 'rust-wasm', 'rust-render', 'rust-core', 'node'];
+const ALL = ['package', 'rust-tune', 'rust-wasm', 'rust-render', 'rust-core', 'node'];
 
 beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), 'telperion-gate-'));
@@ -146,7 +147,7 @@ describe('the gate reruns only what a change can affect', () => {
     const second = gate();
     expect(second.status, second.stderr).toBe(0);
     expect(second.ran).toEqual([]);
-    for (const suite of ['rust-core', 'rust-render', 'rust-wasm', 'node', 'package']) {
+    for (const suite of ['rust-core', 'rust-render', 'rust-wasm', 'rust-tune', 'node', 'package']) {
       expect(second.stdout).toMatch(new RegExp(`${suite} skipped, green receipt receipt-`));
     }
   });
@@ -154,7 +155,7 @@ describe('the gate reruns only what a change can affect', () => {
   it('reruns only the suites a change reaches', () => {
     gate();
     commitChange('crates/telperion-render/file');
-    expect(gate().ran).toEqual(['package', 'rust-render', 'node']);
+    expect(gate().ran).toEqual(['package', 'rust-tune', 'rust-render', 'node']);
     commitChange('crates/telperion-core/tests/pins/oak.json');
     expect(gate().ran).toEqual(ALL);
     commitChange('apps/file');
@@ -245,21 +246,27 @@ describe('the gate reruns only what a change can affect', () => {
     write('.config/gate-budgets.toml', '# tightened\n');
     git('add', '-A');
     git('commit', '-qm', 'budget');
-    expect(gate().ran).toEqual(['rust-wasm', 'rust-render', 'rust-core']);
+    expect(gate().ran).toEqual(['rust-tune', 'rust-wasm', 'rust-render', 'rust-core']);
     commitChange('scripts/gate_test.py');
-    expect(gate().ran).toEqual(['rust-wasm', 'rust-render', 'rust-core']);
+    expect(gate().ran).toEqual(['rust-tune', 'rust-wasm', 'rust-render', 'rust-core']);
+  });
+
+  it('reruns the tune suite alone when the tuning harness changes', () => {
+    gate();
+    commitChange('crates/telperion-tune/file');
+    expect(gate().ran).toEqual(['rust-tune']);
   });
 
   it('writes no Rust receipt when nextest stops without a verdict', () => {
     const run = gate({ STOP_ON: 'run --no-fail-fast' });
     expect(run.status).toBe(1);
-    expect(gate().ran).toEqual(['rust-wasm', 'rust-render', 'rust-core']);
+    expect(gate().ran).toEqual(['rust-tune', 'rust-wasm', 'rust-render', 'rust-core']);
   });
 
   it('runs the suites in one pool', () => {
     const lines = gate().log.split('\n').filter(l => l.includes('nextest run'));
     expect(lines.length).toBe(1);
-    expect(lines[0]).toMatch(/-p telperion-wasm -p telperion-render -p telperion-core/);
+    expect(lines[0]).toMatch(/-p telperion-tune -p telperion-wasm -p telperion-export -p telperion-render -p telperion-core/);
   });
 
   it('gives the driver a roomy cache of its own, unless the caller configured one', () => {
@@ -289,7 +296,7 @@ describe('the gate reruns only what a change can affect', () => {
     writeFileSync(fake, readFileSync(fake, 'utf8').replace('<testsuite name=', '<other name='));
     const run = gate();
     expect(run.status).toBe(1);
-    expect(gate().ran).toEqual(['rust-wasm', 'rust-render', 'rust-core']);
+    expect(gate().ran).toEqual(['rust-tune', 'rust-wasm', 'rust-render', 'rust-core']);
   });
 
   it('holds the node receipt back until both its commands pass', () => {

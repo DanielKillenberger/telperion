@@ -381,6 +381,7 @@ pub fn apply_commit(
             bare_years: 0,
             order: m.order,
             flags: m.flags,
+            wound: 0,
         });
     }
 

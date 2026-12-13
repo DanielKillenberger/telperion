@@ -1813,7 +1813,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/light.rs",
-    "site": "if low [ 0 ] > high [ 0 ] | | ( extinction_k < = 0 . 0 & & external . is_empty ( ) ) {",
+    "site": "if low [ 0 ] > high [ 0 ] | | ( extinction_k < = 0 . 0 & & open_sky ) {",
     "classification": "numeric",
     "reason": "Avoid a lattice when no leaf deposits exist or no light can be attenuated."
   },
@@ -2922,6 +2922,36 @@
     "reason": "Early exit keeping full foliage unchanged when Detail::foliage_prefix is 1.0 or the crown has no leaves."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/damage.rs",
+    "site": ". clamp ( 0 . 0 , * reserve )",
+    "classification": "numeric",
+    "reason": "The reserve a cut removes stays between none and all of it (fn-16)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/damage.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "A branch's attachment along its parent is a share of that segment's length."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/damage.rs",
+    "site": ". max ( f64 : : MIN_POSITIVE )",
+    "classification": "numeric",
+    "reason": "Positive-denominator guard for a branch's attachment along a zero-length parent (fn-16)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/damage.rs",
+    "site": ". max ( f64 : : MIN_POSITIVE )",
+    "classification": "numeric",
+    "reason": "Positive-denominator guard for the surviving sapwood share (fn-16)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/damage.rs",
+    "site": "for a in 0 . . 3 {",
+    "classification": "algorithm",
+    "reason": "The three coordinates of a segment's tip."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
     "site": ". clamp ( 1e - 4 , 1 . 0 )",
     "classification": "numeric",
@@ -2938,5 +2968,47 @@
     "site": ". max ( 1 )",
     "classification": "numeric",
     "reason": "Non-zero denominator guard when computing foliage source_prefix share."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/solid.rs",
+    "site": "if self . attenuation . is_nan ( ) | | self . attenuation < 0 . {",
+    "classification": "numeric",
+    "reason": "Input validation: an occluder's attenuation is a non-negative optical depth per metre (fn-16)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/solid.rs",
+    "site": "if side < 0 . {",
+    "classification": "algorithm",
+    "reason": "A ray parallel to a face and outside it never enters the convex solid."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "A point's projection onto a capsule's segment stays between its two ends; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": "if ! self . min_radius . is_finite ( ) | | self . min_radius < 0 . 0 {",
+    "classification": "parameter",
+    "reason": "The fit's min_radius control is refused by name when negative or not finite; it selects which runs carry capsules and caps no count."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": "if ! self . segment_error . is_finite ( ) | | self . segment_error < = 0 . 0 {",
+    "classification": "parameter",
+    "reason": "The fit's segment_error control is refused by name at zero or below or not finite; it sets how closely a capsule fits, not how many there are."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": "while i + 1 < points . len ( ) {",
+    "classification": "algorithm",
+    "reason": "Walks a run's kept rings once, each capsule ending on a later ring; it ends at the run's last ring, not at a count."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": ". min ( if widest { 2 } else { 0 } )",
+    "classification": "algorithm",
+    "reason": "The widest run always yields a capsule: with no ring reaching the fit's radius its first two rings stand for it (or its one ring, a sphere); any other such run keeps none. It adds rings to the trunk, never removes any."
   }
 ]

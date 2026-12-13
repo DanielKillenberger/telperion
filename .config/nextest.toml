@@ -64,6 +64,7 @@ filter = '''
 '''
 test-group = 'one-at-a-time'
 
+# The tuning harness's picture tests draw on the same card.
 [[profile.gate.overrides]]
-filter = 'package(telperion-render)'
+filter = 'package(telperion-render) | (package(telperion-tune) & binary(pictures))'
 test-group = 'device'

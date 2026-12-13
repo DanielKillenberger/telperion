@@ -1,0 +1,202 @@
+//! Convex solids in a tree's growth coordinates: what stands between it and
+//! the sky (`Occluder`), and the region a cut removes (fn-16).
+use super::{
+    light::CELL,
+    rng::{dot, V3},
+};
+use crate::math::Transcendental;
+
+/// A line within about this angle of a face, in radians, runs beside it and
+/// never crosses. A sky ray due north carries an east component of 6e-17,
+/// not 0, and would else enter a wall to its east 5e16 m away and never leave.
+const PARALLEL: f64 = 1e-12;
+
+/// A vector's largest component: its size to within a factor of √3, with no
+/// square to overflow or vanish.
+fn extent(v: V3) -> f64 {
+    v.iter().fold(0., |most, c| most.max(c.abs()))
+}
+
+/// One bounding plane. The solid keeps the points `p` with `normal · p <= offset`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
+struct Face {
+    normal: V3,
+    offset: f64,
+}
+
+/// A convex region: the points behind every one of its faces. One face is a
+/// half-space, six a box. It is held in the receiving tree's local,
+/// pre-render growth coordinates (metres, Z up), as `CrownSummary` is.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
+pub struct Solid {
+    faces: Vec<Face>,
+}
+
+/// A world [x, y, z] offset or direction (Y up) in the growth frame of a
+/// tree turned by `yaw`, as `ExternalCanopy::from_world` turns a neighbour.
+fn to_growth(v: [f64; 3], yaw: f64) -> V3 {
+    let (s, c) = (yaw.sin_fixed(), yaw.cos_fixed());
+    [v[0] * c - v[2] * s, -v[0] * s - v[2] * c, v[1]]
+}
+
+impl Solid {
+    /// The region behind every plane, each given as a world point on it and
+    /// its outward normal. World is [x, y, z] in metres, Y up. The tree
+    /// stands at `self_pos`, turned by `self_yaw` radians, positive turning
+    /// world +X towards -Z.
+    pub fn from_world(self_pos: [f64; 3], self_yaw: f64, planes: &[([f64; 3], [f64; 3])]) -> Self {
+        let faces = planes
+            .iter()
+            .map(|&(point, outward)| {
+                let normal = to_growth(outward, self_yaw);
+                let at = to_growth(std::array::from_fn(|a| point[a] - self_pos[a]), self_yaw);
+                Face {
+                    normal,
+                    offset: dot(normal, at),
+                }
+            })
+            .collect();
+        Self { faces }
+    }
+
+    /// A box at world `center` reaching `half` either way along its own
+    /// [x, y, z] axes, whatever the sign, turned by `yaw` about world Y as a
+    /// tree is.
+    pub fn cuboid(
+        self_pos: [f64; 3],
+        self_yaw: f64,
+        center: [f64; 3],
+        half: [f64; 3],
+        yaw: f64,
+    ) -> Self {
+        let (s, c) = (yaw.sin_fixed(), yaw.cos_fixed());
+        let axes = [[c, 0., -s], [0., 1., 0.], [s, 0., c]];
+        let planes: Vec<_> = (0..6)
+            .map(|k| {
+                let sign = if k % 2 == 0 { 1. } else { -1. };
+                let outward = axes[k / 2].map(|v| v * sign);
+                let point = std::array::from_fn(|a| center[a] + outward[a] * half[k / 2].abs());
+                (point, outward)
+            })
+            .collect();
+        Self::from_world(self_pos, self_yaw, &planes)
+    }
+
+    /// Refused as `what` when it has no face, a non-finite number or a zero normal.
+    pub(super) fn validate(&self, what: &'static str) -> crate::Result<()> {
+        let sound = |f: &Face| {
+            f.offset.is_finite() && f.normal.iter().all(|v| v.is_finite()) && f.normal != [0.; 3]
+        };
+        if self.faces.is_empty() || !self.faces.iter().all(sound) {
+            return Err(crate::Error::InvalidInput(what));
+        }
+        Ok(())
+    }
+
+    /// The stretch `[t0, t1]` of `a + t * u`, `0 <= t <= reach`, inside the solid.
+    fn span(&self, a: V3, u: V3, reach: f64) -> Option<(f64, f64)> {
+        let (mut t0, mut t1) = (0.0f64, reach);
+        let beside = PARALLEL * extent(u);
+        for f in &self.faces {
+            let side = f.offset - dot(f.normal, a);
+            let rate = dot(f.normal, u);
+            if rate.abs() <= beside * extent(f.normal) {
+                if side < 0. {
+                    return None;
+                }
+            } else if rate > 0. {
+                t1 = t1.min(side / rate);
+            } else {
+                t0 = t0.max(side / rate);
+            }
+        }
+        (t0 <= t1).then_some((t0, t1))
+    }
+
+    pub(super) fn contains(&self, p: V3) -> bool {
+        self.span(p, [0.; 3], 0.).is_some()
+    }
+
+    /// Metres of the unit `ray` from `p` that lie inside; infinite where it never leaves.
+    pub(super) fn chord(&self, p: V3, ray: V3) -> f64 {
+        self.span(p, ray, f64::INFINITY)
+            .map_or(0., |(t0, t1)| t1 - t0)
+    }
+
+    /// Where the segment from `a` to `b` first enters, as its share of the way.
+    pub(super) fn first_inside(&self, a: V3, b: V3) -> Option<f64> {
+        let u = std::array::from_fn(|k| b[k] - a[k]);
+        self.span(a, u, 1.).map(|(t0, _)| t0)
+    }
+}
+
+/// A solid obstacle to the sky's light.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
+pub struct Occluder {
+    pub solid: Solid,
+    /// Optical depth per metre of sky ray inside the solid, as a canopy's
+    /// extinction times its leaf area density. `f64::INFINITY` is opaque.
+    #[cfg_attr(feature = "json", serde(with = "opaque_as_null"))]
+    pub attenuation: f64,
+}
+
+impl Occluder {
+    /// Refused where it is unsound, or opaque around the tree's root collar.
+    pub(super) fn check(&self, collar: V3) -> crate::Result<()> {
+        self.solid.validate("occluder")?;
+        if self.attenuation.is_nan() || self.attenuation < 0. {
+            return Err(crate::Error::InvalidInput("occluder"));
+        }
+        if self.blocks(collar) {
+            return Err(crate::Error::InvalidInput(
+                "occluder encloses the tree's base",
+            ));
+        }
+        Ok(())
+    }
+
+    /// True inside an opaque solid, where no sky is seen at all.
+    pub(super) fn blocks(&self, p: V3) -> bool {
+        self.attenuation == f64::INFINITY && self.solid.contains(p)
+    }
+
+    /// Adds this solid's optical depth along `ray` to a horizontal lattice
+    /// slice whose first node stands at `origin`, as `ExternalCanopy::add_depth`.
+    pub(super) fn add_depth(&self, depth: &mut [f32], nx: usize, origin: V3, ray: V3) {
+        if self.attenuation == 0. {
+            return;
+        }
+        for (j, row) in depth.chunks_exact_mut(nx).enumerate() {
+            let y = origin[1] + j as f64 * CELL;
+            for (i, cell) in row.iter_mut().enumerate() {
+                let chord = self
+                    .solid
+                    .chord([origin[0] + i as f64 * CELL, y, origin[2]], ray);
+                if chord > 0. {
+                    *cell += (self.attenuation * chord) as f32;
+                }
+            }
+        }
+    }
+}
+
+/// JSON has no infinity: an opaque attenuation is written as `null`. No
+/// other number JSON cannot state is written, since it would read back opaque.
+#[cfg(feature = "json")]
+mod opaque_as_null {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(v: &f64, s: S) -> Result<S::Ok, S::Error> {
+        if v.is_nan() || *v == f64::NEG_INFINITY {
+            return Err(serde::ser::Error::custom("occluder"));
+        }
+        v.is_finite().then_some(*v).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
+        Ok(Option::<f64>::deserialize(d)?.unwrap_or(f64::INFINITY))
+    }
+}

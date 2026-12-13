@@ -140,7 +140,7 @@ fn the_run_table_shrinks_only_the_run_that_dropped() {
     honest(&mesh);
     // Each span still addresses its own vertices, and only them.
     let span = |r: usize| {
-        let WoodRun { chunk, span } = mesh.run_table[r];
+        let WoodRun { chunk, span, .. } = mesh.run_table[r];
         let indices = &mesh.chunks[chunk as usize].indices;
         let indices = &indices[span.first_index as usize..][..span.index_count as usize];
         (

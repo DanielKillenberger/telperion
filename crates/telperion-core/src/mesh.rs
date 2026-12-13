@@ -102,6 +102,19 @@ pub fn build(family: &Family) -> Result<TreeMesh> {
     assembled(pipeline::build(family, pipeline::Request::mesh())?.outputs)
 }
 
+/// `build` with its per-limb motion hierarchy from the same build
+/// (`Request::motion`), for a consumer that rigs the wood and its leaves.
+pub fn rigged(family: &Family) -> Result<(TreeMesh, crate::motion::MotionHierarchy)> {
+    let request = pipeline::Request {
+        motion: true,
+        ..pipeline::Request::mesh()
+    };
+    let mut outputs = pipeline::build(family, request)?.outputs;
+    let missing = Error::InvalidInput("rigged mesh needs its motion hierarchy");
+    let rig = outputs.motion.take().ok_or(missing)?;
+    Ok((assembled(outputs)?, rig))
+}
+
 /// The tree a renderer draws: `build`'s curve, leaves, flowers and bounds,
 /// with no CPU wood surface, which the renderer never reads (fn-351).
 pub fn drawn(family: &Family) -> Result<TreeMesh> {
@@ -158,9 +171,25 @@ impl GrowthSession {
 
     /// Replace the neighbours for subsequent years, in stable order.
     /// Exchange committed summaries before advancing any tree in a wave.
-    /// An empty vector restores open sky. Invalid crowns fail on growth.
+    /// An empty vector leaves no neighbour, and the solid obstacles as they
+    /// were. Invalid crowns fail on growth.
     pub fn set_external_canopies(&mut self, canopies: Vec<crate::ExternalCanopy>) {
         self.inner.set_external_canopies(canopies);
+    }
+
+    /// Replace the solid obstacles for subsequent years. An empty vector
+    /// leaves none, and the neighbours as they were. An unsound occluder, or
+    /// an opaque one around the root collar, fails the next growth call.
+    pub fn set_occluders(&mut self, occluders: Vec<crate::Occluder>) {
+        self.inner.set_occluders(occluders);
+    }
+
+    /// Remove every part of the tree inside `region`, as the committed year
+    /// draws it in summer. An axis is severed where it first enters the
+    /// region and loses all it carried beyond. The years that follow answer
+    /// the wound by the family's own traits.
+    pub fn cut(&mut self, region: &crate::Solid) -> Result<crate::CutOutcome> {
+        self.inner.cut(region)
     }
 
     /// Whole years simulated so far.
@@ -285,6 +314,9 @@ impl GrowthSession {
 #[cfg(test)]
 #[path = "mesh_detail_tests.rs"]
 mod detail_tests;
+#[cfg(test)]
+#[path = "mesh_rigged_tests.rs"]
+mod rigged_tests;
 
 // A retained session moves to the worker thread that refines it.
 const _: fn() = || {

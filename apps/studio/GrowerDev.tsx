@@ -21,6 +21,8 @@ import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 import { type TreePreset } from "telperion";
 import type { FrameStats, SceneRow, Submitted, TimingReport, View } from "@telperion/render";
 
+import { Fit } from "./Fit";
+import { useFit } from "./fit/session";
 import { Trees, useLook } from "./LookControls";
 import { Dials, Studio } from "./dials";
 import { presetToParams, toFamily } from "@telperion/render/family";
@@ -37,7 +39,8 @@ import { Lighting, Telemetry } from "./Lighting";
 import { Explorer, useExplorer, Weights } from "./Explorer";
 import { Dock, Icon } from "./Dock";
 import { changed, controls } from "@telperion/render/panel";
-import { fromRecipe, sourceTree } from "./trees";
+import { Library } from "./Library";
+import { libraryTree, fromRecipe, sourceTree } from "./trees";
 import "./grower-dev.css";
 
 /** A build this cheap, in milliseconds, runs on every notch of a dial;
@@ -47,7 +50,7 @@ import "./grower-dev.css";
 const BUILD_LIVE_MS = 80;
 const BUILD_SETTLE_MS = 250;
 
-export const tabs = ["Trees", "Explore", "Studio", "Catalogue", "Light & Stage"] as const;
+export const tabs = ["Trees", "Explore", "Studio", "Catalogue", "Fit", "Light & Stage"] as const;
 
 export function GrowerDev() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -65,9 +68,11 @@ export function GrowerDev() {
   const [open, setOpen] = useState(!mobile);
   useEffect(() => {
     const media = matchMedia("(max-width: 960px)");
-    const resize = () => { setMobile(media.matches); setOpen(!media.matches); };
+    const resize = () => { setMobile(media.matches); setOpen(!media.matches || !!document.querySelector("dialog[open]")); };
     const toggle = (event: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target instanceof HTMLTextAreaElement) return;
       if (event.target instanceof HTMLInputElement && !["range", "checkbox"].includes(event.target.type)) return;
       if (event.key.toLowerCase() === "h") setOpen(value => !value);
       if (event.key === "Escape") setOpen(false);
@@ -123,8 +128,19 @@ export function GrowerDev() {
       return { params: OPENING_PARAMS, error: String(error) };
     }
   });
-  const [edited, setParams] = useState<GrowerParams>(initialLink.params);
+  // What the last build cost and what went up. The surface is allowed
+  // to cost more than the tube viewer did; it is not allowed to cost it
+  // silently, so the panel says the numbers every time a dial moves.
+  const [stats, setStats] = useState<(Submitted & { buildMs: number }) | null>(null);
   const [restore, setRestore] = useState(OPENING_PARAMS);
+  const [linkError, setLinkError] = useState(initialLink.error);
+  // The seed box is free text so a half-typed number is not thrown
+  // away mid-keystroke; `params.seed` only moves when it parses.
+  const [seedText, setSeedText] = useState(String(initialLink.params.seed));
+  const fit = useFit(initialLink.params, {
+    working, stats, canvas:canvasRef.current, error:buildError, busy:!ready || !!growing,
+  }, setSeedText);
+  const { params: edited, setParams } = fit;
   // Preview submissions also update working. Only promote a successful
   // build to the recovery point once it belongs to the editor.
   useEffect(() => {
@@ -133,17 +149,20 @@ export function GrowerDev() {
   const explorer = useExplorer(edited.seed);
   const exploring = tab === "Explore";
   const params = exploring ? explorer.params : edited;
-  const [linkError, setLinkError] = useState(initialLink.error);
-  // The seed box is free text so a half-typed number is not thrown
-  // away mid-keystroke; `params.seed` only moves when it parses.
-  const [seedText, setSeedText] = useState(String(params.seed));
   /* A look's tree onto the dials, its seed into the seed box. */
   const applyLook = useCallback((next: GrowerParams) => {
     setParams(next);
-    setSeedText(String(next.seed));
     stageRef.current?.frameNext();
-  }, []);
+  }, [setParams]);
   const look = useLook(applyLook);
+  useEffect(() => {
+    if (params !== initialLink.params || !new URLSearchParams(location.search).has("tree")) return;
+    const task = new AbortController();
+    libraryTree(location.search, task.signal).then(result => {
+      if (!task.signal.aborted) applyLook(result.params);
+    }, error => { if (!task.signal.aborted) setLinkError(error.message); });
+    return () => task.abort();
+  }, [applyLook, params, initialLink]);
   /* Which view of the same tree is drawn. A view is a way of looking at
      a tree rather than a parameter of it, so it lives beside the dials
      rather than among the ones a preset would have to state. */
@@ -153,10 +172,6 @@ export function GrowerDev() {
      a dial, read out of the renderer once there is one rather than
      copied into a second default here. */
   const [scene, setScene] = useState<SceneRow | null>(null);
-  // What the last build cost and what went up. The surface is allowed
-  // to cost more than the tube viewer did; it is not allowed to cost it
-  // silently, so the panel says the numbers every time a dial moves.
-  const [stats, setStats] = useState<(Submitted & { buildMs: number }) | null>(null);
   /* The last full build selects immediate or settle-after-drag updates.
      More branch generations and finer geometric internodes can cost
      seconds. A ref lets the measured cost steer the next effect
@@ -255,20 +270,20 @@ export function GrowerDev() {
     setSeedText(raw);
     const seed = normalizeSeed(raw);
     if (seed !== null) { setParams((prev) => ({ ...prev, seed })); stageRef.current?.frameNext(); }
-  }, []);
+  }, [setParams]);
 
   /* The age rebuilds through the same engine path as any dial. */
   const setAge = useCallback((age: number) => {
     stageRef.current?.frameNext();
     setParams((prev) => ({ ...prev, family: { ...prev.family, age } }));
-  }, []);
+  }, [setParams]);
 
   const reroll = useCallback(() => {
     const seed = randomSeed();
     setSeedText(String(seed));
     setParams((prev) => ({ ...prev, seed }));
     stageRef.current?.frameNext();
-  }, []);
+  }, [setParams]);
 
   /* Loads a named tree onto the dials. Every dial, exactly: the panel
      reaches all of the preset's terms, so this puts the owner ON the
@@ -295,7 +310,7 @@ export function GrowerDev() {
 
   const count = useMemo(() => exploring ? 0 : controls(params.preset).flatMap(g => g.controls)
     .filter(c => changed(c, params.family, params.preset)).length, [params, exploring]);
-  const tree = useMemo(() => exploring ? "Tree space" : sourceTree(params)?.name, [params, exploring]) ?? look.opened?.name ?? "Custom tree";
+  const tree = useMemo(() => exploring ? "Tree space" : params.library?.name ?? sourceTree(params)?.name, [params, exploring]) ?? look.opened?.name ?? "Custom tree";
   const pending = params !== working && !refused;
   const age = params.family.age;
   const issue = !ready && webGpuIssue(buildError);
@@ -339,7 +354,13 @@ export function GrowerDev() {
           setTab(name);
         }}>{name}</button>)}
       </div>
-      <div className="scroll" key={tab}>
+      <div className="scroll" hidden={tab !== "Fit"}><Fit fit={fit}/></div>
+      <div className="scroll" key={tab} hidden={tab === "Fit"}>
+        {tab === "Trees" && <Library params={params} citations={fit.citations} select={next => {
+          applyLook(next);
+          setLinkError(null);
+          if (mobile) setOpen(false);
+        }}/>}
         {tab === "Trees" && <Trees state={look} params={params} apply={applyLook} select={loadPreset} count={count}/>}
         {exploring && <Explorer model={explorer} take={() => {
           setParams(params);
@@ -361,6 +382,8 @@ export function GrowerDev() {
       progress={growing ?? (view === "leaf" && !stats?.foliageInstances ? "No foliage at this age" : null)} />}
     <div className="errors">
       {linkAlerts}
+      {fit.error && tab !== "Fit" && <div role="alert" className="glass">{fit.error}
+        <button onClick={() => fit.setError("")}>Dismiss</button></div>}
       {sceneError && <div role="alert" className="glass">{sceneError}
         <button onClick={() => setSceneError(null)}>Dismiss</button>
       </div>}

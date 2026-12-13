@@ -108,6 +108,8 @@ pub struct ModelConstants {
     pub beta_hyd: f64,
     pub gamma: f64,
     pub r_wake: f64,
+    /// Dormant buds a full wound wakes per metre of wood in a year (fn-16).
+    pub r_release: f64,
     pub pa_step_mult: f64,
     pub pa_rate_mult: f64,
     pub relay_pa_frac: f64,
@@ -148,6 +150,7 @@ impl Default for ModelConstants {
             beta_hyd: 1.10,
             gamma: 0.75,
             r_wake: 0.08,
+            r_release: 3.0,
             pa_step_mult: 1.0,
             pa_rate_mult: 1.0,
             relay_pa_frac: 0.36,

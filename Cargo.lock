@@ -966,6 +966,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "telperion-export"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "telperion-core",
+]
+
+[[package]]
 name = "telperion-render"
 version = "0.1.0"
 dependencies = [
@@ -983,6 +991,17 @@ dependencies = [
  "web-sys",
  "wgpu",
  "wgpu-naga-bridge",
+]
+
+[[package]]
+name = "telperion-tune"
+version = "0.1.0"
+dependencies = [
+ "png",
+ "pollster",
+ "serde_json",
+ "telperion-core",
+ "telperion-render",
 ]
 
 [[package]]

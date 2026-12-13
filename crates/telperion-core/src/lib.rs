@@ -8,6 +8,8 @@ pub use family::Family;
 
 pub mod blend;
 pub mod capability;
+#[cfg(feature = "geometry")]
+pub mod colliders;
 pub mod envelope;
 pub mod material;
 pub mod math;
@@ -19,7 +21,7 @@ pub mod noise;
 #[cfg(feature = "json")]
 pub mod params;
 pub mod pipeline;
-pub use pipeline::grow::{CrownSummary, ExternalCanopy};
+pub use pipeline::grow::{CrownSummary, CutOutcome, ExternalCanopy, Occluder, Solid};
 pub use pipeline::Detail;
 // The stages' data contracts, at the paths consumers name them by.
 #[cfg(all(test, feature = "geometry"))]
