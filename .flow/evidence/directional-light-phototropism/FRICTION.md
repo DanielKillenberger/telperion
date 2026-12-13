@@ -52,3 +52,22 @@ left"). Cost: about 25 minutes of waiting and one gate run whose render
 suite proves nothing. Would have removed it: the gate asking the queue for
 GPU room before `rust-render`, and the queue printing what holds the card
 while it waits.
+
+## 2026-12-13, gate: the card was taken again mid-run
+
+Doing: the third full gate, started when the other job left the card.
+Hindered by: that job came back while the test run was going, and 48 render
+tests stopped with "Parent device is lost". Cost: one more gate start, about
+10 minutes. Would have removed it: as the entry above, the gate holding GPU
+room through the queue for the length of `rust-render`.
+
+## 2026-12-13, review: the cast was built beside fn-16's, not under it
+
+Doing: the first build, which cast the side rays in a loop of its own and
+made the merged build stop until fn-16's solids were added to it by hand.
+Hindered by: the owner's "merges cleanly in either order", which the
+reviewer held against it over two rounds (S2). Its second answer named the
+way: the cast `sample_field` already had, kept in place. Cost: two review
+rounds and about 50 minutes, with every table measured again. Would have
+removed it: reading fn-16's hunks in `light.rs` before choosing where the
+cast lives; `git merge-tree` against the open branch shows them in seconds.

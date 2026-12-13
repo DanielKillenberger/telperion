@@ -4,28 +4,32 @@ A side-lit stem now leans toward the open side from year 1. Open-sky trees
 keep their bytes. Measured 2026-12-13 on this branch against master
 `3cc8b1823`, seed 1001 unless said, x in grower metres (+X is world +X).
 
-![The owner's alcove, before over after](alcove-elevation.jpg)
+![The owner's alcove on the GPU, before over after](alcove-stills.jpg)
 
-The sheet is a side elevation of the live wood, drawn on the CPU from the
-grown segments, of the owner's alcove on a local merge with fn-16 (below).
-No GPU still was rendered: the RTX 3080 held 9.6 of 10 GB for another job
-(`nvidia-smi`, 13:33), and `telperion-heavy --gpu` does not admit a job
-then. No software Vulkan adapter is installed.
+![The same wood in side elevation, before under after](alcove-elevation.jpg)
+
+Both sheets show the owner's alcove on a local merge with fn-16 (below).
+The first is six 640 px stills from the RTX 3080 through `telperion-heavy
+--gpu`, ages 5, 8 and 12, the wall, the roof and a plumb line from the root
+drawn in red; the renderer does not draw fn-16's solids. Its crown centres
+are the table's (+0.007, +0.040, +0.157 m before; +0.054, +0.118, +0.266 m
+after). The second is the live wood drawn on the CPU from the grown
+segments, before in grey and after in green.
 
 ## The owner's alcove (local merge with fn-16, not this branch alone)
 
-This branch's code merged into fn-16 `f9d370b14` in a scratch worktree,
-uncommitted. The only conflict is fn-16's own with master, in
-`sinks.rs`'s wake rule (`git merge-tree` names no other). The build then
-stops:
+This branch merged into fn-16 `f9d370b14` in a scratch worktree,
+uncommitted. The only conflict is fn-16's own with master, in `sinks.rs`'s
+wake rule (`git merge-tree` names no other, and names the same one for
+master alone). It was resolved by keeping master's line and fn-16's
+comment, and nothing else was edited: the textual merge puts fn-16's loop
+over its solids, and its open-sky test, inside `sky_beyond`, the one cast
+the light beyond the lattice and the side signal both read.
 
-    error[E0027]: pattern does not mention field `occluders`
-       --> crates/telperion-core/src/pipeline/grow/light.rs:488
-
-With `occluders` added to that pattern, to the open-sky test and to the ray
-loop, the alcove (wall face at x = -1.5 m, roof 4.5 to 5.5 m up reaching
-x = +1.5 m) grows as follows. "Before" is the same merge with the solids
-left out of the ray loop, which is fn-16 on master today.
+The alcove (wall face at x = -1.5 m, roof 4.5 to 5.5 m up reaching
+x = +1.5 m) then grows as follows. "Before" is an earlier build of this
+branch on the same merge, whose side cast was a loop of its own, with the
+solids left out of it: the side term is zero there, as on fn-16 with master.
 
 | European beech | age 1 | 2 | 3 | 4 | 5 | 8 | 10 | 12 |
 |---|---|---|---|---|---|---|---|---|
@@ -42,9 +46,9 @@ through age 9 and `[0.67, 0]` once the tip clears one more ray.
 
 One of fn-16's four `environment` tests fails on that merge,
 `occluder_and_cut_scenario_repeats_bit_for_bit`, with
-`Memory { store: "wood strain", needed: 816 }` at `engine.rs:275`. It fails
-the same with the solids left out of the side rays, where the new term is
-zero. It is fn-16's cut meeting master's wood strain store (#193):
+`Memory { store: "wood strain", needed: 816 }` at `engine.rs:275`. It
+failed the same on the "before" build, where the new term is zero. It is
+fn-16's cut meeting master's wood strain store (#193):
 `sag.rs` reserves `n - strain.len()` rows, and a cut leaves fewer segments
 (68 here) than rows, so the subtraction wraps. That is fn-16's to answer
 when it takes master. The other three pass, and the wall test's crowns
@@ -115,25 +119,25 @@ so a light node costs what it did. The rejected stored direction would cost
 Telperion's 100,204 nodes, 1.5 MB on the 200-year oak's 185,976. That oak
 grows on the branch, grower alone, in 3.0 s with 0.03 GiB peak resident.
 
-Time, open sky: the cast returns before any arithmetic. Beside eight
-neighbours three metres off, 25 years. `competition_speed` takes the median
-of 12 runs, here over eight rounds interleaved with master;
-`side_light_speed` the median of 10 runs, over three rounds:
+Time, open sky: the cast is not made; the signal is two divisions of zero.
+Beside eight neighbours three metres off, 25 years, eight rounds interleaved
+with master on a quiet desk. `competition_speed` takes the median of 12
+runs and `side_light_speed` of 10; each cell is the median of the eight
+rounds, least to most in brackets:
 
 | probe, 25 years | master | branch |
 |---|---|---|
-| `competition_speed`, alone, median of rounds (least to most) | 4.69 ms (4.56 to 5.56) | 4.74 ms (4.59 to 5.14) |
-| `competition_speed`, eight neighbours | 6.14 ms (6.00 to 7.36) | 6.87 ms (6.62 to 7.44) |
-| `side_light_speed` (ordinary), alone, three rounds | 4.4 / 4.5 / 4.5 ms | 4.5 / 4.5 / 4.5 ms |
-| `side_light_speed`, eight neighbours | 1.5 / 1.5 / 1.6 ms | 1.7 / 1.7 / 1.6 ms |
+| `competition_speed`, alone | 3.88 ms (3.79 to 4.02) | 3.91 ms (3.81 to 4.01) |
+| `competition_speed`, eight neighbours | 5.09 ms (4.98 to 5.32) | 5.68 ms (5.51 to 5.83) |
+| `side_light_speed` (ordinary), alone | 3.90 ms (3.8 to 4.3) | 4.00 ms (3.8 to 4.1) |
+| `side_light_speed`, eight neighbours | 1.40 ms (1.3 to 1.4) | 1.50 ms (1.5 to 1.5) |
 
-About 0.7 ms more over 25 years beside eight neighbours (12%, 29 µs a
-year): eight rays times eight crowns at each live apex. Alone the 0.05 ms
-is inside the rounds' spread. An earlier session measured the second row at
-6.14 to 6.65 ms against 6.62 to 7.19 ms; the desk drifts by about 0.2 ms
-between sessions. A branch's share costs nothing measurable: the build
-without it ran 6.86 ms in the same eight rounds. The zenith ray leans to no
-side and is skipped; cast as well it cost about 0.3 ms more.
+About 0.6 ms more over 25 years beside eight neighbours (12%, 24 µs a
+year): nine rays times eight crowns at each live apex. Alone the difference
+is inside the rounds' spread. The build that cast eight rays in a loop of
+its own, skipping the zenith, ran 5.59 ms in the same rounds, so the shared
+cast costs 0.09 ms. The desk drifts between sessions: an earlier one
+measured master at 6.14 ms and the branch at 6.87 ms on the second row.
 
 Wasm and the build without geometry are held by the gate's package check
 and its `--no-default-features` step.

@@ -42,8 +42,9 @@ even a neighbour.
 - **R5 repeatable.** Two side-lit runs give the same segments bit for bit.
 - **R6 cost.** No byte per light node and no field on `LightField`. Growth
   alone costs the same; the cost beside eight neighbours is measured.
-- **R7 fn-16.** `[inferred]` Merged with fn-16, the build stops until solids
-  are cast on the same rays, and with them cast the owner's alcove leans.
+- **R7 fn-16.** Merged with fn-16 in either order, the law is not edited:
+  the merge adds no conflict of its own, solids are cast on the same rays,
+  and the owner's alcove leans.
 
 ## Boundaries
 
@@ -58,18 +59,23 @@ is not merged here. No version or changelog change.
 in intent: the owner saw the fault on fn-16's solids. It carries no `after`
 line, because fn-16 is an open pull request (#195) and the law is built on
 master so either can merge first. Measured on a local merge of this
-branch's code into fn-16 at f9d370b14: the only conflict is the one fn-16
-already has with master (`sinks.rs`, the wake rule). The merged build then
-stops at `side_light` with "pattern does not mention field `occluders`".
-That is deliberate: the function names every field of `LightField`, so a
-new kind of blocker cannot join the field uncast. The merge adds
-`occluders` to that pattern, to the open-sky test, and to the ray loop
-(`solid.add_depth(&mut depth, 1, p, ray)`), as fn-16 does in `sample_field`.
-Whichever of the two merges second writes those three lines. Neither branch
-can write them alone: master has no `Occluder`, and fn-16 casts its solids
-by a loop of its own beside each loop over the neighbours' crowns, with no
-shared function this law could call. A law that compiled unchanged on fn-16
-would leave the solids uncast and the owner's alcove straight, in silence.
+branch into fn-16 at f9d370b14: the only conflict is the one fn-16 already
+has with master (`sinks.rs`, the wake rule), and with that one resolved the
+merge builds and the alcove leans, with no other edit.
+
+**One cast.** A point beyond the lattice already had its light cast on the
+nine sky rays through what stands outside the tree, inside `sample_field`.
+That cast is now `sky_beyond`, and it returns the light and what one side
+lacks against the other; `side_light` reads the second. fn-16 adds its
+solids to that loop and to its open-sky test, so the merge casts them for
+the side signal too. The lines fn-16 changes stand where they stood:
+`sample_field` was split around them, and nothing in them moved, which is
+what keeps the textual merge clean. The first build cast the rays in a loop
+of its own and named every field of `LightField`, so that the merged build
+stopped until solids were added by hand; the review held that against the
+owner's "merges cleanly in either order" (round 1 and 2, S2), and it was
+right. All nine rays are cast now, where the first build skipped the
+zenith, which adds nothing to either side.
 
 **Arithmetic.** The sweep's nine rays carry shares 0.0852 (zenith), 0.1246
 (each of four at 60 degrees) and 0.1041 (each of four at 30 degrees). One
