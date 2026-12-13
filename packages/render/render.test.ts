@@ -29,8 +29,19 @@ vi.mock("./render/telperion_render.js", () => ({
         beginGrowth: (family: string) => {
           fake.builds.push(`grow ${family}`);
           let committed = 0;
-          return { committed: () => committed, horizon: () => 8, free: () => undefined, grow: (age: number) => (committed = Math.ceil(age)) };
+          return {
+            committed: () => committed, horizon: () => 8, free: () => undefined, grow: (age: number) => (committed = Math.ceil(age)),
+            setObstacles: (json: string) => { fake.builds.push(`obstacles ${json}`); },
+            cut: (json: string) => {
+              fake.builds.push(`cut ${json}`);
+              return JSON.stringify({ severed: 1, removedSegments: 4, removedCarbon: 0.5, removedReserve: 0.1 });
+            },
+            pickWood: (...ray: number[]) => (ray[6] > 0 ? JSON.stringify({ segment: 3, ray }) : "null"),
+          };
         },
+        setEnvironmentPreview: (json?: string | null) => { fake.builds.push(`preview ${json}`); },
+        worldRay: (x: number, y: number) => JSON.stringify({ origin: [x, y, 0], direction: [0, 0, -1] }),
+        pickEnvironment: (x: number) => (x < 0 ? JSON.stringify({ id: "roof", part: "height", point: [0, 1, 0] }) : "null"),
         growTo: (handle: { grow(age: number): number }, age: number) => handle.grow(age),
         drawGrowth: (_handle: unknown, at: number) => JSON.stringify({ foliageInstances: at }),
         setContacts: (packed: Float32Array) => { fake.contacts.push([...packed]); },
@@ -118,6 +129,25 @@ it("a growth begins on the CPU, then grows and draws through its handle (fn-353)
   expect(growth.growTo(2.5)).toBe(3);
   expect(growth.committed()).toBe(3);
   expect(growth.draw(2.5).foliageInstances).toBe(2.5);
+});
+
+it("a scene crosses to the module as the text its reader takes, and comes back typed", async () => {
+  const renderer = await createRenderer(canvas);
+  const growth = renderer.beginGrowth(OREGON_WHITE_OAK);
+  const wall = { id: "wall", kind: "box", center: [3, 2, 0], size: [0.5, 4, 6], yaw: 0 } as const;
+  const region = { kind: "plane", point: [0, 2.51, 0], outward: [0, -1, 0] } as const;
+  growth.setObstacles([wall]);
+  expect(growth.cut(region)).toEqual({ severed: 1, removedSegments: 4, removedCarbon: 0.5, removedReserve: 0.1 });
+  expect(fake.builds.slice(1)).toEqual([`obstacles ${JSON.stringify([wall])}`, `cut ${JSON.stringify(region)}`]);
+  const ray = { origin: [1, 2, 3], direction: [0, 0, -1] } as const;
+  expect(growth.pickWood(ray, 0.01)).toEqual({ segment: 3, ray: [1, 2, 3, 0, 0, -1, 0.01] });
+  expect(growth.pickWood(ray, 0)).toBeNull();
+  renderer.setEnvironmentPreview({ obstacles: [{ ...wall, state: "selected" }], cuts: [] });
+  renderer.setEnvironmentPreview(null);
+  expect(fake.builds.slice(-2)).toEqual([`preview ${JSON.stringify({ obstacles: [{ ...wall, state: "selected" }], cuts: [] })}`, "preview null"]);
+  expect(renderer.worldRay(0.5, -0.5)).toEqual({ origin: [0.5, -0.5, 0], direction: [0, 0, -1] });
+  expect(renderer.pickEnvironment(-0.2, 0)).toEqual({ id: "roof", part: "height", point: [0, 1, 0] });
+  expect(renderer.pickEnvironment(0.2, 0)).toBeNull();
 });
 
 it.each(["setTree", "beginGrowth"] as const)(

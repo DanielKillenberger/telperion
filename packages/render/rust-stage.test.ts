@@ -3,7 +3,7 @@ import type { Pose, Renderer, SceneRow } from "./render";
 import { LAURELIN, OREGON_WHITE_OAK, TELPERION } from "telperion/presets";
 
 const state = vi.hoisted(() => ({
-  contacts: vi.fn(), camera: vi.fn(),
+  contacts: vi.fn(), camera: vi.fn(), colliders: vi.fn(),
   wind: 0,
   touched: false,
   frames: 0,
@@ -18,10 +18,13 @@ const state = vi.hoisted(() => ({
   pairs: 0,
   paired: false,
   refusePair: false,
+  refuseDraw: false,
   times: [] as number[],
   automatic: 0,
   cameras: [] as Pose[],
   redraw: false,
+  previews: [] as unknown[],
+  growths: 0,
 }));
 
 vi.mock("./render", () => ({
@@ -47,11 +50,20 @@ vi.mock("./render", () => ({
       useAutomaticTime: () => {
         state.automatic += 1;
       },
-      beginGrowth: () => ({
+      setEnvironmentPreview: (preview) => { state.previews.push(preview); },
+      worldRay: (x: number, y: number) => ({ origin: [x, y, 5], direction: [0, 0, -1] }),
+      pickEnvironment: (x: number) => (x < 0 ? { id: "wall-1", part: "body", point: [x, 1, 0] } : null),
+      beginGrowth: () => (state.growths += 1, {
+        setObstacles: () => undefined,
+        cut: () => ({ severed: 0, removedSegments: 0, removedCarbon: 0, removedReserve: 0 }),
+        pickWood: () => null,
         committed: () => 1,
         horizon: () => 5,
         growTo: (age: number) => age,
-        draw: () => ({ foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }),
+        draw: () => {
+          if (state.refuseDraw) throw new Error("the upload was refused");
+          return { foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } };
+        },
         dispose: () => undefined,
       }),
       setView: () => undefined,
@@ -63,6 +75,10 @@ vi.mock("./render", () => ({
         state.contacts(contacts);
         state.touched = contacts.length > 0;
       },
+      setColliders: (colliders) => {
+        state.colliders(colliders);
+      },
+      colliderOverlayStats: () => ({ active: false, allocated: false, count: 0, allocations: 0, draws: 0 }),
       hero: () => state.paired
         ? { position: [4, 2, 40], target: [4, 1, 0] }
         : { position: [0, 2, 5], target: [0, 1, 0] },
@@ -116,9 +132,11 @@ beforeEach(() => {
   state.throwOnFrame = false;
   state.onResize = undefined;
   state.trees = state.pairs = state.automatic = 0;
-  state.paired = state.refusePair = state.redraw = false;
+  state.paired = state.refusePair = state.refuseDraw = state.redraw = false;
   state.times = [];
   state.cameras = [];
+  state.previews = [];
+  state.growths = 0;
   wall = 0;
   hidden = undefined;
   queued.clear();
@@ -374,6 +392,19 @@ it("frames a pair as one subject, leaves a moved camera alone, and gives the sin
   stage.setPair(LAURELIN, TELPERION);
   stage.setTree(OREGON_WHITE_OAK);
   expect(state.cameras.at(-1)).toEqual(single);
+  // A tree grown through a scene has no `setTree`: its draw is the way back
+  // too, and one the renderer refuses leaves the pair and its camera standing.
+  stage.setPair(TELPERION, LAURELIN);
+  const up = state.cameras.at(-1);
+  state.refuseDraw = true;
+  expect(() => stage.beginGrowth(OREGON_WHITE_OAK).draw(1)).toThrow("refused");
+  expect(state.cameras.at(-1)).toBe(up);
+  stage.zoom(-1);
+  expect(state.cameras.at(-1)!.target).toEqual(up!.target);
+  state.refuseDraw = false;
+  stage.beginGrowth(OREGON_WHITE_OAK).draw(1);
+  expect(state.cameras.at(-1)).toEqual(single);
+  expect(stage.playback()).toBeNull();
   poses = state.cameras.length;
   state.onResize?.();
   expect(state.cameras.length).toBe(poses);
@@ -381,10 +412,10 @@ it("frames a pair as one subject, leaves a moved camera alone, and gives the sin
   // A timing session measures one tree: no pair goes up under it.
   const session = stage.timing();
   expect(() => stage.setPair(TELPERION, LAURELIN)).toThrow(/timing session/);
-  expect(state.pairs).toBe(2);
+  expect(state.pairs).toBe(3);
   await session;
   stage.setPair(TELPERION, LAURELIN);
-  expect(state.pairs).toBe(3);
+  expect(state.pairs).toBe(4);
   stage.dispose();
 });
 
@@ -547,7 +578,7 @@ it("reports invalid depth to the tool without poisoning the build", async () => 
   stage.dispose();
 });
 
-it("allows a second finger to orbit during timing and wheel zoom to continue", async () => {
+it("lets two fingers move the camera during timing and wheel zoom continue", async () => {
   const { stage, send } = await interactive();
   const timing = stage.timing();
   send("pointerdown", { pointerType:"touch" });
@@ -658,4 +689,146 @@ it("captures synchronously right after frame() draws, waits out in-flight frames
   stage.dispose();
   await expect(pendingOnDispose).rejects.toThrow("capture-unavailable");
   await expect(stage.capture(() => "after-dispose")).rejects.toThrow("capture-unavailable");
+});
+
+/* studio-environment-and-pruning R8, R10: while a tool is set a plain
+   press is its own, by the canvas's own box; a drag restates the preview
+   and builds nothing; a second finger or a lost window ends it uncommitted. */
+
+function tooled() {
+  const calls: string[] = [];
+  const tool = {
+    take: true,
+    down: (at: { clientX: number }) => { calls.push(`down ${at.clientX}`); return tool.take; },
+    move: (at: { clientX: number }, pressed: boolean) => { calls.push(`${pressed ? "drag" : "hover"} ${at.clientX}`); },
+    up: () => { calls.push("up"); },
+    cancel: () => { calls.push("cancel"); },
+  };
+  return { tool, calls };
+}
+
+it("hands a plain press to the tool, a drag of it to no build, and a press it leaves to the camera", async () => {
+  const { stage, send } = await interactive();
+  stage.enablePush!(false);
+  const { tool, calls } = tooled();
+  stage.setTool(tool);
+  // The canvas is 400 by 300 CSS pixels whatever its backing store: the centre is the middle of the picture.
+  expect(stage.ray({ clientX: 200, clientY: 150, pointerType: "mouse" }).origin).toEqual([0, 0, 5]);
+  expect(stage.ray({ clientX: 400, clientY: 0, pointerType: "mouse" }).origin).toEqual([1, 1, 5]);
+  expect(stage.pickEnvironment({ clientX: 100, clientY: 150, pointerType: "mouse" })).toMatchObject({ id: "wall-1" });
+  expect(stage.pickEnvironment({ clientX: 300, clientY: 150, pointerType: "mouse" })).toBeNull();
+  send("pointermove", { clientX: 10 });
+  send("pointerdown", { clientX: 20 });
+  const [trees, growths] = [state.trees, state.growths];
+  for (let x = 21; x <= 60; x += 1) {
+    send("pointermove", { clientX: x });
+    stage.setEnvironmentPreview({ obstacles: [], cuts: [] });
+  }
+  flushRaf();
+  send("pointerup", { clientX: 60 });
+  expect(calls.slice(0, 3)).toEqual(["hover 10", "down 20", "drag 21"]);
+  expect(calls.at(-1)).toBe("up");
+  expect(calls.filter((call) => call === "up")).toHaveLength(1);
+  // Forty previews, and neither a tree nor a growth was built; the camera stood still.
+  expect(state.previews).toHaveLength(40);
+  expect([state.trees, state.growths]).toEqual([trees, growths]);
+  expect(state.camera).not.toHaveBeenCalled();
+  // Shift pans and a press the tool leaves orbits: both are the camera's.
+  tool.take = false;
+  send("pointerdown", { clientX: 100 });
+  send("pointermove", { clientX: 140 });
+  send("pointerup", { clientX: 140 });
+  flushRaf();
+  expect(state.camera).toHaveBeenCalled();
+  expect(calls.at(-1)).toBe("down 100");
+  stage.dispose();
+});
+
+it.each(["second finger", "blur", "pointercancel", "another tool"])("ends a tool's gesture uncommitted on %s", async (action) => {
+  const { stage, send } = await interactive();
+  stage.enablePush!(false);
+  const { tool, calls } = tooled();
+  stage.setTool(tool);
+  const touch = { pointerType: "touch" };
+  send("pointerdown", action === "second finger" ? touch : {});
+  if (action === "second finger") send("pointerdown", { ...touch, pointerId: 2 });
+  if (action === "blur") window.dispatchEvent(new Event("blur"));
+  if (action === "pointercancel") send("pointercancel");
+  if (action === "another tool") stage.setTool(null);
+  expect(calls).toEqual(["down 200", "cancel"]);
+  send("pointerup", action === "second finger" ? touch : {});
+  expect(calls).not.toContain("up");
+  stage.dispose();
+});
+
+/* studio-environment-and-pruning, Phone: two fingers are the camera's
+   whatever one finger was doing, so a phone can zoom and slide the tree
+   while a tool, the brush or neither holds a plain press. */
+it.each(["tool", "brush", "camera"])("zooms and slides with two fingers over a %s press", async (holding) => {
+  const { stage, send } = await interactive();
+  stage.enablePush!(holding === "brush");
+  const { tool, calls } = tooled();
+  if (holding === "tool") stage.setTool(tool);
+  const far = () => {
+    const { position, target } = state.cameras.at(-1)!;
+    return Math.hypot(position[0] - target[0], position[1] - target[1], position[2] - target[2]);
+  };
+  stage.zoom(0);
+  const start = far();
+  const touch = { pointerType: "touch" };
+  // One finger presses and drags; the second lands beside where it now is.
+  send("pointerdown", { ...touch, clientX: 110 });
+  send("pointermove", { ...touch, clientX: 150 });
+  const begun = holding === "camera" ? far() : start;
+  send("pointerdown", { ...touch, pointerId: 2, clientX: 250 });
+  if (holding === "tool") expect(calls).toEqual(["down 110", "drag 150", "cancel"]);
+  // Fingers 100 px apart spread to 200: twice as near.
+  send("pointermove", { ...touch, clientX: 100 });
+  send("pointermove", { ...touch, pointerId: 2, clientX: 300 });
+  expect(begun).toBeCloseTo(start, 9);
+  expect(far()).toBeCloseTo(start / 2, 9);
+  const aimed = state.cameras.at(-1)!.target;
+  // Both carried 40 px to the right at that spread: the subject follows, no nearer.
+  send("pointermove", { ...touch, clientX: 140 });
+  send("pointermove", { ...touch, pointerId: 2, clientX: 340 });
+  expect(far()).toBeCloseTo(start / 2, 9);
+  expect(state.cameras.at(-1)!.target[0]).toBeLessThan(aimed[0]);
+  // One finger left behind moves nothing, and commits nothing.
+  send("pointerup", { ...touch, pointerId: 2 });
+  const poses = state.cameras.length;
+  send("pointermove", { ...touch, clientX: 10 });
+  send("pointerup", touch);
+  expect(state.cameras.length).toBe(poses);
+  expect(calls).not.toContain("up");
+  expect(state.touched).toBe(false);
+  stage.dispose();
+});
+
+it("forwards collider overlay updates, schedules one redraw, and clears colliders when entering pair mode", async () => {
+  const canvas = {
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  } as unknown as HTMLCanvasElement;
+  const stage = await createStage(canvas, { onError: () => undefined });
+  expect(flushRaf()).toBe(1);
+  expect(queued.size).toBe(0);
+
+  const payload = {
+    geometry: new Float32Array([0, 0, 0, 0, 2, 0, 0.2]),
+    runs: new Uint32Array([0]),
+  };
+  stage.setColliders?.(payload);
+  expect(state.colliders).toHaveBeenLastCalledWith(payload);
+  expect(queued.size).toBe(1);
+  expect(flushRaf()).toBe(1);
+  // Calm canvas stays idle with zero ongoing animation callbacks.
+  expect(queued.size).toBe(0);
+
+  stage.setPair(TELPERION, LAURELIN);
+  expect(state.colliders).toHaveBeenLastCalledWith(null);
+
+  stage.setColliders?.(null);
+  expect(state.colliders).toHaveBeenLastCalledWith(null);
+  expect(stage.colliderOverlayStats?.()).toEqual({ active: false, allocated: false, count: 0, allocations: 0, draws: 0 });
+  stage.dispose();
 });

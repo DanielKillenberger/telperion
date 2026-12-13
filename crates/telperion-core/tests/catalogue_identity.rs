@@ -72,7 +72,8 @@ fn every_preset_is_the_family_it_was() {
         // Root calibration appends wires 449–455 across the catalogue.
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
-        14_505_540_596_391_862_638,
+        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
+        10_275_201_574_052_662_292,
         "{}",
         digest(&text)
     );
@@ -147,7 +148,8 @@ fn every_walk_is_the_walk_it_was() {
         // Root calibration appends wires 449–455 across the catalogue.
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
-        6_341_609_663_954_611_636,
+        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
+        13_220_119_826_820_920_391,
         "{}",
         digest(&text)
     );
@@ -191,7 +193,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // Root calibration appends wires 449–455 across the catalogue.
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
-        4_819_919_064_640_239_807,
+        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
+        3_231_271_872_117_043_947,
         "{}",
         digest(&text)
     );
@@ -263,7 +266,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // Root calibration appends wires 449–455 across the catalogue.
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
-        8_366_954_406_523_161_904,
+        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
+        8_124_008_888_880_812_481,
         "{}",
         digest(&text)
     );

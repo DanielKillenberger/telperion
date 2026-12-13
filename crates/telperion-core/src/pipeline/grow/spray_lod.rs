@@ -2,10 +2,13 @@
 //!
 //! Prepends two geometric simplification levels ahead of the existing coarse
 //! and fine needle levels, strictly enclosed within the fine shoot's AABB:
-//! - Level 0 (far shoot envelope, <= 8 triangles): two crossed tapered planes
-//!   along the shoot's Y axis conserving ~0.80 of lateral silhouette span.
-//! - Level 1 (mid shoot): every 4th needle at coarse topology, widened 1.65x
-//!   laterally and clamped inside the fine shoot AABB.
+//! - Level 0 (far shoot envelope, 6 triangles): three tapered quads at 0°, 60°,
+//!   and 120° centered over the woody axis and sized directly from the fine
+//!   shoot's orthographic X-Y and Z-Y silhouette areas so projected coverage
+//!   stays near 1.0x across side, 45° oblique, and top views.
+//! - Level 1 (mid shoot): every 3rd needle at coarse topology, widened by the
+//!   exact needle-count and topology area ratio (`count_ratio * fine/coarse`)
+//!   and clamped inside the fine shoot AABB so optical area is conserved.
 
 use super::spray::append_transformed_aniso;
 use crate::math::Vec3;
@@ -18,9 +21,10 @@ pub(super) struct ShootNeedle {
     pub scale: f64,
 }
 
-fn append_far_plane(
+#[allow(clippy::too_many_arguments)]
+fn append_far_quad(
     (cx, cz): (f64, f64),
-    y: [f64; 4],
+    (y0, y1): (f64, f64),
     (hx0, hz0): (f64, f64),
     (hx1, hz1): (f64, f64),
     positions: &mut Vec<Vec3>,
@@ -29,32 +33,15 @@ fn append_far_plane(
 ) {
     let b = positions.len() as u32;
     positions.extend_from_slice(&[
-        Vec3::new(cx, y[0], cz),
-        Vec3::new(cx + hx0, y[1], cz - hz0),
-        Vec3::new(cx + hx1, y[2], cz - hz1),
-        Vec3::new(cx, y[3], cz),
-        Vec3::new(cx - hx1, y[2], cz + hz1),
-        Vec3::new(cx - hx0, y[1], cz + hz0),
+        Vec3::new(cx - hx0, y0, cz - hz0),
+        Vec3::new(cx + hx0, y0, cz + hz0),
+        Vec3::new(cx + hx1, y1, cz + hz1),
+        Vec3::new(cx - hx1, y1, cz - hz1),
     ]);
     if let Some(coords) = coords {
-        coords.extend_from_slice(&[
-            0.0, 0.0, 0.12, 1.0, 0.85, 1.0, 1.0, 0.0, 0.85, 1.0, 0.12, 1.0,
-        ]);
+        coords.extend_from_slice(&[0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0]);
     }
-    out.extend_from_slice(&[
-        b,
-        b + 1,
-        b + 5,
-        b + 5,
-        b + 1,
-        b + 2,
-        b + 5,
-        b + 2,
-        b + 4,
-        b + 4,
-        b + 2,
-        b + 3,
-    ]);
+    out.extend_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
 }
 
 fn fine_aabb(positions: &[Vec3]) -> (Vec3, Vec3) {
@@ -66,11 +53,90 @@ fn fine_aabb(positions: &[Vec3]) -> (Vec3, Vec3) {
     (min, max)
 }
 
+fn slice_area(positions: &[Vec3], indices: &[u32]) -> f64 {
+    let mut area = 0.0_f64;
+    for tri in indices.chunks_exact(3) {
+        let p0 = positions[tri[0] as usize];
+        let p1 = positions[tri[1] as usize];
+        let p2 = positions[tri[2] as usize];
+        area += 0.5 * (p1 - p0).cross(p2 - p0).length();
+    }
+    area
+}
+
+/// Compact deterministic orthographic silhouette area (m²) projected onto the
+/// `(axis_x, axis_z) × Y` plane over `[aabb_min, aabb_max]`.
+fn projected_axis_silhouette(
+    positions: &[Vec3],
+    indices: &[u32],
+    aabb_min: Vec3,
+    aabb_max: Vec3,
+    use_z: bool,
+) -> f64 {
+    let (u_min, u_max) = if use_z {
+        (aabb_min.z, aabb_max.z)
+    } else {
+        (aabb_min.x, aabb_max.x)
+    };
+    let (y_min, y_max) = (aabb_min.y, aabb_max.y);
+    let (du_span, dy_span) = (u_max - u_min, y_max - y_min);
+    let tiny = 1e-9_f64;
+    if du_span <= tiny || dy_span <= tiny {
+        return 0.0;
+    }
+    const NU: usize = 32;
+    const NY: usize = 64;
+    let lo_idx = 0_isize;
+    let hi_u = (NU - 1) as isize;
+    let hi_y = (NY - 1) as isize;
+    let du = du_span / NU as f64;
+    let dy = dy_span / NY as f64;
+    let mut mask = [0u32; NY];
+    for tri in indices.chunks_exact(3) {
+        let pts = [tri[0], tri[1], tri[2]].map(|i| {
+            let p = positions[i as usize];
+            (if use_z { p.z } else { p.x }, p.y)
+        });
+        let [(ax, ay), (bx, by), (cx, cy)] = pts;
+        let area2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        if area2.abs() < 1e-18 {
+            continue;
+        }
+        let inv = 1.0 / area2;
+        let iu0 =
+            (((ax.min(bx).min(cx) - u_min) / du).floor() as isize).clamp(lo_idx, hi_u) as usize;
+        let iu1 =
+            (((ax.max(bx).max(cx) - u_min) / du).ceil() as isize).clamp(lo_idx, hi_u) as usize;
+        let iy0 =
+            (((ay.min(by).min(cy) - y_min) / dy).floor() as isize).clamp(lo_idx, hi_y) as usize;
+        let iy1 =
+            (((ay.max(by).max(cy) - y_min) / dy).ceil() as isize).clamp(lo_idx, hi_y) as usize;
+        for iy in iy0..=iy1 {
+            let py = y_min + (iy as f64 + 0.5) * dy;
+            let row = &mut mask[iy];
+            for iu in iu0..=iu1 {
+                if (*row & (1u32 << iu)) != 0 {
+                    continue;
+                }
+                let pu = u_min + (iu as f64 + 0.5) * du;
+                let w0 = ((bx - pu) * (cy - py) - (by - py) * (cx - pu)) * inv;
+                let w1 = ((cx - pu) * (ay - py) - (cy - py) * (ax - pu)) * inv;
+                if w0 >= -1e-9 && w1 >= -1e-9 && (1.0 - w0 - w1) >= -1e-9 {
+                    *row |= 1u32 << iu;
+                }
+            }
+        }
+    }
+    let hits: u32 = mask.iter().map(|r| r.count_ones()).sum();
+    hits as f64 * du * dy
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn build_conifer_levels(
     base: &Element,
     coarse_indices: &[u32],
     fine_indices: &[u32],
+    n_needles: usize,
     mid_needles: &[ShootNeedle],
     coarse: &[u32],
     indices: &[u32],
@@ -91,14 +157,18 @@ pub(super) fn build_conifer_levels(
             0.00045
         }
     });
-    let far_dev = 0.5 * span_x.max(span_z);
-    let mid_floor = coarse_dev * 2.5;
-    let mid_cand = far_dev * 0.30;
-    let mid_raw = if mid_cand > mid_floor {
-        mid_cand
+    // Analytic Hausdorff deviation of an elliptical shoot cross-section `(rx, rz)`
+    // from three equiangular planes spaced by 60° (`sin(30°)/sin(45°) = 1/sqrt(2)`
+    // times the 2-plane deviation `rx * rz / sqrt(rx^2 + rz^2)`).
+    let (rx, rz) = (0.5 * span_x, 0.5 * span_z);
+    let far_dev = if rx > 1e-9 && rz > 1e-9 {
+        std::f64::consts::FRAC_1_SQRT_2 * (rx * rz) / (rx * rx + rz * rz).sqrt()
     } else {
-        mid_floor
+        0.5 * rx.max(rz)
     };
+    let mid_floor = coarse_dev * 2.5;
+    let mid_cand = far_dev * 0.35;
+    let mid_raw = mid_cand.max(mid_floor);
     let mid_dev = if mid_raw < far_dev {
         mid_raw
     } else {
@@ -109,33 +179,59 @@ pub(super) fn build_conifer_levels(
 
     let far_start = level_indices.len() as u32;
     if far_dev > mid_dev && span_y > 1e-9 {
-        let center = (
-            0.5 * (aabb_min.x + aabb_max.x),
-            0.5 * (aabb_min.z + aabb_max.z),
-        );
-        let y = [
-            aabb_min.y,
-            aabb_min.y + 0.12 * span_y,
-            aabb_min.y + 0.85 * span_y,
-            aabb_max.y,
+        let sil_xy = projected_axis_silhouette(positions, indices, aabb_min, aabb_max, false);
+        let sil_zy = projected_axis_silhouette(positions, indices, aabb_min, aabb_max, true);
+        let taper = 0.84;
+        let quad_coeff = (1.0 + taper) * span_y;
+        let sin60 = 0.5 * 3.0_f64.sqrt();
+        let h_x_target = if sil_xy > 0.0 {
+            sil_xy / quad_coeff
+        } else {
+            0.35 * span_x
+        };
+        let h_z_target = if sil_zy > 0.0 {
+            sil_zy / (sin60 * quad_coeff)
+        } else {
+            0.35 * span_z / sin60
+        };
+        // Three tapered quads at 0°, 60°, and 120° (`6` tris total):
+        // - 0° spans X to match `sil_xy` face-on (side view)
+        // - 60° and 120° span Z*sin60 to match `sil_zy` (top view) and provide
+        //   near-isotropic coverage at 45° oblique (`cos 15° = 0.966`).
+        let planes = [
+            (1.0_f64, 0.0_f64, h_x_target),
+            (0.5_f64, sin60, h_z_target),
+            (-0.5_f64, sin60, h_z_target),
         ];
-        if span_x > 1e-9 {
-            append_far_plane(
-                center,
-                y,
-                (0.44 * span_x, 0.0),
-                (0.36 * span_x, 0.0),
-                positions,
-                has_coords.then_some(&mut *coords),
-                &mut level_indices,
-            );
-        }
-        if span_z > 1e-9 {
-            append_far_plane(
-                center,
-                y,
-                (0.0, 0.44 * span_z),
-                (0.0, 0.36 * span_z),
+        for (dx, dz, target_h) in planes {
+            let mut max_h = f64::INFINITY;
+            if dx.abs() > 1e-9 {
+                let bound_x = 0.48 * span_x / dx.abs();
+                max_h = max_h.min(bound_x);
+            }
+            if dz.abs() > 1e-9 {
+                let bound_z = 0.48 * span_z / dz.abs();
+                max_h = max_h.min(bound_z);
+            }
+            if !max_h.is_finite() || max_h <= 1e-9 {
+                continue;
+            }
+            let h0 = target_h.min(max_h);
+            if h0 <= 1e-9 {
+                continue;
+            }
+            let h1 = h0 * taper;
+            let (hx0, hz0) = (h0 * dx, h0 * dz);
+            let (hx1, hz1) = (h1 * dx, h1 * dz);
+            let ex = hx0.abs();
+            let ez = hz0.abs();
+            let cx = 0.0_f64.clamp(aabb_min.x + ex, aabb_max.x - ex);
+            let cz = 0.0_f64.clamp(aabb_min.z + ez, aabb_max.z - ez);
+            append_far_quad(
+                (cx, cz),
+                (aabb_min.y, aabb_max.y),
+                (hx0, hz0),
+                (hx1, hz1),
                 positions,
                 has_coords.then_some(&mut *coords),
                 &mut level_indices,
@@ -152,6 +248,20 @@ pub(super) fn build_conifer_levels(
 
     let mid_start = level_indices.len() as u32;
     if mid_dev > coarse_dev && mid_dev < far_dev {
+        // Conserve optical area across needle stride and coarse 1-ring vs fine 2-ring topology.
+        let base_fine_area = slice_area(&base.positions, fine_indices);
+        let base_coarse_area = slice_area(&base.positions, coarse_indices);
+        let topo_ratio = if base_coarse_area > 1e-12 && base_fine_area > base_coarse_area {
+            base_fine_area / base_coarse_area
+        } else {
+            1.0
+        };
+        let count_ratio = if !mid_needles.is_empty() {
+            n_needles as f64 / mid_needles.len() as f64
+        } else {
+            1.0
+        };
+        let mid_rad_boost = count_ratio * topo_ratio;
         let mut raw_mid = Vec::with_capacity(coarse_indices.len() * mid_needles.len());
         for needle in mid_needles {
             let v_start = positions.len();
@@ -162,7 +272,7 @@ pub(super) fn build_conifer_levels(
                 needle.dir,
                 needle.roll_up,
                 needle.scale,
-                needle.scale * 0.92 * 1.65,
+                needle.scale * 0.92 * mid_rad_boost,
                 positions,
                 &mut raw_mid,
                 coords,

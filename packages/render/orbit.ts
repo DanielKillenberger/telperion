@@ -95,14 +95,13 @@ export function turn(orbit: Orbit, dx: number, dy: number): Orbit {
 /** The orbit after this many notches of the wheel. Positive pushes the
  *  eye away, which is what a wheel scrolled down does everywhere else. */
 export function push(orbit: Orbit, notches: number): Orbit {
-  return {
-    ...orbit,
-    distance: clamp(
-      orbit.distance * PUSH_PER_NOTCH ** notches,
-      orbit.closest,
-      orbit.furthest,
-    ),
-  };
+  return scale(orbit, PUSH_PER_NOTCH ** notches);
+}
+
+/** The orbit with its distance scaled, between the same two stops: what
+ *  two fingers ask for by the ratio their spread changed. */
+export function scale(orbit: Orbit, factor: number): Orbit {
+  return { ...orbit, distance: clamp(orbit.distance * factor, orbit.closest, orbit.furthest) };
 }
 
 /** A drag across eight hundred pixels slides the subject one framed

@@ -20,6 +20,8 @@ use crate::{
     GROUND_REACH,
 };
 
+/// Studio's obstacles, cuts, their preview and the pointer's ray.
+mod environment;
 /// Browser multi-tree forest renderer (`WebForestRenderer`).
 #[cfg(target_arch = "wasm32")]
 mod forest;
@@ -76,6 +78,8 @@ struct Live {
     last_frame_drew: bool,
     /// Wall-clock origin (ms) for consumer-driven GPU wind animation (`fn-388`).
     wind_origin_ms: Option<f64>,
+    /// Studio's scene as its editor last stated it, for the pointer to meet.
+    preview: crate::environment::preview::Preview,
 }
 
 impl Live {
@@ -102,6 +106,7 @@ impl Live {
             redraw: Default::default(),
             last_frame_drew: false,
             wind_origin_ms: None,
+            preview: Default::default(),
         })
     }
 
@@ -344,6 +349,43 @@ impl WebRenderer {
         live.renderer.set_contacts(&contacts);
         live.redraw.ask();
         Ok(())
+    }
+
+    /// Replaces the wireframe collision capsule overlay from packed
+    /// `(ax, ay, az, bx, by, bz, radius)` floats and per-capsule curve run
+    /// indices. Empty slices clear and release all overlay GPU resources.
+    #[wasm_bindgen(js_name = setColliders)]
+    pub fn set_colliders(
+        &self,
+        geometry: &[f32],
+        runs: &[u32],
+    ) -> std::result::Result<(), JsError> {
+        let mut live = self.borrow()?;
+        if geometry.is_empty() && runs.is_empty() {
+            live.renderer.clear_colliders();
+            live.redraw.ask();
+            return Ok(());
+        }
+        live.single("colliders")?;
+        live.renderer
+            .set_colliders_packed(geometry, runs)
+            .map_err(js_error)?;
+        live.redraw.ask();
+        Ok(())
+    }
+
+    /// Dormant/active resource and draw counts for the collider overlay.
+    #[wasm_bindgen(js_name = colliderOverlayStats)]
+    pub fn collider_overlay_stats(&self) -> std::result::Result<String, JsError> {
+        let stats = self.borrow()?.renderer.collider_overlay_stats();
+        Ok(json!({
+            "active": stats.active,
+            "allocated": stats.allocated,
+            "count": stats.count,
+            "allocations": stats.allocations,
+            "draws": stats.draws,
+        })
+        .to_string())
     }
 
     /// Where the camera stands and what it looks at, as JSON, or `null` before

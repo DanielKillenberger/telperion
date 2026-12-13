@@ -7,13 +7,18 @@
 mod buffer;
 mod camera;
 mod card;
+mod collider_overlay;
 #[cfg(test)]
 mod compile_size;
 mod curve;
 mod device;
 mod encoder;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod environment;
 mod foliage;
 mod forest;
+#[cfg(target_arch = "wasm32")]
+mod guides;
 #[cfg(not(target_arch = "wasm32"))]
 mod headless;
 mod light;
@@ -58,6 +63,7 @@ pub use buffer::Region;
 pub use camera::{
     hero_pose, orbit_pose, shot_pose, walk_pose, Camera, FIELD_OF_VIEW, FRAME_MARGIN,
 };
+pub use collider_overlay::{OverlayCapsule, OverlayStats};
 pub use curve::{viewer as curve_viewer, CurveReport};
 pub use device::{Gpu, RenderError, Result};
 pub use encoder::{Encoder, Recorded};
@@ -149,6 +155,8 @@ pub struct Renderer {
     /// Stateful physical wind solver and GPU limb pose buffer (dormant while calm).
     wind: wind::WindSolver,
     wind_gpu: wind::WindGpu,
+    /// Lazy wireframe collision capsule overlay (dormant with zero GPU resources while off).
+    colliders: collider_overlay::ColliderOverlay,
     /// What the sun's map and its wood were last drawn for (fn-246).
     sun: sun::Sun,
     /// Last `(camera, viewport, view)` that ran foliage/organ selection, so
@@ -176,6 +184,9 @@ pub struct Renderer {
     /// targets again rather than drawing from invalid ones (fn-212 task 10,
     /// host decision 2).
     frame_failed: std::sync::Arc<std::sync::Mutex<Option<String>>>,
+    /// Studio's scene guides, while its editor has something to show.
+    #[cfg(target_arch = "wasm32")]
+    guides: Option<guides::Guides>,
 }
 
 enum Layer<'a> {
@@ -245,6 +256,7 @@ impl Renderer {
             bloom: Default::default(),
             wind: wind::WindSolver::default(),
             wind_gpu,
+            colliders: collider_overlay::ColliderOverlay::default(),
             sun: sun::Sun::default(),
             last_selection: None,
             whole: false,
@@ -255,6 +267,8 @@ impl Renderer {
             bounds: None,
             level_deviations: Vec::new(),
             surface,
+            #[cfg(target_arch = "wasm32")]
+            guides: None,
         }
     }
 
@@ -289,6 +303,7 @@ impl Renderer {
         let blade = material_atlas::anatomy(&mesh.foliage.element)?;
         self.sun.forget();
         self.last_selection = None;
+        self.colliders.clear();
         self.wind.set_tree(
             &mesh.curve,
             mesh.motion,
@@ -578,6 +593,35 @@ impl Renderer {
     /// the limbs as the wind clock advances (`set_wind_time`), in calm too.
     pub fn set_contacts(&mut self, contacts: &[Contact]) {
         self.wind.set_contacts(contacts);
+    }
+
+    /// Replaces the wireframe collision capsule overlay from packed
+    /// `(ax, ay, az, bx, by, bz, radius)` floats and per-capsule curve run
+    /// indices. An empty slice clears and releases all overlay GPU resources.
+    pub fn set_colliders_packed(&mut self, geometry: &[f32], runs: &[u32]) -> Result<()> {
+        if runs.is_empty() && geometry.is_empty() {
+            self.colliders.clear();
+            return Ok(());
+        }
+        let instances = collider_overlay::unpack_capsules(geometry, runs, self.wind.run_to_limb())?;
+        self.colliders.set(
+            &self.gpu,
+            self.surface,
+            self.scene.layout(),
+            self.wind_gpu.layout(),
+            &instances,
+        );
+        Ok(())
+    }
+
+    /// Removes the collider overlay and releases its GPU resources.
+    pub fn clear_colliders(&mut self) {
+        self.colliders.clear();
+    }
+
+    /// Dormant/active resource and draw counts for the collider overlay.
+    pub fn collider_overlay_stats(&self) -> OverlayStats {
+        self.colliders.stats()
     }
 
     /// Whether contacts hold the tree or the motion they left is settling,
@@ -882,6 +926,10 @@ impl Renderer {
                 view => self.scene.draw(&mut pass, view, self.figure),
             }
         };
+        #[cfg(target_arch = "wasm32")]
+        if let Some(guides) = &self.guides {
+            guides.set_frame(&self.gpu, camera, viewport);
+        }
         let vegetation = {
             // The last pass of the frame, and so the one that resolves the
             // samples into the picture a reader gets.
@@ -899,13 +947,23 @@ impl Renderer {
                     self.scene.bind_organ(&mut pass);
                     let opaque = tree + self.organ.draw(&mut pass, view, wind_group);
                     // Both crowns write depth before either adds translucent drops.
-                    match layer {
+                    let result = match layer {
+                        #[cfg(target_arch = "wasm32")]
+                        Layer::Solo => {
+                            opaque + self.dew(&mut pass) + self.guides(&mut pass, untimed)
+                        }
+                        #[cfg(not(target_arch = "wasm32"))]
                         Layer::Solo => opaque + self.dew(&mut pass),
                         Layer::First(_) => opaque,
                         Layer::Last(first, _) => {
                             opaque + self.dew(&mut pass) + first.dew(&mut pass)
                         }
+                    };
+                    if matches!(layer, Layer::Solo) && untimed {
+                        self.scene.bind(&mut pass);
+                        self.colliders.draw(&mut pass, self.wind_gpu.group());
                     }
+                    result
                 }
             }
         };

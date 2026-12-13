@@ -171,10 +171,10 @@ it("reclaims storage when R2 fails", async () => {
   expect((await post()).status).toBe(201);
 });
 
-it("opens and round-trips trees published before the limb and light rows", async () => {
+it("opens and round-trips trees published before the limb, relaxation and light rows", async () => {
   const old = structuredClone(family);
   for (const path of ["lustre", "throat"]) Reflect.deleteProperty(old.supernatural.light, path);
-  Reflect.deleteProperty(old.traits.form, "limbLift");
+  for (const path of ["limbLift", "apicalRelax"]) Reflect.deleteProperty(old.traits.form, path);
   vi.stubGlobal("fetch", async () => Response.json({ ...data, family_json: old }));
   const check = vi.fn(async value => { validateFamily(value); return { blob: new Blob(), buildMs: 0 }; });
   const { params } = await libraryTree("?tree=legacy", new AbortController().signal, check);

@@ -2,6 +2,8 @@ import { brush, brushRadius, lens, type Guide, type Stroke } from "./limb-poke";
 export type { Guide } from "./limb-poke";
 import {
   createRenderer,
+  type ColliderOverlayData,
+  type ColliderOverlayStats,
   type Contact,
   type FrameStats,
   type Growth,
@@ -13,8 +15,9 @@ import {
   type View,
 } from "./render";
 import type { Family } from "telperion/presets";
+import { ndcOf, type EnvironmentPick, type Preview, type Ray } from "./environment";
 
-import { eyeOf, orbitOf, pan, push, turn, type Orbit } from "./orbit";
+import { eyeOf, orbitOf, pan, push, scale, turn, type Orbit } from "./orbit";
 
 /* ------------------------------------------------------------------ *
  * THE CLAY ROOM, ON THE RUST RENDERER
@@ -50,8 +53,37 @@ export interface CyclePlayback {
   seconds: number;
 }
 
+/** A place a pointer is at, as its event states it. */
+export type Pointer = Pick<PointerEvent, "clientX" | "clientY" | "pointerType">;
+
+/** A tool that takes the pointer from the camera while it is set: Studio's
+ *  obstacle and pruning editors. One gesture is `down`, any `move`s, then
+ *  `up`; `cancel` ends it with nothing done (a second finger, a lost
+ *  capture, the window losing focus, another tool). */
+export interface Tool {
+  /** Whether the tool takes this press; one it leaves moves the camera. */
+  down(at: Pointer): boolean;
+  /** The pointer moved, `pressed` during a gesture the tool took. */
+  move(at: Pointer, pressed: boolean): void;
+  up(at: Pointer): void;
+  cancel(): void;
+}
+
 export interface Stage {
   enablePush?(enabled: boolean): void;
+  /** Hands a plain press on the canvas to `tool`, or back to the camera
+   *  for null. A gesture the old tool held is cancelled. */
+  setTool(tool: Tool | null): void;
+  /** Shows Studio's obstacles and cuts over the tree
+   *  (`Renderer.setEnvironmentPreview`). */
+  setEnvironmentPreview(preview: Preview | null): void;
+  /** The ray from the eye through the pointer, by the canvas's own box. */
+  ray(at: Pointer): Ray;
+  /** The previewed obstacle under the pointer, or null. */
+  pickEnvironment(at: Pointer): EnvironmentPick | null;
+  /** Frames from this side from now on, keeping the fitted distance, or
+   *  from the judging pose's own side again for null. */
+  aim(side: Pick<Orbit, "yaw" | "elevation"> | null): void;
   /** Replaces the tree with the one these parameters describe, grown on
    *  the CPU (`Renderer.setTree`). Throws the generator's or the
    *  renderer's own message; the tree already on the canvas stays where
@@ -78,7 +110,8 @@ export interface Stage {
    *  with no wheel. */
   zoom(notches: number): void;
   /** The family's tree before its first year, growing on the CPU
-   *  (`Renderer.beginGrowth`); the tree on the canvas stays. */
+   *  (`Renderer.beginGrowth`); the tree on the canvas stays. Its draw over
+   *  a pair is the way back, as `setTree` is. */
   beginGrowth(family: Family): Growth;
   setView(view: View): void;
   /** The sun, sky and ground the renderer is drawing under, its own default
@@ -90,6 +123,10 @@ export interface Stage {
   /** Replaces the spheres pressing on the tree (`Renderer.setContacts`);
    *  the frame loop runs until the limbs they moved have settled. */
   setContacts(contacts: readonly Contact[]): void;
+  /** Updates or clears the wireframe collision capsule overlay and schedules a redraw. */
+  setColliders?(colliders: ColliderOverlayData | null): void;
+  /** Returns overlay allocation and draw counts (for dormant verification). */
+  colliderOverlayStats?(): ColliderOverlayStats | null;
   /** Frames the tree that is on the canvas now. */
   frame(): void;
   /** Where the camera stands, or null before the first tree is framed. */
@@ -156,6 +193,10 @@ export async function createStage(
   let paired = false;
   let before: Orbit | null = null;
   let opening = false;
+  /* The side a single tree is framed from, where one was asked for. */
+  let side: Pick<Orbit, "yaw" | "elevation"> | null = null;
+  /* The tool that takes a plain press from the camera, where one is set. */
+  let tool: Tool | null = null;
   /* The held clock, or null on the page's own. `anchor` is the wall time
      the seconds were last advanced at, and null whenever elapsed time must
      not count: after a pause, a seek, a resume, or a hidden page. */
@@ -230,7 +271,7 @@ export async function createStage(
   const pose = (): boolean => {
     const hero = renderer.hero();
     if (hero === null) return false;
-    look(orbitOf(hero.position, hero.target));
+    look({ ...orbitOf(hero.position, hero.target), ...(paired ? null : side) });
     opening = paired;
     return true;
   };
@@ -264,9 +305,25 @@ export async function createStage(
   let pending = false;
   let submitted = false;
   let leaf = false;
-  let drag: { id: number; kind: "push" | "camera"; x: number; y: number } | null = null;
-  const touches = new Set<number>();
+  let drag: { id: number; kind: "push" | "camera" | "tool"; x: number; y: number } | null = null;
+  const touches = new Map<number, { x: number; y: number }>();
   let multi = false;
+  /** Where two fingers are and how far apart, in CSS pixels. */
+  const spread = () => {
+    const [a, b] = [...touches.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, apart: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
+  /** Two fingers hold the picture: apart or together moves the eye, and
+   *  the pair sliding carries the subject with it, as a shifted drag does. */
+  const pinch = (event: PointerEvent): void => {
+    if (!touches.has(event.pointerId)) return;
+    const was = touches.size === 2 ? spread() : null;
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (!was || orbit === null) return;
+    const now = spread();
+    const nearer = was.apart > 1 && now.apart > 1 ? scale(orbit, was.apart / now.apart) : orbit;
+    move(pan(nearer, now.x - was.x, now.y - was.y));
+  };
   const camera = () => orbit && lens(orbit, canvas.getBoundingClientRect(), canvas.width / canvas.height);
   const guide = () => {
     if (!stroke || !bounds) return;
@@ -305,6 +362,17 @@ export async function createStage(
     schedule();
     return tree;
   };
+  /** One tree is on the canvas again: a pair, if it was up, hands back the
+   *  camera and the clock it took. */
+  const single = (tree: Submitted) => {
+    if (paired) {
+      paired = opening = false;
+      clock = null;
+      if (before !== null) look(before);
+      before = null;
+    }
+    return tree;
+  };
   const sample = (event: PointerEvent, pressing: boolean) => {
     const next = bounds && camera()?.stroke(event, bounds, stroke);
     if (pressing && (!stroke || !next)) options.poke?.started(!next);
@@ -324,30 +392,40 @@ export async function createStage(
   const onPointerDown = (event: PointerEvent): void => {
     if (orbit === null) return;
     if (event.pointerType === "touch") {
-      touches.add(event.pointerId);
+      touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
       canvas.setPointerCapture(event.pointerId);
-      if ((touches.size > 1 && drag?.kind === "push") || multi) {
+      if (touches.size > 1 || multi) {
         multi = true;
+        // A second finger ends an edit the first had not committed, and
+        // the two together are the camera's.
+        if (drag?.kind === "tool") tool?.cancel();
         // Both fingers stay captured until their own up/cancel, even outside.
         drag = null;
         release();
         return;
       }
     }
-    if (drag?.kind === "push" || multi) return;
-    const kind = !drag && !event.shiftKey && armed() && event.button === 0 ? "push" : "camera";
+    if (drag?.kind === "push" || drag?.kind === "tool" || multi) return;
+    const plain = !drag && !event.shiftKey && event.button === 0 && !measuring && !paired;
+    const kind = plain && tool?.down(event) ? "tool" : plain && armed() ? "push" : "camera";
     release();
     drag = { id: event.pointerId, kind, x: event.clientX, y: event.clientY };
     if (event.pointerType !== "touch") canvas.setPointerCapture(event.pointerId);
     if (kind === "push") sample(event, true);
   };
   const onPointerMove = (event: PointerEvent): void => {
-    if (multi || orbit === null) return;
+    if (multi) return pinch(event);
+    // A finger alone is followed too, so a second lands beside where it is.
+    if (touches.has(event.pointerId)) touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (orbit === null) return;
     if (!drag) {
-      if (armed() && event.pointerType !== "touch" && !event.buttons) sample(event, false);
+      if (event.pointerType === "touch" || event.buttons) return;
+      if (tool && !measuring && !paired) tool.move(event, false);
+      else if (armed()) sample(event, false);
       return;
     }
     if (drag.id !== event.pointerId) return;
+    if (drag.kind === "tool") return tool?.move(event, true);
     if (drag.kind === "push") return sample(event, true);
     // Shift slides the subject across the picture; a bare drag walks round it.
     const step = event.shiftKey ? pan : turn;
@@ -359,21 +437,33 @@ export async function createStage(
     touches.delete(event.pointerId);
     if (!touches.size) multi = false;
     if (drag?.id !== event.pointerId) return;
-    if (drag.kind === "push") release();
-    else endDrag();
+    if (drag.kind === "push") return release();
+    const held = drag.kind === "tool";
+    endDrag();
+    // Only a lifted pointer commits: a cancelled or lost one does not.
+    if (!held) return;
+    if (event.type === "pointerup") tool?.up(event);
+    else tool?.cancel();
   };
   const leave = () => { if (!drag) release(); };
+  const dropTool = () => {
+    if (drag?.kind !== "tool") return;
+    endDrag();
+    tool?.cancel();
+  };
   const reset = () => {
     touches.clear();
     multi = false;
+    dropTool();
     endDrag();
     release();
   };
+  const ndc = (at: Pointer) => ndcOf(at, canvas.getBoundingClientRect());
   const visibility = () => { if (document.hidden) reset(); };
   const onWheel = (event: WheelEvent): void => {
     if (orbit === null) return;
     event.preventDefault();
-    if (drag?.kind === "push") return;
+    if (drag?.kind === "push" || drag?.kind === "tool") return;
     move(push(orbit, event.deltaY / WHEEL_NOTCH));
   };
 
@@ -383,10 +473,16 @@ export async function createStage(
   canvas.addEventListener("pointercancel", onPointerUp);
   canvas.addEventListener("lostpointercapture", onPointerUp);
   canvas.addEventListener("pointerleave", leave);
-  if (options.poke) {
+  /* A press the brush or a tool holds ends when the window is left; a
+     stage with neither listens for nothing. */
+  let watching = false;
+  const watch = () => {
+    if (watching) return;
+    watching = true;
     window.addEventListener("blur", reset);
     document.addEventListener("visibilitychange", visibility);
-  }
+  };
+  if (options.poke) watch();
   canvas.addEventListener("wheel", onWheel, { passive: false });
 
   return {
@@ -394,21 +490,27 @@ export async function createStage(
       enabled = value;
       if (!enabled) release();
     }),
-    setTree: (family) => {
-      const tree = replace(renderer.setTree(family));
-      if (paired) {
-        paired = opening = false;
-        clock = null;
-        if (before !== null) look(before);
-        before = null;
-      }
-      return tree;
+    setTool: (next) => {
+      dropTool();
+      if (next) watch();
+      tool = next;
     },
+    setEnvironmentPreview: (preview) => {
+      renderer.setEnvironmentPreview(preview);
+      schedule();
+    },
+    ray: (at) => renderer.worldRay(...ndc(at)),
+    pickEnvironment: (at) => renderer.pickEnvironment(...ndc(at)),
+    aim: (next) => {
+      side = next;
+    },
+    setTree: (family) => single(replace(renderer.setTree(family))),
     setPair: (first, second) => {
       // A session in flight draws one tree with its own camera between its awaits.
       if (measuring) throw new Error("a timing session is measuring the tree on the canvas: a pair waits for it");
       // The brush presses one tree; it lets go before a second stands beside it.
       release();
+      renderer.setColliders?.(null);
       const pair = renderer.setPair(first, second);
       // A capture asked of the single tree must not resolve with the pair in it.
       failCaptures(Error("capture-unavailable"));
@@ -447,8 +549,11 @@ export async function createStage(
         committed: () => growth.committed(),
         horizon: () => growth.horizon(),
         growTo: (age) => growth.growTo(age),
-        draw: (at) => replace(growth.draw(at)),
-        drawUnfolding: (at) => replace(growth.drawUnfolding ? growth.drawUnfolding(at) : growth.draw(at)),
+        draw: (at) => single(replace(growth.draw(at))),
+        drawUnfolding: (at) => single(replace(growth.drawUnfolding ? growth.drawUnfolding(at) : growth.draw(at))),
+        setObstacles: (obstacles) => growth.setObstacles(obstacles),
+        cut: (region) => growth.cut(region),
+        pickWood: (ray, tolerance) => growth.pickWood(ray, tolerance),
         dispose: () => growth.dispose(),
       };
     },
@@ -458,6 +563,11 @@ export async function createStage(
       schedule();
     },
     setContacts,
+    setColliders: (colliders) => {
+      renderer.setColliders?.(colliders);
+      schedule();
+    },
+    colliderOverlayStats: () => renderer.colliderOverlayStats?.() ?? null,
     setView: (view) => {
       renderer.setView(view);
       leaf = view === "leaf";
@@ -526,7 +636,7 @@ export async function createStage(
       document.removeEventListener("visibilitychange", onVisibility);
       canvas.removeEventListener("lostpointercapture", onPointerUp);
       canvas.removeEventListener("pointerleave", leave);
-      if (options.poke) {
+      if (watching) {
         window.removeEventListener("blur", reset);
         document.removeEventListener("visibilitychange", visibility);
       }

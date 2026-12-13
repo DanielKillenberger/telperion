@@ -35,12 +35,14 @@ pub(crate) mod twigs;
 mod cut_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod environment_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod spray_lod_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(all(test, feature = "geometry"))]
 mod uncapped_tests;
 
-pub(crate) use convert::{grow, tree_from_parts, SeasonPose};
+pub(crate) use convert::{grow, tree_from_parts, tree_with_owners, SeasonPose};
 #[allow(unused_imports)]
 pub(crate) use engine::{grow_closed_loop, GrownTree, GrowthSession};
 #[cfg(feature = "geometry")]
@@ -57,5 +59,7 @@ mod attachment_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod twig_shape_tests;
 
+#[cfg(test)]
+mod crown_tests;
 #[cfg(test)]
 mod side_light_tests;

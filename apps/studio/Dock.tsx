@@ -13,6 +13,8 @@ const paths = {
   panel: "M3 5h18v14H3Zm11 0v14",
   wind: "M3 8h9a3 3 0 1 0-3-3M2 12h17a2 2 0 1 0-2-2M4 16h10a2.5 2.5 0 1 1-2.5 2.5",
   link: "M10 6l2-2a5.65 5.65 0 0 1 8 8l-3 3M7 9l-3 3a5.65 5.65 0 0 0 8 8l2-2M8 16l8-8",
+  capsule: "M7 8a5 5 0 0 1 10 0v8a5 5 0 0 1-10 0Zm0 1h10M7 15h10",
+  download: "M12 4v11m0 0-4-4m4 4 4-4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2",
 };
 
 export function Icon({ name }: { name: keyof typeof paths }) {
@@ -27,7 +29,10 @@ export function Icon({ name }: { name: keyof typeof paths }) {
 export const position = (age: number) => age <= 80 ? (age - 1) * 4 : 316 + age - 80;
 export const years = (x: number) => x <= 316 ? 1 + Math.round(x / 4) : 80 + x - 316;
 
-export function AgeDial({ age, onChange }: { age: number; onChange: (age: number) => void }) {
+/** A year the dial marks: a cut scheduled into the tree's life. */
+export interface Mark { year: number; label: string; open(): void }
+
+export function AgeDial({ age, onChange, marks = [] }: { age: number; onChange: (age: number) => void; marks?: Mark[] }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [focusedEnd, setFocusedEnd] = useState<number | null>(null);
   const end = Math.max(300, age, focusedEnd ?? 0);
@@ -48,17 +53,21 @@ export function AgeDial({ age, onChange }: { age: number; onChange: (age: number
         }} />
       <span>{invalid ? "Use 1+" : "years"}</span>
     </div>
-    <input id="gd-age" aria-label="Age slider" aria-valuetext={age + " years"} type="range"
-      onFocus={() => setFocusedEnd(end)}
-      onBlur={() => setFocusedEnd(null)}
-      min={0} max={position(end)} step={1} value={position(age)}
-      onKeyDown={event => {
-        if (!event.key.startsWith("Arrow")) return;
-        event.preventDefault();
-        const older = event.key === "ArrowUp" || event.key === "ArrowRight";
-        onChange(Math.max(1, Math.min(end, age + (older ? 1 : -1))));
-      }}
-      onChange={e => onChange(years(e.target.valueAsNumber))} />
+    <div className="age-track">
+      <input id="gd-age" aria-label="Age slider" aria-valuetext={age + " years"} type="range"
+        onFocus={() => setFocusedEnd(end)}
+        onBlur={() => setFocusedEnd(null)}
+        min={0} max={position(end)} step={1} value={position(age)}
+        onKeyDown={event => {
+          if (!event.key.startsWith("Arrow")) return;
+          event.preventDefault();
+          const older = event.key === "ArrowUp" || event.key === "ArrowRight";
+          onChange(Math.max(1, Math.min(end, age + (older ? 1 : -1))));
+        }}
+        onChange={e => onChange(years(e.target.valueAsNumber))} />
+      {marks.map((mark, i) => <button key={i} className="age-mark" aria-label={mark.label} title={mark.label} onClick={mark.open}
+        style={{ "--at": position(Math.min(mark.year, end)) / position(end) } as CSSProperties}/>)}
+    </div>
     <div className="milestones line">{[10,40,80,150,250].map(n =>
       <button key={n} aria-pressed={age === n} onClick={() => onChange(n)}>{n}y</button>)}</div>
   </div>;
@@ -78,12 +87,13 @@ interface Props {
   busy: boolean;
   play(mode: "grow" | "year"): void;
   progress: string | null;
+  marks?: Mark[];
 }
 
 export function Dock(p: Props) {
   const wind = Math.round((p.scene?.windStrength ?? 0) * 100);
   return <section className="dock glass" aria-label="Stage controls">
-    <AgeDial age={p.age} onChange={p.setAge} />
+    <AgeDial age={p.age} onChange={p.setAge} marks={p.marks} />
     <div className="motion">
       <div className="line">
         <button className="accent" disabled={p.busy} onClick={() => p.play("grow")}><Icon name="grow"/>Grow In</button>

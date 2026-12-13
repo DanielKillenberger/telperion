@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { View } from "@telperion/render";
 import type { Guide, Stage } from "@telperion/render/rust-stage";
 import "./limb-poke.css";
@@ -48,7 +48,7 @@ export function useLimbPoke(stage: RefObject<Stage | null>, unavailable: string,
   return { events, escape, enabled, hint, overlay, select, drawer, unavailable };
 }
 
-export function LimbPoke({ tool }: { tool: ReturnType<typeof useLimbPoke> }) {
+export function LimbPoke({ tool, extra }: { tool: ReturnType<typeof useLimbPoke>; extra?: ReactNode }) {
   const { enabled, hint, drawer, unavailable } = tool;
   if (drawer) return null;
   return <>
@@ -75,6 +75,7 @@ export function LimbPoke({ tool }: { tool: ReturnType<typeof useLimbPoke> }) {
           </svg>Push branches
         </button>
       </div>
+      {extra}
       <span role="status" className={enabled && hint ? "glass poke-hint" : "poke-status"}>
         {unavailable || (!enabled ? "Drag to orbit" : hint === "reframe" ?
           "Reframe the tree to push branches." : "Drag across a branch, then let go.")}

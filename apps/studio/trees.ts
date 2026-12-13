@@ -104,6 +104,7 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
     const { form } = family.traits;
     const { light } = family.supernatural;
     if (form.limbLift === undefined) form.limbLift = 0;
+    if (form.apicalRelax === undefined) form.apicalRelax = 0;
     if (light.lustre === undefined) light.lustre = 0;
     if (light.throat === undefined) light.throat = 0;
     await check(family, false, signal);

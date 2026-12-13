@@ -165,8 +165,8 @@ pub struct Scene {
     /// everything else black, unlit. An instrument, off in every picture.
     mask: bool,
     section_roundness: f64,
-    /// The submitted leaf's bounding radius, which thinning measures its
-    /// size on screen by (fn-246).
+    /// The submitted leaf's characteristic thinning radius (`frame::thin_radius`),
+    /// which thinning measures its size on screen by (fn-246).
     leaf_radius: f32,
     /// The submitted leaf's margin band as a share of its area, by width.
     band_shares: BandShares,
@@ -457,7 +457,7 @@ impl Scene {
     /// and its margin band's area share. Every submission path sets it.
     pub(crate) fn set_leaf(&mut self, element: &telperion_core::foliage::Element) {
         self.section_roundness = element.section_roundness;
-        self.leaf_radius = crate::select::frame::sphere(element)[3];
+        self.leaf_radius = crate::select::frame::thin_radius(element);
         self.band_shares = BandShares::of(element);
     }
 

@@ -119,7 +119,7 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
     if (!local && current.current !== steps[head].params) {
       setError("pending · Wait for the model edit to finish.");
       seed(String(current.current.seed));
-      return;
+      return false;
     }
     const pending = gestures.current;
     const from = pending && pending.step === local?.head ? pending.params : current.current;
@@ -129,7 +129,7 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
       if ("/age" in set || "/skeleton/seed" in set || next.preset !== current.current.preset) {
         setError("brief-row · Disconnect to switch tree, age or seed.");
         seed(String(current.current.seed));
-        return;
+        return false;
       }
       window.clearTimeout(timer.current);
       gestures.current = null;
@@ -140,11 +140,11 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
           void sync({op:"apply_patch",step:local.head,set});
         },120);
       }
-      return;
+      return true;
     }
     const unchanged = next.preset === current.current.preset && Object.keys(set).length === 0;
     const missing = unchanged ? uncited(steps[head]) : [];
-    if (unchanged && !missing.length) return;
+    if (unchanged && !missing.length) return true;
     const rows: Record<string,string> = {};
     const guarded = unchanged ? missing : next.preset !== current.current.preset ? guardedOverrides(next)
       : Object.keys(set).filter(path => path.startsWith("/traits/wood/"));
@@ -152,12 +152,13 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
       const citation = source ?? window.prompt("Source for " + guarded.join(", "))?.trim();
       if (!citation) {
         setError("unsourced · " + guarded.join(", "));
-        return;
+        return false;
       }
       for (const path of guarded) rows[path] = citation;
     }
     setError("");
     commit(branch(steps,head,next,"Studio",rows));
+    return true;
   },[commit,seed,sync]);
 
   function disconnect() {

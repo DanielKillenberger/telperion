@@ -1,6 +1,6 @@
 {
   "name": "telperion",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "A procedural tree generator with seeded specimens and named species presets: one Rust core grows every tree botanically through one cycle, on the CPU, and serves surface meshes, instanced foliage, structural data and a spatial field; the device draws the tree.",
   "keywords": [
     "procedural",
@@ -63,16 +63,16 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "npm run wasm:build && npm run render:build && vite --config vite.site.config.ts",
+    "dev": "npm run wasm:build && npm run render:build && npm run studio-export:build && vite --config vite.site.config.ts",
     "prebuild": "node -e \"import('node:fs').then(f => f.rmSync('dist', { recursive: true, force: true }))\"",
     "build": "npm run wasm:build && tsc -p tsconfig.build.json && tsc -p tsconfig.three.json && vite build",
-    "site:build": "cargo build --release --target wasm32-unknown-unknown -p telperion-wasm && npm run render:build && vite build --config vite.site.config.ts",
+    "site:build": "cargo build --release --target wasm32-unknown-unknown -p telperion-wasm && npm run render:build && npm run studio-export:build && vite build --config vite.site.config.ts",
     "test:dist": "node scripts/test-dist.mjs",
     "test:bindings": "node scripts/test-bindings.mjs",
     "test:three": "node scripts/test-three.mjs",
-    "pretest": "npm run wasm:build && npm run render:build",
+    "pretest": "npm run wasm:build && npm run render:build && npm run studio-export:build",
     "test": "vitest run",
-    "pretypecheck": "npm run render:build",
+    "pretypecheck": "npm run render:build && npm run studio-export:build",
     "typecheck": "tsc --noEmit",
     "rust:build": "cargo build --release --workspace && cargo build --release --target wasm32-unknown-unknown -p telperion-wasm",
     "rust:test": "cargo test --release --workspace",
@@ -80,11 +80,14 @@
     "migration:reference": "node scripts/export-reference.mjs",
     "wasm:build": "node scripts/build-wasm.mjs",
     "render:build": "node scripts/build-render.mjs",
+    "studio-export:build": "node scripts/build-studio-export.mjs",
+    "studio:export:verify": "node scripts/test-studio-export.mjs",
     "test:render": "node scripts/test-render.mjs",
     "test:landscape": "node scripts/test-landscape.mjs",
     "bench:landscape": "node scripts/bench-landscape.mjs"
   },
   "devDependencies": {
+    "gltf-validator": "2.0.0-dev.3.10",
     "playwright": "^1.63.0",
     "typescript": "5.7.2",
     "vite": "^6.0.0",
