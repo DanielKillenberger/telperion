@@ -1,6 +1,7 @@
 import { WebRenderer, type WebGrowth } from "./render/telperion_render.js";
 import { loadModule } from "./module";
 import { packContacts, type Contact } from "./contact";
+import type { CutOutcome, CutRegion, EnvironmentPick, Obstacle, Preview, Ray, WoodHit } from "./environment";
 import type { Family } from "telperion/presets";
 import { wire } from "telperion/internal/wire";
 
@@ -153,11 +154,23 @@ export interface Growth {
    *  before anything moves; a failure spends the tree. */
   growTo(age: number): number;
   /** Puts the tree drawn at `at`, within its last year (full four-season
-   *  phenology), on the canvas in place of the tree there. */
+   *  phenology), on the canvas in place of the tree there. Over a pair it
+   *  is the way back, as `setTree` is. */
   draw(at: number): Submitted;
   /** Puts the tree drawn at `at` for continuous multi-year `grow in`
    *  time-lapse (smooth shoot elongation with steady foliage, no blinking). */
   drawUnfolding?(at: number): Submitted;
+  /** Replaces the obstacles standing in the tree's light from the next
+   *  year on. Throws by name for a shape the module does not know; one
+   *  around the tree's base fails the next `growTo`. */
+  setObstacles(obstacles: readonly Obstacle[]): void;
+  /** Removes the wood inside `region` from the last year grown, in its
+   *  summer pose, and returns what went: zeros where it met no wood.
+   *  Throws the core's words for a cut that leaves no tree. */
+  cut(region: CutRegion): CutOutcome;
+  /** The living summer wood a ray meets first, widened by `tolerance`
+   *  metres a metre, or null. */
+  pickWood(ray: Ray, tolerance: number): WoodHit | null;
   /** Lets the growth state go. */
   dispose(): void;
 }
@@ -171,8 +184,8 @@ export interface Renderer {
   /** Two trees side by side on this canvas and device, the first on the
    *  left, each lighting the other. Throws the generator's or the
    *  renderer's words for either family, and what was on the canvas stays.
-   *  Views other than whole, growth draws, contacts and timing belong to one
-   *  tree and throw while a pair is up. */
+   *  Views other than whole, contacts and timing belong to one tree and
+   *  throw while a pair is up; a growth's draw puts its one tree back. */
   setPair(first: Family, second: Family): PairSubmitted;
   /** Holds the light's and the dew's time at `seconds` on every tree up,
    *  whatever the wind does, until another is stated. Throws for a time
@@ -195,6 +208,15 @@ export interface Renderer {
    *  until they settle. Throws the renderer's words for an invalid contact,
    *  keeping the contacts already held. */
   setContacts(contacts: readonly Contact[]): void;
+  /** Shows Studio's obstacles and cuts over the single tree, or nothing
+   *  for null. Throws by name for a shape the module does not know,
+   *  keeping the preview already up. */
+  setEnvironmentPreview(preview: Preview | null): void;
+  /** The ray from the eye through a point of the canvas, -1 to 1 with +Y
+   *  up, by the camera the next frame is drawn from. */
+  worldRay(ndcX: number, ndcY: number): Ray;
+  /** The previewed obstacle under that point of the canvas, or null. */
+  pickEnvironment(ndcX: number, ndcY: number): EnvironmentPick | null;
   /** Updates or clears the wireframe collision capsule overlay on the solo tree. */
   setColliders?(colliders: ColliderOverlayData | null): void;
   /** Returns overlay allocation and draw counts (for dormant verification). */
@@ -269,6 +291,11 @@ export async function createRenderer(
         drawUnfolding: (at) => JSON.parse(
           (renderer as unknown as { drawUnfolding(g: WebGrowth, t: number): string }).drawUnfolding(handle, at),
         ) as Submitted,
+        setObstacles: (obstacles) => handle.setObstacles(JSON.stringify(obstacles)),
+        cut: (region) => JSON.parse(handle.cut(JSON.stringify(region))) as CutOutcome,
+        pickWood: ({ origin, direction }, tolerance) => JSON.parse(
+          handle.pickWood(origin[0], origin[1], origin[2], direction[0], direction[1], direction[2], tolerance),
+        ) as WoodHit | null,
         dispose: () => handle.free(),
       };
     },
@@ -276,6 +303,9 @@ export async function createRenderer(
     scene: () => JSON.parse(renderer.scene()) as SceneRow,
     setScene: (row) => renderer.setScene(JSON.stringify(row)),
     setContacts: (contacts) => renderer.setContacts(packContacts(contacts)),
+    setEnvironmentPreview: (preview) => renderer.setEnvironmentPreview(preview && JSON.stringify(preview)),
+    worldRay: (x, y) => JSON.parse(renderer.worldRay(x, y)) as Ray,
+    pickEnvironment: (x, y) => JSON.parse(renderer.pickEnvironment(x, y)) as EnvironmentPick | null,
     setColliders: (colliders) => {
       if (colliders === null || colliders.runs.length === 0) {
         renderer.setColliders(new Float32Array(0), new Uint32Array(0));

@@ -18,6 +18,7 @@
     "./module": "./module.ts",
     "./camera": "./camera.ts",
     "./contact": "./contact.ts",
+    "./environment": "./environment.ts",
     "./metrics": "./metrics.ts"
   },
   "dependencies": {

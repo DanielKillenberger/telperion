@@ -184,6 +184,9 @@ pub struct GrowthSession {
     family: Family,
     horizon: u32,
     inner: pipeline::grow::GrowthSession,
+    /// The summer wood a pointer picks from, made on the first pick after
+    /// a year or a cut and let go by the next (`pick_wood`).
+    wood: Option<pick::Wood>,
 }
 
 impl GrowthSession {
@@ -205,6 +208,7 @@ impl GrowthSession {
             family,
             horizon: age as u32,
             inner,
+            wood: None,
         })
     }
 
@@ -233,6 +237,7 @@ impl GrowthSession {
     /// region and loses all it carried beyond. The years that follow answer
     /// the wound by the family's own traits.
     pub fn cut(&mut self, region: &crate::Solid) -> Result<crate::CutOutcome> {
+        self.wood = None;
         self.inner.cut(region)
     }
 
@@ -262,6 +267,7 @@ impl GrowthSession {
             });
         }
         let target = age.ceil() as u32;
+        self.wood = None;
         self.inner.try_grow_to(target)?;
         if self.inner.committed() == self.horizon {
             self.inner.release_growth_scratch();
@@ -354,6 +360,10 @@ impl GrowthSession {
         self.drawn_with_season(season, pipeline::Detail::FULL)
     }
 }
+
+#[path = "mesh_pick.rs"]
+mod pick;
+pub use pick::WoodHit;
 
 #[cfg(test)]
 #[path = "mesh_detail_tests.rs"]

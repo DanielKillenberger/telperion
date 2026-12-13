@@ -345,6 +345,44 @@ pub fn convert_to_tree_parts(
     season: SeasonPose,
     min_wood_radius: f64,
 ) -> Result<Tree> {
+    convert_parts(
+        arena,
+        light,
+        pose,
+        age,
+        traits,
+        canopy,
+        has_rosette_or_bases,
+        flowering,
+        scale,
+        bias,
+        seed,
+        season,
+        min_wood_radius,
+        None,
+    )
+}
+
+/// `convert_to_tree_parts`, telling `owners` the arena segment each wood
+/// node was emitted for, node by node (`u32::MAX` for the root), where a
+/// caller maps drawn wood back to the wood the grower holds.
+#[allow(clippy::too_many_arguments)]
+fn convert_parts(
+    arena: &Arena,
+    light: &LightField,
+    pose: &SaggedPose,
+    age: u32,
+    traits: &Traits,
+    canopy: &CanopyParams,
+    has_rosette_or_bases: bool,
+    flowering: f64,
+    scale: f64,
+    bias: SupernaturalParams,
+    seed: u32,
+    season: SeasonPose,
+    min_wood_radius: f64,
+    mut owners: Option<&mut Vec<u32>>,
+) -> Result<Tree> {
     let segs = &arena.segs;
     let n = segs.len();
     let is_main = try_mark_main_stem(segs)?;
@@ -392,6 +430,9 @@ pub fn convert_to_tree_parts(
     root.kind = NodeKind::Structural;
     root.stem = false;
     nodes.push(root);
+    if let Some(owners) = owners.as_deref_mut() {
+        owners.push(u32::MAX);
+    }
     frames.push([0.0, 1.0, 0.0, 1.0, 0.0, 0.0]);
     keys.push(
         segs.first()
@@ -648,6 +689,9 @@ pub fn convert_to_tree_parts(
                 node.codominant = codominance(r, par_r);
             }
             nodes.push(node);
+            if let Some(owners) = owners.as_deref_mut() {
+                owners.push(i as u32);
+            }
             frames.push([
                 h_y.x as f32,
                 h_y.y as f32,
@@ -749,6 +793,38 @@ pub(crate) fn tree_from_parts(
         season,
         input.min_wood_radius,
     )
+}
+
+/// The summer tree `tree_from_parts` converts, with the arena segment each
+/// of its wood nodes was emitted for (`convert_parts`).
+pub(crate) fn tree_with_owners(
+    arena: &Arena,
+    light: &LightField,
+    pose: &SaggedPose,
+    age: u32,
+    traits: &Traits,
+    input: &GrowInput<'_>,
+) -> Result<(Tree, Vec<u32>)> {
+    let has_rosette_or_bases = input.canopy.rosette_fronds > 0.0
+        || (input.canopy.leaf_bases > 0.0 && input.canopy.leaf_base_length > 0.0);
+    let mut owners = Vec::new();
+    let tree = convert_parts(
+        arena,
+        light,
+        pose,
+        age,
+        traits,
+        &input.canopy,
+        has_rosette_or_bases,
+        flowering_share(input),
+        effective_scale(input),
+        input.bias_supernatural,
+        input.seed,
+        SeasonPose::summer(),
+        input.min_wood_radius,
+        Some(&mut owners),
+    )?;
+    Ok((tree, owners))
 }
 
 /// Stage 2 entry point: validate inputs, run closed-loop growth, and convert into `Tree`.

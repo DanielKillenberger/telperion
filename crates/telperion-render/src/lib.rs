@@ -13,8 +13,12 @@ mod compile_size;
 mod curve;
 mod device;
 mod encoder;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod environment;
 mod foliage;
 mod forest;
+#[cfg(target_arch = "wasm32")]
+mod guides;
 #[cfg(not(target_arch = "wasm32"))]
 mod headless;
 mod light;
@@ -180,6 +184,9 @@ pub struct Renderer {
     /// targets again rather than drawing from invalid ones (fn-212 task 10,
     /// host decision 2).
     frame_failed: std::sync::Arc<std::sync::Mutex<Option<String>>>,
+    /// Studio's scene guides, while its editor has something to show.
+    #[cfg(target_arch = "wasm32")]
+    guides: Option<guides::Guides>,
 }
 
 enum Layer<'a> {
@@ -260,6 +267,8 @@ impl Renderer {
             bounds: None,
             level_deviations: Vec::new(),
             surface,
+            #[cfg(target_arch = "wasm32")]
+            guides: None,
         }
     }
 
@@ -917,6 +926,10 @@ impl Renderer {
                 view => self.scene.draw(&mut pass, view, self.figure),
             }
         };
+        #[cfg(target_arch = "wasm32")]
+        if let Some(guides) = &self.guides {
+            guides.set_frame(&self.gpu, camera, viewport);
+        }
         let vegetation = {
             // The last pass of the frame, and so the one that resolves the
             // samples into the picture a reader gets.
@@ -935,6 +948,11 @@ impl Renderer {
                     let opaque = tree + self.organ.draw(&mut pass, view, wind_group);
                     // Both crowns write depth before either adds translucent drops.
                     let result = match layer {
+                        #[cfg(target_arch = "wasm32")]
+                        Layer::Solo => {
+                            opaque + self.dew(&mut pass) + self.guides(&mut pass, untimed)
+                        }
+                        #[cfg(not(target_arch = "wasm32"))]
                         Layer::Solo => opaque + self.dew(&mut pass),
                         Layer::First(_) => opaque,
                         Layer::Last(first, _) => {

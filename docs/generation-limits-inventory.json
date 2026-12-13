@@ -3754,5 +3754,35 @@
     "site": ". min ( 8 )",
     "classification": "algorithm",
     "reason": "Extra limb-map samples along one long segment of a simulated run; a coarser sample only maps a floret to a neighbouring limb."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh_pick.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized closest-point coordinate along a drawn wood segment stays within its endpoints; a pick query, it grows nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh_pick.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized closest-point coordinate along a drawn wood segment stays within its endpoints; a pick query, it grows nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh_pick.rs",
+    "site": ". max ( 1e - 300 )",
+    "classification": "numeric",
+    "reason": "Positive-denominator guard in the ray-to-segment distance of Studio's wood pick; it reads the grown tree and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh_pick.rs",
+    "site": ". max ( 1e - 300 )",
+    "classification": "numeric",
+    "reason": "Positive-denominator guard in the ray-to-segment distance of Studio's wood pick; it reads the grown tree and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh_pick.rs",
+    "site": "if ! sound | | ! tolerance . is_finite ( ) | | tolerance < 0 . 0 {",
+    "classification": "parameter",
+    "reason": "Named validation of a pick query's ray and tolerance rejects invalid input explicitly; it does not truncate generation."
   }
 ]

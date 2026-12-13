@@ -40,7 +40,7 @@ mod tests;
 #[cfg(all(test, feature = "geometry"))]
 mod uncapped_tests;
 
-pub(crate) use convert::{grow, tree_from_parts, SeasonPose};
+pub(crate) use convert::{grow, tree_from_parts, tree_with_owners, SeasonPose};
 #[allow(unused_imports)]
 pub(crate) use engine::{grow_closed_loop, GrownTree, GrowthSession};
 #[cfg(feature = "geometry")]
