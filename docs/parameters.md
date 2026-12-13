@@ -2849,6 +2849,16 @@ How far a petal bends along its length, as a share of its length at the tip: pos
 - dormant: no age flowering
 - blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
+### `/bloom/petalNotch`
+
+Depth of the central cleft between two rounded petal shoulders. At zero the petal ends in its original point.
+
+- real, share of the petal length, [0, 0.5], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 20, as invalid input `bloom petal notch`
+- dormant: no age flowering
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
 ### `/bloom/stamens`
 
 Stamens in a floret, a ring of filaments standing up inside its petals. The fractional part is the last stamen's size, so a walk across counts grows one in by degree; zero is none.
@@ -4504,6 +4514,15 @@ Annual recovery toward the lateral pitch in shade, in radians per unit of vertic
 - real, rad, [0, 0.25], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 38, as invalid value `limbLift`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/apicalRelax`
+
+Share of apical control a tree gives up toward lateral parity as its height nears heightScale; dormant at zero.
+
+- real, -, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 39, as invalid value `apicalRelax`
 - blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
 
 ## `/traits/roots`

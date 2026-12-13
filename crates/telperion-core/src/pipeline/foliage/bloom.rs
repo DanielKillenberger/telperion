@@ -11,7 +11,7 @@
 //! its draw, the last floret and the last petal by their counts' fractions,
 //! and the season scales a floret in and out, so a floret leaves at size
 //! zero and nothing pops.
-use super::{build_element, packed::Reference, BloomParams, Element, ElementParams, Instances};
+use super::{packed::Reference, BloomParams, Element, ElementParams, Instances};
 use crate::support::contract::{child, draw};
 use crate::{
     math::{Transcendental, Vec3},
@@ -94,24 +94,27 @@ pub(crate) fn now(p: &BloomParams, season: Option<f64>) -> f64 {
 /// with the stamens on every level finer than their reach.
 pub(crate) fn element(p: &BloomParams) -> Result<Element> {
     crate::catalogue::check(BloomParams::CHECKS, p, crate::catalogue::Site::Bloom)?;
-    let petal = build_element(ElementParams {
-        connector_length: p.petal_length * 0.05,
-        length: p.petal_length,
-        width: p.petal_width,
-        widest_at: p.petal_widest,
-        base_fullness: 0.85,
-        tip_sharpness: 1.0,
-        cup: p.petal_cup,
-        // The blade's curl bends toward its face, which looks in at the
-        // floret's axis, so the row turns it over: positive flares out.
-        curl: -p.petal_curl,
-        lobe_count: 0,
-        lobe_depth: 0.0,
-        section_roundness: 0.0,
-        axial_segments: 4,
-        cross_segments: 2,
-        card: false,
-    })?;
+    let petal = super::element::blade(
+        ElementParams {
+            connector_length: p.petal_length * 0.05,
+            length: p.petal_length,
+            width: p.petal_width,
+            widest_at: p.petal_widest,
+            base_fullness: 0.85,
+            tip_sharpness: 1.0,
+            cup: p.petal_cup,
+            // The blade's curl bends toward its face, which looks in at the
+            // floret's axis, so the row turns it over: positive flares out.
+            curl: -p.petal_curl,
+            lobe_count: 0,
+            lobe_depth: 0.0,
+            section_roundness: 0.0,
+            axial_segments: 4,
+            cross_segments: 2,
+            card: false,
+        },
+        p.petal_notch,
+    )?;
     let count = p.petals.ceil() as usize;
     let last = p.petals - (count - 1) as f64;
     let (s, c) = p.open.to_radians().sin_cos_fixed();
@@ -506,5 +509,7 @@ mod ground;
 mod stalk;
 #[cfg(test)]
 use stalk::{PEDICEL, RACHIS as RACHIS_VERTEX, RACHIS_LEVEL, RACHIS_LEVELS, RIBBON, RINGS, SIDES};
+#[cfg(test)]
+mod notch_tests;
 #[cfg(test)]
 mod tests;

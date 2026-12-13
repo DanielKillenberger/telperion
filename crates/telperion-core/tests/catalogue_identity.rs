@@ -71,7 +71,9 @@ fn every_preset_is_the_family_it_was() {
         // Two Trees redesign adds three rows and recalibrates both legends.
         // Root calibration appends wires 449–455 across the catalogue.
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
-        6_194_145_083_064_762_320,
+        // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
+        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
+        10_275_201_574_052_662_292,
         "{}",
         digest(&text)
     );
@@ -145,7 +147,9 @@ fn every_walk_is_the_walk_it_was() {
         // Two Trees redesign adds three rows and recalibrates both legends.
         // Root calibration appends wires 449–455 across the catalogue.
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
-        16_397_855_947_262_850_669,
+        // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
+        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
+        13_220_119_826_820_920_391,
         "{}",
         digest(&text)
     );
@@ -188,7 +192,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // Two Trees redesign adds three rows and recalibrates both legends.
         // Root calibration appends wires 449–455 across the catalogue.
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
-        1_770_892_644_927_614_535,
+        // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
+        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
+        3_231_271_872_117_043_947,
         "{}",
         digest(&text)
     );
@@ -259,7 +265,9 @@ fn every_refusal_is_the_refusal_it_was() {
         // Two Trees redesign adds three rows and recalibrates both legends.
         // Root calibration appends wires 449–455 across the catalogue.
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
-        1_905_932_276_897_008_099,
+        // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
+        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
+        8_124_008_888_880_812_481,
         "{}",
         digest(&text)
     );
