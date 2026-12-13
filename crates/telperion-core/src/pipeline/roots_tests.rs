@@ -1423,7 +1423,7 @@ fn trunk_buttress_walks_continuously_with_plate_and_count() {
     // Crossing an integer root count (5.999 -> 6.001) introduces the new rib continuously.
     let mut c_lo = base.clone();
     c_lo.traits.roots.count = 5.999;
-    let mut c_hi = base;
+    let mut c_hi = base.clone();
     c_hi.traits.roots.count = 6.001;
     let g_lo = ground_profile(&c_lo);
     let g_hi = ground_profile(&c_hi);
@@ -1435,5 +1435,57 @@ fn trunk_buttress_walks_continuously_with_plate_and_count() {
     assert!(
         max_count_jump < 0.001,
         "count 5.999 -> 6.001 jumped trunk ground profile by {max_count_jump:.5} m"
+    );
+
+    // Walking root reach across 0 -> 0.0002 -> 0.005 transitions trunk ribs and valley
+    // flare continuously with zero jump at the zero-reach boundary.
+    let mut r_zero = base.clone();
+    r_zero.traits.roots.reach = 0.0;
+    let mut r_tiny = base.clone();
+    r_tiny.traits.roots.reach = 0.0002;
+    let mut r_small = base.clone();
+    r_small.traits.roots.reach = 0.005;
+    let g_r0 = ground_profile(&r_zero);
+    let g_rt = ground_profile(&r_tiny);
+    let g_rs = ground_profile(&r_small);
+    let max_reach_zero_jump = g_r0
+        .iter()
+        .zip(&g_rt)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0_f64, f64::max);
+    assert!(
+        max_reach_zero_jump < 1e-4,
+        "reach 0 -> 0.0002 jumped trunk ground profile by {max_reach_zero_jump:.6} m"
+    );
+    let max_reach_step_jump = g_rt
+        .iter()
+        .zip(&g_rs)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0_f64, f64::max);
+    assert!(
+        max_reach_step_jump < 5e-4,
+        "reach 0.0002 -> 0.005 jumped trunk ground profile by {max_reach_step_jump:.6} m"
+    );
+
+    // With active roots and `flare_radius == 1.0`, `flare_falloff` remains strictly dormant
+    // (docs/parameters.md) and leaves collars and trunk vertices bit-identical.
+    let mut f_short = base.clone();
+    f_short.surface.flare_radius = 1.0;
+    f_short.surface.flare_falloff = 0.04;
+    let mut f_tall = f_short.clone();
+    f_tall.surface.flare_falloff = 0.25;
+    let b_short = pipeline::build(&f_short, Request::drawn()).unwrap();
+    let b_tall = pipeline::build(&f_tall, Request::drawn()).unwrap();
+    let c_short = b_short.outputs.curve.as_ref().unwrap();
+    let c_tall = b_tall.outputs.curve.as_ref().unwrap();
+    assert!(!c_short.collars.is_empty());
+    assert_eq!(
+        c_short.collars, c_tall.collars,
+        "flare_falloff must be dormant when flare_radius == 1.0"
+    );
+    assert_eq!(
+        ground_profile(&f_short),
+        ground_profile(&f_tall),
+        "trunk ground profile must not change with flare_falloff when flare_radius == 1.0"
     );
 }

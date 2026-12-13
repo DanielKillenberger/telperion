@@ -28,7 +28,7 @@ const FLAG_ROOT: u32 = 1;
 const FLAG_TRUNK: u32 = 2;
 const FLAG_FINE_TWIG: u32 = 4;
 const FLAG_SURFACE_ROOT: u32 = 8;
-const FLAG_TRUNK_COLLARS: u32 = 16;
+pub(super) const FLAG_TRUNK_COLLARS: u32 = 16;
 const MAX_LOCAL_LIMB: u32 = 0x00FF_FFFF;
 
 /// Location of one tree's curve segments inside a `ForestCurveArena` page.
@@ -189,8 +189,12 @@ impl CurvePage {
     }
 }
 
-fn pack_collars(curve: &Curve, points: &mut Vec<[u32; POINT_WORDS]>) -> Option<f64> {
-    if curve.collars.is_empty() {
+fn pack_collars(
+    curve: &Curve,
+    points: &mut Vec<[u32; POINT_WORDS]>,
+    keep_first: bool,
+) -> Option<f64> {
+    if !keep_first || curve.collars.is_empty() {
         return None;
     }
     let first_run = curve.runs.first()?;
@@ -293,7 +297,11 @@ pub(super) fn pack_tree_curve(
         .filter(|r| r.count >= 2 && (keep_all || r.largest_radius >= WOOD_CURVE_MIN_RADIUS));
     let mut points = Vec::new();
     let mut segments = Vec::new();
-    let collar_rise = pack_collars(curve, &mut points);
+    let keep_first = curve
+        .runs
+        .first()
+        .is_some_and(|r| r.count >= 2 && (keep_all || r.largest_radius >= WOOD_CURVE_MIN_RADIUS));
+    let collar_rise = pack_collars(curve, &mut points, keep_first);
     for run in kept_runs {
         let start = run.first as usize;
         let end = start.saturating_add(run.count as usize);
@@ -344,7 +352,7 @@ pub(crate) fn pack_detail_tree_curve(
 ) -> (Vec<[u32; POINT_WORDS]>, Vec<CurveSegmentGpu>) {
     let mut points = Vec::new();
     let mut segments = Vec::new();
-    let collar_rise = pack_collars(curve, &mut points);
+    let collar_rise = pack_collars(curve, &mut points, true);
     let has_coarse = curve
         .runs
         .iter()

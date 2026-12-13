@@ -431,23 +431,30 @@ fn trunk_buttress_swells_at_root_azimuth_recesses_in_valleys_and_has_exact_norma
     assert!((pos_hi_z.z.abs() - 0.30).abs() < 1e-12);
     assert!((nrm_hi_x - Vec3::X).length() < 1e-12);
 
-    // Exact analytical normal check against finite differences on a rib flank at y = 0.25.
-    let y = 0.25;
+    // Exact analytical normal check against finite differences above and below grade.
     let theta = 0.22;
     let eps = 1e-6;
-    let p_mid = make_pt(y);
-    let (_, n_analytic) = curve.vertex(&p_mid, theta, 0.0, true, false);
-    let d_theta = (curve.vertex(&p_mid, theta + eps, 0.0, true, false).0
-        - curve.vertex(&p_mid, theta - eps, 0.0, true, false).0)
-        * (0.5 / eps);
-    let d_y = (curve.vertex(&make_pt(y + eps), theta, 0.0, true, false).0
-        - curve.vertex(&make_pt(y - eps), theta, 0.0, true, false).0)
-        * (0.5 / eps);
-    let n_fd = d_theta.cross(d_y).normalized();
-    assert!(
-        n_analytic.dot(n_fd) > 0.999999,
-        "analytical buttress normal {n_analytic:?} disagreed with finite-difference {n_fd:?}"
-    );
+    for y in [0.25, -0.01, -0.05] {
+        let p_mid = make_pt(y);
+        let (_, n_analytic) = curve.vertex(&p_mid, theta, 0.0, true, false);
+        let d_theta = (curve.vertex(&p_mid, theta + eps, 0.0, true, false).0
+            - curve.vertex(&p_mid, theta - eps, 0.0, true, false).0)
+            * (0.5 / eps);
+        let d_y = (curve.vertex(&make_pt(y + eps), theta, 0.0, true, false).0
+            - curve.vertex(&make_pt(y - eps), theta, 0.0, true, false).0)
+            * (0.5 / eps);
+        let n_fd = d_theta.cross(d_y).normalized();
+        assert!(
+            n_analytic.dot(n_fd) > 0.999999,
+            "y={y}: analytical buttress normal {n_analytic:?} disagreed with finite-difference {n_fd:?}"
+        );
+        if y < 0.0 {
+            assert!(
+                n_analytic.y.abs() < 1e-12,
+                "y={y}: below-grade constant buttress must have zero vertical normal slope, got {n_analytic:?}"
+            );
+        }
+    }
 
     // Non-trunk runs (branches and roots) never receive trunk buttress modulation.
     let (pos_branch, _) = curve.vertex(&p0, 0.0, 0.0, false, false);

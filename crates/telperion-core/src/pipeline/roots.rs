@@ -652,6 +652,7 @@ fn build_with_reach_scale(
                     presence: sec.presence,
                     width_a: sec.width_a,
                     height_b: sec.height_b,
+                    reach: reach_m,
                 }),
                 samples,
             });

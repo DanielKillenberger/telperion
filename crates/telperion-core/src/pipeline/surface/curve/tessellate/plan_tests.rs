@@ -347,3 +347,47 @@ fn a_shaped_cell_has_no_gravity_ellipse() {
     let coarse = curve.plan_coarse(0, &world, 0.000007).unwrap().unwrap();
     assert_eq!(coarse.rings[0].sides, 384);
 }
+
+#[test]
+fn buttress_vertical_subdivision_holds_error_on_stretch_past_rise() {
+    use crate::pipeline::surface::buttress::TrunkCollar;
+
+    let cases = [
+        // Straight 1 m stretch extending 4x above a 0.25 m buttress rib.
+        (1.0, 0.25_f32, 0.125_f32, 1000.0, 15.625, 0.015625),
+        // Straight 1 m stretch with 40 mm rib at 1000 px/m and 0.5 px error.
+        (1.0, 0.25_f32, 0.04_f32, 1000.0, 0.5, 0.0005),
+    ];
+    for (len, rise, amp, ppm, px_err, max_m_err) in cases {
+        let mut points = straight(2, len);
+        for p in &mut points {
+            p.radius = 0.25;
+        }
+        let (mut curve, viewer) = taper_fixture(points, ppm);
+        curve.collars.push(TrunkCollar {
+            dir_x: 1.0,
+            dir_z: 0.0,
+            sharpness: 16.0,
+            amplitude: amp,
+            rise,
+        });
+        let plan = curve.plan(0, &viewer, px_err).unwrap();
+        let pieces = (plan.rings.len() - 1) as f64;
+        let crest = |y: f64| -> f64 {
+            let t = (y / f64::from(rise)).clamp(0.0, 1.0);
+            let om = 1.0 - t;
+            0.25 + f64::from(amp) * om * om
+        };
+        for s in 0..(plan.rings.len() - 1) {
+            let y0 = len * (s as f64) / pieces;
+            let y1 = len * ((s + 1) as f64) / pieces;
+            let ym = 0.5 * (y0 + y1);
+            let chord = 0.5 * (crest(y0) + crest(y1));
+            let err = (crest(ym) - chord).abs();
+            assert!(
+                err <= max_m_err + 1e-9,
+                "len={len} rise={rise} amp={amp} pieces={pieces}: piece {s} midpoint error {err:.6} m exceeded {max_m_err:.6} m"
+            );
+        }
+    }
+}

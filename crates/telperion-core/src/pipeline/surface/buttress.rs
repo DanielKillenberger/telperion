@@ -30,8 +30,18 @@ pub struct TrunkCollar {
     pub rise: f32,
 }
 
+/// Smooth reach fade `∈ [0, 1]` so trunk buttresses and valley recession vanish
+/// continuously as grown lateral reach approaches zero (`reach -> 0` or extreme
+/// biomass caps), while staying identically `1.0` for established roots (`>= 0.25 r0`).
+fn reach_fade(reach: f64, r0: f64) -> f64 {
+    if r0 <= 0.0 || reach <= 0.0 {
+        return 0.0;
+    }
+    smoothstep(0.0, 0.25 * r0, reach)
+}
+
 /// Effective plate share reconstructed continuously from grown primary root collars:
-/// `Σ (a_k b_k²) / r0³ ∈ [0, 1]`. Zero when no primary roots exist.
+/// `Σ (a_k b_k² · reach_fade) / r0³ ∈ [0, 1]`. Zero when no primary roots exist.
 fn plate_eff(tree: &Tree, r0: f64) -> f64 {
     if r0 <= 0.0 || tree.roots.is_empty() {
         return 0.0;
@@ -41,7 +51,7 @@ fn plate_eff(tree: &Tree, r0: f64) -> f64 {
         .roots
         .iter()
         .filter_map(|r| r.collar)
-        .map(|c| c.width_a * c.height_b * c.height_b)
+        .map(|c| c.width_a * c.height_b * c.height_b * reach_fade(c.reach, r0))
         .sum();
     (sum * inv_r0_3).clamp(0.0, 1.0)
 }
@@ -76,7 +86,9 @@ pub(crate) fn trunk_collars(tree: &Tree, height: f64, params: &SurfaceParams) ->
     }
     let r_valley = valley_flare_radius(tree, params);
     let reclaimed = (params.flare_radius - r_valley).max(0.0);
-    let l_flare = (params.flare_falloff * height).max(0.0);
+    // Keep `flareFalloff` strictly dormant when `flareRadius == 1.0` (docs/parameters.md).
+    let flare_active = smoothstep(0.0, 0.15, (params.flare_radius - 1.0).max(0.0));
+    let l_flare = (params.flare_falloff * height).max(0.0) * flare_active;
     let trunk_h = tree
         .nodes
         .iter()
@@ -97,6 +109,10 @@ pub(crate) fn trunk_collars(tree: &Tree, height: f64, params: &SurfaceParams) ->
         if a <= 0.0 || b <= 0.0 {
             continue;
         }
+        let fade = reach_fade(c.reach, r0);
+        if fade <= 0.0 {
+            continue;
+        }
         let alpha = (b / a).max(1.0);
         let y_crest = b * (2.0 - 0.6 / alpha);
         // Cube root of bending share: linear in fractional presence `p_k` at integer crossings
@@ -104,7 +120,7 @@ pub(crate) fn trunk_collars(tree: &Tree, height: f64, params: &SurfaceParams) ->
         let rel_size = libm::cbrt(a * b * b) / r0;
         let size_norm = (rel_size / 0.48).min(1.35);
         let buttress_boost = 1.0 + 0.18 * (alpha - 1.0) / (alpha + 1.0);
-        let amp = r0 * size_norm * (0.68 * reclaimed + 0.18 * rel_size * buttress_boost);
+        let amp = r0 * fade * size_norm * (0.68 * reclaimed + 0.18 * rel_size * buttress_boost);
         if amp <= 1e-6 {
             continue;
         }
@@ -157,8 +173,9 @@ pub(crate) fn eval(collars: &[TrunkCollar], y: f64, radial: Vec3, around: Vec3) 
         let t = (y / rise).clamp(0.0, 1.0);
         let om = 1.0 - t;
         let v = om * om;
-        let below = smoothstep(-0.02 * rise, 0.0, y);
-        let dv_dy = -2.0 * om / rise * below;
+        // Exact derivative of the clamped quadratic envelope: zero strictly below
+        // grade (where `v ≡ 1`), preserving the above-ground one-sided slope at `y = 0`.
+        let dv_dy = if y >= 0.0 { -2.0 * om / rise } else { 0.0 };
 
         let ux = f64::from(c.dir_x);
         let uz = f64::from(c.dir_z);
@@ -265,15 +282,12 @@ pub(crate) fn vertical_sag_8x(collars: &[TrunkCollar], y0: f64, y1: f64) -> f64 
         if rise <= 0.0 || lo >= rise || hi <= 0.0 {
             continue;
         }
-        let y_start = lo.max(0.0);
-        let y_end = hi.min(rise);
-        let span = y_end - y_start;
-        if span <= 0.0 {
-            continue;
-        }
-        // `|(1 - y/h)²|'' = 2 / h²`.
+        // Subdivision splits `[lo, hi]` uniformly into pieces of vertical span `dy / pieces`.
+        // Because `v(y) = (1 - clamp(y / rise, 0, 1))²` is `C¹` at `y = rise` with global
+        // second derivative bounded by `2 / rise²` on `[0, ∞)`, `dy² · (2 amp / rise²)` bounds
+        // `8 × chord_sag` for every sub-piece overlapping `[0, rise]`.
         let second_deriv = 2.0 * f64::from(c.amplitude) / (rise * rise);
-        worst = worst.max(span * span * second_deriv);
+        worst = worst.max(dy * dy * second_deriv);
     }
     worst
 }

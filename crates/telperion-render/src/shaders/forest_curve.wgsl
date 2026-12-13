@@ -532,7 +532,7 @@ fn emit_ring_vertices(
         let w = r_eff * prof;
         let nw = nr_eff * prof;
         let d_width_dtheta = (buttress.y * r_match) * prof + nr_eff * turn;
-        let d_r_ds = slope + buttress.z * frame[2].y;
+        let d_r_ds = slope + buttress.z * r_match * frame[2].y;
         let nrm = normalize(rad * nw - around * d_width_dtheta - frame[2] * (nw * d_r_ds * prof));
         let pos = p.centre + rad * w;
         write_vertex(v_start + k, pos, nrm, p.along, angle, w, clear, tree_id, local_limb);

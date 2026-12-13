@@ -7,8 +7,7 @@ fn buttress_vertical(y: f32, rise: f32) -> vec2<f32> {
     let t = clamp(y / rise, 0.0, 1.0);
     let om = 1.0 - t;
     let v = om * om;
-    let below = smoothstep(-0.02 * rise, 0.0, y);
-    let dv_dy = -2.0 * om / rise * below;
+    let dv_dy = select(0.0, -2.0 * om / rise, y >= 0.0);
     return vec2<f32>(v, dv_dy);
 }
 
@@ -50,10 +49,8 @@ fn buttress_finish(acc: vec3<f32>) -> vec3<f32> {
 
 fn buttress_sag_term(amp: f32, rise: f32, lo: f32, hi: f32) -> f32 {
     if (amp <= 0.0 || rise <= 0.0 || lo >= rise || hi <= 0.0) { return 0.0; }
-    let y_start = max(lo, 0.0);
-    let y_end = min(hi, rise);
-    let span = y_end - y_start;
-    if (span <= 0.0) { return 0.0; }
+    let dy = hi - lo;
+    if (dy <= 0.0) { return 0.0; }
     let second_deriv = 2.0 * amp / (rise * rise);
-    return span * span * second_deriv;
+    return dy * dy * second_deriv;
 }

@@ -35,6 +35,8 @@ pub struct RootCollar {
     pub width_a: f64,
     /// Collar vertical half-height `b_k` in metres.
     pub height_b: f64,
+    /// Grown primary lateral reach beyond the collar, in metres.
+    pub reach: f64,
 }
 
 impl RootCollar {
@@ -46,6 +48,8 @@ impl RootCollar {
             && self.width_a > 0.0
             && self.height_b.is_finite()
             && self.height_b > 0.0
+            && self.reach.is_finite()
+            && self.reach >= 0.0
     }
 }
 

@@ -3327,7 +3327,7 @@
     "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
-    "reason": "Normalized height t = y / rise in [0, 1] for the compactly supported cubic vertical buttress envelope in eval."
+    "reason": "Normalized height t = y / rise in [0, 1] for the compactly supported quadratic vertical buttress envelope in eval."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
@@ -3375,7 +3375,7 @@
     "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
-    "reason": "Clamps lower stretch height to ground level y = 0 when bounding above-ground vertical buttress sag."
+    "reason": "Non-negative floor on flare_radius excess so flareFalloff stays dormant when flareRadius == 1.0."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
@@ -3436,6 +3436,12 @@
     "site": "if p < = 0 . 0 {",
     "classification": "algorithm",
     "reason": "Exact dormancy fast path returning unchanged flare_radius when plate_eff is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if r0 < = 0 . 0 | | reach < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Dormancy and zero-denominator guard in reach_fade."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
