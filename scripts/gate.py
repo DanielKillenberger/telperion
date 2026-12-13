@@ -171,7 +171,7 @@ def doc_tests() -> list[str]:
 # 2026-11-01), so the pool's JUnit report says which suites came out green.
 RUST = {
     "rust-tune": ("telperion-tune",),
-    "rust-wasm": ("telperion-wasm",),
+    "rust-wasm": ("telperion-wasm", "telperion-export"),
     "rust-render": ("telperion-render",),
     "rust-core": ("telperion-core",),
 }

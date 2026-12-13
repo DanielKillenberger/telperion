@@ -17,7 +17,7 @@ if [ "$1" = nextest ] && [ "$2" = --version ]; then echo "cargo-nextest 0.9.145"
 if [ "$1" = nextest ] && [ "$2" = list ]; then
   printf '{"rust-suites":{'
   sep=''
-  for p in telperion-core telperion-render telperion-wasm telperion-tune $EXTRA_PACKAGE; do
+  for p in telperion-core telperion-render telperion-wasm telperion-export telperion-tune $EXTRA_PACKAGE; do
     printf '%s"%s":{"binary-name":"%s","binary-id":"%s","package-name":"%s","testcases":{"one":{"ignored":false},"two":{"ignored":false}}}' "$sep" "$p" "$p" "$p" "$p"
     sep=','
   done
@@ -266,7 +266,7 @@ describe('the gate reruns only what a change can affect', () => {
   it('runs the suites in one pool', () => {
     const lines = gate().log.split('\n').filter(l => l.includes('nextest run'));
     expect(lines.length).toBe(1);
-    expect(lines[0]).toMatch(/-p telperion-tune -p telperion-wasm -p telperion-render -p telperion-core/);
+    expect(lines[0]).toMatch(/-p telperion-tune -p telperion-wasm -p telperion-export -p telperion-render -p telperion-core/);
   });
 
   it('gives the driver a roomy cache of its own, unless the caller configured one', () => {

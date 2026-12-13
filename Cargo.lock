@@ -966,6 +966,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "telperion-export"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "telperion-core",
+]
+
+[[package]]
 name = "telperion-render"
 version = "0.1.0"
 dependencies = [

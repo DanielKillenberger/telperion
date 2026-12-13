@@ -94,6 +94,18 @@ impl ShadowFootprint<'_> {
     }
 }
 
+/// The shadow light's `caster.y`: the wind's strength in a pass that
+/// follows wind, `-1` in a calm pass that follows a contact's push, where
+/// only the trees carrying limbs move, and `0` in a still pass (the wide
+/// cascade's always), which moves nothing.
+fn caster_motion(wind: Option<(u64, f32, f64, f64, f64)>) -> f32 {
+    match wind {
+        Some((.., strength, _)) if strength > 0.0 => strength as f32,
+        Some(_) => -1.0,
+        None => 0.0,
+    }
+}
+
 #[derive(PartialEq)]
 struct ShadowKey {
     revision: u64,
@@ -168,11 +180,14 @@ impl ShadowState {
         wind_revision: u64,
         wind_time: f32,
         row: &SceneRow,
+        posed: bool,
         light: Light,
         wide: bool,
         near: bool,
     ) -> bool {
-        let wind = (!wide && row.wind_strength > 0.0).then_some((
+        // A contact moving a hero's limbs in calm moves its casters with the
+        // wind clock as wind does (`posed`).
+        let wind = (!wide && (row.wind_strength > 0.0 || posed)).then_some((
             wind_revision,
             wind_time,
             row.wind_direction,
@@ -240,10 +255,10 @@ impl ShadowState {
         near: bool,
     ) -> Result<()> {
         let plan = self.key.as_ref().expect("shadow plan before packs");
-        let wind_strength = plan.wind.map_or(0.0, |w| w.3 as f32);
+        let motion = caster_motion(plan.wind);
         let uniform = ForestLightUniform {
             matrix: plan.light.view_projection,
-            caster: [0.0, wind_strength, 0.0, 0.0],
+            caster: [0.0, motion, 0.0, 0.0],
             centre: [0.0; 4],
         };
         ForestBatch::write_shadow_light(gpu, wood_light, &uniform);
@@ -255,7 +270,7 @@ impl ShadowState {
                 gpu,
                 buf,
                 &ForestLightUniform {
-                    caster: [plan.light.texel_size as f32, wind_strength, 0.0, 0.0],
+                    caster: [plan.light.texel_size as f32, motion, 0.0, 0.0],
                     ..uniform
                 },
             );
@@ -277,7 +292,7 @@ impl ShadowState {
                     &lights[b].0,
                     &ForestLightUniform {
                         matrix: plan.light.view_projection,
-                        caster: [near as u8 as f32, wind_strength, 16.0, detail as u8 as f32],
+                        caster: [near as u8 as f32, motion, 16.0, detail as u8 as f32],
                         centre: bucket.caster_shape,
                     },
                 );
@@ -400,5 +415,12 @@ mod tests {
         assert!((199.97..200.0).contains(&after));
         assert!(count(0.05) > before && count(0.20) < after);
         assert!(count(100.0) * 16.0 * 16.0 >= 1000.0);
+    }
+
+    #[test]
+    fn only_a_pass_that_follows_motion_opens_the_sway() {
+        assert_eq!(caster_motion(Some((3, 1.5, 35.0, 0.6, 0.5))), 0.6);
+        assert_eq!(caster_motion(Some((3, 1.5, 35.0, 0.0, 0.5))), -1.0);
+        assert_eq!(caster_motion(None), 0.0);
     }
 }

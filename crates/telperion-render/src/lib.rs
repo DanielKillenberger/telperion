@@ -77,6 +77,7 @@ pub use timing::{
     MEASURED, WARMUP,
 };
 pub use view::View;
+pub use wind::Contact;
 
 #[cfg(target_arch = "wasm32")]
 pub use web::{WebForestRenderer, WebRenderer};
@@ -486,7 +487,7 @@ impl Renderer {
     pub fn set_scene(&mut self, row: SceneRow) {
         let moved = row.sun_azimuth != self.scene.row().sun_azimuth;
         self.scene.set_row(row);
-        if self.scene.row().wind_strength <= 0.0 && self.wind.reset() {
+        if self.scene.row().wind_strength <= 0.0 && self.wind.calm() {
             self.wind_gpu.upload(&self.gpu, self.wind.poses());
         }
         if let (true, Some(bounds)) = (moved, self.bounds) {
@@ -572,8 +573,21 @@ impl Renderer {
         self.scene.row()
     }
 
+    /// Replaces the spheres pressing on the tree, in its own space. They move
+    /// the limbs as the wind clock advances (`set_wind_time`), in calm too.
+    pub fn set_contacts(&mut self, contacts: &[Contact]) {
+        self.wind.set_contacts(contacts);
+    }
+
+    /// Whether contacts hold the tree or the motion they left is settling,
+    /// so the wind clock must keep advancing.
+    pub fn wind_touched(&self) -> bool {
+        self.wind.touched()
+    }
+
     /// Advances the consumer-driven wind clock (seconds) and integrates the
-    /// hierarchical spring-damper limb solver. Dormant while `wind_strength == 0.0`.
+    /// hierarchical spring-damper limb solver. Dormant while `wind_strength == 0.0`
+    /// and no contact holds the tree.
     pub fn set_wind_time(&mut self, seconds: f32) {
         self.scene.set_wind_time(seconds);
         let (strength, dir_rad, gust) = {
@@ -584,7 +598,7 @@ impl Renderer {
                 row.wind_gust as f32,
             )
         };
-        if strength > 0.0 && self.view != View::Leaf {
+        if (strength > 0.0 || self.wind.touched()) && self.view != View::Leaf {
             self.ensure_wind_maps();
             self.wind.advance(seconds, strength, dir_rad, gust);
             self.wind_gpu.upload(&self.gpu, self.wind.poses());
@@ -750,6 +764,7 @@ impl Renderer {
         }
         self.scene.set_foliage_prefix(self.foliage.prefix_share());
         self.scene.set_organ_prefix(self.organ.prefix_share());
+        self.scene.contact_posed = self.wind.contact_moved();
         self.scene
             .set_frame(&self.gpu, camera, viewport, &light, self.view);
         let (shadow_active, shadow_prefix) = self.foliage.shadow_prefix();
@@ -762,6 +777,7 @@ impl Renderer {
             self.foliage.caster_shape,
             self.scene.leaf_reference(),
             wind,
+            self.scene.contact_posed,
         );
         // The sun's side is drawn again only when what it sees changed
         // (fn-246), its wood surfaced into the buffers the camera's is
@@ -773,6 +789,7 @@ impl Renderer {
             shadow_active,
             figure,
             wind,
+            self.scene.contact_posed,
         );
         let fitted = self.wood.fit(&self.gpu, camera, viewport, &light);
         if fitted == Some(true) {

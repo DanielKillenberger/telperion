@@ -143,7 +143,7 @@ fn a_run_longer_than_a_chunk_splits_with_no_value_changed() {
     // The pieces' spans laid end to end, chunk after chunk, draw the whole
     // trunk's triangles in its order: every strip, then the caps in turn.
     let mut all = Vec::new();
-    for WoodRun { chunk, span } in pieces {
+    for WoodRun { chunk, span, .. } in pieces {
         let c = &mesh.chunks[*chunk as usize];
         let at = |i: u16| {
             let n = &c.normals[i as usize * 2..];

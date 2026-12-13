@@ -516,6 +516,7 @@ pub(super) fn table(ordered: Vec<(usize, f64)>, mut out: Rings) -> Result<Rings>
         let index_count = u32::try_from(count).map_err(|_| too_many())?;
         runs.push(WoodRun {
             chunk: chunk as u32,
+            run: u32::try_from(piece.run).map_err(|_| Error::ResourceLimit("surface runs"))?,
             span: SurfaceRun {
                 first_index,
                 index_count,
