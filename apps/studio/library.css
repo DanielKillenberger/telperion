@@ -1,0 +1,24 @@
+.library-actions { margin-bottom:16px }
+.library-actions button { flex:1 }
+.gd .library {
+  background:#14211e;color:inherit;border:var(--rim);border-radius:20px;
+  width:min(740px,96vw);max-height:92dvh;padding:clamp(14px,3vw,26px);
+  overscroll-behavior:contain;font-size:16px;
+}
+.library::backdrop { background:#040e0baf;backdrop-filter:blur(6px) }
+.library .line { margin-bottom:14px;flex-wrap:wrap }
+.library input { margin:5px 0 14px }
+.library .tags { flex-wrap:nowrap;overflow:auto;padding-bottom:6px }
+.library .tags button { font-size:14px;border-radius:20px;color:var(--muted) }
+.library form { display:grid }
+.library form p { margin-top:0 }
+.library:has(form) { width:min(500px,96vw) }
+.library .shelf { display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(145px,45%),1fr));margin-bottom:16px }
+.gd .shelf button { flex-direction:column;gap:4px;white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:230px }
+.shelf button :is(img,.portrait) { width:100%;height:auto;aspect-ratio:1;object-fit:contain }
+.shelf button span { font-size:14px;color:var(--muted) }
+.gd .summary strong { overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px }
+.gd .library h2 { margin:0 auto 0 0 }
+.gd .shelf button > * { max-width:100% }
+.gd .source { margin-bottom:16px;overflow-wrap:anywhere;color:var(--accent) }
+.gd .source a { text-decoration:underline }
