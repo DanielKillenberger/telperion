@@ -138,7 +138,7 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, 
     } else {
         0
     });
-    let mut mid_needles = Vec::with_capacity(n_needles.div_ceil(4));
+    let mut mid_needles = Vec::with_capacity(n_needles.div_ceil(3));
     let mut axis_length = 0.0_f64;
     let golden = 2.399963229728653_f64;
 
@@ -212,7 +212,7 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, 
         for &idx in use_coarse {
             coarse.push(v_off + idx);
         }
-        if i % 4 == 0 {
+        if i % 3 == 0 {
             mid_needles.push(ShootNeedle {
                 origin: orig,
                 dir,
@@ -225,6 +225,7 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, 
         base,
         coarse_indices,
         fine_indices,
+        n_needles,
         &mid_needles,
         &coarse,
         &indices,

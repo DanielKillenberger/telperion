@@ -63,7 +63,7 @@ fn vertex(
     // A leaf selection kept from a thinned share is drawn enlarged by the
     // inverse root of that share, so the share covers what all of it would
     // (fn-246): its size on screen from the frame's pixels a metre (eye.w)
-    // and the element's bounding radius (leaf_box_min.w). An organ's
+    // and the element's characteristic thinning radius (leaf_box_min.w). An organ's
     // inflorescence is thinned and enlarged as one, about its seat (fn-253).
     let organ = u.stalk.x > 0.0;
     var centre = placement[3].xyz;

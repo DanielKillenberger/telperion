@@ -3,9 +3,11 @@
 //! Prepends two geometric simplification levels ahead of the existing coarse
 //! and fine needle levels, strictly enclosed within the fine shoot's AABB:
 //! - Level 0 (far shoot envelope, <= 8 triangles): two crossed tapered planes
-//!   along the shoot's Y axis conserving ~0.80 of lateral silhouette span.
-//! - Level 1 (mid shoot): every 4th needle at coarse topology, widened 1.65x
-//!   laterally and clamped inside the fine shoot AABB.
+//!   centered along the shoot's woody axis and sized from the fine shoot's
+//!   optical area to conserve silhouette coverage across viewing angles.
+//! - Level 1 (mid shoot): every 3rd needle at coarse topology, widened by the
+//!   exact needle-count and topology area ratio (`count_ratio * fine/coarse`)
+//!   and clamped inside the fine shoot AABB so optical area is conserved.
 
 use super::spray::append_transformed_aniso;
 use crate::math::Vec3;
@@ -66,11 +68,23 @@ fn fine_aabb(positions: &[Vec3]) -> (Vec3, Vec3) {
     (min, max)
 }
 
+fn slice_area(positions: &[Vec3], indices: &[u32]) -> f64 {
+    let mut area = 0.0_f64;
+    for tri in indices.chunks_exact(3) {
+        let p0 = positions[tri[0] as usize];
+        let p1 = positions[tri[1] as usize];
+        let p2 = positions[tri[2] as usize];
+        area += 0.5 * (p1 - p0).cross(p2 - p0).length();
+    }
+    area
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn build_conifer_levels(
     base: &Element,
     coarse_indices: &[u32],
     fine_indices: &[u32],
+    n_needles: usize,
     mid_needles: &[ShootNeedle],
     coarse: &[u32],
     indices: &[u32],
@@ -91,14 +105,18 @@ pub(super) fn build_conifer_levels(
             0.00045
         }
     });
-    let far_dev = 0.5 * span_x.max(span_z);
-    let mid_floor = coarse_dev * 2.5;
-    let mid_cand = far_dev * 0.30;
-    let mid_raw = if mid_cand > mid_floor {
-        mid_cand
+    // Exact Hausdorff deviation of an elliptical shoot cross-section `(rx, rz)`
+    // from two orthogonal crossed planes along X and Z: `rx * rz / sqrt(rx^2 + rz^2)`.
+    // Transitions into Level 0 before individual mid needles fall into subpixel dropout.
+    let (rx, rz) = (0.5 * span_x, 0.5 * span_z);
+    let far_dev = if rx > 1e-9 && rz > 1e-9 {
+        (rx * rz) / (rx * rx + rz * rz).sqrt()
     } else {
-        mid_floor
+        rx.max(rz)
     };
+    let mid_floor = coarse_dev * 2.5;
+    let mid_cand = far_dev * 0.35;
+    let mid_raw = mid_cand.max(mid_floor);
     let mid_dev = if mid_raw < far_dev {
         mid_raw
     } else {
@@ -107,35 +125,54 @@ pub(super) fn build_conifer_levels(
     let mut level_indices = Vec::with_capacity(coarse.len() + indices.len());
     let mut levels = Vec::with_capacity(4);
 
+    let round_div = 1.0 + (std::f64::consts::PI - 1.0) * base.section_roundness;
+    let fine_opt_area = slice_area(positions, indices) / round_div;
+
     let far_start = level_indices.len() as u32;
-    if far_dev > mid_dev && span_y > 1e-9 {
-        let center = (
-            0.5 * (aabb_min.x + aabb_max.x),
-            0.5 * (aabb_min.z + aabb_max.z),
-        );
+    if far_dev > mid_dev && span_y > 1e-9 && fine_opt_area > 0.0 {
         let y = [
             aabb_min.y,
-            aabb_min.y + 0.12 * span_y,
-            aabb_min.y + 0.85 * span_y,
+            aabb_min.y + 0.08 * span_y,
+            aabb_min.y + 0.90 * span_y,
             aabb_max.y,
         ];
+        // Area of one 6-vertex tapered plane with shoulder half-widths `(h0, taper * h0)`:
+        // `span_y * h0 * (0.08 + 0.82 * (1 + taper) + 0.10 * taper)`.
+        let taper = 0.84;
+        let area_coeff = 0.08 + 0.82 * (1.0 + taper) + 0.10 * taper;
+        let h_mean = (1.30 * fine_opt_area) / (area_coeff * span_y);
+        let aniso = if span_x > 1e-9 && span_z > 1e-9 {
+            (span_x / span_z).sqrt().sqrt()
+        } else {
+            1.0
+        };
         if span_x > 1e-9 {
+            let max_hx = 0.48 * span_x;
+            let hx0 = (h_mean * aniso).min(max_hx);
+            let hx1 = hx0 * taper;
+            let cx = 0.0_f64.clamp(aabb_min.x + hx0, aabb_max.x - hx0);
+            let cz = 0.0_f64.clamp(aabb_min.z, aabb_max.z);
             append_far_plane(
-                center,
+                (cx, cz),
                 y,
-                (0.44 * span_x, 0.0),
-                (0.36 * span_x, 0.0),
+                (hx0, 0.0),
+                (hx1, 0.0),
                 positions,
                 has_coords.then_some(&mut *coords),
                 &mut level_indices,
             );
         }
         if span_z > 1e-9 {
+            let max_hz = 0.48 * span_z;
+            let hz0 = (h_mean / aniso).min(max_hz);
+            let hz1 = hz0 * taper;
+            let cx = 0.0_f64.clamp(aabb_min.x, aabb_max.x);
+            let cz = 0.0_f64.clamp(aabb_min.z + hz0, aabb_max.z - hz0);
             append_far_plane(
-                center,
+                (cx, cz),
                 y,
-                (0.0, 0.44 * span_z),
-                (0.0, 0.36 * span_z),
+                (0.0, hz0),
+                (0.0, hz1),
                 positions,
                 has_coords.then_some(&mut *coords),
                 &mut level_indices,
@@ -152,6 +189,20 @@ pub(super) fn build_conifer_levels(
 
     let mid_start = level_indices.len() as u32;
     if mid_dev > coarse_dev && mid_dev < far_dev {
+        // Conserve optical area across needle stride and coarse 1-ring vs fine 2-ring topology.
+        let base_fine_area = slice_area(&base.positions, fine_indices);
+        let base_coarse_area = slice_area(&base.positions, coarse_indices);
+        let topo_ratio = if base_coarse_area > 1e-12 && base_fine_area > base_coarse_area {
+            base_fine_area / base_coarse_area
+        } else {
+            1.0
+        };
+        let count_ratio = if !mid_needles.is_empty() {
+            n_needles as f64 / mid_needles.len() as f64
+        } else {
+            1.0
+        };
+        let mid_rad_boost = count_ratio * topo_ratio;
         let mut raw_mid = Vec::with_capacity(coarse_indices.len() * mid_needles.len());
         for needle in mid_needles {
             let v_start = positions.len();
@@ -162,7 +213,7 @@ pub(super) fn build_conifer_levels(
                 needle.dir,
                 needle.roll_up,
                 needle.scale,
-                needle.scale * 0.92 * 1.65,
+                needle.scale * 0.92 * mid_rad_boost,
                 positions,
                 &mut raw_mid,
                 coords,

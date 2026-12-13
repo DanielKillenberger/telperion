@@ -32,6 +32,9 @@ struct Selection {
     // many levels, coarsest first, are the rachis's, and its droop; zero on
     // the leaves.
     stalk: vec4<f32>,
+    // Characteristic thinning radius in `.x` for `leaf_kept` while `sphere.w`
+    // remains the true bounding sphere radius for frustum culling.
+    thin: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> u: Selection;
@@ -130,7 +133,11 @@ fn level_of(instance: u32) -> u32 {
         // Match foliage.wgsl's placement-origin depth and clamp so selection
         // thinning, smooth emergence, enlargement and frustum bounds agree exactly.
         let draw_depth = max(dot(origin - u.eye.xyz, u.forward.xyz), 1e-4);
-        let raw_kept = leaf_kept(2.0 * orig_radius * u.eye.w / draw_depth);
+        var thin_r = orig_radius;
+        if (u.thin.x > 0.0) {
+            thin_r = u.thin.x * scale;
+        }
+        let raw_kept = leaf_kept(2.0 * thin_r * u.eye.w / draw_depth);
         let emerge_scale =
             leaf_emerge_ratio_scale(prefix_keep, raw_kept, leaf_draw_rank(words), u.box_min.w);
         if (emerge_scale <= 1e-4) {

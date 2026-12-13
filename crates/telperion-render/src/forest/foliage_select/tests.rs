@@ -1760,3 +1760,147 @@ fn reflected_hero_preserves_per_limb_wind_ids() {
         "reflected windy Hero foliage must retain multiple distinct per-limb IDs (got {unique_limbs:?})"
     );
 }
+
+#[test]
+fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
+    use super::slot::NO_PARENT_CLUSTER;
+    use crate::forest::arena::{
+        build_morton_clusters, f16_abs, CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX, GEOMORPH_HI_PX,
+        GEOMORPH_LO_PX,
+    };
+    use crate::select::frame::{pixels_per_metre, sphere};
+
+    let mut family = Preset::NorwaySpruce.parameters();
+    family.age = 20.0;
+    family.skeleton.seed = 1;
+    let built = mesh::drawn(&family).expect("spruce builds");
+    let elem = &built.foliage.element;
+    assert!(elem.levels.len() >= 4, "spruce must carry 4 LOD levels");
+
+    // Measure L0 crossed-plane X span (m).
+    let l0 = &elem.levels[0];
+    let l0_slice = &elem.level_indices[l0.indices.start as usize..l0.indices.end as usize];
+    let (mut l0_xmin, mut l0_xmax) = (f64::INFINITY, f64::NEG_INFINITY);
+    for &idx in l0_slice {
+        let x = elem.positions[idx as usize].x;
+        l0_xmin = l0_xmin.min(x);
+        l0_xmax = l0_xmax.max(x);
+    }
+    let l0_width_x = (l0_xmax - l0_xmin) as f32;
+
+    let elem_sphere = sphere(elem);
+    let total = built.foliage.instances.leaves.len();
+    let resident_count = ((total as f32 * 0.30).ceil() as usize).clamp(1, total);
+    let resident_share = resident_count as f32 / total as f32;
+    let comp_scale = 1.0 / resident_share.sqrt();
+
+    let mut resident = built.foliage.instances.leaves[..resident_count].to_vec();
+    let mut clusters = Vec::new();
+    let span = build_morton_clusters(
+        &mut resident,
+        None,
+        built.foliage.instances.reference,
+        elem_sphere,
+        [0.0; 3],
+        &mut clusters,
+    );
+    assert!(span.l1_count > 0 && span.l2_count > 0);
+
+    // Exact CPU mirror of `forest_foliage_select.wgsl` level selection and
+    // cluster effective scale at depth `d` for a representative tree.
+    let ppm = pixels_per_metre(1080.0, 45.0) as f32;
+    let devs: Vec<f32> = elem.levels.iter().map(|l| l.deviation as f32).collect();
+    let l0_mean_scale: f32 = resident
+        .iter()
+        .map(|w| f16_abs((w[2] >> 16) as u16))
+        .sum::<f32>()
+        / resident.len() as f32;
+
+    let mean_cluster_scale_and_radius = |base: u32, count: u32| -> (f32, f32) {
+        if count == 0 {
+            return (l0_mean_scale, 0.0);
+        }
+        let slice = &clusters[base as usize..(base + count) as usize];
+        let s: f32 = slice
+            .iter()
+            .map(|c| f16_abs((c.leaf_words[2] >> 16) as u16))
+            .sum::<f32>()
+            / count as f32;
+        let r: f32 = slice.iter().map(|c| c.radius).sum::<f32>() / count as f32;
+        (s, r)
+    };
+    let (s1, r1) = mean_cluster_scale_and_radius(span.l1_base, span.l1_count);
+    let (s2, r2) = mean_cluster_scale_and_radius(span.l2_base, span.l2_count);
+    let (s3, r3) = mean_cluster_scale_and_radius(span.l3_base, span.l3_count);
+    assert!(clusters
+        .iter()
+        .any(|c| (c.parent_anchor & NO_PARENT_CLUSTER) == NO_PARENT_CLUSTER));
+
+    let policy = TierPolicy::default();
+    let curve_bounds = built.curve.bounds().expect("spruce curve bounds");
+    let tree_height = (curve_bounds.max.y - curve_bounds.min.y).max(1.0);
+    let band_w = CLUSTER_SPLIT_HI_PX - CLUSTER_SPLIT_LO_PX;
+    println!(
+        "--- Forest NorwaySpruce multi-distance coverage (1080p, 45 deg FOV, h={tree_height:.1} m, comp_scale={comp_scale:.2}x) ---"
+    );
+    for &depth in &[5.0_f32, 15.0, 30.0, 50.0, 100.0, 200.0] {
+        let px = ppm / depth;
+        // ElementBucket LOD chosen by `forest_foliage_select.wgsl` (`geom_scale * px < GEOMORPH_LO_PX`).
+        let scale_px = l0_mean_scale * px;
+        let mut bucket_lvl = devs.len() - 1;
+        for (l, &d) in devs.iter().enumerate() {
+            if d * scale_px < GEOMORPH_LO_PX {
+                bucket_lvl = l;
+                break;
+            }
+        }
+        let morph = if bucket_lvl > 0 {
+            let err_prev = devs[bucket_lvl - 1] * scale_px;
+            let u =
+                ((err_prev - GEOMORPH_LO_PX) / (GEOMORPH_HI_PX - GEOMORPH_LO_PX)).clamp(0.0, 1.0);
+            1.0 - u * u * (3.0 - 2.0 * u)
+        } else {
+            0.0
+        };
+
+        // Match `pass.rs:825`: `prefix_mod = (active_prefix / res_share).clamp(1e-4, 1.0).sqrt()`.
+        let norm_px = tree_height * f64::from(px);
+        let active_prefix = if norm_px >= policy.hero_px {
+            resident_share
+        } else {
+            policy.coarse_prefix_at(norm_px).min(resident_share)
+        };
+        let prefix_mod = (active_prefix / resident_share).clamp(1e-4, 1.0).sqrt();
+
+        // Active cluster hierarchy tier (L0 leaf vs L1/L2/L3 cluster) at `depth`.
+        let err3 = r3 * px * prefix_mod;
+        let err2 = (r2 * px * prefix_mod).min(err3 - band_w);
+        let err1 = (r1 * px * prefix_mod).min(err2 - band_w);
+        let (cluster_tier, drawn_scale) = if span.l3_count > 0 && err3 <= CLUSTER_SPLIT_LO_PX {
+            ("L3(64)", s3 * comp_scale)
+        } else if err2 <= CLUSTER_SPLIT_LO_PX {
+            ("L2(16)", s2 * comp_scale)
+        } else if err1 <= CLUSTER_SPLIT_LO_PX {
+            ("L1(4) ", s1 * comp_scale)
+        } else {
+            ("L0(1) ", l0_mean_scale * comp_scale)
+        };
+        let l0_px = l0_width_x * drawn_scale * px;
+        println!(
+            "  d={depth:5.0} m: bucket=L{bucket_lvl} (morph={morph:.2}), cluster={cluster_tier}, prefix_mod={prefix_mod:.2}, eff_scale={drawn_scale:.2}x, L0w={l0_px:.2}px"
+        );
+        // At 50 m and beyond, Forest must already be on bucket Level 0 (far crossed planes,
+        // NOT stuck on Level 1 needles until 62 m as before!).
+        if depth >= 50.0 {
+            assert_eq!(
+                bucket_lvl, 0,
+                "Forest NorwaySpruce at {depth} m must use bucket L0 (got L{bucket_lvl})"
+            );
+        }
+        // Projected L0 silhouette width stays well above subpixel dropout across 5..200 m.
+        assert!(
+            l0_px >= 0.80,
+            "Forest NorwaySpruce at {depth} m ({cluster_tier}) L0 width dropped to {l0_px:.2} px (< 0.80 px)"
+        );
+    }
+}
