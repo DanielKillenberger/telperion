@@ -164,8 +164,21 @@ describe("buildThreeTree refuses what it cannot draw", () => {
     expect(copied.get(leaf.material as Material)).toBe(0);
     expect(copied.get(leaf.instanceMatrix)).toBe(1);
     expect(copied.get(leaf.instanceColor!)).toBe(1);
+    expect(copy.children).toHaveLength(0);
     tree.dispose();
     expect([...owned.values()].every(n => n === 1)).toBe(true);
+  });
+
+  it("copied onto a built tree, frees each of its own buffers once and detaches every mesh", () => {
+    const source = buildThreeTree(leaves({ min: [0, 0, 0], extent: [1, 1, 1] }), family);
+    const target = buildThreeTree(leaves({ min: [0, 0, 0], extent: [1, 1, 1] }), family);
+    const own = watchDisposal(target);
+    target.copy(source);
+    expect(target.children).toHaveLength(2);
+    target.dispose();
+    expect([...own.values()].every(n => n === 1)).toBe(true);
+    expect(target.children).toHaveLength(0);
+    source.dispose();
   });
 
   it("names an output with neither wood nor leaves", () => {

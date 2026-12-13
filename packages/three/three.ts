@@ -17,11 +17,14 @@ type Rows = Family["material"];
 /** The tree's meshes, owning every geometry and material they draw with. */
 export class TelperionThreeTree extends Group {
   private disposed = false;
+  /** The children this tree added, built or copied, which dispose() detaches. */
+  private readonly meshes: Object3D[];
   /** The instanced meshes whose instance buffers this tree frees. */
   private readonly instanced: InstancedMesh[];
 
   constructor(private readonly parts: Mesh[] = [], private readonly materials: Material[] = []) {
     super();
+    this.meshes = [...parts];
     this.instanced = parts.filter(part => part instanceof InstancedMesh);
     if (parts.length) this.add(...parts);
   }
@@ -30,8 +33,11 @@ export class TelperionThreeTree extends Group {
    * materials, which this tree frees, and owns the instance buffers Three.js
    * copied for its own instanced meshes. */
   copy(source: Object3D, recursive?: boolean): this {
+    const had = this.children.length;
     super.copy(source, recursive);
-    for (const child of this.children) if (child instanceof InstancedMesh) this.instanced.push(child);
+    const copied = this.children.slice(had);
+    this.meshes.push(...copied);
+    for (const child of copied) if (child instanceof InstancedMesh) this.instanced.push(child);
     return this;
   }
 
@@ -43,8 +49,8 @@ export class TelperionThreeTree extends Group {
     for (const part of this.parts) part.geometry.dispose();
     for (const mesh of this.instanced) mesh.dispose();
     for (const material of this.materials) material.dispose();
-    if (this.parts.length) this.remove(...this.parts);
-    this.parts.length = this.materials.length = this.instanced.length = 0;
+    if (this.meshes.length) this.remove(...this.meshes);
+    this.parts.length = this.materials.length = this.instanced.length = this.meshes.length = 0;
     super.dispose();
   }
 }
