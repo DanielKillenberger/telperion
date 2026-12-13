@@ -1,0 +1,2 @@
+- 13 Dec 2026. Reproducing oak 120 on the rebased foundation, two serial headless attempts refused a GPU device with “Parent device is lost” (~20 seconds). An available Vulkan slot or a driver restart outside this build would remove the delay.
+- 13 Dec 2026. Landscape verification lost ~3 min to WebGPU access and competing device requests. The default session browser could not obtain an adapter, Vulkan ANGLE could not allocate a device, and a temporary GL compositor probe overlapped the render test pool. Schedule browser probes separately from the full gate on this desk.

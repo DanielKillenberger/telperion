@@ -2,7 +2,37 @@
 
 Spec: [visible-roots-flare-and-buttress.md](../../specs/visible-roots-flare-and-buttress.md)
 
-## Summary
+## PR #204 polish on master 62a2f94b2
+
+[Before on the left, after on the right](collar-comparison.jpg) shows oak 120, beech 120, ordinary and oak 40 in that order.
+[Fresh close-ups](collars-v2.jpg) pair oak 10 and 40, ordinary and oak, beech and spruce, birch and palm, then Telperion and Laurelin.
+
+### What changed
+
+- The first bend used centreline length for bark even when the outer surface travelled much farther. On the rebased oak the regression test failed with `crest stretch 3.729x`. The sweep now takes the longer of the dorsal and axial chords for each bark increment. The same test passes with the maximum within 1% of unity. This checks station distances, not every interpolated texel.
+- The profile eases the drop in relative height as the root leaves the stem. A trial normal override flattened the exposed sides under directional light. The final sweeps retain their own normals. The dark oak band strengthened when the flare grew, then disappeared when the shader faded socket cavity shading near the foot. This is a near-ground lighting change for standalone wood, including dormant families.
+- Fixed spatial bends begin sooner, widen with distance and keep the same plan at different ages. Seeded variation moves the soil entry along each run. Early burial exposed detached forks in an intermediate beech render. Child sections now inherit their parent's relative burial and the fork test checks it alongside the original split and area tolerances.
+- The root rows append at 449–455 after the three new master rows. The seven woody presets have their own calibration. Date palm retains its zero plate. Neither legend borrows beech's form or bark. No new buffers, point words or species dispatch. The terrain callback and Landscape retraction are unchanged from the foundation.
+
+### Visual inspection
+
+I inspected all twelve final stills individually. Oak 120 keeps bark plates across the bend and loses the dark ring and striped caps. The grazing beech has broad ridges that divide into lower, sinuous runs. The young oak and ordinary show unequal exposed lengths, bends and partial burial. Some outer soil intersections still taper to a fine point, particularly at the right of oak 40. The plain ordinary material makes the boundary between overlapping sweeps easier to see. This is a blend of swept sections, not a welded mesh. Spruce has shallow spreading laterals. Drooping foliage partly obscures the smaller birch flare. Palm has no lateral plate. Pale flutes and amber furrows continue into distinct root fans, with some angular highlights on Telperion.
+
+### Capture recipe
+
+Native `telperion-render` example `headless`, RTX 3080, 4× MSAA, 1024×768, seed 1, no figure, FOV 38°. Each process ended before the next began. PNGs in `/tmp/telperion-gallery/roots-v2/`. The original gallery remains under `roots/`. Oak ages use family overrides of 10, 40 and 120, azimuth 115°, elevation 22°, target height 0.03 and respective distances 1.4, 3.9 and 5.8. Beech 120 uses 135°, 9°, 0.02 and 5.5. Presets use their shipped ages, 115°, 20°, 0.025 and distance 3.25 except ordinary 2.9 and the legends 8.5. The younger views move closer for inspection. Only mature oak and grazing beech in the comparison retain the exact original cameras.
+
+### Verification
+
+On the polished branch the root suite passed 9/9, catalogue identity 5/5, parameter reference 2/2 and preset values 5/5. Both the wind and 3 cm Landscape slope tests passed. Preset and Landscape tour Vitest passed 3/3. Formatting and both guards passed. The normal override and its temporary denominator classification were removed together.
+
+The first full gate on the rebased branch passed package budgets, all 356 Node tests across 41 files, and 159 core tests without geometry. Of 1,041 nextest cases, 983 passed. One sweep still treated flare falloff as a constant. The ordinary preset now varies it, so the parameter walk includes it and the focused sweep passed. The other 57 failures were render-device refusals during Vulkan device contention. The desk's browser could not acquire WebGPU and the headless Landscape runner reported `vkCreateDevice` failure. Those attempts are inconclusive. See the draft's checks and description for verification after the fixes.
+
+Main Claude (Opus 5.5) reviewed the polish independently in three lenses. The second round returned SHIP on `98fdae7e5` with no open findings. The fixes retained swept normals, corrected how reach and the easing law are described and reused the traced distances. The initial review also prompted a check of the standalone contact fade on dormant wood.
+
+## Historical foundation through 34abaebc1
+
+The following measurements, metadata, captures, gate and review describe the pre-rebase implementation only.
 
 Implemented collar-driven, space-locked surface roots, flare ridges, and plank buttresses as seven continuous `/traits/roots/*` tree-space rows (wire IDs 446–452, linear blend, dormant at `plate = 0`), flowing through `Tree::roots` into the single `surface::Curve` / `surface::build` wood pipeline with zero new GPU buffers, zero extra per-point words, and zero species branches.
 
