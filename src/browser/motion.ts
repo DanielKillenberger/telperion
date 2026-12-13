@@ -80,7 +80,10 @@ export class TreeMotion {
   /** Steps the limbs to `timeSeconds` on the caller's clock and returns
    * their poses, `POSE_FLOATS` floats a limb. The array is this motion's own:
    * the same one every call, rewritten in place. Steps are at most a tenth
-   * of a second, so a clock that jumps does not throw the limbs. */
+   * of a second, so a clock that jumps does not throw the limbs. The core
+   * keeps the clock as a 32-bit float: count from the scene's start
+   * (`performance.now() / 1000`), not from an epoch, whose seconds are too
+   * coarse there to step by. */
   advance(timeSeconds: number): Float32Array {
     this.core.advance(timeSeconds);
     return this.poses();
