@@ -1,7 +1,7 @@
 import { createElement, useRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { LimbPoke, pushBlock, useLimbPoke } from "./LimbPoke";
+import { LimbPoke, pushState, useLimbPoke } from "./LimbPoke";
 
 function Controls({ active = false, unavailable = "", drawer = false, started = false }) {
   const tool = useLimbPoke(useRef(null), unavailable, drawer);
@@ -38,13 +38,26 @@ it("keeps Orbit available on a leaf and hides the row behind the mobile drawer",
   expect(renderToStaticMarkup(createElement(Controls, { drawer:true }))).toBe("");
 });
 
-it("lets the drawn tree be pushed on every tab, Blend included, and names what blocks it", () => {
-  expect(pushBlock("whole", false, false, true)).toBe("");
-  expect(pushBlock("bare", false, false, true)).toBe("");
-  expect(pushBlock("leaf", false, false, true)).toBe("Choose Whole or Bare to push branches");
-  expect(pushBlock("whole", true, false, true)).toBe("Timing in progress");
-  expect(pushBlock("whole", false, true, true)).toBe("Growth in progress");
-  expect(pushBlock("whole", false, false, false)).toBe("Waiting for a tree");
-  const html = renderToStaticMarkup(createElement(Controls, { unavailable:pushBlock("whole", false, false, true) }));
+const drawn = { blending:false, view:"whole" as const, pair:false, measuring:false, growing:false, built:true };
+
+it("lets the blended tree be pushed, whatever view Sculpt last chose", () => {
+  for (const view of ["whole", "bare", "leaf"] as const)
+    expect(pushState({ ...drawn, blending:true, view })).toEqual({ unavailable:"", resting:false });
+  const html = renderToStaticMarkup(createElement(Controls, { unavailable:pushState({ ...drawn, blending:true }).unavailable }));
   expect(html).not.toContain("disabled");
+});
+
+it("still names what blocks a push on a leaf, during timing or growth and before a tree", () => {
+  expect(pushState({ ...drawn, view:"leaf" }).unavailable).toBe("Choose Whole or Bare to push branches");
+  for (const blending of [false, true]) {
+    expect(pushState({ ...drawn, blending, measuring:true }).unavailable).toBe("Timing in progress");
+    expect(pushState({ ...drawn, blending, growing:true }).unavailable).toBe("Growth in progress");
+    expect(pushState({ ...drawn, blending, built:false }).unavailable).toBe("Waiting for a tree");
+  }
+});
+
+it("rests the brush beside a pair on every tab without forgetting the chosen mode", () => {
+  // An empty reason keeps the selection; only a reason clears it (useLimbPoke).
+  for (const blending of [false, true])
+    expect(pushState({ ...drawn, blending, view:"leaf", pair:true })).toEqual({ unavailable:"", resting:true });
 });

@@ -12,7 +12,7 @@ export function useExplorer(seed: number) {
   const [weights, move] = useState([.5, .5]);
   const plane = useMemo(() => space(ids.slice(0, weights.length)), [ids, weights.length]);
   const params = useMemo(() => blend(plane, weights, seed), [plane, weights, seed]);
-  return { ids, select, weights, move, params, traits: plane.traits, source: provenance(ids, weights) };
+  return { ids, select, weights, move, params, traits: plane.traits };
 }
 
 type Model = ReturnType<typeof useExplorer>;
@@ -24,10 +24,11 @@ function percentages(weights: number[]) {
   return parts.map((p, i) => letters[i] + " " + p / 10 + "%");
 }
 
-/** Cites a blend's rows to the built-in presets at its corners and their weights. */
-export function provenance(ids: string[], weights: number[]) {
-  return "Blended from " + percentages(weights).map((label, i) =>
-    PRESETS.find(tree => tree.id === ids[i])!.name + label.slice(1)).join(" & ");
+/** Hands the blend to an editor, its rows cited to the built-in presets at its corners and their weights. */
+export function transfer({ ids, weights, params }: Pick<Model, "ids" | "weights" | "params">,
+  edit: (params: Model["params"], source: string) => void) {
+  edit(params, "Blended from " + percentages(weights).map((label, i) =>
+    PRESETS.find(tree => tree.id === ids[i])!.name + label.slice(1)).join(" & "));
 }
 
 export function Weights({ weights }: Pick<Model, "weights">) {

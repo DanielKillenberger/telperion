@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { OPENING_PARAMS, type GrowerParams } from "@telperion/render/params";
-import { provenance } from "../Explorer";
+import { transfer } from "../Explorer";
 import { blend, space } from "../tree-space";
 import { useFit, type FitSession } from "./session";
 import { changes } from "./tools";
@@ -18,18 +18,17 @@ function session(initial: GrowerParams) {
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
-it("takes a blend into Sculpt citing its wood rows to the blended presets, without a prompt", () => {
+it("takes a blend into Sculpt through Edit in Sculpt's transfer, citing its wood rows to the blended presets, without a prompt", () => {
   const prompt = vi.fn(() => null);
   vi.stubGlobal("window", { prompt });
   const ids = ["oregon-white-oak", "norway-spruce"], weights = [.25, .75];
   const params = blend(space(ids), weights, OPENING_PARAMS.seed);
   const wood = Object.keys(changes({ ...params, family:params.preset }, params)).filter(p => p.startsWith("/traits/wood/"));
   expect(wood.length).toBeGreaterThan(0);
-  const source = provenance(ids, weights);
-  expect(source).toBe("Blended from Oregon white oak 25% & Norway spruce 75%");
+  const source = "Blended from Oregon white oak 25% & Norway spruce 75%";
 
   const fit = session(OPENING_PARAMS);
-  fit.setParams(params, source);
+  transfer({ ids, weights, params }, fit.setParams);
   expect(prompt).not.toHaveBeenCalled();
   const { steps, head } = fit.live();
   expect(head).toBe(1);
