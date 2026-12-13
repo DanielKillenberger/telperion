@@ -30,7 +30,7 @@ engine.release(); // returned arrays are owned copies and remain usable
 engine.dispose();
 ```
 
-`ORDINARY`, `TELPERION` and `LAURELIN` come from Rust preset metadata. Parameters define the family; the seed selects a specimen. `PRESETS` contains all eight shipped presets; `TWO_TREES` contains Telperion and Laurelin. The npm package ships only this engine-agnostic generator (`telperion.wasm`, `telperion/presets`, `telperion/field`, `telperion/field/voxelize`) with no runtime dependencies. The reference WebGPU renderer and apps live in the [repository workspace](#build-and-develop). The native core uses pinned `libm` and `slotmap`; its optional `json` feature supplies the wire schema used by the Wasm binding.
+`ORDINARY`, `TELPERION` and `LAURELIN` come from Rust preset metadata. Parameters define the family; the seed selects a specimen. `PRESETS` contains all eight shipped presets; `TWO_TREES` contains Telperion and Laurelin. The npm package ships this engine-agnostic generator (`telperion.wasm`, `telperion/presets`, `telperion/field`, `telperion/field/voxelize`) with no runtime dependencies, and beside it one optional adapter, `telperion/three`, whose only dependency is Three.js as an optional peer. The reference WebGPU renderer and apps live in the [repository workspace](#build-and-develop). The native core uses pinned `libm` and `slotmap`; its optional `json` feature supplies the wire schema used by the Wasm binding.
 
 For a block-based consumer, request occupancy read out to a grid, without constructing a wood surface or transferring render buffers:
 
@@ -45,6 +45,30 @@ engine.dispose();
 ```
 
 The grid is `telperion/field/voxelize`'s `grid` over the tree's own box, the one definition the field package reads too; `n` is a whole number from 3 to 256, and `{ n, limbOrder }` names limbs at that lateral order instead of the family's own. Each answer carries the cell's flags, its thickest wood radius, its leaf estimate, its owning limb and its florets (`flowers`, those whose seat lies in the cell, fn-316), as owned copies that outlive the next build, release and disposal. The field reads the leaf plan and places no leaf; a family the plan cannot describe is refused by name. `{ structure: true }` returns six f64 values per node (xyz, distal/proximal/base radius) and three u32 values (parent, branch, kind). The root parent is `0xffffffff`; kinds are structural 0, branch 1 and twig 2. An empty output selection still generates structure for diagnostics. Invalid inputs throw, and cap diagnostics distinguish incomplete growth from a finished tree.
+
+For a tree that moves, ask for `motion` beside the meshes. The output then carries the core's wind and contact solver for that tree, the one the reference renderer draws with, and the limb every wood vertex, leaf and floret rides on:
+
+```ts
+const tree = engine.build(family, { surface: true, foliage: true, motion: true });
+const motion = tree.motion!; // tree.surface.chunks[k].limbIds, tree.foliage.limbIds, tree.organ?.limbIds
+motion.setWind(0.6, 45, 0.35); // strength 0..1, direction in degrees, gust 0..1
+motion.setContacts([{ centre: [1.2, 3, 0], radius: 0.4, push: [0, -1, 0] }]); // a hand on a branch
+const poses = motion.advance(performance.now() / 1000); // 20 floats a limb, the same array every frame
+const tip = motion.deformPoint(7, motion.limbs[7].tipRest); // where limb 7's tip stands now
+```
+
+A pose is five `vec4`: the limb's rest pivot and inverse length, its moved pivot, the rotation its ancestors hand it, its rest axis, and its own bend as a rotation vector. `deformPoint(poses, limbId, restPoint)` is the cantilever those stand for, on the CPU, so a renderer, a collider and gameplay read one answer; `motion.limbs` gives each limb's rest chord, parent and order. `setWind(0)` is calm: the limbs stand at their exact rest poses and `motion.settled()` is true, unless a contact is still moving them. A value outside its range is refused by name (`contact.radius = -1`). The solver lives in the engine that built the tree: building again on that engine, or releasing or disposing it, ends the motion and every call then throws, so a second moving tree takes a second engine. A build without `motion` is byte for byte the build it was.
+
+For Three.js, `telperion/three` draws the tree and moves it ([packages/three](packages/three/README.md)). Three.js 0.187 or later is its optional peer: a consumer who never imports `telperion/three` needs no `three` installed.
+
+```ts
+import { buildThreeTree } from "telperion/three";
+
+const group = buildThreeTree(tree, family); // a THREE.Group: bark meshes, instanced leaves and flowers
+scene.add(group);
+group.setWind(0.6);
+renderer.setAnimationLoop(ms => { group.updateMotion(ms / 1000); renderer.render(scene, camera); });
+```
 
 Migrating from 0.1.4 (for a consumer of the published 0.1.4 package, fn-257 R8b): `{ field: true }` is `{ field: { n } }`, and the field is the grid with its answers. The cube query (`tree.field.query(cells)`), the field's `bounds` and `snapshot()` are gone, and nothing replaces them: a page that queried a regular grid asks for its side, and one that queried its own cubes reads the cells of a grid fine enough for them.
 
@@ -132,6 +156,7 @@ npm run test:dist
 npm run site:build
 npx playwright install chromium
 npm run test:bindings
+npm run test:three
 npm run test:render
 npm run dev
 ```
@@ -302,7 +327,7 @@ node scripts/scenic-cut.mjs --out .flow/evidence/fn25/scenic.mp4
 
 `scripts/scenic-cut.mjs` cuts a whole-tree sequence and a leaf sequence, both already on disk, into the one clip: a half-second crossfade from the first into the second, a light grade of contrast, warmth and a soft vignette, and one ffmpeg encode to 1920 by 1080 H.264 at 24 frames a second. It writes `scenic.json` beside the clip naming every input, the grade and the exact invocation, and it re-reads the finished file rather than assuming it. It renders nothing itself, refuses a sequence it cannot find by naming the path, and on a machine with no `ffmpeg` says so in one line and leaves the sequences standing.
 
-`npm run test:bindings` holds the Wasm binding to its contract (`tests/browser/bindings.mjs`) in a plain headless Chromium, which needs no adapter at all; CI's `bindings` job runs it on every run. `npm run rust:test:wasm` runs the field package's browser suite (`tests/browser/field.mjs`), which grows its trees on the CPU in a browser worker: it needs Chromium and Playwright, and no CI job runs it. `npm run test:render` drives the page on hardware WebGPU: it needs a display, and skips with the renderer's own words when the machine offers no hardware adapter.
+`npm run test:bindings` holds the Wasm binding to its contract (`tests/browser/bindings.mjs`) in a plain headless Chromium, which needs no adapter at all; CI's `bindings` job runs it on every run. `npm run test:three` draws a moving tree through `@telperion/three` in the same Chromium, on its software WebGL 2, and holds the GPU's bend to `deformPoint` (`tests/browser/three-motion.mjs`); the same job runs it. `npm run rust:test:wasm` runs the field package's browser suite (`tests/browser/field.mjs`), which grows its trees on the CPU in a browser worker: it needs Chromium and Playwright, and no CI job runs it. `npm run test:render` drives the page on hardware WebGPU: it needs a display, and skips with the renderer's own words when the machine offers no hardware adapter.
 
 ## Measurements and limits
 

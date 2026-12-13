@@ -2,8 +2,6 @@
 //! them in its own frame, so only the trees a sphere reaches respond
 //! (`interactive-limb-contact-response`).
 
-use telperion_core::math::Vec3;
-
 use crate::{
     forest::{renderer::ForestRenderer, TreePlacement},
     wind::Contact,
@@ -24,14 +22,11 @@ mod tests;
 
 /// The world-space `contacts` in the frame of the tree standing at `placement`.
 pub(super) fn local_contacts(placement: &TreePlacement, contacts: &[Contact]) -> Vec<Contact> {
-    let v = |a: [f64; 3]| Vec3::new(a[0], a[1], a[2]);
-    let a = |v: Vec3| [v.x, v.y, v.z];
-    contacts
-        .iter()
-        .map(|c| Contact {
-            centre: a(placement.local_point(v(c.centre))),
-            radius: c.radius,
-            push: a(placement.local_direction(v(c.push))),
-        })
-        .collect()
+    let frame = |c: &Contact| {
+        c.in_frame(
+            |p| placement.local_point(p),
+            |d| placement.local_direction(d),
+        )
+    };
+    contacts.iter().map(frame).collect()
 }

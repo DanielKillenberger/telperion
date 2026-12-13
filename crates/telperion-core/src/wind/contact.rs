@@ -2,8 +2,8 @@
 //! wind solver and turned into a moment on every limb whose deformed chord
 //! passes inside them (`interactive-limb-contact-response`).
 
-use super::{Quat, V3};
-use crate::device::{RenderError, Result};
+use super::math::{Quat, V3};
+use crate::{math::Vec3, Error, Result};
 
 #[cfg(test)]
 mod tests;
@@ -17,21 +17,24 @@ const PACKED: usize = 7;
 /// tree's frame never leaves the range it was given in.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Contact {
-    pub(crate) centre: [f64; 3],
-    pub(crate) radius: f32,
-    pub(crate) push: [f64; 3],
+    centre: [f64; 3],
+    radius: f32,
+    push: [f64; 3],
 }
 
 impl Contact {
     /// Refuses a non-finite centre or push, and a radius that is not finite
-    /// and positive.
+    /// and positive, naming the member and its value.
     pub fn new(centre: [f32; 3], radius: f32, push: [f32; 3]) -> Result<Self> {
-        let finite = centre.iter().chain(&push).all(|v| v.is_finite());
-        if !finite || !radius.is_finite() || radius <= 0.0 {
-            return Err(RenderError::InvalidInput(format!(
-                "a contact needs a finite centre and push and a finite positive radius, \
-                 got centre {centre:?}, radius {radius}, push {push:?}"
-            )));
+        let refused = |field, value| Err(Error::InvalidValue { field, value });
+        if !centre.iter().all(|v| v.is_finite()) {
+            return refused("contact.centre", format!("{centre:?}"));
+        }
+        if !radius.is_finite() || radius <= 0.0 {
+            return refused("contact.radius", format!("{radius}"));
+        }
+        if !push.iter().all(|v| v.is_finite()) {
+            return refused("contact.push", format!("{push:?}"));
         }
         Ok(Self {
             centre: wide(centre),
@@ -40,15 +43,28 @@ impl Contact {
         })
     }
 
+    /// This contact as another frame sees it: its centre through `point` and
+    /// its push through `direction`, both in `f64`, so a forest turning a
+    /// valid world contact into a tree's own frame cannot overflow.
+    pub fn in_frame(self, point: impl Fn(Vec3) -> Vec3, direction: impl Fn(Vec3) -> Vec3) -> Self {
+        let v = |a: [f64; 3]| Vec3::new(a[0], a[1], a[2]);
+        let a = |v: Vec3| [v.x, v.y, v.z];
+        Self {
+            centre: a(point(v(self.centre))),
+            radius: self.radius,
+            push: a(direction(v(self.push))),
+        }
+    }
+
     /// Reads contacts packed as `PACKED` floats each, refusing the whole
     /// array when its length is not a multiple of `PACKED` or any contact
     /// is invalid.
     pub fn unpack(packed: &[f32]) -> Result<Vec<Self>> {
         if packed.len() % PACKED != 0 {
-            return Err(RenderError::InvalidInput(format!(
-                "packed contacts hold {PACKED} floats each, got {} floats",
-                packed.len()
-            )));
+            return Err(Error::InvalidValue {
+                field: "packed contacts",
+                value: format!("{} floats, not {PACKED} each", packed.len()),
+            });
         }
         packed
             .chunks_exact(PACKED)
