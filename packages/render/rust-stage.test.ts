@@ -7,8 +7,12 @@ const state = vi.hoisted(() => ({
   wind: 0,
   touched: false,
   frames: 0,
+  draws: 0,
+  redrawRequested: 0,
+  lastDrew: false,
   inFlight: false,
   failed: false,
+  throwOnFrame: false,
   onResize: undefined as (() => void) | undefined,
 }));
 
@@ -16,12 +20,12 @@ vi.mock("./render", () => ({
   createRenderer: async (_canvas: HTMLCanvasElement, onResize?: () => void): Promise<Renderer> => {
     state.onResize = onResize;
     return {
-      setTree: () => ({ foliageInstances: 1, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }),
+      setTree: () => ({ foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }),
       beginGrowth: () => ({
         committed: () => 1,
         horizon: () => 5,
         growTo: (age: number) => age,
-        draw: () => ({ foliageInstances: 1, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }),
+        draw: () => ({ foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }),
         dispose: () => undefined,
       }),
       setView: () => undefined,
@@ -35,8 +39,14 @@ vi.mock("./render", () => ({
       },
       hero: () => ({ position: [0, 2, 5], target: [0, 1, 0] }),
       setCamera: state.camera,
+      requestRedraw: () => {
+        state.redrawRequested += 1;
+      },
+      drewFrame: () => state.lastDrew,
       frame: () => {
         state.frames += 1;
+        state.lastDrew = false;
+        if (state.throwOnFrame) throw Error("surface lost");
         if (state.inFlight) {
           return true;
         }
@@ -44,6 +54,8 @@ vi.mock("./render", () => ({
           state.failed = false;
           return true;
         }
+        state.draws += 1;
+        state.lastDrew = true;
         return state.wind > 0 || state.touched;
       },
       stats: () => ({ drawCalls: 1, triangles: 1, woodCounted: false, instances: 1 }),
@@ -64,8 +76,12 @@ beforeEach(() => {
   state.wind = 0;
   state.touched = false;
   state.frames = 0;
+  state.draws = 0;
+  state.redrawRequested = 0;
+  state.lastDrew = false;
   state.inFlight = false;
   state.failed = false;
+  state.throwOnFrame = false;
   state.onResize = undefined;
   queued.clear();
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
@@ -325,4 +341,58 @@ it("allows a second finger to orbit during timing and wheel zoom to continue", a
   expect(state.camera).toHaveBeenCalledTimes(2);
   await timing;
   stage.dispose();
+});
+
+it("captures synchronously right after frame() draws, waits out in-flight frames, and rejects on dispose or error", async () => {
+  const canvas = {
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  } as unknown as HTMLCanvasElement;
+  const errors: string[] = [];
+  const stage = await createStage(canvas, { onError: msg => errors.push(msg) });
+  // Settle initial mount frame.
+  expect(flushRaf()).toBe(1);
+  expect(queued.size).toBe(0);
+
+  // Idle canvas: capture forces a redraw and runs `read` inside tick() right after draw.
+  let observedDraws = 0;
+  const idleShot = stage.capture(el => {
+    expect(el).toBe(canvas);
+    observedDraws = state.draws;
+    return "idle-ok";
+  });
+  expect(state.redrawRequested).toBe(1);
+  expect(queued.size).toBe(1);
+  expect(flushRaf()).toBe(1);
+  expect(await idleShot).toBe("idle-ok");
+  expect(observedDraws).toBe(2);
+
+  // In-flight frame: capture waits until a frame actually draws.
+  state.inFlight = true;
+  let readCalls = 0;
+  const waitingShot = stage.capture(() => {
+    readCalls += 1;
+    return "after-flight";
+  });
+  expect(flushRaf()).toBe(1);
+  expect(readCalls).toBe(0);
+  expect(queued.size).toBe(1);
+  state.inFlight = false;
+  expect(flushRaf()).toBe(1);
+  expect(await waitingShot).toBe("after-flight");
+  expect(readCalls).toBe(1);
+
+  // Frame error rejects pending captures cleanly.
+  state.throwOnFrame = true;
+  const brokenShot = stage.capture(() => "never");
+  expect(flushRaf()).toBe(1);
+  await expect(brokenShot).rejects.toThrow("surface lost");
+  expect(errors).toHaveLength(1);
+  state.throwOnFrame = false;
+
+  // Disposal rejects queued and subsequent captures with capture-unavailable.
+  const pendingOnDispose = stage.capture(() => "gone");
+  stage.dispose();
+  await expect(pendingOnDispose).rejects.toThrow("capture-unavailable");
+  await expect(stage.capture(() => "after-dispose")).rejects.toThrow("capture-unavailable");
 });

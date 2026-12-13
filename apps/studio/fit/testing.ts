@@ -27,10 +27,11 @@ export interface Options {
   paired?: boolean;
   human?: boolean;
   offline?: boolean;
+  floretInstances?: number | ((params: GrowerParams) => number);
 }
 
 export function fakeStudio({ image = "data:image/webp;base64," + "A".repeat(4000), capture, delay = 0,
-  visible = true, paired = false, human = false, offline = false }: Options = {}) {
+  visible = true, paired = false, human = false, offline = false, floretInstances }: Options = {}) {
   let head = 0;
   let view: View = "whole";
   let orbit: Orbit | null = FRAMED;
@@ -51,7 +52,19 @@ export function fakeStudio({ image = "data:image/webp;base64," + "A".repeat(4000
       async revert(step) { if (!steps[step]) throw Error("no-iteration"); head = step; },
       capture: capture ?? (async () => log.image),
     },
-    live: () => ({ steps, head, stats: { foliageInstances: 1200, bounds: { min: [-3, 0, -3], max: [3, 12.5, 3] }, buildMs: 40 }, paired }),
+    live: () => {
+      const current = steps[head].params;
+      const computedFlorets = typeof floretInstances === "function"
+        ? floretInstances(current)
+        : floretInstances ?? (current.family.supernatural.enabled
+          && Object.values(current.family.supernatural.flowering ?? {}).some(v => typeof v === "number" && v > 0) ? 420 : 0);
+      return {
+        steps,
+        head,
+        stats: { foliageInstances: 1200, floretInstances: computedFlorets, bounds: { min: [-3, 0, -3], max: [3, 12.5, 3] }, buildMs: 40 },
+        paired,
+      };
+    },
     view: () => view,
     setView: next => { view = next; orbit = next === "leaf" ? LEAF : FRAMED; },
     camera: () => orbit,

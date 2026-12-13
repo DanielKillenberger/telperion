@@ -68,9 +68,14 @@ describe("MCP tools", () => {
   it("reads state, presets, dials in pages and the timeline", async () => {
     const { host } = fakeStudio();
     const state = await go(host, "get_studio_state");
-    expect(state).toMatchObject({ tree: { name: "European beech", preset: "european-beech" }, age: 40, step: 0, view: "whole",
-      camera: { distance: 20 }, scene: { sunElevation: 30 }, metrics: { height_m: 12.5, foliage_instances: 1200 },
-      publish: { ready: false, missing_fields: ["common_name", "author", "licence"], human_check: false } });
+    expect(state).toMatchObject({
+      tree: { name: "European beech", draft_name: null, base_preset: "european-beech", base_name: "European beech", preset: "european-beech", changed_rows: 0 },
+      age: 40, step: 0, view: "whole",
+      camera: { distance: 20 }, scene: { sunElevation: 30 },
+      metrics: { height_m: 12.5, foliage_instances: 1200, floret_instances: 0, flowering: { enabled: false, floret_instances: 0 } },
+      publish: { ready: false, missing_fields: ["common_name", "author", "licence"], human_check: false },
+    });
+    expect(state.metrics.flowering.hint).toContain("/supernatural/enabled");
     const presets = await go(host, "list_presets", { query: "birch", include_community: true });
     expect(presets.presets.map((p: { id: string }) => p.id)).toEqual(["silver-birch"]);
     expect(presets.community).toEqual([{ id: "hedge-oak-1", name: "Hedge oak", author: "ada", tier: "community", query: "birch" }]);
@@ -87,13 +92,49 @@ describe("MCP tools", () => {
 
   it("selects trees, sets basics and patches with shared or per-row citations", async () => {
     const { host, log, steps } = fakeStudio();
-    expect(await go(host, "select_preset", { id: "norway-spruce" })).toMatchObject({ step: 1, tree: { preset: "norway-spruce" } });
+    expect(await go(host, "select_preset", { id: "norway-spruce" })).toMatchObject({
+      step: 1,
+      tree: { preset: "norway-spruce", base_preset: "norway-spruce", draft_name: null },
+      age: expect.any(Number),
+      seed: expect.any(Number),
+      carried_over_draft: { has_metadata: false, has_research: false, sources_count: 0 },
+    });
+    // Preset switching reports carried-over metadata/research and flowering metrics on flowering presets.
+    await go(host, "set_tree_metadata", { common_name: "Yoshino cherry" });
+    await go(host, "add_research", { notes: "Cherry notes", sources: ["https://example.org/cherry"] });
+    const laurelin = await go(host, "select_preset", { id: "laurelin" });
+    expect(laurelin).toMatchObject({
+      tree: { draft_name: "Yoshino cherry", base_preset: "laurelin", base_name: "Laurelin" },
+      carried_over_draft: { has_metadata: true, has_research: true, sources_count: 1 },
+      metrics: {
+        floret_instances: 420,
+        flowering: { enabled: true, floret_instances: 420, active_paths: ["/supernatural/flowering/age14"] },
+      },
+    });
+    expect(laurelin.metrics.flowering.hint).toBeUndefined();
+    // Disabling /supernatural/enabled on a flowering preset omits dormant shares from active_paths and max_share.
+    const disabledBloom = await go(host, "apply_patch", { set: { "/supernatural/enabled": false }, note: "disable bloom" });
+    expect(disabledBloom.metrics.flowering).toMatchObject({ enabled: false, floret_instances: 0 });
+    expect(disabledBloom.metrics.flowering.active_paths).toBeUndefined();
+    expect(disabledBloom.metrics.flowering.max_share).toBeUndefined();
+    // Small positive flowering shares preserve precision instead of rounding to 0.
+    const smallShare = await go(host, "apply_patch", {
+      set: { "/supernatural/enabled": true, "/supernatural/flowering/age14": null, "/supernatural/flowering/age12": 0.001 },
+      note: "tiny bloom share",
+    });
+    expect(smallShare.metrics.flowering).toMatchObject({
+      enabled: true,
+      max_share: 0.001,
+      active_paths: ["/supernatural/flowering/age12"],
+    });
+    const afterCherry = await go(host, "select_preset", { id: "norway-spruce" });
+    expect(afterCherry.step).toBe(5);
     expect(await refusal(host, "select_preset", { id: "../x" })).toMatch(/^bad-id/);
     expect(await refusal(host, "select_preset", { id: "baobab" })).toBe("This library tree is unavailable.");
-    expect(await go(host, "set_tree_basics", { age: 30, seed: 7 })).toMatchObject({ step: 2, age: 30, seed: 7 });
-    expect(log.reframes).toBe(2);
+    expect(await go(host, "set_tree_basics", { age: 30, seed: 7 })).toMatchObject({ step: 6, age: 30, seed: 7 });
+    expect(log.reframes).toBe(4);
     await go(host, "set_tree_basics", { seed: 8 });
-    expect(log.reframes).toBe(3);
+    expect(log.reframes).toBe(5);
     expect((await run(host, "set_tree_basics", { age: 31 })).image).toBe(true);
     for (const [args, error] of [[{}, "empty-basics"], [{ age: 0 }, "bad-age"], [{ age: 2.5 }, "bad-age"], [{ seed: -1 }, "bad-seed"]] as const) {
       expect(await refusal(host, "set_tree_basics", args)).toMatch(new RegExp("^" + error));
@@ -106,6 +147,7 @@ describe("MCP tools", () => {
     expect(timeline.at(-2)).toMatchObject({ note: "AI · denser", citations: { [wood]: "Wood Handbook, table 5-3a" } });
     expect(timeline.at(-1)).toMatchObject({ note: "AI · edit", citations: { [wood]: "Wood Handbook, table 5-3a", [shoot]: "Field notes, plot 4" } });
     expect((await run(host, "apply_patch", { set: { [shoot]: 1.1 } })).image).toBe(true);
+    expect((await go(host, "get_studio_state")).tree.changed_rows).toBe(3);
     expect(await refusal(host, "apply_patch", { set: { [shoot]: 1 }, citations: { [shoot]: "" } })).toMatch(/^invalid-research · Invalid citation/);
     // A shared source is held to the same library limit, so it cannot leave the tree unpublishable.
     const head = steps.length;
@@ -147,6 +189,10 @@ describe("MCP tools", () => {
     const preview = await go(host, "get_publish_payload");
     expect(preview).toMatchObject({ ready: false, missing_fields: ["author", "licence"], payload: { common_name: "Hedge beech", age: 40,
       seed: OPENING_PARAMS.seed, tags: ["beech"], provenance: { notes: "Hedgerow beech", sources: ["https://example.org/beech"], citations: {} } } });
+    // Incomplete dry-run reports incomplete_draft and does NOT pop open the Publish dialog.
+    const incomplete = await go(host, "publish_to_library");
+    expect(incomplete).toMatchObject({ status: "incomplete_draft", missing_fields: ["author", "licence"] });
+    expect(log.published).toBe(0);
     expect(await refusal(host, "publish_to_library", { confirm: true })).toBe("not-ready · Missing author, licence");
     expect(await go(host, "publish_to_library", { author: "ada", licence: "CC BY 4.0" })).toMatchObject({ status: "ready_to_publish", missing_fields: [] });
     expect(log.published).toBe(1);
@@ -167,8 +213,13 @@ describe("MCP tools", () => {
     }
   });
 
-  it("leaves the human check to the person where Turnstile is on", async () => {
+  it("leaves the human check to the person where Turnstile is on, and refuses incomplete dry-runs without popping the dialog", async () => {
     const { host, log } = fakeStudio({ human: true });
+    expect(await go(host, "publish_to_library", { common_name: "Hedge beech" })).toMatchObject({
+      status: "incomplete_draft",
+      missing_fields: ["author", "licence"],
+    });
+    expect(log.published).toBe(0);
     const reply = await go(host, "publish_to_library", { common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0", confirm: true });
     expect(reply).toMatchObject({ status: "awaiting_user_confirmation", missing_fields: [],
       prefilled: { common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0" } });
