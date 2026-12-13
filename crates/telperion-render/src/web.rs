@@ -71,6 +71,9 @@ struct Live {
     /// Whether the picture changed since the last frame drew it (fn-246):
     /// an unchanged picture is not drawn again.
     redraw: crate::redraw::Redraw,
+    /// Whether the most recent `frame()` call actually drew a whole frame into
+    /// the swapchain, so synchronous canvas capture knows the buffer is fresh.
+    last_frame_drew: bool,
     /// Wall-clock origin (ms) for consumer-driven GPU wind animation (`fn-388`).
     wind_origin_ms: Option<f64>,
 }
@@ -97,6 +100,7 @@ impl Live {
             stats: FrameStats::default(),
             drawing: Default::default(),
             redraw: Default::default(),
+            last_frame_drew: false,
             wind_origin_ms: None,
         })
     }
@@ -334,7 +338,7 @@ impl WebRenderer {
     /// An invalid array is refused whole and the contacts held stay.
     #[wasm_bindgen(js_name = setContacts)]
     pub fn set_contacts(&self, packed: &[f32]) -> std::result::Result<(), JsError> {
-        let contacts = crate::Contact::unpack(packed).map_err(js_error)?;
+        let contacts = unpack_contacts(packed).map_err(js_error)?;
         let mut live = self.borrow()?;
         live.single("a contact")?;
         live.renderer.set_contacts(&contacts);
@@ -397,6 +401,25 @@ impl WebRenderer {
         Ok(())
     }
 
+    /// Forces the next animation frame to draw even on a calm, unchanged
+    /// canvas so a synchronous swapchain capture reads live pixels.
+    #[wasm_bindgen(js_name = requestRedraw)]
+    pub fn request_redraw(&self) -> std::result::Result<(), JsError> {
+        self.borrow()?.redraw.ask();
+        Ok(())
+    }
+
+    /// Whether the last `frame()` call drew a complete frame into the canvas
+    /// swapchain (rather than skipping because the picture was settled or a
+    /// prior submit was still in flight).
+    #[wasm_bindgen(js_name = drewFrame)]
+    pub fn drew_frame(&self) -> bool {
+        self.live
+            .borrow()
+            .as_ref()
+            .is_some_and(|live| live.last_frame_drew)
+    }
+
     /// Draws one frame, when the picture changed (or the last frame failed)
     /// and the last one's work is no longer on the device; otherwise nothing.
     /// Returns `true` when the page should schedule another animation frame
@@ -407,6 +430,7 @@ impl WebRenderer {
     pub fn frame(&self) -> std::result::Result<bool, JsError> {
         let mut live = self.borrow()?;
         let live = &mut *live;
+        live.last_frame_drew = false;
         if let Some(lost) = live.renderer.gpu().lost() {
             return Err(js_error(lost));
         }
@@ -457,6 +481,7 @@ impl WebRenderer {
         }
         live.draw(None).map_err(js_error)?;
         let whole = live.trees().all(|tree| tree.drew_whole());
+        live.last_frame_drew = whole;
         live.redraw.submitted(whole);
         let drawing = live.drawing.clone();
         drawing.store(true, order);
@@ -582,6 +607,7 @@ fn submitted_value(submitted: &Submitted) -> serde_json::Value {
     let (min, max) = (submitted.bounds.min, submitted.bounds.max);
     json!({
         "foliageInstances": submitted.foliage_instances,
+        "floretInstances": submitted.floret_instances,
         "bounds": { "min": [min.x, min.y, min.z], "max": [max.x, max.y, max.z] },
     })
 }
@@ -592,6 +618,17 @@ fn submitted_json(submitted: &Submitted) -> String {
 
 /// Every renderer failure reaches JavaScript as its own `Display` text, which
 /// is what the panel's alert shows the owner.
+/// Contacts packed seven floats each (`Contact::unpack`), refused as the
+/// renderer's own invalid input.
+fn unpack_contacts(packed: &[f32]) -> Result<Vec<crate::Contact>> {
+    crate::Contact::unpack(packed).map_err(|error| match error {
+        telperion_core::Error::InvalidValue { field, value } => {
+            RenderError::InvalidInput(format!("{field} = {value}"))
+        }
+        other => other.into(),
+    })
+}
+
 fn js_error(error: RenderError) -> JsError {
     JsError::new(&error.to_string())
 }

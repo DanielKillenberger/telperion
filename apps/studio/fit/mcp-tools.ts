@@ -65,12 +65,47 @@ function citationsOf(host: Host) {
   return steps[head]?.rows ?? {};
 }
 
-function metrics(host: Host) {
+function floweringStatus(params: GrowerParams, floret_instances: number) {
+  const superEnabled = Boolean(params.family.supernatural.enabled);
+  const activePaths: string[] = [];
+  let maxShare = 0;
+  if (superEnabled) {
+    for (const [key, value] of Object.entries(params.family.supernatural.flowering ?? {})) {
+      if (typeof value === "number" && value > 0) {
+        activePaths.push(`/supernatural/flowering/${key}`);
+        if (value > maxShare) maxShare = value;
+      }
+    }
+  }
+  const enabled = superEnabled && maxShare > 0;
+  const hint = floret_instances > 0
+    ? undefined
+    : !superEnabled
+      ? "Flowering is dormant: set /supernatural/enabled to true and at least one /supernatural/flowering/age0..age14 share > 0 (e.g. /supernatural/flowering/age12), or load a flowering preset such as telperion or laurelin."
+      : maxShare <= 0
+        ? "Flowering is dormant: /supernatural/enabled is true, but every /supernatural/flowering/age0..age14 share is unset or 0; set a share > 0 (e.g. /supernatural/flowering/age12)."
+        : "Flowering is enabled, but this specimen produced 0 florets at its current age/canopy; check age or increase a /supernatural/flowering/age* share.";
+  return {
+    enabled,
+    floret_instances,
+    ...(enabled && { max_share: maxShare, active_paths: activePaths }),
+    ...(hint && { hint }),
+  };
+}
+
+export function metrics(host: Host) {
   const { stats } = host.live();
   if (!stats) return null;
   const { min, max } = stats.bounds;
-  return { height_m: round(max[1] - min[1]), bounds: { min: min.map(round), max: max.map(round) },
-    foliage_instances: stats.foliageInstances, ...(stats.buildMs !== undefined && { build_ms: Math.round(stats.buildMs) }) };
+  const floret_instances = stats.floretInstances ?? 0;
+  return {
+    height_m: round(max[1] - min[1]),
+    bounds: { min: min.map(round), max: max.map(round) },
+    foliage_instances: stats.foliageInstances,
+    floret_instances,
+    flowering: floweringStatus(host.tools.params(), floret_instances),
+    ...(stats.buildMs !== undefined && { build_ms: Math.round(stats.buildMs) }),
+  };
 }
 
 function readiness(host: Host) {
@@ -90,10 +125,19 @@ export function state(host: Host) {
   const edited = changes({ ...params, family: params.preset }, params);
   const count = Object.keys(edited).length;
   const { published: _, notes, sources, citations, ...metadata } = host.draft();
+  const base_name = params.library?.name ?? tree?.name ?? "Custom tree";
+  const draft_name = metadata.common_name.trim() || null;
   return {
-    tree: { name: params.library?.name ?? tree?.name ?? "Custom tree", preset: tree?.id ?? null,
+    tree: {
+      name: base_name,
+      draft_name,
+      base_preset: tree?.id ?? null,
+      base_name,
+      preset: tree?.id ?? null,
       library: params.library ? { name: params.library.name, author: params.library.author, licence: params.library.licence } : null,
-      edited: count > 40 ? `${count} rows; see get_timeline` : edited },
+      changed_rows: count,
+      edited: count > 40 ? `${count} rows; see get_timeline` : edited,
+    },
     age: params.family.age, seed: params.seed, view: host.view(), camera: pose(host.camera()), scene: host.scene(),
     step: head, timeline: timeline(steps.slice(-8)).map(({ citations: _, changed, ...s }) =>
       ({ ...s, changed: Object.keys(changed).length > 12 ? `${Object.keys(changed).length} rows` : changed })),
@@ -134,6 +178,8 @@ async function patch(host: Host, args: Record<string, unknown>) {
 
 async function look(host: Host, { view, camera }: Record<string, unknown>) {
   if (view !== undefined && !VIEWS.includes(view as View)) throw Error("bad-view · View is whole, bare or leaf");
+  if (camera !== undefined && !host.camera()) throw Error("no-build · Wait for the first tree to be drawn");
+  if (!host.live().stats?.bounds && host.tools.wait) await host.tools.wait();
   const bounds = host.live().stats?.bounds;
   const before = { view: host.view(), orbit: host.camera() };
   if (camera !== undefined) {
@@ -195,6 +241,21 @@ async function publish(host: Host, args: Record<string, unknown>) {
   const params = host.tools.params();
   const gaps = missing(params, draft, citationsOf(host));
   const filled = fields(draft, citationsOf(host));
+  const { common_name, scientific_name, author, licence, tags } = filled;
+  const payload_summary = {
+    common_name, scientific_name, author, licence, tags,
+    age: params.family.age, seed: params.seed,
+    sources: filled.sources.length, citations: Object.keys(filled.citations).length,
+  };
+  if (confirm !== true && gaps.length > 0) {
+    return {
+      status: "incomplete_draft",
+      missing_fields: gaps,
+      payload_summary,
+      message: `Draft is missing required fields before publishing: ${gaps.join(", ")}. Ask the user for them when they are ready to publish, then set them with set_tree_metadata or add_research.`,
+    };
+  }
+  if (gaps.length) throw Error("not-ready · Missing " + gaps.join(", "));
   if (host.human) {
     host.openPublish();
     return { status: "awaiting_user_confirmation", missing_fields: gaps, prefilled: filled,
@@ -202,12 +263,9 @@ async function publish(host: Host, args: Record<string, unknown>) {
   }
   if (confirm !== true) {
     host.openPublish();
-    const { common_name, scientific_name, author, licence, tags } = filled;
-    return { status: "ready_to_publish", missing_fields: gaps, payload_summary: { common_name, scientific_name, author, licence, tags,
-      age: params.family.age, seed: params.seed, sources: filled.sources.length, citations: Object.keys(filled.citations).length },
+    return { status: "ready_to_publish", missing_fields: gaps, payload_summary,
       message: "The filled form is open in Studio for review. Call again with confirm: true to publish." };
   }
-  if (gaps.length) throw Error("not-ready · Missing " + gaps.join(", "));
   const { steps, head, stats } = host.live();
   if (params !== steps[head].params || !stats) throw Error("pending · Wait for the tree to finish growing");
   try {
@@ -255,7 +313,20 @@ export async function run(host: Host, tool: LiveTool, args: Record<string, unkno
       const params = await host.open(args.id);
       host.reframe();
       await tools.apply(params, {}, "AI · start from " + (params.library?.name ?? sourceTree(params)?.name ?? args.id));
-      return { result: { ...step(), tree: state(host).tree }, image: true };
+      const draft = host.draft();
+      const has_metadata = Boolean(draft.common_name.trim() || draft.scientific_name.trim() || draft.tags.length
+        || draft.author.trim() || draft.licence.trim() || draft.summary.trim());
+      const has_research = Boolean(draft.notes.trim() || draft.sources.length || Object.keys(draft.citations).length);
+      return {
+        result: {
+          ...step(),
+          tree: state(host).tree,
+          age: params.family.age,
+          seed: params.seed,
+          carried_over_draft: { has_metadata, has_research, sources_count: draft.sources.length },
+        },
+        image: true,
+      };
     }
     case "set_tree_basics": {
       const next = basics(host, args);

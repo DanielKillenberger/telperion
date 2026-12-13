@@ -9,10 +9,11 @@ import { connect, mcpUrl, prompt, startSession, type Host, type Status } from ".
 import { READS } from "./mcp-tools";
 import type { FitSession } from "./session";
 
-function pill(status: Status) {
+export function pill(status: Status) {
   switch (status.kind) {
     case "connecting": return "Connecting…";
     case "waiting": return "Waiting for AI…";
+    case "connected": return "AI connected";
     case "working": return READS.includes(status.tool) ? "AI inspecting tree…" : "AI editing tree…";
     case "applied": return `Applied Step ${status.step}`;
     case "offline": return status.reason === "expired" ? "Session expired" :
@@ -60,6 +61,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   const url = mcpUrl(import.meta.env.VITE_TELPERION_MCP_URL, location.origin, location.hostname);
   const [created, setCreated] = useState<Created | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "connecting" });
+  const [joined, setJoined] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const link = useRef<ReturnType<typeof connect> | null>(null);
@@ -96,7 +98,12 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
 
   const open = (session: Created) => {
     link.current?.close();
-    link.current = connect(session, host, setStatus);
+    setJoined(false);
+    link.current = connect(session, host, next => {
+      setStatus(next);
+      if (next.kind === "connected" || next.kind === "applied") setJoined(true);
+      if (next.kind === "offline") setJoined(false);
+    });
   };
   const start = async () => {
     setBusy(true);
@@ -114,9 +121,11 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   const stop = () => {
     link.current?.close();
     link.current = null;
+    setJoined(false);
     setCreated(null);
   };
   const offline = status.kind === "offline";
+  const showSetup = !joined && !offline;
   return <section className="fit-card" aria-labelledby="fit-live">
     <h3 id="fit-live">Connect Claude / ChatGPT / agent</h3>
     <p>Use your Claude Pro, ChatGPT Plus, or coding agent — no API key needed.</p>
@@ -127,28 +136,30 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
         {offline && <button className="accent" onClick={() => status.reason === "expired" ? start() : open(created)}>
           {status.reason === "expired" ? "Start new session" : "Reconnect"}</button>}
       </div>
-      <div className="fit-code">
-        <span>Session code</span>
-        <strong>{created.sessionCode}</strong>
-        <Copy text={created.sessionCode} label="Copy session code"/>
-      </div>
-      <div className="fit-field">
-        <span>MCP URL</span>
-        <code>{url}</code>
-        <Copy text={url} label="Copy MCP URL"/>
-      </div>
-      <Copy className="accent" text={prompt(created.sessionCode, url, studio.draft.draft.notes)}>Copy prompt for Claude / ChatGPT</Copy>
-      <details>
-        <summary>How to add the MCP URL</summary>
-        <ul>
-          <li><strong>Claude.ai</strong> Settings → Connectors → Add custom connector, paste the URL.</li>
-          <li><strong>ChatGPT</strong> Settings → Apps &amp; Connectors → Advanced → Developer mode, then Create with the URL and no authentication.</li>
-          <li><strong>Claude Code</strong> <code>claude mcp add --transport http telperion {url}</code></li>
-          <li><strong>Codex</strong> add to <code>~/.codex/config.toml</code>:
-            <pre>{`[mcp_servers.telperion]\nurl = "${url}"`}</pre></li>
-          <li><strong>Cursor</strong> Settings → MCP → Add, with <code>{`{"url": "${url}"}`}</code></li>
-        </ul>
-      </details>
+      {showSetup && <>
+        <div className="fit-code">
+          <span>Session code</span>
+          <strong>{created.sessionCode}</strong>
+          <Copy text={created.sessionCode} label="Copy session code"/>
+        </div>
+        <div className="fit-field">
+          <span>MCP URL</span>
+          <code>{url}</code>
+          <Copy text={url} label="Copy MCP URL"/>
+        </div>
+        <Copy className="accent" text={prompt(created.sessionCode, url, studio.draft.draft.notes)}>Copy prompt for Claude / ChatGPT</Copy>
+        <details>
+          <summary>How to add the MCP URL</summary>
+          <ul>
+            <li><strong>Claude.ai</strong> Settings → Connectors → Add custom connector, paste the URL.</li>
+            <li><strong>ChatGPT</strong> Settings → Apps &amp; Connectors → Advanced → Developer mode, then Create with the URL and no authentication.</li>
+            <li><strong>Claude Code</strong> <code>claude mcp add --transport http telperion {url}</code></li>
+            <li><strong>Codex</strong> add to <code>~/.codex/config.toml</code>:
+              <pre>{`[mcp_servers.telperion]\nurl = "${url}"`}</pre></li>
+            <li><strong>Cursor</strong> Settings → MCP → Add, with <code>{`{"url": "${url}"}`}</code></li>
+          </ul>
+        </details>
+      </>}
       <button onClick={stop}>Disconnect</button>
     </>}
     {error && <p role="alert">{error}</p>}

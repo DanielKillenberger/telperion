@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { pill } from "./Live";
 import { answer, connect, encode, mcpUrl, prompt, type Open, type Status } from "./mcp-client";
 import { fakeStudio } from "./testing";
 import type { Call, Created } from "../../../workers/mcp/src/protocol";
@@ -25,11 +26,15 @@ describe("MCP client", () => {
     expect(mcpUrl(undefined, ...site)).toBe("https://telperion.killenberger.com/mcp");
     expect(mcpUrl("", "http://localhost:5173", "localhost")).toBe("http://localhost:8787/mcp");
     const text = prompt("K7M4-Q2P9", "https://telperion.killenberger.com/mcp", "  Beech in a hedgerow, https://example.org  ");
-    expect(text).toContain("K7M4-Q2P9");
-    expect(text).toContain("get_studio_state");
-    expect(text).toContain("publish_to_library");
-    expect(text).toMatch(/My research notes:\nBeech in a hedgerow, https:\/\/example.org$/);
+    expect(text).toContain("Connect to Telperion Tree Studio using the MCP server at https://telperion.killenberger.com/mcp.");
+    expect(text).toContain("Add it if needed. My live session code is K7M4-Q2P9.");
+    expect(text).toContain("Use get_studio_state to verify the connection, confirm you’re connected, then wait for my next message. Leave Studio unchanged.");
+    expect(text).not.toContain("apply_patch");
+    expect(text).not.toContain("publish_to_library");
+    expect(text).toMatch(/Saved research notes \(for when I ask to fit\):\nBeech in a hedgerow, https:\/\/example.org$/);
     expect(prompt("K7M4-Q2P9", "u", " ")).not.toContain("research notes");
+    expect(pill({ kind: "waiting" })).toBe("Waiting for AI…");
+    expect(pill({ kind: "connected" })).toBe("AI connected");
   });
 
   it("attaches a screenshot only to capture_view, and says why when there is none", async () => {
@@ -43,6 +48,51 @@ describe("MCP client", () => {
     const none = await answer(broken.host, call("capture_view"));
     expect(none).toMatchObject({ ok: true, result: { screenshot: "unavailable: capture-unavailable" } });
     expect("image" in none).toBe(false);
+
+    // A committed edit whose follow-up capture rejects with capture-blank preserves the committed step and metrics.
+    const blankAfterEdit = fakeStudio({ capture: async () => { throw Error("capture-blank"); } });
+    const edited = await answer(blankAfterEdit.host, call("apply_patch", { set: { [path]: 1.1 }, note: "keep step" }));
+    expect(edited).toMatchObject({
+      ok: true,
+      result: {
+        step: 1,
+        metrics: { height_m: 12.5, foliage_instances: 1200, floret_instances: 0 },
+        screenshot: "unavailable: capture-blank. The captured frame was empty; keep Tree Studio visible in the foreground and retry capture_view only.",
+      },
+    });
+    expect("image" in edited).toBe(false);
+    expect(blankAfterEdit.steps).toHaveLength(2);
+    expect(blankAfterEdit.host.tools.head()).toBe(1);
+
+    // Pending build returns null metrics on get_studio_state and waits for submission before resolving camera bounds on capture_view.
+    let settled = false;
+    let waitCalls = 0;
+    const pendingHost = fakeStudio({
+      capture: async () => "data:image/webp;base64," + "A".repeat(4000),
+    });
+    pendingHost.host.tools.wait = async () => {
+      waitCalls++;
+      settled = true;
+    };
+    const origLive = pendingHost.host.live;
+    pendingHost.host.live = () => {
+      const current = origLive();
+      return { ...current, stats: settled ? current.stats : null };
+    };
+    const whileBuilding = await answer(pendingHost.host, call("get_studio_state"));
+    expect(whileBuilding).toMatchObject({ ok: true, result: { metrics: null } });
+    const afterCapture = await answer(pendingHost.host, call("capture_view", { camera: "front" }));
+    expect(waitCalls).toBe(1);
+    expect(pendingHost.log.frames).toBe(1);
+    expect(afterCapture).toMatchObject({
+      ok: true,
+      image: { mimeType: "image/webp" },
+      result: {
+        view: "whole",
+        camera: { yaw: 22.92, distance: 20 },
+        metrics: { height_m: 12.5, foliage_instances: 1200, floret_instances: 0 },
+      },
+    });
   });
 
   it("explains refusals with the next step, and refuses while paired", async () => {
@@ -98,14 +148,18 @@ describe("MCP client", () => {
     expect(JSON.stringify(reply.result).length).toBeLessThan(64 * 1024);
   });
 
-  it("shrinks the capture to a bounded WebP, falls back to JPEG, and refuses what cannot fit", () => {
-    const canvas = (types: Record<string, number>) => {
+  it("shrinks the capture to a bounded WebP, falls back to JPEG, rejects blank frames, and refuses what cannot fit", () => {
+    const variedPixels = new Uint8ClampedArray([120, 180, 220, 255, 60, 90, 40, 255]);
+    const canvas = (types: Record<string, number>, pixels: Uint8ClampedArray = variedPixels) => {
       const sizes: number[] = [];
       const made = {
         width: 2400, height: 1600,
         ownerDocument: { createElement: () => ({
           width: 0, height: 0,
-          getContext: () => ({ drawImage: () => {} }),
+          getContext: () => ({
+            drawImage: () => {},
+            getImageData: () => ({ data: pixels }),
+          }),
           toDataURL(type: string) {
             sizes.push(this.width);
             const bytes = types[type];
@@ -122,25 +176,38 @@ describe("MCP client", () => {
     const huge = canvas({ "image/webp": 300_000, "image/jpeg": 300_000 });
     expect(() => encode(huge.canvas)).toThrow("capture-too-large");
     expect(huge.sizes).toEqual([1024, 1024, 768, 768, 512, 512]);
+    // All-transparent RGBA(0,0,0,0) and solid single-color frames are rejected as capture-blank.
+    expect(() => encode(canvas({ "image/webp": 5000 }, new Uint8ClampedArray([0, 0, 0, 0, 0, 0, 0, 0])).canvas)).toThrow("capture-blank");
+    expect(() => encode(canvas({ "image/webp": 5000 }, new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 255])).canvas)).toThrow("capture-blank");
   });
 
-  it("answers calls one at a time and reports status and expiry", async () => {
+  it("answers calls one at a time, latches connected on the first successful call, and reports expiry", async () => {
     const { host, log } = fakeStudio({ delay: 5 });
     const { sent, open, wire } = wired();
     const statuses: Status[] = [];
     connect(created, host, s => statuses.push(s), open);
     wire().onopen!();
+    // A failed call before any success keeps status on waiting.
+    wire().onmessage!({ data: JSON.stringify(call("apply_patch", { set: {} }, "fail0")) });
+    // First successful read transitions waiting -> connected and never reverts to waiting.
+    wire().onmessage!({ data: JSON.stringify(call("get_studio_state", {}, "init")) });
     wire().onmessage!({ data: JSON.stringify(call("apply_patch", { set: { [path]: 1 }, note: "a" }, "a")) });
     wire().onmessage!({ data: JSON.stringify(call("get_studio_state", {}, "b")) });
+    wire().onmessage!({ data: JSON.stringify(call("apply_patch", { set: {} }, "fail1")) });
     wire().onmessage!({ data: JSON.stringify(call("apply_patch", { set: { [path]: 2 }, note: "c" }, "c")) });
     wire().onmessage!({ data: "pong" });
-    await vi.waitFor(() => expect(sent).toHaveLength(3));
+    await vi.waitFor(() => expect(sent).toHaveLength(6));
     expect(log.order).toEqual(["apply AI · a", "apply AI · c"]);
-    expect(sent.map(s => JSON.parse(s)).map(r => [r.id, r.result.step])).toEqual([["a", 1], ["b", 1], ["c", 2]]);
-    expect(statuses).toEqual([{ kind: "connecting" }, { kind: "waiting" },
+    expect(sent.map(s => JSON.parse(s)).filter(r => r.ok).map(r => [r.id, r.result.step])).toEqual([["init", 0], ["a", 1], ["b", 1], ["c", 2]]);
+    expect(statuses).toEqual([
+      { kind: "connecting" }, { kind: "waiting" },
+      { kind: "working", tool: "apply_patch" }, { kind: "waiting" },
+      { kind: "working", tool: "get_studio_state" }, { kind: "connected" },
       { kind: "working", tool: "apply_patch" }, { kind: "applied", step: 1 },
-      { kind: "working", tool: "get_studio_state" }, { kind: "waiting" },
-      { kind: "working", tool: "apply_patch" }, { kind: "applied", step: 2 }]);
+      { kind: "working", tool: "get_studio_state" }, { kind: "connected" },
+      { kind: "working", tool: "apply_patch" }, { kind: "connected" },
+      { kind: "working", tool: "apply_patch" }, { kind: "applied", step: 2 },
+    ]);
     wire().onclose!({ code: 4000 });
     expect(statuses.at(-1)).toEqual({ kind: "offline", reason: "expired" });
   });

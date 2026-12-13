@@ -36,6 +36,8 @@
 .fit-card li::before { content:none }
 .fit-card textarea { grid-column:1/-1;min-height:64px;border:var(--rim);border-radius:10px;padding:8px }
 .fit-pill { font-size:13px;padding:4px 11px;border-radius:99px;border:1px solid #c2ee9744;background:#c3ff8c17 }
+.fit-pill[data-kind=connecting],.fit-pill[data-kind=waiting] { background:#ffffff0c;border-color:#ffffff24;color:var(--muted) }
+.fit-pill[data-kind=connected],.fit-pill[data-kind=applied] { background:#c3ff8c1f;border-color:#c2ee9766;color:var(--accent) }
 .fit-pill[data-kind=working] { background:#8cd2ff1f;border-color:#8cd2ff55 }
 .fit-pill[data-kind=offline] { background:#ffb09a17;border-color:#ffb09a55;color:#ffb09a }
 .fit-code,.fit-field { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px }

@@ -3010,5 +3010,293 @@
     "site": ". min ( if widest { 2 } else { 0 } )",
     "classification": "algorithm",
     "reason": "The widest run always yields a capsule: with no ring reaching the fit's radius its first two rings stand for it (or its one ring, a sphere); any other such run keeps none. It adds rings to the trunk, never removes any."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". clamp ( 0 . 0 , 0 . 1 )",
+    "classification": "algorithm",
+    "reason": "The solver's time step: a clock that jumps or runs backwards advances the limbs by at most a tenth of a second. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". clamp ( 0 . 0 , 0 . 1 )",
+    "classification": "algorithm",
+    "reason": "The solver's time step: a clock that jumps or runs backwards advances the limbs by at most a tenth of a second. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "A point's place along its limb's chord stays between the collar and the tip."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "A point's place along its limb's chord stays between the collar and the tip."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". clamp ( 1 , 6 )",
+    "classification": "algorithm",
+    "reason": "Substeps of one advance: the spring-damper integrates at 60 Hz or finer, over the tenth of a second a step may span. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "A substep's gust clock does not start before the clock's zero."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "A warm start integrates at least one step."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". min ( 4 . 0 )",
+    "classification": "algorithm",
+    "reason": "A first jump from calm warm-starts the springs over the last four seconds before the asked time, which is several periods of the slowest limb. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": "const MAX_LIMBS : usize = 384 ;",
+    "classification": "algorithm",
+    "reason": "The limbs the wind solver simulates, chosen top-down by depth and mechanical prominence. Every run past them rides its nearest simulated ancestor rigidly (`run_to_limb`), so the count sets the motion's resolution and the pose buffer's size; the grown tree, its wood and its leaves are untouched by it. Moved with the solver from the render crate (public-wind-and-contact-solver)."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/contact.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The point of a limb's chord nearest a contact's centre stays between the collar and the tip."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/contact.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "Division guard for a chord of no length; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/contact.rs",
+    "site": "if ! radius . is_finite ( ) | | radius < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Input validation: a contact whose radius is not finite and positive is refused by name. Nothing is clamped."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/contact.rs",
+    "site": "if m < = 1e - 6 | | cap < = 1e - 6 {",
+    "classification": "numeric",
+    "reason": "A moment or a cap of no size saturates to zero without a division."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". clamp ( 0 , dim - 1 )",
+    "classification": "algorithm",
+    "reason": "A queried point's cell index stays inside the grid, so a point on or past the bounds reads the nearest cell."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". clamp ( 0 , dim - 1 )",
+    "classification": "algorithm",
+    "reason": "A queried point's cell index stays inside the grid, so a point on or past the bounds reads the nearest cell."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". clamp ( 0 , dim - 1 )",
+    "classification": "algorithm",
+    "reason": "A queried point's cell index stays inside the grid, so a point on or past the bounds reads the nearest cell."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". clamp ( 0 , dim as isize - 1 )",
+    "classification": "algorithm",
+    "reason": "A sample's cell index stays inside the grid it is binned into."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". clamp ( 0 , dim as isize - 1 )",
+    "classification": "algorithm",
+    "reason": "A sample's cell index stays inside the grid it is binned into."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". clamp ( 0 , dim as isize - 1 )",
+    "classification": "algorithm",
+    "reason": "A sample's cell index stays inside the grid it is binned into."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". max ( 0 . 5 )",
+    "classification": "numeric",
+    "reason": "The lookup grid of a tree with almost no extent still has cells of a positive size."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/gust.rs",
+    "site": ". clamp ( 0 . 0 , 2 . 8 )",
+    "classification": "algorithm",
+    "reason": "The gust a limb feels, as a multiple of the mean wind, stays in the range the springs were tuned over. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/gust.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Wind along its prevailing direction never reverses upwind."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/math.rs",
+    "site": "if angle < 1e - 6 {",
+    "classification": "numeric",
+    "reason": "Small-angle form of the rotation-vector quaternion, where the sine over the angle loses precision."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/math.rs",
+    "site": "if m < = 1e - 6 | | cap < = 1e - 6 {",
+    "classification": "numeric",
+    "reason": "A vector or a cap of no length saturates to zero without a division."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 08 , 0 . 28 )",
+    "classification": "algorithm",
+    "reason": "A trunk's bending compliance, from its slenderness, within the range the wind response was tuned over. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 09 , 0 . 30 )",
+    "classification": "algorithm",
+    "reason": "A first-order bough's bending compliance, from its slenderness, within its tuned range. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 12 , 0 . 36 )",
+    "classification": "algorithm",
+    "reason": "A second-order branch's bending compliance, from its slenderness, within its tuned range. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 15 , 0 . 42 )",
+    "classification": "algorithm",
+    "reason": "A finer branch's bending compliance, from its slenderness, within its tuned range. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 20 , 0 . 36 )",
+    "classification": "algorithm",
+    "reason": "The largest bend a trunk's spring reaches, in radians, from its slenderness. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 55 , 1 . 35 )",
+    "classification": "algorithm",
+    "reason": "A trunk's natural frequency in hertz, from its height and the family's own frequency, within its tuned range. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 65 , 1 . 6 )",
+    "classification": "algorithm",
+    "reason": "The family's branch frequency as a stiffness scale about the reference tree's. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 8 , 8 . 0 )",
+    "classification": "algorithm",
+    "reason": "A branch's slenderness (length over radius, scaled) as the springs read it. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 8 , 8 . 0 )",
+    "classification": "algorithm",
+    "reason": "A branch's slenderness (length over radius, scaled) as the springs read it. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 8 , 8 . 0 )",
+    "classification": "algorithm",
+    "reason": "A branch's slenderness (length over radius, scaled) as the springs read it. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 1 . 0 , 8 . 0 )",
+    "classification": "algorithm",
+    "reason": "A trunk's slenderness (height over radius, scaled) as the springs read it. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 1 . 05 , 2 . 75 )",
+    "classification": "algorithm",
+    "reason": "A first-order bough's natural frequency in hertz, within its tuned range. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 1 . 80 , 4 . 10 )",
+    "classification": "algorithm",
+    "reason": "A second-order branch's natural frequency in hertz, within its tuned range. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 2 . 80 , 5 . 50 )",
+    "classification": "algorithm",
+    "reason": "A finer branch's natural frequency in hertz, within its tuned range. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". max ( 0 . 001 )",
+    "classification": "numeric",
+    "reason": "Radius floor of a millimetre for a limb's stiffness arithmetic; the wood's own radius is unchanged."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". max ( 0 . 08 )",
+    "classification": "numeric",
+    "reason": "Length floor for a limb whose chord is nearly a point, so its inverse length stays finite; the wood's own length is unchanged."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". max ( 0 . 35 )",
+    "classification": "algorithm",
+    "reason": "Spacing of the samples florets are mapped to limbs by: a twentieth of the tree's span, at least 0.35 m."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "The stride over unsimulated runs when sampling for the limb map is at least every run."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Height and span floors of a metre for the springs' scale arithmetic on a seedling; the tree's own size is unchanged."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Height and span floors of a metre for the springs' scale arithmetic on a seedling; the tree's own size is unchanged."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". max ( motion . height . max ( 1 . 0 ) )",
+    "classification": "algorithm",
+    "reason": "A trunk's spring reads the taller of its own reach and the tree's height."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". min ( 16_000 )",
+    "classification": "algorithm",
+    "reason": "A capacity hint for the limb-map samples; the vector grows past it when a tree has more."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". min ( 4 )",
+    "classification": "algorithm",
+    "reason": "Limbs are chosen for simulation down to the fourth branching order; a deeper run rides its nearest simulated ancestor, so no wood is dropped. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". min ( 8 )",
+    "classification": "algorithm",
+    "reason": "Extra limb-map samples along one long segment of a simulated run; a coarser sample only maps a floret to a neighbouring limb."
   }
 ]

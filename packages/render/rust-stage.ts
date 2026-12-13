@@ -104,6 +104,11 @@ export interface Stage {
   /** Asks for the next tree to arrive to be framed, for a caller that
    *  has just requested one and cannot frame it yet. */
   frameNext(): void;
+  /** Forces a fresh frame and synchronously invokes `read(canvas)` right after
+   *  `renderer.frame()` draws into the WebGPU swapchain, before compositor
+   *  presentation clears it. Rejects with `capture-unavailable` on disposal,
+   *  during a timing session, or if drawing fails. */
+  capture<T>(read: (canvas: HTMLCanvasElement) => T): Promise<T>;
   /** What the renderer drew on its last frame. */
   stats(): FrameStats;
   /** Runs the GPU timing session. The frame loop stands aside for it, so
@@ -135,6 +140,15 @@ export async function createStage(
   let disposed = false;
   let handle: number | null = null;
   let renderer!: Renderer;
+  interface PendingCapture {
+    read: (canvas: HTMLCanvasElement) => unknown;
+    resolve: (value: unknown) => void;
+    reject: (reason: unknown) => void;
+  }
+  const captures: PendingCapture[] = [];
+  const failCaptures = (error: unknown): void => {
+    for (const pending of captures.splice(0)) pending.reject(error);
+  };
   /* The pair's camera: whether a pair is up, where the single tree was
      looked at from before it, and whether the opening pose still stands. A
      pose nobody moved follows the canvas when it changes shape; one a hand
@@ -159,7 +173,11 @@ export async function createStage(
      calm canvas schedules zero animation callbacks. */
   const tick = (now: number): void => {
     handle = null;
-    if (disposed || measuring) return;
+    if (disposed || measuring) {
+      failCaptures(Error("capture-unavailable"));
+      return;
+    }
+    let keepGoing = false;
     try {
       advance(now);
       if (clock !== null && clock.sent !== clock.seconds) {
@@ -168,10 +186,27 @@ export async function createStage(
         options.onTime?.(clock.seconds);
       }
       flush();
-      if (renderer.frame() || clock?.playing) schedule();
+      // A running clock asks for the next frame even when this one was calm.
+      keepGoing = renderer.frame() || clock?.playing === true;
     } catch (error) {
+      failCaptures(error);
       options.onError(String(error));
+      return;
     }
+    if (captures.length > 0) {
+      if (renderer.drewFrame()) {
+        for (const pending of captures.splice(0)) {
+          try {
+            pending.resolve(pending.read(canvas));
+          } catch (error) {
+            pending.reject(error);
+          }
+        }
+      } else if (!keepGoing) {
+        failCaptures(Error("capture-unavailable"));
+      }
+    }
+    if (keepGoing) schedule();
   };
   const schedule = (): void => {
     if (disposed || measuring || handle !== null) return;
@@ -441,10 +476,27 @@ export async function createStage(
     frameNext: () => {
       waitingToFrame = true;
     },
+    capture: <T>(read: (canvas: HTMLCanvasElement) => T) => {
+      if (disposed || measuring) return Promise.reject(Error("capture-unavailable"));
+      return new Promise<T>((resolve, reject) => {
+        captures.push({
+          read,
+          resolve: resolve as (value: unknown) => void,
+          reject,
+        });
+        try {
+          renderer.requestRedraw();
+          schedule();
+        } catch (error) {
+          failCaptures(error);
+        }
+      });
+    },
     stats: () => renderer.stats(),
     timing: async () => {
       release();
       measuring = true;
+      failCaptures(Error("capture-unavailable"));
       if (handle !== null) {
         cancelAnimationFrame(handle);
         handle = null;
@@ -459,6 +511,7 @@ export async function createStage(
     dispose: () => {
       if (disposed) return;
       disposed = true;
+      failCaptures(Error("capture-unavailable"));
       if (handle !== null) {
         cancelAnimationFrame(handle);
         handle = null;

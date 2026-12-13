@@ -145,7 +145,9 @@ export function GrowerDev() {
   const pairUp = useRef(false);
   pairUp.current = two.asked !== null;
   const fit = useFit(initialLink.params, {
-    working, stats, canvas:canvasRef.current, error:buildError, busy:!ready || !!growing || two.asked !== null,
+    working, stats, canvas:canvasRef.current,
+    capture: stageRef.current ? read => stageRef.current!.capture(read) : undefined,
+    error:buildError, busy:!ready || !!growing || two.asked !== null,
   }, setSeedText);
   const { params: edited, setParams } = fit;
   // Preview submissions also update working. Only promote a successful
@@ -344,6 +346,7 @@ export function GrowerDev() {
     .filter(c => changed(c, params.family, params.preset)).length, [params, exploring]);
   const tree = useMemo(() => exploring ? "Tree-Space Blend" : params.library?.name ?? sourceTree(params)?.name, [params, exploring]) ?? look.opened?.name ?? "Custom tree";
   const cycle = useMemo(() => two.shown && cycleOf(presetOf(two.shown[0]), presetOf(two.shown[1])), [two.shown]);
+  const draftName = exploring ? "" : draft.draft.common_name.trim();
   const pending = (params !== working && !refused) || two.status !== null;
   const age = params.family.age;
   // Beside a second tree the brush rests; the mode chosen for one tree is kept for the return.
@@ -389,7 +392,7 @@ export function GrowerDev() {
     {paired ? <PairBar two={two} stage={stage}/> : <header className="glass">
       <h1><Icon name="leaf"/>Telperion <span><span className="extra">· </span>Tree Studio</span></h1>
       <div className="summary line">
-        <strong>{count ? "Custom · " : ""}{tree}</strong>
+        <strong>{draftName ? (draftName === tree ? draftName : <>{draftName} <span className="extra">· from {tree}</span></>) : <>{count ? "Custom · " : ""}{tree}</>}</strong>
         <span>{age}y</span>
         <span className="gd-note">{refused ? "Build refused" : !ready ? "Starting renderer…" :
           two.status ?? (pending || !stats ? "Growing…" :

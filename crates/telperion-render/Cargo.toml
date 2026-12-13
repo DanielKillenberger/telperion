@@ -8,7 +8,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-telperion-core = { path = "../telperion-core" }
+telperion-core = { path = "../telperion-core", features = ["bytemuck"] }
 wgpu = "30"
 # The scene row is stated as JSON by the command line and by the page alike,
 # so its parser is the renderer's own dependency rather than the browser's.

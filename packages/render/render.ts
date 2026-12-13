@@ -33,6 +33,7 @@ export { packContacts, type Contact } from "./contact";
  *  at the screen's error; no CPU wood surface is built to count (fn-351). */
 export interface Submitted {
   foliageInstances: number;
+  floretInstances: number;
   bounds: { min: Point; max: Point };
 }
 
@@ -181,6 +182,10 @@ export interface Renderer {
    *  reports where that left it. Null before a tree has been submitted. */
   hero(): Pose | null;
   setCamera(pose: Pose): void;
+  /** Forces the next `frame()` call to redraw even on an idle canvas. */
+  requestRedraw(): void;
+  /** Whether the last `frame()` call drew a complete frame into the canvas. */
+  drewFrame(): boolean;
   /** Draws when needed and returns true if another animation frame should be
    *  scheduled (active wind or a pending redraw), or false once settled. */
   frame(): boolean;
@@ -253,6 +258,8 @@ export async function createRenderer(
     hero: () => JSON.parse(renderer.heroCamera()) as Pose | null,
     setCamera: ({ position, target }) =>
       renderer.setCamera(position[0], position[1], position[2], target[0], target[1], target[2]),
+    requestRedraw: () => renderer.requestRedraw(),
+    drewFrame: () => Boolean(renderer.drewFrame()),
     frame: () => Boolean(renderer.frame()),
     stats: () => JSON.parse(renderer.stats()) as FrameStats,
     timing: async () => JSON.parse((await renderer.timing()) as string) as TimingReport,
