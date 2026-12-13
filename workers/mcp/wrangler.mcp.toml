@@ -1,0 +1,27 @@
+# The Telperion MCP relay (docs/remote-mcp-deploy.md). Deploy:
+#   npx wrangler deploy -c workers/mcp/wrangler.mcp.toml
+# Rehearse locally on http://localhost:8787:
+#   npx wrangler dev -c workers/mcp/wrangler.mcp.toml
+name = "telperion-mcp"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+# The Pages site keeps the rest of the host; these two paths reach the Worker.
+routes = [
+  { pattern = "telperion.killenberger.com/mcp*", zone_name = "killenberger.com" },
+  { pattern = "telperion.killenberger.com/api/mcp/*", zone_name = "killenberger.com" },
+]
+
+[[durable_objects.bindings]]
+name = "SESSIONS"
+class_name = "StudioSession"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["StudioSession"]
+
+# Ten new sessions per address per minute.
+[[ratelimits]]
+name = "CREATE_LIMIT"
+namespace_id = "7301"
+simple = { limit = 10, period = 60 }

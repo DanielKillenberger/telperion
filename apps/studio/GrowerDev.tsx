@@ -365,7 +365,8 @@ export function GrowerDev() {
         }}>{name}</button>)}
       </div>
       <p className="tab-cue">{tabCues[tab]}</p>
-      <div className="scroll" hidden={tab !== "AI Fit"}><Fit fit={fit}/></div>
+      <div className="scroll" hidden={tab !== "AI Fit"}><Fit fit={fit}
+        stage={{view, setView, reframe: () => stageRef.current?.frameNext()}}/></div>
       <div className="scroll" key={tab} hidden={tab === "AI Fit"}>
         {tab === "Trees" && <TwoTrees seed={params.seed}/>}
         {tab === "Trees" && <Trees state={look} params={params} apply={applyLook} select={loadPreset} count={count}

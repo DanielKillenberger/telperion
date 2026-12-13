@@ -5,7 +5,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: { alias },
   test: {
-    include: ["src/**/*.test.ts", "{packages,apps,tests}/**/*.test.ts", "scripts/**/*.test.mjs"],
+    include: ["src/**/*.test.ts", "{packages,apps,tests,workers}/**/*.test.ts", "scripts/**/*.test.mjs"],
     environment: "node",
     globalSetup: ["tests/release-binaries.setup.ts"],
     /* A preset built in full is seconds of work now that the tree

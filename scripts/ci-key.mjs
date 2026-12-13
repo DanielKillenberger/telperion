@@ -47,7 +47,7 @@ export const SUITES = {
     profile: 'release',
     inputs: [
       CORE, RENDER, WASM, 'src', 'packages', 'apps', 'tests',
-      'functions', 'library', 'migrations', 'scripts/library-check.mjs', 'scripts/library-seed.mjs',
+      'functions', 'library', 'migrations', 'workers', 'scripts/library-check.mjs', 'scripts/library-seed.mjs',
       'scripts/build-wasm.mjs', 'scripts/build-render.mjs',
       'scripts/artifact-budgets.mjs', 'scripts/artifact-budgets.json', 'scripts/artifact-budgets.test.mjs',
       'scripts/ci-key.test.mjs', 'scripts/wgpu-family.test.mjs',

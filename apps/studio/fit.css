@@ -28,3 +28,17 @@
 .fit li details { display:inline-block;font-size:12px;padding:4px 8px;margin:6px 5px 0 0;max-width:100% }
 .fit li details[open] { display:block }
 .fit li summary { color:var(--accent) }
+.fit-card { display:grid;gap:10px;background:#ffffff07;border:var(--rim);padding:14px;border-radius:14px }
+.fit-card h3 { margin:0;font-size:15px;font-weight:600 }
+.fit-card>button { justify-self:start }
+.fit-card ul { margin:0;padding-left:18px;font-size:13px;line-height:1.5 }
+.fit-card li { margin-top:6px }
+.fit-card textarea { min-height:64px;border:var(--rim);border-radius:10px;padding:8px }
+.fit-pill { font-size:13px;padding:4px 11px;border-radius:99px;border:1px solid #c2ee9744;background:#c3ff8c17 }
+.fit-pill[data-kind=working] { background:#8cd2ff1f;border-color:#8cd2ff55 }
+.fit-pill[data-kind=offline] { background:#ffb09a17;border-color:#ffb09a55;color:#ffb09a }
+.fit-code,.fit-field { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px }
+.fit-code>span,.fit-field>span { grid-column:1/-1;font-size:12px;color:var(--muted) }
+.fit-code strong { font:600 28px/1.2 ui-monospace,monospace;letter-spacing:.08em;color:var(--accent) }
+.fit-field code { font-size:13px;overflow-wrap:anywhere }
+.fit details.fit-dev { color:var(--muted) }

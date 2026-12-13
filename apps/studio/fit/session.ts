@@ -180,18 +180,18 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
   const tools: Tools = {
     head:() => active.current.head,
     params:() => current.current,
-    async capture() {
+    async capture(encode = canvas => canvas.toDataURL("image/png")) {
       const {canvas} = await wait(current.current);
       if (!canvas?.width || !canvas.height) throw Error("capture-unavailable");
-      return canvas.toDataURL("image/png");
+      return encode(canvas);
     },
-    async apply(next,rows) {
+    async apply(next,rows,note = "Fit") {
       const {steps,head} = active.current;
       const previous = current.current;
       show(next);
       try {
         await wait(next);
-        commit(branch(steps,head,next,"Fit",rows));
+        commit(branch(steps,head,next,note,rows));
       } catch (e) {
         if (current.current === next) show(previous);
         throw e;
@@ -216,7 +216,12 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
       age:params.family.age,seed:params.seed,metrics:{height:bounds.max[1]-bounds.min[1], foliageInstances},
       provenance:{rows:steps[head].rows}};
   }
-  return {params,setParams,tools,head:local?.head ?? head,entries:local?.entries ?? steps,
+  /** The timeline and build as they stand now, not as last rendered. */
+  const live = () => {
+    const {steps,head,stage,local} = active.current;
+    return {steps,head,stats:stage.stats,paired:!!local};
+  };
+  return {params,setParams,tools,live,head:local?.head ?? head,entries:local?.entries ?? steps,
     session:local?.session,pairedPayload:local?.payload,
     citations:local?.payload?.provenance.rows ?? steps[head].rows,disconnect,pair,payload,error,setError,
     message:(text:string,photos:string[])=>sync({op:"message",step:local?.head,text,photos})};

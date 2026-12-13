@@ -1,0 +1,128 @@
+---
+id: studio-remote-mcp-bridge
+title: Drive the live Studio tree from Claude, ChatGPT or a coding agent over a hosted MCP relay
+after: [studio-fit-loop]
+---
+
+## Goal
+
+On telperion.killenberger.com the AI Fit tab opens on a terminal command
+(`node scripts/studio-bridge.mjs SESSION …`) that only works from a clone of
+this repository. The owner approved (13 Dec 2026) a hosted remote MCP server
+at `https://telperion.killenberger.com/mcp`, relayed by a Cloudflare Worker
+and Durable Object into the visitor's open Studio tab, so anyone with Claude.ai
+(Pro/Max), ChatGPT (Plus/Pro), Cursor, Claude Code or Codex can inspect and
+edit their live WebGPU tree from the subscription they already pay for: no
+install, no API key, no server GPU.
+
+## Acceptance Criteria
+
+- **R1 MCP endpoint.** `POST /mcp` speaks MCP Streamable HTTP JSON-RPC 2.0
+  (`initialize`, `notifications/initialized`, `tools/list`, `tools/call`,
+  `ping`) with JSON responses; `GET` and `DELETE /mcp` answer 405. Six tools:
+  `telperion_search_traits` and `telperion_list_presets` answer from the
+  generated catalogue inside the Worker; `telperion_get_tree`,
+  `telperion_patch_tree`, `telperion_set_view` and `telperion_revert_tree`
+  take a `session_code` and run in the Studio tab, returning state and a
+  viewport image content block. Tool failures return `isError` results with
+  an actionable message; malformed JSON-RPC returns JSON-RPC errors.
+- **R2 Session relay.** `POST /api/mcp/sessions` creates a session with an
+  `XXXX-XXXX` Crockford base32 code (40 bits) and a secret host token,
+  returning `{ sessionCode, hostToken, wsUrl, mcpUrl, expiresAt }`.
+  `GET /api/mcp/sessions/:code/ws` upgrades only with the host token (sent as
+  a WebSocket subprotocol, never in the URL) and refuses others; a newer host
+  connection replaces the older. Tool calls are correlated to the tab with a
+  25 s timeout. A Durable Object alarm deletes the session and closes its
+  socket after 30 minutes without activity.
+- **R3 Bounds.** Session creation is rate limited per IP; a request body or a
+  tab reply above 64 KiB of JSON is refused; a screenshot above 256 KiB is
+  dropped with a note; a call with no tab connected returns `session_offline`
+  telling the AI to ask the user to keep Studio open. Nothing outlives the
+  session: no database, no KV, no R2.
+- **R4 Studio client.** `apps/studio/fit/mcp-client.ts` answers relay calls
+  through the existing Fit session: `applyPatch` validation and the
+  `/traits/wood/` citation guard, one timeline shared with manual and
+  OpenRouter edits, revert, and Publish to Library. A patch or view change
+  waits for the matching build, then captures a bounded WebP (JPEG fallback)
+  of the canvas; with no capturable canvas the reply says so and carries no
+  image.
+- **R5 AI Fit tab.** At 1280×900 and 390×844 the tab leads with two choices:
+  **Connect Claude / ChatGPT / agent** ("Use your Claude Pro, ChatGPT Plus,
+  or coding agent — no API key needed.", one-click **Start live session**)
+  and **Chat in this page** (**Sign in with OpenRouter ↗**, API keys under
+  Advanced). A live session shows the code, the MCP URL (`VITE_MCP_URL`, else
+  `${origin}/mcp`, else `http://localhost:8787/mcp` on localhost), copy
+  buttons, **Copy prompt for Claude / ChatGPT** (code, URL and the user's
+  research notes), a status pill (`Waiting for AI…`, `AI inspecting tree…`,
+  `Applied Step N`, `Disconnected — Reconnect`) and **Disconnect**. The local
+  `studio-bridge.mjs` bridge sits in a collapsed **Developer: Local CLI
+  bridge** section and keeps working.
+- **R6 Proof.** Vitest covers the MCP methods, both local tools and the full
+  round trip (create → tab connects → get → patch valid, unknown path and
+  uncited wood refused → set view → revert → offline, wrong host token, body
+  and screenshot caps). `docs/remote-mcp-deploy.md` gives deploy, routes and
+  local rehearsal. Desktop and phone screenshots of the idle tab, a live
+  session and the collapsed developer section, live browser proof, the named
+  checks and the full gate, and a cross-family review to SHIP.
+
+## Boundaries
+
+No deploy of the Worker or change to the Pages deploy workflow (the owner
+deploys with the doc). No accounts, OAuth or persistence on the relay. No
+change to the generator, renderer, `tune` or the local bridge's protocol. No
+package version bump, no CHANGELOG edit, no merge.
+
+## Decision Context
+
+- **Worker beside Pages.** Pages Functions cannot export a Durable Object
+  class, so the relay is its own Worker (`workers/mcp/`, config
+  `wrangler.mcp.toml`) mounted on `telperion.killenberger.com/mcp*` and
+  `/api/mcp/*` routes. That a zone route takes these paths ahead of the Pages
+  custom domain is inferred, not checked; the deploy doc ends with the
+  request that proves it.
+- **Stateless MCP.** The endpoint issues no `Mcp-Session-Id`: every call names
+  its Studio session code, so any client, restarted or not, can drive it.
+- **Hibernating WebSocket.** The Durable Object accepts the tab with the
+  hibernation API and answers the tab's `ping` with an automatic `pong`, so an
+  idle session bills no duration; pending calls live in memory only while a
+  call is in flight, which keeps the object awake. The session's token hash
+  and expiry sit in the object's own storage until the alarm deletes them.
+- **Host token as subprotocol.** Browsers cannot set WebSocket headers, and a
+  token in the URL lands in access logs; the second subprotocol carries it and
+  the server echoes only `telperion.v1`. The object stores only its SHA-256.
+- **Who may drive.** The session code is the capability for tool calls, as a
+  meeting code is; 40 bits against a per-IP creation limit and a 30-minute
+  life. The host token alone decides which tab answers.
+- **Rate limit binding.** Creation uses the Workers rate-limiting binding
+  keyed by `CF-Connecting-IP`; a deploy without the binding refuses session
+  creation by name rather than running unlimited.
+- **One history.** MCP edits go through the Fit session's `tools`
+  (`applyPatch`, `apply`, `revert`), the same object the OpenRouter loop
+  drives, so the timeline, citations and Export are shared. `applyPatch` now
+  also takes per-path citations (`{ path: source }`) beside the single source
+  string the chat loop sends.
+- **Tests in Node.** The relay's logic sits behind small socket and storage
+  interfaces, so Vitest drives the Worker, the Durable Object and the Studio
+  client together in Node with an in-memory namespace; a `wrangler dev`
+  rehearsal proves the same code in workerd.
+
+## Digest
+
+- [inferred] 405 on `GET`/`DELETE /mcp` rather than an SSE stream: no tool
+  needs server-initiated messages.
+- [inferred] Activity that keeps a session alive is creation, a host connect
+  and a tool call; keepalive pings do not.
+- [inferred] `hostToken` is returned beside the requested fields.
+- [inferred] The live card has an optional research-notes box; its text is
+  what the copied prompt and `telperion_get_tree` carry as notes.
+
+Thesis: one hosted relay turns any MCP client into the Fit loop's driver,
+through the same validation and timeline the page already has.
+
+| In | Out |
+|---|---|
+| R1–R3 Worker, Durable Object, bounds | deploying it, accounts, storage |
+| R4 Studio client on the Fit session | generator, renderer, `tune` |
+| R5 tab layout, R6 tests, docs, QA | version, changelog, merge |
+
+No open questions.

@@ -1,0 +1,111 @@
+import { useEffect, useRef, useState } from "react";
+import type { View } from "@telperion/render";
+import type { Created } from "../../../workers/mcp/src/protocol";
+import { connect, mcpUrl, prompt, startSession, type Host, type Status } from "./mcp-client";
+import type { FitSession } from "./session";
+
+const url = mcpUrl(import.meta.env.VITE_MCP_URL, location.origin, location.hostname);
+
+function pill(status: Status) {
+  switch (status.kind) {
+    case "connecting": return "Connecting…";
+    case "waiting": return "Waiting for AI…";
+    case "working": return status.tool === "telperion_get_tree" ? "AI inspecting tree…" : "AI editing tree…";
+    case "applied": return `Applied Step ${status.step}`;
+    case "offline": return status.reason === "expired" ? "Session expired" :
+      status.reason === "replaced" ? "Opened in another tab" : "Disconnected";
+  }
+}
+
+function Copy({ text, label, children = "Copy", className }:
+  { text: string; label?: string; children?: string; className?: string }) {
+  const [done, setDone] = useState(false);
+  return <button className={className} aria-label={label} onClick={() => navigator.clipboard.writeText(text).then(() => {
+    setDone(true);
+    setTimeout(() => setDone(false), 1500);
+  })}>{done ? "Copied" : children}</button>;
+}
+
+export interface Stage { view: View; setView(view: View): void; reframe(): void }
+
+/** The hosted MCP session card: start, share the code, watch the AI work. */
+export function Live({ fit, stage }: { fit: FitSession; stage: Stage }) {
+  const [created, setCreated] = useState<Created | null>(null);
+  const [status, setStatus] = useState<Status>({ kind: "connecting" });
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const link = useRef<ReturnType<typeof connect> | null>(null);
+  // The socket outlives renders, so the host reads the latest props.
+  const props = useRef({ fit, stage, notes });
+  props.current = { fit, stage, notes };
+  const [host] = useState<Host>(() => ({
+    get tools() { return props.current.fit.tools; },
+    live: () => props.current.fit.live(),
+    view: () => props.current.stage.view,
+    setView: view => props.current.stage.setView(view),
+    reframe: () => props.current.stage.reframe(),
+    notes: () => props.current.notes,
+  }));
+  useEffect(() => () => link.current?.close(), []);
+
+  const open = (session: Created) => {
+    link.current?.close();
+    link.current = connect(session, host, setStatus);
+  };
+  const start = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const session = await startSession(url);
+      setCreated(session);
+      open(session);
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const stop = () => {
+    link.current?.close();
+    link.current = null;
+    setCreated(null);
+  };
+  const offline = status.kind === "offline";
+  return <section className="fit-card" aria-labelledby="fit-live">
+    <h3 id="fit-live">Connect Claude / ChatGPT / agent</h3>
+    <p>Use your Claude Pro, ChatGPT Plus, or coding agent — no API key needed.</p>
+    {!created ? <button className="accent" disabled={busy} onClick={start}>{busy ? "Starting…" : "Start live session"}</button> : <>
+      <div className="line">
+        <span className="fit-pill" data-kind={status.kind} role="status">{pill(status)}</span>
+        {offline && <button className="accent" onClick={() => status.reason === "expired" ? start() : open(created)}>
+          {status.reason === "expired" ? "Start new session" : "Reconnect"}</button>}
+      </div>
+      <div className="fit-code">
+        <span>Session code</span>
+        <strong>{created.sessionCode}</strong>
+        <Copy text={created.sessionCode} label="Copy session code"/>
+      </div>
+      <div className="fit-field">
+        <span>MCP URL</span>
+        <code>{url}</code>
+        <Copy text={url} label="Copy MCP URL"/>
+      </div>
+      <textarea value={notes} onChange={e => setNotes(e.target.value)} aria-label="Research notes for the AI"
+        placeholder="Research notes or links for the AI (optional)"/>
+      <Copy className="accent" text={prompt(created.sessionCode, url, notes)}>Copy prompt for Claude / ChatGPT</Copy>
+      <details>
+        <summary>How to add the MCP URL</summary>
+        <ul>
+          <li><strong>Claude.ai</strong> Settings → Connectors → Add custom connector, paste the URL.</li>
+          <li><strong>ChatGPT</strong> Settings → Apps &amp; Connectors → Advanced → Developer mode, then Create with the URL and no authentication.</li>
+          <li><strong>Claude Code</strong> <code>claude mcp add --transport http telperion {url}</code></li>
+          <li><strong>Codex</strong> add <code>[mcp_servers.telperion] url = "{url}"</code> to <code>~/.codex/config.toml</code></li>
+          <li><strong>Cursor</strong> Settings → MCP → Add, with <code>{`{"url": "${url}"}`}</code></li>
+        </ul>
+      </details>
+      <button onClick={stop}>Disconnect</button>
+    </>}
+    {error && <p role="alert">{error}</p>}
+  </section>;
+}

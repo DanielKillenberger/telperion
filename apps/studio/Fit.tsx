@@ -3,6 +3,7 @@ import { loop } from "./fit/tools";
 import { providers, router, signIn, type Provider } from "./fit/providers";
 import { photo, research } from "./fit/research";
 import type { FitSession } from "./fit/session";
+import { Live, type Stage } from "./fit/Live";
 import "./fit.css";
 
 const account = "telperion.fit.account";
@@ -12,7 +13,7 @@ function saved() {
   catch { return undefined; }
 }
 
-export function Fit({fit}:{fit:FitSession}) {
+export function Fit({fit,stage}:{fit:FitSession;stage:Stage}) {
   const [provider,setProvider] = useState(saved);
   const [model,setModel] = useState(provider?.model ?? "");
   const [choice,setChoice] = useState(router);
@@ -79,13 +80,38 @@ export function Fit({fit}:{fit:FitSession}) {
   });
   return <section className="fit" aria-label="AI Fit">
     <div className="line"><h2>AI Fit</h2><span className="step-badge">Step {fit.head}</span></div>
+    {!connected && <p>Compare a tree with field notes and photos. Keep the changes you like.</p>}
+    {!fit.session && <Live fit={fit} stage={stage}/>}
     {!connected ? <>
-      <p>Compare a tree with field notes and photos. Keep the changes you like.</p>
-      <details open>
-        <summary>Local subscription</summary>
-        <p>ChatGPT Plus and Claude Pro sign in through their coding tools.
-          Browser apps can’t use that subscription directly.</p>
-        <p>Start the bridge and the fit-tree skill in your signed-in terminal.</p>
+      <section className="fit-card" aria-labelledby="fit-chat">
+        <h3 id="fit-chat">Chat in this page</h3>
+        <p>Sign in once and talk to a vision model here. OpenRouter uses its own credits; your model receives the conversation, references and requested views.</p>
+        {providers.filter(p=>p.oauth).map(p=><button className="accent" key={p.name} disabled={busy}
+          onClick={()=>run(async signal=>{
+            const key = await signIn(p.oauth!,signal);
+            signal.throwIfAborted();
+            connect(p,key);
+          })}>Sign in with {p.name} ↗</button>)}
+        <details><summary>Advanced: Use API Key</summary>
+          <form onSubmit={event => {
+            event.preventDefault();
+            const key = String(new FormData(event.currentTarget).get("key"));
+            void run(async () => connect(choice,key));
+          }}>
+            <select aria-label="Provider" value={choice.name} onChange={e=>setChoice(providers[e.target.selectedIndex])}>
+              {providers.map(p=><option key={p.name}>{p.name}</option>)}
+            </select>
+            <div className="line">
+              <input key={choice.name} type="password" name="key" autoComplete="off" required placeholder="API key" aria-label="API key"/>
+              <button disabled={busy}>Connect</button>
+            </div>
+            <p>Stored in this tab. Sent directly to {choice.name}.</p>
+          </form>
+        </details>
+      </section>
+      <details className="fit-dev">
+        <summary>Developer: Local CLI bridge</summary>
+        <p>For a clone of this repository: the fit-tree skill drives Studio from a signed-in terminal agent.</p>
         <code>node scripts/studio-bridge.mjs SESSION {location.origin.startsWith("https:") ? location.origin : ""}</code>
         <form className="line" onSubmit={event => {
           event.preventDefault();
@@ -97,29 +123,6 @@ export function Fit({fit}:{fit:FitSession}) {
         </form>
         {["localhost","127.0.0.1"].includes(location.hostname) &&
           <label className="line fit-check"><input type="checkbox" checked={dev} onChange={e=>setDev(e.target.checked)}/>Use Vite middleware</label>}
-      </details>
-      {providers.filter(p=>p.oauth).map(p=><button className="accent" key={p.name} disabled={busy}
-        onClick={()=>run(async signal=>{
-          const key = await signIn(p.oauth!,signal);
-          signal.throwIfAborted();
-          connect(p,key);
-        })}>Sign in with {p.name} ↗</button>)}
-      <p>OpenRouter uses its own credits. Your model receives the conversation, references and requested views.</p>
-      <details><summary>Advanced: Use API Key</summary>
-        <form onSubmit={event => {
-          event.preventDefault();
-          const key = String(new FormData(event.currentTarget).get("key"));
-          void run(async () => connect(choice,key));
-        }}>
-          <select aria-label="Provider" value={choice.name} onChange={e=>setChoice(providers[e.target.selectedIndex])}>
-            {providers.map(p=><option key={p.name}>{p.name}</option>)}
-          </select>
-          <div className="line">
-            <input key={choice.name} type="password" name="key" autoComplete="off" required placeholder="API key" aria-label="API key"/>
-            <button disabled={busy}>Connect</button>
-          </div>
-          <p>Stored in this tab. Sent directly to {choice.name}.</p>
-        </form>
       </details>
     </> : <>
       <div className="line"><strong>{connected}</strong><button onClick={disconnect} disabled={busy}>Disconnect</button></div>
