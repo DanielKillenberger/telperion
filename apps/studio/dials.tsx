@@ -1,6 +1,8 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { Changed } from "./changed";
-import { changed, controls, matches, reset, resetAll, type Control } from "@telperion/render/panel";
+import { TraitColorPicker } from "./ColorPicker";
+import { groupColorControls, itemChanged, matchesItem, readTriple, type ColorTriple } from "./color";
+import { changed, controls, reset, resetAll, type Control } from "@telperion/render/panel";
 import type { GrowerParams } from "@telperion/render/params";
 import { admit, readRow, slider, writeRow, type Value } from "@telperion/render/rows";
 import { resetTree } from "./trees";
@@ -73,9 +75,9 @@ function Dial({ c, params, setParams, label = c.row.label, window }: Editor & {
 export function Dials(editor: Editor) {
   const { params, setParams } = editor;
   const [filter, setFilter] = useState("");
-  const groups = controls(params.preset);
+  const groups = controls(params.preset).map(g => ({ ...g, items: groupColorControls(g.controls) }));
   const anyChanged = groups.some(g => g.controls.some(c => changed(c, params.family, params.preset)));
-  const results = groups.map(g => ({ ...g, shown: g.controls.filter(c => matches(c, filter)) }));
+  const results = groups.map(g => ({ ...g, shown: g.items.filter(item => matchesItem(item, filter)) }));
   return <>
     <div className="line">
       <input type="search" placeholder="Search traits…" aria-label="Search traits"
@@ -83,24 +85,29 @@ export function Dials(editor: Editor) {
       <button disabled={!anyChanged} onClick={() => setParams(resetTree)}>Reset tree</button>
     </div>
     {!results.some(g => g.shown.length) && <p>No matching traits.</p>}
-    {results.map(({ group, title, controls: all, shown }) => {
+    {results.map(({ group, title, controls: all, items, shown }) => {
       if (!shown.length) return null;
       const changes = all.filter(c => changed(c, params.family, params.preset));
+      const changedCount = items.filter(item => itemChanged(item, params.family, params.preset)).length;
       const open = !!filter.trim();
       return <details className="section" key={group + open} open={open}>
-        <summary>{title} <span>{changes.length ? changes.length + " changed" : shown.length}</span></summary>
+        <summary>{title} <span>{changedCount ? changedCount + " changed" : shown.length}</span></summary>
         {group === "supernatural" && !params.family.supernatural.enabled && <p>Fantasy effects are off.</p>}
         {changes.length > 0 && <button
           onClick={() => setParams(prev => ({ ...prev, family: resetAll(changes, prev.family, prev.preset) }))}>
           Reset {title}
         </button>}
-        {shown.map(c => <Dial key={c.id} c={c} {...editor} />)}
+        {shown.map(item => item.kind === "color"
+          ? <TraitColorPicker key={item.id} triple={item} {...editor} />
+          : <Dial key={item.id} c={item} {...editor} />)}
       </details>;
     })}
   </>;
 }
 
-type SculptRow = [label: string, path: string, window?: [number, number]];
+type SculptRow =
+  | [label: string, path: string, window?: [number, number]]
+  | { kind: "color"; label: string; prefix: string };
 const sculpt: Record<string, SculptRow[]> = {
   Crown: [
     ["Height potential", "/traits/form/heightScale", [5, 80]],
@@ -123,8 +130,7 @@ const sculpt: Record<string, SculptRow[]> = {
   ],
   Leaves: [
     ["Leaf size", "/canopy/size", [0, 4]],
-    ...["Red", "Green", "Blue"].map((color): SculptRow =>
-      [color + " tint", "/material/leafFront" + color, [0, 0.3]]),
+    { kind: "color", label: "Leaf color", prefix: "/material/leafFront" },
     ["Translucency", "/material/transmissionStrength"],
   ],
   Flowers: [
@@ -141,15 +147,26 @@ const sculpt: Record<string, SculptRow[]> = {
 };
 
 export function Studio(editor: Editor) {
-  const rows = controls(editor.params.preset).flatMap(g => g.controls);
+  const groups = controls(editor.params.preset);
+  const rows = groups.flatMap(g => g.controls);
+  const triples = groups.flatMap(g => groupColorControls(g.controls))
+    .filter((item): item is ColorTriple => item.kind === "color");
   return <>
     <h2>Quick sculpt</h2>
     {Object.entries(sculpt).map(([title, entries], i) =>
       <details key={title} className="section" open={i < 2}>
         <summary>{title}</summary>
         {title === "Flowers" && <p>Visible during bloom on flowering trees.</p>}
-        {entries.map(([label, path, window]) => {
+        {entries.map(entry => {
           const { family } = editor.params;
+          if (!Array.isArray(entry)) {
+            const override = triples.find(t => t.id === "/supernatural" + entry.prefix);
+            const useOverride = family.supernatural.enabled && override !== undefined
+              && readTriple(override, family).values !== undefined;
+            const triple = useOverride ? override : triples.find(t => t.id === entry.prefix)!;
+            return <TraitColorPicker key={triple.id} {...editor} triple={triple} label={entry.label} />;
+          }
+          const [label, path, window] = entry;
           const override = "/supernatural" + path;
           const active = family.supernatural.enabled && readRow(family, override) !== undefined ? override : path;
           const c = rows.find(row => row.id === active)!;

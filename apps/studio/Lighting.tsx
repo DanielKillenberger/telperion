@@ -1,4 +1,6 @@
 import type { FrameStats, SceneRow, TimingReport } from "@telperion/render";
+import { SceneColorPicker } from "./ColorPicker";
+import { groupSceneKeys } from "./color";
 import { NumberBox } from "./dials";
 import { describeTiming } from "@telperion/render/timing";
 
@@ -32,12 +34,14 @@ export function Lighting({ scene, change }: { scene: SceneRow; change: (patch: S
       </label>)}
     {Array.from(groups, ([title, keys]) => <details className="section" key={title}>
       <summary>{title}</summary>
-      {keys.map(key => <label key={key} className="line dial">
-        {key.replace(/[A-Z]/g, c => " " + c.toLowerCase())}
-        <NumberBox value={scene[key]} change={raw => {
-          if (raw && Number.isFinite(Number(raw))) change({ [key]: Number(raw) });
-        }} />
-      </label>)}
+      {groupSceneKeys(keys, scene).map(item => item.kind === "color"
+        ? <SceneColorPicker key={item.id} triple={item} scene={scene} change={change} />
+        : <label key={item.key} className="line dial">
+          {item.key.replace(/[A-Z]/g, c => " " + c.toLowerCase())}
+          <NumberBox value={scene[item.key]} change={raw => {
+            if (raw && Number.isFinite(Number(raw))) change({ [item.key]: Number(raw) });
+          }} />
+        </label>)}
     </details>)}
   </>;
 }
