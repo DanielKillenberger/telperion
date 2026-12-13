@@ -1,10 +1,11 @@
 ---
 id: fn-56-european-ash-as-a-real-species
 title: European ash as a real species
-after:
-  - fn-33-flowers-cones-and-compound-leaves-as
-  - fn-198-tree-space-f-the-engine-in-production
 ---
+
+## Superseded
+
+Closed on 2026-12-13 by retire-species-pipeline. The packet workflow below is historical. No European ash preset shipped.
 
 ## Conversation Evidence
 
