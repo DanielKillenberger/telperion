@@ -252,6 +252,8 @@ export async function createStage(
       return submitted;
     },
     setPair: (first, second) => {
+      // A session in flight draws one tree with its own camera between its awaits.
+      if (measuring) throw new Error("a timing session is measuring the tree on the canvas: a pair waits for it");
       const submitted = renderer.setPair(first, second);
       if (!paired) before = orbit;
       paired = true;

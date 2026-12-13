@@ -12,6 +12,9 @@ pub(super) struct Peer {
     pub(super) offset: Vec3,
     /// The view the single tree was looked at in, put back when the pair goes.
     view: View,
+    /// The camera it was looked at with. Its planes are solved from that
+    /// subject, and a pair's would cut a leaf looked at from centimetres away.
+    camera: Camera,
 }
 
 impl Live {
@@ -38,6 +41,7 @@ impl Live {
         if let Some(peer) = self.peer.take() {
             self.renderer.set_view(peer.view);
             self.renderer.set_figure(true);
+            self.camera = peer.camera;
             self.clock = Clock::Automatic;
         }
     }
@@ -62,7 +66,10 @@ impl WebRenderer {
         let left = upload(&mut live.renderer, &first).map_err(js_error)?;
         // A pair is drawn whole under one sky, with no person for scale:
         // the two trees are each other's.
-        let view = live.peer.as_ref().map_or(live.renderer.view(), |p| p.view);
+        let (view, camera) = match &live.peer {
+            Some(peer) => (peer.view, peer.camera),
+            None => (live.renderer.view(), live.camera),
+        };
         live.renderer.set_view(View::Whole);
         live.renderer.set_figure(false);
         renderer.set_figure(false);
@@ -71,6 +78,7 @@ impl WebRenderer {
             renderer,
             offset: pair_offset(left.bounds, right.bounds),
             view,
+            camera,
         });
         live.redraw.ask();
         Ok(

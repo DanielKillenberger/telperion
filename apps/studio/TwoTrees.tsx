@@ -4,7 +4,7 @@ import type { SceneRow } from "@telperion/render";
 import type { Stage } from "@telperion/render/rust-stage";
 import { Icon } from "./Dock";
 import {
-  FEATURED, SPEEDS, TWILIGHT, familyOf, openingSeconds, phaseAt, presetOf, valueText, wrap, type Cycle,
+  FEATURED, SPEEDS, TWILIGHT, cycleOf, familyOf, openingSeconds, phaseAt, presetOf, valueText, wrap, type Cycle,
 } from "./two-trees";
 import "./two-trees.css";
 
@@ -78,6 +78,7 @@ export function useTwoTrees(stage: RefObject<Stage | null>, ready: boolean, fail
             live.setTime(openingSeconds(presetOf(asked[0])));
             live.setPlayback({ playing: !matchMedia("(prefers-reduced-motion: reduce)").matches, speed: 1 });
           }
+          if (cycleOf(presetOf(asked[0]), presetOf(asked[1])) === null) live.setPlayback({ playing: false });
           setPair({ shown: asked, asked, leaving: false });
         } catch (error) {
           fail(String(error));
@@ -178,6 +179,8 @@ export function LightCycle({ stage, cycle, listen }: {
   }, [cycle]);
   useEffect(() => {
     listen.current = show;
+    // Another pair is up: its clock may have been held for want of a light.
+    setPlaying(stage.playback()?.playing ?? false);
     show(stage.playback()?.seconds ?? 0, true);
     return () => { listen.current = null; };
   }, [show, stage, listen]);

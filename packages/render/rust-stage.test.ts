@@ -357,5 +357,13 @@ it("frames a pair as one subject, leaves a moved camera alone, and gives the sin
   poses = state.cameras.length;
   state.onResize?.();
   expect(state.cameras.length).toBe(poses);
+
+  // A timing session measures one tree: no pair goes up under it.
+  const session = stage.timing();
+  expect(() => stage.setPair(TELPERION, LAURELIN)).toThrow(/timing session/);
+  expect(state.pairs).toBe(2);
+  await session;
+  stage.setPair(TELPERION, LAURELIN);
+  expect(state.pairs).toBe(3);
   stage.dispose();
 });

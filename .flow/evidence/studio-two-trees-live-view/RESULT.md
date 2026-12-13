@@ -28,6 +28,10 @@ Sheets: [four phases, 1280×900](phases-desktop.jpg) · [overlap from each side,
 - **R11.** All twenty stills looked at. Silver and gold read apart, dew falls under the tree at its peak, the ground carries each light, each crown hides the other from its own side. No console error or WebGPU validation error at either size.
 - **R12.** Reduced motion opened held at `Silver Peak · 0.0 s` with seven enabled controls, and played when asked.
 
+## After review round 1
+
+Six findings fixed and checked live on the same browser: a needle in the leaf view and a camera moved by hand in Blend each came back from the pair within 62 and 304 pixels of the screenshot before (the build-time figure); with the drawer closed the entry read `Growing the Two Trees…` while the pair grew; an oak beside a beech asked for no frame callback in 2 s, and the clock came back held when Laurelin returned. The stage test refuses a pair under a timing session.
+
 ## R9 — measured, not met as written
 
 Desktop, 1280×672 canvas at pixel ratio 1, quiet desk.

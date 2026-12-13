@@ -156,6 +156,9 @@ export function GrowerDev() {
   const two = useTwoTrees(stageRef, ready, setBuildError);
   const timeRef = useRef<((seconds: number) => void) | null>(null);
   const cancelRef = useRef<(() => void) | undefined>(undefined);
+  /* Whether a pair is up or on its way, for a build that is scheduled now and runs later. */
+  const pairUp = useRef(false);
+  pairUp.current = two.asked !== null;
   const fit = useFit(initialLink.params, {
     working, stats, canvas:canvasRef.current, error:buildError, busy:!ready || !!growing || two.asked !== null,
   }, setSeedText);
@@ -247,8 +250,10 @@ export function GrowerDev() {
       build();
       return () => { cancelBuild?.(); };
     }
+    /* The way back from a pair builds the tree that was up, and the stage
+       hands back the camera it was looked at with: nothing is framed. */
     const handle = window.setTimeout(() => {
-      if (exploring) stageRef.current?.frameNext();
+      if (exploring && !pairUp.current) stageRef.current?.frameNext();
       build();
     }, exploring && lastBuildMs.current <= 50 ? 16 : BUILD_SETTLE_MS);
     return () => { window.clearTimeout(handle); cancelBuild?.(); };
@@ -374,7 +379,8 @@ export function GrowerDev() {
         <a href="grove.html">Grove</a>
         <a href="./landscape.html" aria-label="Valley Landscape">Landscape</a>
         <button className="pair-open" title="Telperion and Laurelin together, their light cycle playing"
-          disabled={!ready || two.asked !== null} onClick={two.enter}>Two Trees</button>
+          disabled={!ready || two.asked !== null || measuring || refused} onClick={two.enter}>
+          {two.status ? <>Growing<span className="extra"> the Two Trees</span>…</> : "Two Trees"}</button>
         <button aria-label={open ? "Hide panel" : "Show panel"} title="Toggle panel (H)" aria-expanded={open} aria-controls="drawer" onClick={() => setOpen(!open)}>
           <Icon name="panel"/>{open ? "Hide" : "Show"}<span> panel</span>
         </button>
