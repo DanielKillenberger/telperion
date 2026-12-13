@@ -54,3 +54,16 @@ morphing bucket. The hero pool submits `mesh.organ` separately through
 `Foliage::submit` and `Level::Chosen`. The flower selector uses the
 half-pixel rule and may prepend a two-triangle card when small enough.
 The counts above refer to the core ladder before that optional card.
+
+## CI follow-up
+
+The first Actions run, 49154720921, found four changed catalogue digests.
+A temporary probe removed only the zero notch from debug and JSON text
+and excluded its path before refusal pairing. All four prior digests then
+matched. Restoring the complete inputs and pinning their measured values
+passed all five catalogue identity tests locally.
+
+The merge build included #212. Its 997,858-byte Wasm exceeded the 5%
+growth share against 940,491 bytes on the requested base, within the
+1,338,000 ceiling. The PR names this growth in Decisions. The isolated
+branch adds 4,161 bytes against that same reference.

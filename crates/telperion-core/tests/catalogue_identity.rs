@@ -69,7 +69,7 @@ fn every_preset_is_the_family_it_was() {
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        6_510_874_134_332_376_502,
+        13_423_048_818_693_729_348,
         "{}",
         digest(&text)
     );
@@ -141,7 +141,7 @@ fn every_walk_is_the_walk_it_was() {
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        5_016_082_159_026_284_678,
+        5_142_986_047_728_325_167,
         "{}",
         digest(&text)
     );
@@ -182,7 +182,7 @@ fn every_override_reads_and_writes_as_it_did() {
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        7_983_023_863_283_150_679,
+        1_875_624_124_811_054_909,
         "{}",
         digest(&text)
     );
@@ -251,7 +251,7 @@ fn every_refusal_is_the_refusal_it_was() {
         // and their bounds refusals.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        13_998_166_344_096_932_816,
+        4_767_071_338_303_584_573,
         "{}",
         digest(&text)
     );

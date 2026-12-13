@@ -56,3 +56,11 @@ into two shoulders. R1 preserves the eight preset meshes at zero, R2
 checks projected cost, and R3 covers geometry, bounds, packaging, review
 and CI. Leaves, renderer and species values stay unchanged. No open
 design questions.
+
+## Friction
+
+13 Dec 2026. The catalogue unit filter missed the separate identity
+integration test. CI exposed the stale digests about two minutes later.
+Run the named catalogue_identity test with the reference generator on
+future row additions. The package job also measured growth from before
+#212, which the PR records in Decisions.
