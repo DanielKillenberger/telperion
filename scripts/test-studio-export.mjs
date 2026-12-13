@@ -670,7 +670,9 @@ export async function createStage(canvas) {
       };
     });
     if (stageLayout.overflowX) throw Error(`${vp.name}: horizontal overflow on stage`);
-    if (stageLayout.navOverflow) throw Error(`${vp.name}: header nav item overflows header card`);
+    if (stageLayout.navOverflow) {
+      throw Error(`${vp.name}: header nav item overflows header card (${JSON.stringify(stageLayout.header)} vs ${JSON.stringify({ twoTreesBtn: stageLayout.twoTreesBtn, exportBtn: stageLayout.exportBtn })})`);
+    }
     if (stageLayout.exportOverlapsTwoTrees) throw Error(`${vp.name}: Export .glb overlaps Two Trees`);
     if (stageLayout.collidersOverlapsPoke) throw Error(`${vp.name}: Colliders overlaps Orbit/Push pill`);
     if (stageLayout.collidersOverlapsDock) throw Error(`${vp.name}: Colliders overlaps Dock`);
