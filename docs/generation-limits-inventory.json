@@ -1,5 +1,23 @@
 [
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
+    "site": ". max ( 6 . 0 * spacing / half )",
+    "classification": "numeric",
+    "reason": "The three steps to a petal crest each need two float32 spacings to stay distinct after rotation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The shoulder blend reaches full rounding at a five percent cleft. Depth continues to increase over the full dial."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
+    "site": "for i in 0 . . = 8 {",
+    "classification": "algorithm",
+    "reason": "Each side of the petal fan samples three intervals to the crest and five to the margin."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/bias.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
