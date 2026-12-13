@@ -136,6 +136,7 @@ describe("a tree built with motion", () => {
     expect(() => motion.setContacts([])).toThrow("this tree's motion is gone");
     const many = Array<Contact>(3000).fill({ centre: [0, 1, 0], radius: 0.5, push: [1, 0, 0] });
     expect(() => motion.setContacts(many)).toThrow("this tree's motion is gone");
+    expect(() => motion.setContacts([{ ...many[0], centre: [0, 1] as unknown as Contact["centre"] }])).toThrow("this tree's motion is gone");
     expect(() => motion.settled()).toThrow("this tree's motion is gone");
     expect(() => motion.poses()).toThrow("this tree's motion is gone");
     const next = engine.build(oak, { motion: true }).motion!;

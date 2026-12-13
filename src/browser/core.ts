@@ -241,7 +241,6 @@ export class TreeEngine {
     return {
       wind: (strength, direction, gust) => this.check(live().motion_wind(revision, strength, direction, gust)),
       contacts: packed => {
-        settled();
         const e = live(), bytes = new Uint8Array(packed.buffer, packed.byteOffset, packed.byteLength);
         this.check(e.request_alloc(bytes.length));
         new Uint8Array(e.memory.buffer, e.request_ptr() >>> 0, bytes.length).set(bytes);

@@ -75,8 +75,12 @@ export class TreeMotion {
   /** Replaces the spheres pressing on the tree; none releases the limbs to
    * spring back. They act as `advance` steps, in wind and in calm. A centre or
    * push that is not finite, or a radius that is not finite and positive, is
-   * refused by name, and the contacts set before stay. */
-  setContacts(contacts: readonly Contact[]): void { this.core.contacts(packContacts(contacts)); }
+   * refused by name, and the contacts set before stay. A build that is gone
+   * is refused as that before its contacts are read. */
+  setContacts(contacts: readonly Contact[]): void {
+    this.core.settled();
+    this.core.contacts(packContacts(contacts));
+  }
 
   /** Steps the limbs to `timeSeconds` on the caller's clock and returns
    * their poses, `POSE_FLOATS` floats a limb. The array is this motion's own:
