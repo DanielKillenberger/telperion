@@ -1,0 +1,178 @@
+import { describe, expect, it } from "vitest";
+import { OPENING_PARAMS } from "@telperion/render/params";
+import type { LiveTool } from "../../../workers/mcp/src/protocol";
+import { aim, pose } from "./camera";
+import { addResearch, EMPTY, missing, removeResearch, setMetadata } from "./draft";
+import { run, type Host } from "./mcp-tools";
+import { fakeStudio } from "./testing";
+
+const go = async (host: Host, tool: LiveTool, args: Record<string, unknown> = {}) =>
+  (await run(host, tool, args)).result as Record<string, any>;
+const refusal = (host: Host, tool: LiveTool, args: Record<string, unknown> = {}) =>
+  run(host, tool, args).then(() => "", (error: Error) => error.message);
+const wood = "/traits/wood/rhoDry";
+
+describe("Draft", () => {
+  it("appends and replaces research under the library's own rules", () => {
+    let draft = addResearch(EMPTY, { notes: "Hedgerow beech", sources: ["https://example.org/a"] });
+    draft = addResearch(draft, { notes: "Measured 2024", sources: ["https://example.org/a", "https://example.org/b"],
+      citations: { [wood]: "Wood Handbook" } });
+    expect(draft).toMatchObject({ notes: "Hedgerow beech\n\nMeasured 2024", sources: ["https://example.org/a", "https://example.org/b"],
+      citations: { [wood]: "Wood Handbook" } });
+    expect(addResearch(draft, { sources: ["https://example.org/c"], replace: true })).toMatchObject({ notes: "", sources: ["https://example.org/c"], citations: {} });
+    expect(() => addResearch(draft, { sources: ["ftp://example.org"] })).toThrow("invalid-research · Invalid reference URL");
+    expect(() => addResearch(draft, { citations: { "/traits/nope": "x" } })).toThrow("invalid-research · Unknown citation row /traits/nope");
+    expect(() => addResearch(draft, { notes: "x".repeat(5000) })).toThrow("invalid-research · Invalid notes");
+    expect(() => addResearch(draft, { sources: "https://example.org" })).toThrow("bad-argument · sources");
+    expect(() => addResearch(draft, {})).toThrow("empty-research");
+    const less = removeResearch(draft, { url: "https://example.org/a", citation_path: wood });
+    expect(less).toMatchObject({ sources: ["https://example.org/b"], citations: {}, notes: draft.notes });
+    expect(removeResearch(draft, { clear_notes: true }).notes).toBe("");
+    expect(() => removeResearch(draft, { url: "https://nowhere.example" })).toThrow("not-attached");
+  });
+
+  it("holds names to the library's limits and lists what publishing still needs", () => {
+    const named = setMetadata(EMPTY, { common_name: " European beech ", tags: ["Beech", "beech", "Hedge"] });
+    expect(named).toMatchObject({ common_name: "European beech", tags: ["beech", "hedge"] });
+    expect(() => setMetadata(named, { author: "a".repeat(65) })).toThrow("invalid-metadata · Invalid author");
+    expect(() => setMetadata(named, { tags: "oak" })).toThrow("bad-argument · tags");
+    expect(missing(OPENING_PARAMS, named, {})).toEqual(["author", "licence"]);
+    const cut = { ...OPENING_PARAMS, family: { ...OPENING_PARAMS.family, traits: { ...OPENING_PARAMS.family.traits,
+      wood: { ...OPENING_PARAMS.family.traits.wood, rhoDry: 600 } } } };
+    expect(missing(cut, named, {})).toContain("citation " + wood);
+    expect(missing(cut, named, { [wood]: "Wood Handbook" })).not.toContain("citation " + wood);
+  });
+});
+
+describe("Camera", () => {
+  const framed = { target: [0, 6, 0] as const, yaw: 0, elevation: 0.3, distance: 20, closest: 1.25, furthest: 160 };
+  const bounds = { min: [-3, 0, -3] as const, max: [3, 12, 3] as const };
+  it("turns named shots round the framed pose and refuses angles outside the stage's limits", () => {
+    expect(aim(framed, "side", bounds).yaw).toBeCloseTo(Math.PI / 2);
+    expect(aim(framed, "back", bounds).yaw).toBeCloseTo(Math.PI);
+    expect(aim(framed, "closeup_bark", bounds)).toMatchObject({ target: [0, 1.3, 0], distance: 2.4 });
+    expect(aim(framed, { yaw: 90, pitch: 45, distance: 30 }, bounds)).toMatchObject({ distance: 30 });
+    expect(() => aim(framed, "under", bounds)).toThrow("bad-camera");
+    expect(() => aim(framed, { pitch: 95 }, bounds)).toThrow("bad-camera · pitch is 1…89 degrees");
+    expect(() => aim(framed, { distance: 500 }, bounds)).toThrow("bad-camera · distance is 1.25…160 m in this view");
+    expect(() => aim(framed, { roll: 3 }, bounds)).toThrow("bad-camera · unknown field roll");
+    // The advertised range rounds inward, so both of its ends are accepted.
+    const odd = { ...framed, closest: 1.254, furthest: 160.009 };
+    const [near, far] = pose(odd)!.distance_range;
+    expect([near, far]).toEqual([1.26, 160]);
+    for (const distance of [near, far]) expect(aim(odd, { distance }, bounds).distance).toBe(distance);
+  });
+});
+
+describe("MCP tools", () => {
+  it("reads state, presets, dials in pages and the timeline", async () => {
+    const { host } = fakeStudio();
+    const state = await go(host, "get_studio_state");
+    expect(state).toMatchObject({ tree: { name: "European beech", preset: "european-beech" }, age: 40, step: 0, view: "whole",
+      camera: { distance: 20 }, scene: { sunElevation: 30 }, metrics: { height_m: 12.5, foliage_instances: 1200 },
+      publish: { ready: false, missing_fields: ["common_name", "author", "licence"], human_check: false } });
+    const presets = await go(host, "list_presets", { query: "birch", include_community: true });
+    expect(presets.presets.map((p: { id: string }) => p.id)).toEqual(["silver-birch"]);
+    expect(presets.community).toEqual([{ id: "hedge-oak-1", name: "Hedge oak", author: "ada", tier: "community", query: "birch" }]);
+    expect((await go(fakeStudio({ offline: true }).host, "list_presets", { include_community: true })).community.status).toBe("offline");
+    const first = await go(host, "get_dials");
+    expect(first).toMatchObject({ offset: 0, next_offset: 60 });
+    expect(first.rows).toHaveLength(60);
+    const woodRows = await go(host, "get_dials", { filter: "/traits/wood/" });
+    expect(woodRows.rows.every((r: { citation_required?: boolean }) => r.citation_required)).toBe(true);
+    expect(woodRows.next_offset).toBeNull();
+    expect(await refusal(host, "get_dials", { offset: -1 })).toBe("bad-argument · offset");
+    expect((await go(host, "get_timeline")).steps).toEqual([{ step: 0, parent: null, note: "Starting tree", changed: {}, citations: {} }]);
+  });
+
+  it("selects trees, sets basics and patches with shared or per-row citations", async () => {
+    const { host, log, steps } = fakeStudio();
+    expect(await go(host, "select_preset", { id: "norway-spruce" })).toMatchObject({ step: 1, tree: { preset: "norway-spruce" } });
+    expect(await refusal(host, "select_preset", { id: "../x" })).toMatch(/^bad-id/);
+    expect(await refusal(host, "select_preset", { id: "baobab" })).toBe("This library tree is unavailable.");
+    expect(await go(host, "set_tree_basics", { age: 30, seed: 7 })).toMatchObject({ step: 2, age: 30, seed: 7 });
+    expect(log.reframes).toBe(2);
+    await go(host, "set_tree_basics", { seed: 8 });
+    expect(log.reframes).toBe(3);
+    expect((await run(host, "set_tree_basics", { age: 31 })).image).toBe(true);
+    for (const [args, error] of [[{}, "empty-basics"], [{ age: 0 }, "bad-age"], [{ age: 2.5 }, "bad-age"], [{ seed: -1 }, "bad-seed"]] as const) {
+      expect(await refusal(host, "set_tree_basics", args)).toMatch(new RegExp("^" + error));
+    }
+    const shoot = "/traits/form/shootMaxM";
+    expect(await refusal(host, "apply_patch", { set: { [wood]: 600 } })).toBe("unsourced · " + wood);
+    await go(host, "apply_patch", { set: { [wood]: 600, [shoot]: 1 }, source: "Wood Handbook, table 5-3a", note: "denser" });
+    await go(host, "apply_patch", { set: { [shoot]: 1.2 }, citations: { [shoot]: "Field notes, plot 4" } });
+    const timeline = (await go(host, "get_timeline")).steps;
+    expect(timeline.at(-2)).toMatchObject({ note: "AI · denser", citations: { [wood]: "Wood Handbook, table 5-3a" } });
+    expect(timeline.at(-1)).toMatchObject({ note: "AI · edit", citations: { [wood]: "Wood Handbook, table 5-3a", [shoot]: "Field notes, plot 4" } });
+    expect((await run(host, "apply_patch", { set: { [shoot]: 1.1 } })).image).toBe(true);
+    expect(await refusal(host, "apply_patch", { set: { [shoot]: 1 }, citations: { [shoot]: "" } })).toMatch(/^invalid-research · Invalid citation/);
+    // A shared source is held to the same library limit, so it cannot leave the tree unpublishable.
+    const head = steps.length;
+    expect(await refusal(host, "apply_patch", { set: { [wood]: 600 }, source: "x".repeat(513) })).toMatch(/^invalid-research · Invalid citation/);
+    expect(steps).toHaveLength(head);
+    const reverted = await run(host, "revert_to_step", { step: 0 });
+    expect(reverted).toMatchObject({ result: { step: 0 }, image: true });
+  });
+
+  it("moves the view, camera and scene without touching the timeline", async () => {
+    const { host, steps, log, scene } = fakeStudio();
+    expect(await go(host, "set_view", { view: "bare", camera: "side" })).toMatchObject({ view: "bare", camera: { yaw: 112.92 } });
+    expect(log.frames).toBe(1);
+    expect(await go(host, "set_view", { camera: { pitch: 60, distance: 40 } })).toMatchObject({ camera: { pitch: 60, distance: 40 } });
+    expect(await refusal(host, "set_view", { view: "roots" })).toMatch(/^bad-view/);
+    // A refused camera leaves the view and the orbit where they were.
+    const before = host.camera();
+    for (const camera of ["under", { pitch: 95 }, { distance: 20 }]) {
+      expect(await refusal(host, "set_view", { view: "leaf", camera })).toMatch(/^bad-camera/);
+      expect([host.view(), host.camera()]).toEqual(["bare", before]);
+    }
+    // A distance is judged in the view it lands in: one leaf's range, not the tree's.
+    expect(await refusal(host, "set_view", { view: "leaf", camera: { distance: 20 } })).toBe("bad-camera · distance is 0.05…2 m in this view");
+    expect(await go(host, "set_view", { view: "leaf", camera: { distance: 0.5 } })).toMatchObject({ view: "leaf", camera: { distance: 0.5 } });
+    expect((await run(host, "set_view", { view: "whole" })).image).toBe(true);
+    await go(host, "set_scene", { wind: 0.4, sun_elevation: 12, sun_color: [4, 3, 2] });
+    expect(scene).toMatchObject({ windStrength: 0.4, sunElevation: 12, sunRed: 4, sunGreen: 3, sunBlue: 2 });
+    expect(await refusal(host, "set_scene", { exposure: 2 })).toMatch(/^bad-scene · Unknown field exposure/);
+    expect(await refusal(host, "set_scene", { sun_color: [1, 2] })).toBe("bad-scene · sun_color is [red, green, blue]");
+    expect(await refusal(host, "set_scene", { wind: 3 })).toBe("bad-scene · windStrength is out of range");
+    expect((await run(host, "capture_view", { camera: "top" })).image).toBe(true);
+    expect(steps).toHaveLength(1);
+  });
+
+  it("names the specimen, previews the library entry and publishes without a human check", async () => {
+    const { host, log } = fakeStudio();
+    await go(host, "add_research", { notes: "Hedgerow beech", sources: ["https://example.org/beech"] });
+    expect((await go(host, "set_tree_metadata", { common_name: "Hedge beech", tags: ["beech"] })).publish.missing_fields).toEqual(["author", "licence"]);
+    const preview = await go(host, "get_publish_payload");
+    expect(preview).toMatchObject({ ready: false, missing_fields: ["author", "licence"], payload: { common_name: "Hedge beech", age: 40,
+      seed: OPENING_PARAMS.seed, tags: ["beech"], provenance: { notes: "Hedgerow beech", sources: ["https://example.org/beech"], citations: {} } } });
+    expect(await refusal(host, "publish_to_library", { confirm: true })).toBe("not-ready · Missing author, licence");
+    expect(await go(host, "publish_to_library", { author: "ada", licence: "CC BY 4.0" })).toMatchObject({ status: "ready_to_publish", missing_fields: [] });
+    expect(log.published).toBe(1);
+    expect(await go(host, "publish_to_library", { confirm: true, sources: ["https://example.org/more"] }))
+      .toEqual({ status: "published", id: "tree-1", url: "https://telperion.test/?tree=tree-1" });
+    expect(log.sent[0]).toMatchObject({ common_name: "Hedge beech", author: "ada", sources: ["https://example.org/beech", "https://example.org/more"] });
+    expect((await go(host, "get_studio_state")).publish.published).toEqual({ id: "tree-1", url: "https://telperion.test/?tree=tree-1" });
+    expect(await go(fakeStudio({ offline: true }).host, "publish_to_library", { common_name: "a", author: "b", licence: "c", confirm: true }))
+      .toEqual({ status: "offline", error: "Publishing is offline." });
+  });
+
+  it("refuses a second publication, from either path, before reopening the form", async () => {
+    for (const human of [false, true]) {
+      const { host, log } = fakeStudio({ human });
+      log.busy = true;
+      expect(await refusal(host, "publish_to_library", { common_name: "a", author: "b", licence: "c", confirm: true })).toMatch(/^pending/);
+      expect([log.published, log.sent]).toEqual([0, []]);
+    }
+  });
+
+  it("leaves the human check to the person where Turnstile is on", async () => {
+    const { host, log } = fakeStudio({ human: true });
+    const reply = await go(host, "publish_to_library", { common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0", confirm: true });
+    expect(reply).toMatchObject({ status: "awaiting_user_confirmation", missing_fields: [],
+      prefilled: { common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0" } });
+    expect(log.published).toBe(1);
+    expect(log.sent).toEqual([]);
+  });
+});

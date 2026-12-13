@@ -56,7 +56,8 @@ export function uncited(step: Step) {
   return guardedOverrides(step.params).filter(path => !step.rows[path]);
 }
 
-export function applyPatch(base: GrowerParams, patch: Patch, source?: string) {
+/** `source` cites every wood row in the patch; a record cites each by path. */
+export function applyPatch(base: GrowerParams, patch: Patch, source?: string | Citations) {
   if (!patch || typeof patch !== "object" || !Object.keys(patch).length) throw Error("empty-patch");
   let family = base.family;
   const rows: Citations = {};
@@ -73,8 +74,9 @@ export function applyPatch(base: GrowerParams, patch: Patch, source?: string) {
       throw Error("out-of-bounds · " + path + " · " + row.low + " … " + row.high);
     }
     if (path.startsWith("/traits/wood/")) {
-      if (typeof source !== "string" || !source.trim()) throw Error("unsourced · " + path);
-      rows[path] = source;
+      const cited = typeof source === "object" && source ? source[path] : source;
+      if (typeof cited !== "string" || !cited.trim()) throw Error("unsourced · " + path);
+      rows[path] = cited;
     }
     family = writeRow(family,path,value ?? undefined);
   }
@@ -99,9 +101,10 @@ export type Tool =
 export interface Tools {
   head(): number;
   params(): GrowerParams;
-  apply(params: GrowerParams, rows: Citations): Promise<void>;
+  apply(params: GrowerParams, rows: Citations, note?: string): Promise<void>;
   revert(step: number): Promise<void>;
-  capture(): Promise<string>;
+  /** The settled frame as a data URL, PNG unless `encode` says otherwise. */
+  capture(encode?: (canvas: HTMLCanvasElement) => string): Promise<string>;
 }
 
 export async function execute(call: Tool, tools: Tools, expected: number) {

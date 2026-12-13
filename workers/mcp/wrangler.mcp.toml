@@ -1,0 +1,25 @@
+# The Telperion MCP relay (docs/remote-mcp-deploy.md). Deploy:
+#   npx wrangler deploy -c workers/mcp/wrangler.mcp.toml
+# Rehearse locally on http://localhost:8787:
+#   npx wrangler dev -c workers/mcp/wrangler.mcp.toml
+name = "telperion-mcp"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+# killenberger.com's DNS is not a Cloudflare zone, so the Worker serves its own
+# workers.dev host and needs no zone routes (docs/remote-mcp-deploy.md).
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "SESSIONS"
+class_name = "StudioSession"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["StudioSession"]
+
+# Ten new sessions per address per minute.
+[[ratelimits]]
+name = "CREATE_LIMIT"
+namespace_id = "7301"
+simple = { limit = 10, period = 60 }

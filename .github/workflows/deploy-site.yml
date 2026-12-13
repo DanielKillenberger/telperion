@@ -8,7 +8,8 @@ name: Deploy site
 #
 # The deploy needs the repository secrets CLOUDFLARE_API_TOKEN and
 # CLOUDFLARE_ACCOUNT_ID and refuses by name before building when either is
-# missing. The variable VITE_TURNSTILE_SITE_KEY is optional.
+# missing. The variables VITE_TURNSTILE_SITE_KEY and VITE_TELPERION_MCP_URL
+# (the MCP relay, docs/remote-mcp-deploy.md) are optional.
 #
 # While wrangler.toml holds the all-zero D1 database_id, the D1 and R2
 # bindings name nothing, so the static dist-site deploys alone, from a
@@ -85,6 +86,7 @@ jobs:
       - name: Build the site
         env:
           VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+          VITE_TELPERION_MCP_URL: ${{ vars.VITE_TELPERION_MCP_URL }}
         run: npm run site:build
 
       - id: mode
