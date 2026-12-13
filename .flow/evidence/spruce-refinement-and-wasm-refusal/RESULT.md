@@ -90,3 +90,27 @@ one and the next f64 value. At the midpoint the CPU rounds to one.
 The six curve tests passed together with the same original counts.
 The two new 20 mm ring cases produced six and twelve sides respectively
 at one and two f32 epsilons of tilt, matching the CPU.
+
+## Final verification · 13 Dec 2026
+
+Final code commit `8af56a470ac370bc4714846a6583153a8117d298`.
+Main Codex reviewed the full range through that commit and returned
+SHIP in round 6 with no open findings. The sandbox blocked the reviewer's
+queue lock. The builder ran all checks in the queue.
+
+Both `generation_limit_guard` and `compile_size` passed. The run of
+`telperion-heavy 8 --threads 4 -- python3 scripts/gate.py` reported
+the following results. Core and Wasm reused green receipts. The 777
+Rust tests included all six GPU curve tests.
+
+```text
+Summary [ 125.190s] 777 tests run: 777 passed, 14 skipped
+gate: the test run 126 s against 1560 s
+Test Files  35 passed (35)
+Tests  278 passed (278)
+gate: node 54 s
+gate: green
+```
+
+The evidence-only commit that records this result can be identified with
+`git log -1 --format=%H -- .flow/evidence/spruce-refinement-and-wasm-refusal/RESULT.md`.

@@ -51,7 +51,7 @@ the shader. This preserves the CPU curvature bound even when the sum
 rounds to one in f32. The existing coarse-view test reproduced the
 failure independently.
 
-R5 identified S4 on a still smaller tilt. A two-ring GPU case
+Review round 5 identified S4 on a still smaller tilt. A two-ring GPU case
 reproduced the inverse discrepancy. At one f32 epsilon of tilt, the
 computed oval contribution is too small to change the CPU sum.
 At twice that tilt, it changes the sum. The shader needs the same
@@ -76,6 +76,12 @@ The reviewer flagged a pre-existing reference to age 118 in
 Flow-Review: f7639af7bd05d3f72fbfd20f197f0c0aae867148 SHIP round=4 by=openai/gpt-6.3-astra family=same lenses=1/1 declined=-
 
 Flow-Review: e5e17fb1df2591aa5bc15811f4b855d365180dfa NEEDS_WORK round=5 by=openai/gpt-6.3-astra family=same lenses=1/1 declined=-
+
+Flow-Review: 8af56a470ac370bc4714846a6583153a8117d298 SHIP round=6 by=openai/gpt-6.3-astra family=same lenses=1/1 declined=-
+
+Round 6 verified S4 and confirmed S1–S3 remain resolved. Both guards
+and the full local gate passed on the reviewed code. The reviewer's
+queue lock was still read-only.
 
 ## Digest
 
