@@ -12,7 +12,7 @@ export function useExplorer(seed: number) {
   const [weights, move] = useState([.5, .5]);
   const plane = useMemo(() => space(ids.slice(0, weights.length)), [ids, weights.length]);
   const params = useMemo(() => blend(plane, weights, seed), [plane, weights, seed]);
-  return { ids, select, weights, move, params, traits: plane.traits };
+  return { ids, select, weights, move, params, traits: plane.traits, source: provenance(ids, weights) };
 }
 
 type Model = ReturnType<typeof useExplorer>;
@@ -22,6 +22,12 @@ function percentages(weights: number[]) {
   const parts = weights.map(w => Math.round(w * 1000));
   parts[weights.indexOf(Math.max(...weights))] += 1000 - parts.reduce((a,b) => a + b);
   return parts.map((p, i) => letters[i] + " " + p / 10 + "%");
+}
+
+/** Cites a blend's rows to the built-in presets at its corners and their weights. */
+export function provenance(ids: string[], weights: number[]) {
+  return "Blended from " + percentages(weights).map((label, i) =>
+    PRESETS.find(tree => tree.id === ids[i])!.name + label.slice(1)).join(" & ");
 }
 
 export function Weights({ weights }: Pick<Model, "weights">) {

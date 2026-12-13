@@ -1,6 +1,14 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import type { View } from "@telperion/render";
 import type { Guide, Stage } from "@telperion/render/rust-stage";
 import "./limb-poke.css";
+
+/** Why branches cannot be pushed on the drawn tree now, or "" when they can. */
+export function pushBlock(view: View, measuring: boolean, growing: boolean, built: boolean) {
+  return view === "leaf" ? "Choose Whole or Bare to push branches" :
+    measuring ? "Timing in progress" : growing ? "Growth in progress" :
+    !built ? "Waiting for a tree" : "";
+}
 
 /** `resting` holds the brush still without forgetting that Push was chosen. */
 export function useLimbPoke(stage: RefObject<Stage | null>, unavailable: string, drawer: boolean, resting = false) {

@@ -113,7 +113,8 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
     show(step.params);
   },[show]);
 
-  const setParams = useCallback((action:SetStateAction<GrowerParams>) => {
+  /** `source` cites the step's wood rows, so the caller is not asked for one. */
+  const setParams = useCallback((action:SetStateAction<GrowerParams>, source?:string) => {
     const {steps,head,local} = active.current;
     if (!local && current.current !== steps[head].params) {
       setError("pending · Wait for the model edit to finish.");
@@ -148,7 +149,7 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
     const guarded = unchanged ? missing : next.preset !== current.current.preset ? guardedOverrides(next)
       : Object.keys(set).filter(path => path.startsWith("/traits/wood/"));
     if (guarded.length) {
-      const citation = window.prompt("Source for " + guarded.join(", "))?.trim();
+      const citation = source ?? window.prompt("Source for " + guarded.join(", "))?.trim();
       if (!citation) {
         setError("unsourced · " + guarded.join(", "));
         return;

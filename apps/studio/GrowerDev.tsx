@@ -33,7 +33,7 @@ import {
   normalizeSeed,
   randomSeed,
 } from "@telperion/render/params";
-import { LimbPoke, useLimbPoke } from "./LimbPoke";
+import { LimbPoke, pushBlock, useLimbPoke } from "./LimbPoke";
 import { createStage, type Stage } from "@telperion/render/rust-stage";
 import { type Held, type Job, type Kind, release, stageRun } from "./grow-in";
 import { latestBuild } from "@telperion/render/latest-build";
@@ -350,10 +350,8 @@ export function GrowerDev() {
   const pending = (params !== working && !refused) || two.status !== null;
   const age = params.family.age;
   // Beside a second tree the brush rests; the mode chosen for one tree is kept for the return.
-  const poke = useLimbPoke(stageRef, two.asked ? "" : exploring ? "Unavailable while blending" :
-    view === "leaf" ? "Choose Whole or Bare to push branches" :
-    measuring ? "Timing in progress" : growing ? "Growth in progress" :
-    !ready || refused || !stats ? "Waiting for a tree" : "", mobile && open, two.asked !== null);
+  const poke = useLimbPoke(stageRef, two.asked ? "" : pushBlock(exploring ? "whole" : view, measuring, !!growing,
+    ready && !refused && !!stats), mobile && open, two.asked !== null);
   useEffect(() => {
     const media = matchMedia("(max-width: 960px)");
     const resize = () => { setMobile(media.matches); setOpen(!media.matches || !!document.querySelector("dialog[open]")); };
@@ -433,7 +431,7 @@ export function GrowerDev() {
             if (mobile) setOpen(false);
           }}/>}/>}
         {exploring && <Explorer model={explorer} take={() => {
-          setParams(params);
+          setParams(params, explorer.source);
           setSeedText(String(params.seed));
           setTab("Sculpt");
         }}/>}

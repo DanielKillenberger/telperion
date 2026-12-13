@@ -1,7 +1,7 @@
 import { createElement, useRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { LimbPoke, useLimbPoke } from "./LimbPoke";
+import { LimbPoke, pushBlock, useLimbPoke } from "./LimbPoke";
 
 function Controls({ active = false, unavailable = "", drawer = false, started = false }) {
   const tool = useLimbPoke(useRef(null), unavailable, drawer);
@@ -36,4 +36,15 @@ it("keeps Orbit available on a leaf and hides the row behind the mobile drawer",
   const html = renderToStaticMarkup(createElement(Controls, { unavailable:"Choose Whole or Bare" }));
   expect(html).toMatch(/Orbit.*disabled="".*Choose Whole or Bare.*Push branches/);
   expect(renderToStaticMarkup(createElement(Controls, { drawer:true }))).toBe("");
+});
+
+it("lets the drawn tree be pushed on every tab, Blend included, and names what blocks it", () => {
+  expect(pushBlock("whole", false, false, true)).toBe("");
+  expect(pushBlock("bare", false, false, true)).toBe("");
+  expect(pushBlock("leaf", false, false, true)).toBe("Choose Whole or Bare to push branches");
+  expect(pushBlock("whole", true, false, true)).toBe("Timing in progress");
+  expect(pushBlock("whole", false, true, true)).toBe("Growth in progress");
+  expect(pushBlock("whole", false, false, false)).toBe("Waiting for a tree");
+  const html = renderToStaticMarkup(createElement(Controls, { unavailable:pushBlock("whole", false, false, true) }));
+  expect(html).not.toContain("disabled");
 });
