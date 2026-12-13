@@ -21,7 +21,7 @@ pub mod noise;
 #[cfg(feature = "json")]
 pub mod params;
 pub mod pipeline;
-pub use pipeline::grow::{CrownSummary, ExternalCanopy};
+pub use pipeline::grow::{CrownSummary, CutOutcome, ExternalCanopy, Occluder, Solid};
 pub use pipeline::Detail;
 // The stages' data contracts, at the paths consumers name them by.
 #[cfg(all(test, feature = "geometry"))]

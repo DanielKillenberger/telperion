@@ -3,8 +3,9 @@
 //! interior rather than a singular grid vertex (intentional departure from origin-anchored prod).
 
 use super::rng::V3;
-use super::ExternalCanopy;
+use super::{ExternalCanopy, Occluder};
 use crate::math::Transcendental;
+use std::sync::Arc;
 
 pub const CELL: f64 = 0.5;
 const INV_CELL_VOL: f32 = 8.0; // 1 / 0.5^3
@@ -79,6 +80,7 @@ pub struct LightField {
     density: Vec<f32>,
     pub node_count: usize,
     external: Vec<ExternalCanopy>,
+    occluders: Arc<[Occluder]>,
 }
 
 impl LightField {
@@ -104,15 +106,19 @@ impl LightField {
         extinction_k: f64,
         scratch: &mut LightScratch,
     ) -> crate::Result<Self> {
-        Self::try_build_with_neighbors(deposits, extinction_k, scratch, &[])
+        Self::try_build_with_neighbors(deposits, extinction_k, scratch, &[], &Arc::default())
     }
 
+    /// The sweep under the neighbours' crowns and the solid obstacles, whose
+    /// depth is added on every sky ray. The caller has checked the occluders.
     pub(super) fn try_build_with_neighbors(
         deposits: &[(V3, f64)],
         extinction_k: f64,
         scratch: &mut LightScratch,
         external: &[ExternalCanopy],
+        occluders: &Arc<[Occluder]>,
     ) -> crate::Result<Self> {
+        let open_sky = external.is_empty() && occluders.is_empty();
         for crown in external {
             crown.validate()?;
         }
@@ -138,14 +144,15 @@ impl LightField {
                 high[a] = high[a].max(n + 1);
             }
         }
-        if low[0] > high[0] || (extinction_k <= 0.0 && external.is_empty()) {
+        if low[0] > high[0] || (extinction_k <= 0.0 && open_sky) {
             return Ok(Self {
                 low: [0; 3],
                 // With no deposits, evaluate the external sky at every query.
-                size: [usize::from(external.is_empty()); 3],
+                size: [usize::from(open_sky); 3],
                 light: vec![1.0],
                 density: vec![0.0],
                 external: canopies,
+                occluders: Arc::clone(occluders),
                 node_count: 1,
             });
         }
@@ -223,7 +230,7 @@ impl LightField {
 
         let shade = &mut scratch.external;
         shade.clear();
-        if !external.is_empty() {
+        if !open_sky {
             shade.try_reserve_exact(layer).map_err(refused)?;
             shade.resize(layer, 0.);
         }
@@ -255,10 +262,11 @@ impl LightField {
                 let k_off = k * layer;
                 let here = &density[k_off..k_off + layer];
                 let l_slice = &mut light[k_off..k_off + layer];
-                // The local sweep propagates only self-depth. A neighbour
-                // chord already covers the whole forward ray, even beyond
-                // the top and sides of this grid, so add it only at sampling.
-                if !external.is_empty() {
+                // The local sweep propagates only self-depth. A neighbour's
+                // or an obstacle's chord already covers the whole forward
+                // ray, even beyond the top and sides of this grid, so add
+                // it only at sampling.
+                if !open_sky {
                     shade.fill(0.);
                     let origin = [
                         (low[0] as f64 - 0.5) * CELL,
@@ -267,6 +275,9 @@ impl LightField {
                     ];
                     for crown in external {
                         crown.add_depth(shade, nx, origin, toward);
+                    }
+                    for solid in occluders.iter() {
+                        solid.add_depth(shade, nx, origin, toward);
                     }
                 }
                 let flux = |idx: usize, d: f32| {
@@ -358,6 +369,7 @@ impl LightField {
             density: density_out,
             node_count: nodes,
             external: canopies,
+            occluders: Arc::clone(occluders),
         })
     }
 
@@ -401,7 +413,8 @@ impl LightField {
 
         // A bud or gradient probe can reach beyond the focal leaf lattice.
         // There is no local density there, but the same neighbour sky remains.
-        let outside = if outside == 1. && !self.external.is_empty() {
+        let open_sky = self.external.is_empty() && self.occluders.is_empty();
+        let outside = if outside == 1. && !open_sky {
             static SKY: std::sync::LazyLock<[(V3, f64); 9]> =
                 std::sync::LazyLock::new(sky_directions);
             SKY.iter()
@@ -409,6 +422,9 @@ impl LightField {
                     let mut depth = [0.];
                     for crown in &self.external {
                         crown.add_depth(&mut depth, 1, p, ray);
+                    }
+                    for solid in self.occluders.iter() {
+                        solid.add_depth(&mut depth, 1, p, ray);
                     }
                     share * f64::from(fast_exp_neg(depth[0]))
                 })
@@ -445,8 +461,12 @@ impl LightField {
         sum
     }
 
-    /// Trilinear irradiance sample in [0, 1]; outside the lattice only neighbours shade.
+    /// Trilinear irradiance sample in [0, 1]; outside the lattice only neighbours
+    /// and obstacles shade, and inside an opaque obstacle there is no light.
     pub fn sample(&self, p: V3) -> f64 {
+        if self.occluders.iter().any(|solid| solid.blocks(p)) {
+            return 0.0;
+        }
         self.sample_field(&self.light, 1.0, p).clamp(0.0, 1.0)
     }
 
@@ -499,6 +519,7 @@ impl LightField {
                 light: vec![1.0],
                 density: vec![0.0],
                 external: Vec::new(),
+                occluders: Arc::default(),
                 node_count: 1,
             };
         }
@@ -521,6 +542,7 @@ impl LightField {
                 light: vec![1.0],
                 density: vec![0.0],
                 external: Vec::new(),
+                occluders: Arc::default(),
                 node_count: 1,
             };
         }
@@ -600,6 +622,7 @@ impl LightField {
             density,
             node_count: nodes,
             external: Vec::new(),
+            occluders: Arc::default(),
         }
     }
 }

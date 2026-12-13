@@ -44,7 +44,7 @@ pub(super) fn describe(
     let budget = || Error::ResourceLimit("foliage instance budget");
     let shape = Shape::of(element);
     let mut total = 0usize;
-    for apex in &rosette::rosettes(tree) {
+    for apex in &rosette::crowns(tree) {
         let system = system[apex.apex];
         let (stem, node) = (
             rosette::stem_key(tree, apex),

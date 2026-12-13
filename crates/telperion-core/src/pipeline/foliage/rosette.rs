@@ -138,6 +138,13 @@ pub fn rosettes(tree: &Tree) -> Vec<Rosette> {
         .collect()
 }
 
+/// The apexes that bear a crown: every one but a stump a cut left (fn-16).
+pub(super) fn crowns(tree: &Tree) -> Vec<Rosette> {
+    let mut all = rosettes(tree);
+    all.retain(|rosette| !tree.severed.contains(&(rosette.apex as u32)));
+    all
+}
+
 #[cfg(feature = "geometry")]
 /// Leaves the rosettes place before any cull: every apex's fronds by each
 /// one's leaflets.
@@ -147,7 +154,7 @@ pub(super) fn count(tree: &Tree, p: &CanopyParams) -> Result<usize> {
     }
     let budget = || Error::ResourceLimit("foliage instance budget");
     let mut total = 0usize;
-    for rosette in rosettes(tree) {
+    for rosette in crowns(tree) {
         let stem = stem_node(tree, &rosette);
         let p = apex(p, stem);
         // An apex that draws no living frond stands no rosette.
@@ -289,7 +296,7 @@ pub(super) fn placed<'t>(
     blade: f64,
 ) -> impl Iterator<Item = Placed> + 't {
     let all = match bearing(p) && p.size != 0. {
-        true => rosettes(tree),
+        true => crowns(tree),
         false => Vec::new(),
     };
     let p = *p;

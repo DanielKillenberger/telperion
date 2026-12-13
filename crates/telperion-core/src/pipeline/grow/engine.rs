@@ -4,6 +4,7 @@ use super::arena::{
     compute_arena_stocks, merge_year_cohort, Arena, ArenaStocks, Cohort, Segment, FLAG_ALIVE,
     FLAG_TERMINAL_ALIVE,
 };
+use super::damage::{sever, CutOutcome};
 use super::deficit::{finalize_reserve_and_exude, run_deficit_branch};
 use super::light::{LightField, LightScratch};
 use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapshot};
@@ -15,7 +16,8 @@ use super::sag::{
 use super::sinks::build_sink_candidates;
 use super::solver::{apply_commit, solve_and_select_proposal, SolverScratch};
 use super::traits::{ModelConstants, Traits};
-use super::{CrownSummary, ExternalCanopy};
+use super::{CrownSummary, ExternalCanopy, Occluder, Solid};
+use std::sync::Arc;
 
 /// Fraction of the remaining distance to equilibrium taken in one year.
 const ANNUAL_CREEP_FRAC: f64 = 0.12;
@@ -46,6 +48,7 @@ pub struct GrowthSession {
     max_eps_stock: f64,
     deposits: Vec<(V3, f64)>,
     external: Vec<ExternalCanopy>,
+    occluders: Arc<[Occluder]>,
     light_scratch: LightScratch,
     last_light: LightField,
     /// True if the last annual step updated stocks/arena but its final creep pass
@@ -97,6 +100,7 @@ impl GrowthSession {
                 bare_years: 0,
                 order: 0,
                 flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
+                wound: 0,
             }],
             cohorts: init_list,
         };
@@ -131,6 +135,7 @@ impl GrowthSession {
             max_eps_stock: 0.0,
             deposits: Vec::new(),
             external: Vec::new(),
+            occluders: Arc::default(),
             light_scratch: LightScratch::default(),
             last_light,
             pending_creep: false,
@@ -146,6 +151,40 @@ impl GrowthSession {
 
     pub fn set_external_canopies(&mut self, canopies: Vec<ExternalCanopy>) {
         self.external = canopies;
+    }
+
+    pub fn set_occluders(&mut self, occluders: Vec<Occluder>) {
+        self.occluders = occluders.into();
+    }
+
+    /// Removes every part of the tree inside `region`, tested against the
+    /// summer pose it is drawn in. Wood springs back as its load goes, so the
+    /// passes repeat until nothing is left inside. The stocks are restated
+    /// after each pass, and a failed pass leaves the passes before it whole.
+    pub fn cut(&mut self, region: &Solid) -> crate::Result<CutOutcome> {
+        region.validate("cut region")?;
+        let mut total = CutOutcome::default();
+        let mut ended = std::collections::BTreeSet::new();
+        loop {
+            let pose = self.try_sag()?;
+            let pass = sever(
+                &mut self.arena,
+                &pose,
+                region,
+                &mut self.c_res,
+                &self.traits,
+                &mut ended,
+            )?;
+            let Some(pass) = pass else {
+                return Ok(total);
+            };
+            compact_dead(&mut self.arena, &mut self.strain);
+            self.stocks = compute_arena_stocks(&self.arena, &self.traits);
+            total.severed += pass.severed;
+            total.removed_segments += pass.removed_segments;
+            total.removed_carbon += pass.removed_carbon;
+            total.removed_reserve += pass.removed_reserve;
+        }
     }
 
     /// Whole years simulated so far.
@@ -208,7 +247,12 @@ impl GrowthSession {
     /// Advance the session incrementally up to `target_age` whole years, returning
     /// `Error::Memory` if a required annual allocation fails. If a prior call failed
     /// during annual creep, retries resume and complete that creep before advancing.
+    /// An unsound occluder is refused first, whatever the age asked for.
     pub fn try_grow_to(&mut self, target_age: u32) -> crate::Result<()> {
+        let collar = self.arena.segs[0].base_v3();
+        for solid in self.occluders.iter() {
+            solid.check(collar)?;
+        }
         if self.pending_creep {
             apply_annual_creep(
                 &mut self.arena,
@@ -249,6 +293,7 @@ impl GrowthSession {
             traits.extinction_k,
             &mut self.light_scratch,
             &self.external,
+            &self.occluders,
         )?;
         self.age = y;
 
@@ -418,12 +463,12 @@ impl GrowthSession {
             }
         };
 
+        // A wound's release halves once the year's buds have answered it.
+        for s in &mut self.arena.segs {
+            s.wound >>= 1;
+        }
         if p2b.live_count > 0 && p2b.detached_count * 4 > p2b.live_count {
-            // Compact in the arena's stable order. New segments form a suffix
-            // whose initial strain is zero and is appended by the creep pass.
-            let mut old = self.arena.segs.iter();
-            self.strain.retain(|_| old.next().unwrap().alive());
-            self.arena.compact_dead();
+            compact_dead(&mut self.arena, &mut self.strain);
         }
 
         let new_stocks = compute_arena_stocks(&self.arena, traits);
@@ -489,4 +534,13 @@ pub fn grow_closed_loop(traits: &Traits, mc: &ModelConstants, seed: u64, age: u3
     let mut session = GrowthSession::begin(*traits, *mc, seed);
     session.grow_to(age);
     session.into_grown()
+}
+
+/// Drops dead segments and their wood strain together, in the arena's stable
+/// order. New segments form a suffix whose initial strain is zero and is
+/// appended by the creep pass.
+fn compact_dead(arena: &mut Arena, strain: &mut Vec<[f32; 3]>) {
+    let mut old = arena.segs.iter();
+    strain.retain(|_| old.next().unwrap().alive());
+    arena.compact_dead();
 }

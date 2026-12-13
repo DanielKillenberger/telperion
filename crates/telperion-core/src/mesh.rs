@@ -171,9 +171,25 @@ impl GrowthSession {
 
     /// Replace the neighbours for subsequent years, in stable order.
     /// Exchange committed summaries before advancing any tree in a wave.
-    /// An empty vector restores open sky. Invalid crowns fail on growth.
+    /// An empty vector leaves no neighbour, and the solid obstacles as they
+    /// were. Invalid crowns fail on growth.
     pub fn set_external_canopies(&mut self, canopies: Vec<crate::ExternalCanopy>) {
         self.inner.set_external_canopies(canopies);
+    }
+
+    /// Replace the solid obstacles for subsequent years. An empty vector
+    /// leaves none, and the neighbours as they were. An unsound occluder, or
+    /// an opaque one around the root collar, fails the next growth call.
+    pub fn set_occluders(&mut self, occluders: Vec<crate::Occluder>) {
+        self.inner.set_occluders(occluders);
+    }
+
+    /// Remove every part of the tree inside `region`, as the committed year
+    /// draws it in summer. An axis is severed where it first enters the
+    /// region and loses all it carried beyond. The years that follow answer
+    /// the wound by the family's own traits.
+    pub fn cut(&mut self, region: &crate::Solid) -> Result<crate::CutOutcome> {
+        self.inner.cut(region)
     }
 
     /// Whole years simulated so far.
