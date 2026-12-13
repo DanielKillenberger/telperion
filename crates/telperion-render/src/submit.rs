@@ -18,6 +18,7 @@ use crate::{
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Submitted {
     pub foliage_instances: usize,
+    pub floret_instances: usize,
     pub bounds: Bounds,
 }
 

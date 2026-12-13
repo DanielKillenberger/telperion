@@ -106,6 +106,10 @@ describe("MCP endpoint", () => {
     const init = await w.rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
     expect(init.result.protocolVersion).toBe("2025-06-18");
     expect(init.result.capabilities.tools).toBeDefined();
+    expect(init.result.instructions).toContain("call only get_studio_state");
+    expect(init.result.instructions).toContain("wait for the user's next message");
+    expect(init.result.instructions).toContain("/supernatural/enabled");
+    expect(init.result.instructions).toContain("floret_instances");
     expect((await w.rpc("initialize", { protocolVersion: "1999-01-01" })).result.protocolVersion).toBe("2025-11-25");
     const note = await w.fetch("/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) });
     expect(note.status).toBe(202);
@@ -176,9 +180,11 @@ describe("Live round trip", () => {
     const read = async (tool: string, args: object = {}) => state(await use(tool, args));
 
     // Inspect and discover.
-    expect(await read("get_studio_state")).toMatchObject({ session_code: created.sessionCode, tree: { name: "European beech" },
-      step: 0, view: "whole", metrics: { height_m: 12.5, foliage_instances: 1200 }, publish: { ready: false } });
+    expect(await read("get_studio_state")).toMatchObject({ session_code: created.sessionCode,
+      tree: { name: "European beech", draft_name: null, base_preset: "european-beech" },
+      step: 0, view: "whole", metrics: { height_m: 12.5, foliage_instances: 1200, floret_instances: 0 }, publish: { ready: false } });
     expect(statuses).toContainEqual({ kind: "working", tool: "get_studio_state" });
+    expect(statuses.at(-1)).toEqual({ kind: "connected" });
     expect((await read("list_presets", { include_community: true })).community[0].id).toBe("hedge-oak-1");
     expect((await read("get_dials", { filter: "/traits/form/" })).total).toBeGreaterThan(5);
 

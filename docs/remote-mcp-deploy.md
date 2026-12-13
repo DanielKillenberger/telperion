@@ -43,13 +43,14 @@ library validation as the page's own controls.
   degrees and metres, inside the orbit's own distance range.
 - `set_scene` takes no `exposure`: the renderer has no exposure row, so the
   field is refused as unknown rather than ignored.
-- `publish_to_library` never bypasses Turnstile. Where the site has a
-  Turnstile key, it opens Studio's Publish dialog filled with the draft and
-  returns `awaiting_user_confirmation`; the visitor completes the check and
-  presses Publish. Without a key, a call without `confirm` opens the same
-  filled dialog and returns `ready_to_publish`, and `confirm: true` publishes
-  (`published` with the tree's URL, or `offline` when the library is not
-  reachable).
+- `publish_to_library` never bypasses Turnstile. Without `confirm`, an
+  incomplete draft returns `incomplete_draft` with `missing_fields` without
+  opening the Publish dialog. Once all required fields and citations are set,
+  where the site has a Turnstile key it opens Studio's filled Publish dialog
+  and returns `awaiting_user_confirmation` for the visitor to complete the
+  check and press Publish; without a key, a dry-run opens the filled dialog
+  and returns `ready_to_publish`, and `confirm: true` publishes (`published`
+  with the tree's URL, or `offline` when the library is not reachable).
 - `/traits/wood/` rows still need a source per row; the citations travel to
   the published tree with the research notes and reference URLs.
 

@@ -33,6 +33,7 @@ interface Stage {
   error: string | null;
   busy: boolean;
   canvas: HTMLCanvasElement | null;
+  capture?: <T>(read: (canvas: HTMLCanvasElement) => T) => Promise<T>;
 }
 
 export async function rendered(expected: GrowerParams, read:()=>Stage) {
@@ -181,9 +182,9 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
     head:() => active.current.head,
     params:() => current.current,
     async capture(encode = canvas => canvas.toDataURL("image/png")) {
-      const {canvas} = await wait(current.current);
+      const { canvas, capture } = await wait(current.current);
       if (!canvas?.width || !canvas.height) throw Error("capture-unavailable");
-      return encode(canvas);
+      return capture ? capture(encode) : encode(canvas);
     },
     async apply(next,rows,note = "Fit") {
       const {steps,head} = active.current;

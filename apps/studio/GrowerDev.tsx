@@ -132,7 +132,9 @@ export function GrowerDev() {
   // away mid-keystroke; `params.seed` only moves when it parses.
   const [seedText, setSeedText] = useState(String(initialLink.params.seed));
   const fit = useFit(initialLink.params, {
-    working, stats, canvas:canvasRef.current, error:buildError, busy:!ready || !!growing,
+    working, stats, canvas:canvasRef.current,
+    capture: stageRef.current ? read => stageRef.current!.capture(read) : undefined,
+    error:buildError, busy:!ready || !!growing,
   }, setSeedText);
   const { params: edited, setParams } = fit;
   // Preview submissions also update working. Only promote a successful
@@ -316,6 +318,7 @@ export function GrowerDev() {
   const count = useMemo(() => exploring ? 0 : controls(params.preset).flatMap(g => g.controls)
     .filter(c => changed(c, params.family, params.preset)).length, [params, exploring]);
   const tree = useMemo(() => exploring ? "Tree-Space Blend" : params.library?.name ?? sourceTree(params)?.name, [params, exploring]) ?? look.opened?.name ?? "Custom tree";
+  const draftName = exploring ? "" : draft.draft.common_name.trim();
   const pending = params !== working && !refused;
   const age = params.family.age;
   const poke = useLimbPoke(stageRef, exploring ? "Unavailable while blending" :
@@ -358,7 +361,7 @@ export function GrowerDev() {
     <header className="glass">
       <h1><Icon name="leaf"/>Telperion <span><span className="extra">· </span>Tree Studio</span></h1>
       <div className="summary line">
-        <strong>{count ? "Custom · " : ""}{tree}</strong>
+        <strong>{draftName ? (draftName === tree ? draftName : <>{draftName} <span className="extra">· from {tree}</span></>) : <>{count ? "Custom · " : ""}{tree}</>}</strong>
         <span>{age}y</span>
         <span className="gd-note">{refused ? "Build refused" : !ready ? "Starting renderer…" :
           pending || !stats ? "Growing…" :

@@ -5,11 +5,16 @@
 import { SHOTS } from "../../../apps/studio/fit/camera";
 
 export const INSTRUCTIONS = `Telperion grows trees botanically in the user's browser. The user opens Tree Studio, starts a live session in the AI Fit tab and gives you a code like K7M4-Q2P9; pass it as session_code to every tool.
-1. get_studio_state, then capture_view to look. Read rows with get_dials; never guess a path.
-2. Pick a starting tree with select_preset and its age and seed with set_tree_basics.
-3. Change a few rows at a time with apply_patch, then capture_view before the next change. revert_to_step undoes.
-4. Record what you rely on with add_research (notes, http(s) URLs, per-row citations). Rows under /traits/wood/ need a citation from a real source the user gave; never invent one.
-5. Name the specimen with set_tree_metadata, check get_publish_payload, then publish_to_library. The user completes any human check in Studio.`;
+
+On a connection or setup message without a fitting request: call only get_studio_state to verify the session code, confirm you are connected in one short sentence, and wait for the user's next message. Make no edits, camera moves, captures, preset changes, or publish previews until the user asks.
+
+Once the user asks to fit or inspect a tree:
+1. Call get_studio_state and capture_view to look. Read rows with get_dials; never guess a path.
+2. Keep the currently open tree unless the user asks for another species or base. select_preset replaces the live tree with that preset's default age and seed (resetting edits, though revert_to_step can return to any prior step); set_tree_basics changes age or seed.
+3. Change a few rows at a time with apply_patch and inspect with capture_view before the next change. revert_to_step undoes.
+4. Record sources with add_research (notes, http(s) URLs, per-row citations). Rows under /traits/wood/ need a citation from a real source the user gave; never invent one.
+5. Flowering: /bloom/* shape and /material/bloom* colour rows stay dormant (floret_instances: 0) until flowering is enabled via /supernatural/enabled: true and at least one non-zero /supernatural/flowering/age0..age14 share (or a flowering preset such as telperion or laurelin). Check metrics.floret_instances and metrics.flowering, and inspect blossoms with capture_view({ camera: "closeup_crown" }).
+6. set_tree_metadata sets the specimen's Public Library draft metadata (it does not create an official built-in preset). Ask for author and licence only when the user wants to publish; check get_publish_payload, then publish_to_library (the user completes any human check in Studio).`;
 
 const code = { type: "string", description: "The live session code shown in Studio's AI Fit tab, e.g. K7M4-Q2P9." };
 const citations = { type: "object", additionalProperties: { type: "string" },
@@ -36,7 +41,7 @@ const tool = (name: string, title: string, description: string, properties: obje
 
 export const TOOLS = [
   tool("get_studio_state", "Read the Studio state",
-    "The live tree: preset or library tree, age, seed, view, camera, scene, current timeline step and recent steps, the metadata and research drafts, build metrics (height, bounds, foliage) and publish readiness.",
+    "The live tree: draft_name vs base_preset, changed_rows, age, seed, view, camera, scene, current timeline step and recent steps, metadata and research drafts, build metrics (height, bounds, foliage_instances, floret_instances, flowering status) and publish readiness.",
     {}, [], read),
   { name: "list_presets", title: "List starting trees",
     description: "Official built-in presets; with include_community and a session_code, also matching Public Tree Library trees. Pass an id to select_preset.",
@@ -44,7 +49,7 @@ export const TOOLS = [
       include_community: { type: "boolean", description: "Also search the Public Tree Library (needs session_code)." } } },
     annotations: read },
   tool("get_dials", "Read parameter rows",
-    "Live parameter rows: path, group, value, bounds, unit, when the row lies dormant, and its meaning. Paged; filter by a path fragment or a group (size, form, branching, leaves, flowers, bark, supernatural, advanced).",
+    "Live parameter rows: path, group, value, bounds, unit, when the row lies dormant, and its meaning. Paged; filter by a path fragment or a group (size, form, branching, leaves, flowers [bloom shape/colour; dormant until /supernatural/enabled is true and a /supernatural/flowering/age* share > 0], bark, supernatural, advanced).",
     { filter: text("Path fragment or group name."), offset: { type: "integer", minimum: 0, description: "First row, 0 by default; the reply gives next_offset." } }, [], read),
   tool("get_timeline", "Read the Fit timeline",
     "Every Fit step: number, parent, note, the rows it changed and the citations it holds. The newest steps come last.",
@@ -97,7 +102,7 @@ export const TOOLS = [
     "The exact Public Tree Library JSON this tree would publish as (the export), checked by the library's rules, and the fields or citations still missing.",
     {}, [], read),
   tool("publish_to_library", "Publish to the library",
-    "Merge any names and research sent, check them, then publish. Where Studio uses a human check, opens the filled Publish form for the user to finish. Without confirm, opens the form as a preview.",
+    "Merge any names and research sent, check them, then publish. Without confirm, returns incomplete_draft when required fields or citations are missing, or opens the filled Publish form as a ready_to_publish preview (or awaiting_user_confirmation where Studio uses a human check) when complete.",
     { common_name: text("Common name."), scientific_name: text("Scientific name."),
       tags: { type: "array", items: { type: "string" } }, author: text("Author handle."), licence: text("Licence."),
       notes: text("Research notes to append."), sources: { type: "array", items: { type: "string" }, description: "Reference URLs to add." },
