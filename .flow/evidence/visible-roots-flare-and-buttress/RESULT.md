@@ -2,6 +2,24 @@
 
 Spec: [visible-roots-flare-and-buttress.md](../../specs/visible-roots-flare-and-buttress.md)
 
+## V5 — v2 profiles with the v3 collar
+
+Daniel selected the original undulating roots and forks with the softer trunk join. All shipped value files, catalogue identity pins and regenerated browser presets match `832357cd0` exactly. In `roots.rs` the only changes from v4 are the round height, vertical wave, phase-dependent descent and fork elevation. The v3 inset, 0.30 collar easing factor, finer station grid and bends between engulfed forks remain. No shader, normal, UV, foliage or terrain code changed in v5.
+
+I compared every one of the twelve 1024×768 seed-1 RTX 3080 stills against v2 at full size. Capture used four samples per pixel and one GPU process at a time. Originals are in `/tmp/telperion-gallery/roots-v5/`. Each sheet pairs **v2 on the left with v5 on the right**.
+
+- [Oak 120, grazing beech 120, Telperion and Laurelin](collar-v5-mature.jpg). Oak retains both large front roots, the small split and the left lateral. Its plates now continue over the old pointed shoulders. The grazing beech recovers its full front fork and thin curved neighbour. Both legendary trees keep their long branching ridges. The sharp triangular joins on the silver trunk blend into its flutes.
+- [Oak 10, oak 40, Norway spruce and ordinary](collar-v5-young.jpg). The younger oak’s thin curves meet the stem with continuous markings. Oak 40 retains its front split. Spruce recovers the interleaved front tips and long right branch without the pale flat faces at the wall. Ordinary keeps its winding side branch. A soft highlight remains on its smooth front ridge.
+- [Preset oak, beech, birch and date palm](collar-v5-presets.jpg). On the closer oak and beech, the previous bright noses merge into the marked trunk. Birch carries dark bars around the collar under the leaves. The palm PNG is byte-identical to v2.
+
+The footprint and branching closely match v2. The finer sampling and eased inset mean this is not pixel identity. I saw no harsh cap breaking through the wall in the matched views. Grain still turns sharply within parts of the bend, particularly on the right sides of the silver and gold trees and the near beech fork. The more distant sides recover local detail. Several tips make pointed cuts at the soil line, as in v2.
+
+### Profile and verification
+
+At seed 1, the farthest primary crest estimates grew from 4.58 to 5.95 stem radii on oak 120, 5.99 to 8.02 on beech 120 and 5.30 to 7.35 on spruce relative to v4. The longest exposed fork on each active default preset reaches a station 49–67% along its own arc beyond the flare. These estimates use sample height plus vertical half-height before fluting. The new tests check contact at the lower extent, submerged ends, the phase-zero wave and the mid-dive height. [R12 and the R3 measurement](../../specs/visible-roots-flare-and-buttress.md#decision-context) explain the retired low-axis limits and the finer walk across a known station.
+
+The 18 core tests, 12 catalogue, reference and value checks, both guards, formatting, two Wasm builds, three Vitest cases and package ceilings passed. The GPU oak, slope and wind checks passed locally. The separate CPU/device comparison hit the NVIDIA driver’s “Parent device is lost” twice during browser contention. The PR records its Actions result.
+
 ## V4 — longer roots on the v3 collar
 
 Daniel preferred v2’s spread. The only production changes after `58a681653` are the seven active value files and their generated browser catalogue. They restore reach and forking from `832357cd0` and leave the v3 flare radii, contact projection, flank recovery and burial law intact. Palm remains dormant. The catalogue, interpolation and override digests follow the new numbers. No schema or revision changed.
