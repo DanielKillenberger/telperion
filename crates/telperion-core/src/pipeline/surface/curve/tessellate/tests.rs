@@ -359,7 +359,7 @@ fn the_loaded_section_is_taller_only_on_inclined_heavy_wood() {
         binormal: Vec3::Z,
     };
     let axes = |p: &CurvePoint| {
-        [0.0, std::f64::consts::FRAC_PI_2].map(|a| curve.vertex(p, a, 0.0, false).0.length())
+        [0.0, std::f64::consts::FRAC_PI_2].map(|a| curve.vertex(p, a, 0.0, false, false).0.length())
     };
     let [up, across] = axes(&point);
     assert!(up > across * 1.09 && up < across * 1.10);
@@ -371,94 +371,118 @@ fn the_loaded_section_is_taller_only_on_inclined_heavy_wood() {
 }
 
 #[test]
-fn root_normal_follows_the_flare_only_at_the_junction() {
-    let (mut curve, _) = twig();
-    curve.runs[0].trunk = true;
-    curve.points[0].centre = Vec3::new(0.0, -0.1, 0.0);
-    curve.points[0].radius = 1.0;
-    curve.points[1].centre = Vec3::ZERO;
-    curve.points[1].radius = 1.0;
-    curve.points[2].centre = Vec3::new(0.0, 0.4, 0.0);
-    curve.points[2].radius = 0.8;
-    let sample = |x| curve.collar_normal(Vec3::new(x, 0.2, 0.0), Vec3::Y, 0.2);
-    let wall = Vec3::new(1.0, 0.5, 0.0).normalized();
-    assert!(sample(0.9).distance(wall) < 1e-9);
-    assert!(sample(1.0).distance((wall + Vec3::Y).normalized()) < 1e-9);
-    assert_eq!(sample(1.2), Vec3::Y);
-    assert_eq!(sample(0.5), Vec3::Y);
-    // Below the foot the junction must not widen along the extended cone.
-    let downhill = Vec3::new(1.25, -0.3, 0.0);
-    assert_eq!(curve.collar_normal(downhill, Vec3::Y, 0.2), Vec3::Y);
-}
-
-#[test]
-fn bark_matches_the_stem_at_a_root_contact_at_every_scale() {
-    for scale in [0.06, 0.24, 0.66] {
-        let (mut curve, _) = twig();
-        curve.runs[0].trunk = true;
-        curve.points[0].centre = Vec3::ZERO;
-        curve.points[0].radius = scale;
-        curve.points[0].normal = Vec3::X;
-        curve.points[0].binormal = -Vec3::Z;
-        curve.points[1].centre = Vec3::Y * (0.4 * scale);
-        curve.points[1].radius = 0.8 * scale;
-        // The crest lies exactly on the stem at height 0.2, radius 0.9,
-        // a quarter turn round the foot. Its local root angle is zero.
-        let ring = Ring {
-            point: CurvePoint {
-                centre: Vec3::new(0.0, 0.1, -0.9) * scale,
-                radius: 0.1 * scale,
-                along: 2.0 * scale,
-                normal: Vec3::Y,
-                binormal: Vec3::X,
+fn trunk_buttress_swells_at_root_azimuth_recesses_in_valleys_and_has_exact_normals() {
+    use crate::pipeline::surface::TrunkCollar;
+    let mut curve = Curve {
+        height: 12.0,
+        collars: vec![
+            TrunkCollar {
+                dir_x: 1.0,
+                dir_z: 0.0,
+                sharpness: 24.0,
+                amplitude: 0.25,
+                rise: 1.0,
             },
-            sides: 16,
-            slope: 0.0,
-            shape: None,
-            tube: true,
-        };
-        let mut mesh = Tessellation::default();
-        curve.polygon(&ring, true, &mut mesh);
-        let [along, angle, radius] = [mesh.coords[0], mesh.coords[1], mesh.radii[0]];
-        assert!(
-            (along - 0.2 * scale as f32).abs() < 1e-6
-                && (angle - std::f32::consts::FRAC_PI_2).abs() < 1e-6
-                && (radius - 0.9 * scale as f32).abs() < 1e-6,
-            "scale {scale}: bark at contact was {along}, {angle}, {radius}"
-        );
-    }
+            TrunkCollar {
+                dir_x: -1.0,
+                dir_z: 0.0,
+                sharpness: 24.0,
+                amplitude: 0.25,
+                rise: 1.0,
+            },
+        ],
+        ..Curve::default()
+    };
+    let make_pt = |y: f64| CurvePoint {
+        centre: Vec3::new(0.0, y, 0.0),
+        radius: 0.30,
+        along: y,
+        normal: Vec3::X,
+        binormal: -Vec3::Z,
+    };
+
+    // At ground level (y = 0): peak along +X (angle 0), recessed valley along -Z (angle pi/2).
+    let p0 = make_pt(0.0);
+    let (pos_peak, nrm_peak) = curve.vertex(&p0, 0.0, -0.05, true, false);
+    let (pos_valley, nrm_valley) =
+        curve.vertex(&p0, std::f64::consts::FRAC_PI_2, -0.05, true, false);
+    assert!(
+        (pos_peak.x - 0.55).abs() < 1e-6,
+        "peak at +X should reach r + amp = 0.55, got {}",
+        pos_peak.x
+    );
+    assert!(
+        pos_valley.z.abs() < 0.31,
+        "valley at -Z should remain recessed near base r = 0.30, got {}",
+        pos_valley.z.abs()
+    );
+    // Peak normal tilts upward along the descending buttress crest.
+    assert!(
+        nrm_peak.y > 0.40 && nrm_peak.x > 0.0,
+        "buttress crest normal should face out and up, got {nrm_peak:?}"
+    );
+    assert!(nrm_valley.z < 0.0 && nrm_valley.y >= 0.0);
+
+    // Above rise height (y >= 1.0): buttress modulation is identically zero.
+    let p_hi = make_pt(1.2);
+    let (pos_hi_x, nrm_hi_x) = curve.vertex(&p_hi, 0.0, 0.0, true, false);
+    let (pos_hi_z, _) = curve.vertex(&p_hi, std::f64::consts::FRAC_PI_2, 0.0, true, false);
+    assert!((pos_hi_x.x - 0.30).abs() < 1e-12);
+    assert!((pos_hi_z.z.abs() - 0.30).abs() < 1e-12);
+    assert!((nrm_hi_x - Vec3::X).length() < 1e-12);
+
+    // Exact analytical normal check against finite differences on a rib flank at y = 0.25.
+    let y = 0.25;
+    let theta = 0.22;
+    let eps = 1e-6;
+    let p_mid = make_pt(y);
+    let (_, n_analytic) = curve.vertex(&p_mid, theta, 0.0, true, false);
+    let d_theta = (curve.vertex(&p_mid, theta + eps, 0.0, true, false).0
+        - curve.vertex(&p_mid, theta - eps, 0.0, true, false).0)
+        * (0.5 / eps);
+    let d_y = (curve.vertex(&make_pt(y + eps), theta, 0.0, true, false).0
+        - curve.vertex(&make_pt(y - eps), theta, 0.0, true, false).0)
+        * (0.5 / eps);
+    let n_fd = d_theta.cross(d_y).normalized();
+    assert!(
+        n_analytic.dot(n_fd) > 0.999999,
+        "analytical buttress normal {n_analytic:?} disagreed with finite-difference {n_fd:?}"
+    );
+
+    // Non-trunk runs (branches and roots) never receive trunk buttress modulation.
+    let (pos_branch, _) = curve.vertex(&p0, 0.0, 0.0, false, false);
+    assert!((pos_branch.x - 0.30).abs() < 1e-12);
+
+    // Empty collars (dormancy): identically round at y = 0.
+    curve.collars.clear();
+    let (pos_dormant, _) = curve.vertex(&p0, 0.0, 0.0, true, false);
+    assert!((pos_dormant.x - 0.30).abs() < 1e-12);
 }
 
 #[test]
-fn beyond_the_collar_root_sides_keep_both_bark_axes() {
+fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
     let (mut curve, _) = twig();
     curve.runs[0].trunk = true;
-    curve.points[0].centre = Vec3::ZERO;
-    curve.points[0].radius = 0.4;
-    curve.points[1].centre = Vec3::Y;
-    curve.points[1].radius = 0.25;
+    let ring = Ring {
+        point: CurvePoint {
+            centre: Vec3::new(0.7, 0.02, 0.0),
+            radius: 0.05,
+            along: 0.9,
+            normal: Vec3::Y,
+            binormal: Vec3::Z,
+        },
+        sides: 16,
+        slope: 0.0,
+        shape: None,
+        tube: true,
+    };
     let mut mesh = Tessellation::default();
-    for x in [0.7, 0.75] {
-        let ring = Ring {
-            point: CurvePoint {
-                centre: Vec3::X * x,
-                radius: 0.05,
-                along: x + 0.2,
-                normal: Vec3::Y,
-                binormal: Vec3::Z,
-            },
-            sides: 16,
-            slope: 0.0,
-            shape: None,
-            tube: true,
-        };
-        curve.polygon(&ring, true, &mut mesh);
+    curve.polygon(&ring, false, true, &mut mesh);
+    assert_eq!(mesh.radii.len(), 16);
+    for k in 0..16 {
+        let expected_angle = (std::f64::consts::TAU * k as f64 / 16.0) as f32;
+        assert!((mesh.coords[2 * k] - 0.9).abs() < 1e-6);
+        assert!((mesh.coords[2 * k + 1] - expected_angle).abs() < 1e-6);
+        assert!((mesh.radii[k] - 0.05).abs() < 1e-6);
     }
-    // Opposite sides of the same flank (angles 3π/8 and 5π/8)
-    // have the same XZ. Only a local cross-section distinguishes them.
-    assert_eq!(mesh.radii[3], 0.05);
-    let turn = mesh.coords[2 * 5 + 1] - mesh.coords[2 * 3 + 1];
-    assert!((turn.cos() - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-5);
-    let advance = mesh.coords[2 * 19] - mesh.coords[2 * 3];
-    assert!((advance.abs() - 0.05).abs() < 1e-5);
 }

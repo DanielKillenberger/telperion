@@ -713,6 +713,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         ],
         clusters: Vec::new(),
         sections: Vec::new(),
+        collars: Vec::new(),
         lobe_depth: 0.22,
         twist_rate: 0.5,
         height: 4.0,
@@ -1562,4 +1563,53 @@ fn growing_sapling_keeps_fine_branches_after_trunk_crosses_cutoff() {
     assert_eq!(points, hero_points);
     assert_eq!(segments, hero_segments);
     assert_eq!(segments.len(), 2);
+}
+
+#[test]
+fn forest_pack_encodes_trunk_collars_and_is_dormant_without_roots() {
+    use telperion_core::{pipeline, presets::Preset};
+
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 20.0;
+    let oak_curve = pipeline::build(&oak, pipeline::Request::drawn())
+        .unwrap()
+        .outputs
+        .curve
+        .unwrap();
+    assert!(!oak_curve.collars.is_empty());
+    let (pts, segs) = pack_tree_curve(&oak_curve, false);
+    assert_ne!(
+        segs[0].flags & 16,
+        0,
+        "trunk segments with roots must carry FLAG_TRUNK_COLLARS"
+    );
+    let first_p0 = segs[0].p0 as usize;
+    assert_eq!(
+        first_p0,
+        oak_curve.collars.len() + 1,
+        "collar slots + 1 header slot must sit immediately before first trunk point"
+    );
+    let hdr = pts[first_p0 - 1];
+    assert_eq!(hdr[0] as usize, oak_curve.collars.len());
+    assert!(f32::from_bits(hdr[1]) > 0.0, "header max_rise must be > 0");
+    assert!(f32::from_bits(hdr[2]) > 0.0, "header max_amp must be > 0");
+
+    let mut palm = Preset::DatePalm.parameters();
+    palm.age = 20.0;
+    let palm_curve = pipeline::build(&palm, pipeline::Request::drawn())
+        .unwrap()
+        .outputs
+        .curve
+        .unwrap();
+    assert!(palm_curve.collars.is_empty());
+    let (_, palm_segs) = pack_tree_curve(&palm_curve, false);
+    assert_eq!(
+        palm_segs[0].flags & 16,
+        0,
+        "dormant palm must not set FLAG_TRUNK_COLLARS"
+    );
+    assert_eq!(
+        palm_segs[0].p0, 0,
+        "dormant palm must reserve zero collar slots"
+    );
 }

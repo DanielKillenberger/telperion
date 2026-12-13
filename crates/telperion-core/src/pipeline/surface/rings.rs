@@ -182,6 +182,14 @@ pub(super) fn rings_mode(
     let height = height.max(1e-6);
     let rounds = angular::Rounds::new(segments, params)?;
     let distance = distances(tree)?;
+    let owned_collars;
+    let collars = match traced {
+        Some(traced) => &traced.curve.collars[..],
+        None => {
+            owned_collars = buttress::trunk_collars(tree, height, params);
+            &owned_collars[..]
+        }
+    };
     out.along = distance.iter().copied().fold(0.0, f64::max);
     let at = Swept {
         tree,
@@ -190,6 +198,7 @@ pub(super) fn rings_mode(
         paths,
         distance: &distance,
         rounds: &rounds,
+        collars,
     };
     let longest = at.longest()?;
     let mut scratch = Scratch::new(longest)?;
@@ -424,6 +433,7 @@ pub(super) struct Swept<'a> {
     pub(super) paths: &'a paths::Paths,
     pub(super) distance: &'a [f64],
     pub(super) rounds: &'a angular::Rounds,
+    pub(super) collars: &'a [TrunkCollar],
 }
 impl Swept<'_> {
     /// Whether the flare buries a ring at the foot of every trunk, as
@@ -471,6 +481,7 @@ impl Swept<'_> {
             params: self.params,
             height: self.height,
             angular: self.rounds.of(sides),
+            collars: self.collars,
         }
     }
 
@@ -644,6 +655,7 @@ impl<'t> Resweep<'t> {
             paths: &r.paths,
             distance: &r.distance,
             rounds: &r.rounds,
+            collars: &[],
         }
     }
 

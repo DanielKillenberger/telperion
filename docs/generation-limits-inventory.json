@@ -937,36 +937,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
-    "site": "if d = = 0 . 0 | | foot < = 0 . 0 {",
-    "classification": "numeric",
-    "reason": "Stem projection requires a positive foot radius and a defined azimuth."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
-    "site": ". max ( 0 . 0 )",
-    "classification": "algorithm",
-    "reason": "Bark height follows the stem down to its foot then continues radially across the root."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
-    "site": "if d = = 0 . 0 | | next . centre . y < = 0 . 0 | | base . radius < = 0 . 0 {",
-    "classification": "numeric",
-    "reason": "A collar normal needs a radial direction, a nonzero foot and a trunk station above grade."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
-    "site": ". max ( 0 . 0 )",
-    "classification": "algorithm",
-    "reason": "The stem contact radius stays at the foot below grade. Only junction shading changes."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
-    "site": "if blend . length_squared ( ) > 0 . 0 {",
-    "classification": "numeric",
-    "reason": "Avoid normalizing a cancelled vector at the collar."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
     "site": ". max ( 0 . 46 / pixels )",
     "classification": "algorithm",
     "reason": "A perspective ribbon gains subpixel raster coverage near the viewer. Geometry counts and the grown radius are unchanged."
@@ -3334,5 +3304,149 @@
     "site": ". min ( if widest { 2 } else { 0 } )",
     "classification": "algorithm",
     "reason": "The widest run always yields a capsule: with no ring reaching the fit's radius its first two rings stand for it (or its one ring, a sphere); any other such run keeps none. It adds rings to the trunk, never removes any."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". min ( 0 . 5 * reach_m )",
+    "classification": "algorithm",
+    "reason": "Keep trunk-buttress exit azimuth alignment station within the root's own reach so azimuth converges continuously as reach approaches zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( - 1 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Clamps unit-vector dot product cos_d against floating-point overshoot beyond [-1, 1]."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized effective plate fraction plate_eff in [0, 1] reconstructed from grown primary root collars."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized height t = y / rise in [0, 1] for the compactly supported cubic vertical buttress envelope in eval."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized height t = y / rise in [0, 1] for conservative buttress reach bound in max_reach_at."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized height t = y / rise in [0, 1] for single-rib peak amplitude in max_amp_at."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized height t = y / rise in [0, 1] for angular curvature multiplier in bend_factor."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( 0 . 17 , 0 . 40 )",
+    "classification": "algorithm",
+    "reason": "Bounds the angular half-width sigma of a trunk buttress rib (radians) to keep ribs well-resolved within MOST_SIDES without flattening valleys."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( 0 . 40 * r0 , ( 0 . 60 * trunk_h ) . max ( 0 . 40 * r0 ) )",
+    "classification": "algorithm",
+    "reason": "Keeps each buttress rib's vertical rise height proportional to the lower stem and below the crown on short saplings."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative floor on reclaimed circular flare excess."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative floor on flare falloff length."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Clamps lower stretch height to ground level y = 0 when bounding above-ground vertical buttress sag."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". max ( 0 . 40 * r0 )",
+    "classification": "numeric",
+    "reason": "Ensures upper bound of rise height clamp is never below lower bound 0.40 * r0 on degenerate stub trees."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Guards collar aspect ratio b / a against rounding slightly below 1.0."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". min ( 1 . 35 )",
+    "classification": "algorithm",
+    "reason": "Caps normalized per-root structural size weight on single-root extremes so rib protrusion stays proportional to flareRadius."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "const MAX_TRUNK_COLLARS : usize = 16 ;",
+    "classification": "parameter",
+    "reason": "Matches the parameter schema upper bound /traits/roots/count <= 16 for GPU uniform collar array sizing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if ! r0 . is_finite ( ) | | r0 < = 0 . 0 | | tree . roots . is_empty ( ) {",
+    "classification": "numeric",
+    "reason": "Dormancy guard emitting zero trunk collars when r0 is non-positive/non-finite or no roots exist."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if collars . is_empty ( ) | | radius < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Zero-radius and dormancy guard in bend_factor."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if dy < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Zero-span early return in vertical_sag_8x."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if h_len < = 1e - 6 {",
+    "classification": "numeric",
+    "reason": "Avoids division by zero when radial vector is purely vertical in buttress::eval."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if max_curv < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Returns identity bend factor 1.0 above the buttress zone."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if p < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Exact dormancy fast path returning unchanged flare_radius when plate_eff is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if r0 < = 0 . 0 | | tree . roots . is_empty ( ) {",
+    "classification": "numeric",
+    "reason": "Dormancy and zero-denominator guard in plate_eff."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if sum_sq < = 1e - 18 {",
+    "classification": "numeric",
+    "reason": "Avoids division by zero in L2-norm inverse sqrt when total buttress contribution is negligible."
   }
 ]

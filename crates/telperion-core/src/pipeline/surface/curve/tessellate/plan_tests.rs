@@ -190,7 +190,7 @@ fn tapering_flutes_resolve_the_changing_crest() {
         lobe_depth: 0.05,
         ..Default::default()
     };
-    let errors = super::super::super::ladder(&curve.points, &curve, false);
+    let errors = super::super::super::ladder(&curve.points, &curve, false, false);
     assert!(errors[1] >= 0.0010874, "missing crest deviation {errors:?}");
     let viewer = Viewer {
         eye: Vec3::new(0.0, 0.0, 10.0),
@@ -205,7 +205,7 @@ fn tapering_flutes_resolve_the_changing_crest() {
         &curve.points[2],
         &viewer,
         0.25,
-        curve.outline(&curve.points[0], &curve.points[2]),
+        curve.outline(&curve.points[0], &curve.points[2], false),
         curve.lobe_depth,
     );
     let crest = |t: f64| {
@@ -236,11 +236,11 @@ fn horizontal_taper_resolves_the_narrow_axis() {
         lobe_depth: 0.05,
         ..Default::default()
     };
-    let errors = super::super::super::ladder(&curve.points, &curve, false);
+    let errors = super::super::super::ladder(&curve.points, &curve, false, false);
     let axis = |t: f64| {
         let mut p = curve.points[0];
         p.radius = 0.029 - 0.019 * t;
-        curve.vertex(&p, 0.0, 0.0, false).0.x
+        curve.vertex(&p, 0.0, 0.0, false, false).0.x
     };
     let off = (axis(0.5) - 0.5 * (axis(0.0) + axis(1.0))).abs();
     assert!(errors[1] as f64 >= off - 1e-9, "{errors:?} for {off} m");
@@ -257,7 +257,7 @@ fn horizontal_taper_resolves_the_narrow_axis() {
         &curve.points[2],
         &viewer,
         0.25,
-        curve.outline(&curve.points[0], &curve.points[2]),
+        curve.outline(&curve.points[0], &curve.points[2], false),
         curve.lobe_depth,
     );
     for i in 0..1000 {
@@ -320,7 +320,7 @@ fn taper_ellipse_stays_within_the_angular_error() {
     curve.lobe_depth = 0.05;
     let n = curve.plan(0, &viewer, 0.5).unwrap().rings[0].sides;
     let step = std::f64::consts::TAU / f64::from(n);
-    let at = |t| curve.vertex(&curve.points[0], t, 0.0, false).0;
+    let at = |t| curve.vertex(&curve.points[0], t, 0.0, false, false).0;
     for i in 0..n {
         let a = f64::from(i) * step;
         let off =

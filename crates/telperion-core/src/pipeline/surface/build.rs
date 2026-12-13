@@ -41,6 +41,7 @@ pub fn extent(tree: &Tree, height: f64, params: &SurfaceParams) -> Result<WoodEx
     }
     let distance = rings::distances(tree)?;
     let rounds = angular::Rounds::new(segments(params), params)?;
+    let collars = buttress::trunk_collars(tree, height.max(1e-6), params);
     let at = rings::Swept {
         tree,
         height: height.max(1e-6),
@@ -48,6 +49,7 @@ pub fn extent(tree: &Tree, height: f64, params: &SurfaceParams) -> Result<WoodEx
         paths: &paths,
         distance: &distance,
         rounds: &rounds,
+        collars: &collars,
     };
     let ordered = rings::rank(at, &mut rings::Scratch::new(at.longest()?)?)?;
     let rings = ordered.iter().map(|o| (at.rings(o.0), at.sides(o.1)));
@@ -332,6 +334,7 @@ pub(super) struct Ring<'a> {
     pub(super) params: &'a SurfaceParams,
     pub(super) height: f64,
     pub(super) angular: &'a [angular::Angular],
+    pub(super) collars: &'a [TrunkCollar],
 }
 
 /// A run's vertices, ring by ring, then its two caps where `caps` asks. A
@@ -350,6 +353,7 @@ pub(super) fn emit_run(
         params,
         height,
         angular,
+        collars,
     } = ring;
     let mut vertex = |p: Vec3, coord: [f32; 2]| {
         let mut xyz = [p.x as f32, p.y as f32, p.z as f32];
@@ -381,9 +385,15 @@ pub(super) fn emit_run(
         };
         for sample in angular {
             let radial = normal * sample.cos + binormal * sample.sin;
-            let around_y = binormal.y * sample.cos - normal.y * sample.sin;
-            let oval = section::oval_with_load(load, radial.y, around_y).0;
-            let width = s.r * ((1.0 + relief * (sample.profile(params, phase) - 1.0)) * oval);
+            let around = binormal * sample.cos - normal * sample.sin;
+            let oval = section::oval_with_load(load, radial.y, around.y).0;
+            let b_m = if trunk && !collars.is_empty() {
+                buttress::eval(collars, s.p.y, radial, around).0
+            } else {
+                0.0
+            };
+            let width =
+                (s.r + b_m) * ((1.0 + relief * (sample.profile(params, phase) - 1.0)) * oval);
             vertex(s.p + radial * width, [s.d as f32, sample.angle as f32])?;
         }
     }

@@ -24,9 +24,9 @@ pub(super) fn sample_path(
     samples.clear();
     let path_nodes = &paths.nodes[run.start..run.end];
     let burial = params.flare_depth * height;
+    let flare_radius = super::buttress::valley_flare_radius(tree, params);
     let flare = |y: f64| {
-        1.0 + (params.flare_radius - 1.0)
-            * (-y.max(0.0) / (params.flare_falloff * height)).exp_fixed()
+        1.0 + (flare_radius - 1.0) * (-y.max(0.0) / (params.flare_falloff * height)).exp_fixed()
     };
     let girths = girths(tree, (path_nodes, run.trunk), distance);
     if run.trunk {

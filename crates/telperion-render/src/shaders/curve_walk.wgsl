@@ -135,6 +135,37 @@ fn root_oval_load(radius: f32, y: f32) -> f32 {
     return max(ratio * ratio - 1.0, 0.0);
 }
 
+fn cfg_buttress_amp_bend(y: f32, radius: f32) -> vec2<f32> {
+    if (cfg.collar_count == 0u || radius <= 0.0) { return vec2<f32>(0.0, 1.0); }
+    var max_amp = 0.0;
+    var max_curv = 0.0;
+    let n = min(cfg.collar_count, 16u);
+    for (var k = 0u; k < n; k++) {
+        let rise = cfg.collar_rise[k].x;
+        if (rise <= 0.0 || y >= rise) { continue; }
+        let om = 1.0 - clamp(y / rise, 0.0, 1.0);
+        let c = cfg.collars[k];
+        let a = c.w * om * om;
+        max_amp = max(max_amp, a);
+        max_curv = max(max_curv, a * c.z);
+    }
+    let bend = select(1.0, 1.0 + max_curv / (radius + max_amp), max_curv > 0.0);
+    return vec2<f32>(max_amp, bend);
+}
+
+fn cfg_buttress_sag(y0: f32, y1: f32) -> f32 {
+    if (cfg.collar_count == 0u) { return 0.0; }
+    let lo = min(y0, y1);
+    let hi = max(y0, y1);
+    if (hi <= lo) { return 0.0; }
+    var worst = 0.0;
+    let n = min(cfg.collar_count, 16u);
+    for (var k = 0u; k < n; k++) {
+        worst = max(worst, buttress_sag_term(cfg.collars[k].w, cfg.collar_rise[k].x, lo, hi));
+    }
+    return worst;
+}
+
 fn sides(rho: f32, error: f32, b: f32, oval: f32) -> u32 {
     var exact = 3.0;
     if (rho > error) { exact = PI / acos(1.0 - error / rho); }
@@ -155,7 +186,7 @@ fn sides(rho: f32, error: f32, b: f32, oval: f32) -> u32 {
 
 // The CPU's `pieces`: the turn's sag, the cubic's control bound and the
 // twisting lobes', the most of them.
-fn pieces(a: Point, b: Point, error: f32) -> u32 {
+fn pieces(a: Point, b: Point, error: f32, is_trunk: bool) -> u32 {
     let ta = tangent(a);
     let tb = tangent(b);
     let turn = acos(clamp(dot(ta, tb), -1.0, 1.0));
@@ -183,6 +214,9 @@ fn pieces(a: Point, b: Point, error: f32) -> u32 {
         let r = min(hi, 0.075);
         let oval = (1.0 + twist.y) * (bend + 0.75 * r * slope * slope);
         winding += (oval + r * slope * 1.5 * fade / 0.087) * dr * dr;
+    }
+    if (is_trunk && cfg.collar_count > 0u) {
+        winding += cfg_buttress_sag(a.centre.y, b.centre.y);
     }
     let sag = max(span * turn, 6.0 * bent) + winding;
     var m = ceil(sqrt(sag * pixels / (8.0 * error)));
@@ -282,21 +316,6 @@ fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3
     set_record(at, 20u, previous.y);
     set_record(at, 21u, previous.z);
     set_record(at, 22u, run);
-    if ((flags & ROOT) != 0u) {
-        // Unshaped roots have no section indices. Reuse that slot and
-        // the spare word for the trunk foot radius and its taper.
-        let trunk = cluster(0u);
-        var collar = vec2f(0.0);
-        if ((trunk.flags & 8u) != 0u && trunk.run_count >= 2u) {
-            let base = point(trunk.run_first);
-            let next = point(trunk.run_first + select(1u, 2u, base.centre.y < 0.0 && trunk.run_count >= 3u));
-            if (next.centre.y > 0.0) {
-                collar = vec2f(base.radius, (base.radius - next.radius) / next.centre.y);
-            }
-        }
-        set_record(at, 15u, bitcast<u32>(collar.x));
-        set_record(at, 23u, bitcast<u32>(collar.y));
-    }
 }
 
 // The pending ring, now that whether a tube stretch follows it is known: its
@@ -360,19 +379,26 @@ fn push(w: ptr<function, Walk>, ring: Ring, held: bool, write: bool, base: vec4<
     (*w).pending = ring;
 }
 
-fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_root: bool) -> Ring {
+fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_root: bool) -> Ring {
     var r: Ring;
     r.p = p;
     r.slope = slope;
     let depth = select(0.0, abs(cfg.lobe_depth) * mix(smoothstep(0.028, 0.115, p.radius), 1.0, smoothstep(0.075, 0.15, cfg.lobe_depth)), cfg.lobes > 0u);
-    let rho = p.radius * (1.0 + depth) * pixels_at(p.centre);
+    var buttress_amp = 0.0;
+    var b_factor = bend(depth);
     var oval = 0.0;
     if (!shaped) {
         let tilt = p.normal.y * p.normal.y + p.binormal.y * p.binormal.y;
         let load = select(oval_load(p.radius), root_oval_load(p.radius, p.centre.y), is_root);
         oval = load * tilt;
+        if (is_trunk && cfg.collar_count > 0u) {
+            let ab = cfg_buttress_amp_bend(p.centre.y, p.radius);
+            buttress_amp = ab.x;
+            b_factor *= ab.y;
+        }
     }
-    r.sides = sides(rho, 0.5 * error, bend(depth), oval);
+    let rho = (p.radius + buttress_amp) * (1.0 + depth) * pixels_at(p.centre);
+    r.sides = sides(rho, 0.5 * error, b_factor, oval);
     r.tube = shaped || rho >= cfg.ribbon;
     r.section = 0xFFFFFFFFu;
     return r;
@@ -390,7 +416,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     var held = false;
     if ((c.flags & 4u) != 0u) {
         for (var k = 0u; k < c.count; k++) {
-            var r = ring_at(point(c.first + k), slope(c.first + k, c.run_first, c.run_count), error, true, false);
+            var r = ring_at(point(c.first + k), slope(c.first + k, c.run_first, c.run_count), error, true, false, false);
             r.section = c.flags >> 8u;
             r.index = k;
             r.samples = c.count;
@@ -414,16 +440,16 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let b = point(c.first + kb);
             let sa = slope(c.first + ka, c.run_first, c.run_count);
             let sb = slope(c.first + kb, c.run_first, c.run_count);
-            let n = pieces(a, b, half);
+            let n = pieces(a, b, half, w.trunk);
             for (var j = 0u; j < n; j++) {
                 let t = f32(j) / f32(n);
-                push(&w, ring_at(hermite(a, b, t), sa + (sb - sa) * t, error, false, w.root), held, write, base);
+                push(&w, ring_at(hermite(a, b, t), sa + (sb - sa) * t, error, false, w.trunk, w.root), held, write, base);
                 held = true;
             }
             ka = kb;
         }
         let end = c.first + last;
-        push(&w, ring_at(point(end), slope(end, c.run_first, c.run_count), error, false, w.root), held, write, base);
+        push(&w, ring_at(point(end), slope(end, c.run_first, c.run_count), error, false, w.trunk, w.root), held, write, base);
         held = true;
     }
     if (held) { settle(&w, false, false, write, base); }

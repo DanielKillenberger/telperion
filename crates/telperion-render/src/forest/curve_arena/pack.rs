@@ -4,7 +4,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use bytemuck::{Pod, Zeroable};
-use telperion_core::surface::{Curve, CurvePoint, POINT_WORDS};
+use telperion_core::surface::{Curve, CurvePoint, MAX_TRUNK_COLLARS, POINT_WORDS};
 
 use crate::{buffer::Owned, device::Gpu, forest::arena::sync_slice};
 
@@ -28,6 +28,7 @@ const FLAG_ROOT: u32 = 1;
 const FLAG_TRUNK: u32 = 2;
 const FLAG_FINE_TWIG: u32 = 4;
 const FLAG_SURFACE_ROOT: u32 = 8;
+const FLAG_TRUNK_COLLARS: u32 = 16;
 const MAX_LOCAL_LIMB: u32 = 0x00FF_FFFF;
 
 /// Location of one tree's curve segments inside a `ForestCurveArena` page.
@@ -188,6 +189,92 @@ impl CurvePage {
     }
 }
 
+fn pack_collars(curve: &Curve, points: &mut Vec<[u32; POINT_WORDS]>) -> Option<f64> {
+    if curve.collars.is_empty() {
+        return None;
+    }
+    let first_run = curve.runs.first()?;
+    if !first_run.trunk || first_run.count < 2 {
+        return None;
+    }
+    let start = first_run.first as usize;
+    let end = start.saturating_add(first_run.count as usize);
+    curve.points.get(start..end)?;
+    let n = curve.collars.len().min(MAX_TRUNK_COLLARS);
+    let mut max_rise = 0.0_f32;
+    let mut max_amp = 0.0_f32;
+    for c in &curve.collars[..n] {
+        max_rise = max_rise.max(c.rise);
+        max_amp = max_amp.max(c.amplitude);
+        points.push([
+            c.dir_x.to_bits(),
+            c.dir_z.to_bits(),
+            c.sharpness.to_bits(),
+            c.amplitude.to_bits(),
+            c.rise.to_bits(),
+            0,
+            0,
+            0,
+        ]);
+    }
+    // Header slot immediately preceding the trunk's first point (`first.p0 - 1`).
+    points.push([
+        n as u32,
+        max_rise.to_bits(),
+        max_amp.to_bits(),
+        0,
+        0,
+        0,
+        0,
+        0,
+    ]);
+    Some(f64::from(max_rise))
+}
+
+/// Refines lower-trunk spans inside `[0, max_rise]` so forest segments resolve
+/// the concave buttress flare smoothly without Hermite subdivision in WGSL.
+fn prepare_trunk_points(slice: &[CurvePoint], max_rise: f64) -> Vec<CurvePoint> {
+    if max_rise <= 0.0 || slice.len() < 2 {
+        return slice.to_vec();
+    }
+    let step = (0.14 * max_rise).max(1e-3);
+    let mut out = Vec::with_capacity(slice.len() + 8);
+    for pair in slice.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        out.push(a);
+        let lo = a.centre.y.min(b.centre.y);
+        let hi = a.centre.y.max(b.centre.y);
+        if lo < max_rise && hi > 0.0 {
+            let span_y = (b.centre.y - a.centre.y).abs();
+            let sub = ((span_y / step).ceil() as usize).clamp(1, 8);
+            for j in 1..sub {
+                let t = j as f64 / sub as f64;
+                let centre = a.centre + (b.centre - a.centre) * t;
+                let radius = a.radius + (b.radius - a.radius) * t;
+                let along = a.along + (b.along - a.along) * t;
+                let tg = (b.centre - a.centre).normalized();
+                let mixed = a.normal.lerp(b.normal, t);
+                let proj = mixed - tg * mixed.dot(tg);
+                let normal = if proj.length_squared() > 1e-12 {
+                    proj.normalized()
+                } else {
+                    a.normal
+                };
+                let binormal = tg.cross(normal).normalized();
+                out.push(CurvePoint {
+                    centre,
+                    radius,
+                    along,
+                    normal,
+                    binormal,
+                });
+            }
+        }
+    }
+    out.push(*slice.last().unwrap());
+    out
+}
+
 pub(super) fn pack_tree_curve(
     curve: &Curve,
     full_wood: bool,
@@ -206,21 +293,36 @@ pub(super) fn pack_tree_curve(
         .filter(|r| r.count >= 2 && (keep_all || r.largest_radius >= WOOD_CURVE_MIN_RADIUS));
     let mut points = Vec::new();
     let mut segments = Vec::new();
+    let collar_rise = pack_collars(curve, &mut points);
     for run in kept_runs {
         let start = run.first as usize;
         let end = start.saturating_add(run.count as usize);
         let Some(slice) = curve.points.get(start..end) else {
             continue;
         };
-        let kept = simplify_run(slice, SIMPLIFY_ERROR_M);
+        let refined;
+        let (src, lock_y) = if run.trunk {
+            if let Some(mr) = collar_rise {
+                refined = prepare_trunk_points(slice, mr);
+                (&refined[..], mr)
+            } else {
+                (slice, 0.0)
+            }
+        } else {
+            (slice, 0.0)
+        };
+        let kept = simplify_run(src, SIMPLIFY_ERROR_M, lock_y);
         if kept.len() < 2 {
             continue;
         }
         let base = points.len() as u32;
         for &idx in &kept {
-            points.push(slice[idx].pack());
+            points.push(src[idx].pack());
         }
         let mut flags = if run.trunk { FLAG_ROOT | FLAG_TRUNK } else { 0 };
+        if run.trunk && collar_rise.is_some() {
+            flags |= FLAG_TRUNK_COLLARS;
+        }
         if run.root {
             flags |= FLAG_SURFACE_ROOT;
         }
@@ -242,6 +344,7 @@ pub(crate) fn pack_detail_tree_curve(
 ) -> (Vec<[u32; POINT_WORDS]>, Vec<CurveSegmentGpu>) {
     let mut points = Vec::new();
     let mut segments = Vec::new();
+    let collar_rise = pack_collars(curve, &mut points);
     let has_coarse = curve
         .runs
         .iter()
@@ -261,13 +364,24 @@ pub(crate) fn pack_detail_tree_curve(
         } else {
             SIMPLIFY_ERROR_M
         };
-        let kept = simplify_run(slice, tol);
+        let refined;
+        let (src, lock_y) = if run.trunk {
+            if let Some(mr) = collar_rise {
+                refined = prepare_trunk_points(slice, mr);
+                (&refined[..], mr)
+            } else {
+                (slice, 0.0)
+            }
+        } else {
+            (slice, 0.0)
+        };
+        let kept = simplify_run(src, tol, lock_y);
         if kept.len() < 2 {
             continue;
         }
         let base = points.len() as u32;
         for &idx in &kept {
-            points.push(slice[idx].pack());
+            points.push(src[idx].pack());
         }
         let limb = run_to_limb
             .get(run_idx)
@@ -277,6 +391,9 @@ pub(crate) fn pack_detail_tree_curve(
         let mut flags = limb << 8;
         if run.trunk {
             flags |= FLAG_ROOT | FLAG_TRUNK;
+            if collar_rise.is_some() {
+                flags |= FLAG_TRUNK_COLLARS;
+            }
         }
         if run.root {
             flags |= FLAG_SURFACE_ROOT;
@@ -294,7 +411,7 @@ pub(crate) fn pack_detail_tree_curve(
     (points, segments)
 }
 
-fn simplify_run(pts: &[CurvePoint], err_limit: f64) -> Vec<usize> {
+fn simplify_run(pts: &[CurvePoint], err_limit: f64, lock_y: f64) -> Vec<usize> {
     let mut kept = Vec::with_capacity(pts.len());
     kept.push(0);
     let max_len_sq = MAX_SPAN_M * MAX_SPAN_M;
@@ -302,8 +419,16 @@ fn simplify_run(pts: &[CurvePoint], err_limit: f64) -> Vec<usize> {
     while start + 1 < pts.len() {
         let mut best = start + 1;
         let p0 = &pts[start];
+        if lock_y > 0.0 && p0.centre.y <= lock_y {
+            kept.push(best);
+            start = best;
+            continue;
+        }
         for cand in (start + 2)..pts.len() {
             let p1 = &pts[cand];
+            if lock_y > 0.0 && p1.centre.y <= lock_y {
+                break;
+            }
             let span = p1.centre - p0.centre;
             let len_sq = span.length_squared();
             if len_sq > max_len_sq

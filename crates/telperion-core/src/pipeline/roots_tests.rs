@@ -1234,3 +1234,206 @@ fn shipped_crests_and_forks_reach_beyond_the_flare_and_stay_grounded() {
         );
     }
 }
+
+#[cfg(feature = "geometry")]
+#[test]
+fn trunk_buttress_scales_monotonically_from_sapling_to_mature_and_dormant_on_palm() {
+    // 1) Dormant date-palm emits zero trunk collars.
+    let mut palm = Preset::DatePalm.parameters();
+    palm.age = 20.0;
+    let built_palm = pipeline::build(&palm, Request::drawn()).unwrap();
+    let palm_curve = built_palm.outputs.curve.as_ref().unwrap();
+    assert!(
+        palm_curve.collars.is_empty(),
+        "date-palm must have zero trunk collars"
+    );
+
+    // 2) Sapling (10) -> mid-age (40) -> mature (120) monotonic buttress scaling,
+    //    rib-vs-valley contrast at y = 0, exact dormancy above rise height, and
+    //    strictly outward non-inverted normals on every trunk vertex.
+    let mut prev_max_amp = 0.0_f32;
+    let mut prev_max_rise = 0.0_f32;
+    for age in [10.0, 40.0, 120.0] {
+        let mut oak = Preset::OregonWhiteOak.parameters();
+        oak.age = age;
+        oak.skeleton.seed = 1;
+        let built = pipeline::build(&oak, Request::drawn()).unwrap();
+        let curve = built.outputs.curve.as_ref().unwrap();
+        let r0 = built.skeleton.tree.nodes[0].radius;
+        assert!(
+            !curve.collars.is_empty(),
+            "oak age {age} must populate trunk collars"
+        );
+        let max_amp = curve
+            .collars
+            .iter()
+            .map(|c| c.amplitude)
+            .fold(0.0_f32, f32::max);
+        let max_rise = curve.collars.iter().map(|c| c.rise).fold(0.0_f32, f32::max);
+        assert!(
+            max_amp > prev_max_amp && max_rise > prev_max_rise,
+            "oak age {age}: expected monotonic buttress growth (amp {max_amp} vs {prev_max_amp}, rise {max_rise} vs {prev_max_rise})"
+        );
+        prev_max_amp = max_amp;
+        prev_max_rise = max_rise;
+
+        // Sample trunk vertices via coarse_prefix (which tags each vertex's run index)
+        // and verify on run 0 (the trunk):
+        // - ground-level ribs strictly exceed valleys (no flat circular drum),
+        // - no trunk vertex pinches below r0 at y = 0,
+        // - no trunk vertex normal ever inverts inward.
+        let coarse = curve.coarse_prefix(0.0, 0.005).unwrap();
+        let mut ground_min = f64::INFINITY;
+        let mut ground_max = 0.0_f64;
+        for ((pos, nrm), &run_idx) in coarse
+            .mesh
+            .positions
+            .chunks_exact(3)
+            .zip(coarse.mesh.normals.chunks_exact(3))
+            .zip(&coarse.vertex_runs)
+        {
+            if run_idx != 0 {
+                continue;
+            }
+            let x = f64::from(pos[0]);
+            let y = f64::from(pos[1]);
+            let z = f64::from(pos[2]);
+            let nx = f64::from(nrm[0]);
+            let ny = f64::from(nrm[1]);
+            let nz = f64::from(nrm[2]);
+            let n_len = (nx * nx + ny * ny + nz * nz).sqrt();
+            assert!(
+                (n_len - 1.0).abs() < 1e-3,
+                "oak age {age}: non-unit normal len {n_len}"
+            );
+            let r_xz = x.hypot(z);
+            if y.abs() < 0.01 * max_rise as f64 && r_xz > 1e-4 {
+                ground_min = ground_min.min(r_xz);
+                ground_max = ground_max.max(r_xz);
+                let out_dot = (x * nx + z * nz) / r_xz;
+                assert!(
+                    out_dot > 0.0,
+                    "oak age {age}: inverted trunk normal at ground (out_dot={out_dot:.4})"
+                );
+            }
+        }
+        assert!(
+            ground_min >= 0.98 * r0,
+            "oak age {age}: valley radius {ground_min:.4} pinched below r0={r0:.4}"
+        );
+        assert!(
+            ground_max > ground_min * 1.25,
+            "oak age {age}: expected clear buttress rib vs valley relief (min={ground_min:.4}, max={ground_max:.4})"
+        );
+    }
+
+    // 3) Every active woody preset builds non-empty collars with rib > valley contrast at y = 0.
+    for preset in [
+        Preset::Ordinary,
+        Preset::OregonWhiteOak,
+        Preset::EuropeanBeech,
+        Preset::NorwaySpruce,
+        Preset::SilverBirch,
+        Preset::Telperion,
+        Preset::Laurelin,
+    ] {
+        let mut fam = preset.parameters();
+        fam.skeleton.seed = 1;
+        fam.age = fam.age.min(40.0);
+        let built = pipeline::build(&fam, Request::drawn()).unwrap();
+        let curve = built.outputs.curve.as_ref().unwrap();
+        assert!(
+            !curve.collars.is_empty(),
+            "{preset:?} must populate trunk collars"
+        );
+        let c0 = curve.collars[0];
+        let peak = crate::pipeline::surface::buttress::eval(
+            &curve.collars,
+            0.0,
+            Vec3::new(f64::from(c0.dir_x), 0.0, f64::from(c0.dir_z)),
+            Vec3::new(-f64::from(c0.dir_z), 0.0, f64::from(c0.dir_x)),
+        )
+        .0;
+        let min_around = (0..180)
+            .map(|i| {
+                let a = std::f64::consts::TAU * i as f64 / 180.0;
+                let (s, c) = a.sin_cos();
+                crate::pipeline::surface::buttress::eval(
+                    &curve.collars,
+                    0.0,
+                    Vec3::new(c, 0.0, s),
+                    Vec3::new(-s, 0.0, c),
+                )
+                .0
+            })
+            .fold(f64::INFINITY, f64::min);
+        assert!(
+            peak > min_around + 0.01,
+            "{preset:?}: expected rib peak ({peak:.4}) well above recessed valley ({min_around:.4})"
+        );
+    }
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn trunk_buttress_walks_continuously_with_plate_and_count() {
+    let mut base = Preset::OregonWhiteOak.parameters();
+    base.age = 20.0;
+    base.skeleton.seed = 1;
+
+    // Walking plate from 0 -> 0.02 -> 0.5 -> 1.0 transitions trunk ground radius smoothly.
+    let ground_profile = |fam: &Family| -> Vec<f64> {
+        let built = pipeline::build(fam, Request::drawn()).unwrap();
+        let curve = built.outputs.curve.as_ref().unwrap();
+        let trunk = &curve.runs[0];
+        let p0 = curve
+            .run_points(trunk)
+            .iter()
+            .find(|p| p.centre.y >= -1e-6)
+            .unwrap();
+        (0..64)
+            .map(|k| {
+                let a = std::f64::consts::TAU * k as f64 / 64.0;
+                let (s, c) = a.sin_cos();
+                let rad = Vec3::new(c, 0.0, s);
+                let ar = Vec3::new(-s, 0.0, c);
+                p0.radius
+                    + crate::pipeline::surface::buttress::eval(&curve.collars, p0.centre.y, rad, ar)
+                        .0
+            })
+            .collect()
+    };
+
+    let mut f0 = base.clone();
+    f0.traits.roots.plate = 0.0;
+    let mut f_eps = base.clone();
+    f_eps.traits.roots.plate = 0.002;
+    let p0 = ground_profile(&f0);
+    let p_eps = ground_profile(&f_eps);
+    let max_plate_jump = p0
+        .iter()
+        .zip(&p_eps)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0_f64, f64::max);
+    assert!(
+        max_plate_jump < 0.005,
+        "plate 0 -> 0.002 jumped trunk ground profile by {max_plate_jump:.5} m"
+    );
+
+    // Crossing an integer root count (5.999 -> 6.001) introduces the new rib continuously.
+    let mut c_lo = base.clone();
+    c_lo.traits.roots.count = 5.999;
+    let mut c_hi = base;
+    c_hi.traits.roots.count = 6.001;
+    let g_lo = ground_profile(&c_lo);
+    let g_hi = ground_profile(&c_hi);
+    let max_count_jump = g_lo
+        .iter()
+        .zip(&g_hi)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0_f64, f64::max);
+    assert!(
+        max_count_jump < 0.001,
+        "count 5.999 -> 6.001 jumped trunk ground profile by {max_count_jump:.5} m"
+    );
+}

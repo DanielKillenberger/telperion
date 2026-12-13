@@ -64,7 +64,23 @@ fn cell_vertex(s: u32, k: u32, samples: u32, angle: f32) -> array<vec3<f32>, 2> 
     return array(p, normalize(p - centre));
 }
 
-fn tube_vertex(p: Point, angle: f32, slope: f32, is_root: bool) -> array<vec3<f32>, 2> {
+fn eval_cfg_buttress(y: f32, radial: vec3<f32>, around: vec3<f32>) -> vec3<f32> {
+    if (cfg.collar_count == 0u) { return vec3<f32>(0.0); }
+    let h_len = length(radial.xz);
+    if (h_len <= 1e-6) { return vec3<f32>(0.0); }
+    let inv_h = 1.0 / h_len;
+    let hx = radial.x * inv_h;
+    let hz = radial.z * inv_h;
+    let ha = hx * around.x + hz * around.z;
+    var acc = vec3<f32>(0.0);
+    let n = min(cfg.collar_count, 16u);
+    for (var k = 0u; k < n; k++) {
+        acc = buttress_accum(acc, cfg.collars[k], cfg.collar_rise[k].x, y, hx, hz, ha, inv_h, around.xz);
+    }
+    return buttress_finish(acc);
+}
+
+fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool) -> array<vec3<f32>, 2> {
     let c = cos(angle);
     let s = sin(angle);
     let radial = p.normal * c + p.binormal * s;
@@ -86,8 +102,16 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_root: bool) -> array<vec3<f3
         turn = turn * oval + profile * derivative;
         profile *= oval;
     }
-    let width = p.radius * profile;
-    let normal = radial * width - around * (p.radius * turn) - tangent(p) * (width * slope * profile);
+    var buttress = vec3<f32>(0.0);
+    if (is_trunk && cfg.collar_count > 0u) {
+        buttress = eval_cfg_buttress(p.centre.y, radial, around);
+    }
+    let r_eff = p.radius + buttress.x;
+    let width = r_eff * profile;
+    let d_width_dtheta = buttress.y * profile + r_eff * turn;
+    let tg = tangent(p);
+    let d_r_ds = slope + buttress.z * tg.y;
+    let normal = radial * width - around * d_width_dtheta - tg * (width * d_r_ds * profile);
     return array(p.centre + radial * width, normalize(normal));
 }
 
@@ -128,6 +152,7 @@ fn cap(at: u32, centre: u32, p: Point, start: u32, n: u32, away: f32) {
 fn emit_ring(r: u32) {
     let flags = record(r, 13u);
     if (flags == 0u) { return; }
+    let is_trunk = (flags & TRUNK) != 0u;
     let is_root = (flags & ROOT) != 0u;
     clear = (flags & (TRUNK | ROOT)) == 0u;
     ring_run = record(r, 22u);
@@ -149,8 +174,6 @@ fn emit_ring(r: u32) {
     let q = record(r, 18u);
     let previous = vec3(record(r, 19u), record(r, 20u), record(r, 21u));
     let polygon = v;
-    var collar = vec2f(0.0);
-    if (is_root) { collar = vec2f(bitcast<f32>(record(r, 15u)), bitcast<f32>(record(r, 23u))); }
     if ((flags & POLYGON) != 0u) {
         for (var k = 0u; k < sides; k++) {
             let angle = TAU * f32(k) / f32(sides);
@@ -158,15 +181,9 @@ fn emit_ring(r: u32) {
             if (section != 0xFFFFFFFFu) {
                 at = cell_vertex(section, index, samples, angle);
             } else {
-                at = tube_vertex(p, angle, slope, is_root);
+                at = tube_vertex(p, angle, slope, is_trunk, is_root);
             }
-            if (is_root) { at[1] = collar_normal(at[0], at[1], p.radius, collar); }
-            var bark = vec3f(p.along, angle, p.radius);
-            if (is_root && collar.x > 0.0 && dot(at[0].xz, at[0].xz) > 0.0) {
-                bark.y = select(angle, angle - TAU, k > sides / 2u);
-                bark = collar_bark(at[0], collar.x, bark, cfg.lobes, cfg.lobe_depth, TAU * cfg.twist_rate / cfg.height);
-            }
-            put(v + k, at[0], at[1], bark.x, bark.y, bark.z);
+            put(v + k, at[0], at[1], p.along, angle, p.radius);
         }
         v += sides;
         if ((flags & STRIP) != 0u) { t += zipper(t, previous.x, previous.y, polygon, sides); }

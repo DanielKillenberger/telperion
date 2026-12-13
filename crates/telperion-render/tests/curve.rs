@@ -366,3 +366,40 @@ fn nearly_vertical_rings_follow_the_cpu_oval_bound() {
         assert_eq!(renderer.curve_report().unwrap().vertices, 2 * (sides + 1));
     }
 }
+
+/// CPU vs GPU vertex position, analytical normal, and bark parity on trees with
+/// sculpted trunk-to-root buttresses, verified at close-up collar views covering
+/// both ground buttress ribs/valleys and the unmodulated upper bole.
+#[test]
+fn trunk_buttress_rings_match_cpu_reference_on_device() {
+    let Some(gpu) = gpu() else { return };
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    for id in ["oregon-white-oak", "telperion"] {
+        let mut family = Preset::from_id(id).unwrap().parameters();
+        family.age = family.age.min(40.0);
+        family.skeleton.seed = 1;
+        let mesh = executor::grow(&family)
+            .unwrap()
+            .expansion()
+            .unwrap()
+            .mesh()
+            .unwrap();
+        let curve = mesh.curve.clone();
+        assert!(!curve.collars.is_empty(), "{id} must carry trunk collars");
+        renderer.submit(&mesh).unwrap();
+        let camera = Camera {
+            position: telperion_core::math::Vec3::new(2.2, 1.1, 2.2),
+            target: telperion_core::math::Vec3::new(0.0, 0.35, 0.0),
+            field_of_view: 38.0,
+            near: 0.05,
+            far: 200.0,
+        };
+        // First frame sizes feedback; second frame verifies exact scale-1 parity.
+        render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+        render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+        let report = renderer.curve_report().unwrap();
+        assert_eq!(report.overrun, 0, "{id} collar view: over budget");
+        let summary = compare(&renderer, &curve, &camera, SIZE, report.scale);
+        println!("{id} buttress collar parity: {summary}");
+    }
+}

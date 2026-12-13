@@ -10,7 +10,7 @@
 use crate::{
     math::{smoothstep, Transcendental, Vec3},
     pipeline::grow::RootTraits,
-    tree::{RootRun, RootSample, Tree},
+    tree::{RootCollar, RootRun, RootSample, Tree},
     Error, Result,
 };
 
@@ -633,8 +633,26 @@ fn build_with_reach_scale(
         }
 
         if samples.len() >= 2 {
+            // Aim the trunk buttress rib dead-center along the root's actual exit
+            // direction where it emerges from the trunk wall (accounting for early
+            // plan-path sinuosity, continuous as reach -> 0).
+            let d_align = d_collar + (0.18 * r0).min(0.5 * reach_m);
+            let (x_al, z_al, _) = plan.at(d_align);
+            let dx = x_al - origin.x;
+            let dz = z_al - origin.z;
+            let exit_azimuth = if dx.hypot(dz) > 1e-9 {
+                dz.atan2_fixed(dx)
+            } else {
+                sec.azimuth
+            };
             runs.push(RootRun {
                 parent: None,
+                collar: Some(RootCollar {
+                    azimuth: exit_azimuth,
+                    presence: sec.presence,
+                    width_a: sec.width_a,
+                    height_b: sec.height_b,
+                }),
                 samples,
             });
         }
@@ -708,6 +726,7 @@ fn build_with_reach_scale(
         if samples.len() >= 2 {
             runs.push(RootRun {
                 parent: Some(f.parent_run),
+                collar: None,
                 samples,
             });
         }

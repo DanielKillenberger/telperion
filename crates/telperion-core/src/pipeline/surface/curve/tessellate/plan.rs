@@ -80,6 +80,7 @@ impl Curve {
                 0.0
             };
             let mut bend = self.bend(depth);
+            let mut buttress_amp = 0.0;
             if !shaped {
                 // For projected load L, both angular derivatives of the
                 // unit polar ellipse are bounded in length by 1 + L.
@@ -90,8 +91,18 @@ impl Curve {
                 };
                 let tilt = point.normal.y * point.normal.y + point.binormal.y * point.binormal.y;
                 bend *= 1.0 + load * tilt;
+                if run.trunk && !self.collars.is_empty() {
+                    buttress_amp =
+                        super::super::super::buttress::max_amp_at(&self.collars, point.centre.y);
+                    bend *= super::super::super::buttress::bend_factor(
+                        &self.collars,
+                        point.centre.y,
+                        point.radius,
+                    );
+                }
             }
-            let rho = point.radius * (1.0 + depth) * viewer.pixels_at(point.centre);
+            let rho =
+                (point.radius + buttress_amp) * (1.0 + depth) * viewer.pixels_at(point.centre);
             let exact = exact_sides(rho, 0.5 * error, bend);
             if tubes && (!exact.is_finite() || exact > f64::from(MOST_SIDES)) {
                 return Err(Error::InvalidInput(
@@ -138,7 +149,7 @@ impl Curve {
                 b,
                 viewer,
                 0.5 * error,
-                self.outline(a, b),
+                self.outline(a, b, run.trunk),
                 self.twisting().1,
             );
             if tubes && (!exact.is_finite() || exact > MOST_PIECES as f64) {
@@ -195,13 +206,14 @@ impl Curve {
             // its children miss. Bound each possible ladder level once.
             let last = span.len() - 1;
             d.stretches += last as u64;
+            let trunk = self.runs[c.run as usize].trunk;
             let mut worst = 0.0_f64;
             for k in 0..LEVELS {
                 let step = 1 << k;
                 let mut sum = 0.0;
                 for (i, chunk) in span[..last].chunks(step).enumerate() {
                     let (a, b) = (&chunk[0], &span[i * step + chunk.len()]);
-                    sum += sag(a, b, self.outline(a, b), 0.0).sqrt();
+                    sum += sag(a, b, self.outline(a, b, trunk), 0.0).sqrt();
                 }
                 worst = worst.max(sum);
                 if step >= last {
@@ -229,7 +241,7 @@ impl Curve {
     /// Eight times the outline sag from twist and linear taper. Mirrored
     /// in curve_walk. For a smoothstep S over width w ending at h,
     /// |S'| ≤ 1.5/w and |(rS)''| ≤ 6h/w².
-    fn outline(&self, a: &CurvePoint, b: &CurvePoint) -> f64 {
+    fn outline(&self, a: &CurvePoint, b: &CurvePoint, trunk: bool) -> f64 {
         use crate::math::smoothstep;
         let (twist, depth) = self.twisting();
         let (lo, hi) = (a.radius.min(b.radius), a.radius.max(b.radius));
@@ -249,6 +261,13 @@ impl Curve {
             let r = hi.min(0.075);
             let oval = (1.0 + depth) * (bend + 0.75 * r * slope * slope);
             sag += (oval + r * slope * 1.5 * fade / 0.087) * dr * dr;
+        }
+        if trunk && !self.collars.is_empty() {
+            sag += super::super::super::buttress::vertical_sag_8x(
+                &self.collars,
+                a.centre.y,
+                b.centre.y,
+            );
         }
         sag
     }

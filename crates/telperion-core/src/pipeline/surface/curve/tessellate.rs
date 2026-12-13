@@ -239,7 +239,7 @@ impl Curve {
             let mut tube_start = 0;
             if before || after {
                 tube_start = vertices(out);
-                self.polygon(ring, plan.root, out);
+                self.polygon(ring, plan.trunk, plan.root, out);
                 if before {
                     zipper(out, previous.0, rings[i - 1].sides, tube_start, ring.sides);
                 }
@@ -267,27 +267,20 @@ impl Curve {
     }
 
     /// A tube ring's vertices.
-    fn polygon(&self, ring: &Ring, root: bool, out: &mut Tessellation) {
+    fn polygon(&self, ring: &Ring, trunk: bool, root: bool, out: &mut Tessellation) {
         for k in 0..ring.sides {
             let angle = std::f64::consts::TAU * f64::from(k) / f64::from(ring.sides);
             let (position, normal) = match ring.shape {
                 Some(shape) => self.cell_vertex(shape, angle),
-                None => self.vertex(&ring.point, angle, ring.slope, root),
+                None => self.vertex(&ring.point, angle, ring.slope, trunk, root),
             };
-            let bark = if root {
-                // Use the index at the wrap. The computed angle at the
-                // underside can round to opposite sides of π on the GPU.
-                let turn = if k > ring.sides / 2 {
-                    angle - std::f64::consts::TAU
-                } else {
-                    angle
-                };
-                self.collar_bark(position, &ring.point, turn)
-            } else {
-                None
-            };
-            let (coord, radius) = bark.unwrap_or(([ring.point.along, angle], ring.point.radius));
-            push(out, position, normal, coord, radius);
+            push(
+                out,
+                position,
+                normal,
+                [ring.point.along, angle],
+                ring.point.radius,
+            );
         }
     }
 
@@ -347,8 +340,16 @@ impl Curve {
     }
 
     /// A ring's point at `angle`, with the tube's own normal there: the
-    /// radial direction tilted by the lobes' turn and the radius's slope.
-    fn vertex(&self, p: &CurvePoint, angle: f64, slope: f64, root: bool) -> (Vec3, Vec3) {
+    /// radial direction tilted by the lobes' turn, any root-aligned trunk
+    /// buttress ribs, and the radius's axial slope.
+    fn vertex(
+        &self,
+        p: &CurvePoint,
+        angle: f64,
+        slope: f64,
+        trunk: bool,
+        root: bool,
+    ) -> (Vec3, Vec3) {
         let (sin, cos) = angle.sin_cos_fixed();
         let radial = p.normal * cos + p.binormal * sin;
         let around = p.binormal * cos - p.normal * sin;
@@ -369,74 +370,19 @@ impl Curve {
         let (scale, derivative) = super::super::section::oval_with_load(load, radial.y, around.y);
         let turn = turn * scale + profile * derivative;
         let profile = profile * scale;
-        let width = p.radius * profile;
-        let normal =
-            radial * width - around * (p.radius * turn) - tangent(p) * (width * slope * profile);
+        let (b_m, b_dtheta, b_dy) = if trunk && !self.collars.is_empty() {
+            super::super::buttress::eval(&self.collars, p.centre.y, radial, around)
+        } else {
+            (0.0, 0.0, 0.0)
+        };
+        let r_eff = p.radius + b_m;
+        let width = r_eff * profile;
+        let d_width_dtheta = b_dtheta * profile + r_eff * turn;
+        let tg = tangent(p);
+        let d_r_ds = slope + b_dy * tg.y;
+        let normal = radial * width - around * d_width_dtheta - tg * (width * d_r_ds * profile);
         let pos = p.centre + radial * width;
-        let n = normal.normalized();
-        (
-            pos,
-            if root {
-                self.collar_normal(pos, n, p.radius)
-            } else {
-                n
-            },
-        )
-    }
-
-    // The trunk starts on +X and turns towards -Z. Recover its nominal
-    // (pre-fluting) radius for bark, extending height out past the foot.
-    fn collar_bark(&self, pos: Vec3, p: &CurvePoint, turn: f64) -> Option<([f64; 2], f64)> {
-        let trunk = self.runs.first().filter(|r| r.trunk)?;
-        let foot = self.run_points(trunk)[0].radius;
-        let d = pos.x.hypot(pos.z);
-        if d == 0.0 || foot <= 0.0 {
-            return None;
-        }
-        let angle = (-pos.z).atan2_fixed(pos.x);
-        let mut radius = d;
-        if self.lobes > 0 {
-            let twist = std::f64::consts::TAU * self.twist_rate / self.height;
-            let phase = f64::from(self.lobes) * (angle + twist * pos.y);
-            let flute = self.lobe_depth * super::super::section::fluting(d, self.lobe_depth);
-            radius /= 1.0 + flute * phase.cos_fixed();
-        }
-        // Blend arc lengths rather than angles. A turn on a thin
-        // lateral covers far less bark than the same turn on the stem.
-        let gap = (d - foot).max(0.0);
-        let t = crate::math::smoothstep(0.0, 0.75 * foot, gap);
-        let bark_radius = radius.min(foot) * (1.0 - t) + p.radius * t;
-        let around = angle - turn * (p.radius * t / bark_radius);
-        let along = (pos.y - gap) * (1.0 - t) + (foot - p.along) * t;
-        Some(([along, around], bark_radius))
-    }
-
-    // Match collar.wgsl. Fit a cone through the foot and first exposed
-    // ring, and share its normal only within a root radius of that wall.
-    fn collar_normal(&self, pos: Vec3, normal: Vec3, radius: f64) -> Vec3 {
-        let Some(trunk) = self.runs.first().filter(|r| r.trunk) else {
-            return normal;
-        };
-        let points = self.run_points(trunk);
-        let base = &points[0];
-        let Some(next) = points.get(if base.centre.y < 0.0 { 2 } else { 1 }) else {
-            return normal;
-        };
-        let d = pos.x.hypot(pos.z);
-        if d == 0.0 || next.centre.y <= 0.0 || base.radius <= 0.0 {
-            return normal;
-        }
-        let slope = (base.radius - next.radius) / next.centre.y;
-        let gap = (d + slope * pos.y.max(0.0) - base.radius).abs();
-        if gap < radius {
-            let wall = Vec3::new(pos.x, d * slope, pos.z).normalized();
-            let t = crate::math::smoothstep(0.0, radius, gap);
-            let blend = wall * (1.0 - t) + normal * t;
-            if blend.length_squared() > 0.0 {
-                return blend.normalized();
-            }
-        }
-        normal
+        (pos, normal.normalized())
     }
 }
 

@@ -24,11 +24,38 @@ impl RootSample {
     }
 }
 
+/// Collar geometry of a primary lateral root at the trunk wall (`parent == None`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RootCollar {
+    /// Horizontal exit azimuth in radians (`cos` along +X, `sin` along +Z).
+    pub azimuth: f64,
+    /// Continuous presence in `[0, 1]` (`clamp(count - k, 0, 1)`).
+    pub presence: f64,
+    /// Collar horizontal half-width `a_k` in metres.
+    pub width_a: f64,
+    /// Collar vertical half-height `b_k` in metres.
+    pub height_b: f64,
+}
+
+impl RootCollar {
+    pub fn is_finite(&self) -> bool {
+        self.azimuth.is_finite()
+            && self.presence.is_finite()
+            && (0.0..=1.0).contains(&self.presence)
+            && self.width_a.is_finite()
+            && self.width_a > 0.0
+            && self.height_b.is_finite()
+            && self.height_b > 0.0
+    }
+}
+
 /// One swept lateral or forked root run.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RootRun {
     /// Parent root run index in `Tree::roots`, or `None` for a primary lateral leaving the trunk.
     pub parent: Option<u32>,
+    /// Primary lateral collar dimensions at the trunk wall (`Some` when `parent.is_none()`).
+    pub collar: Option<RootCollar>,
     /// Ordered ring samples from inside the trunk (or parent fork) to the buried tip.
     pub samples: Vec<RootSample>,
 }
@@ -37,6 +64,7 @@ impl RootRun {
     pub fn is_valid(&self, index: usize) -> bool {
         self.samples.len() >= 2
             && self.parent.is_none_or(|p| (p as usize) < index)
+            && self.collar.is_none_or(|c| c.is_finite())
             && self.samples.iter().all(RootSample::is_finite)
     }
 }

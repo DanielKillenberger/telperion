@@ -17,7 +17,7 @@ pub use identity::NodeIdentity;
 #[cfg(test)]
 pub(crate) use identity::NodeKey;
 pub use leafing::{keeps, kept_share, retention, Leafing, Unfolded, FALL, KEEP, LIFE};
-pub use roots::{RootRun, RootSample};
+pub use roots::{RootCollar, RootRun, RootSample};
 pub use section::{Section, SectionRing};
 pub use shoot::{BudFate, ShootState};
 
