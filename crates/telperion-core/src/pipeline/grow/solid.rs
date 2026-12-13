@@ -6,10 +6,16 @@ use super::{
 };
 use crate::math::Transcendental;
 
-/// A line within this angle of a face, in radians, runs beside it and never
-/// crosses. A sky ray due north carries an east component of 6e-17, not 0,
-/// and would else enter a wall to its east 5e16 m away and never leave.
+/// A line within about this angle of a face, in radians, runs beside it and
+/// never crosses. A sky ray due north carries an east component of 6e-17,
+/// not 0, and would else enter a wall to its east 5e16 m away and never leave.
 const PARALLEL: f64 = 1e-12;
+
+/// A vector's largest component: its size to within a factor of √3, with no
+/// square to overflow or vanish.
+fn extent(v: V3) -> f64 {
+    v.iter().fold(0., |most, c| most.max(c.abs()))
+}
 
 /// One bounding plane. The solid keeps the points `p` with `normal · p <= offset`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -92,11 +98,11 @@ impl Solid {
     /// The stretch `[t0, t1]` of `a + t * u`, `0 <= t <= reach`, inside the solid.
     fn span(&self, a: V3, u: V3, reach: f64) -> Option<(f64, f64)> {
         let (mut t0, mut t1) = (0.0f64, reach);
-        let beside = PARALLEL * PARALLEL * dot(u, u);
+        let beside = PARALLEL * extent(u);
         for f in &self.faces {
             let side = f.offset - dot(f.normal, a);
             let rate = dot(f.normal, u);
-            if rate * rate <= beside * dot(f.normal, f.normal) {
+            if rate.abs() <= beside * extent(f.normal) {
                 if side < 0. {
                     return None;
                 }

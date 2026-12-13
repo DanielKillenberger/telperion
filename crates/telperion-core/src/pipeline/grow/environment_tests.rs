@@ -144,9 +144,15 @@ fn occluder_depth_is_exact_on_every_sky_ray_inside_and_outside_the_lattice() {
         assert!((lit.sample(p) - expected).abs() < 1e-6, "{ray:?}");
     }
     // A wall to one side takes the rays that lean toward it and no other.
-    // The rays along it run beside it, however their cosines round.
-    for toward in [[1., 0., 0.], [-1., 0., 0.], [0., 1., 0.], [0., -1., 0.]] {
-        let face = (world(toward.map(|v| 3. * v)), world(toward.map(|v| -v)));
+    // The rays along it run beside it, however their cosines round, and
+    // however long the normal that states the wall.
+    let sides = [[1., 0., 0.], [-1., 0., 0.], [0., 1., 0.], [0., -1., 0.]];
+    let stated = sides
+        .iter()
+        .flat_map(|&toward| [1., 1e-200, 1e200].map(|size| (toward, size)));
+    for (toward, size) in stated {
+        let outward = world(toward.map(|v: f64| -v * size));
+        let face = (world(toward.map(|v| 3. * v)), outward);
         let lit = field(
             vec![Occluder {
                 solid: Solid::from_world([0.; 3], 0., &[face]),
@@ -161,7 +167,10 @@ fn occluder_depth_is_exact_on_every_sky_ray_inside_and_outside_the_lattice() {
         let expected = 1. - rays.iter().map(taken).sum::<f64>();
         assert!(expected < 0.9);
         for at in [p, [p[0], p[1], p[2] + 3.]] {
-            assert!((lit.sample(at) - expected).abs() < 1e-6, "{toward:?}");
+            assert!(
+                (lit.sample(at) - expected).abs() < 1e-6,
+                "{toward:?} {size}"
+            );
         }
     }
     // Within a cell of the lattice's face a sample blends its own sky with
