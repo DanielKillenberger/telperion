@@ -411,8 +411,8 @@
 /surface/flareRadius = 1.75
 /traits/roots/plate = 0.5
 /traits/roots/count = 5.5
-/traits/roots/buttress = 0.6
-/traits/roots/exposure = 0.13
-/traits/roots/reach = 5.4
+/traits/roots/buttress = 0.55
+/traits/roots/exposure = 0.2
+/traits/roots/reach = 6.5
 /traits/roots/sinuosity = 0.9
-/traits/roots/forking = 0.22
+/traits/roots/forking = 0.36

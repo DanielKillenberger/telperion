@@ -1152,12 +1152,18 @@ fn bark_distance_covers_the_exposed_root_crest() {
 #[cfg(feature = "geometry")]
 #[test]
 fn primary_sweeps_descend_inside_the_flare_and_sink_beyond_it() {
-    for preset in [
-        Preset::Ordinary,
-        Preset::OregonWhiteOak,
-        Preset::EuropeanBeech,
+    // Keep the original v3 burial check on its three low-exposure families.
+    for (preset, buttress, exposure, reach, forking) in [
+        (Preset::Ordinary, 1.85, 0.19, 4.65, 0.14),
+        (Preset::OregonWhiteOak, 1.05, 0.19, 4.65, 0.11),
+        (Preset::EuropeanBeech, 1.25, 0.22, 5.3, 0.28),
     ] {
-        let family = preset.parameters();
+        let mut family = preset.parameters();
+        let roots = &mut family.traits.roots;
+        roots.buttress = buttress;
+        roots.exposure = exposure;
+        roots.reach = reach;
+        roots.forking = forking;
         let tree = pipeline::build(&family, Request::default())
             .unwrap()
             .skeleton
@@ -1182,5 +1188,57 @@ fn primary_sweeps_descend_inside_the_flare_and_sink_beyond_it() {
         assert!(visible > 0, "{preset:?}: all roots hidden");
         assert!(steepness > 0.8 && worst <= 0.0,
             "{preset:?}: initial descent {steepness:.3}, outside axis {worst:.3} radii above ground");
+    }
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn shipped_crests_and_forks_reach_beyond_the_flare_and_stay_grounded() {
+    // Match the gallery seed. Measure in units of the nominal flared foot
+    // so a broad buttress has room to descend before the outer lateral.
+    for preset in [
+        Preset::Ordinary,
+        Preset::OregonWhiteOak,
+        Preset::EuropeanBeech,
+        Preset::SilverBirch,
+        Preset::NorwaySpruce,
+        Preset::Telperion,
+        Preset::Laurelin,
+    ] {
+        let mut family = preset.parameters();
+        family.skeleton.seed = 1;
+        let tree = pipeline::build(&family, Request::default())
+            .unwrap()
+            .skeleton
+            .tree;
+        let foot = tree.nodes[0].radius * family.surface.flare_radius;
+        let mut primary = 0.0_f64;
+        let mut fork = 0.0_f64;
+        for run in &tree.roots {
+            if run.parent.is_none() {
+                let step = run.samples[1].position - run.samples[0].position;
+                assert!(-step.y > 0.8 * step.length(), "{preset:?}: shallow entry");
+            }
+            for s in &run.samples {
+                let d = s.position.x.hypot(s.position.z) / foot;
+                if d >= 1.6 {
+                    assert!(
+                        s.position.y <= 0.0,
+                        "{preset:?}: raised axis at {d:.3} flare radii"
+                    );
+                }
+                if s.position.y + s.radius > 0.0 {
+                    if run.parent.is_some() {
+                        fork = fork.max(d);
+                    } else {
+                        primary = primary.max(d);
+                    }
+                }
+            }
+        }
+        assert!(
+            primary >= 2.0 && fork > 1.0,
+            "{preset:?}: primary crest {primary:.3}, fork crest {fork:.3} flare radii"
+        );
     }
 }

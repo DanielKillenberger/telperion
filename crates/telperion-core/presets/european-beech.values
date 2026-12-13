@@ -294,8 +294,8 @@
 /traits/form/twigForkProb = 0.9
 /traits/roots/plate = 0.88
 /traits/roots/count = 7.5
-/traits/roots/buttress = 1.25
-/traits/roots/exposure = 0.22
-/traits/roots/reach = 5.3
+/traits/roots/buttress = 1.32
+/traits/roots/exposure = 0.48
+/traits/roots/reach = 9.0
 /traits/roots/sinuosity = 0.5
-/traits/roots/forking = 0.28
+/traits/roots/forking = 0.4
