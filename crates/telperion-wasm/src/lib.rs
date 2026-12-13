@@ -4,6 +4,7 @@ mod generate;
 mod live;
 #[cfg(all(target_arch = "wasm32", feature = "measure-ceiling"))]
 mod measured;
+mod motion;
 use generate::{generate, Output};
 use serde_json::{json, Value};
 use std::cell::RefCell;
@@ -178,6 +179,7 @@ pub extern "C" fn build() -> u32 {
         status(&mut e, result)
     })
 }
+const EMPTY: (*const u8, usize) = (std::ptr::null(), 0);
 /// One output buffer by slot, as bytes and its length in elements; any
 /// other slot is empty.
 fn slot(o: &Output, slot: u32) -> (*const u8, usize) {
@@ -222,7 +224,18 @@ fn slot(o: &Output, slot: u32) -> (*const u8, usize) {
         // Beside slot 25: one f32 a cell, the florets whose seat lies in
         // it (fn-316).
         30 => of(&o.field.flowers),
-        _ => (std::ptr::null(), 0),
+        // A tree built with motion: the limb of each leaf and of each
+        // floret, one u32 a placement; the limbs' poses, twenty f32 a limb,
+        // rewritten by `motion_advance`; and two u32 a limb, its parent
+        // (`u32::MAX` at a root) and its order.
+        31 => o.motion.as_ref().map_or(EMPTY, |m| of(&m.foliage)),
+        32 => o.motion.as_ref().map_or(EMPTY, |m| of(&m.organ)),
+        33 => o.motion.as_ref().map_or(EMPTY, |m| {
+            let poses = m.poses();
+            (poses.as_ptr().cast(), poses.len() * motion::POSE_FLOATS)
+        }),
+        34 => o.motion.as_ref().map_or(EMPTY, |m| of(&m.links)),
+        _ => EMPTY,
     }
 }
 #[no_mangle]
@@ -236,9 +249,14 @@ pub extern "C" fn buffer_len(n: u32) -> usize {
 }
 /// One field of wood chunk `chunk`, as bytes: 0 its positions, three f32 a
 /// vertex; 1 its normals, two i16 a vertex, octahedral; 2 its indices, u16
-/// local to the chunk. The metadata's `surfaceChunks` counts the chunks;
-/// any other chunk or field is empty.
+/// local to the chunk; 3 the limb of each vertex, one u32, where the tree was
+/// built with motion. The metadata's `surfaceChunks` counts the chunks; any
+/// other chunk or field is empty.
 fn chunk_field(o: &Output, chunk: u32, field: u32) -> (*const u8, usize) {
+    if field == 3 {
+        let ids = o.motion.as_ref().and_then(|m| m.wood.get(chunk as usize));
+        return ids.map_or(EMPTY, |ids| (ids.as_ptr().cast(), ids.len()));
+    }
     let chunk = o
         .surface
         .as_ref()
@@ -258,4 +276,55 @@ pub extern "C" fn chunk_ptr(chunk: u32, field: u32) -> *const u8 {
 #[no_mangle]
 pub extern "C" fn chunk_len(chunk: u32, field: u32) -> usize {
     ENGINE.with(|e| chunk_field(&e.borrow().output, chunk, field).1)
+}
+/// Runs `act` on the motion of build `revision` with the bytes last written
+/// to the request buffer. A handle whose build the engine no longer holds,
+/// or that was built without motion, is refused by name.
+fn moving(revision: u32, act: impl FnOnce(&mut motion::Motion, &[u8]) -> Result<()>) -> u32 {
+    ENGINE.with(|e| {
+        let e = &mut *e.borrow_mut();
+        let held = e.output.motion.as_mut().filter(|_| e.revision == revision);
+        let result = match held {
+            Some(motion) => act(motion, &e.input),
+            None => Err(Error::InvalidInput(
+                "this tree's motion is gone: its engine has built or released since",
+            )),
+        };
+        match result {
+            Ok(()) => 0,
+            Err(error) => status(e, Err(error)),
+        }
+    })
+}
+/// The wind the limbs of build `revision` stand in from the next
+/// `motion_advance` on (`Motion::set_wind`).
+#[no_mangle]
+pub extern "C" fn motion_wind(revision: u32, strength: f32, degrees: f32, gust: f32) -> u32 {
+    moving(revision, |m, _| m.set_wind(strength, degrees, gust))
+}
+/// Replaces the contacts on build `revision` with those packed in the
+/// request buffer (`request_alloc`, `Motion::set_contacts`).
+#[no_mangle]
+pub extern "C" fn motion_contacts(revision: u32) -> u32 {
+    moving(revision, |m, packed| m.set_contacts(packed))
+}
+/// Steps the limbs of build `revision` to `seconds`; slot 33 then holds
+/// their poses.
+#[no_mangle]
+pub extern "C" fn motion_advance(revision: u32, seconds: f32) -> u32 {
+    moving(revision, |m, _| m.advance(seconds))
+}
+/// Whether the limbs of build `revision` stand at rest: 1, or 0 while they
+/// move; 2 with the refusal in the metadata where the handle is stale.
+#[no_mangle]
+pub extern "C" fn motion_settled(revision: u32) -> u32 {
+    let mut settled = false;
+    let refused = moving(revision, |m, _| {
+        settled = m.settled();
+        Ok(())
+    });
+    match refused {
+        0 => u32::from(settled),
+        _ => 2,
+    }
 }

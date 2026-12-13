@@ -2,7 +2,7 @@
 //! stages, and this reads the request and hands the artifacts on as buffers
 //! and metadata. A field request names its grid and reads the leaf plan; it
 //! places no leaf, and a family the plan cannot describe is refused by name.
-use crate::clock;
+use crate::{clock, motion::Motion};
 use serde_json::{json, Value};
 use telperion_core::{field::Grid, foliage, math::Vec3, params, pipeline, surface, Error, Result};
 
@@ -22,6 +22,8 @@ pub(crate) struct Output {
     pub(crate) structure: Vec<f64>,
     pub(crate) topology: Vec<u32>,
     pub(crate) field: FieldCells,
+    /// The tree's wind solver and limb ids, where motion was asked for.
+    pub(crate) motion: Option<Motion>,
 }
 /// The field's grid as the binding hands it on, one entry a cell in the
 /// grid's order: the flags (wood 1, foliage 2, flowers 4), the leaf
@@ -141,7 +143,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         .ok_or(Error::InvalidInput("outputs object"))?;
     for (k, v) in flags {
         match k.as_str() {
-            "surface" | "foliage" | "structure" if v.is_boolean() => {}
+            "surface" | "foliage" | "structure" | "motion" if v.is_boolean() => {}
             "field" => {}
             _ => return Err(Error::InvalidInput("output selection")),
         }
@@ -149,6 +151,8 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     let field = field_request(flags.get("field"))?;
     let detail = detail_request(v.get("detail"))?;
     let wants = |key: &str| flags.get(key).and_then(Value::as_bool).unwrap_or(false);
+    // Motion reads the wood's curve and the run each leaf hangs on.
+    let moves = wants("motion");
     let built = pipeline::build(
         &f,
         pipeline::Request {
@@ -156,6 +160,8 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             leaves: wants("foliage"),
             field,
             structure: wants("structure"),
+            curve: moves,
+            motion: moves,
             clock,
             detail,
             ..Default::default()
@@ -216,6 +222,14 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             .collect();
         out.organ_indices = organ.element.indices;
         out.organ = Some(organ.instances);
+    }
+    if moves {
+        let missing = Error::InvalidInput("motion needs the wood's curve and its limbs");
+        let (Some(curve), Some(limbs)) = (o.curve.take(), o.motion.take()) else {
+            return Err(missing);
+        };
+        let (wood, organ) = (out.surface.as_ref(), out.organ.as_ref());
+        out.motion = Some(Motion::of(&curve, o.motion_rig, &limbs, wood, organ)?);
     }
     let reference = out.instances.reference;
     let organ_reference = out.organ.as_ref().map(|o| {
