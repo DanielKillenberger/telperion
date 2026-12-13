@@ -111,7 +111,7 @@ const Inspector = memo(function Inspector({ traits, family }: { traits: Trait[];
 
 export function Explorer({ model, take }: { model: Model; take(): void }) {
   const { ids, select, weights, move, params } = model;
-  const preview = useDeferredValue(model);
+  const preview = useDeferredValue(params.family);
   const three = weights.length === 3;
   return <div className="explorer">
     <div className="line modes">
@@ -136,6 +136,6 @@ export function Explorer({ model, take }: { model: Model; take(): void }) {
     <div className="line commit"><span>Fixed seed {params.seed}</span>
       <button className="accent" onClick={take}>Take into Dials →</button>
     </div>
-    <Inspector key={preview.ids.slice(0,preview.weights.length).join()} family={preview.params.family} traits={preview.traits}/>
+    <Inspector key={ids.slice(0,weights.length).join()} family={preview} traits={model.traits}/>
   </div>;
 }
