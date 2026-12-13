@@ -70,3 +70,15 @@ No inferred requirements. One drawer supports both the browser and local loop.
 | R5–6 UI, export and checks | publishing or merging |
 
 No open product questions.
+
+## Friction
+
+- The cockpit browser lacked a WebGPU adapter. About a minute went to
+  trying the fallback. The host browser needs a hardware adapter, a local
+  setup issue outside the repository.
+- Parallel picture tests lost the GPU during a browser probe. The first
+  picture run cost 19 seconds. Serial tests passed alongside training.
+  Keep device checks sequential on this workstation.
+- Editing the CI key inputs during npm test invalidated the gate fixtures.
+  The 56-second run was repeated successfully with stable inputs. Finish
+  those edits before launching the suite.
