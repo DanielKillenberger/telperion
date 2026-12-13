@@ -148,6 +148,25 @@ measured master at 6.14 ms and the branch at 6.87 ms on the second row.
 Wasm and the build without geometry are held by the gate's package check
 and its `--no-default-features` step.
 
+## Gate (not green on this desk)
+
+`telperion-heavy 8 --threads 4 -- python3 scripts/gate.py --full` at
+`d5ff8a6a8`, every suite run: 962 of 967 tests pass in 207 s. `rust-core`
+and `rust-wasm` are green, as are the package check (4 s), the core without
+geometry (20 s) and the node suite (56 s). `rust-render` is red on 5 tests,
+each refused a device at `Gpu::request` with "Parent device is lost": four
+heavy stills tests and `concurrent_request`, which asks for eight devices at
+once. The same suite one test at a time passes 398 of 399, the one being
+`concurrent_request`.
+
+The render crate is not in this diff. The kernel log names the driver
+(620.85.02): `NVRM: ... GspRmAlloc failed ... NV_ERR_STATE_IN_USE` and
+`NV_ERR_NO_MEMORY` in bursts since 13:12, after another job held 9.6 of the
+card's 10 GB; they continue with the card at 1.8 GB. Seven gate starts
+across the afternoon failed on device refusals alone, a different count
+each time (126, 48, 2, 17, 14, 5, 1). A green gate needs one run after the
+driver is reset.
+
 ## Reproduce
 
     cargo test --profile ci -p telperion-core --lib side_
