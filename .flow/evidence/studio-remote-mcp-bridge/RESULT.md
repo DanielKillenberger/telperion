@@ -9,6 +9,14 @@ regrowing on screen, a captured viewport image) is proven only in Vitest: this
 desk has no hardware WebGPU adapter for an agent's browser (`FRICTION.md`).
 The Worker is not deployed.
 
+Scope change after round 3 (13 Dec 2026): `killenberger.com` is on Vercel DNS,
+not a Cloudflare zone, so the Worker serves its own `workers.dev` host
+(`workers_dev = true`, no routes; `wrangler deploy --dry-run` lists both
+bindings) and Studio reads the relay from `VITE_TELPERION_MCP_URL`, which
+`deploy-site.yml` passes from the repository variable. The live checks below
+ran before this change, against `wrangler dev` on localhost, which the change
+does not affect. The Pages Service Binding path is documented, not built or run.
+
 ## Requirements
 
 | Req | State | Evidence |
@@ -54,6 +62,8 @@ box, all fixed before the second pass.
 | `generation_limit_guard`, `compile_size` | pass |
 | `node scripts/artifact-budgets.mjs` | pass (ceilings only, no PR base) |
 | `telperion-heavy 8 --threads 4 -- python3 scripts/gate.py --full` (868421b9d) | exit 1: 1,030 run, 1,025 passed, 5 failed, 54 skipped; core without geometry 157 passed. All 5 failures are `rust-render` tests refused a GPU device with "Parent device is lost"; this branch changes no file under `crates/` |
+| `gate.py` on f825dec72 | exit 1: node suite 373 passed, package check passed, the same 5 `rust-render` tests refused with "Parent device is lost". d4b5a3e7e after it changes only docs and comments |
+| relay tests under load | `live()` waited one macrotask for the tab's socket and failed about 1 run in 4 under load; now waits for the connected status; 18 runs, three at a time, all passed |
 | `gate.py` on 1952bb5a7 | exit 1: node suite 373 passed, package check passed, Rust suites skipped on green receipts except `rust-render`, whose failed set reran 4 of 5 still refused with "Parent device is lost" |
 
 ## Review
@@ -69,6 +79,10 @@ correctness, contracts and integration lenses.
 - Round 2 (6a4b72bc1): NEEDS_WORK, 2 findings (image metadata outside the
   64 KiB cap, scalar `params`). Both fixed.
 - Round 3 (1952bb5a7): SHIP, 0 open findings.
+- Round 4 (f825dec72, the workers.dev scope change): NEEDS_WORK, 3 findings
+  (documented forwarder typed with an undeclared `Fetcher`, a stale spec
+  boundary, a stale Worker header). All fixed.
+- Round 5 (d4b5a3e7e): SHIP, 0 open findings.
 
 ## Friction
 
