@@ -123,7 +123,6 @@ npm run rust:test
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 npm test
-npm run catalogue:check
 npm run typecheck
 npm run build
 npm run test:dist
@@ -140,6 +139,23 @@ The repository pins Rust in `rust-toolchain.toml`. The renderer build checks the
 - `npm run build` writes the npm package files to `dist/`. The generator loads `telperion.wasm` beside `telperion.js` or `field.js`. Consumers need neither Rust nor the reference renderer. `npm run test:dist` checks the built package.
 - `npm run site:build` writes Tree Studio, Valley Landscape and Grove to `dist-site/` for static hosting on Cloudflare Pages. The field probe is development-only.
 - [Deploy the public library](docs/public-library-deploy.md) for instant publishing with Pages Functions, D1 and R2.
+
+Flowering families can emit light through the numeric rows under `/supernatural/light`.
+The studio supplies presentation seconds independently of season. Native callers use
+`Renderer::set_time(seconds)`. A zero strength or a disabled group leaves the tree unlit
+by its own flowers. Period and phase set the cycle length in seconds and offset in turns.
+Depth controls the dip, and shape sharpens the peak. Below one second the dip fades
+to steady light at zero. Below one metre per second the drop count fades to zero too.
+Dew requires a target that supports additive blending. Native callers can check
+`Renderer::frame_error()` after drawing. The still runner accepts `--time`
+and `--beside` for a pair on shared ground, with
+separate sun maps and two diffuse sources. For example, at the first crossover
+
+```sh
+cargo run --profile ci -p telperion-render --example headless -- \
+  --preset telperion --beside laurelin --seed 1 --time 7 --size 1152x680 \
+  --camera '{"azimuth":0,"elevation":-6,"fill":0.72,"targetHeight":0.47}' --out /tmp/pair.png
+```
 
 A still without a browser, from the same renderer:
 
@@ -283,7 +299,7 @@ node scripts/scenic-cut.mjs --out .flow/evidence/fn25/scenic.mp4
 
 `scripts/scenic-cut.mjs` cuts a whole-tree sequence and a leaf sequence, both already on disk, into the one clip: a half-second crossfade from the first into the second, a light grade of contrast, warmth and a soft vignette, and one ffmpeg encode to 1920 by 1080 H.264 at 24 frames a second. It writes `scenic.json` beside the clip naming every input, the grade and the exact invocation, and it re-reads the finished file rather than assuming it. It renders nothing itself, refuses a sequence it cannot find by naming the path, and on a machine with no `ffmpeg` says so in one line and leaves the sequences standing.
 
-`npm run test:bindings` holds the Wasm binding to its contract (`tests/browser/bindings.mjs`) in a plain headless Chromium, which needs no adapter at all; CI's `bindings` job runs it on every run. `npm run rust:test:wasm` runs the field package's browser suite (`tests/browser/field.mjs`), which grows its trees on the CPU in a browser worker: it needs Chromium and Playwright, and no CI job runs it. `npm run test:render` drives the page on hardware WebGPU: it needs a display, and skips with the renderer's own words when the machine offers no hardware adapter. `npm run species:qa` renders the species stills through the headless target.
+`npm run test:bindings` holds the Wasm binding to its contract (`tests/browser/bindings.mjs`) in a plain headless Chromium, which needs no adapter at all; CI's `bindings` job runs it on every run. `npm run rust:test:wasm` runs the field package's browser suite (`tests/browser/field.mjs`), which grows its trees on the CPU in a browser worker: it needs Chromium and Playwright, and no CI job runs it. `npm run test:render` drives the page on hardware WebGPU: it needs a display, and skips with the renderer's own words when the machine offers no hardware adapter.
 
 ## Measurements and limits
 
@@ -355,20 +371,9 @@ unknown quantities. [References](.flow/evidence/fn9/REFERENCES.md) attribute the
 photographs and research; [cross-seed QA](.flow/evidence/fn9/REPORT.md) records
 remaining fidelity failures. A numeric pass alone is not botanical approval.
 
-CPU-only measurement needs Rust, not a GPU. The stills additionally need a
-hardware adapter, which the renderer requires and names when it is missing; no
-browser, page or Playwright is in that path any more. Run
-`npm run species:qa -- --output /tmp/species-run` for the whole protocol, or
-`npm run species:measure -- --output /tmp/species-run` for the numbers alone. See
-the [migration guide](tests/migration/README.md#species-evidence-and-replay) for
-the full replay protocol and failure semantics.
-
 The [comparative botanical benchmark](.flow/evidence/fn19/REPORT.md) freezes twelve
 mature oak/spruce specimens, structural distributions and matched anatomy views.
 Its [record](tests/migration/README.md#comparative-botanical-benchmark-fn19)
 separates collection failures, engineering inspection and pending independent
 botanical assessment; the rig itself measured the Three.js renderer and is
-retired with that renderer. To expand the catalogue, use the
-[species onboarding workflow](docs/species-onboarding.md),
-[dispatch template](templates/species-profile.md) and
-[independent example packets](.flow/evidence/fn19/onboarding-examples/README.md).
+retired with that renderer.

@@ -267,7 +267,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let direct = sun * hit.shade * finish.direct;
     let indirect = finish.pigment * wood_ambient(n, u.bark_colour_detail.w * depth_in_crown(in.world),
         u.leaf_front.rgb, cosine * shadow);
-    return vec4f(tone((direct + indirect) * visibility), 1.0);
+    return vec4f(tone((direct + indirect + finish.pigment * bloom_light(in.world,n)) * visibility + veil(in.world)), 1.0);
 }
 
 @fragment

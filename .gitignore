@@ -38,8 +38,7 @@ __pycache__/
 # The fetch adapter cache never enters the repository.
 .firecrawl/
 
-# Species pipeline runs: fetched source bytes, measurement scratch and
-# stills stay on disk; the checksums, rows, packet and decisions are committed.
+# Keep historical pipeline caches and stills local.
 .flow/evidence/*/pipeline/cache/
 .flow/evidence/*/pipeline/stills/
 .flow/evidence/*/pipeline/ledger/entries/
@@ -63,7 +62,7 @@ __pycache__/
 /.flow/evidence/fn-91-fast-tree-generation-as-a-core-engine/**/*.sha256
 experiments/voxel-field/out/
 
-# Looks `species <id> --look` writes for the dev server; a run's, not the repo's.
+# Local studio looks stay out of version control.
 /apps/studio/looks/
 
 # Existing checkouts keep their local looks and pre-workspace build products.

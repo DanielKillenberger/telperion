@@ -93,6 +93,7 @@ pub enum Depth {
     /// A surface whose depth a prepass already wrote: it shades only where it
     /// is the nearest, and writes nothing (fn-208, host decision 7).
     Prepassed,
+    Additive,
 }
 
 /// The frame's aspect, from the pixels it is drawn into. A viewport with no
@@ -211,7 +212,18 @@ pub fn lit_pipeline(
                 module: shader,
                 entry_point: Some(stage.fragment),
                 compilation_options: Default::default(),
-                targets: &[Some(surface.format.into())],
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: surface.format,
+                    blend: (depth == Depth::Additive).then_some(wgpu::BlendState {
+                        color: wgpu::BlendComponent {
+                            src_factor: wgpu::BlendFactor::One,
+                            dst_factor: wgpu::BlendFactor::One,
+                            operation: wgpu::BlendOperation::Add,
+                        },
+                        alpha: wgpu::BlendComponent::OVER,
+                    }),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
             }),
             primitive: wgpu::PrimitiveState {
                 cull_mode: None,
@@ -223,7 +235,7 @@ pub fn lit_pipeline(
                 depth_compare: Some(match depth {
                     Depth::Surface => wgpu::CompareFunction::Less,
                     Depth::Behind => wgpu::CompareFunction::Always,
-                    Depth::Prepassed => wgpu::CompareFunction::LessEqual,
+                    Depth::Additive | Depth::Prepassed => wgpu::CompareFunction::LessEqual,
                 }),
                 stencil: Default::default(),
                 bias: Default::default(),

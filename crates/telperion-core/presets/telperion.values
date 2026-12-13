@@ -423,3 +423,17 @@
 /traits/form/twigPlagiotropy = 0.84
 /traits/form/twigLightSeek = 0.62
 /traits/form/twigForkProb = 0.9
+
+# Floret light and falling dew. One turn in 28 seconds.
+/supernatural/light/red = 0.23
+/supernatural/light/green = 0.62
+/supernatural/light/blue = 1.0
+/supernatural/light/strength = 6.0
+/supernatural/light/reach = 1.45
+/supernatural/light/haze = 0.087
+/supernatural/light/period = 28
+/supernatural/light/depth = 0.98
+/supernatural/light/shape = 0.32
+/supernatural/light/drops = 0.16
+/supernatural/light/fallSpeed = 3.8
+/supernatural/light/dropSize = 0.13

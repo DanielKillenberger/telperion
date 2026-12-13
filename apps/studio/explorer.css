@@ -1,0 +1,104 @@
+.gd .tabs { padding:7px 6px }
+.gd .tabs button { padding:10px 5px;font-size:13px }
+.gd.exploring { --foot:74px }
+.weights {
+  position:absolute;
+  bottom:22px;
+  left:calc((100% - var(--side))/2);
+  transform:translateX(-50%);
+  display:flex;
+  gap:20px;
+  padding:10px 20px;
+  font-weight:650;
+  white-space:nowrap;
+  pointer-events:none;
+}
+.exploring .scroll { display:flex;flex:1;min-height:0;padding:14px 16px 0 }
+.explorer { display:flex;flex-direction:column;gap:13px;width:100%;min-width:0 }
+.modes button,.vertices select { flex:1 }
+.vertices { display:grid;gap:6px;grid-template-columns:minmax(0,1fr) }
+.vertices .line { min-width:0 }
+.vertices button { width:76px;justify-content:space-between }
+.vertices select { background-color:#24332f }
+.gd .vertices input[type=range]::-webkit-slider-runnable-track { background:linear-gradient(90deg,#d2f29a,#87d6fc) }
+.three { align-items:center }
+.three .line { display:contents }
+.three { grid-template-columns:65px minmax(0,1fr) 117px }
+.gd .three button { width:100%;padding-inline:4px;font-size:13px }
+.gd .three select { width:100%;padding-inline:4px;font-size:13px }
+.simplex { grid-area:1/3/4/4;width:100%;touch-action:none;cursor:crosshair }
+.commit,.inspector > .line { justify-content:space-between;font-size:13px;color:var(--muted) }
+.commit button { padding:8px 13px }
+.inspector {
+  min-height:120px;
+  overflow:auto;
+  scrollbar-width:thin;
+  scrollbar-color:#647467 transparent;
+  border-top:var(--rim);
+  padding-bottom:10px;
+}
+.inspector > .line {
+  position:sticky;
+  z-index:1;
+  top:0;
+  background:#16231f;
+  padding:10px 6px;
+}
+.inspector strong { color:#edf6ed }
+.gd .inspector button {
+  width:100%;
+  padding:9px 8px;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:6px 14px;
+  text-align:left;
+  white-space:normal;
+  background:none;
+  border:1px solid transparent;
+  border-bottom:var(--rim);
+  border-radius:9px;
+  scroll-margin-top:42px;
+}
+.inspector button:hover,.gd .inspector button[aria-expanded=true] { background:#bedb9712;border-color:#d2f29a78 }
+.trait-name { overflow-wrap:anywhere }
+.trait-name::first-letter { text-transform:uppercase }
+.trait-name small { background:#ffffff0e;padding:1px 5px;border-radius:6px;font-weight:450;color:var(--muted) }
+.reading { grid-area:1/2/3/3;text-align:right;color:white }
+.reading small { display:block;color:var(--accent);font-weight:450;font-size:13px }
+.trait-track { height:2px;background:#708379;position:relative;margin:5px 5px 7px }
+.trait-track i,.trait-track b { position:absolute;transform:translateX(-50%);border-radius:50%;width:7px;height:7px }
+.trait-track b { top:-7px;height:16px;width:3px;background:white;border-radius:2px;box-shadow:0 0 0 1px #18231f }
+.trait-info { grid-column:1/-1;font-size:13px;color:var(--muted);font-weight:400;overflow-wrap:anywhere }
+.trait-info strong,.trait-info code { display:block;margin-block:5px }
+@media (max-width:960px) {
+  .exploring .weights { top:139px;bottom:auto;padding:4px 12px;gap:10px;font-size:12px }
+  .gd.exploring .gd-canvas { margin-top:163px;height:calc(100% - 163px) }
+  .gd.open.exploring .gd-canvas { height:calc(36% - 163px) }
+  .exploring .scroll { padding:10px 13px 0 }
+  .explorer { gap:8px }
+  .explorer :is(button,select) { padding-block:7px }
+}
+@media (max-width:370px),(max-height:750px) {
+  .exploring .scroll { display:block }
+  .inspector { overflow:visible }
+  .three { grid-template-columns:65px minmax(0,1fr) }
+  .simplex { grid-area:auto;grid-column:1/-1;width:130px;justify-self:center }
+}
+@media (min-width:961px) {
+  .gd.open.exploring { --side:416px }
+  .gd.exploring aside:not([hidden]) { width:410px }
+}
+@media (min-width:371px) and (max-width:960px) and (min-height:751px) {
+  .gd.open.exploring aside:not([hidden]) { height:53% }
+  .gd.open.exploring .gd-canvas { height:calc(47% - 172px) }
+}
+@media (max-width:960px) and (max-height:750px) {
+  .gd.open.exploring aside:not([hidden]) { height:55% }
+  .gd.open.exploring .gd-canvas { height:calc(45% - 172px) }
+}
+@media (max-width:960px) and (max-height:620px) {
+  .gd.open.exploring { --side:min(46vw,376px) }
+  .gd.open.exploring aside:not([hidden]) { left:auto;top:132px;width:var(--side);height:auto }
+  .gd.open.exploring .gd-canvas { height:max(160px,100% - 163px) }
+  .exploring .tabs { flex-wrap:wrap }
+}
