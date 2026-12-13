@@ -40,6 +40,10 @@ A Three.js developer drops a grown Telperion tree into a scene in a few lines. T
 - `three` is a peer at `>=0.187.0`, the version tested; `InstancedMesh.dispose()` freeing its instance buffers is what R3 relies on. `[inferred]`
 - Evidence: [RESULT.md](../evidence/official-threejs-adapter/RESULT.md) (tests, and the live WebGL and WebGPURenderer proof).
 
+## Friction
+
+- 13 Dec 2026: the first gate run waited about 3 minutes for room in `telperion-heavy`. I committed the round-2 fix during that wait, and the gate then refused the dirty tree by name. Cost: one requeue. Disposition: none needed. The refusal worked as designed, and the mistake was editing the checkout while a gate was queued on it.
+
 ## Open Questions
 
 None.
