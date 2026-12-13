@@ -32,7 +32,8 @@ import {
   normalizeSeed,
   randomSeed,
 } from "@telperion/render/params";
-import { createStage, type Stage } from "@telperion/render/rust-stage";
+import { LimbPoke, useLimbPoke } from "./LimbPoke";
+import { createStage, extent, type Stage } from "@telperion/render/rust-stage";
 import { type Held, type Job, type Kind, release, stageRun } from "./grow-in";
 import { latestBuild } from "@telperion/render/latest-build";
 import { Lighting, Telemetry } from "./Lighting";
@@ -76,24 +77,6 @@ export function GrowerDev() {
   const [tab, setTab] = useState<typeof tabs[number]>("Trees");
   const [mobile, setMobile] = useState(() => matchMedia("(max-width: 960px)").matches);
   const [open, setOpen] = useState(!mobile);
-  useEffect(() => {
-    const media = matchMedia("(max-width: 960px)");
-    const resize = () => { setMobile(media.matches); setOpen(!media.matches || !!document.querySelector("dialog[open]")); };
-    const toggle = (event: KeyboardEvent) => {
-      if (document.querySelector("dialog[open]")) return;
-      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.target instanceof HTMLTextAreaElement) return;
-      if (event.target instanceof HTMLInputElement && !["range", "checkbox"].includes(event.target.type)) return;
-      if (event.key.toLowerCase() === "h") setOpen(value => !value);
-      if (event.key === "Escape") setOpen(false);
-    };
-    media.addEventListener("change", resize);
-    window.addEventListener("keydown", toggle);
-    return () => {
-      media.removeEventListener("change", resize);
-      window.removeEventListener("keydown", toggle);
-    };
-  }, []);
   const [refused, setRefused] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
 
@@ -105,7 +88,7 @@ export function GrowerDev() {
     const canvas = canvasRef.current;
     if (canvas === null) return;
     let cancelled = false;
-    createStage(canvas, { onError: (message) => { if (!cancelled) setBuildError(message); } }).then(
+    createStage(canvas, { poke: poke.events, onError: (message) => { if (!cancelled) setBuildError(message); } }).then(
       (stage) => {
         if (cancelled) { stage.dispose(); return; }
         stageRef.current = stage;
@@ -323,6 +306,28 @@ export function GrowerDev() {
   const tree = useMemo(() => exploring ? "Tree-Space Blend" : params.library?.name ?? sourceTree(params)?.name, [params, exploring]) ?? look.opened?.name ?? "Custom tree";
   const pending = params !== working && !refused;
   const age = params.family.age;
+  const poke = useLimbPoke(stageRef, exploring ? "Unavailable while blending" :
+    view === "leaf" ? "Choose Whole or Bare to push branches" :
+    measuring ? "Timing in progress" : growing ? "Growth in progress" :
+    !ready || refused || !stats ? "Waiting for a tree" : "", mobile && open);
+  useEffect(() => {
+    const media = matchMedia("(max-width: 960px)");
+    const resize = () => { setMobile(media.matches); setOpen(!media.matches || !!document.querySelector("dialog[open]")); };
+    const toggle = (event: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target instanceof HTMLTextAreaElement) return;
+      if (event.target instanceof HTMLInputElement && !["range", "checkbox"].includes(event.target.type)) return;
+      if (event.key.toLowerCase() === "h") setOpen(value => !value);
+      if (event.key === "Escape" && !poke.escape()) setOpen(false);
+    };
+    media.addEventListener("change", resize);
+    window.addEventListener("keydown", toggle);
+    return () => {
+      media.removeEventListener("change", resize);
+      window.removeEventListener("keydown", toggle);
+    };
+  }, [poke.escape]);
   const issue = !ready && webGpuIssue(buildError);
   const linkAlerts = <>
     {look.error && <div role="alert" className="glass">{look.error}
@@ -335,8 +340,9 @@ export function GrowerDev() {
   if (issue) return <WebGpuCard issue={issue}>{linkAlerts}</WebGpuCard>;
 
   return <main className={`gd${open ? " open" : ""}${exploring ? " exploring" : ""}`}>
-    <canvas className={refused ? "gd-canvas gd-refused" : "gd-canvas"} ref={canvasRef}
-      aria-label="Tree preview. Drag to orbit, shift-drag to pan, scroll to zoom."/>
+    <canvas className={refused ? "gd-canvas gd-refused" : poke.enabled ? "gd-canvas pushing" : "gd-canvas"} ref={canvasRef}
+      aria-label={`Tree preview. Drag to ${poke.enabled ? "push branches" : "orbit"}, shift-drag to pan, scroll to zoom.`}/>
+    <LimbPoke tool={poke} size={stats ? extent(stats.bounds) : 0}/>
     <header className="glass">
       <h1><Icon name="leaf"/>Telperion <span><span className="extra">· </span>Tree Studio</span></h1>
       <div className="summary line">
