@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OPENING_PARAMS } from "@telperion/render/params";
-import { applyPatch, branch, guardedOverrides, execute, getDials, loop, type Tools } from "./tools";
+import { applyPatch, branch, guardedOverrides, uncited, execute, getDials, loop, type Tools } from "./tools";
 import { exchange, pkce, providers, router } from "./providers";
 import { fromRecipe, recipe } from "../trees";
 import { rendered } from "./session";
@@ -100,5 +100,9 @@ it("requires a new citation when a saved recipe reintroduces a wood override",()
   expect(guardedOverrides(restored)).toEqual([wood]);
   expect(guardedOverrides(fromRecipe("?species=european-beech"))).toEqual([]);
   const old=branch([],0,params,"Fit",rows);
-  expect(branch([old],0,restored,"Restored").rows).toEqual({});
+  const link=branch([old],0,restored,"Restored");
+  expect(uncited(link)).toEqual([wood]);
+  const cited=branch([old,link],1,restored,"Studio",rows);
+  expect(cited.set).toEqual({});
+  expect(uncited(cited)).toEqual([]);
 });

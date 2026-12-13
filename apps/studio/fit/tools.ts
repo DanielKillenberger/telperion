@@ -52,6 +52,10 @@ export function guardedOverrides(params: GrowerParams) {
     .filter(path => path.startsWith("/traits/wood/"));
 }
 
+export function uncited(step: Step) {
+  return guardedOverrides(step.params).filter(path => !step.rows[path]);
+}
+
 export function applyPatch(base: GrowerParams, patch: Patch, source?: string) {
   if (!patch || typeof patch !== "object" || !Object.keys(patch).length) throw Error("empty-patch");
   let family = base.family;

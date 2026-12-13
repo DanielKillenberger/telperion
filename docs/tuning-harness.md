@@ -239,6 +239,7 @@ its individual available metrics in SI units and citations along that branch.
 If the generator changed, export refuses stale metrics until you run
 `tune eval oak --iter N`. Studio asks for a citation on manual physiology
 edits and when reopening a saved override. Links carry no citations.
+Re-enter the same value in Catalogue to cite an override from a link.
 Paired edits use the session brief for their sources.
 Browser exports use rendered bounds and foliage counts. No photos, chat or
 credentials are included. Check citations before sharing.

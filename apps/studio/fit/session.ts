@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type SetStateAction } from "r
 import type { Submitted } from "@telperion/render";
 import type { GrowerParams } from "@telperion/render/params";
 import { toFamily } from "@telperion/render/family";
-import { branch, changes, guardedOverrides, type Entry, type Payload, type Step, type Tools } from "./tools";
+import { branch, changes, guardedOverrides, uncited, type Entry, type Payload, type Step, type Tools } from "./tools";
 
 interface Snapshot {
   session:string;
@@ -140,9 +140,11 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
       }
       return;
     }
-    if (next.preset === current.current.preset && Object.keys(set).length === 0) return;
+    const unchanged = next.preset === current.current.preset && Object.keys(set).length === 0;
+    const missing = unchanged ? uncited(steps[head]) : [];
+    if (unchanged && !missing.length) return;
     const rows: Record<string,string> = {};
-    const guarded = next.preset !== current.current.preset ? guardedOverrides(next)
+    const guarded = unchanged ? missing : next.preset !== current.current.preset ? guardedOverrides(next)
       : Object.keys(set).filter(path => path.startsWith("/traits/wood/"));
     if (guarded.length) {
       const citation = window.prompt("Source for " + guarded.join(", "))?.trim();
@@ -207,7 +209,7 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
   function payload():Payload {
     if (local) return local.payload;
     if (params !== steps[head].params || !stage.stats || stage.working !== params || stage.busy || stage.error) throw Error("Wait for a successful build");
-    const missing = guardedOverrides(params).filter(path => !steps[head].rows[path]);
+    const missing = uncited(steps[head]);
     if (missing.length) throw Error("unsourced · " + missing.join(", ") + ". Cite the changes in Catalogue before export.");
     const {bounds,foliageInstances} = stage.stats;
     return {schema_revision:1,core_version:__FIT_CORE__,family:toFamily(params),
