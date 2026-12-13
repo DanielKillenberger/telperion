@@ -112,7 +112,7 @@ crate::catalogue::rows! {
             wire: 249,
             check: input(Site::Material, 99, "bark mature radius"),
             dial: bounded("material_mature_radius", "the metres of radius at which bark starts \
-                to turn old; zero leaves no wood old", [0.015, 0.03]),
+                to turn old; zero disables radius-based maturation", [0.015, 0.03]),
         },
         /// Metres. How much further the radius grows before the bark is wholly
         /// old; zero turns it at once.

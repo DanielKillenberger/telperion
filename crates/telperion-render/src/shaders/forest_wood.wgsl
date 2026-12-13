@@ -245,7 +245,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         mix(mat.bark.rgb, mat.bark_mature.rgb, age),
         mat.bark_mature.w > 0.0 || mat.bark_height.x > 0.0,
     );
-    let youth = 1.0 - smoothstep(mat.bark_shoot.w, max(2.0 * mat.bark_shoot.w, 1e-6), radius);
+    let youth = 1.0 - smoothstep(mat.bark_shoot.w, 2.0 * mat.bark_shoot.w, radius);
     let base_bark = select(old, mix(old, mat.bark_shoot.rgb, youth), mat.bark_shoot.w > 0.0);
 
     // A subpixel shoot has no resolved sides. Integrate down to the

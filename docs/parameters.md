@@ -1744,7 +1744,7 @@ Metres. The radius at which bark starts to turn old; zero leaves radius-based ma
 - real, m, [0, 2], default 0
 - read by plan, expand, draw; removed growth path: as the direct build
 - checked: Material site, rank 99, as invalid input `bark mature radius`
-- blend: linear; dial: `material_mature_radius` (the metres of radius at which bark starts to turn old; zero leaves no wood old), window its bounds (validated bound), steps 0.015 and 0.03
+- blend: linear; dial: `material_mature_radius` (the metres of radius at which bark starts to turn old; zero disables radius-based maturation), window its bounds (validated bound), steps 0.015 and 0.03
 
 ### `/material/matureSpan`
 

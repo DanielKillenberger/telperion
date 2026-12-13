@@ -150,6 +150,8 @@ fn older_material_documents_gain_only_inert_detail_defaults() {
         "cuticleGloss",
         "skyOcclusionStrength",
         "shootRadius",
+        "upperBarkHeight",
+        "upperBarkSpan",
         "plateCellScale",
         "plateElongation",
         "plateDome",
