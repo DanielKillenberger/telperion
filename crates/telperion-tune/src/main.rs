@@ -40,7 +40,7 @@ pub const USAGE: &str = "tune [--root DIR] <command>
   checkout <session> N
   diff <session> A B [--metrics-only]
   probe <session> [--rows GLOB]
-  sweep <session> --row PATH --steps K [--range LOW:HIGH] [--metrics-only]
+  sweep <session> --row PATH --steps K [--range LOW:HIGH] [--source S] [--metrics-only]
   look <session>
   promote <session> [--dry-run]";
 

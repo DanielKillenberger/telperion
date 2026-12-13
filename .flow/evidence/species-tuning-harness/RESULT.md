@@ -19,9 +19,10 @@ different value.
 | 40 | 44.1 to 50.7 ms | 8,697 | 0.099 s / 0.106 s | 0.981 s / 1.039 s |
 
 Every tree builds in under 100 ms, so each row is inside R15's bars of 2 s
-and 10 s. Also measured, once each: a probe of all 348 probed rows at age 40
-(silver-birch physiology, about 30,000 nodes at three seeds) took 5.2 s; the
-three picture tests take 4.6 to 7.2 s together.
+and 10 s. Also measured: a probe of the recovery session's HEAD at age 40
+(the 322 rows open without a source, each stepped both ways at one seed)
+takes 2.0 s over three runs; the three picture tests take 4.3 to 7.2 s
+together.
 
 ## R16 Recovery exercise
 
@@ -69,9 +70,11 @@ of the seven targets by itself.
 
 ## Checks run
 
-- `cargo test --profile ci -p telperion-tune`: 22 passed (protocol 7,
-  session 6, explore 3, promote 3, pictures 3), the pictures drawn on the
+- `cargo test --profile ci -p telperion-tune`: 25 passed (protocol 7,
+  session 6, edges 2, explore 3, promote 4, pictures 3), the pictures drawn on the
   RTX 3080.
+- `telperion-heavy 8 --threads 4 -- python3 scripts/gate.py` at 3ac223d99:
+  green, 1,341 passed and 53 skipped, the test run 234 s against 1,560 s.
 - `npx vitest run scripts/ci-key.test.mjs scripts/gate.test.mjs`: 33 passed.
 - A new preset promoted in place (`recovered-birch`, then removed): core
   compiled with the registration and a session started from the new preset.

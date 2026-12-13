@@ -105,7 +105,7 @@ fn visited(
 }
 
 pub fn sweep(root: &Path, args: &Args) -> Done {
-    args.only(&["--row", "--steps", "--range", "--metrics-only"])?;
+    args.only(&["--row", "--steps", "--range", "--source", "--metrics-only"])?;
     let s = Session::open(root, args.at(0, "<session>")?)?;
     let path = args
         .value("--row")
@@ -115,6 +115,11 @@ pub fn sweep(root: &Path, args: &Args) -> Done {
     let stated = args.value("--range").map(range).transpose()?;
     let (n, family, _) = head(&s)?;
     let (entry, _, kind) = rows::settable(path)?;
+    let cited = args.value("--source").is_some_and(|s| !s.trim().is_empty())
+        || s.brief.sourced.contains_key(path);
+    if path.starts_with(rows::GUARDED) && !cited {
+        return Err(rows::unsourced(path).into());
+    }
     let values = visited(entry, kind, steps, stated)?;
     let mut stage = match args.has("--metrics-only") {
         true => None,
@@ -151,22 +156,26 @@ pub fn sweep(root: &Path, args: &Args) -> Done {
     let mut reply = json!({"session": s.name, "iter": n, "row": path, "values": measured});
     if let Some(stage) = &mut stage {
         let seed = s.brief.seeds[0];
-        let trees: Vec<(String, Family)> = points
-            .into_iter()
-            .filter_map(|(value, point)| {
+        // A value that was refused, as a point or as a build, is no tree.
+        let built = |at: usize| reply["values"][at]["refused"].is_null();
+        let trees: Vec<(String, Family)> = (points.into_iter().enumerate())
+            .filter(|(at, _)| built(*at))
+            .filter_map(|(_, (value, point))| {
                 Some((
                     format!("{path} = {value}"),
                     pictures::seeded(&point.ok()?, seed),
                 ))
             })
             .collect();
-        let file = s
-            .dir
-            .join("sweep")
-            .join(format!("{}.png", path[1..].replace('/', "-")));
-        let image = pictures::row(pictures::lineup(stage, &trees)?);
-        image.write(&file).map_err(|why| refuse("io", why))?;
-        reply["image"] = json!(file.display().to_string());
+        if !trees.is_empty() {
+            let file = s
+                .dir
+                .join("sweep")
+                .join(format!("{}.png", path[1..].replace('/', "-")));
+            let image = pictures::row(pictures::lineup(stage, &trees)?);
+            image.write(&file).map_err(|why| refuse("io", why))?;
+            reply["image"] = json!(file.display().to_string());
+        }
     }
     Ok(reply)
 }

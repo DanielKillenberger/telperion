@@ -14,7 +14,7 @@ fn brief() -> Value {
         "$schema": DRAFT, "title": "brief", "type": "object", "additionalProperties": false,
         "description": "What a session starts from, is measured at and against, and looked at beside.",
         "properties": {
-            "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "id": {"type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
                 "description": "The preset id `promote` writes; the session's name where unstated."},
             "names": {"type": "object", "required": ["common", "scientific"],
                 "properties": {"common": {"type": "string"}, "scientific": {"type": "string"}},
@@ -80,7 +80,7 @@ fn metrics() -> Value {
         "range": {"type": "array"}, "value": {"type": ["number", "null"]},
         "status": {"enum": ["inside", "below", "above", "unmeasured"]},
         "distance": {"type": ["number", "null"],
-            "description": "Zero inside; outside, the gap to the nearer end in widths of the range."},
+            "description": "Zero inside; outside, the gap to the nearer end in widths of the range (of a point range, in the point's magnitude)."},
     }});
     json!({
         "$schema": DRAFT, "title": "metrics", "type": "object", "required": ["status", "generator", "age"],

@@ -37,6 +37,26 @@ fn init_refuses_what_it_cannot_start_and_creates_nothing() {
     let field = init(json!({"species": "birch"})).refused("bad-brief");
     assert_eq!(field["path"], "species");
     init(json!({"targets": {"height_m": [9, 3]}})).refused("bad-brief");
+    // A field of the wrong shape is refused, never read as unstated.
+    let listed = init(json!({"targets": ["height_m"]})).refused("bad-brief");
+    assert_eq!(listed["path"], "targets");
+    init(json!({"sourced": "Ross 2010"})).refused("bad-brief");
+    // An id core could not name a variant after, and a name its registry
+    // could not hold in a string.
+    for id in ["3-oak", "grey--alder", "grey-alder-", "Grey-alder"] {
+        let refused = init(json!({"id": id})).refused("bad-brief");
+        assert_eq!(refused["path"], "id", "{id}");
+    }
+    for common in [
+        "Grey \"speckled\" alder",
+        "Grey alder\n# note",
+        "back\\slash",
+        " ",
+    ] {
+        let names = json!({"common": common, "scientific": "Alnus incana"});
+        let refused = init(json!({"id": "grey-alder", "names": names})).refused("bad-brief");
+        assert_eq!(refused["path"], "names", "{common}");
+    }
     let missing = root.tune(&[
         "init",
         "s",
@@ -189,6 +209,28 @@ fn a_refused_patch_makes_no_iteration() {
     assert_eq!(root.text(".tune/s/ledger.jsonl").lines().count(), 1);
 
     // A physiology row moves under the citation given, or the brief's.
+    // An option's value is never the option after it.
+    let flag = patch(&[
+        "--set",
+        "/traits/wood/rhoDry=600",
+        "--source",
+        "--note",
+        "x",
+    ]);
+    assert_eq!(flag.code, 2, "{}", flag.json);
+    assert_eq!(
+        root.tune(&[
+            "patch",
+            "s",
+            "--set",
+            "/traits/wood/rhoDry=600",
+            "--source",
+            "--metrics-only"
+        ])
+        .code,
+        2
+    );
+    assert!(!root.path(".tune/s/iter/1").exists());
     let cited = patch(&["--set", "/traits/wood/rhoDry=600", "--source", "Zanne 2009"]).ok();
     assert_eq!(cited["iter"], 1);
     let sources = &root.json(".tune/s/iter/1/patch.json")["sources"];
@@ -226,6 +268,40 @@ fn a_build_the_generator_refuses_is_recorded_and_head_stays() {
     assert_eq!(log["head"], 0);
     assert_eq!(log["entries"][1]["status"], "refused");
     assert_eq!(log["entries"][1]["set"]["/canopy/maxInstances"], 1);
+
+    // Asked again, the iteration answers with the refusal it was kept
+    // with; measured again by another generator, its ledger entry carries
+    // the refusal and no distance.
+    let again = root.tune(&["eval", "s", "--iter", "1"]);
+    assert_eq!(again.json["iter"], 1);
+    assert!(again.refused("build-refused")["message"]
+        .as_str()
+        .unwrap()
+        .contains("foliage instance budget"));
+    let mut old = metrics.clone();
+    old["generator"] = json!("0000000000000000");
+    root.write(".tune/s/iter/1/metrics.json", &old.to_string());
+    root.tune(&["eval", "s", "--iter", "1"])
+        .refused("build-refused");
+    let log = root.tune(&["log", "s"]).ok();
+    let last = log["entries"].as_array().unwrap().last().unwrap();
+    let said: Vec<&String> = last.as_object().unwrap().keys().collect();
+    assert_eq!(
+        said,
+        [
+            "at",
+            "event",
+            "generator",
+            "iter",
+            "refusal",
+            "status",
+            "was"
+        ]
+    );
+    assert_eq!(
+        root.json(".tune/s/iter/1/metrics.json")["generator"],
+        metrics["generator"]
+    );
 
     // It is no tree to stand on or step from, and the next step takes the next number.
     root.tune(&["checkout", "s", "1"])

@@ -158,16 +158,13 @@ fn across(seeds: &BTreeMap<u32, Value>) -> (Flat, BTreeMap<String, [f64; 2]>) {
     (mean, spread)
 }
 
-/// How far `value` lies outside `[low, high]`, in widths of the range (in
-/// the end's own magnitude where the range is a point); zero inside.
+/// How far `value` lies outside `[low, high]`, in widths of the range;
+/// zero inside. Where the range is a point the gap is told in the point's
+/// own magnitude, and as it stands where that point is zero.
 fn distance(value: f64, [low, high]: [f64; 2]) -> f64 {
     let gap = (low - value).max(value - high).max(0.0);
-    let width = high - low;
-    let scale = match width > 0.0 {
-        true => width,
-        false => low.abs().max(f64::MIN_POSITIVE),
-    };
-    gap / scale
+    let scale = [high - low, low.abs()].into_iter().find(|s| *s > 0.0);
+    gap / scale.unwrap_or(1.0)
 }
 
 /// Each target judged against the seeds' mean: where the mean stands and

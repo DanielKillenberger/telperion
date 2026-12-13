@@ -60,6 +60,23 @@ pub fn moved(before: &Value, after: &Value) -> Value {
     out
 }
 
+/// A ledger entry with what a measurement came to: the fields it has, so a
+/// refused build carries its refusal and no distance.
+fn outcome(mut entry: Value, metrics: &Value) -> Value {
+    for field in ["status", "generator", "distance", "met", "refusal"] {
+        if !metrics[field].is_null() {
+            entry[field] = metrics[field].clone();
+        }
+    }
+    entry
+}
+
+/// The refusal of a build the generator refused, kept as iteration `n`.
+fn unbuilt(metrics: &Value, n: u64) -> Stop {
+    let why = metrics["refusal"].as_str().unwrap_or_default();
+    Refusal::new("build-refused", why).recorded(n).into()
+}
+
 /// Writes iteration `n`: its point, its patch, its metrics and its
 /// pictures, and its line in the ledger.
 fn keep(
@@ -85,12 +102,7 @@ fn keep(
     }
     let mut entry = patch.clone();
     entry["event"] = json!("iter");
-    for field in ["status", "generator", "distance", "met", "refusal"] {
-        if !metrics[field].is_null() {
-            entry[field] = metrics[field].clone();
-        }
-    }
-    s.record(entry)?;
+    s.record(outcome(entry, metrics))?;
     reply["session"] = json!(s.name);
     reply["iter"] = json!(n);
     reply["parent"] = patch["parent"].clone();
@@ -207,35 +219,42 @@ pub fn patch(root: &Path, args: &Args) -> Done {
     let family = rows::lay(&from, &changes)?;
     let point = session::point_text(&family)?;
     let mut stage = device(args.has("--metrics-only"))?;
-    let n = s.next();
+    let n = s.claim()?;
     let set: serde_json::Map<String, Value> =
         changes.iter().map(|c| (c.path.clone(), c.wire())).collect();
     let record = json!({
         "iter": n, "parent": parent, "set": set, "note": args.value("--note"),
         "sources": sources(&changes, source, &s),
     });
-    let metrics = match measured(&family, &s.brief) {
-        Ok(metrics) => metrics,
-        Err(refused) => {
-            keep(&s, n, &point, &record, &refused, None)?;
-            let why = refused["refusal"].as_str().unwrap_or_default().to_string();
-            return Err(Refusal::new("build-refused", why).recorded(n).into());
-        }
-    };
-    let drawn = match &mut stage {
-        Some(stage) => Some(pictures::contact(
-            stage,
-            &references(&s)?,
-            &family,
-            Some(&from),
-            &s.brief.seeds,
-        )?),
-        None => None,
-    };
-    let mut reply = keep(&s, n, &point, &record, &metrics, drawn)?;
-    s.set_head(n)?;
-    reply["moved"] = moved(&s.metrics(parent)?, &metrics);
-    Ok(reply)
+    let made = (|| {
+        let metrics = match measured(&family, &s.brief) {
+            Ok(metrics) => metrics,
+            Err(refused) => {
+                keep(&s, n, &point, &record, &refused, None)?;
+                return Err(unbuilt(&refused, n));
+            }
+        };
+        let drawn = match &mut stage {
+            Some(stage) => Some(pictures::contact(
+                stage,
+                &references(&s)?,
+                &family,
+                Some(&from),
+                &s.brief.seeds,
+            )?),
+            None => None,
+        };
+        let mut reply = keep(&s, n, &point, &record, &metrics, drawn)?;
+        s.set_head(n)?;
+        reply["moved"] = moved(&s.metrics(parent)?, &metrics);
+        Ok(reply)
+    })();
+    if made.is_err() {
+        // A number nothing was kept under is free again; a refused build,
+        // which was kept, holds its own.
+        let _ = std::fs::remove_dir(s.iter(n));
+    }
+    made
 }
 
 /// The views `eval` was asked for, each one it has.
@@ -337,10 +356,11 @@ pub fn eval(root: &Path, args: &Args) -> Done {
         let was = metrics["generator"].clone();
         metrics = measured(&s.point(n)?, &s.brief).unwrap_or_else(|refused| refused);
         session::write_json(&s.iter(n).join("metrics.json"), &metrics)?;
-        s.record(json!({
-            "event": "measured", "iter": n, "was": was, "generator": GENERATOR,
-            "status": metrics["status"], "distance": metrics["distance"], "met": metrics["met"],
-        }))?;
+        let entry = json!({"event": "measured", "iter": n, "was": was});
+        s.record(outcome(entry, &metrics))?;
+    }
+    if metrics["status"] != "ok" {
+        return Err(unbuilt(&metrics, n));
     }
     let mut reply = summary(&metrics);
     reply["session"] = json!(s.name);

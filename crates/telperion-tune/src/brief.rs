@@ -54,10 +54,34 @@ fn bad(field: &str, why: &str) -> Refusal {
     Refusal::new("bad-brief", format!("the brief's {field} {why}")).at(field)
 }
 
-/// A name in lowercase letters, digits and dashes: a session, a preset id.
+/// A name in lowercase letters and digits, its words joined by single
+/// dashes and its first a letter: a session, and a preset id, which core
+/// turns into a variant word by word.
 pub fn named(name: &str) -> bool {
-    let plain = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-';
-    !name.is_empty() && !name.starts_with('-') && name.bytes().all(plain)
+    let plain = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
+    let word = |word: &str| !word.is_empty() && word.bytes().all(plain);
+    name.starts_with(|first: char| first.is_ascii_lowercase()) && name.split('-').all(word)
+}
+
+/// Whether a species' name can stand in the registry's line and in its
+/// value file's first comment as it is written.
+fn plain(name: &str) -> bool {
+    let breaks = |c: char| c == '"' || c == '\\' || c.is_control();
+    !name.trim().is_empty() && !name.contains(breaks)
+}
+
+/// The rows the brief states under `field`, which is an object where it is
+/// there at all.
+fn table<'a>(
+    value: &'a Value,
+    field: &str,
+    why: &str,
+) -> Result<Vec<(&'a String, &'a Value)>, Refusal> {
+    match &value[field] {
+        Value::Null => Ok(Vec::new()),
+        Value::Object(rows) => Ok(rows.iter().collect()),
+        _ => Err(bad(field, why)),
+    }
 }
 
 fn range(name: &str, value: &Value) -> Result<[f64; 2], Refusal> {
@@ -92,7 +116,7 @@ impl Brief {
                 .ok_or_else(|| {
                     bad(
                         "id",
-                        "is a preset id in lowercase letters, digits and dashes",
+                        "is a preset id: lowercase words joined by dashes, a letter first",
                     )
                 })?,
         };
@@ -100,8 +124,13 @@ impl Brief {
             Value::Null => None,
             v => Some(
                 (v["common"].as_str().zip(v["scientific"].as_str()))
+                    .filter(|(c, s)| plain(c) && plain(s))
                     .map(|(c, s)| [c.to_string(), s.to_string()])
-                    .ok_or_else(|| bad("names", "states `common` and `scientific`"))?,
+                    .ok_or_else(|| {
+                        let why = "states `common` and `scientific`, each a name \
+                            without quotes, backslashes or line breaks";
+                        bad("names", why)
+                    })?,
             ),
         };
         let mut base = Vec::new();
@@ -138,7 +167,7 @@ impl Brief {
                 .ok_or_else(|| bad("ages", "is a list of whole numbers of years"))?,
         };
         let mut targets = BTreeMap::new();
-        for (metric, stated) in value["targets"].as_object().into_iter().flatten() {
+        for (metric, stated) in table(value, "targets", "maps a metric to its [low, high]")? {
             targets.insert(metric.clone(), range(metric, stated)?);
         }
         let references = match &value["references"] {
@@ -148,7 +177,7 @@ impl Brief {
                 .ok_or_else(|| bad("references", "is a list of image paths"))?,
         };
         let mut sourced = BTreeMap::new();
-        for (row, source) in value["sourced"].as_object().into_iter().flatten() {
+        for (row, source) in table(value, "sourced", "maps a row to its citation")? {
             if catalogue::entry(row).is_none() {
                 let why = format!("the brief's sourced row {row} is not a catalogue row");
                 return Err(Refusal::new("unknown-row", why).at(row.as_str()));
@@ -191,19 +220,28 @@ impl Brief {
         Ok(family)
     }
 
-    /// The brief as the session keeps it, its references named as `kept`.
+    /// The brief as the session keeps it, its references named as `kept`:
+    /// a brief again, with no field it did not state an answer for.
     pub fn kept(&self, kept: &[String]) -> Value {
         let base: serde_json::Map<String, Value> = self
             .base
             .iter()
             .map(|(id, w)| (id.clone(), json!(w)))
             .collect();
-        json!({
-            "id": self.id,
-            "names": self.names.as_ref().map(|[c, s]| json!({"common": c, "scientific": s})),
-            "base": base, "seeds": self.seeds, "age": self.age, "ages": self.ages,
-            "targets": self.targets, "references": kept, "sourced": self.sourced,
-        })
+        let mut brief = json!({
+            "id": self.id, "base": base, "seeds": self.seeds, "targets": self.targets,
+            "references": kept, "sourced": self.sourced,
+        });
+        if let Some([common, scientific]) = &self.names {
+            brief["names"] = json!({"common": common, "scientific": scientific});
+        }
+        if let Some(age) = self.age {
+            brief["age"] = json!(age);
+        }
+        if !self.ages.is_empty() {
+            brief["ages"] = json!(self.ages);
+        }
+        brief
     }
 }
 

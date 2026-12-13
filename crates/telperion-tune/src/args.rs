@@ -22,7 +22,7 @@ impl Args {
                 args.options.push((word, None));
             } else {
                 let value = words
-                    .next()
+                    .next_if(|next| !next.starts_with("--"))
                     .ok_or_else(|| Stop::Usage(format!("{word} needs a value")))?;
                 args.options.push((word, Some(value)));
             }

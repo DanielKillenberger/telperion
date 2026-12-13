@@ -94,6 +94,7 @@ fn promote_writes_a_shipped_preset_over_its_file_and_keeps_its_comments() {
     assert_eq!(dry["format"], Value::Null);
     assert_eq!(dry["file"], BIRCH);
     assert_eq!(dry["rows"], json!({"/age": [40.0, 8.0], REACH: [was, 1.0]}));
+    assert_eq!(dry["sources"], json!({}), "no physiology row moved");
     let pins: Vec<&str> = (dry["pins"].as_array().unwrap().iter())
         .map(|pin| pin["path"].as_str().unwrap())
         .collect();
@@ -186,17 +187,87 @@ fn promote_registers_a_new_preset_as_a_table_in_work() {
     assert!(registered.contains("            \"grey-alder\" => Some(Self::GreyAlder),\n"));
     assert_eq!(registered.lines().count(), registry.lines().count() + 5);
 
-    // A second new preset takes the id after it, in the table that now holds one.
-    let brief = json!({
-        "id": "wych-elm", "names": {"common": "Wych elm", "scientific": "Ulmus glabra"},
-        "seeds": [1], "age": 8,
-    });
-    root.init("elm", &brief);
-    root.tune(&["promote", "elm"]).ok();
-    let both = root.text(REGISTRY);
-    let second = format!(
-        "{entry}    ({}, \"wych-elm\", \"Wych elm\", \"Ulmus glabra\"),\n];",
+    // A second new preset takes the id after it, in the table as rustfmt
+    // leaves one short entry: on one line, with no comma after it.
+    let folded = format!("= &[{}];", entry.trim().trim_end_matches(','));
+    root.write(
+        REGISTRY,
+        &registered.replace(&format!("= &[\n{entry}];"), &folded),
+    );
+    let promote = |session: &str, id: &str, common: &str, scientific: &str| {
+        let names = json!({"common": common, "scientific": scientific});
+        root.init(
+            session,
+            &json!({"id": id, "names": names, "seeds": [1], "age": 8}),
+        );
+        root.tune(&["promote", session])
+    };
+    promote("elm", "wych-elm", "Wych elm", "Ulmus glabra").ok();
+    let elm = format!(
+        "    ({}, \"wych-elm\", \"Wych elm\", \"Ulmus glabra\"),\n",
         free + 1
     );
-    assert!(both.contains(&second), "{both}");
+    let two = format!("{},\n{elm}];", folded.trim_end_matches("];"));
+    assert!(
+        root.text(REGISTRY).contains(&two),
+        "{}",
+        root.text(REGISTRY)
+    );
+    // And a third, in the table as rustfmt lays out two: an entry a line.
+    let laid = format!("= &[\n{entry}{elm}];");
+    root.write(REGISTRY, &root.text(REGISTRY).replace(&two, &laid));
+    promote("maple", "field-maple-2", "Field maple", "Acer campestre").ok();
+    let maple = format!(
+        "    ({}, \"field-maple-2\", \"Field maple\", \"Acer campestre\"),\n",
+        free + 2
+    );
+    let three = format!("= &[\n{entry}{elm}{maple}];");
+    assert!(
+        root.text(REGISTRY).contains(&three),
+        "{}",
+        root.text(REGISTRY)
+    );
+
+    // An id whose variant a preset already is cannot be registered.
+    let taken = promote("clash", "field-maple2", "Field maple", "Acer").refused("unregistered");
+    assert!(
+        taken["message"].as_str().unwrap().contains("FieldMaple2"),
+        "{taken}"
+    );
+}
+
+#[test]
+fn promote_moves_a_presets_physiology_only_under_a_source() {
+    let root = repository("promote-physiology");
+    // The birch's id on the baseline's wood: promoting it would overwrite
+    // sixteen sourced rows with the baseline's.
+    root.init(
+        "bare",
+        &json!({"id": "silver-birch", "seeds": [1], "age": 8}),
+    );
+    let before = root.text(BIRCH);
+    let refused = root
+        .tune(&["promote", "bare", "--dry-run"])
+        .refused("unsourced");
+    let bare = refused["admits"]["rows"].as_array().expect("the rows");
+    assert!(bare.len() >= 16, "{refused}");
+    assert_eq!(refused["path"], bare[0]);
+    root.tune(&["promote", "bare"]).refused("unsourced");
+    assert_eq!(root.text(BIRCH), before);
+
+    // A row a patch moved under a citation reaches the preset with it,
+    // through a later patch that cites nothing.
+    let brief =
+        json!({"id": "silver-birch", "base": {"silver-birch": 1.0}, "seeds": [1], "age": 8});
+    root.init("birch", &brief);
+    let cite = ["--set", "/traits/wood/rhoDry=520", "--source", "Zanne 2009"];
+    root.tune(&[&["patch", "birch", "--metrics-only"][..], &cite].concat())
+        .ok();
+    patch(&root, "birch", &format!("{REACH}=1.0"));
+    let done = root.tune(&["promote", "birch"]).ok();
+    assert_eq!(
+        done["sources"],
+        json!({"/traits/wood/rhoDry": "Zanne 2009"})
+    );
+    assert_eq!(done["rows"]["/traits/wood/rhoDry"][1], 520.0);
 }

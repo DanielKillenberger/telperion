@@ -1,7 +1,9 @@
 //! `probe`: what each row does at this point, without making an iteration.
 //! Every live row is stepped once each way at the first seed; a row whose
 //! steps move no metric is dormant here, and a row that answers says how
-//! many metrics moved, which moved most and what its targets did.
+//! many metrics moved, which moved most and what its targets did. A
+//! physiology row the brief gives no source is not stepped: it is listed as
+//! guarded.
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -76,7 +78,7 @@ fn share(before: Option<f64>, after: Option<f64>) -> f64 {
 }
 
 /// What a step did to the metrics: how many moved, the few that moved
-/// most, and each target metric among them as `[before, after]`.
+/// most, and every target metric as `[before, after]`.
 fn answer(base: &Flat, now: &Flat, targets: &BTreeMap<String, [f64; 2]>) -> Value {
     let mut moved: Vec<(&String, Option<f64>, Option<f64>)> = now
         .iter()
@@ -89,10 +91,10 @@ fn answer(base: &Flat, now: &Flat, targets: &BTreeMap<String, [f64; 2]>) -> Valu
         .take(LARGEST)
         .map(|(name, before, after)| json!({"metric": name, "from": before, "to": after}))
         .collect();
-    let aimed: Map<String, Value> = moved
-        .iter()
-        .filter(|(name, ..)| targets.contains_key(*name))
-        .map(|(name, before, after)| ((*name).clone(), json!([before, after])))
+    let at = |metrics: &Flat, name: &String| metrics.get(name).copied().flatten();
+    let aimed: Map<String, Value> = targets
+        .keys()
+        .map(|name| (name.clone(), json!([at(base, name), at(now, name)])))
         .collect();
     json!({"moved": moved.len(), "largest": largest, "targets": aimed})
 }
@@ -166,10 +168,12 @@ pub fn probe(root: &Path, args: &Args) -> Done {
     let glob = args.value("--rows").unwrap_or("*");
     let stated =
         |path: &str| rows::settable(path).is_err_and(|refusal| refusal.code == "brief-row");
-    let entries: Vec<Entry> = rows::live()
+    let open =
+        |e: &Entry| !e.path().starts_with(rows::GUARDED) || s.brief.sourced.contains_key(e.path());
+    let (entries, guarded): (Vec<Entry>, Vec<Entry>) = rows::live()
         .filter(|e| matches(glob, e.path()) && !stated(e.path()))
-        .collect();
-    if entries.is_empty() {
+        .partition(open);
+    if entries.is_empty() && guarded.is_empty() {
         let why = format!("no live row matches {glob}");
         return Err(Refusal::new("unknown-row", why).at(glob).into());
     }
@@ -191,8 +195,9 @@ pub fn probe(root: &Path, args: &Args) -> Done {
             Probed::Unset => unset.push(entry.path()),
         }
     }
+    let guarded: Vec<&str> = guarded.iter().map(|e| e.path()).collect();
     Ok(json!({
         "session": s.name, "iter": n, "seed": seed, "probed": entries.len(),
-        "rows": rows, "dormant": dormant, "drawn": drawn, "unset": unset,
+        "rows": rows, "dormant": dormant, "drawn": drawn, "unset": unset, "guarded": guarded,
     }))
 }

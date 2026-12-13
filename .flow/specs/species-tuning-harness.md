@@ -40,7 +40,9 @@ owner at a terminal.
   `patch.json`, `metrics.json`, images). The brief states the base (presets
   and weights), seeds, the target age, targets by metric, reference images and
   sourced rows. An unknown preset, metric or row is refused by name and
-  nothing is created; so is a session that exists.
+  nothing is created; so is a session that exists, a field of the wrong
+  shape, an id core could not name a variant after, and a name the registry
+  could not hold as it is written.
 - **R5 `dials [--group G]`.** Lists every row a stage reads
   (`catalogue::entries()` whose `reads` is not empty) with its path, kind,
   unit, bounds, meaning, dormancy text, current value and its span across the
@@ -54,7 +56,8 @@ owner at a terminal.
   row); `/age` or `/skeleton/seed`, which the brief states `[inferred]`; and
   a `/traits/wood` row with no source (`--source`, or the row listed in the
   brief's `sourced`). Form, canopy, leaf, material and surface rows need no
-  source.
+  source. An option's value is never the option after it: `--source
+  --metrics-only` is a usage error, not a citation.
 - **R7 `patch <session> --set PATH=V [--from N] [--note T] [--source S]
   [--metrics-only]`.** Creates the next iteration from HEAD or `--from`:
   metrics for every brief seed at the target age and their mean, the crown
@@ -76,10 +79,13 @@ owner at a terminal.
   each way from HEAD at the first seed and makes no iteration. Each step
   reports how many metrics moved, the three that moved most and every target
   metric as `[before, after]`. A row whose steps move no metric is listed as
-  dormant at this point, a row only the draw stage reads as drawn, and an
-  option that holds no value as unset.
+  dormant at this point, a row only the draw stage reads as drawn, an
+  option that holds no value as unset, and a `/traits/wood` row the brief
+  gives no source as guarded, not stepped.
 - **R12 `sweep <session> --row PATH --steps K`.** Metrics at K values along
-  one row and one strip image of them.
+  one row and one strip image of them. A value the generator refuses is
+  reported beside the others and left out of the strip. A `/traits/wood` row
+  is swept only with a source, as it is patched.
 - **R13 `look <session>`.** Writes HEAD as a Studio look,
   `apps/studio/looks/<session>.json`, in the schema `packages/render/look.ts`
   opens.
@@ -89,7 +95,10 @@ owner at a terminal.
   it back and refuses a file that is not the same family; registers a new id
   under `IN_WORK` and names the format command to run after it; records no
   verdict; and lists the pins expected to move. `--dry-run` writes nothing
-  and reports the same.
+  and reports the same. A HEAD whose `/traits/wood` rows differ from the
+  preset's file in a row with no source (no patch on the way to HEAD cited
+  it and the brief does not list it) is refused with the rows named; the
+  reply gives the citation of each such row it does write.
 - **R15 Timings.** Measured on the RTX 3080 and recorded in
   `.flow/evidence/species-tuning-harness/`: a metrics-only patch of 3 seeds at
   1 age takes at most 2 s for a tree that builds in under 100 ms, and a default
@@ -116,7 +125,12 @@ owner at a terminal.
 
 - **Physiology guard** (owner, from scout `s-499`): the 26 `/traits/wood`
   rows (density, stiffness, leaf mass) move only with a cited source. Counted:
-  `traits_wood.rs` declares 26 rows.
+  `traits_wood.rs` declares 26 rows. The guard holds wherever a tree is grown
+  at another value of such a row or a preset gains one (review round 1):
+  `patch` and `sweep` want `--source` or the brief's `sourced`, `probe` steps
+  only the rows the brief lists, and `promote` refuses a physiology row that
+  reaches the preset's file with no citation on the way, which is what a
+  session for one species started from another's base would otherwise write.
 - **Old tuner** (owner): `tune` is built beside `telperion-jev`. The preset
   registration helper in `crates/telperion-jev/src/runner/preset.rs` is not
   moved: it registers under `CATALOGUE` and uses `regex`, where `promote`
@@ -148,13 +162,17 @@ owner at a terminal.
   of 36 metrics each. Each step carries the count that moved, the three
   largest and the target metrics, so the agent that asked can read the reply;
   `sweep` and `patch --metrics-only` give every metric of a chosen row. It
-  steps at the first seed only: a full probe at age 40 takes 5 s (measured),
-  and three seeds would triple it.
+  steps at the first seed only: a full probe at age 40 takes 2 s (measured,
+  322 rows), and three seeds would triple it.
 - **Target distance.** Zero inside the range; outside, the gap to the nearer
   end over the range's width (over the end's magnitude where the range is a
-  point). A session's distance is the largest of its targets'.
+  point, and the plain gap where that point is zero, so the distance is
+  always a number). A session's distance is the largest of its targets'.
 - **The brief's age becomes the preset's.** A session is measured at one
   age, so `/age` is the brief's row, never a patch's, and `promote` writes it.
+- **One iteration, one number.** A patch takes its number by making the
+  iteration's directory, so two patches run at once keep two iterations
+  (review round 1); a number nothing was kept under is given back.
 - **A registered preset needs `cargo fmt`.** Found by promoting a new id in
   place: the registry compiled and the new preset served as a session's base,
   but rustfmt folds a one-entry `IN_WORK` onto one line, so `cargo fmt

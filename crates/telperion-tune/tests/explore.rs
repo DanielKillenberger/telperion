@@ -128,18 +128,49 @@ fn probe_steps_each_row_both_ways_and_makes_no_iteration() {
         bark["probed"].as_u64().unwrap()
     );
 
+    // Every live row but the brief's two is stepped or named as guarded:
+    // the physiology rows, which this brief gives no source.
     let all = root.tune(&["probe", "s"]).ok();
     let live = root.tune(&["dials"]).ok()["live"].as_u64().unwrap();
-    assert_eq!(
-        all["probed"].as_u64().unwrap(),
-        live - 2,
-        "every live row but the brief's two"
-    );
+    let count = |kind: &str| all[kind].as_array().unwrap().len() as u64;
+    assert_eq!(count("guarded"), 26);
+    assert!((all["guarded"].as_array().unwrap().iter())
+        .all(|path| path.as_str().unwrap().starts_with("/traits/wood/")));
+    assert_eq!(all["probed"].as_u64().unwrap(), live - 2 - 26);
     let sorted: u64 = ["rows", "dormant", "drawn", "unset"]
         .iter()
-        .map(|kind| all[kind].as_array().unwrap().len() as u64)
+        .map(|kind| count(kind))
         .sum();
-    assert_eq!(sorted, live - 2);
+    assert_eq!(sorted, live - 2 - 26);
+    // Every step names every target, moved or not.
+    let steps: Vec<&Value> = (all["rows"].as_array().unwrap().iter())
+        .flat_map(|row| [&row["down"], &row["up"]])
+        .filter(|step| step["moved"].is_number())
+        .collect();
+    assert!(steps
+        .iter()
+        .all(|step| step["targets"]["height_m"][0] == height));
+    assert!(steps
+        .iter()
+        .any(|step| step["targets"]["height_m"][1] == height));
+    assert!(steps
+        .iter()
+        .any(|step| step["targets"]["height_m"][1] != height));
+
+    // A physiology row is stepped where the brief gives its source.
+    let wood = root.tune(&["probe", "s", "--rows", "/traits/wood/rhoDry"]);
+    let wood = wood.ok();
+    assert_eq!((&wood["probed"], &wood["rows"]), (&json!(0), &json!([])));
+    assert_eq!(wood["guarded"], json!(["/traits/wood/rhoDry"]));
+    let sourced = json!({"/traits/wood/rhoDry": "Zanne 2009"});
+    root.init(
+        "cited",
+        &json!({"seeds": [1], "age": 8, "sourced": sourced}),
+    );
+    let wood = root.tune(&["probe", "cited", "--rows", "/traits/wood/*"]);
+    let wood = wood.ok();
+    assert_eq!(wood["probed"], 1);
+    assert_eq!(wood["guarded"].as_array().unwrap().len(), 25);
 
     root.tune(&["probe", "s", "--rows", "/no/such/*"])
         .refused("unknown-row");
@@ -204,6 +235,12 @@ fn sweep_measures_a_row_at_each_value_and_makes_no_iteration() {
         .unwrap()
         .contains("foliage instance budget"));
     assert!(refused["values"][1]["metrics"]["height_m"].is_number());
+
+    // A physiology row is walked under a citation, as it is patched.
+    let density = ["--row", "/traits/wood/rhoDry", "--steps", "2"];
+    sweep(&density).refused("unsourced");
+    let cited = sweep(&[&density[..], &["--source", "Zanne 2009"]].concat()).ok();
+    assert_eq!(cited["values"].as_array().unwrap().len(), 2);
 
     assert_eq!(sweep(&[&row[..], &["--steps", "1"]].concat()).code, 2);
     assert_eq!(sweep(&["--steps", "3"]).code, 2);

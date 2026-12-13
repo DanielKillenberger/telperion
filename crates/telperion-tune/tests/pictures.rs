@@ -218,4 +218,21 @@ fn eval_diff_and_sweep_draw_what_they_are_asked_for() {
     let image = swept["image"].as_str().expect("the strip of the sweep");
     assert!(image.ends_with(".tune/s/sweep/traits-form-shootMaxM.png"));
     assert_eq!(size(image), strip, "three values are three tiles");
+
+    // A value the generator refuses is told and left out of the strip.
+    let budget = [
+        "sweep",
+        "s",
+        "--row",
+        "/canopy/maxInstances",
+        "--steps",
+        "2",
+        "--range",
+        "1:400000",
+    ];
+    let swept = root.tune(&budget).ok();
+    assert!(swept["values"][0]["refused"].is_string());
+    assert!(swept["values"][1]["metrics"]["height_m"].is_number());
+    let (width, height) = size(swept["image"].as_str().expect("the tree that built"));
+    assert_eq!((width, height), (480 + 2 * 8, strip.1), "one tile");
 }

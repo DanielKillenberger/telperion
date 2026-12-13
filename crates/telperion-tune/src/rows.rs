@@ -136,16 +136,21 @@ pub fn admit(set: &str, sourced: &dyn Fn(&str) -> bool) -> Result<Change, Refusa
         Err(Refused::Kind | Refused::Unknown) => return Err(wrong()),
     }
     if path.starts_with(GUARDED) && !sourced(path) {
-        let why = format!("{path} is a physiology row and moves only with a cited source");
-        return Err(Refusal::new("unsourced", why)
-            .at(path)
-            .admits("--source <citation>, or the row listed in the brief's `sourced`"));
+        return Err(unsourced(path));
     }
     Ok(Change {
         path: path.to_string(),
         kind,
         value,
     })
+}
+
+/// The refusal of a physiology row that carries no source.
+pub fn unsourced(path: &str) -> Refusal {
+    let why = format!("{path} is a physiology row and moves only with a cited source");
+    Refusal::new("unsourced", why)
+        .at(path)
+        .admits("--source <citation>, or the row listed in the brief's `sourced`")
 }
 
 /// The changes as the partial wire object `params::overlay` lays.

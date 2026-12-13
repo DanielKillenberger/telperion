@@ -40,8 +40,8 @@ is refused by name.
 
 | Field | Meaning | Unstated |
 |---|---|---|
-| `id` | the preset id `promote` writes | the session's name |
-| `names` | `{"common", "scientific"}`, what a new id registers under | `promote` of a new id is refused |
+| `id` | the preset id `promote` writes: lowercase words joined by dashes, a letter first | the session's name |
+| `names` | `{"common", "scientific"}`, what a new id registers under; no quotes, backslashes or line breaks | `promote` of a new id is refused |
 | `base` | preset id to weight; the session starts at their weighted centroid | the baseline preset |
 | `seeds` | the seeds every iteration is grown at | `[1, 2, 3]` |
 | `age` | the age every iteration is measured at | the base's own |
@@ -64,22 +64,27 @@ is refused by name.
    moved, the three that moved most and every target metric as `[before,
    after]`. `dormant` lists the rows whose steps moved no metric here,
    `drawn` the rows only the draw stage reads (no metric can answer for
-   them; look at a picture), `unset` the options that hold no value.
+   them; look at a picture), `unset` the options that hold no value, and
+   `guarded` the physiology rows the brief gives no source, which are not
+   stepped.
 4. `tune sweep <session> --row PATH --steps K [--range LOW:HIGH]` measures K
    values of one row at every seed and draws them as one strip, without
    making an iteration. The range defaults to the row's span across the
-   shipped presets, then its bounds.
+   shipped presets, then its bounds. A value the generator refuses is told
+   beside the others and left out of the strip. A physiology row is swept
+   under `--source`, as it is patched.
 5. `tune patch <session> --set PATH=V [--set ...] [--note T]` makes the next
    iteration from HEAD (`--from N` from another): the metrics at every seed
    and their mean, the crown profile, each target's status and distance, and
    the contact sheet. `moved` lists every metric whose mean changed.
    `--metrics-only` skips the pictures.
-6. `tune log`, `tune checkout <session> N` and `tune diff <session> A B` go
+6. `tune log <session>`, `tune checkout <session> N` and `tune diff <session> A B` go
    back through the session: the ledger, HEAD moved to an earlier iteration,
    and the rows and metrics that separate two iterations with both drawn
    under one camera.
 7. `tune eval <session> [--iter N] --views whole,bare,leaf,clay,bark,crown,strip,ages,sheet`
-   draws the named views of an iteration into its folder.
+   draws the named views of an iteration into its folder. An iteration
+   the generator refused answers `build-refused` again.
 8. `tune look <session>` writes HEAD to `apps/studio/looks/<session>.json`
    and prints the Studio URL that opens it (`npm run dev` serves it).
 9. `tune promote <session> [--dry-run]` writes HEAD into core (below).
@@ -105,14 +110,21 @@ All of these are refused before a tree grows, and no iteration is made:
 A build the generator itself refuses is different: it is what happened, so
 it is recorded as an iteration with `status: "refused"`, the command exits
 `1` with `build-refused` and the iteration's number, and HEAD stays where it
-was. A refused iteration cannot be checked out or stepped from.
+was. A refused iteration cannot be checked out or stepped from. Two
+patches run at once take two numbers; HEAD is the one that finished last.
 
 **Physiology rows need a source.** The 26 `/traits/wood` rows (density,
 stiffness, respiration, leaf mass and the like) are measured facts about a
 species, never fitted by eye. A patch moves one only with `--source
 "<citation>"` or when the brief's `sourced` lists it; the citation is kept
-in the iteration's `patch.json`. Form, canopy, leaf, material and surface
-rows need none.
+in the iteration's `patch.json`. The same holds wherever a tree is grown at
+another value of such a row: `sweep` wants the source, and `probe` steps
+only the rows the brief lists. `promote` refuses, as `unsourced` and with
+the rows named, a HEAD whose physiology differs from the preset's file in a
+row that no patch on the way to HEAD cited and the brief does not list. That
+is the case when a session for one species started from another's base; a
+patch that sets each such row under `--source` cites it. Form, canopy, leaf,
+material and surface rows need none.
 
 ## Metrics, targets and the sheet
 
@@ -126,7 +138,9 @@ A reply's `metrics` is the mean over the seeds and `spread` each metric's
 lowest and highest seed.
 
 A target is inside its range, `below` or `above`. Its distance is zero
-inside and otherwise the gap to the nearer end in widths of the range. The
+inside and otherwise the gap to the nearer end in widths of the range (for
+a range that is one point, in that point's magnitude, and the plain gap
+where the point is zero). The
 session's `distance` is the largest of them and `met` says whether every
 target is inside.
 
@@ -152,7 +166,8 @@ differs, and `probe` and `sweep` refuse a stale HEAD until it has.
 the file as it stands: a row that moved takes its new value, every other
 line and every comment stays, and the brief's age becomes the preset's. It
 reads the file back and refuses one that is not HEAD. `--dry-run` reports
-the same and writes nothing.
+the same and writes nothing. `sources` gives the citation of each physiology
+row the file gains.
 
 A new id is registered in `crates/telperion-core/src/presets.rs` as a table
 in work (`IN_WORK`): reachable through `Preset`, never listed or served. Its
@@ -171,5 +186,5 @@ shipping a preset in work is `CATALOGUE`'s edit, made by hand.
 Measured on the RTX 3080 (Ryzen 9 5950X), `ci` profile, three seeds, by
 `.flow/evidence/species-tuning-harness/timings.py`: a metrics-only patch
 takes 0.01 to 0.10 s and a default patch with its sheet 0.80 to 0.98 s for
-trees that build in 3 to 50 ms. A probe of every live row at age 40 takes
-about 5 s; `--rows` narrows it.
+trees that build in 3 to 50 ms. A probe of the 322 rows open without a
+source takes about 2 s at age 40; `--rows` narrows it.

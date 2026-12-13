@@ -2,7 +2,8 @@
 //! the brief, the iterations, which of them is HEAD, and the ledger of what
 //! was done. An iteration is its point (a preset value file), the patch
 //! that made it and what it measured.
-use std::io::Write;
+use std::collections::BTreeMap;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -103,6 +104,20 @@ impl Session {
             .expect("a free number")
     }
 
+    /// Takes the next iteration's number for one command alone by making
+    /// its directory: a number another command took meanwhile is passed
+    /// over, so two patches at once keep two iterations.
+    pub fn claim(&self) -> Result<u64, Stop> {
+        loop {
+            let n = self.next();
+            match std::fs::create_dir(self.iter(n)) {
+                Ok(()) => return Ok(n),
+                Err(taken) if taken.kind() == ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(io(&self.iter(n), error)),
+            }
+        }
+    }
+
     /// The iteration a command names, HEAD where it names none; one that
     /// does not exist is refused by its number.
     pub fn named(&self, n: Option<u64>) -> Result<u64, Stop> {
@@ -143,6 +158,26 @@ impl Session {
             return Err(refuse("refused-iteration", why));
         }
         self.point(n)
+    }
+
+    /// The citation each physiology row carries at iteration `n`: the one
+    /// the nearest patch on the way to `n` moved it under, else the brief's.
+    pub fn cited(&self, n: u64) -> Result<BTreeMap<String, String>, Stop> {
+        let mut cited = BTreeMap::new();
+        let mut at = Some(n);
+        while let Some(n) = at {
+            let patch = self.patch(n)?;
+            for (row, source) in patch["sources"].as_object().into_iter().flatten() {
+                if let Some(source) = source.as_str() {
+                    cited.entry(row.clone()).or_insert(source.to_string());
+                }
+            }
+            at = patch["parent"].as_u64();
+        }
+        for (row, source) in &self.brief.sourced {
+            cited.entry(row.clone()).or_insert(source.clone());
+        }
+        Ok(cited)
     }
 
     /// Appends one entry to the ledger, stamped with the time.
