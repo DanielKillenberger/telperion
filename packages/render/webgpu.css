@@ -1,0 +1,76 @@
+.gpu-help {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  display: flex;
+  padding: clamp(12px, 3vw, 32px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  background: radial-gradient(ellipse at top, #243731, #0d1718 80%);
+  color: #c4d1cc;
+  font: 16px/1.5 system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+.gpu-help section {
+  box-sizing: border-box;
+  width: min(100%, 568px);
+  min-width: 0;
+  margin: auto;
+  padding: clamp(20px, 5vw, 36px);
+  background: linear-gradient(135deg, #1b2926, #141f1f);
+  border: 1px solid #ffffff25;
+  border-radius: 22px;
+  box-shadow: 0 20px 60px #0003;
+}
+
+.gpu-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #d2f29a;
+  font-weight: 650;
+  letter-spacing: .025em;
+}
+
+.gpu-help h1 {
+  margin: 18px 0 0;
+  font-size: clamp(25px, 5vw, 32px);
+  letter-spacing: -.03em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.gpu-help p { margin: 10px 0 0 }
+.gpu-help ul { margin: 24px 0; padding: 0 0 0 20px }
+.gpu-help li::marker { color: #b4d78a }
+.gpu-help li + li { margin-top: 14px }
+.gpu-help li strong { display: block }
+.gpu-help :is(h1, strong) { color: #f5f9f5 }
+.gpu-actions { display: flex; flex-wrap: wrap; gap: 10px }
+
+.gpu-help :is(button, input) {
+  border-radius: 12px;
+  color: #f5f9f5;
+  background: #ffffff0a;
+  border: 1px solid #ffffff38;
+  padding: 10px 16px;
+  font: inherit;
+}
+
+.gpu-help button { cursor: pointer; font-weight: 600 }
+.gpu-actions button:first-child { background: #d2f29a; color: #192515; min-width: 155px }
+.gpu-help button:hover { filter: brightness(1.12) }
+.gpu-help input { box-sizing: border-box; width: 100% }
+.gpu-help :focus-visible { outline: 2px solid #d2f29a; outline-offset: 3px }
+.gpu-help details { margin: 20px 0 0; border-top: 1px solid #ffffff20 }
+.gpu-help summary { padding: 12px 0; cursor: pointer }
+.gpu-help pre { white-space: pre-wrap; margin: 0 0 16px; font: 14px/1.5 monospace; user-select: all }
+.gpu-help a { font-size: 14px; color: #a8bab1; text-decoration: none }
+.gpu-help a:hover { text-decoration: underline }
+
+@media (max-width: 500px) {
+  .gpu-help { line-height: 1.4 }
+  .gpu-help ul { margin: 18px 0 }
+  .gpu-help button { flex: auto; padding-inline: 10px }
+}

@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./render.ts",
+    "./webgpu": "./webgpu.tsx",
     "./bindings": "./render/telperion_render.js",
     "./family": "./family.ts",
     "./rows": "./rows.ts",
