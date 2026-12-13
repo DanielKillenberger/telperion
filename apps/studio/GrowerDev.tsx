@@ -34,6 +34,7 @@ import { createStage, type Stage } from "@telperion/render/rust-stage";
 import { type Held, type Job, type Kind, release, stageRun } from "./grow-in";
 import { latestBuild } from "@telperion/render/latest-build";
 import { Lighting, Telemetry } from "./Lighting";
+import { Explorer, useExplorer, Weights } from "./Explorer";
 import { Dock, Icon } from "./Dock";
 import { changed, controls } from "@telperion/render/panel";
 import { fromRecipe, sourceTree } from "./trees";
@@ -46,7 +47,7 @@ import "./grower-dev.css";
 const BUILD_LIVE_MS = 80;
 const BUILD_SETTLE_MS = 250;
 
-export const tabs = ["Trees", "Studio", "Catalogue", "Light & Stage"] as const;
+export const tabs = ["Trees", "Explore", "Studio", "Catalogue", "Light & Stage"] as const;
 
 export function GrowerDev() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -122,7 +123,10 @@ export function GrowerDev() {
       return { params: OPENING_PARAMS, error: String(error) };
     }
   });
-  const [params, setParams] = useState<GrowerParams>(initialLink.params);
+  const [edited, setParams] = useState<GrowerParams>(initialLink.params);
+  const explorer = useExplorer(edited.seed);
+  const exploring = tab === "Explore";
+  const params = exploring ? explorer.params : edited;
   const [linkError, setLinkError] = useState(initialLink.error);
   // The seed box is free text so a half-typed number is not thrown
   // away mid-keystroke; `params.seed` only moves when it parses.
@@ -189,15 +193,18 @@ export function GrowerDev() {
        is the one number that says whether rebuilding per notch would
        hold the slider still. A tree at depth is still built at depth -
        this defers, it does not coarsen. */
-    if (lastBuildMs.current <= BUILD_LIVE_MS) {
+    if (!exploring && lastBuildMs.current <= BUILD_LIVE_MS) {
       build();
       return () => { cancelBuild?.(); };
     }
-    const handle = window.setTimeout(build, BUILD_SETTLE_MS);
+    const handle = window.setTimeout(() => {
+      if (exploring) stageRef.current?.frameNext();
+      build();
+    }, exploring && lastBuildMs.current <= 50 ? 16 : BUILD_SETTLE_MS);
     return () => { window.clearTimeout(handle); cancelBuild?.(); };
 
-    /* Frame once, off the first real tree, and then never again on the
-       camera's own initiative. A camera that re-frames whenever the
+    /* Outside Explore, frame once off the first real tree. Avoid moving the
+       camera on each dial edit. A camera that re-frames whenever the
        tree changes size follows the height dial around the room while
        it is being dragged, which reads as the room moving rather than
        the tree growing. "Once" belongs to the stage and is latched
@@ -280,9 +287,9 @@ export function GrowerDev() {
     }
   }, []);
 
-  const count = useMemo(() => controls(params.preset).flatMap(g => g.controls)
-    .filter(c => changed(c, params.family, params.preset)).length, [params]);
-  const tree = useMemo(() => sourceTree(params)?.name, [params]) ?? look.opened?.name ?? "Custom tree";
+  const count = useMemo(() => exploring ? 0 : controls(params.preset).flatMap(g => g.controls)
+    .filter(c => changed(c, params.family, params.preset)).length, [params, exploring]);
+  const tree = useMemo(() => exploring ? "Tree space" : sourceTree(params)?.name, [params, exploring]) ?? look.opened?.name ?? "Custom tree";
   const pending = params !== working && !refused;
   const age = params.family.age;
   const issue = !ready && webGpuIssue(buildError);
@@ -296,7 +303,7 @@ export function GrowerDev() {
   </>;
   if (issue) return <WebGpuCard issue={issue}>{linkAlerts}</WebGpuCard>;
 
-  return <main className={open ? "gd open" : "gd"}>
+  return <main className={`gd${open ? " open" : ""}${exploring ? " exploring" : ""}`}>
     <canvas className={refused ? "gd-canvas gd-refused" : "gd-canvas"} ref={canvasRef}
       aria-label="Tree preview. Drag to orbit, shift-drag to pan, scroll to zoom."/>
     <header className="glass">
@@ -321,10 +328,18 @@ export function GrowerDev() {
     </header>
     <aside className="glass" id="drawer" hidden={!open} aria-label="Tree tools">
       <div className="tabs">
-        {tabs.map(name => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>)}
+        {tabs.map(name => <button key={name} aria-pressed={tab === name} onClick={() => {
+          if (exploring && name !== tab) stageRef.current?.frameNext();
+          setTab(name);
+        }}>{name}</button>)}
       </div>
       <div className="scroll" key={tab}>
         {tab === "Trees" && <Trees state={look} params={params} apply={applyLook} select={loadPreset} count={count}/>}
+        {exploring && <Explorer model={explorer} take={() => {
+          setParams(params);
+          setSeedText(String(params.seed));
+          setTab("Studio");
+        }}/>}
         {tab === "Studio" && <Studio params={params} setParams={setParams}/>}
         {tab === "Catalogue" && <Dials params={params} setParams={setParams}/>}
         {tab === "Light & Stage" && scene && <Lighting scene={scene} change={changeScene}/>}
@@ -333,11 +348,11 @@ export function GrowerDev() {
         </div>
       </div>
     </aside>
-    <Dock key={loadAttempt} age={age} setAge={setAge} seed={seedText} setSeed={commitSeed} reroll={reroll}
+    {exploring ? <Weights weights={explorer.weights}/> : <Dock key={loadAttempt} age={age} setAge={setAge} seed={seedText} setSeed={commitSeed} reroll={reroll}
       view={view} setView={setView} frame={() => stageRef.current?.frame()}
       scene={scene} wind={windStrength => changeScene({windStrength})}
       busy={!ready || pending || refused} play={kind => submit(params, kind)}
-      progress={growing ?? (view === "leaf" && !stats?.foliageInstances ? "No foliage at this age" : null)} />
+      progress={growing ?? (view === "leaf" && !stats?.foliageInstances ? "No foliage at this age" : null)} />}
     <div className="errors">
       {linkAlerts}
       {sceneError && <div role="alert" className="glass">{sceneError}
@@ -345,11 +360,12 @@ export function GrowerDev() {
       </div>}
       {buildError && <div role="alert" className="glass">{buildError}
         {refused && <button className="accent" onClick={() => {
-          applyLook({ ...(working ?? OPENING_PARAMS) });
+          if (exploring) setTab("Studio");
+          else applyLook({ ...(working ?? OPENING_PARAMS) });
           setBuildError(null);
           setRefused(false);
           setLoadAttempt(n => n + 1);
-        }}>Restore {(working ?? OPENING_PARAMS).family.age}y tree</button>}
+        }}>Restore {(exploring ? edited : working ?? OPENING_PARAMS).family.age}y tree</button>}
         <button onClick={() => setLoadAttempt(n => n + 1)}>Retry build</button>
       </div>}
     </div>
