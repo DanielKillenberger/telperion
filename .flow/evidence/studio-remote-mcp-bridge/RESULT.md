@@ -79,6 +79,7 @@ inside the card at 390 px.
 |---|---|
 | `npm run typecheck` | pass |
 | `npm test` | 44 files, 383 tests pass after R7 and review round 6 (43 files, 373 tests at 1952bb5a7 and 868421b9d) |
+| `gate.py` on 12f9b7e01 (final code) | exit 1: node suite 44 files, 383 passed; package check passed; Rust core, wasm and tune skipped on green receipts; `rust-render`'s failed set reran 3 passed, 2 refused with "Parent device is lost". No file under `crates/` changed |
 | `wrangler deploy --dry-run` after R7 | pass, 117 KiB, both bindings listed |
 | `npm run site:build` | pass |
 | `generation_limit_guard`, `compile_size` | pass |
