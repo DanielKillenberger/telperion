@@ -71,8 +71,9 @@ fn every_preset_is_the_family_it_was() {
         // Two Trees redesign adds three rows and recalibrates both legends.
         // Root calibration appends wires 449–455 across the catalogue.
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
-        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 458.
-        7_842_891_179_657_670_766,
+        // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
+        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
+        10_275_201_574_052_662_292,
         "{}",
         digest(&text)
     );
@@ -146,8 +147,9 @@ fn every_walk_is_the_walk_it_was() {
         // Two Trees redesign adds three rows and recalibrates both legends.
         // Root calibration appends wires 449–455 across the catalogue.
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
-        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 458.
-        18_183_601_779_579_741_554,
+        // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
+        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
+        13_220_119_826_820_920_391,
         "{}",
         digest(&text)
     );
@@ -190,8 +192,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // Two Trees redesign adds three rows and recalibrates both legends.
         // Root calibration appends wires 449–455 across the catalogue.
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
-        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 458.
-        9_725_467_459_440_013_739,
+        // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
+        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
+        3_231_271_872_117_043_947,
         "{}",
         digest(&text)
     );
@@ -262,8 +265,9 @@ fn every_refusal_is_the_refusal_it_was() {
         // Two Trees redesign adds three rows and recalibrates both legends.
         // Root calibration appends wires 449–455 across the catalogue.
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
-        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 458.
-        8_088_023_197_688_593_941,
+        // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
+        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
+        8_124_008_888_880_812_481,
         "{}",
         digest(&text)
     );
