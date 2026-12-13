@@ -82,31 +82,35 @@ CI's render job is the first GPU run of this change.
 
 ## Verification
 
-Run on this machine, 13 Dec 2026, profile `ci`, at the commit that carries this file.
+The measurements above compare `11f1460fa` with this change on it. Master then moved to `23080aa02` (five pull requests, among them a growth change, #219) and was merged in; the tables were not re-measured on the merged tree, and the checks below were.
+
+Run on this machine, 13 Dec 2026, profile `ci`, on the merged tree.
 
 | Check | Result |
 |---|---|
 | `cargo fmt --all -- --check` | clean |
 | `cargo test --profile ci -p telperion-core --test generation_limit_guard` | 2 passed |
-| `cargo test --profile ci -p telperion-core --lib` | 575 passed, 38 ignored |
+| `cargo test --profile ci -p telperion-core --lib` | 585 passed, 38 ignored |
 | `cargo test --profile ci -p telperion-core --tests` | 0 failed |
-| `cargo test --profile ci -p telperion-core --no-default-features --lib` | 162 passed, 6 ignored |
+| `cargo test --profile ci -p telperion-core --no-default-features --lib` | 165 passed, 6 ignored |
 | `cargo test --profile ci -p telperion-wasm` | 16 passed |
 | `cargo test --profile ci -p telperion-render --lib -- compile_size shader_tests a_fine_shoots_bend forest_pack` | 9 passed |
 | `npm run build`, `node scripts/artifact-budgets.mjs` | every artifact under its ceiling |
 | `npm run typecheck` | clean |
-| `npm test` | 50 files, 461 passed |
+| `npm test` | 52 files, 500 passed |
 
 The full gate ran once, on the first commit (`590ec832e`): 1,086 run, 938 passed, 148 failed, every failure `the GPU device was refused on the device request: Parent device is lost` in `telperion-render` (146) or `telperion-tune` (2). It was not repeated after the review fixes (host, 13 Dec 2026: it competes with the GPU work running overnight); CI runs the suites.
 
 ## Artifact sizes
 
+On the merged tree.
+
 | Artifact | Bytes | Ceiling |
 |---|---|---|
-| `dist/telperion.wasm` | 1,057,035 | 1,338,000 |
+| `dist/telperion.wasm` | 1,060,561 | 1,338,000 |
 | `dist/telperion.js` | 2,544 | 200,000 |
-| `dist/presets.js` | 90,736 | 200,000 |
+| `dist/presets.js` | 90,944 | 200,000 |
 | `dist/three.js` | 12,586 | 16,000 |
-| growth path | 313,447 Brotli (1,074,655 raw) | |
+| growth path | 315,128 Brotli (1,078,181 raw) | |
 
-The core module before packaging was 1,267,382 bytes on the base and 1,270,619 at the first commit (+0.26%). The per-PR growth limit (5%) is checked by CI.
+Before the merge `dist/telperion.wasm` was 1,057,035 bytes; the core module before packaging was 1,267,382 bytes on `11f1460fa` and 1,270,619 with this change (+0.26%). The per-PR growth limit (5%) is checked by CI.
