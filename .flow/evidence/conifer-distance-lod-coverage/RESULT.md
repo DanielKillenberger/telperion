@@ -25,30 +25,30 @@ Measured by `pipeline::grow::spray_lod_tests::conifer_lod_conserves_optical_area
 
 ### 2. Standalone Thinning & Rasterized Green-vs-Wood Coverage (`select::frame::tests`, 45° Oblique, 1080p, 45° FOV)
 
-Measured by `select::frame::tests::thin_radius_keeps_broadleaves_exact_and_prevents_conifer_subpixel_dropout` (`sphere.w = 0.0848 m` vs `thin_radius = 0.0125 m`, phase-averaged 8×8 rasterization accounting for both retained `kept` shoots enlarged by `1/sqrt(kept)` and discarded `1 - kept` shoots against `ribbon.wgsl` 1.2 mm twig):
+Measured by `select::frame::tests::thin_radius_keeps_broadleaves_exact_and_prevents_conifer_subpixel_dropout` (and identically by `spray_lod_tests::conifer_distance_sweep_avoids_mid_lod_brown_cliff`, `sphere.w = 0.0848 m` vs `thin_radius = 0.0125 m`): phase-averaged 8×8 pixel-center rasterization for retained `kept` shoots enlarged by `1/sqrt(kept)`, plus exact continuous stratified integration over the full unscaled `ribbon.wgsl` 1.2 mm woody twig ribbon (`fine = true`) for both retained and discarded (`1 - kept`) shoots:
 
-| Distance | Baseline LOD / Green px (Before) | New LOD / Kept / Enlarge | New `L0w` (Old `L0w`) | Expected Green px (Ideal L3 px) | Exposed Wood px | Crown Optical Area |
-|---:|---|---:|---:|---:|---:|---:|
-| 5 m | L2 / 78.38 px (78.1%) | L2 / 1.000 / 1.00× | 2.70 px (2.70 px) | 78.750 px (106.597 px) | 21.766 px | 1.000 |
-| 15 m | **L1 / 4.25 px (27.6%)** | L1 / 1.000 / 1.00× | 0.90 px (0.90 px) | **10.938 px** (11.844 px, 92.3%) | 5.547 px | 1.000 |
-| 30 m | **L1 / 1.25 px (32.3%)** | L0 / 0.294 / 1.84× | **0.83 px** (0.45 px) | **2.746 px** (2.961 px, 92.7%) | 2.597 px | 1.000 |
-| 50 m | L0 / 1.88 px | L0 / 0.106 / 3.07× | **0.83 px** (0.27 px) | **0.988 px** (1.066 px, 92.7%) | 0.000 px | 1.000 |
-| 100 m | L0 / 0.44 px | L0 / 0.026 / 6.15× | **0.83 px** (0.14 px) | **0.247 px** (0.266 px, 92.9%) | 0.000 px | 1.000 |
-| 200 m | **L0 / 0.00 px (dropout)** | L0 / 0.007 / 12.30× | **0.83 px** (0.12 px) | **0.062 px** (0.067 px, 92.5%) | 0.000 px | 1.000 |
-| 300 m | **L0 / 0.00 px (dropout)** | L0 / 0.003 / 18.45× | **0.83 px** (0.12 px) | **0.027 px** (0.030 px, 90.0%) | 0.000 px | 1.000 |
+| Distance | Baseline LOD / Green px (Before) | New LOD / Kept / Enlarge | New `L0w` (Old `L0w`) | Expected Green px (Ideal L3 px) | Exposed Wood px | Green Share | Crown Optical Area |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 5 m | L2 / 78.38 px (78.1%) | L2 / 1.000 / 1.00× | 2.70 px (2.70 px) | 78.750 px (106.597 px) | 20.035 px | **79.7%** | 1.000 |
+| 15 m | **L1 / 4.25 px (27.6%)** | L1 / 1.000 / 1.00× | 0.90 px (0.90 px) | **10.938 px** (11.844 px, 92.3%) | 4.812 px | **69.4%** | 1.000 |
+| 30 m | **L1 / 1.25 px (32.3%)** | L0 / 0.294 / 1.84× | **0.83 px** (0.45 px) | **2.746 px** (2.961 px, 92.7%) | 2.402 px | **53.3%** | 1.000 |
+| 50 m | L0 / 1.88 px | L0 / 0.106 / 3.07× | **0.83 px** (0.27 px) | **0.988 px** (1.066 px, 92.7%) | 0.249 px | **79.9%** | 1.000 |
+| 100 m | L0 / 0.44 px | L0 / 0.026 / 6.15× | **0.83 px** (0.14 px) | **0.247 px** (0.266 px, 92.9%) | 0.067 px | **78.7%** | 1.000 |
+| 200 m | **L0 / 0.00 px (dropout)** | L0 / 0.007 / 12.30× | **0.83 px** (0.12 px) | **0.062 px** (0.067 px, 92.5%) | 0.017 px | **78.3%** | 1.000 |
+| 300 m | **L0 / 0.00 px (dropout)** | L0 / 0.003 / 18.45× | **0.83 px** (0.12 px) | **0.028 px** (0.030 px, 92.9%) | 0.008 px | **78.3%** | 1.000 |
 
 ### 3. Forest Selector, Morphed Geometry & Morton Cluster Raster Coverage (`forest::foliage_select::tests`, 45° Oblique, 1080p, 45° FOV)
 
-Measured by `forest::foliage_select::tests::forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres` using real `build_morph_bundle` morphed vertices + `build_morton_clusters` + `TierPolicy::default()` (`DEFAULT_RESIDENT_PREFIX = 0.30`, `comp_scale = 1.83×`):
+Measured by `forest::foliage_select::tests::forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres` using real `build_morph_bundle` morphed vertices + `build_morton_clusters` + `TierPolicy::default()` (`DEFAULT_RESIDENT_PREFIX = 0.30`, `comp_scale = 1.83×`) and exact continuous stratified integration over the unscaled forest `ribbon.wgsl` 1.2 mm woody twig ribbon (`fine = false`):
 
 | Distance | Baseline Forest LOD / Green px | New Bucket LOD (Morph) | Active Cluster Tier | Effective Scale | Expected Green px (Ideal px) | Exposed Wood px | Green Share |
 |---:|---|---|---|---:|---:|---:|---:|
-| 5 m | L2 / 78.38 px | L2 (0.15) | L0 (1) | 2.12× | 106.149 px (143.748 px) | 38.430 px | 73.4% |
-| 15 m | L2 / 8.25 px (50.6%) | L1 (0.25) | L0 (1) | 2.12× | **14.049 px** (15.972 px, 88.0%) | 7.577 px | **65.0%** (L3: 66.6%) |
-| 30 m | **L1 / 1.25 px (32.3%)** | **L0 (0.00)** | L0 (1) | 2.12× | **3.102 px** (3.993 px, 77.7%) | 0.000 px | **100.0%** |
-| 50 m | **L1 / 0.12 px (dropout)** | **L0 (0.00)** | L0 (1) | 2.12× | **0.934 px** (1.437 px, 65.0%) | 0.000 px | **100.0%** |
-| 100 m | L0 / 0.44 px | L0 (0.00) | L2 (16) | 7.08× | **0.194 px** (0.359 px, 54.0%) | 0.000 px | **100.0%** |
-| 200 m | **L0 / 0.00 px (dropout)** | L0 (0.00) | L3 (64) | 12.93× | **0.044 px** (0.090 px, 48.9%) | 0.000 px | **100.0%** |
+| 5 m | L2 / 78.38 px | L2 (0.15) | L0 (1) | 2.12× | 106.149 px (143.748 px) | 35.508 px | **74.9%** |
+| 15 m | L2 / 8.25 px (50.6%) | L1 (0.25) | L0 (1) | 2.12× | **14.049 px** (15.972 px, 88.0%) | 8.648 px | **61.9%** |
+| 30 m | **L1 / 1.25 px (32.3%)** | **L0 (0.00)** | L0 (1) | 2.12× | **3.102 px** (3.993 px, 77.7%) | 0.541 px | **85.1%** |
+| 50 m | **L1 / 0.12 px (dropout)** | **L0 (0.00)** | L0 (1) | 2.12× | **0.934 px** (1.437 px, 65.0%) | 0.195 px | **82.7%** |
+| 100 m | L0 / 0.44 px | L0 (0.00) | L2 (16) | 7.08× | **0.194 px** (0.359 px, 54.0%) | 0.068 px | **74.2%** |
+| 200 m | **L0 / 0.00 px (dropout)** | L0 (0.00) | L3 (64) | 12.93× | **0.044 px** (0.090 px, 49.3%) | 0.017 px | **72.1%** |
 
 ### 4. Broadleaf & Palm Invariance
 

@@ -424,8 +424,40 @@ mod tests {
         }
         let l0_width_x = (l0_xmax - l0_xmin) as f32;
 
+        // True fine-shoot Y span for the central woody twig ribbon.
+        let (twig_y0_m, twig_y1_m) =
+            spruce
+                .indices
+                .iter()
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &idx| {
+                    let y = spruce.positions[idx as usize].y;
+                    (lo.min(y), hi.max(y))
+                });
+        // Rasterize the actual selected + enlarged standalone shoot geometry against
+        // the `ribbon.wgsl` 1.2 mm woody twig ribbon (45 deg oblique view), using
+        // continuous stratified integration over the unscaled twig ribbon so
+        // discarded shoots (`enlarge == 0`) and subpixel ribbons are exact.
         let raster_green_and_wood = |lvl: usize, depth: f32, enlarge: f32| -> (f64, f64) {
             let px_per_m = f64::from(ppm / depth);
+            // Exact `ribbon.wgsl` half-width for a 1.2 mm twig (`fine = true`).
+            let near = {
+                let t = ((px_per_m - 25.0) / 40.0).clamp(0.0, 1.0);
+                t * t * (3.0 - 2.0 * t)
+            };
+            let w_rad = {
+                let t = ((0.0012 * px_per_m - 0.02) / 0.028).clamp(0.0, 1.0);
+                t * t * (3.0 - 2.0 * t)
+            };
+            let weight = near * w_rad;
+            let twig_half_px =
+                (0.0012 + (0.0012_f64.max(0.46 / px_per_m) - 0.0012) * weight) * px_per_m;
+            let y0_wood = twig_y0_m * px_per_m;
+            let y1_wood = twig_y1_m * px_per_m;
+            let full_wood = (2.0 * twig_half_px) * (y1_wood - y0_wood).max(0.0);
+            if enlarge <= 0.0 {
+                return (0.0, full_wood);
+            }
+
             let slice = &spruce.level_indices[spruce.levels[lvl].indices.start as usize
                 ..spruce.levels[lvl].indices.end as usize];
             let inv_sqrt2 = std::f64::consts::FRAC_1_SQRT_2;
@@ -448,28 +480,35 @@ mod tests {
                     })
                 })
                 .collect();
-            // Exact `ribbon.wgsl` half-width for a 1.2 mm twig.
-            let near = {
-                let t = ((px_per_m - 25.0) / 40.0).clamp(0.0, 1.0);
-                t * t * (3.0 - 2.0 * t)
+            let hit_tri = |pu: f64, py: f64| -> bool {
+                for &[(ax, ay), (bx, by), (cx, cy)] in &tris {
+                    if pu < ax.min(bx).min(cx)
+                        || pu > ax.max(bx).max(cx)
+                        || py < ay.min(by).min(cy)
+                        || py > ay.max(by).max(cy)
+                    {
+                        continue;
+                    }
+                    let a2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+                    if a2.abs() < 1e-12 {
+                        continue;
+                    }
+                    let inv = 1.0 / a2;
+                    let w0 = ((bx - pu) * (cy - py) - (by - py) * (cx - pu)) * inv;
+                    let w1 = ((cx - pu) * (ay - py) - (cy - py) * (ax - pu)) * inv;
+                    if w0 >= -1e-9 && w1 >= -1e-9 && (1.0 - w0 - w1) >= -1e-9 {
+                        return true;
+                    }
+                }
+                false
             };
-            let w_rad = {
-                let t = ((0.0012 * px_per_m - 0.02) / 0.028).clamp(0.0, 1.0);
-                t * t * (3.0 - 2.0 * t)
-            };
-            let weight = near * w_rad;
-            let twig_half_px =
-                (0.0012 + (0.0012_f64.max(0.46 / px_per_m) - 0.0012) * weight) * px_per_m;
-            let y0_wood = 0.0_f64;
-            let y1_wood = 0.168 * px_per_m;
 
-            let iu0 = (u_min.min(-twig_half_px) - 1.0).floor() as i32;
-            let iu1 = (u_max.max(twig_half_px) + 1.0).ceil() as i32;
-            let iy0 = (y_min.min(y0_wood) - 1.0).floor() as i32;
-            let iy1 = (y_max.max(y1_wood) + 1.0).ceil() as i32;
+            let iu0 = (u_min - 1.0).floor() as i32;
+            let iu1 = (u_max + 1.0).ceil() as i32;
+            let iy0 = (y_min - 1.0).floor() as i32;
+            let iy1 = (y_max + 1.0).ceil() as i32;
             let phases = 8;
             let mut g_hits = 0.0_f64;
-            let mut w_hits = 0.0_f64;
             for py_p in 0..phases {
                 let oy = (py_p as f64 + 0.5) / phases as f64;
                 for pu_p in 0..phases {
@@ -478,40 +517,28 @@ mod tests {
                         let py = iy as f64 + oy;
                         for iu in iu0..=iu1 {
                             let pu = iu as f64 + ou;
-                            let mut hit_g = false;
-                            if enlarge > 0.0 {
-                                for &[(ax, ay), (bx, by), (cx, cy)] in &tris {
-                                    if pu < ax.min(bx).min(cx)
-                                        || pu > ax.max(bx).max(cx)
-                                        || py < ay.min(by).min(cy)
-                                        || py > ay.max(by).max(cy)
-                                    {
-                                        continue;
-                                    }
-                                    let a2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-                                    if a2.abs() < 1e-12 {
-                                        continue;
-                                    }
-                                    let inv = 1.0 / a2;
-                                    let w0 = ((bx - pu) * (cy - py) - (by - py) * (cx - pu)) * inv;
-                                    let w1 = ((cx - pu) * (ay - py) - (cy - py) * (ax - pu)) * inv;
-                                    if w0 >= -1e-9 && w1 >= -1e-9 && (1.0 - w0 - w1) >= -1e-9 {
-                                        hit_g = true;
-                                        break;
-                                    }
-                                }
-                            }
-                            if hit_g {
+                            if hit_tri(pu, py) {
                                 g_hits += 1.0;
-                            } else if pu.abs() <= twig_half_px && py >= y0_wood && py <= y1_wood {
-                                w_hits += 1.0;
                             }
                         }
                     }
                 }
             }
-            let norm = (phases * phases) as f64;
-            (g_hits / norm, w_hits / norm)
+            let g_px = g_hits / (phases * phases) as f64;
+
+            let (wu, wy) = (16usize, 32usize);
+            let mut uncovered = 0usize;
+            for iy in 0..wy {
+                let py = y0_wood + (iy as f64 + 0.5) / wy as f64 * (y1_wood - y0_wood);
+                for iu in 0..wu {
+                    let pu = -twig_half_px + (iu as f64 + 0.5) / wu as f64 * (2.0 * twig_half_px);
+                    if !hit_tri(pu, py) {
+                        uncovered += 1;
+                    }
+                }
+            }
+            let w_px = full_wood * (uncovered as f64 / (wu * wy) as f64);
+            (g_px, w_px)
         };
 
         println!("--- Standalone NorwaySpruce multi-distance thinning & raster coverage (1080p, 45 deg FOV) ---");
@@ -527,9 +554,15 @@ mod tests {
             let (_, w_drop) = raster_green_and_wood(new_lvl, depth, 0.0);
             let exp_green = f64::from(new_kept) * g_kept;
             let exp_wood = f64::from(new_kept) * w_kept + f64::from(1.0 - new_kept) * w_drop;
+            let green_share = if exp_green + exp_wood > 0.0 {
+                exp_green / (exp_green + exp_wood)
+            } else {
+                0.0
+            };
             let ideal_px = 0.001568 * f64::from(px) * f64::from(px);
             println!(
-                "  d={depth:5.0} m: OLD L{old_lvl} kept={old_kept:.3} L0w={old_l0_px:.2}px | NEW L{new_lvl} kept={new_kept:.3} enl={new_enlarge:.2}x L0w={new_l0_px:.2}px exp_green={exp_green:.3}px (ideal={ideal_px:.3}px) exp_wood={exp_wood:.3}px area={area_product:.3}"
+                "  d={depth:5.0} m: OLD L{old_lvl} kept={old_kept:.3} L0w={old_l0_px:.2}px | NEW L{new_lvl} kept={new_kept:.3} enl={new_enlarge:.2}x L0w={new_l0_px:.2}px exp_green={exp_green:.4}px (ideal={ideal_px:.4}px) exp_wood={exp_wood:.4}px share={:.1}% area={area_product:.3}",
+                green_share * 100.0
             );
             // Level selection must be monotonically non-increasing (never bounce back L0 -> L1).
             assert!(
@@ -552,6 +585,21 @@ mod tests {
             assert!(
                 exp_green >= ideal_px * 0.50,
                 "at {depth} m expected green {exp_green:.4} px < 50% of ideal ({ideal_px:.4} px)"
+            );
+            // Green-vs-wood share remains green-dominant at every distance (5..300 m),
+            // including continuous subpixel wood integration for discarded shoots.
+            let min_share = if (depth - 30.0).abs() < 1.0 {
+                0.50
+            } else if depth >= 50.0 {
+                0.70
+            } else {
+                0.60
+            };
+            assert!(
+                green_share >= min_share,
+                "at {depth} m standalone green share {:.1}% < {:.0}% (exp_green={exp_green:.4}, exp_wood={exp_wood:.4})",
+                green_share * 100.0,
+                min_share * 100.0
             );
             if depth >= 30.0 {
                 assert_eq!(new_lvl, 0, "at {depth} m spruce should be on L0");

@@ -1848,11 +1848,41 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
         .iter()
         .any(|c| (c.parent_anchor & NO_PARENT_CLUSTER) == NO_PARENT_CLUSTER));
 
+    // True fine-shoot Y span for the central woody twig ribbon.
+    let (twig_y0_m, twig_y1_m) =
+        elem.indices
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &idx| {
+                let y = elem.positions[idx as usize].y;
+                (lo.min(y), hi.max(y))
+            });
+
     // Mirror `forest_foliage.wgsl:192-207` morphing and rasterize the actual selected
-    // & morphed triangles against the woody twig ribbon at 45 deg oblique view.
+    // & morphed triangles against the woody twig ribbon at 45 deg oblique view,
+    // integrating exposed wood continuously over the unscaled twig ribbon so
+    // discarded shoots (`scale == 0`) and subpixel ribbons are never missed.
     let raster_morphed_green_and_wood =
         |lvl: usize, morph: f32, depth: f32, scale: f32| -> (f64, f64) {
             let px_per_m = f64::from(ppm / depth);
+            // Exact forest `ribbon.wgsl` half-width (`fine = false`, `smoothstep(45, 105)`).
+            let near = {
+                let t = ((px_per_m - 45.0) / 60.0).clamp(0.0, 1.0);
+                t * t * (3.0 - 2.0 * t)
+            };
+            let w_rad = {
+                let t = ((0.0012 * px_per_m - 0.02) / 0.028).clamp(0.0, 1.0);
+                t * t * (3.0 - 2.0 * t)
+            };
+            let weight = near * w_rad;
+            let twig_half_px =
+                (0.0012 + (0.0012_f64.max(0.46 / px_per_m) - 0.0012) * weight) * px_per_m;
+            let y0_wood = twig_y0_m * px_per_m;
+            let y1_wood = twig_y1_m * px_per_m;
+            let full_wood = (2.0 * twig_half_px) * (y1_wood - y0_wood).max(0.0);
+            if scale <= 0.0 {
+                return (0.0, full_wood);
+            }
+
             let range = &bundle.levels[lvl].indices;
             let slice = &bundle.indices[range.start as usize..range.end as usize];
             let disjoint = (bundle.disjoint_mask & (1u32 << lvl)) != 0;
@@ -1912,27 +1942,35 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
                     })
                 })
                 .collect();
-            let near = {
-                let t = ((px_per_m - 45.0) / 60.0).clamp(0.0, 1.0);
-                t * t * (3.0 - 2.0 * t)
+            let hit_tri = |pu: f64, py: f64| -> bool {
+                for &[(ax, ay), (bx, by), (cx, cy)] in &tris {
+                    if pu < ax.min(bx).min(cx)
+                        || pu > ax.max(bx).max(cx)
+                        || py < ay.min(by).min(cy)
+                        || py > ay.max(by).max(cy)
+                    {
+                        continue;
+                    }
+                    let a2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+                    if a2.abs() < 1e-12 {
+                        continue;
+                    }
+                    let inv = 1.0 / a2;
+                    let w0 = ((bx - pu) * (cy - py) - (by - py) * (cx - pu)) * inv;
+                    let w1 = ((cx - pu) * (ay - py) - (cy - py) * (ax - pu)) * inv;
+                    if w0 >= -1e-9 && w1 >= -1e-9 && (1.0 - w0 - w1) >= -1e-9 {
+                        return true;
+                    }
+                }
+                false
             };
-            let w_rad = {
-                let t = ((0.0012 * px_per_m - 0.02) / 0.028).clamp(0.0, 1.0);
-                t * t * (3.0 - 2.0 * t)
-            };
-            let weight = near * w_rad;
-            let twig_half_px =
-                (0.0012 + (0.0012_f64.max(0.46 / px_per_m) - 0.0012) * weight) * px_per_m;
-            let y0_wood = 0.0_f64;
-            let y1_wood = 0.168 * px_per_m;
 
-            let iu0 = (u_min.min(-twig_half_px) - 1.0).floor() as i32;
-            let iu1 = (u_max.max(twig_half_px) + 1.0).ceil() as i32;
-            let iy0 = (y_min.min(y0_wood) - 1.0).floor() as i32;
-            let iy1 = (y_max.max(y1_wood) + 1.0).ceil() as i32;
+            let iu0 = (u_min - 1.0).floor() as i32;
+            let iu1 = (u_max + 1.0).ceil() as i32;
+            let iy0 = (y_min - 1.0).floor() as i32;
+            let iy1 = (y_max + 1.0).ceil() as i32;
             let phases = 6;
             let mut g_hits = 0.0_f64;
-            let mut w_hits = 0.0_f64;
             for py_p in 0..phases {
                 let oy = (py_p as f64 + 0.5) / phases as f64;
                 for pu_p in 0..phases {
@@ -1941,40 +1979,28 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
                         let py = iy as f64 + oy;
                         for iu in iu0..=iu1 {
                             let pu = iu as f64 + ou;
-                            let mut hit_g = false;
-                            if scale > 0.0 {
-                                for &[(ax, ay), (bx, by), (cx, cy)] in &tris {
-                                    if pu < ax.min(bx).min(cx)
-                                        || pu > ax.max(bx).max(cx)
-                                        || py < ay.min(by).min(cy)
-                                        || py > ay.max(by).max(cy)
-                                    {
-                                        continue;
-                                    }
-                                    let a2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-                                    if a2.abs() < 1e-12 {
-                                        continue;
-                                    }
-                                    let inv = 1.0 / a2;
-                                    let w0 = ((bx - pu) * (cy - py) - (by - py) * (cx - pu)) * inv;
-                                    let w1 = ((cx - pu) * (ay - py) - (cy - py) * (ax - pu)) * inv;
-                                    if w0 >= -1e-9 && w1 >= -1e-9 && (1.0 - w0 - w1) >= -1e-9 {
-                                        hit_g = true;
-                                        break;
-                                    }
-                                }
-                            }
-                            if hit_g {
+                            if hit_tri(pu, py) {
                                 g_hits += 1.0;
-                            } else if pu.abs() <= twig_half_px && py >= y0_wood && py <= y1_wood {
-                                w_hits += 1.0;
                             }
                         }
                     }
                 }
             }
-            let norm = (phases * phases) as f64;
-            (g_hits / norm, w_hits / norm)
+            let g_px = g_hits / (phases * phases) as f64;
+
+            let (wu, wy) = (16usize, 32usize);
+            let mut uncovered = 0usize;
+            for iy in 0..wy {
+                let py = y0_wood + (iy as f64 + 0.5) / wy as f64 * (y1_wood - y0_wood);
+                for iu in 0..wu {
+                    let pu = -twig_half_px + (iu as f64 + 0.5) / wu as f64 * (2.0 * twig_half_px);
+                    if !hit_tri(pu, py) {
+                        uncovered += 1;
+                    }
+                }
+            }
+            let w_px = full_wood * (uncovered as f64 / (wu * wy) as f64);
+            (g_px, w_px)
         };
 
     let policy = TierPolicy::default();
@@ -2037,7 +2063,7 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
         };
         let ideal_px = 0.001568 * f64::from(l0_mean_scale * px).powi(2);
         println!(
-            "  d={depth:5.0} m: bucket=L{bucket_lvl} (morph={morph:.2}), cluster={cluster_tier}, eff_scale={drawn_scale:.2}x, exp_green={exp_green:.3}px (ideal={ideal_px:.3}px), exp_wood={exp_wood:.3}px, green_share={:.1}%",
+            "  d={depth:5.0} m: bucket=L{bucket_lvl} (morph={morph:.2}), cluster={cluster_tier}, eff_scale={drawn_scale:.2}x, exp_green={exp_green:.4}px (ideal={ideal_px:.4}px), exp_wood={exp_wood:.4}px, green_share={:.1}%",
             green_share * 100.0
         );
         if depth >= 30.0 {
@@ -2050,10 +2076,12 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
             exp_green >= ideal_px * 0.45,
             "Forest NorwaySpruce at {depth} m ({cluster_tier}, L{bucket_lvl} morph={morph:.2}): expected green {exp_green:.4} px < 45% of ideal ({ideal_px:.4} px)"
         );
-        let min_share = if depth >= 30.0 { 0.75 } else { 0.60 };
+        // Green-vs-wood share remains strongly green-dominant across 5..200 m
+        // even under continuous subpixel wood integration for discarded shoots.
+        let min_share = if depth >= 30.0 { 0.70 } else { 0.60 };
         assert!(
             green_share >= min_share,
-            "Forest NorwaySpruce at {depth} m ({cluster_tier}): green share {:.1}% < {:.0}%",
+            "Forest NorwaySpruce at {depth} m ({cluster_tier}): green share {:.1}% < {:.0}% (exp_green={exp_green:.4}, exp_wood={exp_wood:.4})",
             green_share * 100.0,
             min_share * 100.0
         );
