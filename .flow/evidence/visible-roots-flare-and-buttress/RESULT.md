@@ -2,6 +2,35 @@
 
 Spec: [visible-roots-flare-and-buttress.md](../../specs/visible-roots-flare-and-buttress.md)
 
+## V4 — longer roots on the v3 collar
+
+Daniel preferred v2’s spread. The only production changes after `58a681653` are the seven active value files and their generated browser catalogue. They restore reach and forking from `832357cd0` and leave the v3 flare radii, contact projection, flank recovery and burial law intact. Palm remains dormant. The catalogue, interpolation and override digests follow the new numbers. No schema or revision changed.
+
+| Preset | Buttress | Exposure | Reach | Forking | Longest primary, v3 → v4 | Forks beyond flare, v3 → v4 |
+|---|---:|---:|---:|---:|---:|---:|
+| Ordinary | 1.85 | 0.30 | 6.6 | 0.55 | 3.04 → 4.22 | 0 → 3 |
+| Oregon white oak | 1.20 | 0.34 | 7.2 | 0.32 | 3.05 → 4.36 | 1 → 1 |
+| European beech | 1.32 | 0.48 | 9.0 | 0.40 | 3.54 → 5.92 | 1 → 4 |
+| Norway spruce | 0.70 | 0.40 | 8.4 | 0.58 | 3.45 → 5.30 | 1 → 6 |
+| Silver birch | 0.55 | 0.20 | 6.5 | 0.36 | 3.25 → 3.92 | 0 → 1 |
+| Telperion | 1.95 | 0.56 | 10.0 | 0.42 | 3.79 → 6.74 | 2 → 16 |
+| Laurelin | 1.50 | 0.46 | 9.5 | 0.48 | 3.75 → 6.04 | 2 → 12 |
+
+These seed-1 measurements use the shipped ages. From the skeleton, select samples with centre height plus vertical half-height above grade. The primary column gives the maximum horizontal distance from the stem axis in unflared stem radii. Count each fork with at least one such sample outside the nominal foot. These are estimates before ring orientation, fluting, overlap and camera occlusion. Oak 120 changes from 3.08 to 4.58 with three forks beyond the flare, beech 120 from 3.46 to 5.99 with seven. Both had zero such forks in v3.
+
+The first beech trial at 0.50 moved the default-seed axis 0.116 local radii above grade beyond 2.4 stem radii. The R9 test now supplies the exact three v3 profiles and still checks every original limit. The new R11 regression checks the longer profiles, including fork axes, in units of flared base width. See [Decision Context](../../specs/visible-roots-flare-and-buttress.md#decision-context).
+
+### Visual inspection and checks
+
+I inspected each of the twelve seed-1 RTX 3080 stills in `/tmp/telperion-gallery/roots-v4/` at 1024×768, four samples per pixel, captured serially with the v3 cameras. [Matched v2, v3 and v4 columns](collar-v4-comparison.jpg) show oak 120, grazing beech 120, spruce, Telperion and Laurelin. [Other v4 views](collars-v4.jpg) show the young oaks and all eight presets.
+
+- Oak 120’s front roots run out of frame again. Bark plates continue through the bend, with some compression on the front ridge. The low shoot is unchanged. The grazing beech has a long front-left arc and low side crests. Its foreground fork in v2 is now beneath the surface or out of view.
+- The two younger oaks show a curved front root, with a side fork visible at 40 and on the closer preset oak. The beech preset has a more pronounced front split. Spruce has a split on the front and left, with dark plates across the collar. Several shallow soil intersections still look pointed.
+- Ordinary’s smooth material shows a faint highlight over the front ridge and a small fork on the right. Birch has a low, narrow white root marked by dark bars under the hanging leaves. Palm retains the fibrous boot pattern and no woody laterals.
+- Silver and amber buttresses carry their flutes out into curved, branching roots. The right ridges still stretch the pattern sideways inside the turn. Beyond it, local plates and streaks are distinct on the longer flanks. I saw no long stripe running the length of a lateral or gap beneath an exposed root. The exposed forks are shorter than in v2 because the v3 burial law still applies.
+
+All 18 core, 12 catalogue, reference and value-file checks, three render library tests and one CPU/device parity check passed. Both guards, formatting, both Wasm builds, three Vitest tests and package ceilings passed. The previous local gate record below covers the driver limitation. The PR records v4 Actions and the review verdict.
+
 ## V3 follow-up — smaller bends and oak foliage
 
 ### Root contact
