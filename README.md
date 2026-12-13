@@ -30,7 +30,7 @@ engine.release(); // returned arrays are owned copies and remain usable
 engine.dispose();
 ```
 
-`ORDINARY`, `TELPERION` and `LAURELIN` come from Rust preset metadata. Parameters define the family; the seed selects a specimen. `PRESETS` contains all eight shipped presets; `TWO_TREES` contains Telperion and Laurelin. The npm package ships only this engine-agnostic generator (`telperion.wasm`, `telperion/presets`, `telperion/field`, `telperion/field/voxelize`) with no runtime dependencies. The reference WebGPU renderer and apps live in the [repository workspace](#build-and-develop). The native core uses pinned `libm` and `slotmap`; its optional `json` feature supplies the wire schema used by the Wasm binding.
+`ORDINARY`, `TELPERION` and `LAURELIN` come from Rust preset metadata. Parameters define the family; the seed selects a specimen. `PRESETS` contains all eight shipped presets; `TWO_TREES` contains Telperion and Laurelin. The npm package ships this engine-agnostic generator (`telperion.wasm`, `telperion/presets`, `telperion/field`, `telperion/field/voxelize`) with no runtime dependencies, and beside it one optional adapter, `telperion/three`, whose only dependency is Three.js as an optional peer. The reference WebGPU renderer and apps live in the [repository workspace](#build-and-develop). The native core uses pinned `libm` and `slotmap`; its optional `json` feature supplies the wire schema used by the Wasm binding.
 
 For a block-based consumer, request occupancy read out to a grid, without constructing a wood surface or transferring render buffers:
 
@@ -65,6 +65,7 @@ For Three.js, `telperion/three` draws the tree and moves it ([packages/three](pa
 import { buildThreeTree } from "telperion/three";
 
 const group = buildThreeTree(tree, family); // a THREE.Group: bark meshes, instanced leaves and flowers
+scene.add(group);
 group.setWind(0.6);
 renderer.setAnimationLoop(ms => { group.updateMotion(ms / 1000); renderer.render(scene, camera); });
 ```

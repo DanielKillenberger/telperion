@@ -124,10 +124,11 @@ So every test of the workspace has passed at the inputs of the final head except
 
 ## Review
 
-Main Codex (`gpt-6.3-astra`, another family than the builder's `claude-fable-5-2`), three lenses in round 1 (correctness, contracts, integration) and one reviewer after. Seven findings in round 1 and one in round 2, all fixed, none declined; round 3 returned `SHIP` at `d451ed86a`. The findings and their fixes are in the commit messages of `5e627197c` and `d451ed86a` and in the spec's Decision Context. After the reviewed head come the merge of master (`4411ae16d`, one commit, TypeScript under `apps/` and `packages/render` that this change does not touch) and this evidence commit; neither was reviewed here.
+Main Codex (`gpt-6.3-astra`, another family than the builder's `claude-fable-5-2`), three lenses in round 1 (correctness, contracts, integration) and one reviewer after. Seven findings in round 1 and one in round 2, all fixed, none declined; round 3 returned `SHIP` at `d451ed86a`. The findings and their fixes are in the commit messages of `5e627197c` and `d451ed86a` and in the spec's Decision Context. Round 4 read the `telperion/three` packaging at `92e329257` and returned `SHIP` with two nits on the README (the package overview did not name the adapter; the example never added its group to the scene), both fixed in the commit after it. The merge of master (`4411ae16d`, one commit, TypeScript under `apps/` and `packages/render` that this change does not touch) was left out of the review's scope, and the README and evidence commit after round 4 was not reviewed.
 
 ```
 Flow-Review: ce82ce35c7047331095c88b452c9c60ccb892442 NEEDS_WORK round=1 by=openai/gpt-6.3-astra family=other lenses=3/3 declined=-
 Flow-Review: 5e627197c372dd7497239c8a406ab86d0222deb8 NEEDS_WORK round=2 by=openai/gpt-6.3-astra family=other lenses=1/1 declined=-
 Flow-Review: d451ed86a9b68c9c02c9753009794f94d292bbf4 SHIP round=3 by=openai/gpt-6.3-astra family=other lenses=1/1 declined=-
+Flow-Review: 92e329257929da519d45cc681634298a5c9df874 SHIP round=4 by=openai/gpt-6.3-astra family=other lenses=1/1 declined=-
 ```
