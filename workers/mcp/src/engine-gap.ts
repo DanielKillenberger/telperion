@@ -55,7 +55,8 @@ export type PromptLookup =
   | { ok: false; message: string };
 
 export function getPrompt(name: unknown, rawArgs: unknown): PromptLookup {
-  if (typeof name !== "string" || name !== "report-engine-gap") return { ok: false, message: `Unknown prompt: ${String(name)}` };
+  if (typeof name !== "string") return { ok: false, message: "Prompt name must be a string" };
+  if (name !== "report-engine-gap") return { ok: false, message: `Unknown prompt: ${name}` };
   const args = rawArgs === undefined ? {} : rawArgs;
   if (!isPlainObject(args)) return { ok: false, message: "arguments must be an object" };
   const clean: { target_species?: string; observed_limitation?: string } = {};
@@ -63,7 +64,7 @@ export function getPrompt(name: unknown, rawArgs: unknown): PromptLookup {
     if (!PROMPT_ARG_NAMES.has(key)) return { ok: false, message: `Unknown prompt argument: ${key}` };
     if (value === undefined) continue;
     if (typeof value !== "string") return { ok: false, message: `Prompt argument ${key} must be a string` };
-    const trimmed = normalizeLineEndings(value).trim();
+    const trimmed = sanitizeText(value).trim();
     if (trimmed) clean[key as "target_species" | "observed_limitation"] = trimmed;
   }
   return {
@@ -94,7 +95,8 @@ export type StudioSnapshot =
       tree_name: string | null; draft_name: string | null; base_preset: string | null;
       age: number | null; seed: number | null; step: number | null; view: string | null;
       metrics: { height_m?: number; foliage_instances?: number; floret_instances?: number; flowering_enabled?: boolean } | null;
-      changed_rows: number | null; active_overrides: Record<string, unknown> | string | null;
+      changed_rows: number | null; active_overrides: Record<string, unknown> | null;
+      active_overrides_omitted?: boolean;
     }
   | { status: "unavailable"; session_code: string; error: string };
 
@@ -106,9 +108,9 @@ export interface EngineGapDraft {
 }
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const normalizeLineEndings = (text: string) => text.replace(/\r\n?/g, "\n");
-const nonEmptyString = (v: unknown) => typeof v === "string" ? (normalizeLineEndings(v).trim() || null) : null;
-const singleLine = (text: string) => normalizeLineEndings(text).replace(/[\x00-\x1f\x7f]+/g, " ").replace(/\s+/g, " ").trim();
+const sanitizeText = (text: string) => text.replace(/\0/g, "").replace(/\r\n?/g, "\n");
+const nonEmptyString = (v: unknown) => typeof v === "string" ? (sanitizeText(v).trim() || null) : null;
+const singleLine = (text: string) => sanitizeText(text).replace(/[\x00-\x1f\x7f]+/g, " ").replace(/\s+/g, " ").trim();
 
 export function validateEngineGapArgs(raw: Record<string, unknown>):
   | { ok: true; data: EngineGapInput }
@@ -149,17 +151,19 @@ export function validateEngineGapArgs(raw: Record<string, unknown>):
       if (!isPlainObject(item.patch) || Object.keys(item.patch).length === 0) {
         issues.push(`boundary_attempts[${i}].patch: provide a non-empty object mapping tested parameter paths to values.`);
       } else {
-        const cleanPatch: Record<string, number | boolean | null> = {};
+        const cleanPatch: Record<string, number | boolean | null> = Object.create(null);
         let ok = true;
         for (const [k, v] of Object.entries(item.patch)) {
           const key = nonEmptyString(k);
-          const valid = (typeof v === "number" && Number.isFinite(v)) || typeof v === "boolean" || v === null;
-          if (!key || !valid) {
-            issues.push(`boundary_attempts[${i}].patch[${JSON.stringify(k)}]: path must be non-empty and value must be a finite number, boolean, or null.`);
+          const validKey = key !== null && key.startsWith("/") && key !== "__proto__" && key !== "constructor" && key !== "prototype";
+          const validVal = (typeof v === "number" && Number.isFinite(v)) || typeof v === "boolean" || v === null;
+          if (!validKey || !validVal) {
+            issues.push(`boundary_attempts[${i}].patch[${JSON.stringify(k)}]: path must be a parameter path starting with "/" and value must be a finite number, boolean, or null.`);
             ok = false;
           } else cleanPatch[key] = v;
         }
-        if (ok) patch = cleanPatch;
+        if (ok && Object.keys(cleanPatch).length > 0) patch = cleanPatch;
+        else if (ok) issues.push(`boundary_attempts[${i}].patch: provide a non-empty object mapping tested parameter paths to values.`);
       }
       if (!preset) issues.push(`boundary_attempts[${i}].preset: provide the starting preset id or name.`);
       if (age === null) issues.push(`boundary_attempts[${i}].age: must be a whole number >= 1.`);
@@ -199,7 +203,7 @@ export function validateEngineGapArgs(raw: Record<string, unknown>):
         let excerpt: string | undefined;
         if (item.excerpt !== undefined) {
           if (typeof item.excerpt !== "string") issues.push(`references[${i}].excerpt: must be a string.`);
-          else if (item.excerpt.trim()) excerpt = normalizeLineEndings(item.excerpt).trim();
+          else if (item.excerpt.trim()) excerpt = sanitizeText(item.excerpt).trim();
         }
         if (title) references.push({ title, ...(url && { url }), ...(excerpt && { excerpt }) });
       });
@@ -245,6 +249,8 @@ export function extractLiveSnapshot(code: string, result: Record<string, unknown
       }
     : null;
   const edited = tree.edited;
+  const active_overrides = isPlainObject(edited) ? edited : null;
+  const active_overrides_omitted = typeof edited === "string" && edited.length > 0;
   return {
     status: "live",
     session_code: code,
@@ -257,7 +263,8 @@ export function extractLiveSnapshot(code: string, result: Record<string, unknown
     view: typeof result.view === "string" ? result.view : null,
     metrics,
     changed_rows: typeof tree.changed_rows === "number" ? tree.changed_rows : null,
-    active_overrides: isPlainObject(edited) || typeof edited === "string" ? edited : null,
+    active_overrides,
+    ...(active_overrides_omitted && { active_overrides_omitted: true }),
   };
 }
 
@@ -286,13 +293,13 @@ function formatTitle(species: string, capability: string): string {
 }
 
 function formatSnapshotSection(snapshot: StudioSnapshot): string {
+  // Never embed session_code in public issue Markdown/URL/CLI: a live code authorizes Studio commands.
   if (snapshot.status === "unavailable") {
-    return `## Live Studio Snapshot\n\n> Live Studio snapshot unavailable for session ${inlineCode(singleLine(snapshot.session_code))} (${singleLine(snapshot.error)}). Proof fields below were preserved without live enrichment.`;
+    return `## Live Studio Snapshot\n\n> Live Studio snapshot unavailable (${singleLine(snapshot.error)}). Proof fields below were preserved without live enrichment.`;
   }
   const lines = [
     "## Live Studio Snapshot",
     "",
-    `- **Session:** ${inlineCode(singleLine(snapshot.session_code))}`,
     `- **Tree:** ${singleLine(snapshot.tree_name ?? "unknown")}${snapshot.draft_name ? ` (draft: ${singleLine(snapshot.draft_name)})` : ""} · **Base preset:** ${inlineCode(singleLine(snapshot.base_preset ?? "none"))}`,
     `- **Age / Seed / Step / View:** age ${snapshot.age ?? "?"}, seed ${snapshot.seed ?? "?"}, step ${snapshot.step ?? "?"}, view ${inlineCode(singleLine(snapshot.view ?? "?"))}`,
   ];
@@ -306,8 +313,8 @@ function formatSnapshotSection(snapshot: StudioSnapshot): string {
     if (parts.length) lines.push(`- **Metrics:** ${parts.join(", ")}`);
   }
   if (snapshot.changed_rows !== null) lines.push(`- **Changed rows:** ${snapshot.changed_rows}`);
-  if (typeof snapshot.active_overrides === "string") {
-    lines.push(`- **Active overrides:** ${singleLine(snapshot.active_overrides)}`);
+  if (snapshot.active_overrides_omitted) {
+    lines.push(`- **Active overrides:** _Incomplete snapshot — ${snapshot.changed_rows ?? "over 40"} changed rows exceeded get_studio_state's 40-row inline cap; ensure all tested overrides are recorded in Boundary Experiments above._`);
   } else if (snapshot.active_overrides && Object.keys(snapshot.active_overrides).length > 0) {
     lines.push("", "Active overrides:", "", formatCodeBlock("json", JSON.stringify(snapshot.active_overrides, null, 2)));
   }
@@ -344,7 +351,7 @@ function formatMarkdown(input: EngineGapInput, snapshot?: StudioSnapshot): strin
     sections.push(`## References\n\n${refLines.join("\n")}`);
   }
   sections.push("_Drafted via Telperion Proof-of-Unreachability Protocol (requires explicit human confirmation before filing)._");
-  return normalizeLineEndings(sections.join("\n\n"));
+  return sanitizeText(sections.join("\n\n"));
 }
 
 const buildGithubUrl = (title: string, body: string) =>
@@ -368,10 +375,11 @@ function buildBoundedGithubUrl(title: string, body: string): { url: string; trun
 const shellSingleQuote = (value: string) => "'" + value.replace(/'/g, "'\\''") + "'";
 
 function buildGhCliCommand(title: string, body: string): string {
-  const lines = new Set(body.split("\n"));
+  const safeBody = sanitizeText(body);
+  const lines = new Set(safeBody.split("\n"));
   let delim = "TELPERION_GAP_BODY";
   for (let n = 1; lines.has(delim); n++) delim = `TELPERION_GAP_BODY_${n}`;
-  return `gh issue create --repo ${GITHUB_REPO} --label engine-gap --title ${shellSingleQuote(title)} --body-file - <<'${delim}'\n${body}\n${delim}`;
+  return `gh issue create --repo ${GITHUB_REPO} --label engine-gap --title ${shellSingleQuote(title)} --body-file - <<'${delim}'\n${safeBody}\n${delim}`;
 }
 
 export function buildEngineGapDraft(input: EngineGapInput, snapshot?: StudioSnapshot): EngineGapDraft {
@@ -387,6 +395,8 @@ export function buildEngineGapDraft(input: EngineGapInput, snapshot?: StudioSnap
   }
   if (snapshot?.status === "unavailable") {
     notes.push(`Live Studio snapshot could not be attached (${singleLine(snapshot.error)}); the proof draft was still generated without it.`);
+  } else if (snapshot?.status === "live" && snapshot.active_overrides_omitted) {
+    notes.push(`Live Studio snapshot omitted active overrides because ${snapshot.changed_rows ?? "over 40"} rows changed (above get_studio_state's 40-row cap); verify all relevant overrides are captured in boundary_attempts or via get_timeline / get_publish_payload before filing.`);
   }
   return {
     title, labels: ["engine-gap"], markdown_body, github_new_issue_url,

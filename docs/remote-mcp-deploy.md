@@ -30,9 +30,10 @@ Studio tab ──POST /api/mcp/sessions, then GET …/ws──┘
 
 ## Tools
 
-The schemas are `workers/mcp/src/tools.ts`; the tab runs them in
-`apps/studio/fit/mcp-tools.ts`, through the same Fit session, row table and
-library validation as the page's own controls.
+The schemas are `workers/mcp/src/tools.ts`. The Worker handles
+`draft_engine_gap_issue` and sessionless `list_presets` directly; the tab runs
+the live Studio tools in `apps/studio/fit/mcp-tools.ts`, through the same Fit
+session, row table and library validation as the page's own controls.
 
 | Group | Tools |
 |---|---|

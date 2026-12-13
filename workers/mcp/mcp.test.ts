@@ -400,6 +400,7 @@ describe("Engine-gap prompts and issue drafter", () => {
     expect(filledText).toContain("No aerial prop roots");
 
     expect((await w.rpc("prompts/get", { name: "does-not-exist" })).error.code).toBe(-32602);
+    expect((await w.rpc("prompts/get", { name: { toString: null } })).error.code).toBe(-32602);
     expect((await w.rpc("prompts/get", { name: "report-engine-gap", arguments: null })).error.code).toBe(-32602);
     expect((await w.rpc("prompts/get", { name: "report-engine-gap", arguments: [] })).error.code).toBe(-32602);
     expect((await w.rpc("prompts/get", { name: "report-engine-gap", arguments: { unknown: "x" } })).error.code).toBe(-32602);
@@ -435,6 +436,13 @@ describe("Engine-gap prompts and issue drafter", () => {
     expect(text(badAttempt)).toContain("boundary_attempts[0].patch");
     expect(text(badAttempt)).toContain("boundary_attempts[0].age");
     expect(text(badAttempt)).toContain("boundary_attempts[0].seed");
+
+    // JSON.parse('{"__proto__":1}') must never silently drop its property and pass as an empty patch.
+    const protoAttempt = await w.call("draft_engine_gap_issue", sampleGapArgs({
+      boundary_attempts: [{ preset: "european-beech", age: 20, seed: 1, patch: JSON.parse('{"__proto__":1}'), observed_result: "none" }],
+    }));
+    expect(protoAttempt.isError).toBe(true);
+    expect(text(protoAttempt)).toContain("boundary_attempts[0].patch");
 
     const badRef = await w.call("draft_engine_gap_issue", sampleGapArgs({
       references: [{ title: "Bad", url: "javascript:alert(1)" }],
@@ -475,14 +483,16 @@ describe("Engine-gap prompts and issue drafter", () => {
     expect(draft.gh_cli_command.endsWith("\nTELPERION_GAP_BODY")).toBe(true);
   });
 
-  it("neutralizes shell metacharacters and heredoc delimiter collisions in gh_cli_command", async () => {
+  it("neutralizes shell metacharacters, NUL bytes, and heredoc delimiter collisions in gh_cli_command", async () => {
     const w = world();
     const res = await w.call("draft_engine_gap_issue", sampleGapArgs({
       target_species: "O'Connor's $(rm -rf /) `id` oak",
       missing_capability: "Prop roots \"$HOME\" ; echo pwned",
-      why_unreachable: "Line 1\nTELPERION_GAP_BODY\n$(whoami)\n`uname -a`",
+      why_unreachable: "Line 1\nTELPERION_GAP_BODY\u0000\n$(whoami)\n`uname -a`",
     }));
     const draft = state(res);
+    expect(draft.markdown_body).not.toContain("\u0000");
+    expect(draft.gh_cli_command).not.toContain("\u0000");
     expect(draft.gh_cli_command).toContain("--title '[engine-gap] O'\\''Connor'\\''s $(rm -rf /) `id` oak: Prop roots \"$HOME\" ; echo pwned'");
     expect(draft.gh_cli_command).toContain("--body-file - <<'TELPERION_GAP_BODY_1'\n");
     expect(draft.gh_cli_command.endsWith("\nTELPERION_GAP_BODY_1")).toBe(true);
@@ -521,9 +531,37 @@ describe("Engine-gap prompts and issue drafter", () => {
     expect(online.markdown_body).toContain("## Live Studio Snapshot");
     expect(online.markdown_body).toContain("foliage_instances 1200, floret_instances 0");
     expect(online.markdown_body).toContain("\"/traits/form/shootMaxM\": 1.1");
+    // Live session_code is a live tab credential and must never appear in public filing outputs.
+    expect(online.markdown_body).not.toContain(created.sessionCode);
+    expect(online.github_new_issue_url).not.toContain(created.sessionCode);
+    expect(online.gh_cli_command).not.toContain(created.sessionCode);
 
-    // Take the Studio tab offline: draft must still succeed and keep the user's proof.
-    w.at(created.sessionCode).state.getWebSockets().forEach(s => s.close(1000));
+    // When > 40 rows changed, Studio returns a placeholder string; flag incomplete overrides explicitly.
+    const { object, state: s } = w.at(created.sessionCode);
+    const server = s.sockets[0];
+    const originalDeliver = server.deliver;
+    server.deliver = message => {
+      const { id } = JSON.parse(message);
+      object.webSocketMessage(server, JSON.stringify({
+        type: "result", id, ok: true,
+        result: {
+          tree: { name: "European beech", draft_name: null, base_preset: "european-beech", changed_rows: 41, edited: "41 rows; see get_timeline" },
+          age: 40, seed: 7, step: 5, view: "whole",
+          metrics: { height_m: 12.5, foliage_instances: 1200, floret_instances: 0, flowering: { enabled: false } },
+        },
+      }));
+    };
+    const truncatedOverrides = state(await w.call("draft_engine_gap_issue", sampleGapArgs({ session_code: created.sessionCode })));
+    server.deliver = originalDeliver;
+    expect(truncatedOverrides.studio_snapshot).toMatchObject({
+      status: "live", changed_rows: 41, active_overrides: null, active_overrides_omitted: true,
+    });
+    expect(truncatedOverrides.markdown_body).toContain("Incomplete snapshot");
+    expect(truncatedOverrides.markdown_body).not.toContain("see get_timeline");
+    expect(truncatedOverrides.note).toContain("41 rows changed");
+
+    // Take the Studio tab offline: draft must still succeed, keep the user's proof, and never leak the code.
+    w.at(created.sessionCode).state.getWebSockets().forEach(sock => sock.close(1000));
     const offline = await w.call("draft_engine_gap_issue", sampleGapArgs({ session_code: created.sessionCode }));
     expect(offline.isError).toBeUndefined();
     const offlineDraft = state(offline);
@@ -531,17 +569,22 @@ describe("Engine-gap prompts and issue drafter", () => {
     expect(offlineDraft.studio_snapshot.error).toContain("session_offline");
     expect(offlineDraft.markdown_body).toContain("Live Studio snapshot unavailable");
     expect(offlineDraft.markdown_body).toContain("Weeping willow (Salix babylonica)");
+    expect(offlineDraft.markdown_body).not.toContain(created.sessionCode);
+    expect(offlineDraft.github_new_issue_url).not.toContain(created.sessionCode);
+    expect(offlineDraft.gh_cli_command).not.toContain(created.sessionCode);
     expect(offlineDraft.note).toContain("could not be attached");
 
-    // Malformed or unknown session_code also degrades gracefully without discarding proof.
-    const malformed = await w.call("draft_engine_gap_issue", sampleGapArgs({ session_code: "nope" }));
+    // Malformed or unknown session_code also degrades gracefully without discarding proof or leaking input.
+    const malformed = await w.call("draft_engine_gap_issue", sampleGapArgs({ session_code: "secret-code" }));
     expect(malformed.isError).toBeUndefined();
-    expect(state(malformed).studio_snapshot).toMatchObject({ status: "unavailable", session_code: "nope" });
+    expect(state(malformed).studio_snapshot).toMatchObject({ status: "unavailable", session_code: "secret-code" });
     expect(state(malformed).studio_snapshot.error).toContain("invalid session_code format");
+    expect(state(malformed).markdown_body).not.toContain("secret-code");
 
     const unknown = await w.call("draft_engine_gap_issue", sampleGapArgs({ session_code: "ZZZZ-ZZZZ" }));
     expect(unknown.isError).toBeUndefined();
     expect(state(unknown).studio_snapshot).toMatchObject({ status: "unavailable", session_code: "ZZZZ-ZZZZ" });
     expect(state(unknown).studio_snapshot.error).toContain("unknown_session");
+    expect(state(unknown).markdown_body).not.toContain("ZZZZ-ZZZZ");
   });
 });
