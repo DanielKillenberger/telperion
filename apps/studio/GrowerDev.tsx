@@ -33,14 +33,14 @@ import {
   normalizeSeed,
   randomSeed,
 } from "@telperion/render/params";
-import { LimbPoke, useLimbPoke } from "./LimbPoke";
+import { LimbPoke, pushState, useLimbPoke } from "./LimbPoke";
 import { createStage, type Stage } from "@telperion/render/rust-stage";
 import { type Held, type Job, type Kind, release, stageRun } from "./grow-in";
 import { latestBuild } from "@telperion/render/latest-build";
 import { Lighting, Telemetry } from "./Lighting";
 import { LightCycle, PairBar, useTwoTrees } from "./TwoTrees";
 import { cycleOf, presetOf } from "./two-trees";
-import { Explorer, useExplorer, Weights } from "./Explorer";
+import { Explorer, transfer, useExplorer, Weights } from "./Explorer";
 import { Dock, Icon } from "./Dock";
 import { changed, controls } from "@telperion/render/panel";
 import { humanCheck, Library } from "./Library";
@@ -350,10 +350,9 @@ export function GrowerDev() {
   const pending = (params !== working && !refused) || two.status !== null;
   const age = params.family.age;
   // Beside a second tree the brush rests; the mode chosen for one tree is kept for the return.
-  const poke = useLimbPoke(stageRef, two.asked ? "" : exploring ? "Unavailable while blending" :
-    view === "leaf" ? "Choose Whole or Bare to push branches" :
-    measuring ? "Timing in progress" : growing ? "Growth in progress" :
-    !ready || refused || !stats ? "Waiting for a tree" : "", mobile && open, two.asked !== null);
+  const pushing = pushState({ blending: exploring, view, pair: two.asked !== null, measuring, growing: !!growing,
+    built: ready && !refused && !!stats });
+  const poke = useLimbPoke(stageRef, pushing.unavailable, mobile && open, pushing.resting);
   useEffect(() => {
     const media = matchMedia("(max-width: 960px)");
     const resize = () => { setMobile(media.matches); setOpen(!media.matches || !!document.querySelector("dialog[open]")); };
@@ -433,7 +432,7 @@ export function GrowerDev() {
             if (mobile) setOpen(false);
           }}/>}/>}
         {exploring && <Explorer model={explorer} take={() => {
-          setParams(params);
+          transfer(explorer, setParams);
           setSeedText(String(params.seed));
           setTab("Sculpt");
         }}/>}
