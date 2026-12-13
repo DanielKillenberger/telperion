@@ -399,6 +399,7 @@ impl ForestRenderer {
         );
 
         // 4. Both cascades use the same resident wood and leaf ranks.
+        let posed = self.hero_pool.slots().any(|s| s.wind.contact_moved());
         let prepare = |state: &mut super::shadow_pack::ShadowState,
                        buffer: &crate::buffer::Owned,
                        light: Light,
@@ -411,6 +412,7 @@ impl ForestRenderer {
                 self.wind_revision,
                 self.wind_time,
                 &world_row,
+                posed,
                 light,
                 wide,
                 is_near,

@@ -15,6 +15,10 @@ fn solver(built: &mesh::TreeMesh) -> WindSolver {
     s
 }
 
+fn narrow(a: [f64; 3]) -> [f32; 3] {
+    a.map(|v| v as f32)
+}
+
 fn bytes(s: &WindSolver) -> Vec<u8> {
     bytemuck::cast_slice::<LimbPose, u8>(s.poses()).to_vec()
 }
@@ -95,12 +99,52 @@ fn a_calm_tree_with_no_contact_on_it_stays_at_its_rest_poses() {
 }
 
 #[test]
+fn wind_dropping_to_calm_resets_the_limbs_unless_a_contact_is_moving_them() {
+    let built = oak();
+    let rest = bytes(&solver(&built));
+    let far = Contact::new([900.0, 5.0, -900.0], 2.0, [3.0, 0.0, 0.0]).unwrap();
+    let (mut unreached, mut pushed) = (solver(&built), solver(&built));
+    let (_, _, at) = bough_and_contact(&pushed);
+    // A body-sized sphere, so the bough the wind leans stays inside it.
+    let near = Contact::new(narrow(at.centre), 0.8, narrow(at.push)).unwrap();
+    unreached.set_contacts(&[far]);
+    pushed.set_contacts(&[near]);
+    for k in 1..=120 {
+        let t = k as f32 / 60.0;
+        unreached.advance(t, 0.6, 0.4, 0.5);
+        pushed.advance(t, 0.6, 0.4, 0.5);
+    }
+    assert!(
+        unreached.calm(),
+        "a contact that reaches nothing keeps no pose"
+    );
+    assert_eq!(bytes(&unreached), rest);
+    unreached.advance(2.5, 0.0, 0.0, 0.0);
+    assert_eq!(bytes(&unreached), rest, "and the calm tree stays at rest");
+
+    let swayed = bytes(&pushed);
+    assert!(!pushed.calm(), "a held push is not snapped to rest");
+    assert_eq!(bytes(&pushed), swayed);
+    pushed.set_contacts(&[]);
+    let mut t = 2.0;
+    while pushed.touched() && t < 60.0 {
+        t += 1.0 / 60.0;
+        pushed.advance(t, 0.0, 0.0, 0.0);
+    }
+    assert_eq!(bytes(&pushed), rest, "released in calm, it settles to rest");
+}
+
+#[test]
 fn a_push_bends_the_limb_it_reaches_its_children_follow_and_it_springs_back_to_rest() {
     let built = oak();
     let mut s = solver(&built);
     let rest = bytes(&s);
     let (i, child, contact) = bough_and_contact(&s);
-    let push = V3(contact.push[0], contact.push[1], contact.push[2]);
+    let push = V3(
+        contact.push[0] as f32,
+        contact.push[1] as f32,
+        contact.push[2] as f32,
+    );
     let rest_tip = tip(&s, i);
     let rest_child = s.limbs[child].pivot;
 
@@ -171,7 +215,7 @@ fn a_contact_in_wind_adds_to_the_sway_and_releases_to_it() {
     let (mut pushed, mut plain) = (solver(&built), solver(&built));
     let (i, _, at) = bough_and_contact(&pushed);
     // A body-sized sphere: the wind leans the bough about 0.4 m out of rest.
-    let contact = Contact::new(at.centre, 0.8, at.push).unwrap();
+    let contact = Contact::new(narrow(at.centre), 0.8, narrow(at.push)).unwrap();
     let mut t = 0.0;
     for k in 0..600 {
         t += 1.0 / 60.0;
@@ -204,7 +248,7 @@ fn an_enormous_push_stays_within_the_limb_bend_limit() {
     let built = oak();
     let mut s = solver(&built);
     let (_, _, c) = bough_and_contact(&s);
-    s.set_contacts(&[Contact::new(c.centre, 3.0, [1e30, -1e30, 1e30]).unwrap()]);
+    s.set_contacts(&[Contact::new(narrow(c.centre), 3.0, [1e30, -1e30, 1e30]).unwrap()]);
     for k in 1..=120 {
         s.advance(k as f32 / 60.0, 0.9, 0.0, 1.0);
     }

@@ -664,6 +664,12 @@ impl WindSolver {
         self.contact_motion
     }
 
+    /// Wind returned to zero: back to exact rest poses, unless a contact is
+    /// moving the limbs, whose motion then settles to rest by itself.
+    pub fn calm(&mut self) -> bool {
+        !self.contact_motion && self.reset()
+    }
+
     /// Resets the solver back to exact rest poses when wind returns to zero.
     pub fn reset(&mut self) -> bool {
         self.last_time = 0.0;

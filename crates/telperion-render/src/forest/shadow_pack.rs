@@ -168,11 +168,14 @@ impl ShadowState {
         wind_revision: u64,
         wind_time: f32,
         row: &SceneRow,
+        posed: bool,
         light: Light,
         wide: bool,
         near: bool,
     ) -> bool {
-        let wind = (!wide && row.wind_strength > 0.0).then_some((
+        // A contact moving a hero's limbs in calm moves its casters with the
+        // wind clock as wind does (`posed`).
+        let wind = (!wide && (row.wind_strength > 0.0 || posed)).then_some((
             wind_revision,
             wind_time,
             row.wind_direction,

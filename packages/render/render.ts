@@ -26,7 +26,7 @@ const MAX_PIXEL_RATIO = 2;
 /** Metres, Y up, right-handed - the renderer's own frame. */
 export type Point = readonly [number, number, number];
 
-export type { Contact } from "./contact";
+export { packContacts, type Contact } from "./contact";
 
 /** What went up. The wood goes up as its curve, which the device surfaces
  *  at the screen's error; no CPU wood surface is built to count (fn-351). */

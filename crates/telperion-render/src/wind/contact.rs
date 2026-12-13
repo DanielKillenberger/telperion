@@ -12,12 +12,14 @@ mod tests;
 const PACKED: usize = 7;
 
 /// One sphere pressing on a tree, in the space of the solver that holds it.
-/// `push` is a force in the units of the wind's drag on a limb.
+/// `push` is a force in the units of the wind's drag on a limb. Centre and
+/// push are held in `f64`, so a forest turning a valid contact into a
+/// tree's frame never leaves the range it was given in.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Contact {
-    pub(crate) centre: [f32; 3],
+    pub(crate) centre: [f64; 3],
     pub(crate) radius: f32,
-    pub(crate) push: [f32; 3],
+    pub(crate) push: [f64; 3],
 }
 
 impl Contact {
@@ -32,9 +34,9 @@ impl Contact {
             )));
         }
         Ok(Self {
-            centre,
+            centre: wide(centre),
             radius,
-            push,
+            push: wide(push),
         })
     }
 
@@ -103,7 +105,7 @@ pub(super) fn moment(
     let mut sum = None;
     for c in contacts {
         let chord = d3(quat.rotate(Quat::from_rotvec(bend.scale(0.5)).rotate(dir.scale(len))));
-        let rel = add(wide(c.centre), scale(d3(base), -1.0));
+        let rel = add(c.centre, scale(d3(base), -1.0));
         let s = (dot(rel, chord) / dot(chord, chord).max(1e-12)).clamp(0.0, 1.0);
         let off = add(rel, scale(chord, -s));
         let d = dot(off, off).sqrt();
@@ -111,7 +113,7 @@ pub(super) fn moment(
         if d >= r {
             continue;
         }
-        let push = scale(wide(c.push), (1.0 - d / r).powi(2));
+        let push = scale(c.push, (1.0 - d / r).powi(2));
         let m = scale(
             cross(d3(dir), rotate(quat.conj(), push)),
             2.0 * s * compliance as f64,

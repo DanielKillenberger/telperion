@@ -66,6 +66,27 @@ fn a_world_contact_moves_only_the_tree_it_reaches() {
     }
 }
 
+#[test]
+fn the_largest_world_push_on_a_turned_tree_keeps_its_poses_finite() {
+    let built = oak();
+    let mut s = WindSolver::default();
+    s.set_tree(&built.curve, built.motion, built.bounds, None, None);
+    let rest = bytes(s.poses());
+    // Turned an eighth of a turn, the push's local x is sqrt(2) f32::MAX.
+    let turned = placement((0.0, 0.0, std::f64::consts::FRAC_PI_4));
+    let world = [Contact::new([0.0, 6.0, 0.0], 30.0, [f32::MAX, 0.0, f32::MAX]).unwrap()];
+    s.set_contacts(&local_contacts(&turned, &world));
+    for k in 1..=60 {
+        s.advance(k as f32 / 60.0, 0.0, 0.0, 0.0);
+    }
+    assert_ne!(bytes(s.poses()), rest, "the push moves the tree");
+    let floats: &[f32] = bytemuck::cast_slice(s.poses());
+    assert!(
+        floats.iter().all(|v| v.is_finite()),
+        "every pose stays finite"
+    );
+}
+
 fn forest(gpu: Gpu, built: &mesh::TreeMesh, wind_strength: f64) -> ForestRenderer {
     let mut family = Preset::OregonWhiteOak.parameters();
     family.age = 20.0;
@@ -139,7 +160,10 @@ fn in_calm_only_the_pushed_tree_opens_its_sway_in_the_shaders() {
     let mut forest = forest(gpu, &built, 0.0);
     let limb_count = |f: &ForestRenderer, id: usize| f.gpu_table.trees()[id].wind_meta[1];
     assert_eq!((limb_count(&forest, 0), limb_count(&forest, 1)), (0.0, 0.0));
+    forest.render(&CAM, 320, 180).expect("still frame");
+    assert!(forest.shadow_cached(), "a still forest reuses its shadows");
     let poses = forest.hero_pool.get(0).expect("resident hero").wind.poses();
+    let rest = bytes(poses);
     let world = contact_on_a(poses);
     for k in 1..=30 {
         forest.set_contacts(&[world]);
@@ -151,4 +175,15 @@ fn in_calm_only_the_pushed_tree_opens_its_sway_in_the_shaders() {
         "the pushed tree carries its limbs"
     );
     assert_eq!(limb_count(&forest, 1), 0.0, "the calm neighbour stays shut");
+    assert!(!forest.shadow_cached(), "the push redraws the shadows");
+
+    // A calm scene change while the push holds leaves the bough where it is.
+    let pushed = bytes(forest.hero_pool.get(0).expect("resident hero").wind.poses());
+    assert_ne!(pushed, rest);
+    forest.set_scene(SceneRow {
+        sun_elevation: 20.0,
+        ..*forest.scene()
+    });
+    let after = bytes(forest.hero_pool.get(0).expect("resident hero").wind.poses());
+    assert_eq!(after, pushed, "the scene change keeps the push");
 }

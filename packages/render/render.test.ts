@@ -42,7 +42,8 @@ vi.mock("./render/telperion_render.js", () => ({
   },
 }));
 
-const { createRenderer } = await import("./render");
+const { createRenderer, packContacts } = await import("./render");
+const contact = await import("./contact");
 const { OREGON_WHITE_OAK } = await import("telperion/presets");
 const { wire } = await import("telperion/internal/wire");
 const OAK = wire(OREGON_WHITE_OAK);
@@ -133,4 +134,8 @@ it("setContacts hands the bindings each contact packed as seven floats", async (
   renderer.setContacts([{ centre: [0, 3, 1], radius: 0.5, push: [2, 0, 0] }]);
   renderer.setContacts([]);
   expect(fake.contacts).toEqual([[0, 3, 1, 0.5, 2, 0, 0], []]);
+});
+
+it("exports packContacts from the package root", () => {
+  expect(packContacts).toBe(contact.packContacts);
 });

@@ -24,8 +24,8 @@ mod tests;
 
 /// The world-space `contacts` in the frame of the tree standing at `placement`.
 pub(super) fn local_contacts(placement: &TreePlacement, contacts: &[Contact]) -> Vec<Contact> {
-    let v = |a: [f32; 3]| Vec3::new(a[0] as f64, a[1] as f64, a[2] as f64);
-    let a = |v: Vec3| [v.x as f32, v.y as f32, v.z as f32];
+    let v = |a: [f64; 3]| Vec3::new(a[0], a[1], a[2]);
+    let a = |v: Vec3| [v.x, v.y, v.z];
     contacts
         .iter()
         .map(|c| Contact {

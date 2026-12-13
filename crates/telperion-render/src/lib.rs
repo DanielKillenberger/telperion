@@ -472,7 +472,7 @@ impl Renderer {
     pub fn set_scene(&mut self, row: SceneRow) {
         let moved = row.sun_azimuth != self.scene.row().sun_azimuth;
         self.scene.set_row(row);
-        if self.scene.row().wind_strength <= 0.0 && !self.wind.touched() && self.wind.reset() {
+        if self.scene.row().wind_strength <= 0.0 && self.wind.calm() {
             self.wind_gpu.upload(&self.gpu, self.wind.poses());
         }
         if let (true, Some(bounds)) = (moved, self.bounds) {
@@ -757,6 +757,7 @@ impl Renderer {
             shadow_active,
             figure,
             wind,
+            self.scene.contact_posed,
         );
         let fitted = self.wood.fit(&self.gpu, camera, viewport, &light);
         if fitted == Some(true) {

@@ -349,7 +349,7 @@ impl ForestTree {
 }
 
 pub(crate) fn reset_hero_wind(slot: &mut HeroSlot, gpu: &Gpu) -> bool {
-    if slot.wind.reset() {
+    if slot.wind.calm() {
         slot.wind_gpu.upload(gpu, slot.wind.poses());
         true
     } else {
