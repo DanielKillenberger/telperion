@@ -61,19 +61,21 @@ crate::catalogue::rows! {
                 bark has formed", [0.15, 0.3]),
         },
         /// Metres. The radius below which wood is young.
-        pub shoot_radius: f64 = "shootRadius" "m" Bounds::closed(0.0, 0.1) => [Draw] {
+        pub shoot_radius: f64 = "shootRadius" "m" Bounds::closed(0.0, 2.0) => [Draw] {
             wire: 148,
             check: input(Site::Material, 80, "young shoot radius"),
             dial: bounded("material_shoot_radius", "the metres of radius below which wood counts \
                 as young", [0.015, 0.03]),
         },
-        /// The old bark's own colour, the one thick wood grows into. Wood
-        /// takes it over the bark colour on a smoothstep of its radius from
-        /// `mature_radius` to that plus `mature_span`.
+        /// The old bark's own colour, the one thick or lower-bole wood takes.
+        /// Wood takes it over the bark colour on a smoothstep of its radius
+        /// from `mature_radius` to that plus `mature_span`, and yields it back
+        /// to the upper bark colour over height from `upper_bark_height` to
+        /// that plus `upper_bark_span`.
         pub mature_red: f64 = "matureRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 245,
             check: input(Site::Material, 95, "bark mature red"),
-            applies: "`matureRadius` zero",
+            applies: "`matureRadius` and `upperBarkHeight` both zero",
             dial: bounded("material_mature_red", "the red in the old bark's colour, the one \
                 thick wood grows into", [0.15, 0.3]),
         },
@@ -81,7 +83,7 @@ crate::catalogue::rows! {
         pub mature_green: f64 = "matureGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 246,
             check: input(Site::Material, 96, "bark mature green"),
-            applies: "`matureRadius` zero",
+            applies: "`matureRadius` and `upperBarkHeight` both zero",
             dial: bounded("material_mature_green", "the green in the old bark's colour, the one \
                 thick wood grows into", [0.15, 0.3]),
         },
@@ -89,22 +91,23 @@ crate::catalogue::rows! {
         pub mature_blue: f64 = "matureBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 247,
             check: input(Site::Material, 97, "bark mature blue"),
-            applies: "`matureRadius` zero",
+            applies: "`matureRadius` and `upperBarkHeight` both zero",
             dial: bounded("material_mature_blue", "the blue in the old bark's colour, the one \
                 thick wood grows into", [0.15, 0.3]),
         },
         /// The furrow strength old bark takes in place of `furrow_strength`,
-        /// over the same radius range as its colour: how deep it fissures.
+        /// over the same radius and height range as its colour: how deep it
+        /// fissures.
         pub mature_furrow_strength: f64 = "matureFurrowStrength" "-"
             Bounds::closed(0.0, 1.0) => [Plan, Expand, Draw] {
             wire: 248,
             check: input(Site::Material, 98, "bark mature furrow strength"),
-            applies: "`matureRadius` zero, or `ridgeScale` zero",
+            applies: "`matureRadius` and `upperBarkHeight` both zero, or `ridgeScale` zero",
             dial: bounded("material_mature_furrow_strength", "the width and depth of old \
                 bark's furrows, which thick wood grows into", [0.15, 0.3]),
         },
-        /// Metres. The radius at which bark starts to turn old; zero means no
-        /// wood is old.
+        /// Metres. The radius at which bark starts to turn old; zero leaves
+        /// radius-based maturation off.
         pub mature_radius: f64 = "matureRadius" "m" Bounds::closed(0.0, 2.0) => [Plan, Expand, Draw] {
             wire: 249,
             check: input(Site::Material, 99, "bark mature radius"),
@@ -119,6 +122,27 @@ crate::catalogue::rows! {
             applies: "`matureRadius` zero",
             dial: bounded("material_mature_span", "the metres more of radius over which bark \
                 turns wholly old", [0.015, 0.03]),
+        },
+        /// Metres. The height above the tree's foot where lower-bole mature
+        /// bark starts giving way to upper bark (`bark` colour and
+        /// `furrowStrength`); zero disables height-graded bark maturation.
+        pub upper_bark_height: f64 = "upperBarkHeight" "m"
+            Bounds::closed(0.0, 100.0) => [Plan, Expand, Draw] {
+            wire: 449,
+            check: input(Site::Material, 111, "upper bark height"),
+            dial: bounded("material_upper_bark_height", "the metres above the foot where \
+                lower-bole mature bark starts giving way to upper bark; zero leaves bark \
+                maturation radius-only", [0.5, 1.0]),
+        },
+        /// Metres. How much higher along the trunk mature bark fades out over
+        /// before wood takes the upper bark wholly; zero turns it at once.
+        pub upper_bark_span: f64 = "upperBarkSpan" "m"
+            Bounds::closed(0.0, 100.0) => [Plan, Expand, Draw] {
+            wire: 450,
+            check: input(Site::Material, 112, "upper bark span"),
+            applies: "`upperBarkHeight` zero",
+            dial: bounded("material_upper_bark_span", "the metres above upperBarkHeight over \
+                which lower-bole mature bark fades out into upper bark", [0.5, 1.0]),
         },
         /// The colour of a leaf's upper face, a linear reflectance per
         /// channel, not a display (sRGB) value. A dark broadleaf face is a few
@@ -1000,6 +1024,8 @@ impl Default for MaterialParams {
             mature_furrow_strength: 1.0,
             mature_radius: 0.0,
             mature_span: 0.0,
+            upper_bark_height: 0.0,
+            upper_bark_span: 0.0,
             leaf_front_red: 0.068,
             leaf_front_green: 0.195,
             leaf_front_blue: 0.036,

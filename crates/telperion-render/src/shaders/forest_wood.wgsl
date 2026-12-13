@@ -38,6 +38,7 @@ struct ForestMaterialGpu {
     lichen: vec4<f32>,
     blade_surface: vec4<f32>,
     bark_tint: vec4<f32>,
+    bark_height: vec4<f32>,
     atlas_layers: vec4<u32>, // bark, leaf, reserved, reserved
 };
 
@@ -207,6 +208,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     }
     let radius = in.radius_depth_height.x;
     let depth = in.radius_depth_height.y;
+    let above = max(in.radius_depth_height.z, 0.0);
     let circle = normalize(in.surface.yz);
     let arc = circle * radius;
     let footprint = vec2<f32>(length(dpdx(arc)) + length(dpdy(arc)), fwidth(in.surface.x));
@@ -227,9 +229,23 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         0.0,
         1.0,
     );
-    let age = select(0.0, age_t * age_t * (3.0 - 2.0 * age_t), mat.bark_mature.w > 0.0);
-    let old = select(mat.bark.rgb, mix(mat.bark.rgb, mat.bark_mature.rgb, age), mat.bark_mature.w > 0.0);
-    let youth = 1.0 - smoothstep(mat.bark_shoot.w, 2.0 * mat.bark_shoot.w, radius);
+    let r_age = age_t * age_t * (3.0 - 2.0 * age_t);
+    var age = select(0.0, r_age, mat.bark_mature.w > 0.0);
+    if (mat.bark_height.x > 0.0) {
+        let h_t = clamp(
+            (above - mat.bark_height.x) / max(mat.bark_height.y, 1e-6),
+            0.0,
+            1.0,
+        );
+        let h_age = 1.0 - h_t * h_t * (3.0 - 2.0 * h_t);
+        age = select(h_age, r_age * h_age, mat.bark_mature.w > 0.0);
+    }
+    let old = select(
+        mat.bark.rgb,
+        mix(mat.bark.rgb, mat.bark_mature.rgb, age),
+        mat.bark_mature.w > 0.0 || mat.bark_height.x > 0.0,
+    );
+    let youth = 1.0 - smoothstep(mat.bark_shoot.w, max(2.0 * mat.bark_shoot.w, 1e-6), radius);
     let base_bark = select(old, mix(old, mat.bark_shoot.rgb, youth), mat.bark_shoot.w > 0.0);
 
     // A subpixel shoot has no resolved sides. Integrate down to the
@@ -247,7 +263,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         }
     }
 
-    // The same radius transition drives colour and the depth of old furrows.
+    // The same radius/height transition drives colour and the depth of old furrows.
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     let hit = bark_trace(in.surface, radius, in.world, n, footprint,
         bark_depth(radius, mat.bark_profile.x, furrow) * mat.bark_extra.w * 1.8,
@@ -257,7 +273,6 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let n_lit = sample.normal;
     let recess = max(-sample.height, 0.0);
     let cavity = sample.cavity;
-    let above = max(in.radius_depth_height.z, 0.0);
     let foot = 1.0 - smoothstep(0.0, 0.22 + radius, above);
     let contact = 1.0 - mat.bark_detail.y * foot;
     let damp = smoothstep(0.01, 0.10, radius) * (1.0 - smoothstep(0.12, 0.85 + radius, above))

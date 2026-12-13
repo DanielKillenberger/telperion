@@ -62,10 +62,10 @@ fn bark_groove(circle: vec2f, along: f32, radius: f32, footprint: vec2f) -> f32 
     return lenticel_groove(circle, along, radius, footprint);
 }
 
-fn bark_height(circle: vec2f, along: f32, radius: f32, footprint: vec2f,
+fn bark_height(circle: vec2f, along: f32, radius: f32, furrow: f32, footprint: vec2f,
     groove: f32) -> f32 {
     let uv = bark_coords(circle, along, radius);
-    let depth = parallax_scale(radius);
+    let depth = parallax_scale(radius, furrow);
     let width = max(footprint.x / 0.36, footprint.y / 0.48) * 512.0;
     let lod = log2(max(max(1.0, depth / 0.012), width));
     let h = bark_ray_height(uv, smoothstep(0.22, 0.78, circle.x * circle.x),
@@ -73,30 +73,39 @@ fn bark_height(circle: vec2f, along: f32, radius: f32, footprint: vec2f,
     return depth * h - groove;
 }
 
-fn parallax_scale(radius: f32) -> f32 {
+fn parallax_scale(radius: f32, furrow: f32) -> f32 {
     let proud = smoothstep(0.0, 0.01, u.plate.x) * (u.plate.z + u.plate.w);
-    return bark_depth(radius, u.bark_detail.x, bark_furrow(radius)) * (1.0 + 0.2 * proud);
+    return bark_depth(radius, u.bark_detail.x, furrow) * (1.0 + 0.2 * proud);
 }
 
-// How old the bark is at a radius: none below the row's start radius, all
-// of it past the start and the span, on a smoothstep between. A start of
-// zero is a row with no old bark.
-fn bark_age(radius: f32) -> f32 {
+// How old the bark is at a radius and height above the tree's foot:
+// - When `mature_radius.x > 0`, wood ages from 0 to 1 over `[x, x + y]`.
+// - When `mature_radius.z > 0` (`upperBarkHeight`), mature lower-bole bark
+//   yields smoothly from 1 to 0 over `[z, z + w]`.
+// - When both are active, both must hold (`r_age * h_age`).
+// - When `mature_radius.z == 0`, this reduces bit-for-bit to radius-only aging.
+fn bark_age(radius: f32, height: f32) -> f32 {
     let t = clamp((radius - u.mature_radius.x) / max(u.mature_radius.y, 1e-6), 0.0, 1.0);
-    return select(0.0, t * t * (3.0 - 2.0 * t), u.mature_radius.x > 0.0);
+    let r_age = t * t * (3.0 - 2.0 * t);
+    if (u.mature_radius.z > 0.0) {
+        let h = clamp((max(height, 0.0) - u.mature_radius.z) / max(u.mature_radius.w, 1e-6), 0.0, 1.0);
+        let h_age = 1.0 - h * h * (3.0 - 2.0 * h);
+        return select(h_age, r_age * h_age, u.mature_radius.x > 0.0);
+    }
+    return select(0.0, r_age, u.mature_radius.x > 0.0);
 }
 
-// The furrow strength at a radius: the row's own, giving way to old bark's.
-fn bark_furrow(radius: f32) -> f32 {
-    return select(u.bark_detail.w, mix(u.bark_detail.w, u.mature.w, bark_age(radius)),
-        u.mature_radius.x > 0.0);
+// The furrow strength for a bark age: the row's own, giving way to old bark's.
+fn bark_furrow(age: f32) -> f32 {
+    return select(u.bark_detail.w, mix(u.bark_detail.w, u.mature.w, age),
+        u.mature_radius.x > 0.0 || u.mature_radius.z > 0.0);
 }
 
 // Resolve the impressed pore below the interpolated atlas hit. The
 // lenticel is analytic and too narrow to encode in the repeating atlas.
 fn bark_parallax(surface: vec3<f32>, sx: vec3<f32>, sy: vec3<f32>, n: vec3<f32>,
     dx: vec3<f32>, dy: vec3<f32>, world: vec3<f32>, here: f32,
-    colour_range: vec2<f32>, radius: f32, footprint: vec2<f32>) -> vec3<f32> {
+    colour_range: vec2<f32>, radius: f32, furrow: f32, footprint: vec2<f32>) -> vec3<f32> {
     let view = normalize(u.eye.xyz - world);
     let facing = dot(n, view);
     let across = view - n * facing;
@@ -117,7 +126,7 @@ fn bark_parallax(surface: vec3<f32>, sx: vec3<f32>, sy: vec3<f32>, n: vec3<f32>,
         let offset = steps * walk;
         let coord = surface - offset.x * sx - offset.y * sy;
         let circle = normalize(coord.yz);
-        let sampled = bark_height(circle, coord.x, radius, footprint,
+        let sampled = bark_height(circle, coord.x, radius, furrow, footprint,
             bark_groove(circle, coord.x, radius, footprint));
         let corrected_below = max(colour_range.x + colour_range.y - sampled, 0.0);
         walk = mix(walk, u.bark_structure.z * corrected_below * span / max(facing, 0.3), 0.5);
@@ -168,13 +177,15 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     }
     // Ground contact and concave joined necks use geometry, independently
     // of relief height. Derivatives above stay outside material branches.
-    let age = bark_age(in.radius);
+    let above = max(in.world.y, 0.0);
+    let age = bark_age(in.radius, above);
+    let furrow = bark_furrow(age);
     let old = mix(u.bark.rgb, u.mature.rgb, age);
     let youth = 1.0 - smoothstep(u.shoot.w, max(2.0 * u.shoot.w, 1e-6), in.radius);
     let base = select(old, mix(old, u.shoot.rgb, youth), u.shoot.w > 0.0);
-    let strength = 0.32 + 0.75 * bark_furrow(in.radius);
+    let strength = 0.32 + 0.75 * furrow;
     let scale = smoothstep(1.0, 2.5, in.radius / max(u.bark_detail.x, 0.0001));
-    let depth = parallax_scale(in.radius);
+    let depth = parallax_scale(in.radius, furrow);
     let frame = bark_frame(in.world, in.surface, in.radius);
     let hit = bark_trace(in.surface, in.radius, in.world, base_normal, footprint,
         depth * u.bark_structure.z * 1.8, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y, frame);
@@ -199,9 +210,9 @@ fn shade_wood(in: Varying) -> vec4<f32> {
             let c = normalize(surface.yz);
             let pore = bark_groove(c, surface.x, in.radius, footprint);
             if (pore > 0.0) {
-                let top = bark_height(c, surface.x, in.radius, footprint, 0.0);
+                let top = bark_height(c, surface.x, in.radius, furrow, footprint, 0.0);
                 let moved = bark_parallax(surface, sx, sy, base_normal, dx, dy, in.world,
-                    top - pore, vec2f(top, 0.0), in.radius, footprint);
+                    top - pore, vec2f(top, 0.0), in.radius, furrow, footprint);
                 surface = mix(surface, moved, resolved);
             }
         }
@@ -226,7 +237,6 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let recess = max(-sample.height, 0.0);
     let grey = dot(bark, vec3f(0.2126, 0.7152, 0.0722));
     let weathered = vec3f(grey) - bark + u.weathering.rgb;
-    let above = max(in.world.y, 0.0);
     let shade = smoothstep(-0.45, 0.65, -dot(base_normal, u.sun_direction.xyz));
     let away = saturate(0.5 - 0.5 * dot(base_normal, u.sun_direction.xyz));
     let orientation = away * mix(0.55, 1.0, 1.0 - smoothstep(0.0, 2.5, above));
