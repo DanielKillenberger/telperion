@@ -236,6 +236,8 @@ On-disk historical measurements keep their original target results.
 **Export** previews revision 1 for download. `tune export oak [--iter N]`
 prints the same fields plus the normal ok flag. It embeds the first seed,
 its individual available metrics in SI units and citations along that branch.
+Both family.json and export encode the unlimited canopy budget as wasm32
+`usize::MAX`. Native point.values keeps the native sentinel.
 If the generator changed, export refuses stale metrics until you run
 `tune eval oak --iter N`. Studio asks for a citation on manual physiology
 edits and when reopening a saved override. Links carry no citations.

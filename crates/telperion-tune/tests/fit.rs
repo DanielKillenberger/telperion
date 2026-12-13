@@ -42,6 +42,7 @@ fn amend_and_export_selected_specimen() {
     assert_eq!(export["provenance"]["rows"][row], "A");
     assert_eq!(export["family"], r.json(".tune/fit/iter/1/family.json"));
     assert_eq!(export["family"]["skeleton"]["seed"], 12);
+    assert_eq!(export["family"]["canopy"]["maxInstances"], u32::MAX);
     assert_eq!(
         export["metrics"]["height"],
         r.json(".tune/fit/iter/1/metrics.json")["seeds"]["12"]["height_m"]["value"]

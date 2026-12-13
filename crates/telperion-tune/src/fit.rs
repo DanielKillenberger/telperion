@@ -11,7 +11,13 @@ use crate::session::{self, Session};
 use crate::{measure, pictures, sheet};
 
 pub fn wire(s: &Session, family: &Family) -> Value {
-    params::metadata(&pictures::seeded(family, s.brief.seeds[0]))
+    let mut specimen = pictures::seeded(family, s.brief.seeds[0]);
+    // The unlimited budget is usize::MAX on both targets. The native
+    // sentinel rounds in JavaScript and cannot be decoded by wasm32.
+    if specimen.canopy.max_instances == usize::MAX {
+        specimen.canopy.max_instances = u32::MAX as usize;
+    }
+    params::metadata(&specimen)
 }
 
 pub fn amend(root: &Path, args: &Args) -> Done {
