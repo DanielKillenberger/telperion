@@ -91,3 +91,18 @@ fn materials_capsules_and_rigs_the_writer_cannot_draw_are_refused() {
         Error::InvalidInput("motion hierarchy does not match the curve")
     );
 }
+
+#[test]
+fn a_wood_chunk_whose_buffers_disagree_is_refused() {
+    let family = young_oak();
+    let mut built = mesh::build(&family).unwrap();
+    let broken = SurfaceChunk {
+        positions: vec![0.0; 9],
+        normals: vec![0; 6],
+        coords: vec![0; 6],
+        indices: vec![0, 1],
+    };
+    built.wood.as_mut().unwrap().chunks.push(broken);
+    let refused = write(&scene(&built, &family, &[])).unwrap_err();
+    assert_eq!(refused, Error::InvalidInput("wood chunk buffers disagree"));
+}

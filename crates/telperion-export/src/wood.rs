@@ -24,7 +24,9 @@ pub(crate) fn wood(doc: &mut Doc, wood: &SurfaceMesh, joints: Option<&Joints>) -
             continue;
         }
         let vertices = chunk.positions.len() / 3;
-        let fits = chunk.normals.len() == vertices * 2
+        let fits = chunk.positions.len() % 3 == 0
+            && chunk.indices.len() % 3 == 0
+            && chunk.normals.len() == vertices * 2
             && chunk.indices.iter().all(|&i| usize::from(i) < vertices);
         if !fits {
             return Err(Error::InvalidInput("wood chunk buffers disagree"));
@@ -94,7 +96,11 @@ fn skin(
             piece.span.first_index as usize,
             piece.span.index_count as usize,
         );
-        let span = chunk.indices.get(first..first + count).ok_or_else(broken)?;
+        let span = chunk
+            .indices
+            .get(first..)
+            .and_then(|rest| rest.get(..count))
+            .ok_or_else(broken)?;
         for &v in span {
             of_vertex[usize::from(v)] = joint;
         }

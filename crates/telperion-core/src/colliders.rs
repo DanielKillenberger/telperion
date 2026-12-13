@@ -65,7 +65,11 @@ pub struct Capsule {
 pub fn orders(curve: &Curve) -> Result<Vec<u32>> {
     let n = curve.runs.len();
     let points = curve.points.len();
-    let inside = |r: &CurveRun| (r.first as usize).checked_add(r.count as usize) <= Some(points);
+    let inside = |r: &CurveRun| {
+        r.first
+            .checked_add(r.count)
+            .is_some_and(|end| end as usize <= points)
+    };
     if !curve.runs.iter().all(inside) {
         return Err(Error::InvalidInput("curve run points"));
     }
