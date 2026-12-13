@@ -43,6 +43,22 @@ define revision 1. The tune brief fixes age and seeds for cross-step comparisons
 Studio uses the render stage for browser builds. Local agents own their CLI
 sign-in and can inspect the sheet directly.
 
+### Acceptance examples agreed with the host
+
+1. With only a signed-in coding agent, send a prompt and photo from Fit to
+   refs, read them in the agent, inspect a sheet, patch, see the result in
+   Studio and return feedback through the ledger. Repeat with a correction.
+   Test this without provider credentials. Browser turns use the same four
+   operations via JSON. For blocked research links ask for pasted text.
+2. After a brief amendment, judge even an older step against current targets
+   on read. Historical files retain the original judgment. Export the first
+   seed embedded in family, its individual metrics and the row citations
+   inherited along the selected branch, preserving a patch's original source.
+   Keep the aggregate judgment separate. Include core_version and provenance.rows.
+3. An edit based on an older step branches explicitly or receives stale-step.
+   Capture immediately after a slow edit must await the matching rendered tree
+   or report pending or refused. Never send the prior tree as the new one.
+
 ## Digest
 
 No inferred requirements. One drawer supports both the browser and local loop.
