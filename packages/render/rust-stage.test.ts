@@ -587,6 +587,25 @@ it("lets a pressed branch go when a second tree arrives, and drags the pair's ca
   stage.dispose();
 });
 
+it("rejects a single tree's pending capture when a pair replaces it", async () => {
+  const canvas = {
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  } as unknown as HTMLCanvasElement;
+  const stage = await createStage(canvas, { onError: () => undefined });
+  flushRaf();
+  state.inFlight = true;
+  const read = vi.fn(() => "single");
+  const shot = stage.capture(read);
+  flushRaf();
+  stage.setPair(TELPERION, LAURELIN);
+  state.inFlight = false;
+  flushRaf();
+  await expect(shot).rejects.toThrow("capture-unavailable");
+  expect(read).not.toHaveBeenCalled();
+  stage.dispose();
+});
+
 it("captures synchronously right after frame() draws, waits out in-flight frames, and rejects on dispose or error", async () => {
   const canvas = {
     addEventListener: () => undefined,

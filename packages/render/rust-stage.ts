@@ -410,6 +410,8 @@ export async function createStage(
       // The brush presses one tree; it lets go before a second stands beside it.
       release();
       const pair = renderer.setPair(first, second);
+      // A capture asked of the single tree must not resolve with the pair in it.
+      failCaptures(Error("capture-unavailable"));
       if (!paired) before = orbit;
       paired = true;
       pose();
