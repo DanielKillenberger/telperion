@@ -140,6 +140,9 @@ export async function handle(env: Env, message: Message): Promise<Response> {
   if (typeof method !== "string") return error(named ? id : null, -32600, "Invalid Request: method must be a string", 400);
   if (id === undefined) return new Response(null, { status: 202 });
   if (!named) return error(null, -32600, "Invalid Request: id must be a string or number", 400);
+  if (params !== undefined && (typeof params !== "object" || params === null || Array.isArray(params))) {
+    return error(id, -32602, "Invalid params: params must be an object");
+  }
   switch (method) {
     case "initialize": {
       const asked = params?.protocolVersion;

@@ -170,6 +170,9 @@ describe("MCP endpoint", () => {
     expect(await wrongMethod.json()).toMatchObject({ id: 1, error: { code: -32600 } });
     expect((await (await post('{"jsonrpc":"2.0","id":{},"method":"ping"}')).json()).error.code).toBe(-32600);
     expect((await post('{"jsonrpc":"2.0","id":7,"result":{}}')).status).toBe(202);
+    for (const params of ["42", "null", "[1]"]) {
+      expect((await (await post(`{"jsonrpc":"2.0","id":2,"method":"ping","params":${params}}`)).json()).error.code).toBe(-32602);
+    }
   });
 
   it("refuses a non-finite number before it can reach the tab as null", async () => {
@@ -250,15 +253,17 @@ describe("Live round trip", () => {
     const { created } = await live(w);
     const { object, state: s } = w.at(created.sessionCode);
     const server = s.sockets[0];
-    for (const [image, note] of [[{ mimeType: "x".repeat(70_000), data: "AAAA" }, "screenshot_invalid"],
-      [{ mimeType: "text/html", data: "AAAA" }, "screenshot_invalid"]] as const) {
+    for (const [image, note] of [[{ mimeType: ["image/png"], data: "AAAA" }, "screenshot_invalid"],
+      [{ mimeType: "text/html", data: "AAAA" }, "screenshot_invalid"],
+      [{ mimeType: "image/png", data: "AAAA", pad: "x".repeat(70_000) }, "reply_too_large"],
+      [{ mimeType: "x".repeat(70_000), data: "AAAA" }, "reply_too_large"]] as const) {
       server.deliver = message => {
         const { id } = JSON.parse(message);
         object.webSocketMessage(server, JSON.stringify({ type: "result", id, ok: true, result: { step: 0 }, image }));
       };
       const result = await w.call("telperion_get_tree", { session_code: created.sessionCode });
       expect(result.content.some((c: { type: string }) => c.type === "image")).toBe(false);
-      expect(result.content[1].text).toContain(note);
+      expect(result.content.map((c: { text?: string }) => c.text).join("\n")).toContain(note);
     }
     server.deliver = message => {
       const { id } = JSON.parse(message);
