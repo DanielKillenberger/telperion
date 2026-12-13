@@ -98,7 +98,7 @@ function Inspector({ traits, family }: Comparison) {
 const Rows = memo(function Rows({ traits, family }: Comparison) {
   const [selected, highlight] = useState("");
   return <section className="inspector" aria-label="Parameter differences">
-    <div className="line"><strong>{traits.length} differences</strong><span>Value · Δ from A</span></div>
+    <div className="line"><strong>{traits.length} differing {traits.length === 1 ? "trait" : "traits"}</strong><span>Value · Δ from A</span></div>
     {!traits.length && <p>These presets match. Pick another tree to compare traits.</p>}
     {traits.map(({ row, values }) => {
       const value = readRow(family, row.path);
@@ -121,6 +121,7 @@ export function Explorer({ model, take }: { model: Model; take(): void }) {
   const { ids, select, weights, move, params } = model;
   const three = weights.length === 3;
   return <div className="explorer">
+    <h2>Tree-Space Blend</h2>
     <div className="line modes">
       <button aria-pressed={!three} onClick={() => { if (three) move([1 - point(weights).x, point(weights).x]); }}>
         2-Tree Line</button>
@@ -141,7 +142,7 @@ export function Explorer({ model, take }: { model: Model; take(): void }) {
           onChange={e => move([1 - e.target.valueAsNumber, e.target.valueAsNumber])}/>}
     </div>
     <div className="line commit"><span>Fixed seed {params.seed}</span>
-      <button className="accent" onClick={take}>Take into Dials →</button>
+      <button className="accent" onClick={take}>Edit in Sculpt →</button>
     </div>
     <Inspector key={ids.slice(0,weights.length).join()} family={params.family} traits={model.traits}/>
   </div>;

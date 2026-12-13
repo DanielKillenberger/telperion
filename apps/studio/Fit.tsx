@@ -77,8 +77,8 @@ export function Fit({fit}:{fit:FitSession}) {
     await loop(fit.tools,[...chat,request],photos,
       (prompt,images) => provider.complete({key,model,prompt,photos:images,signal}),say,signal);
   });
-  return <section className="fit" aria-label="Fit tree">
-    <div className="line"><h2>Fit a tree</h2><span>Step {fit.head}</span></div>
+  return <section className="fit" aria-label="AI Fit">
+    <div className="line"><h2>AI Fit</h2><span className="step-badge">Step {fit.head}</span></div>
     {!connected ? <>
       <p>Compare a tree with field notes and photos. Keep the changes you like.</p>
       <details open>
@@ -96,7 +96,7 @@ export function Fit({fit}:{fit:FitSession}) {
           <button disabled={busy}>Pair</button>
         </form>
         {["localhost","127.0.0.1"].includes(location.hostname) &&
-          <label className="line"><input type="checkbox" checked={dev} onChange={e=>setDev(e.target.checked)}/>Use Vite middleware</label>}
+          <label className="line fit-check"><input type="checkbox" checked={dev} onChange={e=>setDev(e.target.checked)}/>Use Vite middleware</label>}
       </details>
       {providers.filter(p=>p.oauth).map(p=><button className="accent" key={p.name} disabled={busy}
         onClick={()=>run(async signal=>{
@@ -145,7 +145,7 @@ export function Fit({fit}:{fit:FitSession}) {
     </>}
     {busy && <button onClick={()=>task.current?.abort()}>Working… Stop</button>}
     {fit.error && <p role="alert">{fit.error}</p>}
-    <div className="line"><strong>Timeline</strong><button onClick={()=> {
+    <div className="line fit-timeline-head"><strong>Timeline</strong><button onClick={()=> {
       try { setPreview(JSON.stringify(fit.payload(),null,2)); }
       catch(e) { fit.setError(String(e)); }
     }}>Export ↗</button></div>
