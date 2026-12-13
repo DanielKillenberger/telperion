@@ -37,7 +37,6 @@
 /surface/lobeDepth = 0.1
 /surface/twistRate = 0.12
 
-/element/length = 0.12
 /element/width = 0.072
 /element/connectorLength = 0.008
 /element/widestAt = 0.39
