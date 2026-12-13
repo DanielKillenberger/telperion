@@ -57,11 +57,12 @@ fn reach_of(half: Vec3, direction: Vec3) -> f64 {
 /// solved as the support of that crown along the frame's edges, and never
 /// underground however low the subject's centre sits.
 pub fn hero_pose(bounds: Bounds, aspect: f64, ground_reach: f64) -> Camera {
+    fitted_pose(bounds, aspect, ground_reach, &Shot::default())
+}
+
+pub(crate) fn fitted_pose(bounds: Bounds, aspect: f64, ground_reach: f64, shot: &Shot) -> Camera {
     let size = bounds.max - bounds.min;
     let centre = (bounds.min + bounds.max) * 0.5;
-    // Share the default shot's direction: 20 degrees beside the default sun
-    // in azimuth, a little above the tree's middle. Distance is still fitted.
-    let shot = Shot::default();
     let (rise, run) = shot.elevation.to_radians().sin_cos();
     let (across, along) = shot.azimuth.to_radians().sin_cos();
     let back = Vec3::new(run * across, rise, run * along);

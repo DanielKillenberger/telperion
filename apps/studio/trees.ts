@@ -99,6 +99,13 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
   }
   const { family_json: family, seed, age } = entry;
   try {
+    // Frozen library entries can predate these rows. Match the Rust wire
+    // defaults before validation and editing. Explicit invalid values still fail.
+    const { form } = family.traits;
+    const { light } = family.supernatural;
+    if (form.limbLift === undefined) form.limbLift = 0;
+    if (light.lustre === undefined) light.lustre = 0;
+    if (light.throat === undefined) light.throat = 0;
     await check(family, false, signal);
     if (seed !== family.skeleton.seed || age !== family.age) throw Error("Mismatched seed or age");
     if (entry.status === "stale") throw Error(entry.refusal || "This entry was marked stale.");

@@ -23,6 +23,7 @@ use crate::{
 mod forest;
 /// A tree growing for the page, on the CPU (fn-270 R6, R7; fn-353).
 mod growing;
+mod pair;
 /// The timing protocol as a page runs it, kept beside this file rather than in
 /// it so neither outgrows the project's line rule.
 mod session;
@@ -50,6 +51,7 @@ struct Live {
     colour: Option<wgpu::TextureView>,
     depth: wgpu::TextureView,
     renderer: Renderer,
+    companion: Option<Renderer>,
     camera: Camera,
     stats: FrameStats,
     /// Whether the last frame's work is still on the device. The page asks
@@ -82,6 +84,7 @@ impl Live {
             colour,
             depth,
             renderer,
+            companion: None,
             camera,
             stats: FrameStats::default(),
             drawing: Default::default(),
@@ -129,6 +132,22 @@ impl Live {
         let size = (self.config.width, self.config.height);
         self.stats = match timed {
             Some(timed) => self.renderer.draw_timed(&self.camera, size, target, timed),
+            None if self.companion.is_some() => {
+                let second = self.companion.as_mut().unwrap();
+                let (dx, camera) = crate::pair_pose(
+                    self.renderer.bounds().unwrap(),
+                    second.bounds().unwrap(),
+                    aspect(&self.config),
+                );
+                crate::pair::draw(
+                    &mut self.renderer,
+                    second,
+                    Vec3::new(dx, 0., 0.),
+                    &camera,
+                    size,
+                    target,
+                )
+            }
             None => self.renderer.draw(&self.camera, size, target),
         };
         self.renderer.gpu().queue.present(frame);

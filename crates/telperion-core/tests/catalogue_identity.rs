@@ -68,7 +68,8 @@ fn every_preset_is_the_family_it_was() {
         // against Picea abies literature (`OSU-SPRUCE`/`NCSU-SPRUCE`, 3/3 pass);
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
-        10_239_363_549_908_309_436,
+        // Two Trees redesign adds three rows and recalibrates both legends.
+        6_510_874_134_332_376_502,
         "{}",
         digest(&text)
     );
@@ -139,7 +140,8 @@ fn every_walk_is_the_walk_it_was() {
         // fn-387: Picea abies calibration in `norway-spruce.values`;
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
-        11_484_115_293_959_083_594,
+        // Two Trees redesign adds three rows and recalibrates both legends.
+        5_016_082_159_026_284_678,
         "{}",
         digest(&text)
     );
@@ -179,7 +181,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // fn-387: Picea abies calibration in `norway-spruce.values`;
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
-        13_157_267_195_845_337_491,
+        // Two Trees redesign adds three rows and recalibrates both legends.
+        7_983_023_863_283_150_679,
         "{}",
         digest(&text)
     );
@@ -247,7 +250,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // `/fidelity` and its refusal. fn-384 added the 64 `/traits/*` rows
         // and their bounds refusals.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
-        15_409_319_242_733_042_571,
+        // Two Trees redesign adds three rows and recalibrates both legends.
+        13_998_166_344_096_932_816,
         "{}",
         digest(&text)
     );

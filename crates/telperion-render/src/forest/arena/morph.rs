@@ -559,13 +559,10 @@ mod tests {
     use telperion_core::{mesh, presets::Preset};
 
     fn eval_gpu_morph_pos(p: [f32; 3], mt: MorphTarget, t: f32) -> [f32; 3] {
-        let mix3 = |a: [f32; 3], b: [f32; 3], s: f32| {
-            [
-                a[0] + (b[0] - a[0]) * s,
-                a[1] + (b[1] - a[1]) * s,
-                a[2] + (b[2] - a[2]) * s,
-            ]
-        };
+        // WGSL mix is a*(1-s) + b*s. Subtracting before adding
+        // loses a bit even at s=1 on shallow cupped leaves.
+        let mix3 =
+            |a: [f32; 3], b: [f32; 3], s: f32| std::array::from_fn(|i| a[i] * (1.0 - s) + b[i] * s);
         let mt_p = [mt.pos[0], mt.pos[1], mt.pos[2]];
         if mt.pos[3] > 0.5 {
             let s = if t >= 1.0 - 1e-6 {

@@ -83,6 +83,20 @@ crate::catalogue::rows! {
             applies: "group off, no flowers or emission zero, drops, speed or size zero",
             blend: Blend::Coupled, dial: LEGENDARY,
         },
+        /// Fraction of flower light caught by mirror backs and margins.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub lustre: f64 = "lustre" "share" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 447, check: input(Site::Supernatural, 13, "lustre"),
+            applies: "group off, no emission or no reflective leaf surfaces",
+            blend: Blend::Coupled, dial: LEGENDARY,
+        },
+        /// Concentrate flower emission in the throat, shading the petal tips.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub throat: f64 = "throat" "share" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 448, check: input(Site::Supernatural, 14, "throat"),
+            applies: "group off, no flowers or emission zero",
+            blend: Blend::Coupled, dial: LEGENDARY,
+        },
     }
 }
 
@@ -101,6 +115,8 @@ impl BloomLight {
         drops: 0.0,
         fall_speed: 0.0,
         drop_size: 0.0,
+        lustre: 0.0,
+        throat: 0.0,
     };
 
     pub(super) fn blend(self, other: Self, t: f64) -> Self {
@@ -118,6 +134,8 @@ impl BloomLight {
             drops: linear(self.drops, other.drops, t),
             fall_speed: linear(self.fall_speed, other.fall_speed, t),
             drop_size: linear(self.drop_size, other.drop_size, t),
+            lustre: linear(self.lustre, other.lustre, t),
+            throat: linear(self.throat, other.throat, t),
         }
     }
 }

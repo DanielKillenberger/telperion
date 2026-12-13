@@ -277,7 +277,7 @@ pub fn render_pair(
     camera: &Camera,
     size: (u32, u32),
 ) -> Result<Still> {
-    use crate::{Layer, View};
+    use crate::View;
     use telperion_core::math::Vec3;
     if first.gpu.device != second.gpu.device
         || first.samples() != second.samples()
@@ -293,23 +293,8 @@ pub fn render_pair(
         ));
     }
     let delta = Vec3::new(offset[0], 0.0, offset[1]);
-    let other_eye = Camera {
-        position: camera.position - delta,
-        target: camera.target - delta,
-        ..*camera
-    };
     let frame = Frame::new(first, "pair", size);
-    let a = first.bloom.frame(delta * -1.0).sources[0];
-    let b = second.bloom.frame(delta).sources[0];
-    let mut stats = first.draw_with(camera, size, frame.target().kept(), None, Layer::First(b));
-    stats = stats
-        + second.draw_with(
-            &other_eye,
-            size,
-            frame.target(),
-            None,
-            Layer::Last(first, a),
-        );
+    let mut stats = crate::pair::draw(first, second, delta, camera, size, frame.target());
     for tree in [&*first, &*second] {
         if let Some(detail) = tree.frame_error() {
             return Err(tree.gpu().lost().unwrap_or(RenderError::DeviceRefused {

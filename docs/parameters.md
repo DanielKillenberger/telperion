@@ -3116,6 +3116,26 @@ Radius of a drop.
 - dormant: group off, no flowers or emission zero, drops, speed or size zero
 - blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
+### `/supernatural/light/lustre`
+
+Fraction of flower light caught by mirror backs and margins.
+
+- real, share, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Supernatural site, rank 13, as invalid input `lustre`
+- dormant: group off, no emission or no reflective leaf surfaces
+- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+
+### `/supernatural/light/throat`
+
+Concentrate flower emission in the throat, shading the petal tips.
+
+- real, share, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Supernatural site, rank 14, as invalid input `throat`
+- dormant: group off, no flowers or emission zero
+- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+
 ## `/supernatural/material`
 
 ### `/supernatural/material/leafFrontRed`
@@ -4456,4 +4476,13 @@ Probability that a realized meso-twig forks into a sub-twig pair.
 - real, -, [0, 1], default 0.82
 - read by expand; removed growth path: as the direct build
 - checked: Traits site, rank 37, as invalid value `twigForkProb`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/limbLift`
+
+Annual recovery toward the lateral pitch in shade, in radians per unit of vertical direction deficit on young lateral wood.
+
+- real, rad, [0, 0.25], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 38, as invalid value `limbLift`
 - blend: linear; dial: none: Architectural species trait calibrated from botanical sources.

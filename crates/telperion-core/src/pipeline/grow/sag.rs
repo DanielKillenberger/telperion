@@ -425,15 +425,18 @@ fn sag_into(
                 // how buds are arranged around the parent.
                 let reach = fast_hypot(mid_p[0], mid_p[1]);
                 let goal = traits.bough_pitch_at(s.pa, reach).sin_fixed();
-                let lift = if h_turned[2] < goal {
-                    traits.branch_activity()
+                let (lift, recovery) = if h_turned[2] < goal {
+                    let deficit = goal - h_turned[2];
+                    let lift = traits.branch_activity()
                         * (1.0 - s.pa)
                         * (0.018 + 0.014 * f64::from(s.drive))
-                        * (goal - h_turned[2])
+                        * deficit;
+                    // Reaction wood can maintain pitch even in shade.
+                    (lift, traits.limb_lift * (1.0 - s.pa) * deficit)
                 } else {
-                    0.0
+                    (0.0, 0.0)
                 };
-                let delta_open = (0.014 * shade * open_env - lift * l_here) * greenness;
+                let delta_open = (0.014 * shade * open_env - lift * l_here - recovery) * greenness;
                 if delta_open.abs() > 1e-12 {
                     let open_ax = unit_or(cross(h_turned, [0.0, 0.0, -1.0]), [1.0, 0.0, 0.0]);
                     let open_rot = rot_axis_angle_fast(open_ax, delta_open);

@@ -9,7 +9,7 @@ import { build } from "vite";
 import { onRequest } from "../functions/api/[[path]]";
 import { CATALOGUE } from "../src/browser/presets.generated";
 import { CORE_VERSION, PARAMETERS_REVISION } from "../src/browser/parameters.generated";
-import { libraryTree } from "../apps/studio/trees";
+import { fromRecipe, libraryTree, recipe } from "../apps/studio/trees";
 import { submission, validateFamily } from "../library/schema";
 import { applyPatch, branch } from "../apps/studio/fit/tools";
 import { OPENING_PARAMS } from "@telperion/render/params";
@@ -169,6 +169,17 @@ it("reclaims storage when R2 fails", async () => {
   vi.spyOn(env.THUMBS, "put").mockRejectedValueOnce(Error("offline"));
   expect((await post()).status).toBe(503);
   expect((await post()).status).toBe(201);
+});
+
+it("opens and round-trips trees published before the limb and light rows", async () => {
+  const old = structuredClone(family);
+  for (const path of ["lustre", "throat"]) Reflect.deleteProperty(old.supernatural.light, path);
+  Reflect.deleteProperty(old.traits.form, "limbLift");
+  vi.stubGlobal("fetch", async () => Response.json({ ...data, family_json: old }));
+  const check = vi.fn(async value => { validateFamily(value); return { blob: new Blob(), buildMs: 0 }; });
+  const { params } = await libraryTree("?tree=legacy", new AbortController().signal, check);
+  expect(params.family).toEqual(family);
+  expect(fromRecipe(recipe(params)).family).toEqual(family);
 });
 
 it("opens ?tree in place and forwards exact stale refusal to the notice", async () => {

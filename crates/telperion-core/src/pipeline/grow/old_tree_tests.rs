@@ -131,8 +131,9 @@ fn broadleaf_and_synthetic_crowns() {
         (Preset::OregonWhiteOak, 15.75, 13.67),
         (Preset::EuropeanBeech, 16.80, 15.16),
         (Preset::Ordinary, 17.54, 14.37),
-        (Preset::Telperion, 16.80, 15.16),
-        (Preset::Laurelin, 16.80, 15.16),
+        // Re-measured at the same seed and age for the redesigned habits.
+        (Preset::Telperion, 10.929, 9.620),
+        (Preset::Laurelin, 9.502, 6.927),
     ] {
         let mut g = session(preset, 42);
         g.grow_to(80);
