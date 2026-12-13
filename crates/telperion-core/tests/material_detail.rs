@@ -257,8 +257,9 @@ fn every_shipped_young_wood_row_crosses_the_wire_the_page_sends_unchanged() {
             "japanese-maple",
             "european-beech",
             "silver-birch",
+            "weeping-willow",
             "telperion",
-            "laurelin"
+            "laurelin",
         ]
     );
 }
@@ -286,8 +287,7 @@ fn every_shipped_canopy_row_crosses_the_wire_the_page_sends_unchanged() {
             lit.push(*id);
         }
     }
-    // Every shipped real/legendary species now carries calibrated canopy
-    // shading rows (fn-383 Rung 2A).
+    // All species except the ordinary baseline carry canopy shading rows.
     assert_eq!(
         lit,
         [
@@ -297,6 +297,7 @@ fn every_shipped_canopy_row_crosses_the_wire_the_page_sends_unchanged() {
             "japanese-maple",
             "european-beech",
             "silver-birch",
+            "weeping-willow",
             "date-palm",
             "telperion",
             "laurelin",

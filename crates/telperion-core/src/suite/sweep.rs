@@ -19,6 +19,7 @@ const IDS: [&str; 9] = [
     "japanese-maple",
     "european-beech",
     "silver-birch",
+    "weeping-willow",
     "telperion",
     "laurelin",
 ];

@@ -660,6 +660,7 @@ mod tests {
             Preset::JapaneseMaple,
             Preset::EuropeanBeech,
             Preset::SilverBirch,
+            Preset::WeepingWillow,
             Preset::DatePalm,
             Preset::Telperion,
             Preset::Laurelin,

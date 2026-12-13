@@ -14,7 +14,7 @@
 //! is `git log -- crates/telperion-core/tests/catalogue_identity.rs`.
 use telperion_core::{blend, params, presets::Preset, Family};
 
-const PRESETS: [Preset; 10] = [
+const PRESETS: [Preset; 11] = [
     Preset::Ordinary,
     Preset::OregonWhiteOak,
     Preset::NorwaySpruce,
@@ -22,6 +22,7 @@ const PRESETS: [Preset; 10] = [
     Preset::JapaneseMaple,
     Preset::EuropeanBeech,
     Preset::SilverBirch,
+    Preset::WeepingWillow,
     Preset::DatePalm,
     Preset::Telperion,
     Preset::Laurelin,
@@ -76,8 +77,8 @@ fn every_preset_is_the_family_it_was() {
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // species-scots-pine includes the pine table and served identity.
-        // species-japanese-maple adds the maple table and served identity.
-        953_663_315_216_584_002,
+        // species-japanese-maple + species-weeping-willow add both tables and served identities.
+        1_095_696_658_055_693_948,
         "{}",
         digest(&text)
     );
@@ -154,8 +155,8 @@ fn every_walk_is_the_walk_it_was() {
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // species-scots-pine adds the walks to the new table.
-        // species-japanese-maple includes walks to the maple table.
-        8_193_790_949_636_924_061,
+        // species-japanese-maple + species-weeping-willow include walks to both tables.
+        597_920_248_117_644_429,
         "{}",
         digest(&text)
     );
@@ -315,4 +316,17 @@ fn japanese_maple_has_a_stable_botanical_identity() {
     assert_eq!(maple, Preset::JapaneseMaple);
     assert_eq!(maple.profile_id(), Some("japanese-maple"));
     assert!(params::CATALOGUE.contains(&(11, "japanese-maple", "Japanese maple", "Acer palmatum")));
+}
+
+#[test]
+fn weeping_willow_has_a_stable_botanical_identity() {
+    let willow = Preset::from_id("weeping-willow").unwrap();
+    assert_eq!(willow, Preset::WeepingWillow);
+    assert_eq!(willow.profile_id(), Some("weeping-willow"));
+    assert!(params::CATALOGUE.contains(&(
+        10,
+        "weeping-willow",
+        "Weeping willow",
+        "Salix babylonica"
+    )));
 }
