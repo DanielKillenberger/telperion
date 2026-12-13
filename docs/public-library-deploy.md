@@ -14,6 +14,7 @@ npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true
 ```
 
 Open the localhost address printed by Wrangler. In Trees choose Library or Publish to Library. Only loopback hosts with explicit LOCAL_DEV=true and no Turnstile secret skip verification.
+Run `BROWSER_URL=http://localhost:8788 node tests/browser/public-library.mjs` with the local port and Playwright Chromium installed to exercise the form, sharing, browsing and stale notice. This creates one local entry and holds GPU startup pending.
 
 ## Provision once
 

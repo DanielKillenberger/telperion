@@ -20,3 +20,5 @@
 .gd .summary strong { overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px }
 .gd .library h2 { margin:0 auto 0 0 }
 .gd .shelf button > * { max-width:100% }
+.gd .source { margin-bottom:16px;overflow-wrap:anywhere;color:var(--accent) }
+.gd .source a { text-decoration:underline }

@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { PRESETS } from "telperion";
+import { PRESETS, type TreePreset } from "telperion";
 import { CORE_VERSION, PARAMETERS_REVISION } from "telperion/internal/parameters";
 import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
@@ -16,11 +16,28 @@ const builtins: Card[] = PRESETS.map(({ id, name }) => ({
   id, common_name: name, scientific_name: "", tags: [id], tier: "official", author: "Telperion",
 }));
 
+// The frozen seed may predate this Studio build.
+function OfficialPortrait({ card, offline }: { card: Card; offline: boolean }) {
+  const [sample, set] = useState<TreePreset>();
+  useEffect(() => {
+    if (offline) return;
+    const task = new AbortController();
+    fetch("/api/trees/" + card.id, { signal: task.signal })
+      .then(response => response.ok ? response.json() : Promise.reject())
+      .then(({ family_json }) => set({ ...family_json, id: card.id, name: card.common_name, note: "" }))
+      .catch(() => set(undefined));
+    return () => task.abort();
+  }, [offline, card.id, card.common_name]);
+  const tree = offline ? PRESETS.find(t => t.id === card.id) : sample;
+  return tree ? <Portrait tree={tree}/> : <span className="portrait" aria-hidden="true">···</span>;
+}
+
 function Browser({ select }: { select(params: GrowerParams): void }) {
   const [q, search] = useState("");
   const [tier, filter] = useState("");
   const [tag, choose] = useState("");
   const [cards, show] = useState<Card[]>([]);
+  const [fetching, wait] = useState(true);
   const [offline, fallback] = useState(false);
   const [cursor, next] = useState("");
   const [more, page] = useState("");
@@ -29,6 +46,7 @@ function Browser({ select }: { select(params: GrowerParams): void }) {
   const job = useRef<AbortController | null>(null);
   useEffect(() => () => job.current?.abort(), []);
   useEffect(() => {
+    wait(true);
     const controller = new AbortController();
     const { signal } = controller;
     const timer = setTimeout(async () => {
@@ -48,6 +66,7 @@ function Browser({ select }: { select(params: GrowerParams): void }) {
         show(builtins.filter(c => tier !== "community" && (!tag || c.tags.includes(tag)) &&
           c.common_name.toLowerCase().includes(q.toLowerCase())));
       }
+      finally { if (!signal.aborted) wait(false); }
     }, 180);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [q, tier, tag, cursor]);
@@ -75,12 +94,14 @@ function Browser({ select }: { select(params: GrowerParams): void }) {
     {notice && <p role="status">{notice}</p>}
     <div className="shelf">{cards.map(c => <button key={c.id} disabled={pending} onClick={() => open(c)}>
       {c.thumb_key ? <img src={"/api/thumbs/" + c.thumb_key} alt=""/> :
-        <Portrait tree={PRESETS.find(t => t.id === c.id)!}/>}
+        <OfficialPortrait card={c} offline={offline}/>}
       <strong>{c.common_name}</strong>
-      <span>{c.scientific_name || (c.tier === "official" ? "Official" : c.author)}</span>
+      {c.scientific_name && <span>{c.scientific_name}</span>}
+      <span>{c.tier === "official" ? "Official" : c.author}</span>
     </button>)}</div>
-    {!cards.length && <p>No matching trees.</p>}
-    {more && <button onClick={() => next(more)}>Load more</button>}
+    {fetching && <p>Searching…</p>}
+    {!fetching && !cards.length && <p>No matching trees.</p>}
+    {more && !fetching && <button onClick={() => next(more)}>Load more</button>}
   </>;
 }
 
@@ -88,7 +109,11 @@ type Widget = { render(el: HTMLElement, options: object): string; remove(id: str
 declare global { interface Window { turnstile?: Widget } }
 const sitekey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
-function Publish({ params }: { params: GrowerParams }) {
+function Publish({ params, locked, lock }: {
+  params: GrowerParams; locked: boolean; lock(pending: boolean): void;
+}) {
+  const job = useRef<AbortController | null>(null);
+  useEffect(() => () => job.current?.abort(), []);
   const panel = useRef<HTMLDivElement>(null);
   const [token, verify] = useState("");
   const [attempt, reset] = useState(0);
@@ -120,13 +145,16 @@ function Publish({ params }: { params: GrowerParams }) {
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
+    const task = job.current = new AbortController();
     const data = new FormData(event.currentTarget);
     const field = (key: string) => String(data.get(key) ?? "").trim();
     const family = toFamily(params);
     sending(true);
     tell("Drawing your portrait…");
     try {
-      const { blob, buildMs } = await libraryJob(family, true);
+      const { blob, buildMs } = await libraryJob(family, true, task.signal);
+      if (task.signal.aborted) return;
       const json = new Blob([JSON.stringify({
         family, seed: params.seed, age: family.age, core_version: CORE_VERSION, params_revision: PARAMETERS_REVISION,
         common_name: field("name"), scientific_name: field("species"), author: field("author"),
@@ -134,6 +162,7 @@ function Publish({ params }: { params: GrowerParams }) {
         summary: "", provenance: { notes: field("notes"), sources: field("urls").split(/\s+/).filter(Boolean), citations: {} },
         metrics: { buildMs },
       })]);
+      lock(true);
       tell("Publishing…");
       const response = await fetch("/api/trees", { method: "POST", body: new Blob([json, blob]),
         headers: { "X-Tree-Bytes": String(json.size), "X-Turnstile-Token": token } });
@@ -146,7 +175,7 @@ function Publish({ params }: { params: GrowerParams }) {
       tell((error as Error).message);
       verify("");
       reset(n => n + 1);
-    } finally { sending(false); }
+    } finally { sending(false); lock(false); }
   }
   if (link) return <>
     <p>Your tree is live.</p>
@@ -157,7 +186,7 @@ function Publish({ params }: { params: GrowerParams }) {
   </>;
   return <form onSubmit={send}>
     <p>Anyone can open this tree and see your attribution. Studio generates the portrait automatically.</p>
-    <label>Common name<input name="name" required maxLength={80} defaultValue={params.libraryName}/></label>
+    <label>Common name<input name="name" required maxLength={80} defaultValue={params.library?.name}/></label>
     <label>Scientific name (optional)<input name="species" maxLength={120}/></label>
     <label>Tags (comma separated)<input name="tags" placeholder="oak, deciduous"/></label>
     <label>Author handle<input name="author" required maxLength={64}/></label>
@@ -166,12 +195,14 @@ function Publish({ params }: { params: GrowerParams }) {
     <label>Reference URLs (space separated)<input name="urls" placeholder="https://…"/></label>
     <div ref={panel}/>
     {notice && <p role="status">{notice}</p>}
-    <button className="accent" disabled={pending || !!sitekey && !token}>Publish to Library</button>
+    <button className="accent" disabled={pending || locked || !!sitekey && !token}>Publish to Library</button>
   </form>;
 }
 
 export function Library({ params, select }: { params: GrowerParams; select(params: GrowerParams): void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [locked, lock] = useState(false);
+  const info = params.library;
   const [mode, set] = useState("");
   const open = (mode: string) => { set(mode); dialog.current!.showModal(); };
   return <>
@@ -179,10 +210,17 @@ export function Library({ params, select }: { params: GrowerParams; select(param
       <button onClick={() => open("Tree library")}>Library</button>
       <button className="accent" onClick={() => open("Publish to Library")}>Publish to Library</button>
     </div>
-    <dialog className="library" ref={dialog} aria-label={mode} onClose={() => set("")}>
-      <div className="line"><h2>{mode}</h2><button onClick={() => dialog.current!.close()}>Close</button></div>
+    {info && <details className="source">
+      <summary>{info.name} · {info.author} · {info.licence}</summary>
+      <p>{info.provenance.notes}</p>
+      {info.provenance.sources.map((url, i) => <p key={i}><a href={url} target="_blank" rel="noreferrer">{url}</a></p>)}
+      {Object.entries(info.provenance.citations).map(([row, text]) => <p key={row}>{row} · {text}</p>)}
+    </details>}
+    <dialog className="library" ref={dialog} aria-label={mode}
+      onCancel={event => { if (locked) event.preventDefault(); }} onClose={() => set("")}>
+      <div className="line"><h2>{mode}</h2><button disabled={locked} onClick={() => dialog.current!.close()}>Close</button></div>
       {mode === "Tree library" && <Browser select={p => { dialog.current!.close(); select(p); }}/>}
-      {mode === "Publish to Library" && <Publish params={params}/>}
+      {mode === "Publish to Library" && <Publish params={params} locked={locked} lock={lock}/>}
     </dialog>
   </>;
 }

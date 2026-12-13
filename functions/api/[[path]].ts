@@ -64,6 +64,7 @@ async function route(request: Request, env: Env) {
     if (obj) return new Response(obj.body, { headers: {
       "Content-Type": "image/webp", "Cache-Control": "public, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
     } });
   }
   return missing();

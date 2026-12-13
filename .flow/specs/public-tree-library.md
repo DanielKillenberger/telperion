@@ -25,6 +25,8 @@ No release, production deployment, photo store, approval queue, generator change
 The owner chose instant publication, bounded storage and runtime data on 13 Dec 2026 and assigned Astra to build. origin/master generates the browser table through parameter_reference.rs. Eight serialized presets measure 6,743–7,446 bytes. Deprecated rows still occur in these families. Retired rows are absent from the catalogue.
 [inferred] Reserve space and a rate slot in one D1 transaction before writing R2. A private reservation counts against capacity even during a storage failure. Access guards the admin path at the edge and the function checks a separate bearer secret.
 
+The host confirmed on 13 Dec 2026 that the photo restriction excludes separate photo uploads and hosting fields. Studio captures one thumbnail. Treat that image as untrusted. The server checks the WebP envelope, size and dimensions but cannot attest to its subject. The owner’s free-tier design excludes regenerating trees on the server. Serve the single image with nosniff and sandbox CSP, limit intake and allow removal through the Access-protected admin route. Immutable copies may persist in caches.
+
 ## Digest
 
 [inferred] Count in-flight writes. Publish one recipe and portrait, browse or load by id, and reject invalid or over-budget writes. Deployment stays with the operator. No open product questions. [Verification](../evidence/public-tree-library/RESULT.md)

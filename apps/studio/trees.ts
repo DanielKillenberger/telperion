@@ -18,7 +18,7 @@ export function resetTree(params: GrowerParams): GrowerParams {
 // A saved tree and a link carry the same recipe. Keep paths, not catalogue
 // indices, so changing the order of controls cannot change an existing look.
 export function recipe(params: GrowerParams, fallback?: string): string {
-  const species = sourceTree(params)?.id ?? (params.libraryName ? "ordinary" : fallback);
+  const species = sourceTree(params)?.id ?? (params.library ? "ordinary" : fallback);
   if (!species) throw Error("No matching preset for this tree");
   const { family } = presetToParams(presetById(species));
   const query = new URLSearchParams({ species, seed: String(params.seed), age: String(params.family.age) });
@@ -105,5 +105,8 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
   } catch (error) {
     throw Error("Stale tree · " + (error instanceof Error ? error.message : String(error)));
   }
-  return { name: String(entry.common_name), params: { family, seed, libraryName: String(entry.common_name), preset: structuredClone(family) } as GrowerParams };
+  const library = {
+    name: String(entry.common_name), author: entry.author, licence: entry.licence, provenance: entry.provenance_json,
+  };
+  return { name: library.name, params: { family, seed, library, preset: structuredClone(family) } };
 }

@@ -137,13 +137,13 @@ export function GrowerDev() {
   }, []);
   const look = useLook(applyLook);
   useEffect(() => {
-    if (!new URLSearchParams(location.search).has("tree")) return;
+    if (params !== initialLink.params || !new URLSearchParams(location.search).has("tree")) return;
     const task = new AbortController();
     libraryTree(location.search, task.signal).then(result => {
       if (!task.signal.aborted) applyLook(result.params);
     }, error => { if (!task.signal.aborted) setLinkError(error.message); });
     return () => task.abort();
-  }, [applyLook]);
+  }, [applyLook, params, initialLink]);
   /* Which view of the same tree is drawn. A view is a way of looking at
      a tree rather than a parameter of it, so it lives beside the dials
      rather than among the ones a preset would have to state. */
@@ -292,7 +292,7 @@ export function GrowerDev() {
 
   const count = useMemo(() => controls(params.preset).flatMap(g => g.controls)
     .filter(c => changed(c, params.family, params.preset)).length, [params]);
-  const tree = useMemo(() => sourceTree(params)?.name, [params]) ?? params.libraryName ?? look.opened?.name ?? "Custom tree";
+  const tree = useMemo(() => params.library?.name ?? sourceTree(params)?.name, [params]) ?? look.opened?.name ?? "Custom tree";
   const pending = params !== working && !refused;
   const age = params.family.age;
   const issue = !ready && webGpuIssue(buildError);
