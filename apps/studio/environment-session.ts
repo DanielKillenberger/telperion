@@ -111,6 +111,8 @@ export function useEnvironment(deps: Deps) {
   const transient = useRef<{ ghost?: Obstacle | null; moving?: Obstacle | null }>({});
 
   const commit = useCallback((next: Environment, swap?: History["present"]["swap"]) => {
+    // A playback asked of the scene as it was is not played on another.
+    playing.current = null;
     setHistory((h) => edit(h, next, swap));
     setNotice(null);
     setRefused(null);
@@ -219,6 +221,7 @@ export function useEnvironment(deps: Deps) {
     // A specimen the dials refuse stays where it is, and so does the scene.
     if (params && !deps.apply(params)) return;
     endCut();
+    playing.current = null;
     setHistory(next);
     setNotice(null);
     setRefused(null);
@@ -359,9 +362,9 @@ export function useEnvironment(deps: Deps) {
       const to = { ...base, seed: scenario.seed, family: { ...base.family, age: scenario.age } };
       if (!deps.apply(to)) return;
       endCut();
-      playing.current = { kind: "grow", from: scenario.from };
       deps.stage.current?.aim(scenario.view);
       commit(scenario.environment, { from, to, demo: true });
+      playing.current = { kind: "grow", from: scenario.from };
       setSeek(null);
       setSelected(null);
       setAdding(null);
@@ -370,8 +373,8 @@ export function useEnvironment(deps: Deps) {
     mine: history.present.swap?.demo ? () => {
       const swap = history.present.swap!;
       if (!deps.apply(swap.from)) return;
-      playing.current = { kind: "grow" };
       commit(environment, { from: deps.params, to: swap.from });
+      playing.current = { kind: "grow" };
     } : null,
     add(shape: Shape | null) {
       endCut();

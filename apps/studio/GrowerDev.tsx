@@ -48,6 +48,7 @@ import { Explorer, transfer, useExplorer, Weights } from "./Explorer";
 import { Dock, Icon } from "./Dock";
 import { Environment, EnvironmentBar, SceneSwitch } from "./Environment";
 import { summary } from "./environment";
+import { isOpen } from "@telperion/render/environment";
 import { useEnvironment, type EnvironmentSession } from "./environment-session";
 import { changed, controls } from "@telperion/render/panel";
 import { humanCheck, Library } from "./Library";
@@ -275,7 +276,8 @@ export function GrowerDev() {
       setRefused(false);
       setWorking(next);
       setStats(submitted);
-      setShaped(grown !== undefined);
+      // A playback from a year under the open sky ends on the tree alone.
+      setShaped(grown !== undefined && (!isOpen(grown.environment) || grown.seek !== undefined));
       const rev = ++revisionRef.current;
       const meta = metaRef.current;
       const baseName = meta.exploring
