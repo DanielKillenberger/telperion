@@ -25,7 +25,8 @@ on:
 permissions:
   contents: read
 
-# A deploy in flight is never interrupted; a later one waits for it.
+# A deploy in flight is never interrupted. A later one waits for it, and a
+# newer pending deploy replaces an older pending one, whose commit it contains.
 concurrency:
   group: deploy-site
   cancel-in-progress: false
@@ -41,11 +42,13 @@ jobs:
           github.event.workflow_run.event == 'push' &&
           github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    # The Cloudflare secrets reach only the two steps that read them, never
+    # the install or the build.
     steps:
       - name: Refuse when a Cloudflare secret is missing
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           missing=()
           [ -n "$CLOUDFLARE_API_TOKEN" ] || missing+=(CLOUDFLARE_API_TOKEN)
@@ -102,4 +105,7 @@ jobs:
 
       - name: Deploy dist-site to the production branch of Pages project telperion
         working-directory: ${{ steps.mode.outputs.dir }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 pages deploy dist-site --project-name telperion --branch master

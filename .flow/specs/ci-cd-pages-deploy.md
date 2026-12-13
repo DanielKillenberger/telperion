@@ -6,7 +6,7 @@ after: [public-tree-library]
 
 ## Goal
 
-The operator asked that merging to master ships the site to production ("we should have CI/CD to ship to prod as we merge to master"). Every green master commit then reaches telperion.killenberger.com without a hand deploy.
+The operator asked that merging to master ships the site to production ("we should have CI/CD to ship to prod as we merge to master"). Master's latest green commit then reaches telperion.killenberger.com without a hand deploy.
 
 ## Acceptance Criteria
 
@@ -25,6 +25,8 @@ No package version, `CHANGELOG.md`, Tests workflow or `wrangler.toml` change. Pr
 ## Decision Context
 
 - Following `release.yml`, the deploy reads the tested commit from `workflow_run`, so a deploy never races master's tip.
-- A docs-, `.flow/`- or Markdown-only push starts no Tests run and so no deploy; such changes do not alter the site, and a dispatch covers the exception.
+- A push touching only paths `tests.yml` ignores (`docs/`, `.flow/`, Markdown, apart from the test inputs it lists) starts no Tests run and so no deploy; such changes do not alter the site, and a dispatch covers the exception.
+- A deploy waiting in the concurrency group is replaced by a newer one, whose commit contains it, so production converges on the latest green commit rather than replaying each one (review round 1, S1 declined).
+- The Cloudflare secrets reach only the secret check and the deploy step, never `npm ci` or the build (review round 1, S2).
 - Mode detection reads the committed `database_id`, so committing the provisioned UUID is the one switch from static to functions deploys. Wrangler searches the working directory and its parents for `wrangler.toml` and `functions/`; `$RUNNER_TEMP` is outside the checkout, so the static deploy sees neither.
 - The operator granted merge consent for this spec.

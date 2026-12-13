@@ -59,7 +59,7 @@ Add these in GitHub, Settings → Secrets and variables → Actions:
 
 Without either secret the run fails before building, naming the missing one.
 
-A push touching only `docs/`, `.flow/` or Markdown starts no Tests run and so deploys nothing; dispatch a redeploy if one is needed.
+A push touching only paths the Tests workflow ignores (`docs/`, `.flow/` and Markdown, apart from the test inputs `tests.yml` lists) starts no Tests run and so deploys nothing; dispatch a redeploy if one is needed.
 
 While `wrangler.toml` holds the all-zero `database_id`, the workflow copies `dist-site` to a directory with no `wrangler.toml` and no `functions/`, and deploys the static site alone. Once the provisioned D1 UUID replaces the zeros on master, the next deploy runs from the checkout, so Wrangler reads `wrangler.toml`'s D1 and R2 bindings and bundles `functions/`. Before committing that UUID, provision the database, bucket and Pages secrets as above and apply the migrations; the commit's deploy publishes the library API. Any other `database_id` value fails the run.
 
