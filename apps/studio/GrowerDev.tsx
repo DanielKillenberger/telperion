@@ -98,6 +98,9 @@ export function GrowerDev() {
   }
   const [snapshot, setSnapshot] = useState<SpecimenSnapshot | null>(null);
   const revisionRef = useRef(0);
+  /* Whether the tree on the canvas was grown through a scene: the export
+     snapshot beside it describes the tree alone. */
+  const [shaped, setShaped] = useState(false);
 
   useEffect(() => {
     const client = exportClientRef.current!;
@@ -272,6 +275,7 @@ export function GrowerDev() {
       setRefused(false);
       setWorking(next);
       setStats(submitted);
+      setShaped(grown !== undefined);
       const rev = ++revisionRef.current;
       const meta = metaRef.current;
       const baseName = meta.exploring
@@ -445,8 +449,10 @@ export function GrowerDev() {
               ? "Waiting for the tree rebuild to finish."
               /* Export and the collider overlay rebuild the tree from its
                  parameters alone: neither is offered for a tree the scene
-                 shaped or cut, or one looked at in an earlier year. */
-              : !isolated && env.grown !== ""
+                 shaped or cut, or one looked at in an earlier year, whether
+                 that is the tree asked for or the one still on the canvas
+                 while its open-sky replacement is on the way. */
+              : shaped || (!isolated && env.grown !== "")
                 ? "Export and colliders take the tree alone: clear the scene's obstacles and cuts first."
                 : "";
   const collidersBlockedReason = !exploring && view === "leaf"
