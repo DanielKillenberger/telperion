@@ -392,10 +392,10 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "roots": {
           "buttress": 1.85,
           "count": 6.85,
-          "exposure": 0.19,
-          "forking": 0.14,
+          "exposure": 0.3,
+          "forking": 0.55,
           "plate": 0.93,
-          "reach": 4.65,
+          "reach": 6.6,
           "sinuosity": 0.98
         },
         "wood": {
@@ -820,12 +820,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "whorlStrength": 0
         },
         "roots": {
-          "buttress": 1.05,
+          "buttress": 1.2,
           "count": 6.5,
-          "exposure": 0.19,
-          "forking": 0.11,
+          "exposure": 0.34,
+          "forking": 0.32,
           "plate": 0.85,
-          "reach": 4.65,
+          "reach": 7.2,
           "sinuosity": 0.88
         },
         "wood": {
@@ -1252,10 +1252,10 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "roots": {
           "buttress": 0.7,
           "count": 7.5,
-          "exposure": 0.21,
-          "forking": 0.25,
+          "exposure": 0.4,
+          "forking": 0.58,
           "plate": 0.76,
-          "reach": 5.65,
+          "reach": 8.4,
           "sinuosity": 0.8
         },
         "wood": {
@@ -1680,12 +1680,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "whorlStrength": 0
         },
         "roots": {
-          "buttress": 1.25,
+          "buttress": 1.32,
           "count": 7.5,
-          "exposure": 0.22,
-          "forking": 0.28,
+          "exposure": 0.48,
+          "forking": 0.4,
           "plate": 0.88,
-          "reach": 5.3,
+          "reach": 9,
           "sinuosity": 0.5
         },
         "wood": {
@@ -2110,12 +2110,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "whorlStrength": 0
         },
         "roots": {
-          "buttress": 0.6,
+          "buttress": 0.55,
           "count": 5.5,
-          "exposure": 0.13,
-          "forking": 0.22,
+          "exposure": 0.2,
+          "forking": 0.36,
           "plate": 0.5,
-          "reach": 5.4,
+          "reach": 6.5,
           "sinuosity": 0.9
         },
         "wood": {
@@ -3013,12 +3013,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "whorlStrength": 0
         },
         "roots": {
-          "buttress": 1.45,
+          "buttress": 1.95,
           "count": 7,
-          "exposure": 0.26,
-          "forking": 0.24,
+          "exposure": 0.56,
+          "forking": 0.42,
           "plate": 0.96,
-          "reach": 5.8,
+          "reach": 10,
           "sinuosity": 0.57
         },
         "wood": {
@@ -3489,12 +3489,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "whorlStrength": 0
         },
         "roots": {
-          "buttress": 1.36,
+          "buttress": 1.5,
           "count": 6,
-          "exposure": 0.25,
-          "forking": 0.23,
+          "exposure": 0.46,
+          "forking": 0.48,
           "plate": 0.92,
-          "reach": 5.7,
+          "reach": 9.5,
           "sinuosity": 0.66
         },
         "wood": {
