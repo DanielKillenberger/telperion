@@ -64,6 +64,7 @@ fn twisting_lobes_keep_the_rings_that_hold_their_turn() {
         first: 0,
         count: CLUSTER as u32,
         trunk: true,
+        root: false,
         parent: u32::MAX,
         section: None,
         largest_radius: 0.1,
@@ -189,7 +190,7 @@ fn tapering_flutes_resolve_the_changing_crest() {
         lobe_depth: 0.05,
         ..Default::default()
     };
-    let errors = super::super::super::ladder(&curve.points, &curve);
+    let errors = super::super::super::ladder(&curve.points, &curve, false, false);
     assert!(errors[1] >= 0.0010874, "missing crest deviation {errors:?}");
     let viewer = Viewer {
         eye: Vec3::new(0.0, 0.0, 10.0),
@@ -204,7 +205,7 @@ fn tapering_flutes_resolve_the_changing_crest() {
         &curve.points[2],
         &viewer,
         0.25,
-        curve.outline(&curve.points[0], &curve.points[2]),
+        curve.outline(&curve.points[0], &curve.points[2], false),
         curve.lobe_depth,
     );
     let crest = |t: f64| {
@@ -235,11 +236,11 @@ fn horizontal_taper_resolves_the_narrow_axis() {
         lobe_depth: 0.05,
         ..Default::default()
     };
-    let errors = super::super::super::ladder(&curve.points, &curve);
+    let errors = super::super::super::ladder(&curve.points, &curve, false, false);
     let axis = |t: f64| {
         let mut p = curve.points[0];
         p.radius = 0.029 - 0.019 * t;
-        curve.vertex(&p, 0.0, 0.0).0.x
+        curve.vertex(&p, 0.0, 0.0, false, false).0.x
     };
     let off = (axis(0.5) - 0.5 * (axis(0.0) + axis(1.0))).abs();
     assert!(errors[1] as f64 >= off - 1e-9, "{errors:?} for {off} m");
@@ -256,7 +257,7 @@ fn horizontal_taper_resolves_the_narrow_axis() {
         &curve.points[2],
         &viewer,
         0.25,
-        curve.outline(&curve.points[0], &curve.points[2]),
+        curve.outline(&curve.points[0], &curve.points[2], false),
         curve.lobe_depth,
     );
     for i in 0..1000 {
@@ -273,6 +274,7 @@ fn taper_fixture(points: Vec<CurvePoint>, pixels: f64) -> (Curve, Viewer) {
         first: 0,
         count: points.len() as u32,
         trunk: true,
+        root: false,
         parent: u32::MAX,
         section: None,
         largest_radius: points[0].radius,
@@ -318,7 +320,7 @@ fn taper_ellipse_stays_within_the_angular_error() {
     curve.lobe_depth = 0.05;
     let n = curve.plan(0, &viewer, 0.5).unwrap().rings[0].sides;
     let step = std::f64::consts::TAU / f64::from(n);
-    let at = |t| curve.vertex(&curve.points[0], t, 0.0).0;
+    let at = |t| curve.vertex(&curve.points[0], t, 0.0, false, false).0;
     for i in 0..n {
         let a = f64::from(i) * step;
         let off =
@@ -344,4 +346,128 @@ fn a_shaped_cell_has_no_gravity_ellipse() {
     };
     let coarse = curve.plan_coarse(0, &world, 0.000007).unwrap().unwrap();
     assert_eq!(coarse.rings[0].sides, 384);
+}
+
+#[test]
+fn buttress_vertical_subdivision_holds_error_on_stretch_past_rise() {
+    use crate::pipeline::surface::buttress::TrunkCollar;
+
+    let cases = [
+        // Straight 1 m stretch extending 4x above a 0.25 m buttress rib.
+        (1.0, 0.25_f32, 0.125_f32, 1000.0, 15.625, 0.015625),
+        // Straight 1 m stretch with 40 mm rib at 1000 px/m and 0.5 px error.
+        (1.0, 0.25_f32, 0.04_f32, 1000.0, 0.5, 0.0005),
+    ];
+    for (len, rise, amp, ppm, px_err, max_m_err) in cases {
+        let mut points = straight(2, len);
+        for p in &mut points {
+            p.radius = 0.25;
+        }
+        let (mut curve, viewer) = taper_fixture(points, ppm);
+        curve.collars.push(TrunkCollar {
+            dir_x: 1.0,
+            dir_z: 0.0,
+            sharpness: 16.0,
+            amplitude: amp,
+            rise,
+        });
+        let plan = curve.plan(0, &viewer, px_err).unwrap();
+        let pieces = (plan.rings.len() - 1) as f64;
+        let crest = |y: f64| -> f64 {
+            let t = (y / f64::from(rise)).clamp(0.0, 1.0);
+            let om = 1.0 - t;
+            0.25 + f64::from(amp) * om * om
+        };
+        for s in 0..(plan.rings.len() - 1) {
+            let y0 = len * (s as f64) / pieces;
+            let y1 = len * ((s + 1) as f64) / pieces;
+            let ym = 0.5 * (y0 + y1);
+            let chord = 0.5 * (crest(y0) + crest(y1));
+            let err = (crest(ym) - chord).abs();
+            assert!(
+                err <= max_m_err + 1e-9,
+                "len={len} rise={rise} amp={amp} pieces={pieces}: piece {s} midpoint error {err:.6} m exceeded {max_m_err:.6} m"
+            );
+        }
+    }
+}
+
+#[test]
+fn buttress_vertical_subdivision_holds_error_for_overlapping_ribs() {
+    use crate::pipeline::surface::buttress::TrunkCollar;
+
+    let ppm = 1024.0;
+    let px_err = 0.5;
+    let max_vertical_m = 0.25 / ppm; // documented half-error vertical allowance (0.25 px)
+
+    // Case 1: two overlapping equal-rise ribs at ±0.15 rad on a 0.5 m stretch.
+    let configs: &[(&str, f64, Vec<TrunkCollar>)] = &[
+        (
+            "equal-rise overlap",
+            0.5,
+            vec![
+                TrunkCollar {
+                    dir_x: 0.15_f32.cos(),
+                    dir_z: 0.15_f32.sin(),
+                    sharpness: 6.25,
+                    amplitude: 0.0625,
+                    rise: 1.0,
+                },
+                TrunkCollar {
+                    dir_x: (-0.15_f32).cos(),
+                    dir_z: (-0.15_f32).sin(),
+                    sharpness: 6.25,
+                    amplitude: 0.0625,
+                    rise: 1.0,
+                },
+            ],
+        ),
+        (
+            "mixed-rise overlap",
+            0.5,
+            vec![
+                TrunkCollar {
+                    dir_x: 1.0,
+                    dir_z: 0.0,
+                    sharpness: 6.25,
+                    amplitude: 0.10,
+                    rise: 0.25,
+                },
+                TrunkCollar {
+                    dir_x: 1.0,
+                    dir_z: 0.0,
+                    sharpness: 6.25,
+                    amplitude: 0.10,
+                    rise: 4.0,
+                },
+            ],
+        ),
+    ];
+
+    for (label, len, collars) in configs {
+        let mut points = straight(2, *len);
+        for p in &mut points {
+            p.radius = 0.25;
+        }
+        let (mut curve, viewer) = taper_fixture(points, ppm);
+        curve.collars = collars.clone();
+        let plan = curve.plan(0, &viewer, px_err).unwrap();
+        let pieces = (plan.rings.len() - 1) as f64;
+        let eval_m = |y: f64| -> f64 {
+            let (m, _, _) =
+                crate::pipeline::surface::buttress::eval(&curve.collars, y, Vec3::X, Vec3::Z);
+            0.25 + m
+        };
+        for s in 0..(plan.rings.len() - 1) {
+            let y0 = *len * (s as f64) / pieces;
+            let y1 = *len * ((s + 1) as f64) / pieces;
+            let ym = 0.5 * (y0 + y1);
+            let err = (eval_m(ym) - 0.5 * (eval_m(y0) + eval_m(y1))).abs();
+            assert!(
+                err <= max_vertical_m + 1e-9,
+                "{label}: pieces={pieces}, piece {s} midpoint sag {:.4} px exceeded 0.25 px",
+                err * ppm
+            );
+        }
+    }
 }

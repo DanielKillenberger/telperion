@@ -105,6 +105,7 @@ impl AttachmentSurface<'static> {
         let paths = paths(tree)?;
         let segments = segments(params);
         let rounds = angular::Rounds::new(segments, params)?;
+        let collars = buttress::trunk_collars(tree, height, params);
         let mut rings = reserved(
             paths
                 .nodes
@@ -147,8 +148,9 @@ impl AttachmentSurface<'static> {
                     params,
                     height,
                     angular,
+                    collars: &collars,
                 },
-                (shape, path.trunk),
+                (shape, path.trunk, false),
                 false,
                 |xyz, _| rings.extend(xyz),
             )?;

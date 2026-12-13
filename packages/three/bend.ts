@@ -59,11 +59,12 @@ void telperionLimb( vec3 point, out vec3 moved, out vec4 turned ) {
 	vec4 baseRest = texelFetch( telperionPoses, ivec2( 0, limb ), 0 );
 	vec3 baseWorld = texelFetch( telperionPoses, ivec2( 1, limb ), 0 ).xyz;
 	vec4 baseQuat = texelFetch( telperionPoses, ivec2( 2, limb ), 0 );
-	vec3 dir = texelFetch( telperionPoses, ivec2( 3, limb ), 0 ).xyz;
+	vec4 dirW = texelFetch( telperionPoses, ivec2( 3, limb ), 0 );
+	vec3 dir = dirW.xyz;
 	vec3 bend = texelFetch( telperionPoses, ivec2( 4, limb ), 0 ).xyz;
 	vec3 rel = point - baseRest.xyz;
 	float along = dot( rel, dir );
-	float s = clamp( along * baseRest.w, 0.0, 1.0 );
+	float s = clamp( ( dirW.w < 0.0 ? point.y : along ) * baseRest.w, 0.0, 1.0 );
 	vec3 axial = dir * along;
 	vec4 tangent = telperionTurn( bend * s );
 	vec3 local = telperionRotate( telperionTurn( bend * ( 0.5 * s ) ), axial ) + telperionRotate( tangent, rel - axial );

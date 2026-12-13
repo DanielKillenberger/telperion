@@ -128,7 +128,7 @@ crate::catalogue::rows! {
         /// `furrowStrength`); zero disables height-graded bark maturation.
         pub upper_bark_height: f64 = "upperBarkHeight" "m"
             Bounds::closed(0.0, 100.0) => [Plan, Expand, Draw] {
-            wire: 449,
+            wire: 456,
             check: input(Site::Material, 111, "upper bark height"),
             dial: bounded("material_upper_bark_height", "the metres above the foot where \
                 lower-bole mature bark starts giving way to upper bark; zero leaves bark \
@@ -138,7 +138,7 @@ crate::catalogue::rows! {
         /// before wood takes the upper bark wholly; zero turns it at once.
         pub upper_bark_span: f64 = "upperBarkSpan" "m"
             Bounds::closed(0.0, 100.0) => [Plan, Expand, Draw] {
-            wire: 450,
+            wire: 457,
             check: input(Site::Material, 112, "upper bark span"),
             applies: "`upperBarkHeight` zero",
             dial: bounded("material_upper_bark_span", "the metres above upperBarkHeight over \

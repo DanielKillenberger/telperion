@@ -7,6 +7,7 @@ mod bloom;
 mod cluster;
 mod identity;
 mod leafing;
+mod roots;
 mod section;
 mod shoot;
 use crate::{math::Vec3, Error, Result};
@@ -16,6 +17,7 @@ pub use identity::NodeIdentity;
 #[cfg(test)]
 pub(crate) use identity::NodeKey;
 pub use leafing::{keeps, kept_share, retention, Leafing, Unfolded, FALL, KEEP, LIFE};
+pub use roots::{RootCollar, RootRun, RootSample};
 pub use section::{Section, SectionRing};
 pub use shoot::{BudFate, ShootState};
 
@@ -188,6 +190,11 @@ pub struct Tree {
     /// or pure apical-rosette monocots (`caulineFrac == 0`).
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) carried: Option<crate::pipeline::grow::CarriedCrown>,
+    /// Collar-driven surface roots, flare ridges, and buttresses laid out in
+    /// Stage 2 (`pipeline/roots.rs`). Stored outside `nodes` so clump, stem,
+    /// flare, and foliage readers are unaffected; empty when `/traits/roots/plate == 0`.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub roots: Vec<RootRun>,
     /// The stem apices a cut ended (fn-16): a stump bears no crown. Empty
     /// on a tree never cut, and never stored, as `leafing` is.
     #[cfg_attr(feature = "json", serde(skip))]
@@ -388,6 +395,9 @@ impl Tree {
             .all(|s| (s.node as usize) < self.nodes.len() && s.is_finite());
         if !ordered || !held {
             return Err(Error::InvalidInput("run sections"));
+        }
+        if !self.roots.iter().enumerate().all(|(i, r)| r.is_valid(i)) {
+            return Err(Error::InvalidInput("root runs"));
         }
         Ok(())
     }

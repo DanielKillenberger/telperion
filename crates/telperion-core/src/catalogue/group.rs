@@ -72,6 +72,7 @@ const ROWS: &[(&str, Group)] = &[
     ("/supernatural/", Supernatural),
     ("/traits/wood/", Form),
     ("/traits/form/", Branching),
+    ("/traits/roots/", Form),
 ];
 
 /// The group of the catalogue row at `path`.

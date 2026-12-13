@@ -1,6 +1,7 @@
 //! Closed-loop continuous trait wrapper (`GrowthTraits`) and flat runtime `Traits`.
 use super::rng::{key_mix, unit_f64};
 pub use super::traits_form::FormTraits;
+pub use super::traits_roots::RootTraits;
 pub use super::traits_wood::WoodTraits;
 use crate::catalogue::{self, Site};
 use crate::math::Transcendental;
@@ -14,12 +15,15 @@ const TAG_CAP: u64 = 0x4341_5055;
 pub struct GrowthTraits {
     pub wood: WoodTraits,
     pub form: FormTraits,
+    #[cfg_attr(feature = "json", serde(default))]
+    pub roots: RootTraits,
 }
 
 impl GrowthTraits {
     pub fn validate(&self) -> Result<()> {
         catalogue::check(WoodTraits::CHECKS, &self.wood, Site::Traits)?;
-        catalogue::check(FormTraits::CHECKS, &self.form, Site::Traits)
+        catalogue::check(FormTraits::CHECKS, &self.form, Site::Traits)?;
+        catalogue::check(RootTraits::CHECKS, &self.roots, Site::Traits)
     }
 
     pub fn to_traits(&self) -> Traits {
@@ -90,6 +94,7 @@ impl GrowthTraits {
             twig_light_seek: f.twig_light_seek,
             twig_fork_prob: f.twig_fork_prob,
             limb_lift: f.limb_lift,
+            roots: self.roots,
         }
     }
 }
@@ -254,6 +259,7 @@ pub struct Traits {
     pub twig_light_seek: f64,
     pub twig_fork_prob: f64,
     pub limb_lift: f64,
+    pub roots: RootTraits,
 }
 
 impl Traits {

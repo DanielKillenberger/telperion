@@ -69,9 +69,9 @@ fn every_preset_is_the_family_it_was() {
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        // height-bark-maturation-and-shoot-radius adds /material/upperBarkHeight
-        // and /material/upperBarkSpan at 0.0 and widens /material/shootRadius to 2.0 m.
-        6_206_538_448_369_308_892,
+        // Root calibration appends wires 449–455 across the catalogue.
+        // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
+        6_194_145_083_064_762_320,
         "{}",
         digest(&text)
     );
@@ -143,9 +143,9 @@ fn every_walk_is_the_walk_it_was() {
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        // height-bark-maturation-and-shoot-radius adds /material/upperBarkHeight
-        // and /material/upperBarkSpan at 0.0 and widens /material/shootRadius to 2.0 m.
-        2_265_105_701_262_143_531,
+        // Root calibration appends wires 449–455 across the catalogue.
+        // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
+        16_397_855_947_262_850_669,
         "{}",
         digest(&text)
     );
@@ -186,9 +186,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        // height-bark-maturation-and-shoot-radius adds /material/upperBarkHeight
-        // and /material/upperBarkSpan at 0.0 and widens /material/shootRadius to 2.0 m.
-        118_879_351_957_399_745,
+        // Root calibration appends wires 449–455 across the catalogue.
+        // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
+        1_770_892_644_927_614_535,
         "{}",
         digest(&text)
     );
@@ -257,9 +257,9 @@ fn every_refusal_is_the_refusal_it_was() {
         // and their bounds refusals.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        // height-bark-maturation-and-shoot-radius adds /material/upperBarkHeight
-        // and /material/upperBarkSpan at 0.0 and widens /material/shootRadius to 2.0 m.
-        6_751_236_878_720_679_460,
+        // Root calibration appends wires 449–455 across the catalogue.
+        // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
+        1_905_932_276_897_008_099,
         "{}",
         digest(&text)
     );
