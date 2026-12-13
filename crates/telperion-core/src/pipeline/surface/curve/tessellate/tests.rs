@@ -390,3 +390,41 @@ fn root_normal_follows_the_flare_only_at_the_junction() {
     let downhill = Vec3::new(1.25, -0.3, 0.0);
     assert_eq!(curve.collar_normal(downhill, Vec3::Y, 0.2), Vec3::Y);
 }
+
+#[test]
+fn bark_matches_the_stem_at_a_root_contact_at_every_scale() {
+    for scale in [0.06, 0.24, 0.66] {
+        let (mut curve, _) = twig();
+        curve.runs[0].trunk = true;
+        curve.points[0].centre = Vec3::ZERO;
+        curve.points[0].radius = scale;
+        curve.points[0].normal = Vec3::X;
+        curve.points[0].binormal = -Vec3::Z;
+        curve.points[1].centre = Vec3::Y * (0.4 * scale);
+        curve.points[1].radius = 0.8 * scale;
+        // The crest lies exactly on the stem at height 0.2, radius 0.9,
+        // a quarter turn round the foot. Its local root angle is zero.
+        let ring = Ring {
+            point: CurvePoint {
+                centre: Vec3::new(0.0, 0.1, -0.9) * scale,
+                radius: 0.1 * scale,
+                along: 2.0 * scale,
+                normal: Vec3::Y,
+                binormal: Vec3::X,
+            },
+            sides: 16,
+            slope: 0.0,
+            shape: None,
+            tube: true,
+        };
+        let mut mesh = Tessellation::default();
+        curve.polygon(&ring, true, &mut mesh);
+        let [along, angle, radius] = [mesh.coords[0], mesh.coords[1], mesh.radii[0]];
+        assert!(
+            (along - 0.2 * scale as f32).abs() < 1e-6
+                && (angle - std::f32::consts::FRAC_PI_2).abs() < 1e-6
+                && (radius - 0.9 * scale as f32).abs() < 1e-6,
+            "scale {scale}: bark at contact was {along}, {angle}, {radius}"
+        );
+    }
+}
