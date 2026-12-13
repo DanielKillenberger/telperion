@@ -8,7 +8,7 @@ export function useLimbPoke(stage: RefObject<Stage | null>, unavailable: string,
   const [settings, set] = useState(initialPoke);
   const [pinned, setPinned] = useState(false);
   const [open, show] = useState(false);
-  const [hint, suggest] = useState(false);
+  const [hint, suggest] = useState<"start" | "reframe" | null>(null);
   const overlay = useRef<SVGSVGElement>(null);
   const chevron = useRef<HTMLButtonElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -55,12 +55,12 @@ export function useLimbPoke(stage: RefObject<Stage | null>, unavailable: string,
       setPinned(value);
       if (value) update({ enabled: false });
     },
-    started() { show(false); suggest(false); },
+    started(needsFrame: boolean) { show(false); suggest(needsFrame ? "reframe" : null); },
   };
   function toggle() {
     if (pinned) stage.current?.poke?.release();
     update({ enabled: !enabled });
-    suggest(!enabled);
+    suggest(enabled ? null : "start");
     show(false);
   }
   return { events, escape, enabled, settings, pinned, open, hint, overlay, button, chevron,
@@ -115,7 +115,8 @@ export function LimbPoke({ tool, size }: { tool: ReturnType<typeof useLimbPoke>;
         <button ref={tool.chevron} aria-label="Push settings" aria-expanded={open} disabled={!!unavailable}
           onClick={() => tool.show(!open)}>▾</button>
         {open && <PokeSettingsPanel settings={settings} size={size} update={tool.update} close={tool.close}/>}
-        {enabled && hint && !open && <span className="glass poke-hint">{settings.pin ?
+        {enabled && hint && !open && <span className="glass poke-hint" role="status">{hint === "reframe" ?
+          "Reframe the tree to push branches." : settings.pin ?
           "Place a sphere. Release it whenever you like." : "Drag through the crown. Let go to release."}</span>}
       </div>}
       {pinned && <div className="glass poke-pill"><button onClick={tool.release}>Release</button></div>}

@@ -41,3 +41,16 @@
   .gd .gd-canvas-tools { position:relative;bottom:auto;width:fit-content;margin-top:-60px;margin-bottom:14px }
   .poke-panel { max-height:300px }
 }
+.poke-hint { pointer-events:none }
+@media (max-width:960px) and (min-height:621px) {
+  .gd-canvas-tools:has(.poke-panel) { z-index:1 }
+  .poke-panel {
+    bottom:auto;
+    top:calc(100% + 8px);
+    width:min(360px,100vw - 20px);
+    max-height:var(--foot);
+    padding:6px 16px;
+  }
+  .poke-panel > div { margin:0 }
+  .poke-scale { margin-bottom:0 }
+}

@@ -74,9 +74,8 @@ export interface Stage {
 }
 
 export interface StageOptions {
-  poke?: { guide(value: Guide | null): void; pinned(value: boolean): void; started(): void };
-  /** Where a failure inside the frame loop goes. The loop stops on one:
-   *  a renderer that cannot draw will not draw sixty times a second. */
+  poke?: { guide(value: Guide | null): void; pinned(value: boolean): void; started(needsFrame: boolean): void };
+  /** Reports contact rejections and frame failures. A failed frame stops the loop. */
   onError(message: string): void;
 }
 
@@ -145,7 +144,7 @@ export async function createStage(
   let pending = false;
   let submitted = false;
   let leaf = false;
-  let drag: { id: number; kind: "push" | "pan" | "turn"; x: number; y: number } | null = null;
+  let drag: { id: number; kind: "push" | "camera"; x: number; y: number } | null = null;
   const touches = new Set<number>();
   let multi = false;
   const camera = () => orbit && lens(orbit, canvas.getBoundingClientRect(), canvas.width / canvas.height);
@@ -205,9 +204,9 @@ export async function createStage(
   };
   const sample = (event: PointerEvent, pressing: boolean) => {
     const next = bounds && camera()?.stroke(event, bounds, sphere);
+    if (pressing && (!sphere || !next)) options.poke?.started(!next);
     if (!next) {
       release();
-      if (pressing) options.onError("Reframe the tree to push branches.");
       return;
     }
     if (next === sphere) return;
@@ -220,11 +219,11 @@ export async function createStage(
   };
   const armed = () => settings?.enabled && !leaf && !measuring && !pinned;
   const onPointerDown = (event: PointerEvent): void => {
-    if (orbit === null || measuring) return;
+    if (orbit === null) return;
     if (event.pointerType === "touch") {
       touches.add(event.pointerId);
       canvas.setPointerCapture(event.pointerId);
-      if (touches.size > 1 || multi) {
+      if ((touches.size > 1 && drag?.kind === "push") || multi) {
         multi = true;
         // Both fingers stay captured until their own up/cancel, even outside.
         drag = null;
@@ -232,15 +231,12 @@ export async function createStage(
         return;
       }
     }
-    if (drag || multi) return;
-    const kind = event.shiftKey ? "pan" : armed() && event.button === 0 ? "push" : "turn";
+    if (drag?.kind === "push" || multi) return;
+    const kind = !drag && !event.shiftKey && armed() && event.button === 0 ? "push" : "camera";
     if (!pinned) release();
     drag = { id: event.pointerId, kind, x: event.clientX, y: event.clientY };
     if (event.pointerType !== "touch") canvas.setPointerCapture(event.pointerId);
-    if (kind === "push") {
-      options.poke?.started();
-      sample(event, true);
-    }
+    if (kind === "push") sample(event, true);
   };
   const onPointerMove = (event: PointerEvent): void => {
     if (multi || orbit === null) return;
@@ -250,7 +246,7 @@ export async function createStage(
     }
     if (drag.id !== event.pointerId) return;
     if (drag.kind === "push") return sample(event, true);
-    const move = drag.kind === "pan" ? pan : turn;
+    const move = event.shiftKey ? pan : turn;
     look(move(orbit, event.clientX - drag.x, event.clientY - drag.y));
     drag.x = event.clientX;
     drag.y = event.clientY;
@@ -281,7 +277,7 @@ export async function createStage(
   const onWheel = (event: WheelEvent): void => {
     if (orbit === null) return;
     event.preventDefault();
-    if (drag?.kind === "push" || measuring) return;
+    if (drag?.kind === "push") return;
     look(push(orbit, event.deltaY / WHEEL_NOTCH));
   };
 

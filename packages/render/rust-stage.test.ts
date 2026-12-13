@@ -203,11 +203,13 @@ it("coalesces a brush, latches Shift, and lets a calm preview and recovered tree
   expect(flushRaf()).toBe(1);
   expect(flushRaf()).toBe(0);
   send("pointerdown", { shiftKey:true });
-  send("pointermove", { clientX:240 });
+  send("pointermove", { clientX:240, shiftKey:true });
   expect(state.camera.mock.calls[0][0].target[0]).toBeLessThan(0);
+  send("pointermove", { clientX:260 });
+  expect(state.camera.mock.calls[1][0].target).toEqual(state.camera.mock.calls[0][0].target);
   send("pointerup");
   send("wheel");
-  expect(state.camera).toHaveBeenCalledTimes(2);
+  expect(state.camera).toHaveBeenCalledTimes(3);
   expect(state.contacts).toHaveBeenCalledTimes(2);
   stage.dispose();
 });
@@ -301,5 +303,27 @@ it("removes an earlier contact and reports the binding message after rejection",
   expect(onError).toHaveBeenCalledWith("Error: invalid push");
   expect(poke.guide).toHaveBeenLastCalledWith(null);
   expect(state.touched).toBe(false);
+  stage.dispose();
+});
+
+it("reports invalid depth to the tool without poisoning the build", async () => {
+  const { stage, send, poke, onError, canvas } = await interactive();
+  canvas.width = 0;
+  send("pointerdown");
+  expect(poke.started).toHaveBeenCalledWith(true);
+  expect(onError).not.toHaveBeenCalled();
+  expect(state.touched).toBe(false);
+  stage.dispose();
+});
+
+it("allows a second finger to orbit during timing and wheel zoom to continue", async () => {
+  const { stage, send } = await interactive();
+  const timing = stage.timing();
+  send("pointerdown", { pointerType:"touch" });
+  send("pointerdown", { pointerType:"touch", pointerId:2 });
+  send("pointermove", { pointerType:"touch", pointerId:2, clientX:250 });
+  send("wheel");
+  expect(state.camera).toHaveBeenCalledTimes(2);
+  await timing;
   stage.dispose();
 });
