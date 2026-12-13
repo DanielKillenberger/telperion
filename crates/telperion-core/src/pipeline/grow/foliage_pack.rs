@@ -20,11 +20,19 @@ const TAG_LEAF: u64 = 0x4C45_4146;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CarriedSpan {
-    pub a: V3,
-    pub b: V3,
-    pub dir: V3,
-    pub radius: f64,
+    /// Distal node of a realized shoot. Its parent is the proximal end.
+    pub node: u32,
     pub weight: f64,
+}
+
+impl CarriedSpan {
+    pub fn endpoints(&self, tree: &crate::tree::Tree) -> [crate::math::Vec3; 2] {
+        let tip = &tree.nodes[self.node as usize];
+        [
+            tree.nodes[tip.parent.unwrap() as usize].position,
+            tip.position,
+        ]
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -48,9 +56,6 @@ pub struct CarriedCrown {
     pub season_leaf_keep: f64,
     /// Relative blade/needle scale during spring leaf expansion (`1.0` at full leaf).
     pub season_leaf_scale: f64,
-    /// True when coarse `min_wood_radius` omitted fine twig nodes while keeping
-    /// their spans here, so `grown_envelope` folds the spans too.
-    pub omitted_wood: bool,
 }
 
 #[cfg(feature = "geometry")]
@@ -114,7 +119,13 @@ fn allocate_counts(
 /// woody span length via exact 1-pass sorted water-filling, so saturated bearers
 /// redistribute their excess to 1st-degree branches and zero twigs sit bare.
 #[cfg(feature = "geometry")]
-fn allocate_conifer_spans(bearers: &[CarriedBearer], elem_y_max: f64, budget: usize) -> Vec<usize> {
+fn allocate_conifer_spans(
+    tree: &crate::tree::Tree,
+    scale: f64,
+    bearers: &[CarriedBearer],
+    elem_y_max: f64,
+    budget: usize,
+) -> Vec<usize> {
     // All lengths here are in unscaled grower metres; `crown.scale` cancels
     // identically between `span_world = sl * scale` and `shoot_world = elem_y_max * needle_sc`.
     let step_nom = elem_y_max * 0.90;
@@ -128,10 +139,8 @@ fn allocate_conifer_spans(bearers: &[CarriedBearer], elem_y_max: f64, budget: us
     for (bi, b) in bearers.iter().enumerate() {
         let mut sl_sum = 0.0_f64;
         for sp in &b.spans {
-            let sl = ((sp.b[0] - sp.a[0]).powi(2)
-                + (sp.b[1] - sp.a[1]).powi(2)
-                + (sp.b[2] - sp.a[2]).powi(2))
-            .sqrt();
+            let [a, b] = sp.endpoints(tree);
+            let sl = a.distance(b) / scale;
             let len_ramp = if sl <= min_sl {
                 0.0
             } else if sl >= min_sl + ramp_w {
@@ -216,9 +225,12 @@ fn allocate_conifer_spans(bearers: &[CarriedBearer], elem_y_max: f64, budget: us
 /// key with that chance, at its full-crown size and seat, and
 /// `Instances::source_prefix` is the share kept (`Detail`, R1).
 #[cfg(feature = "geometry")]
+#[allow(clippy::too_many_arguments)]
 pub fn place_carried_sprays(
+    tree: &crate::tree::Tree,
     crown: &CarriedCrown,
     element: &Element,
+    axis_length: f64,
     reference: Reference,
     max_instances: usize,
     prefix: f64,
@@ -251,19 +263,21 @@ pub fn place_carried_sprays(
             elem_y_max = p.y;
         }
     }
-    if elem_y_max <= 1e-4 {
-        elem_y_max = 0.15;
-    }
+    // Terminal tips can overhang the end of a short internode. Reserve
+    // space up to its nominal length, always fitting every actual base.
+    elem_y_max = elem_y_max
+        .min(super::spray::shootlet_spacing(&crown.traits))
+        .max(axis_length);
     let sc_unit = if crown.scale > 1e-6 { crown.scale } else { 1.0 };
     let (counts_raw, eff_raw) = allocate_counts(&crown.bearers, crown.total_leaf, budget);
     let counts = if round <= 0.0 {
         counts_raw
     } else if round >= 1.0 {
-        allocate_conifer_spans(&crown.bearers, elem_y_max, budget)
+        allocate_conifer_spans(tree, sc_unit, &crown.bearers, elem_y_max, budget)
     } else {
         // Blend allocation continuously by `round` (`section_roundness`) so
         // species walks between broadleaf and conifer never jump at 0.5.
-        let conif = allocate_conifer_spans(&crown.bearers, elem_y_max, budget);
+        let conif = allocate_conifer_spans(tree, sc_unit, &crown.bearers, elem_y_max, budget);
         let mut blended = Vec::with_capacity(counts_raw.len());
         let mut sum = 0usize;
         for (a, b) in counts_raw.iter().zip(&conif) {
@@ -320,10 +334,8 @@ pub fn place_carried_sprays(
         cum_w.clear();
         let mut sum_w = 0.0_f64;
         for sp in &b.spans {
-            let sl = ((sp.b[0] - sp.a[0]).powi(2)
-                + (sp.b[1] - sp.a[1]).powi(2)
-                + (sp.b[2] - sp.a[2]).powi(2))
-            .sqrt();
+            let [a, b] = sp.endpoints(tree);
+            let sl = a.distance(b) / sc_unit;
             let len_ramp = if sl <= min_sl {
                 0.0
             } else if sl >= min_sl + ramp_w {
@@ -338,7 +350,9 @@ pub fn place_carried_sprays(
         if sum_w <= 1e-12 {
             continue;
         }
-        let sum_j2 = if thinning {
+        // Rounded foliage must make the same fit decisions before and
+        // after thinning, so it uses the exact full-set scale jitters.
+        let sum_j2 = if thinning && round <= 0.0 {
             // Expected E[j^2] for j ~ Uniform(0.85, 1.15) is 1.0^2 + 0.30^2/12 = 1.0075.
             (n_inst as f64) * 1.0075
         } else {
@@ -386,7 +400,7 @@ pub fn place_carried_sprays(
                     continue;
                 }
             }
-            let j = if thinning {
+            let j = if thinning && round <= 0.0 {
                 0.85 + 0.30 * unit_f64(key_mix(k, 10, 11, 12))
             } else {
                 jitters[slot]
@@ -402,10 +416,8 @@ pub fn place_carried_sprays(
             let f_broad = 0.12 + 0.88 * (1.0 - (1.0 - u_f).powf_fixed(1.15));
             // Compare woody span length and element extent in the same world-metre
             // coordinate system so fitting is exact and invariant to `crown.scale`.
-            let dx_s = sp.b[0] - sp.a[0];
-            let dy_s = sp.b[1] - sp.a[1];
-            let dz_s = sp.b[2] - sp.a[2];
-            let span_world = (dx_s * dx_s + dy_s * dy_s + dz_s * dz_s).sqrt() * sc_unit;
+            let [start, end] = sp.endpoints(tree);
+            let span_world = start.distance(end);
             let shoot_world = elem_y_max * base_sc * j;
             let fit_sc = if span_world > 0.0 && span_world < shoot_world {
                 let ratio = span_world / shoot_world;
@@ -442,13 +454,19 @@ pub fn place_carried_sprays(
                 strat_raw
             };
             let f_needle = avail * strat;
-            let f = f_broad * (1.0 - round) + f_needle * round;
-            let p_seg = [
-                sp.a[0] + f * (sp.b[0] - sp.a[0]),
-                sp.a[1] + f * (sp.b[1] - sp.a[1]),
-                sp.a[2] + f * (sp.b[2] - sp.a[2]),
-            ];
-            let d_tw = sp.dir;
+            let mut sc = base_sc * j * span_fit * crown.season_leaf_scale;
+            // Roundness blends the optical allocation. Attachment instead
+            // depends on the actual axial extent, including mixed traits.
+            let f = if axis_length > 0.0 {
+                sc = sc.min(span_world / axis_length);
+                let room = 1.0 - (sc * axis_length / span_world);
+                f_broad * room * (1.0 - round) + f_needle * round
+            } else {
+                f_broad * (1.0 - round) + f_needle * round
+            };
+            let p = start.lerp(end, f);
+            let axis = (end - start).normalized();
+            let d_tw = [axis.x, -axis.z, axis.y];
             let flank = unit_or(cross([0.0, 0.0, 1.0], d_tw), unit_or(any_perp(d_tw), b.sd));
             let up_perp = unit_or(cross(d_tw, flank), [0.0, 0.0, 1.0]);
             let side_sgn = if (slot & 1) == 0 { 1.0 } else { -1.0 };
@@ -486,17 +504,23 @@ pub fn place_carried_sprays(
             // Needle shootlets stay locked dead-center on the real woody twig axis
             // (zero angular offset) so every needle peg touches the twig bark from
             // base to tip instead of peeling sideways into mid-air.
-            let dir = unit_or(add(scale(dir_broad, 1.0 - round), scale(d_tw, round)), d_tw);
-            let seat = unit_or(
-                add(scale(rad_v, 1.0 - p_eff), scale(up_perp, p_eff)),
-                up_perp,
-            );
-            let p_raw = to_yup(add(p_seg, scale(seat, sp.radius * (1.0 - round))));
-            let p = p_raw * crown.scale;
-            let sc = (base_sc * j * span_fit * crown.season_leaf_scale) as f32;
+            let dir = if axis_length > 0.0 {
+                d_tw
+            } else {
+                unit_or(add(scale(dir_broad, 1.0 - round), scale(d_tw, round)), d_tw)
+            };
+            let sc = sc as f32;
 
             let y_ax = to_yup(dir);
-            let x_ref = unit_or(cross(dir, [0.0, 0.0, 1.0]), flank);
+            // Multi-leaf sprays turn about their stem to face the light.
+            // Tilting the whole axis would move the petioles off the wood.
+            let roll = if axis_length > 0.0 {
+                (1.0 - round) * (1.0 - p_eff)
+            } else {
+                0.0
+            };
+            let up = add(scale([0.0, 0.0, 1.0], 1.0 - roll), scale(rad_v, roll));
+            let x_ref = unit_or(cross(dir, up), flank);
             let x_ax = to_yup(x_ref);
             let z_ax = Vec3::new(
                 x_ax.y * y_ax.z - x_ax.z * y_ax.y,
@@ -523,7 +547,7 @@ pub fn place_carried_sprays(
             ];
             instances.push(&m);
             if let Some(ref mut v) = owners {
-                v.push(b.node_idx as u32);
+                v.push(sp.node);
             }
         }
     }

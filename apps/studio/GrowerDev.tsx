@@ -15,6 +15,7 @@
  * anywhere in the loop.
  * ------------------------------------------------------------------ */
 
+import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
 import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 
 import { type TreePreset } from "telperion";
@@ -284,6 +285,17 @@ export function GrowerDev() {
   const tree = useMemo(() => sourceTree(params)?.name, [params]) ?? look.opened?.name ?? "Custom tree";
   const pending = params !== working && !refused;
   const age = params.family.age;
+  const issue = !ready && webGpuIssue(buildError);
+  const linkAlerts = <>
+    {look.error && <div role="alert" className="glass">{look.error}
+      <button onClick={look.dismiss}>Dismiss</button>
+    </div>}
+    {linkError && <div role="alert" className="glass">{linkError}{!issue && ". Showing the default tree."}
+      <button onClick={() => setLinkError(null)}>Dismiss</button>
+    </div>}
+  </>;
+  if (issue) return <WebGpuCard issue={issue}>{linkAlerts}</WebGpuCard>;
+
   return <main className={open ? "gd open" : "gd"}>
     <canvas className={refused ? "gd-canvas gd-refused" : "gd-canvas"} ref={canvasRef}
       aria-label="Tree preview. Drag to orbit, shift-drag to pan, scroll to zoom."/>
@@ -327,12 +339,7 @@ export function GrowerDev() {
       busy={!ready || pending || refused} play={kind => submit(params, kind)}
       progress={growing ?? (view === "leaf" && !stats?.foliageInstances ? "No foliage at this age" : null)} />
     <div className="errors">
-      {look.error && <div role="alert" className="glass">{look.error}
-        <button onClick={look.dismiss}>Dismiss</button>
-      </div>}
-      {linkError && <div role="alert" className="glass">{linkError}. Showing the default tree.
-        <button onClick={() => setLinkError(null)}>Dismiss</button>
-      </div>}
+      {linkAlerts}
       {sceneError && <div role="alert" className="glass">{sceneError}
         <button onClick={() => setSceneError(null)}>Dismiss</button>
       </div>}

@@ -39,6 +39,7 @@ pub(super) fn sample_path(
             let bearer = &paths.nodes[parent.start..parent.end];
             relief(
                 tree,
+                &paths.pinned,
                 bearer,
                 distance,
                 params.fork_swell,
@@ -47,7 +48,15 @@ pub(super) fn sample_path(
             .0
         };
         branch_run(
-            tree, params, path_nodes, girths, distance, &flare, samples, offset,
+            tree,
+            params,
+            path_nodes,
+            girths,
+            distance,
+            &flare,
+            samples,
+            offset,
+            &paths.pinned,
         );
     }
     if let Some(section) = super::section::of(tree, paths, run) {
@@ -157,6 +166,7 @@ fn branch_run(
     flare: &impl Fn(f64) -> f64,
     samples: &mut Vec<Sample>,
     offset: Vec3,
+    pinned: &[bool],
 ) {
     let nodes = &tree.nodes;
     let depth = params.lobe_depth;
@@ -180,7 +190,7 @@ fn branch_run(
     for (k, (&i, girth)) in path_nodes.iter().zip(girths).enumerate().skip(1) {
         let swelling =
             1.0 + (swell - 1.0) * (-(distance[i] - distance[attach]) / pr.max(1e-9)).exp_fixed();
-        let (shift, extra) = relief(tree, path_nodes, distance, swell, k);
+        let (shift, extra) = relief(tree, pinned, path_nodes, distance, swell, k);
         samples.push(Sample {
             p: nodes[i].position + shift,
             r: (girth * swelling + extra) * flare(nodes[i].position.y),
@@ -191,7 +201,14 @@ fn branch_run(
 
 /// A bearer and every child socket read the same displacement at their
 /// shared node. Use solved radii so no socket needs to resweep its parent.
-fn relief(tree: &Tree, path: &[usize], d: &[f64], swell: f64, k: usize) -> (Vec3, f64) {
+fn relief(
+    tree: &Tree,
+    pinned: &[bool],
+    path: &[usize],
+    d: &[f64],
+    swell: f64,
+    k: usize,
+) -> (Vec3, f64) {
     let nodes = &tree.nodes;
     let (base, first, i) = (path[0], path[1], path[k]);
     let r = nodes[i].radius;
@@ -226,6 +243,9 @@ fn relief(tree: &Tree, path: &[usize], d: &[f64], swell: f64, k: usize) -> (Vec3
         shift += elbow * (lever / (0.045 + bend));
         let scar = smoothstep(0.035, 0.16, bend + drop);
         extra += 0.35 * lever * scar;
+    }
+    if pinned.get(i) == Some(&true) {
+        shift = Vec3::ZERO;
     }
     (shift, extra)
 }
