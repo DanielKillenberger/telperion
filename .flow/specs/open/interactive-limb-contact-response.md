@@ -43,6 +43,15 @@ A player or actor brushing past a tree should push its branches aside, and the b
 
 `.flow/evidence/interactive-limb-contact-response/RESULT.md`: base-commit hash comparison, unit and GPU tests, and the headless live browser run (`contact-live.mjs`).
 
+## Friction
+
+Each FRICTION.md entry and its disposition (the file is removed on close, `docs/evidence-retention.md`, "Closed specs"):
+
+- **2026-12-12, heredoc edits refused by the command guard (3 min).** Local tooling on the owner's machine: reported, not specced.
+- **2026-12-13, no WebGPU in the MergeFoundry session browser, and `tests/browser/render.mjs` opens a window unless `RENDER_HEADLESS=1` (15 min).** The session browser's missing adapter is local setup: reported, not specced. The harness's visible-window default is a repository fix whose cause the entry names and which changes no product behaviour (launch headless with the landscape test's Vulkan flags, plus a page hook that hands a script the initialised bindings); proposed to the host as its own spec, not built here to keep this change to the contact response.
+- **2026-12-13, the first gate run ended with exit 144 and no output after the queue's "go" (about 10 min).** Cause unknown; the next run on the same tree ran normally. Reported, not specced.
+- **2026-12-13, the delegated worktree had no `node_modules`, so `vitest` and the gate's package check could not start until `npm ci` (2 min).** MergeFoundry worktree provisioning, local setup: reported, not specced.
+
 ## Open Questions
 
 None.
