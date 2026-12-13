@@ -8,7 +8,8 @@ after: [old-tree-creep-and-crown-equilibrium]
 
 Keep the mature spruce crown in PR #193 compatible with the real twig
 supports introduced in PR #188. Keep testing recovery after a genuine
-32-bit Wasm allocation failure.
+32-bit Wasm allocation failure. Match the CPU ring counts when drawing
+nearly vertical wood on the GPU.
 
 ## Acceptance Criteria
 
@@ -20,10 +21,14 @@ supports introduced in PR #188. Keep testing recovery after a genuine
   shipped cases under the existing Wasm memory limit.
 - R3. Preserve age-80 checks and the age-250 silhouette. Run both narrow
   suites, package tests, guards, gate and independent re-review through SHIP.
+- R4. Keep the same camera, error budget, CPU calculation and test
+  tolerances. The GPU must draw the same six sides as the reference
+  on the near-vertical trunk ring at 40 × 30 and scale 4.
 
 ## Boundaries
 
-Limit the change to reduced-detail bearing weights and the refusal fixture.
+Limit the change to reduced-detail bearing weights, the refusal fixture
+and the GPU ring subdivision decision in `curve_walk.wgsl`.
 Keep all assertions, preset values, growth, full-detail geometry and
 allocation checks intact. Leave the branch local.
 
@@ -39,6 +44,12 @@ Age alone did not predict peak Wasm memory. Age 250 used fewer bytes
 than age 70. The extreme fixture now uses age 80 and lower apical
 control to keep laterals productive. The same engine recovers after
 the allocation fails.
+
+After the first gate identified a GPU discrepancy, the host approved
+testing the oval contribution separately before adding it to one in
+the shader. This preserves the CPU curvature bound even when the sum
+rounds to one in f32. The existing coarse-view test reproduced the
+failure independently.
 
 ## Friction
 
@@ -61,7 +72,5 @@ Flow-Review: f7639af7bd05d3f72fbfd20f197f0c0aae867148 SHIP round=4 by=openai/gpt
 
 Preserve the foliage on existing coarse wood and exercise real memory
 pressure. R1 covers contact and counts, R2 covers refusal and recovery,
-and R3 covers the mature crown and release checks. The gate passed
-package, core, Wasm, Jev and Node. Only the renderer failed. The host
-owns the decision to extend scope to the GPU curve shader for the
-measured ring discrepancy.
+R3 covers the mature crown and release checks, and R4 covers parity
+on the GPU. No open questions.

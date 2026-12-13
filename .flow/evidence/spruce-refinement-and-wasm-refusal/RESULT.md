@@ -67,5 +67,15 @@ axis gives a gravity ellipse contribution of 5.27393 × 10⁻¹⁰. Adding
 this to one in f32 rounds to one, so the device checks only circular
 demand (2.8674 sides). The CPU's f64 retains the correction and checks
 the curvature bound (3.0160 sides). This explains the one-ring change.
-The proposed correction is to test the positive contribution before
-adding it to one. No tolerance or camera change is needed.
+
+## GPU correction
+
+`curve_walk.wgsl` now tests the oval contribution separately before
+adding it to one. The bound still uses the same combined curvature.
+The camera, CPU math, counts and tolerances in the test are unchanged.
+
+`telperion-heavy 8 --threads 4 -- cargo test --profile ci -p telperion-render --test curve -- --nocapture`
+passed all five GPU tests. The 40 × 30 view again chose scale 4.
+Both sides emitted 14,016 vertices, 474 tube triangles and 10,056 ribbon
+triangles. Maximum position error was 9.54 × 10⁻⁷ m. The minimum
+normal cosine printed as 1.000000.
