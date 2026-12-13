@@ -1,6 +1,6 @@
 /* The Telperion MCP relay: `/mcp` for AI clients, `/api/mcp/sessions` for
- * the Studio tab. Mounted beside the Pages site on the same host
- * (docs/remote-mcp-deploy.md). */
+ * the Studio tab. Served from its own workers.dev host, or reached through
+ * the Pages site's forwarding functions (docs/remote-mcp-deploy.md). */
 
 import { handle } from "./mcp";
 import { byteLength, JSON_MAX, newCode, type Created } from "./protocol";

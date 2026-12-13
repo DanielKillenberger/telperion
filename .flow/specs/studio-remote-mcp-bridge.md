@@ -68,8 +68,8 @@ install, no API key, no server GPU.
 
 ## Boundaries
 
-No deploy of the Worker or change to the Pages deploy workflow (the owner
-deploys with the doc). No accounts, OAuth or persistence on the relay. No
+No deploy of the Worker (the owner deploys with the doc). The Pages deploy
+workflow changes only to pass `VITE_TELPERION_MCP_URL` to the site build. No accounts, OAuth or persistence on the relay. No
 change to the generator, renderer, `tune` or the local bridge's protocol. No
 package version bump, no CHANGELOG edit, no merge.
 

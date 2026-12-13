@@ -80,7 +80,9 @@ localhost. Choose one of:
 
    - two typed functions that pass the request through unchanged,
      `functions/mcp.ts` and `functions/api/mcp/[[path]].ts`, each
-     `export const onRequest = ({ request, env }: { request: Request; env: { MCP: Fetcher } }) => env.MCP.fetch(request);`.
+     `export const onRequest = ({ request, env }: { request: Request; env: { MCP: { fetch(request: Request): Promise<Response> } } }) => env.MCP.fetch(request);`
+     (a structural type, as `workers/mcp/src/types.ts` does, since the
+     repository does not load the Workers type globals).
      The more specific `functions/api/mcp/` route takes `/api/mcp/*` ahead of
      the library's `functions/api/[[path]].ts` catch-all, which would
      otherwise answer 404.
