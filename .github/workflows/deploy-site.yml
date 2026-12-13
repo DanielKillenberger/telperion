@@ -1,0 +1,105 @@
+name: Deploy site
+
+# A green Tests run on a master push deploys the commit it tested (the run's
+# head_sha, never master's tip) to the production branch of the Cloudflare
+# Pages project telperion, which serves telperion.killenberger.com. A dispatch
+# (gh workflow run deploy-site.yml -r <ref>) redeploys the dispatched commit
+# to production the same way.
+#
+# The deploy needs the repository secrets CLOUDFLARE_API_TOKEN and
+# CLOUDFLARE_ACCOUNT_ID and refuses by name before building when either is
+# missing. The variable VITE_TURNSTILE_SITE_KEY is optional.
+#
+# While wrangler.toml holds the all-zero D1 database_id, the D1 and R2
+# bindings name nothing, so the static dist-site deploys alone, from a
+# directory with no wrangler.toml and no functions/. Once database_id is a
+# real UUID, the deploy runs from the checkout with wrangler.toml and
+# functions/ (docs/public-library-deploy.md).
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A deploy in flight is never interrupted; a later one waits for it.
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # branches matches a head branch name, which a fork can also carry, so the
+    # run must be a push to this repository.
+    if: >-
+      github.repository == 'DanielKillenberger/telperion' && (
+        github.event_name == 'workflow_dispatch' || (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Refuse when a Cloudflare secret is missing
+        run: |
+          missing=()
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing+=(CLOUDFLARE_API_TOKEN)
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing+=(CLOUDFLARE_ACCOUNT_ID)
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::missing GitHub secret ${missing[*]}; the deploy needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (docs/public-library-deploy.md); nothing is deployed"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      # The same setup as the Tests node job: the pinned toolchain from
+      # rust-toolchain.toml, the prebuilt wasm-bindgen at Cargo.lock's pin,
+      # and Node from package.json.
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - uses: ./.github/actions/wasm-bindgen
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build the site
+        env:
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+        run: npm run site:build
+
+      - id: mode
+        name: Choose the static or the functions deploy from wrangler.toml
+        run: |
+          id=$(sed -n 's/^database_id = "\(.*\)"$/\1/p' wrangler.toml)
+          if [ "$id" = 00000000-0000-0000-0000-000000000000 ]; then
+            echo "database_id is the placeholder; dist-site deploys without functions."
+            echo "dir=$RUNNER_TEMP/static" >> "$GITHUB_OUTPUT"
+            mkdir -p "$RUNNER_TEMP/static"
+            cp -r dist-site "$RUNNER_TEMP/static/dist-site"
+          elif [[ "$id" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+            echo "database_id is $id; dist-site deploys with wrangler.toml and functions/."
+            echo "dir=$GITHUB_WORKSPACE" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::wrangler.toml database_id '$id' is neither the placeholder nor a UUID; nothing is deployed"
+            exit 1
+          fi
+
+      - name: Deploy dist-site to the production branch of Pages project telperion
+        working-directory: ${{ steps.mode.outputs.dir }}
+        run: npx --yes wrangler@4 pages deploy dist-site --project-name telperion --branch master
