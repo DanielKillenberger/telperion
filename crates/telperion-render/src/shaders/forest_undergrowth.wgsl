@@ -82,7 +82,9 @@ fn vertex(in: GrowthVertex) -> GrowthVarying {
     let s = sin(in.rot_tint.x);
     let c = cos(in.rot_tint.x);
     var local = in.position * scale;
-    local.y *= grown;
+    // Close the footprint as well as the height so no flat patch vanishes
+    // at the far edge of the fade. Keep each plant anchored at its base.
+    local *= vec3f(sqrt(grown), grown, sqrt(grown));
     local.x += in.rot_tint.y * max(local.y, 0.0);
     let height = max(local.y, 0.0);
 
@@ -212,7 +214,7 @@ fn growth_shade(in: GrowthVarying, front: bool) -> vec3<f32> {
     var albedo = mix(kind.root.rgb, kind.tip.rgb, smoothstep(0.0, 0.85, rise));
     let tipped = smoothstep(0.62, 1.0, rise) * (0.25 + 0.75 * in.tint);
     let gold = kind.accent.rgb * vec3<f32>(1.42, 1.21, 0.78);
-    albedo *= vec3<f32>(0.89, 1.13, 0.92);
+    albedo *= vec3<f32>(0.83, 1.03, 0.99);
     albedo = mix(albedo, gold, tipped * 0.78);
     albedo = max(hue_shift(albedo * (0.8 + 0.4 * in.hint), (in.tint - 0.5) * 0.035), vec3<f32>(0.0));
 
@@ -223,6 +225,10 @@ fn growth_shade(in: GrowthVarying, front: bool) -> vec3<f32> {
     let heads = select(0.0, smoothstep(0.64, 0.78, in.tint), kind.fade.w == 0.0);
     let bloom = heads * smoothstep(0.76, 0.92, rise) * sun_seen;
     albedo = mix(albedo, vec3<f32>(0.79, 0.53, 0.13), bloom);
+    let frost = u.contact.w * smoothstep(0.15, 0.95, rise);
+    albedo = mix(albedo, vec3f(0.18, 0.19, 0.17), u.contact.y * 0.48);
+    albedo = mix(albedo, vec3f(0.51, 0.59, 0.63), frost * (0.35 + 0.34 * in.tint));
+    albedo *= 1.0 - 0.22 * u.contact.z;
     let direct = u.sun.rgb * wrap * sun_seen;
     var occlusion = (1.0 - 0.45 * clamp(in.shade, 0.0, 1.0)) * (0.45 + 0.55 * rise);
     // A grass tuft out of the sun takes a softer, fuller sky fill, so it
@@ -292,8 +298,10 @@ fn stone_shade(in: GrowthVarying) -> vec3<f32> {
     albedo = mix(albedo, kind.accent.rgb * (0.68 + 0.36 * h0), moss);
     let skirt = (1.0 - damp) * (1.0 - smoothstep(0.27, 0.69, in.rise + 0.18 * (h0 - 0.5)));
     albedo = mix(albedo, vec3<f32>(0.032, 0.028, 0.019), skirt);
-    let wet = 1.0 - smoothstep(kind.tip.w + 0.05, kind.tip.w + 0.30, p.y);
+    let wet = 1.0 - (1.0 - 0.75 * u.contact.z) * smoothstep(kind.tip.w + 0.05, kind.tip.w + 0.30, p.y + 0.09 * (grain - 0.5));
     albedo *= 1.0 - 0.45 * wet;
+    albedo = mix(albedo, vec3f(0.46, 0.54, 0.60),
+        u.contact.w * (1.0 - wet) * smoothstep(0.45, 1.1, cap) * 0.62);
 
     let towards = u.sun_direction.xyz;
     let sun_seen = growth_sunlight(p, n_geo) * (1.0 - 0.76 * skirt);

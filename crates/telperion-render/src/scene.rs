@@ -136,7 +136,7 @@ struct Uniforms {
     lighting: crate::light::Lighting,
     atlas_layers: [u32; 4],
     /// A contact holds the limbs off rest with no wind to open their sway:
-    /// `(posed, reserved, reserved, reserved)`.
+    /// `(posed, autumn, wetness, frost)`.
     contact: [f32; 4],
 }
 
@@ -189,6 +189,8 @@ pub struct Scene {
     /// into `atmosphere.w` (fn-393): one over a forest's sculpted valley,
     /// nought everywhere else, which leaves every other frame as it was.
     scatter: f32,
+    /// Autumn pigment, rain wetness and winter frost (zero outside forests).
+    pub(crate) weather: [f32; 3],
     layout: wgpu::BindGroupLayout,
     bind_group: wgpu::BindGroup,
     uniforms: crate::buffer::Owned,
@@ -360,6 +362,7 @@ impl Scene {
             foliage_prefix: 1.0,
             organ_prefix: 1.0,
             scatter: 0.0,
+            weather: [0.; 3],
             layout,
             bind_group,
             uniforms,

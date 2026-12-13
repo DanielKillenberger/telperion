@@ -23,6 +23,7 @@ pub(crate) struct FrameInput<'a> {
     pub foliage_prefix: f32,
     /// The low sun's forward scatter share, `atmosphere.w` (fn-393).
     pub scatter: f32,
+    pub weather: [f32; 3],
     /// Hero Bayer 4x4 screen-door crossfade threshold in (0, 1); 0 when dormant.
     pub hero_fade: f32,
     /// Far-wind 1-cantilever pose `[bend_x, bend_z, inv_height]` used during
@@ -126,6 +127,7 @@ impl Scene {
             contact_posed: self.contact_posed,
             foliage_prefix: self.foliage_prefix,
             scatter: self.scatter,
+            weather: self.weather,
             hero_fade: 0.0,
             far_wind_sway: [0.0; 3],
             wind_blend: 1.0,
@@ -440,7 +442,12 @@ fn build_uniforms(
             ..Default::default()
         },
         atlas_layers: [input.atlas_layers[0], input.atlas_layers[1], 0, 0],
-        contact: [f32::from(u8::from(input.contact_posed)), 0.0, 0.0, 0.0],
+        contact: [
+            f32::from(u8::from(input.contact_posed)),
+            input.weather[0],
+            input.weather[1],
+            input.weather[2],
+        ],
     }
 }
 
@@ -640,6 +647,7 @@ mod tests {
                 contact_posed: false,
                 foliage_prefix: 1.0,
                 scatter: 0.0,
+                weather: [0.; 3],
                 hero_fade: 0.0,
                 far_wind_sway: [0.0; 3],
                 wind_blend: 1.0,

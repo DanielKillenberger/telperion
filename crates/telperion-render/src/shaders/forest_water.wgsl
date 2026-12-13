@@ -47,13 +47,15 @@ fn terrain_ripple(place: vec2<f32>, time: f32, texel: f32, current: f32) -> vec3
     var freq = 0.94;
     var slope = vec2<f32>(0.0);
     var focus = 0.0;
-    var strength = (0.013 + 0.012 * u.wind.z) * (0.53 + 1.08 * current);
+    let swell = smoothstep(0.0, 1.0, u.wind.z);
+    var strength = (0.002 + 0.043 * swell) * (0.50 + 1.05 * current);
     for (var i = 0; i < 5; i++) {
         let kept = terrain_pass(2.5 * texel * freq);
         if (kept <= 0.0) {
             break;
         }
-        let drift = vec2<f32>(0.13 * basis[0].x, 0.28 + 0.13 * f32(i));
+        let drift = vec2<f32>(0.13 * basis[0].x, 0.28 + 0.13 * f32(i))
+            - u.wind.xy * (0.52 * u.wind.z);
         let wave = creek_field(basis * (p + drift * time) * freq + vec2<f32>(3.1, 7.8));
         slope += transpose(basis) * wave.xy * (strength * kept);
         focus -= wave.z * (freq * strength * kept);
@@ -167,7 +169,7 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     let range_m = length(u.eye.xyz - world);
     let far = smoothstep(25.0, 160.0, range_m);
     let calm = smoothstep(0.1, 1.2, -from_water) * (1.0 - 0.7 * far);
-    let blur = smoothstep(14.0, 48.0, range_m) * smoothstep(0.45, 0.9, grazing);
+    let blur = smoothstep(14.0, 48.0, range_m) * (0.24 + 0.95 * u.wind.z) * smoothstep(0.45, 0.9, grazing);
     let mirror = terrain_mirror(clip, slope, mirrored, shade, calm, blur);
 
     let depth = min(0.22, max(-from_water, 0.0) * 0.32) + channel * (0.53 + 0.74 * run);
@@ -187,7 +189,7 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     let refracted = bed_lit * through + body * (vec3<f32>(1.0) - through);
 
     let to_sun = max(dot(mirrored, u.sun_direction.xyz), 1e-4);
-    let tight = mix(2300.0, 320.0, smoothstep(0.018, 0.18, texel));
+    let tight = mix(2300.0, 320.0, max(smoothstep(0.018, 0.18, texel), u.wind.z * u.wind.z));
     let glint = pow(to_sun, tight) * (tight * 0.011) + pow(to_sun, 90.0) * 0.1;
     let gold = vec3<f32>(1.0, 0.9, 0.68);
     let surface = mix(refracted, mirror, fresnel) + u.sun.rgb * gold * (glint * sun_seen);

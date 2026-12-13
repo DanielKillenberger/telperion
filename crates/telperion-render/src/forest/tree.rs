@@ -62,6 +62,7 @@ pub(crate) struct ForestTree {
     pub(crate) reflection: Reflection,
     pub(crate) stalk: [f32; 4],
     pub(crate) colouring: f64,
+    pub(crate) deciduous: f32,
     pub(crate) section_roundness: f64,
     pub(crate) band_shares: BandShares,
     pub(crate) crown: Option<Bounds>,
@@ -169,6 +170,8 @@ impl ForestTree {
             1.0,
         );
         mat_gpu.atlas_layers[..2].copy_from_slice(&atlas_layers);
+        let deciduous = super::landscape::deciduous(family.traits.wood.leaf_years);
+        mat_gpu.atlas_layers[2] = deciduous.to_bits();
         let material_id = gpu_table.intern_material(mat_gpu)?;
         let curve_span = curve_arena.push_curve(tree_id, &mesh.curve, hero_source.full_wood())?;
         let wood_far = wood_arena.push_tree(tree_id, &mesh.curve)?;
@@ -206,6 +209,7 @@ impl ForestTree {
             reflection,
             stalk,
             colouring: 1.0,
+            deciduous,
             section_roundness,
             band_shares,
             crown,
@@ -331,6 +335,7 @@ impl ForestTree {
             contact_posed: slot.wind.contact_moved(),
             foliage_prefix: organ_prefix,
             scatter: 0.0,
+            weather: [0.; 3],
             hero_fade: 0.0,
             far_wind_sway,
             wind_blend,

@@ -8,6 +8,10 @@
 //! the open valley knoll, the pale-barked glade, the shade-tolerant mid
 //! slope, the evergreen ridge - and the caller binds each stand to the
 //! family it grows there.
+#[path = "mood.rs"]
+mod mood;
+pub(super) use mood::deciduous;
+pub use mood::ForestMood;
 mod flight;
 mod floor;
 mod ground;
@@ -127,11 +131,43 @@ pub fn landscape_scene_row() -> SceneRow {
     }
 }
 
-/// A named mood for the valley: `golden`, `mist` or `noon`.
+/// Lighting and wind for a valley preset. Use ForestMood for seasonal cover too.
 pub fn landscape_mood_row(mood: &str) -> Result<SceneRow> {
     let golden = landscape_scene_row();
     let row = match mood {
-        "golden" => golden,
+        "golden" | "summer" => golden,
+        "spring" => SceneRow {
+            sun_azimuth: 118.0, sun_elevation: 24.0,
+            sun_red: 3.45, sun_green: 3.04, sun_blue: 2.48,
+            sky_zenith_red: 0.105, sky_zenith_green: 0.265, sky_zenith_blue: 0.54,
+            sky_horizon_red: 0.84, sky_horizon_green: 0.82, sky_horizon_blue: 0.80,
+            sky_glow: 1.35, haze_distance: 345.0, wind_strength: 0.11,
+            ..golden
+        },
+        "autumn" => SceneRow {
+            sun_azimuth: 126.0, sun_elevation: 14.0,
+            sun_red: 4.65, sun_green: 2.62, sun_blue: 1.26,
+            sky_zenith_red: 0.085, sky_zenith_green: 0.155, sky_zenith_blue: 0.30,
+            sky_horizon_red: 0.94, sky_horizon_green: 0.63, sky_horizon_blue: 0.41,
+            sky_glow: 1.85, haze_distance: 565.0, wind_strength: 0.25,
+            ..golden
+        },
+        "winter" => SceneRow {
+            sun_azimuth: 112.0, sun_elevation: 13.0,
+            sun_red: 2.75, sun_green: 2.68, sun_blue: 2.57,
+            sky_zenith_red: 0.16, sky_zenith_green: 0.26, sky_zenith_blue: 0.44,
+            sky_horizon_red: 0.74, sky_horizon_green: 0.84, sky_horizon_blue: 1.0,
+            sky_glow: 0.85, haze_distance: 1140.0, wind_strength: 0.08,
+            ..golden
+        },
+        "storm" => SceneRow {
+            sun_elevation: 32.0,
+            sun_red: 0.61, sun_green: 0.72, sun_blue: 0.88,
+            sky_zenith_red: 0.085, sky_zenith_green: 0.125, sky_zenith_blue: 0.185,
+            sky_horizon_red: 0.48, sky_horizon_green: 0.58, sky_horizon_blue: 0.71,
+            sky_glow: 0.18, haze_distance: 300.0, wind_strength: 0.96, wind_gust: 0.93,
+            ..golden
+        },
         "mist" => SceneRow {
             sun_elevation: 11.0,
             sun_red: 2.1,
@@ -166,7 +202,7 @@ pub fn landscape_mood_row(mood: &str) -> Result<SceneRow> {
         },
         other => {
             return Err(RenderError::Scene(format!(
-                "there is no landscape mood \"{other}\"; one of golden, mist, noon"
+                "there is no landscape mood \"{other}\"; one of spring, summer, autumn, winter, storm, golden, mist, noon"
             )))
         }
     };

@@ -185,7 +185,7 @@ fn vertex(
     out.normal = world_nrm;
     out.world = world_pos;
     out.surface = vec3<f32>(coord.x, cos(coord.y), sin(coord.y));
-    out.radius_depth_height = vec3<f32>(radius, forest_crown_depth(position, tree), position.y);
+    out.radius_depth_height = vec3<f32>(radius, forest_crown_depth(position, tree) * tree.sin_cos_mat_h.w, position.y);
     out.mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
     out.fade = tree.pos_yaw.w;
     return out;
@@ -255,7 +255,8 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let resolved = smoothstep(0.55, 1.5, radius * in.clip.w * u.eye.w);
     var mean = vec3f(0.0);
     if (resolved < 1.0) {
-        let direct = max(0.0, dot(n, u.sun_direction.xyz)) * shadow;
+        // Average the diffuse terminator across unresolved cylindrical shoots.
+        let direct = max(0.0, 0.88 * dot(n, u.sun_direction.xyz) + 0.08) * shadow;
         let ambient = wood_ambient(n, mat.bark_extra.y * depth, mat.leaf_front.rgb, direct);
         mean = base_bark * mottle * (ambient + u.sun.rgb * direct);
         if (resolved <= 0.0) {
@@ -269,14 +270,17 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         bark_depth(radius, mat.bark_profile.x, furrow) * mat.bark_extra.w * 1.8,
         mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w, frame);
     let sample = bark_surface(in.surface, hit, radius, frame, n, mat.bark_profile.x,
-        0.32 + 0.75 * furrow, i32(mat.atlas_layers.x), mat.bark_grain.xy);
+        0.33 + 0.92 * furrow, i32(mat.atlas_layers.x), mat.bark_grain.xy);
     let n_lit = sample.normal;
     let recess = max(-sample.height, 0.0);
-    let cavity = sample.cavity;
+    let cavity = sample.cavity * (1.0 - min(0.19, 1.25 * recess));
     let foot = 1.0 - smoothstep(0.0, 0.22 + radius, above);
-    let contact = 1.0 - mat.bark_detail.y * foot;
-    let damp = smoothstep(0.01, 0.10, radius) * (1.0 - smoothstep(0.12, 0.85 + radius, above))
+    // Damp soil stains the flared base more strongly than thin shoots.
+    let soil = foot * smoothstep(0.015, 0.10, radius);
+    let contact = (1.0 - 0.78 * mat.bark_detail.y * foot) * (1.0 - 0.32 * soil);
+    let basal = smoothstep(0.01, 0.10, radius) * (1.0 - smoothstep(0.12, 0.85 + radius, above))
         * clamp(0.65 + recess + (1.0 - mottle), 0.0, 1.0);
+    let damp = mix(basal, 1.0, u.contact.z);
     let cover = sample.detail.y;
     let grain = 1.0 + sample.detail.z
         + 0.6 * mat.bark_extra.z * smoothstep(0.0, 0.02, mottle_scale) * sample.detail.w;

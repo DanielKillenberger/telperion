@@ -218,7 +218,9 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     let dy = dpdy(world);
     let texel = max(max(length(dx), length(dy)), 1e-4);
     let cover = clamp(raw_cover, vec4<f32>(0.0), vec4<f32>(1.0));
-    let shade = cover.w;
+    // The apron and the immediate collar remain grounded through leaf fall.
+    let canopy = 1.0 - smoothstep(0.45, 0.78, cover.w);
+    let shade = cover.w * (1.0 - 0.38 * canopy * u.contact.w);
     let steep = 1.0 - n_geo.y;
 
     // Signed distance from the waterline, decoded from cover.x (0.5 = edge,
@@ -360,10 +362,17 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     albedo = mix(albedo, litter * (0.8 + 0.55 * leaves), max(root * 0.55, duff * leaves * 0.52));
 
     if (duff > 0.0 && texel < 0.026) {
-        // Narrow russet needles in the duff, turned across the path.
+        // Moss cushions, curled leaf fragments and loose grains at the
+        // collar. Break up the litter with two independent length scales.
         let grain = mat2x2<f32>(0.8, 0.6, -0.6, 0.8) * place;
-        let needles = terrain_band(grain * vec2<f32>(1.0, 0.23), 0.028, texel, vec2<f32>(3.9, 1.7));
-        albedo = mix(albedo, vec3<f32>(0.32, 0.14, 0.044), duff * smoothstep(0.65, 0.89, needles));
+        let chips = terrain_band(grain * vec2f(1.0, 0.56), 0.024, texel, vec2f(3.9, 1.7));
+        let crumb = terrain_band(place, 0.009, texel, vec2f(-4.5, 8.3));
+        let moss = smoothstep(0.38, 0.70, grit + 0.5 * (chips - 0.5));
+        let cushion = mix(vec3f(0.23, 0.135, 0.071), vec3f(0.11, 0.16, 0.045), moss);
+        let leaf = smoothstep(0.54, 0.70, chips + 0.22 * (crumb - 0.5));
+        let fleck = mix(cushion, vec3f(0.42, 0.225, 0.065), leaf);
+        let amount = duff * terrain_pass(texel / 0.028);
+        albedo = mix(albedo, fleck * (0.45 + 0.98 * crumb), amount * 0.76);
     }
 
     // The wet shore: the bank's own ground darkened by water to 0.46-0.76
@@ -386,11 +395,14 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     // and warm sunlit valley bounce suppressed beneath dense groves.
     let towards = u.sun_direction.xyz;
     let terminator = smoothstep(-0.05, 0.12, dot(n_geo, towards));
-    let grove_ao = 1.0 - 0.29 * smoothstep(0.03, 0.53, gathered);
-    let occlusion = grove_ao * (1.0 - 0.19 * root);
-    let direct = u.sun.rgb * max(dot(n, towards), 0.0) * terminator * sun_seen * (1.0 - 0.13 * root);
+    let grove_ao = 1.0 - 0.22 * smoothstep(0.09, 0.72, gathered);
+    let occlusion = grove_ao * (1.0 - 0.14 * root);
+    // Vary partial penumbrae only. Full sunlight and deep shade stay fixed.
+    let penumbra = sun_seen * (1.0 - sun_seen);
+    let dappled = sun_seen + penumbra * dapple * 0.82;
+    let direct = u.sun.rgb * max(dot(n, towards), 0.0) * terminator * dappled * (1.0 - 0.10 * root);
     let bounce = u.sun.rgb * vec3<f32>(1.0, 0.82, 0.6) * (0.024 * (1.0 - 0.72 * shade));
-    let sky_light = (ambient(n) * (1.0 - 0.25 * shade) * (0.84 + 0.16 * mid) + bounce) * occlusion;
+    let sky_light = (ambient(n) * (1.0 - 0.13 * shade) * (0.84 + 0.16 * mid) + bounce) * occlusion;
     // Grass lit from behind glows along its edges at a low sun; stone takes
     // a little grazing sheen, and the wet bank (roughness about 0.3) a
     // tighter one with the sky mirrored in it.
@@ -399,11 +411,16 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     let glow = u.sun.rgb * (behind * behind * behind * 0.06 * grassy * sun_seen);
     let half_way = normalize(towards + to_eye);
     let facing = max(dot(n, half_way), 0.0);
-    let gloss = pow(facing, 24.0) * 0.04 * rocky + pow(facing, 60.0) * 0.10 * shore;
+    let wet = max(shore, u.contact.z * (0.38 + 0.35 * fine));
+    albedo *= 1.0 - u.contact.z * (1.0 - shore) * 0.32;
+    let frost = u.contact.w * smoothstep(0.46, 0.96, n.y)
+        * (1.0 - 0.65 * wet) * smoothstep(0.04, 0.84, 0.5 * patches + 0.5 * fine);
+    albedo = mix(albedo, vec3f(0.39, 0.46, 0.52), frost * 0.68);
+    let gloss = pow(facing, 24.0) * 0.04 * rocky + pow(facing, 60.0) * (0.10 * wet + 0.07 * frost);
     let rim = 1.0 - clamp(dot(n, to_eye), 0.0, 1.0);
     var seen_sky = reflect(-to_eye, n);
     seen_sky.y = abs(seen_sky.y);
-    let sheen = sky_radiance(seen_sky) * (shore * (0.02 + 0.25 * rim * rim * rim * rim * rim));
+    let sheen = sky_radiance(seen_sky) * ((wet + 0.35 * frost) * (0.02 + 0.25 * rim * rim * rim * rim * rim));
     var radiance = albedo * (sky_light + direct) + glow * albedo * 6.0 + sheen
         + u.sun.rgb * (gloss * sun_seen * terminator);
 
