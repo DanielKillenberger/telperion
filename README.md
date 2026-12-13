@@ -57,7 +57,17 @@ const poses = motion.advance(performance.now() / 1000); // 20 floats a limb, the
 const tip = motion.deformPoint(7, motion.limbs[7].tipRest); // where limb 7's tip stands now
 ```
 
-A pose is five `vec4`: the limb's rest pivot and inverse length, its moved pivot, the rotation its ancestors hand it, its rest axis, and its own bend as a rotation vector. `deformPoint(poses, limbId, restPoint)` is the cantilever those stand for, on the CPU, so a renderer, a collider and gameplay read one answer; `motion.limbs` gives each limb's rest chord, parent and order. `setWind(0)` is calm: the limbs stand at their exact rest poses and `motion.settled()` is true, unless a contact is still moving them. A value outside its range is refused by name (`contact.radius = -1`). The solver lives in the engine that built the tree: building again on that engine, or releasing or disposing it, ends the motion and every call then throws, so a second moving tree takes a second engine. A build without `motion` is byte for byte the build it was. `@telperion/three` draws it ([packages/three](packages/three/README.md)).
+A pose is five `vec4`: the limb's rest pivot and inverse length, its moved pivot, the rotation its ancestors hand it, its rest axis, and its own bend as a rotation vector. `deformPoint(poses, limbId, restPoint)` is the cantilever those stand for, on the CPU, so a renderer, a collider and gameplay read one answer; `motion.limbs` gives each limb's rest chord, parent and order. `setWind(0)` is calm: the limbs stand at their exact rest poses and `motion.settled()` is true, unless a contact is still moving them. A value outside its range is refused by name (`contact.radius = -1`). The solver lives in the engine that built the tree: building again on that engine, or releasing or disposing it, ends the motion and every call then throws, so a second moving tree takes a second engine. A build without `motion` is byte for byte the build it was.
+
+For Three.js, `telperion/three` draws the tree and moves it ([packages/three](packages/three/README.md)). Three.js 0.187 or later is its optional peer: a consumer who never imports `telperion/three` needs no `three` installed.
+
+```ts
+import { buildThreeTree } from "telperion/three";
+
+const group = buildThreeTree(tree, family); // a THREE.Group: bark meshes, instanced leaves and flowers
+group.setWind(0.6);
+renderer.setAnimationLoop(ms => { group.updateMotion(ms / 1000); renderer.render(scene, camera); });
+```
 
 Migrating from 0.1.4 (for a consumer of the published 0.1.4 package, fn-257 R8b): `{ field: true }` is `{ field: { n } }`, and the field is the grid with its answers. The cube query (`tree.field.query(cells)`), the field's `bounds` and `snapshot()` are gone, and nothing replaces them: a page that queried a regular grid asks for its side, and one that queried its own cubes reads the cells of a grid fine enough for them.
 

@@ -35,9 +35,24 @@ The output's keys are the same on both. `src/browser/motion.test.ts` and `crates
 | `dist/presets.js` | 88,556 | 88,556 | 0 | 200,000 |
 | `dist/field.js` | 1,269 | 1,269 | 0 | 16,000 |
 | `dist/voxelize.js` | 4,573 | 4,573 | 0 | 16,000 |
+| `dist/three.js` (new entry, `telperion/three`) | none | 12,538 | new | 16,000, new |
 | field page growth path, Brotli | 279,235 | 297,345 | +18,110 | printed, not enforced |
 
-The branch column is the build at the reviewed head `d451ed86a` merged with master (`4411ae16d`); before the review's fixes it was 994,868 bytes (+53,737). No ceiling is raised. `telperion.wasm` is above the 5 % per-PR share, so the PR's Decisions section names it; CI's size check then passes it as declared. The growth was not broken down by function: the shipped module carries no name section.
+The branch column is the build at the reviewed head `d451ed86a` merged with master (`4411ae16d`); before the review's fixes it was 994,868 bytes (+53,737). No existing ceiling is raised. `dist/three.js` imports `three` and `telperion` by name and nothing else (held by `npm run test:dist`), and adding the entry changed no other artifact by a byte: the five entries, `core.js` and the Wasm measure the same before and after it. `telperion.wasm` is above the 5 % per-PR share, so the PR's Decisions section names it; CI's size check then passes it as declared. The growth was not broken down by function: the shipped module carries no name section.
+
+## R8: `telperion/three` as a consumer gets it (measured)
+
+`npm pack` of the build, installed into an empty project outside the repository (26 files in the tarball; `dist/three.js` and `dist/three/{three,bend,colour}.d.ts` among them).
+
+| Check | Result |
+|---|---|
+| `npm install <tarball>` with no Three.js | one package installed, no `three` |
+| `import("telperion")` there | loads; `TreeEngine` is a function |
+| `import("telperion/three")` there | `ERR_MODULE_NOT_FOUND`: cannot find package `three` |
+| after `npm install three@0.187.0`: build an oak with motion, `buildThreeTree`, 60 steps of wind | a `THREE.Group` of 2 meshes, moving |
+| `tsc --strict --moduleResolution bundler` on a file importing `telperion` and `telperion/three` | clean |
+| the same under `--moduleResolution nodenext` | fails on extensionless relative imports in `dist/index.d.ts` and `dist/three/three.d.ts`: the package's declarations were already written that way on the base, for every entry; not changed here |
+| `dist/three.js` imports | `three` and `telperion`, nothing else (12,538 bytes) |
 
 ## R6 and R7: the bend on a GPU (measured, `npm run test:three`)
 
@@ -82,12 +97,12 @@ What ran instead, on the native adapter one test at a time: the render crate's w
 | `cargo test --profile ci -p telperion-wasm --lib` | 15 passed | `5e627197c` |
 | `cargo test --profile ci -p telperion-render --lib compile_size` (guard) | 2 passed | `19d1a95ab` |
 | `cargo test --profile ci -p telperion-core --test generation_limit_guard` (guard) | failed at `19d1a95ab` on the solver's 48 undeclared sites; 2 passed once they were declared | `ea98f74e6` |
-| `npm test` | 48 files, 434 tests passed (master's 2 files and 31 tests among them) | `4411ae16d` (in the gate) |
+| `npm test` | 48 files, 434 tests passed (master's 2 files and 31 tests among them) | `4411ae16d` (in the gate), and again with `telperion/three` |
 | `npm run typecheck` | passed | `4411ae16d` (in the gate) |
-| `npm run build`, `node scripts/artifact-budgets.mjs` | passed, ceilings held | `4411ae16d` (in the gate) |
+| `npm run build`, `node scripts/artifact-budgets.mjs` | passed, ceilings held | `4411ae16d` (in the gate), and again with `telperion/three` (six ceilings) |
 | `npm run test:bindings` | all ten groups passed, the motion checks among them | `5e627197c` |
 | `npm run test:three` | passed (table above; the same figures after the review's fixes) | `5e627197c` |
-| `npm run test:dist` | 24 preset cases, the refusal case and the motion case passed (384 limbs, 0.509 m of sway, exact rest) | `ea98f74e6` |
+| `npm run test:dist` | 24 preset cases, the refusal case, the motion case (384 limbs, 0.509 m of sway, exact rest) and the `telperion/three` case (2 meshes by the package's own name, 0.509 m of sway) passed | with `telperion/three` |
 
 No Rust under `crates/telperion-core` or `crates/telperion-render` changed after `ea98f74e6`; the review's fixes are in `crates/telperion-wasm`, `src/browser` and `packages/three`, and the merge of master brought TypeScript only.
 

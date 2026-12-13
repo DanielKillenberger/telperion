@@ -15,8 +15,10 @@ import { fileURLToPath } from 'node:url';
  * the check that every shipped preset at its own seed (42) builds in Wasm,
  * in place of the kept-phytomer ceiling (fn-369). The 24 cases take about
  * four minutes on the owner's desk (fn-291 PROBE.md). One more case must be
- * refused by name: a tree the machine cannot hold. And one moves: an oak
- * built with `motion` sways under wind and stands at rest without it. */
+ * refused by name: a tree the machine cannot hold. One moves: an oak
+ * built with `motion` sways under wind and stands at rest without it. And
+ * one is drawn: `telperion/three`, imported by the package's own name as a
+ * consumer does, makes that oak a Three.js group that moves. */
 const dist = new URL('../dist/', import.meta.url);
 const LIMIT = 3.5 * 2 ** 30;
 const REFUSED_AGE = 80;
@@ -109,6 +111,28 @@ async function moves() {
   return { limbs, swayed };
 }
 
+/** `telperion/three` through the export map: the entry reads Three.js from
+ * the consumer's install and the main entry by the package's name, so the
+ * engine imported beside it is the one module its `deformPoint` comes from.
+ * An oak built with motion becomes a mesh a wood chunk and one of leaves,
+ * and wind moves them. */
+async function three() {
+  const [{ buildThreeTree }, { TreeEngine, PRESETS }] = await Promise.all([import('telperion/three'), import('telperion')]);
+  const family = { ...structuredClone(PRESETS.find(p => p.id === 'oregon-white-oak')), age: 14 };
+  const output = (await TreeEngine.create()).build(family, { surface: true, foliage: true, motion: true });
+  const tree = buildThreeTree(output, family), meshes = tree.children.length;
+  if (meshes !== output.surface.chunks.length + 1) throw Error(`the group holds ${meshes} meshes for ${output.surface.chunks.length} wood chunks and the leaves`);
+  if (!tree.children.every(mesh => mesh.geometry.hasAttribute('aLimbId'))) throw Error('a mesh rides no limb');
+  tree.setWind(0.7);
+  let moving = false;
+  for (let k = 1; k <= 90; k++) moving = tree.updateMotion(k / 60);
+  const tip = output.motion.limbs[0].tipRest;
+  const swayed = Math.hypot(...tree.deformPoint(0, tip).map((v, k) => v - tip[k]));
+  if (!moving || !(swayed > 1e-3)) throw Error('the wind moved nothing');
+  tree.dispose();
+  return { meshes, swayed };
+}
+
 const mib = bytes => Math.round(bytes / 2 ** 20).toLocaleString('en');
 const args = process.argv.slice(2);
 if (args[0] === '--refused') {
@@ -125,6 +149,13 @@ if (args[0] === '--refused') {
     console.error(`telperion.js: oregon-white-oak in motion: ${e instanceof Error ? e.message : e}`);
     process.exitCode = 1;
   }
+} else if (args[0] === '--three') {
+  try {
+    console.log(JSON.stringify(await three()));
+  } catch (e) {
+    console.error(`telperion.js: telperion/three: ${e instanceof Error ? e.message : e}`);
+    process.exitCode = 1;
+  }
 } else if (args[0] === '--case') {
   const [id, seed] = [args[1], Number(args[2])];
   try {
@@ -135,9 +166,18 @@ if (args[0] === '--refused') {
   }
 } else {
   const present = new Set(await readdir(dist));
-  for (const file of ['telperion.js', 'telperion.wasm', 'field.js', 'presets.js', 'voxelize.js']) {
+  for (const file of ['telperion.js', 'telperion.wasm', 'field.js', 'presets.js', 'voxelize.js', 'three.js']) {
     if (!present.has(file)) throw Error(`dist/${file} is missing; run npm run build first`);
   }
+  // Every file the export map names is in dist, the declarations among them.
+  const { exports: entries } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  for (const target of Object.values(entries).flatMap(entry => typeof entry === 'string' ? [entry] : Object.values(entry))) {
+    if (!existsSync(new URL(`../${target}`, import.meta.url))) throw Error(`package.json exports ${target}, which the build did not write`);
+  }
+  // The adapter carries neither Three.js nor the package: it imports both
+  // by name, so a consumer without Three.js pays nothing for it.
+  const imported = [...readFileSync(new URL('three.js', dist), 'utf8').matchAll(/^import\b[^"']*["']([^"']+)["']/gm)].map(m => m[1]).sort();
+  if (imported.join() !== 'telperion,three') throw Error(`dist/three.js imports ${imported.join(', ') || 'nothing'}; it reads three and telperion by name and nothing else`);
   for (const absent of ['telperion-render.wasm', 'module.js', 'browser/render.d.ts', 'browser/module.d.ts']) {
     if (existsSync(new URL(absent, dist))) throw Error(`dist/${absent} must not ship in the npm package`);
   }
@@ -186,7 +226,17 @@ if (args[0] === '--refused') {
     console.error(failure);
     failures.push(failure);
   }
-  if (failures.length) throw Error(`${failures.length} of ${PRESETS.length * SEEDS.length + 2} cases failed:\n${failures.join('\n')}`);
+  try {
+    const out = execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--three'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const row = JSON.parse(out.trim().split('\n').pop());
+    console.log(`telperion.js: telperion/three: ${row.meshes} meshes by the package's own name, the trunk's tip swayed ${row.swayed.toFixed(3)} m in wind`);
+  } catch (e) {
+    const said = String(e.stderr ?? '').trim().split('\n').findLast(l => l.startsWith('telperion.js:'));
+    const failure = said ?? `telperion.js: telperion/three: the case process ${e.signal ? `was killed by ${e.signal}` : `exited ${e.status}`}`;
+    console.error(failure);
+    failures.push(failure);
+  }
+  if (failures.length) throw Error(`${failures.length} of ${PRESETS.length * SEEDS.length + 3} cases failed:\n${failures.join('\n')}`);
   // The field grows on the CPU (fn-353): in Node, without WebGPU, it reads
   // out the grid the main entry's build reads out, from the Wasm beside it.
   const { growField } = await import(new URL('field.js', dist));

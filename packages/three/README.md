@@ -1,10 +1,10 @@
-# @telperion/three
+# telperion/three
 
 A grown Telperion tree as a Three.js `Group`, built from `telperion`'s public output alone: one mesh per wood chunk on a bark `MeshStandardMaterial`, and one `InstancedMesh` each for the leaves and, where the tree flowers, the flowers. Colours, roughness and the per-leaf hue and brightness variation come from the family's material rows; nothing is species-specific. Only standard materials and instancing are used, so the group draws under `WebGLRenderer` and `WebGPURenderer` (`three/webgpu`) alike. `three` is a peer dependency (0.187 or later).
 
 ```ts
 import { TreeEngine, presetById } from "telperion";
-import { buildThreeTree } from "@telperion/three";
+import { buildThreeTree } from "telperion/three";
 
 const engine = await TreeEngine.create();
 const family = presetById("silver-birch");
@@ -41,9 +41,9 @@ What it does not do, by measurement or by design:
 - A leaf moves with its limb and does not flutter on its own hinge, as the reference renderer's leaves do.
 - A moving mesh is never frustum-culled, because a bend carries it out of its rest bounds.
 
-## Publishing
+## Packaging
 
-The package is private to this workspace and nothing publishes it. The `@telperion` npm scope belongs to someone else, so it cannot ship under its workspace name. Two ways are open when the owner wants it out: a `telperion/three` subpath export of the main package, with `three` as an optional peer dependency and `packages/three/three.ts` built into `dist/three.js` beside the other entries; or its own package, `telperion-three`, depending on `telperion` and peer-depending on `three`. Either needs a build step for this directory and an entry in `scripts/artifact-budgets.json`; neither is done here.
+This directory is the adapter's one source. The `telperion` package builds `three.ts` into `dist/three.js` and exports it as `telperion/three`, with its declarations in `dist/three/`; `three` and `telperion` stay imports there, so the entry carries no Three.js and none of the core (12,538 bytes, under its own ceiling in `scripts/artifact-budgets.json`). `three` 0.187 or later is an optional peer dependency of `telperion`: only a consumer who imports `telperion/three` installs it. Inside this repository the same files are the private workspace package `@telperion/three`, which nothing publishes: the `@telperion` npm scope belongs to someone else, and the owner chose the subpath over a package of its own (13 Dec 2026).
 
 ## Colour
 
