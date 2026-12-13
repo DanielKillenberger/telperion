@@ -14,7 +14,8 @@ Once the user asks to fit or inspect a tree:
 3. Change a few rows at a time with apply_patch and inspect with capture_view before the next change. revert_to_step undoes.
 4. Record sources with add_research (notes, http(s) URLs, per-row citations). Rows under /traits/wood/ need a citation from a real source the user gave; never invent one.
 5. Flowering: /bloom/* shape and /material/bloom* colour rows stay dormant (floret_instances: 0) until flowering is enabled via /supernatural/enabled: true and at least one non-zero /supernatural/flowering/age0..age14 share (or a flowering preset such as telperion or laurelin). Check metrics.floret_instances and metrics.flowering, and inspect blossoms with capture_view({ camera: "closeup_crown" }).
-6. set_tree_metadata sets the specimen's Public Library draft metadata (it does not create an official built-in preset). Ask for author and licence only when the user wants to publish; check get_publish_payload, then publish_to_library (the user completes any human check in Studio).`;
+6. set_tree_metadata sets the specimen's Public Library draft metadata (it does not create an official built-in preset). Ask for author and licence only when the user wants to publish; check get_publish_payload, then publish_to_library (the user completes any human check in Studio).
+7. Engine gaps: if a requested species or tree form genuinely cannot be reached by any parameter combination, do not silently settle for a poor approximation or file an unsubstantiated complaint. Follow the report-engine-gap prompt (audit get_dials, run at least one concrete boundary experiment with apply_patch + capture_view + get_studio_state, prove why it is structurally unreachable, and propose a continuous dormant-at-0 tree-space capability), then call draft_engine_gap_issue (passing session_code when live), show the full draft to the user, and require explicit confirmation before filing.`;
 
 const code = { type: "string", description: "The live session code shown in Studio's AI Fit tab, e.g. K7M4-Q2P9." };
 const citations = { type: "object", additionalProperties: { type: "string" },
@@ -108,4 +109,60 @@ export const TOOLS = [
       notes: text("Research notes to append."), sources: { type: "array", items: { type: "string" }, description: "Reference URLs to add." },
       confirm: { type: "boolean", description: "Publish now where no human check is configured." } },
     [], { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }),
+  { name: "draft_engine_gap_issue", title: "Draft an engine-gap GitHub issue",
+    description: "Zero-side-effect proof-enforcing drafter for a missing Telperion engine capability. Refuses unproven drafts; validates audited dials, concrete boundary experiments, structural proof, and a continuous dormant-at-0 tree-space proposal, optionally enriches with live get_studio_state when session_code is provided, and returns standardized Markdown, a 1-click GitHub new-issue URL, and a shell-safe gh CLI command. Never posts an issue; always show the full draft and get explicit user approval before filing.",
+    inputSchema: {
+      type: "object",
+      required: ["target_species", "missing_capability", "dials_checked", "boundary_attempts", "why_unreachable", "proposed_continuous_fix"],
+      properties: {
+        target_species: text("Target species or tree form that could not be reached, e.g. 'Weeping willow (Salix babylonica)'."),
+        missing_capability: text("Short summary of the missing core engine capability."),
+        dials_checked: {
+          type: "array", minItems: 1,
+          description: "Non-empty audit of relevant get_dials rows checked before claiming a gap.",
+          items: {
+            type: "object",
+            required: ["path", "bounds_or_behavior", "why_insufficient"],
+            properties: {
+              path: text("Parameter path from get_dials."),
+              bounds_or_behavior: text("Observed bounds, unit, or dormancy behaviour."),
+              why_insufficient: text("Why this dial cannot reach the requested species or form."),
+            },
+          },
+        },
+        boundary_attempts: {
+          type: "array", minItems: 1,
+          description: "Non-empty record of concrete boundary/extreme experiments run in live Studio (apply_patch + capture_view + get_studio_state).",
+          items: {
+            type: "object",
+            required: ["preset", "age", "seed", "patch", "observed_result"],
+            properties: {
+              preset: text("Starting preset slug or tree name."),
+              age: { type: "integer", minimum: 1, description: "Tested age in whole years." },
+              seed: { type: "integer", minimum: 0, maximum: 4294967295, description: "Tested specimen seed." },
+              patch: { type: "object", additionalProperties: { type: ["number", "boolean", "null"] },
+                description: "Non-empty map of tested parameter paths to extreme/boundary values." },
+              observed_result: text("Measured metrics (height, bounds, foliage/floret counts) and visual observations."),
+            },
+          },
+        },
+        why_unreachable: text("Concrete structural, geometric, or botanical proof of why no valid dial combination can reach the target."),
+        proposed_continuous_fix: text("Proposed continuous tree-space mechanism (dormant at 0, zero species switches/fallbacks) and verifiable acceptance check."),
+        references: {
+          type: "array",
+          description: "Optional botanical or architectural references supporting the gap and proposed fix.",
+          items: {
+            type: "object",
+            required: ["title"],
+            properties: {
+              title: text("Reference title or citation."),
+              url: text("Optional http(s) reference URL."),
+              excerpt: text("Optional brief relevant excerpt or measurement."),
+            },
+          },
+        },
+        session_code: { type: "string", description: "Optional live Studio session code (e.g. K7M4-Q2P9) to attach a live get_studio_state snapshot; falls back gracefully if offline." },
+      },
+    },
+    annotations: read },
 ];

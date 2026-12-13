@@ -35,5 +35,11 @@ The bridge prints a pairing code locally. Keep it out of messages and logs.
    Refresh HEAD for every correction, including changes made by hand.
 7. When the user is satisfied run `tune export S`. Preview the payload in AI Fit.
    Never promote or publish a tree without a separate instruction.
+8. If no parameter combination in the current tree space can reach the requested
+   species or form, do not silently settle for a poor approximation. Follow
+   `.claude/skills/report-engine-gap/SKILL.md` (Proof-of-Unreachability Protocol)
+   to audit dials, run boundary experiments, prove structural unreachability,
+   propose a continuous dormant-at-0 capability, and show a complete
+   `[engine-gap]` GitHub issue draft for explicit user approval before filing.
 
 See docs/tuning-harness.md for the JSON shapes and errors.
