@@ -107,7 +107,7 @@ struct Uniforms {
     plate_profile: [f32; 4], // edge shape, reserved, reserved, reserved
     leaf_dead: [f32; 4], // a withered leaf's RGB, how far it has turned
     mature: [f32; 4], // old bark RGB, the furrow strength it takes
-    mature_radius: [f32; 4], // the radius old bark starts at, the span it turns over, reserved, reserved
+    mature_radius: [f32; 4], // mature radius start, radius span, upper bark height, upper bark span
     /// The supernatural group's mirror on a leaf's underside: its tint, and
     /// its reflectance at normal incidence (fn-217 E2); the margin's
     /// reflectance and both mirrors' roughness sit in `reflectance`.

@@ -70,7 +70,8 @@ fn every_preset_is_the_family_it_was() {
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
         // Root calibration appends wires 449–455 across the catalogue.
-        2_182_881_227_622_224_030,
+        // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
+        6_194_145_083_064_762_320,
         "{}",
         digest(&text)
     );
@@ -143,7 +144,8 @@ fn every_walk_is_the_walk_it_was() {
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
         // Root calibration appends wires 449–455 across the catalogue.
-        14_678_599_616_127_019_856,
+        // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
+        16_397_855_947_262_850_669,
         "{}",
         digest(&text)
     );
@@ -185,7 +187,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
         // Root calibration appends wires 449–455 across the catalogue.
-        15_563_369_633_355_604_875,
+        // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
+        1_770_892_644_927_614_535,
         "{}",
         digest(&text)
     );
@@ -255,7 +258,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
         // Root calibration appends wires 449–455 across the catalogue.
-        3_597_012_255_868_966_836,
+        // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
+        1_905_932_276_897_008_099,
         "{}",
         digest(&text)
     );

@@ -155,10 +155,26 @@ impl Inputs {
     pub(crate) fn grown(family: &Family, tree: &Tree) -> Self {
         let m = family.drawn_material();
         let base = tree.nodes.first().map_or(0.0, |n| n.radius);
-        let mature = if m.mature_radius > 0.0 {
+        let base_y = tree.nodes.first().map_or(0.0, |n| n.position.y);
+        let r_age = if m.mature_radius > 0.0 {
             crate::math::smoothstep(m.mature_radius, m.mature_radius + m.mature_span, base)
         } else {
             0.0
+        };
+        let mature = if m.upper_bark_height > 0.0 {
+            let h_age = 1.0
+                - crate::math::smoothstep(
+                    m.upper_bark_height,
+                    m.upper_bark_height + m.upper_bark_span,
+                    base_y,
+                );
+            if m.mature_radius > 0.0 {
+                r_age * h_age
+            } else {
+                h_age
+            }
+        } else {
+            r_age
         };
         let furrow = m.furrow_strength + mature * (m.mature_furrow_strength - m.furrow_strength);
         let mut surface = family.surface;

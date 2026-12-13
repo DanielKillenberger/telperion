@@ -410,7 +410,12 @@ fn build_uniforms(
             m.mature_blue,
             m.mature_furrow_strength,
         ),
-        mature_radius: colour(m.mature_radius, m.mature_span, 0.0, 0.0),
+        mature_radius: colour(
+            m.mature_radius,
+            m.mature_span,
+            m.upper_bark_height,
+            m.upper_bark_span,
+        ),
         leaf_reflection: colour(r.back_tint[0], r.back_tint[1], r.back_tint[2], r.back),
         bloom_eye: [0.0; 4],
         stalk: [0.0; 4],
@@ -601,5 +606,71 @@ mod tests {
         );
         assert_eq!(o.bloom_eye, [0.2, 0.15, 0.05, 0.3]);
         assert_eq!(leaves.bloom_eye, [0.0; 4]);
+    }
+
+    #[test]
+    fn mature_radius_uniform_packs_height_maturation_and_matches_wgsl_layout() {
+        let row = SceneRow::default();
+        let band_shares = BandShares::default();
+        let camera = crate::Camera {
+            position: Vec3::new(0.0, 2.0, 5.0),
+            target: Vec3::new(0.0, 2.0, 0.0),
+            field_of_view: 30.0,
+            near: 0.1,
+            far: 100.0,
+        };
+        let light = crate::sun_light(&row, &[]);
+        let pack = |material: &MaterialParams| {
+            let input = FrameInput {
+                row: &row,
+                lighting: Default::default(),
+                atlas_layers: [0; 2],
+                material,
+                reflection: &Reflection::NONE,
+                stalk: [0.0; 4],
+                colouring: 0.0,
+                mask: false,
+                section_roundness: 0.0,
+                leaf_radius: 0.0,
+                band_shares: &band_shares,
+                crown: None,
+                leaf_reference: Default::default(),
+                motion: Default::default(),
+                wind_time: 0.0,
+                contact_posed: false,
+                foliage_prefix: 1.0,
+                scatter: 0.0,
+                hero_fade: 0.0,
+                far_wind_sway: [0.0; 3],
+                wind_blend: 1.0,
+                emerge_coeff: 0.0,
+            };
+            build_uniforms(&input, &camera, (320, 160), &light, View::Whole)
+        };
+        let dormant = pack(&MaterialParams::default());
+        assert_eq!(dormant.mature_radius, [0.0, 0.0, 0.0, 0.0]);
+        let active = pack(&MaterialParams {
+            mature_radius: 0.12,
+            mature_span: 0.08,
+            upper_bark_height: 4.5,
+            upper_bark_span: 2.5,
+            ..Default::default()
+        });
+        assert_eq!(active.mature_radius, [0.12, 0.08, 4.5, 2.5]);
+
+        let module = naga::front::wgsl::parse_str(&crate::shaders::wood(false)).unwrap();
+        let (_, ty) = module
+            .types
+            .iter()
+            .find(|(_, ty)| ty.name.as_deref() == Some("Uniforms"))
+            .unwrap();
+        let naga::TypeInner::Struct { members, span } = &ty.inner else {
+            panic!()
+        };
+        assert_eq!(*span as usize, std::mem::size_of::<Uniforms>());
+        assert!(members.iter().any(|m| {
+            m.name.as_deref() == Some("mature_radius")
+                && m.offset as usize == std::mem::offset_of!(Uniforms, mature_radius)
+        }));
     }
 }

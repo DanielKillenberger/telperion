@@ -2,7 +2,7 @@
 use serde_json::json;
 use telperion_core::{blend, params, presets::Preset, Error};
 
-const FIELDS: [(&str, &str, f64, f64); 70] = [
+const FIELDS: [(&str, &str, f64, f64); 72] = [
     ("furrowStrength", "bark furrow strength", 0.0, 1.0),
     ("ridgeScale", "bark ridge scale", 0.0, 1.0),
     ("plateScale", "bark plate scale", 0.0, 1.0),
@@ -46,7 +46,9 @@ const FIELDS: [(&str, &str, f64, f64); 70] = [
     ("shootRed", "young shoot red", 0.0, 1.0),
     ("shootGreen", "young shoot green", 0.0, 1.0),
     ("shootBlue", "young shoot blue", 0.0, 1.0),
-    ("shootRadius", "young shoot radius", 0.0, 0.1),
+    ("shootRadius", "young shoot radius", 0.0, 2.0),
+    ("upperBarkHeight", "upper bark height", 0.0, 100.0),
+    ("upperBarkSpan", "upper bark span", 0.0, 100.0),
     ("plateCellScale", "bark plate cell scale", 0.0, 1.0),
     ("plateElongation", "bark plate elongation", 0.0, 16.0),
     ("plateDome", "bark plate dome", 0.0, 1.0),
@@ -148,6 +150,8 @@ fn older_material_documents_gain_only_inert_detail_defaults() {
         "cuticleGloss",
         "skyOcclusionStrength",
         "shootRadius",
+        "upperBarkHeight",
+        "upperBarkSpan",
         "plateCellScale",
         "plateElongation",
         "plateDome",
