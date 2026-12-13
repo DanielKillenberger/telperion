@@ -120,8 +120,7 @@ jobs:
             rust-core ${{ steps.keys.outputs.rust-core }} ${{ steps.rust-core.outputs.cache-hit == 'true' }}
             rust-render ${{ steps.keys.outputs.rust-render }} ${{ steps.rust-render.outputs.cache-hit == 'true' }}
             rust-wasm ${{ steps.keys.outputs.rust-wasm }} ${{ steps.rust-wasm.outputs.cache-hit == 'true' }}
-  # whole with the tuning harness that draws through it, and the Wasm crate
-  # on its own. A crate receipt is saved in
+            rust-tune ${{ steps.keys.outputs.rust-tune }} ${{ steps.rust-tune.outputs.cache-hit == 'true' }}
             node ${{ steps.keys.outputs.node }} ${{ steps.node.outputs.cache-hit == 'true' }}
         run: |
           while read -r suite key hit; do
@@ -134,6 +133,8 @@ jobs:
   # Each Rust crate without a receipt runs under cargo-nextest on standard
   # runners (.github/actions/nextest): the core crate as four count partitions
   # of its tests, chosen from the runner's per-test times, the render crate
+  # whole with the tuning harness that draws through it, and the Wasm crate
+  # on its own. A crate receipt is saved in
   # rust-receipts when every job of that crate is green.
   core:
     name: core ${{ matrix.partition }}/4
