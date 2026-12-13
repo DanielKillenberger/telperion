@@ -238,7 +238,8 @@ prints the same fields plus the normal ok flag. It embeds the first seed,
 its individual available metrics in SI units and citations along that branch.
 If the generator changed, export refuses stale metrics until you run
 `tune eval oak --iter N`. Studio asks for a citation on manual physiology
-edits. Paired edits use the session brief for their sources.
+edits and when reopening a saved override. Links carry no citations.
+Paired edits use the session brief for their sources.
 Browser exports use rendered bounds and foliage counts. No photos, chat or
 credentials are included. Check citations before sharing.
 

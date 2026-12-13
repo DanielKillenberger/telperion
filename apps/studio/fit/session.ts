@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type SetStateAction } from "r
 import type { Submitted } from "@telperion/render";
 import type { GrowerParams } from "@telperion/render/params";
 import { toFamily } from "@telperion/render/family";
-import { branch, changes, type Entry, type Payload, type Step, type Tools } from "./tools";
+import { branch, changes, guardedOverrides, type Entry, type Payload, type Step, type Tools } from "./tools";
 
 interface Snapshot {
   session:string;
@@ -142,8 +142,9 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
     }
     if (next.preset === current.current.preset && Object.keys(set).length === 0) return;
     const rows: Record<string,string> = {};
-    const guarded = Object.keys(set).filter(path => path.startsWith("/traits/wood/"));
-    if (next.preset === current.current.preset && guarded.length) {
+    const guarded = next.preset !== current.current.preset ? guardedOverrides(next)
+      : Object.keys(set).filter(path => path.startsWith("/traits/wood/"));
+    if (guarded.length) {
       const citation = window.prompt("Source for " + guarded.join(", "))?.trim();
       if (!citation) {
         setError("unsourced · " + guarded.join(", "));
@@ -206,6 +207,8 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
   function payload():Payload {
     if (local) return local.payload;
     if (params !== steps[head].params || !stage.stats || stage.working !== params || stage.busy || stage.error) throw Error("Wait for a successful build");
+    const missing = guardedOverrides(params).filter(path => !steps[head].rows[path]);
+    if (missing.length) throw Error("unsourced · " + missing.join(", ") + ". Cite the changes in Catalogue before export.");
     const {bounds,foliageInstances} = stage.stats;
     return {schema_revision:1,core_version:__FIT_CORE__,family:toFamily(params),
       age:params.family.age,seed:params.seed,metrics:{height:bounds.max[1]-bounds.min[1], foliageInstances},

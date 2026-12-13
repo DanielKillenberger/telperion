@@ -68,6 +68,7 @@ export function bridge(session, origin, announce = console.info) {
       }
       case "revert_to_step":
         if (!Number.isSafeInteger(body.step)) throw Error("no-iteration");
+        await tune("export","--iter",String(body.step));
         await tune("checkout",String(body.step));
         break;
       case "message": await send(body); break;

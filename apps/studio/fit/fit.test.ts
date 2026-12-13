@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OPENING_PARAMS } from "@telperion/render/params";
-import { applyPatch, branch, execute, getDials, loop, type Tools } from "./tools";
+import { applyPatch, branch, guardedOverrides, execute, getDials, loop, type Tools } from "./tools";
 import { exchange, pkce, providers, router } from "./providers";
+import { fromRecipe, recipe } from "../trees";
 import { rendered } from "./session";
 
 afterEach(()=>vi.unstubAllGlobals());
@@ -91,4 +92,13 @@ it("clears optional rows without treating null as zero or a missing patch",()=>{
   expect(getDials(cleared,path)[0].value).toBeNull();
   expect(branch([branch([],0,set,"set")],0,cleared,"clear").set).toEqual({[path]:null});
   expect(()=>applyPatch(base,{"/traits/form/shootMaxM":null})).toThrow("wrong-kind");
+});
+
+it("requires a new citation when a saved recipe reintroduces a wood override",()=>{
+  const {params,rows}=applyPatch(base,{[wood]:600},"paper");
+  const restored=fromRecipe(recipe(params));
+  expect(guardedOverrides(restored)).toEqual([wood]);
+  expect(guardedOverrides(fromRecipe("?species=european-beech"))).toEqual([]);
+  const old=branch([],0,params,"Fit",rows);
+  expect(branch([old],0,restored,"Restored").rows).toEqual({});
 });

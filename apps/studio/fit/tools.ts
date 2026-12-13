@@ -46,6 +46,12 @@ export function changes(before: GrowerParams, after: GrowerParams) {
   return patch;
 }
 
+// Recipe links and saved looks carry overrides but no citations.
+export function guardedOverrides(params: GrowerParams) {
+  return Object.keys(changes({...params,family:params.preset},params))
+    .filter(path => path.startsWith("/traits/wood/"));
+}
+
 export function applyPatch(base: GrowerParams, patch: Patch, source?: string) {
   if (!patch || typeof patch !== "object" || !Object.keys(patch).length) throw Error("empty-patch");
   let family = base.family;
@@ -74,7 +80,7 @@ export function applyPatch(base: GrowerParams, patch: Patch, source?: string) {
 export function branch(history: Step[], head: number, params: GrowerParams, note: string, rows: Citations = {}): Step {
   const parent = history[head];
   const set = parent ? changes(parent.params, params) : {};
-  const inherited = {...parent?.rows};
+  const inherited = parent?.params.preset === params.preset ? {...parent.rows} : {};
   for (const key of Object.keys(set)) delete inherited[key];
   return { event:"iter", iter:history.length, parent:parent?.iter ?? null,
     params, note, set, rows:{...inherited,...rows} };
