@@ -132,11 +132,12 @@ export async function loop(tools: Tools, chat: string[], photos: string[],
     if (tools.head() !== head) throw Error("stale-step · Tree changed. Send again.");
     const parsed = JSON.parse(answer.trim().replace(/^\x60{3}(json)?|\x60{3}$/g,"")) as Tool & {text?:string};
     if (typeof parsed.text === "string") say(parsed.text);
-    if (!("tool" in Object(parsed))) {
+    if (!Object.hasOwn(parsed,"tool")) {
       if (!parsed.text) throw Error("Empty model reply");
       return;
     }
     turns.push(answer);
+    if (typeof parsed.tool !== "string") throw Error("unknown-tool");
     say(parsed.tool + (parsed.tool === "apply_patch" ? " " + JSON.stringify(parsed.set) : ""));
     try {
       const response = await execute(parsed,tools,head);

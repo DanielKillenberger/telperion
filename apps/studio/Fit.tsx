@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { loop } from "./fit/tools";
 import { providers, router, signIn, type Provider } from "./fit/providers";
 import { photo, research } from "./fit/research";
@@ -23,6 +23,11 @@ export function Fit({fit}:{fit:FitSession}) {
   const [dev,setDev] = useState(false);
   const task = useRef<AbortController | null>(null);
   const [preview,setPreview] = useState("");
+  const log = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  },[chat,fit.entries]);
+  useEffect(() => setPreview(""),[fit.head,fit.session]);
   const connected = provider?.name ?? fit.session;
   const say = (line:string) => setChat(lines => [...lines,line]);
   const connect = (next:Provider,key:string) => {
@@ -120,7 +125,7 @@ export function Fit({fit}:{fit:FitSession}) {
       <div className="line"><strong>{connected}</strong><button onClick={disconnect} disabled={busy}>Disconnect</button></div>
       {provider ? <label>Vision model<input value={model} disabled={busy} onChange={e=>setModel(e.target.value)}/></label>
         : <p>Local inbox · Keep your terminal agent reading refs. Age and seed come from the brief.</p>}
-      <div className="fit-chat" role="log">{chat.map((line,i)=><p key={i}>{line}</p>)}
+      <div ref={log} className="fit-chat" role="log">{chat.map((line,i)=><p key={i}>{line}</p>)}
         {fit.entries.filter(e=>e.event==="brief").map((e,i)=><p key={"b"+i}>{e.reply ?? e.note}</p>)}
       </div>
       <div className="fit-input" onDragOver={e=>e.preventDefault()} onDrop={e=>{

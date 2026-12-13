@@ -125,6 +125,9 @@ export function GrowerDev() {
       return { params: OPENING_PARAMS, error: String(error) };
     }
   });
+  // What the last build cost and what went up. The surface is allowed
+  // to cost more than the tube viewer did; it is not allowed to cost it
+  // silently, so the panel says the numbers every time a dial moves.
   const [stats, setStats] = useState<(Submitted & { buildMs: number }) | null>(null);
   const [linkError, setLinkError] = useState(initialLink.error);
   // The seed box is free text so a half-typed number is not thrown
@@ -137,7 +140,6 @@ export function GrowerDev() {
   /* A look's tree onto the dials, its seed into the seed box. */
   const applyLook = useCallback((next: GrowerParams) => {
     setParams(next);
-
     stageRef.current?.frameNext();
   }, [setParams]);
   const look = useLook(applyLook);
@@ -150,10 +152,6 @@ export function GrowerDev() {
      a dial, read out of the renderer once there is one rather than
      copied into a second default here. */
   const [scene, setScene] = useState<SceneRow | null>(null);
-  // What the last build cost and what went up. The surface is allowed
-  // to cost more than the tube viewer did; it is not allowed to cost it
-  // silently, so the panel says the numbers every time a dial moves.
-
   /* The last full build selects immediate or settle-after-drag updates.
      More branch generations and finer geometric internodes can cost
      seconds. A ref lets the measured cost steer the next effect
