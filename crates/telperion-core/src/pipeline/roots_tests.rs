@@ -1093,3 +1093,25 @@ fn root_limbs_have_zero_compliance_in_motion_hierarchy() {
         "expected at least 7 root limbs, got {root_count}"
     );
 }
+
+#[cfg(feature = "geometry")]
+#[test]
+fn bark_distance_covers_the_exposed_root_crest() {
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 120.0;
+    let built = pipeline::build(&oak, Request::mesh()).unwrap();
+    let curve = built.outputs.curve.as_ref().unwrap();
+    let r = built.skeleton.tree.nodes[0].radius;
+    let mut worst = 0.0_f64;
+    for run in curve.runs.iter().filter(|run| run.root) {
+        for pair in curve.run_points(run).windows(2) {
+            let (a, b) = (&pair[0], &pair[1]);
+            let top_a = a.centre + a.normal * a.radius;
+            let top_b = b.centre + b.normal * b.radius;
+            if top_b.x.hypot(top_b.z) > r && top_b.y > 0.0 {
+                worst = worst.max(top_b.distance(top_a) / (b.along - a.along));
+            }
+        }
+    }
+    assert!((0.99..=1.01).contains(&worst), "crest stretch {worst:.3}x");
+}
