@@ -1760,3 +1760,330 @@ fn reflected_hero_preserves_per_limb_wind_ids() {
         "reflected windy Hero foliage must retain multiple distinct per-limb IDs (got {unique_limbs:?})"
     );
 }
+
+#[test]
+fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
+    use super::slot::NO_PARENT_CLUSTER;
+    use crate::forest::arena::{
+        build_morph_bundle, build_morton_clusters, f16_abs, BucketLevel, CLUSTER_SPLIT_HI_PX,
+        CLUSTER_SPLIT_LO_PX, GEOMORPH_HI_PX, GEOMORPH_LO_PX,
+    };
+    use crate::select::frame::{pixels_per_metre, sphere};
+
+    let mut family = Preset::NorwaySpruce.parameters();
+    family.age = 20.0;
+    family.skeleton.seed = 1;
+    let built = mesh::drawn(&family).expect("spruce builds");
+    let elem = &built.foliage.element;
+    assert!(elem.levels.len() >= 4, "spruce must carry 4 LOD levels");
+
+    // Build the exact GPU `MorphBundle` used by `ElementBucket` and `forest_foliage.wgsl`.
+    let raw_levels: Vec<BucketLevel> = elem
+        .levels
+        .iter()
+        .map(|l| BucketLevel {
+            indices: l.indices.clone(),
+            deviation: l.deviation as f32,
+        })
+        .collect();
+    let positions = crate::foliage::positions(elem);
+    let normals = crate::foliage::normals(elem);
+    let coords = crate::buffer::attributes(&elem.coords, elem.positions.len() * 2).into_owned();
+    let sections = elem.anatomy.as_ref().map_or(&[][..], |a| &a.sections);
+    let bundle = build_morph_bundle(
+        &positions,
+        &normals,
+        &coords,
+        sections,
+        &raw_levels,
+        &elem.level_indices,
+    );
+    let v_count = elem.positions.len();
+
+    let elem_sphere = sphere(elem);
+    let total = built.foliage.instances.leaves.len();
+    let resident_count = ((total as f32 * 0.30).ceil() as usize).clamp(1, total);
+    let resident_share = resident_count as f32 / total as f32;
+    let comp_scale = 1.0 / resident_share.sqrt();
+
+    let mut resident = built.foliage.instances.leaves[..resident_count].to_vec();
+    let mut clusters = Vec::new();
+    let span = build_morton_clusters(
+        &mut resident,
+        None,
+        built.foliage.instances.reference,
+        elem_sphere,
+        [0.0; 3],
+        &mut clusters,
+    );
+    assert!(span.l1_count > 0 && span.l2_count > 0);
+
+    // Exact CPU mirror of `forest_foliage_select.wgsl` + `forest_foliage.wgsl`
+    // (morphed vertex positions + active cluster scale & retention share).
+    let ppm = pixels_per_metre(1080.0, 45.0) as f32;
+    let devs: Vec<f32> = elem.levels.iter().map(|l| l.deviation as f32).collect();
+    let l0_mean_scale: f32 = resident
+        .iter()
+        .map(|w| f16_abs((w[2] >> 16) as u16))
+        .sum::<f32>()
+        / resident.len() as f32;
+
+    let mean_cluster_scale_and_radius = |base: u32, count: u32| -> (f32, f32) {
+        if count == 0 {
+            return (l0_mean_scale, 0.0);
+        }
+        let slice = &clusters[base as usize..(base + count) as usize];
+        let s: f32 = slice
+            .iter()
+            .map(|c| f16_abs((c.leaf_words[2] >> 16) as u16))
+            .sum::<f32>()
+            / count as f32;
+        let r: f32 = slice.iter().map(|c| c.radius).sum::<f32>() / count as f32;
+        (s, r)
+    };
+    let (s1, r1) = mean_cluster_scale_and_radius(span.l1_base, span.l1_count);
+    let (s2, r2) = mean_cluster_scale_and_radius(span.l2_base, span.l2_count);
+    let (s3, r3) = mean_cluster_scale_and_radius(span.l3_base, span.l3_count);
+    assert!(clusters
+        .iter()
+        .any(|c| (c.parent_anchor & NO_PARENT_CLUSTER) == NO_PARENT_CLUSTER));
+
+    // True fine-shoot Y span for the central woody twig ribbon.
+    let (twig_y0_m, twig_y1_m) =
+        elem.indices
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &idx| {
+                let y = elem.positions[idx as usize].y;
+                (lo.min(y), hi.max(y))
+            });
+
+    // Mirror `forest_foliage.wgsl:192-207` morphing and rasterize the actual selected
+    // & morphed triangles against the woody twig ribbon at 45 deg oblique view,
+    // integrating exposed wood continuously over the unscaled twig ribbon so
+    // discarded shoots (`scale == 0`) and subpixel ribbons are never missed.
+    let raster_morphed_green_and_wood =
+        |lvl: usize, morph: f32, depth: f32, scale: f32| -> (f64, f64) {
+            let px_per_m = f64::from(ppm / depth);
+            // Exact forest `ribbon.wgsl` half-width (`fine = false`, `smoothstep(45, 105)`).
+            let near = {
+                let t = ((px_per_m - 45.0) / 60.0).clamp(0.0, 1.0);
+                t * t * (3.0 - 2.0 * t)
+            };
+            let w_rad = {
+                let t = ((0.0012 * px_per_m - 0.02) / 0.028).clamp(0.0, 1.0);
+                t * t * (3.0 - 2.0 * t)
+            };
+            let weight = near * w_rad;
+            let twig_half_px =
+                (0.0012 + (0.0012_f64.max(0.46 / px_per_m) - 0.0012) * weight) * px_per_m;
+            let y0_wood = twig_y0_m * px_per_m;
+            let y1_wood = twig_y1_m * px_per_m;
+            let full_wood = (2.0 * twig_half_px) * (y1_wood - y0_wood).max(0.0);
+            if scale <= 0.0 {
+                return (0.0, full_wood);
+            }
+
+            let range = &bundle.levels[lvl].indices;
+            let slice = &bundle.indices[range.start as usize..range.end as usize];
+            let disjoint = (bundle.disjoint_mask & (1u32 << lvl)) != 0;
+            let inv_sqrt2 = std::f64::consts::FRAC_1_SQRT_2;
+            let morphed_pt = |vi: usize| -> (f64, f64) {
+                let mut p = [
+                    positions[vi * 3],
+                    positions[vi * 3 + 1],
+                    positions[vi * 3 + 2],
+                ];
+                if lvl > 0 && (morph > 0.0 || disjoint) {
+                    let mt = bundle.targets[lvl * v_count + vi];
+                    if mt.pos[3] > 0.5 {
+                        let s = if morph >= 1.0 - 1e-6 {
+                            1.0
+                        } else {
+                            (morph * std::f32::consts::FRAC_PI_2).sin()
+                        };
+                        for k in 0..3 {
+                            p[k] = mt.pos[k] + (p[k] - mt.pos[k]) * s;
+                        }
+                    } else if mt.pos[3] < -0.5 {
+                        let s = if morph >= 1.0 - 1e-6 {
+                            0.0
+                        } else {
+                            (morph * std::f32::consts::FRAC_PI_2).cos()
+                        };
+                        for k in 0..3 {
+                            p[k] = mt.pos[k] + (p[k] - mt.pos[k]) * s;
+                        }
+                    } else if morph > 0.0 {
+                        for k in 0..3 {
+                            p[k] = p[k] + (mt.pos[k] - p[k]) * morph;
+                        }
+                    }
+                }
+                let u =
+                    (f64::from(p[0]) + f64::from(p[2])) * inv_sqrt2 * f64::from(scale) * px_per_m;
+                let y = f64::from(p[1]) * f64::from(scale) * px_per_m;
+                (u, y)
+            };
+
+            let mut u_min = f64::INFINITY;
+            let mut u_max = f64::NEG_INFINITY;
+            let mut y_min = f64::INFINITY;
+            let mut y_max = f64::NEG_INFINITY;
+            let tris: Vec<[(f64, f64); 3]> = slice
+                .chunks_exact(3)
+                .map(|tri| {
+                    [tri[0], tri[1], tri[2]].map(|idx| {
+                        let (u, y) = morphed_pt(idx as usize);
+                        u_min = u_min.min(u);
+                        u_max = u_max.max(u);
+                        y_min = y_min.min(y);
+                        y_max = y_max.max(y);
+                        (u, y)
+                    })
+                })
+                .collect();
+            let hit_tri = |pu: f64, py: f64| -> bool {
+                for &[(ax, ay), (bx, by), (cx, cy)] in &tris {
+                    if pu < ax.min(bx).min(cx)
+                        || pu > ax.max(bx).max(cx)
+                        || py < ay.min(by).min(cy)
+                        || py > ay.max(by).max(cy)
+                    {
+                        continue;
+                    }
+                    let a2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+                    if a2.abs() < 1e-12 {
+                        continue;
+                    }
+                    let inv = 1.0 / a2;
+                    let w0 = ((bx - pu) * (cy - py) - (by - py) * (cx - pu)) * inv;
+                    let w1 = ((cx - pu) * (ay - py) - (cy - py) * (ax - pu)) * inv;
+                    if w0 >= -1e-9 && w1 >= -1e-9 && (1.0 - w0 - w1) >= -1e-9 {
+                        return true;
+                    }
+                }
+                false
+            };
+
+            let iu0 = (u_min - 1.0).floor() as i32;
+            let iu1 = (u_max + 1.0).ceil() as i32;
+            let iy0 = (y_min - 1.0).floor() as i32;
+            let iy1 = (y_max + 1.0).ceil() as i32;
+            let phases = 6;
+            let mut g_hits = 0.0_f64;
+            for py_p in 0..phases {
+                let oy = (py_p as f64 + 0.5) / phases as f64;
+                for pu_p in 0..phases {
+                    let ou = (pu_p as f64 + 0.5) / phases as f64;
+                    for iy in iy0..=iy1 {
+                        let py = iy as f64 + oy;
+                        for iu in iu0..=iu1 {
+                            let pu = iu as f64 + ou;
+                            if hit_tri(pu, py) {
+                                g_hits += 1.0;
+                            }
+                        }
+                    }
+                }
+            }
+            let g_px = g_hits / (phases * phases) as f64;
+
+            let (wu, wy) = (16usize, 32usize);
+            let mut uncovered = 0usize;
+            for iy in 0..wy {
+                let py = y0_wood + (iy as f64 + 0.5) / wy as f64 * (y1_wood - y0_wood);
+                for iu in 0..wu {
+                    let pu = -twig_half_px + (iu as f64 + 0.5) / wu as f64 * (2.0 * twig_half_px);
+                    if !hit_tri(pu, py) {
+                        uncovered += 1;
+                    }
+                }
+            }
+            let w_px = full_wood * (uncovered as f64 / (wu * wy) as f64);
+            (g_px, w_px)
+        };
+
+    let policy = TierPolicy::default();
+    let curve_bounds = built.curve.bounds().expect("spruce curve bounds");
+    let tree_height = (curve_bounds.max.y - curve_bounds.min.y).max(1.0);
+    let band_w = CLUSTER_SPLIT_HI_PX - CLUSTER_SPLIT_LO_PX;
+    println!(
+        "--- Forest NorwaySpruce multi-distance morphed raster coverage (1080p, 45 deg FOV, h={tree_height:.1} m, comp_scale={comp_scale:.2}x) ---"
+    );
+    for &depth in &[5.0_f32, 15.0, 30.0, 50.0, 100.0, 200.0] {
+        let px = ppm / depth;
+        let scale_px = l0_mean_scale * px;
+        let mut bucket_lvl = devs.len() - 1;
+        for (l, &d) in devs.iter().enumerate() {
+            if d * scale_px < GEOMORPH_LO_PX {
+                bucket_lvl = l;
+                break;
+            }
+        }
+        let morph = if bucket_lvl > 0 {
+            let err_prev = devs[bucket_lvl - 1] * scale_px;
+            let u =
+                ((err_prev - GEOMORPH_LO_PX) / (GEOMORPH_HI_PX - GEOMORPH_LO_PX)).clamp(0.0, 1.0);
+            1.0 - u * u * (3.0 - 2.0 * u)
+        } else {
+            0.0
+        };
+
+        let norm_px = tree_height * f64::from(px);
+        let active_prefix = if norm_px >= policy.hero_px {
+            resident_share
+        } else {
+            policy.coarse_prefix_at(norm_px).min(resident_share)
+        };
+        let prefix_mod = (active_prefix / resident_share).clamp(1e-4, 1.0).sqrt();
+
+        let err3 = r3 * px * prefix_mod;
+        let err2 = (r2 * px * prefix_mod).min(err3 - band_w);
+        let err1 = (r1 * px * prefix_mod).min(err2 - band_w);
+        let (cluster_tier, drawn_scale, fanout) =
+            if span.l3_count > 0 && err3 <= CLUSTER_SPLIT_LO_PX {
+                ("L3(64)", s3 * comp_scale, 64.0_f64)
+            } else if err2 <= CLUSTER_SPLIT_LO_PX {
+                ("L2(16)", s2 * comp_scale, 16.0_f64)
+            } else if err1 <= CLUSTER_SPLIT_LO_PX {
+                ("L1(4) ", s1 * comp_scale, 4.0_f64)
+            } else {
+                ("L0(1) ", l0_mean_scale * comp_scale, 1.0_f64)
+            };
+
+        let retention = f64::from(resident_share) / fanout;
+        let (g_kept, w_kept) = raster_morphed_green_and_wood(bucket_lvl, morph, depth, drawn_scale);
+        let (_, w_drop) = raster_morphed_green_and_wood(bucket_lvl, morph, depth, 0.0);
+        let exp_green = retention * g_kept;
+        let exp_wood = retention * w_kept + (1.0 - retention) * w_drop;
+        let green_share = if exp_green + exp_wood > 0.0 {
+            exp_green / (exp_green + exp_wood)
+        } else {
+            0.0
+        };
+        let ideal_px = 0.001568 * f64::from(l0_mean_scale * px).powi(2);
+        println!(
+            "  d={depth:5.0} m: bucket=L{bucket_lvl} (morph={morph:.2}), cluster={cluster_tier}, eff_scale={drawn_scale:.2}x, exp_green={exp_green:.4}px (ideal={ideal_px:.4}px), exp_wood={exp_wood:.4}px, green_share={:.1}%",
+            green_share * 100.0
+        );
+        if depth >= 30.0 {
+            assert_eq!(
+                bucket_lvl, 0,
+                "Forest NorwaySpruce at {depth} m must use bucket L0 (got L{bucket_lvl})"
+            );
+        }
+        assert!(
+            exp_green >= ideal_px * 0.45,
+            "Forest NorwaySpruce at {depth} m ({cluster_tier}, L{bucket_lvl} morph={morph:.2}): expected green {exp_green:.4} px < 45% of ideal ({ideal_px:.4} px)"
+        );
+        // Green-vs-wood share remains strongly green-dominant across 5..200 m
+        // even under continuous subpixel wood integration for discarded shoots.
+        let min_share = if depth >= 30.0 { 0.70 } else { 0.60 };
+        assert!(
+            green_share >= min_share,
+            "Forest NorwaySpruce at {depth} m ({cluster_tier}): green share {:.1}% < {:.0}% (exp_green={exp_green:.4}, exp_wood={exp_wood:.4})",
+            green_share * 100.0,
+            min_share * 100.0
+        );
+    }
+}

@@ -35,6 +35,8 @@ pub(crate) mod twigs;
 mod cut_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod environment_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod spray_lod_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(all(test, feature = "geometry"))]

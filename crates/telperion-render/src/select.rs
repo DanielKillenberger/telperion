@@ -149,6 +149,8 @@ pub struct Select {
     forced: Level,
     /// The element's bounding sphere at the origin: centre, then radius.
     sphere: [f32; 4],
+    /// Characteristic thinning radius (`frame::thin_radius`) for `leaf_kept`.
+    thin_radius: f32,
     /// The box the submitted crown's positions were quantised against.
     reference: telperion_core::foliage::Reference,
     /// The organ's rachis and pedicel lengths and the rachis's droop
@@ -214,6 +216,7 @@ impl Select {
             slot: 0,
             forced: Level::default(),
             sphere: [0.0; 4],
+            thin_radius: 0.0,
             stalk: [0.0; 3],
             rachis_levels: 0,
             reference: telperion_core::foliage::Reference::default(),
@@ -318,6 +321,7 @@ impl Select {
         self.reference = reference;
         self.levels = element.levels.iter().map(|l| l.indices.clone()).collect();
         self.sphere = frame::sphere(element);
+        self.thin_radius = frame::thin_radius(element);
         self.rachis_levels = crate::card::rachis_levels(element) as u32;
         let sizes = sizes(
             self.instances as usize,
@@ -450,7 +454,7 @@ impl Select {
         self.prefix.resolve(
             self.instances,
             self.stalk[0],
-            self.sphere[3],
+            self.thin_radius,
             camera,
             viewport,
         )
@@ -573,6 +577,7 @@ impl Select {
                 self.rachis_levels as f32,
                 self.stalk[2],
             ],
+            thin: [self.thin_radius, 0.0, 0.0, 0.0],
         }
     }
 
