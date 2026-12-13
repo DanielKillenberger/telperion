@@ -1,6 +1,6 @@
 # Species tuning harness: result
 
-`tune` is built, its 22 tests pass, a patch takes a tenth of a second
+`tune` is built, its 25 tests pass, a patch takes a tenth of a second
 without pictures and one second with its sheet, and seven targets measured
 from the shipped silver birch were recovered from `ordinary` in 4
 iterations. Machine: RTX 3080 (driver 620.85.02), Ryzen 9 5950X, rustc
@@ -75,6 +75,8 @@ of the seven targets by itself.
   RTX 3080.
 - `telperion-heavy 8 --threads 4 -- python3 scripts/gate.py` at 3ac223d99:
   green, 1,341 passed and 53 skipped, the test run 234 s against 1,560 s.
+  Green again at 61a64edf5 and at 324fb5f15, where only `rust-tune`'s key
+  had moved: its 25 tests in 15 s, the other suites on their receipts.
 - `npx vitest run scripts/ci-key.test.mjs scripts/gate.test.mjs`: 33 passed.
 - A new preset promoted in place (`recovered-birch`, then removed): core
   compiled with the registration and a session started from the new preset.
@@ -86,3 +88,16 @@ of the seven targets by itself.
   overlay of the file equals the family core wrote. That browser has no
   WebGPU adapter, so the tree was not drawn there: inconclusive for the
   picture, which this change does not touch.
+
+## Review
+
+Three rounds by `gpt-6.3-astra` on Main Codex, another family than the
+writer's. Round 1 put three reviewers on 3ac223d99, one lens each
+(correctness, contracts, integration): 21 findings, 13 after the ones two
+lenses shared are counted once, all fixed in 61a64edf5 with a test each.
+The ones that changed what `tune` does: the physiology guard now also holds
+in `sweep`, `probe` and `promote`; `promote` adds to the registry however
+rustfmt left it; a preset id and its names are checked at `init`; a patch
+takes its number exclusively. Round 2 held three open (the id `self`, null
+brief fields, ledger lines written whole), fixed in 324fb5f15. Round 3:
+`SHIP`, with this file's stale test count as its one nit. None declined.
