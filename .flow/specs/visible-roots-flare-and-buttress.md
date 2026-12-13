@@ -67,4 +67,4 @@ Trees in Telperion meet the ground with a circular trunk flare alone, leaving ma
 
 ## Friction
 
-On 13 Dec 2026 two standalone captures lost about 20 seconds to the local Vulkan device limit. The browser proof lost about three minutes to unavailable WebGPU and contention with the render tests. Run every capture separately and reserve a separate interval for browser verification. The driver issue belongs to this machine.
+On 13 Dec 2026 two standalone captures lost about 20 seconds to the local Vulkan device limit. The browser proof lost about three minutes to unavailable WebGPU and contention with the render tests. Run every capture separately and reserve a separate interval for browser verification. The v3 gate also lost 30 seconds to device refusals and required a two-minute isolated run of the 46 single-device cases. Use CI for concurrent device requests until the driver is reset. The driver issue belongs to this machine.

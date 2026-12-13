@@ -2,7 +2,36 @@
 
 Spec: [visible-roots-flare-and-buttress.md](../../specs/visible-roots-flare-and-buttress.md)
 
-## PR #204 polish on master 62a2f94b2
+## V3 — lower crests and a descending collar
+
+Daniel found that v2 still looked like separate tubes resting on the ground.
+[Matched v2 and v3 close-ups](collar-v3-comparison.jpg) show oak 120, grazing beech 120, ordinary and Telperion. V2 is on the left.
+[Remaining views and preset comparisons](collars-v3.jpg) show oak 10 and 40, ordinary and oak, beech and spruce, birch and palm, Telperion and Laurelin.
+
+### Diagnosis and correction
+
+On v2, the ordinary fixture failed the new regression in `b745fb253` with `Ordinary: initial descent -0.243, outside axis 0.413 radii above ground`. The first step actually rose. Two inset stations now turn steeply down inside the stem along the primary's own plan. Root ridges follow the seeded azimuths. The trunk keeps its authored flute pattern. Both GPU tessellators and the CPU reference blend only the root side of the contact within one local root radius of the lower stem wall. Geometry still uses separate overlapping sweeps. The existing ring record has room for the taper and foot radius without any change to the buffer layout.
+
+The round axis moves from −1 to +0.4 radii over the exposure range. Per-root variation now finishes the dive by 70% of reach, before tip taper starts. Forks inherit the buried fraction and enter earlier. Earlier trials left long exposed forks or stretched the bark by constraining the bend. The final pass preserves the crest-distance calculation and shortens both the lateral and its visible fraction on all seven woody presets. The palm retains zero plate.
+
+### Inspection of the final stills
+
+I examined each of the twelve 1024 × 768 PNGs in `/tmp/telperion-gallery/roots-v3/` individually. The same cameras, ages, RTX 3080 and serial four-sample setup as v2 keep the comparisons direct.
+
+- Oak 10 and 40 show a small foot and short crests. The mature oak keeps a substantial front ridge and bark plates across the turn. At grazing height the beech loses the high arch and long fork across the foreground.
+- Ordinary has a short rounded front crest and subdued side ridges. The preset oak retains the heavier collar. Beech and spruce show short side extensions. Birch foliage partly covers the pale roots. The palm has no woody laterals.
+- Telperion keeps broad silver flutes and Laurelin retains amber furrows. The bases remain wider than those of the natural trees.
+- Limits remain visible at this distance. Texture phase can change at the overlap, especially on the pale birch, the front of Telperion and the right of the grazing beech. Some oblique cuts through soil still make pointed outlines. The taper and end caps are below grade.
+
+### Checks
+
+The new regression passes for ordinary, oak and beech. It requires initial downward tangent above 0.8, visible crests, and primary axes at or below grade beyond 2.4 stem radii. An intermediate age comparison caught 11 mm of plan drift after a fork was engulfed. Retaining the grid bends there restored the original tolerance. The terrain callback test checks the displacement of every station to 1e−9 m. The Landscape test found an inset ring 5.27 cm above the terrain on Ridge tree 10011. The 3 cm limit still holds for all exposed rings. Only the first two rings may instead prove that every vertex lies inside the trunk mesh, using a conservative projection against all its side strips at that height.
+
+Formatting and both guards passed. Twelve focused core checks, five catalogue tests, two reference tests, five preset checks, three render checks (wind, slope and GPU oak), and three Vitest checks (presets and Landscape tour) passed. Both Wasm builds completed. The v3 local gate passed package budgets, 356 Node tests and 159 core tests without geometry. Of the 60 prior failures and new checks nextest selected, 13 passed and 47 encountered NVIDIA device errors. I reran the 46 single-device failures separately and all 46 passed. The multi-device test still failed locally. See the draft PR for Actions on the final revision.
+
+Main Claude (Opus 5.5) returned SHIP in rounds three and four. Its third-round nit reproduced on a downhill sample with normal x = 0.525731 instead of zero, outside the foot. Both GPU paths and the CPU now hold the wall radius constant below grade. The fourth review closed that finding on `a72eb3fbe`, with zero open or declined findings. The guard inventory and evidence after review record this same ground-plane rule and the results. They change no runtime code.
+
+## Historical v2 polish on master 62a2f94b2
 
 [Before on the left, after on the right](collar-comparison.jpg) shows oak 120, beech 120, ordinary and oak 40 in that order.
 [Fresh close-ups](collars-v2.jpg) pair oak 10 and 40, ordinary and oak, beech and spruce, birch and palm, then Telperion and Laurelin.
