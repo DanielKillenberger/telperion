@@ -274,3 +274,63 @@ fn a_run_whose_points_lie_past_the_curve_is_refused_by_name() {
     curve.runs[2] = run(u32::MAX, 2, 1, 0.04);
     assert_eq!(super::fit(&curve, Fit::default()).unwrap_err(), refused);
 }
+
+#[test]
+fn fit_diagnosed_reports_measured_excess_including_two_ring_spans_and_spheres() {
+    // Empty curve: zero capsules, no error value.
+    let empty = super::fit_diagnosed(&Curve::default(), Fit::default()).unwrap();
+    assert!(empty.capsules.is_empty());
+    assert_eq!(empty.max_fit_error, None);
+
+    // Single-ring sphere: zero excess.
+    let sphere_curve = Curve {
+        points: vec![point(0.0, 0.0, 0.12)],
+        runs: vec![run(0, 1, u32::MAX, 0.12)],
+        ..Curve::default()
+    };
+    let sphere = super::fit_diagnosed(&sphere_curve, Fit::default()).unwrap();
+    assert_eq!(sphere.capsules.len(), 1);
+    assert_eq!(sphere.capsules[0].a, sphere.capsules[0].b);
+    assert_eq!(sphere.max_fit_error, Some(0.0));
+
+    // Steeply tapered two-ring span whose actual excess (0.14 m) exceeds the 0.02 m target.
+    let tapered_curve = Curve {
+        points: vec![point(0.0, 0.0, 0.24), point(0.0, 1.0, 0.10)],
+        runs: vec![run(0, 2, u32::MAX, 0.24)],
+        ..Curve::default()
+    };
+    let fit = Fit::default();
+    let tapered = super::fit_diagnosed(&tapered_curve, fit).unwrap();
+    assert_eq!(tapered.capsules.len(), 1);
+    let err = tapered.max_fit_error.expect("measured error");
+    assert!(
+        (err - 0.14).abs() < 1e-12,
+        "expected 0.14 m actual excess, got {err}"
+    );
+    assert!(
+        err > fit.segment_error,
+        "must report actual excess, not target"
+    );
+
+    // Full oak curve: independently recompute max radial excess from covered rings
+    // and verify ordinary `fit()` matches `fit_diagnosed().capsules`.
+    let curve = oak();
+    let diagnosed = super::fit_diagnosed(&curve, fit).unwrap();
+    assert_eq!(diagnosed.capsules, super::fit(&curve, fit).unwrap());
+    let mut expected_max = 0.0_f64;
+    for c in &diagnosed.capsules {
+        let rings = curve.run_points(&curve.runs[c.run as usize]);
+        let from = rings.iter().position(|p| p.centre == c.a).unwrap();
+        let to = from + rings[from..].iter().position(|p| p.centre == c.b).unwrap();
+        let thinnest = rings[from..=to]
+            .iter()
+            .map(|p| p.radius)
+            .fold(f64::MAX, f64::min);
+        expected_max = expected_max.max((c.radius - thinnest).max(0.0));
+    }
+    let measured = diagnosed.max_fit_error.expect("non-empty oak fit");
+    assert!(
+        (measured - expected_max).abs() < 1e-12,
+        "measured {measured} vs recomputed {expected_max}"
+    );
+}

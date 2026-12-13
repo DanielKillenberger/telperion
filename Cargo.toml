@@ -5,6 +5,7 @@ members = [
     "crates/telperion-wasm",
     "crates/telperion-tune",
     "crates/telperion-export",
+    "crates/telperion-studio-export",
 ]
 resolver = "2"
 

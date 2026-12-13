@@ -13,6 +13,8 @@ const paths = {
   panel: "M3 5h18v14H3Zm11 0v14",
   wind: "M3 8h9a3 3 0 1 0-3-3M2 12h17a2 2 0 1 0-2-2M4 16h10a2.5 2.5 0 1 1-2.5 2.5",
   link: "M10 6l2-2a5.65 5.65 0 0 1 8 8l-3 3M7 9l-3 3a5.65 5.65 0 0 0 8 8l2-2M8 16l8-8",
+  capsule: "M7 8a5 5 0 0 1 10 0v8a5 5 0 0 1-10 0Zm0 1h10M7 15h10",
+  download: "M12 4v11m0 0-4-4m4 4 4-4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2",
 };
 
 export function Icon({ name }: { name: keyof typeof paths }) {

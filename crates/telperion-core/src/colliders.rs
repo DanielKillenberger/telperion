@@ -133,12 +133,30 @@ pub fn kept_ancestor(curve: &Curve, kept: &[bool], run: u32) -> u32 {
     u32::MAX
 }
 
+/// Fitted capsules and the worst radial excess measured across their covered
+/// rings. `max_fit_error` is `None` when `capsules` is empty.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FitResult {
+    pub capsules: Vec<Capsule>,
+    /// Maximum `capsule.radius - min_covered_ring_radius` across emitted
+    /// capsules, in metres. Includes initial two-ring spans and is `0.0` for
+    /// single-ring spheres.
+    pub max_fit_error: Option<f64>,
+}
+
 /// The capsules along every run the fit keeps, run by run in curve order.
 pub fn fit(curve: &Curve, fit: Fit) -> Result<Vec<Capsule>> {
+    Ok(fit_diagnosed(curve, fit)?.capsules)
+}
+
+/// Like `fit`, returning the fitted capsules alongside the measured maximum
+/// radial excess across all emitted segments.
+pub fn fit_diagnosed(curve: &Curve, fit: Fit) -> Result<FitResult> {
     fit.validate()?;
     let order = orders(curve)?;
     let kept = kept(curve, fit, &order);
     let mut out = Vec::new();
+    let mut max_fit_error: Option<f64> = None;
     let mut spans = vec![0..0; curve.runs.len()];
     for (i, run) in curve.runs.iter().enumerate() {
         if !kept[i] {
@@ -149,7 +167,8 @@ pub fn fit(curve: &Curve, fit: Fit) -> Result<Vec<Capsule>> {
             continue;
         }
         let start = out.len();
-        for (a, b, radius) in segments(rings, fit.segment_error) {
+        for (a, b, radius, excess) in segments(rings, fit.segment_error) {
+            max_fit_error = Some(max_fit_error.map_or(excess, |m| m.max(excess)));
             let parent = match out.len() > start {
                 true => (out.len() - 1) as u32,
                 false => u32::MAX,
@@ -183,7 +202,10 @@ pub fn fit(curve: &Curve, fit: Fit) -> Result<Vec<Capsule>> {
         });
         out[first].parent = nearest.map_or(u32::MAX, |c| c as u32);
     }
-    Ok(out)
+    Ok(FitResult {
+        capsules: out,
+        max_fit_error,
+    })
 }
 
 /// The rings a run's capsules cover: from its first ring that reaches
@@ -198,26 +220,40 @@ fn reaching(points: &[CurvePoint], min_radius: f64, widest: bool) -> &[CurvePoin
 }
 
 /// The greedy chain of capsules along `points`: each extended ring by ring
-/// while it stays within `error` of the thinnest ring it covers.
-fn segments(points: &[CurvePoint], error: f64) -> Vec<(Vec3, Vec3, f64)> {
+/// while it stays within `error` of the thinnest ring it covers, paired with
+/// its measured radial excess (`radius - thinnest`).
+fn segments(points: &[CurvePoint], error: f64) -> Vec<(Vec3, Vec3, f64, f64)> {
     if points.len() == 1 {
         let p = points[0];
-        return vec![(p.centre, p.centre, p.radius)];
+        return vec![(p.centre, p.centre, p.radius, 0.0)];
     }
     let mut out = Vec::new();
     let mut i = 0;
     while i + 1 < points.len() {
-        let mut end = (i + 1, covering(&points[i..=i + 1]));
+        let initial = &points[i..=i + 1];
+        let initial_radius = covering(initial);
+        let initial_thinnest = initial.iter().map(|p| p.radius).fold(f64::MAX, f64::min);
+        let initial_excess = if initial_radius > initial_thinnest {
+            initial_radius - initial_thinnest
+        } else {
+            0.0
+        };
+        let mut end = (i + 1, initial_radius, initial_excess);
         for k in i + 2..points.len() {
             let covered = &points[i..=k];
             let radius = covering(covered);
             let thinnest = covered.iter().map(|p| p.radius).fold(f64::MAX, f64::min);
+            let excess = if radius > thinnest {
+                radius - thinnest
+            } else {
+                0.0
+            };
             if radius - thinnest > error {
                 break;
             }
-            end = (k, radius);
+            end = (k, radius, excess);
         }
-        out.push((points[i].centre, points[end.0].centre, end.1));
+        out.push((points[i].centre, points[end.0].centre, end.1, end.2));
         i = end.0;
     }
     out
