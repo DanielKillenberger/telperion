@@ -113,3 +113,50 @@ about 11,193 sprays at age 25, so it is the host's decision.
 The indexed contact helper was checked by moving every spray 2.8 mm off
 its seat: `packed_bases_touch_emitted_wood` then failed with
 `worst gap 0.0026641059550440277 m`.
+
+## Verification · 13 Dec 2026
+
+Code head `d99f7d680`; the commits after it change only `.flow/`.
+
+`telperion-heavy 8 --threads 4 -- cargo test --profile ci -p telperion-core --lib -- attachment_tests`
+passed 7 of 7; the extended density test took 10 s.
+`generation_limit_guard` and `compile_size` passed, 2 tests each.
+
+Main Codex (`gpt-6.3-astra`) reviewed the range through `dc32ac287`:
+NEEDS_WORK in round 1 on S1, SHIP in round 2 with no open finding. Its
+sandbox is read-only, so both rounds were static.
+
+### Gate: one device test red, also red on the base
+
+`telperion-heavy 8 --threads 4 -- python3 scripts/gate.py` ends
+`gate: failed: rust-render`. Jev, Wasm, core, package, node (278 of 278)
+and the core without geometry (148 passed) hold green receipts.
+
+| Run | Time | Tests | Passed | Failed | Failure |
+|---:|---|---:|---:|---:|---|
+| 1 | 13:17 | 1,338 | 1,274 | 64 | 63 `Out of Memory`, 1 crash |
+| 2 | 14:01 | 64 | 41 | 23 | `Parent device is lost` |
+| 3 | 14:04 | 64 | 24 | 40 | `Parent device is lost` |
+| 4 | 14:10 | 64 | 57 | 7 | `Parent device is lost` |
+| 5 | 14:12 | 64 | 63 | 1 | `concurrent_request` |
+
+Runs 2 to 5 rerun the failed set of run 1. In runs 1 to 3 another
+session's training jobs (`step3_kart_probe.py`, `step4_fused_probe.py`)
+held up to 8.3 GB of the 10 GB RTX 3080. Every test but one has passed
+on this head: 1,337 of 1,338.
+
+The one left is
+`telperion-render::concurrent_request devices_asked_for_at_once_all_arrive`.
+It requests 64 devices, eight at a time, and builds no tree. With the
+card idle it failed 7 of 7 times alone on this head, and 3 of 3 on
+`3cc8b1823` built from `git archive` into its own target directory, each
+time with `the GPU device was refused on the device request: Parent
+device is lost`. The kernel logs the refusal at the same second:
+`NVRM: ... KernelChannelGroupApi alloc RPC to vGpu Host failed`,
+`State in use [NV_ERR_STATE_IN_USE]`.
+
+The NVIDIA driver went from 615.78.08 to 620.85.02 and the kernel from
+7.2.15 to 7.3.6 on 12 Dec at 19:35, and the machine restarted on 13 Dec
+at 01:24, after the last recorded green gate. Whether the new driver or
+the day's GPU pressure causes the refusal is unknown; the kernel log has
+no such line between the restart and 13:12.

@@ -78,10 +78,12 @@ and took 70 s for one 23,343-spray tree, against a 120 s test budget.
 It now buckets chords by 25 cm cell; the twelve-case test runs in 12 s.
 Fixed in this change.
 
-13 Dec 2026: another session's training job held 8.3 GB of the 10 GB
-GPU from 13:20. The gate's 64 device tests failed three times on
-`Out of Memory` or `Parent device is lost`, about 50 minutes of waiting.
-A local machine condition; reported to the host, not specced.
+13 Dec 2026: another session's training jobs held up to 8.3 GB of the
+10 GB GPU from 13:20. The gate's device tests failed on `Out of Memory`
+or `Parent device is lost` in four runs, about 55 minutes of waiting.
+One test, `concurrent_request`, still fails with the card idle and also
+on `3cc8b1823`; the evidence file has the runs. A local machine
+condition; reported to the host, not specced.
 
 ## Review
 
