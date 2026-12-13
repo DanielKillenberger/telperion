@@ -2,7 +2,30 @@
 
 Spec: [visible-roots-flare-and-buttress.md](../../specs/visible-roots-flare-and-buttress.md)
 
-## V3 — lower crests and a descending collar
+## V3 follow-up — smaller bends and oak foliage
+
+### Root contact
+
+Daniel flagged a sharp line on young oak and spruce. The former material coordinate came from the small tube, even where the normal already followed the stem. On `a07d2cd6d` the new fixture failed with `scale 0.06: bark at contact was 0.12, 0, 0.006`. At that contact the trunk has height 0.012 m, angle π/2 and radius 0.054 m. The fixture in `93fed05b7` now passes at 6, 24 and 66 cm. The root tube carries the stem’s azimuth and bark maturity through the bend. Subtracting distance from the sloping wall stretched plates on oak 120 in the first trial. Starting radial travel at the foot preserves the plates higher on the stem.
+
+The old 5 cm grid skipped most of the bend on oak 10. Extra samples tied to reach broke the extreme biomass test, and a fixed number of additional stations still left a 0.729-radius gap on one short root. The final fixed plan uses 1 cm intervals near the seed, then 2.5 cm and the prior coarser intervals. The oak test now verifies spacing of at most one fifth of a stem radius across the bend, in addition to the existing plan and growth checks. The newborn-root, short-reach, biomass and 5 mm export checks retain their original tolerances. This changes sampled root geometry without changing the trunk, presets, collar normals or foliage.
+
+### Final close-ups and checks
+
+[Original v3 at left, revised v3 at right](collar-v3-small.jpg) shows oak 10, oak 40, Norway spruce, silver birch and ordinary. I checked all twelve full-resolution images individually after `d89bd2fb4` on the RTX 3080 with four samples per pixel and serial device use. The final files are in `/tmp/telperion-gallery/roots-v3/`. [V2 to final v3](collar-v3-comparison.jpg) and [the remaining views](collars-v3.jpg) use the same cameras and seed 1.
+
+- The young oaks and spruce now carry the dark plate pattern across the bend. Spruce keeps a short, crooked front crest. The preset oak repeats the age-40 form from closer in. On birch, the formerly near-white side roots continue the stem’s dark markings, visible through the foliage. Ordinary shows a rounded rise with a faint highlight where the front ridge leaves the wall.
+- The mature oak and both beeches keep a broad, low sweep. The front ridge on oak 120 no longer shows the conspicuous stretched patch seen in the first projection trial. Palm keeps its original fibrous base without woody laterals.
+- The silver and amber flutes remain prominent. On these strongly fluted trees some texture bends sideways at the right ridge and the soil cuts can still look pointed. The surfaces still overlap. There is no claim of a welded mesh.
+- The 16 core checks, 12 catalogue/reference/preset checks, 3 render library checks and the CPU/device curve comparison passed. The latter now checks root bark coordinates to 1 mm along and around. Both guards, formatting, both Wasm builds, package ceilings and 3 Vitest checks passed. See the earlier gate record below and the PR for final Actions.
+
+### Leaves on the front of the oak
+
+[Master and the original v3, side by side](oak-leaf-origin.jpg) show age 120 at seed 1 above and 1001 below. The gallery command used seed 1. The front cluster is visible on master (`bd4f37652`) at that seed. Seed 1001 has different low shoots. Camera target height is relative to the tree bounds, so vertical framing differs slightly.
+
+Using `pipeline::build` with motion and drawn outputs in separate master and branch builds, I compared all 16 float words of every leaf instance matrix by index. All 235,628 matrices for seed 1 and 215,678 for 1001 matched byte for byte on the final code. Run indices differ after sorting. A four-leaf shoot from height 0.669 m to 0.373 m was run 23604 on master and 23647 here, with identical endpoints. Across the 9 and 7 root runs respectively, zero leaves had a root owner and zero shoots had a root parent. The motion test checks both properties on an oak with leaves. Any change to those shoots belongs to separate crown work.
+
+## Earlier V3 — lower crests and a descending collar
 
 Daniel found that v2 still looked like separate tubes resting on the ground.
 [Matched v2 and v3 close-ups](collar-v3-comparison.jpg) show oak 120, grazing beech 120, ordinary and Telperion. V2 is on the left.
@@ -14,9 +37,9 @@ On v2, the ordinary fixture failed the new regression in `b745fb253` with `Ordin
 
 The round axis moves from −1 to +0.4 radii over the exposure range. Per-root variation now finishes the dive by 70% of reach, before tip taper starts. Forks inherit the buried fraction and enter earlier. Earlier trials left long exposed forks or stretched the bark by constraining the bend. The final pass preserves the crest-distance calculation and shortens both the lateral and its visible fraction on all seven woody presets. The palm retains zero plate.
 
-### Inspection of the final stills
+### Initial v3 inspection
 
-I rendered the final geometry at `007448b08` and examined each of the twelve 1024 × 768 PNGs in `/tmp/telperion-gallery/roots-v3/` individually. The same cameras, ages, RTX 3080 and serial four-sample setup as v2 keep the comparisons direct.
+I rendered the initial v3 geometry at `007448b08` and examined each of the twelve 1024 × 768 PNGs now saved under `/tmp/telperion-gallery/roots-v3-initial/` individually. The same cameras, ages, RTX 3080 and serial four-sample setup as v2 keep the comparisons direct.
 
 - Oak 10 and 40 show a small foot and short crests. The mature oak keeps a substantial front ridge and bark plates across the turn. At grazing height the beech loses the high arch and long fork across the foreground.
 - Ordinary has a short rounded front crest and subdued side ridges. The preset oak retains the heavier collar. Beech and spruce show short side extensions. Birch foliage partly covers the pale roots. The palm has no woody laterals.
