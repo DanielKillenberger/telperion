@@ -87,21 +87,7 @@ impl<'f> GrowInput<'f> {
 /// its top.
 pub(crate) fn grown_envelope(tree: &Tree) -> Envelope {
     let nodes = &tree.nodes;
-    let mut folds = Folds::of(nodes, |_| true);
-    if let Some(crown) = tree.carried.as_ref().filter(|c| c.omitted_wood) {
-        let sc = if crown.scale > 0.0 { crown.scale } else { 1.0 };
-        let span_points = crown.bearers.iter().flat_map(|b| {
-            b.spans.iter().flat_map(move |sp| {
-                [sp.a, sp.b]
-                    .into_iter()
-                    .map(move |p| Vec3::new(p[0] * sc, p[2] * sc, -p[1] * sc))
-            })
-        });
-        for p in span_points.clone() {
-            folds = folds.with(Folds::node(p, true));
-        }
-        return envelope(folds, nodes.iter().map(|n| n.position).chain(span_points));
-    }
+    let folds = Folds::of(nodes, |_| true);
     envelope(folds, nodes.iter().map(|n| n.position))
 }
 

@@ -72,7 +72,7 @@ fn gcd_u32(mut a: u32, mut b: u32) -> u32 {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestLightUniform {
     pub matrix: [f32; 16],
-    /// `(stride, wind_strength, max_scale, 0.0)`
+    /// `(stride, motion, max_scale, 0.0)`; `motion` is `caster_motion`'s.
     pub caster: [f32; 4],
     /// `(surface_centre.xyz, first_connector_vertex)`
     pub centre: [f32; 4],

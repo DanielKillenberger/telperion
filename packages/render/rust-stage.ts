@@ -1,5 +1,6 @@
 import {
   createRenderer,
+  type Contact,
   type FrameStats,
   type Growth,
   type Renderer,
@@ -47,6 +48,9 @@ export interface Stage {
   /** Stands the sun somewhere else. Throws the renderer's own message for a
    *  row it will not have; the sky on the canvas stays where it was. */
   setScene(row: SceneRow): void;
+  /** Replaces the spheres pressing on the tree (`Renderer.setContacts`);
+   *  the frame loop runs until the limbs they moved have settled. */
+  setContacts(contacts: readonly Contact[]): void;
   /** Frames the tree that is on the canvas now. */
   frame(): void;
   /** Frames it only while this stage is still waiting to be framed - on
@@ -181,6 +185,10 @@ export async function createStage(
     scene: () => renderer.scene(),
     setScene: (row) => {
       renderer.setScene(row);
+      schedule();
+    },
+    setContacts: (contacts) => {
+      renderer.setContacts(contacts);
       schedule();
     },
     setView: (view) => {

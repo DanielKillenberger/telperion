@@ -127,10 +127,15 @@ fn oval_load(radius: f32) -> f32 {
         + 0.36 * smoothstep(0.0, 0.04, cfg.lobe_depth) * smoothstep(0.01, 0.04, radius);
 }
 
-fn sides(rho: f32, error: f32, b: f32) -> u32 {
+fn sides(rho: f32, error: f32, b: f32, oval: f32) -> u32 {
     var exact = 3.0;
     if (rho > error) { exact = PI / acos(1.0 - error / rho); }
-    if (b > 1.0) { exact = max(exact, TAU * sqrt(rho * b / (8.0 * error))); }
+    // On nearly vertical wood, f32 can round 1 + oval back to one.
+    // The CPU's f64 sum exceeds one only above half an ulp at one.
+    if (b > 1.0 || oval > 0x1p-53) {
+        let curvature = b * (1.0 + oval);
+        exact = max(exact, TAU * sqrt(rho * curvature / (8.0 * error)));
+    }
     var n = 3u;
     // cap: n doubles to MOST_SIDES.
     loop {
@@ -335,12 +340,12 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool) -> Ring {
     r.slope = slope;
     let depth = select(0.0, abs(cfg.lobe_depth) * mix(smoothstep(0.028, 0.115, p.radius), 1.0, smoothstep(0.075, 0.15, cfg.lobe_depth)), cfg.lobes > 0u);
     let rho = p.radius * (1.0 + depth) * pixels_at(p.centre);
-    var curvature = bend(depth);
+    var oval = 0.0;
     if (!shaped) {
         let tilt = p.normal.y * p.normal.y + p.binormal.y * p.binormal.y;
-        curvature *= 1.0 + oval_load(p.radius) * tilt;
+        oval = oval_load(p.radius) * tilt;
     }
-    r.sides = sides(rho, 0.5 * error, curvature);
+    r.sides = sides(rho, 0.5 * error, bend(depth), oval);
     r.tube = shaped || rho >= cfg.ribbon;
     r.section = 0xFFFFFFFFu;
     return r;

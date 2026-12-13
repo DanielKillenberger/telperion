@@ -2,11 +2,9 @@
  * A LOOK: A TREE SOMEBODY WANTS THE OWNER TO SEE
  *
  * A named file under `apps/studio/looks/`, served by the dev server and
- * never committed. `species <id> --look` writes a run's kept tree there
- * with the families core makes of it; a host drops a plain overlay (the
- * JSON `headless --family` takes) there to show a candidate without a
- * run. Either way the overlay is laid over its preset here and lands on
- * the dials as a preset does. A runner's look also carries core's own
+ * never committed. A plain overlay (the JSON `headless --family` takes)
+ * or an archived runner look lands on the dials over its base preset.
+ * A runner's look also carries core's own
  * family, and the harness refuses to draw a tree that differs from it.
  * ------------------------------------------------------------------ */
 
@@ -137,7 +135,7 @@ export async function fetchLook(name: string, species: string | null, get: typeo
   /* The dev server answers a file it lacks with the page itself. */
   const json = response.headers.get("content-type")?.includes("json") ?? false;
   if (!response.ok || !json) {
-    throw Error(`look ${name}: the dev server has no ${url}; write it with \`species <id> --look\``);
+    throw Error(`look ${name}: the dev server has no ${url}`);
   }
   let body: unknown;
   try { body = await response.json(); } catch (error) { throw Error(`look ${name}: ${url} is not JSON: ${String(error)}`); }

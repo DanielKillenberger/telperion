@@ -300,6 +300,17 @@ impl WebForestRenderer {
         }
     }
 
+    /// Replaces the world-space spheres pressing on the forest, packed seven
+    /// floats each (`cx, cy, cz, radius, px, py, pz`). Resident detailed trees
+    /// respond as `setWindTime` advances, in calm too. An invalid array is
+    /// refused whole and the contacts held stay.
+    #[wasm_bindgen(js_name = setContacts)]
+    pub fn set_contacts(&self, packed: &[f32]) -> std::result::Result<(), JsValue> {
+        let contacts = crate::Contact::unpack(packed).map_err(js_val)?;
+        self.borrow()?.forest.set_contacts(&contacts);
+        Ok(())
+    }
+
     /// Reconfigures the canvas surface and attachments for `(width, height)`.
     pub fn resize(&self, width: u32, height: u32) {
         if let Ok(mut live) = self.borrow() {

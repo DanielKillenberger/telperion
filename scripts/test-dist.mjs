@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
  * refused by name: a tree the machine cannot hold. */
 const dist = new URL('../dist/', import.meta.url);
 const LIMIT = 3.5 * 2 ** 30;
-const REFUSED_AGE = 70;
+const REFUSED_AGE = 80;
 const SEEDS = [1, 7, 42];
 
 /** One case: build it, check its wood chunks and its memory, report a row. */
@@ -65,6 +65,9 @@ async function refused() {
   family.traits.form.shootMaxM = 2.0;
   family.traits.form.branchReadiness = 15.0;
   family.traits.form.twigForkProb = 1.0;
+  // Weaker apical control lets this stress tree sustain a wide crown.
+  // With the preset value even age 250 fits in 32-bit Wasm.
+  family.traits.form.apicalControl = 0.55;
   const engine = await TreeEngine.create();
   let said;
   try {

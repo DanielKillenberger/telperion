@@ -28,8 +28,6 @@ const CORE_TESTS = [
   'tests/migration',
   '.flow/evidence/fn9/profiles.json', '.flow/evidence/fn34/profiles.json',
   '.flow/evidence/fn19/protocol.json',
-  // The identity, sweep and growth-reference tests read the catalogue's pins.
-  'catalogue',
   // parameter_reference.rs holds both renderings of the catalogue.
   'docs/parameters.md', 'src/browser/parameters.generated.ts',
 ];
@@ -39,25 +37,11 @@ export const SUITES = {
   'rust-render': { profile: 'ci', inputs: [CORE, RENDER] },
   // The small crates beside the binding: the glTF exporter tests with it.
   'rust-wasm': { profile: 'ci', inputs: [CORE, WASM, EXPORT] },
-  // The isolation test walks the generation crates and the browser source,
-  // and the citation parser is tested on the fn-11 research section. The
-  // tuning runner reads the parameter reference.
-  'rust-jev': {
-    profile: 'ci',
-    inputs: [
-      'crates/telperion-jev', CORE, RENDER, WASM, 'src', 'packages', 'apps',
-      '.flow/specs/fn-11-growth-over-time.md', 'docs/parameters.md',
-    ],
-  },
-  // npm test and npm run typecheck: the pretest builds the three wasm crates,
-  // and the harness tests run the jev crate's species binary.
   node: {
     profile: 'release',
     inputs: [
-      CORE, RENDER, WASM, 'crates/telperion-jev', 'src', 'packages', 'apps', 'tests',
-      'catalogue', '.gitattributes',
+      CORE, RENDER, WASM, 'src', 'packages', 'apps', 'tests',
       'scripts/build-wasm.mjs', 'scripts/build-render.mjs',
-      'scripts/catalogue-check.mjs', 'scripts/catalogue-pages.mjs',
       'scripts/artifact-budgets.mjs', 'scripts/artifact-budgets.json', 'scripts/artifact-budgets.test.mjs',
       'scripts/ci-key.test.mjs', 'scripts/wgpu-family.test.mjs',
       'scripts/gate.py', 'scripts/gate.test.mjs',

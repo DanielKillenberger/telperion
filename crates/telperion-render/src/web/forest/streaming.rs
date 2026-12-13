@@ -159,8 +159,8 @@ impl WebTreeWorker {
 #[wasm_bindgen]
 impl WebForestRenderer {
     /// Generates one tree from `family_json` at a generation-time level of
-    /// detail (`foliage_prefix` of its leaves, wood at least
-    /// `min_wood_radius` metres thick), places it at `(x, y, z)` rotated by
+    /// detail (retaining support for `foliage_prefix` of its leaves even
+    /// below `min_wood_radius`), places it at `(x, y, z)` rotated by
     /// `yaw_rad`, and keeps nothing to regenerate it: its Hero mesh comes in
     /// through `submitHeroMeshBytes`. Returns `{"index","leaves","woodPoints"}`.
     #[wasm_bindgen(js_name = addTreeStreaming)]

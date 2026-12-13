@@ -4,6 +4,7 @@ import { OREGON_WHITE_OAK } from "telperion/presets";
 
 const state = vi.hoisted(() => ({
   wind: 0,
+  touched: false,
   frames: 0,
   inFlight: false,
   failed: false,
@@ -27,6 +28,9 @@ vi.mock("./render", () => ({
       setScene: (row: SceneRow) => {
         state.wind = row.windStrength ?? 0;
       },
+      setContacts: (contacts) => {
+        state.touched = contacts.length > 0;
+      },
       hero: () => ({ position: [0, 2, 5], target: [0, 1, 0] }),
       setCamera: () => undefined,
       frame: () => {
@@ -38,7 +42,7 @@ vi.mock("./render", () => ({
           state.failed = false;
           return true;
         }
-        return state.wind > 0;
+        return state.wind > 0 || state.touched;
       },
       stats: () => ({ drawCalls: 1, triangles: 1, woodCounted: false, instances: 1 }),
       timing: async () => ({}) as never,
@@ -55,6 +59,7 @@ const queued = new Map<number, FrameRequestCallback>();
 
 beforeEach(() => {
   state.wind = 0;
+  state.touched = false;
   state.frames = 0;
   state.inFlight = false;
   state.failed = false;
@@ -119,6 +124,16 @@ it("schedules zero idle rAF callbacks when calm and runs continuously only while
   expect(queued.size).toBe(1);
 
   stage.setScene({ windStrength: 0 });
+  expect(flushRaf()).toBe(1);
+  expect(queued.size).toBe(0);
+
+  // A contact in calm keeps rAF running while the renderer reports the
+  // limbs still moving, and lets it go idle once they settle.
+  stage.setContacts([{ centre: [1, 2, 3], radius: 0.5, push: [1, 0, 0] }]);
+  expect(queued.size).toBe(1);
+  expect(flushRaf()).toBe(1);
+  expect(queued.size).toBe(1);
+  stage.setContacts([]);
   expect(flushRaf()).toBe(1);
   expect(queued.size).toBe(0);
 

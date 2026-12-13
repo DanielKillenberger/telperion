@@ -621,6 +621,34 @@ export interface Family {
     marginReflectance: number;
     /** How rough the back and the margin are as mirrors: low is a sharp glint, high a broad sheen. */
     roughness: number;
+    light: {
+      /** Red emission. */
+      red: number;
+      /** Green emission. */
+      green: number;
+      /** Blue emission. */
+      blue: number;
+      /** Peak floret radiance. */
+      strength: number;
+      /** Irradiance at the centre of the bloom. */
+      reach: number;
+      /** Airlight along a full diameter. */
+      haze: number;
+      /** Seconds per cycle, zero for steady light. */
+      period: number;
+      /** Cycle offset. */
+      phase: number;
+      /** Fraction lost at minimum. */
+      depth: number;
+      /** Sharpness of the raised cosine. */
+      shape: number;
+      /** Falling drops per floret. */
+      drops: number;
+      /** Speed toward the ground. */
+      fallSpeed: number;
+      /** Radius of a drop. */
+      dropSize: number;
+    };
     material: {
       /** `/material/leafFrontRed` while the group is on; unset, the natural row. */
       leafFrontRed?: number;
@@ -1254,6 +1282,19 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/supernatural/backBlue", label: "back blue", kind: "real", optional: false, meaning: "The blue channel of `back_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`enabled` off, or `backReflectance` zero", reach: "mature", group: "supernatural" },
   { path: "/supernatural/marginReflectance", label: "margin reflectance", kind: "real", optional: false, meaning: "What a leaf's margin band mirrors at normal incidence, on either face, tinted by the margin's colour: a metallic rim, taken from the band's diffuse. Zero mirrors nothing.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`enabled` off, or `/material/marginWidth` zero", reach: "mature", group: "supernatural" },
   { path: "/supernatural/roughness", label: "roughness", kind: "real", optional: false, meaning: "How rough the back and the margin are as mirrors: low is a sharp glint, high a broad sheen.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`enabled` off, or both reflectances zero", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/light/red", label: "red", kind: "real", optional: false, meaning: "Red emission.", unit: "linear", low: 0, high: 1, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/light/green", label: "green", kind: "real", optional: false, meaning: "Green emission.", unit: "linear", low: 0, high: 1, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/light/blue", label: "blue", kind: "real", optional: false, meaning: "Blue emission.", unit: "linear", low: 0, high: 1, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/light/strength", label: "strength", kind: "real", optional: false, meaning: "Peak floret radiance.", unit: "radiance", low: 0, high: 32, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/light/reach", label: "reach", kind: "real", optional: false, meaning: "Irradiance at the centre of the bloom.", unit: "gain", low: 0, high: 8, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/light/haze", label: "haze", kind: "real", optional: false, meaning: "Airlight along a full diameter.", unit: "gain", low: 0, high: 2, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/light/period", label: "period", kind: "real", optional: false, meaning: "Seconds per cycle, zero for steady light.", unit: "seconds", low: 0, high: 86400, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero, period or depth zero", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/light/phase", label: "phase", kind: "real", optional: false, meaning: "Cycle offset.", unit: "turns", low: 0, high: 1, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero, period or depth zero", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/light/depth", label: "depth", kind: "real", optional: false, meaning: "Fraction lost at minimum.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero, period or depth zero", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/light/shape", label: "shape", kind: "real", optional: false, meaning: "Sharpness of the raised cosine.", unit: "exponent increment", low: 0, high: 4, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero, period or depth zero", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/light/drops", label: "drops", kind: "real", optional: false, meaning: "Falling drops per floret.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero, drops, speed or size zero", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/light/fallSpeed", label: "fall speed", kind: "real", optional: false, meaning: "Speed toward the ground.", unit: "m/s", low: 0, high: 20, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero, drops, speed or size zero", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/light/dropSize", label: "drop size", kind: "real", optional: false, meaning: "Radius of a drop.", unit: "metres", low: 0, high: 1, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero, drops, speed or size zero", reach: "mature", group: "supernatural" },
   { path: "/supernatural/material/leafFrontRed", label: "leaf front red", kind: "real", optional: true, meaning: "`/material/leafFrontRed` while the group is on; unset, the natural row.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
   { path: "/supernatural/material/leafFrontGreen", label: "leaf front green", kind: "real", optional: true, meaning: "`/material/leafFrontGreen` while the group is on; unset, the natural row.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
   { path: "/supernatural/material/leafFrontBlue", label: "leaf front blue", kind: "real", optional: true, meaning: "`/material/leafFrontBlue` while the group is on; unset, the natural row.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },

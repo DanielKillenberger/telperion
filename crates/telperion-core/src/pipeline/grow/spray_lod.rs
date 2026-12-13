@@ -168,6 +168,9 @@ pub(super) fn build_conifer_levels(
                 coords,
                 has_coords,
             );
+            if base.anatomy.is_some() {
+                positions[v_start] = needle.origin;
+            }
             for p in &mut positions[v_start..] {
                 p.x = p.x.clamp(aabb_min.x, aabb_max.x);
                 p.y = p.y.clamp(aabb_min.y, aabb_max.y);

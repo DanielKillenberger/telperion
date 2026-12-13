@@ -268,3 +268,14 @@ fn the_bark_s_lengths_are_drawn_at_the_group_s_scale() {
     };
     assert_eq!(bits(&restored), bits(&applied));
 }
+
+#[cfg(feature = "json")]
+#[test]
+fn older_groups_load_with_neutral_light() {
+    let original = legendary(true);
+    let mut saved = serde_json::to_value(original).unwrap();
+    saved.as_object_mut().unwrap().remove("light").unwrap();
+    let restored: Supernatural = serde_json::from_value(saved).unwrap();
+    assert_eq!(restored, original);
+    assert_eq!(restored.light, BloomLight::NONE);
+}

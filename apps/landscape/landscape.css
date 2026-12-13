@@ -344,3 +344,5 @@
   transition: opacity 400ms ease 450ms, visibility 0s linear 850ms;
 }
 .ls-regrow { color: #a7f3d0; border-color: #a7f3d059; }
+
+#root:has(.gpu-help) + .site-links { display: none }

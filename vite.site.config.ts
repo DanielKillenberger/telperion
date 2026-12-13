@@ -50,7 +50,7 @@ export default defineConfig(({ command, mode }) => {
   return {
     plugins: [!probeOnly && react(), rootPages(probeOnly)],
     resolve: { alias },
-    publicDir: false,
+    publicDir: "apps/site-assets",
     optimizeDeps: { entries: probeOnly ? [probe] : pages },
     // The probe takes four sample families as input without bundling the catalogue.
     define: command === "serve" ? {

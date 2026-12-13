@@ -5,12 +5,7 @@
 use telperion_core::{params, presets};
 
 /// Every family the core ships, read off the catalogue itself so a species
-/// added later is judged here without anyone remembering to add it. The
-/// species pipeline's own catalogue carries two more - the European beech,
-/// still in work, and the European ash, authored as a manifest - and
-/// `species:qa` judges those over their manifests.
-/// The shipped presets the pipeline grows: those with an engine species; the
-/// rest are refused at the skeleton (fn-198).
+/// added later is judged here automatically.
 fn shipped() -> impl Iterator<Item = &'static str> {
     params::CATALOGUE.iter().map(|entry| entry.1)
 }

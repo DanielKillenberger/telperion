@@ -6,6 +6,12 @@
 // block below - the material row for the subject, the scene row for the sky,
 // the sun and the ground - so a shader has nothing to branch on but the frame.
 
+struct Emitter {
+    sphere: vec4f, // centre, radius
+    colour: vec4f, // cycle-scaled linear radiance, irradiance gain
+    haze: vec4f,
+};
+
 struct Uniforms {
     view_projection: mat4x4<f32>,
     /// The clay room's own hemisphere, and its one flat value. `clay.w` is 1
@@ -122,7 +128,12 @@ struct Uniforms {
     motion_branch: vec4<f32>,
     /// Core `MotionRig` spatial gust term: `(gust_wavelength, reserved, reserved, reserved)`.
     motion_gust: vec4<f32>,
+    sources: array<Emitter,2>,
+    emission: vec4f,
+    dew: vec4f, // seconds, fall speed, radius, effective count
     atlas_layers: vec4<u32>, // bark, leaf, reserved, reserved
+    /// A contact holds the limbs off rest with no wind to open their sway.
+    contact: vec4<f32>, // posed, reserved, reserved, reserved
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
@@ -169,6 +180,51 @@ fn sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
 /// reads off the surface normal with no key for weak geometry to hide behind.
 fn clay_light(n: vec3<f32>) -> vec3<f32> {
     return mix(u.ground.rgb, u.sky.rgb, 0.5 + 0.5 * n.y);
+}
+
+// A soft sphere's projected area falls as inverse distance squared.
+// Inside the source the incident hemisphere becomes isotropic.
+fn bloom_light(world: vec3f, n: vec3f) -> vec3f {
+    var sum = vec3f(0.0);
+    for (var i=0u; i<2u; i++) {
+        let s = u.sources[i];
+        if (s.colour.w > 0.0) {
+            let to = s.sphere.xyz - world;
+            let r2 = s.sphere.w * s.sphere.w;
+            let area = r2 / (r2 + dot(to,to));
+            let facing = saturate(dot(n,to) * inverseSqrt(r2 + dot(to,to)));
+            sum += s.colour.rgb * (s.colour.w * area * mix(facing,1.0,area));
+        }
+    }
+    return sum;
+}
+
+// Integrate (1 + distance²)^(-5/2) in crown radii along the visible
+// ray. With q = 1 + perpendicular² the normalized primitive is
+// w*(1.5 - 0.5*w²)/q², w = x/sqrt(q+x²).
+fn airlight(ray: vec3f, far: f32) -> vec3f {
+    var sum = vec3f(0.0);
+    for (var i=0u; i<2u; i++) {
+        let s = u.sources[i];
+        if (s.haze.x > 0.0) {
+            let to = (s.sphere.xyz - u.eye.xyz) / s.sphere.w;
+            let mid = dot(ray,to);
+            let across = to - ray * mid;
+            let q = 1.0 + dot(across,across);
+            let end = far / s.sphere.w - mid;
+            let x = vec2f(end,mid);
+            let w = x * inverseSqrt(q + x*x);
+            let integral = dot(w,vec2f(1.5) - 0.5*w*w);
+            sum += s.colour.rgb * (s.haze.x * 0.5 * integral / (q*q));
+        }
+    }
+    return sum;
+}
+
+fn veil(world: vec3f) -> vec3f {
+    let delta = world - u.eye.xyz;
+    let d = max(length(delta),1e-6);
+    return airlight(delta/d,d);
 }
 
 /// What a surface of this normal takes from everything that is not the sun:
