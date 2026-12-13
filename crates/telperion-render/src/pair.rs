@@ -84,7 +84,6 @@ pub(crate) fn draw(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use telperion_core::{presets::Preset, supernatural::BloomLight};
 
     fn tree(width: f64, height: f64) -> Bounds {
         Bounds {
@@ -190,38 +189,5 @@ mod tests {
                 / (matrix[3] * x as f32 + matrix[7] * 15.0 + matrix[15])
         };
         assert!(clip_x(0.0) < 0.0 && clip_x(offset.x) > 0.0);
-    }
-
-    fn gain(rows: BloomLight, seconds: f64) -> f64 {
-        crate::light::cycle(rows, seconds)
-    }
-
-    /// When a family's light is fullest, from its authored period and phase.
-    fn peak(rows: BloomLight) -> f64 {
-        (1.0 - rows.phase).rem_euclid(1.0) * rows.period
-    }
-
-    #[test]
-    fn the_shipped_pair_mingles_at_the_quarters_between_its_peaks() {
-        let silver = Preset::Telperion.parameters().supernatural.applied().light;
-        let gold = Preset::Laurelin.parameters().supernatural.applied().light;
-        let period = silver.period;
-        let (first, second) = (peak(silver), peak(gold));
-        assert_eq!((second - first).abs(), period / 2.0);
-        assert!(gain(silver, first) > 0.99 && gain(gold, first) < gain(silver, first));
-        assert!(gain(gold, second) > 0.99 && gain(silver, second) < gain(gold, second));
-        for mingling in [first + period / 4.0, second + period / 4.0] {
-            let (a, b) = (gain(silver, mingling), gain(gold, mingling));
-            assert!((a - b).abs() < 1e-12, "the gains cross at {mingling} s");
-            assert!(a > gain(gold, first) && a < 1.0);
-        }
-        // Past the period the light is where it was, and before zero too.
-        for seconds in [3.0, 7.0, 19.5] {
-            for rows in [silver, gold] {
-                let at = gain(rows, seconds);
-                assert!((gain(rows, seconds + 2.0 * period) - at).abs() < 1e-12);
-                assert!((gain(rows, seconds - period) - at).abs() < 1e-12);
-            }
-        }
     }
 }

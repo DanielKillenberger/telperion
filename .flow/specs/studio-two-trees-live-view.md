@@ -44,7 +44,7 @@ Out: preset morphology and optics (`two-trees-tolkien-redesign`), tab names (`st
 - **The dusk is PR #207's**, not the darker scene the draft took from fn-232's RESULT: it is the sky the redesigned trees were judged under and the one the replaced modal showed. It is Studio data laid over the current scene and taken off on the way back.
 - **Phone header.** At 390 px the header's first row cannot hold a fourth item, so the entry sits on its last row beside the credit, at every drawer state. The pair's own controls are 44 px.
 - **`tests/browser/render.mjs` is not extended.** It is Chromium-only, and Chromium is refused a device on this desk (see Friction), so a flow added to it could not be run. The live proof was driven in headless Firefox instead; its method is in the evidence summary.
-- **Checked before writing.** The four instants and the counterphase relation were read off the shipped rows by a test, not assumed. The pair's draw cost was separated from the page's: see R9 in the evidence.
+- **Checked before writing.** The four instants and the counterphase relation were read off the shipped rows by a test (`apps/studio/two-trees.test.ts`), not assumed. The pair's draw cost was separated from the page's: see R9 in the evidence.
 
 Evidence: [RESULT.md](../evidence/studio-two-trees-live-view/RESULT.md).
 
@@ -54,7 +54,7 @@ None.
 
 ## Digest
 
-[inferred] The performance floors of R9, the work bounds of R8 and the still list of R11 come from the draft, not from Daniel. R9 is not met as written on this desk: the only browser that got a hardware adapter composites the page in software. Everything else is as he approved it on 13 Dec 2026.
+[inferred] The performance floors of R9, the work bounds of R8 and the still list of R11 come from the draft, not from Daniel. R9 is not met as written on this desk: the only browser that got a hardware adapter composites the page in software. The host kept its thresholds on 13 Dec 2026 and left R9 open, to be measured on a hardware-composited browser. Everything else is as he approved it on 13 Dec 2026.
 
 ## Friction
 

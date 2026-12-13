@@ -6,12 +6,13 @@
 
 | Check | Result |
 |---|---|
-| `cargo test --profile ci -p telperion-render --lib -- pair:: camera:: redraw:: light::tests` | 28 passed |
+| `cargo test --profile ci -p telperion-render --lib -- pair:: camera:: redraw:: light::tests` | 27 passed |
 | `cargo test --profile ci -p telperion-render --test bloom_light` (RTX 3080, serial) | 3 passed, 2.5 s |
 | `generation_limit_guard`, `compile_size` | passed |
 | `npm run render:build`, `npx tsc --noEmit` | clean |
 | `npx vitest run packages/render apps/studio` | 204 passed in 19 files |
 | `cargo fmt --check` | clean |
+| `scripts/gate.py` under `telperion-heavy 8 --threads 4` | package, node, core and Wasm suites green; render and tune suites not green on this desk (see Gate) |
 
 ## Live proof
 
@@ -22,7 +23,7 @@ Sheets: [four phases, 1280×900](phases-desktop.jpg) · [overlap from each side,
 - **R1.** One press from the header at both sizes. Before entry the Studio held a beech at seed 7, bare view, camera turned by hand; after Back to Studio the screenshot differs from the one before by 28 pixels of 1,152,000 on desktop and 48 on the phone, all in the build-time figure.
 - **R2, R8.** `window.telperionLiveDevices` was 1 after entry, after return, and after ten enter and exit cycles. The stage test holds the single frame handle, no submission during 100 seeks and playback, and no callback scheduled when held and calm.
 - **R3, R5, R10.** `a_pair_shares_light_both_ways_and_one_seekable_clock`: light crosses in both directions onto a neutral partner, two neutral trees do not change with time, dew moves with the clock and returns exactly, and differing scenes and non-whole views are refused.
-- **R4.** Phase jumps showed `Silver Peak · 0.0 s`, `First Mingling · 7.0 s`, `Gold Peak · 14.0 s`, `Second Mingling · 21.0 s`, with matching `aria-valuetext`. `the_shipped_pair_mingles_at_the_quarters_between_its_peaks` derives them from the rows.
+- **R4.** Phase jumps showed `Silver Peak · 0.0 s`, `First Mingling · 7.0 s`, `Gold Peak · 14.0 s`, `Second Mingling · 21.0 s`, with matching `aria-valuetext`. `apps/studio/two-trees.test.ts` derives the four instants from the shipped rows, and `light::tests::the_two_lights_cross_twice_and_repeat` holds the equal gains at both crossings for any rows.
 - **R6.** Telperion beside Oregon white oak drew with the clock kept and the four phase buttons gone.
 - **R7.** Both crowns whole at both sizes on opening. After orbit and zoom, Frame both returned a picture within 344 pixels of the opening one on desktop (the button's hover) and 1,751 on the phone.
 - **R11.** All twenty stills looked at. Silver and gold read apart, dew falls under the tree at its peak, the ground carries each light, each crown hides the other from its own side. No console error or WebGPU validation error at either size.
@@ -46,8 +47,24 @@ Desktop, 1280×672 canvas at pixel ratio 1, quiet desk.
 
 Entry took 2.3 s cold and 2.1 s warm; the return took 1.0 s.
 
-The pair's draw holds the display's 17.1 ms. The misses are the browser's: a frame that changes the page and presents the canvas together takes Firefox's software compositor three to five refreshes, and every seek is such a frame. The median passes, p95 is 0.3 ms over and seek p95 1 ms over. On a hardware-composited browser this needs measuring again; none on this desk gets a device.
+The pair's draw holds the display's 17.1 ms. The misses are the browser's: a frame that changes the page and presents the canvas together takes Firefox's software compositor three to five refreshes, and every seek is such a frame. The median passes, p95 is 0.3 ms over and seek p95 1 ms over. On a hardware-composited browser this needs measuring again. The host kept the thresholds and approved this disposition on 13 Dec 2026: R9 stays open, the review finding on it (S7) is declined for this reason, and the pull request carries the re-measurement as its open item. The host's Chromium flag set (FRICTION.md, 9) was not measured: the card was held by other sessions and the desk stood at load 77.
+
+## Gate
+
+Two runs, both on a card other sessions were drawing on.
+
+- **Run 1** (`5f2c58d13`, four tests at once): package check 4 s, node 55 s, core without geometry 60 s, test run 196 s. 288 tests failed, 287 of them with `the GPU device was refused on the device request: Parent device is lost` (kernel `NV_ERR_STATE_IN_USE`, the driver's two-device cap).
+- **Run 2** (`658a76653`, the failed set alone, one test at a time): 133 of 145 passed. Ten were refused a device again (`thinning` 2, `timing` 2, `transmission`, `twig_coverage` 2, `wind_motion`, `telperion-tune::pictures` 2) while this session's own Chromium probe was on the card. One was a real failure: `conformance::the_renderer_library_never_names_a_family`, because two unit tests added under `src/` read the shipped rows through `telperion_core::presets`. They now use rows written in the test, and the one in `pair.rs` that repeated `the_two_lights_cross_twice_and_repeat` is deleted. The conformance test passes.
+
+The core and Wasm suites hold green receipts. The render and tune suites have none: the host stopped further local GPU runs while another session's renders hold the card, and GitHub Actions carries the full suite.
+
+## Review
+
+Codex (`gpt-6.3-astra`), three lenses in round 1 and the correctness reviewer after it.
+
+- Round 1 on `5f2c58d13`: NEEDS_WORK, six findings, all fixed in `658a76653`.
+- Round 2 on `658a76653`: the six resolved; S7 (R9's thresholds not shown met) open, declined as above.
 
 ## Not done
 
-`tests/browser/render.mjs` has no paired flow: it is Chromium-only and could not be run here. The gate and review results are in the pull request.
+`tests/browser/render.mjs` has no paired flow: it is Chromium-only and could not be run here. Later review rounds are in the pull request.

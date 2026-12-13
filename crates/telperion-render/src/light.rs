@@ -31,7 +31,7 @@ pub(crate) struct Bloom {
 /// How full a crown's light is at this presentation time, from one down to
 /// what its cycle's depth leaves: a raised cosine of the authored period,
 /// offset by the family's phase, the same at any whole number of periods.
-pub(crate) fn cycle(p: BloomLight, seconds: f64) -> f64 {
+fn cycle(p: BloomLight, seconds: f64) -> f64 {
     if p.period == 0.0 || p.depth == 0.0 {
         return 1.0;
     }
@@ -128,11 +128,18 @@ mod tests {
 
     #[test]
     fn dew_falls_on_unwrapped_time_while_the_light_repeats() {
-        let rows = telperion_core::presets::Preset::Telperion
-            .parameters()
-            .supernatural
-            .applied()
-            .light;
+        let rows = BloomLight {
+            red: 0.8,
+            green: 0.9,
+            blue: 1.0,
+            strength: 6.0,
+            period: 28.0,
+            depth: 0.9,
+            drops: 0.5,
+            fall_speed: 1.5,
+            drop_size: 0.03,
+            ..Default::default()
+        };
         let bounds = Bounds {
             min: Vec3::new(-10.0, 0.0, -10.0),
             max: Vec3::new(10.0, 30.0, 10.0),
