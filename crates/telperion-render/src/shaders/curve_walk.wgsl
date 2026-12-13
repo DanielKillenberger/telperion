@@ -130,9 +130,9 @@ fn oval_load(radius: f32) -> f32 {
 fn sides(rho: f32, error: f32, b: f32, oval: f32) -> u32 {
     var exact = 3.0;
     if (rho > error) { exact = PI / acos(1.0 - error / rho); }
-    // On nearly vertical wood, adding the oval contribution to one
-    // can round it away in f32 and skip the curvature bound entirely.
-    if (b > 1.0 || oval > 0.0) {
+    // On nearly vertical wood, f32 can round 1 + oval back to one.
+    // The CPU's f64 sum exceeds one only above half an ulp at one.
+    if (b > 1.0 || oval > 0x1p-53) {
         let curvature = b * (1.0 + oval);
         exact = max(exact, TAU * sqrt(rho * curvature / (8.0 * error)));
     }

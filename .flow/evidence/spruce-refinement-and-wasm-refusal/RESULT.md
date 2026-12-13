@@ -79,3 +79,14 @@ passed all five GPU tests. The 40 × 30 view again chose scale 4.
 Both sides emitted 14,016 vertices, 474 tube triangles and 10,056 ribbon
 triangles. Maximum position error was 9.54 × 10⁻⁷ m. The minimum
 normal cosine printed as 1.000000.
+
+## Oval correction at the CPU rounding boundary
+
+The first correction passed the existing test but the fifth review
+identified the reverse mismatch at an even smaller tilt. The companion
+test on 3570e7a65 failed with 26 GPU vertices against 14 CPU vertices.
+The shader now compares the oval term with 2⁻⁵³, half the gap between
+one and the next f64 value. At the midpoint the CPU rounds to one.
+The six curve tests passed together with the same original counts.
+The two new 20 mm ring cases produced six and twelve sides respectively
+at one and two f32 epsilons of tilt, matching the CPU.

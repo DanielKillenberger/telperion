@@ -51,6 +51,13 @@ the shader. This preserves the CPU curvature bound even when the sum
 rounds to one in f32. The existing coarse-view test reproduced the
 failure independently.
 
+R5 identified S4 on a still smaller tilt. A two-ring GPU case
+reproduced the inverse discrepancy. At one f32 epsilon of tilt, the
+computed oval contribution is too small to change the CPU sum.
+At twice that tilt, it changes the sum. The shader needs the same
+round-to-nearest boundary as the CPU when deciding whether the
+curvature bound applies.
+
 ## Friction
 
 On 13 Dec, two inline Node probes lost stdin through the local queue
@@ -67,6 +74,8 @@ The reviewer flagged a pre-existing reference to age 118 in
 `docs/native-entry.md` as informational. The fixture previously used 70.
 
 Flow-Review: f7639af7bd05d3f72fbfd20f197f0c0aae867148 SHIP round=4 by=openai/gpt-6.3-astra family=same lenses=1/1 declined=-
+
+Flow-Review: e5e17fb1df2591aa5bc15811f4b855d365180dfa NEEDS_WORK round=5 by=openai/gpt-6.3-astra family=same lenses=1/1 declined=-
 
 ## Digest
 
