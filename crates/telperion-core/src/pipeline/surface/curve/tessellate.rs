@@ -275,7 +275,14 @@ impl Curve {
                 None => self.vertex(&ring.point, angle, ring.slope, root),
             };
             let bark = if root {
-                self.collar_bark(position)
+                // Use the index at the wrap. The computed angle at the
+                // underside can round to opposite sides of π on the GPU.
+                let turn = if k > ring.sides / 2 {
+                    angle - std::f64::consts::TAU
+                } else {
+                    angle
+                };
+                self.collar_bark(position, &ring.point, turn)
             } else {
                 None
             };
@@ -379,7 +386,7 @@ impl Curve {
 
     // The trunk starts on +X and turns towards -Z. Recover its nominal
     // (pre-fluting) radius for bark, extending height out past the foot.
-    fn collar_bark(&self, pos: Vec3) -> Option<([f64; 2], f64)> {
+    fn collar_bark(&self, pos: Vec3, p: &CurvePoint, turn: f64) -> Option<([f64; 2], f64)> {
         let trunk = self.runs.first().filter(|r| r.trunk)?;
         let foot = self.run_points(trunk)[0].radius;
         let d = pos.x.hypot(pos.z);
@@ -394,7 +401,14 @@ impl Curve {
             let flute = self.lobe_depth * super::super::section::fluting(d, self.lobe_depth);
             radius /= 1.0 + flute * phase.cos_fixed();
         }
-        Some(([pos.y - (d - foot).max(0.0), angle], radius.min(foot)))
+        // Blend arc lengths rather than angles. A turn on a thin
+        // lateral covers far less bark than the same turn on the stem.
+        let gap = (d - foot).max(0.0);
+        let t = crate::math::smoothstep(0.0, 0.75 * foot, gap);
+        let bark_radius = radius.min(foot) * (1.0 - t) + p.radius * t;
+        let around = angle - turn * (p.radius * t / bark_radius);
+        let along = (pos.y - gap) * (1.0 - t) + (foot - p.along) * t;
+        Some(([along, around], bark_radius))
     }
 
     // Match collar.wgsl. Fit a cone through the foot and first exposed

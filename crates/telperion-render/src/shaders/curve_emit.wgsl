@@ -163,7 +163,8 @@ fn emit_ring(r: u32) {
             if (is_root) { at[1] = collar_normal(at[0], at[1], p.radius, collar); }
             var bark = vec3f(p.along, angle, p.radius);
             if (is_root && collar.x > 0.0 && dot(at[0].xz, at[0].xz) > 0.0) {
-                bark = collar_bark(at[0], collar.x, cfg.lobes, cfg.lobe_depth, TAU * cfg.twist_rate / cfg.height);
+                bark.y = select(angle, angle - TAU, k > sides / 2u);
+                bark = collar_bark(at[0], collar.x, bark, cfg.lobes, cfg.lobe_depth, TAU * cfg.twist_rate / cfg.height);
             }
             put(v + k, at[0], at[1], bark.x, bark.y, bark.z);
         }

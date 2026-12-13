@@ -1132,6 +1132,9 @@ fn bark_distance_covers_the_exposed_root_crest() {
     let built = pipeline::build(&oak, Request::mesh()).unwrap();
     let curve = built.outputs.curve.as_ref().unwrap();
     let r = built.skeleton.tree.nodes[0].radius;
+    let foot = &curve.run_points(&curve.runs[0])[0];
+    assert_eq!(foot.normal, Vec3::X);
+    assert_eq!(foot.binormal, -Vec3::Z);
     let mut worst = 0.0_f64;
     for run in curve.runs.iter().filter(|run| run.root) {
         for pair in curve.run_points(run).windows(2) {

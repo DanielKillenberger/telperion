@@ -484,7 +484,8 @@ fn emit_ring_vertices(
         if (is_surface_root && collar.x > 0.0 && dot(pos.xz, pos.xz) > 0.0) {
             nrm = collar_normal(pos, nrm, base_r, collar);
             // Forest wood uses the actual width, including flutes.
-            bark = collar_bark(pos, collar.x, 0u, 0.0, 0.0);
+            bark.y = select(angle, angle - TAU, k > sides / 2u);
+            bark = collar_bark(pos, collar.x, bark, 0u, 0.0, 0.0);
         }
         write_vertex(v_start + k, pos, nrm, bark.x, bark.y, bark.z, clear, tree_id, local_limb);
     }
