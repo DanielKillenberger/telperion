@@ -22,16 +22,19 @@ at age 8, while `source_prefix` still reported a full crown.
 - **R3:** `Detail::FULL` and every shipped preset at the 14 mm floor stay
   byte for byte. All existing assertions and tolerances stay as written,
   including `retaining_short_internodes_does_not_enable_coarse_blooms`.
-- **R4:** `[inferred]` A fork below the floor also stays on a primary
-  that is itself above the floor. The same drop thinned those crowns.
+- **R4:** Withdrawn in review round 1. It kept below-floor forks on long
+  primaries too, which changed shipped presets at in-between floors.
 - **R5:** `[inferred]` Bloom seats are the same set at every floor as
   before the change.
+- **R6:** Every shipped preset stays byte for byte at in-between floors
+  as well, checked at 1.5 mm.
 
 ## Boundaries
 
 The change is the fork drop in `twigs.rs` and the density test. Presets,
-the packer, tolerances and the collapse of long primaries stay as they
-are. No species branch and no cap. The branch stays local and unpushed.
+the packer, tolerances and everything a long primary does at any floor
+stay as they are. No species branch and no cap. The branch stays local
+and unpushed.
 
 ## Decision Context
 
@@ -41,10 +44,10 @@ internodes below the floor. Its forks were still dropped by
 fork is at least 10 cm long against a primary of at most 6 cm, so the
 forks held 94% to 98% of the sprays.
 
-**Fix.** A fork now leaves only with the joint that seats it. The drop
-is deleted, so a retained primary builds the same twig as full detail.
-Every fork on a short primary is under 28 cm and was already one
-straight step, so each costs one node.
+**Fix.** A short primary keeps its forks with its joints, on the same
+36 cm switch that already keeps the joints. Its twig is then the full
+twig at every floor. Each of its forks is under 28 cm and was already
+one straight step, so each costs one node.
 [Measurements](../evidence/short-forked-spruce-coarse-density/RESULT.md)
 show equal counts at every floor for reaches from 5 to 35.9 cm.
 
@@ -52,22 +55,21 @@ show equal counts at every floor for reaches from 5 to 35.9 cm.
 capacity to an edge shorter than 95% of a shootlet, so a 25 mm primary
 edge cannot hold the fork's sprays at any weight.
 
-**Rejected: straightening a two-step fork.** Above-floor primaries carry
-forks of 28 cm or more as two internodes. One merged edge would pass
-`len_ramp` where neither internode does and add sprays the full tree
-lacks. These forks keep both steps. Production requests only floors 0
-and 14 mm, where every long primary already collapses.
+**Withdrawn: keeping every below-floor fork.** The first fix deleted the
+drop for long primaries as well. Review round 1 (S1) held it against the
+request to preserve all shipped presets: at 1.5 mm it moved the age-25
+preset spruce from 9,266 to 11,325 sprays and from 9,294 to 13,675
+nodes. Long primaries now behave exactly as before.
 
-**R4 changes shipped presets between the two production floors.** At
-1.5 mm the age-25 preset spruce goes from 9,266 to 11,325 sprays against
-11,193 at full detail, on 13,675 nodes instead of 9,294.
+**Not covered: long primaries.** Two ranges stay outside 25% and predate
+this change. Both need a design decision; the evidence file states the
+numbers and a proposal.
 
-**Not covered: long primaries off the preset.** A primary of 36 cm or
-more still collapses to one edge with the weight formula of
-`spruce-refinement-and-wasm-refusal`. At the 14 mm floor and age 25 it
-draws 43% of the full count at reach 0.36 with forks 0.94, and 144% with
-no forks. The preset's own reach stays inside 25%. This predates the
-change and needs a design decision; the evidence file states a proposal.
+- Collapsed below the floor, away from the preset's reach: at 14 mm and
+  age 25 a 36 cm reach draws 43% of the full count with forks 0.94 and
+  144% with none.
+- Above the floor with forks below it: at 1.5 mm the preset spruce draws
+  61% of the full count at age 8 and 83% at age 25.
 
 ## Friction
 
@@ -78,23 +80,25 @@ Fixed in this change.
 
 ## Review
 
-Flow-Review lines follow each round.
+Round 1 found S1, fixed in `d99f7d680` by narrowing the change to short
+primaries. The reviewer's sandbox is read-only, so the review was static.
+
+Flow-Review: c5ee338d25909392054c56983ebdb45bb98b0681 NEEDS_WORK round=1 by=openai/gpt-6.3-astra family=other lenses=1/1 declined=-
 
 ## Digest
 
-`[inferred]` R4 keeps below-floor forks on above-floor primaries; R5
-keeps bloom seats unchanged.
+`[inferred]` R5 keeps bloom seats unchanged.
 
-A fork is dropped only together with its joint, so a short primary's
-coarse twig equals its full twig.
+A short primary keeps the forks on its retained joints, so its coarse
+twig equals its full twig.
 
 | | |
 |---|---|
 | R1 | density, prefix: 5 cm reach, forks 0 and 0.94, ages 8/25/50 |
 | R2 | contact under 0.5 mm at both floors |
-| R3 | full detail and shipped 14 mm output unchanged |
-| In | fork drop in `twigs.rs`, density test |
-| Out | packer, presets, long-primary collapse |
+| R3, R6 | full detail and shipped presets unchanged at every floor |
+| In | fork drop on short primaries in `twigs.rs`, density test |
+| Out | packer, presets, long primaries |
 
-No open questions for this spec. The long-primary finding goes to the
+No open questions for this spec. The two long-primary findings go to the
 host as a recommendation.
