@@ -23,15 +23,20 @@ function wasmBesideEntry(): Plugin {
 }
 
 /* `vite build` emits the LIBRARY (`telperion.js`, `core.js`, `presets.js`,
- * `field.js`, `voxelize.js` + `telperion.wasm`): src/index.ts (the
+ * `field.js`, `voxelize.js`, `three.js` + `telperion.wasm`): src/index.ts (the
  * engine-agnostic generator core, presets, wood normal decoder and packed
  * leaf helpers), src/field/index.ts (the slim growth-and-field entry a
  * consumer imports without the rest, with the example voxelizer beside it as
  * its own entry), and src/browser/presets.ts (the presets as plain data with
  * no Wasm, fn-317). `telperion.wasm` is placed beside the entries by
  * `scripts/build-wasm.mjs` and fetched at run time, never inlined. The
- * library has no runtime dependencies, so nothing is left external. */
-const CORE = /\/src\/(browser\/(core|wire)\.ts|wasm-source\.ts)$/;
+ * library has no runtime dependencies. Its one optional peer is Three.js,
+ * for `telperion/three`: that entry is the workspace's adapter
+ * (packages/three/three.ts, the one source of it), with `three` and
+ * `telperion` left as the imports they are, so it carries none of either
+ * and reads the package's main entry by the package's own name. */
+const EXTERNAL = [/^three($|\/)/, "telperion"];
+const CORE = /\/src\/(browser\/(core|motion|wire)\.ts|wasm-source\.ts)$/;
 /* The presets compute their constants and touch nothing else; marked so,
  * an entry that never reads them (the field) does not import their chunk
  * for its side effects (fn-366, lever e). */
@@ -47,16 +52,19 @@ export default defineConfig({
         presets: fileURLToPath(new URL("./src/browser/presets.ts", import.meta.url)),
         field: fileURLToPath(new URL("./src/field/index.ts", import.meta.url)),
         voxelize: fileURLToPath(new URL("./src/field/voxelize.ts", import.meta.url)),
+        three: fileURLToPath(new URL("./packages/three/three.ts", import.meta.url)),
       },
       formats: ["es"],
       fileName: (_format, entry) => `${entry}.js`,
     },
     emptyOutDir: false,
-    // What the main and field entries share — the core's engine, the
-    // parameters' serializer and the Wasm loader — is `core.js`. The presets
+    // What the main and field entries share — the core's engine with the
+    // motion handle it builds, the parameters' serializer and the Wasm
+    // loader — is `core.js`. The presets
     // stay their own entry (`presets.js`), not drawn into `core.js` by its
     // re-export, so a field page never fetches the presets.
     rollupOptions: {
+      external: EXTERNAL,
       treeshake: { moduleSideEffects: id => !PURE.test(id) },
       output: { chunkFileNames: "[name].js", manualChunks: id => chunk.find(([re]) => re.test(id))?.[1] },
     },

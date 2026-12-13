@@ -80,6 +80,13 @@ GPU process can take WebGPU away until a reboot (fn-235).
   builds the core, serves the source on a free port and runs it alone.
   CI's `bindings` job runs it on every run, with no receipt skip. A check
   that needs an adapter does not belong in it.
+- **The moving Three.js tree needs WebGL 2 and no adapter.**
+  `tests/browser/three-motion.mjs` draws a moving oak with `WebGLRenderer`
+  and runs the bend's GLSL through transform feedback against `deformPoint`:
+  `npm run test:three` (`scripts/test-three.mjs`), in a headless Chromium on
+  its software renderer (SwiftShader), beside the binding suite in CI's
+  `bindings` job. With no WebGL 2 context the run is `inconclusive` and
+  fails.
 - **The field suite needs WebGPU.** `tests/browser/field.mjs` grows its
   trees on a WebGPU device in a worker. `npm run rust:test:wasm`
   (`scripts/test-wasm.mjs`) runs it, only in a browser that has WebGPU,
