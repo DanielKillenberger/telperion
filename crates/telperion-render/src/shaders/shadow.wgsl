@@ -4,7 +4,7 @@
 
 struct Light {
     matrix: mat4x4<f32>,
-    caster: vec4<f32>, // stride, square-root scale, wind_blend, padding
+    caster: vec4<f32>, // stride, square-root scale, wind_blend, contact posed
     centre: vec4<f32>, // surface centre, first connector vertex
     box_min: vec4<f32>,    // the box the core quantised leaf positions against
     box_extent: vec4<f32>,
@@ -29,7 +29,7 @@ fn wood(
     @location(4) limb: u32,
 ) -> @builtin(position) vec4<f32> {
     var pos = position;
-    if (light.wind.z > 0.0) {
+    if (light.wind.z > 0.0 || light.caster.w > 0.0) {
         let idx = min(limb, arrayLength(&limbs) - 1u);
         pos = blend_far_wind(position, eval_limb(position, limbs[idx]), light.motion_gust.yzw, light.caster.z).pos;
     }
@@ -59,7 +59,7 @@ fn foliage(
         light.box_extent.xyz,
     );
     var world = placement * vec4<f32>(local, 1.0);
-    if (light.wind.z > 0.0) {
+    if (light.wind.z > 0.0 || light.caster.w > 0.0) {
         // Apply smooth hierarchical limb sway to shadow casters without high-frequency
         // per-leaf flutter, avoiding sub-texel shadow boiling across the canopy.
         let seat = placement[3].xyz;

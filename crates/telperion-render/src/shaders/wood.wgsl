@@ -28,7 +28,7 @@ fn vertex(
     var out: Varying;
     var pos = position;
     var nrm = normal;
-    if (u.wind.z > 0.0) {
+    if (u.wind.z > 0.0 || u.contact.x > 0.0) {
         let idx = min(limb, arrayLength(&limbs) - 1u);
         let xform = blend_far_wind(position, eval_limb(position, limbs[idx]), u.motion_gust.yzw, u.plate_profile.z);
         pos = xform.pos;

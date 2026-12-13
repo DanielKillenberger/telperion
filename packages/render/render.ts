@@ -1,5 +1,6 @@
 import { WebRenderer, type WebGrowth } from "./render/telperion_render.js";
 import { loadModule } from "./module";
+import { packContacts, type Contact } from "./contact";
 import type { Family } from "telperion/presets";
 import { wire } from "telperion/internal/wire";
 
@@ -24,6 +25,8 @@ const MAX_PIXEL_RATIO = 2;
 
 /** Metres, Y up, right-handed - the renderer's own frame. */
 export type Point = readonly [number, number, number];
+
+export { packContacts, type Contact } from "./contact";
 
 /** What went up. The wood goes up as its curve, which the device surfaces
  *  at the screen's error; no CPU wood surface is built to count (fn-351). */
@@ -148,6 +151,11 @@ export interface Renderer {
    *  renderer's own words for a value it will not have, and the sky the
    *  renderer is drawing under stays exactly where it was. */
   setScene(row: SceneRow): void;
+  /** Replaces the spheres pressing on the tree, in its own space; the limbs
+   *  bend away and spring back once released, and `frame` keeps drawing
+   *  until they settle. Throws the renderer's words for an invalid contact,
+   *  keeping the contacts already held. */
+  setContacts(contacts: readonly Contact[]): void;
   /** Puts the camera at the judging pose for what is on the canvas, and
    *  reports where that left it. Null before a tree has been submitted. */
   hero(): Pose | null;
@@ -217,6 +225,7 @@ export async function createRenderer(
     setView: (view) => renderer.setView(view),
     scene: () => JSON.parse(renderer.scene()) as SceneRow,
     setScene: (row) => renderer.setScene(JSON.stringify(row)),
+    setContacts: (contacts) => renderer.setContacts(packContacts(contacts)),
     hero: () => JSON.parse(renderer.heroCamera()) as Pose | null,
     setCamera: ({ position, target }) =>
       renderer.setCamera(position[0], position[1], position[2], target[0], target[1], target[2]),
