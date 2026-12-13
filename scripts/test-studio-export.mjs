@@ -527,7 +527,8 @@ try {
   //    when headless Chromium lacks a WebGPU adapter so the real GrowerDev UI, CSS,
   //    export-worker.ts, and telperion-studio-export.wasm are exercised end-to-end.
   const MOCK_STAGE_ESM = `
-export async function createStage(canvas) {
+export async function createStage(canvas, options) {
+  window.__mockPokeStarted = options?.poke?.started ?? null;
   const ctx = canvas.getContext('2d');
   const drawBackdrop = (label) => {
     if (!ctx) return;
@@ -678,6 +679,45 @@ export async function createStage(canvas) {
     if (stageLayout.collidersOverlapsDock) throw Error(`${vp.name}: Colliders overlaps Dock`);
     if (!stageLayout.exportInsideViewport) throw Error(`${vp.name}: Export .glb clipped outside viewport`);
     if (!stageLayout.collidersInsideViewport) throw Error(`${vp.name}: Colliders clipped outside viewport`);
+
+    // On mobile, verify Push branches hint (initial + reframe) stays strictly below the header
+    if (vp.name === 'mobile') {
+      await uiPage.click('.poke-modes button:nth-of-type(2)');
+      await uiPage.waitForSelector('.poke-hint');
+      const checkPokeHint = async (expectedLabel) => {
+        const check = await uiPage.evaluate(() => {
+          const header = document.querySelector('.gd header')?.getBoundingClientRect();
+          const hint = document.querySelector('.poke-hint')?.getBoundingClientRect();
+          const text = document.querySelector('.poke-hint')?.textContent ?? '';
+          return {
+            headerBottom: header?.bottom ?? 0,
+            hintTop: hint?.top ?? 0,
+            hintRight: hint?.right ?? 0,
+            hintLeft: hint?.left ?? 0,
+            viewportWidth: window.innerWidth,
+            text,
+          };
+        });
+        if (!check.text.includes(expectedLabel)) {
+          throw Error(`mobile: expected poke hint "${expectedLabel}", got "${check.text}"`);
+        }
+        if (check.hintTop < check.headerBottom) {
+          throw Error(`mobile: poke hint "${expectedLabel}" overlaps header (${JSON.stringify(check)})`);
+        }
+        if (check.hintLeft < 0 || check.hintRight > check.viewportWidth) {
+          throw Error(`mobile: poke hint "${expectedLabel}" overflows viewport (${JSON.stringify(check)})`);
+        }
+      };
+      await checkPokeHint('Drag across a branch');
+      if (usedMockStage) {
+        await uiPage.evaluate(() => window.__mockPokeStarted?.(true));
+        await uiPage.waitForFunction(
+          () => document.querySelector('.poke-hint')?.textContent?.includes('Reframe'),
+        );
+        await checkPokeHint('Reframe the tree');
+      }
+      await uiPage.click('.poke-modes button:nth-of-type(1)');
+    }
 
     // Toggle Colliders ON -> wait for real Wasm fit readout
     await uiPage.click('button.colliders-pill');
