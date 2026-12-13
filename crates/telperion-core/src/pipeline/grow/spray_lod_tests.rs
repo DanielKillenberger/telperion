@@ -7,8 +7,8 @@ use crate::pipeline::foliage::{build_element, Element};
 use crate::pipeline::{self, Request};
 use crate::presets::Preset;
 
-fn build_spruce_element() -> Element {
-    let mut f = Preset::NorwaySpruce.parameters();
+fn conifer_element(preset: Preset) -> Element {
+    let mut f = preset.parameters();
     f.age = 20.0;
     f.skeleton.seed = 1;
     pipeline::build(
@@ -18,10 +18,10 @@ fn build_spruce_element() -> Element {
             ..Request::default()
         },
     )
-    .expect("spruce builds")
+    .expect("conifer builds")
     .outputs
     .element
-    .expect("spruce element")
+    .expect("conifer element")
 }
 
 /// One-sided triangle optical area of one LOD index slice.
@@ -307,7 +307,7 @@ fn screen_green_vs_twig_coverage(
 
 #[test]
 fn conifer_lod_conserves_optical_area_and_projected_silhouette() {
-    let elem = build_spruce_element();
+    let elem = conifer_element(Preset::NorwaySpruce);
     assert!(elem.levels.len() >= 4);
 
     let views = [
@@ -443,7 +443,13 @@ fn cpu_thin_radius(elem: &Element) -> f64 {
 
 #[test]
 fn conifer_distance_sweep_avoids_mid_lod_brown_cliff() {
-    let elem = build_spruce_element();
+    for preset in [Preset::NorwaySpruce, Preset::ScotsPine] {
+        println!("{preset:?}");
+        distance_sweep(conifer_element(preset));
+    }
+}
+
+fn distance_sweep(elem: Element) {
     let ppm = 540.0 / (22.5_f64.to_radians()).tan(); // 1080p, 45 deg FOV
     let axis = Vec3::new(
         std::f64::consts::FRAC_1_SQRT_2,
@@ -464,6 +470,7 @@ fn conifer_distance_sweep_avoids_mid_lod_brown_cliff() {
 
     // Baseline fine-shoot (L3) reference green coverage at each distance.
     let fine_idx = elem.levels.len() - 1;
+    let (fine_area, _) = projected_silhouette_and_twig_cover(&elem, fine_idx, axis, 0.0015);
     let mut failures = Vec::new();
     for &(mode, threshold_px, apply_thin) in &[
         ("standalone(0.50px)", 0.50, true),
@@ -510,7 +517,7 @@ fn conifer_distance_sweep_avoids_mid_lod_brown_cliff() {
             let (fine_g_raw, _, _) =
                 screen_green_vs_twig_coverage(&elem, fine_idx, axis, depth, 1.0, apply_thin);
             // Analytic projected area of L3 at this depth in pixels^2 (no raster dropout):
-            let fine_analytic_px = 0.001568 * px * px;
+            let fine_analytic_px = fine_area * px * px;
             println!(
                 "  d={depth:5.0} m -> L{lvl} (kept={kept:.3}, enl={enlarge:.2}x): exp_green={exp_green:6.3} px (L3_raster={fine_g_raw:6.3}, L3_ideal={fine_analytic_px:6.3}), exp_wood={exp_wood:5.3} px, green_share={:.1}%",
                 green_share * 100.0

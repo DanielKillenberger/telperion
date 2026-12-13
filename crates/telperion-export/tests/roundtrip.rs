@@ -213,6 +213,10 @@ fn norway_spruce() {
     preset(Preset::NorwaySpruce);
 }
 #[test]
+fn scots_pine() {
+    preset(Preset::ScotsPine);
+}
+#[test]
 fn european_beech() {
     preset(Preset::EuropeanBeech);
 }

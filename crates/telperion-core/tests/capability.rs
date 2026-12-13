@@ -10,6 +10,7 @@ const PRESETS: &[&str] = &[
     "ordinary",
     "oregon-white-oak",
     "norway-spruce",
+    "scots-pine",
     "european-beech",
     "silver-birch",
     "date-palm",
