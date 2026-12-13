@@ -10,6 +10,8 @@ import { Trees } from "./LookControls";
 import { tabs } from "./GrowerDev";
 import { Dials, Studio } from "./dials";
 import { blend, space } from "./tree-space";
+import { groupColorControls } from "./color";
+import { controls } from "@telperion/render/panel";
 import { presetToParams } from "@telperion/render/family";
 import { normalizeAge, OPENING_PARAMS } from "@telperion/render/params";
 import { shownRows, writeRow } from "@telperion/render/rows";
@@ -89,15 +91,19 @@ describe("drawer", () => {
     const active = render(createElement(Studio, { ...editor, params }));
     params.family.supernatural.enabled = false;
     const natural = render(createElement(Studio, { ...editor, params }));
-    for (const path of ["/material/leafFrontRed", "/canopy/size", "/bloom/open"]) {
+    for (const path of ["/material/leafFront", "/canopy/size", "/bloom/open"]) {
       expect(active).toContain('id="gd-/supernatural' + path + '"');
       expect(natural).toContain('id="gd-' + path + '"');
     }
   });
-  it("renders exactly one field per mature trait apart from the two dock inputs", () => {
+  it("renders exactly one control per mature trait or RGB color triple apart from the two dock inputs", () => {
     const html = render(createElement(Dials, editor));
-    const paths = [...html.matchAll(/id="gd-([^"]+)"/g)].map(m => m[1]);
-    expect(paths.sort()).toEqual(shownRows().map(p => p.path).filter(p => p !== "/age" && p !== "/skeleton/seed").sort());
+    const ids = [...html.matchAll(/id="gd-([^"]+)"/g)].map(m => m[1]);
+    const expected = controls(editor.params.preset).flatMap(g => groupColorControls(g.controls)).map(item => item.id);
+    expect(ids.sort()).toEqual(expected.sort());
+    const covered = controls(editor.params.preset).flatMap(g => groupColorControls(g.controls))
+      .flatMap(item => item.kind === "color" ? [item.red.id, item.green.id, item.blue.id] : [item.id]);
+    expect(covered.sort()).toEqual(shownRows().map(p => p.path).filter(p => p !== "/age" && p !== "/skeleton/seed").sort());
   });
 });
 

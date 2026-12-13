@@ -1,6 +1,13 @@
+import { useEffect, useRef } from "react";
 import type { FrameStats, SceneRow, TimingReport } from "@telperion/render";
+import { SceneColorPicker } from "./ColorPicker";
+import { groupSceneKeys } from "./color";
 import { NumberBox } from "./dials";
 import { describeTiming } from "@telperion/render/timing";
+
+// Retained across tab unmounts in a live browser session (populated only in useEffect, never during SSR).
+let sessionBaseline: SceneRow | null = null;
+const sessionHdrIds = new Set<string>();
 
 const moods = {
   Daylight: [135, 30, 3.064, 2.854, 2.374, 0.6],
@@ -9,13 +16,35 @@ const moods = {
   Backlit: [190, 22, 4, 3.8, 3.2, 1],
 };
 
-export function Lighting({ scene, change }: { scene: SceneRow; change: (patch: SceneRow) => void }) {
+export function Lighting({
+  scene,
+  change,
+  defaults,
+}: {
+  scene: SceneRow;
+  change: (patch: SceneRow) => void;
+  defaults?: SceneRow;
+}) {
+  const initialRef = useRef<SceneRow>(scene);
+  const baseline = defaults ?? sessionBaseline ?? initialRef.current;
+  const hdrIdsRef = useRef<Set<string>>(new Set(sessionHdrIds));
   const groups = new Map<string, string[]>();
   for (const key of Object.keys(scene)) {
     const group = key.match(/^(sun|sky|ground|wind)/)?.[0] ?? "Haze & shadows";
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group)!.push(key);
   }
+  const grouped = Array.from(groups, ([title, keys]) => {
+    const items = groupSceneKeys(keys, scene, hdrIdsRef.current);
+    for (const item of items) {
+      if (item.kind === "color" && item.hdr) hdrIdsRef.current.add(item.id);
+    }
+    return [title, items] as const;
+  });
+  useEffect(() => {
+    if (!defaults && !sessionBaseline) sessionBaseline = { ...initialRef.current };
+    for (const id of hdrIdsRef.current) sessionHdrIds.add(id);
+  }, [defaults, scene]);
   return <>
     <h2>Lighting mood</h2>
     <div className="cards moods">{Object.entries(moods).map(([title, values]) => {
@@ -30,15 +59,19 @@ export function Lighting({ scene, change }: { scene: SceneRow; change: (patch: S
         <input type="range" min={0} max={i ? 90 : 360} value={scene[key]}
           onChange={event => change({ [key]: event.target.valueAsNumber })}/>
       </label>)}
-    {Array.from(groups, ([title, keys]) => <details className="section" key={title}>
-      <summary>{title}</summary>
-      {keys.map(key => <label key={key} className="line dial">
-        {key.replace(/[A-Z]/g, c => " " + c.toLowerCase())}
-        <NumberBox value={scene[key]} change={raw => {
-          if (raw && Number.isFinite(Number(raw))) change({ [key]: Number(raw) });
-        }} />
-      </label>)}
-    </details>)}
+    {grouped.map(([title, items]) => (
+      <details className="section" key={title}>
+        <summary>{title}</summary>
+        {items.map(item => item.kind === "color"
+          ? <SceneColorPicker key={item.id} triple={item} scene={scene} baseline={baseline} change={change} />
+          : <label key={item.key} className="line dial">
+            {item.key.replace(/[A-Z]/g, c => " " + c.toLowerCase())}
+            <NumberBox value={scene[item.key]} change={raw => {
+              if (raw && Number.isFinite(Number(raw))) change({ [item.key]: Number(raw) });
+            }} />
+          </label>)}
+      </details>
+    ))}
   </>;
 }
 
