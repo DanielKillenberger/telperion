@@ -114,14 +114,14 @@ fn surface_lengths_young_wood_wrap_and_plate_drift() {
     let angle = f32(id.x) * 6.2831853 / 4096.0;
     let circle = vec2(cos(angle), sin(angle));
     result[id.x] = vec4(
-        bark_height(circle, 2.0, 0.4, vec2f(0), 0.0),
-        bark_height(circle, 2.0, 0.8, vec2f(0), 0.0),
-        bark_height(circle, 2.0, 0.01, vec2f(0), 0.0),
-        bark_height(circle, 2.19, 0.4, vec2f(0), 0.0));
+        bark_height(circle, 2.0, 0.4, u.bark_detail.w, vec2f(0), 0.0),
+        bark_height(circle, 2.0, 0.8, u.bark_detail.w, vec2f(0), 0.0),
+        bark_height(circle, 2.0, 0.01, u.bark_detail.w, vec2f(0), 0.0),
+        bark_height(circle, 2.19, 0.4, u.bark_detail.w, vec2f(0), 0.0));
     if (id.x == 0u) {
         let wrap = vec2(
-            bark_height(vec2(-1.0, 0.000001), 2.0, 0.4, vec2f(0), 0.0),
-            bark_height(vec2(-1.0, -0.000001), 2.0, 0.4, vec2f(0), 0.0));
+            bark_height(vec2(-1.0, 0.000001), 2.0, 0.4, u.bark_detail.w, vec2f(0), 0.0),
+            bark_height(vec2(-1.0, -0.000001), 2.0, 0.4, u.bark_detail.w, vec2f(0), 0.0));
         result[4096] = vec4(wrap, 0.0, 0.0);
     }
 "#,
@@ -223,12 +223,12 @@ fn either_unresolved_axis_leaves_little_relief_and_furrows_can_close() {
     let along = 1.0 + f32(id.x / 64u) * 0.0027;
     let circle = vec2(cos(angle), sin(angle));
     result[id.x] = vec4(
-        bark_height(circle, along, 0.4, vec2(0.0), 0.0),
-        bark_height(circle, along, 0.4, vec2(0.5, 0.0), 0.0),
-        bark_height(circle, along, 0.4, vec2(0.0, 0.5), 0.0),
+        bark_height(circle, along, 0.4, u.bark_detail.w, vec2(0.0), 0.0),
+        bark_height(circle, along, 0.4, u.bark_detail.w, vec2(0.5, 0.0), 0.0),
+        bark_height(circle, along, 0.4, u.bark_detail.w, vec2(0.0, 0.5), 0.0),
         0.0);
     u.bark_detail.w = 0.0;
-    result[id.x].w = bark_height(circle, along, 0.4, vec2f(0), 0.0);
+    result[id.x].w = bark_height(circle, along, 0.4, u.bark_detail.w, vec2f(0), 0.0);
 "#,
     ) else {
         return;
@@ -266,8 +266,8 @@ fn resolved_scales_survive_until_the_two_pixel_boundary() {
     let along = 1.0 + f32(id.x / 64u) * 0.0027;
     let circle = vec2(cos(angle), sin(angle));
     result[id.x] = vec4(
-        bark_height(circle, along, 0.4, vec2(0.001414), 0.0),
-        bark_height(circle, along, 0.4, vec2(0.006514), 0.0),
+        bark_height(circle, along, 0.4, u.bark_detail.w, vec2(0.001414), 0.0),
+        bark_height(circle, along, 0.4, u.bark_detail.w, vec2(0.006514), 0.0),
         bark_pass(0.5), bark_pass(1.0));
 "#,
     ) else {
@@ -323,7 +323,7 @@ fn revised_profiles_reduce_the_rejected_broad_relief() {
     let x = -0.2 + (f32(id.x % 128u) + 0.5) * (0.4 / 128.0);
     let along = 1.8 + (f32(id.x / 128u) + 0.5) * (0.4 / 128.0);
     let circle = vec2(cos(x / 0.4), sin(x / 0.4));
-    result[id.x] = vec4f(bark_height(circle, along, 0.4, vec2f(0.001), 0.0));
+    result[id.x] = vec4f(bark_height(circle, along, 0.4, u.bark_detail.w, vec2f(0.001), 0.0));
     "#,
         ) else {
             return;
