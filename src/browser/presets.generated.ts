@@ -338,7 +338,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "surface": {
         "flareDepth": 0.004,
         "flareFalloff": 0.016,
-        "flareRadius": 1.76,
+        "flareRadius": 1.7,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0,
@@ -392,10 +392,10 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "roots": {
           "buttress": 1.85,
           "count": 6.85,
-          "exposure": 0.36,
-          "forking": 0.55,
+          "exposure": 0.19,
+          "forking": 0.14,
           "plate": 0.93,
-          "reach": 6.6,
+          "reach": 4.65,
           "sinuosity": 0.98
         },
         "wood": {
@@ -768,7 +768,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "surface": {
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
-        "flareRadius": 1.79,
+        "flareRadius": 1.9,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0,
@@ -820,12 +820,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "whorlStrength": 0
         },
         "roots": {
-          "buttress": 1.2,
+          "buttress": 1.05,
           "count": 6.5,
-          "exposure": 0.42,
-          "forking": 0.32,
+          "exposure": 0.19,
+          "forking": 0.11,
           "plate": 0.85,
-          "reach": 7.2,
+          "reach": 4.65,
           "sinuosity": 0.88
         },
         "wood": {
@@ -1198,7 +1198,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "surface": {
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
-        "flareRadius": 1.72,
+        "flareRadius": 1.75,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0,
@@ -1250,12 +1250,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "whorlStrength": 1
         },
         "roots": {
-          "buttress": 0.55,
+          "buttress": 0.7,
           "count": 7.5,
-          "exposure": 0.5,
-          "forking": 0.58,
+          "exposure": 0.21,
+          "forking": 0.25,
           "plate": 0.76,
-          "reach": 8.4,
+          "reach": 5.65,
           "sinuosity": 0.8
         },
         "wood": {
@@ -1628,7 +1628,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "surface": {
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
-        "flareRadius": 1.95,
+        "flareRadius": 1.96,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0,
@@ -1680,12 +1680,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "whorlStrength": 0
         },
         "roots": {
-          "buttress": 1.32,
+          "buttress": 1.25,
           "count": 7.5,
-          "exposure": 0.62,
-          "forking": 0.4,
+          "exposure": 0.22,
+          "forking": 0.28,
           "plate": 0.88,
-          "reach": 9,
+          "reach": 5.3,
           "sinuosity": 0.5
         },
         "wood": {
@@ -2058,7 +2058,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "surface": {
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
-        "flareRadius": 1.72,
+        "flareRadius": 1.75,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0,
@@ -2110,12 +2110,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "whorlStrength": 0
         },
         "roots": {
-          "buttress": 0.38,
+          "buttress": 0.6,
           "count": 5.5,
-          "exposure": 0.25,
-          "forking": 0.36,
+          "exposure": 0.13,
+          "forking": 0.22,
           "plate": 0.5,
-          "reach": 6.5,
+          "reach": 5.4,
           "sinuosity": 0.9
         },
         "wood": {
@@ -2961,7 +2961,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "surface": {
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
-        "flareRadius": 2.25,
+        "flareRadius": 2.3,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0.1,
@@ -3013,12 +3013,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "whorlStrength": 0
         },
         "roots": {
-          "buttress": 1.98,
+          "buttress": 1.45,
           "count": 7,
-          "exposure": 0.7,
-          "forking": 0.42,
+          "exposure": 0.26,
+          "forking": 0.24,
           "plate": 0.96,
-          "reach": 10,
+          "reach": 5.8,
           "sinuosity": 0.57
         },
         "wood": {
@@ -3489,12 +3489,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "whorlStrength": 0
         },
         "roots": {
-          "buttress": 1.5,
+          "buttress": 1.36,
           "count": 6,
-          "exposure": 0.58,
-          "forking": 0.48,
+          "exposure": 0.25,
+          "forking": 0.23,
           "plate": 0.92,
-          "reach": 9.5,
+          "reach": 5.7,
           "sinuosity": 0.66
         },
         "wood": {
