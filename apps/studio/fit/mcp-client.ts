@@ -6,13 +6,14 @@ import {
   base64Bytes, byteLength, CALL_TIMEOUT_MS, JSON_MAX, KEEPALIVE_MS, SCREENSHOT_MAX, SUBPROTOCOL,
   type Call, type Created, type Image, type Reply,
 } from "../../../workers/mcp/src/protocol";
-import { run, STEPS, type Host } from "./mcp-tools";
+import { metrics, run, STEPS, type Host } from "./mcp-tools";
 
 export type { Host } from "./mcp-tools";
 
 export type Status =
   | { kind: "connecting" }
   | { kind: "waiting" }
+  | { kind: "connected" }
   | { kind: "working"; tool: Call["tool"] }
   | { kind: "applied"; step: number }
   | { kind: "offline"; reason: "disconnected" | "expired" | "replaced" };
@@ -43,24 +44,41 @@ export async function startSession(mcp: string, signal?: AbortSignal): Promise<C
 
 export function prompt(code: string, url: string, notes: string) {
   return [
-    `Help me fit a tree in Telperion Tree Studio and publish it. Use the Telperion MCP server at ${url}`,
-    `(add it as a custom connector or MCP server if you don't have it yet).`,
-    `My live session code is ${code}. Start with get_studio_state and capture_view, read rows with`,
-    `get_dials, change a few rows at a time with apply_patch and capture_view after each change.`,
-    `Record sources with add_research and cite a real source from my notes for any /traits/wood/ row;`,
-    `never invent one. Name the tree with set_tree_metadata and publish with publish_to_library.`,
-    ...(notes.trim() ? ["", "My research notes:", notes.trim()] : []),
+    `Connect to Telperion Tree Studio using the MCP server at ${url}.`,
+    `Add it if needed. My live session code is ${code}.`,
+    `Use get_studio_state to verify the connection, confirm you’re connected, then wait for my next message. Leave Studio unchanged.`,
+    ...(notes.trim() ? ["", "Saved research notes (for when I ask to fit):", notes.trim()] : []),
   ].join("\n");
+}
+
+function isBlank(ctx: CanvasRenderingContext2D, width: number, height: number): boolean {
+  const { data } = ctx.getImageData(0, 0, width, height);
+  if (data.length < 4) return true;
+  let maxAlpha = 0;
+  let varied = false;
+  const r0 = data[0], g0 = data[1], b0 = data[2], a0 = data[3];
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3];
+    if (a > maxAlpha) maxAlpha = a;
+    if (!varied && (data[i] !== r0 || data[i + 1] !== g0 || data[i + 2] !== b0 || a !== a0)) {
+      varied = true;
+    }
+    if (maxAlpha > 0 && varied) return false;
+  }
+  return true;
 }
 
 /** A bounded WebP of the canvas, JPEG where WebP is not encoded. */
 export function encode(canvas: HTMLCanvasElement) {
-  for (const side of [1024, 768, 512]) {
+  for (let i = 0; i < 3; i++) {
+    const side = [1024, 768, 512][i];
     const scale = Math.min(1, side / Math.max(canvas.width, canvas.height));
     const small = canvas.ownerDocument.createElement("canvas");
     small.width = Math.max(1, Math.round(canvas.width * scale));
     small.height = Math.max(1, Math.round(canvas.height * scale));
-    small.getContext("2d")!.drawImage(canvas, 0, 0, small.width, small.height);
+    const ctx = small.getContext("2d")!;
+    ctx.drawImage(canvas, 0, 0, small.width, small.height);
+    if (i === 0 && isBlank(ctx, small.width, small.height)) throw Error("capture-blank");
     for (const type of ["image/webp", "image/jpeg"]) {
       const url = small.toDataURL(type, 0.8);
       if (url.startsWith(`data:${type};base64,`) && base64Bytes(url.slice(url.indexOf(",") + 1)) <= SCREENSHOT_MAX) return url;
@@ -83,6 +101,7 @@ const HINTS: Record<string, string> = {
   "still-publishing": "Studio is still drawing the portrait and posting the tree; call get_studio_state in a moment, where publish.published shows the link. Do not publish again.",
   "pending": "An earlier edit or publication is still running; call get_studio_state in a moment.",
   "studio-hidden": "The Studio tab is in the background, where the browser pauses its drawing. Ask the user to keep Tree Studio visible, for example beside this chat, then try again.",
+  "capture-blank": "The captured frame was empty; keep Tree Studio visible in the foreground and retry capture_view only.",
   "not-ready": "Set the missing names with set_tree_metadata and cite guarded rows with add_research, then publish again.",
 };
 
@@ -113,6 +132,7 @@ export async function answer(host: Host, call: Call): Promise<Reply> {
       } catch (error) {
         reply.screenshot = "unavailable: " + explain(error);
       }
+      if (call.tool === "capture_view") reply.metrics = metrics(host);
     }
     if (Array.isArray(reply.steps) && byteLength(JSON.stringify(reply)) > JSON_MAX) {
       // A long timeline keeps its newest steps.
@@ -146,6 +166,8 @@ export function connect(created: Created, host: Host, status: (status: Status) =
   let keepalive: ReturnType<typeof setInterval> | undefined;
   // Set once the socket closes either way: queued calls and late status stop.
   let ended = false;
+  // Latched on the first successful MCP call so Studio confirms connection.
+  let joined = false;
   socket.onopen = () => {
     status({ kind: "waiting" });
     keepalive = setInterval(() => { if (socket.readyState === 1) socket.send("ping"); }, KEEPALIVE_MS);
@@ -161,8 +183,9 @@ export function connect(created: Created, host: Host, status: (status: Status) =
       const reply = await answer(host, call);
       if (ended || socket.readyState !== 1) return;
       socket.send(JSON.stringify(reply));
+      if (reply.ok) joined = true;
       const edits = STEPS.includes(call.tool) && reply.ok;
-      status(edits ? { kind: "applied", step: host.live().head } : { kind: "waiting" });
+      status(edits ? { kind: "applied", step: host.live().head } : { kind: joined ? "connected" : "waiting" });
     });
   };
   socket.onclose = ({ code }) => {

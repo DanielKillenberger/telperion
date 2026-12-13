@@ -3,6 +3,7 @@
  * restarted or not, can drive the tab. */
 
 import { listPresets } from "./catalogue";
+import { buildEngineGapDraft, extractLiveSnapshot, getPrompt, PROMPTS, type StudioSnapshot, validateEngineGapArgs } from "./engine-gap";
 import { normalizeCode, type LiveTool } from "./protocol";
 import type { Outcome } from "./session";
 import { INSTRUCTIONS, TOOLS } from "./tools";
@@ -27,7 +28,45 @@ async function relay(env: Env, code: string, tool: LiveTool, args: Record<string
   return response.json();
 }
 
+function formatRelayError(raw: string): string {
+  const [kind] = raw.split(":");
+  return ERRORS[kind] ? `${kind}: ${ERRORS[kind]}` : raw;
+}
+
+async function draftEngineGap(env: Env, args: Record<string, unknown>) {
+  const validated = validateEngineGapArgs(args);
+  if (!validated.ok) return failure(validated.message);
+  let snapshot: StudioSnapshot | undefined;
+  const rawCode = validated.data.session_code;
+  if (rawCode !== undefined) {
+    const code = normalizeCode(rawCode);
+    if (!code) {
+      snapshot = {
+        status: "unavailable",
+        session_code: rawCode,
+        error: "invalid session_code format; expected XXXX-XXXX from Studio's AI Fit tab",
+      };
+    } else {
+      try {
+        const outcome = await relay(env, code, "get_studio_state", {});
+        snapshot = outcome.ok
+          ? extractLiveSnapshot(code, outcome.result)
+          : { status: "unavailable", session_code: code, error: formatRelayError(outcome.error) };
+      } catch (err) {
+        snapshot = {
+          status: "unavailable",
+          session_code: code,
+          error: (err as Error)?.message || "relay request failed",
+        };
+      }
+    }
+  }
+  const draft = buildEngineGapDraft(validated.data, snapshot);
+  return { content: [{ type: "text", text: JSON.stringify(draft) }] as Content[] };
+}
+
 async function callTool(env: Env, name: string, args: Record<string, unknown>) {
+  if (name === "draft_engine_gap_issue") return draftEngineGap(env, args);
   const { session_code, ...rest } = args;
   // Official presets need no tab; community trees come from the tab's own site.
   if (name === "list_presets" && session_code === undefined) {
@@ -38,10 +77,7 @@ async function callTool(env: Env, name: string, args: Record<string, unknown>) {
   const code = normalizeCode(session_code);
   if (!code) return failure("session_code must look like K7M4-Q2P9: eight letters and digits from Studio's AI Fit tab.");
   const outcome = await relay(env, code, name as LiveTool, rest);
-  if (!outcome.ok) {
-    const [kind] = outcome.error.split(":");
-    return failure(ERRORS[kind] ? `${kind}: ${ERRORS[kind]}` : outcome.error);
-  }
+  if (!outcome.ok) return failure(formatRelayError(outcome.error));
   const content: Content[] = [{ type: "text", text: JSON.stringify({ session_code: code, ...outcome.result }) }];
   if (outcome.note) content.push({ type: "text", text: outcome.note });
   if (outcome.image) content.push({ type: "image", ...outcome.image });
@@ -73,12 +109,18 @@ export async function handle(env: Env, message: Message): Promise<Response> {
       const asked = params?.protocolVersion;
       return reply(id, { result: {
         protocolVersion: VERSIONS.includes(asked as string) ? asked : VERSIONS[0],
-        capabilities: { tools: { listChanged: false } },
+        capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
         serverInfo: { name: "telperion", title: "Telperion Tree Studio", version: "1.0.0" },
         instructions: INSTRUCTIONS,
       } });
     }
     case "ping": return reply(id, { result: {} });
+    case "prompts/list": return reply(id, { result: { prompts: PROMPTS } });
+    case "prompts/get": {
+      const prompt = getPrompt(params?.name, params?.arguments);
+      if (!prompt.ok) return error(id, -32602, prompt.message);
+      return reply(id, { result: prompt.result });
+    }
     case "tools/list": return reply(id, { result: { tools: TOOLS } });
     case "tools/call": {
       const name = params?.name;

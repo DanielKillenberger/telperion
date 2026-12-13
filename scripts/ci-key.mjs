@@ -54,7 +54,7 @@ export const SUITES = {
       'scripts/gate.py', 'scripts/gate.test.mjs',
       'scripts/studio-bridge.mjs', 'scripts/studio-bridge.d.mts', 'scripts/studio-bridge.test.mjs',
       'package.json', 'package-lock.json',
-      'tsconfig.json', 'tsconfig.build.json', 'vite.config.ts', 'vite.site.config.ts', 'vite.workspace.ts', 'vitest.config.ts',
+      'tsconfig.json', 'tsconfig.build.json', 'tsconfig.three.json', 'vite.config.ts', 'vite.site.config.ts', 'vite.workspace.ts', 'vitest.config.ts',
     ],
   },
 };

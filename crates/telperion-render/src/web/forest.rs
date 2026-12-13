@@ -306,7 +306,7 @@ impl WebForestRenderer {
     /// refused whole and the contacts held stay.
     #[wasm_bindgen(js_name = setContacts)]
     pub fn set_contacts(&self, packed: &[f32]) -> std::result::Result<(), JsValue> {
-        let contacts = crate::Contact::unpack(packed).map_err(js_val)?;
+        let contacts = super::unpack_contacts(packed).map_err(js_val)?;
         self.borrow()?.forest.set_contacts(&contacts);
         Ok(())
     }

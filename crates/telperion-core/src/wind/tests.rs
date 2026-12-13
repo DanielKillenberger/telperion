@@ -1,28 +1,9 @@
 use super::*;
-use telperion_core::{mesh, presets::Preset};
+use crate::{mesh, presets::Preset};
 
 fn eval_limb_cpu(pos: V3, pose: &LimbPose) -> (V3, Quat) {
-    let base_rest = V3(pose.base_rest[0], pose.base_rest[1], pose.base_rest[2]);
-    let base_world = V3(pose.base_world[0], pose.base_world[1], pose.base_world[2]);
-    let base_quat = Quat(
-        pose.base_quat[0],
-        pose.base_quat[1],
-        pose.base_quat[2],
-        pose.base_quat[3],
-    );
-    let dir = V3(pose.dir[0], pose.dir[1], pose.dir[2]);
-    let bend = V3(pose.bend[0], pose.bend[1], pose.bend[2]);
-
-    let rel = pos.sub(base_rest);
-    let proj = rel.dot(dir);
-    let s = (if pose.dir[3] < 0.0 { pos.1 } else { proj } * pose.base_rest[3]).clamp(0.0, 1.0);
-    let axial = dir.scale(proj);
-    let off = rel.sub(axial);
-    let q_chord = Quat::from_rotvec(bend.scale(0.5 * s));
-    let q_tan = Quat::from_rotvec(bend.scale(s));
-    let local = q_chord.rotate(axial).add(q_tan.rotate(off));
-    let world = base_world.add(base_quat.rotate(local));
-    (world, base_quat.mul(q_tan).normalize())
+    let (p, q) = pose.deform([pos.0, pos.1, pos.2]);
+    (V3(p[0], p[1], p[2]), Quat(q[0], q[1], q[2], q[3]))
 }
 
 #[test]
@@ -338,4 +319,52 @@ fn root_vertices_below_ground_stay_stationary_and_ridge_tracks_trunk_at_wind_1()
         palm_pose.base_rest[1], palm_trunk_pt0.y as f32,
         "dormant date-palm must preserve its original buried trunk pivot unchanged"
     );
+}
+
+fn oak_solver() -> (mesh::TreeMesh, WindSolver) {
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 20.0;
+    let built = mesh::drawn(&oak).expect("oak drawn");
+    let mut solver = WindSolver::default();
+    solver.set_tree(&built.curve, built.motion, built.bounds, None, None);
+    (built, solver)
+}
+
+#[test]
+fn a_rest_pose_leaves_every_point_where_it_stands() {
+    let (built, solver) = oak_solver();
+    for (run, &limb) in built.curve.runs.iter().zip(solver.run_to_limb()) {
+        let p = built.curve.run_points(run).last().unwrap().centre;
+        let rest = [p.x as f32, p.y as f32, p.z as f32];
+        let (at, turn) = solver.poses()[limb as usize].deform(rest);
+        let gap = (0..3).map(|k| (at[k] - rest[k]).abs()).fold(0.0, f32::max);
+        assert!(gap < 1e-5, "limb {limb} moves a rest point by {gap} m");
+        assert_eq!(turn, [0.0, 0.0, 0.0, 1.0], "limb {limb} turns at rest");
+    }
+}
+
+#[test]
+fn links_name_each_limb_parent_before_it_and_its_order() {
+    let (_, solver) = oak_solver();
+    let links: Vec<[u32; 2]> = solver.links().collect();
+    assert_eq!(links.len(), solver.poses().len());
+    assert_eq!(links[0], [u32::MAX, 0], "the trunk is a root of order 0");
+    let mut orders = [0usize; 5];
+    for (i, &[parent, order]) in links.iter().enumerate() {
+        orders[order as usize] += 1;
+        if parent == u32::MAX {
+            assert_eq!(order, 0, "limb {i}: a root is a trunk");
+            continue;
+        }
+        assert!(
+            (parent as usize) < i,
+            "limb {i} follows its parent {parent}"
+        );
+        let above = links[parent as usize][1];
+        assert!(
+            order == 0 || order == above + 1,
+            "limb {i} of order {order} sits on a limb of order {above}"
+        );
+    }
+    assert!(orders[1] > 0 && orders[2] > 0, "boughs and their branches");
 }

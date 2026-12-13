@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { route } from "./src/index";
+import { MAX_GITHUB_URL_LENGTH } from "./src/engine-gap";
 import { StudioSession } from "./src/session";
 import { CALL_TIMEOUT_MS, SESSION_TTL_MS, type Created } from "./src/protocol";
 import type { Env, Socket, State } from "./src/types";
@@ -101,11 +102,18 @@ async function live(w: ReturnType<typeof world>, tab = studio()) {
 afterEach(() => vi.useRealTimers());
 
 describe("MCP endpoint", () => {
-  it("initializes, lists six tools and answers the catalogue without a tab", async () => {
+  it("initializes, lists tools and prompts, and answers the catalogue without a tab", async () => {
     const w = world();
     const init = await w.rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
     expect(init.result.protocolVersion).toBe("2025-06-18");
-    expect(init.result.capabilities.tools).toBeDefined();
+    expect(init.result.capabilities.tools).toEqual({ listChanged: false });
+    expect(init.result.capabilities.prompts).toEqual({ listChanged: false });
+    expect(init.result.instructions).toContain("call only get_studio_state");
+    expect(init.result.instructions).toContain("wait for the user's next message");
+    expect(init.result.instructions).toContain("/supernatural/enabled");
+    expect(init.result.instructions).toContain("floret_instances");
+    expect(init.result.instructions).toContain("report-engine-gap");
+    expect(init.result.instructions).toContain("draft_engine_gap_issue");
     expect((await w.rpc("initialize", { protocolVersion: "1999-01-01" })).result.protocolVersion).toBe("2025-11-25");
     const note = await w.fetch("/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) });
     expect(note.status).toBe(202);
@@ -113,9 +121,10 @@ describe("MCP endpoint", () => {
     const { tools } = (await w.rpc("tools/list")).result;
     expect(tools.map((t: { name: string }) => t.name)).toEqual(["get_studio_state", "list_presets", "get_dials", "get_timeline",
       "select_preset", "set_tree_basics", "apply_patch", "revert_to_step", "add_research", "remove_research",
-      "set_view", "set_scene", "capture_view", "set_tree_metadata", "get_publish_payload", "publish_to_library"]);
+      "set_view", "set_scene", "capture_view", "set_tree_metadata", "get_publish_payload", "publish_to_library",
+      "draft_engine_gap_issue"]);
     expect(tools.filter((t: { inputSchema: { required?: string[] } }) => !t.inputSchema.required?.includes("session_code"))
-      .map((t: { name: string }) => t.name)).toEqual(["list_presets"]);
+      .map((t: { name: string }) => t.name)).toEqual(["list_presets", "draft_engine_gap_issue"]);
 
     const { presets } = state(await w.call("list_presets", {}));
     expect(presets).toHaveLength(8);
@@ -176,9 +185,11 @@ describe("Live round trip", () => {
     const read = async (tool: string, args: object = {}) => state(await use(tool, args));
 
     // Inspect and discover.
-    expect(await read("get_studio_state")).toMatchObject({ session_code: created.sessionCode, tree: { name: "European beech" },
-      step: 0, view: "whole", metrics: { height_m: 12.5, foliage_instances: 1200 }, publish: { ready: false } });
+    expect(await read("get_studio_state")).toMatchObject({ session_code: created.sessionCode,
+      tree: { name: "European beech", draft_name: null, base_preset: "european-beech" },
+      step: 0, view: "whole", metrics: { height_m: 12.5, foliage_instances: 1200, floret_instances: 0 }, publish: { ready: false } });
     expect(statuses).toContainEqual({ kind: "working", tool: "get_studio_state" });
+    expect(statuses.at(-1)).toEqual({ kind: "connected" });
     expect((await read("list_presets", { include_community: true })).community[0].id).toBe("hedge-oak-1");
     expect((await read("get_dials", { filter: "/traits/form/" })).total).toBeGreaterThan(5);
 
@@ -316,5 +327,264 @@ describe("Live round trip", () => {
     delete w.env.CREATE_LIMIT;
     expect((await w.fetch("/api/mcp/sessions", { method: "POST" })).status).toBe(500);
     expect((await w.fetch("/api/mcp/sessions", { method: "OPTIONS" })).headers.get("Access-Control-Allow-Origin")).toBe("*");
+  });
+});
+
+function sampleGapArgs(overrides: Record<string, unknown> = {}) {
+  return {
+    target_species: "Weeping willow (Salix babylonica)",
+    missing_capability: "Sustained pendulous shoot droop under gravity",
+    dials_checked: [
+      {
+        path: "/traits/form/tropism",
+        bounds_or_behavior: "-1.0 .. 1.0 | dimensionless",
+        why_insufficient: "At -1.0, higher-order shoots only tilt mildly downward and do not form vertical hanging curtains.",
+      },
+      {
+        path: "/traits/form/shootMaxM",
+        bounds_or_behavior: "0.05 .. 2.0 m",
+        why_insufficient: "Extending shoot length enlarges branches radially instead of producing flexible hanging whips.",
+      },
+    ],
+    boundary_attempts: [
+      {
+        preset: "european-beech",
+        age: 35,
+        seed: 7,
+        patch: { "/traits/form/shootMaxM": 1.2 },
+        observed_result: "Height 12.5 m, foliage_instances 1200, floret_instances 0; crown widened laterally with no hanging curtain.",
+      },
+    ],
+    why_unreachable: "Current shoot tropism lacks progressive flexural droop along slender terminal whips, so no valid dial combination bends distal shoots past horizontal into hanging curtains.",
+    proposed_continuous_fix: "Add a continuous flexural droop trait (e.g. /traits/form/shootDroop, dormant at 0 so existing presets stay identical) applied inside the grow stage proportional to slenderness; acceptance check: 0 matches baseline and > 0 yields downward terminal tangent angles without pops across a walk.",
+    references: [
+      {
+        title: "Hallé, Oldeman & Tomlinson (1978) — Tropical Trees and Forests",
+        url: "https://example.org/halle-1978",
+        excerpt: "Pendulous shoots under Troll/Champagnat architectural variations.",
+      },
+    ],
+    ...overrides,
+  };
+}
+
+describe("Engine-gap prompts and issue drafter", () => {
+  it("lists and serves the report-engine-gap prompt with optional args and rejects bad requests with -32602", async () => {
+    const w = world();
+    const listed = await w.rpc("prompts/list");
+    expect(listed.result.prompts).toHaveLength(1);
+    expect(listed.result.prompts[0]).toMatchObject({
+      name: "report-engine-gap",
+      arguments: [
+        { name: "target_species", required: false },
+        { name: "observed_limitation", required: false },
+      ],
+    });
+
+    const plain = await w.rpc("prompts/get", { name: "report-engine-gap" });
+    expect(plain.result.messages).toHaveLength(1);
+    const plainText: string = plain.result.messages[0].content.text;
+    expect(plainText).toContain("get_dials");
+    expect(plainText).toContain("apply_patch + capture_view + get_studio_state");
+    expect(plainText).toContain("dormant at 0");
+    expect(plainText).toContain("draft_engine_gap_issue");
+    expect(plainText).toContain("NEVER auto-post");
+    expect(plainText).not.toContain("Context (user-supplied data");
+
+    const filled = await w.rpc("prompts/get", {
+      name: "report-engine-gap",
+      arguments: { target_species: "Banyan fig (Ficus benghalensis)", observed_limitation: "No aerial prop roots" },
+    });
+    const filledText: string = filled.result.messages[0].content.text;
+    expect(filledText).toContain("Banyan fig (Ficus benghalensis)");
+    expect(filledText).toContain("No aerial prop roots");
+
+    expect((await w.rpc("prompts/get", { name: "does-not-exist" })).error.code).toBe(-32602);
+    expect((await w.rpc("prompts/get", { name: { toString: null } })).error.code).toBe(-32602);
+    expect((await w.rpc("prompts/get", { name: "report-engine-gap", arguments: null })).error.code).toBe(-32602);
+    expect((await w.rpc("prompts/get", { name: "report-engine-gap", arguments: [] })).error.code).toBe(-32602);
+    expect((await w.rpc("prompts/get", { name: "report-engine-gap", arguments: { unknown: "x" } })).error.code).toBe(-32602);
+    expect((await w.rpc("prompts/get", { name: "report-engine-gap", arguments: { target_species: 42 } })).error.code).toBe(-32602);
+  });
+
+  it("refuses incomplete or unproven engine-gap drafts with actionable guidance", async () => {
+    const w = world();
+    const empty = await w.call("draft_engine_gap_issue", {});
+    expect(empty.isError).toBe(true);
+    const emptyMsg = text(empty);
+    expect(emptyMsg).toContain("target_species");
+    expect(emptyMsg).toContain("dials_checked");
+    expect(emptyMsg).toContain("boundary_attempts");
+    expect(emptyMsg).toContain("why_unreachable");
+    expect(emptyMsg).toContain("proposed_continuous_fix");
+    expect(emptyMsg).toContain("get_dials");
+
+    const emptyArrays = await w.call("draft_engine_gap_issue", sampleGapArgs({
+      dials_checked: [],
+      boundary_attempts: [],
+      why_unreachable: "   \n  ",
+    }));
+    expect(emptyArrays.isError).toBe(true);
+    expect(text(emptyArrays)).toContain("dials_checked");
+    expect(text(emptyArrays)).toContain("boundary_attempts");
+    expect(text(emptyArrays)).toContain("why_unreachable");
+
+    const badAttempt = await w.call("draft_engine_gap_issue", sampleGapArgs({
+      boundary_attempts: [{ preset: "european-beech", age: 0, seed: -1, patch: {}, observed_result: "none" }],
+    }));
+    expect(badAttempt.isError).toBe(true);
+    expect(text(badAttempt)).toContain("boundary_attempts[0].patch");
+    expect(text(badAttempt)).toContain("boundary_attempts[0].age");
+    expect(text(badAttempt)).toContain("boundary_attempts[0].seed");
+
+    // JSON.parse('{"__proto__":1}') must never silently drop its property and pass as an empty patch.
+    const protoAttempt = await w.call("draft_engine_gap_issue", sampleGapArgs({
+      boundary_attempts: [{ preset: "european-beech", age: 20, seed: 1, patch: JSON.parse('{"__proto__":1}'), observed_result: "none" }],
+    }));
+    expect(protoAttempt.isError).toBe(true);
+    expect(text(protoAttempt)).toContain("boundary_attempts[0].patch");
+
+    const badRef = await w.call("draft_engine_gap_issue", sampleGapArgs({
+      references: [{ title: "Bad", url: "javascript:alert(1)" }],
+    }));
+    expect(badRef.isError).toBe(true);
+    expect(text(badRef)).toContain("http or https");
+  });
+
+  it("produces standardized Markdown, 1-click GitHub URL, and shell-safe gh CLI command", async () => {
+    const w = world();
+    const res = await w.call("draft_engine_gap_issue", sampleGapArgs());
+    expect(res.isError).toBeUndefined();
+    const draft = state(res);
+    expect(draft.title).toBe("[engine-gap] Weeping willow (Salix babylonica): Sustained pendulous shoot droop under gravity");
+    expect(draft.labels).toEqual(["engine-gap"]);
+    expect(draft.approval_required).toBe(true);
+    expect(draft.github_url_truncated).toBe(false);
+    expect(draft.note).toContain("No GitHub issue has been created");
+    expect(draft.studio_snapshot).toBeUndefined();
+
+    expect(draft.markdown_body).toContain("## Target Species / Form");
+    expect(draft.markdown_body).toContain("## Dials Audited");
+    expect(draft.markdown_body).toContain("| `/traits/form/tropism` | -1.0 .. 1.0 \\| dimensionless |");
+    expect(draft.markdown_body).toContain("## Boundary Experiments");
+    expect(draft.markdown_body).toContain("## Proof of Unreachability");
+    expect(draft.markdown_body).toContain("## Proposed Continuous Tree-Space Fix");
+    expect(draft.markdown_body).toContain("## References");
+    expect(draft.markdown_body).toContain("[Hallé, Oldeman & Tomlinson (1978) — Tropical Trees and Forests](https://example.org/halle-1978)");
+
+    const parsedUrl = new URL(draft.github_new_issue_url);
+    expect(parsedUrl.origin + parsedUrl.pathname).toBe("https://github.com/DanielKillenberger/telperion/issues/new");
+    expect(parsedUrl.searchParams.get("labels")).toBe("engine-gap");
+    expect(parsedUrl.searchParams.get("title")).toBe(draft.title);
+    expect(parsedUrl.searchParams.get("body")).toBe(draft.markdown_body);
+
+    expect(draft.gh_cli_command).toContain("gh issue create --repo DanielKillenberger/telperion --label engine-gap --title ");
+    expect(draft.gh_cli_command).toContain("--body-file - <<'TELPERION_GAP_BODY'\n");
+    expect(draft.gh_cli_command.endsWith("\nTELPERION_GAP_BODY")).toBe(true);
+  });
+
+  it("neutralizes shell metacharacters, NUL bytes, and heredoc delimiter collisions in gh_cli_command", async () => {
+    const w = world();
+    const res = await w.call("draft_engine_gap_issue", sampleGapArgs({
+      target_species: "O'Connor's $(rm -rf /) `id` oak",
+      missing_capability: "Prop roots \"$HOME\" ; echo pwned",
+      why_unreachable: "Line 1\nTELPERION_GAP_BODY\u0000\n$(whoami)\n`uname -a`",
+    }));
+    const draft = state(res);
+    expect(draft.markdown_body).not.toContain("\u0000");
+    expect(draft.gh_cli_command).not.toContain("\u0000");
+    expect(draft.gh_cli_command).toContain("--title '[engine-gap] O'\\''Connor'\\''s $(rm -rf /) `id` oak: Prop roots \"$HOME\" ; echo pwned'");
+    expect(draft.gh_cli_command).toContain("--body-file - <<'TELPERION_GAP_BODY_1'\n");
+    expect(draft.gh_cli_command.endsWith("\nTELPERION_GAP_BODY_1")).toBe(true);
+  });
+
+  it("truncates oversized github_new_issue_url cleanly while preserving full markdown_body", async () => {
+    const w = world();
+    const hugeProof = ("Structural droop limitation — 🌳 ".repeat(400)).trim();
+    const res = await w.call("draft_engine_gap_issue", sampleGapArgs({ why_unreachable: hugeProof }));
+    const draft = state(res);
+    expect(draft.github_url_truncated).toBe(true);
+    expect(draft.github_new_issue_url.length).toBeLessThanOrEqual(MAX_GITHUB_URL_LENGTH);
+    expect(draft.markdown_body).toContain(hugeProof);
+    const parsedUrl = new URL(draft.github_new_issue_url);
+    expect(parsedUrl.searchParams.get("labels")).toBe("engine-gap");
+    expect(parsedUrl.searchParams.get("body")).toContain("Truncated to fit GitHub URL length limit");
+    expect(draft.note).toContain("truncated");
+  });
+
+  it("enriches draft with live Studio snapshot when session_code is online and falls back gracefully when offline or malformed", async () => {
+    const w = world();
+    const { created } = await live(w);
+    const code = created.sessionCode.toLowerCase().replace("-", "");
+    await w.call("apply_patch", { session_code: code, set: { "/traits/form/shootMaxM": 1.1 }, note: "boundary" });
+
+    const online = state(await w.call("draft_engine_gap_issue", sampleGapArgs({ session_code: code })));
+    expect(online.studio_snapshot).toMatchObject({
+      status: "live",
+      session_code: created.sessionCode,
+      base_preset: "european-beech",
+      step: 1,
+      changed_rows: 1,
+      metrics: { height_m: 12.5, foliage_instances: 1200, floret_instances: 0, flowering_enabled: false },
+      active_overrides: { "/traits/form/shootMaxM": 1.1 },
+    });
+    expect(online.markdown_body).toContain("## Live Studio Snapshot");
+    expect(online.markdown_body).toContain("foliage_instances 1200, floret_instances 0");
+    expect(online.markdown_body).toContain("\"/traits/form/shootMaxM\": 1.1");
+    // Live session_code is a live tab credential and must never appear in public filing outputs.
+    expect(online.markdown_body).not.toContain(created.sessionCode);
+    expect(online.github_new_issue_url).not.toContain(created.sessionCode);
+    expect(online.gh_cli_command).not.toContain(created.sessionCode);
+
+    // When > 40 rows changed, Studio returns a placeholder string; flag incomplete overrides explicitly.
+    const { object, state: s } = w.at(created.sessionCode);
+    const server = s.sockets[0];
+    const originalDeliver = server.deliver;
+    server.deliver = message => {
+      const { id } = JSON.parse(message);
+      object.webSocketMessage(server, JSON.stringify({
+        type: "result", id, ok: true,
+        result: {
+          tree: { name: "European beech", draft_name: null, base_preset: "european-beech", changed_rows: 41, edited: "41 rows; see get_timeline" },
+          age: 40, seed: 7, step: 5, view: "whole",
+          metrics: { height_m: 12.5, foliage_instances: 1200, floret_instances: 0, flowering: { enabled: false } },
+        },
+      }));
+    };
+    const truncatedOverrides = state(await w.call("draft_engine_gap_issue", sampleGapArgs({ session_code: created.sessionCode })));
+    server.deliver = originalDeliver;
+    expect(truncatedOverrides.studio_snapshot).toMatchObject({
+      status: "live", changed_rows: 41, active_overrides: null, active_overrides_omitted: true,
+    });
+    expect(truncatedOverrides.markdown_body).toContain("Incomplete snapshot");
+    expect(truncatedOverrides.markdown_body).not.toContain("see get_timeline");
+    expect(truncatedOverrides.note).toContain("41 rows changed");
+
+    // Take the Studio tab offline: draft must still succeed, keep the user's proof, and never leak the code.
+    w.at(created.sessionCode).state.getWebSockets().forEach(sock => sock.close(1000));
+    const offline = await w.call("draft_engine_gap_issue", sampleGapArgs({ session_code: created.sessionCode }));
+    expect(offline.isError).toBeUndefined();
+    const offlineDraft = state(offline);
+    expect(offlineDraft.studio_snapshot).toMatchObject({ status: "unavailable", session_code: created.sessionCode });
+    expect(offlineDraft.studio_snapshot.error).toContain("session_offline");
+    expect(offlineDraft.markdown_body).toContain("Live Studio snapshot unavailable");
+    expect(offlineDraft.markdown_body).toContain("Weeping willow (Salix babylonica)");
+    expect(offlineDraft.markdown_body).not.toContain(created.sessionCode);
+    expect(offlineDraft.github_new_issue_url).not.toContain(created.sessionCode);
+    expect(offlineDraft.gh_cli_command).not.toContain(created.sessionCode);
+    expect(offlineDraft.note).toContain("could not be attached");
+
+    // Malformed or unknown session_code also degrades gracefully without discarding proof or leaking input.
+    const malformed = await w.call("draft_engine_gap_issue", sampleGapArgs({ session_code: "secret-code" }));
+    expect(malformed.isError).toBeUndefined();
+    expect(state(malformed).studio_snapshot).toMatchObject({ status: "unavailable", session_code: "secret-code" });
+    expect(state(malformed).studio_snapshot.error).toContain("invalid session_code format");
+    expect(state(malformed).markdown_body).not.toContain("secret-code");
+
+    const unknown = await w.call("draft_engine_gap_issue", sampleGapArgs({ session_code: "ZZZZ-ZZZZ" }));
+    expect(unknown.isError).toBeUndefined();
+    expect(state(unknown).studio_snapshot).toMatchObject({ status: "unavailable", session_code: "ZZZZ-ZZZZ" });
+    expect(state(unknown).studio_snapshot.error).toContain("unknown_session");
+    expect(state(unknown).markdown_body).not.toContain("ZZZZ-ZZZZ");
   });
 });

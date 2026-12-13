@@ -33,6 +33,7 @@ interface Stage {
   error: string | null;
   busy: boolean;
   canvas: HTMLCanvasElement | null;
+  capture?: <T>(read: (canvas: HTMLCanvasElement) => T) => Promise<T>;
 }
 
 export async function rendered(expected: GrowerParams, read:()=>Stage) {
@@ -180,10 +181,13 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
   const tools: Tools = {
     head:() => active.current.head,
     params:() => current.current,
+    async wait() {
+      await wait(current.current);
+    },
     async capture(encode = canvas => canvas.toDataURL("image/png")) {
-      const {canvas} = await wait(current.current);
+      const { canvas, capture } = await wait(current.current);
       if (!canvas?.width || !canvas.height) throw Error("capture-unavailable");
-      return encode(canvas);
+      return capture ? capture(encode) : encode(canvas);
     },
     async apply(next,rows,note = "Fit") {
       const {steps,head} = active.current;
@@ -221,7 +225,8 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
   /** The timeline and build as they stand now, not as last rendered. */
   const live = () => {
     const {steps,head,stage,local} = active.current;
-    return {steps,head,stats:stage.stats,paired:!!local};
+    const settled = stage.working === current.current && !stage.busy && !stage.error;
+    return {steps,head,stats:settled ? stage.stats : null,paired:!!local};
   };
   return {params,setParams,tools,live,head:local?.head ?? head,entries:local?.entries ?? steps,
     session:local?.session,pairedPayload:local?.payload,
