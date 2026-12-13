@@ -144,15 +144,6 @@ fn apply_rosette_establishment(
         tree.nodes[0].radius = g0;
         tree.nodes[0].start_radius = g0;
     }
-    if let Some(carried) = tree.carried.as_mut() {
-        for b in &mut carried.bearers {
-            let drop = lowering.get(b.node_idx).copied().unwrap_or(0.0);
-            for sp in &mut b.spans {
-                sp.a[2] -= drop;
-                sp.b[2] -= drop;
-            }
-        }
-    }
     Ok(())
 }
 
@@ -336,8 +327,8 @@ fn seg_steps(length: f64, is_rosette_stem: bool) -> usize {
 }
 
 /// Convert borrowed closed-loop session parts into a `Tree` at `season` without cloning `Arena` or `LightField`.
-/// Fine twigs thinner than `min_wood_radius` world metres keep their foliage spans
-/// but add no wood nodes (`Detail`, R1); `0.0` realizes every twig.
+/// Below the detail floor, long primary shoots keep a single straight axis.
+/// Short shoots keep their joints so the same sprays fit.
 #[allow(clippy::too_many_arguments)]
 pub fn convert_to_tree_parts(
     arena: &Arena,

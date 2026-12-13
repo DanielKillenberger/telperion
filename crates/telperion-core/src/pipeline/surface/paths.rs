@@ -11,6 +11,9 @@ pub(super) struct Run {
 }
 pub(super) struct Paths {
     pub nodes: Vec<usize>,
+    /// Endpoints of bearing edges. Bark relief may add girth at these
+    /// joints but must not move their axes away from the packed leaves.
+    pub pinned: Vec<bool>,
     pub runs: Vec<Run>,
     /// Topological owning `Paths::runs` index for every `Tree` node when
     /// `track_nodes` is enabled; empty (zero allocation) otherwise.
@@ -31,6 +34,7 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
                 .ok_or(Error::ResourceLimit("surface paths"))?,
         )?,
         runs: reserved(n)?,
+        pinned: Vec::new(),
         node_to_path: if track_nodes {
             filled(n, 0)?
         } else {
@@ -39,6 +43,14 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     };
     if n < 2 {
         return Ok(result);
+    }
+    let mut edges = tree.bearing_edges().peekable();
+    if edges.peek().is_some() {
+        result.pinned = filled(n, false)?;
+        for i in edges {
+            result.pinned[i] = true;
+            result.pinned[nodes[i].parent.unwrap() as usize] = true;
+        }
     }
     let mut stands = filled(n, 0)?;
     let mut first = filled(n, usize::MAX)?;
@@ -56,6 +68,11 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
                 next[last[at]] = i;
             }
             last[at] = i;
+            // A carried internode is the straight axis of its rigid spray.
+            // End the run at its joint so neither adjacent tangent bows it.
+            if result.pinned.get(i) == Some(&true) && nodes[i].kind == crate::tree::NodeKind::Twig {
+                continue;
+            }
             let wider = |k: usize| k == usize::MAX || nodes[i].start_radius > nodes[k].start_radius;
             if wider(widest[at]) {
                 widest[at] = i;

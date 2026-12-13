@@ -1,3 +1,4 @@
+import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -265,14 +266,6 @@ function GroveViewer() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    if (!("gpu" in navigator) || !(navigator as Navigator & { gpu?: unknown }).gpu) {
-      setProgress(null);
-      setError(
-        "WebGPU is not available in this browser. Open this page in a recent Chromium, Chrome, or Edge browser with WebGPU enabled.",
-      );
-      return;
-    }
-
     let disposed = false;
     let rafId = 0;
     let observer: ResizeObserver | null = null;
@@ -422,6 +415,9 @@ function GroveViewer() {
     seedEpochRef.current += 1;
     void populateForest(forestScale, seedEpochRef.current, false);
   };
+
+  const issue = webGpuIssue(error);
+  if (issue) return <WebGpuCard issue={issue}/>;
 
   return (
     <div className="grove-root">

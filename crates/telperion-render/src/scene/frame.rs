@@ -4,6 +4,7 @@ use super::*;
 /// Per-subject parameters needed to pack the shared `Uniforms` block.
 pub(crate) struct FrameInput<'a> {
     pub row: &'a SceneRow,
+    pub lighting: crate::light::Lighting,
     pub atlas_layers: crate::material_atlas::Layers,
     pub material: &'a MaterialParams,
     pub reflection: &'a Reflection,
@@ -108,6 +109,7 @@ impl Scene {
     fn frame_input<'a>(&'a self, row: &'a crate::SceneRow) -> FrameInput<'a> {
         FrameInput {
             atlas_layers: [0; 2],
+            lighting: self.lighting,
             row,
             material: &self.material,
             reflection: &self.reflection,
@@ -161,6 +163,7 @@ pub(crate) fn write_tree_uniforms(
     if let Some((organ_buf, reference, radius, prefix)) = organ_target {
         let mut organ = organ(uniforms, input.material, reference, radius, prefix);
         organ.stalk = input.stalk;
+        organ.lighting = input.lighting;
         if input.mask {
             organ.clay = [1.0, 1.0, 1.0, organ.clay[3]];
             (organ.sky, organ.ground) = ([1.0; 4], [1.0; 4]);
@@ -427,6 +430,10 @@ fn build_uniforms(
         motion_trunk,
         motion_branch,
         motion_gust,
+        lighting: crate::light::Lighting {
+            sources: input.lighting.sources,
+            ..Default::default()
+        },
         atlas_layers: [input.atlas_layers[0], input.atlas_layers[1], 0, 0],
         contact: [f32::from(u8::from(input.contact_posed)), 0.0, 0.0, 0.0],
     }

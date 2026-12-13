@@ -17,7 +17,7 @@ Former form/work limits are now ordinary authorable, blended, serialized paramet
 | `canopy.clumpSystemOrder` | 2 | 0–u32::MAX |
 | `canopy.clumpNeighbours` | 12 | 1–u32::MAX |
 
-The growth path's work budget, once a row here, went with the path (fn-181); the Jev growth fitter keeps its 250,000 default as a constant. Reach probes use the existing height/64 spatial resolution. Clump neighbours governs an approximation's neighbour/traversal work, not a guarantee about the globally nearest limb. Socket containment scales the geometrically inscribed socket bound. Taper's upper bound leaves finite exponential headroom even with the fork exponent's existing maximum and the largest representable node count.
+The growth path's work budget, once a row here, went with the path (fn-181). Reach probes use the existing height/64 spatial resolution. Clump neighbours governs an approximation's neighbour/traversal work, not a guarantee about the globally nearest limb. Socket containment scales the geometrically inscribed socket bound. Taper's upper bound leaves finite exponential headroom even with the fork exponent's existing maximum and the largest representable node count.
 
 Touched Twig/Radius inputs that were silently clamped now fail with their field name outside the same declared intervals. Fullness endpoints 0 and 1 and positive shoulders use their authored values; endpoint arithmetic is handled explicitly. Writhe wavelength and spiral rate are no longer adapted to an eight-step sampling rail. Non-finite derived arithmetic is refused rather than silently reducing an authored value. Bounds and defaults live in `telperion_core::ranges`.
 

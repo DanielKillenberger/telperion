@@ -1,0 +1,5 @@
+- 12 Dec 2026. The first contact probe queued for memory (2 GB available to the queue, 8 needed, one 30-second tick). Overlap with evidence preparation. Local scheduling only.
+- 13 Dec 2026. The gate stopped while listing tests and hid the compiler diagnostic after about one minute. Re-running its exact list command to read stderr. Surface failed list stderr in gate.py.
+- 13 Dec 2026. MergeFoundry review dispatch has had no response for five minutes, even from execution_inbox. Gate work overlaps the delay. A dispatch receipt with queue status would distinguish waiting for capacity from transport downtime.
+- 13 Dec 2026. MergeFoundry admitted the three parallel reviewer requests over roughly 35 minutes, the first after 25 minutes. All three reached the requested account. All three reviews could only inspect code because the read-only environment refused the queue lock. Provide explicit queue progress and allow the review scope lock.
+- 13 Dec 2026. MergeFoundry's built-in browser could not obtain a WebGPU adapter. One minute for the failed check and switching to the hardware runner. A Vulkan-capable session browser would remove the duplicate launch.

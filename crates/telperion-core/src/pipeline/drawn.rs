@@ -332,8 +332,10 @@ fn leaves(
         let mut cauline_owners = Vec::new();
         let cauline = if input.canopy.cauline > 0.0 && input.canopy.size > 0.0 {
             super::grow::place_carried_sprays(
+                tree,
                 carried,
                 element,
+                prepared.axis_length,
                 reference,
                 input.canopy.max_instances,
                 prefix,

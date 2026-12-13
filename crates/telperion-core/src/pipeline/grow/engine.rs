@@ -17,9 +17,7 @@ use super::solver::{apply_commit, solve_and_select_proposal, SolverScratch};
 use super::traits::{ModelConstants, Traits};
 use super::{CrownSummary, ExternalCanopy};
 
-/// Annual permanent wood-creep fraction baked into `arena.segs` at each cycle end
-/// so branches visibly droop under weight during growth while subsequent shoots
-/// curve back upward off the sagged tip toward open light.
+/// Fraction of the remaining distance to equilibrium taken in one year.
 const ANNUAL_CREEP_FRAC: f64 = 0.12;
 
 #[derive(Debug, Clone)]
@@ -56,6 +54,8 @@ pub struct GrowthSession {
     /// Buffers the solver's probes and the annual creep reuse from year to year.
     solver_scratch: SolverScratch,
     sag_scratch: SagScratch,
+    // Delayed rotation of each section. Unlike scratch this survives a pause.
+    strain: Vec<[f32; 3]>,
 }
 
 impl GrowthSession {
@@ -136,6 +136,7 @@ impl GrowthSession {
             pending_creep: false,
             solver_scratch: SolverScratch::default(),
             sag_scratch: SagScratch::default(),
+            strain: Vec::new(),
         }
     }
 
@@ -214,6 +215,7 @@ impl GrowthSession {
                 &self.last_light,
                 &self.traits,
                 ANNUAL_CREEP_FRAC,
+                &mut self.strain,
                 &mut self.sag_scratch,
             )?;
             self.pending_creep = false;
@@ -350,10 +352,7 @@ impl GrowthSession {
             let cands = if c_avail > mc.eps_div {
                 build_sink_candidates(
                     &self.arena,
-                    &summer.is_main,
-                    &summer.a_above_summer,
-                    &summer.path_sap_mid,
-                    &summer.path_sap_tip,
+                    &summer,
                     &p2b.n_cap_by_seg,
                     &shoots_after_p2,
                     &light,
@@ -420,6 +419,10 @@ impl GrowthSession {
         };
 
         if p2b.live_count > 0 && p2b.detached_count * 4 > p2b.live_count {
+            // Compact in the arena's stable order. New segments form a suffix
+            // whose initial strain is zero and is appended by the creep pass.
+            let mut old = self.arena.segs.iter();
+            self.strain.retain(|_| old.next().unwrap().alive());
             self.arena.compact_dead();
         }
 
@@ -443,6 +446,7 @@ impl GrowthSession {
             &self.last_light,
             traits,
             ANNUAL_CREEP_FRAC,
+            &mut self.strain,
             &mut self.sag_scratch,
         )?;
         self.pending_creep = false;

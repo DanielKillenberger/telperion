@@ -15,11 +15,6 @@ use crate::{
     Error, Result,
 };
 
-#[inline]
-fn to_yup(p: [f64; 3]) -> Vec3 {
-    Vec3::new(p[0], p[2], -p[1])
-}
-
 /// Target leaf-plan `(unit_area_m2, spray_reach_m)` matching composite spray geometry.
 fn plan_spray_metrics(element: ElementParams) -> (f64, f64) {
     let target_area = SHOOTLET_TARGET_AREA;
@@ -100,9 +95,9 @@ pub fn plan_carried(
             if c == 0 {
                 continue;
             }
-            let r = sp.radius * sc;
+            let r = tree.nodes[sp.node as usize].radius;
             descriptors.push(Descriptor {
-                endpoints: [to_yup(sp.a) * sc, to_yup(sp.b) * sc],
+                endpoints: sp.endpoints(tree),
                 radii: [r, r],
                 count: c,
                 system: sys,

@@ -96,8 +96,8 @@ fn field_request(v: Option<&Value>) -> Result<Option<pipeline::FieldRequest>> {
     }))
 }
 /// The generation-time detail: absent is full detail; `{"minWoodRadius": r,
-/// "foliagePrefix": p}`, either member optional, realizes wood at least `r`
-/// metres thick and the `p` share of the leaves (`pipeline::Detail`).
+/// "foliagePrefix": p}`, either member optional, reduces wood below `r`
+/// metres in radius while keeping supports for the `p` share of leaves.
 fn detail_request(v: Option<&Value>) -> Result<pipeline::Detail> {
     let Some(v) = v else {
         return Ok(pipeline::Detail::FULL);

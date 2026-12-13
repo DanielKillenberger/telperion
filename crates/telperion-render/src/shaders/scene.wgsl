@@ -41,6 +41,10 @@ fn fragment(in: Varying) -> @location(0) vec4<f32> {
     // the eye there is no such direction, and the haze there is nought.
     let across = vec3<f32>(in.world.x - u.eye.x, 0.0, in.world.z - u.eye.z);
     let skyline = sky_radiance(across / max(length(across), 1e-6));
+    if (u.sources[0].sphere.w + u.sources[1].sphere.w > 0.0) {
+        let diffuse = albedo * bloom_light(in.world,n);
+        return vec4f(tone(mix(lit+diffuse, skyline, floor_haze(in.world)*in.colour.a) + veil(in.world)),1.0);
+    }
     return vec4<f32>(tone(mix(lit, skyline, floor_haze(in.world) * in.colour.a)), 1.0);
 }
 
