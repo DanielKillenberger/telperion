@@ -16,9 +16,10 @@
  * ------------------------------------------------------------------ */
 
 import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
-import { useMemo, useCallback, useEffect, useRef, useState } from "react";
+import { useMemo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 import { type TreePreset } from "telperion";
+import { wire } from "telperion/internal/wire";
 import type { FrameStats, SceneRow, Submitted, TimingReport, View } from "@telperion/render";
 
 import { Fit } from "./Fit";
@@ -34,6 +35,9 @@ import {
   randomSeed,
 } from "@telperion/render/params";
 import { LimbPoke, pushState, useLimbPoke } from "./LimbPoke";
+import { CollidersControl, useColliders } from "./CollidersControl";
+import { ExportDialog } from "./ExportDialog";
+import { ExportWorkerClient, type SpecimenSnapshot } from "./export-client";
 import { createStage, type Stage } from "@telperion/render/rust-stage";
 import { type Held, type Job, type Kind, type Scene, release, stageRun } from "./grow-in";
 import { latestBuild } from "@telperion/render/latest-build";
@@ -49,6 +53,7 @@ import { changed, controls } from "@telperion/render/panel";
 import { humanCheck, Library } from "./Library";
 import { libraryTree, fromRecipe, sourceTree } from "./trees";
 import "./grower-dev.css";
+import "./export.css";
 
 /** A build this cheap, in milliseconds, runs on every notch of a dial;
  *  a dearer one waits `BUILD_SETTLE_MS` after the last notch. About
@@ -85,6 +90,21 @@ export function GrowerDev() {
   const [open, setOpen] = useState(!mobile);
   const [refused, setRefused] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [exportOpen, setExportOpen] = useState(false);
+  const exportBtnRef = useRef<HTMLButtonElement | null>(null);
+  const exportClientRef = useRef<ExportWorkerClient | null>(null);
+  if (exportClientRef.current === null) {
+    exportClientRef.current = new ExportWorkerClient();
+  }
+  const [snapshot, setSnapshot] = useState<SpecimenSnapshot | null>(null);
+  const revisionRef = useRef(0);
+
+  useEffect(() => {
+    const client = exportClientRef.current!;
+    return () => {
+      client.dispose();
+    };
+  }, []);
 
   /* One device per canvas, for the canvas's whole life. React's
      development double-mount builds a stage and disposes it before the
@@ -242,21 +262,42 @@ export function GrowerDev() {
   /* One request to the stage: the tree built, grown in, or its year
      played. A newer one abandons it between its draws. */
   const { restored } = two;
-  const submit = useCallback((next: GrowerParams, kind: Kind, grown?: Scene) => cancelRef.current = buildsRef.current?.submit({ params: next, kind, scene: grown }, (submitted) => {
-    setBuildError(null);
-    setRefused(false);
-    setWorking(next);
-    setStats(submitted);
-    restored();
-    envRef.current?.succeeded();
-    stageRef.current?.frameIfWaiting();
-  }, (error) => {
-    /* A scene edit the grower refused is taken back by the editor, which
-       says why: the tree and the scene that stood are grown again. */
-    if (grown && envRef.current?.failed(error)) return;
-    setBuildError(String(error));
-    setRefused(true);
-  }), [restored]);
+  const metaRef = useRef({ exploring: false, draftName: "", lookName: "", custom: false });
+  const submit = useCallback((next: GrowerParams, kind: Kind, grown?: Scene) => {
+    if (kind !== "build") {
+      stageRef.current?.setColliders?.(null);
+    }
+    return cancelRef.current = buildsRef.current?.submit({ params: next, kind, scene: grown }, (submitted) => {
+      setBuildError(null);
+      setRefused(false);
+      setWorking(next);
+      setStats(submitted);
+      const rev = ++revisionRef.current;
+      const meta = metaRef.current;
+      const baseName = meta.exploring
+        ? "Tree-Space Blend"
+        : next.library?.name ?? sourceTree(next)?.name ?? (meta.lookName || "Custom tree");
+      const displayName = meta.draftName || baseName;
+      setSnapshot({
+        revision: rev,
+        wire: wire(toFamily(next)),
+        name: displayName,
+        age: next.family.age,
+        seed: next.seed,
+        exploring: meta.exploring,
+        custom: !meta.exploring && meta.custom,
+      });
+      restored();
+      envRef.current?.succeeded();
+      stageRef.current?.frameIfWaiting();
+    }, (error) => {
+      /* A scene edit the grower refused is taken back by the editor, which
+         says why: the tree and the scene that stood are grown again. */
+      if (grown && envRef.current?.failed(error)) return;
+      setBuildError(String(error));
+      setRefused(true);
+    });
+  }, [restored]);
 
   useEffect(() => {
     if (!ready) return;
@@ -386,9 +427,38 @@ export function GrowerDev() {
   const tree = useMemo(() => exploring ? "Tree-Space Blend" : params.library?.name ?? sourceTree(params)?.name, [params, exploring]) ?? look.opened?.name ?? "Custom tree";
   const cycle = useMemo(() => two.shown && cycleOf(presetOf(two.shown[0]), presetOf(two.shown[1])), [two.shown]);
   const draftName = exploring ? "" : draft.draft.common_name.trim();
+  metaRef.current = { exploring, draftName, lookName: look.opened?.name ?? "", custom: count > 0 };
   const pending = (params !== working && !refused) || two.status !== null || (env.pending && !isolated && !refused);
   const sceneChip = summary(env.environment);
   const age = params.family.age;
+  const exportBusyReason = !ready
+    ? "Starting renderer…"
+    : two.asked !== null
+      ? "Exit Two Trees to export a single tree."
+      : measuring
+        ? "Waiting for GPU timing measurement to finish."
+        : growing
+          ? "Waiting for growth playback to finish so the complete tree is exported."
+          : refused
+            ? "Current tree parameters were refused; restore or adjust them to export."
+            : pending || snapshot === null
+              ? "Waiting for the tree rebuild to finish."
+              /* Export and the collider overlay rebuild the tree from its
+                 parameters alone: neither is offered for a tree the scene
+                 shaped or cut, or one looked at in an earlier year. */
+              : !isolated && env.grown !== ""
+                ? "Export and colliders take the tree alone: clear the scene's obstacles and cuts first."
+                : "";
+  const collidersBlockedReason = !exploring && view === "leaf"
+    ? "Choose Whole or Bare to inspect colliders."
+    : exportBusyReason;
+  const colliders = useColliders(
+    exportClientRef as RefObject<ExportWorkerClient>,
+    stageRef,
+    snapshot,
+    collidersBlockedReason,
+    exportOpen,
+  );
   // Beside a second tree the brush rests; the mode chosen for one tree is kept for the return.
   const pushing = pushState({ blending: exploring, view, pair: two.asked !== null, measuring, growing: !!growing,
     built: ready && !refused && !!stats });
@@ -427,7 +497,7 @@ export function GrowerDev() {
   return <main className={paired ? "gd pair" : `gd${open ? " open" : ""}${exploring ? " exploring" : ""}`}>
     <canvas className={refused ? "gd-canvas gd-refused" : poke.enabled ? "gd-canvas pushing" : "gd-canvas"} ref={canvasRef}
       aria-label={`Tree preview. Drag to ${poke.enabled ? "push branches" : "orbit"}, shift-drag to pan, scroll to zoom.`}/>
-    {!paired && <LimbPoke tool={poke}/>}
+    {!paired && <LimbPoke tool={poke} extra={<CollidersControl tool={colliders} />}/>}
     {!paired && tab === "Scene" && env.mode === "environment" && <EnvironmentBar env={env} age={age}
       expand={mobile && !open ? () => setOpen(true) : null}/>}
     {paired ? <PairBar two={two} stage={stage}/> : <header className="glass">
@@ -451,6 +521,14 @@ export function GrowerDev() {
         <button className="pair-open" title="Telperion and Laurelin together, their light cycle playing"
           disabled={!ready || two.asked !== null || measuring || refused} onClick={two.enter}>
           {two.status ? <>Growing<span className="extra"> the Two Trees</span>…</> : "Two Trees"}</button>
+        <button ref={exportBtnRef} className="export-open" title="Export the current tree as a glTF 2.0 binary (.glb)"
+          disabled={!ready || two.asked !== null || measuring}
+          onClick={() => {
+            if (mobile && open) setOpen(false);
+            setExportOpen(true);
+          }}>
+          <Icon name="download"/><span>Export .glb</span>
+        </button>
         <button aria-label={open ? "Hide panel" : "Show panel"} title="Toggle panel (H)" aria-expanded={open} aria-controls="drawer" onClick={() => setOpen(!open)}>
           <Icon name="panel"/>{open ? "Hide" : "Show"}<span> panel</span>
         </button>
@@ -459,6 +537,16 @@ export function GrowerDev() {
         Built by Daniel Killenberger <span aria-hidden="true">↗</span>
       </a>
     </header>}
+    <ExportDialog
+      open={exportOpen && !paired}
+      onClose={() => {
+        setExportOpen(false);
+        exportBtnRef.current?.focus();
+      }}
+      clientRef={exportClientRef as RefObject<ExportWorkerClient>}
+      snapshot={snapshot}
+      busyReason={exportBusyReason}
+    />
     <aside className="glass" id="drawer" hidden={!open || paired} aria-label="Tree tools">
       <div className="tabs" role="group" aria-label="Studio sections">
         {tabs.map(name => <button key={name} title={tabCues[name]} aria-pressed={tab === name} onClick={() => {

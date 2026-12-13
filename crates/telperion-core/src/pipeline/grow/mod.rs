@@ -56,4 +56,6 @@ pub use traits::{FormTraits, GrowthTraits, ModelConstants, RootTraits, Traits, W
 mod attachment_tests;
 
 #[cfg(test)]
+mod crown_tests;
+#[cfg(test)]
 mod side_light_tests;

@@ -2,7 +2,10 @@
 //! nodes (`EXT_mesh_gpu_instancing`), one a joint and kind where the wood is
 //! skinned so a limb's leaves move with it, else one a kind under the root.
 use crate::{
-    doc::{Doc, Layout, ELEMENT_ARRAY_BUFFER, INSTANCING, UNSIGNED_INT, VEC3, VEC4},
+    doc::{
+        checked_bytes, reserve_additional, Doc, Layout, ELEMENT_ARRAY_BUFFER, INSTANCING,
+        UNSIGNED_INT, VEC3, VEC4,
+    },
     rig::Joints,
     BLOOM, DEAD, LEAF,
 };
@@ -33,28 +36,36 @@ pub(crate) fn foliage(
                 ));
             }
             // `rig::joints` holds each limb to the run of its own index.
-            let joint = |&limb: &u32| j.of_run.get(limb as usize).copied();
-            let joints: Option<Vec<u16>> = rig.foliage_limbs.iter().map(joint).collect();
-            joints.ok_or(Error::InvalidInput(
-                "leaf limb outside the motion hierarchy",
-            ))?
+            let mut mapped = Vec::new();
+            reserve_additional(&mut mapped, rig.foliage_limbs.len(), "glb foliage owners")?;
+            for &limb in &rig.foliage_limbs {
+                let joint = j
+                    .of_run
+                    .get(limb as usize)
+                    .copied()
+                    .ok_or(Error::InvalidInput(
+                        "leaf limb outside the motion hierarchy",
+                    ))?;
+                mapped.push(joint);
+            }
+            mapped
         }
         _ => Vec::new(),
     };
-    if let Some(meshes) = element(doc, &leaves.element, "leaf", &[LEAF, DEAD]) {
+    if let Some(meshes) = element(doc, &leaves.element, "leaf", &[LEAF, DEAD])? {
         let kind = |i: usize| Some(usize::from(withered(leaves.instances.leaves[i])));
-        place(doc, root, leaves, &meshes, kind, &owners, joints);
+        place(doc, root, leaves, &meshes, kind, &owners, joints)?;
     }
     if let Some(organ) = &mesh.organ {
-        if let Some(meshes) = element(doc, &organ.element, "flower", &[BLOOM]) {
+        if let Some(meshes) = element(doc, &organ.element, "flower", &[BLOOM])? {
             let nearest = match (rig, joints) {
-                (Some(rig), Some(j)) => nearest_joints(organ, rig, j),
+                (Some(rig), Some(j)) => nearest_joints(organ, rig, j)?,
                 _ => Vec::new(),
             };
             // A flagged organ instance is a rachis, which the renderer draws as a
             // stalk alone (`foliage.wgsl`); stalks are not exported.
             let floret = |i| (!withered(organ.instances.leaves[i])).then_some(0);
-            place(doc, root, organ, &meshes, floret, &nearest, joints);
+            place(doc, root, organ, &meshes, floret, &nearest, joints)?;
         }
     }
     Ok(())
@@ -62,23 +73,43 @@ pub(crate) fn foliage(
 
 /// The element's mesh once per material, sharing its accessors; none for an
 /// element with no triangles.
-fn element(doc: &mut Doc, e: &Element, name: &str, materials: &[usize]) -> Option<Vec<usize>> {
+fn element(
+    doc: &mut Doc,
+    e: &Element,
+    name: &str,
+    materials: &[usize],
+) -> Result<Option<Vec<usize>>> {
     if e.indices.is_empty() {
-        return None;
+        return Ok(None);
     }
-    let xyz: Vec<f32> = e
-        .positions
-        .iter()
-        .flat_map(|p| [p.x as f32, p.y as f32, p.z as f32])
-        .collect();
-    let position = doc.positions(&xyz);
-    let bytes: Vec<u8> = e.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
+    let mut xyz = Vec::new();
+    reserve_additional(
+        &mut xyz,
+        checked_bytes(e.positions.len(), 3)?,
+        "glb foliage element",
+    )?;
+    for p in &e.positions {
+        xyz.extend_from_slice(&[p.x as f32, p.y as f32, p.z as f32]);
+    }
+    let position = doc.positions(&xyz)?;
+    let idx_bytes = checked_bytes(e.indices.len(), 4)?;
     let scalar = Layout {
         component: UNSIGNED_INT,
         kind: "SCALAR",
         normalized: false,
     };
-    let indices = doc.accessor(&bytes, e.indices.len(), scalar, Some(ELEMENT_ARRAY_BUFFER));
+    let indices = doc.accessor_with(
+        idx_bytes,
+        e.indices.len(),
+        scalar,
+        Some(ELEMENT_ARRAY_BUFFER),
+        "glb foliage indices",
+        |bin| {
+            for &i in &e.indices {
+                bin.extend_from_slice(&i.to_le_bytes());
+            }
+        },
+    )?;
     let meshes = materials.iter().map(|&material| {
         doc.meshes.push(json!({
             "name": format!("{name}.{}", doc.materials[material]["name"].as_str().unwrap_or("")),
@@ -86,7 +117,7 @@ fn element(doc: &mut Doc, e: &Element, name: &str, materials: &[usize]) -> Optio
         }));
         doc.meshes.len() - 1
     });
-    Some(meshes.collect())
+    Ok(Some(meshes.collect()))
 }
 
 /// One instancing node a (joint, kind) group, an instance `kind` names no
@@ -100,7 +131,7 @@ fn place(
     kind: impl Fn(usize) -> Option<usize>,
     owners: &[u16],
     joints: Option<&Joints>,
-) {
+) -> Result<()> {
     let mut groups: BTreeMap<(Option<u16>, usize), Vec<usize>> = BTreeMap::new();
     for i in 0..foliage.instances.len() {
         let joint = owners.get(i).copied().filter(|_| joints.is_some());
@@ -109,9 +140,13 @@ fn place(
         }
     }
     for ((joint, kind), members) in groups {
-        let mut t = Vec::with_capacity(members.len() * 3);
-        let mut r = Vec::with_capacity(members.len() * 4);
-        let mut s = Vec::with_capacity(members.len() * 3);
+        let n = members.len();
+        let mut t = Vec::new();
+        let mut r = Vec::new();
+        let mut s = Vec::new();
+        reserve_additional(&mut t, checked_bytes(n, 3)?, "glb foliage translations")?;
+        reserve_additional(&mut r, checked_bytes(n, 4)?, "glb foliage rotations")?;
+        reserve_additional(&mut s, checked_bytes(n, 3)?, "glb foliage scales")?;
         for &i in &members {
             let m = foliage.instances.matrix(i);
             let at = [m[12], m[13], m[14]];
@@ -125,9 +160,9 @@ fn place(
             s.extend_from_slice(&[scale; 3]);
         }
         let attributes = json!({
-            "TRANSLATION": doc.floats(&t, VEC3, None),
-            "ROTATION": doc.floats(&r, VEC4, None),
-            "SCALE": doc.floats(&s, VEC3, None),
+            "TRANSLATION": doc.floats(&t, VEC3, None)?,
+            "ROTATION": doc.floats(&r, VEC4, None)?,
+            "SCALE": doc.floats(&s, VEC3, None)?,
         });
         let mesh = meshes[kind];
         let name = doc.meshes[mesh]["name"].clone();
@@ -143,6 +178,7 @@ fn place(
         doc.adopt(parent, node);
         doc.instanced = true;
     }
+    Ok(())
 }
 
 /// The unit quaternion (x, y, z, w) and uniform scale of a stored leaf's
@@ -176,24 +212,26 @@ fn decompose(m: &[f32; 16]) -> ([f32; 4], f32) {
 /// Each flower's joint: the kept limb whose pivot-to-tip segment stands
 /// nearest it. Flowers keep no limb of their own (`foliage_limbs` is the
 /// leaves'), so the nearest scaffold carries them.
-fn nearest_joints(organ: &Foliage, rig: &MotionHierarchy, joints: &Joints) -> Vec<u16> {
+fn nearest_joints(organ: &Foliage, rig: &MotionHierarchy, joints: &Joints) -> Result<Vec<u16>> {
     let v = |p: [f32; 3]| Vec3::new(p[0] as f64, p[1] as f64, p[2] as f64);
-    let limbs: Vec<(u16, Vec3, Vec3)> = (joints.runs.iter().enumerate())
-        .map(|(j, &run)| {
-            let limb = &rig.limbs[run as usize];
-            (j as u16, v(limb.pivot), v(limb.tip))
-        })
-        .collect();
-    (0..organ.instances.len())
-        .map(|i| {
-            let p = organ.instances.position(i);
-            let d = |&(_, a, b): &(u16, Vec3, Vec3)| off_segment(p, a, b);
-            limbs
-                .iter()
-                .min_by(|x, y| d(x).total_cmp(&d(y)))
-                .map_or(0, |l| l.0)
-        })
-        .collect()
+    let mut limbs = Vec::new();
+    reserve_additional(&mut limbs, joints.runs.len(), "glb flower joints")?;
+    for (j, &run) in joints.runs.iter().enumerate() {
+        let limb = &rig.limbs[run as usize];
+        limbs.push((j as u16, v(limb.pivot), v(limb.tip)));
+    }
+    let mut out = Vec::new();
+    reserve_additional(&mut out, organ.instances.len(), "glb flower owners")?;
+    for i in 0..organ.instances.len() {
+        let p = organ.instances.position(i);
+        let d = |&(_, a, b): &(u16, Vec3, Vec3)| off_segment(p, a, b);
+        let nearest = limbs
+            .iter()
+            .min_by(|x, y| d(x).total_cmp(&d(y)))
+            .map_or(0, |l| l.0);
+        out.push(nearest);
+    }
+    Ok(out)
 }
 
 #[cfg(test)]

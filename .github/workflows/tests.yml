@@ -193,7 +193,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/nextest
         with:
-          packages: telperion-wasm telperion-export
+          packages: telperion-wasm telperion-export telperion-studio-export
 
   # Reached whatever the crate jobs did; a crate's receipt is written only
   # when its jobs succeeded and it had none, so a red crate saves nothing.
@@ -288,6 +288,8 @@ jobs:
         with:
           cache-on-failure: true
 
+      - uses: ./.github/actions/wasm-bindgen
+
       - uses: actions/setup-node@v7
         with:
           node-version-file: package.json
@@ -303,6 +305,12 @@ jobs:
       # WebGL 2 on Chromium's software renderer: no adapter, no WebGPU.
       - name: The moving Three.js tree
         run: npm run test:three
+
+      - name: Build site assets for Studio export verification
+        run: npm run site:build
+
+      - name: Studio GLB export and collider browser verification
+        run: npm run studio:export:verify
 
   # The package, built once per commit. Its tarball is what the tests below
   # load and what release.yml publishes: test:dist runs on the dist unpacked

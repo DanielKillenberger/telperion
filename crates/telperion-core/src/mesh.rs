@@ -99,14 +99,58 @@ pub(crate) fn grow(family: &Family) -> Result<crate::tree::Tree> {
 
 /// Grows the skeleton, plaits the wood surface and places the culled foliage.
 pub fn build(family: &Family) -> Result<TreeMesh> {
-    assembled(pipeline::build(family, pipeline::Request::mesh())?.outputs)
+    build_with_detail(family, pipeline::Detail::FULL, None)
+}
+
+fn validate_wood_radial_cap(cap: Option<u32>) -> Result<()> {
+    if let Some(radial_segments) = cap {
+        crate::surface::SurfaceParams {
+            radial_segments,
+            ..crate::surface::SurfaceParams::default()
+        }
+        .validate()?;
+    }
+    Ok(())
+}
+
+/// `build` at a generation-time level of detail with an optional CPU wood
+/// radial tessellation cap, routed through the single private pipeline.
+/// `Detail::FULL` with `None` matches `build`, byte for byte.
+pub fn build_with_detail(
+    family: &Family,
+    detail: pipeline::Detail,
+    wood_radial_cap: Option<u32>,
+) -> Result<TreeMesh> {
+    detail.validate()?;
+    validate_wood_radial_cap(wood_radial_cap)?;
+    let request = pipeline::Request {
+        detail,
+        wood_radial_cap,
+        ..pipeline::Request::mesh()
+    };
+    assembled(pipeline::build(family, request)?.outputs)
 }
 
 /// `build` with its per-limb motion hierarchy from the same build
 /// (`Request::motion`), for a consumer that rigs the wood and its leaves.
 pub fn rigged(family: &Family) -> Result<(TreeMesh, crate::motion::MotionHierarchy)> {
+    rigged_with_detail(family, pipeline::Detail::FULL, None)
+}
+
+/// `rigged` at a generation-time level of detail with an optional CPU wood
+/// radial tessellation cap, routed through the single private pipeline.
+/// `Detail::FULL` with `None` matches `rigged`, byte for byte.
+pub fn rigged_with_detail(
+    family: &Family,
+    detail: pipeline::Detail,
+    wood_radial_cap: Option<u32>,
+) -> Result<(TreeMesh, crate::motion::MotionHierarchy)> {
+    detail.validate()?;
+    validate_wood_radial_cap(wood_radial_cap)?;
     let request = pipeline::Request {
         motion: true,
+        detail,
+        wood_radial_cap,
         ..pipeline::Request::mesh()
     };
     let mut outputs = pipeline::build(family, request)?.outputs;

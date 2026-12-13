@@ -3,7 +3,7 @@ import type { Pose, Renderer, SceneRow } from "./render";
 import { LAURELIN, OREGON_WHITE_OAK, TELPERION } from "telperion/presets";
 
 const state = vi.hoisted(() => ({
-  contacts: vi.fn(), camera: vi.fn(),
+  contacts: vi.fn(), camera: vi.fn(), colliders: vi.fn(),
   wind: 0,
   touched: false,
   frames: 0,
@@ -75,6 +75,10 @@ vi.mock("./render", () => ({
         state.contacts(contacts);
         state.touched = contacts.length > 0;
       },
+      setColliders: (colliders) => {
+        state.colliders(colliders);
+      },
+      colliderOverlayStats: () => ({ active: false, allocated: false, count: 0, allocations: 0, draws: 0 }),
       hero: () => state.paired
         ? { position: [4, 2, 40], target: [4, 1, 0] }
         : { position: [0, 2, 5], target: [0, 1, 0] },
@@ -797,5 +801,34 @@ it.each(["tool", "brush", "camera"])("zooms and slides with two fingers over a %
   expect(state.cameras.length).toBe(poses);
   expect(calls).not.toContain("up");
   expect(state.touched).toBe(false);
+  stage.dispose();
+});
+
+it("forwards collider overlay updates, schedules one redraw, and clears colliders when entering pair mode", async () => {
+  const canvas = {
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  } as unknown as HTMLCanvasElement;
+  const stage = await createStage(canvas, { onError: () => undefined });
+  expect(flushRaf()).toBe(1);
+  expect(queued.size).toBe(0);
+
+  const payload = {
+    geometry: new Float32Array([0, 0, 0, 0, 2, 0, 0.2]),
+    runs: new Uint32Array([0]),
+  };
+  stage.setColliders?.(payload);
+  expect(state.colliders).toHaveBeenLastCalledWith(payload);
+  expect(queued.size).toBe(1);
+  expect(flushRaf()).toBe(1);
+  // Calm canvas stays idle with zero ongoing animation callbacks.
+  expect(queued.size).toBe(0);
+
+  stage.setPair(TELPERION, LAURELIN);
+  expect(state.colliders).toHaveBeenLastCalledWith(null);
+
+  stage.setColliders?.(null);
+  expect(state.colliders).toHaveBeenLastCalledWith(null);
+  expect(stage.colliderOverlayStats?.()).toEqual({ active: false, allocated: false, count: 0, allocations: 0, draws: 0 });
   stage.dispose();
 });

@@ -502,6 +502,7 @@ Summary, measurements and the status of every criterion: `.flow/evidence/studio-
 - *Two fingers are the camera's, on every tab.* The phone line above says pinch zoom and two-finger pan "remain available"; at the base the stage had neither. Both are now on the stage itself: fingers apart or together scale the distance by the ratio of their spread, and the pair sliding carries the subject as a shifted drag does. A second finger still ends a tool's or the brush's uncommitted press.
 - *The dials say when they refuse.* A connected Fit session refuses a change of tree, age or seed. `setParams` now returns whether it took the change, and a scene card, Use on my tree, undo, redo and Grow 20 more years commit nothing beside a specimen that stayed.
 - *The cut being placed is a value with plain steps* (`apps/studio/environment-draft.ts`): begun, chosen, restated, and regrown when the tree under it changes, which untries it, brings its year back within the age and lets go of wood chosen on another specimen.
+- *Export and colliders take the tree alone* (integration with #222). Both rebuild the tree from its parameters, so they are refused with a reason while the canvas shows a tree the scene shaped or cut, or an earlier year of it. Carrying a scene into the exporter is a later spec's.
 - *The note is one line*: "Obstacles block light, not wood.", the longer wording its tooltip.
 
 ## Verification Commands

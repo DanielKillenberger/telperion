@@ -283,11 +283,11 @@ impl GrowthSession {
             self.age = y;
             return Ok(());
         }
-        let traits = &self.traits;
         let mc = &self.mc;
-        let a_f = traits.fine_shoot_leaf_m2;
         let year_u16 = y as u16;
-        let h_tree = collect_light_deposits(&self.arena, traits, mc, &mut self.deposits);
+        let h_tree = collect_light_deposits(&self.arena, &self.traits, mc, &mut self.deposits);
+        let traits = &self.traits.matured(h_tree, mc);
+        let a_f = traits.fine_shoot_leaf_m2;
         let light = LightField::try_build_with_neighbors(
             &self.deposits,
             traits.extinction_k,

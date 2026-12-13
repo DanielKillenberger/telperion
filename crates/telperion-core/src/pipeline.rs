@@ -65,6 +65,9 @@ pub struct Request {
     /// How much of the grown tree is realized past its structure; full by
     /// default, which changes nothing.
     pub detail: Detail,
+    /// Optional upper bound on CPU wood radial tessellation (`radial_segments`)
+    /// applied after curve tracing so the scaffold and colliders stay exact.
+    pub wood_radial_cap: Option<u32>,
 }
 impl Default for Request {
     fn default() -> Self {
@@ -79,6 +82,7 @@ impl Default for Request {
             season: None,
             clock,
             detail: Detail::FULL,
+            wood_radial_cap: None,
         }
     }
 }

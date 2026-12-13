@@ -56,6 +56,14 @@ What was looked at instead, and what it does and does not show: with the no-GPU 
 | R14 placement | seen | six tabs, switcher inside Scene, at both sizes |
 | R15 one-line note | seen | first line of the panel |
 
+## Integration with master (13 Dec 2026)
+
+`origin/master` at `2bca44ad7` (#217 petal notch, #219 leader relaxation and self-pruning, #221 v0.5.0, #222 GLB export and collision capsules) was merged in. Four files conflicted and were resolved by keeping both sides: `apps/studio/GrowerDev.tsx`, `crates/telperion-render/src/lib.rs` (the guide layer, then the collider overlay, in the single tree's pass), `packages/render/render.ts`, `packages/render/rust-stage.test.ts`.
+
+- **Scenario figures after #219: unchanged.** Rerun on the merged tree, the tests print the same numbers as before: alcove crown +0.0189, +0.0393, +0.0672 m at 3, 4, 5; overhang leader +0.2742, +0.6288, +0.4437 m and crown +0.0373, +0.1440, +0.3711 m at 4, 8, 12, top 3.79 of 4.85 m; side wall crown −0.3653 m at 30; topped Ordinary 1001 "cut 2.51 m, 18 sprouts, 6.46 m". No fixture or assertion changed.
+- **Export and colliders beside a scene.** #222's GLB export and collider overlay rebuild the tree from its parameters alone, so for a tree the scene shaped or cut, or one looked at in an earlier year, they would show another tree than the canvas. Both are refused there with a reason ("Export and colliders take the tree alone: clear the scene's obstacles and cuts first."); under an empty scene, and in Blend and AI Fit, they work as on master.
+- **Checks on the merged tree:** `npm test` suite 52 files, 500 passed; typecheck clean; `cargo fmt --all --check` clean; both guards; render `environment` 14, `shader` 8, core `mesh::pick` 3 and the five named core tests passed; core without default features builds; `npm run build` and artifact budgets held (`telperion.wasm` 1,053,976 of 1,338,000 bytes); `npm run test:bindings` and `npm run rust:test:wasm` ran to their ends. Not run: `scripts/gate.py`, any GPU test. The open-sky digests of "Open sky" compare the branch with its base before the merge; after it, open-sky bytes are master's own (#219 changes growth), which CI's suites pin.
+
 ## Friction
 
 `FRICTION.md`, eight entries.

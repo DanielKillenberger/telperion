@@ -1,7 +1,7 @@
 //! The skin: one joint a scaffold limb of the motion hierarchy, as nodes
 //! that follow the limbs' parent links, each run of the wood bound to its
 //! nearest kept ancestor's joint.
-use crate::doc::{Doc, MAT4};
+use crate::doc::{checked_bytes, reserve_additional, Doc, MAT4};
 use serde_json::json;
 use telperion_core::{
     colliders::{kept_ancestor, orders, scaffold, Fit},
@@ -31,13 +31,9 @@ impl Joints {
     }
 }
 
-pub(crate) fn joints(
-    doc: &mut Doc,
-    root: usize,
-    mesh: &TreeMesh,
-    rig: &MotionHierarchy,
-    fit: Fit,
-) -> Result<Joints> {
+/// Validates a motion hierarchy against the mesh curve and counts the scaffold joints,
+/// enforcing the 65,536 glTF `UNSIGNED_SHORT` joint index limit.
+pub(crate) fn count_joints(mesh: &TreeMesh, rig: &MotionHierarchy, fit: Fit) -> Result<usize> {
     let curve = &mesh.curve;
     let limb_per_run = rig
         .limbs
@@ -54,15 +50,37 @@ pub(crate) fn joints(
     if count > MOST {
         return Err(Error::ResourceLimit("glTF skin joints past 65,536"));
     }
-    let mut joint_of = vec![u16::MAX; curve.runs.len()];
+    Ok(count)
+}
+
+pub(crate) fn joints(
+    doc: &mut Doc,
+    root: usize,
+    mesh: &TreeMesh,
+    rig: &MotionHierarchy,
+    fit: Fit,
+) -> Result<Joints> {
+    let count = count_joints(mesh, rig, fit)?;
+    let curve = &mesh.curve;
+    let kept = scaffold(curve, fit)?;
+    let mut joint_of = Vec::new();
+    reserve_additional(&mut joint_of, curve.runs.len(), "glb joint map")?;
+    joint_of.resize(curve.runs.len(), u16::MAX);
+
     let mut out = Joints {
         skin: 0,
-        of_run: Vec::with_capacity(curve.runs.len()),
-        runs: Vec::with_capacity(count),
-        nodes: Vec::with_capacity(count),
-        pivots: Vec::with_capacity(count),
+        of_run: Vec::new(),
+        runs: Vec::new(),
+        nodes: Vec::new(),
+        pivots: Vec::new(),
     };
-    let mut inverse = Vec::with_capacity(count * 16);
+    reserve_additional(&mut out.of_run, curve.runs.len(), "glb joint runs")?;
+    reserve_additional(&mut out.runs, count, "glb joints")?;
+    reserve_additional(&mut out.nodes, count, "glb joints")?;
+    reserve_additional(&mut out.pivots, count, "glb joints")?;
+    let mut inverse = Vec::new();
+    reserve_additional(&mut inverse, checked_bytes(count, 16)?, "glb inverse bind")?;
+
     // Parents before children, whatever the runs' ranking.
     let order = orders(curve)?;
     let mut sequence: Vec<usize> = (0..kept.len()).filter(|&r| kept[r]).collect();
@@ -107,7 +125,7 @@ pub(crate) fn joints(
             joint_of[up as usize]
         });
     }
-    let matrices = doc.floats(&inverse, MAT4, None);
+    let matrices = doc.floats(&inverse, MAT4, None)?;
     doc.skins.push(json!({
         "joints": out.nodes,
         "inverseBindMatrices": matrices,

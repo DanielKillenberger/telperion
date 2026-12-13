@@ -176,6 +176,13 @@ pub(crate) fn forest_post() -> String {
     include_str!("shaders/forest_post.wgsl").to_string()
 }
 
+pub(crate) fn collider_overlay() -> String {
+    format!(
+        "{PRELUDE}\n{WIND}\n{}",
+        include_str!("shaders/collider_overlay.wgsl")
+    )
+}
+
 /// Every drawing pass's source by name.
 #[cfg(test)]
 pub(crate) fn all() -> Vec<(&'static str, String)> {
@@ -190,6 +197,7 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("shadow", shadow()),
         ("select", select()),
         ("curve", curve()),
+        ("collider overlay", collider_overlay()),
         ("forest pack", forest_pack()),
         ("forest curve", forest_curve()),
         ("forest foliage select", forest_foliage_select()),
