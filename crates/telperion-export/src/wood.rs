@@ -18,11 +18,18 @@ use telperion_core::{
 };
 
 pub(crate) fn wood(doc: &mut Doc, wood: &SurfaceMesh, joints: Option<&Joints>) -> Result<usize> {
+    if joints.is_some()
+        && wood
+            .run_table
+            .iter()
+            .any(|p| p.chunk as usize >= wood.chunks.len())
+    {
+        return Err(Error::InvalidInput(
+            "wood run table outside its chunk or curve",
+        ));
+    }
     let mut primitives = Vec::new();
     for (index, chunk) in wood.chunks.iter().enumerate() {
-        if chunk.indices.is_empty() {
-            continue;
-        }
         let vertices = chunk.positions.len() / 3;
         let fits = chunk.positions.len() % 3 == 0
             && chunk.indices.len() % 3 == 0
@@ -30,6 +37,9 @@ pub(crate) fn wood(doc: &mut Doc, wood: &SurfaceMesh, joints: Option<&Joints>) -
             && chunk.indices.iter().all(|&i| usize::from(i) < vertices);
         if !fits {
             return Err(Error::InvalidInput("wood chunk buffers disagree"));
+        }
+        if chunk.indices.is_empty() {
+            continue;
         }
         let normals: Vec<f32> = chunk
             .normals

@@ -105,4 +105,30 @@ fn a_wood_chunk_whose_buffers_disagree_is_refused() {
     built.wood.as_mut().unwrap().chunks.push(broken);
     let refused = write(&scene(&built, &family, &[])).unwrap_err();
     assert_eq!(refused, Error::InvalidInput("wood chunk buffers disagree"));
+    let mut built = mesh::build(&family).unwrap();
+    let empty = SurfaceChunk {
+        positions: vec![0.0],
+        normals: Vec::new(),
+        coords: Vec::new(),
+        indices: Vec::new(),
+    };
+    built.wood.as_mut().unwrap().chunks.push(empty);
+    let refused = write(&scene(&built, &family, &[])).unwrap_err();
+    assert_eq!(refused, Error::InvalidInput("wood chunk buffers disagree"));
+}
+
+#[test]
+fn a_wood_piece_naming_no_chunk_is_refused_when_skinned() {
+    let family = young_oak();
+    let (mut rigged, rig) = mesh::rigged(&family).unwrap();
+    rigged.wood.as_mut().unwrap().run_table[0].chunk = u32::MAX;
+    let scene = Scene {
+        rig: Some(&rig),
+        ..scene(&rigged, &family, &[])
+    };
+    let refused = write(&scene).unwrap_err();
+    assert_eq!(
+        refused,
+        Error::InvalidInput("wood run table outside its chunk or curve")
+    );
 }
