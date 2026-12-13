@@ -7,7 +7,7 @@
  * a dial, a preset or reset that moves them off both says so.
  * ------------------------------------------------------------------ */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { PRESETS, type TreePreset } from "telperion";
 import { Icon } from "./Dock";
@@ -80,12 +80,13 @@ export function LookControls({ state, params, apply }: {
   );
 }
 
-export function Trees({ state, params, apply, count, select }: {
+export function Trees({ state, params, apply, count, select, library }: {
   state: LookState;
   params: GrowerParams;
   apply(params: GrowerParams): void;
   count: number;
   select(tree: TreePreset): void;
+  library?: ReactNode;
 }) {
   const [name, setName] = useState("");
   const [notice, setNotice] = useState("");
@@ -96,12 +97,12 @@ export function Trees({ state, params, apply, count, select }: {
   useEffect(() => { setLink(""); setNotice(""); }, [params]);
   useEffect(() => {
     try { setTrees(savedTrees(localStorage)); }
-    catch { setNotice("My Trees is unavailable in this browser."); }
+    catch { setNotice("Saved Looks is unavailable in this browser."); }
   }, []);
   const update = (title: string, save: boolean) => {
     try {
       setTrees(updateTree(localStorage, title, save ? current() : undefined));
-      setNotice(save ? "Saved in this browser." : "Tree removed.");
+      setNotice(save ? "Saved in this browser." : "Look removed.");
       setName("");
     } catch (error) { setNotice(String(error)); }
   };
@@ -113,33 +114,45 @@ export function Trees({ state, params, apply, count, select }: {
     } catch (error) { setNotice(String(error)); }
   };
   return <>
-    <h2>Choose a tree</h2>
-    <div className="cards">{PRESETS.map(tree =>
-      <button key={tree.id} title={tree.note} aria-label={tree.name.toLowerCase()}
-        aria-pressed={active?.id === tree.id} onClick={() => select(tree)}>
-        <Portrait tree={tree}/>{tree.name}
-      </button>)}</div>
-    <div className="line custom">
-      <span>{count} custom {count === 1 ? "trait" : "traits"}</span>
-      <button onClick={() => apply(resetTree(params))}>Reset to preset</button>
-    </div>
-    <h2>My Trees</h2>
-    <form className="line" onSubmit={event => { event.preventDefault(); update(name.trim(), true); }}>
-      <input value={name} aria-label="Tree name" placeholder="Name your tree" onChange={e => setName(e.target.value)}/>
-      <button className="accent" disabled={!name.trim()}>
-        {trees.some(t => t.name === name.trim()) ? "Replace look" : "Save look"}
-      </button>
-    </form>
-    <button className="copy" onClick={copy}><Icon name="link"/>Copy share link</button>
-    {notice && <p role="status">{notice}</p>}
-    {link && <input aria-label="Share link" readOnly value={link} onFocus={e => e.target.select()} />}
-    {trees.map(tree => <div className="line saved" key={tree.name}>
-      <button onClick={() => {
-        try { apply(fromRecipe(tree.search)); }
-        catch (error) { setNotice(String(error)); }
-      }}><Portrait tree={tree.search}/><span>{tree.name}</span></button>
-      <button aria-label={"Delete " + tree.name} onClick={() => update(tree.name, false)}>Delete</button>
-    </div>)}
-    <LookControls state={state} params={params} apply={apply} />
+    <section className="panel-section" aria-label="Built-in Species">
+      <div className="panel-section-head">
+        <h2>Built-in Species</h2>
+        <span className="section-meta">{PRESETS.length} presets</span>
+      </div>
+      <div className="cards">{PRESETS.map(tree =>
+        <button key={tree.id} title={tree.note} aria-label={tree.name.toLowerCase()}
+          aria-pressed={active?.id === tree.id} onClick={() => select(tree)}>
+          <Portrait tree={tree}/>{tree.name}
+        </button>)}</div>
+      <div className="line custom">
+        <span>{count} custom {count === 1 ? "trait" : "traits"}</span>
+        <button onClick={() => apply(resetTree(params))}>Reset to preset</button>
+      </div>
+    </section>
+    {library}
+    <section className="panel-section" aria-label="Saved Looks">
+      <div className="panel-section-head">
+        <h2>Saved Looks</h2>
+        {trees.length > 0 && <span className="section-meta">{trees.length} saved</span>}
+      </div>
+      <p className="section-note">Store custom trees in this browser or share a link.</p>
+      <form className="line" onSubmit={event => { event.preventDefault(); update(name.trim(), true); }}>
+        <input value={name} aria-label="Tree name" placeholder="Name this look" onChange={e => setName(e.target.value)}/>
+        <button className="accent" disabled={!name.trim()}>
+          {trees.some(t => t.name === name.trim()) ? "Replace look" : "Save look"}
+        </button>
+      </form>
+      <button className="copy" onClick={copy}><Icon name="link"/>Copy share link</button>
+      {notice && <p role="status">{notice}</p>}
+      {link && <input aria-label="Share link" readOnly value={link} onFocus={e => e.target.select()} />}
+      {trees.map(tree => <div className="line saved" key={tree.name}>
+        <button onClick={() => {
+          try { apply(fromRecipe(tree.search)); }
+          catch (error) { setNotice(String(error)); }
+        }}><Portrait tree={tree.search}/><span>{tree.name}</span></button>
+        <button aria-label={"Delete " + tree.name} onClick={() => update(tree.name, false)}>Delete</button>
+      </div>)}
+      <LookControls state={state} params={params} apply={apply} />
+    </section>
   </>;
 }

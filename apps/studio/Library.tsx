@@ -209,22 +209,26 @@ export function Library({ params, citations = {}, select }: {
   const info = params.library;
   const [mode, set] = useState("");
   const open = (mode: string) => { set(mode); dialog.current!.showModal(); };
-  return <>
-    <div className="line library-actions">
-      <button onClick={() => open("Tree library")}>Library</button>
-      <button className="accent" onClick={() => open("Publish to Library")}>Publish to Library</button>
+  return <section className="panel-section" aria-label="Community Library">
+    <div className="panel-section-head">
+      <h2>Community Library</h2>
     </div>
+    <p className="section-note">Browse shared species or publish your current tree.</p>
     {info && <details className="source">
       <summary>{info.name} · {info.author} · {info.licence}</summary>
-      <p>{info.provenance.notes}</p>
+      {info.provenance.notes && <p>{info.provenance.notes}</p>}
       {info.provenance.sources.map((url, i) => <p key={i}><a href={url} target="_blank" rel="noreferrer">{url}</a></p>)}
       {Object.entries(info.provenance.citations).map(([row, text]) => <p key={row}>{row} · {text}</p>)}
     </details>}
+    <div className="line library-actions">
+      <button onClick={() => open("Community Library")}>Browse Library</button>
+      <button className="accent" onClick={() => open("Publish to Library")}>Publish to Library</button>
+    </div>
     <dialog className="library" ref={dialog} aria-label={mode}
       onCancel={event => { if (locked) event.preventDefault(); }} onClose={() => set("")}>
       <div className="line"><h2>{mode}</h2><button disabled={locked} onClick={() => dialog.current!.close()}>Close</button></div>
-      {mode === "Tree library" && <Browser select={p => { dialog.current!.close(); select(p); }}/>}
+      {mode === "Community Library" && <Browser select={p => { dialog.current!.close(); select(p); }}/>}
       {mode === "Publish to Library" && <Publish params={params} citations={citations} locked={locked} lock={lock}/>}
     </dialog>
-  </>;
+  </section>;
 }

@@ -204,11 +204,11 @@ not start an agent. If your agent stops watching, ask it to read new notes.
 node scripts/studio-bridge.mjs oak
 # Or pair the static website explicitly
 node scripts/studio-bridge.mjs oak https://telperion.killenberger.com
-# Or use Vite alone, checking Use Vite middleware in Fit
+# Or use Vite alone, checking Use Vite middleware in AI Fit
 TUNE_SESSION=oak npm run dev
 ```
 
-Open **Fit**, enter the fresh code shown locally and select Pair. The
+Open **AI Fit**, enter the fresh code shown locally and select Pair. The
 standalone server listens on 127.0.0.1 port 47831. Open Studio on the same
 machine and allow local network access if asked. Only HTTP localhost or
 127.0.0.1 development origins and the exact HTTPS origin named at startup
@@ -241,7 +241,7 @@ Both family.json and export encode the unlimited canopy budget as wasm32
 If the generator changed, export refuses stale metrics until you run
 `tune eval oak --iter N`. Studio asks for a citation on manual physiology
 edits and when reopening a saved override. Links carry no citations.
-Re-enter the same value in Catalogue to cite an override from a link.
+Re-enter the same value in All Traits to cite an override from a link.
 Paired edits use the session brief for their sources.
 Browser exports use rendered bounds and foliage counts. No photos, chat or
 credentials are included. Check citations before sharing.
