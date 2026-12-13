@@ -7,19 +7,18 @@
 ### Growth and geometry
 
 - **Old trees hold their crowns (#193).** Permanent creep now reaches a bounded equilibrium, and lateral reaction wood keeps its posture independently of `whorlStrength`. Shared-path renewal and lateral elongation balance the crown, so a 250-year Norway spruce no longer weeps or grows a bare spire. With seed 42, its bare spire fell from 10.46 m to 0.17 m. The 250-year Date palm stands upright. GPU curve walks now match the CPU's rounding of ring side counts.
-- **Side-lit stems lean toward open sky (#201).** The light field's nine-ray sky cast also reports which side of the sky is open. Apices turn toward it by the share of their light seeking that `phototropism` adds. A beech in an alcove of solids leans out from its first years. Trees under an open sky keep their bytes, and the eight presets' artifact digests are unchanged.
-- **Coarse-detail foliage on short forked shoots (#200).** Families with short twig reach (`twigReachM` below 0.36 m) now keep their sub-forks at coarse detail. With `twigReachM` 0.05 m and `twigForkProb` 0.94, the 14 mm floor kept 1.7% to 5.5% of the full-detail sprays at ages 8, 25 and 50; it now keeps 100%. Every needle still sits on real wood. The shipped presets are byte-identical.
+- **Side-lit stems lean toward open sky (#201).** The light field's nine-ray sky cast also reports which side of the sky is open. Apices turn toward it by the share of their light seeking that `phototropism` adds. A beech in an alcove of solids leans out from its first years. Against #201's base, trees under an open sky keep their bytes, and all eight presets' artifact digests match.
+- **Coarse-detail foliage on short forked shoots (#200).** Families with short twig reach (`twigReachM` below 0.36 m) now keep their sub-forks at coarse detail. With `twigReachM` 0.05 m and `twigForkProb` 0.94, the 14 mm floor kept 1.7% to 5.5% of the full-detail sprays at ages 8, 25 and 50; it now keeps 100%. Every needle still sits on real wood. Against #200's base, all 48 measured node and foliage hashes of the eight presets match.
 
 ### Native core and crates
 
-- **Environment and damage response (#195).** `GrowthSession::set_occluders` takes convex solids that cast sky shade on all nine rays. `GrowthSession::cut` removes the wood inside a convex region and leaves a wound. In later years, the family's traits decide whether it sprouts, a lateral takes the lead, or the tree dies. An uncut tree with no occluders grows byte for byte as before. This is native only; there is no Wasm or web surface.
+- **Environment and damage response (#195).** `GrowthSession::set_occluders` takes convex solids that cast sky shade on all nine rays. `GrowthSession::cut` removes the wood inside a convex region and leaves a wound. In later years, the family's traits decide whether it sprouts, a lateral takes the lead, or the tree dies. Against #195's base, an uncut tree with no occluders grows byte for byte as before. This is native only; there is no Wasm or web surface.
 - **Collision capsules and glTF/GLB export (#189).** `telperion_core::colliders::fit` fits capsules along the trunk and scaffold runs. The new native `telperion-export` crate and CLI write a glTF 2.0 binary with the wood, instanced leaves and flowers, an optional skin on the scaffold limbs and the capsules as node extras. Every shipped preset's export passes Khronos `gltf-validator` with 0 errors and 0 warnings. The exporter is not part of `telperion.wasm`.
 - **Species tuning harness (#194).** `tune` (`crates/telperion-tune`) is a JSON command line for moving a species by hand. It checks a row change before growth, grows and measures every seed, draws a contact sheet and records each step in a session. It calls no model. See `docs/tuning-harness.md`.
 
 ### npm package
 
 - **Two Trees' light rows (#186).** Families gain 13 `/supernatural/light` rows covering emission colour and strength, reach, haze, a cycle period, phase, depth and shape, and falling dew. Telperion and Laurelin carry tuned values. Natural presets carry zeros. A family on the wire without `light` reads as no light.
-- Removed the `catalogue:check`, `catalogue:pages` and `species:*` npm scripts with the retired onboarding pipeline (#197). `npm test` now runs Vitest directly.
 
 ### Reference renderer, apps and workspace
 
@@ -29,7 +28,7 @@
 - **Studio Tree-Space Explorer (#196).** The Explore tab blends two shipped trees on a slider or three on a triangle and lists each trait that moves. Take into Dials carries the blend into Studio for editing and sharing.
 - **Public Tree Preset Library (#198).** Studio can publish a specimen and open community specimens beside the eight built-in presets. A single Cloudflare Pages Functions POST stores it in D1 and R2 and returns a public link straight away. Uploads are rate-limited and size-checked.
 - **Studio Fit (#199).** Fit accepts notes, URLs and photos. Its branching timeline shares history with manual edits. Locally, it pairs a signed-in coding agent through `tune` over a loopback bridge. On the public site, it signs in to OpenRouter with PKCE. API keys are optional and stay in session storage.
-- **Retired the species onboarding pipeline (#197).** The `telperion-jev` crate, the `catalogue/` records and their CI suite are gone. The eight presets build and test without them. Studio still opens saved looks.
+- **Retired the species onboarding pipeline (#197).** The `telperion-jev` crate, the `catalogue/` records and their CI suite are gone. The eight presets build and test without them. Studio still opens saved looks. The `catalogue:check`, `catalogue:pages` and `species:*` scripts are removed, and `npm test` now runs Vitest directly.
 
 ## 0.3.0
 
