@@ -113,7 +113,12 @@ describe("a tree built with motion", () => {
     expect(() => motion.setContacts([held, { ...held, radius: 0 }])).toThrow("Tree core: contact.radius = 0");
     expect(() => motion.setContacts([{ ...held, centre: [Number.NaN, 0, 0] }])).toThrow("Tree core: contact.centre");
     expect(() => motion.setContacts([{ ...held, push: [0, Number.POSITIVE_INFINITY, 0] }])).toThrow("Tree core: contact.push");
+    expect(() => motion.setContacts([{ ...held, centre: [0, 1] as unknown as Contact["centre"] }])).toThrow("contact.centre takes three numbers, not 2");
+    expect(() => motion.setContacts([held, { ...held, push: [] as unknown as Contact["push"] }])).toThrow("contact.push takes three numbers, not 0");
     expect(() => motion.setWind(1.5)).toThrow("Tree core: wind.strength = 1.5");
+    expect(() => motion.setWind(1 + Number.EPSILON)).toThrow("Tree core: wind.strength = 1.0000000000000002");
+    expect(() => motion.setWind(0.5, 1e300)).toThrow("Tree core: wind.direction");
+    expect(() => motion.setWind(0.5, 0, -Number.MIN_VALUE)).toThrow("Tree core: wind.gust = -0.000");
     expect(() => motion.setWind(0.5, Number.NaN)).toThrow("Tree core: wind.direction");
     expect(() => motion.setWind(0.5, 0, -1)).toThrow("Tree core: wind.gust = -1");
     expect(() => motion.advance(Number.NaN)).toThrow("Tree core: motion time");
@@ -129,6 +134,8 @@ describe("a tree built with motion", () => {
     expect(() => motion.advance(1)).toThrow("this tree's motion is gone");
     expect(() => motion.setWind(0.5)).toThrow("this tree's motion is gone");
     expect(() => motion.setContacts([])).toThrow("this tree's motion is gone");
+    const many = Array<Contact>(3000).fill({ centre: [0, 1, 0], radius: 0.5, push: [1, 0, 0] });
+    expect(() => motion.setContacts(many)).toThrow("this tree's motion is gone");
     expect(() => motion.settled()).toThrow("this tree's motion is gone");
     expect(() => motion.poses()).toThrow("this tree's motion is gone");
     const next = engine.build(oak, { motion: true }).motion!;
@@ -136,6 +143,22 @@ describe("a tree built with motion", () => {
     expect(next.settled()).toBe(true);
     engine.release();
     expect(() => next.advance(1)).toThrow("this tree's motion is gone");
+  });
+
+  it("holds no instance past its engine: disposed, it says so, and restarted, its motion is gone", async () => {
+    const own = await TreeEngine.create();
+    const held = own.build(oak, { motion: true }).motion!;
+    // A trap replaces the instance; the engine's own path is taken as a trap takes it.
+    (own as unknown as { trapped(error: unknown): unknown }).trapped(new WebAssembly.RuntimeError("unreachable"));
+    for (const act of [() => held.advance(1), () => held.setWind(0.5), () => held.setContacts([]), () => held.settled(), () => held.poses()]) {
+      expect(act).toThrow("Tree core: this tree's motion is gone: its engine restarted after a failed build");
+    }
+    const next = own.build(oak, { motion: true }).motion!;
+    expect(() => held.settled()).toThrow("its engine restarted");
+    own.dispose();
+    for (const act of [() => next.advance(1), () => next.setWind(0.5), () => next.setContacts([]), () => next.settled(), () => next.poses()]) {
+      expect(act).toThrow("Tree engine is disposed");
+    }
   });
 });
 
@@ -157,7 +180,7 @@ describe("a build without motion", () => {
   });
 
   it("refuses a motion flag that is not a boolean", () => {
-    expect(() => other.build(oak, { motion: 1 as unknown as boolean })).toThrow("Tree core: output selection");
+    expect(() => other.build(oak, { motion: 1 as unknown as boolean })).toThrow("Tree core: output selection: motion takes true or false");
   });
 });
 

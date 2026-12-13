@@ -19,7 +19,8 @@ export interface BendUniforms {
 
 /** The poses as a texture `POSE_FLOATS / 4` texels wide and one limb a row,
  * read texel by texel, so no uniform array bounds the limbs. It wraps
- * `poses` itself: rewriting the array and marking the texture is an upload. */
+ * `poses` itself, so the caller hands it an array nothing else writes:
+ * rewriting the array and marking the texture is an upload. */
 export function poseTexture(poses: Float32Array): DataTexture {
   const texture = new DataTexture(poses, POSE_FLOATS / 4, poses.length / POSE_FLOATS, RGBAFormat, FloatType);
   texture.needsUpdate = true;

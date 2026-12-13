@@ -111,6 +111,8 @@ const IMPORTS = { env: { now: () => performance.now() } };
 export class TreeEngine {
   private exports: Exports | undefined;
   private readonly module: WebAssembly.Module;
+  /** Instances this engine has replaced after a trap. */
+  private restarts = 0;
   private get e(): Exports {
     if (!this.exports) throw Error("Tree engine is disposed");
     return this.exports;
@@ -162,6 +164,7 @@ export class TreeEngine {
     if (!(error instanceof WebAssembly.RuntimeError) || !this.exports) return error;
     const refused = this.refusal();
     this.exports = new WebAssembly.Instance(this.module, IMPORTS).exports as Exports;
+    this.restarts++;
     return refused ?? error;
   }
   /** The core's record of the request the machine refused, read through
@@ -218,14 +221,17 @@ export class TreeEngine {
   }
   /** The motion of build `revision` as its handle drives it. The core
    * refuses a build it no longer holds; an instance replaced after a trap
-   * counts its builds afresh, so the handle is held to its own instance. */
+   * counts its builds afresh, so the handle is held to its own instance, by
+   * count and never by reference: a handle kept past `dispose` holds no
+   * instance and none of its memory. */
   private moving(revision: number): MotionCore {
-    const built = this.e;
+    const restarts = this.restarts;
     const live = () => {
-      if (this.e !== built) throw Error("Tree core: this tree's motion is gone: its engine restarted after a failed build");
-      return built;
+      const e = this.e;
+      if (this.restarts !== restarts) throw Error("Tree core: this tree's motion is gone: its engine restarted after a failed build");
+      return e;
     };
-    /** Refused where the core no longer holds the build, so a read after it
+    /** Refused where the core no longer holds the build, so what follows it
      * is this build's. */
     const settled = () => {
       const state = live().motion_settled(revision);
@@ -235,6 +241,7 @@ export class TreeEngine {
     return {
       wind: (strength, direction, gust) => this.check(live().motion_wind(revision, strength, direction, gust)),
       contacts: packed => {
+        settled();
         const e = live(), bytes = new Uint8Array(packed.buffer, packed.byteOffset, packed.byteLength);
         this.check(e.request_alloc(bytes.length));
         new Uint8Array(e.memory.buffer, e.request_ptr() >>> 0, bytes.length).set(bytes);
@@ -244,7 +251,8 @@ export class TreeEngine {
       settled,
       read: into => {
         settled();
-        into.set(new Float32Array(built.memory.buffer, built.buffer_ptr(33) >>> 0, built.buffer_len(33)));
+        const e = live();
+        into.set(new Float32Array(e.memory.buffer, e.buffer_ptr(33) >>> 0, e.buffer_len(33)));
       },
     };
   }

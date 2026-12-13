@@ -136,14 +136,18 @@ fn invalid_wind_contacts_and_time_are_refused_by_name_and_what_was_set_stays() {
         matches!(r, Err(Error::InvalidValue { field, .. }) if field == member)
     }
     let mut m = moving("oregon-white-oak");
-    for strength in [-0.1, 1.5, f32::NAN] {
+    // A share one f64 step past its range rounds into it as an f32; it is
+    // refused as the caller wrote it.
+    let past = [1.0 + f64::EPSILON, -f64::MIN_POSITIVE];
+    for strength in [-0.1, 1.5, f64::NAN].into_iter().chain(past) {
         assert!(refused(m.set_wind(strength, 0.0, 0.5), "wind.strength"));
     }
-    assert!(refused(
-        m.set_wind(0.5, f32::INFINITY, 0.5),
-        "wind.direction"
-    ));
-    assert!(refused(m.set_wind(0.5, 0.0, 2.0), "wind.gust"));
+    for direction in [f64::INFINITY, f64::NAN, 1e300] {
+        assert!(refused(m.set_wind(0.5, direction, 0.5), "wind.direction"));
+    }
+    for gust in [2.0].into_iter().chain(past) {
+        assert!(refused(m.set_wind(0.5, 0.0, gust), "wind.gust"));
+    }
     assert!(refused(m.advance(f32::NAN), "motion time"));
     assert_eq!(m.wind, [0.0; 3], "a refused wind sets nothing");
 
@@ -173,4 +177,13 @@ fn invalid_wind_contacts_and_time_are_refused_by_name_and_what_was_set_stays() {
         m.poses() != rest,
         "the contact held before the refusals still pushes"
     );
+}
+
+#[test]
+fn a_motion_flag_that_is_not_a_boolean_is_refused_by_name() {
+    let family = params::metadata(&params::by_identity("oregon-white-oak").unwrap());
+    let request = json!({"family": family, "outputs": {"motion": 1}});
+    let refused = generate(request).err().map(|e| e.to_string());
+    let named = "invalid input: output selection: motion takes true or false";
+    assert_eq!(refused.as_deref(), Some(named));
 }

@@ -83,14 +83,17 @@ impl Motion {
     /// The wind from the next `advance` on: `strength` and `gust` as shares
     /// in `0..=1`, the scene row's own ranges, and `degrees` the way it
     /// blows, 0 along +X and 90 along +Z. A value outside is refused by name.
-    pub(crate) fn set_wind(&mut self, strength: f32, degrees: f32, gust: f32) -> Result<()> {
-        let share = |field, v: f32| match (0.0..=1.0).contains(&v) {
-            true => Ok(v),
+    /// They arrive as the caller's own f64, so a share a hair past its range
+    /// is refused before any rounding to f32 could fold it back in.
+    pub(crate) fn set_wind(&mut self, strength: f64, degrees: f64, gust: f64) -> Result<()> {
+        let share = |field, v: f64| match (0.0..=1.0).contains(&v) {
+            true => Ok(v as f32),
             false => Err(Error::InvalidValue {
                 field,
                 value: format!("{v}"),
             }),
         };
+        let degrees = degrees as f32;
         if !degrees.is_finite() {
             return Err(Error::InvalidValue {
                 field: "wind.direction",

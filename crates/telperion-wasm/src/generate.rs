@@ -145,6 +145,11 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         match k.as_str() {
             "surface" | "foliage" | "structure" | "motion" if v.is_boolean() => {}
             "field" => {}
+            "motion" => {
+                return Err(Error::InvalidInput(
+                    "output selection: motion takes true or false",
+                ))
+            }
             _ => return Err(Error::InvalidInput("output selection")),
         }
     }

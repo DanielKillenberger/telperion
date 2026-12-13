@@ -44,7 +44,8 @@ export class TelperionThreeTree extends Group {
     if (!this.moving) throw Error("This tree does not move: build its output with { motion: true }");
     return this.moving;
   }
-  /** The poses the tree is drawn with: the pose texture's own floats. */
+  /** The poses the tree is drawn with: the pose texture's own floats, a
+   * copy no read of the solver rewrites. */
   private get poses(): Float32Array { return this.motion.uniforms.telperionPoses.value.image.data as Float32Array; }
 
   /** The wind from the next `updateMotion` on (`TreeMotion.setWind`). */
@@ -58,7 +59,7 @@ export class TelperionThreeTree extends Group {
    * one and costs no upload. */
   updateMotion(timeSeconds: number): boolean {
     const { solver, uniforms } = this.motion;
-    solver.advance(timeSeconds);
+    this.poses.set(solver.advance(timeSeconds));
     const moves = !solver.settled();
     if (moves) uniforms.telperionPoses.value.needsUpdate = true;
     uniforms.telperionMoving.value = moves;
@@ -122,7 +123,7 @@ export function buildThreeTree(output: TreeOutput, family: Family): TelperionThr
   const parts: Mesh[] = [], materials: Material[] = [];
   const moving: Moving | undefined = output.motion && {
     solver: output.motion,
-    uniforms: { telperionPoses: { value: poseTexture(output.motion.poses()) }, telperionMoving: { value: false } },
+    uniforms: { telperionPoses: { value: poseTexture(output.motion.poses().slice()) }, telperionMoving: { value: !output.motion.settled() } },
   };
   const own = <M extends Material>(made: M): M => {
     if (moving) bend(made, moving.uniforms);

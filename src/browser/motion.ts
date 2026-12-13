@@ -68,7 +68,8 @@ export class TreeMotion {
   /** The wind from the next `advance` on: `strength` and `gust` as shares
    * from 0 to 1, and `direction` in degrees, 0 blowing along +X and 90 along
    * +Z. Zero strength is calm: the limbs return to rest at once unless a
-   * contact is moving them. A value outside is refused by name. */
+   * contact is moving them. A value outside is refused by name, as the
+   * number it was given, and the wind set before stays. */
   setWind(strength: number, direction = 45, gust = 0.35): void { this.core.wind(strength, direction, gust); }
 
   /** Replaces the spheres pressing on the tree; none releases the limbs to
@@ -105,10 +106,16 @@ export class TreeMotion {
   deformPoint(limbId: number, restPoint: Point): Vector { return deformPoint(this.poses(), limbId, restPoint); }
 }
 
-/** Packs contacts seven floats each, the way the core reads them. */
+/** Packs contacts seven floats each, the way the core reads them. A centre
+ * or push that is not three numbers would shift every float after it, so
+ * it is refused by name here, before anything is packed. */
 export function packContacts(contacts: readonly Contact[]): Float32Array {
+  const three = (member: string, vector: Point) => {
+    if (vector?.length !== 3) throw Error(`contact.${member} takes three numbers, not ${vector?.length ?? "none"}`);
+    return vector;
+  };
   const packed = new Float32Array(contacts.length * CONTACT_FLOATS);
-  contacts.forEach(({ centre, radius, push }, i) => packed.set([...centre, radius, ...push], i * CONTACT_FLOATS));
+  contacts.forEach(({ centre, radius, push }, i) => packed.set([...three("centre", centre), radius, ...three("push", push)], i * CONTACT_FLOATS));
   return packed;
 }
 

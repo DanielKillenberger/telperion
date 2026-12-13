@@ -299,7 +299,7 @@ fn moving(revision: u32, act: impl FnOnce(&mut motion::Motion, &[u8]) -> Result<
 /// The wind the limbs of build `revision` stand in from the next
 /// `motion_advance` on (`Motion::set_wind`).
 #[no_mangle]
-pub extern "C" fn motion_wind(revision: u32, strength: f32, degrees: f32, gust: f32) -> u32 {
+pub extern "C" fn motion_wind(revision: u32, strength: f64, degrees: f64, gust: f64) -> u32 {
     moving(revision, |m, _| m.set_wind(strength, degrees, gust))
 }
 /// Replaces the contacts on build `revision` with those packed in the

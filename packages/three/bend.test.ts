@@ -62,7 +62,8 @@ describe("a moving tree", () => {
     expect([texture.image.width, texture.image.height]).toEqual([POSE_FLOATS / 4, limbs]);
     expect([texture.format, texture.type]).toEqual([RGBAFormat, FloatType]);
     expect([texture.minFilter, texture.magFilter]).toEqual([NearestFilter, NearestFilter]);
-    expect(texture.image.data).toBe(output.motion!.poses());
+    expect(texture.image.data).not.toBe(output.motion!.poses());
+    expect(texture.image.data).toEqual(output.motion!.poses());
     const materials = new Set(meshes(tree).map(material));
     expect(materials.size).toBe(2);
     for (const made of materials) {
@@ -156,6 +157,9 @@ describe("a moving tree", () => {
     expect([moving.value, texture.version]).toEqual([true, uploads + 1]);
     expect(texture.image.data).toEqual(own);
     expect(tree.deformPoint(0, output.motion!.limbs[0].tipRest)).toEqual(deformPoint(own, 0, output.motion!.limbs[0].tipRest));
+    expect(output.motion!.poses()).not.toEqual(own);
+    expect(output.motion!.deformPoint(0, [0, 1, 0])).toHaveLength(3);
+    expect(texture.image.data).toEqual(own);
     expect(() => tree.applyPoses(new Float32Array(POSE_FLOATS))).toThrow(`The tree's limbs take ${own.length} pose floats, not ${POSE_FLOATS}`);
   });
 
@@ -166,6 +170,19 @@ describe("a moving tree", () => {
     tree.dispose();
     expect(freed).toBe(1);
     expect(() => tree.updateMotion(1)).toThrow("This tree does not move");
+  });
+
+  it("built from a solver already in the wind, starts moving with the poses it has", () => {
+    const motion = output.motion!;
+    motion.setWind(0.7);
+    for (let k = 0, t = 300; k < 30; k++) motion.advance(t += 1 / 60);
+    expect(motion.settled()).toBe(false);
+    const late = buildThreeTree(output, oak);
+    const { telperionMoving, telperionPoses } = compiled(material(meshes(late)[0])).uniforms;
+    expect(telperionMoving.value).toBe(true);
+    expect((telperionPoses.value as DataTexture).image.data).toEqual(motion.poses());
+    late.dispose();
+    motion.setWind(0);
   });
 
   it("names limb ids that do not fit what they move", () => {
