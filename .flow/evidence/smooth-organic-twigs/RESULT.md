@@ -78,7 +78,7 @@ The NVIDIA Vulkan driver on this machine is unavailable until the desktop restar
 - tests that the stroke is unchanged at 65 pixels a metre and further and that the CPU tessellation's edges stand at it; the existing half-pixel test is unchanged and green;
 - a test that `ribbon.wgsl` carries the CPU reference's four numbers.
 
-CI's render job is the first GPU run of this change.
+CI did not render it either: run 49175386277 passed all 13 checks on `764f97305`, but its render job has no GPU adapter, and `twig_coverage`'s two tests returned in 13 and 16 ms without drawing. The stroke has not been seen on any GPU; the first close-up on the owner's machine is its first proof.
 
 ## Verification
 
