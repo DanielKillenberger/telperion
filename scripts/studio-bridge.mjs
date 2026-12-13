@@ -59,7 +59,7 @@ export function bridge(session, origin, announce = console.info) {
         if (body.step !== head) throw Error("stale-step");
         const args = ["--from",String(head),"--metrics-only","--note","Studio"];
         for (const [path,value] of Object.entries(body.set)) {
-          if (!/^\/[a-zA-Z0-9_/]+$/.test(path) || !(typeof value === "boolean" || Number.isFinite(value)))
+          if (!/^\/[a-zA-Z0-9_/]+$/.test(path) || !(value === null || typeof value === "boolean" || Number.isFinite(value)))
             throw Error("wrong-kind · " + path);
           args.push("--set",path + "=" + value);
         }

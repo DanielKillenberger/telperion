@@ -27,7 +27,7 @@ export function Fit({fit}:{fit:FitSession}) {
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   },[chat,fit.entries]);
-  useEffect(() => setPreview(""),[fit.head,fit.session]);
+  useEffect(() => setPreview(""),[fit.head,fit.session,fit.pairedPayload]);
   const connected = provider?.name ?? fit.session;
   const say = (line:string) => setChat(lines => [...lines,line]);
   const connect = (next:Provider,key:string) => {

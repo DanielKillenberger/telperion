@@ -125,7 +125,7 @@ impl Point<'_> {
         let change = Change {
             path: entry.path().to_string(),
             kind,
-            value,
+            value: Some(value),
         };
         let outcome = rows::lay(self.family, &[change])
             .map_err(|refusal| refusal.message)

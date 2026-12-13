@@ -79,6 +79,7 @@ is refused by name, and so is a field stated as null or in the wrong shape.
    and their mean, the crown profile, each target's status and distance, and
    the contact sheet. `moved` lists every metric whose mean changed.
    `--metrics-only` skips the pictures.
+   A value of `null` clears an optional override. A required row refuses it.
 6. `tune log <session>`, `tune checkout <session> N` and `tune diff <session> A B` go
    back through the session: the ledger, HEAD moved to an earlier iteration,
    and the rows and metrics that separate two iterations with both drawn
@@ -235,6 +236,9 @@ On-disk historical measurements keep their original target results.
 **Export** previews revision 1 for download. `tune export oak [--iter N]`
 prints the same fields plus the normal ok flag. It embeds the first seed,
 its individual available metrics in SI units and citations along that branch.
+If the generator changed, export refuses stale metrics until you run
+`tune eval oak --iter N`. Studio asks for a citation on manual physiology
+edits. Paired edits use the session brief for their sources.
 Browser exports use rendered bounds and foliage counts. No photos, chat or
 credentials are included. Check citations before sharing.
 

@@ -6,3 +6,8 @@ runner. Local environment only.
 2026-12-13. Parallel picture tests lost a GPU device while probing Chromium
 with training active (about 9.5 of 10 GiB occupied). Cost 19 seconds for
 pictures. Serialize the GPU tests and browser checks on this workstation.
+
+2026-12-13. Changed the CI input list while npm test was preparing disposable
+gate fixtures. The fixtures had old files and a new key script. Cost 56 seconds.
+The unchanged tests passed once the files were stable. Finish CI input edits
+before launching the suite.

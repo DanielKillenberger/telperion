@@ -136,7 +136,7 @@ pub fn sweep(root: &Path, args: &Args) -> Done {
                     &[Change {
                         path: path.to_string(),
                         kind,
-                        value,
+                        value: Some(value),
                     }],
                 ),
             )

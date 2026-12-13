@@ -100,6 +100,12 @@ pub fn export(root: &Path, args: &Args) -> Done {
     let family = s.built(n)?;
     let seed = s.brief.seeds[0];
     let m = s.metrics(n)?;
+    if m["generator"] != measure::GENERATOR {
+        return Err(refuse(
+            "stale",
+            format!("run tune eval {} --iter {n} before export", s.name),
+        ));
+    }
     let flat = measure::flat(&m["seeds"][seed.to_string()]);
     let mut metrics = json!({});
     for (name, key) in [

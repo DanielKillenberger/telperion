@@ -83,3 +83,12 @@ describe("Fit",()=>{
     }));
   });
 });
+
+it("clears optional rows without treating null as zero or a missing patch",()=>{
+  const path="/supernatural/material/leafFrontRed";
+  const set=applyPatch(base,{[path]:0.5}).params;
+  const cleared=applyPatch(set,{[path]:null}).params;
+  expect(getDials(cleared,path)[0].value).toBeNull();
+  expect(branch([branch([],0,set,"set")],0,cleared,"clear").set).toEqual({[path]:null});
+  expect(()=>applyPatch(base,{"/traits/form/shootMaxM":null})).toThrow("wrong-kind");
+});

@@ -64,7 +64,7 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
   active.current = {steps,head,stage,local};
   const request = useRef<ReturnType<typeof connection> | null>(null);
   const queue = useRef(Promise.resolve());
-  const gestures = useRef<{step:number;set:ReturnType<typeof changes>} | null>(null);
+  const gestures = useRef<{step:number;params:GrowerParams} | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const show = useCallback((next: GrowerParams) => {
     current.current = next;
@@ -113,8 +113,15 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
   },[show]);
 
   const setParams = useCallback((action:SetStateAction<GrowerParams>) => {
-    const next = typeof action === "function" ? action(current.current) : action;
     const {steps,head,local} = active.current;
+    if (!local && current.current !== steps[head].params) {
+      setError("pending · Wait for the model edit to finish.");
+      seed(String(current.current.seed));
+      return;
+    }
+    const pending = gestures.current;
+    const from = pending && pending.step === local?.head ? pending.params : current.current;
+    const next = typeof action === "function" ? action(from) : action;
     const set = changes(current.current,next);
     if (local) {
       if ("/age" in set || "/skeleton/seed" in set || next.preset !== current.current.preset) {
@@ -122,20 +129,30 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
         seed(String(current.current.seed));
         return;
       }
+      window.clearTimeout(timer.current);
+      gestures.current = null;
       if (Object.keys(set).length) {
-        const previous = gestures.current;
-        gestures.current = {step:local.head,set:{...previous?.step === local.head ? previous.set : {},...set}};
-        window.clearTimeout(timer.current);
+        gestures.current = {step:local.head,params:next};
         timer.current = window.setTimeout(() => {
-          const change = gestures.current;
           gestures.current = null;
-          if (change) void sync({op:"apply_patch",...change});
+          void sync({op:"apply_patch",step:local.head,set});
         },120);
       }
       return;
     }
     if (next.preset === current.current.preset && Object.keys(set).length === 0) return;
-    commit(branch(steps,head,next,"Studio"));
+    const rows: Record<string,string> = {};
+    const guarded = Object.keys(set).filter(path => path.startsWith("/traits/wood/"));
+    if (next.preset === current.current.preset && guarded.length) {
+      const citation = window.prompt("Source for " + guarded.join(", "))?.trim();
+      if (!citation) {
+        setError("unsourced · " + guarded.join(", "));
+        return;
+      }
+      for (const path of guarded) rows[path] = citation;
+    }
+    setError("");
+    commit(branch(steps,head,next,"Studio",rows));
   },[commit,seed,sync]);
 
   function disconnect() {
@@ -188,14 +205,14 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
 
   function payload():Payload {
     if (local) return local.payload;
-    if (!stage.stats || stage.working !== params || stage.busy || stage.error) throw Error("Wait for a successful build");
+    if (params !== steps[head].params || !stage.stats || stage.working !== params || stage.busy || stage.error) throw Error("Wait for a successful build");
     const {bounds,foliageInstances} = stage.stats;
     return {schema_revision:1,core_version:__FIT_CORE__,family:toFamily(params),
       age:params.family.age,seed:params.seed,metrics:{height:bounds.max[1]-bounds.min[1], foliageInstances},
       provenance:{rows:steps[head].rows}};
   }
   return {params,setParams,tools,head:local?.head ?? head,entries:local?.entries ?? steps,
-    session:local?.session,disconnect,pair,payload,error,setError,
+    session:local?.session,pairedPayload:local?.payload,disconnect,pair,payload,error,setError,
     message:(text:string,photos:string[])=>sync({op:"message",step:local?.head,text,photos})};
 }
 
