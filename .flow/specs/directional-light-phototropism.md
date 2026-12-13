@@ -35,9 +35,10 @@ even a neighbour.
   0.03, 0.05, 0.08 m (beech) and 0.003, 0.01, 0.015 m (palm), against the
   open-sky stem, against the same shade with `phototropism` 0, and with the
   slab mirrored.
-- **R4 dormant.** The signal joins the sum the gradient is in, so the
-  shoot's existing light seeking scales it and no parameter is added. A stem
-  with `phototropism` 0 steers the same whatever the signal, exactly.
+- **R4 dormant.** The signal joins the sum the gradient is in, weighted by
+  the share of the shoot's light seeking that `phototropism` adds, and no
+  parameter is added. With `phototropism` 0 every shoot, stem or branch,
+  turns to exactly the sum master gave it.
 - **R5 repeatable.** Two side-lit runs give the same segments bit for bit.
 - **R6 cost.** No byte per light node and no field on `LightField`. Growth
   alone costs the same; the cost beside eight neighbours is measured.
@@ -57,13 +58,18 @@ is not merged here. No version or changelog change.
 in intent: the owner saw the fault on fn-16's solids. It carries no `after`
 line, because fn-16 is an open pull request (#195) and the law is built on
 master so either can merge first. Measured on a local merge of this
-branch's code (22ae1cc34) into fn-16 at f9d370b14: the only conflict is the
-one fn-16 already has with master (`sinks.rs`, the wake rule). The merged
-build then stops at `side_light` with "pattern does not mention field `occluders`".
+branch's code into fn-16 at f9d370b14: the only conflict is the one fn-16
+already has with master (`sinks.rs`, the wake rule). The merged build then
+stops at `side_light` with "pattern does not mention field `occluders`".
 That is deliberate: the function names every field of `LightField`, so a
 new kind of blocker cannot join the field uncast. The merge adds
 `occluders` to that pattern, to the open-sky test, and to the ray loop
 (`solid.add_depth(&mut depth, 1, p, ray)`), as fn-16 does in `sample_field`.
+Whichever of the two merges second writes those three lines. Neither branch
+can write them alone: master has no `Occluder`, and fn-16 casts its solids
+by a loop of its own beside each loop over the neighbours' crowns, with no
+shared function this law could call. A law that compiled unchanged on fn-16
+would leave the solids uncast and the owner's alcove straight, in silence.
 
 **Arithmetic.** The sweep's nine rays carry shares 0.0852 (zenith), 0.1246
 (each of four at 60 degrees) and 0.1041 (each of four at 30 degrees). One
@@ -73,12 +79,20 @@ that lean to +X: irradiance 0.3328, side light 0.1898 / 0.1898 = 1. The
 signal is the sum over rays of share x (transmission - 1) x horizontal
 direction, so an unblocked ray adds exactly zero.
 
-**Combination.** `grad_light` gains `side / (2 * CELL)`: the flank contrast
-read over the span the gradient's own difference is taken across. No
-constant is added. The existing `g / (g + 0.15)` then bounds the turn at
+**Combination.** `grad_light` gains `share x side / (2 * CELL)`: the flank
+contrast read over the span the gradient's own difference is taken across.
+No constant is added. The existing `g / (g + 0.15)` then bounds the turn at
 0.87 of the shoot's light seeking for a fully one-sided sky. Measured with
 the gap law off, multiplying the signal by 1, 2 and 5 moved the beech stem
 0.197, 0.208 and 0.215 m at age 5: the response is saturated at 1.
+
+`share` is what `phototropism` adds to a shoot's light seeking, over all of
+it. A stem seeks light by `phototropism` alone, so its share is 1. A branch
+seeks by `phototropism + (0.24 + 0.4 x phototropism) x branch_activity`,
+of which 0.24 x `branch_activity` stays at `phototropism` 0; its share is
+the rest over the whole, 0.64 for the beech and 0 at `phototropism` 0. The
+first build left the share out, so a branch at `phototropism` 0 still
+turned to the signal (review round 1, S1).
 
 **Rejected: storing a direction per light node.** Two `f32` are 8 bytes a
 node, three 12, two `i8` 2. The largest lattices measured are 100,204 nodes
@@ -100,8 +114,8 @@ laws now add inside the same bounded response.
 **Limits.** Nine rays make the signal change in steps as a tip rises past a
 blocker's edge. The cast ignores the tree's own leaves, so a shoot low in
 its crown reads a neighbour it could not see. A tree with neighbours now
-grows differently: the sapling beside an adult shifts -0.256, -0.336,
--0.272 m. No landscape capture was taken.
+grows differently: the sapling beside an adult shifts -0.248, -0.330,
+-0.267 m. No landscape capture was taken.
 
 **Recommendation, not owner-approved scope.** `gap` and the signal overlap
 for a neighbour overhead. Retiring `gap` needs a decision on how same-height

@@ -36,6 +36,24 @@ pub struct SinkCandidate {
     pub share: f64,
 }
 
+/// What an apex of this order turns to at `tip`: the light gradient, the
+/// room its own crown leaves, the gap beside a neighbour's crown and one
+/// side's sky light over the other. That last is read over the span the
+/// gradient is taken across, for the turning `phototropism` adds.
+pub(super) fn light_pull(light: &LightField, traits: &Traits, order: u8, tip: V3) -> V3 {
+    let gl = light.gradient(tip);
+    let gc = light.crowding_avoidance(tip);
+    let gap = light.canopy_gap(tip);
+    let reach = 1.2 * traits.branch_activity();
+    let side = light.side_light(tip);
+    let lean = traits.phototropic_share(order) / (2.0 * CELL);
+    [
+        gl[0] + 0.30 * gc[0] + reach * gap[0] + lean * side[0],
+        gl[1] + 0.30 * gc[1] + reach * gap[1] + lean * side[1],
+        gl[2] + 0.30 * gc[2],
+    ]
+}
+
 /// Pass 3: compute non-compounding sink weights, exact `c_est`, and pre-drawn keyed uniforms.
 #[allow(clippy::too_many_arguments)]
 pub fn build_sink_candidates(
@@ -150,21 +168,7 @@ pub fn build_sink_candidates(
                         room: 0,
                         relay,
                         u_draw: unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_DRAW, 0)),
-                        grad_light: {
-                            let gl = light.gradient(tip);
-                            let gc = light.crowding_avoidance(tip);
-                            let gap = light.canopy_gap(tip);
-                            let reach = 1.2 * traits.branch_activity();
-                            // One side's sky light over the other, read
-                            // over the span the gradient is taken across.
-                            let side = light.side_light(tip);
-                            let span = 2.0 * CELL;
-                            [
-                                gl[0] + 0.30 * gc[0] + reach * gap[0] + side[0] / span,
-                                gl[1] + 0.30 * gc[1] + reach * gap[1] + side[1] / span,
-                                gl[2] + 0.30 * gc[2],
-                            ]
-                        },
+                        grad_light: light_pull(light, traits, s.order, tip),
                         pa_new: s.pa,
                         share: 1.0,
                     });

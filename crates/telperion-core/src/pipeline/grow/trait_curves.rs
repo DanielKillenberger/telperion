@@ -15,6 +15,31 @@ impl Traits {
         smoothstep(0.0, 1.0, self.branch_readiness)
     }
 
+    /// How strongly a shoot of this order turns to the light it reads. A
+    /// branch keeps a turn of its own where `phototropism` is zero.
+    pub fn light_seek(&self, order: u8) -> f64 {
+        self.phototropism + self.branch_seek(order) * (0.24 + 0.4 * self.phototropism)
+    }
+
+    /// The share of that turning `phototropism` adds: all of a stem's,
+    /// none of any shoot's at zero.
+    pub fn phototropic_share(&self, order: u8) -> f64 {
+        let seek = self.light_seek(order);
+        if seek > 0.0 {
+            (seek - 0.24 * self.branch_seek(order)) / seek
+        } else {
+            0.0
+        }
+    }
+
+    fn branch_seek(&self, order: u8) -> f64 {
+        if order > 0 {
+            self.branch_activity()
+        } else {
+            0.0
+        }
+    }
+
     /// PA-continuous insertion angle (rad) over `pa in [0, 1]`.
     #[inline]
     pub fn insertion_at(&self, pa: f64) -> f64 {

@@ -2,7 +2,7 @@
 use super::light::{sky_directions, CELL};
 use super::propose::{plan_proposals, CandPlan};
 use super::rng::V3;
-use super::sinks::{SinkCandidate, SinkKind};
+use super::sinks::{light_pull, SinkCandidate, SinkKind};
 use super::traits::ModelConstants;
 use super::GrowthSession;
 use crate::presets::Preset;
@@ -161,6 +161,40 @@ fn a_stem_that_does_not_seek_light_ignores_its_side() {
 }
 
 #[test]
+fn no_shoot_of_a_tree_that_does_not_seek_light_reads_its_side() {
+    let mut tree = sapling(Preset::EuropeanBeech, None);
+    tree.set_external_canopies(vec![slab(-1.)]);
+    tree.grow_to(1);
+    let light = tree.last_light();
+    let tip = [0.2, -0.2, 2.5];
+    assert!(light.side_light(tip)[0] > 0.99);
+    let mut blind = tree.traits().clone();
+    blind.phototropism = 0.;
+    // What master summed: the gradient, the crown's room and the gap.
+    let (gl, gc, gap) = (
+        light.gradient(tip),
+        light.crowding_avoidance(tip),
+        light.canopy_gap(tip),
+    );
+    let reach = 1.2 * blind.branch_activity();
+    let before = [
+        gl[0] + 0.30 * gc[0] + reach * gap[0],
+        gl[1] + 0.30 * gc[1] + reach * gap[1],
+        gl[2] + 0.30 * gc[2],
+    ];
+    for order in [0, 1, 4] {
+        assert_eq!(blind.phototropic_share(order), 0.);
+        assert_eq!(light_pull(light, &blind, order, tip), before, "{order}");
+        let seeking = light_pull(light, tree.traits(), order, tip);
+        assert!(seeking[0] > before[0] + 0.5, "order {order}: {seeking:?}");
+    }
+    // A stem turns on phototropism alone; a branch keeps a turn without it.
+    assert_eq!(tree.traits().phototropic_share(0), 1.);
+    let branch = tree.traits().phototropic_share(1);
+    assert!(branch > 0.5 && branch < 1., "{branch}");
+}
+
+#[test]
 fn side_lit_growth_repeats_bit_for_bit() {
     let grown = || {
         let mut tree = sapling(Preset::EuropeanBeech, None);
@@ -185,7 +219,10 @@ fn side_lit_growth_repeats_bit_for_bit() {
 #[test]
 #[ignore = "probe: prints the open-sky presets and the side-lit saplings"]
 fn side_light_probe() {
-    eprintln!("preset age: height m, crown radius m, leaf area m2, light nodes");
+    eprintln!(
+        "preset age: height m, crown radius m, leaf area m2, light nodes, \
+         phototropism, a branch's phototropic share"
+    );
     for preset in [
         Preset::Ordinary,
         Preset::OregonWhiteOak,
@@ -203,10 +240,12 @@ fn side_light_probe() {
         let height = tree.arena().segs.iter().filter(|s| s.alive());
         let height = height.map(|s| s.tip[2]).fold(0f32, f32::max);
         eprintln!(
-            "{preset:?} {age}: {height:.3} {:.3} {:.2} {}",
+            "{preset:?} {age}: {height:.3} {:.3} {:.2} {} {:.2} {:.2}",
             crown.radius,
             crown.leaf_area,
-            tree.last_light().node_count
+            tree.last_light().node_count,
+            tree.traits().phototropism,
+            tree.traits().phototropic_share(1)
         );
     }
     for preset in [
