@@ -113,7 +113,7 @@ fn vertex(
     if (organ) {
         world = vec4<f32>(centre + (world.xyz - centre) / kept, 1.0);
     }
-    if (u.wind.z > 0.0) {
+    if (u.wind.z > 0.0 || u.contact.x > 0.0) {
         // Rigidly follow the supporting limb's hierarchical cantilever transform
         // and add base-hinged flutter (pure rotation, zero mesh stretch).
         let seat = select(placement[3].xyz, centre, organ);
