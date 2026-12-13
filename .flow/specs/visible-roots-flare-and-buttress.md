@@ -14,7 +14,7 @@ Trees in Telperion meet the ground with a circular trunk flare alone, leaving ma
   - `count` (`0..=16`, default `6.5`): real-valued major laterals placed at golden-angle azimuths `θ_k = θ_seed + k · 137.5° ± 11°` with fractional presence `p_k = clamp(count - k, 0, 1)`.
   - `buttress` (`0..=30`, default `1.0`): section height-over-width ratio at the trunk collar minus 1 (`α = 1 + buttress`).
   - `exposure` (`0..=1`, default `0.5`): surface root exposure along the lateral outside the collar (controlling outward buttress-ridge drop scale `ridge_scale = zrt_scale · (0.20 + 0.80 · exposure)` and round-root burial/exposure `q_round(exposure) ∈ [-1, +0.4]` past the collar, while the collar buttress itself stays anchored `0.6 a` below ground at `y_collar = b · (1 - 0.6 / (1 + buttress))` per the zero-extra-word emitter rule; `plate = 0` is the dormant zero-root point).
-  - `reach` (`0..=40`, default `7.0`): distance to full burial in collar radii `r0`.
+  - `reach` (`0..=40`, default `7.0`): nominal plan length from the collar to the buried tip, varying per root, in collar radii `r0`.
   - `sinuosity` (`0..=1.5`, default `0.35`): horizontal heading wander (radians) and gentle vertical undulation.
   - `forking` (`0..=3`, default `0.6`): expected fork sites per 1.2 m of root.
   Invalid values outside bounds are refused by name through the catalogue's `Traits` validation site. `docs/parameters.md`, `src/browser/parameters.generated.ts`, and `src/browser/presets.generated.ts` stay synchronized with the catalogue.

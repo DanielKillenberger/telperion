@@ -300,7 +300,8 @@ fn root_q_rel(
     let q_base = lerp(q_round, q_ridge, w_ridge);
     let und_env = smoothstep(0.0, 0.15, u) * (1.0 - smoothstep(0.60, 0.85, u));
     let q_und = (0.64 * roots.sinuosity / alpha_local) * (3.60 * d + phi_y).sin_fixed() * und_env;
-    // Never exceed `q_ridge` so undulation cannot pinch a root thinner than its section.
+    // Ease the elevation separately from the height taper. The shoulder's
+    // ridge can be narrower here, but undulation never narrows it further.
     let q_surf = (q_base + q_und).min(q_ridge);
     // Enter the soil while still substantial. The narrow terminal cone is buried.
     let dive = smoothstep(

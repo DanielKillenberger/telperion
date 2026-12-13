@@ -31,7 +31,7 @@ crate::catalogue::rows! {
             applies: "`plate` above zero",
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Distance from the trunk collar to full root burial, in collar radii.
+        /// Nominal lateral length from the collar in collar radii. Each root enters the soil before its tip.
         pub reach: f64 = "reach" "collar radii" Bounds::closed(0.0, 40.0) => [Grow] {
             wire: 453, check: value(Site::Traits, 4, "reach"), growth: Growth::Same,
             applies: "`plate` above zero",

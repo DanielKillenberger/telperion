@@ -194,9 +194,17 @@ pub(super) fn rings_mode(
     let longest = at.longest()?;
     let mut scratch = Scratch::new(longest)?;
     // The packed mesh scales both stem and root distances by this same maximum.
-    for path_id in paths.runs.len()..at.run_count() {
-        let (samples, _) = scratch.sweep(at, path_id);
-        out.along = out.along.max(samples.last().unwrap().d);
+    if let Some(traced) = traced {
+        for run in &traced.curve.runs[paths.runs.len()..] {
+            out.along = out
+                .along
+                .max(traced.curve.run_points(run).last().unwrap().along);
+        }
+    } else {
+        for path_id in paths.runs.len()..at.run_count() {
+            let (samples, _) = scratch.sweep(at, path_id);
+            out.along = out.along.max(samples.last().unwrap().d);
+        }
     }
     let curve = traced.filter(|_| sweep.drawn).map(|t| &t.curve);
     let ordered = if let Some(traced) = traced.filter(|_| sweep.drawn) {

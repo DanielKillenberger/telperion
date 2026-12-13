@@ -88,16 +88,7 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_root: bool) -> array<vec3<f3
     }
     let width = p.radius * profile;
     let normal = radial * width - around * (p.radius * turn) - tangent(p) * (width * slope * profile);
-    let position = p.centre + radial * width;
-    var nrm = normalize(normal);
-    if (is_root) {
-        let axis = vec3(position.x, 0.0, position.z);
-        let scale = length(axis) / max(p.radius, 1e-6);
-        let blend = 0.94 * (1.0 - smoothstep(3.2, 7.0, scale));
-        let flare = normalize(axis + vec3(0.0, 0.26 * length(axis) + 1e-6, 0.0));
-        nrm = normalize(mix(nrm, flare, blend));
-    }
-    return array(position, nrm);
+    return array(p.centre + radial * width, normalize(normal));
 }
 
 fn triangle(at: u32, a: u32, b: u32, c: u32) {
