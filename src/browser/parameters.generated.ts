@@ -648,6 +648,10 @@ export interface Family {
       fallSpeed: number;
       /** Radius of a drop. */
       dropSize: number;
+      /** Fraction of flower light caught by mirror backs and margins. */
+      lustre: number;
+      /** Concentrate flower emission in the throat, shading the petal tips. */
+      throat: number;
     };
     material: {
       /** `/material/leafFrontRed` while the group is on; unset, the natural row. */
@@ -944,6 +948,8 @@ export interface Family {
       twigLightSeek: number;
       /** Probability that a realized meso-twig forks into a sub-twig pair. */
       twigForkProb: number;
+      /** Annual recovery toward the lateral pitch in shade, in radians per unit of vertical direction deficit on young lateral wood. */
+      limbLift: number;
     };
   };
 }
@@ -1295,6 +1301,8 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/supernatural/light/drops", label: "drops", kind: "real", optional: false, meaning: "Falling drops per floret.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero, drops, speed or size zero", reach: "mature", group: "supernatural" },
   { path: "/supernatural/light/fallSpeed", label: "fall speed", kind: "real", optional: false, meaning: "Speed toward the ground.", unit: "m/s", low: 0, high: 20, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero, drops, speed or size zero", reach: "mature", group: "supernatural" },
   { path: "/supernatural/light/dropSize", label: "drop size", kind: "real", optional: false, meaning: "Radius of a drop.", unit: "metres", low: 0, high: 1, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero, drops, speed or size zero", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/light/lustre", label: "lustre", kind: "real", optional: false, meaning: "Fraction of flower light caught by mirror backs and margins.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "group off, no emission or no reflective leaf surfaces", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/light/throat", label: "throat", kind: "real", optional: false, meaning: "Concentrate flower emission in the throat, shading the petal tips.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "group off, no flowers or emission zero", reach: "mature", group: "supernatural" },
   { path: "/supernatural/material/leafFrontRed", label: "leaf front red", kind: "real", optional: true, meaning: "`/material/leafFrontRed` while the group is on; unset, the natural row.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
   { path: "/supernatural/material/leafFrontGreen", label: "leaf front green", kind: "real", optional: true, meaning: "`/material/leafFrontGreen` while the group is on; unset, the natural row.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
   { path: "/supernatural/material/leafFrontBlue", label: "leaf front blue", kind: "real", optional: true, meaning: "`/material/leafFrontBlue` while the group is on; unset, the natural row.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
@@ -1434,6 +1442,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/twigPlagiotropy", label: "twig plagiotropy", kind: "real", optional: false, meaning: "Horizontal flattening of realized meso-twigs.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigLightSeek", label: "twig light seek", kind: "real", optional: false, meaning: "Strength with which realized meso-twigs bend toward the local light gradient.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigForkProb", label: "twig fork prob", kind: "real", optional: false, meaning: "Probability that a realized meso-twig forks into a sub-twig pair.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/limbLift", label: "limb lift", kind: "real", optional: false, meaning: "Annual recovery toward the lateral pitch in shade, in radians per unit of vertical direction deficit on young lateral wood.", unit: "rad", low: 0, high: 0.25, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
 ];
-export const PARAMETERS_REVISION = "dceac1e635ed60c2";
+export const PARAMETERS_REVISION = "fc102f2cf0153069";
 export const CORE_VERSION = "0.1.0";
