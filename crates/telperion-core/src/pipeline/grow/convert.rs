@@ -327,7 +327,8 @@ fn seg_steps(length: f64, is_rosette_stem: bool) -> usize {
 }
 
 /// Convert borrowed closed-loop session parts into a `Tree` at `season` without cloning `Arena` or `LightField`.
-/// Each primary shoot below the detail floor keeps a single straight axis.
+/// Below the detail floor, long primary shoots keep a single straight axis.
+/// Short shoots keep their joints so the same sprays fit.
 #[allow(clippy::too_many_arguments)]
 pub fn convert_to_tree_parts(
     arena: &Arena,

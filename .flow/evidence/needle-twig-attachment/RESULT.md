@@ -53,3 +53,7 @@ A single coarse support per bearer lost over 70% of the eight-year spruce sprays
 ## Live streaming
 
 MergeFoundry's browser could not obtain a WebGPU adapter. The Vulkan hardware runner (`npm run test:landscape` inside the 8 GB, four-thread queue) passed the 256-tree growth and motion check on 9c28aa6e6. All 10,120 annual steps ran. The check recorded 327 Hero uploads during growth, eight while moving, no page errors, 16.8 ms moving p95 and 467.7 MB peak reported GPU buffers. This checks streaming, separate from the matched geometry close-ups.
+
+## Flowering boundary
+
+On flowering Laurelin, seed 101 at age eight, a 20 mm floor admitted 48 bloom seats at 359 mm twig reach and none at 360 mm on 7a698446b. Both reaches retained 128 seats at full detail. Test the authored radius floor independently of joint retention, keeping only supporting wood below the floor.

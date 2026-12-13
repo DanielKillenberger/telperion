@@ -348,7 +348,8 @@ fn push_twig_chain(
 }
 
 /// Append carried light-guided meso-twigs to `tree` and return the `CarriedCrown` for Stage 4.
-/// Below the detail floor retain one straight run per primary shoot.
+/// Below the detail floor long primaries become one straight run.
+/// Short primaries retain their joints so spray eligibility stays the same.
 /// Dropping whole shoots would thin the crown before prefix selection.
 #[allow(clippy::too_many_arguments)]
 pub fn append_carried_twigs(
@@ -567,7 +568,7 @@ pub fn append_carried_twigs(
                 chain.push((p_next, r_st, d));
                 p = p_next;
             }
-            let tip_bloom = if b_info.is_end && !coarse {
+            let tip_bloom = if b_info.is_end && floor <= r0 {
                 flowering_share
             } else {
                 0.0

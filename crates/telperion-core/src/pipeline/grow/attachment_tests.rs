@@ -303,3 +303,32 @@ fn reduced_spruce_keeps_the_crown_density_before_prefix_thinning() {
         }
     }
 }
+
+#[test]
+fn retaining_short_internodes_does_not_enable_coarse_blooms() {
+    let mut f = Preset::Laurelin.parameters();
+    f.age = 8.;
+    f.skeleton.seed = 101;
+    f.supernatural.enabled = true;
+    f.supernatural.flowering.set(12, 1.);
+    for reach in [0.359, 0.360] {
+        f.traits.form.twig_reach_m = reach;
+        let blooms = |floor| {
+            let request = Request {
+                detail: Detail {
+                    min_wood_radius: floor,
+                    foliage_prefix: 1.,
+                },
+                ..Request::drawn()
+            };
+            pipeline::build(&f, request)
+                .unwrap()
+                .skeleton
+                .tree
+                .blooms
+                .len()
+        };
+        assert!(blooms(0.) > 0);
+        assert_eq!(blooms(0.020), 0);
+    }
+}
