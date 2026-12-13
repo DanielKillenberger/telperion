@@ -67,10 +67,12 @@ function floweringStatus(params: GrowerParams, floret_instances: number) {
   const superEnabled = Boolean(params.family.supernatural.enabled);
   const activePaths: string[] = [];
   let maxShare = 0;
-  for (const [key, value] of Object.entries(params.family.supernatural.flowering ?? {})) {
-    if (typeof value === "number" && value > 0) {
-      activePaths.push(`/supernatural/flowering/${key}`);
-      if (value > maxShare) maxShare = value;
+  if (superEnabled) {
+    for (const [key, value] of Object.entries(params.family.supernatural.flowering ?? {})) {
+      if (typeof value === "number" && value > 0) {
+        activePaths.push(`/supernatural/flowering/${key}`);
+        if (value > maxShare) maxShare = value;
+      }
     }
   }
   const enabled = superEnabled && maxShare > 0;
@@ -84,13 +86,12 @@ function floweringStatus(params: GrowerParams, floret_instances: number) {
   return {
     enabled,
     floret_instances,
-    ...(maxShare > 0 && { max_share: round(maxShare) }),
-    ...(activePaths.length > 0 && { active_paths: activePaths }),
+    ...(enabled && { max_share: maxShare, active_paths: activePaths }),
     ...(hint && { hint }),
   };
 }
 
-function metrics(host: Host) {
+export function metrics(host: Host) {
   const { stats } = host.live();
   if (!stats) return null;
   const { min, max } = stats.bounds;

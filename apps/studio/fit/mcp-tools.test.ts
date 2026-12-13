@@ -112,11 +112,26 @@ describe("MCP tools", () => {
       },
     });
     expect(laurelin.metrics.flowering.hint).toBeUndefined();
+    // Disabling /supernatural/enabled on a flowering preset omits dormant shares from active_paths and max_share.
+    const disabledBloom = await go(host, "apply_patch", { set: { "/supernatural/enabled": false }, note: "disable bloom" });
+    expect(disabledBloom.metrics.flowering).toMatchObject({ enabled: false, floret_instances: 0 });
+    expect(disabledBloom.metrics.flowering.active_paths).toBeUndefined();
+    expect(disabledBloom.metrics.flowering.max_share).toBeUndefined();
+    // Small positive flowering shares preserve precision instead of rounding to 0.
+    const smallShare = await go(host, "apply_patch", {
+      set: { "/supernatural/enabled": true, "/supernatural/flowering/age14": null, "/supernatural/flowering/age12": 0.001 },
+      note: "tiny bloom share",
+    });
+    expect(smallShare.metrics.flowering).toMatchObject({
+      enabled: true,
+      max_share: 0.001,
+      active_paths: ["/supernatural/flowering/age12"],
+    });
     const afterCherry = await go(host, "select_preset", { id: "norway-spruce" });
-    expect(afterCherry.step).toBe(3);
+    expect(afterCherry.step).toBe(5);
     expect(await refusal(host, "select_preset", { id: "../x" })).toMatch(/^bad-id/);
     expect(await refusal(host, "select_preset", { id: "baobab" })).toBe("This library tree is unavailable.");
-    expect(await go(host, "set_tree_basics", { age: 30, seed: 7 })).toMatchObject({ step: 4, age: 30, seed: 7 });
+    expect(await go(host, "set_tree_basics", { age: 30, seed: 7 })).toMatchObject({ step: 6, age: 30, seed: 7 });
     expect(log.reframes).toBe(4);
     await go(host, "set_tree_basics", { seed: 8 });
     expect(log.reframes).toBe(5);

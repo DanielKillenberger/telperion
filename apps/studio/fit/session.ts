@@ -222,7 +222,8 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
   /** The timeline and build as they stand now, not as last rendered. */
   const live = () => {
     const {steps,head,stage,local} = active.current;
-    return {steps,head,stats:stage.stats,paired:!!local};
+    const settled = stage.working === current.current && !stage.busy && !stage.error;
+    return {steps,head,stats:settled ? stage.stats : null,paired:!!local};
   };
   return {params,setParams,tools,live,head:local?.head ?? head,entries:local?.entries ?? steps,
     session:local?.session,pairedPayload:local?.payload,

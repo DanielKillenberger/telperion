@@ -5,7 +5,7 @@
 //   STUDIO_URL=http://127.0.0.1:5189/ RELAY_URL=http://127.0.0.1:8787 node .flow/evidence/studio-remote-mcp-bridge-fixes/qa-live.mjs
 import { mkdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { chromium, firefox } from "playwright";
 
 const STUDIO = process.env.STUDIO_URL ?? "http://127.0.0.1:5189/";
@@ -64,18 +64,20 @@ function inspectImage(filePath) {
 }
 
 function compareImages(pathA, pathB) {
-  try {
-    const out = execFileSync("magick", ["compare", "-metric", "RMSE", pathA, pathB, "null:"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    return out.trim();
-  } catch (err) {
-    // ImageMagick compare exits with status 1 when images differ and prints RMSE on stderr.
-    const stderr = String(err.stderr ?? "").trim();
-    const stdout = String(err.stdout ?? "").trim();
-    return stderr || stdout;
+  const res = spawnSync("magick", ["compare", "-metric", "RMSE", pathA, pathB, "null:"], {
+    encoding: "utf8",
+  });
+  if (res.error) throw res.error;
+  if (res.status !== 0 && res.status !== 1) {
+    throw Error(`magick compare failed (exit ${res.status}): ${(res.stderr || res.stdout || "").trim()}`);
   }
+  // ImageMagick writes the metric to stderr on both exit 0 (identical) and exit 1 (different).
+  const raw = (res.stderr || res.stdout || "").trim();
+  const norm = raw.match(/\(([0-9.eE+-]+)\)/);
+  const lead = raw.match(/^([0-9.eE+-]+)/);
+  const rmse = norm ? Number(norm[1]) : lead ? Number(lead[1]) : Number.NaN;
+  if (!Number.isFinite(rmse)) throw Error(`Unparseable magick compare metric: ${JSON.stringify(raw)}`);
+  return { raw, rmse };
 }
 
 function assert(cond, msg) {
@@ -89,24 +91,33 @@ const log = line => {
 };
 
 async function launchHardwareWebGpuBrowser() {
+  let chromiumReason = "skipped via BROWSER_ENGINE=firefox";
   const tryChromium = async () => {
     const b = await chromium.launch({ headless: true, args: FLAGS });
     try {
       const p = await b.newPage();
       await p.goto(STUDIO, { waitUntil: "domcontentloaded", timeout: 10_000 });
-      const ok = await Promise.race([
+      const probe = await Promise.race([
         p.evaluate(async () => {
           const a = await navigator.gpu?.requestAdapter();
-          if (!a) return false;
-          try { const d = await a.requestDevice(); d.destroy(); return true; } catch { return false; }
-        }).catch(() => false),
-        new Promise(r => setTimeout(() => r(false), 4000)),
+          if (!a) return { ok: false, reason: "requestAdapter returned null" };
+          try {
+            const d = await a.requestDevice();
+            d.destroy();
+            return { ok: true, reason: `${a.info?.vendor ?? ""} ${a.info?.architecture ?? ""}`.trim() };
+          } catch (e) {
+            return { ok: false, reason: String(e).split("\n")[0] };
+          }
+        }).catch(e => ({ ok: false, reason: String(e) })),
+        new Promise(r => setTimeout(() => r({ ok: false, reason: "requestDevice timed out (4s)" }), 4000)),
       ]);
       await p.close();
-      if (ok) return { browser: b, engine: "chromium" };
+      if (probe.ok) return { browser: b, engine: "chromium", chromiumReason: `ok (${probe.reason})` };
+      chromiumReason = probe.reason;
       await b.close();
       return null;
-    } catch {
+    } catch (e) {
+      chromiumReason = String(e).split("\n")[0];
       await b.close().catch(() => {});
       return null;
     }
@@ -121,11 +132,11 @@ async function launchHardwareWebGpuBrowser() {
     headless: true,
     firefoxUserPrefs: { "dom.webgpu.enabled": true, "gfx.webgpu.ignore-blocklist": true },
   });
-  return { browser: ff, engine: "firefox" };
+  return { browser: ff, engine: "firefox", chromiumReason };
 }
 
-const { browser, engine } = await launchHardwareWebGpuBrowser();
-log(`browser: ${engine} (hardware WebGPU)`);
+const { browser, engine, chromiumReason } = await launchHardwareWebGpuBrowser();
+log(`browser: ${engine} (hardware WebGPU; chromium probe: ${chromiumReason})`);
 try {
   // 1. Desktop (1280x900) full R1-R5 live hardware WebGPU MCP proof
   {
@@ -233,9 +244,11 @@ try {
     await writeFile(p3, Buffer.from(shot3.image.data, "base64"));
     const m3 = inspectImage(p3);
     assert(m3.alphaMax > 0 && m3.colors > 1, `mcp-3 bare/side blank: ${m3.info} ${m3.alpha}`);
+    const selfDiff = compareImages(p1, p1);
+    assert(selfDiff.rmse === 0, `Identical image self-check failed: ${selfDiff.raw}`);
     const diff13 = compareImages(p1, p3);
-    assert(!diff13.startsWith("0 (0)"), `mcp-3 bare/side identical to whole/front: ${diff13}`);
-    log(`desktop: mcp-3-bare-side (${shot3.image.mimeType}, ${Buffer.from(shot3.image.data, "base64").length} B) -> ${m3.info} ${m3.alpha} | RMSE vs whole/front: ${diff13}`);
+    assert(diff13.rmse > 0.01, `mcp-3 bare/side too close to whole/front: ${diff13.raw}`);
+    log(`desktop: mcp-3-bare-side (${shot3.image.mimeType}, ${Buffer.from(shot3.image.data, "base64").length} B) -> ${m3.info} ${m3.alpha} | RMSE vs whole/front: ${diff13.raw} (self=${selfDiff.raw})`);
 
     // Restore whole/front before edit so edit comparison is apples-to-apples
     await rpc("set_view", { session_code: code, view: "whole", camera: "front" });
@@ -253,8 +266,8 @@ try {
     const m4 = inspectImage(p4);
     assert(m4.alphaMax > 0 && m4.colors > 1, `mcp-4 after-edit blank: ${m4.info} ${m4.alpha}`);
     const diff14 = compareImages(p1, p4);
-    assert(!diff14.startsWith("0 (0)"), `mcp-4 after-edit identical to step 0: ${diff14}`);
-    log(`desktop: mcp-4-after-edit step=${edit.state.step} (${edit.image.mimeType}, ${Buffer.from(edit.image.data, "base64").length} B) -> ${m4.info} ${m4.alpha} | RMSE vs step 0: ${diff14}`);
+    assert(diff14.rmse > 0.005, `mcp-4 after-edit too close to step 0: ${diff14.raw}`);
+    log(`desktop: mcp-4-after-edit step=${edit.state.step} (${edit.image.mimeType}, ${Buffer.from(edit.image.data, "base64").length} B) -> ${m4.info} ${m4.alpha} | RMSE vs step 0: ${diff14.raw}`);
 
     // R4 checks: draft_name in header + incomplete_draft preview + revert_to_step(0)
     await rpc("set_tree_metadata", { session_code: code, common_name: "Yoshino cherry" });

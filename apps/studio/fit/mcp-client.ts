@@ -6,7 +6,7 @@ import {
   base64Bytes, byteLength, CALL_TIMEOUT_MS, JSON_MAX, KEEPALIVE_MS, SCREENSHOT_MAX, SUBPROTOCOL,
   type Call, type Created, type Image, type Reply,
 } from "../../../workers/mcp/src/protocol";
-import { run, STEPS, type Host } from "./mcp-tools";
+import { metrics, run, STEPS, type Host } from "./mcp-tools";
 
 export type { Host } from "./mcp-tools";
 
@@ -132,6 +132,7 @@ export async function answer(host: Host, call: Call): Promise<Reply> {
       } catch (error) {
         reply.screenshot = "unavailable: " + explain(error);
       }
+      if (call.tool === "capture_view") reply.metrics = metrics(host);
     }
     if (Array.isArray(reply.steps) && byteLength(JSON.stringify(reply)) > JSON_MAX) {
       // A long timeline keeps its newest steps.
