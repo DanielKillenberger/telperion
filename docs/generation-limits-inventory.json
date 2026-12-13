@@ -3175,27 +3175,15 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/roots.rs",
-    "site": ". min ( 0 . 32 * r0 )",
+    "site": ". min ( 0 . 80 * r0 )",
     "classification": "algorithm",
-    "reason": "Place the initial ring inside the trunk core."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/roots.rs",
-    "site": ". min ( 0 . 56 * r0 )",
-    "classification": "algorithm",
-    "reason": "Fit the turning ring inside the lower trunk."
+    "reason": "Keep both inset sections inside the trunk core."
   },
   {
     "path": "crates/telperion-core/src/pipeline/roots.rs",
     "site": ". min ( 1 . 0 )",
     "classification": "algorithm",
     "reason": "Fractional first-root presence min(count, 1) smoothly fades root plate from zero for count in (0, 1)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/roots.rs",
-    "site": ". min ( 1 . 6 * r0 )",
-    "classification": "algorithm",
-    "reason": "Scale the height of the descending sweep to the stem on tall buttresses."
   },
   {
     "path": "crates/telperion-core/src/pipeline/roots.rs",

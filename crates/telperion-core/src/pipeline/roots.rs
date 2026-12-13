@@ -338,7 +338,6 @@ fn build_with_reach_scale(
     let ridge_scale = zrt_scale * (0.20 + 0.80 * roots.exposure);
     let d_collar = 0.90 * r0;
     let d_in_default = lerp(d_collar - 1e-4, 0.14 * r0, anchor_scale).max(0.0);
-    let d_mid_default = lerp(d_collar - 5e-5, 0.30 * r0, anchor_scale).max(d_in_default);
     let q_collar = collar_elevation_ratio(roots);
     let alpha_collar = 1.0 + roots.buttress;
 
@@ -497,7 +496,11 @@ fn build_with_reach_scale(
             Some(&first_df) => d_in_default.min(first_df - 1e-4).max(0.0),
             None => d_in_default,
         };
-        let d_mid = d_mid_default.max(d_in);
+        // Retain the collar section through the turn. The lift uses half
+        // its buried depth, keeping the inset oval off the aspect limit.
+        let inset = sec.height_b.min(0.80 * r0);
+        let lift = (0.5 * (1.0 - q_collar) * inset).min(0.30 * trunk_height) * anchor_scale;
+        let d_mid = d_in + 0.40 * lift + 5e-5 * (1.0 - anchor_scale);
         let emit_mid = match engulfed_forks.first() {
             Some(&first_df) => d_mid < first_df - STATION_EPS_M,
             None => true,
@@ -540,29 +543,26 @@ fn build_with_reach_scale(
 
         // Begin inside the stem with a descending tangent. The two inset
         // rings turn along the actual primary's plan towards its collar.
-        let lift = (1.12 * sec.height_b).min(0.30 * trunk_height).min(1.6 * r0) * anchor_scale;
-        let y_collar_ref = q_collar * sec.height_b;
+        let y_collar_ref = q_collar * inset;
         let (x_in, z_in, _) = plan.at(d_in);
-        let b_in = (0.40 * sec.height_b).min(0.32 * r0);
         let y_in_rel = y_collar_ref + lift;
         let g_in = ground_y(x_in, z_in);
         let p_in = Vec3::new(x_in, origin.y + g_in + y_in_rel, z_in);
         samples.push(RootSample {
             position: p_in,
-            radius: b_in.max(MIN_ROOT_RADIUS_M),
+            radius: inset.max(MIN_ROOT_RADIUS_M),
             along: 0.0,
         });
 
         if emit_mid {
             let (x_mid, z_mid, _) = plan.at(d_mid);
-            let b_mid = (0.57 * sec.height_b).min(0.56 * r0);
             let y_mid_rel = y_collar_ref + 0.16 * lift;
             let g_mid = ground_y(x_mid, z_mid);
             let p_mid = Vec3::new(x_mid, origin.y + g_mid + y_mid_rel, z_mid);
             let along = p_mid.distance(p_in);
             samples.push(RootSample {
                 position: p_mid,
-                radius: b_mid.max(MIN_ROOT_RADIUS_M),
+                radius: inset.max(MIN_ROOT_RADIUS_M),
                 along,
             });
         }
