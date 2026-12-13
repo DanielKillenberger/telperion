@@ -393,7 +393,7 @@ impl Curve {
             return normal;
         }
         let slope = (base.radius - next.radius) / next.centre.y;
-        let gap = (d + slope * pos.y - base.radius).abs();
+        let gap = (d + slope * pos.y.max(0.0) - base.radius).abs();
         if gap < radius {
             let wall = Vec3::new(pos.x, d * slope, pos.z).normalized();
             let t = crate::math::smoothstep(0.0, radius, gap);
