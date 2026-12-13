@@ -103,6 +103,8 @@ export interface Tools {
   params(): GrowerParams;
   apply(params: GrowerParams, rows: Citations, note?: string): Promise<void>;
   revert(step: number): Promise<void>;
+  /** Waits until the current tree parameters have finished building and been submitted. */
+  wait?: () => Promise<void>;
   /** The settled frame as a data URL, PNG unless `encode` says otherwise. */
   capture(encode?: (canvas: HTMLCanvasElement) => string): Promise<string>;
 }

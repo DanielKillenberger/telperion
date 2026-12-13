@@ -64,14 +64,16 @@ describe("MCP client", () => {
     expect(blankAfterEdit.steps).toHaveLength(2);
     expect(blankAfterEdit.host.tools.head()).toBe(1);
 
-    // Pending build returns null metrics on get_studio_state and refreshes settled metrics after capture_view completes.
+    // Pending build returns null metrics on get_studio_state and waits for submission before resolving camera bounds on capture_view.
     let settled = false;
+    let waitCalls = 0;
     const pendingHost = fakeStudio({
-      capture: async () => {
-        settled = true;
-        return "data:image/webp;base64," + "A".repeat(4000);
-      },
+      capture: async () => "data:image/webp;base64," + "A".repeat(4000),
     });
+    pendingHost.host.tools.wait = async () => {
+      waitCalls++;
+      settled = true;
+    };
     const origLive = pendingHost.host.live;
     pendingHost.host.live = () => {
       const current = origLive();
@@ -79,11 +81,17 @@ describe("MCP client", () => {
     };
     const whileBuilding = await answer(pendingHost.host, call("get_studio_state"));
     expect(whileBuilding).toMatchObject({ ok: true, result: { metrics: null } });
-    const afterCapture = await answer(pendingHost.host, call("capture_view"));
+    const afterCapture = await answer(pendingHost.host, call("capture_view", { camera: "front" }));
+    expect(waitCalls).toBe(1);
+    expect(pendingHost.log.frames).toBe(1);
     expect(afterCapture).toMatchObject({
       ok: true,
       image: { mimeType: "image/webp" },
-      result: { metrics: { height_m: 12.5, foliage_instances: 1200, floret_instances: 0 } },
+      result: {
+        view: "whole",
+        camera: { yaw: 22.92, distance: 20 },
+        metrics: { height_m: 12.5, foliage_instances: 1200, floret_instances: 0 },
+      },
     });
   });
 

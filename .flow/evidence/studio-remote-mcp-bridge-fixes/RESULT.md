@@ -38,7 +38,7 @@ Also verified live:
 - `cargo test --profile ci -p telperion-render --lib -- --test-threads=1`: pass (262 passed, 0 failed, 3 ignored)
 - `npm run render:build`: pass
 - `npm run typecheck`: pass (0 errors)
-- `npm test`: pass (44 test files, 384+ tests passed, 0 failed)
+- `npm test`: pass (46 test files, 415 tests passed, 0 failed)
 - `npm run build && node scripts/artifact-budgets.mjs`: pass (all `dist/` ceilings unchanged and green)
 - `npm run site:build`: pass
 - `npx wrangler deploy --dry-run -c workers/mcp/wrangler.mcp.toml`: pass (`118.28 KiB / gzip: 18.66 KiB`)

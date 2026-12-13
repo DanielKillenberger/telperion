@@ -181,6 +181,9 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
   const tools: Tools = {
     head:() => active.current.head,
     params:() => current.current,
+    async wait() {
+      await wait(current.current);
+    },
     async capture(encode = canvas => canvas.toDataURL("image/png")) {
       const { canvas, capture } = await wait(current.current);
       if (!canvas?.width || !canvas.height) throw Error("capture-unavailable");

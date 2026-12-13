@@ -176,6 +176,8 @@ async function patch(host: Host, args: Record<string, unknown>) {
 
 async function look(host: Host, { view, camera }: Record<string, unknown>) {
   if (view !== undefined && !VIEWS.includes(view as View)) throw Error("bad-view · View is whole, bare or leaf");
+  if (camera !== undefined && !host.camera()) throw Error("no-build · Wait for the first tree to be drawn");
+  if (!host.live().stats?.bounds && host.tools.wait) await host.tools.wait();
   const bounds = host.live().stats?.bounds;
   const before = { view: host.view(), orbit: host.camera() };
   if (camera !== undefined) {

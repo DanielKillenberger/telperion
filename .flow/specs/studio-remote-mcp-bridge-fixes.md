@@ -143,3 +143,7 @@ node scripts/artifact-budgets.mjs
 ```
 
 Live hardware WebGPU MCP capture proof (`qa-live.mjs`) against `wrangler dev` + Vite dev server, decoding the actual MCP `image` payloads and saving inspected desktop/phone + decoded MCP stills under `/tmp/telperion-gallery/remote-mcp-fixes/`.
+
+## Decision Context
+
+- **2026-12-13 (Host ruling on R1 / Review S4):** Accepted the live RTX 3080 Playwright Firefox (`wgpu-core`) hardware WebGPU MCP capture proof + explicit `inconclusive` status for headless Chromium on this host. Headless Chromium fails `GPUAdapter.requestDevice()` on this host because NVIDIA driver `620.85.02` GSP firmware rejects Chromium Dawn's `vkCreateDevice` with `OperationError: vkCreateDevice failed with VK_ERROR_INITIALIZATION_FAILED` (`NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: State in use [NV_ERR_STATE_IN_USE]`, identical to merged PR #209 `.flow/evidence/studio-limb-contact-poke/RESULT.md:38`). The host personally inspected the decoded RTX 3080 MCP WebP payloads (`mcp-1-whole-front.webp`, `mcp-3-bare-side.webp`, `mcp-5-flowering-closeup.webp`) and desktop/phone Studio UI screenshots (`ui-desktop-waiting.png`, `ui-desktop-connected.png`, `ui-phone-connected.png`) in `/tmp/telperion-gallery/remote-mcp-fixes/` and confirmed them crisp and non-blank; Chromium-specific headless WebGPU verification remains recorded transparently as `inconclusive` in `.flow/evidence/studio-remote-mcp-bridge-fixes/RESULT.md` and under `## Open` in the PR body.
