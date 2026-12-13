@@ -1,3 +1,7 @@
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { route } from "./src/index";
 import { MAX_GITHUB_URL_LENGTH } from "./src/engine-gap";
@@ -478,7 +482,8 @@ describe("Engine-gap prompts and issue drafter", () => {
     expect(parsedUrl.searchParams.get("title")).toBe(draft.title);
     expect(parsedUrl.searchParams.get("body")).toBe(draft.markdown_body);
 
-    expect(draft.gh_cli_command).toContain("gh issue create --repo DanielKillenberger/telperion --label engine-gap --title ");
+    expect(draft.gh_cli_command).toContain("gh issue create --repo DanielKillenberger/telperion --title ");
+    expect(draft.gh_cli_command).not.toContain("--label");
     expect(draft.gh_cli_command).toContain("--body-file - <<'TELPERION_GAP_BODY'\n");
     expect(draft.gh_cli_command.endsWith("\nTELPERION_GAP_BODY")).toBe(true);
   });
@@ -496,6 +501,38 @@ describe("Engine-gap prompts and issue drafter", () => {
     expect(draft.gh_cli_command).toContain("--title '[engine-gap] O'\\''Connor'\\''s $(rm -rf /) `id` oak: Prop roots \"$HOME\" ; echo pwned'");
     expect(draft.gh_cli_command).toContain("--body-file - <<'TELPERION_GAP_BODY_1'\n");
     expect(draft.gh_cli_command.endsWith("\nTELPERION_GAP_BODY_1")).toBe(true);
+  });
+
+  it("files with gh on a repository that has no engine-gap label (issue #215)", async () => {
+    const w = world();
+    const draft = state(await w.call("draft_engine_gap_issue", sampleGapArgs({
+      target_species: "O'Connor's $(whoami) `id` oak",
+      why_unreachable: "Line 1\nTELPERION_GAP_BODY\n$(whoami)\n`uname -a`\n'quoted' \\ \"dq\" $HOME !bang",
+    })));
+    expect(spawnSync("bash", ["-n"], { input: draft.gh_cli_command }).status).toBe(0);
+
+    // A stand-in gh that, like GitHub, refuses a label the repository lacks.
+    const dir = mkdtempSync(join(tmpdir(), "gap-gh-"));
+    try {
+      writeFileSync(join(dir, "gh"), [
+        "#!/usr/bin/env bash",
+        "for a in \"$@\"; do",
+        "  if [ \"$a\" = --label ]; then echo \"could not add label: 'engine-gap' not found\" >&2; exit 1; fi",
+        "done",
+        "printf '%s\\0' \"$@\" > \"$GAP_DIR/args\"; cat > \"$GAP_DIR/body\"",
+        "",
+      ].join("\n"));
+      chmodSync(join(dir, "gh"), 0o755);
+      const run = spawnSync("bash", ["-c", draft.gh_cli_command],
+        { env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, GAP_DIR: dir }, encoding: "utf8" });
+      expect(run.stderr).toBe("");
+      expect(run.status).toBe(0);
+      const args = readFileSync(join(dir, "args"), "utf8").split("\0").slice(0, -1);
+      expect(args).toEqual(["issue", "create", "--repo", "DanielKillenberger/telperion", "--title", draft.title, "--body-file", "-"]);
+      expect(readFileSync(join(dir, "body"), "utf8")).toBe(draft.markdown_body + "\n");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("truncates oversized github_new_issue_url cleanly while preserving full markdown_body", async () => {
