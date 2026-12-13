@@ -2,7 +2,7 @@
 
 ## 0.3.0
 
-12 Dec 2026 · Against 0.2.1.
+13 Dec 2026 · Against 0.2.1.
 
 ### Breaking change to the npm API
 
@@ -16,6 +16,7 @@
 
 - Rust `GrowthSession` instances can exchange crown summaries each year. The grower's `LightField` uses Beer–Lambert attenuation to account for neighbouring trees competing for canopy light.
 - Seeded changes in stem curvature and gradual bud recruitment give individual trees distinct silhouettes as they grow. Branch attachments follow bends, and irregular wood cross-sections give limbs a more organic, less rubbery shape.
+- **Every needle and leaf spray grows from real wood (#188).** Sprays attach directly to woody shoots, removing floating conifer needle combs, sub-twig parenting drift and phantom zero-wood spans. Across all 7 carried presets the largest exposed spray base gap fell from 46.39 mm to 0 mm at full detail and from 618.56 mm to 0 mm at coarse detail.
 
 ### Reference WebGPU renderer and demos
 
@@ -23,6 +24,8 @@
 - **Photorealistic materials.** Procedural 3D bark combines bevelled Voronoi plates, parallax occlusion mapping (POM) and horizon self-shadowing. Filtered fibres preserve grain at walking distance, and four-point quadrature smooths coarse mip levels. Dual-lobe transmission lights translucent leaves from behind.
 - Browser WebGPU now uses sRGB canvas views. The [matched grove comparison](.flow/evidence/photoreal-bark-and-materials/SUMMARY.md#live-canvas-comparison) measured **MAE 0.00/255** against the native render.
 - **Tree Studio** removes the age cap, previews real generated trees on preset cards and lets you save and share trees. `npm run site:build` builds the static demos for Cloudflare Pages.
+- **Friendly WebGPU recovery card (#187).** Studio, Landscape and Grove replace raw `wgpu` backend errors with a recovery card: an in-app browser warning, Chrome/Edge 127+ and Safari 26+ guidance, a hardware acceleration checklist, a Copy page link button and collapsible technical details.
+- **Social previews and favicon (#185).** `telperion.killenberger.com` pages carry 1200×630 OpenGraph and Twitter cards made from real Telperion renders, and a botanical SVG favicon.
 
 ## 0.2.1
 
