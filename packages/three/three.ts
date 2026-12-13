@@ -7,7 +7,7 @@
  * group draws under `WebGLRenderer` and `WebGPURenderer`. */
 import {
   BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Mesh,
-  MeshStandardMaterial, type Material, type MeshStandardMaterialParameters,
+  MeshStandardMaterial, type Material, type MeshStandardMaterialParameters, type Object3D,
 } from "three";
 import { decodeNormals, LEAF_WORDS, leafTransform, leafWords, type Family, type LeafReference, type SurfaceChunk, type TreeOutput } from "telperion";
 import { instanceColours, type Rgb, type Variation } from "./colour";
@@ -16,22 +16,35 @@ type Rows = Family["material"];
 
 /** The tree's meshes, owning every geometry and material they draw with. */
 export class TelperionThreeTree extends Group {
-  constructor(private readonly parts: Mesh[], private readonly materials: Material[]) {
+  private disposed = false;
+  /** The instanced meshes whose instance buffers this tree frees. */
+  private readonly instanced: InstancedMesh[];
+
+  constructor(private readonly parts: Mesh[] = [], private readonly materials: Material[] = []) {
     super();
+    this.instanced = parts.filter(part => part instanceof InstancedMesh);
     if (parts.length) this.add(...parts);
   }
 
+  /** Three.js clones through here. A clone shares this tree's geometries and
+   * materials, which this tree frees, and owns the instance buffers Three.js
+   * copied for its own instanced meshes. */
+  copy(source: Object3D, recursive?: boolean): this {
+    super.copy(source, recursive);
+    for (const child of this.children) if (child instanceof InstancedMesh) this.instanced.push(child);
+    return this;
+  }
+
   /** Frees every geometry, material and instance buffer the tree allocated
-   * and empties it; a second call does nothing. */
+   * and removes its meshes; a second call does nothing. */
   dispose(): void {
-    for (const part of this.parts) {
-      part.geometry.dispose();
-      if (part instanceof InstancedMesh) part.dispose();
-    }
+    if (this.disposed) return;
+    this.disposed = true;
+    for (const part of this.parts) part.geometry.dispose();
+    for (const mesh of this.instanced) mesh.dispose();
     for (const material of this.materials) material.dispose();
     if (this.parts.length) this.remove(...this.parts);
-    this.parts.length = 0;
-    this.materials.length = 0;
+    this.parts.length = this.materials.length = this.instanced.length = 0;
     super.dispose();
   }
 }
@@ -93,7 +106,10 @@ function wood(chunk: SurfaceChunk, k: number, material: Material): Mesh {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(chunk.positions, 3));
   geometry.setAttribute("normal", new BufferAttribute(decodeNormals(chunk.normals), 3));
-  geometry.setIndex(new BufferAttribute(chunk.indices, 1));
+  // WebGL2 always reads 0xffff in a 16-bit index buffer as a primitive
+  // restart, and a chunk of 65,536 vertices may index its last vertex.
+  const index = chunk.indices.includes(0xffff) ? Uint32Array.from(chunk.indices) : chunk.indices;
+  geometry.setIndex(new BufferAttribute(index, 1));
   const mesh = new Mesh(geometry, material);
   mesh.name = `wood ${k}`;
   return mesh;

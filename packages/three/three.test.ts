@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Box3, InstancedMesh, Mesh, type BufferGeometry, type Material, type MeshStandardMaterial } from "three";
+import { Box3, InstancedMesh, Mesh, Scene, type BufferGeometry, type Material, type MeshStandardMaterial } from "three";
 import { LEAF_WORDS, PRESETS, TreeEngine, TWO_TREES, decodeNormals, type Bounds, type Family, type TreeOutput, type TreePreset } from "telperion";
-import { buildThreeTree, type TelperionThreeTree } from "./three";
+import { buildThreeTree, TelperionThreeTree } from "./three";
 
 /* Every shipped preset through the public engine and the adapter: the wood,
  * the leaves and, where the tree flowers, the flowers, then their disposal. */
@@ -28,6 +28,7 @@ function watchDisposal(tree: TelperionThreeTree): Map<object, number> {
     fired.set(target, 0);
     target.addEventListener("dispose", () => fired.set(target, fired.get(target)! + 1));
   };
+  watch(tree);
   for (const mesh of tree.children as Mesh[]) {
     watch(mesh.geometry as BufferGeometry);
     watch(mesh.material as Material);
@@ -57,8 +58,8 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
       const vertices = geometry.getAttribute("position").count;
       expect(vertices).toBe(chunk.positions.length / 3);
       expect(vertices).toBeLessThanOrEqual(65536);
-      expect(geometry.index!.array).toBeInstanceOf(Uint16Array);
-      expect(geometry.index!.count).toBe(chunk.indices.length);
+      expect(geometry.index!.array).toBeInstanceOf(chunk.indices.includes(0xffff) ? Uint32Array : Uint16Array);
+      expect([...geometry.index!.array]).toEqual([...chunk.indices]);
       expect(geometry.index!.count % 3).toBe(0);
       expect(geometry.index!.array.every(i => i < vertices)).toBe(true);
       expect((geometry.getAttribute("position").array as Float32Array).every(Number.isFinite)).toBe(true);
@@ -133,6 +134,38 @@ describe("buildThreeTree refuses what it cannot draw", () => {
   it("builds the smallest valid inputs", () => {
     buildThreeTree(wood(), family).dispose();
     buildThreeTree(leaves({ min: [0, 0, 0], extent: [1, 1, 1] }), family).dispose();
+  });
+
+  it("keeps a chunk's last vertex drawable where its index is WebGL2's restart value", () => {
+    const vertices = 65536;
+    const big = { positions: new Float32Array(vertices * 3), normals: new Int16Array(vertices * 2), indices: new Uint16Array([0, 1, 0xffff]) };
+    const tree = buildThreeTree(wood(big), family);
+    const index = (tree.children[0] as Mesh).geometry.index!.array;
+    expect(index).toBeInstanceOf(Uint32Array);
+    expect([...index]).toEqual([0, 1, 65535]);
+    tree.dispose();
+    const small = buildThreeTree(wood(), family);
+    expect((small.children[0] as Mesh).geometry.index!.array).toBeInstanceOf(Uint16Array);
+    small.dispose();
+  });
+
+  it("clones, alone and inside a scene; a clone frees only the instance buffers copied for it", () => {
+    const tree = buildThreeTree({ ...wood(), foliage: leaves({ min: [0, 0, 0], extent: [1, 1, 1] }).foliage }, family);
+    const copy = tree.clone();
+    expect(copy).toBeInstanceOf(TelperionThreeTree);
+    expect(copy.children.map(c => c.name)).toEqual(tree.children.map(c => c.name));
+    expect(new Scene().add(tree).clone().children[0]).toBeInstanceOf(TelperionThreeTree);
+    const leaf = copy.children[1] as InstancedMesh, source = tree.children[1] as InstancedMesh;
+    expect(leaf.geometry).toBe(source.geometry);
+    expect(leaf.instanceColor).not.toBe(source.instanceColor);
+    const copied = watchDisposal(copy), owned = watchDisposal(tree);
+    copy.dispose();
+    expect(copied.get(leaf.geometry)).toBe(0);
+    expect(copied.get(leaf.material as Material)).toBe(0);
+    expect(copied.get(leaf.instanceMatrix)).toBe(1);
+    expect(copied.get(leaf.instanceColor!)).toBe(1);
+    tree.dispose();
+    expect([...owned.values()].every(n => n === 1)).toBe(true);
   });
 
   it("names an output with neither wood nor leaves", () => {
