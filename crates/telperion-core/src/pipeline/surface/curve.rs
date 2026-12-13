@@ -12,7 +12,7 @@ use crate::tree::Section;
 mod pack;
 mod tessellate;
 pub use pack::{PackedPoint, CLUSTER_WORDS, POINT_WORDS, SECTION_FLOATS};
-pub use tessellate::{Budget, CoarseWood, Demand, Tessellation, Viewer, RIBBON, SCALES};
+pub use tessellate::{Budget, CoarseWood, Demand, Tessellation, Viewer, RIBBON, SCALES, STROKE};
 
 /// The most points a cluster spans, its two ends included; neighbouring
 /// clusters of a run share their end point.
@@ -182,7 +182,9 @@ pub(crate) fn traced_with(
             // Paths are parent-first. Keep the complete connection from
             // each realized shoot back to the trunk, pruning bare wood.
             for (id, run) in paths.runs.iter().enumerate().rev() {
-                supports[id] |= paths.pinned[paths.nodes[run.start + 1]];
+                supports[id] |= paths.nodes[run.start + 1..run.end]
+                    .iter()
+                    .any(|&node| paths.pinned[node]);
                 if supports[id] && run.parent != usize::MAX {
                     supports[run.parent] = true;
                 }

@@ -1,5 +1,8 @@
 use super::{filled, reserved};
-use crate::{tree::Tree, Error, Result};
+use crate::{
+    tree::{NodeKind, Tree},
+    Error, Result,
+};
 pub(super) struct Run {
     pub start: usize,
     pub end: usize,
@@ -14,10 +17,26 @@ pub(super) struct Paths {
     /// Endpoints of bearing edges. Bark relief may add girth at these
     /// joints but must not move their axes away from the packed leaves.
     pub pinned: Vec<bool>,
+    /// Distal node of each straight internode of a carried shoot: a
+    /// bearing edge, the axis of a rigid spray, or the shoot's first.
+    pub straight: Vec<bool>,
     pub runs: Vec<Run>,
     /// Topological owning `Paths::runs` index for every `Tree` node when
     /// `track_nodes` is enabled; empty (zero allocation) otherwise.
     pub node_to_path: Vec<usize>,
+}
+impl Paths {
+    /// Whether the wood into sample `i` of run `id` is a carried shoot's
+    /// straight internode. A trunk run has none, and a root's run is past
+    /// the paths.
+    pub fn straight_into(&self, id: usize, i: usize) -> bool {
+        self.runs.get(id).is_some_and(|run| {
+            !run.trunk
+                && self.nodes[run.start..run.end]
+                    .get(i)
+                    .is_some_and(|&node| self.straight.get(node) == Some(&true))
+        })
+    }
 }
 /// The tree's runs: each carries on into the widest child that is not a
 /// codominant sibling.
@@ -35,6 +54,7 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
         )?,
         runs: reserved(n)?,
         pinned: Vec::new(),
+        straight: Vec::new(),
         node_to_path: if track_nodes {
             filled(n, 0)?
         } else {
@@ -47,7 +67,9 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     let mut edges = tree.bearing_edges().peekable();
     if edges.peek().is_some() {
         result.pinned = filled(n, false)?;
+        result.straight = filled(n, false)?;
         for i in edges {
+            result.straight[i] = true;
             result.pinned[i] = true;
             result.pinned[nodes[i].parent.unwrap() as usize] = true;
         }
@@ -68,10 +90,21 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
                 next[last[at]] = i;
             }
             last[at] = i;
-            // A carried internode is the straight axis of its rigid spray.
-            // End the run at its joint so neither adjacent tangent bows it.
-            if result.pinned.get(i) == Some(&true) && nodes[i].kind == crate::tree::NodeKind::Twig {
-                continue;
+            if !result.pinned.is_empty() && nodes[i].kind == NodeKind::Twig {
+                // A carried shoot is one run from where it leaves its
+                // bearer, or its seat on it, through every bend. Its first
+                // internode is as straight as the ones that bear, and two
+                // straight internodes that meet end the run between them:
+                // one tangent cannot follow both.
+                let p = &nodes[nodes[i].parent.unwrap() as usize];
+                let shoot = p.kind == NodeKind::Twig
+                    && p.branch == nodes[i].branch
+                    && p.parent
+                        .is_some_and(|g| nodes[g as usize].kind == NodeKind::Twig);
+                result.straight[i] |= !shoot;
+                if result.straight[i] && (!shoot || result.straight[at]) {
+                    continue;
+                }
             }
             let wider = |k: usize| k == usize::MAX || nodes[i].start_radius > nodes[k].start_radius;
             if wider(widest[at]) {

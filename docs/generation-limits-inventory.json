@@ -955,15 +955,21 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
-    "site": ". max ( 0 . 46 / pixels )",
-    "classification": "algorithm",
-    "reason": "A perspective ribbon gains subpixel raster coverage near the viewer. Geometry counts and the grown radius are unchanged."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
     "site": "const SCALES : [ f64 ;",
     "classification": "algorithm",
     "reason": "The error scales a budget may draw at (host decision 2): a frame over budget coarsens evenly and names its scale; past the last it is refused by name. It limits drawing, never the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": "if ! ( min_radius . is_finite ( ) & & min_radius > = 0 . 0 & & error_m . is_finite ( ) & & error_m > 0 . 0 ) {",
+    "classification": "numeric",
+    "reason": "Coarse wood prefix input domain: a finite non-negative radius threshold and a finite positive error, refused by name otherwise (fn-389)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": "if plan . rings . len ( ) < 2 {",
+    "classification": "algorithm",
+    "reason": "A closed tube requires at least two rings to form a stretch; fewer rings emit zero vertices and indices when precomputing coarse wood buffer sizes (fn-389)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
@@ -2659,9 +2665,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". clamp ( 0 . 0010 , b_info . r_par . min ( 0 . 0038 ) . max ( 0 . 0010 ) )",
+    "site": ". clamp ( r_least , b_info . r_par . min ( 0 . 0038 ) . max ( r_least ) )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "A shoot's base radius stays between a living tip's and its bearer's, so no shoot thickens outward (smooth-organic-twigs R2)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
@@ -2690,12 +2696,6 @@
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". max ( 0 . 0010 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( 0 . 002 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
@@ -2764,6 +2764,36 @@
     "site": "if traits . cauline_frac < = 0 . 0 {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive scale denominator guard converting world Detail::min_wood_radius into grower coordinates."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( pts [ 0 ] . 1 )",
+    "classification": "algorithm",
+    "reason": "A fork's wood starts from the radius it has on its bearer's node, never below its own (smooth-organic-twigs R2)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 1 . 5 * own )",
+    "classification": "algorithm",
+    "reason": "A shoot's flare out of thicker wood is bounded by half again its own radius; it sizes one node and limits no growth (smooth-organic-twigs R2)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( BEND_MOST )",
+    "classification": "algorithm",
+    "reason": "A bend takes at most 0.3 of an internode at one end, so the bends at both ends never overlap; it shapes a joint and limits no growth (smooth-organic-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": "if turn < = BEND_FROM | | along < 1e - 6 {",
+    "classification": "numeric",
+    "reason": "A joint under 18 degrees stays one node, and a shoot doubling back has no plane to bend in; the bend grows from nothing at that turn (smooth-organic-twigs R1)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",
@@ -2886,18 +2916,6 @@
     "reason": "Refuses by name a spray count that is not finite or not addressable; the uncapped count itself is the natural crown's (fn-389)."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
-    "site": "if ! ( min_radius . is_finite ( ) & & min_radius > = 0 . 0 & & error_m . is_finite ( ) & & error_m > 0 . 0 ) {",
-    "classification": "numeric",
-    "reason": "Coarse wood prefix input domain: a finite non-negative radius threshold and a finite positive error, refused by name otherwise (fn-389)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
-    "site": "if plan . rings . len ( ) < 2 {",
-    "classification": "algorithm",
-    "reason": "A closed tube requires at least two rings to form a stretch; fewer rings emit zero vertices and indices when precomputing coarse wood buffer sizes (fn-389)."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline.rs",
     "site": "if ! p . is_finite ( ) | | p < = 0 . 0 | | p > 1 . 0 {",
     "classification": "parameter",
@@ -2968,12 +2986,6 @@
     "site": ". clamp ( 1e - 4 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Keep reported foliage source_prefix positive and finite for renderer 1/sqrt(prefix) scaling; never truncates generation."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( 1e - 6 )",
-    "classification": "numeric",
-    "reason": "Positive scale denominator guard converting world Detail::min_wood_radius into grower coordinates."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",

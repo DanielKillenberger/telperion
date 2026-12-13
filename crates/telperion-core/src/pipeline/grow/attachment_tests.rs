@@ -44,22 +44,38 @@ fn sample(a: CurvePoint, b: CurvePoint, segments: &mut Vec<Segment>) {
 #[test]
 fn packed_bases_touch_emitted_wood() {
     let mut worst = 0_f64;
-    for (preset, floor) in [
-        (Preset::NorwaySpruce, 0.),
-        (Preset::NorwaySpruce, 0.014),
-        (Preset::SilverBirch, 0.),
-        (Preset::OregonWhiteOak, 0.),
-        (Preset::EuropeanBeech, 0.),
-        (Preset::Telperion, 0.),
-        (Preset::Laurelin, 0.),
-        (Preset::Ordinary, 0.),
-    ] {
+    let mut bearing = 0;
+    for &(_, id, _, _) in crate::presets::CATALOGUE {
+        let preset = Preset::from_id(id).unwrap();
         let mut f = preset.parameters();
         f.age = 8.;
         f.skeleton.seed = 101;
-        worst = worst.max(measure_bases(&f, preset, floor));
+        // A crown that is all rosette has no shoot to seat a spray on.
+        if f.traits.form.cauline_frac == 0. {
+            continue;
+        }
+        bearing += 1;
+        for floor in [0., 0.014] {
+            worst = worst.max(measure_bases(&f, preset, floor));
+        }
     }
+    assert_eq!(bearing, 7);
     assert!(worst < 0.0005, "worst gap {worst} m");
+}
+
+/// A floor between none and the forest's prunes bare wood and keeps every
+/// run that bears, whichever of its internodes does.
+#[test]
+fn a_floor_between_prunes_no_wood_from_under_a_spray() {
+    for preset in [Preset::SilverBirch, Preset::NorwaySpruce] {
+        let mut f = preset.parameters();
+        f.age = 8.;
+        f.skeleton.seed = 101;
+        for floor in [0.0005, 0.001, 0.002, 0.004, 0.008] {
+            let gap = measure_bases(&f, preset, floor);
+            assert!(gap < 0.0005, "{preset:?} floor {floor}: gap {gap} m");
+        }
+    }
 }
 
 #[test]
@@ -76,7 +92,7 @@ fn short_unforked_shoots_keep_attached_needles() {
     }
 }
 
-fn measure_bases(f: &crate::Family, preset: Preset, floor: f64) -> f64 {
+pub(super) fn measure_bases(f: &crate::Family, preset: Preset, floor: f64) -> f64 {
     let request = Request {
         detail: Detail {
             min_wood_radius: floor,
@@ -189,7 +205,7 @@ fn measure_bases(f: &crate::Family, preset: Preset, floor: f64) -> f64 {
 
 // Trace every support, even when the optical area assigned it no instance.
 #[test]
-fn every_span_is_a_straight_wood_run_and_forks_share_nodes() {
+fn every_span_is_a_straight_stretch_of_wood_and_forks_share_nodes() {
     use crate::tree::NodeKind;
     use std::collections::HashMap;
     let key = |p: Vec3| [p.x.to_bits(), p.y.to_bits(), p.z.to_bits()];
@@ -219,15 +235,13 @@ fn every_span_is_a_straight_wood_run_and_forks_share_nodes() {
             .unwrap();
             let tree = &built.skeleton.tree;
             let curve = built.outputs.curve.unwrap();
-            let ends: HashMap<_, _> = curve
-                .runs
-                .iter()
-                .filter(|run| run.count == 2)
-                .map(|run| {
-                    let i = run.first as usize;
-                    (key(curve.points[i + 1].centre), curve.points[i])
-                })
-                .collect();
+            // Each stretch of wood by the node it ends on.
+            let mut ends = HashMap::new();
+            for run in &curve.runs {
+                for pair in curve.run_points(run).windows(2) {
+                    ends.insert(key(pair[1].centre), (pair[0], pair[1]));
+                }
+            }
             let mut forks = 0;
             let mut spans = 0;
             let mut worst = 0_f64;
@@ -245,11 +259,16 @@ fn every_span_is_a_straight_wood_run_and_forks_share_nodes() {
                             Some(bearer.node_idx as u32)
                         );
                     }
-                    let socket = ends[&key(tip.position)];
-                    let dir = socket.normal.cross(socket.binormal);
-                    let offset = base.position - socket.centre;
-                    worst = worst.max(offset.cross(dir).length());
-                    assert!(dir.dot(tip.position - base.position) > 0.);
+                    // The cubic between two tangents along one line is that line.
+                    let (socket, end) = ends[&key(tip.position)];
+                    for point in [socket, end] {
+                        let dir = point.normal.cross(point.binormal);
+                        for node in [base, tip] {
+                            let offset = node.position - point.centre;
+                            worst = worst.max(offset.cross(dir).length());
+                        }
+                        assert!(dir.dot(tip.position - base.position) > 0.);
+                    }
                     spans += 1;
                 }
             }

@@ -50,6 +50,21 @@ impl Viewer {
     }
 }
 
+/// A perspective stroke's least half-width in pixels, as ribbon.wgsl
+/// holds it: thin in a far view, where it only has to reach the
+/// multisample pattern, and wide in a near one, over the two view scales
+/// in pixels a metre between which it widens. A stroke of the thin width
+/// crossing a pixel grid leaves stretches where no pixel has more than
+/// one of its four samples, which read as beads against a bright sky;
+/// the wide one always fills two, and still never reaches a third pixel
+/// across a steep shoot (twig_coverage.rs).
+pub const STROKE: [f64; 4] = [0.46, 0.54, 65.0, 160.0];
+
+/// The least half-width in pixels of a stroke seen at `pixels` a metre.
+fn stroke(pixels: f64) -> f64 {
+    STROKE[0] + (STROKE[1] - STROKE[0]) * crate::math::smoothstep(STROKE[2], STROKE[3], pixels)
+}
+
 /// The most one view may write: vertices, tube indices and ribbon indices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Budget {
@@ -309,12 +324,13 @@ impl Curve {
         if !viewer.orthographic {
             let pixels = viewer.pixels_at(p.centre);
             let near = crate::math::smoothstep(25.0, 65.0, pixels);
-            let tip = crate::math::smoothstep(0.02, 0.048, p.radius * pixels);
+            let seen = p.radius * pixels;
+            let tip = crate::math::smoothstep(0.02, 0.048, seen);
             if pixels > 0.0 {
                 let projected = side.cross(viewer.forward).length();
-                let resolved = crate::math::smoothstep(0.46, 1.0, p.radius * pixels);
-                let stroke =
-                    p.radius.max(0.46 / pixels) * (projected + (1.0 - projected) * resolved);
+                let resolved = crate::math::smoothstep(STROKE[0], 1.0, seen);
+                let stroke = p.radius.max(stroke(pixels) / pixels)
+                    * (projected + (1.0 - projected) * resolved);
                 half += (stroke - half) * near * tip;
             }
         }

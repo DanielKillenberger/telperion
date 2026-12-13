@@ -124,7 +124,7 @@ impl AttachmentSurface<'static> {
         let mut frame = Vec::new();
         let mut scratch = Vec::new();
         let mut count = 0;
-        for path in &paths.runs {
+        for (id, path) in paths.runs.iter().enumerate() {
             let nodes = &paths.nodes[path.start..path.end];
             if selected.is_some_and(|ids| {
                 !nodes
@@ -135,7 +135,14 @@ impl AttachmentSurface<'static> {
                 continue;
             }
             sample_path(tree, height, params, &paths, path, &distance, &mut samples);
-            frames(&samples, &mut scratch, &mut frame, seed(tree, &paths, path));
+            let straight = |i: usize| paths.straight_into(id, i);
+            frames(
+                &samples,
+                &mut scratch,
+                &mut frame,
+                seed(tree, &paths, path),
+                straight,
+            );
             let sides = sides(rings::widest(&samples), segments);
             let angular = rounds.of(sides);
             let base = rings.len() / 3;

@@ -368,7 +368,10 @@ pub(crate) fn pack_detail_tree_curve(
         };
         let is_fine = has_coarse && run.largest_radius < WOOD_CURVE_MIN_RADIUS;
         let tol = if is_fine {
-            DETAIL_SIMPLIFY_ERROR_M
+            // A shoot's axis stays inside its own wood, under the sprays
+            // seated on it.
+            let least = slice.iter().map(|p| p.radius).fold(f64::INFINITY, f64::min);
+            DETAIL_SIMPLIFY_ERROR_M.min(0.5 * least)
         } else {
             SIMPLIFY_ERROR_M
         };

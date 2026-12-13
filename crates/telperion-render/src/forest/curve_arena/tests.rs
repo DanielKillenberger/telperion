@@ -1732,3 +1732,80 @@ fn forest_buttress_normal_r_match_agrees_with_finite_difference() {
         "forest r_match buttress normal {n_analytic:?} disagreed with finite-difference {n_fd:?}"
     );
 }
+
+/// A fine shoot's packed axis stays inside its own wood: the two ends of
+/// a bend between straight internodes are kept although each stands
+/// under 2 mm off the chord that would replace it, so the sprays seated
+/// along the internodes still touch the wood.
+#[test]
+fn a_fine_shoots_bend_survives_the_detail_pack() {
+    let radius = 0.00045;
+    let point = |centre: Vec3, tangent: Vec3, along: f64, radius: f64| CurvePoint {
+        centre,
+        radius,
+        along,
+        normal: Vec3::Z,
+        binormal: tangent.cross(Vec3::Z),
+    };
+    let run = |first: u32, count: u32, largest_radius: f64| CurveRun {
+        first,
+        count,
+        trunk: false,
+        root: false,
+        parent: u32::MAX,
+        section: None,
+        largest_radius,
+    };
+    // Two 180 mm internodes turning 22 degrees, their joint laid as a bend.
+    let (sin, cos) = 22f64.to_radians().sin_cos();
+    let (before, after) = (Vec3::X, Vec3::new(cos, -sin, 0.0));
+    let joint = Vec3::new(0.18, 1.0, 0.0);
+    let trim = 0.004_86;
+    let points = vec![
+        point(Vec3::ZERO, Vec3::Y, 0.0, 0.05),
+        point(Vec3::Y, Vec3::Y, 1.0, 0.05),
+        point(Vec3::Y, before, 0.0, radius),
+        point(joint - before * trim, before, 0.18 - trim, radius),
+        point(joint + after * trim, after, 0.18 + trim, radius),
+        point(joint + after * 0.18, after, 0.36, radius),
+    ];
+    let off = {
+        let (a, b, p) = (points[2].centre, points[4].centre, points[3].centre);
+        let chord = (b - a).normalized();
+        ((p - a) - chord * (p - a).dot(chord)).length()
+    };
+    assert!(
+        off > 0.5 * radius && off < pack::DETAIL_SIMPLIFY_ERROR_M,
+        "{off} m"
+    );
+    let curve = Curve::of_runs(points, vec![run(0, 2, 0.05), run(2, 4, radius)]);
+    let (_, segments) = pack_detail_tree_curve(&curve, &[]);
+    assert_eq!(segments.len(), 1 + 3);
+}
+
+#[test]
+#[ignore = "measurement"]
+fn measure_detail_pack() {
+    use telperion_core::pipeline;
+    for preset in [
+        Preset::SilverBirch,
+        Preset::EuropeanBeech,
+        Preset::OregonWhiteOak,
+        Preset::NorwaySpruce,
+    ] {
+        let mut f = preset.parameters();
+        f.age = 40.0;
+        let curve = pipeline::build(&f, pipeline::Request::drawn())
+            .unwrap()
+            .outputs
+            .curve
+            .unwrap();
+        let (points, segments) = pack_detail_tree_curve(&curve, &[]);
+        let pieces: usize = curve.runs.iter().map(|r| r.count as usize - 1).sum();
+        println!(
+            "{preset:?}: curve pieces {pieces}, packed points {}, segments {}",
+            points.len(),
+            segments.len()
+        );
+    }
+}
