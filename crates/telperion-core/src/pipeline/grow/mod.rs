@@ -53,3 +53,6 @@ pub use traits::{FormTraits, GrowthTraits, ModelConstants, Traits, WoodTraits};
 
 #[cfg(all(test, feature = "geometry"))]
 mod attachment_tests;
+
+#[cfg(test)]
+mod side_light_tests;

@@ -214,12 +214,7 @@ fn steer_dir(
     } else {
         eta
     };
-    let seek = traits.phototropism
-        + if s.order > 0 {
-            (0.24 + 0.4 * traits.phototropism) * activity
-        } else {
-            0.0
-        };
+    let seek = traits.light_seek(s.order);
     add(
         add(scale(trop_perp, tau), scale(g_perp, seek)),
         scale(drift, traits.wander_at(s.pa)),

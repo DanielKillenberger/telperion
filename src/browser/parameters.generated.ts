@@ -892,7 +892,7 @@ export interface Family {
       tropism: number;
       /** Gravitropic steering strength on high-PA distal shoots. */
       tropismHi: number;
-      /** Phototropic steering toward local light gradient. */
+      /** Phototropic steering toward the light gradient and the open side of the sky. */
       phototropism: number;
       /** Stochastic angular wander rate on low-PA shoots. */
       wanderRadPerM: number;
@@ -1408,7 +1408,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/lateralPitchHi", label: "lateral pitch hi", kind: "real", optional: false, meaning: "Target elevation angle of high-PA distal shoots.", unit: "rad", low: -1.5, high: 1.5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/tropism", label: "tropism", kind: "real", optional: false, meaning: "Gravitropic steering strength on low-PA shoots.", unit: "-", low: -2, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/tropismHi", label: "tropism hi", kind: "real", optional: false, meaning: "Gravitropic steering strength on high-PA distal shoots.", unit: "-", low: -2, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
-  { path: "/traits/form/phototropism", label: "phototropism", kind: "real", optional: false, meaning: "Phototropic steering toward local light gradient.", unit: "-", low: 0, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/phototropism", label: "phototropism", kind: "real", optional: false, meaning: "Phototropic steering toward the light gradient and the open side of the sky.", unit: "-", low: 0, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/wanderRadPerM", label: "wander rad per m", kind: "real", optional: false, meaning: "Stochastic angular wander rate on low-PA shoots.", unit: "rad/m", low: 0, high: 4, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/wanderHi", label: "wander hi", kind: "real", optional: false, meaning: "Stochastic angular wander rate on high-PA shoots.", unit: "rad/m", low: 0, high: 4, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/sympodialAbort", label: "sympodial abort", kind: "real", optional: false, meaning: "Annual probability of terminal bud sympodial abortion.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
@@ -1435,5 +1435,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/twigLightSeek", label: "twig light seek", kind: "real", optional: false, meaning: "Strength with which realized meso-twigs bend toward the local light gradient.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigForkProb", label: "twig fork prob", kind: "real", optional: false, meaning: "Probability that a realized meso-twig forks into a sub-twig pair.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
 ];
-export const PARAMETERS_REVISION = "20c0549f3a261c46";
+export const PARAMETERS_REVISION = "dceac1e635ed60c2";
 export const CORE_VERSION = "0.1.0";

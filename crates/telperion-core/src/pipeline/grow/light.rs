@@ -411,6 +411,15 @@ impl LightField {
             return (1.0 - fz) * z0 + fz * z1;
         }
 
+        let (outside, _) = self.sky_beyond(outside, p);
+        self.sample_edge(field, outside, [kx0, ky0, kz0], [fx, fy, fz])
+    }
+
+    /// What the sky sends to `p` past everything that stands outside the
+    /// tree: its light, and along X and Y the light one side lacks against
+    /// the other. `outside` is the field's value in the open; only full
+    /// light has a sky to cast.
+    fn sky_beyond(&self, outside: f64, p: V3) -> (f64, [f64; 2]) {
         // A bud or gradient probe can reach beyond the focal leaf lattice.
         // There is no local density there, but the same neighbour sky remains.
         let open_sky = self.external.is_empty() && self.occluders.is_empty();
@@ -428,10 +437,28 @@ impl LightField {
                     }
                     share * f64::from(fast_exp_neg(depth[0]))
                 })
-                .sum()
+                .zip(SKY.iter())
+                .fold([0.0; 3], |sum, (lit, &(ray, share))| {
+                    // What a ray lost leans the sum away from its side.
+                    let lost = share - lit;
+                    [sum[0] + lit, sum[1] - lost * ray[0], sum[2] - lost * ray[1]]
+                })
         } else {
-            outside
+            [outside, 0.0, 0.0]
         };
+        (outside[0], [outside[1], outside[2]])
+    }
+
+    /// The trilinear sample where a corner lies beyond the lattice and
+    /// takes `outside`.
+    fn sample_edge(
+        &self,
+        field: &[f32],
+        outside: f64,
+        [kx0, ky0, kz0]: [i32; 3],
+        [fx, fy, fz]: [f64; 3],
+    ) -> f64 {
+        let [nx, ny, nz] = self.size;
         let wx = [1.0 - fx, fx];
         let wy = [1.0 - fy, fy];
         let wz = [1.0 - fz, fz];
@@ -474,6 +501,22 @@ impl LightField {
         self.external
             .iter()
             .fold([0.0; 3], |sum, c| super::rng::add(sum, c.gap(p)))
+    }
+
+    /// The sky light one side of `p` lacks against the other, on the sweep's
+    /// nine rays: each ray's loss to what stands outside the tree, summed
+    /// along the ray's horizontal direction and divided by what one open
+    /// half of the sky sends sideways. `[1, 0]` where everything towards -X
+    /// is shut and +X is open; exactly zero under an open sky, however the
+    /// tree's own leaves shade it, which the gradient reads instead.
+    pub fn side_light(&self, p: V3) -> [f64; 2] {
+        static HALF: std::sync::LazyLock<f64> = std::sync::LazyLock::new(|| {
+            let sky = sky_directions();
+            let lit = sky.iter().filter(|(ray, _)| ray[0] > 0.0);
+            lit.map(|(ray, share)| share * ray[0]).sum()
+        });
+        let (_, side) = self.sky_beyond(1.0, p);
+        [side[0] / *HALF, side[1] / *HALF]
     }
 
     /// Finite-difference 3D light gradient at `p` over +/- CELL.

@@ -4226,7 +4226,7 @@ Gravitropic steering strength on high-PA distal shoots.
 
 ### `/traits/form/phototropism`
 
-Phototropic steering toward local light gradient.
+Phototropic steering toward the light gradient and the open side of the sky.
 
 - real, -, [0, 2], default 0.24
 - read by grow; removed growth path: as the direct build
