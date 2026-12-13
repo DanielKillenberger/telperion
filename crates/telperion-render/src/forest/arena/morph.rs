@@ -657,6 +657,7 @@ mod tests {
             Preset::OregonWhiteOak,
             Preset::NorwaySpruce,
             Preset::ScotsPine,
+            Preset::JapaneseMaple,
             Preset::EuropeanBeech,
             Preset::SilverBirch,
             Preset::DatePalm,
