@@ -943,6 +943,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "The stem contact radius stays at the foot below grade. Only junction shading changes."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
     "site": "if blend . length_squared ( ) > 0 . 0 {",
     "classification": "numeric",
     "reason": "Avoid normalizing a cancelled vector at the collar."
