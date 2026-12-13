@@ -121,9 +121,19 @@ fn the_distant_floret_pays_no_extra_triangles() {
 
 #[test]
 fn tiny_cleft_keeps_valid_faces() {
-    for depth in [f64::EPSILON, 1e-8, 1e-7, 1e-6, 1e-4] {
-        let e = element(&yoshino(depth)).unwrap();
-        e.validate().unwrap();
+    for depth in [f64::EPSILON, 1e-8, 3e-8, 1e-7, 2e-7, 1e-6, 1e-4] {
+        for width in [0.015, 0.002, 0.001, 0.0001] {
+            let p = BloomParams {
+                petal_width: width,
+                petal_notch: depth,
+                ..BloomParams::default()
+            };
+            element(&p)
+                .unwrap_or_else(|e| panic!("{width} {depth}: {e:?}"))
+                .validate()
+                .unwrap();
+        }
+        element(&yoshino(depth)).unwrap().validate().unwrap();
     }
 }
 

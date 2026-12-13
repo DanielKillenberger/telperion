@@ -77,7 +77,8 @@ pub(super) fn section(p: &ElementParams, half: f64, u: f64) -> (f64, f64) {
 /// the change on the triangles between samples too, by linear interpolation.
 pub(super) fn notch(e: &mut super::Element, p: &ElementParams, depth: f64) {
     use crate::math::Vec3;
-    let anatomy = e.anatomy.take().unwrap();
+    debug_assert_eq!(p.cross_segments, 2);
+    let anatomy = e.anatomy.as_ref().unwrap();
     let tip = anatomy.vertices.end - 1;
     let centre = (tip - 2) as u32;
     let point = e.positions[tip];
@@ -86,7 +87,12 @@ pub(super) fn notch(e: &mut super::Element, p: &ElementParams, depth: f64) {
         return; // The stored tip and cleft are indistinguishable.
     }
     let round = (depth * 20.0).min(1.0);
-    let span = 0.48 * round;
+    // On narrow petals even a representable cleft can lose two adjacent
+    // samples after rotation into the floret's float32 frame. Keep the
+    // three steps to the crest at least two float32 spacings apart.
+    let half = e.positions[tip - 1].x;
+    let spacing = f64::from(f32::EPSILON) * point.length();
+    let span = (0.48 * round).max(6.0 * spacing / half);
     let mut error = 0.0_f64;
     let mut fan = Vec::new();
     let middle = e.positions.len() as u32;
@@ -118,6 +124,7 @@ pub(super) fn notch(e: &mut super::Element, p: &ElementParams, depth: f64) {
                     point.lerp(margin, along).z * (1.0 - round) + round * z,
                 );
                 let proxy = point.lerp(margin, 0.5 * (along + u));
+                let at = Vec3::new(at.x as f32 as f64, at.y as f32 as f64, at.z as f32 as f64);
                 error = error.max(at.distance(proxy));
                 e.positions.push(at);
                 e.coords.extend([t as f32, u as f32]);
@@ -137,6 +144,7 @@ pub(super) fn notch(e: &mut super::Element, p: &ElementParams, depth: f64) {
         level.deviation += error;
     }
     let end = anatomy.indices.end;
+    e.anatomy = None; // The fan no longer ends in a single transverse section.
     e.indices.splice(end - 6..end, fan);
     let start = e.level_indices.len() as u32;
     e.level_indices.extend_from_slice(&e.indices);

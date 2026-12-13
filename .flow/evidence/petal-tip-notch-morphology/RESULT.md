@@ -34,9 +34,23 @@ features. The catalogue passed 13 tests, the references two, the preset
 row sweep one and telperion-wasm 11 including its boundary test.
 
 The package built and passed type checking and 421 Vitest cases.
-The budget check measured 944,534 Wasm bytes against 1,338,000,
-88,740 preset bytes against 200,000, and 280,624 Brotli bytes for the
+The budget check measured 944,652 Wasm bytes against 1,338,000,
+88,740 preset bytes against 200,000, and 280,397 Brotli bytes for the
 growth path. CI checks growth against the eligible base package.
 
 The generation guard first flagged the fixed eight intervals and unit
 blend weight. Both are now classified in the generation limits inventory.
+
+## Review follow-up
+
+At width 0.002 m and share 1e-7, the original fan failed validation after
+rotation. The new spacing rule accounts for float32 precision at the tip.
+The regression test covers seven depths at four widths and the Yoshino
+settings. The sheet above predates the additional float32 rounding of
+local vertices.
+
+The forest's tree and hero pool pass `mesh.foliage.element` to the
+morphing bucket. The hero pool submits `mesh.organ` separately through
+`Foliage::submit` and `Level::Chosen`. The flower selector uses the
+half-pixel rule and may prepend a two-triangle card when small enough.
+The counts above refer to the core ladder before that optional card.

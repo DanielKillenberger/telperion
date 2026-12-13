@@ -200,7 +200,8 @@ pub struct Element {
     /// Every level's triangles in one buffer, coarsest first; both are empty
     /// for an element built by hand.
     pub level_indices: Vec<u32>,
-    /// Nested simplifications sharing `positions`, coarsest first. Deviations
+    /// Simplifications sharing `positions`, coarsest first. A floret can
+    /// have a coarse point in place of its fine shoulder fan. Deviations
     /// strictly decrease to zero at the finest, which is `indices` byte for byte.
     pub levels: Vec<Level>,
     /// Metres a flower's stalks reach from an instance's origin (fn-253,

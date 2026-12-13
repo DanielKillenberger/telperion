@@ -12,7 +12,9 @@
 //! A level's triangles are the element's own, with every vertex moved to the
 //! nearest kept section: a coarser level's vertices are therefore a subset of a
 //! finer one's, and its lateral topology is the element's by construction
-//! rather than by imitation. Geometry outside the sections — the connector, a
+//! rather than by imitation. A petal can subsequently replace the last fan
+//! at its finest level only, leaving the point as a coarse proxy (outline.rs).
+//! Geometry outside the sections — the connector, a
 //! cap centre — travels with the section vertex it sits closest to, so the
 //! connector's millimetre of stem collapses onto the blade's base and leaves
 //! the coarse levels without an exemption of its own.
