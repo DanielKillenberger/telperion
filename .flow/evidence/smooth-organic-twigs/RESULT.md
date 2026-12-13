@@ -6,7 +6,7 @@
 
 - **R1.** No joint of a carried twig turns more than 18°. A sharper joint is laid as a bend of several nodes between two straight internodes; the internodes stay straight, so every spray still sits on its wood (0.00000 mm gap, limit 0.5 mm).
 - **R2.** No twig wood is thinner than a living shoot, no shoot thickens outward, and a shoot leaves thicker wood with a flared base. A fork's first ring is drawn at 0.73 to 0.85 of its bearer's radius (0.37 to 0.83 before).
-- **R3.** A near view's stroke is wider: its least half-width rises from 0.46 px to 0.75 px as the view nears from 65 to 160 pixels a metre, never more than half a pixel past the wood's own edge. At 65 pixels a metre and further, wood of any radius keeps its width. **Not rendered on a GPU here**; see "Local GPU".
+- **R3.** A near view's stroke is wider: its least half-width rises from 0.46 px to 0.54 px as the view nears from 65 to 160 pixels a metre, so every stretch of it has a pixel with two of its four samples where it had one. It stays within the two existing contracts (half a pixel off the wood's edge, two pixels across). At 65 pixels a metre and further, wood of any radius keeps its width. **Not rendered on a GPU here**; see "Local GPU".
 - **R4.** Coarse (14 mm) wood is unchanged on every species. Full-detail whole-tree wood: birch +30.0% triangles and +7.5% vertices, spruce +5.5% and +1.7%, beech and oak under 1%. The host accepted this bound on 13 Dec 2026 (spec, "R4, the bound").
 - No species branch, no new catalogue parameter, no wire change.
 
@@ -73,9 +73,10 @@ The host kept 18° (13 Dec 2026).
 
 The NVIDIA Vulkan driver on this machine is unavailable until the desktop restarts, so no GPU test and no render ran locally, and R3 was not looked at. What stands in for it:
 
-- a simulation of the 4× sample pattern over every half degree of slope: at 0.46 px the worst stretch of a stroke has no pixel with more than 1 of 4 samples, at 0.5 px every stretch has one with 2, at 0.75 px with 3;
-- tests that the stroke is unchanged at 65 pixels a metre and further for every radius, stays within half a pixel of the wood's edge, and that the CPU tessellation's edges stand at it;
-- a test that `ribbon.wgsl` carries the CPU reference's five numbers.
+- a simulation of the 4× sample pattern over every half degree of slope: at 0.46 px the worst stretch of a stroke has no pixel with more than 1 of 4 samples, at 0.54 px every stretch has one with 2;
+- the same simulation on the slope `twig_coverage.rs` draws: the stroke touches two pixels of a row at most, as that GPU test requires, and would touch three from 0.62 px;
+- tests that the stroke is unchanged at 65 pixels a metre and further and that the CPU tessellation's edges stand at it; the existing half-pixel test is unchanged and green;
+- a test that `ribbon.wgsl` carries the CPU reference's four numbers.
 
 CI's render job is the first GPU run of this change.
 

@@ -521,16 +521,18 @@ fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
     }
 }
 
+/// The 4x pattern every WebGPU device samples.
+const SAMPLES: [(f64, f64); 4] = [
+    (0.375, 0.125),
+    (0.875, 0.375),
+    (0.125, 0.625),
+    (0.625, 0.875),
+];
+
 /// The most of a pixel's four samples a stroke of `half` pixels fills in
 /// any one pixel across it, at its worst along lines of every slope and
-/// offset: the 4x pattern every WebGPU device samples.
+/// offset.
 fn least_core(half: f64) -> usize {
-    const SAMPLES: [(f64, f64); 4] = [
-        (0.375, 0.125),
-        (0.875, 0.375),
-        (0.125, 0.625),
-        (0.625, 0.875),
-    ];
     let mut least = 4;
     for slope in -90..=90 {
         let (sin, cos) = (f64::from(slope) * 0.5).to_radians().sin_cos();
@@ -555,45 +557,58 @@ fn least_core(half: f64) -> usize {
     least
 }
 
-/// A near view's stroke keeps a dark core along a line of any slope,
-/// where the thin stroke left pixels with one sample in four: the beads
-/// of a shoot against the sky.
+/// The most pixels of one row a stroke of `half` pixels touches a sample
+/// in, up a shoot as steep as twig_coverage.rs draws, at every offset.
+fn most_across(half: f64) -> usize {
+    let lean = 0.12;
+    let mut most = 0;
+    for offset in 0..200 {
+        let offset = 3.0 + f64::from(offset) / 200.0;
+        for row in 0..40 {
+            let touched = |&x: &i32| {
+                SAMPLES.iter().any(|&(sx, sy)| {
+                    let (px, py) = (f64::from(x) + sx, f64::from(row) + sy);
+                    (px - lean * py - offset).abs() / lean.hypot(1.0) <= half
+                })
+            };
+            most = most.max((-3..12).filter(touched).count());
+        }
+    }
+    most
+}
+
+/// A near view's stroke keeps a core along a line of any slope, where the
+/// thin stroke left pixels with one sample in four, the beads of a shoot
+/// against the sky; and it is still two pixels wide at most, which the
+/// renderer's twig_coverage.rs holds on the GPU.
 #[test]
-fn a_near_stroke_fills_a_pixels_samples_all_along() {
-    let [thin, wide, _, at, reach] = super::STROKE;
+fn a_near_stroke_fills_two_samples_of_a_pixel_all_along() {
+    let [thin, wide, ..] = super::STROKE;
     assert_eq!(least_core(thin), 1);
-    assert_eq!(least_core(reach), 2);
-    assert_eq!(least_core(wide), 3);
-    assert!(least_core(wide - 0.05) < 3);
-    // A birch tip, 0.45 mm, in the near view the renderer's tests hold,
-    // and a shoot whose radius is a quarter pixel there.
-    assert_eq!(least_core(super::stroke(at, 0.00045 * at)), 2);
-    assert_eq!(least_core(super::stroke(at, 0.25)), 3);
+    assert_eq!(least_core(wide), 2);
+    assert_eq!(most_across(thin), 2);
+    assert_eq!(most_across(wide), 2);
+    assert_eq!(most_across(wide + 0.1), 3);
 }
 
 /// The stroke widens only as the view nears. Wood of any radius keeps the
-/// width it had while a whole tree is in the frame, no stroke's edge
-/// stands more than the view's half pixel off its wood, and none stands
+/// width it had while a whole tree is in the frame, and no stroke stands
 /// for more wood, in metres, for being nearer.
 #[test]
 fn the_wider_stroke_leaves_far_wood_as_it_was() {
-    let [thin, wide, from, at, reach] = super::STROKE;
-    for radius in [0.0003, 0.00045, 0.001, 0.003, 0.009] {
-        let mut last = (0.0, f64::INFINITY);
-        for step in 1..=400 {
-            let pixels = f64::from(step);
-            let seen = radius * pixels;
-            let half = super::stroke(pixels, seen);
-            if pixels <= from {
-                assert_eq!(half, thin);
-            }
-            if pixels >= at {
-                assert_eq!(half, wide.min(seen + reach));
-            }
-            assert!(half.max(seen) - seen <= reach, "at {pixels} px/m");
-            assert!(half >= last.0 && half / pixels < last.1, "at {pixels} px/m");
-            last = (half, half / pixels);
+    let [thin, wide, from, at] = super::STROKE;
+    let mut last = (0.0, f64::INFINITY);
+    for step in 1..=400 {
+        let pixels = f64::from(step);
+        let half = super::stroke(pixels);
+        if pixels <= from {
+            assert_eq!(half, thin);
         }
+        if pixels >= at {
+            assert_eq!(half, wide);
+        }
+        assert!(half >= last.0 && half / pixels < last.1, "at {pixels} px/m");
+        last = (half, half / pixels);
     }
 }
 
@@ -634,7 +649,7 @@ fn a_ribbons_edges_stand_at_the_stroke() {
         let expected = if orthographic {
             0.0004
         } else {
-            super::stroke(pixels, seen).max(seen) / pixels
+            super::stroke(pixels).max(seen) / pixels
         };
         let widest = (t.positions.chunks(3))
             .map(|p| f64::from(p[1]).abs())

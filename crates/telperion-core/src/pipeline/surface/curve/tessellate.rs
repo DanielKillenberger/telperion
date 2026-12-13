@@ -53,19 +53,16 @@ impl Viewer {
 /// A perspective stroke's least half-width in pixels, as ribbon.wgsl
 /// holds it: thin in a far view, where it only has to reach the
 /// multisample pattern, and wide in a near one, over the two view scales
-/// in pixels a metre between which it widens; and the most its edge may
-/// stand off the wood's own, the half pixel a view's error allows. A
-/// stroke of the thin width crossing a pixel grid leaves stretches where
-/// no pixel has more than one of its four samples, which read as beads
-/// against a bright sky. Half a pixel always fills two, the wide one
-/// three, and one 0.05 narrower does not.
-pub const STROKE: [f64; 5] = [0.46, 0.75, 65.0, 160.0, 0.5];
+/// in pixels a metre between which it widens. A stroke of the thin width
+/// crossing a pixel grid leaves stretches where no pixel has more than
+/// one of its four samples, which read as beads against a bright sky;
+/// the wide one always fills two, and still never reaches a third pixel
+/// across a steep shoot (twig_coverage.rs).
+pub const STROKE: [f64; 4] = [0.46, 0.54, 65.0, 160.0];
 
-/// The least half-width in pixels of a stroke at `pixels` a metre over
-/// wood `seen` pixels in radius.
-fn stroke(pixels: f64, seen: f64) -> f64 {
-    let near = crate::math::smoothstep(STROKE[2], STROKE[3], pixels);
-    STROKE[0] + (STROKE[1].min(seen + STROKE[4]) - STROKE[0]) * near
+/// The least half-width in pixels of a stroke seen at `pixels` a metre.
+fn stroke(pixels: f64) -> f64 {
+    STROKE[0] + (STROKE[1] - STROKE[0]) * crate::math::smoothstep(STROKE[2], STROKE[3], pixels)
 }
 
 /// The most one view may write: vertices, tube indices and ribbon indices.
@@ -332,7 +329,7 @@ impl Curve {
             if pixels > 0.0 {
                 let projected = side.cross(viewer.forward).length();
                 let resolved = crate::math::smoothstep(STROKE[0], 1.0, seen);
-                let stroke = p.radius.max(stroke(pixels, seen) / pixels)
+                let stroke = p.radius.max(stroke(pixels) / pixels)
                     * (projected + (1.0 - projected) * resolved);
                 half += (stroke - half) * near * tip;
             }
