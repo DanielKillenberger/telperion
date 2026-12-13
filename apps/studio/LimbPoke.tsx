@@ -2,11 +2,12 @@ import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "
 import type { Guide, Stage } from "@telperion/render/rust-stage";
 import "./limb-poke.css";
 
-export function useLimbPoke(stage: RefObject<Stage | null>, unavailable: string, drawer: boolean) {
+/** `resting` holds the brush still without forgetting that Push was chosen. */
+export function useLimbPoke(stage: RefObject<Stage | null>, unavailable: string, drawer: boolean, resting = false) {
   const [push, select] = useState(false);
   const [hint, suggest] = useState<"start" | "reframe" | null>("start");
   const overlay = useRef<SVGSVGElement>(null);
-  const enabled = push && !unavailable && !drawer;
+  const enabled = push && !unavailable && !drawer && !resting;
 
   useLayoutEffect(() => {
     stage.current?.enablePush?.(enabled);

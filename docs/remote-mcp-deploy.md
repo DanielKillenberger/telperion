@@ -43,15 +43,20 @@ session, row table and library validation as the page's own controls.
 | Publish | `set_tree_metadata`, `get_publish_payload`, `publish_to_library(confirm?)` |
 | Report | `draft_engine_gap_issue(target_species, missing_capability, dials_checked, boundary_attempts, why_unreachable, proposed_continuous_fix, references?, session_code?)` |
 
-- `draft_engine_gap_issue` and the `report-engine-gap` MCP prompt encode
-  Telperion's 5-step Proof-of-Unreachability Protocol (also available locally
-  as `.claude/skills/report-engine-gap/SKILL.md`). The tool has zero side
+- `report-engine-gap` is an MCP **prompt** (`prompts/list` / `prompts/get`),
+  not a tool; `draft_engine_gap_issue` is the callable **tool**
+  (`tools/call`). Together they encode Telperion's 5-step
+  Proof-of-Unreachability Protocol (also available locally as
+  `.claude/skills/report-engine-gap/SKILL.md`). The tool has zero side
   effects: it validates that dials were audited and concrete boundary
   experiments were run, optionally enriches the draft with live Studio state
   when `session_code` is provided and online, and returns standardized
   Markdown, a 1-click pre-filled GitHub new-issue URL (safely truncated if
   longer than ~7,500 chars), and a shell-safe `gh issue create` heredoc
-  command with `approval_required: true`. It never posts an issue itself.
+  command with `approval_required: true`. The command passes no `--label`,
+  so it files even where the repository has no `engine-gap` label (`labels`
+  in the reply is a recommendation; the `[engine-gap]` title prefix keeps
+  issues findable). It never posts an issue itself.
 
 - A camera is a shot (`frame`, `front`, `side`, `back`, `top`,
   `closeup_bark`, `closeup_crown`) or `{yaw, pitch, distance, target}` in
