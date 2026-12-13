@@ -32,7 +32,7 @@
 /radii/forkExponent = 2.9
 
 # Flutes turn gently down into the root flare.
-/surface/flareRadius = 2.3
+/surface/flareRadius = 2.25
 /surface/lobes = 7
 /surface/lobeDepth = 0.1
 /surface/twistRate = 0.12
@@ -257,8 +257,8 @@
 /supernatural/light/throat = 0.96
 /traits/roots/plate = 0.96
 /traits/roots/count = 7.0
-/traits/roots/buttress = 1.95
-/traits/roots/exposure = 0.56
+/traits/roots/buttress = 1.98
+/traits/roots/exposure = 0.7
 /traits/roots/reach = 10.0
 /traits/roots/sinuosity = 0.57
 /traits/roots/forking = 0.42

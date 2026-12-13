@@ -408,11 +408,11 @@
 /traits/form/twigPlagiotropy = 0.08
 /traits/form/twigLightSeek = 0.15
 /traits/form/twigForkProb = 0.55
-/surface/flareRadius = 1.75
+/surface/flareRadius = 1.72
 /traits/roots/plate = 0.5
 /traits/roots/count = 5.5
-/traits/roots/buttress = 0.55
-/traits/roots/exposure = 0.2
+/traits/roots/buttress = 0.38
+/traits/roots/exposure = 0.25
 /traits/roots/reach = 6.5
 /traits/roots/sinuosity = 0.9
 /traits/roots/forking = 0.36

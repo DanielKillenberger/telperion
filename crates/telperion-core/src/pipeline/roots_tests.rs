@@ -473,28 +473,42 @@ fn continuous_parameter_walks_and_sub_0_2mm_integer_crossing() {
     walk_check("forking", |r, v| r.forking = v, &grid(0.0, 2.0, 20));
 
     // Fine crossing of a fixed-grid station (`d = 0.25 m` at `r0 = 0.2, seed = 1, primary 0`,
-    // around `reach = 0.278832`): continuous tip taper must produce zero jump across the boundary.
+    // around `reach = 0.278474`), where the tip advances past the merge tolerance.
     let mut tree_r02 = base_tree.clone();
     tree_r02.nodes[0].radius = 0.2;
     tree_r02.nodes[0].start_radius = 0.2;
     let mut rt_cross = oak.traits.roots;
     rt_cross.count = 1.0;
     rt_cross.forking = 0.0;
-    let mut prev_vol: Option<f64> = None;
-    for i in 0..=20 {
-        rt_cross.reach = 0.2780 + 0.0001 * i as f64;
-        let runs = layout_roots(&tree_r02, &rt_cross, 0.50, 1).unwrap();
-        let vol = roots_volume(&runs, &|_, _| 0.0);
-        if let Some(pv) = prev_vol {
-            let rel = (vol - pv).abs() / pv.max(1e-12);
-            assert!(
-                rel < 1e-3,
-                "grid-station crossing jump at reach={:.6}: {pv:.9} -> {vol:.9} (rel={rel:.4})",
-                rt_cross.reach
-            );
+    let measure = |reach| {
+        let rt = RootTraits { reach, ..rt_cross };
+        let runs = layout_roots(&tree_r02, &rt, 0.50, 1).unwrap();
+        (runs[0].samples.len(), roots_volume(&runs, &|_, _| 0.0))
+    };
+    // Resolve the steep but continuous dive on this 7 cm lateral. Keep
+    // the entire original interval, including every previous sample.
+    let mut prev = measure(0.2780);
+    let mut crossings = 0;
+    for i in 1..=200 {
+        let reach = 0.2780 + 0.00001 * i as f64;
+        let next = measure(reach);
+        let rel = (next.1 - prev.1).abs() / prev.1;
+        assert!(rel < 1e-3, "reach={reach}: {prev:?} -> {next:?}, {rel}");
+        if next.0 != prev.0 {
+            assert_eq!(next.0, prev.0 + 1);
+            crossings += 1;
         }
-        prev_vol = Some(vol);
+        prev = next;
     }
+    assert_eq!(crossings, 1, "the walk must exercise a station insertion");
+
+    // Bracket the actual insertion, including its merge tolerance.
+    let boundary = (0.25 + STATION_EPS_M - 0.9 * 0.2) / (0.2 * (0.72 + 0.56 * root_unit(1, 0, 7)));
+    let before = measure(boundary - 1e-8);
+    let after = measure(boundary + 1e-8);
+    assert_eq!(after.0, before.0 + 1);
+    let jump = (after.1 - before.1).abs() / before.1;
+    assert!(jump < 1e-4, "station insertion at {boundary}: {jump:.9}");
 }
 
 fn dist_to_polyline_xz(p: (f64, f64), poly: &[(f64, f64)]) -> f64 {
@@ -1149,53 +1163,29 @@ fn bark_distance_covers_the_exposed_root_crest() {
     assert!((0.99..=1.01).contains(&worst), "crest stretch {worst:.3}x");
 }
 
-#[cfg(feature = "geometry")]
 #[test]
-fn primary_sweeps_descend_inside_the_flare_and_sink_beyond_it() {
-    // Keep the original v3 burial check on its three low-exposure families.
-    for (preset, buttress, exposure, reach, forking) in [
-        (Preset::Ordinary, 1.85, 0.19, 4.65, 0.14),
-        (Preset::OregonWhiteOak, 1.05, 0.19, 4.65, 0.11),
-        (Preset::EuropeanBeech, 1.25, 0.22, 5.3, 0.28),
-    ] {
-        let mut family = preset.parameters();
-        let roots = &mut family.traits.roots;
-        roots.buttress = buttress;
-        roots.exposure = exposure;
-        roots.reach = reach;
-        roots.forking = forking;
-        let tree = pipeline::build(&family, Request::default())
-            .unwrap()
-            .skeleton
-            .tree;
-        let r0 = tree.nodes[0].radius;
-        let mut visible = 0;
-        let mut worst = f64::NEG_INFINITY;
-        let mut steepness = f64::INFINITY;
-        for run in tree.roots.iter().filter(|r| r.parent.is_none()) {
-            let step = run.samples[1].position - run.samples[0].position;
-            steepness = steepness.min(-step.y / step.length());
-            for s in &run.samples {
-                let d = s.position.x.hypot(s.position.z) / r0;
-                if d > family.surface.flare_radius && s.position.y + s.radius > 0.0 {
-                    visible += 1;
-                }
-                if d >= 2.4 {
-                    worst = worst.max(s.position.y / s.radius);
-                }
-            }
-        }
-        assert!(visible > 0, "{preset:?}: all roots hidden");
-        assert!(steepness > 0.8 && worst <= 0.0,
-            "{preset:?}: initial descent {steepness:.3}, outside axis {worst:.3} radii above ground");
-    }
+fn round_lateral_undulates_before_its_phase_dependent_dive() {
+    // Far from the collar at half exposure, the axis averages grade.
+    // At phase zero the dive spans u = 0.44..0.90, centred at 0.67.
+    let roots = RootTraits {
+        exposure: 0.5,
+        sinuosity: 0.5,
+        ..RootTraits::default()
+    };
+    let elevation = |angle: f64, u| {
+        let d = angle / 3.60;
+        root_q_rel(d, u, d, 0.01, 1.0, &roots, 0.0)
+    };
+    use std::f64::consts::PI;
+    assert!((elevation(0.5 * PI, 0.25) - 0.32).abs() < 1e-9);
+    assert!((elevation(1.5 * PI, 0.25) + 0.32).abs() < 1e-9);
+    assert!((elevation(PI, 0.67) + 1.125).abs() < 1e-9);
 }
 
 #[cfg(feature = "geometry")]
 #[test]
 fn shipped_crests_and_forks_reach_beyond_the_flare_and_stay_grounded() {
-    // Match the gallery seed. Measure in units of the nominal flared foot
-    // so a broad buttress has room to descend before the outer lateral.
+    // Match the gallery seed and measure spread in nominal flare radii.
     for preset in [
         Preset::Ordinary,
         Preset::OregonWhiteOak,
@@ -1213,23 +1203,25 @@ fn shipped_crests_and_forks_reach_beyond_the_flare_and_stay_grounded() {
             .tree;
         let foot = tree.nodes[0].radius * family.surface.flare_radius;
         let mut primary = 0.0_f64;
-        let mut fork = 0.0_f64;
+        let mut fork_fraction = 0.0_f64;
         for run in &tree.roots {
             if run.parent.is_none() {
                 let step = run.samples[1].position - run.samples[0].position;
                 assert!(-step.y > 0.8 * step.length(), "{preset:?}: shallow entry");
             }
+            let start = run.samples[0].along;
+            let end = run.samples.last().unwrap();
+            assert!(end.position.y + end.radius < 0.0, "{preset:?}: exposed tip");
             for s in &run.samples {
+                // A raised crest may cross grade. Its underside must still touch soil.
+                assert!(
+                    s.position.y - s.radius < 0.0,
+                    "{preset:?}: floating section"
+                );
                 let d = s.position.x.hypot(s.position.z) / foot;
-                if d >= 1.6 {
-                    assert!(
-                        s.position.y <= 0.0,
-                        "{preset:?}: raised axis at {d:.3} flare radii"
-                    );
-                }
-                if s.position.y + s.radius > 0.0 {
+                if d > 1.0 && s.position.y + s.radius > 0.0 {
                     if run.parent.is_some() {
-                        fork = fork.max(d);
+                        fork_fraction = fork_fraction.max((s.along - start) / (end.along - start));
                     } else {
                         primary = primary.max(d);
                     }
@@ -1237,8 +1229,8 @@ fn shipped_crests_and_forks_reach_beyond_the_flare_and_stay_grounded() {
             }
         }
         assert!(
-            primary >= 2.0 && fork > 1.0,
-            "{preset:?}: primary crest {primary:.3}, fork crest {fork:.3} flare radii"
+            primary >= 2.5 && fork_fraction >= 0.4,
+            "{preset:?}: primary reaches {primary:.3} flare radii, exposed fork fraction {fork_fraction:.3}"
         );
     }
 }

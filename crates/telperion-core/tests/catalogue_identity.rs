@@ -70,7 +70,7 @@ fn every_preset_is_the_family_it_was() {
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
         // Root calibration appends wires 449–455 across the catalogue.
-        7_680_558_695_959_001_810,
+        2_182_881_227_622_224_030,
         "{}",
         digest(&text)
     );
@@ -143,7 +143,7 @@ fn every_walk_is_the_walk_it_was() {
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
         // Root calibration appends wires 449–455 across the catalogue.
-        13_986_319_121_569_033_961,
+        14_678_599_616_127_019_856,
         "{}",
         digest(&text)
     );
@@ -185,7 +185,7 @@ fn every_override_reads_and_writes_as_it_did() {
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
         // Root calibration appends wires 449–455 across the catalogue.
-        13_850_082_239_881_688_863,
+        15_563_369_633_355_604_875,
         "{}",
         digest(&text)
     );

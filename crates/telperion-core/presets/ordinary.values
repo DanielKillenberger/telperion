@@ -12,12 +12,12 @@
 /material/leafDeadBlue = 0.0093
 
 # Surface roots, flare ridges, and buttresses (visible-roots-flare-and-buttress).
-/surface/flareRadius = 1.7
+/surface/flareRadius = 1.76
 /surface/flareFalloff = 0.016
 /traits/roots/plate = 0.93
 /traits/roots/count = 6.85
 /traits/roots/buttress = 1.85
-/traits/roots/exposure = 0.3
+/traits/roots/exposure = 0.36
 /traits/roots/reach = 6.6
 /traits/roots/sinuosity = 0.98
 /traits/roots/forking = 0.55

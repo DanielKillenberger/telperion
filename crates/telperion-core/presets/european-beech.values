@@ -79,7 +79,7 @@
 /radii/forkExponent = 2.9
 
 # The flare carries the beech’s broad, shallow lateral ridges.
-/surface/flareRadius = 1.96
+/surface/flareRadius = 1.95
 /element/length = 0.08
 /element/width = 0.05
 /element/connectorLength = 0.008
@@ -295,7 +295,7 @@
 /traits/roots/plate = 0.88
 /traits/roots/count = 7.5
 /traits/roots/buttress = 1.32
-/traits/roots/exposure = 0.48
+/traits/roots/exposure = 0.62
 /traits/roots/reach = 9.0
 /traits/roots/sinuosity = 0.5
 /traits/roots/forking = 0.4

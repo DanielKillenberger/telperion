@@ -294,7 +294,7 @@ fn root_q_rel(
     phi_y: f64,
 ) -> f64 {
     let e = roots.exposure;
-    let q_round = -1.0 + 1.4 * e;
+    let q_round = -1.0 + 2.6 * e - 1.2 * e * e;
     let ridge_scale = zrt_scale * (0.20 + 0.80 * e);
     // Descend as the section rounds out. A horizontal shelf here makes a
     // shoulder where the lateral crosses the trunk wall.
@@ -304,12 +304,16 @@ fn root_q_rel(
     let q_ridge = 1.0 - 0.6 / alpha_local;
     let q_base = lerp(q_round, q_ridge, w_ridge);
     let und_env = smoothstep(0.0, 0.15, u) * (1.0 - smoothstep(0.60, 0.85, u));
-    let q_und = (0.24 * roots.sinuosity / alpha_local) * (3.60 * d + phi_y).sin_fixed() * und_env;
+    let q_und = (0.64 * roots.sinuosity / alpha_local) * (3.60 * d + phi_y).sin_fixed() * und_env;
+    // Ease the elevation separately from the height taper. The shoulder's
+    // ridge can be narrower here, but undulation never narrows it further.
     let q_surf = (q_base + q_und).min(q_ridge);
-    // Keep a substantial cross section at soil entry. The buried taper
-    // starts at 70% of reach, after the last crest has submerged.
-    let entry = 0.25 + 0.17 * e + 0.08 * phi_y.cos_fixed();
-    let dive = smoothstep(entry, entry + 0.20, u);
+    // Enter the soil while still substantial. The narrow terminal cone is buried.
+    let dive = smoothstep(
+        0.22 + 0.18 * e + 0.13 * phi_y.cos_fixed(),
+        0.69 + 0.21 * phi_y.cos_fixed(),
+        u,
+    );
     lerp(q_surf, -2.25, dive)
 }
 
@@ -688,10 +692,7 @@ fn build_with_reach_scale(
             let a = f.a_child * zrt * taper;
             let b = (alpha * a).max(MIN_ROOT_RADIUS_M);
             let q = root_q_rel(s, u, s, zrt_scale, f.alpha_start, roots, phi_y);
-            // A thinner fork enters the soil sooner, before its distal
-            // taper can draw a narrow spur beyond the parent crest.
-            let burial = lerp(f.parent_q, -2.25, smoothstep(0.0, 0.32, u));
-            let y_rel = q.min(burial) * b;
+            let y_rel = q.min(f.parent_q) * b;
             let pos = Vec3::new(x, origin.y + g + y_rel, z);
             let step = pos.distance(prev);
             if is_last || step > 1e-6 {
