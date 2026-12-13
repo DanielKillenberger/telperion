@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { extent, lens, VERTICAL_FOV } from "./limb-poke";
+import { brush, extent, lens, VERTICAL_FOV } from "./limb-poke";
 import { orbitOf, pan, push, turn } from "./orbit";
 
 const rect = { left: 24, top: 123, width: 723, height: 389 };
@@ -49,5 +49,34 @@ it("rejects invalid projections and hides offscreen guides", () => {
   const camera = lens(orbit, rect, 1)!;
   expect(camera.stroke({ ...mid, clientY:Infinity }, tree)).toBeNull();
   expect(camera.stroke(mid, { min:[0,0,20], max:[1,1,30] })).toBeNull();
-  expect(camera.project(camera.stroke({ ...mid, clientX: -400 }, tree)!, 1, "pinned")).toBeNull();
+  expect(camera.project(camera.stroke({ ...mid, clientX: -400 }, tree)!, 1, "pressing")).toBeNull();
+});
+
+it("reaches both faces of the crown and leaves no weak gaps between samples", () => {
+  const view = orbitOf([0,7,12], [0,6,0]);
+  const camera = lens(view, rect, 723/389)!;
+  const start = camera.stroke(mid, tree)!;
+  const contacts = brush(start, tree);
+  expect(contacts[0].centre[2]).toBeGreaterThanOrEqual(4);
+  expect(contacts.at(-1)!.centre[2]).toBeLessThanOrEqual(-4);
+  for (let z = -4; z <= 4; z += .05) {
+    const y = 6 + z/12;
+    const distance = Math.min(...contacts.map(({ centre: [cx, cy, cz] }) => Math.hypot(cx, cy-y, cz-z)));
+    expect(distance).toBeLessThan(.4 * contacts[0].radius);
+  }
+});
+
+it("places every depth sample along the same off-axis cursor ray after orbit and pan", () => {
+  const view = pan(turn(orbit, 140, -40), 12, 22);
+  const camera = lens(view, rect, 723/389)!;
+  const point = { clientX: 331, clientY: 299 };
+  const start = camera.stroke(mid, tree)!;
+  const move = camera.stroke(point, tree, start)!;
+  for (const contact of brush(move, tree)) {
+    const p = camera.project({ ...move, centre:contact.centre }, contact.radius, "pressing")!;
+    expect(p.x).toBeCloseTo(point.clientX);
+    expect(p.y).toBeCloseTo(point.clientY);
+    expect(p.angle).toBeCloseTo(Math.atan2(-18.5, -54.5));
+    expect(Math.hypot(...contact.push)).toBeCloseTo(8);
+  }
 });

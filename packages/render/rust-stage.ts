@@ -1,6 +1,5 @@
-import { extent, lens, scale, type Guide, type PokeSettings, type Stroke } from "./limb-poke";
-export type { Guide, PokeSettings } from "./limb-poke";
-export { extent } from "./limb-poke";
+import { brush, brushRadius, lens, type Guide, type Stroke } from "./limb-poke";
+export type { Guide } from "./limb-poke";
 import {
   createRenderer,
   type Contact,
@@ -36,7 +35,7 @@ import { eyeOf, orbitOf, pan, push, turn, type Orbit } from "./orbit";
  * ------------------------------------------------------------------ */
 
 export interface Stage {
-  poke?: { configure(settings: PokeSettings): void; release(): void };
+  enablePush?(enabled: boolean): void;
   /** Replaces the tree with the one these parameters describe, grown on
    *  the CPU (`Renderer.setTree`). Throws the generator's or the
    *  renderer's own message; the tree already on the canvas stays where
@@ -74,7 +73,7 @@ export interface Stage {
 }
 
 export interface StageOptions {
-  poke?: { guide(value: Guide | null): void; pinned(value: boolean): void; started(needsFrame: boolean): void };
+  poke?: { guide(value: Guide | null): void; started(needsFrame: boolean): void };
   /** Reports contact rejections and frame failures. A failed frame stops the loop. */
   onError(message: string): void;
 }
@@ -118,7 +117,7 @@ export async function createStage(
   const look = (next: Orbit): void => {
     orbit = next;
     renderer.setCamera({ position: eyeOf(next), target: next.target });
-    if (!pinned && !drag) release();
+    if (!drag) release();
     guide();
     schedule();
   };
@@ -138,9 +137,8 @@ export async function createStage(
   };
 
   let bounds: Submitted["bounds"] | undefined;
-  let settings: PokeSettings | undefined;
-  let sphere: Stroke | undefined;
-  let pinned = false;
+  let enabled = false;
+  let stroke: Stroke | undefined;
   let pending = false;
   let submitted = false;
   let leaf = false;
@@ -148,11 +146,10 @@ export async function createStage(
   const touches = new Set<number>();
   let multi = false;
   const camera = () => orbit && lens(orbit, canvas.getBoundingClientRect(), canvas.width / canvas.height);
-  const radius = () => bounds && settings ? extent(bounds) * settings.radiusFraction : 0;
   const guide = () => {
-    if (!sphere) return;
-    const state = pinned ? "pinned" : drag?.kind === "push" ? "pressing" : "preview";
-    options.poke?.guide(camera()?.project(sphere, radius(), state) ?? null);
+    if (!stroke || !bounds) return;
+    const state = drag?.kind === "push" ? "pressing" : "preview";
+    options.poke?.guide(camera()?.project(stroke, brushRadius(bounds), state) ?? null);
   };
   const endDrag = () => {
     const id = drag?.id;
@@ -162,34 +159,18 @@ export async function createStage(
   const release = () => {
     if (drag?.kind === "push") endDrag();
     pending = false;
-    if (sphere) options.poke?.guide(null);
-    sphere = undefined;
-    if (pinned) options.poke?.pinned(false);
-    pinned = false;
+    if (stroke) options.poke?.guide(null);
+    stroke = undefined;
     if (submitted) {
       submitted = false;
       try { setContacts([]); } catch (error) { options.onError(String(error)); }
     }
   };
-  const configure = (next: PokeSettings) => {
-    const changed = next.radiusFraction !== settings?.radiusFraction || next.strength !== settings.strength;
-    settings = next;
-    if (!next.enabled && !pinned) release();
-    if (sphere && changed) {
-      guide();
-      if (pinned || drag?.kind === "push") {
-        pending = true;
-        schedule();
-      }
-    }
-  };
   const flush = () => {
-    if (!pending || !sphere || !settings) return;
+    if (!pending || !stroke || !bounds) return;
     pending = false;
     try {
-      setContacts([{
-        centre: sphere.centre, radius: radius(), push: scale(sphere.direction, settings.strength),
-      }]);
+      setContacts(brush(stroke, bounds));
       submitted = true;
     } catch (error) {
       release();
@@ -203,21 +184,21 @@ export async function createStage(
     return tree;
   };
   const sample = (event: PointerEvent, pressing: boolean) => {
-    const next = bounds && camera()?.stroke(event, bounds, sphere);
-    if (pressing && (!sphere || !next)) options.poke?.started(!next);
+    const next = bounds && camera()?.stroke(event, bounds, stroke);
+    if (pressing && (!stroke || !next)) options.poke?.started(!next);
     if (!next) {
       release();
       return;
     }
-    if (next === sphere) return;
-    sphere = next;
+    if (next === stroke) return;
+    stroke = next;
     guide();
     if (pressing) {
       pending = true;
       schedule();
     }
   };
-  const armed = () => settings?.enabled && !leaf && !measuring && !pinned;
+  const armed = () => enabled && !leaf && !measuring;
   const onPointerDown = (event: PointerEvent): void => {
     if (orbit === null) return;
     if (event.pointerType === "touch") {
@@ -227,13 +208,13 @@ export async function createStage(
         multi = true;
         // Both fingers stay captured until their own up/cancel, even outside.
         drag = null;
-        if (!pinned) release();
+        release();
         return;
       }
     }
     if (drag?.kind === "push" || multi) return;
     const kind = !drag && !event.shiftKey && armed() && event.button === 0 ? "push" : "camera";
-    if (!pinned) release();
+    release();
     drag = { id: event.pointerId, kind, x: event.clientX, y: event.clientY };
     if (event.pointerType !== "touch") canvas.setPointerCapture(event.pointerId);
     if (kind === "push") sample(event, true);
@@ -254,19 +235,11 @@ export async function createStage(
   const onPointerUp = (event: PointerEvent): void => {
     touches.delete(event.pointerId);
     if (!touches.size) multi = false;
-    if (event.type === "pointercancel" && pinned) release();
     if (drag?.id !== event.pointerId) return;
-    if (drag.kind === "push") {
-      if (event.type === "pointerup" && settings?.pin && sphere) {
-        pinned = true;
-        settings = { ...settings, enabled: false };
-        options.poke?.pinned(true);
-        guide();
-      } else release();
-    }
-    endDrag();
+    if (drag.kind === "push") release();
+    else endDrag();
   };
-  const leave = () => { if (!drag && !pinned) release(); };
+  const leave = () => { if (!drag) release(); };
   const reset = () => {
     touches.clear();
     multi = false;
@@ -294,7 +267,10 @@ export async function createStage(
   canvas.addEventListener("wheel", onWheel, { passive: false });
 
   return {
-    poke: options.poke && { configure, release },
+    enablePush: options.poke && ((value) => {
+      enabled = value;
+      if (!enabled) release();
+    }),
     setTree: (family) => replace(renderer.setTree(family)),
     beginGrowth: (family) => {
       release();

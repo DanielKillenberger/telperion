@@ -156,8 +156,7 @@ it("schedules zero idle rAF callbacks when calm and runs continuously only while
   stage.dispose();
 });
 
-const settings = { enabled:true, pin:false, radiusFraction:.1, strength:1 };
-async function interactive(pin = false) {
+async function interactive() {
   vi.stubGlobal("window", new EventTarget());
   vi.stubGlobal("document", new EventTarget());
   const canvas = Object.assign(new EventTarget(), {
@@ -165,12 +164,12 @@ async function interactive(pin = false) {
     getBoundingClientRect: () => ({ left:0, top:0, width:400, height:300 }),
     setPointerCapture: vi.fn(), hasPointerCapture: () => true, releasePointerCapture: vi.fn(),
   });
-  const poke = { guide:vi.fn(), started:vi.fn(), pinned:vi.fn() };
+  const poke = { guide:vi.fn(), started:vi.fn() };
   const onError = vi.fn();
   const stage = await createStage(canvas as unknown as HTMLCanvasElement, { poke, onError });
   stage.setTree(OREGON_WHITE_OAK);
   stage.frame();
-  stage.poke!.configure({ ...settings, pin });
+  stage.enablePush!(true);
   flushRaf();
   state.camera.mockClear();
   function send(type: string, patch = {}) {
@@ -193,7 +192,12 @@ it("coalesces a brush, latches Shift, and lets a calm preview and recovered tree
   flushRaf();
   flushRaf();
   expect(state.contacts).toHaveBeenCalledTimes(1);
-  expect(state.contacts.mock.calls[0][0][0].push[0]).toBeCloseTo(1);
+  const contacts = state.contacts.mock.calls[0][0];
+  expect(contacts.length).toBeGreaterThan(1);
+  for (const contact of contacts) {
+    expect(contact.push[0]).toBeCloseTo(8);
+    expect(contact.radius).toBeCloseTo(.17);
+  }
   expect(state.camera).not.toHaveBeenCalled();
   state.inFlight = true;
   send("pointerup", { clientX:550 });
@@ -214,33 +218,28 @@ it("coalesces a brush, latches Shift, and lets a calm preview and recovered tree
   stage.dispose();
 });
 
-it("keeps a pin fixed through orbit, zoom, resize and reframe, editing only its force and radius", async () => {
-  const { stage, send, poke, canvas } = await interactive(true);
-  send("pointerdown");
-  send("pointerup");
+it("clears a held brush when switching to orbit, with no stale submission", async () => {
+  const { stage, send, poke, canvas } = await interactive();
+  send("pointerdown", { pointerType:"pen" });
   flushRaf();
   const first = state.contacts.mock.calls[0][0][0];
-  expect(Math.hypot(...first.push)).toBeCloseTo(1);
-  expect(poke.pinned).toHaveBeenCalledWith(true);
-  send("pointerdown");
-  send("pointermove", { clientX:260 });
-  send("pointerup");
-  send("wheel");
-  stage.frame();
+  expect(first.push[2]).toBeLessThan(0);
   canvas.getBoundingClientRect = () => ({ left:0, top:0, width:600, height:450 });
   state.onResize?.();
   expect(poke.guide.mock.lastCall?.[0].x).toBeCloseTo(300);
+  send("pointermove", { clientX:235 });
+  stage.enablePush!(false);
+  expect(canvas.releasePointerCapture).toHaveBeenCalledWith(1);
+  expect(poke.guide).toHaveBeenLastCalledWith(null);
+  expect(state.contacts).toHaveBeenLastCalledWith([]);
+  send("pointerup");
+  send("pointerdown");
+  send("pointermove", { clientX:260 });
+  send("pointerup");
   flushRaf();
-  expect(state.camera).toHaveBeenCalledTimes(3);
-  expect(state.contacts).toHaveBeenCalledTimes(1);
-  stage.poke!.configure({ ...settings, enabled:false, radiusFraction:.2, strength:3 });
-  flushRaf();
-  const edited = state.contacts.mock.lastCall?.[0][0];
-  expect(edited.centre).toEqual(first.centre);
-  expect(edited.radius).toBe(.2);
-  expect(Math.hypot(...edited.push)).toBeCloseTo(3);
-  stage.poke!.release();
-  expect(state.touched).toBe(false);
+  expect(state.camera).toHaveBeenCalledTimes(1);
+  expect(state.contacts).toHaveBeenCalledTimes(2);
+  expect(flushRaf()).toBe(0);
   stage.dispose();
 });
 
@@ -271,12 +270,12 @@ it("waits for all fingers to lift after a second touch", async () => {
   stage.dispose();
 });
 
-it.each(["blur","hidden","timing","tree","growth","leaf","dispose"])("clears pins on %s", async action => {
-  const { stage, send, poke } = await interactive(true);
+it.each(["blur","hidden","timing","tree","growth","leaf","dispose","pointercancel","lostpointercapture"])("clears the brush on %s", async action => {
+  const { stage, send, poke } = await interactive();
   send("pointerdown");
-  send("pointerup");
   flushRaf();
   expect(state.touched).toBe(true);
+  if (action === "pointercancel" || action === "lostpointercapture") send(action);
   if (action === "blur") window.dispatchEvent(new Event("blur"));
   if (action === "hidden") {
     Object.assign(document, { hidden:true });

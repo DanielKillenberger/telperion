@@ -1,16 +1,31 @@
-import { createElement } from "react";
+import { createElement, useRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { initialPoke, PokeSettingsPanel } from "./LimbPoke";
+import { LimbPoke, useLimbPoke } from "./LimbPoke";
 
-it("describes tree-relative metres, force and pinning with native controls", () => {
-  const html = renderToStaticMarkup(createElement(PokeSettingsPanel, {
-    settings: initialPoke, size:12, update:() => {}, close:() => {},
-  }));
-  expect(html).toContain('aria-label="Radius"');
-  expect(html).toContain('aria-valuetext="1.2 m"');
-  expect(html).toContain('aria-valuetext="1.0×"');
-  expect(html).toContain('type="checkbox"');
-  expect(html).toContain("Pin obstacle");
-  expect(html).not.toContain("checked");
+function Controls({ active = false, unavailable = "", drawer = false, started = false }) {
+  const tool = useLimbPoke(useRef(null), unavailable, drawer);
+  return createElement(LimbPoke, { tool: { ...tool, enabled:active, hint:started ? null : "start" } });
+}
+
+it("offers two named modes, defaulting to Orbit", () => {
+  const html = renderToStaticMarkup(createElement(Controls));
+  expect(html).toContain('role="group"');
+  expect(html).toMatch(/aria-pressed="true".*Orbit.*aria-pressed="false".*Push branches/);
+  expect(html.match(/<button/g)).toHaveLength(2);
+  expect(html).not.toContain('poke-hint');
+});
+
+it("explains the first drag only while Push is selected and waiting", () => {
+  const html = renderToStaticMarkup(createElement(Controls, { active:true }));
+  expect(html).toMatch(/aria-pressed="false".*Orbit.*aria-pressed="true".*Push branches/);
+  expect(html).toContain("poke-hint");
+  expect(html).toContain("Drag across a branch, then let go.");
+  expect(renderToStaticMarkup(createElement(Controls, { active:true, started:true }))).not.toContain("poke-hint");
+});
+
+it("keeps Orbit available on a leaf and hides the row behind the mobile drawer", () => {
+  const html = renderToStaticMarkup(createElement(Controls, { unavailable:"Choose Whole or Bare" }));
+  expect(html).toMatch(/Orbit.*disabled="".*Choose Whole or Bare.*Push branches/);
+  expect(renderToStaticMarkup(createElement(Controls, { drawer:true }))).toBe("");
 });

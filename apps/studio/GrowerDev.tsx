@@ -33,7 +33,7 @@ import {
   randomSeed,
 } from "@telperion/render/params";
 import { LimbPoke, useLimbPoke } from "./LimbPoke";
-import { createStage, extent, type Stage } from "@telperion/render/rust-stage";
+import { createStage, type Stage } from "@telperion/render/rust-stage";
 import { type Held, type Job, type Kind, release, stageRun } from "./grow-in";
 import { latestBuild } from "@telperion/render/latest-build";
 import { Lighting, Telemetry } from "./Lighting";
@@ -342,7 +342,7 @@ export function GrowerDev() {
   return <main className={`gd${open ? " open" : ""}${exploring ? " exploring" : ""}`}>
     <canvas className={refused ? "gd-canvas gd-refused" : poke.enabled ? "gd-canvas pushing" : "gd-canvas"} ref={canvasRef}
       aria-label={`Tree preview. Drag to ${poke.enabled ? "push branches" : "orbit"}, shift-drag to pan, scroll to zoom.`}/>
-    <LimbPoke tool={poke} size={stats ? extent(stats.bounds) : 0}/>
+    <LimbPoke tool={poke}/>
     <header className="glass">
       <h1><Icon name="leaf"/>Telperion <span><span className="extra">· </span>Tree Studio</span></h1>
       <div className="summary line">
