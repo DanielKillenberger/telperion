@@ -69,3 +69,79 @@ pub(super) fn section(p: &ElementParams, half: f64, u: f64) -> (f64, f64) {
         (1. - r) * flat.1 + r * round.1,
     )
 }
+
+/// Split the last two triangles of a petal around the centre of its last
+/// three-vertex section. The point remains the proxy for all coarser levels.
+/// Each new edge sample corresponds to a point on the old straight margin
+/// halfway between its arc and width fractions. The largest move bounds
+/// the change on the triangles between samples too, by linear interpolation.
+pub(super) fn notch(e: &mut super::Element, p: &ElementParams, depth: f64) {
+    use crate::math::Vec3;
+    let anatomy = e.anatomy.take().unwrap();
+    let tip = anatomy.vertices.end - 1;
+    let centre = (tip - 2) as u32;
+    let point = e.positions[tip];
+    let cleft = (p.connector_length + (1.0 - depth) * p.length) as f32;
+    if cleft == point.y as f32 {
+        return; // The stored tip and cleft are indistinguishable.
+    }
+    let round = (depth * 20.0).min(1.0);
+    let span = 0.48 * round;
+    let mut error = 0.0_f64;
+    let mut fan = Vec::new();
+    let middle = e.positions.len() as u32;
+    for side in [-1, 1] {
+        let edge = (centre as i32 + side) as u32;
+        let margin = e.positions[edge as usize];
+        let mut prev = middle;
+        // Three intervals from cleft to crest, five back to the margin.
+        for i in 0..=8 {
+            let (u, t, along) = if i <= 3 {
+                let r = 1.0 - f64::from(i) / 3.0;
+                (span * (1.0 - r), 1.0 - depth * r * r, 0.0)
+            } else {
+                let r = f64::from(i - 3) / 5.0;
+                let drop = r * (1.0 - round + round * r);
+                let end = (margin.y - p.connector_length) / p.length;
+                (span + (1.0 - span) * r, 1.0 - (1.0 - end) * drop, r)
+            };
+            let next = if i == 8 {
+                edge
+            } else if i == 0 && side == 1 {
+                middle
+            } else {
+                let index = e.positions.len() as u32;
+                let z = p.cup * margin.x.abs() * u * u + p.curl * p.length * t * t;
+                let at = Vec3::new(
+                    margin.x * u,
+                    p.connector_length + p.length * t,
+                    point.lerp(margin, along).z * (1.0 - round) + round * z,
+                );
+                let proxy = point.lerp(margin, 0.5 * (along + u));
+                error = error.max(at.distance(proxy));
+                e.positions.push(at);
+                e.coords.extend([t as f32, u as f32]);
+                index
+            };
+            if i > 0 {
+                fan.extend(if side < 0 {
+                    [centre, prev, next]
+                } else {
+                    [centre, next, prev]
+                });
+            }
+            prev = next;
+        }
+    }
+    for level in &mut e.levels {
+        level.deviation += error;
+    }
+    let end = anatomy.indices.end;
+    e.indices.splice(end - 6..end, fan);
+    let start = e.level_indices.len() as u32;
+    e.level_indices.extend_from_slice(&e.indices);
+    e.levels.push(super::Level {
+        indices: start..e.level_indices.len() as u32,
+        deviation: 0.0,
+    });
+}

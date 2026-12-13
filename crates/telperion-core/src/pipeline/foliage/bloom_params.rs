@@ -113,6 +113,16 @@ crate::catalogue::rows! {
             applies: "no age flowering",
             dial: FLOWERS,
         },
+        /// Depth of the central cleft between two rounded petal shoulders.
+        /// At zero the petal ends in its original point.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub petal_notch: f64 = "petalNotch" "share of the petal length"
+            Bounds::closed(0.0, 0.5) => [Plan] {
+            wire: 449,
+            check: input(Site::Bloom, 20, "bloom petal notch"),
+            applies: "no age flowering",
+            dial: FLOWERS,
+        },
         /// Stamens in a floret, a ring of filaments standing up inside its
         /// petals. The fractional part is the last stamen's size, so a walk
         /// across counts grows one in by degree; zero is none.
@@ -188,6 +198,7 @@ impl Default for BloomParams {
             petal_widest: 0.6,
             petal_cup: 0.2,
             petal_curl: 0.0,
+            petal_notch: 0.0,
             stamens: 0.0,
             stamen_length: 0.008,
             stamen_width: 0.0004,
@@ -196,5 +207,20 @@ impl Default for BloomParams {
             lasts: 0.1,
             stagger: 0.5,
         }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn petal_notch_refuses_out_of_range_depths_by_name() {
+    for petal_notch in [-0.001, 0.501, f64::NAN] {
+        let p = BloomParams {
+            petal_notch,
+            ..BloomParams::default()
+        };
+        assert!(matches!(
+            crate::catalogue::check(BloomParams::CHECKS, &p, Site::Bloom),
+            Err(crate::Error::InvalidInput("bloom petal notch"))
+        ));
     }
 }

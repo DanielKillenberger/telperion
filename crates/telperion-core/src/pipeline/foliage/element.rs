@@ -258,6 +258,10 @@ impl Element {
 /// profile and its lobes, the transverse section from the roundness, and the
 /// axial ladder from the sections either way.
 pub fn build_element(p: ElementParams) -> Result<Element> {
+    blade(p, 0.0)
+}
+
+pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
     crate::catalogue::check(ElementParams::CHECKS, &p, Site::Leaf)?;
     range(
         p.connector_length,
@@ -298,7 +302,8 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
     let mut sections = Vec::with_capacity(p.axial_segments as usize + 1);
     sections.push(0..1);
     for row in 1..=rows {
-        let t = row as f64 / p.axial_segments as f64;
+        // Leave room for the cleft even when it reaches halfway down the petal.
+        let t = row as f64 / p.axial_segments as f64 * (1.0 - notch);
         let half = outline::half_width(&p, t);
         let start = e.positions.len();
         for col in 0..=columns {
@@ -368,6 +373,9 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
         levels::build(&e.positions, &e.indices, &a.sections)
     };
     (e.level_indices, e.levels) = (buffer, list);
+    if notch > 0.0 {
+        outline::notch(&mut e, &p, notch);
+    }
     e.validate()?;
     Ok(e)
 }
