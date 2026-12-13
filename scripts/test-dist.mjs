@@ -15,7 +15,8 @@ import { fileURLToPath } from 'node:url';
  * the check that every shipped preset at its own seed (42) builds in Wasm,
  * in place of the kept-phytomer ceiling (fn-369). The 24 cases take about
  * four minutes on the owner's desk (fn-291 PROBE.md). One more case must be
- * refused by name: a tree the machine cannot hold. */
+ * refused by name: a tree the machine cannot hold. And one moves: an oak
+ * built with `motion` sways under wind and stands at rest without it. */
 const dist = new URL('../dist/', import.meta.url);
 const LIMIT = 3.5 * 2 ** 30;
 const REFUSED_AGE = 80;
@@ -84,6 +85,30 @@ async function refused() {
   return { said, live, next: next.diagnostics.nodes, memory: engine.memoryBytes };
 }
 
+/** The package's motion as Node loads it: every wood vertex and leaf of an
+ * oak has a limb, wind carries the trunk's tip off its rest point by the
+ * exported `deformPoint`, and calm air puts every pose back at rest. */
+async function moves() {
+  const { TreeEngine, PRESETS, POSE_FLOATS, deformPoint } = await import(new URL('telperion.js', dist));
+  const family = { ...structuredClone(PRESETS.find(p => p.id === 'oregon-white-oak')), age: 14 };
+  const tree = (await TreeEngine.create()).build(family, { surface: true, foliage: true, motion: true });
+  const { motion, surface, foliage } = tree;
+  const limbs = motion.limbCount, inside = ids => ids.every(id => id < limbs);
+  if (!(limbs > 1) || motion.poses().length !== limbs * POSE_FLOATS) throw Error('the poses are not 20 floats a limb');
+  if (!surface.chunks.every(c => c.limbIds.length === c.positions.length / 3 && inside(c.limbIds))) throw Error('a wood vertex has no limb');
+  if (foliage.limbIds.length !== foliage.leaves.length / 3 || !inside(foliage.limbIds)) throw Error('a leaf has no limb');
+  const rest = motion.poses().slice(), tip = motion.limbs[0].tipRest;
+  motion.setWind(0.7);
+  let poses = rest;
+  for (let k = 1; k <= 90; k++) poses = motion.advance(k / 60);
+  const swayed = Math.hypot(...deformPoint(poses, 0, tip).map((v, k) => v - tip[k]));
+  if (!(swayed > 1e-3) || motion.settled()) throw Error('the wind moved nothing');
+  motion.setWind(0);
+  poses = motion.advance(91 / 60);
+  if (!motion.settled() || !poses.every((v, k) => v === rest[k])) throw Error('calm air did not put the tree at rest');
+  return { limbs, swayed };
+}
+
 const mib = bytes => Math.round(bytes / 2 ** 20).toLocaleString('en');
 const args = process.argv.slice(2);
 if (args[0] === '--refused') {
@@ -91,6 +116,13 @@ if (args[0] === '--refused') {
     console.log(JSON.stringify(await refused()));
   } catch (e) {
     console.error(`telperion.js: norway-spruce seed 42 at ${REFUSED_AGE}: ${e instanceof Error ? e.message : e}`);
+    process.exitCode = 1;
+  }
+} else if (args[0] === '--moves') {
+  try {
+    console.log(JSON.stringify(await moves()));
+  } catch (e) {
+    console.error(`telperion.js: oregon-white-oak in motion: ${e instanceof Error ? e.message : e}`);
     process.exitCode = 1;
   }
 } else if (args[0] === '--case') {
@@ -144,7 +176,17 @@ if (args[0] === '--refused') {
     console.error(failure);
     failures.push(failure);
   }
-  if (failures.length) throw Error(`${failures.length} of ${PRESETS.length * SEEDS.length + 1} cases failed:\n${failures.join('\n')}`);
+  try {
+    const out = execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--moves'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const row = JSON.parse(out.trim().split('\n').pop());
+    console.log(`telperion.js: oregon-white-oak in motion: ${row.limbs} limbs, the trunk's tip swayed ${row.swayed.toFixed(3)} m in wind and stood at rest in calm air`);
+  } catch (e) {
+    const said = String(e.stderr ?? '').trim().split('\n').findLast(l => l.startsWith('telperion.js:'));
+    const failure = said ?? `telperion.js: oregon-white-oak in motion: the case process ${e.signal ? `was killed by ${e.signal}` : `exited ${e.status}`}`;
+    console.error(failure);
+    failures.push(failure);
+  }
+  if (failures.length) throw Error(`${failures.length} of ${PRESETS.length * SEEDS.length + 2} cases failed:\n${failures.join('\n')}`);
   // The field grows on the CPU (fn-353): in Node, without WebGPU, it reads
   // out the grid the main entry's build reads out, from the Wasm beside it.
   const { growField } = await import(new URL('field.js', dist));

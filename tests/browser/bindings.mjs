@@ -125,6 +125,24 @@ try {
     check(organ.leaves.every((v, i) => v === savedFlowers[i]), 'released owned flowers');
     const leafless = engine.build(laurelin, { structure: true });
     check(!('organ' in leafless) && leafless.diagnostics.organReference === null, 'no foliage, no flowers');
+    // Motion crosses beside them (public-wind-and-contact-solver): a limb
+    // for every wood vertex, leaf and floret, wind that moves the poses and
+    // calm air that rests them, and a handle that ends with its build.
+    const moving = engine.build(laurelin, { surface: true, foliage: true, motion: true }), motion = moving.motion;
+    const rides = (ids, count) => ids instanceof Uint32Array && ids.length === count && ids.every(id => id < motion.limbCount);
+    check(motion.limbCount > 1 && motion.limbs.length === motion.limbCount && motion.poses().length === motion.limbCount * 20, 'twenty pose floats a limb');
+    check(moving.surface.chunks.every(c => rides(c.limbIds, c.positions.length / 3)), 'a limb for every wood vertex');
+    check(rides(moving.foliage.limbIds, moving.foliage.leaves.length / 3) && rides(moving.organ.limbIds, moving.organ.leaves.length / 3), 'a limb for every leaf and floret');
+    const atRest = motion.poses().slice();
+    motion.setWind(0.6, 90, 0.2);
+    for (let k = 1; k <= 30; k++) motion.advance(k / 60);
+    check(!motion.settled() && motion.poses().some((v, i) => v !== atRest[i]), 'wind moves the poses');
+    motion.setWind(0);
+    check(motion.advance(31 / 60).every((v, i) => v === atRest[i]) && motion.settled(), 'calm air rests them exactly');
+    await rejects(() => motion.setContacts([{ centre: [0, 1, 0], radius: 0, push: [0, 0, 0] }]), 'a contact of no radius is refused by name', 'contact.radius = 0');
+    const still = engine.build(laurelin, { surface: true, foliage: true });
+    check(!('motion' in still) && !('limbIds' in still.foliage) && !('limbIds' in still.surface.chunks[0]), 'no motion asked, none carried');
+    await rejects(() => motion.advance(1), 'a motion handle ends with its build', "this tree's motion is gone");
     for (const [id, unit] of [['oregon-white-oak', 'leaf'], ['norway-spruce', 'needle'], ['silver-birch', 'leaf']]) {
       const specimen = window.compactSpeciesFixture(presetById(id));
       // A ceiling, not a target, above the young spruce's 7,300 needles.

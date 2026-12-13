@@ -31,7 +31,7 @@ function wasmBesideEntry(): Plugin {
  * no Wasm, fn-317). `telperion.wasm` is placed beside the entries by
  * `scripts/build-wasm.mjs` and fetched at run time, never inlined. The
  * library has no runtime dependencies, so nothing is left external. */
-const CORE = /\/src\/(browser\/(core|wire)\.ts|wasm-source\.ts)$/;
+const CORE = /\/src\/(browser\/(core|motion|wire)\.ts|wasm-source\.ts)$/;
 /* The presets compute their constants and touch nothing else; marked so,
  * an entry that never reads them (the field) does not import their chunk
  * for its side effects (fn-366, lever e). */
@@ -52,8 +52,9 @@ export default defineConfig({
       fileName: (_format, entry) => `${entry}.js`,
     },
     emptyOutDir: false,
-    // What the main and field entries share — the core's engine, the
-    // parameters' serializer and the Wasm loader — is `core.js`. The presets
+    // What the main and field entries share — the core's engine with the
+    // motion handle it builds, the parameters' serializer and the Wasm
+    // loader — is `core.js`. The presets
     // stay their own entry (`presets.js`), not drawn into `core.js` by its
     // re-export, so a field page never fetches the presets.
     rollupOptions: {
