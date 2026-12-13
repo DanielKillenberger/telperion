@@ -268,8 +268,10 @@ mod tests {
     }
 }
 
-/// A common ground and depth buffer for two trees. The second tree's origin
-/// is displaced by (x,z) metres. Both renderers must use [`STILL_FORMAT`].
+/// Two trees on one ground, in one still: the second stands `offset` metres
+/// (x, z) from the first, and both are drawn through the one paired draw the
+/// browser's canvas uses. Both renderers must use [`STILL_FORMAT`], which is
+/// what the readback hands a PNG.
 pub fn render_pair(
     first: &mut Renderer,
     second: &mut Renderer,
@@ -277,24 +279,15 @@ pub fn render_pair(
     camera: &Camera,
     size: (u32, u32),
 ) -> Result<Still> {
-    use crate::View;
     use telperion_core::math::Vec3;
-    if first.gpu.device != second.gpu.device
-        || first.samples() != second.samples()
-        || first.colour_format() != STILL_FORMAT
-        || second.colour_format() != STILL_FORMAT
-        || first.scene() != second.scene()
-        || first.view() != View::Whole
-        || second.view() != View::Whole
-    {
+    if first.colour_format() != STILL_FORMAT || second.colour_format() != STILL_FORMAT {
         return Err(RenderError::Scene(
-            "paired trees need one device, RGBA8 sRGB, equal samples, one scene and whole views"
-                .into(),
+            "a paired still is read back as RGBA8 sRGB, which both renderers must draw in".into(),
         ));
     }
     let delta = Vec3::new(offset[0], 0.0, offset[1]);
     let frame = Frame::new(first, "pair", size);
-    let mut stats = crate::pair::draw(first, second, delta, camera, size, frame.target());
+    let mut stats = crate::pair::draw(first, second, delta, camera, size, frame.target())?;
     for tree in [&*first, &*second] {
         if let Some(detail) = tree.frame_error() {
             return Err(tree.gpu().lost().unwrap_or(RenderError::DeviceRefused {

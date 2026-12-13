@@ -1,4 +1,5 @@
-//! The browser target: a page canvas, one device, one tree. Generation runs
+//! The browser target: a page canvas, one device, one tree or a pair of them
+//! side by side (`pair`). Generation runs
 //! here too, in this module's own memory, so nothing about a tree crosses the
 //! JavaScript boundary except its parameters going in and its counts coming
 //! out. Every failure arrives in JavaScript as the Rust error's own words.
@@ -12,8 +13,9 @@ use web_sys::HtmlCanvasElement;
 
 use crate::{
     device::{canvas_format, Gpu, RenderError, Result},
-    hero_pose,
+    hero_pose, pair_offset, pair_pose,
     pass::attachment,
+    redraw::Clock,
     Camera, FrameStats, Renderer, SceneRow, Submitted, Target, Timed, View, DEPTH_FORMAT,
     GROUND_REACH,
 };
@@ -23,6 +25,7 @@ use crate::{
 mod forest;
 /// A tree growing for the page, on the CPU (fn-270 R6, R7; fn-353).
 mod growing;
+/// Two trees on the one canvas, and the clock a page holds them at.
 mod pair;
 /// The timing protocol as a page runs it, kept beside this file rather than in
 /// it so neither outgrows the project's line rule.
@@ -51,7 +54,11 @@ struct Live {
     colour: Option<wgpu::TextureView>,
     depth: wgpu::TextureView,
     renderer: Renderer,
-    companion: Option<Renderer>,
+    /// The second tree, while a pair is on the canvas.
+    peer: Option<pair::Peer>,
+    /// Who moves the light's and the dew's time: the page's clock, or a
+    /// caller that plays, holds and seeks it.
+    clock: Clock,
     camera: Camera,
     stats: FrameStats,
     /// Whether the last frame's work is still on the device. The page asks
@@ -84,7 +91,8 @@ impl Live {
             colour,
             depth,
             renderer,
-            companion: None,
+            peer: None,
+            clock: Clock::default(),
             camera,
             stats: FrameStats::default(),
             drawing: Default::default(),
@@ -130,25 +138,19 @@ impl Live {
             },
         };
         let size = (self.config.width, self.config.height);
-        self.stats = match timed {
-            Some(timed) => self.renderer.draw_timed(&self.camera, size, target, timed),
-            None if self.companion.is_some() => {
-                let second = self.companion.as_mut().unwrap();
-                let (dx, camera) = crate::pair_pose(
-                    self.renderer.bounds().unwrap(),
-                    second.bounds().unwrap(),
-                    aspect(&self.config),
-                );
-                crate::pair::draw(
-                    &mut self.renderer,
-                    second,
-                    Vec3::new(dx, 0., 0.),
-                    &camera,
-                    size,
-                    target,
-                )
-            }
-            None => self.renderer.draw(&self.camera, size, target),
+        // A pair is one frame all the same: one acquired texture, both trees
+        // drawn into it by the draw the native still uses, presented once.
+        self.stats = match (timed, &mut self.peer) {
+            (Some(timed), _) => self.renderer.draw_timed(&self.camera, size, target, timed),
+            (None, Some(peer)) => crate::pair::draw(
+                &mut self.renderer,
+                &mut peer.renderer,
+                peer.offset,
+                &self.camera,
+                size,
+                target,
+            )?,
+            (None, None) => self.renderer.draw(&self.camera, size, target),
         };
         self.renderer.gpu().queue.present(frame);
         Ok(())
@@ -273,20 +275,14 @@ impl WebRenderer {
 
     /// Generates the tree these parameters describe and uploads it whole,
     /// returning what went up. A set the generator refuses leaves the tree
-    /// already on the canvas exactly where it was.
+    /// already on the canvas exactly where it was. One tree is what the
+    /// canvas then holds: a pair's second tree is let go (`setPair`).
     #[wasm_bindgen(js_name = setTree)]
     pub fn set_tree(&self, family: &str) -> std::result::Result<String, JsError> {
-        let value = serde_json::from_str(family)
-            .map_err(|error| JsError::new(&format!("the parameters are not JSON: {error}")))?;
-        let family = params::parse(&value).map_err(|error| js_error(RenderError::from(error)))?;
-        let mesh = mesh::drawn(&family).map_err(|error| js_error(error.into()))?;
+        let family = growing::parsed(family)?;
         let mut live = self.borrow()?;
-        // The material rides with the tree: these parameters state both, and a
-        // tree drawn in the last tree's colours would be nobody's family.
-        let submitted = live.renderer.submit(&mesh).map_err(js_error)?;
-        live.renderer.set_family(&family);
-        // A whole tree's leaves, whatever a drawn year left them at.
-        live.renderer.set_colouring(1.0);
+        let submitted = upload(&mut live.renderer, &family).map_err(js_error)?;
+        live.release_peer();
         live.redraw.ask();
         Ok(submitted_json(&submitted))
     }
@@ -301,6 +297,9 @@ impl WebRenderer {
             ))
         })?;
         let mut live = self.borrow()?;
+        if view != View::Whole {
+            live.single("that view")?;
+        }
         live.renderer.set_view(view);
         live.redraw.ask();
         Ok(())
@@ -322,7 +321,10 @@ impl WebRenderer {
     pub fn set_scene(&self, scene: &str) -> std::result::Result<(), JsError> {
         let row = SceneRow::parse(scene).map_err(js_error)?;
         let mut live = self.borrow()?;
-        live.renderer.set_scene(row);
+        // Two trees stand under one sky.
+        for tree in live.trees() {
+            tree.set_scene(row);
+        }
         live.redraw.ask();
         Ok(())
     }
@@ -334,6 +336,7 @@ impl WebRenderer {
     pub fn set_contacts(&self, packed: &[f32]) -> std::result::Result<(), JsError> {
         let contacts = crate::Contact::unpack(packed).map_err(js_error)?;
         let mut live = self.borrow()?;
+        live.single("a contact")?;
         live.renderer.set_contacts(&contacts);
         live.redraw.ask();
         Ok(())
@@ -341,14 +344,23 @@ impl WebRenderer {
 
     /// Where the camera stands and what it looks at, as JSON, or `null` before
     /// a tree has been submitted. The pose is solved from the bounds alone, so
-    /// a browser frame and a headless still of one tree are one picture.
+    /// a browser frame and a headless still of one tree are one picture. A
+    /// pair is framed as one subject: both crowns, on a wide screen or a tall.
     #[wasm_bindgen(js_name = heroCamera)]
     pub fn hero_camera(&self) -> std::result::Result<String, JsError> {
         let mut live = self.borrow()?;
         let Some(bounds) = live.renderer.bounds() else {
             return Ok("null".into());
         };
-        let camera = hero_pose(bounds, aspect(&live.config), GROUND_REACH);
+        let aspect = aspect(&live.config);
+        let beside = live
+            .peer
+            .as_ref()
+            .and_then(|peer| Some((peer.renderer.bounds()?, peer.offset)));
+        let camera = match beside {
+            Some((second, offset)) => pair_pose(bounds, second, offset, aspect),
+            None => hero_pose(bounds, aspect, GROUND_REACH),
+        };
         live.camera = camera;
         live.redraw.ask();
         Ok(json!({
@@ -394,16 +406,19 @@ impl WebRenderer {
     /// on the error and rebuilds on a fresh device only when asked (fn-235).
     pub fn frame(&self) -> std::result::Result<bool, JsError> {
         let mut live = self.borrow()?;
+        let live = &mut *live;
         if let Some(lost) = live.renderer.gpu().lost() {
             return Err(js_error(lost));
         }
         let order = std::sync::atomic::Ordering::Relaxed;
-        let failed = live.renderer.frame_error().is_some();
+        let failed = live.trees().any(|tree| tree.frame_error().is_some());
         let in_flight = live.drawing.load(order);
         let wind_active = (live.renderer.scene().wind_strength > 0.0
             || live.renderer.wind_touched())
             && live.renderer.view() != View::Leaf;
-        let light_active = live.renderer.light_moves();
+        // Light the page holds moves when the page says so (`setTime`), which
+        // asks for its own frame; only a clock that runs asks for one here.
+        let light_active = live.clock.runs() && live.trees().any(|tree| tree.light_moves());
         if light_active {
             live.redraw.ask();
         }
@@ -411,27 +426,37 @@ impl WebRenderer {
             live.redraw.ask();
         } else if live.wind_origin_ms.is_some() {
             live.wind_origin_ms = None;
-            live.renderer.set_wind_time(0.0);
+            for tree in live.trees() {
+                tree.set_wind_time(0.0);
+            }
             live.redraw.ask();
         }
         if !live.redraw.due(in_flight, failed) {
             return Ok(wind_active || live.redraw.pending() || failed || in_flight);
         }
-        if wind_active || light_active {
-            // Advance wind strictly when a frame is actually being drawn, using
-            // the monotonic high-resolution performance clock to prevent jitter.
-            let now = web_sys::window()
+        // Advance wind strictly when a frame is actually being drawn, using
+        // the monotonic high-resolution performance clock to prevent jitter.
+        let now = (wind_active || light_active).then(|| {
+            web_sys::window()
                 .and_then(|w| w.performance())
                 .map(|p| p.now())
-                .unwrap_or_else(js_sys::Date::now);
-            live.renderer.set_time(now * 0.001);
-            if wind_active {
-                let origin = *live.wind_origin_ms.get_or_insert(now);
-                live.renderer.set_wind_time(((now - origin) * 0.001) as f32);
+                .unwrap_or_else(js_sys::Date::now)
+        });
+        // Every tree takes the frame's time before any of them is drawn, and
+        // wind's clock is its own: it never moves an instant the page holds.
+        if let Some(seconds) = live.clock.seconds(now) {
+            for tree in live.trees() {
+                tree.set_time(seconds);
+            }
+        }
+        if let (true, Some(now)) = (wind_active, now) {
+            let origin = *live.wind_origin_ms.get_or_insert(now);
+            for tree in live.trees() {
+                tree.set_wind_time(((now - origin) * 0.001) as f32);
             }
         }
         live.draw(None).map_err(js_error)?;
-        let whole = live.renderer.drew_whole();
+        let whole = live.trees().all(|tree| tree.drew_whole());
         live.redraw.submitted(whole);
         let drawing = live.drawing.clone();
         drawing.store(true, order);
@@ -464,7 +489,11 @@ impl WebRenderer {
     pub fn wood(&self) -> js_sys::Promise {
         let live = Rc::clone(&self.live);
         future_to_promise(async move {
-            let reports = borrow(&live)?.renderer.curve_reports_async();
+            let reports = {
+                let live = borrow(&live)?;
+                live.single("the wood's report")?;
+                live.renderer.curve_reports_async()
+            };
             let view = |r: Option<crate::CurveReport>| {
                 r.map(|r| {
                     json!({
@@ -535,13 +564,30 @@ fn borrow(
         .map_err(|_| JsError::new("the renderer is disposed"))
 }
 
-fn submitted_json(submitted: &Submitted) -> String {
+/// Generates the tree `family` describes and uploads it whole onto
+/// `renderer`. The material rides with the tree: the parameters state both,
+/// and a tree drawn in the last tree's colours would be nobody's family. A
+/// family the generator or the device refuses leaves the renderer's tree
+/// exactly as it was.
+fn upload(renderer: &mut Renderer, family: &telperion_core::Family) -> Result<Submitted> {
+    let mesh = mesh::drawn(family)?;
+    let submitted = renderer.submit(&mesh)?;
+    renderer.set_family(family);
+    // A whole tree's leaves, whatever a drawn year left them at.
+    renderer.set_colouring(1.0);
+    Ok(submitted)
+}
+
+fn submitted_value(submitted: &Submitted) -> serde_json::Value {
     let (min, max) = (submitted.bounds.min, submitted.bounds.max);
     json!({
         "foliageInstances": submitted.foliage_instances,
         "bounds": { "min": [min.x, min.y, min.z], "max": [max.x, max.y, max.z] },
     })
-    .to_string()
+}
+
+fn submitted_json(submitted: &Submitted) -> String {
+    submitted_value(submitted).to_string()
 }
 
 /// Every renderer failure reaches JavaScript as its own `Display` text, which

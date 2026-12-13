@@ -6,8 +6,6 @@
 //! where the parameters came from.
 mod buffer;
 mod camera;
-mod pair;
-pub use pair::pair_pose;
 mod card;
 #[cfg(test)]
 mod compile_size;
@@ -21,6 +19,7 @@ mod headless;
 mod light;
 mod mass;
 mod material_atlas;
+mod pair;
 mod pass;
 mod programs;
 #[cfg(any(test, target_arch = "wasm32"))]
@@ -66,6 +65,7 @@ pub use forest::{
     landscape, ForestMemory, ForestRenderer, ForestStats, ForestTier, TerrainMesh, TierPolicy,
     TreePlacement, UndergrowthData, UndergrowthInstance,
 };
+pub use pair::{pair_offset, pair_pose};
 pub use scene::{
     figure_counts, figure_lit, figure_placement, figure_placement_from, figure_points,
     figure_reach, Placement, SceneRow, DEPTH_FORMAT, GROUND_REACH,

@@ -7,7 +7,8 @@ import { wire } from "telperion/internal/wire";
 /* ------------------------------------------------------------------ *
  * THE RENDERER, AS A PAGE HOLDS IT
  *
- * The Rust renderer draws the canvas; this owns the two things that
+ * The Rust renderer draws the canvas, one tree or two side by side;
+ * this owns the two things that
  * are the page's own business and not the renderer's - how many
  * device pixels the canvas is asked for, and when that number
  * changes. Everything else is a call straight through.
@@ -33,6 +34,12 @@ export { packContacts, type Contact } from "./contact";
 export interface Submitted {
   foliageInstances: number;
   bounds: { min: Point; max: Point };
+}
+
+/** What went up of a pair: the first tree, on the left, and the second. */
+export interface PairSubmitted {
+  first: Submitted;
+  second: Submitted;
 }
 
 export interface FrameStats {
@@ -140,7 +147,21 @@ export interface Growth {
 /** One canvas drawn by the Rust renderer, sized to the display and
  *  disposed with the page element it belongs to. */
 export interface Renderer {
+  /** One tree on the canvas. Over a pair it lets the second tree go and
+   *  hands the light's time back to the page's clock. */
   setTree(family: Family): Submitted;
+  /** Two trees side by side on this canvas and device, the first on the
+   *  left, each lighting the other. Throws the generator's or the
+   *  renderer's words for either family, and what was on the canvas stays.
+   *  Views other than whole, growth draws, contacts and timing belong to one
+   *  tree and throw while a pair is up. */
+  setPair(first: Family, second: Family): PairSubmitted;
+  /** Holds the light's and the dew's time at `seconds` on every tree up,
+   *  whatever the wind does, until another is stated. Throws for a time
+   *  that is not finite. */
+  setTime(seconds: number): void;
+  /** Hands the light's time back to the page's own clock. */
+  useAutomaticTime(): void;
   /** The family's tree before its first year, growing on the CPU
    *  (`Growth`). Throws the core's words for a family it cannot grow. */
   beginGrowth(family: Family): Growth;
@@ -209,6 +230,9 @@ export async function createRenderer(
 
   return {
     setTree: (family) => JSON.parse(renderer.setTree(wire(family))) as Submitted,
+    setPair: (first, second) => JSON.parse(renderer.setPair(wire(first), wire(second))) as PairSubmitted,
+    setTime: (seconds) => renderer.setTime(seconds),
+    useAutomaticTime: () => renderer.useAutomaticTime(),
     beginGrowth: (family) => {
       const handle: WebGrowth = renderer.beginGrowth(wire(family));
       return {

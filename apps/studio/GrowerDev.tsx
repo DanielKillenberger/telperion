@@ -36,7 +36,8 @@ import { createStage, type Stage } from "@telperion/render/rust-stage";
 import { type Held, type Job, type Kind, release, stageRun } from "./grow-in";
 import { latestBuild } from "@telperion/render/latest-build";
 import { Lighting, Telemetry } from "./Lighting";
-import { TwoTrees } from "./TwoTrees";
+import { LightCycle, PairBar, useTwoTrees } from "./TwoTrees";
+import { cycleOf, presetOf } from "./two-trees";
 import { Explorer, useExplorer, Weights } from "./Explorer";
 import { Dock, Icon } from "./Dock";
 import { changed, controls } from "@telperion/render/panel";
@@ -80,7 +81,7 @@ export function GrowerDev() {
     const media = matchMedia("(max-width: 960px)");
     const resize = () => { setMobile(media.matches); setOpen(!media.matches || !!document.querySelector("dialog[open]")); };
     const toggle = (event: KeyboardEvent) => {
-      if (document.querySelector("dialog[open]")) return;
+      if (document.querySelector("dialog[open],.gd.pair")) return;
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.target instanceof HTMLTextAreaElement) return;
       if (event.target instanceof HTMLInputElement && !["range", "checkbox"].includes(event.target.type)) return;
@@ -105,7 +106,10 @@ export function GrowerDev() {
     const canvas = canvasRef.current;
     if (canvas === null) return;
     let cancelled = false;
-    createStage(canvas, { onError: (message) => { if (!cancelled) setBuildError(message); } }).then(
+    createStage(canvas, {
+      onError: (message) => { if (!cancelled) setBuildError(message); },
+      onTime: (seconds) => timeRef.current?.(seconds),
+    }).then(
       (stage) => {
         if (cancelled) { stage.dispose(); return; }
         stageRef.current = stage;
@@ -147,8 +151,13 @@ export function GrowerDev() {
   // The seed box is free text so a half-typed number is not thrown
   // away mid-keystroke; `params.seed` only moves when it parses.
   const [seedText, setSeedText] = useState(String(initialLink.params.seed));
+  /* Two shipped trees side by side on this canvas, and their light's clock.
+     While they hold it the editor's own builds stand aside. */
+  const two = useTwoTrees(stageRef, ready, setBuildError);
+  const timeRef = useRef<((seconds: number) => void) | null>(null);
+  const cancelRef = useRef<(() => void) | undefined>(undefined);
   const fit = useFit(initialLink.params, {
-    working, stats, canvas:canvasRef.current, error:buildError, busy:!ready || !!growing,
+    working, stats, canvas:canvasRef.current, error:buildError, busy:!ready || !!growing || two.asked !== null,
   }, setSeedText);
   const { params: edited, setParams } = fit;
   // Preview submissions also update working. Only promote a successful
@@ -196,17 +205,27 @@ export function GrowerDev() {
 
   /* One request to the stage: the tree built, grown in, or its year
      played. A newer one abandons it between its draws. */
-  const submit = useCallback((next: GrowerParams, kind: Kind) => buildsRef.current?.submit({ params: next, kind }, (submitted) => {
+  const { restored } = two;
+  const submit = useCallback((next: GrowerParams, kind: Kind) => cancelRef.current = buildsRef.current?.submit({ params: next, kind }, (submitted) => {
     setBuildError(null);
     setRefused(false);
     setWorking(next);
     setStats(submitted);
+    restored();
     stageRef.current?.frameIfWaiting();
-  }, (error) => { setBuildError(String(error)); setRefused(true); }), []);
+  }, (error) => { setBuildError(String(error)); setRefused(true); }), [restored]);
 
   useEffect(() => {
     if (!ready) return;
     setGrowing(null);
+    /* The pair has the canvas: whatever was building or growing in stops
+       between its draws, its held growth is let go, and nothing is
+       submitted until the way back, which builds these params again. */
+    if (two.holding) {
+      cancelRef.current?.();
+      if (heldRef.current !== null) release(heldRef.current);
+      return;
+    }
     let cancelBuild: (() => void) | undefined;
     const build = (): void => {
       try {
@@ -240,8 +259,10 @@ export function GrowerDev() {
        it is being dragged, which reads as the room moving rather than
        the tree growing. "Once" belongs to the stage and is latched
        there: this component outlives its own stage. */
-  }, [params, ready, submit]);
+  }, [params, ready, submit, two.holding]);
 
+  /* A pair is drawn whole, and the renderer puts the single tree's view
+     back itself, so this follows the editor's view and never the pair. */
   useEffect(() => {
     if (!ready) return;
     stageRef.current?.setView(exploring ? "whole" : view);
@@ -254,7 +275,7 @@ export function GrowerDev() {
 
   const [sceneError, setSceneError] = useState<string | null>(null);
   const changeScene = (patch: SceneRow) => {
-    if (!scene || !stageRef.current) return;
+    if (!scene || !stageRef.current || two.asked) return;
     try {
       const next = { ...scene, ...patch };
       stageRef.current.setScene(next);
@@ -321,7 +342,8 @@ export function GrowerDev() {
   const count = useMemo(() => exploring ? 0 : controls(params.preset).flatMap(g => g.controls)
     .filter(c => changed(c, params.family, params.preset)).length, [params, exploring]);
   const tree = useMemo(() => exploring ? "Tree-Space Blend" : params.library?.name ?? sourceTree(params)?.name, [params, exploring]) ?? look.opened?.name ?? "Custom tree";
-  const pending = params !== working && !refused;
+  const cycle = useMemo(() => two.shown && cycleOf(presetOf(two.shown[0]), presetOf(two.shown[1])), [two.shown]);
+  const pending = (params !== working && !refused) || two.status !== null;
   const age = params.family.age;
   const issue = !ready && webGpuIssue(buildError);
   const linkAlerts = <>
@@ -334,21 +356,25 @@ export function GrowerDev() {
   </>;
   if (issue) return <WebGpuCard issue={issue}>{linkAlerts}</WebGpuCard>;
 
-  return <main className={`gd${open ? " open" : ""}${exploring ? " exploring" : ""}`}>
+  const stage = stageRef.current;
+  const paired = two.shown !== null && stage !== null;
+  return <main className={paired ? "gd pair" : `gd${open ? " open" : ""}${exploring ? " exploring" : ""}`}>
     <canvas className={refused ? "gd-canvas gd-refused" : "gd-canvas"} ref={canvasRef}
       aria-label="Tree preview. Drag to orbit, shift-drag to pan, scroll to zoom."/>
-    <header className="glass">
+    {paired ? <PairBar two={two} stage={stage}/> : <header className="glass">
       <h1><Icon name="leaf"/>Telperion <span><span className="extra">· </span>Tree Studio</span></h1>
       <div className="summary line">
         <strong>{count ? "Custom · " : ""}{tree}</strong>
         <span>{age}y</span>
         <span className="gd-note">{refused ? "Build refused" : !ready ? "Starting renderer…" :
-          pending || !stats ? "Growing…" :
-          <>{stats.foliageInstances.toLocaleString()} foliage<span className="extra"> instances</span> · {stats.buildMs.toFixed(0)} ms</>}</span>
+          two.status ?? (pending || !stats ? "Growing…" :
+          <>{stats.foliageInstances.toLocaleString()} foliage<span className="extra"> instances</span> · {stats.buildMs.toFixed(0)} ms</>)}</span>
       </div>
       <nav className="line">
         <a href="grove.html">Grove</a>
         <a href="./landscape.html" aria-label="Valley Landscape">Landscape</a>
+        <button className="pair-open" title="Telperion and Laurelin together, their light cycle playing"
+          disabled={!ready || two.asked !== null} onClick={two.enter}>Two Trees</button>
         <button aria-label={open ? "Hide panel" : "Show panel"} title="Toggle panel (H)" aria-expanded={open} aria-controls="drawer" onClick={() => setOpen(!open)}>
           <Icon name="panel"/>{open ? "Hide" : "Show"}<span> panel</span>
         </button>
@@ -356,8 +382,8 @@ export function GrowerDev() {
       <a className="credit" href="https://killenberger.com" target="_blank" rel="noopener noreferrer">
         Built by Daniel Killenberger <span aria-hidden="true">↗</span>
       </a>
-    </header>
-    <aside className="glass" id="drawer" hidden={!open} aria-label="Tree tools">
+    </header>}
+    <aside className="glass" id="drawer" hidden={!open || paired} aria-label="Tree tools">
       <div className="tabs" role="group" aria-label="Studio sections">
         {tabs.map(name => <button key={name} title={tabCues[name]} aria-pressed={tab === name} onClick={() => {
           if (exploring && name !== tab) stageRef.current?.frameNext();
@@ -367,7 +393,6 @@ export function GrowerDev() {
       <p className="tab-cue">{tabCues[tab]}</p>
       <div className="scroll" hidden={tab !== "AI Fit"}><Fit fit={fit}/></div>
       <div className="scroll" key={tab} hidden={tab === "AI Fit"}>
-        {tab === "Trees" && <TwoTrees seed={params.seed}/>}
         {tab === "Trees" && <Trees state={look} params={params} apply={applyLook} select={loadPreset} count={count}
           library={<Library params={params} citations={fit.citations} select={next => {
             applyLook(next);
@@ -394,7 +419,8 @@ export function GrowerDev() {
         </div>
       </div>
     </aside>
-    {exploring ? <Weights weights={explorer.weights}/> : <Dock key={loadAttempt} age={age} setAge={setAge} seed={seedText} setSeed={commitSeed} reroll={reroll}
+    {paired ? <LightCycle stage={stage} listen={timeRef} cycle={cycle}/>
+      : exploring ? <Weights weights={explorer.weights}/> : <Dock key={loadAttempt} age={age} setAge={setAge} seed={seedText} setSeed={commitSeed} reroll={reroll}
       view={view} setView={setView} frame={() => stageRef.current?.frame()}
       scene={scene} wind={windStrength => changeScene({windStrength})}
       busy={!ready || pending || refused} play={kind => submit(params, kind)}

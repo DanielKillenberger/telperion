@@ -41,9 +41,59 @@ impl Redraw {
     }
 }
 
+/// Who moves presentation time, the seconds the light's cycle and the dew
+/// are drawn at. Wind keeps a clock of its own beside it, so a held instant
+/// of light stays held while the leaves go on moving.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub(crate) enum Clock {
+    /// The page's own monotonic clock, read when a frame is drawn while
+    /// light or wind animates: a single tree's light runs by itself.
+    #[default]
+    Automatic,
+    /// The seconds the page last stated, held until it states others.
+    Controlled(f64),
+}
+
+impl Clock {
+    /// Whether moving light asks for a frame by itself. Under control it
+    /// does not: a frame is due when the page states another time.
+    pub(crate) fn runs(self) -> bool {
+        self == Self::Automatic
+    }
+
+    /// The presentation seconds the frame about to be drawn takes. `now_ms`
+    /// is the page's clock, read only while something animates.
+    pub(crate) fn seconds(self, now_ms: Option<f64>) -> Option<f64> {
+        match self {
+            Self::Automatic => now_ms.map(|ms| ms * 0.001),
+            Self::Controlled(seconds) => Some(seconds),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::Redraw;
+    use super::{Clock, Redraw};
+
+    #[test]
+    fn a_controlled_clock_holds_its_instant_while_wind_animates() {
+        let held = Clock::Controlled(7.0);
+        assert!(!held.runs(), "held light asked for frames by itself");
+        // A calm frame and a windy one, a second apart on the page's clock.
+        for now_ms in [None, Some(41_000.0), Some(42_000.0)] {
+            assert_eq!(held.seconds(now_ms), Some(7.0));
+        }
+        // A seek backwards is as good as one forwards.
+        assert_eq!(Clock::Controlled(-3.5).seconds(Some(9.0)), Some(-3.5));
+    }
+
+    #[test]
+    fn an_automatic_clock_follows_the_page_only_while_something_animates() {
+        let clock = Clock::default();
+        assert!(clock.runs());
+        assert_eq!(clock.seconds(None), None, "a still picture was re-timed");
+        assert_eq!(clock.seconds(Some(2_500.0)), Some(2.5));
+    }
 
     /// Draws when due and reports whether it did, the way `frame` does.
     fn attempt(redraw: &mut Redraw, in_flight: bool, whole: bool) -> bool {

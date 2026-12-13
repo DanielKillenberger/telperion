@@ -73,13 +73,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     second.set_figure(false);
     let a = first.bounds().unwrap();
     let b = second.bounds().unwrap();
-    let (dx, cam) = telperion_render::pair_pose(a, b, 16. / 9.);
+    let offset = telperion_render::pair_offset(a, b);
+    let cam = telperion_render::pair_pose(a, b, offset, 16. / 9.);
     for (name, t) in [("silver", 0.), ("mingling", 7.), ("gold", 14.)] {
         first.set_time(t);
         second.set_time(t);
         write_png(
             &dir.join(format!("{name}.png")),
-            &render_pair(first, second, [dx, 0.], &cam, (2560, 1440))?,
+            &render_pair(first, second, [offset.x, offset.z], &cam, (2560, 1440))?,
         )?;
     }
     Ok(())

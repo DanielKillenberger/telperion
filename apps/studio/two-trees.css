@@ -1,16 +1,88 @@
-.gd .pair-open { width:100%; margin:10px 0; justify-content:center; color:var(--accent) }
-.gd .two-trees {
-  width:100%; height:100%; max-width:none; max-height:none; padding:0; border:0;
-  color:#f4f5fa; background:#121c30;
+/* Two Trees: the pair's own chrome over the Studio's canvas. The editor's
+   drawer and dock stand aside; a top row and one control strip remain, and
+   the canvas between them belongs to the trees. */
+.gd .pair-open { color:var(--accent);border-color:#c2ee9755;padding:7px 12px }
+/* A narrow header's top row is full, so the action takes the row below it,
+   beside the credit, where it stays with the drawer open or closed. */
+@media (max-width:600px) {
+  .gd header .pair-open { position:absolute;right:12px;bottom:9px;min-height:36px }
+  .gd header .credit { justify-self:start;line-height:36px }
 }
-.gd .two-trees canvas { position:absolute; inset:0; width:100%; height:100% }
-.gd .two-trees .line {
-  position:absolute; left:0; right:0; top:0; justify-content:space-between; padding:14px;
-  background:linear-gradient(#101929cc,transparent);
+/* The page behind the canvas carries the dusk's own sky above it and its
+   ground below, so the picture has no frame. */
+main.gd.pair {
+  --head:62px;
+  --foot:118px;
+  --top:calc(var(--head) + var(--edge));
+  --low:calc(100% - var(--foot) - 2 * var(--edge));
+  background:linear-gradient(#1a2338,#2b3957 var(--top),#2b3957 50%,#1d261f 50%,#1d261f var(--low),#121914);
 }
-.gd .two-trees .line:last-child {
-  top:auto; bottom:0; justify-content:center; gap:5px;
-  background:linear-gradient(transparent,#101929cc);
+main.gd.pair .gd-canvas {
+  width:100%;
+  margin:var(--top) 0 0;
+  height:calc(var(--low) - var(--top));
+  mask-image:linear-gradient(transparent,#000 28px,#000 calc(100% - 44px),transparent);
 }
-.gd .two-trees button { min-height:42px; padding:8px 10px; background:#142036cc }
-.gd .two-trees p { position:absolute; top:40%; inset-inline:10%; text-align:center }
+main.gd.pair .pair-bar { gap:12px;padding:9px 12px;left:var(--edge);right:var(--edge);border-radius:20px }
+main.gd.pair .pair-bar h1 { display:flex;font-size:21px;gap:10px;min-width:0;padding-left:6px }
+.gd .pair-bar h1 span { font:400 14px system-ui,sans-serif;letter-spacing:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis }
+.gd .pair-bar .gd-note { color:var(--accent) }
+.gd .pair-bar > button,.pair-bar summary,.pair-bar .zoom button { min-height:38px }
+.choose { position:relative;margin-left:auto }
+.choose summary {
+  display:flex;align-items:center;gap:6px;padding:8px 12px;border:var(--rim);border-radius:10px;
+  background:#f2fffb0d;font-weight:550;list-style:none;white-space:nowrap;
+}
+.choose summary::-webkit-details-marker { display:none }
+.choose summary::after { content:"▾";color:var(--accent) }
+.choose[open] summary { color:var(--accent);border-color:#c2ee9799 }
+.choose > div {
+  position:absolute;top:calc(100% + 10px);right:0;z-index:2;width:min(300px,100vw - 2 * var(--edge));
+  display:grid;gap:12px;padding:14px;border-radius:16px;
+}
+.choose label { display:grid;gap:5px;font-size:13px;color:var(--muted) }
+.choose select { width:100%;min-height:44px;color:#f6faf6;font-size:15px }
+.pair-bar .zoom { display:none;gap:6px }
+.pair-bar .zoom button { width:44px;padding:0;font-size:20px }
+@media (pointer:coarse) { .pair-bar .zoom { display:flex } }
+
+.cycle {
+  position:absolute;bottom:var(--edge);left:50%;transform:translateX(-50%);
+  width:min(660px,100% - 2 * var(--edge));padding:14px 18px 12px;
+  display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:8px 14px;
+}
+.cycle p { grid-column:1/-1;margin:0;text-align:center }
+.cycle > button { width:44px;height:44px;padding:0;border-radius:50% }
+.cycle .now { display:grid;line-height:1.3;min-width:132px }
+.cycle .now span { color:var(--muted);font-size:13px }
+.gd .cycle input[type=range] { height:44px;accent-color:#e9d58a }
+.gd .cycle input[type=range]::-webkit-slider-runnable-track { background:linear-gradient(90deg,#cfd9ee,#e8c66a 50%,#cfd9ee) }
+.gd .cycle select { min-height:40px;padding-inline:8px }
+.phases { grid-column:3;display:grid;grid-template-columns:repeat(4,1fr);gap:4px }
+.gd .phases button {
+  justify-content:flex-start;padding:6px 8px;background:none;border-color:transparent;
+  color:var(--muted);font-size:13px;border-left:2px solid #cfd9ee66;border-radius:0 8px 8px 0;
+}
+.gd .phases button:nth-child(2n) { border-left-color:#dccb9c55 }
+.gd .phases button:nth-child(3) { border-left-color:#e8c66a99 }
+.gd .phases button[aria-current=true] { color:#f6faf6;background:#ffffff12 }
+.said { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%) }
+
+@media (max-width:960px) {
+  main.gd.pair { --head:104px;--foot:176px }
+  main.gd.pair .pair-bar { display:grid;grid-template-columns:auto 1fr auto;gap:8px;padding:8px 10px;border-radius:16px }
+  main.gd.pair .pair-bar h1 { font-size:18px;justify-content:center;padding:0 }
+  .gd .pair-bar h1 span { display:none }
+  .gd .pair-bar .gd-note { grid-column:1/-1;grid-row:3;text-align:center;font-size:13px }
+  .gd .pair-bar > button,.pair-bar summary,.pair-bar .zoom button { min-height:44px }
+  .choose { grid-row:2;grid-column:1/3;margin:0;justify-self:start }
+  .choose > div { left:0;right:auto }
+  .pair-bar .zoom { grid-row:2;grid-column:3;justify-self:end }
+  .cycle { grid-template-columns:auto 1fr auto;padding:12px 14px;gap:6px 12px }
+  .gd .cycle input[type=range] { grid-column:1/-1;grid-row:2 }
+  .gd .cycle select { min-height:44px;font-size:16px }
+  .phases { grid-column:1/-1 }
+  .gd .phases button { min-height:44px;justify-content:center;border-left:0;border-top:2px solid #cfd9ee66;border-radius:0 0 8px 8px }
+  .gd .phases button:nth-child(2n) { border-top-color:#dccb9c55 }
+  .gd .phases button:nth-child(3) { border-top-color:#e8c66a99 }
+}
