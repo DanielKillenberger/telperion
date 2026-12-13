@@ -34,13 +34,13 @@
 | Wood vertices | 153150 |
 | Wood triangles | 305040 |
 | Leaf instances | 6554 |
-| Bounds min | -10.519432705053504, -0.059281233698129654, -10.356132411393961 |
-| Bounds max | 8.229482269893921, 21.849878674199097, 8.975131387283016 |
-| Skeleton hash | 9285456259858199108 |
-| Placement hash | 9990950450266904091 |
+| Bounds min | -9.876078669927587, -0.059487808495759964, -9.387344255701766 |
+| Bounds max | 9.738801447589575, 21.650656438293822, 9.712597594219796 |
+| Skeleton hash | 6968560496015952579 |
+| Placement hash | 17348402635047764092 |
 | Element hash | 14216803601877991269 |
 | Leaf band | 1000 to 100000 |
-| Growth reference | 21.849878674199097 m at 40 years |
+| Growth reference | 21.650656438293822 m at 40 years |
 
 ## Reference images
 | Id | Scale | Image | Source | Observation |

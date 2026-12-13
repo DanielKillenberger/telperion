@@ -573,7 +573,16 @@ pub fn append_carried_twigs(
             } else {
                 0.0
             };
-            let first_weight = if n_steps <= 2 { 1.0 } else { evergreen };
+            // A collapsed primary loses all its fork bearings. Beyond the
+            // first step, carry one expected flank on the surviving wood.
+            // The packer still fits every spray to the real edge.
+            let first_weight = if coarse && len > step_length {
+                1.0 + traits.twig_fork_prob * (len - step_length) / len
+            } else if n_steps <= 2 {
+                1.0
+            } else {
+                evergreen
+            };
             let first = push_twig_chain(
                 tree,
                 par_node,
