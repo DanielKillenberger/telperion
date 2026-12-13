@@ -1,0 +1,2 @@
+2026-12-13 • Built-in browser showed the WebGPU access card during Studio proof. About one minute to switch to the standalone runner. A hardware adapter in the cockpit would remove that step.
+2026-12-13 • Playwright screenshots showed only the background even with successful WebGPU submissions. Checking the canvas readback used by tests\/browser\/render.mjs cost another minute. A shared capture helper would simplify future proofs.
