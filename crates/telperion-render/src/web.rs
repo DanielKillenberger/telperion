@@ -371,6 +371,10 @@ impl WebRenderer {
         let in_flight = live.drawing.load(order);
         let wind_active =
             live.renderer.scene().wind_strength > 0.0 && live.renderer.view() != View::Leaf;
+        let light_active = live.renderer.light_moves();
+        if light_active {
+            live.redraw.ask();
+        }
         if wind_active {
             live.redraw.ask();
         } else if live.wind_origin_ms.is_some() {
@@ -381,15 +385,18 @@ impl WebRenderer {
         if !live.redraw.due(in_flight, failed) {
             return Ok(wind_active || live.redraw.pending() || failed || in_flight);
         }
-        if wind_active {
+        if wind_active || light_active {
             // Advance wind strictly when a frame is actually being drawn, using
             // the monotonic high-resolution performance clock to prevent jitter.
             let now = web_sys::window()
                 .and_then(|w| w.performance())
                 .map(|p| p.now())
                 .unwrap_or_else(js_sys::Date::now);
-            let origin = *live.wind_origin_ms.get_or_insert(now);
-            live.renderer.set_wind_time(((now - origin) * 0.001) as f32);
+            live.renderer.set_time(now * 0.001);
+            if wind_active {
+                let origin = *live.wind_origin_ms.get_or_insert(now);
+                live.renderer.set_wind_time(((now - origin) * 0.001) as f32);
+            }
         }
         live.draw(None).map_err(js_error)?;
         let whole = live.renderer.drew_whole();

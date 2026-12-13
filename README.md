@@ -140,6 +140,23 @@ The repository pins Rust in `rust-toolchain.toml`. The renderer build checks the
 - `npm run build` writes the npm package files to `dist/`. The generator loads `telperion.wasm` beside `telperion.js` or `field.js`. Consumers need neither Rust nor the reference renderer. `npm run test:dist` checks the built package.
 - `npm run site:build` writes Tree Studio, Valley Landscape and Grove to `dist-site/` for static hosting on Cloudflare Pages. The field probe is development-only.
 
+Flowering families can emit light through the numeric rows under `/supernatural/light`.
+The studio supplies presentation seconds independently of season. Native callers use
+`Renderer::set_time(seconds)`. A zero strength or a disabled group leaves the tree unlit
+by its own flowers. Period and phase set the cycle length in seconds and offset in turns.
+Depth controls the dip, and shape sharpens the peak. Below one second the dip fades
+to steady light at zero. Below one metre per second the drop count fades to zero too.
+Dew requires a target that supports additive blending. Native callers can check
+`Renderer::frame_error()` after drawing. The still runner accepts `--time`
+and `--beside` for a pair on shared ground, with
+separate sun maps and two diffuse sources. For example, at the first crossover
+
+```sh
+cargo run --profile ci -p telperion-render --example headless -- \
+  --preset telperion --beside laurelin --seed 1 --time 7 --size 1152x680 \
+  --camera '{"azimuth":0,"elevation":-6,"fill":0.72,"targetHeight":0.47}' --out /tmp/pair.png
+```
+
 A still without a browser, from the same renderer:
 
 ```sh

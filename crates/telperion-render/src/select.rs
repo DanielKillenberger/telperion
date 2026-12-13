@@ -273,7 +273,8 @@ impl Select {
         foliage: &mesh::Foliage,
         element: &telperion_core::foliage::Element,
         level: Level,
-    ) {
+    ) -> Option<telperion_core::surface::Bounds> {
+        let crown = crate::submit::crown_of(foliage);
         self.limbs = None;
         self.prefix.submit(&foliage.instances);
         if !foliage.instances.is_empty() && !element.levels.is_empty() {
@@ -284,7 +285,7 @@ impl Select {
                 wgpu::BufferUsages::STORAGE,
                 bytemuck::cast_slice(&foliage.instances.leaves),
             );
-            let masses = crate::mass::grid(&foliage.instances, crate::submit::crown_of(foliage));
+            let masses = crate::mass::grid(&foliage.instances, crown);
             buffer::write(
                 gpu,
                 &mut self.masses,
@@ -300,6 +301,7 @@ impl Select {
             foliage.instances.len() as u32,
             level,
         );
+        crown
     }
 
     fn setup(

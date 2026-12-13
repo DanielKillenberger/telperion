@@ -106,6 +106,7 @@ fn element_bounds(positions: &[Vec3]) -> Option<Bounds> {
 pub(crate) struct FoliagePipelines {
     depth: wgpu::RenderPipeline,
     pipeline: wgpu::RenderPipeline,
+    dew: Option<wgpu::RenderPipeline>,
     plain: wgpu::RenderPipeline,
     depth_fade: wgpu::RenderPipeline,
     pipeline_fade: wgpu::RenderPipeline,
@@ -209,6 +210,26 @@ impl FoliagePipelines {
         Self {
             depth,
             pipeline,
+            dew: surface
+                .format
+                .guaranteed_format_features(gpu.device.features())
+                .flags
+                .contains(wgpu::TextureFormatFeatureFlags::BLENDABLE)
+                .then(|| {
+                    crate::pass::lit_pipeline(
+                        gpu,
+                        &groups,
+                        &shader,
+                        surface,
+                        &[],
+                        crate::pass::Depth::Additive,
+                        crate::pass::Stage {
+                            vertex: "dew_vertex",
+                            fragment: "dew_fragment",
+                        },
+                        "dew",
+                    )
+                }),
             plain,
             depth_fade,
             pipeline_fade,
@@ -238,6 +259,7 @@ impl FoliagePipelines {
 pub struct Foliage {
     depth: wgpu::RenderPipeline,
     pipeline: wgpu::RenderPipeline,
+    dew: Option<wgpu::RenderPipeline>,
     plain: wgpu::RenderPipeline,
     depth_fade: wgpu::RenderPipeline,
     pipeline_fade: wgpu::RenderPipeline,
@@ -273,6 +295,7 @@ impl Foliage {
         Self {
             depth: pipelines.depth.clone(),
             pipeline: pipelines.pipeline.clone(),
+            dew: pipelines.dew.clone(),
             plain: pipelines.plain.clone(),
             depth_fade: pipelines.depth_fade.clone(),
             pipeline_fade: pipelines.pipeline_fade.clone(),
@@ -336,10 +359,11 @@ impl Foliage {
         self.select.shadow_prefix()
     }
 
-    pub fn submit(&mut self, gpu: &Gpu, foliage: &mesh::Foliage, level: Level) {
+    pub fn submit(&mut self, gpu: &Gpu, foliage: &mesh::Foliage, level: Level) -> Option<Bounds> {
         let element = self.drawn(&foliage.element);
-        self.select.submit(gpu, foliage, &element, level);
+        let crown = self.select.submit(gpu, foliage, &element, level);
         self.submit_element(gpu, &element);
+        crown
     }
 
     /// The element as this foliage draws it: the flowers' with their card.
@@ -434,6 +458,31 @@ impl Foliage {
     ) {
         self.select
             .dispatch(gpu, encoder, camera, viewport, view.selects(), timestamps);
+    }
+
+    pub fn supports_dew(&self) -> bool {
+        self.dew.is_some()
+    }
+
+    pub fn draw_dew(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        wind: &wgpu::BindGroup,
+        drops: u32,
+    ) -> FrameStats {
+        pass.set_pipeline(
+            self.dew
+                .as_ref()
+                .expect("blendable target checked before draw"),
+        );
+        pass.set_bind_group(3, wind, &[]);
+        assert!(self.select.bind_level(pass, 0));
+        pass.draw(0..6, 0..drops);
+        FrameStats {
+            draw_calls: 1,
+            triangles: 2 * drops,
+            instances: drops,
+        }
     }
 
     /// Draws the crown this view asks for: every placement at the level
