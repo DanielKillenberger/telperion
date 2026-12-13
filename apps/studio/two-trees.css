@@ -1,0 +1,16 @@
+.gd .pair-open { width:100%; margin:10px 0; justify-content:center; color:var(--accent) }
+.gd .two-trees {
+  width:100%; height:100%; max-width:none; max-height:none; padding:0; border:0;
+  color:#f4f5fa; background:#121c30;
+}
+.gd .two-trees canvas { position:absolute; inset:0; width:100%; height:100% }
+.gd .two-trees .line {
+  position:absolute; left:0; right:0; top:0; justify-content:space-between; padding:14px;
+  background:linear-gradient(#101929cc,transparent);
+}
+.gd .two-trees .line:last-child {
+  top:auto; bottom:0; justify-content:center; gap:5px;
+  background:linear-gradient(transparent,#101929cc);
+}
+.gd .two-trees button { min-height:42px; padding:8px 10px; background:#142036cc }
+.gd .two-trees p { position:absolute; top:40%; inset-inline:10%; text-align:center }

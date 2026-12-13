@@ -6,6 +6,8 @@
 //! where the parameters came from.
 mod buffer;
 mod camera;
+mod pair;
+pub use pair::pair_pose;
 mod card;
 #[cfg(test)]
 mod compile_size;
@@ -176,8 +178,6 @@ pub struct Renderer {
     frame_failed: std::sync::Arc<std::sync::Mutex<Option<String>>>,
 }
 
-// Only the native still runner asks for a shared target.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 enum Layer<'a> {
     Solo,
     First(light::Emitter),

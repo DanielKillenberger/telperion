@@ -36,6 +36,7 @@ import { createStage, type Stage } from "@telperion/render/rust-stage";
 import { type Held, type Job, type Kind, release, stageRun } from "./grow-in";
 import { latestBuild } from "@telperion/render/latest-build";
 import { Lighting, Telemetry } from "./Lighting";
+import { TwoTrees } from "./TwoTrees";
 import { Explorer, useExplorer, Weights } from "./Explorer";
 import { Dock, Icon } from "./Dock";
 import { changed, controls } from "@telperion/render/panel";
@@ -361,6 +362,7 @@ export function GrowerDev() {
           setLinkError(null);
           if (mobile) setOpen(false);
         }}/>}
+        {tab === "Trees" && <TwoTrees seed={params.seed}/>}
         {tab === "Trees" && <Trees state={look} params={params} apply={applyLook} select={loadPreset} count={count}/>}
         {exploring && <Explorer model={explorer} take={() => {
           setParams(params);

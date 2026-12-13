@@ -198,6 +198,13 @@ crate::catalogue::rows! {
             wire: 432, check: value(Site::Traits, 37, "twigForkProb"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// Annual recovery toward the lateral pitch in shade, in radians
+        /// per unit of vertical direction deficit on young lateral wood.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub limb_lift: f64 = "limbLift" "rad" Bounds::closed(0.0, 0.25) => [Grow] {
+            wire: 446, check: value(Site::Traits, 38, "limbLift"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
     }
 }
 
@@ -243,6 +250,7 @@ impl Default for FormTraits {
             twig_plagiotropy: 0.42,
             twig_light_seek: 0.55,
             twig_fork_prob: 0.82,
+            limb_lift: 0.0,
         }
     }
 }

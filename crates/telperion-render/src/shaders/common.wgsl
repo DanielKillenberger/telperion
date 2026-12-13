@@ -9,7 +9,7 @@
 struct Emitter {
     sphere: vec4f, // centre, radius
     colour: vec4f, // cycle-scaled linear radiance, irradiance gain
-    haze: vec4f,
+    haze: vec4f, // airlight, leaf lustre, throat concentration, reserved
 };
 
 struct Uniforms {

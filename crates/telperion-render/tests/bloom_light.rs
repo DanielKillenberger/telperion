@@ -12,6 +12,7 @@ fn light_is_seekable_and_each_term_changes_the_picture() {
     family.skeleton.seed = 1;
     family.supernatural.enabled = true;
     family.supernatural.flowering.set(12, 1.0);
+    family.supernatural.back_reflectance = 0.8;
     let tree = mesh::drawn(&family).unwrap();
     assert!(tree.organ.as_ref().is_some_and(|o| !o.instances.is_empty()));
     let mut renderer = Renderer::new(gpu.clone(), STILL_FORMAT);
@@ -33,6 +34,13 @@ fn light_is_seekable_and_each_term_changes_the_picture() {
     rows.reach = 0.0;
     let petals = draw(rows, 0.0);
     assert_ne!(petals, neutral);
+    let lit = rows;
+    rows.throat = 0.0;
+    assert_ne!(draw(rows, 0.0), petals);
+    rows = lit;
+    rows.lustre = 0.0;
+    assert_ne!(draw(rows, 0.0), petals);
+    rows = lit;
     rows.reach = 1.0;
     let reflected = draw(rows, 0.0);
     assert_ne!(reflected, petals);

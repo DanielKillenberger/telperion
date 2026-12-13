@@ -56,7 +56,7 @@ impl Bloom {
         out.sources[0] = Emitter {
             sphere: [centre.x, centre.y, centre.z, radius].map(|v| v as f32),
             colour: [r, g, b, p.reach as f32],
-            haze: [p.haze as f32, 0.0, 0.0, 0.0],
+            haze: [p.haze as f32, p.lustre as f32, p.throat as f32, 0.0],
         };
         out.emission = [r, g, b, self.count as f32];
         if p.fall_speed > 0.0 && p.drop_size > 0.0 {

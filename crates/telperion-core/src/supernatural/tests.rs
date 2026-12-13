@@ -203,23 +203,26 @@ fn a_family_with_the_group_off_draws_its_base_species_to_the_byte() {
     assert_ne!(mesh(&on), base);
 }
 
-/// Each of the Two Trees with the group off is the beech (fn-218 R2,
-/// fn-219 R2): every natural row of theirs is the beech preset's but the
-/// age, so at one age each draws the beech's tree to the byte, and the
-/// group changes it.
+/// Disabling light and scale retains the authored architecture of each tree.
 #[cfg(feature = "geometry")]
 #[test]
-fn the_two_trees_with_the_group_off_are_the_beech() {
-    let mut beech = Preset::EuropeanBeech.parameters();
-    beech.age = 12.0;
-    let base = mesh(&beech);
-    for preset in [Preset::Laurelin, Preset::Telperion] {
+fn the_two_trees_keep_their_own_habits_without_the_group() {
+    let mut seen = std::collections::HashSet::new();
+    for preset in [Preset::EuropeanBeech, Preset::Laurelin, Preset::Telperion] {
         let mut tree = preset.parameters();
         tree.age = 12.0;
         tree.supernatural.enabled = false;
-        assert_eq!(mesh(&tree), base, "{preset:?}");
-        tree.supernatural.enabled = true;
-        assert_ne!(mesh(&tree), base, "{preset:?}");
+        let natural = mesh(&tree);
+        assert!(seen.insert(natural), "{preset:?}");
+        let mut plain = tree.clone();
+        plain.supernatural = Supernatural::NONE;
+        assert_eq!(mesh(&plain), natural);
+        if preset != Preset::EuropeanBeech {
+            tree.supernatural.enabled = true;
+            assert_ne!(mesh(&tree), natural);
+            plain.traits.form.limb_lift = 0.;
+            assert_ne!(mesh(&plain), natural);
+        }
     }
 }
 

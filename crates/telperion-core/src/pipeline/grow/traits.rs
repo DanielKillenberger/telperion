@@ -89,6 +89,7 @@ impl GrowthTraits {
             twig_plagiotropy: f.twig_plagiotropy,
             twig_light_seek: f.twig_light_seek,
             twig_fork_prob: f.twig_fork_prob,
+            limb_lift: f.limb_lift,
         }
     }
 }
@@ -252,6 +253,7 @@ pub struct Traits {
     pub twig_plagiotropy: f64,
     pub twig_light_seek: f64,
     pub twig_fork_prob: f64,
+    pub limb_lift: f64,
 }
 
 impl Traits {

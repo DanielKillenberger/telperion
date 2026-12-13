@@ -277,7 +277,14 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         radiance = u.shoot.rgb * (shaded + direct);
     }
     if (flower && in.stalk < 0.5) {
-        radiance += u.emission.rgb;
+        let throat = u.sources[0].haze.z;
+        let rim = smoothstep(0.02, 0.96, in.coord.x);
+        radiance += u.emission.rgb * (1.0 - throat * (0.36 + 0.64 * rim) * (1.0 - 0.45 * abs(dot(geometric, eye))));
+    } else if (!flower && u.sources[0].haze.y > 0.0) {
+        // The moving blade flashes as its mirror sweeps across the crown.
+        let coating = max(select(u.leaf_reflection.w, 0.0, front), margin * u.reflectance.z);
+        let glint = smoothstep(0.15, 0.98, mirror.y);
+        radiance += u.sources[0].colour.rgb * (u.sources[0].haze.y * coating * (0.25 + 0.75 * glint));
     }
     return vec4<f32>(tone(radiance + veil(in.world)), 1.0);
 }
