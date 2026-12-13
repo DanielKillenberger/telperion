@@ -19,9 +19,9 @@ type Model = ReturnType<typeof useExplorer>;
 type Position = Pick<Model, "weights" | "move">;
 
 function percentages(weights: number[]) {
-  const parts = weights.map(w => Math.round(w * 100));
-  parts[weights.indexOf(Math.max(...weights))] += 100 - parts.reduce((a,b) => a + b);
-  return parts.map((p, i) => letters[i] + " " + p + "%");
+  const parts = weights.map(w => Math.round(w * 1000));
+  parts[weights.indexOf(Math.max(...weights))] += 1000 - parts.reduce((a,b) => a + b);
+  return parts.map((p, i) => letters[i] + " " + p / 10 + "%");
 }
 
 export function Weights({ weights }: Pick<Model, "weights">) {
@@ -87,7 +87,15 @@ function Track({ values, value }: { values: Value[]; value: Value }) {
   </span>;
 }
 
-const Inspector = memo(function Inspector({ traits, family }: { traits: Trait[]; family: Family }) {
+type Comparison = { traits: Trait[]; family: Family };
+
+function Inspector({ traits, family }: Comparison) {
+  // Changing the comparison remounts this component. Only movement
+  // within the same set of axes can defer the indicator updates.
+  return <Rows family={useDeferredValue(family)} traits={traits}/>;
+}
+
+const Rows = memo(function Rows({ traits, family }: Comparison) {
   const [selected, highlight] = useState("");
   return <section className="inspector" aria-label="Parameter differences">
     <div className="line"><strong>{traits.length} differences</strong><span>Value · Δ from A</span></div>
@@ -111,7 +119,6 @@ const Inspector = memo(function Inspector({ traits, family }: { traits: Trait[];
 
 export function Explorer({ model, take }: { model: Model; take(): void }) {
   const { ids, select, weights, move, params } = model;
-  const preview = useDeferredValue(params.family);
   const three = weights.length === 3;
   return <div className="explorer">
     <div className="line modes">
@@ -136,6 +143,6 @@ export function Explorer({ model, take }: { model: Model; take(): void }) {
     <div className="line commit"><span>Fixed seed {params.seed}</span>
       <button className="accent" onClick={take}>Take into Dials →</button>
     </div>
-    <Inspector key={ids.slice(0,weights.length).join()} family={preview} traits={model.traits}/>
+    <Inspector key={ids.slice(0,weights.length).join()} family={params.family} traits={model.traits}/>
   </div>;
 }

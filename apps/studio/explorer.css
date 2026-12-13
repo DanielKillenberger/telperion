@@ -92,3 +92,12 @@
   .gd.open.exploring aside:not([hidden]) { height:53% }
   .gd.open.exploring .gd-canvas { height:calc(47% - 163px) }
 }
+@media (max-width:960px) and (max-height:750px) {
+  .gd.open.exploring .gd-canvas { height:calc(45% - 163px) }
+}
+@media (max-width:960px) and (max-height:620px) {
+  .gd.open.exploring { --side:min(46vw,376px) }
+  .gd.open.exploring aside:not([hidden]) { left:auto;top:132px;width:var(--side);height:auto }
+  .gd.open.exploring .gd-canvas { height:max(160px,100% - 163px) }
+  .exploring .tabs { flex-wrap:wrap }
+}

@@ -124,6 +124,12 @@ export function GrowerDev() {
     }
   });
   const [edited, setParams] = useState<GrowerParams>(initialLink.params);
+  const [restore, setRestore] = useState(OPENING_PARAMS);
+  // Preview submissions also update working. Only promote a successful
+  // build to the recovery point once it belongs to the editor.
+  useEffect(() => {
+    if (working === edited) setRestore(edited);
+  }, [working, edited]);
   const explorer = useExplorer(edited.seed);
   const exploring = tab === "Explore";
   const params = exploring ? explorer.params : edited;
@@ -213,8 +219,8 @@ export function GrowerDev() {
 
   useEffect(() => {
     if (!ready) return;
-    stageRef.current?.setView(view);
-  }, [view, ready]);
+    stageRef.current?.setView(exploring ? "whole" : view);
+  }, [view, ready, exploring]);
 
   useEffect(() => {
     if (!ready) return;
@@ -361,11 +367,11 @@ export function GrowerDev() {
       {buildError && <div role="alert" className="glass">{buildError}
         {refused && <button className="accent" onClick={() => {
           if (exploring) setTab("Studio");
-          else applyLook({ ...(working ?? OPENING_PARAMS) });
+          applyLook({ ...restore });
           setBuildError(null);
           setRefused(false);
           setLoadAttempt(n => n + 1);
-        }}>Restore {(exploring ? edited : working ?? OPENING_PARAMS).family.age}y tree</button>}
+        }}>Restore {restore.family.age}y tree</button>}
         <button onClick={() => setLoadAttempt(n => n + 1)}>Retry build</button>
       </div>}
     </div>
