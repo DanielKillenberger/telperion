@@ -94,7 +94,7 @@ export function branch(history: Step[], head: number, params: GrowerParams, note
 
 export type Tool =
   | { tool:"get_dials"; filter?:string }
-  | { tool:"apply_patch"; set:Patch; source?:string | Citations; note?:string }
+  | { tool:"apply_patch"; set:Patch; source?:string }
   | { tool:"capture_view" }
   | { tool:"revert_to_step"; step:number };
 
@@ -113,7 +113,7 @@ export async function execute(call: Tool, tools: Tools, expected: number) {
     case "get_dials": return { result:getDials(tools.params(),call.filter) };
     case "apply_patch": {
       const {params, rows} = applyPatch(tools.params(),call.set,call.source);
-      await tools.apply(params,rows,call.note);
+      await tools.apply(params,rows);
       break;
     }
     case "capture_view": return {result:"Current tree is last image", image:await tools.capture()};

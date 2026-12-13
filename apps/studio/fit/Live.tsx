@@ -45,6 +45,7 @@ export function Live({ fit, stage }: { fit: FitSession; stage: Stage }) {
     setView: view => props.current.stage.setView(view),
     reframe: () => props.current.stage.reframe(),
     notes: () => props.current.notes,
+    visible: () => document.visibilityState !== "hidden",
   }));
   useEffect(() => () => link.current?.close(), []);
 
@@ -74,6 +75,7 @@ export function Live({ fit, stage }: { fit: FitSession; stage: Stage }) {
   return <section className="fit-card" aria-labelledby="fit-live">
     <h3 id="fit-live">Connect Claude / ChatGPT / agent</h3>
     <p>Use your Claude Pro, ChatGPT Plus, or coding agent — no API key needed.</p>
+    {created && <p>Keep this tab visible beside your AI chat: browsers pause drawing in background tabs.</p>}
     {!created ? <button className="accent" disabled={busy} onClick={start}>{busy ? "Starting…" : "Start live session"}</button> : <>
       <div className="line">
         <span className="fit-pill" data-kind={status.kind} role="status">{pill(status)}</span>
@@ -102,7 +104,8 @@ export function Live({ fit, stage }: { fit: FitSession; stage: Stage }) {
           <li><strong>Claude.ai</strong> Settings → Connectors → Add custom connector, paste the URL.</li>
           <li><strong>ChatGPT</strong> Settings → Apps &amp; Connectors → Advanced → Developer mode, then Create with the URL and no authentication.</li>
           <li><strong>Claude Code</strong> <code>claude mcp add --transport http telperion {url}</code></li>
-          <li><strong>Codex</strong> add <code>[mcp_servers.telperion] url = "{url}"</code> to <code>~/.codex/config.toml</code></li>
+          <li><strong>Codex</strong> add to <code>~/.codex/config.toml</code>:
+            <pre>{`[mcp_servers.telperion]\nurl = "${url}"`}</pre></li>
           <li><strong>Cursor</strong> Settings → MCP → Add, with <code>{`{"url": "${url}"}`}</code></li>
         </ul>
       </details>

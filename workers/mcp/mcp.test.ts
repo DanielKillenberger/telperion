@@ -105,6 +105,7 @@ function studio(image = "data:image/webp;base64," + "A".repeat(4000)) {
     setView: next => { view = next; },
     reframe: () => { shot.reframes++; },
     notes: () => "Field notes: https://example.org/beech",
+    visible: () => true,
   };
   return { host, steps, shot };
 }
@@ -163,6 +164,23 @@ describe("MCP endpoint", () => {
     const big = await w.fetch("/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping", params: { pad: "x".repeat(70_000) } }) });
     expect(big.status).toBe(413);
     expect((await w.call("telperion_get_tree", { session_code: "nope" })).isError).toBe(true);
+    const post = (body: string) => w.fetch("/mcp", { method: "POST", body });
+    const wrongMethod = await post('{"jsonrpc":"2.0","id":1,"method":42}');
+    expect(wrongMethod.status).toBe(400);
+    expect(await wrongMethod.json()).toMatchObject({ id: 1, error: { code: -32600 } });
+    expect((await (await post('{"jsonrpc":"2.0","id":{},"method":"ping"}')).json()).error.code).toBe(-32600);
+    expect((await post('{"jsonrpc":"2.0","id":7,"result":{}}')).status).toBe(202);
+  });
+
+  it("refuses a non-finite number before it can reach the tab as null", async () => {
+    const w = world();
+    const { created, steps } = await live(w);
+    const body = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"telperion_patch_tree","arguments":
+      {"session_code":"${created.sessionCode}","note":"x","patch":{"/supernatural/material/leafFrontRed":1e400}}}}`;
+    const response = await w.fetch("/mcp", { method: "POST", body });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.message).toContain("finite");
+    expect(steps).toHaveLength(1);
   });
 });
 
@@ -225,6 +243,28 @@ describe("Live round trip", () => {
     expect(result.isError).toBeUndefined();
     expect(result.content.some((c: { type: string }) => c.type === "image")).toBe(false);
     expect(result.content[1].text).toContain("screenshot_too_large");
+  });
+
+  it("forwards only a valid image and counts its other fields against the cap", async () => {
+    const w = world();
+    const { created } = await live(w);
+    const { object, state: s } = w.at(created.sessionCode);
+    const server = s.sockets[0];
+    for (const [image, note] of [[{ mimeType: "x".repeat(70_000), data: "AAAA" }, "screenshot_invalid"],
+      [{ mimeType: "text/html", data: "AAAA" }, "screenshot_invalid"]] as const) {
+      server.deliver = message => {
+        const { id } = JSON.parse(message);
+        object.webSocketMessage(server, JSON.stringify({ type: "result", id, ok: true, result: { step: 0 }, image }));
+      };
+      const result = await w.call("telperion_get_tree", { session_code: created.sessionCode });
+      expect(result.content.some((c: { type: string }) => c.type === "image")).toBe(false);
+      expect(result.content[1].text).toContain(note);
+    }
+    server.deliver = message => {
+      const { id } = JSON.parse(message);
+      object.webSocketMessage(server, JSON.stringify({ type: "result", id, ok: true, result: {}, pad: "x".repeat(70_000) }));
+    };
+    expect(text(await w.call("telperion_get_tree", { session_code: created.sessionCode }))).toContain("reply_too_large");
   });
 
   it("refuses a reply over 64 KiB", async () => {

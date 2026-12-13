@@ -44,3 +44,4 @@
 .fit-field code { font-size:13px;overflow-wrap:anywhere }
 .fit details.fit-dev { color:var(--muted) }
 .fit label.fit-field { color:inherit;row-gap:4px }
+.fit-card pre { margin:6px 0 0;font:12px/1.5 ui-monospace,monospace;color:var(--accent);white-space:pre-wrap;overflow-wrap:anywhere }

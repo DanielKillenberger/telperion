@@ -187,6 +187,8 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
     },
     async apply(next,rows,note = "Fit") {
       const {steps,head} = active.current;
+      // One edit grows at a time, whoever sent it, so each starts from a committed step.
+      if (current.current !== steps[head].params) throw Error("pending · Wait for the edit in progress to finish.");
       const previous = current.current;
       show(next);
       try {

@@ -12,7 +12,7 @@ import {
   type Call, type Created, type Image, type Reply,
 } from "../../../workers/mcp/src/protocol";
 import { sourceTree } from "../trees";
-import { changes, execute, type Step, type Tools } from "./tools";
+import { applyPatch, changes, execute, type Step, type Tools } from "./tools";
 
 export interface Host {
   tools: Tools;
@@ -22,6 +22,8 @@ export interface Host {
   /** Frames the camera on the next tree, as a preset or age change does by hand. */
   reframe(): void;
   notes(): string;
+  /** False while the tab is hidden, where the browser pauses drawing. */
+  visible(): boolean;
 }
 
 export type Status =
@@ -88,13 +90,15 @@ const HINTS: Record<string, string> = {
   "no-iteration": "Pick a step from telperion_get_tree's timeline.",
   "build-refused": "The generator refused this tree; revert or choose other values.",
   "stale-step": "The tree changed while this ran; call telperion_get_tree and try again.",
-  "render-timeout": "The tree is still growing, or Studio is on its Blend tab. Call telperion_get_tree again in a moment.",
+  "still-growing": "Studio is still growing this tree, or is on its Blend tab. An edit becomes a new step when its build finishes; call telperion_get_tree in a moment and do not send it again.",
+  "pending": "An earlier edit is still growing; call telperion_get_tree in a moment.",
+  "studio-hidden": "The Studio tab is in the background, where the browser pauses its drawing. Ask the user to keep Tree Studio visible, for example beside this chat, then try again.",
 };
 
 function explain(error: unknown) {
   const text = error instanceof Error ? error.message : String(error);
   const hint = HINTS[text.split(" ")[0]];
-  return hint ? `${text}. ${hint}` : text;
+  return hint ? `${text.replace(/\.$/, "")}. ${hint}` : text;
 }
 
 const VIEWS: View[] = ["whole", "bare", "leaf"];
@@ -151,16 +155,17 @@ async function run(host: Host, call: Call) {
   const { tools } = host;
   const args = call.args;
   if (host.live().paired) throw Error("paired · Studio is paired with the local CLI bridge; ask the user to disconnect it");
+  if (call.tool === "telperion_get_tree") return args.include_screenshot !== false;
+  if (!host.visible()) throw Error("studio-hidden");
   switch (call.tool) {
-    case "telperion_get_tree": return args.include_screenshot !== false;
     case "telperion_patch_tree": {
       const { citations } = args;
       if (citations !== undefined && (typeof citations !== "object" || !citations || Array.isArray(citations))) {
         throw Error("citations must be an object of path to source");
       }
       const note = typeof args.note === "string" && args.note.trim() ? args.note.trim().slice(0, 200) : "edit";
-      await execute({ tool: "apply_patch", set: args.patch as never, source: citations as never, note: "AI · " + note },
-        tools, tools.head());
+      const { params, rows } = applyPatch(tools.params(), args.patch as never, citations as never);
+      await tools.apply(params, rows, "AI · " + note);
       return true;
     }
     case "telperion_set_view": {
@@ -182,7 +187,7 @@ async function run(host: Host, call: Call) {
 
 function deadline<T>(work: Promise<T>, ms: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error("render-timeout")), ms); });
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error("still-growing")), ms); });
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
@@ -193,7 +198,8 @@ export async function answer(host: Host, call: Call): Promise<Reply> {
     const shoot = await deadline(run(host, call), CALL_TIMEOUT_MS - 2000);
     let image: Image | undefined;
     let missing = "";
-    if (shoot) {
+    if (shoot && !host.visible()) missing = "unavailable: " + explain(Error("studio-hidden"));
+    else if (shoot) {
       try {
         const url = await deadline(host.tools.capture(encode), 5000);
         image = { mimeType: url.slice(5, url.indexOf(";")), data: url.slice(url.indexOf(",") + 1) };
@@ -229,7 +235,8 @@ export function connect(created: Created, host: Host, status: (status: Status) =
   const socket = open(created.wsUrl, [SUBPROTOCOL, created.hostToken]);
   let queue = Promise.resolve();
   let keepalive: ReturnType<typeof setInterval> | undefined;
-  let closed = false;
+  // Set once the socket closes either way: queued calls and late status stop.
+  let ended = false;
   socket.onopen = () => {
     status({ kind: "waiting" });
     keepalive = setInterval(() => { if (socket.readyState === 1) socket.send("ping"); }, KEEPALIVE_MS);
@@ -240,21 +247,24 @@ export function connect(created: Created, host: Host, status: (status: Status) =
     try { call = JSON.parse(data); } catch { return; }
     if (call?.type !== "call") return;
     queue = queue.then(async () => {
+      if (ended) return;
       status({ kind: "working", tool: call.tool });
       const reply = await answer(host, call);
-      if (socket.readyState === 1) socket.send(JSON.stringify(reply));
+      if (ended || socket.readyState !== 1) return;
+      socket.send(JSON.stringify(reply));
       const edits = call.tool !== "telperion_get_tree" && reply.ok;
       status(edits ? { kind: "applied", step: host.live().head } : { kind: "waiting" });
     });
   };
   socket.onclose = ({ code }) => {
     clearInterval(keepalive);
-    if (closed) return;
+    if (ended) return;
+    ended = true;
     status({ kind: "offline", reason: code === 4000 ? "expired" : code === 4001 ? "replaced" : "disconnected" });
   };
   return {
     close() {
-      closed = true;
+      ended = true;
       clearInterval(keepalive);
       socket.close(1000);
     },

@@ -26,8 +26,16 @@ async function mcp(request: Request, env: Env) {
   if (Number(request.headers.get("Content-Length") ?? 0) > JSON_MAX) return rpcError(-32600, "Request body over 64 KiB", 413);
   const text = await request.text();
   if (byteLength(text) > JSON_MAX) return rpcError(-32600, "Request body over 64 KiB", 413);
+  // 1e400 parses to Infinity and would reach the tab as null, which clears an optional row.
+  let finite = true;
   let message;
-  try { message = JSON.parse(text); } catch { return rpcError(-32700, "Parse error", 400); }
+  try {
+    message = JSON.parse(text, (_, value) => {
+      if (typeof value === "number" && !Number.isFinite(value)) finite = false;
+      return value;
+    });
+  } catch { return rpcError(-32700, "Parse error", 400); }
+  if (!finite) return rpcError(-32600, "Invalid Request: numbers must be finite", 400);
   return handle(env, message);
 }
 

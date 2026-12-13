@@ -134,7 +134,12 @@ export async function handle(env: Env, message: Message): Promise<Response> {
     return error(null, -32600, "Invalid Request: send one JSON-RPC 2.0 object", 400);
   }
   const { id, method, params } = message;
-  if (id === undefined || typeof method !== "string") return new Response(null, { status: 202 });
+  // A response from the client needs no answer; a notification gets none.
+  if (method === undefined && ("result" in message || "error" in message)) return new Response(null, { status: 202 });
+  const named = typeof id === "string" || typeof id === "number";
+  if (typeof method !== "string") return error(named ? id : null, -32600, "Invalid Request: method must be a string", 400);
+  if (id === undefined) return new Response(null, { status: 202 });
+  if (!named) return error(null, -32600, "Invalid Request: id must be a string or number", 400);
   switch (method) {
     case "initialize": {
       const asked = params?.protocolVersion;

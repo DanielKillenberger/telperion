@@ -116,12 +116,15 @@ export class StudioSession {
     if (!reply.ok) return finish({ ok: false, error: String(reply.error).slice(0, 2000) });
     const { image, result } = reply;
     let note: string | undefined;
-    let kept = image;
-    if (image && (typeof image.data !== "string" || base64Bytes(image.data) > SCREENSHOT_MAX)) {
-      kept = undefined;
-      note = "screenshot_too_large: the tab's screenshot exceeded 256 KiB and was dropped.";
+    let kept: Image | undefined;
+    if (image !== undefined) {
+      const valid = typeof image?.data === "string" && /^image\/(webp|jpeg|png)$/.test(String(image?.mimeType));
+      if (!valid) note = "screenshot_invalid: the tab's screenshot was not a WebP, JPEG or PNG and was dropped.";
+      else if (base64Bytes(image.data) > SCREENSHOT_MAX) note = "screenshot_too_large: the tab's screenshot exceeded 256 KiB and was dropped.";
+      else kept = { mimeType: image.mimeType, data: image.data };
     }
-    if (byteLength(JSON.stringify(result ?? null)) > JSON_MAX) {
+    // Everything but the screenshot's bytes counts against the JSON cap.
+    if (byteLength(JSON.stringify({ ...reply, image: kept && { mimeType: kept.mimeType } })) > JSON_MAX) {
       return finish({ ok: false, error: "reply_too_large: the tab's reply exceeded 64 KiB." });
     }
     finish({ ok: true, result, image: kept, note });

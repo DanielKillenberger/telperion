@@ -89,7 +89,10 @@ try {
         const started = Date.now();
         const valid = summary(await rpc('telperion_patch_tree', { session_code: code, patch: { '/traits/form/shootMaxM': 1.6 }, note: 'longer shoots' }));
         log(`${label}: valid patch with renderer held, after ${Math.round((Date.now() - started) / 1000)} s: ${valid.isError ? valid.state : 'step ' + valid.state.step}`);
+        const second = summary(await rpc('telperion_patch_tree', { session_code: code, patch: { '/traits/form/shootMaxM': 1.2 }, note: 'again' }));
+        log(`${label}: second patch while the first grows: ${second.isError ? second.state : 'step ' + second.state.step}`);
         await fit.locator('details').filter({ hasText: 'How to add the MCP URL' }).locator('summary').click();
+        log(`${label}: Codex snippet: ${JSON.stringify(await fit.locator('pre').innerText())}`);
         await page.screenshot({ path: new URL(`${label}-5-connect-guide.png`, OUT).pathname });
       }
     } else {

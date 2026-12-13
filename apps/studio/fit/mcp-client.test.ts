@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { OPENING_PARAMS, type GrowerParams } from "@telperion/render/params";
 import type { View } from "@telperion/render";
 import { answer, connect, encode, mcpUrl, prompt, type Host, type Open, type Status } from "./mcp-client";
 import { branch, type Step } from "./tools";
 import type { Call, Created } from "../../../workers/mcp/src/protocol";
 
-function host({ paired = false, capture = async () => "data:image/jpeg;base64,QUJD" } = {}) {
+afterEach(() => vi.useRealTimers());
+
+function host({ paired = false, capture = async () => "data:image/jpeg;base64,QUJD", visible = true, delay = 5 } = {}) {
   let head = 0;
   let view: View = "whole";
   const steps: Step[] = [branch([], 0, OPENING_PARAMS, "Starting tree")];
@@ -16,7 +18,7 @@ function host({ paired = false, capture = async () => "data:image/jpeg;base64,QU
       params: () => steps[head].params,
       async apply(params: GrowerParams, rows, note) {
         order.push("apply " + note);
-        await new Promise(resolve => setTimeout(resolve, 5));
+        await new Promise(resolve => setTimeout(resolve, delay));
         steps.push(branch(steps, head, params, note ?? "Fit", rows));
         head = steps.length - 1;
       },
@@ -28,6 +30,7 @@ function host({ paired = false, capture = async () => "data:image/jpeg;base64,QU
     setView: next => { view = next; },
     reframe: () => order.push("reframe"),
     notes: () => "",
+    visible: () => visible,
   };
   return { tab, steps, order };
 }
@@ -70,6 +73,23 @@ describe("MCP client", () => {
     expect(paired.ok ? "" : paired.error).toMatch(/^paired · /);
     const patched = await answer(tab, call("telperion_patch_tree", { patch: {}, note: "x" }));
     expect(patched.ok ? "" : patched.error).toBe("empty-patch. Give at least one path in patch.");
+  });
+
+  it("asks for a visible tab before an edit, and reports a slow build as still growing", async () => {
+    const hidden = host({ visible: false });
+    const patch = await answer(hidden.tab, call("telperion_patch_tree", { patch: { "/traits/form/shootMaxM": 1 }, note: "a" }));
+    expect(patch.ok ? "" : patch.error).toMatch(/^studio-hidden\. The Studio tab is in the background/);
+    expect(hidden.steps).toHaveLength(1);
+    const look = await answer(hidden.tab, call("telperion_get_tree"));
+    expect(look).toMatchObject({ ok: true, result: { step: 0, screenshot: expect.stringMatching(/^unavailable: studio-hidden/) } });
+    expect("image" in look).toBe(false);
+
+    vi.useFakeTimers();
+    const slow = host({ delay: 60_000 });
+    const pending = answer(slow.tab, call("telperion_patch_tree", { patch: { "/traits/form/shootMaxM": 1 }, note: "a" }));
+    await vi.advanceTimersByTimeAsync(23_000);
+    const reply = await pending;
+    expect(reply.ok ? "" : reply.error).toMatch(/^still-growing\. .*becomes a new step when its build finishes/);
   });
 
   it("shrinks the capture to a bounded WebP, falls back to JPEG, and refuses what cannot fit", () => {
@@ -119,5 +139,27 @@ describe("MCP client", () => {
       { kind: "applied", step: 1 }, { kind: "working", tool: "telperion_patch_tree" }, { kind: "applied", step: 2 }]);
     wire.onclose!({ code: 4000 });
     expect(statuses.at(-1)).toEqual({ kind: "offline", reason: "expired" });
+  });
+
+  it("drops queued calls and late status once the session closes", async () => {
+    const { tab, order } = host({ delay: 20 });
+    let wire!: ReturnType<Open>;
+    const sent: string[] = [];
+    const open: Open = () => (wire = { readyState: 1, send: data => { sent.push(data); }, close() {},
+      onopen: null, onmessage: null, onclose: null });
+    const statuses: Status[] = [];
+    const created: Created = { sessionCode: "K7M4-Q2P9", hostToken: "t", wsUrl: "wss://x/ws", mcpUrl: "https://x/mcp", expiresAt: 0 };
+    const link = connect(created, tab, s => statuses.push(s), open);
+    wire.onopen!();
+    const path = "/traits/form/shootMaxM";
+    wire.onmessage!({ data: JSON.stringify({ ...call("telperion_patch_tree", { patch: { [path]: 1 }, note: "a" }), id: "a" }) });
+    wire.onmessage!({ data: JSON.stringify({ ...call("telperion_patch_tree", { patch: { [path]: 2 }, note: "b" }), id: "b" }) });
+    await new Promise(resolve => setTimeout(resolve, 5));
+    wire.onclose!({ code: 1006 });
+    link.close();
+    await new Promise(resolve => setTimeout(resolve, 60));
+    expect(order).toEqual(["apply AI · a"]);
+    expect(sent.filter(s => s !== "ping")).toEqual([]);
+    expect(statuses.at(-1)).toEqual({ kind: "offline", reason: "disconnected" });
   });
 });
