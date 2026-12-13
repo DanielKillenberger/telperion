@@ -46,3 +46,26 @@ rebased draw had 595,095 foliage instances. The last substantial branch
 starts at 39.338 m on a 39.507 m tree. The woody radius measured
 5.915 m and 2.812 m in the top fifth. Seed 1 measured 5.819 m and
 2.740 m respectively. All age-80 heights matched the [earlier measurements](../old-tree-creep-and-crown-equilibrium/RESULT.md).
+
+## Package and gate
+
+The Node v26.13.1 package run passed all 24 shipped cases at or below
+3,584 MiB and reproduced the named refusal and recovery above. Both
+guards passed. The initial gate on f7639af7b passed 1,336 of 1,337
+nextest cases and all 148 core tests without geometry.
+
+The additional GPU failure reproduced in a standalone run of
+`cargo test --profile ci -p telperion-render --test curve a_view_past -- --nocapture`.
+The device produced 14,013 vertices, 468 tube triangles and 10,056 ribbon
+triangles. The reference produced 14,016, 474 and 10,056 respectively.
+At 40 × 30 and scale 4, 14 vertices at the front and 13,997 at the back
+match. The second trunk ring at 0.34 m is a triangle on the GPU and a
+hexagon on the CPU.
+
+The ring radius is 0.194348706 m or 1.843293 pixels. Its near-vertical
+axis gives a gravity ellipse contribution of 5.27393 × 10⁻¹⁰. Adding
+this to one in f32 rounds to one, so the device checks only circular
+demand (2.8674 sides). The CPU's f64 retains the correction and checks
+the curvature bound (3.0160 sides). This explains the one-ring change.
+The proposed correction is to test the positive contribution before
+adding it to one. No tolerance or camera change is needed.

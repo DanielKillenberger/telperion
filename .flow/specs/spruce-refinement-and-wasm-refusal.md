@@ -47,8 +47,21 @@ wrapper. Passing the probe by argument took ten seconds. The native
 render waited about twenty seconds for a Cargo build lock. Sequence
 builds that share a target. Both are local workflow issues.
 
+## Review
+
+The returning Main Codex reviewer inspected all three lenses on the
+rebased range. The read-only sandbox could not acquire the queue lock,
+so the review was static and the builder ran the queued checks.
+The reviewer flagged a pre-existing reference to age 118 in
+`docs/native-entry.md` as informational. The fixture previously used 70.
+
+Flow-Review: f7639af7bd05d3f72fbfd20f197f0c0aae867148 SHIP round=4 by=openai/gpt-6.3-astra family=same lenses=1/1 declined=-
+
 ## Digest
 
 Preserve the foliage on existing coarse wood and exercise real memory
 pressure. R1 covers contact and counts, R2 covers refusal and recovery,
-and R3 covers the mature crown and release checks. No open questions.
+and R3 covers the mature crown and release checks. The gate passed
+package, core, Wasm, Jev and Node. Only the renderer failed. The host
+owns the decision to extend scope to the GPU curve shader for the
+measured ring discrepancy.
