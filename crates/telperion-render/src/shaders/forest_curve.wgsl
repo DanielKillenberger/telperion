@@ -477,8 +477,16 @@ fn emit_ring_vertices(
         }
         let w = r * prof;
         let nw = nr * prof;
-        let nrm = normalize(rad * nw - around * (nr * turn) - frame[2] * (nw * slope * prof));
-        write_vertex(v_start + k, p.centre + rad * w, nrm, p.along, angle, w, clear, tree_id, local_limb);
+        var nrm = normalize(rad * nw - around * (nr * turn) - frame[2] * (nw * slope * prof));
+        let position = p.centre + rad * w;
+        if (is_surface_root) {
+            let axis = vec3(position.x, 0.0, position.z);
+            let scale = length(axis) / max(p.radius, 1e-6);
+            let blend = 0.94 * (1.0 - smoothstep(3.2, 7.0, scale));
+            let flare = normalize(axis + vec3(0.0, 0.26 * length(axis) + 1e-6, 0.0));
+            nrm = normalize(mix(nrm, flare, blend));
+        }
+        write_vertex(v_start + k, position, nrm, p.along, angle, w, clear, tree_id, local_limb);
     }
 }
 

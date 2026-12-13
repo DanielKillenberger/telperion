@@ -873,6 +873,13 @@ fn geometry_hygiene_ring_parity_oval_shape_and_sloped_ground_callback() {
                         (s.position.x - c0.position.x).hypot(s.position.z - c0.position.z) < 1e-6
                     })
                     .unwrap_or_else(|| panic!("{label}: missing parent station at fork d_f={d_f}"));
+                let q_parent = p_at.position.y / p_at.radius;
+                for sample in &child.samples {
+                    assert!(
+                        sample.position.y / sample.radius <= q_parent + 1e-9,
+                        "{label}: fork emerges above the parent at {d_f}"
+                    );
+                }
                 let a_child = a_emit(c0);
                 let a_parent = a_emit(p_at);
                 let keep_i = (1.0 - rho_f).sqrt();

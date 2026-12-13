@@ -245,7 +245,10 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let colour = saturate(albedo * plate * mottle * grain * stain) * (1.0 - 0.28 * damp);
 
     let foot = 1.0 - smoothstep(0.0, 0.22 + in.radius, above);
-    let contact = max(foot, socket_contact(base_normal, dx, dy, nx, ny, in.radius));
+    // The concave flare at ground level is open to the sky. Its broad
+    // change in slope is not the narrow cavity of a branch socket.
+    let socket = socket_contact(base_normal, dx, dy, nx, ny, in.radius);
+    let contact = max(foot, socket * smoothstep(1.8, 3.5, above / max(in.radius, 1e-6)));
     let visibility = sample.cavity * (1.0 - u.bark_colour_detail.z * contact);
     // A curled rim stands proud of the peeled face. Shade its actual
     // filtered plate slope alongside the impressed pore.

@@ -182,13 +182,7 @@ pub(super) fn rings_mode(
     let height = height.max(1e-6);
     let rounds = angular::Rounds::new(segments, params)?;
     let distance = distances(tree)?;
-    let root_along = tree
-        .roots
-        .iter()
-        .flat_map(|r| &r.samples)
-        .map(|s| s.along)
-        .fold(0.0_f64, f64::max);
-    out.along = distance.iter().copied().fold(0.0, f64::max).max(root_along);
+    out.along = distance.iter().copied().fold(0.0, f64::max);
     let at = Swept {
         tree,
         height,
@@ -199,6 +193,11 @@ pub(super) fn rings_mode(
     };
     let longest = at.longest()?;
     let mut scratch = Scratch::new(longest)?;
+    // The packed mesh scales both stem and root distances by this same maximum.
+    for path_id in paths.runs.len()..at.run_count() {
+        let (samples, _) = scratch.sweep(at, path_id);
+        out.along = out.along.max(samples.last().unwrap().d);
+    }
     let curve = traced.filter(|_| sweep.drawn).map(|t| &t.curve);
     let ordered = if let Some(traced) = traced.filter(|_| sweep.drawn) {
         let mut order = reserved(traced.order.len())?;
@@ -372,6 +371,19 @@ impl Scratch {
             seed(at.tree, at.paths, &at.paths.runs[path_id])
         };
         frames(&self.samples, &mut self.directions, &mut self.frame, seed);
+        if at.is_root(path_id) {
+            // A tight downward bend swings the crest much farther than its axis.
+            // Lay bark over the longer of the two chords, keeping the centreline
+            // metric on the inside of a bend where the crest contracts.
+            let mut prev = self.samples[0];
+            let mut crest = prev.p + self.frame[0].0 * prev.r;
+            for (s, &(up, _)) in self.samples.iter_mut().zip(&self.frame).skip(1) {
+                let next = s.p + up * s.r;
+                s.d = prev.d + s.p.distance(prev.p).max(next.distance(crest));
+                prev = *s;
+                crest = next;
+            }
+        }
         if let Some(shape) = at.section(path_id) {
             section::square(shape, &mut self.frame);
         }

@@ -365,7 +365,18 @@ impl Curve {
         let width = p.radius * profile;
         let normal =
             radial * width - around * (p.radius * turn) - tangent(p) * (width * slope * profile);
-        (p.centre + radial * width, normal.normalized())
+        let position = p.centre + radial * width;
+        let mut normal = normal.normalized();
+        if root {
+            // Close to the stem the ridge shares the flare's outward normal.
+            // Fade to the root's own oval over the width of the shoulder.
+            let axis = Vec3::new(position.x, 0.0, position.z);
+            let scale = axis.length() / p.radius.max(1e-6);
+            let blend = 0.94 * (1.0 - crate::math::smoothstep(3.2, 7.0, scale));
+            let flare = (axis + Vec3::Y * (0.26 * axis.length() + 1e-6)).normalized();
+            normal = (normal * (1.0 - blend) + flare * blend).normalized();
+        }
+        (position, normal)
     }
 }
 

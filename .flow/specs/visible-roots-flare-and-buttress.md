@@ -9,7 +9,7 @@ Trees in Telperion meet the ground with a circular trunk flare alone, leaving ma
 
 ## Acceptance Criteria
 
-- **R1. Continuous tree-space rows (`/traits/roots/*`, wire IDs 446–452).** Add seven linear-blended `RootTraits` rows under `GrowthTraits::roots`, dormant by default at `plate = 0`:
+- **R1. Continuous tree-space rows (`/traits/roots/*`, wire IDs 449–455).** Add seven linear-blended `RootTraits` rows under `GrowthTraits::roots`, dormant by default at `plate = 0`:
   - `plate` (`0..=1`, default `0`): share of stem bending capacity carried by surface laterals; `plate = 0` or `count = 0` emits zero root runs and produces byte-identical output to base (`origin/master`) on `date-palm` and `Family::default()`.
   - `count` (`0..=16`, default `6.5`): real-valued major laterals placed at golden-angle azimuths `θ_k = θ_seed + k · 137.5° ± 11°` with fractional presence `p_k = clamp(count - k, 0, 1)`.
   - `buttress` (`0..=30`, default `1.0`): section height-over-width ratio at the trunk collar minus 1 (`α = 1 + buttress`).
@@ -30,7 +30,9 @@ Trees in Telperion meet the ground with a circular trunk flare alone, leaving ma
 
 - **R6. Motion, LOD, and no-geometry compliance.** Root limbs carry `compliance = 0` in `MotionHierarchy` and attach rigidly to the trunk base in `WindSolver`; root vertices at `y <= 0` remain stationary (`0 mm` drift) at wind strength `1.0`, and above-ground collar ridge vertices track the trunk at their height within `1 mm`. Existing LOD cluster error ladders and forest ribbon fade apply unchanged. `cargo build` and `cargo test --lib` on `telperion-core --no-default-features`, `generation_limit_guard`, `compile_size`, and `node scripts/artifact-budgets.mjs` all pass.
 
-- **R7. Preset calibration and visual evidence.** Calibrate shipped presets (`oregon-white-oak`, `european-beech`, `silver-birch`, `norway-spruce`, `ordinary`, plus `telperion`/`laurelin` matching `european-beech` when `/supernatural/enabled = false`, and `date-palm` byte-identical at `plate = 0`). Update `docs/pipeline.md`. Capture visual evidence stills (close-up oak 120 collar, beech 120 ground-level grazing, oak 10/40/120 progression, and all 8 preset collars) when GPU VRAM permits, or record VRAM block plainly.
+- **R7. Preset calibration and visual evidence.** Calibrate shipped presets (`oregon-white-oak`, `european-beech`, `silver-birch`, `norway-spruce`, `ordinary`, plus the distinct fluted `telperion` and `laurelin` of PR #207, and `date-palm` byte-identical at `plate = 0`). Update `docs/pipeline.md`. Capture visual evidence stills (close-up oak 120 collar, beech 120 ground-level grazing, oak 10/40/120 progression, and all 8 preset collars) when GPU VRAM permits, or record VRAM block plainly.
+
+- **R8, owner close-up check.** Inspect oak 10/40/120, grazing beech 120 and all eight presets at 1024 × 768. The collar should sweep into the stem, bark should keep its scale through that bend and curved laterals should enter the soil before the terminal cone.
 
 ## Boundaries
 
@@ -46,3 +48,10 @@ Trees in Telperion meet the ground with a circular trunk flare alone, leaving ma
 - **Root oval clamp:** Clamping emitter half-width `a = clamp((r - y) / 0.6, r / 32, r)` matches `1 + max(buttress) = 31` with headroom and prevents division by zero or NaN when `y >= r` (for example on uphill terrain callbacks).
 - **Wind anchoring:** Clamping trunk cantilever `p0.y >= 0` in `WindSolver`, mapping root runs onto the trunk limb (`limb 0`), and evaluating trunk cantilever coordinate `s = clamp(pos.y * inv_len, 0, 1)` on ground-rooted limbs keeps all `y <= 0` vertices exactly stationary while locking ridge vertices (`y > 0`) to the trunk at their height.
 - **2026-12-13 (Host, R3 S9 Option A):** Under the zero-extra-word emitter rule `a = clamp((r - y) / 0.6, r / 32, r)`, a single ring's centerline height `y` and emitted aspect `α = b / a` are algebraically coupled. Keep `y_collar = b · (1 - 0.6 / (1 + buttress))` unconditionally at `d_collar` so `b / a_emitted == 1 + buttress` and `Σ a_emitted · b² == plate · r0³` hold to `1e-9` across all `(buttress, exposure)` with `C^∞` continuity at `buttress = 0`, zero piecewise kink, and zero new GPU buffers or per-point words; `exposure` controls outward buttress-ridge drop scale and lateral surface root elevation past the collar, while `plate = 0` is the dormant zero-root point.
+- **13 Dec 2026, PR #204 polish.** PR #207 already occupies wires 446–448 and gives each legend its own form even with light disabled. R1 now appends 449–455. The owner's request for distinct root calibration on the new silver and amber trunks supersedes R7's old beech equality. The same seven rows remain available on every preset.
+- The rebased oak 120 test measured a 3.729× maximum ratio of swept crest chord to centreline distance. The sweep may extend the bark distance to cover the crest, preserving the anatomical centreline in RootSample. R2–R6 still apply.
+- **13 Dec 2026, visual loop.** The ring around the lower trunk strengthened with flare radius. Fading the socket curvature contribution at the foot removed it. This affects near-ground standalone contact lighting even when roots are dormant. Dormancy still means identical wood geometry and no surface root runs. The tree-space layout keeps its fork split and section law. The relative elevation of a daughter now stays at or below its parent at the split, including after the parent enters the soil.
+
+## Evidence
+
+[Comparison and checks](../evidence/visible-roots-flare-and-buttress/RESULT.md)

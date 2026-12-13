@@ -144,7 +144,7 @@ pub(crate) fn collar_sections(r0: f64, roots: &RootTraits, seed: u32) -> Vec<Col
         let p_k = (roots.count - k as f64).clamp(0.0, 1.0);
         let jitter = (root_unit(seed, k as u64, 1) * 2.0 - 1.0) * JITTER_RAD;
         let theta_k = theta_seed + (k as f64) * GOLDEN_ANGLE + jitter;
-        let u_k = 0.78 + 0.44 * root_unit(seed, k as u64, 2);
+        let u_k = 0.50 + root_unit(seed, k as u64, 2);
         let w = p_k * p_k * p_k * u_k;
         sum_w += w;
         raw_weights.push(w);
@@ -204,11 +204,13 @@ impl PlanPath {
             if sinuosity <= 0.0 {
                 theta0
             } else {
-                let r = 1.0 - (-d / 0.40).exp_fixed();
-                let ramp = r * r;
-                let wave = 0.52 * (1.25 * d + phi1).sin_fixed()
-                    + 0.30 * (2.85 * d + phi2).sin_fixed()
-                    + 0.18 * (5.60 * d + phi3).sin_fixed();
+                let ramp = 1.0 - (-d / 0.10).exp_fixed();
+                let wave = 0.40 * (1.55 * d + phi1).sin_fixed()
+                    + 0.36 * (4.15 * d + phi2).sin_fixed()
+                    + 0.24 * (8.20 * d + phi3).sin_fixed() / (1.0 + d);
+                // Tight turns near the seed spread out into broad bends at distance.
+                let curl = (21.0 * d + phi3).sin_fixed();
+                let wave = lerp(wave, curl, (-d / 0.30).exp_fixed());
                 theta0 + sinuosity * wave * ramp
             }
         };
@@ -288,15 +290,24 @@ fn root_q_rel(
     let e = roots.exposure;
     let q_round = -1.0 + 2.6 * e - 1.2 * e * e;
     let ridge_scale = zrt_scale * (0.20 + 0.80 * e);
-    let w_ridge = (-s / ridge_scale).exp_fixed();
+    // Fade in the descent over the first half radius so the elevation ratio starts
+    // with a horizontal tangent. Otherwise the frame swings through the
+    // crest in one station and turns back over the following ring.
+    let descent = s * (1.0 - (-s / (0.22 * zrt_scale)).exp_fixed());
+    let w_ridge = (-descent / ridge_scale).exp_fixed();
     let alpha_local = 1.0 + (alpha_collar - 1.0) * w_ridge;
     let q_ridge = 1.0 - 0.6 / alpha_local;
     let q_base = lerp(q_round, q_ridge, w_ridge);
     let und_env = smoothstep(0.0, 0.15, u) * (1.0 - smoothstep(0.60, 0.85, u));
-    let q_und = (0.28 * roots.sinuosity / alpha_local) * (1.85 * d + phi_y).sin_fixed() * und_env;
+    let q_und = (0.64 * roots.sinuosity / alpha_local) * (3.60 * d + phi_y).sin_fixed() * und_env;
     // Never exceed `q_ridge` so undulation cannot pinch a root thinner than its section.
     let q_surf = (q_base + q_und).min(q_ridge);
-    let dive = smoothstep(0.70, 1.0, u);
+    // Enter the soil while still substantial. The narrow terminal cone is buried.
+    let dive = smoothstep(
+        0.22 + 0.18 * e + 0.13 * phi_y.cos_fixed(),
+        0.69 + 0.21 * phi_y.cos_fixed(),
+        u,
+    );
     lerp(q_surf, -2.25, dive)
 }
 
@@ -309,6 +320,7 @@ struct ForkSpawn {
     heading: f64,
     a_child: f64,
     alpha_start: f64,
+    parent_q: f64,
     along_start: f64,
     reach_m: f64,
 }
@@ -470,6 +482,7 @@ fn build_with_reach_scale(
                 a_child,
                 // Secondary forked roots are rounder than primary buttresses.
                 alpha_start: 1.0 + 0.35 * (aspect_emit - 1.0),
+                parent_q: q_f,
                 along_start: d_f,
                 reach_m: child_reach,
             });
@@ -626,9 +639,9 @@ fn build_with_reach_scale(
         }
     }
 
-    // Emit secondary forked runs after primary runs (strictly parent < child order).
-    // Each fork uses the fixed plan-path grid and sets ring 0 to `(1 - 0.6 / alpha_start) * b0`
-    // so emitted child width equals `a_child` identically (`a_parent² + a_child² == a_before²`).
+    // A fork inherits its parent's burial. Below q = 0.4 both sections are
+    // round, so lowering the centre preserves the exact child width.
+    // Above it the rounder child's own aspect sets the lower elevation.
     for f in forks {
         let salt = f.root_idx.wrapping_mul(1024).wrapping_add(f.fork_idx);
         let phi1 = root_unit(seed, salt, 501) * std::f64::consts::TAU;
@@ -653,7 +666,7 @@ fn build_with_reach_scale(
         let g0 = ground_y(f.x, f.z);
         let b0 = (f.alpha_start * f.a_child).max(MIN_ROOT_RADIUS_M);
         let q0 = 1.0 - 0.6 / f.alpha_start.max(1.0);
-        let y0 = q0 * b0;
+        let y0 = q0.min(f.parent_q) * b0;
         let p0 = Vec3::new(f.x, origin.y + g0 + y0, f.z);
         samples.push(RootSample {
             position: p0,
@@ -678,7 +691,7 @@ fn build_with_reach_scale(
             let a = f.a_child * zrt * taper;
             let b = (alpha * a).max(MIN_ROOT_RADIUS_M);
             let q = root_q_rel(s, u, s, zrt_scale, f.alpha_start, roots, phi_y);
-            let y_rel = q * b;
+            let y_rel = q.min(f.parent_q) * b;
             let pos = Vec3::new(x, origin.y + g + y_rel, z);
             let step = pos.distance(prev);
             if is_last || step > 1e-6 {
