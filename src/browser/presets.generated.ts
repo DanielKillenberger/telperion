@@ -338,7 +338,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "surface": {
         "flareDepth": 0.004,
         "flareFalloff": 0.016,
-        "flareRadius": 1.7,
+        "flareRadius": 1.76,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0,
@@ -392,7 +392,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "roots": {
           "buttress": 1.85,
           "count": 6.85,
-          "exposure": 0.3,
+          "exposure": 0.36,
           "forking": 0.55,
           "plate": 0.93,
           "reach": 6.6,
@@ -768,7 +768,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "surface": {
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
-        "flareRadius": 1.9,
+        "flareRadius": 1.79,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0,
@@ -822,7 +822,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "roots": {
           "buttress": 1.2,
           "count": 6.5,
-          "exposure": 0.34,
+          "exposure": 0.42,
           "forking": 0.32,
           "plate": 0.85,
           "reach": 7.2,
@@ -1198,7 +1198,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "surface": {
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
-        "flareRadius": 1.75,
+        "flareRadius": 1.72,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0,
@@ -1250,9 +1250,9 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "whorlStrength": 1
         },
         "roots": {
-          "buttress": 0.7,
+          "buttress": 0.55,
           "count": 7.5,
-          "exposure": 0.4,
+          "exposure": 0.5,
           "forking": 0.58,
           "plate": 0.76,
           "reach": 8.4,
@@ -1628,7 +1628,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "surface": {
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
-        "flareRadius": 1.96,
+        "flareRadius": 1.95,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0,
@@ -1682,7 +1682,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "roots": {
           "buttress": 1.32,
           "count": 7.5,
-          "exposure": 0.48,
+          "exposure": 0.62,
           "forking": 0.4,
           "plate": 0.88,
           "reach": 9,
@@ -2058,7 +2058,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "surface": {
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
-        "flareRadius": 1.75,
+        "flareRadius": 1.72,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0,
@@ -2110,9 +2110,9 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "whorlStrength": 0
         },
         "roots": {
-          "buttress": 0.55,
+          "buttress": 0.38,
           "count": 5.5,
-          "exposure": 0.2,
+          "exposure": 0.25,
           "forking": 0.36,
           "plate": 0.5,
           "reach": 6.5,
@@ -2961,7 +2961,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "surface": {
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
-        "flareRadius": 2.3,
+        "flareRadius": 2.25,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0.1,
@@ -3013,9 +3013,9 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "whorlStrength": 0
         },
         "roots": {
-          "buttress": 1.95,
+          "buttress": 1.98,
           "count": 7,
-          "exposure": 0.56,
+          "exposure": 0.7,
           "forking": 0.42,
           "plate": 0.96,
           "reach": 10,
@@ -3491,7 +3491,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "roots": {
           "buttress": 1.5,
           "count": 6,
-          "exposure": 0.46,
+          "exposure": 0.58,
           "forking": 0.48,
           "plate": 0.92,
           "reach": 9.5,
