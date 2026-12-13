@@ -30,16 +30,30 @@ The suite holds the same property without a stored hash: `no_contacts_and_unreac
 
 ## R6: live browser (measured)
 
-`contact-live.mjs` beside this file, headless Chromium on the hardware Vulkan adapter, against `npm run dev`. The MergeFoundry session browser offered no WebGPU adapter ("webgpu found no adapters"), and `npm run test:render` launches a visible window by default, so this script ran instead.
+The live script (`contact-live.mjs`, removed on close with the other working evidence; it is in commit `0f1024b44`) drives headless Chromium on the hardware Vulkan adapter against `npm run dev`. The MergeFoundry session browser offered no WebGPU adapter ("webgpu found no adapters"), and `npm run test:render` launches a visible window by default, so this script ran instead. It ran twice: on the first implementation, and on the reviewed code at `0f1024b44` after the round 1 and 2 fixes, which let shadows follow a calm push.
 
-| Check | Value |
-|---|---|
-| Calm oak goes idle before any contact | after 25 ms |
-| `frame()` keeps drawing while a contact holds | 91 busy frames in 1.5 s |
-| Sampled pixels changed while held (of 24,576) | 55 |
-| Idle again after release | 25.7 s |
-| Sampled pixels changed after settling | 0 (exact rest) |
-| Forest in calm, pixels changed by a push on tree A | 57 |
-| Forest, pixels changed in the right third, where tree B stands | 0 |
+| Check | First run | Reviewed code |
+|---|---|---|
+| Calm oak goes idle before any contact | after 25 ms | after 36 ms |
+| `frame()` keeps drawing while a contact holds | 91 busy frames in 1.5 s | 91 |
+| Sampled pixels changed while held (of 24,576) | 55 | 63 |
+| Idle again after release | 25.7 s | 25.7 s |
+| Sampled pixels changed after settling | 0 (exact rest) | 0 |
+| Forest in calm, pixels changed by a push on tree A | 57 | 126 |
+| Forest, pixels changed in the right third, where tree B stands | 0 | 0 |
 
-The stills (`raw/rest.png`, `raw/held.png`, ignored) show the oak intact with a small change on its right flank: the sphere's centre stands about 3 m from most chords, so the `(1 − d/r)²` weight is small there.
+The only console errors in the second run were Vite's HMR websocket, refused by Chromium's local-network check. The stills (`raw/rest.png`, `raw/held.png`, ignored) show the oak intact with a small change on its right flank: the sphere's centre stands about 3 m from most chords, so the `(1 − d/r)²` weight is small there.
+
+## Review fixes (measured, unit and GPU)
+
+Codex (`gpt-6.3-astra`) reviewed in three rounds: NEEDS_WORK (S1 to S5), SHIP with one nit (S6), then SHIP with no findings. All six were fixed.
+
+- S1, shadows: `the_map_is_drawn_again_when_…` covers a calm push in the single tree's sun key. `in_calm_only_the_pushed_tree_opens_its_sway_in_the_shaders` now checks that the forest shadow is reused while still and redrawn once pushed. It fails without the fix and passes with it, on the hardware adapter.
+- S2 and S3, calm after wind: `wind_dropping_to_calm_resets_the_limbs_unless_a_contact_is_moving_them`. The GPU test above also moves the sun during a push and checks that the poses hold.
+- S4, f64 contacts: `the_largest_world_push_on_a_turned_tree_keeps_its_poses_finite`.
+- S5, the package root export: `render.test.ts`.
+- S6, a still wide cascade: `only_a_pass_that_follows_motion_opens_the_sway`.
+
+## Gate
+
+`telperion-heavy 8 --threads 4 -- python3 scripts/gate.py --full` at `0f1024b44` was green. The test run took 231 s (budget 1,560 s): 1,331 passed, 0 failed, 53 skipped. The package check, the core without geometry and the node suite (264 tests) also passed. Both guards passed. An earlier run failed `every_shader_file_is_checked` because a shader was edited while that run was in progress; the shader compiled at the run's start no longer matched the file on disk.

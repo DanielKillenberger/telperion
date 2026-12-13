@@ -41,7 +41,7 @@ A player or actor brushing past a tree should push its branches aside, and the b
 
 ## Evidence
 
-`.flow/evidence/interactive-limb-contact-response/RESULT.md`: base-commit hash comparison, unit and GPU tests, and the headless live browser run (`contact-live.mjs`).
+`.flow/evidence/interactive-limb-contact-response/RESULT.md`: base-commit hash comparison, unit and GPU tests, the review fixes, the gate, and both headless live browser runs.
 
 ## Friction
 
