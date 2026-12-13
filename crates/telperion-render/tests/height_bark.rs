@@ -85,7 +85,9 @@ fn trunk_rows() -> impl Iterator<Item = (usize, f64)> {
     let mid_row = f64::from(TRUNK_H) / 2.0;
     (0..TRUNK_H as usize).filter_map(move |row| {
         let y = TRUNK_HEIGHT / 2.0 + (mid_row - (row as f64 + 0.5)) / per_metre;
-        (0.45..=(TRUNK_HEIGHT - 0.35)).contains(&y).then_some((row, y))
+        (0.45..=(TRUNK_HEIGHT - 0.35))
+            .contains(&y)
+            .then_some((row, y))
     })
 }
 
@@ -278,7 +280,10 @@ fn height_graded_bark_transitions_furrow_relief_on_constant_radius_trunk() {
             fissured += usize::from(!near(s, d));
         }
         if y > H_HIGH + 0.1 {
-            assert!(near(b, s), "y={y:.2}: {b:?} is not shallow upper bark {s:?}");
+            assert!(
+                near(b, s),
+                "y={y:.2}: {b:?} is not shallow upper bark {s:?}"
+            );
         }
     }
     assert!(
@@ -348,10 +353,7 @@ fn batched_forest_wood_uses_tree_local_height_and_stays_dormant_at_zero() {
             trunk_pixel(&lower, r),
         );
         if y < H_LOW - 0.15 {
-            assert!(
-                near(b, l),
-                "forest y={y:.2}: {b:?} is not lower bark {l:?}"
-            );
+            assert!(near(b, l), "forest y={y:.2}: {b:?} is not lower bark {l:?}");
             assert!(
                 !near(l, u),
                 "forest y={y:.2}: upper and lower references did not separate"
@@ -359,10 +361,7 @@ fn batched_forest_wood_uses_tree_local_height_and_stays_dormant_at_zero() {
             lower_checked += 1;
         }
         if y > H_HIGH + 0.15 {
-            assert!(
-                near(b, u),
-                "forest y={y:.2}: {b:?} is not upper bark {u:?}"
-            );
+            assert!(near(b, u), "forest y={y:.2}: {b:?} is not upper bark {u:?}");
             upper_checked += 1;
         }
     }

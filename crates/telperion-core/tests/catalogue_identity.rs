@@ -69,7 +69,9 @@ fn every_preset_is_the_family_it_was() {
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        6_510_874_134_332_376_502,
+        // height-bark-maturation-and-shoot-radius adds /material/upperBarkHeight
+        // and /material/upperBarkSpan at 0.0 and widens /material/shootRadius to 2.0 m.
+        6_206_538_448_369_308_892,
         "{}",
         digest(&text)
     );
@@ -141,7 +143,9 @@ fn every_walk_is_the_walk_it_was() {
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        5_016_082_159_026_284_678,
+        // height-bark-maturation-and-shoot-radius adds /material/upperBarkHeight
+        // and /material/upperBarkSpan at 0.0 and widens /material/shootRadius to 2.0 m.
+        2_265_105_701_262_143_531,
         "{}",
         digest(&text)
     );
@@ -182,7 +186,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        7_983_023_863_283_150_679,
+        // height-bark-maturation-and-shoot-radius adds /material/upperBarkHeight
+        // and /material/upperBarkSpan at 0.0 and widens /material/shootRadius to 2.0 m.
+        118_879_351_957_399_745,
         "{}",
         digest(&text)
     );
@@ -251,7 +257,9 @@ fn every_refusal_is_the_refusal_it_was() {
         // and their bounds refusals.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        13_998_166_344_096_932_816,
+        // height-bark-maturation-and-shoot-radius adds /material/upperBarkHeight
+        // and /material/upperBarkSpan at 0.0 and widens /material/shootRadius to 2.0 m.
+        6_751_236_878_720_679_460,
         "{}",
         digest(&text)
     );

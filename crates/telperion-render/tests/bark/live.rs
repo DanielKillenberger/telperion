@@ -19,7 +19,7 @@ fn heights(material: MaterialParams, count: u32, body: &str) -> Option<Vec<[f32;
 @group(0) @binding(10) var<storage,read_write> result: array<vec4f>;
 fn sample(x: f32, y: f32, radius: f32) -> f32 {{
     let angle = x / radius;
-    return bark_height(vec2f(cos(angle), sin(angle)), y, radius, vec2f(0), 0.0);
+    return bark_height(vec2f(cos(angle), sin(angle)), y, radius, u.bark_detail.w, vec2f(0), 0.0);
 }}
 @compute @workgroup_size(64) fn probe(@builtin(global_invocation_id) id: vec3u) {{
     u.bark_detail = vec4f({:?}, 0, 0, {:?});
