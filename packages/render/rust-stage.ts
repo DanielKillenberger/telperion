@@ -1,3 +1,5 @@
+import { brush, brushRadius, lens, type Guide, type Stroke } from "./limb-poke";
+export type { Guide } from "./limb-poke";
 import {
   createRenderer,
   type Contact,
@@ -49,6 +51,7 @@ export interface CyclePlayback {
 }
 
 export interface Stage {
+  enablePush?(enabled: boolean): void;
   /** Replaces the tree with the one these parameters describe, grown on
    *  the CPU (`Renderer.setTree`). Throws the generator's or the
    *  renderer's own message; the tree already on the canvas stays where
@@ -110,8 +113,8 @@ export interface Stage {
 }
 
 export interface StageOptions {
-  /** Where a failure inside the frame loop goes. The loop stops on one:
-   *  a renderer that cannot draw will not draw sixty times a second. */
+  poke?: { guide(value: Guide | null): void; started(needsFrame: boolean): void };
+  /** Reports contact rejections and frame failures. A failed frame stops the loop. */
   onError(message: string): void;
   /** Told each time a held clock's seconds reach the renderer, from the
    *  frame callback, so a scrubber follows without a loop of its own. */
@@ -164,6 +167,7 @@ export async function createStage(
         clock.sent = clock.seconds;
         options.onTime?.(clock.seconds);
       }
+      flush();
       if (renderer.frame() || clock?.playing) schedule();
     } catch (error) {
       options.onError(String(error));
@@ -177,6 +181,8 @@ export async function createStage(
   const look = (next: Orbit): void => {
     orbit = next;
     renderer.setCamera({ position: eyeOf(next), target: next.target });
+    if (!drag) release();
+    guide();
     schedule();
   };
   /** A hand moved the camera: the opening pose is no longer the pose. */
@@ -199,6 +205,7 @@ export async function createStage(
 
   renderer = await createRenderer(canvas, () => {
     if (opening) pose();
+    guide();
     schedule();
   });
 
@@ -211,29 +218,127 @@ export async function createStage(
 
   schedule();
 
-  let dragging: number | null = null;
-  let last: [number, number] = [0, 0];
+  const setContacts = (contacts: readonly Contact[]): void => {
+    renderer.setContacts(contacts);
+    schedule();
+  };
+
+  let bounds: Submitted["bounds"] | undefined;
+  let enabled = false;
+  let stroke: Stroke | undefined;
+  let pending = false;
+  let submitted = false;
+  let leaf = false;
+  let drag: { id: number; kind: "push" | "camera"; x: number; y: number } | null = null;
+  const touches = new Set<number>();
+  let multi = false;
+  const camera = () => orbit && lens(orbit, canvas.getBoundingClientRect(), canvas.width / canvas.height);
+  const guide = () => {
+    if (!stroke || !bounds) return;
+    const state = drag?.kind === "push" ? "pressing" : "preview";
+    options.poke?.guide(camera()?.project(stroke, brushRadius(bounds), state) ?? null);
+  };
+  const endDrag = () => {
+    const id = drag?.id;
+    drag = null;
+    if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+  };
+  const release = () => {
+    if (drag?.kind === "push") endDrag();
+    pending = false;
+    if (stroke) options.poke?.guide(null);
+    stroke = undefined;
+    if (submitted) {
+      submitted = false;
+      try { setContacts([]); } catch (error) { options.onError(String(error)); }
+    }
+  };
+  const flush = () => {
+    if (!pending || !stroke || !bounds) return;
+    pending = false;
+    try {
+      setContacts(brush(stroke, bounds));
+      submitted = true;
+    } catch (error) {
+      release();
+      options.onError(String(error));
+    }
+  };
+  const replace = (tree: Submitted) => {
+    release();
+    bounds = tree.bounds;
+    schedule();
+    return tree;
+  };
+  const sample = (event: PointerEvent, pressing: boolean) => {
+    const next = bounds && camera()?.stroke(event, bounds, stroke);
+    if (pressing && (!stroke || !next)) options.poke?.started(!next);
+    if (!next) {
+      release();
+      return;
+    }
+    if (next === stroke) return;
+    stroke = next;
+    guide();
+    if (pressing) {
+      pending = true;
+      schedule();
+    }
+  };
+  const armed = () => enabled && !leaf && !measuring && !paired;
   const onPointerDown = (event: PointerEvent): void => {
     if (orbit === null) return;
-    dragging = event.pointerId;
-    last = [event.clientX, event.clientY];
-    canvas.setPointerCapture(event.pointerId);
+    if (event.pointerType === "touch") {
+      touches.add(event.pointerId);
+      canvas.setPointerCapture(event.pointerId);
+      if ((touches.size > 1 && drag?.kind === "push") || multi) {
+        multi = true;
+        // Both fingers stay captured until their own up/cancel, even outside.
+        drag = null;
+        release();
+        return;
+      }
+    }
+    if (drag?.kind === "push" || multi) return;
+    const kind = !drag && !event.shiftKey && armed() && event.button === 0 ? "push" : "camera";
+    release();
+    drag = { id: event.pointerId, kind, x: event.clientX, y: event.clientY };
+    if (event.pointerType !== "touch") canvas.setPointerCapture(event.pointerId);
+    if (kind === "push") sample(event, true);
   };
   const onPointerMove = (event: PointerEvent): void => {
-    if (dragging !== event.pointerId || orbit === null) return;
+    if (multi || orbit === null) return;
+    if (!drag) {
+      if (armed() && event.pointerType !== "touch" && !event.buttons) sample(event, false);
+      return;
+    }
+    if (drag.id !== event.pointerId) return;
+    if (drag.kind === "push") return sample(event, true);
     // Shift slides the subject across the picture; a bare drag walks round it.
     const step = event.shiftKey ? pan : turn;
-    move(step(orbit, event.clientX - last[0], event.clientY - last[1]));
-    last = [event.clientX, event.clientY];
+    move(step(orbit, event.clientX - drag.x, event.clientY - drag.y));
+    drag.x = event.clientX;
+    drag.y = event.clientY;
   };
   const onPointerUp = (event: PointerEvent): void => {
-    if (dragging !== event.pointerId) return;
-    dragging = null;
-    canvas.releasePointerCapture(event.pointerId);
+    touches.delete(event.pointerId);
+    if (!touches.size) multi = false;
+    if (drag?.id !== event.pointerId) return;
+    if (drag.kind === "push") release();
+    else endDrag();
   };
+  const leave = () => { if (!drag) release(); };
+  const reset = () => {
+    touches.clear();
+    multi = false;
+    endDrag();
+    release();
+  };
+  const visibility = () => { if (document.hidden) reset(); };
   const onWheel = (event: WheelEvent): void => {
     if (orbit === null) return;
     event.preventDefault();
+    if (drag?.kind === "push") return;
     move(push(orbit, event.deltaY / WHEEL_NOTCH));
   };
 
@@ -241,28 +346,39 @@ export async function createStage(
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerup", onPointerUp);
   canvas.addEventListener("pointercancel", onPointerUp);
+  canvas.addEventListener("lostpointercapture", onPointerUp);
+  canvas.addEventListener("pointerleave", leave);
+  if (options.poke) {
+    window.addEventListener("blur", reset);
+    document.addEventListener("visibilitychange", visibility);
+  }
   canvas.addEventListener("wheel", onWheel, { passive: false });
 
   return {
+    enablePush: options.poke && ((value) => {
+      enabled = value;
+      if (!enabled) release();
+    }),
     setTree: (family) => {
-      const submitted = renderer.setTree(family);
+      const tree = replace(renderer.setTree(family));
       if (paired) {
         paired = opening = false;
         clock = null;
         if (before !== null) look(before);
         before = null;
       }
-      schedule();
-      return submitted;
+      return tree;
     },
     setPair: (first, second) => {
       // A session in flight draws one tree with its own camera between its awaits.
       if (measuring) throw new Error("a timing session is measuring the tree on the canvas: a pair waits for it");
-      const submitted = renderer.setPair(first, second);
+      // The brush presses one tree; it lets go before a second stands beside it.
+      release();
+      const pair = renderer.setPair(first, second);
       if (!paired) before = orbit;
       paired = true;
       pose();
-      return submitted;
+      return pair;
     },
     setTime: (seconds) => {
       if (!Number.isFinite(seconds)) throw new Error(`presentation time wants finite seconds, not ${seconds}`);
@@ -288,21 +404,14 @@ export async function createStage(
       if (orbit !== null) move(push(orbit, notches));
     },
     beginGrowth: (family) => {
+      release();
       const growth = renderer.beginGrowth(family);
       return {
         committed: () => growth.committed(),
         horizon: () => growth.horizon(),
         growTo: (age) => growth.growTo(age),
-        draw: (at) => {
-          const submitted = growth.draw(at);
-          schedule();
-          return submitted;
-        },
-        drawUnfolding: (at) => {
-          const submitted = growth.drawUnfolding ? growth.drawUnfolding(at) : growth.draw(at);
-          schedule();
-          return submitted;
-        },
+        draw: (at) => replace(growth.draw(at)),
+        drawUnfolding: (at) => replace(growth.drawUnfolding ? growth.drawUnfolding(at) : growth.draw(at)),
         dispose: () => growth.dispose(),
       };
     },
@@ -311,12 +420,11 @@ export async function createStage(
       renderer.setScene(row);
       schedule();
     },
-    setContacts: (contacts) => {
-      renderer.setContacts(contacts);
-      schedule();
-    },
+    setContacts,
     setView: (view) => {
       renderer.setView(view);
+      leaf = view === "leaf";
+      if (leaf) release();
       // A view is a different subject - one leaf at generated scale is
       // centimetres where the tree was metres - so it is framed rather
       // than looked at from where the whole tree was.
@@ -325,7 +433,7 @@ export async function createStage(
     },
     frame,
     orbit: () => orbit,
-    look,
+    look: move,
     frameIfWaiting: () => {
       if (waitingToFrame) frame();
     },
@@ -335,6 +443,7 @@ export async function createStage(
     },
     stats: () => renderer.stats(),
     timing: async () => {
+      release();
       measuring = true;
       if (handle !== null) {
         cancelAnimationFrame(handle);
@@ -360,6 +469,13 @@ export async function createStage(
       canvas.removeEventListener("pointercancel", onPointerUp);
       canvas.removeEventListener("wheel", onWheel);
       document.removeEventListener("visibilitychange", onVisibility);
+      canvas.removeEventListener("lostpointercapture", onPointerUp);
+      canvas.removeEventListener("pointerleave", leave);
+      if (options.poke) {
+        window.removeEventListener("blur", reset);
+        document.removeEventListener("visibilitychange", visibility);
+      }
+      reset();
       renderer.dispose();
     },
   };

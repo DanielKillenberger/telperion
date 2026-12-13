@@ -3,6 +3,7 @@ import type { Pose, Renderer, SceneRow } from "./render";
 import { LAURELIN, OREGON_WHITE_OAK, TELPERION } from "telperion/presets";
 
 const state = vi.hoisted(() => ({
+  contacts: vi.fn(), camera: vi.fn(),
   wind: 0,
   touched: false,
   frames: 0,
@@ -55,12 +56,14 @@ vi.mock("./render", () => ({
         state.wind = row.windStrength ?? 0;
       },
       setContacts: (contacts) => {
+        state.contacts(contacts);
         state.touched = contacts.length > 0;
       },
       hero: () => state.paired
         ? { position: [4, 2, 40], target: [4, 1, 0] }
         : { position: [0, 2, 5], target: [0, 1, 0] },
       setCamera: (pose: Pose) => {
+        state.camera(pose);
         state.cameras.push(pose);
       },
       frame: () => {
@@ -89,6 +92,7 @@ let nextId = 1;
 const queued = new Map<number, FrameRequestCallback>();
 
 beforeEach(() => {
+  vi.clearAllMocks();
   state.wind = 0;
   state.touched = false;
   state.frames = 0;
@@ -365,5 +369,204 @@ it("frames a pair as one subject, leaves a moved camera alone, and gives the sin
   await session;
   stage.setPair(TELPERION, LAURELIN);
   expect(state.pairs).toBe(3);
+  stage.dispose();
+});
+
+async function interactive() {
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("document", new EventTarget());
+  const canvas = Object.assign(new EventTarget(), {
+    width:800, height:600,
+    getBoundingClientRect: () => ({ left:0, top:0, width:400, height:300 }),
+    setPointerCapture: vi.fn(), hasPointerCapture: () => true, releasePointerCapture: vi.fn(),
+  });
+  const poke = { guide:vi.fn(), started:vi.fn() };
+  const onError = vi.fn();
+  const stage = await createStage(canvas as unknown as HTMLCanvasElement, { poke, onError });
+  stage.setTree(OREGON_WHITE_OAK);
+  stage.frame();
+  stage.enablePush!(true);
+  flushRaf();
+  state.camera.mockClear();
+  function send(type: string, patch = {}) {
+    canvas.dispatchEvent(Object.assign(new Event(type), {
+      pointerId:1, pointerType:"mouse", button:0, clientX:200, clientY:150, deltaY:53, ...patch,
+    }));
+  }
+  return { stage, send, poke, onError, canvas };
+}
+
+it("coalesces a brush, latches Shift, and lets a calm preview and recovered tree sleep", async () => {
+  const { stage, send, poke } = await interactive();
+  send("pointermove");
+  expect(poke.guide).toHaveBeenCalledWith(expect.objectContaining({ state:"preview" }));
+  expect(flushRaf()).toBe(0);
+  send("pointerdown");
+  send("pointermove", { clientX:210 });
+  send("pointermove", { clientX:230, shiftKey:true });
+  send("wheel");
+  flushRaf();
+  flushRaf();
+  expect(state.contacts).toHaveBeenCalledTimes(1);
+  const contacts = state.contacts.mock.calls[0][0];
+  expect(contacts.length).toBeGreaterThan(1);
+  for (const contact of contacts) {
+    expect(contact.push[0]).toBeCloseTo(8);
+    expect(contact.radius).toBeCloseTo(.17);
+  }
+  expect(state.camera).not.toHaveBeenCalled();
+  state.inFlight = true;
+  send("pointerup", { clientX:550 });
+  expect(state.contacts).toHaveBeenLastCalledWith([]);
+  flushRaf();
+  state.inFlight = false;
+  expect(flushRaf()).toBe(1);
+  expect(flushRaf()).toBe(0);
+  send("pointerdown", { shiftKey:true });
+  send("pointermove", { clientX:240, shiftKey:true });
+  expect(state.camera.mock.calls[0][0].target[0]).toBeLessThan(0);
+  send("pointermove", { clientX:260 });
+  expect(state.camera.mock.calls[1][0].target).toEqual(state.camera.mock.calls[0][0].target);
+  send("pointerup");
+  send("wheel");
+  expect(state.camera).toHaveBeenCalledTimes(3);
+  expect(state.contacts).toHaveBeenCalledTimes(2);
+  stage.dispose();
+});
+
+it("clears a held brush when switching to orbit, with no stale submission", async () => {
+  const { stage, send, poke, canvas } = await interactive();
+  send("pointerdown", { pointerType:"pen" });
+  flushRaf();
+  const first = state.contacts.mock.calls[0][0][0];
+  expect(first.push[2]).toBeLessThan(0);
+  canvas.getBoundingClientRect = () => ({ left:0, top:0, width:600, height:450 });
+  state.onResize?.();
+  expect(poke.guide.mock.lastCall?.[0].x).toBeCloseTo(300);
+  send("pointermove", { clientX:235 });
+  stage.enablePush!(false);
+  expect(canvas.releasePointerCapture).toHaveBeenCalledWith(1);
+  expect(poke.guide).toHaveBeenLastCalledWith(null);
+  expect(state.contacts).toHaveBeenLastCalledWith([]);
+  send("pointerup");
+  send("pointerdown");
+  send("pointermove", { clientX:260 });
+  send("pointerup");
+  flushRaf();
+  expect(state.camera).toHaveBeenCalledTimes(1);
+  expect(state.contacts).toHaveBeenCalledTimes(2);
+  expect(flushRaf()).toBe(0);
+  stage.dispose();
+});
+
+it.each(["pointerup", "pointercancel", "lostpointercapture"])("drops queued samples on %s", async type => {
+  const { send, stage } = await interactive();
+  send("pointerdown");
+  send(type);
+  flushRaf();
+  expect(state.contacts).not.toHaveBeenCalled();
+  stage.dispose();
+});
+
+it("waits for all fingers to lift after a second touch", async () => {
+  const { send, stage } = await interactive();
+  const touch = { pointerType:"touch" };
+  send("pointerdown", touch);
+  flushRaf();
+  send("pointerdown", { ...touch, pointerId:2 });
+  expect(state.touched).toBe(false);
+  send("pointerup", { ...touch, pointerId:2 });
+  send("pointermove", touch);
+  flushRaf();
+  expect(state.touched).toBe(false);
+  send("pointerup", touch);
+  send("pointerdown", touch);
+  flushRaf();
+  expect(state.touched).toBe(true);
+  stage.dispose();
+});
+
+it.each(["blur","hidden","timing","tree","growth","leaf","dispose","pointercancel","lostpointercapture"])("clears the brush on %s", async action => {
+  const { stage, send, poke } = await interactive();
+  send("pointerdown");
+  flushRaf();
+  expect(state.touched).toBe(true);
+  if (action === "pointercancel" || action === "lostpointercapture") send(action);
+  if (action === "blur") window.dispatchEvent(new Event("blur"));
+  if (action === "hidden") {
+    Object.assign(document, { hidden:true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }
+  if (action === "timing") await stage.timing();
+  if (action === "tree") stage.setTree(OREGON_WHITE_OAK);
+  if (action === "growth") stage.beginGrowth(OREGON_WHITE_OAK).draw(2);
+  if (action === "leaf") stage.setView("leaf");
+  if (action === "dispose") stage.dispose();
+  flushRaf();
+  expect(poke.guide).toHaveBeenLastCalledWith(null);
+  expect(state.touched).toBe(false);
+  stage.dispose();
+});
+
+it("removes an earlier contact and reports the binding message after rejection", async () => {
+  const { stage, send, poke, onError } = await interactive();
+  send("pointerdown");
+  flushRaf();
+  state.contacts.mockImplementationOnce(() => { throw Error("invalid push"); });
+  send("pointermove", { clientX:225 });
+  flushRaf();
+  expect(onError).toHaveBeenCalledWith("Error: invalid push");
+  expect(poke.guide).toHaveBeenLastCalledWith(null);
+  expect(state.touched).toBe(false);
+  stage.dispose();
+});
+
+it("reports invalid depth to the tool without poisoning the build", async () => {
+  const { stage, send, poke, onError, canvas } = await interactive();
+  canvas.width = 0;
+  send("pointerdown");
+  expect(poke.started).toHaveBeenCalledWith(true);
+  expect(onError).not.toHaveBeenCalled();
+  expect(state.touched).toBe(false);
+  stage.dispose();
+});
+
+it("allows a second finger to orbit during timing and wheel zoom to continue", async () => {
+  const { stage, send } = await interactive();
+  const timing = stage.timing();
+  send("pointerdown", { pointerType:"touch" });
+  send("pointerdown", { pointerType:"touch", pointerId:2 });
+  send("pointermove", { pointerType:"touch", pointerId:2, clientX:250 });
+  send("wheel");
+  expect(state.camera).toHaveBeenCalledTimes(2);
+  await timing;
+  stage.dispose();
+});
+
+it("lets a pressed branch go when a second tree arrives, and drags the pair's camera where it pressed one tree", async () => {
+  const { stage, send, poke } = await interactive();
+  send("pointerdown");
+  flushRaf();
+  expect(state.contacts.mock.lastCall![0].length).toBeGreaterThan(0);
+  stage.setPair(TELPERION, LAURELIN);
+  expect(state.contacts).toHaveBeenLastCalledWith([]);
+  send("pointerup");
+  flushRaf();
+  for (const spy of [state.contacts, state.camera, poke.guide]) spy.mockClear();
+  // Beside a second tree the same drag walks round both and presses neither.
+  send("pointermove");
+  send("pointerdown");
+  send("pointermove", { clientX:240 });
+  send("pointerup");
+  flushRaf();
+  expect(poke.guide).not.toHaveBeenCalled();
+  expect(state.contacts).not.toHaveBeenCalled();
+  expect(state.camera).toHaveBeenCalledTimes(1);
+  // One tree again: the camera it had, and the brush it had.
+  stage.setTree(OREGON_WHITE_OAK);
+  expect(state.camera.mock.lastCall![0]).toEqual({ position: [0, 2, 5], target: [0, 1, 0] });
+  send("pointerdown");
+  flushRaf();
+  expect(state.contacts.mock.lastCall![0].length).toBeGreaterThan(0);
   stage.dispose();
 });

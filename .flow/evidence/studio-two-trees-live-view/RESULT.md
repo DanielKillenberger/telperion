@@ -66,6 +66,10 @@ Codex (`gpt-6.3-astra`), three lenses in round 1 and the correctness reviewer af
 - Round 2 on `658a76653`: the six resolved; S7 (R9's thresholds not shown met) open, declined as above.
 - Round 3 on `b2218b5a9`: SHIP, the decline accepted; one nit (S8, this section's count of run 2), fixed here.
 
+## After merging master (PR #208, PR #209)
+
+PR #209's branch brush met the pair in `rust-stage.ts`, its test and `GrowerDev.tsx`. Resolved so the brush is off beside a second tree and back on return; `rust-stage.test.ts` gained a test that fails without it. `tsc` clean, the node suite 426 passed in 47 files, package check within its ceilings.
+
 ## Not done
 
 `tests/browser/render.mjs` has no paired flow: it is Chromium-only and could not be run here. Later review rounds are in the pull request.
