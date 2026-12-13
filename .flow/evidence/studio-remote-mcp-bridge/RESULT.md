@@ -78,7 +78,7 @@ inside the card at 390 px.
 | Check | Result |
 |---|---|
 | `npm run typecheck` | pass |
-| `npm test` | 44 files, 382 tests pass after R7 (43 files, 373 tests at 1952bb5a7 and 868421b9d) |
+| `npm test` | 44 files, 383 tests pass after R7 and review round 6 (43 files, 373 tests at 1952bb5a7 and 868421b9d) |
 | `wrangler deploy --dry-run` after R7 | pass, 117 KiB, both bindings listed |
 | `npm run site:build` | pass |
 | `generation_limit_guard`, `compile_size` | pass |
@@ -105,6 +105,18 @@ correctness, contracts and integration lenses.
   (documented forwarder typed with an undeclared `Fetcher`, a stale spec
   boundary, a stale Worker header). All fixed.
 - Round 5 (d4b5a3e7e): SHIP, 0 open findings.
+- Round 6 (af7378c07, the sixteen-tool scope change): NEEDS_WORK, 6 findings.
+  S12 edits had lost their screenshot; S13 a long shared source passed the
+  patch but failed the library's citation limit at publish; S14 a tree
+  published by the tool left the open dialog able to post it again; S15 a
+  tool call re-keyed a dialog that was posting; S16 a refused camera had
+  already moved the view; S17 the reported distance range could hold values
+  the tool refused. All fixed: one posting lock in `publish.ts` replaces the
+  tool-only one.
+- Round 7 (f34da4483): NEEDS_WORK, 1 finding. S16 again: the leaf view frames
+  one leaf with its own distance range, so the distance is now judged in the
+  view the request lands in, and a refusal restores the view and orbit.
+- Round 8 (6aaadb98c): SHIP, 0 open findings.
 
 ## Friction
 
