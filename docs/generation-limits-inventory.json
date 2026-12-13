@@ -937,6 +937,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "One micrometre protects the radial distance ratio in the collar normal blend. This leaves ring positions and counts unchanged."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
     "site": ". max ( 0 . 46 / pixels )",
     "classification": "algorithm",
     "reason": "A perspective ribbon gains subpixel raster coverage near the viewer. Geometry counts and the grown radius are unchanged."
