@@ -25,8 +25,21 @@ Keep growth, shared illumination and one pipeline. Leave physiology, top-level t
 - [The Book of Lost Tales I, III](https://tolkienjrrlosttales.blogspot.com/2013/03/3-coming-of-valar-and-building-of.html) gives Laurelin luminous bark and enough shelter for a gathering. Use warm wood and legible space beneath the canopy. Follow the later order of flowering.
 - [Morgoth's Ring, Annals of Aman §27 and Later Quenta §§15–16](https://b3.ewinerysolutions.com/assets/client/File/morgoths_ring.pdf#page=57) supports the alternating sources and softer overlaps. The cherry comparison in the later drafting suggests open white petals. Retain the accelerated 28-second cycle, with equal fractional light at each crossing.
 - [Unfinished Tales, A Description of the Island of Númenor](https://ebookscape.com/middle-earth/unfinished-tales-j-r-r-tolkien/) distinguishes the golden malinornë. Its seasonal gold carpet belongs to another tree. The Silmarillion, Of Eldamar and Akallabêth, traces the white likeness through Galathilion, Celeborn and Nimloth. Preserve a recognizable pale branching structure when the glow wanes.
+- Tolkien's [The Shores of Faery, 10 May 1915](https://www.tolkienestate.com/painting/the-silmarillion/) frames Valinor with two sweeping trees. In the painting the crescent and cold blue are on the left, the sun and yellow horizon on the right. Use that placement and the arched negative space between them. The highly stylised silhouette gives no leaf anatomy.
 - Tolkien's [Silmarils device, TAI 67](https://tai.tolkienists.org/t/heraldicdevices/) and [White Tree and Seven Stars, TAI 460](https://tai.tolkienists.org/tai/460/) are heraldic references for the paired light and clear silhouette. Neither establishes relative dimensions. Height order, fluting, star-like tips, honey bronze and weeping habit are Daniel's art direction. No claim of exact reconstruction.
 - On ae0ec1115 both form tables match. Existing bloom geometry already supports droop, spread, taper, cup, curl and width. Use those before adding topology. Two trials of steep lateral targets still produced horizontal tiers under load. Add a graded living limb recovery term in annual posture, and a light response on reflective blades and petals in the existing emitter block. Keep defaults zero.
+
+## Parameter design
+
+All three new real rows blend linearly and default to zero, including when omitted on the Rust wire. Studio restores missing rows on frozen library entries before validation. Existing explicit values still go through validation.
+
+| Catalogue path | Interval | Telperion / Laurelin | Consumer |
+| --- | --- | --- | --- |
+| `/traits/form/limbLift` | 0–0.25 rad | 0.16 / 0.145 | Annual posture recovers some vertical pitch deficit in shade, scaled by physiological youth and greenness. |
+| `/supernatural/light/lustre` | 0–1 | 0.47 / 0.29 | Blade shader catches the crown's radiance with the existing back or margin coating and the reflected view direction. |
+| `/supernatural/light/throat` | 0–1 | 0.96 / 0.96 | Petal shader attenuates the rim relative to the throat. Stalks remain unlit by this term. |
+
+The existing bloom surface already spans 0.24 m upright sprays of four flowers opening to 69° and 0.92 m pendants of six flared flowers opening at 4°, widest 90% along each petal. That difference survives paused time. Dew is a separate contribution. In Studio the pair uses one camera fitted to both axes and one clock. Check both crowns fit at 390×844, 375×812 and 1280×900.
 
 ## Digest
 
