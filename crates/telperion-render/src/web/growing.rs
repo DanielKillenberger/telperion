@@ -60,8 +60,8 @@ impl WebRenderer {
         let colouring = growth.session.colouring(at).map_err(core_error)?;
         let mesh = growth.session.drawn(at).map_err(core_error)?;
         let mut live = self.borrow()?;
-        live.release_peer();
         let submitted = live.renderer.submit(&mesh).map_err(js_error)?;
+        live.release_peer();
         live.renderer.set_family(growth.session.family());
         live.renderer.set_colouring(colouring);
         live.redraw.ask();
@@ -79,8 +79,8 @@ impl WebRenderer {
     ) -> std::result::Result<String, JsError> {
         let mesh = growth.session.drawn_growth(at).map_err(core_error)?;
         let mut live = self.borrow()?;
-        live.release_peer();
         let submitted = live.renderer.submit(&mesh).map_err(js_error)?;
+        live.release_peer();
         live.renderer.set_family(growth.session.family());
         live.renderer.set_colouring(0.0);
         live.redraw.ask();

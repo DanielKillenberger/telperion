@@ -309,8 +309,12 @@ export function useEnvironment(deps: Deps) {
     setFace,
     expanded,
     expand: setExpanded,
-    /** Opens a cut's row from outside the panel, at its year when grown. */
+    /** Opens a cut's row from outside the panel, at its year when grown,
+     *  putting down a cut or an obstacle being placed: the row is not
+     *  shown beside either. */
     show(cut: CutEvent) {
+      endCut();
+      setAdding(null);
       setMode("environment");
       setFace("pruning");
       setExpanded(cut.id);

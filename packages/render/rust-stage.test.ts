@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   pairs: 0,
   paired: false,
   refusePair: false,
+  refuseDraw: false,
   times: [] as number[],
   automatic: 0,
   cameras: [] as Pose[],
@@ -59,7 +60,10 @@ vi.mock("./render", () => ({
         committed: () => 1,
         horizon: () => 5,
         growTo: (age: number) => age,
-        draw: () => ({ foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }),
+        draw: () => {
+          if (state.refuseDraw) throw new Error("the upload was refused");
+          return { foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } };
+        },
         dispose: () => undefined,
       }),
       setView: () => undefined,
@@ -124,7 +128,7 @@ beforeEach(() => {
   state.throwOnFrame = false;
   state.onResize = undefined;
   state.trees = state.pairs = state.automatic = 0;
-  state.paired = state.refusePair = state.redraw = false;
+  state.paired = state.refusePair = state.refuseDraw = state.redraw = false;
   state.times = [];
   state.cameras = [];
   state.previews = [];
@@ -384,8 +388,16 @@ it("frames a pair as one subject, leaves a moved camera alone, and gives the sin
   stage.setPair(LAURELIN, TELPERION);
   stage.setTree(OREGON_WHITE_OAK);
   expect(state.cameras.at(-1)).toEqual(single);
-  // A tree grown through a scene has no `setTree`: its draw is the way back too.
+  // A tree grown through a scene has no `setTree`: its draw is the way back
+  // too, and one the renderer refuses leaves the pair and its camera standing.
   stage.setPair(TELPERION, LAURELIN);
+  const up = state.cameras.at(-1);
+  state.refuseDraw = true;
+  expect(() => stage.beginGrowth(OREGON_WHITE_OAK).draw(1)).toThrow("refused");
+  expect(state.cameras.at(-1)).toBe(up);
+  stage.zoom(-1);
+  expect(state.cameras.at(-1)!.target).toEqual(up!.target);
+  state.refuseDraw = false;
   stage.beginGrowth(OREGON_WHITE_OAK).draw(1);
   expect(state.cameras.at(-1)).toEqual(single);
   expect(stage.playback()).toBeNull();
