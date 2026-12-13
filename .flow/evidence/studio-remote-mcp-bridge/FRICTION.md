@@ -35,7 +35,8 @@
 - **Hindered:** the gate keys its receipts on the commit but its typecheck and
   node suite read the working tree, so it failed on a half-applied edit
   (`publishing` not yet imported). The run proved nothing about either tree.
-- **Cost:** one 2-minute gate run.
+- **Cost:** one 2-minute gate run, and a second run on f34da4483 stopped
+  in its rust-render rerun when round 7's fix began in the same tree.
 - **Would remove it:** running the gate only on a tree nobody is editing (my
   error, not a repository gap); `gate.py` already refuses a tree dirty at
   start, but cannot see edits made after it starts.

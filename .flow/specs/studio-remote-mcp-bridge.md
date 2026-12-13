@@ -149,7 +149,10 @@ package version bump, no CHANGELOG edit, no merge.
   open turns the dialog into its link, so the open form cannot post it twice.
 - **Camera through the stage.** The render stage gains `orbit()` and
   `look(orbit)`, the orbit it already keeps; named shots are arithmetic on
-  the framed orbit and the tree's bounds, with no renderer change.
+  the framed orbit and the tree's bounds, with no renderer change. A
+  camera's shape is checked before the view moves and its distance against
+  the range of the view it lands in (the leaf view frames one leaf); a
+  refusal puts the previous view and orbit back.
 - **Tests in Node.** The relay's logic sits behind small socket and storage
   interfaces, so Vitest drives the Worker, the Durable Object and the Studio
   client together in Node with an in-memory namespace; a `wrangler dev`

@@ -54,7 +54,7 @@ describe("Camera", () => {
     expect(aim(framed, { yaw: 90, pitch: 45, distance: 30 }, bounds)).toMatchObject({ distance: 30 });
     expect(() => aim(framed, "under", bounds)).toThrow("bad-camera");
     expect(() => aim(framed, { pitch: 95 }, bounds)).toThrow("bad-camera · pitch is 1…89 degrees");
-    expect(() => aim(framed, { distance: 500 }, bounds)).toThrow("bad-camera · distance is 1.25…160.00 m");
+    expect(() => aim(framed, { distance: 500 }, bounds)).toThrow("bad-camera · distance is 1.25…160 m in this view");
     expect(() => aim(framed, { roll: 3 }, bounds)).toThrow("bad-camera · unknown field roll");
     // The advertised range rounds inward, so both of its ends are accepted.
     const odd = { ...framed, closest: 1.254, furthest: 160.009 };
@@ -123,10 +123,13 @@ describe("MCP tools", () => {
     expect(await refusal(host, "set_view", { view: "roots" })).toMatch(/^bad-view/);
     // A refused camera leaves the view and the orbit where they were.
     const before = host.camera();
-    for (const camera of ["under", { pitch: 95 }]) {
+    for (const camera of ["under", { pitch: 95 }, { distance: 20 }]) {
       expect(await refusal(host, "set_view", { view: "leaf", camera })).toMatch(/^bad-camera/);
-      expect([host.view(), host.camera(), log.frames]).toEqual(["bare", before, 1]);
+      expect([host.view(), host.camera()]).toEqual(["bare", before]);
     }
+    // A distance is judged in the view it lands in: one leaf's range, not the tree's.
+    expect(await refusal(host, "set_view", { view: "leaf", camera: { distance: 20 } })).toBe("bad-camera · distance is 0.05…2 m in this view");
+    expect(await go(host, "set_view", { view: "leaf", camera: { distance: 0.5 } })).toMatchObject({ view: "leaf", camera: { distance: 0.5 } });
     expect((await run(host, "set_view", { view: "whole" })).image).toBe(true);
     await go(host, "set_scene", { wind: 0.4, sun_elevation: 12, sun_color: [4, 3, 2] });
     expect(scene).toMatchObject({ windStrength: 0.4, sunElevation: 12, sunRed: 4, sunGreen: 3, sunBlue: 2 });

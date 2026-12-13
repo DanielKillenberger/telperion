@@ -133,18 +133,25 @@ async function patch(host: Host, args: Record<string, unknown>) {
 async function look(host: Host, { view, camera }: Record<string, unknown>) {
   if (view !== undefined && !VIEWS.includes(view as View)) throw Error("bad-view · View is whole, bare or leaf");
   const bounds = host.live().stats?.bounds;
+  const before = { view: host.view(), orbit: host.camera() };
   if (camera !== undefined) {
-    const base = host.camera();
-    if (!base || !bounds) throw Error("no-build · Wait for the first tree to be drawn");
-    aim(base, camera, bounds);
+    if (!before.orbit || !bounds) throw Error("no-build · Wait for the first tree to be drawn");
+    // The request's shape now; its distance against the range of the view it lands in.
+    aim({ ...before.orbit, closest: 0, furthest: Infinity }, camera, bounds);
   }
-  if (view !== undefined && view !== host.view()) {
+  if (view !== undefined && view !== before.view) {
     host.setView(view as View);
     await host.settle();
   }
   if (camera === undefined) return;
   if (typeof camera === "string") host.frame();
-  host.look(aim(host.camera()!, camera, bounds!));
+  try {
+    host.look(aim(host.camera()!, camera, bounds!));
+  } catch (error) {
+    if (host.view() !== before.view) { host.setView(before.view); await host.settle(); }
+    host.look(before.orbit!);
+    throw error;
+  }
 }
 
 const SCENE: Record<string, string | [string, string, string]> = {

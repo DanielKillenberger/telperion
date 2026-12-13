@@ -45,7 +45,7 @@ export function aim(framed: Orbit, camera: unknown, bounds: Bounds): Orbit {
   if (yaw !== undefined && !finite(yaw)) bad("yaw is degrees");
   if (pitch !== undefined && !(finite(pitch) && pitch >= PITCH_LOW && pitch <= PITCH_HIGH)) bad(`pitch is ${PITCH_LOW}…${PITCH_HIGH} degrees`);
   if (distance !== undefined && !(finite(distance) && distance >= framed.closest && distance <= framed.furthest))
-    bad(`distance is ${framed.closest.toFixed(2)}…${framed.furthest.toFixed(2)} m for this tree`);
+    bad(`distance is ${range(framed).join("…")} m in this view`);
   if (target !== undefined && !(Array.isArray(target) && target.length === 3 && target.every(finite))) bad("target is [x, y, z] in metres");
   return {
     ...framed,
@@ -56,11 +56,13 @@ export function aim(framed: Orbit, camera: unknown, bounds: Bounds): Orbit {
   };
 }
 
+/** The orbit's distance limits to the centimetre, rounded inward so both ends are accepted. */
+const range = (orbit: Orbit) => [Math.ceil(orbit.closest * 100) / 100, Math.floor(orbit.furthest * 100) / 100];
+
 /** The orbit as an agent reads it: degrees and metres. */
 export function pose(orbit: Orbit | null) {
   if (!orbit) return null;
   const round = (v: number) => Math.round(v * 100) / 100;
   return { yaw: round(orbit.yaw / DEG), pitch: round(orbit.elevation / DEG), distance: round(orbit.distance),
-    target: orbit.target.map(round),
-    distance_range: [Math.ceil(orbit.closest * 100) / 100, Math.floor(orbit.furthest * 100) / 100] };
+    target: orbit.target.map(round), distance_range: range(orbit) };
 }

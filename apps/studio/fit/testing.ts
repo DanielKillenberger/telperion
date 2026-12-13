@@ -12,6 +12,8 @@ import type { Host } from "./mcp-tools";
 import { branch, type Step } from "./tools";
 
 const FRAMED: Orbit = { target: [0, 6, 0], yaw: 0.4, elevation: 0.3, distance: 20, closest: 1.25, furthest: 160 };
+/** The leaf view frames one leaf, with its own distance range, as the stage does. */
+const LEAF: Orbit = { target: [0, 0, 0], yaw: 0.4, elevation: 0.3, distance: 0.3, closest: 0.05, furthest: 2 };
 const SCENE_MAX: SceneRow = { sunElevation: 90, sunAzimuth: 360, windStrength: 1, sunRed: 10, sunGreen: 10, sunBlue: 10,
   skyZenithRed: 10, skyZenithGreen: 10, skyZenithBlue: 10, skyHorizonRed: 10, skyHorizonGreen: 10, skyHorizonBlue: 10,
   groundRed: 1, groundGreen: 1, groundBlue: 1 };
@@ -51,10 +53,10 @@ export function fakeStudio({ image = "data:image/webp;base64," + "A".repeat(4000
     },
     live: () => ({ steps, head, stats: { foliageInstances: 1200, bounds: { min: [-3, 0, -3], max: [3, 12.5, 3] }, buildMs: 40 }, paired }),
     view: () => view,
-    setView: next => { view = next; orbit = FRAMED; },
+    setView: next => { view = next; orbit = next === "leaf" ? LEAF : FRAMED; },
     camera: () => orbit,
     look: next => { orbit = next; },
-    frame: () => { orbit = FRAMED; log.frames++; },
+    frame: () => { orbit = view === "leaf" ? LEAF : FRAMED; log.frames++; },
     reframe: () => { log.reframes++; log.order.push("reframe"); },
     settle: async () => {},
     scene: () => scene,
