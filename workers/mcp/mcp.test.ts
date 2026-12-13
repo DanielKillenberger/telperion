@@ -7,6 +7,7 @@ import { CALL_TIMEOUT_MS, SESSION_TTL_MS, type Created } from "./src/protocol";
 import type { Env, Socket, State } from "./src/types";
 import { connect, type Open, type Status } from "../../apps/studio/fit/mcp-client";
 import { fakeStudio } from "../../apps/studio/fit/testing";
+import { CATALOGUE } from "../../src/browser/presets.generated";
 
 /* The relay, its Durable Object and Studio's client, wired in memory: the
  * Worker routes real Requests, the object runs on a stand-in state, and
@@ -128,7 +129,7 @@ describe("MCP endpoint", () => {
       .map((t: { name: string }) => t.name)).toEqual(["list_presets", "draft_engine_gap_issue"]);
 
     const { presets } = state(await w.call("list_presets", {}));
-    expect(presets).toHaveLength(8);
+    expect(presets).toHaveLength(CATALOGUE.length);
     expect(presets[0]).toEqual({ id: "ordinary", name: "Ordinary", summary: "Natural baseline", tier: "official" });
     expect(state(await w.call("list_presets", { query: "spruce" })).presets.map((p: { id: string }) => p.id)).toEqual(["norway-spruce"]);
     expect(text(await w.call("list_presets", { include_community: true }))).toMatch(/needs a session_code/);

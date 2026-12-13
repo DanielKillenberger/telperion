@@ -43,3 +43,7 @@ Seed 42 generation_digest, profile ci
 ```json
 {"fieldOnly":{"field":"183f82b28a4ca3b5","leaves":"669b18c6d2d9c95b","plan":"e1acc9ebfc99ea5d"},"mesh":"f0fc08e01a6d9368","pipeline":{"element":"f031ea91540d9450","field":"183f82b28a4ca3b5","leaves":"2cd9efdcac6ccfd3","plan":"e1acc9ebfc99ea5d","structure":"d3be45ec7d9b81ab","tree":"b1dd2b9fe754737e","wood":"03c8af01c2787a8e"},"preset":"weeping-willow","seed":42}
 ```
+
+## Review round 1
+
+At 50aed3576 both material_detail lists omitted Scots pine and willow. The public library and MCP tests each expected eight entries and returned ten. After adding both species in catalogue order and checking both service counts against CATALOGUE.length, all 5 material tests and 35 library and MCP tests passed. Workspace formatting passed.
