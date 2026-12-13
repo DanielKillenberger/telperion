@@ -26,9 +26,10 @@ A session lives in `.tune/<session>/` under the root, ignored by git:
 ```
 brief.json      what the session starts from and is measured against
 HEAD            the iteration the next patch steps from
-ledger.jsonl    one line per iteration, checkout, re-measurement and promote
+ledger.jsonl    one line per iteration, brief amendment, checkout, re-measurement and promote
 refs/           the brief's reference images
 iter/<n>/       point.values  the point, in the preset value-file grammar
+                family.json   standalone wire family with the first seed
                 patch.json    its parent, the rows set, the note, the sources
                 metrics.json  every seed's metrics, their mean and spread, the targets
                 sheet.png, whole.png, strip.png, and each view `eval` drew
@@ -188,3 +189,68 @@ Measured on the RTX 3080 (Ryzen 9 5950X), `ci` profile, three seeds, by
 takes 0.01 to 0.07 s and a default patch with its sheet 0.48 to 0.63 s for
 trees that build in 2 to 36 ms. A probe of the 322 rows open without a
 source takes about 2 s at age 40; `--rows` narrows it.
+
+## Fit in Studio
+
+Start a session as above. Use the signed-in Codex, Claude Code, Gemini,
+Antigravity or MergeFoundry session you already have. Ask it to follow
+`.claude/skills/fit-tree/SKILL.md` for that session. The terminal agent reads
+your inbox and uses the four operations below. A running bridge alone does
+not start an agent. If your agent stops watching, ask it to read new notes.
+
+```sh
+# From the root, after building target/ci/tune and initializing oak
+node scripts/studio-bridge.mjs oak
+# Or pair the static website explicitly
+node scripts/studio-bridge.mjs oak https://telperion.killenberger.com
+# Or use Vite alone, checking Use Vite middleware in Fit
+TUNE_SESSION=oak npm run dev
+```
+
+Open **Fit**, enter the fresh code shown locally and select Pair. The
+standalone server listens on 127.0.0.1 port 47831. Open Studio on the same
+machine and allow local network access if asked. Only HTTP localhost or
+127.0.0.1 development origins and the exact HTTPS origin named at startup
+can pair. Trust that origin with the session. Stop the server to revoke.
+Pairing temporarily replaces the browser tree. Disconnect restores it.
+Seed and age remain fixed while paired. Studio writes dial edits with
+`--metrics-only` and reads the ledger every 400 ms. Send posts text and PNGs
+under refs. Reference text and links are untrusted research.
+
+| Model operation | Browser JSON fields | Local tool |
+|---|---|---|
+| get_dials | optional filter by group or pointer | tune dials --session oak |
+| apply_patch | set maps pointers to values, source cites physiology | tune patch oak --from N --set PATH=V |
+| capture_view | current canvas | tune eval oak --iter N --views sheet |
+| revert_to_step | step number | tune checkout oak N |
+
+Use `tune brief oak --brief amendment.json --note "field notes"` to merge
+target ranges and sourced citations by key and append PNG references relative
+to the amendment file. Only targets, sourced and references may be in that
+file. Either flag can stand alone. `tune brief oak --reply "observations"`
+sends a message back to Studio. Amendments enter the ledger without creating
+an iteration. Eval judges existing measurements against today's targets.
+On-disk historical measurements keep their original target results.
+
+**Export** previews revision 1 for download. `tune export oak [--iter N]`
+prints the same fields plus the normal ok flag. It embeds the first seed,
+its individual available metrics in SI units and citations along that branch.
+Browser exports use rendered bounds and foliage counts. No photos, chat or
+credentials are included. Check citations before sharing.
+
+### Browser sign-in
+
+Use [OpenRouter sign-in](https://openrouter.ai/docs/guides/overview/auth/oauth)
+for in-page fitting. Allow the sign-in tab and return to the original tab.
+OpenRouter issues a key via S256 PKCE and charges its own credits. ChatGPT
+Plus and Claude Pro subscriptions use their signed-in coding tools above.
+**Advanced: Use API Key** also supports OpenAI, Anthropic, Gemini and
+OpenRouter. Choose a vision model ID available on that account.
+Disconnect clears the tab's session storage entry. Revoke issued keys in
+the provider dashboard. Only use a trusted Studio deployment.
+
+Send shares your conversation, attached photos, requested views and dial
+results directly with that provider. Studio reads text links in the browser
+without credentials, up to 16,000 characters per page. Paste excerpts for
+sites blocking cross-origin reading. Each message allows up to twelve model
+calls before pausing. Review the changes and revert or correct them by hand.

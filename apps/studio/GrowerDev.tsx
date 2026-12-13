@@ -21,6 +21,8 @@ import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 import { type TreePreset } from "telperion";
 import type { FrameStats, SceneRow, Submitted, TimingReport, View } from "@telperion/render";
 
+import { Fit } from "./Fit";
+import { useFit } from "./fit/session";
 import { Trees, useLook } from "./LookControls";
 import { Dials, Studio } from "./dials";
 import { presetToParams, toFamily } from "@telperion/render/family";
@@ -46,7 +48,7 @@ import "./grower-dev.css";
 const BUILD_LIVE_MS = 80;
 const BUILD_SETTLE_MS = 250;
 
-export const tabs = ["Trees", "Studio", "Catalogue", "Light & Stage"] as const;
+export const tabs = ["Trees", "Studio", "Catalogue", "Fit", "Light & Stage"] as const;
 
 export function GrowerDev() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -67,6 +69,7 @@ export function GrowerDev() {
     const resize = () => { setMobile(media.matches); setOpen(!media.matches); };
     const toggle = (event: KeyboardEvent) => {
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target instanceof HTMLTextAreaElement) return;
       if (event.target instanceof HTMLInputElement && !["range", "checkbox"].includes(event.target.type)) return;
       if (event.key.toLowerCase() === "h") setOpen(value => !value);
       if (event.key === "Escape") setOpen(false);
@@ -122,17 +125,21 @@ export function GrowerDev() {
       return { params: OPENING_PARAMS, error: String(error) };
     }
   });
-  const [params, setParams] = useState<GrowerParams>(initialLink.params);
+  const [stats, setStats] = useState<(Submitted & { buildMs: number }) | null>(null);
   const [linkError, setLinkError] = useState(initialLink.error);
   // The seed box is free text so a half-typed number is not thrown
   // away mid-keystroke; `params.seed` only moves when it parses.
-  const [seedText, setSeedText] = useState(String(params.seed));
+  const [seedText, setSeedText] = useState(String(initialLink.params.seed));
+  const fit = useFit(initialLink.params, {
+    working, stats, canvas:canvasRef.current, error:buildError, busy:!ready || !!growing,
+  }, setSeedText);
+  const {params,setParams} = fit;
   /* A look's tree onto the dials, its seed into the seed box. */
   const applyLook = useCallback((next: GrowerParams) => {
     setParams(next);
-    setSeedText(String(next.seed));
+
     stageRef.current?.frameNext();
-  }, []);
+  }, [setParams]);
   const look = useLook(applyLook);
   /* Which view of the same tree is drawn. A view is a way of looking at
      a tree rather than a parameter of it, so it lives beside the dials
@@ -146,7 +153,7 @@ export function GrowerDev() {
   // What the last build cost and what went up. The surface is allowed
   // to cost more than the tube viewer did; it is not allowed to cost it
   // silently, so the panel says the numbers every time a dial moves.
-  const [stats, setStats] = useState<(Submitted & { buildMs: number }) | null>(null);
+
   /* The last full build selects immediate or settle-after-drag updates.
      More branch generations and finer geometric internodes can cost
      seconds. A ref lets the measured cost steer the next effect
@@ -242,20 +249,20 @@ export function GrowerDev() {
     setSeedText(raw);
     const seed = normalizeSeed(raw);
     if (seed !== null) { setParams((prev) => ({ ...prev, seed })); stageRef.current?.frameNext(); }
-  }, []);
+  }, [setParams]);
 
   /* The age rebuilds through the same engine path as any dial. */
   const setAge = useCallback((age: number) => {
     stageRef.current?.frameNext();
     setParams((prev) => ({ ...prev, family: { ...prev.family, age } }));
-  }, []);
+  }, [setParams]);
 
   const reroll = useCallback(() => {
     const seed = randomSeed();
     setSeedText(String(seed));
     setParams((prev) => ({ ...prev, seed }));
     stageRef.current?.frameNext();
-  }, []);
+  }, [setParams]);
 
   /* Loads a named tree onto the dials. Every dial, exactly: the panel
      reaches all of the preset's terms, so this puts the owner ON the
@@ -323,7 +330,8 @@ export function GrowerDev() {
       <div className="tabs">
         {tabs.map(name => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>)}
       </div>
-      <div className="scroll" key={tab}>
+      <div className="scroll" hidden={tab !== "Fit"}><Fit fit={fit}/></div>
+      <div className="scroll" key={tab} hidden={tab === "Fit"}>
         {tab === "Trees" && <Trees state={look} params={params} apply={applyLook} select={loadPreset} count={count}/>}
         {tab === "Studio" && <Studio params={params} setParams={setParams}/>}
         {tab === "Catalogue" && <Dials params={params} setParams={setParams}/>}
@@ -340,6 +348,8 @@ export function GrowerDev() {
       progress={growing ?? (view === "leaf" && !stats?.foliageInstances ? "No foliage at this age" : null)} />
     <div className="errors">
       {linkAlerts}
+      {fit.error && tab !== "Fit" && <div role="alert" className="glass">{fit.error}
+        <button onClick={() => fit.setError("")}>Dismiss</button></div>}
       {sceneError && <div role="alert" className="glass">{sceneError}
         <button onClick={() => setSceneError(null)}>Dismiss</button>
       </div>}
