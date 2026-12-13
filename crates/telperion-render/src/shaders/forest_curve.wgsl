@@ -443,6 +443,7 @@ fn emit_ring_vertices(
     v_start: u32,
     clear: bool,
     is_surface_root: bool,
+    collar: vec2f,
     tree_id: u32,
     local_limb: u32,
 ) {
@@ -477,7 +478,8 @@ fn emit_ring_vertices(
         }
         let w = r * prof;
         let nw = nr * prof;
-        let nrm = normalize(rad * nw - around * (nr * turn) - frame[2] * (nw * slope * prof));
+        var nrm = normalize(rad * nw - around * (nr * turn) - frame[2] * (nw * slope * prof));
+        if (is_surface_root) { nrm = collar_normal(p.centre + rad * w, nrm, base_r, collar); }
         write_vertex(v_start + k, p.centre + rad * w, nrm, p.along, angle, w, clear, tree_id, local_limb);
     }
 }
@@ -607,7 +609,22 @@ fn emit_segments(
     let phase0 = TAU * twist_rate * (p0.along * inv_h);
     let phase1 = TAU * twist_rate * (p1.along * inv_h);
 
-    emit_ring_vertices(p0, r0, f0, slope, s0, flute_d0, lobes, phase0, v_dst, clear, is_surface_root, job.tree_id, local_limb);
-    emit_ring_vertices(p1, r1, f1, slope, s1, flute_d1, lobes, phase1, ring1, clear, is_surface_root, job.tree_id, local_limb);
+    var collar = vec2f(0.0);
+    if (is_surface_root) {
+        let first = segments[job.first_seg];
+        if ((first.flags & FLAG_TRUNK) != 0u) {
+            let base = load_point(first.p0);
+            var next = load_point(first.p0 + 1u);
+            if (next.centre.y <= 0.0 && job.seg_count > 1u) {
+                let second = segments[job.first_seg + 1u];
+                if ((second.flags & FLAG_TRUNK) != 0u) { next = load_point(second.p0 + 1u); }
+            }
+            if (next.centre.y > 0.0) {
+                collar = vec2f(base.radius, (base.radius - next.radius) / next.centre.y);
+            }
+        }
+    }
+    emit_ring_vertices(p0, r0, f0, slope, s0, flute_d0, lobes, phase0, v_dst, clear, is_surface_root, collar, job.tree_id, local_limb);
+    emit_ring_vertices(p1, r1, f1, slope, s1, flute_d1, lobes, phase1, ring1, clear, is_surface_root, collar, job.tree_id, local_limb);
     emit_zipper(i_dst, v_dst, s0, ring1, s1);
 }

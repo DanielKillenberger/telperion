@@ -365,7 +365,44 @@ impl Curve {
         let width = p.radius * profile;
         let normal =
             radial * width - around * (p.radius * turn) - tangent(p) * (width * slope * profile);
-        (p.centre + radial * width, normal.normalized())
+        let pos = p.centre + radial * width;
+        let n = normal.normalized();
+        (
+            pos,
+            if root {
+                self.collar_normal(pos, n, p.radius)
+            } else {
+                n
+            },
+        )
+    }
+
+    // Match collar.wgsl. Fit a cone through the foot and first exposed
+    // ring, and share its normal only within a root radius of that wall.
+    fn collar_normal(&self, pos: Vec3, normal: Vec3, radius: f64) -> Vec3 {
+        let Some(trunk) = self.runs.first().filter(|r| r.trunk) else {
+            return normal;
+        };
+        let points = self.run_points(trunk);
+        let base = &points[0];
+        let Some(next) = points.get(if base.centre.y < 0.0 { 2 } else { 1 }) else {
+            return normal;
+        };
+        let d = pos.x.hypot(pos.z);
+        if d == 0.0 || next.centre.y <= 0.0 || base.radius <= 0.0 {
+            return normal;
+        }
+        let slope = (base.radius - next.radius) / next.centre.y;
+        let gap = (d + slope * pos.y - base.radius).abs();
+        if gap < radius {
+            let wall = Vec3::new(pos.x, d * slope, pos.z).normalized();
+            let t = crate::math::smoothstep(0.0, radius, gap);
+            let blend = wall * (1.0 - t) + normal * t;
+            if blend.length_squared() > 0.0 {
+                return blend.normalized();
+            }
+        }
+        normal
     }
 }
 

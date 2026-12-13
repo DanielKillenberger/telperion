@@ -288,27 +288,22 @@ fn root_q_rel(
     phi_y: f64,
 ) -> f64 {
     let e = roots.exposure;
-    let q_round = -1.0 + 2.6 * e - 1.2 * e * e;
+    let q_round = -1.0 + 1.4 * e;
     let ridge_scale = zrt_scale * (0.20 + 0.80 * e);
-    // Fade in the descent over the first half radius so the elevation ratio starts
-    // with a horizontal tangent. Otherwise the frame swings through the
-    // crest in one station and turns back over the following ring.
-    let descent = s * (1.0 - (-s / (0.22 * zrt_scale)).exp_fixed());
+    // Descend as the section rounds out. A horizontal shelf here makes a
+    // shoulder where the lateral crosses the trunk wall.
+    let descent = s * (1.0 - (-s / (0.30 * zrt_scale)).exp_fixed());
     let w_ridge = (-descent / ridge_scale).exp_fixed();
     let alpha_local = 1.0 + (alpha_collar - 1.0) * w_ridge;
     let q_ridge = 1.0 - 0.6 / alpha_local;
     let q_base = lerp(q_round, q_ridge, w_ridge);
     let und_env = smoothstep(0.0, 0.15, u) * (1.0 - smoothstep(0.60, 0.85, u));
-    let q_und = (0.64 * roots.sinuosity / alpha_local) * (3.60 * d + phi_y).sin_fixed() * und_env;
-    // Ease the elevation separately from the height taper. The shoulder's
-    // ridge can be narrower here, but undulation never narrows it further.
+    let q_und = (0.24 * roots.sinuosity / alpha_local) * (3.60 * d + phi_y).sin_fixed() * und_env;
     let q_surf = (q_base + q_und).min(q_ridge);
-    // Enter the soil while still substantial. The narrow terminal cone is buried.
-    let dive = smoothstep(
-        0.22 + 0.18 * e + 0.13 * phi_y.cos_fixed(),
-        0.69 + 0.21 * phi_y.cos_fixed(),
-        u,
-    );
+    // Keep a substantial cross section at soil entry. The buried taper
+    // starts at 70% of reach, after the last crest has submerged.
+    let entry = 0.25 + 0.17 * e + 0.08 * phi_y.cos_fixed();
+    let dive = smoothstep(entry, entry + 0.20, u);
     lerp(q_surf, -2.25, dive)
 }
 
@@ -342,8 +337,8 @@ fn build_with_reach_scale(
     let zrt_scale = (2.5 * r0).max(1e-6);
     let ridge_scale = zrt_scale * (0.20 + 0.80 * roots.exposure);
     let d_collar = 0.90 * r0;
-    let d_in_default = lerp(d_collar - 1e-4, 0.05 * r0, anchor_scale).max(0.0);
-    let d_mid_default = lerp(d_collar - 5e-5, 0.48 * r0, anchor_scale).max(d_in_default);
+    let d_in_default = lerp(d_collar - 1e-4, 0.14 * r0, anchor_scale).max(0.0);
+    let d_mid_default = lerp(d_collar - 5e-5, 0.30 * r0, anchor_scale).max(d_in_default);
     let q_collar = collar_elevation_ratio(roots);
     let alpha_collar = 1.0 + roots.buttress;
 
@@ -529,7 +524,13 @@ fn build_with_reach_scale(
         distal.sort_by(f64::total_cmp);
 
         let mut stations = Vec::with_capacity(engulfed_forks.len() + distal.len() + 2);
-        stations.extend(&engulfed_forks);
+        // A fork swallowed by an older collar still follows the same
+        // plan. Retain the bends between it and the new collar station.
+        for (i, &fork) in engulfed_forks.iter().enumerate() {
+            stations.push(fork);
+            let next = engulfed_forks.get(i + 1).copied().unwrap_or(d_collar);
+            plan.grid_stations(fork, next, &mut stations);
+        }
         let collar_idx = stations.len();
         stations.push(d_collar);
         stations.extend(distal);
@@ -537,21 +538,13 @@ fn build_with_reach_scale(
 
         let mut samples = Vec::with_capacity(stations.len() + 2);
 
-        // Trunk-core anchor rings sweeping smoothly downward into the collar so no start
-        // cap pokes outside the tapering trunk wall.
-        let w_but_0 = smoothstep(0.0, 0.25, alpha_collar - 1.0);
-        let h_cap = (0.42 * trunk_height).max(sec.width_a);
+        // Begin inside the stem with a descending tangent. The two inset
+        // rings turn along the actual primary's plan towards its collar.
+        let lift = (1.12 * sec.height_b).min(0.30 * trunk_height).min(1.6 * r0) * anchor_scale;
         let y_collar_ref = q_collar * sec.height_b;
-
         let (x_in, z_in, _) = plan.at(d_in);
-        let a_in = sec.width_a.min(0.65 * r0);
-        let b_in = (0.82 * sec.height_b)
-            .min(h_cap)
-            .min(0.85 * r0)
-            .max(a_in.min(0.85 * r0));
-        let y_in_sweep =
-            y_collar_ref + 0.35 * sec.height_b * w_but_0 * roots.exposure * anchor_scale;
-        let y_in_rel = y_in_sweep.min(b_in - 0.6 * (0.75 * a_in).min(b_in));
+        let b_in = (0.40 * sec.height_b).min(0.32 * r0);
+        let y_in_rel = y_collar_ref + lift;
         let g_in = ground_y(x_in, z_in);
         let p_in = Vec3::new(x_in, origin.y + g_in + y_in_rel, z_in);
         samples.push(RootSample {
@@ -562,11 +555,8 @@ fn build_with_reach_scale(
 
         if emit_mid {
             let (x_mid, z_mid, _) = plan.at(d_mid);
-            let a_mid = 0.92 * sec.width_a;
-            let b_mid = (0.98 * sec.height_b).min(h_cap).max(a_mid);
-            let y_mid_sweep =
-                y_collar_ref + 0.16 * sec.height_b * w_but_0 * roots.exposure * anchor_scale;
-            let y_mid_rel = y_mid_sweep.min(b_mid - 0.6 * a_mid.min(b_mid));
+            let b_mid = (0.57 * sec.height_b).min(0.56 * r0);
+            let y_mid_rel = y_collar_ref + 0.16 * lift;
             let g_mid = ground_y(x_mid, z_mid);
             let p_mid = Vec3::new(x_mid, origin.y + g_mid + y_mid_rel, z_mid);
             let along = p_mid.distance(p_in);
@@ -692,7 +682,10 @@ fn build_with_reach_scale(
             let a = f.a_child * zrt * taper;
             let b = (alpha * a).max(MIN_ROOT_RADIUS_M);
             let q = root_q_rel(s, u, s, zrt_scale, f.alpha_start, roots, phi_y);
-            let y_rel = q.min(f.parent_q) * b;
+            // A thinner fork enters the soil sooner, before its distal
+            // taper can draw a narrow spur beyond the parent crest.
+            let burial = lerp(f.parent_q, -2.25, smoothstep(0.0, 0.32, u));
+            let y_rel = q.min(burial) * b;
             let pos = Vec3::new(x, origin.y + g + y_rel, z);
             let step = pos.distance(prev);
             if is_last || step > 1e-6 {

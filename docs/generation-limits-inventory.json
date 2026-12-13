@@ -937,6 +937,18 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": "if d = = 0 . 0 | | next . centre . y < = 0 . 0 | | base . radius < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "A collar normal needs a radial direction, a nonzero foot and a trunk station above grade."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": "if blend . length_squared ( ) > 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Avoid normalizing a cancelled vector at the collar."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
     "site": ". max ( 0 . 46 / pixels )",
     "classification": "algorithm",
     "reason": "A perspective ribbon gains subpixel raster coverage near the viewer. Geometry counts and the grown radius are unchanged."
@@ -3145,33 +3157,27 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/roots.rs",
-    "site": ". max ( a_in . min ( 0 . 85 * r0 ) )",
-    "classification": "algorithm",
-    "reason": "Keep trunk-core anchor ring vertical half-height at least its half-width inside trunk radius."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/roots.rs",
     "site": ". min ( ( d_f - prev_taper_end ) . max ( STATION_EPS_M ) )",
     "classification": "algorithm",
     "reason": "Keep fork shoulder taper windows strictly disjoint so each fork conserves area at d_f."
   },
   {
     "path": "crates/telperion-core/src/pipeline/roots.rs",
-    "site": ". min ( 0 . 65 * r0 )",
+    "site": ". min ( 0 . 30 * trunk_height )",
     "classification": "algorithm",
-    "reason": "Keep trunk-core anchor ring width inside the trunk cylinder."
+    "reason": "Begin the inset sweep within the lower stem on short, broad trees."
   },
   {
     "path": "crates/telperion-core/src/pipeline/roots.rs",
-    "site": ". min ( 0 . 85 * r0 )",
+    "site": ". min ( 0 . 32 * r0 )",
     "classification": "algorithm",
-    "reason": "Keep trunk-core anchor ring vertical half-height inside the trunk cylinder."
+    "reason": "Place the initial ring inside the trunk core."
   },
   {
     "path": "crates/telperion-core/src/pipeline/roots.rs",
-    "site": ". min ( 0 . 85 * r0 )",
+    "site": ". min ( 0 . 56 * r0 )",
     "classification": "algorithm",
-    "reason": "Keep trunk-core anchor width floor inside the trunk cylinder."
+    "reason": "Fit the turning ring inside the lower trunk."
   },
   {
     "path": "crates/telperion-core/src/pipeline/roots.rs",
@@ -3181,21 +3187,15 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". min ( 1 . 6 * r0 )",
+    "classification": "algorithm",
+    "reason": "Scale the height of the descending sweep to the stem on tall buttresses."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
     "site": ". min ( 64 )",
     "classification": "numeric",
     "reason": "Initial reserve hint for dense inner PlanPath stations (dynamic growth uses try_reserve)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/roots.rs",
-    "site": ". min ( b_in - 0 . 6 * ( 0 . 75 * a_in ) . min ( b_in ) )",
-    "classification": "algorithm",
-    "reason": "Keep anchor ring elevation within the root oval rule domain so the collar ridge does not pinch."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/roots.rs",
-    "site": ". min ( b_mid - 0 . 6 * a_mid . min ( b_mid ) )",
-    "classification": "algorithm",
-    "reason": "Keep mid-collar ring elevation within the root oval rule domain."
   },
   {
     "path": "crates/telperion-core/src/pipeline/roots.rs",

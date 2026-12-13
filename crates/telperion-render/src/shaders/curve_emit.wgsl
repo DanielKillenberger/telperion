@@ -149,6 +149,8 @@ fn emit_ring(r: u32) {
     let q = record(r, 18u);
     let previous = vec3(record(r, 19u), record(r, 20u), record(r, 21u));
     let polygon = v;
+    var collar = vec2f(0.0);
+    if (is_root) { collar = vec2f(bitcast<f32>(record(r, 15u)), bitcast<f32>(record(r, 23u))); }
     if ((flags & POLYGON) != 0u) {
         for (var k = 0u; k < sides; k++) {
             let angle = TAU * f32(k) / f32(sides);
@@ -158,6 +160,7 @@ fn emit_ring(r: u32) {
             } else {
                 at = tube_vertex(p, angle, slope, is_root);
             }
+            if (is_root) { at[1] = collar_normal(at[0], at[1], p.radius, collar); }
             put(v + k, at[0], at[1], p.along, angle, p.radius);
         }
         v += sides;

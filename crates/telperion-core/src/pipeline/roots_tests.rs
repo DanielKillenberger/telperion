@@ -1037,6 +1037,7 @@ fn geometry_hygiene_ring_parity_oval_shape_and_sloped_ground_callback() {
     )
     .unwrap();
     assert!(!sloped.is_empty());
+    assert_eq!(sloped.len(), tree.roots.len());
     let mut saw_uphill = false;
     let mut saw_downhill = false;
     for (ri, run) in sloped.iter().enumerate() {
@@ -1049,16 +1050,16 @@ fn geometry_hygiene_ring_parity_oval_shape_and_sloped_ground_callback() {
             last.radius,
             g_last
         );
-        if g_last > 0.15 {
-            saw_uphill = true;
-            // Mid-run uphill sample must sit well above flat y = 0.
-            let mid = run.samples[run.samples.len() / 2];
-            assert!(mid.position.y > 0.05);
-        }
-        if g_last < -0.15 {
-            saw_downhill = true;
-            let mid = run.samples[run.samples.len() / 2];
-            assert!(mid.position.y < -0.05);
+        saw_uphill |= g_last > 0.15;
+        saw_downhill |= g_last < -0.15;
+        // Compare the entire terrain offset, including sections already
+        // buried on the flat. World y alone cannot measure conformance.
+        let flat = &tree.roots[ri];
+        assert_eq!(flat.samples.len(), run.samples.len());
+        for (a, b) in flat.samples.iter().zip(&run.samples) {
+            let offset = slope_fn(a.position.x, a.position.z);
+            assert!(b.position.distance(a.position + Vec3::Y * offset) < 1e-9);
+            assert_eq!(b.radius, a.radius);
         }
     }
     assert!(

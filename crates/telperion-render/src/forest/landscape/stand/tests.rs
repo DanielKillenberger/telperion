@@ -452,6 +452,34 @@ fn slope_root_retraction_keeps_every_root_within_3cm_of_valley_terrain() {
         let curve = built.outputs.curve.as_ref().unwrap();
         let segs = family.surface.radial_segments.max(family.surface.lobes * 4) as usize;
         let (positions, _) = curve.rings(segs).unwrap();
+        // A descending root starts inside solid wood. Certify a cylinder
+        // inside the actual trunk mesh: every vertex of a side strip must
+        // project beyond the cylinder along that strip's radial direction.
+        let trunk = &curve.runs[0];
+        assert!(trunk.trunk);
+        let n = trunk.sides(segs);
+        let stem: Vec<_> = positions
+            .chunks_exact(3)
+            .take(n * trunk.count as usize)
+            .map(|p| Vec3::new(p[0].into(), p[1].into(), p[2].into()))
+            .collect();
+        let rings: Vec<_> = stem.chunks_exact(n).collect();
+        let inside_stem = |p: Vec3| {
+            let radius = p.x.hypot(p.z);
+            for pair in rings.windows(2) {
+                if pair[0].iter().any(|v| v.y >= p.y) || pair[1].iter().any(|v| v.y <= p.y) {
+                    continue;
+                }
+                return (0..n).all(|i| {
+                    let j = (i + 1) % n;
+                    let mid = pair[0][i] + pair[0][j];
+                    let dir = Vec3::new(mid.x, 0.0, mid.z).normalized();
+                    pair.iter()
+                        .all(|ring| ring[i].dot(dir) > radius && ring[j].dot(dir) > radius)
+                });
+            }
+            false
+        };
         let mut v_at = 0usize;
         for run in &curve.runs {
             let sides = run.sides(segs);
@@ -471,8 +499,13 @@ fn slope_root_retraction_keeps_every_root_within_3cm_of_valley_terrain() {
                         let ground = mesh_height(w.x, w.z);
                         min_float = min_float.min(w.y - ground);
                     }
+                    let enclosed = || {
+                        positions[base * 3..(base + sides) * 3]
+                            .chunks_exact(3)
+                            .all(|p| inside_stem(Vec3::new(p[0].into(), p[1].into(), p[2].into())))
+                    };
                     assert!(
-                        min_float <= 0.03,
+                        min_float <= 0.03 || (ring < 2 && enclosed()),
                         "tree {} (stand={:?}, slope={slope:.3}) root ring {ring} floated {:.4} m > 3 cm above terrain",
                         t.seed,
                         t.stand,

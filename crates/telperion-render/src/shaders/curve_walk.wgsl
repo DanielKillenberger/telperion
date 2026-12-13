@@ -282,6 +282,21 @@ fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3
     set_record(at, 20u, previous.y);
     set_record(at, 21u, previous.z);
     set_record(at, 22u, run);
+    if ((flags & ROOT) != 0u) {
+        // Unshaped roots have no section indices. Reuse that slot and
+        // the spare word for the trunk foot radius and its taper.
+        let trunk = cluster(0u);
+        var collar = vec2f(0.0);
+        if ((trunk.flags & 8u) != 0u && trunk.run_count >= 2u) {
+            let base = point(trunk.run_first);
+            let next = point(trunk.run_first + select(1u, 2u, base.centre.y < 0.0 && trunk.run_count >= 3u));
+            if (next.centre.y > 0.0) {
+                collar = vec2f(base.radius, (base.radius - next.radius) / next.centre.y);
+            }
+        }
+        set_record(at, 15u, bitcast<u32>(collar.x));
+        set_record(at, 23u, bitcast<u32>(collar.y));
+    }
 }
 
 // The pending ring, now that whether a tube stretch follows it is known: its

@@ -369,3 +369,21 @@ fn the_loaded_section_is_taller_only_on_inclined_heavy_wood() {
     point.normal = Vec3::X;
     assert_eq!(axes(&point), [0.10; 2]);
 }
+
+#[test]
+fn root_normal_follows_the_flare_only_at_the_junction() {
+    let (mut curve, _) = twig();
+    curve.runs[0].trunk = true;
+    curve.points[0].centre = Vec3::new(0.0, -0.1, 0.0);
+    curve.points[0].radius = 1.0;
+    curve.points[1].centre = Vec3::ZERO;
+    curve.points[1].radius = 1.0;
+    curve.points[2].centre = Vec3::new(0.0, 0.4, 0.0);
+    curve.points[2].radius = 0.8;
+    let sample = |x| curve.collar_normal(Vec3::new(x, 0.2, 0.0), Vec3::Y, 0.2);
+    let wall = Vec3::new(1.0, 0.5, 0.0).normalized();
+    assert!(sample(0.9).distance(wall) < 1e-9);
+    assert!(sample(1.0).distance((wall + Vec3::Y).normalized()) < 1e-9);
+    assert_eq!(sample(1.2), Vec3::Y);
+    assert_eq!(sample(0.5), Vec3::Y);
+}
