@@ -78,12 +78,21 @@ and took 70 s for one 23,343-spray tree, against a 120 s test budget.
 It now buckets chords by 25 cm cell; the twelve-case test runs in 12 s.
 Fixed in this change.
 
+13 Dec 2026: another session's training job held 8.3 GB of the 10 GB
+GPU from 13:20. The gate's 64 device tests failed three times on
+`Out of Memory` or `Parent device is lost`, about 50 minutes of waiting.
+A local machine condition; reported to the host, not specced.
+
 ## Review
 
 Round 1 found S1, fixed in `d99f7d680` by narrowing the change to short
 primaries. The reviewer's sandbox is read-only, so the review was static.
 
 Flow-Review: c5ee338d25909392054c56983ebdb45bb98b0681 NEEDS_WORK round=1 by=openai/gpt-6.3-astra family=other lenses=1/1 declined=-
+
+Round 2 resolved S1 and found nothing new.
+
+Flow-Review: dc32ac28769e8fd161aa30692e483e6259b23de9 SHIP round=2 by=openai/gpt-6.3-astra family=other lenses=1/1 declined=-
 
 ## Digest
 
