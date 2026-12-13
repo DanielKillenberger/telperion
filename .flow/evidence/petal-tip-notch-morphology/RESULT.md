@@ -22,9 +22,10 @@ dial. These are silhouettes, without material or lighting.
   sweep point retained those counts and added a 216-triangle close view.
   The selector's half-pixel rule is checked at unit scale with the
   0.05 notch, 150 pixels per metre and 10,000 pixels per metre.
-- The host reserved the GPU for other work. The local full GPU gate and
-  live GPU rendering were skipped to avoid contention. GitHub Actions
-  runs the full PR matrix. Check its status on the reviewed commit.
+- We skipped the local full GPU gate and live rendering to avoid NVIDIA
+  contention with other workers and `gno-serve.service`. The service
+  stayed active. [All 13 GitHub Actions checks passed](https://github.com/DanielKillenberger/telperion/actions/runs/49155103288)
+  on reviewed implementation `f36e1eff0`, including the render job.
 
 ## Local checks
 
