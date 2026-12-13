@@ -3,6 +3,11 @@
 A side-lit stem now leans toward the open side from year 1. Open-sky trees
 keep their bytes. Measured 2026-12-13 on this branch against master
 `3cc8b1823`, seed 1001 unless said, x in grower metres (+X is world +X).
+Master then gained five pull requests, none under `pipeline/grow/`, and the
+branch was rebased onto `c07614237`. There the eight digests, the `side_`
+and `competition` tests with their prints, and the gate were run again; the
+digests and the prints are the same. The timing and the alcove merge were
+not repeated on the new base.
 
 ![The owner's alcove on the GPU, before over after](alcove-stills.jpg)
 
@@ -85,7 +90,8 @@ third of the light, too little length to turn on; the spruce's
 ## Open sky: byte-identical
 
 `artifact_digest` (skeleton, element, wood, leaves, field) is the same on
-master and on the branch for all eight presets at their own seed and age:
+master and on the branch for all eight presets at their own seed and age,
+at `3cc8b1823` and again at `c07614237`, where master's values are these too:
 
 | preset | sha256, first 16 | age: height m, crown radius m, leaf area m², light nodes |
 |---|---|---|

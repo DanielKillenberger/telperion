@@ -71,3 +71,18 @@ way: the cast `sample_field` already had, kept in place. Cost: two review
 rounds and about 50 minutes, with every table measured again. Would have
 removed it: reading fn-16's hunks in `light.rs` before choosing where the
 cast lives; `git merge-tree` against the open branch shows them in seconds.
+
+## 2026-12-13, gate: the driver refuses devices in bursts with the card free
+
+Doing: the fourth and fifth full gates, with 1.8 of 10 GB of the card in
+use and the other job gone. Hindered by: `Gpu::request` still answered
+"Parent device is lost" to 2 of 65 and then 17 of 81 render tests, a
+different set each run, the 17 inside one second. The kernel log has the
+cause: `NVRM: ... GspRmAlloc failed ... NV_ERR_STATE_IN_USE` and
+`NV_ERR_NO_MEMORY` from the driver (620.85.02), in bursts from 13:12 on,
+some while no gate of this build ran. Cost: two gate runs, about 20
+minutes, and a rebase in between that neither run could prove on the card.
+Would have removed it: nothing in the repository; the desk's driver after
+an afternoon at 9.6 GB, reported and not specced. A gate that named the
+kernel's last `NVRM` line beside a device refusal would have saved the
+search.
