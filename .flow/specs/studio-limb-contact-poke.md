@@ -124,7 +124,7 @@ A failed submission must retain the renderer's original error message. Release a
 
 Keep a horizontal `.gd-canvas-tools` row in the lower-left of the usable canvas. Show two native buttons with icons and text, **Orbit** and **Push branches**. Fill the active segment and expose its pressed state. Start in Orbit. Keep the row reachable with the desktop panel hidden or the phone drawer closed. Opening the mobile drawer disarms the brush and hides the row.
 
-While Push is active before the first gesture, show “Drag across a branch, then let go.” Use the space below the header on a phone. A translucent, pointer-transparent halo previews the strong inner part of the brush. Show an arrow at its edge while dragging. The guide describes the gesture and cannot assert a specific limb hit. No gauges or tuning panel.
+While Push is active before the first gesture, show “Drag across a branch, then let go.” Use the space below the header on a phone. A translucent, pointer-transparent halo previews the strong inner part of the brush. Keep the halo circular and steady as the drag changes direction. The guide describes the gesture and cannot assert a specific limb hit. No gauges or tuning panel.
 
 | Input | Orbit | Push branches |
 |---|---|---|
@@ -166,7 +166,7 @@ Latch the stroke at pointer down. A second touch cancels it and blocks new gestu
 
 - **R14 — One brush, full depth.** Submit overlapping valid contacts along the same ray through the entire bounds depth using the existing single-tree solver. Cover front and back, off-axis and rotated rays in pure tests. Clear with an empty list on lift. Keep camera, parameters and tree generation independent of the brush.
 
-- **R15 — Readable first gesture.** Orbit and Push branches are explicit, mutually exclusive choices. A cue explains the first stroke. Pressing gives a nonzero forward force and dragging redirects it with an arrow. The gesture ends on lift. No persistent obstacle, controls for force or radius, or separate release action.
+- **R15** — Replaced by R20 after the second live trial.
 
 - **R16 — Dormancy.** No recurring callbacks or contact uploads for a calm, settled tree in either mode. Coalesce changes to one submission per frame, avoid resubmitting unchanged strokes and let the renderer alone drive recovery.
 
@@ -175,6 +175,8 @@ Latch the stroke at pointer down. A second touch cancels it and blocks new gestu
 - **R18 — Access.** Operate either mode by keyboard and announce the active mode. Escape returns to Orbit before Studio panel dismissal. Keep visible selection beyond hue alone, 44 px minimum targets and access with panels closed.
 
 - **R19 — Verification.** Run focused tests, typecheck, site build and independent Main Claude review to SHIP. Record measurements, gate limits, review disposition and the draft PR checks in [the result](../evidence/studio-limb-contact-poke/RESULT.md).
+
+- **R20 — Steady brush.** Orbit and Push branches are explicit, mutually exclusive choices. A cue explains the first stroke. Hover and drag show only a translucent circular halo. Reversing direction at the same point leaves the halo unchanged and reverses the physical push. Pressing starts with a forward force. Lift ends the gesture. No persistent obstacle, tuning controls or separate release action.
 
 ## Boundaries
 
@@ -195,6 +197,8 @@ In scope are the Studio controls, camera-aware brush, SVG guide, Whole and Bare 
 **13 Dec 2026, after Daniel tried Draft PR #209.** Daniel said “i don't understand how pushing works doesn't seem intuitive?” and “what is pin? i don't getit”. His request for a direct, human-centred experience supersedes the earlier single sphere, settings and Pin obstacle design in this same draft. Remove persistent state and its Release button. Offer Orbit and Push branches together and let go to end every push. Keep Shift for pan, the existing camera binding.
 
 **13 Dec 2026, calibration.** On the age-20 oak the old single mid-plane sphere gave weak feedback at the crown edge. A stroke through the same screen position can cross limbs at several depths. The physics accepts multiple contacts and scales their effect quadratically with proximity. Covering the projected depth interval and increasing reach and force gave clearer motion in the four-preset trial. The SVG remains a small input cue, with no extra render pass. The solver still determines deformation and recovery.
+
+**13 Dec 2026, after Daniel tried the revised brush.** Daniel said “the arrow pushing is very jittery”. Remove the arrow and its rotation from the guide. Keep the eight-pixel force transition and spring response that Daniel liked. A longer transition would delay the sideways push on short strokes.
 
 Keep TwoTrees, versions and changelog untouched. Main Codex builds, Main Claude reviews. The host accepted the recorded local GPU contention without another run of unchanged Rust suites for this UI revision. The cold-first-frame discrepancy stays documented separately from warmed recovery.
 
@@ -231,7 +235,7 @@ Open the served root page using a hardware-WebGPU-capable browser.
 1. Select an Oregon white oak at age 20, record its seed, set wind to zero and frame the tree.
 2. Inspect the resting Bare tree, press a reachable bough, sweep sideways and release. Observe recovery and return to demand-driven idle.
 3. Repeat in Whole view. Verify that foliage follows the displaced limbs.
-4. Check the first-use cue, directional feedback, release, Escape and return to Orbit.
+4. Check the first-use cue, steady halo, directional branch motion, release, Escape and return to Orbit.
 5. Repeat with wind enabled and on a differently sized specimen.
 6. Exercise desktop mouse, Shift-pan, wheel, touch, pointer cancellation, drawer changes, tree replacement and Leaf view.
 7. Measure the ten-second sweep and inspect both required viewport sizes. Capture the canvas separately from the overlay for deformation comparisons.
@@ -263,7 +267,7 @@ None.
 
 ## Friction
 
-On 13 Dec 2026, the session browser could not access hardware WebGPU (one minute). Chromium initially failed Vulkan or Skia setup (two minutes). Firefox lost its device mid-run and the gate queued for 93 seconds. Software compositing then omitted the canvas from screenshots and overlapping native checks reported device refusals (two minutes). The successful route used Playwright headless Chromium with GL compositing and Vulkan WebGPU, serialized separately from native GPU tests. The final sheet and reproduction notes are in [the result](../evidence/studio-limb-contact-poke/RESULT.md). On the second pass the session browser stalled for about a minute. Two proof launches also timed out waiting for the Push button (40 seconds total, cause unknown). The same serial Chromium setup then worked. One more pen probe timed out (20 seconds) while another browser held the GPU and passed when it exited. Capture page text with future readiness failures. These are local adapter and driver issues. Leave generator and renderer policy unchanged.
+On 13 Dec 2026, the session browser could not access hardware WebGPU (one minute). Chromium initially failed Vulkan or Skia setup (two minutes). Firefox lost its device mid-run and the gate queued for 93 seconds. Software compositing then omitted the canvas from screenshots and overlapping native checks reported device refusals (two minutes). The successful route used Playwright headless Chromium with GL compositing and Vulkan WebGPU, serialized separately from native GPU tests. The final sheet and reproduction notes are in [the result](../evidence/studio-limb-contact-poke/RESULT.md). On the second pass the session browser stalled for about a minute. Two proof launches also timed out waiting for the Push button (40 seconds total, cause unknown). The same serial Chromium setup then worked. One more pen probe timed out (20 seconds) while another browser held the GPU and passed when it exited. Capture page text with future readiness failures. Two optional halo checks timed out waiting for Push (40 seconds total). Another Chromium client exited between them but Studio still reported GPU startup failure. Check graphics and compute processes and stop at the GPU error screen on future runs. These are local adapter and driver issues. Leave generator and renderer policy unchanged.
 
 ## Spec Digest
 

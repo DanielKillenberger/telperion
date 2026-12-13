@@ -76,7 +76,18 @@ it("places every depth sample along the same off-axis cursor ray after orbit and
     const p = camera.project({ ...move, centre:contact.centre }, contact.radius, "pressing")!;
     expect(p.x).toBeCloseTo(point.clientX);
     expect(p.y).toBeCloseTo(point.clientY);
-    expect(p.angle).toBeCloseTo(Math.atan2(-18.5, -54.5));
     expect(Math.hypot(...contact.push)).toBeCloseTo(8);
   }
+});
+
+it("keeps the halo steady at the same point while reversing the physical push", () => {
+  const camera = lens(orbit, rect, 723/389)!;
+  const from = (clientX: number) => camera.stroke(mid, tree, camera.stroke({ ...mid, clientX }, tree)!)!;
+  const right = from(360);
+  const left = from(410);
+  expect(brush(right, tree)[0].push[0]).toBeCloseTo(8);
+  expect(brush(left, tree)[0].push[0]).toBeCloseTo(-8);
+  const halo = camera.project(right, 1, "pressing");
+  expect(halo).not.toBeNull();
+  expect(camera.project(left, 1, "pressing")).toEqual(halo);
 });

@@ -1,6 +1,6 @@
 # First-drag redesign · 13 Dec 2026
 
-Choose **Push branches**, drag across the crown, then lift. **Orbit** restores camera drag. [Inspected captures](studio.jpg) show the first stroke before, during and after release on Oregon white oak and Silver birch, desktop above phone. The earlier design and evidence remain at `4fb636c1c`.
+Choose **Push branches**, drag across the crown, then lift. **Orbit** restores camera drag. [Inspected captures before the final halo polish](studio.jpg) show the first stroke before, during and after release on Oregon white oak and Silver birch, desktop above phone. The earlier design and evidence remain at `4fb636c1c`.
 
 ## What changed in use
 
@@ -31,7 +31,11 @@ All 14 full-size PNGs are under `/tmp/telperion-gallery/limb-poke-v2/`. I inspec
 
 On Bare oak a repeat drag changed 54,623 pixels and settled to zero difference in 23.6 seconds. Wind stayed at 100% through another stroke and the released tree kept moving. Space selected Push. Pen down and lift showed and cleared the guide. Blend disabled the tool and returning to Trees restored Orbit. A separate pen check timed out at launch during competing GPU use and passed after a slot cleared.
 
-Main Claude Opus 5.5 (high, Main Claude only) reviewed Main Codex’s revised code at `50e03ef38` and returned SHIP in round five, zero open. S7 suggested announcing brush availability while the mobile drawer hides the tool. Declined because the brush remains unavailable throughout that interval. The previous four rounds and dispositions are recorded on the draft. Only evidence and spec notes changed after review.
+Main Claude Opus 5.5 (high, Main Claude only) reviewed Main Codex’s revised code at `50e03ef38` and returned SHIP in round five, zero open. S7 suggested announcing brush availability while the mobile drawer hides the tool. Declined because the brush remains unavailable throughout that interval. The draft records the review history.
+
+## Final halo polish · 13 Dec 2026
+
+Daniel liked the branch response and found the rotating arrow jittery. The final guide translates a translucent circle without rotating. The solver, contact samples and stroke direction are unchanged. Two regression tests failed before removal and passed afterward. One checks the guide markup. The other verifies identical projected halos with opposite physical pushes at the same point. All 73 focused tests, typecheck and the production build passed. The v2 sheet above still shows the earlier arrow. The optional hardware check was inconclusive. Studio reported GPU startup failure before Push became available, including after the other headless browser exited.
 
 ## Reproduce
 

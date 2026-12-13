@@ -5,7 +5,6 @@ export interface Guide {
   x: number;
   y: number;
   radius: number;
-  angle: number | null;
   state: "preview" | "pressing";
 }
 
@@ -87,7 +86,7 @@ export function lens(orbit: Orbit, rect: Rect, aspect: number) {
     return { centre, ray, clientX, clientY, travel, direction: scale(force, 1 / Math.hypot(...force)) };
   }
 
-  function project({ centre, direction, travel }: Stroke, metres: number, state: Guide["state"]): Guide | null {
+  function project({ centre }: Stroke, metres: number, state: Guide["state"]): Guide | null {
     const delta = minus(centre, eye);
     const z = dot(delta, forward);
     const radius = metres * sy / z;
@@ -96,8 +95,7 @@ export function lens(orbit: Orbit, rect: Rect, aspect: number) {
     if (!(z > 0 && radius > 0) || ![x, y, radius].every(Number.isFinite) ||
         x + radius < left || x - radius > left + width ||
         y + radius < top || y - radius > top + height) return null;
-    const angle = !travel ? null : Math.atan2(-dot(direction, up), dot(direction, right));
-    return { x, y, radius, angle, state };
+    return { x, y, radius, state };
   }
   return { stroke, project };
 }

@@ -24,14 +24,12 @@ export function useLimbPoke(stage: RefObject<Stage | null>, unavailable: string,
       if (!svg) return;
       svg.style.display = value ? "block" : "none";
       if (!value) return;
-      const { x, y, radius, state, angle } = value;
-      // Highlight the strong inner part of the brush. Leave the centre
-      // clear for the moving branch and keep the arrow legible at any zoom.
+      const { x, y, radius, state } = value;
+      // Highlight the strong inner part of the brush at any zoom.
       const r = Math.max(30, Math.min(62, radius * .58));
       svg.dataset.state = state;
-      svg.dataset.moving = String(angle !== null);
       svg.style.width = svg.style.height = 2 * r + "px";
-      svg.style.transform = `translate(${x-r}px,${y-r}px) rotate(${angle ?? 0}rad)`;
+      svg.style.transform = `translate(${x-r}px,${y-r}px)`;
     },
     started(needsFrame: boolean) { suggest(needsFrame ? "reframe" : null); },
   };
@@ -49,8 +47,6 @@ export function LimbPoke({ tool }: { tool: ReturnType<typeof useLimbPoke> }) {
         <stop offset="1" stopColor="#ecffbe" stopOpacity=".28"/>
       </radialGradient></defs>
       <circle r="49" fill="url(#poke-fill)" stroke="#ebffc4" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>
-      <path d="M32 0H61 M51 -10 61 0 51 10" fill="none" stroke="#f4ffdc"
-        strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
     </svg>
     <div className="gd-canvas-tools">
       <div className="glass poke-modes" role="group" aria-label="Drag on the tree">

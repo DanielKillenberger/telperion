@@ -16,6 +16,14 @@ it("offers two named modes, defaulting to Orbit", () => {
   expect(html).not.toContain('poke-hint');
 });
 
+it("shows only a translucent circular halo over the moving branches", () => {
+  const html = renderToStaticMarkup(createElement(Controls, { active:true, started:true }));
+  const guide = html.match(/<svg[^>]*class="poke-guide".*?<\/svg>/)?.[0];
+  expect(guide).toContain('<circle');
+  expect(guide).toContain('fill="url(#poke-fill)"');
+  expect(guide).not.toContain('<path');
+});
+
 it("explains the first drag only while Push is selected and waiting", () => {
   const html = renderToStaticMarkup(createElement(Controls, { active:true }));
   expect(html).toMatch(/aria-pressed="false".*Orbit.*aria-pressed="true".*Push branches/);
