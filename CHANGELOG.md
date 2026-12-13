@@ -28,7 +28,7 @@
 - **Studio Tree-Space Explorer (#196).** The Explore tab blends two shipped trees on a slider or three on a triangle and lists each trait that moves. Take into Dials carries the blend into Studio for editing and sharing.
 - **Public Tree Preset Library (#198).** Studio can publish a specimen and open community specimens beside the eight built-in presets. A single Cloudflare Pages Functions POST stores it in D1 and R2 and returns a public link straight away. Uploads are rate-limited and size-checked.
 - **Studio Fit (#199).** Fit accepts notes, URLs and photos. Its branching timeline shares history with manual edits. Locally, it pairs a signed-in coding agent through `tune` over a loopback bridge. On the public site, it signs in to OpenRouter with PKCE. API keys are optional and stay in session storage.
-- **Site deploys from CI (#202).** After every green `Tests` run on `master`, CI deploys the tested commit's demo site to Cloudflare Pages. It stays static-only until the Library's D1 database is configured.
+- **Site deploys from CI (#202).** A successful `Tests` run on a push to `master` triggers a Cloudflare Pages deployment of the tested commit's demo site. It stays static-only until the Library's D1 database is configured.
 - **Retired the species onboarding pipeline (#197).** The `telperion-jev` crate, the `catalogue/` records and their CI suite are gone. The eight presets build and test without them. Studio still opens saved looks. The `catalogue:check`, `catalogue:pages` and `species:*` scripts are removed, and `npm test` now runs Vitest directly.
 
 ## 0.3.0
