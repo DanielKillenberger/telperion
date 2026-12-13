@@ -208,7 +208,9 @@ node scripts/studio-bridge.mjs oak https://telperion.killenberger.com
 TUNE_SESSION=oak npm run dev
 ```
 
-Open **AI Fit**, enter the fresh code shown locally and select Pair. The
+Open **AI Fit**, expand **Developer: Local CLI bridge**, enter the fresh code
+shown locally and select Pair. Visitors without a clone use the hosted relay
+instead (`docs/remote-mcp-deploy.md`). The
 standalone server listens on 127.0.0.1 port 47831. Open Studio on the same
 machine and allow local network access if asked. Only HTTP localhost or
 127.0.0.1 development origins and the exact HTTPS origin named at startup
