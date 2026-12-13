@@ -1692,19 +1692,19 @@ The blue channel of `shoot_red`.
 
 Metres. The radius below which wood is young.
 
-- real, m, [0, 0.1], default 0
+- real, m, [0, 2], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 80, as invalid input `young shoot radius`
 - blend: linear; dial: `material_shoot_radius` (the metres of radius below which wood counts as young), window its bounds (validated bound), steps 0.015 and 0.03
 
 ### `/material/matureRed`
 
-The old bark's own colour, the one thick wood grows into. Wood takes it over the bark colour on a smoothstep of its radius from `mature_radius` to that plus `mature_span`.
+The old bark's own colour, the one thick or lower-bole wood takes. Wood takes it over the bark colour on a smoothstep of its radius from `mature_radius` to that plus `mature_span`, and yields it back to the upper bark colour over height from `upper_bark_height` to that plus `upper_bark_span`.
 
 - real, reflectance, [0, 1], default 0.147
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 95, as invalid input `bark mature red`
-- dormant: `matureRadius` zero
+- dormant: `matureRadius` and `upperBarkHeight` both zero
 - blend: linear; dial: `material_mature_red` (the red in the old bark's colour, the one thick wood grows into), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/matureGreen`
@@ -1714,7 +1714,7 @@ The green channel of `mature_red`.
 - real, reflectance, [0, 1], default 0.105
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 96, as invalid input `bark mature green`
-- dormant: `matureRadius` zero
+- dormant: `matureRadius` and `upperBarkHeight` both zero
 - blend: linear; dial: `material_mature_green` (the green in the old bark's colour, the one thick wood grows into), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/matureBlue`
@@ -1724,22 +1724,22 @@ The blue channel of `mature_red`.
 - real, reflectance, [0, 1], default 0.068
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 97, as invalid input `bark mature blue`
-- dormant: `matureRadius` zero
+- dormant: `matureRadius` and `upperBarkHeight` both zero
 - blend: linear; dial: `material_mature_blue` (the blue in the old bark's colour, the one thick wood grows into), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/matureFurrowStrength`
 
-The furrow strength old bark takes in place of `furrow_strength`, over the same radius range as its colour: how deep it fissures.
+The furrow strength old bark takes in place of `furrow_strength`, over the same radius and height range as its colour: how deep it fissures.
 
 - real, -, [0, 1], default 1
 - read by plan, expand, draw; removed growth path: as the direct build
 - checked: Material site, rank 98, as invalid input `bark mature furrow strength`
-- dormant: `matureRadius` zero, or `ridgeScale` zero
+- dormant: `matureRadius` and `upperBarkHeight` both zero, or `ridgeScale` zero
 - blend: linear; dial: `material_mature_furrow_strength` (the width and depth of old bark's furrows, which thick wood grows into), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/matureRadius`
 
-Metres. The radius at which bark starts to turn old; zero means no wood is old.
+Metres. The radius at which bark starts to turn old; zero leaves radius-based maturation off.
 
 - real, m, [0, 2], default 0
 - read by plan, expand, draw; removed growth path: as the direct build
@@ -1755,6 +1755,25 @@ Metres. How much further the radius grows before the bark is wholly old; zero tu
 - checked: Material site, rank 100, as invalid input `bark mature span`
 - dormant: `matureRadius` zero
 - blend: linear; dial: `material_mature_span` (the metres more of radius over which bark turns wholly old), window its bounds (validated bound), steps 0.015 and 0.03
+
+### `/material/upperBarkHeight`
+
+Metres. The height above the tree's foot where lower-bole mature bark starts giving way to upper bark (`bark` colour and `furrowStrength`); zero disables height-graded bark maturation.
+
+- real, m, [0, 100], default 0
+- read by plan, expand, draw; removed growth path: as the direct build
+- checked: Material site, rank 111, as invalid input `upper bark height`
+- blend: linear; dial: `material_upper_bark_height` (the metres above the foot where lower-bole mature bark starts giving way to upper bark; zero leaves bark maturation radius-only), window its bounds (validated bound), steps 0.5 and 1
+
+### `/material/upperBarkSpan`
+
+Metres. How much higher along the trunk mature bark fades out over before wood takes the upper bark wholly; zero turns it at once.
+
+- real, m, [0, 100], default 0
+- read by plan, expand, draw; removed growth path: as the direct build
+- checked: Material site, rank 112, as invalid input `upper bark span`
+- dormant: `upperBarkHeight` zero
+- blend: linear; dial: `material_upper_bark_span` (the metres above upperBarkHeight over which lower-bole mature bark fades out into upper bark), window its bounds (validated bound), steps 0.5 and 1
 
 ### `/material/leafFrontRed`
 
