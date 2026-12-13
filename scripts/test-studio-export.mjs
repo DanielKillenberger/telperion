@@ -678,7 +678,9 @@ export async function createStage(canvas, options) {
     if (stageLayout.collidersOverlapsPoke) throw Error(`${vp.name}: Colliders overlaps Orbit/Push pill`);
     if (stageLayout.collidersOverlapsDock) throw Error(`${vp.name}: Colliders overlaps Dock`);
     if (!stageLayout.exportInsideViewport) throw Error(`${vp.name}: Export .glb clipped outside viewport`);
-    if (!stageLayout.collidersInsideViewport) throw Error(`${vp.name}: Colliders clipped outside viewport`);
+    if (!stageLayout.collidersInsideViewport) {
+      throw Error(`${vp.name}: Colliders clipped outside viewport (${JSON.stringify({ pokeModes: stageLayout.pokeModes, collidersBtn: stageLayout.collidersBtn })})`);
+    }
 
     // On mobile, verify Push branches hint (initial + reframe) stays strictly below the header
     if (vp.name === 'mobile') {
