@@ -161,15 +161,20 @@ fn fresh(segs: &[Segment], keep: &[f64], ended: &BTreeSet<u64>) -> u32 {
 
 /// Hands each cut axis on. A sprout on the wood within one wound reach of
 /// the end repeats the axis (`FLAG_SEVERED`). The nearest wood below the end
-/// whose laterals still bear a living apex hands the highest of them the
-/// axis's order: the laterals of one segment stand as one whorl.
+/// whose laterals still bear a living apex hands the axis's order to the
+/// lowest-order of them, then the highest: a whorl branch's own tip, never a
+/// side twig on it a few millimetres higher. The laterals of one segment
+/// stand as one whorl.
 fn hand_on(segs: &mut [Segment], ends: &[usize]) {
     let n = segs.len();
     let higher = |segs: &[Segment], a: u32, b: u32| {
-        b == u32::MAX || segs[a as usize].tip[2] > segs[b as usize].tip[2]
+        b == u32::MAX || {
+            let (a, b) = (&segs[a as usize], &segs[b as usize]);
+            a.order < b.order || (a.order == b.order && a.tip[2] > b.tip[2])
+        }
     };
-    // The highest living apex each segment carries, itself included, and
-    // the highest its laterals carry.
+    // The leading living apex (lowest order, then highest) each segment
+    // carries, itself included, and the leading one its laterals carry.
     let mut apex = vec![u32::MAX; n];
     let mut heir = vec![u32::MAX; n];
     for i in (0..n).rev() {

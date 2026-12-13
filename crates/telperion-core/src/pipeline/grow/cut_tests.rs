@@ -162,9 +162,15 @@ fn cut_response_follows_the_traits() {
             .filter(|s| s.order == 0)
             .map(|s| s.key)
             .collect();
+        let was: HashMap<u64, u8> = spruce
+            .arena()
+            .segs
+            .iter()
+            .map(|s| (s.key, s.order))
+            .collect();
         spruce.cut(&above(cut)).unwrap();
         // The lead went to the whorl nearest the cut that still bears a
-        // living apex, and in it to the highest.
+        // living apex, and in it to the lowest order, then the highest.
         let segs = &spruce.arena().segs;
         let stands = |mut i: usize| loop {
             let on = segs[i].parent as usize;
@@ -177,9 +183,18 @@ fn cut_response_follows_the_traits() {
         let laterals: Vec<usize> = (0..segs.len()).filter(lateral).collect();
         let nearest = laterals.iter().map(|&i| stands(i)).fold(0., f32::max);
         let whorl = laterals.iter().copied().filter(|&i| stands(i) == nearest);
-        let top = whorl.max_by(|&a, &b| segs[a].tip[2].total_cmp(&segs[b].tip[2]));
+        let order = |i: usize| was[&segs[i].key];
+        let top = whorl.min_by(|&a, &b| {
+            let higher = segs[b].tip[2].total_cmp(&segs[a].tip[2]);
+            order(a).cmp(&order(b)).then(higher)
+        });
         let heirs = laterals.iter().copied().filter(|&i| segs[i].order == 0);
         assert_eq!(heirs.collect::<Vec<_>>(), [top.unwrap()]);
+        // After #193 the cut at seed 123 clips its whorl's highest branch
+        // tips, and a side twig a few mm higher than the whorl's intact
+        // order-1 tips once took the lead and stalled at 5.59 m. The whorl
+        // branch's own tip leads instead, and the tree regrows to 10.44 m.
+        assert_eq!(was[&segs[top.unwrap()].key], 1, "seed {seed}");
         spruce.grow_to(40);
         let (tall, leader) = (height(&spruce), new_leader(&spruce, 25));
         eprintln!("spruce {seed}: cut {cut:.2} m, {tall:.2} m, leader {leader:.2} m");
