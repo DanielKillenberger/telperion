@@ -520,3 +520,120 @@ fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
         assert!((mesh.radii[k] - 0.05).abs() < 1e-6);
     }
 }
+
+/// The most of a pixel's four samples a stroke of `half` pixels fills in
+/// any one pixel across it, at its worst along lines of every slope and
+/// offset: the 4x pattern every WebGPU device samples.
+fn least_core(half: f64) -> usize {
+    const SAMPLES: [(f64, f64); 4] = [
+        (0.375, 0.125),
+        (0.875, 0.375),
+        (0.125, 0.625),
+        (0.625, 0.875),
+    ];
+    let mut least = 4;
+    for slope in -90..=90 {
+        let (sin, cos) = (f64::from(slope) * 0.5).to_radians().sin_cos();
+        for offset in 0..32 {
+            let offset = f64::from(offset) / 32.0 + 0.013;
+            for x in 0..64 {
+                let centre = (offset + sin / cos * (f64::from(x) + 0.5)).floor() as i32;
+                let core = (centre - 2..=centre + 2)
+                    .map(|y| {
+                        let inside = |&&(sx, sy): &&(f64, f64)| {
+                            let (px, py) = (f64::from(x) + sx, f64::from(y) + sy - offset);
+                            (py * cos - px * sin).abs() <= half
+                        };
+                        SAMPLES.iter().filter(inside).count()
+                    })
+                    .max()
+                    .unwrap();
+                least = least.min(core);
+            }
+        }
+    }
+    least
+}
+
+/// A shoot whose radius is seen keeps a dark core along a stroke of any
+/// slope, where the thin stroke left pixels with one sample in four: the
+/// beads of a shoot against the sky.
+#[test]
+fn a_seen_shoots_stroke_fills_three_samples_of_a_pixel_all_along() {
+    assert_eq!(least_core(super::STROKE[0]), 1);
+    assert_eq!(least_core(super::STROKE[1]), 3);
+    assert!(least_core(super::STROKE[1] - 0.05) < 3);
+}
+
+/// The stroke widens only where the radius is seen. Wood finer than that,
+/// every distant shoot, keeps the width it had, and no shoot is drawn
+/// wider for being thinner or wider against its radius than a finer one.
+#[test]
+fn the_wider_stroke_leaves_fine_and_distant_wood_as_it_was() {
+    let [thin, wide, from, at] = super::STROKE;
+    let mut last = (0.0, f64::INFINITY);
+    for step in 1..=400 {
+        let seen = f64::from(step) * 0.005;
+        let half = super::stroke(seen).max(seen);
+        if seen <= from {
+            assert_eq!(half, thin);
+        }
+        if seen >= at {
+            assert_eq!(half, wide.max(seen));
+        }
+        assert!(half >= last.0 && half / seen <= last.1, "at {seen} px");
+        last = (half, half / seen);
+    }
+    // A whole tree in the frame: a 1 mm shoot at 40 pixels a metre.
+    assert_eq!(super::stroke(0.001 * 40.0), thin);
+}
+
+/// A ribbon's edges stand the stroke's half-width off its axis in a
+/// perspective view, and its radius in an orthographic one.
+#[test]
+fn a_ribbons_edges_stand_at_the_stroke() {
+    let point = |x: f64| CurvePoint {
+        centre: Vec3::new(x, 0.0, 0.0),
+        radius: 0.0004,
+        along: x,
+        normal: Vec3::Y,
+        binormal: Vec3::Z,
+    };
+    let run = CurveRun {
+        first: 0,
+        count: 2,
+        trunk: false,
+        root: false,
+        parent: u32::MAX,
+        section: None,
+        largest_radius: 0.0004,
+    };
+    let curve = Curve::of_runs(vec![point(-0.05), point(0.05)], vec![run]);
+    for (distance, orthographic) in [(0.5, false), (1.0, false), (8.0, false), (1.0, true)] {
+        let viewer = Viewer {
+            eye: Vec3::new(0.0, 0.0, distance),
+            forward: Vec3::new(0.0, 0.0, -1.0),
+            pixels_per_metre: PIXELS,
+            near: 0.005,
+            orthographic,
+            planes: None,
+        };
+        let t = curve.tessellate(&viewer, 0.5, None).unwrap();
+        assert!(!t.ribbons.is_empty());
+        let pixels = viewer.pixels_at(Vec3::ZERO);
+        let seen = 0.0004 * pixels;
+        let expected = if orthographic {
+            0.0004
+        } else {
+            super::stroke(seen).max(seen) / pixels
+        };
+        let widest = (t.positions.chunks(3))
+            .map(|p| f64::from(p[1]).abs())
+            .fold(0.0, f64::max);
+        // A point off the axis of the view is a little further than its depth.
+        assert!(
+            (widest / expected - 1.0).abs() < 0.02,
+            "{distance} m: {widest} m for {expected} m"
+        );
+    }
+}

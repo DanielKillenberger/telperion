@@ -54,6 +54,8 @@ pub use traits::{FormTraits, GrowthTraits, ModelConstants, RootTraits, Traits, W
 
 #[cfg(all(test, feature = "geometry"))]
 mod attachment_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod twig_shape_tests;
 
 #[cfg(test)]
 mod side_light_tests;

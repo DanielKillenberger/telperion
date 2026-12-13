@@ -38,11 +38,16 @@ fn rotate(v: Vec3, from: Vec3, to: Vec3) -> Vec3 {
         v.z + w * t.z + q.x * t.y - q.y * t.x,
     )
 }
+/// A run's frames. `straight(i)` says the wood into sample `i` is a
+/// carried shoot's straight internode: both its ends take its own
+/// direction, so the cubic between them is the chord, and a bend eases in
+/// and out of it.
 pub(super) fn frames(
     samples: &[Sample],
     segments: &mut Vec<Vec3>,
     out: &mut Vec<(Vec3, Vec3)>,
     seed: Option<(Vec3, Vec3)>,
+    straight: impl Fn(usize) -> bool,
 ) {
     segments.clear();
     out.clear();
@@ -57,8 +62,10 @@ pub(super) fn frames(
     let tangent = |i: usize| {
         if i == 0 {
             segments[0]
-        } else if i == samples.len() - 1 {
+        } else if i == samples.len() - 1 || straight(i) {
             segments[i - 1]
+        } else if straight(i + 1) {
+            segments[i]
         } else {
             let mean = segments[i - 1] + segments[i];
             if mean.length_squared() > 1e-9 {

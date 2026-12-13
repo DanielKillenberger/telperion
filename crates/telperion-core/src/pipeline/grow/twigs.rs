@@ -91,6 +91,18 @@ fn steer_step(
     unit_or(add(dir, delta), dir)
 }
 
+/// The radius a shoot of radius `own` leaves wood of radius `bearer`
+/// with: their geometric mean, at most half again its own, so thin wood eases
+/// out of thick over its first internode and never starts as a step.
+#[inline]
+fn flare(own: f64, bearer: f64) -> f64 {
+    if bearer > own {
+        (own * bearer).sqrt().min(1.5 * own)
+    } else {
+        own
+    }
+}
+
 /// Keep synthesized fine twigs above the ground clearance plane (`z >= 0.22 m`
 /// so hanging foliage stays above `y = 0`) by smoothly tilting `dir` upward
 /// while preserving exact segment length. Strictly dormant when `next[2] >= 0.22`.
@@ -238,8 +250,72 @@ fn collect_active_bearers(
     Ok((bearers, tree_total_leaf))
 }
 
+/// The most a shoot turns at one node, in radians: 18°.
+const BEND_FROM: f64 = 0.314_159_265_358_979_3;
+/// A bend's radius at a hard turn, as a share of the shorter internode
+/// at its joint.
+const BEND_RADIUS: f64 = 0.75;
+/// The most of an internode a bend at one end may take.
+const BEND_MOST: f64 = 0.3;
+
+/// Joint `j` of a shoot as the nodes it is laid with: itself, or, where
+/// it turns too far to read as growth, the nodes of its bend, from where
+/// the wood leaves the straight internode before it to where it meets
+/// the next, no node turning more than `BEND_FROM`. Rigid sprays need
+/// straight wood under them, so a shoot turns between its internodes.
+/// The bend grows from nothing at the turn a joint keeps, so no shoot
+/// changes shape by a step.
+fn bend(pts: &[(V3, f64, V3)], j: usize, out: &mut Vec<(V3, f64, V3)>) {
+    out.clear();
+    let (at, r, _) = pts[j];
+    let (a, b) = (sub(at, pts[j - 1].0), sub(pts[j + 1].0, at));
+    let (la, lb) = (norm(a), norm(b));
+    let (ua, ub) = (unit_or(a, pts[j].2), unit_or(b, pts[j + 1].2));
+    // Half the turn, from the two headings' sum and difference.
+    let (along, across) = (norm(add(ua, ub)), norm(sub(ub, ua)));
+    let turn = 2.0 * across.atan2_fixed(along);
+    // A shoot doubling back on itself has no plane to bend in.
+    if turn <= BEND_FROM || along < 1e-6 {
+        out.push(pts[j]);
+        return;
+    }
+    let half = across / along;
+    let share = (BEND_RADIUS * (half - (0.5 * BEND_FROM).tan_fixed())).min(BEND_MOST);
+    let t = share * la.min(lb);
+    let (r0, r1) = (
+        r + (pts[j - 1].1 - r) * t / la,
+        r + (pts[j + 1].1 - r) * t / lb,
+    );
+    // Equal edges, each turned `turn / n` from the last, close the gap
+    // between the two straight internodes.
+    let n = (turn / BEND_FROM).ceil() as usize;
+    let heading = |k: usize| {
+        let u = k as f64 / n as f64;
+        let (wa, wb) = (((1.0 - u) * turn).sin_fixed(), (u * turn).sin_fixed());
+        unit_or(add(scale(ua, wa), scale(ub, wb)), ub)
+    };
+    let reach: f64 = (1..n)
+        .map(|k| ((k as f64 / n as f64 - 0.5) * turn).cos_fixed())
+        .sum();
+    let edge = t * along / reach;
+    let mut p = sub(at, scale(ua, t));
+    out.push((p, r0, ua));
+    for k in 1..n {
+        let u = k as f64 / (n - 1) as f64;
+        if k + 1 == n {
+            out.push((add(at, scale(ub, t)), r1, ub));
+        } else {
+            p = add(p, scale(heading(k), edge));
+            out.push((p, r0 + (r1 - r0) * u, heading(k)));
+        }
+    }
+}
+
 /// Record bearing edges only after their wood exists. The first point
 /// connects to the structural branch, or is the shared node at a fork.
+/// A joint between is laid as the nodes of its bend, and the internode
+/// into the first of them bears. `seats` takes that first node of every
+/// joint and of the tip, with its place and radius: where a fork leaves.
 #[allow(clippy::too_many_arguments)]
 fn push_twig_chain(
     tree: &mut Tree,
@@ -250,8 +326,12 @@ fn push_twig_chain(
     flowering_share: f64,
     spans: &mut Vec<CarriedSpan>,
     first_weight: f64,
-) -> Result<u32> {
-    let add = pts.len();
+    seats: &mut Vec<(u32, V3, f64)>,
+) -> Result<()> {
+    seats.clear();
+    let mut ends = Vec::with_capacity(4);
+    // A joint's turn is under a half turn: ten nodes at most.
+    let add = 10 * pts.len();
     let per_node = std::mem::size_of::<Node>()
         + std::mem::size_of::<[f32; 6]>()
         + std::mem::size_of::<u32>()
@@ -268,71 +348,74 @@ fn push_twig_chain(
     let run_branch = tree.nodes.len() as u32;
     let base_r = pts[0].1.max(0.0003);
     let mut parent = parent_node;
-    let mut first = parent;
-    let mut prev_pos = to_yup(pts[0].0);
-    for (idx, &(pt, rad, dir)) in pts.iter().enumerate() {
-        let pos = to_yup(pt);
-        let seg_len = if idx == 0 {
-            (pos - tree.nodes[parent_node as usize].position)
-                .length()
-                .max(0.002)
+    let mut prev_pos = tree.nodes[parent_node as usize].position;
+    let last = pts.len() - 1;
+    for idx in 0..=last {
+        if idx > 0 && idx < last {
+            bend(pts, idx, &mut ends);
         } else {
-            (pos - prev_pos).length().max(0.002)
-        };
-        if idx == 0 && pos == tree.nodes[parent_node as usize].position {
-            continue;
+            ends.clear();
+            ends.push(pts[idx]);
         }
-        let r = rad.max(0.00025);
-        let h_y = to_yup(dir);
-        let s_y = to_yup(unit_or(any_perp(dir), fallback_sd));
-        let node_idx = tree.nodes.len() as u32;
-        let mut node = Node::root();
-        node.identity = NodeIdentity::lineage(key_mix(base_key, idx as u64, 0x7477, 0));
-        node.shoot = ShootState {
-            bud_fate: if parent == parent_node {
-                BudFate::Lateral
+        for (end, &(pt, rad, dir)) in ends.iter().enumerate() {
+            let pos = to_yup(pt);
+            if idx == 0 && pos == prev_pos {
+                continue;
+            }
+            let seg_len = (pos - prev_pos).length().max(0.002);
+            let r = rad.max(0.00025);
+            let h_y = to_yup(dir);
+            let s_y = to_yup(unit_or(any_perp(dir), fallback_sd));
+            let node_idx = tree.nodes.len() as u32;
+            let mut node = Node::root();
+            node.identity =
+                NodeIdentity::lineage(key_mix(base_key, idx as u64, 0x7477, end as u64));
+            node.shoot = ShootState {
+                bud_fate: if parent == parent_node {
+                    BudFate::Lateral
+                } else {
+                    BudFate::Terminal
+                },
+            };
+            node.position = pos;
+            node.parent = Some(parent);
+            node.radius = r;
+            // A fork's first point is its bearer's node: its wood starts
+            // from the radius it has there.
+            node.start_radius = if parent == parent_node {
+                r.max(pts[0].1)
             } else {
-                BudFate::Terminal
-            },
-        };
-        node.position = pos;
-        node.parent = Some(parent);
-        node.radius = r;
-        node.start_radius = if parent == parent_node {
-            r
-        } else {
-            tree.nodes[parent as usize].radius.max(r)
-        };
-        node.base_radius = base_r;
-        node.branch = run_branch;
-        node.kind = NodeKind::Twig;
-        node.stem = false;
-        tree.nodes.push(node);
-        tree.frames.push([
-            h_y.x as f32,
-            h_y.y as f32,
-            h_y.z as f32,
-            s_y.x as f32,
-            s_y.y as f32,
-            s_y.z as f32,
-        ]);
-        tree.keys
-            .push((key_mix(base_key, idx as u64, 0x6B65, 0) & 0xFFFF_FFFF) as u32);
-        tree.grown.push(seg_len);
-        if idx > 0 {
-            if idx == 1 {
-                first = node_idx;
+                tree.nodes[parent as usize].radius.max(r)
+            };
+            node.base_radius = base_r;
+            node.branch = run_branch;
+            node.kind = NodeKind::Twig;
+            node.stem = false;
+            tree.nodes.push(node);
+            tree.frames.push([
+                h_y.x as f32,
+                h_y.y as f32,
+                h_y.z as f32,
+                s_y.x as f32,
+                s_y.y as f32,
+                s_y.z as f32,
+            ]);
+            tree.keys
+                .push((key_mix(base_key, idx as u64, 0x6B65, end as u64) & 0xFFFF_FFFF) as u32);
+            tree.grown.push(seg_len);
+            if idx > 0 && end == 0 {
+                seats.push((node_idx, pt, rad));
+                let weight = if idx == 1 { first_weight } else { 1.0 };
+                if weight > 0.0 {
+                    spans.push(CarriedSpan {
+                        node: node_idx,
+                        weight,
+                    });
+                }
             }
-            let weight = if idx == 1 { first_weight } else { 1.0 };
-            if weight > 0.0 {
-                spans.push(CarriedSpan {
-                    node: node_idx,
-                    weight,
-                });
-            }
+            parent = node_idx;
+            prev_pos = pos;
         }
-        parent = node_idx;
-        prev_pos = pos;
     }
     if flowering_share > 0.0 && parent != parent_node {
         tree.blooms.try_reserve(1).map_err(|_| Error::Memory {
@@ -344,7 +427,7 @@ fn push_twig_chain(
             share: flowering_share,
         });
     }
-    Ok(first)
+    Ok(())
 }
 
 /// Append carried light-guided meso-twigs to `tree` and return the `CarriedCrown` for Stage 4.
@@ -392,6 +475,7 @@ pub fn append_carried_twigs(
             needed: (bearers.len() * std::mem::size_of::<CarriedBearer>()) as u64,
         })?;
     let mut chain: Vec<(V3, f64, V3)> = Vec::with_capacity(8);
+    let (mut seats, mut fork_seats) = (Vec::with_capacity(4), Vec::with_capacity(2));
     let mut skipped_any = false;
 
     for b_info in &bearers {
@@ -478,7 +562,9 @@ pub fn append_carried_twigs(
         } else {
             0.0003
         };
-        let r0 = r_pipe.clamp(0.0010, b_info.r_par.min(0.0038).max(0.0010));
+        // A shoot is never thinner at its base than a living tip.
+        let r_least = r_floor.max(0.0010);
+        let r0 = r_pipe.clamp(r_least, b_info.r_par.min(0.0038).max(r_least));
         let mut leaf_spans = Vec::with_capacity(16);
         // Retain the joints of short primaries. Even one merged step
         // would admit a shootlet too long for either natural internode.
@@ -545,7 +631,7 @@ pub fn append_carried_twigs(
             };
             let ds = len / (n_steps as f64);
             chain.clear();
-            chain.push((p, r0, d));
+            chain.push((p, flare(r0, b_info.r_par), d));
 
             for st in 1..=n_steps {
                 let sf = (st as f64) / (n_steps as f64);
@@ -585,7 +671,7 @@ pub fn append_carried_twigs(
             } else {
                 evergreen
             };
-            let first = push_twig_chain(
+            push_twig_chain(
                 tree,
                 par_node,
                 &chain,
@@ -594,11 +680,13 @@ pub fn append_carried_twigs(
                 tip_bloom,
                 &mut leaf_spans,
                 first_weight,
+                &mut seats,
             )?;
             for st in 1..n_steps {
-                let (p_next, r_st, d) = chain[st];
+                let d = chain[st].2;
+                // A fork leaves where the internode into its joint ends.
+                let (parent, p_next, r_st) = seats[st - 1];
                 let sf = st as f64 / n_steps as f64;
-                let parent = first + st as u32 - 1;
                 let bn = any_perp(d);
                 let fk = key_mix(k, TAG_SUB, st as u64, 0);
                 if unit_f64(fk) < traits.twig_fork_prob {
@@ -646,23 +734,18 @@ pub fn append_carried_twigs(
                         let (sd2, sp2) = keep_above_ground(sp1, sd2_raw, 0.5 * sub_len);
                         let sr0_raw = r_st * 0.65;
                         let sr0 = if sr0_raw > r_floor { sr0_raw } else { r_floor };
-                        let sr1_raw = sr0 * 0.68;
-                        let sr1 = if sr1_raw > 0.85 * r_floor {
-                            sr1_raw
-                        } else {
-                            0.85 * r_floor
-                        };
-                        let sr2_raw = sr0 * 0.42;
-                        let sr2 = if sr2_raw > 0.72 * r_floor {
-                            sr2_raw
-                        } else {
-                            0.72 * r_floor
-                        };
+                        // No wood is thinner than a living shoot.
+                        let sr1 = (sr0 * 0.68).max(r_floor);
+                        let sr2 = (sr0 * 0.42).max(r_floor);
                         // A short primary's forks bear most of its sprays.
                         if long && floor > sr0 {
                             continue;
                         }
-                        let mut sub_chain = [(p_next, sr0, sd1), (sp1, sr1, sd1), (sp2, sr2, sd2)];
+                        let mut sub_chain = [
+                            (p_next, flare(sr0, r_st), sd1),
+                            (sp1, sr1, sd1),
+                            (sp2, sr2, sd2),
+                        ];
                         let steps = if sub_len < 0.28 {
                             let dir = unit_or(sub(sp2, p_next), sd1);
                             sub_chain[1] = (add(p_next, scale(dir, sub_len)), sr2, dir);
@@ -679,6 +762,7 @@ pub fn append_carried_twigs(
                             if floor > sr0 { 0.0 } else { tip_bloom },
                             &mut leaf_spans,
                             1.0,
+                            &mut fork_seats,
                         )?;
                     }
                 }
