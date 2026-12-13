@@ -54,7 +54,7 @@ The pair's draw holds the display's 17.1 ms. The misses are the browser's: a fra
 Two runs, both on a card other sessions were drawing on.
 
 - **Run 1** (`5f2c58d13`, four tests at once): package check 4 s, node 55 s, core without geometry 60 s, test run 196 s. 288 tests failed, 287 of them with `the GPU device was refused on the device request: Parent device is lost` (kernel `NV_ERR_STATE_IN_USE`, the driver's two-device cap).
-- **Run 2** (`658a76653`, the failed set alone, one test at a time): 133 of 145 passed. Ten were refused a device again (`thinning` 2, `timing` 2, `transmission`, `twig_coverage` 2, `wind_motion`, `telperion-tune::pictures` 2) while this session's own Chromium probe was on the card. One was a real failure: `conformance::the_renderer_library_never_names_a_family`, because two unit tests added under `src/` read the shipped rows through `telperion_core::presets`. They now use rows written in the test, and the one in `pair.rs` that repeated `the_two_lights_cross_twice_and_repeat` is deleted. The conformance test passes.
+- **Run 2** (`658a76653`, the failed set alone, one test at a time): 133 of 145 passed. `concurrent_request::devices_asked_for_at_once_all_arrive` asks for several devices at once and died with SIGSEGV under the two-device cap, the failure the owner named as local to this driver. Ten were refused a device again (`thinning` 2, `timing` 2, `transmission`, `twig_coverage` 2, `wind_motion`, `telperion-tune::pictures` 2) while this session's own Chromium probe was on the card. One was a real failure: `conformance::the_renderer_library_never_names_a_family`, because two unit tests added under `src/` read the shipped rows through `telperion_core::presets`. They now use rows written in the test, and the one in `pair.rs` that repeated `the_two_lights_cross_twice_and_repeat` is deleted. The conformance test passes.
 
 The core and Wasm suites hold green receipts. The render and tune suites have none: the host stopped further local GPU runs while another session's renders hold the card, and GitHub Actions carries the full suite.
 
@@ -64,6 +64,7 @@ Codex (`gpt-6.3-astra`), three lenses in round 1 and the correctness reviewer af
 
 - Round 1 on `5f2c58d13`: NEEDS_WORK, six findings, all fixed in `658a76653`.
 - Round 2 on `658a76653`: the six resolved; S7 (R9's thresholds not shown met) open, declined as above.
+- Round 3 on `b2218b5a9`: SHIP, the decline accepted; one nit (S8, this section's count of run 2), fixed here.
 
 ## Not done
 
