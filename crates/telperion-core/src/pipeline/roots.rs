@@ -26,7 +26,13 @@ const ROOT_SALT_SEED: u64 = 0x524F_4F54_5345_4544;
 /// stations so every root polyline is an exact sub-curve of its plan path across all ages.
 #[inline]
 fn grid_step(d: f64) -> f64 {
-    if d < 1.0 {
+    // Resolve the steepest part of a young collar before the broader
+    // bends. These distances stay fixed when the trunk thickens.
+    if d < 0.15 {
+        0.01
+    } else if d < 0.55 {
+        0.025
+    } else if d < 1.0 {
         0.05
     } else if d < 4.0 {
         0.10

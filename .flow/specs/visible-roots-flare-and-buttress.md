@@ -37,6 +37,9 @@ Trees in Telperion meet the ground with a circular trunk flare alone, leaving ma
 - **R9, owner v3 close-up refinement.** The collar turns down inside the trunk and sweeps along each primary’s own azimuth. Only crests remain above grade as the lateral leaves the flare. Presets keep some exposed wood while the outer taper dives below grade. Preserve the section law, spatial growth and terrain tests. Inspect all twelve R8 views against v2 with the same cameras.
 - **[inferred] R9 checks.** On ordinary, oak and beech, require a downward component greater than 0.8 on the initial unit tangent. Beyond 2.4 stem radii the primary axes lie at or below ground. Some crest must be visible outside each preset’s flare.
 
+- **R10, owner v3 follow-up.** Carry the collar blend down to oak ages 10 and 40, spruce, birch and ordinary. Verify the low leaves on oak 120 against the same tree on master. No root may carry leaves or have a shoot child.
+- **[inferred] R10 checks.** At an unfluted stem contact, test the emitted angle, bark height and nominal radius at three stem sizes. Compare root bark coordinates between the device and CPU in metres. Preserve the 10/40/120 plan test and measure the interval across each bend.
+
 ## Boundaries
 
 - Stilt, prop, and aerial roots are deferred to a follow-up spec (owner decision, 2026-12-13).
@@ -44,6 +47,10 @@ Trees in Telperion meet the ground with a circular trunk flare alone, leaving ma
 - No second underground meristem grower, no species or template branches in generator or renderer, no new GPU buffers or per-point words, and no package version or `CHANGELOG.md` edits.
 
 ## Decision Context
+
+- **13 Dec 2026, smaller collars.** Daniel saw a sharp junction on the spruce and younger oaks. On a 6 cm test stem the touching root emitted height 12 cm, angle 0 and bark radius 6 mm. The stem at the same point called for 1.2 cm, π/2 and 5.4 cm. Root tube vertices now continue the stem’s cylindrical coordinates through the bend. Beyond the foot the bark height decreases with radial distance. The standalone path estimates pre-flute radius from the stem profile, while the forest path takes radial width as it does on the stem. This changes the root tube material coordinates. Curve points retain the crest-distance rule for sampling, slope and ribbons. The 1% crest chord test checks that rule, not the stretch of every texel in the projected bark. Shading normals and trunk geometry stay as in R9.
+- **Small bends.** A 5 cm interval spanned 86% of the ten-year oak’s stem radius. The plan now uses 1 cm steps for the first 15 cm and 2.5 cm up to 55 cm. Retain the fixed plan across ages and constrain each primary chord starting between 1 and 2.2 stem radii to at most 0.2 stem radii in the age fixtures. An earlier reach-dependent subdivision broke the biomass stress case. The original section, mass and continuity assertions stand.
+- **Oak foliage.** The requested camera used seed 1. Compare both 1 and 1001 against master and check per-leaf transforms and support runs. Leave an existing low shoot in place.
 
 - **2026-12-13 (Owner):** Approved collar-driven layout with space-locked plan paths (`Σ a_k b_k² = plate · r0³`), deferring stilt/prop/aerial roots, and flat ground for Phase 1 with a `ground_y(x, z)` hook plus Landscape slope-based retraction (`<= 3 cm` float).
 - **Cubic presence weighting:** Using bending share `w_k ∝ p_k³ · u_k` (with `plate_eff = plate · min(count, 1)³` for `count < 1`) makes collar radius `a_k ∝ p_k` linear at integer crossings of `count` so newly emerging roots start smoothly below `0.2 mm` while keeping `Σ a_k b_k² = plate · r0³` exact for all `count >= 1`.
@@ -67,4 +74,4 @@ Trees in Telperion meet the ground with a circular trunk flare alone, leaving ma
 
 ## Friction
 
-On 13 Dec 2026 two standalone captures lost about 20 seconds to the local Vulkan device limit. The browser proof lost about three minutes to unavailable WebGPU and contention with the render tests. Run every capture separately and reserve a separate interval for browser verification. The v3 gate also lost 30 seconds to device refusals and required a two-minute isolated run of the 46 single-device cases. Use CI for concurrent device requests until the driver is reset. The driver issue belongs to this machine.
+On 13 Dec 2026 two standalone captures lost about 20 seconds to the local Vulkan device limit. The browser proof lost about three minutes to unavailable WebGPU and contention with the render tests. Run every capture separately and reserve a separate interval for browser verification. The v3 gate also lost 30 seconds to device refusals and required a two-minute isolated run of the 46 single-device cases. Use CI for concurrent device requests until the driver is reset. The matched oak comparison lost a device request and waited more than a minute for a browser. Coordinate serial captures with the local GPU lock. The driver issue belongs to this machine.

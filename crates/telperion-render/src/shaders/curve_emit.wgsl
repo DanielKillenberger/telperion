@@ -161,7 +161,11 @@ fn emit_ring(r: u32) {
                 at = tube_vertex(p, angle, slope, is_root);
             }
             if (is_root) { at[1] = collar_normal(at[0], at[1], p.radius, collar); }
-            put(v + k, at[0], at[1], p.along, angle, p.radius);
+            var bark = vec3f(p.along, angle, p.radius);
+            if (is_root && collar.x > 0.0 && dot(at[0].xz, at[0].xz) > 0.0) {
+                bark = collar_bark(at[0], collar.x, cfg.lobes, cfg.lobe_depth, TAU * cfg.twist_rate / cfg.height);
+            }
+            put(v + k, at[0], at[1], bark.x, bark.y, bark.z);
         }
         v += sides;
         if ((flags & STRIP) != 0u) { t += zipper(t, previous.x, previous.y, polygon, sides); }

@@ -479,8 +479,14 @@ fn emit_ring_vertices(
         let w = r * prof;
         let nw = nr * prof;
         var nrm = normalize(rad * nw - around * (nr * turn) - frame[2] * (nw * slope * prof));
-        if (is_surface_root) { nrm = collar_normal(p.centre + rad * w, nrm, base_r, collar); }
-        write_vertex(v_start + k, p.centre + rad * w, nrm, p.along, angle, w, clear, tree_id, local_limb);
+        let pos = p.centre + rad * w;
+        var bark = vec3f(p.along, angle, w);
+        if (is_surface_root && collar.x > 0.0 && dot(pos.xz, pos.xz) > 0.0) {
+            nrm = collar_normal(pos, nrm, base_r, collar);
+            // Forest wood uses the actual width, including flutes.
+            bark = collar_bark(pos, collar.x, 0u, 0.0, 0.0);
+        }
+        write_vertex(v_start + k, pos, nrm, bark.x, bark.y, bark.z, clear, tree_id, local_limb);
     }
 }
 

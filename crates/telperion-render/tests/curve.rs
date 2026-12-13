@@ -92,6 +92,17 @@ fn compare(
         let q = &cpu.normals[c * 3..c * 3 + 3];
         gap = gap.max((0..3).map(|k| (v[k] - p[k]).abs()).fold(0.0, f32::max));
         cosine = cosine.min(v[3] * q[0] + v[4] * q[1] + v[5] * q[2]);
+        if curve.runs[v[9].to_bits() as usize].root {
+            // Check the bark's cylinder coordinates in metres, including
+            // the wrap triangle where the angles may differ by a turn.
+            let (s, t) = cpu.coords[c * 2 + 1].sin_cos();
+            let (u, w) = v[7].sin_cos();
+            let arc = (s * cpu.radii[c] - u * v[8]).hypot(t * cpu.radii[c] - w * v[8]);
+            assert!(
+                arc < 1e-3 && (v[6] - cpu.coords[c * 2]).abs() < 1e-3,
+                "root bark differs at vertex {g}, arc error {arc} m"
+            );
+        }
     }
     assert!(gap < 1e-3, "a vertex stands {gap} m from the reference's");
     assert!(

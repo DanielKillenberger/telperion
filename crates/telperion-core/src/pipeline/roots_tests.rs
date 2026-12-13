@@ -541,6 +541,19 @@ fn multi_age_10_40_120_monotonic_and_space_locked() {
             7,
             "oak must keep all 7 primary roots at age {age}"
         );
+        // Across the visible turn a plan chord should span at most
+        // one fifth of the stem radius, including on the youngest oak.
+        let r = tree.nodes[0].radius;
+        for root in &prim {
+            for pair in root.samples.windows(2) {
+                let a = pair[0].position;
+                let b = pair[1].position;
+                if (r..2.2 * r).contains(&a.x.hypot(a.z)) {
+                    let gap = (a.x - b.x).hypot(a.z - b.z);
+                    assert!(gap <= 0.2 * r, "age {age}, collar interval {} R", gap / r);
+                }
+            }
+        }
         primaries.push(prim);
     }
     assert!(
@@ -1084,8 +1097,17 @@ fn root_limbs_have_zero_compliance_in_motion_hierarchy() {
     let curve = built.outputs.curve.as_ref().unwrap();
     let hier = built.outputs.motion.as_ref().unwrap();
     assert_eq!(hier.limbs.len(), curve.runs.len());
+    let leaves = &built.outputs.leaves.as_ref().unwrap().instances;
+    assert!(!leaves.is_empty());
+    assert_eq!(hier.foliage_limbs.len(), leaves.len());
+    for &owner in &hier.foliage_limbs {
+        assert!(!curve.runs[owner as usize].root, "leaf on root {owner}");
+    }
     let mut root_count = 0usize;
     for (run, limb) in curve.runs.iter().zip(&hier.limbs) {
+        if run.parent != u32::MAX && curve.runs[run.parent as usize].root {
+            assert!(run.root, "shoot attached to root {}", run.parent);
+        }
         if run.root {
             root_count += 1;
             assert_eq!(limb.compliance, 0.0, "root limb must have zero compliance");

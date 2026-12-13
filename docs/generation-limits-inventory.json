@@ -937,6 +937,18 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": "if d = = 0 . 0 | | foot < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Stem projection requires a positive foot radius and a defined azimuth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Bark height follows the stem down to its foot then continues radially across the root."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
     "site": "if d = = 0 . 0 | | next . centre . y < = 0 . 0 | | base . radius < = 0 . 0 {",
     "classification": "numeric",
     "reason": "A collar normal needs a radial direction, a nonzero foot and a trunk station above grade."

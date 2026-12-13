@@ -274,13 +274,13 @@ impl Curve {
                 Some(shape) => self.cell_vertex(shape, angle),
                 None => self.vertex(&ring.point, angle, ring.slope, root),
             };
-            push(
-                out,
-                position,
-                normal,
-                [ring.point.along, angle],
-                ring.point.radius,
-            );
+            let bark = if root {
+                self.collar_bark(position)
+            } else {
+                None
+            };
+            let (coord, radius) = bark.unwrap_or(([ring.point.along, angle], ring.point.radius));
+            push(out, position, normal, coord, radius);
         }
     }
 
@@ -375,6 +375,26 @@ impl Curve {
                 n
             },
         )
+    }
+
+    // The trunk starts on +X and turns towards -Z. Recover its nominal
+    // (pre-fluting) radius for bark, extending height out past the foot.
+    fn collar_bark(&self, pos: Vec3) -> Option<([f64; 2], f64)> {
+        let trunk = self.runs.first().filter(|r| r.trunk)?;
+        let foot = self.run_points(trunk)[0].radius;
+        let d = pos.x.hypot(pos.z);
+        if d == 0.0 || foot <= 0.0 {
+            return None;
+        }
+        let angle = (-pos.z).atan2_fixed(pos.x);
+        let mut radius = d;
+        if self.lobes > 0 {
+            let twist = std::f64::consts::TAU * self.twist_rate / self.height;
+            let phase = f64::from(self.lobes) * (angle + twist * pos.y);
+            let flute = self.lobe_depth * super::super::section::fluting(d, self.lobe_depth);
+            radius /= 1.0 + flute * phase.cos_fixed();
+        }
+        Some(([pos.y - (d - foot).max(0.0), angle], radius.min(foot)))
     }
 
     // Match collar.wgsl. Fit a cone through the foot and first exposed
