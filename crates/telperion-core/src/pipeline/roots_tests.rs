@@ -1122,3 +1122,39 @@ fn bark_distance_covers_the_exposed_root_crest() {
     }
     assert!((0.99..=1.01).contains(&worst), "crest stretch {worst:.3}x");
 }
+
+#[cfg(feature = "geometry")]
+#[test]
+fn primary_sweeps_descend_inside_the_flare_and_sink_beyond_it() {
+    for preset in [
+        Preset::Ordinary,
+        Preset::OregonWhiteOak,
+        Preset::EuropeanBeech,
+    ] {
+        let family = preset.parameters();
+        let tree = pipeline::build(&family, Request::default())
+            .unwrap()
+            .skeleton
+            .tree;
+        let r0 = tree.nodes[0].radius;
+        let mut visible = 0;
+        let mut worst = f64::NEG_INFINITY;
+        let mut steepness = f64::INFINITY;
+        for run in tree.roots.iter().filter(|r| r.parent.is_none()) {
+            let step = run.samples[1].position - run.samples[0].position;
+            steepness = steepness.min(-step.y / step.length());
+            for s in &run.samples {
+                let d = s.position.x.hypot(s.position.z) / r0;
+                if d > family.surface.flare_radius && s.position.y + s.radius > 0.0 {
+                    visible += 1;
+                }
+                if d >= 2.4 {
+                    worst = worst.max(s.position.y / s.radius);
+                }
+            }
+        }
+        assert!(visible > 0, "{preset:?}: all roots hidden");
+        assert!(steepness > 0.8 && worst <= 0.0,
+            "{preset:?}: initial descent {steepness:.3}, outside axis {worst:.3} radii above ground");
+    }
+}
