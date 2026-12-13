@@ -2,7 +2,7 @@ use super::{check::GROUP_LIMIT, entries, entry, Dial, Growth, Kind, Stage};
 use crate::{presets::Preset, Family};
 use std::collections::BTreeMap;
 
-const PRESETS: [Preset; 11] = [
+const PRESETS: [Preset; 12] = [
     Preset::Ordinary,
     Preset::OregonWhiteOak,
     Preset::NorwaySpruce,
@@ -12,6 +12,7 @@ const PRESETS: [Preset; 11] = [
     Preset::SilverBirch,
     Preset::WeepingWillow,
     Preset::DatePalm,
+    Preset::YoshinoCherry,
     Preset::Telperion,
     Preset::Laurelin,
 ];

@@ -258,6 +258,7 @@ fn every_shipped_young_wood_row_crosses_the_wire_the_page_sends_unchanged() {
             "european-beech",
             "silver-birch",
             "weeping-willow",
+            "yoshino-cherry",
             "telperion",
             "laurelin",
         ]

@@ -1,6 +1,6 @@
 # Deploy the public library
 
-Run Wrangler 4 from the repository root. Use Node 22.18+ for the seed command, plus the [site build prerequisites](../README.md). The public site can still run on static hosting with eight built-ins.
+Run Wrangler 4 from the repository root. Use Node 22.18+ for the seed command, plus the [site build prerequisites](../README.md). The public site can still run on static hosting with nine built-ins.
 
 ## Rehearse locally
 

@@ -14,7 +14,7 @@
 //! is `git log -- crates/telperion-core/tests/catalogue_identity.rs`.
 use telperion_core::{blend, params, presets::Preset, Family};
 
-const PRESETS: [Preset; 11] = [
+const PRESETS: [Preset; 12] = [
     Preset::Ordinary,
     Preset::OregonWhiteOak,
     Preset::NorwaySpruce,
@@ -24,6 +24,7 @@ const PRESETS: [Preset; 11] = [
     Preset::SilverBirch,
     Preset::WeepingWillow,
     Preset::DatePalm,
+    Preset::YoshinoCherry,
     Preset::Telperion,
     Preset::Laurelin,
 ];
@@ -76,9 +77,8 @@ fn every_preset_is_the_family_it_was() {
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
-        // species-scots-pine includes the pine table and served identity.
-        // species-japanese-maple + species-weeping-willow add both tables and served identities.
-        1_095_696_658_055_693_948,
+        // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
+        14_019_790_176_856_646_953,
         "{}",
         digest(&text)
     );
@@ -154,9 +154,8 @@ fn every_walk_is_the_walk_it_was() {
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
-        // species-scots-pine adds the walks to the new table.
-        // species-japanese-maple + species-weeping-willow include walks to both tables.
-        597_920_248_117_644_429,
+        // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
+        2_351_124_298_764_447_708,
         "{}",
         digest(&text)
     );

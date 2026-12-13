@@ -6,6 +6,12 @@ fn dormant_petals_match_original_mesh_and_levels() {
     for &(_, id, _, _) in crate::presets::CATALOGUE {
         let f = crate::presets::by_identity(id).unwrap();
         let p = f.applied().bloom;
+        // The one shipped table that states a notch (species-yoshino-cherry)
+        // has no dormant petal to hold to the original mesh.
+        if id == "yoshino-cherry" {
+            assert!(p.petal_notch > 0.0);
+            continue;
+        }
         let e = element(&p).unwrap();
         let mut hash = 0xcbf29ce484222325_u64;
         let mut add = |word: u64| {

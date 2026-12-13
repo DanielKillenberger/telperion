@@ -9,7 +9,7 @@ let engine: TreeEngine;
 beforeAll(async () => { engine = await TreeEngine.create(); });
 afterAll(() => engine.dispose());
 
-const FLOWERING = new Set(TWO_TREES.map(tree => tree.id));
+const FLOWERING = new Set([...TWO_TREES.map(tree => tree.id), "yoshino-cherry"]);
 
 function parts(tree: TelperionThreeTree): { wood: Mesh[]; foliage?: InstancedMesh; flowers?: InstancedMesh } {
   const meshes = tree.children as Mesh[];
