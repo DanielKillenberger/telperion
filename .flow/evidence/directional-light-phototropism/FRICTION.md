@@ -33,3 +33,22 @@ scratch merge of this branch with fn-16 in `/tmp/tlp-dlp-fn16`. Hindered
 by: that worktree builds `telperion-render` from nothing. Cost: over 10
 minutes of build for six panels. Would have removed it: fn-16 on master, or
 a still tool that takes a growth session's surroundings on master.
+
+## 2026-12-13, gate: no `node_modules` in a fresh worktree
+
+Doing: the first full gate. Hindered by: the delegation worktree had no
+`node_modules`, so the package check stopped at `tsc: command not found`
+after the build. Cost: one gate start, about 6 minutes with `npm ci`. Would
+have removed it: `gate.py` checking for `node_modules` before it builds, as
+it checks nextest's version first.
+
+## 2026-12-13, gate and stills: the GPU was held by another job
+
+Doing: the full gate and the alcove stills. Hindered by: another job of the
+owner's held 9.4 to 9.6 of the card's 10 GB all afternoon. `telperion-heavy
+--gpu` waited without a word until stopped, and the gate, which asks for no
+GPU room, ran `rust-render` into 126 device refusals ("Not enough memory
+left"). Cost: about 25 minutes of waiting and one gate run whose render
+suite proves nothing. Would have removed it: the gate asking the queue for
+GPU room before `rust-render`, and the queue printing what holds the card
+while it waits.

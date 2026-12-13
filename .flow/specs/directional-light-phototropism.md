@@ -56,10 +56,10 @@ is not merged here. No version or changelog change.
 **Order with fn-16.** This follows `fn-16-environment-and-damage-response`
 in intent: the owner saw the fault on fn-16's solids. It carries no `after`
 line, because fn-16 is an open pull request (#195) and the law is built on
-master so either can merge first. Measured on a local merge of
-33716d0a6 into fn-16 at f9d370b14: the only conflict is the one fn-16
-already has with master (`sinks.rs`, the wake rule). The merged build then
-stops at `side_light` with "pattern does not mention field `occluders`".
+master so either can merge first. Measured on a local merge of this
+branch's code (22ae1cc34) into fn-16 at f9d370b14: the only conflict is the
+one fn-16 already has with master (`sinks.rs`, the wake rule). The merged
+build then stops at `side_light` with "pattern does not mention field `occluders`".
 That is deliberate: the function names every field of `LightField`, so a
 new kind of blocker cannot join the field uncast. The merge adds
 `occluders` to that pattern, to the open-sky test, and to the ray loop
