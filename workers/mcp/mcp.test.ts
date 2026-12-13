@@ -393,6 +393,17 @@ describe("Engine-gap prompts and issue drafter", () => {
     expect(plainText).toContain("dormant at 0");
     expect(plainText).toContain("draft_engine_gap_issue");
     expect(plainText).toContain("NEVER auto-post");
+    expect(plainText).toContain("draft_engine_gap_issue tool (tools/call)");
+    expect(plainText).toContain("report-engine-gap MCP prompt (prompts/get), not a callable tool");
+    expect(plainText).not.toContain("--label");
+
+    const init = await w.rpc("initialize", {});
+    expect(init.result.instructions).toContain("report-engine-gap MCP prompt (fetch it with prompts/get; it is a prompt, not a tool");
+    expect(init.result.instructions).toContain("call the draft_engine_gap_issue tool with tools/call");
+    const tools: { name: string; description: string }[] = (await w.rpc("tools/list")).result.tools;
+    expect(tools.map(t => t.name)).not.toContain("report-engine-gap");
+    expect(tools.find(t => t.name === "draft_engine_gap_issue")!.description)
+      .toContain("the callable tool that follows the report-engine-gap MCP prompt (prompts/get)");
     expect(plainText).not.toContain("Context (user-supplied data");
 
     const filled = await w.rpc("prompts/get", {
@@ -484,6 +495,7 @@ describe("Engine-gap prompts and issue drafter", () => {
 
     expect(draft.gh_cli_command).toContain("gh issue create --repo DanielKillenberger/telperion --title ");
     expect(draft.gh_cli_command).not.toContain("--label");
+    expect(draft.note).toContain("labels is the recommended label only: gh_cli_command adds none");
     expect(draft.gh_cli_command).toContain("--body-file - <<'TELPERION_GAP_BODY'\n");
     expect(draft.gh_cli_command.endsWith("\nTELPERION_GAP_BODY")).toBe(true);
   });
