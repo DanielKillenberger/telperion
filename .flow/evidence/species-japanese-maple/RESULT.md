@@ -38,3 +38,7 @@ Two ci-profile generation_digest runs on seed 42 matched byte for byte.
 ```json
 {"fieldOnly":{"field":"9abb3c0f22eedf5d","leaves":"669b18c6d2d9c95b","plan":"f5571a351db5f4e5"},"mesh":"8fb32173d6e4e84f","pipeline":{"element":"7c566fe2205c01ab","field":"9abb3c0f22eedf5d","leaves":"c3c0081c8696bbac","plan":"f5571a351db5f4e5","structure":"2316d8b4dd3fce2f","tree":"a04c6964abf55c43","wood":"b9eff6e49e9ee40c"},"preset":"japanese-maple","seed":42}
 ```
+
+## Review round 1
+
+Reproduced S1–S4 on 1716352ea. Both material lists omitted Scots pine and Japanese maple. MCP and public library tests expected eight entries and received ten. The corrected lists preserve the native wire comparisons, and both counts now follow the compiled catalogue. All five material tests and 35 MCP and public library tests passed after the changes. Formatting passed.
