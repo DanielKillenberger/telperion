@@ -1,0 +1,85 @@
+# Species tuning harness: result
+
+`tune` is built, its 22 tests pass, a patch takes a tenth of a second
+without pictures and one second with its sheet, and seven targets measured
+from the shipped silver birch were recovered from `ordinary` in 4
+iterations. Machine: RTX 3080 (driver 620.85.02), Ryzen 9 5950X, rustc
+1.98.1, `ci` profile, 13 Dec 2026.
+
+## R15 Timings
+
+Measured from outside the process by [timings.py](timings.py): the baseline
+preset at seeds 1, 2, 3, ten patches of each kind per age, each of a
+different value.
+
+| Age | Build per seed | Nodes | Metrics-only patch, median / worst | Default patch with sheet, median / worst |
+|---|---|---|---|---|
+| 12 | 2.6 to 3.3 ms | 630 | 0.011 s / 0.016 s | 0.801 s / 0.846 s |
+| 25 | 12.7 to 14.1 ms | 2,934 | 0.031 s / 0.039 s | 0.813 s / 0.900 s |
+| 40 | 44.1 to 50.7 ms | 8,697 | 0.099 s / 0.106 s | 0.981 s / 1.039 s |
+
+Every tree builds in under 100 ms, so each row is inside R15's bars of 2 s
+and 10 s. Also measured, once each: a probe of all 348 probed rows at age 40
+(silver-birch physiology, about 30,000 nodes at three seeds) took 5.2 s; the
+three picture tests take 4.6 to 7.2 s together.
+
+## R16 Recovery exercise
+
+Only `tune` ran the generator. A reference session measured the shipped
+silver birch at its own age, 40, seeds 1, 2, 3. Each target is that
+session's lowest to highest seed, widened to at least 2 % either side of the
+mean ([recovery-brief.json](recovery-brief.json); its reference image was
+the reference session's `whole.png`). The recovery session started from
+`ordinary` at the same age and seeds.
+
+| Iteration | Set | Distance | Targets inside |
+|---|---|---|---|
+| 0 | the base, `ordinary` | 21.69 | 0 of 7 |
+| 1 | the birch's 16 stated `/traits/wood` rows, under `--source` naming `silver-birch.values` (fn-384 Rung 2B) | 21.69 | 2 (branch count, crown width) |
+| 2 | `/element/length` 0.052, `/element/width` 0.037, scaled from a sweep of the length | 3.00 | 3 |
+| 3 | `/element/length` 0.063, `/element/width` 0.0362, from sweeps of both at iteration 2 | 0.62 | 3 |
+| 4 | `/traits/form/apicalControl` 0.62, `/traits/form/twigForkProb` 0.9, `/element/width` 0.0364 | 0 | 7 of 7 |
+
+Iteration 4 came from one probe of the form rows and three sweeps at
+iteration 3: apical control at 0.62 brought height, girth and leaf area in
+and cost 17 % of the branches, and the probe showed twig forking moves the
+branch count and nothing else.
+
+| Target | Range | `ordinary` | Recovered |
+|---|---|---|---|
+| `height_m` | 15.064 to 17.133 | 12.016 | 16.658 |
+| `crown_width_m` | 13.312 to 15.267 | 10.730 | 13.625 |
+| `dbh_m` | 0.40228 to 0.45207 | 0.31056 | 0.43114 |
+| `leaf_area_m2` | 32.274 to 40.837 | 79.438 | 39.713 |
+| `branch_count` | 7,565 to 9,340 | 4,622 | 7,609 |
+| `foliage_length_m.median` | 0.038891 to 0.040478 | 0.074900 | 0.039457 |
+| `foliage_width_m.median` | 0.031668 to 0.032961 | 0.052366 | 0.031763 |
+
+The ledger is [recovery-ledger.jsonl](recovery-ledger.jsonl) and the final
+sheet [recovery-sheet.jpg](recovery-sheet.jpg): the reference birch, the
+recovered point, its parent, and the point at three seeds.
+
+What the exercise does not show. The seven numbers are met; the picture is
+not the birch. The recovered trees have brown bark, stiff twigs and an
+excurrent habit where the birch has white bark and weeping twigs, because
+bark, twig droop and habit were no target and no row for them was moved.
+The physiology rows were copied from the shipped file under a citation, not
+found by tuning: that is the guard working as designed, and it carried two
+of the seven targets by itself.
+
+## Checks run
+
+- `cargo test --profile ci -p telperion-tune`: 22 passed (protocol 7,
+  session 6, explore 3, promote 3, pictures 3), the pictures drawn on the
+  RTX 3080.
+- `npx vitest run scripts/ci-key.test.mjs scripts/gate.test.mjs`: 33 passed.
+- A new preset promoted in place (`recovered-birch`, then removed): core
+  compiled with the registration and a session started from the new preset.
+  `cargo fmt --check` failed on the registry, which is why `promote`'s reply
+  names the format command.
+- `tune look birch-recovery`, opened in the Studio on `npm run dev` through
+  the MergeFoundry browser: the Studio accepted the look ("look
+  birch-recovery ... round 4 ... over ordinary"), which means its own
+  overlay of the file equals the family core wrote. That browser has no
+  WebGPU adapter, so the tree was not drawn there: inconclusive for the
+  picture, which this change does not touch.

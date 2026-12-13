@@ -47,6 +47,12 @@ export const SUITES = {
       '.flow/specs/fn-11-growth-over-time.md', 'docs/parameters.md',
     ],
   },
+  // The harness draws through the render crate, and its tests read the wasm
+  // crate's manifest to hold that nothing under it depends on it.
+  'rust-tune': {
+    profile: 'ci',
+    inputs: ['crates/telperion-tune', CORE, RENDER, `${WASM}/Cargo.toml`],
+  },
   // npm test and npm run typecheck: the pretest builds the three wasm crates,
   // and the harness tests run the jev crate's species binary.
   node: {

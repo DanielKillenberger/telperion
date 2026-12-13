@@ -41,7 +41,7 @@ describe('suite keys', () => {
   it('move when only the core crate changes, for every suite that builds it', () => {
     const core = 'crates/telperion-core';
     const dependent = Object.keys(SUITES).filter(s => SUITES[s].inputs.some(p => p === core || (crates[p] && builds(crates[p]).has(crates[core]))));
-    expect(dependent.sort()).toEqual(['node', 'rust-core', 'rust-jev', 'rust-render', 'rust-wasm']);
+    expect(dependent.sort()).toEqual(['node', 'rust-core', 'rust-jev', 'rust-render', 'rust-tune', 'rust-wasm']);
     for (const suite of dependent) {
       const before = key(suite, () => 'a');
       const after = key(suite, path => (path === core ? 'b' : 'a'));

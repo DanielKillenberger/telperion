@@ -1,0 +1,45 @@
+{
+ "id": "birch-recovery",
+ "base": {
+  "ordinary": 1
+ },
+ "seeds": [
+  1,
+  2,
+  3
+ ],
+ "age": 40,
+ "targets": {
+  "height_m": [
+   15.064,
+   17.133
+  ],
+  "crown_width_m": [
+   13.312,
+   15.267
+  ],
+  "dbh_m": [
+   0.40228,
+   0.45207
+  ],
+  "leaf_area_m2": [
+   32.274,
+   40.837
+  ],
+  "foliage_length_m.median": [
+   0.038891,
+   0.040478
+  ],
+  "foliage_width_m.median": [
+   0.031668,
+   0.032961
+  ],
+  "branch_count": [
+   7565.0,
+   9340.0
+  ]
+ },
+ "references": [
+  "birch-ref.png"
+ ]
+}

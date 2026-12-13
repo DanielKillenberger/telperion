@@ -72,12 +72,14 @@ jobs:
       rust-render: ${{ steps.rust-render.outputs.cache-hit == 'true' }}
       rust-wasm: ${{ steps.rust-wasm.outputs.cache-hit == 'true' }}
       rust-jev: ${{ steps.rust-jev.outputs.cache-hit == 'true' }}
+      rust-tune: ${{ steps.rust-tune.outputs.cache-hit == 'true' }}
       node: ${{ steps.node.outputs.cache-hit == 'true' }}
-      rust-all: ${{ steps.rust-core.outputs.cache-hit == 'true' && steps.rust-render.outputs.cache-hit == 'true' && steps.rust-wasm.outputs.cache-hit == 'true' && steps.rust-jev.outputs.cache-hit == 'true' }}
+      rust-all: ${{ steps.rust-core.outputs.cache-hit == 'true' && steps.rust-render.outputs.cache-hit == 'true' && steps.rust-wasm.outputs.cache-hit == 'true' && steps.rust-jev.outputs.cache-hit == 'true' && steps.rust-tune.outputs.cache-hit == 'true' }}
       rust-core-key: ${{ steps.keys.outputs.rust-core }}
       rust-render-key: ${{ steps.keys.outputs.rust-render }}
       rust-wasm-key: ${{ steps.keys.outputs.rust-wasm }}
       rust-jev-key: ${{ steps.keys.outputs.rust-jev }}
+      rust-tune-key: ${{ steps.keys.outputs.rust-tune }}
       node-key: ${{ steps.keys.outputs.node }}
     steps:
       - uses: actions/checkout@v7
@@ -85,7 +87,7 @@ jobs:
       - id: keys
         name: Compute the receipt keys
         run: |
-          for suite in rust-core rust-render rust-wasm rust-jev node; do
+          for suite in rust-core rust-render rust-wasm rust-jev rust-tune node; do
             echo "$suite=$(node scripts/ci-key.mjs "$suite")" >> "$GITHUB_OUTPUT"
           done
 
@@ -113,6 +115,12 @@ jobs:
           path: ${{ runner.temp }}/receipts/rust-jev
           key: ${{ steps.keys.outputs.rust-jev }}
           lookup-only: true
+      - id: rust-tune
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/receipts/rust-tune
+          key: ${{ steps.keys.outputs.rust-tune }}
+          lookup-only: true
       - id: node
         uses: actions/cache/restore@v6
         with:
@@ -127,6 +135,7 @@ jobs:
             rust-render ${{ steps.keys.outputs.rust-render }} ${{ steps.rust-render.outputs.cache-hit == 'true' }}
             rust-wasm ${{ steps.keys.outputs.rust-wasm }} ${{ steps.rust-wasm.outputs.cache-hit == 'true' }}
             rust-jev ${{ steps.keys.outputs.rust-jev }} ${{ steps.rust-jev.outputs.cache-hit == 'true' }}
+            rust-tune ${{ steps.keys.outputs.rust-tune }} ${{ steps.rust-tune.outputs.cache-hit == 'true' }}
             node ${{ steps.keys.outputs.node }} ${{ steps.node.outputs.cache-hit == 'true' }}
         run: |
           while read -r suite key hit; do
@@ -139,8 +148,9 @@ jobs:
   # Each Rust crate without a receipt runs under cargo-nextest on standard
   # runners (.github/actions/nextest): the core crate as four count partitions
   # of its tests, chosen from the runner's per-test times, the render crate
-  # whole, and the small crates (wasm, field, the tree space's engine, jev)
-  # together. A crate's receipt is saved in
+  # whole with the tuning harness that draws through it, and the small crates
+  # (wasm, field, the tree space's engine, jev) together. A crate's receipt is
+  # saved in
   # rust-receipts when every job of that crate is green.
   core:
     name: core ${{ matrix.partition }}/4
@@ -180,13 +190,15 @@ jobs:
 
   render:
     needs: receipts
-    if: needs.receipts.outputs.rust-render != 'true'
+    if: needs.receipts.outputs.rust-render != 'true' || needs.receipts.outputs.rust-tune != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/nextest
         with:
-          packages: telperion-render
+          packages: >-
+            ${{ needs.receipts.outputs.rust-render != 'true' && 'telperion-render' || '' }}
+            ${{ needs.receipts.outputs.rust-tune != 'true' && 'telperion-tune' || '' }}
 
   wasm-jev:
     name: wasm, field and jev
@@ -215,6 +227,7 @@ jobs:
             rust-render ${{ needs.receipts.outputs.rust-render-key }} ${{ needs.receipts.outputs.rust-render }} ${{ needs.render.result }}
             rust-wasm ${{ needs.receipts.outputs.rust-wasm-key }} ${{ needs.receipts.outputs.rust-wasm }} ${{ needs.wasm-jev.result }}
             rust-jev ${{ needs.receipts.outputs.rust-jev-key }} ${{ needs.receipts.outputs.rust-jev }} ${{ needs.wasm-jev.result }}
+            rust-tune ${{ needs.receipts.outputs.rust-tune-key }} ${{ needs.receipts.outputs.rust-tune }} ${{ needs.render.result }}
         run: |
           mkdir -p "$RUNNER_TEMP/receipts"
           while read -r suite key hit result; do
@@ -246,6 +259,11 @@ jobs:
         with:
           path: ${{ runner.temp }}/receipts/rust-jev
           key: ${{ needs.receipts.outputs.rust-jev-key }}
+      - if: needs.receipts.outputs.rust-tune != 'true' && needs.render.result == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/receipts/rust-tune
+          key: ${{ needs.receipts.outputs.rust-tune-key }}
 
   node:
     needs: receipts
