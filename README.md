@@ -123,7 +123,6 @@ npm run rust:test
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 npm test
-npm run catalogue:check
 npm run typecheck
 npm run build
 npm run test:dist
@@ -299,7 +298,7 @@ node scripts/scenic-cut.mjs --out .flow/evidence/fn25/scenic.mp4
 
 `scripts/scenic-cut.mjs` cuts a whole-tree sequence and a leaf sequence, both already on disk, into the one clip: a half-second crossfade from the first into the second, a light grade of contrast, warmth and a soft vignette, and one ffmpeg encode to 1920 by 1080 H.264 at 24 frames a second. It writes `scenic.json` beside the clip naming every input, the grade and the exact invocation, and it re-reads the finished file rather than assuming it. It renders nothing itself, refuses a sequence it cannot find by naming the path, and on a machine with no `ffmpeg` says so in one line and leaves the sequences standing.
 
-`npm run test:bindings` holds the Wasm binding to its contract (`tests/browser/bindings.mjs`) in a plain headless Chromium, which needs no adapter at all; CI's `bindings` job runs it on every run. `npm run rust:test:wasm` runs the field package's browser suite (`tests/browser/field.mjs`), which grows its trees on the CPU in a browser worker: it needs Chromium and Playwright, and no CI job runs it. `npm run test:render` drives the page on hardware WebGPU: it needs a display, and skips with the renderer's own words when the machine offers no hardware adapter. `npm run species:qa` renders the species stills through the headless target.
+`npm run test:bindings` holds the Wasm binding to its contract (`tests/browser/bindings.mjs`) in a plain headless Chromium, which needs no adapter at all; CI's `bindings` job runs it on every run. `npm run rust:test:wasm` runs the field package's browser suite (`tests/browser/field.mjs`), which grows its trees on the CPU in a browser worker: it needs Chromium and Playwright, and no CI job runs it. `npm run test:render` drives the page on hardware WebGPU: it needs a display, and skips with the renderer's own words when the machine offers no hardware adapter.
 
 ## Measurements and limits
 
@@ -371,20 +370,9 @@ unknown quantities. [References](.flow/evidence/fn9/REFERENCES.md) attribute the
 photographs and research; [cross-seed QA](.flow/evidence/fn9/REPORT.md) records
 remaining fidelity failures. A numeric pass alone is not botanical approval.
 
-CPU-only measurement needs Rust, not a GPU. The stills additionally need a
-hardware adapter, which the renderer requires and names when it is missing; no
-browser, page or Playwright is in that path any more. Run
-`npm run species:qa -- --output /tmp/species-run` for the whole protocol, or
-`npm run species:measure -- --output /tmp/species-run` for the numbers alone. See
-the [migration guide](tests/migration/README.md#species-evidence-and-replay) for
-the full replay protocol and failure semantics.
-
 The [comparative botanical benchmark](.flow/evidence/fn19/REPORT.md) freezes twelve
 mature oak/spruce specimens, structural distributions and matched anatomy views.
 Its [record](tests/migration/README.md#comparative-botanical-benchmark-fn19)
 separates collection failures, engineering inspection and pending independent
 botanical assessment; the rig itself measured the Three.js renderer and is
-retired with that renderer. To expand the catalogue, use the
-[species onboarding workflow](docs/species-onboarding.md),
-[dispatch template](templates/species-profile.md) and
-[independent example packets](.flow/evidence/fn19/onboarding-examples/README.md).
+retired with that renderer.

@@ -64,16 +64,5 @@ What this says:
   measurement improves the loop more than any judge. The eye still gates: a
   single limb per station scores well and may read wrong.
 
-Files: `loop.py` (the probe), `jev-choice.py` (the choice framing),
-`trials.tsv` (every evaluation), `arms.json` and `arms-direction.json`
-(trajectories with ledger references), `jev-choice-round*.json`. Ledger
-entries under `.flow/ledger/jev-tune-probe/`. Stills stayed in a scratch
-directory.
-
-Run (GPU, key in the interactive shell):
-
-```sh
-cargo build --release -p telperion-core --example species_measure
-cargo build --release -p telperion-render --example headless
-uv run experiments/fn58-tuning-loop/loop.py --stills /tmp/stills --arms sweep --rounds 3
-```
+The trial tables and JSON results remain here. For the original probe scripts,
+dependencies and replay instructions, check out revision `3cc8b1823`.

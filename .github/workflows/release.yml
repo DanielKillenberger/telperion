@@ -122,8 +122,7 @@ jobs:
           done <<'EOF'
           rust-core ^core
           rust-render ^render$
-          rust-wasm ^wasm, field and jev$
-          rust-jev ^wasm, field and jev$
+          rust-wasm ^wasm$
           node ^node$
           package ^package$
           EOF

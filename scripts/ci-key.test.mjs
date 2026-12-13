@@ -41,7 +41,7 @@ describe('suite keys', () => {
   it('move when only the core crate changes, for every suite that builds it', () => {
     const core = 'crates/telperion-core';
     const dependent = Object.keys(SUITES).filter(s => SUITES[s].inputs.some(p => p === core || (crates[p] && builds(crates[p]).has(crates[core]))));
-    expect(dependent.sort()).toEqual(['node', 'rust-core', 'rust-jev', 'rust-render', 'rust-wasm']);
+    expect(dependent.sort()).toEqual(['node', 'rust-core', 'rust-render', 'rust-wasm']);
     for (const suite of dependent) {
       const before = key(suite, () => 'a');
       const after = key(suite, path => (path === core ? 'b' : 'a'));
@@ -52,11 +52,10 @@ describe('suite keys', () => {
   // A changed file changes its own git object and every tree above it.
   const changed = file => path => (file === path || file.startsWith(`${path}/`) ? 'b' : 'a');
   const reference = ['docs/parameters.md', 'src/browser/parameters.generated.ts'];
-  // parameter_reference.rs reads both; the tuning runner reads the reference;
+  // parameter_reference.rs reads both;
   // the node suite's tests import the generated module.
   it.each([
     ['rust-core', reference],
-    ['rust-jev', reference],
     ['node', ['src/browser/parameters.generated.ts']],
   ])('move for %s when a parameter reference file it reads changes', (suite, files) => {
     for (const file of files) expect(key(suite, changed(file)), file).not.toBe(key(suite, () => 'a'));
