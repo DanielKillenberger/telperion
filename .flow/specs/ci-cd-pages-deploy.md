@@ -30,3 +30,7 @@ No package version, `CHANGELOG.md`, Tests workflow or `wrangler.toml` change. Pr
 - The Cloudflare secrets reach only the secret check and the deploy step, never `npm ci` or the build (review round 1, S2).
 - Mode detection reads the committed `database_id`, so committing the provisioned UUID is the one switch from static to functions deploys. Wrangler searches the working directory and its parents for `wrangler.toml` and `functions/`; `$RUNNER_TEMP` is outside the checkout, so the static deploy sees neither.
 - The operator granted merge consent for this spec.
+
+## Friction
+
+- 13 Dec 2026: the local gate spent about 2.5 minutes building in a fresh MergeFoundry worktree, then failed its package check because the worktree had no `node_modules`. Disposition: local setup on the owner's machine (worktrees are created without `npm ci`), reported, not specced.

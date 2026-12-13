@@ -9,3 +9,7 @@ Measured locally on 13 Dec 2026, before merge. A `workflow_run` workflow runs on
 - `npx wrangler@4 pages deploy --help` lists `--project-name` and `--branch`.
 
 Not run: a real deploy (no Cloudflare credentials on this machine and none in the repository's secrets on 13 Dec 2026). Until the owner adds `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, each master deploy run fails at its first step by design.
+
+## Gate
+
+`telperion-heavy 8 --threads 4 -- python3 scripts/gate.py` at d4e7962ca failed in its package check before any test ran: this fresh worktree had no `node_modules` (`tsc: command not found`, `npm run build` exit 127). It was not rerun: `node scripts/ci-key.mjs` gives the same key for rust-core, rust-render, rust-wasm, rust-tune and node at the base 9d43e87ca and at the head, so the change reaches no gated suite. GitHub's Tests run on the PR is the confirming run.
