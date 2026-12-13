@@ -30,7 +30,7 @@ function colors(family: Family) {
 
 // Orthographic side view. The depth buffer lets twigs and leaves interleave
 // without sorting hundreds of thousands of tiny marks or creating GPU state.
-export function portrait(family: Family, tree: TreeOutput): Uint8ClampedArray<ArrayBuffer> {
+export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8ClampedArray<ArrayBuffer> {
   if (!tree.structure || !tree.foliage) throw Error("A portrait needs structure and foliage");
   const { values: v, topology } = tree.structure;
   const { bounds } = tree.foliage;
@@ -42,18 +42,18 @@ export function portrait(family: Family, tree: TreeOutput): Uint8ClampedArray<Ar
     bottom = Math.min(bottom, v[i + 1]);
     top = Math.max(top, v[i + 1]);
   }
-  const scale = (SIZE - 10) / Math.max(right - left, top - bottom, 0.001);
-  const cx = (SIZE - (left + right) * scale) / 2;
-  const cy = (SIZE + (top + bottom) * scale) / 2;
-  const pixels = new Uint8ClampedArray(SIZE * SIZE * 4);
-  const depth = new Float32Array(SIZE * SIZE).fill(-Infinity);
+  const scale = (size - 10) / Math.max(right - left, top - bottom, 0.001);
+  const cx = (size - (left + right) * scale) / 2;
+  const cy = (size + (top + bottom) * scale) / 2;
+  const pixels = new Uint8ClampedArray(size * size * 4);
+  const depth = new Float32Array(size * size).fill(-Infinity);
   const palette = colors(family);
 
   // A lit disc, with sub-pixel twigs and leaves widened to survive downsampling.
   function dab(x: number, y: number, z: number, r: number, rgb: number[], light: number) {
-    for (let j = Math.max(0, Math.ceil(y-r)); j <= y+r && j < SIZE; j++) {
-      for (let i = Math.max(0, Math.ceil(x-r)); i <= x+r && i < SIZE; i++) {
-        const index = j * SIZE + i;
+    for (let j = Math.max(0, Math.ceil(y-r)); j <= y+r && j < size; j++) {
+      for (let i = Math.max(0, Math.ceil(x-r)); i <= x+r && i < size; i++) {
+        const index = j * size + i;
         const dx = i-x, dy = j-y;
         if (depth[index] >= z || dx*dx + dy*dy > r*r) continue;
         depth[index] = z;

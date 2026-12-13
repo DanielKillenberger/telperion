@@ -217,7 +217,8 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
       provenance:{rows:steps[head].rows}};
   }
   return {params,setParams,tools,head:local?.head ?? head,entries:local?.entries ?? steps,
-    session:local?.session,pairedPayload:local?.payload,disconnect,pair,payload,error,setError,
+    session:local?.session,pairedPayload:local?.payload,
+    citations:local?.payload?.provenance.rows ?? steps[head].rows,disconnect,pair,payload,error,setError,
     message:(text:string,photos:string[])=>sync({op:"message",step:local?.head,text,photos})};
 }
 
