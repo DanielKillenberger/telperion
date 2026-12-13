@@ -1,0 +1,204 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Box3, InstancedMesh, Mesh, Scene, type BufferGeometry, type Material, type MeshStandardMaterial } from "three";
+import { LEAF_WORDS, PRESETS, TreeEngine, TWO_TREES, decodeNormals, type Bounds, type Family, type TreeOutput, type TreePreset } from "telperion";
+import { buildThreeTree, TelperionThreeTree } from "./three";
+
+/* Every shipped preset through the public engine and the adapter: the wood,
+ * the leaves and, where the tree flowers, the flowers, then their disposal. */
+let engine: TreeEngine;
+beforeAll(async () => { engine = await TreeEngine.create(); });
+afterAll(() => engine.dispose());
+
+const FLOWERING = new Set(TWO_TREES.map(tree => tree.id));
+
+function parts(tree: TelperionThreeTree): { wood: Mesh[]; foliage?: InstancedMesh; flowers?: InstancedMesh } {
+  const meshes = tree.children as Mesh[];
+  return {
+    wood: meshes.filter(m => m.name.startsWith("wood ")),
+    foliage: meshes.find(m => m.name === "foliage") as InstancedMesh | undefined,
+    flowers: meshes.find(m => m.name === "flowers") as InstancedMesh | undefined,
+  };
+}
+
+/** Records each dispose event on every geometry, material and instance buffer the tree holds. */
+function watchDisposal(tree: TelperionThreeTree): Map<object, number> {
+  const fired = new Map<object, number>();
+  const watch = (target: { addEventListener(type: "dispose", fn: () => void): void }) => {
+    if (fired.has(target)) return;
+    fired.set(target, 0);
+    target.addEventListener("dispose", () => fired.set(target, fired.get(target)! + 1));
+  };
+  watch(tree);
+  for (const mesh of tree.children as Mesh[]) {
+    watch(mesh.geometry as BufferGeometry);
+    watch(mesh.material as Material);
+    if (mesh instanceof InstancedMesh) {
+      watch(mesh.instanceMatrix);
+      watch(mesh.instanceColor!);
+    }
+  }
+  return fired;
+}
+
+const contains = (box: Box3, b: Bounds) =>
+  [0, 1, 2].every(k => box.min.getComponent(k) <= b.min[k] + 1e-4 && box.max.getComponent(k) >= b.max[k] - 1e-4);
+
+describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: string, preset: TreePreset) => {
+  it("converts to valid wood, leaves and flowers and disposes all of it", () => {
+    const output = engine.build(preset, { surface: true, foliage: true });
+    engine.release();
+    const tree = buildThreeTree(output, preset);
+    const { wood, foliage, flowers } = parts(tree);
+    const m = preset.material;
+
+    expect(wood.length).toBe(output.surface!.chunks.length);
+    expect(wood.length).toBeGreaterThan(0);
+    wood.forEach((mesh, k) => {
+      const chunk = output.surface!.chunks[k], geometry = mesh.geometry;
+      const vertices = geometry.getAttribute("position").count;
+      expect(vertices).toBe(chunk.positions.length / 3);
+      expect(vertices).toBeLessThanOrEqual(65536);
+      expect(geometry.index!.array).toBeInstanceOf(chunk.indices.includes(0xffff) ? Uint32Array : Uint16Array);
+      expect([...geometry.index!.array]).toEqual([...chunk.indices]);
+      expect(geometry.index!.count % 3).toBe(0);
+      expect(geometry.index!.array.every(i => i < vertices)).toBe(true);
+      expect((geometry.getAttribute("position").array as Float32Array).every(Number.isFinite)).toBe(true);
+      const normals = geometry.getAttribute("normal").array as Float32Array;
+      expect(normals).toEqual(decodeNormals(chunk.normals));
+      let worst = 0;
+      for (let v = 0; v < vertices; v++) worst = Math.max(worst, Math.abs(Math.hypot(normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]) - 1));
+      expect(worst).toBeLessThan(1e-4);
+      const bark = mesh.material as MeshStandardMaterial;
+      expect(bark).toBe(wood[0].material);
+      expect([bark.color.r, bark.color.g, bark.color.b]).toEqual([m.barkRed, m.barkGreen, m.barkBlue]);
+      expect(bark.roughness).toBe(m.barkRoughness);
+    });
+
+    expect(foliage).toBeDefined();
+    expect(foliage!.count).toBe(output.foliage!.leaves.length / LEAF_WORDS);
+    expect(foliage!.count).toBeGreaterThan(0);
+    checkPlacements(foliage!, 1 - m.cuticleGloss);
+
+    expect(Boolean(output.organ)).toBe(FLOWERING.has(id));
+    expect(Boolean(flowers)).toBe(Boolean(output.organ));
+    if (flowers) {
+      expect(flowers.count).toBe(output.organ!.leaves.length / LEAF_WORDS);
+      expect(flowers.count).toBeGreaterThan(0);
+      checkPlacements(flowers, 1 - m.cuticleGloss);
+    }
+
+    const box = new Box3().setFromObject(tree);
+    expect(box.isEmpty()).toBe(false);
+    expect([...box.min.toArray(), ...box.max.toArray()].every(Number.isFinite)).toBe(true);
+    expect(contains(box, output.surface!.bounds!)).toBe(true);
+
+    const fired = watchDisposal(tree);
+    tree.dispose();
+    expect([...fired.values()].every(n => n === 1)).toBe(true);
+    expect(tree.children).toHaveLength(0);
+    tree.dispose();
+    expect([...fired.values()].every(n => n === 1)).toBe(true);
+  });
+});
+
+function checkPlacements(mesh: InstancedMesh, roughness: number): void {
+  const material = mesh.material as MeshStandardMaterial;
+  expect(material.side).toBe(2); // THREE.DoubleSide
+  expect(material.roughness).toBeCloseTo(roughness, 12);
+  const matrices = mesh.instanceMatrix.array as Float32Array;
+  expect(matrices.length).toBe(mesh.count * 16);
+  expect(matrices.every(Number.isFinite)).toBe(true);
+  const colours = mesh.instanceColor!.array as Float32Array;
+  expect(colours.length).toBe(mesh.count * 3);
+  expect(colours.every(c => c >= 0 && c <= 1)).toBe(true);
+  expect(mesh.geometry.getAttribute("normal").count).toBe(mesh.geometry.getAttribute("position").count);
+  expect(mesh.boundingBox!.isEmpty()).toBe(false);
+}
+
+describe("buildThreeTree refuses what it cannot draw", () => {
+  const family = PRESETS[0] as Family;
+  const chunk = () => ({
+    positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+    normals: new Int16Array(6),
+    indices: new Uint16Array([0, 1, 2]),
+  });
+  const wood = (c = chunk()): TreeOutput => ({ surface: { chunks: [c], bounds: null }, diagnostics: {} as TreeOutput["diagnostics"] });
+  const leaves = (reference: { min: [number, number, number]; extent: [number, number, number] } | null): TreeOutput => ({
+    foliage: {
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), indices: new Uint32Array([0, 1, 2]),
+      leaves: new Uint32Array(LEAF_WORDS * 2), reference, anatomy: null, bounds: null,
+    },
+    diagnostics: {} as TreeOutput["diagnostics"],
+  });
+
+  it("builds the smallest valid inputs", () => {
+    buildThreeTree(wood(), family).dispose();
+    buildThreeTree(leaves({ min: [0, 0, 0], extent: [1, 1, 1] }), family).dispose();
+  });
+
+  it("keeps a chunk's last vertex drawable where its index is WebGL2's restart value", () => {
+    const vertices = 65536;
+    const big = { positions: new Float32Array(vertices * 3), normals: new Int16Array(vertices * 2), indices: new Uint16Array([0, 1, 0xffff]) };
+    const tree = buildThreeTree(wood(big), family);
+    const index = (tree.children[0] as Mesh).geometry.index!.array;
+    expect(index).toBeInstanceOf(Uint32Array);
+    expect([...index]).toEqual([0, 1, 65535]);
+    tree.dispose();
+    const small = buildThreeTree(wood(), family);
+    expect((small.children[0] as Mesh).geometry.index!.array).toBeInstanceOf(Uint16Array);
+    small.dispose();
+  });
+
+  it("clones, alone and inside a scene; a clone frees only the instance buffers copied for it", () => {
+    const tree = buildThreeTree({ ...wood(), foliage: leaves({ min: [0, 0, 0], extent: [1, 1, 1] }).foliage }, family);
+    const copy = tree.clone();
+    expect(copy).toBeInstanceOf(TelperionThreeTree);
+    expect(copy.children.map(c => c.name)).toEqual(tree.children.map(c => c.name));
+    expect(new Scene().add(tree).clone().children[0]).toBeInstanceOf(TelperionThreeTree);
+    const leaf = copy.children[1] as InstancedMesh, source = tree.children[1] as InstancedMesh;
+    expect(leaf.geometry).toBe(source.geometry);
+    expect(leaf.instanceColor).not.toBe(source.instanceColor);
+    const copied = watchDisposal(copy), owned = watchDisposal(tree);
+    copy.dispose();
+    expect(copied.get(leaf.geometry)).toBe(0);
+    expect(copied.get(leaf.material as Material)).toBe(0);
+    expect(copied.get(leaf.instanceMatrix)).toBe(1);
+    expect(copied.get(leaf.instanceColor!)).toBe(1);
+    expect(copy.children).toHaveLength(0);
+    tree.dispose();
+    expect([...owned.values()].every(n => n === 1)).toBe(true);
+  });
+
+  it("copied onto a built tree, frees each of its own buffers once and detaches every mesh", () => {
+    const source = buildThreeTree(leaves({ min: [0, 0, 0], extent: [1, 1, 1] }), family);
+    const target = buildThreeTree(leaves({ min: [0, 0, 0], extent: [1, 1, 1] }), family);
+    const own = watchDisposal(target);
+    target.copy(source);
+    expect(target.children).toHaveLength(2);
+    target.dispose();
+    expect([...own.values()].every(n => n === 1)).toBe(true);
+    expect(target.children).toHaveLength(0);
+    source.dispose();
+  });
+
+  it("names an output with neither wood nor leaves", () => {
+    expect(() => buildThreeTree({ diagnostics: {} as TreeOutput["diagnostics"] }, family)).toThrow("neither a surface nor foliage");
+  });
+
+  it("names a chunk whose buffers disagree or whose index runs past its vertices", () => {
+    expect(() => buildThreeTree(wood({ ...chunk(), normals: new Int16Array(4) }), family)).toThrow("Wood chunk 0 is malformed: 9 position floats and 4 normal codes");
+    expect(() => buildThreeTree(wood({ ...chunk(), positions: new Float32Array(8), normals: new Int16Array(6) }), family)).toThrow("Wood chunk 0 is malformed");
+    expect(() => buildThreeTree(wood({ ...chunk(), indices: new Uint16Array([0, 1, 3]) }), family)).toThrow("index 3 is past its 3 vertices");
+    expect(() => buildThreeTree(wood({ ...chunk(), indices: new Uint16Array([0, 1]) }), family)).toThrow("not whole triangles");
+  });
+
+  it("names leaves with no reference box", () => {
+    expect(() => buildThreeTree(leaves(null), family)).toThrow("The foliage has 2 placements and no reference box");
+  });
+
+  it("names a material row that is not a number", () => {
+    const broken = structuredClone(family);
+    broken.material.hueRangeHigh = Number.NaN;
+    expect(() => buildThreeTree(wood(), broken)).toThrow("Family material row hueRangeHigh is not a finite number");
+  });
+});

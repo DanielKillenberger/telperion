@@ -133,12 +133,17 @@ struct Uniforms {
     motion_branch: [f32; 4],
     /// Core `MotionRig` spatial gust term: `(gust_wavelength, reserved, reserved, reserved)`.
     motion_gust: [f32; 4],
+    lighting: crate::light::Lighting,
     atlas_layers: [u32; 4],
+    /// A contact holds the limbs off rest with no wind to open their sway:
+    /// `(posed, reserved, reserved, reserved)`.
+    contact: [f32; 4],
 }
 
 /// The room and the light every pipeline draws under. Owns the one uniform
 /// block and the static geometry; the tree is submitted separately.
 pub struct Scene {
+    pub(crate) lighting: crate::light::Lighting,
     /// Where the sun stands and what the sky and ground are. Stored the way
     /// the view is stored - the frame reads it, nothing about a tree states
     /// it - and set through the renderer's own setter.
@@ -174,6 +179,8 @@ pub struct Scene {
     motion: telperion_core::motion::MotionRig,
     /// Consumer wind animation clock in seconds (zero when calm).
     wind_time: f32,
+    /// A contact holds the limbs off rest (`WindSolver::contact_moved`).
+    pub(crate) contact_posed: bool,
     /// Realized leaf prefix share written into `leaf_box_extent.w`.
     foliage_prefix: f32,
     /// Realized organ prefix share written into the organ block's `leaf_box_extent.w`.
@@ -348,6 +355,8 @@ impl Scene {
             leaf_reference: telperion_core::foliage::Reference::default(),
             motion: telperion_core::motion::MotionRig::default(),
             wind_time: 0.0,
+            contact_posed: false,
+            lighting: Default::default(),
             foliage_prefix: 1.0,
             organ_prefix: 1.0,
             scatter: 0.0,

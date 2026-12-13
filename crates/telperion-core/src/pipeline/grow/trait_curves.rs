@@ -75,6 +75,12 @@ impl Traits {
         self.lateral_planarity.clamp(0.0, 1.0) * smoothstep(e0, e1, pa)
     }
 
+    /// A continuation keeps its axis identity even as its apex ages.
+    /// Each lateral transition adds one architectural differentiation step.
+    pub fn differentiation(&self, order: u8, mc: &ModelConstants) -> f64 {
+        f64::from(order) * self.pa_step_eff(mc)
+    }
+
     pub fn whorl_at(&self, pa: f64) -> f64 {
         let pa_band = self.pa_step_branch.max(0.10);
         let u = (pa / pa_band).clamp(0.0, 1.0);
@@ -83,12 +89,13 @@ impl Traits {
 
     /// Continuous lateral burst `(m_exp, l_lat, t_attach_start)` for an apex flush.
     /// Dormant (`whorl_strength <= 0`): alternate spiral branching.
-    /// Active (`whorl_strength > 0`): smoothly blends low-PA leaders (`pa < pa_step_branch`) into
+    /// Active (`whorl_strength > 0`): smoothly blends leaders (`axis < pa_step_branch`) into
     /// radial annual whorls clustered at the flush apex, strictly monotone non-decreasing in `l_new`.
     #[inline]
     pub fn lateral_burst(
         &self,
         pa: f64,
+        axis: f64,
         l_new: f64,
         l_cap: f64,
         g_val: f64,
@@ -105,7 +112,7 @@ impl Traits {
         if self.whorl_strength <= 0.0 {
             return (m_alt, l_alt, self.acrotony_start);
         }
-        let w = self.whorl_at(pa);
+        let w = self.whorl_at(axis);
         if w <= 0.0 {
             return (m_alt, l_alt, self.acrotony_start);
         }

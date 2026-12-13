@@ -152,7 +152,7 @@ fn vertex(
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
     var local_pos = position;
     var local_nrm = normal;
-    if (u.wind.z > 0.0) {
+    if (u.wind.z > 0.0 || tree.wind_meta.y > 0.0) {
         let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
         let wind_blend = tree.wind_meta.z;
         if (limb_count > 0u && wind_blend > 0.0) {

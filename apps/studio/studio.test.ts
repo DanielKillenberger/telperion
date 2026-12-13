@@ -32,7 +32,7 @@ describe("age on the dock and in links", () => {
 describe("drawer", () => {
   const editor = { params: OPENING_PARAMS, setParams: () => {} };
   it("keeps sculpting separate from species, catalogue and stage", () => {
-    expect(tabs).toEqual(["Trees", "Studio", "Catalogue", "Fit", "Light & Stage"]);
+    expect(tabs).toEqual(["Trees", "Explore", "Studio", "Catalogue", "Fit", "Light & Stage"]);
     const html = render(createElement(Studio, editor));
     for (const title of ["Crown","Trunk","Branches","Bark","Leaves","Flowers","Fantasy"])
       expect(html).toContain("<summary>" + title + "</summary>");

@@ -179,7 +179,7 @@ way.
 
 The reply's `pins` lists what the change is expected to move: the family
 digest in `crates/telperion-core/tests/catalogue_identity.rs`, the species'
-`catalogue/<id>/pins.json` where it has one, and every test that names the
+`crates/telperion-core/tests/pins/<id>.json` where it has one, and every test that names the
 preset. Promote records no verdict. Accepting a tree is the owner's, and
 shipping a preset in work is `CATALOGUE`'s edit, made by hand.
 

@@ -1,0 +1,5 @@
+2026-12-13 • Built-in browser showed the WebGPU access card during Studio proof. About one minute to switch to the standalone runner. A hardware adapter in the cockpit would remove that step.
+2026-12-13 • Playwright screenshots showed only the background even with successful WebGPU submissions. Checking the canvas readback used by tests/browser/render.mjs cost another minute. A shared capture helper would simplify future proofs.
+2026-12-13 • Reviewer sandboxes could not create the queue lock. About a minute lost. Preparing static review files in the queued parent let reviewers inspect them read-only. Use the same arrangement in future review dispatches.
+2026-12-13 • The GPU queue waited more than six minutes while another job occupied the card. Scheduling a separate browser window between training runs would remove this local contention.
+2026-12-13 • Full gate reached the renderer with about 250 MiB of free VRAM and reported device frame Out of Memory errors after five minutes. Queue the gate when the card is free. The gate command itself reserves CPU memory only.

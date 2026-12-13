@@ -1,6 +1,7 @@
 //! Multi-tree forest placement, tier classification, and shared-pass rendering.
 mod arena;
 mod batch;
+mod contact;
 mod csm;
 mod curve_arena;
 mod foliage_select;

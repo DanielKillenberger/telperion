@@ -87,9 +87,12 @@ The native entry is `mesh::{build, drawn, GrowthSession}` and `pipeline::build` 
 | `pipeline/surface` | The wood as curves and as a chunked swept mesh: transported frames, lobes, twist, sockets, and portable `MotionRig` / `MotionHierarchy` metadata |
 | `pipeline/foliage` | The leaf element, the leaf plan and its stations, conifer shootlets, and flowers |
 | `pipeline/field` | Wood, foliage, and flower cell occupancy, independently of render meshes |
+| `colliders` | Collision capsules fitted to the wood's curve along the trunk and scaffolds, a query no build runs unless asked |
 | `presets`, `params`, `catalogue` | Named parameter sets, the wire, and every row's declaration |
 
 Paths below `pipeline/` are in `crates/telperion-core/src`.
+
+`crates/telperion-export` writes a grown tree as glTF 2.0 binary for game engines and DCC tools: the wood's CPU surface, the leaves and flowers instanced with `EXT_mesh_gpu_instancing`, a skin whose joints are the scaffold limbs of `MotionHierarchy`, and the fitted capsules as nodes with `extras` (the layout is in the crate's documentation). It is native only; `telperion.wasm` does not link it. `cargo run --release -p telperion-export -- <preset-id> <out.glb>` writes a preset's tree.
 
 `crates/telperion-render` draws that output on wgpu, and is the repository's reference WebGPU renderer and demo suite (not shipped in the npm package). It compiles to two targets from one code path: a Wasm module the apps load through `packages/render/render.ts`, which takes a family's parameters as every other entry does and generates and uploads inside its own linear memory, and a native offscreen target whose `headless` example writes a PNG at the hero pose and, on request, a GPU timing record. The renderer owns the whole scene - ground, sky, one sun and the single depth map it casts its shadow through, a 1.75 m person for scale, camera, physical hierarchical spring-damper wind (`windStrength`, `windDirection`, `windGust` on `SceneRow`) driven from the core's `MotionRig`, and the whole, bare, single-leaf and clay views - and it never names a species: only the headless entry point resolves a preset id. `beginGrowth(family)` advances a tree incrementally year by year and renders either full seasonal phenology (`draw(age)`) or smooth multi-year unfolding (`drawUnfolding(age)`). Appearance is numbers, not textures: a material row on the family carries the bark and leaf colours, the bark's roughness, the hue and brightness ranges each leaf varies inside and how far the crown's interior is darkened, while a separate scene row carries the sun, the sky, the ground, wind, and the shadow controls; both reach the shaders as uniforms and no shader path branches on a species. Colour and depth are drawn at four samples a pixel where the adapter offers them and resolved into the single-sample target, and one filmic tone map closes every lit frame. The clay view draws the neutral room this renderer started as - no material, no sun, no tone map - so geometry can still be judged with nothing over it. The crown is not one draw: a compute pass reads every placement, projects the leaf element's extent to a pixel size and gives that leaf the coarsest level whose outline deviation projects under half a pixel, or the unseen bucket if it is outside the frustum; the renderer caches that selection when the camera holds the whole tree and issues one indexed indirect draw per level. A level is a subset of the element's own sections, so a coarse leaf's vertices are a fine leaf's and no placement, count or bound changes with the level drawn.
 
@@ -123,7 +126,6 @@ npm run rust:test
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 npm test
-npm run catalogue:check
 npm run typecheck
 npm run build
 npm run test:dist
@@ -139,6 +141,23 @@ The repository pins Rust in `rust-toolchain.toml`. The renderer build checks the
 - `npm run dev` builds both Wasm modules, checks the preset metadata and starts Vite for all four apps. `npm test` does the same preparation before running the tests. `npm run typecheck` builds the renderer bindings before checking TypeScript.
 - `npm run build` writes the npm package files to `dist/`. The generator loads `telperion.wasm` beside `telperion.js` or `field.js`. Consumers need neither Rust nor the reference renderer. `npm run test:dist` checks the built package.
 - `npm run site:build` writes Tree Studio, Valley Landscape and Grove to `dist-site/` for static hosting on Cloudflare Pages. The field probe is development-only.
+
+Flowering families can emit light through the numeric rows under `/supernatural/light`.
+The studio supplies presentation seconds independently of season. Native callers use
+`Renderer::set_time(seconds)`. A zero strength or a disabled group leaves the tree unlit
+by its own flowers. Period and phase set the cycle length in seconds and offset in turns.
+Depth controls the dip, and shape sharpens the peak. Below one second the dip fades
+to steady light at zero. Below one metre per second the drop count fades to zero too.
+Dew requires a target that supports additive blending. Native callers can check
+`Renderer::frame_error()` after drawing. The still runner accepts `--time`
+and `--beside` for a pair on shared ground, with
+separate sun maps and two diffuse sources. For example, at the first crossover
+
+```sh
+cargo run --profile ci -p telperion-render --example headless -- \
+  --preset telperion --beside laurelin --seed 1 --time 7 --size 1152x680 \
+  --camera '{"azimuth":0,"elevation":-6,"fill":0.72,"targetHeight":0.47}' --out /tmp/pair.png
+```
 
 A still without a browser, from the same renderer:
 
@@ -282,7 +301,7 @@ node scripts/scenic-cut.mjs --out .flow/evidence/fn25/scenic.mp4
 
 `scripts/scenic-cut.mjs` cuts a whole-tree sequence and a leaf sequence, both already on disk, into the one clip: a half-second crossfade from the first into the second, a light grade of contrast, warmth and a soft vignette, and one ffmpeg encode to 1920 by 1080 H.264 at 24 frames a second. It writes `scenic.json` beside the clip naming every input, the grade and the exact invocation, and it re-reads the finished file rather than assuming it. It renders nothing itself, refuses a sequence it cannot find by naming the path, and on a machine with no `ffmpeg` says so in one line and leaves the sequences standing.
 
-`npm run test:bindings` holds the Wasm binding to its contract (`tests/browser/bindings.mjs`) in a plain headless Chromium, which needs no adapter at all; CI's `bindings` job runs it on every run. `npm run rust:test:wasm` runs the field package's browser suite (`tests/browser/field.mjs`), which grows its trees on the CPU in a browser worker: it needs Chromium and Playwright, and no CI job runs it. `npm run test:render` drives the page on hardware WebGPU: it needs a display, and skips with the renderer's own words when the machine offers no hardware adapter. `npm run species:qa` renders the species stills through the headless target.
+`npm run test:bindings` holds the Wasm binding to its contract (`tests/browser/bindings.mjs`) in a plain headless Chromium, which needs no adapter at all; CI's `bindings` job runs it on every run. `npm run rust:test:wasm` runs the field package's browser suite (`tests/browser/field.mjs`), which grows its trees on the CPU in a browser worker: it needs Chromium and Playwright, and no CI job runs it. `npm run test:render` drives the page on hardware WebGPU: it needs a display, and skips with the renderer's own words when the machine offers no hardware adapter.
 
 ## Measurements and limits
 
@@ -354,20 +373,9 @@ unknown quantities. [References](.flow/evidence/fn9/REFERENCES.md) attribute the
 photographs and research; [cross-seed QA](.flow/evidence/fn9/REPORT.md) records
 remaining fidelity failures. A numeric pass alone is not botanical approval.
 
-CPU-only measurement needs Rust, not a GPU. The stills additionally need a
-hardware adapter, which the renderer requires and names when it is missing; no
-browser, page or Playwright is in that path any more. Run
-`npm run species:qa -- --output /tmp/species-run` for the whole protocol, or
-`npm run species:measure -- --output /tmp/species-run` for the numbers alone. See
-the [migration guide](tests/migration/README.md#species-evidence-and-replay) for
-the full replay protocol and failure semantics.
-
 The [comparative botanical benchmark](.flow/evidence/fn19/REPORT.md) freezes twelve
 mature oak/spruce specimens, structural distributions and matched anatomy views.
 Its [record](tests/migration/README.md#comparative-botanical-benchmark-fn19)
 separates collection failures, engineering inspection and pending independent
 botanical assessment; the rig itself measured the Three.js renderer and is
-retired with that renderer. To expand the catalogue, use the
-[species onboarding workflow](docs/species-onboarding.md),
-[dispatch template](templates/species-profile.md) and
-[independent example packets](.flow/evidence/fn19/onboarding-examples/README.md).
+retired with that renderer.

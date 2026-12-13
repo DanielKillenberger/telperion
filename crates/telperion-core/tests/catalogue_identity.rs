@@ -67,7 +67,8 @@ fn every_preset_is_the_family_it_was() {
         // rows across all presets; fn-387 calibrated `norway-spruce.values`
         // against Picea abies literature (`OSU-SPRUCE`/`NCSU-SPRUCE`, 3/3 pass);
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
-        12_306_167_329_235_602_666,
+        // fn-232 adds the thirteen draw-only /supernatural/light rows.
+        10_239_363_549_908_309_436,
         "{}",
         digest(&text)
     );
@@ -137,7 +138,8 @@ fn every_walk_is_the_walk_it_was() {
         // fn-383/fn-384: calibrated materials + 64 closed-loop `/traits/*` rows;
         // fn-387: Picea abies calibration in `norway-spruce.values`;
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
-        8_657_367_847_519_911_406,
+        // fn-232 adds the thirteen draw-only /supernatural/light rows.
+        11_484_115_293_959_083_594,
         "{}",
         digest(&text)
     );
@@ -176,7 +178,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // fn-383/fn-384: calibrated materials + 64 closed-loop `/traits/*` rows;
         // fn-387: Picea abies calibration in `norway-spruce.values`;
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
-        7_570_342_932_480_624_179,
+        // fn-232 adds the thirteen draw-only /supernatural/light rows.
+        13_157_267_195_845_337_491,
         "{}",
         digest(&text)
     );
@@ -243,7 +246,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // rows' refusals and deleted the pipe model's. fn-367 deleted
         // `/fidelity` and its refusal. fn-384 added the 64 `/traits/*` rows
         // and their bounds refusals.
-        11_463_053_354_335_539_060,
+        // fn-232 adds the thirteen draw-only /supernatural/light rows.
+        15_409_319_242_733_042_571,
         "{}",
         digest(&text)
     );

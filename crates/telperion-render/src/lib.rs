@@ -16,6 +16,7 @@ mod foliage;
 mod forest;
 #[cfg(not(target_arch = "wasm32"))]
 mod headless;
+mod light;
 mod mass;
 mod material_atlas;
 mod pass;
@@ -70,19 +71,19 @@ pub use scene::{
 pub use select::{Level, MAX_LEVELS};
 pub use shadow::{light as sun_light, Light as SunLight, RESOLUTION as SUN_RESOLUTION};
 pub use shot::Shot;
-use submit::crown_of;
 pub use submit::{fits, Submitted};
 pub use timing::{
     judge, Hardware, LevelCount, Report, Session, Verdict, CONDITIONING, CONTENTION_RATIO,
     MEASURED, WARMUP,
 };
 pub use view::View;
+pub use wind::Contact;
 
 #[cfg(target_arch = "wasm32")]
 pub use web::{WebForestRenderer, WebRenderer};
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use headless::{render, write_png, Frame, Still, STILL_FORMAT};
+pub use headless::{render, render_pair, write_png, Frame, Still, STILL_FORMAT};
 #[cfg(not(target_arch = "wasm32"))]
 pub use structure::{centroid, crop_mean, measure_frame, measure_png, Structure, CROP};
 #[cfg(not(target_arch = "wasm32"))]
@@ -142,6 +143,7 @@ pub struct Renderer {
     /// The flowers (fn-216): a second foliage drawn by the same shader under
     /// a colour block of their own; empty where the tree flowers nowhere.
     organ: foliage::Foliage,
+    bloom: light::Bloom,
     /// Stateful physical wind solver and GPU limb pose buffer (dormant while calm).
     wind: wind::WindSolver,
     wind_gpu: wind::WindGpu,
@@ -172,6 +174,14 @@ pub struct Renderer {
     /// targets again rather than drawing from invalid ones (fn-212 task 10,
     /// host decision 2).
     frame_failed: std::sync::Arc<std::sync::Mutex<Option<String>>>,
+}
+
+// Only the native still runner asks for a shared target.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+enum Layer<'a> {
+    Solo,
+    First(light::Emitter),
+    Last(&'a Renderer, light::Emitter),
 }
 
 impl Renderer {
@@ -232,6 +242,7 @@ impl Renderer {
             wood,
             foliage,
             organ,
+            bloom: Default::default(),
             wind: wind::WindSolver::default(),
             wind_gpu,
             sun: sun::Sun::default(),
@@ -287,12 +298,12 @@ impl Renderer {
         );
         self.wood
             .submit(&self.gpu, &mesh.curve, self.wind.run_to_limb());
-        self.foliage.submit(&self.gpu, &mesh.foliage, level);
+        let crown = self.foliage.submit(&self.gpu, &mesh.foliage, level);
         self.submit_organ(mesh.organ.as_ref(), level);
         let sun = self.scene.row().sun_azimuth;
         self.scene
             .place_figure(&self.gpu, scene::figure_placement(mesh.bounds, sun).0);
-        self.scene.set_crown(crown_of(&mesh.foliage));
+        self.scene.set_crown(crown);
         self.scene
             .set_leaf_reference(mesh.foliage.instances.reference);
         self.scene.set_leaf(&mesh.foliage.element);
@@ -318,10 +329,14 @@ impl Renderer {
     /// Uploads the flowers, or lets the last tree's go where there are
     /// none, so no later tree inherits or is charged for them.
     fn submit_organ(&mut self, organ: Option<&telperion_core::mesh::Foliage>, level: Level) {
-        match organ {
+        self.bloom.count = organ.map_or(0, |o| o.instances.len() as u32);
+        self.bloom.bounds = match organ {
             Some(o) => self.organ.submit(&self.gpu, o, level),
-            None => self.organ.release(),
-        }
+            None => {
+                self.organ.release();
+                None
+            }
+        };
         self.scene
             .set_organ(organ.map(|o| (o.instances.reference, &o.element)));
     }
@@ -454,6 +469,7 @@ impl Renderer {
 
     pub fn set_family(&mut self, family: &telperion_core::Family) {
         self.set_material(family.drawn_material());
+        self.bloom.rows = family.supernatural.applied().light;
         self.scene.set_reflection(family.supernatural.reflection());
         // The flowers' stalks (fn-253): the rachis and its droop, the
         // stamen's half width, and the pedicel.
@@ -471,7 +487,7 @@ impl Renderer {
     pub fn set_scene(&mut self, row: SceneRow) {
         let moved = row.sun_azimuth != self.scene.row().sun_azimuth;
         self.scene.set_row(row);
-        if self.scene.row().wind_strength <= 0.0 && self.wind.reset() {
+        if self.scene.row().wind_strength <= 0.0 && self.wind.calm() {
             self.wind_gpu.upload(&self.gpu, self.wind.poses());
         }
         if let (true, Some(bounds)) = (moved, self.bounds) {
@@ -557,8 +573,21 @@ impl Renderer {
         self.scene.row()
     }
 
+    /// Replaces the spheres pressing on the tree, in its own space. They move
+    /// the limbs as the wind clock advances (`set_wind_time`), in calm too.
+    pub fn set_contacts(&mut self, contacts: &[Contact]) {
+        self.wind.set_contacts(contacts);
+    }
+
+    /// Whether contacts hold the tree or the motion they left is settling,
+    /// so the wind clock must keep advancing.
+    pub fn wind_touched(&self) -> bool {
+        self.wind.touched()
+    }
+
     /// Advances the consumer-driven wind clock (seconds) and integrates the
-    /// hierarchical spring-damper limb solver. Dormant while `wind_strength == 0.0`.
+    /// hierarchical spring-damper limb solver. Dormant while `wind_strength == 0.0`
+    /// and no contact holds the tree.
     pub fn set_wind_time(&mut self, seconds: f32) {
         self.scene.set_wind_time(seconds);
         let (strength, dir_rad, gust) = {
@@ -569,7 +598,7 @@ impl Renderer {
                 row.wind_gust as f32,
             )
         };
-        if strength > 0.0 && self.view != View::Leaf {
+        if (strength > 0.0 || self.wind.touched()) && self.view != View::Leaf {
             self.ensure_wind_maps();
             self.wind.advance(seconds, strength, dir_rad, gust);
             self.wind_gpu.upload(&self.gpu, self.wind.poses());
@@ -637,7 +666,7 @@ impl Renderer {
         viewport: (u32, u32),
         target: Target<'_>,
     ) -> FrameStats {
-        self.draw_with(camera, viewport, target, None)
+        self.draw_with(camera, viewport, target, None, Layer::Solo)
     }
 
     /// The same frame with a pair around each of the three passes the tree
@@ -651,7 +680,7 @@ impl Renderer {
         target: Target<'_>,
         timed: Timed<'_>,
     ) -> FrameStats {
-        self.draw_with(camera, viewport, target, Some(timed))
+        self.draw_with(camera, viewport, target, Some(timed), Layer::Solo)
     }
 
     /// The statistics are the picture's: the room and the vegetation. The
@@ -663,6 +692,7 @@ impl Renderer {
         viewport: (u32, u32),
         target: Target<'_>,
         timed: Option<Timed<'_>>,
+        layer: Layer<'_>,
     ) -> FrameStats {
         // A frame's errors are its own: its scopes keep them out of a build
         // awaiting its readbacks meanwhile, and a frame that failed has its
@@ -672,6 +702,22 @@ impl Renderer {
             self.wood.forget_targets();
             self.sun.forget();
             self.last_selection = None;
+        }
+        self.scene.lighting = if self.view == View::Whole {
+            let mut frame = self.bloom.frame(Default::default());
+            if let Layer::First(peer) | Layer::Last(_, peer) = layer {
+                frame.sources[1] = peer;
+            }
+            frame
+        } else {
+            Default::default()
+        };
+        if self.scene.lighting.dew[3] > 0.0 && !self.organ.supports_dew() {
+            *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(format!(
+                "falling dew requires additive blending, unavailable on {:?}",
+                self.surface.format
+            ));
+            return FrameStats::default();
         }
         let scopes = self.gpu.scopes();
         // The person casts wherever the room draws it, so the sun's map
@@ -718,6 +764,7 @@ impl Renderer {
         }
         self.scene.set_foliage_prefix(self.foliage.prefix_share());
         self.scene.set_organ_prefix(self.organ.prefix_share());
+        self.scene.contact_posed = self.wind.contact_moved();
         self.scene
             .set_frame(&self.gpu, camera, viewport, &light, self.view);
         let (shadow_active, shadow_prefix) = self.foliage.shadow_prefix();
@@ -730,6 +777,7 @@ impl Renderer {
             self.foliage.caster_shape,
             self.scene.leaf_reference(),
             wind,
+            self.scene.contact_posed,
         );
         // The sun's side is drawn again only when what it sees changed
         // (fn-246), its wood surfaced into the buffers the camera's is
@@ -741,6 +789,7 @@ impl Renderer {
             shadow_active,
             figure,
             wind,
+            self.scene.contact_posed,
         );
         let fitted = self.wood.fit(&self.gpu, camera, viewport, &light);
         if fitted == Some(true) {
@@ -810,7 +859,9 @@ impl Renderer {
             );
             ran_wood_compute = true;
         }
-        let room = {
+        let room = if matches!(layer, Layer::Last(..)) {
+            FrameStats::default()
+        } else {
             // The room clears the targets and the vegetation draws into them
             // after it, so the samples stay where they are until the last pass
             // over them resolves.
@@ -845,7 +896,15 @@ impl Renderer {
                     let tree = self.wood.draw(&mut pass, wind_group)
                         + self.foliage.draw(&mut pass, view, wind_group);
                     self.scene.bind_organ(&mut pass);
-                    tree + self.organ.draw(&mut pass, view, wind_group)
+                    let opaque = tree + self.organ.draw(&mut pass, view, wind_group);
+                    // Both crowns write depth before either adds translucent drops.
+                    match layer {
+                        Layer::Solo => opaque + self.dew(&mut pass),
+                        Layer::First(_) => opaque,
+                        Layer::Last(first, _) => {
+                            opaque + self.dew(&mut pass) + first.dew(&mut pass)
+                        }
+                    }
                 }
             }
         };

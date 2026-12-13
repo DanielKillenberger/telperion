@@ -195,6 +195,7 @@ impl Shadow {
         shape: [f32; 4],
         reference: telperion_core::foliage::Reference,
         wind: [[f32; 4]; 4],
+        contact_posed: bool,
     ) {
         write_light(
             gpu,
@@ -206,6 +207,7 @@ impl Shadow {
             reference,
             wind,
             1.0,
+            contact_posed,
         );
     }
 
@@ -333,6 +335,7 @@ pub(crate) fn light_uniform(
     reference: telperion_core::foliage::Reference,
     wind: [[f32; 4]; 4],
     wind_blend: f32,
+    contact_posed: bool,
 ) -> [f32; 48] {
     let mut uniform = [0.0f32; 48];
     uniform[..16].copy_from_slice(&light.view_projection);
@@ -340,6 +343,7 @@ pub(crate) fn light_uniform(
     uniform[17] =
         (stride as f32 / prefix_share.clamp(crate::select::prefix::MIN_PREFIX_SHARE, 1.0)).sqrt();
     uniform[18] = wind_blend.clamp(0.0, 1.0);
+    uniform[19] = f32::from(u8::from(contact_posed));
     uniform[20..24].copy_from_slice(&shape);
     let vector = |v: telperion_core::math::Vec3| [v.x as f32, v.y as f32, v.z as f32, 0.0];
     uniform[24..28].copy_from_slice(&vector(reference.min));
@@ -363,6 +367,7 @@ pub(crate) fn write_light(
     reference: telperion_core::foliage::Reference,
     wind: [[f32; 4]; 4],
     wind_blend: f32,
+    contact_posed: bool,
 ) {
     let uniform = light_uniform(
         light,
@@ -372,6 +377,7 @@ pub(crate) fn write_light(
         reference,
         wind,
         wind_blend,
+        contact_posed,
     );
     gpu.queue
         .write_buffer(buffer, 0, bytemuck::cast_slice(&uniform));

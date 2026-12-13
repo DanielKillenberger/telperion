@@ -113,7 +113,7 @@ fn vertex(
     if (organ) {
         world = vec4<f32>(centre + (world.xyz - centre) / kept, 1.0);
     }
-    if (u.wind.z > 0.0) {
+    if (u.wind.z > 0.0 || u.contact.x > 0.0) {
         // Rigidly follow the supporting limb's hierarchical cantilever transform
         // and add base-hinged flutter (pure rotation, zero mesh stretch).
         let seat = select(placement[3].xyz, centre, organ);
@@ -250,7 +250,8 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let direct = incident * wrapped(dot(lit,sun), u.canopy.y);
     let light = leaf_light(0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb), u.ground_colour.rgb,
         leaf_bounce(u.leaf_front.rgb, u.canopy.y), interior, exposed, u.sun.rgb * max(sun.y, 0.0));
-    let shaded = leaf_ambient(light, lit.y, u.sky_horizon.rgb, u.canopy.y, shape.w);
+    let shaded = leaf_ambient(light, lit.y, u.sky_horizon.rgb, u.canopy.y, shape.w)
+        + bloom_light(in.world,lit);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let shell = select((1.0-in.leaf.z)*(1.0-in.withered),0.0,flower);
     let through = leaf_scatter(n,eye,sun,incident*(own*(1.0-0.24*subpixel)),behind,
@@ -275,7 +276,10 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     if (in.stalk > 0.5) {
         radiance = u.shoot.rgb * (shaded + direct);
     }
-    return vec4<f32>(tone(radiance), 1.0);
+    if (flower && in.stalk < 0.5) {
+        radiance += u.emission.rgb;
+    }
+    return vec4<f32>(tone(radiance + veil(in.world)), 1.0);
 }
 
 @fragment
@@ -290,4 +294,42 @@ fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> @location(0
         discard;
     }
     return out;
+}
+
+// A drop keeps its floret and fall phase as the light waxes and wanes.
+// Fractional last instances fade in. Rachises never shed a drop.
+struct Drop {
+    @builtin(position) clip: vec4f,
+    @location(0) uv: vec2f,
+    @location(1) weight: f32,
+};
+
+@vertex
+fn dew_vertex(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Drop {
+    let uv = array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),
+                            vec2f(-1,1),vec2f(1,-1),vec2f(1,1))[v];
+    let random = vary(i);
+    let count = u32(u.emission.w);
+    let words = unit_words(min(u32(random.x * f32(count)),count-1u));
+    let seat = leaf_position(words,u.leaf_box_min.xyz,u.leaf_box_extent.xyz);
+    if ((words.z & LEAF_WITHERED) != 0u || seat.y <= 0.0) {
+        return Drop(vec4f(0,0,-1,1),uv,0.0);
+    }
+    let phase = fract(random.y + u.dew.x * u.dew.y / seat.y);
+    let centre = vec3f(seat.x,seat.y * (1.0-phase),seat.z);
+    let px = max(dot(centre-u.eye.xyz,u.ray_forward.xyz),0.0) / u.eye.w;
+    let radius = u.dew.z * (0.45 + 0.95 * vary(i+31u).x);
+    let size = max(radius,0.85*px);
+    let world = centre + size * (uv.x * normalize(u.ray_right.xyz)
+                               + uv.y * vec3f(0,2.6,0));
+    let fade = smoothstep(0.0,0.03,min(phase,1.0-phase));
+    let weight = saturate(u.dew.w-f32(i)) * fade * radius*radius/(size*size);
+    return Drop(u.view_projection * vec4f(world,1),uv,weight);
+}
+
+@fragment
+fn dew_fragment(d: Drop) -> @location(0) vec4f {
+    let r2 = dot(d.uv,d.uv);
+    let glow = exp(-8.0*r2) + 0.13*exp(-3.0*r2);
+    return vec4f(u.emission.rgb * (d.weight * glow),0.0);
 }

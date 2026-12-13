@@ -78,6 +78,8 @@ pub mod surface {
     pub mod prepared {
         pub use crate::pipeline::surface::prepared::Run;
     }
+    /// How a chunk's normals are folded, for a consumer that reads them back.
+    pub use crate::pipeline::surface::encode::unnormal;
 }
 
 pub mod twigs {

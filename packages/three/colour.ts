@@ -1,0 +1,44 @@
+/* Per-instance colour, the reference renderer's own rule in TypeScript.
+ *
+ * `vary` and `hueShift` are `crates/telperion-render/src/shaders/common.wgsl`'s
+ * `vary` and `hue_shift`, and `instanceColours` is the hue and brightness line
+ * of `foliage.wgsl`'s fragment: each placement draws two numbers from its own
+ * index, turns the base colour about the grey axis by a hue offset between the
+ * family's low and high, and scales it by one plus a brightness offset. */
+
+export type Rgb = readonly [number, number, number];
+/** The family's variation rows: hue offsets in turns, brightness offsets about one. */
+export interface Variation { hueLow: number; hueHigh: number; brightnessLow: number; brightnessHigh: number }
+
+/** Two numbers in [0, 1) a placement draws from its index, as `vary(id)`. */
+export function vary(id: number): [number, number] {
+  let h = (Math.imul(id, 747796405) + 2891336453) >>> 0;
+  h = Math.imul((h >>> ((h >>> 28) + 4)) ^ h, 277803737) >>> 0;
+  h = (h ^ (h >>> 22)) >>> 0;
+  const second = Math.imul(h ^ 61, 2654435761) >>> 0;
+  return [(h >>> 8) / 16777216, (second >>> 8) / 16777216];
+}
+
+/** A colour turned about the grey axis by a fraction of the colour circle
+ * (Rodrigues' rotation), as `hue_shift`. */
+export function hueShift([r, g, b]: Rgb, turns: number): [number, number, number] {
+  const k = 1 / Math.sqrt(3);
+  const angle = turns * 2 * Math.PI, c = Math.cos(angle), s = Math.sin(angle);
+  const along = k * k * (r + g + b) * (1 - c);
+  return [r * c + k * (b - g) * s + along, g * c + k * (r - b) * s + along, b * c + k * (g - r) * s + along];
+}
+
+const mix = (low: number, high: number, t: number) => low + (high - low) * t;
+const unit = (v: number) => Math.min(1, Math.max(0, v));
+
+/** Three linear floats a placement: `base` varied by the placement's index. */
+export function instanceColours(count: number, base: Rgb, v: Variation): Float32Array {
+  const out = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const [h, l] = vary(i);
+    const brightness = 1 + mix(v.brightnessLow, v.brightnessHigh, l);
+    const turned = hueShift(base, mix(v.hueLow, v.hueHigh, h));
+    for (let c = 0; c < 3; c++) out[i * 3 + c] = unit(turned[c] * brightness);
+  }
+  return out;
+}

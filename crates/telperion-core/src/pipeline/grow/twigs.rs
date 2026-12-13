@@ -349,7 +349,8 @@ fn push_twig_chain(
 
 /// Append carried light-guided meso-twigs to `tree` and return the `CarriedCrown` for Stage 4.
 /// Below the detail floor long primaries become one straight run.
-/// Short primaries retain their joints so spray eligibility stays the same.
+/// Short primaries retain their joints and the forks seated on them, so
+/// spray eligibility stays the same.
 /// Dropping whole shoots would thin the crown before prefix selection.
 #[allow(clippy::too_many_arguments)]
 pub fn append_carried_twigs(
@@ -482,7 +483,8 @@ pub fn append_carried_twigs(
         // Retain the joints of short primaries. Even one merged step
         // would admit a shootlet too long for either natural internode.
         let step_length = 0.36;
-        let coarse = floor > r0 && traits.twig_reach_m >= step_length;
+        let long = traits.twig_reach_m >= step_length;
+        let coarse = floor > r0 && long;
         for tw in 0..n_twigs {
             let k = key_mix(s.key, TAG_TWIG, tw as u64, 0);
             let u_al = ((tw as f64) + 0.25 + 0.5 * unit_f64(k)) / (n_twigs as f64);
@@ -573,7 +575,16 @@ pub fn append_carried_twigs(
             } else {
                 0.0
             };
-            let first_weight = if n_steps <= 2 { 1.0 } else { evergreen };
+            // A collapsed primary loses all its fork bearings. Beyond the
+            // first step, carry one expected flank on the surviving wood.
+            // The packer still fits every spray to the real edge.
+            let first_weight = if coarse && len > step_length {
+                1.0 + traits.twig_fork_prob * (len - step_length) / len
+            } else if n_steps <= 2 {
+                1.0
+            } else {
+                evergreen
+            };
             let first = push_twig_chain(
                 tree,
                 par_node,
@@ -647,7 +658,8 @@ pub fn append_carried_twigs(
                         } else {
                             0.72 * r_floor
                         };
-                        if floor > sr0 {
+                        // A short primary's forks bear most of its sprays.
+                        if long && floor > sr0 {
                             continue;
                         }
                         let mut sub_chain = [(p_next, sr0, sd1), (sp1, sr1, sd1), (sp2, sr2, sd2)];
@@ -664,7 +676,7 @@ pub fn append_carried_twigs(
                             &sub_chain[..=steps],
                             sd,
                             key_mix(fk, si as u64, 0x5355, 0),
-                            tip_bloom,
+                            if floor > sr0 { 0.0 } else { tip_bloom },
                             &mut leaf_spans,
                             1.0,
                         )?;

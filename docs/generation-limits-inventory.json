@@ -1927,6 +1927,18 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "A dormant bud below the fork has no unshared route yet. Only positive reach attenuates lateral elongation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Fraction of the parent section beyond a lateral insertion lies between the section endpoints. No length or population is capped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -2926,5 +2938,35 @@
     "site": ". max ( 1 )",
     "classification": "numeric",
     "reason": "Non-zero denominator guard when computing foliage source_prefix share."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "A point's projection onto a capsule's segment stays between its two ends; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": "if ! self . min_radius . is_finite ( ) | | self . min_radius < 0 . 0 {",
+    "classification": "parameter",
+    "reason": "The fit's min_radius control is refused by name when negative or not finite; it selects which runs carry capsules and caps no count."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": "if ! self . segment_error . is_finite ( ) | | self . segment_error < = 0 . 0 {",
+    "classification": "parameter",
+    "reason": "The fit's segment_error control is refused by name at zero or below or not finite; it sets how closely a capsule fits, not how many there are."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": "while i + 1 < points . len ( ) {",
+    "classification": "algorithm",
+    "reason": "Walks a run's kept rings once, each capsule ending on a later ring; it ends at the run's last ring, not at a count."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders.rs",
+    "site": ". min ( if widest { 2 } else { 0 } )",
+    "classification": "algorithm",
+    "reason": "The widest run always yields a capsule: with no ring reaching the fit's radius its first two rings stand for it (or its one ring, a sphere); any other such run keeps none. It adds rings to the trunk, never removes any."
   }
 ]

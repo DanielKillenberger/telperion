@@ -131,33 +131,12 @@ fn refill<T: Clone>(v: &mut Vec<T>, n: usize, fill: T, needed: u64) -> crate::Re
 
 /// Pass 5: integrated cantilever Euler-Bernoulli sag with `sag/turn.rs` analytic settle.
 pub fn sag_tree(arena: &Arena, traits: &Traits) -> SaggedPose {
-    sag_tree_inner(arena, traits, 1.0, 1.0, false, None).expect("native sag allocation")
+    try_sag_tree_at_load(arena, traits, 1.0).expect("native sag allocation")
 }
 
 /// Fallible Pass 5 sag at full summer leaf load (`leaf_load = 1.0`).
 pub fn try_sag_tree(arena: &Arena, traits: &Traits) -> crate::Result<SaggedPose> {
-    sag_tree_inner(arena, traits, 1.0, 1.0, false, None)
-}
-
-fn sag_tree_inner(
-    arena: &Arena,
-    traits: &Traits,
-    scale_bend: f64,
-    leaf_load: f64,
-    is_creep: bool,
-    light: Option<&LightField>,
-) -> crate::Result<SaggedPose> {
-    let mut scratch = SagScratch::default();
-    sag_into(
-        &mut scratch,
-        arena,
-        traits,
-        scale_bend,
-        leaf_load,
-        is_creep,
-        light,
-    )?;
-    Ok(scratch.pose)
+    try_sag_tree_at_load(arena, traits, 1.0)
 }
 
 /// Fallible Pass 5 elastic sag at seasonal foliage load (`leaf_load` in `[0, 1]`):
@@ -168,7 +147,15 @@ pub fn try_sag_tree_at_load(
     traits: &Traits,
     leaf_load: f64,
 ) -> crate::Result<SaggedPose> {
-    sag_tree_inner(arena, traits, 1.0, leaf_load, false, None)
+    let mut scratch = SagScratch::default();
+    sag_into(&mut scratch, arena, traits, leaf_load, None)?;
+    Ok(scratch.pose)
+}
+
+struct Creep<'a> {
+    light: &'a LightField,
+    fraction: f64,
+    strain: &'a mut [[f32; 3]],
 }
 
 /// Bake annual living wood biomechanics into `arena.segs` at each cycle end:
@@ -182,12 +169,26 @@ pub fn apply_annual_creep(
     light: &LightField,
     traits: &Traits,
     creep: f64,
+    strain: &mut Vec<[f32; 3]>,
     scratch: &mut SagScratch,
 ) -> crate::Result<()> {
     if creep <= 0.0 || arena.segs.is_empty() {
         return Ok(());
     }
-    sag_into(scratch, arena, traits, creep, 1.0, true, Some(light))?;
+    let n = arena.segs.len();
+    strain
+        .try_reserve_exact(n - strain.len())
+        .map_err(|_| crate::Error::Memory {
+            store: "wood strain",
+            needed: (n * std::mem::size_of::<[f32; 3]>()) as u64,
+        })?;
+    strain.resize(n, [0.; 3]);
+    let annual = Creep {
+        light,
+        fraction: creep,
+        strain,
+    };
+    sag_into(scratch, arena, traits, 1.0, Some(annual))?;
     let pose = &scratch.pose;
     for (i, s) in arena.segs.iter_mut().enumerate() {
         if !s.alive() {
@@ -206,15 +207,12 @@ pub fn apply_annual_creep(
 }
 
 /// The sag pass written into `scratch.pose`, every buffer refilled before it is read.
-#[allow(clippy::too_many_arguments)]
 fn sag_into(
     scratch: &mut SagScratch,
     arena: &Arena,
     traits: &Traits,
-    scale_bend: f64,
     leaf_load: f64,
-    is_creep: bool,
-    light: Option<&LightField>,
+    mut annual: Option<Creep<'_>>,
 ) -> crate::Result<()> {
     let segs = &arena.segs;
     let n = segs.len();
@@ -327,6 +325,7 @@ fn sag_into(
 
         let mut d_rot = MAT3_ID;
         let mut has_rot = false;
+        let mut target = [0.; 3];
         if r_eff > 1e-12 && inertia > 1e-18 && s.length > 0.0 {
             let horiz = fast_hypot(q_eff[0], q_eff[1]);
             let eff_reach = if horiz > 1e-12 {
@@ -350,51 +349,41 @@ fn sag_into(
             } else {
                 0.0
             };
-            let delta = if is_creep {
-                // Viscoelastic green-wood creep: lateral limbs (`order > 0`) creep
-                // strongly while juvenile and stiffen as heartwood thickens; main
-                // stems (`order == 0`) resist slump with tension/compression wood.
-                let creep_mult = if s.order > 0 { 5.0 } else { 0.5 };
-                let raw_c = delta_el * scale_bend * (1.0 + creep_mult * greenness);
-                raw_c / (1.0 + raw_c / 0.06)
-            } else {
-                // Elastic display bend with subtle seasonal leaf-load flex.
+            let axis = unit_or(cross(q_eff, [0.0, 0.0, -1.0]), [1.0, 0.0, 0.0]);
+            if annual.is_some() {
+                // Finite delayed compliance, including off-axis torsion (G ~ E/14).
+                let compliance = if s.order > 0 { 5.0 } else { 0.5 };
+                let bend = delta_el * (1.0 + compliance * greenness);
+                target = scale(axis, bend / (1.0 + bend / 0.30));
+                if s.order > 0 {
+                    let tau = dot(cross(q_eff, [0.0, 0.0, -GRAVITY]), h_turned);
+                    let roll = (7.0 * tau * s.length / (e_pa * inertia)) * (1.0 + 6.0 * greenness);
+                    target = add(target, scale(h_turned, roll / (1.0 + roll.abs() / 0.35)));
+                }
+            } else if delta_el > 1e-12 {
                 let flex_mult = if s.order > 0 { 3.5 } else { 1.0 };
-                let flex_gain = 1.0 + flex_mult * greenness * leaf_load;
-                let raw_d = delta_el * scale_bend * flex_gain;
-                raw_d / (1.0 + raw_d / 0.30)
-            };
-            if delta > 1e-12 && horiz > 1e-12 {
-                let axis = unit_or(cross(q_eff, [0.0, 0.0, -1.0]), [1.0, 0.0, 0.0]);
-                d_rot = rot_axis_angle_fast(axis, delta);
+                let raw = delta_el * (1.0 + flex_mult * greenness * leaf_load);
+                d_rot = rot_axis_angle_fast(axis, raw / (1.0 + raw / 0.30));
                 has_rot = true;
             }
-
-            // 3D asymmetric torsional roll around the branch axis under off-axis
-            // distal side-branch weight (green orthotropic shear G ~ E / 14).
-            if is_creep && s.order > 0 {
-                let tau_g = cross(q_eff, [0.0, 0.0, -GRAVITY]);
-                let tau_ax = dot(tau_g, h_turned);
-                let raw_tw = (7.0 * tau_ax * s.length / (e_pa * inertia))
-                    * scale_bend
-                    * (1.0 + 6.0 * greenness);
-                let delta_tw = raw_tw / (1.0 + raw_tw.abs() / 0.07);
-                if delta_tw.abs() > 1e-12 {
-                    let tw_rot = rot_axis_angle_fast(h_turned, delta_tw);
-                    d_rot = if has_rot {
-                        mat_mul(&tw_rot, &d_rot)
-                    } else {
-                        tw_rot
-                    };
-                    has_rot = true;
-                }
+        }
+        if let Some(creep) = &mut annual {
+            // Rotate stored strain along with the parent before comparing
+            // it to this year's moment. Unloading also relaxes a bent limb.
+            let old = mat_vec(&r_parent, creep.strain[i].map(f64::from));
+            let delta = scale(sub(target, old), creep.fraction);
+            creep.strain[i] = add(old, delta).map(|x| x as f32);
+            let angle = norm(delta);
+            if angle > 1e-12 {
+                d_rot = rot_axis_angle_fast(scale(delta, 1.0 / angle), angle);
+                has_rot = true;
             }
         }
 
         // Living woody growth responses during annual creep:
         // - Main stem (`order == 0`): reaction-wood straightening back toward +Z.
         // - Lateral limbs (`order > 0`): gentle shade-driven epinastic opening.
-        if is_creep && s.length > 0.0 {
+        if let Some(creep) = &annual {
             if s.order == 0 {
                 let h_xy = fast_hypot(h_turned[0], h_turned[1]);
                 if h_xy > 1e-5 {
@@ -403,7 +392,10 @@ fn sag_into(
                         - traits.branch_activity()
                             * (1.0 - traits.whorl_strength)
                             * (0.72 - 0.20 * f64::from(s.drive));
-                    let raw_up = lean * 0.16 * greenness * response;
+                    // Primary thickening can sustain an upright axis even when
+                    // its large initial section makes juvenile compliance small.
+                    let active = greenness + (1.0 - greenness) * (1.0 - traits.secondary_growth);
+                    let raw_up = lean * 0.16 * active * response;
                     let delta_up = raw_up / (1.0 + raw_up / 0.06);
                     if delta_up > 1e-12 {
                         let up_ax = unit_or(cross(h_turned, [0.0, 0.0, 1.0]), [1.0, 0.0, 0.0]);
@@ -416,9 +408,9 @@ fn sag_into(
                         has_rot = true;
                     }
                 }
-            } else if let Some(lf) = light {
+            } else {
                 let mid_p = add(base_pos, scale(d_turned, 0.5));
-                let l_here = lf.sample(mid_p);
+                let l_here = creep.light.sample(mid_p);
                 let shade = if l_here < 0.75 {
                     (0.75 - l_here) / 0.75
                 } else {
@@ -429,13 +421,19 @@ fn sag_into(
                 } else {
                     0.0
                 };
-                // Vigorous, low-PA axes lift toward the sky in good
-                // light, retaining their lateral habit under suppression.
-                let lift = traits.branch_activity()
-                    * (1.0 - traits.whorl_strength)
-                    * (1.0 - s.pa)
-                    * (0.018 + 0.014 * f64::from(s.drive));
-                let delta_open = (0.014 * shade - lift * l_here) * open_env * greenness;
+                // Lateral posture responds to inclination independently of
+                // how buds are arranged around the parent.
+                let reach = fast_hypot(mid_p[0], mid_p[1]);
+                let goal = traits.bough_pitch_at(s.pa, reach).sin_fixed();
+                let lift = if h_turned[2] < goal {
+                    traits.branch_activity()
+                        * (1.0 - s.pa)
+                        * (0.018 + 0.014 * f64::from(s.drive))
+                        * (goal - h_turned[2])
+                } else {
+                    0.0
+                };
+                let delta_open = (0.014 * shade * open_env - lift * l_here) * greenness;
                 if delta_open.abs() > 1e-12 {
                     let open_ax = unit_or(cross(h_turned, [0.0, 0.0, -1.0]), [1.0, 0.0, 0.0]);
                     let open_rot = rot_axis_angle_fast(open_ax, delta_open);
@@ -462,20 +460,21 @@ fn sag_into(
             let dir = unit_or(h_mid, mat_vec(&r_here, h_v));
             add(base_pos, scale(dir, s.length))
         };
-        // Rigid ground-clearance lift for non-trunk limbs: if a drooping shoot
-        // would push its tip below 0.25 m (room for hanging foliage above y = 0),
-        // rotate it rigidly upward around its horizontal normal axis. Strictly
-        // dormant everywhere tip_pos[2] >= 0.25 m.
-        if s.order > 0 && s.length > 1e-9 && tip_pos[2] < 0.25 {
+        // Ground contact acts on the lower wood surface and the fine shoot
+        // extending beyond the tip. A descending branch must level out over
+        // that remaining reach rather than pile its centerline onto the plane.
+        let clearance = 0.25 + (s.section / std::f64::consts::PI).sqrt();
+        if s.order > 0 && s.length > 1e-9 && tip_pos[2] < clearance + traits.fine_shoot_len_m {
             let cur_dir = unit_or(sub(tip_pos, base_pos), mat_vec(&r_here, h_v));
-            let raw_need = (0.25 - base_pos[2]) / s.length;
-            let need_z = if raw_need < -0.98 {
-                -0.98
-            } else if raw_need > 0.98 {
-                0.98
+            let room = base_pos[2] - clearance;
+            let reach = if room > 0.0 {
+                s.length + traits.fine_shoot_len_m
             } else {
-                raw_need
+                s.length
             };
+            let raw_need = -room / reach;
+            // A need below -1 already clears the plane at every angle.
+            let need_z = if raw_need > 1.0 { 1.0 } else { raw_need };
             let cur_z = if cur_dir[2] < -1.0 {
                 -1.0
             } else if cur_dir[2] > 1.0 {
