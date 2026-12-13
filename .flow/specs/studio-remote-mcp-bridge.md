@@ -9,7 +9,8 @@ after: [studio-fit-loop]
 On telperion.killenberger.com the AI Fit tab opens on a terminal command
 (`node scripts/studio-bridge.mjs SESSION …`) that only works from a clone of
 this repository. The owner approved (13 Dec 2026) a hosted remote MCP server
-at `https://telperion.killenberger.com/mcp`, relayed by a Cloudflare Worker
+(first planned at `https://telperion.killenberger.com/mcp`; served from the
+Worker's `workers.dev` host, see "Worker beside Pages"), relayed by a Cloudflare Worker
 and Durable Object into the visitor's open Studio tab, so anyone with Claude.ai
 (Pro/Max), ChatGPT (Plus/Pro), Cursor, Claude Code or Codex can inspect and
 edit their live WebGPU tree from the subscription they already pay for: no
@@ -50,7 +51,7 @@ install, no API key, no server GPU.
   **Connect Claude / ChatGPT / agent** ("Use your Claude Pro, ChatGPT Plus,
   or coding agent — no API key needed.", one-click **Start live session**)
   and **Chat in this page** (**Sign in with OpenRouter ↗**, API keys under
-  Advanced). A live session shows the code, the MCP URL (`VITE_MCP_URL`, else
+  Advanced). A live session shows the code, the MCP URL (`VITE_TELPERION_MCP_URL`, else
   `${origin}/mcp`, else `http://localhost:8787/mcp` on localhost), copy
   buttons, **Copy prompt for Claude / ChatGPT** (code, URL and the user's
   research notes), a status pill (`Waiting for AI…`, `AI inspecting tree…`,
@@ -60,8 +61,8 @@ install, no API key, no server GPU.
 - **R6 Proof.** Vitest covers the MCP methods, both local tools and the full
   round trip (create → tab connects → get → patch valid, unknown path and
   uncited wood refused → set view → revert → offline, wrong host token, body
-  and screenshot caps). `docs/remote-mcp-deploy.md` gives deploy, routes and
-  local rehearsal. Desktop and phone screenshots of the idle tab, a live
+  and screenshot caps). `docs/remote-mcp-deploy.md` gives deploy, the two ways Studio reaches
+  the relay and local rehearsal. Desktop and phone screenshots of the idle tab, a live
   session and the collapsed developer section, live browser proof, the named
   checks and the full gate, and a cross-family review to SHIP.
 
@@ -76,10 +77,16 @@ package version bump, no CHANGELOG edit, no merge.
 
 - **Worker beside Pages.** Pages Functions cannot export a Durable Object
   class, so the relay is its own Worker (`workers/mcp/`, config
-  `wrangler.mcp.toml`) mounted on `telperion.killenberger.com/mcp*` and
-  `/api/mcp/*` routes. That a zone route takes these paths ahead of the Pages
-  custom domain is inferred, not checked; the deploy doc ends with the
-  request that proves it.
+  `wrangler.mcp.toml`). It was first planned on `telperion.killenberger.com`
+  zone routes; the host's DNS check (13 Dec 2026, relayed by the parent run)
+  found `killenberger.com` on Vercel DNS, not a Cloudflare zone, with
+  `telperion.killenberger.com` a CNAME to Pages. So the Worker serves its own
+  `workers.dev` host (`workers_dev = true`, no routes) and deploys with only
+  Account → Workers Scripts: Edit. Studio reads the relay from
+  `VITE_TELPERION_MCP_URL` at build time (`deploy-site.yml` passes the
+  repository variable), else same-origin `/mcp`, which a Pages Service
+  Binding with two forwarding functions could serve; the deploy doc gives both
+  and marks the binding path as not run here.
 - **Stateless MCP.** The endpoint issues no `Mcp-Session-Id`: every call names
   its Studio session code, so any client, restarted or not, can drive it.
 - **Hibernating WebSocket.** The Durable Object accepts the tab with the

@@ -112,13 +112,13 @@ function studio(image = "data:image/webp;base64," + "A".repeat(4000)) {
 
 const text = (result: { content: { type: string; text?: string }[] }) => result.content[0].text!;
 const state = (result: { content: { type: string; text?: string }[] }) => JSON.parse(text(result));
-const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 async function live(w: ReturnType<typeof world>, tab = studio()) {
   const created: Created = await (await w.fetch("/api/mcp/sessions", { method: "POST" })).json();
   const statuses: Status[] = [];
   const link = connect(created, tab.host, s => statuses.push(s), w.open);
-  await settle();
+  // The upgrade hashes the token on WebCrypto, which can take several turns.
+  await vi.waitFor(() => expect(statuses).toContainEqual({ kind: "waiting" }));
   return { created, statuses, link, ...tab };
 }
 
@@ -298,9 +298,8 @@ describe("Live round trip", () => {
 
     const second: Status[] = [];
     connect(created, studio().host, s => second.push(s), w.open);
-    await settle();
+    await vi.waitFor(() => expect(second.at(-1)).toEqual({ kind: "waiting" }));
     expect(statuses.at(-1)).toEqual({ kind: "offline", reason: "replaced" });
-    expect(second.at(-1)).toEqual({ kind: "waiting" });
 
     w.at(created.sessionCode).state.getWebSockets().forEach(s => s.close(1000));
     const offline = await w.call("telperion_get_tree", { session_code: created.sessionCode });
@@ -321,7 +320,7 @@ describe("Live round trip", () => {
     w.at(created.sessionCode).state.sockets[0].deliver = () => {};
     vi.useFakeTimers();
     const pending = w.call("telperion_get_tree", { session_code: created.sessionCode });
-    await vi.advanceTimersByTimeAsync(CALL_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(CALL_TIMEOUT_MS + 1000);
     expect(text(await pending)).toMatch(/^timeout: /);
   });
 

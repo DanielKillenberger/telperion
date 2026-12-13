@@ -28,7 +28,7 @@ export interface Stage { view: View; setView(view: View): void; reframe(): void 
 
 /** The hosted MCP session card: start, share the code, watch the AI work. */
 export function Live({ fit, stage }: { fit: FitSession; stage: Stage }) {
-  const url = mcpUrl(import.meta.env.VITE_MCP_URL, location.origin, location.hostname);
+  const url = mcpUrl(import.meta.env.VITE_TELPERION_MCP_URL, location.origin, location.hostname);
   const [created, setCreated] = useState<Created | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "connecting" });
   const [notes, setNotes] = useState("");

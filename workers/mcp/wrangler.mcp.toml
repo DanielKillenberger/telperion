@@ -6,11 +6,9 @@ name = "telperion-mcp"
 main = "src/index.ts"
 compatibility_date = "2026-01-01"
 
-# The Pages site keeps the rest of the host; these two paths reach the Worker.
-routes = [
-  { pattern = "telperion.killenberger.com/mcp*", zone_name = "killenberger.com" },
-  { pattern = "telperion.killenberger.com/api/mcp/*", zone_name = "killenberger.com" },
-]
+# killenberger.com's DNS is not a Cloudflare zone, so the Worker serves its own
+# workers.dev host and needs no zone routes (docs/remote-mcp-deploy.md).
+workers_dev = true
 
 [[durable_objects.bindings]]
 name = "SESSIONS"

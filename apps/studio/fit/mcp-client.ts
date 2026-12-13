@@ -35,9 +35,14 @@ export type Status =
 
 const LOCAL = ["localhost", "127.0.0.1"];
 
-/** The MCP URL a visitor gives their AI client. */
+/**
+ * The MCP URL a visitor gives their AI client: the configured relay (its base
+ * or its `/mcp` URL, e.g. the Worker's workers.dev host), else this origin's
+ * `/mcp` (a Pages proxy), else the local `wrangler dev` relay.
+ */
 export function mcpUrl(configured: string | undefined, origin: string, hostname: string) {
-  if (configured) return configured;
+  const base = configured?.trim().replace(/\/+$/, "");
+  if (base) return base.endsWith("/mcp") ? base : base + "/mcp";
   return LOCAL.includes(hostname) ? "http://localhost:8787/mcp" : origin + "/mcp";
 }
 

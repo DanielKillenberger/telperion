@@ -39,7 +39,9 @@ const call = (tool: Call["tool"], args: Record<string, unknown> = {}): Call => (
 
 describe("MCP client", () => {
   it("resolves the MCP URL and writes a prompt with the code and notes", () => {
-    expect(mcpUrl("https://relay.example/mcp", "https://telperion.killenberger.com", "telperion.killenberger.com")).toBe("https://relay.example/mcp");
+    const site = ["https://telperion.killenberger.com", "telperion.killenberger.com"] as const;
+    expect(mcpUrl("https://relay.example/mcp", ...site)).toBe("https://relay.example/mcp");
+    expect(mcpUrl("https://telperion-mcp.example.workers.dev/", ...site)).toBe("https://telperion-mcp.example.workers.dev/mcp");
     expect(mcpUrl(undefined, "https://telperion.killenberger.com", "telperion.killenberger.com")).toBe("https://telperion.killenberger.com/mcp");
     expect(mcpUrl("", "http://localhost:5173", "localhost")).toBe("http://localhost:8787/mcp");
     const text = prompt("K7M4-Q2P9", "https://telperion.killenberger.com/mcp", "  Beech in a hedgerow, https://example.org  ");

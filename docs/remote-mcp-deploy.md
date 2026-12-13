@@ -1,6 +1,6 @@
 # Remote MCP relay
 
-`https://telperion.killenberger.com/mcp` lets a visitor drive their own live
+The MCP URL shown in Studio's AI Fit tab lets a visitor drive their own live
 Studio tree from Claude.ai, ChatGPT, Cursor, Claude Code or Codex. The relay is
 the `telperion-mcp` Worker in `workers/mcp/`; the spec is
 `studio-remote-mcp-bridge`. Nothing renders on the server: the visitor's tab
@@ -28,43 +28,72 @@ Studio tab ──POST /api/mcp/sessions, then GET …/ws──┘
 
 ## Deploy
 
-The Pages deploy (`.github/workflows/deploy-site.yml`) does not deploy the
-Worker. Deploy it by hand with an account that owns the `killenberger.com`
-zone:
+`killenberger.com` is served by Vercel DNS, not a Cloudflare zone
+(`telperion.killenberger.com` is a CNAME to Cloudflare Pages), so the Worker
+cannot claim paths on the site's host with zone routes. It serves its own
+`workers.dev` host (`workers_dev = true`, no `routes`). The Pages deploy
+(`.github/workflows/deploy-site.yml`) does not deploy the Worker; deploy it by
+hand. The token needs only Account → Workers Scripts: Edit, no zone permission:
 
 ```sh
-npx wrangler login            # or CLOUDFLARE_API_TOKEN with Workers and Routes edit
+npx wrangler login            # or CLOUDFLARE_API_TOKEN with Workers Scripts: Edit
 npx wrangler deploy -c workers/mcp/wrangler.mcp.toml
 ```
 
-`wrangler.mcp.toml` declares the `StudioSession` Durable Object (SQLite
-class, migration `v1`), the `CREATE_LIMIT` rate-limit binding and two zone
-routes:
-
-| Route | Serves |
-|---|---|
-| `telperion.killenberger.com/mcp*` | the MCP endpoint |
-| `telperion.killenberger.com/api/mcp/*` | session creation and the tab's socket |
-
-Everything else on the host stays with the Pages project. The site build reads
-`VITE_MCP_URL` when the relay lives elsewhere; unset, Studio uses
-`${location.origin}/mcp` on a public host and `http://localhost:8787/mcp` on
-localhost.
-
-That a zone route takes these paths ahead of the Pages custom domain is
-inferred, not checked. Prove it after the first deploy; both must answer from
-the Worker, not the site:
+`wrangler.mcp.toml` declares the `StudioSession` Durable Object (SQLite class,
+migration `v1`) and the `CREATE_LIMIT` rate-limit binding. The deploy prints
+the Worker's URL, `https://telperion-mcp.<account subdomain>.workers.dev`.
+Check it:
 
 ```sh
-curl -si https://telperion.killenberger.com/mcp | head -1          # HTTP/2 405
-curl -s -X POST https://telperion.killenberger.com/mcp \
-  -H 'Content-Type: application/json' \
+MCP=https://telperion-mcp.<account subdomain>.workers.dev/mcp
+curl -si "$MCP" | head -1                                          # HTTP/2 405
+curl -s -X POST "$MCP" -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"ping"}'                     # {"jsonrpc":"2.0","id":1,"result":{}}
 ```
 
-If they return the site instead, attach the routes in the dashboard
-(Workers → telperion-mcp → Settings → Domains & Routes) and check the zone
-name in `wrangler.mcp.toml`.
+### Telling Studio where the relay is
+
+Studio reads `VITE_TELPERION_MCP_URL` at build time: the relay's base URL or
+its `/mcp` URL (`/mcp` is added when missing). Unset, Studio uses
+`${location.origin}/mcp` on a public host and `http://localhost:8787/mcp` on
+localhost. Choose one of:
+
+1. **Direct workers.dev (simplest).** Set the repository variable to the
+   Worker's URL, `gh variable set VITE_TELPERION_MCP_URL --body
+   https://telperion-mcp.<account subdomain>.workers.dev`; `deploy-site.yml`
+   passes it to `npm run site:build`. The AI client and the tab both talk to
+   the workers.dev host. The Worker answers every origin with CORS `*` and
+   keeps no cookies, so nothing else is needed. Visitors see the workers.dev
+   URL in the card.
+2. **Pages Service Binding (same-origin URL).** Leave the variable unset, so
+   Studio shows `https://telperion.killenberger.com/mcp`, and let Pages
+   Functions forward the two paths to the Worker. This is not in the
+   repository. It needs:
+   - a service binding in the root `wrangler.toml` (Pages project `telperion`):
+
+     ```toml
+     [[services]]
+     binding = "MCP"
+     service = "telperion-mcp"
+     ```
+
+   - two typed functions that pass the request through unchanged,
+     `functions/mcp.ts` and `functions/api/mcp/[[path]].ts`, each
+     `export const onRequest = ({ request, env }: { request: Request; env: { MCP: Fetcher } }) => env.MCP.fetch(request);`.
+     The more specific `functions/api/mcp/` route takes `/api/mcp/*` ahead of
+     the library's `functions/api/[[path]].ts` catch-all, which would
+     otherwise answer 404.
+   - the functions deploy: `deploy-site.yml` deploys `functions/` only once
+     `wrangler.toml`'s `database_id` is a real D1 id
+     (`docs/public-library-deploy.md`). While it is the placeholder, the site
+     deploys statically, same-origin `/mcp` is a 404, and Studio's Start live
+     session reports the failure.
+
+   Neither the forwarding nor the tab's WebSocket upgrade through a Pages
+   Function has been run here. Check both after setting it up, with the curl
+   lines above against `https://telperion.killenberger.com/mcp` and one live
+   session.
 
 ## Local rehearsal
 
@@ -75,20 +104,22 @@ claude mcp add --transport http telperion-local http://localhost:8787/mcp
 ```
 
 Start a live session in Studio's AI Fit tab and give the code to the agent.
-`wrangler dev` rewrites the request host to the first route's host, so the
-Worker's own `wsUrl` names production; Studio ignores it and connects to the
-relay it called. The Vitest suite (`workers/mcp/mcp.test.ts`) runs the Worker,
-the object and Studio's client together in Node without workerd.
+Studio derives the tab's socket URL from the relay it called, not from the
+Worker's own `wsUrl`, so a proxy or a rewritten host cannot point the tab
+elsewhere. The Vitest suite (`workers/mcp/mcp.test.ts`) runs the Worker, the
+object and Studio's client together in Node without workerd.
 
 ## Connecting an AI client
 
+`<MCP URL>` is the URL the AI Fit card shows.
+
 | Client | Add the server |
 |---|---|
-| Claude.ai | Settings → Connectors → Add custom connector, URL above |
+| Claude.ai | Settings → Connectors → Add custom connector, `<MCP URL>` |
 | ChatGPT | Settings → Apps & Connectors → Advanced → Developer mode → Create, no authentication |
-| Claude Code | `claude mcp add --transport http telperion https://telperion.killenberger.com/mcp` |
-| Codex | `[mcp_servers.telperion]` with `url = "https://telperion.killenberger.com/mcp"` in `~/.codex/config.toml` |
-| Cursor | Settings → MCP → Add, `{"url": "https://telperion.killenberger.com/mcp"}` |
+| Claude Code | `claude mcp add --transport http telperion <MCP URL>` |
+| Codex | `[mcp_servers.telperion]` with `url = "<MCP URL>"` in `~/.codex/config.toml` |
+| Cursor | Settings → MCP → Add, `{"url": "<MCP URL>"}` |
 
 The menu paths above are the clients' own and may move; they were not
 exercised against a deployed relay.
