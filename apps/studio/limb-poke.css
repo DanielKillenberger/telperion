@@ -47,7 +47,8 @@
   .poke-panel {
     bottom:auto;
     top:calc(100% + 8px);
-    width:min(360px,100vw - 20px);
+    width:min(490px,100vw - 20px);
+    background:linear-gradient(122deg,#192420,#101a19);
     max-height:var(--foot);
     padding:6px 16px;
   }
