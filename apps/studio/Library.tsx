@@ -109,8 +109,8 @@ type Widget = { render(el: HTMLElement, options: object): string; remove(id: str
 declare global { interface Window { turnstile?: Widget } }
 const sitekey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
-function Publish({ params, locked, lock }: {
-  params: GrowerParams; locked: boolean; lock(pending: boolean): void;
+function Publish({ params, citations, locked, lock }: {
+  params: GrowerParams; citations: Record<string, string>; locked: boolean; lock(pending: boolean): void;
 }) {
   const job = useRef<AbortController | null>(null);
   useEffect(() => () => job.current?.abort(), []);
@@ -159,7 +159,7 @@ function Publish({ params, locked, lock }: {
         family, seed: params.seed, age: family.age, core_version: CORE_VERSION, params_revision: PARAMETERS_REVISION,
         common_name: field("name"), scientific_name: field("species"), author: field("author"),
         licence: field("licence"), tags: field("tags").split(",").map(t => t.trim()).filter(Boolean),
-        summary: "", provenance: { notes: field("notes"), sources: field("urls").split(/\s+/).filter(Boolean), citations: {} },
+        summary: "", provenance: { notes: field("notes"), sources: field("urls").split(/\s+/).filter(Boolean), citations },
         metrics: { buildMs },
       })]);
       lock(true);
@@ -199,7 +199,11 @@ function Publish({ params, locked, lock }: {
   </form>;
 }
 
-export function Library({ params, select }: { params: GrowerParams; select(params: GrowerParams): void }) {
+/** `citations` are the sources the Fit timeline holds for the rows its
+    current step moved, published with the tree as its row citations. */
+export function Library({ params, citations = {}, select }: {
+  params: GrowerParams; citations?: Record<string, string>; select(params: GrowerParams): void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [locked, lock] = useState(false);
   const info = params.library;
@@ -220,7 +224,7 @@ export function Library({ params, select }: { params: GrowerParams; select(param
       onCancel={event => { if (locked) event.preventDefault(); }} onClose={() => set("")}>
       <div className="line"><h2>{mode}</h2><button disabled={locked} onClick={() => dialog.current!.close()}>Close</button></div>
       {mode === "Tree library" && <Browser select={p => { dialog.current!.close(); select(p); }}/>}
-      {mode === "Publish to Library" && <Publish params={params} locked={locked} lock={lock}/>}
+      {mode === "Publish to Library" && <Publish params={params} citations={citations} locked={locked} lock={lock}/>}
     </dialog>
   </>;
 }

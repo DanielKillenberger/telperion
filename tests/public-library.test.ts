@@ -10,7 +10,9 @@ import { onRequest } from "../functions/api/[[path]]";
 import { CATALOGUE } from "../src/browser/presets.generated";
 import { CORE_VERSION, PARAMETERS_REVISION } from "../src/browser/parameters.generated";
 import { libraryTree } from "../apps/studio/trees";
-import { validateFamily } from "../library/schema";
+import { submission, validateFamily } from "../library/schema";
+import { applyPatch, branch } from "../apps/studio/fit/tools";
+import { OPENING_PARAMS } from "@telperion/render/params";
 import type { Env } from "../library/publish";
 
 const image = Buffer.from("UklGRjgAAABXRUJQVlA4ICwAAADQAQCdASoCAAIAAgA0JaACdLoB+AADsAD+8Oj3/yC5YXXI1/5sCua5+agAAA==", "base64");
@@ -64,6 +66,14 @@ function local(options: Partial<Env> = {}) {
 }
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it("publishes a Fit step's sourced rows as the tree's row citations", () => {
+  const source = "Niklas 1992, table 2.1";
+  const patched = applyPatch(OPENING_PARAMS, { "/traits/wood/rhoDry": 600 }, source);
+  const step = branch([branch([], 0, OPENING_PARAMS, "start")], 0, patched.params, "Fit", patched.rows);
+  const tree = submission({ ...data, provenance: { ...data.provenance, citations: step.rows } });
+  expect(tree.provenance.citations).toEqual({ "/traits/wood/rhoDry": source });
+});
 
 it("seeds all compiled families twice without duplicates", async () => {
   const { sql, call } = local();

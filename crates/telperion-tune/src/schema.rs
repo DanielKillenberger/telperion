@@ -59,7 +59,7 @@ fn ledger() -> Value {
         "$schema": DRAFT, "title": "ledger entry", "type": "object", "required": ["event", "iter", "at"],
         "description": "One line of ledger.jsonl.",
         "properties": {
-            "event": {"enum": ["iter", "measured", "checkout", "promote"]},
+            "event": {"enum": ["iter", "measured", "checkout", "promote", "brief"]},
             "iter": {"type": "integer"},
             "at": {"type": "integer", "description": "Seconds since the Unix epoch."},
             "parent": {"type": ["integer", "null"]},

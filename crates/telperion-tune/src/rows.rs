@@ -27,16 +27,19 @@ const BRIEF: [&str; 2] = ["/age", "/skeleton/seed"];
 pub struct Change {
     pub path: String,
     pub kind: Kind,
-    pub value: f64,
+    pub value: Option<f64>,
 }
 
 impl Change {
     /// The value as the wire carries it.
     pub fn wire(&self) -> Value {
+        let Some(value) = self.value else {
+            return Value::Null;
+        };
         match self.kind {
-            Kind::Switch => json!(self.value != 0.0),
-            Kind::Count | Kind::Size | Kind::OptionalSize => json!(self.value as u64),
-            Kind::Real | Kind::OptionalReal => json!(self.value),
+            Kind::Switch => json!(value != 0.0),
+            Kind::Count | Kind::Size | Kind::OptionalSize => json!(value as u64),
+            Kind::Real | Kind::OptionalReal => json!(value),
         }
     }
 }
@@ -119,6 +122,16 @@ pub fn admit(set: &str, sourced: &dyn Fn(&str) -> bool) -> Result<Change, Refusa
         .at(path)
         .admits(kind.name())
     };
+    if text == "null" && matches!(kind, Kind::OptionalReal | Kind::OptionalSize) {
+        if path.starts_with(GUARDED) && !sourced(path) {
+            return Err(unsourced(path));
+        }
+        return Ok(Change {
+            path: path.into(),
+            kind,
+            value: None,
+        });
+    }
     let line = format!("{path} = {text}");
     let rows = grammar::parse(&line).map_err(|_| wrong())?;
     let row = rows.first().ok_or_else(wrong)?;
@@ -141,7 +154,7 @@ pub fn admit(set: &str, sourced: &dyn Fn(&str) -> bool) -> Result<Change, Refusa
     Ok(Change {
         path: path.to_string(),
         kind,
-        value,
+        value: Some(value),
     })
 }
 

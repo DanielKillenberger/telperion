@@ -1,4 +1,5 @@
-import { copyFileSync, existsSync } from "node:fs";
+import { studioBridge } from "./apps/studio/bridge";
+import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
@@ -48,14 +49,21 @@ export default defineConfig(({ command, mode }) => {
       "src/browser/telperion.wasm");
   }
   return {
-    plugins: [!probeOnly && react(), rootPages(probeOnly)],
+    plugins: [studioBridge(process.env.TUNE_SESSION), !probeOnly && react(), rootPages(probeOnly)],
+    server: {
+      host: process.env.TUNE_SESSION ? "127.0.0.1" : undefined,
+      fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.tune/**"] },
+    },
     resolve: { alias },
     publicDir: "apps/site-assets",
     optimizeDeps: { entries: probeOnly ? [probe] : pages },
     // The probe takes four sample families as input without bundling the catalogue.
-    define: command === "serve" ? {
+    define: {
+      __FIT_CORE__: JSON.stringify(readFileSync("crates/telperion-core/Cargo.toml","utf8").match(/^version = "([^"]+)"/m)![1]),
+      ...(command === "serve" ? {
       __PROBE_PRESETS__: JSON.stringify(["oregon-white-oak", "silver-birch", "norway-spruce", "date-palm"].map(presetById)),
-    } : {},
+    } : {}),
+    },
     worker: { format: "es" },
     build: {
       outDir: "dist-site",

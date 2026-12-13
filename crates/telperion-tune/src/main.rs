@@ -6,6 +6,7 @@ mod args;
 mod brief;
 mod dials;
 mod explore;
+mod fit;
 mod history;
 mod iterate;
 mod look;
@@ -34,6 +35,8 @@ pub const USAGE: &str = "tune [--root DIR] <command>
   dials [--group G] [--session S]
   check --set PATH=V... [--session S] [--source S]
   init <session> --brief FILE [--metrics-only]
+  brief <session> [--brief FILE] [--note T] [--reply T]
+  export <session> [--iter N]
   patch <session> --set PATH=V... [--from N] [--note T] [--source S] [--metrics-only]
   eval <session> [--iter N] [--views whole,bare,leaf,clay,bark,crown,strip,ages,sheet]
   log <session>
@@ -115,6 +118,8 @@ fn run(words: impl Iterator<Item = String>) -> Done {
         "dials" => dials(&root, &args),
         "check" => check(&root, &args),
         "init" => iterate::init(&root, &args),
+        "brief" => fit::amend(&root, &args),
+        "export" => fit::export(&root, &args),
         "patch" => iterate::patch(&root, &args),
         "eval" => iterate::eval(&root, &args),
         "log" => history::log(&root, &args),
