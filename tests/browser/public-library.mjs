@@ -34,7 +34,7 @@ try {
   await click("Show panel");
   await page.getByText(name + " · @studio · CC0").click();
   await page.getByText("Measured in June").waitFor();
-  await click("Library");
+  await click("Browse Library");
   await click("Community");
   await page.getByLabel("Search trees").fill(name);
   await dialog.locator(".shelf button").filter({ hasText: name }).click();

@@ -56,7 +56,7 @@ const key = "telperion.studio.v1";
 export function savedTrees(store: Storage): SavedTree[] {
   const list: unknown = JSON.parse(store.getItem(key) ?? "[]");
   if (!Array.isArray(list) || !list.every(item => typeof item?.name === "string" && typeof item.search === "string"))
-    throw Error("Cannot read My Trees");
+    throw Error("Cannot read Saved Looks");
   return list;
 }
 

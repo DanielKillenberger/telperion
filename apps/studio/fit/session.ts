@@ -210,7 +210,7 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
     if (local) return local.payload;
     if (params !== steps[head].params || !stage.stats || stage.working !== params || stage.busy || stage.error) throw Error("Wait for a successful build");
     const missing = uncited(steps[head]);
-    if (missing.length) throw Error("unsourced · " + missing.join(", ") + ". Cite the changes in Catalogue before export.");
+    if (missing.length) throw Error("unsourced · " + missing.join(", ") + ". Cite the changes in All Traits before export.");
     const {bounds,foliageInstances} = stage.stats;
     return {schema_revision:1,core_version:__FIT_CORE__,family:toFamily(params),
       age:params.family.age,seed:params.seed,metrics:{height:bounds.max[1]-bounds.min[1], foliageInstances},

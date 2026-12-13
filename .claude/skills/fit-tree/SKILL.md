@@ -8,7 +8,7 @@ From the repository root run `cargo build --profile ci -p telperion-tune`.
 Use `target/ci/tune` for every command below. Choose the user's session S.
 If new, write a brief with the requested base, age and seeds and run
 `tune init S --brief FILE --metrics-only`. Never overwrite an existing session.
-Have the user pair Studio → Fit with `node scripts/studio-bridge.mjs S`
+Have the user pair Studio → AI Fit with `node scripts/studio-bridge.mjs S`
 (add the exact HTTPS Studio origin for the public website).
 The bridge prints a pairing code locally. Keep it out of messages and logs.
 
@@ -30,9 +30,9 @@ The bridge prints a pairing code locally. Keep it out of messages and logs.
    physiology. Keep refusals by name. Inspect the resulting sheet and metrics.
 5. **revert_to_step** → `tune checkout S N`. A later patch branches from N.
 6. Return findings and proposed next changes via `tune brief S --reply TEXT`.
-   The user sees that answer, the patch and the tree in Fit. Repeat from 1.
+   The user sees that answer, the patch and the tree in AI Fit. Repeat from 1.
    Refresh HEAD for every correction, including changes made by hand.
-7. When the user is satisfied run `tune export S`. Preview the payload in Fit.
+7. When the user is satisfied run `tune export S`. Preview the payload in AI Fit.
    Never promote or publish a tree without a separate instruction.
 
 See docs/tuning-harness.md for the JSON shapes and errors.

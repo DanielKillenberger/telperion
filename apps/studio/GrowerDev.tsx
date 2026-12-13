@@ -51,7 +51,16 @@ import "./grower-dev.css";
 const BUILD_LIVE_MS = 80;
 const BUILD_SETTLE_MS = 250;
 
-export const tabs = ["Trees", "Explore", "Studio", "Catalogue", "Fit", "Light & Stage"] as const;
+export const tabs = ["Trees", "Blend", "Sculpt", "All Traits", "AI Fit", "Scene"] as const;
+
+const tabCues: Record<typeof tabs[number], string> = {
+  Trees: "Built-in species, community library, and saved looks",
+  Blend: "Morph between 2 or 3 species in continuous tree space",
+  Sculpt: "Curated controls for shape, bark, leaves, and fantasy",
+  "All Traits": "Search and fine-tune every engine parameter",
+  "AI Fit": "Fit a tree from research notes and reference photos",
+  Scene: "Lighting moods, atmosphere, and GPU diagnostics",
+};
 
 export function GrowerDev() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -148,7 +157,7 @@ export function GrowerDev() {
     if (working === edited) setRestore(edited);
   }, [working, edited]);
   const explorer = useExplorer(edited.seed);
-  const exploring = tab === "Explore";
+  const exploring = tab === "Blend";
   const params = exploring ? explorer.params : edited;
   /* A look's tree onto the dials, its seed into the seed box. */
   const applyLook = useCallback((next: GrowerParams) => {
@@ -225,7 +234,7 @@ export function GrowerDev() {
     }, exploring && lastBuildMs.current <= 50 ? 16 : BUILD_SETTLE_MS);
     return () => { window.clearTimeout(handle); cancelBuild?.(); };
 
-    /* Outside Explore, frame once off the first real tree. Avoid moving the
+    /* Outside Blend, frame once off the first real tree. Avoid moving the
        camera on each dial edit. A camera that re-frames whenever the
        tree changes size follows the height dial around the room while
        it is being dragged, which reads as the room moving rather than
@@ -311,7 +320,7 @@ export function GrowerDev() {
 
   const count = useMemo(() => exploring ? 0 : controls(params.preset).flatMap(g => g.controls)
     .filter(c => changed(c, params.family, params.preset)).length, [params, exploring]);
-  const tree = useMemo(() => exploring ? "Tree space" : params.library?.name ?? sourceTree(params)?.name, [params, exploring]) ?? look.opened?.name ?? "Custom tree";
+  const tree = useMemo(() => exploring ? "Tree-Space Blend" : params.library?.name ?? sourceTree(params)?.name, [params, exploring]) ?? look.opened?.name ?? "Custom tree";
   const pending = params !== working && !refused;
   const age = params.family.age;
   const issue = !ready && webGpuIssue(buildError);
@@ -349,30 +358,38 @@ export function GrowerDev() {
       </a>
     </header>
     <aside className="glass" id="drawer" hidden={!open} aria-label="Tree tools">
-      <div className="tabs">
-        {tabs.map(name => <button key={name} aria-pressed={tab === name} onClick={() => {
+      <div className="tabs" role="group" aria-label="Studio sections">
+        {tabs.map(name => <button key={name} title={tabCues[name]} aria-pressed={tab === name} onClick={() => {
           if (exploring && name !== tab) stageRef.current?.frameNext();
           setTab(name);
         }}>{name}</button>)}
       </div>
-      <div className="scroll" hidden={tab !== "Fit"}><Fit fit={fit}/></div>
-      <div className="scroll" key={tab} hidden={tab === "Fit"}>
-        {tab === "Trees" && <Library params={params} citations={fit.citations} select={next => {
-          applyLook(next);
-          setLinkError(null);
-          if (mobile) setOpen(false);
-        }}/>}
+      <p className="tab-cue">{tabCues[tab]}</p>
+      <div className="scroll" hidden={tab !== "AI Fit"}><Fit fit={fit}/></div>
+      <div className="scroll" key={tab} hidden={tab === "AI Fit"}>
         {tab === "Trees" && <TwoTrees seed={params.seed}/>}
-        {tab === "Trees" && <Trees state={look} params={params} apply={applyLook} select={loadPreset} count={count}/>}
+        {tab === "Trees" && <Trees state={look} params={params} apply={applyLook} select={loadPreset} count={count}
+          library={<Library params={params} citations={fit.citations} select={next => {
+            applyLook(next);
+            setLinkError(null);
+            if (mobile) setOpen(false);
+          }}/>}/>}
         {exploring && <Explorer model={explorer} take={() => {
           setParams(params);
           setSeedText(String(params.seed));
-          setTab("Studio");
+          setTab("Sculpt");
         }}/>}
-        {tab === "Studio" && <Studio params={params} setParams={setParams}/>}
-        {tab === "Catalogue" && <Dials params={params} setParams={setParams}/>}
-        {tab === "Light & Stage" && scene && <Lighting scene={scene} change={changeScene}/>}
-        <div hidden={tab !== "Light & Stage"}>
+        {tab === "Sculpt" && <Studio params={params} setParams={setParams}/>}
+        {tab === "All Traits" && <>
+          <div className="panel-head"><h2>All Traits</h2></div>
+          <Dials params={params} setParams={setParams}/>
+        </>}
+        {tab === "Scene" && (scene ? <Lighting scene={scene} change={changeScene}/> : <div className="panel-empty">
+          <h2>Lighting mood</h2>
+          <p>Lighting and atmosphere controls appear once the WebGPU stage is ready.</p>
+        </div>)}
+        <div className="panel-diagnostics" hidden={tab !== "Scene"}>
+          <h3 className="panel-kicker">Diagnostics</h3>
           <Telemetry stats={frameStats} timing={timing} measuring={measuring} run={runTiming}/>
         </div>
       </div>
@@ -384,14 +401,14 @@ export function GrowerDev() {
       progress={growing ?? (view === "leaf" && !stats?.foliageInstances ? "No foliage at this age" : null)} />}
     <div className="errors">
       {linkAlerts}
-      {fit.error && tab !== "Fit" && <div role="alert" className="glass">{fit.error}
+      {fit.error && tab !== "AI Fit" && <div role="alert" className="glass">{fit.error}
         <button onClick={() => fit.setError("")}>Dismiss</button></div>}
       {sceneError && <div role="alert" className="glass">{sceneError}
         <button onClick={() => setSceneError(null)}>Dismiss</button>
       </div>}
       {buildError && <div role="alert" className="glass">{buildError}
         {refused && <button className="accent" onClick={() => {
-          if (exploring) setTab("Studio");
+          if (exploring) setTab("Sculpt");
           applyLook({ ...restore });
           setBuildError(null);
           setRefused(false);

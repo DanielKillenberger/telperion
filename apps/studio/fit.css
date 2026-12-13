@@ -1,6 +1,8 @@
-.gd .tabs button { font-size:13px;padding:10px 5px }
 .fit { display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow-wrap:anywhere }
 .fit .line { justify-content:space-between }
+.fit label.fit-check { justify-content:flex-start;gap:10px;color:var(--muted);cursor:pointer }
+.fit .step-badge { font-size:12.5px;padding:3px 9px;border-radius:99px;background:#c3ff8c17;border:1px solid #c2ee9744 }
+.fit .fit-timeline-head { padding-top:12px;border-top:var(--rim) }
 .fit h2,.fit p,.fit ol { margin:0 }
 .fit p,.fit code,.fit label { font-size:13px;line-height:1.5 }
 .fit code,.fit a,.fit .line>span,.fit label { color:var(--accent) }

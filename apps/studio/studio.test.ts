@@ -3,9 +3,13 @@ import { renderToStaticMarkup as render } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PRESETS } from "telperion";
 import { AgeDial, position, years } from "./Dock";
+import { Explorer } from "./Explorer";
+import { Library } from "./Library";
 import { Lighting } from "./Lighting";
+import { Trees } from "./LookControls";
 import { tabs } from "./GrowerDev";
 import { Dials, Studio } from "./dials";
+import { blend, space } from "./tree-space";
 import { presetToParams } from "@telperion/render/family";
 import { normalizeAge, OPENING_PARAMS } from "@telperion/render/params";
 import { shownRows, writeRow } from "@telperion/render/rows";
@@ -31,14 +35,48 @@ describe("age on the dock and in links", () => {
 
 describe("drawer", () => {
   const editor = { params: OPENING_PARAMS, setParams: () => {} };
-  it("keeps sculpting separate from species, catalogue and stage", () => {
-    expect(tabs).toEqual(["Trees", "Explore", "Studio", "Catalogue", "Fit", "Light & Stage"]);
+  it("uses clear workflow tabs and keeps sculpting separate from species, traits and scene", () => {
+    expect(tabs).toEqual(["Trees", "Blend", "Sculpt", "All Traits", "AI Fit", "Scene"]);
     const html = render(createElement(Studio, editor));
     for (const title of ["Crown","Trunk","Branches","Bark","Leaves","Flowers","Fantasy"])
       expect(html).toContain("<summary>" + title + "</summary>");
     for (const path of ["/canopy/size","/traits/form/primaryRadiusM","/supernatural/enabled","/material/furrowStrength"])
       expect(html).toContain('id="gd-' + path + '"');
     expect(html).not.toContain("casterStride");
+  });
+  it("organizes Trees into Built-in Species, Community Library and Saved Looks", () => {
+    const library = createElement(Library, { params: OPENING_PARAMS, select: () => {} });
+    const html = render(createElement(Trees, {
+      state: { opened: null, error: null, dismiss: () => {} },
+      params: OPENING_PARAMS,
+      apply: () => {},
+      count: 0,
+      select: () => {},
+      library,
+    }));
+    expect(html).toContain("Built-in Species");
+    expect(html).toContain("Community Library");
+    expect(html).toContain("Browse Library");
+    expect(html).toContain("Publish to Library");
+    expect(html).toContain("Saved Looks");
+    expect(html.indexOf("Built-in Species")).toBeLessThan(html.indexOf("Community Library"));
+    expect(html.indexOf("Community Library")).toBeLessThan(html.indexOf("Saved Looks"));
+  });
+  it("labels Blend as Tree-Space Blend and routes transfer into Sculpt", () => {
+    const ids = ["oregon-white-oak", "norway-spruce", "silver-birch"];
+    const plane = space(ids.slice(0, 2));
+    const model = {
+      ids,
+      select: () => {},
+      weights: [0.5, 0.5],
+      move: () => {},
+      params: blend(plane, [0.5, 0.5], 1),
+      traits: plane.traits,
+    };
+    const html = render(createElement(Explorer, { model, take: () => {} }));
+    expect(html).toContain("Tree-Space Blend");
+    expect(html).toContain("Edit in Sculpt →");
+    expect(html).not.toContain("Take into Dials");
   });
   it("offers exact edits as well as sliders for sun and wind", () => {
     const scene = { sunAzimuth: 34.5, sunElevation: 12.5, windStrength: 0.125 };
@@ -63,7 +101,7 @@ describe("drawer", () => {
   });
 });
 
-describe("My Trees", () => {
+describe("Saved Looks", () => {
   it.each(PRESETS)("round trips $name with edited traits, age and seed and resets to its own preset", tree => {
     const base = presetToParams(tree);
     const family = writeRow({ ...base.family, age: 350 }, "/surface/flareRadius", 4.7);

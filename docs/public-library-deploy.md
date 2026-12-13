@@ -13,7 +13,7 @@ npx wrangler@4 d1 execute telperion-library --local --file /tmp/telperion-seed.s
 npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true
 ```
 
-Open the localhost address printed by Wrangler. In Trees choose Library or Publish to Library. Only loopback hosts with explicit LOCAL_DEV=true and no Turnstile secret skip verification.
+Open the localhost address printed by Wrangler. In Trees choose Browse Library or Publish to Library. Only loopback hosts with explicit LOCAL_DEV=true and no Turnstile secret skip verification.
 Run `BROWSER_URL=http://localhost:8788 node tests/browser/public-library.mjs` with the local port and Playwright Chromium installed to exercise the form, sharing, browsing and stale notice. This creates one local entry and holds GPU startup pending.
 
 ## Provision once
@@ -25,7 +25,7 @@ npx wrangler@4 d1 create telperion-library
 npx wrangler@4 r2 bucket create telperion-thumbs
 ```
 
-Skip creation for existing resources. Replace the zero database_id in wrangler.toml with the returned D1 UUID in the deployment checkout. Keep DB and THUMBS bound to the names shown. Use separate resources for preview environments. Apply and seed the production database explicitly.
+Skip creation for existing resources. Replace the zero database_id in wrangler.toml with the returned D1 UUID and commit it to master once the steps below are done; that switches CI to the functions deploy (Deploy from CI). Keep DB and THUMBS bound to the names shown. Use separate resources for preview environments. Apply and seed the production database explicitly.
 
 ```sh
 npx wrangler@4 d1 migrations apply telperion-library --remote
@@ -43,7 +43,25 @@ VITE_TURNSTILE_SITE_KEY='<public widget key>' npm run site:build
 npx wrangler@4 pages deploy dist-site --project-name telperion --branch master
 ```
 
-Leave LOCAL_DEV unset. To override limits, add string variables MAX_COMMUNITY_TREES and MAX_R2_BYTES in a top-level [vars] section before the first table in wrangler.toml. Defaults are 10,000 community entries and 1,073,741,824 bytes. Zero stops intake. Caps bound stored data, not request charges. Monitor D1 reads/writes, Workers and R2 operations and use edge rate controls for traffic spikes.
+The last command is what CI runs on every master change (below); run it by hand only for a deploy outside CI. Leave LOCAL_DEV unset. To override limits, add string variables MAX_COMMUNITY_TREES and MAX_R2_BYTES in a top-level [vars] section before the first table in wrangler.toml. Defaults are 10,000 community entries and 1,073,741,824 bytes. Zero stops intake. Caps bound stored data, not request charges. Monitor D1 reads/writes, Workers and R2 operations and use edge rate controls for traffic spikes.
+
+## Deploy from CI
+
+`.github/workflows/deploy-site.yml` deploys the site to production (the `master` branch of Pages project `telperion`, serving telperion.killenberger.com) after every green Tests run on a push to master. It checks out the commit that run tested, never master's tip, builds it with `npm run site:build` and runs `npx wrangler@4 pages deploy dist-site --project-name telperion --branch master`. One deploy runs at a time and none is cancelled mid-flight. To redeploy, run `gh workflow run deploy-site.yml -r master` (or another ref, which then becomes production).
+
+Add these in GitHub, Settings → Secrets and variables → Actions:
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `CLOUDFLARE_API_TOKEN` | secret | An API token with Account → Cloudflare Pages → Edit (add D1 → Edit once functions deploy) |
+| `CLOUDFLARE_ACCOUNT_ID` | secret | The Cloudflare account ID that owns project `telperion` |
+| `VITE_TURNSTILE_SITE_KEY` | variable (optional) | The public Turnstile widget key; unset builds the site without it |
+
+Without either secret the run fails before building, naming the missing one.
+
+A push touching only paths the Tests workflow ignores (`docs/`, `.flow/` and Markdown, apart from the test inputs `tests.yml` lists) starts no Tests run and so deploys nothing; dispatch a redeploy if one is needed.
+
+While `wrangler.toml` holds the all-zero `database_id`, the workflow copies `dist-site` to a directory with no `wrangler.toml` and no `functions/`, and deploys the static site alone. Once the provisioned D1 UUID replaces the zeros on master, the next deploy runs from the checkout, so Wrangler reads `wrangler.toml`'s D1 and R2 bindings and bundles `functions/`. Before committing that UUID, provision the database, bucket and Pages secrets as above and apply the migrations; the commit's deploy publishes the library API. Any other `database_id` value fails the run.
 
 ## Operate
 

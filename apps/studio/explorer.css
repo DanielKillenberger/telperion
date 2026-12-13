@@ -1,5 +1,3 @@
-.gd .tabs { padding:7px 6px }
-.gd .tabs button { padding:10px 5px;font-size:13px }
 .gd.exploring { --foot:74px }
 .weights {
   position:absolute;
@@ -13,8 +11,9 @@
   white-space:nowrap;
   pointer-events:none;
 }
-.exploring .scroll { display:flex;flex:1;min-height:0;padding:14px 16px 0 }
-.explorer { display:flex;flex-direction:column;gap:13px;width:100%;min-width:0 }
+.exploring .scroll:not([hidden]) { display:flex;flex:1;min-height:0;padding:14px 16px 0 }
+.explorer { display:flex;flex-direction:column;gap:12px;width:100%;min-width:0 }
+.explorer h2 { margin:0 }
 .modes button,.vertices select { flex:1 }
 .vertices { display:grid;gap:6px;grid-template-columns:minmax(0,1fr) }
 .vertices .line { min-width:0 }
@@ -74,12 +73,12 @@
   .exploring .weights { top:139px;bottom:auto;padding:4px 12px;gap:10px;font-size:12px }
   .gd.exploring .gd-canvas { margin-top:163px;height:calc(100% - 163px) }
   .gd.open.exploring .gd-canvas { height:calc(36% - 163px) }
-  .exploring .scroll { padding:10px 13px 0 }
+  .exploring .scroll:not([hidden]) { padding:10px 13px 0 }
   .explorer { gap:8px }
   .explorer :is(button,select) { padding-block:7px }
 }
 @media (max-width:370px),(max-height:750px) {
-  .exploring .scroll { display:block }
+  .exploring .scroll:not([hidden]) { display:block }
   .inspector { overflow:visible }
   .three { grid-template-columns:65px minmax(0,1fr) }
   .simplex { grid-area:auto;grid-column:1/-1;width:130px;justify-self:center }
