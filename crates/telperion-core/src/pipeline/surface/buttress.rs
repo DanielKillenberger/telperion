@@ -276,18 +276,18 @@ pub(crate) fn vertical_sag_8x(collars: &[TrunkCollar], y0: f64, y1: f64) -> f64 
     if dy <= 0.0 {
         return 0.0;
     }
-    let mut worst = 0.0_f64;
+    let mut sum_sq = 0.0_f64;
     for c in collars {
         let rise = f64::from(c.rise);
         if rise <= 0.0 || lo >= rise || hi <= 0.0 {
             continue;
         }
         // Subdivision splits `[lo, hi]` uniformly into pieces of vertical span `dy / pieces`.
-        // Because `v(y) = (1 - clamp(y / rise, 0, 1))²` is `C¹` at `y = rise` with global
-        // second derivative bounded by `2 / rise²` on `[0, ∞)`, `dy² · (2 amp / rise²)` bounds
-        // `8 × chord_sag` for every sub-piece overlapping `[0, rise]`.
-        let second_deriv = 2.0 * f64::from(c.amplitude) / (rise * rise);
-        worst = worst.max(dy * dy * second_deriv);
+        // Each rib `u_k(y) = c_k (1 - clamp(y / rise_k, 0, 1))²` satisfies `u_k'² = 2 u_k u_k''`
+        // on `[0, ∞)` with `u_k'' <= 2 amp_k / rise_k²`, so the L₂ combined profile
+        // `M(y) = ||u(y)||₂` satisfies `M'' <= √2 · ||u''||₂` for any overlapping ribs.
+        let term = dy * dy * (2.0 * f64::from(c.amplitude) / (rise * rise));
+        sum_sq += term * term;
     }
-    worst
+    std::f64::consts::SQRT_2 * sum_sq.sqrt()
 }

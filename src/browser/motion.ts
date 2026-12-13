@@ -10,8 +10,10 @@ import type { Vector } from "./leaf";
 
 /** Floats one packed limb pose holds, five `vec4` in this order: `baseRest`
  * (rest pivot, 1 / length), `baseWorld` (moved pivot, local gust), `baseQuat`
- * (the rotation its ancestors hand it, xyzw), `dir` (rest unit axis,
- * flexibility) and `bend` (its own bend as a rotation vector in radians). */
+ * (the rotation its ancestors hand it, xyzw), `dir` (rest unit axis, signed
+ * flexibility whose magnitude is the weight and whose negative sign selects
+ * ground-anchored `point.y` bending on surface-rooted trunks) and `bend` (its
+ * own bend as a rotation vector in radians). */
 export const POSE_FLOATS = 20;
 /** Floats per packed contact: `cx, cy, cz, radius, px, py, pz`. */
 const CONTACT_FLOATS = 7;

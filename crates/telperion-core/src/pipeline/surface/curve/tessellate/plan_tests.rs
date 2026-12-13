@@ -391,3 +391,83 @@ fn buttress_vertical_subdivision_holds_error_on_stretch_past_rise() {
         }
     }
 }
+
+#[test]
+fn buttress_vertical_subdivision_holds_error_for_overlapping_ribs() {
+    use crate::pipeline::surface::buttress::TrunkCollar;
+
+    let ppm = 1024.0;
+    let px_err = 0.5;
+    let max_vertical_m = 0.25 / ppm; // documented half-error vertical allowance (0.25 px)
+
+    // Case 1: two overlapping equal-rise ribs at ±0.15 rad on a 0.5 m stretch.
+    let configs: &[(&str, f64, Vec<TrunkCollar>)] = &[
+        (
+            "equal-rise overlap",
+            0.5,
+            vec![
+                TrunkCollar {
+                    dir_x: 0.15_f32.cos(),
+                    dir_z: 0.15_f32.sin(),
+                    sharpness: 6.25,
+                    amplitude: 0.0625,
+                    rise: 1.0,
+                },
+                TrunkCollar {
+                    dir_x: (-0.15_f32).cos(),
+                    dir_z: (-0.15_f32).sin(),
+                    sharpness: 6.25,
+                    amplitude: 0.0625,
+                    rise: 1.0,
+                },
+            ],
+        ),
+        (
+            "mixed-rise overlap",
+            0.5,
+            vec![
+                TrunkCollar {
+                    dir_x: 1.0,
+                    dir_z: 0.0,
+                    sharpness: 6.25,
+                    amplitude: 0.10,
+                    rise: 0.25,
+                },
+                TrunkCollar {
+                    dir_x: 1.0,
+                    dir_z: 0.0,
+                    sharpness: 6.25,
+                    amplitude: 0.10,
+                    rise: 4.0,
+                },
+            ],
+        ),
+    ];
+
+    for (label, len, collars) in configs {
+        let mut points = straight(2, *len);
+        for p in &mut points {
+            p.radius = 0.25;
+        }
+        let (mut curve, viewer) = taper_fixture(points, ppm);
+        curve.collars = collars.clone();
+        let plan = curve.plan(0, &viewer, px_err).unwrap();
+        let pieces = (plan.rings.len() - 1) as f64;
+        let eval_m = |y: f64| -> f64 {
+            let (m, _, _) =
+                crate::pipeline::surface::buttress::eval(&curve.collars, y, Vec3::X, Vec3::Z);
+            0.25 + m
+        };
+        for s in 0..(plan.rings.len() - 1) {
+            let y0 = *len * (s as f64) / pieces;
+            let y1 = *len * ((s + 1) as f64) / pieces;
+            let ym = 0.5 * (y0 + y1);
+            let err = (eval_m(ym) - 0.5 * (eval_m(y0) + eval_m(y1))).abs();
+            assert!(
+                err <= max_vertical_m + 1e-9,
+                "{label}: pieces={pieces}, piece {s} midpoint sag {:.4} px exceeded 0.25 px",
+                err * ppm
+            );
+        }
+    }
+}

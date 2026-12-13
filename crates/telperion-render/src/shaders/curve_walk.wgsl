@@ -158,12 +158,13 @@ fn cfg_buttress_sag(y0: f32, y1: f32) -> f32 {
     let lo = min(y0, y1);
     let hi = max(y0, y1);
     if (hi <= lo) { return 0.0; }
-    var worst = 0.0;
+    var sum_sq = 0.0;
     let n = min(cfg.collar_count, 16u);
     for (var k = 0u; k < n; k++) {
-        worst = max(worst, buttress_sag_term(cfg.collars[k].w, cfg.collar_rise[k].x, lo, hi));
+        let term = buttress_sag_term(cfg.collars[k].w, cfg.collar_rise[k].x, lo, hi);
+        sum_sq += term * term;
     }
-    return worst;
+    return 1.41421356 * sqrt(sum_sq);
 }
 
 fn sides(rho: f32, error: f32, b: f32, oval: f32) -> u32 {

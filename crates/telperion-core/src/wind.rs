@@ -38,7 +38,10 @@ pub struct LimbPose {
     pub base_world: [f32; 4],
     /// Inherited ancestor world rotation quaternion `(x, y, z, w)`.
     pub base_quat: [f32; 4],
-    /// Unit rest axis along the limb (xyz) and normalized flexibility weight (w).
+    /// Unit rest axis along the limb (xyz) and signed flexibility weight (w):
+    /// `|w|` is the normalized flexibility weight, and `w < 0` marks a
+    /// ground-anchored surface-rooted trunk whose cantilever coordinate `s`
+    /// uses `point.y` instead of `dot(rel, dir)` so `y <= 0` stays stationary.
     pub dir: [f32; 4],
     /// Local cantilever bend rotation vector in radians (xyz, in rest-limb space).
     pub bend: [f32; 4],

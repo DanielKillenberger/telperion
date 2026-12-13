@@ -87,20 +87,22 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool) 
     let around = p.binormal * c - p.normal * s;
     let phase = TAU * cfg.twist_rate * (p.along / cfg.height);
     var profile = 1.0;
-    var turn = 0.0;
+    var flute_turn = 0.0;
     if (cfg.lobes > 0u) {
         let a = f32(cfg.lobes) * (angle + phase);
         let depth = cfg.lobe_depth * mix(smoothstep(0.028, 0.115, p.radius), 1.0, smoothstep(0.075, 0.15, cfg.lobe_depth));
         profile = 1.0 + depth * cos(a);
-        turn = -depth * f32(cfg.lobes) * sin(a);
+        flute_turn = -depth * f32(cfg.lobes) * sin(a);
     }
+    var turn = flute_turn;
+    var oval_scale = 1.0;
     // Gravity / root-buttress ellipse and angular derivative, as in section::oval.
     let load_factor = select(oval_load(p.radius), root_oval_load(p.radius, p.centre.y), is_root);
     if (load_factor > 0.0) {
-        let oval = inverseSqrt(1.0 + load_factor * around.y * around.y);
-        let derivative = load_factor * around.y * radial.y * oval * oval * oval;
-        turn = turn * oval + profile * derivative;
-        profile *= oval;
+        oval_scale = inverseSqrt(1.0 + load_factor * around.y * around.y);
+        let derivative = load_factor * around.y * radial.y * oval_scale * oval_scale * oval_scale;
+        turn = turn * oval_scale + profile * derivative;
+        profile *= oval_scale;
     }
     var buttress = vec3<f32>(0.0);
     if (is_trunk && cfg.collar_count > 0u) {
@@ -110,8 +112,10 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool) 
     let width = r_eff * profile;
     let d_width_dtheta = buttress.y * profile + r_eff * turn;
     let tg = tangent(p);
-    let d_r_ds = slope + buttress.z * tg.y;
-    let normal = radial * width - around * d_width_dtheta - tg * (width * d_r_ds * profile);
+    let d_phase_ds = TAU * cfg.twist_rate / cfg.height;
+    let d_prof_ds = flute_turn * oval_scale * d_phase_ds;
+    let d_width_ds = (slope + buttress.z * tg.y) * profile + r_eff * d_prof_ds;
+    let normal = radial * width - around * d_width_dtheta - tg * (width * d_width_ds);
     return array(p.centre + radial * width, normalize(normal));
 }
 

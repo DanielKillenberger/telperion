@@ -6,7 +6,7 @@ struct LimbPose {
     base_rest: vec4<f32>,  // xyz = rest collar pivot, w = 1 / length
     base_world: vec4<f32>, // xyz = deformed world pivot, w = local gust [0..2.5]
     base_quat: vec4<f32>,  // xyzw = inherited ancestor world quaternion
-    dir: vec4<f32>,        // xyz = rest unit axis, w = depth flexibility weight
+    dir: vec4<f32>,        // xyz = rest unit axis, |w| = flexibility weight, w < 0 = ground-anchored trunk
     bend: vec4<f32>,       // xyz = local cantilever bend rotation vector (rad)
 };
 

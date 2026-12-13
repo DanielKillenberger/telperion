@@ -496,6 +496,7 @@ fn emit_ring_vertices(
 ) {
     let r_match = tube_radius_match(sides);
     let r = base_r * r_match;
+    let d_phase_ds = TAU * trees[tree_id].curve_shape.y * trees[tree_id].curve_shape.w;
     var load_factor = 0.20 * smoothstep(0.014, 0.075, base_r)
         + 0.36 * smoothstep(0.0, 0.04, trees[tree_id].curve_shape.x) * smoothstep(0.01, 0.04, base_r);
     if (is_surface_root && base_r > 0.0) {
@@ -510,18 +511,20 @@ fn emit_ring_vertices(
         let rad = frame[0] * ca + frame[1] * sa;
         let around = frame[1] * ca - frame[0] * sa;
         var prof = 1.0;
-        var turn = 0.0;
+        var flute_turn = 0.0;
         if (flute_d != 0.0) {
             let a = f32(lobes) * (angle + phase);
             prof = 1.0 + flute_d * cos(a);
-            turn = -flute_d * f32(lobes) * sin(a);
+            flute_turn = -flute_d * f32(lobes) * sin(a);
         }
+        var turn = flute_turn;
+        var oval_scale = 1.0;
         // Gravity ellipse and angular derivative, as in section::oval.
         if (load_factor > 0.0) {
-            let oval = inverseSqrt(1.0 + load_factor * around.y * around.y);
-            let derivative = load_factor * around.y * rad.y * oval * oval * oval;
-            turn = turn * oval + prof * derivative;
-            prof *= oval;
+            oval_scale = inverseSqrt(1.0 + load_factor * around.y * around.y);
+            let derivative = load_factor * around.y * rad.y * oval_scale * oval_scale * oval_scale;
+            turn = turn * oval_scale + prof * derivative;
+            prof *= oval_scale;
         }
         var buttress = vec3<f32>(0.0);
         if (collar_count > 0u) {
@@ -533,7 +536,9 @@ fn emit_ring_vertices(
         let nw = nr_eff * prof;
         let d_width_dtheta = (buttress.y * r_match) * prof + nr_eff * turn;
         let d_r_ds = slope + buttress.z * r_match * frame[2].y;
-        let nrm = normalize(rad * nw - around * d_width_dtheta - frame[2] * (nw * d_r_ds * prof));
+        let d_prof_ds = flute_turn * oval_scale * d_phase_ds;
+        let d_width_ds = d_r_ds * prof + nr_eff * d_prof_ds;
+        let nrm = normalize(rad * nw - around * d_width_dtheta - frame[2] * (nw * d_width_ds));
         let pos = p.centre + rad * w;
         write_vertex(v_start + k, pos, nrm, p.along, angle, w, clear, tree_id, local_limb);
     }

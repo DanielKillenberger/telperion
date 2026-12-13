@@ -456,6 +456,33 @@ fn trunk_buttress_swells_at_root_azimuth_recesses_in_valleys_and_has_exact_norma
         }
     }
 
+    // Active twisting flutes + trunk buttress: analytical normal matches finite difference
+    // across crest and flank because d(width)/ds includes the axial twist derivative of profile.
+    curve.height = 12.0;
+    curve.lobes = 6;
+    curve.lobe_depth = 0.1;
+    curve.twist_rate = 2.0;
+    for theta_t in [0.0, 0.22] {
+        let y = 0.25;
+        let p_mid = make_pt(y);
+        let (_, n_analytic) = curve.vertex(&p_mid, theta_t, 0.0, true, false);
+        let d_theta = (curve.vertex(&p_mid, theta_t + eps, 0.0, true, false).0
+            - curve.vertex(&p_mid, theta_t - eps, 0.0, true, false).0)
+            * (0.5 / eps);
+        let d_y = (curve.vertex(&make_pt(y + eps), theta_t, 0.0, true, false).0
+            - curve.vertex(&make_pt(y - eps), theta_t, 0.0, true, false).0)
+            * (0.5 / eps);
+        let n_fd = d_theta.cross(d_y).normalized();
+        assert!(
+            n_analytic.dot(n_fd) > 0.999999,
+            "twisted fluted buttress at theta={theta_t}: analytical {n_analytic:?} disagreed with fd {n_fd:?} (cos={:.6})",
+            n_analytic.dot(n_fd)
+        );
+    }
+    curve.lobes = 0;
+    curve.lobe_depth = 0.0;
+    curve.twist_rate = 0.0;
+
     // Non-trunk runs (branches and roots) never receive trunk buttress modulation.
     let (pos_branch, _) = curve.vertex(&p0, 0.0, 0.0, false, false);
     assert!((pos_branch.x - 0.30).abs() < 1e-12);

@@ -355,7 +355,7 @@ impl Curve {
         let around = p.binormal * cos - p.normal * sin;
         let phase = std::f64::consts::TAU * self.twist_rate * (p.along / self.height);
         let lobes = f64::from(self.lobes);
-        let (profile, turn) = if self.lobes == 0 {
+        let (profile, flute_turn) = if self.lobes == 0 {
             (1.0, 0.0)
         } else {
             let a = lobes * (angle + phase);
@@ -368,7 +368,7 @@ impl Curve {
             super::super::section::oval_load(p.radius, self.lobe_depth)
         };
         let (scale, derivative) = super::super::section::oval_with_load(load, radial.y, around.y);
-        let turn = turn * scale + profile * derivative;
+        let turn = flute_turn * scale + profile * derivative;
         let profile = profile * scale;
         let (b_m, b_dtheta, b_dy) = if trunk && !self.collars.is_empty() {
             super::super::buttress::eval(&self.collars, p.centre.y, radial, around)
@@ -379,8 +379,10 @@ impl Curve {
         let width = r_eff * profile;
         let d_width_dtheta = b_dtheta * profile + r_eff * turn;
         let tg = tangent(p);
-        let d_r_ds = slope + b_dy * tg.y;
-        let normal = radial * width - around * d_width_dtheta - tg * (width * d_r_ds * profile);
+        let d_phase_ds = std::f64::consts::TAU * self.twist_rate / self.height;
+        let d_prof_ds = flute_turn * scale * d_phase_ds;
+        let d_width_ds = (slope + b_dy * tg.y) * profile + r_eff * d_prof_ds;
+        let normal = radial * width - around * d_width_dtheta - tg * (width * d_width_ds);
         let pos = p.centre + radial * width;
         (pos, normal.normalized())
     }
