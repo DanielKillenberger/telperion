@@ -13,8 +13,9 @@ use std::collections::HashMap;
 
 /// How a tree's carried shoots are drawn: the turn in degrees of the wood
 /// at every joint inside a shoot, the most any eighth of a stretch turns
-/// from the one before it, the radius each shoot starts from as a share
-/// of its bearer's, on a branch and at a fork, and the thinnest wood.
+/// from the one before it, the radius a shoot's first internode ends at
+/// and the radius a fork's first ring is drawn at, each as a share of its
+/// bearer's, and the thinnest wood.
 struct Shape {
     turns: Vec<f64>,
     chord: f64,
@@ -63,12 +64,14 @@ fn shape(tree: &Tree, curve: &Curve) -> Shape {
         let p = &n[node.parent.unwrap() as usize];
         if p.kind != NodeKind::Twig {
             s.step.push(node.radius / p.radius);
-        } else if p.branch != node.branch {
-            s.fork.push(node.start_radius / p.radius);
         }
         let Some(&(a, b)) = into.get(&key(node.position)) else {
             continue;
         };
+        // A fork's first ring as it is drawn, socket and all.
+        if p.kind == NodeKind::Twig && p.branch != node.branch {
+            s.fork.push(a.radius / p.radius);
+        }
         // The cubic curve_walk.wgsl draws, an eighth at a time.
         let d = b.centre - a.centre;
         let (ta, tb) = (tangent(&a) * d.length(), tangent(&b) * d.length());

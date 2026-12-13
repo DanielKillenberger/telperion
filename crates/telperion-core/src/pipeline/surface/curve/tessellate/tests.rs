@@ -555,37 +555,46 @@ fn least_core(half: f64) -> usize {
     least
 }
 
-/// A shoot whose radius is seen keeps a dark core along a stroke of any
-/// slope, where the thin stroke left pixels with one sample in four: the
-/// beads of a shoot against the sky.
+/// A near view's stroke keeps a dark core along a line of any slope,
+/// where the thin stroke left pixels with one sample in four: the beads
+/// of a shoot against the sky.
 #[test]
-fn a_seen_shoots_stroke_fills_three_samples_of_a_pixel_all_along() {
-    assert_eq!(least_core(super::STROKE[0]), 1);
-    assert_eq!(least_core(super::STROKE[1]), 3);
-    assert!(least_core(super::STROKE[1] - 0.05) < 3);
+fn a_near_stroke_fills_a_pixels_samples_all_along() {
+    let [thin, wide, _, at, reach] = super::STROKE;
+    assert_eq!(least_core(thin), 1);
+    assert_eq!(least_core(reach), 2);
+    assert_eq!(least_core(wide), 3);
+    assert!(least_core(wide - 0.05) < 3);
+    // A birch tip, 0.45 mm, in the near view the renderer's tests hold,
+    // and a shoot whose radius is a quarter pixel there.
+    assert_eq!(least_core(super::stroke(at, 0.00045 * at)), 2);
+    assert_eq!(least_core(super::stroke(at, 0.25)), 3);
 }
 
-/// The stroke widens only where the radius is seen. Wood finer than that,
-/// every distant shoot, keeps the width it had, and no shoot is drawn
-/// wider for being thinner or wider against its radius than a finer one.
+/// The stroke widens only as the view nears. Wood of any radius keeps the
+/// width it had while a whole tree is in the frame, no stroke's edge
+/// stands more than the view's half pixel off its wood, and none stands
+/// for more wood, in metres, for being nearer.
 #[test]
-fn the_wider_stroke_leaves_fine_and_distant_wood_as_it_was() {
-    let [thin, wide, from, at] = super::STROKE;
-    let mut last = (0.0, f64::INFINITY);
-    for step in 1..=400 {
-        let seen = f64::from(step) * 0.005;
-        let half = super::stroke(seen).max(seen);
-        if seen <= from {
-            assert_eq!(half, thin);
+fn the_wider_stroke_leaves_far_wood_as_it_was() {
+    let [thin, wide, from, at, reach] = super::STROKE;
+    for radius in [0.0003, 0.00045, 0.001, 0.003, 0.009] {
+        let mut last = (0.0, f64::INFINITY);
+        for step in 1..=400 {
+            let pixels = f64::from(step);
+            let seen = radius * pixels;
+            let half = super::stroke(pixels, seen);
+            if pixels <= from {
+                assert_eq!(half, thin);
+            }
+            if pixels >= at {
+                assert_eq!(half, wide.min(seen + reach));
+            }
+            assert!(half.max(seen) - seen <= reach, "at {pixels} px/m");
+            assert!(half >= last.0 && half / pixels < last.1, "at {pixels} px/m");
+            last = (half, half / pixels);
         }
-        if seen >= at {
-            assert_eq!(half, wide.max(seen));
-        }
-        assert!(half >= last.0 && half / seen <= last.1, "at {seen} px");
-        last = (half, half / seen);
     }
-    // A whole tree in the frame: a 1 mm shoot at 40 pixels a metre.
-    assert_eq!(super::stroke(0.001 * 40.0), thin);
 }
 
 /// A ribbon's edges stand the stroke's half-width off its axis in a
@@ -625,7 +634,7 @@ fn a_ribbons_edges_stand_at_the_stroke() {
         let expected = if orthographic {
             0.0004
         } else {
-            super::stroke(seen).max(seen) / pixels
+            super::stroke(pixels, seen).max(seen) / pixels
         };
         let widest = (t.positions.chunks(3))
             .map(|p| f64::from(p[1]).abs())

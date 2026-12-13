@@ -2892,6 +2892,12 @@
     "reason": "A closed tube requires at least two rings to form a stretch; fewer rings emit zero vertices and indices when precomputing coarse wood buffer sizes (fn-389)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". min ( seen + STROKE [ 4 ] )",
+    "classification": "algorithm",
+    "reason": "A near view's stroke edge stands at most the view's half pixel off the wood's own silhouette (smooth-organic-twigs). It limits a drawn width, never the tree."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline.rs",
     "site": "if ! p . is_finite ( ) | | p < = 0 . 0 | | p > 1 . 0 {",
     "classification": "parameter",

@@ -63,6 +63,21 @@ fn packed_bases_touch_emitted_wood() {
     assert!(worst < 0.0005, "worst gap {worst} m");
 }
 
+/// A floor between none and the forest's prunes bare wood and keeps every
+/// run that bears, whichever of its internodes does.
+#[test]
+fn a_floor_between_prunes_no_wood_from_under_a_spray() {
+    for preset in [Preset::SilverBirch, Preset::NorwaySpruce] {
+        let mut f = preset.parameters();
+        f.age = 8.;
+        f.skeleton.seed = 101;
+        for floor in [0.0005, 0.001, 0.002, 0.004, 0.008] {
+            let gap = measure_bases(&f, preset, floor);
+            assert!(gap < 0.0005, "{preset:?} floor {floor}: gap {gap} m");
+        }
+    }
+}
+
 #[test]
 fn short_unforked_shoots_keep_attached_needles() {
     let preset = Preset::NorwaySpruce;
