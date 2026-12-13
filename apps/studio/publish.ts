@@ -28,9 +28,19 @@ export function payload(params: GrowerParams, fields: Fields, metrics: Record<st
   }, strict);
 }
 
-/** Draws the portrait and posts the tree to the Public Tree Library. */
+let posting = false;
+/** Whether a publication, from the dialog or an AI client, is being posted. */
+export const publishing = () => posting;
+
+/** Draws the portrait and posts the tree to the Public Tree Library, one tree at a time. */
 export async function publish(params: GrowerParams, fields: Fields, token: string, signal: AbortSignal, drawing?: () => void) {
+  if (posting) throw Error("Another publication is still being posted.");
   payload(params, fields, { buildMs: 0 });
+  posting = true;
+  try { return await post(params, fields, token, signal, drawing); } finally { posting = false; }
+}
+
+async function post(params: GrowerParams, fields: Fields, token: string, signal: AbortSignal, drawing?: () => void) {
   drawing?.();
   const { blob, buildMs } = await libraryJob(toFamily(params), true, signal);
   signal.throwIfAborted();

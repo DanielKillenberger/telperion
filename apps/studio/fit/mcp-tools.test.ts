@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { OPENING_PARAMS } from "@telperion/render/params";
 import type { LiveTool } from "../../../workers/mcp/src/protocol";
-import { aim } from "./camera";
+import { aim, pose } from "./camera";
 import { addResearch, EMPTY, missing, removeResearch, setMetadata } from "./draft";
 import { run, type Host } from "./mcp-tools";
 import { fakeStudio } from "./testing";
@@ -56,6 +56,11 @@ describe("Camera", () => {
     expect(() => aim(framed, { pitch: 95 }, bounds)).toThrow("bad-camera · pitch is 1…89 degrees");
     expect(() => aim(framed, { distance: 500 }, bounds)).toThrow("bad-camera · distance is 1.25…160.00 m");
     expect(() => aim(framed, { roll: 3 }, bounds)).toThrow("bad-camera · unknown field roll");
+    // The advertised range rounds inward, so both of its ends are accepted.
+    const odd = { ...framed, closest: 1.254, furthest: 160.009 };
+    const [near, far] = pose(odd)!.distance_range;
+    expect([near, far]).toEqual([1.26, 160]);
+    for (const distance of [near, far]) expect(aim(odd, { distance }, bounds).distance).toBe(distance);
   });
 });
 
@@ -81,7 +86,7 @@ describe("MCP tools", () => {
   });
 
   it("selects trees, sets basics and patches with shared or per-row citations", async () => {
-    const { host, log } = fakeStudio();
+    const { host, log, steps } = fakeStudio();
     expect(await go(host, "select_preset", { id: "norway-spruce" })).toMatchObject({ step: 1, tree: { preset: "norway-spruce" } });
     expect(await refusal(host, "select_preset", { id: "../x" })).toMatch(/^bad-id/);
     expect(await refusal(host, "select_preset", { id: "baobab" })).toBe("This library tree is unavailable.");
@@ -89,6 +94,7 @@ describe("MCP tools", () => {
     expect(log.reframes).toBe(2);
     await go(host, "set_tree_basics", { seed: 8 });
     expect(log.reframes).toBe(3);
+    expect((await run(host, "set_tree_basics", { age: 31 })).image).toBe(true);
     for (const [args, error] of [[{}, "empty-basics"], [{ age: 0 }, "bad-age"], [{ age: 2.5 }, "bad-age"], [{ seed: -1 }, "bad-seed"]] as const) {
       expect(await refusal(host, "set_tree_basics", args)).toMatch(new RegExp("^" + error));
     }
@@ -99,8 +105,14 @@ describe("MCP tools", () => {
     const timeline = (await go(host, "get_timeline")).steps;
     expect(timeline.at(-2)).toMatchObject({ note: "AI · denser", citations: { [wood]: "Wood Handbook, table 5-3a" } });
     expect(timeline.at(-1)).toMatchObject({ note: "AI · edit", citations: { [wood]: "Wood Handbook, table 5-3a", [shoot]: "Field notes, plot 4" } });
+    expect((await run(host, "apply_patch", { set: { [shoot]: 1.1 } })).image).toBe(true);
     expect(await refusal(host, "apply_patch", { set: { [shoot]: 1 }, citations: { [shoot]: "" } })).toMatch(/^invalid-research · Invalid citation/);
-    expect(await go(host, "revert_to_step", { step: 0 })).toMatchObject({ step: 0 });
+    // A shared source is held to the same library limit, so it cannot leave the tree unpublishable.
+    const head = steps.length;
+    expect(await refusal(host, "apply_patch", { set: { [wood]: 600 }, source: "x".repeat(513) })).toMatch(/^invalid-research · Invalid citation/);
+    expect(steps).toHaveLength(head);
+    const reverted = await run(host, "revert_to_step", { step: 0 });
+    expect(reverted).toMatchObject({ result: { step: 0 }, image: true });
   });
 
   it("moves the view, camera and scene without touching the timeline", async () => {
@@ -109,6 +121,13 @@ describe("MCP tools", () => {
     expect(log.frames).toBe(1);
     expect(await go(host, "set_view", { camera: { pitch: 60, distance: 40 } })).toMatchObject({ camera: { pitch: 60, distance: 40 } });
     expect(await refusal(host, "set_view", { view: "roots" })).toMatch(/^bad-view/);
+    // A refused camera leaves the view and the orbit where they were.
+    const before = host.camera();
+    for (const camera of ["under", { pitch: 95 }]) {
+      expect(await refusal(host, "set_view", { view: "leaf", camera })).toMatch(/^bad-camera/);
+      expect([host.view(), host.camera(), log.frames]).toEqual(["bare", before, 1]);
+    }
+    expect((await run(host, "set_view", { view: "whole" })).image).toBe(true);
     await go(host, "set_scene", { wind: 0.4, sun_elevation: 12, sun_color: [4, 3, 2] });
     expect(scene).toMatchObject({ windStrength: 0.4, sunElevation: 12, sunRed: 4, sunGreen: 3, sunBlue: 2 });
     expect(await refusal(host, "set_scene", { exposure: 2 })).toMatch(/^bad-scene · Unknown field exposure/);
@@ -134,6 +153,15 @@ describe("MCP tools", () => {
     expect((await go(host, "get_studio_state")).publish.published).toEqual({ id: "tree-1", url: "https://telperion.test/?tree=tree-1" });
     expect(await go(fakeStudio({ offline: true }).host, "publish_to_library", { common_name: "a", author: "b", licence: "c", confirm: true }))
       .toEqual({ status: "offline", error: "Publishing is offline." });
+  });
+
+  it("refuses a second publication, from either path, before reopening the form", async () => {
+    for (const human of [false, true]) {
+      const { host, log } = fakeStudio({ human });
+      log.busy = true;
+      expect(await refusal(host, "publish_to_library", { common_name: "a", author: "b", licence: "c", confirm: true })).toMatch(/^pending/);
+      expect([log.published, log.sent]).toEqual([0, []]);
+    }
   });
 
   it("leaves the human check to the person where Turnstile is on", async () => {

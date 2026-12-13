@@ -35,7 +35,7 @@ export function fakeStudio({ image = "data:image/webp;base64," + "A".repeat(4000
   let draft: Draft = EMPTY;
   const scene: SceneRow = { sunElevation: 30, sunAzimuth: 135, windStrength: 0, sunRed: 3, sunGreen: 2.8, sunBlue: 2.4 };
   const steps: Step[] = [branch([], 0, OPENING_PARAMS, "Starting tree")];
-  const log = { image, reframes: 0, frames: 0, published: 0, order: [] as string[], sent: [] as Fields[] };
+  const log = { image, reframes: 0, frames: 0, published: 0, busy: false, order: [] as string[], sent: [] as Fields[] };
   const host: Host = {
     tools: {
       head: () => head,
@@ -80,6 +80,7 @@ export function fakeStudio({ image = "data:image/webp;base64," + "A".repeat(4000
       if (offline) throw Error("Publishing is offline.");
       return { id: "tree-1", url: "https://telperion.test/?tree=tree-1" };
     },
+    busy: () => log.busy,
     visible: () => visible,
   };
   return { host, steps, log, scene };

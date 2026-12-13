@@ -12,7 +12,7 @@ import { payload, type Fields } from "../publish";
 import { sourceTree } from "../trees";
 import { aim, pose } from "./camera";
 import { addResearch, checkCitations, fields, missing, removeResearch, setMetadata, type Draft } from "./draft";
-import { applyPatch, changes, execute, getDials, type Citations, type Patch, type Step, type Tools } from "./tools";
+import { applyPatch, changes, execute, getDials, type Patch, type Step, type Tools } from "./tools";
 
 export interface Host {
   tools: Tools;
@@ -41,6 +41,8 @@ export interface Host {
   /** Opens Studio's Publish to Library form, filled from the draft. */
   openPublish(): void;
   send(fields: Fields): Promise<{ id: string; url: string }>;
+  /** Whether a publication, from the dialog or a tool, is being posted. */
+  busy(): boolean;
   /** False while the tab is hidden, where the browser pauses drawing. */
   visible(): boolean;
 }
@@ -117,13 +119,11 @@ function basics(host: Host, { age, seed }: Record<string, unknown>) {
 async function patch(host: Host, args: Record<string, unknown>) {
   const { set, source, citations = {}, note } = args;
   if (source !== undefined && typeof source !== "string") throw Error("bad-argument · source");
-  // Per-row citations are held to the library's rules before anything moves.
+  // Every citation, shared or per row, is held to the library's rules before anything moves.
   const given = checkCitations(citations);
-  const cite: Citations = {};
-  for (const path of Object.keys(set && typeof set === "object" ? set : {})) {
-    const text = given[path] ?? (source as string | undefined)?.trim();
-    if (text) cite[path] = text;
-  }
+  const shared = (source as string | undefined)?.trim();
+  const paths = Object.keys(set && typeof set === "object" ? set : {});
+  const cite = checkCitations(Object.fromEntries(paths.map(path => [path, given[path] ?? shared]).filter(([, text]) => text)));
   const { params, rows } = applyPatch(host.tools.params(), set as Patch, cite);
   for (const path of Object.keys(given)) if (path in (set as Patch)) rows[path] = given[path];
   const line = typeof note === "string" && note.trim() ? note.trim().slice(0, 200) : "edit";
@@ -132,16 +132,19 @@ async function patch(host: Host, args: Record<string, unknown>) {
 
 async function look(host: Host, { view, camera }: Record<string, unknown>) {
   if (view !== undefined && !VIEWS.includes(view as View)) throw Error("bad-view · View is whole, bare or leaf");
+  const bounds = host.live().stats?.bounds;
+  if (camera !== undefined) {
+    const base = host.camera();
+    if (!base || !bounds) throw Error("no-build · Wait for the first tree to be drawn");
+    aim(base, camera, bounds);
+  }
   if (view !== undefined && view !== host.view()) {
     host.setView(view as View);
     await host.settle();
   }
   if (camera === undefined) return;
-  const bounds = host.live().stats?.bounds;
   if (typeof camera === "string") host.frame();
-  const base = host.camera();
-  if (!base || !bounds) throw Error("no-build · Wait for the first tree to be drawn");
-  host.look(aim(base, camera, bounds));
+  host.look(aim(host.camera()!, camera, bounds!));
 }
 
 const SCENE: Record<string, string | [string, string, string]> = {
@@ -169,11 +172,12 @@ function scene(host: Host, args: Record<string, unknown>) {
 }
 
 const NAMES = ["common_name", "scientific_name", "tags", "author", "licence"];
-const posting = new WeakSet<Host>();
 
 async function publish(host: Host, args: Record<string, unknown>) {
   const { notes, sources, confirm } = args;
   if (confirm !== undefined && typeof confirm !== "boolean") throw Error("bad-argument · confirm");
+  // A publication outlives its call's deadline, and the dialog may be posting one.
+  if (host.busy()) throw Error("pending · A publication is still being posted");
   let draft = host.draft();
   const names = Object.fromEntries(NAMES.filter(k => args[k] !== undefined).map(k => [k, args[k]]));
   if (Object.keys(names).length) draft = setMetadata(draft, names);
@@ -197,9 +201,6 @@ async function publish(host: Host, args: Record<string, unknown>) {
   if (gaps.length) throw Error("not-ready · Missing " + gaps.join(", "));
   const { steps, head, stats } = host.live();
   if (params !== steps[head].params || !stats) throw Error("pending · Wait for the tree to finish growing");
-  // A publication outlives its call's deadline; a second waits for it.
-  if (posting.has(host)) throw Error("pending · A publication is still being posted");
-  posting.add(host);
   try {
     const published = await host.send(filled);
     host.setDraft({ ...host.draft(), published });
@@ -208,8 +209,6 @@ async function publish(host: Host, args: Record<string, unknown>) {
     const message = (error as Error).message;
     if (/offline|unavailable|fetch/i.test(message)) return { status: "offline", error: message };
     throw Error("publish-refused · " + message);
-  } finally {
-    posting.delete(host);
   }
 }
 
@@ -246,7 +245,7 @@ export async function run(host: Host, tool: LiveTool, args: Record<string, unkno
       const params = await host.open(args.id);
       host.reframe();
       await tools.apply(params, {}, "AI · start from " + (params.library?.name ?? sourceTree(params)?.name ?? args.id));
-      return { result: { ...step(), tree: state(host).tree } };
+      return { result: { ...step(), tree: state(host).tree }, image: true };
     }
     case "set_tree_basics": {
       const next = basics(host, args);
@@ -254,16 +253,16 @@ export async function run(host: Host, tool: LiveTool, args: Record<string, unkno
       if (next.family.age !== before.family.age || next.seed !== before.seed) host.reframe();
       const said = ["age", "seed"].filter(k => args[k] !== undefined).map(k => `${k} ${args[k]}`).join(", ");
       await tools.apply(next, {}, "AI · " + said);
-      return { result: { ...step(), age: next.family.age, seed: next.seed } };
+      return { result: { ...step(), age: next.family.age, seed: next.seed }, image: true };
     }
-    case "apply_patch": await patch(host, args); return { result: step() };
+    case "apply_patch": await patch(host, args); return { result: step(), image: true };
     case "revert_to_step":
       await execute({ tool: "revert_to_step", step: args.step as number }, tools, tools.head());
-      return { result: step() };
+      return { result: step(), image: true };
     case "add_research": host.setDraft(addResearch(host.draft(), args)); return { result: { research: state(host).research } };
     case "remove_research": host.setDraft(removeResearch(host.draft(), args)); return { result: { research: state(host).research } };
     case "set_tree_metadata": host.setDraft(setMetadata(host.draft(), args)); return { result: { metadata: state(host).metadata, publish: readiness(host) } };
-    case "set_view": await look(host, args); return { result: { view: host.view(), camera: pose(host.camera()) } };
+    case "set_view": await look(host, args); return { result: { view: host.view(), camera: pose(host.camera()) }, image: true };
     case "set_scene": scene(host, args); return { result: { scene: host.scene() } };
     case "capture_view": await look(host, args);
       return { result: { view: host.view(), camera: pose(host.camera()), step: tools.head(), metrics: metrics(host) }, image: true };

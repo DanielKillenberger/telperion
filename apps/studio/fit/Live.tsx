@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { SceneRow, View } from "@telperion/render";
 import type { Stage } from "@telperion/render/rust-stage";
 import type { Created } from "../../../workers/mcp/src/protocol";
-import { publish } from "../publish";
+import { publish, publishing } from "../publish";
 import { libraryTree } from "../trees";
 import type { DraftState } from "./draft";
 import { connect, mcpUrl, prompt, startSession, type Host, type Status } from "./mcp-client";
@@ -85,6 +85,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       get human() { return props.current.studio.human; },
       openPublish: () => props.current.studio.openPublish(),
       send: fields => publish(props.current.fit.tools.params(), fields, "", new AbortController().signal),
+      busy: publishing,
       visible: () => document.visibilityState !== "hidden",
     };
   });

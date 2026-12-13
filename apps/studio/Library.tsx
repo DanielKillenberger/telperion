@@ -121,7 +121,10 @@ function Publish({ params, citations, draft, locked, lock }: {
   const [token, verify] = useState("");
   const [attempt, reset] = useState(0);
   const [notice, tell] = useState("");
-  const [link, share] = useState("");
+  const [shared, share] = useState("");
+  // A tree an AI client publishes while this form is open ends the form too.
+  const [before] = useState(draft.draft.published);
+  const link = shared || (draft.draft.published !== before ? draft.draft.published?.url ?? "" : "");
   const [pending, sending] = useState(false);
   useEffect(() => {
     if (!sitekey || link) return;

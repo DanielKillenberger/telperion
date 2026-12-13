@@ -61,5 +61,6 @@ export function pose(orbit: Orbit | null) {
   if (!orbit) return null;
   const round = (v: number) => Math.round(v * 100) / 100;
   return { yaw: round(orbit.yaw / DEG), pitch: round(orbit.elevation / DEG), distance: round(orbit.distance),
-    target: orbit.target.map(round), distance_range: [round(orbit.closest), round(orbit.furthest)] };
+    target: orbit.target.map(round),
+    distance_range: [Math.ceil(orbit.closest * 100) / 100, Math.floor(orbit.furthest * 100) / 100] };
 }

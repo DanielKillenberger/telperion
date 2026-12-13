@@ -27,3 +27,15 @@
 - **Cost:** about 5 minutes, two failed runs and a probe.
 - **Removed:** a held run now launches Chromium without the GPU flags
   (`qa-live.mjs`); the full WebGPU run keeps them.
+
+## 13 Dec 2026, gate raced the round-6 edits (builder, Opus 5.5)
+
+- **Doing:** running `gate.py` in the background on af7378c07 while fixing
+  review round 6 in the same checkout.
+- **Hindered:** the gate keys its receipts on the commit but its typecheck and
+  node suite read the working tree, so it failed on a half-applied edit
+  (`publishing` not yet imported). The run proved nothing about either tree.
+- **Cost:** one 2-minute gate run.
+- **Would remove it:** running the gate only on a tree nobody is editing (my
+  error, not a repository gap); `gate.py` already refuses a tree dirty at
+  start, but cannot see edits made after it starts.

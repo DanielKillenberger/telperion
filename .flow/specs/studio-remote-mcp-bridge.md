@@ -143,6 +143,10 @@ package version bump, no CHANGELOG edit, no merge.
   `submission()`, builds the tree's bytes and posts with the Turnstile token.
   The MCP path sends an empty token, so a site with a Turnstile secret
   refuses it server-side as well; the tab never tries.
+  `publish.ts` posts one tree at a time: a second publication from either
+  path is refused, and `publish_to_library` is refused before it reopens a
+  dialog that is posting. A tree an AI client publishes while the dialog is
+  open turns the dialog into its link, so the open form cannot post it twice.
 - **Camera through the stage.** The render stage gains `orbit()` and
   `look(orbit)`, the orbit it already keeps; named shots are arithmetic on
   the framed orbit and the tree's bounds, with no renderer change.
