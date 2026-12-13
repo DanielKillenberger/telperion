@@ -37,6 +37,12 @@ export const SUITES = {
   'rust-render': { profile: 'ci', inputs: [CORE, RENDER] },
   // The small crates beside the binding: the glTF exporter tests with it.
   'rust-wasm': { profile: 'ci', inputs: [CORE, WASM, EXPORT] },
+  // The harness draws through the render crate, and its tests read the wasm
+  // crate's manifest to hold that nothing under it depends on it.
+  'rust-tune': {
+    profile: 'ci',
+    inputs: ['crates/telperion-tune', CORE, RENDER, `${WASM}/Cargo.toml`],
+  },
   node: {
     profile: 'release',
     inputs: [

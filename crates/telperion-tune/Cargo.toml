@@ -1,0 +1,21 @@
+[package]
+name = "telperion-tune"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "The species tuning harness: validate a row change, grow, measure, draw and keep the step. Never a dependency of core, render or wasm."
+
+[[bin]]
+name = "tune"
+path = "src/main.rs"
+
+[dependencies]
+telperion-core = { path = "../telperion-core", features = ["json"] }
+telperion-render = { path = "../telperion-render" }
+# float_roundtrip: a session reads back the metrics it wrote and compares
+# their numbers, so a parse has to return the double that was written.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+# The one device a process draws on is requested once, blocking.
+pollster = "1"
+# Reference images and an iteration's own stills are read back into a sheet.
+png = "0.18"

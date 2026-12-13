@@ -70,6 +70,10 @@ The format and the procedure are `docs/pr-format.md`. Every PR opened via the Fl
 
 A dispatched agent that reaches a review's round cap returns to the session that dispatched it; only the host session conducting the run resets a review counter (host, 2026-10-21; fn-301 recorded a worker resetting one).
 
+## Tuning harness
+
+`tune` (`crates/telperion-tune`) moves a species by hand: it checks a row change before anything grows, grows the tree, measures it, draws it and keeps the step in a session. It decides nothing and calls no model; the caller reads the reply and chooses. The runbook is `docs/tuning-harness.md`. The 26 `/traits/wood` physiology rows move only with a cited source; form, canopy, leaf, material and surface rows are fitted by eye (owner, 13 Dec 2026).
+
 ## Evidence retention
 
 Follow `docs/evidence-retention.md` when collecting or staging evidence. Keep final summaries and reusable verification sources; put raw run output in ignored `.flow/evidence/<spec>/raw/`. Inspect evidence count and size before a PR. Never remove executable test fixtures as if they were generated output. A closed spec keeps its spec, its summary and its verdict sheets, and loses its other working evidence unless something live still reads them ("Closed specs" in that doc; owner, 2026-10-24).
