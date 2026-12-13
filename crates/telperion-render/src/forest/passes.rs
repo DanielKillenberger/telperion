@@ -399,6 +399,7 @@ impl ForestRenderer {
         );
 
         // 4. Both cascades use the same resident wood and leaf ranks.
+        let posed = self.hero_pool.slots().any(|s| s.wind.contact_moved());
         let prepare = |state: &mut super::shadow_pack::ShadowState,
                        buffer: &crate::buffer::Owned,
                        light: Light,
@@ -411,6 +412,7 @@ impl ForestRenderer {
                 self.wind_revision,
                 self.wind_time,
                 &world_row,
+                posed,
                 light,
                 wide,
                 is_near,
@@ -780,7 +782,7 @@ impl ForestRenderer {
         for &id in heroes.iter() {
             self.glide_hero(id, windy);
             if let Some(slot) = self.hero_pool.get_mut(id) {
-                if windy {
+                if windy || slot.wind.touched() || !self.contacts.is_empty() {
                     if slot.wind_revision != self.wind_revision
                         || (slot.wind_time == 0.0 && self.wind_time != 0.0)
                     {
@@ -790,6 +792,7 @@ impl ForestRenderer {
                             world_row,
                             self.wind_time,
                             self.wind_revision,
+                            &self.contacts,
                         );
                     }
                 } else {
@@ -809,12 +812,16 @@ impl ForestRenderer {
         footprint: ShadowFootprint<'_>,
     ) -> Vec<usize> {
         let mut limb_ranges = vec![(0u32, 0u32); self.trees.len()];
+        // A limb range opens a tree's sway in the shaders: in calm, only a
+        // tree a contact has moved carries one.
+        let windy = self.scene.row().wind_strength > 0.0;
         let wind_entries: Vec<(usize, &[crate::wind::LimbPose])> = self
             .hero_pool
             .slots()
             .filter_map(|slot| {
                 let id = slot.tree_id;
-                (id < self.trees.len() && self.trees[id].hero_wind_blend > 0.0)
+                let swaying = windy || slot.wind.contact_moved();
+                (id < self.trees.len() && self.trees[id].hero_wind_blend > 0.0 && swaying)
                     .then(|| (id, slot.wind.poses()))
             })
             .collect();

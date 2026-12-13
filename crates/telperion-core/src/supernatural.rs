@@ -17,6 +17,8 @@ mod canopy;
 mod flowering;
 mod internode;
 mod leaf;
+mod light;
+pub use light::BloomLight;
 mod overrides;
 mod primary;
 pub use canopy::SupernaturalCanopy;
@@ -118,6 +120,8 @@ crate::catalogue::rows! {
             blend: Blend::Coupled,
             dial: LEGENDARY,
         },
+        #[cfg_attr(feature = "json", serde(default))]
+        pub light: BloomLight,
         pub material: SupernaturalMaterial,
         pub bloom: SupernaturalBloom,
         pub canopy: SupernaturalCanopy,
@@ -164,6 +168,7 @@ impl Supernatural {
         back_blue: Reflection::NONE.back_tint[2],
         margin_reflectance: 0.0,
         roughness: Reflection::NONE.roughness,
+        light: BloomLight::NONE,
         material: SupernaturalMaterial::NONE,
         bloom: SupernaturalBloom::NONE,
         canopy: SupernaturalCanopy::NONE,
@@ -200,6 +205,7 @@ impl Supernatural {
     /// Refuses the first of the group's rows off its bounds, whether or not
     /// the group is on.
     pub fn validate(&self) -> Result<()> {
+        catalogue::check(BloomLight::CHECKS, &self.light, Site::Supernatural)?;
         catalogue::check(Self::CHECKS, self, Site::Supernatural)?;
         catalogue::check(
             SupernaturalMaterial::CHECKS,
@@ -300,6 +306,7 @@ pub(crate) fn blend(a: &Family, b: &Family, t: f64) -> Supernatural {
         flowering: SupernaturalFlowering::NONE,
         internode: SupernaturalInternode::NONE,
         primary: SupernaturalPrimary::NONE,
+        light: from.light.blend(to.light, t),
         ..from
     };
     let rows = [

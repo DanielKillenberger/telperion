@@ -31,7 +31,7 @@ use crate::{
     pass::{self, Surface, Target, MULTISAMPLE},
     scene::{Scene, SceneRow, DEPTH_FORMAT},
     shadow::Shadow,
-    wind::WindGpu,
+    wind::{Contact, WindGpu},
     Camera, Timed,
 };
 
@@ -102,6 +102,8 @@ pub struct ForestRenderer {
     pub(super) wind_time: f32,
     pub(super) wind_revision: u64,
     wind_active: bool,
+    /// World-space spheres pressing on the forest (`set_contacts`).
+    pub(super) contacts: Vec<Contact>,
     pub(super) revision: u64,
     surface: Surface,
     pub(super) frame_failed: Arc<Mutex<Option<String>>>,
@@ -200,6 +202,7 @@ impl ForestRenderer {
             wind_time: 0.0,
             wind_revision: 0,
             wind_active: false,
+            contacts: Vec::new(),
             revision: 0,
             surface,
             frame_failed: Arc::default(),
@@ -556,7 +559,8 @@ impl ForestRenderer {
         let mut hero_updated = false;
         for slot in self.hero_pool.slots_mut() {
             if let Some(tree) = self.trees.get(slot.tree_id) {
-                if tree.update_hero_wind(slot, &self.gpu, &world_row, seconds, next_rev) {
+                let contacts = &self.contacts;
+                if tree.update_hero_wind(slot, &self.gpu, &world_row, seconds, next_rev, contacts) {
                     hero_updated = true;
                 }
             }

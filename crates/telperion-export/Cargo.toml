@@ -1,0 +1,10 @@
+[package]
+name = "telperion-export"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "glTF 2.0 binary (.glb) export of a grown Telperion tree: wood, foliage, an optional skinned rig and collision capsules."
+
+[dependencies]
+telperion-core = { path = "../telperion-core" }
+serde_json = "1"

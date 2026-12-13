@@ -4,8 +4,7 @@
  * `?look=<name>` opens a look (`look.ts`) on the dials once the page is
  * up, says where it comes from, and switches between it and the preset
  * under it in place. Which of the two is drawn is read off the dials, so
- * a dial, a preset or reset that moves them off both says so. Accepting
- * a run's tree stays `species <id> --accept`.
+ * a dial, a preset or reset that moves them off both says so.
  * ------------------------------------------------------------------ */
 
 import { useEffect, useState } from "react";
@@ -67,7 +66,7 @@ export function LookControls({ state, params, apply }: {
   return (
     <fieldset>
       <legend>look {opened.name}</legend>
-      <p className="gd-note">{from}. accept with species &lt;id&gt; --accept.</p>
+      <p className="gd-note">{from}.</p>
       <p role="status" className={shown === null ? "gd-note gd-warn" : "gd-note"}>{drawn}</p>
       <div className="gd-row">
         <button className="gd-button" type="button" aria-pressed={shown === "look"} onClick={() => show(opened.look)}>

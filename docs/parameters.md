@@ -2984,6 +2984,138 @@ How rough the back and the margin are as mirrors: low is a sharp glint, high a b
 - dormant: `enabled` off, or both reflectances zero
 - blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
+## `/supernatural/light`
+
+### `/supernatural/light/red`
+
+Red emission.
+
+- real, linear, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Supernatural site, rank 0, as invalid input `red`
+- dormant: group off, no flowers or emission zero
+- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+
+### `/supernatural/light/green`
+
+Green emission.
+
+- real, linear, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Supernatural site, rank 1, as invalid input `green`
+- dormant: group off, no flowers or emission zero
+- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+
+### `/supernatural/light/blue`
+
+Blue emission.
+
+- real, linear, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Supernatural site, rank 2, as invalid input `blue`
+- dormant: group off, no flowers or emission zero
+- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+
+### `/supernatural/light/strength`
+
+Peak floret radiance.
+
+- real, radiance, [0, 32], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Supernatural site, rank 3, as invalid input `strength`
+- dormant: group off, no flowers or emission zero
+- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+
+### `/supernatural/light/reach`
+
+Irradiance at the centre of the bloom.
+
+- real, gain, [0, 8], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Supernatural site, rank 4, as invalid input `reach`
+- dormant: group off, no flowers or emission zero
+- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+
+### `/supernatural/light/haze`
+
+Airlight along a full diameter.
+
+- real, gain, [0, 2], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Supernatural site, rank 5, as invalid input `haze`
+- dormant: group off, no flowers or emission zero
+- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+
+### `/supernatural/light/period`
+
+Seconds per cycle, zero for steady light.
+
+- real, seconds, [0, 86400], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Supernatural site, rank 6, as invalid input `period`
+- dormant: group off, no flowers or emission zero, period or depth zero
+- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+
+### `/supernatural/light/phase`
+
+Cycle offset.
+
+- real, turns, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Supernatural site, rank 7, as invalid input `phase`
+- dormant: group off, no flowers or emission zero, period or depth zero
+- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+
+### `/supernatural/light/depth`
+
+Fraction lost at minimum.
+
+- real, share, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Supernatural site, rank 8, as invalid input `depth`
+- dormant: group off, no flowers or emission zero, period or depth zero
+- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+
+### `/supernatural/light/shape`
+
+Sharpness of the raised cosine.
+
+- real, exponent increment, [0, 4], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Supernatural site, rank 9, as invalid input `shape`
+- dormant: group off, no flowers or emission zero, period or depth zero
+- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+
+### `/supernatural/light/drops`
+
+Falling drops per floret.
+
+- real, share, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Supernatural site, rank 10, as invalid input `drops`
+- dormant: group off, no flowers or emission zero, drops, speed or size zero
+- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+
+### `/supernatural/light/fallSpeed`
+
+Speed toward the ground.
+
+- real, m/s, [0, 20], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Supernatural site, rank 11, as invalid input `fallSpeed`
+- dormant: group off, no flowers or emission zero, drops, speed or size zero
+- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+
+### `/supernatural/light/dropSize`
+
+Radius of a drop.
+
+- real, metres, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Supernatural site, rank 12, as invalid input `dropSize`
+- dormant: group off, no flowers or emission zero, drops, speed or size zero
+- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+
 ## `/supernatural/material`
 
 ### `/supernatural/material/leafFrontRed`

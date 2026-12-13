@@ -1196,3 +1196,6 @@ fn first_lateral_and_relay_begin_at_vanishing_length() {
         );
     }
 }
+
+#[path = "old_tree_tests.rs"]
+mod old_tree;

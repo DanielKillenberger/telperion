@@ -1,0 +1,322 @@
+//! Longitudinal checks on the same annual session, in grower metres (+Z up).
+use super::super::{GrowthSession, ModelConstants};
+use crate::presets::Preset;
+
+fn session(p: Preset, seed: u64) -> GrowthSession {
+    GrowthSession::begin(
+        p.parameters().traits.to_traits(),
+        ModelConstants::default(),
+        seed,
+    )
+}
+
+fn measure(g: &GrowthSession) -> (f64, f64, f64, usize, usize, usize, f64) {
+    let a = g.arena();
+    let pose = g.try_sag().unwrap();
+    let n = a.segs.len();
+    let mut leafy = vec![false; n];
+    let mut length = vec![0.; n];
+    let mut end: Vec<_> = (0..n).collect();
+    let mut h = 0f64;
+    let mut low = f64::INFINITY;
+    let mut crown = 0f64;
+    let mut pitches = Vec::new();
+    let mut pooled = 0;
+    let mut clearance = f64::INFINITY;
+    for (i, s) in a.segs.iter().enumerate().rev() {
+        if !s.alive() {
+            continue;
+        }
+        h = h.max(pose.tips[i][2]);
+        low = low.min(pose.tips[i][2]);
+        if s.order > 0 {
+            let r = (s.section / std::f64::consts::PI).sqrt();
+            let surface = pose.bases[i][2].min(pose.tips[i][2]) - r;
+            assert!(surface > 0., "branch {i} intersects ground at {surface}");
+        }
+        leafy[i] |= a.seg_leaf_area(i) > 0.;
+        if i == 0 {
+            continue;
+        }
+        let p = s.parent as usize;
+        leafy[p] |= leafy[i];
+        length[i] += s.length;
+        if a.segs[p].order == s.order {
+            end[p] = end[i];
+            length[p] = length[i];
+        } else if s.order == 1 && leafy[i] && length[i] >= 1. {
+            let [x, y, z] = pose.bases[i];
+            let [u, v, w] = pose.tips[end[i]];
+            crown = crown.max(z);
+            pitches.push((w - z).atan2((u - x).hypot(v - y)).to_degrees());
+            let surface = w - (a.segs[end[i]].section / std::f64::consts::PI).sqrt();
+            clearance = clearance.min(surface);
+            pooled += usize::from(surface <= 0.251);
+        }
+    }
+    assert!(
+        leafy[0] && low > 0.,
+        "age {}: live foliage {}, minimum tip {low}",
+        g.committed(),
+        leafy[0]
+    );
+    if clearance.is_finite() {
+        eprintln!("lowest primary surface {clearance:.5}");
+    }
+    pitches.sort_by(f64::total_cmp);
+    let steep = pitches.iter().filter(|&&a| a < -60.).count();
+    let median = pitches.get(pitches.len() / 2).copied().unwrap_or_default();
+    (h, crown, median, steep, pitches.len(), pooled, low)
+}
+
+fn spruce(seed: u64) {
+    let mut g = session(Preset::NorwaySpruce, seed);
+    for y in [80, 250] {
+        g.grow_to(y);
+        let (h, crown, pitch, steep, count, pooled, low) = measure(&g);
+        eprintln!("spruce {seed}@{y} H {h:.3} crown {crown:.3} pitch {pitch:.2} steep {steep}/{count} pooled {pooled} min {low:.4}");
+        if y == 80 {
+            let reference = if seed == 1 { 28.543 } else { 26.146 };
+            assert!((h / reference - 1.).abs() < 0.1);
+        } else {
+            let pose = g.try_sag().unwrap();
+            let radius_above = |z: f64| {
+                pose.tips
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, t)| g.arena().segs[*i].alive() && t[2] >= z)
+                    .map(|(_, t)| t[0].hypot(t[1]))
+                    .fold(0., f64::max)
+            };
+            let radius = radius_above(0.);
+            let upper = radius_above(0.8 * h);
+            eprintln!("spruce {seed}@{y} radius {radius:.3} upper {upper:.3}");
+            assert!((4.0..=8.0).contains(&radius) && upper < radius);
+        }
+        assert!(crown >= 0.85 * h && pitch > -45. && steep * 2 < count && pooled == 0);
+    }
+    let grown = g.into_grown();
+    assert!(grown.max_eps_stock < 1e-11 && grown.max_eps_flow < 1e-11);
+}
+#[test]
+fn spruce_studio() {
+    spruce(1)
+}
+#[test]
+fn spruce_default() {
+    spruce(42)
+}
+
+#[test]
+fn palm_stands() {
+    let mut g = session(Preset::DatePalm, 42);
+    for y in [80, 160, 200, 250] {
+        g.grow_to(y);
+        let (h, ..) = measure(&g);
+        let p = g.try_sag().unwrap();
+        let top = p.tips.last().unwrap();
+        eprintln!("palm {y}: H {h:.3} tip {top:?}");
+        if y == 80 {
+            assert!((h / 29.416 - 1.).abs() < 0.1);
+        }
+        assert!(top[2] > top[0].hypot(top[1]) && h > 25.);
+    }
+}
+
+#[test]
+fn broadleaf_and_synthetic_crowns() {
+    // Height and highest leafy primary on efa323d19, metres at seed 42.
+    for (preset, base, crown) in [
+        (Preset::SilverBirch, 22.87, 18.04),
+        (Preset::OregonWhiteOak, 15.75, 13.67),
+        (Preset::EuropeanBeech, 16.80, 15.16),
+        (Preset::Ordinary, 17.54, 14.37),
+        (Preset::Telperion, 16.80, 15.16),
+        (Preset::Laurelin, 16.80, 15.16),
+    ] {
+        let mut g = session(preset, 42);
+        g.grow_to(80);
+        let metrics = measure(&g);
+        eprintln!("{preset:?} 80: {metrics:.3?}");
+        assert!((metrics.0 / base - 1.).abs() < 0.1);
+        assert!((metrics.1 / crown - 1.).abs() < 0.2 && metrics.4 > 0);
+        if matches!(preset, Preset::EuropeanBeech) {
+            g.grow_to(250);
+            let metrics = measure(&g);
+            eprintln!("{preset:?} 250: {metrics:.3?}");
+            assert!(metrics.0 > base && metrics.4 > 0);
+        }
+    }
+}
+
+fn mature_crown(preset: Preset) {
+    let mut g = session(preset, 42);
+    g.grow_to(250);
+    let metrics = measure(&g);
+    eprintln!("{preset:?} 250: {metrics:.3?}");
+    assert!(metrics.4 > 0);
+}
+
+#[test]
+fn oak_crown() {
+    mature_crown(Preset::OregonWhiteOak);
+}
+
+#[test]
+fn birch_crown() {
+    mature_crown(Preset::SilverBirch);
+}
+
+#[test]
+fn shade_retires_lower_apices_even_with_existing_leaves() {
+    use super::super::pass2::{run_pass2a_summer, run_pass2b_turnover};
+    use super::LightField;
+
+    let mut g = session(Preset::NorwaySpruce, 42);
+    g.grow_to(12);
+    let tr = g.traits();
+    let mc = ModelConstants::default();
+    let h = g
+        .arena()
+        .segs
+        .iter()
+        .map(|s| s.tip_v3()[2])
+        .fold(0., f64::max);
+    let r = tr.r_ls(h, &mc);
+    let n = tr.n_sap(13, &mc);
+    let tips: Vec<_> = g
+        .arena()
+        .segs
+        .iter()
+        .enumerate()
+        .filter(|(i, s)| {
+            s.alive()
+                && s.order > 0
+                && s.terminal_alive()
+                && s.tip_v3()[2] < h * 0.5
+                && g.arena().seg_leaf_area(*i) > 0.
+        })
+        .map(|(i, _)| i)
+        .collect();
+    let survivors = |light: &LightField| {
+        let mut a = g.arena().clone();
+        let summer = run_pass2a_summer(&mut a, light, h, r, n, tr, &mc);
+        run_pass2b_turnover(&mut a, &summer, light, h, r, n, 13, tr, &mc);
+        tips.iter().filter(|&&i| a.segs[i].terminal_alive()).count()
+    };
+    let deposits: Vec<_> = tips
+        .iter()
+        .map(|&i| (g.arena().segs[i].tip_v3(), 100.))
+        .collect();
+    assert!(survivors(&LightField::build(&[], tr.extinction_k)) > 0);
+    assert_eq!(survivors(&LightField::build(&deposits, tr.extinction_k)), 0);
+}
+
+#[test]
+fn descending_branch_skips_contact_when_its_fine_tip_is_clear() {
+    let g = session(Preset::NorwaySpruce, 42);
+    let mut tr = *g.traits();
+    tr.rho_green = 0.;
+    tr.leaf_wet_kg_m2 = 0.;
+    let mut a = g.arena().clone();
+    let mut check = |offset: f64| {
+        let s = &mut a.segs[0];
+        s.order = 1;
+        s.section = std::f64::consts::PI * 0.005f64.powi(2);
+        s.length = 0.2;
+        let tip_z = 0.255 + tr.fine_shoot_len_m + offset;
+        s.base = [0., 0., (tip_z + 0.999 * s.length) as f32];
+        s.heading = [(1. - 0.999f32.powi(2)).sqrt(), 0., -0.999];
+        s.tip = [s.heading[0] * s.length as f32, 0., tip_z as f32];
+        super::super::sag::sag_tree(&a, &tr).tips[0]
+    };
+    let above = check(1e-6);
+    let below = check(-1e-6);
+    assert!((below[0] - above[0]).abs() < 1e-6);
+}
+
+#[test]
+fn differentiation_and_annual_state_survive_blends_and_pauses() {
+    let a = Preset::EuropeanBeech.parameters();
+    let b = Preset::NorwaySpruce.parameters();
+    let mc = ModelConstants::default();
+    for t in [0., 0.25, 0.5, 0.75, 1.] {
+        let tr = crate::blend::families(&a, &b, t)
+            .unwrap()
+            .traits
+            .to_traits();
+        let leader = tr.differentiation(0, &mc);
+        let lateral = tr.differentiation(1, &mc);
+        assert_eq!(tr.planarity_at(leader), 0.);
+        assert!((tr.whorl_at(leader) - t).abs() < 1e-9);
+        assert!(tr.whorl_at(lateral) < 1e-9);
+        let mut one = GrowthSession::begin(tr, mc, 42);
+        one.grow_to(24);
+        let mut paused = GrowthSession::begin(tr, mc, 42);
+        paused.grow_to(12);
+        paused.release_growth_scratch();
+        paused.grow_to(24);
+        assert_eq!(one.try_sag().unwrap().tips, paused.try_sag().unwrap().tips);
+        let snap = paused.into_grown();
+        assert!(snap.max_eps_stock < 1e-11 && snap.max_eps_flow < 1e-11);
+    }
+}
+
+#[test]
+fn sustained_loading_settles_and_unloading_relaxes() {
+    use super::super::sag::{apply_annual_creep, SagScratch};
+    // A single horizontal beam in full light, without postural growth.
+    let g = session(Preset::NorwaySpruce, 42);
+    let mut tr = *g.traits();
+    tr.branch_readiness = 0.0;
+    let mut a = g.arena().clone();
+    let s = &mut a.segs[0];
+    s.order = 1;
+    s.base = [0., 0., 5.];
+    s.tip = [s.length as f32, 0., 5.];
+    s.heading = [1., 0., 0.];
+    s.side = [0., 1., 0.];
+    let mut strain = Vec::new();
+    let mut scratch = SagScratch::default();
+    let mut run = |tr: &_, years| {
+        for _ in 0..years {
+            apply_annual_creep(&mut a, g.last_light(), tr, 0.12, &mut strain, &mut scratch)
+                .unwrap();
+        }
+        a.segs[0].heading[2]
+    };
+    let settled = run(&tr, 100);
+    assert!(settled < -1e-4);
+    assert!((run(&tr, 100) - settled).abs() < 1e-5);
+    tr.rho_green = 0.;
+    tr.leaf_wet_kg_m2 = 0.;
+    assert!(run(&tr, 100).abs() < 1e-5);
+}
+
+#[test]
+fn overtaking_leader_shares_only_the_stem_below_its_insertion() {
+    use super::super::pass2::run_pass2a_summer;
+    let g = session(Preset::NorwaySpruce, 42);
+    let tr = g.traits();
+    let mc = ModelConstants::default();
+    let mut a = g.arena().clone();
+    let root = a.segs[0];
+    for (station, height) in [(0.5, 4.), (0.9, 2.), (0.25, 2.)] {
+        let mut branch = root;
+        branch.parent = 0;
+        branch.order = 1;
+        let z = root.length * station;
+        branch.base = [0., 0., z as f32];
+        branch.tip = [0., 0., height as f32];
+        branch.length = height - z;
+        branch.path_len = height;
+        branch.cohort_len = 0;
+        a.segs.push(branch);
+    }
+    let n = tr.n_sap(2, &mc);
+    let summer = run_pass2a_summer(&mut a, g.last_light(), 4., tr.r_ls(4., &mc), n, tr, &mc);
+    assert_eq!(summer.is_main, [true, true, false, false]);
+    let full = tr.apical_control.powi(2) * summer.path_sap_tip[0] * tr.c_wood_cr() / n;
+    assert!((summer.shared_renewal[2] / full - 0.5).abs() < 1e-12);
+    assert!((summer.shared_renewal[3] / full - 0.25).abs() < 1e-12);
+}

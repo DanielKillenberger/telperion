@@ -454,18 +454,19 @@ pub fn build_proposal(
                 }
 
                 let pa_lat = s.pa + pa_step_eff;
+                let axis = traits.differentiation(s.order, mc);
                 let (m_exp, l_lat, t_start) =
-                    traits.lateral_burst(s.pa, l_new, cand.l_cap, cand.g_val, mc);
+                    traits.lateral_burst(s.pa, axis, l_new, cand.l_cap, cand.g_val, mc);
                 if pa_lat < 1.0 && l_lat >= mc.min_flush_m {
                     let expected = m_exp * (1.0 - share);
                     let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_KEY, 999))
                         * std::f64::consts::TAU;
                     let ins_lat = traits.insertion_at(s.pa);
-                    let p_eff = traits.planarity_at(s.pa);
+                    let p_eff = traits.planarity_at(axis);
                     let bn_p = unit_or(cross(leader, frame), any_perp(leader));
                     let flank_p = unit_or(cross([0.0, 0.0, 1.0], leader), frame);
                     let phi_f = dot(flank_p, bn_p).atan2_fixed(dot(flank_p, frame));
-                    let whorl = traits.whorl_at(s.pa);
+                    let whorl = traits.whorl_at(axis);
                     for j in 0..expected.ceil() as u32 {
                         let lat_key = key_mix(s.key, u64::from(year), TAG_LAT_KEY, u64::from(j));
                         let bud = super::trait_curves::smoothstep(

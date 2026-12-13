@@ -308,6 +308,18 @@ impl WebRenderer {
         Ok(())
     }
 
+    /// Replaces the spheres pressing on the tree, packed seven floats each
+    /// (`cx, cy, cz, radius, px, py, pz`, push in the wind drag's units).
+    /// An invalid array is refused whole and the contacts held stay.
+    #[wasm_bindgen(js_name = setContacts)]
+    pub fn set_contacts(&self, packed: &[f32]) -> std::result::Result<(), JsError> {
+        let contacts = crate::Contact::unpack(packed).map_err(js_error)?;
+        let mut live = self.borrow()?;
+        live.renderer.set_contacts(&contacts);
+        live.redraw.ask();
+        Ok(())
+    }
+
     /// Where the camera stands and what it looks at, as JSON, or `null` before
     /// a tree has been submitted. The pose is solved from the bounds alone, so
     /// a browser frame and a headless still of one tree are one picture.
@@ -369,8 +381,13 @@ impl WebRenderer {
         let order = std::sync::atomic::Ordering::Relaxed;
         let failed = live.renderer.frame_error().is_some();
         let in_flight = live.drawing.load(order);
-        let wind_active =
-            live.renderer.scene().wind_strength > 0.0 && live.renderer.view() != View::Leaf;
+        let wind_active = (live.renderer.scene().wind_strength > 0.0
+            || live.renderer.wind_touched())
+            && live.renderer.view() != View::Leaf;
+        let light_active = live.renderer.light_moves();
+        if light_active {
+            live.redraw.ask();
+        }
         if wind_active {
             live.redraw.ask();
         } else if live.wind_origin_ms.is_some() {
@@ -381,15 +398,18 @@ impl WebRenderer {
         if !live.redraw.due(in_flight, failed) {
             return Ok(wind_active || live.redraw.pending() || failed || in_flight);
         }
-        if wind_active {
+        if wind_active || light_active {
             // Advance wind strictly when a frame is actually being drawn, using
             // the monotonic high-resolution performance clock to prevent jitter.
             let now = web_sys::window()
                 .and_then(|w| w.performance())
                 .map(|p| p.now())
                 .unwrap_or_else(js_sys::Date::now);
-            let origin = *live.wind_origin_ms.get_or_insert(now);
-            live.renderer.set_wind_time(((now - origin) * 0.001) as f32);
+            live.renderer.set_time(now * 0.001);
+            if wind_active {
+                let origin = *live.wind_origin_ms.get_or_insert(now);
+                live.renderer.set_wind_time(((now - origin) * 0.001) as f32);
+            }
         }
         live.draw(None).map_err(js_error)?;
         let whole = live.renderer.drew_whole();

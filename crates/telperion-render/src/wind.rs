@@ -6,8 +6,10 @@
 //! and quadratic aerodynamic drag (`F ∝ |V| V`), and composes parent-to-child
 //! cantilever rotations top-down into one flat GPU storage buffer (`LimbPose`).
 //!
-//! Completely dormant at `wind_strength == 0.0`: zero per-frame simulation,
-//! zero foliage mapping, and one 80-byte identity fallback pose on the device.
+//! Completely dormant at `wind_strength == 0.0` with no contact on the tree:
+//! zero per-frame simulation, zero foliage mapping, and one 80-byte identity
+//! fallback pose on the device. Contacts (`contact`) add their moment to the
+//! limbs they reach, in wind or in calm.
 
 use telperion_core::{
     foliage::Instances,
@@ -20,8 +22,11 @@ use crate::{
     device::Gpu,
 };
 
+mod contact;
 #[cfg(test)]
 mod tests;
+
+pub use contact::Contact;
 
 /// Per-limb deformed pose uploaded to the GPU (`80` bytes, `5 × vec4<f32>`).
 #[repr(C)]
@@ -192,6 +197,10 @@ pub struct WindSolver {
     /// Cached placements waiting for lazy mapping on first windy frame.
     pending_foliage: Option<Instances>,
     pending_organ: Option<Instances>,
+    /// Spheres pressing on the tree, in its own space.
+    contacts: Vec<Contact>,
+    /// A contact reached a limb and the motion it left has not settled.
+    contact_motion: bool,
     last_time: f32,
     active: bool,
 }
@@ -210,6 +219,8 @@ impl Default for WindSolver {
             },
             pending_foliage: None,
             pending_organ: None,
+            contacts: Vec::new(),
+            contact_motion: false,
             last_time: 0.0,
             active: false,
         }
@@ -313,6 +324,8 @@ impl WindSolver {
         self.bounds = bounds;
         self.pending_foliage = foliage.filter(|f| !f.is_empty()).cloned();
         self.pending_organ = organ.filter(|o| !o.is_empty()).cloned();
+        self.contacts.clear();
+        self.contact_motion = false;
         self.last_time = 0.0;
         self.active = false;
 
@@ -632,9 +645,35 @@ impl WindSolver {
         (foliage.map(map_one), organ.map(map_one))
     }
 
+    /// Replaces the spheres pressing on the tree (in its own space). They act
+    /// from the next `advance`; an empty set releases the limbs to spring back.
+    pub fn set_contacts(&mut self, contacts: &[Contact]) {
+        self.contacts.clear();
+        self.contacts.extend_from_slice(contacts);
+    }
+
+    /// Whether contacts are set or the motion they left is still settling,
+    /// so a calm tree must keep advancing.
+    pub fn touched(&self) -> bool {
+        !self.contacts.is_empty() || self.contact_motion
+    }
+
+    /// Whether a contact has moved the limbs and they have not settled, so
+    /// their poses are off rest even in calm.
+    pub fn contact_moved(&self) -> bool {
+        self.contact_motion
+    }
+
+    /// Wind returned to zero: back to exact rest poses, unless a contact is
+    /// moving the limbs, whose motion then settles to rest by itself.
+    pub fn calm(&mut self) -> bool {
+        !self.contact_motion && self.reset()
+    }
+
     /// Resets the solver back to exact rest poses when wind returns to zero.
     pub fn reset(&mut self) -> bool {
         self.last_time = 0.0;
+        self.contact_motion = false;
         if !self.active {
             return false;
         }
@@ -667,12 +706,14 @@ impl WindSolver {
         direction_rad: f32,
         gust: f32,
     ) {
-        if self.limbs.is_empty() || strength <= 0.0 {
+        let calm = strength <= 0.0;
+        if self.limbs.is_empty() || (calm && !self.contact_motion && !self.contact_reaches()) {
             return;
         }
         let t_local = seconds - lag;
         let dir = (direction_rad.cos(), direction_rad.sin());
-        let first_jump = !self.active && seconds > 0.1;
+        let first_jump = !calm && !self.active && seconds > 0.1;
+        let mut reached = false;
         let was_active = self.active;
         self.active = true;
 
@@ -684,7 +725,7 @@ impl WindSolver {
             let steps = ((span * 30.0).ceil() as u32).max(1);
             let dt = span / steps as f32;
             for k in 1..=steps {
-                self.substep(dt, start + dt * k as f32, strength, dir, gust);
+                reached |= self.substep(dt, start + dt * k as f32, strength, dir, gust);
             }
         } else {
             let mut dt = if was_active {
@@ -703,13 +744,49 @@ impl WindSolver {
                 t_local - dt
             };
             for k in 1..=steps {
-                self.substep(sub_dt, t0 + sub_dt * k as f32, strength, dir, gust);
+                reached |= self.substep(sub_dt, t0 + sub_dt * k as f32, strength, dir, gust);
             }
         }
         self.last_time = t_local;
+        if reached {
+            self.contact_motion = true;
+        } else if !calm {
+            self.contact_motion = false;
+        } else if self.settled() {
+            self.reset();
+        }
     }
 
-    fn substep(&mut self, dt: f32, t: f32, strength: f32, dir: (f32, f32), gust: f32) {
+    /// Whether any contact reaches a limb where it stands now.
+    fn contact_reaches(&self) -> bool {
+        !self.contacts.is_empty()
+            && self.limbs.iter().any(|l| {
+                let len = 1.0 / l.inv_len;
+                contact::moment(
+                    &self.contacts,
+                    l.base_world,
+                    l.base_quat,
+                    l.dir,
+                    l.bend,
+                    len,
+                    1.0,
+                )
+                .is_some()
+            })
+    }
+
+    /// Whether every limb is within a tenth of a milliradian of rest and
+    /// slower than a milliradian a second: half a millimetre at the tip of a
+    /// 5 m bough, so the snap to exact rest cannot be seen.
+    fn settled(&self) -> bool {
+        self.limbs
+            .iter()
+            .all(|l| l.bend.len_sq() < 1e-8 && l.vel.len_sq() < 1e-6)
+    }
+
+    /// One integration step; returns whether a contact reached any limb.
+    fn substep(&mut self, dt: f32, t: f32, strength: f32, dir: (f32, f32), gust: f32) -> bool {
+        let mut reached = false;
         for &idx in &self.order {
             let i = idx as usize;
             let parent = self.limbs[i].parent;
@@ -738,12 +815,32 @@ impl WindSolver {
 
             // Evaluate local wind drag at the limb's world midpoint and convert into rest space.
             let mid_world = base_world.add(base_quat.rotate(limb.dir.scale(0.5 / limb.inv_len)));
-            let (force_world, local_gust) = turbulent_wind(mid_world, t, strength, dir, gust);
+            let (force_world, local_gust) = if strength > 0.0 {
+                turbulent_wind(mid_world, t, strength, dir, gust)
+            } else {
+                (V3::ZERO, 0.0)
+            };
             let force_local = base_quat.conj().rotate(force_world);
 
             // Torque axis `dir × F` bends the limb strictly downwind without stretch.
             let torque = limb.dir.cross(force_local).scale(limb.compliance);
-            let target = saturate_vec(torque, limb.max_rad);
+            let len = 1.0 / limb.inv_len;
+            let pushed = contact::moment(
+                &self.contacts,
+                base_world,
+                base_quat,
+                limb.dir,
+                limb.bend,
+                len,
+                limb.compliance,
+            );
+            let target = match pushed {
+                Some(m) => {
+                    reached = true;
+                    contact::saturate(torque, m, limb.max_rad)
+                }
+                None => saturate_vec(torque, limb.max_rad),
+            };
 
             // Semi-implicit Euler on underdamped second-order spring-damper ODE:
             //   θ'' = ω0^2 * (target - θ) - 2 ζ ω0 θ'
@@ -762,6 +859,7 @@ impl WindSolver {
             pose.base_quat = base_quat.arr();
             pose.bend = [limb.bend.0, limb.bend.1, limb.bend.2, 0.0];
         }
+        reached
     }
 
     pub fn poses(&self) -> &[LimbPose] {

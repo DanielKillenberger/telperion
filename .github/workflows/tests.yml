@@ -3,9 +3,7 @@ name: Tests
 # A push or pull request that touches only flow bookkeeping, documentation or
 # markdown starts no run. The paths listed after the exclusions are test inputs
 # that live under those trees: the species profiles and the benchmark protocol
-# the core tests read, the spec the citation parser is tested on, the
-# parameter reference the core tests hold to the catalogue, and the
-# catalogue, whose generated pages are markdown the structure check gates.
+# and the parameter reference the core tests read.
 #
 # Every run also builds the package once, tests that tarball and uploads it.
 # A green run on master is what release.yml publishes from; this workflow
@@ -21,9 +19,7 @@ on:
       - '.flow/evidence/fn9/profiles.json'
       - '.flow/evidence/fn34/profiles.json'
       - '.flow/evidence/fn19/protocol.json'
-      - '.flow/specs/fn-11-growth-over-time.md'
       - 'docs/parameters.md'
-      - 'catalogue/**'
   pull_request:
     paths:
       - '**'
@@ -33,9 +29,7 @@ on:
       - '.flow/evidence/fn9/profiles.json'
       - '.flow/evidence/fn34/profiles.json'
       - '.flow/evidence/fn19/protocol.json'
-      - '.flow/specs/fn-11-growth-over-time.md'
       - 'docs/parameters.md'
-      - 'catalogue/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -71,13 +65,11 @@ jobs:
       rust-core: ${{ steps.rust-core.outputs.cache-hit == 'true' }}
       rust-render: ${{ steps.rust-render.outputs.cache-hit == 'true' }}
       rust-wasm: ${{ steps.rust-wasm.outputs.cache-hit == 'true' }}
-      rust-jev: ${{ steps.rust-jev.outputs.cache-hit == 'true' }}
       node: ${{ steps.node.outputs.cache-hit == 'true' }}
-      rust-all: ${{ steps.rust-core.outputs.cache-hit == 'true' && steps.rust-render.outputs.cache-hit == 'true' && steps.rust-wasm.outputs.cache-hit == 'true' && steps.rust-jev.outputs.cache-hit == 'true' }}
+      rust-all: ${{ steps.rust-core.outputs.cache-hit == 'true' && steps.rust-render.outputs.cache-hit == 'true' && steps.rust-wasm.outputs.cache-hit == 'true' }}
       rust-core-key: ${{ steps.keys.outputs.rust-core }}
       rust-render-key: ${{ steps.keys.outputs.rust-render }}
       rust-wasm-key: ${{ steps.keys.outputs.rust-wasm }}
-      rust-jev-key: ${{ steps.keys.outputs.rust-jev }}
       node-key: ${{ steps.keys.outputs.node }}
     steps:
       - uses: actions/checkout@v7
@@ -85,7 +77,7 @@ jobs:
       - id: keys
         name: Compute the receipt keys
         run: |
-          for suite in rust-core rust-render rust-wasm rust-jev node; do
+          for suite in rust-core rust-render rust-wasm node; do
             echo "$suite=$(node scripts/ci-key.mjs "$suite")" >> "$GITHUB_OUTPUT"
           done
 
@@ -107,12 +99,6 @@ jobs:
           path: ${{ runner.temp }}/receipts/rust-wasm
           key: ${{ steps.keys.outputs.rust-wasm }}
           lookup-only: true
-      - id: rust-jev
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ runner.temp }}/receipts/rust-jev
-          key: ${{ steps.keys.outputs.rust-jev }}
-          lookup-only: true
       - id: node
         uses: actions/cache/restore@v6
         with:
@@ -126,7 +112,6 @@ jobs:
             rust-core ${{ steps.keys.outputs.rust-core }} ${{ steps.rust-core.outputs.cache-hit == 'true' }}
             rust-render ${{ steps.keys.outputs.rust-render }} ${{ steps.rust-render.outputs.cache-hit == 'true' }}
             rust-wasm ${{ steps.keys.outputs.rust-wasm }} ${{ steps.rust-wasm.outputs.cache-hit == 'true' }}
-            rust-jev ${{ steps.keys.outputs.rust-jev }} ${{ steps.rust-jev.outputs.cache-hit == 'true' }}
             node ${{ steps.keys.outputs.node }} ${{ steps.node.outputs.cache-hit == 'true' }}
         run: |
           while read -r suite key hit; do
@@ -139,8 +124,7 @@ jobs:
   # Each Rust crate without a receipt runs under cargo-nextest on standard
   # runners (.github/actions/nextest): the core crate as four count partitions
   # of its tests, chosen from the runner's per-test times, the render crate
-  # whole, and the small crates (wasm, field, the tree space's engine, jev)
-  # together. A crate's receipt is saved in
+  # whole, and the Wasm crate with the glTF exporter. A crate receipt is saved in
   # rust-receipts when every job of that crate is green.
   core:
     name: core ${{ matrix.partition }}/4
@@ -188,23 +172,21 @@ jobs:
         with:
           packages: telperion-render
 
-  wasm-jev:
-    name: wasm, field and jev
+  wasm:
+    name: wasm
     needs: receipts
-    if: needs.receipts.outputs.rust-wasm != 'true' || needs.receipts.outputs.rust-jev != 'true'
+    if: needs.receipts.outputs.rust-wasm != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/nextest
         with:
-          packages: >-
-            ${{ needs.receipts.outputs.rust-wasm != 'true' && 'telperion-wasm' || '' }}
-            ${{ needs.receipts.outputs.rust-jev != 'true' && 'telperion-jev' || '' }}
+          packages: telperion-wasm telperion-export
 
   # Reached whatever the crate jobs did; a crate's receipt is written only
   # when its jobs succeeded and it had none, so a red crate saves nothing.
   rust-receipts:
-    needs: [receipts, core, core-plan, render, wasm-jev]
+    needs: [receipts, core, core-plan, render, wasm]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -213,8 +195,7 @@ jobs:
           RECEIPTS: |-
             rust-core ${{ needs.receipts.outputs.rust-core-key }} ${{ needs.receipts.outputs.rust-core }} ${{ needs.core.result == 'success' && needs.core-plan.result == 'success' && 'success' || 'failure' }}
             rust-render ${{ needs.receipts.outputs.rust-render-key }} ${{ needs.receipts.outputs.rust-render }} ${{ needs.render.result }}
-            rust-wasm ${{ needs.receipts.outputs.rust-wasm-key }} ${{ needs.receipts.outputs.rust-wasm }} ${{ needs.wasm-jev.result }}
-            rust-jev ${{ needs.receipts.outputs.rust-jev-key }} ${{ needs.receipts.outputs.rust-jev }} ${{ needs.wasm-jev.result }}
+            rust-wasm ${{ needs.receipts.outputs.rust-wasm-key }} ${{ needs.receipts.outputs.rust-wasm }} ${{ needs.wasm.result }}
         run: |
           mkdir -p "$RUNNER_TEMP/receipts"
           while read -r suite key hit result; do
@@ -236,16 +217,11 @@ jobs:
         with:
           path: ${{ runner.temp }}/receipts/rust-render
           key: ${{ needs.receipts.outputs.rust-render-key }}
-      - if: needs.receipts.outputs.rust-wasm != 'true' && needs.wasm-jev.result == 'success'
+      - if: needs.receipts.outputs.rust-wasm != 'true' && needs.wasm.result == 'success'
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/receipts/rust-wasm
           key: ${{ needs.receipts.outputs.rust-wasm-key }}
-      - if: needs.receipts.outputs.rust-jev != 'true' && needs.wasm-jev.result == 'success'
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/receipts/rust-jev
-          key: ${{ needs.receipts.outputs.rust-jev-key }}
 
   node:
     needs: receipts

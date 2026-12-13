@@ -8,6 +8,8 @@ pub use family::Family;
 
 pub mod blend;
 pub mod capability;
+#[cfg(feature = "geometry")]
+pub mod colliders;
 pub mod envelope;
 pub mod material;
 pub mod math;
