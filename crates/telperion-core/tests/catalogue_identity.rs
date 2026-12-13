@@ -14,10 +14,11 @@
 //! is `git log -- crates/telperion-core/tests/catalogue_identity.rs`.
 use telperion_core::{blend, params, presets::Preset, Family};
 
-const PRESETS: [Preset; 8] = [
+const PRESETS: [Preset; 9] = [
     Preset::Ordinary,
     Preset::OregonWhiteOak,
     Preset::NorwaySpruce,
+    Preset::ScotsPine,
     Preset::EuropeanBeech,
     Preset::SilverBirch,
     Preset::DatePalm,
@@ -73,7 +74,8 @@ fn every_preset_is_the_family_it_was() {
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
-        10_275_201_574_052_662_292,
+        // species-scots-pine includes the pine table and served identity.
+        6_198_573_015_847_692_749,
         "{}",
         digest(&text)
     );
@@ -149,7 +151,8 @@ fn every_walk_is_the_walk_it_was() {
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
-        13_220_119_826_820_920_391,
+        // species-scots-pine adds the walks to the new table.
+        7_278_007_132_786_871_286,
         "{}",
         digest(&text)
     );
@@ -293,4 +296,12 @@ fn a_rosette_divergence_is_one_turn() {
         let refused = format!("{:?}", f.validate());
         assert!(refused.contains("rosette divergence"), "{bad}: {refused}");
     }
+}
+
+#[test]
+fn scots_pine_has_a_stable_botanical_identity() {
+    let pine = Preset::from_id("scots-pine").unwrap();
+    assert_eq!(pine, Preset::ScotsPine);
+    assert_eq!(pine.profile_id(), Some("scots-pine"));
+    assert!(params::CATALOGUE.contains(&(9, "scots-pine", "Scots pine", "Pinus sylvestris")));
 }

@@ -11,10 +11,11 @@ use telperion_core::{
     presets::{Family, Preset},
 };
 
-const IDS: [&str; 7] = [
+const IDS: [&str; 8] = [
     "ordinary",
     "oregon-white-oak",
     "norway-spruce",
+    "scots-pine",
     "european-beech",
     "silver-birch",
     "telperion",
@@ -81,7 +82,7 @@ const SWEEP_NODES: usize = 8_000;
 // with the rest of the scaffold; the birch (fn-213) moves the envelope, the
 // clump, the peel, the curtain and the twig length, so the sweep walks
 // those. Every preset is now an engine preset, so every pair is walked.
-const HELD: [&str; 150] = [
+const HELD: [&str; 147] = [
     "/bloom/florets",
     "/bloom/rachis",
     "/bloom/droop",
@@ -158,8 +159,6 @@ const HELD: [&str; 150] = [
     "/material/barkReflectance",
     "/material/leafReflectance",
     "/material/plateFurrowWidth",
-    "/material/upperBarkHeight",
-    "/material/upperBarkSpan",
     "/canopy/maxInstances",
     "/element/card",
     "/element/cup",
@@ -239,8 +238,6 @@ const HELD: [&str; 150] = [
     "/traits/wood/rLsHHi",
     "/traits/wood/rLsHLo",
     "/traits/wood/sapwoodResp",
-    // crown-maturation-and-self-pruning: no shipped preset relaxes its leader.
-    "/traits/form/apicalRelax",
 ];
 
 fn family(id: &str) -> Family {
