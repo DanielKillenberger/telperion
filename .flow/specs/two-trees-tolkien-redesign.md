@@ -44,3 +44,13 @@ The existing bloom surface already spans 0.24 m upright sprays of four flowers o
 ## Digest
 
 [inferred] Use seed 1 and repeatable camera poses. Distinguish the pair through growth and organ geometry. Verify the pair, details, Studio and unchanged natural outputs. No open design questions.
+
+## Friction
+
+Five reports on 13 Dec 2026, disposed here.
+
+1. A still lost to a device refusal (0.1 min). Avoid overlapping native capture jobs.
+2. Refusals even with a file lock and no WebGPU in the built-in browser (2 min). The gallery example now shares one device. Use a hardware-capable headless browser for fallback.
+3. The read-only review sandbox cannot create the queue lock (3 min). The host prepared the diff for each reviewer in the queue. Keep test execution on the host.
+4. Overlapping gates caused 103 refusals and a cold boundary build timeout (5 min). Serialize device work. Warmed compilation passed unchanged.
+5. The NVIDIA driver refused simultaneous devices even on a quiet card (2 min plus browser diagnosis). Headless Firefox enabled live verification. Host driver recovery remains outside this repository.
