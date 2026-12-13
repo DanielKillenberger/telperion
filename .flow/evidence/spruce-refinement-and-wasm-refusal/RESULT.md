@@ -1,0 +1,48 @@
+# Spruce after integrating the needle supports
+
+## What changed at the coarse wood floor
+
+On d6005ab6e, the seed-101 spruce with 14 mm wood detail and a 30%
+foliage prefix inferred 62,882.9979 sprays at age 50. The unthinned
+coarse tree had 62,883. The full tree had 84,222. This isolated the loss
+to the wood pass. A diagnostic draw with only fork probability set to
+zero reduced the full count to 56,545. A coarse primary collapses to one
+step, so it cannot enter the interior-joint loop that builds the forks.
+
+| Age | Full | Full, forks off | Coarse before | Coarse after |
+|---:|---:|---:|---:|---:|
+| 8 | 310 | 164 | 265 | 331 |
+| 25 | 11,193 | 7,429 | 9,220 | 12,050 |
+| 50 | 84,222 | 56,545 | 62,883 | 84,200 |
+
+For a collapsed primary longer than one step, the surviving edge now
+carries the expected contribution of one flank over the remaining length.
+The extra weight varies continuously with fork probability and excess
+length. It adds no geometry. The same packer checks each actual fit.
+The 5 cm, zero-fork case produced 53, 2,926 and 23,343 sprays at both
+wood floors. All original density and prefix assertions passed.
+
+## Refusal and recovery
+
+The extreme seed-42 spruce in the old test built successfully at ages
+70, 100, 150 and 250. Raising the age alone was unreliable. Wasm used
+2,946,039,808 bytes at age 70 and 2,697,789,440 at 250. The stress
+fixture now uses age 80 and apical control 0.55 to sustain wider laterals.
+The probe refused a request for 857,639,744 bytes for the sag pose.
+The next build on the same engine produced 67,752 nodes. The shipped
+preset and every package assertion are unchanged.
+
+## Contact and silhouette
+
+The existing attachment, old-tree and coarse crown tests passed together
+(19 tests under the ci profile). All measured packed bases had zero
+exposed gap, including 331 × 144 coarse spruce bases at age eight.
+The short, unforked case also had zero exposed gap.
+
+The [new native still](after.png) and the [pre-rebase still](../old-tree-creep-and-crown-equilibrium/after.png)
+show the same tapered outline with open upper tiers and a short exposed
+tip. Both used seed 42 at age 250 on an RTX 3080, 900 × 1200. The
+rebased draw had 595,095 foliage instances. The last substantial branch
+starts at 39.338 m on a 39.507 m tree. The woody radius measured
+5.915 m and 2.812 m in the top fifth. Seed 1 measured 5.819 m and
+2.740 m respectively. All age-80 heights matched the [earlier measurements](../old-tree-creep-and-crown-equilibrium/RESULT.md).
