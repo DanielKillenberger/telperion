@@ -4530,7 +4530,7 @@ Surface root exposure along the lateral outside the collar (0 buried past collar
 
 ### `/traits/roots/reach`
 
-Distance from the trunk collar to full root burial, in collar radii.
+Nominal lateral length from the collar in collar radii. Each root enters the soil before its tip.
 
 - real, collar radii, [0, 40], default 7
 - read by grow; removed growth path: as the direct build
