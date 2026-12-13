@@ -118,7 +118,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub petal_notch: f64 = "petalNotch" "share of the petal length"
             Bounds::closed(0.0, 0.5) => [Plan] {
-            wire: 449,
+            wire: 458,
             check: input(Site::Bloom, 20, "bloom petal notch"),
             applies: "no age flowering",
             dial: FLOWERS,

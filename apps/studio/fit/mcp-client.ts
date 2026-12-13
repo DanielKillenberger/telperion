@@ -100,6 +100,7 @@ const HINTS: Record<string, string> = {
   "still-growing": "Studio is still growing this tree, or is on its Blend tab. An edit becomes a new step when its build finishes; call get_studio_state in a moment and do not send it again.",
   "still-publishing": "Studio is still drawing the portrait and posting the tree; call get_studio_state in a moment, where publish.published shows the link. Do not publish again.",
   "pending": "An earlier edit or publication is still running; call get_studio_state in a moment.",
+  "two-trees": "Studio is showing the Two Trees in place of the tree being fitted. Ask the user to press Back to Studio, then try again.",
   "studio-hidden": "The Studio tab is in the background, where the browser pauses its drawing. Ask the user to keep Tree Studio visible, for example beside this chat, then try again.",
   "capture-blank": "The captured frame was empty; keep Tree Studio visible in the foreground and retry capture_view only.",
   "not-ready": "Set the missing names with set_tree_metadata and cite guarded rows with add_research, then publish again.",

@@ -57,17 +57,34 @@ fn reach_of(half: Vec3, direction: Vec3) -> f64 {
 /// solved as the support of that crown along the frame's edges, and never
 /// underground however low the subject's centre sits.
 pub fn hero_pose(bounds: Bounds, aspect: f64, ground_reach: f64) -> Camera {
-    fitted_pose(bounds, aspect, ground_reach, &Shot::default())
+    fitted_pose(&[bounds], aspect, ground_reach, &Shot::default())
 }
 
-pub(crate) fn fitted_pose(bounds: Bounds, aspect: f64, ground_reach: f64, shot: &Shot) -> Camera {
+/// The hero solve from the shot's direction, over every subject at once: the
+/// eye looks at the middle of the box that holds them all and stands back far
+/// enough that each one's own crown sits inside all four edges, so two trees
+/// side by side are framed by the wider of the picture's two axes and neither
+/// is cut on a tall screen.
+pub(crate) fn fitted_pose(
+    subjects: &[Bounds],
+    aspect: f64,
+    ground_reach: f64,
+    shot: &Shot,
+) -> Camera {
+    let lowest = |a: Vec3, b: Vec3| Vec3::new(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z));
+    let highest = |a: Vec3, b: Vec3| Vec3::new(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z));
+    let bounds = subjects.iter().skip(1).fold(subjects[0], |all, b| Bounds {
+        min: lowest(all.min, b.min),
+        max: highest(all.max, b.max),
+    });
     let size = bounds.max - bounds.min;
     let centre = (bounds.min + bounds.max) * 0.5;
     let (rise, run) = shot.elevation.to_radians().sin_cos();
     let (across, along) = shot.azimuth.to_radians().sin_cos();
     let back = Vec3::new(run * across, rise, run * along);
     let reach = reach_along(
-        bounds,
+        subjects,
+        centre,
         back,
         FRAME_MARGIN,
         Some(FRAME_MARGIN),
@@ -111,7 +128,15 @@ pub fn shot_pose(bounds: Bounds, aspect: f64, ground_reach: f64, shot: &Shot) ->
     let reach = if shot.distance > 0.0 {
         shot.distance
     } else {
-        reach_along(bounds, back, 1.0 / shot.fill, None, shot.fov, aspect)
+        reach_along(
+            &[bounds],
+            centre,
+            back,
+            1.0 / shot.fill,
+            None,
+            shot.fov,
+            aspect,
+        )
     };
     let (x, z) = if shot.distance > 0.0 {
         (0.0, 0.0)
@@ -130,20 +155,21 @@ pub fn shot_pose(bounds: Bounds, aspect: f64, ground_reach: f64, shot: &Shot) ->
     }
 }
 
-/// How far back along `back` the eye stands so the crown the bounds inscribe
-/// sits inside the frame at `margin` and no more: the support of that crown
-/// along each of the frame's edges, and the largest wins. The hero pose holds
-/// the crown inside all four edges; a shot states its fill as a height, the way
-/// a photograph is read, and lets a wide crown run off the sides.
+/// How far back along `back` from `target` the eye stands so the crown each
+/// subject's bounds inscribe sits inside the frame at `margin` and no more:
+/// the support of that crown along each of the frame's edges, measured from
+/// the target, and the largest wins. The hero pose holds the crown inside all
+/// four edges; a shot states its fill as a height, the way a photograph is
+/// read, and lets a wide crown run off the sides.
 fn reach_along(
-    bounds: Bounds,
+    subjects: &[Bounds],
+    target: Vec3,
     back: Vec3,
     margin: f64,
     sideways: Option<f64>,
     field_of_view: f64,
     aspect: f64,
 ) -> f64 {
-    let half = (bounds.max - bounds.min) * 0.5;
     // The picture's axes at this direction, the same frame `look_at` builds.
     let right = Vec3::Y.cross(back).normalized();
     let up = back.cross(right);
@@ -158,9 +184,16 @@ fn reach_along(
         edges.push(right * (margin / (tangent * aspect.max(0.1))));
         edges.push(right * (-margin / (tangent * aspect.max(0.1))));
     }
-    let solved = edges
+    // A subject off the target carries its own centre along each edge too.
+    let solved = subjects
         .iter()
-        .map(|edge| reach_of(half, back + *edge))
+        .flat_map(|bounds| {
+            let half = (bounds.max - bounds.min) * 0.5;
+            let off = (bounds.min + bounds.max) * 0.5 - target;
+            edges
+                .iter()
+                .map(move |edge| off.dot(back + *edge) + reach_of(half, back + *edge))
+        })
         .fold(0.0, f64::max);
     // A subject with no extent at all leaves nothing to solve, and the eye
     // would land on the target with no direction to look along.

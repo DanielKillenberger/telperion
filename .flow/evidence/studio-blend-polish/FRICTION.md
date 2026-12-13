@@ -1,0 +1,4 @@
+# Friction · studio-blend-polish
+
+- **13 Dec 2026 · live proof.** Proving the Blend tab live: the MergeFoundry session browser has no WebGPU adapter (Studio shows its WebGPU card), and headless Chromium with `tests/browser/landscape.mjs`'s Vulkan flags gets no adapter; `--use-vulkan` gets a software one, which Studio refuses. Cost about 10 minutes and ended inconclusive. What would remove it: a documented headless flag set that reaches the GPU on the owner's desk, or a `?allowSoftwareAdapter` dev switch for functional (not visual) harness checks.
+- **13 Dec 2026 · fresh worktree.** A delegated worktree has no `node_modules` and no built `packages/render/render/`, so the first focused `vitest` run failed on a missing module until `npm ci` and `npm run typecheck` (which builds the renderer) ran. Cost about 3 minutes.

@@ -2988,6 +2988,300 @@
     "reason": "Non-zero denominator guard when computing foliage source_prefix share."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Fractional root presence p_k = clamp(count - k, 0, 1) smoothly introduces laterals across integer crossings."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Linear interpolation parameter t along a fixed-grid spatial plan path segment."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Smooth fork activation weight p_fork over the threshold transition window."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Smooth fork reach-in weight p_reach as root reach passes a space-locked fork site."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized distance u_f = s_f / reach_m evaluating fork eligibility."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized distance u_f = s_f / reach_m emitting exact fork child width."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized distance u = s / reach_m along a primary surface root run."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized distance u = s / reach_m along a forked surface root run."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". clamp ( 1 . 0 / 32 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Mirrors root_oval_load aspect floor (1 + max buttress = 31 with headroom) in emitted_aspect."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". clamp ( s . radius / 32 . 0 , s . radius )",
+    "classification": "numeric",
+    "reason": "Mirrors root_oval_load aspect floor (1 + max buttress = 31 with headroom) when integrating drawn root volume."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative max_dist lower bound when stepping PlanPath."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative trunk-core anchor distance d_in_default."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative distance s_f = d_f - d_collar evaluating fork eligibility."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative remaining reach (d_end - d_f) for forked root child."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative distance s_f = d_f - d_collar emitting exact fork child width."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative trunk-core anchor distance d_in before an engulfed fork."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative distance s = d - d_collar outside the trunk collar."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( 0 . 06 )",
+    "classification": "numeric",
+    "reason": "Minimum fork-shoulder blend width (6 cm) keeping parent area taper smooth on young roots."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Unit aspect floor alpha >= 1 when setting forked child ring 0 elevation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "Positive denominator guard interpolating PlanPath segment length (d1 - d0)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive denominator guard for Zone of Rapid Taper decay scale 2.5 * r0."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( MIN_ROOT_RADIUS_M )",
+    "classification": "numeric",
+    "reason": "Floor reference pre-fork vertical half-height b_ref against geometric degeneracy."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( MIN_ROOT_RADIUS_M )",
+    "classification": "numeric",
+    "reason": "Floor exact pre-fork vertical half-height b_before against geometric degeneracy."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( MIN_ROOT_RADIUS_M )",
+    "classification": "numeric",
+    "reason": "Floor trunk-anchor ring radius against geometric degeneracy."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( MIN_ROOT_RADIUS_M )",
+    "classification": "numeric",
+    "reason": "Floor mid-collar ring radius against geometric degeneracy."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( MIN_ROOT_RADIUS_M )",
+    "classification": "numeric",
+    "reason": "Floor primary root sample radius against geometric degeneracy."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( MIN_ROOT_RADIUS_M )",
+    "classification": "numeric",
+    "reason": "Floor forked root origin radius against geometric degeneracy."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( MIN_ROOT_RADIUS_M )",
+    "classification": "numeric",
+    "reason": "Floor forked root sample radius against geometric degeneracy."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( STATION_EPS_M )",
+    "classification": "numeric",
+    "reason": "Positive floor for disjoint parent fork taper blend width."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". min ( ( d_f - prev_taper_end ) . max ( STATION_EPS_M ) )",
+    "classification": "algorithm",
+    "reason": "Keep fork shoulder taper windows strictly disjoint so each fork conserves area at d_f."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". min ( 0 . 30 * trunk_height )",
+    "classification": "algorithm",
+    "reason": "Begin the inset sweep within the lower stem on short, broad trees."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". min ( 0 . 80 * r0 )",
+    "classification": "algorithm",
+    "reason": "Keep both inset sections inside the trunk core."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Fractional first-root presence min(count, 1) smoothly fades root plate from zero for count in (0, 1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". min ( 64 )",
+    "classification": "numeric",
+    "reason": "Initial reserve hint for dense inner PlanPath stations (dynamic growth uses try_reserve)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". min ( first_df - 1e - 4 )",
+    "classification": "algorithm",
+    "reason": "Keep trunk-core anchor station strictly before any engulfed fork station inside d_collar."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": "const MIN_FORK_D_M : f64 = 0 . 25 ;",
+    "classification": "algorithm",
+    "reason": "Fixed age-independent minimum fork distance (25 cm from origin) so established forks persist across ages."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": "const MIN_ROOT_RADIUS_M : f64 = 1e - 5 ;",
+    "classification": "numeric",
+    "reason": "Geometric degeneracy floor (0.01 mm) preventing zero-radius surface rings."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": "for _ in 0 . . 16 {",
+    "classification": "algorithm",
+    "reason": "16-iteration bisection solving smooth distal reach retraction when drawn root volume hits coarseRootRatio biomass."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": "for _ in 0 . . 16 {",
+    "classification": "algorithm",
+    "reason": "16-iteration bisection retracting trunk-core anchor length under small coarseRootRatio while preserving collar modulus."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": "if ! r0 . is_finite ( ) | | r0 < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Dormancy guard when collar radius is non-positive or non-finite."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": "if ! v_cap . is_finite ( ) | | v_cap < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Dormancy guard when coarse-root biomass budget is zero or non-finite."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": "if dist < = 0 . 0 | | self . pts . len ( ) < 2 {",
+    "classification": "numeric",
+    "reason": "Endpoint fast path for PlanPath::at at distance zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": "if roots . plate < = 0 . 0 | | roots . count < = 0 . 0 | | r0 < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormant fast path emitting zero collar sections when plate or count is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": "if roots . plate < = 0 . 0 | | roots . count < = 0 . 0 | | roots . reach < = 0 . 0 | | coarse_root_ratio < = 0 . 0 | | tree . nodes . is_empty ( ) {",
+    "classification": "algorithm",
+    "reason": "Dormant fast path emitting zero roots when plate, count, reach, or coarseRootRatio is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": "if sum_w < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Zero-denominator guard normalizing root bending-capacity weights."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/section.rs",
+    "site": ". clamp ( radius / MAX_ROOT_ASPECT , radius )",
+    "classification": "numeric",
+    "reason": "Prevents zero/negative half-width in root_oval_load when ring elevation approaches or exceeds radius; matches 1 + max(buttress) = 31 with headroom."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/section.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Clamps floating-point negative zero in (r/a)^2 - 1 oval load."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/section.rs",
+    "site": "const MAX_ROOT_ASPECT : f64 = 32 . 0 ;",
+    "classification": "numeric",
+    "reason": "Safe aspect-ratio denominator guard matching 1 + max(buttress) = 31 with headroom across CPU and GPU root oval emitters."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/section.rs",
+    "site": "if radius < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Zero-radius guard avoiding division by zero in root_oval_load."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/solid.rs",
     "site": "if self . attenuation . is_nan ( ) | | self . attenuation < 0 . {",
     "classification": "numeric",
@@ -3028,5 +3322,443 @@
     "site": ". min ( if widest { 2 } else { 0 } )",
     "classification": "algorithm",
     "reason": "The widest run always yields a capsule: with no ring reaching the fit's radius its first two rings stand for it (or its one ring, a sphere); any other such run keeps none. It adds rings to the trunk, never removes any."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". min ( 0 . 5 * reach_m )",
+    "classification": "algorithm",
+    "reason": "Keep trunk-buttress exit azimuth alignment station within the root's own reach so azimuth converges continuously as reach approaches zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( - 1 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Clamps unit-vector dot product cos_d against floating-point overshoot beyond [-1, 1]."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized effective plate fraction plate_eff in [0, 1] reconstructed from grown primary root collars."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized height t = y / rise in [0, 1] for the compactly supported quadratic vertical buttress envelope in eval."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized height t = y / rise in [0, 1] for conservative buttress reach bound in max_reach_at."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized height t = y / rise in [0, 1] for single-rib peak amplitude in max_amp_at."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized height t = y / rise in [0, 1] for angular curvature multiplier in bend_factor."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( 0 . 17 , 0 . 40 )",
+    "classification": "algorithm",
+    "reason": "Bounds the angular half-width sigma of a trunk buttress rib (radians) to keep ribs well-resolved within MOST_SIDES without flattening valleys."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( 0 . 40 * r0 , ( 0 . 60 * trunk_h ) . max ( 0 . 40 * r0 ) )",
+    "classification": "algorithm",
+    "reason": "Keeps each buttress rib's vertical rise height proportional to the lower stem and below the crown on short saplings."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative floor on reclaimed circular flare excess."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative floor on flare falloff length."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Non-negative floor on flare_radius excess so flareFalloff stays dormant when flareRadius == 1.0."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". max ( 0 . 40 * r0 )",
+    "classification": "numeric",
+    "reason": "Ensures upper bound of rise height clamp is never below lower bound 0.40 * r0 on degenerate stub trees."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Guards collar aspect ratio b / a against rounding slightly below 1.0."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". min ( 1 . 35 )",
+    "classification": "algorithm",
+    "reason": "Caps normalized per-root structural size weight on single-root extremes so rib protrusion stays proportional to flareRadius."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "const MAX_TRUNK_COLLARS : usize = 16 ;",
+    "classification": "parameter",
+    "reason": "Matches the parameter schema upper bound /traits/roots/count <= 16 for GPU uniform collar array sizing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if ! r0 . is_finite ( ) | | r0 < = 0 . 0 | | tree . roots . is_empty ( ) {",
+    "classification": "numeric",
+    "reason": "Dormancy guard emitting zero trunk collars when r0 is non-positive/non-finite or no roots exist."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if collars . is_empty ( ) | | radius < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Zero-radius and dormancy guard in bend_factor."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if dy < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Zero-span early return in vertical_sag_8x."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if h_len < = 1e - 6 {",
+    "classification": "numeric",
+    "reason": "Avoids division by zero when radial vector is purely vertical in buttress::eval."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if max_curv < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Returns identity bend factor 1.0 above the buttress zone."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if p < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Exact dormancy fast path returning unchanged flare_radius when plate_eff is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if r0 < = 0 . 0 | | reach < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Dormancy and zero-denominator guard in reach_fade."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if r0 < = 0 . 0 | | tree . roots . is_empty ( ) {",
+    "classification": "numeric",
+    "reason": "Dormancy and zero-denominator guard in plate_eff."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if sum_sq < = 1e - 18 {",
+    "classification": "numeric",
+    "reason": "Avoids division by zero in L2-norm inverse sqrt when total buttress contribution is negligible."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". clamp ( 0 . 0 , 0 . 1 )",
+    "classification": "algorithm",
+    "reason": "The solver's time step: a clock that jumps or runs backwards advances the limbs by at most a tenth of a second. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". clamp ( 0 . 0 , 0 . 1 )",
+    "classification": "algorithm",
+    "reason": "The solver's time step: a clock that jumps or runs backwards advances the limbs by at most a tenth of a second. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "A point's place along its limb's chord stays between the collar and the tip."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "A point's place along its limb's chord stays between the collar and the tip."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". clamp ( 1 , 6 )",
+    "classification": "algorithm",
+    "reason": "Substeps of one advance: the spring-damper integrates at 60 Hz or finer, over the tenth of a second a step may span. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "A substep's gust clock does not start before the clock's zero."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "A warm start integrates at least one step."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". min ( 4 . 0 )",
+    "classification": "algorithm",
+    "reason": "A first jump from calm warm-starts the springs over the last four seconds before the asked time, which is several periods of the slowest limb. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": "const MAX_LIMBS : usize = 384 ;",
+    "classification": "algorithm",
+    "reason": "The limbs the wind solver simulates, chosen top-down by depth and mechanical prominence. Every run past them rides its nearest simulated ancestor rigidly (`run_to_limb`), so the count sets the motion's resolution and the pose buffer's size; the grown tree, its wood and its leaves are untouched by it. Moved with the solver from the render crate (public-wind-and-contact-solver)."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/contact.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The point of a limb's chord nearest a contact's centre stays between the collar and the tip."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/contact.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "Division guard for a chord of no length; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/contact.rs",
+    "site": "if ! radius . is_finite ( ) | | radius < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Input validation: a contact whose radius is not finite and positive is refused by name. Nothing is clamped."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/contact.rs",
+    "site": "if m < = 1e - 6 | | cap < = 1e - 6 {",
+    "classification": "numeric",
+    "reason": "A moment or a cap of no size saturates to zero without a division."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". clamp ( 0 , dim - 1 )",
+    "classification": "algorithm",
+    "reason": "A queried point's cell index stays inside the grid, so a point on or past the bounds reads the nearest cell."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". clamp ( 0 , dim - 1 )",
+    "classification": "algorithm",
+    "reason": "A queried point's cell index stays inside the grid, so a point on or past the bounds reads the nearest cell."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". clamp ( 0 , dim - 1 )",
+    "classification": "algorithm",
+    "reason": "A queried point's cell index stays inside the grid, so a point on or past the bounds reads the nearest cell."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". clamp ( 0 , dim as isize - 1 )",
+    "classification": "algorithm",
+    "reason": "A sample's cell index stays inside the grid it is binned into."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". clamp ( 0 , dim as isize - 1 )",
+    "classification": "algorithm",
+    "reason": "A sample's cell index stays inside the grid it is binned into."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". clamp ( 0 , dim as isize - 1 )",
+    "classification": "algorithm",
+    "reason": "A sample's cell index stays inside the grid it is binned into."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". max ( 0 . 5 )",
+    "classification": "numeric",
+    "reason": "The lookup grid of a tree with almost no extent still has cells of a positive size."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/gust.rs",
+    "site": ". clamp ( 0 . 0 , 2 . 8 )",
+    "classification": "algorithm",
+    "reason": "The gust a limb feels, as a multiple of the mean wind, stays in the range the springs were tuned over. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/gust.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Wind along its prevailing direction never reverses upwind."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/math.rs",
+    "site": "if angle < 1e - 6 {",
+    "classification": "numeric",
+    "reason": "Small-angle form of the rotation-vector quaternion, where the sine over the angle loses precision."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/math.rs",
+    "site": "if m < = 1e - 6 | | cap < = 1e - 6 {",
+    "classification": "numeric",
+    "reason": "A vector or a cap of no length saturates to zero without a division."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 08 , 0 . 28 )",
+    "classification": "algorithm",
+    "reason": "A trunk's bending compliance, from its slenderness, within the range the wind response was tuned over. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 09 , 0 . 30 )",
+    "classification": "algorithm",
+    "reason": "A first-order bough's bending compliance, from its slenderness, within its tuned range. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 12 , 0 . 36 )",
+    "classification": "algorithm",
+    "reason": "A second-order branch's bending compliance, from its slenderness, within its tuned range. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 15 , 0 . 42 )",
+    "classification": "algorithm",
+    "reason": "A finer branch's bending compliance, from its slenderness, within its tuned range. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 20 , 0 . 36 )",
+    "classification": "algorithm",
+    "reason": "The largest bend a trunk's spring reaches, in radians, from its slenderness. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 55 , 1 . 35 )",
+    "classification": "algorithm",
+    "reason": "A trunk's natural frequency in hertz, from its height and the family's own frequency, within its tuned range. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 65 , 1 . 6 )",
+    "classification": "algorithm",
+    "reason": "The family's branch frequency as a stiffness scale about the reference tree's. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 8 , 8 . 0 )",
+    "classification": "algorithm",
+    "reason": "A branch's slenderness (length over radius, scaled) as the springs read it. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 8 , 8 . 0 )",
+    "classification": "algorithm",
+    "reason": "A branch's slenderness (length over radius, scaled) as the springs read it. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 8 , 8 . 0 )",
+    "classification": "algorithm",
+    "reason": "A branch's slenderness (length over radius, scaled) as the springs read it. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 1 . 0 , 8 . 0 )",
+    "classification": "algorithm",
+    "reason": "A trunk's slenderness (height over radius, scaled) as the springs read it. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 1 . 05 , 2 . 75 )",
+    "classification": "algorithm",
+    "reason": "A first-order bough's natural frequency in hertz, within its tuned range. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 1 . 80 , 4 . 10 )",
+    "classification": "algorithm",
+    "reason": "A second-order branch's natural frequency in hertz, within its tuned range. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 2 . 80 , 5 . 50 )",
+    "classification": "algorithm",
+    "reason": "A finer branch's natural frequency in hertz, within its tuned range. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". max ( 0 . 001 )",
+    "classification": "numeric",
+    "reason": "Radius floor of a millimetre for a limb's stiffness arithmetic; the wood's own radius is unchanged."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". max ( 0 . 08 )",
+    "classification": "numeric",
+    "reason": "Length floor for a limb whose chord is nearly a point, so its inverse length stays finite; the wood's own length is unchanged."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". max ( 0 . 35 )",
+    "classification": "algorithm",
+    "reason": "Spacing of the samples florets are mapped to limbs by: a twentieth of the tree's span, at least 0.35 m."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "The stride over unsimulated runs when sampling for the limb map is at least every run."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Height and span floors of a metre for the springs' scale arithmetic on a seedling; the tree's own size is unchanged."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Height and span floors of a metre for the springs' scale arithmetic on a seedling; the tree's own size is unchanged."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". max ( motion . height . max ( 1 . 0 ) )",
+    "classification": "algorithm",
+    "reason": "A trunk's spring reads the taller of its own reach and the tree's height."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". min ( 16_000 )",
+    "classification": "algorithm",
+    "reason": "A capacity hint for the limb-map samples; the vector grows past it when a tree has more."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". min ( 4 )",
+    "classification": "algorithm",
+    "reason": "Limbs are chosen for simulation down to the fourth branching order; a deeper run rides its nearest simulated ancestor, so no wood is dropped. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". min ( 8 )",
+    "classification": "algorithm",
+    "reason": "Extra limb-map samples along one long segment of a simulated run; a coarser sample only maps a floret to a neighbouring limb."
   }
 ]

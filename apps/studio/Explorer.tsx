@@ -24,6 +24,13 @@ function percentages(weights: number[]) {
   return parts.map((p, i) => letters[i] + " " + p / 10 + "%");
 }
 
+/** Hands the blend to an editor, its rows cited to the built-in presets at its corners and their weights. */
+export function transfer({ ids, weights, params }: Pick<Model, "ids" | "weights" | "params">,
+  edit: (params: Model["params"], source: string) => void) {
+  edit(params, "Blended from " + percentages(weights).map((label, i) =>
+    PRESETS.find(tree => tree.id === ids[i])!.name + label.slice(1)).join(" & "));
+}
+
 export function Weights({ weights }: Pick<Model, "weights">) {
   return <div className="weights glass">{percentages(weights).map((label, i) =>
     <span key={i} style={{color: colors[i]}}>{label}</span>)}</div>;

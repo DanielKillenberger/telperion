@@ -94,3 +94,109 @@ fn the_pair_is_half_a_period_apart() {
     assert_eq!((a.period, a.depth, a.shape), (b.period, b.depth, b.shape));
     assert_eq!((b.phase - a.phase).abs(), 0.5);
 }
+
+/// The share of bytes that differ inside a crop of two stills, the crop
+/// stated as fractions of the frame: columns `x`, rows `y`.
+fn changed(a: &[u8], b: &[u8], (w, h): (u32, u32), x: (f64, f64), y: (f64, f64)) -> f64 {
+    let span = |(lo, hi): (f64, f64), n: u32| (lo * n as f64) as usize..(hi * n as f64) as usize;
+    let (mut differ, mut total) = (0usize, 0usize);
+    for row in span(y, h) {
+        let at = |col: usize| (row * w as usize + col) * 4;
+        let cols = span(x, w);
+        let (from, to) = (at(cols.start), at(cols.end));
+        differ += a[from..to]
+            .iter()
+            .zip(&b[from..to])
+            .filter(|(p, q)| p != q)
+            .count();
+        total += to - from;
+    }
+    differ as f64 / total as f64
+}
+
+/// Two families side by side through the paired draw, in either order, with
+/// or without light: each crown's diffuse light reaches the other tree, both
+/// trees' dew seeks with one clock, and a tree with no light adds none.
+#[test]
+fn a_pair_shares_light_both_ways_and_one_seekable_clock() {
+    use telperion_render::{pair_offset, pair_pose};
+    let Some(gpu) = common::gpu() else { return };
+    let mut neutral = Preset::EuropeanBeech.parameters();
+    neutral.age = 40.0;
+    neutral.skeleton.seed = 1;
+    neutral.supernatural.enabled = true;
+    neutral.supernatural.flowering.set(12, 1.0);
+    let tree = mesh::drawn(&neutral).unwrap();
+    // The diffuse emitter alone: no haze in the air and no dew, so a pixel of
+    // the other tree can only change by the light that reaches its surfaces.
+    let mut glowing = neutral.clone();
+    glowing.supernatural.light = Preset::Telperion.parameters().supernatural.light;
+    glowing.supernatural.light.haze = 0.0;
+    glowing.supernatural.light.drops = 0.0;
+    glowing.supernatural.light.depth = 0.0;
+    let mut unreaching = glowing.clone();
+    unreaching.supernatural.light.reach = 0.0;
+
+    let renderer = || {
+        let mut renderer = Renderer::new(gpu.clone(), STILL_FORMAT);
+        renderer.set_figure(false);
+        renderer
+    };
+    let (mut first, mut second) = (renderer(), renderer());
+    let bounds = first.submit(&tree).unwrap().bounds;
+    second.submit(&tree).unwrap();
+    let size = (384, 192);
+    let offset = pair_offset(bounds, bounds);
+    let camera = pair_pose(bounds, bounds, offset, 2.0);
+    let mut draw = |a: &telperion_core::Family, b: &telperion_core::Family, seconds: f64| {
+        first.set_family(a);
+        second.set_family(b);
+        first.set_time(seconds);
+        second.set_time(seconds);
+        let still = render_pair(&mut first, &mut second, [offset.x, offset.z], &camera, size);
+        let still = still.unwrap();
+        assert!(still.has_subject());
+        still.rgba
+    };
+    // The far side of each tree's crown, clear of where the two crowns meet.
+    let (left, right, crown) = ((0.05, 0.38), (0.62, 0.95), (0.15, 0.6));
+
+    // The first tree's emitter lights the second, which has no light at all.
+    let lit = draw(&glowing, &neutral, 0.0);
+    let unlit = draw(&unreaching, &neutral, 0.0);
+    assert!(changed(&lit, &unlit, size, right, crown) > 0.01);
+    // And the second's lights the first: the same pair the other way round.
+    let lit = draw(&neutral, &glowing, 0.0);
+    let unlit = draw(&neutral, &unreaching, 0.0);
+    assert!(changed(&lit, &unlit, size, left, crown) > 0.01);
+
+    // Two trees without light are one picture at any time: no flower light,
+    // no dew, nothing for the clock to move.
+    let plain = draw(&neutral, &neutral, 0.0);
+    assert_eq!(plain, draw(&neutral, &neutral, 7.0));
+    assert_ne!(plain, draw(&glowing, &neutral, 0.0));
+
+    // Both trees' own dew falls with the one clock and seeks back exactly.
+    let mut dewy = glowing.clone();
+    dewy.supernatural.light.drops = 0.5;
+    let start = draw(&dewy, &dewy, 0.0);
+    let later = draw(&dewy, &dewy, 0.5);
+    assert!(changed(&start, &later, size, left, (0.0, 1.0)) > 0.0);
+    assert!(changed(&start, &later, size, right, (0.0, 1.0)) > 0.0);
+    assert_eq!(start, draw(&dewy, &dewy, 0.0));
+    // One tree's dew alone leaves the other side's air as it was.
+    let one = draw(&dewy, &glowing, 0.0);
+    let other = draw(&dewy, &glowing, 0.5);
+    assert!(changed(&one, &other, size, left, (0.0, 1.0)) > 0.0);
+
+    // A pair under two skies, or one tree not drawn whole, is refused by name.
+    let mut row = *first.scene();
+    row.sun_elevation += 5.0;
+    second.set_scene(row);
+    let refused = render_pair(&mut first, &mut second, [offset.x, offset.z], &camera, size);
+    assert!(refused.unwrap_err().to_string().contains("one scene"));
+    second.set_scene(*first.scene());
+    second.set_view(telperion_render::View::Bare);
+    let refused = render_pair(&mut first, &mut second, [offset.x, offset.z], &camera, size);
+    assert!(refused.unwrap_err().to_string().contains("whole views"));
+}

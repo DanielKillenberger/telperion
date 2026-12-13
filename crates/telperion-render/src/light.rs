@@ -28,6 +28,9 @@ pub(crate) struct Bloom {
     pub count: u32,
 }
 
+/// How full a crown's light is at this presentation time, from one down to
+/// what its cycle's depth leaves: a raised cosine of the authored period,
+/// offset by the family's phase, the same at any whole number of periods.
 fn cycle(p: BloomLight, seconds: f64) -> f64 {
     if p.period == 0.0 || p.depth == 0.0 {
         return 1.0;
@@ -79,6 +82,8 @@ impl Renderer {
         self.bloom.seconds = seconds;
     }
 
+    /// Whether the picture changes with presentation time alone: a light
+    /// that cycles or dew that falls, on a tree drawn whole.
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn light_moves(&self) -> bool {
         let p = self.bloom.rows;
@@ -119,5 +124,42 @@ mod tests {
         }
         assert_eq!(cycle(a, 0.0), cycle(a, a.period));
         assert_eq!(cycle(BloomLight { depth: 0.0, ..a }, a.period / 2.0), 1.0);
+    }
+
+    #[test]
+    fn dew_falls_on_unwrapped_time_while_the_light_repeats() {
+        let rows = BloomLight {
+            red: 0.8,
+            green: 0.9,
+            blue: 1.0,
+            strength: 6.0,
+            period: 28.0,
+            depth: 0.9,
+            drops: 0.5,
+            fall_speed: 1.5,
+            drop_size: 0.03,
+            ..Default::default()
+        };
+        let bounds = Bounds {
+            min: Vec3::new(-10.0, 0.0, -10.0),
+            max: Vec3::new(10.0, 30.0, 10.0),
+        };
+        let mut bloom = Bloom {
+            rows,
+            seconds: 3.0,
+            bounds: Some(bounds),
+            count: 400,
+        };
+        let early = bloom.frame(Vec3::ZERO);
+        bloom.seconds += rows.period;
+        let late = bloom.frame(Vec3::ZERO);
+        // One period on, the crown is as bright and its drops as many, but
+        // each drop is where a period of falling put it: a loop of the light
+        // never sends the dew back to where it started.
+        assert_eq!(late.sources[0].colour, early.sources[0].colour);
+        assert_eq!(late.dew[3], early.dew[3]);
+        assert!(early.dew[3] > 0.0);
+        assert_eq!(early.dew[0], 3.0);
+        assert_eq!(late.dew[0], (3.0 + rows.period) as f32);
     }
 }

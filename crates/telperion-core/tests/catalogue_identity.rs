@@ -69,7 +69,10 @@ fn every_preset_is_the_family_it_was() {
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        13_423_048_818_693_729_348,
+        // Root calibration appends wires 449–455 across the catalogue.
+        // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
+        // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
+        14_505_540_596_391_862_638,
         "{}",
         digest(&text)
     );
@@ -141,7 +144,10 @@ fn every_walk_is_the_walk_it_was() {
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        5_142_986_047_728_325_167,
+        // Root calibration appends wires 449–455 across the catalogue.
+        // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
+        // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
+        6_341_609_663_954_611_636,
         "{}",
         digest(&text)
     );
@@ -182,7 +188,10 @@ fn every_override_reads_and_writes_as_it_did() {
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        1_875_624_124_811_054_909,
+        // Root calibration appends wires 449–455 across the catalogue.
+        // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
+        // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
+        4_819_919_064_640_239_807,
         "{}",
         digest(&text)
     );
@@ -251,7 +260,10 @@ fn every_refusal_is_the_refusal_it_was() {
         // and their bounds refusals.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        4_767_071_338_303_584_573,
+        // Root calibration appends wires 449–455 across the catalogue.
+        // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
+        // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
+        8_366_954_406_523_161_904,
         "{}",
         digest(&text)
     );

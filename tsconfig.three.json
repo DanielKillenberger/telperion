@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "packages/three",
+    "outDir": "dist/three",
+    "paths": {
+      "telperion": ["./dist/index.d.ts"]
+    }
+  },
+  "include": ["packages/three/three.ts"],
+  "exclude": ["**/*.test.ts"]
+}

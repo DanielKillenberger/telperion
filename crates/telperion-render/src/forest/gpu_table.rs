@@ -97,7 +97,7 @@ impl ForestTreeGpu {
     }
 }
 
-/// Deduplicated material row read by batched forest shaders (`352` bytes, 16-byte aligned).
+/// Deduplicated material row read by batched forest shaders (`368` bytes, 16-byte aligned).
 #[repr(C, align(16))]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestMaterialGpu {
@@ -122,6 +122,8 @@ pub(crate) struct ForestMaterialGpu {
     pub lichen: [f32; 4],
     pub blade_surface: [f32; 4],
     pub bark_tint: [f32; 4],
+    /// Height-graded bark maturation: `(upper_bark_height, upper_bark_span, 0, 0)`.
+    pub bark_height: [f32; 4],
     /// Zero-based bark_atlas_layer, leaf_atlas_layer and two reserved words.
     pub atlas_layers: [u32; 4],
 }
@@ -239,6 +241,7 @@ impl ForestMaterialGpu {
                 m.crest_blue * m.crest_strength - m.fissure_blue * m.fissure_strength,
                 m.directional_occlusion,
             ),
+            bark_height: v4(m.upper_bark_height, m.upper_bark_span, 0.0, 0.0),
         }
     }
 }
@@ -472,6 +475,8 @@ mod tests {
             fissure_strength: 0.25,
             directional_occlusion: 0.6,
             depth_strength: 0.25,
+            upper_bark_height: 3.5,
+            upper_bark_span: 2.0,
             ..MaterialParams::default()
         };
         let row = ForestMaterialGpu::from_params(
@@ -487,6 +492,15 @@ mod tests {
         assert_eq!(row.lichen, [0.3, 0.5, 0.2, 0.8]);
         assert_eq!(row.blade_surface, [7.0, 0.6, 80.0, 0.3]);
         assert_eq!(row.bark_tint, [0.125, 0.05, -0.05, 0.6]);
+        assert_eq!(row.bark_height, [3.5, 2.0, 0.0, 0.0]);
+        let dormant = ForestMaterialGpu::from_params(
+            &MaterialParams::default(),
+            &Reflection::NONE,
+            &BandShares::default(),
+            0.0,
+            1.0,
+        );
+        assert_eq!(dormant.bark_height, [0.0, 0.0, 0.0, 0.0]);
         for shader in [
             crate::shaders::forest_wood(),
             crate::shaders::forest_foliage(),
@@ -515,6 +529,7 @@ mod tests {
             matches_offset!(lichen);
             matches_offset!(blade_surface);
             matches_offset!(bark_tint);
+            matches_offset!(bark_height);
             matches_offset!(atlas_layers);
         }
     }
@@ -524,7 +539,7 @@ mod tests {
         assert_eq!(size_of::<ForestTreeGpu>() % 16, 0);
         assert_eq!(size_of::<ForestMaterialGpu>() % 16, 0);
         assert_eq!(size_of::<ForestTreeGpu>(), 160);
-        assert_eq!(size_of::<ForestMaterialGpu>(), 352);
+        assert_eq!(size_of::<ForestMaterialGpu>(), 368);
 
         let limits = wgpu::Limits::default();
         let mut table = ForestGpuTable::new(&limits);
@@ -553,7 +568,7 @@ mod tests {
 
         // Hardware storage binding limit returns RenderError::Oversize cleanly without panicking.
         let tiny = wgpu::Limits {
-            max_buffer_size: 352,
+            max_buffer_size: 368,
             max_storage_buffer_binding_size: 320,
             ..wgpu::Limits::default()
         };

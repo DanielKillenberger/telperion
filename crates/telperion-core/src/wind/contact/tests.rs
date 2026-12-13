@@ -1,7 +1,9 @@
-use super::super::{LimbPose, Quat, WindSolver, V3};
+use super::super::{
+    math::{Quat, V3},
+    LimbPose, WindSolver,
+};
 use super::Contact;
-use crate::device::RenderError;
-use telperion_core::{mesh, presets::Preset};
+use crate::{mesh, presets::Preset, Error};
 
 fn oak() -> mesh::TreeMesh {
     let mut oak = Preset::OregonWhiteOak.parameters();
@@ -19,8 +21,19 @@ fn narrow(a: [f64; 3]) -> [f32; 3] {
     a.map(|v| v as f32)
 }
 
-fn bytes(s: &WindSolver) -> Vec<u8> {
-    bytemuck::cast_slice::<LimbPose, u8>(s.poses()).to_vec()
+/// One pose's twenty floats, in the order a shader reads them.
+fn floats(p: &LimbPose) -> impl Iterator<Item = f32> {
+    [p.base_rest, p.base_world, p.base_quat, p.dir, p.bend]
+        .into_iter()
+        .flatten()
+}
+
+fn bytes(s: &WindSolver) -> Vec<u32> {
+    s.poses()
+        .iter()
+        .flat_map(floats)
+        .map(f32::to_bits)
+        .collect()
 }
 
 /// World position of limb `i`'s tip as its pose draws it.
@@ -255,32 +268,29 @@ fn an_enormous_push_stays_within_the_limb_bend_limit() {
     for l in &s.limbs {
         assert!(l.bend.len() <= l.max_rad * 1.25 + 1e-5, "bend {:?}", l.bend);
     }
-    assert!(s.poses().iter().all(
-        |p| bytemuck::cast_slice::<LimbPose, f32>(std::slice::from_ref(p))
-            .iter()
-            .all(|v| v.is_finite())
-    ));
+    assert!(s.poses().iter().flat_map(floats).all(f32::is_finite));
 }
 
 #[test]
 fn invalid_contacts_are_refused_by_name() {
-    fn refused<T>(r: crate::device::Result<T>) -> bool {
-        matches!(r, Err(RenderError::InvalidInput(m)) if m.contains("contact"))
+    fn refused<T>(r: crate::Result<T>, member: &str) -> bool {
+        matches!(r, Err(Error::InvalidValue { field, .. }) if field == member)
     }
-    assert!(refused(Contact::new([f32::NAN, 0.0, 0.0], 1.0, [0.0; 3])));
-    assert!(refused(Contact::new(
-        [0.0; 3],
-        1.0,
-        [0.0, f32::INFINITY, 0.0]
-    )));
+    let nan = Contact::new([f32::NAN, 0.0, 0.0], 1.0, [0.0; 3]);
+    assert!(refused(nan, "contact.centre"));
+    let endless = Contact::new([0.0; 3], 1.0, [0.0, f32::INFINITY, 0.0]);
+    assert!(refused(endless, "contact.push"));
     for radius in [0.0, -1.0, f32::NAN, f32::INFINITY] {
         assert!(
-            refused(Contact::new([0.0; 3], radius, [1.0, 0.0, 0.0])),
+            refused(
+                Contact::new([0.0; 3], radius, [1.0, 0.0, 0.0]),
+                "contact.radius"
+            ),
             "radius {radius}"
         );
     }
-    assert!(refused(Contact::unpack(&[0.0; 6])));
-    assert!(refused(Contact::unpack(&[
+    assert!(refused(Contact::unpack(&[0.0; 6]), "packed contacts"));
+    let second_is_nan = [
         0.0,
         0.0,
         0.0,
@@ -294,8 +304,9 @@ fn invalid_contacts_are_refused_by_name() {
         1.0,
         0.0,
         0.0,
-        0.0
-    ])));
+        0.0,
+    ];
+    assert!(refused(Contact::unpack(&second_is_nan), "contact.centre"));
     let two = Contact::unpack(&[
         1.0, 2.0, 3.0, 0.5, 4.0, 5.0, 6.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0,
     ]);
@@ -307,4 +318,33 @@ fn invalid_contacts_are_refused_by_name() {
         ]
     );
     assert!(Contact::unpack(&[]).unwrap().is_empty());
+}
+
+#[test]
+fn contacts_on_one_limb_add_their_moments() {
+    let built = oak();
+    let (mut whole, mut halves, mut opposed) = (solver(&built), solver(&built), solver(&built));
+    let (i, _, contact) = bough_and_contact(&whole);
+    let (centre, push) = (narrow(contact.centre), narrow(contact.push));
+    let half = Contact::new(centre, contact.radius, push.map(|v| 0.5 * v)).unwrap();
+    let back = Contact::new(centre, contact.radius, push.map(|v| -v)).unwrap();
+    whole.set_contacts(&[contact]);
+    halves.set_contacts(&[half, half]);
+    opposed.set_contacts(&[contact, back]);
+    for k in 1..=90 {
+        let t = k as f32 / 60.0;
+        for s in [&mut whole, &mut halves, &mut opposed] {
+            s.advance(t, 0.0, 0.0, 0.0);
+        }
+    }
+    assert!(whole.limbs[i].bend.len() > 0.01, "the push bends the bough");
+    assert_eq!(
+        bytes(&whole),
+        bytes(&halves),
+        "two halves of a push are the push"
+    );
+    assert!(
+        opposed.limbs.iter().all(|l| l.bend.len() == 0.0),
+        "a push and its opposite at one place bend nothing"
+    );
 }

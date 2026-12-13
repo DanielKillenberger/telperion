@@ -41,6 +41,7 @@ fn synthetic_curve(run_points: usize, radius: f64, trunk: bool) -> Curve {
             first: 0,
             count: run_points as u32,
             trunk,
+            root: false,
             parent: u32::MAX,
             section: None,
             largest_radius: radius,
@@ -696,6 +697,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
                 count: 2,
                 largest_radius: 0.35,
                 trunk: true,
+                root: false,
                 parent: u32::MAX,
                 section: None,
             },
@@ -704,12 +706,14 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
                 count: 2,
                 largest_radius: 0.005,
                 trunk: false,
+                root: false,
                 parent: 1,
                 section: None,
             },
         ],
         clusters: Vec::new(),
         sections: Vec::new(),
+        collars: Vec::new(),
         lobe_depth: 0.22,
         twist_rate: 0.5,
         height: 4.0,
@@ -1054,6 +1058,7 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
             count: 2,
             largest_radius: 0.10,
             trunk: false,
+            root: false,
             parent: u32::MAX,
             section: None,
         }],
@@ -1157,6 +1162,7 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
             count: 3,
             largest_radius: r_bot,
             trunk,
+            root: false,
             parent: u32::MAX,
             section: None,
         }],
@@ -1447,6 +1453,7 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
             count: 2,
             largest_radius: 0.030,
             trunk: false,
+            root: false,
             parent: u32::MAX,
             section: None,
         }],
@@ -1556,4 +1563,172 @@ fn growing_sapling_keeps_fine_branches_after_trunk_crosses_cutoff() {
     assert_eq!(points, hero_points);
     assert_eq!(segments, hero_segments);
     assert_eq!(segments.len(), 2);
+}
+
+#[test]
+fn forest_pack_encodes_trunk_collars_and_is_dormant_without_roots() {
+    use telperion_core::{pipeline, presets::Preset};
+
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 20.0;
+    let oak_curve = pipeline::build(&oak, pipeline::Request::drawn())
+        .unwrap()
+        .outputs
+        .curve
+        .unwrap();
+    assert!(!oak_curve.collars.is_empty());
+    let (pts, segs) = pack_tree_curve(&oak_curve, false);
+    assert_ne!(
+        segs[0].flags & 16,
+        0,
+        "trunk segments with roots must carry FLAG_TRUNK_COLLARS"
+    );
+    let first_p0 = segs[0].p0 as usize;
+    assert_eq!(
+        first_p0,
+        oak_curve.collars.len() + 1,
+        "collar slots + 1 header slot must sit immediately before first trunk point"
+    );
+    let hdr = pts[first_p0 - 1];
+    assert_eq!(hdr[0] as usize, oak_curve.collars.len());
+    assert!(f32::from_bits(hdr[1]) > 0.0, "header max_rise must be > 0");
+    assert!(f32::from_bits(hdr[2]) > 0.0, "header max_amp must be > 0");
+
+    let mut palm = Preset::DatePalm.parameters();
+    palm.age = 20.0;
+    let palm_curve = pipeline::build(&palm, pipeline::Request::drawn())
+        .unwrap()
+        .outputs
+        .curve
+        .unwrap();
+    assert!(palm_curve.collars.is_empty());
+    let (_, palm_segs) = pack_tree_curve(&palm_curve, false);
+    assert_eq!(
+        palm_segs[0].flags & 16,
+        0,
+        "dormant palm must not set FLAG_TRUNK_COLLARS"
+    );
+    assert_eq!(
+        palm_segs[0].p0, 0,
+        "dormant palm must reserve zero collar slots"
+    );
+}
+
+#[test]
+fn forest_arena_compaction_preserves_trunk_collars_and_packed_bytes() {
+    use telperion_core::{pipeline, presets::Preset, surface::POINT_WORDS};
+
+    let build_curve = |preset: Preset| {
+        let mut fam = preset.parameters();
+        fam.age = 20.0;
+        fam.skeleton.seed = 1;
+        pipeline::build(&fam, pipeline::Request::drawn())
+            .unwrap()
+            .outputs
+            .curve
+            .unwrap()
+    };
+    let oak = build_curve(Preset::OregonWhiteOak);
+    let palm = build_curve(Preset::DatePalm);
+    let beech = build_curve(Preset::EuropeanBeech);
+    assert!(!oak.collars.is_empty() && !beech.collars.is_empty());
+
+    let mut arena = ForestCurveArena::with_limits(&wgpu::Limits::default());
+    let mut s_oak = arena.push_curve(0, &oak, false).unwrap().unwrap();
+    let _s_dropped = arena.push_curve(1, &palm, false).unwrap().unwrap();
+    let mut s_beech = arena.push_curve(2, &beech, false).unwrap().unwrap();
+
+    // Snapshot collar prefixes, segment point words, and packed_bytes before compaction.
+    let snapshot = |arena: &ForestCurveArena, span: CurveSpan| {
+        let page = &arena.pages[span.page as usize];
+        let segs = &page.segments_cpu
+            [span.first_segment as usize..(span.first_segment + span.segment_count) as usize];
+        let p0 = segs[0].p0 as usize;
+        let hdr = page.points_cpu[p0 - 1];
+        let count = hdr[0] as usize;
+        let collars = page.points_cpu[p0 - 1 - count..p0 - 1].to_vec();
+        let seg_points: Vec<[u32; POINT_WORDS]> = segs
+            .iter()
+            .map(|s| page.points_cpu[s.p0 as usize])
+            .collect();
+        (hdr, collars, seg_points, arena.packed_bytes(span))
+    };
+
+    let oak_before = snapshot(&arena, s_oak);
+    let beech_before = snapshot(&arena, s_beech);
+    // Packed bytes must include the N + 1 collar prefix slots.
+    let (oak_pts, oak_segs) = pack_tree_curve(&oak, false);
+    assert_eq!(
+        oak_before.3,
+        (oak_pts.len() as u64) * POINT_BYTES + (oak_segs.len() as u64) * SEGMENT_BYTES
+    );
+
+    // Compact keeping oak and beech (dropping the intervening palm so beech shifts).
+    arena.compact([&mut s_oak, &mut s_beech].into_iter());
+
+    let oak_after = snapshot(&arena, s_oak);
+    let beech_after = snapshot(&arena, s_beech);
+    assert_eq!(
+        oak_before, oak_after,
+        "oak collar payload or points drifted across compaction"
+    );
+    assert_eq!(
+        beech_before, beech_after,
+        "beech collar payload or points drifted across compaction"
+    );
+}
+
+#[test]
+fn forest_buttress_normal_r_match_agrees_with_finite_difference() {
+    // Mirrors `emit_ring_vertices` in `shaders/forest_curve.wgsl` on an upright
+    // 8-sided constant-radius trunk ring to verify `r_match` is applied to both
+    // the buttress displacement and its vertical derivative.
+    use telperion_core::math::Vec3;
+
+    let sides = 8_u32;
+    let r_match = (std::f64::consts::PI / f64::from(sides)).cos().recip();
+    let base_r = 0.30_f64;
+    let amp = 0.24_f64;
+    let rise = 1.0_f64;
+    let k = 12.0_f64;
+
+    let eval_b = |y: f64, theta: f64| -> (f64, f64, f64) {
+        let t = (y / rise).clamp(0.0, 1.0);
+        let om = 1.0 - t;
+        let v = om * om;
+        let dv_dy = if y >= 0.0 { -2.0 * om / rise } else { 0.0 };
+        let (st, ct) = theta.sin_cos();
+        let g = (k * (ct - 1.0)).exp();
+        let m = amp * v * g;
+        let dm_dtheta = m * (-k * st);
+        let dm_dy = amp * dv_dy * g;
+        (m, dm_dtheta, dm_dy)
+    };
+    let pos = |y: f64, theta: f64| -> Vec3 {
+        let (m, _, _) = eval_b(y, theta);
+        let (st, ct) = theta.sin_cos();
+        let rad = Vec3::new(ct, 0.0, st);
+        Vec3::new(0.0, y, 0.0) + rad * ((base_r + m) * r_match)
+    };
+
+    let y = 0.25;
+    let theta = 0.22;
+    let (m, dm_dt, dm_dy) = eval_b(y, theta);
+    let (st, ct) = theta.sin_cos();
+    let rad = Vec3::new(ct, 0.0, st);
+    let around = Vec3::new(-st, 0.0, ct);
+    let tg = Vec3::Y;
+    let nw = (base_r + m) * r_match;
+    let d_width_dtheta = dm_dt * r_match;
+    let d_r_ds = dm_dy * r_match * tg.y;
+    let n_analytic = (rad * nw - around * d_width_dtheta - tg * (nw * d_r_ds)).normalized();
+
+    let eps = 1e-6;
+    let d_theta = (pos(y, theta + eps) - pos(y, theta - eps)) * (0.5 / eps);
+    let d_y = (pos(y + eps, theta) - pos(y - eps, theta)) * (0.5 / eps);
+    let n_fd = d_y.cross(d_theta).normalized();
+    assert!(
+        n_analytic.dot(n_fd) > 0.999999,
+        "forest r_match buttress normal {n_analytic:?} disagreed with finite-difference {n_fd:?}"
+    );
 }

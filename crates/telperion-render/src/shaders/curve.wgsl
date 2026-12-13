@@ -34,7 +34,9 @@ struct Config {
     vertex_slice: u32,     // floats of vertices in the first binding
     index_slice: u32,      // indices in the first binding
     record_slice: u32,     // ring records in the first binding
-    pad1: u32,
+    collar_count: u32,     // primary root collars on the trunk (0..=16)
+    collars: array<vec4<f32>, 16>,     // (dir_x, dir_z, sharpness, amplitude)
+    collar_rise: array<vec4<f32>, 16>, // (rise, 0, 0, 0)
 };
 
 @group(0) @binding(0) var<uniform> cfg: Config;

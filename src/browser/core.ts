@@ -1,4 +1,5 @@
 import type { LeafReference } from "./leaf";
+import { TreeMotion, type MotionCore } from "./motion";
 import type { Family } from "./presets";
 import { finite, wire } from "./wire";
 import { wasmSource } from "../wasm-source";
@@ -16,6 +17,10 @@ export interface Outputs {
    * named at the family's `clumpSystemOrder`, or at `limbOrder`, a higher
    * one parting the crown into more and smaller systems. */
   field?: { n: number; limbOrder?: number };
+  /** The tree's wind and contact solver beside its buffers: `motion` on the
+   * output, and `limbIds` on each wood chunk, the foliage and the flowers
+   * that were asked for. Off by default; without it nothing changes. */
+  motion?: boolean;
 }
 export type { Bounds } from "../field/types";
 export interface Timings { growthMs: number; surfaceMs: number; planMs: number; foliageMs: number; fieldMs: number; coreMs: number; transferMs: number; buildMs: number }
@@ -54,23 +59,35 @@ export interface Diagnostics {
 /** One chunk of the wood: at most 65,536 vertices, its indices local to it.
  * `positions` holds three f32 a vertex; `normals` two snorm16 a vertex, the
  * unit normal folded onto the octahedron (`decodeNormals` in `./wood`). */
-export interface SurfaceChunk { positions: Float32Array; normals: Int16Array; indices: Uint16Array }
+export interface SurfaceChunk {
+  positions: Float32Array; normals: Int16Array; indices: Uint16Array;
+  /** The limb each vertex rides on, an index into `motion`'s poses; present
+   * where the tree was built with `motion`. */
+  limbIds?: Uint32Array;
+}
 export interface TreeOutput {
   /** The wood in chunks, each drawn on its own with 16-bit indices. */
   surface?: { chunks: SurfaceChunk[]; bounds: Bounds | null };
   /** Three u32 words a leaf, decoded against `reference` by `./leaf`. The
-   * sixteen-float form is never built here: twelve bytes are the storage. */
-  foliage?: { positions: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference | null; anatomy: FoliageAnatomy | null; bounds: Bounds | null };
+   * sixteen-float form is never built here: twelve bytes are the storage.
+   * `limbIds` holds the limb each leaf rides on, the limb of the wood that
+   * bears it, where the tree was built with `motion`. */
+  foliage?: { positions: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference | null; anatomy: FoliageAnatomy | null; bounds: Bounds | null; limbIds?: Uint32Array };
   /** The flowers, a second foliage beside the leaves: one flower mesh and
    * three Uint32 words a floret, decoded against `reference` by `./leaf`.
-   * Present only where foliage was asked for and the tree flowers. */
-  organ?: { positions: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference };
+   * Present only where foliage was asked for and the tree flowers.
+   * `limbIds` holds the limb nearest each floret's seat, where the tree was
+   * built with `motion`. */
+  organ?: { positions: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference; limbIds?: Uint32Array };
   /** Six f64 values per node: xyz, distal radius, proximal radius, base radius.
    * Three u32 values per node: parent (UINT32_MAX for root), branch, kind (0/1/2). */
   structure?: { values: Float64Array; topology: Uint32Array };
   /** The field read out to the requested grid, as `telperion/field`'s
    * `growField` returns it: owned copies that outlive the build. */
   field?: FieldGrid;
+  /** The tree's wind and contact solver, where `motion` was asked for. It
+   * runs in the engine that built it and ends with that build. */
+  motion?: TreeMotion;
   diagnostics: Diagnostics;
 }
 // An address the core returns is an i32: one past 2 GiB of its memory
@@ -84,11 +101,18 @@ interface Exports extends WebAssembly.Exports {
   /** The request the machine refused, read after a trap: four u32 words,
    * failed, bytes asked, bytes live and the stage's tag. */
   refusal_ptr(): number; stage_name_ptr(tag: number): number; stage_name_len(tag: number): number;
+  /** The motion of build `revision`: zero, or a refusal in the metadata. */
+  motion_wind(revision: number, strength: number, degrees: number, gust: number): number;
+  motion_contacts(revision: number): number; motion_advance(revision: number, seconds: number): number;
+  /** 1 at rest, 0 moving, 2 refused. */
+  motion_settled(revision: number): number;
 }
 const IMPORTS = { env: { now: () => performance.now() } };
 export class TreeEngine {
   private exports: Exports | undefined;
   private readonly module: WebAssembly.Module;
+  /** Instances this engine has replaced after a trap. */
+  private restarts = 0;
   private get e(): Exports {
     if (!this.exports) throw Error("Tree engine is disposed");
     return this.exports;
@@ -140,6 +164,7 @@ export class TreeEngine {
     if (!(error instanceof WebAssembly.RuntimeError) || !this.exports) return error;
     const refused = this.refusal();
     this.exports = new WebAssembly.Instance(this.module, IMPORTS).exports as Exports;
+    this.restarts++;
     return refused ?? error;
   }
   /** The core's record of the request the machine refused, read through
@@ -164,9 +189,14 @@ export class TreeEngine {
     const f32 = (slot: number) => new Float32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const u32 = (slot: number) => new Uint32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const result: TreeOutput = { diagnostics };
-    if (outputs.surface) result.surface = { chunks: this.chunks(diagnostics.surfaceChunks), bounds: diagnostics.surfaceBounds };
+    if (outputs.surface) result.surface = { chunks: this.chunks(diagnostics.surfaceChunks, outputs.motion), bounds: diagnostics.surfaceBounds };
     if (outputs.foliage) result.foliage = { positions: f32(3), indices: u32(4), leaves: u32(5), reference: diagnostics.foliageReference, anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds };
     if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), leaves: u32(29), reference: diagnostics.organReference };
+    if (outputs.motion) {
+      if (result.foliage) result.foliage.limbIds = u32(31);
+      if (result.organ) result.organ.limbIds = u32(32);
+      result.motion = new TreeMotion(this.moving(diagnostics.revision), f32(33), u32(34));
+    }
     if (outputs.structure) result.structure = { values: new Float64Array(e.memory.buffer, e.buffer_ptr(6) >>> 0, e.buffer_len(6)).slice(), topology: u32(7) };
     if (diagnostics.field) result.field = {
       ...structuredClone(diagnostics.field),
@@ -176,8 +206,9 @@ export class TreeEngine {
     diagnostics.timings.buildMs = performance.now() - started;
     return result;
   }
-  /** Each wood chunk copied out of the core, chunk by chunk. */
-  private chunks(count: number): SurfaceChunk[] {
+  /** Each wood chunk copied out of the core, chunk by chunk, with the limb
+   * of each vertex where the tree was built with motion. */
+  private chunks(count: number, motion?: boolean): SurfaceChunk[] {
     const e = this.e;
     const view = <T>(type: new (b: ArrayBuffer, at: number, n: number) => T, chunk: number, field: number) =>
       new type(e.memory.buffer, e.chunk_ptr(chunk, field) >>> 0, e.chunk_len(chunk, field));
@@ -185,7 +216,44 @@ export class TreeEngine {
       positions: view(Float32Array, k, 0).slice(),
       normals: view(Int16Array, k, 1).slice(),
       indices: view(Uint16Array, k, 2).slice(),
+      ...(motion ? { limbIds: view(Uint32Array, k, 3).slice() } : {}),
     }));
+  }
+  /** The motion of build `revision` as its handle drives it. The core
+   * refuses a build it no longer holds; an instance replaced after a trap
+   * counts its builds afresh, so the handle is held to its own instance, by
+   * count and never by reference: a handle kept past `dispose` holds no
+   * instance and none of its memory. */
+  private moving(revision: number): MotionCore {
+    const restarts = this.restarts;
+    const live = () => {
+      const e = this.e;
+      if (this.restarts !== restarts) throw Error("Tree core: this tree's motion is gone: its engine restarted after a failed build");
+      return e;
+    };
+    /** Refused where the core no longer holds the build, so what follows it
+     * is this build's. */
+    const settled = () => {
+      const state = live().motion_settled(revision);
+      if (state > 1) this.check(state);
+      return state === 1;
+    };
+    return {
+      wind: (strength, direction, gust) => this.check(live().motion_wind(revision, strength, direction, gust)),
+      contacts: packed => {
+        const e = live(), bytes = new Uint8Array(packed.buffer, packed.byteOffset, packed.byteLength);
+        this.check(e.request_alloc(bytes.length));
+        new Uint8Array(e.memory.buffer, e.request_ptr() >>> 0, bytes.length).set(bytes);
+        this.check(e.motion_contacts(revision));
+      },
+      advance: seconds => this.check(live().motion_advance(revision, seconds)),
+      settled,
+      read: into => {
+        settled();
+        const e = live();
+        into.set(new Float32Array(e.memory.buffer, e.buffer_ptr(33) >>> 0, e.buffer_len(33)));
+      },
+    };
   }
 }
 let shared: TreeEngine | undefined;

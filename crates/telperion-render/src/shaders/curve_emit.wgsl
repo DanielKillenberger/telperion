@@ -64,30 +64,58 @@ fn cell_vertex(s: u32, k: u32, samples: u32, angle: f32) -> array<vec3<f32>, 2> 
     return array(p, normalize(p - centre));
 }
 
-fn tube_vertex(p: Point, angle: f32, slope: f32) -> array<vec3<f32>, 2> {
+fn eval_cfg_buttress(y: f32, radial: vec3<f32>, around: vec3<f32>) -> vec3<f32> {
+    if (cfg.collar_count == 0u) { return vec3<f32>(0.0); }
+    let h_len = length(radial.xz);
+    if (h_len <= 1e-6) { return vec3<f32>(0.0); }
+    let inv_h = 1.0 / h_len;
+    let hx = radial.x * inv_h;
+    let hz = radial.z * inv_h;
+    let ha = hx * around.x + hz * around.z;
+    var acc = vec3<f32>(0.0);
+    let n = min(cfg.collar_count, 16u);
+    for (var k = 0u; k < n; k++) {
+        acc = buttress_accum(acc, cfg.collars[k], cfg.collar_rise[k].x, y, hx, hz, ha, inv_h, around.xz);
+    }
+    return buttress_finish(acc);
+}
+
+fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool) -> array<vec3<f32>, 2> {
     let c = cos(angle);
     let s = sin(angle);
     let radial = p.normal * c + p.binormal * s;
     let around = p.binormal * c - p.normal * s;
     let phase = TAU * cfg.twist_rate * (p.along / cfg.height);
     var profile = 1.0;
-    var turn = 0.0;
+    var flute_turn = 0.0;
     if (cfg.lobes > 0u) {
         let a = f32(cfg.lobes) * (angle + phase);
         let depth = cfg.lobe_depth * mix(smoothstep(0.028, 0.115, p.radius), 1.0, smoothstep(0.075, 0.15, cfg.lobe_depth));
         profile = 1.0 + depth * cos(a);
-        turn = -depth * f32(cfg.lobes) * sin(a);
+        flute_turn = -depth * f32(cfg.lobes) * sin(a);
     }
-    // Gravity ellipse and angular derivative, as in section::oval.
-    let load_factor = oval_load(p.radius);
+    var turn = flute_turn;
+    var oval_scale = 1.0;
+    // Gravity / root-buttress ellipse and angular derivative, as in section::oval.
+    let load_factor = select(oval_load(p.radius), root_oval_load(p.radius, p.centre.y), is_root);
     if (load_factor > 0.0) {
-        let oval = inverseSqrt(1.0 + load_factor * around.y * around.y);
-        let derivative = load_factor * around.y * radial.y * oval * oval * oval;
-        turn = turn * oval + profile * derivative;
-        profile *= oval;
+        oval_scale = inverseSqrt(1.0 + load_factor * around.y * around.y);
+        let derivative = load_factor * around.y * radial.y * oval_scale * oval_scale * oval_scale;
+        turn = turn * oval_scale + profile * derivative;
+        profile *= oval_scale;
     }
-    let width = p.radius * profile;
-    let normal = radial * width - around * (p.radius * turn) - tangent(p) * (width * slope * profile);
+    var buttress = vec3<f32>(0.0);
+    if (is_trunk && cfg.collar_count > 0u) {
+        buttress = eval_cfg_buttress(p.centre.y, radial, around);
+    }
+    let r_eff = p.radius + buttress.x;
+    let width = r_eff * profile;
+    let d_width_dtheta = buttress.y * profile + r_eff * turn;
+    let tg = tangent(p);
+    let d_phase_ds = TAU * cfg.twist_rate / cfg.height;
+    let d_prof_ds = flute_turn * oval_scale * d_phase_ds;
+    let d_width_ds = (slope + buttress.z * tg.y) * profile + r_eff * d_prof_ds;
+    let normal = radial * width - around * d_width_dtheta - tg * (width * d_width_ds);
     return array(p.centre + radial * width, normalize(normal));
 }
 
@@ -128,7 +156,9 @@ fn cap(at: u32, centre: u32, p: Point, start: u32, n: u32, away: f32) {
 fn emit_ring(r: u32) {
     let flags = record(r, 13u);
     if (flags == 0u) { return; }
-    clear = (flags & TRUNK) == 0u;
+    let is_trunk = (flags & TRUNK) != 0u;
+    let is_root = (flags & ROOT) != 0u;
+    clear = (flags & (TRUNK | ROOT)) == 0u;
     ring_run = record(r, 22u);
     var f: array<f32, 12>;
     for (var k = 0u; k < 12u; k++) { f[k] = bitcast<f32>(record(r, k)); }
@@ -155,7 +185,7 @@ fn emit_ring(r: u32) {
             if (section != 0xFFFFFFFFu) {
                 at = cell_vertex(section, index, samples, angle);
             } else {
-                at = tube_vertex(p, angle, slope);
+                at = tube_vertex(p, angle, slope, is_trunk, is_root);
             }
             put(v + k, at[0], at[1], p.along, angle, p.radius);
         }

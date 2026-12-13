@@ -13,7 +13,7 @@ fn a_value_off_its_range_is_refused_by_its_own_name() {
     // field without a bound would fail the count below.
     // One field put off its range, and the name the refusal must carry.
     type Refusal = (fn(&mut MaterialParams), &'static str);
-    let refusals: [Refusal; 90] = [
+    let refusals: [Refusal; 92] = [
         (|m| m.lobe_shade = -0.1, "leaf lobe shade"),
         (|m| m.bark_reflectance = 1.1, "bark reflectance"),
         (|m| m.leaf_reflectance = -0.1, "leaf reflectance"),
@@ -90,7 +90,7 @@ fn a_value_off_its_range_is_refused_by_its_own_name() {
         (|m| m.shoot_red = -0.1, "young shoot red"),
         (|m| m.shoot_green = 1.1, "young shoot green"),
         (|m| m.shoot_blue = f64::NAN, "young shoot blue"),
-        (|m| m.shoot_radius = 0.101, "young shoot radius"),
+        (|m| m.shoot_radius = 2.01, "young shoot radius"),
         (|m| m.mature_red = 1.1, "bark mature red"),
         (|m| m.mature_green = -0.1, "bark mature green"),
         (|m| m.mature_blue = f64::NAN, "bark mature blue"),
@@ -100,6 +100,8 @@ fn a_value_off_its_range_is_refused_by_its_own_name() {
         ),
         (|m| m.mature_radius = -0.1, "bark mature radius"),
         (|m| m.mature_span = 2.1, "bark mature span"),
+        (|m| m.upper_bark_height = 100.1, "upper bark height"),
+        (|m| m.upper_bark_span = -0.1, "upper bark span"),
         (|m| m.leaf_front_red = -1.0, "leaf front red"),
         (|m| m.leaf_front_green = 1.2, "leaf front green"),
         (|m| m.leaf_front_blue = f64::INFINITY, "leaf front blue"),
@@ -155,4 +157,47 @@ fn a_range_that_runs_backwards_is_refused_by_the_pairs_name() {
     let mut flat = MaterialParams::default();
     (flat.hue_range_low, flat.hue_range_high) = (0.0, 0.0);
     assert_eq!(flat.validate(), Ok(()));
+}
+
+#[test]
+fn shoot_radius_admits_up_to_two_metres_and_height_maturation_defaults_dormant() {
+    let defaults = MaterialParams::default();
+    assert_eq!(defaults.upper_bark_height, 0.0);
+    assert_eq!(defaults.upper_bark_span, 0.0);
+
+    for radius in [0.0, 0.1, 0.16, 2.0] {
+        let m = MaterialParams {
+            shoot_radius: radius,
+            ..defaults
+        };
+        assert_eq!(m.validate(), Ok(()), "shoot_radius={radius}");
+    }
+    for bad in [-0.001, 2.001, f64::NAN, f64::INFINITY] {
+        let m = MaterialParams {
+            shoot_radius: bad,
+            ..defaults
+        };
+        assert_eq!(m.validate(), Err(Error::InvalidInput("young shoot radius")));
+    }
+
+    for (h, s) in [(0.0, 0.0), (4.0, 3.0), (100.0, 100.0)] {
+        let m = MaterialParams {
+            upper_bark_height: h,
+            upper_bark_span: s,
+            ..defaults
+        };
+        assert_eq!(m.validate(), Ok(()), "upper_bark=({h}, {s})");
+    }
+    for bad in [-0.01, 100.01, f64::NAN] {
+        let m = MaterialParams {
+            upper_bark_height: bad,
+            ..defaults
+        };
+        assert_eq!(m.validate(), Err(Error::InvalidInput("upper bark height")));
+        let m = MaterialParams {
+            upper_bark_span: bad,
+            ..defaults
+        };
+        assert_eq!(m.validate(), Err(Error::InvalidInput("upper bark span")));
+    }
 }

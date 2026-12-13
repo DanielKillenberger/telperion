@@ -45,6 +45,8 @@ export interface Host {
   busy(): boolean;
   /** False while the tab is hidden, where the browser pauses drawing. */
   visible(): boolean;
+  /** Whether the Two Trees hold the canvas, where the tree being fitted is neither drawn nor changed. */
+  occupied(): boolean;
 }
 
 /** The tools that add a timeline step. */
@@ -281,6 +283,7 @@ async function publish(host: Host, args: Record<string, unknown>) {
 export async function run(host: Host, tool: LiveTool, args: Record<string, unknown>): Promise<{ result: object; image?: boolean }> {
   const { tools } = host;
   if (host.live().paired) throw Error("paired · Studio is paired with the local CLI bridge; ask the user to disconnect it");
+  if (host.occupied()) throw Error("two-trees");
   if (DRAWS.includes(tool) && !host.visible()) throw Error("studio-hidden");
   const step = () => ({ step: tools.head(), metrics: metrics(host) });
   switch (tool) {

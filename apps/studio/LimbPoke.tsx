@@ -1,12 +1,24 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import type { View } from "@telperion/render";
 import type { Guide, Stage } from "@telperion/render/rust-stage";
 import "./limb-poke.css";
 
-export function useLimbPoke(stage: RefObject<Stage | null>, unavailable: string, drawer: boolean) {
+/** What the drawn tree allows: the reason pushing is blocked ("" when it is not), and
+ *  whether the brush rests beside a pair. Blend always draws the whole tree. */
+export function pushState({ blending, view, pair, measuring, growing, built }: { blending: boolean;
+  view: View; pair: boolean; measuring: boolean; growing: boolean; built: boolean }) {
+  if (pair) return { unavailable: "", resting: true };
+  const unavailable = !blending && view === "leaf" ? "Choose Whole or Bare to push branches" :
+    measuring ? "Timing in progress" : growing ? "Growth in progress" : !built ? "Waiting for a tree" : "";
+  return { unavailable, resting: false };
+}
+
+/** `resting` holds the brush still without forgetting that Push was chosen. */
+export function useLimbPoke(stage: RefObject<Stage | null>, unavailable: string, drawer: boolean, resting = false) {
   const [push, select] = useState(false);
   const [hint, suggest] = useState<"start" | "reframe" | null>("start");
   const overlay = useRef<SVGSVGElement>(null);
-  const enabled = push && !unavailable && !drawer;
+  const enabled = push && !unavailable && !drawer && !resting;
 
   useLayoutEffect(() => {
     stage.current?.enablePush?.(enabled);

@@ -355,18 +355,22 @@ export interface Family {
     shootBlue: number;
     /** Metres. The radius below which wood is young. */
     shootRadius: number;
-    /** The old bark's own colour, the one thick wood grows into. Wood takes it over the bark colour on a smoothstep of its radius from `mature_radius` to that plus `mature_span`. */
+    /** The old bark's own colour, the one thick or lower-bole wood takes. Wood takes it over the bark colour on a smoothstep of its radius from `mature_radius` to that plus `mature_span`, and yields it back to the upper bark colour over height from `upper_bark_height` to that plus `upper_bark_span`. */
     matureRed: number;
     /** The green channel of `mature_red`. */
     matureGreen: number;
     /** The blue channel of `mature_red`. */
     matureBlue: number;
-    /** The furrow strength old bark takes in place of `furrow_strength`, over the same radius range as its colour: how deep it fissures. */
+    /** The furrow strength old bark takes in place of `furrow_strength`, over the same radius and height range as its colour: how deep it fissures. */
     matureFurrowStrength: number;
-    /** Metres. The radius at which bark starts to turn old; zero means no wood is old. */
+    /** Metres. The radius at which bark starts to turn old; zero leaves radius-based maturation off. */
     matureRadius: number;
     /** Metres. How much further the radius grows before the bark is wholly old; zero turns it at once. */
     matureSpan: number;
+    /** Metres. The height above the tree's foot where lower-bole mature bark starts giving way to upper bark (`bark` colour and `furrowStrength`); zero disables height-graded bark maturation. */
+    upperBarkHeight: number;
+    /** Metres. How much higher along the trunk mature bark fades out over before wood takes the upper bark wholly; zero turns it at once. */
+    upperBarkSpan: number;
     /** The colour of a leaf's upper face, a linear reflectance per channel, not a display (sRGB) value. A dark broadleaf face is a few hundredths (the beech 0.021/0.016/0.007, the oak 0.021/0.048/0.021); shipped faces run 0.007 to 0.19. Raising a channel pushes the sunlit face toward it. */
     leafFrontRed: number;
     /** The green channel of `leaf_front_red`. */
@@ -953,6 +957,22 @@ export interface Family {
       /** Annual recovery toward the lateral pitch in shade, in radians per unit of vertical direction deficit on young lateral wood. */
       limbLift: number;
     };
+    roots: {
+      /** Share of stem bending capacity carried by surface lateral roots; dormant at zero. */
+      plate: number;
+      /** Real-valued count of major surface lateral roots leaving the collar. */
+      count: number;
+      /** Section height-over-width ratio at the trunk collar minus one (0 round, >0 fluted buttress). */
+      buttress: number;
+      /** Surface root exposure along the lateral outside the collar (0 buried past collar, 1 high riding); collar buttress stays anchored 0.6a below ground per the emitter rule. */
+      exposure: number;
+      /** Nominal lateral length from the collar in collar radii. Each root enters the soil before its tip. */
+      reach: number;
+      /** Horizontal heading wander amplitude and gentle vertical undulation along surface roots. */
+      sinuosity: number;
+      /** Expected area-conserving fork sites per 1.2 metres of surface root run. */
+      forking: number;
+    };
   };
 }
 
@@ -1158,13 +1178,15 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/material/shootRed", label: "shoot red", kind: "real", optional: false, meaning: "The young wood's own colour, a linear reflectance per channel on the bark's scale, before its bark has formed. Wood thinner than `shoot_radius` takes it, and gives it up to the bark colour on a smoothstep of its radius by twice that; zero means no wood is young.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`shootRadius` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/shootGreen", label: "shoot green", kind: "real", optional: false, meaning: "The green channel of `shoot_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`shootRadius` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/shootBlue", label: "shoot blue", kind: "real", optional: false, meaning: "The blue channel of `shoot_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`shootRadius` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/material/shootRadius", label: "shoot radius", kind: "real", optional: false, meaning: "Metres. The radius below which wood is young.", unit: "m", low: 0, high: 0.1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 0.1], step: 0.015 } },
-  { path: "/material/matureRed", label: "mature red", kind: "real", optional: false, meaning: "The old bark's own colour, the one thick wood grows into. Wood takes it over the bark colour on a smoothstep of its radius from `mature_radius` to that plus `mature_span`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`matureRadius` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/material/matureGreen", label: "mature green", kind: "real", optional: false, meaning: "The green channel of `mature_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`matureRadius` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/material/matureBlue", label: "mature blue", kind: "real", optional: false, meaning: "The blue channel of `mature_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`matureRadius` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/material/matureFurrowStrength", label: "mature furrow strength", kind: "real", optional: false, meaning: "The furrow strength old bark takes in place of `furrow_strength`, over the same radius range as its colour: how deep it fissures.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`matureRadius` zero, or `ridgeScale` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/material/matureRadius", label: "mature radius", kind: "real", optional: false, meaning: "Metres. The radius at which bark starts to turn old; zero means no wood is old.", unit: "m", low: 0, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 2], step: 0.015 } },
+  { path: "/material/shootRadius", label: "shoot radius", kind: "real", optional: false, meaning: "Metres. The radius below which wood is young.", unit: "m", low: 0, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 2], step: 0.015 } },
+  { path: "/material/matureRed", label: "mature red", kind: "real", optional: false, meaning: "The old bark's own colour, the one thick or lower-bole wood takes. Wood takes it over the bark colour on a smoothstep of its radius from `mature_radius` to that plus `mature_span`, and yields it back to the upper bark colour over height from `upper_bark_height` to that plus `upper_bark_span`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`matureRadius` and `upperBarkHeight` both zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
+  { path: "/material/matureGreen", label: "mature green", kind: "real", optional: false, meaning: "The green channel of `mature_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`matureRadius` and `upperBarkHeight` both zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
+  { path: "/material/matureBlue", label: "mature blue", kind: "real", optional: false, meaning: "The blue channel of `mature_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`matureRadius` and `upperBarkHeight` both zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
+  { path: "/material/matureFurrowStrength", label: "mature furrow strength", kind: "real", optional: false, meaning: "The furrow strength old bark takes in place of `furrow_strength`, over the same radius and height range as its colour: how deep it fissures.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`matureRadius` and `upperBarkHeight` both zero, or `ridgeScale` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
+  { path: "/material/matureRadius", label: "mature radius", kind: "real", optional: false, meaning: "Metres. The radius at which bark starts to turn old; zero leaves radius-based maturation off.", unit: "m", low: 0, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 2], step: 0.015 } },
   { path: "/material/matureSpan", label: "mature span", kind: "real", optional: false, meaning: "Metres. How much further the radius grows before the bark is wholly old; zero turns it at once.", unit: "m", low: 0, high: 2, lowOpen: false, zero: false, applies: "`matureRadius` zero", reach: "mature", group: "bark", dial: { window: [0, 2], step: 0.015 } },
+  { path: "/material/upperBarkHeight", label: "upper bark height", kind: "real", optional: false, meaning: "Metres. The height above the tree's foot where lower-bole mature bark starts giving way to upper bark (`bark` colour and `furrowStrength`); zero disables height-graded bark maturation.", unit: "m", low: 0, high: 100, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 100], step: 0.5 } },
+  { path: "/material/upperBarkSpan", label: "upper bark span", kind: "real", optional: false, meaning: "Metres. How much higher along the trunk mature bark fades out over before wood takes the upper bark wholly; zero turns it at once.", unit: "m", low: 0, high: 100, lowOpen: false, zero: false, applies: "`upperBarkHeight` zero", reach: "mature", group: "bark", dial: { window: [0, 100], step: 0.5 } },
   { path: "/material/leafFrontRed", label: "leaf front red", kind: "real", optional: false, meaning: "The colour of a leaf's upper face, a linear reflectance per channel, not a display (sRGB) value. A dark broadleaf face is a few hundredths (the beech 0.021/0.016/0.007, the oak 0.021/0.048/0.021); shipped faces run 0.007 to 0.19. Raising a channel pushes the sunlit face toward it.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.02 } },
   { path: "/material/leafFrontGreen", label: "leaf front green", kind: "real", optional: false, meaning: "The green channel of `leaf_front_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/leafFrontBlue", label: "leaf front blue", kind: "real", optional: false, meaning: "The blue channel of `leaf_front_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.015 } },
@@ -1446,6 +1468,13 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/twigLightSeek", label: "twig light seek", kind: "real", optional: false, meaning: "Strength with which realized meso-twigs bend toward the local light gradient.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigForkProb", label: "twig fork prob", kind: "real", optional: false, meaning: "Probability that a realized meso-twig forks into a sub-twig pair.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/limbLift", label: "limb lift", kind: "real", optional: false, meaning: "Annual recovery toward the lateral pitch in shade, in radians per unit of vertical direction deficit on young lateral wood.", unit: "rad", low: 0, high: 0.25, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/roots/plate", label: "plate", kind: "real", optional: false, meaning: "Share of stem bending capacity carried by surface lateral roots; dormant at zero.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/roots/count", label: "count", kind: "real", optional: false, meaning: "Real-valued count of major surface lateral roots leaving the collar.", unit: "-", low: 0, high: 16, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
+  { path: "/traits/roots/buttress", label: "buttress", kind: "real", optional: false, meaning: "Section height-over-width ratio at the trunk collar minus one (0 round, >0 fluted buttress).", unit: "-", low: 0, high: 30, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
+  { path: "/traits/roots/exposure", label: "exposure", kind: "real", optional: false, meaning: "Surface root exposure along the lateral outside the collar (0 buried past collar, 1 high riding); collar buttress stays anchored 0.6a below ground per the emitter rule.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
+  { path: "/traits/roots/reach", label: "reach", kind: "real", optional: false, meaning: "Nominal lateral length from the collar in collar radii. Each root enters the soil before its tip.", unit: "collar radii", low: 0, high: 40, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
+  { path: "/traits/roots/sinuosity", label: "sinuosity", kind: "real", optional: false, meaning: "Horizontal heading wander amplitude and gentle vertical undulation along surface roots.", unit: "rad", low: 0, high: 1.5, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
+  { path: "/traits/roots/forking", label: "forking", kind: "real", optional: false, meaning: "Expected area-conserving fork sites per 1.2 metres of surface root run.", unit: "1/1.2m", low: 0, high: 3, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "6add64b9abf290c8";
+export const PARAMETERS_REVISION = "b47112ae2ebc6f2b";
 export const CORE_VERSION = "0.1.0";

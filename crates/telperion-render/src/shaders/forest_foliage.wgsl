@@ -38,6 +38,7 @@ struct ForestMaterialGpu {
     lichen: vec4<f32>,
     blade_surface: vec4<f32>,
     bark_tint: vec4<f32>,
+    bark_height: vec4<f32>,
     atlas_layers: vec4<u32>, // bark, leaf, reserved, reserved
 };
 

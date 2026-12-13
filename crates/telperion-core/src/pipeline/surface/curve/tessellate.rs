@@ -220,7 +220,7 @@ impl Curve {
     fn emit(&self, plan: &plan::Plan, viewer: &Viewer, out: &mut Tessellation) {
         let from = out.positions.len();
         self.emit_rings(plan, viewer, out);
-        if !plan.trunk {
+        if !plan.trunk && !plan.root {
             out.positions[from..]
                 .chunks_exact_mut(3)
                 .for_each(super::super::build::clear);
@@ -239,7 +239,7 @@ impl Curve {
             let mut tube_start = 0;
             if before || after {
                 tube_start = vertices(out);
-                self.polygon(ring, out);
+                self.polygon(ring, plan.trunk, plan.root, out);
                 if before {
                     zipper(out, previous.0, rings[i - 1].sides, tube_start, ring.sides);
                 }
@@ -267,12 +267,12 @@ impl Curve {
     }
 
     /// A tube ring's vertices.
-    fn polygon(&self, ring: &Ring, out: &mut Tessellation) {
+    fn polygon(&self, ring: &Ring, trunk: bool, root: bool, out: &mut Tessellation) {
         for k in 0..ring.sides {
             let angle = std::f64::consts::TAU * f64::from(k) / f64::from(ring.sides);
             let (position, normal) = match ring.shape {
                 Some(shape) => self.cell_vertex(shape, angle),
-                None => self.vertex(&ring.point, angle, ring.slope),
+                None => self.vertex(&ring.point, angle, ring.slope, trunk, root),
             };
             push(
                 out,
@@ -340,28 +340,51 @@ impl Curve {
     }
 
     /// A ring's point at `angle`, with the tube's own normal there: the
-    /// radial direction tilted by the lobes' turn and the radius's slope.
-    fn vertex(&self, p: &CurvePoint, angle: f64, slope: f64) -> (Vec3, Vec3) {
+    /// radial direction tilted by the lobes' turn, any root-aligned trunk
+    /// buttress ribs, and the radius's axial slope.
+    fn vertex(
+        &self,
+        p: &CurvePoint,
+        angle: f64,
+        slope: f64,
+        trunk: bool,
+        root: bool,
+    ) -> (Vec3, Vec3) {
         let (sin, cos) = angle.sin_cos_fixed();
         let radial = p.normal * cos + p.binormal * sin;
         let around = p.binormal * cos - p.normal * sin;
         let phase = std::f64::consts::TAU * self.twist_rate * (p.along / self.height);
         let lobes = f64::from(self.lobes);
-        let (profile, turn) = if self.lobes == 0 {
+        let (profile, flute_turn) = if self.lobes == 0 {
             (1.0, 0.0)
         } else {
             let a = lobes * (angle + phase);
             let depth = self.lobe_depth * super::super::section::fluting(p.radius, self.lobe_depth);
             (1.0 + depth * a.cos_fixed(), -depth * lobes * a.sin_fixed())
         };
-        let (scale, derivative) =
-            super::super::section::oval(p.radius, self.lobe_depth, radial.y, around.y);
-        let turn = turn * scale + profile * derivative;
+        let load = if root {
+            super::super::section::root_oval_load(p.radius, p.centre.y)
+        } else {
+            super::super::section::oval_load(p.radius, self.lobe_depth)
+        };
+        let (scale, derivative) = super::super::section::oval_with_load(load, radial.y, around.y);
+        let turn = flute_turn * scale + profile * derivative;
         let profile = profile * scale;
-        let width = p.radius * profile;
-        let normal =
-            radial * width - around * (p.radius * turn) - tangent(p) * (width * slope * profile);
-        (p.centre + radial * width, normal.normalized())
+        let (b_m, b_dtheta, b_dy) = if trunk && !self.collars.is_empty() {
+            super::super::buttress::eval(&self.collars, p.centre.y, radial, around)
+        } else {
+            (0.0, 0.0, 0.0)
+        };
+        let r_eff = p.radius + b_m;
+        let width = r_eff * profile;
+        let d_width_dtheta = b_dtheta * profile + r_eff * turn;
+        let tg = tangent(p);
+        let d_phase_ds = std::f64::consts::TAU * self.twist_rate / self.height;
+        let d_prof_ds = flute_turn * scale * d_phase_ds;
+        let d_width_ds = (slope + b_dy * tg.y) * profile + r_eff * d_prof_ds;
+        let normal = radial * width - around * d_width_dtheta - tg * (width * d_width_ds);
+        let pos = p.centre + radial * width;
+        (pos, normal.normalized())
     }
 }
 

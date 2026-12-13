@@ -30,11 +30,11 @@ Use this skill when fitting a requested species or tree form in Tree Studio (via
    - Include a concrete, verifiable acceptance check (measurable geometry, organ metric, dormancy-at-`0` invariance, and visual criterion).
 
 5. **Draft the issue and require explicit user approval before filing**
-   - Over Remote MCP: call `draft_engine_gap_issue` with all collected proof (`target_species`, `missing_capability`, `dials_checked`, `boundary_attempts`, `why_unreachable`, `proposed_continuous_fix`, plus optional `references` and `session_code` when live to attach the current Studio state snapshot).
+   - Over Remote MCP: this protocol is the `report-engine-gap` **MCP prompt** (`prompts/list` / `prompts/get`), not a tool. The **callable MCP tool** is `draft_engine_gap_issue` (`tools/call`); call it with all collected proof (`target_species`, `missing_capability`, `dials_checked`, `boundary_attempts`, `why_unreachable`, `proposed_continuous_fix`, plus optional `references` and `session_code` when live to attach the current Studio state snapshot).
    - Locally without MCP: assemble the same standardized `[engine-gap]` issue Markdown containing all proof sections above.
-   - Show the **complete draft** (`title`, `labels: ["engine-gap"]`, full `markdown_body`, and the filing command or link) to the user.
+   - Show the **complete draft** (`title`, recommended `labels: ["engine-gap"]`, full `markdown_body`, and the filing command or link) to the user.
    - **NEVER auto-post a GitHub issue.** File only after the user explicitly confirms that exact draft:
-     - Locally: run `gh issue create --repo DanielKillenberger/telperion --label engine-gap --title '<title>' --body-file -` using a single-quoted heredoc.
+     - Locally: run the draft's `gh_cli_command`, or without MCP `gh issue create --repo DanielKillenberger/telperion --title '<title>' --body-file -` using a single-quoted heredoc. Pass no `--label`: the repository may have no `engine-gap` label, and `gh` then refuses the whole issue; the `[engine-gap]` title prefix keeps it findable.
      - Remotely: give the user the 1-click pre-filled `github_new_issue_url` (noting to paste `markdown_body` if `github_url_truncated` is `true`).
 
 ## Cross-references

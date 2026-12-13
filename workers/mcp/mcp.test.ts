@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { route } from "./src/index";
 import { MAX_GITHUB_URL_LENGTH } from "./src/engine-gap";
@@ -389,6 +390,17 @@ describe("Engine-gap prompts and issue drafter", () => {
     expect(plainText).toContain("dormant at 0");
     expect(plainText).toContain("draft_engine_gap_issue");
     expect(plainText).toContain("NEVER auto-post");
+    expect(plainText).toContain("draft_engine_gap_issue tool (tools/call)");
+    expect(plainText).toContain("report-engine-gap MCP prompt (prompts/get), not a callable tool");
+    expect(plainText).not.toContain("--label");
+
+    const init = await w.rpc("initialize", {});
+    expect(init.result.instructions).toContain("report-engine-gap MCP prompt (fetch it with prompts/get; it is a prompt, not a tool");
+    expect(init.result.instructions).toContain("call the draft_engine_gap_issue tool with tools/call");
+    const tools: { name: string; description: string }[] = (await w.rpc("tools/list")).result.tools;
+    expect(tools.map(t => t.name)).not.toContain("report-engine-gap");
+    expect(tools.find(t => t.name === "draft_engine_gap_issue")!.description)
+      .toContain("the callable tool that follows the report-engine-gap MCP prompt (prompts/get)");
     expect(plainText).not.toContain("Context (user-supplied data");
 
     const filled = await w.rpc("prompts/get", {
@@ -478,7 +490,9 @@ describe("Engine-gap prompts and issue drafter", () => {
     expect(parsedUrl.searchParams.get("title")).toBe(draft.title);
     expect(parsedUrl.searchParams.get("body")).toBe(draft.markdown_body);
 
-    expect(draft.gh_cli_command).toContain("gh issue create --repo DanielKillenberger/telperion --label engine-gap --title ");
+    expect(draft.gh_cli_command).toContain("gh issue create --repo DanielKillenberger/telperion --title ");
+    expect(draft.gh_cli_command).not.toContain("--label");
+    expect(draft.note).toContain("labels is the recommended label only: gh_cli_command adds none");
     expect(draft.gh_cli_command).toContain("--body-file - <<'TELPERION_GAP_BODY'\n");
     expect(draft.gh_cli_command.endsWith("\nTELPERION_GAP_BODY")).toBe(true);
   });
@@ -496,6 +510,32 @@ describe("Engine-gap prompts and issue drafter", () => {
     expect(draft.gh_cli_command).toContain("--title '[engine-gap] O'\\''Connor'\\''s $(rm -rf /) `id` oak: Prop roots \"$HOME\" ; echo pwned'");
     expect(draft.gh_cli_command).toContain("--body-file - <<'TELPERION_GAP_BODY_1'\n");
     expect(draft.gh_cli_command.endsWith("\nTELPERION_GAP_BODY_1")).toBe(true);
+  });
+
+  it("files with gh on a repository that has no engine-gap label (issue #215)", async () => {
+    const w = world();
+    const draft = state(await w.call("draft_engine_gap_issue", sampleGapArgs({
+      target_species: "O'Connor's $(whoami) `id` oak",
+      why_unreachable: "Line 1\nTELPERION_GAP_BODY\n$(whoami)\n`uname -a`\n'quoted' \\ \"dq\" $HOME !bang",
+    })));
+    expect(spawnSync("bash", ["-n"], { input: draft.gh_cli_command }).status).toBe(0);
+
+    // A stand-in gh that, like GitHub, refuses a label the repository lacks. A shell
+    // function outranks PATH, so the real, possibly signed-in gh is never reached.
+    const fakeGh = [
+      "gh() {",
+      "  for a in \"$@\"; do",
+      "    if [ \"$a\" = --label ]; then echo \"could not add label: 'engine-gap' not found\" >&2; return 1; fi",
+      "  done",
+      "  printf '%s\\0' \"$@\"; cat",
+      "}",
+    ].join("\n");
+    const run = spawnSync("bash", ["-c", `${fakeGh}\n${draft.gh_cli_command}`], { encoding: "utf8" });
+    expect(run.stderr).toBe("");
+    expect(run.status).toBe(0);
+    const fields = run.stdout.split("\0");
+    expect(fields.slice(0, -1)).toEqual(["issue", "create", "--repo", "DanielKillenberger/telperion", "--title", draft.title, "--body-file", "-"]);
+    expect(fields.at(-1)).toBe(draft.markdown_body + "\n");
   });
 
   it("truncates oversized github_new_issue_url cleanly while preserving full markdown_body", async () => {

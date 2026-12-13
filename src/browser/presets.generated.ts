@@ -198,6 +198,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "transmissionGreen": 0.6,
         "transmissionRed": 0.3,
         "transmissionStrength": 0,
+        "upperBarkHeight": 0,
+        "upperBarkSpan": 0,
         "veinContrast": 0,
         "veinScale": 8,
         "weatheringBlue": 0,
@@ -338,8 +340,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       },
       "surface": {
         "flareDepth": 0.004,
-        "flareFalloff": 0.022,
-        "flareRadius": 2.1,
+        "flareFalloff": 0.016,
+        "flareRadius": 1.76,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0,
@@ -389,6 +391,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "wanderHi": 0.62,
           "wanderRadPerM": 0.24,
           "whorlStrength": 0
+        },
+        "roots": {
+          "buttress": 1.85,
+          "count": 6.85,
+          "exposure": 0.36,
+          "forking": 0.55,
+          "plate": 0.93,
+          "reach": 6.6,
+          "sinuosity": 0.98
         },
         "wood": {
           "carbonFraction": 0.477,
@@ -620,6 +631,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "transmissionGreen": 0.52,
         "transmissionRed": 0.24,
         "transmissionStrength": 0.55,
+        "upperBarkHeight": 0,
+        "upperBarkSpan": 0,
         "veinContrast": 0.45,
         "veinScale": 7,
         "weatheringBlue": 0.00575,
@@ -761,7 +774,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "surface": {
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
-        "flareRadius": 2.1,
+        "flareRadius": 1.79,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0,
@@ -811,6 +824,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "wanderHi": 0.88,
           "wanderRadPerM": 0.32,
           "whorlStrength": 0
+        },
+        "roots": {
+          "buttress": 1.2,
+          "count": 6.5,
+          "exposure": 0.42,
+          "forking": 0.32,
+          "plate": 0.85,
+          "reach": 7.2,
+          "sinuosity": 0.88
         },
         "wood": {
           "carbonFraction": 0.472,
@@ -1042,6 +1064,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "transmissionGreen": 0.2,
         "transmissionRed": 0.08,
         "transmissionStrength": 0.04,
+        "upperBarkHeight": 0,
+        "upperBarkSpan": 0,
         "veinContrast": 0,
         "veinScale": 8,
         "weatheringBlue": 0.02975,
@@ -1183,7 +1207,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "surface": {
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
-        "flareRadius": 2.1,
+        "flareRadius": 1.72,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0,
@@ -1233,6 +1257,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "wanderHi": 0.22,
           "wanderRadPerM": 0.095,
           "whorlStrength": 1
+        },
+        "roots": {
+          "buttress": 0.55,
+          "count": 7.5,
+          "exposure": 0.5,
+          "forking": 0.58,
+          "plate": 0.76,
+          "reach": 8.4,
+          "sinuosity": 0.8
         },
         "wood": {
           "carbonFraction": 0.492,
@@ -1464,6 +1497,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "transmissionGreen": 0.5,
         "transmissionRed": 0.22,
         "transmissionStrength": 0.5,
+        "upperBarkHeight": 0,
+        "upperBarkSpan": 0,
         "veinContrast": 0.4,
         "veinScale": 7,
         "weatheringBlue": 0,
@@ -1605,7 +1640,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "surface": {
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
-        "flareRadius": 1.5,
+        "flareRadius": 1.95,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0,
@@ -1655,6 +1690,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "wanderHi": 0.58,
           "wanderRadPerM": 0.22,
           "whorlStrength": 0
+        },
+        "roots": {
+          "buttress": 1.32,
+          "count": 7.5,
+          "exposure": 0.62,
+          "forking": 0.4,
+          "plate": 0.88,
+          "reach": 9,
+          "sinuosity": 0.5
         },
         "wood": {
           "carbonFraction": 0.472,
@@ -1886,6 +1930,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "transmissionGreen": 0.34,
         "transmissionRed": 0.16,
         "transmissionStrength": 0.6,
+        "upperBarkHeight": 0,
+        "upperBarkSpan": 0,
         "veinContrast": 0.8,
         "veinScale": 6,
         "weatheringBlue": 0,
@@ -2027,7 +2073,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "surface": {
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
-        "flareRadius": 2.1,
+        "flareRadius": 1.72,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
         "lobeDepth": 0,
@@ -2077,6 +2123,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "wanderHi": 0.48,
           "wanderRadPerM": 0.18,
           "whorlStrength": 0
+        },
+        "roots": {
+          "buttress": 0.38,
+          "count": 5.5,
+          "exposure": 0.25,
+          "forking": 0.36,
+          "plate": 0.5,
+          "reach": 6.5,
+          "sinuosity": 0.9
         },
         "wood": {
           "carbonFraction": 0.472,
@@ -2308,6 +2363,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "transmissionGreen": 0.32,
         "transmissionRed": 0.18,
         "transmissionStrength": 0.45,
+        "upperBarkHeight": 0,
+        "upperBarkSpan": 0,
         "veinContrast": 0,
         "veinScale": 8,
         "weatheringBlue": 0.012,
@@ -2499,6 +2556,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "wanderHi": 0.07,
           "wanderRadPerM": 0.07,
           "whorlStrength": 0
+        },
+        "roots": {
+          "buttress": 1,
+          "count": 6.5,
+          "exposure": 0.5,
+          "forking": 0.6,
+          "plate": 0,
+          "reach": 7,
+          "sinuosity": 0.35
         },
         "wood": {
           "carbonFraction": 0.472,
@@ -2730,6 +2796,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "transmissionGreen": 0.29,
         "transmissionRed": 0.08,
         "transmissionStrength": 0.32,
+        "upperBarkHeight": 0,
+        "upperBarkSpan": 0,
         "veinContrast": 0.4,
         "veinScale": 7,
         "weatheringBlue": 0,
@@ -2965,6 +3033,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "wanderRadPerM": 0.31,
           "whorlStrength": 0
         },
+        "roots": {
+          "buttress": 1.98,
+          "count": 7,
+          "exposure": 0.7,
+          "forking": 0.42,
+          "plate": 0.96,
+          "reach": 10,
+          "sinuosity": 0.57
+        },
         "wood": {
           "carbonFraction": 0.472,
           "coarseRootRatio": 0.3,
@@ -3195,6 +3272,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "transmissionGreen": 0.69,
         "transmissionRed": 0.36,
         "transmissionStrength": 0.78,
+        "upperBarkHeight": 0,
+        "upperBarkSpan": 0,
         "veinContrast": 0.4,
         "veinScale": 7,
         "weatheringBlue": 0,
@@ -3432,6 +3511,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "wanderHi": 0.58,
           "wanderRadPerM": 0.57,
           "whorlStrength": 0
+        },
+        "roots": {
+          "buttress": 1.5,
+          "count": 6,
+          "exposure": 0.58,
+          "forking": 0.48,
+          "plate": 0.92,
+          "reach": 9.5,
+          "sinuosity": 0.66
         },
         "wood": {
           "carbonFraction": 0.472,
