@@ -48,18 +48,19 @@ impl WebRenderer {
     /// `growth` drawn at `at`, within its last year grown, dressed and put
     /// on the canvas in place of the tree there, with its shoots, leaves, and
     /// autumn colouring unfolded to `at`; returns what went up as `setTree`
-    /// does. A draw refused by name leaves the tree on the canvas, and a pair
-    /// on the canvas refuses it: a year of one tree is no half of two.
+    /// does. A draw refused by name leaves the canvas as it was, a pair on it
+    /// too. One that goes up is the way back from a pair, as `setTree` is: a
+    /// tree grown through a scene has no other way onto the canvas.
     #[wasm_bindgen(js_name = drawGrowth)]
     pub fn draw_growth(
         &self,
         growth: &mut WebGrowth,
         at: f64,
     ) -> std::result::Result<String, JsError> {
-        self.borrow()?.single("a growing tree's draw")?;
         let colouring = growth.session.colouring(at).map_err(core_error)?;
         let mesh = growth.session.drawn(at).map_err(core_error)?;
         let mut live = self.borrow()?;
+        live.release_peer();
         let submitted = live.renderer.submit(&mesh).map_err(js_error)?;
         live.renderer.set_family(growth.session.family());
         live.renderer.set_colouring(colouring);
@@ -76,9 +77,9 @@ impl WebRenderer {
         growth: &mut WebGrowth,
         at: f64,
     ) -> std::result::Result<String, JsError> {
-        self.borrow()?.single("a growing tree's draw")?;
         let mesh = growth.session.drawn_growth(at).map_err(core_error)?;
         let mut live = self.borrow()?;
+        live.release_peer();
         let submitted = live.renderer.submit(&mesh).map_err(js_error)?;
         live.renderer.set_family(growth.session.family());
         live.renderer.set_colouring(0.0);

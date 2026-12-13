@@ -384,6 +384,11 @@ it("frames a pair as one subject, leaves a moved camera alone, and gives the sin
   stage.setPair(LAURELIN, TELPERION);
   stage.setTree(OREGON_WHITE_OAK);
   expect(state.cameras.at(-1)).toEqual(single);
+  // A tree grown through a scene has no `setTree`: its draw is the way back too.
+  stage.setPair(TELPERION, LAURELIN);
+  stage.beginGrowth(OREGON_WHITE_OAK).draw(1);
+  expect(state.cameras.at(-1)).toEqual(single);
+  expect(stage.playback()).toBeNull();
   poses = state.cameras.length;
   state.onResize?.();
   expect(state.cameras.length).toBe(poses);
@@ -391,10 +396,10 @@ it("frames a pair as one subject, leaves a moved camera alone, and gives the sin
   // A timing session measures one tree: no pair goes up under it.
   const session = stage.timing();
   expect(() => stage.setPair(TELPERION, LAURELIN)).toThrow(/timing session/);
-  expect(state.pairs).toBe(2);
+  expect(state.pairs).toBe(3);
   await session;
   stage.setPair(TELPERION, LAURELIN);
-  expect(state.pairs).toBe(3);
+  expect(state.pairs).toBe(4);
   stage.dispose();
 });
 
@@ -557,7 +562,7 @@ it("reports invalid depth to the tool without poisoning the build", async () => 
   stage.dispose();
 });
 
-it("allows a second finger to orbit during timing and wheel zoom to continue", async () => {
+it("lets two fingers move the camera during timing and wheel zoom continue", async () => {
   const { stage, send } = await interactive();
   const timing = stage.timing();
   send("pointerdown", { pointerType:"touch" });
@@ -737,5 +742,48 @@ it.each(["second finger", "blur", "pointercancel", "another tool"])("ends a tool
   expect(calls).toEqual(["down 200", "cancel"]);
   send("pointerup", action === "second finger" ? touch : {});
   expect(calls).not.toContain("up");
+  stage.dispose();
+});
+
+/* studio-environment-and-pruning, Phone: two fingers are the camera's
+   whatever one finger was doing, so a phone can zoom and slide the tree
+   while a tool, the brush or neither holds a plain press. */
+it.each(["tool", "brush", "camera"])("zooms and slides with two fingers over a %s press", async (holding) => {
+  const { stage, send } = await interactive();
+  stage.enablePush!(holding === "brush");
+  const { tool, calls } = tooled();
+  if (holding === "tool") stage.setTool(tool);
+  const far = () => {
+    const { position, target } = state.cameras.at(-1)!;
+    return Math.hypot(position[0] - target[0], position[1] - target[1], position[2] - target[2]);
+  };
+  stage.zoom(0);
+  const start = far();
+  const touch = { pointerType: "touch" };
+  // One finger presses and drags; the second lands beside where it now is.
+  send("pointerdown", { ...touch, clientX: 110 });
+  send("pointermove", { ...touch, clientX: 150 });
+  const begun = holding === "camera" ? far() : start;
+  send("pointerdown", { ...touch, pointerId: 2, clientX: 250 });
+  if (holding === "tool") expect(calls).toEqual(["down 110", "drag 150", "cancel"]);
+  // Fingers 100 px apart spread to 200: twice as near.
+  send("pointermove", { ...touch, clientX: 100 });
+  send("pointermove", { ...touch, pointerId: 2, clientX: 300 });
+  expect(begun).toBeCloseTo(start, 9);
+  expect(far()).toBeCloseTo(start / 2, 9);
+  const aimed = state.cameras.at(-1)!.target;
+  // Both carried 40 px to the right at that spread: the subject follows, no nearer.
+  send("pointermove", { ...touch, clientX: 140 });
+  send("pointermove", { ...touch, pointerId: 2, clientX: 340 });
+  expect(far()).toBeCloseTo(start / 2, 9);
+  expect(state.cameras.at(-1)!.target[0]).toBeLessThan(aimed[0]);
+  // One finger left behind moves nothing, and commits nothing.
+  send("pointerup", { ...touch, pointerId: 2 });
+  const poses = state.cameras.length;
+  send("pointermove", { ...touch, clientX: 10 });
+  send("pointerup", touch);
+  expect(state.cameras.length).toBe(poses);
+  expect(calls).not.toContain("up");
+  expect(state.touched).toBe(false);
   stage.dispose();
 });

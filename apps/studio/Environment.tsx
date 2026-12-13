@@ -127,8 +127,8 @@ function CutForm({ env, age, busy }: { env: EnvironmentSession; age: number; bus
 }
 
 function Pruning({ env, age, busy }: { env: EnvironmentSession; age: number; busy: boolean }) {
-  const [opened, setOpened] = useState<string | null>(null);
   const { cuts } = env.environment;
+  const opened = env.expanded;
   return <>
     {env.draft ? <CutForm env={env} age={age} busy={busy}/> : <div className="line env-actions">
       <button onClick={() => env.startCut(false)}>Cut a branch</button>
@@ -139,7 +139,7 @@ function Pruning({ env, age, busy }: { env: EnvironmentSession; age: number; bus
       const outcome = env.outcomes[cut.id];
       const shown = env.at?.at === cut.year;
       return <li key={cut.id}>
-        <button aria-expanded={opened === cut.id} onClick={() => setOpened(opened === cut.id ? null : cut.id)}>
+        <button aria-expanded={opened === cut.id} onClick={() => env.expand(opened === cut.id ? null : cut.id)}>
           {cutText(cut)}<span>{beyond ? `after ${age}y` : outcome ? `${outcome.removedSegments.toLocaleString()} segments` : ""}</span>
         </button>
         {opened === cut.id && <div className="env-cut">
@@ -164,8 +164,7 @@ function Pruning({ env, age, busy }: { env: EnvironmentSession; age: number; bus
 }
 
 export function Environment({ env, age, busy }: { env: EnvironmentSession; age: number; busy: boolean }) {
-  const [face, setFace] = useState<"obstacles" | "pruning">("obstacles");
-  const pruning = face === "pruning" || env.draft !== null;
+  const pruning = env.face === "pruning";
   const loaded = SCENARIOS.find((s) => s.environment === env.environment);
   return <div className="env">
     <div className="line env-head">
@@ -173,8 +172,7 @@ export function Environment({ env, age, busy }: { env: EnvironmentSession; age: 
       <button disabled={!env.undo} onClick={() => env.undo?.()} aria-label="Undo scene edit">Undo</button>
       <button disabled={!env.redo} onClick={() => env.redo?.()} aria-label="Redo scene edit">Redo</button>
     </div>
-    <p className="section-note">Obstacles block the light a tree grows by, so shoots turn from their shade. They do not stop wood
-      from growing through them. The studio sun stays under Lighting.</p>
+    <p className="section-note env-note" title="Shoots turn away from an obstacle&apos;s shade; nothing stops wood growing through it.">Obstacles block light, not wood.</p>
     {env.notice && <p role={env.notice.tone === "error" ? "alert" : "status"} className={`env-notice ${env.notice.tone}`}>
       {env.notice.text}<button onClick={env.dismiss}>Dismiss</button></p>}
     <h3 className="panel-kicker">Try a scene</h3>
@@ -187,9 +185,9 @@ export function Environment({ env, age, busy }: { env: EnvironmentSession; age: 
     {loaded && <p className="env-hint">{loaded.watch}
       {env.mine && <button onClick={env.mine}>Use on my tree</button>}</p>}
     <div className="segment env-face" role="group" aria-label="Scene tools">
-      <button aria-pressed={!pruning} disabled={env.draft !== null} onClick={() => setFace("obstacles")}>
+      <button aria-pressed={!pruning} disabled={env.draft !== null} onClick={() => env.setFace("obstacles")}>
         Obstacles{env.environment.obstacles.length ? ` · ${env.environment.obstacles.length}` : ""}</button>
-      <button aria-pressed={pruning} onClick={() => { env.add(null); setFace("pruning"); }}>
+      <button aria-pressed={pruning} onClick={() => { env.add(null); env.setFace("pruning"); }}>
         Pruning{env.environment.cuts.length ? ` · ${env.environment.cuts.length}` : ""}</button>
     </div>
     {pruning ? <Pruning env={env} age={age} busy={busy}/> : <Obstacles env={env}/>}

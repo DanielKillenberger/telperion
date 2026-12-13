@@ -119,11 +119,12 @@ impl Preview {
     }
 
     /// The nearest placed obstacle along the ray, or the selected one's
-    /// height handle where the ray meets that first. A ghost is not met.
+    /// height handle where the ray meets that first. A ghost is not met, and
+    /// neither is one the grower refused: neither stands in the scene.
     pub fn pick(&self, origin: P3, ray: P3) -> Option<Pick> {
         let mut nearest: Option<(f64, &Obstacle, Part)> = None;
         for (obstacle, state) in &self.obstacles {
-            if *state == State::Ghost {
+            if matches!(state, State::Ghost | State::Invalid) {
                 continue;
             }
             let body = obstacle.shape.enter(origin, ray).map(|t| (t, Part::Body));

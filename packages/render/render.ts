@@ -137,7 +137,8 @@ export interface Growth {
    *  before anything moves; a failure spends the tree. */
   growTo(age: number): number;
   /** Puts the tree drawn at `at`, within its last year (full four-season
-   *  phenology), on the canvas in place of the tree there. */
+   *  phenology), on the canvas in place of the tree there. Over a pair it
+   *  is the way back, as `setTree` is. */
   draw(at: number): Submitted;
   /** Puts the tree drawn at `at` for continuous multi-year `grow in`
    *  time-lapse (smooth shoot elongation with steady foliage, no blinking). */
@@ -166,8 +167,8 @@ export interface Renderer {
   /** Two trees side by side on this canvas and device, the first on the
    *  left, each lighting the other. Throws the generator's or the
    *  renderer's words for either family, and what was on the canvas stays.
-   *  Views other than whole, growth draws, contacts and timing belong to one
-   *  tree and throw while a pair is up. */
+   *  Views other than whole, contacts and timing belong to one tree and
+   *  throw while a pair is up; a growth's draw puts its one tree back. */
   setPair(first: Family, second: Family): PairSubmitted;
   /** Holds the light's and the dew's time at `seconds` on every tree up,
    *  whatever the wind does, until another is stated. Throws for a time

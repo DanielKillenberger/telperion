@@ -300,6 +300,13 @@ fn the_pointer_meets_the_obstacle_drawn_under_it_within_two_pixels() {
             // A ghost is not met, and neither is the open ground.
             let (origin, ray) = cast([0., 1., 4.]);
             assert!(scene.pick(origin, ray).is_none_or(|p| p.id != "ghost"));
+            // Nor is the same sphere once the grower has refused it there.
+            let refused =
+                Preview::parse(&SCENE.replace(r#""state":"ghost""#, r#""state":"invalid""#));
+            assert!(refused
+                .unwrap()
+                .pick(origin, ray)
+                .is_none_or(|p| p.id != "ghost"));
             let (origin, ray) = cast([0., 0., -2.5]);
             assert_eq!(scene.pick(origin, ray), None);
             // Ground placement: the ray through a ground point's pixel

@@ -9,6 +9,7 @@ import {
   START, SCENARIOS, SHAPES, branchCut, cutId, edit, fields, label, place, previewOf, reachOf, redo, replaced,
   summary, topping, toppingOf, undo, withCut, withField,
 } from "./environment";
+import { begun, chosen, regrown, restated } from "./environment-draft";
 import { carried, cutting, displaced, moving, placing, type Canvas } from "./environment-tools";
 
 /* studio-environment-and-pruning: the editor's own arithmetic, with no
@@ -237,7 +238,39 @@ it("a press on living wood chooses a cut, and a plane's drag carries its height 
   plane.move(at, false);
   expect(choose).toHaveBeenCalledTimes(calls);
   // Beside the tree the press is the camera's.
+  // A press cut short takes its choice back; one that lifted has nothing to take.
+  choose.mockClear();
+  plane.cancel();
+  expect(choose).not.toHaveBeenCalled();
+  plane.down(at);
+  plane.cancel();
+  expect(choose.mock.calls.map(([to]) => to?.hit ?? null)).toEqual([hit, null]);
   wood = null;
   expect(plane.down(at)).toBe(false);
   expect(branch.down(at)).toBe(false);
+});
+
+it("a cut being placed is untried by any change to it or to the tree under it", () => {
+  const hit: WoodHit = { segment: 1, fraction: 0, drawn: [0, 4, 0], structural: [0, 2, 0], axis: [0, 1, 0], radius: 0.2, distance: 8 };
+  // A new plane starts a third of the way up; a branch cut waits for its wood.
+  const plane = begun(true, 12, 40, 9, []);
+  expect([plane.id, plane.year, toppingOf(plane.region!)!.height, plane.state]).toEqual(["cut-1", 12, 2.7, "editing"]);
+  const branch = chosen(begun(false, 12, 40, 9, []), { hit });
+  expect(branch.region).toEqual(branchCut("cut-1", 12, hit).region);
+  expect(branch.offset).toBe(2);
+  // One of the scene's, taken up on a younger tree, comes back to its age.
+  expect(begun(false, 3, 30, 9, [], topping("old", 35, 2))).toMatchObject({ plane: true, id: "old", year: 30 });
+
+  const tried = { ...branch, state: "tried" as const, apply: true };
+  for (const again of [chosen(tried, { hit }), restated(tried, { year: 11 }), regrown(tried, 40, false)]) {
+    expect([again.state, again.apply]).toEqual(["editing", false]);
+  }
+  expect(restated({ ...plane, state: "tried" }, { height: 3, tilt: 10 })).toMatchObject({ state: "editing", region: topping("", 12, 3, 10).region });
+  // Nothing to try again where nothing was tried and the year still stands.
+  expect(regrown(branch, 40, false)).toBe(branch);
+  // A younger tree brings the year back to its age and keeps the wood chosen.
+  expect(regrown(tried, 8, false)).toMatchObject({ year: 8, state: "editing", region: branch.region });
+  // Another specimen has other wood: a branch cut lets go of its choice, a plane holds.
+  expect(regrown(tried, 40, true)).toMatchObject({ year: 12, region: null, offset: 0, state: "editing" });
+  expect(regrown(plane, 40, true)).toBe(plane);
 });

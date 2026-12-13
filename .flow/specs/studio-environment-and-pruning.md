@@ -477,7 +477,7 @@ Summary, measurements and the status of every criterion: `.flow/evidence/studio-
 - The guide layer: `guides.rs` and `shaders/guide.wgsl`, drawn last in the single tree's vegetation pass, depth-tested, no depth write, absent in Leaf view and in timed frames, allocated only while a preview is set.
 - Wood picking: `mesh::GrowthSession::pick_wood` (`crates/telperion-core/src/mesh_pick.rs`). It converts the committed summer tree through the one conversion (`convert.rs` now also returns each drawn segment's owner) and keeps the result until the next growth or cut.
 - Timeline: `drawScene` and `reusable` in `apps/studio/grow-in.ts`. The open sky at the tree's own age still takes `setTree` and the old playback, untouched.
-- Editor: `apps/studio/environment.ts` (pure model), `environment-tools.ts` (canvas tools), `environment-session.ts` (history, recovery, what a build passes), `Environment.tsx` (panel and canvas bar). The scene fixtures are `apps/studio/scenarios.json`, read by Studio and by the renderer's own tests.
+- Editor: `apps/studio/environment.ts` (pure model), `environment-draft.ts` (the cut being placed), `environment-tools.ts` (canvas tools), `environment-session.ts` (history, recovery, what a build passes), `Environment.tsx` (panel and canvas bar). The scene fixtures are `apps/studio/scenarios.json`, read by Studio and by the renderer's own tests.
 
 **Measured.**
 
@@ -495,6 +495,14 @@ Summary, measurements and the status of every criterion: `.flow/evidence/studio-
 - *A cut's marker sits on the age dial* and opens that cut in the panel, where Before, After, Replay, Edit and Delete are.
 - *A refused edit is taken back by the editor.* When a build under an edited scene fails, the history returns to the last scene that built, the refused obstacle is drawn once in the warning pattern with the grower's own words beside it, and the tree that stood is grown again.
 - *Share links stay tree-only*, and the panel says so while a scene is edited.
+
+**Decisions made in review (round 1).**
+
+- *A growing tree's draw is a way back from Two Trees.* A scene's tree has no `setTree`, so `drawGrowth` and `drawUnfolding` no longer refuse over a pair: a draw that goes up lets the second tree go, as `setTree` does, and the stage hands back the camera and the clock. A draw refused by name still leaves the pair standing.
+- *Two fingers are the camera's, on every tab.* The phone line above says pinch zoom and two-finger pan "remain available"; at the base the stage had neither. Both are now on the stage itself: fingers apart or together scale the distance by the ratio of their spread, and the pair sliding carries the subject as a shifted drag does. A second finger still ends a tool's or the brush's uncommitted press.
+- *The dials say when they refuse.* A connected Fit session refuses a change of tree, age or seed. `setParams` now returns whether it took the change, and a scene card, Use on my tree, undo, redo and Grow 20 more years commit nothing beside a specimen that stayed.
+- *The cut being placed is a value with plain steps* (`apps/studio/environment-draft.ts`): begun, chosen, restated, and regrown when the tree under it changes, which untries it, brings its year back within the age and lets go of wood chosen on another specimen.
+- *The note is one line*: "Obstacles block light, not wood.", the longer wording its tooltip.
 
 ## Verification Commands
 

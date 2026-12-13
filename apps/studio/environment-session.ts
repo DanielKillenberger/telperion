@@ -15,10 +15,11 @@ import {
 import type { Held, Scene } from "./grow-in";
 import { presetOf } from "./two-trees";
 import {
-  START, branchCut, cutId, edit, place, previewOf, redo, replaced, topping, toppingOf, undo, withCut,
+  START, edit, place, previewOf, redo, replaced, undo, withCut,
   type History, type Scenario, type Shape,
 } from "./environment";
-import { cutting, displaced, moving, placing, type Chosen } from "./environment-tools";
+import { begun, chosen, regrown, restated, type Draft } from "./environment-draft";
+import { cutting, moving, placing, type Chosen } from "./environment-tools";
 
 /* ------------------------------------------------------------------ *
  * THE SCENE BEING EDITED, FOR ONE STUDIO SESSION
@@ -29,23 +30,6 @@ import { cutting, displaced, moving, placing, type Chosen } from "./environment-
  * to pass with the family, and tells it how the build went.
  * ------------------------------------------------------------------ */
 
-/** A cut being placed: shown and tried before it joins the scene. */
-export interface Draft {
-  plane: boolean;
-  id: string;
-  year: number;
-  /** Where it cuts, on the wood the grower holds; null until chosen. */
-  region: CutRegion | null;
-  /** The same region where the canvas draws that wood, when it differs. */
-  shown?: CutRegion;
-  /** `trying` while a build makes it, `tried` once its outcome is known. */
-  state: "editing" | "trying" | "tried";
-  /** Whether a successful try joins the scene. */
-  apply: boolean;
-  /** Metres between the drawn wood and the grower's, at the chosen place. */
-  offset: number;
-}
-
 export interface Notice { tone: "error" | "info"; text: string }
 export interface Play { kind: "grow" | "year"; from?: number }
 
@@ -55,13 +39,17 @@ interface Deps {
   canvas: RefObject<HTMLCanvasElement | null>;
   ready: boolean;
   params: GrowerParams;
-  /** Puts a whole specimen on the dials and frames it. */
-  apply(next: GrowerParams): void;
-  /** Moves the age alone, the camera left where it is. */
-  grow(age: number): void;
+  /** Puts a whole specimen on the dials and frames it; false where the
+   *  dials refused it, and said why themselves. */
+  apply(next: GrowerParams): boolean;
+  /** Moves the age alone, the camera left where it is; false as above. */
+  grow(age: number): boolean;
   /** The editor is showing and one tree has the canvas. */
   editing: boolean;
   paired: boolean;
+  /** The tree on the canvas grows under the open sky whatever the scene
+   *  holds: none of it is drawn there. */
+  isolated: boolean;
   /** A build is on its way: the wood on the canvas is not the scene's yet. */
   busy: boolean;
   view: View;
@@ -78,6 +66,8 @@ interface Deps {
 export function useEnvironment(deps: Deps) {
   const [history, setHistory] = useState<History>(START);
   const [mode, setMode] = useState<"lighting" | "environment">("lighting");
+  const [face, setFace] = useState<"obstacles" | "pruning">("obstacles");
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState<Shape | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -105,6 +95,7 @@ export function useEnvironment(deps: Deps) {
   const at = useMemo(() => (draft ? { at: Math.min(draft.year, age), before: false }
     : seek && seek.age === age ? { at: seek.at, before: seek.before } : null), [draft, seek, age]);
   const key = useMemo(() => JSON.stringify([built, at, turn]), [built, at, turn]);
+  const plain = isOpen(built) && !at;
 
   /* The wood on the canvas is the scene's only once its build has landed. */
   const busy = deps.busy || (builtKey !== "" && key !== builtKey);
@@ -114,6 +105,9 @@ export function useEnvironment(deps: Deps) {
   const made = useRef<Record<string, CutOutcome>>({});
   const playing = useRef<Play | null>(null);
   const saved = useRef<{ wind: number; view: View } | null>(null);
+  /** The cut as it stood when the press now choosing it went down. */
+  const pressed = useRef<Draft | null>(null);
+  const sent = useRef("null");
   const transient = useRef<{ ghost?: Obstacle | null; moving?: Obstacle | null }>({});
 
   const commit = useCallback((next: Environment, swap?: History["present"]["swap"]) => {
@@ -138,34 +132,37 @@ export function useEnvironment(deps: Deps) {
      still editor asks for no frame. */
   const cuts = useMemo<CutRegion[]>(() => {
     if (draft) return draft.shown ? [draft.shown] : draft.region ? [draft.region] : [];
-    return at ? environment.cuts.filter((cut) => cut.year === at.at).map((cut) => cut.region) : [];
-  }, [draft, at, environment]);
+    return at && !hidden ? environment.cuts.filter((cut) => cut.year === at.at).map((cut) => cut.region) : [];
+  }, [draft, at, environment, hidden]);
   const shown = useMemo(() => ({
     obstacles: hidden || compare ? [] : environment.obstacles,
     selected: editing ? selected : null,
     refused: hidden || compare ? null : refused,
     cuts,
     reach: deps.reach,
-    off: deps.paired,
-  }), [environment, hidden, compare, editing, selected, refused, cuts, deps.reach, deps.paired]);
+    off: deps.paired || deps.isolated,
+  }), [environment, hidden, compare, editing, selected, refused, cuts, deps.reach, deps.paired, deps.isolated]);
+  /* Restated to the canvas only when it differs from what is there: a
+     scene with nothing to show asks for no preview and no frame. */
   const flash = useCallback((next: typeof transient.current) => {
     transient.current = next;
     const { obstacles, off, ...rest } = shownRef.current;
-    live.current.deps.stage.current?.setEnvironmentPreview(off ? null
-      : previewOf({ obstacles, cuts: [] }, { ...rest, ...next }));
+    const preview = off ? null : previewOf({ obstacles, cuts: [] }, { ...rest, ...next });
+    const text = JSON.stringify(preview);
+    if (text === sent.current) return;
+    sent.current = text;
+    live.current.deps.stage.current?.setEnvironmentPreview(preview);
   }, []);
   const shownRef = useRef(shown);
   shownRef.current = shown;
-  useEffect(() => { if (deps.ready) flash({}); }, [shown, deps.ready, flash]);
+  useEffect(() => {
+    // A new stage starts with no preview on it.
+    if (!deps.ready) sent.current = "null";
+    else flash({});
+  }, [shown, deps.ready, flash]);
 
-  const choose = useCallback(({ hit, height }: Chosen) => setDraft((d) => {
-    if (!d) return d;
-    const tilt = (d.region && toppingOf(d.region)?.tilt) || 0;
-    const region = height ? topping(d.id, d.year, height.structural, tilt).region : branchCut(d.id, d.year, hit).region;
-    const drawn: CutRegion = height ? topping(d.id, d.year, height.drawn, tilt).region
-      : { ...branchCut(d.id, d.year, hit).region, center: hit.drawn } as CutRegion;
-    return { ...d, region, shown: drawn, state: "editing", apply: false, offset: displaced(hit) };
-  }), []);
+  const choose = useCallback((to: Chosen | null) => setDraft((d) => (
+    !d ? d : to ? chosen(d, to) : pressed.current ?? d)), []);
 
   /* The canvas's tool follows what the editor is doing. Its callbacks
      read the session as it stands, so a drag is never cut short by the
@@ -177,6 +174,7 @@ export function useEnvironment(deps: Deps) {
     const tool = cutMode ? cutting(stage, cutMode === "plane", (ray, reach) => {
       const now = live.current;
       if (now.busy || now.draft?.state === "trying") return null;
+      pressed.current = now.draft;
       return now.deps.held.current?.growth?.pickWood(ray, reach) ?? null;
     }, () => deps.canvas.current?.clientHeight ?? 1, choose)
       : adding ? placing(stage, adding, () => live.current.environment.obstacles, (ghost) => flash({ ghost }), (placed) => {
@@ -200,6 +198,17 @@ export function useEnvironment(deps: Deps) {
     setCompare(false);
     if (saved.current || live.current.draft) endCut();
   }, [editing, endCut]);
+  /* A cut is placed on the tree the dials describe: one that was tried is
+     tried again when that tree changes, a year past its age comes back to
+     it, and wood chosen on another specimen is let go. */
+  const tree = useMemo(() => JSON.stringify({ ...deps.params, family: { ...deps.params.family, age: 0 } }), [deps.params]);
+  const grown = useRef({ tree, age });
+  useEffect(() => {
+    const was = grown.current;
+    grown.current = { tree, age };
+    if (was.tree === tree && was.age === age) return;
+    setDraft((d) => d && regrown(d, age, was.tree !== tree));
+  }, [tree, age]);
   /* The side a scene card chose is kept only while a scene stands. */
   const open = isOpen(environment);
   useEffect(() => { if (open) deps.stage.current?.aim(null); }, [open, deps.stage]);
@@ -207,13 +216,14 @@ export function useEnvironment(deps: Deps) {
   const step = (move: typeof undo) => {
     const { history: next, params } = move(history);
     if (next === history) return;
+    // A specimen the dials refuse stays where it is, and so does the scene.
+    if (params && !deps.apply(params)) return;
     endCut();
     setHistory(next);
     setNotice(null);
     setRefused(null);
     setSeek(null);
     if (!next.present.environment.obstacles.some((o) => o.id === selected)) setSelected(null);
-    if (params) deps.apply(params);
   };
 
   const play = (kind: Play["kind"], from?: number) => {
@@ -231,16 +241,15 @@ export function useEnvironment(deps: Deps) {
     setAdding(null);
     setSelected(null);
     setNotice(null);
-    const year = Math.max(1, Math.round(at?.at ?? age));
-    const height = Math.max(0.1, Math.round(deps.top * 30) / 100);
-    setDraft(existing
-      ? { plane: toppingOf(existing.region) !== null, id: existing.id, year: Math.min(existing.year, age), region: existing.region, state: "editing", apply: false, offset: 0 }
-      : { plane, id: cutId(environment.cuts), year, region: plane ? topping("", year, height).region : null, state: "editing", apply: false, offset: 0 });
+    // A cut is chosen on the scene's own tree, never the open sky's.
+    setCompare(false);
+    setFace("pruning");
+    setDraft(begun(plane, Math.max(1, Math.round(at?.at ?? age)), age, deps.top, environment.cuts, existing));
     deps.compact();
   };
 
   const joinCut = (d: Draft) => {
-    if (!d.region) return;
+    if (!d.region || d.year > age) return;
     const next = edit(live.current.history, { ...environment, cuts: withCut(environment.cuts, { id: d.id, year: d.year, region: d.region }) });
     // The build that tried it is the build of the scene it joins.
     good.current = { history: next, params: deps.params };
@@ -292,6 +301,21 @@ export function useEnvironment(deps: Deps) {
   return {
     mode, setMode, history, environment, built, at, key, selected, adding, draft, compare, hidden, notice, outcomes,
     open,
+    /** What a build under the open sky leaves out of its key: nothing
+     *  where the scene is empty and stands at its own age. */
+    grown: plain ? "" : key,
+    /** The tools showing, and the cut whose row is open. */
+    face: draft ? "pruning" as const : face,
+    setFace,
+    expanded,
+    expand: setExpanded,
+    /** Opens a cut's row from outside the panel, at its year when grown. */
+    show(cut: CutEvent) {
+      setMode("environment");
+      setFace("pruning");
+      setExpanded(cut.id);
+      if (cut.year <= age) setSeek({ at: cut.year, before: false, age });
+    },
     /** A scene edit is on its way to the canvas. */
     pending: builtKey !== "" && key !== builtKey,
     /** The Dock's own playback waits while a cut is being placed. */
@@ -299,7 +323,10 @@ export function useEnvironment(deps: Deps) {
     bare: deps.view === "bare",
     select: setSelected,
     setHidden,
-    dismiss: () => setNotice(null),
+    dismiss() {
+      setNotice(null);
+      setRefused(null);
+    },
     /** Escape puts down the tool in hand; false where there was none. */
     escape(): boolean {
       if (!adding && !draft) return false;
@@ -323,24 +350,24 @@ export function useEnvironment(deps: Deps) {
     succeeded, failed, cutMade,
 
     load(scenario: Scenario) {
-      endCut();
       const from = deps.params;
       const base = presetToParams(presetOf(scenario.preset));
       const to = { ...base, seed: scenario.seed, family: { ...base.family, age: scenario.age } };
+      if (!deps.apply(to)) return;
+      endCut();
       playing.current = { kind: "grow", from: scenario.from };
       deps.stage.current?.aim(scenario.view);
       commit(scenario.environment, { from, to, demo: true });
       setSeek(null);
       setSelected(null);
       setAdding(null);
-      deps.apply(to);
     },
     /** The scene a card loaded, on the tree that stood before it. */
     mine: history.present.swap?.demo ? () => {
       const swap = history.present.swap!;
+      if (!deps.apply(swap.from)) return;
       playing.current = { kind: "grow" };
       commit(environment, { from: deps.params, to: swap.from });
-      deps.apply(swap.from);
     } : null,
     add(shape: Shape | null) {
       endCut();
@@ -370,6 +397,7 @@ export function useEnvironment(deps: Deps) {
     redo: history.future.length ? () => step(redo) : null,
     setCompare(on: boolean) {
       setAdding(null);
+      if (on) endCut();
       setCompare(on);
     },
 
@@ -378,18 +406,11 @@ export function useEnvironment(deps: Deps) {
     toggleBare: () => deps.setView(deps.view === "bare" ? (saved.current?.view === "bare" ? "whole" : saved.current?.view ?? "whole") : "bare"),
     /** Restates the cut being placed; a year or a plane's height or tilt. */
     setCut(patch: { year?: number; height?: number; tilt?: number }) {
-      setDraft((d) => {
-        if (!d) return d;
-        const year = patch.year ?? d.year;
-        const plane = d.plane && d.region ? toppingOf(d.region) : null;
-        const region = plane ? topping(d.id, year, patch.height ?? plane.height, patch.tilt ?? plane.tilt).region : d.region;
-        const moved = patch.height !== undefined || patch.tilt !== undefined;
-        return { ...d, year, region, shown: moved ? undefined : d.shown, state: "editing", apply: false };
-      });
+      setDraft((d) => d && restated(d, patch));
     },
     /** Makes the cut on the tree to see what it takes; `apply` keeps it. */
     tryCut(apply: boolean) {
-      if (!draft?.region) return;
+      if (!draft?.region || draft.year > age) return;
       if (draft.state === "tried") {
         if (apply) joinCut(draft);
         return;
@@ -406,9 +427,9 @@ export function useEnvironment(deps: Deps) {
     home: () => setSeek(null),
     replay: (cut: CutEvent) => play("grow", Math.max(0, cut.year - 2)),
     growMore() {
+      if (!deps.grow(age + 20)) return;
       playing.current = { kind: "grow", from: age };
       setSeek(null);
-      deps.grow(age + 20);
     },
   };
 }

@@ -114,9 +114,11 @@ export const displaced = (hit: WoodHit): number => apart(hit.drawn, hit.structur
 
 /** A press on living wood chooses it. For a branch cut that is the whole
  *  gesture; for a plane the drag then carries the plane's height. A press
- *  beside the tree is the camera's. */
+ *  beside the tree is the camera's. The choice is shown while the press
+ *  is held and kept when it lifts: a press cut short chooses `null`, and
+ *  the cut is where it was before. */
 export function cutting(canvas: Canvas, plane: boolean, pick: (ray: Ray, reach: number) => WoodHit | null,
-  cssHeight: () => number, choose: (chosen: Chosen) => void): Tool {
+  cssHeight: () => number, choose: (chosen: Chosen | null) => void): Tool {
   let held: WoodHit | null = null;
   const lifted = (hit: WoodHit, pointer: Pointer): Chosen => {
     const ray = canvas.ray(pointer);
@@ -136,6 +138,9 @@ export function cutting(canvas: Canvas, plane: boolean, pick: (ray: Ray, reach: 
     },
     move: (pointer, pressed) => { if (pressed && held && plane) choose(lifted(held, pointer)); },
     up: () => { held = null; },
-    cancel: () => { held = null; },
+    cancel: () => {
+      if (held) choose(null);
+      held = null;
+    },
   };
 }

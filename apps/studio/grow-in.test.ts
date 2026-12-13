@@ -138,6 +138,12 @@ it("the open sky takes the path it always took, and a scene's growth is never pl
   await draw(grower, held, "build", aged(5), pace(), under([], {}, [WALL]));
   expect(log).toEqual(["begin oak", "obstacles wall", "grow 5", "draw 5"]);
   log.length = 0;
+  // The scene cleared: the walled growth is let go for the tree `setTree` always built.
+  await draw(grower, held, "build", aged(5), pace(), under([]));
+  expect(log).toEqual(["dispose", "build oak"]);
+  expect(held.growth).toBeNull();
+  await draw(grower, held, "build", aged(5), pace(), under([], {}, [WALL]));
+  log.length = 0;
   // The same tree asked for with no scene: the walled growth is let go.
   await draw(grower, held, "year", aged(5), pace());
   expect(log.slice(0, 2)).toEqual(["dispose", "begin oak"]);

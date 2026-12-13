@@ -45,7 +45,13 @@ it("still asks a person for the source of a wood row they changed by hand", () =
   const value = OPENING_PARAMS.family.traits.wood[wood] as number;
   const next = { ...OPENING_PARAMS, family:{ ...OPENING_PARAMS.family,
     traits:{ ...OPENING_PARAMS.family.traits, wood:{ ...OPENING_PARAMS.family.traits.wood, [wood]:value * 1.1 } } } };
-  fit.setParams(next);
+  expect(fit.setParams(next)).toBe(true);
   expect(prompt).toHaveBeenCalledWith("Source for /traits/wood/" + wood);
   expect(fit.live().steps[1].rows["/traits/wood/" + wood]).toBe("Niklas 1992");
+  // A change the session refuses says so to whoever asked: a scene card
+  // must not load its scene beside a specimen that stayed (studio-environment-and-pruning).
+  prompt.mockReturnValue("");
+  const other = session(OPENING_PARAMS);
+  expect(other.setParams(next)).toBe(false);
+  expect(other.live().head).toBe(0);
 });

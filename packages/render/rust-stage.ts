@@ -15,7 +15,7 @@ import {
 import type { Family } from "telperion/presets";
 import { ndcOf, type EnvironmentPick, type Preview, type Ray } from "./environment";
 
-import { eyeOf, orbitOf, pan, push, turn, type Orbit } from "./orbit";
+import { eyeOf, orbitOf, pan, push, scale, turn, type Orbit } from "./orbit";
 
 /* ------------------------------------------------------------------ *
  * THE CLAY ROOM, ON THE RUST RENDERER
@@ -108,7 +108,8 @@ export interface Stage {
    *  with no wheel. */
   zoom(notches: number): void;
   /** The family's tree before its first year, growing on the CPU
-   *  (`Renderer.beginGrowth`); the tree on the canvas stays. */
+   *  (`Renderer.beginGrowth`); the tree on the canvas stays. Its draw over
+   *  a pair is the way back, as `setTree` is. */
   beginGrowth(family: Family): Growth;
   setView(view: View): void;
   /** The sun, sky and ground the renderer is drawing under, its own default
@@ -299,8 +300,24 @@ export async function createStage(
   let submitted = false;
   let leaf = false;
   let drag: { id: number; kind: "push" | "camera" | "tool"; x: number; y: number } | null = null;
-  const touches = new Set<number>();
+  const touches = new Map<number, { x: number; y: number }>();
   let multi = false;
+  /** Where two fingers are and how far apart, in CSS pixels. */
+  const spread = () => {
+    const [a, b] = [...touches.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, apart: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
+  /** Two fingers hold the picture: apart or together moves the eye, and
+   *  the pair sliding carries the subject with it, as a shifted drag does. */
+  const pinch = (event: PointerEvent): void => {
+    if (!touches.has(event.pointerId)) return;
+    const was = touches.size === 2 ? spread() : null;
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (!was || orbit === null) return;
+    const now = spread();
+    const nearer = was.apart > 1 && now.apart > 1 ? scale(orbit, was.apart / now.apart) : orbit;
+    move(pan(nearer, now.x - was.x, now.y - was.y));
+  };
   const camera = () => orbit && lens(orbit, canvas.getBoundingClientRect(), canvas.width / canvas.height);
   const guide = () => {
     if (!stroke || !bounds) return;
@@ -339,6 +356,17 @@ export async function createStage(
     schedule();
     return tree;
   };
+  /** One tree is on the canvas again: a pair, if it was up, hands back the
+   *  camera and the clock it took. */
+  const single = (tree: Submitted) => {
+    if (paired) {
+      paired = opening = false;
+      clock = null;
+      if (before !== null) look(before);
+      before = null;
+    }
+    return tree;
+  };
   const sample = (event: PointerEvent, pressing: boolean) => {
     const next = bounds && camera()?.stroke(event, bounds, stroke);
     if (pressing && (!stroke || !next)) options.poke?.started(!next);
@@ -358,11 +386,12 @@ export async function createStage(
   const onPointerDown = (event: PointerEvent): void => {
     if (orbit === null) return;
     if (event.pointerType === "touch") {
-      touches.add(event.pointerId);
+      touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
       canvas.setPointerCapture(event.pointerId);
-      if ((touches.size > 1 && (drag?.kind === "push" || drag?.kind === "tool")) || multi) {
+      if (touches.size > 1 || multi) {
         multi = true;
-        // A second finger ends an edit the first had not committed.
+        // A second finger ends an edit the first had not committed, and
+        // the two together are the camera's.
         if (drag?.kind === "tool") tool?.cancel();
         // Both fingers stay captured until their own up/cancel, even outside.
         drag = null;
@@ -379,7 +408,10 @@ export async function createStage(
     if (kind === "push") sample(event, true);
   };
   const onPointerMove = (event: PointerEvent): void => {
-    if (multi || orbit === null) return;
+    if (multi) return pinch(event);
+    // A finger alone is followed too, so a second lands beside where it is.
+    if (touches.has(event.pointerId)) touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (orbit === null) return;
     if (!drag) {
       if (event.pointerType === "touch" || event.buttons) return;
       if (tool && !measuring && !paired) tool.move(event, false);
@@ -466,16 +498,7 @@ export async function createStage(
     aim: (next) => {
       side = next;
     },
-    setTree: (family) => {
-      const tree = replace(renderer.setTree(family));
-      if (paired) {
-        paired = opening = false;
-        clock = null;
-        if (before !== null) look(before);
-        before = null;
-      }
-      return tree;
-    },
+    setTree: (family) => single(replace(renderer.setTree(family))),
     setPair: (first, second) => {
       // A session in flight draws one tree with its own camera between its awaits.
       if (measuring) throw new Error("a timing session is measuring the tree on the canvas: a pair waits for it");
@@ -519,8 +542,8 @@ export async function createStage(
         committed: () => growth.committed(),
         horizon: () => growth.horizon(),
         growTo: (age) => growth.growTo(age),
-        draw: (at) => replace(growth.draw(at)),
-        drawUnfolding: (at) => replace(growth.drawUnfolding ? growth.drawUnfolding(at) : growth.draw(at)),
+        draw: (at) => single(replace(growth.draw(at))),
+        drawUnfolding: (at) => single(replace(growth.drawUnfolding ? growth.drawUnfolding(at) : growth.draw(at))),
         setObstacles: (obstacles) => growth.setObstacles(obstacles),
         cut: (region) => growth.cut(region),
         pickWood: (ray, tolerance) => growth.pickWood(ray, tolerance),

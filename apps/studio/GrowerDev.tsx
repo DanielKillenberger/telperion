@@ -165,8 +165,9 @@ export function GrowerDev() {
   const params = exploring ? explorer.params : edited;
   /* A look's tree onto the dials, its seed into the seed box. */
   const applyLook = useCallback((next: GrowerParams) => {
-    setParams(next);
-    stageRef.current?.frameNext();
+    const taken = setParams(next);
+    if (taken) stageRef.current?.frameNext();
+    return taken;
   }, [setParams]);
   const look = useLook(applyLook);
   useEffect(() => {
@@ -227,6 +228,7 @@ export function GrowerDev() {
     grow: (age) => setParams((prev) => ({ ...prev, family: { ...prev.family, age } })),
     editing: tab === "Scene" && two.asked === null,
     paired: two.asked !== null,
+    isolated,
     busy: params !== working && !refused,
     view, setView,
     wind: () => scene?.windStrength ?? 0,
@@ -303,7 +305,10 @@ export function GrowerDev() {
        it is being dragged, which reads as the room moving rather than
        the tree growing. "Once" belongs to the stage and is latched
        there: this component outlives its own stage. */
-  }, [params, ready, submit, two.holding, env.key, isolated]);
+    /* Blend and AI Fit build under the open sky, which is what an empty
+       scene at its own age builds too: crossing between them asks for no
+       second build of the same tree. */
+  }, [params, ready, submit, two.holding, isolated ? "" : env.grown]);
 
   /* A pair is drawn whole, and the renderer puts the single tree's view
      back itself, so this follows the editor's view and never the pair. */
@@ -504,9 +509,8 @@ export function GrowerDev() {
       play={kind => (isolated ? submit(params, kind) : env.at ? env.play(kind) : submit(params, kind, env.scene({ kind })))}
       marks={env.environment.cuts.map(cut => ({ year: cut.year, label: `Cut at year ${cut.year}`, open: () => {
         setTab("Scene");
-        env.setMode("environment");
         setOpen(true);
-        if (cut.year <= age) env.look(cut, false);
+        env.show(cut);
       } }))}
       progress={growing ?? (view === "leaf" && !stats?.foliageInstances ? "No foliage at this age" : null)} />}
     <div className="errors">
