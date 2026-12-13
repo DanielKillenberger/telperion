@@ -98,10 +98,11 @@ struct Uniforms {
     /// it has turned: the dead fronds a rosette keeps below its living
     /// crown, wholly, and a falling leaf in autumn (fn-270 R5c).
     leaf_dead: vec4<f32>, // RGB, how far
-    /// Old bark: its colour and the furrow strength it takes, and the radius
-    /// radius it starts at with the span it turns over; zero leaves none old.
+    /// Old bark: its colour and the furrow strength it takes, the radius it
+    /// starts at with the span it turns over, and the height above the foot
+    /// where it starts giving way to upper bark with the span it fades over.
     mature: vec4<f32>, // RGB, furrow strength
-    mature_radius: vec4<f32>, // start, span, reserved, reserved
+    mature_radius: vec4<f32>, // radius start, radius span, upper bark height, upper bark span
     /// The supernatural group's mirror on a leaf's underside: its tint and
     /// its reflectance at normal incidence. The margin's reflectance and
     /// both mirrors' roughness are `reflectance.zw`. Zero on every natural

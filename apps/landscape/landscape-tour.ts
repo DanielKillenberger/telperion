@@ -23,6 +23,23 @@ export interface LandscapeTreeSpec {
   readonly seed: number;
   readonly age: number;
   readonly stand: StandId;
+  readonly safeRootReachM?: number;
+}
+
+/** Smoothly retracts surface roots on sloped valley sites so none float > 3 cm above terrain. */
+export function applySlopeRootRetraction(
+  family: ReturnType<typeof presetById>,
+  spec: LandscapeTreeSpec,
+): void {
+  if (spec.safeRootReachM === undefined) return;
+  const roots = family.traits.roots;
+  if (roots.plate <= 0 || roots.reach <= 0) return;
+  const r0Bound = Math.max(0.012 * Math.pow(Math.max(spec.age, 1), 0.85), 0.05);
+  const maxReachRadii = Math.max((spec.safeRootReachM / r0Bound - 0.9) / 1.28, 0);
+  const factor = Math.max(0, Math.min(1, maxReachRadii / roots.reach));
+  roots.reach *= factor;
+  const u = Math.max(0, Math.min(1, roots.reach / 1.5));
+  roots.plate *= u * u * (3 - 2 * u);
 }
 
 export interface ResumeBlend {
@@ -140,6 +157,7 @@ export async function loadValleyForest(
       const family = presetById(STAND_PRESET[spec.stand].presetId);
       family.skeleton.seed = spec.seed;
       family.age = spec.age;
+      applySlopeRootRetraction(family, spec);
       const familyJson = wire(family);
       try {
         const bytes = await pool.growCoarse(

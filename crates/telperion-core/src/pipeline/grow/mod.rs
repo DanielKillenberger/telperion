@@ -27,6 +27,7 @@ mod spray_lod;
 mod trait_curves;
 mod traits;
 mod traits_form;
+mod traits_roots;
 mod traits_wood;
 pub(crate) mod twigs;
 
@@ -49,7 +50,7 @@ pub(crate) use foliage_pack::CarriedCrown;
 #[cfg(feature = "geometry")]
 pub(crate) use spray::{build_composite_spray, SHOOTLET_TARGET_AREA};
 #[allow(unused_imports)]
-pub use traits::{FormTraits, GrowthTraits, ModelConstants, Traits, WoodTraits};
+pub use traits::{FormTraits, GrowthTraits, ModelConstants, RootTraits, Traits, WoodTraits};
 
 #[cfg(all(test, feature = "geometry"))]
 mod attachment_tests;

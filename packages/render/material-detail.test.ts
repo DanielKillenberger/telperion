@@ -13,6 +13,7 @@ it("carries every surface-detail control from the generated row through the pane
     "bladeMottleScale", "bladeMottleStrength", "marginWidth",
     "marginRed", "marginGreen", "marginBlue", "cuticleGloss", "skyOcclusionStrength",
     "shootRed", "shootGreen", "shootBlue", "shootRadius",
+    "upperBarkHeight", "upperBarkSpan",
     "plateCellScale", "plateElongation", "plateDome", "plateEdgeLift", "plateFurrowWidth",
     "plateEdgeShape", "plateIdentity",
     "weatheringStrength", "weatheringRed", "weatheringGreen", "weatheringBlue",

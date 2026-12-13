@@ -209,7 +209,7 @@ crate::catalogue::rows! {
         /// its height nears heightScale; dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub apical_relax: f64 = "apicalRelax" "-" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 449, check: value(Site::Traits, 39, "apicalRelax"), growth: Growth::Same,
+            wire: 458, check: value(Site::Traits, 39, "apicalRelax"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
     }

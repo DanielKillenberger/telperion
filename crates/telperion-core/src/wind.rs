@@ -38,7 +38,10 @@ pub struct LimbPose {
     pub base_world: [f32; 4],
     /// Inherited ancestor world rotation quaternion `(x, y, z, w)`.
     pub base_quat: [f32; 4],
-    /// Unit rest axis along the limb (xyz) and normalized flexibility weight (w).
+    /// Unit rest axis along the limb (xyz) and signed flexibility weight (w):
+    /// `|w|` is the normalized flexibility weight, and `w < 0` marks a
+    /// ground-anchored surface-rooted trunk whose cantilever coordinate `s`
+    /// uses `point.y` instead of `dot(rel, dir)` so `y <= 0` stays stationary.
     pub dir: [f32; 4],
     /// Local cantilever bend rotation vector in radians (xyz, in rest-limb space).
     pub bend: [f32; 4],
@@ -63,7 +66,8 @@ impl LimbPose {
         let (dir, bend, base_quat) = (v(self.dir), v(self.bend), Quat(qx, qy, qz, qw));
         let rel = V3(point[0], point[1], point[2]).sub(v(self.base_rest));
         let proj = rel.dot(dir);
-        let s = (proj * self.base_rest[3]).clamp(0.0, 1.0);
+        let s =
+            (if self.dir[3] < 0.0 { point[1] } else { proj } * self.base_rest[3]).clamp(0.0, 1.0);
         let axial = dir.scale(proj);
         let off = rel.sub(axial);
         let q_chord = Quat::from_rotvec(bend.scale(0.5 * s));
@@ -95,6 +99,8 @@ struct Limb {
     // Composed world state at this limb's collar for child inheritance.
     base_world: V3,
     base_quat: Quat,
+    /// True only on ground-rooted trunks of trees with surface roots so `y <= 0` stays fixed.
+    ground_anchor: bool,
 }
 
 /// Compact curve point sample kept for lazy foliage/organ limb assignment.
@@ -346,7 +352,12 @@ impl WindSolver {
                 let p = &self.limbs[parent as usize];
                 let rel = self.limbs[i].pivot.sub(p.pivot);
                 let proj = rel.dot(p.dir);
-                let s = (proj * p.inv_len).clamp(0.0, 1.0);
+                let along = if p.ground_anchor {
+                    self.limbs[i].pivot.1
+                } else {
+                    proj
+                };
+                let s = (along * p.inv_len).clamp(0.0, 1.0);
                 let axial = p.dir.scale(proj);
                 let off = rel.sub(axial);
                 let q_chord = Quat::from_rotvec(p.bend.scale(0.5 * s));

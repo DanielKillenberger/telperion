@@ -42,6 +42,9 @@ pub struct CurveRun {
     pub count: u32,
     /// A trunk run stands on the root rather than sunk into a socket.
     pub trunk: bool,
+    /// A collar-driven surface root or buttress run (`Tree::roots`): exempt
+    /// from the `y = 0` ground clamp and shaped by the root oval rule.
+    pub root: bool,
     /// Topological parent run index in `Curve::runs`, or `u32::MAX` for a root run.
     pub parent: u32,
     /// The cell this run is drawn as, an index into `Curve::sections`.
@@ -88,6 +91,9 @@ pub struct Curve {
     pub runs: Vec<CurveRun>,
     pub clusters: Vec<CurveCluster>,
     pub sections: Vec<Section>,
+    /// Primary root buttress rib descriptors applied to lower trunk rings.
+    /// Empty when the tree has no primary surface roots (`plate == 0`).
+    pub collars: Vec<TrunkCollar>,
     /// The section's rows every ring reads: its lobes, their depth and the
     /// twist over the tree's height.
     pub lobes: u32,
@@ -157,6 +163,7 @@ pub(crate) fn traced_with(
     tree.validate_solved()?;
     let rounds = angular::Rounds::new(segments(params), params)?;
     let distance = rings::distances(tree)?;
+    let collars = buttress::trunk_collars(tree, height, params);
     let at = rings::Swept {
         tree,
         height,
@@ -164,7 +171,9 @@ pub(crate) fn traced_with(
         paths: &paths,
         distance: &distance,
         rounds: &rounds,
+        collars: &collars,
     };
+    out.collars = collars.clone();
     let mut scratch = Scratch::new(at.longest()?)?;
     let mut ordered = rings::rank(at, &mut scratch)?;
     if min_radius > 0.0 {
@@ -182,16 +191,22 @@ pub(crate) fn traced_with(
         let mut rank = 0usize;
         ordered.retain(|&(id, largest)| {
             rank += 1;
-            rank == 1 || largest >= min_radius || supports[id]
+            let pinned = id < paths.runs.len() && supports[id];
+            rank == 1 || largest >= min_radius || pinned
         });
     }
-    out.points = reserved(paths.nodes.len() + paths.runs.len())?;
+    let root_points: usize = tree.roots.iter().map(|r| r.samples.len()).sum();
+    out.points = reserved(paths.nodes.len() + paths.runs.len() + root_points)?;
     out.runs = reserved(ordered.len())?;
     let mut order = reserved(ordered.len())?;
-    let mut path_to_run = filled(paths.runs.len(), u32::MAX)?;
+    let mut path_to_run = filled(at.run_count(), u32::MAX)?;
     for (run_idx, &(path_id, _)) in ordered.iter().enumerate() {
         path_to_run[path_id] = run_idx as u32;
     }
+    let trunk_run = ordered
+        .iter()
+        .position(|&(id, _)| at.is_trunk(id))
+        .map_or(u32::MAX, |i| i as u32);
     for (path_id, largest_radius) in ordered {
         order.push(path_id);
         let section = at.section(path_id).map(|shape| {
@@ -210,19 +225,36 @@ pub(crate) fn traced_with(
                 binormal,
             });
         }
-        let mut parent_path = paths.runs[path_id].parent;
-        while parent_path != usize::MAX && path_to_run[parent_path] == u32::MAX {
-            parent_path = paths.runs[parent_path].parent;
-        }
-        let parent = if parent_path == usize::MAX {
-            u32::MAX
+        let is_root = at.is_root(path_id);
+        let parent = if is_root {
+            let root_idx = path_id - paths.runs.len();
+            match tree.roots[root_idx].parent {
+                Some(pr) => {
+                    let mapped = path_to_run[paths.runs.len() + pr as usize];
+                    if mapped != u32::MAX {
+                        mapped
+                    } else {
+                        trunk_run
+                    }
+                }
+                None => trunk_run,
+            }
         } else {
-            path_to_run[parent_path]
+            let mut parent_path = paths.runs[path_id].parent;
+            while parent_path != usize::MAX && path_to_run[parent_path] == u32::MAX {
+                parent_path = paths.runs[parent_path].parent;
+            }
+            if parent_path == usize::MAX {
+                u32::MAX
+            } else {
+                path_to_run[parent_path]
+            }
         };
         let run = CurveRun {
             first,
             count: samples.len() as u32,
-            trunk: paths.runs[path_id].trunk,
+            trunk: at.is_trunk(path_id),
+            root: is_root,
             parent,
             section,
             largest_radius,
@@ -271,7 +303,12 @@ fn clusters(curve: &Curve, index: u32, run: &CurveRun, out: &mut Vec<CurveCluste
                 hi.y.max(p.centre.y),
                 hi.z.max(p.centre.z),
             );
-            let e = ring_extent(p) * (p.radius * lobe);
+            let buttress = if run.trunk && !curve.collars.is_empty() {
+                buttress::max_reach_at(&curve.collars, p.centre.y)
+            } else {
+                0.0
+            };
+            let e = ring_extent(p) * ((p.radius + buttress) * lobe);
             bounds = Bounds {
                 min: Vec3::new(
                     bounds.min.x.min(p.centre.x - e.x),
@@ -290,7 +327,14 @@ fn clusters(curve: &Curve, index: u32, run: &CurveRun, out: &mut Vec<CurveCluste
         let smallest = span.iter().map(|p| p.radius).fold(f64::INFINITY, f64::min);
         let reach = span
             .iter()
-            .map(|p| p.centre.distance(centre) + p.radius * lobe)
+            .map(|p| {
+                let buttress = if run.trunk && !curve.collars.is_empty() {
+                    buttress::max_reach_at(&curve.collars, p.centre.y)
+                } else {
+                    0.0
+                };
+                p.centre.distance(centre) + (p.radius + buttress) * lobe
+            })
             .fold(0.0, f64::max);
         out.push(CurveCluster {
             run: index,
@@ -301,7 +345,7 @@ fn clusters(curve: &Curve, index: u32, run: &CurveRun, out: &mut Vec<CurveCluste
             bounds,
             largest_radius: largest,
             smallest_radius: smallest,
-            errors: ladder(span, curve),
+            errors: ladder(span, curve, run.trunk, run.root),
         });
         if end + 1 >= points.len() {
             break;
@@ -335,14 +379,19 @@ impl Curve {
 /// `2^k`-th point and the last, and a point it leaves out is measured from
 /// the line between its kept neighbours at its share of the distance along,
 /// in centre and radius together.
-fn ladder(span: &[CurvePoint], curve: &Curve) -> [f32; LEVELS] {
+fn ladder(span: &[CurvePoint], curve: &Curve, trunk: bool, root: bool) -> [f32; LEVELS] {
     let (twist, depth) = curve.twisting();
     // Track the narrow axis independently so taper of the ellipse cannot
     // cancel taper of the flutes. Upright rings have no contraction.
     let crest = |r: f64| r * depth * super::section::fluting(r, depth);
     let contraction = |p: &CurvePoint| {
         let tilt = (p.normal.y * p.normal.y + p.binormal.y * p.binormal.y).sqrt();
-        let scale = super::section::oval(p.radius, curve.lobe_depth, 0.0, tilt).0;
+        let load = if root {
+            super::section::root_oval_load(p.radius, p.centre.y)
+        } else {
+            super::section::oval_load(p.radius, curve.lobe_depth)
+        };
+        let scale = super::section::oval_with_load(load, 0.0, tilt).0;
         (p.radius + crest(p.radius)) * (1.0 - scale)
     };
     let mut errors = [0.0f32; LEVELS];
@@ -357,6 +406,14 @@ fn ladder(span: &[CurvePoint], curve: &Curve) -> [f32; LEVELS] {
             let length = (pb.along - pa.along).max(1e-12);
             let (oa, ob) = (contraction(pa), contraction(pb));
             let (ca, cb) = (crest(pa.radius), crest(pb.radius));
+            let (ba, bb) = if trunk && !curve.collars.is_empty() {
+                (
+                    buttress::max_amp_at(&curve.collars, pa.centre.y),
+                    buttress::max_amp_at(&curve.collars, pb.centre.y),
+                )
+            } else {
+                (0.0, 0.0)
+            };
             for p in &span[a + 1..b] {
                 let t = ((p.along - pa.along) / length).clamp(0.0, 1.0);
                 let line = pa.centre + (pb.centre - pa.centre) * t;
@@ -367,8 +424,18 @@ fn ladder(span: &[CurvePoint], curve: &Curve) -> [f32; LEVELS] {
                 let lobes = p.radius * depth * (phase * phase / 8.0).min(2.0);
                 let taper = (crest(p.radius) - (ca + (cb - ca) * t)).abs();
                 let oval = (contraction(p) - (oa + (ob - oa) * t)).abs();
+                let buttress = if trunk && !curve.collars.is_empty() {
+                    (buttress::max_amp_at(&curve.collars, p.centre.y) - (ba + (bb - ba) * t)).abs()
+                } else {
+                    0.0
+                };
                 worst = worst.max(
-                    p.centre.distance(line) + (p.radius - radius).abs() + lobes + taper + oval,
+                    p.centre.distance(line)
+                        + (p.radius - radius).abs()
+                        + lobes
+                        + taper
+                        + oval
+                        + buttress,
                 );
             }
             a = b;
@@ -455,12 +522,13 @@ impl Curve {
                 params: &params,
                 height: self.height,
                 angular: rounds.of(run.sides(segments)),
+                collars: &self.collars,
             };
             emit_run(
                 &samples,
                 &frame,
                 ring,
-                (shape, run.trunk),
+                (shape, run.trunk, run.root),
                 true,
                 |xyz, coord| {
                     positions.extend(xyz);

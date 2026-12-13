@@ -336,6 +336,7 @@ fn fitted(tree: &mut Tree) {
     tree.clustered.shrink_to_fit();
     tree.leafing.shrink_to_fit();
     tree.unfolding.shrink_to_fit();
+    tree.roots.shrink_to_fit();
 }
 
 /// Runs stages 3 and 4 on a skeleton already grown. Without the `geometry`
@@ -367,6 +368,7 @@ pub(crate) mod grow;
 pub(crate) const FINEST: f64 = 2e-4;
 
 mod radius;
+pub(crate) mod roots;
 mod surface;
 mod twigs;
 /// What the rest of the crate reads of the stages: the family's own checks.

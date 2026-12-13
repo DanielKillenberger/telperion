@@ -10,8 +10,10 @@ import type { Vector } from "./leaf";
 
 /** Floats one packed limb pose holds, five `vec4` in this order: `baseRest`
  * (rest pivot, 1 / length), `baseWorld` (moved pivot, local gust), `baseQuat`
- * (the rotation its ancestors hand it, xyzw), `dir` (rest unit axis,
- * flexibility) and `bend` (its own bend as a rotation vector in radians). */
+ * (the rotation its ancestors hand it, xyzw), `dir` (rest unit axis, signed
+ * flexibility whose magnitude is the weight and whose negative sign selects
+ * ground-anchored `point.y` bending on surface-rooted trunks) and `bend` (its
+ * own bend as a rotation vector in radians). */
 export const POSE_FLOATS = 20;
 /** Floats per packed contact: `cx, cy, cz, radius, px, py, pz`. */
 const CONTACT_FLOATS = 7;
@@ -160,7 +162,7 @@ export function deformPoint(poses: Float32Array, limbId: number, point: Point): 
   const [baseRest, baseWorld, dir, bend] = [read(0), read(4), read(12), read(16)];
   const rel = sum(point, scaled(baseRest, -1));
   const along = rel[0] * dir[0] + rel[1] * dir[1] + rel[2] * dir[2];
-  const s = Math.min(Math.max(along * poses[at + 3], 0), 1);
+  const s = Math.min(Math.max((poses[at + 15] < 0 ? point[1] : along) * poses[at + 3], 0), 1);
   const axial = scaled(dir, along), off = sum(rel, scaled(axial, -1));
   const local = sum(rotate(turn(scaled(bend, 0.5 * s)), axial), rotate(turn(scaled(bend, s)), off));
   const inherited: Quaternion = [poses[at + 8], poses[at + 9], poses[at + 10], poses[at + 11]];

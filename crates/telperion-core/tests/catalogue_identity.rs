@@ -69,8 +69,10 @@ fn every_preset_is_the_family_it_was() {
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        // crown-maturation-and-self-pruning adds /traits/form/apicalRelax.
-        2_918_836_513_864_034_672,
+        // Root calibration appends wires 449–455 across the catalogue.
+        // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
+        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 458.
+        7_842_891_179_657_670_766,
         "{}",
         digest(&text)
     );
@@ -142,8 +144,10 @@ fn every_walk_is_the_walk_it_was() {
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        // crown-maturation-and-self-pruning adds /traits/form/apicalRelax.
-        14_579_182_551_770_643_361,
+        // Root calibration appends wires 449–455 across the catalogue.
+        // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
+        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 458.
+        18_183_601_779_579_741_554,
         "{}",
         digest(&text)
     );
@@ -184,8 +188,10 @@ fn every_override_reads_and_writes_as_it_did() {
         // 0.2.0 cleanup deleted `telperion-space` and all `/space/*` rows.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        // crown-maturation-and-self-pruning adds /traits/form/apicalRelax.
-        10_266_904_662_477_879_705,
+        // Root calibration appends wires 449–455 across the catalogue.
+        // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
+        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 458.
+        9_725_467_459_440_013_739,
         "{}",
         digest(&text)
     );
@@ -254,8 +260,10 @@ fn every_refusal_is_the_refusal_it_was() {
         // and their bounds refusals.
         // fn-232 adds the thirteen draw-only /supernatural/light rows.
         // Two Trees redesign adds three rows and recalibrates both legends.
-        // crown-maturation-and-self-pruning adds /traits/form/apicalRelax.
-        5_806_934_723_000_046_248,
+        // Root calibration appends wires 449–455 across the catalogue.
+        // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
+        // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 458.
+        8_088_023_197_688_593_941,
         "{}",
         digest(&text)
     );

@@ -234,7 +234,15 @@ fn furrows_follow_the_stem_and_fade_on_fine_wood() {
     family.material.mature_radius = 0.4;
     let half = depth(&family);
     family.material.mature_radius = 0.3;
-    assert!(half > 0.0 && (2.0 * half - depth(&family)).abs() < 1e-12);
+    let full = depth(&family);
+    assert!(half > 0.0 && (2.0 * half - full).abs() < 1e-12);
+    // Pure height-graded maturation activates mature furrows at the stem base
+    // even when radius maturation is off.
+    family.material.mature_radius = 0.0;
+    assert_eq!(depth(&family), 0.0);
+    family.material.upper_bark_height = 4.0;
+    family.material.upper_bark_span = 2.0;
+    assert!((depth(&family) - full).abs() < 1e-12);
     family.traits.form.branch_readiness = 0.0;
     assert_eq!(depth(&family), 0.0);
     assert_eq!(super::section::fluting(0.006, 0.05), 0.0);

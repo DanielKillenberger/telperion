@@ -714,6 +714,8 @@ pub fn convert_to_tree_parts(
     apply_rosette_establishment(&mut tree, canopy, traits)?;
     apply_scale(&mut tree, scale);
     apply_writhe_bias(&mut tree, bias, seed);
+    tree.roots =
+        crate::pipeline::roots::layout_roots(&tree, &traits.roots, traits.coarse_root_ratio, seed)?;
     Ok(tree)
 }
 

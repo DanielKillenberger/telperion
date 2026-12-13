@@ -9,7 +9,7 @@ use telperion_core::{
     math::Vec3,
     mesh::{Foliage, TreeMesh},
     motion::MotionRig,
-    surface::{Bounds, Curve, CurveCluster, CurvePoint, CurveRun, LEVELS},
+    surface::{Bounds, Curve, CurveCluster, CurvePoint, CurveRun, TrunkCollar, LEVELS},
     tree::{Section, SectionRing},
 };
 
@@ -26,7 +26,7 @@ pub(crate) fn refine_hero(session: &telperion_core::mesh::GrowthSession) -> Resu
 }
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 struct Writer {
     out: Vec<u8>,
@@ -302,7 +302,7 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
     for run in &c.runs {
         w.u32(run.first);
         w.u32(run.count);
-        w.u8(u8::from(run.trunk));
+        w.u8(u8::from(run.trunk) | (u8::from(run.root) << 1));
         w.u32(run.parent);
         w.u32(run.section.unwrap_or(u32::MAX));
         w.f64(run.largest_radius);
@@ -340,6 +340,15 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
             w.f64(ring.rise);
             w.f64(ring.scale);
         }
+    }
+
+    w.len(c.collars.len())?;
+    for col in &c.collars {
+        w.f32(col.dir_x);
+        w.f32(col.dir_z);
+        w.f32(col.sharpness);
+        w.f32(col.amplitude);
+        w.f32(col.rise);
     }
 
     write_foliage(&mut w, &mesh.foliage)?;
@@ -407,7 +416,9 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
     for _ in 0..n_runs {
         let first = r.u32()?;
         let count = r.u32()?;
-        let trunk = r.u8()? != 0;
+        let run_flags = r.u8()?;
+        let trunk = (run_flags & 1) != 0;
+        let root = (run_flags & 2) != 0;
         let parent = r.u32()?;
         let sec = r.u32()?;
         let largest_radius = r.f64()?;
@@ -415,6 +426,7 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
             first,
             count,
             trunk,
+            root,
             parent,
             section: (sec != u32::MAX).then_some(sec),
             largest_radius,
@@ -488,11 +500,24 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
         });
     }
 
+    let n_collars = r.count(20)?;
+    let mut collars = Vec::with_capacity(n_collars);
+    for _ in 0..n_collars {
+        collars.push(TrunkCollar {
+            dir_x: r.f32()?,
+            dir_z: r.f32()?,
+            sharpness: r.f32()?,
+            amplitude: r.f32()?,
+            rise: r.f32()?,
+        });
+    }
+
     let curve = Curve {
         points,
         runs,
         clusters,
         sections,
+        collars,
         lobes,
         lobe_depth,
         twist_rate,
@@ -612,5 +637,19 @@ mod tests {
         let mut extra = bytes.clone();
         extra.push(0);
         assert!(decode_tree_mesh(&extra).is_err());
+    }
+
+    #[test]
+    fn tree_mesh_wire_round_trips_trunk_buttress_collars() {
+        let mut family = telperion_core::presets::Preset::OregonWhiteOak.parameters();
+        family.age = 20.0;
+        let built = mesh::drawn(&family).expect("drawn oak");
+        assert!(
+            !built.curve.collars.is_empty(),
+            "oak must carry trunk buttress collars"
+        );
+        let bytes = encode_tree_mesh(&built).expect("encode");
+        let (decoded, _) = decode_tree_mesh(&bytes).expect("decode");
+        assert_eq!(decoded.curve.collars, built.curve.collars);
     }
 }

@@ -6,7 +6,7 @@ struct LimbPose {
     base_rest: vec4<f32>,  // xyz = rest collar pivot, w = 1 / length
     base_world: vec4<f32>, // xyz = deformed world pivot, w = local gust [0..2.5]
     base_quat: vec4<f32>,  // xyzw = inherited ancestor world quaternion
-    dir: vec4<f32>,        // xyz = rest unit axis, w = depth flexibility weight
+    dir: vec4<f32>,        // xyz = rest unit axis, |w| = flexibility weight, w < 0 = ground-anchored trunk
     bend: vec4<f32>,       // xyz = local cantilever bend rotation vector (rad)
 };
 
@@ -45,7 +45,7 @@ fn quat_from_rotvec(r: vec3<f32>) -> vec4<f32> {
 fn eval_limb(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
     let rel = pos - limb.base_rest.xyz;
     let proj = dot(rel, limb.dir.xyz);
-    let s = clamp(proj * limb.base_rest.w, 0.0, 1.0);
+    let s = clamp(select(proj, pos.y, limb.dir.w < 0.0) * limb.base_rest.w, 0.0, 1.0);
     let axial = limb.dir.xyz * proj;
     let off = rel - axial;
     let q_chord = quat_from_rotvec(limb.bend.xyz * (0.5 * s));

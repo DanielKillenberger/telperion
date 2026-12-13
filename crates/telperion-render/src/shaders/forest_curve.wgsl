@@ -74,6 +74,8 @@ const VERTEX_FLOATS: u32 = 11u;
 const FLAG_ROOT: u32 = 1u;
 const FLAG_TRUNK: u32 = 2u;
 const FLAG_FINE_TWIG: u32 = 4u;
+const FLAG_SURFACE_ROOT: u32 = 8u;
+const FLAG_TRUNK_COLLARS: u32 = 16u;
 const RIBBON_CULL_PX: f32 = 0.18;
 const RIBBON_FULL_PX: f32 = 0.55;
 const TUBE_START_PX: f32 = 1.15;
@@ -204,7 +206,23 @@ fn count_segments(
     let wp1 = rotate_y(p1.centre, sin_y, cos_y) + tree.pos_yaw.xyz;
     let world_mid = 0.5 * (wp0 + wp1);
     let half_len = 0.5 * length(span);
-    let max_r = max(p0.radius, p1.radius) * detail_scale;
+    var br0 = 0.0;
+    var br1 = 0.0;
+    if ((seg.flags & FLAG_TRUNK_COLLARS) != 0u) {
+        let first_p0 = segments[job.first_seg].p0;
+        if (first_p0 > 0u) {
+            let hdr = (first_p0 - 1u) * POINT_WORDS;
+            let max_rise = bitcast<f32>(points[hdr + 1u]);
+            let max_amp = bitcast<f32>(points[hdr + 2u]);
+            if (max_rise > 0.0 && max_amp > 0.0) {
+                let om0 = 1.0 - clamp(p0.centre.y / max_rise, 0.0, 1.0);
+                let om1 = 1.0 - clamp(p1.centre.y / max_rise, 0.0, 1.0);
+                br0 = max_amp * om0 * om0;
+                br1 = max_amp * om1 * om1;
+            }
+        }
+    }
+    let max_r = max(p0.radius * detail_scale + br0, p1.radius * detail_scale + br1);
 
     if (cfg.culling != 0u) {
         // Pad bounding sphere by 2.5 m so trunk/branch wind sway never clips at screen edges.
@@ -240,8 +258,8 @@ fn count_segments(
         verts = RIBBON_VERTS;
         indices = RIBBON_INDICES;
     } else {
-        let s0 = tube_sides(endpoint_r_px(wp0, p0.radius * detail_scale));
-        let s1 = tube_sides(endpoint_r_px(wp1, p1.radius * detail_scale));
+        let s0 = tube_sides(endpoint_r_px(wp0, p0.radius * detail_scale + br0));
+        let s1 = tube_sides(endpoint_r_px(wp1, p1.radius * detail_scale + br1));
         verts = s0 + s1;
         indices = 3u * (s0 + s1);
     }
@@ -430,6 +448,35 @@ fn emit_zipper(at: u32, a: u32, na: u32, b: u32, nb: u32) {
     }
 }
 
+fn eval_forest_buttress(
+    collar_base_pt: u32,
+    collar_count: u32,
+    y: f32,
+    radial: vec3<f32>,
+    around: vec3<f32>,
+) -> vec3<f32> {
+    if (collar_count == 0u) { return vec3<f32>(0.0); }
+    let h_len = length(radial.xz);
+    if (h_len <= 1e-6) { return vec3<f32>(0.0); }
+    let inv_h = 1.0 / h_len;
+    let hx = radial.x * inv_h;
+    let hz = radial.z * inv_h;
+    let ha = hx * around.x + hz * around.z;
+    var acc = vec3<f32>(0.0);
+    for (var k = 0u; k < collar_count; k++) {
+        let b = (collar_base_pt + k) * POINT_WORDS;
+        let c = vec4<f32>(
+            bitcast<f32>(points[b + 0u]),
+            bitcast<f32>(points[b + 1u]),
+            bitcast<f32>(points[b + 2u]),
+            bitcast<f32>(points[b + 3u]),
+        );
+        let rise = bitcast<f32>(points[b + 4u]);
+        acc = buttress_accum(acc, c, rise, y, hx, hz, ha, inv_h, around.xz);
+    }
+    return buttress_finish(acc);
+}
+
 fn emit_ring_vertices(
     p: Point,
     base_r: f32,
@@ -441,13 +488,22 @@ fn emit_ring_vertices(
     phase: f32,
     v_start: u32,
     clear: bool,
+    is_surface_root: bool,
+    collar_base_pt: u32,
+    collar_count: u32,
     tree_id: u32,
     local_limb: u32,
 ) {
-    let r = base_r * tube_radius_match(sides);
-    let nr = max(r, 1e-5);
-    let load_factor = 0.20 * smoothstep(0.014, 0.075, base_r)
+    let r_match = tube_radius_match(sides);
+    let r = base_r * r_match;
+    let d_phase_ds = TAU * trees[tree_id].curve_shape.y * trees[tree_id].curve_shape.w;
+    var load_factor = 0.20 * smoothstep(0.014, 0.075, base_r)
         + 0.36 * smoothstep(0.0, 0.04, trees[tree_id].curve_shape.x) * smoothstep(0.01, 0.04, base_r);
+    if (is_surface_root && base_r > 0.0) {
+        let a = clamp((base_r - p.centre.y) / 0.6, base_r / 32.0, base_r);
+        let ratio = base_r / a;
+        load_factor = max(ratio * ratio - 1.0, 0.0);
+    }
     for (var k = 0u; k < sides; k++) {
         let angle = TAU * f32(k) / f32(sides);
         let ca = cos(angle);
@@ -455,23 +511,36 @@ fn emit_ring_vertices(
         let rad = frame[0] * ca + frame[1] * sa;
         let around = frame[1] * ca - frame[0] * sa;
         var prof = 1.0;
-        var turn = 0.0;
+        var flute_turn = 0.0;
         if (flute_d != 0.0) {
             let a = f32(lobes) * (angle + phase);
             prof = 1.0 + flute_d * cos(a);
-            turn = -flute_d * f32(lobes) * sin(a);
+            flute_turn = -flute_d * f32(lobes) * sin(a);
         }
+        var turn = flute_turn;
+        var oval_scale = 1.0;
         // Gravity ellipse and angular derivative, as in section::oval.
         if (load_factor > 0.0) {
-            let oval = inverseSqrt(1.0 + load_factor * around.y * around.y);
-            let derivative = load_factor * around.y * rad.y * oval * oval * oval;
-            turn = turn * oval + prof * derivative;
-            prof *= oval;
+            oval_scale = inverseSqrt(1.0 + load_factor * around.y * around.y);
+            let derivative = load_factor * around.y * rad.y * oval_scale * oval_scale * oval_scale;
+            turn = turn * oval_scale + prof * derivative;
+            prof *= oval_scale;
         }
-        let w = r * prof;
-        let nw = nr * prof;
-        let nrm = normalize(rad * nw - around * (nr * turn) - frame[2] * (nw * slope * prof));
-        write_vertex(v_start + k, p.centre + rad * w, nrm, p.along, angle, w, clear, tree_id, local_limb);
+        var buttress = vec3<f32>(0.0);
+        if (collar_count > 0u) {
+            buttress = eval_forest_buttress(collar_base_pt, collar_count, p.centre.y, rad, around);
+        }
+        let r_eff = r + buttress.x * r_match;
+        let nr_eff = max(r_eff, 1e-5);
+        let w = r_eff * prof;
+        let nw = nr_eff * prof;
+        let d_width_dtheta = (buttress.y * r_match) * prof + nr_eff * turn;
+        let d_r_ds = slope + buttress.z * r_match * frame[2].y;
+        let d_prof_ds = flute_turn * oval_scale * d_phase_ds;
+        let d_width_ds = d_r_ds * prof + nr_eff * d_prof_ds;
+        let nrm = normalize(rad * nw - around * d_width_dtheta - frame[2] * (nw * d_width_ds));
+        let pos = p.centre + rad * w;
+        write_vertex(v_start + k, pos, nrm, p.along, angle, w, clear, tree_id, local_limb);
     }
 }
 
@@ -532,11 +601,12 @@ fn emit_segments(
     let is_root = (seg.flags & FLAG_ROOT) != 0u;
     let is_trunk = (seg.flags & FLAG_TRUNK) != 0u;
     let is_fine = (seg.flags & FLAG_FINE_TWIG) != 0u;
+    let is_surface_root = (seg.flags & FLAG_SURFACE_ROOT) != 0u;
     let local_limb = seg.flags >> 8u;
     let detail_scale = select(1.0, clamp(tree.wind_meta.w, 0.0, 1.0), is_fine);
     let r0 = p0.radius * detail_scale;
     let r1 = p1.radius * detail_scale;
-    let clear = !is_trunk;
+    let clear = !is_trunk && !is_surface_root;
     let tg = normalize(p1.centre - p0.centre);
 
     let sin_y = tree.sin_cos_mat_h.x;
@@ -578,8 +648,33 @@ fn emit_segments(
         return;
     }
 
-    let r_px0 = endpoint_r_px(wp0, r0);
-    let r_px1 = endpoint_r_px(wp1, r1);
+    var collar_base_pt = 0u;
+    var collar_count = 0u;
+    var br0 = 0.0;
+    var br1 = 0.0;
+    if ((seg.flags & FLAG_TRUNK_COLLARS) != 0u) {
+        let first_p0 = segments[job.first_seg].p0;
+        if (first_p0 > 0u) {
+            let hdr = (first_p0 - 1u) * POINT_WORDS;
+            let cnt = min(points[hdr], 16u);
+            let max_rise = bitcast<f32>(points[hdr + 1u]);
+            let max_amp = bitcast<f32>(points[hdr + 2u]);
+            if (cnt > 0u && first_p0 > cnt && max_rise > 0.0) {
+                if (min(p0.centre.y, p1.centre.y) < max_rise) {
+                    collar_count = cnt;
+                    collar_base_pt = first_p0 - 1u - cnt;
+                }
+                if (max_amp > 0.0) {
+                    let om0 = 1.0 - clamp(p0.centre.y / max_rise, 0.0, 1.0);
+                    let om1 = 1.0 - clamp(p1.centre.y / max_rise, 0.0, 1.0);
+                    br0 = max_amp * om0 * om0;
+                    br1 = max_amp * om1 * om1;
+                }
+            }
+        }
+    }
+    let r_px0 = endpoint_r_px(wp0, r0 + br0);
+    let r_px1 = endpoint_r_px(wp1, r1 + br1);
     let s0 = min(tube_sides(r_px0), v_cnt - 1u);
     let s1 = max(v_cnt - s0, 1u);
     let f0 = ortho_frame(p0, tg);
@@ -599,7 +694,7 @@ fn emit_segments(
     let phase0 = TAU * twist_rate * (p0.along * inv_h);
     let phase1 = TAU * twist_rate * (p1.along * inv_h);
 
-    emit_ring_vertices(p0, r0, f0, slope, s0, flute_d0, lobes, phase0, v_dst, clear, job.tree_id, local_limb);
-    emit_ring_vertices(p1, r1, f1, slope, s1, flute_d1, lobes, phase1, ring1, clear, job.tree_id, local_limb);
+    emit_ring_vertices(p0, r0, f0, slope, s0, flute_d0, lobes, phase0, v_dst, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
+    emit_ring_vertices(p1, r1, f1, slope, s1, flute_d1, lobes, phase1, ring1, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
     emit_zipper(i_dst, v_dst, s0, ring1, s1);
 }

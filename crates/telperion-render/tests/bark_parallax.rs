@@ -14,7 +14,7 @@ var<private> slope: f32;
 fn bark_groove(circle: vec2<f32>, along: f32, radius: f32, footprint: vec2<f32>) -> f32 {{
     return 0.0;
 }}
-fn bark_height(circle: vec2<f32>, along: f32, radius: f32, footprint: vec2<f32>,
+fn bark_height(circle: vec2<f32>, along: f32, radius: f32, furrow: f32, footprint: vec2<f32>,
     groove: f32) -> f32 {{ return slope * along; }}
 {}
 @group(0) @binding(0) var<storage, read_write> result: array<vec4<f32>>;
@@ -22,7 +22,7 @@ fn walk() -> vec3<f32> {{
     return bark_parallax(vec3(0.0, 1.0, 0.0), vec3(1.0, 0.0, 0.0),
         vec3(0.0, 0.0, 1.0), vec3(0.0, 0.0, 1.0),
         vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(0.0),
-        0.0, vec2(0.0, 0.01), 0.4, vec2(0.001));
+        0.0, vec2(0.0, 0.01), 0.4, 0.5, vec2(0.001));
 }}
 @compute @workgroup_size(1) fn main() {{
     u.eye = vec4(1.0, 0.0, 1.0, 0.0);

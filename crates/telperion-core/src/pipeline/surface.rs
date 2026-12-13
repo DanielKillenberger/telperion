@@ -11,6 +11,8 @@ mod attachment;
 #[cfg(feature = "geometry")]
 mod build;
 #[cfg(feature = "geometry")]
+pub(crate) mod buttress;
+#[cfg(feature = "geometry")]
 mod chunks;
 #[cfg(feature = "geometry")]
 mod curve;
@@ -42,6 +44,8 @@ use build::*;
 #[cfg(feature = "geometry")]
 pub(crate) use build::{faces, segments, Faces};
 #[cfg(feature = "geometry")]
+pub use buttress::{TrunkCollar, MAX_TRUNK_COLLARS};
+#[cfg(feature = "geometry")]
 use chunks::{Layout, Piece};
 #[cfg(feature = "geometry")]
 pub(crate) use curve::{curve, traced_with};
@@ -57,6 +61,8 @@ use rings::Resweep;
 use rings::Swept;
 #[cfg(feature = "geometry")]
 pub(crate) use rings::{drawn_from, rings, Rings, Sweep};
+#[cfg(all(test, feature = "geometry"))]
+pub(crate) use section::root_oval_load;
 #[cfg(feature = "geometry")]
 use {
     crate::{math::Transcendental, tree::Tree},

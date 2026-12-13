@@ -81,7 +81,7 @@ const SWEEP_NODES: usize = 8_000;
 // with the rest of the scaffold; the birch (fn-213) moves the envelope, the
 // clump, the peel, the curtain and the twig length, so the sweep walks
 // those. Every preset is now an engine preset, so every pair is walked.
-const HELD: [&str; 148] = [
+const HELD: [&str; 149] = [
     "/bloom/florets",
     "/bloom/rachis",
     "/bloom/droop",
@@ -157,6 +157,8 @@ const HELD: [&str; 148] = [
     "/material/barkReflectance",
     "/material/leafReflectance",
     "/material/plateFurrowWidth",
+    "/material/upperBarkHeight",
+    "/material/upperBarkSpan",
     "/canopy/maxInstances",
     "/element/card",
     "/element/cup",
@@ -175,7 +177,6 @@ const HELD: [&str; 148] = [
     "/skeleton/twigs/twig/stationsPerInternode",
     "/skeleton/twigs/vigourVariation",
     "/surface/flareDepth",
-    "/surface/flareFalloff",
     "/surface/forkSocket",
     "/surface/forkSwell",
     "/surface/radialSegments",

@@ -16,9 +16,9 @@ mod tests;
 pub(crate) use pack::{
     pack_detail_tree_curve, CurvePage, CurveSegmentGpu, CurveSpan, POINT_BYTES, SEGMENT_BYTES,
 };
-use pack::{pack_tree_curve, CurveJobGpu};
+use pack::{pack_tree_curve, CurveJobGpu, FLAG_TRUNK_COLLARS};
 
-use telperion_core::surface::Curve;
+use telperion_core::surface::{Curve, MAX_TRUNK_COLLARS};
 
 use crate::{
     device::{Gpu, RenderError, Result},
@@ -158,9 +158,23 @@ impl ForestCurveArena {
         &self.pages[span.page as usize].segments_cpu[start..start + span.segment_count as usize]
     }
 
+    fn span_point_base(page: &CurvePage, segs: &[CurveSegmentGpu]) -> u32 {
+        let first_p0 = segs[0].p0;
+        if (segs[0].flags & FLAG_TRUNK_COLLARS) != 0 && first_p0 > 0 {
+            let count = page.points_cpu[(first_p0 - 1) as usize][0].min(MAX_TRUNK_COLLARS as u32);
+            let prefix = count + 1;
+            debug_assert!(first_p0 >= prefix);
+            first_p0.saturating_sub(prefix)
+        } else {
+            first_p0
+        }
+    }
+
     pub(crate) fn packed_bytes(&self, span: CurveSpan) -> u64 {
+        let page = &self.pages[span.page as usize];
         let segs = self.span_segments(span);
-        let points = segs.last().unwrap().p0 + 2 - segs[0].p0;
+        let base = Self::span_point_base(page, segs);
+        let points = segs.last().unwrap().p0 + 2 - base;
         u64::from(points) * POINT_BYTES + u64::from(span.segment_count) * SEGMENT_BYTES
     }
 
@@ -171,8 +185,9 @@ impl ForestCurveArena {
             let src = &old[span.page as usize];
             let start = span.first_segment as usize;
             let segs = &src.segments_cpu[start..start + span.segment_count as usize];
-            // pack_tree_curve emits runs in point order without gaps.
-            let base = segs[0].p0;
+            // pack_tree_curve emits any trunk collar prefix slots immediately before
+            // `segs[0].p0`, followed by runs in point order without gaps.
+            let base = Self::span_point_base(src, segs);
             let points = &src.points_cpu[base as usize..segs.last().unwrap().p0 as usize + 2];
             self.make_room(points.len(), segs.len());
             span.page = (self.pages.len() - 1) as u32;

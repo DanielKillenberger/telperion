@@ -255,3 +255,10 @@
 /supernatural/light/dropSize = 0.047
 /supernatural/light/lustre = 0.47
 /supernatural/light/throat = 0.96
+/traits/roots/plate = 0.96
+/traits/roots/count = 7.0
+/traits/roots/buttress = 1.98
+/traits/roots/exposure = 0.7
+/traits/roots/reach = 10.0
+/traits/roots/sinuosity = 0.57
+/traits/roots/forking = 0.42

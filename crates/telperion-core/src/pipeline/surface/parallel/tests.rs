@@ -21,6 +21,7 @@ fn candidate(tree: &Tree, params: &SurfaceParams, limit: usize) -> Result<Surfac
     let segments = segments(params);
     let distance = distances(tree)?;
     let rounds = angular::Rounds::new(segments, params)?;
+    let collars = buttress::trunk_collars(tree, height, params);
     let at = Swept {
         tree,
         height,
@@ -28,6 +29,7 @@ fn candidate(tree: &Tree, params: &SurfaceParams, limit: usize) -> Result<Surfac
         paths: &paths,
         distance: &distance,
         rounds: &rounds,
+        collars: &collars,
     };
     let ordered = rank(at, &mut Scratch::new(at.longest()?)?)?;
     let runs = ordered.iter().map(|o| (at.rings(o.0), at.sides(o.1)));

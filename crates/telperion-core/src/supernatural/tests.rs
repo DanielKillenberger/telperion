@@ -245,6 +245,8 @@ fn the_bark_s_lengths_are_drawn_at_the_group_s_scale() {
     beech.material.shoot_radius = 0.02;
     beech.material.mature_radius = 0.3;
     beech.material.mature_span = 0.4;
+    beech.material.upper_bark_height = 4.0;
+    beech.material.upper_bark_span = 2.5;
     let bits = |m: &crate::material::MaterialParams| format!("{m:?}");
     for (enabled, scale) in [(false, 3.0), (true, 1.0)] {
         beech.supernatural = Supernatural {
@@ -260,13 +262,21 @@ fn the_bark_s_lengths_are_drawn_at_the_group_s_scale() {
     beech.supernatural = legendary(true);
     let (applied, drawn) = (beech.applied().material, beech.drawn_material());
     assert_eq!(
-        (drawn.shoot_radius, drawn.mature_radius, drawn.mature_span),
-        (0.02 * 3.0, 0.3 * 3.0, 0.4 * 3.0)
+        (
+            drawn.shoot_radius,
+            drawn.mature_radius,
+            drawn.mature_span,
+            drawn.upper_bark_height,
+            drawn.upper_bark_span
+        ),
+        (0.02 * 3.0, 0.3 * 3.0, 0.4 * 3.0, 4.0 * 3.0, 2.5 * 3.0)
     );
     let restored = crate::material::MaterialParams {
         shoot_radius: applied.shoot_radius,
         mature_radius: applied.mature_radius,
         mature_span: applied.mature_span,
+        upper_bark_height: applied.upper_bark_height,
+        upper_bark_span: applied.upper_bark_span,
         ..drawn
     };
     assert_eq!(bits(&restored), bits(&applied));
