@@ -43,6 +43,12 @@ define revision 1. The tune brief fixes age and seeds for cross-step comparisons
 Studio uses the render stage for browser builds. Local agents own their CLI
 sign-in and can inspect the sheet directly.
 
+Integration with the Public Tree Library (#198) and the Explore tab (#196),
+13 Dec 2026: Fit owns the editor's params, and Explore previews the tree
+space over them. Library's Publish sends the row citations Fit holds for the
+current step, `provenance.rows`, as the tree's `provenance.citations`
+(`tests/public-library.test.ts` holds that the schema accepts them).
+
 ### Acceptance examples agreed with the host
 
 1. With only a signed-in coding agent, send a prompt and photo from Fit to
