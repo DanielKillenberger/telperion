@@ -205,6 +205,13 @@ crate::catalogue::rows! {
             wire: 446, check: value(Site::Traits, 38, "limbLift"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// Share of apical control a tree gives up toward lateral parity as
+        /// its height nears heightScale; dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub apical_relax: f64 = "apicalRelax" "-" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 449, check: value(Site::Traits, 39, "apicalRelax"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
     }
 }
 
@@ -251,6 +258,7 @@ impl Default for FormTraits {
             twig_light_seek: 0.55,
             twig_fork_prob: 0.82,
             limb_lift: 0.0,
+            apical_relax: 0.0,
         }
     }
 }

@@ -90,6 +90,7 @@ impl GrowthTraits {
             twig_light_seek: f.twig_light_seek,
             twig_fork_prob: f.twig_fork_prob,
             limb_lift: f.limb_lift,
+            apical_relax: f.apical_relax,
         }
     }
 }
@@ -254,6 +255,7 @@ pub struct Traits {
     pub twig_light_seek: f64,
     pub twig_fork_prob: f64,
     pub limb_lift: f64,
+    pub apical_relax: f64,
 }
 
 impl Traits {

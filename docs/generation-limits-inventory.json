@@ -2509,12 +2509,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
-    "site": ". min ( 4 . 2 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
     "site": "if is_main | | self . crown_clear_frac < = 0 . 0 {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."

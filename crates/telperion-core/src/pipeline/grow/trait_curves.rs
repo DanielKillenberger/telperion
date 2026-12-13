@@ -151,6 +151,19 @@ impl Traits {
         (m_exp, l_lat, t_start)
     }
 
+    /// The traits a tree of height `h_tree` grows by this year: `apical_relax` of the
+    /// way from its apical control to lateral parity (`lam_clamp_lo`), eased in as
+    /// the height nears `height_scale`. Dormant (`*self`) at `apical_relax == 0`.
+    #[inline]
+    pub fn matured(&self, h_tree: f64, mc: &ModelConstants) -> Traits {
+        let relax = self.apical_relax * smoothstep(0.0, self.height_scale, h_tree);
+        let lam = self.apical_control;
+        Traits {
+            apical_control: lam - relax * (lam - mc.lam_clamp_lo),
+            ..*self
+        }
+    }
+
     /// Continuous lower-bole self-pruning multiplier on break-even cost for non-main-stem
     /// branches below `crown_clear_frac * h_tree`. Dormant (`1.0`) when `crown_clear_frac <= 0`.
     #[inline]
@@ -158,7 +171,7 @@ impl Traits {
         if is_main || self.crown_clear_frac <= 0.0 {
             return 1.0;
         }
-        let z_clear = (self.crown_clear_frac * h_tree).min(4.2);
+        let z_clear = self.crown_clear_frac * h_tree;
         if z_clear <= 0.25 || z >= z_clear {
             return 1.0;
         }
