@@ -44,6 +44,8 @@ async fn collect(
     pose: impl Fn(f64) -> Camera,
     turning: bool,
 ) -> Result<String, JsError> {
+    // The session times one tree's passes; half a pair is not a measurement.
+    borrow(live)?.single("a timing session")?;
     let mut hardware = Hardware::from(&borrow(live)?.renderer.gpu().adapter);
     hardware.adapter.push_str(&format!(
         "; comparison filtering: {:?}",

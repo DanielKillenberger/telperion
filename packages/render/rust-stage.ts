@@ -5,6 +5,7 @@ import {
   type Contact,
   type FrameStats,
   type Growth,
+  type PairSubmitted,
   type Renderer,
   type SceneRow,
   type Submitted,
@@ -32,15 +33,50 @@ import { eyeOf, orbitOf, pan, push, turn, type Orbit } from "./orbit";
  * growing. So the latch lives here rather than in the component: the
  * component outlives its own stage, and a latch held there would be
  * spent on a stage that no longer exists.
+ *
+ * Two trees side by side are the same stage with another subject
+ * (`setPair`): the same canvas, device, pointer and frame loop. Their
+ * light runs on a clock the stage plays, holds and seeks (`setTime`,
+ * `setPlayback`), advanced inside the one frame callback there is.
  * ------------------------------------------------------------------ */
+
+/** The light's clock while the stage holds it: whether it runs, how fast
+ *  against the wall clock, and the presentation seconds it is at. The
+ *  seconds are never wrapped: a cycle's place is `seconds` modulo its
+ *  period, and the dew falls on the whole count. */
+export interface CyclePlayback {
+  playing: boolean;
+  speed: number;
+  seconds: number;
+}
 
 export interface Stage {
   enablePush?(enabled: boolean): void;
   /** Replaces the tree with the one these parameters describe, grown on
    *  the CPU (`Renderer.setTree`). Throws the generator's or the
    *  renderer's own message; the tree already on the canvas stays where
-   *  it is. */
+   *  it is. Over a pair it is the way back: the second tree goes, the
+   *  light's clock is the page's again, and the camera returns to where it
+   *  stood before the pair. */
   setTree(family: Family): Submitted;
+  /** Stands two trees side by side on the canvas, the first on the left
+   *  (`Renderer.setPair`), and frames both. Throws for a family either
+   *  refuses, leaving the canvas and the camera as they were. */
+  setPair(first: Family, second: Family): PairSubmitted;
+  /** Seeks the light and the dew to `seconds` and takes their clock from
+   *  the page, held unless `setPlayback` runs it. Seeks between two frames
+   *  collapse into the last. Throws for a time that is not finite. */
+  setTime(seconds: number): void;
+  /** Runs or holds the clock `setTime` took, at `speed` seconds of light a
+   *  second, from the instant it is at. */
+  setPlayback(change: Partial<Pick<CyclePlayback, "playing" | "speed">>): void;
+  /** Where the held clock is, or null while the page's own clock runs. */
+  playback(): CyclePlayback | null;
+  /** Hands the light's time back to the page's own clock. */
+  useAutomaticTime(): void;
+  /** Moves the eye in (negative) or out by wheel notches, for a screen
+   *  with no wheel. */
+  zoom(notches: number): void;
   /** The family's tree before its first year, growing on the CPU
    *  (`Renderer.beginGrowth`); the tree on the canvas stays. */
   beginGrowth(family: Family): Growth;
@@ -85,6 +121,9 @@ export interface StageOptions {
   poke?: { guide(value: Guide | null): void; started(needsFrame: boolean): void };
   /** Reports contact rejections and frame failures. A failed frame stops the loop. */
   onError(message: string): void;
+  /** Told each time a held clock's seconds reach the renderer, from the
+   *  frame callback, so a scrubber follows without a loop of its own. */
+  onTime?(seconds: number): void;
 }
 
 /** How many notches one wheel event is worth. Browsers report pixels,
@@ -110,12 +149,29 @@ export async function createStage(
   const failCaptures = (error: unknown): void => {
     for (const pending of captures.splice(0)) pending.reject(error);
   };
+  /* The pair's camera: whether a pair is up, where the single tree was
+     looked at from before it, and whether the opening pose still stands. A
+     pose nobody moved follows the canvas when it changes shape; one a hand
+     moved is left alone until it is asked for again. */
+  let paired = false;
+  let before: Orbit | null = null;
+  let opening = false;
+  /* The held clock, or null on the page's own. `anchor` is the wall time
+     the seconds were last advanced at, and null whenever elapsed time must
+     not count: after a pause, a seek, a resume, or a hidden page. */
+  let clock: (CyclePlayback & { anchor: number | null; sent: number | null }) | null = null;
+  const advance = (now: number): void => {
+    if (clock === null || !clock.playing) return;
+    // An input handler reads a clock a little ahead of the frame's own stamp.
+    if (clock.anchor !== null) clock.seconds += (Math.max(0, now - clock.anchor) / 1000) * clock.speed;
+    clock.anchor = now;
+  };
 
   /* Event-driven frame scheduling (fn-388): draw on demand when anything
      changes, and only keep requestAnimationFrame running while the renderer
      reports another frame is due (active wind or a pending redraw). An idle
      calm canvas schedules zero animation callbacks. */
-  const tick = (): void => {
+  const tick = (now: number): void => {
     handle = null;
     if (disposed || measuring) {
       failCaptures(Error("capture-unavailable"));
@@ -123,8 +179,15 @@ export async function createStage(
     }
     let keepGoing = false;
     try {
+      advance(now);
+      if (clock !== null && clock.sent !== clock.seconds) {
+        renderer.setTime(clock.seconds);
+        clock.sent = clock.seconds;
+        options.onTime?.(clock.seconds);
+      }
       flush();
-      keepGoing = renderer.frame();
+      // A running clock asks for the next frame even when this one was calm.
+      keepGoing = renderer.frame() || clock?.playing === true;
     } catch (error) {
       failCaptures(error);
       options.onError(String(error));
@@ -150,8 +213,6 @@ export async function createStage(
     handle = requestAnimationFrame(tick);
   };
 
-  renderer = await createRenderer(canvas, () => { guide(); schedule(); });
-
   const look = (next: Orbit): void => {
     orbit = next;
     renderer.setCamera({ position: eyeOf(next), target: next.target });
@@ -159,13 +220,36 @@ export async function createStage(
     guide();
     schedule();
   };
-
-  const frame = (): void => {
-    const pose = renderer.hero();
-    if (pose === null) return;
-    waitingToFrame = false;
-    look(orbitOf(pose.position, pose.target));
+  /** A hand moved the camera: the opening pose is no longer the pose. */
+  const move = (next: Orbit): void => {
+    opening = false;
+    look(next);
   };
+
+  /** Stands the camera at the judging pose of what is up, one tree or two. */
+  const pose = (): boolean => {
+    const hero = renderer.hero();
+    if (hero === null) return false;
+    look(orbitOf(hero.position, hero.target));
+    opening = paired;
+    return true;
+  };
+  const frame = (): void => {
+    if (pose()) waitingToFrame = false;
+  };
+
+  renderer = await createRenderer(canvas, () => {
+    if (opening) pose();
+    guide();
+    schedule();
+  });
+
+  /* A hidden page is handed no frames, so the time it was away must not
+     arrive as one leap of the light when it comes back. */
+  const onVisibility = (): void => {
+    if (clock !== null) clock.anchor = null;
+  };
+  document.addEventListener("visibilitychange", onVisibility);
 
   schedule();
 
@@ -236,7 +320,7 @@ export async function createStage(
       schedule();
     }
   };
-  const armed = () => enabled && !leaf && !measuring;
+  const armed = () => enabled && !leaf && !measuring && !paired;
   const onPointerDown = (event: PointerEvent): void => {
     if (orbit === null) return;
     if (event.pointerType === "touch") {
@@ -265,8 +349,9 @@ export async function createStage(
     }
     if (drag.id !== event.pointerId) return;
     if (drag.kind === "push") return sample(event, true);
-    const move = event.shiftKey ? pan : turn;
-    look(move(orbit, event.clientX - drag.x, event.clientY - drag.y));
+    // Shift slides the subject across the picture; a bare drag walks round it.
+    const step = event.shiftKey ? pan : turn;
+    move(step(orbit, event.clientX - drag.x, event.clientY - drag.y));
     drag.x = event.clientX;
     drag.y = event.clientY;
   };
@@ -289,7 +374,7 @@ export async function createStage(
     if (orbit === null) return;
     event.preventDefault();
     if (drag?.kind === "push") return;
-    look(push(orbit, event.deltaY / WHEEL_NOTCH));
+    move(push(orbit, event.deltaY / WHEEL_NOTCH));
   };
 
   canvas.addEventListener("pointerdown", onPointerDown);
@@ -309,7 +394,52 @@ export async function createStage(
       enabled = value;
       if (!enabled) release();
     }),
-    setTree: (family) => replace(renderer.setTree(family)),
+    setTree: (family) => {
+      const tree = replace(renderer.setTree(family));
+      if (paired) {
+        paired = opening = false;
+        clock = null;
+        if (before !== null) look(before);
+        before = null;
+      }
+      return tree;
+    },
+    setPair: (first, second) => {
+      // A session in flight draws one tree with its own camera between its awaits.
+      if (measuring) throw new Error("a timing session is measuring the tree on the canvas: a pair waits for it");
+      // The brush presses one tree; it lets go before a second stands beside it.
+      release();
+      const pair = renderer.setPair(first, second);
+      // A capture asked of the single tree must not resolve with the pair in it.
+      failCaptures(Error("capture-unavailable"));
+      if (!paired) before = orbit;
+      paired = true;
+      pose();
+      return pair;
+    },
+    setTime: (seconds) => {
+      if (!Number.isFinite(seconds)) throw new Error(`presentation time wants finite seconds, not ${seconds}`);
+      clock = { playing: false, speed: 1, ...clock, seconds, anchor: null, sent: null };
+      schedule();
+    },
+    setPlayback: (change) => {
+      if (clock === null) return;
+      advance(performance.now());
+      const playing = change.playing ?? clock.playing;
+      const speed = change.speed ?? clock.speed;
+      // Elapsed time starts counting at the frame after a resume.
+      clock = { ...clock, playing, speed, anchor: playing && clock.playing ? clock.anchor : null };
+      schedule();
+    },
+    playback: () => clock && { playing: clock.playing, speed: clock.speed, seconds: clock.seconds },
+    useAutomaticTime: () => {
+      clock = null;
+      renderer.useAutomaticTime();
+      schedule();
+    },
+    zoom: (notches) => {
+      if (orbit !== null) move(push(orbit, notches));
+    },
     beginGrowth: (family) => {
       release();
       const growth = renderer.beginGrowth(family);
@@ -340,7 +470,7 @@ export async function createStage(
     },
     frame,
     orbit: () => orbit,
-    look,
+    look: move,
     frameIfWaiting: () => {
       if (waitingToFrame) frame();
     },
@@ -393,6 +523,7 @@ export async function createStage(
       canvas.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("pointercancel", onPointerUp);
       canvas.removeEventListener("wheel", onWheel);
+      document.removeEventListener("visibilitychange", onVisibility);
       canvas.removeEventListener("lostpointercapture", onPointerUp);
       canvas.removeEventListener("pointerleave", leave);
       if (options.poke) {

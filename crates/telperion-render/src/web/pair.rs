@@ -1,66 +1,117 @@
-//! A fixed pair shown on a shared clock. No single-tree editing session.
+//! Two trees on the one canvas (studio-two-trees-live-view): the second on a
+//! renderer of its own, on the device, the surface, the camera and the frame
+//! loop the first already has, and the clock a page holds, plays and seeks
+//! their light at. No second canvas and no second device.
 use super::*;
 
-/// Two uploaded trees sharing one canvas, depth buffer and device.
-#[wasm_bindgen]
-pub struct WebPair {
-    live: Live,
+/// The second tree of a pair, and what the single tree gets back when it goes.
+pub(super) struct Peer {
+    pub(super) renderer: Renderer,
+    /// Where it stands from the first, fixed when the pair went up: an orbit
+    /// moves the camera round two trees that stay where they are.
+    pub(super) offset: Vec3,
+    /// The view the single tree was looked at in, put back when the pair goes.
+    view: View,
+    /// The camera it was looked at with. Its planes are solved from that
+    /// subject, and a pair's would cut a leaf looked at from centimetres away.
+    camera: Camera,
+}
+
+impl Live {
+    /// The trees on the canvas: one, or a pair's two.
+    pub(super) fn trees(&mut self) -> impl Iterator<Item = &mut Renderer> {
+        let peer = self.peer.as_mut().map(|peer| &mut peer.renderer);
+        std::iter::once(&mut self.renderer).chain(peer)
+    }
+
+    /// Refuses by name a call that would move or measure one tree of a pair.
+    pub(super) fn single(&self, what: &str) -> std::result::Result<(), JsError> {
+        match self.peer {
+            Some(_) => Err(JsError::new(&format!(
+                "{what} belongs to one tree, and a pair is on the canvas: set a tree first"
+            ))),
+            None => Ok(()),
+        }
+    }
+
+    /// Lets a pair's second tree go, device memory and all. The canvas is one
+    /// tree's again: in the view it was looked at in, beside its scale figure,
+    /// its light on the page's own clock.
+    pub(super) fn release_peer(&mut self) {
+        if let Some(peer) = self.peer.take() {
+            self.renderer.set_view(peer.view);
+            self.renderer.set_figure(true);
+            self.camera = peer.camera;
+            self.clock = Clock::Automatic;
+        }
+    }
 }
 
 #[wasm_bindgen]
-impl WebPair {
-    pub async fn create(
-        canvas: HtmlCanvasElement,
-        left: String,
-        right: String,
-        scene: String,
-    ) -> std::result::Result<WebPair, JsError> {
-        let mut live = Live::new(canvas).await.map_err(js_error)?;
-        compile_programs(live.renderer.gpu())
-            .await
-            .map_err(js_error)?;
-        let scene = SceneRow::parse(&scene).map_err(js_error)?;
-        let mut second = Renderer::new(live.renderer.gpu().clone(), live.renderer.colour_format());
-        second.set_figure(false);
-        for (r, wire) in [(&mut live.renderer, left), (&mut second, right)] {
-            let f = growing::parsed(&wire)?;
-            let tree = mesh::drawn(&f).map_err(|e| js_error(e.into()))?;
-            r.submit(&tree).map_err(js_error)?;
-            r.set_family(&f);
-            r.set_scene(scene);
-        }
-        live.companion = Some(second);
-        Ok(Self { live })
+impl WebRenderer {
+    /// Generates both families' trees and stands them on the canvas side by
+    /// side, the first on the left, under the scene that is up; returns what
+    /// went up of each. Both are read before anything is generated, and the
+    /// second goes up on a renderer of its own before the first replaces the
+    /// tree that is up, so a family the generator or the device refuses
+    /// leaves the canvas, one tree or an earlier pair, exactly as it was.
+    #[wasm_bindgen(js_name = setPair)]
+    pub fn set_pair(&self, first: &str, second: &str) -> std::result::Result<String, JsError> {
+        let (first, second) = (growing::parsed(first)?, growing::parsed(second)?);
+        let mut live = self.borrow()?;
+        let live = &mut *live;
+        let gpu = live.renderer.gpu().clone();
+        let mut renderer = Renderer::new(gpu, live.renderer.colour_format());
+        let right = upload(&mut renderer, &second).map_err(js_error)?;
+        let left = upload(&mut live.renderer, &first).map_err(js_error)?;
+        // A pair is drawn whole under one sky, with no person for scale:
+        // the two trees are each other's.
+        let (view, camera) = match &live.peer {
+            Some(peer) => (peer.view, peer.camera),
+            None => (live.renderer.view(), live.camera),
+        };
+        live.renderer.set_view(View::Whole);
+        live.renderer.set_figure(false);
+        renderer.set_figure(false);
+        renderer.set_scene(*live.renderer.scene());
+        live.peer = Some(Peer {
+            renderer,
+            offset: pair_offset(left.bounds, right.bounds),
+            view,
+            camera,
+        });
+        live.redraw.ask();
+        Ok(
+            json!({ "first": submitted_value(&left), "second": submitted_value(&right) })
+                .to_string(),
+        )
     }
 
-    pub fn frame(
-        &mut self,
-        width: u32,
-        height: u32,
-        seconds: f64,
-    ) -> std::result::Result<(), JsError> {
-        use std::sync::atomic::Ordering;
-        let live = &mut self.live;
-        if let Some(lost) = live.renderer.gpu().lost() {
-            return Err(js_error(lost));
+    /// Holds the light's and the dew's time at `seconds` and draws it, on
+    /// every tree that is up, until the page states another or hands the
+    /// clock back (`useAutomaticTime`, or `setTree` over a pair). Any finite
+    /// time can be sought, earlier or later; wind keeps moving on its own.
+    #[wasm_bindgen(js_name = setTime)]
+    pub fn set_time(&self, seconds: f64) -> std::result::Result<(), JsError> {
+        if !seconds.is_finite() {
+            return Err(JsError::new(&format!(
+                "presentation time wants finite seconds, not {seconds}"
+            )));
         }
-        if live.drawing.load(Ordering::Relaxed) {
-            return Ok(());
+        let mut live = self.borrow()?;
+        if live.clock != Clock::Controlled(seconds) {
+            live.clock = Clock::Controlled(seconds);
+            live.redraw.ask();
         }
-        live.resize(width, height);
-        for tree in [&mut live.renderer, live.companion.as_mut().unwrap()] {
-            if let Some(error) = tree.frame_error() {
-                return Err(JsError::new(&error));
-            }
-            tree.set_time(seconds);
-        }
-        live.draw(None).map_err(js_error)?;
-        live.drawing.store(true, Ordering::Relaxed);
-        let drawing = live.drawing.clone();
-        live.renderer
-            .gpu()
-            .queue
-            .on_submitted_work_done(move || drawing.store(false, Ordering::Relaxed));
+        Ok(())
+    }
+
+    /// Hands the light's time back to the page's own clock.
+    #[wasm_bindgen(js_name = useAutomaticTime)]
+    pub fn use_automatic_time(&self) -> std::result::Result<(), JsError> {
+        let mut live = self.borrow()?;
+        live.clock = Clock::Automatic;
+        live.redraw.ask();
         Ok(())
     }
 }
