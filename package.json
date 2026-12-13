@@ -58,9 +58,7 @@
     "test:dist": "node scripts/test-dist.mjs",
     "test:bindings": "node scripts/test-bindings.mjs",
     "pretest": "npm run wasm:build && npm run render:build",
-    "test": "npm run catalogue:check && vitest run",
-    "catalogue:check": "node scripts/catalogue-check.mjs",
-    "catalogue:pages": "node scripts/catalogue-pages.mjs",
+    "test": "vitest run",
     "pretypecheck": "npm run render:build",
     "typecheck": "tsc --noEmit",
     "rust:build": "cargo build --release --workspace && cargo build --release --target wasm32-unknown-unknown -p telperion-wasm",
@@ -69,13 +67,9 @@
     "migration:reference": "node scripts/export-reference.mjs",
     "wasm:build": "node scripts/build-wasm.mjs",
     "render:build": "node scripts/build-render.mjs",
-    "species:measure": "cargo build --release -p telperion-core --example species_measure && node tests/species.mjs --measure-only",
-    "species:qa": "cargo build --release -p telperion-core --example species_measure && cargo build --release -p telperion-render --example headless && node tests/species.mjs",
     "test:render": "node scripts/test-render.mjs",
     "test:landscape": "node scripts/test-landscape.mjs",
-    "bench:landscape": "node scripts/bench-landscape.mjs",
-    "species:compare": "uv run scripts/compare-references.py",
-    "species:quick": "cargo build --release -p telperion-render --example headless && node tests/species.mjs"
+    "bench:landscape": "node scripts/bench-landscape.mjs"
   },
   "devDependencies": {
     "playwright": "^1.63.0",

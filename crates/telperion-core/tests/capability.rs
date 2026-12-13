@@ -161,34 +161,24 @@ fn a_name_nobody_has_declared_is_unrecognised() {
     assert_eq!(capability::support(""), Support::Unrecognised);
 }
 
-/// A shipped species never reads as unrecognised: every name a catalogue
-/// packet requires is one the vocabulary carries, met or absent.
+/// Every capability required by the former species packets remains recognised,
+/// whether expressed or absent.
 #[test]
 fn the_catalogue_requires_no_name_the_vocabulary_lacks() {
-    let catalogue = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../catalogue");
-    let mut seen = 0;
-    for entry in std::fs::read_dir(&catalogue).unwrap().flatten() {
-        let path = entry.path().join("packet").join("species.json");
-        let Ok(text) = std::fs::read_to_string(&path) else {
-            continue;
-        };
-        let species: serde_json::Value = serde_json::from_str(&text).unwrap();
-        for name in species["required_capabilities"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|name| name.as_str())
-        {
-            assert_ne!(
-                capability::support(name),
-                Support::Unrecognised,
-                "{} requires {name}, which no list declares",
-                path.display()
-            );
-            seen += 1;
-        }
+    for name in [
+        "alternate-petiole",
+        "entire-blade",
+        "four-sided-needle",
+        "lobed-blade",
+        "opposite-attachment",
+        "pendulous-laterals",
+        "pinnate-compound",
+        "radial-peg",
+        "tiered-secondary",
+        "woody-axes",
+    ] {
+        assert_ne!(capability::support(name), Support::Unrecognised, "{name}");
     }
-    assert!(seen > 0, "no catalogue species was read from {catalogue:?}");
 }
 
 #[test]

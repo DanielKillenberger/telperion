@@ -1,6 +1,6 @@
 # The design principles
 
-STRATEGY.md's "Our approach" is enforced by structure, not policing (owner, 2026-09-25). No hook and no scanner police a push. The code is shaped so a breach does not compile or does not pass the ordinary suite, and CI holds the shipped artifacts to their size. Jev review of specs and designs against what already exists is planned in fn-156.
+STRATEGY.md's "Our approach" is enforced by structure, not policing (owner, 2026-09-25). No hook and no scanner police a push. The code is shaped so a breach does not compile or does not pass the ordinary suite, and CI holds the shipped artifacts to their size.
 
 ## The principles
 
