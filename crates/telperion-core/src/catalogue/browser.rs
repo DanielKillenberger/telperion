@@ -26,6 +26,19 @@ pub fn browser() -> String {
         parameter(&mut out, entry, &defaults);
     }
     out.push_str("];\n");
+    // Stable FNV-1a fingerprint of the complete generated catalogue.
+    let revision = out.bytes().fold(0xcbf29ce484222325_u64, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
+    });
+    let _ = writeln!(
+        out,
+        "export const PARAMETERS_REVISION = \"{revision:016x}\";"
+    );
+    let _ = writeln!(
+        out,
+        "export const CORE_VERSION = {:?};",
+        env!("CARGO_PKG_VERSION")
+    );
     out
 }
 

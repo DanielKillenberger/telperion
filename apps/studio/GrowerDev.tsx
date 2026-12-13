@@ -37,7 +37,8 @@ import { Lighting, Telemetry } from "./Lighting";
 import { Explorer, useExplorer, Weights } from "./Explorer";
 import { Dock, Icon } from "./Dock";
 import { changed, controls } from "@telperion/render/panel";
-import { fromRecipe, sourceTree } from "./trees";
+import { Library } from "./Library";
+import { libraryTree, fromRecipe, sourceTree } from "./trees";
 import "./grower-dev.css";
 
 /** A build this cheap, in milliseconds, runs on every notch of a dial;
@@ -65,8 +66,9 @@ export function GrowerDev() {
   const [open, setOpen] = useState(!mobile);
   useEffect(() => {
     const media = matchMedia("(max-width: 960px)");
-    const resize = () => { setMobile(media.matches); setOpen(!media.matches); };
+    const resize = () => { setMobile(media.matches); setOpen(!media.matches || !!document.querySelector("dialog[open]")); };
     const toggle = (event: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.target instanceof HTMLInputElement && !["range", "checkbox"].includes(event.target.type)) return;
       if (event.key.toLowerCase() === "h") setOpen(value => !value);
@@ -144,6 +146,14 @@ export function GrowerDev() {
     stageRef.current?.frameNext();
   }, []);
   const look = useLook(applyLook);
+  useEffect(() => {
+    if (params !== initialLink.params || !new URLSearchParams(location.search).has("tree")) return;
+    const task = new AbortController();
+    libraryTree(location.search, task.signal).then(result => {
+      if (!task.signal.aborted) applyLook(result.params);
+    }, error => { if (!task.signal.aborted) setLinkError(error.message); });
+    return () => task.abort();
+  }, [applyLook, params, initialLink]);
   /* Which view of the same tree is drawn. A view is a way of looking at
      a tree rather than a parameter of it, so it lives beside the dials
      rather than among the ones a preset would have to state. */
@@ -295,7 +305,7 @@ export function GrowerDev() {
 
   const count = useMemo(() => exploring ? 0 : controls(params.preset).flatMap(g => g.controls)
     .filter(c => changed(c, params.family, params.preset)).length, [params, exploring]);
-  const tree = useMemo(() => exploring ? "Tree space" : sourceTree(params)?.name, [params, exploring]) ?? look.opened?.name ?? "Custom tree";
+  const tree = useMemo(() => exploring ? "Tree space" : params.library?.name ?? sourceTree(params)?.name, [params, exploring]) ?? look.opened?.name ?? "Custom tree";
   const pending = params !== working && !refused;
   const age = params.family.age;
   const issue = !ready && webGpuIssue(buildError);
@@ -340,6 +350,11 @@ export function GrowerDev() {
         }}>{name}</button>)}
       </div>
       <div className="scroll" key={tab}>
+        {tab === "Trees" && <Library params={params} select={next => {
+          applyLook(next);
+          setLinkError(null);
+          if (mobile) setOpen(false);
+        }}/>}
         {tab === "Trees" && <Trees state={look} params={params} apply={applyLook} select={loadPreset} count={count}/>}
         {exploring && <Explorer model={explorer} take={() => {
           setParams(params);
