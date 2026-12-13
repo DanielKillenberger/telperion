@@ -26,7 +26,7 @@ No package version, `CHANGELOG.md`, Tests workflow or `wrangler.toml` change. Pr
 
 - Following `release.yml`, the deploy reads the tested commit from `workflow_run`, so a deploy never races master's tip.
 - A push touching only paths `tests.yml` ignores (`docs/`, `.flow/`, Markdown, apart from the test inputs it lists) starts no Tests run and so no deploy; such changes do not alter the site, and a dispatch covers the exception.
-- A deploy waiting in the concurrency group is replaced by a newer one, whose commit contains it, so production converges on the latest green commit rather than replaying each one (review round 1, S1 declined).
+- A deploy waiting in the concurrency group is replaced by a newer one, whose commit contains it, so production converges on the latest green commit rather than replaying each one (review round 1, S1 declined). The group sits on the job, so a Tests run that failed skips the job before entering it and never evicts a pending green deploy (review round 2, S1 fixed).
 - The Cloudflare secrets reach only the secret check and the deploy step, never `npm ci` or the build (review round 1, S2).
 - Mode detection reads the committed `database_id`, so committing the provisioned UUID is the one switch from static to functions deploys. Wrangler searches the working directory and its parents for `wrangler.toml` and `functions/`; `$RUNNER_TEMP` is outside the checkout, so the static deploy sees neither.
 - The operator granted merge consent for this spec.

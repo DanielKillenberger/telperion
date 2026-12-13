@@ -25,12 +25,6 @@ on:
 permissions:
   contents: read
 
-# A deploy in flight is never interrupted. A later one waits for it, and a
-# newer pending deploy replaces an older pending one, whose commit it contains.
-concurrency:
-  group: deploy-site
-  cancel-in-progress: false
-
 jobs:
   deploy:
     # branches matches a head branch name, which a fork can also carry, so the
@@ -42,6 +36,13 @@ jobs:
           github.event.workflow_run.event == 'push' &&
           github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
+    # A deploy in flight is never interrupted. A later one waits for it, and a
+    # newer pending deploy replaces an older pending one, whose commit it
+    # contains. The group is on the job, after its if, so a run that deploys
+    # nothing (a failed Tests run) never replaces a pending deploy.
+    concurrency:
+      group: deploy-site
+      cancel-in-progress: false
     # The Cloudflare secrets reach only the two steps that read them, never
     # the install or the build.
     steps:
