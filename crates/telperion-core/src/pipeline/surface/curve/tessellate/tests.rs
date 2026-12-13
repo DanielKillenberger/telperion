@@ -428,3 +428,37 @@ fn bark_matches_the_stem_at_a_root_contact_at_every_scale() {
         );
     }
 }
+
+#[test]
+fn beyond_the_collar_root_sides_keep_both_bark_axes() {
+    let (mut curve, _) = twig();
+    curve.runs[0].trunk = true;
+    curve.points[0].centre = Vec3::ZERO;
+    curve.points[0].radius = 0.4;
+    curve.points[1].centre = Vec3::Y;
+    curve.points[1].radius = 0.25;
+    let mut mesh = Tessellation::default();
+    for x in [0.7, 0.75] {
+        let ring = Ring {
+            point: CurvePoint {
+                centre: Vec3::X * x,
+                radius: 0.05,
+                along: x + 0.2,
+                normal: Vec3::Y,
+                binormal: Vec3::Z,
+            },
+            sides: 16,
+            slope: 0.0,
+            shape: None,
+            tube: true,
+        };
+        curve.polygon(&ring, true, &mut mesh);
+    }
+    // Opposite sides of the same flank (angles 3π/8 and 5π/8)
+    // have the same XZ. Only a local cross-section distinguishes them.
+    assert_eq!(mesh.radii[3], 0.05);
+    let turn = mesh.coords[2 * 5 + 1] - mesh.coords[2 * 3 + 1];
+    assert!((turn.cos() - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-5);
+    let advance = mesh.coords[2 * 19] - mesh.coords[2 * 3];
+    assert!((advance.abs() - 0.05).abs() < 1e-5);
+}
