@@ -14,13 +14,14 @@
 //! is `git log -- crates/telperion-core/tests/catalogue_identity.rs`.
 use telperion_core::{blend, params, presets::Preset, Family};
 
-const PRESETS: [Preset; 9] = [
+const PRESETS: [Preset; 10] = [
     Preset::Ordinary,
     Preset::OregonWhiteOak,
     Preset::NorwaySpruce,
     Preset::ScotsPine,
     Preset::EuropeanBeech,
     Preset::SilverBirch,
+    Preset::WeepingWillow,
     Preset::DatePalm,
     Preset::Telperion,
     Preset::Laurelin,
@@ -75,7 +76,8 @@ fn every_preset_is_the_family_it_was() {
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // species-scots-pine includes the pine table and served identity.
-        6_198_573_015_847_692_749,
+        // species-weeping-willow includes the willow table and served identity.
+        16_994_291_390_820_689_143,
         "{}",
         digest(&text)
     );
@@ -152,7 +154,8 @@ fn every_walk_is_the_walk_it_was() {
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // species-scots-pine adds the walks to the new table.
-        7_278_007_132_786_871_286,
+        // species-weeping-willow adds walks to the willow table.
+        16_447_719_164_792_561_574,
         "{}",
         digest(&text)
     );
@@ -304,4 +307,17 @@ fn scots_pine_has_a_stable_botanical_identity() {
     assert_eq!(pine, Preset::ScotsPine);
     assert_eq!(pine.profile_id(), Some("scots-pine"));
     assert!(params::CATALOGUE.contains(&(9, "scots-pine", "Scots pine", "Pinus sylvestris")));
+}
+
+#[test]
+fn weeping_willow_has_a_stable_botanical_identity() {
+    let willow = Preset::from_id("weeping-willow").unwrap();
+    assert_eq!(willow, Preset::WeepingWillow);
+    assert_eq!(willow.profile_id(), Some("weeping-willow"));
+    assert!(params::CATALOGUE.contains(&(
+        10,
+        "weeping-willow",
+        "Weeping willow",
+        "Salix babylonica"
+    )));
 }

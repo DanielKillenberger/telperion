@@ -221,6 +221,10 @@ fn european_beech() {
     preset(Preset::EuropeanBeech);
 }
 #[test]
+fn weeping_willow() {
+    preset(Preset::WeepingWillow);
+}
+#[test]
 fn silver_birch() {
     preset(Preset::SilverBirch);
 }

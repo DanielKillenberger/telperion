@@ -659,6 +659,7 @@ mod tests {
             Preset::ScotsPine,
             Preset::EuropeanBeech,
             Preset::SilverBirch,
+            Preset::WeepingWillow,
             Preset::DatePalm,
             Preset::Telperion,
             Preset::Laurelin,

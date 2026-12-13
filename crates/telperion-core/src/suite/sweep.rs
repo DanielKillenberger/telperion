@@ -11,13 +11,14 @@ use telperion_core::{
     presets::{Family, Preset},
 };
 
-const IDS: [&str; 8] = [
+const IDS: [&str; 9] = [
     "ordinary",
     "oregon-white-oak",
     "norway-spruce",
     "scots-pine",
     "european-beech",
     "silver-birch",
+    "weeping-willow",
     "telperion",
     "laurelin",
 ];

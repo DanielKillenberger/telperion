@@ -109,7 +109,7 @@ try {
     // none is refused by name.
     const unborn = structuredClone(family); unborn.age = 0;
     await rejects(() => engine.build(unborn, { surface: true, foliage: true }), 'a tree of no cycle is refused', 'a tree grows at least one cycle');
-    check(PRESETS.length === 9 && new Set(PRESETS.map(p => p.id)).size === 9, 'complete identity catalogue');
+    check(PRESETS.length === 10 && new Set(PRESETS.map(p => p.id)).size === 10, 'complete identity catalogue');
     await rejects(() => presetById('missing'), 'unknown browser identity');
     await rejects(() => engine.build('telperion', {}), 'a preset id is refused by name (fn-317)', 'not a preset id: pass presetById(id)');
     // The flowers cross beside the leaves (fn-294 R1): one flower mesh and
@@ -143,7 +143,7 @@ try {
     const still = engine.build(laurelin, { surface: true, foliage: true });
     check(!('motion' in still) && !('limbIds' in still.foliage) && !('limbIds' in still.surface.chunks[0]), 'no motion asked, none carried');
     await rejects(() => motion.advance(1), 'a motion handle ends with its build', "this tree's motion is gone");
-    for (const [id, unit] of [['oregon-white-oak', 'leaf'], ['norway-spruce', 'needle'], ['scots-pine', 'needle'], ['silver-birch', 'leaf']]) {
+    for (const [id, unit] of [['oregon-white-oak', 'leaf'], ['norway-spruce', 'needle'], ['scots-pine', 'needle'], ['silver-birch', 'leaf'], ['weeping-willow', 'leaf']]) {
       const specimen = window.compactSpeciesFixture(presetById(id));
       // A ceiling, not a target, above the young spruce's 7,300 needles.
       specimen.canopy.maxInstances = 40000;
