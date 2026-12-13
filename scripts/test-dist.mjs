@@ -178,12 +178,12 @@ if (args[0] === '--refused') {
   // by name, so a consumer without Three.js pays nothing for it.
   const imported = [...readFileSync(new URL('three.js', dist), 'utf8').matchAll(/^import\b[^"']*["']([^"']+)["']/gm)].map(m => m[1]).sort();
   if (imported.join() !== 'telperion,three') throw Error(`dist/three.js imports ${imported.join(', ') || 'nothing'}; it reads three and telperion by name and nothing else`);
-  for (const absent of ['telperion-render.wasm', 'module.js', 'browser/render.d.ts', 'browser/module.d.ts']) {
+  for (const absent of ['telperion-render.wasm', 'telperion-studio-export.wasm', 'telperion_studio_export.js', 'module.js', 'browser/render.d.ts', 'browser/module.d.ts']) {
     if (existsSync(new URL(absent, dist))) throw Error(`dist/${absent} must not ship in the npm package`);
   }
   const mainEntry = readFileSync(new URL('telperion.js', dist), 'utf8');
-  if (/telperion-render\.wasm|createRenderer/.test(mainEntry)) {
-    throw Error('dist/telperion.js must not reference telperion-render.wasm or createRenderer');
+  if (/telperion-render\.wasm|telperion-studio-export\.wasm|createRenderer/.test(mainEntry)) {
+    throw Error('dist/telperion.js must not reference telperion-render.wasm, telperion-studio-export.wasm, or createRenderer');
   }
   // The core's module ships without custom sections (fn-366, lever a).
   const core = new WebAssembly.Module(readFileSync(new URL('telperion.wasm', dist)));

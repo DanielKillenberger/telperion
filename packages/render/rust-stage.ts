@@ -2,6 +2,8 @@ import { brush, brushRadius, lens, type Guide, type Stroke } from "./limb-poke";
 export type { Guide } from "./limb-poke";
 import {
   createRenderer,
+  type ColliderOverlayData,
+  type ColliderOverlayStats,
   type Contact,
   type FrameStats,
   type Growth,
@@ -90,6 +92,10 @@ export interface Stage {
   /** Replaces the spheres pressing on the tree (`Renderer.setContacts`);
    *  the frame loop runs until the limbs they moved have settled. */
   setContacts(contacts: readonly Contact[]): void;
+  /** Updates or clears the wireframe collision capsule overlay and schedules a redraw. */
+  setColliders?(colliders: ColliderOverlayData | null): void;
+  /** Returns overlay allocation and draw counts (for dormant verification). */
+  colliderOverlayStats?(): ColliderOverlayStats | null;
   /** Frames the tree that is on the canvas now. */
   frame(): void;
   /** Where the camera stands, or null before the first tree is framed. */
@@ -409,6 +415,7 @@ export async function createStage(
       if (measuring) throw new Error("a timing session is measuring the tree on the canvas: a pair waits for it");
       // The brush presses one tree; it lets go before a second stands beside it.
       release();
+      renderer.setColliders?.(null);
       const pair = renderer.setPair(first, second);
       // A capture asked of the single tree must not resolve with the pair in it.
       failCaptures(Error("capture-unavailable"));
@@ -458,6 +465,11 @@ export async function createStage(
       schedule();
     },
     setContacts,
+    setColliders: (colliders) => {
+      renderer.setColliders?.(colliders);
+      schedule();
+    },
+    colliderOverlayStats: () => renderer.colliderOverlayStats?.() ?? null,
     setView: (view) => {
       renderer.setView(view);
       leaf = view === "leaf";

@@ -43,6 +43,23 @@ export interface PairSubmitted {
   second: Submitted;
 }
 
+/** Packed rest-space collision capsules uploaded to the renderer overlay. */
+export interface ColliderOverlayData {
+  /** 7 floats per capsule: ax, ay, az, bx, by, bz, radius (metres, Y-up). */
+  geometry: Float32Array;
+  /** Per-capsule curve run indices for wind limb tracking. */
+  runs: Uint32Array;
+}
+
+/** Renderer-reported overlay resource and draw instrumentation (R4). */
+export interface ColliderOverlayStats {
+  active: boolean;
+  allocated: boolean;
+  count: number;
+  allocations: number;
+  draws: number;
+}
+
 export interface FrameStats {
   drawCalls: number;
   /** The room's and the leaves' triangles: the wood's are the device's own
@@ -178,6 +195,10 @@ export interface Renderer {
    *  until they settle. Throws the renderer's words for an invalid contact,
    *  keeping the contacts already held. */
   setContacts(contacts: readonly Contact[]): void;
+  /** Updates or clears the wireframe collision capsule overlay on the solo tree. */
+  setColliders?(colliders: ColliderOverlayData | null): void;
+  /** Returns overlay allocation and draw counts (for dormant verification). */
+  colliderOverlayStats?(): ColliderOverlayStats;
   /** Puts the camera at the judging pose for what is on the canvas, and
    *  reports where that left it. Null before a tree has been submitted. */
   hero(): Pose | null;
@@ -255,6 +276,14 @@ export async function createRenderer(
     scene: () => JSON.parse(renderer.scene()) as SceneRow,
     setScene: (row) => renderer.setScene(JSON.stringify(row)),
     setContacts: (contacts) => renderer.setContacts(packContacts(contacts)),
+    setColliders: (colliders) => {
+      if (colliders === null || colliders.runs.length === 0) {
+        renderer.setColliders(new Float32Array(0), new Uint32Array(0));
+      } else {
+        renderer.setColliders(colliders.geometry, colliders.runs);
+      }
+    },
+    colliderOverlayStats: () => JSON.parse(renderer.colliderOverlayStats()) as ColliderOverlayStats,
     hero: () => JSON.parse(renderer.heroCamera()) as Pose | null,
     setCamera: ({ position, target }) =>
       renderer.setCamera(position[0], position[1], position[2], target[0], target[1], target[2]),

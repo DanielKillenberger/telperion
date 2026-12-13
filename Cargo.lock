@@ -995,6 +995,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "telperion-studio-export"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "telperion-core",
+ "telperion-export",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "telperion-tune"
 version = "0.1.0"
 dependencies = [

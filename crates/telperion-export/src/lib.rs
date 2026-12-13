@@ -1,9 +1,8 @@
 //! A grown tree as glTF 2.0 binary (`.glb`): the wood's CPU surface, the
 //! leaves and flowers instanced (`EXT_mesh_gpu_instancing`), an optional
 //! skin whose joints are the motion hierarchy's scaffold limbs, and the
-//! fitted collision capsules as nodes with `extras`. Native only: the
-//! browser's module never links it. Tree-local Y-up metres throughout,
-//! which is glTF's own frame.
+//! fitted collision capsules as nodes with `extras`. Tree-local Y-up metres
+//! throughout, which is glTF's own frame.
 //!
 //! Each capsule node's local +Y runs from its `a` to its `b`, and
 //! `extras.telperion.collider` holds `shape` (`"capsule"`), `radius`,
@@ -17,19 +16,69 @@ mod foliage;
 mod rig;
 mod wood;
 
-use doc::Doc;
+use doc::{align4, Doc};
+pub use doc::{check_glb_lengths, try_reserve_bytes, write_json_fallible};
 use serde_json::json;
 pub use telperion_core::colliders::Fit;
 use telperion_core::{
     colliders::{self, Capsule},
+    foliage::withered,
     material::MaterialParams,
     mesh::{self, TreeMesh},
     motion::MotionHierarchy,
     presets::Family,
-    Error, Result,
+    Detail, Error, Result,
 };
 
-/// What an export carries past the wood and foliage.
+/// Radial tessellation preset for CPU wood export.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum WoodDetail {
+    /// Authored `surface.radial_segments`.
+    #[default]
+    Full,
+    /// `min(authored, 12)`.
+    Balanced,
+    /// `min(authored, 6)`.
+    Light,
+}
+
+impl WoodDetail {
+    pub fn cap(self) -> Option<u32> {
+        match self {
+            Self::Full => None,
+            Self::Balanced => Some(12),
+            Self::Light => Some(6),
+        }
+    }
+
+    pub fn apply(self, authored: u32) -> u32 {
+        match self.cap() {
+            Some(c) => authored.min(c),
+            None => authored,
+        }
+    }
+}
+
+/// Foliage instance fraction preset for CPU export.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FoliageDetail {
+    #[default]
+    Full,
+    Balanced,
+    Light,
+}
+
+impl FoliageDetail {
+    pub fn prefix(self) -> f64 {
+        match self {
+            Self::Full => 1.0,
+            Self::Balanced => 0.5,
+            Self::Light => 0.25,
+        }
+    }
+}
+
+/// What an export carries past the wood and foliage (original native API).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Options {
     /// A skin bound to the scaffold's limbs.
@@ -49,6 +98,161 @@ impl Default for Options {
     }
 }
 
+/// Full export configuration shared by native and browser callers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ExportOptions {
+    /// A skin bound to the scaffold's limbs.
+    pub skin: bool,
+    /// Whether to write instanced leaves and flowers.
+    pub foliage: bool,
+    /// The capsules `colliders::fit` gives for the scaffold.
+    pub colliders: bool,
+    /// Radial tessellation cap for CPU wood.
+    pub wood_detail: WoodDetail,
+    /// Foliage instance share when `foliage` is enabled.
+    pub foliage_detail: FoliageDetail,
+    /// The runs that carry joints and capsules.
+    pub scaffold: Fit,
+}
+
+impl Default for ExportOptions {
+    fn default() -> Self {
+        Self {
+            skin: true,
+            foliage: true,
+            colliders: true,
+            wood_detail: WoodDetail::Full,
+            foliage_detail: FoliageDetail::Full,
+            scaffold: Fit::default(),
+        }
+    }
+}
+
+impl From<Options> for ExportOptions {
+    fn from(o: Options) -> Self {
+        Self {
+            skin: o.skin,
+            foliage: true,
+            colliders: o.colliders,
+            wood_detail: WoodDetail::Full,
+            foliage_detail: FoliageDetail::Full,
+            scaffold: o.scaffold,
+        }
+    }
+}
+
+/// Accurate geometry counts and estimated byte size of a prepared export.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ExportSummary {
+    pub wood_triangles: u64,
+    /// Rendered instanced foliage triangles (leaves + exported florets, excluding rachises).
+    pub foliage_triangles: u64,
+    /// Stored element triangles before instancing.
+    pub foliage_element_triangles: u64,
+    pub foliage_instances: u64,
+    pub capsule_count: usize,
+    pub max_fit_error: Option<f64>,
+    pub joint_count: usize,
+    pub estimated_bin_bytes: u64,
+    pub estimated_bytes: u64,
+    /// Estimated peak concurrent bytes during encoding + browser transfer
+    /// (BIN + JSON + final GLB + transfer copy).
+    pub estimated_peak_bytes: u64,
+}
+
+/// A grown export owning its CPU mesh, optional rig, fitted capsules and material
+/// so callers can inspect counts/estimates and write GLB bytes without regrowing.
+pub struct Prepared {
+    mesh: TreeMesh,
+    material: MaterialParams,
+    rig: Option<MotionHierarchy>,
+    capsules: Vec<Capsule>,
+    max_fit_error: Option<f64>,
+    foliage: bool,
+    scaffold: Fit,
+    summary: ExportSummary,
+}
+
+impl Prepared {
+    /// Grows the family once through the single pipeline with the requested detail
+    /// and prepares rig/collider metadata and size estimates.
+    pub fn prepare(family: &Family, options: ExportOptions) -> Result<Self> {
+        options.scaffold.validate()?;
+        family.validate()?;
+        let wood_cap = options.wood_detail.cap();
+        let detail = Detail {
+            min_wood_radius: 0.0,
+            foliage_prefix: if options.foliage {
+                options.foliage_detail.prefix()
+            } else {
+                1.0
+            },
+        };
+        let (mesh, rig) = match options.skin {
+            true => {
+                mesh::rigged_with_detail(family, detail, wood_cap).map(|(m, r)| (m, Some(r)))?
+            }
+            false => (mesh::build_with_detail(family, detail, wood_cap)?, None),
+        };
+        let (capsules, max_fit_error) = match options.colliders {
+            true => {
+                let fit = colliders::fit_diagnosed(&mesh.curve, options.scaffold)?;
+                (fit.capsules, fit.max_fit_error)
+            }
+            false => (Vec::new(), None),
+        };
+        let joint_count = match rig.as_ref() {
+            Some(r) => rig::count_joints(&mesh, r, options.scaffold)?,
+            None => 0,
+        };
+        let summary = summarize(
+            &mesh,
+            options.foliage,
+            rig.is_some(),
+            joint_count,
+            &capsules,
+            max_fit_error,
+        )?;
+        Ok(Self {
+            mesh,
+            material: family.material,
+            rig,
+            capsules,
+            max_fit_error,
+            foliage: options.foliage,
+            scaffold: options.scaffold,
+            summary,
+        })
+    }
+
+    pub fn summary(&self) -> ExportSummary {
+        self.summary
+    }
+
+    pub fn capsules(&self) -> &[Capsule] {
+        &self.capsules
+    }
+
+    pub fn max_fit_error(&self) -> Option<f64> {
+        self.max_fit_error
+    }
+
+    /// Serializes the prepared scene as GLB bytes.
+    pub fn to_glb(&self) -> Result<Vec<u8>> {
+        write_scene(
+            &Scene {
+                mesh: &self.mesh,
+                material: &self.material,
+                rig: self.rig.as_ref(),
+                colliders: &self.capsules,
+                scaffold: self.scaffold,
+            },
+            self.foliage,
+            Some(self.summary.estimated_bin_bytes),
+        )
+    }
+}
+
 /// What `write` reads: a mesh `mesh::build` or `mesh::rigged` made, with
 /// its CPU wood, and what to hang on it.
 pub struct Scene<'a> {
@@ -63,26 +267,20 @@ pub struct Scene<'a> {
 
 /// The family's tree grown once through the pipeline and written as GLB.
 pub fn export(family: &Family, options: Options) -> Result<Vec<u8>> {
-    options.scaffold.validate()?;
-    let (mesh, rig) = match options.skin {
-        true => mesh::rigged(family).map(|(m, r)| (m, Some(r)))?,
-        false => (mesh::build(family)?, None),
-    };
-    let capsules = match options.colliders {
-        true => colliders::fit(&mesh.curve, options.scaffold)?,
-        false => Vec::new(),
-    };
-    write(&Scene {
-        mesh: &mesh,
-        material: &family.material,
-        rig: rig.as_ref(),
-        colliders: &capsules,
-        scaffold: options.scaffold,
-    })
+    Prepared::prepare(family, options.into())?.to_glb()
 }
 
-/// The scene as GLB bytes.
+/// The family's tree grown once with full `ExportOptions` and written as GLB.
+pub fn export_with(family: &Family, options: ExportOptions) -> Result<Vec<u8>> {
+    Prepared::prepare(family, options)?.to_glb()
+}
+
+/// The scene as GLB bytes (including foliage).
 pub fn write(scene: &Scene) -> Result<Vec<u8>> {
+    write_scene(scene, true, None)
+}
+
+fn write_scene(scene: &Scene, include_foliage: bool, bin_hint: Option<u64>) -> Result<Vec<u8>> {
     let mesh = scene.mesh;
     let wood = mesh.wood.as_ref().ok_or(Error::InvalidInput(
         "glb export needs the CPU wood surface (mesh::build)",
@@ -98,7 +296,10 @@ pub fn write(scene: &Scene) -> Result<Vec<u8>> {
         return Err(Error::InvalidInput("capsule geometry"));
     }
     let mut doc = Doc::default();
-    doc.materials = materials(scene.material);
+    if let Some(hint) = bin_hint {
+        doc.reserve_bin(hint)?;
+    }
+    doc.materials = materials(scene.material, include_foliage);
     let root = doc.node(json!({ "name": "tree" }));
     let joints = match scene.rig {
         Some(rig) => Some(rig::joints(&mut doc, root, mesh, rig, scene.scaffold)?),
@@ -116,15 +317,157 @@ pub fn write(scene: &Scene) -> Result<Vec<u8>> {
             doc.adopt(root, node);
         }
     }
-    foliage::foliage(&mut doc, root, mesh, scene.rig, joints.as_ref())?;
+    if include_foliage {
+        foliage::foliage(&mut doc, root, mesh, scene.rig, joints.as_ref())?;
+    }
     capsules::capsules(&mut doc, root, scene.colliders, joints.as_ref());
     doc.finish(&roots)
+}
+
+fn summarize(
+    mesh: &TreeMesh,
+    include_foliage: bool,
+    skinned: bool,
+    joint_count: usize,
+    capsules: &[Capsule],
+    max_fit_error: Option<f64>,
+) -> Result<ExportSummary> {
+    let too_big = || Error::ResourceLimit("glb past the format's 4 GiB");
+    let add = |a: u64, b: u64| a.checked_add(b).ok_or_else(too_big);
+    let mul = |a: u64, b: u64| a.checked_mul(b).ok_or_else(too_big);
+
+    let wood = mesh.wood.as_ref().ok_or(Error::InvalidInput(
+        "glb export needs the CPU wood surface (mesh::build)",
+    ))?;
+    let mut wood_triangles = 0u64;
+    let mut bin_bytes = 0u64;
+    let mut non_empty_chunks = 0u64;
+    for chunk in &wood.chunks {
+        if chunk.indices.is_empty() {
+            continue;
+        }
+        non_empty_chunks += 1;
+        let vertices = (chunk.positions.len() / 3) as u64;
+        let indices = chunk.indices.len() as u64;
+        wood_triangles = add(wood_triangles, indices / 3)?;
+        // POSITION (12) + NORMAL (12)
+        bin_bytes = add(bin_bytes, align4(mul(vertices, 12)?)?)?;
+        bin_bytes = add(bin_bytes, align4(mul(vertices, 12)?)?)?;
+        if skinned {
+            // JOINTS_0 (8) + WEIGHTS_0 (4)
+            bin_bytes = add(bin_bytes, align4(mul(vertices, 8)?)?)?;
+            bin_bytes = add(bin_bytes, align4(mul(vertices, 4)?)?)?;
+        }
+        let idx_stride = if chunk.indices.contains(&u16::MAX) {
+            4
+        } else {
+            2
+        };
+        bin_bytes = add(bin_bytes, align4(mul(indices, idx_stride)?)?)?;
+    }
+    if skinned {
+        bin_bytes = add(bin_bytes, align4(mul(joint_count as u64, 64)?)?)?;
+    }
+
+    let mut foliage_triangles = 0u64;
+    let mut foliage_element_triangles = 0u64;
+    let mut foliage_instances = 0u64;
+    let mut foliage_groups_est = 0u64;
+    if include_foliage {
+        let leaves = &mesh.foliage;
+        if !leaves.element.indices.is_empty() {
+            let elem_tris = (leaves.element.indices.len() / 3) as u64;
+            let inst = leaves.instances.len() as u64;
+            if inst > 0 {
+                foliage_element_triangles = add(foliage_element_triangles, elem_tris)?;
+                foliage_instances = add(foliage_instances, inst)?;
+                foliage_triangles = add(foliage_triangles, mul(elem_tris, inst)?)?;
+                foliage_groups_est = add(
+                    foliage_groups_est,
+                    if skinned {
+                        (joint_count as u64).max(1) * 2
+                    } else {
+                        2
+                    },
+                )?;
+            }
+            bin_bytes = add(
+                bin_bytes,
+                align4(mul(leaves.element.positions.len() as u64, 12)?)?,
+            )?;
+            bin_bytes = add(
+                bin_bytes,
+                align4(mul(leaves.element.indices.len() as u64, 4)?)?,
+            )?;
+            // TRANSLATION (12) + ROTATION (16) + SCALE (12) = 40 bytes per instance
+            bin_bytes = add(bin_bytes, align4(mul(inst, 40)?)?)?;
+        }
+        if let Some(organ) = &mesh.organ {
+            if !organ.element.indices.is_empty() {
+                let elem_tris = (organ.element.indices.len() / 3) as u64;
+                let florets = organ
+                    .instances
+                    .leaves
+                    .iter()
+                    .filter(|&&l| !withered(l))
+                    .count() as u64;
+                if florets > 0 {
+                    foliage_element_triangles = add(foliage_element_triangles, elem_tris)?;
+                    foliage_instances = add(foliage_instances, florets)?;
+                    foliage_triangles = add(foliage_triangles, mul(elem_tris, florets)?)?;
+                    foliage_groups_est = add(
+                        foliage_groups_est,
+                        if skinned {
+                            (joint_count as u64).max(1)
+                        } else {
+                            1
+                        },
+                    )?;
+                }
+                bin_bytes = add(
+                    bin_bytes,
+                    align4(mul(organ.element.positions.len() as u64, 12)?)?,
+                )?;
+                bin_bytes = add(
+                    bin_bytes,
+                    align4(mul(organ.element.indices.len() as u64, 4)?)?,
+                )?;
+                bin_bytes = add(bin_bytes, align4(mul(florets, 40)?)?)?;
+            }
+        }
+    }
+
+    let mut json_est = 900u64;
+    json_est = add(
+        json_est,
+        mul(non_empty_chunks, if skinned { 720 } else { 440 })?,
+    )?;
+    json_est = add(json_est, mul(joint_count as u64, 340)?)?;
+    json_est = add(json_est, mul(foliage_groups_est, 420)?)?;
+    json_est = add(json_est, mul(capsules.len() as u64, 340)?)?;
+    let total = u64::from(check_glb_lengths(json_est, bin_bytes)?);
+    // Peak concurrent requirements during serialization + browser ArrayBuffer transfer:
+    // staging BIN + JSON text + final GLB buffer + browser transfer copy.
+    let estimated_peak_bytes = add(add(align4(bin_bytes)?, align4(json_est)?)?, mul(total, 2)?)?;
+
+    Ok(ExportSummary {
+        wood_triangles,
+        foliage_triangles,
+        foliage_element_triangles,
+        foliage_instances,
+        capsule_count: capsules.len(),
+        max_fit_error,
+        joint_count,
+        estimated_bin_bytes: bin_bytes,
+        estimated_bytes: total,
+        estimated_peak_bytes,
+    })
 }
 
 /// Bark, leaf, dead leaf and bloom, from the family's colour rows. Every
 /// one is drawn from both sides, as the renderer draws them: the wood
 /// keeps small folds at its forks whose faces turn inward.
-fn materials(m: &MaterialParams) -> Vec<serde_json::Value> {
+fn materials(m: &MaterialParams, include_foliage: bool) -> Vec<serde_json::Value> {
     let pbr = |name: &str, rgb: [f64; 3], roughness: Option<f64>, two_sided: bool| {
         let mut pbr =
             json!({ "baseColorFactor": [rgb[0], rgb[1], rgb[2], 1.0], "metallicFactor": 0.0 });
@@ -133,13 +476,17 @@ fn materials(m: &MaterialParams) -> Vec<serde_json::Value> {
         }
         json!({ "name": name, "pbrMetallicRoughness": pbr, "doubleSided": two_sided })
     };
+    let bark = pbr(
+        "bark",
+        [m.bark_red, m.bark_green, m.bark_blue],
+        Some(m.bark_roughness),
+        true,
+    );
+    if !include_foliage {
+        return vec![bark];
+    }
     vec![
-        pbr(
-            "bark",
-            [m.bark_red, m.bark_green, m.bark_blue],
-            Some(m.bark_roughness),
-            true,
-        ),
+        bark,
         pbr(
             "leaf",
             [m.leaf_front_red, m.leaf_front_green, m.leaf_front_blue],

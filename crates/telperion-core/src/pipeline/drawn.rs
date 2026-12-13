@@ -226,6 +226,17 @@ pub(super) fn both<A: Send, B>(
 #[cfg(not(target_arch = "wasm32"))]
 const STACK: usize = 8 << 20;
 
+fn wood_surface_params(
+    params: &crate::surface::SurfaceParams,
+    cap: Option<u32>,
+) -> crate::surface::SurfaceParams {
+    let mut out = *params;
+    if let Some(limit) = cap {
+        out.radial_segments = out.radial_segments.min(limit);
+    }
+    out
+}
+
 /// Stage 3's rings and their time: with their coords where the wood is
 /// drawn, and their contacts where leaves are seated on them. A wood drawn
 /// beside its curve is traced once and drawn from the curve, which comes
@@ -239,11 +250,12 @@ pub(super) fn rings(
     let start = (request.clock)();
     tag::at(tag::RINGS);
     let (height, params) = (input.height, &input.params);
+    let wood_params = wood_surface_params(params, request.wood_radial_cap);
     let (rings, curve) = if request.wood && (request.curve || request.motion) {
         // The CPU surface is drawn from every run, so a curve shared with it
-        // is traced in full whatever the detail.
+        // is traced in full at authored params whatever the wood tessellation cap.
         let traced = surface::traced_with(tree, height, params, request.motion, 0.0)?;
-        let rings = surface::drawn_from(&traced, tree, height, params, seats)?;
+        let rings = surface::drawn_from(&traced, tree, height, &wood_params, seats)?;
         (rings, Some((traced.curve, traced.node_to_run)))
     } else {
         let sweep = Sweep {
@@ -251,7 +263,8 @@ pub(super) fn rings(
             edges: seats,
             distances: false,
         };
-        (surface::rings(tree, height, params, sweep)?, None)
+        let sweep_params = if request.wood { &wood_params } else { params };
+        (surface::rings(tree, height, sweep_params, sweep)?, None)
     };
     Ok((rings, curve, (request.clock)() - start))
 }
@@ -266,7 +279,8 @@ pub(super) fn wood(
     let start = (request.clock)();
     tag::at(tag::FACES);
     let (height, params) = (input.height, &input.params);
-    let faces = surface::faces(rings, tree, height, params)?;
+    let wood_params = wood_surface_params(params, request.wood_radial_cap);
+    let faces = surface::faces(rings, tree, height, &wood_params)?;
     Ok((faces, (request.clock)() - start))
 }
 
