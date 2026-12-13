@@ -950,6 +950,8 @@ export interface Family {
       twigForkProb: number;
       /** Annual recovery toward the lateral pitch in shade, in radians per unit of vertical direction deficit on young lateral wood. */
       limbLift: number;
+      /** Share of apical control a tree gives up toward lateral parity as its height nears heightScale; dormant at zero. */
+      apicalRelax: number;
     };
   };
 }
@@ -1443,6 +1445,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/twigLightSeek", label: "twig light seek", kind: "real", optional: false, meaning: "Strength with which realized meso-twigs bend toward the local light gradient.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigForkProb", label: "twig fork prob", kind: "real", optional: false, meaning: "Probability that a realized meso-twig forks into a sub-twig pair.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/limbLift", label: "limb lift", kind: "real", optional: false, meaning: "Annual recovery toward the lateral pitch in shade, in radians per unit of vertical direction deficit on young lateral wood.", unit: "rad", low: 0, high: 0.25, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/apicalRelax", label: "apical relax", kind: "real", optional: false, meaning: "Share of apical control a tree gives up toward lateral parity as its height nears heightScale; dormant at zero.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
 ];
-export const PARAMETERS_REVISION = "fc102f2cf0153069";
+export const PARAMETERS_REVISION = "94257b26b331ff4e";
 export const CORE_VERSION = "0.1.0";

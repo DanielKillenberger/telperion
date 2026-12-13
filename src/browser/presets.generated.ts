@@ -351,6 +351,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "form": {
           "acrotonyStart": 0.48,
           "apicalControl": 0.56,
+          "apicalRelax": 0,
           "boughUpturn": 0,
           "branchReadiness": 2.3,
           "budDecayRate": 0.032,
@@ -772,6 +773,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "form": {
           "acrotonyStart": 0.52,
           "apicalControl": 0.53,
+          "apicalRelax": 0,
           "boughUpturn": 0,
           "branchReadiness": 1.18,
           "budDecayRate": 0.025,
@@ -1193,6 +1195,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "form": {
           "acrotonyStart": 0.45,
           "apicalControl": 0.77,
+          "apicalRelax": 0,
           "boughUpturn": 0.58,
           "branchReadiness": 9.5,
           "budDecayRate": 0.08,
@@ -1614,6 +1617,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "form": {
           "acrotonyStart": 0.48,
           "apicalControl": 0.43,
+          "apicalRelax": 0,
           "boughUpturn": 0,
           "branchReadiness": 1.85,
           "budDecayRate": 0.03,
@@ -2035,6 +2039,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "form": {
           "acrotonyStart": 0.42,
           "apicalControl": 0.69,
+          "apicalRelax": 0,
           "boughUpturn": 0,
           "branchReadiness": 4.8,
           "budDecayRate": 0.04,
@@ -2456,6 +2461,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "form": {
           "acrotonyStart": 0.95,
           "apicalControl": 0.9,
+          "apicalRelax": 0,
           "boughUpturn": 0,
           "branchReadiness": 0,
           "budDecayRate": 0.1,
@@ -2920,6 +2926,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "form": {
           "acrotonyStart": 0.48,
           "apicalControl": 0.32,
+          "apicalRelax": 0,
           "boughUpturn": 0.14,
           "branchReadiness": 1.38,
           "budDecayRate": 0.03,
@@ -3387,6 +3394,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "form": {
           "acrotonyStart": 0.48,
           "apicalControl": 0.36,
+          "apicalRelax": 0,
           "boughUpturn": -0.45,
           "branchReadiness": 1.36,
           "budDecayRate": 0.03,

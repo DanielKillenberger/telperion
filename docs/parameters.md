@@ -4486,3 +4486,12 @@ Annual recovery toward the lateral pitch in shade, in radians per unit of vertic
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 38, as invalid value `limbLift`
 - blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/apicalRelax`
+
+Share of apical control a tree gives up toward lateral parity as its height nears heightScale; dormant at zero.
+
+- real, -, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 39, as invalid value `apicalRelax`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
