@@ -108,10 +108,10 @@ pub fn drawn(family: &Family) -> Result<TreeMesh> {
     drawn_with_detail(family, pipeline::Detail::FULL)
 }
 
-/// `drawn` at a generation-time level of detail: the tree is grown in full,
-/// and only wood at least `detail.min_wood_radius` thick and the
-/// `detail.foliage_prefix` share of its leaves are realized. `Detail::FULL`
-/// is `drawn`, byte for byte.
+/// A fully grown tree at a generation-time level of detail. Wood below
+/// `detail.min_wood_radius` is reduced while retaining the shoots and
+/// connections supporting the `detail.foliage_prefix` share of its leaves.
+/// `Detail::FULL` is `drawn`, byte for byte.
 pub fn drawn_with_detail(family: &Family, detail: pipeline::Detail) -> Result<TreeMesh> {
     let request = pipeline::Request {
         detail,

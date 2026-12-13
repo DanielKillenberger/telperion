@@ -58,6 +58,14 @@ fn check_shell(inputs: &Inputs) -> Result<()> {
 /// tree stays inside the pipeline: nothing outside it converts the engine's
 /// structure (fn-198).
 pub fn expand(tree: Tree, family: &Family) -> Result<Expansion> {
+    // Callers can edit the public nodes of a previously grown tree.
+    // Its private foliage references must still name real parent edges.
+    for i in tree.bearing_edges() {
+        let parent = tree.nodes.get(i).and_then(|node| node.parent);
+        if !parent.is_some_and(|p| (p as usize) < i) {
+            return Err(Error::InvalidInput("foliage bearing edge"));
+        }
+    }
     let inputs = Inputs::grown(family, &tree);
     Grown { tree, inputs }.expansion()
 }
@@ -75,7 +83,7 @@ impl Grown {
         let (mut tree, inputs) = (self.tree, self.inputs);
         super::clothe(&mut tree, &inputs)?;
         let (raw_element, twig) = planned(&inputs)?;
-        let element = super::stage::leaf_element(&tree, &inputs.plan, raw_element);
+        let (element, _) = super::stage::leaf_element(&tree, &inputs.plan, raw_element);
         let reference = Reference::grown(&tree, inputs.plan.reach.clone()?);
         Ok(Expansion {
             tree,

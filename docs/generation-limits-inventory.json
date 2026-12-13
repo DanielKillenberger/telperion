@@ -2311,9 +2311,15 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": "if base . positions . is_empty ( ) | | traits . rosette_leaf_cap > 0 . 0 | | traits . cauline_frac < = 0 . 0 {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Fit the shared shootlet to short internodes without stretching it on longer wood, which carries multiple shootlets."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": "if base . positions . is_empty ( ) | | traits . cauline_frac < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Skip cauline grouping where the blade or the cauline structure is absent."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
@@ -2731,19 +2737,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": "if pts . len ( ) < 2 {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": "if traits . cauline_frac < = 0 . 0 {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/stage.rs",
-    "site": "if input . canopy . rosette_fronds < = 0 . 0 {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
@@ -2928,21 +2922,9 @@
     "reason": "Positive scale denominator guard converting world Detail::min_wood_radius into grower coordinates."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": "if floor > 0 . 0 & & pts . iter ( ) . all ( | p | p . 1 . max ( 0 . 00025 ) < floor ) {",
-    "classification": "algorithm",
-    "reason": "Caller-requested Detail::min_wood_radius skips emitting wood nodes thinner than the requested LOD radius; dormant at 0.0."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
     "site": ". max ( 1 )",
     "classification": "numeric",
     "reason": "Non-zero denominator guard when computing foliage source_prefix share."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( 0 . 00025 )",
-    "classification": "numeric",
-    "reason": "Minimum physical twig tip radius floor (0.25 mm) in Detail::min_wood_radius check."
   }
 ]

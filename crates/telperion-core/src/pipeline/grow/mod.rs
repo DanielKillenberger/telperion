@@ -42,3 +42,6 @@ pub(crate) use foliage_pack::CarriedCrown;
 pub(crate) use spray::{build_composite_spray, SHOOTLET_TARGET_AREA};
 #[allow(unused_imports)]
 pub use traits::{FormTraits, GrowthTraits, ModelConstants, Traits, WoodTraits};
+
+#[cfg(all(test, feature = "geometry"))]
+mod attachment_tests;

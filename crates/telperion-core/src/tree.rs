@@ -222,6 +222,16 @@ pub fn leaf_stream(seed: u32, key: u32) -> u32 {
 }
 
 impl Tree {
+    /// Distal node of each realized edge that carries a foliage spray.
+    /// A surface sweep and its occupancy audit use the same joints.
+    pub fn bearing_edges(&self) -> impl Iterator<Item = usize> + '_ {
+        self.carried
+            .iter()
+            .flat_map(|c| &c.bearers)
+            .flat_map(|b| &b.spans)
+            .map(|s| s.node as usize)
+    }
+
     /// Whether node `i` is a short shoot's wood (`clustered`).
     /// Whether node `i` is the clothing's wood (`clothing`), which bears
     /// no leaf.
