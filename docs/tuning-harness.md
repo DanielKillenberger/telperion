@@ -185,6 +185,6 @@ shipping a preset in work is `CATALOGUE`'s edit, made by hand.
 
 Measured on the RTX 3080 (Ryzen 9 5950X), `ci` profile, three seeds, by
 `.flow/evidence/species-tuning-harness/timings.py`: a metrics-only patch
-takes 0.01 to 0.10 s and a default patch with its sheet 0.80 to 0.98 s for
-trees that build in 3 to 50 ms. A probe of the 322 rows open without a
+takes 0.01 to 0.07 s and a default patch with its sheet 0.48 to 0.63 s for
+trees that build in 2 to 36 ms. A probe of the 322 rows open without a
 source takes about 2 s at age 40; `--rows` narrows it.

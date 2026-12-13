@@ -3,3 +3,9 @@
 {"at":1797123357,"distance":2.9975383109488263,"event":"iter","generator":"43ba3a636bbc79f5","iter":2,"met":false,"note":"leaf length and width scaled to the median targets","parent":1,"set":{"/element/length":0.052,"/element/width":0.037},"sources":{},"status":"ok"}
 {"at":1797123370,"distance":0.6229512114481978,"event":"iter","generator":"43ba3a636bbc79f5","iter":3,"met":false,"note":"leaf length by the swept slope, width eased for it","parent":2,"set":{"/element/length":0.063,"/element/width":0.0362},"sources":{},"status":"ok"}
 {"at":1797123397,"distance":0.0,"event":"iter","generator":"43ba3a636bbc79f5","iter":4,"met":true,"note":"apical control from its sweep; twig forking to hold the branch count; width into range","parent":3,"set":{"/element/width":0.0364,"/traits/form/apicalControl":0.62,"/traits/form/twigForkProb":0.9},"sources":{},"status":"ok"}
+{"at":1797125094,"distance":0.39282641493862863,"event":"measured","generator":"d169d563332c97ba","iter":4,"met":false,"status":"ok","was":"43ba3a636bbc79f5"}
+{"at":1797125120,"distance":0.0,"event":"iter","generator":"d169d563332c97ba","iter":5,"met":true,"note":"after the merged generator: leaf width from a sweep","parent":4,"set":{"/element/width":0.0376},"sources":{},"status":"ok"}
+{"at":1797125120,"distance":21.68976322760996,"event":"measured","generator":"d169d563332c97ba","iter":0,"met":false,"status":"ok","was":"43ba3a636bbc79f5"}
+{"at":1797125121,"distance":21.689762731334515,"event":"measured","generator":"d169d563332c97ba","iter":1,"met":false,"status":"ok","was":"43ba3a636bbc79f5"}
+{"at":1797125121,"distance":3.3670386468704234,"event":"measured","generator":"d169d563332c97ba","iter":2,"met":false,"status":"ok","was":"43ba3a636bbc79f5"}
+{"at":1797125121,"distance":0.48426473208114656,"event":"measured","generator":"d169d563332c97ba","iter":3,"met":false,"status":"ok","was":"43ba3a636bbc79f5"}

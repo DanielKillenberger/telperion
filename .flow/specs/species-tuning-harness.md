@@ -181,7 +181,9 @@ owner at a terminal.
 - **Recovery reading.** The recovery set the birch's 16 stated physiology
   rows first, under `--source`, as a species run sets literature values
   before it fits form; leaf and form rows were then found with `sweep` and
-  `probe`. The targets are seven measured numbers, met at iteration 4. The
+  `probe`. The targets are seven measured numbers, met at iteration 4, and
+  again at iteration 5 after master's #188 changed the generator under the
+  session and two leaf medians fell just outside. The
   final sheet shows the recovered point is not the birch to the eye: bark,
   twig droop and habit were no target.
 - Timings, the recovery exercise and the checks run are in

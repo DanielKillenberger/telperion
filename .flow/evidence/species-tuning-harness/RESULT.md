@@ -1,10 +1,12 @@
 # Species tuning harness: result
 
-`tune` is built, its 25 tests pass, a patch takes a tenth of a second
-without pictures and one second with its sheet, and seven targets measured
-from the shipped silver birch were recovered from `ordinary` in 4
-iterations. Machine: RTX 3080 (driver 620.85.02), Ryzen 9 5950X, rustc
-1.98.1, `ci` profile, 13 Dec 2026.
+`tune` is built, its 25 tests pass, a patch takes under a tenth of a second
+without pictures and two thirds of a second with its sheet, and seven
+targets measured from the shipped silver birch were recovered from
+`ordinary` in 4 iterations, then in a fifth after the generator changed
+under the session. Machine: RTX 3080 (driver 620.85.02), Ryzen 9 5950X,
+rustc 1.98.1, `ci` profile, 13 Dec 2026, on the branch with master's 0.3.0
+merged in (generator digest `d169d563332c97ba`).
 
 ## R15 Timings
 
@@ -14,15 +16,17 @@ different value.
 
 | Age | Build per seed | Nodes | Metrics-only patch, median / worst | Default patch with sheet, median / worst |
 |---|---|---|---|---|
-| 12 | 2.6 to 3.3 ms | 630 | 0.011 s / 0.016 s | 0.801 s / 0.846 s |
-| 25 | 12.7 to 14.1 ms | 2,934 | 0.031 s / 0.039 s | 0.813 s / 0.900 s |
-| 40 | 44.1 to 50.7 ms | 8,697 | 0.099 s / 0.106 s | 0.981 s / 1.039 s |
+| 12 | 2.0 to 2.3 ms | 503 | 0.007 s / 0.009 s | 0.477 s / 0.501 s |
+| 25 | 9.1 to 9.6 ms | 2,349 | 0.023 s / 0.027 s | 0.531 s / 0.548 s |
+| 40 | 27.5 to 35.7 ms | 6,970 | 0.070 s / 0.076 s | 0.633 s / 0.655 s |
 
 Every tree builds in under 100 ms, so each row is inside R15's bars of 2 s
 and 10 s. Also measured: a probe of the recovery session's HEAD at age 40
 (the 322 rows open without a source, each stepped both ways at one seed)
-takes 2.0 s over three runs; the three picture tests take 4.3 to 7.2 s
-together.
+takes 1.9 s over three runs; the three picture tests take 3.2 to 7.2 s
+together. Before the merge, on the branch as cut at efa323d19 (digest
+`43ba3a636bbc79f5`), the same script measured medians of 0.011, 0.031 and
+0.099 s without pictures and 0.80, 0.81 and 0.98 s with the sheet.
 
 ## R16 Recovery exercise
 
@@ -41,20 +45,32 @@ the reference session's `whole.png`). The recovery session started from
 | 3 | `/element/length` 0.063, `/element/width` 0.0362, from sweeps of both at iteration 2 | 0.62 | 3 |
 | 4 | `/traits/form/apicalControl` 0.62, `/traits/form/twigForkProb` 0.9, `/element/width` 0.0364 | 0 | 7 of 7 |
 
+| 5 | `/element/width` 0.0376, from one sweep, after the generator changed | 0 | 7 of 7 |
+
 Iteration 4 came from one probe of the form rows and three sweeps at
 iteration 3: apical control at 0.62 brought height, girth and leaf area in
 and cost 17 % of the branches, and the probe showed twig forking moves the
-branch count and nothing else.
+branch count and nothing else. The distances of iterations 0 to 4 are the
+ones each step was chosen on, under the generator the branch was cut with.
+
+Master's #188 (leaf sprays attached to woody shoots) was merged in after
+iteration 4 and changed the generator. `probe` and `sweep` refused the stale
+HEAD and `eval` measured every iteration again: the birch's own numbers
+stayed inside the targets taken from it, and iteration 4 kept five of seven,
+its leaf's median length and width just below their ranges (0.03871 and
+0.03116 m, distance 0.39). One sweep of the width showed 0.0376 brings both
+in, and iteration 5 met all seven. The table below is iteration 5 and
+`ordinary` under the merged generator.
 
 | Target | Range | `ordinary` | Recovered |
 |---|---|---|---|
-| `height_m` | 15.064 to 17.133 | 12.016 | 16.658 |
-| `crown_width_m` | 13.312 to 15.267 | 10.730 | 13.625 |
+| `height_m` | 15.064 to 17.133 | 12.005 | 16.553 |
+| `crown_width_m` | 13.312 to 15.267 | 10.779 | 13.437 |
 | `dbh_m` | 0.40228 to 0.45207 | 0.31056 | 0.43114 |
-| `leaf_area_m2` | 32.274 to 40.837 | 79.438 | 39.713 |
+| `leaf_area_m2` | 32.274 to 40.837 | 79.438 | 38.573 |
 | `branch_count` | 7,565 to 9,340 | 4,622 | 7,609 |
-| `foliage_length_m.median` | 0.038891 to 0.040478 | 0.074900 | 0.039457 |
-| `foliage_width_m.median` | 0.031668 to 0.032961 | 0.052366 | 0.031763 |
+| `foliage_length_m.median` | 0.038891 to 0.040478 | 0.074900 | 0.039000 |
+| `foliage_width_m.median` | 0.031668 to 0.032961 | 0.052370 | 0.032210 |
 
 The ledger is [recovery-ledger.jsonl](recovery-ledger.jsonl) and the final
 sheet [recovery-sheet.jpg](recovery-sheet.jpg): the reference birch, the
@@ -77,6 +93,8 @@ of the seven targets by itself.
   green, 1,341 passed and 53 skipped, the test run 234 s against 1,560 s.
   Green again at 61a64edf5 and at 324fb5f15, where only `rust-tune`'s key
   had moved: its 25 tests in 15 s, the other suites on their receipts.
+  After master was merged in (bbb9eff82) the 25 tests pass again; the
+  `--full` gate on the final head is reported in the pull request.
 - `npx vitest run scripts/ci-key.test.mjs scripts/gate.test.mjs`: 33 passed.
 - A new preset promoted in place (`recovered-birch`, then removed): core
   compiled with the registration and a session started from the new preset.
