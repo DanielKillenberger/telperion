@@ -346,11 +346,11 @@ export function GrowerDev() {
   const cycle = useMemo(() => two.shown && cycleOf(presetOf(two.shown[0]), presetOf(two.shown[1])), [two.shown]);
   const pending = (params !== working && !refused) || two.status !== null;
   const age = params.family.age;
-  const poke = useLimbPoke(stageRef, two.asked ? "Unavailable beside a second tree" :
-    exploring ? "Unavailable while blending" :
+  // Beside a second tree the brush rests; the mode chosen for one tree is kept for the return.
+  const poke = useLimbPoke(stageRef, two.asked ? "" : exploring ? "Unavailable while blending" :
     view === "leaf" ? "Choose Whole or Bare to push branches" :
     measuring ? "Timing in progress" : growing ? "Growth in progress" :
-    !ready || refused || !stats ? "Waiting for a tree" : "", mobile && open);
+    !ready || refused || !stats ? "Waiting for a tree" : "", mobile && open, two.asked !== null);
   useEffect(() => {
     const media = matchMedia("(max-width: 960px)");
     const resize = () => { setMobile(media.matches); setOpen(!media.matches || !!document.querySelector("dialog[open]")); };
@@ -419,7 +419,7 @@ export function GrowerDev() {
       <p className="tab-cue">{tabCues[tab]}</p>
       <div className="scroll" hidden={tab !== "AI Fit"}><Fit fit={fit} studio={{
         view, setView, stage: () => stageRef.current, scene: () => stageRef.current?.scene() ?? null, setScene: applyScene,
-        draft, human: humanCheck,
+        draft, human: humanCheck, occupied: two.asked !== null,
         openPublish: () => { setTab("Trees"); setOpen(true); setPublishAsk(n => n + 1); },
       }}/></div>
       <div className="scroll" key={tab} hidden={tab === "AI Fit"}>

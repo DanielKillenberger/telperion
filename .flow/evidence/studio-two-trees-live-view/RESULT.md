@@ -65,10 +65,17 @@ Codex (`gpt-6.3-astra`), three lenses in round 1 and the correctness reviewer af
 - Round 1 on `5f2c58d13`: NEEDS_WORK, six findings, all fixed in `658a76653`.
 - Round 2 on `658a76653`: the six resolved; S7 (R9's thresholds not shown met) open, declined as above.
 - Round 3 on `b2218b5a9`: SHIP, the decline accepted; one nit (S8, this section's count of run 2), fixed here.
+- Round 4 on `4657f6582`, the merge with master: NEEDS_WORK, S9 and S10, both fixed.
 
 ## After merging master (PR #208, PR #209)
 
-PR #209's branch brush met the pair in `rust-stage.ts`, its test and `GrowerDev.tsx`. Resolved so the brush is off beside a second tree and back on return; `rust-stage.test.ts` gained a test that fails without it. `tsc` clean, the node suite 426 passed in 47 files, package check within its ceilings.
+PR #209's branch brush met the pair in `rust-stage.ts`, its test and `GrowerDev.tsx`. Resolved so the brush is off beside a second tree and back on return; `rust-stage.test.ts` gained a test that fails without it.
+
+Review round 4 found two more places where master's new features met the pair, both fixed: Push chosen before the pair came back as Orbit (S9), and PR #208's hosted AI session could change the view or the scene under the pair (S10). The brush now rests and keeps its mode; every relay tool is refused by name while the pair is up.
+
+Live, same Firefox, 1280×900 and 390×844: Push chosen, a branch pressed (guide `pressing`), Two Trees entered (no brush control, no guide, one device), orbited, Back to Studio: Push still chosen, a branch pressed again, no alert, no console message. The relay's refusal is held by `mcp-client.test.ts` and was not driven live: that needs the hosted worker.
+
+`tsc` clean; `vitest run apps/studio packages/render workers` 264 passed in 24 files; package check within its ceilings.
 
 ## Not done
 
