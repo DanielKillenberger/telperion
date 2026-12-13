@@ -17,16 +17,24 @@ bindings) and Studio reads the relay from `VITE_TELPERION_MCP_URL`, which
 ran before this change, against `wrangler dev` on localhost, which the change
 does not affect. The Pages Service Binding path is documented, not built or run.
 
+Scope change after round 5 (13 Dec 2026, owner update relayed by the parent
+run): the six `telperion_*` tools became the sixteen workflow tools of R7,
+covering inspect, fit, research, view, scene, metadata and publish. Research
+and names are one draft, validated by the library's own `provenance()` and
+`details()`, shown in the new Specimen card and prefilled into the Publish
+dialog, which now shares `apps/studio/publish.ts` with `publish_to_library`.
+
 ## Requirements
 
 | Req | State | Evidence |
 |---|---|---|
-| R1 MCP endpoint | met | `workers/mcp/mcp.test.ts` (initialize with version negotiation, notification 202, ping, six tools, both catalogue tools, envelope and parse errors, 405 on GET/DELETE); workerd rehearsal |
+| R1 MCP endpoint | met | `workers/mcp/mcp.test.ts` (initialize with version negotiation, notification 202, ping, sixteen tools, local `list_presets`, envelope and parse errors, 405 on GET/DELETE); workerd rehearsal |
 | R2 Session relay | met | create → connect with token subprotocol → takeover (4001) → wrong token 403 → unknown code 404 → alarm deletes state; 25 s timeout under fake timers; workerd echoed `telperion.v1` and auto-answered `ping` |
 | R3 Bounds | met | per-IP 429 (Vitest and workerd), 64 KiB body 413, 64 KiB reply refused, 256 KiB screenshot dropped with a note, invalid image dropped, non-finite numbers refused, `session_offline` text; storage is the object's own record, deleted by its alarm |
 | R4 Studio client | met in Vitest; live in part | patch through `applyPatch` and `tools.apply` (shared timeline, citations), uncited wood and unknown paths refused, set view, revert, hidden-tab refusal, queued calls dropped on close, bounded WebP/JPEG encoder. Live page: refusals, get_tree state, `pending` guard; build-dependent replies inconclusive |
 | R5 AI Fit tab | met | screenshots below; developer section closed by default at both sizes; prompt copy holds code, URL and notes; no horizontal overflow; no console errors |
 | R6 Proof | met except live WebGPU | tests, deploy doc, gallery, checks below, review |
+| R7 Workflow toolset | met in Vitest; live in part | `apps/studio/fit/mcp-tools.test.ts` (draft append/replace/remove and the library's refusals, every camera shot and refusal, state, presets, dials paging, select, basics, patch with shared and per-row citations, view, scene and the `exposure` refusal, hidden tab, publish preview, `ready_to_publish`, `not-ready`, `published`, `offline`, Turnstile `awaiting_user_confirmation`); `workers/mcp/mcp.test.ts` fits and publishes end to end through the Worker. Live page: below. Scene, camera and capture need a drawn tree, so they are inconclusive live |
 
 ## Live checks
 
@@ -42,22 +50,36 @@ does not affect. The Pages Service Binding path is documented, not built or run.
   unknown path, uncited wood and bad view refused with their hints, a valid
   patch reports `still-growing` after 23 s and a second patch `pending`,
   Disconnect makes the next call `session_offline`, no page errors.
+- The same script after R7 (`raw/qa-live.txt`, both viewports): sixteen
+  tools listed; `get_studio_state` names the tree, view, notes and the
+  missing `common_name`, `author`, `licence`; `list_presets` "oak" finds
+  `oregon-white-oak` and reports the community library `offline` (vite dev
+  serves no `/api/trees`, the page's one 404); `get_dials` "leaves" 46 rows;
+  a bad reference URL refused by the library's rule; after
+  `set_tree_metadata` only `licence` is missing; `get_publish_payload` holds
+  the name, the source and the `/traits/wood/rhoDry` citation; `set_scene`
+  answers `no-renderer` while held; `publish_to_library` returns
+  `ready_to_publish` and opens the Publish dialog with every field filled.
 - Without the hold, the script ends `INCONCLUSIVE no WebGPU adapter` here.
 
 Gallery (`/tmp/telperion-gallery/remote-mcp/`, copies of `raw/*.png`):
 `desktop-1-idle`, `desktop-2-developer-collapsed`, `desktop-3-live-session`,
-`desktop-4-after-inspect`, `desktop-5-connect-guide`, `phone-1-idle`,
-`phone-2-developer-collapsed`, `phone-3-live-session`, `phone-4-after-inspect`.
-Each was viewed; the first pass found the connect guide inheriting the
-timeline's dots, the copy button shrinking to "Copied" and an unlabelled notes
-box, all fixed before the second pass.
+`desktop-4-specimen`, `desktop-5-connect-guide`, `desktop-6-publish-filled`,
+`phone-1-idle`, `phone-2-developer-collapsed`, `phone-3-live-session`,
+`phone-4-specimen`, `phone-6-publish-filled`. Each was viewed; the first pass
+found the connect guide inheriting the timeline's dots, the copy button
+shrinking to "Copied" and an unlabelled notes box, and the R7 pass found the
+Publish dialog's new notes textarea unstyled; all fixed before the next pass.
+A long reference URL in the Specimen card wraps mid-word, which keeps it
+inside the card at 390 px.
 
 ## Checks
 
 | Check | Result |
 |---|---|
 | `npm run typecheck` | pass |
-| `npm test` | 43 files, 373 tests pass (gate's node suite at 1952bb5a7 and 868421b9d) |
+| `npm test` | 44 files, 382 tests pass after R7 (43 files, 373 tests at 1952bb5a7 and 868421b9d) |
+| `wrangler deploy --dry-run` after R7 | pass, 117 KiB, both bindings listed |
 | `npm run site:build` | pass |
 | `generation_limit_guard`, `compile_size` | pass |
 | `node scripts/artifact-budgets.mjs` | pass (ceilings only, no PR base) |
@@ -86,5 +108,7 @@ correctness, contracts and integration lenses.
 
 ## Friction
 
-One entry (`FRICTION.md`): no WebGPU adapter for an agent's browser on this
-desk. A local setup problem on the owner's machine, so reported, not specced.
+Two entries (`FRICTION.md`). No WebGPU adapter for an agent's browser on this
+desk: a local setup problem on the owner's machine, so reported, not specced.
+The held QA run stalling on its first click under the Vulkan flags: fixed in
+`qa-live.mjs`, which launches a held run without the GPU flags.

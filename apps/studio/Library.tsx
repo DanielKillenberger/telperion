@@ -1,10 +1,10 @@
 /// <reference types="vite/client" />
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MutableRefObject } from "react";
 import { PRESETS, type TreePreset } from "telperion";
-import { CORE_VERSION, PARAMETERS_REVISION } from "telperion/internal/parameters";
-import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
-import { libraryJob, libraryTree } from "./trees";
+import { fields, type DraftState } from "./fit/draft";
+import { publish } from "./publish";
+import { libraryTree } from "./trees";
 import { Portrait } from "./Portrait";
 import "./library.css";
 
@@ -108,10 +108,13 @@ function Browser({ select }: { select(params: GrowerParams): void }) {
 type Widget = { render(el: HTMLElement, options: object): string; remove(id: string): void };
 declare global { interface Window { turnstile?: Widget } }
 const sitekey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
+/** Whether publishing asks the person for Turnstile's human check. */
+export const humanCheck = !!sitekey;
 
-function Publish({ params, citations, locked, lock }: {
-  params: GrowerParams; citations: Record<string, string>; locked: boolean; lock(pending: boolean): void;
+function Publish({ params, citations, draft, locked, lock }: {
+  params: GrowerParams; citations: Record<string, string>; draft: DraftState; locked: boolean; lock(pending: boolean): void;
 }) {
+  const filled = fields(draft.draft, citations);
   const job = useRef<AbortController | null>(null);
   useEffect(() => () => job.current?.abort(), []);
   const panel = useRef<HTMLDivElement>(null);
@@ -149,27 +152,16 @@ function Publish({ params, citations, locked, lock }: {
     const task = job.current = new AbortController();
     const data = new FormData(event.currentTarget);
     const field = (key: string) => String(data.get(key) ?? "").trim();
-    const family = toFamily(params);
     sending(true);
-    tell("Drawing your portrait…");
+    lock(true);
     try {
-      const { blob, buildMs } = await libraryJob(family, true, task.signal);
-      if (task.signal.aborted) return;
-      const json = new Blob([JSON.stringify({
-        family, seed: params.seed, age: family.age, core_version: CORE_VERSION, params_revision: PARAMETERS_REVISION,
-        common_name: field("name"), scientific_name: field("species"), author: field("author"),
+      const published = await publish(params, {
+        ...filled, common_name: field("name"), scientific_name: field("species"), author: field("author"),
         licence: field("licence"), tags: field("tags").split(",").map(t => t.trim()).filter(Boolean),
-        summary: "", provenance: { notes: field("notes"), sources: field("urls").split(/\s+/).filter(Boolean), citations },
-        metrics: { buildMs },
-      })]);
-      lock(true);
-      tell("Publishing…");
-      const response = await fetch("/api/trees", { method: "POST", body: new Blob([json, blob]),
-        headers: { "X-Tree-Bytes": String(json.size), "X-Turnstile-Token": token } });
-      if (!response.headers.get("content-type")?.includes("application/json")) throw Error("Publishing is offline.");
-      const result = await response.json();
-      if (!response.ok) throw Error(result.error);
-      share(new URL(result.url, location.origin).href);
+        notes: field("notes"), sources: field("urls").split(/\s+/).filter(Boolean),
+      }, token, task.signal, () => tell("Drawing your portrait…"));
+      draft.set({ ...draft.current(), published });
+      share(published.url);
       tell("");
     } catch (error) {
       tell((error as Error).message);
@@ -186,13 +178,14 @@ function Publish({ params, citations, locked, lock }: {
   </>;
   return <form onSubmit={send}>
     <p>Anyone can open this tree and see your attribution. Studio generates the portrait automatically.</p>
-    <label>Common name<input name="name" required maxLength={80} defaultValue={params.library?.name}/></label>
-    <label>Scientific name (optional)<input name="species" maxLength={120}/></label>
-    <label>Tags (comma separated)<input name="tags" placeholder="oak, deciduous"/></label>
-    <label>Author handle<input name="author" required maxLength={64}/></label>
-    <label>Licence<input name="licence" required maxLength={80} placeholder="e.g. CC BY 4.0"/></label>
-    <label>Research notes and attribution (optional)<input name="notes" maxLength={4096}/></label>
-    <label>Reference URLs (space separated)<input name="urls" placeholder="https://…"/></label>
+    <label>Common name<input name="name" required maxLength={80} defaultValue={filled.common_name || params.library?.name}/></label>
+    <label>Scientific name (optional)<input name="species" maxLength={120} defaultValue={filled.scientific_name}/></label>
+    <label>Tags (comma separated)<input name="tags" placeholder="oak, deciduous" defaultValue={filled.tags.join(", ")}/></label>
+    <label>Author handle<input name="author" required maxLength={64} defaultValue={filled.author}/></label>
+    <label>Licence<input name="licence" required maxLength={80} placeholder="e.g. CC BY 4.0" defaultValue={filled.licence}/></label>
+    <label>Research notes and attribution (optional)<textarea name="notes" maxLength={4096} defaultValue={filled.notes}/></label>
+    <label>Reference URLs (space separated)<input name="urls" placeholder="https://…" defaultValue={filled.sources.join(" ")}/></label>
+    {!!Object.keys(filled.citations).length && <p>Row citations: {Object.keys(filled.citations).join(", ")}</p>}
     <div ref={panel}/>
     {notice && <p role="status">{notice}</p>}
     <button className="accent" disabled={pending || locked || !!sitekey && !token}>Publish to Library</button>
@@ -201,14 +194,22 @@ function Publish({ params, citations, locked, lock }: {
 
 /** `citations` are the sources the Fit timeline holds for the rows its
     current step moved, published with the tree as its row citations. */
-export function Library({ params, citations = {}, select }: {
-  params: GrowerParams; citations?: Record<string, string>; select(params: GrowerParams): void;
+/** `ask` counts an AI client's requests to open the filled Publish form;
+    `seen` is the last one answered, kept across this panel's remounts. */
+export function Library({ params, citations = {}, draft, ask, seen, select }: {
+  params: GrowerParams; citations?: Record<string, string>; draft: DraftState;
+  ask: number; seen: MutableRefObject<number>; select(params: GrowerParams): void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [locked, lock] = useState(false);
   const info = params.library;
   const [mode, set] = useState("");
-  const open = (mode: string) => { set(mode); dialog.current!.showModal(); };
+  const open = (mode: string) => { set(mode); if (!dialog.current!.open) dialog.current!.showModal(); };
+  useEffect(() => {
+    if (ask <= seen.current) return;
+    seen.current = ask;
+    open("Publish to Library");
+  }, [ask, seen]);
   return <section className="panel-section" aria-label="Community Library">
     <div className="panel-section-head">
       <h2>Community Library</h2>
@@ -228,7 +229,7 @@ export function Library({ params, citations = {}, select }: {
       onCancel={event => { if (locked) event.preventDefault(); }} onClose={() => set("")}>
       <div className="line"><h2>{mode}</h2><button disabled={locked} onClick={() => dialog.current!.close()}>Close</button></div>
       {mode === "Community Library" && <Browser select={p => { dialog.current!.close(); select(p); }}/>}
-      {mode === "Publish to Library" && <Publish params={params} citations={citations} locked={locked} lock={lock}/>}
+      {mode === "Publish to Library" && <Publish key={ask} params={params} citations={citations} draft={draft} locked={locked} lock={lock}/>}
     </dialog>
   </section>;
 }

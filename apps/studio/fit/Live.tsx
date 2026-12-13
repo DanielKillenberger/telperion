@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import type { View } from "@telperion/render";
+import type { SceneRow, View } from "@telperion/render";
+import type { Stage } from "@telperion/render/rust-stage";
 import type { Created } from "../../../workers/mcp/src/protocol";
+import { publish } from "../publish";
+import { libraryTree } from "../trees";
+import type { DraftState } from "./draft";
 import { connect, mcpUrl, prompt, startSession, type Host, type Status } from "./mcp-client";
+import { READS } from "./mcp-tools";
 import type { FitSession } from "./session";
 
 function pill(status: Status) {
   switch (status.kind) {
     case "connecting": return "Connecting…";
     case "waiting": return "Waiting for AI…";
-    case "working": return status.tool === "telperion_get_tree" ? "AI inspecting tree…" : "AI editing tree…";
+    case "working": return READS.includes(status.tool) ? "AI inspecting tree…" : "AI editing tree…";
     case "applied": return `Applied Step ${status.step}`;
     case "offline": return status.reason === "expired" ? "Session expired" :
       status.reason === "replaced" ? "Opened in another tab" : "Disconnected";
@@ -24,29 +29,65 @@ function Copy({ text, label, children = "Copy", className }:
   })}>{done ? children.replace("Copy", "✓ Copied") : children}</button>;
 }
 
-export interface Stage { view: View; setView(view: View): void; reframe(): void }
+/** What the AI Fit tab reaches of the rest of Studio. */
+export interface Studio {
+  view: View;
+  setView(view: View): void;
+  stage(): Stage | null;
+  scene(): SceneRow | null;
+  /** Throws the renderer's words for a row it will not have. */
+  setScene(patch: SceneRow): void;
+  draft: DraftState;
+  /** Whether publishing asks the person for a human check. */
+  human: boolean;
+  openPublish(): void;
+}
+
+const frames = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+
+async function community(query: string) {
+  const response = await fetch("/api/trees?" + new URLSearchParams({ q: query, tier: "community" }));
+  if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) throw Error("offline");
+  const { cards } = await response.json();
+  return (cards as Record<string, unknown>[]).map(({ id, common_name, scientific_name, author, tags }) =>
+    ({ id, name: common_name, scientific_name, author, tags, tier: "community" }));
+}
 
 /** The hosted MCP session card: start, share the code, watch the AI work. */
-export function Live({ fit, stage }: { fit: FitSession; stage: Stage }) {
+export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   const url = mcpUrl(import.meta.env.VITE_TELPERION_MCP_URL, location.origin, location.hostname);
   const [created, setCreated] = useState<Created | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "connecting" });
-  const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const link = useRef<ReturnType<typeof connect> | null>(null);
   // The socket outlives renders, so the host reads the latest props.
-  const props = useRef({ fit, stage, notes });
-  props.current = { fit, stage, notes };
-  const [host] = useState<Host>(() => ({
-    get tools() { return props.current.fit.tools; },
-    live: () => props.current.fit.live(),
-    view: () => props.current.stage.view,
-    setView: view => props.current.stage.setView(view),
-    reframe: () => props.current.stage.reframe(),
-    notes: () => props.current.notes,
-    visible: () => document.visibilityState !== "hidden",
-  }));
+  const props = useRef({ fit, studio });
+  props.current = { fit, studio };
+  const [host] = useState<Host>(() => {
+    const stage = () => props.current.studio.stage();
+    return {
+      get tools() { return props.current.fit.tools; },
+      live: () => props.current.fit.live(),
+      view: () => props.current.studio.view,
+      setView: view => props.current.studio.setView(view),
+      camera: () => stage()?.orbit() ?? null,
+      look: orbit => stage()?.look(orbit),
+      frame: () => stage()?.frame(),
+      reframe: () => stage()?.frameNext(),
+      settle: frames,
+      scene: () => props.current.studio.scene(),
+      setScene: patch => props.current.studio.setScene(patch),
+      open: async id => (await libraryTree("?tree=" + id, new AbortController().signal)).params,
+      community,
+      draft: () => props.current.studio.draft.current(),
+      setDraft: draft => props.current.studio.draft.set(draft),
+      get human() { return props.current.studio.human; },
+      openPublish: () => props.current.studio.openPublish(),
+      send: fields => publish(props.current.fit.tools.params(), fields, "", new AbortController().signal),
+      visible: () => document.visibilityState !== "hidden",
+    };
+  });
   useEffect(() => () => link.current?.close(), []);
 
   const open = (session: Created) => {
@@ -92,12 +133,7 @@ export function Live({ fit, stage }: { fit: FitSession; stage: Stage }) {
         <code>{url}</code>
         <Copy text={url} label="Copy MCP URL"/>
       </div>
-      <label className="fit-field">
-        <span>Research notes for the AI (optional)</span>
-        <textarea value={notes} onChange={e => setNotes(e.target.value)}
-          placeholder="Species, field notes, links to sources…"/>
-      </label>
-      <Copy className="accent" text={prompt(created.sessionCode, url, notes)}>Copy prompt for Claude / ChatGPT</Copy>
+      <Copy className="accent" text={prompt(created.sessionCode, url, studio.draft.draft.notes)}>Copy prompt for Claude / ChatGPT</Copy>
       <details>
         <summary>How to add the MCP URL</summary>
         <ul>

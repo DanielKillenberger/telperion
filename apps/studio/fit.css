@@ -45,3 +45,11 @@
 .fit details.fit-dev { color:var(--muted) }
 .fit label.fit-field { color:inherit;row-gap:4px }
 .fit-card pre { margin:6px 0 0;font:12px/1.5 ui-monospace,monospace;color:var(--accent);white-space:pre-wrap;overflow-wrap:anywhere }
+.fit-names { display:grid;gap:6px;margin:0;font-size:13px }
+.fit-names div { display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px }
+.fit-names dt { color:var(--muted) }
+.fit-names dd { margin:0;overflow-wrap:anywhere }
+.fit-card .fit-sources { padding:0;list-style:none }
+.fit-sources li { display:flex;align-items:center;gap:8px;justify-content:space-between }
+.fit-sources li>:first-child { min-width:0;overflow-wrap:anywhere }
+.fit-sources button { flex:none;min-width:32px }

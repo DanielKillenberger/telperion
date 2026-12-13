@@ -20,13 +20,13 @@ install, no API key, no server GPU.
 
 - **R1 MCP endpoint.** `POST /mcp` speaks MCP Streamable HTTP JSON-RPC 2.0
   (`initialize`, `notifications/initialized`, `tools/list`, `tools/call`,
-  `ping`) with JSON responses; `GET` and `DELETE /mcp` answer 405. Six tools:
-  `telperion_search_traits` and `telperion_list_presets` answer from the
-  generated catalogue inside the Worker; `telperion_get_tree`,
-  `telperion_patch_tree`, `telperion_set_view` and `telperion_revert_tree`
-  take a `session_code` and run in the Studio tab, returning state and a
-  viewport image content block. Tool failures return `isError` results with
-  an actionable message; malformed JSON-RPC returns JSON-RPC errors.
+  `ping`) with JSON responses; `GET` and `DELETE /mcp` answer 405. The
+  sixteen tools of R7: `list_presets` without a `session_code` answers from
+  the generated catalogue inside the Worker; every other call takes a
+  `session_code` and runs in the Studio tab, returning state and, for edits
+  and captures, a viewport image content block. Tool failures return
+  `isError` results with an actionable message; malformed JSON-RPC returns
+  JSON-RPC errors.
 - **R2 Session relay.** `POST /api/mcp/sessions` creates a session with an
   `XXXX-XXXX` Crockford base32 code (40 bits) and a secret host token,
   returning `{ sessionCode, hostToken, wsUrl, mcpUrl, expiresAt }`.
@@ -43,7 +43,9 @@ install, no API key, no server GPU.
 - **R4 Studio client.** `apps/studio/fit/mcp-client.ts` answers relay calls
   through the existing Fit session: `applyPatch` validation and the
   `/traits/wood/` citation guard, one timeline shared with manual and
-  OpenRouter edits, revert, and Publish to Library. A patch or view change
+  OpenRouter edits, revert, and Publish to Library. `mcp-client.ts` is the
+  transport; `mcp-tools.ts` runs the tools against a small `Host` the AI Fit
+  tab builds from Studio's own state. A patch or view change
   waits for the matching build, then captures a bounded WebP (JPEG fallback)
   of the canvas; with no capturable canvas the reply says so and carries no
   image.
@@ -65,6 +67,29 @@ install, no API key, no server GPU.
   the relay and local rehearsal. Desktop and phone screenshots of the idle tab, a live
   session and the collapsed developer section, live browser proof, the named
   checks and the full gate, and a cross-family review to SHIP.
+- **R7 Workflow toolset (owner update, 13 Dec 2026, relayed by the parent
+  run).** Every species fitting and publishing action in Studio is one MCP
+  tool. Inspect: `get_studio_state`, `list_presets(query?,
+  include_community?)`, `get_dials(filter?, offset?)` (paged under the 64 KiB
+  reply cap), `get_timeline`. Fit: `select_preset(id)`,
+  `set_tree_basics(age?, seed?)`, `apply_patch(set, note?, source?,
+  citations?)`, `revert_to_step(step)`, `add_research(notes?, sources?,
+  citations?, replace?)`, `remove_research(url?, citation_path?,
+  clear_notes?)`. View: `set_view(view?, camera?)` with a named shot (`frame`,
+  `front`, `side`, `back`, `top`, `closeup_bark`, `closeup_crown`) or `{yaw,
+  pitch, distance, target}`, `set_scene` (wind, sun elevation, azimuth and
+  colour, sky zenith and horizon, ground colour), `capture_view(view?,
+  camera?)` returning an image. Publish: `set_tree_metadata`,
+  `get_publish_payload`, `publish_to_library`. Research and metadata are one
+  draft, validated by the library's own `provenance()` and `details()` (no
+  second table), shown in the AI Fit tab's **Specimen for the library** card
+  with remove buttons and an editable notes box, and prefilled into the
+  Publish dialog. `publish_to_library` never bypasses Turnstile: with a site
+  key it opens the filled dialog and returns `awaiting_user_confirmation`;
+  without one, no `confirm` opens it and returns `ready_to_publish`, and
+  `confirm: true` publishes through the same `publish.ts` as the dialog,
+  returning `published` or `offline`. Draw tools refuse a hidden tab by
+  name. Vitest covers each tool, its refusals and the three publish paths.
 
 ## Boundaries
 
@@ -108,6 +133,19 @@ package version bump, no CHANGELOG edit, no merge.
   drives, so the timeline, citations and Export are shared. `applyPatch` now
   also takes per-path citations (`{ path: source }`) beside the single source
   string the chat loop sends.
+- **No exposure.** The owner's update listed `exposure` among the scene
+  fields, but the renderer has no exposure row (its scene rows are sun,
+  sky, ground, haze and wind). `set_scene` refuses `exposure` as an unknown
+  field rather than ignoring it; adding exposure is a renderer change, out of
+  this spec's boundary.
+- **One publish path.** The dialog and `publish_to_library` both call
+  `apps/studio/publish.ts`, which validates with the library's
+  `submission()`, builds the tree's bytes and posts with the Turnstile token.
+  The MCP path sends an empty token, so a site with a Turnstile secret
+  refuses it server-side as well; the tab never tries.
+- **Camera through the stage.** The render stage gains `orbit()` and
+  `look(orbit)`, the orbit it already keeps; named shots are arithmetic on
+  the framed orbit and the tree's bounds, with no renderer change.
 - **Tests in Node.** The relay's logic sits behind small socket and storage
   interfaces, so Vitest drives the Worker, the Durable Object and the Studio
   client together in Node with an in-memory namespace; a `wrangler dev`
@@ -120,8 +158,11 @@ package version bump, no CHANGELOG edit, no merge.
 - [inferred] Activity that keeps a session alive is creation, a host connect
   and a tool call; keepalive pings do not.
 - [inferred] `hostToken` is returned beside the requested fields.
-- [inferred] The live card has an optional research-notes box; its text is
-  what the copied prompt and `telperion_get_tree` carry as notes.
+- [inferred] The research-notes box sits in the Specimen card; its text is
+  the draft's notes, which the copied prompt, `get_studio_state` and the
+  published tree carry.
+- [inferred] Changing age or seed through `set_tree_basics` reframes the
+  camera, as Studio's own age and seed controls do.
 
 Thesis: one hosted relay turns any MCP client into the Fit loop's driver,
 through the same validation and timeline the page already has.
@@ -131,5 +172,6 @@ through the same validation and timeline the page already has.
 | R1–R3 Worker, Durable Object, bounds | deploying it, accounts, storage |
 | R4 Studio client on the Fit session | generator, renderer, `tune` |
 | R5 tab layout, R6 tests, docs, QA | version, changelog, merge |
+| R7 workflow tools, draft, Specimen card | exposure row, Turnstile bypass |
 
 No open questions.

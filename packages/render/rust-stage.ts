@@ -53,6 +53,10 @@ export interface Stage {
   setContacts(contacts: readonly Contact[]): void;
   /** Frames the tree that is on the canvas now. */
   frame(): void;
+  /** Where the camera stands, or null before the first tree is framed. */
+  orbit(): Orbit | null;
+  /** Stands the camera at this orbit, as a drag or the wheel would. */
+  look(orbit: Orbit): void;
   /** Frames it only while this stage is still waiting to be framed - on
    *  its first tree, or on the next one after `frameNext`. */
   frameIfWaiting(): void;
@@ -200,6 +204,8 @@ export async function createStage(
       schedule();
     },
     frame,
+    orbit: () => orbit,
+    look,
     frameIfWaiting: () => {
       if (waitingToFrame) frame();
     },

@@ -23,6 +23,7 @@ import type { FrameStats, SceneRow, Submitted, TimingReport, View } from "@telpe
 
 import { Fit } from "./Fit";
 import { useFit } from "./fit/session";
+import { useDraft } from "./fit/draft";
 import { Trees, useLook } from "./LookControls";
 import { Dials, Studio } from "./dials";
 import { presetToParams, toFamily } from "@telperion/render/family";
@@ -40,7 +41,7 @@ import { TwoTrees } from "./TwoTrees";
 import { Explorer, useExplorer, Weights } from "./Explorer";
 import { Dock, Icon } from "./Dock";
 import { changed, controls } from "@telperion/render/panel";
-import { Library } from "./Library";
+import { humanCheck, Library } from "./Library";
 import { libraryTree, fromRecipe, sourceTree } from "./trees";
 import "./grower-dev.css";
 
@@ -253,17 +254,28 @@ export function GrowerDev() {
   }, [ready]);
 
   const [sceneError, setSceneError] = useState<string | null>(null);
+  /* Throws the renderer's words; the panel shows them, an AI client gets them. */
+  const applyScene = useCallback((patch: SceneRow) => {
+    const stage = stageRef.current;
+    if (!stage) throw Error("no-renderer · The renderer has not started");
+    const next = { ...stage.scene(), ...patch };
+    stage.setScene(next);
+    setScene(next);
+  }, []);
   const changeScene = (patch: SceneRow) => {
     if (!scene || !stageRef.current) return;
     try {
-      const next = { ...scene, ...patch };
-      stageRef.current.setScene(next);
-      setScene(next);
+      applyScene(patch);
       setSceneError(null);
     } catch (error) {
       setSceneError(String(error));
     }
   };
+  /* The specimen's names and research, and a request from an AI client to
+     open the filled Publish form, which lives on the Trees tab. */
+  const draft = useDraft();
+  const [publishAsk, setPublishAsk] = useState(0);
+  const publishSeen = useRef(0);
 
   /* The renderer's own numbers, four times a second. They belong to
      frames rather than to trees the panel asked for - the drawn
@@ -365,12 +377,15 @@ export function GrowerDev() {
         }}>{name}</button>)}
       </div>
       <p className="tab-cue">{tabCues[tab]}</p>
-      <div className="scroll" hidden={tab !== "AI Fit"}><Fit fit={fit}
-        stage={{view, setView, reframe: () => stageRef.current?.frameNext()}}/></div>
+      <div className="scroll" hidden={tab !== "AI Fit"}><Fit fit={fit} studio={{
+        view, setView, stage: () => stageRef.current, scene: () => stageRef.current?.scene() ?? null, setScene: applyScene,
+        draft, human: humanCheck,
+        openPublish: () => { setTab("Trees"); setOpen(true); setPublishAsk(n => n + 1); },
+      }}/></div>
       <div className="scroll" key={tab} hidden={tab === "AI Fit"}>
         {tab === "Trees" && <TwoTrees seed={params.seed}/>}
         {tab === "Trees" && <Trees state={look} params={params} apply={applyLook} select={loadPreset} count={count}
-          library={<Library params={params} citations={fit.citations} select={next => {
+          library={<Library params={params} citations={fit.citations} draft={draft} ask={publishAsk} seen={publishSeen} select={next => {
             applyLook(next);
             setLinkError(null);
             if (mobile) setOpen(false);

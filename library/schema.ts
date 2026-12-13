@@ -48,14 +48,9 @@ function list(value: unknown, field: string, max: number) {
   return value.map(item => text(item, field, max, true));
 }
 
-export function submission(input: unknown) {
-  const data = record(input, "tree");
-  const family = data.family;
-  validateFamily(family);
-  if (family.skeleton.seed !== data.seed || family.age !== data.age) throw new Refusal("Mismatched seed or age");
-  if (data.params_revision !== PARAMETERS_REVISION || data.core_version !== CORE_VERSION)
-    throw new Refusal("Generator changed. Refresh Studio before publishing.");
-  const p = record(data.provenance, "provenance");
+/** A tree's research: notes, http(s) reference URLs and row citations. */
+export function provenance(input: unknown) {
+  const p = record(input, "provenance");
   const sources = list(p.sources, "sources", 1024);
   for (const url of sources) if (!URL.canParse(url) || !/^https?:\/\//i.test(url)) throw new Refusal("Invalid reference URL");
   const citations = Object.entries(record(p.citations, "citations"));
@@ -63,15 +58,32 @@ export function submission(input: unknown) {
     if (!rows.has(path)) throw new Refusal("Unknown citation row " + path);
     text(citation, "citation", 512, true);
   }
+  return { sources, notes: text(p.notes, "notes", 4096), citations: Object.fromEntries(citations) as Record<string, string> };
+}
+
+/** The names a tree is published under. `strict` requires the common name,
+ *  author and licence; a draft leaves them empty until it is published. */
+export function details(data: Record<string, unknown>, strict = true) {
+  return {
+    common_name: text(data.common_name, "common name", 80, strict),
+    scientific_name: text(data.scientific_name, "scientific name", 120),
+    tags: [...new Set(list(data.tags, "tags", 32).map(t => t.toLowerCase()))],
+    author: text(data.author, "author", 64, strict), licence: text(data.licence, "licence", 80, strict),
+    summary: text(data.summary, "summary", 512),
+  };
+}
+
+export function submission(input: unknown, strict = true) {
+  const data = record(input, "tree");
+  const family = data.family;
+  validateFamily(family);
+  if (family.skeleton.seed !== data.seed || family.age !== data.age) throw new Refusal("Mismatched seed or age");
+  if (data.params_revision !== PARAMETERS_REVISION || data.core_version !== CORE_VERSION)
+    throw new Refusal("Generator changed. Refresh Studio before publishing.");
   const metrics = record(data.metrics, "metrics");
   if (!Object.values(metrics).every(Number.isFinite)) throw new Refusal("Invalid metrics");
   return {
     family, seed: data.seed, age: data.age, core_version: CORE_VERSION, params_revision: PARAMETERS_REVISION,
-    common_name: text(data.common_name, "common name", 80, true),
-    scientific_name: text(data.scientific_name, "scientific name", 120),
-    tags: [...new Set(list(data.tags, "tags", 32).map(t => t.toLowerCase()))],
-    author: text(data.author, "author", 64, true), licence: text(data.licence, "licence", 80, true),
-    summary: text(data.summary, "summary", 512), metrics,
-    provenance: { sources, notes: text(p.notes, "notes", 4096), citations: Object.fromEntries(citations) },
+    ...details(data, strict), metrics, provenance: provenance(data.provenance),
   };
 }

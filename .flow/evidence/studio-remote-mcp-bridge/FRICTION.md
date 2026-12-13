@@ -15,3 +15,15 @@
 - **Would remove it:** a working hardware WebGPU route for agents on this desk
   (a local setup problem on the owner's machine, so reported, not specced).
   Until then the render-dependent half of any Studio proof is inconclusive.
+
+## 13 Dec 2026, held-renderer QA after the workflow tools (builder, Opus 5.5)
+
+- **Doing:** re-running `qa-live.mjs` with `HOLD_RENDERER=1` after the Publish
+  dialog's textarea style.
+- **Hindered:** two runs stalled 30 s on the first click ("waiting for element
+  to be visible, enabled and stable") although the button had a box and no
+  dialog was open; a probe without the Vulkan flags clicked at once. With the
+  renderer held, the GPU flags only stall the compositor's frames on this desk.
+- **Cost:** about 5 minutes, two failed runs and a probe.
+- **Removed:** a held run now launches Chromium without the GPU flags
+  (`qa-live.mjs`); the full WebGPU run keeps them.

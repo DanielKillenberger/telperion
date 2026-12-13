@@ -1,0 +1,86 @@
+/* An in-memory Studio for the MCP tests: the Fit timeline as session.ts
+ * keeps it, a stage with a camera and a scene row, the draft and a library. */
+
+import { PRESETS } from "telperion";
+import type { SceneRow, View } from "@telperion/render";
+import { presetToParams } from "@telperion/render/family";
+import type { Orbit } from "@telperion/render/orbit";
+import { OPENING_PARAMS, type GrowerParams } from "@telperion/render/params";
+import type { Fields } from "../publish";
+import { EMPTY, type Draft } from "./draft";
+import type { Host } from "./mcp-tools";
+import { branch, type Step } from "./tools";
+
+const FRAMED: Orbit = { target: [0, 6, 0], yaw: 0.4, elevation: 0.3, distance: 20, closest: 1.25, furthest: 160 };
+const SCENE_MAX: SceneRow = { sunElevation: 90, sunAzimuth: 360, windStrength: 1, sunRed: 10, sunGreen: 10, sunBlue: 10,
+  skyZenithRed: 10, skyZenithGreen: 10, skyZenithBlue: 10, skyHorizonRed: 10, skyHorizonGreen: 10, skyHorizonBlue: 10,
+  groundRed: 1, groundGreen: 1, groundBlue: 1 };
+
+export interface Options {
+  image?: string;
+  capture?: () => Promise<string>;
+  /** Milliseconds an edit takes to grow. */
+  delay?: number;
+  visible?: boolean;
+  paired?: boolean;
+  human?: boolean;
+  offline?: boolean;
+}
+
+export function fakeStudio({ image = "data:image/webp;base64," + "A".repeat(4000), capture, delay = 0,
+  visible = true, paired = false, human = false, offline = false }: Options = {}) {
+  let head = 0;
+  let view: View = "whole";
+  let orbit: Orbit | null = FRAMED;
+  let draft: Draft = EMPTY;
+  const scene: SceneRow = { sunElevation: 30, sunAzimuth: 135, windStrength: 0, sunRed: 3, sunGreen: 2.8, sunBlue: 2.4 };
+  const steps: Step[] = [branch([], 0, OPENING_PARAMS, "Starting tree")];
+  const log = { image, reframes: 0, frames: 0, published: 0, order: [] as string[], sent: [] as Fields[] };
+  const host: Host = {
+    tools: {
+      head: () => head,
+      params: () => steps[head].params,
+      async apply(params: GrowerParams, rows, note = "Fit") {
+        log.order.push("apply " + note);
+        if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+        steps.push(branch(steps, head, params, note, rows));
+        head = steps.length - 1;
+      },
+      async revert(step) { if (!steps[step]) throw Error("no-iteration"); head = step; },
+      capture: capture ?? (async () => log.image),
+    },
+    live: () => ({ steps, head, stats: { foliageInstances: 1200, bounds: { min: [-3, 0, -3], max: [3, 12.5, 3] }, buildMs: 40 }, paired }),
+    view: () => view,
+    setView: next => { view = next; orbit = FRAMED; },
+    camera: () => orbit,
+    look: next => { orbit = next; },
+    frame: () => { orbit = FRAMED; log.frames++; },
+    reframe: () => { log.reframes++; log.order.push("reframe"); },
+    settle: async () => {},
+    scene: () => scene,
+    setScene: patch => {
+      for (const [key, value] of Object.entries(patch)) if (!(value >= 0 && value <= SCENE_MAX[key])) throw Error(`${key} is out of range`);
+      Object.assign(scene, patch);
+    },
+    open: async id => {
+      const preset = PRESETS.find(p => p.id === id);
+      if (!preset) throw Error("This library tree is unavailable.");
+      return presetToParams(preset);
+    },
+    community: async query => {
+      if (offline) throw Error("offline");
+      return [{ id: "hedge-oak-1", name: "Hedge oak", author: "ada", tier: "community", query }];
+    },
+    draft: () => draft,
+    setDraft: next => { draft = next; },
+    human,
+    openPublish: () => { log.published++; },
+    send: async fields => {
+      log.sent.push(fields);
+      if (offline) throw Error("Publishing is offline.");
+      return { id: "tree-1", url: "https://telperion.test/?tree=tree-1" };
+    },
+    visible: () => visible,
+  };
+  return { host, steps, log, scene };
+}

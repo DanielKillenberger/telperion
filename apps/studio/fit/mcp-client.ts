@@ -1,30 +1,14 @@
 /* Studio's end of the hosted MCP relay (workers/mcp): one WebSocket from
- * this tab to the session's Durable Object. Every call runs through the Fit
- * session's own tools, so an AI client's edits share the timeline, the
- * citation guard and the export with manual and OpenRouter edits. */
+ * this tab to the session's Durable Object. The tools themselves run in
+ * mcp-tools.ts, through the Fit session, the stage and the draft. */
 
-import { PRESETS } from "telperion";
-import type { Submitted, View } from "@telperion/render";
-import { presetToParams } from "@telperion/render/family";
-import { normalizeAge, SEED_MAX, type GrowerParams } from "@telperion/render/params";
 import {
   base64Bytes, byteLength, CALL_TIMEOUT_MS, JSON_MAX, KEEPALIVE_MS, SCREENSHOT_MAX, SUBPROTOCOL,
   type Call, type Created, type Image, type Reply,
 } from "../../../workers/mcp/src/protocol";
-import { sourceTree } from "../trees";
-import { applyPatch, changes, execute, type Step, type Tools } from "./tools";
+import { run, STEPS, type Host } from "./mcp-tools";
 
-export interface Host {
-  tools: Tools;
-  live(): { steps: Step[]; head: number; stats: Submitted | null; paired: boolean };
-  view(): View;
-  setView(view: View): void;
-  /** Frames the camera on the next tree, as a preset or age change does by hand. */
-  reframe(): void;
-  notes(): string;
-  /** False while the tab is hidden, where the browser pauses drawing. */
-  visible(): boolean;
-}
+export type { Host } from "./mcp-tools";
 
 export type Status =
   | { kind: "connecting" }
@@ -59,12 +43,12 @@ export async function startSession(mcp: string, signal?: AbortSignal): Promise<C
 
 export function prompt(code: string, url: string, notes: string) {
   return [
-    `Help me fit a tree in Telperion Tree Studio. Use the Telperion MCP server at ${url}`,
+    `Help me fit a tree in Telperion Tree Studio and publish it. Use the Telperion MCP server at ${url}`,
     `(add it as a custom connector or MCP server if you don't have it yet).`,
-    `My live session code is ${code}. Start with telperion_get_tree, find trait paths with`,
-    `telperion_search_traits, change a few rows at a time with telperion_patch_tree and`,
-    `check each new screenshot. Cite a real source from my notes for any /traits/wood/ row;`,
-    `never invent one.`,
+    `My live session code is ${code}. Start with get_studio_state and capture_view, read rows with`,
+    `get_dials, change a few rows at a time with apply_patch and capture_view after each change.`,
+    `Record sources with add_research and cite a real source from my notes for any /traits/wood/ row;`,
+    `never invent one. Name the tree with set_tree_metadata and publish with publish_to_library.`,
     ...(notes.trim() ? ["", "My research notes:", notes.trim()] : []),
   ].join("\n");
 }
@@ -86,18 +70,20 @@ export function encode(canvas: HTMLCanvasElement) {
 }
 
 const HINTS: Record<string, string> = {
-  "unknown-row": "Find valid paths with telperion_search_traits.",
-  "brief-row": "Change age and seed with telperion_set_view.",
+  "unknown-row": "Find valid paths with get_dials.",
+  "brief-row": "Change age and seed with set_tree_basics.",
   "wrong-kind": "Switch rows take true or false, count rows whole numbers, real rows numbers.",
-  "out-of-bounds": "Keep the value inside the bounds telperion_search_traits gives.",
-  "unsourced": "Pass citations: {\"<path>\": \"<source the user gave>\"}. Never invent one; ask the user for a source.",
-  "empty-patch": "Give at least one path in patch.",
-  "no-iteration": "Pick a step from telperion_get_tree's timeline.",
+  "out-of-bounds": "Keep the value inside the bounds get_dials gives.",
+  "unsourced": "Pass source or citations: {\"<path>\": \"<source the user gave>\"}. Never invent one; ask the user for a source.",
+  "empty-patch": "Give at least one path in set.",
+  "no-iteration": "Pick a step from get_timeline.",
   "build-refused": "The generator refused this tree; revert or choose other values.",
-  "stale-step": "The tree changed while this ran; call telperion_get_tree and try again.",
-  "still-growing": "Studio is still growing this tree, or is on its Blend tab. An edit becomes a new step when its build finishes; call telperion_get_tree in a moment and do not send it again.",
-  "pending": "An earlier edit is still growing; call telperion_get_tree in a moment.",
+  "stale-step": "The tree changed while this ran; call get_studio_state and try again.",
+  "still-growing": "Studio is still growing this tree, or is on its Blend tab. An edit becomes a new step when its build finishes; call get_studio_state in a moment and do not send it again.",
+  "still-publishing": "Studio is still drawing the portrait and posting the tree; call get_studio_state in a moment, where publish.published shows the link. Do not publish again.",
+  "pending": "An earlier edit or publication is still running; call get_studio_state in a moment.",
   "studio-hidden": "The Studio tab is in the background, where the browser pauses its drawing. Ask the user to keep Tree Studio visible, for example beside this chat, then try again.",
+  "not-ready": "Set the missing names with set_tree_metadata and cite guarded rows with add_research, then publish again.",
 };
 
 function explain(error: unknown) {
@@ -106,117 +92,35 @@ function explain(error: unknown) {
   return hint ? `${text.replace(/\.$/, "")}. ${hint}` : text;
 }
 
-const VIEWS: View[] = ["whole", "bare", "leaf"];
-
-function describe(host: Host) {
-  const { steps, head, stats } = host.live();
-  const params = host.tools.params();
-  const tree = sourceTree(params);
-  return {
-    species: params.library?.name ?? tree?.name ?? "Custom tree",
-    preset: tree?.id ?? null,
-    age: params.family.age,
-    seed: params.seed,
-    view: host.view(),
-    step: head,
-    edited: changes({ ...params, family: params.preset }, params),
-    citations: steps[head]?.rows ?? {},
-    metrics: stats && {
-      heightM: Math.round((stats.bounds.max[1] - stats.bounds.min[1]) * 100) / 100,
-      foliageInstances: stats.foliageInstances,
-    },
-    notes: host.notes().slice(0, 8000) || null,
-    timeline: steps.slice(-8).map(({ iter, parent, note, set = {} }) => {
-      const count = Object.keys(set).length;
-      return { step: iter, parent, note, changed: count > 12 ? `${count} rows` : set };
-    }),
-  };
-}
-
-function view(host: Host, args: Record<string, unknown>) {
-  const { preset, age, seed, view } = args;
-  if ([preset, age, seed, view].every(v => v === undefined)) throw Error("empty-view · Give preset, age, seed or view");
-  const current = host.tools.params();
-  let next: GrowerParams = current;
-  if (preset !== undefined) {
-    const tree = PRESETS.find(p => p.id === preset);
-    if (!tree) throw Error("unknown-preset · " + String(preset) + ". Use a slug from telperion_list_presets");
-    next = { ...presetToParams(tree), seed: next.seed };
-  }
-  if (age !== undefined) {
-    const years = typeof age === "number" ? normalizeAge(String(age)) : null;
-    if (years === null) throw Error("bad-age · Age is a whole number of years from 1");
-    next = { ...next, family: { ...next.family, age: years } };
-  }
-  if (seed !== undefined) {
-    if (!Number.isInteger(seed) || (seed as number) < 0 || (seed as number) > SEED_MAX) throw Error("bad-seed · Seed is a whole number from 0 to " + SEED_MAX);
-    next = { ...next, seed: seed as number };
-  }
-  if (view !== undefined && !VIEWS.includes(view as View)) throw Error("bad-view · View is whole, bare or leaf");
-  return { next: next === current ? null : next, view: view as View | undefined, reframe: preset !== undefined || age !== undefined };
-}
-
-async function run(host: Host, call: Call) {
-  const { tools } = host;
-  const args = call.args;
-  if (host.live().paired) throw Error("paired · Studio is paired with the local CLI bridge; ask the user to disconnect it");
-  if (call.tool === "telperion_get_tree") return args.include_screenshot !== false;
-  if (!host.visible()) throw Error("studio-hidden");
-  switch (call.tool) {
-    case "telperion_patch_tree": {
-      const { citations } = args;
-      if (citations !== undefined && (typeof citations !== "object" || !citations || Array.isArray(citations))) {
-        throw Error("citations must be an object of path to source");
-      }
-      const note = typeof args.note === "string" && args.note.trim() ? args.note.trim().slice(0, 200) : "edit";
-      const { params, rows } = applyPatch(tools.params(), args.patch as never, citations as never);
-      await tools.apply(params, rows, "AI · " + note);
-      return true;
-    }
-    case "telperion_set_view": {
-      const change = view(host, args);
-      if (change.reframe) host.reframe();
-      if (change.next) {
-        const said = Object.entries(args).filter(([k]) => k !== "view").map(([k, v]) => `${k} ${v}`).join(", ");
-        await tools.apply(change.next, {}, "AI · " + said);
-      }
-      if (change.view) host.setView(change.view);
-      return true;
-    }
-    case "telperion_revert_tree":
-      await execute({ tool: "revert_to_step", step: args.step as number }, tools, tools.head());
-      return true;
-    default: throw Error("unknown-tool");
-  }
-}
-
-function deadline<T>(work: Promise<T>, ms: number) {
+function deadline<T>(work: Promise<T>, ms: number, late: string) {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error("still-growing")), ms); });
-  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+  const lapse = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error(late)), ms); });
+  return Promise.race([work, lapse]).finally(() => clearTimeout(timer));
 }
 
 /** One relay call answered from the live session. */
 export async function answer(host: Host, call: Call): Promise<Reply> {
   try {
     // Answer before the relay gives up, so a stuck build cannot hold the queue.
-    const shoot = await deadline(run(host, call), CALL_TIMEOUT_MS - 2000);
+    const late = call.tool === "publish_to_library" ? "still-publishing" : "still-growing";
+    const { result, image: shoot } = await deadline(run(host, call.tool, call.args), CALL_TIMEOUT_MS - 2000, late);
+    const reply: Record<string, unknown> = { ...result };
     let image: Image | undefined;
-    let missing = "";
-    if (shoot && !host.visible()) missing = "unavailable: " + explain(Error("studio-hidden"));
-    else if (shoot) {
+    if (shoot) {
       try {
-        const url = await deadline(host.tools.capture(encode), 5000);
+        const url = await deadline(host.tools.capture(encode), 5000, "still-growing");
         image = { mimeType: url.slice(5, url.indexOf(";")), data: url.slice(url.indexOf(",") + 1) };
       } catch (error) {
-        missing = "unavailable: " + explain(error);
+        reply.screenshot = "unavailable: " + explain(error);
       }
     }
-    // Described after the capture's frames, so a new view has reached the props.
-    const result: Record<string, unknown> = describe(host);
-    if (missing) result.screenshot = missing;
-    if (byteLength(JSON.stringify(result)) > JSON_MAX) result.timeline = "trimmed to fit 64 KiB";
-    return { type: "result", id: call.id, ok: true, result, ...(image && { image }) };
+    if (Array.isArray(reply.steps) && byteLength(JSON.stringify(reply)) > JSON_MAX) {
+      // A long timeline keeps its newest steps.
+      const steps = [...reply.steps];
+      while (steps.length && byteLength(JSON.stringify({ ...reply, steps })) > JSON_MAX - 128) steps.shift();
+      Object.assign(reply, { steps, omitted: (reply.steps as unknown[]).length - steps.length });
+    }
+    return { type: "result", id: call.id, ok: true, result: reply, ...(image && { image }) };
   } catch (error) {
     return { type: "result", id: call.id, ok: false, error: explain(error) };
   }
@@ -257,7 +161,7 @@ export function connect(created: Created, host: Host, status: (status: Status) =
       const reply = await answer(host, call);
       if (ended || socket.readyState !== 1) return;
       socket.send(JSON.stringify(reply));
-      const edits = call.tool !== "telperion_get_tree" && reply.ok;
+      const edits = STEPS.includes(call.tool) && reply.ok;
       status(edits ? { kind: "applied", step: host.live().head } : { kind: "waiting" });
     });
   };

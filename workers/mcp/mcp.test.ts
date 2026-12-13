@@ -1,12 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { OPENING_PARAMS, type GrowerParams } from "@telperion/render/params";
-import type { View } from "@telperion/render";
 import { route } from "./src/index";
 import { StudioSession } from "./src/session";
 import { CALL_TIMEOUT_MS, SESSION_TTL_MS, type Created } from "./src/protocol";
 import type { Env, Socket, State } from "./src/types";
-import { connect, type Host, type Open, type Status } from "../../apps/studio/fit/mcp-client";
-import { branch, type Step } from "../../apps/studio/fit/tools";
+import { connect, type Open, type Status } from "../../apps/studio/fit/mcp-client";
+import { fakeStudio } from "../../apps/studio/fit/testing";
 
 /* The relay, its Durable Object and Studio's client, wired in memory: the
  * Worker routes real Requests, the object runs on a stand-in state, and
@@ -86,29 +84,7 @@ function world({ limit = 10 } = {}) {
   return { env, fetch, rpc, call, open, objects, at };
 }
 
-/** The Fit session's tools over an in-memory timeline, as session.ts keeps it. */
-function studio(image = "data:image/webp;base64," + "A".repeat(4000)) {
-  let head = 0;
-  let view: View = "whole";
-  const steps: Step[] = [branch([], 0, OPENING_PARAMS, "Starting tree")];
-  const shot = { image, reframes: 0 };
-  const host: Host = {
-    tools: {
-      head: () => head,
-      params: () => steps[head].params,
-      async apply(params: GrowerParams, rows, note = "Fit") { steps.push(branch(steps, head, params, note, rows)); head = steps.length - 1; },
-      async revert(step) { if (!steps[step]) throw Error("no-iteration"); head = step; },
-      async capture() { return shot.image; },
-    },
-    live: () => ({ steps, head, stats: { foliageInstances: 1200, bounds: { min: [0, 0, 0], max: [1, 12.5, 1] } }, paired: false }),
-    view: () => view,
-    setView: next => { view = next; },
-    reframe: () => { shot.reframes++; },
-    notes: () => "Field notes: https://example.org/beech",
-    visible: () => true,
-  };
-  return { host, steps, shot };
-}
+const studio = (image?: string) => fakeStudio(image ? { image } : {});
 
 const text = (result: { content: { type: string; text?: string }[] }) => result.content[0].text!;
 const state = (result: { content: { type: string; text?: string }[] }) => JSON.parse(text(result));
@@ -135,21 +111,17 @@ describe("MCP endpoint", () => {
     expect(note.status).toBe(202);
     expect((await w.rpc("ping")).result).toEqual({});
     const { tools } = (await w.rpc("tools/list")).result;
-    expect(tools.map((t: { name: string }) => t.name)).toEqual(["telperion_search_traits", "telperion_list_presets",
-      "telperion_get_tree", "telperion_patch_tree", "telperion_set_view", "telperion_revert_tree"]);
+    expect(tools.map((t: { name: string }) => t.name)).toEqual(["get_studio_state", "list_presets", "get_dials", "get_timeline",
+      "select_preset", "set_tree_basics", "apply_patch", "revert_to_step", "add_research", "remove_research",
+      "set_view", "set_scene", "capture_view", "set_tree_metadata", "get_publish_payload", "publish_to_library"]);
+    expect(tools.filter((t: { inputSchema: { required?: string[] } }) => !t.inputSchema.required?.includes("session_code"))
+      .map((t: { name: string }) => t.name)).toEqual(["list_presets"]);
 
-    const found = state(await w.call("telperion_search_traits", { query: "leaf colour", limit: 5 }));
-    expect(found.traits).toHaveLength(5);
-    expect(found.traits.every((t: { path: string }) => t.path.startsWith("/"))).toBe(true);
-    const wood = state(await w.call("telperion_search_traits", { query: "wood density", group: "form", limit: 40 }));
-    expect(wood.traits.some((t: { citationRequired?: boolean }) => t.citationRequired)).toBe(true);
-    const ages = state(await w.call("telperion_search_traits", { query: "age seed", limit: 40 }));
-    expect(ages.traits.map((t: { path: string }) => t.path)).not.toContain("/age");
-    expect((await w.call("telperion_search_traits", { limit: 99, query: "leaf" })).isError).toBe(true);
-
-    const { presets } = state(await w.call("telperion_list_presets", {}));
+    const { presets } = state(await w.call("list_presets", {}));
     expect(presets).toHaveLength(8);
-    expect(presets[0]).toEqual({ slug: "ordinary", name: "Ordinary", summary: "Natural baseline" });
+    expect(presets[0]).toEqual({ id: "ordinary", name: "Ordinary", summary: "Natural baseline", tier: "official" });
+    expect(state(await w.call("list_presets", { query: "spruce" })).presets.map((p: { id: string }) => p.id)).toEqual(["norway-spruce"]);
+    expect(text(await w.call("list_presets", { include_community: true }))).toMatch(/needs a session_code/);
   });
 
   it("refuses malformed messages, unknown methods and oversized bodies", async () => {
@@ -163,7 +135,7 @@ describe("MCP endpoint", () => {
     expect((await w.rpc("tools/call", { name: "nope" })).error.code).toBe(-32602);
     const big = await w.fetch("/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping", params: { pad: "x".repeat(70_000) } }) });
     expect(big.status).toBe(413);
-    expect((await w.call("telperion_get_tree", { session_code: "nope" })).isError).toBe(true);
+    expect((await w.call("get_studio_state", { session_code: "nope" })).isError).toBe(true);
     const post = (body: string) => w.fetch("/mcp", { method: "POST", body });
     const wrongMethod = await post('{"jsonrpc":"2.0","id":1,"method":42}');
     expect(wrongMethod.status).toBe(400);
@@ -178,8 +150,8 @@ describe("MCP endpoint", () => {
   it("refuses a non-finite number before it can reach the tab as null", async () => {
     const w = world();
     const { created, steps } = await live(w);
-    const body = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"telperion_patch_tree","arguments":
-      {"session_code":"${created.sessionCode}","note":"x","patch":{"/supernatural/material/leafFrontRed":1e400}}}}`;
+    const body = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"apply_patch","arguments":
+      {"session_code":"${created.sessionCode}","note":"x","set":{"/supernatural/material/leafFrontRed":1e400}}}}`;
     const response = await w.fetch("/mcp", { method: "POST", body });
     expect(response.status).toBe(400);
     expect((await response.json()).error.message).toContain("finite");
@@ -188,61 +160,73 @@ describe("MCP endpoint", () => {
 });
 
 describe("Live round trip", () => {
-  it("drives the tab: inspect, patch, refuse, view, revert", async () => {
+  it("fits a species and publishes it end to end through MCP", async () => {
     const w = world();
-    const { created, statuses, steps, shot } = await live(w);
+    const { created, statuses, steps, log, scene } = await live(w);
     expect(created.sessionCode).toMatch(/^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
     expect(created.wsUrl).toBe(`wss://telperion.test/api/mcp/sessions/${created.sessionCode}/ws`);
     expect(created.mcpUrl).toBe("https://telperion.test/mcp");
     expect(statuses.at(-1)).toEqual({ kind: "waiting" });
     const code = created.sessionCode.toLowerCase().replace("-", "");
+    const use = async (tool: string, args: object = {}) => {
+      const result = await w.call(tool, { session_code: code, ...args });
+      if (result.isError) throw Error(text(result));
+      return result;
+    };
+    const read = async (tool: string, args: object = {}) => state(await use(tool, args));
 
-    const tree = await w.call("telperion_get_tree", { session_code: code });
-    const first = state(tree);
-    expect(first).toMatchObject({ session_code: created.sessionCode, species: "European beech", step: 0, view: "whole",
-      metrics: { heightM: 12.5, foliageInstances: 1200 }, notes: "Field notes: https://example.org/beech" });
-    expect(tree.content.at(-1)).toEqual({ type: "image", mimeType: "image/webp", data: "A".repeat(4000) });
-    expect(statuses).toContainEqual({ kind: "working", tool: "telperion_get_tree" });
-    const bare = await w.call("telperion_get_tree", { session_code: code, include_screenshot: false });
-    expect(bare.content.some((c: { type: string }) => c.type === "image")).toBe(false);
+    // Inspect and discover.
+    expect(await read("get_studio_state")).toMatchObject({ session_code: created.sessionCode, tree: { name: "European beech" },
+      step: 0, view: "whole", metrics: { height_m: 12.5, foliage_instances: 1200 }, publish: { ready: false } });
+    expect(statuses).toContainEqual({ kind: "working", tool: "get_studio_state" });
+    expect((await read("list_presets", { include_community: true })).community[0].id).toBe("hedge-oak-1");
+    expect((await read("get_dials", { filter: "/traits/form/" })).total).toBeGreaterThan(5);
 
-    const path = "/traits/form/shootMaxM";
-    const patched = state(await w.call("telperion_patch_tree", { session_code: code, patch: { [path]: 1 }, note: "longer shoots" }));
-    expect(patched.step).toBe(1);
-    expect(patched.edited[path]).toBe(1);
-    expect(patched.timeline.at(-1)).toMatchObject({ step: 1, parent: 0, note: "AI · longer shoots", changed: { [path]: 1 } });
-    expect(statuses.at(-1)).toEqual({ kind: "applied", step: 1 });
+    // Select, regrow, patch with a citation, revert.
+    expect(await read("select_preset", { id: "norway-spruce" })).toMatchObject({ step: 1, tree: { preset: "norway-spruce" } });
+    expect(await read("set_tree_basics", { age: 30, seed: 7 })).toMatchObject({ step: 2, age: 30, seed: 7 });
+    const shoot = "/traits/form/shootMaxM", wood = "/traits/wood/rhoDry";
+    expect(await read("apply_patch", { set: { [shoot]: 1 }, note: "longer shoots" })).toMatchObject({ step: 3 });
+    expect(statuses.at(-1)).toEqual({ kind: "applied", step: 3 });
+    const unknown = await w.call("apply_patch", { session_code: code, set: { "/traits/form/nope": 1 } });
+    expect(text(unknown)).toBe("unknown-row · /traits/form/nope. Find valid paths with get_dials.");
+    const uncited = await w.call("apply_patch", { session_code: code, set: { [wood]: 600 } });
+    expect(text(uncited)).toMatch(/^unsourced · \/traits\/wood\/rhoDry\. Pass source or citations/);
+    await use("apply_patch", { set: { [wood]: 600 }, citations: { [wood]: "Wood Handbook, table 5-3a" }, note: "denser" });
+    const timeline = (await read("get_timeline")).steps;
+    expect(timeline.at(-1)).toMatchObject({ step: 4, parent: 3, note: "AI · denser", citations: { [wood]: "Wood Handbook, table 5-3a" } });
+    expect(await read("revert_to_step", { step: 3 })).toMatchObject({ step: 3 });
+    await use("revert_to_step", { step: 4 });
+    expect((await w.call("revert_to_step", { session_code: code, step: 99 })).isError).toBe(true);
 
-    const unknown = await w.call("telperion_patch_tree", { session_code: code, patch: { "/traits/form/nope": 1 }, note: "x" });
-    expect(unknown.isError).toBe(true);
-    expect(text(unknown)).toContain("unknown-row · /traits/form/nope. Find valid paths with telperion_search_traits");
-    const wood = "/traits/wood/rhoDry";
-    const uncited = await w.call("telperion_patch_tree", { session_code: code, patch: { [wood]: 600 }, note: "denser" });
-    expect(uncited.isError).toBe(true);
-    expect(text(uncited)).toContain("unsourced · " + wood);
-    expect(steps).toHaveLength(2);
-    const cited = state(await w.call("telperion_patch_tree", { session_code: code, patch: { [wood]: 600 }, note: "denser",
-      citations: { [wood]: "Wood Handbook, table 5-3a" } }));
-    expect(cited.citations[wood]).toBe("Wood Handbook, table 5-3a");
+    // Look: view, camera, scene, screenshot.
+    expect(await read("set_view", { view: "bare", camera: "back" })).toMatchObject({ view: "bare", camera: { distance: 20 } });
+    await use("set_scene", { wind: 0.5, sky_horizon: [0.7, 0.8, 0.9] });
+    expect(scene).toMatchObject({ windStrength: 0.5, skyHorizonRed: 0.7 });
+    const shot = await use("capture_view", { camera: "closeup_crown" });
+    expect(shot.content.at(-1)).toEqual({ type: "image", mimeType: "image/webp", data: "A".repeat(4000) });
+    expect(steps).toHaveLength(5);
 
-    const viewed = await w.call("telperion_set_view", { session_code: code, age: 30, view: "bare" });
-    expect(state(viewed)).toMatchObject({ age: 30, view: "bare", step: 3 });
-    expect(state(viewed).citations[wood]).toBe("Wood Handbook, table 5-3a");
-    expect(shot.reframes).toBe(1);
-    const spruce = state(await w.call("telperion_set_view", { session_code: code, preset: "norway-spruce" }));
-    expect(spruce).toMatchObject({ species: "Norway spruce", preset: "norway-spruce", step: 4, citations: {} });
-    expect((await w.call("telperion_set_view", { session_code: code, view: "roots" })).isError).toBe(true);
-
-    const back = state(await w.call("telperion_revert_tree", { session_code: code, step: 0 }));
-    expect(back).toMatchObject({ step: 0, species: "European beech", edited: {} });
-    expect((await w.call("telperion_revert_tree", { session_code: code, step: 99 })).isError).toBe(true);
+    // Research, names, preview, publish.
+    await use("add_research", { notes: "Spruce on a north slope", sources: ["https://example.org/spruce"] });
+    await use("remove_research", { url: "https://example.org/spruce" });
+    await use("add_research", { sources: ["https://example.org/spruce-2"] });
+    expect(text(await w.call("add_research", { session_code: code, sources: ["javascript:alert(1)"] })))
+      .toBe("invalid-research · Invalid reference URL");
+    await use("set_tree_metadata", { common_name: "North-slope spruce", scientific_name: "Picea abies", author: "ada" });
+    const preview = await read("get_publish_payload");
+    expect(preview).toMatchObject({ ready: false, missing_fields: ["licence"], payload: { common_name: "North-slope spruce",
+      age: 30, seed: 7, provenance: { sources: ["https://example.org/spruce-2"], citations: { [wood]: "Wood Handbook, table 5-3a" } } } });
+    expect(await read("publish_to_library", { licence: "CC BY 4.0", confirm: true }))
+      .toEqual({ session_code: created.sessionCode, status: "published", id: "tree-1", url: "https://telperion.test/?tree=tree-1" });
+    expect(log.sent[0]).toMatchObject({ common_name: "North-slope spruce", licence: "CC BY 4.0", notes: "Spruce on a north slope" });
   });
 
   it("drops an oversized screenshot and says why", async () => {
     const w = world();
     const big = "data:image/webp;base64," + "A".repeat(Math.ceil(256 * 1024 * 4 / 3) + 8);
     const { created } = await live(w, studio(big));
-    const result = await w.call("telperion_get_tree", { session_code: created.sessionCode });
+    const result = await w.call("capture_view", { session_code: created.sessionCode });
     expect(result.isError).toBeUndefined();
     expect(result.content.some((c: { type: string }) => c.type === "image")).toBe(false);
     expect(result.content[1].text).toContain("screenshot_too_large");
@@ -261,7 +245,7 @@ describe("Live round trip", () => {
         const { id } = JSON.parse(message);
         object.webSocketMessage(server, JSON.stringify({ type: "result", id, ok: true, result: { step: 0 }, image }));
       };
-      const result = await w.call("telperion_get_tree", { session_code: created.sessionCode });
+      const result = await w.call("capture_view", { session_code: created.sessionCode });
       expect(result.content.some((c: { type: string }) => c.type === "image")).toBe(false);
       expect(result.content.map((c: { text?: string }) => c.text).join("\n")).toContain(note);
     }
@@ -269,7 +253,7 @@ describe("Live round trip", () => {
       const { id } = JSON.parse(message);
       object.webSocketMessage(server, JSON.stringify({ type: "result", id, ok: true, result: {}, pad: "x".repeat(70_000) }));
     };
-    expect(text(await w.call("telperion_get_tree", { session_code: created.sessionCode }))).toContain("reply_too_large");
+    expect(text(await w.call("capture_view", { session_code: created.sessionCode }))).toContain("reply_too_large");
   });
 
   it("refuses a reply over 64 KiB", async () => {
@@ -281,7 +265,7 @@ describe("Live round trip", () => {
       const { id } = JSON.parse(message);
       object.webSocketMessage(server, JSON.stringify({ type: "result", id, ok: true, result: { pad: "x".repeat(70_000) } }));
     };
-    const result = await w.call("telperion_get_tree", { session_code: created.sessionCode });
+    const result = await w.call("capture_view", { session_code: created.sessionCode });
     expect(text(result)).toContain("reply_too_large");
   });
 
@@ -302,7 +286,7 @@ describe("Live round trip", () => {
     expect(statuses.at(-1)).toEqual({ kind: "offline", reason: "replaced" });
 
     w.at(created.sessionCode).state.getWebSockets().forEach(s => s.close(1000));
-    const offline = await w.call("telperion_get_tree", { session_code: created.sessionCode });
+    const offline = await w.call("capture_view", { session_code: created.sessionCode });
     expect(offline.isError).toBe(true);
     expect(text(offline)).toMatch(/^session_offline: .*keep Tree Studio open/);
     link.close();
@@ -311,7 +295,7 @@ describe("Live round trip", () => {
     expect(s.alarm).toBeGreaterThan(Date.now() + SESSION_TTL_MS - 5000);
     await object.alarm();
     expect(s.data.size).toBe(0);
-    expect(text(await w.call("telperion_get_tree", { session_code: created.sessionCode }))).toMatch(/^unknown_session: /);
+    expect(text(await w.call("capture_view", { session_code: created.sessionCode }))).toMatch(/^unknown_session: /);
   });
 
   it("times out a tab that never answers", async () => {
@@ -319,7 +303,7 @@ describe("Live round trip", () => {
     const { created } = await live(w);
     w.at(created.sessionCode).state.sockets[0].deliver = () => {};
     vi.useFakeTimers();
-    const pending = w.call("telperion_get_tree", { session_code: created.sessionCode });
+    const pending = w.call("capture_view", { session_code: created.sessionCode });
     await vi.advanceTimersByTimeAsync(CALL_TIMEOUT_MS + 1000);
     expect(text(await pending)).toMatch(/^timeout: /);
   });

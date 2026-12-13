@@ -14,7 +14,11 @@ export const SESSION_TTL_MS = 30 * 60_000;
 /** How often the tab pings so proxies keep the socket open. */
 export const KEEPALIVE_MS = 30_000;
 
-export const LIVE_TOOLS = ["telperion_get_tree", "telperion_patch_tree", "telperion_set_view", "telperion_revert_tree"] as const;
+export const LIVE_TOOLS = [
+  "get_studio_state", "list_presets", "get_dials", "get_timeline",
+  "select_preset", "set_tree_basics", "apply_patch", "revert_to_step", "add_research", "remove_research",
+  "set_view", "set_scene", "capture_view", "set_tree_metadata", "get_publish_payload", "publish_to_library",
+] as const;
 export type LiveTool = typeof LIVE_TOOLS[number];
 
 export interface Image { mimeType: string; data: string }

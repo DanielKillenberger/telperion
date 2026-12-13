@@ -14,9 +14,8 @@ Studio tab ──POST /api/mcp/sessions, then GET …/ws──┘
 ```
 
 - `POST /mcp`: MCP Streamable HTTP, JSON responses, no `Mcp-Session-Id`.
-  `telperion_search_traits` and `telperion_list_presets` answer in the
-  Worker; `telperion_get_tree`, `telperion_patch_tree`, `telperion_set_view`
-  and `telperion_revert_tree` go to the tab named by `session_code`.
+  Sixteen tools (below). `list_presets` without a `session_code` answers in
+  the Worker; every other call goes to the tab named by `session_code`.
 - `POST /api/mcp/sessions`: a code like `K7M4-Q2P9` (40 bits, Crockford base32)
   and a host token. Ten per address per minute (`CREATE_LIMIT`).
 - `GET /api/mcp/sessions/:code/ws`: the tab's socket. The host token rides as
@@ -25,6 +24,34 @@ Studio tab ──POST /api/mcp/sessions, then GET …/ws──┘
 - Limits: 64 KiB request body and tab reply, 256 KiB screenshot (dropped with a
   note), 25 s per call, session deleted by the object's alarm after 30 minutes
   without a call or connect. No KV, D1 or R2.
+
+## Tools
+
+The schemas are `workers/mcp/src/tools.ts`; the tab runs them in
+`apps/studio/fit/mcp-tools.ts`, through the same Fit session, row table and
+library validation as the page's own controls.
+
+| Group | Tools |
+|---|---|
+| Inspect | `get_studio_state`, `list_presets(query?, include_community?)`, `get_dials(filter?, offset?)`, `get_timeline` |
+| Fit | `select_preset(id)`, `set_tree_basics(age?, seed?)`, `apply_patch(set, note?, source?, citations?)`, `revert_to_step(step)`, `add_research(notes?, sources?, citations?, replace?)`, `remove_research(url?, citation_path?, clear_notes?)` |
+| View | `set_view(view?, camera?)`, `set_scene(wind?, sun_elevation?, sun_azimuth?, sun_color?, sky_zenith?, sky_horizon?, ground_color?)`, `capture_view(view?, camera?)` |
+| Publish | `set_tree_metadata`, `get_publish_payload`, `publish_to_library(confirm?)` |
+
+- A camera is a shot (`frame`, `front`, `side`, `back`, `top`,
+  `closeup_bark`, `closeup_crown`) or `{yaw, pitch, distance, target}` in
+  degrees and metres, inside the orbit's own distance range.
+- `set_scene` takes no `exposure`: the renderer has no exposure row, so the
+  field is refused as unknown rather than ignored.
+- `publish_to_library` never bypasses Turnstile. Where the site has a
+  Turnstile key, it opens Studio's Publish dialog filled with the draft and
+  returns `awaiting_user_confirmation`; the visitor completes the check and
+  presses Publish. Without a key, a call without `confirm` opens the same
+  filled dialog and returns `ready_to_publish`, and `confirm: true` publishes
+  (`published` with the tree's URL, or `offline` when the library is not
+  reachable).
+- `/traits/wood/` rows still need a source per row; the citations travel to
+  the published tree with the research notes and reference URLs.
 
 ## Deploy
 

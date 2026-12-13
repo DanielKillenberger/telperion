@@ -2,93 +2,18 @@
  * Stateless: every live tool names its Studio session code, so any client,
  * restarted or not, can drive the tab. */
 
-import { groups, listPresets, searchTraits } from "./catalogue";
+import { listPresets } from "./catalogue";
 import { normalizeCode, type LiveTool } from "./protocol";
 import type { Outcome } from "./session";
+import { INSTRUCTIONS, TOOLS } from "./tools";
 import type { Env } from "./types";
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
-const INSTRUCTIONS = `Telperion grows trees botanically in the user's browser. The user opens Tree Studio, starts a live session in the AI Fit tab and gives you a code like K7M4-Q2P9.
-1. Call telperion_get_tree with that code to see the tree, its edited traits, notes and a screenshot.
-2. Find real trait paths with telperion_search_traits; never guess a path.
-3. Change a few rows at a time with telperion_patch_tree and look at the new screenshot before the next change.
-4. Rows under /traits/wood/ need a citation from a real source the user gave; never invent one.
-5. telperion_revert_tree returns to any earlier step; telperion_set_view switches preset, age, seed or view.`;
-
-const code = { type: "string", description: "The live session code shown in Studio's AI Fit tab, e.g. K7M4-Q2P9." };
-const TOOLS = [
-  {
-    name: "telperion_search_traits",
-    title: "Search tree traits",
-    description: "Search Telperion's parameter catalogue for the trait paths telperion_patch_tree accepts, with bounds, unit, meaning and where each row lies dormant.",
-    inputSchema: { type: "object", properties: {
-      query: { type: "string", description: "Words to match, e.g. 'leaf colour' or 'trunk lean'." },
-      group: { type: "string", enum: groups, description: "Limit to one panel group." },
-      limit: { type: "integer", minimum: 1, maximum: 40, description: "Rows to return, 10 by default." },
-    } },
-    annotations: { readOnlyHint: true, openWorldHint: false },
-  },
-  {
-    name: "telperion_list_presets",
-    title: "List species presets",
-    description: "List the built-in species presets a Studio tree can start from.",
-    inputSchema: { type: "object", properties: {} },
-    annotations: { readOnlyHint: true, openWorldHint: false },
-  },
-  {
-    name: "telperion_get_tree",
-    title: "Inspect the live tree",
-    description: "Read the user's live Studio tree: species, age, seed, view, edited traits, metrics, research notes, recent timeline steps and, by default, a screenshot of the WebGPU viewport.",
-    inputSchema: { type: "object", required: ["session_code"], properties: {
-      session_code: code,
-      include_screenshot: { type: "boolean", description: "Attach a viewport screenshot; true by default." },
-    } },
-    annotations: { readOnlyHint: true, openWorldHint: false },
-  },
-  {
-    name: "telperion_patch_tree",
-    title: "Edit the live tree",
-    description: "Set trait rows on the live tree. Studio validates every path and value, regrows the tree on screen, adds a reversible timeline step and returns the new state and screenshot. Rows under /traits/wood/ need a citation.",
-    inputSchema: { type: "object", required: ["session_code", "patch", "note"], properties: {
-      session_code: code,
-      patch: { type: "object", additionalProperties: { type: ["number", "boolean", "null"] },
-        description: "Trait paths from telperion_search_traits to values, e.g. {\"/traits/form/shootMaxM\": 0.6}. null clears an optional row." },
-      note: { type: "string", description: "One short line for the timeline saying why." },
-      citations: { type: "object", additionalProperties: { type: "string" },
-        description: "Source per /traits/wood/ path, taken from the user's research; never invented." },
-    } },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  },
-  {
-    name: "telperion_set_view",
-    title: "Switch preset, age, seed or view",
-    description: "Start from another species preset, or change the tree's age, seed or the drawn view (whole, bare, leaf), and return the newly rendered screenshot. A preset, age or seed change is a timeline step. Old trees take longer to grow.",
-    inputSchema: { type: "object", required: ["session_code"], properties: {
-      session_code: code,
-      preset: { type: "string", description: "A slug from telperion_list_presets." },
-      age: { type: "integer", minimum: 1, description: "Age in whole years." },
-      seed: { type: "integer", minimum: 0, maximum: 4294967295, description: "Specimen seed." },
-      view: { type: "string", enum: ["whole", "bare", "leaf"], description: "whole tree, bare wood, or one leaf." },
-    } },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  },
-  {
-    name: "telperion_revert_tree",
-    title: "Revert to a timeline step",
-    description: "Return the live tree to an earlier timeline step (see telperion_get_tree's timeline) and return the state and screenshot. Later steps stay in the timeline.",
-    inputSchema: { type: "object", required: ["session_code", "step"], properties: {
-      session_code: code,
-      step: { type: "integer", minimum: 0, description: "Timeline step number." },
-    } },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  },
-];
-
 const ERRORS: Record<string, string> = {
   session_offline: "The Studio tab for this session is not connected. Ask the user to keep Tree Studio open on the AI Fit tab and press Reconnect.",
   unknown_session: "No live session has this code; it may have expired after 30 quiet minutes. Ask the user to press Start live session in Studio's AI Fit tab and give you the new code.",
-  timeout: "The tab did not answer within 25 seconds; it may still be growing the tree. Call telperion_get_tree again in a moment.",
+  timeout: "The tab did not answer within 25 seconds; it may still be growing the tree. Call get_studio_state again in a moment.",
 };
 
 type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
@@ -103,13 +28,13 @@ async function relay(env: Env, code: string, tool: LiveTool, args: Record<string
 }
 
 async function callTool(env: Env, name: string, args: Record<string, unknown>) {
-  try {
-    if (name === "telperion_search_traits") return { content: [{ type: "text", text: JSON.stringify(searchTraits(args)) }] };
-    if (name === "telperion_list_presets") return { content: [{ type: "text", text: JSON.stringify(listPresets()) }] };
-  } catch (error) {
-    return failure((error as Error).message);
-  }
   const { session_code, ...rest } = args;
+  // Official presets need no tab; community trees come from the tab's own site.
+  if (name === "list_presets" && session_code === undefined) {
+    if (rest.include_community) return failure("include_community needs a session_code: community trees are read by the Studio tab.");
+    try { return { content: [{ type: "text", text: JSON.stringify(listPresets(rest)) }] as Content[] }; }
+    catch (error) { return failure((error as Error).message); }
+  }
   const code = normalizeCode(session_code);
   if (!code) return failure("session_code must look like K7M4-Q2P9: eight letters and digits from Studio's AI Fit tab.");
   const outcome = await relay(env, code, name as LiveTool, rest);

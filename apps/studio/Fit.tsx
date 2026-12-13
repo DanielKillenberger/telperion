@@ -3,7 +3,8 @@ import { loop } from "./fit/tools";
 import { providers, router, signIn, type Provider } from "./fit/providers";
 import { photo, research } from "./fit/research";
 import type { FitSession } from "./fit/session";
-import { Live, type Stage } from "./fit/Live";
+import { Live, type Studio } from "./fit/Live";
+import { Specimen } from "./fit/Specimen";
 import "./fit.css";
 
 const account = "telperion.fit.account";
@@ -13,7 +14,7 @@ function saved() {
   catch { return undefined; }
 }
 
-export function Fit({fit,stage}:{fit:FitSession;stage:Stage}) {
+export function Fit({fit,studio}:{fit:FitSession;studio:Studio}) {
   const [provider,setProvider] = useState(saved);
   const [model,setModel] = useState(provider?.model ?? "");
   const [choice,setChoice] = useState(router);
@@ -81,7 +82,7 @@ export function Fit({fit,stage}:{fit:FitSession;stage:Stage}) {
   return <section className="fit" aria-label="AI Fit">
     <div className="line"><h2>AI Fit</h2><span className="step-badge">Step {fit.head}</span></div>
     {!connected && <p>Compare a tree with field notes and photos. Keep the changes you like.</p>}
-    {!fit.session && <Live fit={fit} stage={stage}/>}
+    {!fit.session && <><Live fit={fit} studio={studio}/><Specimen draft={studio.draft}/></>}
     {!connected ? <>
       <section className="fit-card" aria-labelledby="fit-chat">
         <h3 id="fit-chat">Chat in this page</h3>
