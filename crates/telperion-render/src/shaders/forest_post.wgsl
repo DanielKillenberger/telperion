@@ -78,12 +78,16 @@ fn composite(in: PostVarying) -> @location(0) vec4<f32> {
     let scene = post_source(in.uv);
     let glow = textureSampleLevel(glow_tex, post_sampler, in.uv, 0.0).rgb;
     var colour = scene + glow * params.grade.z;
-    colour = colour / (vec3<f32>(1.0) + max(colour - vec3<f32>(0.85), vec3<f32>(0.0)) * 0.35);
+    // Compress the brightest channel into a smooth shoulder and scale
+    // all channels together to retain the hue of sky and specular glints.
+    let peak = max(colour.r, max(colour.g, colour.b));
+    let over = max(peak - 0.76, 0.0);
+    colour *= 1.0 - over * over / ((0.24 + over) * max(peak, 0.01));
     // A gentle S-curve in a perceptual space, mixed in lightly so the
     // shadows keep their detail.
     let p = sqrt(clamp(colour, vec3<f32>(0.0), vec3<f32>(1.0)));
     let curved = p * p * (vec3<f32>(3.0) - 2.0 * p);
-    let graded = mix(p, curved, 0.095);
+    let graded = mix(p, curved, 0.115 * smoothstep(0.015, 0.18, peak));
     // Warm sunlit midtones, leaving cool mist, deep shade and the
     // highlight shoulder alone.
     let warm = smoothstep(0.0, 0.16, scene.r - scene.b);

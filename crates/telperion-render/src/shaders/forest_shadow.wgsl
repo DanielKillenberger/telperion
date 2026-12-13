@@ -96,7 +96,7 @@ fn foliage(
     let weight = select(1.0, tail_area, (pair.x & 0x80000000u) != 0u);
     let expand_scale = min(sqrt(weight * tree.shadow_meta.y / count), light.caster.z);
     let expanded = light.centre.xyz + (position - light.centre.xyz) * expand_scale;
-    let local = select(position * sqrt(weight), expanded, vertex_idx < u32(light.centre.w));
+    let local = tree.sin_cos_mat_h.w * select(position * sqrt(weight), expanded, vertex_idx < u32(light.centre.w));
 
     let base = placement_id * LEAF_WORDS;
     let words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);

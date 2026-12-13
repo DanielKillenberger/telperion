@@ -1,0 +1,2 @@
+13 Dec 2026 · Baseline capture. Vulkan lists RTX 3080, but wgpu refused device creation with “Parent device is lost”. First probe cost 1 minute. A device creation smoke check before growth would identify host availability.
+13 Dec 2026 · Browser proof. MergeFoundry and first stock headless Chromium launch both reported no adapter despite working native Vulkan. Host adapter diagnostics and a tested Chrome launch profile would have saved a minute.

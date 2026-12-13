@@ -134,7 +134,7 @@ struct Uniforms {
     dew: vec4f, // seconds, fall speed, radius, effective count
     atlas_layers: vec4<u32>, // bark, leaf, reserved, reserved
     /// A contact holds the limbs off rest with no wind to open their sway.
-    contact: vec4<f32>, // posed, reserved, reserved, reserved
+    contact: vec4<f32>, // posed, autumn, wetness, frost
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
@@ -530,7 +530,7 @@ fn aerial_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
     let across = vec3<f32>(delta.x, 0.0, delta.z);
     let skyline = sky_radiance(across / max(length(across), 1e-6));
     let valley = u.atmosphere.w;
-    // The 680 m reference retains its 0.36 veil. Density tends to two
+    // The 680 m reference has unit density. Density tends to two
     // in short visibility, keeping some ridge contrast even in mist.
     let density = 1360.0 / (680.0 + reach);
     let optical_distance = dist * density;
@@ -538,8 +538,12 @@ fn aerial_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
     // original curve once forward scatter is fully developed.
     let onset = smoothstep(100.0, 260.0, optical_distance);
     let mist = smoothstep(1.0, 1.6, density);
-    let far = smoothstep(130.0, 540.0, optical_distance) * mix(1.0, onset, mist);
-    let factor = mix(plain, 0.36 * density * far, valley);
+    // A shallow layer settles into the valley. A high eye or a ridge
+    // intercepts less of it than a ray crossing the creek at ground level.
+    let low = 1.0 - smoothstep(3.0, 47.0, (world.y + u.eye.y) * 0.5);
+    let pool = (0.025 + 0.09 * mist) * low * smoothstep(12.0, 145.0, optical_distance);
+    let far = smoothstep(100.0, 520.0, optical_distance) * mix(1.0, onset, mist);
+    let factor = mix(plain, 0.34 * density * far + pool, valley);
     let scatter = haze_scatter(view) * mix(1.0, onset, valley);
     let blue = sqrt(max(u.sky_horizon.rgb * valley_cerulean(), vec3<f32>(0.0))) * 1.25;
     let level = normalize(across + vec3<f32>(0.0, 1e-6, 0.0));

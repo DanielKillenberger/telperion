@@ -39,7 +39,7 @@ struct ForestMaterialGpu {
     blade_surface: vec4<f32>,
     bark_tint: vec4<f32>,
     bark_height: vec4<f32>,
-    atlas_layers: vec4<u32>, // bark, leaf, reserved, reserved
+    atlas_layers: vec4<u32>, // bark, leaf, deciduous (f32 bits), reserved
 };
 
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
@@ -266,6 +266,7 @@ fn vertex(
         }
     }
 
+    eff_scale *= tree.sin_cos_mat_h.w;
     let sin_y = tree.sin_cos_mat_h.x;
     let cos_y = tree.sin_cos_mat_h.y;
 
@@ -370,7 +371,12 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
 
     // The anchor inherits the parent's colour continuously during a split.
     let living = select(mat.leaf_back.rgb, mat.leaf_front.rgb, front);
-    let face = mix(living, mat.leaf_dead.rgb, in.outward_withered.w * mat.leaf_dead.w);
+    // Branch-scale variation in carotenoid colour survives LOD splits.
+    let amber = u.contact.y * bitcast<f32>(mat.atlas_layers.z);
+    let pigment = mix(vec3f(1.48, 0.39, 0.09), vec3f(1.9, 1.03, 0.19),
+        saturate(0.5 + 1.6 * in.warmth + 0.32 * (in.leaf.x - 0.5)));
+    let turned = mix(living, pigment * living.g, amber);
+    let face = mix(turned, mat.leaf_dead.rgb, in.outward_withered.w * mat.leaf_dead.w);
     let uv = vec2f(in.coord.x, 0.5 + 0.5*in.coord.y);
     let layer = i32(mat.atlas_layers.y);
     let shape = textureSample(leaf_atlas_a, leaf_clamp, uv, layer);
@@ -401,7 +407,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let shell = (1.0-in.leaf.z)*(1.0-in.outward_withered.w);
     let through = leaf_scatter(n,eye,sun,incident*(1.0-0.24*subpixel),behind,mat.transmission,
-        shape.zw,mat.canopy.z,shell)*vitality;
+        shape.zw,mat.canopy.z,shell)*vitality * mix(vec3f(1.0), pigment, amber);
 
     let rough = leaf_roughness(mat.leaf_detail.y,shape.z,fields.x,surface.w,subpixel);
     let polish = mat.leaf_colour_detail.w;

@@ -275,6 +275,16 @@ impl WebForestRenderer {
         Ok(())
     }
 
+    /// Apply a valley preset with an optional continuous green-to-winter phase.
+    #[wasm_bindgen(js_name = setMood)]
+    pub fn set_mood(&self, name: &str, season: Option<f32>) -> std::result::Result<(), JsValue> {
+        let mut mood = landscape::ForestMood::preset(name).map_err(js_val)?;
+        if let Some(phase) = season {
+            mood.season = phase;
+        }
+        self.borrow()?.forest.set_mood(mood).map_err(js_val)
+    }
+
     /// Sets the LOD tier policy: `"auto"`, `"hero"`, `"mid"`, or `"far"`.
     #[wasm_bindgen(js_name = setTierMode)]
     pub fn set_tier_mode(&self, mode: &str) {

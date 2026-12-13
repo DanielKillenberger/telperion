@@ -124,7 +124,8 @@ fn fronds(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
         let bank =
             0.5 * smoothstep(1.5, 3.0, from_water) * (1.0 - smoothstep(14.0, 24.0, from_water));
         let clump = 0.15 + 0.85 * smoothstep(0.35, 0.68, fbm(x / 11.0, z / 11.0, 3, 811));
-        if unit(n, 21) > woods.max(bank) * clump || floor.root_clearance(x, z) < 0.25 {
+        let clearance = floor.root_clearance(x, z);
+        if unit(n, 21) > woods.max(bank) * clump || clearance < 0.25 {
             return None;
         }
         let habitat = site(x, z);
@@ -132,7 +133,12 @@ fn fronds(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
             return None;
         }
         Some(instance(
-            [x, mesh_height(x, z), z, 0.75 + 0.9 * unit(n, 22)],
+            [
+                x,
+                mesh_height(x, z),
+                z,
+                (0.65 + 0.75 * unit(n, 22)) * (0.55 + 0.45 * smoothstep(0.25, 1.5, clearance)),
+            ],
             [
                 TAU * unit(n, 23),
                 0.12 * (unit(n, 24) - 0.5),
@@ -180,7 +186,7 @@ fn reeds(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
         let y = mesh_height(x, z).max(WATER_LEVEL);
         let drift = fbm(z / 12.0, side * 4.0 + 11.0, 2, 913) - 0.5;
         Some(instance(
-            [x, y, z, 0.65 + 0.9 * unit(n, 33)],
+            [x, y, z, 0.68 + 0.68 * unit(n, 33) + 0.48 * drift],
             [
                 TAU * unit(n, 34),
                 0.2 * (unit(n, 35) - 0.5) + 0.12 * drift,

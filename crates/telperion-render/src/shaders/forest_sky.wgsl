@@ -88,7 +88,8 @@ fn valley_cumulus(place: vec2<f32>, fine: f32) -> f32 {
     ) - 0.5;
     let raw = valley_fbm(q + 0.86 * warp, 5, fine);
     let cover = value_noise(place / 9000.0 + vec2<f32>(2.7, -1.9));
-    return smoothstep(0.43 + 0.08 * cover, 0.70, raw);
+    let deck = u.contact.z;
+    return smoothstep(0.43 + 0.08 * cover - 0.25 * deck, 0.70 - 0.09 * deck, raw);
 }
 
 /// The cumulus as a pixel sees it: colour in `rgb`, cover in `a`. A second
@@ -117,7 +118,8 @@ fn valley_bank(direction: vec3<f32>, facing: f32, rise: f32, drift: vec2<f32>) -
         + u.sun.rgb * 0.025;
     let edge = smoothstep(0.0, 0.3, density) * (1.0 - density) + 0.24 * rim;
     let silver = u.sun.rgb * (0.018 * valley_phase(facing, 0.72) * edge);
-    let colour = mix(slate, crest, lit) + silver;
+    let storm = mix(vec3f(0.29, 0.34, 0.45), vec3f(1.15), lit);
+    let colour = (mix(slate, crest, lit) + silver) * mix(vec3f(1.0), storm, u.contact.z);
     return vec4<f32>(colour, (1.0 - exp(-2.75 * density)) * rise);
 }
 
@@ -216,7 +218,9 @@ fn valley_mountains(direction: vec3<f32>, clear: vec3<f32>, facing: f32) -> vec3
         let amp_y = 0.116 + 0.006 * lf;
 
         let profile = ridge_profile(ring, tang, freq, seed);
-        let ridge_y = base_y + amp_y * profile.x;
+        // Small stands interrupt the nearer skyline, fading into the distant scree.
+        let woods = value_noise(ring * 605.0 + seed);
+        let ridge_y = base_y + amp_y * profile.x + 0.004 * woods * woods * (1.0 - lf / 3.0);
 
         let soft = 0.00085 + 0.00035 * lf;
         let mask = 1.0 - smoothstep(ridge_y - soft, ridge_y + soft, direction.y);
@@ -248,7 +252,7 @@ fn valley_mountains(direction: vec3<f32>, clear: vec3<f32>, facing: f32) -> vec3
         let shaded = albedo * (u.sky_zenith.rgb * 0.54 + light_colour * (0.71 * lit));
 
         let extinction = 1.0 - exp(-dist / (haze_d * 3.1));
-        let fog = 0.30 + 0.41 * extinction + 0.029 * lf;
+        let fog = 0.22 + 0.42 * extinction + 0.042 * lf;
         let pool = smoothstep(0.02, 0.66, depth + 0.19 * (0.5 - flow.x));
         let shade = cool_haze * vec3<f32>(0.78, 0.85, 1.05);
         let air = mix(shade, warm_mist, 0.13 + 0.21 * max(facing, 0.0) + 0.31 * pool);
@@ -280,7 +284,7 @@ fn fragment(in: ValleySky) -> @location(0) vec4<f32> {
     let rise = smoothstep(0.008, 0.03, direction.y);
     if (rise > 0.0) {
         let drift = u.wind.xy * (u.wind.w * (5.0 + 9.0 * u.wind.z));
-        let deck = rise * (1.0 - 0.7 * smoothstep(0.28, 0.7, direction.y));
+        let deck = rise * (1.0 - 0.7 * (1.0 - u.contact.z) * smoothstep(0.28, 0.7, direction.y));
         veil = valley_veil(direction, facing, rise, drift);
         bank = valley_bank(direction, facing, deck, drift);
         let low = 0.4 * (1.0 - smoothstep(0.015, 0.07, direction.y));
@@ -290,7 +294,7 @@ fn fragment(in: ValleySky) -> @location(0) vec4<f32> {
     }
     // The disc, about a degree across, hidden by the bank and dimmed by the veil.
     let disc = smoothstep(0.99990, 0.99996, facing);
-    colour += u.sun.rgb * vec3<f32>(1.0, 0.9, 0.7) * (24.0 * disc * (1.0 - bank.a) * (1.0 - 0.6 * veil.a));
+    colour += u.sun.rgb * vec3<f32>(1.0, 0.9, 0.7) * (14.0 * disc * (1.0 - u.contact.z) * (1.0 - bank.a) * (1.0 - 0.6 * veil.a));
     // Distant forested mountain ranges rise behind the sculpted valley so no view
     // ever drops into an abrupt horizon void.
     if (direction.y < 0.14 + max(-u.eye.y, 0.0) / 780.0) {

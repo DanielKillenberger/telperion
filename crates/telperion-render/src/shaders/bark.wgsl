@@ -159,11 +159,11 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
         }
         fibre *= micro;
         detail.z += 0.28 * fibre.x;
-        normal = normalize(normal - 0.30 * (t * fibre.y + up * fibre.z));
+        normal = normalize(normal - 0.39 * (t * fibre.y + up * fibre.z));
     }
     let pigment = 2.0 * skin * (detail.zw - centre);
     return BarkSample(normal, depth * slope * ridged,
-        mix(1.0, packed.w, slope), vec4f(detail.xy, pigment.x, pigment.y * poreContrast));
+        mix(1.0, packed.w, saturate(slope)), vec4f(detail.xy, pigment.x, pigment.y * poreContrast));
 }
 fn bark_roughness(sample: BarkSample, base: f32, variation: f32,
     furrow: f32, age: f32, cover: f32, damp: f32) -> f32 {

@@ -34,6 +34,12 @@ fn leaf_scatter(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, behind: vec3f
     let scatter = leaf*(1.0-0.75*relief_depth.x);
     let warm = 1.0 + vec3f(0.35,0.08,-0.18)*shell
         + scatter*vec3f(1.65,0.87,0.08);
-    return incident * warm * (beam*(1.0-diffuse) + broad*max(dot(-n,sun),0.0))
+    // A narrow, warm single-scatter lobe over the broad tissue phase.
+    // Scale only the directional component, preserving diffuse endpoints.
+    let alignment = saturate(dot(-sun, eye));
+    let lobe = alignment * alignment;
+    let forward = lobe * lobe * lobe * shell;
+    let glow = beam * (vec3f(1.0) + vec3f(0.82, 0.38, 0.09) * forward);
+    return incident * warm * (glow*(1.0-diffuse) + broad*max(dot(-n,sun),0.0))
         + behind*broad*(1.0 + scatter*vec3f(0.85,0.68,0.04));
 }

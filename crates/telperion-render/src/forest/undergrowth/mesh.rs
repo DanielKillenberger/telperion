@@ -170,14 +170,14 @@ pub(crate) fn reed() -> GrowthMesh {
     mesh
 }
 
-/// A fern rosette: six wide fronds radiating from a low crown, arching to
+/// A fern rosette: four slender fronds radiating from a low crown, arching to
 /// about 0.48 m and out to about 0.68 m, each keeled along its midrib and
-/// carrying two opposing pairs of swept pinnae (48 triangles).
+/// carrying three opposing pairs of swept pinnae (48 triangles).
 pub(crate) fn frond() -> GrowthMesh {
     let mut mesh = GrowthMesh::default();
-    let (length, height, width, embed) = (0.62, 0.48, 0.21, -0.05);
-    for i in 0..6u32 {
-        let yaw = TAU * (i as f32 + 0.5 * jitter(i, 21)) / 6.0;
+    let (length, height, width, embed) = (0.64, 0.48, 0.155, -0.05);
+    for i in 0..4u32 {
+        let yaw = TAU * (i as f32 + 0.5 * jitter(i, 21)) / 4.0;
         let (dz, dx) = yaw.sin_cos();
         let side = [-dz, 0.0, dx];
         let len = length * (0.85 + 0.3 * jitter(i, 22));
@@ -191,31 +191,37 @@ pub(crate) fn frond() -> GrowthMesh {
         };
         let (base, tangent) = at(0.0);
         let base = mesh.push(base, 0.0, cross(side, tangent), hint * 0.8);
-        let mut rows = Vec::with_capacity(2);
-        for t in [0.32f32, 0.68] {
+        let mut rows = Vec::with_capacity(3);
+        for t in [0.23f32, 0.47, 0.73] {
             let (c, tangent) = at(t);
             let up = normalize(cross(side, tangent));
             let mut row = [0; 4];
             for (k, sign) in [-1.0, 1.0].into_iter().enumerate() {
-                let edge = add(c, side, sign * 0.033);
+                let edge = add(c, side, sign * 0.014);
                 row[k] = mesh.push(edge, t, up, hint);
-                let (ahead, _) = at(t + 0.12);
+                let (ahead, _) = at(t + 0.18);
                 let leaflet = add(
-                    add(ahead, side, sign * width * (0.7 - 0.23 * t)),
+                    add(ahead, side, sign * width * (1.0 - 0.65 * t)),
                     up,
                     -0.027,
                 );
-                row[k + 2] = mesh.push(leaflet, t + 0.12, add(up, side, sign * 0.38), hint * 1.1);
+                row[k + 2] = mesh.push(leaflet, t + 0.18, add(up, side, sign * 0.38), hint * 1.1);
             }
             rows.push(row);
         }
         let (tip, tangent) = at(1.0);
         let tip = mesh.push(tip, 1.0, cross(side, tangent), hint * 1.1);
-        let ([l, r, a, b], [u, v, c, d]) = (rows[0], rows[1]);
         mesh.indices
-            .extend_from_slice(&[base, r, l, l, r, u, r, v, u, u, v, tip]);
+            .extend_from_slice(&[base, rows[0][1], rows[0][0]]);
+        for pair in rows.windows(2) {
+            let [l, r, a, b] = pair[0];
+            let [u, v, ..] = pair[1];
+            mesh.indices
+                .extend_from_slice(&[l, r, u, r, v, u, l, u, a, r, b, v]);
+        }
+        let [l, r, a, b] = rows[2];
         mesh.indices
-            .extend_from_slice(&[l, u, a, r, b, v, u, tip, c, v, d, tip]);
+            .extend_from_slice(&[l, r, tip, l, tip, a, r, b, tip]);
     }
     mesh
 }

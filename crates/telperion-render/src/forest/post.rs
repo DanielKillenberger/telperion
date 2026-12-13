@@ -17,9 +17,9 @@ const BLOOM_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const THRESHOLD: f32 = 0.68;
 const KNEE: f32 = 0.22;
 /// How strongly the glow is laid back over the picture.
-const STRENGTH: f32 = 0.18;
+const STRENGTH: f32 = 0.14;
 /// How far the corners darken.
-const VIGNETTE: f32 = 0.085;
+const VIGNETTE: f32 = 0.065;
 
 /// The grade's four pipelines and what they bind, compiled once.
 pub(crate) struct PostPipelines {

@@ -840,6 +840,11 @@ impl ForestRenderer {
             }
         }
 
+        // The batch shaders already carry inverse height in wind_sway.w.
+        // Use the unused forward-height lane for linear leaf size in both
+        // views and both shadow cascades. Retained area is size squared.
+        let frost = self.scene.weather[2];
+        let leaf_scale = |deciduous: f32| (1.0 - frost * deciduous).sqrt();
         let mut any_row_changed = false;
         let mut any_prefix_changed = false;
         let mut fading = Vec::new();
@@ -940,7 +945,8 @@ impl ForestRenderer {
             let prefix_changed = (row.box_ext_prefix[3] - next_prefix).abs() > 1e-6;
             let ref_changed =
                 row.box_min_radius[0..3] != ref_min || row.box_ext_prefix[0..3] != ref_ext;
-            let meta_changed = row.wind_meta != wind_meta
+            let meta_changed = row.sin_cos_mat_h[3] != leaf_scale(tree.deciduous)
+                || row.wind_meta != wind_meta
                 || (row.pos_yaw[3] - fade).abs() > 1e-6
                 || row.shadow_meta != shadow_meta;
             if prefix_changed {
@@ -966,6 +972,7 @@ impl ForestRenderer {
                 row.box_ext_prefix[1] = active_ref.extent.y as f32;
                 row.box_ext_prefix[2] = active_ref.extent.z as f32;
                 row.box_ext_prefix[3] = tree.active_prefix;
+                row.sin_cos_mat_h[3] = leaf_scale(tree.deciduous);
                 row.pos_yaw[3] = fade;
                 row.wind_meta = wind_meta;
                 row.shadow_meta = shadow_meta;
