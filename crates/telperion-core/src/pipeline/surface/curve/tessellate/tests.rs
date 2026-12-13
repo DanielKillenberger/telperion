@@ -386,4 +386,7 @@ fn root_normal_follows_the_flare_only_at_the_junction() {
     assert!(sample(1.0).distance((wall + Vec3::Y).normalized()) < 1e-9);
     assert_eq!(sample(1.2), Vec3::Y);
     assert_eq!(sample(0.5), Vec3::Y);
+    // Below the foot the junction must not widen along the extended cone.
+    let downhill = Vec3::new(1.25, -0.3, 0.0);
+    assert_eq!(curve.collar_normal(downhill, Vec3::Y, 0.2), Vec3::Y);
 }
