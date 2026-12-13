@@ -126,6 +126,23 @@ fn measure_bases(f: &crate::Family, preset: Preset, floor: f64) -> f64 {
         curve.runs.len(),
         leaves.len()
     );
+    // Bucket the chords, so a spray reads only the wood within its reach.
+    let cells = |lo: [f64; 3], hi: [f64; 3]| {
+        let c = |v: f64| (v / 0.25).floor() as i32;
+        (c(lo[0])..=c(hi[0])).flat_map(move |x| {
+            (c(lo[1])..=c(hi[1])).flat_map(move |y| (c(lo[2])..=c(hi[2])).map(move |z| [x, y, z]))
+        })
+    };
+    let mut grid = std::collections::HashMap::<_, Vec<Segment>>::new();
+    for &segment in &segments {
+        let Segment(a, b, r, s) = segment;
+        let pad = r.max(s);
+        let lo = [a.x.min(b.x) - pad, a.y.min(b.y) - pad, a.z.min(b.z) - pad];
+        let hi = [a.x.max(b.x) + pad, a.y.max(b.y) + pad, a.z.max(b.z) + pad];
+        for cell in cells(lo, hi) {
+            grid.entry(cell).or_default().push(segment);
+        }
+    }
     let mut max = 0_f64;
     let mut loose = 0;
     let mut candidates = Vec::new();
@@ -135,13 +152,15 @@ fn measure_bases(f: &crate::Family, preset: Preset, floor: f64) -> f64 {
             .iter()
             .map(|&root| transform_point(&m, root).distance(p))
             .fold(0., f64::max);
+        let near = reach + 0.001;
         candidates.clear();
-        candidates.extend(
-            segments
-                .iter()
-                .copied()
-                .filter(|s| s.gap(p) <= reach + 0.001),
-        );
+        for cell in cells(
+            [p.x - near, p.y - near, p.z - near],
+            [p.x + near, p.y + near, p.z + near],
+        ) {
+            let bucket = grid.get(&cell).into_iter().flatten();
+            candidates.extend(bucket.copied().filter(|s| s.gap(p) <= near));
+        }
         for &root in &roots {
             let q = transform_point(&m, root);
             let mut gap = candidates
@@ -269,13 +288,18 @@ fn single_carried_leaves_keep_their_petiole() {
 
 #[test]
 fn reduced_spruce_keeps_the_crown_density_before_prefix_thinning() {
-    let mut f = Preset::NorwaySpruce.parameters();
+    let preset = Preset::NorwaySpruce;
+    let mut f = preset.parameters();
     f.skeleton.seed = 101;
-    for short in [false, true] {
-        if short {
-            f.traits.form.twig_reach_m = 0.05;
-            f.traits.form.twig_fork_prob = 0.;
-        }
+    let form = f.traits.form;
+    // A short primary keeps its joints, with or without the forks on them.
+    for (reach, fork) in [
+        (form.twig_reach_m, form.twig_fork_prob),
+        (0.05, 0.),
+        (0.05, form.twig_fork_prob),
+    ] {
+        f.traits.form.twig_reach_m = reach;
+        f.traits.form.twig_fork_prob = fork;
         for age in [8., 25., 50.] {
             f.age = age;
             let draw = |floor, prefix| {
@@ -294,12 +318,21 @@ fn reduced_spruce_keeps_the_crown_density_before_prefix_thinning() {
             let implied = thinned.len() as f64 / f64::from(thinned.source_prefix);
             assert!(
                 (implied - coarse).abs() < 0.01,
-                "{age}: {implied} vs {coarse}"
+                "reach {reach} fork {fork} age {age}: {implied} vs {coarse}"
             );
             assert!(
                 (implied / full - 1.).abs() < 0.25,
-                "{age}: {implied} vs {full}"
+                "reach {reach} fork {fork} age {age}: {implied} vs {full}"
             );
+            if reach == 0.05 {
+                for floor in [0., 0.014] {
+                    let gap = measure_bases(&f, preset, floor);
+                    assert!(
+                        gap < 0.0005,
+                        "fork {fork} age {age} floor {floor}: gap {gap} m"
+                    );
+                }
+            }
         }
     }
 }
