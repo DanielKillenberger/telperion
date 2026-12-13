@@ -124,7 +124,7 @@ jobs:
   # Each Rust crate without a receipt runs under cargo-nextest on standard
   # runners (.github/actions/nextest): the core crate as four count partitions
   # of its tests, chosen from the runner's per-test times, the render crate
-  # whole, and the Wasm crate on its own. A crate receipt is saved in
+  # whole, and the Wasm crate with the glTF exporter. A crate receipt is saved in
   # rust-receipts when every job of that crate is green.
   core:
     name: core ${{ matrix.partition }}/4
@@ -181,7 +181,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/nextest
         with:
-          packages: telperion-wasm
+          packages: telperion-wasm telperion-export
 
   # Reached whatever the crate jobs did; a crate's receipt is written only
   # when its jobs succeeded and it had none, so a red crate saves nothing.
