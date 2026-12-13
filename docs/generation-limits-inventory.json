@@ -1927,6 +1927,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Fraction of the parent section beyond a lateral insertion lies between the section endpoints. No length or population is capped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."

@@ -40,10 +40,7 @@ pub struct SinkCandidate {
 #[allow(clippy::too_many_arguments)]
 pub fn build_sink_candidates(
     arena: &Arena,
-    is_main: &[bool],
-    a_above_summer: &[f64],
-    path_sap_mid: &[f64],
-    path_sap_tip: &[f64],
+    summer: &super::pass2::SummerAssimilate,
     n_cap_by_seg: &[u32],
     shoots_after_p2: &[u32],
     light: &LightField,
@@ -71,19 +68,19 @@ pub fn build_sink_candidates(
         let mid_path = (s.path_len - 0.5 * s.length).max(0.0);
         let l_mid = light.sample(mid);
         let g_mid = traits.hydraulic_g(mid[2], mid_path, mc);
-        let p_mid = traits.gross_per_m2(l_mid, mid[2], mid_path, mc);
-        let c_be_mid = traits.break_even_c(path_sap_mid[i], r_ls, n_sap)
-            * traits.clear_be_mult(mid[2], h_tree, is_main[i], s.drive);
+        let p_mid = summer.p_mid[i];
+        let c_be_mid = summer.c_be_mid[i];
 
         // 1. Living terminal apex sink.
         if s.terminal_alive() {
             let tip = s.tip_v3();
             let l_tip = light.sample(tip);
-            let g_tip = traits.hydraulic_g(tip[2], s.path_len, mc);
+            let g_tip = summer.tip_g(i, arena, traits, mc);
             let g_lateral = g_tip * f64::from(s.recruitment);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], s.path_len, mc);
-            let c_be_tip = traits.break_even_c(path_sap_tip[i], r_ls, n_sap)
-                * traits.clear_be_mult(tip[2], h_tree, is_main[i], s.drive);
+            let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap)
+                * traits.clear_be_mult(tip[2], h_tree, summer.is_main[i], s.drive)
+                - summer.shared_renewal[i];
             let v_self = s.extension(traits, mc);
             let l_cap = traits.shoot_max_m * v_self * g_tip;
             if p_tip > c_be_tip && l_cap >= mc.min_flush_m {
@@ -111,8 +108,14 @@ pub fn build_sink_candidates(
                     * (l_cap / traits.fine_shoot_len_m);
 
                 let pa_lat = s.pa + pa_step_eff;
-                let (m_lat_cap, l_lat_full, _) =
-                    traits.lateral_burst(s.pa, l_cap, l_cap, g_lateral, mc);
+                let (m_lat_cap, l_lat_full, _) = traits.lateral_burst(
+                    s.pa,
+                    traits.differentiation(s.order, mc),
+                    l_cap,
+                    l_cap,
+                    g_lateral,
+                    mc,
+                );
                 let (m_full, n_bl) = if pa_lat < 1.0 && l_lat_full >= mc.min_flush_m {
                     (
                         m_lat_cap * (1.0 - relay),
@@ -132,7 +135,7 @@ pub fn build_sink_candidates(
                     0.0
                 };
                 let c_est = (n_fork * n_b + m_full * n_bl) * c_shoot
-                    + a_est * (path_sap_tip[i] + l_est * inv_pipe) * c_path_unit
+                    + a_est * (summer.path_sap_tip[i] + l_est * inv_pipe) * c_path_unit
                     + prim_wood_c;
                 let w = e_k.powf_fixed(mc.gamma) * c_est * v_self;
                 if w > 0.0 {
@@ -170,7 +173,8 @@ pub fn build_sink_candidates(
             let room = n_cap_by_seg[i].saturating_sub(shoots_after_p2[i]);
             if room > 0 {
                 let e_k = ((p_mid - c_be_mid) / traits.p_max).clamp(0.0, 1.0);
-                let c_est = f64::from(room) * (c_shoot + a_f * path_sap_mid[i] * c_path_unit);
+                let c_est =
+                    f64::from(room) * (c_shoot + a_f * summer.path_sap_mid[i] * c_path_unit);
                 let w = e_k.powf_fixed(mc.gamma) * c_est;
                 if w > 0.0 {
                     cands.push(SinkCandidate {
@@ -196,7 +200,7 @@ pub fn build_sink_candidates(
         // peripheral pauperization: pa_epi never rejuvenates below host s.pa).
         if s.dormant_buds >= 1.0 && p_mid > c_be_mid && s.peak_distal_leaf > 0.0 {
             let delta_loss =
-                (1.0 - a_above_summer[i] / s.peak_distal_leaf.max(1e-3)).clamp(0.0, 1.0);
+                (1.0 - summer.a_above_summer[i] / s.peak_distal_leaf.max(1e-3)).clamp(0.0, 1.0);
             let p_wake = traits.branch_activity()
                 * mc.r_wake
                 * s.length
@@ -216,7 +220,9 @@ pub fn build_sink_candidates(
                     let n_be =
                         mc.init_fill_frac * mc.spray_pack * (l_cap_epi / traits.fine_shoot_len_m);
                     let c_est = n_be * c_shoot
-                        + (n_be * a_f) * (path_sap_mid[i] + l_cap_epi * inv_pipe) * c_path_unit;
+                        + (n_be * a_f)
+                            * (summer.path_sap_mid[i] + l_cap_epi * inv_pipe)
+                            * c_path_unit;
                     let w = e_k.powf_fixed(mc.gamma) * c_est * v_epi;
                     if w > 0.0 {
                         cands.push(SinkCandidate {

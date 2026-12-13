@@ -83,8 +83,25 @@ pub struct SummerAssimilate {
     pub path_sap_tip: Vec<f64>,
     pub p_mid: Vec<f64>,
     pub c_be_mid: Vec<f64>,
+    pub shared_renewal: Vec<f64>,
+    junction: Vec<f64>,
+    dominance: f64,
     pub c_gross: f64,
     pub r_maint_due: f64,
+}
+
+impl SummerAssimilate {
+    /// The shared stem supplies water to the junction. Beyond it, resistance
+    /// to elongation builds with lateral reach, sooner high in the crown.
+    /// This response affects flush length only, never gross assimilation.
+    pub fn tip_g(&self, i: usize, arena: &Arena, traits: &Traits, mc: &ModelConstants) -> f64 {
+        let s = &arena.segs[i];
+        let g = traits.hydraulic_g(s.tip_v3()[2], s.path_len, mc);
+        let reach = s.path_len - self.junction[i];
+        let head = 1.0 + 4.0 * (self.junction[i] / traits.height_scale).powi(2);
+        let q = self.dominance * reach * head / traits.shoot_max_m;
+        g * (1.0 / (1.0 + q.powi(8)))
+    }
 }
 
 /// Pass 2a: summer subtree leaf area, peak update before litterfall, top-down sapwood burden,
@@ -119,6 +136,10 @@ pub fn run_pass2a_summer(
     let mut path_sap_mid = vec![0.0f64; n];
     let mut p_mid = vec![0.0f64; n];
     let mut c_be_mid = vec![0.0f64; n];
+    let mut shared_renewal = vec![0.0; n];
+    // Carry the leader junction's path length down each lateral subtree.
+    let mut junction = vec![0.0; n];
+    let dominance = 0.29 * super::trait_curves::smoothstep(0.55, 0.72, traits.apical_control);
     let mut c_gross = 0.0f64;
     let mut r_maint_due = 0.0f64;
 
@@ -140,6 +161,26 @@ pub fn run_pass2a_summer(
         } else {
             path_sap_tip[s.parent as usize]
         };
+        // Apical control sets the leader’s share of renewal. A lateral pays
+        // maintenance along the whole route and full renewal costs
+        // beyond its junction. The actual wood bill stays with the solver.
+        if is_main[i] {
+            junction[i] = s.path_len;
+        } else if s.parent != u32::MAX {
+            let parent = s.parent as usize;
+            shared_renewal[i] = if is_main[parent] {
+                let p = &arena.segs[parent];
+                junction[i] = s.path_len - s.length;
+                // A bud can attach partway along its parent. Subtract the
+                // unused fraction of that segment's sapwood burden.
+                let beyond = ((p.path_len - junction[i]) / p.length.max(mc.eps_div)).clamp(0., 1.);
+                let shared = base_ps - 2. * beyond * (base_ps - path_sap_mid[parent]);
+                traits.apical_control.powi(2) * shared * traits.c_wood_cr() / n_sap
+            } else {
+                junction[i] = junction[parent];
+                shared_renewal[parent]
+            };
+        }
         path_sap_mid[i] = base_ps + 0.5 * s_eff * s.length;
         path_sap_tip[i] = base_ps + s_eff * s.length;
 
@@ -148,7 +189,8 @@ pub fn run_pass2a_summer(
         let l_mid = light.sample(mid);
         let p_mid_i = traits.gross_per_m2(l_mid, mid[2], mid_path, mc);
         let c_be_i = traits.break_even_c(path_sap_mid[i], r_ls, n_sap)
-            * traits.clear_be_mult(mid[2], h_tree, is_main[i], s.drive);
+            * traits.clear_be_mult(mid[2], h_tree, is_main[i], s.drive)
+            - shared_renewal[i];
         c_be_mid[i] = c_be_i;
 
         let a_i = arena.seg_leaf_area(i);
@@ -166,6 +208,9 @@ pub fn run_pass2a_summer(
         path_sap_tip,
         p_mid,
         c_be_mid,
+        shared_renewal,
+        junction,
+        dominance,
         c_gross,
         r_maint_due,
     }
@@ -233,12 +278,12 @@ pub fn run_pass2b_turnover(
         if arena.segs[i].terminal_alive() {
             let tip = arena.segs[i].tip_v3();
             let l_tip = light.sample(tip);
-            let g_tip = traits.hydraulic_g(tip[2], arena.segs[i].path_len, mc);
+            let g_tip = summer.tip_g(i, arena, traits, mc);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], arena.segs[i].path_len, mc);
             let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap)
                 * traits.clear_be_mult(tip[2], h_tree, summer.is_main[i], arena.segs[i].drive);
             let l_cap = traits.shoot_max_m * arena.segs[i].extension(traits, mc) * g_tip;
-            if p_tip <= c_be_tip || l_cap < mc.min_flush_m {
+            if p_tip <= c_be_tip - summer.shared_renewal[i] || l_cap < mc.min_flush_m {
                 arena.segs[i].flags &= !FLAG_TERMINAL_ALIVE;
             }
         }
