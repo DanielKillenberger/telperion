@@ -180,9 +180,13 @@ pub fn hierarchy_from_curve(
             0.0005
         };
         let parent = run.parent;
-        let raw_c = 0.035 * len * (len / (20.0 * r)).sqrt() / e.sqrt();
-        let cap_c = 0.25 * (len + 0.2);
-        let compliance = (raw_c / (1.0 + raw_c / cap_c)) as f32;
+        let compliance = if run.root {
+            0.0
+        } else {
+            let raw_c = 0.035 * len * (len / (20.0 * r)).sqrt() / e.sqrt();
+            let cap_c = 0.25 * (len + 0.2);
+            (raw_c / (1.0 + raw_c / cap_c)) as f32
+        };
         let frequency = bound(1.2 * e.sqrt() * (r / 0.03).sqrt() / (len + 0.35), 0.6, 6.5) as f32;
         let phase =
             ((p0.x * 1.37 + p0.z * 2.11 + p0.y * 0.73).rem_euclid(std::f64::consts::TAU)) as f32;

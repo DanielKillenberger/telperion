@@ -41,6 +41,7 @@ pub fn extent(tree: &Tree, height: f64, params: &SurfaceParams) -> Result<WoodEx
     }
     let distance = rings::distances(tree)?;
     let rounds = angular::Rounds::new(segments(params), params)?;
+    let collars = buttress::trunk_collars(tree, height.max(1e-6), params);
     let at = rings::Swept {
         tree,
         height: height.max(1e-6),
@@ -48,6 +49,7 @@ pub fn extent(tree: &Tree, height: f64, params: &SurfaceParams) -> Result<WoodEx
         paths: &paths,
         distance: &distance,
         rounds: &rounds,
+        collars: &collars,
     };
     let ordered = rings::rank(at, &mut rings::Scratch::new(at.longest()?)?)?;
     let rings = ordered.iter().map(|o| (at.rings(o.0), at.sides(o.1)));
@@ -332,16 +334,18 @@ pub(super) struct Ring<'a> {
     pub(super) params: &'a SurfaceParams,
     pub(super) height: f64,
     pub(super) angular: &'a [angular::Angular],
+    pub(super) collars: &'a [TrunkCollar],
 }
 
 /// A run's vertices, ring by ring, then its two caps where `caps` asks. A
-/// vertex of wood other than a `trunk`'s below the ground is set onto it
-/// (fn-301, surface clearance); a trunk's buried foot stays below it.
+/// vertex of wood other than a `trunk` or `root` run below the ground is set
+/// onto it (fn-301, surface clearance); a trunk's buried foot and surface root
+/// runs stay below it.
 pub(super) fn emit_run(
     samples: &[Sample],
     frame: &[(Vec3, Vec3)],
     ring: Ring,
-    (shape, trunk): (Option<&crate::tree::Section>, bool),
+    (shape, trunk, root): (Option<&crate::tree::Section>, bool, bool),
     caps: bool,
     mut emit: impl FnMut([f32; 3], [f32; 2]),
 ) -> Result<()> {
@@ -349,13 +353,14 @@ pub(super) fn emit_run(
         params,
         height,
         angular,
+        collars,
     } = ring;
     let mut vertex = |p: Vec3, coord: [f32; 2]| {
         let mut xyz = [p.x as f32, p.y as f32, p.z as f32];
         if !xyz.iter().all(|v| v.is_finite()) {
             return Err(Error::InvalidInput("surface float32 position overflow"));
         }
-        if !trunk {
+        if !trunk && !root {
             clear(&mut xyz);
         }
         emit(xyz, coord);
@@ -373,11 +378,22 @@ pub(super) fn emit_run(
         let (normal, binormal) = frame[i];
         let phase = std::f64::consts::TAU * params.twist_rate * (s.d / height);
         let relief = section::fluting(s.r, params.lobe_depth);
+        let load = if root {
+            section::root_oval_load(s.r, s.p.y)
+        } else {
+            section::oval_load(s.r, params.lobe_depth)
+        };
         for sample in angular {
             let radial = normal * sample.cos + binormal * sample.sin;
-            let around_y = binormal.y * sample.cos - normal.y * sample.sin;
-            let oval = section::oval(s.r, params.lobe_depth, radial.y, around_y).0;
-            let width = s.r * ((1.0 + relief * (sample.profile(params, phase) - 1.0)) * oval);
+            let around = binormal * sample.cos - normal * sample.sin;
+            let oval = section::oval_with_load(load, radial.y, around.y).0;
+            let b_m = if trunk && !collars.is_empty() {
+                buttress::eval(collars, s.p.y, radial, around).0
+            } else {
+                0.0
+            };
+            let width =
+                (s.r + b_m) * ((1.0 + relief * (sample.profile(params, phase) - 1.0)) * oval);
             vertex(s.p + radial * width, [s.d as f32, sample.angle as f32])?;
         }
     }

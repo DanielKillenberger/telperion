@@ -88,6 +88,18 @@ impl LandscapeTree {
         };
         closure * (0.35 + 0.65 * ground::smoothstep(10.0, 50.0, self.age))
     }
+
+    /// Safe horizontal root reach in metres on the valley terrain mesh so no
+    /// surface root floats more than 3 cm above sloped ground.
+    pub fn safe_root_reach_m(&self) -> f64 {
+        stand::safe_root_reach_m(self)
+    }
+
+    /// Smoothly retracts `family.traits.roots` on sloped valley sites so no
+    /// surface root floats more than 3 cm above the terrain mesh.
+    pub fn apply_slope_root_retraction(&self, family: &mut telperion_core::Family) {
+        stand::apply_slope_root_retraction(self, family);
+    }
 }
 
 /// The valley's golden hour: a low rich golden sun raking down the gorge, a

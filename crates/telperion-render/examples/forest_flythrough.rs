@@ -66,6 +66,7 @@ fn grow_one(tree: LandscapeTree) -> Result<Grown, String> {
     let mut family = family_of(tree.stand).parameters();
     family.skeleton.seed = tree.seed;
     family.age = tree.age;
+    tree.apply_slope_root_retraction(&mut family);
     let mut session = GrowthSession::begin(family.clone()).map_err(|e| e.to_string())?;
     session.grow_to(tree.age).map_err(|e| e.to_string())?;
     let coarse = session

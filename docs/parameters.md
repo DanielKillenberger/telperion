@@ -4486,3 +4486,74 @@ Annual recovery toward the lateral pitch in shade, in radians per unit of vertic
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 38, as invalid value `limbLift`
 - blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+## `/traits/roots`
+
+### `/traits/roots/plate`
+
+Share of stem bending capacity carried by surface lateral roots; dormant at zero.
+
+- real, -, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 0, as invalid value `plate`
+- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+
+### `/traits/roots/count`
+
+Real-valued count of major surface lateral roots leaving the collar.
+
+- real, -, [0, 16], default 6.5
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 1, as invalid value `count`
+- dormant: `plate` above zero
+- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+
+### `/traits/roots/buttress`
+
+Section height-over-width ratio at the trunk collar minus one (0 round, >0 fluted buttress).
+
+- real, -, [0, 30], default 1
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 2, as invalid value `buttress`
+- dormant: `plate` above zero
+- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+
+### `/traits/roots/exposure`
+
+Surface root exposure along the lateral outside the collar (0 buried past collar, 1 high riding); collar buttress stays anchored 0.6a below ground per the emitter rule.
+
+- real, -, [0, 1], default 0.5
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 3, as invalid value `exposure`
+- dormant: `plate` above zero
+- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+
+### `/traits/roots/reach`
+
+Nominal lateral length from the collar in collar radii. Each root enters the soil before its tip.
+
+- real, collar radii, [0, 40], default 7
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 4, as invalid value `reach`
+- dormant: `plate` above zero
+- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+
+### `/traits/roots/sinuosity`
+
+Horizontal heading wander amplitude and gentle vertical undulation along surface roots.
+
+- real, rad, [0, 1.5], default 0.35
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 5, as invalid value `sinuosity`
+- dormant: `plate` above zero
+- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+
+### `/traits/roots/forking`
+
+Expected area-conserving fork sites per 1.2 metres of surface root run.
+
+- real, 1/1.2m, [0, 3], default 0.6
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 6, as invalid value `forking`
+- dormant: `plate` above zero
+- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.

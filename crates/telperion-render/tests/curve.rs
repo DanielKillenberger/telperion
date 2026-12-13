@@ -92,6 +92,17 @@ fn compare(
         let q = &cpu.normals[c * 3..c * 3 + 3];
         gap = gap.max((0..3).map(|k| (v[k] - p[k]).abs()).fold(0.0, f32::max));
         cosine = cosine.min(v[3] * q[0] + v[4] * q[1] + v[5] * q[2]);
+        if curve.runs[v[9].to_bits() as usize].root {
+            // Check the bark's cylinder coordinates in metres, including
+            // the wrap triangle where the angles may differ by a turn.
+            let (s, t) = cpu.coords[c * 2 + 1].sin_cos();
+            let (u, w) = v[7].sin_cos();
+            let arc = (s * cpu.radii[c] - u * v[8]).hypot(t * cpu.radii[c] - w * v[8]);
+            assert!(
+                arc < 1e-3 && (v[6] - cpu.coords[c * 2]).abs() < 1e-3,
+                "root bark differs at vertex {g}, arc error {arc} m"
+            );
+        }
     }
     assert!(gap < 1e-3, "a vertex stands {gap} m from the reference's");
     assert!(
@@ -289,6 +300,7 @@ fn unused_lobe_depth_does_not_change_device_subdivision() {
             first: 0,
             count: 2,
             trunk: true,
+            root: false,
             parent: u32::MAX,
             section: None,
             largest_radius: 0.25,
@@ -341,6 +353,7 @@ fn nearly_vertical_rings_follow_the_cpu_oval_bound() {
                 first: 0,
                 count: 2,
                 trunk: true,
+                root: false,
                 parent: u32::MAX,
                 section: None,
                 largest_radius: radius,
@@ -351,5 +364,42 @@ fn nearly_vertical_rings_follow_the_cpu_oval_bound() {
         compare(&renderer, &mesh.curve, &camera, SIZE, 1.0);
         // Two rings and their cap centres.
         assert_eq!(renderer.curve_report().unwrap().vertices, 2 * (sides + 1));
+    }
+}
+
+/// CPU vs GPU vertex position, analytical normal, and bark parity on trees with
+/// sculpted trunk-to-root buttresses, verified at close-up collar views covering
+/// both ground buttress ribs/valleys and the unmodulated upper bole.
+#[test]
+fn trunk_buttress_rings_match_cpu_reference_on_device() {
+    let Some(gpu) = gpu() else { return };
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    for id in ["oregon-white-oak", "telperion"] {
+        let mut family = Preset::from_id(id).unwrap().parameters();
+        family.age = family.age.min(40.0);
+        family.skeleton.seed = 1;
+        let mesh = executor::grow(&family)
+            .unwrap()
+            .expansion()
+            .unwrap()
+            .mesh()
+            .unwrap();
+        let curve = mesh.curve.clone();
+        assert!(!curve.collars.is_empty(), "{id} must carry trunk collars");
+        renderer.submit(&mesh).unwrap();
+        let camera = Camera {
+            position: telperion_core::math::Vec3::new(2.2, 1.1, 2.2),
+            target: telperion_core::math::Vec3::new(0.0, 0.35, 0.0),
+            field_of_view: 38.0,
+            near: 0.05,
+            far: 200.0,
+        };
+        // First frame sizes feedback; second frame verifies exact scale-1 parity.
+        render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+        render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+        let report = renderer.curve_report().unwrap();
+        assert_eq!(report.overrun, 0, "{id} collar view: over budget");
+        let summary = compare(&renderer, &curve, &camera, SIZE, report.scale);
+        println!("{id} buttress collar parity: {summary}");
     }
 }

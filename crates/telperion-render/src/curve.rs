@@ -9,7 +9,10 @@ use crate::programs::Program;
 use crate::{device::Gpu, Camera};
 use telperion_core::{
     math::Vec3,
-    surface::{Curve, Demand, Viewer, CLUSTER_WORDS, POINT_WORDS, RIBBON, SECTION_FLOATS},
+    surface::{
+        Curve, Demand, TrunkCollar, Viewer, CLUSTER_WORDS, MAX_TRUNK_COLLARS, POINT_WORDS, RIBBON,
+        SECTION_FLOATS,
+    },
 };
 
 mod draw;
@@ -87,6 +90,7 @@ pub(crate) struct CurveGpu {
     demand: Demand,
     shape: [f32; 4],
     lobes: u32,
+    collars: Vec<TrunkCollar>,
     /// The buffers both views write in turn, and each view's own.
     shared: Option<Shared>,
     pub(crate) camera: Option<Target>,
@@ -163,6 +167,12 @@ impl CurveGpu {
                 0.0,
             ],
             lobes: curve.lobes,
+            collars: curve
+                .collars
+                .iter()
+                .copied()
+                .take(MAX_TRUNK_COLLARS)
+                .collect(),
             shared: None,
             camera: None,
             sun: None,
@@ -445,9 +455,9 @@ impl CurveGpu {
         }
     }
 
-    fn config(&self, t: &Target, v: &Viewer) -> [u32; 52] {
+    fn config(&self, t: &Target, v: &Viewer) -> [u32; 180] {
         let f = |x: f64| (x as f32).to_bits();
-        let mut c = [0u32; 52];
+        let mut c = [0u32; 180];
         c[..4].copy_from_slice(&[f(v.eye.x), f(v.eye.y), f(v.eye.z), f(v.near)]);
         let d = v.forward;
         c[4..8].copy_from_slice(&[f(d.x), f(d.y), f(d.z), f(v.pixels_per_metre)]);
@@ -465,11 +475,21 @@ impl CurveGpu {
         let groups = self.count.div_ceil(256).max(1);
         let row = groups.min(65535);
         c[44..48].copy_from_slice(&[row, groups, f(RIBBON), self.point_slice as u32]);
-        c[48..51].copy_from_slice(&[
+        let collar_count = self.collars.len().min(MAX_TRUNK_COLLARS);
+        c[48..52].copy_from_slice(&[
             t.vertex_slice as u32,
             t.index_slice as u32,
             t.record_slice as u32,
+            collar_count as u32,
         ]);
+        for (k, col) in self.collars.iter().take(MAX_TRUNK_COLLARS).enumerate() {
+            let base = 52 + 4 * k;
+            c[base] = col.dir_x.to_bits();
+            c[base + 1] = col.dir_z.to_bits();
+            c[base + 2] = col.sharpness.to_bits();
+            c[base + 3] = col.amplitude.to_bits();
+            c[116 + 4 * k] = col.rise.to_bits();
+        }
         c
     }
 }

@@ -94,7 +94,8 @@ pub(crate) fn select() -> String {
 
 pub(crate) fn curve() -> String {
     format!(
-        "{}\n{}\n{}\n{}",
+        "{}\n{}\n{}\n{}\n{}",
+        include_str!("shaders/collar.wgsl"),
         include_str!("shaders/ribbon.wgsl"),
         include_str!("shaders/curve.wgsl"),
         include_str!("shaders/curve_walk.wgsl"),
@@ -109,6 +110,7 @@ pub(crate) fn forest_pack() -> String {
 pub(crate) fn forest_curve() -> String {
     concat!(
         include_str!("shaders/ribbon.wgsl"),
+        include_str!("shaders/collar.wgsl"),
         include_str!("shaders/forest_curve.wgsl")
     )
     .to_string()

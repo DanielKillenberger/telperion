@@ -73,6 +73,10 @@ describe("a tree built with motion", () => {
     expect(poses).not.toEqual(rest);
     expect(poses.every(Number.isFinite)).toBe(true);
     expect(motion.poses()).toBe(poses);
+    // Surface-rooted trunks ground-anchor below grade (dir[3] < 0): y <= 0 stays stationary in wind.
+    expect(poses[15]).toBeLessThan(0);
+    const buried = deformPoint(poses, 0, [0.25, -0.05, 0.1]);
+    expect(Math.hypot(buried[0] - 0.25, buried[1] + 0.05, buried[2] - 0.1)).toBeLessThan(1e-5);
 
     motion.setWind(0);
     expect(motion.settled()).toBe(true);

@@ -74,7 +74,7 @@ fn clears_flight(track: &[(f64, f64)], x: f64, z: f64) -> bool {
 /// Check the rim on smooth faces and where it crosses mesh edges. A
 /// sharp crease between two triangles can dip below both adjacent samples.
 /// The terrain splits each cell along x + z = constant.
-fn support(x: f64, z: f64, root: f64) -> (f64, f64) {
+pub(super) fn support(x: f64, z: f64, root: f64) -> (f64, f64) {
     let center = mesh_height(x, z);
     let (mut low, mut high) = (center, center);
     let mut sample = |dx: f64, dz: f64| {
@@ -116,6 +116,55 @@ fn support(x: f64, z: f64, root: f64) -> (f64, f64) {
         }
     }
     (low, high)
+}
+
+/// Largest horizontal radius (metres) around `tree` where `tree.position.y`
+/// stays within 2.5 cm of the lowest valley terrain triangle in that disc,
+/// guaranteeing no surface root bottom floats more than 3 cm above terrain.
+pub(super) fn safe_root_reach_m(tree: &LandscapeTree) -> f64 {
+    const MAX_PROBE_M: f64 = 6.0;
+    const STEP_M: f64 = 0.25;
+    const MAX_CLEARANCE_M: f64 = 0.025;
+    let p = tree.position;
+    let mut prev_r = tree.root_radius_m();
+    let mut prev_drop = p.y - support(p.x, p.z, prev_r).0;
+    if prev_drop > MAX_CLEARANCE_M {
+        return 0.0;
+    }
+    let mut r = prev_r + STEP_M;
+    while r <= MAX_PROBE_M {
+        let drop = p.y - support(p.x, p.z, r).0;
+        if drop > MAX_CLEARANCE_M {
+            let span = (drop - prev_drop).max(1e-9);
+            let t = ((MAX_CLEARANCE_M - prev_drop) / span).clamp(0.0, 1.0);
+            return prev_r + t * (r - prev_r);
+        }
+        prev_r = r;
+        prev_drop = drop;
+        r += STEP_M;
+    }
+    MAX_PROBE_M
+}
+
+/// Smoothly retracts `family.traits.roots` on sloped valley sites so surface
+/// roots stay grounded within 3 cm of the terrain mesh in Phase 1.
+pub(super) fn apply_slope_root_retraction(
+    tree: &LandscapeTree,
+    family: &mut telperion_core::Family,
+) {
+    let reach = family.traits.roots.reach;
+    if family.traits.roots.plate <= 0.0 || reach <= 0.0 {
+        return;
+    }
+    let safe_m = safe_root_reach_m(tree);
+    // Conservative collar radius bound across all four valley stands up to mature age,
+    // dividing by `MAX_ROOT_REACH_VAR = 1.28` so the longest per-root reach stays inside `safe_m`.
+    let r0_bound = (0.012 * tree.age.max(1.0).powf(0.85)).max(0.05);
+    let max_reach_radii = ((safe_m / r0_bound - 0.90) / 1.28).max(0.0);
+    let factor = (max_reach_radii / reach).clamp(0.0, 1.0);
+    family.traits.roots.reach *= factor;
+    let plate_fade = smoothstep(0.0, 1.5, family.traits.roots.reach);
+    family.traits.roots.plate *= plate_fade;
 }
 
 /// Seat the downhill flare just under the actual ground triangles. Refuse

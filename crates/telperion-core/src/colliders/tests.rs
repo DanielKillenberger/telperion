@@ -20,6 +20,7 @@ fn run(first: u32, count: u32, parent: u32, largest_radius: f64) -> CurveRun {
         first,
         count,
         trunk: parent == u32::MAX,
+        root: false,
         parent,
         section: None,
         largest_radius,
