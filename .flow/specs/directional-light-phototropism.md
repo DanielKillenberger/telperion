@@ -50,8 +50,8 @@ even a neighbour.
 
 No preset value and no parameter changes. `ExternalCanopy::gap` stays. The
 tree's own leaves give no side signal: the gradient reads them. The signal
-has no vertical part. Twig orientation still reads the gradient alone. fn-16
-is not merged here. No version or changelog change.
+has no vertical part. Twig orientation still reads the gradient alone. No
+change to fn-16's solids. No version or changelog change.
 
 ## Decision Context
 
@@ -61,7 +61,10 @@ line, because fn-16 is an open pull request (#195) and the law is built on
 master so either can merge first. Measured on a local merge of this
 branch into fn-16 at f9d370b14: the only conflict is the one fn-16 already
 has with master (`sinks.rs`, the wake rule), and with that one resolved the
-merge builds and the alcove leans, with no other edit.
+merge builds and the alcove leans, with no other edit. fn-16 then landed
+first (#195, 13 Dec 2026); master merged into this branch with no conflict,
+and the alcove is now a test here on fn-16's solids (RESULT.md, "After
+fn-16 landed").
 
 **One cast.** A point beyond the lattice already had its light cast on the
 nine sky rays through what stands outside the tree, inside `sample_field`.

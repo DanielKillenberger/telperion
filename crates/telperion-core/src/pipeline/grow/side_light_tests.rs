@@ -4,7 +4,7 @@ use super::propose::{plan_proposals, CandPlan};
 use super::rng::V3;
 use super::sinks::{light_pull, SinkCandidate, SinkKind};
 use super::traits::ModelConstants;
-use super::GrowthSession;
+use super::{GrowthSession, Occluder, Solid};
 use crate::presets::Preset;
 
 /// An opaque slab eight metres up, over the root and everything to one side
@@ -192,6 +192,45 @@ fn no_shoot_of_a_tree_that_does_not_seek_light_reads_its_side() {
     assert_eq!(tree.traits().phototropic_share(0), 1.);
     let branch = tree.traits().phototropic_share(1);
     assert!(branch > 0.5 && branch < 1., "{branch}");
+}
+
+/// The owner's alcove: an opaque wall whose face stands 1.5 m behind the
+/// tree and an opaque roof 4.5 to 5.5 m up that reaches 1.5 m in front of it.
+fn alcove() -> Vec<Occluder> {
+    let opaque = |centre, half| Occluder {
+        solid: Solid::cuboid([0.; 3], 0., centre, half, 0.),
+        attenuation: f64::INFINITY,
+    };
+    vec![
+        opaque([-2., 4., 0.], [0.5, 4., 20.]),
+        opaque([0., 5., 0.], [1.5, 0.5, 20.]),
+    ]
+}
+
+#[test]
+fn a_beech_in_a_solid_alcove_leans_out_from_its_first_years() {
+    let mut open = sapling(Preset::EuropeanBeech, None);
+    let mut lit = sapling(Preset::EuropeanBeech, None);
+    let mut blind = sapling(Preset::EuropeanBeech, Some(0.));
+    lit.set_occluders(alcove());
+    blind.set_occluders(alcove());
+    for (age, least) in (3..=5).zip([0.03, 0.05, 0.08]) {
+        for tree in [&mut open, &mut lit, &mut blind] {
+            tree.grow_to(age);
+        }
+        let x = [&open, &lit, &blind].map(|t| leader(t)[0]);
+        eprintln!(
+            "alcove {age}: open {:+.4} lit {:+.4} blind {:+.4} m, crown {:+.4}",
+            x[0],
+            x[1],
+            x[2],
+            lit.crown_summary().center[0]
+        );
+        assert!(x[1] - x[0] > least && x[1] - x[2] > least, "{age}");
+    }
+    // Solids shut the same six rays the slab does.
+    let side = lit.last_light().side_light(leader(&lit));
+    assert!((side[0] - 1.).abs() < 1e-9 && side[1].abs() < 1e-9);
 }
 
 #[test]

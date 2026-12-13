@@ -59,6 +59,22 @@ fn-16's cut meeting master's wood strain store (#193):
 when it takes master. The other three pass, and the wall test's crowns
 still move away (-0.37, -0.49, -0.69 m at seeds 1001, 42, 123).
 
+## After fn-16 landed (13 Dec 2026)
+
+fn-16 merged to master as #195 (`ae0ec1115`) and master was merged into
+this branch at `2dc5c33bd` with no conflict and no edit to the law:
+`sky_beyond` now holds fn-16's open-sky test and its loop over the solids.
+The alcove is a test on this branch,
+`a_beech_in_a_solid_alcove_leans_out_from_its_first_years`, on fn-16's
+opaque `Occluder`s. It prints the table's numbers: stem tip +0.066, +0.121
+and +0.197 m at ages 3, 4 and 5 (open +0.020, +0.041, +0.095; phototropism
+0 +0.013, +0.022, +0.044), crown centre +0.012, +0.031, +0.054 m, signal
+`[1, 0]` at the tip. fn-16's four `environment` tests pass here, the cut
+test among them: it landed with the wood strain store answered. The wall
+test's crowns move -0.37, -0.49 and -0.69 m as before. #198's
+`PARAMETERS_REVISION` fingerprints the generated catalogue, so the one
+changed parameter description moves it to `dceac1e635ed60c2`.
+
 ## This branch alone: a spheroid neighbour (`side_light_probe`)
 
 The test slab shuts the same six rays as the alcove. Stem tip x at age 5:
