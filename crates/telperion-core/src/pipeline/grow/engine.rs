@@ -178,6 +178,7 @@ impl GrowthSession {
             let Some(pass) = pass else {
                 return Ok(total);
             };
+            compact_dead(&mut self.arena, &mut self.strain);
             self.stocks = compute_arena_stocks(&self.arena, &self.traits);
             total.severed += pass.severed;
             total.removed_segments += pass.removed_segments;
@@ -467,11 +468,7 @@ impl GrowthSession {
             s.wound >>= 1;
         }
         if p2b.live_count > 0 && p2b.detached_count * 4 > p2b.live_count {
-            // Compact in the arena's stable order. New segments form a suffix
-            // whose initial strain is zero and is appended by the creep pass.
-            let mut old = self.arena.segs.iter();
-            self.strain.retain(|_| old.next().unwrap().alive());
-            self.arena.compact_dead();
+            compact_dead(&mut self.arena, &mut self.strain);
         }
 
         let new_stocks = compute_arena_stocks(&self.arena, traits);
@@ -537,4 +534,13 @@ pub fn grow_closed_loop(traits: &Traits, mc: &ModelConstants, seed: u64, age: u3
     let mut session = GrowthSession::begin(*traits, *mc, seed);
     session.grow_to(age);
     session.into_grown()
+}
+
+/// Drops dead segments and their wood strain together, in the arena's stable
+/// order. New segments form a suffix whose initial strain is zero and is
+/// appended by the creep pass.
+fn compact_dead(arena: &mut Arena, strain: &mut Vec<[f32; 3]>) {
+    let mut old = arena.segs.iter();
+    strain.retain(|_| old.next().unwrap().alive());
+    arena.compact_dead();
 }

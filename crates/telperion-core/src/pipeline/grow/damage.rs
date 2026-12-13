@@ -217,8 +217,9 @@ fn hand_on(segs: &mut [Segment], ends: &[usize]) {
 
 /// One pass of a cut against the tree as `pose` draws it. `None` where the
 /// region meets no living wood, which leaves the arena untouched. Else the
-/// wood inside is gone, the arena compact, `reserve` scaled by the sapwood
-/// that survives, and `ended` holds the keys of the ends the cut has left.
+/// wood inside is dead and left for the caller to compact, `reserve` scaled
+/// by the sapwood that survives, and `ended` holds the keys of the ends the
+/// cut has left.
 pub(super) fn sever(
     arena: &mut Arena,
     pose: &SaggedPose,
@@ -273,7 +274,6 @@ pub(super) fn sever(
     ended.extend(ends.iter().map(|&i| arena.segs[i].key));
     wound(&mut arena.segs, &faces);
     hand_on(&mut arena.segs, &ends);
-    arena.compact_dead();
     let lost = *reserve * (1.0 - sapwood(arena) / sapwood_before.max(f64::MIN_POSITIVE));
     out.removed_reserve = lost.clamp(0.0, *reserve);
     *reserve -= out.removed_reserve;
