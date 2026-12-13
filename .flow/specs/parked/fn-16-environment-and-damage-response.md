@@ -48,9 +48,15 @@ crates/telperion-core/src/pipeline/grow/
   light.rs                   occluder optical depth beside the neighbours' on all
                              nine sky rays and on samples outside the lattice.
   arena.rs                   Segment.wound: u8 in a spare padding byte; FLAG_SEVERED.
-  sinks.rs pass2.rs
-  propose.rs traits.rs       three response terms, each exactly zero on an uncut tree.
+  sinks.rs propose.rs
+  traits.rs                  wound release and reiteration, each exactly zero on an
+                             uncut tree. Promotion is applied by damage.rs at the cut.
+  convert.rs                 names the stem apices a cut ended (Tree::severed), which
+                             foliage/rosette.rs draws no crown on.
   environment_tests.rs  new
+
+crates/telperion-render/examples/environment_scenarios.rs
+                        new  R14's paired runs, timings and panels.
 ```
 
 A cut is tested against the drawn summer pose (the sag pass at full leaf load). An axis is severed where its centreline first enters the region. The wood beyond that point goes, with every branch attached to it. The severed segment keeps the cohorts and dormant buds of the share that stays. The arena is compacted, the stocks restated, and the reserve scaled by the share of sapwood carbon that survives.
@@ -101,12 +107,18 @@ Invariance, determinism and evidence:
 - **Depends on growth over time.** fn-11's first implementation was removed by fn-181 on 2026-10-02. The one cycle that replaced it (fn-384) and its incremental session (fn-387) are on `master`, so the dependency is met.
 - **Host calls, 13 Dec 2026.** Keep lateral promotion, which a topped conifer needs. Scale the reserve with the surviving sapwood. Accept weak regrowth from a stump as a recorded limit until the model has a root reserve.
 - **Consumer scope.** Core first; the browser surfaces follow once the owner has seen the stills.
+- **Built, 13 Dec 2026.** Four things the build settled, for the host to confirm or overrule.
+  - *Promotion happens at the cut.* `damage.rs` hands the order on when the wood is severed, so `pass2.rs` is untouched and no yearly pass reads a cut.
+  - *R7 and `FLAG_SEVERED`.* The wood within one metre of a cut end along its own axis is flagged, whole survivors included, so a sprout there repeats the axis. R7's bit-for-bit list holds; `flags` gains that one bit beside `wound` and a promoted `order`.
+  - *A stump bears no rosette.* The first date palm stills drew a dead stump under a full crown of fronds, because the rosette is drawn at every stem apex from the family's table. A stem apex a cut ended now bears none (`Tree::severed`). Leaf bases stay on the stump. Nothing changes on a tree never cut.
+  - *A dead tree still refuses an unsound occluder* (R6), checked before the year is skipped.
+- **Recorded limits.** `SCENARIOS.md` lists seven. Two bear on the contract: a cut tests the wood's centreline in the grown pose, so leaves on wood that stays may reach into the region; and a rosette palm's drawn stem stands below its grown stem by the establishment drop, so its stump is drawn lower than the cut plane (8.02 m cut, 6.83 m drawn).
 
 ## Requirement coverage
 
 | Requirement | Where |
 |---|---|
-| R4–R6 | `solid.rs`, `light.rs`, `occluder_*` tests |
-| R7–R11 | `damage.rs`, `arena.rs`, `sinks.rs`, `pass2.rs`, `propose.rs`, `cut_*` tests |
+| R4–R6 | `solid.rs`, `light.rs`, `engine.rs`, `occluder_*` tests |
+| R7–R11 | `damage.rs`, `arena.rs`, `sinks.rs`, `propose.rs`, `convert.rs`, `foliage/rosette.rs`, `cut_*` tests |
 | R12–R13 | `occluder_*` and `cut_*` tests, `competition_*` unchanged |
-| R14 | `.flow/evidence/fn-16-environment-and-damage-response/SCENARIOS.md` |
+| R14 | `.flow/evidence/fn-16-environment-and-damage-response/SCENARIOS.md`, `sheets.sh` and six sheets beside it |
