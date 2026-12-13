@@ -290,13 +290,24 @@ export function TraitColorPicker({
 export function SceneColorPicker({
   triple,
   scene,
+  baseline,
   change,
 }: {
   triple: SceneColorTriple;
   scene: SceneRow;
+  baseline?: SceneRow;
   change: (patch: SceneRow) => void;
 }) {
   const value: Rgb = [scene[triple.redKey], scene[triple.greenKey], scene[triple.blueKey]];
+  const hasBaseline = baseline !== undefined
+    && Number.isFinite(baseline[triple.redKey])
+    && Number.isFinite(baseline[triple.greenKey])
+    && Number.isFinite(baseline[triple.blueKey]);
+  const isChanged = hasBaseline && (
+    value[0] !== baseline[triple.redKey]
+    || value[1] !== baseline[triple.greenKey]
+    || value[2] !== baseline[triple.blueKey]
+  );
   const help = (
     <details className="help">
       <summary>{triple.hdr ? "HDR linear radiance" : "linear reflectance"}</summary>
@@ -313,6 +324,12 @@ export function SceneColorPicker({
     label={triple.label}
     mode={triple.hdr ? "hdr" : "reflectance"}
     value={value}
+    changed={isChanged}
+    onReset={hasBaseline ? () => change({
+      [triple.redKey]: baseline[triple.redKey],
+      [triple.greenKey]: baseline[triple.greenKey],
+      [triple.blueKey]: baseline[triple.blueKey],
+    }) : undefined}
     maxIntensity={triple.max}
     onChange={next => {
       if (!next) return;

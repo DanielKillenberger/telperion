@@ -174,7 +174,7 @@ describe("catalogue RGB triple discovery", () => {
     expect(tripleById("/supernatural/light").label).toBe("light");
   });
 
-  it("refuses incomplete or mismatched triples", () => {
+  it("refuses incomplete, mismatched, mixed-convention, or open-bound triples", () => {
     const bark = tripleById("/material/bark");
     // Missing blue channel stays ungrouped
     expect(groupColorControls([bark.red, bark.green]).every(i => i.kind === "row")).toBe(true);
@@ -187,6 +187,20 @@ describe("catalogue RGB triple discovery", () => {
       row: { ...c.row, low: 100, high: 2000, unit: "kg/m3" },
     }));
     expect(groupColorControls(outOfRange).every(i => i.kind === "row")).toBe(true);
+    // Mixed camelCase + nested segment paths are not siblings and must never group
+    const mixed: Control[] = [
+      { ...bark.red, id: "/material/fooRed", row: { ...bark.red.row, path: "/material/fooRed" } },
+      { ...bark.green, id: "/material/foo/green", row: { ...bark.green.row, path: "/material/foo/green" } },
+      { ...bark.blue, id: "/material/fooBlue", row: { ...bark.blue.row, path: "/material/fooBlue" } },
+    ];
+    expect(groupColorControls(mixed)).toHaveLength(3);
+    expect(groupColorControls(mixed).every(i => i.kind === "row")).toBe(true);
+    // Open lower bound (lowOpen: true) refuses 0 and must not group into a color picker
+    const openLow: Control[] = [bark.red, bark.green, bark.blue].map(c => ({
+      ...c,
+      row: { ...c.row, lowOpen: true },
+    }));
+    expect(groupColorControls(openLow).every(i => i.kind === "row")).toBe(true);
   });
 });
 
@@ -210,6 +224,19 @@ describe("HDR scene lighting decomposition & discovery", () => {
     });
     expect(withHaze[0]).toMatchObject({ kind: "color", id: "haze", hdr: true, max: 10 });
     expect(withHaze[1]).toEqual({ kind: "number", key: "hazeDistance" });
+
+    // Dynamic HDR triple retains HDR classification when intensity drops below 1
+    const hdrIds = new Set<string>();
+    const fillHigh = groupSceneKeys(["fillRed", "fillGreen", "fillBlue"], {
+      fillRed: 3, fillGreen: 2, fillBlue: 1,
+    }, hdrIds);
+    expect(fillHigh[0]).toMatchObject({ kind: "color", id: "fill", hdr: true, max: 10 });
+    if (fillHigh[0].kind === "color" && fillHigh[0].hdr) hdrIds.add(fillHigh[0].id);
+
+    const fillLow = groupSceneKeys(["fillRed", "fillGreen", "fillBlue"], {
+      fillRed: 0.9, fillGreen: 0.6, fillBlue: 0.3,
+    }, hdrIds);
+    expect(fillLow[0]).toMatchObject({ kind: "color", id: "fill", hdr: true, max: 10 });
   });
 
   it("preserves HDR intensity > 1 when picking chromaticity and scales exact ratios", () => {
@@ -394,5 +421,12 @@ describe("rendered DOM guarantees (Studio, Dials, Lighting)", () => {
     // 26 total fields - 5*3 color channels = 11 scalar numeric inputs
     expect(html.match(/type="number"/g)).toHaveLength(11);
     expect(html).not.toMatch(/sun red|sky zenith red|ground red/i);
+    expect(html).not.toContain('aria-label="reset sun"');
+
+    // Changing a scene color relative to defaults displays its changed/reset button
+    const editedScene: SceneRow = { ...FULL_SCENE, sunRed: 5.6, sunGreen: 2.6, sunBlue: 1.1 };
+    const editedHtml = render(createElement(Lighting, { scene: editedScene, defaults: FULL_SCENE, change: () => {} }));
+    expect(editedHtml).toContain('aria-label="reset sun"');
+    expect(editedHtml).not.toContain('aria-label="reset ground"');
   });
 });

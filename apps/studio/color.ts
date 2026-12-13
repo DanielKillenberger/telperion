@@ -193,12 +193,13 @@ export function invertOffset(rgb: Rgb): Rgb {
 }
 
 type Channel = "red" | "green" | "blue";
+type ChannelStyle = "camel" | "segment";
 
-function splitChannelPath(path: string): { prefix: string; channel: Channel } | null {
+function splitChannelPath(path: string): { prefix: string; style: ChannelStyle; channel: Channel } | null {
   const camel = path.match(/^(.+[^/])(Red|Green|Blue)$/);
-  if (camel) return { prefix: camel[1], channel: camel[2].toLowerCase() as Channel };
+  if (camel) return { prefix: camel[1], style: "camel", channel: camel[2].toLowerCase() as Channel };
   const segment = path.match(/^(.+)\/(red|green|blue)$/);
-  if (segment) return { prefix: segment[1], channel: segment[2] as Channel };
+  if (segment) return { prefix: segment[1], style: "segment", channel: segment[2] as Channel };
   return null;
 }
 
@@ -214,12 +215,13 @@ function tripleLabel(red: Control, prefix: string): string {
 
 function inferMode(r: Control, g: Control, b: Control): "reflectance" | "offset" | null {
   const rows = [r.row, g.row, b.row];
-  if (rows.some(row => row.kind !== "real")) return null;
+  if (rows.some(row => row.kind !== "real" || row.lowOpen)) return null;
   if (r.group !== g.group || r.group !== b.group) return null;
   if (r.row.unit !== g.row.unit || r.row.unit !== b.row.unit) return null;
   if (r.row.low !== g.row.low || r.row.low !== b.row.low) return null;
   if (r.row.high !== g.row.high || r.row.high !== b.row.high) return null;
   if (r.row.optional !== g.row.optional || r.row.optional !== b.row.optional) return null;
+  if (r.row.zero !== g.row.zero || r.row.zero !== b.row.zero) return null;
   if (r.row.low === 0 && r.row.high === 1) return "reflectance";
   if (r.row.low === -1 && r.row.high === 1 && r.row.unit === "offset") return "offset";
   return null;
@@ -227,30 +229,31 @@ function inferMode(r: Control, g: Control, b: Control): "reflectance" | "offset"
 
 /** Group exact sibling RGB triples into unified `ColorTriple` entries while preserving order. */
 export function groupColorControls(list: readonly Control[]): DialItem[] {
-  const buckets = new Map<string, Partial<Record<Channel, Control>>>();
+  const buckets = new Map<string, { prefix: string; channels: Partial<Record<Channel, Control>> }>();
   for (const c of list) {
     const parsed = splitChannelPath(c.row.path);
     if (!parsed) continue;
-    const entry = buckets.get(parsed.prefix) ?? {};
-    entry[parsed.channel] = c;
-    buckets.set(parsed.prefix, entry);
+    const key = `${parsed.style}:${parsed.prefix}`;
+    const entry = buckets.get(key) ?? { prefix: parsed.prefix, channels: {} };
+    entry.channels[parsed.channel] = c;
+    buckets.set(key, entry);
   }
 
   const triples = new Map<string, ColorTriple>();
-  for (const [prefix, entry] of buckets) {
-    if (!entry.red || !entry.green || !entry.blue) continue;
-    const mode = inferMode(entry.red, entry.green, entry.blue);
+  for (const [key, { prefix, channels }] of buckets) {
+    if (!channels.red || !channels.green || !channels.blue) continue;
+    const mode = inferMode(channels.red, channels.green, channels.blue);
     if (!mode) continue;
-    triples.set(prefix, {
+    triples.set(key, {
       kind: "color",
       id: prefix,
-      group: entry.red.group,
-      label: tripleLabel(entry.red, prefix),
+      group: channels.red.group,
+      label: tripleLabel(channels.red, prefix),
       mode,
-      optional: entry.red.row.optional,
-      red: entry.red,
-      green: entry.green,
-      blue: entry.blue,
+      optional: channels.red.row.optional,
+      red: channels.red,
+      green: channels.green,
+      blue: channels.blue,
     });
   }
 
@@ -258,13 +261,14 @@ export function groupColorControls(list: readonly Control[]): DialItem[] {
   const out: DialItem[] = [];
   for (const c of list) {
     const parsed = splitChannelPath(c.row.path);
-    const triple = parsed ? triples.get(parsed.prefix) : undefined;
+    const key = parsed ? `${parsed.style}:${parsed.prefix}` : undefined;
+    const triple = key ? triples.get(key) : undefined;
     if (!triple) {
       out.push(c);
       continue;
     }
-    if (!emitted.has(triple.id)) {
-      emitted.add(triple.id);
+    if (!emitted.has(key!)) {
+      emitted.add(key!);
       out.push(triple);
     }
   }
@@ -357,8 +361,13 @@ export function writeTriple(t: ColorTriple, family: Family, next: Rgb | undefine
   return out;
 }
 
-/** Group exact `<prefix>Red/Green/Blue` triples in a `SceneRow` group while preserving order. */
-export function groupSceneKeys(keys: readonly string[], scene: SceneRow): SceneItem[] {
+/** Group exact `<prefix>Red/Green/Blue` triples in a `SceneRow` group while preserving order.
+ *  Pass `hdrIds` to preserve HDR classification once discovered even if intensity drops below 1. */
+export function groupSceneKeys(
+  keys: readonly string[],
+  scene: SceneRow,
+  hdrIds?: ReadonlySet<string>,
+): SceneItem[] {
   const buckets = new Map<string, Partial<Record<Channel, string>>>();
   for (const key of keys) {
     const m = key.match(/^(.+)(Red|Green|Blue)$/);
@@ -376,7 +385,7 @@ export function groupSceneKeys(keys: readonly string[], scene: SceneRow): SceneI
     const b = scene[entry.blue];
     if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) continue;
     const peak = Math.max(r, g, b);
-    const hdr = /^(sun|sky|haze)/i.test(prefix) || peak > 1;
+    const hdr = /^(sun|sky|haze)/i.test(prefix) || peak > 1 || (hdrIds?.has(prefix) ?? false);
     triples.set(prefix, {
       kind: "color",
       id: prefix,
