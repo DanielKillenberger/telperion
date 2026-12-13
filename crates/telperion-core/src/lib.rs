@@ -38,6 +38,8 @@ pub mod rng;
 pub mod supernatural;
 pub(crate) mod support;
 pub mod tree;
+#[cfg(feature = "geometry")]
+pub mod wind;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {

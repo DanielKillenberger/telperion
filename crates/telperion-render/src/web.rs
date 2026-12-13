@@ -332,7 +332,7 @@ impl WebRenderer {
     /// An invalid array is refused whole and the contacts held stay.
     #[wasm_bindgen(js_name = setContacts)]
     pub fn set_contacts(&self, packed: &[f32]) -> std::result::Result<(), JsError> {
-        let contacts = crate::Contact::unpack(packed).map_err(js_error)?;
+        let contacts = unpack_contacts(packed).map_err(js_error)?;
         let mut live = self.borrow()?;
         live.renderer.set_contacts(&contacts);
         live.redraw.ask();
@@ -546,6 +546,17 @@ fn submitted_json(submitted: &Submitted) -> String {
 
 /// Every renderer failure reaches JavaScript as its own `Display` text, which
 /// is what the panel's alert shows the owner.
+/// Contacts packed seven floats each (`Contact::unpack`), refused as the
+/// renderer's own invalid input.
+fn unpack_contacts(packed: &[f32]) -> Result<Vec<crate::Contact>> {
+    crate::Contact::unpack(packed).map_err(|error| match error {
+        telperion_core::Error::InvalidValue { field, value } => {
+            RenderError::InvalidInput(format!("{field} = {value}"))
+        }
+        other => other.into(),
+    })
+}
+
 fn js_error(error: RenderError) -> JsError {
     JsError::new(&error.to_string())
 }
