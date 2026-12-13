@@ -17,22 +17,22 @@ Each cell is `left alone / with the event`. Height is the top of the drawn mesh'
 
 | scenario | years on | height m | leaf area m² | crown radius m | centre x m |
 |---|---|---|---|---|---|
-| ordinary, wall | +1 | 4.93 / 4.89 | 12.3 / 11.6 | 0.55 / 0.54 | +0.03 / +0.02 |
-| ordinary, wall | +2 | 4.93 / 5.02 | 14.1 / 12.8 | 0.61 / 0.59 | +0.03 / +0.01 |
-| ordinary, wall | +5 | 5.90 / 5.64 | 20.5 / 16.9 | 0.82 / 0.78 | +0.02 / -0.02 |
-| ordinary, wall | +15 | 9.33 / 8.56 | 51.6 / 38.7 | 1.71 / 1.49 | -0.04 / -0.10 |
-| ordinary, top cut at 4.66 m | +1 | 9.61 / 5.46 | 55.7 / 37.3 | 1.81 / 2.35 | -0.05 / -0.10 |
-| ordinary, top cut at 4.66 m | +2 | 9.83 / 5.76 | 60.2 / 45.4 | 1.90 / 2.60 | -0.05 / -0.10 |
-| ordinary, top cut at 4.66 m | +5 | 10.43 / 6.61 | 74.2 / 61.8 | 2.20 / 3.33 | -0.07 / -0.12 |
-| ordinary, top cut at 4.66 m | +15 | 13.19 / 9.20 | 134.9 / 120.7 | 3.18 / 4.89 | -0.05 / -0.25 |
-| oregon-white-oak, wall | +1 | 6.18 / 6.15 | 19.4 / 18.6 | 0.91 / 0.89 | +0.14 / +0.13 |
-| oregon-white-oak, wall | +2 | 6.22 / 6.18 | 22.7 / 21.2 | 1.06 / 0.99 | +0.13 / +0.13 |
-| oregon-white-oak, wall | +5 | 7.91 / 7.76 | 31.9 / 27.9 | 1.42 / 1.29 | +0.11 / +0.09 |
-| oregon-white-oak, wall | +15 | 11.67 / 11.41 | 72.9 / 61.5 | 2.58 / 2.28 | -0.01 / -0.14 |
-| oregon-white-oak, top cut at 5.83 m | +1 | 12.47 / 6.48 | 79.7 / 48.0 | 2.69 / 3.25 | -0.03 / +0.11 |
-| oregon-white-oak, top cut at 5.83 m | +2 | 12.71 / 6.74 | 85.2 / 57.3 | 2.87 / 3.32 | +0.00 / +0.11 |
-| oregon-white-oak, top cut at 5.83 m | +5 | 13.65 / 7.44 | 106.4 / 83.2 | 3.23 / 3.64 | +0.03 / +0.09 |
-| oregon-white-oak, top cut at 5.83 m | +15 | 16.70 / 10.05 | 187.6 / 144.0 | 4.35 / 4.93 | +0.14 / -0.08 |
+| ordinary, wall | +1 | 4.90 / 4.82 | 12.3 / 11.6 | 0.55 / 0.54 | +0.03 / +0.02 |
+| ordinary, wall | +2 | 4.87 / 4.87 | 14.1 / 12.8 | 0.61 / 0.59 | +0.03 / +0.01 |
+| ordinary, wall | +5 | 5.79 / 5.52 | 20.5 / 16.9 | 0.82 / 0.78 | +0.02 / -0.02 |
+| ordinary, wall | +15 | 9.22 / 8.42 | 51.6 / 38.7 | 1.71 / 1.49 | -0.04 / -0.10 |
+| ordinary, top cut at 4.61 m | +1 | 9.58 / 5.40 | 55.7 / 37.0 | 1.81 / 2.36 | -0.05 / -0.10 |
+| ordinary, top cut at 4.61 m | +2 | 9.66 / 5.67 | 60.2 / 45.0 | 1.90 / 2.61 | -0.05 / -0.09 |
+| ordinary, top cut at 4.61 m | +5 | 10.41 / 6.57 | 74.2 / 62.2 | 2.20 / 3.34 | -0.07 / -0.10 |
+| ordinary, top cut at 4.61 m | +15 | 13.13 / 9.09 | 134.9 / 119.8 | 3.18 / 4.92 | -0.05 / -0.26 |
+| oregon-white-oak, wall | +1 | 6.24 / 6.18 | 19.4 / 18.6 | 0.91 / 0.89 | +0.14 / +0.13 |
+| oregon-white-oak, wall | +2 | 6.19 / 6.18 | 22.7 / 21.2 | 1.06 / 0.99 | +0.13 / +0.13 |
+| oregon-white-oak, wall | +5 | 7.97 / 7.78 | 31.9 / 27.9 | 1.42 / 1.29 | +0.11 / +0.09 |
+| oregon-white-oak, wall | +15 | 11.74 / 11.48 | 72.9 / 61.5 | 2.58 / 2.28 | -0.01 / -0.14 |
+| oregon-white-oak, top cut at 5.87 m | +1 | 12.50 / 6.50 | 79.7 / 48.1 | 2.69 / 3.25 | -0.03 / +0.10 |
+| oregon-white-oak, top cut at 5.87 m | +2 | 12.79 / 6.67 | 85.2 / 57.3 | 2.87 / 3.32 | +0.00 / +0.11 |
+| oregon-white-oak, top cut at 5.87 m | +5 | 13.66 / 7.51 | 106.4 / 82.8 | 3.23 / 3.65 | +0.03 / +0.08 |
+| oregon-white-oak, top cut at 5.87 m | +15 | 16.64 / 10.04 | 187.6 / 145.4 | 4.35 / 4.94 | +0.14 / -0.09 |
 | norway-spruce, wall | +1 | 3.29 / 3.24 | 15.9 / 14.8 | 0.46 / 0.45 | +0.01 / +0.01 |
 | norway-spruce, wall | +2 | 3.57 / 3.49 | 19.9 / 17.3 | 0.50 / 0.49 | +0.01 / +0.00 |
 | norway-spruce, wall | +5 | 4.61 / 4.36 | 32.7 / 24.2 | 0.70 / 0.64 | +0.00 / -0.02 |
@@ -41,22 +41,22 @@ Each cell is `left alone / with the event`. Height is the top of the drawn mesh'
 | norway-spruce, top cut at 4.32 m | +2 | 9.49 / 4.88 | 179.6 / 148.3 | 1.83 / 2.44 | +0.01 / -0.00 |
 | norway-spruce, top cut at 4.32 m | +5 | 10.85 / 6.04 | 241.5 / 224.7 | 2.16 / 3.27 | +0.01 / -0.02 |
 | norway-spruce, top cut at 4.32 m | +15 | 15.48 / 9.49 | 512.8 / 574.3 | 3.29 / 6.25 | +0.04 / +0.00 |
-| european-beech, wall | +1 | 4.74 / 4.72 | 33.0 / 28.8 | 1.07 / 1.14 | -0.04 / -0.06 |
-| european-beech, wall | +2 | 4.89 / 4.80 | 39.9 / 34.6 | 1.20 / 1.23 | -0.04 / -0.08 |
-| european-beech, wall | +5 | 5.89 / 5.70 | 64.0 / 52.5 | 1.53 / 1.49 | -0.07 / -0.11 |
-| european-beech, wall | +15 | 8.98 / 8.54 | 189.3 / 137.1 | 2.73 / 2.59 | -0.13 / -0.31 |
-| european-beech, top cut at 4.49 m | +1 | 9.29 / 5.11 | 205.1 / 154.3 | 2.85 / 3.35 | -0.13 / -0.23 |
-| european-beech, top cut at 4.49 m | +2 | 9.59 / 5.48 | 221.8 / 180.1 | 2.99 / 3.62 | -0.12 / -0.23 |
-| european-beech, top cut at 4.49 m | +5 | 10.27 / 6.40 | 276.3 / 245.6 | 3.37 / 4.25 | -0.12 / -0.23 |
-| european-beech, top cut at 4.49 m | +15 | 13.45 / 8.83 | 486.6 / 505.9 | 4.66 / 6.18 | -0.05 / -0.29 |
-| silver-birch, wall | +1 | 6.21 / 5.92 | 12.6 / 12.1 | 0.52 / 0.52 | +0.04 / +0.04 |
-| silver-birch, wall | +2 | 6.13 / 6.01 | 15.0 / 14.0 | 0.59 / 0.57 | +0.04 / +0.03 |
-| silver-birch, wall | +5 | 7.90 / 7.46 | 23.5 / 20.1 | 0.84 / 0.77 | +0.00 / -0.01 |
-| silver-birch, wall | +15 | 12.65 / 11.64 | 68.4 / 53.4 | 2.01 / 1.76 | -0.14 / -0.18 |
-| silver-birch, top cut at 6.33 m | +1 | 13.10 / 6.99 | 74.2 / 54.1 | 2.13 / 2.71 | -0.15 / -0.11 |
-| silver-birch, top cut at 6.33 m | +2 | 13.51 / 7.57 | 80.6 / 67.7 | 2.26 / 3.00 | -0.16 / -0.12 |
-| silver-birch, top cut at 6.33 m | +5 | 14.85 / 8.45 | 101.4 / 94.0 | 2.66 / 3.68 | -0.19 / -0.15 |
-| silver-birch, top cut at 6.33 m | +15 | 18.45 / 12.65 | 186.7 / 193.5 | 3.92 / 5.70 | -0.27 / -0.24 |
+| european-beech, wall | +1 | 4.68 / 4.65 | 33.0 / 28.8 | 1.07 / 1.14 | -0.04 / -0.06 |
+| european-beech, wall | +2 | 4.82 / 4.75 | 39.9 / 34.6 | 1.20 / 1.23 | -0.04 / -0.08 |
+| european-beech, wall | +5 | 5.92 / 5.72 | 64.0 / 52.5 | 1.53 / 1.49 | -0.07 / -0.11 |
+| european-beech, wall | +15 | 8.94 / 8.51 | 189.3 / 137.1 | 2.73 / 2.59 | -0.13 / -0.31 |
+| european-beech, top cut at 4.47 m | +1 | 9.25 / 5.03 | 205.1 / 153.3 | 2.85 / 3.35 | -0.13 / -0.23 |
+| european-beech, top cut at 4.47 m | +2 | 9.56 / 5.42 | 221.8 / 179.5 | 2.99 / 3.62 | -0.12 / -0.23 |
+| european-beech, top cut at 4.47 m | +5 | 10.24 / 6.12 | 276.3 / 245.1 | 3.37 / 4.26 | -0.12 / -0.23 |
+| european-beech, top cut at 4.47 m | +15 | 13.39 / 8.87 | 486.6 / 503.6 | 4.66 / 6.27 | -0.05 / -0.30 |
+| silver-birch, wall | +1 | 6.05 / 5.95 | 12.6 / 12.1 | 0.52 / 0.52 | +0.04 / +0.04 |
+| silver-birch, wall | +2 | 5.95 / 5.84 | 15.0 / 14.0 | 0.59 / 0.57 | +0.04 / +0.03 |
+| silver-birch, wall | +5 | 7.76 / 7.32 | 23.5 / 20.1 | 0.84 / 0.77 | +0.00 / -0.01 |
+| silver-birch, wall | +15 | 12.67 / 11.64 | 68.4 / 53.4 | 2.01 / 1.76 | -0.14 / -0.18 |
+| silver-birch, top cut at 6.33 m | +1 | 12.91 / 6.96 | 74.2 / 54.2 | 2.13 / 2.71 | -0.15 / -0.11 |
+| silver-birch, top cut at 6.33 m | +2 | 13.42 / 7.38 | 80.6 / 67.8 | 2.26 / 3.00 | -0.16 / -0.12 |
+| silver-birch, top cut at 6.33 m | +5 | 14.72 / 8.45 | 101.4 / 94.2 | 2.66 / 3.67 | -0.19 / -0.14 |
+| silver-birch, top cut at 6.33 m | +15 | 18.28 / 12.47 | 186.7 / 193.6 | 3.92 / 5.70 | -0.27 / -0.23 |
 | date-palm, wall | +1 | 10.03 / 10.04 | 118.0 / 118.0 | 0.32 / 0.32 | -0.11 / -0.11 |
 | date-palm, wall | +2 | 11.03 / 11.02 | 118.0 / 118.0 | 0.32 / 0.32 | -0.13 / -0.13 |
 | date-palm, wall | +5 | 11.41 / 11.41 | 118.0 / 118.0 | 0.32 / 0.32 | -0.23 / -0.23 |
@@ -70,14 +70,14 @@ Each cell is `left alone / with the event`. Height is the top of the drawn mesh'
 
 | preset | cut height m | axes severed | segments removed | carbon kg | reserve kg | µs a cut |
 |---|---|---|---|---|---|---|
-| ordinary | 4.66 | 4 | 141 | 7.945 | 0.015 | 185 |
-| oregon-white-oak | 5.83 | 4 | 155 | 19.098 | 0.573 | 223 |
-| norway-spruce | 4.32 | 1 | 452 | 18.874 | 0.010 | 865 |
-| european-beech | 4.49 | 24 | 497 | 20.996 | 0.013 | 1500 |
-| silver-birch | 6.33 | 10 | 235 | 12.493 | 0.007 | 487 |
-| date-palm | 8.02 | 2 | 5 | 119.140 | 10.729 | 35 |
+| ordinary | 4.61 | 3 | 143 | 8.144 | 0.016 | 138 |
+| oregon-white-oak | 5.87 | 4 | 154 | 18.852 | 0.565 | 173 |
+| norway-spruce | 4.32 | 1 | 452 | 18.874 | 0.010 | 485 |
+| european-beech | 4.47 | 22 | 502 | 21.293 | 0.013 | 829 |
+| silver-birch | 6.33 | 11 | 233 | 12.453 | 0.007 | 356 |
+| date-palm | 8.02 | 2 | 5 | 119.140 | 10.729 | 15 |
 
-A cut costs between 35 µs and 1.5 ms: one sag solve a pass, and one pass more wherever the wood sprang back into the region once its load was gone.
+A cut cost between 15 µs and 0.8 ms in this run: one sag solve a pass, and one pass more wherever the wood sprang back into the region once its load was gone.
 
 ## Growth time with obstacles
 
@@ -85,14 +85,14 @@ Microseconds a growth year, averaged over years 10 to 25: in the open, beside th
 
 | preset | µs a year, open | beside the wall | among 8 pillars |
 |---|---|---|---|
-| ordinary | 295 | 326 | 893 |
-| oregon-white-oak | 439 | 617 | 2189 |
-| norway-spruce | 1067 | 845 | 1098 |
-| european-beech | 1059 | 1163 | 2489 |
-| silver-birch | 499 | 539 | 1239 |
-| date-palm | 199 | 404 | 1972 |
+| ordinary | 241 | 263 | 647 |
+| oregon-white-oak | 336 | 486 | 1639 |
+| norway-spruce | 743 | 644 | 802 |
+| european-beech | 753 | 819 | 1864 |
+| silver-birch | 376 | 424 | 916 |
+| date-palm | 111 | 284 | 1408 |
 
-An occluder costs one chord per lattice node, sky ray and solid, so eight solids cost 1 to 10 times a year in the open. One run on a desk in use: the first digit holds, the rest is noise (the spruce's wall year is not faster than its open year).
+An occluder costs one chord per lattice node, sky ray and solid, so eight solids cost 1 to 13 times a year in the open. One run on a desk in use: the first digit holds, the rest is noise (the spruce's wall year is not faster than its open year).
 
 ## Stills
 
@@ -116,7 +116,7 @@ What the builder saw in them, for the owner to confirm or overrule:
 ## Fidelity limits
 
 1. **No root reserve.** A stump regrows only from the reserve its surviving sapwood holds, so regrowth from a low cut is weak (host call, 13 Dec 2026). A date palm cut below its crown dies in the first year.
-2. **Released carbon goes to the limbs that are left.** Fifteen years after its top is cut the spruce's lower limbs reach a crown radius of 6.3 m against 3.3 m untouched, and the broadleaves' 4.9 to 6.2 m against 3.2 to 4.7 m. The model has no rule that holds a released lateral back.
+2. **Released carbon goes to the limbs that are left.** Fifteen years after its top is cut the spruce's lower limbs reach a crown radius of 6.3 m against 3.3 m untouched, and the broadleaves' 4.9 to 6.3 m against 3.2 to 4.7 m. The model has no rule that holds a released lateral back.
 3. **An occluder takes light and stops no wood.** Light is zero inside an opaque solid and buds starve there, but a shoot long enough to cross a thin wall in one year grows on beyond it (the oak and the beech from above).
 4. **Light is the nine sky rays.** An obstacle's loss is exact on those rays (R4). Nothing is reflected off a wall and no ray lies between the nine.
 5. **A cut tests the wood's centreline in the grown summer pose.** Leaves on wood that stays may reach into the region. On a rosette palm the drawn stem stands below the grown one by its establishment drop, so the stump is drawn lower than the plane: cut at 8.02 m, drawn 6.83 m tall.
