@@ -12,7 +12,7 @@ The interaction should feel immediate enough to play with. A first-time visitor 
 
 The underlying physics shipped in `interactive-limb-contact-response` (#191, `c07614237`). This spec gives that capability a human interface on the existing Studio canvas.
 
-**Source baseline:** `origin/master` at `62a2f94b236dbffc98a2325b976274eba03591c2`. Studio now has Trees · Blend · Sculpt · All Traits · AI Fit · Scene (#205) and unified colour pickers (#206). Explore means Blend in this revision. Proposed interaction defaults and performance targets are identified as inferred where applicable.
+**Source baseline:** `origin/master` at `62a2f94b236dbffc98a2325b976274eba03591c2`. Studio now has Trees · Blend · Sculpt · All Traits · AI Fit · Scene (#205) and unified colour pickers (#206). Explore means Blend in this revision. Daniel approved radius, force, pinning, placement and gesture defaults. The performance target remains inferred.
 
 ## Design & Architecture
 
@@ -126,7 +126,7 @@ Reject an invalid projection, degenerate canvas, missing bounds or non-positive 
 
 ### Radius and force
 
-`[inferred]` Define `S` as the largest extent of the submitted tree bounds. Use tree-relative radius settings so the interaction works across saplings, mature trees and fantasy-scale specimens.
+Define `S` as the largest extent of the submitted tree bounds. Use tree-relative radius settings so the interaction works across saplings, mature trees and fantasy-scale specimens.
 
 | Setting | Initial value | Control |
 |---|---:|---|
@@ -207,7 +207,7 @@ Keep a visible **Release** action whenever a pin exists. The user should never n
 
 `apps/studio/GrowerDev.tsx` owns the canvas, header, drawer and Dock. `apps/studio/grower-dev.css` currently reserves 366 px for the open side panel and 143 px for the footer.
 
-`[inferred]` Anchor the pill near the lower-left corner of the unobstructed canvas, 16 px inside its usable rectangle and clear of the Dock, its progress label and the header.
+Anchor the pill near the lower-left corner of the unobstructed canvas, 16 px inside its usable rectangle and clear of the Dock, its progress label and the header.
 
 ```text
 ┌───────────────────────────────────────────────────────────────┐
@@ -248,7 +248,7 @@ Keep the pill reachable when the desktop panel is hidden. The current closed-pan
 
 Studio currently starts with the panel closed on mobile. The Dock occupies the lower region, and the canvas uses a separately sized, offset rectangle.
 
-`[inferred]` Place the same control just inside the lower-left edge of the usable canvas. Keep the action row to one line and leave the central crown free for a finger.
+Place the same control just inside the lower-left edge of the usable canvas. Keep the action row to one line and leave the central crown free for a finger.
 
 ```text
 ┌───────────────────────────┐
@@ -387,7 +387,7 @@ Daniel approved the single sphere, SVG guide, settings and limits, Escape priori
 
 **Use the existing recovery time.** The retained evidence for #191, `.flow/evidence/interactive-limb-contact-response/RESULT.md`, reports an age-20 oak with 384 simulated limbs, exact recovery of sampled calm pixels and browser dormancy 25.7 seconds after release in its tested scenario. These are prior measurements. This spec does not assume every tree settles within that duration or claim that the new Studio interaction has already been measured.
 
-**Tune the instrument through live play.** The proposed radius, push range, stroke blending, indicator opacity and performance thresholds are inferred design choices. Verify their usefulness on contrasting tree sizes before closing the spec. Keep adjustments generic across supported parameters and record the final values and evidence.
+**Tune the instrument through live play.** The owner chose the radius and push ranges. Stroke blending, indicator opacity and performance thresholds are inferred design choices. Verify their usefulness on contrasting tree sizes before closing the spec. Keep adjustments generic across supported parameters and record the final values and evidence.
 
 ## Verification Commands
 
@@ -451,6 +451,10 @@ Run independent Main Claude implementation review through the repository's presc
 ## Open Questions
 
 None. The proposed interaction is implementable through the existing contact API. Instrument calibration and visual polish can be settled through the specified live checks.
+
+## Friction
+
+On 13 Dec 2026, the session browser could not access hardware WebGPU (one minute). Chromium initially failed Vulkan or Skia setup (two minutes). Firefox lost its device mid-run and the gate queued for 93 seconds. Software compositing then omitted the canvas from screenshots and overlapping native checks reported device refusals (two minutes). The successful route used Playwright headless Chromium with GL compositing and Vulkan WebGPU, serialized separately from native GPU tests. The final sheet and reproduction notes are in [the result](../evidence/studio-limb-contact-poke/RESULT.md). These are local adapter and driver issues. Leave generator and renderer policy unchanged.
 
 ## Spec Digest
 
