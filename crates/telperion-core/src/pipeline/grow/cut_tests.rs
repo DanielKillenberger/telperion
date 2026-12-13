@@ -203,14 +203,14 @@ fn cut_response_follows_the_traits() {
 
     // The same cut with and without a bud stock: one wakes sprouts, and the
     // other loses every stub that stays bare.
-    let limbs = |bud_stock_per_m: f64| {
+    let limbs = |bud_stock_per_m: f64, reach: f64| {
         let traits = Traits {
             bud_stock_per_m,
             ..traits_of(Preset::Ordinary)
         };
         let mut tree = session(traits, 123);
         tree.grow_to(25);
-        tree.cut(&beyond(1.2)).unwrap();
+        tree.cut(&beyond(reach)).unwrap();
         let arena = tree.arena();
         let main = mark_main_stem(&arena.segs);
         let bare = |i: &usize| {
@@ -231,9 +231,16 @@ fn cut_response_follows_the_traits() {
         let left = (0..arena.segs.len()).filter(|&i| still_bare(i)).count();
         (stubs.len(), left, sprouts(&tree, 25))
     };
-    let (stubs, left, woken) = limbs(0.);
+    // Whether one cut leaves a leafless stub turns on where it meets the
+    // shoots: after #193 the 1.2 m cut on this tree leaves none, so the
+    // bare stubs of six reaches are pooled.
+    let (mut stubs, mut left, mut woken) = (0, 0, 0);
+    for reach in [1.0, 1.1, 1.2, 1.3, 1.4, 1.5] {
+        let (s, l, w) = limbs(0., reach);
+        (stubs, left, woken) = (stubs + s, left + l, woken + w);
+    }
     assert!(stubs > 0 && left == 0 && woken == 0);
-    assert!(limbs(40.).2 > 0);
+    assert!(limbs(40., 1.2).2 > 0);
 }
 
 #[test]
