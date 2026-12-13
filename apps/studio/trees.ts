@@ -18,7 +18,7 @@ export function resetTree(params: GrowerParams): GrowerParams {
 // A saved tree and a link carry the same recipe. Keep paths, not catalogue
 // indices, so changing the order of controls cannot change an existing look.
 export function recipe(params: GrowerParams, fallback?: string): string {
-  const species = sourceTree(params)?.id ?? fallback;
+  const species = sourceTree(params)?.id ?? (params.libraryName ? "ordinary" : fallback);
   if (!species) throw Error("No matching preset for this tree");
   const { family } = presetToParams(presetById(species));
   const query = new URLSearchParams({ species, seed: String(params.seed), age: String(params.family.age) });
@@ -65,4 +65,45 @@ export function updateTree(store: Storage, name: string, search?: string): Saved
   if (search) list.unshift({ name, search });
   store.setItem(key, JSON.stringify(list));
   return list;
+}
+
+export function libraryJob(family: GrowerParams["family"], capture: boolean, signal?: AbortSignal) {
+  return new Promise<{ blob: Blob; buildMs: number }>((resolve, reject) => {
+    signal?.throwIfAborted();
+    const worker = new Worker(new URL("./library-worker.ts", import.meta.url), { type: "module" });
+    const stop = () => { worker.terminate(); reject(Error("Cancelled")); };
+    signal?.addEventListener("abort", stop, { once: true });
+    worker.onmessage = ({ data }) => {
+      worker.terminate();
+      signal?.removeEventListener("abort", stop);
+      if (data.error) reject(Error(data.error));
+      else resolve(data);
+    };
+    worker.onerror = event => { worker.terminate(); reject(Error(event.message || "Cannot open tree")); };
+    worker.postMessage({ family, capture });
+  });
+}
+
+export async function libraryTree(search: string, signal: AbortSignal, check = libraryJob) {
+  const id = new URLSearchParams(search).get("tree");
+  if (!id || !/^[\w-]+$/.test(id)) throw Error("Invalid tree link");
+  let entry;
+  try {
+    const response = await fetch("/api/trees/" + id, { signal });
+    if (!response.ok) throw Error();
+    entry = await response.json();
+  } catch {
+    const preset = PRESETS.find(p => p.id === id);
+    if (!preset) throw Error("This library tree is unavailable.");
+    return { name: preset.name, params: presetToParams(preset) };
+  }
+  const { family_json: family, seed, age } = entry;
+  try {
+    await check(family, false, signal);
+    if (seed !== family.skeleton.seed || age !== family.age) throw Error("Mismatched seed or age");
+    if (entry.status === "stale") throw Error(entry.refusal || "This entry was marked stale.");
+  } catch (error) {
+    throw Error("Stale tree · " + (error instanceof Error ? error.message : String(error)));
+  }
+  return { name: String(entry.common_name), params: { family, seed, libraryName: String(entry.common_name), preset: structuredClone(family) } as GrowerParams };
 }

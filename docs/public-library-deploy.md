@@ -1,0 +1,61 @@
+# Deploy the public library
+
+Run Wrangler 4 from the repository root. Use Node 22.18+ for the seed command, plus the [site build prerequisites](../README.md). The public site can still run on static hosting with eight built-ins.
+
+## Rehearse locally
+
+```sh
+npm ci
+npm run site:build
+npx wrangler@4 d1 migrations apply telperion-library --local
+node scripts/library-seed.mjs > /tmp/telperion-seed.sql
+npx wrangler@4 d1 execute telperion-library --local --file /tmp/telperion-seed.sql
+npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true
+```
+
+Open the localhost address printed by Wrangler. In Trees choose Library or Publish to Library. Only loopback hosts with explicit LOCAL_DEV=true and no Turnstile secret skip verification.
+
+## Provision once
+
+```sh
+npx wrangler@4 login
+npx wrangler@4 pages project create telperion --production-branch master
+npx wrangler@4 d1 create telperion-library
+npx wrangler@4 r2 bucket create telperion-thumbs
+```
+
+Skip creation for existing resources. Replace the zero database_id in wrangler.toml with the returned D1 UUID in the deployment checkout. Keep DB and THUMBS bound to the names shown. Use separate resources for preview environments. Apply and seed the production database explicitly.
+
+```sh
+npx wrangler@4 d1 migrations apply telperion-library --remote
+node scripts/library-seed.mjs > /tmp/telperion-seed.sql
+npx wrangler@4 d1 execute telperion-library --remote --file /tmp/telperion-seed.sql
+```
+
+The seed leaves existing IDs alone. Create a Turnstile widget restricted to the public hostname. Protect /api/admin/* on every serving hostname with Cloudflare Access, allowing only moderators. Restrict or redirect alternative Pages domains. The function additionally requires an Authorization bearer token. At the prompts supply the widget secret and independent random values for the salt and admin token. Never put secrets in Vite variables, Git or Wrangler config.
+
+```sh
+npx wrangler@4 pages secret put TURNSTILE_SECRET --project-name telperion
+npx wrangler@4 pages secret put IP_SALT --project-name telperion
+npx wrangler@4 pages secret put ADMIN_TOKEN --project-name telperion
+VITE_TURNSTILE_SITE_KEY='<public widget key>' npm run site:build
+npx wrangler@4 pages deploy dist-site --project-name telperion --branch master
+```
+
+Leave LOCAL_DEV unset. To override limits, add string variables MAX_COMMUNITY_TREES and MAX_R2_BYTES in a top-level [vars] section before the first table in wrangler.toml. Defaults are 10,000 community entries and 1,073,741,824 bytes. Zero stops intake. Caps bound stored data, not request charges. Monitor D1 reads/writes, Workers and R2 operations and use edge rate controls for traffic spikes.
+
+## Operate
+
+GET /api/trees accepts q, tier, tag, limit (1–48) and the previous page's cursor. GET /api/trees/:id returns decoded family_json and provenance_json. POST /api/trees takes UTF-8 JSON (X-Tree-Bytes gives its byte count, up to 32 KiB) immediately followed by one opaque VP8 WebP (up to 60 KiB and 512 × 512), with X-Turnstile-Token. See apps/studio/Library.tsx for the fields. The service checks frame headers and dimensions. A client-supplied image cannot prove what it depicts. Studio has no photo upload. Store references as URLs and notes.
+
+A 201 includes the share URL. A 429 supplies Retry-After in seconds (5/hour, 20/day per salted IP hash). A 503 means storage is full or publishing is unavailable. A reservation consumes a rate slot even if R2 fails. After an interrupted write, inspect long-lived reserved rows and remove the corresponding R2 key before deleting the row. Never refund a reservation while the write might still run.
+
+Moderate with DELETE /api/admin/trees/:id using an Access session plus Authorization: Bearer followed by the admin token. Retry a failed delete to finish cleanup. Existing immutable thumbnail caches can last one year. Official rows are protected.
+
+After a generator change run the checker on a full JSON export (array of D1 rows) or the browse/detail URL. It prints JSON lines, exits nonzero for stale entries and never changes production. Investigate refusals before marking affected rows stale in D1.
+
+```sh
+npm run build
+node scripts/library-check.mjs https://telperion.pages.dev/api/trees
+node scripts/library-check.mjs trees.json
+```

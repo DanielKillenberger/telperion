@@ -15,6 +15,7 @@ import { presetToParams } from "./family";
 export const SEED_MAX = 0xff_ff_ff_ff;
 
 export interface GrowerParams {
+  libraryName?: string;
   /** The family under the generator's own names: every catalogue row. */
   family: Family;
   /** uint32. Varies the detail; it does not gamble on the outcome. */

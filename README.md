@@ -139,6 +139,7 @@ The repository pins Rust in `rust-toolchain.toml`. The renderer build checks the
 - `npm run dev` builds both Wasm modules, checks the preset metadata and starts Vite for all four apps. `npm test` does the same preparation before running the tests. `npm run typecheck` builds the renderer bindings before checking TypeScript.
 - `npm run build` writes the npm package files to `dist/`. The generator loads `telperion.wasm` beside `telperion.js` or `field.js`. Consumers need neither Rust nor the reference renderer. `npm run test:dist` checks the built package.
 - `npm run site:build` writes Tree Studio, Valley Landscape and Grove to `dist-site/` for static hosting on Cloudflare Pages. The field probe is development-only.
+- [Deploy the public library](docs/public-library-deploy.md) for instant publishing with Pages Functions, D1 and R2.
 
 A still without a browser, from the same renderer:
 

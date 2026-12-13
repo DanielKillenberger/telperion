@@ -53,7 +53,7 @@ export const SUITES = {
     profile: 'release',
     inputs: [
       CORE, RENDER, WASM, 'crates/telperion-jev', 'src', 'packages', 'apps', 'tests',
-      'catalogue', '.gitattributes',
+      'catalogue', '.gitattributes', 'functions', 'library', 'migrations', 'scripts/library-check.mjs', 'scripts/library-seed.mjs',
       'scripts/build-wasm.mjs', 'scripts/build-render.mjs',
       'scripts/catalogue-check.mjs', 'scripts/catalogue-pages.mjs',
       'scripts/artifact-budgets.mjs', 'scripts/artifact-budgets.json', 'scripts/artifact-budgets.test.mjs',
