@@ -1,0 +1,47 @@
+{
+  "alcove": {
+    "preset": "european-beech",
+    "seed": 1001,
+    "age": 5,
+    "environment": {
+      "obstacles": [
+        { "id": "back-wall", "kind": "box", "center": [-2, 4, 0], "size": [1, 8, 40], "yaw": 0 },
+        { "id": "roof", "kind": "box", "center": [0, 5, 0], "size": [3, 1, 40], "yaw": 0 }
+      ],
+      "cuts": []
+    }
+  },
+  "wall": {
+    "preset": "ordinary",
+    "seed": 1001,
+    "age": 30,
+    "environment": {
+      "obstacles": [
+        { "id": "side-wall", "kind": "box", "center": [3.25, 4, 0], "size": [0.5, 8, 20], "yaw": 0 }
+      ],
+      "cuts": []
+    }
+  },
+  "overhang": {
+    "preset": "european-beech",
+    "seed": 1001,
+    "age": 12,
+    "environment": {
+      "obstacles": [
+        { "id": "overhang", "kind": "box", "center": [-1.5, 3.5, 0], "size": [4, 0.5, 20], "yaw": 0 }
+      ],
+      "cuts": []
+    }
+  },
+  "topped": {
+    "preset": "ordinary",
+    "seed": 1001,
+    "age": 45,
+    "environment": {
+      "obstacles": [],
+      "cuts": [
+        { "id": "topping", "year": 25, "region": { "kind": "plane", "point": [0, 2.51, 0], "outward": [0, -1, 0] } }
+      ]
+    }
+  }
+}

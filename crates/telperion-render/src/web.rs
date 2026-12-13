@@ -20,6 +20,8 @@ use crate::{
     GROUND_REACH,
 };
 
+/// Studio's obstacles, cuts, their preview and the pointer's ray.
+mod environment;
 /// Browser multi-tree forest renderer (`WebForestRenderer`).
 #[cfg(target_arch = "wasm32")]
 mod forest;
@@ -76,6 +78,8 @@ struct Live {
     last_frame_drew: bool,
     /// Wall-clock origin (ms) for consumer-driven GPU wind animation (`fn-388`).
     wind_origin_ms: Option<f64>,
+    /// Studio's scene as its editor last stated it, for the pointer to meet.
+    preview: crate::environment::preview::Preview,
 }
 
 impl Live {
@@ -102,6 +106,7 @@ impl Live {
             redraw: Default::default(),
             last_frame_drew: false,
             wind_origin_ms: None,
+            preview: Default::default(),
         })
     }
 

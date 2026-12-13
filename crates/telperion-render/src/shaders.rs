@@ -46,6 +46,12 @@ pub(crate) fn leaf_bake() -> String {
     .join("\n")
 }
 
+/// Studio's scene guides: a module of its own, with no room's light in it.
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) fn guide() -> String {
+    include_str!("shaders/guide.wgsl").into()
+}
+
 pub(crate) fn scene() -> String {
     lit(include_str!("shaders/scene.wgsl"))
 }
@@ -194,5 +200,6 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("forest sky", forest_sky()),
         ("forest undergrowth", forest_undergrowth()),
         ("forest post", forest_post()),
+        ("guide", guide()),
     ]
 }

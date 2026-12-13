@@ -22,6 +22,8 @@ const state = vi.hoisted(() => ({
   automatic: 0,
   cameras: [] as Pose[],
   redraw: false,
+  previews: [] as unknown[],
+  growths: 0,
 }));
 
 vi.mock("./render", () => ({
@@ -47,7 +49,13 @@ vi.mock("./render", () => ({
       useAutomaticTime: () => {
         state.automatic += 1;
       },
-      beginGrowth: () => ({
+      setEnvironmentPreview: (preview) => { state.previews.push(preview); },
+      worldRay: (x: number, y: number) => ({ origin: [x, y, 5], direction: [0, 0, -1] }),
+      pickEnvironment: (x: number) => (x < 0 ? { id: "wall-1", part: "body", point: [x, 1, 0] } : null),
+      beginGrowth: () => (state.growths += 1, {
+        setObstacles: () => undefined,
+        cut: () => ({ severed: 0, removedSegments: 0, removedCarbon: 0, removedReserve: 0 }),
+        pickWood: () => null,
         committed: () => 1,
         horizon: () => 5,
         growTo: (age: number) => age,
@@ -119,6 +127,8 @@ beforeEach(() => {
   state.paired = state.refusePair = state.redraw = false;
   state.times = [];
   state.cameras = [];
+  state.previews = [];
+  state.growths = 0;
   wall = 0;
   hidden = undefined;
   queued.clear();
@@ -658,4 +668,74 @@ it("captures synchronously right after frame() draws, waits out in-flight frames
   stage.dispose();
   await expect(pendingOnDispose).rejects.toThrow("capture-unavailable");
   await expect(stage.capture(() => "after-dispose")).rejects.toThrow("capture-unavailable");
+});
+
+/* studio-environment-and-pruning R8, R10: while a tool is set a plain
+   press is its own, by the canvas's own box; a drag restates the preview
+   and builds nothing; a second finger or a lost window ends it uncommitted. */
+
+function tooled() {
+  const calls: string[] = [];
+  const tool = {
+    take: true,
+    down: (at: { clientX: number }) => { calls.push(`down ${at.clientX}`); return tool.take; },
+    move: (at: { clientX: number }, pressed: boolean) => { calls.push(`${pressed ? "drag" : "hover"} ${at.clientX}`); },
+    up: () => { calls.push("up"); },
+    cancel: () => { calls.push("cancel"); },
+  };
+  return { tool, calls };
+}
+
+it("hands a plain press to the tool, a drag of it to no build, and a press it leaves to the camera", async () => {
+  const { stage, send } = await interactive();
+  stage.enablePush!(false);
+  const { tool, calls } = tooled();
+  stage.setTool(tool);
+  // The canvas is 400 by 300 CSS pixels whatever its backing store: the centre is the middle of the picture.
+  expect(stage.ray({ clientX: 200, clientY: 150, pointerType: "mouse" }).origin).toEqual([0, 0, 5]);
+  expect(stage.ray({ clientX: 400, clientY: 0, pointerType: "mouse" }).origin).toEqual([1, 1, 5]);
+  expect(stage.pickEnvironment({ clientX: 100, clientY: 150, pointerType: "mouse" })).toMatchObject({ id: "wall-1" });
+  expect(stage.pickEnvironment({ clientX: 300, clientY: 150, pointerType: "mouse" })).toBeNull();
+  send("pointermove", { clientX: 10 });
+  send("pointerdown", { clientX: 20 });
+  const [trees, growths] = [state.trees, state.growths];
+  for (let x = 21; x <= 60; x += 1) {
+    send("pointermove", { clientX: x });
+    stage.setEnvironmentPreview({ obstacles: [], cuts: [] });
+  }
+  flushRaf();
+  send("pointerup", { clientX: 60 });
+  expect(calls.slice(0, 3)).toEqual(["hover 10", "down 20", "drag 21"]);
+  expect(calls.at(-1)).toBe("up");
+  expect(calls.filter((call) => call === "up")).toHaveLength(1);
+  // Forty previews, and neither a tree nor a growth was built; the camera stood still.
+  expect(state.previews).toHaveLength(40);
+  expect([state.trees, state.growths]).toEqual([trees, growths]);
+  expect(state.camera).not.toHaveBeenCalled();
+  // Shift pans and a press the tool leaves orbits: both are the camera's.
+  tool.take = false;
+  send("pointerdown", { clientX: 100 });
+  send("pointermove", { clientX: 140 });
+  send("pointerup", { clientX: 140 });
+  flushRaf();
+  expect(state.camera).toHaveBeenCalled();
+  expect(calls.at(-1)).toBe("down 100");
+  stage.dispose();
+});
+
+it.each(["second finger", "blur", "pointercancel", "another tool"])("ends a tool's gesture uncommitted on %s", async (action) => {
+  const { stage, send } = await interactive();
+  stage.enablePush!(false);
+  const { tool, calls } = tooled();
+  stage.setTool(tool);
+  const touch = { pointerType: "touch" };
+  send("pointerdown", action === "second finger" ? touch : {});
+  if (action === "second finger") send("pointerdown", { ...touch, pointerId: 2 });
+  if (action === "blur") window.dispatchEvent(new Event("blur"));
+  if (action === "pointercancel") send("pointercancel");
+  if (action === "another tool") stage.setTool(null);
+  expect(calls).toEqual(["down 200", "cancel"]);
+  send("pointerup", action === "second finger" ? touch : {});
+  expect(calls).not.toContain("up");
+  stage.dispose();
 });

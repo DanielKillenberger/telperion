@@ -27,7 +27,10 @@ export function Icon({ name }: { name: keyof typeof paths }) {
 export const position = (age: number) => age <= 80 ? (age - 1) * 4 : 316 + age - 80;
 export const years = (x: number) => x <= 316 ? 1 + Math.round(x / 4) : 80 + x - 316;
 
-export function AgeDial({ age, onChange }: { age: number; onChange: (age: number) => void }) {
+/** A year the dial marks: a cut scheduled into the tree's life. */
+export interface Mark { year: number; label: string; open(): void }
+
+export function AgeDial({ age, onChange, marks = [] }: { age: number; onChange: (age: number) => void; marks?: Mark[] }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [focusedEnd, setFocusedEnd] = useState<number | null>(null);
   const end = Math.max(300, age, focusedEnd ?? 0);
@@ -48,17 +51,21 @@ export function AgeDial({ age, onChange }: { age: number; onChange: (age: number
         }} />
       <span>{invalid ? "Use 1+" : "years"}</span>
     </div>
-    <input id="gd-age" aria-label="Age slider" aria-valuetext={age + " years"} type="range"
-      onFocus={() => setFocusedEnd(end)}
-      onBlur={() => setFocusedEnd(null)}
-      min={0} max={position(end)} step={1} value={position(age)}
-      onKeyDown={event => {
-        if (!event.key.startsWith("Arrow")) return;
-        event.preventDefault();
-        const older = event.key === "ArrowUp" || event.key === "ArrowRight";
-        onChange(Math.max(1, Math.min(end, age + (older ? 1 : -1))));
-      }}
-      onChange={e => onChange(years(e.target.valueAsNumber))} />
+    <div className="age-track">
+      <input id="gd-age" aria-label="Age slider" aria-valuetext={age + " years"} type="range"
+        onFocus={() => setFocusedEnd(end)}
+        onBlur={() => setFocusedEnd(null)}
+        min={0} max={position(end)} step={1} value={position(age)}
+        onKeyDown={event => {
+          if (!event.key.startsWith("Arrow")) return;
+          event.preventDefault();
+          const older = event.key === "ArrowUp" || event.key === "ArrowRight";
+          onChange(Math.max(1, Math.min(end, age + (older ? 1 : -1))));
+        }}
+        onChange={e => onChange(years(e.target.valueAsNumber))} />
+      {marks.map((mark, i) => <button key={i} className="age-mark" aria-label={mark.label} title={mark.label} onClick={mark.open}
+        style={{ "--at": position(Math.min(mark.year, end)) / position(end) } as CSSProperties}/>)}
+    </div>
     <div className="milestones line">{[10,40,80,150,250].map(n =>
       <button key={n} aria-pressed={age === n} onClick={() => onChange(n)}>{n}y</button>)}</div>
   </div>;
@@ -78,12 +85,13 @@ interface Props {
   busy: boolean;
   play(mode: "grow" | "year"): void;
   progress: string | null;
+  marks?: Mark[];
 }
 
 export function Dock(p: Props) {
   const wind = Math.round((p.scene?.windStrength ?? 0) * 100);
   return <section className="dock glass" aria-label="Stage controls">
-    <AgeDial age={p.age} onChange={p.setAge} />
+    <AgeDial age={p.age} onChange={p.setAge} marks={p.marks} />
     <div className="motion">
       <div className="line">
         <button className="accent" disabled={p.busy} onClick={() => p.play("grow")}><Icon name="grow"/>Grow In</button>

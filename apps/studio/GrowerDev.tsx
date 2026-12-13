@@ -35,13 +35,16 @@ import {
 } from "@telperion/render/params";
 import { LimbPoke, pushState, useLimbPoke } from "./LimbPoke";
 import { createStage, type Stage } from "@telperion/render/rust-stage";
-import { type Held, type Job, type Kind, release, stageRun } from "./grow-in";
+import { type Held, type Job, type Kind, type Scene, release, stageRun } from "./grow-in";
 import { latestBuild } from "@telperion/render/latest-build";
 import { Lighting, Telemetry } from "./Lighting";
 import { LightCycle, PairBar, useTwoTrees } from "./TwoTrees";
 import { cycleOf, presetOf } from "./two-trees";
 import { Explorer, transfer, useExplorer, Weights } from "./Explorer";
 import { Dock, Icon } from "./Dock";
+import { Environment, EnvironmentBar, SceneSwitch } from "./Environment";
+import { summary } from "./environment";
+import { useEnvironment, type EnvironmentSession } from "./environment-session";
 import { changed, controls } from "@telperion/render/panel";
 import { humanCheck, Library } from "./Library";
 import { libraryTree, fromRecipe, sourceTree } from "./trees";
@@ -62,12 +65,13 @@ const tabCues: Record<typeof tabs[number], string> = {
   Sculpt: "Curated controls for shape, bark, leaves, and fantasy",
   "All Traits": "Search and fine-tune every engine parameter",
   "AI Fit": "Fit a tree from research notes and reference photos",
-  Scene: "Lighting moods, atmosphere, and GPU diagnostics",
+  Scene: "Lighting, obstacles and pruning, and GPU diagnostics",
 };
 
 export function GrowerDev() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<Stage | null>(null);
+  const envRef = useRef<EnvironmentSession | null>(null);
   const buildsRef = useRef<ReturnType<typeof latestBuild<Job<GrowerParams>, Submitted & { buildMs: number }>> | null>(null);
   /* The year a grow-in or a played year has drawn, while it runs. */
   const [growing, setGrowing] = useState<string | null>(null);
@@ -98,11 +102,12 @@ export function GrowerDev() {
       (stage) => {
         if (cancelled) { stage.dispose(); return; }
         stageRef.current = stage;
-        const held: Held = { growth: null, family: null };
+        const held: Held = { growth: null, family: null, scene: null };
         heldRef.current = held;
         buildsRef.current = latestBuild(stageRun(stage, held, toFamily, {
           growing: setGrowing,
           built: (ms) => { lastBuildMs.current = ms; },
+          cut: (event, outcome) => envRef.current?.cutMade(event, outcome),
         }));
         setReady(true);
         setBuildError(null);
@@ -193,17 +198,63 @@ export function GrowerDev() {
   const [timing, setTiming] = useState<TimingReport | null>(null);
   const [measuring, setMeasuring] = useState(false);
 
+  const [sceneError, setSceneError] = useState<string | null>(null);
+  /* Throws the renderer's words; the panel shows them, an AI client gets them. */
+  const applyScene = useCallback((patch: SceneRow) => {
+    const stage = stageRef.current;
+    if (!stage) throw Error("no-renderer · The renderer has not started");
+    const next = { ...stage.scene(), ...patch };
+    stage.setScene(next);
+    setScene(next);
+  }, []);
+  const changeScene = (patch: SceneRow) => {
+    if (!scene || !stageRef.current || two.asked) return;
+    try {
+      applyScene(patch);
+      setSceneError(null);
+    } catch (error) {
+      setSceneError(String(error));
+    }
+  };
+  /* What stands in the tree's light and what is cut from it: the scene
+     beside the family, edited under the Scene tab. Blend and AI Fit grow
+     their trees under the open sky whatever it holds. */
+  const isolated = exploring || tab === "AI Fit";
+  const bounds = stats?.bounds;
+  const env = useEnvironment({
+    stage: stageRef, held: heldRef, canvas: canvasRef, ready, params,
+    apply: applyLook,
+    grow: (age) => setParams((prev) => ({ ...prev, family: { ...prev.family, age } })),
+    editing: tab === "Scene" && two.asked === null,
+    paired: two.asked !== null,
+    busy: params !== working && !refused,
+    view, setView,
+    wind: () => scene?.windStrength ?? 0,
+    setWind: (windStrength) => changeScene({ windStrength }),
+    top: bounds?.max[1] ?? 1,
+    reach: bounds ? Math.max(...[bounds.min, bounds.max].flatMap((p) => [Math.abs(p[0]), Math.abs(p[2])])) + 0.5 : 2,
+    compact: () => { if (mobile) setOpen(false); },
+  });
+  envRef.current = env;
+
   /* One request to the stage: the tree built, grown in, or its year
      played. A newer one abandons it between its draws. */
   const { restored } = two;
-  const submit = useCallback((next: GrowerParams, kind: Kind) => cancelRef.current = buildsRef.current?.submit({ params: next, kind }, (submitted) => {
+  const submit = useCallback((next: GrowerParams, kind: Kind, grown?: Scene) => cancelRef.current = buildsRef.current?.submit({ params: next, kind, scene: grown }, (submitted) => {
     setBuildError(null);
     setRefused(false);
     setWorking(next);
     setStats(submitted);
     restored();
+    envRef.current?.succeeded();
     stageRef.current?.frameIfWaiting();
-  }, (error) => { setBuildError(String(error)); setRefused(true); }), [restored]);
+  }, (error) => {
+    /* A scene edit the grower refused is taken back by the editor, which
+       says why: the tree and the scene that stood are grown again. */
+    if (grown && envRef.current?.failed(error)) return;
+    setBuildError(String(error));
+    setRefused(true);
+  }), [restored]);
 
   useEffect(() => {
     if (!ready) return;
@@ -219,7 +270,8 @@ export function GrowerDev() {
     let cancelBuild: (() => void) | undefined;
     const build = (): void => {
       try {
-        cancelBuild = submit(params, "build");
+        const asked = isolated ? null : env.takePlay();
+        cancelBuild = submit(params, asked?.kind ?? "build", isolated ? undefined : env.scene(asked));
       } catch (error) {
         /* The panel's own words, before any build: nothing was asked of
            the generator, so the tree already on the canvas stays where it
@@ -251,7 +303,7 @@ export function GrowerDev() {
        it is being dragged, which reads as the room moving rather than
        the tree growing. "Once" belongs to the stage and is latched
        there: this component outlives its own stage. */
-  }, [params, ready, submit, two.holding]);
+  }, [params, ready, submit, two.holding, env.key, isolated]);
 
   /* A pair is drawn whole, and the renderer puts the single tree's view
      back itself, so this follows the editor's view and never the pair. */
@@ -265,24 +317,6 @@ export function GrowerDev() {
     setScene(stageRef.current?.scene() ?? null);
   }, [ready]);
 
-  const [sceneError, setSceneError] = useState<string | null>(null);
-  /* Throws the renderer's words; the panel shows them, an AI client gets them. */
-  const applyScene = useCallback((patch: SceneRow) => {
-    const stage = stageRef.current;
-    if (!stage) throw Error("no-renderer · The renderer has not started");
-    const next = { ...stage.scene(), ...patch };
-    stage.setScene(next);
-    setScene(next);
-  }, []);
-  const changeScene = (patch: SceneRow) => {
-    if (!scene || !stageRef.current || two.asked) return;
-    try {
-      applyScene(patch);
-      setSceneError(null);
-    } catch (error) {
-      setSceneError(String(error));
-    }
-  };
   /* The specimen's names and research, and a request from an AI client to
      open the filled Publish form, which lives on the Trees tab. */
   const draft = useDraft();
@@ -347,7 +381,8 @@ export function GrowerDev() {
   const tree = useMemo(() => exploring ? "Tree-Space Blend" : params.library?.name ?? sourceTree(params)?.name, [params, exploring]) ?? look.opened?.name ?? "Custom tree";
   const cycle = useMemo(() => two.shown && cycleOf(presetOf(two.shown[0]), presetOf(two.shown[1])), [two.shown]);
   const draftName = exploring ? "" : draft.draft.common_name.trim();
-  const pending = (params !== working && !refused) || two.status !== null;
+  const pending = (params !== working && !refused) || two.status !== null || (env.pending && !isolated && !refused);
+  const sceneChip = summary(env.environment);
   const age = params.family.age;
   // Beside a second tree the brush rests; the mode chosen for one tree is kept for the return.
   const pushing = pushState({ blending: exploring, view, pair: two.asked !== null, measuring, growing: !!growing,
@@ -362,7 +397,7 @@ export function GrowerDev() {
       if (event.target instanceof HTMLTextAreaElement) return;
       if (event.target instanceof HTMLInputElement && !["range", "checkbox"].includes(event.target.type)) return;
       if (event.key.toLowerCase() === "h") setOpen(value => !value);
-      if (event.key === "Escape" && !poke.escape()) setOpen(false);
+      if (event.key === "Escape" && !envRef.current?.escape() && !poke.escape()) setOpen(false);
     };
     media.addEventListener("change", resize);
     window.addEventListener("keydown", toggle);
@@ -388,11 +423,19 @@ export function GrowerDev() {
     <canvas className={refused ? "gd-canvas gd-refused" : poke.enabled ? "gd-canvas pushing" : "gd-canvas"} ref={canvasRef}
       aria-label={`Tree preview. Drag to ${poke.enabled ? "push branches" : "orbit"}, shift-drag to pan, scroll to zoom.`}/>
     {!paired && <LimbPoke tool={poke}/>}
+    {!paired && tab === "Scene" && env.mode === "environment" && <EnvironmentBar env={env} age={age}
+      expand={mobile && !open ? () => setOpen(true) : null}/>}
     {paired ? <PairBar two={two} stage={stage}/> : <header className="glass">
       <h1><Icon name="leaf"/>Telperion <span><span className="extra">· </span>Tree Studio</span></h1>
       <div className="summary line">
         <strong>{draftName ? (draftName === tree ? draftName : <>{draftName} <span className="extra">· from {tree}</span></>) : <>{count ? "Custom · " : ""}{tree}</>}</strong>
         <span>{age}y</span>
+        {sceneChip && <button className="env-chip" title="Open the scene's obstacles and pruning" onClick={() => {
+          if (exploring) stageRef.current?.frameNext();
+          setTab("Scene");
+          env.setMode("environment");
+          setOpen(true);
+        }}>{sceneChip}</button>}
         <span className="gd-note">{refused ? "Build refused" : !ready ? "Starting renderer…" :
           two.status ?? (pending || !stats ? "Growing…" :
           <>{stats.foliageInstances.toLocaleString()} foliage<span className="extra"> instances</span> · {stats.buildMs.toFixed(0)} ms</>)}</span>
@@ -441,11 +484,13 @@ export function GrowerDev() {
           <div className="panel-head"><h2>All Traits</h2></div>
           <Dials params={params} setParams={setParams}/>
         </>}
-        {tab === "Scene" && (scene ? <Lighting scene={scene} change={changeScene}/> : <div className="panel-empty">
+        {tab === "Scene" && <SceneSwitch env={env}/>}
+        {tab === "Scene" && env.mode === "environment" && <Environment env={env} age={age} busy={!ready || pending || refused}/>}
+        {tab === "Scene" && env.mode === "lighting" && (scene ? <Lighting scene={scene} change={changeScene}/> : <div className="panel-empty">
           <h2>Lighting mood</h2>
           <p>Lighting and atmosphere controls appear once the WebGPU stage is ready.</p>
         </div>)}
-        <div className="panel-diagnostics" hidden={tab !== "Scene"}>
+        <div className="panel-diagnostics" hidden={tab !== "Scene" || env.mode !== "lighting"}>
           <h3 className="panel-kicker">Diagnostics</h3>
           <Telemetry stats={frameStats} timing={timing} measuring={measuring} run={runTiming}/>
         </div>
@@ -455,7 +500,14 @@ export function GrowerDev() {
       : exploring ? <Weights weights={explorer.weights}/> : <Dock key={loadAttempt} age={age} setAge={setAge} seed={seedText} setSeed={commitSeed} reroll={reroll}
       view={view} setView={setView} frame={() => stageRef.current?.frame()}
       scene={scene} wind={windStrength => changeScene({windStrength})}
-      busy={!ready || pending || refused} play={kind => submit(params, kind)}
+      busy={!ready || pending || refused || env.locked}
+      play={kind => (isolated ? submit(params, kind) : env.at ? env.play(kind) : submit(params, kind, env.scene({ kind })))}
+      marks={env.environment.cuts.map(cut => ({ year: cut.year, label: `Cut at year ${cut.year}`, open: () => {
+        setTab("Scene");
+        env.setMode("environment");
+        setOpen(true);
+        if (cut.year <= age) env.look(cut, false);
+      } }))}
       progress={growing ?? (view === "leaf" && !stats?.foliageInstances ? "No foliage at this age" : null)} />}
     <div className="errors">
       {linkAlerts}

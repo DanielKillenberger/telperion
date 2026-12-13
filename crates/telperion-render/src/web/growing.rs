@@ -9,7 +9,7 @@ use telperion_core::mesh::GrowthSession;
 /// A family's tree growing, held by the page between calls.
 #[wasm_bindgen]
 pub struct WebGrowth {
-    session: GrowthSession,
+    pub(super) session: GrowthSession,
 }
 
 #[wasm_bindgen]
@@ -95,6 +95,6 @@ pub(super) fn parsed(family: &str) -> std::result::Result<telperion_core::Family
 }
 
 /// The core's refusal in the renderer's words.
-fn core_error(error: telperion_core::Error) -> JsError {
+pub(super) fn core_error(error: telperion_core::Error) -> JsError {
     js_error(error.into())
 }
