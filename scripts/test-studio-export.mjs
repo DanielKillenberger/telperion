@@ -614,7 +614,8 @@ export async function createStage(canvas) {
     uiPage.setDefaultTimeout(60_000);
     const uiErrors = [];
     uiPage.on('pageerror', (err) => uiErrors.push(String(err)));
-    if (webGpuStatus.adapterInfo !== 'adapter-present') {
+    const usedMockStage = webGpuStatus.adapterInfo !== 'adapter-present';
+    if (usedMockStage) {
       await uiPage.route('**/packages/render/rust-stage.ts*', (route) =>
         route.fulfill({ contentType: 'application/javascript; charset=utf-8', body: MOCK_STAGE_ESM }),
       );
@@ -751,9 +752,14 @@ export async function createStage(canvas) {
     await uiPage.click('button.colliders-pill');
     const afterOff = await uiPage.evaluate(() => ({
       pressed: document.querySelector('button.colliders-pill')?.getAttribute('aria-pressed'),
+      hasReadout: document.querySelector('.colliders-readout') !== null,
       mockLast: window.__mockStageColliders?.at(-1),
     }));
-    if (afterOff.pressed !== 'false' || afterOff.mockLast !== null) {
+    if (
+      afterOff.pressed !== 'false' ||
+      afterOff.hasReadout ||
+      (usedMockStage && afterOff.mockLast !== null)
+    ) {
       throw Error(`${vp.name}: turning Colliders off did not clear overlay: ${JSON.stringify(afterOff)}`);
     }
 

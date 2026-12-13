@@ -493,7 +493,6 @@ export function GrowerDev() {
       clientRef={exportClientRef as RefObject<ExportWorkerClient>}
       snapshot={snapshot}
       busyReason={exportBusyReason}
-      collidersActive={colliders.enabled}
     />
     <aside className="glass" id="drawer" hidden={!open || paired} aria-label="Tree tools">
       <div className="tabs" role="group" aria-label="Studio sections">

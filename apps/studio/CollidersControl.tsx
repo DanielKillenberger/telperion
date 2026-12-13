@@ -108,6 +108,12 @@ export function useColliders(
 
     // Never leave old specimen capsules on screen while fitting the new revision.
     clearOverlay();
+    // Yield the shared worker while the export dialog is open; once the dialog
+    // closes, this effect re-runs and completes collider inspection automatically.
+    if (exportDialogOpen) {
+      setStatus("off");
+      return;
+    }
     let active = true;
     setStatus("fitting");
     setStageLabel("Fitting capsules");
@@ -135,7 +141,11 @@ export function useColliders(
           }
         },
         (err: unknown) => {
-          if (!active || err instanceof ExportCancelledError) return;
+          if (!active) return;
+          if (err instanceof ExportCancelledError) {
+            setStatus("off");
+            return;
+          }
           if (revisionRef.current !== targetRev) return;
           setStatus("error");
           setError(err instanceof Error ? err.message : String(err));
@@ -146,7 +156,7 @@ export function useColliders(
     return () => {
       active = false;
     };
-  }, [enabled, blockedReason, snapshot, attempt, clearOverlay, clientRef, stageRef]);
+  }, [enabled, blockedReason, snapshot, exportDialogOpen, attempt, clearOverlay, clientRef, stageRef]);
 
   return {
     enabled,

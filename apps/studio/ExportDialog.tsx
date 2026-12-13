@@ -22,7 +22,6 @@ export interface ExportDialogProps {
   clientRef: RefObject<ExportWorkerClient>;
   snapshot: SpecimenSnapshot | null;
   busyReason: string;
-  collidersActive: boolean;
   downloadEnv?: DownloadEnv;
 }
 
@@ -34,7 +33,6 @@ export function ExportDialog({
   clientRef,
   snapshot,
   busyReason,
-  collidersActive,
   downloadEnv,
 }: ExportDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -54,6 +52,9 @@ export function ExportDialog({
 
   const revisionRef = useRef<number | null>(null);
   revisionRef.current = snapshot?.revision ?? null;
+  const openRef = useRef(open);
+  openRef.current = open;
+  const encodeTokenRef = useRef(0);
   const downloadRef = useRef<DownloadHandle | null>(null);
   downloadRef.current = download;
 
@@ -98,23 +99,23 @@ export function ExportDialog({
     return () => window.clearInterval(id);
   }, [phase]);
 
-  // Cleanup when dialog closes or unmounts.
+  // Cleanup when dialog closes or unmounts. Always cancel pending export work
+  // and invalidate any in-flight encode callback (already uploaded collider
+  // previews stay cached on the WebGPU stage independently).
   const handleClose = useCallback(() => {
+    encodeTokenRef.current += 1;
     clearDownload();
     setPrepared(null);
     setError(null);
     setPhase("idle");
-    if (collidersActive) {
-      clientRef.current.releasePrepared();
-    } else {
-      clientRef.current.cancel("Export dialog closed");
-    }
+    clientRef.current.cancel("Export dialog closed");
     onClose();
-  }, [clearDownload, clientRef, collidersActive, onClose]);
+  }, [clearDownload, clientRef, onClose]);
 
   // Debounced preparation whenever dialog is open and specimen or options change.
   useEffect(() => {
     if (!open) return;
+    encodeTokenRef.current += 1;
     clearDownload();
     setPrepared(null);
     setError(null);
@@ -163,6 +164,7 @@ export function ExportDialog({
   const handleDownload = useCallback(async () => {
     if (!prepared || !snapshot || busyReason) return;
     const targetRev = prepared.revision;
+    const token = ++encodeTokenRef.current;
     const fallback = deriveFilename(snapshot);
     const safeName = sanitizeFilename(filename, fallback);
     setFilename(safeName);
@@ -175,29 +177,40 @@ export function ExportDialog({
       const encoded = await clientRef.current.encode(
         prepared.revision,
         prepared.preparedId,
-        (stage) => setStageLabel(stage),
+        (stage) => {
+          if (openRef.current && encodeTokenRef.current === token) {
+            setStageLabel(stage);
+          }
+        },
       );
-      if (revisionRef.current !== targetRev) return;
+      if (!openRef.current || encodeTokenRef.current !== token || revisionRef.current !== targetRev) {
+        return;
+      }
       const handle = clientRef.current.registerDownload(
         createGlbDownload(encoded.buffer, safeName, downloadEnv),
       );
       setDownload(handle);
       handle.trigger();
       setPhase("complete");
+      // The Blob now holds the GLB bytes for "Download again"; reclaim worker Wasm memory.
+      clientRef.current.reclaimMemory();
     } catch (err) {
       if (err instanceof ExportCancelledError) {
-        if (revisionRef.current === targetRev && prepared) {
+        if (openRef.current && encodeTokenRef.current === token && revisionRef.current === targetRev && prepared) {
           setPhase("ready");
         }
         return;
       }
-      if (revisionRef.current !== targetRev) return;
+      if (!openRef.current || encodeTokenRef.current !== token || revisionRef.current !== targetRev) {
+        return;
+      }
       setPhase("error");
       setError(err instanceof Error ? err.message : String(err));
     }
   }, [prepared, snapshot, busyReason, filename, clearDownload, clientRef, downloadEnv]);
 
   const handleCancelExport = useCallback(() => {
+    encodeTokenRef.current += 1;
     clientRef.current.cancel("Export cancelled by user");
     setPrepared(null);
     setPhase("idle");
@@ -439,7 +452,7 @@ export function ExportDialog({
                 <p className="export-substats">
                   {summary.woodTriangles.toLocaleString()} wood
                   {options.foliage
-                    ? ` · ${summary.foliageTriangles.toLocaleString()} instanced foliage (${summary.foliageElementTriangles} stored element tris × ${summary.foliageInstances.toLocaleString()})`
+                    ? ` · ${summary.foliageTriangles.toLocaleString()} rendered foliage (${summary.foliageInstances.toLocaleString()} instances; ${summary.foliageElementTriangles.toLocaleString()} stored element tris)`
                     : " · no foliage"}
                 </p>
                 <p className="export-substats">

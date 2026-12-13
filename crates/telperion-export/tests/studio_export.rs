@@ -9,8 +9,8 @@ use telperion_core::{
     Error,
 };
 use telperion_export::{
-    check_glb_lengths, export, try_reserve_bytes, ExportOptions, FoliageDetail, Options, Prepared,
-    WoodDetail,
+    check_glb_lengths, export, try_reserve_bytes, write_json_fallible, ExportOptions,
+    FoliageDetail, Options, Prepared, WoodDetail,
 };
 
 fn compact_oak() -> Family {
@@ -340,5 +340,27 @@ fn checked_length_overflow_and_failed_allocation_are_refused_by_name() {
             store: "glb",
             needed: u64::MAX / 2,
         }
+    );
+
+    // Fallible JSON staging refuses with store name and required bytes when budget is exceeded.
+    let payload = serde_json::json!({
+        "nodes": (0..64).map(|i| serde_json::json!({ "name": format!("collider.{i}") })).collect::<Vec<_>>()
+    });
+    let json_oom = write_json_fallible(&payload, 0, Some(128)).unwrap_err();
+    assert!(
+        matches!(json_oom, Error::Memory { store: "glb json", needed } if needed > 128),
+        "expected named glb json memory refusal, got {json_oom:?}"
+    );
+    let json_ok = write_json_fallible(&payload, 64, None).unwrap();
+    assert_eq!(json_ok.len() % 4, 0);
+
+    // Peak memory accounting includes concurrent BIN + JSON + GLB + browser transfer copy.
+    let prepared = Prepared::prepare(&compact_oak(), ExportOptions::default()).unwrap();
+    let s = prepared.summary();
+    assert!(
+        s.estimated_peak_bytes > s.estimated_bytes * 2,
+        "peak {} must exceed 2x GLB {}",
+        s.estimated_peak_bytes,
+        s.estimated_bytes
     );
 }

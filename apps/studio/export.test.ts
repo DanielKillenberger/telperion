@@ -207,7 +207,8 @@ describe("ExportWorkerClient lifecycle, cancellation, stale replies, and refusal
       return w;
     });
 
-    // 1. Named 32-bit address-space / memory refusal preserves required byte count.
+    // 1. Named 32-bit address-space / memory refusal preserves required byte count
+    //    AND terminates the worker so retries start with clean linear memory.
     const memReq = client.prepare(1, '{"age":200}', DEFAULT_EXPORT_OPTIONS);
     const req1 = workers[0].posted[0];
     if (req1.type !== "prepare") throw new Error("unexpected");
@@ -218,12 +219,15 @@ describe("ExportWorkerClient lifecycle, cancellation, stale replies, and refusal
       message: "the glb needs 1200000000 bytes and the machine did not give them",
     });
     await expect(memReq).rejects.toThrow("1200000000 bytes");
-
-    // 2. Worker trap (e.g. WebAssembly.RuntimeError) resets the worker cleanly.
-    const trapReq = client.prepare(1, '{"age":200}', DEFAULT_EXPORT_OPTIONS);
-    workers[0].fail("RuntimeError: memory access out of bounds");
-    await expect(trapReq).rejects.toThrow("memory access out of bounds");
     expect(workers[0].terminated).toBe(true);
+    expect(client.diagnostics().workersActive).toBe(0);
+
+    // 2. Worker trap via onerror resets the fresh worker cleanly.
+    const trapReq = client.prepare(1, '{"age":200}', DEFAULT_EXPORT_OPTIONS);
+    expect(workers).toHaveLength(2);
+    workers[1].fail("RuntimeError: memory access out of bounds");
+    await expect(trapReq).rejects.toThrow("memory access out of bounds");
+    expect(workers[1].terminated).toBe(true);
     expect(client.diagnostics().workersActive).toBe(0);
 
     // 3. Subsequent export on a fresh worker succeeds.
@@ -232,10 +236,10 @@ describe("ExportWorkerClient lifecycle, cancellation, stale replies, and refusal
       woodDetail: "light",
       foliageDetail: "light",
     });
-    expect(workers).toHaveLength(2);
-    const req3 = workers[1].posted[0];
+    expect(workers).toHaveLength(3);
+    const req3 = workers[2].posted[0];
     if (req3.type !== "prepare") throw new Error("unexpected");
-    workers[1].emit({
+    workers[2].emit({
       type: "prepared",
       requestId: req3.requestId,
       revision: 1,
@@ -266,7 +270,8 @@ describe("ExportWorkerClient lifecycle, cancellation, stale replies, and refusal
       }),
     ).toThrow("Blob allocation failed");
 
-    // 5. Healthy download creates model/gltf-binary Blob, triggers link, supports re-download, and revokes on dispose.
+    // 5. Healthy download creates model/gltf-binary Blob, reclaims worker memory while
+    //    keeping "Download again" alive, and revokes on dispose.
     const revoked: string[] = [];
     const triggered: Array<{ url: string; filename: string }> = [];
     let observedType = "";
@@ -285,6 +290,10 @@ describe("ExportWorkerClient lifecycle, cancellation, stale replies, and refusal
     expect(observedType).toBe("model/gltf-binary");
     expect(client.diagnostics().activeUrls).toBe(1);
     handle.trigger();
+    client.reclaimMemory();
+    expect(workers[2].terminated).toBe(true);
+    expect(client.diagnostics().workersActive).toBe(0);
+    // Download again still works from the Blob URL after worker memory reclamation.
     handle.trigger();
     expect(triggered).toHaveLength(2);
     expect(triggered[0]).toEqual({ url: "blob:mock-1", filename: "oak-15y-seed-42.glb" });
@@ -293,5 +302,49 @@ describe("ExportWorkerClient lifecycle, cancellation, stale replies, and refusal
     expect(revoked).toEqual(["blob:mock-1"]);
     expect(client.diagnostics().activeUrls).toBe(0);
     expect(client.diagnostics().workersActive).toBe(0);
+  });
+
+  it("converts synchronous Worker constructor failures into rejected promises and recovers on retry", async () => {
+    let attempts = 0;
+    let healthyWorker: MockWorker | null = null;
+    const client = new ExportWorkerClient(() => {
+      attempts += 1;
+      if (attempts === 1) {
+        throw new Error("SecurityError: Worker construction blocked");
+      }
+      healthyWorker = new MockWorker();
+      return healthyWorker;
+    });
+
+    await expect(client.prepare(1, '{"age":15}', DEFAULT_EXPORT_OPTIONS)).rejects.toThrow(
+      "Worker construction blocked",
+    );
+    expect(client.diagnostics().workersActive).toBe(0);
+
+    const retry = client.prepare(1, '{"age":15}', DEFAULT_EXPORT_OPTIONS);
+    expect(healthyWorker).not.toBeNull();
+    const req = healthyWorker!.posted[0];
+    if (req.type !== "prepare") throw new Error("unexpected");
+    healthyWorker!.emit({
+      type: "prepared",
+      requestId: req.requestId,
+      revision: 1,
+      preparedId: 1,
+      summary: {
+        woodTriangles: 100,
+        foliageTriangles: 0,
+        foliageElementTriangles: 0,
+        foliageInstances: 0,
+        capsuleCount: 4,
+        maxFitErrorM: 0.01,
+        jointCount: 0,
+        estimatedBytes: 4096,
+      },
+      loadMs: 5,
+      durationMs: 2,
+    });
+    const res = await retry;
+    expect(res.preparedId).toBe(1);
+    client.dispose();
   });
 });

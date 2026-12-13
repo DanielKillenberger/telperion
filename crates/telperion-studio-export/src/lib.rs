@@ -162,6 +162,7 @@ pub fn summary_to_json(summary: ExportSummary) -> String {
         "maxFitErrorM": summary.max_fit_error,
         "jointCount": summary.joint_count,
         "estimatedBytes": summary.estimated_bytes,
+        "estimatedPeakBytes": summary.estimated_peak_bytes,
     })
     .to_string()
 }
@@ -198,20 +199,24 @@ mod wasm {
             self.packed.max_fit_error
         }
 
-        pub fn geometry(&self) -> Vec<f32> {
-            self.packed.geometry.clone()
+        #[wasm_bindgen(js_name = takeGeometry)]
+        pub fn take_geometry(&mut self) -> Vec<f32> {
+            std::mem::take(&mut self.packed.geometry)
         }
 
-        pub fn runs(&self) -> Vec<u32> {
-            self.packed.runs.clone()
+        #[wasm_bindgen(js_name = takeRuns)]
+        pub fn take_runs(&mut self) -> Vec<u32> {
+            std::mem::take(&mut self.packed.runs)
         }
 
-        pub fn orders(&self) -> Vec<u32> {
-            self.packed.orders.clone()
+        #[wasm_bindgen(js_name = takeOrders)]
+        pub fn take_orders(&mut self) -> Vec<u32> {
+            std::mem::take(&mut self.packed.orders)
         }
 
-        pub fn parents(&self) -> Vec<u32> {
-            self.packed.parents.clone()
+        #[wasm_bindgen(js_name = takeParents)]
+        pub fn take_parents(&mut self) -> Vec<u32> {
+            std::mem::take(&mut self.packed.parents)
         }
     }
 

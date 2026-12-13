@@ -13,8 +13,8 @@ Measured 13 Dec 2026 on `feat/studio-glb-export-and-colliders` (based on `18f5fa
 - `dist/field.js`: 1,269 bytes (ceiling 16,000)
 - `dist/voxelize.js`: 4,573 bytes (ceiling 16,000)
 - `dist/three.js`: 12,586 bytes (ceiling 16,000)
-- Site-only lazy `telperion-studio-export.wasm`: 1,265,963 bytes raw, 323,573 bytes Brotli (`dist-site/telperion-studio-export-*.wasm`, `dist-site/export-worker-*.js` 7.61 kB). Zero network requests on initial Studio load in both Vite dev and `dist-site` production builds.
-- Site-only `telperion-render.wasm` (with lazy `ColliderOverlay`): 2,786,084 bytes raw, 667,397 bytes Brotli.
+- Site-only lazy `telperion-studio-export.wasm`: 1,272,678 bytes raw, 325,458 bytes Brotli (`dist-site/telperion-studio-export-*.wasm`, `dist-site/export-worker-*.js` 7.65 kB). Zero network requests on initial Studio load in both Vite dev and `dist-site` production builds.
+- Site-only `telperion-render.wasm` (with lazy `ColliderOverlay`): 2,786,084 bytes raw, 666,983 bytes Brotli.
 
 ## Browser worker GLB validation (R1, R5–R12)
 

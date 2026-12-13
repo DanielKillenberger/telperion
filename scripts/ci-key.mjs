@@ -50,6 +50,7 @@ export const SUITES = {
       CORE, RENDER, WASM, EXPORT, STUDIO_EXPORT, 'src', 'packages', 'apps', 'tests',
       'functions', 'library', 'migrations', 'workers', 'scripts/library-check.mjs', 'scripts/library-seed.mjs',
       'scripts/build-wasm.mjs', 'scripts/build-render.mjs', 'scripts/build-studio-export.mjs',
+      'scripts/test-studio-export.mjs',
       'scripts/artifact-budgets.mjs', 'scripts/artifact-budgets.json', 'scripts/artifact-budgets.test.mjs',
       'scripts/ci-key.test.mjs', 'scripts/wgpu-family.test.mjs',
       'scripts/gate.py', 'scripts/gate.test.mjs',

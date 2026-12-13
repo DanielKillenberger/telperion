@@ -17,7 +17,7 @@ mod rig;
 mod wood;
 
 use doc::{align4, Doc};
-pub use doc::{check_glb_lengths, try_reserve_bytes};
+pub use doc::{check_glb_lengths, try_reserve_bytes, write_json_fallible};
 use serde_json::json;
 pub use telperion_core::colliders::Fit;
 use telperion_core::{
@@ -155,6 +155,9 @@ pub struct ExportSummary {
     pub joint_count: usize,
     pub estimated_bin_bytes: u64,
     pub estimated_bytes: u64,
+    /// Estimated peak concurrent bytes during encoding + browser transfer
+    /// (BIN + JSON + final GLB + transfer copy).
+    pub estimated_peak_bytes: u64,
 }
 
 /// A grown export owning its CPU mesh, optional rig, fitted capsules and material
@@ -443,6 +446,9 @@ fn summarize(
     json_est = add(json_est, mul(foliage_groups_est, 420)?)?;
     json_est = add(json_est, mul(capsules.len() as u64, 340)?)?;
     let total = u64::from(check_glb_lengths(json_est, bin_bytes)?);
+    // Peak concurrent requirements during serialization + browser ArrayBuffer transfer:
+    // staging BIN + JSON text + final GLB buffer + browser transfer copy.
+    let estimated_peak_bytes = add(add(align4(bin_bytes)?, align4(json_est)?)?, mul(total, 2)?)?;
 
     Ok(ExportSummary {
         wood_triangles,
@@ -454,6 +460,7 @@ fn summarize(
         joint_count,
         estimated_bin_bytes: bin_bytes,
         estimated_bytes: total,
+        estimated_peak_bytes,
     })
 }
 

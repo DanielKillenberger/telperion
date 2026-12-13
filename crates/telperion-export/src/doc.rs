@@ -87,12 +87,110 @@ pub fn try_reserve_bytes(bytes: u64, store: &'static str) -> Result<Vec<u8>> {
         store,
         needed: bytes,
     })?;
+    if cap > isize::MAX as usize {
+        return Err(Error::Memory {
+            store,
+            needed: bytes,
+        });
+    }
     let mut out = Vec::new();
     out.try_reserve_exact(cap).map_err(|_| Error::Memory {
         store,
         needed: bytes,
     })?;
     Ok(out)
+}
+
+/// Fallible `std::io::Write` sink backed by a `Vec<u8>` with an optional byte
+/// ceiling (used by tests to exercise allocation refusal without allocating
+/// gigabytes) so JSON serialization never aborts on OOM.
+struct FallibleJsonWriter {
+    buf: Vec<u8>,
+    failed_needed: Option<u64>,
+    limit: Option<u64>,
+}
+
+impl FallibleJsonWriter {
+    fn new(hint: u64, limit: Option<u64>) -> Result<Self> {
+        if let Some(max) = limit {
+            if hint > max {
+                return Err(Error::Memory {
+                    store: "glb json",
+                    needed: hint,
+                });
+            }
+        }
+        let buf = if hint > 0 {
+            try_reserve_bytes(hint, "glb json")?
+        } else {
+            Vec::new()
+        };
+        Ok(Self {
+            buf,
+            failed_needed: None,
+            limit,
+        })
+    }
+}
+
+impl std::io::Write for FallibleJsonWriter {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        let next = (self.buf.len() as u64).saturating_add(data.len() as u64);
+        if let Some(max) = self.limit {
+            if next > max {
+                self.failed_needed = Some(next);
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::OutOfMemory,
+                    "glb json limit",
+                ));
+            }
+        }
+        if reserve_additional(&mut self.buf, data.len(), "glb json").is_err() {
+            self.failed_needed = Some(next);
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::OutOfMemory,
+                "glb json reserve",
+            ));
+        }
+        self.buf.extend_from_slice(data);
+        Ok(data.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Serializes a glTF JSON value into a 4-byte-padded byte vector using fallible
+/// reservations; optional `byte_limit` allows testing allocation refusal cleanly.
+pub fn write_json_fallible(value: &Value, hint: u64, byte_limit: Option<u64>) -> Result<Vec<u8>> {
+    let mut writer = FallibleJsonWriter::new(hint, byte_limit)?;
+    if let Err(err) = serde_json::to_writer(&mut writer, value) {
+        if let Some(needed) = writer.failed_needed {
+            return Err(Error::Memory {
+                store: "glb json",
+                needed,
+            });
+        }
+        return Err(Error::InvalidInput(if err.is_io() {
+            "glb json write"
+        } else {
+            "glb json encode"
+        }));
+    }
+    let aligned = align4(writer.buf.len() as u64)?;
+    let pad = (aligned - writer.buf.len() as u64) as usize;
+    if let Some(max) = byte_limit {
+        if aligned > max {
+            return Err(Error::Memory {
+                store: "glb json",
+                needed: aligned,
+            });
+        }
+    }
+    reserve_additional(&mut writer.buf, pad, "glb json")?;
+    writer.buf.resize(aligned as usize, b' ');
+    Ok(writer.buf)
 }
 
 #[derive(Default)]
@@ -249,6 +347,7 @@ impl Doc {
         }
         root.insert("scene".into(), json!(0));
         root.insert("scenes".into(), json!([{ "nodes": roots }]));
+        let node_count = self.nodes.len() as u64;
         let arrays = [
             ("nodes", self.nodes),
             ("meshes", self.meshes),
@@ -263,11 +362,8 @@ impl Doc {
             }
         }
         root.insert("buffers".into(), json!([{ "byteLength": self.bin.len() }]));
-        let mut text = Value::Object(root).to_string().into_bytes();
-        let text_aligned = align4(text.len() as u64)?;
-        let text_pad = (text_aligned - text.len() as u64) as usize;
-        reserve_additional(&mut text, text_pad, "glb json")?;
-        text.resize(text_aligned as usize, b' ');
+        let json_hint = node_count.saturating_mul(256).saturating_add(1024);
+        let text = write_json_fallible(&Value::Object(root), json_hint, None)?;
 
         let total = check_glb_lengths(text.len() as u64, self.bin.len() as u64)?;
         let mut out = try_reserve_bytes(u64::from(total), "glb")?;

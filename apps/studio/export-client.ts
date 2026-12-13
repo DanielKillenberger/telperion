@@ -284,6 +284,9 @@ export class ExportWorkerClient {
     }
     this.pending = null;
     if (msg.type === "error") {
+      // Always reset the worker after a runtime/Wasm error so retries never
+      // reuse a trapped or memory-exhausted Wasm instance.
+      this.terminateWorkerOnly();
       req.reject(new Error(msg.message));
       return;
     }
@@ -361,8 +364,15 @@ export class ExportWorkerClient {
       this.cancel("Superseded by a newer request");
     }
     const requestId = this.nextRequestId++;
-    const worker = this.ensureWorker();
     return new Promise<T>((resolve, reject) => {
+      let worker: WorkerLike;
+      try {
+        worker = this.ensureWorker();
+      } catch (error) {
+        this.terminateWorkerOnly();
+        reject(error instanceof Error ? error : new Error(String(error)));
+        return;
+      }
       this.pending = {
         requestId,
         revision,
@@ -423,6 +433,14 @@ export class ExportWorkerClient {
     this.pending = null;
     this.terminateWorkerOnly();
     req?.reject(new ExportCancelledError(reason));
+  }
+
+  /** Releases Wasm linear memory by terminating an idle worker while keeping
+   *  active Blob download URLs intact for "Download again". */
+  reclaimMemory(): void {
+    if (this.pending === null) {
+      this.terminateWorkerOnly();
+    }
   }
 
   /** Releases prepared state inside a running worker without killing it. */

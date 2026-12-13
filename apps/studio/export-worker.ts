@@ -22,6 +22,7 @@ export interface WorkerExportSummary {
   maxFitErrorM: number | null;
   jointCount: number;
   estimatedBytes: number;
+  estimatedPeakBytes?: number;
 }
 
 export type WorkerRequest =
@@ -137,10 +138,10 @@ self.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
       try {
         const count = inspection.count();
         const maxFitErrorM = inspection.maxFitErrorM() ?? null;
-        const geometry = inspection.geometry();
-        const runs = inspection.runs();
-        const orders = inspection.orders();
-        const parents = inspection.parents();
+        const geometry = inspection.takeGeometry();
+        const runs = inspection.takeRuns();
+        const orders = inspection.takeOrders();
+        const parents = inspection.takeParents();
         const durationMs = performance.now() - started;
         post(
           {
