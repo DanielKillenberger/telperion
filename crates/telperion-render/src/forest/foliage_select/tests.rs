@@ -1765,8 +1765,8 @@ fn reflected_hero_preserves_per_limb_wind_ids() {
 fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
     use super::slot::NO_PARENT_CLUSTER;
     use crate::forest::arena::{
-        build_morton_clusters, f16_abs, CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX, GEOMORPH_HI_PX,
-        GEOMORPH_LO_PX,
+        build_morph_bundle, build_morton_clusters, f16_abs, BucketLevel, CLUSTER_SPLIT_HI_PX,
+        CLUSTER_SPLIT_LO_PX, GEOMORPH_HI_PX, GEOMORPH_LO_PX,
     };
     use crate::select::frame::{pixels_per_metre, sphere};
 
@@ -1777,16 +1777,28 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
     let elem = &built.foliage.element;
     assert!(elem.levels.len() >= 4, "spruce must carry 4 LOD levels");
 
-    // Measure L0 crossed-plane X span (m).
-    let l0 = &elem.levels[0];
-    let l0_slice = &elem.level_indices[l0.indices.start as usize..l0.indices.end as usize];
-    let (mut l0_xmin, mut l0_xmax) = (f64::INFINITY, f64::NEG_INFINITY);
-    for &idx in l0_slice {
-        let x = elem.positions[idx as usize].x;
-        l0_xmin = l0_xmin.min(x);
-        l0_xmax = l0_xmax.max(x);
-    }
-    let l0_width_x = (l0_xmax - l0_xmin) as f32;
+    // Build the exact GPU `MorphBundle` used by `ElementBucket` and `forest_foliage.wgsl`.
+    let raw_levels: Vec<BucketLevel> = elem
+        .levels
+        .iter()
+        .map(|l| BucketLevel {
+            indices: l.indices.clone(),
+            deviation: l.deviation as f32,
+        })
+        .collect();
+    let positions = crate::foliage::positions(elem);
+    let normals = crate::foliage::normals(elem);
+    let coords = crate::buffer::attributes(&elem.coords, elem.positions.len() * 2).into_owned();
+    let sections = elem.anatomy.as_ref().map_or(&[][..], |a| &a.sections);
+    let bundle = build_morph_bundle(
+        &positions,
+        &normals,
+        &coords,
+        sections,
+        &raw_levels,
+        &elem.level_indices,
+    );
+    let v_count = elem.positions.len();
 
     let elem_sphere = sphere(elem);
     let total = built.foliage.instances.leaves.len();
@@ -1806,8 +1818,8 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
     );
     assert!(span.l1_count > 0 && span.l2_count > 0);
 
-    // Exact CPU mirror of `forest_foliage_select.wgsl` level selection and
-    // cluster effective scale at depth `d` for a representative tree.
+    // Exact CPU mirror of `forest_foliage_select.wgsl` + `forest_foliage.wgsl`
+    // (morphed vertex positions + active cluster scale & retention share).
     let ppm = pixels_per_metre(1080.0, 45.0) as f32;
     let devs: Vec<f32> = elem.levels.iter().map(|l| l.deviation as f32).collect();
     let l0_mean_scale: f32 = resident
@@ -1836,16 +1848,144 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
         .iter()
         .any(|c| (c.parent_anchor & NO_PARENT_CLUSTER) == NO_PARENT_CLUSTER));
 
+    // Mirror `forest_foliage.wgsl:192-207` morphing and rasterize the actual selected
+    // & morphed triangles against the woody twig ribbon at 45 deg oblique view.
+    let raster_morphed_green_and_wood =
+        |lvl: usize, morph: f32, depth: f32, scale: f32| -> (f64, f64) {
+            let px_per_m = f64::from(ppm / depth);
+            let range = &bundle.levels[lvl].indices;
+            let slice = &bundle.indices[range.start as usize..range.end as usize];
+            let disjoint = (bundle.disjoint_mask & (1u32 << lvl)) != 0;
+            let inv_sqrt2 = std::f64::consts::FRAC_1_SQRT_2;
+            let morphed_pt = |vi: usize| -> (f64, f64) {
+                let mut p = [
+                    positions[vi * 3],
+                    positions[vi * 3 + 1],
+                    positions[vi * 3 + 2],
+                ];
+                if lvl > 0 && (morph > 0.0 || disjoint) {
+                    let mt = bundle.targets[lvl * v_count + vi];
+                    if mt.pos[3] > 0.5 {
+                        let s = if morph >= 1.0 - 1e-6 {
+                            1.0
+                        } else {
+                            (morph * std::f32::consts::FRAC_PI_2).sin()
+                        };
+                        for k in 0..3 {
+                            p[k] = mt.pos[k] + (p[k] - mt.pos[k]) * s;
+                        }
+                    } else if mt.pos[3] < -0.5 {
+                        let s = if morph >= 1.0 - 1e-6 {
+                            0.0
+                        } else {
+                            (morph * std::f32::consts::FRAC_PI_2).cos()
+                        };
+                        for k in 0..3 {
+                            p[k] = mt.pos[k] + (p[k] - mt.pos[k]) * s;
+                        }
+                    } else if morph > 0.0 {
+                        for k in 0..3 {
+                            p[k] = p[k] + (mt.pos[k] - p[k]) * morph;
+                        }
+                    }
+                }
+                let u =
+                    (f64::from(p[0]) + f64::from(p[2])) * inv_sqrt2 * f64::from(scale) * px_per_m;
+                let y = f64::from(p[1]) * f64::from(scale) * px_per_m;
+                (u, y)
+            };
+
+            let mut u_min = f64::INFINITY;
+            let mut u_max = f64::NEG_INFINITY;
+            let mut y_min = f64::INFINITY;
+            let mut y_max = f64::NEG_INFINITY;
+            let tris: Vec<[(f64, f64); 3]> = slice
+                .chunks_exact(3)
+                .map(|tri| {
+                    [tri[0], tri[1], tri[2]].map(|idx| {
+                        let (u, y) = morphed_pt(idx as usize);
+                        u_min = u_min.min(u);
+                        u_max = u_max.max(u);
+                        y_min = y_min.min(y);
+                        y_max = y_max.max(y);
+                        (u, y)
+                    })
+                })
+                .collect();
+            let near = {
+                let t = ((px_per_m - 45.0) / 60.0).clamp(0.0, 1.0);
+                t * t * (3.0 - 2.0 * t)
+            };
+            let w_rad = {
+                let t = ((0.0012 * px_per_m - 0.02) / 0.028).clamp(0.0, 1.0);
+                t * t * (3.0 - 2.0 * t)
+            };
+            let weight = near * w_rad;
+            let twig_half_px =
+                (0.0012 + (0.0012_f64.max(0.46 / px_per_m) - 0.0012) * weight) * px_per_m;
+            let y0_wood = 0.0_f64;
+            let y1_wood = 0.168 * px_per_m;
+
+            let iu0 = (u_min.min(-twig_half_px) - 1.0).floor() as i32;
+            let iu1 = (u_max.max(twig_half_px) + 1.0).ceil() as i32;
+            let iy0 = (y_min.min(y0_wood) - 1.0).floor() as i32;
+            let iy1 = (y_max.max(y1_wood) + 1.0).ceil() as i32;
+            let phases = 6;
+            let mut g_hits = 0.0_f64;
+            let mut w_hits = 0.0_f64;
+            for py_p in 0..phases {
+                let oy = (py_p as f64 + 0.5) / phases as f64;
+                for pu_p in 0..phases {
+                    let ou = (pu_p as f64 + 0.5) / phases as f64;
+                    for iy in iy0..=iy1 {
+                        let py = iy as f64 + oy;
+                        for iu in iu0..=iu1 {
+                            let pu = iu as f64 + ou;
+                            let mut hit_g = false;
+                            if scale > 0.0 {
+                                for &[(ax, ay), (bx, by), (cx, cy)] in &tris {
+                                    if pu < ax.min(bx).min(cx)
+                                        || pu > ax.max(bx).max(cx)
+                                        || py < ay.min(by).min(cy)
+                                        || py > ay.max(by).max(cy)
+                                    {
+                                        continue;
+                                    }
+                                    let a2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+                                    if a2.abs() < 1e-12 {
+                                        continue;
+                                    }
+                                    let inv = 1.0 / a2;
+                                    let w0 = ((bx - pu) * (cy - py) - (by - py) * (cx - pu)) * inv;
+                                    let w1 = ((cx - pu) * (ay - py) - (cy - py) * (ax - pu)) * inv;
+                                    if w0 >= -1e-9 && w1 >= -1e-9 && (1.0 - w0 - w1) >= -1e-9 {
+                                        hit_g = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if hit_g {
+                                g_hits += 1.0;
+                            } else if pu.abs() <= twig_half_px && py >= y0_wood && py <= y1_wood {
+                                w_hits += 1.0;
+                            }
+                        }
+                    }
+                }
+            }
+            let norm = (phases * phases) as f64;
+            (g_hits / norm, w_hits / norm)
+        };
+
     let policy = TierPolicy::default();
     let curve_bounds = built.curve.bounds().expect("spruce curve bounds");
     let tree_height = (curve_bounds.max.y - curve_bounds.min.y).max(1.0);
     let band_w = CLUSTER_SPLIT_HI_PX - CLUSTER_SPLIT_LO_PX;
     println!(
-        "--- Forest NorwaySpruce multi-distance coverage (1080p, 45 deg FOV, h={tree_height:.1} m, comp_scale={comp_scale:.2}x) ---"
+        "--- Forest NorwaySpruce multi-distance morphed raster coverage (1080p, 45 deg FOV, h={tree_height:.1} m, comp_scale={comp_scale:.2}x) ---"
     );
     for &depth in &[5.0_f32, 15.0, 30.0, 50.0, 100.0, 200.0] {
         let px = ppm / depth;
-        // ElementBucket LOD chosen by `forest_foliage_select.wgsl` (`geom_scale * px < GEOMORPH_LO_PX`).
         let scale_px = l0_mean_scale * px;
         let mut bucket_lvl = devs.len() - 1;
         for (l, &d) in devs.iter().enumerate() {
@@ -1863,7 +2003,6 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
             0.0
         };
 
-        // Match `pass.rs:825`: `prefix_mod = (active_prefix / res_share).clamp(1e-4, 1.0).sqrt()`.
         let norm_px = tree_height * f64::from(px);
         let active_prefix = if norm_px >= policy.hero_px {
             resident_share
@@ -1872,35 +2011,51 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
         };
         let prefix_mod = (active_prefix / resident_share).clamp(1e-4, 1.0).sqrt();
 
-        // Active cluster hierarchy tier (L0 leaf vs L1/L2/L3 cluster) at `depth`.
         let err3 = r3 * px * prefix_mod;
         let err2 = (r2 * px * prefix_mod).min(err3 - band_w);
         let err1 = (r1 * px * prefix_mod).min(err2 - band_w);
-        let (cluster_tier, drawn_scale) = if span.l3_count > 0 && err3 <= CLUSTER_SPLIT_LO_PX {
-            ("L3(64)", s3 * comp_scale)
-        } else if err2 <= CLUSTER_SPLIT_LO_PX {
-            ("L2(16)", s2 * comp_scale)
-        } else if err1 <= CLUSTER_SPLIT_LO_PX {
-            ("L1(4) ", s1 * comp_scale)
+        let (cluster_tier, drawn_scale, fanout) =
+            if span.l3_count > 0 && err3 <= CLUSTER_SPLIT_LO_PX {
+                ("L3(64)", s3 * comp_scale, 64.0_f64)
+            } else if err2 <= CLUSTER_SPLIT_LO_PX {
+                ("L2(16)", s2 * comp_scale, 16.0_f64)
+            } else if err1 <= CLUSTER_SPLIT_LO_PX {
+                ("L1(4) ", s1 * comp_scale, 4.0_f64)
+            } else {
+                ("L0(1) ", l0_mean_scale * comp_scale, 1.0_f64)
+            };
+
+        let retention = f64::from(resident_share) / fanout;
+        let (g_kept, w_kept) = raster_morphed_green_and_wood(bucket_lvl, morph, depth, drawn_scale);
+        let (_, w_drop) = raster_morphed_green_and_wood(bucket_lvl, morph, depth, 0.0);
+        let exp_green = retention * g_kept;
+        let exp_wood = retention * w_kept + (1.0 - retention) * w_drop;
+        let green_share = if exp_green + exp_wood > 0.0 {
+            exp_green / (exp_green + exp_wood)
         } else {
-            ("L0(1) ", l0_mean_scale * comp_scale)
+            0.0
         };
-        let l0_px = l0_width_x * drawn_scale * px;
+        let ideal_px = 0.001568 * f64::from(l0_mean_scale * px).powi(2);
         println!(
-            "  d={depth:5.0} m: bucket=L{bucket_lvl} (morph={morph:.2}), cluster={cluster_tier}, prefix_mod={prefix_mod:.2}, eff_scale={drawn_scale:.2}x, L0w={l0_px:.2}px"
+            "  d={depth:5.0} m: bucket=L{bucket_lvl} (morph={morph:.2}), cluster={cluster_tier}, eff_scale={drawn_scale:.2}x, exp_green={exp_green:.3}px (ideal={ideal_px:.3}px), exp_wood={exp_wood:.3}px, green_share={:.1}%",
+            green_share * 100.0
         );
-        // At 50 m and beyond, Forest must already be on bucket Level 0 (far crossed planes,
-        // NOT stuck on Level 1 needles until 62 m as before!).
-        if depth >= 50.0 {
+        if depth >= 30.0 {
             assert_eq!(
                 bucket_lvl, 0,
                 "Forest NorwaySpruce at {depth} m must use bucket L0 (got L{bucket_lvl})"
             );
         }
-        // Projected L0 silhouette width stays well above subpixel dropout across 5..200 m.
         assert!(
-            l0_px >= 0.80,
-            "Forest NorwaySpruce at {depth} m ({cluster_tier}) L0 width dropped to {l0_px:.2} px (< 0.80 px)"
+            exp_green >= ideal_px * 0.45,
+            "Forest NorwaySpruce at {depth} m ({cluster_tier}, L{bucket_lvl} morph={morph:.2}): expected green {exp_green:.4} px < 45% of ideal ({ideal_px:.4} px)"
+        );
+        let min_share = if depth >= 30.0 { 0.75 } else { 0.60 };
+        assert!(
+            green_share >= min_share,
+            "Forest NorwaySpruce at {depth} m ({cluster_tier}): green share {:.1}% < {:.0}%",
+            green_share * 100.0,
+            min_share * 100.0
         );
     }
 }

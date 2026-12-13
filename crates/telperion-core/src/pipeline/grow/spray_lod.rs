@@ -2,9 +2,10 @@
 //!
 //! Prepends two geometric simplification levels ahead of the existing coarse
 //! and fine needle levels, strictly enclosed within the fine shoot's AABB:
-//! - Level 0 (far shoot envelope, <= 8 triangles): two crossed tapered planes
-//!   centered along the shoot's woody axis and sized from the fine shoot's
-//!   optical area to conserve silhouette coverage across viewing angles.
+//! - Level 0 (far shoot envelope, 6 triangles): three tapered quads at 0°, 60°,
+//!   and 120° centered over the woody axis and sized directly from the fine
+//!   shoot's orthographic X-Y and Z-Y silhouette areas so projected coverage
+//!   stays near 1.0x across side, 45° oblique, and top views.
 //! - Level 1 (mid shoot): every 3rd needle at coarse topology, widened by the
 //!   exact needle-count and topology area ratio (`count_ratio * fine/coarse`)
 //!   and clamped inside the fine shoot AABB so optical area is conserved.
@@ -20,9 +21,10 @@ pub(super) struct ShootNeedle {
     pub scale: f64,
 }
 
-fn append_far_plane(
+#[allow(clippy::too_many_arguments)]
+fn append_far_quad(
     (cx, cz): (f64, f64),
-    y: [f64; 4],
+    (y0, y1): (f64, f64),
     (hx0, hz0): (f64, f64),
     (hx1, hz1): (f64, f64),
     positions: &mut Vec<Vec3>,
@@ -31,32 +33,15 @@ fn append_far_plane(
 ) {
     let b = positions.len() as u32;
     positions.extend_from_slice(&[
-        Vec3::new(cx, y[0], cz),
-        Vec3::new(cx + hx0, y[1], cz - hz0),
-        Vec3::new(cx + hx1, y[2], cz - hz1),
-        Vec3::new(cx, y[3], cz),
-        Vec3::new(cx - hx1, y[2], cz + hz1),
-        Vec3::new(cx - hx0, y[1], cz + hz0),
+        Vec3::new(cx - hx0, y0, cz - hz0),
+        Vec3::new(cx + hx0, y0, cz + hz0),
+        Vec3::new(cx + hx1, y1, cz + hz1),
+        Vec3::new(cx - hx1, y1, cz - hz1),
     ]);
     if let Some(coords) = coords {
-        coords.extend_from_slice(&[
-            0.0, 0.0, 0.12, 1.0, 0.85, 1.0, 1.0, 0.0, 0.85, 1.0, 0.12, 1.0,
-        ]);
+        coords.extend_from_slice(&[0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0]);
     }
-    out.extend_from_slice(&[
-        b,
-        b + 1,
-        b + 5,
-        b + 5,
-        b + 1,
-        b + 2,
-        b + 5,
-        b + 2,
-        b + 4,
-        b + 4,
-        b + 2,
-        b + 3,
-    ]);
+    out.extend_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
 }
 
 fn fine_aabb(positions: &[Vec3]) -> (Vec3, Vec3) {
@@ -77,6 +62,73 @@ fn slice_area(positions: &[Vec3], indices: &[u32]) -> f64 {
         area += 0.5 * (p1 - p0).cross(p2 - p0).length();
     }
     area
+}
+
+/// Compact deterministic orthographic silhouette area (m²) projected onto the
+/// `(axis_x, axis_z) × Y` plane over `[aabb_min, aabb_max]`.
+fn projected_axis_silhouette(
+    positions: &[Vec3],
+    indices: &[u32],
+    aabb_min: Vec3,
+    aabb_max: Vec3,
+    use_z: bool,
+) -> f64 {
+    let (u_min, u_max) = if use_z {
+        (aabb_min.z, aabb_max.z)
+    } else {
+        (aabb_min.x, aabb_max.x)
+    };
+    let (y_min, y_max) = (aabb_min.y, aabb_max.y);
+    let (du_span, dy_span) = (u_max - u_min, y_max - y_min);
+    let tiny = 1e-9_f64;
+    if du_span <= tiny || dy_span <= tiny {
+        return 0.0;
+    }
+    const NU: usize = 32;
+    const NY: usize = 64;
+    let lo_idx = 0_isize;
+    let hi_u = (NU - 1) as isize;
+    let hi_y = (NY - 1) as isize;
+    let du = du_span / NU as f64;
+    let dy = dy_span / NY as f64;
+    let mut mask = [0u32; NY];
+    for tri in indices.chunks_exact(3) {
+        let pts = [tri[0], tri[1], tri[2]].map(|i| {
+            let p = positions[i as usize];
+            (if use_z { p.z } else { p.x }, p.y)
+        });
+        let [(ax, ay), (bx, by), (cx, cy)] = pts;
+        let area2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        if area2.abs() < 1e-18 {
+            continue;
+        }
+        let inv = 1.0 / area2;
+        let iu0 =
+            (((ax.min(bx).min(cx) - u_min) / du).floor() as isize).clamp(lo_idx, hi_u) as usize;
+        let iu1 =
+            (((ax.max(bx).max(cx) - u_min) / du).ceil() as isize).clamp(lo_idx, hi_u) as usize;
+        let iy0 =
+            (((ay.min(by).min(cy) - y_min) / dy).floor() as isize).clamp(lo_idx, hi_y) as usize;
+        let iy1 =
+            (((ay.max(by).max(cy) - y_min) / dy).ceil() as isize).clamp(lo_idx, hi_y) as usize;
+        for iy in iy0..=iy1 {
+            let py = y_min + (iy as f64 + 0.5) * dy;
+            let row = &mut mask[iy];
+            for iu in iu0..=iu1 {
+                if (*row & (1u32 << iu)) != 0 {
+                    continue;
+                }
+                let pu = u_min + (iu as f64 + 0.5) * du;
+                let w0 = ((bx - pu) * (cy - py) - (by - py) * (cx - pu)) * inv;
+                let w1 = ((cx - pu) * (ay - py) - (cy - py) * (ax - pu)) * inv;
+                if w0 >= -1e-9 && w1 >= -1e-9 && (1.0 - w0 - w1) >= -1e-9 {
+                    *row |= 1u32 << iu;
+                }
+            }
+        }
+    }
+    let hits: u32 = mask.iter().map(|r| r.count_ones()).sum();
+    hits as f64 * du * dy
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -105,14 +157,14 @@ pub(super) fn build_conifer_levels(
             0.00045
         }
     });
-    // Exact Hausdorff deviation of an elliptical shoot cross-section `(rx, rz)`
-    // from two orthogonal crossed planes along X and Z: `rx * rz / sqrt(rx^2 + rz^2)`.
-    // Transitions into Level 0 before individual mid needles fall into subpixel dropout.
+    // Analytic Hausdorff deviation of an elliptical shoot cross-section `(rx, rz)`
+    // from three equiangular planes spaced by 60° (`sin(30°)/sin(45°) = 1/sqrt(2)`
+    // times the 2-plane deviation `rx * rz / sqrt(rx^2 + rz^2)`).
     let (rx, rz) = (0.5 * span_x, 0.5 * span_z);
     let far_dev = if rx > 1e-9 && rz > 1e-9 {
-        (rx * rz) / (rx * rx + rz * rz).sqrt()
+        std::f64::consts::FRAC_1_SQRT_2 * (rx * rz) / (rx * rx + rz * rz).sqrt()
     } else {
-        rx.max(rz)
+        0.5 * rx.max(rz)
     };
     let mid_floor = coarse_dev * 2.5;
     let mid_cand = far_dev * 0.35;
@@ -125,54 +177,61 @@ pub(super) fn build_conifer_levels(
     let mut level_indices = Vec::with_capacity(coarse.len() + indices.len());
     let mut levels = Vec::with_capacity(4);
 
-    let round_div = 1.0 + (std::f64::consts::PI - 1.0) * base.section_roundness;
-    let fine_opt_area = slice_area(positions, indices) / round_div;
-
     let far_start = level_indices.len() as u32;
-    if far_dev > mid_dev && span_y > 1e-9 && fine_opt_area > 0.0 {
-        let y = [
-            aabb_min.y,
-            aabb_min.y + 0.08 * span_y,
-            aabb_min.y + 0.90 * span_y,
-            aabb_max.y,
-        ];
-        // Area of one 6-vertex tapered plane with shoulder half-widths `(h0, taper * h0)`:
-        // `span_y * h0 * (0.08 + 0.82 * (1 + taper) + 0.10 * taper)`.
+    if far_dev > mid_dev && span_y > 1e-9 {
+        let sil_xy = projected_axis_silhouette(positions, indices, aabb_min, aabb_max, false);
+        let sil_zy = projected_axis_silhouette(positions, indices, aabb_min, aabb_max, true);
         let taper = 0.84;
-        let area_coeff = 0.08 + 0.82 * (1.0 + taper) + 0.10 * taper;
-        let h_mean = (1.30 * fine_opt_area) / (area_coeff * span_y);
-        let aniso = if span_x > 1e-9 && span_z > 1e-9 {
-            (span_x / span_z).sqrt().sqrt()
+        let quad_coeff = (1.0 + taper) * span_y;
+        let sin60 = 0.5 * 3.0_f64.sqrt();
+        let h_x_target = if sil_xy > 0.0 {
+            sil_xy / quad_coeff
         } else {
-            1.0
+            0.35 * span_x
         };
-        if span_x > 1e-9 {
-            let max_hx = 0.48 * span_x;
-            let hx0 = (h_mean * aniso).min(max_hx);
-            let hx1 = hx0 * taper;
-            let cx = 0.0_f64.clamp(aabb_min.x + hx0, aabb_max.x - hx0);
-            let cz = 0.0_f64.clamp(aabb_min.z, aabb_max.z);
-            append_far_plane(
+        let h_z_target = if sil_zy > 0.0 {
+            sil_zy / (sin60 * quad_coeff)
+        } else {
+            0.35 * span_z / sin60
+        };
+        // Three tapered quads at 0°, 60°, and 120° (`6` tris total):
+        // - 0° spans X to match `sil_xy` face-on (side view)
+        // - 60° and 120° span Z*sin60 to match `sil_zy` (top view) and provide
+        //   near-isotropic coverage at 45° oblique (`cos 15° = 0.966`).
+        let planes = [
+            (1.0_f64, 0.0_f64, h_x_target),
+            (0.5_f64, sin60, h_z_target),
+            (-0.5_f64, sin60, h_z_target),
+        ];
+        for (dx, dz, target_h) in planes {
+            let mut max_h = f64::INFINITY;
+            if dx.abs() > 1e-9 {
+                let bound_x = 0.48 * span_x / dx.abs();
+                max_h = max_h.min(bound_x);
+            }
+            if dz.abs() > 1e-9 {
+                let bound_z = 0.48 * span_z / dz.abs();
+                max_h = max_h.min(bound_z);
+            }
+            if !max_h.is_finite() || max_h <= 1e-9 {
+                continue;
+            }
+            let h0 = target_h.min(max_h);
+            if h0 <= 1e-9 {
+                continue;
+            }
+            let h1 = h0 * taper;
+            let (hx0, hz0) = (h0 * dx, h0 * dz);
+            let (hx1, hz1) = (h1 * dx, h1 * dz);
+            let ex = hx0.abs();
+            let ez = hz0.abs();
+            let cx = 0.0_f64.clamp(aabb_min.x + ex, aabb_max.x - ex);
+            let cz = 0.0_f64.clamp(aabb_min.z + ez, aabb_max.z - ez);
+            append_far_quad(
                 (cx, cz),
-                y,
-                (hx0, 0.0),
-                (hx1, 0.0),
-                positions,
-                has_coords.then_some(&mut *coords),
-                &mut level_indices,
-            );
-        }
-        if span_z > 1e-9 {
-            let max_hz = 0.48 * span_z;
-            let hz0 = (h_mean / aniso).min(max_hz);
-            let hz1 = hz0 * taper;
-            let cx = 0.0_f64.clamp(aabb_min.x, aabb_max.x);
-            let cz = 0.0_f64.clamp(aabb_min.z + hz0, aabb_max.z - hz0);
-            append_far_plane(
-                (cx, cz),
-                y,
-                (0.0, hz0),
-                (0.0, hz1),
+                (aabb_min.y, aabb_max.y),
+                (hx0, hz0),
+                (hx1, hz1),
                 positions,
                 has_coords.then_some(&mut *coords),
                 &mut level_indices,

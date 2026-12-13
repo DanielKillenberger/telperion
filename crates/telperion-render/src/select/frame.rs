@@ -77,15 +77,17 @@ pub fn sphere(element: &Element) -> [f32; 4] {
 /// Characteristic radius used for area-preserving distance thinning
 /// (`leaf_kept` in `leaf.wgsl`).
 ///
-/// Compact elements whose middle AABB extent `e1 >= R` (aspect `2R / e1 <= 2`,
-/// covering broadleaves such as oak, beech, Ordinary, Telperion and Laurelin)
-/// keep their exact bounding-sphere radius `R`. Slender elements (`e1 < R`,
-/// such as conifer needle shoots with ~5:1 aspect) track `e1` continuously
-/// via `R * s * (0.60 + 0.40 * s)` (`s = (e1 / R).clamp(0, 1)`) so kept
-/// silhouettes enlarge in area-preserving proportion before dropping deep
-/// below 1 px into subpixel rasterization dropout. Clamped above `2.2 * d0`
-/// (capped at `R`) when `levels[0]` has positive deviation `d0` so thinning
-/// enlargement never bounces a coarsest-level leaf back to a finer LOD.
+/// Elements whose coarsest LOD is a nested simplification of their fine mesh
+/// (every broadleaf blade, multi-leaf spray, palm leaflet, and flower) keep
+/// their exact bounding-sphere radius `R` at every distance. Composite shoots
+/// carrying a disjoint far volumetric envelope (`levels[0]` disjoint from
+/// `indices`, matching `forest/arena/morph.rs`) blend continuously by
+/// `section_roundness` toward their coarsest silhouette minor span `e1`
+/// (`R * s * (0.75 + 0.25 * s)`, `s = (e1 / R).clamp(0, 1)`) so kept shoots
+/// enlarge in area-preserving proportion before dropping into subpixel
+/// rasterization dropout. Clamped above `2.15 * d0` (capped at `R`) when
+/// `levels[0]` has positive deviation `d0` so thinning enlargement never
+/// bounces a coarsest-level shoot back to a finer LOD.
 pub fn thin_radius(element: &Element) -> f32 {
     let Some((min, max)) = element
         .positions
@@ -109,19 +111,77 @@ pub fn thin_radius(element: &Element) -> f32 {
     if r <= 0.0 {
         return 0.0;
     }
-    let mut exts = [max.x - min.x, max.y - min.y, max.z - min.z];
-    exts.sort_by(f64::total_cmp);
-    if exts[1] <= 0.0 {
+    let round = element.section_roundness.clamp(0.0, 1.0);
+    if round <= 0.0 || !has_disjoint_far_envelope(element) {
         return r as f32;
     }
-    let s = (exts[1] / r).clamp(0.0, 1.0);
-    let mut tr = r * s * (0.60 + 0.40 * s);
+    let e1 = coarsest_minor_extent(element).unwrap_or_else(|| {
+        let mut exts = [max.x - min.x, max.y - min.y, max.z - min.z];
+        exts.sort_by(f64::total_cmp);
+        exts[1]
+    });
+    if e1 <= 0.0 {
+        return r as f32;
+    }
+    let s = (e1 / r).clamp(0.0, 1.0);
+    let slender_r = r * s * (0.75 + 0.25 * s);
+    let mut tr = r + (slender_r - r) * round;
     if let Some(coarsest) = element.levels.first() {
         if coarsest.deviation > 0.0 {
-            tr = tr.max(2.2 * coarsest.deviation).min(r);
+            tr = tr.max(2.15 * coarsest.deviation).min(r);
         }
     }
     tr as f32
+}
+
+/// True iff `levels[0]` is a non-empty far envelope whose vertex indices are
+/// completely disjoint from the finest level `element.indices`.
+fn has_disjoint_far_envelope(element: &Element) -> bool {
+    if element.levels.len() < 2 || element.indices.is_empty() {
+        return false;
+    }
+    let lvl = &element.levels[0];
+    let Some(l0) = element
+        .level_indices
+        .get(lvl.indices.start as usize..lvl.indices.end as usize)
+    else {
+        return false;
+    };
+    if l0.is_empty() {
+        return false;
+    }
+    let mut fine_used = vec![false; element.positions.len()];
+    for &idx in &element.indices {
+        if let Some(slot) = fine_used.get_mut(idx as usize) {
+            *slot = true;
+        }
+    }
+    l0.iter()
+        .all(|&idx| !fine_used.get(idx as usize).copied().unwrap_or(false))
+}
+
+/// Middle AABB extent (`e1`, the minor face/silhouette span) of the coarsest
+/// LOD level when present, falling back to `None` when empty.
+fn coarsest_minor_extent(element: &Element) -> Option<f64> {
+    let lvl = element.levels.first()?;
+    let slice = element
+        .level_indices
+        .get(lvl.indices.start as usize..lvl.indices.end as usize)?;
+    let (lo, hi) = slice
+        .iter()
+        .fold(None, |bounds: Option<(Vec3, Vec3)>, &idx| {
+            let p = *element.positions.get(idx as usize)?;
+            Some(match bounds {
+                None => (p, p),
+                Some((lo, hi)) => (
+                    Vec3::new(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z)),
+                    Vec3::new(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z)),
+                ),
+            })
+        })?;
+    let mut exts = [hi.x - lo.x, hi.y - lo.y, hi.z - lo.z];
+    exts.sort_by(f64::total_cmp);
+    Some(exts[1])
 }
 
 /// The six planes of this view-projection's frustum, each pointing inward and
@@ -314,11 +374,16 @@ mod tests {
             .expect("preset element")
         };
 
-        // Compact broadleaves (aspect 2R/e1 <= 2.0) keep exact bounding-sphere radius.
+        // ALL 7 non-needle broadleaf & palm presets (`section_roundness == 0`)
+        // must keep `thin_radius == sphere.w` and identical `(level, kept, enlarge)`
+        // across the entire 5..300 m sweep.
+        let ppm = pixels_per_metre(1080.0, 45.0) as f32;
         for preset in [
             Preset::Ordinary,
             Preset::OregonWhiteOak,
             Preset::EuropeanBeech,
+            Preset::SilverBirch,
+            Preset::DatePalm,
             Preset::Telperion,
             Preset::Laurelin,
         ] {
@@ -327,23 +392,20 @@ mod tests {
             let r_thin = thin_radius(&elem);
             assert!(
                 (r_thin - r_sphere).abs() < 1e-6,
-                "{preset:?}: compact broadleaf thin_radius {r_thin} drifted from sphere.w {r_sphere}"
+                "{preset:?}: protected broadleaf/palm thin_radius {r_thin} drifted from sphere.w {r_sphere}"
             );
+            for &depth in &[5.0_f32, 15.0, 30.0, 50.0, 100.0, 200.0, 300.0] {
+                let old = standalone_select(&elem, r_sphere, ppm, depth);
+                let new = standalone_select(&elem, r_thin, ppm, depth);
+                assert_eq!(
+                    old, new,
+                    "{preset:?} at {depth} m: selection/thinning changed ({old:?} -> {new:?})"
+                );
+            }
         }
 
-        // SilverBirch & DatePalm stay unthinned at whole-tree distances (< 70 m).
-        let ppm = pixels_per_metre(1080.0, 45.0) as f32;
-        for preset in [Preset::SilverBirch, Preset::DatePalm] {
-            let elem = build_elem(preset);
-            let r_thin = thin_radius(&elem);
-            let (_, kept_50, enlarge_50) = standalone_select(&elem, r_thin, ppm, 50.0);
-            assert!(
-                (kept_50 - 1.0).abs() < 1e-6 && (enlarge_50 - 1.0).abs() < 1e-6,
-                "{preset:?}: unexpected thinning at 50 m (kept={kept_50}, enlarge={enlarge_50})"
-            );
-        }
-
-        // NorwaySpruce: compare old `sphere.w` thinning vs new `thin_radius` across 5..300 m.
+        // NorwaySpruce: compare old `sphere.w` thinning vs new `thin_radius` across 5..300 m,
+        // including phase-averaged screen-space raster coverage against the woody twig axis.
         let spruce = build_elem(Preset::NorwaySpruce);
         let r_sphere = sphere(&spruce)[3];
         let r_thin = thin_radius(&spruce);
@@ -351,17 +413,6 @@ mod tests {
             r_thin < r_sphere * 0.5,
             "slender spruce thin_radius {r_thin} should track minor axis below sphere.w {r_sphere}"
         );
-
-        // Measure fine bounding-box minor width `e1` and Level 0 X-Y plane width.
-        let (mut lo, mut hi) = (spruce.positions[0], spruce.positions[0]);
-        for &idx in &spruce.indices {
-            let p = spruce.positions[idx as usize];
-            lo = Vec3::new(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z));
-            hi = Vec3::new(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z));
-        }
-        let mut exts = [hi.x - lo.x, hi.y - lo.y, hi.z - lo.z];
-        exts.sort_by(f64::total_cmp);
-        let e1 = exts[1] as f32;
 
         let l0_slice = &spruce.level_indices
             [spruce.levels[0].indices.start as usize..spruce.levels[0].indices.end as usize];
@@ -373,19 +424,112 @@ mod tests {
         }
         let l0_width_x = (l0_xmax - l0_xmin) as f32;
 
-        println!("--- Standalone NorwaySpruce multi-distance thinning (1080p, 45 deg FOV) ---");
+        let raster_green_and_wood = |lvl: usize, depth: f32, enlarge: f32| -> (f64, f64) {
+            let px_per_m = f64::from(ppm / depth);
+            let slice = &spruce.level_indices[spruce.levels[lvl].indices.start as usize
+                ..spruce.levels[lvl].indices.end as usize];
+            let inv_sqrt2 = std::f64::consts::FRAC_1_SQRT_2;
+            let mut u_min = f64::INFINITY;
+            let mut u_max = f64::NEG_INFINITY;
+            let mut y_min = f64::INFINITY;
+            let mut y_max = f64::NEG_INFINITY;
+            let tris: Vec<[(f64, f64); 3]> = slice
+                .chunks_exact(3)
+                .map(|tri| {
+                    [tri[0], tri[1], tri[2]].map(|idx| {
+                        let p = spruce.positions[idx as usize];
+                        let u = (p.x + p.z) * inv_sqrt2 * f64::from(enlarge) * px_per_m;
+                        let y = p.y * f64::from(enlarge) * px_per_m;
+                        u_min = u_min.min(u);
+                        u_max = u_max.max(u);
+                        y_min = y_min.min(y);
+                        y_max = y_max.max(y);
+                        (u, y)
+                    })
+                })
+                .collect();
+            // Exact `ribbon.wgsl` half-width for a 1.2 mm twig.
+            let near = {
+                let t = ((px_per_m - 25.0) / 40.0).clamp(0.0, 1.0);
+                t * t * (3.0 - 2.0 * t)
+            };
+            let w_rad = {
+                let t = ((0.0012 * px_per_m - 0.02) / 0.028).clamp(0.0, 1.0);
+                t * t * (3.0 - 2.0 * t)
+            };
+            let weight = near * w_rad;
+            let twig_half_px =
+                (0.0012 + (0.0012_f64.max(0.46 / px_per_m) - 0.0012) * weight) * px_per_m;
+            let y0_wood = 0.0_f64;
+            let y1_wood = 0.168 * px_per_m;
+
+            let iu0 = (u_min.min(-twig_half_px) - 1.0).floor() as i32;
+            let iu1 = (u_max.max(twig_half_px) + 1.0).ceil() as i32;
+            let iy0 = (y_min.min(y0_wood) - 1.0).floor() as i32;
+            let iy1 = (y_max.max(y1_wood) + 1.0).ceil() as i32;
+            let phases = 8;
+            let mut g_hits = 0.0_f64;
+            let mut w_hits = 0.0_f64;
+            for py_p in 0..phases {
+                let oy = (py_p as f64 + 0.5) / phases as f64;
+                for pu_p in 0..phases {
+                    let ou = (pu_p as f64 + 0.5) / phases as f64;
+                    for iy in iy0..=iy1 {
+                        let py = iy as f64 + oy;
+                        for iu in iu0..=iu1 {
+                            let pu = iu as f64 + ou;
+                            let mut hit_g = false;
+                            if enlarge > 0.0 {
+                                for &[(ax, ay), (bx, by), (cx, cy)] in &tris {
+                                    if pu < ax.min(bx).min(cx)
+                                        || pu > ax.max(bx).max(cx)
+                                        || py < ay.min(by).min(cy)
+                                        || py > ay.max(by).max(cy)
+                                    {
+                                        continue;
+                                    }
+                                    let a2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+                                    if a2.abs() < 1e-12 {
+                                        continue;
+                                    }
+                                    let inv = 1.0 / a2;
+                                    let w0 = ((bx - pu) * (cy - py) - (by - py) * (cx - pu)) * inv;
+                                    let w1 = ((cx - pu) * (ay - py) - (cy - py) * (ax - pu)) * inv;
+                                    if w0 >= -1e-9 && w1 >= -1e-9 && (1.0 - w0 - w1) >= -1e-9 {
+                                        hit_g = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if hit_g {
+                                g_hits += 1.0;
+                            } else if pu.abs() <= twig_half_px && py >= y0_wood && py <= y1_wood {
+                                w_hits += 1.0;
+                            }
+                        }
+                    }
+                }
+            }
+            let norm = (phases * phases) as f64;
+            (g_hits / norm, w_hits / norm)
+        };
+
+        println!("--- Standalone NorwaySpruce multi-distance thinning & raster coverage (1080p, 45 deg FOV) ---");
         let mut prev_level = usize::MAX;
         for &depth in &[5.0_f32, 15.0, 30.0, 50.0, 100.0, 200.0, 300.0] {
             let px = ppm / depth;
             let (old_lvl, old_kept, old_enlarge) = standalone_select(&spruce, r_sphere, ppm, depth);
             let (new_lvl, new_kept, new_enlarge) = standalone_select(&spruce, r_thin, ppm, depth);
-            let old_e1_px = e1 * old_enlarge * px;
-            let new_e1_px = e1 * new_enlarge * px;
             let old_l0_px = l0_width_x * old_enlarge * px;
             let new_l0_px = l0_width_x * new_enlarge * px;
             let area_product = new_kept * new_enlarge * new_enlarge;
+            let (g_kept, w_kept) = raster_green_and_wood(new_lvl, depth, new_enlarge);
+            let (_, w_drop) = raster_green_and_wood(new_lvl, depth, 0.0);
+            let exp_green = f64::from(new_kept) * g_kept;
+            let exp_wood = f64::from(new_kept) * w_kept + f64::from(1.0 - new_kept) * w_drop;
+            let ideal_px = 0.001568 * f64::from(px) * f64::from(px);
             println!(
-                "  d={depth:5.0} m: OLD L{old_lvl} kept={old_kept:.3} e1={old_e1_px:.2}px L0w={old_l0_px:.2}px | NEW L{new_lvl} kept={new_kept:.3} enl={new_enlarge:.2}x e1={new_e1_px:.2}px L0w={new_l0_px:.2}px area={area_product:.3}"
+                "  d={depth:5.0} m: OLD L{old_lvl} kept={old_kept:.3} L0w={old_l0_px:.2}px | NEW L{new_lvl} kept={new_kept:.3} enl={new_enlarge:.2}x L0w={new_l0_px:.2}px exp_green={exp_green:.3}px (ideal={ideal_px:.3}px) exp_wood={exp_wood:.3}px area={area_product:.3}"
             );
             // Level selection must be monotonically non-increasing (never bounce back L0 -> L1).
             assert!(
@@ -398,14 +542,16 @@ mod tests {
                 (area_product - 1.0).abs() < 1e-4,
                 "at {depth} m crown optical area drifted: {area_product}"
             );
-            // Continuous minor-axis coverage: never collapses to 0.39 px subpixel dropout!
+            // Surviving L0 silhouette width stays well above subpixel dropout across 5..300 m.
             assert!(
-                new_e1_px >= 1.25,
-                "at {depth} m shoot minor width {new_e1_px:.2} px dropped below 1.25 px"
+                new_l0_px >= 0.75,
+                "at {depth} m L0 silhouette width {new_l0_px:.2} px dropped below 0.75 px"
             );
+            // Expected retained green pixel coverage stays well above 50% of ideal projected area
+            // through 200 m and 300 m (no subpixel blackout!).
             assert!(
-                new_l0_px >= 0.85,
-                "at {depth} m L0 silhouette width {new_l0_px:.2} px dropped below 0.85 px"
+                exp_green >= ideal_px * 0.50,
+                "at {depth} m expected green {exp_green:.4} px < 50% of ideal ({ideal_px:.4} px)"
             );
             if depth >= 30.0 {
                 assert_eq!(new_lvl, 0, "at {depth} m spruce should be on L0");

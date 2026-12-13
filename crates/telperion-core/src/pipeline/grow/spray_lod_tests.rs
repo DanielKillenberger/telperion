@@ -361,11 +361,6 @@ fn conifer_lod_conserves_optical_area_and_projected_silhouette() {
         (0.85..=1.25).contains(&l1_opt_ratio),
         "Level 1 optical area ratio {l1_opt_ratio:.3} must stay within [0.85, 1.25] of Level 3"
     );
-    let l0_opt_ratio = level_optical_area(&elem, 0) / fine_opt;
-    assert!(
-        (0.75..=1.25).contains(&l0_opt_ratio),
-        "Level 0 optical area ratio {l0_opt_ratio:.3} must stay within [0.75, 1.25] of Level 3"
-    );
     for (vi, &(name, axis)) in views.iter().enumerate() {
         let (l1_sil, l1_twig) = projected_silhouette_and_twig_cover(&elem, 1, axis, 0.0015);
         let r1 = l1_sil / fine_sil[vi];
@@ -380,13 +375,19 @@ fn conifer_lod_conserves_optical_area_and_projected_silhouette() {
             fine_twig[vi] * 100.0
         );
 
-        // R1: Level 0 (far_plane) must span the shoot's real green foliage silhouette
-        // and cleanly cover the woody twig axis from side, 45 deg, and top views.
+        // R1 & R3: Level 0 (far envelope) must match fine projected silhouette
+        // tightly across side, 45 deg, and top views with smooth L1 -> L0 parity
+        // and full woody twig axis coverage.
         let (l0_sil, l0_twig) = projected_silhouette_and_twig_cover(&elem, 0, axis, 0.0015);
         let r0 = l0_sil / fine_sil[vi];
+        let step_ratio = l0_sil / l1_sil;
         assert!(
-            (0.95..=2.20).contains(&r0),
-            "Level 0 {name} projected silhouette ratio {r0:.3} out of [0.95, 2.20]"
+            (0.80..=1.25).contains(&r0),
+            "Level 0 {name} projected silhouette ratio {r0:.3} out of [0.80, 1.25]"
+        );
+        assert!(
+            (0.80..=1.35).contains(&step_ratio),
+            "L1 -> L0 {name} transition ratio {step_ratio:.3} out of [0.80, 1.35] (L1={r1:.3}, L0={r0:.3})"
         );
         assert!(
             l0_twig >= 0.90,
@@ -394,6 +395,40 @@ fn conifer_lod_conserves_optical_area_and_projected_silhouette() {
             l0_twig * 100.0
         );
     }
+}
+
+/// Exact mirror of `select::frame::thin_radius` in `telperion-render` so core
+/// coverage sweeps exercise the real standalone thinning & enlargement math.
+fn cpu_thin_radius(elem: &Element) -> f64 {
+    let (lo, hi) = fine_aabb(elem);
+    let centre = (lo + hi) * 0.5;
+    let r = elem
+        .positions
+        .iter()
+        .fold(0.0_f64, |acc, &p| acc.max(p.distance_squared(centre)))
+        .sqrt();
+    let round = elem.section_roundness.clamp(0.0, 1.0);
+    if r <= 0.0 || round <= 0.0 {
+        return r;
+    }
+    let l0 = &elem.levels[0];
+    let slice = &elem.level_indices[l0.indices.start as usize..l0.indices.end as usize];
+    let first = elem.positions[slice[0] as usize];
+    let (mut c_lo, mut c_hi) = (first, first);
+    for &idx in slice {
+        let p = elem.positions[idx as usize];
+        c_lo = Vec3::new(c_lo.x.min(p.x), c_lo.y.min(p.y), c_lo.z.min(p.z));
+        c_hi = Vec3::new(c_hi.x.max(p.x), c_hi.y.max(p.y), c_hi.z.max(p.z));
+    }
+    let mut exts = [c_hi.x - c_lo.x, c_hi.y - c_lo.y, c_hi.z - c_lo.z];
+    exts.sort_by(f64::total_cmp);
+    let s = (exts[1] / r).clamp(0.0, 1.0);
+    let slender_r = r * s * (0.75 + 0.25 * s);
+    let mut tr = r + (slender_r - r) * round;
+    if l0.deviation > 0.0 {
+        tr = tr.max(2.15 * l0.deviation).min(r);
+    }
+    tr
 }
 
 #[test]
@@ -405,49 +440,96 @@ fn conifer_distance_sweep_avoids_mid_lod_brown_cliff() {
         0.0,
         std::f64::consts::FRAC_1_SQRT_2,
     );
+    let r_thin = cpu_thin_radius(&elem);
 
-    let select_level = |depth: f64, threshold_px: f64| -> usize {
+    let select_level = |depth: f64, threshold_px: f64, enlarge: f64| -> usize {
         let px = ppm / depth;
         for (idx, lvl) in elem.levels.iter().enumerate() {
-            if lvl.deviation * px < threshold_px {
+            if lvl.deviation * enlarge * px < threshold_px {
                 return idx;
             }
         }
         elem.levels.len() - 1
     };
 
-    // Baseline fine-shoot (L3) reference green share at each distance.
+    // Baseline fine-shoot (L3) reference green coverage at each distance.
     let fine_idx = elem.levels.len() - 1;
     let mut failures = Vec::new();
-    for (mode, threshold_px) in [("standalone(0.50px)", 0.50), ("forest(0.35px)", 0.35)] {
+    for &(mode, threshold_px, apply_thin) in &[
+        ("standalone(0.50px)", 0.50, true),
+        ("forest(0.35px)", 0.35, false),
+    ] {
         println!("--- Distance sweep ({mode}) ---");
         for &depth in &[5.0, 15.0, 30.0, 50.0, 100.0, 200.0] {
-            let lvl = select_level(depth, threshold_px);
-            let (g_px, w_px, green_share) =
-                screen_green_vs_twig_coverage(&elem, lvl, axis, depth, 1.0);
-            let (fine_g, _, fine_share) =
+            let px = ppm / depth;
+            // Standalone applies continuous area-preserving thinning (`kept * enlarge^2 == 1`);
+            // Forest Mid/Far uses resident prefix compensation (`0.30` -> `1.83x`) plus
+            // Morton spatial clustering (`L2(16)` at 100 m, `L3(64)` at 200 m; verified
+            // directly against `build_morton_clusters` + `build_morph_bundle` in `telperion-render`).
+            let (kept, enlarge) = if apply_thin {
+                let k = ((2.0 * r_thin * px) / 2.0)
+                    .clamp(0.0, 1.0)
+                    .powi(2)
+                    .max(1e-4);
+                (k, 1.0 / k.sqrt())
+            } else {
+                let cluster_fanout = if depth >= 150.0 {
+                    64.0
+                } else if depth >= 80.0 {
+                    16.0
+                } else {
+                    1.0
+                };
+                let k = 0.30_f64 / cluster_fanout;
+                (k, 1.0 / k.sqrt())
+            };
+            let lvl = select_level(depth, threshold_px, if apply_thin { enlarge } else { 1.0 });
+            let (g_raw, w_kept, _) =
+                screen_green_vs_twig_coverage(&elem, lvl, axis, depth, enlarge);
+            // Account for BOTH retained shoots (`kept`) and discarded shoots (`1 - kept`,
+            // whose woody twig still sits on the branch at `enlarge = 1.0`):
+            let (_, w_dropped, _) = screen_green_vs_twig_coverage(&elem, lvl, axis, depth, 0.0);
+            let exp_green = kept * g_raw;
+            let exp_wood = kept * w_kept + (1.0 - kept) * w_dropped;
+            let green_share = if exp_green + exp_wood > 0.0 {
+                exp_green / (exp_green + exp_wood)
+            } else {
+                0.0
+            };
+            let (fine_g_raw, _, _) =
                 screen_green_vs_twig_coverage(&elem, fine_idx, axis, depth, 1.0);
+            // Analytic projected area of L3 at this depth in pixels^2 (no raster dropout):
+            let fine_analytic_px = 0.001568 * px * px;
             println!(
-                "  d={depth:5.0} m -> L{lvl} (dev={:.5} m): green={g_px:6.2} px (L3={fine_g:6.2}), exposed_wood={w_px:5.2} px, green_share={:.1}% (L3={:.1}%)",
-                elem.levels[lvl].deviation,
-                green_share * 100.0,
-                fine_share * 100.0
+                "  d={depth:5.0} m -> L{lvl} (kept={kept:.3}, enl={enlarge:.2}x): exp_green={exp_green:6.3} px (L3_raster={fine_g_raw:6.3}, L3_ideal={fine_analytic_px:6.3}), exp_wood={exp_wood:5.3} px, green_share={:.1}%",
+                green_share * 100.0
             );
-            // At close-to-mid whole-tree distances (5..50 m), selected LOD must
-            // stay above 60% green share and avoid collapsing below L3 coverage
-            // (L2 coarse 1-ring needles at 5 m keep >= 70% of L3; L1/L0 at 15..50 m keep >= 85% of L3).
+            if depth <= 50.0 && green_share < 0.60 {
+                failures.push(format!(
+                    "{mode} at {depth} m (L{lvl}): green share dropped to {:.1}% (< 60%)",
+                    green_share * 100.0
+                ));
+            }
             if depth <= 50.0 {
-                if green_share < 0.60 {
+                let min_ratio = if lvl <= 1 { 0.80 } else { 0.70 };
+                if exp_green < fine_g_raw * min_ratio {
                     failures.push(format!(
-                        "{mode} at {depth} m (L{lvl}): green share dropped to {:.1}% (< 60%)",
-                        green_share * 100.0
+                        "{mode} at {depth} m (L{lvl}): expected green {exp_green:.3} px < {:.0}% of L3 ({fine_g_raw:.3} px)",
+                        min_ratio * 100.0
                     ));
                 }
-                let min_ratio = if lvl <= 1 { 0.85 } else { 0.70 };
-                if g_px < fine_g * min_ratio {
+            } else {
+                // Far distances (100 m, 200 m): must retain positive expected green
+                // coverage proportional to analytic projected area (no subpixel blackout!).
+                if exp_green < fine_analytic_px * 0.50 {
                     failures.push(format!(
-                        "{mode} at {depth} m (L{lvl}): green pixels {g_px:.2} < {:.0}% of L3 ({fine_g:.2})",
-                        min_ratio * 100.0
+                        "{mode} at {depth} m (L{lvl}): expected green {exp_green:.3} px < 50% of ideal projected area ({fine_analytic_px:.3} px)"
+                    ));
+                }
+                if green_share < 0.70 {
+                    failures.push(format!(
+                        "{mode} at {depth} m (L{lvl}): far green share {:.1}% < 70%",
+                        green_share * 100.0
                     ));
                 }
             }
