@@ -1,7 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { route } from "./src/index";
 import { MAX_GITHUB_URL_LENGTH } from "./src/engine-gap";
@@ -523,28 +520,22 @@ describe("Engine-gap prompts and issue drafter", () => {
     })));
     expect(spawnSync("bash", ["-n"], { input: draft.gh_cli_command }).status).toBe(0);
 
-    // A stand-in gh that, like GitHub, refuses a label the repository lacks.
-    const dir = mkdtempSync(join(tmpdir(), "gap-gh-"));
-    try {
-      writeFileSync(join(dir, "gh"), [
-        "#!/usr/bin/env bash",
-        "for a in \"$@\"; do",
-        "  if [ \"$a\" = --label ]; then echo \"could not add label: 'engine-gap' not found\" >&2; exit 1; fi",
-        "done",
-        "printf '%s\\0' \"$@\" > \"$GAP_DIR/args\"; cat > \"$GAP_DIR/body\"",
-        "",
-      ].join("\n"));
-      chmodSync(join(dir, "gh"), 0o755);
-      const run = spawnSync("bash", ["-c", draft.gh_cli_command],
-        { env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, GAP_DIR: dir }, encoding: "utf8" });
-      expect(run.stderr).toBe("");
-      expect(run.status).toBe(0);
-      const args = readFileSync(join(dir, "args"), "utf8").split("\0").slice(0, -1);
-      expect(args).toEqual(["issue", "create", "--repo", "DanielKillenberger/telperion", "--title", draft.title, "--body-file", "-"]);
-      expect(readFileSync(join(dir, "body"), "utf8")).toBe(draft.markdown_body + "\n");
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    // A stand-in gh that, like GitHub, refuses a label the repository lacks. A shell
+    // function outranks PATH, so the real, possibly signed-in gh is never reached.
+    const fakeGh = [
+      "gh() {",
+      "  for a in \"$@\"; do",
+      "    if [ \"$a\" = --label ]; then echo \"could not add label: 'engine-gap' not found\" >&2; return 1; fi",
+      "  done",
+      "  printf '%s\\0' \"$@\"; cat",
+      "}",
+    ].join("\n");
+    const run = spawnSync("bash", ["-c", `${fakeGh}\n${draft.gh_cli_command}`], { encoding: "utf8" });
+    expect(run.stderr).toBe("");
+    expect(run.status).toBe(0);
+    const fields = run.stdout.split("\0");
+    expect(fields.slice(0, -1)).toEqual(["issue", "create", "--repo", "DanielKillenberger/telperion", "--title", draft.title, "--body-file", "-"]);
+    expect(fields.at(-1)).toBe(draft.markdown_body + "\n");
   });
 
   it("truncates oversized github_new_issue_url cleanly while preserving full markdown_body", async () => {
