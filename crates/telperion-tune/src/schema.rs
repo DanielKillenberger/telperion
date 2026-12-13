@@ -14,7 +14,7 @@ fn brief() -> Value {
         "$schema": DRAFT, "title": "brief", "type": "object", "additionalProperties": false,
         "description": "What a session starts from, is measured at and against, and looked at beside.",
         "properties": {
-            "id": {"type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+            "id": {"type": "string", "pattern": "^(?!self$)[a-z][a-z0-9]*(-[a-z0-9]+)*$",
                 "description": "The preset id `promote` writes; the session's name where unstated."},
             "names": {"type": "object", "required": ["common", "scientific"],
                 "properties": {"common": {"type": "string"}, "scientific": {"type": "string"}},

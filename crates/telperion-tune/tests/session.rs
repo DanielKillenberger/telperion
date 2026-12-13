@@ -41,9 +41,13 @@ fn init_refuses_what_it_cannot_start_and_creates_nothing() {
     let listed = init(json!({"targets": ["height_m"]})).refused("bad-brief");
     assert_eq!(listed["path"], "targets");
     init(json!({"sourced": "Ross 2010"})).refused("bad-brief");
+    for field in ["targets", "sourced", "names", "age"] {
+        let null = init(json!({field: null})).refused("bad-brief");
+        assert_eq!(null["path"], field);
+    }
     // An id core could not name a variant after, and a name its registry
     // could not hold in a string.
-    for id in ["3-oak", "grey--alder", "grey-alder-", "Grey-alder"] {
+    for id in ["3-oak", "grey--alder", "grey-alder-", "Grey-alder", "self"] {
         let refused = init(json!({"id": id})).refused("bad-brief");
         assert_eq!(refused["path"], "id", "{id}");
     }

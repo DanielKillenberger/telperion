@@ -25,7 +25,7 @@ pub fn place(root: &Path, name: &str) -> Result<PathBuf, Stop> {
     match brief::named(name) {
         true => Ok(root.join(".tune").join(name)),
         false => Err(Stop::Usage(format!(
-            "a session is named in lowercase letters, digits and dashes, not `{name}`"
+            "a session is named in lowercase words joined by dashes, a letter first, not `{name}`"
         ))),
     }
 }
@@ -180,7 +180,8 @@ impl Session {
         Ok(cited)
     }
 
-    /// Appends one entry to the ledger, stamped with the time.
+    /// Appends one entry to the ledger, stamped with the time, as one line
+    /// written whole.
     pub fn record(&self, mut entry: Value) -> Result<(), Stop> {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -192,7 +193,9 @@ impl Session {
             .append(true)
             .open(&path)
             .map_err(|e| io(&path, e))?;
-        writeln!(file, "{entry}").map_err(|e| io(&path, e))
+        // One write a line, so two commands' entries never run together.
+        file.write_all(format!("{entry}\n").as_bytes())
+            .map_err(|e| io(&path, e))
     }
 
     pub fn ledger(&self) -> Result<Vec<Value>, Stop> {

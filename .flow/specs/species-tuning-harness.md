@@ -41,8 +41,8 @@ owner at a terminal.
   and weights), seeds, the target age, targets by metric, reference images and
   sourced rows. An unknown preset, metric or row is refused by name and
   nothing is created; so is a session that exists, a field of the wrong
-  shape, an id core could not name a variant after, and a name the registry
-  could not hold as it is written.
+  shape or stated as null, an id core could not name a variant after, and a
+  name the registry could not hold as it is written.
 - **R5 `dials [--group G]`.** Lists every row a stage reads
   (`catalogue::entries()` whose `reads` is not empty) with its path, kind,
   unit, bounds, meaning, dormancy text, current value and its span across the

@@ -56,11 +56,13 @@ fn bad(field: &str, why: &str) -> Refusal {
 
 /// A name in lowercase letters and digits, its words joined by single
 /// dashes and its first a letter: a session, and a preset id, which core
-/// turns into a variant word by word.
+/// turns into a variant word by word. `self` is no name: its variant would
+/// be `Self`, the one such word Rust keeps for itself.
 pub fn named(name: &str) -> bool {
     let plain = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
     let word = |word: &str| !word.is_empty() && word.bytes().all(plain);
-    name.starts_with(|first: char| first.is_ascii_lowercase()) && name.split('-').all(word)
+    let lettered = name.starts_with(|first: char| first.is_ascii_lowercase());
+    lettered && name != "self" && name.split('-').all(word)
 }
 
 /// Whether a species' name can stand in the registry's line and in its
@@ -106,6 +108,12 @@ impl Brief {
                     .at(unknown.as_str())
                     .admits(json!(FIELDS)),
             );
+        }
+        if let Some((unstated, _)) = fields.iter().find(|(_, stated)| stated.is_null()) {
+            return Err(bad(
+                unstated,
+                "is null; a field the brief has no answer for is left out",
+            ));
         }
         let id = match &value["id"] {
             Value::Null => name.to_string(),

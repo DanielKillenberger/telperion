@@ -36,7 +36,7 @@ sweep/          one strip per swept row
 ```
 
 The brief is a JSON file. Every field is optional; a field it does not have
-is refused by name.
+is refused by name, and so is a field stated as null or in the wrong shape.
 
 | Field | Meaning | Unstated |
 |---|---|---|

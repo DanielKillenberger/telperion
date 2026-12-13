@@ -36,7 +36,13 @@ fn two_patches_at_once_keep_two_iterations() {
         let kept = root.json(&format!(".tune/s/iter/{}/patch.json", reply["iter"]));
         assert_eq!(kept["set"], reply["set"], "each iteration is its own patch");
     }
-    assert_eq!(root.text(".tune/s/ledger.jsonl").lines().count(), 3);
+    // The ledger reads back whole: the base and both patches, each once.
+    let log = root.tune(&["log", "s"]).ok();
+    let mut listed: Vec<u64> = (log["entries"].as_array().unwrap().iter())
+        .map(|entry| entry["iter"].as_u64().unwrap())
+        .collect();
+    listed.sort();
+    assert_eq!(listed, [0, 1, 2]);
 }
 
 #[test]
