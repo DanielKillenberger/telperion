@@ -15,6 +15,7 @@ pub enum Preset {
     EuropeanBeech,
     SilverBirch,
     DatePalm,
+    YoshinoCherry,
     Telperion,
     Laurelin,
 }
@@ -34,6 +35,7 @@ pub const CATALOGUE: &[(u32, &str, &str, &str)] = &[
     (5, "european-beech", "European beech", "Fagus sylvatica"),
     (6, "silver-birch", "Silver birch", "Betula pendula"),
     (7, "date-palm", "Date palm", "Phoenix dactylifera"),
+    (8, "yoshino-cherry", "Yoshino cherry", "Prunus × yedoensis"),
     (1, "telperion", "Telperion", "The silver tree"),
     (2, "laurelin", "Laurelin", "The golden tree"),
 ];
@@ -69,6 +71,7 @@ impl Preset {
             Self::EuropeanBeech => Some("european-beech"),
             Self::SilverBirch => Some("silver-birch"),
             Self::DatePalm => Some("date-palm"),
+            Self::YoshinoCherry => Some("yoshino-cherry"),
             _ => None,
         }
     }
@@ -82,6 +85,7 @@ impl Preset {
             "european-beech" => Some(Self::EuropeanBeech),
             "silver-birch" => Some(Self::SilverBirch),
             "date-palm" => Some(Self::DatePalm),
+            "yoshino-cherry" => Some(Self::YoshinoCherry),
             "telperion" => Some(Self::Telperion),
             "laurelin" => Some(Self::Laurelin),
             _ => None,

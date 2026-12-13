@@ -14,13 +14,14 @@
 //! is `git log -- crates/telperion-core/tests/catalogue_identity.rs`.
 use telperion_core::{blend, params, presets::Preset, Family};
 
-const PRESETS: [Preset; 8] = [
+const PRESETS: [Preset; 9] = [
     Preset::Ordinary,
     Preset::OregonWhiteOak,
     Preset::NorwaySpruce,
     Preset::EuropeanBeech,
     Preset::SilverBirch,
     Preset::DatePalm,
+    Preset::YoshinoCherry,
     Preset::Telperion,
     Preset::Laurelin,
 ];
@@ -73,7 +74,8 @@ fn every_preset_is_the_family_it_was() {
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
-        10_275_201_574_052_662_292,
+        // species-yoshino-cherry ships the Yoshino cherry's table at ABI id 8.
+        2_493_323_346_721_116_483,
         "{}",
         digest(&text)
     );
@@ -149,7 +151,8 @@ fn every_walk_is_the_walk_it_was() {
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
-        13_220_119_826_820_920_391,
+        // species-yoshino-cherry adds the Yoshino cherry as a ninth end of the walks.
+        1_010_577_830_134_332_574,
         "{}",
         digest(&text)
     );

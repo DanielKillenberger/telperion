@@ -21,6 +21,7 @@ const ENGINE = [
   'norway-spruce',
   'date-palm',
   'silver-birch',
+  'yoshino-cherry',
   'ordinary',
   'laurelin',
   'telperion',

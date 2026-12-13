@@ -79,7 +79,7 @@ it("seeds all compiled families twice without duplicates", async () => {
   const { sql, call } = local();
   const seed = execFileSync(process.execPath, ["scripts/library-seed.mjs"], { encoding: "utf8" });
   sql.exec(seed + seed);
-  expect((await (await call("trees?tier=official")).json()).cards).toHaveLength(8);
+  expect((await (await call("trees?tier=official")).json()).cards).toHaveLength(9);
   for (const entry of CATALOGUE) validateFamily(entry.family);
   expect((await call("admin/trees/ordinary", { method: "DELETE", headers: { Authorization: "Bearer test-admin" } })).status).toBe(404);
 });

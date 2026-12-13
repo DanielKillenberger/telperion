@@ -225,6 +225,10 @@ fn date_palm() {
     preset(Preset::DatePalm);
 }
 #[test]
+fn yoshino_cherry() {
+    preset(Preset::YoshinoCherry);
+}
+#[test]
 fn telperion() {
     preset(Preset::Telperion);
 }

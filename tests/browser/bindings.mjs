@@ -109,7 +109,7 @@ try {
     // none is refused by name.
     const unborn = structuredClone(family); unborn.age = 0;
     await rejects(() => engine.build(unborn, { surface: true, foliage: true }), 'a tree of no cycle is refused', 'a tree grows at least one cycle');
-    check(PRESETS.length === 8 && new Set(PRESETS.map(p => p.id)).size === 8, 'complete identity catalogue');
+    check(PRESETS.length === 9 && new Set(PRESETS.map(p => p.id)).size === 9, 'complete identity catalogue');
     await rejects(() => presetById('missing'), 'unknown browser identity');
     await rejects(() => engine.build('telperion', {}), 'a preset id is refused by name (fn-317)', 'not a preset id: pass presetById(id)');
     // The flowers cross beside the leaves (fn-294 R1): one flower mesh and
