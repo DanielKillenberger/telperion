@@ -6,6 +6,7 @@ use super::sag::SaggedPose;
 use super::solid::Solid;
 use super::traits::{round_half_up_u32, Traits};
 use crate::math::Transcendental;
+use std::collections::BTreeSet;
 
 /// A segment keeps an end shorter than this, and loses a stub shorter than
 /// this, so the passes of one cut end. An f32 tip 100 m out resolves 8 µm.
@@ -17,7 +18,8 @@ const WOUND_REACH_M: f64 = 1.0;
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
 pub struct CutOutcome {
-    /// Axes ended by the cut, part-way along a segment or at a joint.
+    /// Axes the cut went through, part-way along a segment or at a joint.
+    /// One it meets again as the wood springs back is counted once.
     pub severed: u32,
     /// Segments removed whole.
     pub removed_segments: u32,
@@ -52,22 +54,23 @@ fn attach(parent: &Segment, child: &Segment) -> f64 {
     (along / dot(axis, axis).max(f64::MIN_POSITIVE)).clamp(0.0, 1.0)
 }
 
+/// True where segment `i` goes with the wood it stands on, which keeps the
+/// share `keep` of its length.
+fn carried(segs: &[Segment], keep: &[f64], i: usize) -> bool {
+    let p = segs[i].parent as usize;
+    segs[i].parent != u32::MAX
+        && (keep[p] == 0.0 || (keep[p] < 1.0 && attach(&segs[p], &segs[i]) > keep[p]))
+}
+
 /// The share of each segment that stays: 1 whole, 0 removed, between the two
 /// severed there. A branch goes with the wood it stands on.
 fn kept(arena: &Arena, pose: &SaggedPose, region: &Solid) -> Vec<f64> {
     let segs = &arena.segs;
     let mut keep = vec![1.0f64; segs.len()];
     for (i, s) in segs.iter().enumerate() {
-        if !s.alive() {
+        if !s.alive() || carried(segs, &keep, i) {
             keep[i] = 0.0;
             continue;
-        }
-        if s.parent != u32::MAX {
-            let p = s.parent as usize;
-            if keep[p] == 0.0 || (keep[p] < 1.0 && attach(&segs[p], s) > keep[p]) {
-                keep[i] = 0.0;
-                continue;
-            }
         }
         if let Some(t) = region.first_inside(pose.bases[i], pose.tips[i]) {
             if t * s.length < SLIVER_M {
@@ -134,9 +137,32 @@ fn wound(segs: &mut [Segment], ends: &[usize]) {
     }
 }
 
-/// Hands each cut axis on at its end, the wood within one wound reach of
-/// the cut. A sprout there repeats the axis (`FLAG_SEVERED`), and of the
-/// living apexes the end's laterals carry, the highest takes the axis's order.
+/// The axes this pass goes through for the first time. `ended` holds the
+/// keys of the ends the earlier passes of the cut left. An end met again,
+/// or carried off with the wood below it on its axis, is the same axis.
+fn fresh(segs: &[Segment], keep: &[f64], ended: &BTreeSet<u64>) -> u32 {
+    let mut again: Vec<bool> = segs.iter().map(|s| ended.contains(&s.key)).collect();
+    let mut cuts = 0;
+    for i in (0..segs.len()).rev() {
+        let s = &segs[i];
+        if !s.alive() || keep[i] == 1.0 {
+            continue;
+        }
+        if !carried(segs, keep, i) {
+            cuts += u32::from(!again[i]);
+        }
+        let p = s.parent as usize;
+        if again[i] && keep[i] == 0.0 && s.parent != u32::MAX && s.order == segs[p].order {
+            again[p] = true;
+        }
+    }
+    cuts
+}
+
+/// Hands each cut axis on. A sprout on the wood within one wound reach of
+/// the end repeats the axis (`FLAG_SEVERED`). The nearest wood below the end
+/// whose laterals still bear a living apex hands the highest of them the
+/// axis's order: the laterals of one segment stand as one whorl.
 fn hand_on(segs: &mut [Segment], ends: &[usize]) {
     let n = segs.len();
     let higher = |segs: &[Segment], a: u32, b: u32| {
@@ -168,13 +194,16 @@ fn hand_on(segs: &mut [Segment], ends: &[usize]) {
         let order = segs[end].order;
         let (mut at, mut path, mut top) = (end, 0.0f64, u32::MAX);
         loop {
-            segs[at].flags |= FLAG_SEVERED;
-            if heir[at] != u32::MAX && higher(segs, heir[at], top) {
+            if path < WOUND_REACH_M {
+                segs[at].flags |= FLAG_SEVERED;
+            }
+            if top == u32::MAX {
                 top = heir[at];
             }
             path += segs[at].length;
             let p = segs[at].parent;
-            if p == u32::MAX || segs[p as usize].order != order || path >= WOUND_REACH_M {
+            let marked = top != u32::MAX && path >= WOUND_REACH_M;
+            if p == u32::MAX || segs[p as usize].order != order || marked {
                 break;
             }
             at = p as usize;
@@ -188,14 +217,15 @@ fn hand_on(segs: &mut [Segment], ends: &[usize]) {
 
 /// One pass of a cut against the tree as `pose` draws it. `None` where the
 /// region meets no living wood, which leaves the arena untouched. Else the
-/// wood inside is gone, the arena compact, and `reserve` scaled by the
-/// sapwood that survives.
+/// wood inside is gone, the arena compact, `reserve` scaled by the sapwood
+/// that survives, and `ended` holds the keys of the ends the cut has left.
 pub(super) fn sever(
     arena: &mut Arena,
     pose: &SaggedPose,
     region: &Solid,
     reserve: &mut f64,
     traits: &Traits,
+    ended: &mut BTreeSet<u64>,
 ) -> crate::Result<Option<CutOutcome>> {
     let n = arena.segs.len();
     let keep = kept(arena, pose, region);
@@ -206,7 +236,10 @@ pub(super) fn sever(
         return Ok(None);
     }
     let sapwood_before = sapwood(arena);
-    let mut out = CutOutcome::default();
+    let mut out = CutOutcome {
+        severed: fresh(&arena.segs, &keep, ended),
+        ..CutOutcome::default()
+    };
     // The wood each cut face is on, and of those the ends of an axis.
     let (mut faces, mut ends) = (Vec::new(), Vec::new());
     for i in 0..n {
@@ -237,7 +270,7 @@ pub(super) fn sever(
             }
         }
     }
-    out.severed = ends.len() as u32;
+    ended.extend(ends.iter().map(|&i| arena.segs[i].key));
     wound(&mut arena.segs, &faces);
     hand_on(&mut arena.segs, &ends);
     arena.compact_dead();
@@ -245,4 +278,49 @@ pub(super) fn sever(
     out.removed_reserve = lost.clamp(0.0, *reserve);
     *reserve -= out.removed_reserve;
     Ok(Some(out))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pipeline::grow::engine::GrowthSession;
+    use crate::pipeline::grow::traits::{GrowthTraits, ModelConstants};
+
+    /// A trunk of two segments with a lateral half-way up the first.
+    fn tree() -> Vec<Segment> {
+        let traits = GrowthTraits::default().to_traits();
+        let seedling = GrowthSession::begin(traits, ModelConstants::default(), 1);
+        let root = seedling.arena().segs[0];
+        let piece = |key, parent, base, tip, order| Segment {
+            key,
+            parent,
+            base,
+            tip,
+            order,
+            ..root
+        };
+        vec![
+            piece(1, u32::MAX, [0.; 3], [0., 0., 1.], 0),
+            piece(2, 0, [0., 0., 0.5], [0.5, 0., 0.5], 1),
+            piece(3, 0, [0., 0., 1.], [0., 0., 2.], 0),
+        ]
+    }
+
+    #[test]
+    fn cut_counts_each_axis_it_goes_through_once() {
+        let segs = tree();
+        let first = BTreeSet::new();
+        // A lateral cut flush from whole wood is one axis, and two axes
+        // the cut meets each on its own are two.
+        assert_eq!(fresh(&segs, &[1., 0., 1.], &first), 1);
+        assert_eq!(fresh(&segs, &[1., 0.5, 0.5], &first), 2);
+        // What goes with the wood below it is not cut a second time.
+        assert_eq!(fresh(&segs, &[0.4, 0., 0.], &first), 1);
+        // The trunk's end, met again or carried off as the wood springs
+        // back, is the axis already counted. A lateral below is another.
+        let ended = BTreeSet::from([3]);
+        assert_eq!(fresh(&segs, &[1., 1., 0.5], &ended), 0);
+        assert_eq!(fresh(&segs, &[0.4, 0., 0.], &ended), 0);
+        assert_eq!(fresh(&segs, &[0.6, 0., 0.], &ended), 1);
+    }
 }

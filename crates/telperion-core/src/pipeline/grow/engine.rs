@@ -163,6 +163,7 @@ impl GrowthSession {
     pub fn cut(&mut self, region: &Solid) -> crate::Result<CutOutcome> {
         region.validate("cut region")?;
         let mut total = CutOutcome::default();
+        let mut ended = std::collections::BTreeSet::new();
         loop {
             let pose = self.try_sag()?;
             let pass = sever(
@@ -171,6 +172,7 @@ impl GrowthSession {
                 region,
                 &mut self.c_res,
                 &self.traits,
+                &mut ended,
             )?;
             let Some(pass) = pass else {
                 return Ok(total);
@@ -243,7 +245,12 @@ impl GrowthSession {
     /// Advance the session incrementally up to `target_age` whole years, returning
     /// `Error::Memory` if a required annual allocation fails. If a prior call failed
     /// during annual creep, retries resume and complete that creep before advancing.
+    /// An unsound occluder is refused first, whatever the age asked for.
     pub fn try_grow_to(&mut self, target_age: u32) -> crate::Result<()> {
+        let collar = self.arena.segs[0].base_v3();
+        for solid in self.occluders.iter() {
+            solid.check(collar)?;
+        }
         if self.pending_creep {
             apply_annual_creep(
                 &mut self.arena,
@@ -269,10 +276,6 @@ impl GrowthSession {
     /// Advance one annual growth cycle in place.
     fn step_year(&mut self) -> crate::Result<()> {
         let y = self.age + 1;
-        let collar = self.arena.segs[0].base_v3();
-        for solid in self.occluders.iter() {
-            solid.check(collar)?;
-        }
         if !self.alive {
             self.age = y;
             return Ok(());

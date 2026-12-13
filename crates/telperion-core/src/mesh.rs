@@ -158,14 +158,15 @@ impl GrowthSession {
 
     /// Replace the neighbours for subsequent years, in stable order.
     /// Exchange committed summaries before advancing any tree in a wave.
-    /// An empty vector restores open sky. Invalid crowns fail on growth.
+    /// An empty vector leaves no neighbour, and the solid obstacles as they
+    /// were. Invalid crowns fail on growth.
     pub fn set_external_canopies(&mut self, canopies: Vec<crate::ExternalCanopy>) {
         self.inner.set_external_canopies(canopies);
     }
 
     /// Replace the solid obstacles for subsequent years. An empty vector
-    /// restores open sky. An unsound occluder, or an opaque one around the
-    /// root collar, fails on growth.
+    /// leaves none, and the neighbours as they were. An unsound occluder, or
+    /// an opaque one around the root collar, fails the next growth call.
     pub fn set_occluders(&mut self, occluders: Vec<crate::Occluder>) {
         self.inner.set_occluders(occluders);
     }

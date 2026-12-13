@@ -6,6 +6,11 @@ use super::{
 };
 use crate::math::Transcendental;
 
+/// A line within this angle of a face, in radians, runs beside it and never
+/// crosses. A sky ray due north carries an east component of 6e-17, not 0,
+/// and would else enter a wall to its east 5e16 m away and never leave.
+const PARALLEL: f64 = 1e-12;
+
 /// One bounding plane. The solid keeps the points `p` with `normal · p <= offset`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
@@ -50,8 +55,9 @@ impl Solid {
         Self { faces }
     }
 
-    /// A box at world `center` with `half` extents along its own [x, y, z]
-    /// axes, turned by `yaw` about world Y as a tree is.
+    /// A box at world `center` reaching `half` either way along its own
+    /// [x, y, z] axes, whatever the sign, turned by `yaw` about world Y as a
+    /// tree is.
     pub fn cuboid(
         self_pos: [f64; 3],
         self_yaw: f64,
@@ -65,7 +71,7 @@ impl Solid {
             .map(|k| {
                 let sign = if k % 2 == 0 { 1. } else { -1. };
                 let outward = axes[k / 2].map(|v| v * sign);
-                let point = std::array::from_fn(|a| center[a] + outward[a] * half[k / 2]);
+                let point = std::array::from_fn(|a| center[a] + outward[a] * half[k / 2].abs());
                 (point, outward)
             })
             .collect();
@@ -86,15 +92,18 @@ impl Solid {
     /// The stretch `[t0, t1]` of `a + t * u`, `0 <= t <= reach`, inside the solid.
     fn span(&self, a: V3, u: V3, reach: f64) -> Option<(f64, f64)> {
         let (mut t0, mut t1) = (0.0f64, reach);
+        let beside = PARALLEL * PARALLEL * dot(u, u);
         for f in &self.faces {
             let side = f.offset - dot(f.normal, a);
             let rate = dot(f.normal, u);
-            if rate > 0. {
+            if rate * rate <= beside * dot(f.normal, f.normal) {
+                if side < 0. {
+                    return None;
+                }
+            } else if rate > 0. {
                 t1 = t1.min(side / rate);
-            } else if rate < 0. {
+            } else {
                 t0 = t0.max(side / rate);
-            } else if side < 0. {
-                return None;
             }
         }
         (t0 <= t1).then_some((t0, t1))
@@ -168,12 +177,16 @@ impl Occluder {
     }
 }
 
-/// JSON has no infinity: an opaque attenuation is written as `null`.
+/// JSON has no infinity: an opaque attenuation is written as `null`. No
+/// other number JSON cannot state is written, since it would read back opaque.
 #[cfg(feature = "json")]
 mod opaque_as_null {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
     pub fn serialize<S: Serializer>(v: &f64, s: S) -> Result<S::Ok, S::Error> {
+        if v.is_nan() || *v == f64::NEG_INFINITY {
+            return Err(serde::ser::Error::custom("occluder"));
+        }
         v.is_finite().then_some(*v).serialize(s)
     }
 

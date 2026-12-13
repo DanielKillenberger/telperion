@@ -302,7 +302,7 @@ fn run() -> Run<()> {
     );
     println!("{}", walls.join("\n"));
     println!(
-        "\n| preset | cut height m | axes severed | segments removed | carbon kg | reserve kg \
+        "\n| preset | cut height m | axes cut | segments removed | carbon kg | reserve kg \
          | µs a cut |\n|---|---|---|---|---|---|---|"
     );
     println!("{}", cuts.join("\n"));

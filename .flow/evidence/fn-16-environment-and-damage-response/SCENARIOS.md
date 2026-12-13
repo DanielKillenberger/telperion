@@ -23,8 +23,8 @@ Each cell is `left alone / with the event`. Height is the top of the drawn mesh'
 | ordinary, wall | +15 | 9.22 / 8.42 | 51.6 / 38.7 | 1.71 / 1.49 | -0.04 / -0.10 |
 | ordinary, top cut at 4.61 m | +1 | 9.58 / 5.40 | 55.7 / 37.0 | 1.81 / 2.36 | -0.05 / -0.10 |
 | ordinary, top cut at 4.61 m | +2 | 9.66 / 5.67 | 60.2 / 45.0 | 1.90 / 2.61 | -0.05 / -0.09 |
-| ordinary, top cut at 4.61 m | +5 | 10.41 / 6.57 | 74.2 / 62.2 | 2.20 / 3.34 | -0.07 / -0.10 |
-| ordinary, top cut at 4.61 m | +15 | 13.13 / 9.09 | 134.9 / 119.8 | 3.18 / 4.92 | -0.05 / -0.26 |
+| ordinary, top cut at 4.61 m | +5 | 10.41 / 6.55 | 74.2 / 61.7 | 2.20 / 3.35 | -0.07 / -0.11 |
+| ordinary, top cut at 4.61 m | +15 | 13.13 / 9.10 | 134.9 / 119.2 | 3.18 / 5.11 | -0.05 / -0.24 |
 | oregon-white-oak, wall | +1 | 6.24 / 6.18 | 19.4 / 18.6 | 0.91 / 0.89 | +0.14 / +0.13 |
 | oregon-white-oak, wall | +2 | 6.19 / 6.18 | 22.7 / 21.2 | 1.06 / 0.99 | +0.13 / +0.13 |
 | oregon-white-oak, wall | +5 | 7.97 / 7.78 | 31.9 / 27.9 | 1.42 / 1.29 | +0.11 / +0.09 |
@@ -47,8 +47,8 @@ Each cell is `left alone / with the event`. Height is the top of the drawn mesh'
 | european-beech, wall | +15 | 8.94 / 8.51 | 189.3 / 137.1 | 2.73 / 2.59 | -0.13 / -0.31 |
 | european-beech, top cut at 4.47 m | +1 | 9.25 / 5.03 | 205.1 / 153.3 | 2.85 / 3.35 | -0.13 / -0.23 |
 | european-beech, top cut at 4.47 m | +2 | 9.56 / 5.42 | 221.8 / 179.5 | 2.99 / 3.62 | -0.12 / -0.23 |
-| european-beech, top cut at 4.47 m | +5 | 10.24 / 6.12 | 276.3 / 245.1 | 3.37 / 4.26 | -0.12 / -0.23 |
-| european-beech, top cut at 4.47 m | +15 | 13.39 / 8.87 | 486.6 / 503.6 | 4.66 / 6.27 | -0.05 / -0.30 |
+| european-beech, top cut at 4.47 m | +5 | 10.24 / 6.11 | 276.3 / 245.2 | 3.37 / 4.26 | -0.12 / -0.23 |
+| european-beech, top cut at 4.47 m | +15 | 13.39 / 8.89 | 486.6 / 503.0 | 4.66 / 6.28 | -0.05 / -0.31 |
 | silver-birch, wall | +1 | 6.05 / 5.95 | 12.6 / 12.1 | 0.52 / 0.52 | +0.04 / +0.04 |
 | silver-birch, wall | +2 | 5.95 / 5.84 | 15.0 / 14.0 | 0.59 / 0.57 | +0.04 / +0.03 |
 | silver-birch, wall | +5 | 7.76 / 7.32 | 23.5 / 20.1 | 0.84 / 0.77 | +0.00 / -0.01 |
@@ -68,16 +68,16 @@ Each cell is `left alone / with the event`. Height is the top of the drawn mesh'
 
 ## What a cut took, and what it cost
 
-| preset | cut height m | axes severed | segments removed | carbon kg | reserve kg | µs a cut |
+| preset | cut height m | axes cut | segments removed | carbon kg | reserve kg | µs a cut |
 |---|---|---|---|---|---|---|
-| ordinary | 4.61 | 3 | 143 | 8.144 | 0.016 | 138 |
-| oregon-white-oak | 5.87 | 4 | 154 | 18.852 | 0.565 | 173 |
-| norway-spruce | 4.32 | 1 | 452 | 18.874 | 0.010 | 485 |
-| european-beech | 4.47 | 22 | 502 | 21.293 | 0.013 | 829 |
-| silver-birch | 6.33 | 11 | 233 | 12.453 | 0.007 | 356 |
-| date-palm | 8.02 | 2 | 5 | 119.140 | 10.729 | 15 |
+| ordinary | 4.61 | 2 | 143 | 8.144 | 0.016 | 151 |
+| oregon-white-oak | 5.87 | 2 | 154 | 18.852 | 0.565 | 190 |
+| norway-spruce | 4.32 | 1 | 452 | 18.874 | 0.010 | 579 |
+| european-beech | 4.47 | 9 | 502 | 21.293 | 0.013 | 1004 |
+| silver-birch | 6.33 | 5 | 233 | 12.453 | 0.007 | 484 |
+| date-palm | 8.02 | 1 | 5 | 119.140 | 10.729 | 18 |
 
-A cut cost between 15 µs and 0.8 ms in this run: one sag solve a pass, and one pass more wherever the wood sprang back into the region once its load was gone.
+A cut cost between 18 µs and 1.0 ms in this run: one sag solve a pass, and one pass more wherever the wood sprang back into the region once its load was gone. An axis the cut meets again on a later pass is counted once.
 
 ## Growth time with obstacles
 
@@ -85,14 +85,14 @@ Microseconds a growth year, averaged over years 10 to 25: in the open, beside th
 
 | preset | µs a year, open | beside the wall | among 8 pillars |
 |---|---|---|---|
-| ordinary | 241 | 263 | 647 |
-| oregon-white-oak | 336 | 486 | 1639 |
-| norway-spruce | 743 | 644 | 802 |
-| european-beech | 753 | 819 | 1864 |
-| silver-birch | 376 | 424 | 916 |
-| date-palm | 111 | 284 | 1408 |
+| ordinary | 254 | 284 | 751 |
+| oregon-white-oak | 361 | 542 | 1845 |
+| norway-spruce | 784 | 663 | 942 |
+| european-beech | 835 | 936 | 2251 |
+| silver-birch | 417 | 610 | 1080 |
+| date-palm | 121 | 320 | 1638 |
 
-An occluder costs one chord per lattice node, sky ray and solid, so eight solids cost 1 to 13 times a year in the open. One run on a desk in use: the first digit holds, the rest is noise (the spruce's wall year is not faster than its open year).
+An occluder costs one chord per lattice node, sky ray and solid, so eight solids cost 1 to 14 times a year in the open. One run on a desk in use: the first digit holds, the rest is noise (the spruce's wall year is not faster than its open year).
 
 ## Stills
 
@@ -118,7 +118,7 @@ What the builder saw in them, for the owner to confirm or overrule:
 1. **No root reserve.** A stump regrows only from the reserve its surviving sapwood holds, so regrowth from a low cut is weak (host call, 13 Dec 2026). A date palm cut below its crown dies in the first year.
 2. **Released carbon goes to the limbs that are left.** Fifteen years after its top is cut the spruce's lower limbs reach a crown radius of 6.3 m against 3.3 m untouched, and the broadleaves' 4.9 to 6.3 m against 3.2 to 4.7 m. The model has no rule that holds a released lateral back.
 3. **An occluder takes light and stops no wood.** Light is zero inside an opaque solid and buds starve there, but a shoot long enough to cross a thin wall in one year grows on beyond it (the oak and the beech from above).
-4. **Light is the nine sky rays.** An obstacle's loss is exact on those rays (R4). Nothing is reflected off a wall and no ray lies between the nine.
+4. **Light is the nine sky rays on a 0.5 m lattice.** An obstacle's loss is exact on those rays at a lattice node and in the sky outside the lattice (R4). Between nodes, and within one cell of the lattice's face, a sample blends those exact values, so an obstacle smaller than a cell is resolved to the cell. Nothing is reflected off a wall and no ray lies between the nine.
 5. **A cut tests the wood's centreline in the grown summer pose.** Leaves on wood that stays may reach into the region. On a rosette palm the drawn stem stands below the grown one by its establishment drop, so the stump is drawn lower than the plane: cut at 8.02 m, drawn 6.83 m tall.
 6. **A palm's crown is drawn from its table.** The rosette is drawn at the stem's apex whatever light it had, so a wall changes a palm's height only, and by a centimetre. A stem a cut ended bears no rosette. Whether a palm that dies uncut keeps its drawn crown was not checked.
 7. **Wounds are a release, not a disease.** A wound wakes buds for about eight years (255 halved yearly) and has no decay, no callus and no cost.

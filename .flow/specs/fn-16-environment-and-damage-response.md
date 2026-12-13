@@ -53,7 +53,8 @@ crates/telperion-core/src/pipeline/grow/
                              uncut tree. Promotion is applied by damage.rs at the cut.
   convert.rs                 names the stem apices a cut ended (Tree::severed), which
                              foliage/rosette.rs draws no crown on.
-  environment_tests.rs  new
+  environment_tests.rs  new  occluder tests and what the cut tests share
+  cut_tests.rs          new
 
 crates/telperion-render/examples/environment_scenarios.rs
                         new  R14's paired runs, timings and panels.
@@ -107,11 +108,15 @@ Invariance, determinism and evidence:
 - **Depends on growth over time.** fn-11's first implementation was removed by fn-181 on 2026-10-02. The one cycle that replaced it (fn-384) and its incremental session (fn-387) are on `master`, so the dependency is met.
 - **Host calls, 13 Dec 2026.** Keep lateral promotion, which a topped conifer needs. Scale the reserve with the surviving sapwood. Accept weak regrowth from a stump as a recorded limit until the model has a root reserve.
 - **Consumer scope.** Core first; the browser surfaces follow once the owner has seen the stills.
-- **Built, 13 Dec 2026.** Four things the build settled, for the host to confirm or overrule.
+- **Built, 13 Dec 2026.** What the build settled, for the host to confirm or overrule.
   - *Promotion happens at the cut.* `damage.rs` hands the order on when the wood is severed, so `pass2.rs` is untouched and no yearly pass reads a cut.
+  - *The nearest lateral is the nearest whorl.* The search runs down the cut axis to the first segment whose laterals still bear a living apex, however far, and the highest apex among that segment's laterals takes the order. Taking the single lateral attached nearest the cut failed R10: on the spruce at seed 1001 it promoted a weak member of the whorl (recruitment 0.45), and the tree stood 5.45 m at year 40 against the 7.24 m R10 asks. The first build took the highest apex within one metre instead, and promoted nothing where the nearest lateral stood further off (review S4).
   - *R7 and `FLAG_SEVERED`.* The wood within one metre of a cut end along its own axis is flagged, whole survivors included, so a sprout there repeats the axis. R7's bit-for-bit list holds; `flags` gains that one bit beside `wound` and a promoted `order`.
   - *A stump bears no rosette.* The first date palm stills drew a dead stump under a full crown of fronds, because the rosette is drawn at every stem apex from the family's table. A stem apex a cut ended now bears none (`Tree::severed`). Leaf bases stay on the stump. Nothing changes on a tree never cut.
-  - *A dead tree still refuses an unsound occluder* (R6), checked before the year is skipped.
+  - *Occluders are checked as `grow_to` is entered* (R6), before a pending creep and before a dead tree's year is skipped, so a call that asks for no year refuses too (review S2).
+  - *R4 at the lattice's face.* R4 names the two ways a sample is made, a lattice node and the nine-ray sky outside the lattice, and each is exact. Within one cell outside the lattice a sample blends the two, as it blends two nodes inside, so the field has no step at the face and the crown's own shade on the boundary nodes still counts. Review S1 asked for the bare sky there and was declined; `occluder_depth_is_exact_…` pins the blend.
+  - *`CutOutcome::severed` counts the axes the cut went through*: one for an axis shortened or cut flush at its joint, a lateral included, and one only for an axis the cut meets again as the wood springs back (review S3, S9).
+  - *Three readings of an input.* A line within `1e-12` rad of a face runs beside it, since a sky ray due north carries an east component of `6e-17` and entered a half-space wall to its east (review S8). A box reaches its half extents either way, whatever their sign (S6). A NaN or negative-infinite attenuation is not serialised, since JSON would write `null` and read it back opaque (S5).
 - **Recorded limits.** `SCENARIOS.md` lists seven. Two bear on the contract: a cut tests the wood's centreline in the grown pose, so leaves on wood that stays may reach into the region; and a rosette palm's drawn stem stands below its grown stem by the establishment drop, so its stump is drawn lower than the cut plane (8.02 m cut, 6.83 m drawn).
 
 ## Requirement coverage

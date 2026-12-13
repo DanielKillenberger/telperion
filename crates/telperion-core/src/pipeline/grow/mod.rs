@@ -31,6 +31,8 @@ mod traits_wood;
 pub(crate) mod twigs;
 
 #[cfg(all(test, feature = "geometry"))]
+mod cut_tests;
+#[cfg(all(test, feature = "geometry"))]
 mod environment_tests;
 #[cfg(test)]
 mod tests;
