@@ -97,10 +97,15 @@ impl SummerAssimilate {
     pub fn tip_g(&self, i: usize, arena: &Arena, traits: &Traits, mc: &ModelConstants) -> f64 {
         let s = &arena.segs[i];
         let g = traits.hydraulic_g(s.tip_v3()[2], s.path_len, mc);
-        let reach = s.path_len - self.junction[i];
+        g * self.extension_factor(i, s.path_len, traits)
+    }
+
+    pub fn extension_factor(&self, i: usize, path: f64, traits: &Traits) -> f64 {
+        let reach = (path - self.junction[i]).max(0.);
+
         let head = 1.0 + 4.0 * (self.junction[i] / traits.height_scale).powi(2);
         let q = self.dominance * reach * head / traits.shoot_max_m;
-        g * (1.0 / (1.0 + q.powi(8)))
+        1.0 / (1.0 + q.powi(8))
     }
 }
 
@@ -120,6 +125,9 @@ pub fn run_pass2a_summer(
     let rho_c = traits.rho_c();
     let is_main = mark_main_stem(&arena.segs);
 
+    // The highest shoot can leave a section before its end. Record where
+    // the leader actually exits each section, then propagate fork distances.
+    let mut junction: Vec<_> = arena.segs.iter().map(|s| s.path_len).collect();
     let mut a_above_summer = vec![0.0f64; n];
     for i in (0..n).rev() {
         if !arena.segs[i].alive() {
@@ -129,6 +137,9 @@ pub fn run_pass2a_summer(
         let p = arena.segs[i].parent;
         if p != u32::MAX {
             a_above_summer[p as usize] += a_above_summer[i];
+            if is_main[i] {
+                junction[p as usize] = arena.segs[i].path_len - arena.segs[i].length;
+            }
         }
     }
 
@@ -136,10 +147,10 @@ pub fn run_pass2a_summer(
     let mut path_sap_mid = vec![0.0f64; n];
     let mut p_mid = vec![0.0f64; n];
     let mut c_be_mid = vec![0.0f64; n];
+    // While walking the leader this stores its traversed renewal cost
+    // at each section base. Lateral descendants inherit only their credit.
     let mut shared_renewal = vec![0.0; n];
-    // Carry the leader junction's path length down each lateral subtree.
-    let mut junction = vec![0.0; n];
-    let dominance = 0.29 * super::trait_curves::smoothstep(0.55, 0.72, traits.apical_control);
+    let dominance = 0.3 * super::trait_curves::smoothstep(0.55, 0.72, traits.apical_control);
     let mut c_gross = 0.0f64;
     let mut r_maint_due = 0.0f64;
 
@@ -156,30 +167,25 @@ pub fn run_pass2a_summer(
         } else {
             inv_pipe.max(s.sapwood / s.peak_distal_leaf)
         };
-        let base_ps = if s.parent == u32::MAX {
-            0.0
-        } else {
-            path_sap_tip[s.parent as usize]
-        };
-        // Apical control sets the leader’s share of renewal. A lateral pays
-        // maintenance along the whole route and full renewal costs
-        // beyond its junction. The actual wood bill stays with the solver.
-        if is_main[i] {
-            junction[i] = s.path_len;
-        } else if s.parent != u32::MAX {
+        let mut base_ps = 0.;
+        if s.parent != u32::MAX {
             let parent = s.parent as usize;
-            shared_renewal[i] = if is_main[parent] {
+            base_ps = path_sap_tip[parent];
+            if is_main[parent] {
                 let p = &arena.segs[parent];
-                junction[i] = s.path_len - s.length;
-                // A bud can attach partway along its parent. Subtract the
-                // unused fraction of that segment's sapwood burden.
-                let beyond = ((p.path_len - junction[i]) / p.length.max(mc.eps_div)).clamp(0., 1.);
-                let shared = base_ps - 2. * beyond * (base_ps - path_sap_mid[parent]);
-                traits.apical_control.powi(2) * shared * traits.c_wood_cr() / n_sap
+                let fork = (s.path_len - s.length).min(junction[parent]);
+                let beyond = ((p.path_len - fork) / p.length.max(mc.eps_div)).clamp(0., 1.);
+                let segment = 2. * (base_ps - path_sap_mid[parent]);
+                let traversed = segment * (1. - beyond);
+                shared_renewal[i] = shared_renewal[parent]
+                    + traits.apical_control.powi(2) * traversed * traits.c_wood_cr() / n_sap;
+                if !is_main[i] {
+                    junction[i] = fork;
+                }
             } else {
                 junction[i] = junction[parent];
-                shared_renewal[parent]
-            };
+                shared_renewal[i] = shared_renewal[parent];
+            }
         }
         path_sap_mid[i] = base_ps + 0.5 * s_eff * s.length;
         path_sap_tip[i] = base_ps + s_eff * s.length;
@@ -190,7 +196,7 @@ pub fn run_pass2a_summer(
         let p_mid_i = traits.gross_per_m2(l_mid, mid[2], mid_path, mc);
         let c_be_i = traits.break_even_c(path_sap_mid[i], r_ls, n_sap)
             * traits.clear_be_mult(mid[2], h_tree, is_main[i], s.drive)
-            - shared_renewal[i];
+            - if is_main[i] { 0. } else { shared_renewal[i] };
         c_be_mid[i] = c_be_i;
 
         let a_i = arena.seg_leaf_area(i);
@@ -201,6 +207,12 @@ pub fn run_pass2a_summer(
             + a_i * traits.leaf_maint_m2();
     }
 
+    // Leaders pay full renewal, including where a side shoot takes over.
+    for (credit, &main) in shared_renewal.iter_mut().zip(&is_main) {
+        if main {
+            *credit = 0.;
+        }
+    }
     SummerAssimilate {
         is_main,
         a_above_summer,

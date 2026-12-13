@@ -74,16 +74,22 @@ scale. The exponent and coefficients are empirical. Only potential
 shoot length sees this additional resistance. The carbon solver still
 charges the actual shoot and wood costs.
 
-At coefficients 0.28, 0.29, 0.30 and 0.31, woody radii were 6.29, 6.12,
+Before the fork correction, at coefficients 0.28, 0.29, 0.30 and 0.31, woody radii were 6.29, 6.12,
 5.92 and 5.73 m on seed 42 at 250. The 0.29 candidate kept 240 m²
-of foliage in the upper fifth versus 183 m² at 0.30. I selected 0.29
-after inspecting both. The upper tiers are more open than the base and
-the tip still looks blunt. The hanging curtain, long bare stem and broad
-lower skirt are gone. The top fifth reaches 2.83 m from the trunk.
+of foliage in the upper fifth versus 183 m² at 0.30. The next review identified a fork where
+a side shoot overtakes the leader before the end of a section. A new
+test reproduced the excess credit at 90% insertion when the leader
+exits at 50%. The fix tracks the shared fraction through successive
+forks and keeps the leader's original full bill. Reducing its bill too
+pushed the birch crown above tolerance. Dormant buds now use the same
+elongation response at their midpoint, without changing wake probability.
+I used 0.30 after these fixes for extra width margin at age 40.
+The corrected palm page passes `catalogue:check` after regeneration.
+Only its measured identity rows changed.
 
 The fn9 `species_measure` profile at the shipped age of 40 passed height,
 needle length and crown width on all three Norway spruce cases. Retained
-foliage widths were 8.735, 8.919 and 9.136 m on seeds 1, 7 and 42. The last
+foliage widths were 8.619, 8.802 and 9.020 m on seeds 1, 7 and 42. The last
 is close to the unchanged 9.144 m ceiling.
 
 The native still used the `telperion-render` example `headless` with
@@ -93,21 +99,26 @@ browser streaming or interactive motion.
 
 ## Final longitudinal checks
 
-`old_tree` gave `test result: ok. 10 passed; 0 failed`. Both spruce
+`old_tree` gave `test result: ok. 11 passed; 0 failed`. Both spruce
 seeds retained carbon balance within 1e−11, with no pooled primary tips
 or primary slopes below −60° at either age. The seasonal unfolding test
 passed. All six runner_accept tests passed including the exact palm pins.
 
 | Preset, seed | Height 80 / 250 (m) | Crown 80 / 250 (m) | Median pitch 80 / 250 |
 |---|---:|---:|---:|
-| Norway spruce 1 | 30.421 / 39.125 | 28.634 / 39.048 | −8.08° / −13.68° |
-| Norway spruce 42 | 27.869 / 39.861 | 26.136 / 39.711 | −7.59° / −13.89° |
+| Norway spruce 1 | 30.635 / 39.970 | 28.803 / 39.946 | −8.23° / −13.90° |
+| Norway spruce 42 | 28.074 / 39.507 | 26.310 / 39.338 | −7.91° / −14.22° |
 | Oregon white oak 42 | 14.583 / 24.402 | 12.821 / 21.711 | 10.65° / −5.28° |
-| Silver birch 42 | 23.353 / 23.928 | 21.140 / 21.143 | 10.67° / 6.07° |
+| Silver birch 42 | 23.076 / 23.091 | 21.230 / 21.232 | 10.67° / 5.70° |
 | European beech 42 | 16.683 / 29.909 | 15.105 / 27.737 | 4.76° / −9.43° |
 | Date palm 42 | 29.500 / 60.424 | terminal rosette | no primary axes |
 
 The palm tip was 0.48 m off vertical at age 250. Ordinary at 80 was
 16.896 m with a 13.903 m crown insertion. Telperion and Laurelin matched
-the beech at 80. At 250 spruce seed 1 had radius 6.007 m and upper
-radius 2.927 m. Seed 42 measured 6.122 and 2.835 m respectively.
+the beech at 80. At 250 spruce seed 1 had radius 5.819 m and upper
+radius 2.740 m. Seed 42 measured 5.915 and 2.812 m respectively.
+
+The final seed-42 native image shows green branches continuing to a
+slightly blunt top. The upper tiers are open but taper toward the leader.
+The curtain of vertical primaries and broad skirt are gone. At 250 the
+gap to the last substantial primary fell from 10.460 to 0.169 m.

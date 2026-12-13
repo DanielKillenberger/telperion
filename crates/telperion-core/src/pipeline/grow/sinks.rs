@@ -214,7 +214,10 @@ pub fn build_sink_candidates(
                         .min(1.0);
                 let share = super::trait_curves::smoothstep(0.0, mc.r_wake, p_wake - u_wake);
                 let v_epi = traits.vigor(pa_epi, mc) * share * f64::from(s.recruitment);
-                let l_cap_epi = traits.shoot_max_m * v_epi * g_mid;
+                let l_cap_epi = traits.shoot_max_m
+                    * v_epi
+                    * g_mid
+                    * summer.extension_factor(i, mid_path, traits);
                 if l_cap_epi >= mc.min_flush_m {
                     let e_k = ((p_mid - c_be_mid) / traits.p_max).clamp(0.0, 1.0);
                     let n_be =

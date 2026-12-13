@@ -292,3 +292,31 @@ fn sustained_loading_settles_and_unloading_relaxes() {
     tr.leaf_wet_kg_m2 = 0.;
     assert!(run(&tr, 100).abs() < 1e-5);
 }
+
+#[test]
+fn overtaking_leader_shares_only_the_stem_below_its_insertion() {
+    use super::super::pass2::run_pass2a_summer;
+    let g = session(Preset::NorwaySpruce, 42);
+    let tr = g.traits();
+    let mc = ModelConstants::default();
+    let mut a = g.arena().clone();
+    let root = a.segs[0];
+    for (station, height) in [(0.5, 4.), (0.9, 2.), (0.25, 2.)] {
+        let mut branch = root;
+        branch.parent = 0;
+        branch.order = 1;
+        let z = root.length * station;
+        branch.base = [0., 0., z as f32];
+        branch.tip = [0., 0., height as f32];
+        branch.length = height - z;
+        branch.path_len = height;
+        branch.cohort_len = 0;
+        a.segs.push(branch);
+    }
+    let n = tr.n_sap(2, &mc);
+    let summer = run_pass2a_summer(&mut a, g.last_light(), 4., tr.r_ls(4., &mc), n, tr, &mc);
+    assert_eq!(summer.is_main, [true, true, false, false]);
+    let full = tr.apical_control.powi(2) * summer.path_sap_tip[0] * tr.c_wood_cr() / n;
+    assert!((summer.shared_renewal[2] / full - 0.5).abs() < 1e-12);
+    assert!((summer.shared_renewal[3] / full - 0.25).abs() < 1e-12);
+}

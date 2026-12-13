@@ -84,3 +84,13 @@ from a partial copy. Use the current test source and registered filter
 `old_tree` to avoid zero-test runs, and literal log paths for shell checks.
 Review lock permissions and slow attachment calls are local setup
 issues. Keep execution in the builder queue if reviewers lack write access.
+
+## Review
+
+The restart preserved the first review's fixes but no complete review
+line. All three returning lenses verified the prior contact, shade,
+stature and crown checks. The reviewer sandboxes could not acquire the
+queue lock, so review was static. All builds and tests ran in the
+builder's queue.
+
+Flow-Review: 1bbdcaf9b6b5ce015dc697778b056a13899b216b NEEDS_WORK round=2 by=openai/gpt-6.3-astra family=same lenses=3/3 declined=-
