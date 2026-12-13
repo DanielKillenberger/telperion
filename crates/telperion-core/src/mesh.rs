@@ -163,6 +163,21 @@ impl GrowthSession {
         self.inner.set_external_canopies(canopies);
     }
 
+    /// Replace the solid obstacles for subsequent years. An empty vector
+    /// restores open sky. An unsound occluder, or an opaque one around the
+    /// root collar, fails on growth.
+    pub fn set_occluders(&mut self, occluders: Vec<crate::Occluder>) {
+        self.inner.set_occluders(occluders);
+    }
+
+    /// Remove every part of the tree inside `region`, as the committed year
+    /// draws it in summer. An axis is severed where it first enters the
+    /// region and loses all it carried beyond. The years that follow answer
+    /// the wound by the family's own traits.
+    pub fn cut(&mut self, region: &crate::Solid) -> Result<crate::CutOutcome> {
+        self.inner.cut(region)
+    }
+
     /// Whole years simulated so far.
     pub fn committed(&self) -> u32 {
         self.inner.committed()

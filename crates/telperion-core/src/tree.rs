@@ -188,6 +188,10 @@ pub struct Tree {
     /// or pure apical-rosette monocots (`caulineFrac == 0`).
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) carried: Option<crate::pipeline::grow::CarriedCrown>,
+    /// The stem apices a cut ended (fn-16): a stump bears no crown. Empty
+    /// on a tree never cut, and never stored, as `leafing` is.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) severed: Vec<u32>,
 }
 
 /// The year a tree is drawn in (fn-270 R5b): its age in years, whole or a

@@ -6,6 +6,8 @@ use super::traits::Traits;
 
 pub const FLAG_TERMINAL_ALIVE: u8 = 1 << 0;
 pub const FLAG_ALIVE: u8 = 1 << 1;
+/// The axis ended at a cut here; a sprout on this segment repeats its order (fn-16).
+pub const FLAG_SEVERED: u8 = 1 << 2;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Cohort {
@@ -42,6 +44,9 @@ pub struct Segment {
     pub bare_years: u8,
     pub order: u8,
     pub flags: u8,
+    /// Release of dormant buds near a cut: 255 at the cut, halved each year,
+    /// and 0 on a tree never cut (fn-16). It fills the struct's spare byte.
+    pub wound: u8,
 }
 
 impl Segment {

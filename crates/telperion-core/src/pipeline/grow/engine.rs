@@ -4,6 +4,7 @@ use super::arena::{
     compute_arena_stocks, merge_year_cohort, Arena, ArenaStocks, Cohort, Segment, FLAG_ALIVE,
     FLAG_TERMINAL_ALIVE,
 };
+use super::damage::{sever, CutOutcome};
 use super::deficit::{finalize_reserve_and_exude, run_deficit_branch};
 use super::light::{LightField, LightScratch};
 use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapshot};
@@ -15,7 +16,8 @@ use super::sag::{
 use super::sinks::build_sink_candidates;
 use super::solver::{apply_commit, solve_and_select_proposal, SolverScratch};
 use super::traits::{ModelConstants, Traits};
-use super::{CrownSummary, ExternalCanopy};
+use super::{CrownSummary, ExternalCanopy, Occluder, Solid};
+use std::sync::Arc;
 
 /// Annual permanent wood-creep fraction baked into `arena.segs` at each cycle end
 /// so branches visibly droop under weight during growth while subsequent shoots
@@ -48,6 +50,7 @@ pub struct GrowthSession {
     max_eps_stock: f64,
     deposits: Vec<(V3, f64)>,
     external: Vec<ExternalCanopy>,
+    occluders: Arc<[Occluder]>,
     light_scratch: LightScratch,
     last_light: LightField,
     /// True if the last annual step updated stocks/arena but its final creep pass
@@ -97,6 +100,7 @@ impl GrowthSession {
                 bare_years: 0,
                 order: 0,
                 flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
+                wound: 0,
             }],
             cohorts: init_list,
         };
@@ -131,6 +135,7 @@ impl GrowthSession {
             max_eps_stock: 0.0,
             deposits: Vec::new(),
             external: Vec::new(),
+            occluders: Arc::default(),
             light_scratch: LightScratch::default(),
             last_light,
             pending_creep: false,
@@ -145,6 +150,37 @@ impl GrowthSession {
 
     pub fn set_external_canopies(&mut self, canopies: Vec<ExternalCanopy>) {
         self.external = canopies;
+    }
+
+    pub fn set_occluders(&mut self, occluders: Vec<Occluder>) {
+        self.occluders = occluders.into();
+    }
+
+    /// Removes every part of the tree inside `region`, tested against the
+    /// summer pose it is drawn in. Wood springs back as its load goes, so the
+    /// passes repeat until nothing is left inside. The stocks are restated
+    /// after each pass, and a failed pass leaves the passes before it whole.
+    pub fn cut(&mut self, region: &Solid) -> crate::Result<CutOutcome> {
+        region.validate("cut region")?;
+        let mut total = CutOutcome::default();
+        loop {
+            let pose = self.try_sag()?;
+            let pass = sever(
+                &mut self.arena,
+                &pose,
+                region,
+                &mut self.c_res,
+                &self.traits,
+            )?;
+            let Some(pass) = pass else {
+                return Ok(total);
+            };
+            self.stocks = compute_arena_stocks(&self.arena, &self.traits);
+            total.severed += pass.severed;
+            total.removed_segments += pass.removed_segments;
+            total.removed_carbon += pass.removed_carbon;
+            total.removed_reserve += pass.removed_reserve;
+        }
     }
 
     /// Whole years simulated so far.
@@ -233,6 +269,10 @@ impl GrowthSession {
     /// Advance one annual growth cycle in place.
     fn step_year(&mut self) -> crate::Result<()> {
         let y = self.age + 1;
+        let collar = self.arena.segs[0].base_v3();
+        for solid in self.occluders.iter() {
+            solid.check(collar)?;
+        }
         if !self.alive {
             self.age = y;
             return Ok(());
@@ -247,6 +287,7 @@ impl GrowthSession {
             traits.extinction_k,
             &mut self.light_scratch,
             &self.external,
+            &self.occluders,
         )?;
         self.age = y;
 
@@ -419,6 +460,10 @@ impl GrowthSession {
             }
         };
 
+        // A wound's release halves once the year's buds have answered it.
+        for s in &mut self.arena.segs {
+            s.wound >>= 1;
+        }
         if p2b.live_count > 0 && p2b.detached_count * 4 > p2b.live_count {
             self.arena.compact_dead();
         }

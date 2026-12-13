@@ -1001,6 +1001,7 @@ fn competition_all_nine_sky_rays_reach_beyond_the_sapling_grid() {
                 0.5,
                 &mut scratch,
                 &[canopy, canopy][..count],
+                &Default::default(),
             )
             .unwrap();
             let expected = 1. - share * (1. - (-(count as f64)).exp());

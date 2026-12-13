@@ -1,6 +1,6 @@
 //! Pass 4a pure monotone proposal generator `BuildProposal(s)` (`BENCH-V2-DESIGN.md` §5.2).
 
-use super::arena::{Segment, FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
+use super::arena::{Segment, FLAG_ALIVE, FLAG_SEVERED, FLAG_TERMINAL_ALIVE};
 use super::mechanics::TrialSeg;
 use super::rng::{
     add, any_perp, cross, dot, key_mix, norm, parallel_transport, rodrigues, scale, sub, unit_f64,
@@ -299,6 +299,12 @@ pub fn build_proposal(
                 let tip = add(mid, scale(h_epi, l_epi));
                 let init_shoots = traits.birth_n_init(key, l_epi, mc);
                 let path_len = (s.path_len - 0.5 * s.length).max(0.0) + l_epi;
+                // A sprout on wood a cut ended repeats the axis it lost.
+                let order = if s.flags & FLAG_SEVERED != 0 {
+                    s.order
+                } else {
+                    1
+                };
                 extras.push(TrialSeg {
                     parent: cand.seg_idx,
                     base: mid,
@@ -306,7 +312,7 @@ pub fn build_proposal(
                     length: l_epi,
                     leaf_area: f64::from(init_shoots) * a_f,
                     fine_vol: f64::from(init_shoots) * v_f,
-                    is_stem: false,
+                    is_stem: order == 0,
                 });
                 if record {
                     meta_segs.push(CommittedNewSeg {
@@ -320,7 +326,7 @@ pub fn build_proposal(
                         path_len,
                         pa: cand.pa_new,
                         share: cand.share,
-                        order: 1,
+                        order,
                         flags: FLAG_ALIVE
                             | if cand.pa_new < 1.0 {
                                 FLAG_TERMINAL_ALIVE

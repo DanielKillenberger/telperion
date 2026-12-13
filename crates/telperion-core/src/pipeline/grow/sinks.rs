@@ -197,12 +197,20 @@ pub fn build_sink_candidates(
         if s.dormant_buds >= 1.0 && p_mid > c_be_mid && s.peak_distal_leaf > 0.0 {
             let delta_loss =
                 (1.0 - a_above_summer[i] / s.peak_distal_leaf.max(1e-3)).clamp(0.0, 1.0);
+            // A wound releases the buds beside it whatever leaf the wood
+            // has lost; the term is exactly zero where there is no wound.
             let p_wake = traits.branch_activity()
                 * mc.r_wake
                 * s.length
                 * (delta_loss * delta_loss)
                 * (l_mid / (l_mid + traits.light_half))
-                * g_mid;
+                * g_mid
+                + traits.branch_activity()
+                    * mc.r_release
+                    * (f64::from(s.wound) / 255.0)
+                    * s.length
+                    * (l_mid / (l_mid + traits.light_half))
+                    * g_mid;
             let u_wake = unit_f64(key_mix(s.key, u64::from(year), TAG_WAKE_DRAW, 0));
             if u_wake < p_wake {
                 let pa_epi =

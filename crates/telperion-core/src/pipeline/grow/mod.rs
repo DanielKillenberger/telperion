@@ -5,6 +5,8 @@ pub(crate) mod arena;
 mod competition;
 pub use competition::{CrownSummary, ExternalCanopy};
 pub(crate) mod convert;
+mod damage;
+pub use damage::CutOutcome;
 mod deficit;
 pub(crate) mod engine;
 pub(crate) mod foliage_pack;
@@ -15,6 +17,8 @@ mod propose;
 pub(crate) mod rng;
 pub(crate) mod sag;
 mod sinks;
+mod solid;
+pub use solid::{Occluder, Solid};
 mod solver;
 #[cfg(feature = "geometry")]
 pub(crate) mod spray;
@@ -26,6 +30,8 @@ mod traits_form;
 mod traits_wood;
 pub(crate) mod twigs;
 
+#[cfg(all(test, feature = "geometry"))]
+mod environment_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(all(test, feature = "geometry"))]
