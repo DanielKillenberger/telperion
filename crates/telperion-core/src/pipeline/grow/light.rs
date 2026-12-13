@@ -456,6 +456,50 @@ impl LightField {
             .fold([0.0; 3], |sum, c| super::rng::add(sum, c.gap(p)))
     }
 
+    /// The sky light one side of `p` lacks against the other, on the sweep's
+    /// nine rays: each ray's loss to what stands outside the tree, summed
+    /// along the ray's horizontal direction and divided by what one open
+    /// half of the sky sends sideways. `[1, 0]` where everything towards -X
+    /// is shut and +X is open; exactly zero under an open sky, however the
+    /// tree's own leaves shade it, which the gradient reads instead.
+    pub fn side_light(&self, p: V3) -> [f64; 2] {
+        // Every field is named, so a new kind of sky blocker cannot join the
+        // field without being cast on these rays as well.
+        let Self {
+            external,
+            low: _,
+            size: _,
+            light: _,
+            density: _,
+            node_count: _,
+        } = self;
+        if external.is_empty() {
+            return [0.0; 2];
+        }
+        static SKY: std::sync::LazyLock<([(V3, f64); 9], f64)> = std::sync::LazyLock::new(|| {
+            let sky = sky_directions();
+            let half: f64 = sky
+                .iter()
+                .filter(|(ray, _)| ray[0] > 0.0)
+                .map(|(ray, share)| share * ray[0])
+                .sum();
+            (sky, half)
+        });
+        let (sky, half) = &*SKY;
+        let mut side = [0.0; 2];
+        // The zenith leans to no side.
+        for &(ray, share) in sky.iter().filter(|(ray, _)| ray[2] < 1.0) {
+            let mut depth = [0.];
+            for crown in external {
+                crown.add_depth(&mut depth, 1, p, ray);
+            }
+            let lost = share * (1.0 - f64::from(fast_exp_neg(depth[0])));
+            side[0] -= lost * ray[0];
+            side[1] -= lost * ray[1];
+        }
+        [side[0] / half, side[1] / half]
+    }
+
     /// Finite-difference 3D light gradient at `p` over +/- CELL.
     pub fn gradient(&self, p: V3) -> V3 {
         let gx = (self.sample([p[0] + CELL, p[1], p[2]]) - self.sample([p[0] - CELL, p[1], p[2]]))

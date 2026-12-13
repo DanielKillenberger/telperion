@@ -2,7 +2,7 @@
 //! (`BENCH-V2-DESIGN.md` §5.2 plus `BENCH-V2-RESULTS.md` §2 epicormic delta).
 
 use super::arena::Arena;
-use super::light::LightField;
+use super::light::{LightField, CELL};
 use super::rng::{key_mix, unit_f64, V3};
 use super::traits::{ModelConstants, Traits};
 use crate::math::Transcendental;
@@ -155,9 +155,13 @@ pub fn build_sink_candidates(
                             let gc = light.crowding_avoidance(tip);
                             let gap = light.canopy_gap(tip);
                             let reach = 1.2 * traits.branch_activity();
+                            // One side's sky light over the other, read
+                            // over the span the gradient is taken across.
+                            let side = light.side_light(tip);
+                            let span = 2.0 * CELL;
                             [
-                                gl[0] + 0.30 * gc[0] + reach * gap[0],
-                                gl[1] + 0.30 * gc[1] + reach * gap[1],
+                                gl[0] + 0.30 * gc[0] + reach * gap[0] + side[0] / span,
+                                gl[1] + 0.30 * gc[1] + reach * gap[1] + side[1] / span,
                                 gl[2] + 0.30 * gc[2],
                             ]
                         },

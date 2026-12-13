@@ -68,7 +68,7 @@ crate::catalogue::rows! {
             wire: 406, check: value(Site::Traits, 11, "tropismHi"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Phototropic steering toward local light gradient.
+        /// Phototropic steering toward the light gradient and the open side of the sky.
         pub phototropism: f64 = "phototropism" "-" Bounds::closed(0.0, 2.0) => [Grow] {
             wire: 407, check: value(Site::Traits, 12, "phototropism"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,

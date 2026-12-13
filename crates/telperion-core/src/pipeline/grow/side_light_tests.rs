@@ -1,0 +1,276 @@
+//! One-sided sky light (`directional-light-phototropism`).
+use super::light::{sky_directions, CELL};
+use super::propose::{plan_proposals, CandPlan};
+use super::rng::V3;
+use super::sinks::{SinkCandidate, SinkKind};
+use super::traits::ModelConstants;
+use super::GrowthSession;
+use crate::presets::Preset;
+
+/// An opaque slab eight metres up, over the root and everything to one side
+/// (-X for `side` -1). Within 0.75 m of the root and up to 3 m it shuts the
+/// same six sky rays (the zenith, both rays at 60 degrees across the slab's
+/// edge and the three that lean under it) and leaves the three that lean out.
+fn slab(side: f64) -> crate::ExternalCanopy {
+    let crown = crate::CrownSummary {
+        center: [side * 28., 0., 8.],
+        radius: 30.,
+        half_height: 1.,
+        leaf_area: 1e7,
+        extinction_k: 0.5,
+    };
+    crate::ExternalCanopy::from_world([0.; 3], 0., [0.; 3], 0., crown)
+}
+
+fn sapling(preset: Preset, phototropism: Option<f64>) -> GrowthSession {
+    let mut traits = preset.parameters().traits.to_traits();
+    if let Some(value) = phototropism {
+        traits.phototropism = value;
+    }
+    GrowthSession::begin(traits, ModelConstants::default(), 1001)
+}
+
+/// The tip of the stem: the live first-order shoot furthest along it.
+fn leader(tree: &GrowthSession) -> V3 {
+    tree.arena()
+        .segs
+        .iter()
+        .filter(|s| s.alive() && s.order == 0)
+        .max_by(|a, b| a.path_len.total_cmp(&b.path_len))
+        .map_or([0.; 3], |s| s.tip_v3())
+}
+
+#[test]
+fn side_light_names_the_open_side_where_the_gradient_is_flat() {
+    let sky = sky_directions();
+    let open: f64 = sky
+        .iter()
+        .filter(|(ray, _)| ray[0] > 0.4)
+        .map(|r| r.1)
+        .sum();
+    for side in [-1., 1.] {
+        let mut tree = sapling(Preset::EuropeanBeech, None);
+        tree.set_external_canopies(vec![slab(side)]);
+        tree.grow_to(1);
+        let light = tree.last_light();
+        // Above the seedling's own leaves three of nine rays arrive, the same
+        // three a cell to either side: the gradient is interpolation rounding.
+        for p in [[0., 0., 1.5], [0.2, -0.2, 2.5], [-0.25, 0.25, 2.]] {
+            assert!((light.sample(p) - open).abs() < 1e-6, "{p:?}");
+            assert!(light.gradient(p).iter().all(|g| g.abs() < 1e-12), "{p:?}");
+            let lean = light.side_light(p);
+            assert!((lean[0] + side).abs() < 1e-9 && lean[1].abs() < 1e-9);
+        }
+    }
+}
+
+#[test]
+fn side_light_is_exactly_zero_under_an_open_sky() {
+    let mut alone = sapling(Preset::EuropeanBeech, None);
+    // A low crown ten metres off that none of the sapling's sky rays cross.
+    let mut beside = sapling(Preset::EuropeanBeech, None);
+    let far = crate::CrownSummary {
+        center: [10., 0., 1.],
+        radius: 0.5,
+        half_height: 0.5,
+        leaf_area: 5.,
+        extinction_k: 0.5,
+    };
+    beside.set_external_canopies(vec![crate::ExternalCanopy::from_world(
+        [0.; 3], 0., [0.; 3], 0., far,
+    )]);
+    for tree in [&mut alone, &mut beside] {
+        tree.grow_to(5);
+        for p in [[0., 0., 0.3], [0.4, -0.3, 1.], [-1., 2., 6.]] {
+            assert_eq!(tree.last_light().side_light(p), [0.; 2], "{p:?}");
+        }
+    }
+}
+
+#[test]
+fn side_lit_saplings_lean_to_the_open_side_from_the_first_years() {
+    // The palm has no boughs for the canopy gap to move, so before this
+    // signal its stem stood within 3 mm of the open-sky one through year 5.
+    for (preset, lean_m) in [
+        (Preset::EuropeanBeech, [0.03, 0.05, 0.08]),
+        (Preset::DatePalm, [0.003, 0.01, 0.015]),
+    ] {
+        let mut open = sapling(preset, None);
+        let mut lit = sapling(preset, None);
+        let mut mirrored = sapling(preset, None);
+        // The same shade on a stem that does not seek light.
+        let mut blind = sapling(preset, Some(0.));
+        lit.set_external_canopies(vec![slab(-1.)]);
+        mirrored.set_external_canopies(vec![slab(1.)]);
+        blind.set_external_canopies(vec![slab(-1.)]);
+        for (age, least) in (3..=5).zip(lean_m) {
+            for tree in [&mut open, &mut lit, &mut mirrored, &mut blind] {
+                tree.grow_to(age);
+            }
+            let x = [&open, &lit, &mirrored, &blind].map(|t| leader(t)[0]);
+            eprintln!(
+                "{preset:?} {age}: open {:+.4} lit {:+.4} mirrored {:+.4} blind {:+.4} m",
+                x[0], x[1], x[2], x[3]
+            );
+            assert!(
+                x[1] - x[0] > least && x[1] - x[3] > least,
+                "{preset:?} {age}"
+            );
+            assert!(x[0] - x[2] > least, "{preset:?} {age}");
+        }
+    }
+}
+
+#[test]
+fn a_stem_that_does_not_seek_light_ignores_its_side() {
+    let mc = ModelConstants::default();
+    let steer = |phototropism: f64, grad_light: V3| {
+        let tree = sapling(Preset::EuropeanBeech, Some(phototropism));
+        let cand = SinkCandidate {
+            kind: SinkKind::Apex,
+            seg_idx: 0,
+            weight: 1.,
+            c_est: 1.,
+            ref_share: 1.,
+            l_cap: 1.,
+            g_val: 1.,
+            room: 0,
+            relay: 0.,
+            u_draw: 0.,
+            grad_light,
+            pa_new: 0.,
+            share: 1.,
+        };
+        let mut plan = Vec::new();
+        plan_proposals(
+            &mut plan,
+            &tree.arena().segs,
+            &[cand],
+            1,
+            tree.traits(),
+            &mc,
+        );
+        match plan[0] {
+            CandPlan::Apex { steer, .. } => steer,
+            _ => unreachable!(),
+        }
+    };
+    let side = [1. / (2. * CELL), 0., 0.];
+    assert_eq!(steer(0., side), steer(0., [0.; 3]));
+    assert!(steer(0.3, side)[0] > steer(0.3, [0.; 3])[0] + 0.2);
+}
+
+#[test]
+fn side_lit_growth_repeats_bit_for_bit() {
+    let grown = || {
+        let mut tree = sapling(Preset::EuropeanBeech, None);
+        tree.set_external_canopies(vec![slab(-1.)]);
+        tree.grow_to(6);
+        let bits: Vec<_> = tree
+            .arena()
+            .segs
+            .iter()
+            .flat_map(|s| [s.base, s.tip, s.heading, s.side])
+            .flat_map(|v| v.map(f32::to_bits))
+            .collect();
+        (bits, tree.crown_summary())
+    };
+    let (a, b) = (grown(), grown());
+    assert!(a.0.len() > 100);
+    assert_eq!(a, b);
+}
+
+/// The eight shipped presets' open-sky trees at their own ages, and the
+/// sapling under the slab year by year.
+#[test]
+#[ignore = "probe: prints the open-sky presets and the side-lit saplings"]
+fn side_light_probe() {
+    eprintln!("preset age: height m, crown radius m, leaf area m2, light nodes");
+    for preset in [
+        Preset::Ordinary,
+        Preset::OregonWhiteOak,
+        Preset::NorwaySpruce,
+        Preset::EuropeanBeech,
+        Preset::SilverBirch,
+        Preset::DatePalm,
+        Preset::Telperion,
+        Preset::Laurelin,
+    ] {
+        let age = preset.parameters().age as u32;
+        let mut tree = sapling(preset, None);
+        tree.grow_to(age);
+        let crown = tree.crown_summary();
+        let height = tree.arena().segs.iter().filter(|s| s.alive());
+        let height = height.map(|s| s.tip[2]).fold(0f32, f32::max);
+        eprintln!(
+            "{preset:?} {age}: {height:.3} {:.3} {:.2} {}",
+            crown.radius,
+            crown.leaf_area,
+            tree.last_light().node_count
+        );
+    }
+    for preset in [
+        Preset::EuropeanBeech,
+        Preset::OregonWhiteOak,
+        Preset::SilverBirch,
+        Preset::NorwaySpruce,
+        Preset::DatePalm,
+        Preset::Ordinary,
+    ] {
+        let mut open = sapling(preset, None);
+        let mut lit = sapling(preset, None);
+        lit.set_external_canopies(vec![slab(-1.)]);
+        eprintln!("{preset:?}: age | open h x cx | side-lit h x cx");
+        for age in 1..=8 {
+            open.grow_to(age);
+            lit.grow_to(age);
+            let (a, b) = (leader(&open), leader(&lit));
+            eprintln!(
+                "{age} | {:.3} {:+.4} {:+.4} | {:.3} {:+.4} {:+.4}",
+                a[2],
+                a[0],
+                open.crown_summary().center[0],
+                b[2],
+                b[0],
+                lit.crown_summary().center[0],
+            );
+        }
+    }
+}
+
+/// Twenty-five years beside eight neighbours, three metres off, against
+/// the same years alone.
+#[test]
+#[ignore = "probe: times growth beside eight neighbours"]
+fn side_light_speed() {
+    let mut peer = sapling(Preset::Ordinary, None);
+    peer.grow_to(25);
+    let crown = peer.crown_summary();
+    let ring: Vec<_> = (0..8)
+        .map(|i| {
+            let a = f64::from(i) * std::f64::consts::FRAC_PI_4;
+            let at = [3. * a.cos(), 0., 3. * a.sin()];
+            crate::ExternalCanopy::from_world([0.; 3], 0., at, a, crown)
+        })
+        .collect();
+    let mut ms = [Vec::new(), Vec::new()];
+    for round in 0..10 {
+        for mode in [round % 2, 1 - round % 2] {
+            let mut tree = sapling(Preset::Ordinary, None);
+            if mode == 1 {
+                tree.set_external_canopies(ring.clone());
+            }
+            let start = std::time::Instant::now();
+            tree.grow_to(25);
+            ms[mode].push(start.elapsed().as_secs_f64() * 1e3);
+            std::hint::black_box(tree.crown_summary());
+        }
+    }
+    for (name, mut samples) in ["alone", "eight neighbours"].into_iter().zip(ms) {
+        samples.sort_by(f64::total_cmp);
+        eprintln!(
+            "{name}: median {:.1} ms, {:.1} to {:.1} ms over 25 years",
+            samples[5], samples[0], samples[9]
+        );
+    }
+}
