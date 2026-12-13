@@ -14,11 +14,12 @@
 //! is `git log -- crates/telperion-core/tests/catalogue_identity.rs`.
 use telperion_core::{blend, params, presets::Preset, Family};
 
-const PRESETS: [Preset; 9] = [
+const PRESETS: [Preset; 10] = [
     Preset::Ordinary,
     Preset::OregonWhiteOak,
     Preset::NorwaySpruce,
     Preset::ScotsPine,
+    Preset::JapaneseMaple,
     Preset::EuropeanBeech,
     Preset::SilverBirch,
     Preset::DatePalm,
@@ -75,7 +76,8 @@ fn every_preset_is_the_family_it_was() {
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // species-scots-pine includes the pine table and served identity.
-        6_198_573_015_847_692_749,
+        // species-japanese-maple adds the maple table and served identity.
+        953_663_315_216_584_002,
         "{}",
         digest(&text)
     );
@@ -152,7 +154,8 @@ fn every_walk_is_the_walk_it_was() {
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // species-scots-pine adds the walks to the new table.
-        7_278_007_132_786_871_286,
+        // species-japanese-maple includes walks to the maple table.
+        8_193_790_949_636_924_061,
         "{}",
         digest(&text)
     );
@@ -304,4 +307,12 @@ fn scots_pine_has_a_stable_botanical_identity() {
     assert_eq!(pine, Preset::ScotsPine);
     assert_eq!(pine.profile_id(), Some("scots-pine"));
     assert!(params::CATALOGUE.contains(&(9, "scots-pine", "Scots pine", "Pinus sylvestris")));
+}
+
+#[test]
+fn japanese_maple_has_a_stable_botanical_identity() {
+    let maple = Preset::from_id("japanese-maple").unwrap();
+    assert_eq!(maple, Preset::JapaneseMaple);
+    assert_eq!(maple.profile_id(), Some("japanese-maple"));
+    assert!(params::CATALOGUE.contains(&(11, "japanese-maple", "Japanese maple", "Acer palmatum")));
 }

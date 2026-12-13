@@ -217,6 +217,10 @@ fn scots_pine() {
     preset(Preset::ScotsPine);
 }
 #[test]
+fn japanese_maple() {
+    preset(Preset::JapaneseMaple);
+}
+#[test]
 fn european_beech() {
     preset(Preset::EuropeanBeech);
 }
