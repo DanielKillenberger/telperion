@@ -1008,6 +1008,10 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             const FVector MShot6Dir = (SunSideXY * 0.85 + SidePerpXY * 0.52).GetSafeNormal();
             const FVector MShot6Loc = MClusterTarget + MShot6Dir * 44.0 + FVector(0.0, 0.0, 22.0);
             bAllSaved &= CaptureShot(MShot6Loc, MClusterTarget, 40.0f, TEXT("06_maple_leaf_closeup.png"), false);
+            // Shot 6b: Grazing-angle Maple leaf close-up to permanently regression-test against
+            // double-Fresnel blue-cyan / purple metallic foil at shallow leaf viewing angles.
+            const FVector MShot6bLoc = MClusterTarget + Shot4Dir * 44.0 + FVector(0.0, 0.0, 6.0);
+            bAllSaved &= CaptureShot(MShot6bLoc, MClusterTarget, 40.0f, TEXT("06b_maple_leaf_grazing.png"), false);
 
             // Shot 8: Tight sunlit macro close-up of the Japanese Maple lower trunk (smooth grey-brown bark parity).
             const double MTrunkFocusZ = FMath::Clamp(MHeight * 0.14, 38.0, 75.0);

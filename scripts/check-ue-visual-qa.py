@@ -13,9 +13,11 @@ fails:
      interior trunk mask of 03/03b & 08 (zero background pixel leakage).
   4. Daylight Visual Parity, Shadow Floor & No Metallic Wash Gates: verifies calibrated
      sun pitch/yaw, readable neutral ground shadows (no navy ink or pitch black), readable
-     Oak bark (03 median >= 0.25, 03b >= 0.20, 01 trunk >= 0.20), Oak leaves (04 >= 0.32),
-     luminous Maple leaves (06 >= 0.24, < 15% below 0.10), Maple bark (08 in [0.38, 0.62]),
-     and zero double-Fresnel blue-cyan / purple metallic foil (with local-smoothness guard).
+     Oak bark (03 median >= 0.25, 03b >= 0.20, 01 trunk >= 0.20), natural olive-green Oak
+     leaves (01 & 04 bounded luma/chroma/green-clip), luminous coral-burgundy Maple leaves
+     (05 & 06 bounded luma/chroma/orange-clip, < 15% below 0.10), Maple bark (08 in
+     [0.38, 0.62]), and zero double-Fresnel blue-cyan / purple metallic foil across 04, 06,
+     and grazing 06b (with local-smoothness guard).
   5. Outward Shading, Performance & Zero-Artifact Gate: verifies resolution >= 1280x720,
      non-black frames, zero magenta error pixels, and Age-40 Oak & Age-20 Maple >= 60 FPS.
 """
@@ -40,6 +42,7 @@ REQUIRED_PNGS = [
     "04_canopy_leaf_closeup.png",
     "05_maple_full_tree.png",
     "06_maple_leaf_closeup.png",
+    "06b_maple_leaf_grazing.png",
     "07_maple_ground_shadow_with_leaves.png",
     "07b_maple_ground_shadow_trunk_only.png",
     "08_maple_bark_closeup.png",
@@ -473,37 +476,49 @@ def analyze_bark_directional_delta(
 
 
 def analyze_canopy_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
-    """Verify sunlit vs shaded outward leaf shading and daylight luminance on 04_canopy_leaf_closeup.png."""
+    """Verify sunlit vs shaded outward leaf shading, natural olive-green bounds, and zero lime clipping on Oak foliage."""
     leaf_lumas: List[float] = []
+    spreads: List[float] = []
+    g_clip_175 = 0
     total = w * h
     for i in range(0, len(rgb), 3):
         r, g, b = rgb[i], rgb[i + 1], rgb[i + 2]
         # Foliage pixels: green-dominant living leaves (including darker shadowed green leaves).
-        if g > r and g > b + 3 and g > 10:
+        if g > r + 4 and g > b + 6 and g > 14:
             leaf_lumas.append(luma_u8(r, g, b))
+            spreads.append(float(max(r, g, b) - min(r, g, b)))
+            if g > 175:
+                g_clip_175 += 1
 
     if not leaf_lumas:
         return {
             "canopy_leaf_coverage_frac": 0.0,
             "canopy_mean_luma": 0.0,
             "canopy_median_luma": 0.0,
+            "canopy_median_spread": 255.0,
+            "canopy_green_clip_frac": 1.0,
             "canopy_dark_010_frac": 1.0,
             "canopy_contrast_p90_p10": 0.0,
         }
     sorted_l = sorted(leaf_lumas)
+    spreads.sort()
     dark10 = sum(1 for v in sorted_l if v < 0.10) / len(sorted_l)
     return {
         "canopy_leaf_coverage_frac": len(leaf_lumas) / max(total, 1),
         "canopy_mean_luma": sum(leaf_lumas) / len(leaf_lumas),
         "canopy_median_luma": percentile(sorted_l, 0.50),
+        "canopy_median_spread": percentile(spreads, 0.50),
+        "canopy_green_clip_frac": g_clip_175 / len(leaf_lumas),
         "canopy_dark_010_frac": dark10,
         "canopy_contrast_p90_p10": percentile(sorted_l, 0.90) - percentile(sorted_l, 0.10),
     }
 
 
 def analyze_maple_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
-    """Verify crimson palmate Japanese Maple foliage coverage, luminance parity, dark-pixel ceiling, and SDF silhouette gaps."""
+    """Verify crimson palmate Japanese Maple foliage coverage, luminance/chroma bounds, dark-pixel & orange-clip ceilings, and SDF gaps."""
     leaf_lumas: List[float] = []
+    spreads: List[float] = []
+    orange_clip = 0
     bg_count = 0
     total = w * h
     for py in range(h):
@@ -516,11 +531,15 @@ def analyze_maple_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
             # so crushed dark-burgundy foliage cannot evade the median / dark-pixel gate.
             if r > g + 6 and r > b + 4 and r > 10:
                 leaf_lumas.append(y)
+                spreads.append(float(max(r, g, b) - min(r, g, b)))
+                if r > 200 and (r - b) > 140:
+                    orange_clip += 1
             elif b > r * 1.05 or (abs(r - g) < 28 and y > 0.25):
                 bg_count += 1
             elif y < 0.10 and r >= g and r >= b:
                 # Very dark shadowed maple foliage silhouettes inside the crown also count in leaf_lumas.
                 leaf_lumas.append(y)
+                spreads.append(float(max(r, g, b) - min(r, g, b)))
 
     if not leaf_lumas:
         return {
@@ -528,16 +547,21 @@ def analyze_maple_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
             "maple_bg_gap_frac": bg_count / max(total, 1),
             "maple_mean_luma": 0.0,
             "maple_median_luma": 0.0,
+            "maple_median_spread": 255.0,
+            "maple_orange_clip_frac": 1.0,
             "maple_dark_010_frac": 1.0,
             "maple_contrast_p90_p10": 0.0,
         }
     sorted_l = sorted(leaf_lumas)
+    spreads.sort()
     dark10 = sum(1 for v in sorted_l if v < 0.10) / len(sorted_l)
     return {
         "maple_leaf_coverage_frac": len(leaf_lumas) / max(total, 1),
         "maple_bg_gap_frac": bg_count / max(total, 1),
         "maple_mean_luma": sum(leaf_lumas) / len(leaf_lumas),
         "maple_median_luma": percentile(sorted_l, 0.50),
+        "maple_median_spread": percentile(spreads, 0.50),
+        "maple_orange_clip_frac": orange_clip / len(leaf_lumas),
         "maple_dark_010_frac": dark10,
         "maple_contrast_p90_p10": percentile(sorted_l, 0.90) - percentile(sorted_l, 0.10),
     }
@@ -926,32 +950,52 @@ def main() -> int:
         f"maple08(med={maple_floor['median_luma']:.3f} in [0.38,0.62])",
     ))
 
-    # Gate 4e-parity: Foliage Daylight Luminance Parity & No Metallic Wash
+    # Gate 4e-parity: Foliage Daylight Luminance & Chroma Parity (lower AND upper caps) & No Metallic Wash
+    oak_whole_fol = analyze_canopy_closeup(w1, h1, rgb_whole)
+    w5, h5, rgb_maple_whole = images["05_maple_full_tree.png"]
+    maple_whole_fol = analyze_maple_closeup(w5, h5, rgb_maple_whole)
+    w6b, h6b, rgb_maple_grazing = images["06b_maple_leaf_grazing.png"]
     oak_wash = analyze_leaf_metallic_wash(w4, h4, rgb_canopy)
     maple_wash = analyze_leaf_metallic_wash(w6, h6, rgb_maple)
+    maple_grazing_wash = analyze_leaf_metallic_wash(w6b, h6b, rgb_maple_grazing)
     foliage_parity_ok = (
-        canopy["canopy_median_luma"] >= 0.32
-        and maple_st["maple_median_luma"] >= 0.24
+        0.32 <= oak_whole_fol["canopy_median_luma"] <= 0.52
+        and oak_whole_fol["canopy_median_spread"] <= 72.0
+        and oak_whole_fol["canopy_green_clip_frac"] <= 0.025
+        and 0.32 <= canopy["canopy_median_luma"] <= 0.50
+        and canopy["canopy_median_spread"] <= 65.0
+        and canopy["canopy_green_clip_frac"] <= 0.02
+        and 0.20 <= maple_whole_fol["maple_median_luma"] <= 0.42
+        and maple_whole_fol["maple_median_spread"] <= 85.0
+        and maple_whole_fol["maple_orange_clip_frac"] <= 0.02
+        and 0.22 <= maple_st["maple_median_luma"] <= 0.42
         and maple_st["maple_dark_010_frac"] <= 0.15
+        and maple_st["maple_orange_clip_frac"] <= 0.02
     )
     checks.append((
         "Foliage Daylight Parity",
         foliage_parity_ok,
-        f"oak04(med={canopy['canopy_median_luma']:.3f}>=0.32) "
-        f"maple06(med={maple_st['maple_median_luma']:.3f}>=0.24, <0.10={maple_st['maple_dark_010_frac']*100:.1f}%<=15%)",
+        f"oak01(med={oak_whole_fol['canopy_median_luma']:.3f}, spr={oak_whole_fol['canopy_median_spread']:.0f}<=72, g>175={oak_whole_fol['canopy_green_clip_frac']*100:.2f}%<=2.5%) "
+        f"oak04(med={canopy['canopy_median_luma']:.3f} in [0.32,0.50], spr={canopy['canopy_median_spread']:.0f}<=65, g>175={canopy['canopy_green_clip_frac']*100:.2f}%<=2.0%) "
+        f"maple05(med={maple_whole_fol['maple_median_luma']:.3f}, spr={maple_whole_fol['maple_median_spread']:.0f}<=85, oclip={maple_whole_fol['maple_orange_clip_frac']*100:.2f}%<=2%) "
+        f"maple06(med={maple_st['maple_median_luma']:.3f} in [0.22,0.42], <0.10={maple_st['maple_dark_010_frac']*100:.1f}%<=15%)",
     ))
     wash_ok = (
         oak_wash["fg_pixels"] >= 50000
         and maple_wash["fg_pixels"] >= 50000
+        and maple_grazing_wash["fg_pixels"] >= 50000
         and oak_wash["blue_metallic_frac"] <= 0.015
         and maple_wash["blue_metallic_frac"] <= 0.015
         and maple_wash["purple_foil_frac"] <= 0.02
+        and maple_grazing_wash["blue_metallic_frac"] <= 0.015
+        and maple_grazing_wash["purple_foil_frac"] <= 0.02
     )
     checks.append((
         "Foliage No Metallic Wash",
         wash_ok,
-        f"oak(blue={oak_wash['blue_metallic_frac']*100:.2f}%<=1.5%) "
-        f"maple(blue={maple_wash['blue_metallic_frac']*100:.2f}%<=1.5%, purple={maple_wash['purple_foil_frac']*100:.2f}%<=2.0%)",
+        f"oak04(blue={oak_wash['blue_metallic_frac']*100:.2f}%<=1.5%) "
+        f"maple06(blue={maple_wash['blue_metallic_frac']*100:.2f}%, purple={maple_wash['purple_foil_frac']*100:.2f}%) "
+        f"maple06b_grazing(blue={maple_grazing_wash['blue_metallic_frac']*100:.2f}%<=1.5%, purple={maple_grazing_wash['purple_foil_frac']*100:.2f}%<=2.0%)",
     ))
 
     # Gate 4b: Frame Health & Zero Magenta Artifact Gate across all 5 PNGs

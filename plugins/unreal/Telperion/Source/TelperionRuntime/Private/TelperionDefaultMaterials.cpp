@@ -47,6 +47,16 @@ namespace
     const TCHAR* GameDefaultFoliageAssetPath = TEXT("/Game/TelperionDefaults/M_TelperionDefaultFoliage.M_TelperionDefaultFoliage");
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
+    const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
+    constexpr float CurrentPathBMaterialGraphVersion = 2.0f;
+
+    bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
+    {
+        float Version = 0.0f;
+        return Mat
+            && Mat->GetScalarParameterValue(FMaterialParameterInfo(MaterialGraphVersionParamName), Version)
+            && Version >= (CurrentPathBMaterialGraphVersion - 0.01f);
+    }
 
     template <typename T>
     T* LoadPackagedDefaultAsset(const TCHAR* PluginPath, const TCHAR* GamePath)
@@ -60,7 +70,7 @@ namespace
 
     bool IsCurrentPathBBarkMaterial(UMaterialInterface* Mat)
     {
-        if (!Mat)
+        if (!HasCurrentMaterialGraphVersion(Mat))
         {
             return false;
         }
@@ -72,7 +82,7 @@ namespace
 
     bool IsCurrentPathBFoliageMaterial(UMaterialInterface* Mat)
     {
-        if (!Mat)
+        if (!HasCurrentMaterialGraphVersion(Mat))
         {
             return false;
         }
@@ -482,6 +492,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     auto* BarkCrestTint = AddVecParam(Mat, TEXT("BarkCrestTint"), FLinearColor(0.06f, 0.05f, 0.04f, 0.20f));
     auto* BarkWeatheringTint = AddVecParam(Mat, TEXT("BarkWeatheringTint"), FLinearColor(0.04f, 0.04f, 0.035f, 0.15f));
     auto* BarkOrientationTint = AddVecParam(Mat, TEXT("BarkOrientationTint"), FLinearColor(-0.02f, 0.02f, -0.02f, 0.08f));
+    auto* BarkGraphVersion = AddScalarParam(Mat, MaterialGraphVersionParamName, CurrentPathBMaterialGraphVersion);
 
     // Unified Path B Bark PBR shader consuming canonical WGSL->HLSL math from TelperionMaterialMath.ush
     // and runtime-synthesized 1024^2 4-pass fracture bark atlases (zero static bitmaps, zero species switches).
@@ -729,7 +740,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "OutRoughness = clamp(rough, 0.78, 0.98);\n"
         "OutAO = clamp(vis * skyOcc * horizonAo, 0.38, 1.0);\n"
         "OutSpecular = min(saturate((f0 / 0.08) * sampleCavity * (1.0 - 0.72 * totalLichen)), 0.38);\n"
-        "return saturate(col);"
+        "return saturate(col + 0.0 * GraphVersion);"
     );
 
     BarkPbr->Inputs.Reset();
@@ -754,6 +765,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     AddCustomIn(BarkPbr, TEXT("BarkCrestTint"), BarkCrestTint, 5);
     AddCustomIn(BarkPbr, TEXT("BarkWeatheringTint"), BarkWeatheringTint, 5);
     AddCustomIn(BarkPbr, TEXT("BarkOrientationTint"), BarkOrientationTint, 5);
+    AddCustomIn(BarkPbr, TEXT("GraphVersion"), BarkGraphVersion, 0);
 
     BarkPbr->AdditionalOutputs.Reset();
     {
@@ -866,6 +878,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     auto* LeafOpticalExtra = AddVecParam(Mat, TEXT("LeafOpticalExtra"), FLinearColor(0.35f, 0.04f, 0.0f, 0.0f));
     auto* LeafVariationParams = AddVecParam(Mat, TEXT("LeafVariationParams"), FLinearColor(-0.025f, 0.025f, -0.10f, 0.10f));
     auto* IsFlowerOrgan = AddScalarParam(Mat, TEXT("IsFlowerOrgan"), 0.0f);
+    auto* FoliageGraphVersion = AddScalarParam(Mat, MaterialGraphVersionParamName, CurrentPathBMaterialGraphVersion);
 
     // Lightweight dedicated OpacityMask node so Depth Prepass & Virtual Shadow Map depth passes
     // only execute 1 texture tap + canonical leaf_alpha_eval instead of the full FoliagePbr graph.
@@ -947,13 +960,12 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "OutSpecular = min(saturate(((cuticleF0 + 0.012 * leafSheen) / 0.08) * (1.0 - 0.35 * subpixel)), 0.50);\n"
         "\n"
         "// Canonical Beer-Lambert transmittance albedo (`leaf_transmittance_albedo`) for UE5\n"
-        "// MSM_TwoSidedFoliage SubsurfaceColor (scaled by 2.8 to compensate UE5's 1/pi two-sided\n"
-        "// transmission normalization in TwoSidedBxDF & SkyLightingDiffuseShared.ush).\n"
+        "// MSM_TwoSidedFoliage SubsurfaceColor (unboosted 1.0x physical transmittance, zero clipping).\n"
         "float leafDiffuseTrans = saturate(LeafOpticalExtra.x);\n"
         "float shell = flower ? 0.0 : (skyVis * (1.0 - saturate(WitheredFlag)));\n"
         "float3 transAlbedo = leaf_transmittance_albedo(LeafTransColor, shape.zw, leafDiffuseTrans, shell);\n"
-        "OutSSS = saturate(transAlbedo * 2.8 * (1.0 - 0.75 * saturate(WitheredFlag)));\n"
-        "return saturate(col);"
+        "OutSSS = saturate(transAlbedo * (1.0 - 0.75 * saturate(WitheredFlag)));\n"
+        "return saturate(col + 0.0 * GraphVersion);"
     );
 
     FoliagePbr->Inputs.Reset();
@@ -973,6 +985,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(FoliagePbr, TEXT("LeafOpticalExtra"), LeafOpticalExtra, 5);
     AddCustomIn(FoliagePbr, TEXT("LeafVariationParams"), LeafVariationParams, 5);
     AddCustomIn(FoliagePbr, TEXT("IsFlowerOrgan"), IsFlowerOrgan, 0);
+    AddCustomIn(FoliagePbr, TEXT("GraphVersion"), FoliageGraphVersion, 0);
 
     FoliagePbr->AdditionalOutputs.Reset();
     {
