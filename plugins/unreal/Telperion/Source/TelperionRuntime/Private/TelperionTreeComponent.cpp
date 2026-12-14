@@ -20,6 +20,7 @@
 #include "TelperionSubsystem.h"
 #include "TelperionTreeActor.h"
 #include "TextureResource.h"
+#include "UObject/ConstructorHelpers.h"
 
 namespace
 {
@@ -27,44 +28,6 @@ namespace
     constexpr int32 MaxLimbCapsules = 64;
     constexpr float CapsulePosEpsilonSqCm = 0.1f * 0.1f; // 1 mm
     constexpr float CapsuleRotEpsilon = 0.001f;
-
-    FQuat ComputeLimbDeltaQuatUE(const TelperionLimbPose& Pose)
-    {
-        const float Vx = 0.5f * Pose.bend[0];
-        const float Vy = 0.5f * Pose.bend[1];
-        const float Vz = 0.5f * Pose.bend[2];
-        const float Theta = FMath::Sqrt(Vx * Vx + Vy * Vy + Vz * Vz);
-        float Bx, By, Bz, Bw;
-        if (Theta < 1e-6f)
-        {
-            Bx = 0.5f * Vx;
-            By = 0.5f * Vy;
-            Bz = 0.5f * Vz;
-            Bw = 1.0f;
-        }
-        else
-        {
-            const float Half = 0.5f * Theta;
-            const float S = FMath::Sin(Half) / Theta;
-            Bx = Vx * S;
-            By = Vy * S;
-            Bz = Vz * S;
-            Bw = FMath::Cos(Half);
-        }
-
-        // Compose Q_total_T = base_quat * from_rotvec(0.5 * bend) in Telperion space.
-        const float Ax = Pose.base_quat[0];
-        const float Ay = Pose.base_quat[1];
-        const float Az = Pose.base_quat[2];
-        const float Aw = Pose.base_quat[3];
-        const float TotalT[4] = {
-            Aw * Bx + Ax * Bw + Ay * Bz - Az * By,
-            Aw * By - Ax * Bz + Ay * Bw + Az * Bx,
-            Aw * Bz + Ax * By - Ay * Bx + Az * Bw,
-            Aw * Bw - Ax * Bx - Ay * By - Az * Bz
-        };
-        return TelperionCoords::QuatToUE(TotalT);
-    }
 }
 
 UTelperionTreeComponent::UTelperionTreeComponent()
@@ -72,6 +35,27 @@ UTelperionTreeComponent::UTelperionTreeComponent()
     PrimaryComponentTick.bCanEverTick = true;
     PrimaryComponentTick.TickGroup = TG_PostPhysics;
     DetachedPieceClass = ATelperionTreeActor::StaticClass();
+
+    // Hard CDO references ensure UE's cooker automatically packages the default
+    // GPU-WPO materials and identity pose texture for UnrealGame Dev & Shipping builds.
+    static ConstructorHelpers::FObjectFinder<UTexture2D> IdTexFinder(
+        TEXT("/Telperion/Materials/T_TelperionIdentityLimbPose.T_TelperionIdentityLimbPose"));
+    if (IdTexFinder.Succeeded())
+    {
+        BuiltInIdentityPoseTexture = IdTexFinder.Object;
+    }
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> BarkFinder(
+        TEXT("/Telperion/Materials/M_TelperionDefaultBark.M_TelperionDefaultBark"));
+    if (BarkFinder.Succeeded())
+    {
+        BuiltInBarkMaterial = BarkFinder.Object;
+    }
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> FoliageFinder(
+        TEXT("/Telperion/Materials/M_TelperionDefaultFoliage.M_TelperionDefaultFoliage"));
+    if (FoliageFinder.Succeeded())
+    {
+        BuiltInFoliageMaterial = FoliageFinder.Object;
+    }
 }
 
 void UTelperionTreeComponent::BeginPlay()
@@ -677,6 +661,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
         }
     }
     RefreshMaterialInstances();
+    BindLimbPoseParameters();
 }
 
 void UTelperionTreeComponent::BuildElementStaticMeshes(
@@ -1154,13 +1139,14 @@ void UTelperionTreeComponent::GatherTerrainGroundPlanes()
 
 void UTelperionTreeComponent::EnsureLimbPoseTexture(uint32 PoseCount)
 {
+    constexpr int32 Rows = FTelperionDefaultMaterials::PoseTextureRows;
     const int32 DesiredWidth = static_cast<int32>(FMath::RoundUpToPowerOfTwo(FMath::Max(PoseCount, 1u)));
     if (LimbPoseTexture && LimbPoseTextureWidth == DesiredWidth)
     {
         return;
     }
 
-    UTexture2D* Tex = UTexture2D::CreateTransient(DesiredWidth, 3, PF_A32B32G32R32F);
+    UTexture2D* Tex = UTexture2D::CreateTransient(DesiredWidth, Rows, PF_A32B32G32R32F);
     if (!Tex)
     {
         return;
@@ -1182,12 +1168,14 @@ void UTelperionTreeComponent::EnsureLimbPoseTexture(uint32 PoseCount)
             FTexture2DMipMap& Mip = PlatformData->Mips[0];
             if (float* Pixels = static_cast<float*>(Mip.BulkData.Lock(LOCK_READ_WRITE)))
             {
-                const int32 TotalFloats = DesiredWidth * 3 * 4;
+                const int32 TotalFloats = DesiredWidth * Rows * 4;
                 FMemory::Memzero(Pixels, static_cast<size_t>(TotalFloats) * sizeof(float));
                 float* Row2 = Pixels + DesiredWidth * 8;
+                float* Row3 = Pixels + DesiredWidth * 12;
                 for (int32 i = 0; i < DesiredWidth; ++i)
                 {
-                    Row2[i * 4 + 3] = 1.0f; // Identity quaternion W
+                    Row2[i * 4 + 3] = 1.0f; // Identity BaseQuat W
+                    Row3[i * 4 + 2] = 1.0f; // Default DirUE +Z
                 }
                 Mip.BulkData.Unlock();
             }
@@ -1208,9 +1196,10 @@ void UTelperionTreeComponent::UpdateLimbPoseTexture(const TelperionLimbPose* Pos
         return;
     }
 
+    constexpr uint32 Rows = static_cast<uint32>(FTelperionDefaultMaterials::PoseTextureRows);
     const uint32 Width = static_cast<uint32>(LimbPoseTextureWidth);
     const uint32 RowBytes = Width * 4u * static_cast<uint32>(sizeof(float));
-    const uint32 TotalBytes = RowBytes * 3u;
+    const uint32 TotalBytes = RowBytes * Rows;
     float* PixelData = static_cast<float*>(FMemory::Malloc(TotalBytes));
     if (!PixelData)
     {
@@ -1220,6 +1209,8 @@ void UTelperionTreeComponent::UpdateLimbPoseTexture(const TelperionLimbPose* Pos
     float* Row0 = PixelData;
     float* Row1 = PixelData + Width * 4u;
     float* Row2 = PixelData + Width * 8u;
+    float* Row3 = PixelData + Width * 12u;
+    float* Row4 = PixelData + Width * 16u;
     const uint32 ActiveCount = FMath::Min(PoseCount, Width);
 
     for (uint32 i = 0u; i < ActiveCount; ++i)
@@ -1227,22 +1218,34 @@ void UTelperionTreeComponent::UpdateLimbPoseTexture(const TelperionLimbPose* Pos
         const TelperionLimbPose& Pose = Poses[i];
         const FVector RestUE = TelperionCoords::PositionToUE(Pose.base_rest);
         const FVector DefUE = TelperionCoords::PositionToUE(Pose.base_world);
-        const FQuat DeltaQ = ComputeLimbDeltaQuatUE(Pose);
+        const FQuat BaseQ = TelperionCoords::QuatToUE(Pose.base_quat);
+        const FVector DirUE = TelperionCoords::VectorToUE(Pose.dir);
+        const FVector BendUE = TelperionCoords::AxialToUE(Pose.bend);
 
         Row0[i * 4u + 0u] = static_cast<float>(RestUE.X);
         Row0[i * 4u + 1u] = static_cast<float>(RestUE.Y);
         Row0[i * 4u + 2u] = static_cast<float>(RestUE.Z);
-        Row0[i * 4u + 3u] = Pose.dir[3] < 0.0f ? 1.0f : 0.0f;
+        Row0[i * 4u + 3u] = Pose.base_rest[3] * TelperionCoords::CmToMeters; // 1 / length_cm
 
         Row1[i * 4u + 0u] = static_cast<float>(DefUE.X);
         Row1[i * 4u + 1u] = static_cast<float>(DefUE.Y);
         Row1[i * 4u + 2u] = static_cast<float>(DefUE.Z);
         Row1[i * 4u + 3u] = Pose.base_world[3];
 
-        Row2[i * 4u + 0u] = static_cast<float>(DeltaQ.X);
-        Row2[i * 4u + 1u] = static_cast<float>(DeltaQ.Y);
-        Row2[i * 4u + 2u] = static_cast<float>(DeltaQ.Z);
-        Row2[i * 4u + 3u] = static_cast<float>(DeltaQ.W);
+        Row2[i * 4u + 0u] = static_cast<float>(BaseQ.X);
+        Row2[i * 4u + 1u] = static_cast<float>(BaseQ.Y);
+        Row2[i * 4u + 2u] = static_cast<float>(BaseQ.Z);
+        Row2[i * 4u + 3u] = static_cast<float>(BaseQ.W);
+
+        Row3[i * 4u + 0u] = static_cast<float>(DirUE.X);
+        Row3[i * 4u + 1u] = static_cast<float>(DirUE.Y);
+        Row3[i * 4u + 2u] = static_cast<float>(DirUE.Z);
+        Row3[i * 4u + 3u] = Pose.dir[3];
+
+        Row4[i * 4u + 0u] = static_cast<float>(BendUE.X);
+        Row4[i * 4u + 1u] = static_cast<float>(BendUE.Y);
+        Row4[i * 4u + 2u] = static_cast<float>(BendUE.Z);
+        Row4[i * 4u + 3u] = 0.0f;
     }
     for (uint32 i = ActiveCount; i < Width; ++i)
     {
@@ -1260,9 +1263,19 @@ void UTelperionTreeComponent::UpdateLimbPoseTexture(const TelperionLimbPose* Pos
         Row2[i * 4u + 1u] = 0.0f;
         Row2[i * 4u + 2u] = 0.0f;
         Row2[i * 4u + 3u] = 1.0f;
+
+        Row3[i * 4u + 0u] = 0.0f;
+        Row3[i * 4u + 1u] = 0.0f;
+        Row3[i * 4u + 2u] = 1.0f;
+        Row3[i * 4u + 3u] = 0.0f;
+
+        Row4[i * 4u + 0u] = 0.0f;
+        Row4[i * 4u + 1u] = 0.0f;
+        Row4[i * 4u + 2u] = 0.0f;
+        Row4[i * 4u + 3u] = 0.0f;
     }
 
-    FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, Width, 3u);
+    FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, Width, Rows);
     LimbPoseTexture->UpdateTextureRegions(
         0,
         1u,
@@ -1299,9 +1312,17 @@ void UTelperionTreeComponent::RefreshMaterialInstances()
         }
         if (!SlotMID || SourceTracker.Get() != EffectiveSource)
         {
+            // Always give each component an independent MID so sibling trees and detached
+            // pieces never clobber each other's LimbPoseTex bindings, while preserving all
+            // caller-supplied parameter overrides on a passed-in MID.
             if (UMaterialInstanceDynamic* ExistingMID = Cast<UMaterialInstanceDynamic>(EffectiveSource))
             {
-                SlotMID = ExistingMID;
+                UMaterialInterface* ParentMat = ExistingMID->Parent ? ExistingMID->Parent.Get() : DefaultMat;
+                SlotMID = UMaterialInstanceDynamic::Create(ParentMat, this);
+                if (SlotMID)
+                {
+                    SlotMID->CopyParameterOverrides(ExistingMID);
+                }
             }
             else
             {
@@ -1317,30 +1338,37 @@ void UTelperionTreeComponent::RefreshMaterialInstances()
         }
     };
 
+    UMaterialInterface* DefaultBark = BuiltInBarkMaterial
+        ? BuiltInBarkMaterial.Get()
+        : FTelperionDefaultMaterials::GetDefaultBarkMaterial();
+    UMaterialInterface* DefaultFoliage = BuiltInFoliageMaterial
+        ? BuiltInFoliageMaterial.Get()
+        : FTelperionDefaultMaterials::GetDefaultFoliageMaterial();
+
     EnsureMID(
         BarkMaterial.Get(),
-        FTelperionDefaultMaterials::GetDefaultBarkMaterial(),
+        DefaultBark,
         BarkMID,
         BarkMIDSource,
         WoodMesh.Get());
     EnsureMID(
         LeafMaterial.Get(),
-        FTelperionDefaultMaterials::GetDefaultFoliageMaterial(),
+        DefaultFoliage,
         LeafMID,
         LeafMIDSource,
         LeafInstances.Get());
     EnsureMID(
         FlowerMaterial.Get(),
-        FTelperionDefaultMaterials::GetDefaultFoliageMaterial(),
+        DefaultFoliage,
         FlowerMID,
         FlowerMIDSource,
         FlowerInstances.Get());
 
-    if (LeafMID)
+    if (LeafMID && !LeafMaterial)
     {
         LeafMID->SetVectorParameterValue(TEXT("FoliageBaseColor"), CachedLeafColor);
     }
-    if (FlowerMID)
+    if (FlowerMID && !FlowerMaterial)
     {
         FlowerMID->SetVectorParameterValue(TEXT("FoliageBaseColor"), CachedFlowerColor);
     }
@@ -1352,10 +1380,19 @@ void UTelperionTreeComponent::RefreshMaterialInstances()
 
 void UTelperionTreeComponent::BindLimbPoseParameters()
 {
-    UTexture2D* Tex = LimbPoseTexture
-        ? LimbPoseTexture.Get()
+    // When CPU pose fallback owns deformation, bind the 1x5 identity pose texture so
+    // any WPO material (including default foliage alongside custom bark) produces exact
+    // zero GPU displacement instead of double-deforming geometry.
+    UTexture2D* IdentityTex = BuiltInIdentityPoseTexture
+        ? BuiltInIdentityPoseTexture.Get()
         : FTelperionDefaultMaterials::GetIdentityPoseTexture();
-    const float WidthFloat = static_cast<float>(FMath::Max(LimbPoseTextureWidth, 1));
+    const bool bUseLiveGpuPose = !bUseCpuPoseFallback && LimbPoseTexture != nullptr && LimbPoseTextureWidth > 0;
+    UTexture2D* Tex = bUseLiveGpuPose
+        ? LimbPoseTexture.Get()
+        : IdentityTex;
+    const float WidthFloat = bUseLiveGpuPose
+        ? static_cast<float>(LimbPoseTextureWidth)
+        : 1.0f;
     auto BindOne = [&](UMaterialInstanceDynamic* MID)
     {
         if (MID && Tex)

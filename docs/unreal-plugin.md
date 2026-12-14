@@ -75,7 +75,7 @@ g++ -std=c++17 -O2 -Icrates/telperion-ffi/include \
 
 ## 4. Lumen + Substrate PBR Bark & Subsurface Leaf Materials (O(N_limbs) GPU Deformation)
 
-`ATelperionTreeActor` ships with built-in GPU World Position Offset (WPO) default materials in the Unreal Editor (`VertexColor` bark and two-sided subsurface foliage/flowers) so trees visibly sway, shudder under axe blows, and bend against terrain right out of the box with **zero per-frame CPU vertex/instance re-uploads** (`O(N_limbs)`).
+`ATelperionTreeActor` ships with cookable built-in GPU World Position Offset (WPO) default material assets under `Content/Materials/` (`M_TelperionDefaultBark` with `VertexColor` bark and `M_TelperionDefaultFoliage` two-sided subsurface foliage/flowers, backed by `T_TelperionIdentityLimbPose` and hard CDO references on `UTelperionTreeComponent` plus an Editor fallback for UE 5.4–5.8). Both Unreal Editor and packaged `UnrealGame` Development/Shipping builds visibly sway, shudder under axe blows, and bend against terrain right out of the box with **zero per-frame CPU vertex/instance re-uploads** (`O(N_limbs)`).
 
 ### Lumen Distance Fields (UE 5.9)
 
@@ -88,16 +88,18 @@ r.GenerateMeshDistanceFields=True
 
 ### GPU Limb-Pose Texture Parameters (`LimbPoseTex`)
 
-Every tick, `UTelperionTreeComponent` packs only the compact `N_limbs` cantilever poses into a dynamic `UTexture2D` (`PF_A32B32G32R32F`, `NextPow2(PoseCount) x 3`, nearest-filtered, no mipmaps) via `UpdateTextureRegions` (`< 0.05 ms/frame`) and automatically binds these parameters on `UMaterialInstanceDynamic` instances created from (or assigned to) `BarkMaterial`, `LeafMaterial`, and `FlowerMaterial`:
+Every tick, `UTelperionTreeComponent` packs only the compact `N_limbs` cantilever poses into a dynamic `UTexture2D` (`PF_A32B32G32R32F`, `NextPow2(PoseCount) x 5`, nearest-filtered, no mipmaps) via `UpdateTextureRegions` (measured `0.0723 ms/frame` standalone FFI step + 5-row pose pack and `0.2386 ms/frame` full UE 5.9 `TickComponent` on an age-40 oak) and automatically binds these parameters on per-component `UMaterialInstanceDynamic` instances created from `BarkMaterial`, `LeafMaterial`, and `FlowerMaterial`:
 
-- **`LimbPoseTex`** (`TextureObjectParameter`, `LinearColor`, `MipLevel = 0`, `FromTextureAsset` nearest clamp):
-  - **Row 0 (`v = 0.5 / 3.0`):** `RestPivotUE.xyz` (cm), `w > 0.5` marks a ground-anchored trunk (`LocalPos.z < 0` stays fixed).
-  - **Row 1 (`v = 1.5 / 3.0`):** `DeformedPivotUE.xyz` (cm), `w` = local gust strength.
-  - **Row 2 (`v = 2.5 / 3.0`):** `DeltaQuatUE.xyzw` (unit quaternion rotating `LocalPos - RestPivotUE` around `DeformedPivotUE`).
+- **`LimbPoseTex`** (`TextureObjectParameter`, `LinearColor`, `MipLevel = 0`, `FromTextureAsset` nearest clamp), reproducing `telperion_core::wind::LimbPose::deform` identically on the GPU:
+  - **Row 0 (`v = 0.5 / 5.0`):** `RestPivotUE.xyz` (cm), `w` = `1 / length_cm`.
+  - **Row 1 (`v = 1.5 / 5.0`):** `DeformedPivotUE.xyz` (cm), `w` = local gust strength.
+  - **Row 2 (`v = 2.5 / 5.0`):** `BaseQuatUE.xyzw` (inherited ancestor rotation quaternion).
+  - **Row 3 (`v = 3.5 / 5.0`):** `DirUE.xyz` (unit rest axis), `w` = signed flexibility weight (`< 0` marks a ground-anchored trunk so `LocalPos.z <= 0` stays fixed).
+  - **Row 4 (`v = 4.5 / 5.0`):** `BendUE.xyz` (local cantilever bend rotation vector in radians).
 - **`LimbPoseTexWidth`** (`ScalarParameter`): power-of-two texture width (`u = (floor(LimbId + 0.5) + 0.5) / max(LimbPoseTexWidth, 1.0)`).
-- **`FoliageBaseColor`** (`VectorParameter`, bound on `LeafMaterial` & `FlowerMaterial` MIDs): linear leaf/autumn or petal reflectance from `telperion_mesh_material`.
+- **`FoliageBaseColor`** (`VectorParameter`, bound on default `LeafMaterial` & `FlowerMaterial` MIDs): linear leaf/autumn or petal reflectance from `telperion_mesh_material`.
 - Blueprint/C++ getters: `GetLimbPoseTexture()` and `GetLimbPoseTextureWidth()`.
-- If you plug in a custom material that does not sample `LimbPoseTex` and want legacy CPU vertex/instance updates instead, opt in via `bUseCpuPoseFallback = true` (defaults to `false`).
+- If you plug in a custom material that does not sample `LimbPoseTex` and want legacy CPU vertex/instance updates instead, opt in via `bUseCpuPoseFallback = true` (defaults to `false`; while enabled, component MIDs bind the `1x5` identity pose texture so WPO materials never double-deform).
 
 ### Vertex & Instance Attributes for Custom Substrate / Lumen Materials
 
@@ -110,9 +112,8 @@ Every tick, `UTelperionTreeComponent` packs only the compact `N_limbs` cantileve
   - `UV0.x`: distance along branch in metres; `UV0.y`: circumference angle turn `[0, 1]`.
   - **Substrate Bark Material (`M_TelperionBark`):** enable Substrate in Project Settings; blend two `Substrate Slab BSDF` slabs (fissured mature bark vs smooth young shoot bark) driven by `VertexColor.A`, tile procedural/scanned bark normal + cavity height maps along `UV0`, keep Roughness in `0.78–0.92`, and wire `LimbPoseTex` / `LimbPoseTexWidth` + `LocalPosition (Primitive)` into **World Position Offset**.
 - **3D Leaves & Flowers (`UInstancedStaticMeshComponent`):**
-  - `PerInstanceCustomData[0..3]`: `(LimbId, RestPivotUE.X, RestPivotUE.Y, RestPivotUE.Z)` uploaded once per build (`NumCustomDataFloats = 4`).
-  - **Substrate Foliage Material (`M_TelperionLeaf`):** set **Two-Sided** and `bUsedWithInstancedStaticMeshes = true`, use a `Substrate Slab BSDF` (or `Two Sided Foliage`) with **Subsurface Mean Free Path** driven by warm transmitted green/amber (`~0.08–0.25 cm` thickness) so backlit crowns glow naturally under Lumen GI and Virtual Shadow Maps, and wire `PerInstanceCustomData[0]` + `LimbPoseTex` / `LimbPoseTexWidth` + `LocalPosition (Primitive)` into **World Position Offset**.
-  - For packaged/Shipping `UnrealGame` builds, assign cooked project materials implementing the `LimbPoseTex` WPO lookup above to `BarkMaterial`, `LeafMaterial`, and `FlowerMaterial`.
+  - `PerInstanceCustomData[0..3]`: `(LimbId, RestPivotUE.X, RestPivotUE.Y, RestPivotUE.Z)` uploaded once per build (`NumCustomDataFloats = 4`) so foliage WPO evaluates the exact cantilever at the petiole pivot and rigidly rotates the blade by `BaseQuat * q_tan`.
+  - **Substrate Foliage Material (`M_TelperionLeaf`):** set **Two-Sided** and `bUsedWithInstancedStaticMeshes = true`, use a `Substrate Slab BSDF` (or `Two Sided Foliage`) with **Subsurface Mean Free Path** driven by warm transmitted green/amber (`~0.08–0.25 cm` thickness) so backlit crowns glow naturally under Lumen GI and Virtual Shadow Maps, and wire `PerInstanceCustomData[0..3]` + `LimbPoseTex` / `LimbPoseTexWidth` + `LocalPosition (Primitive)` into **World Position Offset**.
 
 ## 5. Import a Real Swiss Alpine Valley (`swissALTI3D`)
 

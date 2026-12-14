@@ -28,9 +28,13 @@
 
 namespace
 {
+    const TCHAR* IdentityPoseAssetPath = TEXT("/Telperion/Materials/T_TelperionIdentityLimbPose.T_TelperionIdentityLimbPose");
+    const TCHAR* DefaultBarkAssetPath = TEXT("/Telperion/Materials/M_TelperionDefaultBark.M_TelperionDefaultBark");
+    const TCHAR* DefaultFoliageAssetPath = TEXT("/Telperion/Materials/M_TelperionDefaultFoliage.M_TelperionDefaultFoliage");
+
     TStrongObjectPtr<UTexture2D> GIdentityPoseTexture;
-    TStrongObjectPtr<UMaterial> GDefaultBarkMaterial;
-    TStrongObjectPtr<UMaterial> GDefaultFoliageMaterial;
+    TStrongObjectPtr<UMaterialInterface> GDefaultBarkMaterial;
+    TStrongObjectPtr<UMaterialInterface> GDefaultFoliageMaterial;
 
 #if WITH_EDITOR
     template <typename TExpr>
@@ -43,19 +47,26 @@ namespace
     }
 
     /**
-     * Builds the shared O(N_limbs) GPU WorldPositionOffset subgraph that reads
-     * the 3-row PF_A32B32G32R32F LimbPoseTex (Row 0 = RestPivotUE + ground flag,
-     * Row 1 = DeformedPivotUE + gust, Row 2 = DeltaQuatUE) for the given LimbId
-     * scalar expression and returns the component-to-world displacement vector.
+     * Builds the exact O(N_limbs) GPU WorldPositionOffset subgraph reproducing
+     * telperion_core::wind::LimbPose::deform from the 5-row PF_A32B32G32R32F
+     * LimbPoseTex:
+     *   Row 0 (v=0.1): RestPivotUE.xyz (cm), w = InvLenCm (1/L_cm)
+     *   Row 1 (v=0.3): DeformedPivotUE.xyz (cm), w = Gust
+     *   Row 2 (v=0.5): BaseQuatUE.xyzw (ancestor rotation)
+     *   Row 3 (v=0.7): DirUE.xyz (unit rest axis), w = signed flex weight (<0 ground-anchored)
+     *   Row 4 (v=0.9): BendUE.xyz (cantilever rotvec in radians)
+     *
+     * When LeafPivotExpr is non-null (foliage/flowers), evaluates LimbPose::deform
+     * at the leaf's petiole pivot and rigidly rotates the blade offset by BaseQuat * q_tan.
      */
     UMaterialExpressionCustom* BuildLimbPoseWPO(
         UMaterial* Mat,
+        UTexture2D* IdentityTex,
         UMaterialExpression* LimbIdExpr,
-        int32 LimbIdOutputIndex
+        int32 LimbIdOutputIndex,
+        UMaterialExpression* LeafPivotExpr
     )
     {
-        UTexture2D* IdentityTex = FTelperionDefaultMaterials::GetIdentityPoseTexture();
-
         auto* TexParam = AddExpr<UMaterialExpressionTextureObjectParameter>(Mat);
         TexParam->ParameterName = TEXT("LimbPoseTex");
         TexParam->Texture = IdentityTex;
@@ -65,7 +76,6 @@ namespace
         WidthParam->ParameterName = TEXT("LimbPoseTexWidth");
         WidthParam->DefaultValue = 1.0f;
 
-        // Compute centered texel U = (round(LimbId) + 0.5) / max(LimbPoseTexWidth, 1.0).
         auto* UExpr = AddExpr<UMaterialExpressionCustom>(Mat);
         UExpr->Description = TEXT("TelperionLimbPoseU");
         UExpr->OutputType = CMOT_Float1;
@@ -83,10 +93,10 @@ namespace
             UExpr->Inputs.Add(InWidth);
         }
 
-        auto SampleRow = [&](float RowCenterV) -> UMaterialExpressionTextureSample*
+        auto SampleRow = [&](int32 RowIndex) -> UMaterialExpressionTextureSample*
         {
             auto* RowV = AddExpr<UMaterialExpressionConstant>(Mat);
-            RowV->R = RowCenterV;
+            RowV->R = (static_cast<float>(RowIndex) + 0.5f) / static_cast<float>(FTelperionDefaultMaterials::PoseTextureRows);
 
             auto* UV = AddExpr<UMaterialExpressionAppendVector>(Mat);
             UV->A.Connect(0, UExpr);
@@ -103,9 +113,11 @@ namespace
             return Sample;
         };
 
-        UMaterialExpressionTextureSample* SampleRest = SampleRow(0.5f / 3.0f);
-        UMaterialExpressionTextureSample* SampleDef = SampleRow(1.5f / 3.0f);
-        UMaterialExpressionTextureSample* SampleQuat = SampleRow(2.5f / 3.0f);
+        UMaterialExpressionTextureSample* SampleRest = SampleRow(0);
+        UMaterialExpressionTextureSample* SampleDef = SampleRow(1);
+        UMaterialExpressionTextureSample* SampleBaseQ = SampleRow(2);
+        UMaterialExpressionTextureSample* SampleDir = SampleRow(3);
+        UMaterialExpressionTextureSample* SampleBend = SampleRow(4);
 
         auto* LocalPos = AddExpr<UMaterialExpressionLocalPosition>(Mat);
         LocalPos->LocalOrigin = ELocalPositionOrigin::Primitive;
@@ -114,47 +126,193 @@ namespace
         auto* WpoExpr = AddExpr<UMaterialExpressionCustom>(Mat);
         WpoExpr->Description = TEXT("TelperionLimbPoseWPO");
         WpoExpr->OutputType = CMOT_Float3;
-        WpoExpr->Code = TEXT(
-            "if (RestPivot.w > 0.5 && LocalPos.z < 0.0) { return float3(0.0, 0.0, 0.0); }\n"
-            "float3 rel = LocalPos - RestPivot.xyz;\n"
-            "float3 t = 2.0 * cross(DeltaQuat.xyz, rel);\n"
-            "float3 defLocal = DefPivot.xyz + rel + DeltaQuat.w * t + cross(DeltaQuat.xyz, t);\n"
-            "float3 deltaLocal = defLocal - LocalPos;\n"
-            "return mul(deltaLocal, GetLocalToWorld3x3(Parameters));"
-        );
-        WpoExpr->Inputs.Reset();
+        if (LeafPivotExpr)
         {
-            FCustomInput InPos;
-            InPos.InputName = TEXT("LocalPos");
-            InPos.Input.Connect(0, LocalPos);
-            WpoExpr->Inputs.Add(InPos);
-
-            // Output index 5 on UMaterialExpressionTextureSample is RGBA (float4).
-            FCustomInput InRest;
-            InRest.InputName = TEXT("RestPivot");
-            InRest.Input.Connect(5, SampleRest);
-            WpoExpr->Inputs.Add(InRest);
-
-            FCustomInput InDef;
-            InDef.InputName = TEXT("DefPivot");
-            InDef.Input.Connect(5, SampleDef);
-            WpoExpr->Inputs.Add(InDef);
-
-            FCustomInput InQuat;
-            InQuat.InputName = TEXT("DeltaQuat");
-            InQuat.Input.Connect(5, SampleQuat);
-            WpoExpr->Inputs.Add(InQuat);
+            WpoExpr->Code = TEXT(
+                "float3 rel = LeafPivot - RestPivot.xyz;\n"
+                "float proj = dot(rel, DirFlex.xyz);\n"
+                "float s = saturate((DirFlex.w < 0.0 ? LeafPivot.z : proj) * RestPivot.w);\n"
+                "float3 axial = DirFlex.xyz * proj;\n"
+                "float3 off = rel - axial;\n"
+                "float3 rvC = Bend.xyz * (0.5 * s);\n"
+                "float thC = length(rvC);\n"
+                "float4 qC = (thC < 1e-6) ? normalize(float4(0.5 * rvC, 1.0)) : float4(rvC * (sin(0.5 * thC) / thC), cos(0.5 * thC));\n"
+                "float3 rvT = Bend.xyz * s;\n"
+                "float thT = length(rvT);\n"
+                "float4 qT = (thT < 1e-6) ? normalize(float4(0.5 * rvT, 1.0)) : float4(rvT * (sin(0.5 * thT) / thT), cos(0.5 * thT));\n"
+                "float3 tA = 2.0 * cross(qC.xyz, axial);\n"
+                "float3 rotAxial = axial + qC.w * tA + cross(qC.xyz, tA);\n"
+                "float3 tO = 2.0 * cross(qT.xyz, off);\n"
+                "float3 rotOff = off + qT.w * tO + cross(qT.xyz, tO);\n"
+                "float3 localDef = rotAxial + rotOff;\n"
+                "float3 tB = 2.0 * cross(BaseQuat.xyz, localDef);\n"
+                "float3 defPivot = DefPivot.xyz + localDef + BaseQuat.w * tB + cross(BaseQuat.xyz, tB);\n"
+                "float3 bladeOff = LocalPos - LeafPivot;\n"
+                "float3 tL1 = 2.0 * cross(qT.xyz, bladeOff);\n"
+                "float3 rL1 = bladeOff + qT.w * tL1 + cross(qT.xyz, tL1);\n"
+                "float3 tL2 = 2.0 * cross(BaseQuat.xyz, rL1);\n"
+                "float3 rL2 = rL1 + BaseQuat.w * tL2 + cross(BaseQuat.xyz, tL2);\n"
+                "return mul((defPivot + rL2) - LocalPos, GetLocalToWorld3x3(Parameters));"
+            );
         }
+        else
+        {
+            WpoExpr->Code = TEXT(
+                "float3 rel = LocalPos - RestPivot.xyz;\n"
+                "float proj = dot(rel, DirFlex.xyz);\n"
+                "float s = saturate((DirFlex.w < 0.0 ? LocalPos.z : proj) * RestPivot.w);\n"
+                "float3 axial = DirFlex.xyz * proj;\n"
+                "float3 off = rel - axial;\n"
+                "float3 rvC = Bend.xyz * (0.5 * s);\n"
+                "float thC = length(rvC);\n"
+                "float4 qC = (thC < 1e-6) ? normalize(float4(0.5 * rvC, 1.0)) : float4(rvC * (sin(0.5 * thC) / thC), cos(0.5 * thC));\n"
+                "float3 rvT = Bend.xyz * s;\n"
+                "float thT = length(rvT);\n"
+                "float4 qT = (thT < 1e-6) ? normalize(float4(0.5 * rvT, 1.0)) : float4(rvT * (sin(0.5 * thT) / thT), cos(0.5 * thT));\n"
+                "float3 tA = 2.0 * cross(qC.xyz, axial);\n"
+                "float3 rotAxial = axial + qC.w * tA + cross(qC.xyz, tA);\n"
+                "float3 tO = 2.0 * cross(qT.xyz, off);\n"
+                "float3 rotOff = off + qT.w * tO + cross(qT.xyz, tO);\n"
+                "float3 localDef = rotAxial + rotOff;\n"
+                "float3 tB = 2.0 * cross(BaseQuat.xyz, localDef);\n"
+                "float3 defPos = DefPivot.xyz + localDef + BaseQuat.w * tB + cross(BaseQuat.xyz, tB);\n"
+                "return mul(defPos - LocalPos, GetLocalToWorld3x3(Parameters));"
+            );
+        }
+
+        WpoExpr->Inputs.Reset();
+        auto AddCustomIn = [&](const TCHAR* Name, UMaterialExpression* Expr, int32 OutIdx)
+        {
+            FCustomInput In;
+            In.InputName = Name;
+            In.Input.Connect(OutIdx, Expr);
+            WpoExpr->Inputs.Add(In);
+        };
+        AddCustomIn(TEXT("LocalPos"), LocalPos, 0);
+        if (LeafPivotExpr)
+        {
+            AddCustomIn(TEXT("LeafPivot"), LeafPivotExpr, 0);
+        }
+        // Output index 5 on UMaterialExpressionTextureSample is RGBA (float4).
+        AddCustomIn(TEXT("RestPivot"), SampleRest, 5);
+        AddCustomIn(TEXT("DefPivot"), SampleDef, 5);
+        AddCustomIn(TEXT("BaseQuat"), SampleBaseQ, 5);
+        AddCustomIn(TEXT("DirFlex"), SampleDir, 5);
+        AddCustomIn(TEXT("Bend"), SampleBend, 5);
         return WpoExpr;
     }
 #endif // WITH_EDITOR
 }
 
+#if WITH_EDITOR
+void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(UMaterial* Mat, UTexture2D* IdentityPoseTex)
+{
+    if (!Mat || !IdentityPoseTex)
+    {
+        return;
+    }
+    Mat->MaterialDomain = MD_Surface;
+    Mat->BlendMode = BLEND_Opaque;
+    Mat->SetShadingModel(MSM_DefaultLit);
+    Mat->TwoSided = false;
+    Mat->bAlwaysEvaluateWorldPositionOffset = true;
+
+    auto* VertColor = AddExpr<UMaterialExpressionVertexColor>(Mat);
+    auto* Roughness = AddExpr<UMaterialExpressionConstant>(Mat);
+    Roughness->R = 0.86f;
+    auto* Specular = AddExpr<UMaterialExpressionConstant>(Mat);
+    Specular->R = 0.25f;
+
+    // Wood stores LimbId in UV1.y.
+    auto* UV1 = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
+    UV1->CoordinateIndex = 1;
+    auto* LimbIdMask = AddExpr<UMaterialExpressionComponentMask>(Mat);
+    LimbIdMask->R = false;
+    LimbIdMask->G = true;
+    LimbIdMask->B = false;
+    LimbIdMask->A = false;
+    LimbIdMask->Input.Connect(0, UV1);
+
+    UMaterialExpressionCustom* WpoExpr = BuildLimbPoseWPO(Mat, IdentityPoseTex, LimbIdMask, 0, nullptr);
+
+    UMaterialEditorOnlyData* EditorData = Mat->GetEditorOnlyData();
+    EditorData->BaseColor.Connect(0, VertColor);
+    EditorData->Roughness.Connect(0, Roughness);
+    EditorData->Specular.Connect(0, Specular);
+    EditorData->WorldPositionOffset.Connect(0, WpoExpr);
+
+    Mat->PreEditChange(nullptr);
+    Mat->PostEditChange();
+}
+
+void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(UMaterial* Mat, UTexture2D* IdentityPoseTex)
+{
+    if (!Mat || !IdentityPoseTex)
+    {
+        return;
+    }
+    Mat->MaterialDomain = MD_Surface;
+    Mat->BlendMode = BLEND_Opaque;
+    Mat->SetShadingModel(MSM_TwoSidedFoliage);
+    Mat->TwoSided = true;
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 9)
+    Mat->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
+#else
+    bool bNeedsRecompile = false;
+    Mat->SetMaterialUsage(bNeedsRecompile, MATUSAGE_InstancedStaticMeshes);
+#endif
+    Mat->bAlwaysEvaluateWorldPositionOffset = true;
+
+    auto* BaseColorParam = AddExpr<UMaterialExpressionVectorParameter>(Mat);
+    BaseColorParam->ParameterName = TEXT("FoliageBaseColor");
+    BaseColorParam->DefaultValue = FLinearColor(0.14f, 0.28f, 0.07f, 1.0f);
+
+    auto* SssScale = AddExpr<UMaterialExpressionConstant>(Mat);
+    SssScale->R = 0.45f;
+    auto* SssColor = AddExpr<UMaterialExpressionMultiply>(Mat);
+    SssColor->A.Connect(0, BaseColorParam);
+    SssColor->B.Connect(0, SssScale);
+
+    auto* Roughness = AddExpr<UMaterialExpressionConstant>(Mat);
+    Roughness->R = 0.52f;
+    auto* Specular = AddExpr<UMaterialExpressionConstant>(Mat);
+    Specular->R = 0.30f;
+
+    // Leaves & flowers carry (LimbId, RestPivotUE.X, RestPivotUE.Y, RestPivotUE.Z) in PerInstanceCustomData[0..3].
+    auto* CustomLimbId = AddExpr<UMaterialExpressionPerInstanceCustomData>(Mat);
+    CustomLimbId->DataIndex = 0u;
+    CustomLimbId->ConstDefaultValue = 0.0f;
+
+    auto* CustomLeafPivot = AddExpr<UMaterialExpressionPerInstanceCustomData3Vector>(Mat);
+    CustomLeafPivot->DataIndex = 1u;
+    CustomLeafPivot->ConstDefaultValue = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+
+    UMaterialExpressionCustom* WpoExpr = BuildLimbPoseWPO(Mat, IdentityPoseTex, CustomLimbId, 0, CustomLeafPivot);
+
+    UMaterialEditorOnlyData* EditorData = Mat->GetEditorOnlyData();
+    EditorData->BaseColor.Connect(0, BaseColorParam);
+    EditorData->SubsurfaceColor.Connect(0, SssColor);
+    EditorData->Roughness.Connect(0, Roughness);
+    EditorData->Specular.Connect(0, Specular);
+    EditorData->WorldPositionOffset.Connect(0, WpoExpr);
+
+    Mat->PreEditChange(nullptr);
+    Mat->PostEditChange();
+}
+#endif // WITH_EDITOR
+
 UTexture2D* FTelperionDefaultMaterials::GetIdentityPoseTexture()
 {
     if (!GIdentityPoseTexture.IsValid())
     {
-        UTexture2D* Tex = UTexture2D::CreateTransient(1, 3, PF_A32B32G32R32F, TEXT("TelperionIdentityLimbPoseTex"));
+        if (UTexture2D* PackagedTex = LoadObject<UTexture2D>(nullptr, IdentityPoseAssetPath, nullptr, LOAD_Quiet | LOAD_NoWarn))
+        {
+            GIdentityPoseTexture.Reset(PackagedTex);
+            return GIdentityPoseTexture.Get();
+        }
+
+        UTexture2D* Tex = UTexture2D::CreateTransient(
+            1, PoseTextureRows, PF_A32B32G32R32F, TEXT("TelperionIdentityLimbPoseTex"));
         if (Tex)
         {
             Tex->SRGB = false;
@@ -174,10 +332,12 @@ UTexture2D* FTelperionDefaultMaterials::GetIdentityPoseTexture()
                     FTexture2DMipMap& Mip = PlatformData->Mips[0];
                     if (void* Data = Mip.BulkData.Lock(LOCK_READ_WRITE))
                     {
-                        float IdentityPixels[12] = {
-                            0.0f, 0.0f, 0.0f, 0.0f, // Row 0: RestPivotUE
-                            0.0f, 0.0f, 0.0f, 0.0f, // Row 1: DeformedPivotUE
-                            0.0f, 0.0f, 0.0f, 1.0f  // Row 2: DeltaQuatUE (identity)
+                        const float IdentityPixels[PoseTextureRows * 4] = {
+                            0.0f, 0.0f, 0.0f, 0.0f, // Row 0: RestPivotUE + InvLenCm
+                            0.0f, 0.0f, 0.0f, 0.0f, // Row 1: DeformedPivotUE + Gust
+                            0.0f, 0.0f, 0.0f, 1.0f, // Row 2: BaseQuatUE (identity)
+                            0.0f, 0.0f, 1.0f, 0.0f, // Row 3: DirUE (+Z) + FlexWeight
+                            0.0f, 0.0f, 0.0f, 0.0f  // Row 4: BendUE (zero)
                         };
                         FMemory::Memcpy(Data, IdentityPixels, sizeof(IdentityPixels));
                         Mip.BulkData.Unlock();
@@ -193,105 +353,42 @@ UTexture2D* FTelperionDefaultMaterials::GetIdentityPoseTexture()
 
 UMaterialInterface* FTelperionDefaultMaterials::GetDefaultBarkMaterial()
 {
-#if WITH_EDITOR
     if (!GDefaultBarkMaterial.IsValid())
     {
+        if (UMaterialInterface* PackagedMat = LoadObject<UMaterialInterface>(nullptr, DefaultBarkAssetPath, nullptr, LOAD_Quiet | LOAD_NoWarn))
+        {
+            GDefaultBarkMaterial.Reset(PackagedMat);
+            return GDefaultBarkMaterial.Get();
+        }
+#if WITH_EDITOR
         UMaterial* Mat = NewObject<UMaterial>(GetTransientPackage(), TEXT("M_TelperionDefaultBark"), RF_Transient);
-        Mat->MaterialDomain = MD_Surface;
-        Mat->BlendMode = BLEND_Opaque;
-        Mat->SetShadingModel(MSM_DefaultLit);
-        Mat->TwoSided = false;
-        Mat->bAlwaysEvaluateWorldPositionOffset = true;
-
-        auto* VertColor = AddExpr<UMaterialExpressionVertexColor>(Mat);
-        auto* Roughness = AddExpr<UMaterialExpressionConstant>(Mat);
-        Roughness->R = 0.86f;
-        auto* Specular = AddExpr<UMaterialExpressionConstant>(Mat);
-        Specular->R = 0.25f;
-
-        // Wood stores LimbId in UV1.y.
-        auto* UV1 = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
-        UV1->CoordinateIndex = 1;
-        auto* LimbIdMask = AddExpr<UMaterialExpressionComponentMask>(Mat);
-        LimbIdMask->R = false;
-        LimbIdMask->G = true;
-        LimbIdMask->B = false;
-        LimbIdMask->A = false;
-        LimbIdMask->Input.Connect(0, UV1);
-
-        UMaterialExpressionCustom* WpoExpr = BuildLimbPoseWPO(Mat, LimbIdMask, 0);
-
-        UMaterialEditorOnlyData* EditorData = Mat->GetEditorOnlyData();
-        EditorData->BaseColor.Connect(0, VertColor);
-        EditorData->Roughness.Connect(0, Roughness);
-        EditorData->Specular.Connect(0, Specular);
-        EditorData->WorldPositionOffset.Connect(0, WpoExpr);
-
-        Mat->PreEditChange(nullptr);
-        Mat->PostEditChange();
+        PopulateDefaultBarkMaterial(Mat, GetIdentityPoseTexture());
         GDefaultBarkMaterial.Reset(Mat);
+#else
+        return UMaterial::GetDefaultMaterial(MD_Surface);
+#endif
     }
     return GDefaultBarkMaterial.Get();
-#else
-    return UMaterial::GetDefaultMaterial(MD_Surface);
-#endif
 }
 
 UMaterialInterface* FTelperionDefaultMaterials::GetDefaultFoliageMaterial()
 {
-#if WITH_EDITOR
     if (!GDefaultFoliageMaterial.IsValid())
     {
+        if (UMaterialInterface* PackagedMat = LoadObject<UMaterialInterface>(nullptr, DefaultFoliageAssetPath, nullptr, LOAD_Quiet | LOAD_NoWarn))
+        {
+            GDefaultFoliageMaterial.Reset(PackagedMat);
+            return GDefaultFoliageMaterial.Get();
+        }
+#if WITH_EDITOR
         UMaterial* Mat = NewObject<UMaterial>(GetTransientPackage(), TEXT("M_TelperionDefaultFoliage"), RF_Transient);
-        Mat->MaterialDomain = MD_Surface;
-        Mat->BlendMode = BLEND_Opaque;
-        Mat->SetShadingModel(MSM_TwoSidedFoliage);
-        Mat->TwoSided = true;
-#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 9)
-        Mat->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
-#else
-        bool bNeedsRecompile = false;
-        Mat->SetMaterialUsage(bNeedsRecompile, MATUSAGE_InstancedStaticMeshes);
-#endif
-        Mat->bAlwaysEvaluateWorldPositionOffset = true;
-
-        auto* BaseColorParam = AddExpr<UMaterialExpressionVectorParameter>(Mat);
-        BaseColorParam->ParameterName = TEXT("FoliageBaseColor");
-        BaseColorParam->DefaultValue = FLinearColor(0.14f, 0.28f, 0.07f, 1.0f);
-
-        auto* SssScale = AddExpr<UMaterialExpressionConstant>(Mat);
-        SssScale->R = 0.45f;
-        auto* SssColor = AddExpr<UMaterialExpressionMultiply>(Mat);
-        SssColor->A.Connect(0, BaseColorParam);
-        SssColor->B.Connect(0, SssScale);
-
-        auto* Roughness = AddExpr<UMaterialExpressionConstant>(Mat);
-        Roughness->R = 0.52f;
-        auto* Specular = AddExpr<UMaterialExpressionConstant>(Mat);
-        Specular->R = 0.30f;
-
-        // Leaves & flowers carry LimbId in PerInstanceCustomData[0].
-        auto* CustomLimbId = AddExpr<UMaterialExpressionPerInstanceCustomData>(Mat);
-        CustomLimbId->DataIndex = 0u;
-        CustomLimbId->ConstDefaultValue = 0.0f;
-
-        UMaterialExpressionCustom* WpoExpr = BuildLimbPoseWPO(Mat, CustomLimbId, 0);
-
-        UMaterialEditorOnlyData* EditorData = Mat->GetEditorOnlyData();
-        EditorData->BaseColor.Connect(0, BaseColorParam);
-        EditorData->SubsurfaceColor.Connect(0, SssColor);
-        EditorData->Roughness.Connect(0, Roughness);
-        EditorData->Specular.Connect(0, Specular);
-        EditorData->WorldPositionOffset.Connect(0, WpoExpr);
-
-        Mat->PreEditChange(nullptr);
-        Mat->PostEditChange();
+        PopulateDefaultFoliageMaterial(Mat, GetIdentityPoseTexture());
         GDefaultFoliageMaterial.Reset(Mat);
+#else
+        return UMaterial::GetDefaultMaterial(MD_Surface);
+#endif
     }
     return GDefaultFoliageMaterial.Get();
-#else
-    return UMaterial::GetDefaultMaterial(MD_Surface);
-#endif
 }
 
 void FTelperionDefaultMaterials::Shutdown()

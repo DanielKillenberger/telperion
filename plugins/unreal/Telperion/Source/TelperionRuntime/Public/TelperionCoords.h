@@ -54,6 +54,12 @@ namespace TelperionCoords
         OutT[2] = static_cast<float>(UEAccelCmPerS2.X * CmToMeters);
     }
 
+    /** Pseudovector (rotvec, angular velocity/accel) Telperion -> UE. */
+    FORCEINLINE FVector AxialToUE(const float T[3])
+    {
+        return FVector(-T[2], T[0], -T[1]);
+    }
+
     /** Pseudovector (angular velocity/accel in rad/s or rad/s^2) UE -> Telperion. */
     FORCEINLINE void AxialToTelperion(const FVector& UEAxialRad, float OutT[3])
     {

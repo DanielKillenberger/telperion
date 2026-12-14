@@ -45,18 +45,10 @@ static Vec3 v3_cross(Vec3 a, Vec3 b) {
 static float v3_dot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 static float v3_len(Vec3 a) { return std::sqrt(v3_dot(a, a)); }
 
-// Exact TelperionCoords::PositionToUE / VectorToUE / QuatToUE mirror (det(M) = -1).
+// Exact TelperionCoords::PositionToUE / VectorToUE / AxialToUE / QuatToUE mirror (det(M) = -1).
 static Vec3 pos_to_ue(const float t[3]) { return {t[2] * 100.0f, -t[0] * 100.0f, t[1] * 100.0f}; }
 static Vec3 vec_to_ue(const float t[3]) { return {t[2], -t[0], t[1]}; }
-
-static Quat4 quat_mul(Quat4 a, Quat4 b) {
-    return {
-        a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-        a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-        a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-        a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
-    };
-}
+static Vec3 axial_to_ue(const float t[3]) { return {-t[2], t[0], -t[1]}; }
 
 static Quat4 quat_normalize(Quat4 q) {
     const float len = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
@@ -66,21 +58,18 @@ static Quat4 quat_normalize(Quat4 q) {
     return {0.0f, 0.0f, 0.0f, 1.0f};
 }
 
-static Quat4 quat_from_rotvec(const float rv[3], float scale) {
-    const float vx = rv[0] * scale;
-    const float vy = rv[1] * scale;
-    const float vz = rv[2] * scale;
-    const float theta = std::sqrt(vx * vx + vy * vy + vz * vz);
+static Quat4 quat_from_rotvec_ue(Vec3 rv) {
+    const float theta = v3_len(rv);
     if (theta < 1e-6f) {
-        return quat_normalize({0.5f * vx, 0.5f * vy, 0.5f * vz, 1.0f});
+        return quat_normalize({0.5f * rv.x, 0.5f * rv.y, 0.5f * rv.z, 1.0f});
     }
     const float half = 0.5f * theta;
     const float s = std::sin(half) / theta;
-    return {vx * s, vy * s, vz * s, std::cos(half)};
+    return {rv.x * s, rv.y * s, rv.z * s, std::cos(half)};
 }
 
-static Quat4 quat_to_ue(Quat4 tq) {
-    return quat_normalize({-tq.z, tq.x, -tq.y, tq.w});
+static Quat4 quat_to_ue(const float tq[4]) {
+    return quat_normalize({-tq[2], tq[0], -tq[1], tq[3]});
 }
 
 // Mirrors UE FQuat::RotateVector and HLSL WPO shader rotation exactly.
@@ -88,6 +77,72 @@ static Vec3 quat_rotate_ue(Quat4 q, Vec3 v) {
     const Vec3 qv = {q.x, q.y, q.z};
     const Vec3 t = v3_scale(v3_cross(qv, v), 2.0f);
     return v3_add(v3_add(v, v3_scale(t, q.w)), v3_cross(qv, t));
+}
+
+// Exact C++ mirror of the 5-row HLSL wood WPO shader in TelperionDefaultMaterials.cpp.
+static Vec3 eval_gpu_wood_wpo_ue(const float* pose_tex, uint32_t tex_width, uint32_t limb_id, Vec3 local_pos) {
+    const float* r0 = pose_tex + limb_id * 4u;
+    const float* r1 = pose_tex + static_cast<size_t>(tex_width) * 4u + limb_id * 4u;
+    const float* r2 = pose_tex + static_cast<size_t>(tex_width) * 8u + limb_id * 4u;
+    const float* r3 = pose_tex + static_cast<size_t>(tex_width) * 12u + limb_id * 4u;
+    const float* r4 = pose_tex + static_cast<size_t>(tex_width) * 16u + limb_id * 4u;
+
+    const Vec3 rest_pivot = {r0[0], r0[1], r0[2]};
+    const float inv_len_cm = r0[3];
+    const Vec3 def_pivot = {r1[0], r1[1], r1[2]};
+    const Quat4 base_q = {r2[0], r2[1], r2[2], r2[3]};
+    const Vec3 dir = {r3[0], r3[1], r3[2]};
+    const float flex_w = r3[3];
+    const Vec3 bend = {r4[0], r4[1], r4[2]};
+
+    const Vec3 rel = v3_sub(local_pos, rest_pivot);
+    const float proj = v3_dot(rel, dir);
+    float s = ((flex_w < 0.0f) ? local_pos.z : proj) * inv_len_cm;
+    s = std::fmax(0.0f, std::fmin(1.0f, s));
+    const Vec3 axial = v3_scale(dir, proj);
+    const Vec3 off = v3_sub(rel, axial);
+
+    const Quat4 q_chord = quat_from_rotvec_ue(v3_scale(bend, 0.5f * s));
+    const Quat4 q_tan = quat_from_rotvec_ue(v3_scale(bend, s));
+    const Vec3 local_def = v3_add(quat_rotate_ue(q_chord, axial), quat_rotate_ue(q_tan, off));
+    return v3_add(def_pivot, quat_rotate_ue(base_q, local_def));
+}
+
+// Exact C++ mirror of the 5-row HLSL foliage WPO shader in TelperionDefaultMaterials.cpp.
+static Vec3 eval_gpu_foliage_wpo_ue(const float* pose_tex,
+                                    uint32_t tex_width,
+                                    uint32_t limb_id,
+                                    Vec3 local_pos,
+                                    Vec3 leaf_pivot) {
+    const float* r0 = pose_tex + limb_id * 4u;
+    const float* r1 = pose_tex + static_cast<size_t>(tex_width) * 4u + limb_id * 4u;
+    const float* r2 = pose_tex + static_cast<size_t>(tex_width) * 8u + limb_id * 4u;
+    const float* r3 = pose_tex + static_cast<size_t>(tex_width) * 12u + limb_id * 4u;
+    const float* r4 = pose_tex + static_cast<size_t>(tex_width) * 16u + limb_id * 4u;
+
+    const Vec3 rest_pivot = {r0[0], r0[1], r0[2]};
+    const float inv_len_cm = r0[3];
+    const Vec3 def_pivot = {r1[0], r1[1], r1[2]};
+    const Quat4 base_q = {r2[0], r2[1], r2[2], r2[3]};
+    const Vec3 dir = {r3[0], r3[1], r3[2]};
+    const float flex_w = r3[3];
+    const Vec3 bend = {r4[0], r4[1], r4[2]};
+
+    const Vec3 rel = v3_sub(leaf_pivot, rest_pivot);
+    const float proj = v3_dot(rel, dir);
+    float s = ((flex_w < 0.0f) ? leaf_pivot.z : proj) * inv_len_cm;
+    s = std::fmax(0.0f, std::fmin(1.0f, s));
+    const Vec3 axial = v3_scale(dir, proj);
+    const Vec3 off = v3_sub(rel, axial);
+
+    const Quat4 q_chord = quat_from_rotvec_ue(v3_scale(bend, 0.5f * s));
+    const Quat4 q_tan = quat_from_rotvec_ue(v3_scale(bend, s));
+    const Vec3 local_def = v3_add(quat_rotate_ue(q_chord, axial), quat_rotate_ue(q_tan, off));
+    const Vec3 def_leaf_pivot = v3_add(def_pivot, quat_rotate_ue(base_q, local_def));
+
+    const Vec3 blade_off = v3_sub(local_pos, leaf_pivot);
+    const Vec3 rot_blade = quat_rotate_ue(base_q, quat_rotate_ue(q_tan, blade_off));
+    return v3_add(def_leaf_pivot, rot_blade);
 }
 
 static uint32_t next_pow2(uint32_t v) {
@@ -571,112 +626,182 @@ int main() {
     verify_ue5_wood_bitangent(cherry_wood);
     std::printf("[4/6] UE5 Winding & Bitangent Handedness OK: oak wood/leaf + cherry wood/leaf/organ 100%% outward\n");
 
-    // 5. Mature Age-35 Oak O(N_limbs) GPU Pose-Table Pack Timing (< 0.5 ms/frame) & Math Proof.
-    TelperionSession* oak35_session = nullptr;
-    CHECK(telperion_session_create(oak_params.data(), param_count, 42u, 45u, &oak35_session) == TELPERION_OK,
-          "create age-35 oak session");
-    uint32_t oak35_age = 0u;
-    CHECK(telperion_session_step_year(oak35_session, 35u, &oak35_age) == TELPERION_OK && oak35_age == 35u,
-          "grow oak to age 35");
-    TelperionMesh* oak35_mesh = nullptr;
-    CHECK(telperion_session_build_mesh(oak35_session, 35.0, 0.0f, 1.0f, 0u, &oak35_mesh) == TELPERION_OK,
-          "build age-35 oak mesh");
-    TelperionWoodView oak35_wood{};
-    TelperionFoliageView oak35_foliage{};
-    CHECK(telperion_mesh_wood(oak35_mesh, &oak35_wood) == TELPERION_OK, "age-35 wood view");
-    CHECK(telperion_mesh_foliage(oak35_mesh, &oak35_foliage) == TELPERION_OK, "age-35 foliage view");
-    CHECK(oak35_wood.vertex_count > 100000u && oak35_foliage.leaf_count > 10000u,
-          "age-35 oak is a real mature high-poly tree");
+    // 5. Mature Age-40 Oak O(N_limbs) 5-Row GPU Pose-Table Pack Timing (< 0.5 ms/frame)
+    //    & Exact Cantilever Math Proof (collar, midpoint, off-axis bark, child attachment,
+    //    tip, underground root anchor, and rigid leaf blade).
+    TelperionSession* oak40_session = nullptr;
+    CHECK(telperion_session_create(oak_params.data(), param_count, 42u, 45u, &oak40_session) == TELPERION_OK,
+          "create age-40 oak session");
+    uint32_t oak40_age = 0u;
+    CHECK(telperion_session_step_year(oak40_session, 40u, &oak40_age) == TELPERION_OK && oak40_age == 40u,
+          "grow oak to age 40");
+    TelperionMesh* oak40_mesh = nullptr;
+    CHECK(telperion_session_build_mesh(oak40_session, 40.0, 0.0f, 1.0f, 0u, &oak40_mesh) == TELPERION_OK,
+          "build age-40 oak mesh");
+    TelperionWoodView oak40_wood{};
+    TelperionFoliageView oak40_foliage{};
+    CHECK(telperion_mesh_wood(oak40_mesh, &oak40_wood) == TELPERION_OK, "age-40 wood view");
+    CHECK(telperion_mesh_foliage(oak40_mesh, &oak40_foliage) == TELPERION_OK, "age-40 foliage view");
+    CHECK(oak40_wood.vertex_count > 100000u && oak40_foliage.leaf_count > 10000u,
+          "age-40 oak is a real mature high-poly tree");
 
-    TelperionWindSolver* oak35_solver = nullptr;
-    CHECK(telperion_wind_create(oak35_mesh, &oak35_solver) == TELPERION_OK, "create age-35 wind solver");
-    const uint32_t oak35_limbs = telperion_wind_limb_count(oak35_solver);
-    CHECK(oak35_limbs > 100u, "age-35 oak has > 100 simulated limbs");
-    const uint32_t tex_width = next_pow2(oak35_limbs);
-    std::vector<float> pose_tex(static_cast<size_t>(tex_width) * 3u * 4u, 0.0f);
+    TelperionWindSolver* oak40_solver = nullptr;
+    CHECK(telperion_wind_create(oak40_mesh, &oak40_solver) == TELPERION_OK, "create age-40 wind solver");
+    const uint32_t oak40_limbs = telperion_wind_limb_count(oak40_solver);
+    CHECK(oak40_limbs > 100u, "age-40 oak has > 100 simulated limbs");
+    const uint32_t tex_width = next_pow2(oak40_limbs);
+    std::vector<float> pose_tex(static_cast<size_t>(tex_width) * 5u * 4u, 0.0f);
 
-    // Warm up 10 frames, then time 120 consecutive O(N_limbs) frames.
-    for (int step = 1; step <= 10; ++step) {
-        CHECK(telperion_wind_step(oak35_solver, step / 60.0f, 0.55f, 0.35f, 0.6f) == TELPERION_OK, "warmup step");
+    // Inject a strong strike on a primary bough so bend angles are large (> 15 deg) during proof.
+    for (uint32_t i = 1u; i < oak40_limbs; ++i) {
+        TelperionLimbInfo linfo{};
+        if (telperion_wind_limb_info(oak40_solver, i, &linfo) == TELPERION_OK && linfo.order == 1u &&
+            linfo.length > 1.2f) {
+            const float hit_dir[3] = {0.0f, -1.0f, 0.0f};
+            telperion_wind_apply_strike(oak40_solver, i, 0.3f, hit_dir, 80.0f, 0.01f, nullptr);
+            break;
+        }
     }
-    const auto t_start = std::chrono::steady_clock::now();
-    constexpr int kBenchFrames = 120;
-    for (int step = 11; step < 11 + kBenchFrames; ++step) {
-        CHECK(telperion_wind_step(oak35_solver, step / 60.0f, 0.55f, 0.35f, 0.6f) == TELPERION_OK, "bench step");
-        const TelperionLimbPose* poses = nullptr;
-        uint32_t pcount = 0u;
-        CHECK(telperion_wind_limb_poses(oak35_solver, &poses, &pcount) == TELPERION_OK, "bench poses");
+
+    auto pack_5row = [&](const TelperionLimbPose* poses, uint32_t pcount) {
         const uint32_t n = pcount < tex_width ? pcount : tex_width;
         float* row0 = pose_tex.data();
         float* row1 = pose_tex.data() + static_cast<size_t>(tex_width) * 4u;
         float* row2 = pose_tex.data() + static_cast<size_t>(tex_width) * 8u;
+        float* row3 = pose_tex.data() + static_cast<size_t>(tex_width) * 12u;
+        float* row4 = pose_tex.data() + static_cast<size_t>(tex_width) * 16u;
         for (uint32_t i = 0u; i < n; ++i) {
             const Vec3 rest_ue = pos_to_ue(poses[i].base_rest);
             const Vec3 def_ue = pos_to_ue(poses[i].base_world);
-            const Quat4 base_q = {poses[i].base_quat[0], poses[i].base_quat[1],
-                                  poses[i].base_quat[2], poses[i].base_quat[3]};
-            const Quat4 bend_half = quat_from_rotvec(poses[i].bend, 0.5f);
-            const Quat4 delta_q_ue = quat_to_ue(quat_mul(base_q, bend_half));
+            const Quat4 base_q = quat_to_ue(poses[i].base_quat);
+            const Vec3 dir_ue = vec_to_ue(poses[i].dir);
+            const Vec3 bend_ue = axial_to_ue(poses[i].bend);
             row0[i * 4u + 0u] = rest_ue.x;
             row0[i * 4u + 1u] = rest_ue.y;
             row0[i * 4u + 2u] = rest_ue.z;
-            row0[i * 4u + 3u] = poses[i].dir[3] < 0.0f ? 1.0f : 0.0f;
+            row0[i * 4u + 3u] = poses[i].base_rest[3] * 0.01f;
             row1[i * 4u + 0u] = def_ue.x;
             row1[i * 4u + 1u] = def_ue.y;
             row1[i * 4u + 2u] = def_ue.z;
             row1[i * 4u + 3u] = poses[i].base_world[3];
-            row2[i * 4u + 0u] = delta_q_ue.x;
-            row2[i * 4u + 1u] = delta_q_ue.y;
-            row2[i * 4u + 2u] = delta_q_ue.z;
-            row2[i * 4u + 3u] = delta_q_ue.w;
+            row2[i * 4u + 0u] = base_q.x;
+            row2[i * 4u + 1u] = base_q.y;
+            row2[i * 4u + 2u] = base_q.z;
+            row2[i * 4u + 3u] = base_q.w;
+            row3[i * 4u + 0u] = dir_ue.x;
+            row3[i * 4u + 1u] = dir_ue.y;
+            row3[i * 4u + 2u] = dir_ue.z;
+            row3[i * 4u + 3u] = poses[i].dir[3];
+            row4[i * 4u + 0u] = bend_ue.x;
+            row4[i * 4u + 1u] = bend_ue.y;
+            row4[i * 4u + 2u] = bend_ue.z;
+            row4[i * 4u + 3u] = 0.0f;
         }
+    };
+
+    // Warm up 10 frames, then time 120 consecutive O(N_limbs) frames.
+    for (int step = 1; step <= 10; ++step) {
+        CHECK(telperion_wind_step(oak40_solver, step / 60.0f, 0.75f, 0.35f, 0.7f) == TELPERION_OK, "warmup step");
+    }
+    const auto t_start = std::chrono::steady_clock::now();
+    constexpr int kBenchFrames = 120;
+    for (int step = 11; step < 11 + kBenchFrames; ++step) {
+        CHECK(telperion_wind_step(oak40_solver, step / 60.0f, 0.75f, 0.35f, 0.7f) == TELPERION_OK, "bench step");
+        const TelperionLimbPose* poses = nullptr;
+        uint32_t pcount = 0u;
+        CHECK(telperion_wind_limb_poses(oak40_solver, &poses, &pcount) == TELPERION_OK, "bench poses");
+        pack_5row(poses, pcount);
     }
     const auto t_end = std::chrono::steady_clock::now();
     const double avg_ms =
         std::chrono::duration<double, std::milli>(t_end - t_start).count() / static_cast<double>(kBenchFrames);
-    CHECK(avg_ms < 0.5, "age-35 mature oak O(N_limbs) pose update must be < 0.5 ms/frame");
+    CHECK(avg_ms < 0.5, "age-40 mature oak O(N_limbs) 5-row pose update must be < 0.5 ms/frame");
 
-    // Verify packed GPU pose-texture math matches telperion_wind_deform_point at every limb tip.
+    // Verify 5-row GPU WPO shader matches telperion_wind_deform_point at collar, midpoint,
+    // off-axis bark surface, child attachments, tip, underground root, AND rigid leaf blade!
     const TelperionLimbPose* final_poses = nullptr;
     uint32_t final_pcount = 0u;
-    CHECK(telperion_wind_limb_poses(oak35_solver, &final_poses, &final_pcount) == TELPERION_OK, "final oak35 poses");
-    float max_tip_err_cm = 0.0f;
+    CHECK(telperion_wind_limb_poses(oak40_solver, &final_poses, &final_pcount) == TELPERION_OK, "final oak40 poses");
+    float max_wood_err_cm = 0.0f;
+    float max_leaf_err_cm = 0.0f;
+    float max_bend_seen_deg = 0.0f;
     for (uint32_t i = 0u; i < final_pcount; ++i) {
         TelperionLimbInfo linfo{};
-        CHECK(telperion_wind_limb_info(oak35_solver, i, &linfo) == TELPERION_OK, "oak35 limb info");
-        if (linfo.length < 0.05f || final_poses[i].dir[3] < 0.0f) {
+        CHECK(telperion_wind_limb_info(oak40_solver, i, &linfo) == TELPERION_OK, "oak40 limb info");
+        max_bend_seen_deg = std::fmax(max_bend_seen_deg, bend_deg(final_poses[i]));
+        if (linfo.length < 0.05f) {
             continue;
         }
-        const float tip_t[3] = {
-            linfo.pivot[0] + linfo.dir[0] * linfo.length,
-            linfo.pivot[1] + linfo.dir[1] * linfo.length,
-            linfo.pivot[2] + linfo.dir[2] * linfo.length,
-        };
-        float expected_t[3]{};
-        CHECK(telperion_wind_deform_point(&final_poses[i], tip_t, expected_t, nullptr) == TELPERION_OK,
-              "deform limb tip");
-        const Vec3 expected_ue = pos_to_ue(expected_t);
+        // Build an orthogonal radial offset vector in Telperion space.
+        const Vec3 d = {linfo.dir[0], linfo.dir[1], linfo.dir[2]};
+        const Vec3 up_ref = (std::fabs(d.y) < 0.9f) ? Vec3{0.0f, 1.0f, 0.0f} : Vec3{1.0f, 0.0f, 0.0f};
+        Vec3 perp = v3_cross(d, up_ref);
+        const float plen = v3_len(perp);
+        if (plen > 1e-5f) {
+            perp = v3_scale(perp, 1.0f / plen);
+        }
 
-        const float* row0 = pose_tex.data() + i * 4u;
-        const float* row1 = pose_tex.data() + static_cast<size_t>(tex_width) * 4u + i * 4u;
-        const float* row2 = pose_tex.data() + static_cast<size_t>(tex_width) * 8u + i * 4u;
-        const Vec3 rest_pivot = {row0[0], row0[1], row0[2]};
-        const Vec3 def_pivot = {row1[0], row1[1], row1[2]};
-        const Quat4 delta_q = {row2[0], row2[1], row2[2], row2[3]};
-        const Vec3 tip_rest_ue = pos_to_ue(tip_t);
-        const Vec3 gpu_def_ue = v3_add(def_pivot, quat_rotate_ue(delta_q, v3_sub(tip_rest_ue, rest_pivot)));
-        const float err_cm = v3_len(v3_sub(gpu_def_ue, expected_ue));
-        max_tip_err_cm = std::fmax(max_tip_err_cm, err_cm);
+        const float stations[5] = {0.0f, 0.35f, 0.5f, 0.70f, 1.0f};
+        const float radial_offsets_m[2] = {0.0f, 0.22f};
+        for (float s : stations) {
+            for (float roff : radial_offsets_m) {
+                const float pt_t[3] = {
+                    linfo.pivot[0] + d.x * (s * linfo.length) + perp.x * roff,
+                    linfo.pivot[1] + d.y * (s * linfo.length) + perp.y * roff,
+                    linfo.pivot[2] + d.z * (s * linfo.length) + perp.z * roff,
+                };
+                float expected_t[3]{};
+                CHECK(telperion_wind_deform_point(&final_poses[i], pt_t, expected_t, nullptr) == TELPERION_OK,
+                      "deform wood sample point");
+                const Vec3 expected_ue = pos_to_ue(expected_t);
+                const Vec3 gpu_ue = eval_gpu_wood_wpo_ue(pose_tex.data(), tex_width, i, pos_to_ue(pt_t));
+                max_wood_err_cm = std::fmax(max_wood_err_cm, v3_len(v3_sub(gpu_ue, expected_ue)));
+            }
+        }
+
+        // Also test an underground root vertex (y = -0.15 m) on ground-anchored trunk.
+        if (final_poses[i].dir[3] < 0.0f) {
+            const float root_t[3] = {0.18f, -0.15f, -0.12f};
+            float expected_t[3]{};
+            CHECK(telperion_wind_deform_point(&final_poses[i], root_t, expected_t, nullptr) == TELPERION_OK,
+                  "deform underground root");
+            const Vec3 expected_ue = pos_to_ue(expected_t);
+            const Vec3 gpu_ue = eval_gpu_wood_wpo_ue(pose_tex.data(), tex_width, i, pos_to_ue(root_t));
+            max_wood_err_cm = std::fmax(max_wood_err_cm, v3_len(v3_sub(gpu_ue, expected_ue)));
+        }
+
+        // Test rigid leaf blade attached at s = 0.65 with an 8 cm blade offset.
+        const float leaf_piv_t[3] = {
+            linfo.pivot[0] + d.x * (0.65f * linfo.length) + perp.x * 0.04f,
+            linfo.pivot[1] + d.y * (0.65f * linfo.length) + perp.y * 0.04f,
+            linfo.pivot[2] + d.z * (0.65f * linfo.length) + perp.z * 0.04f,
+        };
+        float exp_piv_t[3]{}, exp_q_t[4]{};
+        CHECK(telperion_wind_deform_point(&final_poses[i], leaf_piv_t, exp_piv_t, exp_q_t) == TELPERION_OK,
+              "deform leaf pivot");
+        const Vec3 leaf_piv_ue = pos_to_ue(leaf_piv_t);
+        const Vec3 blade_off_ue = {5.5f, -4.2f, 3.8f};
+        const Vec3 leaf_vert_rest_ue = v3_add(leaf_piv_ue, blade_off_ue);
+        const Vec3 expected_leaf_ue =
+            v3_add(pos_to_ue(exp_piv_t), quat_rotate_ue(quat_to_ue(exp_q_t), blade_off_ue));
+        const Vec3 gpu_leaf_ue =
+            eval_gpu_foliage_wpo_ue(pose_tex.data(), tex_width, i, leaf_vert_rest_ue, leaf_piv_ue);
+        max_leaf_err_cm = std::fmax(max_leaf_err_cm, v3_len(v3_sub(gpu_leaf_ue, expected_leaf_ue)));
     }
-    CHECK(max_tip_err_cm < 0.05f, "GPU LimbPoseTex tip deformation matches telperion_wind_deform_point (< 0.5 mm)");
-    std::printf("[5/6] Age-35 Oak O(N_limbs) GPU Pose Pack OK: verts=%u, leaves=%u, limbs=%u (%ux3 tex), "
-                "avg=%.4f ms/frame (< 0.5 ms), max_tip_err=%.5f cm\n",
-                oak35_wood.vertex_count, oak35_foliage.leaf_count, oak35_limbs, tex_width, avg_ms, max_tip_err_cm);
+    CHECK(max_bend_seen_deg > 5.0f, "limbs visibly bent during GPU equivalence proof");
+    CHECK(max_wood_err_cm < 0.01f,
+          "5-row GPU wood WPO matches telperion_wind_deform_point (< 0.1 mm across collar/mid/off-axis/tip/root)");
+    CHECK(max_leaf_err_cm < 0.01f,
+          "5-row GPU foliage WPO matches rigid leaf-on-cantilever deformation (< 0.1 mm)");
+    std::printf("[5/6] Age-40 Oak O(N_limbs) 5-Row GPU Pose Pack OK: verts=%u, leaves=%u, limbs=%u (%ux5 tex), "
+                "avg=%.4f ms/frame (< 0.5 ms), max_bend=%.1f deg, max_wood_err=%.5f cm, max_leaf_err=%.5f cm\n",
+                oak40_wood.vertex_count, oak40_foliage.leaf_count, oak40_limbs, tex_width, avg_ms,
+                max_bend_seen_deg, max_wood_err_cm, max_leaf_err_cm);
 
     // 6. Clean teardown with zero crashes / UB.
-    telperion_wind_free(oak35_solver);
-    telperion_mesh_free(oak35_mesh);
-    telperion_session_free(oak35_session);
+    telperion_wind_free(oak40_solver);
+    telperion_mesh_free(oak40_mesh);
+    telperion_session_free(oak40_session);
     telperion_mesh_free(cherry_mesh);
     telperion_session_free(cherry_session);
     telperion_wind_free(impact_only);

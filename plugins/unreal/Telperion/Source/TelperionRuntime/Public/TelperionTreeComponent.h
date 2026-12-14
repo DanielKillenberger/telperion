@@ -128,9 +128,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics")
     bool bUseCpuPoseFallback = false;
 
-    /** Dynamic NextPow2(PoseCount) x 3 PF_A32B32G32R32F texture updated every tick:
-     *  Row 0 = RestPivotUE (W = ground-anchor flag), Row 1 = DeformedPivotUE (W = gust),
-     *  Row 2 = DeltaQuatUE. Automatically bound as "LimbPoseTex" on component MIDs. */
+    /** Dynamic NextPow2(PoseCount) x 5 PF_A32B32G32R32F texture updated every tick:
+     *  Row 0 = RestPivotUE (W = InvLenCm), Row 1 = DeformedPivotUE (W = Gust),
+     *  Row 2 = BaseQuatUE, Row 3 = DirUE (W = signed flex weight), Row 4 = BendUE (rad).
+     *  Automatically bound as "LimbPoseTex" on component MIDs (identity when bUseCpuPoseFallback). */
     UFUNCTION(BlueprintCallable, Category = "Telperion|Rendering")
     UTexture2D* GetLimbPoseTexture() const { return LimbPoseTexture; }
 
@@ -229,6 +230,15 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UStaticMesh> GeneratedFlowerMesh = nullptr;
+
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> BuiltInBarkMaterial = nullptr;
+
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> BuiltInFoliageMaterial = nullptr;
+
+    UPROPERTY()
+    TObjectPtr<UTexture2D> BuiltInIdentityPoseTexture = nullptr;
 
     UPROPERTY(Transient)
     TObjectPtr<UTexture2D> LimbPoseTexture = nullptr;
