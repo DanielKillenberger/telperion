@@ -59,7 +59,7 @@ fn packed_bases_touch_emitted_wood() {
             worst = worst.max(measure_bases(&f, preset, floor));
         }
     }
-    assert_eq!(bearing, 7);
+    assert_eq!(bearing, 11);
     assert!(worst < 0.0005, "worst gap {worst} m");
 }
 

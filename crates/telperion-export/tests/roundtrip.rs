@@ -213,8 +213,20 @@ fn norway_spruce() {
     preset(Preset::NorwaySpruce);
 }
 #[test]
+fn scots_pine() {
+    preset(Preset::ScotsPine);
+}
+#[test]
+fn japanese_maple() {
+    preset(Preset::JapaneseMaple);
+}
+#[test]
 fn european_beech() {
     preset(Preset::EuropeanBeech);
+}
+#[test]
+fn weeping_willow() {
+    preset(Preset::WeepingWillow);
 }
 #[test]
 fn silver_birch() {
@@ -223,6 +235,10 @@ fn silver_birch() {
 #[test]
 fn date_palm() {
     preset(Preset::DatePalm);
+}
+#[test]
+fn yoshino_cherry() {
+    preset(Preset::YoshinoCherry);
 }
 #[test]
 fn telperion() {

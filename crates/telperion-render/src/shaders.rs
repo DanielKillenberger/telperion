@@ -12,6 +12,8 @@ const LEAF: &str = include_str!("shaders/leaf.wgsl");
 /// An organ's inflorescence as one unit and its rachis's axis (fn-253),
 /// which selection and the organ's draw both read.
 const UNIT: &str = include_str!("shaders/unit.wgsl");
+/// A felled tree's hinge, which every forest pass placing a tree reads.
+const FELL: &str = include_str!("shaders/forest_fell.wgsl");
 
 /// The switch the wood stages are built on, as the shader states it.
 const SMOOTH_ON: &str = "const SMOOTH_BARK: bool = true;";
@@ -117,6 +119,7 @@ pub(crate) fn forest_curve() -> String {
     concat!(
         include_str!("shaders/ribbon.wgsl"),
         include_str!("shaders/collar.wgsl"),
+        include_str!("shaders/forest_fell.wgsl"),
         include_str!("shaders/forest_curve.wgsl")
     )
     .to_string()
@@ -124,7 +127,7 @@ pub(crate) fn forest_curve() -> String {
 
 pub(crate) fn forest_foliage_select() -> String {
     format!(
-        "{LEAF}\n{}",
+        "{LEAF}\n{FELL}\n{}",
         include_str!("shaders/forest_foliage_select.wgsl")
     )
 }
@@ -132,13 +135,14 @@ pub(crate) fn forest_foliage_select() -> String {
 pub(crate) fn forest_wood() -> String {
     lit(concat!(
         include_str!("shaders/bark.wgsl"),
+        include_str!("shaders/forest_fell.wgsl"),
         include_str!("shaders/forest_wood.wgsl")
     ))
 }
 
 pub(crate) fn forest_foliage() -> String {
     lit(&format!(
-        "{LEAF}\n{}",
+        "{LEAF}\n{FELL}\n{}",
         include_str!("shaders/forest_foliage.wgsl")
     ))
 }
@@ -160,8 +164,7 @@ pub(crate) fn forest_sky() -> String {
 
 pub(crate) fn forest_shadow() -> String {
     format!(
-        "{LEAF}\n{}\n{}",
-        include_str!("shaders/wind.wgsl"),
+        "{LEAF}\n{WIND}\n{FELL}\n{}",
         include_str!("shaders/forest_shadow.wgsl")
     )
 }

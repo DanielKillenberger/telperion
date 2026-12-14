@@ -19,7 +19,7 @@ use crate::{
     scene::BandShares,
 };
 
-/// Per-tree descriptor read by batched forest shaders (`160` bytes, 16-byte aligned).
+/// Per-tree descriptor read by batched forest shaders (`176` bytes, 16-byte aligned).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestTreeGpu {
@@ -43,6 +43,10 @@ pub(crate) struct ForestTreeGpu {
     pub wind_meta: [f32; 4],
     /// Shadow-map metadata: `(shadow_prefix, 0, 0, 0)` decoupled from camera LOD.
     pub shadow_meta: [f32; 4],
+    /// A felled tree's hinge in its own frame: `(axis.x, axis.z, tilt, cut)`.
+    /// All zero while it stands; a negative tilt leaves only the stump
+    /// (`forest_fell.wgsl`).
+    pub fell: [f32; 4],
 }
 
 impl ForestTreeGpu {
@@ -93,6 +97,7 @@ impl ForestTreeGpu {
             curve_shape,
             wind_meta: [0.0; 4],
             shadow_meta: [prefix_share.clamp(1e-4, 1.0), 0.0, 0.0, 0.0],
+            fell: [0.0; 4],
         }
     }
 }
@@ -538,7 +543,7 @@ mod tests {
     fn gpu_table_structs_are_16_byte_aligned_and_deduplicate_materials() {
         assert_eq!(size_of::<ForestTreeGpu>() % 16, 0);
         assert_eq!(size_of::<ForestMaterialGpu>() % 16, 0);
-        assert_eq!(size_of::<ForestTreeGpu>(), 160);
+        assert_eq!(size_of::<ForestTreeGpu>(), 176);
         assert_eq!(size_of::<ForestMaterialGpu>(), 368);
 
         let limits = wgpu::Limits::default();
@@ -569,7 +574,7 @@ mod tests {
         // Hardware storage binding limit returns RenderError::Oversize cleanly without panicking.
         let tiny = wgpu::Limits {
             max_buffer_size: 368,
-            max_storage_buffer_binding_size: 320,
+            max_storage_buffer_binding_size: 352,
             ..wgpu::Limits::default()
         };
         let mut bounded = ForestGpuTable::new(&tiny);
@@ -577,13 +582,13 @@ mod tests {
         assert_eq!(bounded.push_tree(ForestTreeGpu::zeroed()).unwrap(), 1);
         let err = bounded
             .push_tree(ForestTreeGpu::zeroed())
-            .expect_err("3rd tree (480 B) exceeds 320 B storage binding limit");
+            .expect_err("3rd tree (528 B) exceeds 352 B storage binding limit");
         assert!(matches!(
             err,
             RenderError::Oversize {
                 buffer: "forest trees",
-                bytes: 480,
-                limit: 320,
+                bytes: 528,
+                limit: 352,
             }
         ));
     }

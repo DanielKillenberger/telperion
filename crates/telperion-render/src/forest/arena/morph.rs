@@ -656,8 +656,12 @@ mod tests {
             Preset::Ordinary,
             Preset::OregonWhiteOak,
             Preset::NorwaySpruce,
+            Preset::ScotsPine,
+            Preset::JapaneseMaple,
             Preset::EuropeanBeech,
             Preset::SilverBirch,
+            Preset::WeepingWillow,
+            Preset::YoshinoCherry,
             Preset::DatePalm,
             Preset::Telperion,
             Preset::Laurelin,
@@ -702,7 +706,7 @@ mod tests {
                 assert_eq!(&t.nrm[..3], &normals[v * 3..v * 3 + 3]);
             }
 
-            // For EVERY l >= 1 across ALL 8 presets (nested AND disjoint, including
+            // For EVERY l >= 1 across all presets (nested AND disjoint, including
             // NorwaySpruce's far envelope <-> mid needles <-> coarse needles):
             // - At lod_morph = 0.0: surviving triangles equal raw levels[l] identically.
             // - At lod_morph = 1.0: surviving triangles equal raw levels[l - 1] identically.

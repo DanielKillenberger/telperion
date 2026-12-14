@@ -27,8 +27,12 @@ use crate::{
 
 use super::{canvas_format, canvas_view, compile_programs, frame_of, growing::parsed, js_error};
 
+/// Picking, cutting and felling trees.
+mod felling;
 /// Streamed trees and their Hero meshes (R3, R5).
 mod streaming;
+/// The Web Worker side: sessions, simulation steps and display packs.
+mod worker;
 
 /// Maximum GPU submissions allowed in flight simultaneously on the browser
 /// swapchain: double-buffered pipelining prevents Chromium `on_submitted_work_done`
@@ -360,7 +364,10 @@ impl WebForestRenderer {
         let specs = landscape::landscape_specs(tree_count as usize);
         let terrain = landscape::landscape_terrain(&specs);
         let mut live = self.borrow()?;
-        live.forest.set_terrain(Some(&terrain)).map_err(js_val)
+        live.forest.set_terrain(Some(&terrain)).map_err(js_val)?;
+        live.forest
+            .set_ground_height(Some(Box::new(landscape::terrain_height)));
+        Ok(())
     }
 
     /// Removes sculpted terrain and restores the flat ground disc.
@@ -368,6 +375,7 @@ impl WebForestRenderer {
     pub fn clear_terrain(&self) {
         if let Ok(mut live) = self.borrow() {
             let _ = live.forest.set_terrain(None);
+            live.forest.set_ground_height(None);
         }
     }
 

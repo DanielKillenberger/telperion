@@ -40,6 +40,7 @@ struct ForestTreeGpu {
     curve_shape: vec4<f32>,
     wind_meta: vec4<f32>,
     shadow_meta: vec4<f32>,
+    fell: vec4<f32>,
 };
 
 struct Point {
@@ -172,6 +173,99 @@ fn find_job(tid: u32) -> u32 {
     return lo;
 }
 
+// How a felled tree's cut meets one segment (`forest-physical-felling`).
+const FELL_STUMP: u32 = 1u;  // rooted wood below the cut
+const FELL_UPPER: u32 = 2u;  // turns with the fallen tree
+const FELL_GONE: u32 = 4u;   // cleared with the fallen log
+const FELL_CAP_P0: u32 = 8u; // its first end is the cut's face
+const FELL_CAP_P1: u32 = 16u; // its last end is the cut's face
+// A stump's wood ends this far under the cut, so no vertex of it reads as
+// above it.
+const FELL_STUMP_GAP: f32 = 1e-4;
+
+struct FellSegment {
+    kind: u32,
+    p0: Point,
+    p1: Point,
+    // The span of the trunk that crosses the cut, low end to high: the
+    // stump under it and the wood over it are sawn along the same line.
+    across: vec3<f32>,
+};
+
+// The point at height `cut` on the span from `low` up to `high`, in
+// `high`'s frame.
+fn point_at_cut(low: Point, high: Point, cut: f32) -> Point {
+    let t = clamp((cut - low.centre.y) / (high.centre.y - low.centre.y), 0.0, 1.0);
+    var p = high;
+    p.centre = mix(low.centre, high.centre, t);
+    p.radius = mix(low.radius, high.radius, t);
+    p.along = mix(low.along, high.along, t);
+    return p;
+}
+
+// A standing tree's segment is its own. Of a felled tree, the trunk and
+// roots under the cut stay as the stump and end on the cut's face; all
+// other wood turns with the tree, the trunk's first span above the cut
+// starting on that face.
+fn fell_segment(seg: CurveSegment, fell: vec4<f32>) -> FellSegment {
+    var out: FellSegment;
+    out.kind = 0u;
+    out.p0 = load_point(seg.p0);
+    out.p1 = load_point(seg.p0 + 1u);
+    out.across = out.p1.centre - out.p0.centre;
+    if (!fell_cut(fell)) {
+        return out;
+    }
+    let cut = fell.w;
+    let rooted = (seg.flags & (FLAG_ROOT | FLAG_TRUNK | FLAG_SURFACE_ROOT)) != 0u;
+    if (rooted && min(out.p0.centre.y, out.p1.centre.y) < cut) {
+        out.kind = FELL_STUMP;
+        if (out.p1.centre.y >= cut) {
+            out.p1 = point_at_cut(out.p0, out.p1, cut);
+            out.kind |= FELL_CAP_P1;
+        } else if (out.p0.centre.y >= cut) {
+            out.across = -out.across;
+            out.p0 = point_at_cut(out.p1, out.p0, cut);
+            out.kind |= FELL_CAP_P0;
+        }
+        return out;
+    }
+    if (fell_cleared(fell)) {
+        out.kind = FELL_GONE;
+        return out;
+    }
+    out.kind = FELL_UPPER;
+    if ((seg.flags & FLAG_TRUNK) != 0u && seg.p0 > 0u) {
+        // The point before is the same trunk's when the run between them
+        // is as long as they are apart.
+        let below = load_point(seg.p0 - 1u);
+        let run = out.p0.along - below.along;
+        let apart = distance(below.centre, out.p0.centre);
+        if (below.centre.y < cut && run > 0.0 && abs(apart - run) < 0.1 * run + 1e-3) {
+            out.across = out.p0.centre - below.centre;
+            out.p0 = point_at_cut(below, out.p0, cut);
+            out.kind |= FELL_CAP_P0;
+        }
+    }
+    return out;
+}
+
+// A segment's two ends in the world, a fallen tree's turned on its hinge.
+fn segment_world(fs: FellSegment, tree: ForestTreeGpu) -> array<vec3<f32>, 2> {
+    var c0 = fs.p0.centre;
+    var c1 = fs.p1.centre;
+    if ((fs.kind & FELL_UPPER) != 0u) {
+        c0 = fell_point(c0, tree.fell);
+        c1 = fell_point(c1, tree.fell);
+    }
+    let sin_y = tree.sin_cos_mat_h.x;
+    let cos_y = tree.sin_cos_mat_h.y;
+    return array<vec3<f32>, 2>(
+        rotate_y(c0, sin_y, cos_y) + tree.pos_yaw.xyz,
+        rotate_y(c1, sin_y, cos_y) + tree.pos_yaw.xyz,
+    );
+}
+
 @compute @workgroup_size(256)
 fn count_segments(
     @builtin(workgroup_id) group: vec3<u32>,
@@ -184,15 +278,16 @@ fn count_segments(
     let job_id = find_job(tid);
     let job = jobs[job_id];
     let seg = segments[job.first_seg + (tid - job.out_offset)];
-    let p0 = load_point(seg.p0);
-    let p1 = load_point(seg.p0 + 1u);
+    let tree = trees[min(job.tree_id, cfg.max_trees - 1u)];
+    let fs = fell_segment(seg, tree.fell);
+    let p0 = fs.p0;
+    let p1 = fs.p1;
     let span = p1.centre - p0.centre;
-    if (dot(span, span) < 1e-10) {
+    if (dot(span, span) < 1e-10 || fs.kind == FELL_GONE) {
         work[tid].counts_job = vec2<u32>(0u, job_id);
         return;
     }
 
-    let tree = trees[min(job.tree_id, cfg.max_trees - 1u)];
     let is_fine = (seg.flags & FLAG_FINE_TWIG) != 0u;
     let detail_scale = select(1.0, clamp(tree.wind_meta.w, 0.0, 1.0), is_fine);
     if (is_fine && detail_scale <= 1e-4) {
@@ -200,10 +295,9 @@ fn count_segments(
         return;
     }
 
-    let sin_y = tree.sin_cos_mat_h.x;
-    let cos_y = tree.sin_cos_mat_h.y;
-    let wp0 = rotate_y(p0.centre, sin_y, cos_y) + tree.pos_yaw.xyz;
-    let wp1 = rotate_y(p1.centre, sin_y, cos_y) + tree.pos_yaw.xyz;
+    let ends = segment_world(fs, tree);
+    let wp0 = ends[0];
+    let wp1 = ends[1];
     let world_mid = 0.5 * (wp0 + wp1);
     let half_len = 0.5 * length(span);
     var br0 = 0.0;
@@ -250,6 +344,7 @@ fn count_segments(
 
     var verts = 0u;
     var indices = 0u;
+    var job_word = job_id;
     if (!is_root && r_px < RIBBON_CULL_PX &&
         ribbon_weight(max_r, max(ribbon_pixels(wp0), ribbon_pixels(wp1)), is_fine) == 0.0) {
         verts = 0u;
@@ -262,9 +357,17 @@ fn count_segments(
         let s1 = tube_sides(endpoint_r_px(wp1, p1.radius * detail_scale + br1));
         verts = s0 + s1;
         indices = 3u * (s0 + s1);
+        // A cut's face is its end ring again, closed by a fan. The emitter
+        // reads this end's sides from the job word's high byte.
+        if ((fs.kind & (FELL_CAP_P0 | FELL_CAP_P1)) != 0u) {
+            let face = select(s1, s0, (fs.kind & FELL_CAP_P0) != 0u);
+            verts += face;
+            indices += 3u * (face - 2u);
+            job_word |= s0 << 24u;
+        }
     }
     let packed = (verts & 0xFFFFu) | ((indices & 0xFFFFu) << 16u);
-    work[tid].counts_job = vec2<u32>(packed, job_id);
+    work[tid].counts_job = vec2<u32>(packed, job_word);
 }
 
 var<workgroup> scan: array<vec2<u32>, 256>;
@@ -350,6 +453,28 @@ fn scan_add(
     work[tid].offsets += scan_blocks[group.x + group.y * cfg.row_groups];
 }
 
+// The felling state of the segment being emitted: the heights its wood is
+// held between (a stump's under the cut, the butt of the fallen tree over
+// it), the bit that turns a fallen tree's wood, and the way a cut's face
+// looks (`0` off a face).
+var<private> fell_floor: f32 = -1e30;
+var<private> fell_ceiling: f32 = 1e30;
+var<private> fell_hinged: u32 = 0u;
+var<private> fell_face: f32 = 0.0;
+// The ring being emitted, where it is a cut's: each vertex slides along the
+// trunk by `fell_slide` a metre of height to the height `fell_plane`, so a
+// saw's level cut ends a leaning trunk too. Zero off a cut.
+var<private> fell_slide: vec3<f32> = vec3<f32>(0.0);
+var<private> fell_plane: f32 = 0.0;
+
+// What carries a point of a trunk running along the span `across` one metre
+// up: along the trunk, or straight up where it runs too level to follow
+// to a height.
+fn fell_slide_along(across: vec3<f32>) -> vec3<f32> {
+    let steep = abs(across.y) > 0.2 * length(across);
+    return select(vec3<f32>(0.0, 1.0, 0.0), across / across.y, steep);
+}
+
 fn write_vertex(
     at: u32,
     pos: vec3<f32>,
@@ -362,18 +487,22 @@ fn write_vertex(
     local_limb: u32,
 ) {
     let b = at * VERTEX_FLOATS;
-    let y = select(pos.y, 0.0, clear && pos.y < 0.0);
-    out_vertices[b + 0u] = pos.x;
+    let on = pos + fell_slide * (fell_plane - pos.y);
+    let y = clamp(select(on.y, 0.0, clear && on.y < 0.0), fell_floor, fell_ceiling);
+    let face = fell_face != 0.0;
+    let n = select(nrm, vec3<f32>(0.0, fell_face, 0.0), face);
+    out_vertices[b + 0u] = on.x;
     out_vertices[b + 1u] = y;
-    out_vertices[b + 2u] = pos.z;
-    out_vertices[b + 3u] = nrm.x;
-    out_vertices[b + 4u] = nrm.y;
-    out_vertices[b + 5u] = nrm.z;
+    out_vertices[b + 2u] = on.z;
+    out_vertices[b + 3u] = n.x;
+    out_vertices[b + 4u] = n.y;
+    out_vertices[b + 5u] = n.z;
     out_vertices[b + 6u] = along;
     out_vertices[b + 7u] = angle;
-    out_vertices[b + 8u] = radius;
+    // A cut's face carries its radius negated (`forest_wood.wgsl`).
+    out_vertices[b + 8u] = select(radius, -radius, face);
     out_vertices[b + 9u] = bitcast<f32>(tree_id);
-    out_vertices[b + 10u] = bitcast<f32>(local_limb);
+    out_vertices[b + 10u] = bitcast<f32>(local_limb | fell_hinged);
 }
 
 fn emit_ribbon_end(
@@ -593,11 +722,19 @@ fn emit_segments(
     let v_dst = v_base + v_off;
     let i_dst = i_base + i_off;
 
-    let job = jobs[count_rec.y];
+    let job = jobs[count_rec.y & 0xFFFFFFu];
     let seg = segments[job.first_seg + (tid - job.out_offset)];
-    let p0 = load_point(seg.p0);
-    let p1 = load_point(seg.p0 + 1u);
     let tree = trees[min(job.tree_id, cfg.max_trees - 1u)];
+    let fs = fell_segment(seg, tree.fell);
+    let p0 = fs.p0;
+    let p1 = fs.p1;
+    let upper = (fs.kind & FELL_UPPER) != 0u;
+    let face_p0 = (fs.kind & FELL_CAP_P0) != 0u;
+    let faced = (fs.kind & (FELL_CAP_P0 | FELL_CAP_P1)) != 0u;
+    fell_hinged = select(0u, FELL_HINGED, upper);
+    fell_ceiling = select(1e30, tree.fell.w - FELL_STUMP_GAP, (fs.kind & FELL_STUMP) != 0u);
+    fell_floor = select(-1e30, tree.fell.w, upper && faced);
+    fell_plane = select(fell_ceiling, fell_floor, upper);
     let is_root = (seg.flags & FLAG_ROOT) != 0u;
     let is_trunk = (seg.flags & FLAG_TRUNK) != 0u;
     let is_fine = (seg.flags & FLAG_FINE_TWIG) != 0u;
@@ -611,8 +748,9 @@ fn emit_segments(
 
     let sin_y = tree.sin_cos_mat_h.x;
     let cos_y = tree.sin_cos_mat_h.y;
-    let wp0 = rotate_y(p0.centre, sin_y, cos_y) + tree.pos_yaw.xyz;
-    let wp1 = rotate_y(p1.centre, sin_y, cos_y) + tree.pos_yaw.xyz;
+    let ends = segment_world(fs, tree);
+    let wp0 = ends[0];
+    let wp1 = ends[1];
 
     if (v_cnt == RIBBON_VERTS) {
         let w_span = wp1 - wp0;
@@ -624,12 +762,17 @@ fn emit_segments(
         );
         let dist = length(wp0 + w_span * t_near - cfg.eye.xyz);
         let r_px = (max(r0, r1) * cfg.forward.w) / max(dist, cfg.eye.w);
-        let local_eye = rotate_y(
+        var local_eye = rotate_y(
             cfg.eye.xyz - tree.pos_yaw.xyz,
             -sin_y,
             cos_y,
         );
-        let local_forward = rotate_y(cfg.forward.xyz, -sin_y, cos_y);
+        var local_forward = rotate_y(cfg.forward.xyz, -sin_y, cos_y);
+        if (upper) {
+            // A fallen tree's ribbons face the eye as its rest frame sees it.
+            local_eye = fell_rest_point(local_eye, tree.fell);
+            local_forward = fell_rest_direction(local_forward, tree.fell);
+        }
         let taper = select(smoothstep(RIBBON_CULL_PX, RIBBON_FULL_PX, r_px), 1.0, is_root);
         emit_ribbon_end(p0, r0, taper, is_fine, ribbon_pixels(wp0), tg, local_eye, local_forward, v_dst, clear, job.tree_id, local_limb);
         emit_ribbon_end(p1, r1, taper, is_fine, ribbon_pixels(wp1), tg, local_eye, local_forward, v_dst + 3u, clear, job.tree_id, local_limb);
@@ -675,8 +818,13 @@ fn emit_segments(
     }
     let r_px0 = endpoint_r_px(wp0, r0 + br0);
     let r_px1 = endpoint_r_px(wp1, r1 + br1);
-    let s0 = min(tube_sides(r_px0), v_cnt - 1u);
-    let s1 = max(v_cnt - s0, 1u);
+    var s0 = min(tube_sides(r_px0), v_cnt - 1u);
+    var s1 = max(v_cnt - s0, 1u);
+    if (faced) {
+        // The count pass sized both rings and the face's copy of one.
+        s0 = count_rec.y >> 24u;
+        s1 = select((v_cnt - s0) / 2u, v_cnt - 2u * s0, face_p0);
+    }
     let f0 = ortho_frame(p0, tg);
     let f1 = ortho_frame(p1, tg);
     let slope = clamp((r1 - r0) / max(p1.along - p0.along, 1e-4), -2.0, 2.0);
@@ -694,7 +842,34 @@ fn emit_segments(
     let phase0 = TAU * twist_rate * (p0.along * inv_h);
     let phase1 = TAU * twist_rate * (p1.along * inv_h);
 
+    // The end on a cut is a ring in the cut's plane, the other the trunk's
+    // own. Stump and butt slide along the one span that crossed the cut,
+    // so the two faces are the same ring where the trunk bends over it.
+    let slide = fell_slide_along(fs.across);
+    fell_slide = select(vec3<f32>(0.0), slide, faced && face_p0);
     emit_ring_vertices(p0, r0, f0, slope, s0, flute_d0, lobes, phase0, v_dst, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
+    fell_slide = select(vec3<f32>(0.0), slide, faced && !face_p0);
     emit_ring_vertices(p1, r1, f1, slope, s1, flute_d1, lobes, phase1, ring1, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
     emit_zipper(i_dst, v_dst, s0, ring1, s1);
+    if (!faced) {
+        return;
+    }
+    // The cut's face: that ring once more and a fan across it, level as
+    // the saw left it. A stump's looks up, the fallen tree's butt down.
+    let face = ring1 + s1;
+    fell_slide = slide;
+    fell_face = select(1.0, -1.0, upper);
+    var sides = s1;
+    if (face_p0) {
+        sides = s0;
+        emit_ring_vertices(p0, r0, f0, slope, s0, flute_d0, lobes, phase0, face, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
+    } else {
+        emit_ring_vertices(p1, r1, f1, slope, s1, flute_d1, lobes, phase1, face, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
+    }
+    let fan = i_dst + 3u * (s0 + s1);
+    for (var k = 1u; k + 1u < sides; k++) {
+        out_indices[fan + 3u * (k - 1u)] = face;
+        out_indices[fan + 3u * (k - 1u) + 1u] = face + k;
+        out_indices[fan + 3u * (k - 1u) + 2u] = face + k + 1u;
+    }
 }

@@ -68,8 +68,9 @@ pub use curve::{viewer as curve_viewer, CurveReport};
 pub use device::{Gpu, RenderError, Result};
 pub use encoder::{Encoder, Recorded};
 pub use forest::{
-    landscape, ForestMemory, ForestRenderer, ForestStats, ForestTier, TerrainMesh, TierPolicy,
-    TreePlacement, UndergrowthData, UndergrowthInstance,
+    landscape, FellCut, FellSphere, FellState, FellingSummary, ForestMemory, ForestRenderer,
+    ForestStats, ForestTier, GroundHeight, TerrainMesh, TierPolicy, TreeFell, TreePick,
+    TreePlacement, UndergrowthData, UndergrowthInstance, DEFAULT_CUT_HEIGHT_M,
 };
 pub use pair::{pair_offset, pair_pose};
 pub use scene::{
