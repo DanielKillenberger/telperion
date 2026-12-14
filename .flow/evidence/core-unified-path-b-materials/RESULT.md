@@ -12,7 +12,7 @@ Base revision: `d834c24606ed2792fe76289b79782aa819364d16` (`origin/master`)
   - `naga` WGSL -> HLSL SM6 transpiler emitting `plugins/unreal/Telperion/Shaders/Private/TelperionMaterialMath.ush`, enforced by CI drift-guard unit test `ue5_material_math_ush_matches_canonical_wgsl_without_drift`.
 - **`crates/telperion-render`**: Consumes canonical WGSL sources, shared shader math, and input packers from `telperion-materials` (`default-features = false`), deleting duplicated `bark_bake.wgsl`, `leaf_bake.wgsl`, `material_bake.wgsl`, and `transmission.wgsl`.
 - **`crates/telperion-ffi`**: 100% ABI v1 backward-compatible additive exports for runtime CPU map synthesis (`telperion_bake_bark_maps`, `telperion_bake_leaf_maps`, `telperion_baked_maps_view`, `telperion_baked_maps_free`), per-vertex wood radii + volumetric `sky_visibility` (`telperion_mesh_wood_attributes`), per-instance foliage volumetric `sky_visibility` (`telperion_mesh_foliage_attributes`), and full continuous Path B parameters + hashes (`telperion_mesh_material_params_v2`).
-- **`plugins/unreal/Telperion`**: Registers `/Plugin/Telperion` virtual shader directory (`PostConfigInit` + `OnPostEngineInit`), includes `/Plugin/Telperion/Private/TelperionMaterialMath.ush`, synthesizes & weak-caches runtime 1024² linear RGBA8 mip-chain `UTexture2D` bark & leaf atlases per 64-bit parameter hash (**zero static bitmaps on disk** — reuses the existing float32 identity limb-pose kinematics LUT as linear compile placeholder), wires canonical `bark_age_eval` + POM + directional light-ray horizon self-shadowing (`bark_horizon_step`/`bark_horizon_shade` via `SkyAtmosphereLightDirection`) + `fwidth`-clamped micro-fibre + lichen rosettes + girth-gated 3D trunk silhouette displacement on bark, and wires `BLEND_Masked` 1024² SDF palmate/lobed cutouts + bullation/venation normals + dual-lobe `cuticle_glint` & `leaf_sheen` + slab-refraction `leaf_scatter` SSS + volumetric `sky_visibility` on foliage. Re-cooked all 3 `.uasset` assets on UE 5.9 (`M_TelperionDefaultBark`, `M_TelperionDefaultFoliage`, `T_TelperionIdentityLimbPose`), with automatic legacy `/Game/TelperionDefaults/` upgrade detection for UE 5.4–5.8.
+- **`plugins/unreal/Telperion`**: Registers `/Plugin/Telperion` virtual shader directory (`PostConfigInit` + `OnPostEngineInit`), includes `/Plugin/Telperion/Private/TelperionMaterialMath.ush`, synthesizes & weak-caches runtime 1024² linear RGBA8 mip-chain `UTexture2D` bark & leaf atlases per 64-bit parameter hash (**zero static bitmaps on disk** — reuses the existing float32 identity limb-pose kinematics LUT as linear compile placeholder), wires canonical `bark_age_eval` + POM + `fwidth`-clamped micro-fibre + lichen rosettes + clean matte bark PBR (`OutRoughness` in `[0.78, 0.98]`, `OutSpecular <= 0.38`, `OutAO` in `[0.55, 1.0]`, clean `BaseColor` without baked `dirSelfShadow`, `AtmosphericLightVector` sun orientation) + girth-gated 3D trunk silhouette displacement on bark, and wires `BLEND_Masked` 1024² SDF palmate/lobed cutouts + bullation/venation normals + physical dielectric cuticle reflectance (`cuticleF0 / 0.08`, zero double-Fresnel sheen injection) & natural leaf roughness (`[0.48, 0.94]`) + Beer-Lambert chlorophyll-absorbed transmittance albedo `OutSSS` + volumetric `sky_visibility` on foliage. Re-cooked all 3 `.uasset` assets on UE 5.9 (`M_TelperionDefaultBark`, `M_TelperionDefaultFoliage`, `T_TelperionIdentityLimbPose`), with automatic legacy `/Game/TelperionDefaults/` upgrade detection for UE 5.4–5.8.
 
 ## Verification Measurements
 
@@ -38,14 +38,17 @@ Serialized via `flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~impl
 | Gate | Status | Measured |
 |---|---|---|
 | Material Slot & Shadow Flags | **PASS** | `leaf_idx=0`, `cherry_leaf_idx=0`, `cherry_flower_idx=0` (120 flowers), `maple_leaf_idx=0` (6,550 leaves at Age 20), `cast_shadow=True`, `wpo=True` |
-| Oak Leaf Shadow A/B Proof | **PASS** | `darkened_ground=16.35%` (>=5%), `footprint_luma_drop=86.00%` (>=20%) |
-| Oak Bark Texture & Relief | **PASS** | `coverage=39.8%`, `std_norm=1.155` (>=0.14), `grad_norm=0.388` (>=0.14), `p90-p10=0.222` (>=0.06) |
-| Oak Bark Directional Horizon | **PASS** | `trunk_px=132,215`, `mean_abs_luma_diff=0.119` (>=0.04) across +95° sun azimuth rotation |
-| Oak Canopy Outward Shading | **PASS** | `leaf_cov=31.1%` (>=12%), `mean_luma=0.250` (>=0.08), `p90-p10=0.573` (>=0.10) |
-| Japanese Maple (Age 20) SDF & Shadows | **PASS** | `leaf_cov=20.0%`, `bg_gaps=47.1%`, `p90-p10=0.273`, `shadow_ground=21.89%` (`drop=32.4%`), **`60.4 FPS`** (`16.55 ms`) |
-| Japanese Maple (Age 20) Bark Close-Up | **PASS** | `coverage=47.3%` (>=12%), `mean_luma=0.530`, `std_norm=0.267` (>=0.08), `grad_norm=0.065` (>=0.05) |
-| Frame Health & Zero Magenta | **PASS** | All 11 PNGs `1280×720`, `min_mean_luma=0.197`, `0` magenta pixels |
-| Age-40 Oak Vulkan Performance | **PASS** | **252,472 wood verts, 30,728 leaves**, 120 GPU-synced animated frames, **`67.0 FPS`** (`14.915 ms`), `cpu_tick_ms=2.47 ms` |
+| Oak Leaf Shadow A/B Proof | **PASS** | `darkened_ground=17.58%` (>=5%), `footprint_luma_drop=54.41%` (>=20%) |
+| Oak Bark Texture & Relief | **PASS** | `coverage=57.9%`, `mean_luma=0.138`, `std_norm=0.647` (>=0.14), `grad_norm=0.216` (>=0.14), `p90-p10=0.240` (>=0.06) |
+| Oak Bark Directional Response | **PASS** | `trunk_px=202,246`, `mean_abs_luma_diff=0.072` (>=0.04) across +95° sun azimuth rotation |
+| Oak Canopy Outward Shading | **PASS** | `leaf_cov=61.8%` (>=12%), `mean_luma=0.259` (>=0.08), `p90-p10=0.234` (>=0.10) |
+| Japanese Maple (Age 20) SDF & Shadows | **PASS** | `leaf_cov=60.5%`, `bg_gaps=26.0%`, `p90-p10=0.190`, `shadow_ground=24.47%` (`drop=41.8%`), **`156.1 FPS`** (`6.40 ms`) |
+| Japanese Maple (Age 20) Bark Close-Up | **PASS** | `coverage=46.0%` (>=12%), `mean_luma=0.442`, `std_norm=0.263` (>=0.08), `grad_norm=0.068` (>=0.05) |
+| Shadow Floor & Neutral Daylight Cast | **PASS** | Oak `mean_y=0.342`, `p10=0.265`, `b_ex=0.031`, `B/R=1.14`; Maple `mean_y=0.338`, `p10=0.299`, `b_ex=0.030`, `B/R=1.14` (fails old broken renders: Oak `y=0.070, B/R=3.44`; Maple `b_ex=0.181, B/R=1.68`) |
+| Bark Shadow Floor (No Obsidian Crush) | **PASS** | Oak `crushed(<0.03)=0.47%` (<=8%), `p10=0.062` (>=0.04); Maple `crushed=0.00%`, `p10=0.253` (fails old broken Oak: `42.65%`, `p10=0.000`) |
+| Foliage No Metallic Wash | **PASS** | Oak `blue=0.00%` (<=1.5%); Maple `blue=0.00%` (<=1.5%), `purple=0.00%` (<=2.0%) (fails old broken renders: Oak `blue=5.97%`, Maple `blue=15.28%, purple=20.29%`) |
+| Frame Health & Zero Magenta | **PASS** | All 11 PNGs `1280×720` (16-bit float `RTF_RGBA16f` + `SCS_FinalToneCurveHDR`), `min_mean_luma=0.258`, `0` magenta pixels |
+| Age-40 Oak Vulkan Performance | **PASS** | **252,472 wood verts, 30,728 leaves**, 120 GPU-synced animated frames, **`75.9 FPS`** (`13.168 ms`), `cpu_tick_ms=2.02 ms` |
 
 ## Visual Inspection Contact Sheets
 
