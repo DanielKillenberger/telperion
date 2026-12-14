@@ -54,12 +54,19 @@ fn to_yup(p: V3) -> Vec3 {
 const COARSE_COLLAPSE_REACH: f64 = 0.36;
 
 /// Adaptive internode step count for a full-detail primary shoot.
-/// `step_length` stays strictly below `COARSE_COLLAPSE_REACH` (`0.33 m <= 0.36 m`)
-/// across all valid `(reach_extra, evergreen)` combinations so adaptive stepping
-/// never drops below the calibrated `0.36 m` reference step count.
+/// `step_length` stays strictly below `COARSE_COLLAPSE_REACH` (`<= 0.33 m < 0.36 m`)
+/// across all non-negative `reach_extra` (including the catalogue maximum `twig_reach_m = 5.0`)
+/// and `evergreen in [0, 1]` via smooth hyperbolic saturation, so adaptive stepping
+/// never drops below the calibrated `0.36 m` reference step count and imposes no
+/// upper cap on growth.
 #[inline]
 fn adaptive_twig_steps(len: f64, reach_extra: f64, evergreen: f64) -> usize {
-    let step_length = 0.19 + 0.075 * reach_extra * (1.0 - evergreen) + 0.14 * evergreen;
+    let reach_blend = if reach_extra > 0.0 {
+        reach_extra / (reach_extra + 1.25)
+    } else {
+        0.0
+    };
+    let step_length = 0.19 + 0.14 * (reach_blend * (1.0 - evergreen) + evergreen);
     let raw = (len / step_length).round() as usize;
     let min_steps = if evergreen < 0.5 && len >= 0.46 { 3 } else { 2 };
     if raw < min_steps {
@@ -1103,13 +1110,14 @@ mod fork_density_tests {
     #[test]
     fn expected_fork_density_is_conserved_across_shoot_lengths() {
         let base_probs = [0.60, 0.85, 0.90, 0.94];
-        // Both on-grid and off-grid shoot lengths, including 0.72 m, 0.78 m,
-        // 0.80 m, 0.95 m, and long shoots > 1.44 m with no upper step cap.
+        // Both on-grid and off-grid shoot lengths across the full supported
+        // `twig_reach_m` range up to the 5.0 m maximum (`reach_extra = 4.2`),
+        // with no upper step cap.
         let lengths = [
-            0.24, 0.36, 0.50, 0.72, 0.78, 0.80, 0.95, 1.08, 1.25, 1.44, 2.16,
+            0.24, 0.36, 0.50, 0.72, 0.78, 0.80, 0.95, 1.08, 1.25, 1.44, 2.16, 5.0,
         ];
         for &evergreen in &[0.0, 0.5, 0.95, 1.0] {
-            for &reach_extra in &[0.0, 0.5, 1.0] {
+            for &reach_extra in &[0.0, 0.5, 1.0, 4.2] {
                 for &len in &lengths {
                     let n_steps = adaptive_twig_steps(len, reach_extra, evergreen);
                     let ref_steps = ((len / COARSE_COLLAPSE_REACH).round() as usize).max(2);
