@@ -61,7 +61,9 @@ fn relief(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec3f {
     let grit = band(uv, vec2f(213,197), pixel);
     let drift = 0.032*coarse + 0.011*band(uv,vec2f(15,10),pixel)
         + 0.0025*chips + 0.00035*grit;
-    let q = uv + vec2f(drift, 0.041*band(uv,vec2f(6,4),pixel) + 0.003*chips);
+    // Tear the edges at millimetre scale without bending entire plates.
+    let splinters = band(uv, vec2f(119, 61), pixel);
+    let q = uv + vec2f(drift + 0.0016*splinters, 0.041*band(uv,vec2f(6,4),pixel) + 0.003*chips + 0.002*grit);
     let spine = band(q,vec2f(12,4),pixel);
     let forks = band(q,vec2f(49,13),pixel);
     let main = plate(q,vec2f(9,3));
@@ -87,7 +89,17 @@ fn relief(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec3f {
     let loose = p.z.w + (1.0 - p.z.w)*p.x.z;
     let skin = loose*long*smoothstep(0.0,0.002,p.x.x);
     let curl = smoothstep(0.18,0.49,crosscut) - 1.45*smoothstep(0.44,0.68,crosscut);
-    let bark = smoothstep(0.0,0.02,p.x.x) * ((ridge+plates)*(1.0-0.97*loose)
+    // A broken slit inside the broad bevel and a lifted, undercut
+    // margin on smaller flakes. Average the narrow cut out before
+    // the shoulder, keeping the low-frequency silhouette intact.
+    let slit = (1.0 - smoothstep(0.012,0.10,main.x)) * retained(140.0*size);
+    let fracture = smoothstep(-0.6,0.28,forks + 0.4*chips);
+    let scale_edge = split.x + 0.035*splinters;
+    let lip = smoothstep(0.02,0.11,scale_edge) - smoothstep(0.11,0.29,scale_edge);
+    let flakes = (lip * (0.36 + split.y) - (1.0 - smoothstep(0.0,0.08,scale_edge)))
+        * retained(191.0*size);
+    let broken = scales * (0.11*flakes - 0.19*slit*(0.35 + 0.65*fracture));
+    let bark = smoothstep(0.0,0.02,p.x.x) * ((ridge+plates+broken)*(1.0-0.97*loose)
         + skin*curl*retained(43.0*size)*0.24);
     let fibre = mix(band(q,vec2f(237,53),pixel),band(q,vec2f(127,29),pixel),
         p.y.w/(0.005+p.y.w));
@@ -107,7 +119,21 @@ fn relief(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec3f {
     let paper = band(uv + vec2f(0,0.004*coarse),vec2f(8,31),pixel);
     let dashes = loose * (0.67*smoothstep(0.26,0.80,stripe)*retained(102.0*size)
         + 1.45*smoothstep(0.24,0.67,paper)*retained(32.0*size));
-    return vec3f(bark+0.075*grain, grain - 0.36*dashes - 0.34*skin*tear,
+    // Split bundles into individual vertical fibres. Pores cut
+    // across them and leave a thin raised rim on peeling skins.
+    let strand = band(run + vec2f(0.001*forks,0), vec2f(383,71), pixel);
+    let threads = amount * (0.86*fibre + 0.92*strand + 0.33*splinters);
+    // Split the exposed face where a dry scale starts to come loose.
+    // A few splinters remain attached across the cut.
+    let split_line = abs(forks + 0.24*splinters + 0.14*strand);
+    let split_mask = (1.0 - smoothstep(0.01,0.17,split_line)) * smoothstep(-0.5,0.4,chips);
+    let dry = scales * smoothstep(0.0,0.02,p.x.x) * (1.0-loose) * retained(342.0*size);
+    let fray = dry * (0.27*strand + 0.16*grit + 0.045 - 0.78*split_mask);
+    let pore = stripe + 0.11*grit;
+    let rim = smoothstep(0.22,0.40,pore) - 1.65*smoothstep(0.40,0.57,pore);
+    let rolled = loose * rim * retained(190.0*size);
+    return vec3f(bark + 0.075*grain + 0.023*threads + 0.023*rolled,
+        grain + threads + fray + 0.23*rolled - 0.36*dashes - 0.34*skin*tear,
         (0.43*chips + 0.44*grit + 0.24*fibre*p.z.x*p.y.w/(0.001+p.y.w))
             * smoothstep(0.0,0.002,p.x.x+p.y.w*p.z.x));
 }
@@ -126,15 +152,16 @@ fn bark_texel(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
         relief(uv + dy, footprint, p).x - relief(uv - dy, footprint, p).x);
     // The narrow lips cannot keep their full slope beyond the base
     // texel. Preserve broad relief and fade the steep component first.
-    let resolved = 1.0 - smoothstep(1.0, 4.0, 512.0 * footprint.x);
+    let resolved = 1.0 - smoothstep(1.0, 4.0, 1024.0 * footprint.x);
     let slope = mix(0.0068, 0.0060, resolved);
     let normal = normalize(vec3f(-slope * gradient / (footprint * vec2f(0.36, 0.48)), 1.0));
     let recess = smoothstep(0.04, 0.53, -h.x);
-    let cavity = 1.0 - p.y.z * recess;
+    let pocket = recess * (1.0 - recess);
+    let cavity = 1.0 - p.y.z * (recess + 0.45*pocket);
     // Crossfade two fixed patch scales. Each octave returns to its
     // own areal mean once its outline is smaller than a pixel.
-    let flecks = -band(uv, vec2f(34,42), footprint) + 0.15 * h.z;
-    let islands = -band(uv, vec2f(7,9), footprint) + 0.15 * h.z;
+    let flecks = -band(uv, vec2f(34,42), footprint) + 0.15 * h.z + 0.16*pocket;
+    let islands = -band(uv, vec2f(7,9), footprint) + 0.15 * h.z + 0.16*pocket;
     let coverage = p.z.z * p.z.y / (0.008 + p.z.y);
     // The small high-contrast colonies appear first, then spread.
     let cover = mix(colony(flecks, coverage, retained(52.0 * footprint.x)),
@@ -144,7 +171,7 @@ fn bark_texel(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
     // The mature endpoint of roughness. Only the draw knows how much
     // of that endpoint this part of the tree has actually reached.
     let rough = p.y.x + p.y.y * (recess * (0.5 + 0.5 * p.x.w * smoothstep(0.0,0.002,p.x.x))
-        - 1.4 * h.x + 0.36 * h.y);
+        - 1.65 * h.x + 0.36 * h.y + 0.4*pocket);
     let centre = 128.0 / 255.0;
     return SurfacePair(vec4f(centre + normal.xy * (127.0 / 255.0), centre + h.x, cavity),
         vec4f(rough, lichen, centre + 0.5 * h.y, centre + 0.5 * micro));
@@ -153,7 +180,7 @@ fn bark_texel(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
 // Integrate slopes and occlusion together. Rebuilding a single normal
 // from the mean height of a cut misses the opposite slopes of its lips.
 fn evaluate(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
-    let count = select(1u, 2u, footprint.x >= 4.0 / 512.0);
+    let count = select(1u, 2u, footprint.x >= 4.0 / 1024.0);
     let step = footprint / f32(count);
     var sum: SurfacePair;
     for (var y = 0u; y < count; y++) {

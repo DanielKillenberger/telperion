@@ -331,7 +331,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     // Slopes too fine for a normal broaden the reflected lobe instead.
     let rough = bark_roughness(sample, mat.bark.w, mat.bark_profile.w,
         mat.bark_detail.w, age, patch_cover, damp);
-    let finish = bark_light(n_lit, in.world, frame, colour, sample,
+    let finish = bark_light(n_lit, in.world, colour, sample,
         rough, mat.bark_extra.x, shadow, patch_cover);
     let reflected = valley_env_radiance(reflect(-to_eye, n_lit), finish.rough);
     let share = sheen(n_lit, to_eye, finish.specular) * (1.0 - 0.85 * finish.rough);

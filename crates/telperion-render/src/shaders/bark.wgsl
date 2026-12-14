@@ -41,7 +41,7 @@ fn bark_relief(radius: f32, ridge: f32) -> f32 {
     // continues to deepen as the girth grows beyond the initial transition.
     let ratio = radius / max(ridge, 0.0001);
     return smoothstep(0.0, 0.0001, ridge) * smoothstep(1.0, 2.5, ratio)
-        * (0.72 + 0.28 * smoothstep(2.5, 20.0, ratio));
+        * (0.67 + 0.33 * smoothstep(2.5, 20.0, ratio));
 }
 
 // Integrate the two diffuse hemispheres and let the shaded side see
@@ -102,8 +102,9 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     let poreContrast = 1.0 - 0.82 * blur;
     let span = max(length(frame.cx), length(frame.cy));
     let kept = 1.0 - smoothstep(0.24, 0.85, span);
+    let last = i32(textureNumLevels(bark_atlas_b)) - 1;
     if (kept <= 0.0) {
-        let mean = textureLoad(bark_atlas_b, vec2i(0), layer, 9);
+        let mean = textureLoad(bark_atlas_b, vec2i(0), layer, last);
         return BarkSample(n, 0.0, 1.0, vec4f(mean.xy, 0.0, 0.0));
     }
     // On the broad face of either projection its neighbour has zero
@@ -120,7 +121,7 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
         detail = mix(detail, textureSampleGrad(bark_atlas_b, bark_repeat, uv.zw, layer, x.zw, y.zw), w);
     }
     if (kept < 1.0) {
-        detail = mix(textureLoad(bark_atlas_b, vec2i(0), layer, 9), detail, kept);
+        detail = mix(textureLoad(bark_atlas_b, vec2i(0), layer, last), detail, kept);
     }
     let centre = 128.0 / 255.0;
     let packed = mix(a, b, w);
@@ -196,8 +197,8 @@ fn bark_intersect(uv: vec4f, ray: vec4f, blend: f32, layer: i32, lod: f32, strid
     let crest = 127.0 / 255.0;
     var gap = crest - bark_ray_height(uv, blend, layer, lod);
     var travel = 0.0;
-    for (var i = 0; i < 13; i++) {
-        let next = min(1.0, travel + stride);
+    for (var i = 0; i < 6; i++) {
+        let next = min(1.0, travel + max(stride, 1.0 / 6.0));
         let residual = crest - next - bark_ray_height(uv - next * ray, blend, layer, lod);
         if (residual <= 0.0) {
             travel = mix(travel, next, gap / max(gap - residual, 1e-6));
@@ -213,8 +214,8 @@ fn bark_horizon(hit: vec4f, light: vec4f, blend: f32, layer: i32, lod: f32,
     travel: f32, cosine: f32) -> f32 {
     let height = 127.0 / 255.0 - travel;
     var horizon = 0.0;
-    for (var i = 1; i <= 4; i++) {
-        let reach = 0.055 * f32(i*i);
+    for (var i = 1; i <= 3; i++) {
+        let reach = 0.075 * f32(i*i);
         let blocker = bark_ray_height(hit + reach * light, blend, layer, lod);
         let excess = blocker - height - reach * cosine;
         horizon = max(horizon, smoothstep(0.025, 0.12 + reach * 0.13, excess));
@@ -239,8 +240,8 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
     let facing = dot(view, n);
     let pixel = max(footprint.x, footprint.y);
     let extent = min(ridge,0.035)*smoothstep(0.015,0.11,radius);
-    let reach = 8.0 + 720.0*extent;
-    let fade = (1.0 - smoothstep(0.64*reach,reach,length(eye)))
+    let distance_to_eye = length(eye);
+    let fade = (1.0 - smoothstep(3.0, 8.0, distance_to_eye))
         * bark_pass(pixel / max(0.0001,0.84*extent))
         * smoothstep(0.13, 0.55, facing);
     if (depth * fade <= 0.0) { return BarkHit(surface, uv, 1.0); }
@@ -254,8 +255,8 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
     // Resolve a physical profile along the ray. Changing its mip with
     // the viewport moves crossings between frames. Only the contrast
     // and projected ray length fade with the pixel.
-    let lod = log2(max(max(1.0, depth / 0.012),2.0*length(eye)));
-    let stride = 1.0 / mix(4.0, 10.0, smoothstep(0.0, 0.015, depth) * bark_pass(length(eye)/12.0));
+    let lod = log2(max(max(1.0, depth / 0.006), 4.0 * distance_to_eye));
+    let stride = 1.0 / mix(4.0, 6.0, fade * smoothstep(0.0, 0.015, depth));
     let travel = bark_intersect(uv, ray, blend, layer, lod, stride);
     let sun = u.sun_direction.xyz;
     let cosine = dot(n, sun);
@@ -326,18 +327,16 @@ fn cork_diffuse(n: vec3f, eye: vec3f, light: vec3f, rough: f32) -> f32 {
 
 struct BarkLight { pigment: vec3f, direct: vec3f, rough: f32, specular: f32 }
 
-fn bark_light(n: vec3f, world: vec3f, frame: BarkFrame, colour: vec3f, sample: BarkSample,
+fn bark_light(n: vec3f, world: vec3f, colour: vec3f, sample: BarkSample,
     roughness: f32, f0: f32, shadow: f32, cover: f32) -> BarkLight {
     let light = u.sun_direction.xyz;
     let eye = u.eye.xyz - world;
     let view = normalize(eye);
-    let axis = frame.dx * frame.sx.x + frame.dy * frame.sy.x;
     let close = 1.0 - smoothstep(24.0, 36.0, length(eye));
     var pigment = colour;
     var rough = roughness;
     var diffuse = 1.0;
     var mirror = f0;
-    var stretch = 1.0;
     if (close > 0.0) {
         let cavity = saturate(-3.5 * sample.height) * close;
         let crest = saturate(4.0 * sample.height) * close;
@@ -349,10 +348,6 @@ fn bark_light(n: vec3f, world: vec3f, frame: BarkFrame, colour: vec3f, sample: B
         rough = mix(rough, 0.99, cavity);
         mirror *= 1.0 - 0.85 * cavity;
         diffuse = mix(1.0, cork_diffuse(n, view, light, rough), close);
-        // A strand catches a longer highlight across its width than along it.
-        let h = light + view;
-        let alignment = dot(axis,h) * inverseSqrt(max(1e-22, dot(axis,axis) * dot(h,h)));
-        stretch += close * crest * (0.04 - 0.2 * alignment * alignment);
     }
     var direct = pigment * diffuse;
     let nl = dot(n, light);
@@ -365,9 +360,13 @@ fn bark_light(n: vec3f, world: vec3f, frame: BarkFrame, colour: vec3f, sample: B
         let nh = saturate(dot(n,h));
         let alpha = max(0.08, rough * rough);
         let d = 1.0 - nh*nh*(1.0-alpha*alpha);
-        let visibility = 0.5 / mix(2.0*nl*nv, nl+nv, alpha);
+        // Height-correlated Smith visibility for GGX. As for the
+        // diffuse term, the light already includes the 1/pi factor.
+        let a2 = alpha * alpha;
+        let lambda = vec2f(nl, nv) * sqrt(a2 + (1.0 - a2) * vec2f(nv*nv, nl*nl));
+        let visibility = 0.5 / max(lambda.x + lambda.y, 1e-6);
         let specular = alpha*alpha * visibility / (d*d);
-        direct = mix(direct, vec3f(specular * stretch), share);
+        direct = mix(direct, vec3f(specular), share);
     }
     return BarkLight(pigment, direct, rough, mirror);
 }
