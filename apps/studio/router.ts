@@ -61,6 +61,7 @@ export interface TreeRoute {
   presetId: string;
   communityId: string | null;
   look: string | null;
+  lookSpecies: string | null;
   tab: SingleTreeTab;
   seed: number;
   age: number;
@@ -77,6 +78,7 @@ export interface BlendRoute {
   weights: number[];
   seed: number;
   wind: number;
+  colliders: boolean;
   panelHidden: boolean;
 }
 
@@ -91,6 +93,8 @@ export interface DecodedRoute {
   route: StudioRoute;
   params: GrowerParams;
   warning: string | null;
+  hasExplicitSeed: boolean;
+  hasExplicitAge: boolean;
 }
 
 export interface TreeBaseline {
@@ -158,12 +162,17 @@ function parseWeights(raw: string | null, count: 2 | 3): number[] {
   return parts.map((n) => n / sum);
 }
 
+function formatWeightNumber(w: number): string {
+  const clamped = Math.max(0, Math.min(1, w));
+  return String(Number(clamped.toFixed(6)));
+}
+
 function formatWeights(weights: readonly number[]): string {
-  return weights.map((w) => String(Math.round(Math.max(0, w) * 1000) / 1000)).join(",");
+  return weights.map(formatWeightNumber).join(",");
 }
 
 function isDefaultTwoWeights(weights: readonly number[]): boolean {
-  return weights.length === 2 && Math.abs(weights[0] - 0.5) < 0.001 && Math.abs(weights[1] - 0.5) < 0.001;
+  return weights.length === 2 && Math.abs(weights[0] - 0.5) < 1e-9 && Math.abs(weights[1] - 0.5) < 1e-9;
 }
 
 function extractOverrides(query: URLSearchParams): Record<string, string> {
@@ -174,7 +183,7 @@ function extractOverrides(query: URLSearchParams): Record<string, string> {
   return overrides;
 }
 
-function applyOverrides(base: GrowerParams, overrides: Record<string, string>): GrowerParams {
+export function applyTraitOverrides(base: GrowerParams, overrides: Record<string, string>): GrowerParams {
   let family = base.family;
   for (const [path, raw] of Object.entries(overrides)) {
     const p = PARAMETERS.find((row) => row.path === path);
@@ -193,8 +202,9 @@ function applyOverrides(base: GrowerParams, overrides: Record<string, string>): 
 }
 
 export function diffTraitOverrides(params: GrowerParams, presetId: string): Record<string, string> {
-  if (params.library) return {};
-  const { family: baseline } = presetToParams(presetById(isPresetId(presetId) ? presetId : DEFAULT_PRESET_ID));
+  const baseline = params.library
+    ? params.preset
+    : presetToParams(presetById(isPresetId(presetId) ? presetId : DEFAULT_PRESET_ID)).family;
   const out: Record<string, string> = {};
   for (const p of PARAMETERS) {
     if (p.path === "/age" || p.path === "/skeleton/seed") continue;
@@ -214,7 +224,30 @@ export function paramsFromTreeRoute(route: TreeRoute): GrowerParams {
     family: { ...base.family, age: route.age },
     seed: route.seed,
   };
-  return applyOverrides(withCore, route.overrides);
+  return applyTraitOverrides(withCore, route.overrides);
+}
+
+export function applyCommunityRouteOverrides(
+  baseline: GrowerParams,
+  route: TreeRoute,
+  explicit: { seed: boolean; age: boolean },
+): { params: GrowerParams; warning: string | null } {
+  const withCore: GrowerParams = {
+    ...baseline,
+    seed: explicit.seed ? route.seed : baseline.seed,
+    family: explicit.age ? { ...baseline.family, age: route.age } : structuredClone(baseline.family),
+  };
+  if (!Object.keys(route.overrides).length) {
+    return { params: withCore, warning: null };
+  }
+  try {
+    return { params: applyTraitOverrides(withCore, route.overrides), warning: null };
+  } catch (error) {
+    return {
+      params: withCore,
+      warning: error instanceof Error ? error.message : String(error),
+    };
+  }
 }
 
 function sanitizeId(raw: string | null): string | null {
@@ -237,13 +270,41 @@ function cleanPathSegments(pathname: string): string[] {
     });
 }
 
+function defaultFallback(warning: string): DecodedRoute {
+  const base = OPENING_PARAMS;
+  return {
+    route: {
+      mode: "tree",
+      presetId: DEFAULT_PRESET_ID,
+      communityId: null,
+      look: null,
+      lookSpecies: null,
+      tab: "Trees",
+      seed: base.seed,
+      age: base.family.age,
+      view: "whole",
+      wind: 0,
+      colliders: false,
+      panelHidden: false,
+      overrides: {},
+    },
+    params: base,
+    warning,
+    hasExplicitSeed: false,
+    hasExplicitAge: false,
+  };
+}
+
 export function decodeRoute(pathname: string, search: string): DecodedRoute {
   const segments = cleanPathSegments(pathname);
   const query = new URLSearchParams(search);
   const warnings: string[] = [];
 
-  // Mode: /two-trees
+  // Mode: /two-trees (exact 1 segment)
   if (segments[0] === "two-trees") {
+    if (segments.length !== 1) {
+      return defaultFallback(`Unknown route: /${segments.join("/")}`);
+    }
     const rawLeft = query.get("left");
     const rawRight = query.get("right");
     const left = isPresetId(rawLeft) ? rawLeft : DEFAULT_PAIR_IDS[0];
@@ -254,12 +315,15 @@ export function decodeRoute(pathname: string, search: string): DecodedRoute {
       route: { mode: "two-trees", pair: [left, right] },
       params: OPENING_PARAMS,
       warning: warnings.length ? warnings.join(" · ") : null,
+      hasExplicitSeed: false,
+      hasExplicitAge: false,
     };
   }
 
-  // Mode: /blend or /tree/<preset-id>/blend
-  const isTreeBlend = segments[0] === "tree" && segments[2] === "blend";
-  if (segments[0] === "blend" || isTreeBlend) {
+  // Mode: /blend (exact 1 segment) or /tree/<preset-id>/blend (exact 3 segments)
+  const isRootBlend = segments[0] === "blend" && segments.length === 1;
+  const isTreeBlend = segments[0] === "tree" && segments.length === 3 && segments[2].toLowerCase() === "blend";
+  if (isRootBlend || isTreeBlend) {
     const pathPreset = isTreeBlend ? segments[1] : null;
     const rawA = query.get("a") ?? pathPreset;
     const rawB = query.get("b");
@@ -274,14 +338,33 @@ export function decodeRoute(pathname: string, search: string): DecodedRoute {
     const weightParts = rawW ? rawW.split(",").length : 0;
     const isThree = rawC !== null || weightParts === 3;
     const weights = parseWeights(rawW, isThree ? 3 : 2);
-    const seed = normalizeSeed(query.get("seed") ?? "") ?? DEFAULT_STUDIO_SEED;
+    const parsedSeed = normalizeSeed(query.get("seed") ?? "");
+    const seed = parsedSeed ?? DEFAULT_STUDIO_SEED;
     const wind = parseWind(query.get("wind"));
+    const colliders = query.get("colliders") === "1";
     const panelHidden = query.get("panel") === "hidden";
     return {
-      route: { mode: "blend", ids: [a, b, c], weights, seed, wind, panelHidden },
+      route: { mode: "blend", ids: [a, b, c], weights, seed, wind, colliders, panelHidden },
       params: { ...OPENING_PARAMS, seed },
       warning: warnings.length ? warnings.join(" · ") : null,
+      hasExplicitSeed: parsedSeed !== null,
+      hasExplicitAge: false,
     };
+  }
+
+  // Reject malformed /blend/* or /tree/* shapes outside valid single-tree routes
+  if (segments[0] === "blend") {
+    return defaultFallback(`Unknown route: /${segments.join("/")}`);
+  }
+  if (segments[0] === "tree") {
+    if (segments.length < 2 || segments.length > 3) {
+      return defaultFallback(`Unknown route: /${segments.join("/")}`);
+    }
+    if (segments.length === 3 && !SLUG_TO_TAB[segments[2].toLowerCase()]) {
+      return defaultFallback(`Unknown route: /${segments.join("/")}`);
+    }
+  } else if (segments.length > 0) {
+    return defaultFallback(`Unknown route: /${segments.join("/")}`);
   }
 
   // Single-tree mode: /, /tree/<preset-id>, /tree/<preset-id>/<panel>, or legacy query params
@@ -291,33 +374,37 @@ export function decodeRoute(pathname: string, search: string): DecodedRoute {
     warnings.push("Invalid tree link");
   }
   const look = query.get("look");
+  let lookSpecies: string | null = null;
 
   let presetId = DEFAULT_PRESET_ID;
   let tab: SingleTreeTab = "Trees";
   let fromLegacySpecies = false;
 
-  if (segments[0] === "tree" && segments[1]) {
+  if (segments[0] === "tree") {
     if (isPresetId(segments[1])) {
       presetId = segments[1];
+      if (look) lookSpecies = segments[1];
     } else {
       warnings.push(`Unknown tree preset: ${segments[1]}`);
     }
     if (segments[2]) {
-      const mapped = SLUG_TO_TAB[segments[2].toLowerCase()];
-      if (mapped) tab = mapped;
+      tab = SLUG_TO_TAB[segments[2].toLowerCase()]!;
     }
-  } else if (segments.length > 0) {
-    warnings.push(`Unknown route: /${segments.join("/")}`);
   } else {
     const queryPreset = query.get("preset");
     const querySpecies = query.get("species");
     if (queryPreset) {
-      if (isPresetId(queryPreset)) presetId = queryPreset;
-      else warnings.push(`Unknown tree preset: ${queryPreset}`);
+      if (isPresetId(queryPreset)) {
+        presetId = queryPreset;
+        if (look) lookSpecies = queryPreset;
+      } else {
+        warnings.push(`Unknown tree preset: ${queryPreset}`);
+      }
     } else if (querySpecies) {
       if (isPresetId(querySpecies)) {
         presetId = querySpecies;
         fromLegacySpecies = true;
+        if (look) lookSpecies = querySpecies;
       } else {
         warnings.push(`Unknown tree preset: ${querySpecies}`);
       }
@@ -333,8 +420,10 @@ export function decodeRoute(pathname: string, search: string): DecodedRoute {
   const preset = presetById(presetId);
   const base = presetToParams(preset);
   const defaultSeed = fromLegacySpecies ? base.seed : DEFAULT_STUDIO_SEED;
-  const seed = normalizeSeed(query.get("seed") ?? "") ?? defaultSeed;
-  const age = normalizeAge(query.get("age") ?? "") ?? base.family.age;
+  const parsedSeed = normalizeSeed(query.get("seed") ?? "");
+  const parsedAge = normalizeAge(query.get("age") ?? "");
+  const seed = parsedSeed ?? defaultSeed;
+  const age = parsedAge ?? base.family.age;
   const view = parseView(query.get("view"));
   const wind = parseWind(query.get("wind"));
   const colliders = query.get("colliders") === "1";
@@ -346,6 +435,7 @@ export function decodeRoute(pathname: string, search: string): DecodedRoute {
     presetId,
     communityId,
     look,
+    lookSpecies,
     tab,
     seed,
     age,
@@ -369,6 +459,8 @@ export function decodeRoute(pathname: string, search: string): DecodedRoute {
     route,
     params,
     warning: warnings.length ? warnings.join(" · ") : null,
+    hasExplicitSeed: parsedSeed !== null,
+    hasExplicitAge: parsedAge !== null,
   };
 }
 
@@ -393,6 +485,7 @@ export function encodeRoute(route: StudioRoute, baseline?: TreeBaseline): string
     if (route.seed !== DEFAULT_STUDIO_SEED) query.set("seed", String(route.seed));
     const windStr = formatWind(route.wind);
     if (windStr) query.set("wind", windStr);
+    if (route.colliders) query.set("colliders", "1");
     if (route.panelHidden) query.set("panel", "hidden");
     const qs = query.toString();
     return qs ? `/blend?${qs}` : "/blend";
@@ -408,21 +501,31 @@ export function encodeRoute(route: StudioRoute, baseline?: TreeBaseline): string
     pathname = "/";
     query.set("tree", route.communityId);
     if (route.tab !== "Trees") query.set("tab", TAB_TO_SLUG[route.tab]);
+  } else if (route.look) {
+    pathname = "/";
+    query.set("look", route.look);
+    if (route.lookSpecies) query.set("species", route.lookSpecies);
+    if (route.tab !== "Trees") query.set("tab", TAB_TO_SLUG[route.tab]);
   } else {
     pathname = route.tab === "Trees" ? `/tree/${presetId}` : `/tree/${presetId}/${TAB_TO_SLUG[route.tab]}`;
   }
 
-  if (route.look) query.set("look", route.look);
   if (route.age !== defaultAge) query.set("age", String(route.age));
-  if (route.seed !== defaultSeed) query.set("seed", String(route.seed));
+  if (route.look) {
+    query.set("seed", String(route.seed));
+  } else if (route.seed !== defaultSeed) {
+    query.set("seed", String(route.seed));
+  }
   if (route.view !== "whole") query.set("view", route.view);
   const windStr = formatWind(route.wind);
   if (windStr) query.set("wind", windStr);
   if (route.colliders) query.set("colliders", "1");
   if (route.panelHidden) query.set("panel", "hidden");
 
-  for (const [path, value] of Object.entries(route.overrides)) {
-    query.set(path, value);
+  if (!route.look) {
+    for (const [path, value] of Object.entries(route.overrides)) {
+      query.set(path, value);
+    }
   }
 
   const qs = query.toString();
@@ -438,6 +541,7 @@ export function routeFromStudioState(input: {
   panelHidden: boolean;
   communityId: string | null;
   look: string | null;
+  lookSpecies?: string | null;
   explorerIds: string[];
   explorerWeights: number[];
   twoTreesPair: readonly [string, string] | null;
@@ -460,6 +564,7 @@ export function routeFromStudioState(input: {
       weights: input.explorerWeights,
       seed: input.params.seed,
       wind: input.wind,
+      colliders: input.colliders,
       panelHidden: input.panelHidden,
     };
   }
@@ -469,6 +574,7 @@ export function routeFromStudioState(input: {
     presetId,
     communityId: input.communityId,
     look: input.look,
+    lookSpecies: input.look ? (input.lookSpecies ?? null) : null,
     tab: input.tab,
     seed: input.params.seed,
     age: input.params.family.age,
@@ -476,7 +582,7 @@ export function routeFromStudioState(input: {
     wind: input.wind,
     colliders: input.colliders,
     panelHidden: input.panelHidden,
-    overrides: diffTraitOverrides(input.params, presetId),
+    overrides: input.look ? {} : diffTraitOverrides(input.params, presetId),
   };
 }
 
@@ -576,7 +682,7 @@ export function createHistorySync(
 
   const commit = (targetUrl: string, mode: HistoryMode) => {
     if (mode === "push") {
-      cancel();
+      flush();
       commitHistory(history, getCurrentUrl(), targetUrl, "push");
       return;
     }

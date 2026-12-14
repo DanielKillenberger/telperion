@@ -137,18 +137,21 @@ export function PairBar({
   two,
   stage,
   onLeave,
+  onStudio,
   onChoose,
   onBeforeCopy,
 }: {
   two: TwoTrees;
   stage: Stage;
   onLeave?: () => void;
+  onStudio?: () => void;
   onChoose?: (side: 0 | 1, id: string) => void;
   onBeforeCopy?: () => void;
 }) {
   const asked = two.asked!;
   const busy = two.status !== null;
   const leave = onLeave ?? two.leave;
+  const studio = onStudio ?? leave;
   const choose = onChoose ?? two.choose;
   const crumbs = buildBreadcrumbs({ route: { mode: "two-trees", pair: [asked[0], asked[1]] }, treeName: "Two Trees" });
   return <header className="glass pair-bar">
@@ -156,7 +159,7 @@ export function PairBar({
       <Icon name="back"/><span>Back<span className="extra"> to Studio</span></span>
     </button>
     <div className="pair-title">
-      <Breadcrumbs items={crumbs} onAction={() => { if (!busy) leave(); }} />
+      <Breadcrumbs items={crumbs} onAction={() => { if (!busy) studio(); }} />
       <span className="pair-names">{two.shown!.map(id => presetOf(id).name).join(" & ")}</span>
     </div>
     {two.status && <span role="status" className="gd-note">{two.status}</span>}

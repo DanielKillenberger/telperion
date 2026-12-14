@@ -26,23 +26,32 @@ export interface LookState {
 /** Opens the page's look, if it names one, through `apply`, which puts a
  *  tree on the dials and its seed in the seed box. `?seed=` wins over the
  *  look's own seed. */
-export function useLook(apply: (params: GrowerParams) => void): LookState {
+export function useLook(
+  apply: (params: GrowerParams, source?: string) => void,
+  routeLook?: { name: string | null; species: string | null; explicitSeed: number | null },
+): LookState {
   const [opened, setOpened] = useState<Opened | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const lookName = routeLook ? routeLook.name : new URLSearchParams(window.location.search).get("look");
+  const lookSpecies = routeLook ? routeLook.species : new URLSearchParams(window.location.search).get("species");
+  const explicitSeed = routeLook
+    ? routeLook.explicitSeed
+    : normalizeSeed(new URLSearchParams(window.location.search).get("seed") ?? "");
+
   useEffect(() => {
-    const query = new URLSearchParams(window.location.search);
-    const name = query.get("look");
-    if (name === null) return;
+    if (lookName === null) {
+      setOpened(null);
+      return;
+    }
     let cancelled = false;
-    fetchLook(name, query.get("species")).then(found => {
+    fetchLook(lookName, lookSpecies).then(found => {
       if (cancelled) return;
       setOpened(found);
-      const asked = normalizeSeed(query.get("seed") ?? "");
-      apply({ ...found.look, seed: asked ?? found.look.seed });
+      apply({ ...found.look, seed: explicitSeed ?? found.look.seed }, `Look ${found.name}`);
     }, (failed: unknown) => { if (!cancelled) setError(failed instanceof Error ? failed.message : String(failed)); });
     return () => { cancelled = true; };
-  }, [apply]);
+  }, [apply, lookName, lookSpecies, explicitSeed]);
 
   return { opened, error, dismiss: () => setError(null) };
 }

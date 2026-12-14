@@ -79,6 +79,7 @@ interface Props {
   setAge(age: number, mode?: "push" | "replace"): void;
   seed: string;
   setSeed(text: string): void;
+  commitSeed?: () => void;
   reroll(): void;
   view: View;
   setView(view: View): void;
@@ -110,7 +111,9 @@ export function Dock(p: Props) {
       <div className="line">
         <label htmlFor="gd-seed">Seed</label>
         <input id="gd-seed" type="text" inputMode="numeric" value={p.seed} aria-invalid={normalizeSeed(p.seed) === null}
-          onChange={e => p.setSeed(e.target.value)} />
+          onChange={e => p.setSeed(e.target.value)}
+          onBlur={() => p.commitSeed?.()}
+          onKeyDown={e => { if (e.key === "Enter") { p.commitSeed?.(); e.currentTarget.blur(); } }} />
         <button onClick={p.reroll}><Icon name="dice"/>Reroll</button>
       </div>
       <div className="line">
