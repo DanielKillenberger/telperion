@@ -141,7 +141,7 @@ fn vertex(
     out.normal = facing;
     out.world = world.xyz;
     out.stalk = select(0.0, 1.0, stalk);
-    // The signed side travels with the blade in a rotated spray.
+    // The signed side travels with the leaf in a rotated spray.
     // Shared coarse triangles can cross the midrib without erasing it.
     out.coord = coord;
     out.leaf = vec4<f32>(offsets, depth_in_crown(placement[3].xyz), leaf_draw_scale);
@@ -159,7 +159,7 @@ fn depth_only(in: Varying) -> @location(0) vec4f { return depth_coverage(in); }
 fn depth_coverage(in: Varying) -> vec4f {
     let uv = vec2f(in.coord.x,0.5+0.5*in.coord.y);
     let field = textureSample(leaf_atlas_b,leaf_clamp,uv,i32(u.atlas_layers.y)).z;
-    let alpha = blade_alpha(field,in.coord,u.crown_shade.z > 0.0);
+    let alpha = leaf_alpha(field,in.coord,u.crown_shade.z > 0.0);
     if (single_sample && alpha < 0.5) { discard; }
     return vec4f(0,0,0,alpha);
 }
@@ -239,7 +239,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         shape = vec4f(vec2f(128.0/255.0), 0.0, thickness/(1.0+thickness));
         surface = vec4f(vec2f(128.0/255.0), 0.0, 0.0);
     }
-    let alpha = blade_alpha(surface.z,in.coord,flower);
+    let alpha = leaf_alpha(surface.z,in.coord,flower);
     if (single_sample && alpha < 0.5) { discard; }
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(geometric),alpha);
@@ -247,13 +247,13 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let width = max(pixel.x,pixel.y);
     let subpixel = leaf_filter(width, surface.w);
     let n = leaf_normal(geometric, in.world, in.coord, shape.xy, select(-1.0,1.0,front), subpixel);
-    let margin = mix(blade_margin(surface.z,u.margin.w), select(u.leaf_colour_detail.w,0.0,flower), smoothstep(0.5,2.0,width));
+    let margin = mix(leaf_margin(surface.z,u.margin.w), select(u.leaf_colour_detail.w,0.0,flower), smoothstep(0.5,2.0,width));
     let fields = leaf_detail_fields(surface);
     let modulation = 1.0 + 0.36*shape.z + 0.60*fields.x + u.leaf_colour_detail.y*fields.y*1.48;
     let hue = mix(u.leaf_variation.x, u.leaf_variation.y, in.leaf.x);
     let brightness = 1.0 + mix(u.leaf_variation.z, u.leaf_variation.w, in.leaf.y);
     let age = (in.leaf.x-0.5)*(u.leaf_variation.w-u.leaf_variation.z);
-    let pigment = select(blade_pigment(face,shape.z,age,modulation-1.0),face,flower);
+    let pigment = select(leaf_pigment(face,shape.z,age,modulation-1.0),face,flower);
     let colour = clamp(hue_shift(pigment, hue) * brightness
         * modulation + margin * u.margin.rgb,
         vec3<f32>(0.0), vec3<f32>(1.0));

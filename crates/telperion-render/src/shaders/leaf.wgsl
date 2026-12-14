@@ -231,14 +231,14 @@ fn leaf_filter(width: f32, variance: f32) -> f32 {
 
 // The signed distance is companded about 0.5. Differentiate before
 // clipping, so the transition stays a pixel wide under foreshortening.
-fn blade_alpha(field: f32, coord: vec2f, organ: bool) -> f32 {
+fn leaf_alpha(field: f32, coord: vec2f, organ: bool) -> f32 {
     let aa = max(fwidth(field),0.008);
     let footprint = fwidth(coord);
     if (organ || coord.x <= 0.0) { return 1.0; }
     return mix(saturate(0.5+(field-0.5)/aa),saturate(1.30*field),smoothstep(0.012,0.05,max(footprint.x,0.5*footprint.y)));
 }
 
-fn blade_margin(field: f32, width: f32) -> f32 {
+fn leaf_margin(field: f32, width: f32) -> f32 {
     let edge = 0.5+0.5*width/(width+0.025);
     let aa = max(fwidth(field),0.002);
     return (1.0-smoothstep(edge-aa,edge+aa,field))*min(1.0,1024.0*width);
@@ -246,7 +246,7 @@ fn blade_margin(field: f32, width: f32) -> f32 {
 
 // Pigment thins over raised vascular bundles. A leaf's stable variation
 // also shifts the ratio of carotenoid to green as its surface matures.
-fn blade_pigment(face: vec3f, relief: f32, age: f32, mottle: f32) -> vec3f {
+fn leaf_pigment(face: vec3f, relief: f32, age: f32, mottle: f32) -> vec3f {
     let warm = vec3f(1.0,0.78,0.32);
     let pigment = face*(1.0 + vec3f(0.75,0.12,-0.36)*(age+0.45*mottle));
     return mix(pigment, warm*(0.08+max(face.g,face.r)),0.52*relief);

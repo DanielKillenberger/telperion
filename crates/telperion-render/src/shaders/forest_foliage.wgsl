@@ -385,7 +385,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let layer = i32(mat.atlas_layers.y);
     let shape = textureSample(leaf_atlas_a, leaf_clamp, uv, layer);
     let surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
-    let alpha = blade_alpha(surface.z,in.coord,false);
+    let alpha = leaf_alpha(surface.z,in.coord,false);
     if (single_sample && alpha < 0.5) { discard; }
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(geometric),alpha);
@@ -393,14 +393,14 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let width = max(pixel.x,pixel.y);
     let subpixel = leaf_filter(width, surface.w);
     let n = leaf_normal(geometric, in.world, in.coord, shape.xy, select(-1.0,1.0,front), subpixel);
-    let margin = mix(blade_margin(surface.z,mat.margin.w), mat.leaf_colour_detail.y, smoothstep(0.5,2.0,width));
+    let margin = mix(leaf_margin(surface.z,mat.margin.w), mat.leaf_colour_detail.y, smoothstep(0.5,2.0,width));
     let fields = leaf_detail_fields(surface);
     let modulation = 1.0 + 0.36*shape.z + 0.60*fields.x + mat.leaf_colour_detail.x*fields.y*1.48;
     let hue = mix(mat.leaf_variation.x, mat.leaf_variation.y, in.leaf.x);
     let brightness = 1.0 + mix(mat.leaf_variation.z, mat.leaf_variation.w, in.leaf.y);
     let vitality = vec3<f32>(1.0) + vec3<f32>(1.55, 0.42, -0.85) * in.warmth;
     let age = (in.leaf.x-0.5)*(mat.leaf_variation.w-mat.leaf_variation.z);
-    let pigment = blade_pigment(face,shape.z,age,modulation-1.0);
+    let pigment = leaf_pigment(face,shape.z,age,modulation-1.0);
     let colour = clamp(
         hue_shift(pigment, hue) * brightness * modulation * vitality + margin * mat.margin.rgb,
         vec3<f32>(0.0),
