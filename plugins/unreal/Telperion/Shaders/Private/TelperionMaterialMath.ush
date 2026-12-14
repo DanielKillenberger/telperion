@@ -552,31 +552,53 @@ float3 transmitted(float3 normal_1, float3 to_eye_2, float3 to_sun_1, float3 tin
     return (tint * (((beam_1 * escape) * ratio_1) * sqrt(ratio_1)));
 }
 
-float3 leaf_scatter(float3 n_3, float3 eye_2, float3 sun_1, float3 incident, float3 behind, float4 row, float2 relief_depth, float diffuse, float shell)
+float leaf_thickness_depth(float2 relief_depth)
+{
+    return ((relief_depth.y / max((1.0 - relief_depth.y), 0.001)) * (1.0 + relief_depth.x));
+}
+
+float3 leaf_transmission_tint(float4 row, float2 relief_depth_1, float depth)
+{
+    float green = saturate((row.y - (0.5 * (row.x + row.z))));
+    float absorption = ((green * saturate(depth)) * (0.4 + (0.6 * relief_depth_1.x)));
+    return (row.xyz * ((1.0).xxx - (absorption * float3(0.58, 0.0, 0.84))));
+}
+
+float3 leaf_transmittance_albedo(float4 row_1, float2 relief_depth_2, float diffuse, float shell)
+{
+    const float _e4 = leaf_thickness_depth(relief_depth_2);
+    const float3 _e5 = leaf_transmission_tint(row_1, relief_depth_2, _e4);
+    float green_1 = saturate((row_1.y - (0.5 * (row_1.x + row_1.z))));
+    float scatter = ((saturate((3.0 * green_1)) * shell) * (1.0 - (0.75 * relief_depth_2.x)));
+    float3 warm_1 = (((1.0).xxx + (float3(0.32, 0.09, -0.15) * shell)) + (scatter * float3(0.65, 0.36, 0.04)));
+    float atten = (exp((-0.24 * _e4)) * (0.85 + (0.35 * diffuse)));
+    return saturate((((_e5 * row_1.w) * atten) * warm_1));
+}
+
+float3 leaf_scatter(float3 n_3, float3 eye_2, float3 sun_1, float3 incident, float3 behind, float4 row_2, float2 relief_depth_3, float diffuse_1, float shell_1)
 {
     float3 beam = (0.0).xxx;
     bool local_5 = (bool)0;
 
-    float depth = ((relief_depth.y / max((1.0 - relief_depth.y), 0.001)) * (1.0 + relief_depth.x));
-    float green = saturate((row.y - (0.5 * (row.x + row.z))));
-    float absorption = ((green * saturate(depth)) * (0.4 + (0.6 * relief_depth.x)));
-    float3 tint_1 = (row.xyz * ((1.0).xxx - (absorption * float3(0.58, 0.0, 0.84))));
+    const float _e9 = leaf_thickness_depth(relief_depth_3);
+    float green_2 = saturate((row_2.y - (0.5 * (row_2.x + row_2.z))));
+    const float3 _e18 = leaf_transmission_tint(row_2, relief_depth_3, _e9);
     if ((dot(n_3, sun_1) < 0.0)) {
-        local_5 = (diffuse < 1.0);
+        local_5 = (diffuse_1 < 1.0);
     } else {
         local_5 = false;
     }
-    bool _e57 = local_5;
-    if (_e57) {
-        const float3 _e60 = transmitted(n_3, eye_2, sun_1, tint_1, row.w, depth, 1.0);
-        beam = _e60;
+    bool _e30 = local_5;
+    if (_e30) {
+        const float3 _e33 = transmitted(n_3, eye_2, sun_1, _e18, row_2.w, _e9, 1.0);
+        beam = _e33;
     }
-    float3 broad_1 = (tint_1 * ((row.w * diffuse) * exp(-(depth))));
-    float leaf = (saturate((3.0 * green)) * shell);
-    float scatter = (leaf * (1.0 - (0.75 * relief_depth.x)));
-    float3 warm_1 = (((1.0).xxx + (float3(0.35, 0.08, -0.18) * shell)) + (scatter * float3(1.65, 0.87, 0.08)));
-    float3 _e92 = beam;
-    return (((incident * warm_1) * ((_e92 * (1.0 - diffuse)) + (broad_1 * max(dot(-(n_3), sun_1), 0.0)))) + ((behind * broad_1) * ((1.0).xxx + (scatter * float3(0.85, 0.68, 0.04)))));
+    float3 broad_1 = (_e18 * ((row_2.w * diffuse_1) * exp(-(_e9))));
+    float leaf = (saturate((3.0 * green_2)) * shell_1);
+    float scatter_1 = (leaf * (1.0 - (0.75 * relief_depth_3.x)));
+    float3 warm_2 = (((1.0).xxx + (float3(0.35, 0.08, -0.18) * shell_1)) + (scatter_1 * float3(1.65, 0.87, 0.08)));
+    float3 _e65 = beam;
+    return (((incident * warm_2) * ((_e65 * (1.0 - diffuse_1)) + (broad_1 * max(dot(-(n_3), sun_1), 0.0)))) + ((behind * broad_1) * ((1.0).xxx + (scatter_1 * float3(0.85, 0.68, 0.04)))));
 }
 
 float volumetric_sky_occlusion(float sky_vis, float strength_1, float scale, float floor_min)
