@@ -469,7 +469,7 @@ impl ForestRenderer {
         self.live_bytes = 0;
         self.compactions = 0;
         self.trees.clear();
-        self.felling.clear();
+        self.clear_felling();
         self.atlas.clear(&self.gpu);
         self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);
         self.wood_arena.clear();

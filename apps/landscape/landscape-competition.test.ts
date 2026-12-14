@@ -9,7 +9,7 @@ import {
   ForestGrowth, growValley, growthMetrics, packInterval,
   type GrowingTree, type GrowthRenderer,
 } from "./landscape-growth";
-import type { LandscapeWorkerPool, Neighborhood } from "./landscape-pool";
+import { discardMismatchedHeroes, type LandscapeWorkerPool, type Neighborhood } from "./landscape-pool";
 
 function growBirch(worker: WebTreeWorker, json: string, compete: boolean) {
   worker.clear();
@@ -248,6 +248,44 @@ test("a felled tree grows no further, shades no one and leaves its neighbours sh
   expect(shown.some(s => s.id === 20)).toBe(false);
   // Beside the stump every year is shown while the disturbance lasts, then each fourth.
   expect(shown.filter(s => s.id === 0).map(s => s.age).slice(0, 11)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 23, 27]);
+});
+
+test("a tree felled with its worker years ahead of the screen is shown at that year, and its Hero matches", async () => {
+  // A far tree shows years 1, 2, 6, 10 and then 14; its worker takes every year.
+  const felledAhead = async (yearOut: boolean) => {
+    const hold = Promise.withResolvers<void>();
+    const pool = fakePool(2, age => (yearOut && age === 14 ? hold.promise : undefined));
+    const metrics = growthMetrics();
+    const placed = new Map<number, { id: number; age: number }>();
+    const { renderer, shown } = fakeForest([0.5]);
+    const growth = new ForestGrowth(pool, row([30]), [[]], metrics, placed);
+    growth.attach(renderer);
+    growth.growTo(14);
+    // Stop with year 10 on screen: year 14 still out, or back and waiting.
+    const simulated = yearOut ? 13 : 14;
+    for (let frame = 0; metrics.growthStepsSimulated < simulated; frame++) {
+      if (frame > 500) throw new Error("growth did not reach the felling");
+      await new Promise(setImmediate);
+      metrics.growthStepsPresented = metrics.growthStepsApplied;
+      if (metrics.growthStepsSimulated < simulated) growth.frame();
+    }
+    expect(placed.get(0)).toEqual({ id: 0, age: 10 });
+    expect(growth.fellTree(0)).toBe(0);
+    const asked = pool.heroSource!(0);
+    hold.resolve();
+    await present(growth, metrics, () => metrics.growthStepsPresented === 30);
+    const hero = await (asked ?? pool.refineNow(0));
+    const ready = [{ treeId: 0, age: hero.age }];
+    discardMismatchedHeroes(ready, placed);
+    return { last: shown.at(-1), placed: placed.get(0), ready, later: await pool.refineNow(0) };
+  };
+  for (const yearOut of [false, true]) {
+    const felled = await felledAhead(yearOut);
+    expect(felled.last).toMatchObject({ id: 0, age: 14 });
+    expect(felled.placed).toEqual({ id: 0, age: 14 });
+    expect(felled.ready).toEqual([{ treeId: 0, age: 14 }]);
+    expect(felled.later.age).toBe(14);
+  }
 });
 
 test("felling a dominant tree gives its neighbour more leaf and a crown leaning into the clearing, fifteen years on", async () => {

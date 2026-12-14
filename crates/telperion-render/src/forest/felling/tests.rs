@@ -93,6 +93,42 @@ fn the_fall_is_the_same_however_the_frames_divide_it() {
     };
     assert_eq!(run(1.0 / 60.0, 120), run(1.0 / 30.0, 60));
     assert!((run(1.0 / 60.0, 120) - run(1.0 / 240.0, 480)).abs() < 1e-9);
+    // A frame of half a second, or of the whole two, loses none of it.
+    assert_eq!(run(0.5, 4), run(1.0 / 60.0, 120));
+    assert_eq!(run(2.0, 1), run(1.0 / 60.0, 120));
+    let mut fall = Fall::begin(shape(18.0), 0.6, [0.6, 0.8], &flat);
+    assert!(!fall.step(f64::INFINITY) && !fall.step(f64::NAN) && !fall.step(-1.0));
+    assert!(fall.step(60.0), "a minute in one frame");
+    assert_eq!(fall.state(), FellState::Resting);
+}
+
+/// A sapling's bole is as slight as the sapling: its envelope stands clear
+/// of the ground, and it comes down flat like any tree.
+#[test]
+fn a_sapling_falls_flat_too() {
+    for height in [0.5, 0.8, 1.5, 2.5] {
+        let sapling = FellShape {
+            base: Vec3::ZERO,
+            height,
+            crown_base: 0.4 * height,
+            crown_radius: 0.35 * height,
+        };
+        let fall = Fall::begin(sapling, 0.6, [1.0, 0.0], &flat);
+        let upright = fall.clearance(0.0, &flat);
+        assert!(upright > 0.0, "{height} m stands {upright} m in the ground");
+        let rest = fall.rest_tilt();
+        assert!(
+            (75.0..=110.0).contains(&rest.to_degrees()),
+            "{height} m lies at {} degrees",
+            rest.to_degrees()
+        );
+        assert!(fall.clearance(rest, &flat).abs() < 1e-6);
+        assert!(fall.clearance(rest - 0.02, &flat) > 0.0);
+        println!(
+            "sapling {height} m: {upright:.3} m clear upright, lies at {:.1} deg",
+            rest.to_degrees()
+        );
+    }
 }
 
 #[test]
@@ -239,6 +275,33 @@ fn a_ray_picks_the_bole_or_the_crown_it_meets_first() {
     assert_eq!(pick(eye, Vec3::new(6.0, 1.5, 0.0)), None, "beside the bole");
     assert_eq!(pick(eye, Vec3::new(0.0, 14.0, 0.0)), None, "over the top");
     assert_eq!(pick(eye, Vec3::new(0.0, 1.5, 40.0)), None, "behind the eye");
+}
+
+/// The bole is a cylinder with ends: a ray from over the tree meets its
+/// top, straight down the axis or aslant past the wall above it.
+#[test]
+fn a_ray_from_above_meets_the_bole_at_its_end() {
+    let bounds = Bounds {
+        min: Vec3::new(-4.0, 0.0, -4.0),
+        max: Vec3::new(4.0, 12.0, 4.0),
+    };
+    let pick = |from: Vec3, to: Vec3| ray_tree(from, (to - from).normalized(), bounds, None);
+    let over = Vec3::new(0.0, 30.0, 0.0);
+    let axial = pick(over, Vec3::ZERO).expect("down the axis");
+    assert!((axial - 18.0).abs() < 1e-9, "{axial}");
+    // Crosses the cylinder's wall 3.6 m over the top, and its axis at the top.
+    let aslant = Vec3::new(1.0, 22.0, 0.0);
+    let top = pick(aslant, Vec3::new(0.0, 12.0, 0.0)).expect("through the top");
+    assert!((top - 101.0_f64.sqrt()).abs() < 1e-9, "{top}");
+    let from_below = pick(Vec3::new(0.0, -5.0, 0.0), over).expect("up the axis");
+    assert!((from_below - 5.0).abs() < 1e-9, "{from_below}");
+    let beside = Vec3::new(2.0, 22.0, 0.0);
+    assert_eq!(
+        pick(beside, Vec3::new(2.0, 0.0, 0.0)),
+        None,
+        "past the bole"
+    );
+    assert_eq!(pick(over, Vec3::new(0.0, 40.0, 0.0)), None, "away from it");
 }
 
 /// Tree A falls past tree B, which stands in calm air: B's limbs are bent

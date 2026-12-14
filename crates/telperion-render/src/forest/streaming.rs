@@ -13,11 +13,8 @@ use telperion_core::{mesh::TreeMesh, Family};
 use crate::{
     device::{RenderError, Result},
     forest::{
-        felling::{crown_radius, in_reach},
-        hero_pool::HeroSource,
-        renderer::ForestRenderer,
-        tree::ForestTree,
-        ForestStats, ForestTier, TreePlacement,
+        hero_pool::HeroSource, renderer::ForestRenderer, tree::ForestTree, ForestStats, ForestTier,
+        TreePlacement,
     },
     material_atlas::{anatomy, Anatomy},
     Camera,
@@ -110,7 +107,6 @@ impl ForestRenderer {
             camera.field_of_view,
         );
         let line = self.policy.hero_px * self.policy.prewarm;
-        let reaches = self.felling.reaches();
         let mut candidates: Vec<(usize, f64)> = self
             .trees
             .iter()
@@ -125,7 +121,7 @@ impl ForestRenderer {
                     ForestTier::Culled,
                 );
                 // A tree in a falling one's reach is wanted first (`felling`).
-                let pressed = in_reach(&reaches, tree.placement.position, crown_radius(tree));
+                let pressed = self.under_fall(id);
                 let near = forced.is_some() || pressed || c.norm_px >= line;
                 let rank = if pressed { 0.0 } else { c.dist_sq };
                 (c.tier != ForestTier::Culled && near).then_some((id, rank))
@@ -305,6 +301,7 @@ impl ForestRenderer {
     pub(super) fn glide_hero(&mut self, id: usize, windy: bool) {
         let policy = self.policy;
         let first_frame = self.frame_index <= 1;
+        let pressed = self.under_fall(id);
         let tree = &mut self.trees[id];
         let target = if tree.hero_retiring {
             0.0
@@ -326,23 +323,30 @@ impl ForestRenderer {
             let t = ((tree.norm_px - start) / (end - start).max(1.0)).clamp(0.0, 1.0) as f32;
             t * t * (3.0 - 2.0 * t)
         };
+        // A tree a fall bears on sways in full wherever it stands: the
+        // distance that holds its detail back must not hide the blow.
+        let wind_target = if pressed && !tree.hero_retiring {
+            1.0
+        } else {
+            target
+        };
         if first_frame || policy.hero_ramp <= 0.0 || policy.hero_ramp_rate <= 0.0 {
             tree.hero_blend = target;
             tree.detail_blend = target;
-            tree.hero_wind_blend = target;
+            tree.hero_wind_blend = wind_target;
         } else {
             let rate = policy.hero_ramp_rate.max(0.0);
             tree.hero_blend = step_toward(tree.hero_blend, target, rate);
             tree.detail_blend = step_toward(tree.detail_blend, target, rate);
             tree.hero_wind_blend = if windy {
-                let wind_rate = if target < tree.hero_wind_blend {
+                let wind_rate = if wind_target < tree.hero_wind_blend {
                     super::tree::HERO_WIND_RETIRE_RATE
                 } else {
                     super::tree::HERO_WIND_BLEND_RATE
                 };
-                step_toward(tree.hero_wind_blend, target, wind_rate)
+                step_toward(tree.hero_wind_blend, wind_target, wind_rate)
             } else {
-                target
+                wind_target
             };
         }
     }

@@ -11,8 +11,11 @@ use crate::{
         ForestTier, TierPolicy, TreePlacement,
     },
     headless::Still,
+    wind::Contact,
     Camera, Gpu, SceneRow, FIELD_OF_VIEW, STILL_FORMAT,
 };
+
+mod stills;
 
 const FRAME: f64 = 1.0 / 60.0;
 
@@ -31,6 +34,24 @@ fn heroes() -> TierPolicy {
         forced: Some(ForestTier::Hero),
         hero_ramp: 1.0,
         hero_ramp_rate: 1.0,
+        ..TierPolicy::default()
+    }
+}
+
+/// The valley page's policy: sixteen Heroes from 220 px, gliding in.
+fn valley() -> TierPolicy {
+    TierPolicy {
+        max_heroes: 16,
+        hero_px: 220.0,
+        mid_px: 150.0,
+        mid_prefix: 0.3,
+        far_prefix: 0.08,
+        horizon_prefix: 0.015,
+        hero_hold: 0.80,
+        mid_hold: 0.85,
+        hero_ramp: 0.25,
+        hero_ramp_rate: 0.06,
+        prewarm: 0.50,
         ..TierPolicy::default()
     }
 }
@@ -259,7 +280,9 @@ fn a_fall_promotes_the_trees_within_its_reach() {
 }
 
 /// The page's trees stream their Hero meshes in: a fall asks for the ones
-/// in its reach, and they are promoted once their meshes arrive.
+/// in its reach, and they are promoted once their meshes arrive. Under the
+/// valley's policy a tree this small on screen glides in from no detail at
+/// all, yet its limbs are drawn bending from the first blow.
 #[test]
 fn a_fall_streams_in_the_heroes_within_its_reach() {
     let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
@@ -275,6 +298,7 @@ fn a_fall_streams_in_the_heroes_within_its_reach() {
             .expect("oak placed");
     }
     forest.set_scene(SceneRow::default());
+    forest.set_tier_policy(valley());
     let view = camera(Vec3::new(0.0, 12.0, 160.0), Vec3::new(0.0, 4.0, 0.0));
     let size = (320, 180);
     for _ in 0..600 {
@@ -287,6 +311,8 @@ fn a_fall_streams_in_the_heroes_within_its_reach() {
         forest.wanted_heroes(&view, size).is_empty(),
         "too far to want"
     );
+    let small = forest.trees[1].norm_px;
+    assert!(small < 121.0, "under the Hero glide's start: {small} px");
 
     let cut = FellCut {
         aim: [1.0, 0.0],
@@ -298,7 +324,7 @@ fn a_fall_streams_in_the_heroes_within_its_reach() {
     forest.submit_hero_mesh(0, full.clone()).expect("queued");
     forest.submit_hero_mesh(1, full).expect("queued");
     let mut clock = 1.0;
-    let (mut peak, mut promoted) = (0.0_f64, false);
+    let (mut peak, mut promoted, mut drawn_bent) = (0.0_f64, false, 0);
     while forest.fell_state(0) == FellState::Falling {
         forest.step_felling(FRAME);
         clock += FRAME;
@@ -308,94 +334,43 @@ fn a_fall_streams_in_the_heroes_within_its_reach() {
         peak = peak.max(slot.map_or(0.0, |s| bend_deg(s.wind.poses())));
         promoted |= forest.trees[1].last_tier == ForestTier::Hero;
         assert_ne!(forest.trees[2].last_tier, ForestTier::Hero);
+        if slot.is_some_and(|s| s.wind.contact_moved()) {
+            // What the shaders read: the limb range and the limb wind's share.
+            let [_, limbs, blend, _] = forest.gpu_table.trees()[1].wind_meta;
+            assert!(limbs > 0.0 && blend > 0.0, "{limbs} limbs at {blend}");
+            drawn_bent += 1;
+        }
     }
     assert!(promoted, "the neighbour was drawn in detail under the fall");
+    assert!(drawn_bent > 30, "its bent limbs drawn {drawn_bent} frames");
     assert!(forest.hero_pool.get(2).is_none(), "the far tree did not");
     assert!(forest.wanted_heroes(&view, size).is_empty());
     assert!(peak > 3.0, "the streamed neighbour bends {peak} degrees");
 }
 
-/// Renders the spec's stills into the directory `STILLS` names:
-/// `STILLS=.flow/evidence/forest-physical-felling cargo test ... -- --ignored`.
 #[test]
-#[ignore]
-fn felling_stills() {
-    use crate::landscape::{landscape_scene_row, landscape_terrain, terrain_height, ROOT_SINK};
-    let dir = std::env::var("STILLS").expect("STILLS names the directory the stills go to");
-    let gpu = pollster::block_on(Gpu::request(None)).expect("an adapter");
+fn clearing_the_forest_mid_fall_leaves_no_fall_pressing() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
     let tree = oak();
-    let height = tree.1.bounds.max.y;
-    // The first place along the valley's flank that slopes like a hillside.
-    let grade = |x: f64, z: f64| {
-        let dx = terrain_height(x + 1.0, z) - terrain_height(x - 1.0, z);
-        let dz = terrain_height(x, z + 1.0) - terrain_height(x, z - 1.0);
-        (-0.5 * dx, -0.5 * dz)
-    };
-    let (x, z) = (0..200)
-        .map(|k| (30.0 + f64::from(k), 20.0))
-        .find(|&(x, z)| (0.14..0.3).contains(&grade(x, z).0.hypot(grade(x, z).1)))
-        .expect("a hillside");
-    let (gx, gz) = grade(x, z);
-    let down = Vec3::new(gx, 0.0, gz).normalized();
-    let across = Vec3::new(-down.z, 0.0, down.x);
-    let stand = |p: Vec3, yaw: f64| {
-        TreePlacement::new(
-            Vec3::new(p.x, terrain_height(p.x, p.z) - ROOT_SINK, p.z),
-            yaw,
-        )
-    };
-    let foot = Vec3::new(x, 0.0, z);
     let at = [
-        stand(foot, 0.7),
-        stand(
-            foot + down * (0.62 * height) + across * (0.22 * height),
-            1.1,
-        ),
-        stand(foot - down * (0.5 * height) - across * (0.9 * height), 2.4),
+        TreePlacement::new(Vec3::ZERO, 0.0),
+        TreePlacement::new(Vec3::new(8.0, 0.0, 0.0), 1.1),
     ];
     let mut forest = forest(gpu, &tree, &at);
-    forest.set_scene(landscape_scene_row());
+    let own = Contact::new([40.0, 2.0, 0.0], 1.0, [0.0, 0.0, 1.0]).expect("a contact");
+    forest.set_contacts(&[own]);
     forest
-        .set_terrain(Some(&landscape_terrain(&[])))
-        .expect("terrain");
-    forest.set_ground_height(Some(Box::new(terrain_height)));
-    forest.set_tier_policy(heroes());
-    let base = at[0].position;
-    let middle = base + down * (0.4 * height) + Vec3::Y * (0.35 * height);
-    let wide = camera(
-        middle + across * (1.9 * height) + Vec3::Y * (0.25 * height),
-        middle,
-    );
-    let behind = base - down * 2.1 + across * 1.3 + Vec3::Y * 2.3;
-    let close = camera(behind, base + down * 0.5 + Vec3::Y * 0.5);
-    let size = (1280, 720);
-    let save = |forest: &mut ForestRenderer, view: &Camera, name: &str| {
-        let still = rendered(forest, view, size);
-        let path = std::path::Path::new(&dir).join(name);
-        crate::write_png(&path, &still).expect("still written");
-    };
-    forest.set_wind_time(1.0);
-    rendered(&mut forest, &wide, size);
-
-    forest
-        .fell_tree(0, FellCut::default(), wide.position)
+        .fell_tree(0, FellCut::default(), Vec3::new(0.0, 2.0, 30.0))
         .expect("felled");
-    let mut clock = 1.0;
-    let tilted = |f: &ForestRenderer| f.felling_states()[0].tilt_rad >= 40.0_f64.to_radians();
-    let early = run(&mut forest, &mut clock, 1, tilted);
-    save(&mut forest, &wide, "mid-fall.png");
-    let lying = |f: &ForestRenderer| f.fell_state(0) == FellState::Resting;
-    let peak = early.max(run(&mut forest, &mut clock, 1, lying));
-    let state = forest.felling_states()[0];
-    println!(
-        "stills: grade {:.3}, rest tilt {:.1} deg, neighbour peak {peak:.2} deg ({early:.2} by 40 deg)",
-        gx.hypot(gz),
-        state.rest_tilt_rad.to_degrees()
-    );
-    let settled = |f: &ForestRenderer| f.wind_time > 12.0;
-    run(&mut forest, &mut clock, 1, settled);
-    save(&mut forest, &wide, "resting-log.png");
-    save(&mut forest, &close, "cut-face.png");
-    assert_eq!(forest.clear_fallen_logs(), 1);
-    save(&mut forest, &wide, "stump-only.png");
+    for _ in 0..30 {
+        forest.step_felling(FRAME);
+    }
+    assert!(forest.contacts.len() > 1 && !forest.felling_contacts().is_empty());
+
+    forest.clear();
+    assert_eq!(forest.contacts, vec![own], "only the caller's own contact");
+    assert!(forest.felling_contacts().is_empty());
+    assert_eq!(forest.felling_summary(), FellingSummary::default());
 }

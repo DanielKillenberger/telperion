@@ -21,6 +21,8 @@ use crate::{
     Camera, FIELD_OF_VIEW,
 };
 
+mod cut;
+
 fn synthetic_curve(run_points: usize, radius: f64, trunk: bool) -> Curve {
     let mut points = Vec::with_capacity(run_points);
     for i in 0..run_points {

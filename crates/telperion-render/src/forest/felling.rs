@@ -13,8 +13,10 @@ mod stand;
 mod tests;
 
 pub use pick::TreePick;
-pub(crate) use stand::{crown_radius, in_reach, Fellings};
+pub(crate) use stand::Fellings;
 pub use stand::{FellCut, FellingSummary, TreeFell};
+
+use std::f64::consts::FRAC_PI_2;
 
 use telperion_core::math::Vec3;
 
@@ -208,7 +210,7 @@ impl Fall {
     fn envelope(&self) -> [Sample; 7] {
         let len = self.length();
         let bole = (self.shape.crown_base - self.cut).clamp(0.2 * len, 0.6 * len);
-        let trunk = (0.03 * self.shape.height).clamp(0.25, 0.6);
+        let trunk = pick::bole_radius(self.shape.height);
         let crown = self.shape.crown_radius.max(trunk);
         let wood = |share: f64| Sample {
             along: bole * share,
@@ -257,10 +259,15 @@ impl Fall {
             .fold(f64::INFINITY, f64::min)
     }
 
-    /// The first tilt at which the envelope touches the ground.
+    /// The first tilt at which the envelope comes down onto the ground. A
+    /// crown hanging into a steep bank is in the ground where it stands,
+    /// so the search starts at the first tilt that is clear of it.
     fn rest_angle(&self, ground: &dyn Fn(f64, f64) -> f64) -> f64 {
         let step = 0.25_f64.to_radians();
-        let mut low = 0.35;
+        let mut low = 0.0;
+        while low < FRAC_PI_2 && self.clearance(low, ground) <= 0.0 {
+            low += step;
+        }
         while low < MAX_TILT && self.clearance(low + step, ground) > 0.0 {
             low += step;
         }
@@ -310,13 +317,15 @@ impl Fall {
         hard
     }
 
-    /// Advances the fall by `dt` seconds and says whether the tree moved.
+    /// Advances the fall by `dt` seconds, however long the frame was, and
+    /// says whether the tree moved. A fall ends, so the steps do.
     pub fn step(&mut self, dt: f64) -> bool {
-        if self.state != FellState::Falling || !(dt > 0.0) {
+        if self.state != FellState::Falling || !(dt.is_finite() && dt > 0.0) {
             return false;
         }
-        self.bank += dt.min(0.25);
-        while self.bank >= STEP && self.state == FellState::Falling {
+        self.bank += dt;
+        // A whole number of steps summed in floats may fall a hair short.
+        while self.bank >= STEP * (1.0 - 1e-9) && self.state == FellState::Falling {
             self.bank -= STEP;
             self.omega += self.pull(self.theta) * STEP;
             self.theta += self.omega * STEP;

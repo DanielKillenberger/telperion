@@ -10,7 +10,6 @@ use crate::device::{RenderError, Result};
 use crate::{
     forest::{
         csm::{bounds_overlap, fit_near_light, intersects_near_frustum, NEAR_HALF_EXTENT_M},
-        felling::{crown_radius, in_reach},
         renderer::{union_bounds, ForestRenderer, ForestStats},
         shadow_pack::ShadowFootprint,
         tree::{active_foliage_count_for, reset_hero_wind, WIDE_SHADOW_TEXEL_M},
@@ -584,7 +583,6 @@ impl ForestRenderer {
         } else {
             1.0
         };
-        let reaches = self.felling.reaches();
         for (i, tree) in self.trees.iter().enumerate() {
             let c = self.policy.classify_with(
                 tree.world_bounds,
@@ -598,7 +596,7 @@ impl ForestRenderer {
             let mut prefix = c.prefix;
             // A tree a falling one can reach is drawn in detail, so its
             // limbs take the blow (`felling`).
-            let pressed = in_reach(&reaches, tree.placement.position, crown_radius(tree));
+            let pressed = self.under_fall(i);
             if pressed
                 && matches!(tier, ForestTier::Mid | ForestTier::Far)
                 && self.policy.forced.is_none()

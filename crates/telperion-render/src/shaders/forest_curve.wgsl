@@ -447,12 +447,25 @@ fn scan_add(
     work[tid].offsets += scan_blocks[group.x + group.y * cfg.row_groups];
 }
 
-// The felling state of the segment being emitted: where a stump's wood
-// ends, the bit that turns a fallen tree's wood, and the way a cut's face
-// looks along the trunk (`0` off a face).
+// The felling state of the segment being emitted: the heights its wood is
+// held between (a stump's under the cut, the butt of the fallen tree over
+// it), the bit that turns a fallen tree's wood, and the way a cut's face
+// looks (`0` off a face).
+var<private> fell_floor: f32 = -1e30;
 var<private> fell_ceiling: f32 = 1e30;
 var<private> fell_hinged: u32 = 0u;
 var<private> fell_face: f32 = 0.0;
+// The ring being emitted, where it is a cut's: each vertex slides along the
+// trunk by `fell_slide` a metre of height to the height `fell_plane`, so a
+// saw's level cut ends a leaning trunk too. Zero off a cut.
+var<private> fell_slide: vec3<f32> = vec3<f32>(0.0);
+var<private> fell_plane: f32 = 0.0;
+
+// What carries a point of a trunk heading along `tg` one metre up: along
+// the trunk, or straight up where it runs too level to follow to a height.
+fn fell_slide_along(tg: vec3<f32>) -> vec3<f32> {
+    return select(vec3<f32>(0.0, 1.0, 0.0), tg / tg.y, abs(tg.y) > 0.2);
+}
 
 fn write_vertex(
     at: u32,
@@ -466,12 +479,13 @@ fn write_vertex(
     local_limb: u32,
 ) {
     let b = at * VERTEX_FLOATS;
-    let y = min(select(pos.y, 0.0, clear && pos.y < 0.0), fell_ceiling);
+    let on = pos + fell_slide * (fell_plane - pos.y);
+    let y = clamp(select(on.y, 0.0, clear && on.y < 0.0), fell_floor, fell_ceiling);
     let face = fell_face != 0.0;
     let n = select(nrm, vec3<f32>(0.0, fell_face, 0.0), face);
-    out_vertices[b + 0u] = pos.x;
+    out_vertices[b + 0u] = on.x;
     out_vertices[b + 1u] = y;
-    out_vertices[b + 2u] = pos.z;
+    out_vertices[b + 2u] = on.z;
     out_vertices[b + 3u] = n.x;
     out_vertices[b + 4u] = n.y;
     out_vertices[b + 5u] = n.z;
@@ -707,8 +721,12 @@ fn emit_segments(
     let p0 = fs.p0;
     let p1 = fs.p1;
     let upper = (fs.kind & FELL_UPPER) != 0u;
+    let face_p0 = (fs.kind & FELL_CAP_P0) != 0u;
+    let faced = (fs.kind & (FELL_CAP_P0 | FELL_CAP_P1)) != 0u;
     fell_hinged = select(0u, FELL_HINGED, upper);
     fell_ceiling = select(1e30, tree.fell.w - FELL_STUMP_GAP, (fs.kind & FELL_STUMP) != 0u);
+    fell_floor = select(-1e30, tree.fell.w, upper && faced);
+    fell_plane = select(fell_ceiling, fell_floor, upper);
     let is_root = (seg.flags & FLAG_ROOT) != 0u;
     let is_trunk = (seg.flags & FLAG_TRUNK) != 0u;
     let is_fine = (seg.flags & FLAG_FINE_TWIG) != 0u;
@@ -792,8 +810,6 @@ fn emit_segments(
     }
     let r_px0 = endpoint_r_px(wp0, r0 + br0);
     let r_px1 = endpoint_r_px(wp1, r1 + br1);
-    let face_p0 = (fs.kind & FELL_CAP_P0) != 0u;
-    let faced = (fs.kind & (FELL_CAP_P0 | FELL_CAP_P1)) != 0u;
     var s0 = min(tube_sides(r_px0), v_cnt - 1u);
     var s1 = max(v_cnt - s0, 1u);
     if (faced) {
@@ -818,15 +834,20 @@ fn emit_segments(
     let phase0 = TAU * twist_rate * (p0.along * inv_h);
     let phase1 = TAU * twist_rate * (p1.along * inv_h);
 
+    // The end on a cut is a ring in the cut's plane, the other the trunk's own.
+    let slide = fell_slide_along(tg);
+    fell_slide = select(vec3<f32>(0.0), slide, faced && face_p0);
     emit_ring_vertices(p0, r0, f0, slope, s0, flute_d0, lobes, phase0, v_dst, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
+    fell_slide = select(vec3<f32>(0.0), slide, faced && !face_p0);
     emit_ring_vertices(p1, r1, f1, slope, s1, flute_d1, lobes, phase1, ring1, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
     emit_zipper(i_dst, v_dst, s0, ring1, s1);
     if (!faced) {
         return;
     }
-    // The cut's face: the end ring once more, looking along the trunk, and
-    // a fan across it. A stump's looks up, the fallen tree's butt down.
+    // The cut's face: that ring once more and a fan across it, level as
+    // the saw left it. A stump's looks up, the fallen tree's butt down.
     let face = ring1 + s1;
+    fell_slide = slide;
     fell_face = select(1.0, -1.0, upper);
     var sides = s1;
     if (face_p0) {

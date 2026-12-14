@@ -92,28 +92,16 @@ impl Fellings {
         }
     }
 
-    /// Forgets every fall, as when the forest is cleared.
-    pub(crate) fn clear(&mut self) {
-        self.falls.clear();
-        self.spheres.clear();
+    /// Whether a fall bears on the tree standing at `at` under a crown
+    /// `radius` wide: one still falling can reach it, or one that has come
+    /// down left its limbs `moving`.
+    fn bears_on(&self, at: Vec3, radius: f64, moving: impl Fn() -> bool) -> bool {
+        self.falls.values().any(|fall| {
+            let base = fall.shape().base;
+            (at.x - base.x).hypot(at.z - base.z) <= fall.reach() + radius
+                && (fall.state() == FellState::Falling || moving())
+        })
     }
-
-    /// The base and reach of each tree now falling.
-    pub(crate) fn reaches(&self) -> Vec<(Vec3, f64)> {
-        self.falls
-            .values()
-            .filter(|fall| fall.state() == FellState::Falling)
-            .map(|fall| (fall.shape().base, fall.reach()))
-            .collect()
-    }
-}
-
-/// Whether a tree standing at `at` with a crown `radius` wide is within any
-/// falling tree's reach.
-pub(crate) fn in_reach(reaches: &[(Vec3, f64)], at: Vec3, radius: f64) -> bool {
-    reaches
-        .iter()
-        .any(|&(base, reach)| (at.x - base.x).hypot(at.z - base.z) <= reach + radius)
 }
 
 /// The envelope spheres as contacts, each pushing as hard as it moves.
@@ -134,7 +122,7 @@ fn radius_about_axis(b: Bounds) -> f64 {
         .max(b.max.z.abs())
 }
 
-pub(crate) fn crown_radius(tree: &ForestTree) -> f64 {
+fn crown_radius(tree: &ForestTree) -> f64 {
     radius_about_axis(tree.crown.unwrap_or(tree.local_bounds))
 }
 
@@ -351,6 +339,27 @@ impl ForestRenderer {
             resting: count(FellState::Resting),
             stumps: count(FellState::StumpOnly),
         }
+    }
+
+    /// Whether a fall bears on tree `tree`, from the cut until the limbs it
+    /// struck are still: such a tree is drawn in detail and sways in full
+    /// however small it stands on screen, since its limbs show the blow.
+    pub(in crate::forest) fn under_fall(&self, tree: usize) -> bool {
+        let standing = &self.trees[tree];
+        let moving = || {
+            let slot = self.hero_pool.get(tree);
+            slot.is_some_and(|slot| slot.wind.contact_moved())
+        };
+        let at = standing.placement.position;
+        self.felling.bears_on(at, crown_radius(standing), moving)
+    }
+
+    /// Forgets every fall with the forest's trees: nothing of them presses
+    /// on what is planted next, and the caller's own contacts stay.
+    pub(in crate::forest) fn clear_felling(&mut self) {
+        self.felling.falls.clear();
+        self.felling.spheres.clear();
+        self.merge_contacts();
     }
 
     /// Keeps the caller's contacts and merges the falls' with them.
