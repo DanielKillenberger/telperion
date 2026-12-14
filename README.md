@@ -2,7 +2,7 @@
 
 A procedural tree generator with seeded specimens and named species presets. One Rust core grows every tree botanically, year by year, on the CPU; consumers choose surface meshes, instanced foliage, structural data or spatial fields. See the [changelog](CHANGELOG.md) for release notes.
 
-[Try Tree Studio and Valley Landscape](https://telperion.killenberger.com) in a WebGPU browser.
+[Try Tree Studio and Living Forest](https://telperion.killenberger.com) in a WebGPU browser.
 
 https://github.com/user-attachments/assets/47c668ef-1174-4dfc-9d89-cf11f4834613
 
@@ -30,7 +30,7 @@ engine.release(); // returned arrays are owned copies and remain usable
 engine.dispose();
 ```
 
-`ORDINARY`, `TELPERION` and `LAURELIN` come from Rust preset metadata. Parameters define the family; the seed selects a specimen. `PRESETS` contains all nine shipped presets; `TWO_TREES` contains Telperion and Laurelin. The npm package ships this engine-agnostic generator (`telperion.wasm`, `telperion/presets`, `telperion/field`, `telperion/field/voxelize`) with no runtime dependencies, and beside it one optional adapter, `telperion/three`, whose only dependency is Three.js as an optional peer. The reference WebGPU renderer and apps live in the [repository workspace](#build-and-develop). The native core uses pinned `libm` and `slotmap`; its optional `json` feature supplies the wire schema used by the Wasm binding.
+`ORDINARY`, `TELPERION` and `LAURELIN` come from Rust preset metadata. Parameters define the family; the seed selects a specimen. `PRESETS` contains all twelve shipped presets; `TWO_TREES` contains Telperion and Laurelin. The npm package ships this engine-agnostic generator (`telperion.wasm`, `telperion/presets`, `telperion/field`, `telperion/field/voxelize`) with no runtime dependencies, and beside it one optional adapter, `telperion/three`, whose only dependency is Three.js as an optional peer. The reference WebGPU renderer and apps live in the [repository workspace](#build-and-develop). The native core uses pinned `libm` and `slotmap`; its optional `json` feature supplies the wire schema used by the Wasm binding.
 
 For a block-based consumer, request occupancy read out to a grid, without constructing a wood surface or transferring render buffers:
 
@@ -133,8 +133,7 @@ The root package builds the generator from `crates/telperion-core/`, `crates/tel
 | App | Source | Path on the dev server |
 | --- | --- | --- |
 | Tree Studio | `apps/studio/` | `/` |
-| Valley Landscape | `apps/landscape/` | `/landscape.html` |
-| Grove | `apps/grove/` | `/grove.html` |
+| Living Forest | `apps/world/` | `/world` (`/grove` and `/landscape` redirect here) |
 | Field probe | `apps/field-probe/` | `/field-probe.html` |
 
 Install Rust through rustup, then:

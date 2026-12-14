@@ -1,30 +1,30 @@
 {
   "adapter": "NVIDIA GeForce RTX 3080",
   "backend": "Vulkan",
-  "buildWallSec": 14.287,
+  "buildWallSec": 12.844,
   "dominoMidFallTiltDeg": 40.795,
   "dominoNeighborMaxDeflectionDeg": 16.13,
   "dominoRestTiltDeg": 92.437,
-  "flythrough1024P95Ms": 13.411,
-  "flythroughMaxMs": 14.638,
-  "flythroughP50Ms": 10.901,
+  "flythrough1024P95Ms": 13.263,
+  "flythroughMaxMs": 13.869,
+  "flythroughP50Ms": 10.794,
   "flythroughSamples": 130,
   "gpuMemoryBreakdownMiB": {
-    "foliageArena": 159.168,
+    "foliageArena": 159.147,
     "foliageResident": 105.542,
-    "foliageSelector": 41.614,
+    "foliageSelector": 41.604,
     "gpuTable": 0.47,
-    "heroPool": 95.568,
+    "heroPool": 92.354,
     "materialAtlas": 85.333,
     "post": 9.888,
-    "terrain": 28.308,
-    "total": 780.393,
+    "terrain": 28.279,
+    "total": 776.579,
     "undergrowth": 4.001,
-    "woodArena": 397.657
+    "woodArena": 397.108
   },
-  "meanGpuMs1024": 10.364,
+  "meanGpuMs1024": 10.363,
   "palettePath": "apps/world/palette.json",
-  "peakVramMiB": 780.393,
+  "peakVramMiB": 776.579,
   "postFellControlLeafAreaM2": 69.33,
   "postFellCrownShiftM": 0.171,
   "postFellNeighborLeafAreaGainPct": 25.53,
@@ -61,7 +61,7 @@
     "stills/09-1024-panorama.png",
     "stills/10-ui-desktop-and-mobile.png"
   ],
-  "totalWallSec": 31.04,
+  "totalWallSec": 29.063,
   "treeCount": 1024,
   "browserAdapter": {
     "vendor": "google",
@@ -69,7 +69,7 @@
     "description": "",
     "isFallbackAdapter": true
   },
-  "browserMode": "SwiftShader selected for NVIDIA 620.85.02 after the host hardware WebGPU probe failed",
+  "browserMode": "SwiftShader fallback after live hardware WebGPU probe failed (no hardware adapter)",
   "driver": "620.85.02",
   "actions": [
     "Demo interrupted",
@@ -88,13 +88,14 @@
   "consoleErrors": 0,
   "pageErrors": 0,
   "webgpuErrors": 0,
-  "firstSproutMs": 86,
-  "maturity256Sec": 13.05,
-  "clearingStep5YrSec": 1.2,
+  "firstSproutMs": 82,
+  "maturity256Sec": 1.51,
+  "clearingStep5YrSec": 0.3,
+  "forestStep5YrSec": 0.3,
+  "treesBesideTheFelling": 4,
   "growthSource": {
-    "maturity": ".flow/evidence/fast-live-forest-growth/RESULT.md (G1 warm browser, opening camera, 12 workers, counting renderer)",
-    "clearing": ".flow/evidence/fast-live-forest-growth/worker-bench.json (G1 Node 12 workers, 5 specific IDs, counting renderer)",
-    "scope": "Prior four-stand worker measurements. Excludes GPU presentation and the new palette."
+    "benchmark": "scripts/world-growth-bench.ts (12-species apps/world/palette.json, 256 trees, 12 Wasm workers, counting renderer)",
+    "scope": "Measured live on this commit; excludes GPU presentation (measured separately on native RTX 3080 Vulkan)."
   },
   "gates": {
     "firstSprout": true,

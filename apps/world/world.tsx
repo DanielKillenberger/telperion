@@ -51,7 +51,9 @@ export class World {
           if (!ground) return this.tell("Choose a patch of ground.");
           void this.stand.plant(ground[0], ground[2], this.species).then(
             () => this.tell("Planted · Year 1"),
-            (e) => this.tell(String(e)),
+            (e) => {
+              if (!(e instanceof Error && e.message === "Valley reset")) this.tell(String(e));
+            },
           );
         } else if (tool !== "Walk") {
           this.selected = undefined;
@@ -61,7 +63,9 @@ export class World {
           if (tool === "Prune")
             void this.stand.top(hit.index).then(
               () => this.tell("Crown topped · Advance to see new growth"),
-              (e) => this.tell(String(e)),
+              (e) => {
+                if (!(e instanceof Error && e.message === "Valley reset")) this.tell(String(e));
+              },
             );
         }
         this.update();
@@ -74,7 +78,7 @@ export class World {
     const interrupt = () => {
       this.demoStart = 0;
     };
-    for (const event of ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"])
+    for (const event of ["pointerdown", "wheel", "keydown", "touchstart"])
       window.addEventListener(event, interrupt, true);
     window.addEventListener("keydown", (e) => {
       if (e.metaKey || e.altKey || e.ctrlKey || e.target instanceof HTMLSelectElement) return;
@@ -233,7 +237,7 @@ async function start() {
   root.render(<section role="status">Preparing the valley…</section>);
   await loadModule();
   resize();
-  const world = new World(await Renderer.create(canvas, query.get("bench") === "1"));
+  const world = new World(await Renderer.create(canvas, query.get("software") === "1"));
   if (query.get("bench") === "1") Object.assign(window, { __worldBench: world, __worldDebug: world });
 }
 void start().catch(fail);

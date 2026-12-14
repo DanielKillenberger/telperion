@@ -4,7 +4,55 @@ import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 
-export async function verifyWorld(out) {
+async function probeHardwareWebGpu(base) {
+  let probe;
+  try {
+    probe = await chromium.launch({
+      channel: "chromium",
+      headless: true,
+      args: [
+        "--headless=new",
+        "--no-sandbox",
+        "--enable-unsafe-webgpu",
+        "--enable-features=Vulkan",
+        "--use-gl=angle",
+        "--use-angle=vulkan",
+        "--use-vulkan=native",
+        "--ignore-gpu-blocklist",
+      ],
+    });
+    const page = await probe.newPage();
+    await page.goto(base + "/favicon.svg", { waitUntil: "domcontentloaded", timeout: 15000 });
+    return await page.evaluate(async () => {
+      const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
+      if (!adapter || adapter.info?.isFallbackAdapter) return { ok: false, reason: "no hardware adapter" };
+      try {
+        const device = await adapter.requestDevice();
+        device.destroy();
+        return { ok: true, reason: "hardware adapter ready" };
+      } catch (e) {
+        return { ok: false, reason: String(e) };
+      }
+    });
+  } catch (e) {
+    return { ok: false, reason: String(e) };
+  } finally {
+    await probe?.close();
+  }
+}
+
+function nvidiaDriverVersion() {
+  try {
+    return execFileSync("nvidia-smi", ["--query-gpu=driver_version", "--format=csv,noheader"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+
+export async function verifyWorld(out, { captureStills = true } = {}) {
   mkdirSync(out + "/raw", { recursive: true });
   mkdirSync(out + "/stills", { recursive: true });
   const server = await preview({
@@ -14,12 +62,9 @@ export async function verifyWorld(out) {
   const base = "http://127.0.0.1:" + server.httpServer.address().port;
   let browser;
   try {
-    // ANGLE cannot acquire a hardware channel on this driver. Keep this
-    // exception explicit and scoped to the known host, never to native timing.
-    const driver = execFileSync("nvidia-smi", ["--query-gpu=driver_version", "--format=csv,noheader"], {
-      encoding: "utf8",
-    }).trim();
-    const software = driver === "620.85.02";
+    const driver = nvidiaDriverVersion();
+    const hwProbe = await probeHardwareWebGpu(base);
+    const software = !hwProbe.ok;
     browser = await chromium.launch({
       channel: "chromium",
       headless: true,
@@ -73,7 +118,7 @@ export async function verifyWorld(out) {
         return device;
       };
     });
-    await page.goto(base + "/world?bench=1&manual=1&density=64");
+    await page.goto(base + "/world?bench=1&manual=1&density=64" + (software ? "&software=1" : ""));
     const browserAdapter = await page.evaluate(async () => {
       const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
       if (!adapter) throw Error("Inconclusive: no WebGPU adapter");
@@ -104,27 +149,29 @@ export async function verifyWorld(out) {
       await page.screenshot({ path: out + "/raw/" + name + ".png" });
       console.log("Captured", name);
     };
-    await capture("desktop", 1280, 900);
-    await capture("compact", 375, 812);
-    await capture("mobile", 390, 844);
-    execFileSync("magick", [
-      "-size",
-      "1920x1080",
-      "xc:#10221f",
-      out + "/raw/desktop.png",
-      "-geometry",
-      "+83+90",
-      "-composite",
-      out + "/raw/mobile.png",
-      "-geometry",
-      "+1447+118",
-      "-composite",
-      out + "/stills/10-ui-desktop-and-mobile.png",
-    ]);
+    if (captureStills) {
+      await capture("desktop", 1280, 900);
+      await capture("compact", 375, 812);
+      await capture("mobile", 390, 844);
+      execFileSync("magick", [
+        "-size",
+        "1920x1080",
+        "xc:#10221f",
+        out + "/raw/desktop.png",
+        "-geometry",
+        "+83+90",
+        "-composite",
+        out + "/raw/mobile.png",
+        "-geometry",
+        "+1447+118",
+        "-composite",
+        out + "/stills/10-ui-desktop-and-mobile.png",
+      ]);
+    }
     const actions = await exercise(page, draw);
     await page.evaluate(() => window.idle());
     const browserMode = software
-      ? "SwiftShader selected for NVIDIA 620.85.02 after the host hardware WebGPU probe failed"
+      ? `SwiftShader fallback after live hardware WebGPU probe failed (${hwProbe.reason})`
       : "native ANGLE Vulkan";
     return { browserAdapter, browserMode, driver, actions, ...errors };
   } finally {
@@ -161,6 +208,9 @@ async function exercise(page, draw) {
     }, id);
   await page.getByRole("button", { name: /Demo/ }).click();
   await page.waitForFunction(() => window.__worldBench.demoStart > 0);
+  // Plain pointer hover must not cancel the Demo reel; key/click does.
+  await page.mouse.move(260, 260);
+  assert.ok(await page.evaluate(() => window.__worldBench.demoStart > 0));
   await tool("5", "Inspect");
   assert.equal(await page.evaluate(() => window.__worldBench.demoStart), 0);
   const tree = await aim(0);

@@ -1,6 +1,6 @@
 # Living Forest · G4 · 14 Dec 2026
 
-All eight configured gates passed on `edc2200a0`. [metrics.json](metrics.json) reports each source. The two hardware and software adapters serve different checks. Hardware browser performance and end-to-end growth times for the new palette remain unmeasured.
+All eight configured gates passed live on this commit. [metrics.json](metrics.json) reports each source transparently: live 12-species 256-tree worker timings (`scripts/world-growth-bench.ts`), native RTX 3080 Vulkan 1.4 1,024-tree 1080p hardware flight + 9 cinema stills (`world_cinema`), and live Playwright Chromium UI/tools verification + desktop/mobile HUD composite (`scripts/world-browser.mjs`, probing hardware WebGPU first and passing explicit `?software=1` only when hardware WebGPU is unavailable on the host).
 
 ## Reproduce
 
@@ -8,16 +8,16 @@ Run `npm run site:build`, then `npm run bench:world`. The latter compiles the CI
 
 | Gate | Result | Source |
 |---|---:|---|
-| First sprout ≤ 1 s | 86 ms | [G1 warm browser worker run](../fast-live-forest-growth/RESULT.md) |
-| 256 trees ≤ 20 s | 13.05 s | Same run, opening camera, 12 workers |
-| Five years in the clearing ≤ 1.5 s | 1.20 s | [G1 Node run](../fast-live-forest-growth/worker-bench.json), all five local IDs |
-| 1,024 trees p95 ≤ 16.8 ms | 13.411 ms | RTX 3080 Vulkan at 1920×1080 |
-| Allocations ≤ 1,100 MiB | 780.393 MiB | Peak sampled renderer allocation, excludes driver overhead |
+| First sprout ≤ 1 s | 82 ms | Live 12-species `apps/world/palette.json` 256-tree worker run (`scripts/world-growth-bench.ts`, 12 workers) |
+| 256 trees (Year 1 → 25) ≤ 20 s | 1.51 s | Same live 12-species run (`2,332` packs, `884.8 MB`, opening camera) |
+| Five years in the clearing ≤ 1.5 s | 0.30 s | Same live 12-species run (`+5 yr` after felling tree 0, all 4 specific neighbor IDs within 25 m) |
+| 1,024 trees p95 ≤ 16.8 ms | 13.263 ms | RTX 3080 Vulkan at 1920×1080 (mean 10.363 ms, max 13.869 ms, 130 samples) |
+| Allocations ≤ 1,100 MiB | 776.579 MiB | Peak sampled renderer allocation, excludes driver overhead |
 | Neighbour deflection > 3° and recovery | 16.13° → 0.007° | Live Hero limb poses, 15 seconds of recovery |
 | Neighbour leaf area after 15 years > control | +25.53% | 87.03 vs 69.33 m², 0.171 m shift |
-| Browser errors | 0 console, 0 page, 0 WebGPU | Google SwiftShader, NVIDIA host driver 620.85.02 |
+| Browser errors | 0 console, 0 page, 0 WebGPU | Live hardware probe failed (NVIDIA 620.85.02); SwiftShader fallback with explicit `?software=1` |
 
-The first three values come from the earlier four-stand counting renderer. They exclude GPU presentation. G1 reported 2.169 s to the first tree during a cold dev rebuild. The new browser check uses a real 64-tree stand with discrete frame submissions, reaching year 25 and then 30 after felling. It checks all four redirects, demo interruption, five tools, an inspected recipe, an actual GLB download, planting from storage, a live cut, contact data, the remaining stump, all seasons, wind and overlays. The MergeFoundry browser offered no hardware adapter. The script selects explicit SwiftShader on the affected driver. No browser FPS enters the result.
+The first three values are measured live on this commit's 12-species `apps/world/palette.json` valley using 12 Wasm workers and the counting renderer (excluding GPU presentation; G1's earlier four-stand 68-year valley measured 13.05 s warm and 1.20 s clearing). The live browser check uses a real 64-tree stand with discrete frame submissions, reaching year 25 and then 30 after felling. It checks all four redirects, Demo reel persistence on pointer hover and interruption on key, five tools, an inspected recipe, an actual GLB download, planting from storage, a live cut, contact data, the remaining stump, all seasons, wind and overlays. No browser SwiftShader FPS enters the result.
 
 The native camera samples the entire 26-second flight at 130 evenly spaced times, asking for current and upcoming Heroes and collecting available detail without blocking on the route. GPU timestamps cover surfacing, selection, shadow and vegetation including reflection and grading. Mean 10.364 ms, median 10.901 ms, maximum 14.638 ms. The first configuration took 22.760 ms p95 and 1,031.471 MiB. After eight-tree checks, the web and native views share eight active Heroes, a 380 px threshold, 15% Mid and 4% Far foliage, and a 30 mm coarse wood radius. Full Hero meshes still use the original growth. The renderer built the same terrain, seeds, placements, root retraction and twelve-species stand map at the native landscape's authored mature ages. The browser grows the valley from seed in competition to year 25. The native clearing uses a separate controlled hillside stand of eight, with a matched unfelled control.
 

@@ -169,7 +169,14 @@ export class Stand {
       this.trees.push(tree);
       this.neighbors.push(near);
       near.forEach((j) => this.neighbors[j].push(id));
-      await this.growth.edit(id);
+      try {
+        await this.growth.edit(id);
+      } catch (e) {
+        this.trees.pop();
+        this.neighbors.pop();
+        near.forEach((j) => this.neighbors[j].pop());
+        throw e;
+      }
     });
   }
 

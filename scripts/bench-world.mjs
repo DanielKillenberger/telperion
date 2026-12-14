@@ -6,9 +6,16 @@ import { fileURLToPath } from "node:url";
 import { verifyWorld } from "./world-browser.mjs";
 
 const out = ".flow/evidence/living-forest-cinema";
-const run = (cmd, args) => execFileSync(cmd, args, { stdio: "inherit" });
+const run = (cmd, args, env = process.env) => execFileSync(cmd, args, { stdio: "inherit", env });
 if (process.argv[2] !== "--locked") {
   run("cargo", ["build", "--profile", "ci", "-p", "telperion-render", "--example", "world_cinema"]);
+  // Measure live 12-species 256-tree worker growth + clearing on CPU outside the GPU lock.
+  mkdirSync(out + "/raw", { recursive: true });
+  run(
+    "npx",
+    ["vitest", "run", "--config", "scripts/world-growth-bench.config.ts"],
+    { ...process.env, WORLD_GROWTH_OUT: out + "/raw/worker-growth.json" },
+  );
   run("flock", [
     "/tmp/telperion-gpu.lock",
     "env",
@@ -21,7 +28,7 @@ if (process.argv[2] !== "--locked") {
 } else {
   mkdirSync(out + "/raw", { recursive: true });
   run(resolve(process.env.CARGO_TARGET_DIR ?? "target", "ci/examples/world_cinema"), [out]);
-  const native = JSON.parse(readFileSync(out + "/native.json"));
+  const native = JSON.parse(readFileSync(out + "/native.json", "utf8"));
   assert.match(native.adapter, /RTX 3080/);
   assert.equal(native.backend, "Vulkan");
   assert.equal(native.treeCount, 1024);
@@ -33,7 +40,17 @@ if (process.argv[2] !== "--locked") {
     const png = readFileSync(resolve(out, file));
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1920, 1080], file);
   }
-  const metrics = { ...native, ...browser, ...workerResults() };
+  const growth = JSON.parse(readFileSync(out + "/raw/worker-growth.json", "utf8"));
+  const metrics = {
+    ...native,
+    ...browser,
+    firstSproutMs: growth.firstSproutMs,
+    maturity256Sec: growth.maturity256Sec,
+    clearingStep5YrSec: growth.clearingStep5YrSec,
+    forestStep5YrSec: growth.forestStep5YrSec,
+    treesBesideTheFelling: growth.treesBesideTheFelling,
+    growthSource: growth.growthSource,
+  };
   const gates = {
     firstSprout: metrics.firstSproutMs <= 1000,
     maturity: metrics.maturity256Sec <= 20,
@@ -49,25 +66,4 @@ if (process.argv[2] !== "--locked") {
   writeFileSync(out + "/metrics.json", json + "\n");
   console.log(json);
   if (!allPassed) process.exitCode = 1;
-}
-
-// The worker-only G1 protocol deliberately excludes rendering. Pull the
-// measured opening-camera run and the five-ID clearing, never SwiftShader FPS.
-function workerResults() {
-  const evidence = ".flow/evidence/fast-live-forest-growth/";
-  const table = readFileSync(evidence + "RESULT.md", "utf8");
-  const [, duration, first] = table.match(/opening camera, warm \| ([\d.]+) s \| (\d+) ms/);
-  const data = JSON.parse(readFileSync(evidence + "worker-bench.json"));
-  const clearing = data.fiveYearsAfterAFelling.find((x) => x.workers === 12);
-  assert.equal(clearing.treesBesideTheFelling, 5);
-  return {
-    firstSproutMs: Number(first),
-    maturity256Sec: Number(duration),
-    clearingStep5YrSec: clearing.clearingS,
-    growthSource: {
-      maturity: evidence + "RESULT.md (G1 warm browser, opening camera, 12 workers, counting renderer)",
-      clearing: evidence + "worker-bench.json (G1 Node 12 workers, 5 specific IDs, counting renderer)",
-      scope: "Prior four-stand worker measurements. Excludes GPU presentation and the new palette.",
-    },
-  };
 }

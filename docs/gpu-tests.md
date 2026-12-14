@@ -99,7 +99,7 @@ Any change touching `apps/`, `packages/render/`, `crates/telperion-render/src/we
 before handoff or PR (`.flow/criteria.md` `G1`, `AGENTS.md`):
 
 - **Inside MergeFoundry (default when `browser_open` / `browser_run` are
-  available):** open the served harness page (`index.html` or `landscape.html`)
+  available):** open the served harness page (`index.html` or `world.html`)
   in MergeFoundry's built-in session browser first so the owner can watch live
   in the Browser tab and step in at any moment. Reach for the standalone
   headless script below only when MergeFoundry's browser cannot do the job
@@ -108,17 +108,10 @@ before handoff or PR (`.flow/criteria.md` `G1`, `AGENTS.md`):
 - **Outside MergeFoundry (or scripted fallback):**
   - **Single-tree harness (`index.html`):** `npm run test:render`
     (`scripts/test-render.mjs`).
-  - **Valley landscape harness (`landscape.html`):** `npm run test:landscape`
-    (`scripts/test-landscape.mjs` -> `tests/browser/landscape.mjs`), launched
-    strictly headless (`--headless=new` with Vulkan WebGPU flags, never opening
-    a visible desktop window) at default density `256` (small-before-large; no
-    1,024-tree capture burn). It verifies zero page/console errors, non-blank
-    WebGPU output, active streaming Hero promotions *during* camera motion,
-    bounded main-thread `rAF` frame pacing (catching multi-hundred-MB GPU
-    upload stalls), and calm post-stop pixel deltas (catching delayed pop-in
-    bursts). It checks for Hero uploads and visible detail during growth, then
-    measures new uploads from the Creekside chapter. Set `LANDSCAPE_STILLS_DIR`
-    under ignored `raw/` to save a growth still when a Hero appears, one
-    moving view and the two stopped views.
+  - **Living Forest harness (`world.html`, replacing `landscape.html` and `grove.html`):**
+    `npm run test:landscape` (`scripts/test-landscape.mjs` -> `scripts/world-browser.mjs`)
+    and `npm run bench:world` (`scripts/bench-world.mjs`). Verifies zero page/console/WebGPU
+    errors, clean `/grove` and `/landscape` redirects, all 5 interactive tools, Studio roundtrip,
+    GLB export, seasonal/wind/X-Ray modes, and 1,024-tree RTX 3080 hardware flight + 10 cinema stills.
 - If the browser cannot obtain a hardware WebGPU adapter on the host, report
   `inconclusive` (the standalone script exits with `INCONCLUSIVE`), never pass.
