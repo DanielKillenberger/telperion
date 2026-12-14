@@ -13,7 +13,8 @@ Built on `goal/living-forest-cinema` at `8f84f7d18`, on the host's RTX 3080 (Vul
 | First strike between 2.2 and 3.0 s, for trees of 5, 12, 24 and 45 m | inside the window for all four; energy within 3 % of `w0^2 + (3g/L)(1 - cos theta)` at every step | `...::a_fall_is_a_rod_hinged_at_its_foot_and_lands_inside_its_window` |
 | The log lies on the slope it falls to | touches within 1e-6 m on grades -0.3, 0 and +0.3; the rest angle turns with the ground within 0.06 rad | `...::the_log_lies_flush_on_the_slope_it_falls_to` |
 | A sapling's envelope stands clear and it comes down flat | 0.5, 0.8, 1.5 and 2.5 m: 0.108 to 0.483 m clear upright; they lie at 102.3, 106.5, 106.5 and 105.4 deg (hinged a quarter of their height up, tip on the ground) | `...::a_sapling_falls_flat_too` |
-| A leaning trunk is sawn level | 27 deg lean, 0.2 m radius: every vertex of the stump's face at `cut - 1e-4`, of the butt's at `cut`, within 1e-6 m; the two rings within 1e-4 m of each other | `forest::curve_arena::tests::cut::a_leaning_trunks_cut_faces_are_level_and_meet` |
+| A leaning trunk, and one that bends upright just over the cut, are sawn level | 27 deg through the cut, 0.2 m radius: every vertex of the stump's face at `cut - 1e-4`, of the butt's at `cut`, within 1e-6 m; the two rings within 1e-4 m of each other |
+| A fall begun on an earlier year takes the last year's envelope when it arrives (`update_packed_tree` mid-fall) | oak felled as drawn at 4.60 m, its last year 7.55 m: the spheres press to 4.72 m before and 8.47 m after; it lies at 86.5 deg, 93.9 for the year it was cut at; tilt, speed, cut, aim and state unchanged by the arrival | `...::gpu::regrown::a_fall_takes_the_envelope_of_the_year_that_arrives_after_the_cut` | `forest::curve_arena::tests::cut::a_trunks_cut_faces_are_level_and_meet` |
 | The stills' fall | grade 0.149 downhill, rest tilt 91.0 deg, neighbour peak 19.09 deg (10.64 deg by the time the tree is at 40 deg) | `...::gpu::stills::felling_stills` |
 
 The neighbour in the deflection tests is a 20-year Oregon white oak standing `0.62 h` along the fall and `0.22 h` beside it; the bend is the largest `LimbPose.bend` of any of its limbs. The leaf-area pair is two silver birches 2.5 m apart, the dominant one eight years older, felled in forest year 17 and compared in year 32.
@@ -27,8 +28,8 @@ All GPU runs under `flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~
 | `cargo fmt --all --check` | clean |
 | `telperion-core --test generation_limit_guard` | 2 passed |
 | `telperion-render --lib compile_size` | 2 passed |
-| `telperion-render --lib forest::felling` | 17 passed, 1 ignored (the stills) |
-| `telperion-render --lib` (whole library, with `forest::contact`, `forest::streaming`, `forest::curve_arena`) | 313 passed, 0 failed, 5 ignored |
+| `telperion-render --lib forest::felling` | 19 passed, 1 ignored (the stills) |
+| `telperion-render --lib` (whole library, with `forest::contact`, `forest::streaming`, `forest::curve_arena`) | 315 passed, 0 failed, 5 ignored |
 | `telperion-render --test forest` | 11 passed |
 | `telperion-render --test forest_continuity`, `--test forest_catalogue` | 5 passed, 1 passed |
 | Every shipped WGSL module in headless Chromium's compiler (`tint-compile.mjs`) | 22 modules, 0 errors |
@@ -46,12 +47,24 @@ All GPU runs under `flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~
 | S1 promoted neighbour draws no deflection | `0 limbs at 0` in the uploaded `wind_meta` while the limbs moved | `...::gpu::a_fall_streams_in_the_heroes_within_its_reach` |
 | S2 Hero lost when felled ahead of the screen | the felled tree stayed on screen at age 10 with its worker at 14 (`expected { id: 0, age: 10 } to match { id: 0, age: 14 }`) | `landscape-competition.test.ts`, "a tree felled with its worker years ahead ..." |
 | S3 sapling settles upright | `0.5 m stands -0.0917 m in the ground` | `...::a_sapling_falls_flat_too` |
-| S4 leaning trunk's cut not level | a stump face vertex at 0.5154 m under a 0.6 m cut | `forest::curve_arena::tests::cut::a_leaning_trunks_cut_faces_are_level_and_meet` |
+| S4 leaning trunk's cut not level | a stump face vertex at 0.5154 m under a 0.6 m cut | `forest::curve_arena::tests::cut::a_trunks_cut_faces_are_level_and_meet` |
 | S5 long frames lose time | four 0.5 s frames reached 0.217 rad, 120 frames of 1/60 s 0.631 rad | `...::the_fall_is_the_same_however_the_frames_divide_it` |
 | S6 picking misses the bole's ends | no hit straight down the axis | `...::a_ray_from_above_meets_the_bole_at_its_end` |
 | S7 stale contacts after `clear` | seven fall contacts beside the caller's one | `...::gpu::clearing_the_forest_mid_fall_leaves_no_fall_pressing` |
 
 The stills were rendered again after S4 and looked at; the deflection numbers above did not move.
+
+## Review round 2
+
+All seven confirmed fixed; two regressions of the fixes found, each fixed with a test run red first.
+
+| Finding | Red before the fix | Test |
+| --- | --- | --- |
+| S8 the fall keeps the previous year's geometry (renderer) | with the refit taken out, the rest angle stayed 1.638 rad (the 4.60 m tree's) against 1.510 for the 7.55 m tree that was drawn | `...::gpu::regrown::a_fall_takes_the_envelope_of_the_year_that_arrives_after_the_cut`, and `...::a_fall_refits_to_the_tree_as_it_has_grown_since_the_cut` with no device |
+| S8 the handoff (growth) | the waiting last year was not in the forest when `fellTree` returned (`expected 10 to be 14`) | `landscape-competition.test.ts`, "a tree felled with its worker years ahead ...": what the forest holds when `fellTree` returns, and every update that follows |
+| S9 a bent trunk's faces part | `the faces part by 0.030163735 m` on `(0,0) -> (0.5,1) -> (0.5,2)` cut at 0.6 m | `forest::curve_arena::tests::cut::a_trunks_cut_faces_are_level_and_meet` |
+
+The handoff is proven in two halves, since no test here runs the page's growth against the Wasm renderer: the growth test shows the last year always reaches `updatePackedTree` on the index `fellTree` returned, and the renderer test shows that call refits the fall. The stills were rendered again and looked at.
 
 ## A defect the native suites could not see
 

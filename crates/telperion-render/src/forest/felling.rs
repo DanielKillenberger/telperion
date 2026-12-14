@@ -8,6 +8,7 @@
 //! fixed rate so it is the same fall however the frames divide it. The
 //! forest writes its angle into the tree's descriptor (`stand`).
 mod pick;
+mod shape;
 mod stand;
 #[cfg(test)]
 mod tests;
@@ -339,6 +340,19 @@ impl Fall {
             }
         }
         true
+    }
+
+    /// Refits the fall to the tree as it now stands in the forest: its
+    /// envelope, and so the angle it lies at. The cut, the aim, the tilt and
+    /// the speed are the fall's own and stay; a log already lying lies on
+    /// its new envelope, and one still falling is not left past it.
+    pub fn regrow(&mut self, shape: FellShape, ground: &dyn Fn(f64, f64) -> f64) {
+        self.shape = shape;
+        self.rest = self.rest_angle(ground);
+        self.theta = match self.state {
+            FellState::Resting => self.rest,
+            _ => self.theta.min(self.rest),
+        };
     }
 
     /// Clears a lying log and leaves the stump. A standing or still falling

@@ -15,6 +15,7 @@ use crate::{
     Camera, Gpu, SceneRow, FIELD_OF_VIEW, STILL_FORMAT,
 };
 
+mod regrown;
 mod stills;
 
 const FRAME: f64 = 1.0 / 60.0;

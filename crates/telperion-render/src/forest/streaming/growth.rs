@@ -219,7 +219,7 @@ impl ForestRenderer {
         let prev = old.world_bounds;
         self.trees[tree_id].release(arenas!(self));
         self.trees[tree_id] = tree;
-        self.pose_fell(tree_id);
+        self.refit_fell(tree_id);
         let next = self.trees[tree_id].world_bounds;
         // Most updates only extend the box. If a tree owned an extreme and
         // shrank away from it, the near shadow fit must forget it immediately.

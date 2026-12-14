@@ -1,10 +1,8 @@
 use telperion_core::{math::Vec3, mesh, presets::Preset, surface::Bounds};
 
 use super::{
-    aim,
-    pick::ray_tree,
-    stand::{hinged, pushes},
-    Fall, FellShape, FellState, FALL_SECONDS, GRAVITY, RESTITUTION, STEP,
+    aim, pick::ray_tree, shape::hinged, stand::pushes, Fall, FellShape, FellState, FALL_SECONDS,
+    GRAVITY, RESTITUTION, STEP,
 };
 use crate::{
     forest::{contact::local_contacts, TreePlacement},
@@ -27,8 +25,12 @@ fn shape(height: f64) -> FellShape {
 }
 
 pub(super) fn oak() -> (telperion_core::Family, mesh::TreeMesh) {
+    oak_at(20.0)
+}
+
+pub(super) fn oak_at(age: f64) -> (telperion_core::Family, mesh::TreeMesh) {
     let mut oak = Preset::OregonWhiteOak.parameters();
-    oak.age = 20.0;
+    oak.age = age;
     let built = mesh::drawn(&oak).expect("oak drawn");
     (oak, built)
 }
@@ -129,6 +131,50 @@ fn a_sapling_falls_flat_too() {
             rest.to_degrees()
         );
     }
+}
+
+/// The year a tree was felled in may reach the forest after the cut: the
+/// fall takes the grown tree's envelope and keeps its own motion.
+#[test]
+fn a_fall_refits_to_the_tree_as_it_has_grown_since_the_cut() {
+    let aim = [0.6, 0.8];
+    let mut fall = Fall::begin(shape(10.0), 0.6, aim, &flat);
+    (0..240).for_each(|_| {
+        fall.step(STEP);
+    });
+    let (tilt, speed, reach) = (fall.tilt(), fall.speed(), fall.reach());
+    fall.regrow(shape(14.0), &flat);
+    let grown = Fall::begin(shape(14.0), 0.6, aim, &flat);
+    assert_eq!(
+        (fall.state(), fall.tilt(), fall.speed()),
+        (FellState::Falling, tilt, speed)
+    );
+    assert_eq!((fall.cut_height(), fall.aim()), (0.6, aim));
+    assert_eq!(
+        (fall.rest_tilt(), fall.reach()),
+        (grown.rest_tilt(), grown.reach())
+    );
+    assert!(
+        fall.reach() > 1.3 * reach,
+        "{} m from {reach}",
+        fall.reach()
+    );
+    assert_ne!(
+        fall.rest_tilt(),
+        Fall::begin(shape(10.0), 0.6, aim, &flat).rest_tilt()
+    );
+    while fall.state() == FellState::Falling {
+        fall.step(STEP);
+    }
+    assert_eq!(fall.tilt(), grown.rest_tilt());
+    // A log already lying lies on its new envelope.
+    fall.regrow(shape(18.0), &flat);
+    let older = Fall::begin(shape(18.0), 0.6, aim, &flat);
+    assert_eq!(
+        (fall.state(), fall.tilt()),
+        (FellState::Resting, older.rest_tilt())
+    );
+    assert!(fall.clearance(fall.tilt(), &flat).abs() < 1e-6);
 }
 
 #[test]

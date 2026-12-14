@@ -187,6 +187,9 @@ struct FellSegment {
     kind: u32,
     p0: Point,
     p1: Point,
+    // The span of the trunk that crosses the cut, low end to high: the
+    // stump under it and the wood over it are sawn along the same line.
+    across: vec3<f32>,
 };
 
 // The point at height `cut` on the span from `low` up to `high`, in
@@ -209,6 +212,7 @@ fn fell_segment(seg: CurveSegment, fell: vec4<f32>) -> FellSegment {
     out.kind = 0u;
     out.p0 = load_point(seg.p0);
     out.p1 = load_point(seg.p0 + 1u);
+    out.across = out.p1.centre - out.p0.centre;
     if (!fell_cut(fell)) {
         return out;
     }
@@ -220,6 +224,7 @@ fn fell_segment(seg: CurveSegment, fell: vec4<f32>) -> FellSegment {
             out.p1 = point_at_cut(out.p0, out.p1, cut);
             out.kind |= FELL_CAP_P1;
         } else if (out.p0.centre.y >= cut) {
+            out.across = -out.across;
             out.p0 = point_at_cut(out.p1, out.p0, cut);
             out.kind |= FELL_CAP_P0;
         }
@@ -237,6 +242,7 @@ fn fell_segment(seg: CurveSegment, fell: vec4<f32>) -> FellSegment {
         let run = out.p0.along - below.along;
         let apart = distance(below.centre, out.p0.centre);
         if (below.centre.y < cut && run > 0.0 && abs(apart - run) < 0.1 * run + 1e-3) {
+            out.across = out.p0.centre - below.centre;
             out.p0 = point_at_cut(below, out.p0, cut);
             out.kind |= FELL_CAP_P0;
         }
@@ -461,10 +467,12 @@ var<private> fell_face: f32 = 0.0;
 var<private> fell_slide: vec3<f32> = vec3<f32>(0.0);
 var<private> fell_plane: f32 = 0.0;
 
-// What carries a point of a trunk heading along `tg` one metre up: along
-// the trunk, or straight up where it runs too level to follow to a height.
-fn fell_slide_along(tg: vec3<f32>) -> vec3<f32> {
-    return select(vec3<f32>(0.0, 1.0, 0.0), tg / tg.y, abs(tg.y) > 0.2);
+// What carries a point of a trunk running along the span `across` one metre
+// up: along the trunk, or straight up where it runs too level to follow
+// to a height.
+fn fell_slide_along(across: vec3<f32>) -> vec3<f32> {
+    let steep = abs(across.y) > 0.2 * length(across);
+    return select(vec3<f32>(0.0, 1.0, 0.0), across / across.y, steep);
 }
 
 fn write_vertex(
@@ -834,8 +842,10 @@ fn emit_segments(
     let phase0 = TAU * twist_rate * (p0.along * inv_h);
     let phase1 = TAU * twist_rate * (p1.along * inv_h);
 
-    // The end on a cut is a ring in the cut's plane, the other the trunk's own.
-    let slide = fell_slide_along(tg);
+    // The end on a cut is a ring in the cut's plane, the other the trunk's
+    // own. Stump and butt slide along the one span that crossed the cut,
+    // so the two faces are the same ring where the trunk bends over it.
+    let slide = fell_slide_along(fs.across);
     fell_slide = select(vec3<f32>(0.0), slide, faced && face_p0);
     emit_ring_vertices(p0, r0, f0, slope, s0, flute_d0, lobes, phase0, v_dst, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
     fell_slide = select(vec3<f32>(0.0), slide, faced && !face_p0);

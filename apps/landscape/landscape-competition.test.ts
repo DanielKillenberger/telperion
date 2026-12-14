@@ -271,16 +271,25 @@ test("a tree felled with its worker years ahead of the screen is shown at that y
     }
     expect(placed.get(0)).toEqual({ id: 0, age: 10 });
     expect(growth.fellTree(0)).toBe(0);
+    // The page starts the fall on that tree now (`WebForestRenderer.fellTree`).
+    const atOnce = shown.at(-1)!.age;
+    const begun = shown.length;
     const asked = pool.heroSource!(0);
     hold.resolve();
     await present(growth, metrics, () => metrics.growthStepsPresented === 30);
     const hero = await (asked ?? pool.refineNow(0));
     const ready = [{ treeId: 0, age: hero.age }];
     discardMismatchedHeroes(ready, placed);
-    return { last: shown.at(-1), placed: placed.get(0), ready, later: await pool.refineNow(0) };
+    const after = shown.slice(begun).map(({ id, age }) => ({ id, age }));
+    return { atOnce, after, last: shown.at(-1), placed: placed.get(0), ready, later: await pool.refineNow(0) };
   };
   for (const yearOut of [false, true]) {
     const felled = await felledAhead(yearOut);
+    // A last year that is waiting is in the forest before the fall can
+    // begin; one still out reaches the falling tree, which the renderer
+    // refits to it (`ForestRenderer::refit_fell`), and nothing else does.
+    expect(felled.atOnce).toBe(yearOut ? 10 : 14);
+    expect(felled.after).toEqual(yearOut ? [{ id: 0, age: 14 }] : []);
     expect(felled.last).toMatchObject({ id: 0, age: 14 });
     expect(felled.placed).toEqual({ id: 0, age: 14 });
     expect(felled.ready).toEqual([{ treeId: 0, age: 14 }]);

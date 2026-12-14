@@ -156,7 +156,10 @@ export class ForestGrowth {
    * shown first and every year after (`disturb`). The tree is shown as it
    * last grew, and the years it will not grow count as shown. Returns its
    * index in the forest, for the fall itself (`WebForestRenderer.fellTree`),
-   * once it has sprouted. */
+   * once it has sprouted. The fall may begin at once: a last year that is
+   * waiting is placed before this returns where the forest can take it, and
+   * one that reaches the forest later is the falling tree's own next state,
+   * which the renderer refits its fall to (`updatePackedTree`). */
   fellTree(id: number): number | undefined {
     const tree = this.trees[id];
     if (!tree) throw new RangeError(`No tree ${id} among ${this.trees.length}`);
@@ -177,9 +180,13 @@ export class ForestGrowth {
    * year: a Hero of another year is never placed (`discardMismatchedHeroes`). */
   private showLast(id: number, last: number): void {
     const waiting = this.ready.get(id)?.filter((pack) => pack.age === last) ?? [];
-    if (waiting.length) this.ready.set(id, waiting);
-    else this.ready.delete(id);
-    if (waiting.length) return;
+    if (waiting.length) {
+      this.ready.set(id, waiting);
+      // Before the fall begins, if the forest can take it this frame.
+      if (this.renderer) this.show(id, this.renderer);
+      return;
+    }
+    this.ready.delete(id);
     if (last === this.shownAge[id]) {
       // Already that year: the worker can refine it as it stands.
       this.heroWaiters.get(id)?.resolve(this.pool.refineNow(id));

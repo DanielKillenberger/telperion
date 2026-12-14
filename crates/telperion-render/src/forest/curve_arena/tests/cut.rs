@@ -9,22 +9,26 @@ const CUT: f32 = 0.6;
 /// A stump's wood ends this far under the cut (`FELL_STUMP_GAP`).
 const STUMP_GAP: f32 = 1e-4;
 
-/// A trunk leaning 27 degrees toward +x, four points up to 3 m.
-fn leaning_trunk() -> Curve {
-    let lean = Vec3::new(0.5, 1.0, 0.0);
-    let across = Vec3::new(1.0, -0.5, 0.0).normalized();
-    let point = |k: u32| CurvePoint {
-        centre: lean * f64::from(k),
-        radius: 0.2 - 0.02 * f64::from(k),
-        along: lean.length() * f64::from(k),
-        normal: across,
-        binormal: Vec3::Z,
+/// A trunk through `centres`, each point's ring square to the span that
+/// reaches it.
+fn trunk(centres: &[Vec3]) -> Curve {
+    let mut along = 0.0;
+    let point = |(k, &centre): (usize, &Vec3)| {
+        let span = centres[k.max(1)] - centres[k.max(1) - 1];
+        along += if k == 0 { 0.0 } else { span.length() };
+        CurvePoint {
+            centre,
+            radius: 0.2 - 0.02 * k as f64,
+            along,
+            normal: Vec3::new(span.y, -span.x, 0.0).normalized(),
+            binormal: Vec3::Z,
+        }
     };
     Curve {
-        points: (0..4).map(point).collect(),
+        points: centres.iter().enumerate().map(point).collect(),
         runs: vec![CurveRun {
             first: 0,
-            count: 4,
+            count: centres.len() as u32,
             largest_radius: 0.2,
             trunk: true,
             root: false,
@@ -37,25 +41,35 @@ fn leaning_trunk() -> Curve {
 }
 
 /// The saw goes through level: the stump's face and the fallen tree's butt
-/// are the same ring in the cut's plane, however the trunk leans.
+/// are the same ring in the cut's plane, whether the trunk leans 27 degrees
+/// all the way up or bends upright just over the cut.
 #[test]
-fn a_leaning_trunks_cut_faces_are_level_and_meet() {
+fn a_trunks_cut_faces_are_level_and_meet() {
     let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
         return;
     };
+    let at = |x: f64, y: f64| Vec3::new(x, y, 0.0);
+    let leaning = [at(0.0, 0.0), at(0.5, 1.0), at(1.0, 2.0), at(1.5, 3.0)];
+    let bent = [at(0.0, 0.0), at(0.5, 1.0), at(0.5, 2.0)];
+    for centres in [&leaning[..], &bent[..]] {
+        cut_faces_are_level_and_meet(&gpu, &trunk(centres));
+    }
+}
+
+fn cut_faces_are_level_and_meet(gpu: &Gpu, trunk: &Curve) {
     let limits = gpu.device.limits();
     let hard_limit = limits
         .max_buffer_size
         .min(limits.max_storage_buffer_binding_size)
         & !3;
-    let (points, segments) = pack_detail_tree_curve(&leaning_trunk(), &[0]);
+    let (points, segments) = pack_detail_tree_curve(trunk, &[0]);
     assert!(
         segments.len() >= 2,
         "a span through the cut and one over it"
     );
     let mut page = CurvePage::new();
     let (first_segment, segment_count) = page.push_packed(&points, &segments);
-    page.upload_full(&gpu, hard_limit);
+    page.upload_full(gpu, hard_limit);
     let span = CurveSpan {
         tree_id: 0,
         page: 0,
@@ -70,8 +84,8 @@ fn a_leaning_trunks_cut_faces_are_level_and_meet() {
     push_dummy_tree_row(&mut table, 0, bounds);
     // Cut at 0.6 m and a hundredth of a radian into its fall toward +x.
     table.trees_mut()[0].fell = [0.0, -1.0, 0.01, CUT];
-    table.sync(&gpu);
-    let mut arena = ForestCurveArena::new(&gpu);
+    table.sync(gpu);
+    let mut arena = ForestCurveArena::new(gpu);
     let view = Camera {
         position: Vec3::new(0.5, 1.0, 5.0),
         target: Vec3::new(0.5, 1.0, 0.0),
@@ -81,7 +95,7 @@ fn a_leaning_trunks_cut_faces_are_level_and_meet() {
     };
     arena
         .prepare_selected_with_detail(
-            &gpu,
+            gpu,
             &table,
             &[],
             &[(span, 25.0)],
@@ -103,11 +117,11 @@ fn a_leaning_trunks_cut_faces_are_level_and_meet() {
     arena.finish(&mut encoder);
     gpu.submit([encoder.finish()]);
     arena.submitted();
-    let _ = arena.read_drawn_triangles_blocking(&gpu).expect("drawn");
+    let _ = arena.read_drawn_triangles_blocking(gpu).expect("drawn");
     let (vertices, _, args, _) = arena.draw_targets(false).next().expect("a target");
-    let args: [u32; 8] = bytemuck::pod_read_unaligned(&read_buffer_head(&gpu, args, 32));
+    let args: [u32; 8] = bytemuck::pod_read_unaligned(&read_buffer_head(gpu, args, 32));
     let bytes = u64::from(args[5]) * FOREST_WOOD_VERTEX_FLOATS * 4;
-    let raw = read_buffer_head(&gpu, vertices, bytes);
+    let raw = read_buffer_head(gpu, vertices, bytes);
     let floats: &[f32] = bytemuck::cast_slice(&raw);
     // A face's vertices carry their radius negated.
     let face = |hinged: bool| -> Vec<[f32; 3]> {
