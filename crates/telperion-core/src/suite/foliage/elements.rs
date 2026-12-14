@@ -32,23 +32,12 @@ fn one_routine_builds_a_lobed_margin_and_a_four_sided_shaft() {
         let widths: Vec<_> = a.sections.iter().map(|r| extent(r, |v| v.x)).collect();
         if params.section_roundness < 0.5 {
             assert_eq!(a.unit, FoliageUnit::Leaf);
-            // One crest per lobe: the margin rises and falls five times.
-            let crests = widths
-                .windows(3)
-                .filter(|w| w[1] > w[0] && w[1] > w[2])
-                .count();
-            assert_eq!(
-                crests, params.lobe_count as usize,
-                "{name}: {crests} crests for {} lobes",
-                params.lobe_count
-            );
-            // Sinuses cut toward the midrib and stop at it: section 10 is the
-            // crest at mid-blade, section 12 the sinus past it.
-            let sinus = widths[12] / widths[10];
-            assert!(
-                (0.2..0.6).contains(&sinus),
-                "{name}: sinus at {sinus} of the crest"
-            );
+            // The carrier must span every crest and sinus. The GPU
+            // resolves the actual five lobes from the retained descriptor.
+            assert_eq!(a.outline[3], params.lobe_count as f32);
+            assert_eq!(a.outline[4], params.lobe_depth as f32);
+            assert!((widths[10] - params.width).abs() < 1e-7);
+            assert!(widths[12] > 0.95 * widths[10], "carrier pinched at a sinus");
             assert!(widths.iter().all(|w| w.is_finite() && *w >= 0.));
         } else {
             assert_eq!(a.unit, FoliageUnit::Needle);
@@ -109,7 +98,7 @@ fn every_element_trait_moves_every_shipped_preset() {
         Preset::Laurelin,
     ] {
         let p = preset.parameters().element;
-        let base = element_hash(p);
+        let base = build_element(p).unwrap();
         for (name, stepped) in [
             (
                 "lobe count",
@@ -146,9 +135,9 @@ fn every_element_trait_moves_every_shipped_preset() {
             ),
         ] {
             assert_ne!(
-                element_hash(stepped),
+                build_element(stepped).unwrap(),
                 base,
-                "{preset:?}: {name} moves no vertex"
+                "{preset:?}: {name} moves neither the carrier nor its outline"
             );
         }
     }
@@ -216,13 +205,13 @@ fn a_margin_with_more_lobes_than_sections_is_rejected_by_both_names() {
 }
 
 #[test]
-fn a_blade_carries_a_coordinate_in_the_unit_square_at_every_vertex() {
+fn a_blade_carries_signed_local_coordinates_at_every_vertex() {
     let element = build_element(ElementParams::default()).unwrap();
     assert_eq!(element.coords.len(), 2 * element.positions.len());
     for c in element.coords.as_chunks::<2>().0 {
         assert!(
-            (0. ..=1.).contains(&c[0]) && (0. ..=1.).contains(&c[1]),
-            "{c:?} is outside the unit square"
+            (0. ..=1.).contains(&c[0]) && (-1. ..=1.).contains(&c[1]),
+            "{c:?} is outside the blade"
         );
     }
     let anatomy = element.anatomy.as_ref().unwrap();
@@ -243,7 +232,7 @@ fn a_blade_carries_a_coordinate_in_the_unit_square_at_every_vertex() {
     }
     // A row spans the blade: the midrib at nought, both margins at one.
     let row: Vec<f32> = anatomy.sections[1].clone().map(|v| coord(v).1).collect();
-    assert_eq!(row.iter().cloned().fold(f32::INFINITY, f32::min), 0.);
+    assert_eq!(row.iter().cloned().fold(f32::INFINITY, f32::min), -1.);
     assert_eq!(row.iter().cloned().fold(f32::NEG_INFINITY, f32::max), 1.);
     // The peg below the blade carries the base's pair, whole vertices of it.
     for v in anatomy.vertices.end..element.positions.len() {
@@ -257,4 +246,43 @@ fn a_blade_carries_a_coordinate_in_the_unit_square_at_every_vertex() {
     })
     .unwrap();
     assert_eq!(card.coords, vec![0., 1., 0., 1., 1., 1., 1., 1.]);
+}
+
+#[test]
+fn serration_is_dormant_without_teeth_and_carriers_keep_the_triangle_budget() {
+    let base = ElementParams::default();
+    let plain = build_element(base).unwrap();
+    for (depth, count) in [(0., 48.), (0.8, 0.)] {
+        let e = build_element(ElementParams {
+            serration_depth: depth,
+            serration_count: count,
+            ..base
+        })
+        .unwrap();
+        assert_eq!(e.positions, plain.positions);
+        assert_eq!(e.coords, plain.coords);
+    }
+    for radiation in [0., 0.25, 0.5, 0.75, 1.] {
+        let p = ElementParams {
+            palmate: radiation,
+            serration_count: 24.5,
+            serration_depth: 0.4,
+            ..base
+        };
+        let e = build_element(p).unwrap();
+        assert_eq!(e.indices, plain.indices);
+        assert_eq!(
+            e.anatomy.unwrap().outline[5..],
+            [radiation as f32, 0.4, 24.5]
+        );
+        let needle = four_sided_needle();
+        let rolled = build_element(ElementParams {
+            palmate: radiation,
+            serration_count: 24.5,
+            serration_depth: 0.4,
+            ..needle
+        })
+        .unwrap();
+        assert_eq!(rolled.positions, build_element(needle).unwrap().positions);
+    }
 }

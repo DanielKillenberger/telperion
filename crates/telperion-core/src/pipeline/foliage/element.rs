@@ -12,6 +12,8 @@ pub enum FoliageUnit {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnatomyGeometry {
     pub unit: FoliageUnit,
+    /// Envelope, axial lobes and fine margin controls for the coverage field.
+    pub outline: [f32; 8],
     pub vertices: std::ops::Range<usize>,
     /// Offsets into Element::indices, not triangle numbers.
     pub indices: std::ops::Range<usize>,
@@ -118,6 +120,27 @@ crate::catalogue::rows! {
                 the margin is entire whatever the lobe count says, and any rise starts cutting \
                 the sinuses", [0.15, 0.3]),
         },
+        /// Radiation from an axial blade to seven pointed rays from the petiole.
+        pub palmate: f64 = "palmate" "share" Bounds::closed(0.0, 1.0) => [Plan, Draw] {
+            wire: 460,
+            check: input(Site::Leaf, 9, "leaf palmate"),
+            applies: "`card` or needle",
+            dial: bounded("leaf_palmate", "radiation from an axial blade to seven pointed rays from the petiole", [0.1, 0.25]),
+        },
+        /// Tooth depth as a fraction of the local margin allowance.
+        pub serration_depth: f64 = "serrationDepth" "share" Bounds::closed(0.0, 1.0) => [Plan, Draw] {
+            wire: 461,
+            check: input(Site::Leaf, 10, "leaf serration depth"),
+            applies: "`card` or needle",
+            dial: bounded("leaf_serration_depth", "tooth depth as a fraction of the local margin allowance", [0.1, 0.25]),
+        },
+        /// Teeth along one margin, dormant at zero.
+        pub serration_count: f64 = "serrationCount" "teeth" Bounds::closed(0.0, 96.0) => [Plan, Draw] {
+            wire: 462,
+            check: input(Site::Leaf, 11, "leaf serration count"),
+            applies: "`card` or needle",
+            dial: bounded("leaf_serration_count", "teeth along one margin, dormant at zero", [4.0, 12.0]),
+        },
         /// Flat blade at 0, four-sided shaft at 1.
         pub section_roundness: f64 = "sectionRoundness" "share"
             Bounds::closed(0.0, 1.0) => [Plan, Draw] {
@@ -177,6 +200,9 @@ impl Default for ElementParams {
             curl: 0.12,
             lobe_count: 0,
             lobe_depth: 0.,
+            palmate: 0.,
+            serration_depth: 0.,
+            serration_count: 0.,
             section_roundness: 0.,
             axial_segments: 5,
             cross_segments: 2,
@@ -193,7 +219,7 @@ pub struct Element {
     /// Blade triangles face +Z; a rounded section and the connector face outward.
     pub indices: Vec<u32>,
     /// Two floats per position: the fraction along the blade, base to tip, and
-    /// the fraction across it, midrib to margin. Empty on an element built by
+    /// the signed fraction across it, left margin to right. Empty on an element built by
     /// hand.
     pub coords: Vec<f32>,
     pub anatomy: Option<AnatomyGeometry>,
@@ -289,6 +315,7 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
     }
     let columns = p.cross_segments + p.cross_segments % 2;
     let rows = p.axial_segments - 1;
+    let cover = outline::carrier(&p);
     let mut e = Element {
         section_roundness: p.section_roundness,
         positions: Vec::with_capacity((2 + rows * (columns + 1)) as usize),
@@ -305,7 +332,10 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
     for row in 1..=rows {
         // Leave room for the cleft even when it reaches halfway down the petal.
         let t = row as f64 / p.axial_segments as f64 * (1.0 - notch);
-        let half = outline::half_width(&p, t);
+        // Narrow the terminal fans so a rounded lobe can turn inside
+        // the mesh right up to the petiole and tip.
+        let t = t + cover * (t * (1. - t) * (2. * t - 1.));
+        let half = outline::half_width(&p, t, cover);
         let start = e.positions.len();
         for col in 0..=columns {
             let (x, z) = outline::section(&p, half, 2. * col as f64 / columns as f64 - 1.);
@@ -314,11 +344,12 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
                 p.connector_length + t * p.length,
                 z + p.curl * p.length * t * t,
             ));
-            // Across is measured from the midrib, so the two margins read
-            // alike and the base and the tip sit at nought.
+            // Keep the side in blade space. A rotated spray's local x
+            // can have the same sign on both sides of the midrib.
             e.coords.extend([
                 t as f32,
-                (2. * col as f64 / columns as f64 - 1.).abs() as f32,
+                ((2. * col as f64 / columns as f64 - 1.)
+                    * (1. + cover * (2. * half / p.width - 1.))) as f32,
             ]);
         }
         sections.push(start..e.positions.len());
@@ -354,6 +385,17 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
         } else {
             FoliageUnit::Leaf
         },
+        outline: [
+            p.widest_at,
+            p.base_fullness,
+            p.tip_sharpness,
+            p.lobe_count as f64,
+            p.lobe_depth,
+            p.palmate,
+            p.serration_depth,
+            p.serration_count,
+        ]
+        .map(|v| v as f32),
         vertices: 0..e.positions.len(),
         indices: 0..e.indices.len(),
         sections,

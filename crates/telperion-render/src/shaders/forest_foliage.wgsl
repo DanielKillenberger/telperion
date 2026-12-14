@@ -84,6 +84,8 @@ struct ClusterNodeGpu {
 @group(3) @binding(3) var<storage, read> morph_targets: array<MorphTarget>;
 @group(3) @binding(4) var<storage, read> clusters: array<ClusterNodeGpu>;
 
+override single_sample: bool = false;
+
 struct Varying {
     @builtin(position) @invariant clip: vec4<f32>,
     @location(0) normal: vec3<f32>,
@@ -341,7 +343,7 @@ fn vertex(
     out.normal = world_nrm;
     out.world = world_pos;
     out.leaf = vec4<f32>(offsets, crown_depth, overhead);
-    out.coord = vec2<f32>(coord.x, coord.y * sign(mesh_pos.x));
+    out.coord = coord;
     out.outward_withered = vec4<f32>(outward_world, own_withered);
     out.mat_id = mat_id;
     out.fade = tree.pos_yaw.w;
@@ -367,9 +369,7 @@ fn depth_fade(in: Varying) {
 
 fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let geometric = normalize(select(-in.normal, in.normal, front));
-    if (is_clay()) {
-        return vec4<f32>(u.clay.rgb * clay_light(geometric), 1.0);
-    }
+
     let sun = u.sun_direction.xyz;
     // A transmitting sheet receives sunlight on the sunward side, even
     // when the eye sees the other face. Bias into light, never into itself.
@@ -385,17 +385,24 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let layer = i32(mat.atlas_layers.y);
     let shape = textureSample(leaf_atlas_a, leaf_clamp, uv, layer);
     let surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
+    let alpha = blade_alpha(surface.z,in.coord,false);
+    if (single_sample && alpha < 0.5) { discard; }
+    if (is_clay()) {
+        return vec4<f32>(u.clay.rgb * clay_light(geometric),alpha);
+    }
     let width = max(pixel.x,pixel.y);
     let subpixel = leaf_filter(width, surface.w);
     let n = leaf_normal(geometric, in.world, in.coord, shape.xy, select(-1.0,1.0,front), subpixel);
-    let margin = mix(surface.z, mat.leaf_colour_detail.y, smoothstep(0.5,2.0,width));
+    let margin = mix(blade_margin(surface.z,mat.margin.w), mat.leaf_colour_detail.y, smoothstep(0.5,2.0,width));
     let fields = leaf_detail_fields(surface);
-    let modulation = 1.0 + 0.67*shape.z + fields.x + mat.leaf_colour_detail.x*fields.y*1.48;
+    let modulation = 1.0 + 0.36*shape.z + 0.60*fields.x + mat.leaf_colour_detail.x*fields.y*1.48;
     let hue = mix(mat.leaf_variation.x, mat.leaf_variation.y, in.leaf.x);
     let brightness = 1.0 + mix(mat.leaf_variation.z, mat.leaf_variation.w, in.leaf.y);
     let vitality = vec3<f32>(1.0) + vec3<f32>(1.55, 0.42, -0.85) * in.warmth;
+    let age = (in.leaf.x-0.5)*(mat.leaf_variation.w-mat.leaf_variation.z);
+    let pigment = select(blade_pigment(face,shape.z,age,modulation-1.0),face,false);
     let colour = clamp(
-        hue_shift(face, hue) * brightness * modulation * vitality + margin * mat.margin.rgb,
+        hue_shift(pigment, hue) * brightness * modulation * vitality + margin * mat.margin.rgb,
         vec3<f32>(0.0),
         vec3<f32>(1.0),
     );
@@ -425,9 +432,13 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     if (!front && mirrors.back.w > 0.0) {
         underside = valley_env_radiance(mirror,mirrors.polish)*light.exposed;
     }
-    let radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
+    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
         environment,underside,mirrors,front,margin,rough,subpixel);
-    return vec4<f32>(tone(forest_haze(in.world, max(radiance, vec3<f32>(0.0)))), 1.0);
+    if (!front && mirrors.cuticle > 0.0 && dot(n,sun) > 0.0) {
+        let matte = cuticle_glint(n,sun,eye,0.45*mirrors.cuticle,mix(rough,1.0,0.54),subpixel);
+        radiance += incident * (matte.y*dot(n,sun));
+    }
+    return vec4<f32>(tone(forest_haze(in.world, max(radiance, vec3<f32>(0.0)))), alpha);
 }
 
 @fragment

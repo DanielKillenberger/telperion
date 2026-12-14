@@ -132,23 +132,6 @@ fn triangles(e: &Element, level: &Level) -> Vec<[u32; 3]> {
         .to_vec()
 }
 
-/// FNV-1a over the element's positions and its whole index list: what the
-/// renderer receives, and nothing about how it was asked for.
-fn element_hash(p: ElementParams) -> u64 {
-    let e = build_element(p).unwrap_or_else(|err| panic!("{p:?}: {err}"));
-    let mut hash = 14695981039346656037_u64;
-    for byte in e
-        .positions
-        .iter()
-        .flat_map(|v| [v.x, v.y, v.z])
-        .flat_map(f64::to_le_bytes)
-        .chain(e.indices.iter().flat_map(|i| i.to_le_bytes()))
-    {
-        hash = (hash ^ byte as u64).wrapping_mul(1099511628211);
-    }
-    hash
-}
-
 #[path = "foliage/attachments.rs"]
 mod attachments;
 #[path = "foliage/elements.rs"]

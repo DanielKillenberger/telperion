@@ -151,24 +151,22 @@
 /radii/trunkRadius = 0.014
 
 # S-LEAF: a triangular blade, widest a fifth of the way up over a broad,
-# nearly straight base, with a short pointed tip. Eight shallow notches along
-# each margin stand for its teeth: the lobe rows cut symmetric notches,
-# not the forward-leaning double teeth the photograph shows, which are
-# fn-60's. Thirty-two stations keep the outline from reading as facets.
+# nearly straight base, with a short pointed tip. Fine teeth follow both margins.
 # Round 11: Flora of China (Betula pendula): "Petiole slender, 2-3 cm;
 # leaf blade triangular-ovate or rhombic-ovate, 3-7.5 x 1.5-6 cm ... base
 # truncate, broadly cuneate ... apex acuminate". A 5.0 by 3.7 cm blade
 # (the ranges' middles) varying 0.3 either way (35 to 65 mm), on a 2.5 cm
 # stalk, widest near its truncate base and drawn to an acuminate tip.
+/element/palmate = 0
+/element/serrationDepth = 0.55
+/element/serrationCount = 22
 /element/length = 0.05
 /element/width = 0.037
 /element/connectorLength = 0.025
 /element/widestAt = 0.2
 /element/baseFullness = 0.3
 /element/tipSharpness = 1.5
-/element/lobeCount = 8
-/element/lobeDepth = 0.1
-/element/axialSegments = 32
+/element/axialSegments = 10
 
 /canopy/forwardLean = 0.6
 /canopy/leanRise = 0.3
@@ -271,7 +269,7 @@
 /material/barkMottleStrength = 0.12
 /material/cavityStrength = 0.3
 /material/bladeMottleScale = 5.5
-/material/bladeMottleStrength = 0.2
+/material/bladeMottleStrength = 0.22
 /material/marginWidth = 0.05
 /material/marginRed = 0.03
 /material/marginGreen = 0.05

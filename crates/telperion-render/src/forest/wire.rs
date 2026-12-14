@@ -41,7 +41,7 @@ mod packed;
 pub(crate) use packed::{decode_packed_tree, encode_packed_tree, PackedWire};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 
 struct Writer {
     out: Vec<u8>,
@@ -326,7 +326,7 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
     // The worker mesh omits section metadata for morphing. Carry only
     // the atlas descriptor alongside it, leaving that geometry unchanged.
     let blade = anatomy(&mesh.foliage.element)?;
-    for value in blade.span {
+    for value in blade.span.into_iter().chain(blade.outline) {
         w.f32(value);
     }
     w.out.extend_from_slice(&blade.geometry.to_le_bytes());
@@ -439,6 +439,16 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
 
     let blade = Anatomy {
         span: [r.f32()?, r.f32()?, r.f32()?, r.f32()?],
+        outline: [
+            r.f32()?,
+            r.f32()?,
+            r.f32()?,
+            r.f32()?,
+            r.f32()?,
+            r.f32()?,
+            r.f32()?,
+            r.f32()?,
+        ],
         geometry: r.u64()?,
     };
     let bounds = r.bounds()?;

@@ -26,6 +26,9 @@
 # Five lobes on an envelope whose crests sit where the retired
 # five-lobe table reached; the sinuses cut deeper than that table
 # did, which is the shape a Quercus garryana leaf actually holds.
+/element/palmate = 0
+/element/serrationDepth = 0
+/element/serrationCount = 0
 /element/length = 0.1
 /element/width = 0.075
 /element/connectorLength = 0.012
@@ -35,10 +38,8 @@
 /element/lobeCount = 5
 /element/lobeDepth = 0.7
 
-# Four stations to a half-lobe, landing exactly on every crest
-# and every sinus: fewer and the margin is drawn as the zigzag
-# between them rather than as the curve through them.
-/element/axialSegments = 40
+# The atlas resolves all five lobes on a cupped carrier.
+/element/axialSegments = 12
 
 # Retain interior leaf-bearing shoots in the healthy open-grown crown.
 /shellDepth = 1.0
@@ -117,7 +118,7 @@
 /material/barkMottleStrength = 0.22
 /material/cavityStrength = 0.7
 /material/bladeMottleScale = 6.0
-/material/bladeMottleStrength = 0.15
+/material/bladeMottleStrength = 0.22
 /material/marginWidth = 0.08
 /material/marginRed = 0.025
 /material/marginGreen = 0.035

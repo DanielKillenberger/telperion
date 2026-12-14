@@ -22,12 +22,20 @@ const MIDRIB: f64 = 0.17;
 /// sat at 60.2% and 16.9% by the same two contours.
 const LOBE_BROADNESS: i32 = 6;
 
+/// Widen the cupped strip continuously to carry the analytically cut
+/// outline. Keep the original point fans and all rolled needle sections.
+pub(super) fn carrier(p: &ElementParams) -> f64 {
+    let teeth = p.serration_depth * p.serration_count.min(1.);
+    let lobes = if p.lobe_count > 0 { p.lobe_depth } else { 0. };
+    (10. * teeth.max(lobes).max(p.palmate)).min(1.) * (1. - 2. * p.section_roundness).max(0.)
+}
+
 /// Half the transverse extent at `t` along the axis, in metres. The envelope
 /// is the widest point with its base fullness and tip sharpness; the lobes cut
 /// sinuses into it, `lobe_count` crests along the margin at (2k+1)/2n with a
 /// sinus between each pair and one at either end, each cutting `lobe_depth` of
 /// the way to the midrib.
-pub(super) fn half_width(p: &ElementParams, t: f64) -> f64 {
+pub(super) fn half_width(p: &ElementParams, t: f64, cover: f64) -> f64 {
     let envelope = if t <= p.widest_at {
         (FRAC_PI_2 * t / p.widest_at)
             .sin_fixed()
@@ -43,7 +51,13 @@ pub(super) fn half_width(p: &ElementParams, t: f64) -> f64 {
     } else {
         (0.5 + 0.5 * (TAU * p.lobe_count as f64 * t).cos_fixed()).powi(LOBE_BROADNESS)
     };
-    p.width / 2. * envelope * (1. - sinus * p.lobe_depth * (1. - MIDRIB))
+    let natural = envelope * (1. - sinus * p.lobe_depth * (1. - MIDRIB));
+    // Fit the carrier to the swept outline. The small allowance covers
+    // curvature between stations and avoids counting empty corners as leaf.
+    let axial = (1.07 * envelope + 0.025).min(1.);
+    let fan = (4.6 * (1. - t)).min(1.);
+    let support = axial + p.palmate * (fan - axial);
+    p.width / 2. * (natural + cover * (support - natural))
 }
 
 /// One vertex of the transverse section, as (x, z) in metres, at `u` across

@@ -27,6 +27,56 @@ fn ridge(x: f32) -> vec2f {
     return vec2f(h*h, x*h);
 }
 
+// A lobe-local frame. Axis, signed transverse distance and the rotation
+// keep the vein bevel and teeth aligned on each of the seven rays.
+fn ray_frame(s: f32, side: f32) -> vec4f {
+    let x = s-0.085;
+    let q = vec2f(x, side*0.61+0.011*sin(7.5*x)+0.004*sin(17.0*x+side));
+    let index = clamp(round(atan2(q.y, max(0.00001,q.x))/0.47),-3.0,3.0);
+    let angle = index*0.47;
+    let axis = vec2f(cos(angle),sin(angle));
+    let reach = 0.91 - 0.038*abs(index) - 0.033*index*index + 0.008*index;
+    return vec4f(dot(q,axis)/reach, dot(q,vec2f(-axis.y,axis.x)), axis);
+}
+
+fn tooth(along: f32, across: f32, count: f32) -> f32 {
+    let phase = fract(along*count - 1.9*across + 0.21*sin(19.0*along+across)+0.09*sin(45.0*along));
+    return min(phase/0.86,(1.0-phase)/0.14) * smoothstep(0.0,1.0,count);
+}
+
+// Signed margin distance in blade coordinates, positive on the lamina.
+// The rounded lobes meet a continuous axial spine. A smooth minimum
+// rounds their sinuses, including where the petiole meets the blade.
+fn boundary(s: f32, side: f32, ray: vec4f, p: BakeInputs) -> f32 {
+    let n = p.profile.w;
+    let lobes = p.margin.x * min(1.0,n);
+    let fan = p.margin.y;
+    let teeth = p.margin.z * min(1.0,p.margin.w);
+    let carrier = min(1.0,10.0*max(fan,max(lobes,teeth)))*max(0.0,1.0-2.0*p.z.w);
+    let r = abs(side);
+    if (carrier == 0.0) { return 1.0-max(s,r); }
+    let widest = clamp(p.profile.x,0.05,0.95);
+    let t = min(s/widest,(1.0-s)/(1.0-widest));
+    let envelope = pow(max(0.0,sin(1.5707963*t)),select(p.profile.z,p.profile.y,s<widest));
+    let phase = n*(s - 0.04*r + 0.015*sin(10.0*s+side) + 0.014*side) - 0.5;
+    let wave = 0.5 + 0.5*cos(6.2831853*phase);
+    // A circular flank around each crest, with a narrow fillet at the sinus.
+    let rounded = sqrt(1.0 - pow(1.0-wave,1.42)+0.006)-0.077;
+    let tip = 1.0-smoothstep(0.80,0.98,s);
+    let bulb = sqrt(max(0.0,1.0-pow(abs(2.0*s-1.0),2.0)));
+    let contour = mix(envelope,bulb,0.72*lobes);
+    let width = contour*(1.0 - lobes*mix(0.15,0.84-0.88*rounded,tip));
+    let axial = width*(1.0-0.115*teeth*tooth(s,r,p.margin.w)) - r;
+    let a = clamp(ray.x,0.0,1.0);
+    let breadth = (0.047 + 0.106*sin(3.14159265*pow(a,0.85)))*(1.0-0.57*a);
+    let taper = min(1.0,3.3*(1.0-ray.x));
+    let saw = tooth(a,abs(ray.y)*3.0,p.margin.w);
+    let finger = breadth*taper*(1.0-0.35*teeth*saw) - abs(ray.y);
+    let base = 0.102-length(vec2f(s-0.102,0.55*side));
+    let palm = max(base,min(finger,min(ray.x*0.25,s-0.055+0.012*sin(side*6.0))));
+    return mix(1.0-max(s,r),mix(axial, 3.0*palm,fan),carrier);
+}
+
 struct TissueSample {
     shape: vec4f,
     surface: vec3f,
@@ -43,44 +93,57 @@ fn tissue_sample(uv: vec2f, p: BakeInputs, resolve: f32) -> TissueSample {
     let axial = mix(slender, 1.0, roundness);
     let camber = p.z.z / max(p.z.y + p.z.z, 0.001);
     let warp = tissue(uv * vec2f(5,3) + 12.0).x;
-    let rib = ridge(side / (0.036 - 0.022*s));
-    let phase = s*p.x.x - r*(0.43 + 0.41*r) + 0.13*warp + 0.09*side;
+    let ray = ray_frame(s,side);
+    let fan = p.margin.y * max(0.0,1.0-2.0*roundness);
+    let along = mix(s,ray.x,fan);
+    let crosswise = mix(side + 0.009*sin(6.28*s),ray.y*4.0,fan);
+    let rib = ridge(crosswise / (0.036 - 0.022*clamp(along,0.0,1.0)));
+    let phase = along*p.x.x - abs(crosswise)*(0.85 + 0.36*abs(crosswise)) + 0.19*warp + 0.14*side;
     let branch = fract(phase + 0.5) - 0.5;
-    let lateral = ridge(branch / (0.060 - 0.032*r)) *
+    let lateral = ridge(branch / (0.052 - 0.027*r)) *
         (1.0 - smoothstep(0.75,1.0,r)) * smoothstep(0.0,1.0,p.x.x);
-    let twig = fract(r*6.0 - 1.35*abs(branch) + 0.22*warp + 0.5) - 0.5;
-    let network = ridge(twig / 0.072) * smoothstep(0.0,0.09,r)
+    let twig = fract(abs(crosswise)*8.0 - 1.35*abs(branch) + 0.22*warp + 0.5) - 0.5;
+    let network = ridge(twig / 0.072) * smoothstep(0.0,0.09,abs(crosswise))
         * (1.0 - smoothstep(0.12,0.48,abs(branch))) * smoothstep(0.0,1.0,p.x.x);
     let strand = ridge((fract(side*2.5 + 0.035*warp + 0.5)-0.5)/0.23);
     let veins = (1.0-roundness)*p.x.y;
     let branch_strength = veins*(1.0-axial);
-    let relief = max(veins*rib.x, branch_strength*(0.94*lateral.x + 0.49*network.x))
+    let relief = max(veins*rib.x, branch_strength*(0.72*lateral.x + 0.32*network.x))
         + 0.18*axial*strand.x;
 
     let cells = tissue(uv*p.y.x + 31.0) * p.y.y * smoothstep(0.0,1.0,p.y.x);
     let grain = cells*resolve;
     let mottle = tissue(uv*p.y.w + 7.0).x * smoothstep(0.0,1.0,p.y.w);
-    let slopes = 1.54 * vec2f(branch_strength * lateral.y,
+    // The broad pillow has zero slope at the vein and at the
+    // centre of the cell, opposite slopes on the two flanks.
+    let pillow = -0.25 * branch_strength * sin(6.2831853*branch)
+        * (1.0+0.32*warp+0.16*cos(6.2831853*twig));
+    let bevel = 1.18 * vec2f(branch_strength * lateral.y + pillow,
         veins*rib.y + branch_strength*network.y*0.45 + axial*strand.y*0.34);
+    let axis = mix(vec2f(1,0),ray.zw,fan);
+    let slopes = axis*bevel.x + vec2f(-axis.y,axis.x)*bevel.y;
     let cup = vec2f(0.18*(s-0.5), side*(0.09 + 0.45*camber + 0.53*roundness));
-    let normal = normalize(vec3f(cup + slopes + cells.yz*0.36, 1.0));
-    let resolved = normalize(vec3f(cup + slopes + grain.yz*0.36, 1.0));
+    let normal = normalize(vec3f(cup + slopes + cells.yz*0.19, 1.0));
+    let resolved = normalize(vec3f(cup + slopes + grain.yz*0.19, 1.0));
 
-    let edge = max(s,r);
-    let margin = smoothstep(-0.001,0.001,edge-1.0+p.y.z) * min(1.0,p.y.z*512.0);
+    let edge = 1.0-boundary(s,side,ray,p);
+    // Signed distance around 0.5. Companding retains sub-texel
+    // precision at the edge and the authored margin width further in.
+    let distance = 1.0-edge;
+    let margin = 0.5 + 0.5*distance/(abs(distance)+0.025);
     // A coloured band may cover half the leaf. Only its outer lip is papery.
     let thin = smoothstep(0.96-0.35*p.y.z,1.0,edge)*(1.0-roundness);
-    let depth = p.x.z * (1.0 - 0.24*thin + 1.80*relief + 0.23*warp + 0.06*grain.x);
+    let depth = p.x.z * (1.0 - 0.24*thin + 1.35*relief + 0.23*warp + 0.06*grain.x);
     // The signed roughness variation also drives pigment. Keep the two
     // independent spatial fields separate through the mip integration.
-    return TissueSample(vec4f(resolved.xy, relief, depth), vec3f(grain.x, 0.86*mottle + 0.42*warp*smoothstep(0.0,1.0,p.y.w), margin), normal);
+    return TissueSample(vec4f(resolved.xy, relief, depth), vec3f(grain.x, 0.94*mottle + (0.51*warp + 0.29*tissue(uv*p.y.w*4.1 + 19.0).x)*smoothstep(0.0,1.0,p.y.w), margin), normal);
 }
 
 fn evaluate(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
     // Stratified quadrature of the SAME continuous field at every level.
-    // Use all base texel centres through 32x32 footprints. Bound the cost of
+    // Use all base texel centres through 16x16 footprints. Bound the cost of
     // larger footprints by spreading the strata over the whole texel.
-    let count = min(32u, u32(512.0*footprint.x));
+    let count = clamp(u32(1024.0*footprint.x),1u,16u);
     var a = vec4f(0);
     var b = vec3f(0);
     var mean = vec3f(0);
@@ -91,7 +154,10 @@ fn evaluate(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
             let offset = (vec2f(f32(x),f32(y)) + 0.5)/f32(count) - 0.5;
             let sample = tissue_sample(uv + offset*footprint, p, resolve);
             a += sample.shape;
-            b += sample.surface;
+            // Wide footprints integrate the covered fraction. Averaging
+            // signed distances alone erases fine fingers in the crown.
+            let covered = smoothstep(0.48,0.52,sample.surface.z);
+            b += vec3f(sample.surface.xy,mix(sample.surface.z,covered,smoothstep(0.01,0.04,footprint.x)));
             mean += sample.normal;
         }
     }

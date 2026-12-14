@@ -24,7 +24,11 @@ struct ForestTreeGpu {
 
 @group(0) @binding(0) var<uniform> light: ForestLight;
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
-@group(1) @binding(1) var<storage, read> limbs: array<LimbPose>;
+// The forest table used by the lit draw. Only the final atlas indices
+// are needed here, so the preceding material rows are opaque.
+struct CasterMaterial { rows: array<vec4f,22>, layers: vec4u }
+@group(1) @binding(1) var<storage,read> caster_materials: array<CasterMaterial>;
+@group(1) @binding(2) var<storage, read> limbs: array<LimbPose>;
 
 @group(2) @binding(0) var<storage, read> placements: array<u32>;
 @group(2) @binding(1) var<storage, read> packed: array<vec2<u32>>;
@@ -84,12 +88,29 @@ fn wood(
     return light.matrix * vec4<f32>(world_pos, 1.0);
 }
 
+@group(3) @binding(7) var silhouette: texture_2d_array<f32>;
+struct Caster {
+    @builtin(position) clip: vec4f,
+    @location(0) uv: vec2f,
+    @location(1) @interpolate(flat) layer: u32,
+}
+
+@fragment
+fn cutout(in: Caster) {
+    let size = vec2i(textureDimensions(silhouette));
+    let xy = clamp(vec2i(in.uv*vec2f(size)), vec2i(0), size-1);
+    if (in.uv.x > 0.0 && textureLoad(silhouette, xy, i32(in.layer), 0).z < 0.5) {
+        discard;
+    }
+}
+
 @vertex
 fn foliage(
     @builtin(instance_index) instance: u32,
     @builtin(vertex_index) vertex_idx: u32,
     @location(0) position: vec3<f32>,
-) -> @builtin(position) vec4<f32> {
+    @location(2) coord: vec2f,
+) -> Caster {
     let pair = packed[instance];
     let placement_id = pair.x & 0x7fffffffu;
     let tree_id = pair.y;
@@ -134,7 +155,9 @@ fn foliage(
     }
     let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
         + tree.pos_yaw.xyz;
-    return light.matrix * vec4<f32>(world_pos, 1.0);
+    let uv = vec2f(coord.x,0.5 + 0.5*coord.y);
+    let layer = caster_materials[u32(tree.sin_cos_mat_h.z+0.5)].layers.y;
+    return Caster(light.matrix * vec4<f32>(world_pos, 1.0), uv, layer);
 }
 
 // Sculpted ground: hillsides and ridges throw their own shadow into the same

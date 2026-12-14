@@ -211,7 +211,14 @@ pub fn lit_pipeline(
             fragment: Some(wgpu::FragmentState {
                 module: shader,
                 entry_point: Some(stage.fragment),
-                compilation_options: Default::default(),
+                compilation_options: if label.contains("foliage") && surface.samples == 1 {
+                    wgpu::PipelineCompilationOptions {
+                        constants: &[("single_sample", 1.)],
+                        ..Default::default()
+                    }
+                } else {
+                    Default::default()
+                },
                 targets: &[Some(wgpu::ColorTargetState {
                     format: surface.format,
                     blend: (depth == Depth::Additive).then_some(wgpu::BlendState {
@@ -242,7 +249,7 @@ pub fn lit_pipeline(
             }),
             multisample: wgpu::MultisampleState {
                 count: surface.samples,
-                alpha_to_coverage_enabled: false,
+                alpha_to_coverage_enabled: surface.samples == 4 && label.contains("foliage"),
                 ..Default::default()
             },
             multiview_mask: None,
@@ -282,7 +289,14 @@ pub fn prepass_pipeline(
             fragment: Some(wgpu::FragmentState {
                 module: shader,
                 entry_point: Some(stage.fragment),
-                compilation_options: Default::default(),
+                compilation_options: if label.contains("foliage") && surface.samples == 1 {
+                    wgpu::PipelineCompilationOptions {
+                        constants: &[("single_sample", 1.)],
+                        ..Default::default()
+                    }
+                } else {
+                    Default::default()
+                },
                 targets: &[Some(wgpu::ColorTargetState {
                     format: surface.format,
                     blend: None,
@@ -302,7 +316,7 @@ pub fn prepass_pipeline(
             }),
             multisample: wgpu::MultisampleState {
                 count: surface.samples,
-                alpha_to_coverage_enabled: false,
+                alpha_to_coverage_enabled: surface.samples == 4 && label.contains("foliage"),
                 ..Default::default()
             },
             multiview_mask: None,
@@ -348,7 +362,12 @@ pub fn depth_pipeline(
                 compilation_options: Default::default(),
                 buffers,
             },
-            fragment: None,
+            fragment: (entry_point == "foliage").then_some(wgpu::FragmentState {
+                module: shader,
+                entry_point: Some("cutout"),
+                compilation_options: Default::default(),
+                targets: &[],
+            }),
             primitive: wgpu::PrimitiveState {
                 // A swept surface may plait either way round and a blade has no
                 // back, so neither subject may be culled here either.

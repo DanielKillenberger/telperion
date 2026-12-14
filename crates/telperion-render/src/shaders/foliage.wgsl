@@ -19,6 +19,8 @@
 @group(1) @binding(4) var<storage, read> foliage_limbs: array<u32>;
 @group(3) @binding(0) var<storage, read> limbs: array<LimbPose>;
 
+override single_sample: bool = false;
+
 struct Varying {
     // Invariant: the depth prepass and the lit pass compute the same position
     // in two pipelines, and the lit pass tests against the prepass's depth.
@@ -139,9 +141,9 @@ fn vertex(
     out.normal = facing;
     out.world = world.xyz;
     out.stalk = select(0.0, 1.0, stalk);
-    // Restore the side before interpolation, then fold in the fragment.
+    // The signed side travels with the blade in a rotated spray.
     // Shared coarse triangles can cross the midrib without erasing it.
-    out.coord = vec2<f32>(coord.x, coord.y * sign(position.x));
+    out.coord = coord;
     out.leaf = vec4<f32>(offsets, depth_in_crown(placement[3].xyz), leaf_draw_scale);
     out.mass = 0.0;
     out.withered = select(0.0, 1.0, leaf_withered(words) && !rachis);
@@ -152,13 +154,24 @@ fn vertex(
 }
 
 @fragment
-fn depth_only() {}
+fn depth_only(in: Varying) -> @location(0) vec4f { return depth_coverage(in); }
+
+fn depth_coverage(in: Varying) -> vec4f {
+    let uv = vec2f(in.coord.x,0.5+0.5*in.coord.y);
+    let field = textureSample(leaf_atlas_b,leaf_clamp,uv,i32(u.atlas_layers.y)).z;
+    let alpha = blade_alpha(field,in.coord,u.crown_shade.z > 0.0);
+    if (single_sample && alpha < 0.5) { discard; }
+    return vec4f(0,0,0,alpha);
+}
 
 @fragment
-fn depth_fade(@builtin(position) clip: vec4<f32>) {
+fn depth_fade(in: Varying) -> @location(0) vec4f {
+    let clip = in.clip;
+    let out = depth_coverage(in);
     if (u.plate_profile.w > 0.0 && bayer4x4(clip.xy) >= u.plate_profile.w) {
         discard;
     }
+    return out;
 }
 
 /// The share of a pixel's footprint on the leaf, `at` in a leaf coordinate
@@ -190,9 +203,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     // A leaf has no back. Nothing is culled, so the face the eye sees takes the
     // light; without the flip half the crown would read as holes.
     let geometric = normalize(select(-in.normal, in.normal, front));
-    if (is_clay()) {
-        return vec4<f32>(u.clay.rgb * clay_light(geometric), 1.0);
-    }
+
     // A leaf is paler underneath, and the eye is shown whichever face it is
     // looking at; the seeded offset is the leaf's own and applies to both. A
     // withered leaf has aged to one colour on either face.
@@ -219,22 +230,31 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let dx = dpdx(uv) * in.leaf.w;
     let dy = dpdy(uv) * in.leaf.w;
     var shape = textureSampleGrad(leaf_atlas_a, leaf_clamp, uv, layer, dx, dy);
-    var surface = textureSampleGrad(leaf_atlas_b, leaf_clamp, uv, layer, dx, dy);
-    // Petals have uniform transmission regardless of stalk dimensions.
+    var surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
+    // A petal thins from the throat toward its free rim.
     let flower = u.crown_shade.z > 0.0;
     if (flower) {
-        shape = vec4f(vec2f(128.0/255.0), 0.0, u.leaf_detail.w/(1.0+u.leaf_detail.w));
+        let radius = saturate(length(vec2f(in.coord.x,0.48*in.coord.y)));
+        let thickness = u.leaf_detail.w*mix(1.08,0.52,smoothstep(0.0,1.0,radius));
+        shape = vec4f(vec2f(128.0/255.0), 0.0, thickness/(1.0+thickness));
         surface = vec4f(vec2f(128.0/255.0), 0.0, 0.0);
+    }
+    let alpha = blade_alpha(surface.z,in.coord,flower);
+    if (single_sample && alpha < 0.5) { discard; }
+    if (is_clay()) {
+        return vec4<f32>(u.clay.rgb * clay_light(geometric),alpha);
     }
     let width = max(pixel.x,pixel.y);
     let subpixel = leaf_filter(width, surface.w);
     let n = leaf_normal(geometric, in.world, in.coord, shape.xy, select(-1.0,1.0,front), subpixel);
-    let margin = mix(surface.z, select(u.leaf_colour_detail.w,0.0,flower), smoothstep(0.5,2.0,width));
+    let margin = mix(blade_margin(surface.z,u.margin.w), select(u.leaf_colour_detail.w,0.0,flower), smoothstep(0.5,2.0,width));
     let fields = leaf_detail_fields(surface);
-    let modulation = 1.0 + 0.67*shape.z + fields.x + u.leaf_colour_detail.y*fields.y*1.48;
+    let modulation = 1.0 + 0.36*shape.z + 0.60*fields.x + u.leaf_colour_detail.y*fields.y*1.48;
     let hue = mix(u.leaf_variation.x, u.leaf_variation.y, in.leaf.x);
     let brightness = 1.0 + mix(u.leaf_variation.z, u.leaf_variation.w, in.leaf.y);
-    let colour = clamp(hue_shift(face, hue) * brightness
+    let age = (in.leaf.x-0.5)*(u.leaf_variation.w-u.leaf_variation.z);
+    let pigment = select(blade_pigment(face,shape.z,age,modulation-1.0),face,flower);
+    let colour = clamp(hue_shift(pigment, hue) * brightness
         * modulation + margin * u.margin.rgb,
         vec3<f32>(0.0), vec3<f32>(1.0));
     let interior = 1.0 - u.leaf_front.w*in.leaf.z;
@@ -271,12 +291,18 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     }
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
         environment,underside,mirrors,front,margin,rough,subpixel);
+    if (!front && mirrors.cuticle > 0.0 && dot(n,sun) > 0.0) {
+        let matte = cuticle_glint(n,sun,eye,0.45*mirrors.cuticle,mix(rough,1.0,0.54),subpixel);
+        radiance += incident * (matte.y*dot(n,sun));
+    }
     // A flower's stalk is the shoot's young wood (fn-253): its colour under
     // the light the face reads, with nothing passed through or mirrored.
     if (in.stalk > 0.5) {
         radiance = u.shoot.rgb * (shaded + direct);
     }
     if (flower && in.stalk < 0.5) {
+        let silk = pow(1.0-saturate(abs(dot(n,eye))),3.0);
+        radiance += 0.06*silk*light.above;
         let throat = u.sources[0].haze.z;
         let rim = smoothstep(0.02, 0.96, in.coord.x);
         radiance += u.emission.rgb * (1.0 - throat * (0.36 + 0.64 * rim) * (1.0 - 0.45 * abs(dot(geometric, eye))));
@@ -286,7 +312,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         let glint = smoothstep(0.15, 0.98, mirror.y);
         radiance += u.sources[0].colour.rgb * (u.sources[0].haze.y * coating * (0.25 + 0.75 * glint));
     }
-    return vec4<f32>(tone(radiance + veil(in.world)), 1.0);
+    return vec4<f32>(tone(radiance + veil(in.world)), alpha);
 }
 
 @fragment

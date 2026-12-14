@@ -1,6 +1,36 @@
 [
   {
     "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "The axial carrier fits the specified blade width."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "The palmate carrier fits the specified blade width."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Needles keep the rolled section when carrier expansion has faded to zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Tooth frequency fades in between zero and one tooth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "The cupped carrier reaches full width at one tenth margin displacement."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
     "site": ". max ( 6 . 0 * spacing / half )",
     "classification": "numeric",
     "reason": "The three steps to a petal crest each need two float32 spacings to stay distinct after rotation."

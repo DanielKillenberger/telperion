@@ -6,6 +6,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 #[derive(Default, Debug, PartialEq, Clone, Copy)]
 pub(crate) struct Anatomy {
     pub(crate) span: [f32; 4],
+    pub(crate) outline: [f32; 8],
     pub(crate) geometry: u64,
 }
 
@@ -54,13 +55,14 @@ pub(crate) fn anatomy(element: &Element) -> Result<Anatomy> {
         span = [size.y, size.x, size.z];
     }
     Ok(Anatomy {
+        outline: element.anatomy.as_ref().map_or([0.; 8], |a| a.outline),
         geometry: key.finish(),
         span: [span[0], span[1], span[2], element.section_roundness].map(|x| x as f32),
     })
 }
 
-pub(super) fn inputs(m: &MaterialParams, anatomy: Anatomy) -> super::Inputs {
-    let mut values = [0.; 12];
+pub(super) fn inputs(m: &MaterialParams, anatomy: Anatomy) -> super::Inputs<20> {
+    let mut values = [0.; 20];
     values[..8].copy_from_slice(
         &[
             m.vein_scale,
@@ -74,7 +76,8 @@ pub(super) fn inputs(m: &MaterialParams, anatomy: Anatomy) -> super::Inputs {
         ]
         .map(|x| x as f32),
     );
-    values[8..].copy_from_slice(&anatomy.span);
+    values[8..12].copy_from_slice(&anatomy.span);
+    values[12..].copy_from_slice(&anatomy.outline);
     super::Inputs {
         values,
         geometry: anatomy.geometry,
@@ -102,10 +105,10 @@ mod tests {
 @compute @workgroup_size(32)
 fn probe(@builtin(global_invocation_id) id: vec3u) {
     let mip = i32(id.y);
-    let xy = vec2i(197, 256 + 8*i32(id.x)) >> vec2u(id.y);
+    let xy = vec2i(394, 512 + 16*i32(id.x)) >> vec2u(id.y);
     let shape = textureLoad(a,xy,i32(id.z),mip);
     let surface = textureLoad(b,xy,i32(id.z),mip);
-    let at = 3u*(id.x + 32u*(id.y + 10u*id.z));
+    let at = 3u*(id.x + 32u*(id.y + 11u*id.z));
     rows[at] = shape;
     rows[at+1u] = surface;
     let n = vec3f(0,0,1);
@@ -116,9 +119,20 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let diffuse = select(0.5,1.0,id.y == 1u);
         light[i] = leaf_scatter(n,eye,-n,vec3f(1),vec3f(0),vec4f(1),shape.zw,diffuse,1.0).g;
     }
+    // At level eight reserve the diagnostic light channels for a sweep
+    // across all seven rays and down a line crossing the oak's sinuses.
+    if (mip == 8) {
+        let index = (min(f32(id.x),12.0)-6.0)*0.5;
+        let angle = index*0.47;
+        let radius = 0.67-0.032*index*index;
+        let arc = vec2f(0.085+radius*cos(angle),0.5+radius*sin(angle)/1.22);
+        let axial = vec2f((f32(id.x)+0.5)/32.0,0.735);
+        light = vec4f(textureLoad(b,vec2i(1024.0*arc),i32(id.z),0).z,
+                          textureLoad(b,vec2i(1024.0*axial),i32(id.z),0).z,0,0);
+    }
     // The last mip repeats one texel. Use those duplicate rays to sweep
     // from a resolved cuticle to the fully filtered endpoint.
-    if (mip == 9) {
+    if (mip == 10) {
         let blur = f32(id.x) / 31.0;
         let rough = leaf_roughness(0.6,shape.z,0.0,surface.w,blur);
         let sun = vec3f(0.6,0.0,0.8);
@@ -146,7 +160,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
             &mut output,
             "leaf probes",
             wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
-            32 * 10 * 48 * u64::from(pair.layers()),
+            32 * 11 * 48 * u64::from(pair.layers()),
         );
         let output = output.unwrap();
         let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -172,7 +186,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
             let mut pass = encoder.begin_compute_pass(&Default::default());
             pass.set_pipeline(&pipeline);
             pass.set_bind_group(0, &group, &[]);
-            pass.dispatch_workgroups(1, 10, pair.layers());
+            pass.dispatch_workgroups(1, 11, pair.layers());
         }
         gpu.submit([encoder.finish()]);
         bytemuck::cast_slice(&buffer::read(gpu, &output).unwrap()).to_vec()
@@ -183,10 +197,11 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let Some(gpu) = super::super::test_gpu() else {
             return;
         };
-        let cache = Cache::new(&gpu, shaders::leaf_bake(), wgpu::AddressMode::ClampToEdge);
+        let cache = Cache::<20>::new(&gpu, shaders::leaf_bake(), wgpu::AddressMode::ClampToEdge);
         let pair = Pair::new(&gpu, 26);
         let base = [
-            7., 0.55, 0.6, 0.25, 90., 0.32, 0.05, 5., 0.12, 0.034, 0.016, 0.12,
+            7., 0.55, 0.6, 0.25, 90., 0.32, 0.05, 5., 0.12, 0.034, 0.016, 0.12, 0., 0., 0., 0., 0.,
+            0., 0., 0.,
         ];
         for layer in 0..pair.layers() {
             let mut p = base;
@@ -196,7 +211,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
             pair.bake(&gpu, &cache.pipeline, layer, &p);
         }
         let rows = probe(&gpu, &pair);
-        let slots = rows.chunks_exact(320).collect::<Vec<_>>();
+        let slots = rows.chunks_exact(352).collect::<Vec<_>>();
         assert_eq!(slots[0], slots[1]);
         for (dial, slot) in slots[2..].iter().enumerate() {
             // A narrow edge can cross one probe. The field away from it
@@ -219,7 +234,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let thicker = slots[4][13][8];
         assert!(thicker < flat[8] && thicker > flat[8] * 0.95);
         assert_eq!(flat[7], 0.);
-        let mirror = &rows[9 * 32..10 * 32];
+        let mirror = &rows[10 * 32..11 * 32];
         assert!(mirror[0][7] > 0.01);
         assert!(mirror[0][9] > 2.0 * mirror[0][11]);
         assert!(mirror[0][9] > mirror[31][9]);
@@ -238,6 +253,40 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         surface::Bounds,
         Family,
     };
+
+    #[test]
+    fn signed_coverage_resolves_maple_rays_oak_lobes_and_opaque_needles() {
+        use telperion_core::presets::Preset;
+        let Some(gpu) = super::super::test_gpu() else {
+            return;
+        };
+        let cache = Cache::<20>::new(&gpu, shaders::leaf_bake(), wgpu::AddressMode::ClampToEdge);
+        let pair = Pair::new(&gpu, 3);
+        assert_eq!(pair.layer_bytes(), 11_184_808);
+        for (layer, id) in ["japanese-maple", "oregon-white-oak", "norway-spruce"]
+            .iter()
+            .enumerate()
+        {
+            let f = Preset::from_id(id).unwrap().parameters();
+            let e = executor::element(f.element).unwrap();
+            let inputs = super::inputs(&f.material, super::anatomy(&e).unwrap());
+            pair.bake(&gpu, &cache.pipeline, layer as u32, &inputs.values);
+        }
+        let rows = probe(&gpu, &pair);
+        let sweep = |layer: usize, channel: usize| {
+            let at = (11 * layer + 8) * 32;
+            rows[at..at + 32]
+                .iter()
+                .map(|row| row[channel] > 0.5)
+                .collect::<Vec<_>>()
+        };
+        let islands = |bits: Vec<bool>| {
+            usize::from(bits[0]) + bits.windows(2).filter(|w| !w[0] && w[1]).count()
+        };
+        assert_eq!(islands(sweep(0, 8)), 7);
+        assert_eq!(islands(sweep(1, 9)), 5);
+        assert!(sweep(2, 8).into_iter().all(|inside| inside));
+    }
 
     fn isolated_leaf(family: &Family) -> (TreeMesh, Camera) {
         let element = executor::element(family.element).unwrap();

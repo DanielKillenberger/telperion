@@ -4,7 +4,7 @@ use super::Gpu;
 use wgpu::util::DeviceExt;
 
 pub(super) const EDGE: u32 = 1024;
-const LEAF_EDGE: u32 = 512;
+const LEAF_EDGE: u32 = 1024;
 
 pub(super) struct Pair {
     textures: [wgpu::Texture; 2],
@@ -56,18 +56,18 @@ impl Pair {
         self.textures[0].depth_or_array_layers()
     }
 
-    pub fn bake(
+    pub fn bake<const N: usize>(
         &self,
         gpu: &Gpu,
         pipeline: &wgpu::ComputePipeline,
         layer: u32,
-        inputs: &[f32; 12],
+        inputs: &[f32; N],
     ) {
         let uniform = gpu
             .device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("material bake inputs"),
-                contents: bytemuck::bytes_of(inputs),
+                contents: bytemuck::cast_slice(inputs),
                 usage: wgpu::BufferUsages::UNIFORM,
             });
         let layout = pipeline.get_bind_group_layout(0);
