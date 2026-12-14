@@ -334,7 +334,7 @@ def analyze_bark_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
 def analyze_bark_directional_delta(
     w: int, h: int, rgb_a: bytearray, rgb_b: bytearray
 ) -> Dict[str, float]:
-    """Compare 03_bark_macro_closeup vs 03b_bark_rotated_sun on the trunk ROI to verify directional horizon response."""
+    """Compare 03_bark_macro_closeup vs 03b_bark_rotated_sun on the trunk ROI to verify directional lighting & horizon response."""
     x0, x1 = int(w * 0.25), int(w * 0.75)
     y0, y1 = int(h * 0.15), int(h * 0.85)
     diffs: List[float] = []
@@ -503,12 +503,12 @@ def main() -> int:
         f"p90-p10={bark['trunk_contrast_p90_p10']:.3f} (>=0.06)",
     ))
 
-    # Gate 3b: Oak Bark Directional Sun & POM Horizon Response
+    # Gate 3b: Oak Bark Directional Sun Response (overall directional lighting + POM horizon self-shadowing delta)
     w3b, h3b, rgb_bark_rot = images["03b_bark_rotated_sun.png"]
     bark_dir = analyze_bark_directional_delta(w3, h3, rgb_bark, rgb_bark_rot) if (w3, h3) == (w3b, h3b) else {"trunk_pixels": 0.0, "mean_abs_luma_diff": 0.0}
     bark_dir_ok = bark_dir["trunk_pixels"] >= 50000 and bark_dir["mean_abs_luma_diff"] >= 0.04
     checks.append((
-        "Bark Directional Horizon",
+        "Bark Directional Response",
         bark_dir_ok,
         f"trunk_px={int(bark_dir['trunk_pixels'])}, mean_abs_luma_diff={bark_dir['mean_abs_luma_diff']:.3f} (>=0.04)",
     ))

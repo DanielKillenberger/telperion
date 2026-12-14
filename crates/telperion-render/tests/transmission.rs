@@ -4,7 +4,7 @@ mod common;
 #[test]
 fn shadow_blocks_transmission_and_a_lit_backface_obeys_the_row() {
     let Some(gpu) = common::gpu() else { return };
-    let source = include_str!("../src/shaders/transmission.wgsl").to_owned()
+    let source = telperion_materials::wgsl::MATERIAL_MATH.to_owned()
         + r#"
 @group(0) @binding(0) var<storage, read_write> result: array<vec4<f32>>;
 @compute @workgroup_size(1) fn main() {

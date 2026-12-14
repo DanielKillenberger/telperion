@@ -68,14 +68,16 @@ All 11 shots are rendered at `1280x720` with locked exposure (`AEM_Histogram`, `
 | **Material Slot & Shadow Flags** | `leaf_section_material_index == 0`, `cherry_leaf_section_material_index == 0`, `cherry_flower_section_material_index == 0` (`flowers > 0`), `wood_material_bound == true`, `leaf_material_bound == true`, `leaf_cast_shadow == true`, `leaf_evaluate_wpo == true` | Unbound `Section.MaterialIndex = -1` causing Virtual Shadow Maps to drop leaf/flower shadows. |
 | **Leaf Shadow A/B Proof** | Comparing `02` vs `02b` on sunlit neutral ground pixels (excluding green foreground foliage): `>= 5%` of ground pixels darken by `>= 15%` relative luminance (`>= 0.04` absolute), and mean luminance drop across newly shadowed ground pixels is `>= 20%` | Missing/invisible leaf shadows even when trunk shadow is present. |
 | **Bark Texture & Relief** | On interior trunk bark mask of `03`: coverage `>= 15%`, normalized luminance std `>= 0.14`, normalized Sobel gradient energy `>= 0.14`, `p90 - p10 >= 0.06` | Flat, smooth, untextured bark or missing normal mapping. |
+| **Bark Directional Response** | Comparing `03` vs `03b` (+95° sun yaw) on the trunk mask: `trunk_px >= 50,000`, `mean_abs_luma_diff >= 0.04` | Static/unlit bark ignoring directional light and horizon self-shadowing changes. |
 | **Canopy Outward Shading** | On living leaf pixels of `04`: coverage `>= 12%`, `mean_luma >= 0.08`, `p90 - p10 >= 0.10` | Inverted winding / dark inside-out leaves or flat unshaded foliage. |
-| **Frame Health & Zero Artifacts** | All 5 PNGs `>= 1280x720`, `mean_luma >= 0.04`, `p95_luma >= 0.15`, `0` magenta shader-error pixels (`R>200, G<40, B>200`) | Black frames, broken cameras, failed material compilation. |
+| **Japanese Maple SDF, Bark & Shadows** | On Age-20 Maple (`06`, `07`/`07b`, `08`): leaf coverage `>= 8%`, background gaps `>= 8%`, `p90 - p10 >= 0.08`, shadow ground darkening `>= 3%` (`drop >= 18%`), maple bark coverage `>= 12%` (`std_norm >= 0.08`, `grad_norm >= 0.05`), and `maple_gpu_fps >= 60.0` | Broken 1024² SDF palmate masking, missing masked leaf shadows, or flat maple bark. |
+| **Frame Health & Zero Artifacts** | All 11 PNGs `>= 1280x720`, `mean_luma >= 0.04`, `p95_luma >= 0.15`, `0` magenta shader-error pixels (`R>200, G<40, B>200`) | Black frames, broken cameras, failed material compilation. |
 | **Age-40 Vulkan Performance** | `preset_id == "oregon-white-oak"`, `age_years >= 40`, `bench_frames >= 120`, `bench_sim_elapsed_s >= 1.9` (`GFrameCounter`/`GFrameNumber` advanced each tick), `bench_gpu_synced == true` (`RHICmdList.SubmitAndBlockUntilGPUIdle()` at both boundaries), `gpu_fps >= 60.0` at `1280x720` | CPU per-frame vertex/instance upload regressions, skipped ticks, unsynchronized GPU queues, wrong benchmark workload, or heavy shader collapse. |
 
 ## 5. Mandatory Visual Inspection Rule
 
-Passing `scripts/check-ue-visual-qa.py` is **necessary but never sufficient**. Every agent or contributor modifying UE rendering MUST open and inspect **all 5 PNGs** in `/tmp/telperion-gallery/ue-visual-qa/` (using `read_file` for agents) to confirm with their own eyes:
-- Dappled, realistic leaf shadows extending well beyond the trunk shadow (`01`, `02` vs `02b`).
-- Unmistakable, crisp 3D fissured procedural bark relief and roughness variation (`03`).
-- Natural leaf venation, per-leaf color variation, backlit subsurface scattering, and solid branch attachment (`04`).
+Passing `scripts/check-ue-visual-qa.py` is **necessary but never sufficient**. Every agent or contributor modifying UE rendering MUST open and inspect **all 11 PNGs** in `/tmp/telperion-gallery/ue-visual-qa/` (using `read_file` for agents) to confirm with their own eyes:
+- Dappled, realistic leaf shadows extending well beyond the trunk shadow (`01`, `02` vs `02b`, `05`, `07` vs `07b`).
+- Unmistakable, crisp 3D fissured procedural oak bark relief, directional light/horizon response, and smooth grey-brown maple bark (`03`, `03b`, `08`).
+- Natural leaf venation, crisp 1024² SDF lobed & 7-ray palmate cutouts, per-leaf color variation, dual-lobe cuticle sheen, backlit subsurface scattering, and solid branch attachment (`04`, `06`).
 - Zero visual defects (inverted faces, washed-out lighting, UV seams, or floating geometry).

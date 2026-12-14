@@ -9,7 +9,7 @@ fn evaluate(gpu: &telperion_render::Gpu, rows: u64, body: &str) -> Vec<[f32; 4]>
         "{}\n{}\n@group(0) @binding(0) var<storage, read_write> result: array<vec4<f32>>;\n\
          @compute @workgroup_size(1) fn main() {{\n{body}\n}}\n",
         include_str!("../src/shaders/canopy.wgsl"),
-        include_str!("../src/shaders/transmission.wgsl")
+        telperion_materials::wgsl::MATERIAL_MATH
     );
     let shader = gpu
         .device
