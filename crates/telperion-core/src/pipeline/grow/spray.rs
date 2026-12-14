@@ -29,6 +29,15 @@ pub fn element_optical_area(element: &Element) -> f64 {
         let (cx, cy, cz) = (ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
         tri_area += 0.5 * (cx * cx + cy * cy + cz * cz).sqrt();
     }
+    // Optical area includes partially covered pixels at crown scale.
+    // Estimate the missing share of the carrier from the rounded sinuses,
+    // the spaces between rays and the mean cut of a triangular tooth.
+    if let Some(a) = &element.anatomy {
+        let [_, _, _, count, depth, fan, teeth, frequency] = a.outline.map(f64::from);
+        let axial = 0.22 * depth * count.min(1.);
+        let cut = axial + fan * (0.24 - axial) + 0.0575 * teeth * frequency.min(1.);
+        tri_area *= 1. - cut * (1. - 2. * element.section_roundness).max(0.);
+    }
     let round_div = 1.0 + (std::f64::consts::PI - 1.0) * element.section_roundness;
     (tri_area / round_div).max(1e-6)
 }

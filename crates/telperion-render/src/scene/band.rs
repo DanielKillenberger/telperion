@@ -27,16 +27,15 @@ impl Default for BandShares {
 }
 
 impl BandShares {
-    /// Measured on `e`'s finest triangles, the coordinate across signed by
-    /// the side of the midrib the vertex stands on, as the vertex stage
-    /// restores it before interpolation.
+    /// Measured on the finest triangles using the signed blade coordinates
+    /// passed to the vertex stage, including on rotated sprays.
     pub fn of(e: &Element) -> Self {
         if e.coords.is_empty() {
             return Self::default();
         }
         let vertex = |i: u32| {
             let (p, at) = (e.positions[i as usize], 2 * i as usize);
-            let across = f64::from(e.coords[at + 1]) * p.x.signum();
+            let across = f64::from(e.coords[at + 1]);
             (p, f64::from(e.coords[at]), across)
         };
         let mut bins = [0.0f64; STEPS + 1];

@@ -129,7 +129,7 @@ fn tissue_sample(uv: vec2f, p: BakeInputs, resolve: f32) -> TissueSample {
     let edge = 1.0-boundary(s,side,ray,p);
     // Signed distance around 0.5. Companding retains sub-texel
     // precision at the edge and the authored margin width further in.
-    let distance = 1.0-edge;
+    let distance = 1.0-edge + 0.1*smoothstep(0.0,0.5,roundness);
     let margin = 0.5 + 0.5*distance/(abs(distance)+0.025);
     // A coloured band may cover half the leaf. Only its outer lip is papery.
     let thin = smoothstep(0.96-0.35*p.y.z,1.0,edge)*(1.0-roundness);

@@ -438,7 +438,7 @@ fn card(p: ElementParams) -> Result<Element> {
         indices: vec![0, 1, 2, 0, 2, 3],
         // A card is the blade squashed to its own extent: its corners are the
         // margin at the base and at the tip.
-        coords: vec![0., 1., 0., 1., 1., 1., 1., 1.],
+        coords: vec![0., -1., 0., 1., 1., 1., 1., -1.],
         ..Element::default()
     };
     // Two triangles are already the coarsest a card gets.

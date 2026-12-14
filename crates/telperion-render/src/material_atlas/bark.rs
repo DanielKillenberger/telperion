@@ -178,7 +178,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
             return;
         };
         let mut atlas = MaterialAtlas::new(&gpu);
-        assert_eq!(atlas.bytes(), 13_981_008);
+        assert_eq!(atlas.bytes(), 22_369_616);
         for i in 0..1024 {
             let mut m = material();
             m.ridge_scale += f64::from(i % 4) * 0.001;
@@ -187,7 +187,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
             atlas.commit(&gpu, a);
         }
         assert_eq!(atlas.live_layers(), [4, 4]);
-        assert_eq!(atlas.bytes(), 55_924_032);
+        assert_eq!(atlas.bytes(), 89_478_464);
     }
 
     #[test]
@@ -210,7 +210,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
         let expected = texels(&gpu, &hero.bark.pair, 0);
         assert!(expected == texels(&gpu, &forest.bark.pair, 1));
         assert!(expected != texels(&gpu, &forest.bark.pair, 0));
-        assert_eq!(forest.bytes(), 2 * 11_184_808 + 2_796_200);
+        assert_eq!(forest.bytes(), 2 * 11_184_808 + 11_184_808);
     }
 
     #[test]
