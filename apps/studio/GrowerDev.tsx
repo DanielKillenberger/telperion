@@ -155,6 +155,9 @@ export function GrowerDev() {
       : null,
   );
   const [baselineRev, setBaselineRev] = useState(0);
+  const [loadingCommunity, setLoadingCommunity] = useState(() =>
+    initialLink.route.mode === "tree" && initialLink.route.communityId !== null,
+  );
   const lastCommittedSeedRef = useRef<number>(initialLink.params.seed);
   const seedEditingRef = useRef(false);
   const pendingWindRef = useRef<number>(
@@ -308,6 +311,10 @@ export function GrowerDev() {
   }, [lookExplicitSeed, lookSpecies, restoreLook]);
   const onLookFailed = useCallback(() => {
     pendingLookRequestRef.current = null;
+    lookBaselineRef.current = null;
+    setLookName(null);
+    setLookSpecies(null);
+    setLookExplicitSeed(null);
     setBaselineRev(n => n + 1);
   }, []);
   const lookConfig = useMemo(() => ({
@@ -319,12 +326,17 @@ export function GrowerDev() {
   }), [lookName, lookSpecies, lookExplicitSeed, onLookLoaded, onLookFailed]);
   const look = useLook(applyLook, lookConfig);
   useEffect(() => {
-    if (!communityId || loadedCommunityRef.current === communityId) return;
+    if (!communityId || loadedCommunityRef.current === communityId) {
+      setLoadingCommunity(false);
+      return;
+    }
     const task = new AbortController();
+    setLoadingCommunity(true);
     libraryTree("?tree=" + communityId, task.signal).then(result => {
       if (task.signal.aborted) return;
       loadedCommunityRef.current = communityId;
       communityBaselineRef.current = { id: communityId, params: result.params };
+      setLoadingCommunity(false);
       setBaselineRev(n => n + 1);
       const pendingReq = pendingCommunityRequestRef.current;
       if (pendingReq && pendingReq.id === communityId) {
@@ -338,10 +350,17 @@ export function GrowerDev() {
     }, error => {
       if (task.signal.aborted) return;
       pendingCommunityRequestRef.current = null;
+      loadedCommunityRef.current = null;
+      communityBaselineRef.current = null;
+      setCommunityId(null);
+      setLoadingCommunity(false);
       setBaselineRev(n => n + 1);
       setLinkError(error.message);
     });
-    return () => task.abort();
+    return () => {
+      task.abort();
+      setLoadingCommunity(false);
+    };
   }, [restoreLook, communityId]);
   /* Which view of the same tree is drawn. A view is a way of looking at
      a tree rather than a parameter of it, so it lives beside the dials
@@ -709,9 +728,7 @@ export function GrowerDev() {
     twoTreesPair: two.asked,
   }), [edited, tab, view, routeWind, colliders.enabled, mobile, open, communityId, lookName, lookSpecies, activeLookBaseline, explorer.ids, explorer.weights, two.asked]);
 
-  const waitingForBaseline =
-    route.mode === "tree" &&
-    (pendingCommunityRequestRef.current !== null || pendingLookRequestRef.current !== null);
+  const waitingForBaseline = route.mode === "tree" && (loadingCommunity || Boolean(look.loading));
 
   const currentRouteUrl = useMemo(() => {
     const base = communityId && communityBaselineRef.current?.id === communityId

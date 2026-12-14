@@ -19,6 +19,7 @@ import { normalizeSeed, type GrowerParams } from "@telperion/render/params";
 
 export interface LookState {
   opened: Opened | null;
+  loading?: boolean;
   error: string | null;
   dismiss(): void;
 }
@@ -41,6 +42,7 @@ export function useLook(
 
   const lookName = routeLook ? routeLook.name : new URLSearchParams(window.location.search).get("look");
   const lookSpecies = routeLook ? routeLook.species : new URLSearchParams(window.location.search).get("species");
+  const [loading, setLoading] = useState(() => lookName !== null);
   const explicitSeedRef = useRef<number | null>(null);
   explicitSeedRef.current = routeLook
     ? routeLook.explicitSeed
@@ -51,12 +53,15 @@ export function useLook(
   useEffect(() => {
     if (lookName === null) {
       setOpened(null);
+      setLoading(false);
       return;
     }
     let cancelled = false;
+    setLoading(true);
     fetchLook(lookName, lookSpecies).then(found => {
       if (cancelled) return;
       setOpened(found);
+      setLoading(false);
       if (callbacksRef.current.onLoaded) {
         callbacksRef.current.onLoaded(found);
       } else {
@@ -64,13 +69,14 @@ export function useLook(
       }
     }, (failed: unknown) => {
       if (cancelled) return;
+      setLoading(false);
       setError(failed instanceof Error ? failed.message : String(failed));
       callbacksRef.current.onFailed?.();
     });
     return () => { cancelled = true; };
   }, [lookName, lookSpecies]);
 
-  return { opened, error, dismiss: () => setError(null) };
+  return { opened, loading, error, dismiss: () => setError(null) };
 }
 
 /** Where the look comes from, which tree the dials hold, and the switch
