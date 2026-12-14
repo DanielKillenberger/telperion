@@ -100,8 +100,8 @@ pub fn percentile(sorted: &[f64], share: f64) -> f64 {
 fn closeup_camera(hero: &LandscapeTree) -> Camera {
     let base = hero.position;
     // Sunlit side of Hero 0 (sun azimuth 110 deg -> +X, -Z) at 1.7 m eye height.
-    let eye_x = base.x + 1.65;
-    let eye_z = base.z - 1.55;
+    let eye_x = base.x + 2.1;
+    let eye_z = base.z - 0.5;
     let eye_y = terrain_height(eye_x, eye_z) + 1.7;
     Camera {
         position: Vec3::new(eye_x, eye_y, eye_z),
@@ -113,18 +113,18 @@ fn closeup_camera(hero: &LandscapeTree) -> Camera {
 }
 
 fn spring_new_species_camera() -> Camera {
-    // Looks across the reflective creek from the open east bank so Hero 2
+    // Looks across the reflective creek from the creek bend so Hero 2
     // (Yoshino cherry, z=-7.5), Hero 1 (Weeping willow, z=-2.0 over water), and
     // Hero 3 (Japanese maple, z=+3.5) stand side-by-side unobstructed at Hero tier,
     // with Scots pine ridges rising behind them.
-    let eye_z = -2.0;
-    let eye_x = creek_x(eye_z) + 12.5;
+    let eye_z = -7.0;
+    let eye_x = creek_x(eye_z) + 7.0;
     let eye_y = terrain_height(eye_x, eye_z).max(WATER_LEVEL) + 3.4;
-    let target_z = -2.5;
+    let target_z = -3.0;
     let target_x = creek_x(target_z) - 11.0;
     Camera {
         position: Vec3::new(eye_x, eye_y, eye_z),
-        target: Vec3::new(target_x, 4.6, target_z),
+        target: Vec3::new(target_x, 3.95, target_z),
         field_of_view: FIELD_OF_VIEW,
         near: 0.2,
         far: 2400.0,

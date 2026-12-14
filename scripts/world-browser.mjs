@@ -105,6 +105,7 @@ export async function verifyWorld(out) {
       console.log("Captured", name);
     };
     await capture("desktop", 1280, 900);
+    await capture("compact", 375, 812);
     await capture("mobile", 390, 844);
     execFileSync("magick", [
       "-size",
@@ -122,7 +123,10 @@ export async function verifyWorld(out) {
     ]);
     const actions = await exercise(page, draw);
     await page.evaluate(() => window.idle());
-    return { browserAdapter, driver, actions, ...errors };
+    const browserMode = software
+      ? "SwiftShader selected for NVIDIA 620.85.02 after the host hardware WebGPU probe failed"
+      : "native ANGLE Vulkan";
+    return { browserAdapter, browserMode, driver, actions, ...errors };
   } finally {
     await browser?.close();
     await server.close();

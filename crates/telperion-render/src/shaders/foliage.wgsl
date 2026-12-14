@@ -111,7 +111,8 @@ fn vertex(
         facing = s.normal;
     }
     if (organ) {
-        world = vec4<f32>(centre + (world.xyz - centre) / kept, 1.0);
+        let retained = sqrt(max(0.0, 1.0 - u.contact.w));
+        world = vec4<f32>(centre + (world.xyz - centre) * retained / kept, 1.0);
     }
     if (u.wind.z > 0.0 || u.contact.x > 0.0) {
         // Rigidly follow the supporting limb's hierarchical cantilever transform
@@ -133,7 +134,7 @@ fn vertex(
     let offsets = vary(id);
     var out: Varying;
     out.clip = u.view_projection * world;
-    if (folded) {
+    if (folded || (u.crown_shade.z > 0.0 && u.contact.w >= 1.0)) {
         out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
     }
     out.normal = facing;

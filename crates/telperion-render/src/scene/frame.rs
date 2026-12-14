@@ -72,7 +72,7 @@ impl Scene {
                 });
         write_tree_uniforms(
             gpu,
-            &self.uniforms,
+            Some(&self.uniforms),
             organ_dst,
             &input,
             camera,
@@ -97,7 +97,7 @@ impl Scene {
         let input = self.frame_input(row);
         write_tree_uniforms(
             gpu,
-            buffer,
+            Some(buffer),
             None,
             &input,
             camera,
@@ -142,11 +142,11 @@ impl Scene {
     }
 }
 
-/// Packs and writes one tree's scene uniform buffer (and optional organ buffer).
+/// A streamed forest Hero needs just the organ block. Its leaves are batched.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn write_tree_uniforms(
     gpu: &Gpu,
-    buffer: &wgpu::Buffer,
+    buffer: Option<&wgpu::Buffer>,
     organ_target: Option<(&wgpu::Buffer, telperion_core::foliage::Reference, f32, f32)>,
     input: &FrameInput<'_>,
     camera: &crate::Camera,
@@ -160,8 +160,10 @@ pub(crate) fn write_tree_uniforms(
         uniforms.clay = [0.0, 0.0, 0.0, uniforms.clay[3]];
         (uniforms.sky, uniforms.ground) = ([0.0; 4], [0.0; 4]);
     }
-    gpu.queue
-        .write_buffer(buffer, 0, bytemuck::bytes_of(&uniforms));
+    if let Some(buffer) = buffer {
+        gpu.queue
+            .write_buffer(buffer, 0, bytemuck::bytes_of(&uniforms));
+    }
     if let Some((organ_buf, reference, radius, prefix)) = organ_target {
         let mut organ = organ(uniforms, input.material, reference, radius, prefix);
         organ.stalk = input.stalk;

@@ -71,7 +71,7 @@ pub fn run_clearing(
             seated(foot - down * 7.0 - across * 14.0, 0.9),
         ),
         (
-            "norway-spruce",
+            "scots-pine",
             9111,
             44.0,
             seated(foot + down * 9.0 - across * 16.0, 2.2),

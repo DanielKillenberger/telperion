@@ -398,7 +398,7 @@ impl ForestTree {
             contact_posed: slot.wind.contact_moved(),
             foliage_prefix: organ_prefix,
             scatter: 0.0,
-            weather,
+            weather: [weather[0], weather[1], weather[2] * self.deciduous],
             hero_fade: 0.0,
             far_wind_sway,
             wind_blend,
@@ -406,8 +406,8 @@ impl ForestTree {
         };
         crate::scene::write_tree_uniforms(
             gpu,
-            organ_buf,
             None,
+            Some((organ_buf, reference, radius, organ_prefix)),
             &input,
             &local_camera,
             viewport,
