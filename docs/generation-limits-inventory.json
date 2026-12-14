@@ -2833,12 +2833,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( 1 . 0 )",
-    "classification": "numeric",
-    "reason": "Positive lower floor on reference joint count when scaling per-node fork probability across finer organic internodes (organic-sympodial-twigs R1)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": "if turn < = BEND_FROM | | along < 1e - 6 {",
     "classification": "numeric",
     "reason": "A joint under 18 degrees stays one node, and a shoot doubling back has no plane to bend in; the smooth cubic fillet grows continuously from nothing at that turn (organic-sympodial-twigs R1)."

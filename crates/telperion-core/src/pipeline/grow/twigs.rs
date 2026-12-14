@@ -53,12 +53,34 @@ fn to_yup(p: V3) -> Vec3 {
 /// span, and the reference step length used to conserve calibrated fork density.
 const COARSE_COLLAPSE_REACH: f64 = 0.36;
 
-/// Per-joint fork probability conserving expected fork density against the
-/// calibrated `COARSE_COLLAPSE_REACH` step baseline (`ref_joints = len / 0.36 - 1`,
-/// floored at `1.0`) without imposing any upper cap on adaptive stepping.
+/// Adaptive internode step count for a full-detail primary shoot.
+/// `step_length` stays strictly below `COARSE_COLLAPSE_REACH` (`0.33 m <= 0.36 m`)
+/// across all valid `(reach_extra, evergreen)` combinations so adaptive stepping
+/// never drops below the calibrated `0.36 m` reference step count.
+#[inline]
+fn adaptive_twig_steps(len: f64, reach_extra: f64, evergreen: f64) -> usize {
+    let step_length = 0.19 + 0.075 * reach_extra * (1.0 - evergreen) + 0.14 * evergreen;
+    let raw = (len / step_length).round() as usize;
+    let min_steps = if evergreen < 0.5 && len >= 0.46 { 3 } else { 2 };
+    if raw < min_steps {
+        min_steps
+    } else {
+        raw
+    }
+}
+
+/// Per-joint fork probability conserving exact expected fork density against the
+/// calibrated `COARSE_COLLAPSE_REACH` step baseline (`ref_steps = (len / 0.36).round()`,
+/// `ref_joints = (ref_steps - 1).max(1)`) without imposing any upper cap on adaptive
+/// stepping.
 #[inline]
 fn fork_prob_per_joint(len: f64, n_steps: usize, twig_fork_prob: f64) -> f64 {
-    let ref_joints = (len / COARSE_COLLAPSE_REACH - 1.0).max(1.0);
+    let ref_steps = (len / COARSE_COLLAPSE_REACH).round() as usize;
+    let ref_joints = if ref_steps > 1 {
+        (ref_steps - 1) as f64
+    } else {
+        1.0
+    };
     let cur_joints = if n_steps > 1 {
         (n_steps - 1) as f64
     } else {
@@ -724,7 +746,6 @@ pub fn append_carried_twigs(
         } else {
             0.0
         };
-        let step_length = 0.19 + 0.075 * reach_extra + 0.14 * evergreen;
         let shoot_planarity = p_eff.max(traits.twig_plagiotropy);
         let wander_s = traits.wander_at(s.pa);
         for tw in 0..n_twigs {
@@ -788,13 +809,7 @@ pub fn append_carried_twigs(
             let n_steps = if coarse {
                 1
             } else {
-                let raw = (len / step_length).round() as usize;
-                let min_steps = if evergreen < 0.5 && len >= 0.46 { 3 } else { 2 };
-                if raw < min_steps {
-                    min_steps
-                } else {
-                    raw
-                }
+                adaptive_twig_steps(len, reach_extra, evergreen)
             };
             let mean_ds = len / (n_steps as f64);
             // Botanical acropetal internode shortening: proximal internodes are
@@ -1087,30 +1102,39 @@ mod fork_density_tests {
 
     #[test]
     fn expected_fork_density_is_conserved_across_shoot_lengths() {
-        let base_prob = 0.85;
-        // (shoot length m, adaptive n_steps, expected baseline eligible joints)
-        let cases: [(f64, usize, f64); 6] = [
-            (0.24, 2, 1.0),
-            (0.36, 3, 1.0),
-            (0.72, 4, 1.0),
-            (1.08, 6, 2.0),
-            (1.44, 6, 3.0),
-            (2.16, 10, 5.0),
+        let base_probs = [0.60, 0.85, 0.90, 0.94];
+        // Both on-grid and off-grid shoot lengths, including 0.72 m, 0.78 m,
+        // 0.80 m, 0.95 m, and long shoots > 1.44 m with no upper step cap.
+        let lengths = [
+            0.24, 0.36, 0.50, 0.72, 0.78, 0.80, 0.95, 1.08, 1.25, 1.44, 2.16,
         ];
-        for (len, n_steps, expected_ref_joints) in cases {
-            let p_joint = fork_prob_per_joint(len, n_steps, base_prob);
-            let expected_fork_joints = ((n_steps - 1) as f64) * p_joint;
-            let expected_sub_shoots = expected_fork_joints * (1.0 + base_prob);
-            let target_fork_joints = expected_ref_joints * base_prob;
-            let target_sub_shoots = target_fork_joints * (1.0 + base_prob);
-            assert!(
-                (expected_fork_joints - target_fork_joints).abs() < 1e-12,
-                "len {len}: expected fork joints {expected_fork_joints} != {target_fork_joints}"
-            );
-            assert!(
-                (expected_sub_shoots - target_sub_shoots).abs() < 1e-12,
-                "len {len}: expected sub shoots {expected_sub_shoots} != {target_sub_shoots}"
-            );
+        for &evergreen in &[0.0, 0.5, 0.95, 1.0] {
+            for &reach_extra in &[0.0, 0.5, 1.0] {
+                for &len in &lengths {
+                    let n_steps = adaptive_twig_steps(len, reach_extra, evergreen);
+                    let ref_steps = ((len / COARSE_COLLAPSE_REACH).round() as usize).max(2);
+                    assert!(
+                        n_steps >= ref_steps,
+                        "len {len} ev {evergreen} re {reach_extra}: adaptive n_steps {n_steps} < ref_steps {ref_steps}"
+                    );
+                    let expected_ref_joints = (ref_steps - 1) as f64;
+                    for &base_prob in &base_probs {
+                        let p_joint = fork_prob_per_joint(len, n_steps, base_prob);
+                        let expected_fork_joints = ((n_steps - 1) as f64) * p_joint;
+                        let expected_sub_shoots = expected_fork_joints * (1.0 + base_prob);
+                        let target_fork_joints = expected_ref_joints * base_prob;
+                        let target_sub_shoots = target_fork_joints * (1.0 + base_prob);
+                        assert!(
+                            (expected_fork_joints - target_fork_joints).abs() < 1e-12,
+                            "len {len} ev {evergreen} re {reach_extra} p {base_prob}: expected fork joints {expected_fork_joints} != {target_fork_joints}"
+                        );
+                        assert!(
+                            (expected_sub_shoots - target_sub_shoots).abs() < 1e-12,
+                            "len {len} ev {evergreen} re {reach_extra} p {base_prob}: expected sub shoots {expected_sub_shoots} != {target_sub_shoots}"
+                        );
+                    }
+                }
+            }
         }
     }
 }
