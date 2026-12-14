@@ -62,13 +62,14 @@ pub(crate) fn glow_size((w, h): (u32, u32)) -> (u32, u32) {
 pub(crate) struct Hdr {
     output: Surface,
     layout: wgpu::BindGroupLayout,
+    composite_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     extract: wgpu::RenderPipeline,
     blur: wgpu::RenderPipeline,
-    /// The frame's last pass, into the caller's colour. At more than one
-    /// sample it tones a sample at a time from the scene's own samples, so
-    /// an edge is the mean of what it shows, toned, and an overlay drawn
-    /// after it meets at each sample what stands there.
+    /// The frame's last pass, into the caller's colour and depth. At more than
+    /// one sample it tones and copies depth a sample at a time from the scene's
+    /// own samples, so an edge is the mean of what it shows, toned, and any
+    /// overlay or caller draw after it meets at each sample what stands there.
     composite: wgpu::RenderPipeline,
     /// What that pass reads through at more than one sample.
     layered: Option<wgpu::BindGroupLayout>,
@@ -109,8 +110,33 @@ impl Hdr {
                     entry(3, block),
                 ],
             });
+        let depth_single = wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Depth,
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        };
+        let depth_msaa = wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Depth,
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: true,
+        };
+        let composite_layout =
+            gpu.device
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("hdr post composite"),
+                    entries: &[
+                        entry(0, picture),
+                        entry(1, picture),
+                        entry(
+                            2,
+                            wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        ),
+                        entry(3, block),
+                        entry(5, depth_single),
+                    ],
+                });
         // The glow, the sampler and the block as above, and the scene's
-        // samples where the picture was.
+        // samples + depth samples where the picture was.
         let samples = wgpu::BindingType::Texture {
             sample_type: wgpu::TextureSampleType::Float { filterable: false },
             view_dimension: wgpu::TextureViewDimension::D2,
@@ -128,12 +154,14 @@ impl Hdr {
                         ),
                         entry(3, block),
                         entry(4, samples),
+                        entry(6, depth_msaa),
                     ],
                 })
         });
         let make = |group: &wgpu::BindGroupLayout,
                     fragment: &str,
                     target: Surface,
+                    write_depth: bool,
                     label: &'static str| {
             let pipeline_layout =
                 gpu.device
@@ -159,7 +187,13 @@ impl Hdr {
                         targets: &[Some(target.format.into())],
                     }),
                     primitive: Default::default(),
-                    depth_stencil: None,
+                    depth_stencil: write_depth.then_some(wgpu::DepthStencilState {
+                        format: DEPTH_FORMAT,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(wgpu::CompareFunction::Always),
+                        stencil: Default::default(),
+                        bias: Default::default(),
+                    }),
                     multisample: wgpu::MultisampleState {
                         count: target.samples,
                         ..Default::default()
@@ -181,15 +215,22 @@ impl Hdr {
             ..Default::default()
         });
         Self {
-            extract: make(&layout, "extract", glow, "hdr glow extract"),
-            blur: make(&layout, "blur", glow, "hdr glow blur"),
+            extract: make(&layout, "extract", glow, false, "hdr glow extract"),
+            blur: make(&layout, "blur", glow, false, "hdr glow blur"),
             composite: match &layered {
-                Some(group) => make(group, "composite_samples", output, "hdr composite"),
-                None => make(&layout, "composite", output, "hdr composite"),
+                Some(group) => make(group, "composite_samples", output, true, "hdr composite"),
+                None => make(
+                    &composite_layout,
+                    "composite",
+                    output,
+                    true,
+                    "hdr composite",
+                ),
             },
             layered,
             output,
             layout,
+            composite_layout,
             sampler,
             targets: None,
             depth_generation: 0,
@@ -290,6 +331,7 @@ impl Hdr {
                     encoder,
                     "hdr resolve",
                     samples,
+                    None,
                     wgpu::LoadOp::Load,
                     mean,
                     keep,
@@ -302,7 +344,7 @@ impl Hdr {
                 ("hdr glow blur down", &targets.glow[0], &self.blur),
             ];
             for (step, (label, view, pipeline)) in glow.into_iter().enumerate() {
-                let mut pass = open(encoder, label, view, clear, None, keep, None);
+                let mut pass = open(encoder, label, view, None, clear, None, keep, None);
                 pass.set_pipeline(pipeline);
                 pass.set_bind_group(0, &targets.groups[step], &[]);
                 pass.draw(0..3, 0..1);
@@ -316,11 +358,20 @@ impl Hdr {
             None => keep,
         };
         let label = "hdr composite";
-        let mut pass = open(encoder, label, target.colour, clear, picture, store, end);
+        let mut pass = open(
+            encoder,
+            label,
+            target.colour,
+            Some(target.depth),
+            clear,
+            picture,
+            store,
+            end,
+        );
         pass.set_pipeline(&self.composite);
         pass.set_bind_group(
             0,
-            targets.layered.as_ref().unwrap_or(&targets.groups[3]),
+            targets.layered.as_ref().unwrap_or(&targets.composite),
             &[],
         );
         pass.draw(0..3, 0..1);
@@ -348,11 +399,13 @@ impl Hdr {
 }
 
 /// One post pass over `view`, resolved into `resolve_target` where there is
-/// one.
+/// one, and optionally copying per-sample depth into `depth`.
+#[allow(clippy::too_many_arguments)]
 fn open<'encoder>(
     encoder: &'encoder mut wgpu::CommandEncoder,
     label: &'static str,
     view: &wgpu::TextureView,
+    depth: Option<&wgpu::TextureView>,
     load: wgpu::LoadOp<wgpu::Color>,
     resolve_target: Option<&wgpu::TextureView>,
     store: wgpu::StoreOp,
@@ -366,7 +419,14 @@ fn open<'encoder>(
             resolve_target,
             ops: wgpu::Operations { load, store },
         })],
-        depth_stencil_attachment: None,
+        depth_stencil_attachment: depth.map(|view| wgpu::RenderPassDepthStencilAttachment {
+            view,
+            depth_ops: Some(wgpu::Operations {
+                load: wgpu::LoadOp::Clear(1.0),
+                store: wgpu::StoreOp::Store,
+            }),
+            stencil_ops: None,
+        }),
         timestamp_writes,
         occlusion_query_set: None,
         multiview_mask: None,

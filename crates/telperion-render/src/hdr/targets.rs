@@ -24,7 +24,8 @@ pub(super) struct Targets {
     pub(super) picture: wgpu::TextureView,
     pub(super) glow: [wgpu::TextureView; 2],
     pub(super) params: [Owned; 4],
-    pub(super) groups: [wgpu::BindGroup; 4],
+    pub(super) groups: [wgpu::BindGroup; 3],
+    pub(super) composite: wgpu::BindGroup,
 }
 
 impl Targets {
@@ -87,12 +88,11 @@ impl Targets {
             buffer
         });
         // Extract reads the picture, each blur the other glow, and the
-        // composite the picture with the finished glow.
+        // composite reads the picture (or samples), finished glow, and owned depth.
         let sources = [
             (&picture, &picture),
             (&glow[0], &glow[0]),
             (&glow[1], &glow[1]),
-            (&picture, &glow[0]),
         ];
         let groups = std::array::from_fn(|step| {
             let (first, second) = sources[step];
@@ -144,9 +144,66 @@ impl Targets {
                             binding: 4,
                             resource: wgpu::BindingResource::TextureView(samples),
                         },
+                        wgpu::BindGroupEntry {
+                            binding: 6,
+                            resource: wgpu::BindingResource::TextureView(&depth),
+                        },
                     ],
                 })
             });
+        // Single-sample composite bind group (when `samples == 1`, `depth` is single-sample).
+        // When `samples > 1`, `layered` is used instead; avoid binding MSAA depth into a
+        // non-MSAA layout by building a dummy single-sample depth view only if needed.
+        let composite_depth;
+        let single_depth_view = if hdr.output.samples == 1 {
+            &depth
+        } else {
+            composite_depth = gpu
+                .device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: Some("hdr single depth dummy"),
+                    size: wgpu::Extent3d {
+                        width: 1,
+                        height: 1,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: DEPTH_FORMAT,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                        | wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                })
+                .create_view(&Default::default());
+            &composite_depth
+        };
+        let composite = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("hdr post composite"),
+            layout: &hdr.composite_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&picture),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&glow[0]),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(&hdr.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: params[3].as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::TextureView(single_depth_view),
+                },
+            ],
+        });
         Self {
             size,
             grade,
@@ -157,6 +214,7 @@ impl Targets {
             glow,
             params,
             groups,
+            composite,
         }
     }
 }

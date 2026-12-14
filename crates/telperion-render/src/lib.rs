@@ -132,11 +132,14 @@ impl std::ops::Add for FrameStats {
     }
 }
 
-/// The four timestamp pairs a timed frame writes: the vegetation render pass,
-/// the selection compute pass that decides what it draws, the sun's own
-/// depth pass, and the compute pass that surfaces the wood for the camera and
-/// the sun (fn-208). Every pair is written on every timed frame, whatever the view is
-/// showing, so a session never resolves a query no pass wrote.
+/// The four timestamp pairs a timed frame writes: the primary vegetation span
+/// (opening on the depth prepass on lit solo frames to span depth prepass,
+/// half-res SSAO, room, vegetation shading, and HDR tone/composite inside the
+/// existing 4-pair contract), the selection compute pass that decides what it
+/// draws, the sun's own depth pass, and the compute pass that surfaces the
+/// wood for the camera and the sun (fn-208). Every pair is written on every
+/// timed frame, whatever the view is showing, so a session never resolves a
+/// query no pass wrote.
 pub struct Timed<'a> {
     pub vegetation: wgpu::RenderPassTimestampWrites<'a>,
     pub selection: wgpu::ComputePassTimestampWrites<'a>,
@@ -1109,14 +1112,9 @@ impl Renderer {
             hdr.present(&mut encoder, target, overlay, end);
         }
         let drawn_over = if overlay {
-            // Over the toned frame, against the depth the tree wrote, and
-            // resolved into the caller's picture.
-            let overlay_target = Target {
-                colour: target.colour,
-                depth: picture.depth,
-                resolve: target.resolve,
-            };
-            let mut pass = pass(&mut encoder, "overlay", overlay_target, None, None);
+            // Over the toned frame, against the caller's depth (populated by
+            // `hdr.present`), and resolved into the caller's picture.
+            let mut pass = pass(&mut encoder, "overlay", target, None, None);
             #[cfg(target_arch = "wasm32")]
             let drawn = guides.map_or(FrameStats::default(), |guides| guides.draw(&mut pass));
             #[cfg(not(target_arch = "wasm32"))]

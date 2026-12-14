@@ -422,10 +422,12 @@ mod tests {
     }
 
     /// External Rust callers may create `Target.depth` with `RENDER_ATTACHMENT`
-    /// only (no `TEXTURE_BINDING`). Both `Renderer` and `ForestRenderer` must
-    /// draw cleanly without wgpu validation errors.
+    /// only (no `TEXTURE_BINDING`), and may draw depth-tested geometry against
+    /// `Target.depth` after `Renderer::draw` or `ForestRenderer::draw`. Both
+    /// renderers must validate cleanly and populate `Target.depth` with the
+    /// scene's depth (occluding behind-ground draws while passing sky draws).
     #[test]
-    fn render_attachment_only_caller_depth_validates_for_studio_and_forest() {
+    fn render_attachment_only_caller_depth_validates_and_populates_depth() {
         let Ok(gpu_s) = pollster::block_on(Gpu::request(None)) else {
             return;
         };
@@ -434,6 +436,21 @@ mod tests {
         };
         let mut studio = Renderer::new(gpu_s, STILL_FORMAT);
         let mut forest = ForestRenderer::new(gpu_f, STILL_FORMAT);
+        let ground = crate::forest::TerrainMesh {
+            positions: vec![
+                [-20.0, 0.0, -20.0],
+                [20.0, 0.0, -20.0],
+                [20.0, 0.0, 20.0],
+                [-20.0, 0.0, 20.0],
+            ],
+            normals: vec![[0.0, 1.0, 0.0]; 4],
+            meta: vec![[0.0, 0.0, 0.0, 0.0]; 4],
+            indices: vec![0, 2, 1, 0, 3, 2],
+        };
+        forest
+            .set_terrain(Some(&ground))
+            .expect("valid flat terrain");
+
         let size = (64u32, 64u32);
         let cam = Camera {
             position: telperion_core::math::Vec3::new(0.0, 2.0, 6.0),
@@ -460,6 +477,125 @@ mod tests {
                 })
                 .create_view(&Default::default())
         };
+        let probe_depth = |gpu: &Gpu,
+                           frame: &crate::Frame,
+                           depth: &wgpu::TextureView,
+                           samples: u32,
+                           label: &str| {
+            let shader = gpu
+                .device
+                .create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("caller depth probe"),
+                    source: wgpu::ShaderSource::Wgsl(
+                        r#"
+                        @vertex
+                        fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+                            let x = f32((i << 1u) & 2u) * 2.0 - 1.0;
+                            let y = 1.0 - f32(i & 2u) * 2.0;
+                            return vec4<f32>(x, y, 0.9999, 1.0);
+                        }
+                        @fragment
+                        fn fs() -> @location(0) vec4<f32> {
+                            return vec4<f32>(1.0, 0.0, 0.0, 1.0);
+                        }
+                        "#
+                        .into(),
+                    ),
+                });
+            let layout = gpu
+                .device
+                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("caller depth probe layout"),
+                    bind_group_layouts: &[],
+                    immediate_size: 0,
+                });
+            let pipeline = gpu
+                .device
+                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("caller depth probe"),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader,
+                        entry_point: Some("vs"),
+                        compilation_options: Default::default(),
+                        buffers: &[],
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader,
+                        entry_point: Some("fs"),
+                        compilation_options: Default::default(),
+                        targets: &[Some(STILL_FORMAT.into())],
+                    }),
+                    primitive: Default::default(),
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: DEPTH_FORMAT,
+                        depth_write_enabled: Some(false),
+                        depth_compare: Some(wgpu::CompareFunction::Less),
+                        stencil: Default::default(),
+                        bias: Default::default(),
+                    }),
+                    multisample: wgpu::MultisampleState {
+                        count: samples,
+                        ..Default::default()
+                    },
+                    multiview_mask: None,
+                    cache: None,
+                });
+            let t = frame.target();
+            let mut enc = gpu.encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("caller depth probe"),
+            });
+            {
+                let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("caller depth probe"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: t.colour,
+                        depth_slice: None,
+                        resolve_target: t.resolve,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                        view: depth,
+                        depth_ops: Some(wgpu::Operations {
+                            load: wgpu::LoadOp::Load,
+                            store: wgpu::StoreOp::Store,
+                        }),
+                        stencil_ops: None,
+                    }),
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                pass.set_pipeline(&pipeline);
+                pass.draw(0..3, 0..1);
+            }
+            gpu.submit([enc.finish()]);
+            let still = crate::headless::readback(gpu, frame, size.0, size.1, Default::default())
+                .expect("readback depth probe");
+            let px = |x: u32, y: u32| -> [u8; 4] {
+                let i = ((y * size.0 + x) * 4) as usize;
+                [
+                    still.rgba[i],
+                    still.rgba[i + 1],
+                    still.rgba[i + 2],
+                    still.rgba[i + 3],
+                ]
+            };
+            let sky = px(32, 4);
+            let floor = px(32, 60);
+            assert!(
+                sky[0] > 240 && sky[1] < 10,
+                "{label}: sky pixel should pass z=0.9999 depth test, got {sky:?}"
+            );
+            assert!(
+                floor[0] < 10 && floor[1] < 10,
+                "{label}: ground pixel should occlude z=0.9999 probe via Target.depth, got {floor:?}"
+            );
+        };
+
         let s_frame = crate::Frame::new(&studio, "studio ext depth", size);
         let s_depth = make_depth_only(&studio.gpu().device, studio.samples());
         let s_t = s_frame.target();
@@ -477,6 +613,7 @@ mod tests {
             .device
             .poll(wgpu::PollType::wait_indefinitely());
         assert_eq!(studio.frame_error(), None, "studio rejected external depth");
+        probe_depth(studio.gpu(), &s_frame, &s_depth, studio.samples(), "studio");
 
         let f_frame = forest.frame("forest ext depth", size);
         let f_depth = make_depth_only(&forest.gpu().device, forest.samples());
@@ -495,5 +632,6 @@ mod tests {
             .device
             .poll(wgpu::PollType::wait_indefinitely());
         assert_eq!(forest.frame_error(), None, "forest rejected external depth");
+        probe_depth(forest.gpu(), &f_frame, &f_depth, forest.samples(), "forest");
     }
 }

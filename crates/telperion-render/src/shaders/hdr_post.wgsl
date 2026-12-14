@@ -21,6 +21,11 @@ struct PostParams {
 /// The scene's own samples, which the composite reads where a frame has
 /// several.
 @group(0) @binding(4) var samples_tex: texture_multisampled_2d<f32>;
+/// The scene's owned sampleable depth, copied per-sample into the caller's
+/// `Target.depth` during composite so subsequent depth-tested draws work even
+/// when the caller created `Target.depth` with `RENDER_ATTACHMENT` only.
+@group(0) @binding(5) var depth_tex: texture_depth_2d;
+@group(0) @binding(6) var depth_samples_tex: texture_depth_multisampled_2d;
 
 struct PostVarying {
     @builtin(position) clip: vec4<f32>,
@@ -160,21 +165,28 @@ fn finished(scene: vec3<f32>, uv: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(colour, 1.0);
 }
 
+struct CompositeOut {
+    @location(0) colour: vec4<f32>,
+    @builtin(frag_depth) depth: f32,
+};
+
 /// The frame at one sample a pixel, from the picture the scene drew.
 @fragment
-fn composite(in: PostVarying) -> @location(0) vec4<f32> {
-    return finished(post_source(in.uv), in.uv);
+fn composite(in: PostVarying) -> CompositeOut {
+    let xy = vec2<i32>(in.clip.xy);
+    let d = textureLoad(depth_tex, xy, 0);
+    return CompositeOut(finished(post_source(in.uv), in.uv), d);
 }
 
 /// The frame at several samples a pixel, a sample at a time into the
-/// caller's multisampled colour. Each sample is toned as the scene drew it
-/// and the target resolves them after, so an edge is the mean of the two
-/// things it shows as the display shows them, and an overlay drawn before
-/// the resolve blends with the tree where the tree stands and with what is
-/// behind it where it does not: both as when each lit shader toned its own
-/// output straight into that target.
+/// caller's multisampled colour and depth. Each sample is toned as the scene
+/// drew it and the target resolves them after, so an edge is the mean of the
+/// two things it shows as the display shows them, and an overlay or subsequent
+/// depth-tested draw meets at each sample what stands there.
 @fragment
-fn composite_samples(in: PostVarying, @builtin(sample_index) sample: u32) -> @location(0) vec4<f32> {
-    let scene = textureLoad(samples_tex, vec2<i32>(in.clip.xy), sample).rgb;
-    return finished(scene, in.uv);
+fn composite_samples(in: PostVarying, @builtin(sample_index) sample: u32) -> CompositeOut {
+    let xy = vec2<i32>(in.clip.xy);
+    let scene = textureLoad(samples_tex, xy, sample).rgb;
+    let d = textureLoad(depth_samples_tex, xy, sample);
+    return CompositeOut(finished(scene, in.uv), d);
 }

@@ -34,11 +34,13 @@ pub const CONTENTION_RATIO: f64 = 2.0;
 
 /// Bytes of one timestamp pair.
 const PAIR: u64 = 2 * wgpu::QUERY_SIZE as u64;
-/// How many pairs a timed frame writes: vegetation, selection, shadow and the
-/// wood's surfacing (fn-208, host decision 18). The vegetation pass stays
-/// first and each later pass is added after the ones that were already there,
-/// so a reader of the first sixteen bytes reads what fn-22's records already
-/// meant by them.
+/// How many pairs a timed frame writes: the vegetation span (which opens on
+/// the depth prepass on lit solo frames to include depth prepass, half-res
+/// SSAO, room, vegetation shading, and HDR tone/composite inside the existing
+/// 4-pair `Timed` contract), selection, shadow, and the wood's surfacing
+/// (fn-208, host decision 18). The vegetation pair stays first and each later
+/// pass is added after the ones that were already there, so a reader of the
+/// first sixteen bytes reads the primary render span without changing `Timed`.
 const PASSES: u32 = 4;
 const PAIRS: u64 = PASSES as u64 * PAIR;
 
