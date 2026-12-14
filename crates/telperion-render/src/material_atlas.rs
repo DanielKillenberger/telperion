@@ -38,12 +38,13 @@ struct Cache<const N: usize = 12> {
     slots: Vec<Slot<N>>,
     pair: Pair,
     pipeline: wgpu::ComputePipeline,
+    bark_graph: Option<bark::Graph>,
     sampler: wgpu::Sampler,
 }
 
 impl<const N: usize> Cache<N> {
     fn new(gpu: &Gpu, shader: String, mode: wgpu::AddressMode) -> Self {
-        Self::with_pair(gpu, shader, mode, Pair::new(gpu, 1), 4)
+        Self::with_pair(gpu, shader, mode, Pair::new(gpu, 1), 4, false)
     }
 
     fn with_pair(
@@ -52,18 +53,25 @@ impl<const N: usize> Cache<N> {
         mode: wgpu::AddressMode,
         pair: Pair,
         anisotropy_clamp: u16,
+        multipass_bark: bool,
     ) -> Self {
         let module = crate::shaders::module(gpu, "material bake", shader);
+        let entry = if multipass_bark {
+            "bake_height"
+        } else {
+            "bake"
+        };
         let pipeline = gpu
             .device
             .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some("material bake"),
+                label: Some(entry),
                 layout: None,
                 module: &module,
-                entry_point: Some("bake"),
+                entry_point: Some(entry),
                 compilation_options: Default::default(),
                 cache: None,
             });
+        let bark_graph = multipass_bark.then(|| bark::Graph::new(gpu, &module));
         let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("material atlas"),
             address_mode_u: mode,
@@ -76,12 +84,22 @@ impl<const N: usize> Cache<N> {
             anisotropy_clamp,
             ..Default::default()
         });
-        pair.bake(gpu, &pipeline, 0, &[0.; N]);
-        Self {
+        let cache = Self {
             slots: Vec::new(),
             pair,
             pipeline,
+            bark_graph,
             sampler,
+        };
+        cache.bake_layer(gpu, 0, &[0.; N]);
+        cache
+    }
+
+    fn bake_layer(&self, gpu: &Gpu, layer: u32, inputs: &[f32; N]) {
+        if let Some(graph) = &self.bark_graph {
+            graph.bake(gpu, &self.pipeline, &self.pair, layer, inputs);
+        } else {
+            self.pair.bake(gpu, &self.pipeline, layer, inputs);
         }
     }
 
@@ -121,13 +139,12 @@ impl<const N: usize> Cache<N> {
         if self.pair.layers() != count {
             self.pair.resize(gpu, count);
             for (i, s) in self.slots.iter().enumerate().filter(|(_, s)| s.users > 0) {
-                self.pair
-                    .bake(gpu, &self.pipeline, i as u32, &s.inputs.values);
+                self.bake_layer(gpu, i as u32, &s.inputs.values);
             }
             return true;
         }
         if dirty {
-            self.pair.bake(gpu, &self.pipeline, layer, &inputs.values);
+            self.bake_layer(gpu, layer, &inputs.values);
         }
         false
     }
@@ -161,6 +178,7 @@ impl MaterialAtlas {
                 wgpu::AddressMode::Repeat,
                 Pair::with_edge(gpu, 1, pair::EDGE),
                 8,
+                true,
             ),
             leaf,
             cutout,
@@ -226,7 +244,7 @@ impl MaterialAtlas {
         fn reset<const N: usize>(cache: &mut Cache<N>, gpu: &Gpu) {
             cache.slots.clear();
             cache.pair.resize(gpu, 1);
-            cache.pair.bake(gpu, &cache.pipeline, 0, &[0.; N]);
+            cache.bake_layer(gpu, 0, &[0.; N]);
         }
         reset(&mut self.bark, gpu);
         reset(&mut self.leaf, gpu);
@@ -270,7 +288,13 @@ impl MaterialAtlas {
     fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 6] {
         std::array::from_fn(|i| wgpu::BindGroupLayoutEntry {
             binding: i as u32 + 4,
-            visibility: wgpu::ShaderStages::FRAGMENT,
+            // Expose bark height atlas (4) and repeat sampler (8) to vertex shaders
+            // for close-up hero trunk/root silhouette displacement; keep leaf fragment-only.
+            visibility: if matches!(i, 0 | 4) {
+                wgpu::ShaderStages::VERTEX_FRAGMENT
+            } else {
+                wgpu::ShaderStages::FRAGMENT
+            },
             ty: if i < 4 {
                 wgpu::BindingType::Texture {
                     sample_type: wgpu::TextureSampleType::Float { filterable: true },
@@ -366,17 +390,18 @@ mod tests {
 
     #[test]
     fn bake_receives_only_continuous_vectors_and_two_single_slice_outputs() {
-        for (source, bytes) in [
-            (crate::shaders::bark_bake(), 48),
-            (crate::shaders::leaf_bake(), 80),
+        for (source, max_globals, bytes) in [
+            (crate::shaders::bark_bake(), 8usize, 48),
+            (crate::shaders::leaf_bake(), 3usize, 80),
         ] {
             let module = naga::front::wgsl::parse_str(&source).unwrap();
-            assert_eq!(module.global_variables.len(), 3);
+            assert_eq!(module.global_variables.len(), max_globals);
             for (_, var) in module.global_variables.iter() {
                 let binding = var.binding.as_ref().unwrap();
-                assert_eq!(binding.group, 0);
+                assert!(matches!(binding.group, 0 | 1));
                 match &module.types[var.ty].inner {
                     naga::TypeInner::Struct { members, span } => {
+                        assert_eq!(binding.group, 0);
                         assert_eq!(binding.binding, 0);
                         assert_eq!(*span, bytes);
                         for member in members {
@@ -394,7 +419,11 @@ mod tests {
                         dim: naga::ImageDimension::D2,
                         ..
                     } => {
-                        assert!(matches!(binding.binding, 1 | 2));
+                        if binding.group == 0 {
+                            assert!(matches!(binding.binding, 1 | 2));
+                        } else {
+                            assert!(matches!(binding.binding, 0..=4));
+                        }
                     }
                     _ => panic!("unexpected material bake input"),
                 }

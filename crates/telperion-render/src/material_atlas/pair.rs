@@ -56,6 +56,27 @@ impl Pair {
         self.textures[0].depth_or_array_layers()
     }
 
+    pub fn edge(&self) -> u32 {
+        self.textures[0].width()
+    }
+
+    pub fn mip_count(&self) -> u32 {
+        self.textures[0].mip_level_count()
+    }
+
+    pub fn mip_views(&self, layer: u32, mip: u32) -> [wgpu::TextureView; 2] {
+        self.textures.each_ref().map(|t| {
+            t.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(wgpu::TextureViewDimension::D2),
+                base_mip_level: mip,
+                mip_level_count: Some(1),
+                base_array_layer: layer,
+                array_layer_count: Some(1),
+                ..Default::default()
+            })
+        })
+    }
+
     pub fn bake<const N: usize>(
         &self,
         gpu: &Gpu,
