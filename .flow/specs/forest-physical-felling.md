@@ -55,6 +55,10 @@ S1 to S7 confirmed fixed on `1f0eb1f6f`; two regressions of those fixes found an
 - **Falling through.** The fall presses on its neighbours but is not stopped by them: a tree felled straight at another passes through its trunk. Lodging against a neighbour is a different motion.
 - **A tree that keeps growing after it is cut** keeps its fall and its cut height, refitted to each year's envelope (`refit_fell`). `ForestGrowth.fellTree` stops the growth at the worker's last year, so the page sees at most that one refit; if it lands mid-fall, the log steps from the shown year to the last one where it is.
 
+## Shipped to master (14 Dec 2026)
+
+Extracted from `goal/living-forest-cinema` at `aef270243` (PR #226, closed unmerged) with `fast-live-forest-growth` and the four species. The goal's `/world` app, the page that calls this API, stays on that branch with `forest-cinema-visual-polish`; so do `heroBendDegrees`, `treeDiagnostics` and `topTree`, which were added for that page's checks. On the extracted branch the felling suites ran on the RTX 3080 inside the gate, and `npm run test:landscape` passed on `landscape.html`, which draws the changed forest shaders and fells nothing.
+
 ## Evidence
 
 `.flow/evidence/forest-physical-felling/RESULT.md`, `felling-sheet.jpg` (and the four stills beside it), `tint-compile.mjs`, `FRICTION.md`.

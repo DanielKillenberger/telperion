@@ -47,7 +47,7 @@ The form was fitted with `tune` in two sessions, 49 iterations of
 exploration and 9 of the final line; iteration 8 of the second was
 promoted. Measured result, mean
 of four seeds at 40: 7.15 m tall, 8.78 m wide, crown base 1.10 m, dbh
-0.34 m, 63 m² of leaf. See [RESULT.md](../../evidence/species-yoshino-cherry/RESULT.md)
+0.34 m, 63 m² of leaf. See [RESULT.md](../evidence/species-yoshino-cherry/RESULT.md)
 for the stills, the checks and the artifact sizes.
 
 Flowering uses `/supernatural/enabled` with `/supernatural/flowering/age14`,
@@ -93,5 +93,9 @@ rests on a run.
 
 ## Friction
 
-Eight entries in [FRICTION.md](../../evidence/species-yoshino-cherry/FRICTION.md),
+Eight entries in [FRICTION.md](../evidence/species-yoshino-cherry/FRICTION.md),
 for the host to dispose.
+
+## Shipped to master (14 Dec 2026)
+
+Extracted from `goal/living-forest-cinema` at `aef270243` (PR #226, closed unmerged). The goal spec `living-forest-cinema-goal` and its `/world` app, which plants this tree in a forest, stay on that branch.

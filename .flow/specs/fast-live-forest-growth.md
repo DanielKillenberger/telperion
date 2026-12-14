@@ -1,7 +1,6 @@
 ---
 id: fast-live-forest-growth
 title: Fast live forest growth - worker-packed years, hole-reusing arenas, simulation apart from display
-after: living-forest-cinema-goal
 ---
 
 ## Goal
@@ -30,9 +29,16 @@ G1 of `living-forest-cinema-goal`. Growing the 256-tree valley live took `94.2 s
 
 ## Open
 
-- **R4 live browser WebGPU verification is tracked at goal closure (`living-forest-cinema-goal` Wave 3 `npm run bench:world`).** Native RTX 3080 Vulkan passes (`30/30` lib streaming/arena/wire/mood + `11/11` `tests/forest.rs` under `VK_LOADER_LAYERS_DISABLE=~implicit~ WGPU_BACKEND=vulkan --test-threads=1`) and exact per-ID worker benchmarks (`10.59 s` far / `13.05 s` opening camera / `1.20 s` all-5 clearing trees at 12 workers) are verified on this commit; hardware Chromium WebGPU on this Omarchy host hits NVIDIA 620.85.02 GSP `NV_ERR_STATE_IN_USE` (`test:landscape` exits `INCONCLUSIVE`).
+- **R4's first sprout and `+5 yr` clearing bars have no browser measurement on master** ("Shipped to master" below). On the goal branch the host's Chromium had no hardware adapter while this child ran (`test:landscape` exited `INCONCLUSIVE`), and the worker benchmarks stood in: `10.59 s` far, `13.05 s` at the opening camera, `1.20 s` for all five clearing trees at 12 workers (`RESULT.md`).
 - `apps/landscape/landscape-tour.ts`'s one-shot valley still sends whole meshes (`growCoarse`, `addTreeMeshBytes`); it is not a growth path and was outside this child's files.
 - Felling (removing a crown from the exchange and a tree from the forest) is G2's; `disturb` only sets the display priority around it.
+
+## Shipped to master (14 Dec 2026)
+
+Extracted from `goal/living-forest-cinema` at `aef270243` (PR #226, closed unmerged) with `forest-physical-felling` and the four species. The goal spec `living-forest-cinema-goal`, its `/world` app, `world_cinema`, `bench:world` and `forest-cinema-visual-polish` stay on that branch.
+
+- **The pack carries no `deciduous` share on master.** Only the polish's winter read it, so `PackedTree`, the `TPK1` wire and `ForestTree` drop the field, and `PackedTree::of` and `ForestRenderer::pack_tree` drop the `family` argument that fed it. The figures in `RESULT.md` were measured with the field in place (4 bytes a pack).
+- **R4 on the extracted branch.** `flock /tmp/telperion-gpu.lock npm run test:landscape` passed in headless Chromium on the RTX 3080: 256 trees mature in 19.29 s (bar 20.0 s), one compaction, moving `rAF` p95 16.8 ms, 0 page or console errors. First sprout and the `+5 yr` clearing were not measured in the browser; `bench:world`, which measured them, is not on master.
 
 ## Evidence
 
