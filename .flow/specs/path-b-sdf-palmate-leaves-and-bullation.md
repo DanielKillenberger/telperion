@@ -35,3 +35,7 @@ At ce16eb8c4 the strip samples a notched half-width and both shadow pipelines bi
 - Shared GPU lock contention delayed the first capture. Compiling focused tests before taking the lock shortened subsequent holds.
 - Temporary Git fixture setup failed in the first Node run. A worktree-local TMPDIR and the default test worker count passed the unchanged suite. This was a local setup issue.
 - Three mixed-storage expectations live alongside bark tests. The coordinator approved just those leaf-byte corrections. Include mixed-storage tests in future atlas sizing checks.
+
+## Host ruling on export scope
+
+The Studio and Forest shaders consume the analytic leaf field. Public Wasm also returns the signed coordinates and the eight outline values. On 14 December 2026 the host excluded offline Three.js and GLB geometry-only export from this change. Those consumers show the carrier, so exported broadleaves lose their cut silhouette. Preserving those silhouettes in geometry-only output is a known follow-up. Static images and extra triangles would violate R1.
