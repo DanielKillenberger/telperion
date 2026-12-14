@@ -1,5 +1,7 @@
 # forest-physical-felling · result
 
+> On `master` this summary stands alone. The stills, scripts and data it names are at `aef270243` on `goal/living-forest-cinema` (PR #226), under `.flow/evidence/forest-physical-felling/`: `git show aef270243:.flow/evidence/forest-physical-felling/<file>`.
+
 Built on `goal/living-forest-cinema` at `8f84f7d18`, on the host's RTX 3080 (Vulkan), 14 Dec 2026. The generator is untouched, so no tree's `space_hash` changes.
 
 ## What was measured

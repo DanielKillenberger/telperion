@@ -1,5 +1,7 @@
 # Yoshino cherry as a shipped species
 
+> On `master` this summary stands alone. The stills, scripts and data it names are at `aef270243` on `goal/living-forest-cinema` (PR #226), under `.flow/evidence/species-yoshino-cherry/`: `git show aef270243:.flow/evidence/species-yoshino-cherry/<file>`.
+
 Yoshino cherry ships as a value table at ABI id 8 and builds through
 every catalogue consumer with no code naming it. It reads as a
 low-forking, wide-spreading cherry with lenticel-banded bark and

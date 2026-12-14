@@ -118,6 +118,33 @@ fn a_growing_forest_refills_its_holes_and_draws_as_a_fresh_one() {
     );
 }
 
+/// Equal packs traded through one hole end with no hole left and the trees
+/// out of order; a settle still puts them where a fresh forest holds them.
+#[test]
+fn a_settle_restores_a_fresh_forests_order_with_no_hole_left() {
+    let Some(mut forest) = forest() else { return };
+    let mut family = Family::default();
+    family.age = 6.;
+    let mesh = telperion_core::mesh::drawn(&family).unwrap();
+    let bytes = ForestRenderer::pack_tree(&mesh, false).unwrap();
+    for i in 0..2 {
+        forest.add_packed_tree(&bytes, &family, place(i)).unwrap();
+    }
+    let spans = |f: &ForestRenderer| -> Vec<_> {
+        let of = |t: &crate::forest::tree::ForestTree| (t.curve_span, t.wood_far, t.foliage);
+        f.trees.iter().map(of).collect()
+    };
+    let (fresh, before) = (spans(&forest), image(&mut forest));
+    for i in [0, 1, 0] {
+        forest.update_packed_tree(i, &bytes, None).unwrap();
+    }
+    assert_eq!(forest.growth_spare_bytes(), 0);
+    assert_ne!(spans(&forest), fresh, "the trees traded places");
+    forest.compact_growth_arenas();
+    assert_eq!(spans(&forest), fresh);
+    assert!(image(&mut forest) == before, "settling changed pixels");
+}
+
 #[test]
 fn a_refused_packed_update_leaves_the_tree_and_the_arenas_as_they_were() {
     let Some(mut forest) = forest() else { return };

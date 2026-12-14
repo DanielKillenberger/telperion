@@ -407,3 +407,12 @@ fn a_falling_tree_bends_its_neighbour_which_springs_back() {
         "it springs back: {left} of {peak} degrees"
     );
 }
+
+/// A ground to land on leaves the native renderer free to cross threads, as
+/// it was before a forest could be felled.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_ground_leaves_the_native_renderer_send_and_sync() {
+    fn crosses<T: Send + Sync>() {}
+    crosses::<crate::ForestRenderer>();
+}

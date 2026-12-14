@@ -75,6 +75,15 @@ fn invalid(what: &str) -> RenderError {
     RenderError::InvalidInput(what.into())
 }
 
+/// A box a tree can stand in: finite, and no corner past its opposite.
+fn spanned(b: Bounds) -> Result<Bounds> {
+    let ordered = |min: f64, max: f64| min.is_finite() && max.is_finite() && min <= max;
+    let whole = ordered(b.min.x, b.max.x) && ordered(b.min.y, b.max.y) && ordered(b.min.z, b.max.z);
+    whole
+        .then_some(b)
+        .ok_or_else(|| invalid("packed tree bounds are not a finite box"))
+}
+
 fn write_array<T: Pod>(w: &mut Writer, items: &[T]) -> Result<()> {
     w.len(items.len())?;
     w.out.extend_from_slice(bytemuck::cast_slice(items));
@@ -189,7 +198,7 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
         span: [r.f32()?, r.f32()?, r.f32()?, r.f32()?],
         geometry: r.u64()?,
     };
-    let bounds = r.bounds()?;
+    let bounds = spanned(r.bounds()?)?;
     let motion = MotionRig {
         height: r.f32()?,
         trunk_compliance: r.f32()?,
@@ -206,7 +215,9 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
         min: r.vec3()?,
         extent: r.vec3()?,
     };
-    let crown: Option<Bounds> = (flags & HAS_CROWN != 0).then(|| r.bounds()).transpose()?;
+    let crown: Option<Bounds> = (flags & HAS_CROWN != 0)
+        .then(|| r.bounds().and_then(spanned))
+        .transpose()?;
     let total_count = r.u32()?;
     let resident_share = r.f32()?;
     let max_leaf_scale = r.f32()?;
@@ -460,6 +471,18 @@ mod tests {
         let mut version = bytes.clone();
         version[4] = 9;
         assert!(decode_packed_tree(&version).is_err());
+
+        // Bounds no forest can stand a tree in: not finite, or inside out.
+        let mut endless = tree.clone();
+        endless.bounds.max.y = f64::INFINITY;
+        let mut inverted = tree.clone();
+        std::mem::swap(&mut inverted.bounds.min, &mut inverted.bounds.max);
+        let mut crownless = tree.clone();
+        crownless.crown.as_mut().expect("a crown").min.x = f64::NAN;
+        for odd in [endless, inverted, crownless] {
+            let bytes = encode_packed_tree(&odd, &element).expect("encode");
+            assert!(decode_packed_tree(&bytes).is_err());
+        }
 
         // Malformed curve segment referencing out-of-bounds collar prefix.
         let mut bad_collar = tree.clone();

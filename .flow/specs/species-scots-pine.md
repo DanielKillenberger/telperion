@@ -19,7 +19,7 @@ One botanical table and its registration. Keep growth and rendering generic. Cit
 
 ## Decision Context
 
-The goal assigns the identity and the host retains visual acceptance. The composite shoot builder gives each needle an independent origin. The [detail view](../evidence/species-scots-pine/detail.jpg) confirms separate origins. True two-needle fascicles require a shared attachment the current builder lacks.
+The goal assigns the identity and the host retains visual acceptance. The composite shoot builder gives each needle an independent origin. The detail view (`detail.jpg`, kept on the goal branch as the result says) confirms separate origins. True two-needle fascicles require a shared attachment the current builder lacks.
 
 ## Digest
 

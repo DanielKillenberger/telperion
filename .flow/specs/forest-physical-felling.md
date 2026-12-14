@@ -59,6 +59,12 @@ S1 to S7 confirmed fixed on `1f0eb1f6f`; two regressions of those fixes found an
 
 Extracted from `goal/living-forest-cinema` at `aef270243` (PR #226, closed unmerged) with `fast-live-forest-growth` and the four species. The goal's `/world` app, the page that calls this API, stays on that branch with `forest-cinema-visual-polish`; so do `heroBendDegrees`, `treeDiagnostics` and `topTree`, which were added for that page's checks. On the extracted branch the felling suites ran on the RTX 3080 inside the gate, and `npm run test:landscape` passed on `landscape.html`, which draws the changed forest shaders and fells nothing.
 
+Decided in the extraction's review, round 1:
+
+- **The ground callback is `Send + Sync`**, so the native `ForestRenderer` stays both, as it was before a forest could be felled; a test holds it.
+- **The felled tree keeps its Hero rank.** It is the tree the eye follows and two tests hold its promotion (`a_fall_promotes_the_trees_within_its_reach`, `a_fall_streams_in_the_heroes_within_its_reach`). The default policy keeps four Heroes; with one slot a policy cannot show both the fall and a bending neighbour, and the fall takes it.
+- **A cut never crosses a trunk's last span.** The tessellator draws the wood between the cut and the top of the crossing span from the trunk's next span, so a one-span trunk would lose its log. No grown tree has one: `every_grown_trunk_has_a_span_over_its_cut` packs every shipped family at nine ages from 1 to 40, at both details, with root collars and without, and finds the span every time. The shader is unchanged.
+
 ## Evidence
 
-`.flow/evidence/forest-physical-felling/RESULT.md`, `felling-sheet.jpg` (and the four stills beside it), `tint-compile.mjs`, `FRICTION.md`.
+`.flow/evidence/forest-physical-felling/RESULT.md` and `FRICTION.md`. `felling-sheet.jpg`, the four stills beside it and `tint-compile.mjs` are at `aef270243` under the same directory.

@@ -1,5 +1,7 @@
 # Weeping willow · 14 Dec 2026
 
+> On `master` this summary stands alone. The stills, scripts and data it names are at `aef270243` on `goal/living-forest-cinema` (PR #226), under `.flow/evidence/species-weeping-willow/`: `git show aef270243:.flow/evidence/species-weeping-willow/<file>`.
+
 The mature tree forms a broad dome with a hanging fringe. The youngest shoots show angular bends, clearest on the sapling. No growth, motion or rendering implementation changed.
 
 ## Visual check

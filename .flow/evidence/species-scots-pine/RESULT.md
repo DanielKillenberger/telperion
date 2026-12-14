@@ -1,5 +1,7 @@
 # Scots pine · 13 Dec 2026
 
+> On `master` this summary stands alone. The stills, scripts and data it names are at `aef270243` on `goal/living-forest-cinema` (PR #226), under `.flow/evidence/species-scots-pine/`: `git show aef270243:.flow/evidence/species-scots-pine/<file>`.
+
 The shipped table grows one stem with a broad, irregular crown. The upper leader remains visible. The lower bole is dark and fissured, changing to orange over 3.7–7.1 m. No generation, material, selection or renderer implementation changed.
 
 **Anatomy gap.** [Needle detail](detail.jpg) shows separate origins. In `pipeline/grow/spray.rs`, `build_conifer_frond` advances the origin along the shoot for each index and rotates it by the golden angle plus jitter. The catalogue has no shared attachment or persistent sheath for a pair. A [Scots pine fascicle](https://www.conifers.org/~conifers/pi/Pinus_sylvestris.php) has both. This preset matches needle scale and colour. True paired anatomy remains open for the host.

@@ -1,5 +1,7 @@
 # Result · fast-live-forest-growth
 
+> On `master` this summary stands alone. The stills, scripts and data it names are at `aef270243` on `goal/living-forest-cinema` (PR #226), under `.flow/evidence/fast-live-forest-growth/`: `git show aef270243:.flow/evidence/fast-live-forest-growth/<file>`.
+
 14 Dec 2026. Host: 32 threads, RTX 3080 whose driver refused every new device for the whole build (`FRICTION.md`).
 
 **Verdict: `PASS (R1–R3 + native RTX 3080 GPU verified; R4 hardware Chromium WebGPU deferred to Wave 3 `bench:world` due to host NVIDIA 620.85.02 Chromium `NV_ERR_STATE_IN_USE`)`.** R1 to R3 are built, wire-validated, and proven on the live RTX 3080 (`VK_LOADER_LAYERS_DISABLE=~implicit~ WGPU_BACKEND=vulkan`, `--test-threads=1`: 30/30 `forest::streaming`/`tree::packed`/`wire::packed`/`arena`/`mood` lib tests PASS in 2.52 s + 11/11 `tests/forest.rs` integration tests PASS in 5.27 s). Hardware Chromium WebGPU remains blocked on this host by NVIDIA 620.85.02 GSP channel exhaustion (`test:landscape` exits `INCONCLUSIVE`); full end-to-end browser + RTX 3080 verification closes in Wave 3's unified `npm run bench:world`.

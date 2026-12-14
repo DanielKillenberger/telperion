@@ -277,12 +277,10 @@ impl ForestRenderer {
         fragmented
     }
 
-    /// Repack only currently referenced spans. Keep the pipelines, material
-    /// and element tables, wind states, and tree identities intact.
+    /// Repack only currently referenced spans, into the order a fresh forest
+    /// holds them, holes or none. Keep the pipelines, material and element
+    /// tables, wind states, and tree identities intact.
     pub fn compact_growth_arenas(&mut self) {
-        if self.growth_spare_bytes() == 0 {
-            return;
-        }
         self.wood_arena
             .compact(self.trees.iter_mut().filter_map(|t| t.wood_far.as_mut()));
         self.curve_arena

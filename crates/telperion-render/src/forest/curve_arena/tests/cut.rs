@@ -153,3 +153,59 @@ fn cut_faces_are_level_and_meet(gpu: &Gpu, trunk: &Curve) {
     };
     assert!(wide(0) > 1.05 * wide(2), "{} by {} m", wide(0), wide(2));
 }
+
+/// The tessellator draws the wood between the cut and the top of the span
+/// that crosses it from the trunk's next span, so a cut must never cross a
+/// trunk's last one. No shipped family grows such a trunk, sapling to old
+/// tree, at either detail, with its root collars or without them.
+#[test]
+fn every_grown_trunk_has_a_span_over_its_cut() {
+    use telperion_core::params;
+    const TRUNK: u32 = 2;
+    const SURFACE_ROOT: u32 = 8;
+    let coarse = Detail {
+        min_wood_radius: 0.014,
+        foliage_prefix: 0.30,
+    };
+    for &(_, id, _, _) in params::CATALOGUE {
+        for age in [1.0, 2.0, 3.0, 4.0, 6.0, 9.0, 14.0, 25.0, 40.0] {
+            for (full, detail, collars) in [
+                (true, Detail::default(), true),
+                (false, coarse, true),
+                (true, Detail::default(), false),
+                (false, coarse, false),
+            ] {
+                let mut family = params::by_identity(id).expect("a catalogue family");
+                family.age = age;
+                if !collars {
+                    family.traits.roots.plate = 0.0;
+                    family.traits.roots.reach = 0.0;
+                }
+                let built = mesh::drawn_with_detail(&family, detail).expect("the tree grew");
+                let (points, segments) = pack_tree_curve(&built.curve, full);
+                // `Fall::begin`: 0.6 m, or a quarter up a shorter tree.
+                let cut = 0.6_f64.min(0.25 * built.bounds.max.y.max(0.5)) as f32;
+                let y = |p: u32| f32::from_bits(points[p as usize][1]);
+                let trunk: Vec<u32> = segments
+                    .iter()
+                    .filter(|s| s.flags & TRUNK != 0 && s.flags & SURFACE_ROOT == 0)
+                    .map(|s| s.p0)
+                    .collect();
+                // A palm's first years have no trunk up to the cut: all stump.
+                let Some(k) = trunk
+                    .iter()
+                    .position(|&p| y(p).min(y(p + 1)) < cut && y(p + 1) >= cut)
+                else {
+                    continue;
+                };
+                assert_eq!(
+                    trunk.get(k + 1),
+                    Some(&(trunk[k] + 1)),
+                    "{id} at {age}, full wood {full}, collars {collars}: the cut at \
+                     {cut} m crosses the last of {} trunk spans",
+                    trunk.len()
+                );
+            }
+        }
+    }
+}

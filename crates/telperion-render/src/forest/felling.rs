@@ -48,7 +48,7 @@ const MAX_TILT: f64 = 2.8;
 pub const PUSH_PER_SPEED: f64 = 0.35;
 
 /// Height of the ground in metres at `(x, z)`.
-pub type GroundHeight = Box<dyn Fn(f64, f64) -> f64>;
+pub type GroundHeight = Box<dyn Fn(f64, f64) -> f64 + Send + Sync>;
 
 /// Where a tree is in its felling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

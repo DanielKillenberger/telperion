@@ -390,7 +390,7 @@ in `setTree` and `beginGrowth`. These methods reject a preset id alone. Native
 consumers use `Preset::OregonWhiteOak.parameters()` or
 `Preset::NorwaySpruce.parameters()`. Unknown identities are rejected. Natural
 presets disable the separate supernatural group; Telperion and Laurelin enable
-it explicitly. Botanical lean and gravitropism remain independent.
+it explicitly, and so does Yoshino cherry, for its blossom alone. Botanical lean and gravitropism remain independent.
 
 Leaf and needle placement is a stage of the pipeline and private to it; a
 native consumer takes the placed leaves from `pipeline::build`'s `leaves`

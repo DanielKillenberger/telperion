@@ -38,8 +38,10 @@ G1 of `living-forest-cinema-goal`. Growing the 256-tree valley live took `94.2 s
 Extracted from `goal/living-forest-cinema` at `aef270243` (PR #226, closed unmerged) with `forest-physical-felling` and the four species. The goal spec `living-forest-cinema-goal`, its `/world` app, `world_cinema`, `bench:world` and `forest-cinema-visual-polish` stay on that branch.
 
 - **The pack carries no `deciduous` share on master.** Only the polish's winter read it, so `PackedTree`, the `TPK1` wire and `ForestTree` drop the field, and `PackedTree::of` and `ForestRenderer::pack_tree` drop the `family` argument that fed it. The figures in `RESULT.md` were measured with the field in place (4 bytes a pack).
+- **A settle always restores a fresh forest's order** (extraction review, round 1). Equal packs traded through one hole can end with no hole left and the trees out of order; `compact_growth_arenas` returned early there, as it did before arenas refilled holes, and R2's last sentence did not hold. It now repacks whenever it is asked; `compact_if_fragmented` still asks only past a quarter of holes.
+- **A pack's bounds are a finite box** (same round). `decode_packed_tree` refuses a tree or crown box that is not finite or is inside out, before anything is placed.
 - **R4 on the extracted branch.** `flock /tmp/telperion-gpu.lock npm run test:landscape` passed in headless Chromium on the RTX 3080: 256 trees mature in 19.29 s (bar 20.0 s), one compaction, moving `rAF` p95 16.8 ms, 0 page or console errors. First sprout and the `+5 yr` clearing were not measured in the browser; `bench:world`, which measured them, is not on master.
 
 ## Evidence
 
-`.flow/evidence/fast-live-forest-growth/RESULT.md`, `worker-bench.json`, `bench/`, `FRICTION.md`.
+`.flow/evidence/fast-live-forest-growth/RESULT.md` and `FRICTION.md`. `worker-bench.json` and the `bench/` sources are at `aef270243` under the same directory.

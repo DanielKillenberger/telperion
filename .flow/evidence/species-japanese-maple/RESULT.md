@@ -1,5 +1,7 @@
 # Japanese maple · 14 Dec 2026
 
+> On `master` this summary stands alone. The stills, scripts and data it names are at `aef270243` on `goal/living-forest-cinema` (PR #226), under `.flow/evidence/species-japanese-maple/`: `git show aef270243:.flow/evidence/species-japanese-maple/<file>`.
+
 The tree at ABI 11 has a broad ruby crown with a curved trunk, low forks and open tiers. The close-up still fails the palmate leaf target. This build adds a table and registry entries only to the product. It keeps all wood physiology at the family defaults.
 
 ## What the leaf can express
