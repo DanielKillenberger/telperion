@@ -29,6 +29,7 @@ mod traits;
 mod traits_form;
 mod traits_roots;
 mod traits_wood;
+mod twig_steer;
 pub(crate) mod twigs;
 
 #[cfg(all(test, feature = "geometry"))]

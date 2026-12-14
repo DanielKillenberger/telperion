@@ -2725,12 +2725,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". clamp ( 2 , 4 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". max ( 0 . 00025 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -2833,15 +2827,45 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". min ( BEND_MOST )",
+    "site": ". min ( BEND_MOST * short )",
     "classification": "algorithm",
-    "reason": "A bend takes at most 0.3 of an internode at one end, so the bends at both ends never overlap; it shapes a joint and limits no growth (smooth-organic-twigs R1)."
+    "reason": "A bend takes at most BEND_MOST of the shorter internode at its joint, so the bends at an internode's two ends never overlap and the wood between stays straight under its rigid sprays; it shapes a joint and limits no growth (organic-sympodial-twigs R1)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": "if turn < = BEND_FROM | | along < 1e - 6 {",
+    "site": ". max ( 1 . 0 )",
     "classification": "numeric",
-    "reason": "A joint under 18 degrees stays one node, and a shoot doubling back has no plane to bend in; the bend grows from nothing at that turn (smooth-organic-twigs R1)."
+    "reason": "A shoot has at least one reference joint when its fork probability is spread over finer internodes; a positive denominator, not a limit on forks (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": "if across < 1e - 6 | | along < 1e - 6 {",
+    "classification": "numeric",
+    "reason": "A joint that does not turn stays one node, and a shoot doubling back has no plane to bend in; the bend grows continuously from nothing with the turn (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 2 )",
+    "classification": "algorithm",
+    "reason": "A full-detail shoot is laid as at least two internodes, so it has a joint to curve at; the count above that follows its length with no ceiling (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 2 )",
+    "classification": "algorithm",
+    "reason": "A bend is laid as at least its two ends, where the wood leaves one straight internode and meets the next; more nodes follow the turn (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "A fork is laid as at least one internode; the count above that follows its length with no ceiling (organic-sympodial-twigs R2)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": "if across < 1e - 9 | | most < 1e - 9 {",
+    "classification": "numeric",
+    "reason": "Two headings already aligned, or an internode of no length, give no axis to turn about; the heading is kept (organic-sympodial-twigs R1)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",
