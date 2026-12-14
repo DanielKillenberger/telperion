@@ -2725,12 +2725,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". clamp ( 2 , 4 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". max ( 0 . 00025 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -2835,13 +2829,19 @@
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". min ( BEND_MOST )",
     "classification": "algorithm",
-    "reason": "A bend takes at most 0.3 of an internode at one end, so the bends at both ends never overlap; it shapes a joint and limits no growth (smooth-organic-twigs R1)."
+    "reason": "A bend takes at most BEND_MOST of an internode at one end, so the bends at both ends never overlap and bearing spans stay long enough for rigid sprays; it shapes a joint and limits no growth (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Positive lower floor on reference joint count when scaling per-node fork probability across finer organic internodes (organic-sympodial-twigs R1)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": "if turn < = BEND_FROM | | along < 1e - 6 {",
     "classification": "numeric",
-    "reason": "A joint under 18 degrees stays one node, and a shoot doubling back has no plane to bend in; the bend grows from nothing at that turn (smooth-organic-twigs R1)."
+    "reason": "A joint under 18 degrees stays one node, and a shoot doubling back has no plane to bend in; the smooth cubic fillet grows continuously from nothing at that turn (organic-sympodial-twigs R1)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",

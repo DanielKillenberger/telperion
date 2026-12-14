@@ -335,8 +335,11 @@ fn reduced_spruce_keeps_the_crown_density_before_prefix_thinning() {
             let coarse = draw(0.014, 1.).len() as f64;
             let thinned = draw(0.014, 0.3);
             let implied = thinned.len() as f64 / f64::from(thinned.source_prefix);
+            // `source_prefix` is quantized to `f32`; allow 1 ULP of `f32` rounding
+            // (`~0.05` at 423k instances) while still proving exact prefix identity.
+            let eps = coarse * f64::from(f32::EPSILON) + 0.01;
             assert!(
-                (implied - coarse).abs() < 0.01,
+                (implied - coarse).abs() < eps,
                 "reach {reach} fork {fork} age {age}: {implied} vs {coarse}"
             );
             assert!(
