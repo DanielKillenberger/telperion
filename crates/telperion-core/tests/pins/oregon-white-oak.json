@@ -9,7 +9,7 @@
   ],
   "pins": {
     "element": "4207404028969543471",
-    "instances": 16809,
+    "instances": 17718,
     "max": [
       5.159844359308661,
       13.294389712720676,
@@ -22,8 +22,8 @@
     ],
     "placement": "17903776532631191722",
     "skeleton": "2643520055215259571",
-    "wood_triangles": 214824,
-    "wood_vertices": 118082
+    "wood_triangles": 210478,
+    "wood_vertices": 115341
   },
   "profile_sha256": "e166c87169e189fc37603e27908dffdaa7fda78033295973fc577d08310f600c",
   "schema": "pins",
