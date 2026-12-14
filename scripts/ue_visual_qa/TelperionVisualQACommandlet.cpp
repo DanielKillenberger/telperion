@@ -27,6 +27,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
+#include "RHICommandList.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "TelperionDefaultMaterials.h"
@@ -511,10 +512,27 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     CapComp->PostProcessSettings.bOverride_AutoExposureBias = true;
     CapComp->PostProcessSettings.AutoExposureBias = 0.55f;
 
+    // Helper to flush both the render thread and Vulkan GPU execution cleanly.
+    auto WaitGpuIdle = []()
+    {
+        ENQUEUE_RENDER_COMMAND(TelperionWaitGpuIdle)([](FRHICommandListImmediate& RHICmdList)
+        {
+            RHICmdList.SubmitAndBlockUntilGPUIdle();
+        });
+        FlushRenderingCommands();
+    };
+
+    auto AdvanceWorldTick = [&](float Dt)
+    {
+        ++GFrameCounter;
+        ++GFrameNumber;
+        World->Tick(LEVELTICK_All, Dt);
+    };
+
     // Warm up scene & synchronously capture SkyAtmosphere into SkyLight cubemap.
     for (int32 i = 0; i < 6; ++i)
     {
-        World->Tick(LEVELTICK_All, 1.0f / 60.0f);
+        AdvanceWorldTick(1.0f / 60.0f);
         FlushRenderingCommands();
     }
     if (SkyActor && SkyActor->GetLightComponent())
@@ -522,7 +540,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         SkyActor->GetLightComponent()->RecaptureSky();
     }
     World->UpdateAllSkyCaptures();
-    FlushRenderingCommands();
+    WaitGpuIdle();
 
     // Derive deterministic camera framing from actual spawned tree bounds and sun direction.
     const FBox WoodBox = WoodComp->Bounds.GetBox();
@@ -543,17 +561,21 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     const double SunElevRad = FMath::DegreesToRadians(30.0);
     const double ShadowLen = TreeHeight / FMath::Tan(SunElevRad);
 
-    auto CaptureShot = [&](const FVector& CamLoc, const FVector& LookAt, float FovDeg, const FString& FileName) -> bool
+    auto CaptureShot = [&](const FVector& CamLoc, const FVector& LookAt, float FovDeg, const FString& FileName, bool bStepWorld) -> bool
     {
         const FRotator CamRot = (LookAt - CamLoc).Rotation();
         CapActor->SetActorLocationAndRotation(CamLoc, CamRot);
         CapComp->FOVAngle = FovDeg;
         for (int32 w = 0; w < 4; ++w)
         {
-            World->Tick(LEVELTICK_All, 1.0f / 60.0f);
+            if (bStepWorld)
+            {
+                AdvanceWorldTick(1.0f / 60.0f);
+            }
             CapComp->CaptureScene();
             FlushRenderingCommands();
         }
+        WaitGpuIdle();
         const FString FullPath = FPaths::Combine(OutDir, FileName);
         const bool bSaved = SaveRenderTargetPNG(RT, FullPath);
         UE_LOG(LogTelperionVisualQA, Display, TEXT("Captured %s (%s)"), *FullPath, bSaved ? TEXT("OK") : TEXT("FAIL"));
@@ -644,45 +666,51 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     const FVector Shot4Loc = BestClusterTarget + Shot4Dir * 82.0 + FVector(0.0, 0.0, 10.0);
 
     bool bAllSaved = true;
-    bAllSaved &= CaptureShot(Shot1Loc, Shot1Target, 52.0f, TEXT("01_full_tree_and_shadow.png"));
-    bAllSaved &= CaptureShot(Shot2Loc, Shot2Target, 50.0f, TEXT("02_ground_shadow_with_leaves.png"));
+    bAllSaved &= CaptureShot(Shot1Loc, Shot1Target, 52.0f, TEXT("01_full_tree_and_shadow.png"), true);
+    // Freeze tree pose across 02 and 02b and keep LeafInstances visible in both so ONLY shadow casting changes.
+    bAllSaved &= CaptureShot(Shot2Loc, Shot2Target, 50.0f, TEXT("02_ground_shadow_with_leaves.png"), false);
 
-    // Shot 2b: Exact same camera, light & locked exposure with LeafInstances hidden.
-    LeafComp->SetVisibility(false, true);
+    // Shot 2b: Exact same camera, light, locked exposure, frozen pose, and visible leaves — toggle ONLY shadow casting.
     LeafComp->SetCastShadow(false);
+    LeafComp->bCastDynamicShadow = false;
     LeafComp->MarkRenderStateDirty();
-    bAllSaved &= CaptureShot(Shot2Loc, Shot2Target, 50.0f, TEXT("02b_ground_shadow_trunk_only.png"));
+    bAllSaved &= CaptureShot(Shot2Loc, Shot2Target, 50.0f, TEXT("02b_ground_shadow_trunk_only.png"), false);
 
-    // Restore LeafInstances cleanly.
-    LeafComp->SetVisibility(true, true);
+    // Restore LeafInstances shadow casting cleanly.
     LeafComp->SetCastShadow(true);
+    LeafComp->bCastDynamicShadow = true;
     LeafComp->MarkRenderStateDirty();
 
-    bAllSaved &= CaptureShot(Shot3Loc, Shot3Target, 36.0f, TEXT("03_bark_macro_closeup.png"));
-    bAllSaved &= CaptureShot(Shot4Loc, BestClusterTarget, 42.0f, TEXT("04_canopy_leaf_closeup.png"));
+    bAllSaved &= CaptureShot(Shot3Loc, Shot3Target, 36.0f, TEXT("03_bark_macro_closeup.png"), false);
+    bAllSaved &= CaptureShot(Shot4Loc, BestClusterTarget, 42.0f, TEXT("04_canopy_leaf_closeup.png"), false);
 
-    // 5. Measure live Age-40 Vulkan offscreen GPU frame time & CPU tick over 120 continuous animated frames.
+    // 5. Measure live Age-40 Vulkan offscreen GPU frame time & CPU tick over 120 continuous animated frames,
+    //    advancing GFrameCounter/GFrameNumber each tick and synchronizing Vulkan GPU idle at both boundaries.
     CapActor->SetActorLocationAndRotation(Shot1Loc, (Shot1Target - Shot1Loc).Rotation());
     CapComp->FOVAngle = 52.0f;
     for (int32 w = 0; w < 10; ++w)
     {
-        World->Tick(LEVELTICK_All, 1.0f / 60.0f);
+        AdvanceWorldTick(1.0f / 60.0f);
         CapComp->CaptureScene();
         FlushRenderingCommands();
     }
+    WaitGpuIdle();
 
     constexpr int32 BenchFrames = 120;
     double CpuTickSumSec = 0.0;
+    const double SimElapsedStart = TreeComp->GetSimElapsedSeconds();
     const double BenchStart = FPlatformTime::Seconds();
     for (int32 f = 0; f < BenchFrames; ++f)
     {
         const double T0 = FPlatformTime::Seconds();
-        World->Tick(LEVELTICK_All, 1.0f / 60.0f);
+        AdvanceWorldTick(1.0f / 60.0f);
         CpuTickSumSec += (FPlatformTime::Seconds() - T0);
         CapComp->CaptureScene();
         FlushRenderingCommands();
     }
+    WaitGpuIdle();
     const double BenchTotalSec = FPlatformTime::Seconds() - BenchStart;
+    const double BenchSimElapsedSec = TreeComp->GetSimElapsedSeconds() - SimElapsedStart;
     const double GpuFrameMs = (BenchTotalSec * 1000.0) / static_cast<double>(BenchFrames);
     const double GpuFps = GpuFrameMs > 1e-6 ? (1000.0 / GpuFrameMs) : 0.0;
     const double CpuTickMs = (CpuTickSumSec * 1000.0) / static_cast<double>(BenchFrames);
@@ -708,6 +736,8 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         TEXT("  \"cherry_flower_section_material_index\": %d,\n")
         TEXT("  \"cherry_flower_instance_count\": %d,\n")
         TEXT("  \"bench_frames\": %d,\n")
+        TEXT("  \"bench_sim_elapsed_s\": %.4f,\n")
+        TEXT("  \"bench_gpu_synced\": true,\n")
         TEXT("  \"cpu_tick_ms\": %.4f,\n")
         TEXT("  \"gpu_frame_ms\": %.4f,\n")
         TEXT("  \"gpu_fps\": %.2f\n")
@@ -731,6 +761,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         CherryFlowerMatIdx,
         CherryFlowerCount,
         BenchFrames,
+        BenchSimElapsedSec,
         CpuTickMs,
         GpuFrameMs,
         GpuFps);

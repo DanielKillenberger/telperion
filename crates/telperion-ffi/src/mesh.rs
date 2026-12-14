@@ -23,6 +23,11 @@ pub struct TelperionMaterialInfo {
     pub autumn_rgb: [f32; 3],
     pub petal_rgb: [f32; 3],
     pub autumn_progress: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct TelperionProceduralPbrInfo {
     pub bark_fissure_depth: f32,
     pub bark_furrow_freq: f32,
     pub bark_plate_aspect: f32,
@@ -217,6 +222,7 @@ pub struct TelperionMesh {
     // Colliders.
     capsules: Vec<TelperionCapsule>,
     material: TelperionMaterialInfo,
+    procedural_pbr: TelperionProceduralPbrInfo,
 }
 
 impl TelperionMesh {
@@ -251,11 +257,13 @@ impl TelperionMesh {
         for uv in flat.coords.chunks_exact_mut(2) {
             uv[1] = (uv[1] * inv_tau).rem_euclid(1.0);
         }
-        let mut limb_ids = compute_wood_limb_ids(wood, flat.positions.len() / 3, &limb_of);
+        let (mut run_ids, mut limb_ids) =
+            compute_wood_run_and_limb_ids(wood, flat.positions.len() / 3, &limb_of);
         split_wood_uv_seam(
             &mut flat.positions,
             &mut flat.normals,
             &mut flat.coords,
+            &mut run_ids,
             &mut limb_ids,
             &mut flat.indices,
         );
@@ -269,8 +277,6 @@ impl TelperionMesh {
             mat.bark_green as f32,
             mat.bark_blue as f32,
         ];
-        let has_mature_bark = mat.mature_radius > 0.0 || mat.upper_bark_height > 0.0;
-        let has_shoot_bark = mat.shoot_radius > 0.0;
         let mature_rgb = [
             mat.mature_red as f32,
             mat.mature_green as f32,
@@ -281,6 +287,10 @@ impl TelperionMesh {
             mat.shoot_green as f32,
             mat.shoot_blue as f32,
         ];
+        let smoothstep = |edge0: f64, edge1: f64, x: f64| -> f64 {
+            let t = ((x - edge0) / (edge1 - edge0).max(1e-6)).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
         let mut bark_maturation = Vec::with_capacity(vcount);
         let mut wood_colors = Vec::with_capacity(vcount * 4);
         for v in 0..vcount {
@@ -289,20 +299,43 @@ impl TelperionMesh {
             // Mature rough bark near base (1.0), smooth young shoots at tips (0.0).
             let maturation = (1.0 - frac).powf(0.75);
             bark_maturation.push(maturation);
-            let mut rgb = bark_rgb;
-            if has_mature_bark {
-                let mw = ((maturation - 0.55) / 0.45).clamp(0.0, 1.0);
-                let mw = mw * mw * (3.0 - 2.0 * mw);
-                for c in 0..3 {
-                    rgb[c] = rgb[c] * (1.0 - mw) + mature_rgb[c] * mw;
+            let radius = sample_curve_radius(&built.curve, run_ids[v], along as f64);
+            let height = (flat.positions[v * 3 + 1] as f64).max(0.0);
+            // Continuous botanical bark age & youth blend matching telperion-core / wood.wgsl.
+            let r_age = if mat.mature_radius > 0.0 {
+                smoothstep(
+                    mat.mature_radius,
+                    mat.mature_radius + mat.mature_span,
+                    radius,
+                )
+            } else {
+                0.0
+            };
+            let mature_weight = if mat.upper_bark_height > 0.0 {
+                let h_age = 1.0
+                    - smoothstep(
+                        mat.upper_bark_height,
+                        mat.upper_bark_height + mat.upper_bark_span,
+                        height,
+                    );
+                if mat.mature_radius > 0.0 {
+                    r_age * h_age
+                } else {
+                    h_age
                 }
-            }
-            if has_shoot_bark {
-                let sw = ((0.30 - maturation) / 0.30).clamp(0.0, 1.0);
-                let sw = sw * sw * (3.0 - 2.0 * sw);
-                for c in 0..3 {
-                    rgb[c] = rgb[c] * (1.0 - sw) + shoot_rgb[c] * sw;
-                }
+            } else {
+                r_age
+            } as f32;
+            let shoot_weight = if mat.shoot_radius > 0.0 {
+                (1.0 - smoothstep(mat.shoot_radius, (2.0 * mat.shoot_radius).max(1e-6), radius))
+                    as f32
+            } else {
+                0.0
+            };
+            let mut rgb = [0.0f32; 3];
+            for c in 0..3 {
+                let aged = bark_rgb[c] * (1.0 - mature_weight) + mature_rgb[c] * mature_weight;
+                rgb[c] = aged * (1.0 - shoot_weight) + shoot_rgb[c] * shoot_weight;
             }
             let tint = 0.90 + 0.10 * (1.0 - maturation);
             wood_colors.extend_from_slice(&[
@@ -373,9 +406,46 @@ impl TelperionMesh {
             })
             .collect();
 
+        let has_mature_bark = mat.mature_radius > 0.0 || mat.upper_bark_height > 0.0;
         let has_relief = mat.ridge_scale > 1e-4;
+        let base_radius = built
+            .curve
+            .runs
+            .first()
+            .and_then(|r| built.curve.points.get(r.first as usize))
+            .map_or(0.0, |p| p.radius);
+        let base_height = built
+            .curve
+            .runs
+            .first()
+            .and_then(|r| built.curve.points.get(r.first as usize))
+            .map_or(0.0, |p| p.centre.y.max(0.0));
+        let base_r_age = if mat.mature_radius > 0.0 {
+            smoothstep(
+                mat.mature_radius,
+                mat.mature_radius + mat.mature_span,
+                base_radius,
+            )
+        } else {
+            0.0
+        };
+        let base_mature = if mat.upper_bark_height > 0.0 {
+            let h_age = 1.0
+                - smoothstep(
+                    mat.upper_bark_height,
+                    mat.upper_bark_height + mat.upper_bark_span,
+                    base_height,
+                );
+            if mat.mature_radius > 0.0 {
+                base_r_age * h_age
+            } else {
+                h_age
+            }
+        } else {
+            base_r_age
+        };
         let effective_furrow = if has_mature_bark {
-            mat.furrow_strength.max(mat.mature_furrow_strength)
+            mat.furrow_strength + base_mature * (mat.mature_furrow_strength - mat.furrow_strength)
         } else {
             mat.furrow_strength
         } as f32;
@@ -457,6 +527,8 @@ impl TelperionMesh {
                 autumn_rgb,
                 petal_rgb,
                 autumn_progress,
+            },
+            procedural_pbr: TelperionProceduralPbrInfo {
                 bark_fissure_depth,
                 bark_furrow_freq,
                 bark_plate_aspect,
@@ -485,6 +557,7 @@ fn split_wood_uv_seam(
     positions: &mut Vec<f32>,
     normals: &mut Vec<f32>,
     coords: &mut Vec<f32>,
+    run_ids: &mut Vec<u32>,
     limb_ids: &mut Vec<u32>,
     indices: &mut [u32],
 ) {
@@ -528,6 +601,7 @@ fn split_wood_uv_seam(
                         normals[idx * 3 + 2],
                     ]);
                     coords.extend_from_slice(&[coords[idx * 2], coords[idx * 2 + 1] + 1.0]);
+                    run_ids.push(run_ids[idx]);
                     limb_ids.push(limb_ids[idx]);
                     new_idx
                 });
@@ -537,12 +611,40 @@ fn split_wood_uv_seam(
     }
 }
 
-fn compute_wood_limb_ids(
+fn sample_curve_radius(curve: &Curve, run_id: u32, along: f64) -> f64 {
+    let Some(run) = curve.runs.get(run_id as usize) else {
+        return 0.0;
+    };
+    let start = run.first as usize;
+    let count = run.count as usize;
+    let Some(pts) = curve.points.get(start..start + count) else {
+        return run.largest_radius;
+    };
+    if pts.is_empty() {
+        return run.largest_radius;
+    }
+    if pts.len() == 1 || along <= pts[0].along {
+        return pts[0].radius;
+    }
+    let last = pts.len() - 1;
+    if along >= pts[last].along {
+        return pts[last].radius;
+    }
+    let idx = pts.partition_point(|p| p.along < along).clamp(1, last);
+    let a = &pts[idx - 1];
+    let b = &pts[idx];
+    let span = (b.along - a.along).max(1e-9);
+    let t = ((along - a.along) / span).clamp(0.0, 1.0);
+    a.radius + t * (b.radius - a.radius)
+}
+
+fn compute_wood_run_and_limb_ids(
     wood: &SurfaceMesh,
     vcount: usize,
     limb_of: &impl Fn(u32) -> u32,
-) -> Vec<u32> {
-    let mut ids = vec![0u32; vcount];
+) -> (Vec<u32>, Vec<u32>) {
+    let mut run_ids = vec![0u32; vcount];
+    let mut limb_ids = vec![0u32; vcount];
     let mut chunk_offsets = Vec::with_capacity(wood.chunks.len());
     let mut offset = 0usize;
     for c in &wood.chunks {
@@ -561,11 +663,12 @@ fn compute_wood_limb_ids(
         for &idx in &chunk.indices[start..end] {
             let g = base + usize::from(idx);
             if g < vcount {
-                ids[g] = lid;
+                run_ids[g] = piece.run;
+                limb_ids[g] = lid;
             }
         }
     }
-    ids
+    (run_ids, limb_ids)
 }
 
 fn compute_tangents(positions: &[f32], normals: &[f32], uvs: &[f32], indices: &[u32]) -> Vec<f32> {
@@ -890,6 +993,28 @@ pub unsafe extern "C" fn telperion_mesh_material(
         let m = unsafe { &*mesh };
         unsafe {
             *out_material = m.material;
+        }
+        Ok(())
+    })
+}
+
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_pbr` must be null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_procedural_pbr(
+    mesh: *const TelperionMesh,
+    out_pbr: *mut TelperionProceduralPbrInfo,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_pbr.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh or out_pbr is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        unsafe {
+            *out_pbr = m.procedural_pbr;
         }
         Ok(())
     })

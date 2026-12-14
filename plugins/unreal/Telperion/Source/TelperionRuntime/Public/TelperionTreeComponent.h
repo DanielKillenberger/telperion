@@ -204,6 +204,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Telperion|Rendering")
     int32 GetFlowerSectionMaterialIndex() const;
 
+    /** Total simulation seconds stepped by TickComponent (used by benchmarks to verify live ticks). */
+    double GetSimElapsedSeconds() const { return SimElapsedSeconds; }
+
     /** Assigns cookable built-in default assets (used by module startup and CDO/fracture wiring). */
     void AssignBuiltInDefaults(
         UTexture2D* InIdentityTex,
@@ -281,8 +284,8 @@ private:
     TWeakObjectPtr<UMaterialInterface> FlowerMIDSource;
     FLinearColor CachedLeafColor = FLinearColor(0.14f, 0.28f, 0.07f, 1.0f);
     FLinearColor CachedFlowerColor = FLinearColor(0.95f, 0.80f, 0.85f, 1.0f);
-    TelperionMaterialInfo CachedMaterialInfo{};
-    bool bHasCachedMaterialInfo = false;
+    TelperionProceduralPbrInfo CachedPbrInfo{};
+    bool bHasCachedPbrInfo = false;
 
     // Native RAII FFI handles.
     FTelperionSession Session;

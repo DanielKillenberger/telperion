@@ -656,9 +656,12 @@ fn element_normals_align_with_winding_including_small_flower_organs() {
 }
 
 #[test]
-fn material_info_exposes_continuous_path_b_pbr_parameters() {
+fn material_info_abi_v1_size_and_continuous_path_b_pbr_parameters() {
+    // ABI v1 compatibility guard: TelperionMaterialInfo must stay 52 bytes so existing callers never overrun.
+    assert_eq!(std::mem::size_of::<TelperionMaterialInfo>(), 52);
+
     let n = telperion_param_count();
-    let fetch_mat = |preset_id: &str| -> TelperionMaterialInfo {
+    let fetch_pbr = |preset_id: &str| -> TelperionProceduralPbrInfo {
         let mut params = vec![0.0f32; n as usize];
         let cid = CString::new(preset_id).unwrap();
         unsafe {
@@ -681,17 +684,24 @@ fn material_info_exposes_continuous_path_b_pbr_parameters() {
                 telperion_session_build_mesh(sess, 6.0, 0.0, 1.0, 0, &mut mesh),
                 TelperionStatus::Ok
             );
-            let mut mat = std::mem::zeroed::<TelperionMaterialInfo>();
-            assert_eq!(telperion_mesh_material(mesh, &mut mat), TelperionStatus::Ok);
+            let mut pbr = std::mem::zeroed::<TelperionProceduralPbrInfo>();
+            assert_eq!(
+                telperion_mesh_procedural_pbr(mesh, &mut pbr),
+                TelperionStatus::Ok
+            );
+            assert_eq!(
+                telperion_mesh_procedural_pbr(mesh, ptr::null_mut()),
+                TelperionStatus::ErrNullPtr
+            );
             telperion_mesh_free(mesh);
             telperion_session_free(sess);
-            mat
+            pbr
         }
     };
 
-    let oak = fetch_mat("oregon-white-oak");
-    let birch = fetch_mat("silver-birch");
-    let beech = fetch_mat("european-beech");
+    let oak = fetch_pbr("oregon-white-oak");
+    let birch = fetch_pbr("silver-birch");
+    let beech = fetch_pbr("european-beech");
 
     assert!(oak.bark_fissure_depth > 0.45 && oak.bark_furrow_freq >= 20.0);
     assert!(oak.bark_roughness_min < oak.bark_roughness_max);
@@ -703,4 +713,134 @@ fn material_info_exposes_continuous_path_b_pbr_parameters() {
     assert!(birch.bark_lenticel_tint < -0.3);
 
     assert!(beech.bark_fissure_depth < 0.05 && beech.bark_furrow_freq == 0.0);
+}
+
+#[test]
+fn wood_vertex_colors_respond_continuously_to_shoot_and_mature_thresholds() {
+    use telperion_core::catalogue;
+    let entries: Vec<_> = catalogue::entries().collect();
+    let find_idx = |name: &str| -> usize {
+        let exact = format!("/material/{name}");
+        entries
+            .iter()
+            .position(|e| e.path() == exact)
+            .unwrap_or_else(|| panic!("missing catalogue param {exact}"))
+    };
+    let idx_shoot_radius = find_idx("shootRadius");
+    let idx_shoot_red = find_idx("shootRed");
+    let idx_shoot_green = find_idx("shootGreen");
+    let idx_shoot_blue = find_idx("shootBlue");
+    let idx_mature_radius = find_idx("matureRadius");
+    let idx_mature_span = find_idx("matureSpan");
+    let idx_mature_red = find_idx("matureRed");
+    let idx_mature_green = find_idx("matureGreen");
+    let idx_mature_blue = find_idx("matureBlue");
+    let idx_upper_height = find_idx("upperBarkHeight");
+    let idx_upper_span = find_idx("upperBarkSpan");
+
+    let n = telperion_param_count();
+    let mean_wood_red = |mutate: &dyn Fn(&mut [f32])| -> f32 {
+        let mut params = vec![0.0f32; n as usize];
+        let cid = CString::new("oregon-white-oak").unwrap();
+        unsafe {
+            assert_eq!(
+                telperion_preset_params_by_id(cid.as_ptr(), params.as_mut_ptr(), n),
+                TelperionStatus::Ok
+            );
+            mutate(&mut params);
+            let mut sess: *mut TelperionSession = ptr::null_mut();
+            assert_eq!(
+                telperion_session_create(params.as_ptr(), n, 42, 12, &mut sess),
+                TelperionStatus::Ok
+            );
+            let mut age = 0u32;
+            assert_eq!(
+                telperion_session_step_year(sess, 10, &mut age),
+                TelperionStatus::Ok
+            );
+            let mut mesh: *mut TelperionMesh = ptr::null_mut();
+            assert_eq!(
+                telperion_session_build_mesh(sess, 10.0, 0.0, 1.0, 0, &mut mesh),
+                TelperionStatus::Ok
+            );
+            let mut wood = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
+            assert_eq!(
+                telperion_mesh_wood(mesh, wood.as_mut_ptr()),
+                TelperionStatus::Ok
+            );
+            let wood = wood.assume_init();
+            let colors = std::slice::from_raw_parts(wood.colors, wood.vertex_count as usize * 4);
+            let sum: f32 = colors.chunks_exact(4).map(|c| c[0]).sum();
+            let mean = sum / (wood.vertex_count.max(1) as f32);
+            telperion_mesh_free(mesh);
+            telperion_session_free(sess);
+            mean
+        }
+    };
+
+    // Distinct bright red shoot color: increasing shootRadius from 1 mm to 30 mm must visibly raise mean red.
+    let shoot_small = mean_wood_red(&|p| {
+        p[idx_shoot_red] = 0.95;
+        p[idx_shoot_green] = 0.05;
+        p[idx_shoot_blue] = 0.05;
+        p[idx_shoot_radius] = 0.001;
+    });
+    let shoot_large = mean_wood_red(&|p| {
+        p[idx_shoot_red] = 0.95;
+        p[idx_shoot_green] = 0.05;
+        p[idx_shoot_blue] = 0.05;
+        p[idx_shoot_radius] = 0.030;
+    });
+    assert!(
+        shoot_large > shoot_small + 0.05,
+        "shootRadius must continuously affect shoot bark color distribution (small={shoot_small}, large={shoot_large})"
+    );
+
+    // Distinct bright red mature color: lowering matureRadius from 2.0 m (above trunk) to 0.005 m must raise mean red.
+    let mature_high_thresh = mean_wood_red(&|p| {
+        p[idx_shoot_radius] = 0.0;
+        p[idx_mature_red] = 0.95;
+        p[idx_mature_green] = 0.05;
+        p[idx_mature_blue] = 0.05;
+        p[idx_mature_radius] = 2.0;
+        p[idx_mature_span] = 0.005;
+        p[idx_upper_height] = 0.0;
+    });
+    let mature_low_thresh = mean_wood_red(&|p| {
+        p[idx_shoot_radius] = 0.0;
+        p[idx_mature_red] = 0.95;
+        p[idx_mature_green] = 0.05;
+        p[idx_mature_blue] = 0.05;
+        p[idx_mature_radius] = 0.005;
+        p[idx_mature_span] = 0.005;
+        p[idx_upper_height] = 0.0;
+    });
+    assert!(
+        mature_low_thresh > mature_high_thresh + 0.05,
+        "matureRadius must continuously affect mature bark color distribution (high_thresh={mature_high_thresh}, low_thresh={mature_low_thresh})"
+    );
+
+    // Distinct bright red mature color controlled by upperBarkHeight: raising ceiling from 0.2 m to 20.0 m must raise mean red.
+    let upper_low = mean_wood_red(&|p| {
+        p[idx_shoot_radius] = 0.0;
+        p[idx_mature_red] = 0.95;
+        p[idx_mature_green] = 0.05;
+        p[idx_mature_blue] = 0.05;
+        p[idx_mature_radius] = 0.0;
+        p[idx_upper_height] = 0.2;
+        p[idx_upper_span] = 0.2;
+    });
+    let upper_high = mean_wood_red(&|p| {
+        p[idx_shoot_radius] = 0.0;
+        p[idx_mature_red] = 0.95;
+        p[idx_mature_green] = 0.05;
+        p[idx_mature_blue] = 0.05;
+        p[idx_mature_radius] = 0.0;
+        p[idx_upper_height] = 20.0;
+        p[idx_upper_span] = 0.2;
+    });
+    assert!(
+        upper_high > upper_low + 0.30,
+        "upperBarkHeight must continuously affect mature bark color distribution (low={upper_low}, high={upper_high})"
+    );
 }

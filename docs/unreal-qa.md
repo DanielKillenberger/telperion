@@ -51,7 +51,7 @@ All 5 shots are rendered at `1280x720` with locked exposure (`AEM_Histogram`, `A
 |---|---|
 | `01_full_tree_and_shadow.png` | 3/4 establishing view from the sunlit side showing full tree silhouette, trunk, crown, and cast ground shadow. |
 | `02_ground_shadow_with_leaves.png` | Elevated overhead/angled view aimed at the sunlit ground shadow center beneath the canopy with leaves visible and casting shadows. |
-| `02b_ground_shadow_trunk_only.png` | **Exact same camera, light, and locked exposure** as `02`, with `LeafInstances` temporarily hidden (`SetVisibility(false)` + `SetCastShadow(false)`), isolating the shadow delta cast strictly by leaves. |
+| `02b_ground_shadow_trunk_only.png` | **Exact same camera, light, locked exposure, frozen pose, and visible leaves** as `02`, toggling **only** `LeafInstances` shadow casting (`SetCastShadow(false)` / `bCastDynamicShadow = false`), strictly isolating the cast leaf shadow delta on the sunlit ground. |
 | `03_bark_macro_closeup.png` | Tight macro close-up of the sunlit lower trunk and root flare under 30° raking sunlight, verifying 3D procedural bark fissures, normal relief, and micro-roughness. |
 | `04_canopy_leaf_closeup.png` | Close-up of an outer sunlit/side-lit foliage cluster and twigs, verifying outward normals, venation, per-instance color variation, backlit subsurface warmth, and twig attachment. |
 
@@ -64,7 +64,7 @@ All 5 shots are rendered at `1280x720` with locked exposure (`AEM_Histogram`, `A
 | **Bark Texture & Relief** | On interior trunk bark mask of `03`: coverage `>= 15%`, normalized luminance std `>= 0.14`, normalized Sobel gradient energy `>= 0.14`, `p90 - p10 >= 0.06` | Flat, smooth, untextured bark or missing normal mapping. |
 | **Canopy Outward Shading** | On living leaf pixels of `04`: coverage `>= 12%`, `mean_luma >= 0.08`, `p90 - p10 >= 0.10` | Inverted winding / dark inside-out leaves or flat unshaded foliage. |
 | **Frame Health & Zero Artifacts** | All 5 PNGs `>= 1280x720`, `mean_luma >= 0.04`, `p95_luma >= 0.15`, `0` magenta shader-error pixels (`R>200, G<40, B>200`) | Black frames, broken cameras, failed material compilation. |
-| **Age-40 Vulkan Performance** | `gpu_fps >= 60.0` over 120 continuous animated frames (`1280x720`) | CPU per-frame vertex/instance upload regressions or heavy shader collapse. |
+| **Age-40 Vulkan Performance** | `preset_id == "oregon-white-oak"`, `age_years >= 40`, `bench_frames >= 120`, `bench_sim_elapsed_s >= 1.9` (`GFrameCounter`/`GFrameNumber` advanced each tick), `bench_gpu_synced == true` (`RHICmdList.SubmitAndBlockUntilGPUIdle()` at both boundaries), `gpu_fps >= 60.0` at `1280x720` | CPU per-frame vertex/instance upload regressions, skipped ticks, unsynchronized GPU queues, wrong benchmark workload, or heavy shader collapse. |
 
 ## 5. Mandatory Visual Inspection Rule
 

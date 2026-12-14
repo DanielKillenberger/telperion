@@ -92,14 +92,17 @@ typedef struct TelperionCrownSummary {
     double extinction_k;
 } TelperionCrownSummary;
 
-/* Linear reflectance & continuous Path B procedural PBR parameters from MaterialParams. */
+/* Linear reflectance material palette extracted from the tree's parameter family. */
 typedef struct TelperionMaterialInfo {
     float bark_rgb[3];
     float leaf_rgb[3];
     float autumn_rgb[3];
     float petal_rgb[3];
     float autumn_progress;
+} TelperionMaterialInfo;
 
+/* Continuous Path B procedural PBR material parameters extracted from MaterialParams. */
+typedef struct TelperionProceduralPbrInfo {
     /* Continuous procedural bark PBR parameters (zero species switches). */
     float bark_fissure_depth;      /* [0, 1] effective furrow relief depth */
     float bark_furrow_freq;        /* integer circumferential ridge count (0 disables furrows) */
@@ -115,14 +118,14 @@ typedef struct TelperionMaterialInfo {
     float bark_grain_strength;     /* [0, 1] fine fibrous cork micro-grain relief */
 
     /* Continuous procedural foliage PBR parameters (zero species switches). */
-    float leaf_vein_scale;         /* secondary vein pairs per blade (0 disables veins) */
+    float leaf_vein_scale;         /* secondary vein pairs per blade in [0, 32] (0 disables veins) */
     float leaf_vein_contrast;      /* [0, 1] vein normal & albedo contrast */
     float leaf_transmission;       /* [0, 1] backlit subsurface scattering intensity */
     float leaf_transmission_rgb[3];/* linear subsurface transmission tint */
     float leaf_roughness;          /* [0, 1] base cuticle roughness */
     float leaf_hue_var;            /* per-instance hue variation amplitude */
     float leaf_value_var;          /* per-instance brightness variation amplitude */
-} TelperionMaterialInfo;
+} TelperionProceduralPbrInfo;
 
 /* Borrowed view of flattened wood mesh buffers (valid until telperion_mesh_free). */
 typedef struct TelperionWoodView {
@@ -324,6 +327,10 @@ TelperionStatus telperion_mesh_organ_element(const TelperionMesh* mesh, Telperio
 TelperionStatus telperion_mesh_foliage(const TelperionMesh* mesh, TelperionFoliageView* out_foliage);
 TelperionStatus telperion_mesh_colliders(const TelperionMesh* mesh, TelperionColliderView* out_colliders);
 TelperionStatus telperion_mesh_material(const TelperionMesh* mesh, TelperionMaterialInfo* out_material);
+TelperionStatus telperion_mesh_procedural_pbr(
+    const TelperionMesh* mesh,
+    TelperionProceduralPbrInfo* out_pbr
+);
 
 /* ---- Always-Physical WindSolver ---- */
 TelperionStatus telperion_wind_create(const TelperionMesh* mesh, TelperionWindSolver** out_solver);

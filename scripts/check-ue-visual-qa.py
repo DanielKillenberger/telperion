@@ -194,15 +194,18 @@ def analyze_leaf_shadow_ab(
         yt = luma_u8(rt, gt, bt)
         yw = luma_u8(rw, gw, bw)
 
-        # Sunlit matte neutral ground mask in 02b (low-saturation bright matte ground, not sky or deep trunk shadow)
+        # Sunlit matte neutral ground mask in 02b (low-saturation bright matte ground, not sky, foliage, or deep trunk shadow).
+        # Because 02 and 02b keep leaves visible at the exact same frozen pose and toggle ONLY shadow casting,
+        # foreground leaf pixels stay identical across both frames and cannot fake a ground shadow drop.
         chroma_t = max(rt, gt, bt) - min(rt, gt, bt)
-        is_sunlit_ground = yt >= 0.30 and chroma_t <= 48 and bt >= 20
+        is_green_t = (gt > rt + 6) and (gt > bt + 10)
+        is_sunlit_ground = yt >= 0.30 and chroma_t <= 48 and bt >= 20 and (not is_green_t)
         if not is_sunlit_ground:
             continue
 
-        # Exclude green foreground foliage directly occluding the camera in 02 (must be ground pixel!)
-        is_green_leaf_occluder = (gw > rw + 6) and (gw > bw + 10)
-        if is_green_leaf_occluder:
+        # Also guard against green foliage in 02.
+        is_green_w = (gw > rw + 6) and (gw > bw + 10)
+        if is_green_w:
             continue
 
         ground_pixels += 1
@@ -463,15 +466,28 @@ def main() -> int:
         f"min_res={min_dim[0]}x{min_dim[1]} (>=1280x720), min_mean_luma={min_luma:.3f} (>=0.04), magenta_px={total_magenta} (==0)",
     ))
 
-    # Gate 4c: Performance Gate (Age-40 Oak >= 60 FPS)
+    # Gate 4c: Performance Gate (Age-40 Oak >= 60 FPS over >= 120 GPU-synced animated frames)
+    preset_id = str(metrics.get("preset_id", ""))
+    age_years = int(metrics.get("age_years", 0))
+    bench_frames = int(metrics.get("bench_frames", 0))
+    bench_sim_s = float(metrics.get("bench_sim_elapsed_s", 0.0))
+    bench_gpu_synced = bool(metrics.get("bench_gpu_synced", False))
     gpu_fps = float(metrics.get("gpu_fps", 0.0))
     gpu_ms = float(metrics.get("gpu_frame_ms", 0.0))
     cpu_ms = float(metrics.get("cpu_tick_ms", 0.0))
-    fps_ok = gpu_fps >= 60.0
+    fps_ok = (
+        preset_id == "oregon-white-oak"
+        and age_years >= 40
+        and bench_frames >= 120
+        and bench_sim_s >= 1.9
+        and bench_gpu_synced
+        and gpu_fps >= 60.0
+    )
     checks.append((
         "Age-40 Vulkan Performance",
         fps_ok,
-        f"gpu_fps={gpu_fps:.1f} (>=60), gpu_frame_ms={gpu_ms:.3f} ms, cpu_tick_ms={cpu_ms:.4f} ms",
+        f"preset={preset_id} age={age_years} frames={bench_frames} sim={bench_sim_s:.2f}s "
+        f"gpu_sync={bench_gpu_synced} gpu_fps={gpu_fps:.1f} (>=60), gpu_frame_ms={gpu_ms:.3f} ms, cpu_tick_ms={cpu_ms:.4f} ms",
     ))
 
     # Print crisp pass/fail summary table

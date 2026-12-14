@@ -504,8 +504,6 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
     TelperionMaterialInfo MatInfo{};
     if (telperion_mesh_material(Mesh.Get(), &MatInfo) == TELPERION_OK)
     {
-        CachedMaterialInfo = MatInfo;
-        bHasCachedMaterialInfo = true;
         const float Ap = FMath::Clamp(MatInfo.autumn_progress, 0.0f, 1.0f);
         CachedLeafColor = FLinearColor(
             FMath::Lerp(MatInfo.leaf_rgb[0], MatInfo.autumn_rgb[0], Ap),
@@ -517,6 +515,12 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
             MatInfo.petal_rgb[1],
             MatInfo.petal_rgb[2],
             1.0f);
+    }
+    TelperionProceduralPbrInfo PbrInfo{};
+    if (telperion_mesh_procedural_pbr(Mesh.Get(), &PbrInfo) == TELPERION_OK)
+    {
+        CachedPbrInfo = PbrInfo;
+        bHasCachedPbrInfo = true;
     }
 
     const bool bFilter = IncludedLimbs.Num() > 0;
@@ -1629,11 +1633,11 @@ void UTelperionTreeComponent::RefreshMaterialInstances()
 
 void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
 {
-    if (!bHasCachedMaterialInfo)
+    if (!bHasCachedPbrInfo)
     {
         return;
     }
-    const TelperionMaterialInfo& M = CachedMaterialInfo;
+    const TelperionProceduralPbrInfo& M = CachedPbrInfo;
     if (BarkMID && !BarkMaterial)
     {
         BarkMID->SetScalarParameterValue(TEXT("BarkFissureDepth"), M.bark_fissure_depth);
@@ -1660,7 +1664,7 @@ void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
         MID->SetScalarParameterValue(TEXT("LeafVeinContrast"), bIsFlower ? 0.18f : M.leaf_vein_contrast);
         MID->SetScalarParameterValue(TEXT("LeafTransmissionStrength"), bIsFlower ? 0.65f : M.leaf_transmission);
         const FLinearColor TransColor = bIsFlower
-            ? FLinearColor(M.petal_rgb[0] * 0.9f, M.petal_rgb[1] * 0.85f, M.petal_rgb[2] * 0.85f, 1.0f)
+            ? FLinearColor(CachedFlowerColor.R * 0.9f, CachedFlowerColor.G * 0.85f, CachedFlowerColor.B * 0.85f, 1.0f)
             : FLinearColor(M.leaf_transmission_rgb[0], M.leaf_transmission_rgb[1], M.leaf_transmission_rgb[2], 1.0f);
         MID->SetVectorParameterValue(TEXT("LeafTransmissionColor"), TransColor);
         MID->SetScalarParameterValue(TEXT("LeafBaseRoughness"), bIsFlower ? 0.44f : M.leaf_roughness);

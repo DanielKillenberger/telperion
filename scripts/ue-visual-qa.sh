@@ -15,9 +15,12 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 UE_ROOT="${UE_ROOT:-/home/daniel/UnrealEngine/UE_5.9}"
-QA_PROJECT_DIR="${QA_PROJECT_DIR:-/tmp/telperion-ue-qa-project}"
+# Fixed ephemeral staging path and mandatory GPU lock (never overridable so user projects
+# like ~/Projects/TelperionUE5Demo can never be touched and GPU locking can never be bypassed).
+readonly QA_PROJECT_DIR="/tmp/telperion-ue-qa-project"
+readonly QA_STAGE_LOCK="/tmp/telperion-ue-qa-stage.lock"
+readonly GPU_LOCK="/tmp/telperion-gpu.lock"
 OUT_DIR="${OUT_DIR:-/tmp/telperion-gallery/ue-visual-qa}"
-GPU_LOCK="${GPU_LOCK:-/tmp/telperion-gpu.lock}"
 PRESET_ID="${PRESET_ID:-oregon-white-oak}"
 AGE_YEARS="${AGE_YEARS:-40}"
 SEED="${SEED:-42}"
@@ -57,6 +60,12 @@ if [[ ! -f "$REPO_ROOT/target/release/libtelperion_ffi.so" ]]; then
   echo "ERROR: $REPO_ROOT/target/release/libtelperion_ffi.so missing" >&2
   exit 1
 fi
+
+# Serialize concurrent Visual QA invocations across staging, compilation, and capture so
+# parallel runs never clobber /tmp/telperion-ue-qa-project while keeping /tmp/telperion-gpu.lock
+# scoped tightly around Vulkan execution.
+exec 9>"$QA_STAGE_LOCK"
+flock 9
 
 echo "[2/4] Staging ephemeral UE 5.9 QA project in $QA_PROJECT_DIR..."
 mkdir -p "$QA_PROJECT_DIR/Config" \
