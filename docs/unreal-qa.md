@@ -1,0 +1,75 @@
+# Unreal Engine 5.9 Offscreen Visual QA Procedure
+
+Every change touching `plugins/unreal/Telperion/**`, `crates/telperion-ffi/**`, or UE5 material/mesh/shadow behavior **MUST** pass this automated offscreen Vulkan Visual QA procedure AND have every captured PNG visually inspected via `read_file` before review or delivery.
+
+Native FFI tests (`ffi_smoke.cpp`) and `RunUAT.sh BuildPlugin` prove ABI math and compilation, not that UE5 renders shadows, procedural bark relief, outward winding, or acceptable frame rates. This harness runs real Unreal Engine 5.9 offscreen Vulkan rendering on the GPU with zero desktop windows.
+
+## 1. Prerequisites & GPU Safety Rules
+
+- Unreal Engine 5.9 installed at `/home/daniel/UnrealEngine/UE_5.9` (override with `UE_ROOT=...`).
+- **Headless / Offscreen Only:** Every Unreal Engine run uses `-AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound` so no desktop window ever opens or steals focus.
+- **GPU Serialization:** All Vulkan runs execute under `flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~implicit~` so UE 5.9 safely shares the GPU with concurrent `telperion-render` jobs.
+- **Zero Sandbox Mutation:** The harness builds inside ephemeral `/tmp/telperion-ue-qa-project/` and writes captures to `/tmp/telperion-gallery/ue-visual-qa/` — it never touches user projects (e.g. `~/Projects/TelperionUE5Demo`) or repo-tracked files during QA runs.
+
+## 2. Commands
+
+### Run Full Offscreen Visual QA (Capture + Pixel Verification)
+
+```bash
+scripts/ue-visual-qa.sh
+```
+
+What this does:
+1. Builds release `libtelperion_ffi.so` (`cargo build --release -p telperion-ffi`; pass `--skip-cargo` if already current).
+2. Stages `plugins/unreal/Telperion/` and the `TelperionVisualQA` commandlet (`scripts/ue_visual_qa/TelperionVisualQACommandlet.cpp`) into `/tmp/telperion-ue-qa-project/`.
+3. Compiles `TelperionVisualQAEditor Linux Development` against UE 5.9.
+4. Launches `UnrealEditor-Cmd -run=TelperionVisualQA` offscreen on Vulkan under `flock /tmp/telperion-gpu.lock`, spawning an unconfigured Age-40 `oregon-white-oak` (`Seed = 42`, `SeasonFraction = 1.0`, full summer leaf) on a matte neutral sunlit ground plane with a calibrated 30°-elevation `DirectionalLight` (VSM/dynamic shadows), `SkyLight`, `SkyAtmosphere`, and locked exposure (plus a secondary blooming `yoshino-cherry` blossom slot check).
+5. Captures 5 deterministic `1280x720` PNGs and `metrics.json` into `/tmp/telperion-gallery/ue-visual-qa/`.
+6. Runs the pure-stdlib Python verifier `scripts/check-ue-visual-qa.py`, exiting non-zero if any gate fails.
+
+### Re-cook Packaged Path B Default Material Assets
+
+Whenever `TelperionDefaultMaterials.cpp` changes, re-cook the packaged `.uasset` files in `plugins/unreal/Telperion/Content/Materials/` before running QA or `RunUAT.sh BuildPlugin`:
+
+```bash
+scripts/ue-visual-qa.sh --recook-defaults
+```
+
+This compiles `M_TelperionDefaultBark`, `M_TelperionDefaultFoliage`, and `T_TelperionIdentityLimbPose` on UE 5.9, fails loudly on any HLSL compile error, and writes the fresh `.uasset` files directly to `plugins/unreal/Telperion/Content/Materials/`.
+
+### Re-run Pixel Verifier Standalone
+
+```bash
+python3 scripts/check-ue-visual-qa.py /tmp/telperion-gallery/ue-visual-qa
+```
+
+## 3. Deterministic Camera Poses
+
+All 5 shots are rendered at `1280x720` with locked exposure (`AEM_Histogram`, `AutoExposureMinBrightness == AutoExposureMaxBrightness == 1.0`, `AutoExposureBias = 0.55`, `ExtendDefaultLuminanceRange = False`) so A/B shadow comparisons are unaffected by auto-exposure adaptation:
+
+| File | Framing & Purpose |
+|---|---|
+| `01_full_tree_and_shadow.png` | 3/4 establishing view from the sunlit side showing full tree silhouette, trunk, crown, and cast ground shadow. |
+| `02_ground_shadow_with_leaves.png` | Elevated overhead/angled view aimed at the sunlit ground shadow center beneath the canopy with leaves visible and casting shadows. |
+| `02b_ground_shadow_trunk_only.png` | **Exact same camera, light, locked exposure, frozen pose, and visible leaves** as `02`, toggling **only** `LeafInstances` shadow casting (`SetCastShadow(false)` / `bCastDynamicShadow = false`), strictly isolating the cast leaf shadow delta on the sunlit ground. |
+| `03_bark_macro_closeup.png` | Tight macro close-up of the sunlit lower trunk and root flare under 30° raking sunlight, verifying 3D procedural bark fissures, normal relief, and micro-roughness. |
+| `04_canopy_leaf_closeup.png` | Close-up of an outer sunlit/side-lit foliage cluster and twigs, verifying outward normals, venation, per-instance color variation, backlit subsurface warmth, and twig attachment. |
+
+## 4. Quantitative Pass / Fail Gates (`scripts/check-ue-visual-qa.py`)
+
+| Gate | Threshold | Catches |
+|---|---|---|
+| **Material Slot & Shadow Flags** | `leaf_section_material_index == 0`, `cherry_leaf_section_material_index == 0`, `cherry_flower_section_material_index == 0` (`flowers > 0`), `wood_material_bound == true`, `leaf_material_bound == true`, `leaf_cast_shadow == true`, `leaf_evaluate_wpo == true` | Unbound `Section.MaterialIndex = -1` causing Virtual Shadow Maps to drop leaf/flower shadows. |
+| **Leaf Shadow A/B Proof** | Comparing `02` vs `02b` on sunlit neutral ground pixels (excluding green foreground foliage): `>= 5%` of ground pixels darken by `>= 15%` relative luminance (`>= 0.04` absolute), and mean luminance drop across newly shadowed ground pixels is `>= 20%` | Missing/invisible leaf shadows even when trunk shadow is present. |
+| **Bark Texture & Relief** | On interior trunk bark mask of `03`: coverage `>= 15%`, normalized luminance std `>= 0.14`, normalized Sobel gradient energy `>= 0.14`, `p90 - p10 >= 0.06` | Flat, smooth, untextured bark or missing normal mapping. |
+| **Canopy Outward Shading** | On living leaf pixels of `04`: coverage `>= 12%`, `mean_luma >= 0.08`, `p90 - p10 >= 0.10` | Inverted winding / dark inside-out leaves or flat unshaded foliage. |
+| **Frame Health & Zero Artifacts** | All 5 PNGs `>= 1280x720`, `mean_luma >= 0.04`, `p95_luma >= 0.15`, `0` magenta shader-error pixels (`R>200, G<40, B>200`) | Black frames, broken cameras, failed material compilation. |
+| **Age-40 Vulkan Performance** | `preset_id == "oregon-white-oak"`, `age_years >= 40`, `bench_frames >= 120`, `bench_sim_elapsed_s >= 1.9` (`GFrameCounter`/`GFrameNumber` advanced each tick), `bench_gpu_synced == true` (`RHICmdList.SubmitAndBlockUntilGPUIdle()` at both boundaries), `gpu_fps >= 60.0` at `1280x720` | CPU per-frame vertex/instance upload regressions, skipped ticks, unsynchronized GPU queues, wrong benchmark workload, or heavy shader collapse. |
+
+## 5. Mandatory Visual Inspection Rule
+
+Passing `scripts/check-ue-visual-qa.py` is **necessary but never sufficient**. Every agent or contributor modifying UE rendering MUST open and inspect **all 5 PNGs** in `/tmp/telperion-gallery/ue-visual-qa/` (using `read_file` for agents) to confirm with their own eyes:
+- Dappled, realistic leaf shadows extending well beyond the trunk shadow (`01`, `02` vs `02b`).
+- Unmistakable, crisp 3D fissured procedural bark relief and roughness variation (`03`).
+- Natural leaf venation, per-leaf color variation, backlit subsurface scattering, and solid branch attachment (`04`).
+- Zero visual defects (inverted faces, washed-out lighting, UV seams, or floating geometry).

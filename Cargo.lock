@@ -975,6 +975,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "telperion-ffi"
+version = "0.1.0"
+dependencies = [
+ "telperion-core",
+]
+
+[[package]]
 name = "telperion-render"
 version = "0.1.0"
 dependencies = [

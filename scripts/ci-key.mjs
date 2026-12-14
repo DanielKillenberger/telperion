@@ -23,6 +23,7 @@ const RENDER = 'crates/telperion-render';
 const WASM = 'crates/telperion-wasm';
 const EXPORT = 'crates/telperion-export';
 const STUDIO_EXPORT = 'crates/telperion-studio-export';
+const FFI = 'crates/telperion-ffi';
 // What the core crate's tests read beyond the crate: the migration fixtures
 // and the species profiles and benchmark protocol under the evidence tree.
 const CORE_TESTS = [
@@ -36,8 +37,8 @@ const CORE_TESTS = [
 export const SUITES = {
   'rust-core': { profile: 'ci', inputs: [CORE, ...CORE_TESTS] },
   'rust-render': { profile: 'ci', inputs: [CORE, RENDER] },
-  // The small crates beside the binding: the glTF exporter and Studio wrapper test with it.
-  'rust-wasm': { profile: 'ci', inputs: [CORE, WASM, EXPORT, STUDIO_EXPORT] },
+  // The small crates beside the binding: the glTF exporter, Studio wrapper, and native FFI test with it.
+  'rust-wasm': { profile: 'ci', inputs: [CORE, WASM, EXPORT, STUDIO_EXPORT, FFI] },
   // The harness draws through the render crate, and its tests read the wasm
   // crate's manifest to hold that nothing under it depends on it.
   'rust-tune': {
