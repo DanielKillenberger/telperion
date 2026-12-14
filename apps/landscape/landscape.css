@@ -28,14 +28,31 @@
   left: 14px;
   right: 14px;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
+  align-items: center;
+  gap: 8px;
   pointer-events: none;
   z-index: 2;
 }
 .ls-top-bar-collapsed { justify-content: flex-end; }
-.ls-telemetry, .ls-actions, .ls-cinema-restore { pointer-events: auto; }
+.ls-breadcrumbs, .ls-telemetry, .ls-actions, .ls-cinema-restore { pointer-events: auto; }
+.ls-breadcrumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ls-crumb-link {
+  color: #cbd5e1;
+  text-decoration: none;
+  font-weight: 500;
+  transition: color 120ms ease;
+}
+.ls-crumb-link:hover { color: #d2f29a; }
+.ls-crumb-sep { color: #64748b; user-select: none; }
+.ls-crumb-current { color: #f8fafc; font-weight: 600; }
 
 .ls-telemetry {
   padding: 8px 13px;
@@ -43,7 +60,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  max-width: calc(100% - 170px);
+  min-width: 0;
 }
 .ls-metric {
   display: inline-flex;
@@ -63,7 +80,7 @@
 .ls-badge-f { background: rgba(251, 191, 36, 0.2); color: #fcd34d; }
 .ls-badge-c { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
 
-.ls-actions { padding: 4px; display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+.ls-actions { margin-left: auto; padding: 4px; display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
 .ls-link {
   display: inline-flex;
   align-items: center;
@@ -319,11 +336,12 @@
 @media (max-width: 720px) {
   .ls-desktop-only { display: none; }
   .ls-mobile-only { display: inline; }
-  .ls-top-bar { top: 10px; left: 10px; right: 10px; flex-direction: column; align-items: stretch; gap: 8px; }
-  .ls-top-bar-collapsed { align-items: flex-end; }
-  .ls-telemetry { max-width: 100%; padding: 7px 10px; gap: 7px; justify-content: space-between; }
-  .ls-actions { align-self: flex-end; }
-  .ls-status { top: 134px; min-width: 240px; }
+  .ls-top-bar { top: 10px; left: 10px; right: 10px; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; }
+  .ls-top-bar-collapsed { display: flex; justify-content: flex-end; }
+  .ls-breadcrumbs { grid-row: 1; grid-column: 1; padding: 7px 11px; font-size: 12.5px; justify-self: start; }
+  .ls-actions { grid-row: 1; grid-column: 2; margin-left: 0; justify-self: end; }
+  .ls-telemetry { grid-row: 2; grid-column: 1 / -1; max-width: 100%; padding: 7px 10px; gap: 7px; justify-content: space-between; }
+  .ls-status { top: 108px; min-width: 240px; }
   .ls-dock-shell { left: 10px; right: 10px; bottom: 10px; }
   .ls-dock { padding: 10px 11px; gap: 9px; }
   .ls-transport { flex-direction: column; align-items: stretch; gap: 9px; }

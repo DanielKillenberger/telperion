@@ -9,7 +9,31 @@ import { alias } from "./vite.workspace";
 const pages = ["apps/studio/index.html", "apps/landscape/landscape.html", "apps/grove/grove.html"];
 const probe = "apps/field-probe/field-probe.html";
 
-// Keep URLs independent of the source directories, in dev and on Pages.
+const SPA_ROUTE = /^\/(tree(\/|$)|blend(\/|$)|two-trees(\/|$))/;
+const ASSET_EXT = /\.[a-z0-9]{1,8}$/i;
+
+function rewriteSitePath(pathname: string, probeOnly: boolean, built: boolean): string | null {
+  const clean = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  if (clean === "/" || clean === "/index.html") {
+    if (built) return "/index.html";
+    return probeOnly ? "/" + probe : "/apps/studio/index.html";
+  }
+  if (clean === "/grove" || clean === "/grove.html") {
+    return built ? "/grove.html" : "/apps/grove/grove.html";
+  }
+  if (clean === "/landscape" || clean === "/landscape.html") {
+    return built ? "/landscape.html" : "/apps/landscape/landscape.html";
+  }
+  if (!built && clean === "/field-probe.html") {
+    return "/" + probe;
+  }
+  if (!probeOnly && SPA_ROUTE.test(clean) && !ASSET_EXT.test(clean)) {
+    return built ? "/index.html" : "/apps/studio/index.html";
+  }
+  return null;
+}
+
+// Keep URLs independent of the source directories, in dev, preview and on Pages.
 function rootPages(probeOnly: boolean): Plugin {
   return {
     name: "telperion:root-pages",
@@ -17,14 +41,21 @@ function rootPages(probeOnly: boolean): Plugin {
     configureServer(server) {
       server.middlewares.use((req, _, next) => {
         const url = new URL(req.url!, "http://localhost");
-        const path = url.pathname === "/" ? (probeOnly ? "/field-probe.html" : "/index.html") : url.pathname;
-        const page = [...pages, probe].find(file => path === "/" + basename(file));
-        if (page) req.url = "/" + page + url.search;
+        const rewritten = rewriteSitePath(url.pathname, probeOnly, false);
+        if (rewritten) req.url = rewritten + url.search;
         // Git cannot move local, ignored looks when an existing checkout upgrades.
-        const look = /^\/apps\/studio\/looks\/([a-z0-9][a-z0-9-]*\.json)$/.exec(path);
-        if (look && !existsSync(resolve(server.config.root, "." + path))) {
+        const look = /^\/apps\/studio\/looks\/([a-z0-9][a-z0-9-]*\.json)$/.exec(url.pathname);
+        if (look && !existsSync(resolve(server.config.root, "." + url.pathname))) {
           req.url = "/harness/looks/" + look[1] + url.search;
         }
+        next();
+      });
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use((req, _, next) => {
+        const url = new URL(req.url!, "http://localhost");
+        const rewritten = rewriteSitePath(url.pathname, probeOnly, true);
+        if (rewritten) req.url = rewritten + url.search;
         next();
       });
     },

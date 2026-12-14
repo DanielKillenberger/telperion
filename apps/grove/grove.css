@@ -31,12 +31,57 @@
   user-select: none;
 }
 
-/* Top-left live stats bar */
-.grove-stats {
+/* Top bar: breadcrumb + live stats */
+.grove-top-bar {
   position: absolute;
   top: 16px;
   left: 16px;
-  max-width: calc(100vw - 32px);
+  right: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.grove-breadcrumbs,
+.grove-stats {
+  pointer-events: auto;
+}
+
+.grove-breadcrumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 13px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.grove-breadcrumbs a {
+  color: #cbd5e1;
+  text-decoration: none;
+  font-weight: 500;
+  transition: color 120ms ease;
+}
+
+.grove-breadcrumbs a:hover {
+  color: #d2f29a;
+}
+
+.grove-crumb-sep {
+  color: #64748b;
+  user-select: none;
+}
+
+.grove-crumb-current {
+  color: #f8fafc;
+  font-weight: 600;
+}
+
+.grove-stats {
+  max-width: 100%;
   padding: 9px 14px;
   display: flex;
   flex-wrap: wrap;
@@ -233,7 +278,7 @@
 .grove-status {
   position: absolute;
   left: 50%;
-  top: 20px;
+  top: 72px;
   transform: translateX(-50%);
   padding: 10px 16px;
   display: flex;

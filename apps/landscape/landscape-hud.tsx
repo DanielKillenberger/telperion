@@ -114,6 +114,18 @@ export function LandscapeHud(props: LandscapeHudProps) {
   return (
     <>
       <header className="ls-top-bar">
+        <nav className="ls-glass ls-breadcrumbs" aria-label="Breadcrumb">
+          <a className="ls-crumb-link" href="/">
+            Studio
+          </a>
+          <span className="ls-crumb-sep" aria-hidden="true">
+            ›
+          </span>
+          <span className="ls-crumb-current" aria-current="page">
+            Landscape
+          </span>
+        </nav>
+
         <div className="ls-glass ls-telemetry" aria-label="Live renderer telemetry">
           <span className="ls-metric">
             <span className="ls-metric-strong">{Math.round(hud.fps)} FPS</span>
@@ -155,7 +167,7 @@ export function LandscapeHud(props: LandscapeHudProps) {
         </div>
 
         <nav className="ls-glass ls-actions" aria-label="Views and display">
-          <a className="ls-link" href="/grove.html">
+          <a className="ls-link" href="/grove">
             Grove
           </a>
           <a className="ls-link" href="/">

@@ -15,6 +15,7 @@ const paths = {
   link: "M10 6l2-2a5.65 5.65 0 0 1 8 8l-3 3M7 9l-3 3a5.65 5.65 0 0 0 8 8l2-2M8 16l8-8",
   capsule: "M7 8a5 5 0 0 1 10 0v8a5 5 0 0 1-10 0Zm0 1h10M7 15h10",
   download: "M12 4v11m0 0-4-4m4 4 4-4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2",
+  check: "M5 13l4 4L19 7",
 };
 
 export function Icon({ name }: { name: keyof typeof paths }) {
@@ -32,7 +33,7 @@ export const years = (x: number) => x <= 316 ? 1 + Math.round(x / 4) : 80 + x - 
 /** A year the dial marks: a cut scheduled into the tree's life. */
 export interface Mark { year: number; label: string; open(): void }
 
-export function AgeDial({ age, onChange, marks = [] }: { age: number; onChange: (age: number) => void; marks?: Mark[] }) {
+export function AgeDial({ age, onChange, marks = [] }: { age: number; onChange: (age: number, mode?: "push" | "replace") => void; marks?: Mark[] }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [focusedEnd, setFocusedEnd] = useState<number | null>(null);
   const end = Math.max(300, age, focusedEnd ?? 0);
@@ -49,7 +50,7 @@ export function AgeDial({ age, onChange, marks = [] }: { age: number; onChange: 
         onBlur={() => {
           const next = normalizeAge(draft ?? "");
           setDraft(null);
-          if (next !== null && next !== age) onChange(next);
+          if (next !== null && next !== age) onChange(next, "push");
         }} />
       <span>{invalid ? "Use 1+" : "years"}</span>
     </div>
@@ -62,20 +63,20 @@ export function AgeDial({ age, onChange, marks = [] }: { age: number; onChange: 
           if (!event.key.startsWith("Arrow")) return;
           event.preventDefault();
           const older = event.key === "ArrowUp" || event.key === "ArrowRight";
-          onChange(Math.max(1, Math.min(end, age + (older ? 1 : -1))));
+          onChange(Math.max(1, Math.min(end, age + (older ? 1 : -1))), "replace");
         }}
-        onChange={e => onChange(years(e.target.valueAsNumber))} />
+        onChange={e => onChange(years(e.target.valueAsNumber), "replace")} />
       {marks.map((mark, i) => <button key={i} className="age-mark" aria-label={mark.label} title={mark.label} onClick={mark.open}
         style={{ "--at": position(Math.min(mark.year, end)) / position(end) } as CSSProperties}/>)}
     </div>
     <div className="milestones line">{[10,40,80,150,250].map(n =>
-      <button key={n} aria-pressed={age === n} onClick={() => onChange(n)}>{n}y</button>)}</div>
+      <button key={n} aria-pressed={age === n} onClick={() => onChange(n, "push")}>{n}y</button>)}</div>
   </div>;
 }
 
 interface Props {
   age: number;
-  setAge(age: number): void;
+  setAge(age: number, mode?: "push" | "replace"): void;
   seed: string;
   setSeed(text: string): void;
   reroll(): void;

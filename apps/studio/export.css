@@ -102,13 +102,13 @@
 }
 
 /* Header Export .glb button beside Two Trees */
-.gd nav .export-open {
+.gd header > nav .export-open {
   border-color: #c2ee9766;
   background: #bcf0881c;
   color: var(--accent);
 }
 
-.gd nav .export-open:hover:not(:disabled) {
+.gd header > nav .export-open:hover:not(:disabled) {
   background: #bcf08833;
 }
 
@@ -513,7 +513,7 @@ dialog.export-dialog::backdrop {
     padding: 6px 10px;
   }
 
-  .gd header nav {
+  .gd header > nav {
     display: grid;
     grid-template-columns: auto auto 1fr;
     align-items: center;
@@ -524,12 +524,12 @@ dialog.export-dialog::backdrop {
     font-size: 12.5px;
   }
 
-  .gd header nav a {
+  .gd header > nav a {
     grid-row: 1;
     line-height: 1.3;
   }
 
-  .gd header nav button {
+  .gd header > nav button {
     grid-row: 2;
     min-height: 36px;
     padding: 6px 10px;
@@ -538,16 +538,16 @@ dialog.export-dialog::backdrop {
     white-space: nowrap;
   }
 
-  .gd header nav button:last-of-type {
+  .gd header > nav button:last-of-type {
     justify-self: end;
   }
 
-  .gd header nav button svg {
+  .gd header > nav button svg {
     width: 15px;
     height: 15px;
   }
 
-  .gd header nav button.export-open {
+  .gd header > nav button.export-open {
     min-height: 36px;
     padding: 6px 10px;
   }

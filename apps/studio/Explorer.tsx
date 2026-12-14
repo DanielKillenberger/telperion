@@ -1,4 +1,4 @@
-import { memo, useDeferredValue, useMemo, useState, type PointerEvent } from "react";
+import { memo, useCallback, useDeferredValue, useMemo, useState, type PointerEvent } from "react";
 import { PRESETS, type Family } from "telperion";
 import { readRow, type Value } from "@telperion/render/rows";
 import { blend, point, space, triangle, type Trait } from "./tree-space";
@@ -7,12 +7,28 @@ import "./explorer.css";
 const letters = ["A", "B", "C"];
 const colors = ["#d2f29a", "#87d6fc", "#ffb382"];
 
-export function useExplorer(seed: number) {
-  const [ids, select] = useState(["oregon-white-oak", "norway-spruce", "silver-birch"]);
-  const [weights, move] = useState([.5, .5]);
+export function useExplorer(
+  seed: number,
+  initial?: { ids: [string, string, string]; weights: number[] },
+  onCommit?: (mode: "push" | "replace") => void,
+) {
+  const [ids, setIds] = useState<string[]>(() => initial?.ids ? [...initial.ids] : ["oregon-white-oak", "norway-spruce", "silver-birch"]);
+  const [weights, setWeights] = useState<number[]>(() => initial?.weights ? [...initial.weights] : [.5, .5]);
+  const select = useCallback((next: string[]) => {
+    onCommit?.("push");
+    setIds(next);
+  }, [onCommit]);
+  const move = useCallback((next: number[], mode: "push" | "replace" = "replace") => {
+    onCommit?.(mode);
+    setWeights(next);
+  }, [onCommit]);
+  const restore = useCallback((nextIds: string[], nextWeights: number[]) => {
+    setIds([...nextIds]);
+    setWeights([...nextWeights]);
+  }, []);
   const plane = useMemo(() => space(ids.slice(0, weights.length)), [ids, weights.length]);
   const params = useMemo(() => blend(plane, weights, seed), [plane, weights, seed]);
-  return { ids, select, weights, move, params, traits: plane.traits };
+  return { ids, select, weights, move, restore, params, traits: plane.traits };
 }
 
 type Model = ReturnType<typeof useExplorer>;
@@ -130,14 +146,14 @@ export function Explorer({ model, take }: { model: Model; take(): void }) {
   return <div className="explorer">
     <h2>Tree-Space Blend</h2>
     <div className="line modes">
-      <button aria-pressed={!three} onClick={() => { if (three) move([1 - point(weights).x, point(weights).x]); }}>
+      <button aria-pressed={!three} onClick={() => { if (three) move([1 - point(weights).x, point(weights).x], "push"); }}>
         2-Tree Line</button>
-      <button aria-pressed={three} onClick={() => { if (!three) move([weights[0] * 2/3, weights[1] * 2/3, 1/3]); }}>3-Tree Triangle</button>
+      <button aria-pressed={three} onClick={() => { if (!three) move([weights[0] * 2/3, weights[1] * 2/3, 1/3], "push"); }}>3-Tree Triangle</button>
     </div>
     <div className={three ? "vertices three" : "vertices"}>
       {percentages(weights).map((label, i) => <div key={i} className="line">
         <button style={{color:colors[i]}} aria-label={"Snap to " + letters[i]}
-          onClick={() => move(weights.map((_,j) => Number(i === j)))}>{label}</button>
+          onClick={() => move(weights.map((_,j) => Number(i === j)), "push")}>{label}</button>
         <select aria-label={"Tree " + letters[i]} value={ids[i]}
           onChange={e => select(ids.map((id,j) => i === j ? e.target.value : id))}>
           {PRESETS.map(tree => <option key={tree.id} value={tree.id}>{tree.name}</option>)}

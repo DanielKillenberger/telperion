@@ -77,6 +77,9 @@
   .explorer { gap:8px }
   .explorer :is(button,select) { padding-block:7px }
 }
+@media (max-width:680px) {
+  .exploring .weights { top:192px }
+}
 @media (max-width:370px),(max-height:750px) {
   .exploring .scroll:not([hidden]) { display:block }
   .inspector { overflow:visible }

@@ -1,0 +1,596 @@
+import { PRESETS, presetById } from "telperion";
+import { PARAMETERS } from "telperion/internal/parameters";
+import type { View } from "@telperion/render";
+import { presetToParams } from "@telperion/render/family";
+import { normalizeAge, normalizeSeed, OPENING_PARAMS, type GrowerParams } from "@telperion/render/params";
+import { admit, readRow, writeRow } from "@telperion/render/rows";
+import { FEATURED } from "./two-trees";
+import { sourceTree } from "./trees";
+
+export const STUDIO_TABS = ["Trees", "Blend", "Sculpt", "All Traits", "AI Fit", "Scene"] as const;
+export type StudioTab = (typeof STUDIO_TABS)[number];
+export type SingleTreeTab = Exclude<StudioTab, "Blend">;
+export type PanelSlug = "sculpt" | "traits" | "fit" | "scene";
+export type HistoryMode = "push" | "replace";
+
+export const DEFAULT_PRESET_ID = "european-beech";
+export const DEFAULT_STUDIO_SEED = OPENING_PARAMS.seed;
+export const DEFAULT_BLEND_IDS: readonly [string, string, string] = [
+  "oregon-white-oak",
+  "norway-spruce",
+  "silver-birch",
+];
+export const DEFAULT_BLEND_WEIGHTS: readonly number[] = [0.5, 0.5];
+export const DEFAULT_PAIR_IDS: readonly [string, string] = [FEATURED[0], FEATURED[1]];
+
+const TAB_TO_SLUG: Record<Exclude<SingleTreeTab, "Trees">, PanelSlug> = {
+  Sculpt: "sculpt",
+  "All Traits": "traits",
+  "AI Fit": "fit",
+  Scene: "scene",
+};
+
+const SLUG_TO_TAB: Record<string, SingleTreeTab> = {
+  trees: "Trees",
+  sculpt: "Sculpt",
+  traits: "All Traits",
+  fit: "AI Fit",
+  scene: "Scene",
+};
+
+const VALID_VIEWS = new Set<View>(["whole", "bare", "leaf"]);
+const PRESET_IDS = new Set(PRESETS.map((p) => p.id));
+
+const SHORT_NAMES: Record<string, string> = {
+  ordinary: "Ordinary",
+  "oregon-white-oak": "Oak",
+  "norway-spruce": "Spruce",
+  "scots-pine": "Pine",
+  "japanese-maple": "Maple",
+  "european-beech": "Beech",
+  "silver-birch": "Birch",
+  "weeping-willow": "Willow",
+  "date-palm": "Palm",
+  "yoshino-cherry": "Cherry",
+  telperion: "Telperion",
+  laurelin: "Laurelin",
+};
+
+export interface TreeRoute {
+  mode: "tree";
+  presetId: string;
+  communityId: string | null;
+  look: string | null;
+  tab: SingleTreeTab;
+  seed: number;
+  age: number;
+  view: View;
+  wind: number;
+  colliders: boolean;
+  panelHidden: boolean;
+  overrides: Record<string, string>;
+}
+
+export interface BlendRoute {
+  mode: "blend";
+  ids: [string, string, string];
+  weights: number[];
+  seed: number;
+  wind: number;
+  panelHidden: boolean;
+}
+
+export interface TwoTreesRoute {
+  mode: "two-trees";
+  pair: [string, string];
+}
+
+export type StudioRoute = TreeRoute | BlendRoute | TwoTreesRoute;
+
+export interface DecodedRoute {
+  route: StudioRoute;
+  params: GrowerParams;
+  warning: string | null;
+}
+
+export interface TreeBaseline {
+  seed?: number;
+  age?: number;
+}
+
+export type BreadcrumbAction =
+  | { kind: "studio" }
+  | { kind: "preset"; presetId: string }
+  | { kind: "trees-tab" }
+  | { kind: "href"; href: string };
+
+export interface BreadcrumbSegment {
+  id: string;
+  label: string;
+  action?: BreadcrumbAction;
+  current?: boolean;
+  emphasize?: boolean;
+  speciesTokens?: { id: string; label: string; presetId: string }[];
+}
+
+export function isPresetId(id: string | null | undefined): id is string {
+  return typeof id === "string" && PRESET_IDS.has(id);
+}
+
+export function shortSpeciesName(id: string): string {
+  if (SHORT_NAMES[id]) return SHORT_NAMES[id];
+  const preset = PRESETS.find((p) => p.id === id);
+  if (!preset) return id;
+  const words = preset.name.trim().split(/\s+/);
+  return words[words.length - 1] ?? preset.name;
+}
+
+export function defaultAgeForPreset(presetId: string): number {
+  return presetById(isPresetId(presetId) ? presetId : DEFAULT_PRESET_ID).age;
+}
+
+function parseView(raw: string | null): View {
+  return raw !== null && VALID_VIEWS.has(raw as View) ? (raw as View) : "whole";
+}
+
+function parseWind(raw: string | null): number {
+  if (raw === null || !raw.trim()) return 0;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(1, Math.round(n * 100) / 100));
+}
+
+function formatWind(wind: number): string | null {
+  const rounded = Math.max(0, Math.min(1, Math.round(wind * 100) / 100));
+  if (rounded <= 0) return null;
+  return String(rounded);
+}
+
+function parseWeights(raw: string | null, count: 2 | 3): number[] {
+  const fallback = count === 3 ? [1 / 3, 1 / 3, 1 / 3] : [...DEFAULT_BLEND_WEIGHTS];
+  if (!raw) return fallback;
+  const parts = raw.split(",").map((s) => Number(s.trim()));
+  if (parts.length !== count || parts.some((n) => !Number.isFinite(n) || n < 0)) {
+    return fallback;
+  }
+  const sum = parts.reduce((acc, n) => acc + n, 0);
+  if (sum <= 0) return fallback;
+  return parts.map((n) => n / sum);
+}
+
+function formatWeights(weights: readonly number[]): string {
+  return weights.map((w) => String(Math.round(Math.max(0, w) * 1000) / 1000)).join(",");
+}
+
+function isDefaultTwoWeights(weights: readonly number[]): boolean {
+  return weights.length === 2 && Math.abs(weights[0] - 0.5) < 0.001 && Math.abs(weights[1] - 0.5) < 0.001;
+}
+
+function extractOverrides(query: URLSearchParams): Record<string, string> {
+  const overrides: Record<string, string> = {};
+  for (const [key, value] of query) {
+    if (key.startsWith("/")) overrides[key] = value;
+  }
+  return overrides;
+}
+
+function applyOverrides(base: GrowerParams, overrides: Record<string, string>): GrowerParams {
+  let family = base.family;
+  for (const [path, raw] of Object.entries(overrides)) {
+    const p = PARAMETERS.find((row) => row.path === path);
+    if (!p || path === "/age" || path === "/skeleton/seed") throw Error("Unknown trait " + path);
+    if (raw === "" && p.optional) {
+      family = writeRow(family, path, undefined);
+    } else if (p.kind === "switch" && (raw === "true" || raw === "false")) {
+      family = writeRow(family, path, raw === "true");
+    } else if (p.kind !== "switch" && raw.trim() && admit(p, Number(raw)) === Number(raw)) {
+      family = writeRow(family, path, Number(raw));
+    } else {
+      throw Error("Invalid value for " + p.label);
+    }
+  }
+  return { ...base, family };
+}
+
+export function diffTraitOverrides(params: GrowerParams, presetId: string): Record<string, string> {
+  if (params.library) return {};
+  const { family: baseline } = presetToParams(presetById(isPresetId(presetId) ? presetId : DEFAULT_PRESET_ID));
+  const out: Record<string, string> = {};
+  for (const p of PARAMETERS) {
+    if (p.path === "/age" || p.path === "/skeleton/seed") continue;
+    const value = readRow(params.family, p.path);
+    if (value !== readRow(baseline, p.path)) {
+      out[p.path] = String(value ?? "");
+    }
+  }
+  return out;
+}
+
+export function paramsFromTreeRoute(route: TreeRoute): GrowerParams {
+  const preset = presetById(isPresetId(route.presetId) ? route.presetId : DEFAULT_PRESET_ID);
+  const base = presetToParams(preset);
+  const withCore: GrowerParams = {
+    ...base,
+    family: { ...base.family, age: route.age },
+    seed: route.seed,
+  };
+  return applyOverrides(withCore, route.overrides);
+}
+
+function sanitizeId(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  return /^[\w-]+$/.test(trimmed) ? trimmed : null;
+}
+
+function cleanPathSegments(pathname: string): string[] {
+  return pathname
+    .replace(/\/index\.html$/i, "")
+    .split("/")
+    .filter(Boolean)
+    .map((s) => {
+      try {
+        return decodeURIComponent(s);
+      } catch {
+        return s;
+      }
+    });
+}
+
+export function decodeRoute(pathname: string, search: string): DecodedRoute {
+  const segments = cleanPathSegments(pathname);
+  const query = new URLSearchParams(search);
+  const warnings: string[] = [];
+
+  // Mode: /two-trees
+  if (segments[0] === "two-trees") {
+    const rawLeft = query.get("left");
+    const rawRight = query.get("right");
+    const left = isPresetId(rawLeft) ? rawLeft : DEFAULT_PAIR_IDS[0];
+    const right = isPresetId(rawRight) ? rawRight : DEFAULT_PAIR_IDS[1];
+    if (rawLeft && !isPresetId(rawLeft)) warnings.push(`Unknown tree preset: ${rawLeft}`);
+    if (rawRight && !isPresetId(rawRight)) warnings.push(`Unknown tree preset: ${rawRight}`);
+    return {
+      route: { mode: "two-trees", pair: [left, right] },
+      params: OPENING_PARAMS,
+      warning: warnings.length ? warnings.join(" · ") : null,
+    };
+  }
+
+  // Mode: /blend or /tree/<preset-id>/blend
+  const isTreeBlend = segments[0] === "tree" && segments[2] === "blend";
+  if (segments[0] === "blend" || isTreeBlend) {
+    const pathPreset = isTreeBlend ? segments[1] : null;
+    const rawA = query.get("a") ?? pathPreset;
+    const rawB = query.get("b");
+    const rawC = query.get("c");
+    const a = isPresetId(rawA) ? rawA : DEFAULT_BLEND_IDS[0];
+    const b = isPresetId(rawB) ? rawB : DEFAULT_BLEND_IDS[1];
+    const c = isPresetId(rawC) ? rawC : DEFAULT_BLEND_IDS[2];
+    if (rawA && !isPresetId(rawA)) warnings.push(`Unknown tree preset: ${rawA}`);
+    if (rawB && !isPresetId(rawB)) warnings.push(`Unknown tree preset: ${rawB}`);
+    if (rawC && !isPresetId(rawC)) warnings.push(`Unknown tree preset: ${rawC}`);
+    const rawW = query.get("w");
+    const weightParts = rawW ? rawW.split(",").length : 0;
+    const isThree = rawC !== null || weightParts === 3;
+    const weights = parseWeights(rawW, isThree ? 3 : 2);
+    const seed = normalizeSeed(query.get("seed") ?? "") ?? DEFAULT_STUDIO_SEED;
+    const wind = parseWind(query.get("wind"));
+    const panelHidden = query.get("panel") === "hidden";
+    return {
+      route: { mode: "blend", ids: [a, b, c], weights, seed, wind, panelHidden },
+      params: { ...OPENING_PARAMS, seed },
+      warning: warnings.length ? warnings.join(" · ") : null,
+    };
+  }
+
+  // Single-tree mode: /, /tree/<preset-id>, /tree/<preset-id>/<panel>, or legacy query params
+  const communityRaw = query.get("tree") ?? query.get("community");
+  const communityId = sanitizeId(communityRaw);
+  if (communityRaw !== null && communityId === null) {
+    warnings.push("Invalid tree link");
+  }
+  const look = query.get("look");
+
+  let presetId = DEFAULT_PRESET_ID;
+  let tab: SingleTreeTab = "Trees";
+  let fromLegacySpecies = false;
+
+  if (segments[0] === "tree" && segments[1]) {
+    if (isPresetId(segments[1])) {
+      presetId = segments[1];
+    } else {
+      warnings.push(`Unknown tree preset: ${segments[1]}`);
+    }
+    if (segments[2]) {
+      const mapped = SLUG_TO_TAB[segments[2].toLowerCase()];
+      if (mapped) tab = mapped;
+    }
+  } else if (segments.length > 0) {
+    warnings.push(`Unknown route: /${segments.join("/")}`);
+  } else {
+    const queryPreset = query.get("preset");
+    const querySpecies = query.get("species");
+    if (queryPreset) {
+      if (isPresetId(queryPreset)) presetId = queryPreset;
+      else warnings.push(`Unknown tree preset: ${queryPreset}`);
+    } else if (querySpecies) {
+      if (isPresetId(querySpecies)) {
+        presetId = querySpecies;
+        fromLegacySpecies = true;
+      } else {
+        warnings.push(`Unknown tree preset: ${querySpecies}`);
+      }
+    }
+  }
+
+  const queryTab = query.get("tab");
+  if (queryTab && tab === "Trees") {
+    const mapped = SLUG_TO_TAB[queryTab.toLowerCase()];
+    if (mapped) tab = mapped;
+  }
+
+  const preset = presetById(presetId);
+  const base = presetToParams(preset);
+  const defaultSeed = fromLegacySpecies ? base.seed : DEFAULT_STUDIO_SEED;
+  const seed = normalizeSeed(query.get("seed") ?? "") ?? defaultSeed;
+  const age = normalizeAge(query.get("age") ?? "") ?? base.family.age;
+  const view = parseView(query.get("view"));
+  const wind = parseWind(query.get("wind"));
+  const colliders = query.get("colliders") === "1";
+  const panelHidden = query.get("panel") === "hidden";
+  const overrides = extractOverrides(query);
+
+  const route: TreeRoute = {
+    mode: "tree",
+    presetId,
+    communityId,
+    look,
+    tab,
+    seed,
+    age,
+    view,
+    wind,
+    colliders,
+    panelHidden,
+    overrides,
+  };
+
+  let params: GrowerParams;
+  try {
+    params = paramsFromTreeRoute(route);
+  } catch (error) {
+    warnings.push(error instanceof Error ? error.message : String(error));
+    route.overrides = {};
+    params = { ...base, family: { ...base.family, age }, seed };
+  }
+
+  return {
+    route,
+    params,
+    warning: warnings.length ? warnings.join(" · ") : null,
+  };
+}
+
+export function encodeRoute(route: StudioRoute, baseline?: TreeBaseline): string {
+  const query = new URLSearchParams();
+
+  if (route.mode === "two-trees") {
+    if (route.pair[0] !== DEFAULT_PAIR_IDS[0]) query.set("left", route.pair[0]);
+    if (route.pair[1] !== DEFAULT_PAIR_IDS[1]) query.set("right", route.pair[1]);
+    const qs = query.toString();
+    return qs ? `/two-trees?${qs}` : "/two-trees";
+  }
+
+  if (route.mode === "blend") {
+    const isThree = route.weights.length === 3;
+    if (route.ids[0] !== DEFAULT_BLEND_IDS[0]) query.set("a", route.ids[0]);
+    if (route.ids[1] !== DEFAULT_BLEND_IDS[1]) query.set("b", route.ids[1]);
+    if (isThree) query.set("c", route.ids[2]);
+    if (isThree || !isDefaultTwoWeights(route.weights)) {
+      query.set("w", formatWeights(route.weights));
+    }
+    if (route.seed !== DEFAULT_STUDIO_SEED) query.set("seed", String(route.seed));
+    const windStr = formatWind(route.wind);
+    if (windStr) query.set("wind", windStr);
+    if (route.panelHidden) query.set("panel", "hidden");
+    const qs = query.toString();
+    return qs ? `/blend?${qs}` : "/blend";
+  }
+
+  // Single-tree mode
+  const presetId = isPresetId(route.presetId) ? route.presetId : DEFAULT_PRESET_ID;
+  const defaultAge = baseline?.age ?? defaultAgeForPreset(presetId);
+  const defaultSeed = baseline?.seed ?? DEFAULT_STUDIO_SEED;
+
+  let pathname: string;
+  if (route.communityId) {
+    pathname = "/";
+    query.set("tree", route.communityId);
+    if (route.tab !== "Trees") query.set("tab", TAB_TO_SLUG[route.tab]);
+  } else {
+    pathname = route.tab === "Trees" ? `/tree/${presetId}` : `/tree/${presetId}/${TAB_TO_SLUG[route.tab]}`;
+  }
+
+  if (route.look) query.set("look", route.look);
+  if (route.age !== defaultAge) query.set("age", String(route.age));
+  if (route.seed !== defaultSeed) query.set("seed", String(route.seed));
+  if (route.view !== "whole") query.set("view", route.view);
+  const windStr = formatWind(route.wind);
+  if (windStr) query.set("wind", windStr);
+  if (route.colliders) query.set("colliders", "1");
+  if (route.panelHidden) query.set("panel", "hidden");
+
+  for (const [path, value] of Object.entries(route.overrides)) {
+    query.set(path, value);
+  }
+
+  const qs = query.toString();
+  return qs ? `${pathname}?${qs}` : pathname;
+}
+
+export function routeFromStudioState(input: {
+  params: GrowerParams;
+  tab: StudioTab;
+  view: View;
+  wind: number;
+  colliders: boolean;
+  panelHidden: boolean;
+  communityId: string | null;
+  look: string | null;
+  explorerIds: string[];
+  explorerWeights: number[];
+  twoTreesPair: readonly [string, string] | null;
+}): StudioRoute {
+  if (input.twoTreesPair) {
+    return {
+      mode: "two-trees",
+      pair: [input.twoTreesPair[0], input.twoTreesPair[1]],
+    };
+  }
+  if (input.tab === "Blend") {
+    const ids: [string, string, string] = [
+      input.explorerIds[0] ?? DEFAULT_BLEND_IDS[0],
+      input.explorerIds[1] ?? DEFAULT_BLEND_IDS[1],
+      input.explorerIds[2] ?? DEFAULT_BLEND_IDS[2],
+    ];
+    return {
+      mode: "blend",
+      ids,
+      weights: input.explorerWeights,
+      seed: input.params.seed,
+      wind: input.wind,
+      panelHidden: input.panelHidden,
+    };
+  }
+  const presetId = sourceTree(input.params)?.id ?? DEFAULT_PRESET_ID;
+  return {
+    mode: "tree",
+    presetId,
+    communityId: input.communityId,
+    look: input.look,
+    tab: input.tab,
+    seed: input.params.seed,
+    age: input.params.family.age,
+    view: input.view,
+    wind: input.wind,
+    colliders: input.colliders,
+    panelHidden: input.panelHidden,
+    overrides: diffTraitOverrides(input.params, presetId),
+  };
+}
+
+export function buildBreadcrumbs(input: {
+  route: StudioRoute;
+  treeName: string;
+}): BreadcrumbSegment[] {
+  const { route, treeName } = input;
+  if (route.mode === "two-trees") {
+    return [
+      { id: "studio", label: "Studio", action: { kind: "studio" } },
+      { id: "two-trees", label: "Two Trees", current: true },
+    ];
+  }
+  if (route.mode === "blend") {
+    const activeIds = route.ids.slice(0, route.weights.length);
+    return [
+      { id: "studio", label: "Studio", action: { kind: "studio" } },
+      { id: "blend", label: "Blend" },
+      {
+        id: "blend-species",
+        label: activeIds.map(shortSpeciesName).join(" · "),
+        current: true,
+        speciesTokens: activeIds.map((id, i) => ({
+          id: `${id}-${i}`,
+          label: shortSpeciesName(id),
+          presetId: id,
+        })),
+      },
+    ];
+  }
+  if (route.tab === "Trees") {
+    return [
+      { id: "studio", label: "Studio", action: { kind: "studio" } },
+      { id: "species", label: treeName, current: true, emphasize: true },
+    ];
+  }
+  return [
+    { id: "studio", label: "Studio", action: { kind: "studio" } },
+    { id: "species", label: treeName, action: { kind: "trees-tab" }, emphasize: true },
+    { id: "panel", label: route.tab, current: true },
+  ];
+}
+
+export function documentTitleForRoute(route: StudioRoute, treeName: string): string {
+  if (route.mode === "two-trees") return "Two Trees · Telperion";
+  if (route.mode === "blend") return "Tree-Space Blend · Telperion";
+  if (route.tab === "Trees") return `${treeName} · Telperion Tree Studio`;
+  return `${treeName} · ${route.tab} · Telperion`;
+}
+
+export interface HistoryLike {
+  pushState(data: unknown, unused: string, url?: string | URL | null): void;
+  replaceState(data: unknown, unused: string, url?: string | URL | null): void;
+}
+
+export function commitHistory(
+  history: HistoryLike,
+  currentUrl: string,
+  targetUrl: string,
+  mode: HistoryMode,
+): boolean {
+  if (currentUrl === targetUrl) return false;
+  if (mode === "push") history.pushState(null, "", targetUrl);
+  else history.replaceState(null, "", targetUrl);
+  return true;
+}
+
+export interface HistorySync {
+  commit(targetUrl: string, mode: HistoryMode): void;
+  flush(): void;
+  cancel(): void;
+}
+
+export function createHistorySync(
+  history: HistoryLike,
+  getCurrentUrl: () => string,
+  debounceMs = 180,
+): HistorySync {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let pendingUrl: string | null = null;
+
+  const cancel = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    pendingUrl = null;
+  };
+
+  const flush = () => {
+    if (pendingUrl === null) return;
+    const url = pendingUrl;
+    cancel();
+    commitHistory(history, getCurrentUrl(), url, "replace");
+  };
+
+  const commit = (targetUrl: string, mode: HistoryMode) => {
+    if (mode === "push") {
+      cancel();
+      commitHistory(history, getCurrentUrl(), targetUrl, "push");
+      return;
+    }
+    if (debounceMs <= 0) {
+      cancel();
+      commitHistory(history, getCurrentUrl(), targetUrl, "replace");
+      return;
+    }
+    pendingUrl = targetUrl;
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(() => {
+      flush();
+    }, debounceMs);
+  };
+
+  return { commit, flush, cancel };
+}

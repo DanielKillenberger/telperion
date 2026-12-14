@@ -80,13 +80,14 @@ export function LookControls({ state, params, apply }: {
   );
 }
 
-export function Trees({ state, params, apply, count, select, library }: {
+export function Trees({ state, params, apply, count, select, library, shareUrl }: {
   state: LookState;
   params: GrowerParams;
   apply(params: GrowerParams): void;
   count: number;
   select(tree: TreePreset): void;
   library?: ReactNode;
+  shareUrl?: () => string;
 }) {
   const [name, setName] = useState("");
   const [notice, setNotice] = useState("");
@@ -108,7 +109,7 @@ export function Trees({ state, params, apply, count, select, library }: {
   };
   const copy = async () => {
     try {
-      const url = new URL(current(), location.href).href;
+      const url = shareUrl ? shareUrl() : new URL(current(), location.href).href;
       try { await navigator.clipboard.writeText(url); setNotice("Link copied."); }
       catch { setLink(url); setNotice("Select and copy this link."); }
     } catch (error) { setNotice(String(error)); }
