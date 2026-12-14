@@ -44,7 +44,7 @@ During `oak-crown-botanical-silhouette` tuning (35+ `/traits/form/*` sweeps), th
 Built on `feat/decurrent-crown-apical-relax-2` from `d834c24606ed2792fe76289b79782aa819364d16`.
 
 - **Wire and check ranks:** Highest existing wire on `d834c2460` is `462` (`/element/*`), so the three new `/traits/form/*` rows append at wires `463`, `464`, and `465` (`Site::Traits` ranks `40`, `41`, `42`), bringing the catalogue to `466` rows (`0..466`).
-- **Coupled mixed-endpoint blending for `apicalRelaxHeightM`:** Because `0.0` falls back to `heightScale`, linear blending from `0.0` to a positive value would jump to near zero at tiny `t`. `apicalRelaxHeightM` uses `Blend::Coupled` and `blend.rs` interpolates each endpoint's effective relaxation height (capped to the row's declared upper bound `60.0 m`) while keeping `0.0` when both endpoints are `0.0`.
+- **Coupled mixed-endpoint blending for `apicalRelaxHeightM`:** Because `0.0` falls back to `heightScale`, linear blending from `0.0` to a positive value would jump to near zero at tiny `t`. `apicalRelaxHeightM` uses `Blend::Coupled` and `blend.rs` interpolates each endpoint's effective relaxation height (capped to the row's declared upper bound `60.0 m`) directly in both `families` and `centroid` (permutation-invariant across any ordering of mixed dormant/active weights) while keeping `0.0` when every positive-weight point is `0.0`.
 - **Branch-free R3 formula avoids an unclassified clamp site:** `clear_be_mult` computes `let gain = 3.0 + self.crown_clear_strength; 1.0 + (gain - 1.2 * f64::from(drive) * self.branch_activity()) * u * u`. Because `crown_clear_strength >= 0.0`, `drive ∈ [0, 1]`, and `branch_activity ∈ [0, 1]`, the parenthesised term is always `>= 1.8 > 0.0`, IEEE-754 exact (`3.0 + 0.0 == 3.0`) at zero, and introduces no extra `.max(0.0)` site in `docs/generation-limits-inventory.json`.
 - **Dormancy and bit-identity:** All 12 shipped presets leave all 3 new fields at `0.0`. Every existing pin in `crown_tests::PINS` (8 presets from `4e2cec761`), the 4 newer presets (`ScotsPine`, `JapaneseMaple`, `WeepingWillow`, `YoshinoCherry`), and `suite::catalogue::pins` pass unchanged.
 - **Studio hydration:** `apps/studio/trees.ts` hydrates missing `apicalRelaxHeightM`, `sympodialOrderDecay`, and `crownClearStrength` to `0` on frozen library JSON predating these rows, matching `limbLift` and `apicalRelax`.
@@ -55,8 +55,8 @@ Built on `feat/decurrent-crown-apical-relax-2` from `d834c24606ed2792fe76289b797
 | | Criterion | Proof |
 |---|---|---|
 | R1 | `/traits/form/apicalRelaxHeightM` `[0, 60] m`, dormant at 0 | `crown_tests::decurrent_parameters_act_monotonically_and_smoothly` + coupled blend + R1 ablation |
-| R2 | `/traits/form/sympodialOrderDecay` `[0, 1]`, dormant at 0, preserves `order == 0` | `crown_tests::decurrent_parameters_act_monotonically_and_smoothly` + R2 ablation (`16.01 m` vs `5.50 m`) |
-| R3 | `/traits/form/crownClearStrength` `[0, 12]`, dormant at 0 | `crown_tests::decurrent_parameters_act_monotonically_and_smoothly` + R3 ablation (`28%` vs `17%/16%` clear bole on seeds 42 & 7) |
+| R2 | `/traits/form/sympodialOrderDecay` `[0, 1]`, dormant at 0, preserves `order == 0` | `crown_tests::decurrent_parameters_act_monotonically_and_smoothly` + R2 ablation (`15.27 m` vs `5.87 m`) |
+| R3 | `/traits/form/crownClearStrength` `[0, 12]`, dormant at 0 | `crown_tests::decurrent_parameters_act_monotonically_and_smoothly` + R3 ablation (`26%` vs `15%/14%` clear bole on seeds 42 & 7) |
 | R4 | 12-preset bit-identity, synthetic tall decurrent oak (`seeds 42 & 7`), 2 RTX 3080 stills | `crown_tests` + `suite::catalogue::pins` + `RESULT.md` stills |
 
 Out of scope: editing any `.values` preset, retuning shipped species, renderer/FFI/UE5 changes. No open questions.

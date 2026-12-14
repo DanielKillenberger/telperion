@@ -43,6 +43,7 @@ pub fn centroid(points: &[(&Family, f64)]) -> Result<Family> {
             mean = mixed(&mean, point, share / seen)?;
         }
     }
+    mean.traits.form.apical_relax_height_m = apical_relax_height_centroid(&shares);
     Ok(mean)
 }
 
@@ -111,6 +112,23 @@ fn mixed(a: &Family, b: &Family, t: f64) -> Result<Family> {
     Ok(f)
 }
 
+fn apical_relax_height_hi() -> f64 {
+    crate::catalogue::entry("/traits/form/apicalRelaxHeightM")
+        .expect("apicalRelaxHeightM catalogue entry")
+        .info()
+        .bounds
+        .high
+}
+
+fn effective_apical_relax_height(f: &Family, hi: f64) -> f64 {
+    let r = f.traits.form.apical_relax_height_m;
+    if r > 0.0 {
+        r
+    } else {
+        f.traits.form.height_scale.min(hi)
+    }
+}
+
 /// At zero `apical_relax_height_m` falls back to `height_scale`, so a mixed
 /// endpoint interpolates effective relaxation heights (bounded by the row's
 /// upper limit) rather than jumping from `height_scale` down near zero.
@@ -120,19 +138,36 @@ fn apical_relax_height(a: &Family, b: &Family, t: f64) -> f64 {
         b.traits.form.apical_relax_height_m,
     );
     if ra == 0.0 && rb == 0.0 {
-        return 0.0;
+        0.0
+    } else {
+        let hi = apical_relax_height_hi();
+        linear(
+            effective_apical_relax_height(a, hi),
+            effective_apical_relax_height(b, hi),
+            t,
+        )
+        .min(hi)
     }
-    let hi = crate::catalogue::entry("/traits/form/apicalRelaxHeightM")
-        .expect("apicalRelaxHeightM catalogue entry")
-        .info()
-        .bounds
-        .high;
-    let eff = |r: f64, hs: f64| if r > 0.0 { r } else { hs.min(hi) };
-    linear(
-        eff(ra, a.traits.form.height_scale),
-        eff(rb, b.traits.form.height_scale),
-        t,
-    )
+}
+
+/// Permutation-invariant centroid for `apical_relax_height_m`: stays dormant at
+/// zero when every positive-weight point is dormant, otherwise averages each
+/// positive-weight point's effective relaxation height directly.
+fn apical_relax_height_centroid(shares: &[(&Family, f64)]) -> f64 {
+    let any_active = shares
+        .iter()
+        .any(|&(p, s)| s > 0.0 && p.traits.form.apical_relax_height_m > 0.0);
+    if any_active {
+        let hi = apical_relax_height_hi();
+        let sum: f64 = shares
+            .iter()
+            .filter(|&&(_, s)| s > 0.0)
+            .map(|&(p, s)| s * effective_apical_relax_height(p, hi))
+            .sum();
+        sum.min(hi)
+    } else {
+        0.0
+    }
 }
 
 /// A growth override neither row states is left to the envelope, as it was on
@@ -254,5 +289,39 @@ mod tests {
         assert_eq!(half.writhe_amplitude, 0.05);
         assert_eq!(half.spiral_rate, 1.0);
         assert_eq!(supernatural(off, off, 0.5), SupernaturalParams::NONE);
+    }
+
+    #[test]
+    fn apical_relax_height_centroid_is_permutation_invariant() {
+        let make = |height_scale: f64, relax_h: f64| {
+            let mut f = crate::presets::Preset::OregonWhiteOak.parameters();
+            f.traits.form.height_scale = height_scale;
+            f.traits.form.apical_relax_height_m = relax_h;
+            f
+        };
+        let a = make(180.0, 0.0);
+        let b = make(20.0, 0.0);
+        let c = make(20.0, 10.0);
+        // Effective relaxation heights: min(180, 60)=60, min(20, 60)=20, 10 -> mean 30.0.
+        let perms = [
+            [&a, &b, &c],
+            [&a, &c, &b],
+            [&b, &a, &c],
+            [&b, &c, &a],
+            [&c, &a, &b],
+            [&c, &b, &a],
+        ];
+        for perm in perms {
+            let out = centroid(&[(perm[0], 1.0), (perm[1], 1.0), (perm[2], 1.0)]).unwrap();
+            assert!(out.validate().is_ok());
+            assert!(
+                (out.traits.form.apical_relax_height_m - 30.0).abs() < 1e-12,
+                "got {}",
+                out.traits.form.apical_relax_height_m
+            );
+        }
+        // All-dormant positive weights stay dormant even with a zero-weight active point.
+        let dormant = centroid(&[(&a, 1.0), (&b, 1.0), (&c, 0.0)]).unwrap();
+        assert_eq!(dormant.traits.form.apical_relax_height_m, 0.0);
     }
 }
