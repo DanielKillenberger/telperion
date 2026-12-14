@@ -487,7 +487,6 @@ fn capture_alcove_gallery() {
     }
     for (suffix, strip) in [("base", true), ("after", false)] {
         let mut forest = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
-        forest.set_scene(overcast_row());
         for (fam, mesh, pos, yaw) in &grove_meshes {
             let m = if strip {
                 strip_sky_visibility(mesh.clone())
@@ -498,13 +497,20 @@ fn capture_alcove_gallery() {
                 .add_tree(&m, fam, TreePlacement::new(*pos, *yaw))
                 .expect("add grove tree");
         }
-        let still = forest
-            .render(&grove_cam, 1280, 720)
-            .expect("render grove overcast");
-        write_png(
-            &out_dir.join(format!("grove-overcast-{suffix}.png")),
-            &still,
-        )
-        .expect("write grove overcast");
+        for (rig_name, row) in [
+            ("overcast", overcast_row()),
+            ("backlight", backlight_row()),
+            ("lowsun", low_sun_row()),
+        ] {
+            forest.set_scene(row);
+            let still = forest
+                .render(&grove_cam, 1280, 720)
+                .expect("render grove rig");
+            write_png(
+                &out_dir.join(format!("grove-{rig_name}-{suffix}.png")),
+                &still,
+            )
+            .expect("write grove rig");
+        }
     }
 }

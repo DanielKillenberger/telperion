@@ -34,8 +34,9 @@ pub struct CurvePoint {
     pub normal: Vec3,
     pub binormal: Vec3,
     /// Volumetric sky visibility in `[0, 1]` (`0` = deep sheltered interior,
-    /// `1` = open sky), packed as 5 bits split across `PackedPoint[7]` bits `28..31`
-    /// (4 MSBs) and `PackedPoint[3]` bit `31` (LSB, spare sign bit of non-negative radius).
+    /// `1` = open sky), packed as 5 bits split across `PackedPoint[3]` bit `31`
+    /// (MSB, bit 4, spare sign bit of non-negative radius) and `PackedPoint[7]`
+    /// bits `28..31` (low 4 bits, `0..3`).
     pub sky_visibility: f32,
 }
 
