@@ -30,7 +30,7 @@ fn wood(
 ) -> @builtin(position) vec4<f32> {
     var pos = position;
     if (light.wind.z > 0.0 || light.caster.w > 0.0) {
-        let idx = min(limb, arrayLength(&limbs) - 1u);
+        let idx = min(limb & 0x00FFFFFFu, arrayLength(&limbs) - 1u);
         pos = blend_far_wind(position, eval_limb(position, limbs[idx]), light.motion_gust.yzw, light.caster.z).pos;
     }
     return light.matrix * vec4<f32>(pos, 1.0);

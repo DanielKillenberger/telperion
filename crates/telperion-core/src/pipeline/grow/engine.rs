@@ -49,6 +49,8 @@ pub struct GrowthSession {
     deposits: Vec<(V3, f64)>,
     external: Vec<ExternalCanopy>,
     occluders: Arc<[Occluder]>,
+    committed_external: Vec<ExternalCanopy>,
+    committed_occluders: Arc<[Occluder]>,
     light_scratch: LightScratch,
     last_light: LightField,
     /// True if the last annual step updated stocks/arena but its final creep pass
@@ -136,6 +138,8 @@ impl GrowthSession {
             deposits: Vec::new(),
             external: Vec::new(),
             occluders: Arc::default(),
+            committed_external: Vec::new(),
+            committed_occluders: Arc::default(),
             light_scratch: LightScratch::default(),
             last_light,
             pending_creep: false,
@@ -155,6 +159,16 @@ impl GrowthSession {
 
     pub fn set_occluders(&mut self, occluders: Vec<Occluder>) {
         self.occluders = occluders.into();
+    }
+
+    #[cfg(feature = "geometry")]
+    pub(crate) fn committed_external_canopies(&self) -> &[ExternalCanopy] {
+        &self.committed_external
+    }
+
+    #[cfg(feature = "geometry")]
+    pub(crate) fn committed_occluders(&self) -> &Arc<[Occluder]> {
+        &self.committed_occluders
     }
 
     /// Removes every part of the tree inside `region`, tested against the
@@ -253,6 +267,9 @@ impl GrowthSession {
         for solid in self.occluders.iter() {
             solid.check(collar)?;
         }
+        for neighbor in &self.external {
+            neighbor.validate()?;
+        }
         if self.pending_creep {
             apply_annual_creep(
                 &mut self.arena,
@@ -267,6 +284,8 @@ impl GrowthSession {
         for _ in self.age..target_age {
             self.step_year()?;
         }
+        self.committed_external = self.external.clone();
+        self.committed_occluders = Arc::clone(&self.occluders);
         Ok(())
     }
 
@@ -334,6 +353,8 @@ impl GrowthSession {
                 / self.stocks.total.max(mc.eps_div);
             self.max_eps_stock = self.max_eps_stock.max(eps_stock);
             self.last_light = light;
+            self.committed_external = self.external.clone();
+            self.committed_occluders = Arc::clone(&self.occluders);
             return Ok(());
         }
 
@@ -481,6 +502,8 @@ impl GrowthSession {
         self.stocks = new_stocks;
         self.c_res = c_res_next;
         self.last_light = light;
+        self.committed_external = self.external.clone();
+        self.committed_occluders = Arc::clone(&self.occluders);
 
         // Bake annual living wood biomechanics (creep, torsion, shade opening,
         // reaction-wood straightening) into live segment geometry — lengths and

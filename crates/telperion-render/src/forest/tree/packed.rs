@@ -33,6 +33,8 @@ pub(crate) struct PackedTree {
     pub(crate) blade: Anatomy,
     /// Whether the curve keeps every twig, as a sapling's does.
     pub(crate) full_wood: bool,
+    /// Whether this tree carries real 3D volumetric `sky_visibility`.
+    pub(crate) volumetric_sky: bool,
     /// The simplified curve; its segments index `points` from zero.
     pub(crate) points: Vec<CurvePointGpu>,
     pub(crate) segments: Vec<CurveSegmentGpu>,
@@ -64,6 +66,8 @@ impl PackedTree {
         } else {
             0.0
         };
+        let volumetric_sky = !mesh.foliage.instances.sky_visibility.is_empty()
+            || curve.points.iter().any(|p| p.sky_visibility < 0.999);
         Ok(Self {
             bounds: mesh.bounds,
             motion: mesh.motion,
@@ -78,6 +82,7 @@ impl PackedTree {
             crown: crate::submit::crown_of(&mesh.foliage),
             blade,
             full_wood,
+            volumetric_sky,
             points,
             segments,
             wood_vertices,

@@ -22,6 +22,9 @@ pub(crate) fn order_prefix(instances: &mut Instances, owners: Option<&mut Vec<u3
     if owners.as_ref().is_some_and(|v| v.len() != n) {
         return Err(Error::InvalidInput("foliage motion owners out of step"));
     }
+    if !instances.sky_visibility.is_empty() && instances.sky_visibility.len() != n {
+        return Err(Error::InvalidInput("foliage sky visibility out of step"));
+    }
     #[cfg(test)]
     if !instances.unquantised.is_empty() && instances.unquantised.len() != n {
         return Err(Error::InvalidInput("recorded leaf transforms out of step"));
@@ -30,6 +33,10 @@ pub(crate) fn order_prefix(instances: &mut Instances, owners: Option<&mut Vec<u3
     let step = stride(n);
     let source = |j: usize| order[((j as u128 * step as u128) % n as u128) as usize].1;
     instances.leaves = permuted(&instances.leaves, source, "foliage prefix order")?;
+    if !instances.sky_visibility.is_empty() {
+        instances.sky_visibility =
+            permuted(&instances.sky_visibility, source, "foliage sky visibility")?;
+    }
     #[cfg(test)]
     if !instances.unquantised.is_empty() {
         instances.unquantised = permuted(&instances.unquantised, source, "foliage prefix order")?;
@@ -54,6 +61,9 @@ pub(crate) fn truncate_prefix(
     }
     let keep = (((n as f64) * prefix).ceil() as usize).clamp(1, n);
     instances.leaves.truncate(keep);
+    if !instances.sky_visibility.is_empty() {
+        instances.sky_visibility.truncate(keep);
+    }
     #[cfg(test)]
     instances.unquantised.truncate(keep);
     if let Some(v) = owners {

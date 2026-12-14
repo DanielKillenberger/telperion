@@ -83,6 +83,7 @@ pub struct Tessellation {
     pub normals: Vec<f32>,
     pub coords: Vec<f32>,
     pub radii: Vec<f32>,
+    pub sky_visibility: Vec<u8>,
     pub indices: Vec<u32>,
     pub ribbons: Vec<u32>,
     pub rings: usize,
@@ -213,6 +214,11 @@ impl Curve {
         reserve_exact(&mut out.mesh.normals, normals, "coarse wood normals")?;
         reserve_exact(&mut out.mesh.coords, coords, "coarse wood coords")?;
         reserve_exact(&mut out.mesh.radii, total_vertices, "coarse wood radii")?;
+        reserve_exact(
+            &mut out.mesh.sky_visibility,
+            total_vertices,
+            "coarse wood sky visibility",
+        )?;
         reserve_exact(&mut out.mesh.indices, total_indices, "coarse wood indices")?;
         reserve_exact(&mut out.vertex_runs, total_vertices, "coarse wood runs")?;
         for (run, plan) in &plans {
@@ -295,6 +301,7 @@ impl Curve {
                 normal,
                 [ring.point.along, angle],
                 ring.point.radius,
+                ring.point.sky_visibility,
             );
         }
     }
@@ -337,7 +344,14 @@ impl Curve {
         for (offset, normal) in [(-1.0, -side), (0.0, facing), (1.0, side)] {
             let angle = normal.dot(p.binormal).atan2_fixed(normal.dot(p.normal));
             let at = p.centre + side * (half * offset);
-            push(out, at, normal, [p.along, angle], p.radius);
+            push(
+                out,
+                at,
+                normal,
+                [p.along, angle],
+                p.radius,
+                p.sky_visibility,
+            );
         }
     }
 
@@ -407,7 +421,14 @@ impl Curve {
 /// A tube's end closed by a fan about its centre, facing `away` along it.
 fn cap(out: &mut Tessellation, p: &CurvePoint, start: u32, sides: u32, away: f64) {
     let centre = vertices(out);
-    push(out, p.centre, tangent(p) * away, [p.along, 0.0], p.radius);
+    push(
+        out,
+        p.centre,
+        tangent(p) * away,
+        [p.along, 0.0],
+        p.radius,
+        p.sky_visibility,
+    );
     for k in 0..sides {
         out.indices
             .extend([centre, start + k, start + (k + 1) % sides]);
@@ -418,11 +439,22 @@ fn vertices(out: &Tessellation) -> u32 {
     (out.positions.len() / 3) as u32
 }
 
-fn push(out: &mut Tessellation, p: Vec3, n: Vec3, coord: [f64; 2], radius: f64) {
+fn push(
+    out: &mut Tessellation,
+    p: Vec3,
+    n: Vec3,
+    coord: [f64; 2],
+    radius: f64,
+    sky_visibility: f32,
+) {
     out.positions.extend([p.x as f32, p.y as f32, p.z as f32]);
     out.normals.extend([n.x as f32, n.y as f32, n.z as f32]);
     out.coords.extend([coord[0] as f32, coord[1] as f32]);
     out.radii.push(radius as f32);
+    out.sky_visibility
+        .push(crate::pipeline::grow::light::quantize_sky_visibility(
+            f64::from(sky_visibility),
+        ));
 }
 
 /// The triangles between two rings of any side counts, walked by angle so

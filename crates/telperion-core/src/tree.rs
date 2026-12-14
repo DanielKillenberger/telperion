@@ -199,6 +199,21 @@ pub struct Tree {
     /// on a tree never cut, and never stored, as `leafing` is.
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) severed: Vec<u32>,
+    /// Volumetric sky visibility (`0..=255`, `0.0` = deep interior, `1.0` = open sky)
+    /// per node from the mature conversion-time `LightField`. Empty on hand-built trees.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub sky_visibility: Vec<u8>,
+    /// Mature conversion-time volumetric `LightField` (realized foliage + neighbors +
+    /// occluders, reaching ground `z = 0`) used by Stage 3 wood/roots and Stage 4
+    /// foliage/organs. Never stored in JSON.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) sky_light: Option<std::sync::Arc<crate::pipeline::grow::light::LightField>>,
+    /// Supernatural scale dividing Y-up world positions back to `sky_light` growth coords (`0` -> `1.0`).
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) sky_scale: f64,
+    /// Rosette stem lowering offset in unscaled growth metres so lowered crowns query `sky_light` coherently.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) sky_y_shift: f64,
 }
 
 /// The year a tree is drawn in (fn-270 R5b): its age in years, whole or a
@@ -265,6 +280,38 @@ impl Tree {
     /// Node `i`'s key (`keys`), or its index where no engine grew it.
     pub fn key(&self, i: usize) -> u32 {
         self.keys.get(i).copied().unwrap_or(i as u32)
+    }
+    /// True when this tree carries a volumetric sky-visibility field or per-node values.
+    pub fn has_sky_visibility(&self) -> bool {
+        self.sky_light.is_some() || !self.sky_visibility.is_empty()
+    }
+    /// Sample volumetric sky visibility in `[0, 1]` at a Y-up tree-space point.
+    /// Returns `1.0` on trees without a volumetric `sky_light` field.
+    pub fn sample_sky_visibility(&self, pos_yup: Vec3) -> f64 {
+        let Some(field) = self.sky_light.as_deref() else {
+            return 1.0;
+        };
+        let inv = if self.sky_scale > 1e-9 {
+            1.0 / self.sky_scale
+        } else {
+            1.0
+        };
+        let z = (pos_yup.y * inv + self.sky_y_shift).max(0.0);
+        field.sample([pos_yup.x * inv, -pos_yup.z * inv, z])
+    }
+    /// Quantized (`0..=255`) volumetric sky visibility at a Y-up tree-space point.
+    pub fn quantized_sky_visibility(&self, pos_yup: Vec3) -> u8 {
+        crate::pipeline::grow::light::quantize_sky_visibility(self.sample_sky_visibility(pos_yup))
+    }
+    /// Volumetric sky visibility in `[0, 1]` at wood node `i`.
+    pub fn node_sky_visibility(&self, i: usize) -> f64 {
+        if let Some(&v) = self.sky_visibility.get(i) {
+            return f64::from(v) * (1.0 / 255.0);
+        }
+        if self.sky_light.is_some() {
+            return self.sample_sky_visibility(self.nodes[i].position);
+        }
+        1.0
     }
     /// Node `i`'s grown wood (`grown`), or its chord from its parent where
     /// no engine grew it.

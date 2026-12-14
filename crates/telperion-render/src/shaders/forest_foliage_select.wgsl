@@ -53,6 +53,7 @@ struct ClusterNodeGpu {
     radius: f32,
     parent_anchor: u32, // low 31: parent cluster idx (0x7FFFFFFF = none), bit 31: anchor flag
     limb_geom: u32,     // low 16: local_limb, high 16: geom_scale f16
+    sky_vis: u32,       // low 8: area-weighted volumetric sky_visibility (0..=255)
 };
 
 struct PackedLeaf {

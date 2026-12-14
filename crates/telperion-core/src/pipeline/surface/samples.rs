@@ -146,6 +146,7 @@ fn trunk_run(
             p: Vec3::new(root.position.x, root.position.y - burial, root.position.z),
             r: root.radius * flare(root.position.y),
             d: 0.0,
+            sky_vis: tree.node_sky_visibility(path_nodes[0]) as f32,
         });
     }
     for (&i, girth) in path_nodes.iter().zip(girths) {
@@ -153,6 +154,7 @@ fn trunk_run(
             p: nodes[i].position,
             r: girth * flare(nodes[i].position.y),
             d: distance[i],
+            sky_vis: tree.node_sky_visibility(i) as f32,
         });
     }
 }
@@ -186,6 +188,7 @@ fn branch_run(
         p: nodes[attach].position + offset + away * (-sink),
         r: (nodes[first].start_radius * swell).min(contained) * flare(nodes[attach].position.y),
         d: distance[attach],
+        sky_vis: tree.node_sky_visibility(attach) as f32,
     });
     for (k, (&i, girth)) in path_nodes.iter().zip(girths).enumerate().skip(1) {
         let swelling =
@@ -195,6 +198,7 @@ fn branch_run(
             p: nodes[i].position + shift,
             r: (girth * swelling + extra) * flare(nodes[i].position.y),
             d: distance[i],
+            sky_vis: tree.node_sky_visibility(i) as f32,
         });
     }
 }

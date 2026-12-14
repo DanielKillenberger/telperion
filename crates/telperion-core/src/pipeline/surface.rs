@@ -121,10 +121,13 @@ pub struct WoodExtent {
     pub chunks: usize,
 }
 impl WoodExtent {
-    /// Bytes the four buffers keep, each count times the size of the type
-    /// that holds it. `coords` is counted twice: `normals` is its equal.
+    /// Bytes the five buffers keep, each count times the size of the type
+    /// that holds it. `coords` is counted twice (`normals` is its equal) and
+    /// `sky_visibility` keeps one `u8` per vertex (`coords / 2`).
     pub fn bytes(&self) -> usize {
-        self.positions * size_of::<f32>() + (self.coords * 2 + self.indices) * size_of::<u16>()
+        self.positions * size_of::<f32>()
+            + (self.coords * 2 + self.indices) * size_of::<u16>()
+            + (self.coords / 2) * size_of::<u8>()
     }
 }
 
@@ -283,6 +286,9 @@ pub struct SurfaceChunk {
     /// (`encode::uncoord`). Bark is drawn along them; no geometry here reads
     /// them back.
     pub coords: Vec<u16>,
+    /// Per-vertex quantized volumetric sky visibility (`0..=255`, `0` = deep
+    /// sheltered interior, `255` = open sky). Empty when unpopulated (treated as `255`).
+    pub sky_visibility: Vec<u8>,
     pub indices: Vec<u16>,
 }
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -328,6 +334,9 @@ impl SurfaceMesh {
                 flat.coords
                     .extend(encode::uncoord(c, self.along).map(|v| v as f32));
             }
+            if !chunk.sky_visibility.is_empty() {
+                flat.sky_visibility.extend(&chunk.sky_visibility);
+            }
         }
         flat
     }
@@ -339,6 +348,7 @@ pub struct FlatWood {
     pub positions: Vec<f32>,
     pub normals: Vec<f32>,
     pub coords: Vec<f32>,
+    pub sky_visibility: Vec<u8>,
     pub indices: Vec<u32>,
 }
 #[cfg(all(test, feature = "geometry"))]

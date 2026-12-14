@@ -38,6 +38,7 @@ fn a_full_chunks_last_vertex_is_indexed_in_thirty_two_bits() {
         positions: (0..n * 3).map(|i| (i % 7) as f32).collect(),
         normals: vec![0; n * 2],
         coords: vec![0; n * 2],
+        sky_visibility: Vec::new(),
         indices: vec![0, 1, (n - 1) as u16],
     };
     built.wood.as_mut().unwrap().chunks.push(full);
@@ -100,6 +101,7 @@ fn a_wood_chunk_whose_buffers_disagree_is_refused() {
         positions: vec![0.0; 9],
         normals: vec![0; 6],
         coords: vec![0; 6],
+        sky_visibility: Vec::new(),
         indices: vec![0, 1],
     };
     built.wood.as_mut().unwrap().chunks.push(broken);
@@ -110,6 +112,7 @@ fn a_wood_chunk_whose_buffers_disagree_is_refused() {
         positions: vec![0.0],
         normals: Vec::new(),
         coords: Vec::new(),
+        sky_visibility: Vec::new(),
         indices: Vec::new(),
     };
     built.wood.as_mut().unwrap().chunks.push(empty);

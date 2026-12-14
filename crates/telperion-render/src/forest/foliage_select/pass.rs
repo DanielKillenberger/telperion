@@ -914,26 +914,31 @@ impl FoliagePassState {
             };
             let is_detail = (bp.1 & DETAIL_PAGE_FLAG) != 0;
             let raw_page = bp.1 & !DETAIL_PAGE_FLAG;
-            let (page_buf, clusters_buf, limbs_buf, page_gen) = if is_detail {
+            let (page_buf, clusters_buf, sky_vis_buf, limbs_buf, page_gen) = if is_detail {
                 let Some(dpage) = hero_pool.detail_foliage_page(raw_page) else {
                     continue;
                 };
-                let (Some(pb), Some(cb), Some(lb)) = (
+                let (Some(pb), Some(cb), Some(svb), Some(lb)) = (
                     dpage.placements_buffer(),
                     dpage.clusters_buffer(),
+                    dpage.sky_vis_buffer(),
                     dpage.limbs_buffer(),
                 ) else {
                     continue;
                 };
-                (pb, cb, lb, dpage.generation())
+                (pb, cb, svb, lb, dpage.generation())
             } else {
                 let Some(bpage) = foliage_arena.page(raw_page) else {
                     continue;
                 };
-                let (Some(pb), Some(cb)) = (bpage.buffer(), bpage.clusters_buffer()) else {
+                let (Some(pb), Some(cb), Some(svb)) = (
+                    bpage.buffer(),
+                    bpage.clusters_buffer(),
+                    bpage.sky_vis_buffer(),
+                ) else {
                     continue;
                 };
-                (pb, cb, dummy_leaf_limbs, bpage.generation())
+                (pb, cb, svb, dummy_leaf_limbs, bpage.generation())
             };
             let slot_align = self.slot_align;
             let slot = self
@@ -947,6 +952,7 @@ impl FoliagePassState {
                 bucket,
                 page_buf,
                 clusters_buf,
+                sky_vis_buf,
                 limbs_buf,
                 is_detail,
                 page_gen,

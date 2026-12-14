@@ -159,7 +159,9 @@ fn emit_ring(r: u32) {
     let is_trunk = (flags & TRUNK) != 0u;
     let is_root = (flags & ROOT) != 0u;
     clear = (flags & (TRUNK | ROOT)) == 0u;
-    ring_run = record(r, 22u);
+    let sky_vis = clamp(bitcast<f32>(record(r, 23u)), 0.0, 1.0);
+    let sky_u8 = u32(round(sky_vis * 255.0)) & 0xFFu;
+    ring_run = (record(r, 22u) & 0x00FFFFFFu) | (sky_u8 << 24u);
     var f: array<f32, 12>;
     for (var k = 0u; k < 12u; k++) { f[k] = bitcast<f32>(record(r, k)); }
     var p: Point;

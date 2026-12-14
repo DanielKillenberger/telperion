@@ -99,6 +99,7 @@ struct DetailFoliagePayload {
     bucket: u32,
     placements: Vec<Leaf>,
     leaf_limbs: Vec<u32>,
+    sky_vis: Vec<u8>,
     clusters: Vec<ClusterNodeGpu>,
     base_count: u32,
     base_clusters: ClusterSpan,
@@ -181,12 +182,17 @@ impl HeroSlot {
                 });
             let mut placements = mesh.foliage.instances.leaves.clone();
             let mut leaf_limbs = foliage_map.unwrap_or_default();
+            let total = placements.len();
+            let mut sky_vis = if mesh.foliage.instances.sky_visibility.len() == total {
+                mesh.foliage.instances.sky_visibility.clone()
+            } else {
+                Vec::new()
+            };
             let max_leaf_scale = placements
                 .iter()
                 .map(|w| f16_abs((w[2] >> 16) as u16))
                 .filter(|s| s.is_finite())
                 .fold(0.0_f32, f32::max);
-            let total = placements.len();
             let base_count = base_resident_count
                 .map_or_else(
                     || foliage_arena.resident_count_for_full(total),
@@ -195,9 +201,11 @@ impl HeroSlot {
                 .min(total);
             let mut clusters = Vec::new();
             let has_limbs = leaf_limbs.len() == total;
+            let has_sky = sky_vis.len() == total;
             let base_clusters = build_morton_clusters(
                 &mut placements[..base_count],
                 has_limbs.then(|| &mut leaf_limbs[..base_count]),
+                has_sky.then(|| &mut sky_vis[..base_count]),
                 mesh.foliage.instances.reference,
                 elem_sphere,
                 elem_normal,
@@ -207,6 +215,7 @@ impl HeroSlot {
                 build_morton_clusters(
                     &mut placements[base_count..],
                     has_limbs.then(|| &mut leaf_limbs[base_count..]),
+                    has_sky.then(|| &mut sky_vis[base_count..]),
                     mesh.foliage.instances.reference,
                     elem_sphere,
                     elem_normal,
@@ -219,6 +228,7 @@ impl HeroSlot {
                 bucket,
                 placements,
                 leaf_limbs,
+                sky_vis,
                 clusters,
                 base_count: base_count as u32,
                 base_clusters,
@@ -516,8 +526,12 @@ impl HeroPool {
         if let Some(fol) = foliage {
             let page = &mut self.detail_foliage_pages[slot_idx];
             page.clear_cpu();
-            let (first_placement, first_cluster) =
-                page.push_slice(&fol.placements, &fol.leaf_limbs, &fol.clusters);
+            let (first_placement, first_cluster) = page.push_slice(
+                &fol.placements,
+                &fol.leaf_limbs,
+                &fol.sky_vis,
+                &fol.clusters,
+            );
             debug_assert_eq!(first_cluster, 0);
             let total_count = fol.placements.len() as u32;
             let base_clusters = fol.base_clusters.offset_by(first_cluster);
@@ -525,6 +539,7 @@ impl HeroPool {
             uploaded = uploaded
                 .saturating_add(u64::from(total_count) * LEAF_BYTES)
                 .saturating_add(u64::from(total_count) * 4)
+                .saturating_add(u64::from(total_count))
                 .saturating_add((fol.clusters.len() as u64) * CLUSTER_NODE_BYTES);
             page.upload(gpu, hard_limit);
             page.clear_cpu();

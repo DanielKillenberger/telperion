@@ -9,6 +9,7 @@ struct Point {
     along: f32,
     normal: vec3<f32>,
     binormal: vec3<f32>,
+    sky_vis: f32,
 };
 
 struct Cluster {
@@ -23,8 +24,8 @@ struct Cluster {
     run: u32,
 };
 
-fn snorm24(w: u32) -> f32 {
-    return f32(bitcast<i32>(w << 8u) >> 8u) / 8388607.0;
+fn snorm23(w: u32) -> f32 {
+    return f32(bitcast<i32>(w << 9u) >> 9u) / 4194303.0;
 }
 
 fn signum(x: f32) -> f32 {
@@ -32,8 +33,8 @@ fn signum(x: f32) -> f32 {
 }
 
 fn unoctahedral(a: u32, b: u32) -> vec3<f32> {
-    var x = snorm24(a);
-    var y = snorm24(b);
+    var x = snorm23(a);
+    var y = snorm23(b);
     let z = 1.0 - abs(x) - abs(y);
     if (z < 0.0) {
         let ox = x;
@@ -51,15 +52,18 @@ fn word(at: u32) -> u32 {
 
 fn point(i: u32) -> Point {
     let b = i * POINT_WORDS;
+    let w3 = word(b + 3u);
     let w5 = word(b + 5u);
     let w6 = word(b + 6u);
     let w7 = word(b + 7u);
+    let sky5 = (w7 >> 28u) | ((w3 >> 31u) << 4u);
     var p: Point;
     p.centre = vec3(bitcast<f32>(word(b)), bitcast<f32>(word(b + 1u)), bitcast<f32>(word(b + 2u)));
-    p.radius = bitcast<f32>(word(b + 3u));
+    p.radius = bitcast<f32>(w3 & 0x7FFFFFFFu);
     p.along = bitcast<f32>(word(b + 4u));
-    p.normal = unoctahedral(w5 & 0xFFFFFFu, (w5 >> 24u) | ((w6 & 0xFFFFu) << 8u));
-    p.binormal = unoctahedral((w6 >> 16u) | ((w7 & 0xFFu) << 16u), w7 >> 8u);
+    p.normal = unoctahedral(w5 & 0x7FFFFFu, (w5 >> 23u) | ((w6 & 0x3FFFu) << 9u));
+    p.binormal = unoctahedral((w6 >> 14u) | ((w7 & 0x1Fu) << 18u), (w7 >> 5u) & 0x7FFFFFu);
+    p.sky_vis = f32(sky5) * (1.0 / 31.0);
     return p;
 }
 
@@ -250,6 +254,7 @@ fn hermite(a: Point, b: Point, t: f32) -> Point {
     p.binormal = cross(direction, p.normal);
     p.radius = a.radius + (b.radius - a.radius) * t;
     p.along = a.along + (b.along - a.along) * t;
+    p.sky_vis = a.sky_vis + (b.sky_vis - a.sky_vis) * t;
     return p;
 }
 
@@ -317,6 +322,7 @@ fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3
     set_record(at, 20u, previous.y);
     set_record(at, 21u, previous.z);
     set_record(at, 22u, run);
+    set_record(at, 23u, bitcast<u32>(p.sky_vis));
 }
 
 // The pending ring, now that whether a tube stretch follows it is known: its

@@ -27,10 +27,12 @@ use crate::{
 pub struct Footprint {
     /// Nodes the skeleton holds.
     pub nodes: usize,
-    /// Elements the wood's four buffers hold.
+    /// Elements the wood's five buffers hold.
     pub wood: WoodExtent,
     /// Leaves the crown holds.
     pub leaves: usize,
+    /// Per-leaf volumetric `sky_visibility` bytes the crown holds (`0` when absent).
+    pub leaf_sky_visibility: usize,
 }
 
 impl Footprint {
@@ -45,7 +47,10 @@ impl Footprint {
     /// test can change what a leaf costs and watch the answer move, which a
     /// test cannot do by changing the type itself.
     pub fn bytes_with_leaf(&self, leaf: usize) -> usize {
-        self.nodes * size_of::<Node>() + self.wood.bytes() + self.leaves * leaf
+        self.nodes * size_of::<Node>()
+            + self.wood.bytes()
+            + self.leaves * leaf
+            + self.leaf_sky_visibility * size_of::<u8>()
     }
 }
 
@@ -54,15 +59,17 @@ impl Footprint {
 /// scratch is the paths pass and the runs, both O(nodes).
 pub(crate) fn predict(tree: &Tree, inputs: &Inputs) -> Result<Footprint> {
     let (leaf, surface) = (&inputs.leaves, &inputs.surface);
+    let leaves = crate::pipeline::foliage::leaf_count(
+        tree,
+        leaf.envelope,
+        leaf.canopy,
+        Some(inputs.plan.twig.clone()?),
+    )?;
     Ok(Footprint {
         nodes: tree.nodes.capacity(),
         wood: crate::pipeline::surface::extent(tree, surface.height, &surface.params)?,
-        leaves: crate::pipeline::foliage::leaf_count(
-            tree,
-            leaf.envelope,
-            leaf.canopy,
-            Some(inputs.plan.twig.clone()?),
-        )?,
+        leaves,
+        leaf_sky_visibility: if tree.has_sky_visibility() { leaves } else { 0 },
     })
 }
 
@@ -71,7 +78,8 @@ pub(crate) fn predict(tree: &Tree, inputs: &Inputs) -> Result<Footprint> {
 ///
 /// `normals` is `coords`' equal by construction - the sweep reserves each
 /// chunk's two at two components a vertex - so the wood's two encoded
-/// vertex buffers are read as one count.
+/// vertex buffers are read as one count, and `sky_visibility` is one byte a
+/// vertex (`coords / 2`).
 pub(crate) fn measure(tree: &Tree, wood: &SurfaceMesh, crown: &Instances) -> Footprint {
     let sum = |f: fn(&SurfaceChunk) -> usize| wood.chunks.iter().map(f).sum();
     Footprint {
@@ -83,6 +91,7 @@ pub(crate) fn measure(tree: &Tree, wood: &SurfaceMesh, crown: &Instances) -> Foo
             chunks: wood.chunks.len(),
         },
         leaves: crown.leaves.capacity(),
+        leaf_sky_visibility: crown.sky_visibility.capacity(),
     }
 }
 
@@ -108,15 +117,16 @@ mod tests {
         };
         assert_eq!(one_more(|f| f.nodes = 1), size_of::<Node>());
         assert_eq!(one_more(|f| f.leaves = 1), size_of::<Leaf>());
-        // One more vertex is three position floats, two oct normal `i16`
-        // and two coordinate `u16`; one more triangle is three indices, each
-        // a `u16` into its chunk.
+        assert_eq!(one_more(|f| f.leaf_sky_visibility = 1), size_of::<u8>());
+        // One more vertex is three position floats, two oct normal `i16`,
+        // two coordinate `u16`, and one `u8` sky_visibility; one more triangle
+        // is three indices, each a `u16` into its chunk.
         assert_eq!(
             one_more(|f| {
                 f.wood.positions = 3;
                 f.wood.coords = 2;
             }),
-            3 * size_of::<f32>() + 2 * size_of::<i16>() + 2 * size_of::<u16>()
+            3 * size_of::<f32>() + 2 * size_of::<i16>() + 2 * size_of::<u16>() + size_of::<u8>()
         );
         assert_eq!(one_more(|f| f.wood.indices = 3), 3 * size_of::<u16>());
         // And the stored leaf's own size is its words, not a number beside it.

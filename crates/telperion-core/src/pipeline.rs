@@ -341,6 +341,7 @@ fn fitted(tree: &mut Tree) {
     tree.leafing.shrink_to_fit();
     tree.unfolding.shrink_to_fit();
     tree.roots.shrink_to_fit();
+    tree.sky_visibility.shrink_to_fit();
 }
 
 /// Runs stages 3 and 4 on a skeleton already grown. Without the `geometry`

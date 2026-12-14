@@ -41,7 +41,7 @@ mod packed;
 pub(crate) use packed::{decode_packed_tree, encode_packed_tree, PackedWire};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 4;
+const VERSION: u32 = 5;
 
 struct Writer {
     out: Vec<u8>,
@@ -213,6 +213,8 @@ fn write_instances(w: &mut Writer, f: &Foliage) -> Result<()> {
         w.u32(leaf[1]);
         w.u32(leaf[2]);
     }
+    w.len(inst.sky_visibility.len())?;
+    w.out.extend_from_slice(&inst.sky_visibility);
     Ok(())
 }
 
@@ -229,8 +231,16 @@ fn read_foliage(r: &mut Reader<'_>) -> Result<Foliage> {
     for _ in 0..n_leaves {
         leaves.push([r.u32()?, r.u32()?, r.u32()?]);
     }
+    let n_sky = r.count(1)?;
+    if n_sky != 0 && n_sky != n_leaves {
+        return Err(RenderError::InvalidInput(
+            "tree mesh foliage sky_visibility length mismatch".into(),
+        ));
+    }
+    let sky_visibility = r.take(n_sky)?.to_vec();
     let mut instances = Instances::new(reference);
     instances.leaves = leaves;
+    instances.sky_visibility = sky_visibility;
     instances.thinned = thinned;
     instances.source_prefix = source_prefix;
 
@@ -316,10 +326,10 @@ fn read_element(r: &mut Reader<'_>) -> Result<Element> {
 /// into a compact little-endian byte buffer for worker hand-off.
 pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
     let approx = 256
-        + mesh.curve.points.len() * 88
+        + mesh.curve.points.len() * 92
         + mesh.curve.runs.len() * 25
         + mesh.curve.clusters.len() * 132
-        + mesh.foliage.instances.leaves.len() * 12;
+        + mesh.foliage.instances.leaves.len() * 13;
     let mut w = Writer::new(approx);
     w.out.extend_from_slice(MAGIC);
     w.u32(VERSION);
@@ -355,6 +365,7 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
         w.f64(p.along);
         w.vec3(p.normal);
         w.vec3(p.binormal);
+        w.f32(p.sky_visibility);
     }
 
     w.len(c.runs.len())?;
@@ -468,7 +479,7 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
     let twist_rate = r.f64()?;
     let height = r.f64()?;
 
-    let n_points = r.count(88)?;
+    let n_points = r.count(92)?;
     let mut points = Vec::with_capacity(n_points);
     for _ in 0..n_points {
         points.push(CurvePoint {
@@ -477,6 +488,7 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
             along: r.f64()?,
             normal: r.vec3()?,
             binormal: r.vec3()?,
+            sky_visibility: r.f32()?,
         });
     }
 

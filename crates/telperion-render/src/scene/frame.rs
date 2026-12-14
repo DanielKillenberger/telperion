@@ -15,6 +15,7 @@ pub(crate) struct FrameInput<'a> {
     pub leaf_radius: f32,
     pub band_shares: &'a BandShares,
     pub crown: Option<Bounds>,
+    pub volumetric_sky: bool,
     pub leaf_reference: telperion_core::foliage::Reference,
     pub motion: telperion_core::motion::MotionRig,
     pub wind_time: f32,
@@ -121,6 +122,7 @@ impl Scene {
             leaf_radius: self.leaf_radius,
             band_shares: &self.band_shares,
             crown: self.crown,
+            volumetric_sky: self.volumetric_sky,
             leaf_reference: self.leaf_reference,
             motion: self.motion,
             wind_time: self.wind_time,
@@ -382,7 +384,16 @@ fn build_uniforms(
             m.diffuse_transmission,
             m.leaf_sheen,
         ),
-        crown_shade: colour(m.crown_shade, m.lobe_shade, 0.0, 0.0),
+        crown_shade: colour(
+            m.crown_shade,
+            m.lobe_shade,
+            0.0,
+            if input.volumetric_sky && view == View::Whole {
+                1.0
+            } else {
+                0.0
+            },
+        ),
         lichen: colour(
             m.lichen_red,
             m.lichen_green,
@@ -651,6 +662,7 @@ mod tests {
                 leaf_radius: 0.0,
                 band_shares: &band_shares,
                 crown,
+                volumetric_sky: false,
                 leaf_reference: Default::default(),
                 motion: Default::default(),
                 wind_time: 0.0,

@@ -224,12 +224,15 @@ fn prepare_trunk_points(slice: &[CurvePoint], max_rise: f64) -> Vec<CurvePoint> 
                     a.normal
                 };
                 let binormal = tg.cross(normal).normalized();
+                let sky_visibility =
+                    a.sky_visibility + (b.sky_visibility - a.sky_visibility) * t as f32;
                 out.push(CurvePoint {
                     centre,
                     radius,
                     along,
                     normal,
                     binormal,
+                    sky_visibility,
                 });
             }
         }

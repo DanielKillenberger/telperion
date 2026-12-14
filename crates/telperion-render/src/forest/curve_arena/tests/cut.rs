@@ -22,6 +22,7 @@ fn trunk(centres: &[Vec3]) -> Curve {
             along,
             normal: Vec3::new(span.y, -span.x, 0.0).normalized(),
             binormal: Vec3::Z,
+            sky_visibility: 1.0,
         }
     };
     Curve {

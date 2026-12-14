@@ -5,6 +5,7 @@ use super::arena::{mark_main_stem, Arena, Cohort, FlatCohorts, FLAG_ALIVE, FLAG_
 use super::light::LightField;
 use super::mechanics::AnnualSnapshot;
 use super::rng::V3;
+use super::sag::SaggedPose;
 use super::traits::{round_half_up_u32, ModelConstants, Traits};
 use crate::math::Transcendental;
 
@@ -15,7 +16,34 @@ pub fn collect_light_deposits(
     mc: &ModelConstants,
     deposits: &mut Vec<(V3, f64)>,
 ) -> f64 {
+    collect_deposits_inner(arena, None, traits, mc, 1.0, deposits)
+}
+
+/// Realized conversion-time light deposits in sagged growth coordinates (`SaggedPose`),
+/// scaled by `area_scale` (e.g. `season.leaf_keep * season.leaf_scale^2`, `1.0` at mature summer).
+pub(super) fn collect_sagged_light_deposits(
+    arena: &Arena,
+    pose: &SaggedPose,
+    traits: &Traits,
+    mc: &ModelConstants,
+    area_scale: f64,
+    deposits: &mut Vec<(V3, f64)>,
+) {
+    let _ = collect_deposits_inner(arena, Some(pose), traits, mc, area_scale, deposits);
+}
+
+fn collect_deposits_inner(
+    arena: &Arena,
+    pose: Option<&SaggedPose>,
+    traits: &Traits,
+    mc: &ModelConstants,
+    area_scale: f64,
+    deposits: &mut Vec<(V3, f64)>,
+) -> f64 {
     deposits.clear();
+    if area_scale <= 0.0 {
+        return 0.0;
+    }
     let is_main = if traits.rosette_leaf_cap > 0.0 {
         mark_main_stem(&arena.segs)
     } else {
@@ -27,10 +55,26 @@ pub fn collect_light_deposits(
             continue;
         }
         h_tree = h_tree.max(f64::from(s.tip[2]).max(0.0));
-        let a = arena.seg_leaf_area(i);
+        let raw_a = arena.seg_leaf_area(i);
+        let a = raw_a * area_scale;
         if a <= 0.0 {
             continue;
         }
+        let (mid, tip) = match pose {
+            Some(p) => {
+                let b = p.bases[i];
+                let t = p.tips[i];
+                (
+                    [
+                        0.5 * (b[0] + t[0]),
+                        0.5 * (b[1] + t[1]),
+                        0.5 * (b[2] + t[2]),
+                    ],
+                    t,
+                )
+            }
+            None => (s.midpoint_v3(), s.tip_v3()),
+        };
         let diam_m = 2.0 * (s.section / std::f64::consts::PI).sqrt();
         let is_stem_apex = s.terminal_alive() && !is_main.is_empty() && is_main[i];
         let mut ros_share = traits.rosette_share(s.length, diam_m, is_stem_apex, mc);
@@ -40,21 +84,20 @@ pub fn collect_light_deposits(
                 * (s.length / traits.fine_shoot_len_m)
                 * (-diam_m / mc.d_bark_m).exp_fixed()
                 * traits.fine_shoot_leaf_m2;
-            let a_ex = (a - caul_cap_a).clamp(0.0, traits.rosette_leaf_cap);
+            let a_ex = (raw_a - caul_cap_a).clamp(0.0, traits.rosette_leaf_cap);
             if a_ex > 0.0 {
-                ros_share = (a_ex / a).clamp(0.0, 1.0);
+                ros_share = (a_ex / raw_a).clamp(0.0, 1.0);
             }
         }
         if ros_share <= 0.0 {
-            deposits.push((s.midpoint_v3(), a));
+            deposits.push((mid, a));
         } else {
             let a_caul = a * (1.0 - ros_share);
             if a_caul > 0.0 {
-                deposits.push((s.midpoint_v3(), a_caul));
+                deposits.push((mid, a_caul));
             }
             let a_ros = a * ros_share;
             let r_ros = (a_ros / (std::f64::consts::PI * 3.0)).sqrt().min(3.6);
-            let tip = s.tip_v3();
             const N_ROS: usize = 24;
             let da = a_ros / (N_ROS as f64);
             for k in 0..N_ROS {

@@ -9,12 +9,132 @@ import { describeTiming } from "@telperion/render/timing";
 let sessionBaseline: SceneRow | null = null;
 const sessionHdrIds = new Set<string>();
 
-const moods = {
-  Daylight: [135, 30, 3.064, 2.854, 2.374, 0.6],
-  "Golden Hour": [72, 12, 5.6, 2.6, 1.1, 1.5],
-  Overcast: [135, 55, 0.8, 0.86, 0.94, 0.1],
-  Backlit: [190, 22, 4, 3.8, 3.2, 1],
-};
+export interface LightingRig {
+  readonly id: "daylight" | "overcast" | "backlight" | "low-sun";
+  readonly label: string;
+  readonly hint: string;
+  readonly swatch: string;
+  readonly patch: SceneRow;
+}
+
+export const LIGHTING_RIGS: readonly LightingRig[] = [
+  {
+    id: "daylight",
+    label: "Daylight",
+    hint: "Natural balanced daylight",
+    swatch: "#fff5c6",
+    patch: {
+      sunAzimuth: 135,
+      sunElevation: 30,
+      sunRed: 3.064,
+      sunGreen: 2.854,
+      sunBlue: 2.374,
+      skyZenithRed: 0.11,
+      skyZenithGreen: 0.22,
+      skyZenithBlue: 0.56,
+      skyHorizonRed: 0.6,
+      skyHorizonGreen: 0.7,
+      skyHorizonBlue: 0.84,
+      skyGlow: 0.6,
+    },
+  },
+  {
+    id: "overcast",
+    label: "Overcast",
+    hint: "Soft diffuse sky showcasing volumetric crown depth and bark roughness",
+    swatch: "#c7d3df",
+    patch: {
+      sunAzimuth: 135,
+      sunElevation: 55,
+      sunRed: 0.32,
+      sunGreen: 0.34,
+      sunBlue: 0.36,
+      skyZenithRed: 0.46,
+      skyZenithGreen: 0.5,
+      skyZenithBlue: 0.56,
+      skyHorizonRed: 0.74,
+      skyHorizonGreen: 0.76,
+      skyHorizonBlue: 0.8,
+      skyGlow: 0.04,
+    },
+  },
+  {
+    id: "backlight",
+    label: "Backlight",
+    hint: "Sun behind the crown showcasing foliage translucency",
+    swatch: "#ffe19e",
+    patch: {
+      sunAzimuth: 305,
+      sunElevation: 19,
+      sunRed: 3.8,
+      sunGreen: 3.4,
+      sunBlue: 2.6,
+      skyZenithRed: 0.1,
+      skyZenithGreen: 0.21,
+      skyZenithBlue: 0.54,
+      skyHorizonRed: 0.68,
+      skyHorizonGreen: 0.72,
+      skyHorizonBlue: 0.82,
+      skyGlow: 1.2,
+    },
+  },
+  {
+    id: "low-sun",
+    label: "Low sun",
+    hint: "Golden grazing sun showcasing bark relief and long dappled shadows",
+    swatch: "#ffb85c",
+    patch: {
+      sunAzimuth: 52,
+      sunElevation: 11,
+      sunRed: 4.6,
+      sunGreen: 2.45,
+      sunBlue: 1.05,
+      skyZenithRed: 0.09,
+      skyZenithGreen: 0.17,
+      skyZenithBlue: 0.44,
+      skyHorizonRed: 0.82,
+      skyHorizonGreen: 0.62,
+      skyHorizonBlue: 0.44,
+      skyGlow: 1.4,
+    },
+  },
+];
+
+export function matchesLightingRig(scene: SceneRow | null, rig: LightingRig): boolean {
+  if (!scene) return rig.id === "daylight";
+  return Object.entries(rig.patch).every(
+    ([k, v]) => typeof scene[k] === "number" && Math.abs(scene[k] - v) < 0.001,
+  );
+}
+
+export function LightingRigSwitcher({
+  scene,
+  change,
+  disabled = false,
+}: {
+  scene: SceneRow | null;
+  change: (patch: SceneRow) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="glass lighting-rigs" role="group" aria-label="Lighting rig">
+      {LIGHTING_RIGS.map((rig) => (
+        <button
+          key={rig.id}
+          type="button"
+          className={`rig-${rig.id}`}
+          title={rig.hint}
+          disabled={disabled || !scene}
+          aria-pressed={matchesLightingRig(scene, rig)}
+          onClick={() => change(rig.patch)}
+        >
+          <span className="rig-dot" style={{ background: rig.swatch }} aria-hidden="true" />
+          {rig.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function Lighting({
   scene,
@@ -46,13 +166,18 @@ export function Lighting({
     for (const id of hdrIdsRef.current) sessionHdrIds.add(id);
   }, [defaults, scene]);
   return <>
-    <h2>Lighting mood</h2>
-    <div className="cards moods">{Object.entries(moods).map(([title, values]) => {
-      const [sunAzimuth, sunElevation, sunRed, sunGreen, sunBlue, skyGlow] = values;
-      const patch = { sunAzimuth, sunElevation, sunRed, sunGreen, sunBlue, skyGlow };
-      return <button key={title} onClick={() => change(patch)}
-        aria-pressed={Object.entries(patch).every(([k,v]) => Math.abs(scene[k]-v) < 0.0001)}>{title}</button>;
-    })}</div>
+    <h2>Lighting rig</h2>
+    <div className="cards moods">{LIGHTING_RIGS.map((rig) => (
+      <button
+        key={rig.id}
+        type="button"
+        title={rig.hint}
+        onClick={() => change(rig.patch)}
+        aria-pressed={matchesLightingRig(scene, rig)}
+      >
+        {rig.label}
+      </button>
+    ))}</div>
     {["sunAzimuth", "sunElevation"].map((key,i) =>
       <label className="dial" key={key}>
         {i ? "Sun elevation" : "Sun direction"} <span>{scene[key]}°</span>

@@ -1148,6 +1148,7 @@ fn closely_spaced_disjoint_levels_finish_morph_before_switch() {
             leaves: vec![reference.pack(&m)],
             thinned: 0,
             source_prefix: 1.0,
+            sky_visibility: Vec::new(),
         },
     };
     let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
@@ -1288,6 +1289,7 @@ fn closely_spaced_disjoint_levels_finish_morph_before_switch() {
         leaves: vec![tight_ref.pack(&m)],
         thinned: 0,
         source_prefix: 1.0,
+        sky_visibility: Vec::new(),
     };
     let mut forest3 = ForestRenderer::new(gpu3, STILL_FORMAT);
     forest3
@@ -1367,6 +1369,7 @@ fn closely_spaced_disjoint_levels_finish_morph_before_switch() {
         leaves: vec![tight_ref.pack(&m_scaled)],
         thinned: 0,
         source_prefix: 1.0,
+        sky_visibility: Vec::new(),
     };
     let mut forest4 = ForestRenderer::new(gpu4, STILL_FORMAT);
     forest4
@@ -1441,6 +1444,7 @@ fn detail_page_extending_closer_than_base_bounds_retains_clusters() {
             leaves: vec![make_leaf(&base_ref, 10.0); 4],
             thinned: 0,
             source_prefix: 1.0,
+            sky_visibility: Vec::new(),
         },
     };
     let detail_ref =
@@ -1455,6 +1459,7 @@ fn detail_page_extending_closer_than_base_bounds_retains_clusters() {
             leaves: detail_leaves,
             thinned: 0,
             source_prefix: 1.0,
+            sky_visibility: Vec::new(),
         },
     };
 
@@ -1538,6 +1543,7 @@ fn large_world_coordinate_tree_retains_child_instances_without_pruning_drop() {
             leaves: vec![reference.pack(&m); 4],
             thinned: 0,
             source_prefix: 1.0,
+            sky_visibility: Vec::new(),
         },
     };
     let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
@@ -1624,6 +1630,7 @@ fn large_world_coordinate_tree_retains_child_instances_without_pruning_drop() {
             leaves: vec![tight.pack(&m)],
             thinned: 0,
             source_prefix: 1.0,
+            sky_visibility: Vec::new(),
         },
     };
     let mut forest2 = ForestRenderer::new(gpu2, STILL_FORMAT);
@@ -1810,6 +1817,7 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
     let mut clusters = Vec::new();
     let span = build_morton_clusters(
         &mut resident,
+        None,
         None,
         built.foliage.instances.reference,
         elem_sphere,

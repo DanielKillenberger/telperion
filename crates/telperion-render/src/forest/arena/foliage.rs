@@ -259,17 +259,19 @@ impl FoliageSpan {
     }
 
     pub(crate) fn packed_bytes(&self) -> u64 {
-        u64::from(self.resident_count) * LEAF_BYTES
+        u64::from(self.resident_count) * (LEAF_BYTES + 1)
             + u64::from(self.node_count()) * CLUSTER_NODE_BYTES
     }
 }
 
 /// One tree's resident foliage as the arena stores it: its resident leaves
-/// in Morton order and the cluster hierarchy over them, whose bases and
-/// parent pointers index `nodes`. Built wherever the tree was grown.
+/// in Morton order, optional quantized per-leaf `sky_visibility` in lockstep,
+/// and the cluster hierarchy over them, whose bases and parent pointers index
+/// `nodes`. Built wherever the tree was grown.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct PackedFoliage {
     pub(crate) leaves: Vec<Leaf>,
+    pub(crate) sky_vis: Vec<u8>,
     pub(crate) nodes: Vec<ClusterNodeGpu>,
     pub(crate) clusters: ClusterSpan,
     pub(crate) total_count: u32,
@@ -295,6 +297,12 @@ impl PackedFoliage {
         }
         let (resident, full) = resident_of(resident_prefix, total, instances.source_prefix);
         let mut leaves = instances.leaves[..resident].to_vec();
+        let mut sky_vis = if instances.sky_visibility.len() >= resident {
+            instances.sky_visibility[..resident].to_vec()
+        } else {
+            Vec::new()
+        };
+        let has_sky = sky_vis.len() == resident;
         let max_leaf_scale = leaves
             .iter()
             .map(|leaf| f16_abs((leaf[2] >> 16) as u16))
@@ -304,6 +312,7 @@ impl PackedFoliage {
         let clusters = build_morton_clusters(
             &mut leaves,
             None,
+            has_sky.then_some(&mut sky_vis[..]),
             instances.reference,
             sphere,
             normal,
@@ -311,6 +320,7 @@ impl PackedFoliage {
         );
         Self {
             leaves,
+            sky_vis,
             nodes,
             clusters,
             total_count: u32::try_from(full).unwrap_or(u32::MAX),
@@ -348,9 +358,13 @@ fn resident_of(resident_prefix: f32, total: usize, source_prefix: f32) -> (usize
 }
 
 /// One paged GPU storage buffer of Morton-ordered 12-byte leaf placements
-/// (`3 × u32`) paired with its bottom-up `ClusterNodeGpu` hierarchy buffer.
+/// (`3 × u32`) paired with its bottom-up `ClusterNodeGpu` hierarchy buffer
+/// and 1-byte-per-leaf quantized `sky_visibility` buffer.
 pub(crate) struct FoliagePage {
     pub(crate) placements: Stream<Leaf>,
+    pub(crate) sky_vis_cpu: Vec<u8>,
+    sky_vis_buf: Option<Owned>,
+    sky_vis_dirty: bool,
     pub(crate) clusters: Stream<ClusterNodeGpu>,
     /// Bound in the clusters' place while the page's trees are too small
     /// to have any.
@@ -362,6 +376,9 @@ impl FoliagePage {
     fn new() -> Self {
         Self {
             placements: Stream::new(),
+            sky_vis_cpu: Vec::new(),
+            sky_vis_buf: None,
+            sky_vis_dirty: false,
             clusters: Stream::new(),
             no_clusters: None,
             generation: 0,
@@ -376,14 +393,33 @@ impl FoliagePage {
         self.clusters.buffer().or(self.no_clusters.as_deref())
     }
 
+    pub(crate) fn sky_vis_buffer(&self) -> Option<&wgpu::Buffer> {
+        self.sky_vis_buf.as_deref()
+    }
+
     pub(crate) fn generation(&self) -> u64 {
         self.generation
     }
 
     pub(crate) fn bytes(&self) -> u64 {
         self.placements.bytes()
+            + self.sky_vis_buf.as_ref().map_or(0, |b| b.size())
             + self.clusters.bytes()
             + self.no_clusters.as_ref().map_or(0, |b| b.size())
+    }
+
+    fn place_sky_vis(&mut self, first: u32, count: usize, sky_vis: &[u8]) {
+        let start = first as usize;
+        let end = start + count;
+        if self.sky_vis_cpu.len() < end {
+            self.sky_vis_cpu.resize(end, 255);
+        }
+        if sky_vis.len() == count {
+            self.sky_vis_cpu[start..end].copy_from_slice(sky_vis);
+        } else {
+            self.sky_vis_cpu[start..end].fill(255);
+        }
+        self.sky_vis_dirty = true;
     }
 
     /// Writes a tree's cluster nodes into `slot`, moving their parent
@@ -443,6 +479,22 @@ impl FoliagePage {
             self.no_clusters = slot;
             changed = true;
         }
+        if self.sky_vis_dirty || (self.sky_vis_buf.is_none() && !self.placements.cpu.is_empty()) {
+            let raw_len = self.sky_vis_cpu.len();
+            let padded_len = raw_len.max(4).div_ceil(4) * 4;
+            self.sky_vis_cpu.resize(padded_len, 255);
+            changed |= sync_slice(
+                gpu,
+                &mut self.sky_vis_buf,
+                "foliage arena sky_vis",
+                usage | wgpu::BufferUsages::COPY_DST,
+                &self.sky_vis_cpu,
+                0,
+                max_bytes,
+            );
+            self.sky_vis_cpu.truncate(raw_len);
+            self.sky_vis_dirty = false;
+        }
         if changed {
             self.generation = next_foliage_page_gen();
         }
@@ -453,15 +505,17 @@ impl FoliagePage {
 /// so `FoliagePassState` and shadow packs distinguish base vs detail pages.
 pub(crate) const DETAIL_PAGE_FLAG: u32 = 0x8000_0000;
 
-/// One paged GPU storage triple for streamed close-up `100%` foliage placements
-/// (`3 × u32` per leaf), their parallel per-leaf `local_limb_id` (`u32`), and
-/// their bottom-up `ClusterNodeGpu` spatial hierarchy.
+/// One paged GPU storage tuple for streamed close-up `100%` foliage placements
+/// (`3 × u32` per leaf), their parallel per-leaf `local_limb_id` (`u32`),
+/// quantized `sky_visibility` (`u8`), and bottom-up `ClusterNodeGpu` hierarchy.
 pub(crate) struct DetailFoliagePage {
     placements_cpu: Vec<Leaf>,
     limbs_cpu: Vec<u32>,
+    sky_vis_cpu: Vec<u8>,
     clusters_cpu: Vec<ClusterNodeGpu>,
     placements: Option<Owned>,
     limbs: Option<Owned>,
+    sky_vis: Option<Owned>,
     clusters: Option<Owned>,
     generation: u64,
 }
@@ -471,9 +525,11 @@ impl DetailFoliagePage {
         Self {
             placements_cpu: Vec::new(),
             limbs_cpu: Vec::new(),
+            sky_vis_cpu: Vec::new(),
             clusters_cpu: Vec::new(),
             placements: None,
             limbs: None,
+            sky_vis: None,
             clusters: None,
             generation: 0,
         }
@@ -482,6 +538,7 @@ impl DetailFoliagePage {
     pub(crate) fn clear_cpu(&mut self) {
         self.placements_cpu.clear();
         self.limbs_cpu.clear();
+        self.sky_vis_cpu.clear();
         self.clusters_cpu.clear();
     }
 
@@ -489,6 +546,7 @@ impl DetailFoliagePage {
         &mut self,
         leaves: &[Leaf],
         limbs: &[u32],
+        sky_vis: &[u8],
         clusters: &[ClusterNodeGpu],
     ) -> (u32, u32) {
         let first = self.placements_cpu.len() as u32;
@@ -499,6 +557,12 @@ impl DetailFoliagePage {
         } else {
             self.limbs_cpu
                 .extend((0..leaves.len()).map(|i| limbs.get(i).copied().unwrap_or(0)));
+        }
+        if sky_vis.len() == leaves.len() {
+            self.sky_vis_cpu.extend_from_slice(sky_vis);
+        } else {
+            self.sky_vis_cpu
+                .extend((0..leaves.len()).map(|i| sky_vis.get(i).copied().unwrap_or(255)));
         }
         self.clusters_cpu.extend_from_slice(clusters);
         (first, first_cluster)
@@ -527,6 +591,19 @@ impl DetailFoliagePage {
             0,
             max_bytes,
         );
+        let raw_sky = self.sky_vis_cpu.len();
+        let padded_sky = raw_sky.max(4).div_ceil(4) * 4;
+        self.sky_vis_cpu.resize(padded_sky, 255);
+        let s_changed = sync_slice(
+            gpu,
+            &mut self.sky_vis,
+            "detail foliage sky_vis",
+            usage,
+            &self.sky_vis_cpu,
+            0,
+            max_bytes,
+        );
+        self.sky_vis_cpu.truncate(raw_sky);
         let dummy = [ClusterNodeGpu::default()];
         let c_slice = if self.clusters_cpu.is_empty() {
             &dummy[..]
@@ -542,7 +619,7 @@ impl DetailFoliagePage {
             0,
             max_bytes,
         );
-        if p_changed || l_changed || c_changed {
+        if p_changed || l_changed || s_changed || c_changed {
             self.generation = next_foliage_page_gen();
         }
     }
@@ -553,6 +630,10 @@ impl DetailFoliagePage {
 
     pub(crate) fn limbs_buffer(&self) -> Option<&wgpu::Buffer> {
         self.limbs.as_deref()
+    }
+
+    pub(crate) fn sky_vis_buffer(&self) -> Option<&wgpu::Buffer> {
+        self.sky_vis.as_deref()
     }
 
     pub(crate) fn clusters_buffer(&self) -> Option<&wgpu::Buffer> {
@@ -566,6 +647,7 @@ impl DetailFoliagePage {
     pub(crate) fn bytes(&self) -> u64 {
         self.placements.as_ref().map_or(0, |b| b.size())
             + self.limbs.as_ref().map_or(0, |b| b.size())
+            + self.sky_vis.as_ref().map_or(0, |b| b.size())
             + self.clusters.as_ref().map_or(0, |b| b.size())
     }
 }
@@ -705,14 +787,20 @@ impl FoliageArena {
             clusters: packed.clusters,
         };
         if !packed.leaves.is_empty() {
-            self.place(&mut span, &packed.leaves, &packed.nodes);
+            self.place(&mut span, &packed.leaves, &packed.sky_vis, &packed.nodes);
         }
         Ok(span)
     }
 
-    /// Writes a span's leaves and cluster nodes into one page and points
-    /// the span at them.
-    fn place(&mut self, span: &mut FoliageSpan, leaves: &[Leaf], nodes: &[ClusterNodeGpu]) {
+    /// Writes a span's leaves, sky visibility, and cluster nodes into one page
+    /// and points the span at them.
+    fn place(
+        &mut self,
+        span: &mut FoliageSpan,
+        leaves: &[Leaf],
+        sky_vis: &[u8],
+        nodes: &[ClusterNodeGpu],
+    ) {
         let cap = (
             (self.page_cap / LEAF_BYTES).min(u64::from(u32::MAX / 3)),
             (self.page_cap / CLUSTER_NODE_BYTES).min(u64::from(u32::MAX)),
@@ -725,6 +813,7 @@ impl FoliageArena {
         let target = &mut self.pages[page];
         span.page = page as u32;
         span.first_placement = target.placements.place(l, leaves);
+        target.place_sky_vis(span.first_placement, leaves.len(), sky_vis);
         span.clusters = target.place_nodes(c, nodes, span.clusters);
     }
 
@@ -744,7 +833,9 @@ impl FoliageArena {
     pub(crate) fn spare_bytes(&self) -> u64 {
         self.pages
             .iter()
-            .map(|p| p.placements.spare() * LEAF_BYTES + p.clusters.spare() * CLUSTER_NODE_BYTES)
+            .map(|p| {
+                p.placements.spare() * (LEAF_BYTES + 1) + p.clusters.spare() * CLUSTER_NODE_BYTES
+            })
             .sum()
     }
 
@@ -753,10 +844,12 @@ impl FoliageArena {
         for span in spans.filter(|span| span.resident_count > 0) {
             let src = &old[span.page as usize];
             let first = span.first_placement as usize;
+            let count = span.resident_count as usize;
             let base = span.clusters.l1_base as usize;
-            let leaves = &src.placements.cpu[first..first + span.resident_count as usize];
+            let leaves = &src.placements.cpu[first..first + count];
+            let sky_vis = src.sky_vis_cpu.get(first..first + count).unwrap_or(&[]);
             let nodes = &src.clusters.cpu[base..base + span.node_count() as usize];
-            self.place(span, leaves, nodes);
+            self.place(span, leaves, sky_vis, nodes);
         }
     }
 

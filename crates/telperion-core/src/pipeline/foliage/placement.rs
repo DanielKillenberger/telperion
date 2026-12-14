@@ -215,7 +215,7 @@ pub(crate) fn place_on_tracked(
     // capacity is that count and nothing the cull or the clumping retains
     // holds a block larger than the specimen was said to cost.
     let predicted = leaves_on(tree, envelope, p, twig, &runs)?;
-    reserve_all(&mut out, predicted, p)?;
+    reserve_all(&mut out, predicted, p, tree.has_sky_visibility())?;
     // Which wood bears each leaf: `clump_owners` keeps the run-level node for
     // limb-system clumping (preserving clumping behaviour bit-for-bit);
     // `motion_owners` keeps each station's exact distal segment node when
@@ -292,6 +292,17 @@ pub(crate) fn place_on_tracked(
             &mut out,
             clump_owners.as_mut(),
         )?;
+    }
+    if tree.has_sky_visibility() && !out.leaves.is_empty() {
+        crate::memory::reserve(
+            &mut out.sky_visibility,
+            out.leaves.len(),
+            "foliage sky visibility",
+        )?;
+        for i in 0..out.leaves.len() {
+            out.sky_visibility
+                .push(tree.quantized_sky_visibility(out.position(i)));
+        }
     }
     if let Some(owners) = clump_owners {
         clumping::thin(tree, &owners, motion_owners.as_mut(), seed, p, &mut out);

@@ -33,6 +33,11 @@ pub struct CurvePoint {
     /// The parallel-transported frame; `normal × binormal` is the tangent.
     pub normal: Vec3,
     pub binormal: Vec3,
+    /// Volumetric sky visibility in `[0, 1]` (`0` = deep sheltered interior,
+    /// `1` = open sky), packed as 5 bits split across `PackedPoint[3]` bit `31`
+    /// (MSB, bit 4, spare sign bit of non-negative radius) and `PackedPoint[7]`
+    /// bits `28..31` (low 4 bits, `0..3`).
+    pub sky_visibility: f32,
 }
 
 /// One run of the wood: a chain of points, widest run first.
@@ -225,6 +230,7 @@ pub(crate) fn traced_with(
                 along: s.d,
                 normal,
                 binormal,
+                sky_visibility: s.sky_vis,
             });
         }
         let is_root = at.is_root(path_id);
@@ -516,6 +522,7 @@ impl Curve {
                     p: p.centre,
                     r: p.radius,
                     d: p.along,
+                    sky_vis: p.sky_visibility,
                 });
                 frame.push((p.normal, p.binormal));
             }
@@ -532,7 +539,7 @@ impl Curve {
                 ring,
                 (shape, run.trunk, run.root),
                 true,
-                |xyz, coord| {
+                |xyz, coord, _| {
                     positions.extend(xyz);
                     coords.extend(coord);
                 },

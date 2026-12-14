@@ -9,6 +9,7 @@ pub(super) struct Sample {
     pub(super) p: Vec3,
     pub(super) r: f64,
     pub(super) d: f64,
+    pub(super) sky_vis: f32,
 }
 /// The most sides a ring is cut into: never fewer than four to a lobe.
 pub(crate) fn segments(params: &SurfaceParams) -> usize {
@@ -347,7 +348,7 @@ pub(super) fn emit_run(
     ring: Ring,
     (shape, trunk, root): (Option<&crate::tree::Section>, bool, bool),
     caps: bool,
-    mut emit: impl FnMut([f32; 3], [f32; 2]),
+    mut emit: impl FnMut([f32; 3], [f32; 2], f32),
 ) -> Result<()> {
     let Ring {
         params,
@@ -355,7 +356,7 @@ pub(super) fn emit_run(
         angular,
         collars,
     } = ring;
-    let mut vertex = |p: Vec3, coord: [f32; 2]| {
+    let mut vertex = |p: Vec3, coord: [f32; 2], sky_vis: f32| {
         let mut xyz = [p.x as f32, p.y as f32, p.z as f32];
         if !xyz.iter().all(|v| v.is_finite()) {
             return Err(Error::InvalidInput("surface float32 position overflow"));
@@ -363,7 +364,7 @@ pub(super) fn emit_run(
         if !trunk && !root {
             clear(&mut xyz);
         }
-        emit(xyz, coord);
+        emit(xyz, coord, sky_vis);
         Ok(())
     };
     for (i, s) in samples.iter().enumerate() {
@@ -371,7 +372,7 @@ pub(super) fn emit_run(
             let ring = shape.ring(i, samples.len());
             for sample in angular {
                 let p = shape.vertex(ring, sample.cos, sample.sin);
-                vertex(p, [s.d as f32, sample.angle as f32])?;
+                vertex(p, [s.d as f32, sample.angle as f32], s.sky_vis)?;
             }
             continue;
         }
@@ -394,15 +395,19 @@ pub(super) fn emit_run(
             };
             let width =
                 (s.r + b_m) * ((1.0 + relief * (sample.profile(params, phase) - 1.0)) * oval);
-            vertex(s.p + radial * width, [s.d as f32, sample.angle as f32])?;
+            vertex(
+                s.p + radial * width,
+                [s.d as f32, sample.angle as f32],
+                s.sky_vis,
+            )?;
         }
     }
     if !caps {
         return Ok(());
     }
-    vertex(samples[0].p, [samples[0].d as f32, 0.0])?;
+    vertex(samples[0].p, [samples[0].d as f32, 0.0], samples[0].sky_vis)?;
     let last = samples.last().unwrap();
-    vertex(last.p, [last.d as f32, 0.0])
+    vertex(last.p, [last.d as f32, 0.0], last.sky_vis)
 }
 
 /// A vertex below the ground set onto it (fn-301, surface clearance): an

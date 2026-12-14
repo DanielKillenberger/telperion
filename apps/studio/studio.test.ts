@@ -5,7 +5,7 @@ import { PRESETS } from "telperion";
 import { AgeDial, position, years } from "./Dock";
 import { Explorer } from "./Explorer";
 import { Library } from "./Library";
-import { Lighting } from "./Lighting";
+import { LIGHTING_RIGS, Lighting, LightingRigSwitcher, matchesLightingRig } from "./Lighting";
 import { Trees } from "./LookControls";
 import { tabs } from "./GrowerDev";
 import { Dials, Studio } from "./dials";
@@ -85,6 +85,38 @@ describe("drawer", () => {
     const html = render(createElement(Lighting, { scene, change: () => {} }));
     expect(html.match(/type="number"/g)).toHaveLength(3);
     expect(html).toContain('value="0.125"');
+  });
+  it("provides the 4 calibrated lighting rigs without touching tree parameters", () => {
+    expect(LIGHTING_RIGS.map((r) => r.label)).toEqual([
+      "Daylight",
+      "Overcast",
+      "Backlight",
+      "Low sun",
+    ]);
+    const daylight = LIGHTING_RIGS[0];
+    expect(daylight.patch.sunAzimuth).toBe(135);
+    expect(daylight.patch.sunElevation).toBe(30);
+    expect(daylight.patch.sunRed).toBeCloseTo(3.064, 3);
+    expect(daylight.patch.skyGlow).toBeCloseTo(0.6, 3);
+    // Every rig patch touches only sun/sky scene keys, never tree trait paths.
+    for (const rig of LIGHTING_RIGS) {
+      for (const key of Object.keys(rig.patch)) {
+        expect(key).toMatch(/^(sun|sky)/);
+      }
+      expect(matchesLightingRig(rig.patch, rig)).toBe(true);
+      for (const other of LIGHTING_RIGS) {
+        if (other.id !== rig.id) expect(matchesLightingRig(rig.patch, other)).toBe(false);
+      }
+    }
+    const html = render(
+      createElement(LightingRigSwitcher, { scene: LIGHTING_RIGS[1].patch, change: () => {} }),
+    );
+    expect(html).toContain('aria-label="Lighting rig"');
+    expect(html).toContain("Daylight");
+    expect(html).toContain("Overcast");
+    expect(html).toContain("Backlight");
+    expect(html).toContain("Low sun");
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
   });
   it.each(["telperion", "laurelin"])("sculpts the effective rows on %s", id => {
     const params = presetToParams(PRESETS.find(tree => tree.id === id)!);

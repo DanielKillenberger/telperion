@@ -469,6 +469,11 @@ fn grow_and_check(preset: Preset, profile: &Value, seed: u32, committed: Option<
             chunk.coords.capacity(),
             "{name}: the wood's two encoded vertex buffers are read as one count"
         );
+        assert_eq!(
+            chunk.sky_visibility.capacity(),
+            chunk.coords.capacity() / 2,
+            "{name}: the wood's sky_visibility buffer keeps one byte per vertex"
+        );
     }
     let flat = wood.flattened();
     let metrics =

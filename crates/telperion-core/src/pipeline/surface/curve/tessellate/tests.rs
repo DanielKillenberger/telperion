@@ -25,6 +25,7 @@ fn twig() -> (Curve, impl Fn(Vec3) -> Option<f64>) {
                 along: R * phi,
                 normal,
                 binormal: tangent.cross(normal),
+                sky_visibility: 1.0,
             }
         })
         .collect();
@@ -357,6 +358,7 @@ fn the_loaded_section_is_taller_only_on_inclined_heavy_wood() {
         along: 0.0,
         normal: Vec3::Y,
         binormal: Vec3::Z,
+        sky_visibility: 1.0,
     };
     let axes = |p: &CurvePoint| {
         [0.0, std::f64::consts::FRAC_PI_2].map(|a| curve.vertex(p, a, 0.0, false, false).0.length())
@@ -399,6 +401,7 @@ fn trunk_buttress_swells_at_root_azimuth_recesses_in_valleys_and_has_exact_norma
         along: y,
         normal: Vec3::X,
         binormal: -Vec3::Z,
+        sky_visibility: 1.0,
     };
 
     // At ground level (y = 0): peak along +X (angle 0), recessed valley along -Z (angle pi/2).
@@ -504,6 +507,7 @@ fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
             along: 0.9,
             normal: Vec3::Y,
             binormal: Vec3::Z,
+            sky_visibility: 1.0,
         },
         sides: 16,
         slope: 0.0,
@@ -622,6 +626,7 @@ fn a_ribbons_edges_stand_at_the_stroke() {
         along: x,
         normal: Vec3::Y,
         binormal: Vec3::Z,
+        sky_visibility: 1.0,
     };
     let run = CurveRun {
         first: 0,

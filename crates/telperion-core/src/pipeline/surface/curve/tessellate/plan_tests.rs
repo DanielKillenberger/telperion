@@ -53,6 +53,7 @@ fn straight(count: usize, length: f64) -> Vec<CurvePoint> {
                 along,
                 normal: Vec3::new(1.0, 0.0, 0.0),
                 binormal: Vec3::new(0.0, 0.0, -1.0),
+                sky_visibility: 1.0,
             }
         })
         .collect()
@@ -105,6 +106,7 @@ fn parallel_tangents_on_a_bent_stretch_are_still_cut() {
         along: x,
         normal,
         binormal: tangent.cross(normal),
+        sky_visibility: 1.0,
     };
     let (a, b) = (point(0.0, 0.0), point(1.0, 0.0));
     assert!(super::tangent(&a).distance(tangent) < 1e-12);

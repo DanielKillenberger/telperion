@@ -42,7 +42,7 @@ import { ExportWorkerClient, type SpecimenSnapshot } from "./export-client";
 import { createStage, type Stage } from "@telperion/render/rust-stage";
 import { type Held, type Job, type Kind, type Scene, release, stageRun } from "./grow-in";
 import { latestBuild } from "@telperion/render/latest-build";
-import { Lighting, Telemetry } from "./Lighting";
+import { Lighting, LightingRigSwitcher, Telemetry } from "./Lighting";
 import { LightCycle, PairBar, useTwoTrees } from "./TwoTrees";
 import { cycleOf, presetOf } from "./two-trees";
 import { Explorer, transfer, useExplorer, Weights } from "./Explorer";
@@ -952,6 +952,13 @@ export function GrowerDev() {
     <canvas className={refused ? "gd-canvas gd-refused" : poke.enabled ? "gd-canvas pushing" : "gd-canvas"} ref={canvasRef}
       aria-label={`Tree preview. Drag to ${poke.enabled ? "push branches" : "orbit"}, shift-drag to pan, scroll to zoom.`}/>
     {!paired && <LimbPoke tool={poke} extra={<CollidersControl tool={colliders} />}/>}
+    {!paired && !(mobile && open) && !(tab === "Scene" && env.mode === "environment") && (
+      <LightingRigSwitcher
+        scene={scene}
+        change={changeScene}
+        disabled={!ready || two.asked !== null}
+      />
+    )}
     {!paired && tab === "Scene" && env.mode === "environment" && <EnvironmentBar env={env} age={age}
       expand={mobile && !open ? () => setOpen(true) : null}/>}
     {paired ? <PairBar two={two} stage={stage} onLeave={leaveTwoTrees} onStudio={returnToStudioFromPair} onChoose={chooseTwoTrees} onBeforeCopy={flushShareUrl}/> : <header className="glass">
@@ -1079,7 +1086,7 @@ export function GrowerDev() {
         {tab === "Scene" && <SceneSwitch env={env}/>}
         {tab === "Scene" && env.mode === "environment" && <Environment env={env} age={age} busy={!ready || pending || refused}/>}
         {tab === "Scene" && env.mode === "lighting" && (scene ? <Lighting scene={scene} change={changeScene}/> : <div className="panel-empty">
-          <h2>Lighting mood</h2>
+          <h2>Lighting rig</h2>
           <p>Lighting and atmosphere controls appear once the WebGPU stage is ready.</p>
         </div>)}
         <div className="panel-diagnostics" hidden={tab !== "Scene" || env.mode !== "lighting"}>

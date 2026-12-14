@@ -44,6 +44,8 @@ pub fn draw_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
                 uniform(3, vertex, true),
                 // Per-placement limb index for hierarchical wind (dummy [0] when calm).
                 storage(4, vertex, true, false),
+                // Per-placement quantized volumetric sky_visibility (4 u8 per u32).
+                storage(5, vertex, true, false),
             ],
         })
 }
@@ -85,6 +87,7 @@ pub fn draw_group(
     [placements, lists, masses]: [&Held; 3],
     starts: &Held,
     limbs: &wgpu::Buffer,
+    sky_vis: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
     let whole = [placements, lists, masses].map(|held| held.buffer().as_entire_binding());
     group(
@@ -94,11 +97,13 @@ pub fn draw_group(
         whole,
         starts.buffer(),
         limbs,
+        sky_vis,
     )
 }
 
 /// A draw group: the three whole buffers, then a start word's window at
-/// offset zero (which the dynamic offset moves), then per-placement limb IDs.
+/// offset zero (which the dynamic offset moves), per-placement limb IDs,
+/// and per-placement quantized volumetric `sky_visibility`.
 fn group(
     gpu: &Gpu,
     layout: &wgpu::BindGroupLayout,
@@ -106,6 +111,7 @@ fn group(
     whole: [wgpu::BindingResource<'_>; 3],
     starts: &wgpu::Buffer,
     limbs: &wgpu::Buffer,
+    sky_vis: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
     let start = wgpu::BindingResource::Buffer(wgpu::BufferBinding {
         buffer: starts,
@@ -114,7 +120,11 @@ fn group(
     });
     let entries: Vec<wgpu::BindGroupEntry<'_>> = whole
         .into_iter()
-        .chain([start, limbs.as_entire_binding()])
+        .chain([
+            start,
+            limbs.as_entire_binding(),
+            sky_vis.as_entire_binding(),
+        ])
         .enumerate()
         .map(|(binding, resource)| wgpu::BindGroupEntry {
             binding: binding as u32,
@@ -150,8 +160,17 @@ pub fn leaf_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout) -> wgpu::BindGroup 
     let masses = held("leaf masses", bytemuck::cast_slice(&crate::mass::empty()));
     let start = held("leaf start", bytemuck::cast_slice(&[0u32]));
     let limbs = held("leaf limbs", bytemuck::cast_slice(&[0u32]));
+    let sky_vis = held("leaf sky vis", bytemuck::cast_slice(&[0xFFFF_FFFFu32]));
     let whole = [&placements, &list, &masses].map(|b| b.as_entire_binding());
-    group(gpu, layout, "leaf selection", whole, &start, &limbs)
+    group(
+        gpu,
+        layout,
+        "leaf selection",
+        whole,
+        &start,
+        &limbs,
+        &sky_vis,
+    )
 }
 
 fn uniform(

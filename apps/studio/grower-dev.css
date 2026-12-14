@@ -141,9 +141,47 @@
   content:"";height:14px;width:14px;border-radius:50%;background:#fff5c6;
   box-shadow:0 0 16px #ffecb568;
 }
-.moods button:nth-child(2)::before { background:#ffbb64 }
-.moods button:nth-child(3)::before { background:#b6c4d2 }
-.moods button:nth-child(4)::before { background:#5d6c76;border:1px solid #ffd99e }
+.moods button:nth-child(2)::before { background:#c7d3df;box-shadow:none }
+.moods button:nth-child(3)::before { background:#5d6c76;border:1px solid #ffd99e;box-shadow:0 0 12px #ffd99e66 }
+.moods button:nth-child(4)::before { background:#ffb85c;box-shadow:0 0 14px #ffb85c66 }
+.lighting-rigs {
+  position:absolute;
+  top:90px;
+  left:var(--edge);
+  display:flex;
+  align-items:center;
+  gap:3px;
+  padding:3px;
+  border-radius:24px;
+  z-index:1;
+}
+.gd .lighting-rigs button {
+  min-height:36px;
+  padding:6px 11px;
+  border-radius:20px;
+  border:0;
+  background:none;
+  font-size:13px;
+  gap:6px;
+  color:#e4eee8;
+}
+.gd .lighting-rigs button:hover:not(:disabled):not([aria-pressed=true]) { background:#e6f9e31f }
+.gd .lighting-rigs button[aria-pressed=true],
+.gd .lighting-rigs button[aria-pressed=true]:hover:not(:disabled) {
+  color:#172710;
+  background:var(--accent);
+}
+.lighting-rigs .rig-dot {
+  width:9px;
+  height:9px;
+  border-radius:50%;
+  flex:none;
+  box-shadow:0 0 0 1px #0004;
+}
+.lighting-rigs .rig-backlight .rig-dot {
+  background:#5d6c76 !important;
+  box-shadow:0 0 0 1.5px #ffd99e;
+}
 .dock {
   position:absolute;
   bottom:var(--edge);
@@ -181,6 +219,7 @@
   .gd:not(.open) .gd-canvas { margin:0;height:100%;mask:none }
   .gd:not(.open) :is(.dock,h1,.summary,header > nav a) { display:none }
   .gd:not(.open) header { left:auto;padding:4px;border-radius:14px }
+  .gd:not(.open) .lighting-rigs { top:var(--edge) }
 }
 @media (min-width:961px) and (max-width:1190px) {
   .gd header,.gd header > nav { gap:8px }
@@ -213,6 +252,21 @@
   .motion label { gap:4px }
   .dock input { font-size:16px }
   .specimen button { padding-inline:10px }
+  .lighting-rigs {
+    top:172px;
+    left:var(--edge);
+    right:var(--edge);
+    justify-content:space-between;
+    padding:3px;
+  }
+  .gd .lighting-rigs button {
+    flex:1;
+    min-height:36px;
+    padding:6px 5px;
+    font-size:12.5px;
+    gap:4px;
+  }
+  .lighting-rigs .rig-dot { width:7px;height:7px }
   .gd .errors { z-index:2 }
 }
 @media (max-width:480px) {

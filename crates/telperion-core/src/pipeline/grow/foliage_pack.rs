@@ -218,6 +218,106 @@ fn allocate_conifer_spans(
     counts
 }
 
+#[cfg(feature = "geometry")]
+const ALLOMETRY_MIN: f64 = 0.88;
+#[cfg(feature = "geometry")]
+const ALLOMETRY_MAX: f64 = 1.12;
+
+/// Unnormalized sun-vs-shade leaf scale factor from local volumetric `sky_visibility`:
+/// tighter sun-leaves (`0.90x`) on exposed outer/upper tips (`sky_vis = 1.0`) and
+/// broader shade-leaves (`1.10x`) in sheltered interior (`sky_vis = 0.0`). Zero species branches.
+#[cfg(feature = "geometry")]
+#[inline]
+fn raw_shade_allometry(sky_vis: f64) -> f64 {
+    1.10 - 0.20 * sky_vis.clamp(0.0, 1.0)
+}
+
+/// Crown-wide RMS normalization factor for `raw_shade_allometry` so total modeled
+/// optical leaf area (`sum(sc^2)`) stays conserved and invariant to `prefix` thinning.
+#[cfg(feature = "geometry")]
+#[allow(clippy::too_many_arguments)]
+fn compute_allometry_norm(
+    tree: &crate::tree::Tree,
+    crown: &CarriedCrown,
+    counts: &[usize],
+    eff_raw: &[f64],
+    elem_area: f64,
+    elem_y_max: f64,
+    axis_length: f64,
+    sc_unit: f64,
+    round: f64,
+) -> f64 {
+    let min_sl = elem_y_max * 0.95;
+    let ramp_w = elem_y_max * 0.15;
+    let mut area_base = 0.0_f64;
+    let mut area_mod = 0.0_f64;
+    for (bi, b) in crown.bearers.iter().enumerate() {
+        let n_inst = counts[bi];
+        if n_inst == 0 || b.spans.is_empty() {
+            continue;
+        }
+        let sum_j2 = (n_inst as f64) * 1.0075;
+        let rel_sc = (eff_raw[bi] / (elem_area * sum_j2.max(1e-9)))
+            .sqrt()
+            .clamp(0.25, 32.0);
+        let raw_sc = sc_unit * rel_sc;
+        let needle_sc = sc_unit
+            * if rel_sc > 1.0 {
+                1.14 + 0.06 * (rel_sc - 1.0).sqrt()
+            } else {
+                1.10 + 0.04 * rel_sc
+            };
+        let base_sc = raw_sc * (1.0 - round) + needle_sc * round;
+        let mut sum_w = 0.0_f64;
+        let mut b_base = 0.0_f64;
+        let mut b_mod = 0.0_f64;
+        for sp in &b.spans {
+            let [start, end] = sp.endpoints(tree);
+            let span_world = start.distance(end);
+            let sl = span_world / sc_unit;
+            let len_ramp = if sl <= min_sl {
+                0.0
+            } else if sl >= min_sl + ramp_w {
+                1.0
+            } else {
+                (sl - min_sl) / ramp_w
+            };
+            let w_sp = sp.weight * ((1.0 - round) + round * len_ramp);
+            if w_sp <= 0.0 {
+                continue;
+            }
+            let shoot_world = elem_y_max * base_sc;
+            let fit_sc = if span_world > 0.0 && span_world < shoot_world {
+                (span_world / shoot_world).max(0.86)
+            } else {
+                1.0
+            };
+            let sc0 = base_sc * (1.0 - round * (1.0 - fit_sc)) * crown.season_leaf_scale;
+            let mid = start.lerp(end, 0.5);
+            let m = raw_shade_allometry(tree.sample_sky_visibility(mid));
+            let (s_base, s_mod) = if axis_length > 0.0 {
+                let cap = span_world / axis_length;
+                (sc0.min(cap), (sc0 * m).min(cap))
+            } else {
+                (sc0, sc0 * m)
+            };
+            sum_w += w_sp;
+            b_base += w_sp * s_base * s_base;
+            b_mod += w_sp * s_mod * s_mod;
+        }
+        if sum_w > 1e-12 {
+            let share = (n_inst as f64) / sum_w;
+            area_base += share * b_base;
+            area_mod += share * b_mod;
+        }
+    }
+    if area_mod > 1e-12 {
+        (area_base / area_mod).sqrt().clamp(0.86, 1.16)
+    } else {
+        1.0
+    }
+}
+
 /// Pack all carried cauline sprays into `Instances` quantized over `reference`.
 /// When `owners` is `Some`, records each instance's bearing `Tree` node index
 /// in exact lockstep (fallibly pre-reserved; zero cost when `None`).
@@ -306,6 +406,22 @@ pub fn place_carried_sprays(
         full_inst
     };
     let mut full_drawn = 0usize;
+    let has_sky = tree.has_sky_visibility();
+    let allom_norm = if has_sky {
+        compute_allometry_norm(
+            tree,
+            crown,
+            &counts,
+            &eff_raw,
+            elem_area,
+            elem_y_max,
+            axis_length,
+            sc_unit,
+            round,
+        )
+    } else {
+        1.0
+    };
     let mut instances = Instances::new(reference);
     if let Some(ref mut v) = owners {
         v.try_reserve_exact(total_inst).map_err(|_| Error::Memory {
@@ -321,6 +437,15 @@ pub fn place_carried_sprays(
             needed: (total_inst as u64)
                 .saturating_mul(std::mem::size_of::<crate::pipeline::foliage::Leaf>() as u64),
         })?;
+    if has_sky {
+        instances
+            .sky_visibility
+            .try_reserve_exact(total_inst)
+            .map_err(|_| Error::Memory {
+                store: "foliage sky visibility",
+                needed: total_inst as u64,
+            })?;
+    }
     let mut jitters: Vec<f64> = Vec::with_capacity(64);
     let mut cum_w: Vec<f64> = Vec::with_capacity(32);
     let min_sl = elem_y_max * 0.95;
@@ -457,14 +582,38 @@ pub fn place_carried_sprays(
             let mut sc = base_sc * j * span_fit * crown.season_leaf_scale;
             // Roundness blends the optical allocation. Attachment instead
             // depends on the actual axial extent, including mixed traits.
-            let f = if axis_length > 0.0 {
+            let (p, sky_vis) = if axis_length > 0.0 {
+                if has_sky {
+                    let v_mid = tree.sample_sky_visibility(start.lerp(end, 0.5));
+                    let allom = (allom_norm * raw_shade_allometry(v_mid))
+                        .clamp(ALLOMETRY_MIN, ALLOMETRY_MAX);
+                    sc *= allom;
+                }
                 sc = sc.min(span_world / axis_length);
                 let room = 1.0 - (sc * axis_length / span_world);
-                f_broad * room * (1.0 - round) + f_needle * round
+                let f_needle_fit = avail.min(room) * strat;
+                let f = f_broad * room * (1.0 - round) + f_needle_fit * round;
+                let p = start.lerp(end, f);
+                let sv = if has_sky {
+                    tree.sample_sky_visibility(p)
+                } else {
+                    1.0
+                };
+                (p, sv)
             } else {
-                f_broad * (1.0 - round) + f_needle * round
+                let f = f_broad * (1.0 - round) + f_needle * round;
+                let p = start.lerp(end, f);
+                let sv = if has_sky {
+                    let v = tree.sample_sky_visibility(p);
+                    let allom =
+                        (allom_norm * raw_shade_allometry(v)).clamp(ALLOMETRY_MIN, ALLOMETRY_MAX);
+                    sc *= allom;
+                    v
+                } else {
+                    1.0
+                };
+                (p, sv)
             };
-            let p = start.lerp(end, f);
             let axis = (end - start).normalized();
             let d_tw = [axis.x, -axis.z, axis.y];
             let flank = unit_or(cross([0.0, 0.0, 1.0], d_tw), unit_or(any_perp(d_tw), b.sd));
@@ -545,7 +694,11 @@ pub fn place_carried_sprays(
                 p.z as f32,
                 1.0,
             ];
-            instances.push(&m);
+            if has_sky {
+                instances.push_with_sky(&m, super::light::quantize_sky_visibility(sky_vis));
+            } else {
+                instances.push(&m);
+            }
             if let Some(ref mut v) = owners {
                 v.push(sp.node);
             }

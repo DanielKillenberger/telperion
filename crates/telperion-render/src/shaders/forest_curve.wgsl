@@ -49,6 +49,7 @@ struct Point {
     along: f32,
     normal: vec3<f32>,
     binormal: vec3<f32>,
+    sky_vis: f32,
 };
 
 @group(0) @binding(0) var<uniform> cfg: CurveFrameConfig;
@@ -118,8 +119,8 @@ fn rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
     return vec3<f32>(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
 }
 
-fn snorm24(w: u32) -> f32 {
-    return f32(bitcast<i32>(w << 8u) >> 8u) / 8388607.0;
+fn snorm23(w: u32) -> f32 {
+    return f32(bitcast<i32>(w << 9u) >> 9u) / 4194303.0;
 }
 
 fn sign_nonzero(x: f32) -> f32 {
@@ -127,8 +128,8 @@ fn sign_nonzero(x: f32) -> f32 {
 }
 
 fn unoctahedral(a: u32, b: u32) -> vec3<f32> {
-    var x = snorm24(a);
-    var y = snorm24(b);
+    var x = snorm23(a);
+    var y = snorm23(b);
     let z = 1.0 - abs(x) - abs(y);
     if (z < 0.0) {
         let ox = x;
@@ -140,19 +141,22 @@ fn unoctahedral(a: u32, b: u32) -> vec3<f32> {
 
 fn load_point(i: u32) -> Point {
     let b = i * POINT_WORDS;
+    let w3 = points[b + 3u];
     let w5 = points[b + 5u];
     let w6 = points[b + 6u];
     let w7 = points[b + 7u];
+    let sky5 = (w7 >> 28u) | ((w3 >> 31u) << 4u);
     var p: Point;
     p.centre = vec3<f32>(
         bitcast<f32>(points[b]),
         bitcast<f32>(points[b + 1u]),
         bitcast<f32>(points[b + 2u]),
     );
-    p.radius = bitcast<f32>(points[b + 3u]);
+    p.radius = bitcast<f32>(w3 & 0x7FFFFFFFu);
     p.along = bitcast<f32>(points[b + 4u]);
-    p.normal = unoctahedral(w5 & 0xFFFFFFu, (w5 >> 24u) | ((w6 & 0xFFFFu) << 8u));
-    p.binormal = unoctahedral((w6 >> 16u) | ((w7 & 0xFFu) << 16u), w7 >> 8u);
+    p.normal = unoctahedral(w5 & 0x7FFFFFu, (w5 >> 23u) | ((w6 & 0x3FFFu) << 9u));
+    p.binormal = unoctahedral((w6 >> 14u) | ((w7 & 0x1Fu) << 18u), (w7 >> 5u) & 0x7FFFFFu);
+    p.sky_vis = f32(sky5) * (1.0 / 31.0);
     return p;
 }
 
@@ -200,6 +204,7 @@ fn point_at_cut(low: Point, high: Point, cut: f32) -> Point {
     p.centre = mix(low.centre, high.centre, t);
     p.radius = mix(low.radius, high.radius, t);
     p.along = mix(low.along, high.along, t);
+    p.sky_vis = mix(low.sky_vis, high.sky_vis, t);
     return p;
 }
 
@@ -485,6 +490,7 @@ fn write_vertex(
     clear: bool,
     tree_id: u32,
     local_limb: u32,
+    sky_vis: f32,
 ) {
     let b = at * VERTEX_FLOATS;
     let on = pos + fell_slide * (fell_plane - pos.y);
@@ -502,7 +508,8 @@ fn write_vertex(
     // A cut's face carries its radius negated (`forest_wood.wgsl`).
     out_vertices[b + 8u] = select(radius, -radius, face);
     out_vertices[b + 9u] = bitcast<f32>(tree_id);
-    out_vertices[b + 10u] = bitcast<f32>(local_limb | fell_hinged);
+    let sky_u8 = u32(round(clamp(sky_vis, 0.0, 1.0) * 255.0)) & 0xFFu;
+    out_vertices[b + 10u] = bitcast<f32>((local_limb & 0xFFFFu) | (sky_u8 << 16u) | fell_hinged);
 }
 
 fn emit_ribbon_end(
@@ -549,9 +556,9 @@ fn emit_ribbon_end(
     let a_left = atan2(dot(n_left, p.binormal), dot(n_left, p.normal));
     let a_mid = atan2(dot(n_mid, p.binormal), dot(n_mid, p.normal));
     let a_right = atan2(dot(n_right, p.binormal), dot(n_right, p.normal));
-    write_vertex(v_at + 0u, p.centre - side * drawn_r, n_left, p.along, a_left, material_r, clear, tree_id, local_limb);
-    write_vertex(v_at + 1u, p.centre + facing * (drawn_r * 0.85), n_mid, p.along, a_mid, material_r, clear, tree_id, local_limb);
-    write_vertex(v_at + 2u, p.centre + side * drawn_r, n_right, p.along, a_right, material_r, clear, tree_id, local_limb);
+    write_vertex(v_at + 0u, p.centre - side * drawn_r, n_left, p.along, a_left, material_r, clear, tree_id, local_limb, p.sky_vis);
+    write_vertex(v_at + 1u, p.centre + facing * (drawn_r * 0.85), n_mid, p.along, a_mid, material_r, clear, tree_id, local_limb, p.sky_vis);
+    write_vertex(v_at + 2u, p.centre + side * drawn_r, n_right, p.along, a_right, material_r, clear, tree_id, local_limb, p.sky_vis);
 }
 
 fn emit_zipper(at: u32, a: u32, na: u32, b: u32, nb: u32) {
@@ -669,7 +676,7 @@ fn emit_ring_vertices(
         let d_width_ds = d_r_ds * prof + nr_eff * d_prof_ds;
         let nrm = normalize(rad * nw - around * d_width_dtheta - frame[2] * (nw * d_width_ds));
         let pos = p.centre + rad * w;
-        write_vertex(v_start + k, pos, nrm, p.along, angle, w, clear, tree_id, local_limb);
+        write_vertex(v_start + k, pos, nrm, p.along, angle, w, clear, tree_id, local_limb, p.sky_vis);
     }
 }
 
