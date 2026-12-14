@@ -11,6 +11,7 @@ use wgpu::util::DeviceExt;
 
 use crate::{
     device::Gpu,
+    ibl::Ibl,
     pass::{Depth, Surface},
     shaders,
     shadow::{Light, Shadow},
@@ -189,6 +190,9 @@ pub struct Scene {
     /// into `atmosphere.w` (fn-393): one over a forest's sculpted valley,
     /// nought everywhere else, which leaves every other frame as it was.
     scatter: f32,
+    /// The sky as light, which every group over a frame block binds
+    /// beside it and the frame bakes again when its row changed.
+    pub(crate) ibl: Ibl,
     layout: wgpu::BindGroupLayout,
     bind_group: wgpu::BindGroup,
     uniforms: crate::buffer::Owned,
@@ -257,29 +261,28 @@ impl Scene {
                 mapped_at_creation: false,
             },
         );
+        let [sky_map, sky_sampler] = Ibl::layout_entries();
         let layout = gpu
             .device
             .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("scene"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
+                entries: &[
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
                     },
-                    count: None,
-                }],
+                    sky_map,
+                    sky_sampler,
+                ],
             });
-        let bind_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("scene"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniforms.as_entire_binding(),
-            }],
-        });
+        let ibl = Ibl::new(gpu, &uniforms);
+        let bind_group = frame_group(gpu, &layout, &uniforms, &ibl, "scene");
         let organ_uniforms = crate::buffer::Owned::create(
             gpu,
             &wgpu::BufferDescriptor {
@@ -289,14 +292,7 @@ impl Scene {
                 mapped_at_creation: false,
             },
         );
-        let organ_bind_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("organ"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: organ_uniforms.as_entire_binding(),
-            }],
-        });
+        let organ_bind_group = frame_group(gpu, &layout, &organ_uniforms, &ibl, "organ");
 
         let shader = shaders::module(gpu, "scene", shaders::scene());
         // The room takes no selection, so the group between the light and the
@@ -360,6 +356,7 @@ impl Scene {
             foliage_prefix: 1.0,
             organ_prefix: 1.0,
             scatter: 0.0,
+            ibl,
             layout,
             bind_group,
             uniforms,
@@ -416,14 +413,7 @@ impl Scene {
         buffer: &wgpu::Buffer,
         label: &str,
     ) -> wgpu::BindGroup {
-        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some(label),
-            layout: &self.layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: buffer.as_entire_binding(),
-            }],
-        })
+        frame_group(gpu, &self.layout, buffer, &self.ibl, label)
     }
 
     /// The sun, sky and ground the next frame is drawn under.
@@ -634,6 +624,29 @@ impl Scene {
         }
     }
 }
+/// A frame block's group: the block, and the sky's light beside it.
+fn frame_group(
+    gpu: &Gpu,
+    layout: &wgpu::BindGroupLayout,
+    buffer: &wgpu::Buffer,
+    ibl: &Ibl,
+    label: &str,
+) -> wgpu::BindGroup {
+    let [sky_map, sky_sampler] = ibl.entries();
+    gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(label),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            },
+            sky_map,
+            sky_sampler,
+        ],
+    })
+}
+
 /// The box these vertices stand in.
 fn bounds_of(vertices: &[Vertex]) -> Bounds {
     let (mut low, mut high) = ([f32::MAX; 3], [f32::MIN; 3]);

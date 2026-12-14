@@ -9,6 +9,7 @@ use telperion_render::{
     TreePlacement, FIELD_OF_VIEW, STILL_FORMAT,
 };
 
+/// The stills' size unless `--size=WxH` states another.
 const STILL_SIZE: (u32, u32) = (1280, 720);
 const TIMING_SIZE: (u32, u32) = (1920, 1080);
 
@@ -162,10 +163,17 @@ fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let no_stills = args.iter().any(|a| a == "--no-stills");
     let out_arg = args.iter().find(|a| !a.starts_with("--"));
+    let still_size = match args.iter().find_map(|a| a.strip_prefix("--size=")) {
+        Some(stated) => stated
+            .split_once('x')
+            .and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)))
+            .ok_or("--size wants WxH")?,
+        None => STILL_SIZE,
+    };
     let out = if no_stills {
         None
     } else {
-        let dir = out_arg.ok_or("usage: forest_grove <out-dir> | --no-stills")?;
+        let dir = out_arg.ok_or("usage: forest_grove <out-dir> [--size=WxH] | --no-stills")?;
         let path = Path::new(dir);
         std::fs::create_dir_all(path).map_err(|e| e.to_string())?;
         Some(path.to_path_buf())
@@ -261,13 +269,13 @@ fn main() -> Result<(), String> {
     if let Some(out) = out.as_deref() {
         forest.set_tier_policy(TierPolicy::default());
         let still_est = forest
-            .render(&establishing, STILL_SIZE.0, STILL_SIZE.1)
+            .render(&establishing, still_size.0, still_size.1)
             .map_err(|e| e.to_string())?;
         write_png(&out.join("grove-establishing-tiered.png"), &still_est)
             .map_err(|e| e.to_string())?;
 
         let still_wide = forest
-            .render(&wide, STILL_SIZE.0, STILL_SIZE.1)
+            .render(&wide, still_size.0, still_size.1)
             .map_err(|e| e.to_string())?;
         write_png(&out.join("grove-wide-tiered.png"), &still_wide).map_err(|e| e.to_string())?;
 
@@ -277,7 +285,7 @@ fn main() -> Result<(), String> {
             ..TierPolicy::default()
         });
         let still_wide_hero = forest
-            .render(&wide, STILL_SIZE.0, STILL_SIZE.1)
+            .render(&wide, still_size.0, still_size.1)
             .map_err(|e| e.to_string())?;
         write_png(&out.join("grove-wide-all-hero.png"), &still_wide_hero)
             .map_err(|e| e.to_string())?;
@@ -287,7 +295,7 @@ fn main() -> Result<(), String> {
         forest.set_scene(scene(0.65));
         forest.set_wind_time(1.8);
         let still_wind = forest
-            .render(&establishing, STILL_SIZE.0, STILL_SIZE.1)
+            .render(&establishing, still_size.0, still_size.1)
             .map_err(|e| e.to_string())?;
         write_png(&out.join("grove-establishing-wind.png"), &still_wind)
             .map_err(|e| e.to_string())?;

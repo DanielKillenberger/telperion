@@ -138,6 +138,14 @@ struct Uniforms {
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
+/// The sky as light: the scene's sky and the ground under it, baked into a
+/// cube whose levels run from a mirror's view to diffuse light (`ibl.rs`).
+@group(0) @binding(1) var sky_map: texture_cube<f32>;
+@group(0) @binding(2) var sky_sampler: sampler;
+
+/// The cube's sharpest face in texels, and its last level, the diffuse one.
+const SKY_FACE = 64u;
+const SKY_ROUGHEST = 3.0;
 
 @group(2) @binding(0) var shadow_map: texture_depth_2d;
 @group(2) @binding(1) var shadow_sampler: sampler_comparison;
@@ -228,11 +236,25 @@ fn veil(world: vec3f) -> vec3f {
     return airlight(delta/d,d);
 }
 
+/// The diffuse light a surface of this normal takes from the scene round
+/// it: the sky's radiance weighted by the cosine about the normal, brighter
+/// toward the sun's side, and the sunlit ground's bounce from below.
+fn ibl_diffuse(n: vec3<f32>) -> vec3<f32> {
+    return textureSampleLevel(sky_map, sky_sampler, n, SKY_ROUGHEST).rgb;
+}
+
+/// What a surface of this roughness mirrors along `r`: the scene itself at
+/// nought, gathered through a wider cone as it roughens, and the diffuse
+/// light at one. The sun's disc is not in it; its highlight is the key's.
+fn ibl_specular(r: vec3<f32>, roughness: f32) -> vec3<f32> {
+    let level = clamp(roughness, 0.0, 1.0) * SKY_ROUGHEST;
+    return textureSampleLevel(sky_map, sky_sampler, r, level).rgb;
+}
+
 /// What a surface of this normal takes from everything that is not the sun:
 /// the sky over it, and what the ground throws back under it.
 fn ambient(n: vec3<f32>) -> vec3<f32> {
-    let sky = 0.5 * (u.sky_zenith.rgb + u.sky_horizon.rgb);
-    return mix(u.ground_colour.rgb * sky, sky, 0.5 + 0.5 * n.y);
+    return ibl_diffuse(n);
 }
 
 /// How deep a point stands inside the crown: one at the centre of the
@@ -246,8 +268,7 @@ fn depth_in_crown(position: vec3<f32>) -> f32 {
     return 1.0 - clamp(length(offset), 0.0, 1.0);
 }
 
-// Only the sky hemisphere is hidden by the crown. Keeping ambient() intact
-// preserves the original arithmetic exactly for rows with zero occlusion.
+// Only the sky hemisphere is hidden by the crown.
 fn occluded_ambient(n: vec3<f32>, depth: f32) -> vec3<f32> {
     let sky = 0.5 * (u.sky_zenith.rgb + u.sky_horizon.rgb);
     return ambient(n) - sky * (0.5 + 0.5 * n.y) * u.bark_colour_detail.w * depth;
@@ -275,18 +296,12 @@ fn relief_normal(n: vec3<f32>, world: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
     return normalize(mix(n, perturbed, smoothstep(0.0, 0.6, facing)));
 }
 
-/// Linear radiance to a value a display can hold: Narkowicz's fit of the ACES
-/// curve, which rolls a sun of radiance three into white instead of clipping
-/// the whole lit side of the tree to it. The target encodes sRGB on the way
-/// out, so nothing here applies a gamma of its own.
-///
-/// The fit is of the curve with the standard exposure already in it, so the
-/// frame is stopped down by that same exposure first; without it a bark of
-/// reflectance 0.15 in full sun comes back the colour of sand.
+/// A lit stage's radiance on its way to the frame. The frame is a float
+/// picture and the one post pass rolls it into the display's range
+/// (`hdr_post.wgsl`), so nothing is toned here: radiance passes through,
+/// with only a negative channel clamped away.
 fn tone(colour: vec3<f32>) -> vec3<f32> {
-    let c = max(colour, vec3<f32>(0.0)) * 0.6;
-    let mapped = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
-    return clamp(mapped, vec3<f32>(0.0), vec3<f32>(1.0));
+    return max(colour, vec3<f32>(0.0));
 }
 
 /// Two unrelated values in 0..1 from one identity, by integer hash. The
@@ -449,28 +464,50 @@ fn smooth_share(share: f32) -> f32 {
     return x - 0.05 - 5.0 * over * over;
 }
 
-/// The sky's radiance along a direction: the horizon's colour rising into the
-/// zenith's, and round the sun a glow in the sun's own colour, a broad halo
-/// under a tight one, as a multiple of the sun the row states. A glow of
-/// nought is the plain gradient. Below the horizon the sky is the horizon,
-/// which is what the far floor fades into, so the skyline draws no seam.
-fn sky_radiance(direction: vec3<f32>) -> vec3<f32> {
-    // The square root pulls the horizon's colour up off the skyline, which is
-    // how a sky reads: most of its change is in the first few degrees.
-    let height = sqrt(clamp(direction.y, 0.0, 1.0));
-    let gradient = mix(u.sky_horizon.rgb, u.sky_zenith.rgb, height);
-    return gradient + sun_glow_radiance(direction);
+/// The air a ray crosses on its way out of the atmosphere, in the air
+/// straight up: one at the zenith and about forty along the horizon
+/// (Rozenberg's fit to the curved atmosphere).
+fn air_mass(height: f32) -> f32 {
+    let y = clamp(height, 0.0, 1.0);
+    return 1.0 / (y + 0.025 * exp(-11.0 * y));
 }
 
-/// The glow round the sun, a broad halo under a tight one, as a multiple of
-/// the sun the row states.
+/// How far a sky colour has turned from the zenith's to the horizon's along
+/// a ray this high: the air's scattered light saturating as the ray crosses
+/// more of it, so most of the change is in the last few degrees.
+const RAYLEIGH_DEPTH = 0.1;
+/// The share of the sky's light scattered once, which keeps the Rayleigh
+/// phase's shape; the rest has been scattered round until it has none.
+const RAYLEIGH_SINGLE = 0.5;
+/// The haze's forward lean (Henyey and Greenstein's g) and how much of the
+/// sun a glow of one throws at its peak.
+const MIE_LEAN = 0.76;
+const MIE_SHARE = 0.045;
+
+/// The sky's radiance along a direction, shaped by the air and coloured by
+/// the row: Rayleigh scatter turning the row's zenith into its horizon with
+/// the air crossed, darkest a quarter turn from the sun as its phase has
+/// it, and the haze's glow round the sun over that. Below the horizon the
+/// sky is the horizon, which is what the far floor fades into, so the
+/// skyline draws no seam. The row's zenith is the sky straight up.
+fn sky_radiance(direction: vec3<f32>) -> vec3<f32> {
+    let depth = 1.0 - exp(-RAYLEIGH_DEPTH * (air_mass(direction.y) - 1.0));
+    let gradient = mix(u.sky_zenith.rgb, u.sky_horizon.rgb, depth);
+    let cosine = dot(direction, u.sun_direction.xyz);
+    let overhead = u.sun_direction.y;
+    let phase = (1.0 + cosine * cosine) / (1.0 + overhead * overhead);
+    return gradient * mix(1.0, phase, RAYLEIGH_SINGLE) + sun_glow_radiance(direction);
+}
+
+/// The glow round the sun: sunlight the haze throws forward (Mie scatter,
+/// as Henyey and Greenstein have it), a tight aureole on a broad skirt, as a
+/// multiple of the sun the row states. A glow of nought is none.
 fn sun_glow_radiance(direction: vec3<f32>) -> vec3<f32> {
-    // Powers as products, so a direction facing away from the sun is a
-    // clean nought and never a power of nought.
-    let facing = max(dot(direction, u.sun_direction.xyz), 0.0);
-    let broad = facing * facing * facing;
-    let tight = broad * broad * broad * broad * broad * broad * broad * broad;
-    return u.sun.rgb * (u.atmosphere.x * (0.03 * broad + 0.08 * tight));
+    let g = MIE_LEAN;
+    let cosine = dot(direction, u.sun_direction.xyz);
+    let d = max(1.0 + g * g - 2.0 * g * cosine, 1e-4);
+    let forward = (1.0 - g * g) / (12.566371 * d * sqrt(d));
+    return u.sun.rgb * (u.atmosphere.x * MIE_SHARE * forward);
 }
 
 /// The clear blue of a valley's mid sky (fn-393): the row's zenith opened
@@ -481,24 +518,31 @@ fn valley_cerulean() -> vec3<f32> {
     return mix(z, z * vec3<f32>(3.2, 2.3, 1.35), blue);
 }
 
-/// A broad reflection of the scene, without the solar disc (the direct
-/// highlight accounts for it). Rough surfaces widen the horizon and
-/// approach the diffuse hemisphere. The creek mirror uses the same sky.
+/// The valley's clear sky (fn-393): the row's horizon at the skyline, so
+/// the haze below it draws no seam, held only through a thin luminous
+/// apricot ribbon (y 0 to 0.045) and opening fast into a clean alpine
+/// cerulean by y 0.14 (about 8 degrees), deepening to the zenith overhead.
+/// The blend runs in log space, so gold and blue meet as a soft blue rather
+/// than a muddy grey; an aerial view looking down still sees blue over the
+/// ridges. The valley's sky draws it and the sky's baked light holds it.
+fn valley_gradient(direction: vec3<f32>) -> vec3<f32> {
+    let y = clamp(direction.y, 0.0, 1.0);
+    let horizon = max(u.sky_horizon.rgb, vec3<f32>(1e-4));
+    let cerulean = max(valley_cerulean(), vec3<f32>(1e-4));
+    let up = smoothstep(0.03, 0.14, y);
+    let open = exp(mix(log(horizon), log(cerulean), up));
+    let high = mix(open, u.sky_zenith.rgb, 0.85 * smoothstep(0.32, 1.0, y));
+    let band = smoothstep(0.0, 0.012, y) * (1.0 - smoothstep(0.025, 0.045, y));
+    let apricot = horizon * vec3<f32>(1.08, 0.88, 0.64);
+    return mix(high, apricot, 0.6 * band) + sun_glow_radiance(direction);
+}
+
+/// A reflection of the scene along `dir`, without the solar disc (the
+/// direct highlight accounts for it): the sky's baked light, the scene
+/// itself on a polished surface and the diffuse hemisphere on a rough one.
+/// The creek's mirror and a leaf's polished underside read the same sky.
 fn valley_env_radiance(dir: vec3<f32>, roughness: f32) -> vec3<f32> {
-    let blur = clamp(roughness * roughness, 0.0, 1.0);
-    let y = clamp(dir.y, 0.0, 1.0);
-    let mid = mix(u.sky_zenith.rgb, valley_cerulean(), u.atmosphere.w);
-    let sky = mix(u.sky_horizon.rgb, mix(mid, u.sky_zenith.rgb, y), sqrt(y));
-    let span = 0.035 + 0.55 * blur;
-    let open = smoothstep(-span, span, dir.y);
-    let floor_light = u.ground_colour.rgb * (0.5 * (u.sky_horizon.rgb + mid));
-    // Below a low sun a longer path through the atmosphere warms the
-    // reflection. Keep this broad band out of the direct solar highlight.
-    let horizon = (1.0 - smoothstep(0.0, 0.45, y)) * (1.0 - u.sun_direction.y);
-    let glow = sun_glow_radiance(dir) * (vec3<f32>(1.0)
-        + vec3<f32>(2.8, 1.1, 0.0) * (horizon * u.atmosphere.w));
-    let radiance = mix(floor_light, sky + glow, open);
-    return mix(radiance, ambient(dir), blur);
+    return ibl_specular(dir, roughness);
 }
 
 /// The low sun's forward scatter in the air between the eye and a far

@@ -75,7 +75,9 @@ fn light_is_seekable_and_each_term_changes_the_picture() {
         Err(telperion_render::RenderError::Scene(_))
     ));
 
-    // A float target can carry the unlit tree without supporting additive blending.
+    // A float target that cannot blend carries the tree with its dew as well
+    // as without: the dew is added in the renderer's own float picture, and
+    // the target takes only the finished frame.
     let mut float = Renderer::with_samples(gpu, wgpu::TextureFormat::Rgba32Float, 1);
     float.submit(&tree).unwrap();
     let frame = telperion_render::Frame::new(&float, "float", (32, 32));
@@ -83,7 +85,7 @@ fn light_is_seekable_and_each_term_changes_the_picture() {
     assert_eq!(float.frame_error(), None);
     float.set_family(&family);
     float.draw(&camera, (32, 32), frame.target());
-    assert!(float.frame_error().unwrap().contains("dew"));
+    assert_eq!(float.frame_error(), None);
 }
 
 #[test]

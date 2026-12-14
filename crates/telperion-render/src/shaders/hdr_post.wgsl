@@ -1,0 +1,165 @@
+// The one way a frame leaves the renderer: the scene's linear radiance, read
+// from the float picture every lit pass drew into, takes a soft glow from
+// whatever in it outshines a lit white surface, is rolled into the display's
+// range by AgX, and is written to the caller's target. Every pass is one
+// triangle over the whole target. The clay room passes through untouched.
+
+struct PostParams {
+    /// One source texel in uv, and the blur's direction.
+    texel: vec4<f32>,
+    /// Exposure, glow threshold, glow knee, glow strength.
+    light: vec4<f32>,
+    /// How far the frame is tone mapped (nought is the clay room, exact),
+    /// whether the target wants sRGB written by hand, vignette, cinema grade.
+    grade: vec4<f32>,
+};
+
+@group(0) @binding(0) var source_tex: texture_2d<f32>;
+@group(0) @binding(1) var glow_tex: texture_2d<f32>;
+@group(0) @binding(2) var post_sampler: sampler;
+@group(0) @binding(3) var<uniform> params: PostParams;
+
+struct PostVarying {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+};
+
+@vertex
+fn vertex(@builtin(vertex_index) index: u32) -> PostVarying {
+    let x = f32((index << 1u) & 2u);
+    let y = f32(index & 2u);
+    var out: PostVarying;
+    out.clip = vec4<f32>(2.0 * x - 1.0, 1.0 - 2.0 * y, 0.0, 1.0);
+    out.uv = vec2<f32>(x, y);
+    return out;
+}
+
+fn post_source(uv: vec2<f32>) -> vec3<f32> {
+    return textureSampleLevel(source_tex, post_sampler, uv, 0.0).rgb;
+}
+
+fn post_luma(colour: vec3<f32>) -> f32 {
+    return dot(colour, vec3<f32>(0.2126, 0.7152, 0.0722));
+}
+
+/// The light above the threshold, and none at or below it: the sun's disc,
+/// its halo, a glint on water or wax, a white petal in full sun. The four
+/// taps are weighted down by their own brightness, so one burning pixel
+/// does not flicker as a whole glowing block.
+@fragment
+fn extract(in: PostVarying) -> @location(0) vec4<f32> {
+    let o = params.texel.xy;
+    var sum = vec3<f32>(0.0);
+    var total = 0.0;
+    for (var i = 0u; i < 4u; i++) {
+        let corner = vec2<f32>(f32(i & 1u), f32(i >> 1u)) * 2.0 - 1.0;
+        let tap = min(post_source(in.uv + corner * o), vec3<f32>(64.0));
+        let weight = 1.0 / (1.0 + post_luma(tap));
+        sum += tap * weight;
+        total += weight;
+    }
+    let colour = sum / total;
+    let bright = post_luma(colour);
+    let knee = max(params.light.z, 1e-4);
+    let over = max(bright - params.light.y, 0.0);
+    let soft = min(over, 2.0 * knee);
+    let kept = max(soft * soft / (4.0 * knee), over - knee);
+    return vec4<f32>(colour * (kept / max(bright, 1e-4)), 1.0);
+}
+
+fn post_pair(uv: vec2<f32>, offset: vec2<f32>, weight: f32) -> vec3<f32> {
+    return (post_source(uv + offset) + post_source(uv - offset)) * weight;
+}
+
+/// Nine Gaussian taps along `texel.zw`, one texel apart.
+@fragment
+fn blur(in: PostVarying) -> @location(0) vec4<f32> {
+    let along = params.texel.xy * params.texel.zw;
+    var sum = post_source(in.uv) * 0.2270270270;
+    sum += post_pair(in.uv, along, 0.1945945946);
+    sum += post_pair(in.uv, along * 2.0, 0.1216216216);
+    sum += post_pair(in.uv, along * 3.0, 0.0540540541);
+    sum += post_pair(in.uv, along * 4.0, 0.0162162162);
+    return vec4<f32>(sum, 1.0);
+}
+
+// AgX (Troy Sobotka), in the sRGB-primaries form of Benjamin Wrensch's
+// minimal implementation: an inset that pulls every colour a little toward
+// grey before the curve, so a bright saturated leaf or petal rolls toward
+// white along its own hue instead of clipping to a neon primary, and the
+// outset that gives the chroma back after it.
+const AGX_INSET = mat3x3<f32>(
+    0.842479062253094, 0.0423282422610123, 0.0423756549057051,
+    0.0784335999999992, 0.878468636469772, 0.0784336,
+    0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+const AGX_OUTSET = mat3x3<f32>(
+    1.19687900512017, -0.0528968517574562, -0.0529716355144438,
+    -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+    -0.0989611768448433, -0.0989611768448433, 1.15107367264116);
+/// The stops below and above middle grey the curve spans.
+const AGX_MIN_EV = -12.47393;
+const AGX_MAX_EV = 4.026069;
+/// The look laid over the base curve, which on its own is flat: a little
+/// contrast and the saturation the inset took, so foliage reads as green as
+/// it is lit. Fitted by eye on the four Studio species (2026-12-14).
+const AGX_CONTRAST = 1.35;
+const AGX_SATURATION = 1.5;
+
+/// The sigmoid, as a sixth-order fit over the log-encoded 0..1.
+fn agx_curve(x: vec3<f32>) -> vec3<f32> {
+    let x2 = x * x;
+    let x4 = x2 * x2;
+    return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x
+        + 0.4298 * x2 + 0.1191 * x - 0.00232;
+}
+
+/// Linear radiance to linear display light in 0..1.
+fn agx(radiance: vec3<f32>) -> vec3<f32> {
+    let inset = AGX_INSET * max(radiance, vec3<f32>(0.0));
+    let stops = clamp(log2(max(inset, vec3<f32>(1e-10))), vec3<f32>(AGX_MIN_EV),
+        vec3<f32>(AGX_MAX_EV));
+    let curved = agx_curve((stops - AGX_MIN_EV) / (AGX_MAX_EV - AGX_MIN_EV));
+    let shaped = pow(max(curved, vec3<f32>(0.0)), vec3<f32>(AGX_CONTRAST));
+    let grey = post_luma(shaped);
+    let look = grey + AGX_SATURATION * (shaped - grey);
+    let display = AGX_OUTSET * look;
+    return pow(clamp(display, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(2.2));
+}
+
+/// The cinema grade (fn-393), over the display's own range: a gentle
+/// S-curve in a perceptual space, warmth in the sunlit midtones that leaves
+/// cool mist and deep shade alone, and none of either at an amount of nought.
+fn cinema(colour: vec3<f32>, amount: f32) -> vec3<f32> {
+    let p = sqrt(colour);
+    let curved = p * p * (vec3<f32>(3.0) - 2.0 * p);
+    let graded = mix(p, curved, 0.095 * amount);
+    let warm = smoothstep(0.0, 0.16, colour.r - colour.b);
+    let middle = smoothstep(0.05, 0.24, colour.r) * (1.0 - smoothstep(0.46, 0.88, colour.r));
+    return graded * graded
+        * (vec3<f32>(1.0) + vec3<f32>(0.048, 0.011, -0.045) * (warm * middle * amount));
+}
+
+/// What a target that does not encode sRGB itself has to be handed.
+fn srgb_encode(linear: vec3<f32>) -> vec3<f32> {
+    let low = linear * 12.92;
+    let high = 1.055 * pow(max(linear, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
+    return select(high, low, linear <= vec3<f32>(0.0031308));
+}
+
+/// The frame with its glow laid over it, tone mapped and graded.
+@fragment
+fn composite(in: PostVarying) -> @location(0) vec4<f32> {
+    let scene = post_source(in.uv);
+    var colour = scene;
+    if (params.grade.x > 0.0) {
+        let glow = textureSampleLevel(glow_tex, post_sampler, in.uv, 0.0).rgb;
+        colour = agx((scene + glow * params.light.w) * params.light.x);
+        colour = cinema(colour, params.grade.w);
+        let d = in.uv - vec2<f32>(0.5);
+        colour *= 1.0 - params.grade.z * 2.0 * dot(d, d);
+    }
+    if (params.grade.y > 0.5) {
+        colour = srgb_encode(clamp(colour, vec3<f32>(0.0), vec3<f32>(1.0)));
+    }
+    return vec4<f32>(colour, 1.0);
+}

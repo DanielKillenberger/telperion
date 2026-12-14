@@ -69,7 +69,7 @@ impl Scene {
                 .map(|(reference, radius)| {
                     (&*self.organ_uniforms, reference, radius, self.organ_prefix)
                 });
-        write_tree_uniforms(
+        let sky = write_tree_uniforms(
             gpu,
             &self.uniforms,
             organ_dst,
@@ -79,6 +79,7 @@ impl Scene {
             light,
             view,
         );
+        self.ibl.refresh(gpu, sky);
     }
 
     /// Writes the same frame's block into another buffer, from another eye
@@ -140,7 +141,8 @@ impl Scene {
     }
 }
 
-/// Packs and writes one tree's scene uniform buffer (and optional organ buffer).
+/// Packs and writes one tree's scene uniform buffer (and optional organ
+/// buffer), and returns what of it the sky's baked light depends on.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn write_tree_uniforms(
     gpu: &Gpu,
@@ -151,8 +153,16 @@ pub(crate) fn write_tree_uniforms(
     viewport: (u32, u32),
     light: &Light,
     view: View,
-) {
+) -> crate::ibl::Key {
     let mut uniforms = build_uniforms(input, camera, viewport, light, view);
+    let sky = [
+        uniforms.sky_zenith,
+        uniforms.sky_horizon,
+        uniforms.ground_colour,
+        uniforms.sun,
+        uniforms.sun_direction,
+        uniforms.atmosphere,
+    ];
     if input.mask {
         // The clay room unlit and black: nothing but the flowers shows.
         uniforms.clay = [0.0, 0.0, 0.0, uniforms.clay[3]];
@@ -171,6 +181,7 @@ pub(crate) fn write_tree_uniforms(
         gpu.queue
             .write_buffer(organ_buf, 0, bytemuck::bytes_of(&organ));
     }
+    sky
 }
 
 fn build_uniforms(

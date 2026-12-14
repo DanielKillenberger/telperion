@@ -313,7 +313,7 @@ impl ForestRenderer {
                         &self.scene,
                         self.csm.layout(),
                         &self.batch,
-                        self.surface(),
+                        self.hdr.surface(),
                     ),
                 };
                 if self.terrain_pipelines.is_none() {
@@ -323,7 +323,7 @@ impl ForestRenderer {
                         self.csm.layout(),
                         mirror.layout(),
                         &self.batch,
-                        self.surface(),
+                        self.hdr.surface(),
                     ));
                 }
                 self.reflection = Some(mirror);

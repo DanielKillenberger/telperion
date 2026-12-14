@@ -40,24 +40,6 @@ fn valley_layer(direction: vec3<f32>, height: f32) -> vec2<f32> {
     return direction.xz * (height / (direction.y + 0.16));
 }
 
-/// The valley's clear sky: the row's horizon at the skyline, so the haze
-/// below it draws no seam, held only through a thin luminous apricot
-/// ribbon (y 0 to 0.045) and opening fast into a clean alpine cerulean by
-/// y 0.14 (about 8 degrees), deepening to the zenith overhead. The blend
-/// runs in log space, so gold and blue meet as a soft blue rather than a
-/// muddy grey; an aerial view looking down still sees blue over the ridges.
-fn valley_gradient(direction: vec3<f32>) -> vec3<f32> {
-    let y = clamp(direction.y, 0.0, 1.0);
-    let horizon = max(u.sky_horizon.rgb, vec3<f32>(1e-4));
-    let cerulean = max(valley_cerulean(), vec3<f32>(1e-4));
-    let up = smoothstep(0.03, 0.14, y);
-    let open = exp(mix(log(horizon), log(cerulean), up));
-    let high = mix(open, u.sky_zenith.rgb, 0.85 * smoothstep(0.32, 1.0, y));
-    let band = smoothstep(0.0, 0.012, y) * (1.0 - smoothstep(0.025, 0.045, y));
-    let apricot = horizon * vec3<f32>(1.08, 0.88, 0.64);
-    return mix(high, apricot, 0.6 * band) + sun_glow_radiance(direction);
-}
-
 /// Value noise over octaves about one half, each turned off the last one's
 /// grid; octaves past the second keep `fine` of themselves, so a far layer
 /// whose pixels span many cells settles to its broad shapes.

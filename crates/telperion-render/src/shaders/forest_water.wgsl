@@ -64,18 +64,6 @@ fn terrain_ripple(place: vec2<f32>, time: f32, texel: f32, current: f32) -> vec3
     return vec3<f32>(slope, focus);
 }
 
-/// Back from the tone curve to radiance, for the mirror's picture, which was
-/// drawn through `tone`: the curve's quadratic solved for its input, held
-/// short of white where the curve flattens out.
-fn terrain_untone(display: vec3<f32>) -> vec3<f32> {
-    let y = clamp(display, vec3<f32>(0.0), vec3<f32>(0.985));
-    let a = 2.43 * y - 2.51;
-    let b = 0.59 * y - 0.03;
-    let c = 0.14 * y;
-    let root = sqrt(max(b * b - 4.0 * a * c, vec3<f32>(0.0)));
-    return ((-b - root) / (2.0 * a)) / 0.6;
-}
-
 /// What the creek mirrors along `mirrored`: the valley's own reflected
 /// picture where one was drawn this frame, read at this pixel and nudged by
 /// the ripples by at most 0.018 of the frame, `calm` less near the shore
@@ -106,7 +94,7 @@ fn terrain_mirror(clip: vec2<f32>, slope: vec2<f32>, mirrored: vec3<f32>, shade:
     } else {
         seen = textureSampleLevel(reflection_tex, reflection_sampler, uv, 0.0).rgb;
     }
-    return select(guess, terrain_untone(seen), reflection_info.z > 0.5);
+    return select(guess, seen, reflection_info.z > 0.5);
 }
 
 /// Rounded stones in displaced, staggered gravel runs. Projecting the
