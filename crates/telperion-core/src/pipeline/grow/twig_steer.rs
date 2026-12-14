@@ -62,16 +62,24 @@ const LEVEL_RADIUS: f64 = 1.2 / TURN_RATE;
 /// to the steepest slope that can, and swung towards `from` until the
 /// turn is within `TURN_RATE`. The slope allowed grows smoothly to plumb
 /// a radius and an internode over the clearance, where this is dormant.
+///
+/// Only a shoot born under the clearance is ever under it. It rises to
+/// the clearance within the internode, plumb where that is too short:
+/// its launch heading is no wood, so no turn is spared for it.
 pub(super) fn level_off(origin: V3, from: V3, to: V3, ds: f64) -> V3 {
     let height = origin[2] - CLEARANCE;
-    let reach = LEVEL_RADIUS.hypot_fixed(ds);
     if height >= LEVEL_RADIUS + ds {
         return to;
     }
-    // The slope whose level-off arc, begun at this internode's end, just
-    // touches the clearance. Under it the shoot rises as steeply as an arc.
-    let x = ((height - LEVEL_RADIUS) / reach).max(-1.0);
-    let floor_z = -(LEVEL_RADIUS * (1.0 - x * x).sqrt() + ds * x) / reach;
+    let floor_z = if height < 0.0 {
+        (-height / ds).min(1.0)
+    } else {
+        // The slope whose level-off arc, begun at this internode's end,
+        // just touches the clearance: level on it, plumb where dormant.
+        let reach = LEVEL_RADIUS.hypot_fixed(ds);
+        let x = (height - LEVEL_RADIUS) / reach;
+        -(LEVEL_RADIUS * (1.0 - x * x).sqrt() + ds * x) / reach
+    };
     if to[2] >= floor_z {
         return to;
     }
@@ -321,6 +329,55 @@ mod tests {
                 lowest = lowest.min(p[2]);
             }
             assert!(lowest < CLEARANCE + 0.03, "{ds} m: stays {lowest:.3} m up");
+        }
+    }
+
+    /// A shoot born under the clearance, level or heading down, ends its
+    /// first internode on the clearance where that is long enough and
+    /// grows plumb where not. Every internode after turns no more than
+    /// wood does, and none ends under the clearance once it is reached.
+    #[test]
+    fn a_shoot_born_under_the_clearance_rises_to_it() {
+        let launches = [
+            [1.0, 0.0, 0.0],
+            unit_or([0.5, 0.0, -0.866], [1.0, 0.0, 0.0]),
+        ];
+        for (ds, depth) in [
+            (0.17, 0.075),
+            (0.17, 0.2),
+            (0.06, 0.01),
+            (0.3, 0.2),
+            (0.5, 0.2),
+        ] {
+            for launch in launches {
+                let born = [0.0, 0.0, CLEARANCE - depth];
+                let first = level_off(born, launch, launch, ds);
+                assert!((norm(first) - 1.0).abs() < 1e-12);
+                let rise = (depth / ds).min(1.0);
+                assert!((first[2] - rise).abs() < 1e-12, "{ds} m at {depth} m under");
+                let (mut p, mut d) = (add(born, scale(first, ds)), first);
+                for _ in 0..40 {
+                    let reached = p[2] >= CLEARANCE - 1e-9;
+                    let want = unit_or([1.0, 0.0, -3.0], d);
+                    let next = level_off(p, d, ease_turn(d, want, ds), ds);
+                    assert!(
+                        turn(d, next) <= TURN_RATE * ds + 1e-9,
+                        "{ds} m at {:.3} m",
+                        p[2]
+                    );
+                    p = add(p, scale(next, ds));
+                    d = next;
+                    assert!(
+                        !reached || p[2] >= CLEARANCE - 1e-9,
+                        "{ds} m: back to {:.4}",
+                        p[2]
+                    );
+                }
+                assert!(
+                    p[2] >= CLEARANCE - 1e-9,
+                    "{ds} m, {depth} m under: never up"
+                );
+            }
         }
     }
 

@@ -2881,9 +2881,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
-    "site": ". max ( - 1 . 0 )",
+    "site": ". min ( 1 . 0 )",
     "classification": "numeric",
-    "reason": "Under the ground clearance a shoot rises no steeper than its level-off arc; the square root beside it needs the ratio inside the unit interval (organic-sympodial-twigs R1)."
+    "reason": "A shoot born under the ground clearance rises at the slope that ends its internode on the clearance; a slope is a sine and stops at plumb (organic-sympodial-twigs R1)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
