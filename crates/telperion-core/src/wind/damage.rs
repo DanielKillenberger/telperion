@@ -522,7 +522,7 @@ pub(super) fn apply_strike(
 /// Computes the tight oriented-box half-extents `(half_along, half_across)` for
 /// a branch cut at cross-section `radius`, kept small on thin twigs so it severs
 /// only the struck branch without clipping the trunk or distant boughs.
-pub fn branch_cut_extents(radius: f32) -> (f32, f32) {
+fn branch_cut_extents(radius: f32) -> (f32, f32) {
     let half_along = (radius * 1.6).max(0.025);
     let half_across = (radius * 1.8).max(0.025);
     (half_along, half_across)

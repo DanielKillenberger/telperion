@@ -18,6 +18,7 @@ extern "C" {
 
 #define TELPERION_ABI_VERSION 1u
 #define TELPERION_LIMB_NONE 0xFFFFFFFFu
+#define TELPERION_CUT_MAX_PLANES 8u
 
 /* Organ flags on TelperionFoliageInstance::organ_flag */
 #define TELPERION_ORGAN_LEAF 0u
@@ -35,7 +36,8 @@ typedef enum TelperionStatus {
 
 typedef enum TelperionCutRegionKind {
     TELPERION_CUT_HALF_SPACE = 0,
-    TELPERION_CUT_ORIENTED_BOX = 1
+    TELPERION_CUT_ORIENTED_BOX = 1,
+    TELPERION_CUT_PLANES = 2
 } TelperionCutRegionKind;
 
 typedef enum TelperionFractureKind {
@@ -63,12 +65,15 @@ typedef struct TelperionObstacle {
     float attenuation;
 } TelperionObstacle;
 
-/* Convex cut region applied to GrowthSession (half-space or oriented box). */
+/* Convex cut region applied to GrowthSession (half-space, oriented box, or explicit planes). */
 typedef struct TelperionCutRegion {
-    uint32_t kind;          /* TelperionCutRegionKind */
-    float origin[3];        /* Plane point (half-space) or center (oriented box), Y-up m */
-    float normal[3];        /* Outward plane normal (half-space) or box axis U */
-    float half_extents[3];  /* Oriented box half-extents (along U, across V, across W) */
+    uint32_t kind;                                      /* TelperionCutRegionKind */
+    float origin[3];                                    /* Plane point (half-space) or center (oriented box), Y-up m */
+    float normal[3];                                    /* Outward plane normal (half-space) or box axis U */
+    float half_extents[3];                              /* Oriented box half-extents (along U, across V, across W) */
+    uint32_t plane_count;                               /* Active half-space count for TELPERION_CUT_PLANES (1..=8) */
+    float plane_points[TELPERION_CUT_MAX_PLANES][3];    /* World Y-up m point on each bounding plane */
+    float plane_normals[TELPERION_CUT_MAX_PLANES][3];   /* Outward normal for each bounding plane */
 } TelperionCutRegion;
 
 typedef struct TelperionCutOutcome {
@@ -210,6 +215,7 @@ typedef struct TelperionLimbDamage {
     float cut_chord_s;
     float stiffness_factor;
     uint32_t severed;              /* 1 if severed, 0 if intact */
+    float notch_dir[3];            /* Unit strike direction in tree-local space */
 } TelperionLimbDamage;
 
 typedef struct TelperionFractureEvent {
@@ -376,6 +382,11 @@ TelperionStatus telperion_wind_deform_point(
     float out_quat[4]
 );
 TelperionStatus telperion_wind_reset(TelperionWindSolver* solver);
+TelperionStatus telperion_wind_isolate_limbs(
+    TelperionWindSolver* solver,
+    const uint32_t* limb_ids,
+    uint32_t count
+);
 
 #ifdef __cplusplus
 }

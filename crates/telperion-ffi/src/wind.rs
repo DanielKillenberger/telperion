@@ -4,11 +4,11 @@
 
 use crate::{
     ffi_guard, ffi_value, map_core_error, mesh::TelperionMesh, session::TelperionCutRegion,
-    TelperionStatus, TELPERION_CUT_HALF_SPACE, TELPERION_CUT_ORIENTED_BOX,
+    TelperionStatus, TELPERION_CUT_MAX_PLANES, TELPERION_CUT_PLANES,
     TELPERION_FRACTURE_BRANCH_SEVER, TELPERION_FRACTURE_TRUNK_FELL,
 };
 use telperion_core::wind::{
-    branch_cut_extents, Contact, FractureEvent, FractureKind, GroundPlane, LimbPose, WindSolver,
+    Contact, FractureEvent, FractureKind, GroundPlane, LimbPose, WindSolver,
 };
 
 pub struct TelperionWindSolver {
@@ -88,6 +88,7 @@ pub struct TelperionLimbDamage {
     pub cut_chord_s: f32,
     pub stiffness_factor: f32,
     pub severed: u32,
+    pub notch_dir: [f32; 3],
 }
 
 #[repr(C)]
@@ -105,51 +106,23 @@ pub struct TelperionFractureEvent {
     pub cut_region: TelperionCutRegion,
 }
 
-fn fracture_cut_region(solver: &WindSolver, ev: &FractureEvent) -> TelperionCutRegion {
-    match ev.kind {
-        FractureKind::TrunkFell => TelperionCutRegion {
-            kind: TELPERION_CUT_HALF_SPACE,
-            origin: ev.cut_point,
-            normal: [0.0, -1.0, 0.0],
-            half_extents: [0.0; 3],
-        },
-        FractureKind::BranchSever => {
-            let (half_along, mut half_across) = branch_cut_extents(ev.cut_radius);
-            let mut origin = [
-                ev.cut_point[0] + ev.cut_normal[0] * (0.5 * half_along),
-                ev.cut_point[1] + ev.cut_normal[1] * (0.5 * half_along),
-                ev.cut_point[2] + ev.cut_normal[2] * (0.5 * half_along),
-            ];
-            // Keep the C-ABI box strictly clear of the trunk centreline so a branch cut
-            // near the bole cannot accidentally sever the standing trunk.
-            if let Some(trunk) = solver.limb_info(0) {
-                let rel = [
-                    origin[0] - trunk.pivot[0],
-                    origin[1] - trunk.pivot[1],
-                    origin[2] - trunk.pivot[2],
-                ];
-                let proj = (rel[0] * trunk.dir[0] + rel[1] * trunk.dir[1] + rel[2] * trunk.dir[2])
-                    .clamp(0.0, trunk.length);
-                let q = [
-                    trunk.pivot[0] + trunk.dir[0] * proj,
-                    trunk.pivot[1] + trunk.dir[1] * proj,
-                    trunk.pivot[2] + trunk.dir[2] * proj,
-                ];
-                let sep = [origin[0] - q[0], origin[1] - q[1], origin[2] - q[2]];
-                let d = (sep[0] * sep[0] + sep[1] * sep[1] + sep[2] * sep[2]).sqrt();
-                if d > 1e-3 {
-                    half_across = half_across.min(0.45 * d).max(0.004);
-                } else {
-                    origin[0] += trunk.radius + half_across + 0.02;
-                }
-            }
-            TelperionCutRegion {
-                kind: TELPERION_CUT_ORIENTED_BOX,
-                origin,
-                normal: ev.cut_normal,
-                half_extents: [half_along, half_across, half_across],
-            }
-        }
+fn fracture_cut_region(ev: &FractureEvent) -> TelperionCutRegion {
+    let core_planes = ev.cut_region.local_world_planes();
+    let count = core_planes.len().min(TELPERION_CUT_MAX_PLANES);
+    let mut plane_points = [[0.0f32; 3]; TELPERION_CUT_MAX_PLANES];
+    let mut plane_normals = [[0.0f32; 3]; TELPERION_CUT_MAX_PLANES];
+    for (k, &(pt, nm)) in core_planes.iter().take(count).enumerate() {
+        plane_points[k] = [pt[0] as f32, pt[1] as f32, pt[2] as f32];
+        plane_normals[k] = [nm[0] as f32, nm[1] as f32, nm[2] as f32];
+    }
+    TelperionCutRegion {
+        kind: TELPERION_CUT_PLANES,
+        origin: ev.cut_point,
+        normal: ev.cut_normal,
+        half_extents: [ev.cut_radius; 3],
+        plane_count: count as u32,
+        plane_points,
+        plane_normals,
     }
 }
 
@@ -562,7 +535,7 @@ pub unsafe extern "C" fn telperion_wind_take_fractures(
                 impulse_dir: ev.impulse_dir,
                 severed_limbs_offset: offset as u32,
                 severed_limbs_count: count as u32,
-                cut_region: fracture_cut_region(&s.inner, ev),
+                cut_region: fracture_cut_region(ev),
             };
             offset += count;
         }
@@ -599,6 +572,7 @@ pub unsafe extern "C" fn telperion_wind_limb_damage(
                 cut_chord_s: d.cut_chord_s,
                 stiffness_factor: d.stiffness_factor,
                 severed: u32::from(d.severed),
+                notch_dir: d.notch_dir,
             };
         }
         Ok(())
@@ -661,6 +635,28 @@ pub unsafe extern "C" fn telperion_wind_reset(solver: *mut TelperionWindSolver) 
             return Err((TelperionStatus::ErrNullPtr, "solver is null".into()));
         }
         unsafe { (&mut *solver).inner.reset() };
+        Ok(())
+    })
+}
+
+/// # Safety
+/// `solver` must be null or live mutable; `limb_ids` must point to `count` readable `u32` IDs.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_wind_isolate_limbs(
+    solver: *mut TelperionWindSolver,
+    limb_ids: *const u32,
+    count: u32,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if solver.is_null() || limb_ids.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "solver or limb_ids is null".into(),
+            ));
+        }
+        let s = unsafe { &mut *solver };
+        let slice = unsafe { std::slice::from_raw_parts(limb_ids, count as usize) };
+        s.inner.isolate_limbs(slice).map_err(map_core_error)?;
         Ok(())
     })
 }

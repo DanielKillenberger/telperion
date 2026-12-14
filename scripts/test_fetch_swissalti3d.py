@@ -171,6 +171,28 @@ class TestFetchSwissAlti3D(unittest.TestCase):
         quads = {(t["x_m"] >= 500.0, t["y_m"] >= 500.0) for t in trees}
         self.assertEqual(len(quads), 4, "capped placements must span all four quadrants uniformly")
 
+    def test_rectangular_mosaic_preserves_aspect_ratio_and_excludes_missing_tiles(self) -> None:
+        # 1. Two vertically stacked 100x100 tiles at 2 m -> 198 m east-west x 398 m north-south.
+        n_tile = MOD.ElevationGrid(100, 100, 2.0, [1000.0] * 10000, 1000.0, 1000.0, 2634000.0, 1159200.0)
+        s_tile = MOD.ElevationGrid(100, 100, 2.0, [1000.0] * 10000, 1000.0, 1000.0, 2634000.0, 1159000.0)
+        rect = MOD.mosaic_grids([n_tile, s_tile])
+        self.assertEqual((rect.width, rect.height), (100, 200))
+        resampled = MOD.resample_bilinear(rect, 101)
+        _, scale_cm = MOD.grid_to_ue5_heightmap_u16(resampled)
+        self.assertAlmostEqual(scale_cm["x"], 198.0, delta=0.5)
+        self.assertAlmostEqual(scale_cm["y"], 398.0, delta=0.5)
+
+        # 2. L-shaped 3-tile mosaic (NW, NE, SW present; SE quadrant missing) must place ZERO trees in SE!
+        nw = MOD.ElevationGrid(50, 50, 4.0, [900.0] * 2500, 900.0, 900.0, 2634000.0, 1159400.0)
+        ne = MOD.ElevationGrid(50, 50, 4.0, [900.0] * 2500, 900.0, 900.0, 2634200.0, 1159400.0)
+        sw = MOD.ElevationGrid(50, 50, 4.0, [900.0] * 2500, 900.0, 900.0, 2634000.0, 1159200.0)
+        l_mosaic = MOD.mosaic_grids([nw, ne, sw])
+        l_res = MOD.resample_bilinear(l_mosaic, 101)
+        l_trees = MOD.generate_ecological_placements(l_res, spacing_m=12.0, max_trees=500)
+        self.assertGreater(len(l_trees), 50)
+        se_trees = [t for t in l_trees if t["x_m"] > 200.0 and t["y_m"] > 200.0]
+        self.assertEqual(len(se_trees), 0, "missing SE tile must receive zero fabricated tree placements")
+
 
 if __name__ == "__main__":
     unittest.main()

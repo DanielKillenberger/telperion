@@ -33,17 +33,18 @@ pub use session::{
 };
 pub use wind::{
     telperion_wind_apply_ground_planes, telperion_wind_apply_strike, telperion_wind_create,
-    telperion_wind_deform_point, telperion_wind_free, telperion_wind_limb_count,
-    telperion_wind_limb_damage, telperion_wind_limb_info, telperion_wind_limb_poses,
-    telperion_wind_limb_sample, telperion_wind_reset, telperion_wind_set_body_motion,
-    telperion_wind_set_contacts, telperion_wind_step, telperion_wind_take_fractures,
-    TelperionBodyMotion, TelperionContact, TelperionFractureEvent, TelperionGroundPlane,
-    TelperionLimbDamage, TelperionLimbInfo, TelperionLimbPose, TelperionStrikeResult,
-    TelperionWindSolver,
+    telperion_wind_deform_point, telperion_wind_free, telperion_wind_isolate_limbs,
+    telperion_wind_limb_count, telperion_wind_limb_damage, telperion_wind_limb_info,
+    telperion_wind_limb_poses, telperion_wind_limb_sample, telperion_wind_reset,
+    telperion_wind_set_body_motion, telperion_wind_set_contacts, telperion_wind_step,
+    telperion_wind_take_fractures, TelperionBodyMotion, TelperionContact, TelperionFractureEvent,
+    TelperionGroundPlane, TelperionLimbDamage, TelperionLimbInfo, TelperionLimbPose,
+    TelperionStrikeResult, TelperionWindSolver,
 };
 
 pub const TELPERION_ABI_VERSION: u32 = 1;
 pub const TELPERION_LIMB_NONE: u32 = u32::MAX;
+pub const TELPERION_CUT_MAX_PLANES: usize = 8;
 
 pub const TELPERION_ORGAN_LEAF: u32 = 0;
 pub const TELPERION_ORGAN_FLOWER: u32 = 1;
@@ -51,6 +52,7 @@ pub const TELPERION_ORGAN_WITHERED_BIT: u32 = 2;
 
 pub const TELPERION_CUT_HALF_SPACE: u32 = 0;
 pub const TELPERION_CUT_ORIENTED_BOX: u32 = 1;
+pub const TELPERION_CUT_PLANES: u32 = 2;
 
 pub const TELPERION_FRACTURE_BRANCH_SEVER: u32 = 0;
 pub const TELPERION_FRACTURE_TRUNK_FELL: u32 = 1;

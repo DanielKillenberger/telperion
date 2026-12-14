@@ -93,35 +93,25 @@ int main() {
     const uint32_t limb_count = telperion_wind_limb_count(solver);
     CHECK(limb_count > 4u, "tree has multiple simulated limbs");
 
-    // Identify a primary outward bough (order == 1, length > 0.8 m) with at least one child,
-    // plus a distinct upper bough for the independent impact deceleration test.
+    // Identify a primary outward bough (order == 1, length > 0.8 m) with at least one child.
     uint32_t target_bough = TELPERION_LIMB_NONE;
     uint32_t child_limb = TELPERION_LIMB_NONE;
-    uint32_t upper_bough = TELPERION_LIMB_NONE;
-    TelperionLimbInfo bough_info{};
-    float highest_y = -1e9f;
-    for (uint32_t i = 1; i < limb_count; ++i) {
+    for (uint32_t i = 1; i < limb_count && target_bough == TELPERION_LIMB_NONE; ++i) {
         TelperionLimbInfo info{};
         CHECK(telperion_wind_limb_info(solver, i, &info) == TELPERION_OK, "limb info");
         if (info.order != 1u || info.length < 0.8f) continue;
-        if (target_bough == TELPERION_LIMB_NONE) {
-            for (uint32_t c = 1; c < limb_count; ++c) {
-                TelperionLimbInfo cinfo{};
-                CHECK(telperion_wind_limb_info(solver, c, &cinfo) == TELPERION_OK, "child info");
-                if (cinfo.parent == i) {
-                    target_bough = i;
-                    child_limb = c;
-                    bough_info = info;
-                    break;
-                }
+        for (uint32_t c = 1; c < limb_count; ++c) {
+            TelperionLimbInfo cinfo{};
+            CHECK(telperion_wind_limb_info(solver, c, &cinfo) == TELPERION_OK, "child info");
+            if (cinfo.parent == i) {
+                target_bough = i;
+                child_limb = c;
+                break;
             }
-        } else if (info.pivot[1] > highest_y) {
-            highest_y = info.pivot[1];
-            upper_bough = i;
         }
     }
-    CHECK(target_bough != TELPERION_LIMB_NONE && upper_bough != TELPERION_LIMB_NONE,
-          "found distinct underside and upper primary boughs");
+    CHECK(target_bough != TELPERION_LIMB_NONE && child_limb != TELPERION_LIMB_NONE,
+          "found primary bough with child");
 
     float real_radius = 0.0f;
     CHECK(telperion_wind_limb_sample(solver, target_bough, 0.25f, nullptr, nullptr, &real_radius) == TELPERION_OK,
@@ -211,7 +201,7 @@ int main() {
     CHECK(telperion_wind_create(mesh, &ground_only) == TELPERION_OK, "create ground-only solver");
     CHECK(telperion_wind_create(mesh, &impact_only) == TELPERION_OK, "create impact-only solver");
 
-    // Tree felled 90 deg onto its side: world_to_local = -90 deg about Z maps world +Y to local +X.
+    // Tree felled 90 deg onto its side: world_to_local = -90 deg about Z maps world +Y (up) to local +X.
     const float half_angle = -0.78539816339f; // -pi/4 -> world +Y maps to local +X
     TelperionBodyMotion static_tilted{};
     static_tilted.world_to_local_quat[0] = 0.0f;
@@ -222,17 +212,59 @@ int main() {
     CHECK(telperion_wind_set_body_motion(control_tilted, &static_tilted) == TELPERION_OK, "control tilt");
     CHECK(telperion_wind_set_body_motion(ground_only, &static_tilted) == TELPERION_OK, "ground_only tilt");
 
-    // Place a sloped terrain plane intersecting the underside target_bough tip.
+    // Select the lowest underside primary bough (most-negative local X tip -> pointing into
+    // the ground in the felled frame) and the highest upper-crown primary bough (strongest
+    // rotational + linear whip leverage on ground slam).
+    uint32_t underside_bough = TELPERION_LIMB_NONE;
+    TelperionLimbInfo underside_info{};
+    float lowest_tip_x = 1e9f;
+    for (uint32_t i = 1; i < limb_count; ++i) {
+        TelperionLimbInfo info{};
+        CHECK(telperion_wind_limb_info(ground_only, i, &info) == TELPERION_OK, "limb info for underside");
+        if (info.order != 1u || info.length < 0.8f) continue;
+        const float tx = info.pivot[0] + info.dir[0] * info.length;
+        if (tx < lowest_tip_x) {
+            lowest_tip_x = tx;
+            underside_bough = i;
+            underside_info = info;
+        }
+    }
+    uint32_t whip_bough = TELPERION_LIMB_NONE;
+    TelperionLimbInfo whip_info{};
+    float highest_y = -1e9f;
+    for (uint32_t i = 1; i < limb_count; ++i) {
+        if (i == underside_bough) continue;
+        TelperionLimbInfo info{};
+        CHECK(telperion_wind_limb_info(ground_only, i, &info) == TELPERION_OK, "limb info for upper whip");
+        if (info.order != 1u || info.length < 0.8f) continue;
+        if (info.pivot[1] > highest_y) {
+            highest_y = info.pivot[1];
+            whip_bough = i;
+            whip_info = info;
+        }
+    }
+    CHECK(underside_bough != TELPERION_LIMB_NONE && whip_bough != TELPERION_LIMB_NONE &&
+              underside_bough != whip_bough,
+          "found distinct underside and upper-whip primary boughs");
+
+    // Upward-facing ~25 deg sloped hillside normal in the felled tree's local space:
+    // world +Y is local +X, so slope_n[0] > 0.85 guarantees a strictly upward terrain normal.
     const float tip_rest[3] = {
-        bough_info.pivot[0] + bough_info.dir[0] * bough_info.length,
-        bough_info.pivot[1] + bough_info.dir[1] * bough_info.length,
-        bough_info.pivot[2] + bough_info.dir[2] * bough_info.length,
+        underside_info.pivot[0] + underside_info.dir[0] * underside_info.length,
+        underside_info.pivot[1] + underside_info.dir[1] * underside_info.length,
+        underside_info.pivot[2] + underside_info.dir[2] * underside_info.length,
     };
-    float slope_n[3] = {-bough_info.dir[0] * 0.7f, 0.75f, -bough_info.dir[2] * 0.7f};
+    const float whip_tip_rest[3] = {
+        whip_info.pivot[0] + whip_info.dir[0] * whip_info.length,
+        whip_info.pivot[1] + whip_info.dir[1] * whip_info.length,
+        whip_info.pivot[2] + whip_info.dir[2] * whip_info.length,
+    };
+    float slope_n[3] = {0.90f, 0.35f, 0.25f};
     const float nlen = std::sqrt(dot3(slope_n, slope_n));
     slope_n[0] /= nlen;
     slope_n[1] /= nlen;
     slope_n[2] /= nlen;
+    CHECK(slope_n[0] > 0.85f, "terrain normal must face strictly upward in world space");
 
     TelperionGroundPlane slope_plane{};
     slope_plane.point[0] = tip_rest[0] + slope_n[0] * 0.35f;
@@ -254,6 +286,7 @@ int main() {
 
     float peak_upper_impact_deg = 0.0f;
     float peak_upper_control_deg = 0.0f;
+    float min_whip_world_up_delta = 1e9f;
     for (int step = 1; step <= 180; ++step) {
         const float t = step / 60.0f;
         // Release the brief ground-slam pulse after 0.35 s so upper branch rebounds elastically.
@@ -269,8 +302,16 @@ int main() {
             uint32_t ic = 0, cc = 0;
             CHECK(telperion_wind_limb_poses(impact_only, &iposes, &ic) == TELPERION_OK, "impact poses");
             CHECK(telperion_wind_limb_poses(control_tilted, &cposes, &cc) == TELPERION_OK, "control poses");
-            peak_upper_impact_deg = std::fmax(peak_upper_impact_deg, bend_deg(iposes[upper_bough]));
-            peak_upper_control_deg = std::fmax(peak_upper_control_deg, bend_deg(cposes[upper_bough]));
+            peak_upper_impact_deg = std::fmax(peak_upper_impact_deg, bend_deg(iposes[whip_bough]));
+            peak_upper_control_deg = std::fmax(peak_upper_control_deg, bend_deg(cposes[whip_bough]));
+
+            float wtip_imp[3]{}, wtip_ctrl[3]{};
+            CHECK(telperion_wind_deform_point(&iposes[whip_bough], whip_tip_rest, wtip_imp, nullptr) == TELPERION_OK,
+                  "deform whip impact tip");
+            CHECK(telperion_wind_deform_point(&cposes[whip_bough], whip_tip_rest, wtip_ctrl, nullptr) == TELPERION_OK,
+                  "deform whip control tip");
+            // World-up is local +X; downward whip gives negative (wtip_imp[0] - wtip_ctrl[0]).
+            min_whip_world_up_delta = std::fmin(min_whip_world_up_delta, wtip_imp[0] - wtip_ctrl[0]);
         }
     }
 
@@ -280,15 +321,15 @@ int main() {
     CHECK(telperion_wind_limb_poses(control_tilted, &cposes, &cc) == TELPERION_OK, "control poses end");
     CHECK(telperion_wind_limb_poses(impact_only, &iposes_end, &iec) == TELPERION_OK, "impact poses end");
 
-    const float ground_bough_deg = bend_deg(gposes[target_bough]);
-    const float control_bough_deg = bend_deg(cposes[target_bough]);
+    const float ground_bough_deg = bend_deg(gposes[underside_bough]);
+    const float control_bough_deg = bend_deg(cposes[underside_bough]);
     CHECK(ground_bough_deg > control_bough_deg + 5.0f,
           "ground plane must add > 5 deg bend over matched tilted control");
 
     float tip_ground[3]{}, tip_ctrl[3]{}, q_tmp[4]{};
-    CHECK(telperion_wind_deform_point(&gposes[target_bough], tip_rest, tip_ground, q_tmp) == TELPERION_OK,
+    CHECK(telperion_wind_deform_point(&gposes[underside_bough], tip_rest, tip_ground, q_tmp) == TELPERION_OK,
           "deform ground tip");
-    CHECK(telperion_wind_deform_point(&cposes[target_bough], tip_rest, tip_ctrl, q_tmp) == TELPERION_OK,
+    CHECK(telperion_wind_deform_point(&cposes[underside_bough], tip_rest, tip_ctrl, q_tmp) == TELPERION_OK,
           "deform control tip");
     const float rel_g[3] = {
         tip_ground[0] - slope_plane.point[0],
@@ -302,20 +343,26 @@ int main() {
     };
     const float clearance_ground = dot3(rel_g, slope_n);
     const float clearance_ctrl = dot3(rel_c, slope_n);
-    const float r_tip = bough_info.radius * 0.5f;
+    const float r_tip = underside_info.radius * 0.5f;
+    const float ground_world_up_lift = tip_ground[0] - tip_ctrl[0];
     CHECK(clearance_ground > clearance_ctrl + 0.10f && clearance_ground >= r_tip - 0.005f,
           "ground plane must push underside tip outward and maintain zero sustained clipping");
+    CHECK(ground_world_up_lift > 0.05f,
+          "ground plane must lift underside branch strictly UPWARD in world space (> +5 cm)");
 
-    const float end_upper_impact_deg = bend_deg(iposes_end[upper_bough]);
+    const float end_upper_impact_deg = bend_deg(iposes_end[whip_bough]);
     CHECK(peak_upper_impact_deg > peak_upper_control_deg + 5.0f,
           "impact deceleration must whip upper branch > 5 deg above matched tilted control");
+    CHECK(min_whip_world_up_delta < -0.05f,
+          "impact deceleration must whip upper branch strictly DOWNWARD in world space (< -5 cm)");
     CHECK(end_upper_impact_deg < peak_upper_impact_deg - 2.0f,
           "upper branch must rebound/damp after deceleration pulse ends");
 
     std::printf("[3/4] Matched-Control Terrain & Impact OK: ground_bend=%.2f vs ctrl=%.2f deg "
-                "(clearance=%.4f m vs ctrl=%.4f m), impact_whip=%.2f vs ctrl=%.2f deg (rebounded to %.2f deg)\n",
-                ground_bough_deg, control_bough_deg, clearance_ground, clearance_ctrl,
-                peak_upper_impact_deg, peak_upper_control_deg, end_upper_impact_deg);
+                "(world_up_lift=+%.3f m, clearance=%.4f vs %.4f m), "
+                "impact_whip=%.2f vs ctrl=%.2f deg (downward_whip=%.3f m, rebounded to %.2f deg)\n",
+                ground_bough_deg, control_bough_deg, ground_world_up_lift, clearance_ground, clearance_ctrl,
+                peak_upper_impact_deg, peak_upper_control_deg, min_whip_world_up_delta, end_upper_impact_deg);
 
     // 4. Clean teardown with zero crashes / UB.
     telperion_wind_free(impact_only);

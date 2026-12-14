@@ -174,7 +174,7 @@ public:
 
 private:
     bool RebuildSessionFromParams(const TArray<float>& Params, int32 TargetAge);
-    bool RebuildMeshAndSolver();
+    bool RebuildMeshAndSolver(bool bPreserveDamage = true);
     void PopulateVisualComponentsFromMesh();
     void BuildElementStaticMeshes(const TelperionElementView& LeafView, const TelperionElementView& OrganView);
     UStaticMesh* CreateRuntimeStaticMesh(const TelperionElementView& View, const FName& MeshName);

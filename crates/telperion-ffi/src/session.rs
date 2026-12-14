@@ -3,7 +3,8 @@
 
 use crate::{
     ffi_guard, ffi_value, map_core_error, mesh::TelperionMesh, params::family_from_params,
-    FfiResult, TelperionStatus, TELPERION_CUT_HALF_SPACE, TELPERION_CUT_ORIENTED_BOX,
+    FfiResult, TelperionStatus, TELPERION_CUT_HALF_SPACE, TELPERION_CUT_MAX_PLANES,
+    TELPERION_CUT_ORIENTED_BOX, TELPERION_CUT_PLANES,
 };
 use telperion_core::{
     environment::{Cut, Occluder, Solid},
@@ -31,6 +32,9 @@ pub struct TelperionCutRegion {
     pub origin: [f32; 3],
     pub normal: [f32; 3],
     pub half_extents: [f32; 3],
+    pub plane_count: u32,
+    pub plane_points: [[f32; 3]; TELPERION_CUT_MAX_PLANES],
+    pub plane_normals: [[f32; 3]; TELPERION_CUT_MAX_PLANES],
 }
 
 #[repr(C)]
@@ -54,6 +58,39 @@ pub struct TelperionCrownSummary {
 
 impl TelperionCutRegion {
     pub(crate) fn to_solid(self) -> FfiResult<Cut> {
+        if self.kind == TELPERION_CUT_PLANES {
+            let count = self.plane_count as usize;
+            if count == 0 || count > TELPERION_CUT_MAX_PLANES {
+                return Err((
+                    TelperionStatus::ErrInvalidArg,
+                    format!("cut plane_count {count} out of 1..={TELPERION_CUT_MAX_PLANES}"),
+                ));
+            }
+            let mut planes = Vec::with_capacity(count);
+            for k in 0..count {
+                let pt = self.plane_points[k];
+                let nm = self.plane_normals[k];
+                if !pt.iter().all(|v| v.is_finite()) || !nm.iter().all(|v| v.is_finite()) {
+                    return Err((
+                        TelperionStatus::ErrInvalidArg,
+                        "cut plane contains non-finite value".into(),
+                    ));
+                }
+                let n = [f64::from(nm[0]), f64::from(nm[1]), f64::from(nm[2])];
+                let nlen = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+                if nlen <= 1e-12 {
+                    return Err((
+                        TelperionStatus::ErrInvalidArg,
+                        "cut plane normal is zero".into(),
+                    ));
+                }
+                planes.push((
+                    [f64::from(pt[0]), f64::from(pt[1]), f64::from(pt[2])],
+                    [n[0] / nlen, n[1] / nlen, n[2] / nlen],
+                ));
+            }
+            return Ok(Solid::from_world([0.0; 3], 0.0, &planes));
+        }
         if !self.origin.iter().all(|v| v.is_finite())
             || !self.normal.iter().all(|v| v.is_finite())
             || !self.half_extents.iter().all(|v| v.is_finite())

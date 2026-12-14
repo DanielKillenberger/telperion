@@ -341,3 +341,164 @@ fn session_mesh_colliders_and_always_physical_wind_lifecycle() {
         telperion_session_free(session);
     }
 }
+
+#[test]
+fn c_abi_preserves_cut_exclusion_planes_notch_dir_and_detached_isolation() {
+    unsafe {
+        let count = telperion_param_count() as usize;
+        let mut oak = vec![0.0f32; count];
+        let oak_id = CString::new("oregon-white-oak").unwrap();
+        assert_eq!(
+            telperion_preset_params_by_id(oak_id.as_ptr(), oak.as_mut_ptr(), count as u32),
+            TelperionStatus::Ok
+        );
+
+        // Exact S16 regression: seed-42, age-14 oak, cutting interior collar stub limb 11
+        // through the C API must preserve > 90% of leaf area (never wipe the standing trunk).
+        let mut session: *mut TelperionSession = ptr::null_mut();
+        assert_eq!(
+            telperion_session_create(oak.as_ptr(), count as u32, 42, 22, &mut session),
+            TelperionStatus::Ok
+        );
+        let mut age = 0u32;
+        assert_eq!(
+            telperion_session_step_year(session, 14, &mut age),
+            TelperionStatus::Ok
+        );
+        let mut pre_crown = std::mem::zeroed::<TelperionCrownSummary>();
+        assert_eq!(
+            telperion_session_crown_summary(session, &mut pre_crown),
+            TelperionStatus::Ok
+        );
+
+        let mut mesh: *mut TelperionMesh = ptr::null_mut();
+        assert_eq!(
+            telperion_session_build_mesh(session, 14.0, 0.0, 1.0, 0, &mut mesh),
+            TelperionStatus::Ok
+        );
+        let mut solver: *mut TelperionWindSolver = ptr::null_mut();
+        assert_eq!(
+            telperion_wind_create(mesh, &mut solver),
+            TelperionStatus::Ok
+        );
+
+        // Verify notch_dir is preserved on TelperionLimbDamage (S9).
+        let mut r1 = 0.0f32;
+        assert_eq!(
+            telperion_wind_limb_sample(solver, 1, 0.3, ptr::null_mut(), ptr::null_mut(), &mut r1),
+            TelperionStatus::Ok
+        );
+        let custom_dir = [0.6f32, -0.8, 0.0];
+        let mut strike_res = std::mem::zeroed::<TelperionStrikeResult>();
+        assert_eq!(
+            telperion_wind_apply_strike(
+                solver,
+                1,
+                0.3,
+                custom_dir.as_ptr(),
+                20.0,
+                r1 * 0.5,
+                &mut strike_res
+            ),
+            TelperionStatus::Ok
+        );
+        let mut dmg = std::mem::zeroed::<TelperionLimbDamage>();
+        assert_eq!(
+            telperion_wind_limb_damage(solver, 1, &mut dmg),
+            TelperionStatus::Ok
+        );
+        assert!((dmg.notch_dir[0] - 0.6).abs() < 1e-4);
+        assert!((dmg.notch_dir[1] + 0.8).abs() < 1e-4);
+
+        // Cut limb 11 through the C ABI and verify the core exclusion planes survive intact.
+        let mut r11 = 0.0f32;
+        assert_eq!(
+            telperion_wind_limb_sample(solver, 11, 0.5, ptr::null_mut(), ptr::null_mut(), &mut r11),
+            TelperionStatus::Ok
+        );
+        let dir = [0.0f32, -1.0, 0.0];
+        assert_eq!(
+            telperion_wind_apply_strike(
+                solver,
+                11,
+                0.5,
+                dir.as_ptr(),
+                20.0,
+                r11 * 3.0,
+                &mut strike_res
+            ),
+            TelperionStatus::Ok
+        );
+        assert_eq!(strike_res.fractured, 1);
+        let mut ev_count = 0u32;
+        let mut limb_count = 0u32;
+        assert_eq!(
+            telperion_wind_take_fractures(
+                solver,
+                ptr::null_mut(),
+                0,
+                &mut ev_count,
+                ptr::null_mut(),
+                0,
+                &mut limb_count
+            ),
+            TelperionStatus::Ok
+        );
+        assert_eq!(ev_count, 1);
+        let mut events = vec![std::mem::zeroed::<TelperionFractureEvent>(); 1];
+        let mut limbs = vec![0u32; limb_count as usize];
+        assert_eq!(
+            telperion_wind_take_fractures(
+                solver,
+                events.as_mut_ptr(),
+                1,
+                &mut ev_count,
+                limbs.as_mut_ptr(),
+                limb_count,
+                &mut limb_count
+            ),
+            TelperionStatus::Ok
+        );
+        assert_eq!(events[0].cut_region.kind, TELPERION_CUT_PLANES);
+        assert!(events[0].cut_region.plane_count >= 7);
+
+        let mut cut_out = std::mem::zeroed::<TelperionCutOutcome>();
+        assert_eq!(
+            telperion_session_add_cut(session, &events[0].cut_region, &mut cut_out),
+            TelperionStatus::Ok
+        );
+        let mut post_crown = std::mem::zeroed::<TelperionCrownSummary>();
+        assert_eq!(
+            telperion_session_crown_summary(session, &mut post_crown),
+            TelperionStatus::Ok
+        );
+        assert!(
+            post_crown.leaf_area > pre_crown.leaf_area * 0.9,
+            "C ABI limb-11 cut must preserve >90% crown (pre={:.2}, post={:.2})",
+            pre_crown.leaf_area,
+            post_crown.leaf_area
+        );
+
+        // Verify detached piece isolation via C ABI (S4).
+        let mut detached_solver: *mut TelperionWindSolver = ptr::null_mut();
+        assert_eq!(
+            telperion_wind_create(mesh, &mut detached_solver),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_wind_isolate_limbs(detached_solver, limbs.as_ptr(), limb_count),
+            TelperionStatus::Ok
+        );
+        let mut root_info = std::mem::zeroed::<TelperionLimbInfo>();
+        assert_eq!(
+            telperion_wind_limb_info(detached_solver, 11, &mut root_info),
+            TelperionStatus::Ok
+        );
+        assert_eq!(root_info.parent, TELPERION_LIMB_NONE);
+
+        telperion_wind_free(detached_solver);
+        telperion_wind_free(solver);
+        telperion_mesh_free(mesh);
+        telperion_session_free(session);
+    }
+}

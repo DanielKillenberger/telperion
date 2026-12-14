@@ -33,8 +33,7 @@ mod tests;
 pub use body::BodyMotion;
 pub use contact::Contact;
 pub use damage::{
-    branch_cut_extents, FractureEvent, FractureKind, LimbDamage, LimbInfo, LimbSection,
-    StrikeResult, TreeDamageState,
+    FractureEvent, FractureKind, LimbDamage, LimbInfo, LimbSection, StrikeResult, TreeDamageState,
 };
 pub use ground::GroundPlane;
 
@@ -326,6 +325,51 @@ impl WindSolver {
     /// Drains all fracture events emitted since the previous call.
     pub fn take_fractures(&mut self) -> Vec<FractureEvent> {
         std::mem::take(&mut self.pending_fractures)
+    }
+
+    /// Isolates simulation to `active_limbs` for a detached branch or felled
+    /// upper trunk: any active limb whose parent is outside `active_limbs`
+    /// becomes an independent root (`parent = u32::MAX`) so it inherits zero
+    /// motion from removed ancestors, while inactive limbs stay frozen at rest
+    /// and all `limb_id` indices remain aligned with the source mesh.
+    pub fn isolate_limbs(&mut self, active_limbs: &[u32]) -> Result<()> {
+        if active_limbs.is_empty() {
+            return Err(crate::Error::InvalidValue {
+                field: "isolate_limbs",
+                value: "empty".into(),
+            });
+        }
+        let mut keep = vec![false; self.limbs.len()];
+        for &id in active_limbs {
+            let idx = id as usize;
+            if idx >= self.limbs.len() {
+                return Err(crate::Error::InvalidValue {
+                    field: "isolate_limbs.limb_id",
+                    value: format!("{id}"),
+                });
+            }
+            keep[idx] = true;
+        }
+        for (i, limb) in self.limbs.iter_mut().enumerate() {
+            if keep[i] {
+                if limb.parent != u32::MAX && !keep[limb.parent as usize] {
+                    limb.parent = u32::MAX;
+                    limb.ground_anchor = false;
+                }
+            } else {
+                limb.bend = V3::ZERO;
+                limb.vel = V3::ZERO;
+                limb.base_world = limb.pivot;
+                limb.base_quat = Quat::IDENTITY;
+                if let Some(pose) = self.poses.get_mut(i) {
+                    pose.base_world = [limb.pivot.0, limb.pivot.1, limb.pivot.2, 0.0];
+                    pose.base_quat = [0.0, 0.0, 0.0, 1.0];
+                    pose.bend = [0.0; 4];
+                }
+            }
+        }
+        self.order.retain(|&idx| keep[idx as usize]);
+        Ok(())
     }
 
     /// Current structural damage state across all simulated limbs.

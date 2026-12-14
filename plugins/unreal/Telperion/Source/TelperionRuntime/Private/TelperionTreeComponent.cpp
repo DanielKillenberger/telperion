@@ -167,10 +167,10 @@ bool UTelperionTreeComponent::RebuildSessionFromParams(const TArray<float>& Para
         UE_LOG(LogTelperion, Error, TEXT("Initial step_year failed: %s"), *FTelperionSession::LastError());
         return false;
     }
-    return RebuildMeshAndSolver();
+    return RebuildMeshAndSolver(false);
 }
 
-bool UTelperionTreeComponent::RebuildMeshAndSolver()
+bool UTelperionTreeComponent::RebuildMeshAndSolver(bool bPreserveDamage)
 {
     if (!Session.IsValid())
     {
@@ -181,7 +181,7 @@ bool UTelperionTreeComponent::RebuildMeshAndSolver()
     {
         return false;
     }
-    const TArray<FSavedLimbDamage> SavedDamage = SnapshotIntactDamage();
+    const TArray<FSavedLimbDamage> SavedDamage = bPreserveDamage ? SnapshotIntactDamage() : TArray<FSavedLimbDamage>();
     const double SeasonAge = static_cast<double>(CommittedAge - 1) + static_cast<double>(FMath::Clamp(SeasonFraction, 0.05f, 1.0f));
 
     TelperionMesh* RawMesh = nullptr;
@@ -225,7 +225,8 @@ TArray<UTelperionTreeComponent::FSavedLimbDamage> UTelperionTreeComponent::Snaps
             Entry.PivotT = FVector(Info.pivot[0], Info.pivot[1], Info.pivot[2]);
             Entry.ChordS = Dmg.cut_chord_s;
             Entry.CutDepthRatio = Dmg.cut_depth;
-            Entry.NotchDirT = FVector(0.0, -1.0, 0.0);
+            const FVector StoredDir(Dmg.notch_dir[0], Dmg.notch_dir[1], Dmg.notch_dir[2]);
+            Entry.NotchDirT = StoredDir.IsNearlyZero() ? FVector(0.0, -1.0, 0.0) : StoredDir.GetSafeNormal();
             Out.Add(Entry);
         }
     }
@@ -322,6 +323,12 @@ void UTelperionTreeComponent::InitializeDetachedPiece(
     CutPartitionNormalT = CutNormalTelperion.GetSafeNormal();
     Mesh = MoveTemp(InMesh);
     Solver = MoveTemp(InSolver);
+
+    if (Solver.IsValid() && IncludedLimbs.Num() > 0)
+    {
+        TArray<uint32> ActiveIds = IncludedLimbs.Array();
+        telperion_wind_isolate_limbs(Solver.Get(), ActiveIds.GetData(), static_cast<uint32>(ActiveIds.Num()));
+    }
 
     PopulateVisualComponentsFromMesh();
 
@@ -620,24 +627,49 @@ void UTelperionTreeComponent::RebuildLimbCapsules(const TelperionColliderView& C
         {
             continue;
         }
-        const float MidT[3] = {
-            0.5f * (C.a[0] + C.b[0]),
-            0.5f * (C.a[1] + C.b[1]),
-            0.5f * (C.a[2] + C.b[2])
-        };
-        if (!PassesCutPartition(C.limb_id, MidT) && !PassesCutPartition(C.limb_id, C.b))
+        float ClipA[3] = { C.a[0], C.a[1], C.a[2] };
+        float ClipB[3] = { C.b[0], C.b[1], C.b[2] };
+        if (bHasCutPartition && C.limb_id == CutPartitionLimbId)
         {
-            continue;
+            const FVector PA(ClipA[0], ClipA[1], ClipA[2]);
+            const FVector PB(ClipB[0], ClipB[1], ClipB[2]);
+            const double dA = FVector::DotProduct(PA - CutPartitionPointT, CutPartitionNormalT);
+            const double dB = FVector::DotProduct(PB - CutPartitionPointT, CutPartitionNormalT);
+            if (dA < 0.0 && dB < 0.0)
+            {
+                continue;
+            }
+            if (dA < 0.0 && dB >= 0.0)
+            {
+                const double t = -dA / FMath::Max(dB - dA, 1e-6);
+                const FVector Clipped = FMath::Lerp(PA, PB, t);
+                ClipA[0] = static_cast<float>(Clipped.X);
+                ClipA[1] = static_cast<float>(Clipped.Y);
+                ClipA[2] = static_cast<float>(Clipped.Z);
+            }
+            else if (dB < 0.0 && dA >= 0.0)
+            {
+                const double t = -dB / FMath::Max(dA - dB, 1e-6);
+                const FVector Clipped = FMath::Lerp(PB, PA, t);
+                ClipB[0] = static_cast<float>(Clipped.X);
+                ClipB[1] = static_cast<float>(Clipped.Y);
+                ClipB[2] = static_cast<float>(Clipped.Z);
+            }
+            const FVector ClippedDelta(ClipB[0] - ClipA[0], ClipB[1] - ClipA[1], ClipB[2] - ClipA[2]);
+            if (ClippedDelta.Size() < 0.01)
+            {
+                continue;
+            }
         }
         FCapsuleRef Ref;
-        FMemory::Memcpy(Ref.A, C.a, sizeof(Ref.A));
-        FMemory::Memcpy(Ref.B, C.b, sizeof(Ref.B));
+        FMemory::Memcpy(Ref.A, ClipA, sizeof(Ref.A));
+        FMemory::Memcpy(Ref.B, ClipB, sizeof(Ref.B));
         Ref.Radius = C.radius;
         Ref.LimbId = C.limb_id;
         CapsuleRefs.Add(Ref);
 
-        const FVector A_UE = TelperionCoords::PositionToUE(C.a);
-        const FVector B_UE = TelperionCoords::PositionToUE(C.b);
+        const FVector A_UE = TelperionCoords::PositionToUE(ClipA);
+        const FVector B_UE = TelperionCoords::PositionToUE(ClipB);
         const FVector Mid = 0.5f * (A_UE + B_UE);
         const FVector Axis = B_UE - A_UE;
         const float SegLen = Axis.Size();
@@ -992,50 +1024,64 @@ bool UTelperionTreeComponent::FindNearestLimb(
     telperion_wind_limb_poses(Solver.Get(), &Poses, &PoseCount);
 
     const uint32 Count = telperion_wind_limb_count(Solver.Get());
-    float BestDistSq = FLT_MAX;
+    float BestSurfaceDist = FLT_MAX;
     bool bFound = false;
 
+    constexpr int32 ProfileSegments = 8;
     for (uint32 i = 0; i < Count; ++i)
     {
         if (IncludedLimbs.Num() > 0 && !IncludedLimbs.Contains(i))
         {
             continue;
         }
-        TelperionLimbInfo Info{};
-        if (telperion_wind_limb_info(Solver.Get(), i, &Info) != TELPERION_OK)
+        FVector PrevPt = FVector::ZeroVector;
+        float PrevRadius = 0.0f;
+        bool bHasPrev = false;
+        for (int32 k = 0; k <= ProfileSegments; ++k)
         {
-            continue;
-        }
-        const float RestA[3] = { Info.pivot[0], Info.pivot[1], Info.pivot[2] };
-        const float RestB[3] = {
-            Info.pivot[0] + Info.dir[0] * Info.length,
-            Info.pivot[1] + Info.dir[1] * Info.length,
-            Info.pivot[2] + Info.dir[2] * Info.length
-        };
-        float CurA[3], CurB[3];
-        if (Poses != nullptr && i < PoseCount)
-        {
-            telperion_wind_deform_point(&Poses[i], RestA, CurA, nullptr);
-            telperion_wind_deform_point(&Poses[i], RestB, CurB, nullptr);
-        }
-        else
-        {
-            FMemory::Memcpy(CurA, RestA, sizeof(CurA));
-            FMemory::Memcpy(CurB, RestB, sizeof(CurB));
-        }
-        const FVector P0(CurA[0], CurA[1], CurA[2]);
-        const FVector P1(CurB[0], CurB[1], CurB[2]);
-        const FVector Seg = P1 - P0;
-        const float SegLenSq = FMath::Max(static_cast<float>(Seg.SizeSquared()), 1e-6f);
-        const float S = FMath::Clamp(static_cast<float>(FVector::DotProduct(LocalTelperionPoint - P0, Seg)) / SegLenSq, 0.0f, 1.0f);
-        const FVector Closest = P0 + Seg * S;
-        const float DistSq = FVector::DistSquared(LocalTelperionPoint, Closest);
-        if (DistSq < BestDistSq)
-        {
-            BestDistSq = DistSq;
-            OutLimbId = i;
-            OutChordS = S;
-            bFound = true;
+            const float Sk = static_cast<float>(k) / static_cast<float>(ProfileSegments);
+            float RestPt[3]{};
+            float SampleRadius = 0.0f;
+            if (telperion_wind_limb_sample(Solver.Get(), i, Sk, RestPt, nullptr, &SampleRadius) != TELPERION_OK)
+            {
+                bHasPrev = false;
+                break;
+            }
+            float CurPt[3]{};
+            if (Poses != nullptr && i < PoseCount)
+            {
+                telperion_wind_deform_point(&Poses[i], RestPt, CurPt, nullptr);
+            }
+            else
+            {
+                FMemory::Memcpy(CurPt, RestPt, sizeof(CurPt));
+            }
+            const FVector Pt(CurPt[0], CurPt[1], CurPt[2]);
+            if (bHasPrev)
+            {
+                const FVector Seg = Pt - PrevPt;
+                const float SegLenSq = FMath::Max(static_cast<float>(Seg.SizeSquared()), 1e-6f);
+                const float T = FMath::Clamp(
+                    static_cast<float>(FVector::DotProduct(LocalTelperionPoint - PrevPt, Seg)) / SegLenSq,
+                    0.0f,
+                    1.0f);
+                const FVector Closest = PrevPt + Seg * T;
+                const float CenterDist = FVector::Dist(LocalTelperionPoint, Closest);
+                const float SegRadius = FMath::Lerp(PrevRadius, SampleRadius, T);
+                // Signed distance to the bark surface naturally favors the real structural trunk/bough
+                // over slender buried collar stubs running along its interior axis.
+                const float SurfaceDist = CenterDist - SegRadius;
+                if (SurfaceDist < BestSurfaceDist)
+                {
+                    BestSurfaceDist = SurfaceDist;
+                    OutLimbId = i;
+                    OutChordS = (static_cast<float>(k - 1) + T) / static_cast<float>(ProfileSegments);
+                    bFound = true;
+                }
+            }
+            PrevPt = Pt;
+            PrevRadius = SampleRadius;
+            bHasPrev = true;
         }
     }
     return bFound;

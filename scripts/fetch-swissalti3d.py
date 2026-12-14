@@ -52,7 +52,10 @@ VALLEY_PRESETS: Dict[str, Dict[str, object]] = {
 
 @dataclass
 class ElevationGrid:
-    """Regular 2D elevation raster in metres (row-major, row 0 = north/top)."""
+    """Regular 2D elevation raster in metres (row-major, row 0 = north/top).
+
+    Uncovered cells in sparse multi-tile mosaics are stored as `math.nan`.
+    """
 
     width: int
     height: int
@@ -62,6 +65,10 @@ class ElevationGrid:
     max_m: float
     origin_x_m: float = 0.0
     origin_y_m: float = 0.0  # North edge (top row) in projected metres (e.g. Swiss LV95)
+    cell_size_y_m: Optional[float] = None
+
+    def effective_cell_y_m(self) -> float:
+        return self.cell_size_m if self.cell_size_y_m is None else self.cell_size_y_m
 
 
 def query_stac_geotiff_urls(
@@ -310,20 +317,21 @@ def mosaic_grids(grids: Sequence[ElevationGrid]) -> ElevationGrid:
     if len(grids) == 1:
         return grids[0]
 
-    cell = grids[0].cell_size_m
+    cell_x = grids[0].cell_size_m
+    cell_y = grids[0].effective_cell_y_m()
     west = min(g.origin_x_m for g in grids)
     north = max(g.origin_y_m for g in grids)
     east = max(g.origin_x_m + g.width * g.cell_size_m for g in grids)
-    south = min(g.origin_y_m - g.height * g.cell_size_m for g in grids)
+    south = min(g.origin_y_m - g.height * g.effective_cell_y_m() for g in grids)
 
-    out_w = max(2, int(round((east - west) / cell)))
-    out_h = max(2, int(round((north - south) / cell)))
-    fill_val = min(g.min_m for g in grids)
-    elev = [fill_val] * (out_w * out_h)
+    out_w = max(2, int(round((east - west) / cell_x)))
+    out_h = max(2, int(round((north - south) / cell_y)))
+    # Leave uncovered tiles as NaN so missing coverage is never fabricated as flat terrain.
+    elev = [math.nan] * (out_w * out_h)
 
     for g in grids:
-        ox = int(round((g.origin_x_m - west) / cell))
-        oy = int(round((north - g.origin_y_m) / cell))
+        ox = int(round((g.origin_x_m - west) / cell_x))
+        oy = int(round((north - g.origin_y_m) / cell_y))
         for ry in range(g.height):
             gy = oy + ry
             if gy < 0 or gy >= out_h:
@@ -335,14 +343,18 @@ def mosaic_grids(grids: Sequence[ElevationGrid]) -> ElevationGrid:
             if copy_end > copy_start:
                 elev[dst + copy_start : dst + copy_end] = g.elevations[src + copy_start : src + copy_end]
 
-    return ElevationGrid(out_w, out_h, cell, elev, min(elev), max(elev), west, north)
+    finite = [v for v in elev if math.isfinite(v)]
+    if not finite:
+        raise ValueError("mosaic contains no finite elevation values")
+    return ElevationGrid(out_w, out_h, cell_x, elev, min(finite), max(finite), west, north, cell_y)
 
 
 def resample_bilinear(grid: ElevationGrid, target_size: int) -> ElevationGrid:
-    """Resamples an ElevationGrid to a square UE5 Landscape grid (`target_size x target_size`)."""
+    """Resamples an ElevationGrid to a square UE5 Landscape grid (`target_size x target_size`)
+    while preserving independent X/Y world spacing and NaN missing-coverage masks."""
     if target_size < 2:
         raise ValueError("target_size must be >= 2")
-    out = [0.0] * (target_size * target_size)
+    out = [math.nan] * (target_size * target_size)
     scale_x = (grid.width - 1) / (target_size - 1)
     scale_y = (grid.height - 1) / (target_size - 1)
     for y in range(target_size):
@@ -362,14 +374,27 @@ def resample_bilinear(grid: ElevationGrid, target_size: int) -> ElevationGrid:
             v10 = grid.elevations[row0 + x1]
             v01 = grid.elevations[row1 + x0]
             v11 = grid.elevations[row1 + x1]
+            if not (math.isfinite(v00) and math.isfinite(v10) and math.isfinite(v01) and math.isfinite(v11)):
+                continue
             top = v00 + (v10 - v00) * fx
             bot = v01 + (v11 - v01) * fx
             out[dst + x] = top + (bot - top) * fy
 
-    world_span_m = (grid.width - 1) * grid.cell_size_m
-    new_cell_m = world_span_m / (target_size - 1)
+    finite = [v for v in out if math.isfinite(v)]
+    min_m = min(finite) if finite else grid.min_m
+    max_m = max(finite) if finite else grid.max_m
+    new_cell_x_m = ((grid.width - 1) * grid.cell_size_m) / (target_size - 1)
+    new_cell_y_m = ((grid.height - 1) * grid.effective_cell_y_m()) / (target_size - 1)
     return ElevationGrid(
-        target_size, target_size, new_cell_m, out, min(out), max(out), grid.origin_x_m, grid.origin_y_m
+        target_size,
+        target_size,
+        new_cell_x_m,
+        out,
+        min_m,
+        max_m,
+        grid.origin_x_m,
+        grid.origin_y_m,
+        new_cell_y_m,
     )
 
 
@@ -404,12 +429,12 @@ def grid_to_ue5_heightmap_u16(grid: ElevationGrid) -> Tuple[List[int], Dict[str,
     span = max(grid.max_m - grid.min_m, 1e-3)
     inv_span = 65535.0 / span
     samples = [
-        max(0, min(65535, int(round((z - grid.min_m) * inv_span))))
+        0 if not math.isfinite(z) else max(0, min(65535, int(round((z - grid.min_m) * inv_span))))
         for z in grid.elevations
     ]
     scale_cm = {
         "x": round(grid.cell_size_m * 100.0, 3),
-        "y": round(grid.cell_size_m * 100.0, 3),
+        "y": round(grid.effective_cell_y_m() * 100.0, 3),
         "z": round((span * 100.0) / 512.0, 4),
     }
     return samples, scale_cm
@@ -452,26 +477,39 @@ def generate_ecological_placements(
     """Generates deterministic ecological tree placements distributed uniformly across the full grid."""
     if spacing_m <= 0.0:
         raise ValueError("spacing_m must be positive")
-    step_cells = max(1, int(round(spacing_m / max(grid.cell_size_m, 0.1))))
+    cell_x = max(grid.cell_size_m, 0.1)
+    cell_y = max(grid.effective_cell_y_m(), 0.1)
+    step_x = max(1, int(round(spacing_m / cell_x)))
+    step_y = max(1, int(round(spacing_m / cell_y)))
     mid_elev_m = 0.5 * (grid.min_m + grid.max_m)
     candidates: List[Tuple[int, Dict[str, object]]] = []
 
-    for gy in range(step_cells, grid.height - step_cells, step_cells):
-        for gx in range(step_cells, grid.width - step_cells, step_cells):
+    for gy in range(step_y, grid.height - step_y, step_y):
+        for gx in range(step_x, grid.width - step_x, step_x):
             h_digest = hashlib.blake2b(f"{gx}:{gy}".encode("ascii"), digest_size=8).digest()
             h1, h2 = struct.unpack("<II", h_digest)
             u1 = (h1 & 0xFFFFFF) / float(0x1000000)
             u2 = (h2 & 0xFFFFFF) / float(0x1000000)
 
-            jx = max(1, min(grid.width - 2, gx + int(round((u1 - 0.5) * step_cells * 0.7))))
-            jy = max(1, min(grid.height - 2, gy + int(round((u2 - 0.5) * step_cells * 0.7))))
+            jx = max(1, min(grid.width - 2, gx + int(round((u1 - 0.5) * step_x * 0.7))))
+            jy = max(1, min(grid.height - 2, gy + int(round((u2 - 0.5) * step_y * 0.7))))
 
             idx = jy * grid.width + jx
             z = grid.elevations[idx]
-            dz_dx = (grid.elevations[idx + 1] - grid.elevations[idx - 1]) / (2.0 * grid.cell_size_m)
-            dz_dy = (grid.elevations[idx + grid.width] - grid.elevations[idx - grid.width]) / (
-                2.0 * grid.cell_size_m
-            )
+            z_l = grid.elevations[idx - 1]
+            z_r = grid.elevations[idx + 1]
+            z_u = grid.elevations[idx - grid.width]
+            z_d = grid.elevations[idx + grid.width]
+            if not (
+                math.isfinite(z)
+                and math.isfinite(z_l)
+                and math.isfinite(z_r)
+                and math.isfinite(z_u)
+                and math.isfinite(z_d)
+            ):
+                continue
+            dz_dx = (z_r - z_l) / (2.0 * grid.cell_size_m)
+            dz_dy = (z_d - z_u) / (2.0 * grid.effective_cell_y_m())
             slope_deg = math.degrees(math.atan(math.hypot(dz_dx, dz_dy)))
 
             classified = classify_alpine_species(z, slope_deg, u1)
@@ -483,7 +521,7 @@ def generate_ecological_placements(
                     h2,
                     {
                         "x_m": round(jx * grid.cell_size_m, 2),
-                        "y_m": round(jy * grid.cell_size_m, 2),
+                        "y_m": round(jy * grid.effective_cell_y_m(), 2),
                         "elevation_m": round(z, 2),
                         "ue5_local_z_cm": round((z - mid_elev_m) * 100.0, 2),
                         "slope_deg": round(slope_deg, 1),
