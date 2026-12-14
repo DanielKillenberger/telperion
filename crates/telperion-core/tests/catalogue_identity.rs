@@ -79,7 +79,8 @@ fn every_preset_is_the_family_it_was() {
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
-        1_038_242_795_930_246_285,
+        // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy/lobeDepth rows using wires 463-465.
+        2_553_148_375_749_475_269,
         "{}",
         digest(&text)
     );
@@ -157,7 +158,8 @@ fn every_walk_is_the_walk_it_was() {
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
-        12_639_138_430_693_107_654,
+        // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy/lobeDepth rows using wires 463-465.
+        10_339_286_921_066_462_055,
         "{}",
         digest(&text)
     );
@@ -203,7 +205,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
-        14_688_039_402_152_412_929,
+        // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy/lobeDepth rows using wires 463-465.
+        15_675_919_471_759_352_817,
         "{}",
         digest(&text)
     );

@@ -131,10 +131,13 @@ fn r2_ground_planes_bend_underside_branches_away_from_sloped_terrain() {
     let mut with_ground = solver_for(&built);
     let mut free_air = solver_for(&built);
 
-    // Pick a primary bough reaching outward along +X/-X/+Z and place a sloped terrain plane
-    // slicing right through its underside in local tree coordinates (as on a felled tree).
+    // Pick an above-ground primary bough (excluding rigid surface roots at y <= 0.2 m)
+    // and place a sloped terrain plane slicing through its underside in local tree coordinates.
     let target_limb = (1..with_ground.limb_count())
-        .filter(|&i| with_ground.limb_info(i as u32).unwrap().order == 1)
+        .filter(|&i| {
+            let info = with_ground.limb_info(i as u32).unwrap();
+            info.order == 1 && info.pivot[1] > 0.2
+        })
         .max_by(|&a, &b| {
             let la = with_ground.limb_info(a as u32).unwrap();
             let lb = with_ground.limb_info(b as u32).unwrap();
@@ -147,13 +150,31 @@ fn r2_ground_planes_bend_underside_branches_away_from_sloped_terrain() {
         info.pivot[1] + info.dir[1] * info.length,
         info.pivot[2] + info.dir[2] * info.length,
     ];
-    // Plane normal pointing opposite the branch's radial direction + slightly upward (sloped hillside),
-    // positioned past the limb midpoint so the outer half penetrates the ground.
-    let perp = [-info.dir[0] * 0.7, 0.75, -info.dir[2] * 0.7];
+    // Construct a sloped terrain plane slicing through the bough midpoint (`s = 0.55`) with normal
+    // pointing orthogonal to `info.dir` and slightly back toward the pivot so the trunk/pivot stay
+    // in free space while the outer half penetrates the hillside regardless of branch pitch.
+    let up = if info.dir[1].abs() < 0.9 {
+        [0.0f32, 1.0, 0.0]
+    } else {
+        [1.0f32, 0.0, 0.0]
+    };
+    let dot_ud = up[0] * info.dir[0] + up[1] * info.dir[1] + up[2] * info.dir[2];
+    let raw_perp = [
+        up[0] - dot_ud * info.dir[0],
+        up[1] - dot_ud * info.dir[1],
+        up[2] - dot_ud * info.dir[2],
+    ];
+    let perp_len =
+        (raw_perp[0] * raw_perp[0] + raw_perp[1] * raw_perp[1] + raw_perp[2] * raw_perp[2]).sqrt();
+    let perp = [
+        raw_perp[0] / perp_len - 0.65 * info.dir[0],
+        raw_perp[1] / perp_len - 0.65 * info.dir[1],
+        raw_perp[2] / perp_len - 0.65 * info.dir[2],
+    ];
     let plane_pt = [
-        tip_rest[0] + perp[0] * 0.35,
-        tip_rest[1] + perp[1] * 0.35,
-        tip_rest[2] + perp[2] * 0.35,
+        info.pivot[0] + info.dir[0] * (info.length * 0.55),
+        info.pivot[1] + info.dir[1] * (info.length * 0.55),
+        info.pivot[2] + info.dir[2] * (info.length * 0.55),
     ];
     let plane = GroundPlane::new(plane_pt, perp, 1.5, 0.4).expect("valid ground plane");
     with_ground.apply_ground_planes(&[plane]);
@@ -209,18 +230,27 @@ fn r3_progressive_chopping_shudders_weakens_fractures_and_feeds_growth_session_c
     let mut solver = solver_for(&built);
     let mut undamaged = solver_for(&built);
 
-    // Pick a primary bough with at least one simulated child.
-    let bough_id = (1..solver.limb_count() as u32)
-        .find(|&id| {
+    // Pick a primary bough with at least one simulated child attached distal to the 0.25 cut.
+    let (bough_id, child_id) = (1..solver.limb_count() as u32)
+        .filter_map(|id| {
             let info = solver.limb_info(id).unwrap();
-            info.order == 1
-                && (0..solver.limb_count() as u32)
-                    .any(|c| solver.limb_info(c).unwrap().parent == id)
+            if info.order != 1 {
+                return None;
+            }
+            let child = (0..solver.limb_count() as u32).find(|&c| {
+                let ci = solver.limb_info(c).unwrap();
+                if ci.parent != id {
+                    return false;
+                }
+                let proj = (ci.pivot[0] - info.pivot[0]) * info.dir[0]
+                    + (ci.pivot[1] - info.pivot[1]) * info.dir[1]
+                    + (ci.pivot[2] - info.pivot[2]) * info.dir[2];
+                proj > 0.25 * info.length
+            })?;
+            Some((id, child))
         })
-        .expect("oak has a bough with children");
-    let child_id = (0..solver.limb_count() as u32)
-        .find(|&c| solver.limb_info(c).unwrap().parent == bough_id)
-        .unwrap();
+        .next()
+        .expect("oak has a bough with a child distal to the 0.25 cut");
     let info = solver.limb_info(bough_id).unwrap();
     let sec = solver.limb_section(bough_id, 0.25).unwrap();
     let r_seg = sec.radius;
