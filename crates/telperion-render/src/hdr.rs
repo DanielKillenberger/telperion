@@ -4,8 +4,9 @@
 //! outshines a lit white surface, roll the picture into the display's range
 //! with AgX and write it to the caller's target (`shaders/hdr_post.wgsl`).
 //! `Renderer` and `ForestRenderer` both draw through it, so a still, a canvas
-//! and a forest are toned by the same curve. The clay room passes through
-//! exact, and an overlay is drawn after it, over the toned picture.
+//! and a forest are toned by the same curve, a sample at a time where a frame
+//! has several. The clay room passes through exact, and an overlay is drawn
+//! after it, over the toned samples.
 use crate::{
     device::Gpu,
     pass::{self, Surface, Target},
@@ -63,13 +64,13 @@ pub(crate) struct Hdr {
     sampler: wgpu::Sampler,
     extract: wgpu::RenderPipeline,
     blur: wgpu::RenderPipeline,
-    /// Into the caller's single-sample picture.
+    /// The frame's last pass, into the caller's colour. At more than one
+    /// sample it tones a sample at a time from the scene's own samples, so
+    /// an edge is the mean of what it shows, toned, and an overlay drawn
+    /// after it meets at each sample what stands there.
     composite: wgpu::RenderPipeline,
-    /// Into the caller's multisampled colour, which an overlay then draws
-    /// over and resolves: a sample at a time from the scene's own samples,
-    /// so the overlay meets at each what stands there. None at one sample,
-    /// where the picture is it.
-    under_overlay: Option<(wgpu::BindGroupLayout, wgpu::RenderPipeline)>,
+    /// What that pass reads through at more than one sample.
+    layered: Option<wgpu::BindGroupLayout>,
     targets: Option<Targets>,
 }
 
@@ -116,7 +117,7 @@ impl Hdr {
         let layered = (output.samples > 1).then(|| {
             gpu.device
                 .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                    label: Some("hdr post under overlay"),
+                    label: Some("hdr post samples"),
                     entries: &[
                         entry(1, picture),
                         entry(
@@ -169,10 +170,6 @@ impl Hdr {
             format: FORMAT,
             samples: 1,
         };
-        let flat = Surface {
-            samples: 1,
-            ..output
-        };
         let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("hdr post"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,
@@ -184,16 +181,11 @@ impl Hdr {
         Self {
             extract: make(&layout, "extract", glow, "hdr glow extract"),
             blur: make(&layout, "blur", glow, "hdr glow blur"),
-            composite: make(&layout, "composite", flat, "hdr composite"),
-            under_overlay: layered.map(|group| {
-                let pipeline = make(
-                    &group,
-                    "composite_samples",
-                    output,
-                    "hdr composite under overlay",
-                );
-                (group, pipeline)
-            }),
+            composite: match &layered {
+                Some(group) => make(group, "composite_samples", output, "hdr composite"),
+                None => make(&layout, "composite", output, "hdr composite"),
+            },
+            layered,
             output,
             layout,
             sampler,
@@ -239,96 +231,86 @@ impl Hdr {
         }
     }
 
-    /// Where the scene's passes draw: the float picture, multisampled and
-    /// resolved where the frame is, over the caller's own depth.
+    /// Where the scene's passes draw, over the caller's own depth: the
+    /// float picture, or its samples where the frame has several. No pass
+    /// resolves them; `present` reads them as they are.
     pub(crate) fn scene<'a>(&'a self, depth: &'a wgpu::TextureView) -> Target<'a> {
         let targets = self
             .targets
             .as_ref()
             .expect("`ready` stands the picture up");
-        match &targets.samples {
-            Some(samples) => Target {
-                colour: samples,
-                depth,
-                resolve: Some(&targets.picture),
-            },
-            None => Target {
-                colour: &targets.picture,
-                depth,
-                resolve: None,
-            },
+        Target {
+            colour: targets.samples.as_ref().unwrap_or(&targets.picture),
+            depth,
+            resolve: None,
         }
     }
 
-    /// Records the four passes: extract, blur across, blur down, and the
-    /// toned composite. The composite lands in the caller's picture, the
-    /// frame's last pass. With `overlay` it lands in the caller's colour
-    /// instead, a sample at a time from the samples the scene's last pass
-    /// kept (`Target::kept`), for a pass after it to draw over and resolve. `end` closes a timed frame's
+    /// Records the frame's way out: the glow's three passes (extract, blur
+    /// across, blur down) and the toned composite into the caller's colour,
+    /// which resolves into the caller's picture where it has one. With
+    /// `overlay` the composite resolves nothing: a pass after it draws over
+    /// the samples and resolves them. `end` closes a timed frame's
     /// vegetation pair on the composite.
     pub(crate) fn present(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         target: Target<'_>,
         overlay: bool,
-        mut end: Option<wgpu::RenderPassTimestampWrites<'_>>,
+        end: Option<wgpu::RenderPassTimestampWrites<'_>>,
     ) {
         let targets = self
             .targets
             .as_ref()
             .expect("`ready` stands the picture up");
-        let flat = (&self.composite, &targets.groups[3]);
-        let layered = self.under_overlay.as_ref().zip(targets.layered.as_ref());
-        let (out, (composite, group)) = match (layered.filter(|_| overlay), target.resolve) {
-            (Some(((_, layered), group)), _) => {
-                // The scene kept its samples for this composite, so the
-                // picture the glow is gathered from is resolved here.
-                if let (Some(samples), false) = (&targets.samples, targets.grade.exact) {
-                    resolve(encoder, samples, &targets.picture);
-                }
-                (target.colour, (layered, group))
+        let (clear, keep) = (
+            wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+            wgpu::StoreOp::Store,
+        );
+        // The clay room takes no glow, so nothing of it is drawn.
+        if !targets.grade.exact {
+            // The glow is gathered from the samples' mean, which no pass
+            // of the scene's resolved: the samples are the composite's.
+            if let Some(samples) = &targets.samples {
+                let mean = Some(&targets.picture);
+                open(
+                    encoder,
+                    "hdr resolve",
+                    samples,
+                    wgpu::LoadOp::Load,
+                    mean,
+                    keep,
+                    None,
+                );
             }
-            (None, Some(picture)) => (picture, flat),
-            (None, None) => (target.colour, flat),
-        };
-        let steps = [
-            ("hdr glow extract", &targets.glow[0], &self.extract),
-            ("hdr glow blur across", &targets.glow[1], &self.blur),
-            ("hdr glow blur down", &targets.glow[0], &self.blur),
-            ("hdr composite", out, composite),
-        ];
-        let last = steps.len() - 1;
-        for (step, (label, view, pipeline)) in steps.into_iter().enumerate() {
-            // The clay room takes no glow, so its three passes are not drawn.
-            if targets.grade.exact && step != last {
-                continue;
+            let glow = [
+                ("hdr glow extract", &targets.glow[0], &self.extract),
+                ("hdr glow blur across", &targets.glow[1], &self.blur),
+                ("hdr glow blur down", &targets.glow[0], &self.blur),
+            ];
+            for (step, (label, view, pipeline)) in glow.into_iter().enumerate() {
+                let mut pass = open(encoder, label, view, clear, None, keep, None);
+                pass.set_pipeline(pipeline);
+                pass.set_bind_group(0, &targets.groups[step], &[]);
+                pass.draw(0..3, 0..1);
             }
-            let timestamp_writes = if step == last { end.take() } else { None };
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some(label),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            pass.set_pipeline(pipeline);
-            let group = if step == last {
-                group
-            } else {
-                &targets.groups[step]
-            };
-            pass.set_bind_group(0, group, &[]);
-            pass.draw(0..3, 0..1);
         }
+        // The frame's last pass resolves and drops its samples, unless an
+        // overlay is still to be drawn over them.
+        let picture = target.resolve.filter(|_| !overlay);
+        let store = match picture {
+            Some(_) => wgpu::StoreOp::Discard,
+            None => keep,
+        };
+        let label = "hdr composite";
+        let mut pass = open(encoder, label, target.colour, clear, picture, store, end);
+        pass.set_pipeline(&self.composite);
+        pass.set_bind_group(
+            0,
+            targets.layered.as_ref().unwrap_or(&targets.groups[3]),
+            &[],
+        );
+        pass.draw(0..3, 0..1);
     }
 
     /// Bytes the picture and its glow hold on the device.
@@ -347,28 +329,30 @@ impl Hdr {
     }
 }
 
-/// Resolves `samples` into `picture` and keeps both: a pass that draws nothing.
-fn resolve(
-    encoder: &mut wgpu::CommandEncoder,
-    samples: &wgpu::TextureView,
-    picture: &wgpu::TextureView,
-) {
+/// One post pass over `view`, resolved into `resolve_target` where there is
+/// one.
+fn open<'encoder>(
+    encoder: &'encoder mut wgpu::CommandEncoder,
+    label: &'static str,
+    view: &wgpu::TextureView,
+    load: wgpu::LoadOp<wgpu::Color>,
+    resolve_target: Option<&wgpu::TextureView>,
+    store: wgpu::StoreOp,
+    timestamp_writes: Option<wgpu::RenderPassTimestampWrites<'_>>,
+) -> wgpu::RenderPass<'encoder> {
     encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-        label: Some("hdr resolve"),
+        label: Some(label),
         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-            view: samples,
+            view,
             depth_slice: None,
-            resolve_target: Some(picture),
-            ops: wgpu::Operations {
-                load: wgpu::LoadOp::Load,
-                store: wgpu::StoreOp::Store,
-            },
+            resolve_target,
+            ops: wgpu::Operations { load, store },
         })],
         depth_stencil_attachment: None,
-        timestamp_writes: None,
+        timestamp_writes,
         occlusion_query_set: None,
         multiview_mask: None,
-    });
+    })
 }
 
 mod targets;

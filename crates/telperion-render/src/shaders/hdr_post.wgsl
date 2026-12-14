@@ -18,7 +18,8 @@ struct PostParams {
 @group(0) @binding(1) var glow_tex: texture_2d<f32>;
 @group(0) @binding(2) var post_sampler: sampler;
 @group(0) @binding(3) var<uniform> params: PostParams;
-/// The scene's own samples, which only the composite under an overlay reads.
+/// The scene's own samples, which the composite reads where a frame has
+/// several.
 @group(0) @binding(4) var samples_tex: texture_multisampled_2d<f32>;
 
 struct PostVarying {
@@ -160,17 +161,19 @@ fn finished(scene: vec3<f32>, uv: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(colour, 1.0);
 }
 
-/// The frame, from the picture the scene resolved into.
+/// The frame at one sample a pixel, from the picture the scene drew.
 @fragment
 fn composite(in: PostVarying) -> @location(0) vec4<f32> {
     return finished(post_source(in.uv), in.uv);
 }
 
-/// The frame a sample at a time, into a multisampled target an overlay is
-/// drawn over before it resolves. Each sample keeps the colour the scene
-/// drew at it, so along a silhouette the overlay blends with the tree where
-/// the tree stands and with what is behind it where it does not, as it did
-/// when the scene was drawn straight into that target.
+/// The frame at several samples a pixel, a sample at a time into the
+/// caller's multisampled colour. Each sample is toned as the scene drew it
+/// and the target resolves them after, so an edge is the mean of the two
+/// things it shows as the display shows them, and an overlay drawn before
+/// the resolve blends with the tree where the tree stands and with what is
+/// behind it where it does not: both as when each lit shader toned its own
+/// output straight into that target.
 @fragment
 fn composite_samples(in: PostVarying, @builtin(sample_index) sample: u32) -> @location(0) vec4<f32> {
     let scene = textureLoad(samples_tex, vec2<i32>(in.clip.xy), sample).rgb;

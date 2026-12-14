@@ -269,14 +269,15 @@ fn the_clay_room_leaves_the_picture_exactly_as_it_was_drawn() {
     }
 }
 
-/// One constant over the whole of `view`, through `fill`.
+/// One constant over the whole of `view`, through `fill`, or a pass that
+/// draws nothing and only resolves.
 fn filled(
     encoder: &mut wgpu::CommandEncoder,
     fill: &wgpu::RenderPipeline,
     view: &wgpu::TextureView,
     resolve_target: Option<&wgpu::TextureView>,
     load: wgpu::LoadOp<wgpu::Color>,
-    value: f64,
+    value: Option<f64>,
 ) {
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("post test fill"),
@@ -294,6 +295,9 @@ fn filled(
         occlusion_query_set: None,
         multiview_mask: None,
     });
+    let Some(value) = value else {
+        return;
+    };
     pass.set_pipeline(fill);
     pass.set_blend_constant(wgpu::Color {
         r: value,
@@ -304,60 +308,89 @@ fn filled(
     pass.draw(0..3, 0..1);
 }
 
-/// Along a silhouette a pixel holds the tree at some samples and what is
-/// behind it at the rest, and an overlay covers some of them. The composite
-/// under an overlay hands on each sample as the scene drew it: white at two
-/// samples of every pixel, then a black overlay over those same two, leaves
-/// black. Handed the pixel's mean instead, the two samples the overlay
-/// missed would each still hold half the white.
-#[test]
-fn an_overlay_is_drawn_over_the_scenes_own_samples() {
-    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
-        return;
-    };
+/// How a frame of white at two samples of every pixel over black leaves.
+enum Leaving {
+    /// Resolved by the composite into the caller's picture.
+    Resolved,
+    /// Under an overlay of this value over those same two samples, or of
+    /// nothing, which then resolves.
+    Overlaid(Option<f64>),
+    /// Into a target the caller resolves itself.
+    Unresolved,
+}
+
+/// That frame at four samples, finished as `grade`: its still's red bytes.
+/// Nothing where there is no adapter that multisamples.
+fn half_white(grade: Grade, leaving: Leaving) -> Option<Vec<u8>> {
+    let gpu = pollster::block_on(Gpu::request(None)).ok()?;
     let output = output(&gpu, crate::STILL_FORMAT, pass::MULTISAMPLE);
     if output.samples == 1 {
-        return;
+        return None;
     }
     let two = 0b0011;
+    let mut hdr = Hdr::new(&gpu, output);
+    hdr.ready(&gpu, SIZE, grade);
+    let frame = Frame::from_surface(&gpu, output, "post test", SIZE);
+    let whole = frame.target();
+    let scene = fill_pipeline(&gpu, FORMAT, output.samples, two);
+    let over = fill_pipeline(&gpu, output.format, output.samples, two);
+    let mut encoder = gpu.encoder(&wgpu::CommandEncoderDescriptor::default());
+    let black = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
+    let picture = hdr.scene(whole.depth).colour;
+    filled(&mut encoder, &scene, picture, None, black, Some(1.0));
+    let (target, overlay, last) = match leaving {
+        Leaving::Resolved => (whole, false, None),
+        Leaving::Overlaid(value) => (whole, true, Some(value)),
+        Leaving::Unresolved => (whole.kept(), false, Some(None)),
+    };
+    hdr.present(&mut encoder, target, overlay, None);
+    if let Some(value) = last {
+        let load = wgpu::LoadOp::Load;
+        filled(
+            &mut encoder,
+            &over,
+            whole.colour,
+            whole.resolve,
+            load,
+            value,
+        );
+    }
+    gpu.submit([encoder.finish()]);
+    let still = readback(&gpu, &frame, SIZE.0, SIZE.1, Default::default()).expect("a still");
+    Some(still.rgba.chunks(4).map(|p| p[0]).collect())
+}
+
+/// A frame of several samples is toned a sample at a time and resolved
+/// after, whichever way it leaves. An edge is then the mean of the two
+/// things it shows as the display shows them; an overlay that draws nothing
+/// changes nothing; a caller may resolve the frame itself; and an overlay
+/// meets at each sample what the scene drew there: black over the two
+/// white samples leaves black, where a pixel handed on as its mean would
+/// keep half the white at the two the overlay missed.
+#[test]
+fn a_frame_of_samples_is_toned_a_sample_at_a_time_however_it_leaves() {
     let clay = Grade {
         exact: true,
         cinema: false,
     };
     for grade in [clay, Grade::default()] {
-        let mut hdr = Hdr::new(&gpu, output);
-        hdr.ready(&gpu, SIZE, grade);
-        let frame = Frame::from_surface(&gpu, output, "post test", SIZE);
-        let target = frame.target();
-        let scene = fill_pipeline(&gpu, FORMAT, output.samples, two);
-        let overlay = fill_pipeline(&gpu, output.format, output.samples, two);
-        let mut encoder = gpu.encoder(&wgpu::CommandEncoderDescriptor::default());
-        let black = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
-        filled(
-            &mut encoder,
-            &scene,
-            hdr.scene(target.depth).colour,
-            None,
-            black,
-            1.0,
+        let Some(plain) = half_white(grade, Leaving::Resolved) else {
+            return;
+        };
+        // What white alone leaves as, and so half of it in linear light.
+        let white = finished(&[([0, 256], grey(1.0))], grade).expect("the same adapter")[128][0];
+        let linear = (f64::from(white) / 255.0).powf(2.4);
+        let half = (255.0 * (linear / 2.0).powf(1.0 / 2.4)).round() as u8;
+        assert!(
+            plain.iter().all(|p| p.abs_diff(half) <= 4),
+            "exact {}: an edge is the mean of its toned samples, {half}: {}",
+            grade.exact,
+            plain[0]
         );
-        hdr.present(&mut encoder, target, true, None);
-        filled(
-            &mut encoder,
-            &overlay,
-            target.colour,
-            target.resolve,
-            wgpu::LoadOp::Load,
-            0.0,
-        );
-        gpu.submit([encoder.finish()]);
-        let still = readback(&gpu, &frame, SIZE.0, SIZE.1, Default::default()).expect("a still");
-        let brightest = still.rgba.chunks(4).map(|p| p[0]).max();
-        assert_eq!(
-            brightest,
-            Some(0),
-            "exact {}: the overlay met the scene's own samples",
-            grade.exact
-        );
+        let get = |leaving| half_white(grade, leaving).expect("the same adapter");
+        assert_eq!(get(Leaving::Overlaid(None)), plain, "an empty overlay");
+        assert_eq!(get(Leaving::Unresolved), plain, "the caller's own resolve");
+        let covered = get(Leaving::Overlaid(Some(0.0)));
+        assert_eq!(covered.iter().max(), Some(&0), "exact {}", grade.exact);
     }
 }

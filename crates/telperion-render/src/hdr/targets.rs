@@ -14,7 +14,8 @@ pub(super) struct Targets {
     /// The multisampled colour the scene's passes write, at more than one
     /// sample; the picture is what they resolve into.
     pub(super) samples: Option<wgpu::TextureView>,
-    /// What the composite under an overlay reads: those samples themselves.
+    /// What the composite reads at more than one sample: those samples
+    /// themselves, and the glow.
     pub(super) layered: Option<wgpu::BindGroup>,
     pub(super) picture: wgpu::TextureView,
     pub(super) glow: [wgpu::TextureView; 2],
@@ -96,34 +97,34 @@ impl Targets {
                 ],
             })
         });
-        let layered =
-            hdr.under_overlay
-                .as_ref()
-                .zip(samples.as_ref())
-                .map(|((layout, _), samples)| {
-                    gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                        label: Some("hdr post under overlay"),
-                        layout,
-                        entries: &[
-                            wgpu::BindGroupEntry {
-                                binding: 1,
-                                resource: wgpu::BindingResource::TextureView(&glow[0]),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 2,
-                                resource: wgpu::BindingResource::Sampler(&hdr.sampler),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 3,
-                                resource: params[3].as_entire_binding(),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 4,
-                                resource: wgpu::BindingResource::TextureView(samples),
-                            },
-                        ],
-                    })
-                });
+        let layered = hdr
+            .layered
+            .as_ref()
+            .zip(samples.as_ref())
+            .map(|(layout, samples)| {
+                gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("hdr post samples"),
+                    layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::TextureView(&glow[0]),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: wgpu::BindingResource::Sampler(&hdr.sampler),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 3,
+                            resource: params[3].as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 4,
+                            resource: wgpu::BindingResource::TextureView(samples),
+                        },
+                    ],
+                })
+            });
         Self {
             size,
             grade,

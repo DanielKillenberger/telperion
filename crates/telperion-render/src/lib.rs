@@ -940,13 +940,13 @@ impl Renderer {
         let room = if matches!(layer, Layer::Last(..)) {
             FrameStats::default()
         } else {
-            // The room clears the targets and the vegetation draws into them
-            // after it, so the samples stay where they are until the last pass
-            // over them resolves.
+            // The room clears the float picture and the vegetation draws into
+            // it after it. Its samples are never resolved by a pass of the
+            // scene's: the tone pass reads them as they are (`hdr.rs`).
             let mut pass = pass(
                 &mut encoder,
                 "room",
-                picture.kept(),
+                picture,
                 Some(self.scene.background(self.view)),
                 None,
             );
@@ -972,15 +972,6 @@ impl Renderer {
                     end_of_pass_write_index: None,
                 });
         let vegetation = {
-            // The last pass over the float picture, and so the one that
-            // resolves its samples; the first of a pair keeps them for the
-            // second to draw over, and a frame with an overlay keeps them
-            // for the composite under it.
-            let picture = match layer {
-                Layer::First(_) => picture.kept(),
-                _ if overlay => picture.kept(),
-                _ => picture,
-            };
             let mut pass = pass(&mut encoder, "vegetation", picture, None, vegetation_start);
             self.scene.bind(&mut pass);
             self.shadow.bind(&mut pass);
