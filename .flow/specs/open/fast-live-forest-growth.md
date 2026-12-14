@@ -25,7 +25,7 @@ G1 of `living-forest-cinema-goal`. Growing the 256-tree valley live took `94.2 s
 - **Up to 12 workers** (`min(12, cores - 1)`, from 6): each is a Wasm instance holding its trees' sessions. `pool.assign` deals the trees to them longest-lived first, back and forth, so no worker holds all the old ones: 25.35 s to 21.32 s with every tree in the foreground.
 - **A year's step and its pack are one job.** Sending the pack as its own job was tried and reverted: a worker's next steps wait behind its packs either way, so the year took as long, and the order of a tree's jobs became something to keep right.
 - **A resident Hero is refreshed at its tree's own cadence.** Its mesh is the costliest thing a worker builds (140 to 337 ms, 19 to 55 MB at age 60); only a Hero the page is waiting for, a disturbed tree or a tree not yet placed takes one with the next year.
-- **`+5 yr` is judged at the clearing.** The trees within 25 m show year five after 1.1 s; the whole forest, five full years of 256 trees, after 2.5 s. Nothing is skipped to bring the second figure down.
+- **`+5 yr` is judged at the clearing.** All five disturbed trees within 25 m show year five after **1.20 s** (12 workers, tracking all 5 specific clearing IDs through presentation); the whole forest, five full years of 256 trees, after 2.57 s. Nothing is skipped to bring the second figure down.
 - **`GrowingTree.planted`** gives a tree its own age in a forest year, for Wave 3's stands of mixed age.
 
 ## Open
