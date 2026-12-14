@@ -28,6 +28,21 @@ pub(super) fn shape_of(tree: &ForestTree) -> FellShape {
             .crown
             .map_or(0.5 * height, |c| c.min.y.clamp(0.0, height)),
         crown_radius: crown_radius(tree),
+        trunk_top: tree.trunk_top.map(|span| span.map(f64::from)),
+    }
+}
+
+impl FellShape {
+    /// Where a saw asked for at `cut` goes through the trunk: there, or at
+    /// the top of the trunk's last span when it would land inside it. The
+    /// tessellator draws the wood between a cut and the top of the span it
+    /// crosses from the trunk's next span, and the last has none, so the
+    /// whole trunk stays as the stump and the crown turns from its top.
+    pub(super) fn sawn_at(&self, cut: f64) -> f64 {
+        match self.trunk_top {
+            Some([low, high]) if low < cut && cut < high => high,
+            _ => cut,
+        }
     }
 }
 

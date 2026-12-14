@@ -10,6 +10,7 @@ use crate::{
 };
 
 mod gpu;
+mod saw;
 
 fn flat(_: f64, _: f64) -> f64 {
     0.0
@@ -21,6 +22,7 @@ fn shape(height: f64) -> FellShape {
         height,
         crown_base: 0.4 * height,
         crown_radius: 0.2 * height,
+        trunk_top: None,
     }
 }
 
@@ -114,6 +116,7 @@ fn a_sapling_falls_flat_too() {
             height,
             crown_base: 0.4 * height,
             crown_radius: 0.35 * height,
+            trunk_top: None,
         };
         let fall = Fall::begin(sapling, 0.6, [1.0, 0.0], &flat);
         let upright = fall.clearance(0.0, &flat);
@@ -382,6 +385,7 @@ fn a_falling_tree_bends_its_neighbour_which_springs_back() {
         height,
         crown_base: crown.min.y,
         crown_radius: crown.max.x.max(crown.max.z),
+        trunk_top: None,
     };
     let mut fall = Fall::begin(felled, 0.6, [1.0, 0.0], &flat);
     let (mut peak, mut frame) = (0.0_f64, 0);

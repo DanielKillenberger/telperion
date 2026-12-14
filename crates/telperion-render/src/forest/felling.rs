@@ -83,6 +83,9 @@ pub struct FellShape {
     /// The height the crown begins at and its widest radius about the trunk.
     pub crown_base: f64,
     pub crown_radius: f64,
+    /// The heights above the collar the trunk's last span runs between, low
+    /// then high; none where the tree has no trunk to saw.
+    pub trunk_top: Option<[f64; 2]>,
 }
 
 /// One sphere of a falling tree's envelope, in the world, with the velocity
@@ -146,14 +149,15 @@ pub fn aim(base: Vec3, wanted: [f64; 2], eye: Vec3, ground: &dyn Fn(f64, f64) ->
 
 impl Fall {
     /// Cuts the tree `cut_height` above its collar, or a quarter up a tree
-    /// too short for that, and pushes it over toward the unit `aim`.
+    /// too short for that, and pushes it over toward the unit `aim`. A cut
+    /// that would land inside the trunk's last span is made at its top.
     pub fn begin(
         shape: FellShape,
         cut_height: f64,
         aim: [f64; 2],
         ground: &dyn Fn(f64, f64) -> f64,
     ) -> Self {
-        let cut = cut_height.min(CUT_SHARE * shape.height).max(1e-3);
+        let cut = shape.sawn_at(cut_height.min(CUT_SHARE * shape.height).max(1e-3));
         let mut fall = Self {
             state: FellState::Falling,
             shape,
@@ -363,6 +367,7 @@ impl Fall {
     /// first strike inside the fall window.
     pub fn regrow(&mut self, shape: FellShape, ground: &dyn Fn(f64, f64) -> f64) {
         self.shape = shape;
+        self.cut = shape.sawn_at(self.cut);
         self.rest = self.rest_angle(ground);
         self.theta = match self.state {
             FellState::Resting => self.rest,

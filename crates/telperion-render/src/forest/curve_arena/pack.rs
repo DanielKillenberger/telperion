@@ -238,6 +238,21 @@ fn prepare_trunk_points(slice: &[CurvePoint], max_rise: f64) -> Vec<CurvePoint> 
     out
 }
 
+/// The heights a packed trunk's last span runs between, low then high.
+/// A cut may not cross that span: the tessellator draws the wood between a
+/// cut and the top of the span it crosses from the trunk's next span
+/// (`fell_segment` in `forest_curve.wgsl`), and this one has none.
+pub(crate) fn trunk_top(
+    points: &[CurvePointGpu],
+    segments: &[CurveSegmentGpu],
+) -> Option<[f32; 2]> {
+    let trunk = |s: &&CurveSegmentGpu| s.flags & (FLAG_TRUNK | FLAG_SURFACE_ROOT) == FLAG_TRUNK;
+    let last = segments.iter().filter(trunk).last()?.p0 as usize;
+    let y = |p: usize| points.get(p).map(|point| f32::from_bits(point[1]));
+    let (a, b) = (y(last)?, y(last + 1)?);
+    Some([a.min(b), a.max(b)])
+}
+
 pub(crate) fn pack_tree_curve(
     curve: &Curve,
     full_wood: bool,

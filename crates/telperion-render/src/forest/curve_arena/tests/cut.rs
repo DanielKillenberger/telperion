@@ -56,17 +56,15 @@ fn a_trunks_cut_faces_are_level_and_meet() {
     }
 }
 
-fn cut_faces_are_level_and_meet(gpu: &Gpu, trunk: &Curve) {
+/// The vertices the tessellator emits for `trunk` cut at `cut` and a
+/// hundredth of a radian into its fall toward +x.
+fn felled(gpu: &Gpu, trunk: &Curve, cut: f32) -> Vec<f32> {
     let limits = gpu.device.limits();
     let hard_limit = limits
         .max_buffer_size
         .min(limits.max_storage_buffer_binding_size)
         & !3;
     let (points, segments) = pack_detail_tree_curve(trunk, &[0]);
-    assert!(
-        segments.len() >= 2,
-        "a span through the cut and one over it"
-    );
     let mut page = CurvePage::new();
     let (first_segment, segment_count) = page.push_packed(&points, &segments);
     page.upload_full(gpu, hard_limit);
@@ -82,8 +80,7 @@ fn cut_faces_are_level_and_meet(gpu: &Gpu, trunk: &Curve) {
     };
     let mut table = ForestGpuTable::new(&limits);
     push_dummy_tree_row(&mut table, 0, bounds);
-    // Cut at 0.6 m and a hundredth of a radian into its fall toward +x.
-    table.trees_mut()[0].fell = [0.0, -1.0, 0.01, CUT];
+    table.trees_mut()[0].fell = [0.0, -1.0, 0.01, cut];
     table.sync(gpu);
     let mut arena = ForestCurveArena::new(gpu);
     let view = Camera {
@@ -122,16 +119,22 @@ fn cut_faces_are_level_and_meet(gpu: &Gpu, trunk: &Curve) {
     let args: [u32; 8] = bytemuck::pod_read_unaligned(&read_buffer_head(gpu, args, 32));
     let bytes = u64::from(args[5]) * FOREST_WOOD_VERTEX_FLOATS * 4;
     let raw = read_buffer_head(gpu, vertices, bytes);
-    let floats: &[f32] = bytemuck::cast_slice(&raw);
-    // A face's vertices carry their radius negated.
-    let face = |hinged: bool| -> Vec<[f32; 3]> {
-        floats
-            .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
-            .filter(|v| v[8] < 0.0 && (v[10].to_bits() & FELL_HINGED != 0) == hinged)
-            .map(|v| [v[0], v[1], v[2]])
-            .collect()
-    };
-    let (stump, butt) = (face(false), face(true));
+    bytemuck::cast_slice(&raw).to_vec()
+}
+
+/// The vertices of a cut's face, the stump's or the fallen tree's: a face's
+/// carry their radius negated.
+fn face(floats: &[f32], hinged: bool) -> Vec<[f32; 3]> {
+    floats
+        .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
+        .filter(|v| v[8] < 0.0 && (v[10].to_bits() & FELL_HINGED != 0) == hinged)
+        .map(|v| [v[0], v[1], v[2]])
+        .collect()
+}
+
+fn cut_faces_are_level_and_meet(gpu: &Gpu, trunk: &Curve) {
+    let floats = felled(gpu, trunk, CUT);
+    let (stump, butt) = (face(&floats, false), face(&floats, true));
     assert!(
         stump.len() >= 8,
         "the stump's face: {} vertices",
@@ -154,12 +157,49 @@ fn cut_faces_are_level_and_meet(gpu: &Gpu, trunk: &Curve) {
     assert!(wide(0) > 1.05 * wide(2), "{} by {} m", wide(0), wide(2));
 }
 
-/// The tessellator draws the wood between the cut and the top of the span
-/// that crosses it from the trunk's next span, so a cut must never cross a
-/// trunk's last one. No shipped family grows such a trunk, sapling to old
-/// tree, at either detail, with its root collars or without them.
+/// A cut the fall makes at the top of the trunk's last span leaves the whole
+/// trunk as the stump, closed by its face at that height, and no wood of it
+/// turns; the same trunk cut inside that span has no wood drawn over the
+/// cut, which is why `Fall::begin` never asks for it.
 #[test]
-fn every_grown_trunk_has_a_span_over_its_cut() {
+fn a_cut_at_the_trunks_top_leaves_the_whole_trunk_a_closed_stump() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let at = |x: f64, y: f64| Vec3::new(x, y, 0.0);
+    let bent = trunk(&[at(0.0, 0.0), at(0.5, 1.0), at(0.5, 2.0)]);
+    let hinged = |floats: &[f32]| {
+        let vertices = floats.chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize);
+        vertices
+            .filter(|v| v[10].to_bits() & FELL_HINGED != 0)
+            .count()
+    };
+    let top = felled(&gpu, &bent, 2.0);
+    let stump = face(&top, false);
+    assert!(
+        stump.len() >= 8,
+        "the stump's face: {} vertices",
+        stump.len()
+    );
+    for v in &stump {
+        assert!((v[1] - (2.0 - STUMP_GAP)).abs() < 1e-6, "stump {v:?}");
+    }
+    assert_eq!(hinged(&top), 0, "nothing of the trunk is over its top");
+    // The defect the fall steers clear of: half a metre of trunk is gone.
+    let inside = felled(&gpu, &bent, 1.5);
+    assert!(face(&inside, false).len() >= 8);
+    assert_eq!(hinged(&inside), 0, "the last span has no span to draw it");
+}
+
+/// The tessellator draws the wood between the cut and the top of the span
+/// that crosses it from the trunk's next span, so no cut may cross a
+/// trunk's last one. `Fall::begin` holds that for every shipped family,
+/// sapling to old tree, at either detail, with its root collars or without
+/// them, wherever the caller asks for the cut; and both details saw the
+/// same trunk, so a tree's Hero is cut where its forest curve is.
+#[test]
+fn no_cut_crosses_a_grown_trunks_last_span() {
+    use crate::forest::felling::{Fall, FellShape};
     use telperion_core::params;
     const TRUNK: u32 = 2;
     const SURFACE_ROOT: u32 = 8;
@@ -167,8 +207,10 @@ fn every_grown_trunk_has_a_span_over_its_cut() {
         min_wood_radius: 0.014,
         foliage_prefix: 0.30,
     };
+    let mut snapped = 0;
     for &(_, id, _, _) in params::CATALOGUE {
         for age in [1.0, 2.0, 3.0, 4.0, 6.0, 9.0, 14.0, 25.0, 40.0] {
+            let mut tops = Vec::new();
             for (full, detail, collars) in [
                 (true, Detail::default(), true),
                 (false, coarse, true),
@@ -183,29 +225,54 @@ fn every_grown_trunk_has_a_span_over_its_cut() {
                 }
                 let built = mesh::drawn_with_detail(&family, detail).expect("the tree grew");
                 let (points, segments) = pack_tree_curve(&built.curve, full);
-                // `Fall::begin`: 0.6 m, or a quarter up a shorter tree.
-                let cut = 0.6_f64.min(0.25 * built.bounds.max.y.max(0.5)) as f32;
                 let y = |p: u32| f32::from_bits(points[p as usize][1]);
                 let trunk: Vec<u32> = segments
                     .iter()
                     .filter(|s| s.flags & TRUNK != 0 && s.flags & SURFACE_ROOT == 0)
                     .map(|s| s.p0)
                     .collect();
-                // A palm's first years have no trunk up to the cut: all stump.
-                let Some(k) = trunk
-                    .iter()
-                    .position(|&p| y(p).min(y(p + 1)) < cut && y(p + 1) >= cut)
-                else {
-                    continue;
+                let top = trunk_top(&points, &segments).expect("a trunk");
+                let last = *trunk.last().expect("a trunk");
+                assert_eq!(top, [y(last).min(y(last + 1)), y(last).max(y(last + 1))]);
+                tops.push((collars, top));
+                let height = built.bounds.max.y.max(0.5);
+                let shape = FellShape {
+                    base: Vec3::ZERO,
+                    height,
+                    crown_base: 0.5 * height,
+                    crown_radius: 0.2 * height,
+                    trunk_top: Some(top.map(f64::from)),
                 };
-                assert_eq!(
-                    trunk.get(k + 1),
-                    Some(&(trunk[k] + 1)),
-                    "{id} at {age}, full wood {full}, collars {collars}: the cut at \
-                     {cut} m crosses the last of {} trunk spans",
-                    trunk.len()
-                );
+                // The default, a sweep up the tree, and the span itself.
+                let inside = f64::from(0.5 * (top[0] + top[1]));
+                let asked = (1..=60).map(|k| 0.005 * f64::from(k) * height);
+                for asked in asked.chain([0.6, inside]) {
+                    let fall = Fall::begin(shape, asked, [1.0, 0.0], &|_, _| 0.0);
+                    let cut = fall.cut_height() as f32;
+                    snapped += usize::from(f64::from(cut) > asked.min(0.25 * height).max(1e-3));
+                    for (k, &p) in trunk.iter().enumerate() {
+                        // `fell_segment`: the span's low end is stump, and
+                        // wood of it stands over the cut.
+                        if y(p).min(y(p + 1)) < cut && y(p + 1) > cut {
+                            assert_eq!(
+                                trunk.get(k + 1),
+                                Some(&(p + 1)),
+                                "{id} at {age}, full wood {full}, collars {collars}: a cut \
+                                 asked at {asked} m and made at {cut} m crosses the last of \
+                                 {} trunk spans",
+                                trunk.len()
+                            );
+                        }
+                    }
+                }
             }
+            let same = |collars: bool| {
+                let mut of = tops.iter().filter(|t| t.0 == collars).map(|t| t.1);
+                of.next() == of.next()
+            };
+            assert!(same(true) && same(false), "{id} at {age}: {tops:?}");
         }
     }
+    // Date palms' first years: the only trunks short enough to be asked.
+    assert!(snapped > 0, "no cut was asked inside a last span");
 }

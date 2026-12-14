@@ -16,8 +16,8 @@ mod tests;
 use pack::CurveJobGpu;
 pub(in crate::forest) use pack::FLAG_TRUNK_COLLARS;
 pub(crate) use pack::{
-    pack_detail_tree_curve, pack_tree_curve, CurvePage, CurvePointGpu, CurveSegmentGpu, CurveSpan,
-    POINT_BYTES, SEGMENT_BYTES,
+    pack_detail_tree_curve, pack_tree_curve, trunk_top, CurvePage, CurvePointGpu, CurveSegmentGpu,
+    CurveSpan, POINT_BYTES, SEGMENT_BYTES,
 };
 
 #[cfg(test)]
