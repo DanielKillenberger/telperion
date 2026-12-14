@@ -309,6 +309,16 @@ fn cork(uv: vec2f, cell: f32, width: vec2f) -> vec3f {
     if (pore > 0.0) {
         let pit = cork_filtered(uv * (2.7 * scale), poreBox);
         detail += pore * vec3f(0.21 - smoothstep(0.62, 0.92, pit.x), -0.55*pit.yz);
+        // At macro distances a single atlas texel covers several pixels.
+        // Bend the finest fibrils around the pits, fading before Nyquist.
+        let pitch_fine = scale * vec2f(13.0, 4.0);
+        let fine_box = width * pitch_fine;
+        let resolved = bark_pass(max(fine_box.x, fine_box.y));
+        if (resolved > 0.0) {
+            let p = uv * pitch_fine + vec2f(1.8*pit.x, fibre.x);
+            let fine = cork_filtered(p, fine_box);
+            detail += resolved * vec3f(1.8*(fine.x - 0.5), fine.y, 0.31*fine.z);
+        }
     }
     return detail;
 }

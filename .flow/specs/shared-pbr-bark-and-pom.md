@@ -28,3 +28,7 @@ Main Codex Astra implements and Main Claude Fable reviews by operator request. T
 ## Digest
 
 No inferred requirements. Inspect bark at 1080p, verify filtered distance and measure GPU cost. Changes stop at shared bark shading and atlas sizing. No open decisions.
+
+## Friction
+
+The 512-only leaf integration and a fixed streaming byte test cost about a minute to check. Separate pair sizes now preserve that integration and the test checks the two sizes independently. Heavy admission added a minute to the timing queue and two browser wrappers exited 143 after about 105 and 45 seconds. A dedicated user service completed the locked browser run in 53 seconds. Both waits are local scheduling issues.
