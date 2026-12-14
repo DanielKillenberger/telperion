@@ -95,6 +95,7 @@ mod tests {
     fn probe(gpu: &Gpu, pair: &Pair) -> Vec<[f32; 12]> {
         let source = include_str!("../shaders/transmission.wgsl").to_owned()
             + include_str!("../shaders/canopy.wgsl")
+            + &shaders::leaf_bake()
             + r#"
 @group(0) @binding(0) var a: texture_2d_array<f32>;
 @group(0) @binding(1) var b: texture_2d_array<f32>;
@@ -115,6 +116,15 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let eye = vec3f(sin(angle),0,cos(angle));
         let diffuse = select(0.5,1.0,id.y == 1u);
         light[i] = leaf_scatter(n,eye,-n,vec3f(1),vec3f(0),vec4f(1),shape.zw,diffuse,1.0).g;
+    }
+    // Reuse duplicate rays to evaluate production quadrature at both
+    // base footprints, independently of the array edge chosen by Pair.
+    if (mip == 8) {
+        let p = BakeInputs(vec4f(7,0.55,0.6,0),vec4f(90,0.32,0.05,5),vec4f(0.12,0.06,0.016,0));
+        let uv = vec2f(0.38,0.5 + 0.01*f32(id.x));
+        let low = evaluate(uv,vec2f(1.0/512.0),p);
+        let high = evaluate(uv,vec2f(1.0/1024.0),p);
+        light = vec4f(low.a.zw,high.a.zw);
     }
     // The last mip repeats one texel. Use those duplicate rays to sweep
     // from a resolved cuticle to the fully filtered endpoint.
@@ -219,6 +229,12 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let thicker = slots[4][13][8];
         assert!(thicker < flat[8] && thicker > flat[8] * 0.95);
         assert_eq!(flat[7], 0.);
+        let footprints = &rows[8 * 32..9 * 32];
+        for r in footprints {
+            assert!(r[9] > 0.1 && r[11] > 0.1);
+            assert!((r[9] - r[11]).abs() < 0.01);
+        }
+        assert!(footprints[0][11] > footprints[13][11] + 0.2);
         let mirror = &rows[9 * 32..10 * 32];
         assert!(mirror[0][7] > 0.01);
         assert!(mirror[0][9] > 2.0 * mirror[0][11]);

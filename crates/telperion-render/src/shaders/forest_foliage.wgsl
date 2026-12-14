@@ -390,12 +390,12 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let n = leaf_normal(geometric, in.world, in.coord, shape.xy, select(-1.0,1.0,front), subpixel);
     let margin = mix(surface.z, mat.leaf_colour_detail.y, smoothstep(0.5,2.0,width));
     let fields = leaf_detail_fields(surface);
-    let modulation = 1.0 + 0.67*shape.z + fields.x + mat.leaf_colour_detail.x*fields.y*1.48;
+    let modulation = 1.0 + 0.38*shape.z + fields.x + mat.leaf_colour_detail.x*fields.y*1.48;
     let hue = mix(mat.leaf_variation.x, mat.leaf_variation.y, in.leaf.x);
     let brightness = 1.0 + mix(mat.leaf_variation.z, mat.leaf_variation.w, in.leaf.y);
     let vitality = vec3<f32>(1.0) + vec3<f32>(1.55, 0.42, -0.85) * in.warmth;
     let colour = clamp(
-        hue_shift(face, hue) * brightness * modulation * vitality + margin * mat.margin.rgb,
+        hue_shift(face, hue) * brightness * modulation * blade_tint(in.coord,width) * vitality + margin * mat.margin.rgb,
         vec3<f32>(0.0),
         vec3<f32>(1.0),
     );
@@ -413,19 +413,30 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let through = leaf_scatter(n,eye,sun,incident*(1.0-0.24*subpixel),behind,mat.transmission,
         shape.zw,mat.canopy.z,shell)*vitality;
 
-    let rough = leaf_roughness(mat.leaf_detail.y,shape.z,fields.x,surface.w,subpixel);
+    let gloss = face_gloss(mat.leaf_detail.y,front);
+    let rough = leaf_roughness(gloss,shape.z,fields.x,surface.w,subpixel);
     let polish = mat.leaf_colour_detail.w;
     let mirrors = LeafMirrors(mat.leaf_reflection, mat.leaf_detail.z, mat.leaf_colour_detail.z,
-        sqrt(mix(polish*polish,1.0,subpixel)), mat.canopy.w);
+        sqrt(mix(polish*polish,1.0,subpixel)), mat.canopy.w * select(0.62,1.0,front));
     let mirror = reflect(-eye,n);
     // The cuticle reflects the same diffuse hemispheres as the leaf.
     // Keep the directional valley reflection on polished undersides.
-    let environment = leaf_environment(light, mirror.y, rough);
+    let sky = smoothstep(0.0,0.85,mirror.y)*(1.0-rough)*light.exposed;
+    let environment = leaf_environment(light, mirror.y, rough) + u.sky_zenith.rgb*sky;
     var underside = vec3f(0.0);
     if (!front && mirrors.back.w > 0.0) {
         underside = valley_env_radiance(mirror,mirrors.polish)*light.exposed;
     }
-    let radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
+    // The existing front coat is inside leaf_reflected. On the reverse
+    // face, reserve the softer lobe's Fresnel share before any silver/rim.
+    let nl = max(dot(n,sun),0.0);
+    var velvet = vec2f(0);
+    if (!front && nl > 0.0 && mirrors.cuticle > 0.0) {
+        velvet = cuticle_glint(n,sun,eye,0.8*mirrors.cuticle,rough,subpixel);
+    }
+    let rest = 1.0-velvet.x;
+    let radiance = incident*(nl*velvet.y) + leaf_reflected(n,eye,sun,
+        incident*rest,direct*rest,colour,shaded,through,
         environment,underside,mirrors,front,margin,rough,subpixel);
     return vec4<f32>(tone(forest_haze(in.world, max(radiance, vec3<f32>(0.0)))), 1.0);
 }
