@@ -34,9 +34,13 @@ fn leaf_scatter(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, behind: vec3f
     let scatter = leaf*(1.0-0.75*relief_depth.x);
     let warm = 1.0 + vec3f(0.27,0.08,-0.10)*shell
         + scatter*vec3f(0.57,0.48,0.14);
-    // The caller has already applied shadow visibility and local mass.
-    // Long paths through the crown preferentially remove the solar beam.
-    let exposure = mix(0.70,1.0,shell);
-    return incident * exposure * warm * (beam*(1.0-diffuse) + broad*max(dot(-n,sun),0.0))
+    return incident * warm * (beam*(1.0-diffuse) + broad*max(dot(-n,sun),0.0))
         + behind*broad*(1.0 + scatter*vec3f(0.85,0.68,0.04));
+}
+
+
+// The shadow map resolves blockers. Crown depth accounts for the path
+// through foliage that the shadow map cannot resolve.
+fn solar_path(depth: f32, subpixel: f32) -> f32 {
+    return (1.0-0.30*depth)*(1.0-0.24*subpixel);
 }

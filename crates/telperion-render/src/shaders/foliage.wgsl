@@ -221,11 +221,11 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     var shape = textureSampleGrad(leaf_atlas_a, leaf_clamp, uv, layer, dx, dy);
     var surface = textureSampleGrad(leaf_atlas_b, leaf_clamp, uv, layer, dx, dy);
     // Radial petal coordinates run from the throat to the outer rim.
-    // The organ shares the atlas binding but none of the blade markings.
+    // The organ shares the atlas binding but none of the leaf markings.
     let flower = u.crown_shade.z > 0.0;
     let radius = smoothstep(0.0,1.0,in.coord.x);
     if (flower) {
-        let depth = u.leaf_detail.w * mix(1.42,0.39,radius);
+        let depth = u.leaf_detail.w * select(mix(1.42,0.39,radius),1.0,in.stalk > 0.5);
         let silk = vec2f(0.14*(radius-0.5),0.0);
         shape = vec4f(vec2f(128.0/255.0) + 0.49*silk, 0.0, depth/(1.0+depth));
         surface = vec4f(vec2f(128.0/255.0), 0.0, 0.0);
@@ -239,7 +239,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let hue = mix(u.leaf_variation.x, u.leaf_variation.y, in.leaf.x);
     let brightness = 1.0 + mix(u.leaf_variation.z, u.leaf_variation.w, in.leaf.y);
     let colour = clamp(hue_shift(face, hue) * brightness
-        * modulation * select(blade_tint(in.coord,width),vec3f(1),flower) + margin * u.margin.rgb,
+        * modulation * select(edge_tint(in.coord,width),vec3f(1),flower) + margin * u.margin.rgb,
         vec3<f32>(0.0), vec3<f32>(1.0));
     let interior = 1.0 - u.leaf_front.w*in.leaf.z;
     var lit = n;
@@ -257,27 +257,27 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let shaded = leaf_ambient(light, lit.y, u.sky_horizon.rgb, u.canopy.y, shape.w)
         + bloom_light(in.world,lit);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
-    let shell = (1.0-in.leaf.z)*select(1.0-in.withered,1.0,flower);
-    let through = leaf_scatter(n,eye,sun,incident*(own*(1.0-0.24*subpixel)),behind,
+    let shell = select((1.0-in.leaf.z)*(1.0-in.withered),0.0,flower);
+    let through = leaf_scatter(n,eye,sun,incident*(own*solar_path(in.leaf.z,subpixel)),behind,
         u.transmission,shape.zw,u.canopy.z,shell);
 
     let gloss = select(face_gloss(u.leaf_colour_detail.z,front), 0.08+0.12*radius, flower);
     let rough = leaf_roughness(gloss,shape.z,fields.x,surface.w,subpixel);
     let polish = u.reflectance.w;
-    let sheen_f0 = select(u.canopy.w,u.reflectance.y*mix(0.42,0.9,radius),flower);
+    let sheen_f0 = u.canopy.w * select(1.0,mix(0.42,0.9,radius),flower);
     let mirrors = LeafMirrors(u.leaf_reflection, u.reflectance.y, u.reflectance.z,
         sqrt(mix(polish*polish,1.0,subpixel)), sheen_f0 * select(0.62,1.0,front));
     let mirror = reflect(-eye,n);
     // The cuticle reflects the same diffuse hemispheres as the leaf.
     // Keep the directional valley reflection on polished undersides.
     let sky = smoothstep(0.0,0.85,mirror.y)*(1.0-rough)*light.exposed;
-    let environment = leaf_environment(light, mirror.y, rough) + u.sky_zenith.rgb*sky;
+    let environment = mix(leaf_environment(light,mirror.y,rough),u.sky_zenith.rgb,sky);
     var underside = vec3f(0.0);
     if (!front && mirrors.back.w > 0.0) {
         underside = valley_env_radiance(mirror,mirrors.polish)*light.exposed;
     }
     // The existing front coat is inside leaf_reflected. On the reverse
-    // face, reserve the softer lobe's Fresnel share before any silver/rim.
+    // face, reserve the softer reflection's Fresnel share before any silver/rim.
     let nl = max(dot(n,sun),0.0);
     var velvet = vec2f(0);
     if (!front && nl > 0.0 && mirrors.cuticle > 0.0) {

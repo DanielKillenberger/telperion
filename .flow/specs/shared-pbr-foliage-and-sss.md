@@ -28,3 +28,7 @@ The existing canopy helper has two GGX lobes but gates sun glints to the front. 
 ## Friction
 
 The local memory queue held the final renders for two minutes and focused checks for 3½ minutes during parallel Wasm builds. One preliminary timing run was contended. Staggering measurements and builds addresses this local scheduling issue. Retain the exclusive GPU lock and timing validity check.
+
+## Parameter clarification
+
+The generated reference's front-face description of leafReflectance also needs to mention the softer reverse response. This track cannot change its source in core. The lower face uses 80% of the authored sun reflectance with gloss at most 0.045 and at most 35% of the row. Petal sky sheen follows leafSheen, including its zero endpoint. The petal uses its own radial gloss profile. Peripheral pigment warms on both flat and rounded tissue, while only the flat tissue has a papery margin. These clarifications supersede the older descriptions for the shared renderer.

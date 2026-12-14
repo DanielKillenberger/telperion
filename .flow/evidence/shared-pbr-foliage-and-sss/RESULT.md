@@ -8,21 +8,23 @@ Build the headless example with the ci profile. For each preset use seed 1, defa
 
 ## Inspection
 
-I inspected all nine paired renders with the local image viewer. Backlit cherry and beech have finer connected cells and darker veins against greener blades. Maple retains red pigment with distinct, darker secondary veins. Oak shows the strongest web. Some veins still kink across deep lobe notches where the blade coordinates stretch. The cherry blossom has warmer, brighter petal ends and a pink throat without the leaf pattern. All four whole crowns keep their original silhouette and broad colour. At that scale the changes are subtle. These materials leave the angular outlines of the preset meshes intact.
+I inspected all nine paired renders with the local image viewer. Backlit cherry and beech have finer connected cells and darker veins against greener blades. Maple retains red pigment with distinct, darker secondary veins. Oak shows the strongest web. Some veins still kink across deep lobe notches where the blade coordinates stretch. The cherry blossom has brighter pink-white petal ends and a pink throat without the leaf pattern. All four whole crowns keep their original silhouette and broad colour. At that scale the changes are subtle. These materials leave the angular outlines of the preset meshes intact.
 
 ## GPU medians in milliseconds
 
 | Preset | Vegetation before → after | Δ | Total before → after | Δ |
 | --- | ---: | ---: | ---: | ---: |
-| european-beech | 2.1893 → 2.1852 | -0.0041 | 3.4066 → 3.2248 | -0.1818 |
-| japanese-maple | 1.6527 → 1.6148 | -0.0379 | 2.6767 → 2.6396 | -0.0371 |
-| oregon-white-oak | 0.5816 → 0.5857 | +0.0041 | 1.4313 → 1.4356 | +0.0043 |
-| yoshino-cherry | 0.9083 → 0.9206 | +0.0123 | 1.6794 → 1.6957 | +0.0163 |
+| european-beech | 2.1893 → 2.1944 | +0.0051 | 3.4066 → 3.2371 | -0.1695 |
+| japanese-maple | 1.6527 → 1.6138 | -0.0389 | 2.6767 → 2.6373 | -0.0394 |
+| oregon-white-oak | 0.5816 → 0.5898 | +0.0082 | 1.4313 → 1.4387 | +0.0074 |
+| yoshino-cherry | 0.9083 → 0.9226 | +0.0143 | 1.6794 → 1.7034 | +0.0240 |
 
-All eight sessions returned valid. The largest measured total increase was 0.0163 ms. Treat decreases as run variation. A preliminary calibration had a coarser and darker cellular pattern, and its maple run was contended. The table uses a fresh run of all four after refining that pattern.
+All eight sessions returned valid. The largest measured total increase was 0.0240 ms. Treat decreases as run variation. A preliminary calibration had a coarser and darker cellular pattern, and its maple run was contended. The table uses a fresh run of all four after refining that pattern.
 
 ## Checks
 
 cargo fmt --check, npm run build, node scripts/artifact-budgets.mjs, npm run typecheck and npm test passed (539 tests in 52 files). The local image reader is named view_image in this session.
 
-The ci profile passed generation_limit_guard (2), compile_size, shader_tests and the material_atlas::leaf GPU probes (10 across those last three filters). Existing release, inventory and measurement helpers stayed ignored. The probe compares the actual bake function at 1/512 and 1/1024 footprints, including rib contrast. Production atlas allocation remains at 512. The GPU tests also check Hero against batched Forest and verify that changes to leaf veins, grain and margins leave flowers unchanged.
+The ci profile passed generation_limit_guard (2), compile_size, shader_tests and the material_atlas::leaf GPU probes (10 across those last three filters). Existing release, inventory and measurement helpers stayed ignored. The probe compares the actual bake function at a 1/512 texel centre and its four 1/1024 sub-texel centres, including rib contrast. Production atlas allocation remains at 512. The GPU tests also check Hero against batched Forest and verify that changes to leaf veins, grain and margins leave flowers unchanged.
+
+Reproduced and fixed two review regressions. The selection vocabulary check and the GPU diffuse endpoint failed on 5096bfd44 and passed after the fixes. The final focused suite also passed blade_colour, bloom_form, canopy_light, canopy_terms, leaf_detail, petal_white, transmission and wind_motion. This brings the local total to 32 distinct passing Rust tests, including the selection vocabulary check.

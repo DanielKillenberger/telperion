@@ -230,14 +230,14 @@ fn leaf_filter(width: f32, variance: f32) -> f32 {
 }
 
 // The lower epidermis diffuses the reflection through fine hairs. Its
-// roughness follows the tissue, independent of the upper wax polish.
+// roughness stays higher than the upper wax even on a matte row.
 fn face_gloss(gloss: f32, front: bool) -> f32 {
-    if (!front) { return 0.045; }
+    if (!front) { return min(0.045,0.35*gloss); }
     return min(1.0,1.38*gloss);
 }
 
-// A papery lip loses a little chlorophyll before the authored colour band.
-fn blade_tint(coord: vec2f, width: f32) -> vec3f {
+// Peripheral tissue has a warmer pigment, even on a rounded section.
+fn edge_tint(coord: vec2f, width: f32) -> vec3f {
     let lip = smoothstep(0.935,1.0,max(coord.x,abs(coord.y)));
     return 1.0 + vec3f(0.13,0.035,-0.055)*lip*(1.0-smoothstep(0.02,0.2,width));
 }

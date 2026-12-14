@@ -117,14 +117,18 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let diffuse = select(0.5,1.0,id.y == 1u);
         light[i] = leaf_scatter(n,eye,-n,vec3f(1),vec3f(0),vec4f(1),shape.zw,diffuse,1.0).g;
     }
-    // Reuse duplicate rays to evaluate production quadrature at both
-    // base footprints, independently of the array edge chosen by Pair.
+    // Compare the centre of a coarse texel to its four finer samples.
+    // Zero strata at 1024 would leave the mean depth undefined.
     if (mip == 8) {
         let p = BakeInputs(vec4f(7,0.55,0.6,0),vec4f(90,0.32,0.05,5),vec4f(0.12,0.06,0.016,0));
         let uv = vec2f(0.38,0.5 + 0.01*f32(id.x));
         let low = evaluate(uv,vec2f(1.0/512.0),p);
-        let high = evaluate(uv,vec2f(1.0/1024.0),p);
-        light = vec4f(low.a.zw,high.a.zw);
+        var high = vec2f(0);
+        for (var i=0u; i<4u; i++) {
+            let delta = vec2f(f32(i%2u),f32(i/2u)) - 0.5;
+            high += evaluate(uv + delta/1024.0,vec2f(1.0/1024.0),p).a.zw;
+        }
+        light = vec4f(low.a.zw,0.25*high);
     }
     // The last mip repeats one texel. Use those duplicate rays to sweep
     // from a resolved cuticle to the fully filtered endpoint.
@@ -232,7 +236,8 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let footprints = &rows[8 * 32..9 * 32];
         for r in footprints {
             assert!(r[9] > 0.1 && r[11] > 0.1);
-            assert!((r[9] - r[11]).abs() < 0.01);
+            // A texel may straddle a vein. Reject a displaced network.
+            assert!((r[9] - r[11]).abs() < 0.06, "{r:?}");
         }
         assert!(footprints[0][11] > footprints[13][11] + 0.2);
         let mirror = &rows[9 * 32..10 * 32];

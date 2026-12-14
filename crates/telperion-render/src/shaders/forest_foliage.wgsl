@@ -395,7 +395,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let brightness = 1.0 + mix(mat.leaf_variation.z, mat.leaf_variation.w, in.leaf.y);
     let vitality = vec3<f32>(1.0) + vec3<f32>(1.55, 0.42, -0.85) * in.warmth;
     let colour = clamp(
-        hue_shift(face, hue) * brightness * modulation * blade_tint(in.coord,width) * vitality + margin * mat.margin.rgb,
+        hue_shift(face, hue) * brightness * modulation * edge_tint(in.coord,width) * vitality + margin * mat.margin.rgb,
         vec3<f32>(0.0),
         vec3<f32>(1.0),
     );
@@ -410,7 +410,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let shaded = leaf_ambient(light, lit.y, u.sky_horizon.rgb, mat.canopy.y, shape.w);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let shell = (1.0-in.leaf.z)*(1.0-in.outward_withered.w);
-    let through = leaf_scatter(n,eye,sun,incident*(1.0-0.24*subpixel),behind,mat.transmission,
+    let through = leaf_scatter(n,eye,sun,incident*solar_path(in.leaf.z,subpixel),behind,mat.transmission,
         shape.zw,mat.canopy.z,shell)*vitality;
 
     let gloss = face_gloss(mat.leaf_detail.y,front);
@@ -422,13 +422,13 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     // The cuticle reflects the same diffuse hemispheres as the leaf.
     // Keep the directional valley reflection on polished undersides.
     let sky = smoothstep(0.0,0.85,mirror.y)*(1.0-rough)*light.exposed;
-    let environment = leaf_environment(light, mirror.y, rough) + u.sky_zenith.rgb*sky;
+    let environment = mix(leaf_environment(light,mirror.y,rough),u.sky_zenith.rgb,sky);
     var underside = vec3f(0.0);
     if (!front && mirrors.back.w > 0.0) {
         underside = valley_env_radiance(mirror,mirrors.polish)*light.exposed;
     }
     // The existing front coat is inside leaf_reflected. On the reverse
-    // face, reserve the softer lobe's Fresnel share before any silver/rim.
+    // face, reserve the softer reflection's Fresnel share before any silver/rim.
     let nl = max(dot(n,sun),0.0);
     var velvet = vec2f(0);
     if (!front && nl > 0.0 && mirrors.cuticle > 0.0) {
