@@ -1,30 +1,30 @@
 {
   "adapter": "NVIDIA GeForce RTX 3080",
   "backend": "Vulkan",
-  "buildWallSec": 12.844,
+  "buildWallSec": 13.168,
   "dominoMidFallTiltDeg": 40.795,
   "dominoNeighborMaxDeflectionDeg": 16.13,
   "dominoRestTiltDeg": 92.437,
-  "flythrough1024P95Ms": 13.263,
-  "flythroughMaxMs": 13.869,
-  "flythroughP50Ms": 10.794,
+  "flythrough1024P95Ms": 13.807,
+  "flythroughMaxMs": 14.225,
+  "flythroughP50Ms": 10.479,
   "flythroughSamples": 130,
   "gpuMemoryBreakdownMiB": {
-    "foliageArena": 159.147,
+    "foliageArena": 159.363,
     "foliageResident": 105.542,
-    "foliageSelector": 41.604,
+    "foliageSelector": 41.609,
     "gpuTable": 0.47,
-    "heroPool": 92.354,
+    "heroPool": 95.568,
     "materialAtlas": 85.333,
     "post": 9.888,
-    "terrain": 28.279,
-    "total": 776.579,
+    "terrain": 28.298,
+    "total": 780.577,
     "undergrowth": 4.001,
-    "woodArena": 397.108
+    "woodArena": 397.657
   },
-  "meanGpuMs1024": 10.363,
+  "meanGpuMs1024": 10.112,
   "palettePath": "apps/world/palette.json",
-  "peakVramMiB": 776.579,
+  "peakVramMiB": 780.577,
   "postFellControlLeafAreaM2": 69.33,
   "postFellCrownShiftM": 0.171,
   "postFellNeighborLeafAreaGainPct": 25.53,
@@ -61,7 +61,7 @@
     "stills/09-1024-panorama.png",
     "stills/10-ui-desktop-and-mobile.png"
   ],
-  "totalWallSec": 29.063,
+  "totalWallSec": 29.35,
   "treeCount": 1024,
   "browserAdapter": {
     "vendor": "google",
@@ -85,13 +85,14 @@
     "Wind",
     "X-Ray"
   ],
+  "hardwareBrowserMetrics": null,
   "consoleErrors": 0,
   "pageErrors": 0,
   "webgpuErrors": 0,
-  "firstSproutMs": 67,
-  "maturity256Sec": 1.53,
-  "clearingStep5YrSec": 0.3,
-  "forestStep5YrSec": 0.6,
+  "firstSproutMs": 83,
+  "maturity256Sec": 1.55,
+  "clearingStep5YrSec": 0.31,
+  "forestStep5YrSec": 0.63,
   "treesBesideTheFelling": 4,
   "growthSource": {
     "benchmark": "scripts/world-growth-bench.ts (Node worker_threads, 12 Wasm workers, 12-species apps/world/palette.json, 256 trees, counting renderer)",
@@ -105,7 +106,9 @@
     "memory": true,
     "domino": true,
     "release": true,
-    "browser": true
+    "browserErrors": true
   },
-  "allPassed": true
+  "nativeAndWorkerGatesPassed": true,
+  "hardwareBrowserStatus": "inconclusive",
+  "allPassed": false
 }

@@ -170,10 +170,84 @@ export async function verifyWorld(out, { captureStills = true } = {}) {
     }
     const actions = await exercise(page, draw);
     await page.evaluate(() => window.idle());
+    let hardwareBrowserMetrics = null;
+    if (!software) {
+      // On a hardware-WebGPU host, measure live browser 256-tree growth + +5 yr clearing directly.
+      const hwPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+      hwPage.setDefaultTimeout(120000);
+      try {
+        const t0 = performance.now();
+        await hwPage.goto(base + "/world?bench=1&density=256");
+        await hwPage.waitForFunction(
+          () =>
+            (window.__worldBench?.stand.metrics.treesMature ?? 0) >= 256 &&
+            window.__worldBench.stand.settled,
+          null,
+          { timeout: 60000 },
+        );
+        const maturity256Sec = +((performance.now() - t0) / 1000).toFixed(2);
+        const firstSproutMs = Math.round(
+          await hwPage.evaluate(() => window.__worldBench.stand.metrics.firstTreeMs),
+        );
+        const tClear = performance.now();
+        await hwPage.evaluate(() => {
+          window.__worldBench.stand.fell(0, 0, -5);
+          window.__worldBench.stand.advance(5);
+        });
+        await hwPage.waitForFunction(
+          () => {
+            const stand = window.__worldBench?.stand;
+            if (!stand) return false;
+            const ring = stand.neighbors[0] ?? [];
+            return ring.every((id) => (stand.placed.get(id)?.age ?? 0) >= 30);
+          },
+          null,
+          { timeout: 30000 },
+        );
+        const clearingStep5YrSec = +((performance.now() - tClear) / 1000).toFixed(2);
+        await hwPage.waitForFunction(
+          () => window.__worldBench?.stand.settled && window.__worldBench.stand.year >= 30,
+          null,
+          { timeout: 60000 },
+        );
+        const forestStep5YrSec = +((performance.now() - tClear) / 1000).toFixed(2);
+        // Sample 1,024-tree live hardware browser flight frame time at 1920x1080.
+        await hwPage.setViewportSize({ width: 1920, height: 1080 });
+        await hwPage.goto(base + "/world?bench=1&density=1024");
+        await hwPage.waitForFunction(
+          () => (window.__worldBench?.stand.metrics.treesMature ?? 0) >= 1024 && window.__worldBench.stand.settled,
+          null,
+          { timeout: 120000 },
+        );
+        const flythrough1024P95Ms = await hwPage.evaluate(async () => {
+          window.__worldBench.demoStart = performance.now();
+          const dts = [];
+          let prev = performance.now();
+          for (let i = 0; i < 120; i++) {
+            await new Promise(requestAnimationFrame);
+            const now = performance.now();
+            dts.push(now - prev);
+            prev = now;
+          }
+          window.__worldBench.demoStart = 0;
+          dts.sort((a, b) => a - b);
+          return +dts[Math.min(dts.length - 1, Math.floor(dts.length * 0.95))].toFixed(3);
+        });
+        hardwareBrowserMetrics = {
+          firstSproutMs,
+          maturity256Sec,
+          clearingStep5YrSec,
+          forestStep5YrSec,
+          flythrough1024P95Ms,
+        };
+      } finally {
+        await hwPage.close();
+      }
+    }
     const browserMode = software
       ? `SwiftShader fallback after live hardware WebGPU probe failed (${hwProbe.reason})`
       : "native ANGLE Vulkan";
-    return { browserAdapter, browserMode, driver, actions, ...errors };
+    return { browserAdapter, browserMode, driver, actions, hardwareBrowserMetrics, ...errors };
   } finally {
     await browser?.close();
     await server.close();
