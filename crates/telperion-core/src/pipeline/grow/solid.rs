@@ -84,6 +84,25 @@ impl Solid {
         Self::from_world(self_pos, self_yaw, &planes)
     }
 
+    /// Returns the solid's bounding planes as `(point, outward_normal)` pairs in
+    /// the tree's local Y-up metres frame (`self_pos = [0; 3], self_yaw = 0`).
+    pub fn local_world_planes(&self) -> Vec<([f64; 3], [f64; 3])> {
+        self.faces
+            .iter()
+            .map(|f| {
+                let n2 = dot(f.normal, f.normal);
+                let scale = if n2 != 0.0 { f.offset / n2 } else { 0.0 };
+                let pt_g = [
+                    f.normal[0] * scale,
+                    f.normal[1] * scale,
+                    f.normal[2] * scale,
+                ];
+                let to_y_up = |g: V3| [g[0], g[2], -g[1]];
+                (to_y_up(pt_g), to_y_up(f.normal))
+            })
+            .collect()
+    }
+
     /// Refused as `what` when it has no face, a non-finite number or a zero normal.
     pub(super) fn validate(&self, what: &'static str) -> crate::Result<()> {
         let sound = |f: &Face| {

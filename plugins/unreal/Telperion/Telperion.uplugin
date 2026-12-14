@@ -1,0 +1,32 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "Telperion Botanical Trees",
+  "Description": "Runtime botanical tree generator and always-physical cantilever limb, chopping, pruning, and felling physics powered by libtelperion_ffi.",
+  "Category": "Procedural",
+  "CreatedBy": "Telperion",
+  "CreatedByURL": "https://github.com/DanielKillenberger/telperion",
+  "DocsURL": "docs/unreal-plugin.md",
+  "CanContainContent": true,
+  "IsBetaVersion": true,
+  "Installed": false,
+  "Modules": [
+    {
+      "Name": "TelperionRuntime",
+      "Type": "Runtime",
+      "LoadingPhase": "Default",
+      "PlatformAllowList": [
+        "Linux",
+        "Win64",
+        "Mac"
+      ]
+    }
+  ],
+  "Plugins": [
+    {
+      "Name": "ProceduralMeshComponent",
+      "Enabled": true
+    }
+  ]
+}
