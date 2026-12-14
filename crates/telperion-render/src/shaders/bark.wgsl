@@ -197,8 +197,10 @@ fn bark_intersect(uv: vec4f, ray: vec4f, blend: f32, layer: i32, lod: f32, strid
     let crest = 127.0 / 255.0;
     var gap = crest - bark_ray_height(uv, blend, layer, lod);
     var travel = 0.0;
-    for (var i = 0; i < 6; i++) {
-        let next = min(1.0, travel + max(stride, 1.0 / 6.0));
+    // The caller sets a positive stride spanning the full profile
+    // in four to six intervals. Sample the floor exactly once.
+    for (var i = 1; travel < 1.0; i++) {
+        let next = min(1.0, f32(i) * stride);
         let residual = crest - next - bark_ray_height(uv - next * ray, blend, layer, lod);
         if (residual <= 0.0) {
             travel = mix(travel, next, gap / max(gap - residual, 1e-6));
@@ -241,9 +243,12 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
     let pixel = max(footprint.x, footprint.y);
     let extent = min(ridge,0.035)*smoothstep(0.015,0.11,radius);
     let distance_to_eye = length(eye);
-    let fade = (1.0 - smoothstep(3.0, 8.0, distance_to_eye))
+    let proximity = 1.0 - smoothstep(3.0, 8.0, distance_to_eye);
+    // Suppress long streaks at the silhouette by shortening the ray,
+    // while retaining the full near-field sampling density.
+    let fade = proximity
         * bark_pass(pixel / max(0.0001,0.84*extent))
-        * smoothstep(0.13, 0.55, facing);
+        * smoothstep(0.32, 0.88, facing);
     if (depth * fade <= 0.0) { return BarkHit(surface, uv, 1.0); }
     let rx = cross(dy, n);
     let ry = cross(n, dx);
@@ -256,19 +261,24 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
     // the viewport moves crossings between frames. Only the contrast
     // and projected ray length fade with the pixel.
     let lod = log2(max(max(1.0, depth / 0.006), 4.0 * distance_to_eye));
-    let stride = 1.0 / mix(4.0, 6.0, fade * smoothstep(0.0, 0.015, depth));
-    let travel = bark_intersect(uv, ray, blend, layer, lod, stride);
+    let stride = 1.0 / mix(4.0, 6.0, proximity * smoothstep(0.0, 0.015, depth));
+    // Centre the relief about the mesh, so a flat patch stays fixed
+    // as the viewing angle changes instead of sliding by half a ray.
+    let crest = 127.0 / 255.0;
+    let travel = bark_intersect(uv + crest * ray, ray, blend, layer, lod, stride);
+    let offset = travel - crest;
+    let hit = uv - offset * ray;
     let sun = u.sun_direction.xyz;
     let cosine = dot(n, sun);
     var horizon = 0.0;
     if (cosine > 0.0 && occlusion > 0.0) {
         let east = vec2f(dot(sun, rx), dot(sun, ry)) * (inverse * depth);
         let light = ux * east.x + uy * east.y;
-        horizon = bark_horizon(uv - travel * ray, light, blend, layer, lod, travel, cosine);
+        horizon = bark_horizon(hit, light, blend, layer, lod, travel, cosine);
     }
-    let coord = surface - (frame.sx * step.x + frame.sy * step.y) * (travel * fade);
+    let coord = surface - (frame.sx * step.x + frame.sy * step.y) * (offset * fade);
     let shade = occlusion * fade * smoothstep(0.0, 0.22, cosine) * horizon;
-    return BarkHit(coord, uv - travel * ray, 1.0 - 0.72 * shade);
+    return BarkHit(coord, hit, 1.0 - 0.72 * shade);
 }
 
 // Project the pixel box onto the cubic lattice basis instead of visiting

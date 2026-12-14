@@ -17,7 +17,7 @@ Show torn, fibrous bark and shallow peeling skin at inspection distance through 
 
 ## Boundaries
 
-No species branches, new parameters, leaf changes, new export path, geometry or streaming changes. The coordinator authorized one Forest test's byte expectations.
+No species branches, new parameters, leaf changes, new export path, geometry or streaming changes. Update the bark probes and byte assertions for the new mip chain. Outside the owned atlas and shaders the coordinator authorized only the Forest streaming test's byte expectations.
 
 ## Decision Context
 

@@ -27,14 +27,14 @@ All 18 sessions valid. GPU ms, median of session medians and range. Frame total 
 
 | Pose | Base | Candidate | Delta |
 |---|---:|---:|---:|
-| Close total | 5.7257 (5.7242–5.7677) | 5.7024 (5.7009–5.7459) | −0.0233 |
-| Whole total | 1.1840 (1.1835–1.1866) | 1.1871 (1.1850–1.2905) | +0.0031 |
-| Close vegetation | 1.0281 (1.0260–1.0353) | 1.0045 (1.0035–1.0117) | −0.0236 |
-| Whole vegetation | 0.4618 (0.4618–0.4628) | 0.4639 (0.4618–0.5018) | +0.0021 |
-| Macro vegetation | 1.4326 (1.4316–1.4326) | 1.4316 (1.4316–1.4326) | −0.0010 |
-| Macro surfacing | 4.7724 (4.7721–4.7724) | 4.7724 (4.7724–4.7724) | 0 |
+| Close total | 5.7667 (5.7595–5.7672) | 5.7462 (5.7436–5.7464) | −0.0205 |
+| Whole total | 1.1937 (1.1889–1.1945) | 1.1981 (1.1855–1.2905) | +0.0044 |
+| Close vegetation | 1.0332 (1.0322–1.0332) | 1.0127 (1.0107–1.0138) | −0.0205 |
+| Whole vegetation | 0.4649 (0.4628–0.4659) | 0.4690 (0.4618–0.5018) | +0.0041 |
+| Macro vegetation | 1.4316 (1.4305–1.4316) | 1.4377 (1.4367–1.4377) | +0.0061 |
+| Macro surfacing | 4.7724 (4.7721–4.7726) | 4.7724 (4.7721–4.7724) | 0 |
 
-No measurable frame regression. The distant branch returns before the intersection and horizon queries. The timing comparison covers steady draws, excluding one-time material generation.
+The largest median increase was 0.0061 ms. The distant branch returns before the intersection and horizon queries. The timing comparison covers steady draws, excluding one-time material generation.
 
 ## Inspection
 
@@ -44,8 +44,14 @@ Oak has fine vertical fibres across the large pale plates. Birch keeps the trans
 
 ## Checks
 
-67 passed, 5 pre-existing ignored across compile_size, shader_tests, material_atlas, forest::streaming, generation_limit_guard, bark_depth, bark_detail, bark_distance, bark_occlusion, bark_parallax, bark_plates, bark_resolution, bark_structure_colour, grain, height_bark, mature_bark and smooth_bark. Oak trunk 2× reduction mean 3.6644 and p95 13.50. Grazing oak mean 3.4438 and p95 10.75. Redraw error zero. Earlier candidates reduced trunk-to-branch contrast, leaked grain scale into a dormant channel and aliased at half resolution. Kept all thresholds and adjusted radial depth, split pigment and filtering.
+67 passed, 5 pre-existing ignored across compile_size, shader_tests, material_atlas, forest::streaming, generation_limit_guard, bark_depth, bark_detail, bark_distance, bark_occlusion, bark_parallax, bark_plates, bark_resolution, bark_structure_colour, grain, height_bark, mature_bark and smooth_bark. Oak trunk 2× reduction mean 3.5387 and p95 12.75. Grazing oak mean 2.8568 and p95 8.75. Redraw error zero. Earlier candidates reduced trunk-to-branch contrast, leaked grain scale into a dormant channel and aliased at half resolution. Kept all thresholds and adjusted radial depth, split pigment and filtering.
 
-Cargo formatting, npm build, artifact ceilings, typecheck and 539 tests passed. The last shader-only refinement adds filtered fibrils under the existing pore pass. Rechecked formatting, Rust, shader and native render tests and rebuilt the browser renderer for that change.
+Cargo formatting, npm build, artifact ceilings, typecheck and 539 tests passed. Shader-only refinements added filtered fibrils and centred the trace. Rechecked formatting, Rust, shader and native render tests and rebuilt the browser renderer for that change.
 
-Live check under the same lock with RENDER_HEADLESS=1 and npm run test:render passed in headless Chromium on NVIDIA Ampere. All 12 presets, age dial, whole/bare/leaf, two timed views, two orbits, software refusal. Candidate-only 1600×1000 oak p50 0.432 ms still and 0.453 ms orbit, worst animation interval 16.8 ms. No optional soak. The native paired timings above isolate the 1080p renderer.
+Live check under the same lock with RENDER_HEADLESS=1 and npm run test:render passed in headless Chromium on NVIDIA Ampere. All 12 presets, age dial, whole/bare/leaf, two timed views, two orbits, software refusal. No optional soak. The native paired timings above isolate the 1080p renderer.
+
+## Grazing review
+
+The initial march stretched detail across the willow silhouette and the oak's left edge. The step count now follows distance and profile depth alone. Shorten the ray as the surface turns away, and centre its height range on the mesh. This reduced horizontal streaks on the same two 1080p crops. At extreme grazing angles the underlying surface still foreshortens. The live probe can sample a finer stride than the production four to six intervals without silently clamping its input.
+
+The historical 512² figures in continuous-tree-space-fidelity and the ten-mip comment in the out-of-scope common.wgsl describe only the leaf allocation now.
