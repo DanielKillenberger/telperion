@@ -12,8 +12,7 @@ impl ForestRenderer {
     /// detailed trees take them as the wind clock advances (`set_wind_time`),
     /// in calm too; trees drawn by the one-cantilever far wind take none.
     pub fn set_contacts(&mut self, contacts: &[Contact]) {
-        self.contacts.clear();
-        self.contacts.extend_from_slice(contacts);
+        self.press(contacts);
     }
 }
 

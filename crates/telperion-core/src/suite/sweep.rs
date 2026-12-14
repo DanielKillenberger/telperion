@@ -11,12 +11,16 @@ use telperion_core::{
     presets::{Family, Preset},
 };
 
-const IDS: [&str; 7] = [
+const IDS: &[&str] = &[
     "ordinary",
     "oregon-white-oak",
     "norway-spruce",
+    "scots-pine",
+    "japanese-maple",
     "european-beech",
     "silver-birch",
+    "weeping-willow",
+    "yoshino-cherry",
     "telperion",
     "laurelin",
 ];
@@ -81,28 +85,10 @@ const SWEEP_NODES: usize = 8_000;
 // with the rest of the scaffold; the birch (fn-213) moves the envelope, the
 // clump, the peel, the curtain and the twig length, so the sweep walks
 // those. Every preset is now an engine preset, so every pair is walked.
-const HELD: [&str; 150] = [
-    "/bloom/florets",
-    "/bloom/rachis",
-    "/bloom/droop",
-    "/bloom/pedicel",
-    "/bloom/spread",
+const HELD: &[&str] = &[
     "/bloom/taper",
     "/bloom/petals",
-    "/bloom/open",
-    "/bloom/petalLength",
-    "/bloom/petalWidth",
-    "/bloom/petalWidest",
-    "/bloom/petalCup",
-    "/bloom/petalCurl",
-    "/bloom/petalNotch",
-    "/bloom/stamens",
     "/bloom/stamenLength",
-    "/bloom/stamenWidth",
-    "/bloom/scatter",
-    "/bloom/opens",
-    "/bloom/lasts",
-    "/bloom/stagger",
     "/canopy/clumpSystemOrder",
     "/canopy/limbClumping",
     "/canopy/rosetteFronds",
@@ -155,11 +141,8 @@ const HELD: [&str; 150] = [
     "/skeleton/twigs/maxInternodes",
     "/skeleton/twigs/maxDroop",
     "/skeleton/twigs/curtainStepClearance",
-    "/material/barkReflectance",
     "/material/leafReflectance",
     "/material/plateFurrowWidth",
-    "/material/upperBarkHeight",
-    "/material/upperBarkSpan",
     "/canopy/maxInstances",
     "/element/card",
     "/element/cup",
@@ -239,8 +222,6 @@ const HELD: [&str; 150] = [
     "/traits/wood/rLsHHi",
     "/traits/wood/rLsHLo",
     "/traits/wood/sapwoodResp",
-    // crown-maturation-and-self-pruning: no shipped preset relaxes its leader.
-    "/traits/form/apicalRelax",
 ];
 
 fn family(id: &str) -> Family {
@@ -377,7 +358,7 @@ fn every_wire_parameter_a_preset_moves_is_walked() {
         .collect();
     assert_eq!(
         held,
-        BTreeSet::from(HELD),
+        HELD.iter().copied().collect::<BTreeSet<_>>(),
         "the parameters no preset moves have changed"
     );
 }

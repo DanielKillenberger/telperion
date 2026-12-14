@@ -14,6 +14,7 @@ struct ForestTreeGpu {
     curve_shape: vec4<f32>,
     wind_meta: vec4<f32>,
     shadow_meta: vec4<f32>,
+    fell: vec4<f32>,
 };
 
 struct ForestMaterialGpu {
@@ -272,7 +273,12 @@ fn vertex(
     var local_pos = local_seat + rot * (mesh_pos * eff_scale);
     var local_nrm = rot * mesh_nrm;
 
-    if (u.wind.z > 0.0 || tree.wind_meta.y > 0.0) {
+    // Every leaf of a felled tree turns with it and sways no more.
+    let felled = fell_cut(tree.fell);
+    if (felled) {
+        local_pos = fell_point(local_pos, tree.fell);
+        local_nrm = fell_direction(local_nrm, tree.fell);
+    } else if (u.wind.z > 0.0 || tree.wind_meta.y > 0.0) {
         let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
         let wind_blend = tree.wind_meta.z;
         if (limb_count > 0u && wind_blend > 0.0) {
@@ -319,7 +325,11 @@ fn vertex(
         let centre = 0.5 * (tree.crown_min_valid.xyz + tree.crown_max_phase.xyz);
         let radii = max(0.5 * (tree.crown_max_phase.xyz - tree.crown_min_valid.xyz), vec3<f32>(1e-4));
         crown_depth = 1.0 - clamp(length((local_seat - centre) / radii), 0.0, 1.0);
-        outward_world = forest_rotate_y(crown_outward(local_seat, centre, radii), sin_y, cos_y);
+        var outward = crown_outward(local_seat, centre, radii);
+        if (felled) {
+            outward = fell_direction(outward, tree.fell);
+        }
+        outward_world = forest_rotate_y(outward, sin_y, cos_y);
         if (mat.crown_shade.x > 0.0) {
             let chord = crown_chord(local_seat, vec3<f32>(0.0, 1.0, 0.0), centre, radii);
             overhead = through_crown(chord, mat.crown_shade.x);

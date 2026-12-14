@@ -235,9 +235,7 @@ fn every_shipped_young_wood_row_crosses_the_wire_the_page_sends_unchanged() {
             "{id}"
         );
     }
-    // Only the species whose tables state young wood have any: the oak's
-    // since its round 4 (fn-195), and the Two Trees', the beech's (fn-218,
-    // fn-219).
+    // Only tables with a positive shoot radius give young wood its own colour.
     let young: Vec<_> = params::CATALOGUE
         .iter()
         .chain(params::IN_WORK)
@@ -255,10 +253,14 @@ fn every_shipped_young_wood_row_crosses_the_wire_the_page_sends_unchanged() {
         young,
         [
             "oregon-white-oak",
+            "scots-pine",
+            "japanese-maple",
             "european-beech",
             "silver-birch",
+            "weeping-willow",
+            "yoshino-cherry",
             "telperion",
-            "laurelin"
+            "laurelin",
         ]
     );
 }
@@ -286,15 +288,17 @@ fn every_shipped_canopy_row_crosses_the_wire_the_page_sends_unchanged() {
             lit.push(*id);
         }
     }
-    // Every shipped real/legendary species now carries calibrated canopy
-    // shading rows (fn-383 Rung 2A).
+    // All species except the ordinary baseline carry canopy shading rows.
     assert_eq!(
         lit,
         [
             "oregon-white-oak",
             "norway-spruce",
+            "scots-pine",
+            "japanese-maple",
             "european-beech",
             "silver-birch",
+            "weeping-willow",
             "date-palm",
             "telperion",
             "laurelin",

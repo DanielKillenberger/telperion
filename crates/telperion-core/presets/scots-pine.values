@@ -1,0 +1,119 @@
+# Scots pine, Pinus sylvestris.
+/age = 76.0
+
+# Final-felling Scots pine on Myrtillus sites, eastern Finland, dry mass
+# per green volume (https://doi.org/10.1007/s00107-025-02348-3).
+/traits/wood/rhoDry = 406.0
+# Mature specific leaf area 5.3 m²/kg (within the mature stand range
+# in Table 3, https://doi.org/10.3390/f12040396). At the family carbon
+# fraction of 0.477, this gives 0.477 / 5.3 = 0.09 kg C/m².
+/traits/wood/lmaC = 0.09
+# Three cohorts within the 2–6 year range, 45 × 1.8 mm needles.
+# https://www.conifers.org/~conifers/pi/Pinus_sylvestris.php
+/traits/wood/leafYears = 3.0
+/element/length = 0.045
+/element/width = 0.0018
+/element/connectorLength = 0.002
+/element/widestAt = 0.2
+/element/baseFullness = 0.2
+/element/tipSharpness = 0.2
+/element/sectionRoundness = 1.0
+/element/crossSegments = 4
+/canopy/shootRadius = 0.025
+/canopy/surfaceContact = 1.0
+/canopy/sizeVariation = 0.2
+
+# Strong juvenile leader, loosening whorls and rising branch ends.
+/traits/form/heightScale = 40.0
+/traits/form/shootMaxM = 0.82
+/traits/form/apicalControl = 0.63
+/traits/form/apicalRelax = 1.0
+/traits/form/branchReadiness = 3.4
+/traits/form/paStepBranch = 0.19
+/traits/form/paAgingRate = 0.011
+/traits/form/insertionRad = 0.6
+/traits/form/lateralAngleTarget = 1.42
+/traits/form/lateralPitchHi = 0.65
+/traits/form/tropism = 0.29
+/traits/form/tropismHi = 0.32
+/traits/form/phototropism = 0.28
+/traits/form/wanderRadPerM = 1.2
+/traits/form/wanderHi = 1.4
+/traits/form/sympodialAbort = 0.42
+/traits/form/phyllotaxisRad = 1.45
+/traits/form/acrotonyStart = 0.6
+/traits/form/whorlStrength = 0.47
+/traits/form/lateralPlanarity = 0.54
+/traits/form/boughUpturn = 1.37
+/traits/form/upturnHalfM = 1.5
+/traits/form/twigRadialScale = 0.47
+/traits/form/crownClearFrac = 0.8
+/traits/form/primaryRadiusM = 0.007
+/traits/form/budStockPerM = 9.0
+/traits/form/budDecayRate = 0.09
+/traits/form/fineShootLenM = 0.07
+/traits/form/fineShootLeafM2 = 0.007
+/traits/form/twigDroopLo = -0.1
+/traits/form/twigDroopHi = 0.1
+/traits/form/twigReachM = 0.5
+/traits/form/twigPlagiotropy = 0.31
+/traits/form/twigLightSeek = 0.6
+/traits/form/twigForkProb = 0.91
+/surface/flareRadius = 1.65
+/traits/roots/exposure = 0.18
+/traits/roots/plate = 0.79
+/traits/roots/buttress = 1.6
+/traits/roots/reach = 7.4
+/traits/roots/sinuosity = 0.71
+
+# Rust-orange upper bark above the dark, fissured butt.
+/material/barkRed = 0.406
+/material/barkGreen = 0.121
+/material/barkBlue = 0.052
+/material/upperBarkHeight = 3.7
+/material/upperBarkSpan = 3.4
+/material/matureRadius = 0.012
+/material/matureSpan = 0.019
+/material/matureRed = 0.092
+/material/matureGreen = 0.058
+/material/matureBlue = 0.041
+/material/shootRadius = 0.009
+/material/shootRed = 0.14
+/material/shootGreen = 0.082
+/material/shootBlue = 0.045
+/material/ridgeScale = 0.032
+/material/plateScale = 0.05
+/material/furrowStrength = 0.16
+/material/plateCellScale = 0.042
+/material/plateElongation = 1.15
+/material/plateDome = 0.14
+/material/plateEdgeLift = 0.36
+/material/plateEdgeShape = 1.0
+/material/plateIdentity = 0.58
+/material/fissureStrength = 0.62
+/material/weatheringStrength = 0.44
+/material/cavityStrength = 0.62
+
+# Glaucous evergreen sprays.
+/material/leafFrontRed = 0.029
+/material/leafFrontGreen = 0.084
+/material/leafFrontBlue = 0.044
+/material/leafBackRed = 0.048
+/material/leafBackGreen = 0.115
+/material/leafBackBlue = 0.068
+/material/hueRangeLow = -0.02
+/material/hueRangeHigh = 0.02
+/material/brightnessRangeLow = -0.1
+/material/brightnessRangeHigh = 0.1
+/material/interiorDarkening = 0.64
+/material/transmissionStrength = 0.04
+/material/transmissionRed = 0.08
+/material/transmissionGreen = 0.2
+/material/transmissionBlue = 0.05
+/material/thickness = 3.0
+/material/canopyNormal = 0.45
+/material/lightWrap = 0.28
+/material/diffuseTransmission = 0.2
+/material/leafSheen = 0.005
+/material/crownShade = 0.4
+/material/lobeShade = 0.72

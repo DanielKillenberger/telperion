@@ -9,16 +9,35 @@ export interface CrownSummary {
   readonly extinction_k: number;
 }
 
+/** How a stepped year is packed for display, if it is. */
+export interface PackRequest {
+  readonly foliagePrefix: number;
+  readonly minWoodRadius: number;
+  readonly fullWood: boolean;
+  /** Also refine the same year's full Hero mesh. */
+  readonly hero: boolean;
+}
+
 export type WorkerRequest =
   | {
+      /** The whole tree at once, as a coarse mesh (the one-shot valley). */
       readonly type: "grow";
-      readonly targetAge?: number;
-      readonly neighborJson?: string;
       readonly jobId: number;
       readonly specId: number;
       readonly familyJson: string;
       readonly foliagePrefix: number;
       readonly minWoodRadius: number;
+    }
+  | {
+      /** One simulated year, and its display pack only when `pack` asks. */
+      readonly type: "step";
+      readonly jobId: number;
+      readonly specId: number;
+      /** Empty once the worker holds the tree's session. */
+      readonly familyJson: string;
+      readonly targetAge: number;
+      readonly neighborJson?: string;
+      readonly pack?: PackRequest;
     }
   | {
       readonly type: "refine";
@@ -40,7 +59,14 @@ export type WorkerResponse =
       readonly jobId: number;
       readonly buffer: ArrayBuffer;
       readonly age?: number;
-      readonly crown: CrownSummary | null;
+    }
+  | {
+      readonly type: "grown";
+      readonly jobId: number;
+      readonly crown: CrownSummary;
+      readonly age: number;
+      readonly packed?: ArrayBuffer;
+      readonly hero?: ArrayBuffer;
     }
   | {
       readonly type: "error";
@@ -62,6 +88,35 @@ function ensureWorker(): Promise<WebTreeWorker> {
   return workerPromise;
 }
 
+/** The bytes' own buffer when they fill it, so the reply moves them. */
+function transferable(bytes: Uint8Array): ArrayBuffer {
+  return bytes.buffer instanceof ArrayBuffer &&
+    bytes.byteOffset === 0 &&
+    bytes.byteLength === bytes.buffer.byteLength
+    ? bytes.buffer
+    : bytes.slice().buffer;
+}
+
+type StepRequest = Extract<WorkerRequest, { type: "step" }>;
+
+/** A whole simulated year, and the pack of that same year if one is due:
+ * one job, so no later step can move the session from under the pack. */
+function step(w: WebTreeWorker, msg: StepRequest): void {
+  const crown = JSON.parse(
+    w.stepTreeYear(msg.specId, msg.familyJson, msg.targetAge, msg.neighborJson),
+  ) as CrownSummary;
+  const age = w.currentAge(msg.specId) ?? msg.targetAge;
+  const { pack } = msg;
+  const packed = pack && transferable(
+    w.packTree(msg.specId, pack.foliagePrefix, pack.minWoodRadius, pack.fullWood),
+  );
+  const hero = pack?.hero ? transferable(w.refineHero(msg.specId)) : undefined;
+  scope.postMessage(
+    { type: "grown", jobId: msg.jobId, crown, age, packed, hero },
+    [packed, hero].filter((buffer) => buffer !== undefined),
+  );
+}
+
 scope.onmessage = (ev: MessageEvent<WorkerRequest>) => {
   const msg = ev.data;
   if (msg.type === "clear") {
@@ -71,30 +126,19 @@ scope.onmessage = (ev: MessageEvent<WorkerRequest>) => {
   const jobId = msg.jobId;
   void ensureWorker()
     .then((w) => {
+      if (msg.type === "step") return step(w, msg);
       let bytes: Uint8Array;
       let age: number | undefined;
-      let crown: CrownSummary | null = null;
       if (msg.type === "floor") {
         bytes = WebForestRenderer.landscapeFloorBytes(msg.count);
       } else if (msg.type === "refine") {
         bytes = w.refineHero(msg.specId);
         age = w.currentAge(msg.specId);
-      } else if (msg.targetAge === undefined) {
-        bytes = w.growCoarse(msg.specId, msg.familyJson, msg.foliagePrefix, msg.minWoodRadius);
       } else {
-        bytes = w.advanceTreeCoarse(
-          msg.specId, msg.familyJson, msg.targetAge, msg.foliagePrefix,
-          msg.minWoodRadius, msg.neighborJson,
-        );
-        crown = JSON.parse(w.takeCrownJson() ?? "null") as CrownSummary | null;
+        bytes = w.growCoarse(msg.specId, msg.familyJson, msg.foliagePrefix, msg.minWoodRadius);
       }
-      const transferable: ArrayBuffer =
-        bytes.buffer instanceof ArrayBuffer &&
-        bytes.byteOffset === 0 &&
-        bytes.byteLength === bytes.buffer.byteLength
-          ? bytes.buffer
-          : bytes.slice().buffer;
-      scope.postMessage({ type: "mesh", jobId, crown, age, buffer: transferable }, [transferable]);
+      const buffer = transferable(bytes);
+      scope.postMessage({ type: "mesh", jobId, age, buffer }, [buffer]);
     })
     .catch((err: unknown) => {
       const message = err instanceof Error ? err.message : String(err);

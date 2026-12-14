@@ -41,7 +41,8 @@ impl ForestRenderer {
         timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
     ) {
         let mut selected_organs: Vec<(usize, u32)> = Vec::new();
-        for &i in heroes {
+        // A cut tree's flowers are not drawn: their own pass has no hinge.
+        for &i in heroes.iter().filter(|&&i| !self.felling.cut(i)) {
             let Some(slot) = self.hero_pool.get_mut(i) else {
                 continue;
             };
@@ -194,7 +195,7 @@ impl ForestRenderer {
         // Optional flowering organs on promoted detail trees (wood and leaves
         // draw through the unified ForestCurveArena + ForestFoliageSelector passes).
         for (&i, &use_near) in ctx.heroes.iter().zip(&hero_use_near) {
-            let Some(slot) = self.hero_pool.get(i) else {
+            let Some(slot) = self.hero_pool.get(i).filter(|_| !self.felling.cut(i)) else {
                 continue;
             };
             if let (Some(organ), Some(group)) = (slot.organ.as_ref(), slot.organ_group.as_ref()) {

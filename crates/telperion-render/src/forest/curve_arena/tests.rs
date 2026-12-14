@@ -21,6 +21,8 @@ use crate::{
     Camera, FIELD_OF_VIEW,
 };
 
+mod cut;
+
 fn synthetic_curve(run_points: usize, radius: f64, trunk: bool) -> Curve {
     let mut points = Vec::with_capacity(run_points);
     for i in 0..run_points {
@@ -1641,15 +1643,15 @@ fn forest_arena_compaction_preserves_trunk_collars_and_packed_bytes() {
     // Snapshot collar prefixes, segment point words, and packed_bytes before compaction.
     let snapshot = |arena: &ForestCurveArena, span: CurveSpan| {
         let page = &arena.pages[span.page as usize];
-        let segs = &page.segments_cpu
+        let segs = &page.segments.cpu
             [span.first_segment as usize..(span.first_segment + span.segment_count) as usize];
         let p0 = segs[0].p0 as usize;
-        let hdr = page.points_cpu[p0 - 1];
+        let hdr = page.points.cpu[p0 - 1];
         let count = hdr[0] as usize;
-        let collars = page.points_cpu[p0 - 1 - count..p0 - 1].to_vec();
+        let collars = page.points.cpu[p0 - 1 - count..p0 - 1].to_vec();
         let seg_points: Vec<[u32; POINT_WORDS]> = segs
             .iter()
-            .map(|s| page.points_cpu[s.p0 as usize])
+            .map(|s| page.points.cpu[s.p0 as usize])
             .collect();
         (hdr, collars, seg_points, arena.packed_bytes(span))
     };

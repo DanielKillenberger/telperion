@@ -14,6 +14,7 @@ struct ForestTreeGpu {
     curve_shape: vec4<f32>,
     wind_meta: vec4<f32>,
     shadow_meta: vec4<f32>,
+    fell: vec4<f32>,
 };
 
 struct ForestMaterialGpu {
@@ -153,7 +154,12 @@ fn vertex(
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
     var local_pos = position;
     var local_nrm = normal;
-    if (u.wind.z > 0.0 || tree.wind_meta.y > 0.0) {
+    // A felled tree's wood above its cut turns on the hinge and sways no more.
+    let felled = fell_turns(position.y, local_limb, tree.fell);
+    if (felled) {
+        local_pos = fell_point(position, tree.fell);
+        local_nrm = fell_direction(normal, tree.fell);
+    } else if (u.wind.z > 0.0 || tree.wind_meta.y > 0.0) {
         let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
         let wind_blend = tree.wind_meta.z;
         if (limb_count > 0u && wind_blend > 0.0) {
@@ -201,12 +207,32 @@ fn depth_fade(in: Varying) {
     }
 }
 
+// The face of a felling cut (`forest_curve.wgsl` writes it with a negative
+// radius): pale sapwood round a warmer heart, the years' rings where the
+// view resolves them, and the bark's rim. `across` is the face's radius in
+// metres and `ring` how far across one pixel reaches there.
+fn shade_cut_face(in: Varying, n: vec3<f32>, across: f32, ring: f32, shadow: f32) -> vec4<f32> {
+    let mat = materials[min(in.mat_id, arrayLength(&materials) - 1u)];
+    let share = clamp(length(in.surface.yz), 0.0, 1.0);
+    let years = 0.5 + 0.5 * sin(6.28318 * share * across / 0.006);
+    let resolved = 1.0 - smoothstep(0.0015, 0.006, ring);
+    let sapwood = vec3<f32>(0.80, 0.62, 0.38);
+    let heart = vec3<f32>(0.60, 0.36, 0.19);
+    var wood = mix(heart, sapwood, smoothstep(0.35, 0.8, share));
+    wood *= 1.0 - 0.16 * resolved * years;
+    wood = mix(wood, mat.bark.rgb, smoothstep(0.9, 0.97, share));
+    let direct = max(dot(n, u.sun_direction.xyz), 0.0) * shadow;
+    let ambient = wood_ambient(n, 0.0, mat.leaf_front.rgb, direct);
+    return vec4<f32>(tone(forest_haze(in.world, wood * (ambient + u.sun.rgb * direct))), 1.0);
+}
+
 fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let n = normalize(in.normal);
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(n), 1.0);
     }
-    let radius = in.radius_depth_height.x;
+    let radius = abs(in.radius_depth_height.x);
+    let ring = fwidth(length(in.surface.yz)) * radius;
     let depth = in.radius_depth_height.y;
     let above = max(in.radius_depth_height.z, 0.0);
     let circle = normalize(in.surface.yz);
@@ -252,6 +278,11 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     // shoot pigment under the same crown light and shadow as the limb.
     let frame = bark_frame(in.world, in.surface, radius);
     let shadow = forest_sunlight(in.world, n);
+    // A cut face leaves here, after every screen derivative above is taken:
+    // none may follow a branch that differs between neighbouring pixels.
+    if (in.radius_depth_height.x < 0.0) {
+        return shade_cut_face(in, n, radius, ring, shadow);
+    }
     let resolved = smoothstep(0.55, 1.5, radius * in.clip.w * u.eye.w);
     var mean = vec3f(0.0);
     if (resolved < 1.0) {

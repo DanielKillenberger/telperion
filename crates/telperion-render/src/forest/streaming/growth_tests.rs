@@ -1,0 +1,196 @@
+//! A forest growing year by year from packed trees (fast-live-forest-growth).
+use telperion_core::{
+    mesh::{GrowthSession, TreeMesh},
+    Detail, Family,
+};
+
+use super::tests::{forest, image, place};
+use crate::forest::ForestRenderer;
+
+const TREES: usize = 8;
+
+fn families() -> Vec<Family> {
+    (0..TREES)
+        .map(|i| {
+            let mut family = Family::default();
+            family.skeleton.seed = 40 + i as u32;
+            family.age = 6. + i as f64;
+            family
+        })
+        .collect()
+}
+
+/// A sapling keeps every twig; later years are packed coarse, as the valley does.
+fn year(session: &GrowthSession, age: u32) -> (TreeMesh, bool) {
+    let young = age <= 4;
+    let detail = if young {
+        Detail::default()
+    } else {
+        Detail {
+            min_wood_radius: 0.014,
+            foliage_prefix: 0.3,
+        }
+    };
+    let mesh = session.drawn_with_detail(f64::from(age), detail).unwrap();
+    (mesh, young)
+}
+
+#[test]
+fn a_growing_forest_refills_its_holes_and_draws_as_a_fresh_one() {
+    let Some(mut grown) = forest() else { return };
+    let families = families();
+    let mut sessions: Vec<GrowthSession> = families
+        .iter()
+        .map(|family| GrowthSession::begin(family.clone()).unwrap())
+        .collect();
+    let last = sessions.iter().map(GrowthSession::horizon).max().unwrap();
+    let mut finals: Vec<Option<(TreeMesh, bool)>> = vec![None; TREES];
+    let (mut peak, mut largest) = (0, 0);
+    for age in 1..=last {
+        for (i, session) in sessions.iter_mut().enumerate() {
+            if age > session.horizon() {
+                continue;
+            }
+            session.grow_to(f64::from(age)).unwrap();
+            let (mesh, young) = year(session, age);
+            let bytes = ForestRenderer::pack_tree(&mesh, young).unwrap();
+            if age == 1 {
+                let id = grown.add_packed_tree(&bytes, &families[i], place(i));
+                assert_eq!(id.unwrap(), i);
+            } else {
+                grown.update_packed_tree(i, &bytes, None).unwrap();
+            }
+            finals[i] = Some((mesh, young));
+        }
+        // Growth never repacks: what a tree left is what the next one takes.
+        assert_eq!(grown.growth_compactions(), 0);
+        peak = peak.max(grown.live_bytes);
+        largest = largest.max(grown.live_bytes + grown.growth_spare_bytes());
+        image(&mut grown);
+    }
+    // The arenas never held more than the trees themselves and one round of
+    // what they had just left: under twice the largest forest they drew (a
+    // sapling with all its twigs outweighs the coarse tree it becomes),
+    // against the many forests' worth an append-only arena would have kept.
+    assert!(
+        largest < 2 * peak,
+        "arenas reached {largest} B for {peak} B peak of trees"
+    );
+    let bounds = grown.bounds();
+    let before = image(&mut grown);
+    let live_bytes = grown.live_bytes;
+    let grown_meta: Vec<_> = grown
+        .trees
+        .iter()
+        .map(|t| (t.world_bounds, t.crown, t.foliage.map(|s| s.total_count)))
+        .collect();
+
+    // One settle pass after growth closes the holes and changes nothing.
+    let spare = grown.growth_spare_bytes();
+    assert_eq!(grown.compact_if_fragmented(), spare * 4 > grown.live_bytes);
+    grown.compact_growth_arenas();
+    assert!(grown.growth_compactions() <= 1 + u32::from(spare * 4 > grown.live_bytes));
+    assert_eq!(grown.growth_spare_bytes(), 0);
+    assert_eq!(grown.bounds(), bounds);
+    assert!(image(&mut grown) == before, "settling changed pixels");
+    drop(grown);
+
+    let Some(mut fresh) = forest() else { return };
+    for (i, state) in finals.iter().enumerate() {
+        let (mesh, young) = state.as_ref().unwrap();
+        let blade = crate::material_atlas::anatomy(&mesh.foliage.element).unwrap();
+        fresh
+            .add_streamed(mesh, &families[i], place(i), blade, *young)
+            .unwrap();
+    }
+    // Byte for byte the trees a mesh would have packed, in the bounds only
+    // they span, and the same picture.
+    assert_eq!(fresh.live_bytes, live_bytes);
+    assert_eq!(fresh.bounds(), bounds);
+    for (a, &(world_bounds, crown, total_count)) in fresh.trees.iter().zip(&grown_meta) {
+        assert_eq!(a.world_bounds, world_bounds);
+        assert_eq!(a.crown, crown);
+        assert_eq!(a.foliage.map(|s| s.total_count), total_count);
+    }
+    assert!(
+        image(&mut fresh) == before,
+        "a refilled arena changed pixels"
+    );
+}
+
+/// Equal packs traded through one hole end with no hole left and the trees
+/// out of order; a settle still puts them where a fresh forest holds them.
+#[test]
+fn a_settle_restores_a_fresh_forests_order_with_no_hole_left() {
+    let Some(mut forest) = forest() else { return };
+    let mut family = Family::default();
+    family.age = 6.;
+    let mesh = telperion_core::mesh::drawn(&family).unwrap();
+    let bytes = ForestRenderer::pack_tree(&mesh, false).unwrap();
+    for i in 0..2 {
+        forest.add_packed_tree(&bytes, &family, place(i)).unwrap();
+    }
+    let spans = |f: &ForestRenderer| -> Vec<_> {
+        let of = |t: &crate::forest::tree::ForestTree| (t.curve_span, t.wood_far, t.foliage);
+        f.trees.iter().map(of).collect()
+    };
+    let (fresh, before) = (spans(&forest), image(&mut forest));
+    for i in [0, 1, 0] {
+        forest.update_packed_tree(i, &bytes, None).unwrap();
+    }
+    assert_eq!(forest.growth_spare_bytes(), 0);
+    assert_ne!(spans(&forest), fresh, "the trees traded places");
+    forest.compact_growth_arenas();
+    assert_eq!(spans(&forest), fresh);
+    assert!(image(&mut forest) == before, "settling changed pixels");
+}
+
+#[test]
+fn a_refused_packed_update_leaves_the_tree_and_the_arenas_as_they_were() {
+    let Some(mut forest) = forest() else { return };
+    let mut family = Family::default();
+    family.age = 6.;
+    let mesh = telperion_core::mesh::drawn(&family).unwrap();
+    let bytes = ForestRenderer::pack_tree(&mesh, false).unwrap();
+    forest.add_packed_tree(&bytes, &family, place(0)).unwrap();
+    let before = image(&mut forest);
+    let (live, span) = (forest.live_bytes, forest.trees[0].curve_span);
+    assert!(forest
+        .update_packed_tree(0, &bytes[..bytes.len() - 4], None)
+        .is_err());
+    assert!(forest.update_packed_tree(1, &bytes, None).is_err());
+
+    // Malformed curve collar prefix, reversed element LOD range, and forged
+    // element_key against an already-interned bucket are all refused cleanly.
+    let decoded = crate::forest::wire::decode_packed_tree(&bytes).unwrap();
+    let elem = decoded.element().unwrap();
+    let mut bad_curve = decoded.tree.clone();
+    bad_curve.segments[0].flags |= crate::forest::curve_arena::FLAG_TRUNK_COLLARS;
+    bad_curve.segments[0].p0 = (bad_curve.points.len() + 3) as u32;
+    let bad_curve_bytes = crate::forest::wire::encode_packed_tree(&bad_curve, &elem).unwrap();
+    assert!(forest
+        .update_packed_tree(0, &bad_curve_bytes, None)
+        .is_err());
+
+    let mut bad_elem = elem.clone();
+    bad_elem.levels = vec![telperion_core::foliage::Level {
+        indices: 3..1,
+        deviation: 0.0,
+    }];
+    let bad_elem_bytes = crate::forest::wire::encode_packed_tree(&decoded.tree, &bad_elem).unwrap();
+    assert!(forest.update_packed_tree(0, &bad_elem_bytes, None).is_err());
+
+    let mut forged_key = bytes.clone();
+    let needle = decoded.element_key.0.to_le_bytes();
+    let pos = forged_key
+        .windows(8)
+        .position(|w| w == needle)
+        .expect("element hash in wire");
+    forged_key[pos] ^= 0xff;
+    assert!(forest.update_packed_tree(0, &forged_key, None).is_err());
+
+    assert_eq!(forest.live_bytes, live);
+    assert_eq!(forest.trees[0].curve_span, span);
+    assert_eq!(forest.growth_spare_bytes(), 0);
+    assert!(image(&mut forest) == before);
+}

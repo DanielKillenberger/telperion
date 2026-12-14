@@ -1,0 +1,2 @@
+14 Dec 2026 — The shell guard refused a dynamic output path for temporary render scripts. Writing directly to literal paths under raw/ took about 10 seconds. Use literal paths for future probes.
+14 Dec 2026 — Directly running the Studio tests lacked the separate Wasm render binding in the clean worktree. About 20 seconds diagnosing. Build the render and Studio export bindings before the focused tests.

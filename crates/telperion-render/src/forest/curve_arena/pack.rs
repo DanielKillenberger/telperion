@@ -6,7 +6,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use bytemuck::{Pod, Zeroable};
 use telperion_core::surface::{Curve, CurvePoint, MAX_TRUNK_COLLARS, POINT_WORDS};
 
-use crate::{buffer::Owned, device::Gpu, forest::arena::sync_slice};
+use crate::{
+    device::Gpu,
+    forest::arena::{Slot, Stream},
+};
 
 static NEXT_CURVE_PAGE_GEN: AtomicU64 = AtomicU64::new(1);
 
@@ -28,7 +31,7 @@ const FLAG_ROOT: u32 = 1;
 const FLAG_TRUNK: u32 = 2;
 const FLAG_FINE_TWIG: u32 = 4;
 const FLAG_SURFACE_ROOT: u32 = 8;
-pub(super) const FLAG_TRUNK_COLLARS: u32 = 16;
+pub(in crate::forest) const FLAG_TRUNK_COLLARS: u32 = 16;
 const MAX_LOCAL_LIMB: u32 = 0x00FF_FFFF;
 
 /// Location of one tree's curve segments inside a `ForestCurveArena` page.
@@ -57,14 +60,13 @@ pub(crate) struct CurveJobGpu {
     pub tree_id: u32,
 }
 
+/// One packed curve point as the GPU reads it.
+pub(crate) type CurvePointGpu = [u32; POINT_WORDS];
+
 /// One storage-paged slice of simplified `CurvePoint`s and `CurveSegmentGpu`s.
 pub(crate) struct CurvePage {
-    pub(super) points_cpu: Vec<[u32; POINT_WORDS]>,
-    pub(super) segments_cpu: Vec<CurveSegmentGpu>,
-    points: Option<Owned>,
-    segments: Option<Owned>,
-    uploaded_points: usize,
-    uploaded_segments: usize,
+    pub(crate) points: Stream<CurvePointGpu>,
+    pub(crate) segments: Stream<CurveSegmentGpu>,
     pub(super) points_gen: u64,
     pub(super) segments_gen: u64,
 }
@@ -72,128 +74,85 @@ pub(crate) struct CurvePage {
 impl CurvePage {
     pub(crate) fn new() -> Self {
         Self {
-            points_cpu: Vec::new(),
-            segments_cpu: Vec::new(),
-            points: None,
-            segments: None,
-            uploaded_points: 0,
-            uploaded_segments: 0,
+            points: Stream::new(),
+            segments: Stream::new(),
             points_gen: 0,
             segments_gen: 0,
         }
     }
 
     pub(crate) fn clear_cpu(&mut self) {
-        self.points_cpu.clear();
-        self.segments_cpu.clear();
-        self.uploaded_points = 0;
-        self.uploaded_segments = 0;
+        self.points.clear();
+        self.segments.clear();
     }
 
     pub(crate) fn push_packed(
         &mut self,
-        pts: &[[u32; POINT_WORDS]],
+        pts: &[CurvePointGpu],
         segs: &[CurveSegmentGpu],
     ) -> (u32, u32) {
-        let pt_base = self.points_cpu.len() as u32;
-        let first_segment = self.segments_cpu.len() as u32;
-        self.points_cpu.extend_from_slice(pts);
-        self.segments_cpu.reserve(segs.len());
-        for &seg in segs {
-            self.segments_cpu.push(CurveSegmentGpu {
-                p0: seg.p0 + pt_base,
-                ..seg
-            });
+        self.place(Slot::End, Slot::End, pts, segs, 0)
+    }
+
+    /// Writes a run of points and the segments over it. The segments index
+    /// points from `from`; here they are moved onto where the points went.
+    pub(super) fn place(
+        &mut self,
+        points: Slot,
+        segments: Slot,
+        pts: &[CurvePointGpu],
+        segs: &[CurveSegmentGpu],
+        from: u32,
+    ) -> (u32, u32) {
+        let pt_base = self.points.place(points, pts);
+        let first = self.segments.place(segments, segs);
+        let placed = first as usize..first as usize + segs.len();
+        for seg in &mut self.segments.cpu[placed] {
+            seg.p0 = seg.p0 - from + pt_base;
         }
-        (first_segment, segs.len() as u32)
+        (first, segs.len() as u32)
     }
 
     pub(crate) fn upload_full(&mut self, gpu: &Gpu, limit: u64) {
-        if self.points_cpu.is_empty() || self.segments_cpu.is_empty() {
+        if self.points.cpu.is_empty() || self.segments.cpu.is_empty() {
             return;
         }
-        let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST;
-        let p_changed = sync_slice(
+        self.upload(
             gpu,
-            &mut self.points,
+            limit,
             "forest detail curve points",
-            usage,
-            bytemuck::cast_slice(&self.points_cpu),
-            0,
-            limit,
-        );
-        self.uploaded_points = self.points_cpu.len();
-        if p_changed {
-            self.points_gen = next_curve_page_gen();
-        }
-        let s_changed = sync_slice(
-            gpu,
-            &mut self.segments,
             "forest detail curve segments",
-            usage,
-            bytemuck::cast_slice(&self.segments_cpu),
-            0,
-            limit,
         );
-        self.uploaded_segments = self.segments_cpu.len();
-        if s_changed {
-            self.segments_gen = next_curve_page_gen();
-        }
     }
 
     pub(super) fn points_buffer(&self) -> Option<&wgpu::Buffer> {
-        self.points.as_deref()
+        self.points.buffer()
     }
 
     pub(super) fn segments_buffer(&self) -> Option<&wgpu::Buffer> {
-        self.segments.as_deref()
+        self.segments.buffer()
     }
 
     pub(crate) fn resident_bytes(&self) -> u64 {
-        self.points.as_ref().map_or(0, |b| b.size())
-            + self.segments.as_ref().map_or(0, |b| b.size())
+        self.points.bytes() + self.segments.bytes()
     }
 
     pub(super) fn sync(&mut self, gpu: &Gpu, limit: u64) {
-        let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST;
-        if self.uploaded_points < self.points_cpu.len() {
-            let changed = sync_slice(
-                gpu,
-                &mut self.points,
-                "forest curve points",
-                usage,
-                bytemuck::cast_slice(&self.points_cpu),
-                self.uploaded_points as u64 * POINT_BYTES,
-                limit,
-            );
-            self.uploaded_points = self.points_cpu.len();
-            if changed {
-                self.points_gen = next_curve_page_gen();
-            }
+        self.upload(gpu, limit, "forest curve points", "forest curve segments");
+    }
+
+    fn upload(&mut self, gpu: &Gpu, limit: u64, points: &'static str, segments: &'static str) {
+        let usage = wgpu::BufferUsages::STORAGE;
+        if self.points.sync(gpu, points, usage, limit) {
+            self.points_gen = next_curve_page_gen();
         }
-        if self.uploaded_segments < self.segments_cpu.len() {
-            let changed = sync_slice(
-                gpu,
-                &mut self.segments,
-                "forest curve segments",
-                usage,
-                bytemuck::cast_slice(&self.segments_cpu),
-                self.uploaded_segments as u64 * SEGMENT_BYTES,
-                limit,
-            );
-            self.uploaded_segments = self.segments_cpu.len();
-            if changed {
-                self.segments_gen = next_curve_page_gen();
-            }
+        if self.segments.sync(gpu, segments, usage, limit) {
+            self.segments_gen = next_curve_page_gen();
         }
     }
 }
 
-fn pack_collars(
-    curve: &Curve,
-    points: &mut Vec<[u32; POINT_WORDS]>,
-    keep_first: bool,
-) -> Option<f64> {
+fn pack_collars(curve: &Curve, points: &mut Vec<CurvePointGpu>, keep_first: bool) -> Option<f64> {
     if !keep_first || curve.collars.is_empty() {
         return None;
     }
@@ -279,10 +238,25 @@ fn prepare_trunk_points(slice: &[CurvePoint], max_rise: f64) -> Vec<CurvePoint> 
     out
 }
 
-pub(super) fn pack_tree_curve(
+/// The heights a packed trunk's last span runs between, low then high.
+/// A cut may not cross that span: the tessellator draws the wood between a
+/// cut and the top of the span it crosses from the trunk's next span
+/// (`fell_segment` in `forest_curve.wgsl`), and this one has none.
+pub(crate) fn trunk_top(
+    points: &[CurvePointGpu],
+    segments: &[CurveSegmentGpu],
+) -> Option<[f32; 2]> {
+    let trunk = |s: &&CurveSegmentGpu| s.flags & (FLAG_TRUNK | FLAG_SURFACE_ROOT) == FLAG_TRUNK;
+    let last = segments.iter().filter(trunk).last()?.p0 as usize;
+    let y = |p: usize| points.get(p).map(|point| f32::from_bits(point[1]));
+    let (a, b) = (y(last)?, y(last + 1)?);
+    Some([a.min(b), a.max(b)])
+}
+
+pub(crate) fn pack_tree_curve(
     curve: &Curve,
     full_wood: bool,
-) -> (Vec<[u32; POINT_WORDS]>, Vec<CurveSegmentGpu>) {
+) -> (Vec<CurvePointGpu>, Vec<CurveSegmentGpu>) {
     if full_wood {
         // Match the incoming detail page even before the Hero glide begins.
         return pack_detail_tree_curve(curve, &[]);
@@ -349,7 +323,7 @@ pub(super) fn pack_tree_curve(
 pub(crate) fn pack_detail_tree_curve(
     curve: &Curve,
     run_to_limb: &[u32],
-) -> (Vec<[u32; POINT_WORDS]>, Vec<CurveSegmentGpu>) {
+) -> (Vec<CurvePointGpu>, Vec<CurveSegmentGpu>) {
     let mut points = Vec::new();
     let mut segments = Vec::new();
     let collar_rise = pack_collars(curve, &mut points, true);

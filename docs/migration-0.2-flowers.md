@@ -1,6 +1,6 @@
 # The flowers in the package output
 
-0.2.0 grows flowers on a tree whose ages flower (Telperion and Laurelin among the shipped presets), and the CPU entry (`TreeEngine.build` with `{ foliage: true }`) returns them beside the leaves (fn-294). Nothing a 0.1.4 reader used changed: `tree.foliage` is still the leaves alone, and its counts (`instances`, `leavesPlaced`, `biologicalUnits`) still count leaves.
+0.2.0 grows flowers on a tree whose ages flower (Telperion, Laurelin and Yoshino cherry among the shipped presets), and the CPU entry (`TreeEngine.build` with `{ foliage: true }`) returns them beside the leaves (fn-294). Nothing a 0.1.4 reader used changed: `tree.foliage` is still the leaves alone, and its counts (`instances`, `leavesPlaced`, `biologicalUnits`) still count leaves.
 
 ## The new field
 
