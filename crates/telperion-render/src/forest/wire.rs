@@ -25,6 +25,21 @@ pub(crate) fn refine_hero(session: &telperion_core::mesh::GrowthSession) -> Resu
     encode_tree_mesh(&full)
 }
 
+/// The committed summer drawn at `detail` and packed for the forest's
+/// arenas: what a worker sends in place of the mesh.
+pub(crate) fn pack_session(
+    session: &telperion_core::mesh::GrowthSession,
+    detail: telperion_core::Detail,
+    full_wood: bool,
+) -> Result<Vec<u8>> {
+    let age = session.committed().clamp(1, session.horizon());
+    let mesh = session.drawn_with_detail(f64::from(age), detail)?;
+    crate::forest::ForestRenderer::pack_tree(&mesh, session.family(), full_wood)
+}
+
+mod packed;
+pub(crate) use packed::{decode_packed_tree, encode_packed_tree, PackedWire};
+
 const MAGIC: &[u8; 4] = b"TMW1";
 const VERSION: u32 = 3;
 
@@ -113,6 +128,11 @@ impl<'a> Reader<'a> {
         Ok(u32::from_le_bytes(b))
     }
 
+    fn u64(&mut self) -> Result<u64> {
+        let b: [u8; 8] = self.take(8)?.try_into().expect("8 bytes");
+        Ok(u64::from_le_bytes(b))
+    }
+
     fn f32(&mut self) -> Result<f32> {
         let b: [u8; 4] = self.take(4)?.try_into().expect("4 bytes");
         Ok(f32::from_le_bytes(b))
@@ -149,7 +169,11 @@ impl<'a> Reader<'a> {
 }
 
 fn write_foliage(w: &mut Writer, f: &Foliage) -> Result<()> {
-    let e = &f.element;
+    write_element(w, &f.element)?;
+    write_instances(w, f)
+}
+
+fn write_element(w: &mut Writer, e: &Element) -> Result<()> {
     w.f64(e.section_roundness);
     w.f64(e.stalk);
     w.len(e.positions.len())?;
@@ -174,7 +198,10 @@ fn write_foliage(w: &mut Writer, f: &Foliage) -> Result<()> {
         w.u32(l.indices.end);
         w.f64(l.deviation);
     }
+    Ok(())
+}
 
+fn write_instances(w: &mut Writer, f: &Foliage) -> Result<()> {
     let inst = &f.instances;
     w.vec3(inst.reference.min);
     w.vec3(inst.reference.extent);
@@ -190,6 +217,27 @@ fn write_foliage(w: &mut Writer, f: &Foliage) -> Result<()> {
 }
 
 fn read_foliage(r: &mut Reader<'_>) -> Result<Foliage> {
+    let element = read_element(r)?;
+    let reference = Reference {
+        min: r.vec3()?,
+        extent: r.vec3()?,
+    };
+    let thinned = r.u32()? as usize;
+    let source_prefix = r.f32()?;
+    let n_leaves = r.count(12)?;
+    let mut leaves = Vec::with_capacity(n_leaves);
+    for _ in 0..n_leaves {
+        leaves.push([r.u32()?, r.u32()?, r.u32()?]);
+    }
+    let mut instances = Instances::new(reference);
+    instances.leaves = leaves;
+    instances.thinned = thinned;
+    instances.source_prefix = source_prefix;
+
+    Ok(Foliage { element, instances })
+}
+
+fn read_element(r: &mut Reader<'_>) -> Result<Element> {
     let section_roundness = r.f64()?;
     let stalk = r.f64()?;
     let n_pos = r.count(24)?;
@@ -223,7 +271,7 @@ fn read_foliage(r: &mut Reader<'_>) -> Result<Foliage> {
             deviation,
         });
     }
-    let element = Element {
+    Ok(Element {
         section_roundness,
         positions,
         indices,
@@ -232,25 +280,7 @@ fn read_foliage(r: &mut Reader<'_>) -> Result<Foliage> {
         level_indices,
         levels,
         stalk,
-    };
-
-    let reference = Reference {
-        min: r.vec3()?,
-        extent: r.vec3()?,
-    };
-    let thinned = r.u32()? as usize;
-    let source_prefix = r.f32()?;
-    let n_leaves = r.count(12)?;
-    let mut leaves = Vec::with_capacity(n_leaves);
-    for _ in 0..n_leaves {
-        leaves.push([r.u32()?, r.u32()?, r.u32()?]);
-    }
-    let mut instances = Instances::new(reference);
-    instances.leaves = leaves;
-    instances.thinned = thinned;
-    instances.source_prefix = source_prefix;
-
-    Ok(Foliage { element, instances })
+    })
 }
 
 /// Encodes a drawn `TreeMesh` (curve + foliage + optional organ + bounds + motion)
@@ -380,7 +410,7 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
 
     let blade = Anatomy {
         span: [r.f32()?, r.f32()?, r.f32()?, r.f32()?],
-        geometry: u64::from_le_bytes(r.take(8)?.try_into().expect("8 bytes")),
+        geometry: r.u64()?,
     };
     let bounds = r.bounds()?;
     let motion = MotionRig {

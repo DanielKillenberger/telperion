@@ -13,10 +13,8 @@ use telperion_core::{mesh::TreeMesh, Family};
 use crate::{
     device::{RenderError, Result},
     forest::{
-        hero_pool::HeroSource,
-        renderer::{union_bounds, ForestRenderer},
-        tree::ForestTree,
-        ForestStats, ForestTier, TreePlacement,
+        hero_pool::HeroSource, renderer::ForestRenderer, tree::ForestTree, ForestStats, ForestTier,
+        TreePlacement,
     },
     material_atlas::{anatomy, Anatomy},
     Camera,
@@ -45,25 +43,6 @@ impl ForestRenderer {
             + tree.foliage.as_ref().map_or(0, |s| s.packed_bytes())
     }
 
-    /// Append one new growth state. Only that tree changes spans and GPU row.
-    pub fn update_tree_streaming(
-        &mut self,
-        tree_id: usize,
-        mesh: &TreeMesh,
-        family: &Family,
-        placement: TreePlacement,
-    ) -> Result<()> {
-        self.update_streamed(
-            tree_id,
-            mesh,
-            family,
-            placement,
-            anatomy(&mesh.foliage.element)?,
-            false,
-            None,
-        )
-    }
-
     pub(crate) fn needs_hero_refresh(&self, id: usize) -> bool {
         // The LRU can still hold trees far behind the camera. Let their
         // outdated slots go instead of re-meshing every year off screen.
@@ -74,158 +53,6 @@ impl ForestRenderer {
                     && tree.norm_px >= self.policy.hero_px * self.policy.prewarm))
                 && self.hero_pool.get(id).is_some()
         })
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn update_streamed(
-        &mut self,
-        tree_id: usize,
-        mesh: &TreeMesh,
-        family: &Family,
-        placement: TreePlacement,
-        blade: Anatomy,
-        full_wood: bool,
-        hero: Option<TreeMesh>,
-    ) -> Result<()> {
-        let old = self
-            .trees
-            .get(tree_id)
-            .filter(|t| t.hero_source.is_streaming())
-            .ok_or_else(|| RenderError::InvalidInput(format!("no streamed tree {tree_id}")))?;
-        let retired = self.packed_bytes(old);
-        let assignment = self.atlas.assign(
-            &self.gpu,
-            &family.drawn_material(),
-            blade,
-            Some(old.atlas_layers),
-        )?;
-        let previous_row = self.gpu_table.trees()[tree_id];
-        let mut tree = ForestTree::pack(
-            &self.gpu,
-            tree_id as u32,
-            mesh,
-            family,
-            placement,
-            self.policy.mid_prefix,
-            HeroSource::Streaming { full_wood },
-            &mut self.curve_arena,
-            &mut self.wood_arena,
-            &mut self.foliage_arena,
-            &mut self.gpu_table,
-            assignment.layers,
-        )?;
-        let replacement = hero.as_ref().or_else(|| full_wood.then_some(mesh));
-        if let Some(detail) = replacement.filter(|_| self.needs_hero_refresh(tree_id)) {
-            let result = self.hero_pool.promote_mesh(
-                &self.gpu,
-                &self.scene,
-                &self.shadow,
-                &self.foliage_pipelines,
-                &mut self.foliage_arena,
-                &self.wind_layout,
-                (
-                    tree_id,
-                    detail,
-                    tree.stalk,
-                    tree.foliage.map(|s| s.resident_count),
-                ),
-                &[],
-                |_| false,
-            );
-            if let Err(err) = result {
-                self.gpu_table.trees_mut()[tree_id] = previous_row;
-                self.dead_bytes += self.packed_bytes(&tree);
-                return Err(err);
-            }
-            self.replaced_hero = true;
-            tree.hero_blend = old.hero_blend;
-            tree.detail_blend = if old.hero_source.full_wood() && !full_wood {
-                1.0
-            } else {
-                old.detail_blend
-            };
-            tree.hero_wind_blend = old.hero_wind_blend;
-        } else {
-            self.hero_pool.remove(tree_id);
-        }
-        if self.atlas.commit(&self.gpu, assignment) {
-            self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);
-        }
-        tree.last_tier = old.last_tier;
-        tree.norm_px = old.norm_px;
-        tree.far_wind.resume(old.far_wind);
-        self.gpu_table.trees_mut()[tree_id].wind_sway = tree.far_wind.wind_sway();
-        self.pending_heroes.retain(|(id, _, _)| *id != tree_id);
-        self.live_bytes = self.live_bytes - retired + self.packed_bytes(&tree);
-        self.dead_bytes += retired;
-        let prev = old.world_bounds;
-        let next = tree.world_bounds;
-        self.trees[tree_id] = tree;
-        // Most updates only extend the box. If a tree owned an extreme and
-        // shrank away from it, the near shadow fit must forget it immediately.
-        let bounds = self.bounds.unwrap_or(prev);
-        let retracts = (prev.min.x == bounds.min.x && next.min.x > prev.min.x)
-            || (prev.min.y == bounds.min.y && next.min.y > prev.min.y)
-            || (prev.min.z == bounds.min.z && next.min.z > prev.min.z)
-            || (prev.max.x == bounds.max.x && next.max.x < prev.max.x)
-            || (prev.max.y == bounds.max.y && next.max.y < prev.max.y)
-            || (prev.max.z == bounds.max.z && next.max.z < prev.max.z);
-        self.bounds = if retracts {
-            self.trees
-                .iter()
-                .map(|t| t.world_bounds)
-                .reduce(union_bounds)
-        } else {
-            Some(union_bounds(bounds, next))
-        };
-        self.invalidate_growth();
-        // Amortize copying: reclaim only after retiring a whole live set,
-        // with a small floor to avoid repeatedly repacking young saplings.
-        if self.dead_bytes > self.live_bytes.max(24 * 1024 * 1024) {
-            self.compact_growth_arenas();
-        }
-        Ok(())
-    }
-
-    fn invalidate_growth(&mut self) {
-        self.revision = self.revision.wrapping_add(1);
-        self.shadow_state.invalidate();
-        self.near_shadow_state.invalidate();
-        self.foliage_selector.invalidate();
-        self.curve_arena.invalidate();
-    }
-
-    /// Repack only currently referenced spans. Keep the pipelines, material
-    /// and element tables, wind states, and tree identities intact.
-    pub fn compact_growth_arenas(&mut self) {
-        if self.dead_bytes == 0 {
-            return;
-        }
-        self.wood_arena
-            .compact(self.trees.iter_mut().filter_map(|t| t.wood_far.as_mut()));
-        self.curve_arena
-            .compact(self.trees.iter_mut().filter_map(|t| t.curve_span.as_mut()));
-        self.foliage_arena
-            .compact(self.trees.iter_mut().filter_map(|t| t.foliage.as_mut()));
-        self.bounds = self
-            .trees
-            .iter()
-            .map(|tree| tree.world_bounds)
-            .reduce(union_bounds);
-        self.dead_bytes = 0;
-        self.compactions += 1;
-        self.batch_state.clear();
-        self.shadow_state.clear();
-        self.near_shadow_state.clear();
-        self.foliage_selector.clear();
-        if let Some(mirror) = self.reflection.as_mut() {
-            mirror.clear_packs();
-        }
-        self.invalidate_growth();
-    }
-
-    pub fn growth_compactions(&self) -> u32 {
-        self.compactions
     }
 
     /// Adds a tree from a coarse `mesh` (for instance one built with
@@ -522,6 +349,12 @@ fn step_toward(current: f32, target: f32, max_delta: f32) -> f32 {
     }
 }
 
+mod growth;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "streaming/growth_tests.rs"]
+mod growth_tests;
+
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
@@ -532,7 +365,7 @@ mod tests {
         Detail,
     };
 
-    fn forest() -> Option<ForestRenderer> {
+    pub(super) fn forest() -> Option<ForestRenderer> {
         let gpu = match pollster::block_on(Gpu::request(None)) {
             Ok(gpu) => gpu,
             Err(RenderError::WebGpuUnavailable(_) | RenderError::FallbackOnly { .. }) => {
@@ -545,11 +378,11 @@ mod tests {
         Some(forest)
     }
 
-    fn place(id: usize) -> TreePlacement {
+    pub(super) fn place(id: usize) -> TreePlacement {
         TreePlacement::new(Vec3::new((id as f64 - 3.5) * 4., 0., 0.), 0.)
     }
 
-    fn image(forest: &mut ForestRenderer) -> Vec<u8> {
+    pub(super) fn image(forest: &mut ForestRenderer) -> Vec<u8> {
         let camera = Camera {
             position: Vec3::new(0., 4., 24.),
             target: Vec3::new(0., 3., 0.),
@@ -676,7 +509,7 @@ mod tests {
     }
 
     #[test]
-    fn compact_growth_arenas_reclaims_dead_spans_without_changing_pixels() {
+    fn compact_growth_arenas_closes_holes_without_changing_pixels() {
         let Some(mut forest) = forest() else { return };
         let mut family = Family::default();
         family.age = 12.;
@@ -690,12 +523,18 @@ mod tests {
                 .update_tree_streaming(i, &mesh, &family, place(i))
                 .unwrap();
         }
-        assert!(forest.dead_bytes > 0);
+        // Each replacement took the hole the one before it left: eight
+        // updates cost the arenas one tree's room, not eight.
+        assert_eq!(forest.live_bytes, live);
+        assert_eq!(forest.growth_spare_bytes() * 8, live);
+        assert_eq!(forest.growth_compactions(), 0);
         let before = image(&mut forest);
         let bytes = forest.gpu_bytes().total;
+        assert!(!forest.compact_if_fragmented());
         forest.compact_growth_arenas();
+        assert_eq!(forest.growth_compactions(), 1);
         assert_eq!(forest.live_bytes, live);
-        assert_eq!(forest.dead_bytes, 0);
+        assert_eq!(forest.growth_spare_bytes(), 0);
         assert!(image(&mut forest) == before);
         assert!(forest.gpu_bytes().total < bytes);
     }
