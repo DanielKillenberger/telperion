@@ -15,7 +15,7 @@
     {
       "Name": "TelperionRuntime",
       "Type": "Runtime",
-      "LoadingPhase": "Default",
+      "LoadingPhase": "PostConfigInit",
       "PlatformAllowList": [
         "Linux",
         "Win64",

@@ -75,12 +75,14 @@ mkdir -p "$QA_PROJECT_DIR/Config" \
          "$QA_PROJECT_DIR/Plugins/Telperion/ThirdParty/Telperion/include" \
          "$QA_PROJECT_DIR/Plugins/Telperion/Binaries/Linux"
 
-# Sync plugin sources, config, and packaged materials into the ephemeral project without mutating repo files.
+# Sync plugin sources, shaders, config, and packaged materials into the ephemeral project without mutating repo files.
 rm -rf "$QA_PROJECT_DIR/Plugins/Telperion/Source" \
+       "$QA_PROJECT_DIR/Plugins/Telperion/Shaders" \
        "$QA_PROJECT_DIR/Plugins/Telperion/Config" \
        "$QA_PROJECT_DIR/Plugins/Telperion/Content"
 cp -a "$REPO_ROOT/plugins/unreal/Telperion/Telperion.uplugin" "$QA_PROJECT_DIR/Plugins/Telperion/"
 cp -a "$REPO_ROOT/plugins/unreal/Telperion/Config" "$QA_PROJECT_DIR/Plugins/Telperion/"
+cp -a "$REPO_ROOT/plugins/unreal/Telperion/Shaders" "$QA_PROJECT_DIR/Plugins/Telperion/"
 if [[ "$RECOOK_DEFAULTS" -eq 1 ]]; then
   mkdir -p "$QA_PROJECT_DIR/Plugins/Telperion/Content/Materials"
 else

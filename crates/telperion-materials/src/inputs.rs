@@ -1,0 +1,166 @@
+//! Canonical continuous input packing and deterministic cache hashing for Path B
+//! bark and leaf procedural synthesis. Zero species branches or static texture IDs.
+
+use std::hash::{DefaultHasher, Hash, Hasher};
+use telperion_core::{foliage::Element, material::MaterialParams};
+
+/// Default canonical resolution (1024×1024) matching WebGPU `material_atlas`.
+pub const CANONICAL_EDGE: u32 = 1024;
+
+/// 12 continuous `f32` inputs driving the 4-pass fracture bark synthesizer
+/// (`bark_bake.wgsl` and `cpu::bake_bark_maps`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BarkBakeInputs {
+    pub values: [f32; 12],
+}
+
+impl BarkBakeInputs {
+    pub fn from_material(m: &MaterialParams) -> Self {
+        let pores = m.lenticel_strength * (m.lenticel_density * m.lenticel_length).min(1.0);
+        let peel = m.peel_curl * (m.ridge_scale / 0.002).min(1.0);
+        Self {
+            values: [
+                m.ridge_scale,
+                m.plate_scale,
+                pores,
+                m.mature_furrow_strength,
+                m.bark_roughness,
+                m.roughness_detail,
+                m.cavity_strength,
+                m.bark_grain_scale,
+                m.bark_grain_strength,
+                m.lichen_scale,
+                m.lichen_coverage,
+                peel,
+            ]
+            .map(|x| x as f32),
+        }
+    }
+
+    /// Deterministic 64-bit FNV-1a hash over canonical IEEE-754 float bits (normalizing `-0.0` to `+0.0`).
+    pub fn param_hash(&self) -> u64 {
+        fnv1a_f32_slice(&self.values, 0xB4A1_C0DE_5EED_0001)
+    }
+}
+
+/// Blade dimensions in metres and 8-float SDF outline descriptor, independent
+/// of the mesh simplification ladder.
+#[derive(Default, Debug, PartialEq, Clone, Copy)]
+pub struct LeafAnatomy {
+    pub span: [f32; 4],
+    pub outline: [f32; 8],
+    pub geometry: u64,
+}
+
+impl LeafAnatomy {
+    /// Extracts blade anatomy and geometry cache key from a `telperion_core::foliage::Element`.
+    pub fn from_element(element: &Element) -> Result<Self, &'static str> {
+        let mut key = DefaultHasher::new();
+        let mut vertices = 0..element.positions.len();
+        let mut indices = 0..element.indices.len();
+        if let Some(a) = &element.anatomy {
+            vertices = a.vertices.clone();
+            indices = a.indices.clone();
+            (a.unit as u8).hash(&mut key);
+            a.sections.hash(&mut key);
+        }
+        let blade = element
+            .positions
+            .get(vertices.clone())
+            .ok_or("leaf anatomy outside element")?;
+        element
+            .indices
+            .get(indices)
+            .ok_or("leaf anatomy outside element")?
+            .hash(&mut key);
+        if !element.coords.is_empty() {
+            let coords = element
+                .coords
+                .get(2 * vertices.start..2 * vertices.end)
+                .ok_or("leaf anatomy outside element")?;
+            for &c in coords {
+                c.to_bits().hash(&mut key);
+            }
+        }
+        let mut span = [0.0f64; 3];
+        if let Some(first) = blade.first() {
+            let (mut lo, mut hi) = (*first, *first);
+            for &p in blade {
+                [p.x, p.y, p.z].map(f64::to_bits).hash(&mut key);
+                lo.x = lo.x.min(p.x);
+                lo.y = lo.y.min(p.y);
+                lo.z = lo.z.min(p.z);
+                hi.x = hi.x.max(p.x);
+                hi.y = hi.y.max(p.y);
+                hi.z = hi.z.max(p.z);
+            }
+            let size = hi - lo;
+            span = [size.y, size.x, size.z];
+        }
+        Ok(Self {
+            outline: element.anatomy.as_ref().map_or([0.0; 8], |a| a.outline),
+            geometry: key.finish(),
+            span: [span[0], span[1], span[2], element.section_roundness].map(|x| x as f32),
+        })
+    }
+}
+
+/// 20 continuous `f32` inputs driving the 1024² SDF palmate/serrated leaf
+/// synthesizer (`leaf_bake.wgsl` and `cpu::bake_leaf_maps`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LeafBakeInputs {
+    pub values: [f32; 20],
+    pub geometry: u64,
+}
+
+impl LeafBakeInputs {
+    pub fn from_material_and_anatomy(m: &MaterialParams, anatomy: LeafAnatomy) -> Self {
+        let mut values = [0.0f32; 20];
+        values[..8].copy_from_slice(
+            &[
+                m.vein_scale,
+                m.vein_contrast,
+                m.thickness,
+                0.0, // Gloss is applied to filtered roughness variation at draw time.
+                m.blade_grain_scale,
+                m.blade_grain_strength,
+                m.margin_width,
+                m.blade_mottle_scale,
+            ]
+            .map(|x| x as f32),
+        );
+        values[8..12].copy_from_slice(&anatomy.span);
+        values[12..].copy_from_slice(&anatomy.outline);
+        Self {
+            values,
+            geometry: anatomy.geometry,
+        }
+    }
+
+    pub fn from_material_and_element(
+        m: &MaterialParams,
+        element: &Element,
+    ) -> Result<Self, &'static str> {
+        Ok(Self::from_material_and_anatomy(
+            m,
+            LeafAnatomy::from_element(element)?,
+        ))
+    }
+
+    /// Deterministic 64-bit FNV-1a hash over canonical IEEE-754 float bits.
+    pub fn param_hash(&self) -> u64 {
+        fnv1a_f32_slice(&self.values, 0x1EAF_C0DE_5EED_0002)
+    }
+}
+
+fn fnv1a_f32_slice(values: &[f32], seed: u64) -> u64 {
+    let mut h = 0xcbf29ce484222325u64 ^ seed;
+    for &v in values {
+        let bits = if v == 0.0 { 0u32 } else { v.to_bits() };
+        for b in bits.to_le_bytes() {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x100000001b3);
+        }
+    }
+    h
+}

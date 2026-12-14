@@ -49,6 +49,7 @@ typedef enum TelperionFractureKind {
 typedef struct TelperionSession TelperionSession;
 typedef struct TelperionMesh TelperionMesh;
 typedef struct TelperionWindSolver TelperionWindSolver;
+typedef struct TelperionBakedMaps TelperionBakedMaps;
 
 typedef struct TelperionPresetInfo {
     uint32_t abi_id;
@@ -183,6 +184,95 @@ typedef struct TelperionColliderView {
     uint32_t count;
     const TelperionCapsule* capsules;
 } TelperionColliderView;
+
+/* Additive per-vertex wood attributes (radii in metres + volumetric 3D sky_visibility). */
+typedef struct TelperionWoodAttributesView {
+    uint32_t vertex_count;
+    const float* radii;            /* 1 float / vertex (wood radius in metres) */
+    const float* sky_visibility;   /* 1 float / vertex in [0, 1] (volumetric 3D sky visibility) */
+    uint32_t has_volumetric_sky;   /* 1 if real volumetric sky_visibility was computed, 0 if uniform 1.0 */
+} TelperionWoodAttributesView;
+
+/* Additive per-instance foliage attributes (volumetric 3D sky_visibility). */
+typedef struct TelperionFoliageAttributesView {
+    uint32_t total_count;
+    const float* sky_visibility;   /* 1 float / instance in [0, 1] (volumetric 3D sky visibility) */
+    uint32_t has_volumetric_sky;   /* 1 if real volumetric sky_visibility was computed, 0 if uniform 1.0 */
+} TelperionFoliageAttributesView;
+
+/* Borrowed view of runtime-synthesized Path B linear RGBA8 atlas pair (valid until telperion_baked_maps_free). */
+typedef struct TelperionBakedMapsView {
+    uint32_t edge;                 /* Width & height of mip 0 in texels (power of two, e.g. 1024) */
+    uint32_t mip_count;            /* Number of packed power-of-two mip levels (1 or log2(edge)+1) */
+    uint64_t param_hash;           /* Deterministic 64-bit hash of continuous material/anatomy inputs */
+    uint32_t total_bytes;          /* Byte length of atlas_a (and atlas_b) across all mip levels */
+    const uint8_t* atlas_a;        /* Linear RGBA8 mip chain: bark=(nx,ny,height,cavity), leaf=(nx,ny,relief,depth) */
+    const uint8_t* atlas_b;        /* Linear RGBA8 mip chain: bark=(rough,lichen,detail_z,detail_w), leaf=(grain,mottle,sdf_margin,var8x) */
+} TelperionBakedMapsView;
+
+/* Full continuous Path B material parameters + cache hashes for WebGPU <-> UE5 visual parity. */
+typedef struct TelperionUnifiedMaterialParams {
+    uint64_t bark_param_hash;
+    uint64_t leaf_param_hash;
+    /* Bark relief, displacement & roughness */
+    float ridge_scale;
+    float plate_scale;
+    float furrow_strength;
+    float mature_furrow_strength;
+    float mature_radius;
+    float mature_span;
+    float upper_bark_height;
+    float upper_bark_span;
+    float depth_strength;
+    float directional_occlusion;
+    float cavity_strength;
+    float bark_roughness;
+    float roughness_detail;
+    float bark_grain_scale;
+    float bark_grain_strength;
+    float bark_mottle_scale;
+    float bark_mottle_strength;
+    float bark_sky_occlusion;
+    float bark_reflectance;
+    /* Smooth / papery / lichen / colour detail */
+    float lenticel_strength;
+    float lenticel_length;
+    float lenticel_density;
+    float lenticel_tint;
+    float peel_curl;
+    float lichen_rgb[3];
+    float lichen_strength;
+    float fissure_rgb[3];
+    float fissure_strength;
+    float crest_rgb[3];
+    float crest_strength;
+    float weathering_rgb[3];
+    float weathering_strength;
+    float orientation_rgb[3];
+    float orientation_strength;
+    /* Foliage & flower optical PBR parameters */
+    float leaf_front_rgb[3];
+    float leaf_back_rgb[3];
+    float leaf_dead_rgb[3];
+    float leaf_dead_progress;
+    float leaf_transmission_rgb[3];
+    float leaf_transmission_strength;
+    float leaf_diffuse_transmission;
+    float leaf_thickness;
+    float leaf_cuticle_gloss;
+    float leaf_sheen;
+    float leaf_reflectance;
+    float leaf_margin_rgb[3];
+    float leaf_margin_width;
+    float leaf_mottle_strength;
+    float leaf_interior_darkening;
+    float leaf_crown_shade;
+    float leaf_hue_low;
+    float leaf_hue_high;
+    float leaf_brightness_low;
+    float leaf_brightness_high;
+    float petal_rgb[3];
+} TelperionUnifiedMaterialParams;
 
 /* Read-only geometry of one simulated limb in WindSolver. */
 typedef struct TelperionLimbInfo {
@@ -331,6 +421,43 @@ TelperionStatus telperion_mesh_procedural_pbr(
     const TelperionMesh* mesh,
     TelperionProceduralPbrInfo* out_pbr
 );
+TelperionStatus telperion_mesh_wood_attributes(
+    const TelperionMesh* mesh,
+    TelperionWoodAttributesView* out_attrs
+);
+TelperionStatus telperion_mesh_foliage_attributes(
+    const TelperionMesh* mesh,
+    TelperionFoliageAttributesView* out_attrs
+);
+TelperionStatus telperion_mesh_material_params_v2(
+    const TelperionMesh* mesh,
+    TelperionUnifiedMaterialParams* out_params
+);
+
+/* ---- Runtime Path B Procedural PBR Map Synthesis (zero static bitmaps) ---- */
+/*
+ * Synthesizes canonical Path B 4-pass fracture bark or 1024^2 SDF leaf linear RGBA8
+ * atlas pairs deterministically on CPU. Pass `resolution == 0` for the canonical 1024^2
+ * resolution (otherwise a power of two in [16, 2048]). Set `include_mips != 0` to
+ * generate the full Toksvig / coverage-preserving power-of-two mip chain.
+ */
+TelperionStatus telperion_bake_bark_maps(
+    const TelperionMesh* mesh,
+    uint32_t resolution,
+    uint32_t include_mips,
+    TelperionBakedMaps** out_maps
+);
+TelperionStatus telperion_bake_leaf_maps(
+    const TelperionMesh* mesh,
+    uint32_t resolution,
+    uint32_t include_mips,
+    TelperionBakedMaps** out_maps
+);
+TelperionStatus telperion_baked_maps_view(
+    const TelperionBakedMaps* maps,
+    TelperionBakedMapsView* out_view
+);
+void telperion_baked_maps_free(TelperionBakedMaps* maps);
 
 /* ---- Always-Physical WindSolver ---- */
 TelperionStatus telperion_wind_create(const TelperionMesh* mesh, TelperionWindSolver** out_solver);

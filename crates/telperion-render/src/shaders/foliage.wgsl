@@ -212,7 +212,7 @@ fn crown_sky(world: vec3<f32>, depth: f32) -> f32 {
         return 1.0;
     }
     if (u.crown_shade.w > 0.5) {
-        return max(1.0 - clamp(u.crown_shade.x, 0.0, 1.0) * 1.45 * clamp(depth, 0.0, 1.0), 0.12);
+        return volumetric_sky_occlusion(1.0 - depth, u.crown_shade.x, 1.45, 0.12);
     }
     let chord = crown_chord(world, vec3<f32>(0.0, 1.0, 0.0), u.crown_centre.xyz, u.crown_radii.xyz);
     return through_crown(chord, u.crown_shade.x);

@@ -108,14 +108,14 @@ fn parallax_scale(radius: f32, furrow: f32) -> f32 {
 // - When both are active, both must hold (`r_age * h_age`).
 // - When `mature_radius.z == 0`, this reduces bit-for-bit to radius-only aging.
 fn bark_age(radius: f32, height: f32) -> f32 {
-    let t = clamp((radius - u.mature_radius.x) / max(u.mature_radius.y, 1e-6), 0.0, 1.0);
-    let r_age = t * t * (3.0 - 2.0 * t);
-    if (u.mature_radius.z > 0.0) {
-        let h = clamp((max(height, 0.0) - u.mature_radius.z) / max(u.mature_radius.w, 1e-6), 0.0, 1.0);
-        let h_age = 1.0 - h * h * (3.0 - 2.0 * h);
-        return select(h_age, r_age * h_age, u.mature_radius.x > 0.0);
-    }
-    return select(0.0, r_age, u.mature_radius.x > 0.0);
+    return bark_age_eval(
+        radius,
+        height,
+        u.mature_radius.x,
+        u.mature_radius.y,
+        u.mature_radius.z,
+        u.mature_radius.w,
+    );
 }
 
 // The furrow strength for a bark age: the row's own, giving way to old bark's.
@@ -307,7 +307,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let to_eye = normalize(u.eye.xyz - in.world);
     var crown_occ = 0.0;
     if (u.crown_shade.w > 0.5) {
-        crown_occ = clamp(u.bark_colour_detail.w * 1.55 * clamp(1.0 - in.radius_height_sky.z, 0.0, 1.0), 0.0, 0.86);
+        crown_occ = 1.0 - volumetric_sky_occlusion(in.radius_height_sky.z, u.bark_colour_detail.w, 1.55, 0.14);
     } else {
         crown_occ = u.bark_colour_detail.w * depth_in_crown(in.world);
     }

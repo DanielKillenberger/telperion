@@ -979,6 +979,16 @@ name = "telperion-ffi"
 version = "0.1.0"
 dependencies = [
  "telperion-core",
+ "telperion-materials",
+]
+
+[[package]]
+name = "telperion-materials"
+version = "0.1.0"
+dependencies = [
+ "naga",
+ "rayon",
+ "telperion-core",
 ]
 
 [[package]]
@@ -993,6 +1003,7 @@ dependencies = [
  "pollster",
  "serde_json",
  "telperion-core",
+ "telperion-materials",
  "trybuild",
  "wasm-bindgen",
  "wasm-bindgen-futures",

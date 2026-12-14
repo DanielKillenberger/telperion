@@ -308,7 +308,7 @@ int main() {
     CHECK(wood.vertex_count > 100u && wood.index_count > 100u, "valid wood buffers");
     CHECK(leaf_elem.vertex_count > 0u && foliage.leaf_count > 0u, "valid 3D foliage");
     CHECK(colliders.count > 0u, "valid TreeColliders capsules");
-    std::printf("[1/6] Growth & Mesh OK: age=%u, wood_verts=%u, leaves=%u, capsules=%u\n",
+    std::printf("[1/7] Growth & Mesh OK: age=%u, wood_verts=%u, leaves=%u, capsules=%u\n",
                 age, wood.vertex_count, foliage.leaf_count, colliders.count);
 
     // 2. Multi-hit axe strikes using REAL curve cross-section radius via telperion_wind_limb_sample.
@@ -415,7 +415,7 @@ int main() {
     TelperionCrownSummary regrown{};
     CHECK(telperion_session_crown_summary(session, &regrown) == TELPERION_OK, "regrown summary");
     CHECK(regrown.leaf_area > post_cut.leaf_area, "epicormic/crown regrowth after pruning");
-    std::printf("[2/6] Chopping & Regrowth OK: hit1_shudder=%.2f deg, hit2_bend=%.2f vs intact=%.2f deg, "
+    std::printf("[2/7] Chopping & Regrowth OK: hit1_shudder=%.2f deg, hit2_bend=%.2f vs intact=%.2f deg, "
                 "severed_limbs=%u, leaf_area %.2f -> %.2f m^2\n",
                 max_shudder_deg, notched_deg, intact_deg, sev_count, post_cut.leaf_area, regrown.leaf_area);
 
@@ -585,7 +585,7 @@ int main() {
     CHECK(end_upper_impact_deg < peak_upper_impact_deg - 2.0f,
           "upper branch must rebound/damp after deceleration pulse ends");
 
-    std::printf("[3/6] Matched-Control Terrain & Impact OK: ground_bend=%.2f vs ctrl=%.2f deg "
+    std::printf("[3/7] Matched-Control Terrain & Impact OK: ground_bend=%.2f vs ctrl=%.2f deg "
                 "(world_up_lift=+%.3f m, clearance=%.4f vs %.4f m), "
                 "impact_whip=%.2f vs ctrl=%.2f deg (downward_whip=%.3f m, rebounded to %.2f deg)\n",
                 ground_bough_deg, control_bough_deg, ground_world_up_lift, clearance_ground, clearance_ctrl,
@@ -624,7 +624,7 @@ int main() {
     verify_ue5_winding("cherry-organ", cherry_organ.vertex_count, cherry_organ.index_count, cherry_organ.positions,
                        cherry_organ.normals, cherry_organ.indices, true);
     verify_ue5_wood_bitangent(cherry_wood);
-    std::printf("[4/6] UE5 Winding & Bitangent Handedness OK: oak wood/leaf + cherry wood/leaf/organ 100%% outward\n");
+    std::printf("[4/7] UE5 Winding & Bitangent Handedness OK: oak wood/leaf + cherry wood/leaf/organ 100%% outward\n");
 
     // 5. Mature Age-40 Oak O(N_limbs) 5-Row GPU Pose-Table Pack Timing (< 0.5 ms/frame)
     //    & Exact Cantilever Math Proof (collar, midpoint, off-axis bark, child attachment,
@@ -793,12 +793,145 @@ int main() {
           "5-row GPU wood WPO matches telperion_wind_deform_point (< 0.1 mm across collar/mid/off-axis/tip/root)");
     CHECK(max_leaf_err_cm < 0.01f,
           "5-row GPU foliage WPO matches rigid leaf-on-cantilever deformation (< 0.1 mm)");
-    std::printf("[5/6] Age-40 Oak O(N_limbs) 5-Row GPU Pose Pack OK: verts=%u, leaves=%u, limbs=%u (%ux5 tex), "
+    std::printf("[5/7] Age-40 Oak O(N_limbs) 5-Row GPU Pose Pack OK: verts=%u, leaves=%u, limbs=%u (%ux5 tex), "
                 "avg=%.4f ms/frame (< 0.5 ms), max_bend=%.1f deg, max_wood_err=%.5f cm, max_leaf_err=%.5f cm\n",
                 oak40_wood.vertex_count, oak40_foliage.leaf_count, oak40_limbs, tex_width, avg_ms,
                 max_bend_seen_deg, max_wood_err_cm, max_leaf_err_cm);
 
-    // 6. Clean teardown with zero crashes / UB.
+    // 6. Unified Path B Procedural Map Synthesis (4-pass fracture bark + 1024^2 SDF palmate/lobed
+    //    leaf) + volumetric sky_visibility & girth-gated trunk displacement attributes.
+    TelperionWoodAttributesView oak40_wood_attrs{};
+    TelperionFoliageAttributesView oak40_foliage_attrs{};
+    TelperionUnifiedMaterialParams oak40_mat_v2{};
+    CHECK(telperion_mesh_wood_attributes(oak40_mesh, &oak40_wood_attrs) == TELPERION_OK, "oak40 wood attributes");
+    CHECK(telperion_mesh_foliage_attributes(oak40_mesh, &oak40_foliage_attrs) == TELPERION_OK,
+          "oak40 foliage attributes");
+    CHECK(telperion_mesh_material_params_v2(oak40_mesh, &oak40_mat_v2) == TELPERION_OK, "oak40 material params v2");
+    CHECK(oak40_wood_attrs.vertex_count == oak40_wood.vertex_count && oak40_wood_attrs.radii != nullptr &&
+              oak40_wood_attrs.sky_visibility != nullptr,
+          "wood attributes align 1:1 with seam-split wood vertices");
+    CHECK(oak40_foliage_attrs.total_count == oak40_foliage.total_count &&
+              oak40_foliage_attrs.sky_visibility != nullptr,
+          "foliage attributes align 1:1 with foliage instances");
+    CHECK(oak40_mat_v2.bark_param_hash != 0ull && oak40_mat_v2.leaf_param_hash != 0ull,
+          "deterministic Path B parameter hashes are non-zero");
+
+    float min_wood_sky = 1.0f, max_wood_sky = 0.0f, max_wood_r = 0.0f;
+    for (uint32_t i = 0u; i < oak40_wood_attrs.vertex_count; ++i) {
+        const float sv = oak40_wood_attrs.sky_visibility[i];
+        const float r = oak40_wood_attrs.radii[i];
+        CHECK(sv >= 0.0f && sv <= 1.0f && std::isfinite(sv), "wood sky_visibility in [0, 1]");
+        CHECK(r >= 0.0f && std::isfinite(r), "wood radius finite non-negative");
+        min_wood_sky = std::fmin(min_wood_sky, sv);
+        max_wood_sky = std::fmax(max_wood_sky, sv);
+        max_wood_r = std::fmax(max_wood_r, r);
+    }
+    CHECK(max_wood_r > 0.10f, "mature age-40 oak trunk radius > 10 cm for girth-gated displacement");
+    CHECK(max_wood_sky - min_wood_sky > 0.15f, "wood volumetric sky_visibility spans crown interior to exterior");
+
+    float min_leaf_sky = 1.0f, max_leaf_sky = 0.0f;
+    for (uint32_t i = 0u; i < oak40_foliage_attrs.total_count; ++i) {
+        const float sv = oak40_foliage_attrs.sky_visibility[i];
+        CHECK(sv >= 0.0f && sv <= 1.0f && std::isfinite(sv), "leaf sky_visibility in [0, 1]");
+        min_leaf_sky = std::fmin(min_leaf_sky, sv);
+        max_leaf_sky = std::fmax(max_leaf_sky, sv);
+    }
+    CHECK(max_leaf_sky - min_leaf_sky > 0.20f, "foliage volumetric sky_visibility spans crown shade");
+
+    // Bake canonical 1024^2 + full mip chain Path B bark and leaf atlases for Oak.
+    TelperionBakedMaps* oak_bark_maps = nullptr;
+    TelperionBakedMaps* oak_leaf_maps = nullptr;
+    CHECK(telperion_bake_bark_maps(oak40_mesh, 0u, 1u, &oak_bark_maps) == TELPERION_OK, "bake oak 1024 bark maps");
+    CHECK(telperion_bake_leaf_maps(oak40_mesh, 0u, 1u, &oak_leaf_maps) == TELPERION_OK, "bake oak 1024 leaf maps");
+    TelperionBakedMapsView bark_v{}, oak_leaf_v{};
+    CHECK(telperion_baked_maps_view(oak_bark_maps, &bark_v) == TELPERION_OK, "view oak bark maps");
+    CHECK(telperion_baked_maps_view(oak_leaf_maps, &oak_leaf_v) == TELPERION_OK, "view oak leaf maps");
+    CHECK(bark_v.edge == 1024u && bark_v.mip_count == 11u && bark_v.param_hash == oak40_mat_v2.bark_param_hash,
+          "canonical 1024^2 bark atlas with 11 mips and matching hash");
+    CHECK(bark_v.total_bytes == 5592404u && bark_v.atlas_a != nullptr && bark_v.atlas_b != nullptr,
+          "exact packed RGBA8 mip chain layout");
+    uint8_t min_h = 255u, max_h = 0u;
+    for (uint32_t px = 0u; px < 1024u * 1024u; px += 17u) {
+        const uint8_t h = bark_v.atlas_a[px * 4u + 2u];
+        if (h < min_h) min_h = h;
+        if (h > max_h) max_h = h;
+    }
+    CHECK(max_h > min_h + 40u, "baked 4-pass fracture bark has rich ridge/fissure height relief");
+
+    // Verify Oak 1024^2 5-lobe silhouette sweep directly through the exported C ABI view.
+    auto count_sdf_islands = [](const TelperionBakedMapsView& view, bool radial_palmate) -> uint32_t {
+        const uint32_t edge = view.edge;
+        auto sample_inside = [&](float ux, float uy) -> bool {
+            const uint32_t x = std::min(edge - 1u, static_cast<uint32_t>(std::max(0.0f, ux * static_cast<float>(edge))));
+            const uint32_t y = std::min(edge - 1u, static_cast<uint32_t>(std::max(0.0f, uy * static_cast<float>(edge))));
+            return view.atlas_b[(y * edge + x) * 4u + 2u] > 128u;
+        };
+        uint32_t islands = 0u;
+        bool prev = false;
+        for (uint32_t i = 0u; i < 64u; ++i) {
+            bool cur = false;
+            if (radial_palmate) {
+                const float index = ((static_cast<float>(i) * 12.0f / 63.0f) - 6.0f) * 0.5f;
+                const float angle = index * 0.47f;
+                const float radius = 0.67f - 0.032f * index * index;
+                cur = sample_inside(
+                    0.085f + radius * std::cos(angle),
+                    0.5f + radius * std::sin(angle) / 1.22f);
+            } else {
+                cur = sample_inside((static_cast<float>(i) + 0.5f) / 64.0f, 0.735f);
+            }
+            if (cur && !prev) {
+                ++islands;
+            }
+            prev = cur;
+        }
+        return islands;
+    };
+    const uint32_t oak_lobes = count_sdf_islands(oak_leaf_v, false);
+    CHECK(oak_lobes == 5u, "oregon-white-oak 1024^2 FFI SDF atlas resolves exact 5-lobe blade outline");
+
+    // Bake Japanese Maple (age 20) 1024^2 SDF palmate leaf atlas and verify 7-ray blade cutout.
+    std::vector<float> maple_params(param_count);
+    CHECK(telperion_preset_params_by_id("japanese-maple", maple_params.data(), param_count) == TELPERION_OK,
+          "load japanese-maple params");
+    TelperionSession* maple_session = nullptr;
+    CHECK(telperion_session_create(maple_params.data(), param_count, 42u, 20u, &maple_session) == TELPERION_OK,
+          "create maple session");
+    uint32_t maple_age = 0u;
+    CHECK(telperion_session_step_year(maple_session, 20u, &maple_age) == TELPERION_OK && maple_age == 20u,
+          "grow maple to age 20");
+    TelperionMesh* maple_mesh = nullptr;
+    CHECK(telperion_session_build_mesh(maple_session, 20.0, 0.0f, 1.0f, 0u, &maple_mesh) == TELPERION_OK,
+          "build maple mesh");
+    TelperionBakedMaps* maple_leaf_maps = nullptr;
+    CHECK(telperion_bake_leaf_maps(maple_mesh, 0u, 1u, &maple_leaf_maps) == TELPERION_OK,
+          "bake japanese-maple 1024 SDF leaf maps");
+    TelperionBakedMapsView maple_leaf_v{};
+    CHECK(telperion_baked_maps_view(maple_leaf_maps, &maple_leaf_v) == TELPERION_OK, "view maple leaf maps");
+    CHECK(maple_leaf_v.edge == 1024u && maple_leaf_v.mip_count == 11u &&
+              maple_leaf_v.param_hash != oak_leaf_v.param_hash,
+          "maple 1024^2 leaf atlas has distinct hash from oak");
+    const uint32_t maple_rays = count_sdf_islands(maple_leaf_v, true);
+    CHECK(maple_rays == 7u, "japanese-maple 1024^2 FFI SDF atlas resolves exact 7-ray palmate blade outline");
+    uint32_t maple_inside = 0u, maple_outside = 0u;
+    for (uint32_t px = 0u; px < 1024u * 1024u; px += 13u) {
+        const uint8_t sdf = maple_leaf_v.atlas_b[px * 4u + 2u];
+        if (sdf > 140u) ++maple_inside;
+        if (sdf < 115u) ++maple_outside;
+    }
+    CHECK(maple_inside > 10000u && maple_outside > 10000u,
+          "japanese-maple 1024^2 SDF atlas cleanly partitions palmate blade interior vs cutout background");
+    std::printf("[6/7] Path B Procedural Maps & Sky Visibility OK: wood_sky=[%.2f,%.2f] max_r=%.2fm, "
+                "leaf_sky=[%.2f,%.2f], bark_h=[%u,%u], oak_lobes=%u, maple_rays=%u, maple_sdf_io=%u/%u\n",
+                min_wood_sky, max_wood_sky, max_wood_r, min_leaf_sky, max_leaf_sky, min_h, max_h,
+                oak_lobes, maple_rays, maple_inside, maple_outside);
+
+    // 7. Clean teardown with zero crashes / UB.
+    telperion_baked_maps_free(maple_leaf_maps);
+    telperion_mesh_free(maple_mesh);
+    telperion_session_free(maple_session);
+    telperion_baked_maps_free(oak_leaf_maps);
+    telperion_baked_maps_free(oak_bark_maps);
     telperion_wind_free(oak40_solver);
     telperion_mesh_free(oak40_mesh);
     telperion_session_free(oak40_session);
@@ -811,6 +944,6 @@ int main() {
     telperion_wind_free(solver);
     telperion_mesh_free(mesh);
     telperion_session_free(session);
-    std::printf("[6/6] Teardown OK. All C++ FFI smoke assertions PASSED.\n");
+    std::printf("[7/7] Teardown OK. All C++ FFI smoke assertions PASSED.\n");
     return 0;
 }

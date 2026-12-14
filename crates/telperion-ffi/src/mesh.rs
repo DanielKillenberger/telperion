@@ -2,8 +2,8 @@
 //! per-vertex `limb_id` / bark maturation attributes, and collider capsules.
 
 use crate::{
-    ffi_guard, map_core_error, FfiResult, TelperionStatus, TELPERION_ORGAN_FLOWER,
-    TELPERION_ORGAN_LEAF, TELPERION_ORGAN_WITHERED_BIT,
+    ffi_guard, map_core_error, materials::TelperionUnifiedMaterialParams, FfiResult,
+    TelperionStatus, TELPERION_ORGAN_FLOWER, TELPERION_ORGAN_LEAF, TELPERION_ORGAN_WITHERED_BIT,
 };
 use telperion_core::{
     colliders,
@@ -14,6 +14,7 @@ use telperion_core::{
     surface::{Bounds, Curve, SurfaceMesh},
     wind::WindSolver,
 };
+use telperion_materials::{BarkBakeInputs, LeafAnatomy, LeafBakeInputs};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -114,6 +115,23 @@ pub struct TelperionColliderView {
     pub capsules: *const TelperionCapsule,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct TelperionWoodAttributesView {
+    pub vertex_count: u32,
+    pub radii: *const f32,
+    pub sky_visibility: *const f32,
+    pub has_volumetric_sky: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct TelperionFoliageAttributesView {
+    pub total_count: u32,
+    pub sky_visibility: *const f32,
+    pub has_volumetric_sky: u32,
+}
+
 pub(crate) struct OwnedElement {
     positions: Vec<f32>,
     normals: Vec<f32>,
@@ -212,17 +230,25 @@ pub struct TelperionMesh {
     wood_colors: Vec<f32>,
     wood_limb_ids: Vec<u32>,
     wood_bark_maturation: Vec<f32>,
+    wood_radii: Vec<f32>,
+    wood_sky_visibility: Vec<f32>,
+    has_wood_volumetric_sky: bool,
     wood_indices: Vec<u32>,
     // Foliage & flower meshes + unified per-instance array.
     leaf_element: OwnedElement,
     organ_element: OwnedElement,
     foliage_instances: Vec<TelperionFoliageInstance>,
+    foliage_sky_visibility: Vec<f32>,
+    has_foliage_volumetric_sky: bool,
     leaf_count: u32,
     organ_count: u32,
     // Colliders.
     capsules: Vec<TelperionCapsule>,
     material: TelperionMaterialInfo,
     procedural_pbr: TelperionProceduralPbrInfo,
+    pub(crate) bark_bake_inputs: BarkBakeInputs,
+    pub(crate) leaf_bake_inputs: LeafBakeInputs,
+    pub(crate) unified_material: TelperionUnifiedMaterialParams,
 }
 
 impl TelperionMesh {
@@ -257,14 +283,25 @@ impl TelperionMesh {
         for uv in flat.coords.chunks_exact_mut(2) {
             uv[1] = (uv[1] * inv_tau).rem_euclid(1.0);
         }
-        let (mut run_ids, mut limb_ids) =
-            compute_wood_run_and_limb_ids(wood, flat.positions.len() / 3, &limb_of);
+        let raw_vcount = flat.positions.len() / 3;
+        let has_wood_volumetric_sky =
+            flat.sky_visibility.len() == raw_vcount && flat.sky_visibility.iter().any(|&v| v < 255);
+        let mut wood_sky_visibility: Vec<f32> = if flat.sky_visibility.len() == raw_vcount {
+            flat.sky_visibility
+                .iter()
+                .map(|&v| f32::from(v) * (1.0 / 255.0))
+                .collect()
+        } else {
+            vec![1.0f32; raw_vcount]
+        };
+        let (mut run_ids, mut limb_ids) = compute_wood_run_and_limb_ids(wood, raw_vcount, &limb_of);
         split_wood_uv_seam(
             &mut flat.positions,
             &mut flat.normals,
             &mut flat.coords,
             &mut run_ids,
             &mut limb_ids,
+            &mut wood_sky_visibility,
             &mut flat.indices,
         );
         let vcount = flat.positions.len() / 3;
@@ -292,6 +329,7 @@ impl TelperionMesh {
             t * t * (3.0 - 2.0 * t)
         };
         let mut bark_maturation = Vec::with_capacity(vcount);
+        let mut wood_radii = Vec::with_capacity(vcount);
         let mut wood_colors = Vec::with_capacity(vcount * 4);
         for v in 0..vcount {
             let along = flat.coords[v * 2];
@@ -300,6 +338,7 @@ impl TelperionMesh {
             let maturation = (1.0 - frac).powf(0.75);
             bark_maturation.push(maturation);
             let radius = sample_curve_radius(&built.curve, run_ids[v], along as f64);
+            wood_radii.push(radius as f32);
             let height = (flat.positions[v * 3 + 1] as f64).max(0.0);
             // Continuous botanical bark age & youth blend matching telperion-core / wood.wgsl.
             let r_age = if mat.mature_radius > 0.0 {
@@ -371,6 +410,13 @@ impl TelperionMesh {
         let organ_limbs = solver.take_lazy_maps().1.unwrap_or_default();
         let organ_count = built.organ.as_ref().map_or(0, |o| o.instances.len() as u32);
         let mut foliage_instances = Vec::with_capacity(leaf_count as usize + organ_count as usize);
+        let mut foliage_sky_visibility =
+            Vec::with_capacity(leaf_count as usize + organ_count as usize);
+        let has_foliage_volumetric_sky = !built.foliage.instances.sky_visibility.is_empty()
+            || built
+                .organ
+                .as_ref()
+                .is_some_and(|o| !o.instances.sky_visibility.is_empty());
 
         push_foliage_instances(
             &built.foliage.instances,
@@ -381,6 +427,7 @@ impl TelperionMesh {
             autumn_rgb,
             autumn_progress,
             &mut foliage_instances,
+            &mut foliage_sky_visibility,
         );
         if let Some(org) = &built.organ {
             push_organ_instances(
@@ -388,8 +435,19 @@ impl TelperionMesh {
                 &organ_limbs,
                 petal_rgb,
                 &mut foliage_instances,
+                &mut foliage_sky_visibility,
             );
         }
+
+        let bark_bake_inputs = BarkBakeInputs::from_material(mat);
+        let leaf_anatomy = LeafAnatomy::from_element(&built.foliage.element).unwrap_or_default();
+        let leaf_bake_inputs = LeafBakeInputs::from_material_and_anatomy(mat, leaf_anatomy);
+        let unified_material = TelperionUnifiedMaterialParams::from_material(
+            mat,
+            autumn_progress,
+            bark_bake_inputs.param_hash(),
+            leaf_bake_inputs.param_hash(),
+        );
 
         let fitted =
             colliders::fit(&built.curve, colliders::Fit::default()).map_err(map_core_error)?;
@@ -514,10 +572,15 @@ impl TelperionMesh {
             wood_colors,
             wood_limb_ids: limb_ids,
             wood_bark_maturation: bark_maturation,
+            wood_radii,
+            wood_sky_visibility,
+            has_wood_volumetric_sky,
             wood_indices: flat.indices,
             leaf_element,
             organ_element,
             foliage_instances,
+            foliage_sky_visibility,
+            has_foliage_volumetric_sky,
             leaf_count,
             organ_count,
             capsules,
@@ -549,6 +612,9 @@ impl TelperionMesh {
                 leaf_hue_var,
                 leaf_value_var,
             },
+            bark_bake_inputs,
+            leaf_bake_inputs,
+            unified_material,
         })
     }
 }
@@ -559,6 +625,7 @@ fn split_wood_uv_seam(
     coords: &mut Vec<f32>,
     run_ids: &mut Vec<u32>,
     limb_ids: &mut Vec<u32>,
+    sky_visibility: &mut Vec<f32>,
     indices: &mut [u32],
 ) {
     use std::collections::HashMap;
@@ -603,6 +670,7 @@ fn split_wood_uv_seam(
                     coords.extend_from_slice(&[coords[idx * 2], coords[idx * 2 + 1] + 1.0]);
                     run_ids.push(run_ids[idx]);
                     limb_ids.push(limb_ids[idx]);
+                    sky_visibility.push(sky_visibility[idx]);
                     new_idx
                 });
                 *corner = dup;
@@ -769,6 +837,7 @@ fn push_foliage_instances(
     autumn_rgb: [f32; 3],
     autumn_progress: f32,
     out: &mut Vec<TelperionFoliageInstance>,
+    out_sky: &mut Vec<f32>,
 ) {
     let base_flag = if is_organ {
         TELPERION_ORGAN_FLOWER
@@ -803,6 +872,7 @@ fn push_foliage_instances(
             organ_flag: flag,
             color,
         });
+        out_sky.push(inst.sky_visibility_at(i));
     }
 }
 
@@ -811,6 +881,7 @@ fn push_organ_instances(
     organ_limbs: &[u32],
     petal_rgb: [f32; 3],
     out: &mut Vec<TelperionFoliageInstance>,
+    out_sky: &mut Vec<f32>,
 ) {
     for (i, &leaf) in inst.leaves.iter().enumerate() {
         let m = inst.reference.unpack(leaf);
@@ -827,6 +898,7 @@ fn push_organ_instances(
                 1.0,
             ],
         });
+        out_sky.push(inst.sky_visibility_at(i));
     }
 }
 
@@ -1015,6 +1087,59 @@ pub unsafe extern "C" fn telperion_mesh_procedural_pbr(
         let m = unsafe { &*mesh };
         unsafe {
             *out_pbr = m.procedural_pbr;
+        }
+        Ok(())
+    })
+}
+
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_attrs` must be null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_wood_attributes(
+    mesh: *const TelperionMesh,
+    out_attrs: *mut TelperionWoodAttributesView,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_attrs.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh or out_attrs is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        unsafe {
+            *out_attrs = TelperionWoodAttributesView {
+                vertex_count: m.wood_radii.len() as u32,
+                radii: ptr_or_null(&m.wood_radii),
+                sky_visibility: ptr_or_null(&m.wood_sky_visibility),
+                has_volumetric_sky: u32::from(m.has_wood_volumetric_sky),
+            };
+        }
+        Ok(())
+    })
+}
+
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_attrs` must be null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_foliage_attributes(
+    mesh: *const TelperionMesh,
+    out_attrs: *mut TelperionFoliageAttributesView,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_attrs.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh or out_attrs is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        unsafe {
+            *out_attrs = TelperionFoliageAttributesView {
+                total_count: m.foliage_sky_visibility.len() as u32,
+                sky_visibility: ptr_or_null(&m.foliage_sky_visibility),
+                has_volumetric_sky: u32::from(m.has_foliage_volumetric_sky),
+            };
         }
         Ok(())
     })
