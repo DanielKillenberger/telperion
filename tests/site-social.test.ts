@@ -5,8 +5,7 @@ const origin = "https://telperion.killenberger.com";
 
 test.each([
   ["studio/index", "/", "og-telperion.jpg"],
-  ["landscape/landscape", "/landscape", "og-landscape.jpg"],
-  ["grove/grove", "/grove", "og-telperion.jpg"],
+  ["world/world", "/world", "og-landscape.jpg"],
 ])("%s exposes a static social preview", (page, route, card) => {
   const head = readFileSync(`apps/${page}.html`, "utf8").split("</head>")[0];
   const meta = Object.fromEntries(
@@ -41,4 +40,9 @@ test.each([
   expect(frame).toBeGreaterThan(0);
   expect(jpeg.readUInt16BE(frame + 5)).toBe(630);
   expect(jpeg.readUInt16BE(frame + 7)).toBe(1200);
+});
+
+test.each(["landscape/landscape", "grove/grove"])("%s redirects to Living Forest", (page) => {
+  const html = readFileSync(`apps/${page}.html`, "utf8");
+  expect(html).toContain('location.replace("./world.html" + location.search + location.hash)');
 });
