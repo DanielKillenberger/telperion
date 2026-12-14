@@ -361,6 +361,7 @@ impl ForestTree {
         world_camera: &Camera,
         viewport: (u32, u32),
         world_light: &Light,
+        weather: [f32; 3],
     ) {
         let Some((organ_buf, (reference, radius))) =
             slot.organ_uniform.as_ref().zip(slot.organ_reference)
@@ -397,7 +398,7 @@ impl ForestTree {
             contact_posed: slot.wind.contact_moved(),
             foliage_prefix: organ_prefix,
             scatter: 0.0,
-            weather: [0.; 3],
+            weather,
             hero_fade: 0.0,
             far_wind_sway,
             wind_blend,

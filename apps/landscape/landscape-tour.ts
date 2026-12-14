@@ -28,7 +28,7 @@ export interface LandscapeTreeSpec {
 
 /** Smoothly retracts surface roots on sloped valley sites so none float > 3 cm above terrain. */
 export function applySlopeRootRetraction(
-  family: ReturnType<typeof presetById>,
+  family: import("telperion/presets").Family,
   spec: LandscapeTreeSpec,
 ): void {
   if (spec.safeRootReachM === undefined) return;

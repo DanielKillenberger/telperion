@@ -25,7 +25,7 @@ use crate::{
 pub(crate) struct ForestTreeGpu {
     /// World origin and screen-door fade (`0` steady, `>0` Mid crossfade out, `<0` spawn fade in).
     pub pos_yaw: [f32; 4],
-    /// Rotation, material index, and height: `(sin_yaw, cos_yaw, material_id, height)`.
+    /// Rotation, material index, and seasonal leaf scale.
     pub sin_cos_mat_h: [f32; 4],
     /// Leaf quantization box min and element radius: `(min.x, min.y, min.z, leaf_radius)`.
     pub box_min_radius: [f32; 4],
@@ -78,7 +78,7 @@ impl ForestTreeGpu {
                 placement.position.z as f32,
                 0.0,
             ],
-            sin_cos_mat_h: [sin_y as f32, cos_y as f32, material_id as f32, height],
+            sin_cos_mat_h: [sin_y as f32, cos_y as f32, material_id as f32, 1.0],
             box_min_radius: [
                 leaf_reference.min.x as f32,
                 leaf_reference.min.y as f32,

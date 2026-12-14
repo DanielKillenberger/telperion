@@ -36,6 +36,7 @@ export type WorkerRequest =
       /** Empty once the worker holds the tree's session. */
       readonly familyJson: string;
       readonly targetAge: number;
+      readonly topAt?: number;
       readonly neighborJson?: string;
       readonly pack?: PackRequest;
     }
@@ -103,7 +104,7 @@ type StepRequest = Extract<WorkerRequest, { type: "step" }>;
  * one job, so no later step can move the session from under the pack. */
 function step(w: WebTreeWorker, msg: StepRequest): void {
   const crown = JSON.parse(
-    w.stepTreeYear(msg.specId, msg.familyJson, msg.targetAge, msg.neighborJson),
+    msg.topAt !== undefined ? w.topTree(msg.specId, msg.topAt) : w.stepTreeYear(msg.specId, msg.familyJson, msg.targetAge, msg.neighborJson),
   ) as CrownSummary;
   const age = w.currentAge(msg.specId) ?? msg.targetAge;
   const { pack } = msg;

@@ -193,14 +193,24 @@ impl Gpu {
     /// Asks the platform for a hardware device, with the adapter's own maximum
     /// buffer size so a full-detail tree fits, and timestamps when offered.
     pub async fn request(compatible_surface: Option<&wgpu::Surface<'_>>) -> Result<Self> {
+        Self::request_for_forest(compatible_surface, false).await
+    }
+
+    /// The browser verification harness can explicitly opt into software WebGPU.
+    pub(crate) async fn request_for_forest(
+        compatible_surface: Option<&wgpu::Surface<'_>>,
+        allow_software: bool,
+    ) -> Result<Self> {
         // The adapter's own maximum buffer size, so a full-detail tree fits,
         // and its storage binding size with it: the crown's placements are
         // read by the selection pass and the vertex shader out of one storage
         // buffer, and a spruce's needles are half a gigabyte of them.
-        Self::request_within(compatible_surface, |available| wgpu::Limits {
-            max_buffer_size: available.max_buffer_size,
-            max_storage_buffer_binding_size: available.max_storage_buffer_binding_size,
-            ..wgpu::Limits::default()
+        Self::request_within(compatible_surface, allow_software, |available| {
+            wgpu::Limits {
+                max_buffer_size: available.max_buffer_size,
+                max_storage_buffer_binding_size: available.max_storage_buffer_binding_size,
+                ..wgpu::Limits::default()
+            }
         })
         .await
     }
@@ -208,6 +218,7 @@ impl Gpu {
     /// A device held to `limits`, given what the adapter offers.
     pub(crate) async fn request_within(
         compatible_surface: Option<&wgpu::Surface<'_>>,
+        allow_software: bool,
         limits: impl FnOnce(&wgpu::Limits) -> wgpu::Limits,
     ) -> Result<Self> {
         let instance = instance();
@@ -222,7 +233,7 @@ impl Gpu {
             .map_err(|error| RenderError::WebGpuUnavailable(error.to_string()))?;
 
         let info = adapter.get_info();
-        if info.device_type == wgpu::DeviceType::Cpu {
+        if !allow_software && info.device_type == wgpu::DeviceType::Cpu {
             return Err(RenderError::FallbackOnly { adapter: info.name });
         }
 

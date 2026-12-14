@@ -1,0 +1,230 @@
+import { chromium } from "playwright";
+import { preview } from "vite";
+import { execFileSync } from "node:child_process";
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+
+export async function verifyWorld(out) {
+  mkdirSync(out + "/raw", { recursive: true });
+  mkdirSync(out + "/stills", { recursive: true });
+  const server = await preview({
+    configFile: "vite.site.config.ts",
+    preview: { host: "127.0.0.1", port: 0 },
+  });
+  const base = "http://127.0.0.1:" + server.httpServer.address().port;
+  let browser;
+  try {
+    // ANGLE cannot acquire a hardware channel on this driver. Keep this
+    // exception explicit and scoped to the known host, never to native timing.
+    const driver = execFileSync("nvidia-smi", ["--query-gpu=driver_version", "--format=csv,noheader"], {
+      encoding: "utf8",
+    }).trim();
+    const software = driver === "620.85.02";
+    browser = await chromium.launch({
+      channel: "chromium",
+      headless: true,
+      args: [
+        "--headless=new",
+        "--no-sandbox",
+        "--enable-unsafe-webgpu",
+        "--enable-features=Vulkan",
+        "--use-gl=angle",
+        "--ignore-gpu-blocklist",
+        ...(software
+          ? ["--use-angle=swiftshader", "--use-vulkan=swiftshader", "--enable-unsafe-swiftshader"]
+          : ["--use-angle=vulkan", "--use-vulkan=native"]),
+      ],
+    });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    page.setDefaultTimeout(120000);
+    const errors = { consoleErrors: 0, pageErrors: 0, webgpuErrors: 0 };
+    page.on("console", (m) => {
+      if (m.type() === "error") {
+        errors.consoleErrors++;
+        console.error(m.location().url, m.text());
+      }
+      if (/uncaptured|GPUValidationError|device lost|WebGPU.*error/i.test(m.text())) errors.webgpuErrors++;
+    });
+    page.on("pageerror", (e) => {
+      errors.pageErrors++;
+      console.error(e);
+    });
+    // Follow the redirect without starting a second simulation on each navigation.
+    await page.route("**/world.html?*", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<link rel=icon href=/favicon.svg><title>Redirect</title>",
+      }),
+    );
+    for (const route of ["grove", "grove.html", "landscape", "landscape.html"]) {
+      const suffix = "?bench=1&density=64#valley";
+      await page.goto(base + "/" + route + suffix);
+      await page.waitForURL(base + "/world.html" + suffix);
+    }
+    await page.unroute("**/world.html?*");
+    await page.addInitScript(() => {
+      const request = GPUAdapter.prototype.requestDevice;
+      GPUAdapter.prototype.requestDevice = async function (...args) {
+        const device = await request.apply(this, args);
+        device.addEventListener("uncapturederror", (e) =>
+          console.error("Uncaptured WebGPU error", e.error.message),
+        );
+        window.idle = () => device.queue.onSubmittedWorkDone();
+        return device;
+      };
+    });
+    await page.goto(base + "/world?bench=1&manual=1&density=64");
+    const browserAdapter = await page.evaluate(async () => {
+      const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
+      if (!adapter) throw Error("Inconclusive: no WebGPU adapter");
+      const { vendor, architecture, description, isFallbackAdapter } = adapter.info;
+      return { vendor, architecture, description, isFallbackAdapter };
+    });
+    console.log("Browser adapter", browserAdapter);
+    await page.waitForFunction(
+      () =>
+        (window.__worldBench?.stand.metrics.packsApplied === 64 && window.__worldBench.stand.floorReady) ||
+        document.querySelector("[role=alert]"),
+    );
+    assert.equal(await page.locator("[role=alert]").count(), 0);
+    const draw = async () => {
+      console.log(
+        "Drawing",
+        await page.evaluate(() => [window.__worldBench.frames, window.__worldBench.stand.year]),
+      );
+      await page.evaluate(() => (window.__worldBench.drawRequested = true));
+      await page.waitForFunction(() => !window.__worldBench.drawRequested);
+      await page.evaluate(() => window.idle());
+      await page.waitForFunction(() => window.__worldBench.stand.settled);
+    };
+    const capture = async (name, width, height) => {
+      await page.setViewportSize({ width, height });
+      await draw();
+      await page.waitForFunction(() => document.querySelector(".play")?.textContent === "Play");
+      await page.screenshot({ path: out + "/raw/" + name + ".png" });
+      console.log("Captured", name);
+    };
+    await capture("desktop", 1280, 900);
+    await capture("mobile", 390, 844);
+    execFileSync("magick", [
+      "-size",
+      "1920x1080",
+      "xc:#10221f",
+      out + "/raw/desktop.png",
+      "-geometry",
+      "+83+90",
+      "-composite",
+      out + "/raw/mobile.png",
+      "-geometry",
+      "+1447+118",
+      "-composite",
+      out + "/stills/10-ui-desktop-and-mobile.png",
+    ]);
+    const actions = await exercise(page, draw);
+    await page.evaluate(() => window.idle());
+    return { browserAdapter, driver, actions, ...errors };
+  } finally {
+    await browser?.close();
+    await server.close();
+  }
+}
+
+async function exercise(page, draw) {
+  for (const [name, values] of Object.entries({
+    Season: ["Spring", "Autumn", "Winter", "Summer"],
+    Wind: ["Storm", "Calm", "Breeze"],
+    "X-Ray": ["LOD Tiers", "Light / Shade", "Capsules", "Off"],
+  }))
+    for (const value of values) {
+      await page.getByLabel(name, { exact: true }).selectOption(value);
+      assert.equal(await page.getByLabel(name, { exact: true }).inputValue(), value);
+      await page.evaluate(() => window.__worldBench.view.overlayFrame());
+    }
+  await page.evaluate(() => document.activeElement.blur());
+  const tool = async (key, name) => {
+    console.log("Checking", name);
+    await page.keyboard.press(key);
+    assert.equal(await page.evaluate(() => window.__worldBench.view.tool), name);
+  };
+  const aim = async (id) =>
+    page.evaluate((id) => {
+      const { view, stand, renderer } = window.__worldBench;
+      const index = [...stand.placed].find(([, p]) => p.id === id)[0];
+      const [x, y, z] = stand.trees[id].placement;
+      const target = [x, y + renderer.treeDiagnostics()[index * 2] * 0.38, z];
+      view.pose({ position: [x + 7, y + 3, z + 3], target });
+      return view.pick(innerWidth / 2, innerHeight / 2)?.index;
+    }, id);
+  await page.getByRole("button", { name: /Demo/ }).click();
+  await page.waitForFunction(() => window.__worldBench.demoStart > 0);
+  await tool("5", "Inspect");
+  assert.equal(await page.evaluate(() => window.__worldBench.demoStart), 0);
+  const tree = await aim(0);
+  assert.ok(Number.isInteger(tree));
+  await page.mouse.click(195, 422);
+  const link = await page.getByText("Open in Tree Studio").getAttribute("href");
+  const recipe = new URL(link, page.url()).searchParams.get("worldTree");
+  assert.equal(new URLSearchParams(recipe).get("age"), "25");
+  const download = page.waitForEvent("download");
+  await page.getByText("Export GLB").click();
+  assert.equal(await (await download).failure(), null);
+  await tool("3", "Prune");
+  const before = await page.evaluate((i) => window.__worldBench.renderer.treeDiagnostics()[2 * i], tree);
+  await page.mouse.click(195, 422);
+  await page.waitForFunction(
+    ([i, h]) => window.__worldBench.renderer.treeDiagnostics()[2 * i] < h,
+    [tree, before],
+  );
+  await tool("2", "Plant");
+  await page.evaluate((recipe) => {
+    localStorage.setItem("telperion:studio-tree", recipe);
+    const { stand, renderer, view } = window.__worldBench;
+    const [x, , z] = stand.trees[0].placement;
+    const y = renderer.terrainHeightAt(x + 3, z);
+    view.pose({ position: [x + 7, y + 5, z], target: [x + 3, y, z] });
+  }, recipe);
+  await page.locator("footer label select").selectOption("studio");
+  await page.mouse.click(195, 422);
+  await page.waitForFunction(() => window.__worldBench.stand.placed.size === 65);
+  assert.equal(
+    await page.evaluate(() => window.__worldBench.stand.trees[64].params.seed),
+    Number(new URLSearchParams(recipe).get("seed")),
+  );
+  await draw();
+  await tool("4", "Walk");
+  await page.waitForFunction(() => window.__worldBench.view.contacts.length > 0);
+  await tool("1", "Fell");
+  assert.ok(Number.isInteger(await aim(1)));
+  await page.mouse.click(195, 422);
+  await page.waitForFunction(() => JSON.parse(window.__worldBench.renderer.fellingContactsJson()).length > 0);
+  await page.waitForFunction(
+    () => JSON.parse(window.__worldBench.renderer.fellingStatesJson())[0]?.state === "resting",
+  );
+  await draw();
+  await page.getByText("+5 yr", { exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      window.__worldBench.stand.metrics.maxTreeAge === 30 &&
+      [...window.__worldBench.stand.placed.values()].filter((p) => p.age === 30).length === 63 &&
+      [...window.__worldBench.stand.placed.values()].some((p) => p.age === 6),
+  );
+  await draw();
+  assert.equal(
+    await page.evaluate(() => JSON.parse(window.__worldBench.renderer.fellingStatesJson())[0].state),
+    "stump",
+  );
+  return [
+    "Demo interrupted",
+    "Inspect",
+    "Studio recipe",
+    "GLB",
+    "Prune",
+    "Plant Studio tree",
+    "Walk",
+    "Fell",
+    "+5 yr",
+    "Seasons",
+    "Wind",
+    "X-Ray",
+  ];
+}

@@ -52,7 +52,8 @@ import { isOpen } from "@telperion/render/environment";
 import { useEnvironment, type EnvironmentSession } from "./environment-session";
 import { changed, controls } from "@telperion/render/panel";
 import { humanCheck, Library } from "./Library";
-import { libraryTree, fromRecipe, sourceTree } from "./trees";
+import { initialTree, rememberTree } from "../world/bridge";
+import { libraryTree, sourceTree } from "./trees";
 import "./grower-dev.css";
 import "./export.css";
 
@@ -151,7 +152,7 @@ export function GrowerDev() {
 
   const [initialLink] = useState(() => {
     try {
-      return { params: fromRecipe(window.location.search), error: null };
+      return { params: initialTree(window.location.search), error: null };
     } catch (error) {
       return { params: OPENING_PARAMS, error: String(error) };
     }
@@ -187,6 +188,7 @@ export function GrowerDev() {
   const explorer = useExplorer(edited.seed);
   const exploring = tab === "Blend";
   const params = exploring ? explorer.params : edited;
+  useEffect(() => { rememberTree(params); }, [params]);
   /* A look's tree onto the dials, its seed into the seed box. */
   const applyLook = useCallback((next: GrowerParams) => {
     const taken = setParams(next);
@@ -524,8 +526,7 @@ export function GrowerDev() {
           <>{stats.foliageInstances.toLocaleString()} foliage<span className="extra"> instances</span> · {stats.buildMs.toFixed(0)} ms</>)}</span>
       </div>
       <nav className="line">
-        <a href="grove.html">Grove</a>
-        <a href="./landscape.html" aria-label="Valley Landscape">Landscape</a>
+        <a href="./world.html">Living Forest</a>
         <button className="pair-open" title="Telperion and Laurelin together, their light cycle playing"
           disabled={!ready || two.asked !== null || measuring || refused} onClick={two.enter}>
           {two.status ? <>Growing<span className="extra"> the Two Trees</span>…</> : "Two Trees"}</button>

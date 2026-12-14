@@ -91,6 +91,20 @@ impl WebTreeWorker {
         }
     }
 
+    /// Prune the retained summer wood. The next pack and all later
+    /// summers share this wound and the competition history leading to it.
+    #[wasm_bindgen(js_name = topTree)]
+    pub fn top_tree(&mut self, id: u32, height: f64) -> Result<String, JsValue> {
+        let session = self.sessions.get_mut(&id).ok_or("Tree has not sprouted")?;
+        let above =
+            telperion_core::Solid::from_world([0.; 3], 0., &[([0., height, 0.], [0., -1., 0.])]);
+        let cut = session.cut(&above).map_err(|e| js_val(e.into()))?;
+        if cut.severed == 0 {
+            return Err("Cut missed the crown".into());
+        }
+        Ok(crown_json(session))
+    }
+
     /// One simulation step and nothing else: grows tree `spec_id` to
     /// `target_age` (its whole botanical year, under the crowns in
     /// `neighbor_json`) and returns its `CrownSummary` as JSON for its

@@ -83,14 +83,14 @@ interface Waiter {
  */
 export class ForestGrowth {
   private renderer: GrowthRenderer | null = null;
-  private readonly simAge: Uint32Array;
-  private readonly shownAge: Uint32Array;
+  private readonly simAge: number[];
+  private readonly shownAge: number[];
   /** `growthStepsApplied` when the tree was last shown: it is on screen
    * once that many steps were presented. */
-  private readonly shownStep: Uint32Array;
+  private readonly shownStep: number[];
   /** The last year a pack was asked for. */
-  private readonly packedAge: Uint32Array;
-  private readonly disturbedUntil: Uint32Array;
+  private readonly packedAge: number[];
+  private readonly disturbedUntil: number[];
   private readonly treeIds: (number | undefined)[] = [];
   private readonly crowns: (CrownSummary | undefined)[] = [];
   /** Each felled tree and the last age it grew to. */
@@ -118,11 +118,11 @@ export class ForestGrowth {
     private readonly metrics: GrowthMetrics,
     private readonly placed: PlacedTrees,
   ) {
-    this.simAge = new Uint32Array(trees.length);
-    this.shownAge = new Uint32Array(trees.length);
-    this.shownStep = new Uint32Array(trees.length);
-    this.packedAge = new Uint32Array(trees.length);
-    this.disturbedUntil = new Uint32Array(trees.length);
+    this.simAge = Array(trees.length).fill(0);
+    this.shownAge = Array(trees.length).fill(0);
+    this.shownStep = Array(trees.length).fill(0);
+    this.packedAge = Array(trees.length).fill(0);
+    this.disturbedUntil = Array(trees.length).fill(0);
     pool.heroSource = this.heroSource;
     // An old tree's year costs many times a sapling's.
     pool.assign(trees.map((_, id) => id).sort((a, b) => trees[b].horizon - trees[a].horizon || a - b));
@@ -139,6 +139,41 @@ export class ForestGrowth {
     this.target = Math.max(this.target, year);
     this.mode = mode;
     this.pump();
+  }
+
+  get currentYear() { return this.year; }
+  get settled() {
+    return !this.inFlight && this.year === this.target && !this.ready.size &&
+      this.metrics.growthStepsPresented === this.metrics.growthStepsApplied;
+  }
+
+  /** Pause on a common packed summer, including distant trees that skipped this pack. */
+  pause() {
+    if (this.target > this.year) this.target = this.year + 1;
+  }
+
+  crown(id: number) { return this.crowns[id]; }
+
+  /** Append a planting to the shared stand or prune a standing session
+   * in place. Edits are serialized between complete forest years. */
+  async edit(id: number, topAt?: number) {
+    if (!this.settled || this.felled.has(id)) throw Error("Wait for the current summer");
+    const { family, placement } = this.trees[id];
+    if (topAt === undefined) {
+      this.simAge[id] = this.shownAge[id] = this.shownStep[id] = this.packedAge[id] = 0;
+      this.disturbedUntil[id] = 0;
+    }
+    const age = this.ageIn(id, this.year);
+    this.disturb(placement[0], placement[2]);
+    const nearby = this.neighbors[id].filter(j => this.crowns[j]);
+    const pack = this.packFor(id, age)!;
+    const result = await this.pool.stepTree(id, family, age,
+      [placement, nearby.map(j => [this.trees[j].placement, this.crowns[j]!])],
+      { ...pack, hero: topAt !== undefined }, topAt);
+    if (!this.live) return;
+    this.simAge[id] = result.age;
+    this.crowns[id] = result.crown;
+    this.waiting(id).push({ age, packed: result.packed!, hero: result.hero });
   }
 
   /** A fell, plant or prune at `(x, z)`: the trees within 25 m are shown

@@ -117,11 +117,12 @@ export class LandscapeWorkerPool {
     targetAge: number,
     neighborhood?: Neighborhood,
     pack?: PackRequest,
+    topAt?: number,
   ): Promise<GrownYear> {
     const known = this.begun.has(specId);
     this.begun.add(specId);
     const { crown, age, packed, hero } = await this.request<"grown">({
-      type: "step", specId, targetAge, pack,
+      type: "step", specId, targetAge, pack, topAt,
       familyJson: known ? "" : familyJson,
       neighborJson: neighborhood && JSON.stringify(neighborhood),
     });

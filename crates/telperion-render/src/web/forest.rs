@@ -55,9 +55,9 @@ struct LiveForest {
 }
 
 impl LiveForest {
-    async fn new(canvas: HtmlCanvasElement) -> Result<Self> {
+    async fn new(canvas: HtmlCanvasElement, allow_software: bool) -> Result<Self> {
         let (width, height) = (canvas.width().max(1), canvas.height().max(1));
-        let gpu = Gpu::request(None).await?;
+        let gpu = Gpu::request_for_forest(None, allow_software).await?;
         let surface = gpu.create_surface(wgpu::SurfaceTarget::Canvas(canvas))?;
         let config = gpu.surface_config(&surface, width, height)?;
         surface.configure(&gpu.device, &config);
@@ -166,9 +166,11 @@ pub struct WebForestRenderer {
 impl WebForestRenderer {
     /// Creates a `WebForestRenderer` on `canvas` and waits for the curve
     /// surfacing programs to compile asynchronously.
-    pub fn create(canvas: HtmlCanvasElement) -> js_sys::Promise {
+    pub fn create(canvas: HtmlCanvasElement, allow_software: Option<bool>) -> js_sys::Promise {
         future_to_promise(async move {
-            let live = LiveForest::new(canvas).await.map_err(js_error)?;
+            let live = LiveForest::new(canvas, allow_software.unwrap_or(false))
+                .await
+                .map_err(js_error)?;
             compile_programs(live.forest.gpu())
                 .await
                 .map_err(js_error)?;
@@ -279,12 +281,40 @@ impl WebForestRenderer {
         Ok(())
     }
 
+    /// Pairs of measured local height and last drawn tier (culled, far, mid, hero).
+    #[wasm_bindgen(js_name = treeDiagnostics)]
+    pub fn tree_diagnostics(&self) -> std::result::Result<Box<[f32]>, JsValue> {
+        Ok(self.borrow()?.forest.tree_diagnostics().into_boxed_slice())
+    }
+
+    #[wasm_bindgen(js_name = safeRootReachAt)]
+    pub fn safe_root_reach_at(x: f64, y: f64, z: f64, age: f64) -> f64 {
+        landscape::LandscapeTree {
+            position: Vec3::new(x, y, z),
+            age,
+            stand: Stand::Knoll,
+            seed: 0,
+            yaw: 0.,
+            hero: false,
+        }
+        .safe_root_reach_m()
+    }
+
     /// Apply a valley preset with an optional continuous green-to-winter phase.
     #[wasm_bindgen(js_name = setMood)]
-    pub fn set_mood(&self, name: &str, season: Option<f32>) -> std::result::Result<(), JsValue> {
+    pub fn set_mood(
+        &self,
+        name: &str,
+        season: Option<f32>,
+        calm: Option<bool>,
+    ) -> std::result::Result<(), JsValue> {
         let mut mood = landscape::ForestMood::preset(name).map_err(js_val)?;
         if let Some(phase) = season {
             mood.season = phase;
+        }
+        if calm.unwrap_or(false) {
+            mood.scene.wind_strength = 0.;
+            mood.scene.wind_gust = 0.;
         }
         self.borrow()?.forest.set_mood(mood).map_err(js_val)
     }
