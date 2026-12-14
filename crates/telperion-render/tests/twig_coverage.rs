@@ -47,6 +47,7 @@ fn shoot(tip_radius: f64) -> (Family, TreeMesh) {
         along: 5.0 + t,
         normal: Vec3::new(angle.cos(), -angle.sin(), 0.0),
         binormal: -Vec3::Z,
+        sky_visibility: 1.0,
     };
     let mut base = tip(0.0);
     base.radius = 0.04;

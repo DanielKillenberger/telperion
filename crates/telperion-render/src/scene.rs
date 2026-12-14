@@ -99,11 +99,11 @@ struct Uniforms {
     orientation: [f32; 4],        // RGB offsets, strength
     shoot: [f32; 4],              // young wood RGB, the radius below which wood is young
     canopy: [f32; 4],             // canopy normal, light wrap, diffuse transmission, sheen
-    crown_shade: [f32; 4],        // sky loss, lobe shade, organ draw, reserved
-    lichen: [f32; 4],             // patch RGB, strength
-    lichen_detail: [f32; 4],      // cell size in metres, coverage, reserved, reserved
-    lenticel: [f32; 4],           // rows per metre, longest dash in metres, strength, tint
-    peel: [f32; 4],               // inner bark RGB, curl
+    crown_shade: [f32; 4], // sky loss, lobe shade, organ draw, volumetric sky_visibility active
+    lichen: [f32; 4],      // patch RGB, strength
+    lichen_detail: [f32; 4], // cell size in metres, coverage, reserved, reserved
+    lenticel: [f32; 4],    // rows per metre, longest dash in metres, strength, tint
+    peel: [f32; 4],        // inner bark RGB, curl
     reflectance: [f32; 4], // bark and cuticle reflectance at normal incidence, reserved, reserved
     grain: [f32; 4], // bark grain cell size in metres and strength, blade grain cells per blade and strength
     plate_profile: [f32; 4], // edge shape, reserved, reserved, reserved
@@ -175,6 +175,8 @@ pub struct Scene {
     /// The ellipsoid the submitted crown's placements fill, which a leaf's
     /// depth into the crown is measured against. None before a tree is up.
     crown: Option<Bounds>,
+    /// True when the submitted tree provides real 3D volumetric `sky_visibility`.
+    volumetric_sky: bool,
     /// The box the submitted crown's leaf positions were quantised against.
     leaf_reference: telperion_core::foliage::Reference,
     /// Physical motion rig exported by `telperion-core` (`fn-388`).
@@ -403,6 +405,7 @@ impl Scene {
             leaf_radius: 0.0,
             band_shares: BandShares::default(),
             crown: None,
+            volumetric_sky: false,
             leaf_reference: telperion_core::foliage::Reference::default(),
             motion: telperion_core::motion::MotionRig::default(),
             wind_time: 0.0,
@@ -594,6 +597,11 @@ impl Scene {
 
     pub fn set_crown(&mut self, crown: Option<Bounds>) {
         self.crown = crown;
+    }
+
+    /// Enables or disables real 3D volumetric `sky_visibility` shading in Studio shaders.
+    pub fn set_volumetric_sky(&mut self, active: bool) {
+        self.volumetric_sky = active;
     }
 
     /// The box the crown that is up was quantised against, which every shader

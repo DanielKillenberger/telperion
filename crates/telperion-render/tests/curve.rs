@@ -92,7 +92,14 @@ fn compare(
         let q = &cpu.normals[c * 3..c * 3 + 3];
         gap = gap.max((0..3).map(|k| (v[k] - p[k]).abs()).fold(0.0, f32::max));
         cosine = cosine.min(v[3] * q[0] + v[4] * q[1] + v[5] * q[2]);
-        if curve.runs[v[9].to_bits() as usize].root {
+        let limb_word = v[9].to_bits();
+        let gpu_sky = (limb_word >> 24) as f32 / 255.0;
+        assert!(
+            (gpu_sky - cpu.sky_visibility[c]).abs() <= 0.02,
+            "wood sky_visibility differs at vertex {g}: gpu={gpu_sky:.3}, cpu={:.3}",
+            cpu.sky_visibility[c]
+        );
+        if curve.runs[(limb_word & 0x00FF_FFFF) as usize].root {
             // Check the bark's cylinder coordinates in metres, including
             // the wrap triangle where the angles may differ by a turn.
             let (s, t) = cpu.coords[c * 2 + 1].sin_cos();
@@ -293,6 +300,7 @@ fn unused_lobe_depth_does_not_change_device_subdivision() {
         along: x,
         normal: Vec3::new(-s, c, 0.0),
         binormal: Vec3::Z,
+        sky_visibility: 1.0,
     });
     mesh.curve = Curve::of_runs(
         points.to_vec(),
@@ -346,6 +354,7 @@ fn nearly_vertical_rings_follow_the_cpu_oval_bound() {
             along,
             normal: Vec3::new(c, s, 0.0),
             binormal: -Vec3::Z,
+            sky_visibility: 1.0,
         });
         mesh.curve = Curve::of_runs(
             points.to_vec(),

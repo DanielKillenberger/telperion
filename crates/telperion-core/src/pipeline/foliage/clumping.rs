@@ -159,6 +159,13 @@ pub(super) fn thin(
         k += 1;
         keep[k - 1]
     });
+    if !out.sky_visibility.is_empty() {
+        let mut ks = 0;
+        out.sky_visibility.retain(|_| {
+            ks += 1;
+            keep[ks - 1]
+        });
+    }
     if let Some(mo) = motion_owners {
         let mut ko = 0;
         mo.retain(|_| {

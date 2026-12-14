@@ -28,13 +28,13 @@ pub(crate) const CLUSTER_ANCHOR_BIT: u32 = 0x8000_0000;
 pub(crate) const CLUSTER_SPLIT_LO_PX: f32 = 2.8;
 pub(crate) const CLUSTER_SPLIT_HI_PX: f32 = 5.6;
 
-/// Size in bytes of one [`ClusterNodeGpu`] record (`24` bytes).
+/// Size in bytes of one [`ClusterNodeGpu`] record (`28` bytes).
 pub(crate) const CLUSTER_NODE_BYTES: u64 = size_of::<ClusterNodeGpu>() as u64;
 
 const QUAT_RANGE: f32 = std::f32::consts::FRAC_1_SQRT_2;
 const QUAT_CODES: f32 = 1023.0;
 
-/// One compact GPU foliage cluster node (`24` bytes).
+/// One compact GPU foliage cluster node (`28` bytes).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct ClusterNodeGpu {
@@ -49,6 +49,8 @@ pub(crate) struct ClusterNodeGpu {
     /// Low 16 bits: anchor child's `local_limb` index for detail/Hero wind.
     /// High 16 bits: mean constituent `L0` leaf scale encoded as IEEE binary16.
     pub limb_geom: u32,
+    /// Low 8 bits: area-weighted mean constituent volumetric `sky_visibility` (`0..=255`).
+    pub sky_vis: u32,
 }
 
 /// Upper radius edges (m) for the CPU-only 16-bin geometric cluster radius
@@ -160,12 +162,13 @@ pub(crate) fn morton3d_leaf(leaf: Leaf) -> u64 {
     morton3d(qx, qy, qz)
 }
 
-/// Sorts `leaves` (and optional lockstep `limbs`) in 3D Morton order and appends
-/// bottom-up `L1` (4-leaf), `L2` (16-leaf), and `L3` (64-leaf) cluster nodes
-/// into `out_clusters`, linking `parent_anchor` pointers cleanly.
+/// Sorts `leaves` (and optional lockstep `limbs` and `sky_vis`) in 3D Morton
+/// order and appends bottom-up `L1` (4-leaf), `L2` (16-leaf), and `L3` (64-leaf)
+/// cluster nodes into `out_clusters`, linking `parent_anchor` pointers cleanly.
 pub(crate) fn build_morton_clusters(
     leaves: &mut [Leaf],
     mut limbs: Option<&mut [u32]>,
+    mut sky_vis: Option<&mut [u8]>,
     reference: Reference,
     elem_sphere: [f32; 4],
     elem_normal: [f32; 3],
@@ -176,7 +179,7 @@ pub(crate) fn build_morton_clusters(
         return ClusterSpan::default();
     }
 
-    // 1. Morton-sort leaves (and optional limbs in lockstep).
+    // 1. Morton-sort leaves (and optional limbs / sky_vis in lockstep).
     if n0 > 1 {
         let mut order: Vec<(u64, u32)> = leaves
             .iter()
@@ -194,6 +197,13 @@ pub(crate) fn build_morton_clusters(
                     .map(|&(_, i)| limbs_slice[i as usize])
                     .collect();
                 limbs_slice.copy_from_slice(&sorted_limbs);
+            }
+        }
+        if let Some(sky_slice) = sky_vis.as_deref_mut() {
+            if sky_slice.len() == n0 {
+                let sorted_sky: Vec<u8> =
+                    order.iter().map(|&(_, i)| sky_slice[i as usize]).collect();
+                sky_slice.copy_from_slice(&sorted_sky);
             }
         }
     }
@@ -234,6 +244,8 @@ pub(crate) fn build_morton_clusters(
 
         let mut sum_w = 0.0_f32;
         let mut sum_s = 0.0_f32;
+        let mut sum_sky_w = 0.0_f32;
+        let mut sum_sky_u = 0.0_f32;
         let mut withered_w = 0.0_f32;
         let mut center = [0.0_f32; 3];
 
@@ -243,11 +255,17 @@ pub(crate) fn build_morton_clusters(
             let s = f16_abs((leaf[2] >> 16) as u16);
             let s = if s.is_finite() && s > 0.0 { s } else { 0.0 };
             let w = s * s;
+            let sv = sky_vis
+                .as_deref()
+                .filter(|slice| slice.len() == n0)
+                .map_or(255.0_f32, |slice| f32::from(slice[start + k]));
             pos_buf[k] = p;
             scale_buf[k] = s;
             quat_buf[k] = decode_quat(leaf[0]);
             sum_w += w;
             sum_s += s;
+            sum_sky_w += sv * w;
+            sum_sky_u += sv;
             if (leaf[2] & WITHERED) != 0 {
                 withered_w += w;
             }
@@ -283,6 +301,11 @@ pub(crate) fn build_morton_clusters(
             if let Some(limbs_slice) = limbs.as_deref_mut() {
                 if limbs_slice.len() == n0 {
                     limbs_slice.swap(start, start + anchor_k);
+                }
+            }
+            if let Some(sky_slice) = sky_vis.as_deref_mut() {
+                if sky_slice.len() == n0 {
+                    sky_slice.swap(start, start + anchor_k);
                 }
             }
             pos_buf.swap(0, anchor_k);
@@ -340,6 +363,11 @@ pub(crate) fn build_morton_clusters(
         let leaf_words =
             pack_cluster_words(q_mean, center, exact_scale, withered, box_min, box_ext);
         let limb_geom = (local_limb & 0xFFFF) | (u32::from(f32_to_f16_positive(geom_scale)) << 16);
+        let mean_sky = if sum_w > 1e-12 {
+            (sum_sky_w / sum_w).clamp(0.0, 255.0).round() as u32
+        } else {
+            (sum_sky_u / count as f32).clamp(0.0, 255.0).round() as u32
+        };
         max_l1_radius = max_l1_radius.max(radius);
         l1_bins[radius_bin(radius)] += 1;
         out_clusters.push(ClusterNodeGpu {
@@ -347,6 +375,7 @@ pub(crate) fn build_morton_clusters(
             radius,
             parent_anchor: NO_PARENT_CLUSTER,
             limb_geom,
+            sky_vis: mean_sky.min(255),
         });
     }
 
@@ -446,6 +475,8 @@ fn build_parent_level(
 
         let mut sum_w = 0.0_f32;
         let mut sum_geom_w = 0.0_f32;
+        let mut sum_sky_w = 0.0_f32;
+        let mut sum_sky_u = 0.0_f32;
         let mut withered_w = 0.0_f32;
         let mut center = [0.0_f32; 3];
 
@@ -456,6 +487,7 @@ fn build_parent_level(
             let s = if s.is_finite() && s > 0.0 { s } else { 0.0 };
             let geom = f16_abs((child.limb_geom >> 16) as u16).max(1e-4);
             let w = s * s;
+            let sv = (child.sky_vis & 0xFF) as f32;
             pos_buf[k] = p;
             scale_buf[k] = s;
             geom_buf[k] = geom;
@@ -463,6 +495,8 @@ fn build_parent_level(
             quat_buf[k] = decode_quat(child.leaf_words[0]);
             sum_w += w;
             sum_geom_w += geom * w;
+            sum_sky_w += sv * w;
+            sum_sky_u += sv;
             if (child.leaf_words[2] & WITHERED) != 0 {
                 withered_w += w;
             }
@@ -546,6 +580,11 @@ fn build_parent_level(
         let leaf_words =
             pack_cluster_words(q_mean, center, exact_scale, withered, box_min, box_ext);
         let limb_geom = local_limb | (u32::from(f32_to_f16_positive(geom_scale)) << 16);
+        let mean_sky = if sum_w > 1e-12 {
+            (sum_sky_w / sum_w).clamp(0.0, 255.0).round() as u32
+        } else {
+            (sum_sky_u / count as f32).clamp(0.0, 255.0).round() as u32
+        };
         max_radius = max_radius.max(radius);
         bins[radius_bin(radius)] += 1;
         clusters.push(ClusterNodeGpu {
@@ -553,6 +592,7 @@ fn build_parent_level(
             radius,
             parent_anchor: NO_PARENT_CLUSTER,
             limb_geom,
+            sky_vis: mean_sky.min(255),
         });
     }
 
@@ -879,10 +919,11 @@ mod tests {
             "expected >64 leaves for 4-level hierarchy, got {n0}"
         );
         let mut limbs: Vec<u32> = (0..n0 as u32).map(|i| (i * 17) % 113).collect();
-        let orig_pairs: std::collections::HashMap<(Leaf, u32), usize> = {
+        let mut sky_vis: Vec<u8> = (0..n0).map(|i| ((i * 29 + 13) % 256) as u8).collect();
+        let orig_pairs: std::collections::HashMap<(Leaf, u32, u8), usize> = {
             let mut m = std::collections::HashMap::new();
-            for (&l, &lb) in leaves.iter().zip(&limbs) {
-                *m.entry((l, lb)).or_insert(0) += 1;
+            for ((&l, &lb), &sv) in leaves.iter().zip(&limbs).zip(&sky_vis) {
+                *m.entry((l, lb, sv)).or_insert(0) += 1;
             }
             m
         };
@@ -891,6 +932,7 @@ mod tests {
         let span = build_morton_clusters(
             &mut leaves,
             Some(&mut limbs),
+            Some(&mut sky_vis),
             reference,
             elem_sphere,
             [0.0, 0.0, 1.0],
@@ -911,10 +953,10 @@ mod tests {
             (span.l1_count + span.l2_count + span.l3_count) as usize
         );
 
-        // Lockstep permutation preserved exact (leaf, limb) multiset.
+        // Lockstep permutation preserved exact (leaf, limb, sky_vis) multiset.
         let mut after_pairs = std::collections::HashMap::new();
-        for (&l, &lb) in leaves.iter().zip(&limbs) {
-            *after_pairs.entry((l, lb)).or_insert(0) += 1;
+        for ((&l, &lb), &sv) in leaves.iter().zip(&limbs).zip(&sky_vis) {
+            *after_pairs.entry((l, lb, sv)).or_insert(0) += 1;
         }
         assert_eq!(orig_pairs, after_pairs);
 
@@ -1001,6 +1043,7 @@ mod tests {
             let span = build_morton_clusters(
                 &mut leaves,
                 None,
+                None,
                 reference,
                 [0.0, 0.0, 0.0, 0.05],
                 [0.0, 0.0, 1.0],
@@ -1033,6 +1076,7 @@ mod tests {
         let mut clusters = Vec::new();
         let span = build_morton_clusters(
             &mut leaves,
+            None,
             None,
             reference,
             [0.0, 0.0, 0.0, leaf_r],
@@ -1070,6 +1114,7 @@ mod tests {
         let span = build_morton_clusters(
             &mut separated,
             None,
+            None,
             reference,
             [0.0, 0.0, 0.0, leaf_r],
             [0.0, 0.0, 1.0],
@@ -1095,6 +1140,7 @@ mod tests {
         let _ = build_morton_clusters(
             &mut tight_sep,
             None,
+            None,
             reference,
             [0.0, 0.0, 0.0, leaf_r],
             [0.0, 0.0, 1.0],
@@ -1112,6 +1158,7 @@ mod tests {
         let mut c_clusters = Vec::new();
         let _ = build_morton_clusters(
             &mut coincident,
+            None,
             None,
             reference,
             [0.0, 0.0, 0.0, leaf_r],
@@ -1147,6 +1194,7 @@ mod tests {
         let five_span = build_morton_clusters(
             &mut five,
             None,
+            None,
             ref5,
             [0.0, 0.0, 0.0, leaf_r],
             [0.0, 0.0, 1.0],
@@ -1175,6 +1223,7 @@ mod tests {
         let mut sev_clusters = Vec::new();
         let sev_span = build_morton_clusters(
             &mut seventeen,
+            None,
             None,
             ref17,
             [0.0, 0.0, 0.0, leaf_r],

@@ -494,7 +494,19 @@ fn merged(mut a: Instances, b: Instances) -> Instances {
     if a.is_empty() {
         return b;
     }
+    let keep_sky = !a.sky_visibility.is_empty() || !b.sky_visibility.is_empty();
     if a.reference == b.reference {
+        if keep_sky {
+            if a.sky_visibility.is_empty() {
+                a.sky_visibility.resize(a.leaves.len(), 255);
+            }
+            if b.sky_visibility.is_empty() {
+                a.sky_visibility
+                    .resize(a.leaves.len() + b.leaves.len(), 255);
+            } else {
+                a.sky_visibility.extend_from_slice(&b.sky_visibility);
+            }
+        }
         a.leaves.extend_from_slice(&b.leaves);
         return a;
     }
@@ -509,12 +521,16 @@ fn merged(mut a: Instances, b: Instances) -> Instances {
     let merged_ref = foliage::Reference::spanning(min, max);
     let mut out = Instances::new(merged_ref);
     for (src, r) in [(a, ra), (b, rb)] {
-        for &lf in &src.leaves {
+        for (idx, &lf) in src.leaves.iter().enumerate() {
             let mut packed = merged_ref.pack(&r.unpack(lf));
             if foliage::withered(lf) {
                 packed[2] |= foliage::WITHERED;
             }
             out.leaves.push(packed);
+            if keep_sky {
+                out.sky_visibility
+                    .push(src.sky_visibility.get(idx).copied().unwrap_or(255));
+            }
         }
     }
     out

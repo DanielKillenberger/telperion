@@ -27,9 +27,10 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
+const HAS_VOLUMETRIC_SKY: u8 = 4;
 
 /// A decoded packed tree, its element still in wire form.
 pub(crate) struct PackedWire<'a> {
@@ -106,11 +107,14 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
             + 44 * tree.wood_vertices.len()
             + 4 * tree.wood_indices.len()
             + 12 * foliage.leaves.len()
-            + 24 * foliage.nodes.len(),
+            + foliage.sky_vis.len()
+            + 28 * foliage.nodes.len(),
     );
     w.out.extend_from_slice(MAGIC);
     w.u32(VERSION);
-    w.u8(u8::from(tree.full_wood) * FULL_WOOD | u8::from(tree.crown.is_some()) * HAS_CROWN);
+    w.u8(u8::from(tree.full_wood) * FULL_WOOD
+        | u8::from(tree.crown.is_some()) * HAS_CROWN
+        | u8::from(tree.volumetric_sky) * HAS_VOLUMETRIC_SKY);
     for value in tree.blade.span.into_iter().chain(tree.blade.outline) {
         w.f32(value);
     }
@@ -173,6 +177,7 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
     write_array(&mut w, &tree.wood_vertices)?;
     write_array(&mut w, &tree.wood_indices)?;
     write_array(&mut w, &foliage.leaves)?;
+    write_array(&mut w, &foliage.sky_vis)?;
     write_array(&mut w, &foliage.nodes)?;
     Ok(w.out)
 }
@@ -191,7 +196,7 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
         )));
     }
     let flags = r.u8()?;
-    if flags & !(FULL_WOOD | HAS_CROWN) != 0 {
+    if flags & !(FULL_WOOD | HAS_CROWN | HAS_VOLUMETRIC_SKY) != 0 {
         return Err(invalid("invalid packed tree flags"));
     }
     let blade = Anatomy {
@@ -261,9 +266,13 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
     let wood_vertices = read_array(&mut r)?;
     let wood_indices: Vec<u32> = read_array(&mut r)?;
     let leaves = read_array(&mut r)?;
+    let sky_vis: Vec<u8> = read_array(&mut r)?;
     let nodes: Vec<ClusterNodeGpu> = read_array(&mut r)?;
     if r.remaining() != 0 {
         return Err(invalid("trailing bytes in packed tree wire payload"));
+    }
+    if !sky_vis.is_empty() && sky_vis.len() != leaves.len() {
+        return Err(invalid("packed tree sky_vis length mismatches leaves"));
     }
     validate_curve(&points, &segments)?;
     validate_wood(wood_vertices.len(), &wood_indices)?;
@@ -285,12 +294,14 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
             crown,
             blade,
             full_wood: flags & FULL_WOOD != 0,
+            volumetric_sky: flags & HAS_VOLUMETRIC_SKY != 0,
             points,
             segments,
             wood_vertices,
             wood_indices,
             foliage: PackedFoliage {
                 leaves,
+                sky_vis,
                 nodes,
                 clusters,
                 total_count,
@@ -586,7 +597,7 @@ mod tests {
         assert!(crate::forest::wire::decode_tree_mesh(&bytes).is_err());
         // A count past the payload is refused before anything is allocated.
         let mut count = bytes;
-        let at = count.len() - 4 - 24 * tree.foliage.nodes.len();
+        let at = count.len() - 4 - 28 * tree.foliage.nodes.len();
         count[at..at + 4].copy_from_slice(&u32::MAX.to_le_bytes());
         assert!(decode_packed_tree(&count).is_err());
     }

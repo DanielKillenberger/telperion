@@ -187,6 +187,8 @@ fn vertex(
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
     var local_pos = position;
     var local_nrm = normal;
+    let limb_id = local_limb & 0xFFFFu;
+    let wood_sky = f32((local_limb >> 16u) & 0xFFu) * (1.0 / 255.0);
     // A felled tree's wood above its cut turns on the hinge and sways no more.
     let felled = fell_turns(position.y, local_limb, tree.fell);
     if (felled) {
@@ -198,7 +200,7 @@ fn vertex(
         if (limb_count > 0u && wind_blend > 0.0) {
             let limb_base = u32(max(tree.wind_meta.x, 0.0) + 0.5);
             let max_idx = arrayLength(&limbs) - 1u;
-            let l_idx = min(limb_base + min(local_limb, limb_count - 1u), max_idx);
+            let l_idx = min(limb_base + min(limb_id, limb_count - 1u), max_idx);
             let hero = eval_limb(position, limbs[l_idx]);
             let far_sway = vec3<f32>(tree.wind_sway.x, tree.wind_sway.y, tree.wind_sway.w);
             let xform = blend_far_wind(position, hero, far_sway, wind_blend);
@@ -262,7 +264,13 @@ fn vertex(
     out.normal = world_nrm;
     out.world = world_pos;
     out.surface = vec3<f32>(coord.x, cos(coord.y), sin(coord.y));
-    out.radius_depth_height = vec3<f32>(radius, forest_crown_depth(position, tree), position.y);
+    var wood_depth = 0.0;
+    if (tree.crown_min_valid.w > 1.5) {
+        wood_depth = (1.0 - wood_sky) * 1.55;
+    } else {
+        wood_depth = forest_crown_depth(position, tree);
+    }
+    out.radius_depth_height = vec3<f32>(radius, wood_depth, position.y);
     out.mat_id = mat_id;
     out.fade = tree.pos_yaw.w;
     return out;
@@ -368,11 +376,12 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         return shade_cut_face(in, n, radius, ring, map_shadow, shadow, ss.x);
     }
     let resolved = smoothstep(0.55, 1.5, radius * in.clip.w * u.eye.w);
+    let crown_occ = clamp(mat.bark_extra.y * depth, 0.0, 0.88);
     var mean = vec3f(0.0);
     if (resolved < 1.0) {
         let sun_cos = max(0.0, dot(n, u.sun_direction.xyz));
         let direct = sun_cos * shadow;
-        let ambient = wood_ambient_ibl(n, mat.bark_extra.y * depth, mat.leaf_front.rgb, sun_cos * map_shadow, ibl_diffuse(n)) * ss.x;
+        let ambient = wood_ambient_ibl(n, crown_occ, mat.leaf_front.rgb, sun_cos * map_shadow, ibl_diffuse(n)) * ss.x;
         mean = base_bark * mottle * (ambient + u.sun.rgb * direct);
         if (resolved <= 0.0) {
             return vec4f(tone(forest_haze(in.world, mean)), 1.0);
@@ -405,7 +414,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         vec3<f32>(0.0), vec3<f32>(1.0)) * (1.0 - 0.28 * damp);
 
     let cosine = max(dot(n_lit, u.sun_direction.xyz), 0.0);
-    let amb = wood_ambient_ibl(n_lit, mat.bark_extra.y * depth, mat.leaf_front.rgb, cosine * map_shadow, ibl_diffuse(n_lit));
+    let amb = wood_ambient_ibl(n_lit, crown_occ, mat.leaf_front.rgb, cosine * map_shadow, ibl_diffuse(n_lit));
     let occlusion = min(1.0, recess * (2.1 - 1.45 * cosine));
     let sun = u.sun.rgb * cosine * shadow * (1.0 - mat.bark_tint.w * occlusion);
     let to_eye = normalize(u.eye.xyz - in.world);
@@ -421,7 +430,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let reflected = ibl_specular(reflect(-to_eye, n_lit), finish.rough);
     let smooth_f = 1.0 - finish.rough;
     let share = sheen(n_lit, to_eye, finish.specular) * (smooth_f * smooth_f) * cavity;
-    let indirect = (mix(finish.pigment * amb, reflected * (1.0 - mat.bark_extra.y * depth), share) + finish.velvet * amb) * ss.x;
+    let indirect = (mix(finish.pigment * amb, reflected * (1.0 - crown_occ), share) + finish.velvet * amb) * ss.x;
     let direct = sun * hit.shade * finish.direct;
     let radiance = max((indirect + direct) * (contact * cavity), vec3<f32>(0.0));
     return vec4<f32>(tone(forest_haze(in.world, mix(mean, radiance, resolved))), 1.0);

@@ -293,6 +293,17 @@ pub(crate) fn place_on_tracked(
             clump_owners.as_mut(),
         )?;
     }
+    if tree.has_sky_visibility() && !out.leaves.is_empty() {
+        crate::memory::reserve(
+            &mut out.sky_visibility,
+            out.leaves.len(),
+            "foliage sky visibility",
+        )?;
+        for i in 0..out.leaves.len() {
+            out.sky_visibility
+                .push(tree.quantized_sky_visibility(out.position(i)));
+        }
+    }
     if let Some(owners) = clump_owners {
         clumping::thin(tree, &owners, motion_owners.as_mut(), seed, p, &mut out);
     }

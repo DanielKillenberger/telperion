@@ -17,7 +17,17 @@
 @group(1) @binding(2) var<storage, read> masses: array<f32>;
 @group(1) @binding(3) var<uniform> start: u32;
 @group(1) @binding(4) var<storage, read> foliage_limbs: array<u32>;
+@group(1) @binding(5) var<storage, read> sky_vis_buf: array<u32>;
 @group(3) @binding(0) var<storage, read> limbs: array<LimbPose>;
+
+fn leaf_sky_visibility(id: u32) -> f32 {
+    let word_idx = id >> 2u;
+    if (word_idx >= arrayLength(&sky_vis_buf)) {
+        return 1.0;
+    }
+    let shift = (id & 3u) * 8u;
+    return f32((sky_vis_buf[word_idx] >> shift) & 0xFFu) * (1.0 / 255.0);
+}
 
 override single_sample: bool = false;
 
@@ -144,7 +154,15 @@ fn vertex(
     // The signed side travels with the leaf in a rotated spray.
     // Shared coarse triangles can cross the midrib without erasing it.
     out.coord = coord;
-    out.leaf = vec4<f32>(offsets, depth_in_crown(placement[3].xyz), leaf_draw_scale);
+    var crown_depth = 0.0;
+    if (u.crown_shade.w > 0.5) {
+        if (u.crown_centre.w > 0.5) {
+            crown_depth = 1.0 - leaf_sky_visibility(id);
+        }
+    } else {
+        crown_depth = depth_in_crown(placement[3].xyz);
+    }
+    out.leaf = vec4<f32>(offsets, crown_depth, leaf_draw_scale);
     out.mass = 0.0;
     out.withered = select(0.0, 1.0, leaf_withered(words) && !rachis);
     if (u.crown_shade.y > 0.0) {
@@ -188,12 +206,15 @@ fn band(at: f32, low: f32, high: f32, footprint: f32) -> f32 {
     return inside / max(end - start, 1e-12);
 }
 
-/// The share of the sky that reaches a leaf at `world` through the crown
-/// standing over it: the chord straight up, where an overcast sky is
-/// brightest, taken at the row's shade per crown radius. All of it at zero.
-fn crown_sky(world: vec3<f32>) -> f32 {
+/// The share of the sky that reaches a leaf through the crown standing over it:
+/// true 3D volumetric Beer-Lambert sky visibility when active (`u.crown_shade.w > 0.5`),
+/// falling back to the analytic ellipsoid chord for synthetic test shells.
+fn crown_sky(world: vec3<f32>, depth: f32) -> f32 {
     if (u.crown_shade.x <= 0.0 || u.crown_centre.w < 0.5) {
         return 1.0;
+    }
+    if (u.crown_shade.w > 0.5) {
+        return max(1.0 - clamp(u.crown_shade.x, 0.0, 1.0) * 1.45 * clamp(depth, 0.0, 1.0), 0.12);
     }
     let chord = crown_chord(world, vec3<f32>(0.0, 1.0, 0.0), u.crown_centre.xyz, u.crown_radii.xyz);
     return through_crown(chord, u.crown_shade.x);
@@ -279,7 +300,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     // At the canopy surface, partial overhead cover admits oblique sky.
     // The full depth of the local mass applies the authored attenuation.
     let own = 1.0 - u.crown_shade.y * in.mass * in.mass;
-    let exposed = (1.0 - u.bark_colour_detail.w*in.leaf.z)*interior*crown_sky(in.world)*own;
+    let exposed = (1.0 - u.bark_colour_detail.w*in.leaf.z)*interior*crown_sky(in.world, in.leaf.z)*own;
     let eye = normalize(u.eye.xyz - in.world);
     let direct = incident * wrapped(dot(lit,sun), u.canopy.y);
     let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb);

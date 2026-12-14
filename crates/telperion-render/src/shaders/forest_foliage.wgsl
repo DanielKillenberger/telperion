@@ -76,6 +76,7 @@ struct ClusterNodeGpu {
     radius: f32,
     parent_anchor: u32,
     limb_geom: u32,
+    sky_vis: u32,
 };
 
 @group(3) @binding(0) var<storage, read> placements: array<u32>;
@@ -83,6 +84,16 @@ struct ClusterNodeGpu {
 @group(3) @binding(2) var<uniform> draw_slot: vec4<u32>; // x = start, y = level, z = vertex_count
 @group(3) @binding(3) var<storage, read> morph_targets: array<MorphTarget>;
 @group(3) @binding(4) var<storage, read> clusters: array<ClusterNodeGpu>;
+@group(3) @binding(5) var<storage, read> sky_vis_buf: array<u32>;
+
+fn forest_leaf_sky_vis(id: u32) -> f32 {
+    let word_idx = id >> 2u;
+    if (word_idx >= arrayLength(&sky_vis_buf)) {
+        return 1.0;
+    }
+    let shift = (id & 3u) * 8u;
+    return f32((sky_vis_buf[word_idx] >> shift) & 0xFFu) * (1.0 / 255.0);
+}
 
 override single_sample: bool = false;
 
@@ -247,14 +258,17 @@ fn vertex(
     let raw_id = item.node_id & 0x7FFFFFFFu;
     var words = vec3<u32>(0u);
     var own_scale = 0.0;
+    var own_sky_vis = 1.0;
     if (is_cluster) {
         let c = clusters[min(raw_id, arrayLength(&clusters) - 1u)];
         words = vec3<u32>(c.w0, c.w1, c.w2);
         own_scale = leaf_scale(words);
+        own_sky_vis = f32(c.sky_vis & 0xFFu) * (1.0 / 255.0);
     } else {
         let base = raw_id * LEAF_WORDS;
         words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
         own_scale = leaf_scale(words);
+        own_sky_vis = forest_leaf_sky_vis(raw_id);
     }
 
     let own_seat = leaf_position(words, tree.box_min_radius.xyz, tree.box_ext_prefix.xyz);
@@ -297,6 +311,8 @@ fn vertex(
             offsets = mix(vary(p_seed), offsets, split_t);
             let p_withered = select(0.0, 1.0, leaf_withered(p_words));
             own_withered = mix(p_withered, own_withered, split_t);
+            let p_sky = f32(p_node.sky_vis & 0xFFu) * (1.0 / 255.0);
+            own_sky_vis = mix(p_sky, own_sky_vis, split_t);
         } else {
             eff_scale = own_s * split_t;
         }
@@ -359,15 +375,22 @@ fn vertex(
     if (tree.crown_min_valid.w > 0.5) {
         let centre = 0.5 * (tree.crown_min_valid.xyz + tree.crown_max_phase.xyz);
         let radii = max(0.5 * (tree.crown_max_phase.xyz - tree.crown_min_valid.xyz), vec3<f32>(1e-4));
-        crown_depth = 1.0 - clamp(length((local_seat - centre) / radii), 0.0, 1.0);
         var outward = crown_outward(local_seat, centre, radii);
         if (felled) {
             outward = fell_direction(outward, tree.fell);
         }
         outward_world = forest_rotate_y(outward, sin_y, cos_y);
-        if (mat.crown_shade.x > 0.0) {
-            let chord = crown_chord(local_seat, vec3<f32>(0.0, 1.0, 0.0), centre, radii);
-            overhead = through_crown(chord, mat.crown_shade.x);
+        if (tree.crown_min_valid.w > 1.5) {
+            crown_depth = 1.0 - own_sky_vis;
+            if (mat.crown_shade.x > 0.0) {
+                overhead = max(1.0 - clamp(mat.crown_shade.x, 0.0, 1.0) * 1.45 * clamp(crown_depth, 0.0, 1.0), 0.12);
+            }
+        } else {
+            crown_depth = 1.0 - clamp(length((local_seat - centre) / radii), 0.0, 1.0);
+            if (mat.crown_shade.x > 0.0) {
+                let chord = crown_chord(local_seat, vec3<f32>(0.0, 1.0, 0.0), centre, radii);
+                overhead = through_crown(chord, mat.crown_shade.x);
+            }
         }
     }
 

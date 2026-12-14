@@ -327,6 +327,9 @@ impl Renderer {
         self.scene
             .place_figure(&self.gpu, scene::figure_placement(mesh.bounds, sun).0);
         self.scene.set_crown(crown);
+        let volumetric_sky = !mesh.foliage.instances.sky_visibility.is_empty()
+            || mesh.curve.points.iter().any(|p| p.sky_visibility < 0.999);
+        self.scene.set_volumetric_sky(volumetric_sky);
         self.scene
             .set_leaf_reference(mesh.foliage.instances.reference);
         self.scene.set_leaf(&mesh.foliage.element);

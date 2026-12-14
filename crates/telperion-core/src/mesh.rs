@@ -321,7 +321,7 @@ impl GrowthSession {
         grow_in.min_wood_radius = detail.min_wood_radius;
         let leaf_load = season.leaf_keep * season.leaf_scale;
         let sagged = self.inner.try_sag_at(leaf_load)?;
-        let tree = pipeline::grow::tree_from_parts(
+        let tree = pipeline::grow::tree_from_parts_with_env(
             self.inner.arena(),
             self.inner.last_light(),
             &sagged,
@@ -329,6 +329,8 @@ impl GrowthSession {
             self.inner.traits(),
             &grow_in,
             season,
+            self.inner.committed_external_canopies(),
+            self.inner.committed_occluders(),
         )?;
         Ok((family_at, tree))
     }

@@ -4186,5 +4186,95 @@
     "site": "if raw . position [ 1 ] > = stump_min {",
     "classification": "algorithm",
     "reason": "Returns the requested trunk strike fraction unchanged when already at or above the rooted buttress stump height; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative seasonal leaf-area multiplier for conversion-time volumetric sky_visibility."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Clamp node z to ground level (z >= 0) when sampling volumetric sky_visibility so buried roots/flares read ground-level sky instead of outside."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative apical rosette establishment lowering shift for volumetric sky_visibility queries."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Clamp volumetric sky_visibility fraction to [0, 1] in sun-vs-shade leaf allometry."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". clamp ( 0 . 25 , 32 . 0 )",
+    "classification": "numeric",
+    "reason": "Matching bearer relative-scale numeric clamp in optical-area-conserving sun-vs-shade allometry norm."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". clamp ( 0 . 86 , 1 . 16 )",
+    "classification": "numeric",
+    "reason": "Numerical safety bound on crown-wide RMS allometry normalization factor; does not cap leaf count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". clamp ( ALLOMETRY_MIN , ALLOMETRY_MAX )",
+    "classification": "numeric",
+    "reason": "Physiological sun-vs-shade leaf scale modulation range (~0.88x-1.12x) on axial sprays; does not cap leaf count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". clamp ( ALLOMETRY_MIN , ALLOMETRY_MAX )",
+    "classification": "numeric",
+    "reason": "Physiological sun-vs-shade leaf scale modulation range (~0.88x-1.12x) on broadleaf sprays; does not cap leaf count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( 0 . 86 )",
+    "classification": "numeric",
+    "reason": "Matching span-fit lower ratio in optical-area-conserving sun-vs-shade allometry norm."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Positive-denominator guard in optical-area-conserving sun-vs-shade allometry norm."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/light.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Clamp volumetric sky_visibility fraction to [0, 1] before u8 quantization."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/light.rs",
+    "site": ". min ( 0 )",
+    "classification": "algorithm",
+    "reason": "Extend volumetric sky_visibility lattice floor down to ground (z = 0) so trunks and lower boughs receive overhead attenuation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/light.rs",
+    "site": "for k in 0 . . 6 {",
+    "classification": "algorithm",
+    "reason": "Six azimuthal directions per ring of the 13-ray CIE overcast sky hemisphere."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": "if area_scale < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Skip light deposit collection when seasonal foliage retention is zero (bare deciduous winter)."
+  },
+  {
+    "path": "crates/telperion-core/src/tree.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Clamp query z to ground level (z >= 0) when sampling volumetric sky_visibility on buried roots/flares."
   }
 ]

@@ -485,6 +485,7 @@ fn hermite(a: &CurvePoint, b: &CurvePoint, t: f64) -> CurvePoint {
         along: a.along + (b.along - a.along) * t,
         normal,
         binormal: tangent.cross(normal),
+        sky_visibility: a.sky_visibility + (b.sky_visibility - a.sky_visibility) * (t as f32),
     }
 }
 

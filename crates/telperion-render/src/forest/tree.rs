@@ -69,6 +69,7 @@ pub(crate) struct ForestTree {
     pub(crate) section_roundness: f64,
     pub(crate) band_shares: BandShares,
     pub(crate) crown: Option<Bounds>,
+    pub(crate) volumetric_sky: bool,
     /// The heights the trunk's last span runs between, which no cut crosses.
     pub(crate) trunk_top: Option<[f32; 2]>,
     pub(crate) leaf_reference: telperion_core::foliage::Reference,
@@ -227,6 +228,7 @@ impl ForestTree {
             leaf_radius,
             active_prefix,
             packed.crown,
+            packed.volumetric_sky,
             phase,
             packed.curve_shape,
         );
@@ -250,6 +252,7 @@ impl ForestTree {
             section_roundness: packed.section_roundness,
             band_shares,
             crown: packed.crown,
+            volumetric_sky: packed.volumetric_sky,
             trunk_top: trunk_top(&packed.points, &packed.segments),
             leaf_reference: packed.leaf_reference,
             motion: packed.motion,
@@ -399,6 +402,7 @@ impl ForestTree {
             far_wind_sway,
             wind_blend,
             emerge_coeff: HERO_EMERGE_BAND_COEFF,
+            volumetric_sky: self.volumetric_sky,
         };
         crate::scene::write_tree_uniforms(
             gpu,

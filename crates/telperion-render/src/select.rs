@@ -127,7 +127,10 @@ pub struct Select {
     leaf: wgpu::BindGroup,
     /// Dummy `[0u32]` limb map bound while calm (zero allocation until wind turns on).
     dummy_limbs: crate::buffer::Owned,
+    /// Dummy `[0xFFFF_FFFFu32]` sky-visibility buffer bound when no volumetric sky_visibility is present.
+    dummy_sky_vis: crate::buffer::Owned,
     limbs: Option<Held>,
+    sky_vis: Option<Held>,
     placements: Option<Held>,
     masses: Option<Held>,
     deviations: Option<Held>,
@@ -184,6 +187,17 @@ impl Select {
         );
         gpu.queue
             .write_buffer(&dummy_limbs, 0, bytemuck::cast_slice(&[0u32]));
+        let dummy_sky_vis = crate::buffer::Owned::create(
+            gpu,
+            &wgpu::BufferDescriptor {
+                label: Some("foliage dummy sky vis"),
+                size: size_of::<u32>() as u64,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            },
+        );
+        gpu.queue
+            .write_buffer(&dummy_sky_vis, 0, bytemuck::cast_slice(&[0xFFFF_FFFFu32]));
         Self {
             pipelines: shared.pipelines.clone(),
             uniforms: crate::buffer::Owned::create(
@@ -197,7 +211,9 @@ impl Select {
             ),
             leaf: shared.leaf.clone(),
             dummy_limbs,
+            dummy_sky_vis,
             limbs: None,
+            sky_vis: None,
             compute_layout: shared.compute_layout.clone(),
             draw_layout: shared.draw_layout.clone(),
             placements: None,
@@ -248,6 +264,7 @@ impl Select {
     pub(crate) fn release(&mut self) {
         for held in [
             &mut self.limbs,
+            &mut self.sky_vis,
             &mut self.placements,
             &mut self.masses,
             &mut self.deviations,
@@ -279,6 +296,7 @@ impl Select {
     ) -> Option<telperion_core::surface::Bounds> {
         let crown = crate::submit::crown_of(foliage);
         self.limbs = None;
+        self.sky_vis = None;
         self.prefix.submit(&foliage.instances);
         if !foliage.instances.is_empty() && !element.levels.is_empty() {
             buffer::write(
@@ -288,6 +306,20 @@ impl Select {
                 wgpu::BufferUsages::STORAGE,
                 bytemuck::cast_slice(&foliage.instances.leaves),
             );
+            if !foliage.instances.sky_visibility.is_empty() {
+                let raw = &foliage.instances.sky_visibility;
+                let padded_len = raw.len().div_ceil(4) * 4;
+                let mut padded = Vec::with_capacity(padded_len);
+                padded.extend_from_slice(raw);
+                padded.resize(padded_len, 255);
+                buffer::write(
+                    gpu,
+                    &mut self.sky_vis,
+                    "foliage sky visibility",
+                    wgpu::BufferUsages::STORAGE,
+                    &padded,
+                );
+            }
             let masses = crate::mass::grid(&foliage.instances, crown);
             buffer::write(
                 gpu,
@@ -439,12 +471,17 @@ impl Select {
             Some(held) => held.buffer(),
             None => &self.dummy_limbs,
         };
+        let sky_vis_buf: &wgpu::Buffer = match &self.sky_vis {
+            Some(held) => held.buffer(),
+            None => &self.dummy_sky_vis,
+        };
         self.draw = Some(bind::draw_group(
             gpu,
             &self.draw_layout,
             [placements, lists, masses],
             starts,
             limbs_buf,
+            sky_vis_buf,
         ));
     }
 

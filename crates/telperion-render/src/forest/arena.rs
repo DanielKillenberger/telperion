@@ -108,6 +108,14 @@ fn wood_vertices(coarse: &CoarseWood) -> Vec<WoodVertex> {
             let p = &mesh.positions[i * 3..i * 3 + 3];
             let n = &mesh.normals[i * 3..i * 3 + 3];
             let c = &mesh.coords[i * 2..i * 2 + 2];
+            let sky_u8 = (mesh
+                .sky_visibility
+                .get(i)
+                .copied()
+                .unwrap_or(1.0)
+                .clamp(0.0, 1.0)
+                * 255.0)
+                .round() as u32;
             [
                 p[0].to_bits(),
                 p[1].to_bits(),
@@ -119,7 +127,7 @@ fn wood_vertices(coarse: &CoarseWood) -> Vec<WoodVertex> {
                 c[1].to_bits(),
                 mesh.radii[i].to_bits(),
                 0,
-                0,
+                (sky_u8 & 0xFF) << 16,
             ]
         })
         .collect()
@@ -348,6 +356,7 @@ mod tests {
                 normals: vec![0.0; verts * 3],
                 coords: vec![0.0; verts * 2],
                 radii: vec![0.1; verts],
+                sky_visibility: vec![1.0; verts],
                 indices: (0..tris as u32 * 3).map(|i| i % verts as u32).collect(),
                 ribbons: Vec::new(),
                 rings: 0,

@@ -48,6 +48,7 @@ fn wood(runs: u32, points: u32) -> Curve {
                 along: f64::from(k),
                 normal: Vec3::new(1.0, 0.0, 0.0),
                 binormal: Vec3::new(0.0, 0.0, -1.0),
+                sky_visibility: 1.0,
             });
         }
     }

@@ -59,6 +59,7 @@ impl ForestTreeGpu {
         leaf_radius: f32,
         prefix_share: f32,
         crown: Option<Bounds>,
+        volumetric_sky: bool,
         phase: f32,
         curve_shape: [f32; 4],
     ) -> Self {
@@ -66,7 +67,12 @@ impl ForestTreeGpu {
         let height = (local_bounds.max.y - local_bounds.min.y).max(0.5) as f32;
         let (crown_min_valid, crown_max_phase) = match crown {
             Some(c) => (
-                [c.min.x as f32, c.min.y as f32, c.min.z as f32, 1.0],
+                [
+                    c.min.x as f32,
+                    c.min.y as f32,
+                    c.min.z as f32,
+                    if volumetric_sky { 2.0 } else { 1.0 },
+                ],
                 [c.max.x as f32, c.max.y as f32, c.max.z as f32, phase],
             ),
             None => ([0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, phase]),

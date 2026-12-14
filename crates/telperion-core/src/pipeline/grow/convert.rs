@@ -10,12 +10,14 @@ use super::rng::V3;
 use super::sag::SaggedPose;
 use super::traits::{ModelConstants, Traits};
 use super::twigs::{append_carried_twigs, SegSpan};
+use super::{ExternalCanopy, Occluder};
 use crate::math::{Transcendental, Vec3};
 use crate::pipeline::bias::SupernaturalParams;
 use crate::pipeline::foliage::{establishment, waited, CanopyParams};
 use crate::pipeline::GrowInput;
 use crate::tree::{BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree, Year};
 use crate::{Error, Result};
+use std::sync::Arc;
 
 const FORK_FROM: f64 = 0.4;
 const FORK_AT: f64 = 0.7;
@@ -360,6 +362,7 @@ pub fn convert_to_tree_parts(
         season,
         min_wood_radius,
         None,
+        None,
     )
 }
 
@@ -382,6 +385,7 @@ fn convert_parts(
     season: SeasonPose,
     min_wood_radius: f64,
     mut owners: Option<&mut Vec<u32>>,
+    sky_env: Option<(&[ExternalCanopy], &Arc<[Occluder]>)>,
 ) -> Result<Tree> {
     let segs = &arena.segs;
     let n = segs.len();
@@ -755,7 +759,74 @@ fn convert_parts(
         tree.carried = carried;
     }
 
+    // Build mature volumetric sky_visibility field from realized sagged foliage +
+    // external neighbors + occluders, extending down to ground (z = 0).
+    let (ext_canopies, env_occluders) = match sky_env {
+        Some((ext, occ)) => {
+            let collar = pose.bases.first().copied().unwrap_or([0.0; 3]);
+            for solid in occ.iter() {
+                solid.check(collar)?;
+            }
+            (ext, occ)
+        }
+        None => (light.external(), light.occluders()),
+    };
+    let mc = ModelConstants::default();
+    let area_scale = (season.leaf_keep * season.leaf_scale * season.leaf_scale).max(0.0);
+    let mut deposits = Vec::new();
+    super::pass2::collect_sagged_light_deposits(
+        arena,
+        pose,
+        traits,
+        &mc,
+        area_scale,
+        &mut deposits,
+    );
+    let mut scratch = super::light::LightScratch::default();
+    let sky_light = LightField::try_build_sky_visibility(
+        &deposits,
+        traits.extinction_k,
+        &mut scratch,
+        ext_canopies,
+        env_occluders,
+        true,
+    )?;
+    let sky_arc = std::sync::Arc::new(sky_light);
+    let mut node_sky = Vec::new();
+    node_sky
+        .try_reserve_exact(tree.nodes.len())
+        .map_err(|_| Error::Memory {
+            store: "node sky visibility",
+            needed: tree.nodes.len() as u64,
+        })?;
+    for node in &tree.nodes {
+        let zup = to_zup(node.position);
+        let v = sky_arc.sample([zup[0], zup[1], zup[2].max(0.0)]);
+        node_sky.push(super::light::quantize_sky_visibility(v));
+    }
+    tree.sky_visibility = node_sky;
+    tree.sky_light = Some(sky_arc);
+    tree.sky_scale = if scale > 1e-9 { scale } else { 1.0 };
+
+    let pre_rosette_max_y = if canopy.rosette_fronds > 0.0 && canopy.frond_establishment > 0.0 {
+        tree.nodes
+            .iter()
+            .filter(|n| n.stem)
+            .map(|n| n.position.y)
+            .fold(0.0_f64, f64::max)
+    } else {
+        0.0
+    };
     apply_rosette_establishment(&mut tree, canopy, traits)?;
+    if pre_rosette_max_y > 0.0 {
+        let post_rosette_max_y = tree
+            .nodes
+            .iter()
+            .filter(|n| n.stem)
+            .map(|n| n.position.y)
+            .fold(0.0_f64, f64::max);
+        tree.sky_y_shift = (pre_rosette_max_y - post_rosette_max_y).max(0.0);
+    }
     apply_scale(&mut tree, scale);
     apply_writhe_bias(&mut tree, bias, seed);
     tree.roots =
@@ -795,6 +866,43 @@ pub(crate) fn tree_from_parts(
     )
 }
 
+/// Convert borrowed closed-loop session parts into a pipeline `Tree` at `season`
+/// using the session's live external canopies and occluders for volumetric `sky_visibility`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn tree_from_parts_with_env(
+    arena: &Arena,
+    light: &LightField,
+    pose: &SaggedPose,
+    age: u32,
+    traits: &Traits,
+    input: &GrowInput<'_>,
+    season: SeasonPose,
+    external: &[ExternalCanopy],
+    occluders: &Arc<[Occluder]>,
+) -> Result<Tree> {
+    let has_rosette_or_bases = input.canopy.rosette_fronds > 0.0
+        || (input.canopy.leaf_bases > 0.0 && input.canopy.leaf_base_length > 0.0);
+    let scale = effective_scale(input);
+    let flowering = flowering_share(input);
+    convert_parts(
+        arena,
+        light,
+        pose,
+        age,
+        traits,
+        &input.canopy,
+        has_rosette_or_bases,
+        flowering,
+        scale,
+        input.bias_supernatural,
+        input.seed,
+        season,
+        input.min_wood_radius,
+        None,
+        Some((external, occluders)),
+    )
+}
+
 /// The summer tree `tree_from_parts` converts, with the arena segment each
 /// of its wood nodes was emitted for (`convert_parts`).
 pub(crate) fn tree_with_owners(
@@ -823,6 +931,7 @@ pub(crate) fn tree_with_owners(
         SeasonPose::summer(),
         input.min_wood_radius,
         Some(&mut owners),
+        None,
     )?;
     Ok((tree, owners))
 }

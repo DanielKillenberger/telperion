@@ -139,6 +139,10 @@ pub struct Instances {
     /// natural size (`Detail::foliage_prefix`); `1.0` for a full crown. A
     /// renderer drawing a prefix of them reads its keep against this.
     pub source_prefix: f32,
+    /// Per-instance volumetric sky visibility quantized to `0..=255`
+    /// (`0` = deep sheltered interior, `255` = open sky), in lockstep with
+    /// `leaves`. Empty when no volumetric light field was built (treated as `255`).
+    pub sky_visibility: Vec<u8>,
     /// Every transform handed to `push`, kept only in test builds and only
     /// while a test records them, so a round trip can be measured against
     /// what the constructor actually produced rather than against a
@@ -172,6 +176,7 @@ impl Instances {
             reference,
             thinned: 0,
             source_prefix: 1.0,
+            sky_visibility: Vec::new(),
             #[cfg(test)]
             unquantised: Vec::new(),
         }
@@ -191,6 +196,17 @@ impl Instances {
         if RECORD_UNQUANTISED.with(std::cell::Cell::get) {
             self.unquantised.push(*m);
         }
+    }
+    /// Stores one transform alongside its quantized volumetric `sky_visibility` (`0..=255`).
+    pub fn push_with_sky(&mut self, m: &[f32; 16], sky_vis: u8) {
+        self.push(m);
+        self.sky_visibility.push(sky_vis);
+    }
+    /// Decoded volumetric sky visibility in `[0, 1]` for instance `index` (`1.0` if absent).
+    pub fn sky_visibility_at(&self, index: usize) -> f32 {
+        self.sky_visibility
+            .get(index)
+            .map_or(1.0, |&v| f32::from(v) * (1.0 / 255.0))
     }
     /// Marks every leaf stored from `from` on as withered: the same transform,
     /// drawn in the dead colour.
@@ -222,6 +238,9 @@ impl Instances {
     pub fn validate(&self) -> Result<()> {
         if !self.reference.is_finite() {
             return Err(Error::InvalidInput("foliage reference box"));
+        }
+        if !self.sky_visibility.is_empty() && self.sky_visibility.len() != self.leaves.len() {
+            return Err(Error::InvalidInput("foliage sky visibility out of step"));
         }
         Ok(())
     }
@@ -397,38 +416,58 @@ pub fn cull(
     // their places: the vector is discarded unread on that path.
     let mut overflow = false;
     let reference = instances.reference;
+    let has_sky = !instances.sky_visibility.is_empty();
+    let mut keep_sky: Vec<bool> = if has_sky {
+        Vec::with_capacity(instances.leaves.len())
+    } else {
+        Vec::new()
+    };
     instances.leaves.retain(|&leaf| {
-        if overflow {
-            return true;
-        }
-        let m = reference.unpack(leaf);
-        for row in 0..3 {
-            let bound = (m[row] as f64).abs() * extent.x
-                + (m[row + 4] as f64).abs() * extent.y
-                + (m[row + 8] as f64).abs() * extent.z
-                + (m[row + 12] as f64).abs();
-            if bound > f32::MAX as f64 {
-                overflow = true;
+        let keep = (|| {
+            if overflow {
                 return true;
             }
-        }
-        for v in &element.positions {
-            let p = transform_point(&m, *v);
-            if !p.is_finite() || [p.x, p.y, p.z].iter().any(|v| !(*v as f32).is_finite()) {
-                overflow = true;
-                return true;
+            let m = reference.unpack(leaf);
+            for row in 0..3 {
+                let bound = (m[row] as f64).abs() * extent.x
+                    + (m[row + 4] as f64).abs() * extent.y
+                    + (m[row + 8] as f64).abs() * extent.z
+                    + (m[row + 12] as f64).abs();
+                if bound > f32::MAX as f64 {
+                    overflow = true;
+                    return true;
+                }
             }
-            let r = p.x.hypot_fixed(p.z);
-            if envelope.radius_at(p.y) - r <= shell
-                || distance_to_profile(&profile, r, p.y) <= shell
-            {
-                return true;
+            for v in &element.positions {
+                let p = transform_point(&m, *v);
+                if !p.is_finite() || [p.x, p.y, p.z].iter().any(|v| !(*v as f32).is_finite()) {
+                    overflow = true;
+                    return true;
+                }
+                let r = p.x.hypot_fixed(p.z);
+                if envelope.radius_at(p.y) - r <= shell
+                    || distance_to_profile(&profile, r, p.y) <= shell
+                {
+                    return true;
+                }
             }
+            false
+        })();
+        if has_sky {
+            keep_sky.push(keep);
         }
-        false
+        keep
     });
     if overflow {
         return Err(Error::ResourceLimit("foliage transform overflow"));
+    }
+    if has_sky {
+        let mut idx = 0usize;
+        instances.sky_visibility.retain(|_| {
+            let k = keep_sky[idx];
+            idx += 1;
+            k
+        });
     }
     Ok(instances)
 }

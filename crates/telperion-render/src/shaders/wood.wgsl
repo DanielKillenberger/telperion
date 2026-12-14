@@ -11,7 +11,7 @@ struct Varying {
     @location(1) world: vec3<f32>,
     // A circle survives the shared wrap triangle; a scalar angle does not.
     @location(2) surface: vec3<f32>,
-    @location(3) radius_height: vec2<f32>,
+    @location(3) radius_height_sky: vec3<f32>,
 };
 
 @group(1) @binding(0) var<storage, read> limbs: array<LimbPose>;
@@ -28,8 +28,10 @@ fn vertex(
     var out: Varying;
     var pos = position;
     var nrm = normal;
+    let limb_id = limb & 0x00FFFFFFu;
+    let wood_sky = f32((limb >> 24u) & 0xFFu) * (1.0 / 255.0);
     if (u.wind.z > 0.0 || u.contact.x > 0.0) {
-        let idx = min(limb, arrayLength(&limbs) - 1u);
+        let idx = min(limb_id, arrayLength(&limbs) - 1u);
         let xform = blend_far_wind(position, eval_limb(position, limbs[idx]), u.motion_gust.yzw, u.plate_profile.z);
         pos = xform.pos;
         nrm = qrot(xform.rot, normal);
@@ -58,7 +60,7 @@ fn vertex(
     out.clip = u.view_projection * vec4<f32>(pos, 1.0);
     out.normal = nrm;
     out.world = pos;
-    out.radius_height = vec2<f32>(radius, position.y);
+    out.radius_height_sky = vec3<f32>(radius, position.y, wood_sky);
     out.surface = vec3<f32>(coord.x, cos(coord.y), sin(coord.y));
     return out;
 }
@@ -162,7 +164,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(base_normal), 1.0);
     }
-    let radius = in.radius_height.x;
+    let radius = in.radius_height_sky.x;
     let circle = normalize(in.surface.yz);
     let arc = circle * radius;
     let footprint = vec2(length(dpdx(arc)) + length(dpdy(arc)), fwidth(in.surface.x));
@@ -186,7 +188,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     // of relief height. Derivatives above stay outside material branches.
     // Bark height maturation uses tree-local rest height (`position.y`),
     // matching `forest_wood.wgsl` under wind sway.
-    let age = bark_age(radius, max(in.radius_height.y, 0.0));
+    let age = bark_age(radius, max(in.radius_height_sky.y, 0.0));
     let furrow = bark_furrow(age);
     let old = mix(u.bark.rgb, u.mature.rgb, age);
     let youth = 1.0 - smoothstep(u.shoot.w, max(2.0 * u.shoot.w, 1e-6), radius);
@@ -303,7 +305,14 @@ fn shade_wood(in: Varying) -> vec4<f32> {
         rough, u.reflectance.x, shadow, cover,
         ridge_mature, hit.uv, bark_blend(circle), abs(frame.ux) + abs(frame.uy));
     let to_eye = normalize(u.eye.xyz - in.world);
-    let crown_occ = u.bark_colour_detail.w * depth_in_crown(in.world);
+    var crown_occ = 0.0;
+    if (u.crown_shade.w > 0.5) {
+        if (u.crown_centre.w > 0.5) {
+            crown_occ = clamp(u.bark_colour_detail.w * 1.55 * clamp(1.0 - in.radius_height_sky.z, 0.0, 1.0), 0.0, 0.86);
+        }
+    } else {
+        crown_occ = u.bark_colour_detail.w * depth_in_crown(in.world);
+    }
     let direct = sun * hit.shade * finish.direct;
     let amb = wood_ambient_ibl(n, crown_occ, u.leaf_front.rgb, cosine * map_shadow, ibl_diffuse(n));
     let reflected = ibl_specular(reflect(-to_eye, n), finish.rough);

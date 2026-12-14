@@ -52,6 +52,7 @@ pub(crate) struct Rings {
 pub(crate) struct RingChunk {
     pub(super) positions: Vec<f32>,
     pub(super) coords: Vec<u16>,
+    pub(super) sky_visibility: Vec<u8>,
     pub(super) distances: Vec<f32>,
 }
 
@@ -78,6 +79,7 @@ impl Rings {
                     positions: rings.positions,
                     normals: faces.normals,
                     coords: rings.coords,
+                    sky_visibility: rings.sky_visibility,
                     indices: faces.indices,
                 })
                 .collect(),
@@ -295,9 +297,14 @@ pub(super) fn written(
                     Coords::Bark(_) => n * 2,
                     _ => 0,
                 };
+                let sky_cap = match coords {
+                    Coords::Bark(_) => vertices,
+                    _ => 0,
+                };
                 chunks.push(RingChunk {
                     positions: reserved(vertices * 3)?,
                     coords: reserved(per(vertices))?,
+                    sky_visibility: reserved(sky_cap)?,
                     distances: reserved(rings.get(piece.chunk).copied().unwrap_or(0))?,
                 });
             }
@@ -321,7 +328,7 @@ pub(super) fn written(
             at.ring(sides),
             shape,
             drawn,
-            |xyz, coord| {
+            |xyz, coord, sky_vis| {
                 for piece in run {
                     // Run vertex `v`: a ring the piece holds, or the cap it holds;
                     // a split run's last piece takes its first ring again from
@@ -333,6 +340,8 @@ pub(super) fn written(
                         let at = |n: usize| lead.base * n..(lead.base + segments) * n;
                         to.positions.extend_from_slice(&from.positions[at(3)]);
                         to.coords.extend_from_slice(&from.coords[at(2)]);
+                        to.sky_visibility
+                            .extend_from_slice(&from.sky_visibility[at(1)]);
                     }
                     let holds = run.len() == 1
                         || if v < ring {
@@ -348,6 +357,11 @@ pub(super) fn written(
                             Coords::Bark(along) => {
                                 let [d, angle] = coord.map(f64::from);
                                 chunk.coords.extend(encode::coord(d, angle, along));
+                                chunk.sky_visibility.push(
+                                    crate::pipeline::grow::light::quantize_sky_visibility(
+                                        f64::from(sky_vis),
+                                    ),
+                                );
                             }
                             Coords::Distances if v < ring && v % sides == 0 => {
                                 chunk.distances.push(coord[0]);
@@ -424,6 +438,7 @@ impl Scratch {
                 p: p.centre,
                 r: p.radius,
                 d: p.along,
+                sky_vis: p.sky_visibility,
             });
             self.frame.push((p.normal, p.binormal));
         }
@@ -509,6 +524,7 @@ impl Swept<'_> {
                     p: s.position,
                     r: s.radius,
                     d: s.along,
+                    sky_vis: self.tree.sample_sky_visibility(s.position) as f32,
                 });
             }
             return;

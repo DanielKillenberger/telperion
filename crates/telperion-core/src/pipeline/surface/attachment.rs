@@ -159,7 +159,7 @@ impl AttachmentSurface<'static> {
                 },
                 (shape, path.trunk, false),
                 false,
-                |xyz, _| rings.extend(xyz),
+                |xyz, _, _| rings.extend(xyz),
             )?;
             let offset = usize::from(path.trunk && params.flare_depth > 0.0);
             let piece = Piece {
@@ -179,6 +179,7 @@ impl AttachmentSurface<'static> {
         let rings = vec![RingChunk {
             positions: rings,
             coords: Vec::new(),
+            sky_visibility: Vec::new(),
             distances: Vec::new(),
         }];
         Self::bounded(Cow::Owned(rings), (ONE, count), Cow::Owned(edges), segments)

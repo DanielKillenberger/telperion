@@ -70,7 +70,7 @@ fn wood(
         if (limb_count > 0u && wind_blend > 0.0) {
             let limb_base = u32(max(tree.wind_meta.x, 0.0) + 0.5);
             let max_idx = arrayLength(&limbs) - 1u;
-            let l_idx = min(limb_base + min(local_limb, limb_count - 1u), max_idx);
+            let l_idx = min(limb_base + min(local_limb & 0xFFFFu, limb_count - 1u), max_idx);
             let far_sway = vec3<f32>(tree.wind_sway.x, tree.wind_sway.y, tree.wind_sway.w);
             let xform = blend_far_wind(rest, eval_limb(rest, limbs[l_idx]), far_sway, wind_blend);
             local_pos = xform.pos;

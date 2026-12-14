@@ -123,6 +123,7 @@ impl ForestBatch {
                 },
                 storage_entry(3, wgpu::ShaderStages::VERTEX, true),
                 storage_entry(4, wgpu::ShaderStages::VERTEX, true),
+                storage_entry(5, wgpu::ShaderStages::VERTEX, true),
             ],
         );
         let shadow_foliage_batch_layout = layout(
@@ -370,6 +371,7 @@ impl ForestBatch {
         starts: &wgpu::Buffer,
         morph_targets: &wgpu::Buffer,
         clusters: &wgpu::Buffer,
+        sky_vis: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forest foliage draw"),
@@ -398,6 +400,10 @@ impl ForestBatch {
                 wgpu::BindGroupEntry {
                     binding: 4,
                     resource: clusters.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: sky_vis.as_entire_binding(),
                 },
             ],
         })

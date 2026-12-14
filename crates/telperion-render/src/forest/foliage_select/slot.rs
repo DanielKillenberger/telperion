@@ -181,6 +181,7 @@ impl FoliageSelectSlot {
         bucket: &ElementBucket,
         page_buf: &wgpu::Buffer,
         clusters_buf: &wgpu::Buffer,
+        sky_vis_buf: &wgpu::Buffer,
         leaf_limbs_buf: &wgpu::Buffer,
         has_limbs: bool,
         page_gen: u64,
@@ -297,6 +298,7 @@ impl FoliageSelectSlot {
                 &self.starts,
                 morph_buf,
                 clusters_buf,
+                sky_vis_buf,
             );
             self.draw_group = Some((page_gen, out_gen, group));
         }

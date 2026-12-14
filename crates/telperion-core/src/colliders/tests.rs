@@ -12,6 +12,7 @@ fn point(x: f64, y: f64, radius: f64) -> CurvePoint {
         along: y,
         normal: Vec3::new(1.0, 0.0, 0.0),
         binormal: Vec3::new(0.0, 0.0, 1.0),
+        sky_visibility: 1.0,
     }
 }
 

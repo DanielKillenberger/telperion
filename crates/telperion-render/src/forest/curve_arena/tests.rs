@@ -35,6 +35,7 @@ fn synthetic_curve(run_points: usize, radius: f64, trunk: bool) -> Curve {
             along: t * 5.0,
             normal: Vec3::new(1.0, 0.0, 0.0),
             binormal: Vec3::new(0.0, 0.0, 1.0),
+            sky_visibility: 1.0,
         });
     }
     Curve {
@@ -67,6 +68,7 @@ fn push_dummy_tree_row(table: &mut ForestGpuTable, tree_id: u32, bounds: Bounds)
         0.05,
         1.0,
         None,
+        false,
         0.0,
         [0.0; 4],
     );
@@ -267,7 +269,11 @@ fn real_oak_gpu_tessellation_scales_continuously_with_distance_and_culls_behind(
             "normal not unit length: {n_len}"
         );
         assert_eq!(chunk[9].to_bits(), 0, "word 9 must encode tree_id=0");
-        assert_eq!(chunk[10].to_bits(), 0, "word 10 must encode local_limb=0");
+        assert_eq!(
+            chunk[10].to_bits() & 0xFFFF,
+            0,
+            "word 10 low 16 bits must encode local_limb=0"
+        );
     }
 
     // Turning camera away culls all segments cleanly to 0 triangles.
@@ -670,6 +676,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
                 along: 0.0,
                 normal: Vec3::new(1.0, 0.0, 0.0),
                 binormal: Vec3::new(0.0, 0.0, 1.0),
+                sky_visibility: 1.0,
             },
             CurvePoint {
                 centre: Vec3::new(0.0, 2.0, 0.0),
@@ -677,6 +684,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
                 along: 2.0,
                 normal: Vec3::new(1.0, 0.0, 0.0),
                 binormal: Vec3::new(0.0, 0.0, 1.0),
+                sky_visibility: 1.0,
             },
             CurvePoint {
                 centre: Vec3::new(0.5, 2.0, 0.0),
@@ -684,6 +692,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
                 along: 0.0,
                 normal: Vec3::new(0.0, 1.0, 0.0),
                 binormal: Vec3::new(0.0, 0.0, 1.0),
+                sky_visibility: 1.0,
             },
             CurvePoint {
                 centre: Vec3::new(1.5, 2.5, 0.0),
@@ -691,6 +700,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
                 along: 1.1,
                 normal: Vec3::new(0.0, 1.0, 0.0),
                 binormal: Vec3::new(0.0, 0.0, 1.0),
+                sky_visibility: 1.0,
             },
         ],
         runs: vec![
@@ -766,6 +776,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         0.05,
         1.0,
         None,
+        false,
         0.0,
         [
             curve.lobe_depth as f32,
@@ -865,7 +876,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         let tip: Vec<_> = partial
             .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
             .take(triangles as usize + 2)
-            .filter(|v| v[10].to_bits() == 3)
+            .filter(|v| (v[10].to_bits() & 0xFFFF) == 3)
             .collect();
         assert_eq!(tip.len(), 6);
         for (i, vertex) in tip.iter().enumerate() {
@@ -1046,6 +1057,7 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
                 along: 0.0,
                 normal: Vec3::new(c45, 0.0, c45),
                 binormal: Vec3::new(-c45, 0.0, c45),
+                sky_visibility: 1.0,
             },
             CurvePoint {
                 centre: Vec3::new(0.0, 1.0, 0.0),
@@ -1053,6 +1065,7 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
                 along: 1.0,
                 normal: Vec3::new(c45, 0.0, c45),
                 binormal: Vec3::new(-c45, 0.0, c45),
+                sky_visibility: 1.0,
             },
         ],
         runs: vec![CurveRun {
@@ -1143,6 +1156,7 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
                 along: 0.0,
                 normal: Vec3::new(1.0, 0.0, 0.0),
                 binormal: Vec3::new(0.0, 0.0, 1.0),
+                sky_visibility: 1.0,
             },
             CurvePoint {
                 centre: Vec3::new(0.0, 2.0, 0.0),
@@ -1150,6 +1164,7 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
                 along: 2.0,
                 normal: Vec3::new(1.0, 0.0, 0.0),
                 binormal: Vec3::new(0.0, 0.0, 1.0),
+                sky_visibility: 1.0,
             },
             CurvePoint {
                 centre: Vec3::new(0.0, 4.0, 0.0),
@@ -1157,6 +1172,7 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
                 along: 4.0,
                 normal: Vec3::new(1.0, 0.0, 0.0),
                 binormal: Vec3::new(0.0, 0.0, 1.0),
+                sky_visibility: 1.0,
             },
         ],
         runs: vec![CurveRun {
@@ -1441,6 +1457,7 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
                 along: 0.0,
                 normal: Vec3::new(0.0, 1.0, 0.0),
                 binormal: Vec3::new(0.0, 0.0, 1.0),
+                sky_visibility: 1.0,
             },
             CurvePoint {
                 centre: Vec3::new(1.0, 22.0, 0.0),
@@ -1448,6 +1465,7 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
                 along: 2.0,
                 normal: Vec3::new(0.0, 1.0, 0.0),
                 binormal: Vec3::new(0.0, 0.0, 1.0),
+                sky_visibility: 1.0,
             },
         ],
         runs: vec![CurveRun {
@@ -1748,6 +1766,7 @@ fn a_fine_shoots_bend_survives_the_detail_pack() {
         along,
         normal: Vec3::Z,
         binormal: tangent.cross(Vec3::Z),
+        sky_visibility: 1.0,
     };
     let run = |first: u32, count: u32, largest_radius: f64| CurveRun {
         first,

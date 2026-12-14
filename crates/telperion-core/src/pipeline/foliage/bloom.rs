@@ -221,7 +221,7 @@ type Matrix = ([f32; 16], bool);
 pub(crate) fn place(tree: &Tree, p: &BloomParams, season: Option<f64>) -> Result<Instances> {
     let step = reference(&matrices(tree, p, season, None)?, p).step().y;
     let matrices = matrices(tree, p, season, Some(step))?;
-    packed(&matrices, reference(&matrices, p))
+    packed(tree, &matrices, reference(&matrices, p))
 }
 
 /// The same florets packed against `within`, which holds every one: the
@@ -233,7 +233,7 @@ pub(crate) fn place_in(
     within: Reference,
 ) -> Result<Instances> {
     let matrices = matrices(tree, p, season, Some(within.step().y))?;
-    packed(&matrices, within)
+    packed(tree, &matrices, within)
 }
 
 /// The farthest a floret stands from its node: along the axis, then its
@@ -329,15 +329,28 @@ impl Ground {
     }
 }
 
-fn packed(matrices: &[Matrix], reference: Reference) -> Result<Instances> {
+fn packed(tree: &Tree, matrices: &[Matrix], reference: Reference) -> Result<Instances> {
     let mut instances = Instances::new(reference);
     crate::memory::reserve(
         &mut instances.leaves,
         matrices.len(),
         "flower instance store",
     )?;
+    let has_sky = tree.has_sky_visibility();
+    if has_sky {
+        crate::memory::reserve(
+            &mut instances.sky_visibility,
+            matrices.len(),
+            "flower sky visibility",
+        )?;
+    }
     for (m, rachis) in matrices {
-        instances.push(m);
+        if has_sky {
+            let p = Vec3::new(f64::from(m[12]), f64::from(m[13]), f64::from(m[14]));
+            instances.push_with_sky(m, tree.quantized_sky_visibility(p));
+        } else {
+            instances.push(m);
+        }
         if *rachis {
             instances.leaves.last_mut().expect("just pushed")[2] |= RACHIS;
         }

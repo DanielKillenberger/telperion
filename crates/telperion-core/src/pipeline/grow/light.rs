@@ -72,7 +72,45 @@ pub(super) fn sky_directions() -> [(V3, f64); 9] {
     dirs
 }
 
-#[derive(Debug, Clone)]
+/// Higher-angular-resolution CIE overcast sky directions (1 zenith + 6 at 58 deg +
+/// 6 staggered at 24 deg, 13 rays summing to 1) for mature volumetric `sky_visibility`.
+pub(super) fn sky_directions_13() -> [(V3, f64); 13] {
+    let std_cum = |deg: f64| -> f64 {
+        let s = deg.to_radians().sin_fixed();
+        (s * s * 0.5 + (2.0 / 3.0) * s * s * s) / (7.0 / 6.0)
+    };
+    let b0 = std_cum(90.0) - std_cum(75.0);
+    let b1 = (std_cum(75.0) - std_cum(42.0)) / 6.0;
+    let b2 = (std_cum(42.0) - std_cum(0.0)) / 6.0;
+
+    let mut dirs = [([0.0, 0.0, 1.0], b0); 13];
+    let rings = [(58.0_f64, 0.0_f64, b1), (24.0_f64, 30.0_f64, b2)];
+    let mut idx = 1;
+    for (elev_deg, turn_deg, share) in rings {
+        let e = elev_deg.to_radians();
+        for k in 0..6 {
+            let a = (turn_deg + 60.0 * f64::from(k)).to_radians();
+            dirs[idx] = (
+                [
+                    e.cos_fixed() * a.cos_fixed(),
+                    e.cos_fixed() * a.sin_fixed(),
+                    e.sin_fixed(),
+                ],
+                share,
+            );
+            idx += 1;
+        }
+    }
+    dirs
+}
+
+/// Quantize a sky-visibility fraction in `[0, 1]` to `0..=255`.
+#[inline]
+pub fn quantize_sky_visibility(v: f64) -> u8 {
+    (v.clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct LightField {
     low: [i32; 3],
     size: [usize; 3],
@@ -81,6 +119,7 @@ pub struct LightField {
     pub node_count: usize,
     external: Vec<ExternalCanopy>,
     occluders: Arc<[Occluder]>,
+    rays13: bool,
 }
 
 impl LightField {
@@ -109,6 +148,16 @@ impl LightField {
         Self::try_build_with_neighbors(deposits, extinction_k, scratch, &[], &Arc::default())
     }
 
+    /// Neighboring tree crowns that shade this light field.
+    pub(super) fn external(&self) -> &[ExternalCanopy] {
+        &self.external
+    }
+
+    /// Solid environment obstacles that shade this light field.
+    pub(super) fn occluders(&self) -> &Arc<[Occluder]> {
+        &self.occluders
+    }
+
     /// The sweep under the neighbours' crowns and the solid obstacles, whose
     /// depth is added on every sky ray. The caller has checked the occluders.
     pub(super) fn try_build_with_neighbors(
@@ -117,6 +166,68 @@ impl LightField {
         scratch: &mut LightScratch,
         external: &[ExternalCanopy],
         occluders: &Arc<[Occluder]>,
+    ) -> crate::Result<Self> {
+        let dirs = sky_directions();
+        Self::try_build_inner(
+            deposits,
+            extinction_k,
+            scratch,
+            external,
+            occluders,
+            &dirs,
+            false,
+            false,
+        )
+    }
+
+    /// Conversion-time volumetric `sky_visibility` sweep extending down to ground (`z = 0`)
+    /// with 1-cell horizontal padding so trunks and sheltered interior boughs beneath raised
+    /// crowns receive full overhead canopy, neighbor, and occluder attenuation.
+    pub(super) fn try_build_sky_visibility(
+        deposits: &[(V3, f64)],
+        extinction_k: f64,
+        scratch: &mut LightScratch,
+        external: &[ExternalCanopy],
+        occluders: &Arc<[Occluder]>,
+        use_13_rays: bool,
+    ) -> crate::Result<Self> {
+        if use_13_rays {
+            let dirs = sky_directions_13();
+            Self::try_build_inner(
+                deposits,
+                extinction_k,
+                scratch,
+                external,
+                occluders,
+                &dirs,
+                true,
+                true,
+            )
+        } else {
+            let dirs = sky_directions();
+            Self::try_build_inner(
+                deposits,
+                extinction_k,
+                scratch,
+                external,
+                occluders,
+                &dirs,
+                true,
+                false,
+            )
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn try_build_inner(
+        deposits: &[(V3, f64)],
+        extinction_k: f64,
+        scratch: &mut LightScratch,
+        external: &[ExternalCanopy],
+        occluders: &Arc<[Occluder]>,
+        dirs: &[(V3, f64)],
+        ground_reach: bool,
+        rays13: bool,
     ) -> crate::Result<Self> {
         let open_sky = external.is_empty() && occluders.is_empty();
         for crown in external {
@@ -154,7 +265,15 @@ impl LightField {
                 external: canopies,
                 occluders: Arc::clone(occluders),
                 node_count: 1,
+                rays13,
             });
+        }
+        if ground_reach {
+            low[0] = low[0].saturating_sub(1);
+            high[0] = high[0].saturating_add(1);
+            low[1] = low[1].saturating_sub(1);
+            high[1] = high[1].saturating_add(1);
+            low[2] = low[2].min(0);
         }
 
         let size = [
@@ -211,7 +330,6 @@ impl LightField {
             }
         }
 
-        let dirs = sky_directions();
         let layer = nx * ny;
         let mut light = Vec::new();
         light.try_reserve_exact(nodes).map_err(refused)?;
@@ -234,7 +352,7 @@ impl LightField {
             shade.try_reserve_exact(layer).map_err(refused)?;
             shade.resize(layer, 0.);
         }
-        for (toward, share) in dirs {
+        for &(toward, share) in dirs {
             if share <= 0.0 {
                 continue;
             }
@@ -370,6 +488,7 @@ impl LightField {
             node_count: nodes,
             external: canopies,
             occluders: Arc::clone(occluders),
+            rays13,
         })
     }
 
@@ -424,9 +543,12 @@ impl LightField {
         // There is no local density there, but the same neighbour sky remains.
         let open_sky = self.external.is_empty() && self.occluders.is_empty();
         let outside = if outside == 1. && !open_sky {
-            static SKY: std::sync::LazyLock<[(V3, f64); 9]> =
+            static SKY9: std::sync::LazyLock<[(V3, f64); 9]> =
                 std::sync::LazyLock::new(sky_directions);
-            SKY.iter()
+            static SKY13: std::sync::LazyLock<[(V3, f64); 13]> =
+                std::sync::LazyLock::new(sky_directions_13);
+            let sky: &[(V3, f64)] = if self.rays13 { &*SKY13 } else { &*SKY9 };
+            sky.iter()
                 .map(|&(ray, share)| {
                     let mut depth = [0.];
                     for crown in &self.external {
@@ -437,7 +559,7 @@ impl LightField {
                     }
                     share * f64::from(fast_exp_neg(depth[0]))
                 })
-                .zip(SKY.iter())
+                .zip(sky.iter())
                 .fold([0.0; 3], |sum, (lit, &(ray, share))| {
                     // What a ray lost leans the sum away from its side.
                     let lost = share - lit;
@@ -564,6 +686,7 @@ impl LightField {
                 external: Vec::new(),
                 occluders: Arc::default(),
                 node_count: 1,
+                rays13: false,
             };
         }
         let mut low = [i32::MAX; 3];
@@ -587,6 +710,7 @@ impl LightField {
                 external: Vec::new(),
                 occluders: Arc::default(),
                 node_count: 1,
+                rays13: false,
             };
         }
         let size = [
@@ -666,6 +790,7 @@ impl LightField {
             node_count: nodes,
             external: Vec::new(),
             occluders: Arc::default(),
+            rays13: false,
         }
     }
 }
