@@ -145,4 +145,15 @@ impl WebForestRenderer {
             .collect();
         Ok(states.to_string())
     }
+
+    /// Current maximum limb deflection in degrees for a resident Hero tree,
+    /// or `NaN` when that tree is not currently a Hero.
+    #[wasm_bindgen(js_name = heroBendDegrees)]
+    pub fn hero_bend_degrees(&self, tree_index: u32) -> std::result::Result<f64, JsValue> {
+        Ok(self
+            .borrow()?
+            .forest
+            .hero_bend_degrees(tree_index as usize)
+            .unwrap_or(f64::NAN))
+    }
 }

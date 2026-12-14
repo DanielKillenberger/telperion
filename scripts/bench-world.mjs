@@ -98,6 +98,9 @@ if (process.argv[2] !== "--locked" && !holdsGpuLock()) {
     clearingStep5YrSec: browser.hardwareBrowserMetrics?.clearingStep5YrSec ?? growth.clearingStep5YrSec,
     forestStep5YrSec: browser.hardwareBrowserMetrics?.forestStep5YrSec ?? growth.forestStep5YrSec,
     flythrough1024P95Ms: browser.hardwareBrowserMetrics?.flythrough1024P95Ms ?? native.flythrough1024P95Ms,
+    dominoNeighborMaxDeflectionDeg:
+      browser.hardwareBrowserMetrics?.dominoNeighborMaxDeflectionDeg ?? native.dominoNeighborMaxDeflectionDeg,
+    recoveryDeg: browser.hardwareBrowserMetrics?.recoveryDeg ?? native.recoveryDeg,
     treesBesideTheFelling: growth.treesBesideTheFelling,
     growthSource: hardwareBrowser ? { benchmark: "live hardware Chromium WebGPU (/world)", scope: "Full browser presentation." } : growth.growthSource,
   };

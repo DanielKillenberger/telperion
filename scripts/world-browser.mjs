@@ -83,17 +83,31 @@ export async function verifyWorld(out, { captureStills = true } = {}) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     page.setDefaultTimeout(120000);
     const errors = { consoleErrors: 0, pageErrors: 0, webgpuErrors: 0 };
-    page.on("console", (m) => {
-      if (m.type() === "error") {
-        errors.consoleErrors++;
-        console.error(m.location().url, m.text());
-      }
-      if (/uncaptured|GPUValidationError|device lost|WebGPU.*error/i.test(m.text())) errors.webgpuErrors++;
-    });
-    page.on("pageerror", (e) => {
-      errors.pageErrors++;
-      console.error(e);
-    });
+    const attachMonitors = async (targetPage) => {
+      targetPage.on("console", (m) => {
+        if (m.type() === "error") {
+          errors.consoleErrors++;
+          console.error(m.location().url, m.text());
+        }
+        if (/uncaptured|GPUValidationError|device lost|WebGPU.*error/i.test(m.text())) errors.webgpuErrors++;
+      });
+      targetPage.on("pageerror", (e) => {
+        errors.pageErrors++;
+        console.error(e);
+      });
+      await targetPage.addInitScript(() => {
+        const request = GPUAdapter.prototype.requestDevice;
+        GPUAdapter.prototype.requestDevice = async function (...args) {
+          const device = await request.apply(this, args);
+          device.addEventListener("uncapturederror", (e) =>
+            console.error("Uncaptured WebGPU error", e.error.message),
+          );
+          window.idle = () => device.queue.onSubmittedWorkDone();
+          return device;
+        };
+      });
+    };
+    await attachMonitors(page);
     // Follow the redirect without starting a second simulation on each navigation.
     await page.route("**/world.html?*", (route) =>
       route.fulfill({
@@ -107,17 +121,6 @@ export async function verifyWorld(out, { captureStills = true } = {}) {
       await page.waitForURL(base + "/world.html" + suffix);
     }
     await page.unroute("**/world.html?*");
-    await page.addInitScript(() => {
-      const request = GPUAdapter.prototype.requestDevice;
-      GPUAdapter.prototype.requestDevice = async function (...args) {
-        const device = await request.apply(this, args);
-        device.addEventListener("uncapturederror", (e) =>
-          console.error("Uncaptured WebGPU error", e.error.message),
-        );
-        window.idle = () => device.queue.onSubmittedWorkDone();
-        return device;
-      };
-    });
     await page.goto(base + "/world?bench=1&manual=1&density=64" + (software ? "&software=1" : ""));
     const browserAdapter = await page.evaluate(async () => {
       const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
@@ -167,21 +170,32 @@ export async function verifyWorld(out, { captureStills = true } = {}) {
         "-composite",
         out + "/stills/10-ui-desktop-and-mobile.png",
       ]);
+    } else {
+      await draw();
     }
     const actions = await exercise(page, draw);
     await page.evaluate(() => window.idle());
     let hardwareBrowserMetrics = null;
     if (!software) {
-      // On a hardware-WebGPU host, measure live browser 256-tree growth + +5 yr clearing directly.
+      // On a hardware-WebGPU host, measure live browser 256-tree growth, domino bend/recovery,
+      // +5 yr clearing regrowth, and 1,024-tree Demo flight p95 directly in one Chromium session.
       const hwPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
       hwPage.setDefaultTimeout(120000);
+      await attachMonitors(hwPage);
       try {
         const t0 = performance.now();
         await hwPage.goto(base + "/world?bench=1&density=256");
         await hwPage.waitForFunction(
-          () =>
-            (window.__worldBench?.stand.metrics.treesMature ?? 0) >= 256 &&
-            window.__worldBench.stand.settled,
+          () => {
+            const stand = window.__worldBench?.stand;
+            return (
+              !!stand &&
+              stand.settled &&
+              stand.year >= 25 &&
+              stand.placed.size >= 256 &&
+              [...stand.placed.values()].every((p) => p.age >= 25)
+            );
+          },
           null,
           { timeout: 60000 },
         );
@@ -189,19 +203,87 @@ export async function verifyWorld(out, { captureStills = true } = {}) {
         const firstSproutMs = Math.round(
           await hwPage.evaluate(() => window.__worldBench.stand.metrics.firstTreeMs),
         );
-        const tClear = performance.now();
-        await hwPage.evaluate(() => {
-          window.__worldBench.stand.fell(0, 0, -5);
-          window.__worldBench.stand.advance(5);
+        // Resolve a placed specimen with a nearby neighbor using real renderer indices + specimen IDs.
+        const target = await hwPage.evaluate(() => {
+          const stand = window.__worldBench.stand;
+          const bySpecimen = new Map();
+          for (const [rendererIdx, entry] of stand.placed.entries()) bySpecimen.set(entry.id, rendererIdx);
+          for (const [rendererIdx, entry] of stand.placed.entries()) {
+            const ring = (stand.neighbors[entry.id] ?? []).filter((nid) => bySpecimen.has(nid));
+            if (ring.length === 0) continue;
+            const [tx, ty, tz] = stand.trees[entry.id].placement;
+            let bestNeighbor = ring[0];
+            let bestDist = Infinity;
+            for (const nid of ring) {
+              const [nx, , nz] = stand.trees[nid].placement;
+              const d = Math.hypot(nx - tx, nz - tz);
+              if (d < bestDist) {
+                bestDist = d;
+                bestNeighbor = nid;
+              }
+            }
+            const [nx, , nz] = stand.trees[bestNeighbor].placement;
+            return {
+              rendererIdx,
+              specimenId: entry.id,
+              ringSpecimenIds: ring,
+              neighborRendererIdx: bySpecimen.get(bestNeighbor),
+              dx: nx - tx,
+              dz: nz - tz,
+              pos: [tx, ty, tz],
+            };
+          }
+          return null;
         });
+        assert.ok(target, "expected at least one placed tree with neighbors for hardware clearing benchmark");
+        // Aim camera close to the pair so the target and neighbor promote to Hero, then fell and measure bend + recovery.
+        await hwPage.evaluate(({ pos }) => {
+          window.__worldBench.view.pose({
+            position: [pos[0] + 14, pos[1] + 4.5, pos[2] + 10],
+            target: [pos[0], pos[1] + 4, pos[2]],
+          });
+        }, target);
         await hwPage.waitForFunction(
-          () => {
+          (idx) => Number.isFinite(window.__worldBench?.renderer.heroBendDegrees(idx)),
+          target.neighborRendererIdx,
+          { timeout: 15000 },
+        );
+        const domino = await hwPage.evaluate(async ({ rendererIdx, neighborRendererIdx, dx, dz }) => {
+          const { stand, renderer } = window.__worldBench;
+          stand.fell(rendererIdx, dx, dz);
+          let peak = 0;
+          const deadline = performance.now() + 8000;
+          while (performance.now() < deadline) {
+            await new Promise(requestAnimationFrame);
+            const bend = renderer.heroBendDegrees(neighborRendererIdx);
+            if (Number.isFinite(bend) && bend > peak) peak = bend;
+            const states = JSON.parse(renderer.fellingStatesJson());
+            if (states.some((s) => s.index === rendererIdx && s.state === "resting")) break;
+          }
+          // Wait up to 15 s of calm elastic recovery (stopping early once deflection settles below 1 deg).
+          const recoverDeadline = performance.now() + 15000;
+          let recovery = renderer.heroBendDegrees(neighborRendererIdx);
+          while (performance.now() < recoverDeadline) {
+            await new Promise(requestAnimationFrame);
+            recovery = renderer.heroBendDegrees(neighborRendererIdx);
+            if (Number.isFinite(recovery) && recovery < 1) break;
+          }
+          return {
+            dominoNeighborMaxDeflectionDeg: +peak.toFixed(3),
+            recoveryDeg: Number.isFinite(recovery) ? +recovery.toFixed(3) : NaN,
+          };
+        }, target);
+        const tClear = performance.now();
+        await hwPage.evaluate(() => window.__worldBench.stand.advance(5));
+        await hwPage.waitForFunction(
+          (ringIds) => {
             const stand = window.__worldBench?.stand;
             if (!stand) return false;
-            const ring = stand.neighbors[0] ?? [];
-            return ring.every((id) => (stand.placed.get(id)?.age ?? 0) >= 30);
+            const ages = new Map();
+            for (const entry of stand.placed.values()) ages.set(entry.id, entry.age);
+            return ringIds.every((nid) => (ages.get(nid) ?? 0) >= 30);
           },
-          null,
+          target.ringSpecimenIds,
           { timeout: 30000 },
         );
         const clearingStep5YrSec = +((performance.now() - tClear) / 1000).toFixed(2);
@@ -211,23 +293,37 @@ export async function verifyWorld(out, { captureStills = true } = {}) {
           { timeout: 60000 },
         );
         const forestStep5YrSec = +((performance.now() - tClear) / 1000).toFixed(2);
-        // Sample 1,024-tree live hardware browser flight frame time at 1920x1080.
+        // Sample 1,024-tree live hardware browser Demo flight p95 over 120 consecutive rendered frames at 1920x1080.
         await hwPage.setViewportSize({ width: 1920, height: 1080 });
         await hwPage.goto(base + "/world?bench=1&density=1024");
         await hwPage.waitForFunction(
-          () => (window.__worldBench?.stand.metrics.treesMature ?? 0) >= 1024 && window.__worldBench.stand.settled,
+          () => {
+            const stand = window.__worldBench?.stand;
+            return (
+              !!stand &&
+              stand.settled &&
+              stand.year >= 25 &&
+              stand.placed.size >= 1024 &&
+              [...stand.placed.values()].every((p) => p.age >= 25)
+            );
+          },
           null,
           { timeout: 120000 },
         );
         const flythrough1024P95Ms = await hwPage.evaluate(async () => {
-          window.__worldBench.demoStart = performance.now();
+          window.__worldBench.demo();
+          if (!(window.__worldBench.demoStart > 0)) throw Error("Demo reel did not start");
           const dts = [];
+          let lastFrame = window.__worldBench.frames;
           let prev = performance.now();
-          for (let i = 0; i < 120; i++) {
+          while (dts.length < 120) {
             await new Promise(requestAnimationFrame);
-            const now = performance.now();
-            dts.push(now - prev);
-            prev = now;
+            if (window.__worldBench.frames > lastFrame) {
+              const now = performance.now();
+              dts.push(now - prev);
+              prev = now;
+              lastFrame = window.__worldBench.frames;
+            }
           }
           window.__worldBench.demoStart = 0;
           dts.sort((a, b) => a - b);
@@ -239,6 +335,7 @@ export async function verifyWorld(out, { captureStills = true } = {}) {
           clearingStep5YrSec,
           forestStep5YrSec,
           flythrough1024P95Ms,
+          ...domino,
         };
       } finally {
         await hwPage.close();
@@ -287,9 +384,13 @@ async function exercise(page, draw) {
   assert.ok(await page.evaluate(() => window.__worldBench.demoStart > 0));
   await tool("5", "Inspect");
   assert.equal(await page.evaluate(() => window.__worldBench.demoStart), 0);
+  const clickCenter = async () => {
+    const vp = page.viewportSize();
+    await page.mouse.click(vp.width / 2, vp.height / 2);
+  };
   const tree = await aim(0);
   assert.ok(Number.isInteger(tree));
-  await page.mouse.click(195, 422);
+  await clickCenter();
   const link = await page.getByText("Open in Tree Studio").getAttribute("href");
   const recipe = new URL(link, page.url()).searchParams.get("worldTree");
   assert.equal(new URLSearchParams(recipe).get("age"), "25");
@@ -298,7 +399,7 @@ async function exercise(page, draw) {
   assert.equal(await (await download).failure(), null);
   await tool("3", "Prune");
   const before = await page.evaluate((i) => window.__worldBench.renderer.treeDiagnostics()[2 * i], tree);
-  await page.mouse.click(195, 422);
+  await clickCenter();
   await page.waitForFunction(
     ([i, h]) => window.__worldBench.renderer.treeDiagnostics()[2 * i] < h,
     [tree, before],
@@ -312,7 +413,7 @@ async function exercise(page, draw) {
     view.pose({ position: [x + 7, y + 5, z], target: [x + 3, y, z] });
   }, recipe);
   await page.locator("footer label select").selectOption("studio");
-  await page.mouse.click(195, 422);
+  await clickCenter();
   await page.waitForFunction(() => window.__worldBench.stand.placed.size === 65);
   assert.equal(
     await page.evaluate(() => window.__worldBench.stand.trees[64].params.seed),
@@ -323,7 +424,8 @@ async function exercise(page, draw) {
   await page.waitForFunction(() => window.__worldBench.view.contacts.length > 0);
   await tool("1", "Fell");
   assert.ok(Number.isInteger(await aim(1)));
-  await page.mouse.click(195, 422);
+  await clickCenter();
+  await page.waitForFunction(() => typeof window.__worldBench.renderer.heroBendDegrees === "function");
   await page.waitForFunction(() => JSON.parse(window.__worldBench.renderer.fellingContactsJson()).length > 0);
   await page.waitForFunction(
     () => JSON.parse(window.__worldBench.renderer.fellingStatesJson())[0]?.state === "resting",

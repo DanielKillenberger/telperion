@@ -686,7 +686,6 @@ impl ForestRenderer {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl ForestRenderer {
     /// Largest current bend angle on the resident limbs supplied to the shaders.
     pub fn hero_bend_degrees(&self, index: usize) -> Option<f64> {
