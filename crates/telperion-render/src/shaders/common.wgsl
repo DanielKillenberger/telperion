@@ -49,6 +49,8 @@ struct Uniforms {
     /// The ellipsoid the crown's placements fill. `crown_centre.w` is 1 when a
     /// leaf is darkened by how deep in it stands, and 0 where there is no
     /// crown to be deep in - one leaf on its own is not an interior.
+    /// `crown_radii.w` is the share of the crown that is drawn, which is the
+    /// share of the sky it keeps from the floor under it: none in bare wood.
     crown_centre: vec4<f32>,
     crown_radii: vec4<f32>,
     /// The box the core quantised every leaf position against, which
@@ -298,10 +300,10 @@ fn relief_normal(n: vec3<f32>, world: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
 
 /// A lit stage's radiance on its way to the frame. The frame is a float
 /// picture and the one post pass rolls it into the display's range
-/// (`hdr_post.wgsl`), so nothing is toned here: radiance passes through,
-/// with only a negative channel clamped away.
+/// (`hdr_post.wgsl`), so nothing is toned here: radiance passes through
+/// as it is.
 fn tone(colour: vec3<f32>) -> vec3<f32> {
-    return max(colour, vec3<f32>(0.0));
+    return colour;
 }
 
 /// Two unrelated values in 0..1 from one identity, by integer hash. The

@@ -9,20 +9,24 @@ fn the_glow_is_gathered_at_a_quarter_and_never_at_nothing() {
 }
 
 #[test]
-fn the_clay_room_is_handed_through_and_a_plain_target_is_encoded_by_hand() {
+fn the_clay_room_is_handed_through_and_only_the_cinema_grade_darkens_the_corners() {
     let clay = Grade {
         exact: true,
         cinema: false,
     };
-    let srgb = wgpu::TextureFormat::Rgba8UnormSrgb;
-    assert_eq!(params((8, 8), 3, clay, srgb)[8..10], [0.0, 0.0]);
-    let plain = wgpu::TextureFormat::Bgra8Unorm;
+    assert_eq!(params((8, 8), 3, clay)[8..], [0.0; 4]);
     assert_eq!(
-        params((8, 8), 3, Grade::default(), plain)[8..10],
-        [1.0, 1.0]
+        params((8, 8), 3, Grade::default())[8..],
+        [1.0, 0.0, 0.0, 0.0]
     );
-    // Without the cinema grade nothing darkens the corners.
-    assert_eq!(params((8, 8), 3, Grade::default(), srgb)[10..], [0.0, 0.0]);
+    let cinema = Grade {
+        exact: false,
+        cinema: true,
+    };
+    assert_eq!(
+        params((8, 8), 3, cinema)[8..],
+        [1.0, CINEMA_VIGNETTE, 1.0, 0.0]
+    );
 }
 
 const SIZE: (u32, u32) = (256, 64);
@@ -34,8 +38,17 @@ type Patch = ([u32; 2], [f64; 3]);
 /// the frame as `grade` and brings back the row through its middle. Nothing
 /// where there is no adapter to draw on.
 fn finished(patches: &[Patch], grade: Grade) -> Option<Vec<[u8; 3]>> {
+    finished_in(crate::STILL_FORMAT, patches, grade)
+}
+
+/// `finished`, into a target of `format`.
+fn finished_in(
+    format: wgpu::TextureFormat,
+    patches: &[Patch],
+    grade: Grade,
+) -> Option<Vec<[u8; 3]>> {
     let gpu = pollster::block_on(Gpu::request(None)).ok()?;
-    let output = output(&gpu, crate::STILL_FORMAT, 1);
+    let output = output(&gpu, format, 1);
     let mut hdr = Hdr::new(&gpu, output);
     hdr.ready(&gpu, SIZE, grade);
     let frame = Frame::from_surface(&gpu, output, "post test", SIZE);
@@ -188,6 +201,25 @@ fn the_curve_holds_grey_neutral_and_rolls_bright_colour_toward_white_on_its_own_
     assert!(burning[0] >= burning[1]);
 }
 
+/// The look's saturation carries a bright orange's red past the display's
+/// brightest. Cut off there, the colour would lose the brightness that red
+/// held and turn toward yellow; drawn back toward its own grey it keeps
+/// both, which shows as a lighter blue: 187 where cutting off leaves 165
+/// (the curve worked by hand on radiance `[8, 4, 0.4]` and its own glow).
+#[test]
+fn a_colour_past_the_displays_brightest_is_drawn_toward_its_grey_not_cut_off() {
+    let Some(row) = finished(&[([0, 256], [8.0, 4.0, 0.4])], Grade::default()) else {
+        return;
+    };
+    let orange = row[128];
+    assert_eq!(orange[0], 255, "its red is the display's brightest");
+    assert!(
+        orange[2].abs_diff(187) <= 6,
+        "its brightness is held in the other two: {orange:?}"
+    );
+    assert!(orange[1] > orange[2] + 40, "and it is still orange");
+}
+
 #[test]
 fn the_clay_room_leaves_the_picture_exactly_as_it_was_drawn() {
     let clay = Grade {
@@ -215,4 +247,14 @@ fn the_clay_room_leaves_the_picture_exactly_as_it_was_drawn() {
         row[200], [255; 3],
         "what is over one is the display's white"
     );
+    // A target that does not encode takes the numbers as they were drawn.
+    let plain = wgpu::TextureFormat::Rgba8Unorm;
+    let drawn = finished_in(plain, &patches, clay).expect("the same adapter");
+    for (channel, level) in [51, 102, 153].into_iter().enumerate() {
+        assert!(
+            drawn[16][channel].abs_diff(level) <= 1,
+            "clay on a plain target: {:?}",
+            drawn[16]
+        );
+    }
 }

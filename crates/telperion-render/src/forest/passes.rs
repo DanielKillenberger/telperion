@@ -313,8 +313,8 @@ impl ForestRenderer {
         self.last_foliage_error = None;
         self.last_detail_error = None;
         self.frame_index = self.frame_index.wrapping_add(1);
-        self.hdr.ready(&self.gpu, viewport, self.grade());
         let scopes = self.gpu.scopes();
+        self.hdr.ready(&self.gpu, viewport, self.grade());
         let (veg_w, sel_w, shd_w, srf_w) = match timed {
             Some(t) => (
                 Some(t.vegetation),

@@ -155,13 +155,16 @@ pub(crate) fn write_tree_uniforms(
     view: View,
 ) -> crate::ibl::Key {
     let mut uniforms = build_uniforms(input, camera, viewport, light, view);
+    // Of the air the bake reads the glow and the valley's sky; the haze's
+    // distance and the ground's reach are the frame's alone.
+    let [glow, _, _, valley] = uniforms.atmosphere;
     let sky = [
         uniforms.sky_zenith,
         uniforms.sky_horizon,
         uniforms.ground_colour,
         uniforms.sun,
         uniforms.sun_direction,
-        uniforms.atmosphere,
+        [glow, 0.0, 0.0, valley],
     ];
     if input.mask {
         // The clay room unlit and black: nothing but the flowers shows.
@@ -223,9 +226,12 @@ fn build_uniforms(
     } else {
         input.leaf_reference
     };
+    // Bare wood keeps the crown's ellipsoid, which its own shading stands
+    // in, and none of its shade on the floor: no leaf is drawn over it.
+    let drawn = if view == View::Whole { 1.0 } else { 0.0 };
     let radii = inside.map_or([0.0; 4], |b| {
         let half = (b.max - b.min) * 0.5;
-        colour(half.x, half.y, half.z, 0.0)
+        colour(half.x, half.y, half.z, drawn)
     });
     let [wind, motion_trunk, motion_branch, mut motion_gust] =
         wind_uniforms(row, input.motion, input.wind_time, view);
@@ -631,7 +637,7 @@ mod tests {
             far: 100.0,
         };
         let light = crate::sun_light(&row, &[]);
-        let pack = |material: &MaterialParams| {
+        let pack = |material: &MaterialParams, crown: Option<Bounds>, view: View| {
             let input = FrameInput {
                 row: &row,
                 lighting: Default::default(),
@@ -644,7 +650,7 @@ mod tests {
                 section_roundness: 0.0,
                 leaf_radius: 0.0,
                 band_shares: &band_shares,
-                crown: None,
+                crown,
                 leaf_reference: Default::default(),
                 motion: Default::default(),
                 wind_time: 0.0,
@@ -656,18 +662,34 @@ mod tests {
                 wind_blend: 1.0,
                 emerge_coeff: 0.0,
             };
-            build_uniforms(&input, &camera, (320, 160), &light, View::Whole)
+            build_uniforms(&input, &camera, (320, 160), &light, view)
         };
-        let dormant = pack(&MaterialParams::default());
+        let dormant = pack(&MaterialParams::default(), None, View::Whole);
         assert_eq!(dormant.mature_radius, [0.0, 0.0, 0.0, 0.0]);
-        let active = pack(&MaterialParams {
-            mature_radius: 0.12,
-            mature_span: 0.08,
-            upper_bark_height: 4.5,
-            upper_bark_span: 2.5,
-            ..Default::default()
-        });
+        let active = pack(
+            &MaterialParams {
+                mature_radius: 0.12,
+                mature_span: 0.08,
+                upper_bark_height: 4.5,
+                upper_bark_span: 2.5,
+                ..Default::default()
+            },
+            None,
+            View::Whole,
+        );
         assert_eq!(active.mature_radius, [0.12, 0.08, 4.5, 2.5]);
+
+        // A crown shades the floor where it is drawn over it. Bare wood
+        // keeps the ellipsoid it stands in and none of that shade.
+        let crown = Some(Bounds {
+            min: Vec3::new(-2.0, 3.0, -2.0),
+            max: Vec3::new(2.0, 9.0, 2.0),
+        });
+        let whole = pack(&MaterialParams::default(), crown, View::Whole);
+        let bare = pack(&MaterialParams::default(), crown, View::Bare);
+        assert_eq!(whole.crown_radii, [2.0, 3.0, 2.0, 1.0]);
+        assert_eq!(bare.crown_radii, [2.0, 3.0, 2.0, 0.0]);
+        assert_eq!(dormant.crown_radii, [0.0; 4]);
 
         let module = naga::front::wgsl::parse_str(&crate::shaders::wood(false)).unwrap();
         let (_, ty) = module

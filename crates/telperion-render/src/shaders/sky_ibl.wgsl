@@ -55,10 +55,17 @@ fn sky(@builtin(global_invocation_id) id: vec3<u32>) {
     textureStore(bake_target, id.xy, id.z, vec4<f32>(radiance, 1.0));
 }
 
+/// What a gather brings back: the light from above the horizon and the
+/// light from below it, apart, since only the first is the sky's.
+struct Gathered {
+    sky: vec3<f32>,
+    ground: vec3<f32>,
+};
+
 /// The sharper level gathered through a power of the cosine about `axis`,
 /// its taps spread evenly over the lobe's solid angle, out to where it has
 /// fallen to a hundredth.
-fn gathered(axis: vec3<f32>, exponent: f32, taps: u32) -> vec3<f32> {
+fn gathered(axis: vec3<f32>, exponent: f32, taps: u32) -> Gathered {
     let reach = pow(0.01, 1.0 / exponent);
     // An orthonormal frame about the axis with no branch on which way it
     // leans (Duff and others, 2017).
@@ -67,7 +74,8 @@ fn gathered(axis: vec3<f32>, exponent: f32, taps: u32) -> vec3<f32> {
     let b = axis.x * axis.y * a;
     let tangent = vec3<f32>(1.0 + s * axis.x * axis.x * a, s * b, -s * axis.x);
     let bitangent = vec3<f32>(b, s + axis.y * axis.y * a, -axis.y);
-    var sum = vec3<f32>(0.0);
+    var sky = vec3<f32>(0.0);
+    var ground = vec3<f32>(0.0);
     var total = 0.0;
     for (var i = 0u; i < taps; i++) {
         let cosine = mix(1.0, reach, (f32(i) + 0.5) / f32(taps));
@@ -77,23 +85,28 @@ fn gathered(axis: vec3<f32>, exponent: f32, taps: u32) -> vec3<f32> {
             let turn = 6.2831855 * (f32(j) + 0.5) / f32(taps);
             let direction = axis * cosine
                 + (tangent * cos(turn) + bitangent * sin(turn)) * sine;
-            sum += textureSampleLevel(bake_source, bake_sampler, direction, 0.0).rgb * weight;
+            let tap = textureSampleLevel(bake_source, bake_sampler, direction, 0.0).rgb * weight;
+            let above = step(0.0, direction.y);
+            sky += tap * above;
+            ground += tap * (1.0 - above);
             total += weight;
         }
     }
-    return sum / total;
+    return Gathered(sky / total, ground / total);
 }
 
 /// One level gathered from a sharper one: the lobe of a surface as rough as
 /// the level's place in the chain, down to the plain cosine at full
 /// roughness, which is diffuse light.
 ///
-/// The diffuse level is balanced to the light the row states. A row's sun is
-/// set against a sky whose light on level ground is the mean of its zenith
-/// and its horizon, which is what makes a neutral floor neutral in full
-/// daylight (fn-228); the sky drawn is bluer overhead than that mean, so the
-/// level is scaled, a channel at a time, until a surface facing straight up
-/// takes exactly it. The cube gives that light its direction and no more.
+/// The diffuse level's sky is balanced to the light the row states. A row's
+/// sun is set against a sky whose light on level ground is the mean of its
+/// zenith and its horizon, which is what makes a neutral floor neutral in
+/// full daylight (fn-228); the sky drawn is bluer overhead than that mean,
+/// so the sky's share is scaled, a channel at a time, until a surface facing
+/// straight up takes exactly it. The cube gives that light its direction and
+/// no more. The ground's bounce is already of the stated sky and the sun,
+/// and is left as it is.
 @compute @workgroup_size(8, 8, 1)
 fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let size = textureDimensions(bake_target);
@@ -106,11 +119,12 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let exponent = max(2.0 / (alpha * alpha) - 2.0, 1.0);
     let diffuse = exponent <= 1.0;
     let taps = select(12u, 16u, diffuse);
-    var light = gathered(texel_direction(id, size), exponent, taps);
+    let round = gathered(texel_direction(id, size), exponent, taps);
+    var sky = round.sky;
     if (diffuse) {
         let stated = 0.5 * (u.sky_zenith.rgb + u.sky_horizon.rgb);
-        let overhead = gathered(vec3<f32>(0.0, 1.0, 0.0), exponent, taps);
-        light *= stated / max(overhead, vec3<f32>(1e-4));
+        let overhead = gathered(vec3<f32>(0.0, 1.0, 0.0), exponent, taps).sky;
+        sky *= stated / max(overhead, vec3<f32>(1e-4));
     }
-    textureStore(bake_target, id.xy, id.z, vec4<f32>(light, 1.0));
+    textureStore(bake_target, id.xy, id.z, vec4<f32>(sky + round.ground, 1.0));
 }

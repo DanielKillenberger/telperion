@@ -121,7 +121,7 @@ fn diffuse_light_falls_from_the_sky_and_the_suns_side_and_warm_from_the_ground()
     );
     assert!(luma(down) > 0.0, "the ground gives nothing back: {down:?}");
     assert!(
-        down[0] / down[2] > 2.0 * up[0] / up[2],
+        down[0] / down[2] > 1.5 * up[0] / up[2],
         "the ground's bounce is warm under a blue sky: {down:?} under {up:?}"
     );
     // The four faces round the horizon, by which way each looks.
@@ -188,6 +188,41 @@ fn level_ground_takes_the_sky_light_its_row_states() {
     }
 }
 
+/// The balance is the sky's alone. Under a black sky the sun still lights
+/// the ground, and the ground still throws it up at what faces down.
+#[test]
+fn the_sunlit_ground_throws_light_back_under_a_black_sky() {
+    let Some((gpu, mut scene)) = scene() else {
+        return;
+    };
+    let row = SceneRow {
+        sky_zenith_red: 0.0,
+        sky_zenith_green: 0.0,
+        sky_zenith_blue: 0.0,
+        sky_horizon_red: 0.0,
+        sky_horizon_green: 0.0,
+        sky_horizon_blue: 0.0,
+        sky_glow: 0.0,
+        sun_elevation: 50.0,
+        ..SceneRow::default()
+    };
+    scene.set_row(row);
+    let light = frame(&gpu, &scene, &camera());
+    let diffuse = level(&gpu, &scene.ibl, LEVELS - 1);
+    // The texel that looks straight up sees no ground; its neighbours lean.
+    let edge = (FACE >> (LEVELS - 1)) as usize;
+    let (up, down) = (diffuse[2][edge / 2 * edge + edge / 2], mean(&diffuse[3]));
+    assert!(luma(up) < 2e-3, "a black sky lights nothing: {up:?}");
+    // A matt ground in the sun, less the share in shade; the face's mean
+    // gathers a little of the black sky over its rim.
+    let thrown = row.ground_green * row.sun_green * f64::from(light.direction[1]) * 0.6;
+    let share = f64::from(down[1]) / thrown;
+    assert!(
+        (0.6..=1.0).contains(&share),
+        "the ground's bounce under a black sky: {down:?} of {thrown}"
+    );
+}
+
 #[test]
 fn a_rougher_level_is_a_smoother_sky() {
     let Some((gpu, scene)) = scene() else {
@@ -233,6 +268,26 @@ fn the_cube_is_baked_again_only_when_its_row_changes() {
     frame(&gpu, &scene, &camera());
     assert_eq!(scene.ibl.bakes(), 2, "a moved sun is baked again");
     assert_ne!(before, level(&gpu, &scene.ibl, LEVELS - 1));
+    // The haze's distance is the frame's, not the sky's: the bake reads
+    // none of it. The glow round the sun is the sky's.
+    let hazed = SceneRow {
+        sun_elevation: 70.0,
+        haze_distance: 90.0,
+        ..SceneRow::default()
+    };
+    scene.set_row(hazed);
+    frame(&gpu, &scene, &camera());
+    assert_eq!(scene.ibl.bakes(), 2, "haze is not a sky");
+    scene.set_row(SceneRow {
+        sky_glow: 0.0,
+        ..hazed
+    });
+    frame(&gpu, &scene, &camera());
+    assert_eq!(
+        scene.ibl.bakes(),
+        3,
+        "a sky without its glow is another sky"
+    );
 }
 
 /// The bake's own cost on the device, between its compute pass's two

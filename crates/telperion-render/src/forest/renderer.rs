@@ -642,6 +642,7 @@ impl ForestRenderer {
             self.near_shadow_state.invalidate();
             self.foliage_selector.invalidate();
             self.curve_arena.invalidate();
+            self.hdr.forget();
             if let Some(mirror) = self.reflection.as_mut() {
                 mirror.foliage.invalidate();
             }

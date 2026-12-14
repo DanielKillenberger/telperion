@@ -749,6 +749,7 @@ impl Renderer {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = None;
             self.wood.forget_targets();
             self.sun.forget();
+            self.hdr.forget();
             self.last_selection = None;
         }
         self.scene.lighting = if self.view == View::Whole {

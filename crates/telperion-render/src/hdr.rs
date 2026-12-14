@@ -198,6 +198,12 @@ impl Hdr {
         }
     }
 
+    /// Lets the picture go, so the next frame makes it again: what a frame
+    /// that failed on the device leaves behind is not drawn into twice.
+    pub(crate) fn forget(&mut self) {
+        self.targets = None;
+    }
+
     /// Stands the picture up for a frame of `size` finished as `grade`,
     /// making its textures again only when the size changed.
     pub(crate) fn ready(&mut self, gpu: &Gpu, size: (u32, u32), grade: Grade) {
@@ -209,7 +215,7 @@ impl Hdr {
         if targets.grade != grade {
             targets.grade = grade;
             for (step, buffer) in targets.params.iter().enumerate() {
-                let words = params(size, step, grade, self.output.format);
+                let words = params(size, step, grade);
                 gpu.queue
                     .write_buffer(buffer, 0, bytemuck::cast_slice(&words));
             }
@@ -253,7 +259,7 @@ impl Hdr {
                     mapped_at_creation: false,
                 },
             );
-            let words = self::params(size, step, grade, self.output.format);
+            let words = self::params(size, step, grade);
             gpu.queue
                 .write_buffer(&buffer, 0, bytemuck::cast_slice(&words));
             buffer
@@ -398,7 +404,7 @@ impl Hdr {
 
 /// One pass's uniform block (`PostParams`): the texel it steps by and the
 /// way it blurs, the light the glow is gathered with, and the grade.
-fn params(size: (u32, u32), step: usize, grade: Grade, format: wgpu::TextureFormat) -> [f32; 12] {
+fn params(size: (u32, u32), step: usize, grade: Grade) -> [f32; 12] {
     let inverse = |(w, h): (u32, u32)| [1.0 / w as f32, 1.0 / h as f32];
     let small = inverse(glow_size(size));
     let (texel, along) = match step {
@@ -423,9 +429,9 @@ fn params(size: (u32, u32), step: usize, grade: Grade, format: wgpu::TextureForm
         KNEE,
         strength,
         on(!grade.exact),
-        on(!format.is_srgb()),
         CINEMA_VIGNETTE * cinema,
         cinema,
+        0.0,
     ]
 }
 

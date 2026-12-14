@@ -21,7 +21,8 @@ const SOURCES: [u32; LEVELS as usize] = [0, 0, 1, 1];
 
 /// Everything of a frame's uniform block the baked scene depends on: the
 /// sky's two colours, the ground's, the sun and where it stands, and the
-/// air. A frame whose key matches the last bake's reads the cube as it is.
+/// air's glow and valley sky. A frame whose key matches the last bake's
+/// reads the cube as it is.
 pub(crate) type Key = [[f32; 4]; 6];
 
 /// The cube, what a lit pass samples it with, and the passes that write it.

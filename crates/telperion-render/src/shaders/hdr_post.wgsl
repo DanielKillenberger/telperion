@@ -10,7 +10,7 @@ struct PostParams {
     /// Exposure, glow threshold, glow knee, glow strength.
     light: vec4<f32>,
     /// How far the frame is tone mapped (nought is the clay room, exact),
-    /// whether the target wants sRGB written by hand, vignette, cinema grade.
+    /// vignette, cinema grade.
     grade: vec4<f32>,
 };
 
@@ -53,7 +53,7 @@ fn extract(in: PostVarying) -> @location(0) vec4<f32> {
     var total = 0.0;
     for (var i = 0u; i < 4u; i++) {
         let corner = vec2<f32>(f32(i & 1u), f32(i >> 1u)) * 2.0 - 1.0;
-        let tap = min(post_source(in.uv + corner * o), vec3<f32>(64.0));
+        let tap = clamp(post_source(in.uv + corner * o), vec3<f32>(0.0), vec3<f32>(64.0));
         let weight = 1.0 / (1.0 + post_luma(tap));
         sum += tap * weight;
         total += weight;
@@ -113,7 +113,9 @@ fn agx_curve(x: vec3<f32>) -> vec3<f32> {
         + 0.4298 * x2 + 0.1191 * x - 0.00232;
 }
 
-/// Linear radiance to linear display light in 0..1.
+/// Linear radiance to linear display light in 0..1. A colour the look
+/// carries past the display's brightest is drawn back toward its own grey
+/// until it fits, so its brightness and hue hold and no channel is cut off.
 fn agx(radiance: vec3<f32>) -> vec3<f32> {
     let inset = AGX_INSET * max(radiance, vec3<f32>(0.0));
     let stops = clamp(log2(max(inset, vec3<f32>(1e-10))), vec3<f32>(AGX_MIN_EV),
@@ -123,7 +125,11 @@ fn agx(radiance: vec3<f32>) -> vec3<f32> {
     let grey = post_luma(shaped);
     let look = grey + AGX_SATURATION * (shaped - grey);
     let display = AGX_OUTSET * look;
-    return pow(clamp(display, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(2.2));
+    let level = post_luma(display);
+    let peak = max(display.r, max(display.g, display.b));
+    let fit = clamp((1.0 - level) / max(peak - level, 1e-6), 0.0, 1.0);
+    let held = level + (display - level) * fit;
+    return pow(clamp(held, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(2.2));
 }
 
 /// The cinema grade (fn-393), over the display's own range: a gentle
@@ -139,13 +145,6 @@ fn cinema(colour: vec3<f32>, amount: f32) -> vec3<f32> {
         * (vec3<f32>(1.0) + vec3<f32>(0.048, 0.011, -0.045) * (warm * middle * amount));
 }
 
-/// What a target that does not encode sRGB itself has to be handed.
-fn srgb_encode(linear: vec3<f32>) -> vec3<f32> {
-    let low = linear * 12.92;
-    let high = 1.055 * pow(max(linear, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
-    return select(high, low, linear <= vec3<f32>(0.0031308));
-}
-
 /// The frame with its glow laid over it, tone mapped and graded.
 @fragment
 fn composite(in: PostVarying) -> @location(0) vec4<f32> {
@@ -154,12 +153,9 @@ fn composite(in: PostVarying) -> @location(0) vec4<f32> {
     if (params.grade.x > 0.0) {
         let glow = textureSampleLevel(glow_tex, post_sampler, in.uv, 0.0).rgb;
         colour = agx((scene + glow * params.light.w) * params.light.x);
-        colour = cinema(colour, params.grade.w);
+        colour = cinema(colour, params.grade.z);
         let d = in.uv - vec2<f32>(0.5);
-        colour *= 1.0 - params.grade.z * 2.0 * dot(d, d);
-    }
-    if (params.grade.y > 0.5) {
-        colour = srgb_encode(clamp(colour, vec3<f32>(0.0), vec3<f32>(1.0)));
+        colour *= 1.0 - params.grade.y * 2.0 * dot(d, d);
     }
     return vec4<f32>(colour, 1.0);
 }

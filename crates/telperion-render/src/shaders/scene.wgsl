@@ -84,7 +84,8 @@ fn ground_grain(place: vec2<f32>) -> f32 {
 /// ground: the crown's ellipsoid as the cosine-weighted solid angle it fills
 /// overhead, which is deepest at the trunk's foot and gone a few crown
 /// widths out. The sun's own shadow is the map's; this is only the sky's.
-/// A scene with no crown hides nothing.
+/// A scene with no crown hides nothing, and neither does a crown that is
+/// not drawn (`crown_radii.w`).
 fn crown_shade(world: vec3<f32>) -> f32 {
     let radii = u.crown_radii.xyz;
     if (min(radii.x, min(radii.y, radii.z)) <= 0.0) {
@@ -92,7 +93,7 @@ fn crown_shade(world: vec3<f32>) -> f32 {
     }
     let to = (u.crown_centre.xyz - world) / radii;
     let far = max(dot(to, to), 1.0);
-    return CROWN_SHADE * max(to.y, 0.0) / (far * sqrt(far));
+    return CROWN_SHADE * u.crown_radii.w * max(to.y, 0.0) / (far * sqrt(far));
 }
 
 /// How far the floor has faded into the horizon at a place: aerial haze over
