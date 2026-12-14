@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using UnrealBuildTool;
 
@@ -29,7 +30,10 @@ public class TelperionRuntime : ModuleRules
         // Support both in-repo development (crates/telperion-ffi/include) and
         // standalone packaged plugin layout (ThirdParty/Telperion/include).
         string PluginRoot = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", ".."));
-        string RepoRoot = Path.GetFullPath(Path.Combine(PluginRoot, "..", "..", ".."));
+        string EnvRepoRoot = Environment.GetEnvironmentVariable("TELPERION_REPO_ROOT");
+        string RepoRoot = !string.IsNullOrEmpty(EnvRepoRoot)
+            ? Path.GetFullPath(EnvRepoRoot)
+            : Path.GetFullPath(Path.Combine(PluginRoot, "..", "..", ".."));
         string ThirdPartyInclude = Path.Combine(PluginRoot, "ThirdParty", "Telperion", "include");
         string RepoInclude = Path.Combine(RepoRoot, "crates", "telperion-ffi", "include");
 
@@ -53,6 +57,7 @@ public class TelperionRuntime : ModuleRules
                 LibPath = Path.Combine(CargoRelease, "libtelperion_ffi.so");
             }
             PublicAdditionalLibraries.Add(LibPath);
+            PublicRuntimeLibraryPaths.Add(Path.GetDirectoryName(LibPath));
             RuntimeDependencies.Add("$(BinaryOutputDir)/libtelperion_ffi.so", LibPath);
         }
         else if (Target.Platform == UnrealTargetPlatform.Win64)
@@ -76,6 +81,7 @@ public class TelperionRuntime : ModuleRules
                 DylibPath = Path.Combine(CargoRelease, "libtelperion_ffi.dylib");
             }
             PublicAdditionalLibraries.Add(DylibPath);
+            PublicRuntimeLibraryPaths.Add(Path.GetDirectoryName(DylibPath));
             RuntimeDependencies.Add("$(BinaryOutputDir)/libtelperion_ffi.dylib", DylibPath);
         }
     }

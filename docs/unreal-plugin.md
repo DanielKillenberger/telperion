@@ -1,24 +1,24 @@
-# Telperion for Unreal Engine 5.4 / 5.5 (Arch / Omarchy Linux)
+# Telperion for Unreal Engine 5.4 – 5.9 (Arch / Omarchy Linux)
 
 Telperion ships a native zero-panic C99 library (`libtelperion_ffi.so`, `telperion_ffi.dll`, `libtelperion_ffi.dylib`) and an idiomatic UE5 C++ plugin (`plugins/unreal/Telperion/`) that brings incremental botanical growth, continuous 460-parameter species blending, and **always-physical cantilever limb dynamics** (wind, actor pushes, multi-hit axe chopping, branch severing, trunk felling above the buttress stump, and sloped-terrain branch bending) into Unreal Engine 5.
 
-## 1. Install Unreal Engine 5.5 on Arch / Omarchy Linux
+## 1. Install Unreal Engine 5.9 on Arch / Omarchy Linux
 
-Epic Games distributes an official precompiled native Linux build of Unreal Engine 5.5 (no Wine or building from source required):
+Epic Games distributes an official precompiled native Linux build of Unreal Engine 5.9 (no Wine or building from source required; the plugin is portable across UE 5.4–5.9):
 
-1. Install Vulkan and runtime prerequisites:
+1. Install Vulkan and build prerequisites (UE 5.9 bundles its own .NET SDK and Clang toolchain):
    ```bash
-   sudo pacman -S --needed vulkan-icd-loader vulkan-tools clang lld cmake dotnet-runtime-8.0
+   sudo pacman -S --needed vulkan-icd-loader vulkan-tools clang lld cmake
    ```
-2. Sign in to [unrealengine.com/en-US/linux](https://www.unrealengine.com/en-US/linux) (free Epic account) and download `Linux_Unreal_Engine_5.5.x.zip` (~25 GB).
+2. Sign in to [unrealengine.com/en-US/linux](https://www.unrealengine.com/en-US/linux) (free Epic account) and download `Linux_Unreal_Engine_5.9.0.zip`.
 3. Unpack it to a fast NVMe location:
    ```bash
-   mkdir -p ~/Engines/UE_5.5
-   unzip Linux_Unreal_Engine_5.5.*.zip -d ~/Engines/UE_5.5
+   mkdir -p ~/UnrealEngine/UE_5.9
+   unzip Linux_Unreal_Engine_5.9.*.zip -d ~/UnrealEngine/UE_5.9
    ```
 4. Launch the editor on Vulkan:
    ```bash
-   ~/Engines/UE_5.5/Engine/Binaries/Linux/UnrealEditor -vulkan
+   ~/UnrealEngine/UE_5.9/Engine/Binaries/Linux/UnrealEditor -vulkan
    ```
 
 ## 2. Build `libtelperion_ffi.so`
@@ -57,9 +57,16 @@ g++ -std=c++17 -O2 -Icrates/telperion-ffi/include \
       <YourUE5Project>/Plugins/Telperion/ThirdParty/Telperion/lib/Linux/
    ```
    (`TelperionRuntime.Build.cs` automatically resolves `Linux/libtelperion_ffi.so`, `Win64/telperion_ffi.dll`, or `Mac/libtelperion_ffi.dylib`.)
-3. Regenerate project files and build the editor target:
+3. Verify the plugin compiles standalone against Unreal Engine 5.9 with `RunUAT.sh BuildPlugin`:
    ```bash
-   ~/Engines/UE_5.5/Engine/Build/BatchFiles/Linux/Build.sh \
+   TELPERION_REPO_ROOT="$(pwd)" ~/UnrealEngine/UE_5.9/Engine/Build/BatchFiles/RunUAT.sh BuildPlugin \
+     -Plugin="$(pwd)/plugins/unreal/Telperion/Telperion.uplugin" \
+     -Package="/tmp/TelperionPluginPkg" \
+     -TargetPlatforms=Linux -Rocket
+   ```
+   Or regenerate project files and build your UE5 editor target:
+   ```bash
+   ~/UnrealEngine/UE_5.9/Engine/Build/BatchFiles/Linux/Build.sh \
      YourProjectEditor Linux Development \
      -Project="$(pwd)/YourProject.uproject" -WaitMutex
    ```

@@ -1,6 +1,6 @@
 # Result: telperion-unreal-plugin-phase1
 
-Always-physical limb dynamics (`R1`–`R3`), zero-panic C99 native FFI (`crates/telperion-ffi`), idiomatic Unreal Engine 5.4/5.5 C++ plugin (`plugins/unreal/Telperion/`), Linux UE5 guide (`docs/unreal-plugin.md`), and pure-stdlib Swiss Alpine LiDAR utility (`scripts/fetch-swissalti3d.py`) verified locally.
+Always-physical limb dynamics (`R1`–`R3`), zero-panic C99 native FFI (`crates/telperion-ffi`), idiomatic Unreal Engine 5.4–5.9 C++ plugin (`plugins/unreal/Telperion/`, compiler-verified against real UE 5.9.0 via `RunUAT.sh BuildPlugin`), Linux UE5 guide (`docs/unreal-plugin.md`), and pure-stdlib Swiss Alpine LiDAR utility (`scripts/fetch-swissalti3d.py`) verified locally.
 
 ## R1–R3: Always-Physical Core Extensions (measured)
 
@@ -27,9 +27,14 @@ Always-physical limb dynamics (`R1`–`R3`), zero-panic C99 native FFI (`crates/
   - `[3/4] Matched-Control Terrain & Impact OK: ground_bend=6.07 vs ctrl=0.95 deg (world_up_lift=+3.553 m, clearance=2.7612 vs -0.6826 m), impact_whip=7.01 vs ctrl=1.64 deg (downward_whip=-0.115 m, rebounded to 0.23 deg)`
   - `[4/4] Teardown OK. All C++ FFI smoke assertions PASSED.`
 
-## R6–R7: Unreal Engine 5.4/5.5 Plugin, Guide & swissALTI3D Utility
+## R6–R7: Unreal Engine 5.4–5.9 Plugin, Guide & swissALTI3D Utility
 
-- **UE5 plugin (`plugins/unreal/Telperion/`):** `Telperion.uplugin` JSON validated; UE5 is not installed on this build host, so UE5 plugin C++ sources (`TelperionRuntime.Build.cs`, `TelperionCoords.h`, `TelperionFFIWrappers.h`, `TelperionSubsystem`, `UTelperionTreeComponent`, `ATelperionTreeActor`) are verified by inspection and cross-family review rather than UBT compilation. The complete `UTelperionTreeComponent::FindNearestLimb` selection path (`0.01 cm` = `0.1 mm` floating-point exact deformed wood-vertex provenance match followed by `telperion_wind_pick_limb` full-profile fallback) was verified directly against `libtelperion_ffi.so` on the seed-42 age-14 oak: 120/120 exact matches (trunk `0` across all 101 stations `s = 0.00..1.00` including `0.22` and `0.95`, `wood vert 375 -> 0`, and boughs `1..6` at `s = 0.10, 0.50, 0.80`).
+- **UE5.9 plugin compilation (`plugins/unreal/Telperion/`):** `TELPERION_REPO_ROOT="$PWD" /home/daniel/UnrealEngine/UE_5.9/Engine/Build/BatchFiles/RunUAT.sh BuildPlugin -Plugin="$PWD/plugins/unreal/Telperion/Telperion.uplugin" -Package="/tmp/telperion_ue59_pkg" -TargetPlatforms=Linux -Rocket` succeeded with **0 errors and 0 warnings** (`ExitCode=0`, Clang 20.1.8 + UHT + UBT) across all three Linux targets:
+  - `UnrealEditor Linux Development` (`libUnrealEditor-TelperionRuntime.so`, `ldd` resolves `libtelperion_ffi.so` directly via `PublicRuntimeLibraryPaths` RPATH with no `LD_LIBRARY_PATH`)
+  - `UnrealGame Linux Development`
+  - `UnrealGame Linux Shipping`
+  `plugins/unreal/Telperion/Config/FilterPlugin.ini` includes `/ThirdParty/...` so packaged plugin builds preserve staged native headers/libraries without dirtying the repo.
+  The complete `UTelperionTreeComponent::FindNearestLimb` selection path (`0.01 cm` = `0.1 mm` floating-point exact deformed wood-vertex provenance match followed by `telperion_wind_pick_limb` full-profile fallback) was also verified directly against `libtelperion_ffi.so` on the seed-42 age-14 oak: 120/120 exact matches (trunk `0` across all 101 stations `s = 0.00..1.00` including `0.22` and `0.95`, `wood vert 375 -> 0`, and boughs `1..6` at `s = 0.10, 0.50, 0.80`).
 - **Swiss Alpine LiDAR utility (`scripts/fetch-swissalti3d.py`):**
   - `python3 -m py_compile scripts/fetch-swissalti3d.py` passed.
   - `python3 -m unittest -v scripts/test_fetch_swissalti3d.py`: 8/8 passed (presets, uncompressed/Deflate/LZW GeoTIFF decoding, multi-tile LV95 mosaicking with independent X/Y cell spacing & `NaN` uncovered-tile masking yielding 0 trees in missing tiles, deterministic spatially uniform `max_trees` subsampling across all 4 quadrants, 16-bit PNG + UE5 Z-scale & `origin_z_cm` / `ue5_local_z_cm` math, Alpine altitude/slope classification, full export pipeline).
@@ -49,6 +54,7 @@ Always-physical limb dynamics (`R1`–`R3`), zero-panic C99 native FFI (`crates/
 | `npm run typecheck` | Pass |
 | `npm test` (including updated `ci-key.test.mjs` & `gate.test.mjs`) | 52/52 files, 500/500 tests passed |
 | `python3 -m py_compile` + `unittest` (`fetch-swissalti3d.py`) | 8/8 passed + live 2-tile Lauterbrunnen STAC mosaic pass |
+| `RunUAT.sh BuildPlugin` against `/home/daniel/UnrealEngine/UE_5.9` (`Linux`) | Pass (`UnrealEditor` Dev, `UnrealGame` Dev & Shipping, 0 errors, `ExitCode=0`) |
 
 ## Cross-Family Review
 
@@ -57,4 +63,6 @@ Always-physical limb dynamics (`R1`–`R3`), zero-panic C99 native FFI (`crates/
 - Round 3 (`351877372fcdbded3b4b844e48a4dc9f5dc06f00`): full follow-up on Main Codex (`openai/gpt-6.3-astra`) -> `NEEDS_WORK` (3 findings: `S4`, `S10`, `S17`). All 3 fixed: truncated struck detached root geometry (`pivot`, `dir`, `inv_len`, `profile`, `pose`) at `cut_s` inside `WindSolver::isolate_limbs` / `telperion_wind_isolate_limbs` (`S4`, 0.0 deg bend for contacts behind the cut plane), exact full-profile `WindSolver::pick_limb` / `telperion_wind_pick_limb` + deformed wood-vertex provenance check in `UTelperionTreeComponent::FindNearestLimb` (`S10`), and exposed-collar advance + distal box reach in `branch_cut_solid` + unapplied-fracture guard in `UTelperionTreeComponent::HandlePendingFractures` (`S17`, limb 2 @ `0.00..0.02` cleanly severs real wood).
 - Round 4 (`3a858c360d23b9ac6bf37b16016b04c0eef5901f`): full follow-up on Main Codex (`openai/gpt-6.3-astra`) -> `NEEDS_WORK` (3 findings: `S4`, `S10`, `S18`). All 3 fixed: resolve single `effective_s` once in `apply_strike` (lifting trunk stump cuts to exact `y == stump_min` and advancing branch collar cuts to exposed collar) so `FractureEvent.chord_s`, `cut_point`, descendant selection, partitioning, and `isolate_limbs` agree exactly and remove `.min(0.98)` clamp (`S4`); clear negative ground-anchor marker via `pose.dir[3].abs()` when `isolate_limbs` clears `ground_anchor` so detached parent/child collars match to `< 1e-4 m` (`S18`); restrict `FindNearestLimb` wood-vertex override to `<= 2.5 mm` (`0.25 cm`) exact vertex match so general point queries use `telperion_wind_pick_limb` (11/11 exact across complete selection path, `S10`).
 - Round 5 (`6793cfd33c01302310bd4a5f718d18c62f3b75d2`): full follow-up on Main Codex (`openai/gpt-6.3-astra`) -> `NEEDS_WORK` (`S4` & `S18` resolved; 1 finding remaining: `S10`, 2.5 mm vertex override catching buried vertex 3427 1.34 mm from trunk 0 @ `s = 0.22`). Fixed by tightening `FindNearestLimb` vertex override to `0.01 cm` (`0.1 mm` floating-point coordinate-conversion tolerance), verified 120/120 exact (trunk 0 across all 101 stations `0.00..1.00`, wood vert 375, and boughs 1..6 @ `0.10, 0.50, 0.80`).
-- Round 6: Pending follow-up review on Main Codex (`openai/gpt-6.3-astra`).
+- Round 6 (`4478e5497a90a84f77cebfb40206ba5257fa4c8e`): full follow-up on Main Codex (`openai/gpt-6.3-astra`) -> `SHIP` (0 open findings).
+- Round 7 (`fe3212720c59fdad4b76074e4205a965bd59d33c`): `f32` bound-endpoint snap fix for newer `master` presets -> `SHIP` (0 open findings).
+- Round 8: Pending follow-up review of UE 5.9 `Telperion.uplugin` / `TelperionRuntime.Build.cs` / `docs/unreal-plugin.md` & verified `RunUAT.sh BuildPlugin` output on Main Codex (`openai/gpt-6.3-astra`).
