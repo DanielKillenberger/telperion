@@ -13,16 +13,26 @@ mod tessellate;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
 
+use pack::CurveJobGpu;
+pub(in crate::forest) use pack::FLAG_TRUNK_COLLARS;
 pub(crate) use pack::{
-    pack_detail_tree_curve, CurvePage, CurveSegmentGpu, CurveSpan, POINT_BYTES, SEGMENT_BYTES,
+    pack_detail_tree_curve, pack_tree_curve, CurvePage, CurvePointGpu, CurveSegmentGpu, CurveSpan,
+    POINT_BYTES, SEGMENT_BYTES,
 };
-use pack::{pack_tree_curve, CurveJobGpu, FLAG_TRUNK_COLLARS};
 
-use telperion_core::surface::{Curve, MAX_TRUNK_COLLARS};
+#[cfg(test)]
+use telperion_core::surface::Curve;
+use telperion_core::surface::MAX_TRUNK_COLLARS;
 
 use crate::{
     device::{Gpu, RenderError, Result},
-    forest::{gpu_table::ForestGpuTable, hero_pool::HeroPool, tree::ForestTree, ForestTier},
+    forest::{
+        arena::{fit, Slot},
+        gpu_table::ForestGpuTable,
+        hero_pool::HeroPool,
+        tree::ForestTree,
+        ForestTier,
+    },
     pass::aspect_of,
     select::frame::{pixels_per_metre, planes},
     Camera,
@@ -79,9 +89,8 @@ impl ForestCurveArena {
         arena
     }
 
-    /// Simplifies and packs `curve` for `tree_id` into the arena, creating a
-    /// new storage page when the current page would exceed `page_cap` or the
-    /// `u32` output prefix-sum segment bound.
+    /// Simplifies and packs `curve` for `tree_id` into the arena.
+    #[cfg(test)]
     pub(crate) fn push_curve(
         &mut self,
         tree_id: u32,
@@ -89,6 +98,19 @@ impl ForestCurveArena {
         full_wood: bool,
     ) -> Result<Option<CurveSpan>> {
         let (points, segments) = pack_tree_curve(curve, full_wood);
+        self.push_packed(tree_id, &points, &segments)
+    }
+
+    /// Places a packed curve for `tree_id` in the tightest hole a replaced
+    /// tree left, else at the end of a page under `page_cap` and the `u32`
+    /// output prefix-sum segment bound, else on a new page. The segments
+    /// index their own points from zero.
+    pub(crate) fn push_packed(
+        &mut self,
+        tree_id: u32,
+        points: &[CurvePointGpu],
+        segments: &[CurveSegmentGpu],
+    ) -> Result<Option<CurveSpan>> {
         if points.is_empty() || segments.is_empty() {
             return Ok(None);
         }
@@ -115,67 +137,78 @@ impl ForestCurveArena {
                 limit: seg_limit,
             });
         }
-
-        self.make_room(points.len(), segments.len());
-        let page_idx = (self.pages.len() - 1) as u32;
-        let page = self.pages.last_mut().unwrap();
-        let pt_base = page.points_cpu.len() as u32;
-        let first_segment = page.segments_cpu.len() as u32;
-        let segment_count = segments.len() as u32;
-
-        page.points_cpu.extend_from_slice(&points);
-        page.segments_cpu.reserve(segments.len());
-        for mut seg in segments {
-            seg.p0 += pt_base;
-            page.segments_cpu.push(seg);
-        }
-
-        Ok(Some(CurveSpan {
-            tree_id,
-            page: page_idx,
-            first_segment,
-            segment_count,
-        }))
+        Ok(Some(self.place(tree_id, points, segments, 0)))
     }
 
-    fn make_room(&mut self, points: usize, segments: usize) {
-        let needs_new_page = self.pages.last().is_none_or(|p| {
-            let next_p = p.points_cpu.len() as u64 + points as u64;
-            let next_s = p.segments_cpu.len() as u64 + segments as u64;
-            !p.points_cpu.is_empty()
-                && (next_p > u64::from(u32::MAX)
-                    || next_s > PAGE_SEGMENT_CEILING
-                    || next_p.saturating_mul(POINT_BYTES) > self.page_cap
-                    || next_s.saturating_mul(SEGMENT_BYTES) > self.page_cap)
-        });
-        if needs_new_page {
+    fn place(
+        &mut self,
+        tree_id: u32,
+        points: &[CurvePointGpu],
+        segments: &[CurveSegmentGpu],
+        from: u32,
+    ) -> CurveSpan {
+        let cap = (
+            (self.page_cap / POINT_BYTES).min(u64::from(u32::MAX)),
+            (self.page_cap / SEGMENT_BYTES).min(PAGE_SEGMENT_CEILING),
+        );
+        let pages = self.pages.iter().map(|p| (&p.points, &p.segments));
+        let (page, p, s) = fit(pages, (points.len(), segments.len()), cap).unwrap_or_else(|| {
             self.pages.push(CurvePage::new());
+            (self.pages.len() - 1, Slot::End, Slot::End)
+        });
+        let (first_segment, segment_count) = self.pages[page].place(p, s, points, segments, from);
+        CurveSpan {
+            tree_id,
+            page: page as u32,
+            first_segment,
+            segment_count,
         }
     }
 
     fn span_segments(&self, span: CurveSpan) -> &[CurveSegmentGpu] {
         let start = span.first_segment as usize;
-        &self.pages[span.page as usize].segments_cpu[start..start + span.segment_count as usize]
+        &self.pages[span.page as usize].segments.cpu[start..start + span.segment_count as usize]
     }
 
-    fn span_point_base(page: &CurvePage, segs: &[CurveSegmentGpu]) -> u32 {
+    /// The points a span's segments run over. `pack_tree_curve` emits any
+    /// trunk collar prefix slots immediately before `segs[0].p0`, followed
+    /// by runs in point order without gaps.
+    fn span_points(page: &CurvePage, segs: &[CurveSegmentGpu]) -> std::ops::Range<u32> {
         let first_p0 = segs[0].p0;
-        if (segs[0].flags & FLAG_TRUNK_COLLARS) != 0 && first_p0 > 0 {
-            let count = page.points_cpu[(first_p0 - 1) as usize][0].min(MAX_TRUNK_COLLARS as u32);
+        let base = if (segs[0].flags & FLAG_TRUNK_COLLARS) != 0 && first_p0 > 0 {
+            let count = page.points.cpu[(first_p0 - 1) as usize][0].min(MAX_TRUNK_COLLARS as u32);
             let prefix = count + 1;
             debug_assert!(first_p0 >= prefix);
             first_p0.saturating_sub(prefix)
         } else {
             first_p0
-        }
+        };
+        base..segs.last().unwrap().p0 + 2
     }
 
     pub(crate) fn packed_bytes(&self, span: CurveSpan) -> u64 {
         let page = &self.pages[span.page as usize];
-        let segs = self.span_segments(span);
-        let base = Self::span_point_base(page, segs);
-        let points = segs.last().unwrap().p0 + 2 - base;
-        u64::from(points) * POINT_BYTES + u64::from(span.segment_count) * SEGMENT_BYTES
+        let points = Self::span_points(page, self.span_segments(span));
+        u64::from(points.end - points.start) * POINT_BYTES
+            + u64::from(span.segment_count) * SEGMENT_BYTES
+    }
+
+    /// Returns a replaced tree's curve to its page for the next tree to reuse.
+    pub(crate) fn release(&mut self, span: CurveSpan) {
+        let page = &self.pages[span.page as usize];
+        let points = Self::span_points(page, self.span_segments(span));
+        let page = &mut self.pages[span.page as usize];
+        page.points.release(points);
+        page.segments
+            .release(span.first_segment..span.first_segment + span.segment_count);
+    }
+
+    /// Bytes held by holes: packed once, no longer referenced by a tree.
+    pub(crate) fn spare_bytes(&self) -> u64 {
+        self.pages
+            .iter()
+            .map(|p| p.points.spare() * POINT_BYTES + p.segments.spare() * SEGMENT_BYTES)
+            .sum()
     }
 
     pub(crate) fn compact<'a>(&mut self, spans: impl Iterator<Item = &'a mut CurveSpan>) {
@@ -184,22 +217,10 @@ impl ForestCurveArena {
         for span in spans {
             let src = &old[span.page as usize];
             let start = span.first_segment as usize;
-            let segs = &src.segments_cpu[start..start + span.segment_count as usize];
-            // pack_tree_curve emits any trunk collar prefix slots immediately before
-            // `segs[0].p0`, followed by runs in point order without gaps.
-            let base = Self::span_point_base(src, segs);
-            let points = &src.points_cpu[base as usize..segs.last().unwrap().p0 as usize + 2];
-            self.make_room(points.len(), segs.len());
-            span.page = (self.pages.len() - 1) as u32;
-            let dst = self.pages.last_mut().unwrap();
-            span.first_segment = dst.segments_cpu.len() as u32;
-            let next = dst.points_cpu.len() as u32;
-            dst.points_cpu.extend_from_slice(points);
-            dst.segments_cpu
-                .extend(segs.iter().map(|s| CurveSegmentGpu {
-                    p0: s.p0 - base + next,
-                    ..*s
-                }));
+            let segs = &src.segments.cpu[start..start + span.segment_count as usize];
+            let points = Self::span_points(src, segs);
+            let moved = &src.points.cpu[points.start as usize..points.end as usize];
+            *span = self.place(span.tree_id, moved, segs, points.start);
         }
     }
 

@@ -1,0 +1,2 @@
+13 Dec 2026 — Initial tune sheet failed at GPU device creation with “Parent device is lost” after a stale binary rejected the new identity. Cost so far about 20 seconds. Check the completed build and adapter before drawing.
+13 Dec 2026 — Native stills repeatedly hit NVIDIA 620.85.02 NV_ERR_STATE_IN_USE despite serialization. About two minutes of diagnosis and supplementary software capture. The host supplied a working per-process workaround, VK_LOADER_LAYERS_DISABLE=~implicit~ WGPU_BACKEND=vulkan inside the lock. No driver or service changes.

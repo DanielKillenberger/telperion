@@ -14,13 +14,17 @@
 //! is `git log -- crates/telperion-core/tests/catalogue_identity.rs`.
 use telperion_core::{blend, params, presets::Preset, Family};
 
-const PRESETS: [Preset; 8] = [
+const PRESETS: [Preset; 12] = [
     Preset::Ordinary,
     Preset::OregonWhiteOak,
     Preset::NorwaySpruce,
+    Preset::ScotsPine,
+    Preset::JapaneseMaple,
     Preset::EuropeanBeech,
     Preset::SilverBirch,
+    Preset::WeepingWillow,
     Preset::DatePalm,
+    Preset::YoshinoCherry,
     Preset::Telperion,
     Preset::Laurelin,
 ];
@@ -73,7 +77,8 @@ fn every_preset_is_the_family_it_was() {
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
-        10_275_201_574_052_662_292,
+        // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
+        14_019_790_176_856_646_953,
         "{}",
         digest(&text)
     );
@@ -149,7 +154,8 @@ fn every_walk_is_the_walk_it_was() {
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
-        13_220_119_826_820_920_391,
+        // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
+        2_351_124_298_764_447_708,
         "{}",
         digest(&text)
     );
@@ -293,4 +299,33 @@ fn a_rosette_divergence_is_one_turn() {
         let refused = format!("{:?}", f.validate());
         assert!(refused.contains("rosette divergence"), "{bad}: {refused}");
     }
+}
+
+#[test]
+fn scots_pine_has_a_stable_botanical_identity() {
+    let pine = Preset::from_id("scots-pine").unwrap();
+    assert_eq!(pine, Preset::ScotsPine);
+    assert_eq!(pine.profile_id(), Some("scots-pine"));
+    assert!(params::CATALOGUE.contains(&(9, "scots-pine", "Scots pine", "Pinus sylvestris")));
+}
+
+#[test]
+fn japanese_maple_has_a_stable_botanical_identity() {
+    let maple = Preset::from_id("japanese-maple").unwrap();
+    assert_eq!(maple, Preset::JapaneseMaple);
+    assert_eq!(maple.profile_id(), Some("japanese-maple"));
+    assert!(params::CATALOGUE.contains(&(11, "japanese-maple", "Japanese maple", "Acer palmatum")));
+}
+
+#[test]
+fn weeping_willow_has_a_stable_botanical_identity() {
+    let willow = Preset::from_id("weeping-willow").unwrap();
+    assert_eq!(willow, Preset::WeepingWillow);
+    assert_eq!(willow.profile_id(), Some("weeping-willow"));
+    assert!(params::CATALOGUE.contains(&(
+        10,
+        "weeping-willow",
+        "Weeping willow",
+        "Salix babylonica"
+    )));
 }

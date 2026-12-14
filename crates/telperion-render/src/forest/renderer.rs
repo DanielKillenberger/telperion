@@ -38,6 +38,19 @@ use crate::{
 #[cfg(not(target_arch = "wasm32"))]
 use crate::{Frame, FrameStats, Still};
 
+/// The shared stores of forest `$forest`, borrowed apart from its other fields.
+macro_rules! arenas {
+    ($forest:expr) => {
+        crate::forest::tree::Arenas {
+            curve: &mut $forest.curve_arena,
+            wood: &mut $forest.wood_arena,
+            foliage: &mut $forest.foliage_arena,
+            table: &mut $forest.gpu_table,
+        }
+    };
+}
+pub(super) use arenas;
+
 /// Per-frame statistics reported by `ForestRenderer::draw` and `draw_timed`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ForestStats {
@@ -104,6 +117,8 @@ pub struct ForestRenderer {
     wind_active: bool,
     /// World-space spheres pressing on the forest (`set_contacts`).
     pub(super) contacts: Vec<Contact>,
+    /// The trees that have been cut and their falls (`felling`).
+    pub(super) felling: super::felling::Fellings,
     pub(super) revision: u64,
     surface: Surface,
     pub(super) frame_failed: Arc<Mutex<Option<String>>>,
@@ -125,7 +140,6 @@ pub struct ForestRenderer {
     pub(super) post: Option<CinemaPost>,
     pub(super) post_pipelines: Option<PostPipelines>,
     pub(super) live_bytes: u64,
-    pub(super) dead_bytes: u64,
     pub(super) compactions: u32,
     /// Full Hero meshes refined off the render thread for streamed trees,
     /// waiting for their budgeted upload (R3).
@@ -203,6 +217,7 @@ impl ForestRenderer {
             wind_revision: 0,
             wind_active: false,
             contacts: Vec::new(),
+            felling: Default::default(),
             revision: 0,
             surface,
             frame_failed: Arc::default(),
@@ -218,7 +233,6 @@ impl ForestRenderer {
             post: None,
             post_pipelines: None,
             live_bytes: 0,
-            dead_bytes: 0,
             compactions: 0,
             replaced_hero: false,
             pending_heroes: Vec::new(),
@@ -375,8 +389,29 @@ impl ForestRenderer {
         hero_source: HeroSource,
         blade: crate::material_atlas::Anatomy,
     ) -> Result<usize> {
+        let tree_id = self.next_tree_id()?;
+        let assignment = self
+            .atlas
+            .assign(&self.gpu, &family.drawn_material(), blade, None)?;
+        let tree = ForestTree::pack(
+            &self.gpu,
+            tree_id,
+            mesh,
+            family,
+            placement,
+            self.policy.mid_prefix,
+            hero_source,
+            arenas!(self),
+            assignment.layers,
+            blade,
+        )?;
+        Ok(self.admit(tree, assignment))
+    }
+
+    /// The id the next tree takes, refused by name past what a table holds.
+    pub(super) fn next_tree_id(&self) -> Result<u32> {
         let index = self.trees.len();
-        let tree_id = u32::try_from(index).map_err(|_| crate::device::RenderError::Oversize {
+        u32::try_from(index).map_err(|_| crate::device::RenderError::Oversize {
             buffer: "forest trees",
             bytes: (index as u64).saturating_mul(112),
             limit: self
@@ -385,24 +420,16 @@ impl ForestRenderer {
                 .limits()
                 .max_storage_buffer_binding_size
                 .min(self.gpu.device.limits().max_buffer_size),
-        })?;
-        let assignment = self
-            .atlas
-            .assign(&self.gpu, &family.drawn_material(), blade, None)?;
-        let mut tree = ForestTree::pack(
-            &self.gpu,
-            tree_id,
-            mesh,
-            family,
-            placement,
-            self.policy.mid_prefix,
-            hero_source,
-            &mut self.curve_arena,
-            &mut self.wood_arena,
-            &mut self.foliage_arena,
-            &mut self.gpu_table,
-            assignment.layers,
-        )?;
+        })
+    }
+
+    /// Takes a placed tree into the forest and returns its index.
+    pub(super) fn admit(
+        &mut self,
+        mut tree: ForestTree,
+        assignment: crate::material_atlas::Assignment,
+    ) -> usize {
+        let index = self.trees.len();
         if self.atlas.commit(&self.gpu, assignment) {
             self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);
         }
@@ -434,15 +461,15 @@ impl ForestRenderer {
         self.shadow_state.invalidate();
         self.near_shadow_state.invalidate();
         self.foliage_selector.invalidate();
-        Ok(index)
+        index
     }
 
     /// Removes all placed trees, clears arenas and the Hero pool, and invalidates shadows.
     pub fn clear(&mut self) {
         self.live_bytes = 0;
-        self.dead_bytes = 0;
         self.compactions = 0;
         self.trees.clear();
+        self.clear_felling();
         self.atlas.clear(&self.gpu);
         self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);
         self.wood_arena.clear();
@@ -559,7 +586,7 @@ impl ForestRenderer {
         let mut hero_updated = false;
         for slot in self.hero_pool.slots_mut() {
             if let Some(tree) = self.trees.get(slot.tree_id) {
-                let contacts = &self.contacts;
+                let contacts = self.felling.pressing(slot.tree_id, &self.contacts);
                 if tree.update_hero_wind(slot, &self.gpu, &world_row, seconds, next_rev, contacts) {
                     hero_updated = true;
                 }

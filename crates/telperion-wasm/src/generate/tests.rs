@@ -155,8 +155,9 @@ fn the_field_request_selects_the_limb_order_and_defaults_to_the_family() {
 /// leaves through the main binding, or is refused by name where it has no
 /// engine species (fn-198); a failure names the entry and the preset. A
 /// preset that grows no flowers hands empty organ slots and a null organ
-/// reference, and only Telperion and Laurelin flower (fn-294 R1, read here
-/// so no preset is built twice; host, fn-304 ruling 3).
+/// reference, and only the Yoshino cherry, Telperion and Laurelin flower
+/// (fn-294 R1, read here so no preset is built twice; host, fn-304 ruling 3;
+/// species-yoshino-cherry added the cherry).
 #[test]
 fn every_shipped_preset_builds_through_the_main_entry() {
     let mut flowering = Vec::new();
@@ -183,7 +184,7 @@ fn every_shipped_preset_builds_through_the_main_entry() {
 }
 
 /// The shipped presets the pipeline grows flowers for.
-const FLOWERING: [&str; 2] = ["telperion", "laurelin"];
+const FLOWERING: [&str; 3] = ["yoshino-cherry", "telperion", "laurelin"];
 
 /// The metadata counts the wood's chunks and the accessor hands each one's
 /// positions, oct normals and indices whole, and nothing past the last.

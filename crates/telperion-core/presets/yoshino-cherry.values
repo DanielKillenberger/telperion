@@ -1,0 +1,237 @@
+# Yoshino cherry, Prunus × yedoensis (Somei-yoshino).
+#
+# What the species is fitted to, from its pages at the NC State Extension
+# Gardener Plant Toolbox (NCSU), Oregon State Landscape Plants (OSU) and
+# Wikipedia: a fast-growing tree 5 to 12 m tall (Wikipedia; NCSU 30 to 40 ft
+# tall and 20 to 50 ft wide), habit "Arching, Open, Rounded, Spreading, Vase"
+# (NCSU), "Glossy bark with prominent horizontal lenticels" (NCSU), elliptic
+# serrate leaves 6 to 15 cm by 4 to 7 cm (Wikipedia; about 12 cm, OSU), and
+# five-petalled white to pale pink flowers 3 to 3.5 cm across in clusters of
+# five or six, open before the leaves.
+#
+# Tuned with `tune`: session yoshino, iteration 8 (species-yoshino-cherry).
+# Form, canopy, leaf, material, bloom and root rows are fitted by eye on GPU
+# stills at seeds 42, 1, 2 and 3; the four `/traits/wood` rows are cited.
+
+# The age the harness opens the tree at; the engine grows the tree to it.
+/age = 40.0
+
+# A low-forking vase: the bole clears about a fifth of the height, then
+# limbs leave at a narrow angle and keep ascending (`limbLift`, a young
+# lateral's elevation of 63 degrees) while their ends run out level and a
+# little below it (`lateralPitchHi`), which is the arching, spreading top.
+# Apical control is low and gives way wholly with height (`apicalRelax`,
+# #219) and the leader aborts about one year in five, so no stem stays a
+# pole and the crown is wider than tall: 7.2 m by 8.8 m at 40, the mean of
+# four seeds. Shoots of 0.7 m a year at most keep the sprays dense; 0.9 m
+# drew thin tiered plates that read as a pine. Buds stand 2/5 round the
+# shoot.
+/radii/trunkRadius = 0.018
+/traits/form/heightScale = 32.0
+/traits/form/shootMaxM = 0.7
+/traits/form/apicalControl = 0.15
+/traits/form/branchReadiness = 2.0
+/traits/form/paStepBranch = 0.315
+/traits/form/paAgingRate = 0.0047
+/traits/form/insertionRad = 0.55
+/traits/form/insertionPaSlope = 0.35
+/traits/form/lateralAngleTarget = 1.1
+/traits/form/lateralPitchHi = -0.06
+/traits/form/tropism = 0.3
+/traits/form/tropismHi = 0.05
+/traits/form/phototropism = 0.26
+/traits/form/wanderRadPerM = 0.45
+/traits/form/wanderHi = 0.88
+/traits/form/sympodialAbort = 0.22
+/traits/form/phyllotaxisRad = 2.51327412
+/traits/form/acrotonyStart = 0.52
+/traits/form/lateralPlanarity = 0.0
+/traits/form/crownClearFrac = 0.22
+/traits/form/budStockPerM = 60.0
+/traits/form/budDecayRate = 0.025
+/traits/form/fineShootLeafM2 = 0.045
+/traits/form/twigDroopLo = 0.15
+/traits/form/twigDroopHi = 0.5
+/traits/form/twigReachM = 0.78
+/traits/form/twigPlagiotropy = 0.34
+/traits/form/twigLightSeek = 0.72
+/traits/form/twigForkProb = 0.9
+/traits/form/limbLift = 0.12
+/traits/form/apicalRelax = 1.0
+
+# The cited rows, and no other physiology row moved: the rest are the default
+# family's, because no measurement of this species was found for them.
+# rhoDry and moeGpa: USDA Forest Products Laboratory, Wood Handbook
+# (FPL-GTR-190, 2010), Table 5-3a, black cherry (Prunus serotina), green:
+# specific gravity 0.47, modulus of elasticity 9,000 MPa. A congener; UF/IFAS
+# ST523 gives Prunus x yedoensis "Wood specific gravity: unknown".
+# sapwoodRings: Nocetti, Brunetti, Ducci, Romagnoli, Rozenberg and Santi
+# (2012), BioResources 7(3), 3160-3174, on 71 twenty-year-old Prunus avium:
+# "the number of sapwood rings (on average 10 rings, quite constant over
+# sites, clones, and trees)". A congener.
+# Leaf mass per area (`lmaC`) decides this tree's size more than any form row
+# (0.0315 kgC/m2 grew an earlier form of this table to 8.9 m by 10.1 m with
+# 240 m2 of leaf, against 7.5 m by 7.4 m and 91 m2) and stays at the default
+# 0.04615 until a measured value for the species is cited.
+/traits/wood/rhoDry = 470.0
+/traits/wood/moeGpa = 9.0
+/traits/wood/sapwoodRingsLo = 10.0
+/traits/wood/sapwoodRingsHi = 10.0
+
+# Surface roots ride out from a slight flare, as an old cherry's do; the
+# buttress is subtle, not fluted.
+/surface/flareRadius = 1.6
+/surface/flareFalloff = 0.016
+/traits/roots/plate = 0.7
+/traits/roots/count = 6.0
+/traits/roots/buttress = 0.5
+/traits/roots/exposure = 0.3
+/traits/roots/sinuosity = 0.9
+/traits/roots/forking = 0.4
+
+# An elliptic blade 10.5 cm by 5.5 cm on a 2.2 cm stalk, widest just below
+# the middle, rounded at the base and drawn out to an acuminate tip. Eight
+# shallow notches a margin stand for the serration: the lobe rows cut
+# symmetric scallops, not forward-pointing teeth.
+/element/connectorLength = 0.022
+/element/length = 0.105
+/element/width = 0.055
+/element/widestAt = 0.46
+/element/baseFullness = 0.35
+/element/tipSharpness = 1.7
+/element/lobeCount = 8
+/element/lobeDepth = 0.07
+/element/axialSegments = 32
+
+# Leaves spiral 2/5 round the shoot and hang a little under it.
+/canopy/shootRadius = 0.007
+/canopy/divergence = 144.0
+/canopy/outward = 0.3
+/canopy/upward = -0.12
+/canopy/forwardLean = 0.3
+/canopy/scatter = 30.0
+/canopy/sizeVariation = 0.25
+
+# Vivid green above and paler beneath, turning yellow-gold as it dies.
+/material/leafFrontRed = 0.04
+/material/leafFrontGreen = 0.095
+/material/leafFrontBlue = 0.022
+/material/leafBackRed = 0.07
+/material/leafBackGreen = 0.125
+/material/leafBackBlue = 0.048
+/material/leafDeadRed = 0.9
+/material/leafDeadGreen = 0.55
+/material/leafDeadBlue = 0.02
+/material/hueRangeLow = -0.025
+/material/hueRangeHigh = 0.025
+/material/interiorDarkening = 0.45
+/material/veinScale = 9.0
+/material/veinContrast = 0.55
+/material/transmissionStrength = 0.6
+/material/transmissionRed = 0.2
+/material/transmissionGreen = 0.45
+/material/transmissionBlue = 0.07
+/material/thickness = 0.5
+/material/marginWidth = 0.05
+/material/marginRed = 0.02
+/material/marginGreen = 0.03
+/material/marginBlue = 0.006
+/material/cuticleGloss = 0.3
+
+# Pale pink petals, pinker on the back and deep pink at the eye, where the
+# stamens stand.
+/material/bloomFrontRed = 0.86
+/material/bloomFrontGreen = 0.74
+/material/bloomFrontBlue = 0.77
+/material/bloomBackRed = 0.84
+/material/bloomBackGreen = 0.66
+/material/bloomBackBlue = 0.7
+/material/bloomEyeRed = 0.62
+/material/bloomEyeGreen = 0.2
+/material/bloomEyeBlue = 0.28
+/material/bloomEyeShare = 0.22
+
+# Smooth, glossy, dark grey-brown bark with almost no furrow, banded with
+# long tan lenticel dashes (22 rows a metre, the longest 7 cm) and a few
+# strips peeled to coppery inner bark; young wood is a darker red-brown.
+# Only wood past 20 cm in radius, the foot of an old trunk, turns to the
+# darker, rougher mature bark, so the bole at breast height keeps its bands
+# at 40.
+/material/barkRed = 0.06
+/material/barkGreen = 0.047
+/material/barkBlue = 0.042
+/material/barkRoughness = 0.62
+/material/shootRed = 0.07
+/material/shootGreen = 0.04
+/material/shootBlue = 0.032
+/material/shootRadius = 0.012
+/material/matureRed = 0.045
+/material/matureGreen = 0.037
+/material/matureBlue = 0.033
+/material/matureFurrowStrength = 0.7
+/material/matureRadius = 0.2
+/material/matureSpan = 0.1
+/material/ridgeScale = 0.045
+/material/plateScale = 0.14
+/material/furrowStrength = 0.12
+/material/roughnessDetail = 0.1
+/material/fissureRed = -0.05
+/material/fissureGreen = -0.045
+/material/fissureBlue = -0.04
+/material/fissureStrength = 0.8
+/material/crestRed = 0.05
+/material/crestGreen = 0.045
+/material/crestBlue = 0.04
+/material/crestStrength = 0.35
+/material/barkMottleScale = 0.3
+/material/barkMottleStrength = 0.15
+/material/cavityStrength = 0.4
+/material/plateCellScale = 0.05
+/material/plateDome = 0.2
+/material/plateEdgeLift = 0.2
+/material/plateIdentity = 0.3
+/material/directionalOcclusion = 0.6
+/material/depthStrength = 0.4
+/material/lenticelDensity = 22.0
+/material/lenticelLength = 0.07
+/material/lenticelStrength = 0.85
+/material/lenticelTint = 0.6
+/material/peelCurl = 0.12
+/material/peelRed = 0.14
+/material/peelGreen = 0.07
+/material/peelBlue = 0.045
+/material/barkReflectance = 0.05
+/material/barkGrainScale = 0.002
+/material/barkGrainStrength = 0.15
+
+# A nodding umbel of five flowers on 2.2 cm stalks: five petals 1.5 cm long
+# with the notched tip of #217 (`petalNotch`), about 3.3 cm across when open,
+# round twenty stamens. The window opens a quarter of the way into the year
+# and is short, the florets nearly together, as a clone's are.
+/bloom/florets = 5.0
+/bloom/rachis = 0.008
+/bloom/droop = 0.5
+/bloom/pedicel = 0.022
+/bloom/spread = 50.0
+/bloom/open = 68.0
+/bloom/petalLength = 0.015
+/bloom/petalWidth = 0.012
+/bloom/petalWidest = 0.62
+/bloom/petalCup = 0.3
+/bloom/petalCurl = 0.1
+/bloom/petalNotch = 0.14
+/bloom/stamens = 20.0
+/bloom/stamenWidth = 0.0005
+/bloom/scatter = 0.12
+/bloom/opens = 0.23
+/bloom/lasts = 0.06
+/bloom/stagger = 0.3
+
+# Flowering has no natural switch yet: the legendary group is on only to
+# state the share of twig tips that flower, every one of them, and none of
+# its other rows moves. Two limits stand (species-yoshino-cherry, RESULT.md):
+# a drawn tree takes no season, so the blossom stands among the summer
+# leaves, and blossom seats only at the tips of the realized twigs, about
+# 900 umbels on this tree where a Yoshino wreathes every branchlet.
+/supernatural/enabled = true
+/supernatural/flowering/age14 = 1.0

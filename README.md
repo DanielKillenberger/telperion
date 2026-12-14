@@ -30,7 +30,7 @@ engine.release(); // returned arrays are owned copies and remain usable
 engine.dispose();
 ```
 
-`ORDINARY`, `TELPERION` and `LAURELIN` come from Rust preset metadata. Parameters define the family; the seed selects a specimen. `PRESETS` contains all eight shipped presets; `TWO_TREES` contains Telperion and Laurelin. The npm package ships this engine-agnostic generator (`telperion.wasm`, `telperion/presets`, `telperion/field`, `telperion/field/voxelize`) with no runtime dependencies, and beside it one optional adapter, `telperion/three`, whose only dependency is Three.js as an optional peer. The reference WebGPU renderer and apps live in the [repository workspace](#build-and-develop). The native core uses pinned `libm` and `slotmap`; its optional `json` feature supplies the wire schema used by the Wasm binding.
+`ORDINARY`, `TELPERION` and `LAURELIN` come from Rust preset metadata. Parameters define the family; the seed selects a specimen. `PRESETS` contains all twelve shipped presets; `TWO_TREES` contains Telperion and Laurelin. The npm package ships this engine-agnostic generator (`telperion.wasm`, `telperion/presets`, `telperion/field`, `telperion/field/voxelize`) with no runtime dependencies, and beside it one optional adapter, `telperion/three`, whose only dependency is Three.js as an optional peer. The reference WebGPU renderer and apps live in the [repository workspace](#build-and-develop). The native core uses pinned `libm` and `slotmap`; its optional `json` feature supplies the wire schema used by the Wasm binding.
 
 For a block-based consumer, request occupancy read out to a grid, without constructing a wood surface or transferring render buffers:
 
@@ -369,7 +369,10 @@ git archive 1922505a8a396d73b335974eabf6a9faf33ccd62 .flow/evidence experiments/
 The viewer's species selector exposes every shipped preset: Oregon white oak
 (`oregon-white-oak`, *Quercus garryana*), Norway spruce (`norway-spruce`,
 *Picea abies*), European beech (`european-beech`), silver birch
-(`silver-birch`) and date palm (`date-palm`), alongside Ordinary, Telperion
+(`silver-birch`), date palm (`date-palm`), Yoshino cherry
+(`yoshino-cherry`, *Prunus × yedoensis*), Scots pine (`scots-pine`,
+*Pinus sylvestris*), weeping willow (`weeping-willow`, *Salix babylonica*)
+and Japanese maple (`japanese-maple`, *Acer palmatum*), alongside Ordinary, Telperion
 and Laurelin. Choose species independently of the unsigned
 32-bit specimen seed; changing species preserves the seed. Within a stated generator revision and backend, family
 parameters and seed identify the specimen; generated output may change as the
