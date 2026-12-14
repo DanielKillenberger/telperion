@@ -412,8 +412,9 @@ mod tests {
         let mut family = Family::default();
         family.age = 6.;
         let mesh = mesh::drawn(&family).unwrap();
-        let pair = 2_796_200;
-        assert_eq!(forest.gpu_bytes().material_atlas, 2 * pair);
+        let bark = 11_184_808;
+        let leaf = 2_796_200;
+        assert_eq!(forest.gpu_bytes().material_atlas, bark + leaf);
         forest.add_tree_streaming(&mesh, &family, place(0)).unwrap();
         family.material.bark_red += 0.01;
         let bytes = crate::forest::wire::encode_tree_mesh(&mesh).unwrap();
@@ -422,14 +423,14 @@ mod tests {
             .add_streamed(&decoded, &family, place(1), blade, false)
             .unwrap();
         assert_eq!(forest.trees[1].atlas_layers, [0, 0]);
-        assert_eq!(forest.gpu_bytes().material_atlas, 2 * pair);
+        assert_eq!(forest.gpu_bytes().material_atlas, bark + leaf);
         family.material.ridge_scale += 0.01;
         forest
             .update_tree_streaming(1, &mesh, &family, place(1))
             .unwrap();
         assert_eq!(forest.trees[1].atlas_layers, [1, 0]);
         assert_eq!(forest.material_atlas_layers(), [2, 1]);
-        assert_eq!(forest.gpu_bytes().material_atlas, 3 * pair);
+        assert_eq!(forest.gpu_bytes().material_atlas, 2 * bark + leaf);
         for _ in 0..4 {
             family.material.vein_scale += 0.01;
             forest
@@ -438,12 +439,12 @@ mod tests {
             assert_eq!(forest.trees[1].atlas_layers, [1, 1]);
             assert_eq!(forest.trees[0].atlas_layers, [0, 0]);
             assert_eq!(forest.material_atlas_layers(), [2, 2]);
-            assert_eq!(forest.gpu_bytes().material_atlas, 4 * pair);
+            assert_eq!(forest.gpu_bytes().material_atlas, 2 * (bark + leaf));
         }
         image(&mut forest);
         forest.clear();
         assert_eq!(forest.material_atlas_layers(), [0, 0]);
-        assert_eq!(forest.gpu_bytes().material_atlas, 2 * pair);
+        assert_eq!(forest.gpu_bytes().material_atlas, bark + leaf);
         forest.add_tree_streaming(&mesh, &family, place(0)).unwrap();
         assert_eq!(forest.trees[0].atlas_layers, [0, 0]);
         image(&mut forest);

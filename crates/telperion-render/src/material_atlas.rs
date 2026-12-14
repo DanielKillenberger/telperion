@@ -6,7 +6,7 @@ mod pair;
 
 use crate::device::{Gpu, RenderError, Result};
 pub(crate) use leaf::{anatomy, Anatomy};
-use pair::{Pair, PAIR_BYTES};
+use pair::Pair;
 use telperion_core::material::MaterialParams;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -43,6 +43,16 @@ struct Cache {
 
 impl Cache {
     fn new(gpu: &Gpu, shader: String, mode: wgpu::AddressMode) -> Self {
+        Self::with_pair(gpu, shader, mode, Pair::new(gpu, 1), 4)
+    }
+
+    fn with_pair(
+        gpu: &Gpu,
+        shader: String,
+        mode: wgpu::AddressMode,
+        pair: Pair,
+        anisotropy_clamp: u16,
+    ) -> Self {
         let module = crate::shaders::module(gpu, "material bake", shader);
         let pipeline = gpu
             .device
@@ -61,10 +71,11 @@ impl Cache {
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            anisotropy_clamp: 4,
+            // All three filters are linear. wgpu-core clamps this to one
+            // on devices without ANISOTROPIC_FILTERING.
+            anisotropy_clamp,
             ..Default::default()
         });
-        let pair = Pair::new(gpu, 1);
         pair.bake(gpu, &pipeline, 0, &[0.; 12]);
         Self {
             slots: Vec::new(),
@@ -108,7 +119,7 @@ impl Cache {
             .next_power_of_two()
             .min(gpu.device.limits().max_texture_array_layers);
         if self.pair.layers() != count {
-            self.pair = Pair::new(gpu, count);
+            self.pair.resize(gpu, count);
             for (i, s) in self.slots.iter().enumerate().filter(|(_, s)| s.users > 0) {
                 self.pair
                     .bake(gpu, &self.pipeline, i as u32, &s.inputs.values);
@@ -137,7 +148,13 @@ pub(crate) struct Assignment {
 impl MaterialAtlas {
     pub fn new(gpu: &Gpu) -> Self {
         Self {
-            bark: Cache::new(gpu, crate::shaders::bark_bake(), wgpu::AddressMode::Repeat),
+            bark: Cache::with_pair(
+                gpu,
+                crate::shaders::bark_bake(),
+                wgpu::AddressMode::Repeat,
+                Pair::with_edge(gpu, 1, pair::EDGE),
+                8,
+            ),
             leaf: Cache::new(
                 gpu,
                 crate::shaders::leaf_bake(),
@@ -160,12 +177,15 @@ impl MaterialAtlas {
             self.leaf.index(&leaf, old.map(|v| v[1])),
         ];
         let limit = gpu.device.limits().max_texture_array_layers;
-        for (buffer, index) in [("bark atlas", layers[0]), ("leaf atlas", layers[1])] {
+        for (buffer, index, pair) in [
+            ("bark atlas", layers[0], &self.bark.pair),
+            ("leaf atlas", layers[1], &self.leaf.pair),
+        ] {
             if index >= limit {
                 return Err(RenderError::Oversize {
                     buffer,
-                    bytes: (u64::from(index) + 1) * PAIR_BYTES,
-                    limit: u64::from(limit) * PAIR_BYTES,
+                    bytes: (u64::from(index) + 1) * pair.layer_bytes(),
+                    limit: u64::from(limit) * pair.layer_bytes(),
                 });
             }
         }
@@ -198,7 +218,7 @@ impl MaterialAtlas {
     pub fn clear(&mut self, gpu: &Gpu) {
         for cache in [&mut self.bark, &mut self.leaf] {
             cache.slots.clear();
-            cache.pair = Pair::new(gpu, 1);
+            cache.pair.resize(gpu, 1);
             cache.pair.bake(gpu, &cache.pipeline, 0, &[0.; 12]);
         }
     }
@@ -208,7 +228,10 @@ impl MaterialAtlas {
     }
 
     pub fn bytes(&self) -> u64 {
-        (u64::from(self.bark.pair.layers()) + u64::from(self.leaf.pair.layers())) * PAIR_BYTES
+        [&self.bark.pair, &self.leaf.pair]
+            .into_iter()
+            .map(|pair| u64::from(pair.layers()) * pair.layer_bytes())
+            .sum()
     }
 
     fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 6] {
