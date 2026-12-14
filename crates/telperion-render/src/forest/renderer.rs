@@ -117,6 +117,8 @@ pub struct ForestRenderer {
     wind_active: bool,
     /// World-space spheres pressing on the forest (`set_contacts`).
     pub(super) contacts: Vec<Contact>,
+    /// The trees that have been cut and their falls (`felling`).
+    pub(super) felling: super::felling::Fellings,
     pub(super) revision: u64,
     surface: Surface,
     pub(super) frame_failed: Arc<Mutex<Option<String>>>,
@@ -215,6 +217,7 @@ impl ForestRenderer {
             wind_revision: 0,
             wind_active: false,
             contacts: Vec::new(),
+            felling: Default::default(),
             revision: 0,
             surface,
             frame_failed: Arc::default(),
@@ -466,6 +469,7 @@ impl ForestRenderer {
         self.live_bytes = 0;
         self.compactions = 0;
         self.trees.clear();
+        self.clear_felling();
         self.atlas.clear(&self.gpu);
         self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);
         self.wood_arena.clear();
@@ -582,7 +586,7 @@ impl ForestRenderer {
         let mut hero_updated = false;
         for slot in self.hero_pool.slots_mut() {
             if let Some(tree) = self.trees.get(slot.tree_id) {
-                let contacts = &self.contacts;
+                let contacts = self.felling.pressing(slot.tree_id, &self.contacts);
                 if tree.update_hero_wind(slot, &self.gpu, &world_row, seconds, next_rev, contacts) {
                     hero_updated = true;
                 }

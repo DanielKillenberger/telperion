@@ -93,6 +93,8 @@ export class ForestGrowth {
   private readonly disturbedUntil: Uint32Array;
   private readonly treeIds: (number | undefined)[] = [];
   private readonly crowns: (CrownSummary | undefined)[] = [];
+  /** Each felled tree and the last age it grew to. */
+  private readonly felled = new Map<number, number>();
   /** Packed years waiting to be shown, oldest first. */
   private readonly ready = new Map<number, Pack[]>();
   private readonly heroWaiters = new Map<number, Waiter>();
@@ -149,6 +151,55 @@ export class ForestGrowth {
     });
   }
 
+  /** Fells tree `id`: it grows no further and its crown shades no one from
+   * this year on, so its neighbours grow into the light it leaves; they are
+   * shown first and every year after (`disturb`). The tree is shown as it
+   * last grew, and the years it will not grow count as shown. Returns its
+   * index in the forest, for the fall itself (`WebForestRenderer.fellTree`),
+   * once it has sprouted. The fall may begin at once: a last year that is
+   * waiting is placed before this returns where the forest can take it, and
+   * one that reaches the forest later is the falling tree's own next state,
+   * which the renderer refits its fall to (`updatePackedTree`). */
+  fellTree(id: number): number | undefined {
+    const tree = this.trees[id];
+    if (!tree) throw new RangeError(`No tree ${id} among ${this.trees.length}`);
+    if (!this.felled.has(id)) {
+      // Where its worker stands once a year that is out has returned.
+      const last = this.ageIn(id, this.year);
+      this.felled.set(id, last);
+      this.crowns[id] = undefined;
+      this.metrics.growthStepsApplied += tree.horizon - last;
+      this.disturb(tree.placement[0], tree.placement[2]);
+      this.showLast(id, last);
+    }
+    return this.treeIds[id];
+  }
+
+  /** Brings a felled tree on screen to the year `last` its worker stands
+   * at, so the tree in the forest and any Hero refined for it are the same
+   * year: a Hero of another year is never placed (`discardMismatchedHeroes`). */
+  private showLast(id: number, last: number): void {
+    const waiting = this.ready.get(id)?.filter((pack) => pack.age === last) ?? [];
+    if (waiting.length) {
+      this.ready.set(id, waiting);
+      // Before the fall begins, if the forest can take it this frame.
+      if (this.renderer) this.show(id, this.renderer);
+      return;
+    }
+    this.ready.delete(id);
+    if (last === this.shownAge[id]) {
+      // Already that year: the worker can refine it as it stands.
+      this.heroWaiters.get(id)?.resolve(this.pool.refineNow(id));
+      this.heroWaiters.delete(id);
+      return;
+    }
+    // No year is grown: the session is at `last` when this job reaches it.
+    this.pool.stepTree(id, this.trees[id].family, last, undefined, this.packFor(id, last))
+      .then(({ age, packed, hero }) => {
+        if (this.live && packed) this.waiting(id).push({ age, packed, hero });
+      }).catch((reason: unknown) => { this.error ??= reason; });
+  }
+
   /** Ends the growth of a valley that was reset under it. */
   stop(): void {
     this.live = false;
@@ -165,7 +216,7 @@ export class ForestGrowth {
 
   /** The age tree `id` stops at when the growth asked for is done. */
   private goal(id: number): number {
-    return this.ageIn(id, this.target);
+    return this.felled.get(id) ?? this.ageIn(id, this.target);
   }
 
   private disturbed(id: number): boolean {
@@ -186,7 +237,9 @@ export class ForestGrowth {
   /** The Hero mesh of a tree whose session is ahead of the year on screen
    * comes with the next year it shows; a settled tree's worker has it. */
   private heroFor(id: number): Promise<HeroMesh> | undefined {
-    if (!this.live || this.simAge[id] === this.goal(id)) return undefined;
+    // A felled tree's worker is at its last year; the screen may not be yet.
+    const at = this.felled.has(id) ? this.shownAge[id] : this.simAge[id];
+    if (!this.live || at === this.goal(id)) return undefined;
     const waiting = this.heroWaiters.get(id);
     if (waiting) return waiting.promise;
     const { promise, resolve, reject } = Promise.withResolvers<HeroMesh>();
@@ -224,7 +277,7 @@ export class ForestGrowth {
       const before = this.year++;
       if (this.renderer) this.scales = this.renderer.viewScales();
       const growing = this.trees.flatMap((_, id) =>
-        this.ageIn(id, this.year) > this.ageIn(id, before) ? [id] : []);
+        !this.felled.has(id) && this.ageIn(id, this.year) > this.ageIn(id, before) ? [id] : []);
       // The whole year is sent before any of it returns, so every tree
       // grows under the crowns its neighbours had the year before.
       for (const id of this.byPriority(growing)) {
@@ -240,10 +293,13 @@ export class ForestGrowth {
           this.packFor(id, age),
         ).then(({ crown, packed, hero }) => {
           if (!this.live) return;
-          this.crowns[id] = crown;
           this.simAge[id] = age;
           this.metrics.growthStepsSimulated++;
-          if (packed) this.waiting(id).push({ age, packed, hero });
+          // A tree felled while its year was out keeps neither crown nor pack.
+          if (!this.felled.has(id)) {
+            this.crowns[id] = crown;
+            if (packed) this.waiting(id).push({ age, packed, hero });
+          }
           if (--this.inFlight === 0) this.pump();
         }).catch((reason: unknown) => { this.error ??= reason; });
       }
