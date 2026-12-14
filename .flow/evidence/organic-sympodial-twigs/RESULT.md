@@ -82,4 +82,16 @@ I viewed at full size all 16 of this build's macro and close-up stills (the four
 
 ## Verification
 
-Recorded in the commit that follows the gate.
+On `cad2e5552`, the three commits rebased onto `master` at `b722185ae` (PR #238 landed during the build). The six species' measurements and digests above are the same before and after the rebase and review round 2's fix.
+
+- `cargo fmt --all -- --check` clean; `generation_limit_guard` 2 passed; `telperion-render --lib compile_size` 2 passed; `organic_twigs` 4 passed; `--lib twig_steer` 3 passed; `--lib attachment` 18 passed.
+- `telperion-heavy 8 --threads 4 -- python3 scripts/gate.py`: the package check passed (28 s), the node suite passed (557 tests) and the core without geometry passed (172 tests). Its test run did not start: the gate reruns the last failed set first, and two render tests fail (below).
+- The whole workspace under the gate's own nextest profile, run directly inside the same queue (`cargo nextest run --no-fail-fast --cargo-profile ci --workspace --profile gate`): 1,226 run, 1,224 passed, 2 failed, 60 skipped.
+- The gate in full on round 2's head before the rebase (`78d02d151`): 1,221 run, 1,219 passed, the same 2 failed; the test run took 491 s against 1,560 s.
+
+**The local gate is not green.** Both failures are in `crates/telperion-render/tests/`, which this build may not touch. Both need a GPU and are skipped in CI, which has none.
+
+- `forest::batched_forest_enforces_max_heroes_reports_memory_and_keeps_draws_low`: 15 draw calls against a bound of 14. It fails the same way on `d834c2460` without this change.
+- `prefix_lod::crown_coverage_is_preserved_across_prefixes`: at a 6% foliage prefix the beech covers 1.517 times its full crown against a bound of 1.50. On `d834c2460` the oak and the beech both read 1.499, so the bound has no room over its own base. Here the oak reads 1.474 and the beech 1.517; with a fork's first internode leafy again the oak reads 1.506 and fails instead. Whether the bound moves or the renderer's prefix compensation does is the render crate's owner's decision, and is put to the host.
+
+Review, `gpt-6.3-astra` on Main Codex: round 1 `NEEDS_WORK` (three lenses, on `2aef0640c`), round 2 `NEEDS_WORK` (on `78d02d151`), round 3 `SHIP` on `cad2e5552`. The QA stage is skipped: a generator spec with nothing UI-observable to drive.
