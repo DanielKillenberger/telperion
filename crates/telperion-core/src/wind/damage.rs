@@ -1,11 +1,11 @@
 //! Progressive chopping, structural notch weakening, and fracture events (`R3`).
 //!
 //! Each axe swing injects a physical angular-velocity shockwave into the struck
-//! limb and coupled crown subtree, accumulates normalized cut depth `0.0 -> 1.0`
-//! scaled by the real segment cross-section diameter `2 * r`, weakens local
+//! limb and coupled intact subtree, accumulates normalized cut depth `0.0 -> 1.0`
+//! scaled by the real curve cross-section diameter `2 * r(s)`, weakens local
 //! cantilever flexural rigidity `EI` as `(1 - d)^3`, and emits a structured
-//! `FractureEvent` with the severed limb set and exact `Solid` cut region when
-//! `cut_depth >= 1.0`.
+//! `FractureEvent` with the attachment-filtered severed limb set and exact
+//! `Solid` cut region when `cut_depth >= 1.0`.
 
 use super::{
     math::{clamp_vec, V3},
@@ -23,6 +23,15 @@ const MAX_STRIKE_OMEGA: f32 = 14.0;
 /// Minimum trunk stump height above ground (metres) for a clean fell cut plane.
 const MIN_STUMP_HEIGHT_M: f32 = 0.15;
 
+/// One sampled curve ring stored along a simulated limb (`centre`, `radius`, `arc_frac`).
+#[derive(Clone, Copy, Debug)]
+pub(super) struct LimbSample {
+    pub pos: V3,
+    pub radius: f32,
+    /// Normalized arc-length coordinate in `[0.0, 1.0]` along the curve run.
+    pub frac: f32,
+}
+
 /// Read-only geometric metadata for one simulated limb in `WindSolver`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LimbInfo {
@@ -36,19 +45,27 @@ pub struct LimbInfo {
     pub radius: f32,
 }
 
+/// Real interpolated curve geometry at fraction `s` along a simulated limb.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LimbSection {
+    pub position: [f32; 3],
+    pub tangent: [f32; 3],
+    pub radius: f32,
+}
+
 /// Structural damage state for one limb.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LimbDamage {
     pub limb_id: u32,
     /// Accumulated normalized cut depth in `[0.0, 1.0]` (`1.0` = fractured).
     pub cut_depth: f32,
-    /// Chord fraction along the limb where the deepest notch sits.
+    /// Arc/chord fraction along the limb where the deepest notch sits.
     pub cut_chord_s: f32,
     /// Remaining flexural rigidity fraction `EI_eff / EI_0` in `[0.08, 1.0]`.
     pub stiffness_factor: f32,
     /// Unit direction of the notch blow in tree-local space (droop bias).
     pub notch_dir: [f32; 3],
-    /// True once this limb (or an ancestor) has fractured.
+    /// True once this limb (or an ancestor above its attachment) has fractured.
     pub severed: bool,
 }
 
@@ -132,11 +149,11 @@ pub struct FractureEvent {
     pub cut_point: [f32; 3],
     /// Unit normal along the severed axis pointing toward the detached side.
     pub cut_normal: [f32; 3],
-    /// Cross-section radius at the cut plane in metres.
+    /// Real cross-section radius at the cut plane in metres.
     pub cut_radius: f32,
     /// Normalized strike direction in tree-local space (fell / throw direction).
     pub impulse_dir: [f32; 3],
-    /// Struck limb and every descendant limb in topological order.
+    /// Struck limb and intact descendants attached beyond the cut, in topological order.
     pub severed_limbs: Vec<u32>,
     /// Exact `Solid` cut region to pass to `GrowthSession::cut` for epicormic regrowth.
     pub cut_region: Solid,
@@ -168,6 +185,86 @@ pub(super) fn stiffness_from_cut(cut_depth: f32) -> f32 {
     } else {
         raw
     }
+}
+
+/// Samples the actual curve centreline position, unit tangent, and real radius
+/// at normalized fraction `s` in `[0.0, 1.0]` along `limb`.
+pub(super) fn sample_limb(limb: &Limb, s: f32) -> LimbSection {
+    let s = if s < 0.0 {
+        0.0
+    } else if s > 1.0 {
+        1.0
+    } else {
+        s
+    };
+    let pts = &limb.profile;
+    if pts.len() < 2 {
+        let len = 1.0 / limb.inv_len;
+        let pos = limb.pivot.add(limb.dir.scale(s * len));
+        return LimbSection {
+            position: [pos.0, pos.1, pos.2],
+            tangent: [limb.dir.0, limb.dir.1, limb.dir.2],
+            radius: limb.radius,
+        };
+    }
+    let mut seg = pts.len() - 2;
+    for k in 0..pts.len() - 1 {
+        if s <= pts[k + 1].frac {
+            seg = k;
+            break;
+        }
+    }
+    let a = pts[seg];
+    let b = pts[seg + 1];
+    let span = b.frac - a.frac;
+    let t = if span > 1e-6 {
+        ((s - a.frac) / span).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let pos = a.pos.add(b.pos.sub(a.pos).scale(t));
+    let radius = a.radius + (b.radius - a.radius) * t;
+    let diff = b.pos.sub(a.pos);
+    let dlen = diff.len();
+    let tan = if dlen > 1e-6 {
+        diff.scale(1.0 / dlen)
+    } else {
+        limb.dir
+    };
+    LimbSection {
+        position: [pos.0, pos.1, pos.2],
+        tangent: [tan.0, tan.1, tan.2],
+        radius: radius.max(0.0005),
+    }
+}
+
+/// Nearest normalized curve fraction `s` along `parent` where `point` attaches.
+fn nearest_curve_frac(parent: &Limb, point: V3) -> f32 {
+    let pts = &parent.profile;
+    if pts.len() < 2 {
+        let proj = point.sub(parent.pivot).dot(parent.dir);
+        return (proj * parent.inv_len).clamp(0.0, 1.0);
+    }
+    let mut best_d2 = f32::INFINITY;
+    let mut best_s = 0.0f32;
+    for k in 0..pts.len() - 1 {
+        let a = pts[k];
+        let b = pts[k + 1];
+        let ab = b.pos.sub(a.pos);
+        let ab2 = ab.len_sq();
+        let t = if ab2 > 1e-10 {
+            (point.sub(a.pos).dot(ab) / ab2).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let q = a.pos.add(ab.scale(t));
+        let d2 = point.sub(q).len_sq();
+        if d2 < best_d2 {
+            best_d2 = d2;
+            best_s = a.frac + (b.frac - a.frac) * t;
+        }
+    }
+    best_s
 }
 
 /// Applies one physical axe/pruning strike, returning the updated strike state
@@ -247,37 +344,52 @@ pub(super) fn apply_strike(
         local_dir[2] / dlen,
     );
     let len = 1.0 / limbs[idx].inv_len;
-    let r_base = limbs[idx].radius;
-    // Tapered cross-section radius along the limb chord.
-    let r_seg = (r_base * (1.0 - 0.35 * chord_s)).max(0.005);
+    let section = sample_limb(&limbs[idx], chord_s);
+    let r_seg = section.radius;
+    let is_trunk = limbs[idx].is_trunk || limbs[idx].order == 0;
+    let stump_min = (0.5 * limbs[idx].radius).max(MIN_STUMP_HEIGHT_M);
+    let trunk_cut_y = section.position[1].max(stump_min);
 
-    // Collect struck limb + all topological descendants for coupled shockwave & severing.
-    let mut subtree = vec![false; limbs.len()];
+    // Collect struck limb + intact descendants attached BEYOND the cut position
+    // (excluding any limb that was already severed earlier!).
+    let mut detached = vec![false; limbs.len()];
     let mut depth_from_hit = vec![0u32; limbs.len()];
-    subtree[idx] = true;
+    detached[idx] = true;
     let mut severed_limbs = vec![limb_id];
     for &u in order {
         let ui = u as usize;
-        if ui == idx {
+        if ui == idx || damage.limbs[ui].severed {
             continue;
         }
         let p = limbs[ui].parent;
-        if p != u32::MAX && subtree[p as usize] {
-            subtree[ui] = true;
-            depth_from_hit[ui] = depth_from_hit[p as usize] + 1;
-            severed_limbs.push(u);
+        if p == u32::MAX || !detached[p as usize] {
+            continue;
         }
+        if p == limb_id {
+            // Direct child of the struck limb: include only if attached on the detached side.
+            let attached_beyond = if is_trunk {
+                limbs[ui].pivot.1 >= trunk_cut_y - 1e-3
+            } else {
+                nearest_curve_frac(&limbs[idx], limbs[ui].pivot) >= chord_s - 1e-3
+            };
+            if !attached_beyond {
+                continue;
+            }
+        }
+        detached[ui] = true;
+        depth_from_hit[ui] = depth_from_hit[p as usize] + 1;
+        severed_limbs.push(u);
     }
 
-    // 1. Inject localized physical angular-velocity impulse + coupled crown shockwave.
+    // 1. Inject localized physical angular-velocity impulse + coupled shockwave
+    //    into intact descendants beyond the strike.
     if impulse_ns > 0.0 {
-        // Effective rotational inertia of a wooden cylinder: I ≈ (1/3) * rho * pi * r^2 * L^3.
-        let mass = WOOD_DENSITY * std::f32::consts::PI * r_seg * r_seg * len;
+        let r_inertia = r_seg.max(0.005);
+        let mass = WOOD_DENSITY * std::f32::consts::PI * r_inertia * r_inertia * len;
         let inertia = ((1.0 / 3.0) * mass * len * len).max(0.05);
         let lever = (chord_s * len).max(0.15 * len);
         let dir_rest = limbs[idx].base_quat.conj().rotate(dir_unit);
         let axis = limbs[idx].dir.cross(dir_rest);
-        // If blow is nearly coaxial with limb, still excite lateral shudder perpendicular to limb.
         let axis = if axis.len_sq() < 1e-6 {
             let perp = if limbs[idx].dir.1.abs() < 0.9 {
                 limbs[idx].dir.cross(V3::Y)
@@ -289,7 +401,6 @@ pub(super) fn apply_strike(
             axis
         };
         let d_omega_mag = (impulse_ns * lever / inertia).min(MAX_STRIKE_OMEGA);
-        // Scale up subtle shockwave transfer so even a heavy trunk chop shudders upper twigs.
         let direct_kick = clamp_vec(
             axis.scale(d_omega_mag.max(impulse_ns * 0.004 * limbs[idx].compliance)),
             MAX_STRIKE_OMEGA,
@@ -303,35 +414,34 @@ pub(super) fn apply_strike(
             let child_r = limbs[ui].radius.max(0.005);
             let child_mass = WOOD_DENSITY * std::f32::consts::PI * child_r * child_r * child_len;
             let child_inertia = ((1.0 / 3.0) * child_mass * child_len * child_len).max(0.02);
-            // Lighter twigs amplify base shock acceleration (whip effect).
             let attenuation = 1.0 / (1.0 + 0.35 * hop);
             let child_dir_rest = limbs[ui].base_quat.conj().rotate(dir_unit);
             let mut child_axis = limbs[ui].dir.cross(child_dir_rest);
             if child_axis.len_sq() < 1e-6 {
                 child_axis = limbs[ui].dir.cross(V3::Y);
             }
-            let shock = (impulse_ns * 0.18 * attenuation * (r_seg / child_r).sqrt()
+            let shock = (impulse_ns * 0.18 * attenuation * (r_inertia / child_r).sqrt()
                 / child_inertia.sqrt())
             .min(MAX_STRIKE_OMEGA);
             let kick = clamp_vec(child_axis.scale(shock), MAX_STRIKE_OMEGA);
             limbs[ui].vel = limbs[ui].vel.add(kick);
         }
 
-        // Also transmit a damped reaction impulse up to the immediate parent bough.
+        // Transmit a damped reaction impulse to an intact parent bough.
         let parent = limbs[idx].parent;
-        if parent != u32::MAX {
+        if parent != u32::MAX && !damage.limbs[parent as usize].severed {
             let pi = parent as usize;
             let p_dir_rest = limbs[pi].base_quat.conj().rotate(dir_unit);
             let p_axis = limbs[pi].dir.cross(p_dir_rest);
             let reaction = clamp_vec(
-                p_axis.scale(0.25 * direct_kick.len() * (r_seg / limbs[pi].radius.max(0.005))),
+                p_axis.scale(0.25 * direct_kick.len() * (r_inertia / limbs[pi].radius.max(0.005))),
                 MAX_STRIKE_OMEGA * 0.5,
             );
             limbs[pi].vel = limbs[pi].vel.add(reaction);
         }
     }
 
-    // 2. Accumulate structural cut depth scaled by real segment diameter `2 * r_seg`.
+    // 2. Accumulate structural cut depth scaled by the real curve diameter `2 * r_seg`.
     damage.total_strikes = damage.total_strikes.saturating_add(1);
     let delta_norm = cut_depth_m / (2.0 * r_seg);
     let new_depth = (existing.cut_depth + delta_norm).min(1.0);
@@ -353,25 +463,34 @@ pub(super) fn apply_strike(
             damage.limbs[u as usize].severed = true;
             damage.limbs[u as usize].stiffness_factor = MIN_STIFFNESS_FACTOR;
         }
-        let limb = &limbs[idx];
-        let is_trunk = limb.is_trunk || limb.order == 0;
-        let raw_pt = limb.pivot.add(limb.dir.scale(chord_s * len));
+        let raw_pt = V3(
+            section.position[0],
+            section.position[1],
+            section.position[2],
+        );
+        let tan_v = V3(section.tangent[0], section.tangent[1], section.tangent[2]);
         let (kind, cut_point, cut_normal, cut_region) = if is_trunk {
-            let stump_min = (0.5 * limb.radius).max(MIN_STUMP_HEIGHT_M);
-            let pt = V3(raw_pt.0, raw_pt.1.max(stump_min), raw_pt.2);
-            let cut_pt = [pt.0, pt.1, pt.2];
-            // Half-space: outward normal (0, -1, 0) removes everything at y >= pt.y,
-            // leaving the rooted buttress stump intact.
+            let cut_pt = [raw_pt.0, trunk_cut_y, raw_pt.2];
             let region = Solid::from_world(
                 [0.0; 3],
                 0.0,
-                &[([pt.0 as f64, pt.1 as f64, pt.2 as f64], [0.0, -1.0, 0.0])],
+                &[(
+                    [cut_pt[0] as f64, cut_pt[1] as f64, cut_pt[2] as f64],
+                    [0.0, -1.0, 0.0],
+                )],
             );
             (FractureKind::TrunkFell, cut_pt, [0.0, 1.0, 0.0], region)
         } else {
             let cut_pt = [raw_pt.0, raw_pt.1, raw_pt.2];
-            let normal = [limb.dir.0, limb.dir.1, limb.dir.2];
-            let region = branch_cut_solid(raw_pt, limb.dir, r_seg);
+            let normal = [tan_v.0, tan_v.1, tan_v.2];
+            let parent_idx = limbs[idx].parent as usize;
+            let parent_prof = if parent_idx < limbs.len() {
+                Some(&limbs[parent_idx])
+            } else {
+                None
+            };
+            let trunk_prof = limbs.first();
+            let region = branch_cut_solid(raw_pt, tan_v, r_seg, parent_prof, trunk_prof);
             (FractureKind::BranchSever, cut_pt, normal, region)
         };
         Some(FractureEvent {
@@ -400,9 +519,55 @@ pub(super) fn apply_strike(
     ))
 }
 
-/// Builds a tight 6-plane oriented box at `cut_point` along `axis` that severs
-/// the struck branch in `GrowthSession::cut` without clipping distant boughs.
-fn branch_cut_solid(cut_point: V3, axis: V3, radius: f32) -> Solid {
+/// Computes the tight oriented-box half-extents `(half_along, half_across)` for
+/// a branch cut at cross-section `radius`, kept small on thin twigs so it severs
+/// only the struck branch without clipping the trunk or distant boughs.
+pub fn branch_cut_extents(radius: f32) -> (f32, f32) {
+    let half_along = (radius * 1.6).max(0.025);
+    let half_across = (radius * 1.8).max(0.025);
+    (half_along, half_across)
+}
+
+/// Nearest point on `limb`'s polyline to `point`.
+fn nearest_point_on_limb(limb: &Limb, point: V3) -> V3 {
+    let pts = &limb.profile;
+    if pts.len() < 2 {
+        let len = 1.0 / limb.inv_len;
+        let s = (point.sub(limb.pivot).dot(limb.dir) * limb.inv_len).clamp(0.0, 1.0);
+        return limb.pivot.add(limb.dir.scale(s * len));
+    }
+    let mut best_d2 = f32::INFINITY;
+    let mut best_q = pts[0].pos;
+    for k in 0..pts.len() - 1 {
+        let a = pts[k].pos;
+        let b = pts[k + 1].pos;
+        let ab = b.sub(a);
+        let ab2 = ab.len_sq();
+        let t = if ab2 > 1e-10 {
+            (point.sub(a).dot(ab) / ab2).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let q = a.add(ab.scale(t));
+        let d2 = point.sub(q).len_sq();
+        if d2 < best_d2 {
+            best_d2 = d2;
+            best_q = q;
+        }
+    }
+    best_q
+}
+
+/// Builds a tight oriented-box `Solid` at the real curve `cut_point` along
+/// `axis`, clipped by parent and trunk exclusion planes so a `BranchSever` cut
+/// never accidentally severs the trunk or parent bough.
+fn branch_cut_solid(
+    cut_point: V3,
+    axis: V3,
+    radius: f32,
+    parent: Option<&Limb>,
+    trunk: Option<&Limb>,
+) -> Solid {
     let a = [axis.0 as f64, axis.1 as f64, axis.2 as f64];
     let alen = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt().max(1e-12);
     let u = [a[0] / alen, a[1] / alen, a[2] / alen];
@@ -425,13 +590,45 @@ fn branch_cut_solid(cut_point: V3, axis: V3, radius: f32) -> Solid {
     let v = norm(cross(u, up));
     let w = norm(cross(u, v));
 
-    let half_along = (2.0 * radius as f64).max(0.15);
-    let half_across = (2.5 * radius as f64).max(0.12);
-    let c = [
-        cut_point.0 as f64 + u[0] * half_along,
-        cut_point.1 as f64 + u[1] * half_along,
-        cut_point.2 as f64 + u[2] * half_along,
+    let (ha_f32, hc_f32) = branch_cut_extents(radius);
+    let half_along = f64::from(ha_f32);
+    let half_across = f64::from(hc_f32);
+    let mut c = [
+        cut_point.0 as f64 + u[0] * (0.5 * half_along),
+        cut_point.1 as f64 + u[1] * (0.5 * half_along),
+        cut_point.2 as f64 + u[2] * (0.5 * half_along),
     ];
+
+    let mut planes = Vec::with_capacity(8);
+    let mut exclude = |avoid: &Limb| {
+        let q = nearest_point_on_limb(avoid, V3(c[0] as f32, c[1] as f32, c[2] as f32));
+        let sep = [c[0] - q.0 as f64, c[1] - q.1 as f64, c[2] - q.2 as f64];
+        let d = (sep[0] * sep[0] + sep[1] * sep[1] + sep[2] * sep[2]).sqrt();
+        if d > 1e-3 {
+            // Keep `q` strictly outside the cut region (`normal` points from `c` toward `q`).
+            let out_n = [-sep[0] / d, -sep[1] / d, -sep[2] / d];
+            let mid_t = (0.35 * d).min(half_across);
+            let pt = [
+                q.0 as f64 + (sep[0] / d) * mid_t,
+                q.1 as f64 + (sep[1] / d) * mid_t,
+                q.2 as f64 + (sep[2] / d) * mid_t,
+            ];
+            planes.push((pt, out_n));
+        } else {
+            // Coincident with trunk/parent centerline: shift box outside avoid's wood radius
+            // so a branch cut never chops through the parent trunk centerline.
+            let push = f64::from(avoid.radius) + half_across + 0.02;
+            c[0] += v[0] * push;
+            c[1] += v[1] * push;
+            c[2] += v[2] * push;
+        }
+    };
+    if let Some(t) = trunk {
+        exclude(t);
+    }
+    if let Some(p) = parent {
+        exclude(p);
+    }
 
     let plane = |ax: [f64; 3], extent: f64, sign: f64| {
         let n = [ax[0] * sign, ax[1] * sign, ax[2] * sign];
@@ -442,13 +639,11 @@ fn branch_cut_solid(cut_point: V3, axis: V3, radius: f32) -> Solid {
         ];
         (pt, n)
     };
-    let planes = [
-        plane(u, half_along, 1.0),
-        plane(u, half_along, -1.0),
-        plane(v, half_across, 1.0),
-        plane(v, half_across, -1.0),
-        plane(w, half_across, 1.0),
-        plane(w, half_across, -1.0),
-    ];
+    planes.push(plane(u, half_along, 1.0));
+    planes.push(plane(u, half_along, -1.0));
+    planes.push(plane(v, half_across, 1.0));
+    planes.push(plane(v, half_across, -1.0));
+    planes.push(plane(w, half_across, 1.0));
+    planes.push(plane(w, half_across, -1.0));
     Solid::from_world([0.0; 3], 0.0, &planes)
 }

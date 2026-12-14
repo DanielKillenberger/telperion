@@ -305,6 +305,15 @@ TelperionStatus telperion_wind_limb_info(
     uint32_t limb_id,
     TelperionLimbInfo* out_info
 );
+/* Samples the real curve centreline position, unit tangent, and radius at arc fraction s in [0, 1]. */
+TelperionStatus telperion_wind_limb_sample(
+    const TelperionWindSolver* solver,
+    uint32_t limb_id,
+    float s,
+    float out_pos[3],
+    float out_dir[3],
+    float* out_radius
+);
 TelperionStatus telperion_wind_set_body_motion(
     TelperionWindSolver* solver,
     const TelperionBodyMotion* motion

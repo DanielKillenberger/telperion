@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
+#include "ProceduralMeshComponent.h"
 #include "TelperionFFIWrappers.h"
 #include "TelperionTreeComponent.generated.h"
 
@@ -152,14 +153,21 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Telperion|Physics")
     bool PruneAtPoint(FVector WorldPoint, FVector WorldDir, float RadiusMeters = 0.15f);
 
-    /** Initializes this component as a detached falling branch or felled Chaos trunk piece. */
+    /** Initializes this component as a detached falling branch or felled Chaos trunk piece,
+     *  partitioned strictly on the detached side of (CutPointTelperion, CutNormalTelperion). */
     void InitializeDetachedPiece(
         FTelperionMesh&& InMesh,
         FTelperionWindSolver&& InSolver,
         const TSet<uint32>& InIncludedLimbs,
+        uint32 InCutLimbId,
+        const FVector& CutPointTelperion,
+        const FVector& CutNormalTelperion,
         const FVector& InitialImpulseWorld,
         bool bIsFelledTrunk
     );
+
+    /** Returns the local UE-space bounds center and radius of the active wood mesh. */
+    void GetActiveWoodLocalBounds(FVector& OutCenterUE, float& OutRadiusCm) const;
 
     UProceduralMeshComponent* GetWoodMeshComponent() const { return WoodMesh; }
     const TArray<TObjectPtr<UCapsuleComponent>>& GetLimbCapsules() const { return LimbCapsules; }
@@ -204,9 +212,25 @@ private:
     FTelperionWindSolver Solver;
     TArray<float> CurrentParams;
 
-    // Optional subset of active limbs (empty = whole tree; populated for detached pieces).
+    struct FSavedLimbDamage
+    {
+        FVector PivotT;
+        float ChordS = 0.0f;
+        float CutDepthRatio = 0.0f;
+        FVector NotchDirT = FVector::DownVector;
+    };
+
+    TArray<FSavedLimbDamage> SnapshotIntactDamage() const;
+    void RestoreSavedDamage(const TArray<FSavedLimbDamage>& Saved);
+    bool PassesCutPartition(uint32 LimbId, const float PosT[3]) const;
+
+    // Optional subset of active limbs & cut plane (for detached pieces).
     TSet<uint32> IncludedLimbs;
     bool bIsDetachedPiece = false;
+    bool bHasCutPartition = false;
+    uint32 CutPartitionLimbId = 0;
+    FVector CutPartitionPointT = FVector::ZeroVector;
+    FVector CutPartitionNormalT = FVector::UpVector;
 
     // Cached rest geometry for fast per-frame CPU pose deformation.
     struct FRestWoodVertex

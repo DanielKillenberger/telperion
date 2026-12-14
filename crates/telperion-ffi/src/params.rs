@@ -97,8 +97,10 @@ pub extern "C" fn telperion_preset_count() -> u32 {
     ffi_value(0, || CATALOGUE.len() as u32)
 }
 
+/// # Safety
+/// `out_info` must be null or point to a valid writable `TelperionPresetInfo`.
 #[no_mangle]
-pub extern "C" fn telperion_preset_info(
+pub unsafe extern "C" fn telperion_preset_info(
     index: u32,
     out_info: *mut TelperionPresetInfo,
 ) -> TelperionStatus {
@@ -125,8 +127,10 @@ pub extern "C" fn telperion_preset_info(
     })
 }
 
+/// # Safety
+/// `out_params` must be null or point to `len` writable `f32` elements.
 #[no_mangle]
-pub extern "C" fn telperion_preset_params(
+pub unsafe extern "C" fn telperion_preset_params(
     preset_index: u32,
     out_params: *mut f32,
     len: u32,
@@ -147,8 +151,11 @@ pub extern "C" fn telperion_preset_params(
     })
 }
 
+/// # Safety
+/// `preset_id` must be null or a valid NUL-terminated UTF-8 string; `out_params`
+/// must be null or point to `len` writable `f32` elements.
 #[no_mangle]
-pub extern "C" fn telperion_preset_params_by_id(
+pub unsafe extern "C" fn telperion_preset_params_by_id(
     preset_id: *const c_char,
     out_params: *mut f32,
     len: u32,
@@ -172,8 +179,13 @@ pub extern "C" fn telperion_preset_params_by_id(
     })
 }
 
+/// # Safety
+/// `out_params` must be null or point to `len` writable `f32` elements.
 #[no_mangle]
-pub extern "C" fn telperion_params_default(out_params: *mut f32, len: u32) -> TelperionStatus {
+pub unsafe extern "C" fn telperion_params_default(
+    out_params: *mut f32,
+    len: u32,
+) -> TelperionStatus {
     ffi_guard(|| {
         if out_params.is_null() {
             return Err((TelperionStatus::ErrNullPtr, "out_params is null".into()));
@@ -184,8 +196,12 @@ pub extern "C" fn telperion_params_default(out_params: *mut f32, len: u32) -> Te
     })
 }
 
+/// # Safety
+/// `params_a` and `params_b` must point to `len` readable `f32` elements and
+/// `out_params` to `len` writable `f32` elements. `out_params` may alias
+/// `params_a` or `params_b` (both inputs are decoded before `out_params` is written).
 #[no_mangle]
-pub extern "C" fn telperion_params_blend(
+pub unsafe extern "C" fn telperion_params_blend(
     params_a: *const f32,
     params_b: *const f32,
     len: u32,
@@ -200,12 +216,15 @@ pub extern "C" fn telperion_params_blend(
             ));
         }
         let n = len as usize;
-        let a = unsafe { std::slice::from_raw_parts(params_a, n) };
-        let b = unsafe { std::slice::from_raw_parts(params_b, n) };
-        let out = unsafe { std::slice::from_raw_parts_mut(out_params, n) };
-        let fa = family_from_params(a)?;
-        let fb = family_from_params(b)?;
+        // Decode both input families before creating the mutable output slice so
+        // in-place C calls such as `blend(a, b, 460, 0.5f, a)` never alias `&mut`.
+        let (fa, fb) = {
+            let a = unsafe { std::slice::from_raw_parts(params_a, n) };
+            let b = unsafe { std::slice::from_raw_parts(params_b, n) };
+            (family_from_params(a)?, family_from_params(b)?)
+        };
         let blended = blend::families(&fa, &fb, f64::from(t)).map_err(map_core_error)?;
+        let out = unsafe { std::slice::from_raw_parts_mut(out_params, n) };
         write_family_params(&blended, out)
     })
 }

@@ -60,6 +60,8 @@ class ElevationGrid:
     elevations: List[float]
     min_m: float
     max_m: float
+    origin_x_m: float = 0.0
+    origin_y_m: float = 0.0  # North edge (top row) in projected metres (e.g. Swiss LV95)
 
 
 def query_stac_geotiff_urls(
@@ -199,6 +201,9 @@ def read_geotiff_float32(data: bytes) -> ElevationGrid:
     predictor = int(tags.get(317, [1])[0])
     pixel_scale = tags.get(33550, [2.0, 2.0, 0.0])
     cell_size_m = float(abs(pixel_scale[0])) if pixel_scale else 2.0
+    tiepoint = tags.get(33922)
+    origin_x_m = float(tiepoint[3]) if tiepoint and len(tiepoint) >= 6 else 0.0
+    origin_y_m = float(tiepoint[4]) if tiepoint and len(tiepoint) >= 6 else float(height) * cell_size_m
 
     if bits_per_sample == 32 and sample_format == 3:
         sample_fmt = f"{endian}f"
@@ -295,7 +300,42 @@ def read_geotiff_float32(data: bytes) -> ElevationGrid:
     min_m = min(finite)
     max_m = max(finite)
     cleaned = [v if (math.isfinite(v) and v > -1000.0) else min_m for v in elevations]
-    return ElevationGrid(width, height, cell_size_m, cleaned, min_m, max_m)
+    return ElevationGrid(width, height, cell_size_m, cleaned, min_m, max_m, origin_x_m, origin_y_m)
+
+
+def mosaic_grids(grids: Sequence[ElevationGrid]) -> ElevationGrid:
+    """Mosaics multiple GeoTIFF tiles sharing a cell size by their projected LV95 origins."""
+    if not grids:
+        raise ValueError("mosaic_grids requires at least one tile")
+    if len(grids) == 1:
+        return grids[0]
+
+    cell = grids[0].cell_size_m
+    west = min(g.origin_x_m for g in grids)
+    north = max(g.origin_y_m for g in grids)
+    east = max(g.origin_x_m + g.width * g.cell_size_m for g in grids)
+    south = min(g.origin_y_m - g.height * g.cell_size_m for g in grids)
+
+    out_w = max(2, int(round((east - west) / cell)))
+    out_h = max(2, int(round((north - south) / cell)))
+    fill_val = min(g.min_m for g in grids)
+    elev = [fill_val] * (out_w * out_h)
+
+    for g in grids:
+        ox = int(round((g.origin_x_m - west) / cell))
+        oy = int(round((north - g.origin_y_m) / cell))
+        for ry in range(g.height):
+            gy = oy + ry
+            if gy < 0 or gy >= out_h:
+                continue
+            src = ry * g.width
+            dst = gy * out_w + ox
+            copy_start = max(0, -ox)
+            copy_end = min(g.width, out_w - ox)
+            if copy_end > copy_start:
+                elev[dst + copy_start : dst + copy_end] = g.elevations[src + copy_start : src + copy_end]
+
+    return ElevationGrid(out_w, out_h, cell, elev, min(elev), max(elev), west, north)
 
 
 def resample_bilinear(grid: ElevationGrid, target_size: int) -> ElevationGrid:
@@ -328,7 +368,9 @@ def resample_bilinear(grid: ElevationGrid, target_size: int) -> ElevationGrid:
 
     world_span_m = (grid.width - 1) * grid.cell_size_m
     new_cell_m = world_span_m / (target_size - 1)
-    return ElevationGrid(target_size, target_size, new_cell_m, out, min(out), max(out))
+    return ElevationGrid(
+        target_size, target_size, new_cell_m, out, min(out), max(out), grid.origin_x_m, grid.origin_y_m
+    )
 
 
 def encode_png_16bit_grayscale(width: int, height: int, samples_u16: Sequence[int]) -> bytes:
@@ -407,16 +449,15 @@ def generate_ecological_placements(
     spacing_m: float = 18.0,
     max_trees: int = 1200,
 ) -> List[Dict[str, object]]:
-    """Generates deterministic ecological tree placements from terrain elevation and slope."""
+    """Generates deterministic ecological tree placements distributed uniformly across the full grid."""
     if spacing_m <= 0.0:
         raise ValueError("spacing_m must be positive")
     step_cells = max(1, int(round(spacing_m / max(grid.cell_size_m, 0.1))))
-    placements: List[Dict[str, object]] = []
+    mid_elev_m = 0.5 * (grid.min_m + grid.max_m)
+    candidates: List[Tuple[int, Dict[str, object]]] = []
 
     for gy in range(step_cells, grid.height - step_cells, step_cells):
         for gx in range(step_cells, grid.width - step_cells, step_cells):
-            if len(placements) >= max_trees:
-                return placements
             h_digest = hashlib.blake2b(f"{gx}:{gy}".encode("ascii"), digest_size=8).digest()
             h1, h2 = struct.unpack("<II", h_digest)
             u1 = (h1 & 0xFFFFFF) / float(0x1000000)
@@ -437,18 +478,27 @@ def generate_ecological_placements(
             if classified is None:
                 continue
             preset, age = classified
-            placements.append(
-                {
-                    "x_m": round(jx * grid.cell_size_m, 2),
-                    "y_m": round(jy * grid.cell_size_m, 2),
-                    "elevation_m": round(z, 2),
-                    "slope_deg": round(slope_deg, 1),
-                    "preset": preset,
-                    "age": age,
-                    "seed": int(h1 % 100000) + 1,
-                }
+            candidates.append(
+                (
+                    h2,
+                    {
+                        "x_m": round(jx * grid.cell_size_m, 2),
+                        "y_m": round(jy * grid.cell_size_m, 2),
+                        "elevation_m": round(z, 2),
+                        "ue5_local_z_cm": round((z - mid_elev_m) * 100.0, 2),
+                        "slope_deg": round(slope_deg, 1),
+                        "preset": preset,
+                        "age": age,
+                        "seed": int(h1 % 100000) + 1,
+                    },
+                )
             )
-    return placements
+
+    # Subsample uniformly across the full eligible landscape rather than truncating by row scan.
+    if len(candidates) > max_trees:
+        candidates.sort(key=lambda item: item[0])
+        candidates = candidates[:max_trees]
+    return [item[1] for item in candidates]
 
 
 def export_ue5_valley(
@@ -468,12 +518,14 @@ def export_ue5_valley(
     png_path.write_bytes(encode_png_16bit_grayscale(resampled.width, resampled.height, samples_u16))
 
     placements = generate_ecological_placements(resampled, spacing_m=spacing_m, max_trees=max_trees)
+    mid_elev_m = 0.5 * (resampled.min_m + resampled.max_m)
     manifest = {
         "attribution": ATTRIBUTION,
         "preset": preset_name,
         "ue5_landscape": {
             "resolution": resampled.width,
             "scale_cm": scale_cm,
+            "origin_z_cm": round(mid_elev_m * 100.0, 2),
             "elevation_min_m": round(resampled.min_m, 2),
             "elevation_max_m": round(resampled.max_m, 2),
             "heightmap_file": png_path.name,
@@ -517,6 +569,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     )
     parser.add_argument("--spacing", type=float, default=18.0, help="Target tree spacing in metres.")
     parser.add_argument("--max-trees", type=int, default=1200, help="Maximum ecological placements to emit.")
+    parser.add_argument("--max-tiles", type=int, default=9, help="Maximum STAC GeoTIFF tiles to mosaic.")
     parser.add_argument("--out", type=Path, default=Path("./swissalti3d_ue5"), help="Output directory.")
     return parser.parse_args(argv)
 
@@ -524,22 +577,23 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse_args(argv)
     if args.local_tif:
-        raw_tif = args.local_tif.read_bytes()
+        grid = read_geotiff_float32(args.local_tif.read_bytes())
         label = args.local_tif.stem
     else:
         bbox = args.bbox if args.bbox else VALLEY_PRESETS[args.preset]["bbox"]
         label = "custom" if args.bbox else args.preset
         print(f"Querying swisstopo STAC API for {label} bbox={bbox} ...")
-        urls = query_stac_geotiff_urls(bbox)  # type: ignore[arg-type]
+        urls = query_stac_geotiff_urls(bbox, limit=max(1, args.max_tiles))  # type: ignore[arg-type]
         if not urls:
             print("No swissALTI3D GeoTIFF tiles found for bounding box.", file=sys.stderr)
             return 1
-        print(f"Downloading tile {urls[0]} ...")
-        req = urllib.request.Request(urls[0], headers={"User-Agent": "telperion-fetch-swissalti3d/1.0"})
-        with urllib.request.urlopen(req, timeout=60.0) as resp:
-            raw_tif = resp.read()
-
-    grid = read_geotiff_float32(raw_tif)
+        tiles: List[ElevationGrid] = []
+        for idx, tile_url in enumerate(urls[: max(1, args.max_tiles)], start=1):
+            print(f"Downloading tile {idx}/{min(len(urls), max(1, args.max_tiles))}: {tile_url} ...")
+            req = urllib.request.Request(tile_url, headers={"User-Agent": "telperion-fetch-swissalti3d/1.0"})
+            with urllib.request.urlopen(req, timeout=60.0) as resp:
+                tiles.append(read_geotiff_float32(resp.read()))
+        grid = mosaic_grids(tiles)
     manifest = export_ue5_valley(
         grid,
         out_dir=args.out,

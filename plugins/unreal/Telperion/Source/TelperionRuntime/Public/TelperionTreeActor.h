@@ -30,9 +30,14 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Telperion")
     TObjectPtr<UTelperionTreeComponent> TreeComponent = nullptr;
 
-    /** Transitions this actor into a live Chaos physics rigid body (used for felled trunks & severed branches). */
+    /** Transitions this actor into a live Chaos physics rigid body centered on its detached geometry. */
     UFUNCTION(BlueprintCallable, Category = "Telperion|Physics")
-    void EnableDynamicRigidBody(FVector LinearImpulseWorld, float MassKg = 250.0f);
+    void EnableDynamicRigidBody(
+        FVector LinearImpulseWorld,
+        float MassKg = 250.0f,
+        FVector LocalCenterOffsetUE = FVector::ZeroVector,
+        float AnchorRadiusCm = 12.0f
+    );
 
     UFUNCTION(BlueprintCallable, Category = "Telperion|Physics")
     bool IsDynamicRigidBody() const { return bDynamicRigidBody; }

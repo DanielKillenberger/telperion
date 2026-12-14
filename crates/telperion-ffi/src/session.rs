@@ -136,8 +136,10 @@ impl TelperionCutRegion {
     }
 }
 
+/// # Safety
+/// `params` must point to `param_len` readable floats; `out_session` must be null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_session_create(
+pub unsafe extern "C" fn telperion_session_create(
     params: *const f32,
     param_len: u32,
     seed: u32,
@@ -168,8 +170,10 @@ pub extern "C" fn telperion_session_create(
     })
 }
 
+/// # Safety
+/// `session` must be null or a live handle returned by `telperion_session_create`, freed at most once.
 #[no_mangle]
-pub extern "C" fn telperion_session_free(session: *mut TelperionSession) {
+pub unsafe extern "C" fn telperion_session_free(session: *mut TelperionSession) {
     let _ = ffi_value((), || {
         if !session.is_null() {
             unsafe {
@@ -179,8 +183,10 @@ pub extern "C" fn telperion_session_free(session: *mut TelperionSession) {
     });
 }
 
+/// # Safety
+/// `session` must be null or a live mutable handle; `out_committed_age` must be null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_session_step_year(
+pub unsafe extern "C" fn telperion_session_step_year(
     session: *mut TelperionSession,
     years: u32,
     out_committed_age: *mut u32,
@@ -206,8 +212,10 @@ pub extern "C" fn telperion_session_step_year(
     })
 }
 
+/// # Safety
+/// `session` must be null or a live mutable handle; `out_committed_age` must be null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_session_grow_to(
+pub unsafe extern "C" fn telperion_session_grow_to(
     session: *mut TelperionSession,
     age: f64,
     out_committed_age: *mut u32,
@@ -227,8 +235,10 @@ pub extern "C" fn telperion_session_grow_to(
     })
 }
 
+/// # Safety
+/// `session` must be null or a valid `TelperionSession` handle.
 #[no_mangle]
-pub extern "C" fn telperion_session_age(session: *const TelperionSession) -> u32 {
+pub unsafe extern "C" fn telperion_session_age(session: *const TelperionSession) -> u32 {
     ffi_value(0, || {
         if session.is_null() {
             0
@@ -238,8 +248,10 @@ pub extern "C" fn telperion_session_age(session: *const TelperionSession) -> u32
     })
 }
 
+/// # Safety
+/// `session` must be null or a valid mutable handle; `obstacles` must point to `count` readable items when `count > 0`.
 #[no_mangle]
-pub extern "C" fn telperion_session_set_obstacles(
+pub unsafe extern "C" fn telperion_session_set_obstacles(
     session: *mut TelperionSession,
     obstacles: *const TelperionObstacle,
     count: u32,
@@ -291,8 +303,10 @@ pub extern "C" fn telperion_session_set_obstacles(
     })
 }
 
+/// # Safety
+/// `session` must be null or a live mutable handle; `cut` must be null or readable; `out_outcome` null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_session_add_cut(
+pub unsafe extern "C" fn telperion_session_add_cut(
     session: *mut TelperionSession,
     cut: *const TelperionCutRegion,
     out_outcome: *mut TelperionCutOutcome,
@@ -318,8 +332,10 @@ pub extern "C" fn telperion_session_add_cut(
     })
 }
 
+/// # Safety
+/// `session` must be null or valid; `out_summary` must be null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_session_crown_summary(
+pub unsafe extern "C" fn telperion_session_crown_summary(
     session: *const TelperionSession,
     out_summary: *mut TelperionCrownSummary,
 ) -> TelperionStatus {
@@ -345,8 +361,10 @@ pub extern "C" fn telperion_session_crown_summary(
     })
 }
 
+/// # Safety
+/// `session` must be null or valid; `out_mesh` must be null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_session_build_mesh(
+pub unsafe extern "C" fn telperion_session_build_mesh(
     session: *const TelperionSession,
     season_age: f64,
     min_wood_radius: f32,

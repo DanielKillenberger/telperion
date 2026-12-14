@@ -89,10 +89,11 @@ python3 scripts/fetch-swissalti3d.py --preset lauterbrunnen --size 1009 --out ./
 ```
 
 Outputs in `./alpine_lauterbrunnen/`:
-- `heightmap_16bit.png` — 16-bit grayscale PNG resized to UE5's recommended `1009x1009` vertex grid.
-- `placements.json` — ecological tree coordinates (`x_m`, `y_m`, `elevation_m`, `slope_deg`, `preset`, `age`, `seed`), UE5 Landscape `scale_cm` (`X`, `Y`, `Z`), and `© swisstopo` attribution.
+- `heightmap_16bit.png` — 16-bit grayscale PNG mosaicked across intersecting tiles and resized to UE5's recommended `1009x1009` vertex grid.
+- `placements.json` — ecological tree coordinates (`x_m`, `y_m`, `elevation_m` a.s.l., `ue5_local_z_cm` relative to the Landscape actor's `Z = 0` midpoint, `slope_deg`, `preset`, `age`, `seed`), UE5 Landscape `scale_cm` (`X`, `Y`, `Z`), `origin_z_cm` (midpoint elevation in cm), and `© swisstopo` attribution.
 
 In Unreal Engine 5:
 1. Open **Landscape Mode -> Manage -> Import from File**, select `heightmap_16bit.png`.
 2. Enter the exact `ue5_landscape.scale_cm` (`X`, `Y`, `Z`) printed by `fetch-swissalti3d.py` (where `Z = (max_m - min_m) * 100 / 512`).
-3. Spawn `ATelperionTreeActor` instances from `placements.json` (via Editor Utility Blueprint or PCG JSON reader) with `bEnableTerrainContacts = true` so felled trees crash down the real Alpine hillside and bend their branches against the sloped Landscape!
+3. Leave the Landscape Actor at `Location Z = 0` and spawn trees at `(x_m * 100, y_m * 100, ue5_local_z_cm)` — **or** set the Landscape Actor's `Location Z = ue5_landscape.origin_z_cm` if spawning trees at absolute sea-level `elevation_m * 100`.
+4. Spawn `ATelperionTreeActor` instances from `placements.json` (via Editor Utility Blueprint or PCG JSON reader) with `bEnableTerrainContacts = true` so felled trees crash down the real Alpine hillside and bend their branches against the sloped Landscape!

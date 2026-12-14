@@ -8,8 +8,8 @@ ATelperionTreeActor::ATelperionTreeActor()
     PrimaryActorTick.bCanEverTick = false;
 
     PhysicsRoot = CreateDefaultSubobject<UCapsuleComponent>(TEXT("PhysicsRoot"));
-    PhysicsRoot->InitCapsuleSize(30.0f, 120.0f);
-    PhysicsRoot->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+    PhysicsRoot->InitCapsuleSize(10.0f, 10.0f);
+    PhysicsRoot->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     PhysicsRoot->SetSimulatePhysics(false);
     RootComponent = PhysicsRoot;
 
@@ -17,36 +17,55 @@ ATelperionTreeActor::ATelperionTreeActor()
     TreeComponent->SetupAttachment(PhysicsRoot);
 }
 
-void ATelperionTreeActor::EnableDynamicRigidBody(FVector LinearImpulseWorld, float MassKg)
+void ATelperionTreeActor::EnableDynamicRigidBody(
+    FVector LinearImpulseWorld,
+    float MassKg,
+    FVector LocalCenterOffsetUE,
+    float AnchorRadiusCm
+)
 {
     bDynamicRigidBody = true;
 
-    if (PhysicsRoot)
+    if (!PhysicsRoot)
     {
-        PhysicsRoot->SetSimulatePhysics(true);
-        PhysicsRoot->SetEnableGravity(true);
-        PhysicsRoot->SetMassOverrideInKg(NAME_None, FMath::Max(MassKg, 5.0f), true);
-        PhysicsRoot->SetLinearDamping(0.25f);
-        PhysicsRoot->SetAngularDamping(0.35f);
+        return;
+    }
 
-        // Weld TreeColliders capsules onto the Chaos rigid body so trunk & limbs collide faithfully.
-        if (TreeComponent)
+    // Reposition actor root to the detached piece's actual world center of mass and offset
+    // TreeComponent inversely so the wood remains in its exact world fracture pose without
+    // spawning an unrelated trunk-sized blocking capsule at the standing tree's ground base.
+    if (!LocalCenterOffsetUE.IsNearlyZero() && TreeComponent)
+    {
+        const FVector WorldOffset = GetActorQuat().RotateVector(LocalCenterOffsetUE);
+        SetActorLocation(GetActorLocation() + WorldOffset, false, nullptr, ETeleportType::TeleportPhysics);
+        TreeComponent->SetRelativeLocation(-LocalCenterOffsetUE);
+    }
+
+    const float FitRadius = FMath::Clamp(AnchorRadiusCm, 4.0f, 35.0f);
+    PhysicsRoot->InitCapsuleSize(FitRadius, FitRadius);
+    PhysicsRoot->SetCollisionProfileName(TEXT("PhysicsActor"));
+    PhysicsRoot->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    PhysicsRoot->SetSimulatePhysics(true);
+    PhysicsRoot->SetEnableGravity(true);
+    PhysicsRoot->SetMassOverrideInKg(NAME_None, FMath::Max(MassKg, 5.0f), true);
+    PhysicsRoot->SetLinearDamping(0.25f);
+    PhysicsRoot->SetAngularDamping(0.35f);
+
+    // Weld the detached piece's own TreeColliders capsules onto the Chaos rigid body.
+    if (TreeComponent)
+    {
+        for (UCapsuleComponent* Cap : TreeComponent->GetLimbCapsules())
         {
-            for (UCapsuleComponent* Cap : TreeComponent->GetLimbCapsules())
+            if (Cap)
             {
-                if (Cap)
-                {
-                    Cap->SetSimulatePhysics(false);
-                    Cap->WeldTo(PhysicsRoot);
-                }
+                Cap->SetSimulatePhysics(false);
+                Cap->WeldTo(PhysicsRoot);
             }
         }
+    }
 
-        if (!LinearImpulseWorld.IsNearlyZero())
-        {
-            // Apply off-center top impulse so felled trunks topple cleanly in the strike direction.
-            const FVector ImpulseAt = PhysicsRoot->GetComponentLocation() + FVector(0.0f, 0.0f, 150.0f);
-            PhysicsRoot->AddImpulseAtLocation(LinearImpulseWorld, ImpulseAt);
-        }
+    if (!LinearImpulseWorld.IsNearlyZero())
+    {
+        PhysicsRoot->AddImpulse(LinearImpulseWorld);
     }
 }

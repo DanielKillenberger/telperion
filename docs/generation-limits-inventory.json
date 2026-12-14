@@ -3835,18 +3835,6 @@
   },
   {
     "path": "crates/telperion-core/src/wind/damage.rs",
-    "site": ". max ( 0 . 12 )",
-    "classification": "algorithm",
-    "reason": "Minimum cross-section half-width of the emitted branch cut Solid so GrowthSession::cut cleanly intersects the struck segment; limits no growth."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/damage.rs",
-    "site": ". max ( 0 . 15 )",
-    "classification": "algorithm",
-    "reason": "Minimum axial half-length of the emitted branch cut Solid so GrowthSession::cut reliably severs the branch; limits no growth."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/damage.rs",
     "site": ". max ( 0 . 15 * len )",
     "classification": "algorithm",
     "reason": "Minimum lever arm for near-collar axe strikes so collar blows still excite measurable limb shudder; limits no growth."
@@ -3958,5 +3946,101 @@
     "site": "if ! stiffness . is_finite ( ) | | stiffness < = 0 . 0 {",
     "classification": "parameter",
     "reason": "Named validation rejecting non-finite or non-positive ground-plane restoring stiffness; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized arc-length fraction along a limb polyline stays within [0, 1]; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized arc-length fraction along a limb polyline stays within [0, 1]; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized arc-length fraction along a limb polyline stays within [0, 1]; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized arc-length fraction along a limb polyline stays within [0, 1]; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized arc-length fraction along a limb polyline stays within [0, 1]; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( 0 . 0005 )",
+    "classification": "numeric",
+    "reason": "Sub-millimetre radius floor when sampling real limb curve cross-sections for cut depth and exclusion planes; prevents division by zero and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( 0 . 025 )",
+    "classification": "algorithm",
+    "reason": "Minimum radial half-width of the emitted branch cut Solid so slender twigs still produce a non-degenerate cut volume; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( 0 . 025 )",
+    "classification": "algorithm",
+    "reason": "Minimum axial half-length of the emitted branch cut Solid so slender twigs still intersect the struck segment; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "for k in 0 . . pts . len ( ) - 1 {",
+    "classification": "algorithm",
+    "reason": "Iterates adjacent segment pairs along a limb's stored polyline to sample cut point, radius, or closest projection; visits all points and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "for k in 0 . . pts . len ( ) - 1 {",
+    "classification": "algorithm",
+    "reason": "Iterates adjacent segment pairs along a limb's stored polyline to sample cut point, radius, or closest projection; visits all points and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "for k in 0 . . pts . len ( ) - 1 {",
+    "classification": "algorithm",
+    "reason": "Iterates adjacent segment pairs along a limb's stored polyline to sample cut point, radius, or closest projection; visits all points and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "if pts . len ( ) < 2 {",
+    "classification": "algorithm",
+    "reason": "Degenerate-polyline guard falling back to base/tip chord when a limb profile has fewer than two samples; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "if pts . len ( ) < 2 {",
+    "classification": "algorithm",
+    "reason": "Degenerate-polyline guard falling back to base/tip chord when a limb profile has fewer than two samples; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "if pts . len ( ) < 2 {",
+    "classification": "algorithm",
+    "reason": "Degenerate-polyline guard falling back to base/tip chord when a limb profile has fewer than two samples; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "if s < = pts [ k + 1 ] . frac {",
+    "classification": "algorithm",
+    "reason": "Selects the polyline segment containing normalized arc-length fraction s during linear interpolation; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". max ( 0 . 0005 )",
+    "classification": "numeric",
+    "reason": "Sub-millimetre radius floor when copying real curve radii onto wind limb profiles; prevents degenerate zero radii and limits no growth."
   }
 ]

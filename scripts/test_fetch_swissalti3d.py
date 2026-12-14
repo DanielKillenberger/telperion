@@ -147,10 +147,29 @@ class TestFetchSwissAlti3D(unittest.TestCase):
             self.assertTrue((out_dir / "placements.json").exists())
             parsed = json.loads((out_dir / "placements.json").read_text(encoding="utf-8"))
             self.assertGreater(parsed["tree_count"], 10)
-            # Confirm no tree was placed above treeline (2,150 m) or on >42 deg cliffs.
+            mid_m = 0.5 * (parsed["ue5_landscape"]["elevation_min_m"] + parsed["ue5_landscape"]["elevation_max_m"])
+            self.assertAlmostEqual(parsed["ue5_landscape"]["origin_z_cm"], round(mid_m * 100.0, 2), places=1)
+            # Confirm no tree was placed above treeline (2,150 m) or on >42 deg cliffs, and local Z matches.
             for t in parsed["trees"]:
                 self.assertLessEqual(t["elevation_m"], 2150.0)
                 self.assertLessEqual(t["slope_deg"], 42.0)
+                self.assertAlmostEqual(t["ue5_local_z_cm"], (t["elevation_m"] - mid_m) * 100.0, delta=1.5)
+
+    def test_mosaic_and_uniform_spatial_sampling_under_max_trees(self) -> None:
+        # Two horizontally adjacent 16x16 tiles (origin_x = 0 m and 32 m).
+        t1 = MOD.ElevationGrid(16, 16, 2.0, [850.0] * 256, 850.0, 850.0, origin_x_m=2634000.0, origin_y_m=1159000.0)
+        t2 = MOD.ElevationGrid(16, 16, 2.0, [950.0] * 256, 950.0, 950.0, origin_x_m=2634032.0, origin_y_m=1159000.0)
+        mosaic = MOD.mosaic_grids([t1, t2])
+        self.assertEqual((mosaic.width, mosaic.height), (32, 16))
+        self.assertAlmostEqual(mosaic.elevations[0], 850.0)
+        self.assertAlmostEqual(mosaic.elevations[16], 950.0)
+
+        # Uniform spatial subsampling must cover all four quadrants even when capped by max_trees.
+        flat = MOD.ElevationGrid(100, 100, 10.0, [900.0] * 10000, 900.0, 900.0)
+        trees = MOD.generate_ecological_placements(flat, spacing_m=20.0, max_trees=120)
+        self.assertEqual(len(trees), 120)
+        quads = {(t["x_m"] >= 500.0, t["y_m"] >= 500.0) for t in trees}
+        self.assertEqual(len(quads), 4, "capped placements must span all four quadrants uniformly")
 
 
 if __name__ == "__main__":

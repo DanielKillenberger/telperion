@@ -2,10 +2,11 @@
 //!
 //! When a tree is standing on a slope, tilting, or felled across uneven terrain,
 //! local ground planes push every penetrating limb outward along the surface
-//! normal and damp tangential sliding via friction so branches compress and bend
-//! visibly against the ground instead of clipping through it.
+//! normal, damp tangential sliding via friction, and enforce a unilateral
+//! geometric projection so underside branches compress against the terrain
+//! without sustained clipping.
 
-use super::math::{Quat, V3};
+use super::math::{clamp_vec, Quat, V3};
 use crate::{Error, Result};
 
 /// Restoring contact gain per metre of penetration into a surface plane.
@@ -18,12 +19,13 @@ pub(super) const GROUND_MAX_RAD: f32 = 1.15;
 
 /// One local terrain or solid surface plane in tree-local Y-up metres.
 /// Free space lies on the positive side `(p - point) . normal >= 0`.
+/// Fields are private so every `GroundPlane` is guaranteed validated and unit-normal.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GroundPlane {
-    pub point: [f32; 3],
-    pub normal: [f32; 3],
-    pub stiffness: f32,
-    pub friction: f32,
+    point: [f32; 3],
+    normal: [f32; 3],
+    stiffness: f32,
+    friction: f32,
 }
 
 impl GroundPlane {
@@ -53,6 +55,22 @@ impl GroundPlane {
             stiffness,
             friction,
         })
+    }
+
+    pub fn point(&self) -> [f32; 3] {
+        self.point
+    }
+
+    pub fn normal(&self) -> [f32; 3] {
+        self.normal
+    }
+
+    pub fn stiffness(&self) -> f32 {
+        self.stiffness
+    }
+
+    pub fn friction(&self) -> f32 {
+        self.friction
     }
 }
 
@@ -111,4 +129,66 @@ pub(super) fn moment(
     }
 
     hit.then_some(sum)
+}
+
+/// Unilateral geometric projection resolving residual penetration after ODE
+/// integration so wood stays on the free side of every ground plane (`signed_dist >= r_s`)
+/// rather than settling inside terrain under spring pullback.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn project_clearance(
+    planes: &[GroundPlane],
+    base: V3,
+    quat: Quat,
+    dir: V3,
+    len: f32,
+    radius: f32,
+    bend_cap: f32,
+    bend: &mut V3,
+    vel: &mut V3,
+) -> bool {
+    if planes.is_empty() {
+        return false;
+    }
+    let inv_q = quat.conj();
+    let mut projected = false;
+
+    for _iter in [0u8, 1, 2, 3] {
+        let mut any_pen = false;
+        for plane in planes {
+            let pt = V3(plane.point[0], plane.point[1], plane.point[2]);
+            let n = V3(plane.normal[0], plane.normal[1], plane.normal[2]);
+            let n_rest = inv_q.rotate(n);
+
+            for s in [1.0_f32, 0.70_f32, 0.35_f32] {
+                let q_chord = Quat::from_rotvec(bend.scale(0.5 * s));
+                let local_chord = q_chord.rotate(dir.scale(s * len));
+                let p_s = base.add(quat.rotate(local_chord));
+                let r_s = radius * (1.0 - 0.5 * s);
+                let pen = r_s - p_s.sub(pt).dot(n);
+                if pen <= 1e-4 {
+                    continue;
+                }
+                // Linearized sensitivity: d(p_s · n)/d(bend) = 0.5 * s * (local_chord × n_rest).
+                let grad = local_chord.cross(n_rest).scale(0.5 * s);
+                let g2 = grad.len_sq();
+                if g2 <= 1e-8 {
+                    continue;
+                }
+                any_pen = true;
+                projected = true;
+                let step = grad.scale(pen / g2);
+                *bend = clamp_vec(bend.add(step), bend_cap);
+
+                // Cancel inward velocity component driving the limb back into the plane.
+                let v_in = vel.dot(grad);
+                if v_in < 0.0 {
+                    *vel = vel.sub(grad.scale(v_in / g2));
+                }
+            }
+        }
+        if !any_pen {
+            break;
+        }
+    }
+    projected
 }

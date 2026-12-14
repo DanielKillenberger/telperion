@@ -223,8 +223,14 @@ impl TelperionMesh {
         let run_to_limb = solver.run_to_limb().to_vec();
         let limb_of = |run: u32| run_to_limb.get(run as usize).copied().unwrap_or(0);
 
-        let flat = wood.flattened();
+        let mut flat = wood.flattened();
         let vcount = flat.positions.len() / 3;
+        // Convert decoded azimuth angle from radians [0, TAU] into normalized circumference turn [0, 1]
+        // matching telperion.h (`uvs: along_m, angle_turn`) before computing tangents.
+        let inv_tau = 1.0 / std::f32::consts::TAU;
+        for uv in flat.coords.chunks_exact_mut(2) {
+            uv[1] *= inv_tau;
+        }
         let limb_ids = compute_wood_limb_ids(wood, vcount, &limb_of);
         let tangents =
             compute_tangents(&flat.positions, &flat.normals, &flat.coords, &flat.indices);
@@ -531,8 +537,11 @@ fn push_organ_instances(
     }
 }
 
+/// # Safety
+/// `mesh` must be null or a live handle returned by `telperion_session_build_mesh`,
+/// and must not be freed more than once.
 #[no_mangle]
-pub extern "C" fn telperion_mesh_free(mesh: *mut TelperionMesh) {
+pub unsafe extern "C" fn telperion_mesh_free(mesh: *mut TelperionMesh) {
     let _ = crate::ffi_value((), || {
         if !mesh.is_null() {
             unsafe {
@@ -542,8 +551,10 @@ pub extern "C" fn telperion_mesh_free(mesh: *mut TelperionMesh) {
     });
 }
 
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_wood` must be null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_mesh_wood(
+pub unsafe extern "C" fn telperion_mesh_wood(
     mesh: *const TelperionMesh,
     out_wood: *mut TelperionWoodView,
 ) -> TelperionStatus {
@@ -576,8 +587,10 @@ pub extern "C" fn telperion_mesh_wood(
     })
 }
 
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_elem` must be null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_mesh_leaf_element(
+pub unsafe extern "C" fn telperion_mesh_leaf_element(
     mesh: *const TelperionMesh,
     out_elem: *mut TelperionElementView,
 ) -> TelperionStatus {
@@ -596,8 +609,10 @@ pub extern "C" fn telperion_mesh_leaf_element(
     })
 }
 
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_elem` must be null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_mesh_organ_element(
+pub unsafe extern "C" fn telperion_mesh_organ_element(
     mesh: *const TelperionMesh,
     out_elem: *mut TelperionElementView,
 ) -> TelperionStatus {
@@ -616,8 +631,10 @@ pub extern "C" fn telperion_mesh_organ_element(
     })
 }
 
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_foliage` must be null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_mesh_foliage(
+pub unsafe extern "C" fn telperion_mesh_foliage(
     mesh: *const TelperionMesh,
     out_foliage: *mut TelperionFoliageView,
 ) -> TelperionStatus {
@@ -641,8 +658,10 @@ pub extern "C" fn telperion_mesh_foliage(
     })
 }
 
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_colliders` must be null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_mesh_colliders(
+pub unsafe extern "C" fn telperion_mesh_colliders(
     mesh: *const TelperionMesh,
     out_colliders: *mut TelperionColliderView,
 ) -> TelperionStatus {
@@ -664,8 +683,10 @@ pub extern "C" fn telperion_mesh_colliders(
     })
 }
 
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_material` must be null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_mesh_material(
+pub unsafe extern "C" fn telperion_mesh_material(
     mesh: *const TelperionMesh,
     out_material: *mut TelperionMaterialInfo,
 ) -> TelperionStatus {

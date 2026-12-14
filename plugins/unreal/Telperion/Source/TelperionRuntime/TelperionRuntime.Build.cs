@@ -21,6 +21,7 @@ public class TelperionRuntime : ModuleRules
 
         PrivateDependencyModuleNames.AddRange(new string[]
         {
+            "Projects",
             "RenderCore",
             "RHI"
         });
@@ -28,8 +29,9 @@ public class TelperionRuntime : ModuleRules
         // Support both in-repo development (crates/telperion-ffi/include) and
         // standalone packaged plugin layout (ThirdParty/Telperion/include).
         string PluginRoot = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", ".."));
+        string RepoRoot = Path.GetFullPath(Path.Combine(PluginRoot, "..", "..", ".."));
         string ThirdPartyInclude = Path.Combine(PluginRoot, "ThirdParty", "Telperion", "include");
-        string RepoInclude = Path.GetFullPath(Path.Combine(PluginRoot, "..", "..", "crates", "telperion-ffi", "include"));
+        string RepoInclude = Path.Combine(RepoRoot, "crates", "telperion-ffi", "include");
 
         if (Directory.Exists(ThirdPartyInclude))
         {
@@ -41,7 +43,7 @@ public class TelperionRuntime : ModuleRules
         }
 
         string BinRoot = Path.Combine(PluginRoot, "ThirdParty", "Telperion", "lib");
-        string CargoRelease = Path.GetFullPath(Path.Combine(PluginRoot, "..", "..", "target", "release"));
+        string CargoRelease = Path.Combine(RepoRoot, "target", "release");
 
         if (Target.Platform == UnrealTargetPlatform.Linux)
         {

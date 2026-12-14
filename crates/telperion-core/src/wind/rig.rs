@@ -2,6 +2,7 @@
 //! mechanical prominence, each with the stiffness, damping and compliance of a
 //! cantilever of its length and girth.
 use super::{
+    damage::LimbSample,
     math::{Quat, V3},
     Limb, LimbPose, SamplePoint, WindSolver, MAX_LIMBS,
 };
@@ -271,6 +272,34 @@ impl WindSolver {
             } else {
                 depth_weight
             };
+            let run_pts = curve.run_points(&curve.runs[i]);
+            let mut profile = Vec::with_capacity(run_pts.len());
+            let mut arc = 0.0f32;
+            let mut prev_pos: Option<V3> = None;
+            for pt in run_pts {
+                let p = V3(pt.centre.x as f32, pt.centre.y as f32, pt.centre.z as f32);
+                if let Some(prev) = prev_pos {
+                    arc += p.sub(prev).len();
+                }
+                prev_pos = Some(p);
+                profile.push(LimbSample {
+                    pos: p,
+                    radius: (pt.radius as f32).max(0.0005),
+                    frac: arc,
+                });
+            }
+            if arc > 1e-6 {
+                let inv_arc = 1.0 / arc;
+                for s in &mut profile {
+                    s.frac *= inv_arc;
+                }
+            } else if profile.len() > 1 {
+                let denom = (profile.len() - 1) as f32;
+                for (k, s) in profile.iter_mut().enumerate() {
+                    s.frac = k as f32 / denom;
+                }
+            }
+
             self.limbs.push(Limb {
                 parent: compact_parent,
                 order: d,
@@ -279,6 +308,7 @@ impl WindSolver {
                 dir: raw_dirs[i],
                 inv_len,
                 radius: r,
+                profile,
                 omega0,
                 zeta,
                 compliance,

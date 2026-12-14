@@ -33,7 +33,8 @@ mod tests;
 pub use body::BodyMotion;
 pub use contact::Contact;
 pub use damage::{
-    FractureEvent, FractureKind, LimbDamage, LimbInfo, StrikeResult, TreeDamageState,
+    branch_cut_extents, FractureEvent, FractureKind, LimbDamage, LimbInfo, LimbSection,
+    StrikeResult, TreeDamageState,
 };
 pub use ground::GroundPlane;
 
@@ -103,6 +104,8 @@ struct Limb {
     inv_len: f32,
     /// Largest cross-section radius of this structural run (metres).
     radius: f32,
+    /// Actual sampled curve points & radii along the run for accurate strike section & cuts.
+    profile: Vec<damage::LimbSample>,
     omega0: f32,
     zeta: f32,
     compliance: f32,
@@ -246,6 +249,13 @@ impl WindSolver {
             length: 1.0 / l.inv_len,
             radius: l.radius,
         })
+    }
+
+    /// Samples the real curve position, unit tangent, and cross-section radius
+    /// at normalized arc fraction `s` in `[0.0, 1.0]` along `limb_id`.
+    pub fn limb_section(&self, limb_id: u32, s: f32) -> Option<LimbSection> {
+        let l = self.limbs.get(limb_id as usize)?;
+        Some(damage::sample_limb(l, s))
     }
 
     /// Sets the tree body's world-to-local orientation and local linear/angular
@@ -650,6 +660,27 @@ impl WindSolver {
                 .sub(limb.vel.scale(2.0 * limb.zeta * w0));
             limb.vel = limb.vel.add(acc.scale(dt));
             limb.bend = clamp_vec(limb.bend.add(limb.vel.scale(dt)), bend_cap);
+
+            if !self.ground_planes.is_empty() {
+                let proj_cap = if limb.max_rad > ground::GROUND_MAX_RAD {
+                    limb.max_rad
+                } else {
+                    ground::GROUND_MAX_RAD
+                };
+                if ground::project_clearance(
+                    &self.ground_planes,
+                    base_world,
+                    base_quat,
+                    limb.dir,
+                    len,
+                    limb.radius,
+                    proj_cap * 1.25,
+                    &mut limb.bend,
+                    &mut limb.vel,
+                ) {
+                    reached = true;
+                }
+            }
 
             let pose = &mut self.poses[i];
             pose.base_world = [base_world.0, base_world.1, base_world.2, local_gust];

@@ -171,18 +171,23 @@ fn r2_ground_planes_bend_underside_branches_away_from_sloped_terrain() {
     );
     assert_eq!(bend_angle_deg(&free_air.poses()[target_limb]), 0.0);
 
-    // Deformed tip moves strictly along the plane's outward normal (out of the terrain).
+    // Deformed tip moves strictly along the plane's outward normal and clears the plane
+    // with zero sustained clipping after 600 frames at 60 Hz.
+    for step in 91..=600 {
+        with_ground.advance(step as f32 / 60.0, 0.0, 0.0, 0.0);
+    }
     let (deformed_tip, _) = with_ground.poses()[target_limb].deform(tip_rest);
-    let n = plane.normal;
-    let dist_before = (tip_rest[0] - plane.point[0]) * n[0]
-        + (tip_rest[1] - plane.point[1]) * n[1]
-        + (tip_rest[2] - plane.point[2]) * n[2];
-    let dist_after = (deformed_tip[0] - plane.point[0]) * n[0]
-        + (deformed_tip[1] - plane.point[1]) * n[1]
-        + (deformed_tip[2] - plane.point[2]) * n[2];
+    let n = plane.normal();
+    let pt = plane.point();
+    let dist_before =
+        (tip_rest[0] - pt[0]) * n[0] + (tip_rest[1] - pt[1]) * n[1] + (tip_rest[2] - pt[2]) * n[2];
+    let dist_after = (deformed_tip[0] - pt[0]) * n[0]
+        + (deformed_tip[1] - pt[1]) * n[1]
+        + (deformed_tip[2] - pt[2]) * n[2];
+    let r_tip = info.radius * 0.5;
     assert!(
-        dist_after > dist_before + 0.05,
-        "ground contact must push tip outward along normal (before={dist_before:.3}, after={dist_after:.3})"
+        dist_after > dist_before + 0.05 && dist_after >= r_tip - 0.002,
+        "ground contact must lift tip clear of terrain (before={dist_before:.3}, after={dist_after:.4}, r_tip={r_tip:.4})"
     );
 
     // Invalid ground planes refused.
@@ -217,7 +222,8 @@ fn r3_progressive_chopping_shudders_weakens_fractures_and_feeds_growth_session_c
         .find(|&c| solver.limb_info(c).unwrap().parent == bough_id)
         .unwrap();
     let info = solver.limb_info(bough_id).unwrap();
-    let r_seg = (info.radius * (1.0 - 0.35 * 0.25)).max(0.005);
+    let sec = solver.limb_section(bough_id, 0.25).unwrap();
+    let r_seg = sec.radius;
     let bite_per_hit = (2.0 * r_seg) * 0.4; // 3 strikes to sever (>= 1.0)
 
     // Strike direction roughly perpendicular to the bough.
@@ -348,4 +354,111 @@ fn r3_trunk_felling_emits_trunk_fell_above_buttress_stump() {
     assert!(solver
         .apply_strike(0, 0.5, [1.0, 0.0, 0.0], -5.0, 0.01)
         .is_err());
+}
+
+#[test]
+fn r3_real_curve_radius_attachment_filtering_and_no_duplicate_sever_emission() {
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.skeleton.seed = 42;
+    oak.age = 22.0;
+    let mut session = mesh::GrowthSession::begin(oak).expect("session begin");
+    session.grow_to(14.0).expect("grow to 14");
+    let (built, _) = session
+        .mesh_with_detail(14.0, crate::Detail::FULL, None)
+        .expect("mesh at 14");
+    let mut solver = solver_for(&built);
+
+    // Real curve radius tapers strongly from base to tip on the trunk.
+    let base_sec = solver.limb_section(0, 0.05).unwrap();
+    let tip_sec = solver.limb_section(0, 0.95).unwrap();
+    assert!(
+        tip_sec.radius < base_sec.radius * 0.6,
+        "real curve radius must reflect true taper (base={}, tip={})",
+        base_sec.radius,
+        tip_sec.radius
+    );
+
+    // Sever primary bough 1 first, then fell the trunk above it: previously severed limbs
+    // must NOT be emitted a second time in the TrunkFell event!
+    let b1_sec = solver.limb_section(1, 0.25).unwrap();
+    let r1 = solver
+        .apply_strike(1, 0.25, [0.0, -1.0, 0.0], 30.0, b1_sec.radius * 2.5)
+        .unwrap();
+    assert!(r1.fractured);
+    let ev1 = solver.take_fractures();
+    assert_eq!(ev1.len(), 1);
+    let first_set: std::collections::HashSet<u32> = ev1[0].severed_limbs.iter().copied().collect();
+
+    // Now chop trunk halfway up (chord_s = 0.6): low branches attached below the cut stay standing,
+    // and previously severed limbs from bough 1 are excluded!
+    let t_sec = solver.limb_section(0, 0.6).unwrap();
+    let r2 = solver
+        .apply_strike(0, 0.6, [1.0, 0.0, 0.0], 60.0, t_sec.radius * 2.5)
+        .unwrap();
+    assert!(r2.fractured);
+    let ev2 = solver.take_fractures();
+    assert_eq!(ev2.len(), 1);
+    assert_eq!(ev2[0].kind, FractureKind::TrunkFell);
+    for &lid in &ev2[0].severed_limbs {
+        assert!(
+            !first_set.contains(&lid),
+            "previously severed limb {lid} must not be re-emitted on subsequent trunk fell"
+        );
+    }
+
+    // Interior collar stub (limb 11, coincident with trunk axis) must never accidentally
+    // sever the trunk or fail `GrowthSession::cut`.
+    if 11 < solver.limb_count() {
+        let mut s_copy = Preset::OregonWhiteOak.parameters();
+        s_copy.skeleton.seed = 42;
+        s_copy.age = 22.0;
+        let mut sess = mesh::GrowthSession::begin(s_copy).unwrap();
+        sess.grow_to(14.0).unwrap();
+        let pre_leaf = sess.crown_summary().leaf_area;
+        let (m, _) = sess
+            .mesh_with_detail(14.0, crate::Detail::FULL, None)
+            .unwrap();
+        let mut w = solver_for(&m);
+        let sec = w.limb_section(11, 0.5).unwrap();
+        w.apply_strike(11, 0.5, [0.0, -1.0, 0.0], 20.0, sec.radius * 3.0)
+            .unwrap();
+        let evs = w.take_fractures();
+        assert_eq!(evs.len(), 1);
+        let _out = sess
+            .cut(&evs[0].cut_region)
+            .expect("interior stub cut must not reject or wipe tree");
+        let post_leaf = sess.crown_summary().leaf_area;
+        assert!(
+            post_leaf > pre_leaf * 0.9,
+            "interior stub cut must not wipe trunk/crown (leaf {pre_leaf:.2}->{post_leaf:.2})"
+        );
+    }
+
+    // Real outward structural primary boughs (limbs 1..=6) cleanly sever local wood
+    // without clipping the trunk or destroying the rest of the crown.
+    for limb_id in 1u32..=6 {
+        let mut s_copy = Preset::OregonWhiteOak.parameters();
+        s_copy.skeleton.seed = 42;
+        s_copy.age = 22.0;
+        let mut sess = mesh::GrowthSession::begin(s_copy).unwrap();
+        sess.grow_to(14.0).unwrap();
+        let pre_leaf = sess.crown_summary().leaf_area;
+        let (m, _) = sess
+            .mesh_with_detail(14.0, crate::Detail::FULL, None)
+            .unwrap();
+        let mut w = solver_for(&m);
+        let sec = w.limb_section(limb_id, 0.4).unwrap();
+        w.apply_strike(limb_id, 0.4, [0.0, -1.0, 0.0], 25.0, sec.radius * 3.0)
+            .unwrap();
+        let evs = w.take_fractures();
+        assert_eq!(evs.len(), 1);
+        let out = sess
+            .cut(&evs[0].cut_region)
+            .expect("structural bough cut must succeed");
+        let post_leaf = sess.crown_summary().leaf_area;
+        assert!(
+            out.severed >= 1 && post_leaf > pre_leaf * 0.25 && post_leaf < pre_leaf,
+            "limb {limb_id} cut must sever local bough without wiping crown (out={out:?}, leaf {pre_leaf:.2}->{post_leaf:.2})"
+        );
+    }
 }

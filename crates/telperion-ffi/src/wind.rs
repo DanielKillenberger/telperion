@@ -8,7 +8,7 @@ use crate::{
     TELPERION_FRACTURE_BRANCH_SEVER, TELPERION_FRACTURE_TRUNK_FELL,
 };
 use telperion_core::wind::{
-    Contact, FractureEvent, FractureKind, GroundPlane, LimbPose, WindSolver,
+    branch_cut_extents, Contact, FractureEvent, FractureKind, GroundPlane, LimbPose, WindSolver,
 };
 
 pub struct TelperionWindSolver {
@@ -105,7 +105,7 @@ pub struct TelperionFractureEvent {
     pub cut_region: TelperionCutRegion,
 }
 
-fn fracture_cut_region(ev: &FractureEvent) -> TelperionCutRegion {
+fn fracture_cut_region(solver: &WindSolver, ev: &FractureEvent) -> TelperionCutRegion {
     match ev.kind {
         FractureKind::TrunkFell => TelperionCutRegion {
             kind: TELPERION_CUT_HALF_SPACE,
@@ -114,13 +114,35 @@ fn fracture_cut_region(ev: &FractureEvent) -> TelperionCutRegion {
             half_extents: [0.0; 3],
         },
         FractureKind::BranchSever => {
-            let half_along = (2.0 * ev.cut_radius).max(0.15);
-            let half_across = (2.5 * ev.cut_radius).max(0.12);
-            let origin = [
-                ev.cut_point[0] + ev.cut_normal[0] * half_along,
-                ev.cut_point[1] + ev.cut_normal[1] * half_along,
-                ev.cut_point[2] + ev.cut_normal[2] * half_along,
+            let (half_along, mut half_across) = branch_cut_extents(ev.cut_radius);
+            let mut origin = [
+                ev.cut_point[0] + ev.cut_normal[0] * (0.5 * half_along),
+                ev.cut_point[1] + ev.cut_normal[1] * (0.5 * half_along),
+                ev.cut_point[2] + ev.cut_normal[2] * (0.5 * half_along),
             ];
+            // Keep the C-ABI box strictly clear of the trunk centreline so a branch cut
+            // near the bole cannot accidentally sever the standing trunk.
+            if let Some(trunk) = solver.limb_info(0) {
+                let rel = [
+                    origin[0] - trunk.pivot[0],
+                    origin[1] - trunk.pivot[1],
+                    origin[2] - trunk.pivot[2],
+                ];
+                let proj = (rel[0] * trunk.dir[0] + rel[1] * trunk.dir[1] + rel[2] * trunk.dir[2])
+                    .clamp(0.0, trunk.length);
+                let q = [
+                    trunk.pivot[0] + trunk.dir[0] * proj,
+                    trunk.pivot[1] + trunk.dir[1] * proj,
+                    trunk.pivot[2] + trunk.dir[2] * proj,
+                ];
+                let sep = [origin[0] - q[0], origin[1] - q[1], origin[2] - q[2]];
+                let d = (sep[0] * sep[0] + sep[1] * sep[1] + sep[2] * sep[2]).sqrt();
+                if d > 1e-3 {
+                    half_across = half_across.min(0.45 * d).max(0.004);
+                } else {
+                    origin[0] += trunk.radius + half_across + 0.02;
+                }
+            }
             TelperionCutRegion {
                 kind: TELPERION_CUT_ORIENTED_BOX,
                 origin,
@@ -131,8 +153,10 @@ fn fracture_cut_region(ev: &FractureEvent) -> TelperionCutRegion {
     }
 }
 
+/// # Safety
+/// `mesh` must be null or a valid handle; `out_solver` must be null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_wind_create(
+pub unsafe extern "C" fn telperion_wind_create(
     mesh: *const TelperionMesh,
     out_solver: *mut *mut TelperionWindSolver,
 ) -> TelperionStatus {
@@ -157,8 +181,10 @@ pub extern "C" fn telperion_wind_create(
     })
 }
 
+/// # Safety
+/// `solver` must be null or a live handle returned by `telperion_wind_create`, freed at most once.
 #[no_mangle]
-pub extern "C" fn telperion_wind_free(solver: *mut TelperionWindSolver) {
+pub unsafe extern "C" fn telperion_wind_free(solver: *mut TelperionWindSolver) {
     let _ = ffi_value((), || {
         if !solver.is_null() {
             unsafe {
@@ -168,8 +194,10 @@ pub extern "C" fn telperion_wind_free(solver: *mut TelperionWindSolver) {
     });
 }
 
+/// # Safety
+/// `solver` must be null or a valid `TelperionWindSolver` handle.
 #[no_mangle]
-pub extern "C" fn telperion_wind_limb_count(solver: *const TelperionWindSolver) -> u32 {
+pub unsafe extern "C" fn telperion_wind_limb_count(solver: *const TelperionWindSolver) -> u32 {
     ffi_value(0, || {
         if solver.is_null() {
             0
@@ -179,8 +207,10 @@ pub extern "C" fn telperion_wind_limb_count(solver: *const TelperionWindSolver) 
     })
 }
 
+/// # Safety
+/// `solver` must be null or valid; `out_info` must be null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_wind_limb_info(
+pub unsafe extern "C" fn telperion_wind_limb_info(
     solver: *const TelperionWindSolver,
     limb_id: u32,
     out_info: *mut TelperionLimbInfo,
@@ -215,8 +245,57 @@ pub extern "C" fn telperion_wind_limb_info(
     })
 }
 
+/// # Safety
+/// `solver` must be null or valid; non-null output pointers must be writable (`out_pos`/`out_dir` 3 floats, `out_radius` 1 float).
 #[no_mangle]
-pub extern "C" fn telperion_wind_set_body_motion(
+pub unsafe extern "C" fn telperion_wind_limb_sample(
+    solver: *const TelperionWindSolver,
+    limb_id: u32,
+    s: f32,
+    out_pos: *mut f32,
+    out_dir: *mut f32,
+    out_radius: *mut f32,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if solver.is_null() {
+            return Err((TelperionStatus::ErrNullPtr, "solver is null".into()));
+        }
+        if !s.is_finite() || !(0.0..=1.0).contains(&s) {
+            return Err((
+                TelperionStatus::ErrInvalidArg,
+                format!("limb sample fraction {s} out of [0, 1]"),
+            ));
+        }
+        let solver_ref = unsafe { &*solver };
+        let Some(sec) = solver_ref.inner.limb_section(limb_id, s) else {
+            return Err((
+                TelperionStatus::ErrOutOfRange,
+                format!("limb_id {limb_id} out of range"),
+            ));
+        };
+        unsafe {
+            if !out_pos.is_null() {
+                *out_pos = sec.position[0];
+                *out_pos.add(1) = sec.position[1];
+                *out_pos.add(2) = sec.position[2];
+            }
+            if !out_dir.is_null() {
+                *out_dir = sec.tangent[0];
+                *out_dir.add(1) = sec.tangent[1];
+                *out_dir.add(2) = sec.tangent[2];
+            }
+            if !out_radius.is_null() {
+                *out_radius = sec.radius;
+            }
+        }
+        Ok(())
+    })
+}
+
+/// # Safety
+/// `solver` must be null or live mutable; `motion` must be null or readable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_wind_set_body_motion(
     solver: *mut TelperionWindSolver,
     motion: *const TelperionBodyMotion,
 ) -> TelperionStatus {
@@ -240,8 +319,10 @@ pub extern "C" fn telperion_wind_set_body_motion(
     })
 }
 
+/// # Safety
+/// `solver` must be null or live mutable; `contacts` must point to `count` readable items when `count > 0`.
 #[no_mangle]
-pub extern "C" fn telperion_wind_set_contacts(
+pub unsafe extern "C" fn telperion_wind_set_contacts(
     solver: *mut TelperionWindSolver,
     contacts: *const TelperionContact,
     count: u32,
@@ -271,8 +352,10 @@ pub extern "C" fn telperion_wind_set_contacts(
     })
 }
 
+/// # Safety
+/// `solver` must be null or live mutable; `planes` must point to `count` readable items when `count > 0`.
 #[no_mangle]
-pub extern "C" fn telperion_wind_apply_ground_planes(
+pub unsafe extern "C" fn telperion_wind_apply_ground_planes(
     solver: *mut TelperionWindSolver,
     planes: *const TelperionGroundPlane,
     count: u32,
@@ -305,8 +388,10 @@ pub extern "C" fn telperion_wind_apply_ground_planes(
     })
 }
 
+/// # Safety
+/// `solver` must be null or live mutable; `local_dir` must point to 3 readable floats; `out_result` null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_wind_apply_strike(
+pub unsafe extern "C" fn telperion_wind_apply_strike(
     solver: *mut TelperionWindSolver,
     limb_id: u32,
     chord_s: f32,
@@ -343,8 +428,10 @@ pub extern "C" fn telperion_wind_apply_strike(
     })
 }
 
+/// # Safety
+/// `solver` must be null or live mutable.
 #[no_mangle]
-pub extern "C" fn telperion_wind_step(
+pub unsafe extern "C" fn telperion_wind_step(
     solver: *mut TelperionWindSolver,
     seconds: f32,
     strength: f32,
@@ -372,8 +459,10 @@ pub extern "C" fn telperion_wind_step(
     })
 }
 
+/// # Safety
+/// `solver` must be null or valid; `out_poses` and `out_count` must be null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_wind_limb_poses(
+pub unsafe extern "C" fn telperion_wind_limb_poses(
     solver: *const TelperionWindSolver,
     out_poses: *mut *const TelperionLimbPose,
     out_count: *mut u32,
@@ -395,8 +484,10 @@ pub extern "C" fn telperion_wind_limb_poses(
     })
 }
 
+/// # Safety
+/// `solver` must be null or live mutable; output buffers must have at least the stated capacities when non-null.
 #[no_mangle]
-pub extern "C" fn telperion_wind_take_fractures(
+pub unsafe extern "C" fn telperion_wind_take_fractures(
     solver: *mut TelperionWindSolver,
     out_events: *mut TelperionFractureEvent,
     event_capacity: u32,
@@ -471,7 +562,7 @@ pub extern "C" fn telperion_wind_take_fractures(
                 impulse_dir: ev.impulse_dir,
                 severed_limbs_offset: offset as u32,
                 severed_limbs_count: count as u32,
-                cut_region: fracture_cut_region(ev),
+                cut_region: fracture_cut_region(&s.inner, ev),
             };
             offset += count;
         }
@@ -479,8 +570,10 @@ pub extern "C" fn telperion_wind_take_fractures(
     })
 }
 
+/// # Safety
+/// `solver` must be null or valid; `out_damage` must be null or writable.
 #[no_mangle]
-pub extern "C" fn telperion_wind_limb_damage(
+pub unsafe extern "C" fn telperion_wind_limb_damage(
     solver: *const TelperionWindSolver,
     limb_id: u32,
     out_damage: *mut TelperionLimbDamage,
@@ -512,8 +605,10 @@ pub extern "C" fn telperion_wind_limb_damage(
     })
 }
 
+/// # Safety
+/// `pose` and `rest_point` must be readable; `out_pos` (3 floats) and optional `out_quat` (4 floats) writable.
 #[no_mangle]
-pub extern "C" fn telperion_wind_deform_point(
+pub unsafe extern "C" fn telperion_wind_deform_point(
     pose: *const TelperionLimbPose,
     rest_point: *const f32,
     out_pos: *mut f32,
@@ -557,8 +652,10 @@ pub extern "C" fn telperion_wind_deform_point(
     })
 }
 
+/// # Safety
+/// `solver` must be null or live mutable.
 #[no_mangle]
-pub extern "C" fn telperion_wind_reset(solver: *mut TelperionWindSolver) -> TelperionStatus {
+pub unsafe extern "C" fn telperion_wind_reset(solver: *mut TelperionWindSolver) -> TelperionStatus {
     ffi_guard(|| {
         if solver.is_null() {
             return Err((TelperionStatus::ErrNullPtr, "solver is null".into()));
