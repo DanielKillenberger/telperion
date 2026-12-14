@@ -22,6 +22,7 @@ public class TelperionRuntime : ModuleRules
 
         PrivateDependencyModuleNames.AddRange(new string[]
         {
+            "AssetRegistry",
             "Projects",
             "RenderCore",
             "RHI"

@@ -20,6 +20,11 @@ public:
     static UMaterialInterface* GetDefaultBarkMaterial();
     static UMaterialInterface* GetDefaultFoliageMaterial();
 
+    /** Quietly loads cooked/packaged defaults from /Telperion/Materials/ or /Game/TelperionDefaults/ without creating fallbacks. */
+    static UTexture2D* LoadPackagedIdentityPoseTexture();
+    static UMaterialInterface* LoadPackagedDefaultBarkMaterial();
+    static UMaterialInterface* LoadPackagedDefaultFoliageMaterial();
+
     /** Registers cooked default assets loaded from any placed component so later
      *  runtime-spawned actors and detached pieces share them even without /Telperion/Materials/. */
     static void RegisterCookedDefaults(

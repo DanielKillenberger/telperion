@@ -13,4 +13,7 @@ public:
 
 private:
     void* LibraryHandle = nullptr;
+#if WITH_EDITOR
+    FDelegateHandle ModifyCookHandle;
+#endif
 };

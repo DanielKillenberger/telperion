@@ -1,9 +1,17 @@
 #include "TelperionRuntimeModule.h"
+#include "Engine/Texture2D.h"
+#include "GameDelegates.h"
 #include "HAL/PlatformProcess.h"
 #include "Interfaces/IPluginManager.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/Paths.h"
 #include "TelperionDefaultMaterials.h"
 #include "TelperionTreeComponent.h"
+#include "UObject/Package.h"
+#if WITH_EDITOR
+#include "AssetRegistry/IAssetRegistry.h"
+#include "Misc/PackageName.h"
+#endif
 
 extern "C" {
 #include "telperion.h"
@@ -36,9 +44,10 @@ void FTelperionRuntimeModule::StartupModule()
             AbiVersion, telperion_param_count(), telperion_preset_count());
     }
 #if WITH_EDITOR
-    // Ensure /Telperion/Materials default WPO assets are compatible with this engine version
-    // (UE 5.4-5.9) before cooking or level startup, and populate UTelperionTreeComponent's
-    // CDO so even projects with only runtime-spawned trees cook those shared defaults.
+    // Ensure default WPO assets are compatible with this engine version (UE 5.4-5.9)
+    // before cooking or level startup, populate UTelperionTreeComponent's CDO, and
+    // register their packages via ModifyCookDelegate so packaged builds with zero
+    // placed actors (even with read-only plugin content) always cook them.
     if (IsRunningCommandlet() || GIsEditor)
     {
         if (FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets())
@@ -51,12 +60,51 @@ void FTelperionRuntimeModule::StartupModule()
                     FTelperionDefaultMaterials::GetDefaultFoliageMaterial());
             }
         }
+        ModifyCookHandle = FGameDelegates::Get().GetModifyCookDelegate().AddLambda(
+            [](TConstArrayView<const ITargetPlatform*>, TArray<FName>& InOutPackagesToCook, TArray<FName>&)
+            {
+                if (FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets())
+                {
+                    TArray<FString> PackageFiles;
+                    auto AddPkg = [&InOutPackagesToCook, &PackageFiles](const UObject* Obj)
+                    {
+                        if (Obj && Obj->GetOutermost() && Obj->GetOutermost() != GetTransientPackage())
+                        {
+                            const FName PkgName = Obj->GetOutermost()->GetFName();
+                            InOutPackagesToCook.AddUnique(PkgName);
+                            FString Filename;
+                            if (FPackageName::TryConvertLongPackageNameToFilename(
+                                    PkgName.ToString(), Filename, FPackageName::GetAssetPackageExtension()))
+                            {
+                                PackageFiles.AddUnique(Filename);
+                            }
+                        }
+                    };
+                    AddPkg(FTelperionDefaultMaterials::GetIdentityPoseTexture());
+                    AddPkg(FTelperionDefaultMaterials::GetDefaultBarkMaterial());
+                    AddPkg(FTelperionDefaultMaterials::GetDefaultFoliageMaterial());
+                    if (PackageFiles.Num() > 0)
+                    {
+                        if (IAssetRegistry* AssetRegistry = IAssetRegistry::Get())
+                        {
+                            AssetRegistry->ScanFilesSynchronous(PackageFiles, /*bForceRescan=*/true);
+                        }
+                    }
+                }
+            });
     }
 #endif
 }
 
 void FTelperionRuntimeModule::ShutdownModule()
 {
+#if WITH_EDITOR
+    if (ModifyCookHandle.IsValid())
+    {
+        FGameDelegates::Get().GetModifyCookDelegate().Remove(ModifyCookHandle);
+        ModifyCookHandle.Reset();
+    }
+#endif
     FTelperionDefaultMaterials::Shutdown();
     if (LibraryHandle != nullptr)
     {

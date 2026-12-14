@@ -44,21 +44,9 @@ UTelperionTreeComponent::UTelperionTreeComponent()
     // errors before StartupModule regenerates engine-compatible /Telperion/Materials assets.
     if (HasAnyFlags(RF_ClassDefaultObject))
     {
-        BuiltInIdentityPoseTexture = LoadObject<UTexture2D>(
-            nullptr,
-            TEXT("/Telperion/Materials/T_TelperionIdentityLimbPose.T_TelperionIdentityLimbPose"),
-            nullptr,
-            LOAD_Quiet | LOAD_NoWarn);
-        BuiltInBarkMaterial = LoadObject<UMaterialInterface>(
-            nullptr,
-            TEXT("/Telperion/Materials/M_TelperionDefaultBark.M_TelperionDefaultBark"),
-            nullptr,
-            LOAD_Quiet | LOAD_NoWarn);
-        BuiltInFoliageMaterial = LoadObject<UMaterialInterface>(
-            nullptr,
-            TEXT("/Telperion/Materials/M_TelperionDefaultFoliage.M_TelperionDefaultFoliage"),
-            nullptr,
-            LOAD_Quiet | LOAD_NoWarn);
+        BuiltInIdentityPoseTexture = FTelperionDefaultMaterials::LoadPackagedIdentityPoseTexture();
+        BuiltInBarkMaterial = FTelperionDefaultMaterials::LoadPackagedDefaultBarkMaterial();
+        BuiltInFoliageMaterial = FTelperionDefaultMaterials::LoadPackagedDefaultFoliageMaterial();
     }
     else if (const UTelperionTreeComponent* CDO = GetDefault<UTelperionTreeComponent>())
     {
