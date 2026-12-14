@@ -46,7 +46,7 @@ MergeFoundry's headless Chrome 159, 12 Web Workers, the page's real pool, schedu
 | The opening camera, cold (first load after a rebuild) | 15.57 s | 2,169 ms | | | | |
 | The opening camera, 8 trees at Hero | 15.82 s | 99 ms | 3,535 | 1,544.1 MB, and 908.8 MB for 99 Hero meshes | 16.8 ms | 50.1 ms |
 
-At the opening camera the 256 trees fall into pack intervals of one to four years as 1, 51, 94 and 110. `+5 yr`: the clearing after 1.07 to 1.12 s, the whole forest after 2.53 to 2.67 s.
+At the opening camera the 256 trees fall into pack intervals of one to four years as 1, 51, 94 and 110. (The earlier counting-based browser `+5 yr` clearing figure was superseded by the S4 per-ID clearing benchmark in `worker-bench.json` above, which measures **1.20 s** at 12 workers tracking all 5 specific clearing IDs through presentation.)
 
 ### Against the bars
 
@@ -54,7 +54,7 @@ At the opening camera the 256 trees fall into pack intervals of one to four year
 | --- | --- | --- |
 | 256-tree maturity `<= 20.0 s` | 13.05 s warm, 15.82 s with Heroes, at the page's camera; 24.47 s if all 256 stood in the foreground | Inside the bar for the page's view with the GPU's share unmeasured. A camera that holds every tree at 12 px a metre does not exist in this valley. |
 | First sprout `<= 1.0 s` | 86 to 147 ms warm; 2,169 ms on the first load after a rebuild | The cold figure is the dev server compiling, not growth; the built page was not measured. |
-| `+5 yr` clearing `<= 1.5 s` | 1.07 to 1.12 s at the clearing; 2.5 to 2.7 s for the whole forest | The clearing meets it. The rest of the forest is five whole years of 256 trees and their final packs, about 21 CPU-seconds on 12 workers. |
+| `+5 yr` clearing `<= 1.5 s` | 1.20 s (12 workers, all 5 specific clearing IDs tracked through presentation); 2.57 s for the whole forest | The clearing meets it. The rest of the forest is five whole years of 256 trees and their final packs, about 21 CPU-seconds on 12 workers. |
 | Presented `p95 <= 16.8 ms` | 16.7 to 16.8 ms frame spacing with nothing drawn | Not a presented figure. It shows only that the scheduler's 3 ms apply budget does not hold a frame. |
 
 ### One tree

@@ -16,7 +16,10 @@ use super::{read_element, write_element, Reader, Writer};
 use crate::{
     device::{RenderError, Result},
     forest::{
-        arena::{element_hash, ClusterNodeGpu, ClusterSpan, PackedFoliage, NO_PARENT_CLUSTER},
+        arena::{
+            element_hash, ClusterNodeGpu, ClusterSpan, PackedFoliage, CLUSTER_FANOUT,
+            NO_PARENT_CLUSTER,
+        },
         curve_arena::{CurvePointGpu, CurveSegmentGpu, FLAG_TRUNK_COLLARS},
         tree::PackedTree,
     },
@@ -298,7 +301,8 @@ fn validate_curve(points: &[CurvePointGpu], segments: &[CurveSegmentGpu]) -> Res
         return Err(invalid("packed tree curve has fewer than two points"));
     }
     let first_p0 = segments[0].p0 as usize;
-    if (segments[0].flags & FLAG_TRUNK_COLLARS) != 0 {
+    let has_collars = (segments[0].flags & FLAG_TRUNK_COLLARS) != 0;
+    if has_collars {
         if first_p0 == 0 || first_p0 >= n_pts {
             return Err(invalid("packed tree curve collar prefix out of bounds"));
         }
@@ -310,6 +314,11 @@ fn validate_curve(points: &[CurvePointGpu], segments: &[CurveSegmentGpu]) -> Res
         return Err(invalid("packed tree curve does not start at point zero"));
     }
     for seg in segments {
+        if !has_collars && (seg.flags & FLAG_TRUNK_COLLARS) != 0 {
+            return Err(invalid(
+                "packed tree curve segment sets collar flag without prefix",
+            ));
+        }
         let p0 = seg.p0 as usize;
         if p0 < first_p0 || p0.saturating_add(2) > n_pts {
             return Err(invalid(
@@ -353,6 +362,27 @@ fn validate_foliage(
     }
     if leaves_len > total_count as usize {
         return Err(invalid("packed tree resident leaves exceed total count"));
+    }
+    let expected_l1 = if leaves_len <= 1 {
+        0
+    } else {
+        leaves_len.div_ceil(CLUSTER_FANOUT)
+    };
+    let expected_l2 = if expected_l1 <= 1 {
+        0
+    } else {
+        expected_l1.div_ceil(CLUSTER_FANOUT)
+    };
+    let expected_l3 = if expected_l2 <= 1 {
+        0
+    } else {
+        expected_l2.div_ceil(CLUSTER_FANOUT)
+    };
+    if clusters.l1_count as usize != expected_l1
+        || clusters.l2_count as usize != expected_l2
+        || clusters.l3_count as usize != expected_l3
+    {
+        return Err(invalid("packed tree cluster level counts mismatch leaves"));
     }
     let l2_base = clusters.l1_count;
     let l3_base = l2_base
@@ -458,6 +488,36 @@ mod tests {
         bad_collar.segments[0].p0 = (bad_collar.points.len() + 4) as u32;
         let bad_collar_bytes = encode_packed_tree(&bad_collar, &element).unwrap();
         assert!(decode_packed_tree(&bad_collar_bytes).is_err());
+
+        // Later segment setting FLAG_TRUNK_COLLARS without a collar prefix.
+        let mut late_collar = tree.clone();
+        if (late_collar.segments[0].flags & FLAG_TRUNK_COLLARS) != 0 {
+            let prefix = late_collar.segments[0].p0 as usize;
+            late_collar.points.drain(..prefix);
+            for seg in &mut late_collar.segments {
+                seg.p0 -= prefix as u32;
+                seg.flags &= !FLAG_TRUNK_COLLARS;
+            }
+        }
+        late_collar.segments.last_mut().unwrap().flags |= FLAG_TRUNK_COLLARS;
+        let late_collar_bytes = encode_packed_tree(&late_collar, &element).unwrap();
+        assert!(decode_packed_tree(&late_collar_bytes).is_err());
+
+        // Cluster level count undersized for resident leaf count (e.g. 8 leaves, 1 L1 node).
+        let mut undersized = tree.clone();
+        if undersized.foliage.leaves.len() >= 8 && !undersized.foliage.nodes.is_empty() {
+            undersized.foliage.leaves.truncate(8);
+            undersized.foliage.nodes.truncate(1);
+            undersized.foliage.nodes[0].parent_anchor = NO_PARENT_CLUSTER;
+            undersized.foliage.clusters = ClusterSpan {
+                l1_base: 0,
+                l1_count: 1,
+                l1_bins: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                ..ClusterSpan::default()
+            };
+            let undersized_bytes = encode_packed_tree(&undersized, &element).unwrap();
+            assert!(decode_packed_tree(&undersized_bytes).is_err());
+        }
 
         // Forged last segment p0 extending beyond points span.
         let mut bad_last = tree.clone();
