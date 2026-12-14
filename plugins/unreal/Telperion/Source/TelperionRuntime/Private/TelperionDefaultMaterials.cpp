@@ -11,6 +11,7 @@
 #include "UObject/StrongObjectPtr.h"
 
 #if WITH_EDITOR
+#include "HAL/FileManager.h"
 #include "Materials/MaterialExpressionAppendVector.h"
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionConstant.h"
@@ -24,6 +25,9 @@
 #include "Materials/MaterialExpressionTextureSample.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexColor.h"
+#include "Misc/PackageName.h"
+#include "Misc/Paths.h"
+#include "UObject/SavePackage.h"
 #endif
 
 namespace
@@ -300,6 +304,104 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(UMaterial* Mat, 
     Mat->PostEditChange();
 }
 
+bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
+{
+    if (!FPackageName::MountPointExists(TEXT("/Telperion/")))
+    {
+        return false;
+    }
+    // Fast path: current engine version already loads the shipped /Telperion/Materials assets.
+    UTexture2D* LoadedTex = LoadObject<UTexture2D>(nullptr, IdentityPoseAssetPath, nullptr, LOAD_Quiet | LOAD_NoWarn);
+    UMaterialInterface* LoadedBark = LoadObject<UMaterialInterface>(nullptr, DefaultBarkAssetPath, nullptr, LOAD_Quiet | LOAD_NoWarn);
+    UMaterialInterface* LoadedFol = LoadObject<UMaterialInterface>(nullptr, DefaultFoliageAssetPath, nullptr, LOAD_Quiet | LOAD_NoWarn);
+    if (LoadedTex && LoadedBark && LoadedFol)
+    {
+        RegisterCookedDefaults(LoadedTex, LoadedBark, LoadedFol);
+        return true;
+    }
+
+    // Earlier engine (UE 5.4-5.8) could not load UE 5.9-versioned uassets: regenerate
+    // engine-native cookable assets under /Telperion/Materials/ when writable so both
+    // placed and runtime-spawned actors get shared cooked GPU-WPO defaults.
+    FString TexFilename;
+    if (!FPackageName::TryConvertLongPackageNameToFilename(
+            TEXT("/Telperion/Materials/T_TelperionIdentityLimbPose"),
+            TexFilename,
+            FPackageName::GetAssetPackageExtension()))
+    {
+        return false;
+    }
+    const FString Dir = FPaths::GetPath(TexFilename);
+    IFileManager::Get().MakeDirectory(*Dir, true);
+
+    auto PrepareFreshPackage = [](const TCHAR* LongPkgName) -> UPackage*
+    {
+        if (UPackage* Existing = FindPackage(nullptr, LongPkgName))
+        {
+            ResetLoaders(Existing);
+        }
+        return CreatePackage(LongPkgName);
+    };
+
+    auto SavePkg = [](UPackage* Pkg, UObject* Obj) -> bool
+    {
+        FString File;
+        if (!FPackageName::TryConvertLongPackageNameToFilename(
+                Pkg->GetName(), File, FPackageName::GetAssetPackageExtension()))
+        {
+            return false;
+        }
+        FSavePackageArgs Args;
+        Args.TopLevelFlags = RF_Public | RF_Standalone;
+        Args.SaveFlags = SAVE_NoError;
+        return UPackage::SavePackage(Pkg, Obj, *File, Args);
+    };
+
+    UPackage* TexPkg = PrepareFreshPackage(TEXT("/Telperion/Materials/T_TelperionIdentityLimbPose"));
+    UTexture2D* IdentityTex = NewObject<UTexture2D>(
+        TexPkg, TEXT("T_TelperionIdentityLimbPose"), RF_Public | RF_Standalone);
+    IdentityTex->SRGB = false;
+    IdentityTex->CompressionSettings = TC_HDR_F32;
+    IdentityTex->Filter = TF_Nearest;
+    IdentityTex->AddressX = TA_Clamp;
+    IdentityTex->AddressY = TA_Clamp;
+    IdentityTex->LODGroup = TEXTUREGROUP_Pixels2D;
+    IdentityTex->NeverStream = true;
+    IdentityTex->MipGenSettings = TMGS_NoMipmaps;
+    const float IdentityPixels[PoseTextureRows * 4] = {
+        0.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 0.0f
+    };
+    IdentityTex->Source.Init(
+        1, PoseTextureRows, 1, 1, TSF_RGBA32F,
+        reinterpret_cast<const uint8*>(IdentityPixels));
+    IdentityTex->PostEditChange();
+
+    UPackage* BarkPkg = PrepareFreshPackage(TEXT("/Telperion/Materials/M_TelperionDefaultBark"));
+    UMaterial* BarkMat = NewObject<UMaterial>(
+        BarkPkg, TEXT("M_TelperionDefaultBark"), RF_Public | RF_Standalone);
+    PopulateDefaultBarkMaterial(BarkMat, IdentityTex);
+
+    UPackage* FolPkg = PrepareFreshPackage(TEXT("/Telperion/Materials/M_TelperionDefaultFoliage"));
+    UMaterial* FolMat = NewObject<UMaterial>(
+        FolPkg, TEXT("M_TelperionDefaultFoliage"), RF_Public | RF_Standalone);
+    PopulateDefaultFoliageMaterial(FolMat, IdentityTex);
+
+    const bool bSaved =
+        SavePkg(TexPkg, IdentityTex) &&
+        SavePkg(BarkPkg, BarkMat) &&
+        SavePkg(FolPkg, FolMat);
+    if (bSaved)
+    {
+        RegisterCookedDefaults(IdentityTex, BarkMat, FolMat);
+        return true;
+    }
+    return false;
+}
+
 void FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
     UObject* InOuter,
     TObjectPtr<UTexture2D>& InOutIdentityTex,
@@ -371,6 +473,34 @@ void FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
     }
 }
 #endif // WITH_EDITOR
+
+void FTelperionDefaultMaterials::RegisterCookedDefaults(
+    UTexture2D* InIdentityTex,
+    UMaterialInterface* InBarkMat,
+    UMaterialInterface* InFoliageMat
+)
+{
+    auto ShouldUpgrade = [](const UObject* Current, const UObject* Candidate) -> bool
+    {
+        if (!Candidate || Candidate->GetOutermost() == GetTransientPackage())
+        {
+            return false;
+        }
+        return !Current || Current->GetOutermost() == GetTransientPackage();
+    };
+    if (ShouldUpgrade(GIdentityPoseTexture.Get(), InIdentityTex))
+    {
+        GIdentityPoseTexture.Reset(InIdentityTex);
+    }
+    if (ShouldUpgrade(GDefaultBarkMaterial.Get(), InBarkMat))
+    {
+        GDefaultBarkMaterial.Reset(InBarkMat);
+    }
+    if (ShouldUpgrade(GDefaultFoliageMaterial.Get(), InFoliageMat))
+    {
+        GDefaultFoliageMaterial.Reset(InFoliageMat);
+    }
+}
 
 UTexture2D* FTelperionDefaultMaterials::GetIdentityPoseTexture()
 {

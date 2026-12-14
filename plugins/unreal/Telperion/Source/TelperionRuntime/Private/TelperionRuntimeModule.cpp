@@ -3,6 +3,7 @@
 #include "Interfaces/IPluginManager.h"
 #include "Misc/Paths.h"
 #include "TelperionDefaultMaterials.h"
+#include "TelperionTreeComponent.h"
 
 extern "C" {
 #include "telperion.h"
@@ -34,6 +35,24 @@ void FTelperionRuntimeModule::StartupModule()
         UE_LOG(LogTelperion, Log, TEXT("TelperionRuntime initialized (ABI v%u, %u parameters, %u presets)."),
             AbiVersion, telperion_param_count(), telperion_preset_count());
     }
+#if WITH_EDITOR
+    // Ensure /Telperion/Materials default WPO assets are compatible with this engine version
+    // (UE 5.4-5.9) before cooking or level startup, and populate UTelperionTreeComponent's
+    // CDO so even projects with only runtime-spawned trees cook those shared defaults.
+    if (IsRunningCommandlet() || GIsEditor)
+    {
+        if (FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets())
+        {
+            if (UTelperionTreeComponent* CDO = GetMutableDefault<UTelperionTreeComponent>())
+            {
+                CDO->AssignBuiltInDefaults(
+                    FTelperionDefaultMaterials::GetIdentityPoseTexture(),
+                    FTelperionDefaultMaterials::GetDefaultBarkMaterial(),
+                    FTelperionDefaultMaterials::GetDefaultFoliageMaterial());
+            }
+        }
+    }
+#endif
 }
 
 void FTelperionRuntimeModule::ShutdownModule()

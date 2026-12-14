@@ -59,6 +59,7 @@ public:
 
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+    virtual void PostLoad() override;
 #if WITH_EDITOR
     virtual void PreSave(FObjectPreSaveContext SaveContext) override;
 #endif
@@ -194,7 +195,15 @@ public:
     UProceduralMeshComponent* GetWoodMeshComponent() const { return WoodMesh; }
     const TArray<TObjectPtr<UCapsuleComponent>>& GetLimbCapsules() const { return LimbCapsules; }
 
+    /** Assigns cookable built-in default assets (used by module startup and CDO/fracture wiring). */
+    void AssignBuiltInDefaults(
+        UTexture2D* InIdentityTex,
+        UMaterialInterface* InBarkMat,
+        UMaterialInterface* InFoliageMat
+    );
+
 private:
+    void EnsureRenderSubcomponents();
     bool RebuildSessionFromParams(const TArray<float>& Params, int32 TargetAge);
     bool RebuildMeshAndSolver(bool bPreserveDamage = true);
     void PopulateVisualComponentsFromMesh();

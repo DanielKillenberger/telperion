@@ -20,7 +20,6 @@
 #include "TelperionSubsystem.h"
 #include "TelperionTreeActor.h"
 #include "TextureResource.h"
-#include "UObject/ConstructorHelpers.h"
 #if WITH_EDITOR
 #include "UObject/ObjectSaveContext.h"
 #endif
@@ -41,30 +40,36 @@ UTelperionTreeComponent::UTelperionTreeComponent()
 
     // Hard CDO references ensure UE's cooker automatically packages the default
     // GPU-WPO materials and identity pose texture for UnrealGame Dev & Shipping builds.
-    static ConstructorHelpers::FObjectFinder<UTexture2D> IdTexFinder(
-        TEXT("/Telperion/Materials/T_TelperionIdentityLimbPose.T_TelperionIdentityLimbPose"));
-    if (IdTexFinder.Succeeded())
+    // Use LOAD_Quiet | LOAD_NoWarn so earlier engines (UE 5.4-5.8) do not emit CDO load
+    // errors before StartupModule regenerates engine-compatible /Telperion/Materials assets.
+    if (HasAnyFlags(RF_ClassDefaultObject))
     {
-        BuiltInIdentityPoseTexture = IdTexFinder.Object;
+        BuiltInIdentityPoseTexture = LoadObject<UTexture2D>(
+            nullptr,
+            TEXT("/Telperion/Materials/T_TelperionIdentityLimbPose.T_TelperionIdentityLimbPose"),
+            nullptr,
+            LOAD_Quiet | LOAD_NoWarn);
+        BuiltInBarkMaterial = LoadObject<UMaterialInterface>(
+            nullptr,
+            TEXT("/Telperion/Materials/M_TelperionDefaultBark.M_TelperionDefaultBark"),
+            nullptr,
+            LOAD_Quiet | LOAD_NoWarn);
+        BuiltInFoliageMaterial = LoadObject<UMaterialInterface>(
+            nullptr,
+            TEXT("/Telperion/Materials/M_TelperionDefaultFoliage.M_TelperionDefaultFoliage"),
+            nullptr,
+            LOAD_Quiet | LOAD_NoWarn);
     }
-    static ConstructorHelpers::FObjectFinder<UMaterialInterface> BarkFinder(
-        TEXT("/Telperion/Materials/M_TelperionDefaultBark.M_TelperionDefaultBark"));
-    if (BarkFinder.Succeeded())
+    else if (const UTelperionTreeComponent* CDO = GetDefault<UTelperionTreeComponent>())
     {
-        BuiltInBarkMaterial = BarkFinder.Object;
-    }
-    static ConstructorHelpers::FObjectFinder<UMaterialInterface> FoliageFinder(
-        TEXT("/Telperion/Materials/M_TelperionDefaultFoliage.M_TelperionDefaultFoliage"));
-    if (FoliageFinder.Succeeded())
-    {
-        BuiltInFoliageMaterial = FoliageFinder.Object;
+        BuiltInIdentityPoseTexture = CDO->BuiltInIdentityPoseTexture;
+        BuiltInBarkMaterial = CDO->BuiltInBarkMaterial;
+        BuiltInFoliageMaterial = CDO->BuiltInFoliageMaterial;
     }
 }
 
-void UTelperionTreeComponent::BeginPlay()
+void UTelperionTreeComponent::EnsureRenderSubcomponents()
 {
-    Super::BeginPlay();
-
     AActor* Owner = GetOwner();
     if (!Owner)
     {
@@ -95,6 +100,33 @@ void UTelperionTreeComponent::BeginPlay()
         FlowerInstances->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         FlowerInstances->BoundsScale = 1.35f;
     }
+}
+
+void UTelperionTreeComponent::AssignBuiltInDefaults(
+    UTexture2D* InIdentityTex,
+    UMaterialInterface* InBarkMat,
+    UMaterialInterface* InFoliageMat
+)
+{
+    if (InIdentityTex)
+    {
+        BuiltInIdentityPoseTexture = InIdentityTex;
+    }
+    if (InBarkMat)
+    {
+        BuiltInBarkMaterial = InBarkMat;
+    }
+    if (InFoliageMat)
+    {
+        BuiltInFoliageMaterial = InFoliageMat;
+    }
+}
+
+void UTelperionTreeComponent::BeginPlay()
+{
+    Super::BeginPlay();
+
+    EnsureRenderSubcomponents();
 
     // Detached pieces are initialized directly via InitializeDetachedPiece.
     if (bAutoGenerateOnBeginPlay && !bIsDetachedPiece && !Session.IsValid())
@@ -111,17 +143,46 @@ void UTelperionTreeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
     Super::EndPlay(EndPlayReason);
 }
 
+void UTelperionTreeComponent::PostLoad()
+{
+    Super::PostLoad();
+    // Register any cooked default assets carried by a placed/serialized component so
+    // later runtime-spawned actors and detached pieces resolve them automatically.
+    FTelperionDefaultMaterials::RegisterCookedDefaults(
+        BuiltInIdentityPoseTexture.Get(),
+        BuiltInBarkMaterial.Get(),
+        BuiltInFoliageMaterial.Get());
+}
+
 #if WITH_EDITOR
 void UTelperionTreeComponent::PreSave(FObjectPreSaveContext SaveContext)
 {
     if (SaveContext.IsCooking() &&
         (!BuiltInIdentityPoseTexture || !BuiltInBarkMaterial || !BuiltInFoliageMaterial))
     {
-        FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
-            GetOutermost(),
-            BuiltInIdentityPoseTexture,
-            BuiltInBarkMaterial,
-            BuiltInFoliageMaterial);
+        const bool bSharedReady = FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets();
+        if (bSharedReady)
+        {
+            AssignBuiltInDefaults(
+                FTelperionDefaultMaterials::GetIdentityPoseTexture(),
+                FTelperionDefaultMaterials::GetDefaultBarkMaterial(),
+                FTelperionDefaultMaterials::GetDefaultFoliageMaterial());
+        }
+        // If plugin Content dir was read-only (assets remain missing/transient), fall back to outer-owned cookables.
+        if (!bSharedReady ||
+            !BuiltInIdentityPoseTexture || BuiltInIdentityPoseTexture->GetOutermost() == GetTransientPackage() ||
+            !BuiltInBarkMaterial || BuiltInBarkMaterial->GetOutermost() == GetTransientPackage() ||
+            !BuiltInFoliageMaterial || BuiltInFoliageMaterial->GetOutermost() == GetTransientPackage())
+        {
+            BuiltInIdentityPoseTexture = nullptr;
+            BuiltInBarkMaterial = nullptr;
+            BuiltInFoliageMaterial = nullptr;
+            FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
+                GetOutermost(),
+                BuiltInIdentityPoseTexture,
+                BuiltInBarkMaterial,
+                BuiltInFoliageMaterial);
+        }
     }
     Super::PreSave(SaveContext);
 }
@@ -253,6 +314,7 @@ bool UTelperionTreeComponent::RebuildMeshAndSolver(bool bPreserveDamage)
     Solver.Reset(RawSolver);
     RestoreSavedDamage(SavedDamage);
 
+    EnsureRenderSubcomponents();
     PopulateVisualComponentsFromMesh();
     return true;
 }
@@ -394,6 +456,7 @@ void UTelperionTreeComponent::InitializeDetachedPiece(
             InCutChordS);
     }
 
+    EnsureRenderSubcomponents();
     PopulateVisualComponentsFromMesh();
 
     if (ATelperionTreeActor* TreeActor = Cast<ATelperionTreeActor>(GetOwner()))
@@ -1519,7 +1582,8 @@ void UTelperionTreeComponent::ApplyLimbPosesToGeometry()
 {
     if (bUseCpuPoseFallback != bCpuFallbackActive)
     {
-        PopulateVisualComponentsFromMesh();
+        EnsureRenderSubcomponents();
+    PopulateVisualComponentsFromMesh();
     }
 
     const TelperionLimbPose* Poses = nullptr;
@@ -1791,6 +1855,9 @@ bool UTelperionTreeComponent::HandlePendingFractures()
                 DetachedActor->TreeComponent->BarkMaterial = BarkMaterial;
                 DetachedActor->TreeComponent->LeafMaterial = LeafMaterial;
                 DetachedActor->TreeComponent->FlowerMaterial = FlowerMaterial;
+                DetachedActor->TreeComponent->BuiltInIdentityPoseTexture = BuiltInIdentityPoseTexture;
+                DetachedActor->TreeComponent->BuiltInBarkMaterial = BuiltInBarkMaterial;
+                DetachedActor->TreeComponent->BuiltInFoliageMaterial = BuiltInFoliageMaterial;
                 DetachedActor->TreeComponent->bUseCpuPoseFallback = bUseCpuPoseFallback;
                 UGameplayStatics::FinishSpawningActor(DetachedActor, ComponentWorld);
 
