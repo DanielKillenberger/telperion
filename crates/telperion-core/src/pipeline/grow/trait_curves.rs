@@ -172,13 +172,17 @@ impl Traits {
 
     /// Sympodial relay splitting probability for a tip of branch `order` and
     /// physiological age `pa`. Leaves the trunk (`order == 0`) untouched by
-    /// `sympodial_order_decay` and stays bit-identical when `sympodial_order_decay == 0`.
+    /// `sympodial_order_decay` and attenuates higher orders by
+    /// `(1 - sympodial_order_decay)^(order^2)` so primary scaffolds (`order == 1`)
+    /// can still fork into muscular secondary boughs while `order >= 2` is strongly
+    /// damped against runaway bush collapse; bit-identical when `sympodial_order_decay == 0`.
     #[inline]
     pub(crate) fn relay_prob(&self, h_ramp: f64, pa: f64, order: u8, mc: &ModelConstants) -> f64 {
         if h_ramp > 0.0 && pa < mc.relay_pa_max {
             let base = self.sympodial_abort * h_ramp * (1.0 - pa / mc.relay_pa_max);
             if self.sympodial_order_decay > 0.0 && order > 0 {
-                base * (1.0 - self.sympodial_order_decay).powi(i32::from(order))
+                let o = i32::from(order);
+                base * (1.0 - self.sympodial_order_decay).powi(o * o)
             } else {
                 base
             }
