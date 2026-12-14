@@ -14,6 +14,7 @@
 #if WITH_EDITOR
 #include "HAL/FileManager.h"
 #include "Materials/MaterialExpressionAppendVector.h"
+#include "Materials/MaterialExpressionAtmosphericLightVector.h"
 #include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionConstant.h"
@@ -22,7 +23,6 @@
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionPerInstanceRandom.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
-#include "Materials/MaterialExpressionSkyAtmosphereLightDirection.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTextureSample.h"
@@ -463,8 +463,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     auto* CamRelPos = AddExpr<UMaterialExpressionWorldPosition>(Mat);
     CamRelPos->WorldPositionShaderOffset = WPT_CameraRelative;
     auto* ViewDirWS = AddExpr<UMaterialExpressionCameraVectorWS>(Mat);
-    auto* SunDirWS = AddExpr<UMaterialExpressionSkyAtmosphereLightDirection>(Mat);
-    SunDirWS->LightIndex = 0;
+    auto* SunDirWS = AddExpr<UMaterialExpressionAtmosphericLightVector>(Mat);
 
     // Reuse the existing float32 identity limb-pose LUT as the linear compile-time texture
     // placeholder (zero static bitmap textures). Runtime trees always bind hash-cached 1024^2
@@ -514,7 +513,6 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float lenticels = saturate(BarkSkinParams.y);\n"
         "float peelCurl = saturate(BarkSkinParams.z);\n"
         "float lichenStrength = saturate(BarkSkinParams.w);\n"
-        "float dirOcclusion = saturate(BarkLichenColor.w);\n"
         "float papery = saturate(lenticels + peelCurl);\n"
         "\n"
         "// Dual-chart seam-free projection with canonical branch-collar flow swirl.\n"
@@ -536,11 +534,10 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float sunCos = dot(nWS, sunDir);\n"
         "float blend = bark_blend(circle);\n"
         "\n"
-        "// Canonical POM view-ray march + directional light-ray horizon self-shadowing (bark_horizon_step/bark_horizon_shade).\n"
+        "// Canonical POM view-ray march for bark plate relief.\n"
         "float pomDepthM = bark_depth(radiusM, ridgeM, furrow) * depthStrength * 1.8;\n"
         "float pomFade = bark_pom_fade(distM, pixelM, radiusM, ridgeM, facing);\n"
         "float4 hitUV = uv0;\n"
-        "float horizonShade = 1.0;\n"
         "if (pomDepthM * pomFade > 0.0001) {\n"
         "    float3 rx = cross(dy, nWS);\n"
         "    float3 ry = cross(nWS, dx);\n"
@@ -574,21 +571,6 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "    }\n"
         "    float offset = travel - crest;\n"
         "    hitUV = uv0 - offset * ray;\n"
-        "    if (sunCos > 0.0 && dirOcclusion > 0.0) {\n"
-        "        float2 east = float2(dot(sunDir, rx), dot(sunDir, ry)) * (invDet * pomDepthM);\n"
-        "        float4 lightRay = dux * east.x + duy * east.y;\n"
-        "        float curH = crest - travel;\n"
-        "        float hor = 0.0;\n"
-        "        [unroll] for (int k = 1; k <= 3; ++k) {\n"
-        "            float reach = 0.075 * (float)(k * k);\n"
-        "            float4 lUV = hitUV + reach * lightRay;\n"
-        "            float bh = 0.0;\n"
-        "            if (blend < 1.0) { bh = BarkAtlasA.SampleLevel(BarkAtlasASampler, lUV.xy, lod).z; }\n"
-        "            if (blend > 0.0) { bh = lerp(bh, BarkAtlasA.SampleLevel(BarkAtlasASampler, lUV.zw, lod).z, blend); }\n"
-        "            hor = max(hor, bark_horizon_step(bh - 128.0 / 255.0, curH, reach, sunCos));\n"
-        "        }\n"
-        "        horizonShade = bark_horizon_shade(dirOcclusion, pomFade, sunCos, hor);\n"
-        "    }\n"
         "}\n"
         "\n"
         "// Dual-chart filtered atlas sample (with explicit gradients).\n"
@@ -618,7 +600,8 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "// Atlas tangent normal: xy.x = circumferential (UE TangentY), xy.y = axial (UE TangentX).\n"
         "float2 xy = float2(lerp(-circle.y * (sampA.x - centre), circle.x * (sampB.x - centre), blend), packed.y - centre) * (255.0 / 127.0);\n"
         "float zN = sqrt(max(0.02, 1.0 - dot(xy, xy)));\n"
-        "float3 tsNormal = normalize(float3(xy.y * slope * grazingN, xy.x * slope * grazingN, zN));\n"
+        "float tsScale = slope * grazingN * 0.78;\n"
+        "float3 tsNormal = normalize(float3(xy.y * tsScale, xy.x * tsScale, zN));\n"
         "\n"
         "// Canonical fwidth-clamped cork grain & close-up 3-octave bark_micro_fibre.\n"
         "float4 uvWidth = abs(dux) + abs(duy);\n"
@@ -630,7 +613,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "    if (blend > 0.0) { fibre = lerp(fibre, cork(hitUV.zw, cell, uvWidth.zw) * float3(1.0, circle.x, 1.0), blend); }\n"
         "    fibre *= micro;\n"
         "    detail.z += 0.28 * fibre.x;\n"
-        "    tsNormal = normalize(tsNormal - 0.30 * float3(fibre.z, fibre.y, 0.0));\n"
+        "    tsNormal = normalize(tsNormal - 0.24 * float3(fibre.z, fibre.y, 0.0));\n"
         "}\n"
         "float closeMicro = (1.0 - smoothstep(1.4, 2.35, distM)) * (1.0 - smoothstep(0.0007, 0.0016, pixelM)) * smoothstep(0.18, 0.55, viewFacing) * skin;\n"
         "if (closeMicro > 0.0) {\n"
@@ -641,7 +624,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "    float amp = closeMicro * lerp(0.24, 0.56, relief) * lerp(0.32, 1.0, ridgeTier) * (1.0 - 0.44 * papery);\n"
         "    detail.z += 0.42 * amp * mf.x;\n"
         "    detail.w += lerp(0.26, 0.64, ridgeTier) * amp * mf.x;\n"
-        "    tsNormal = normalize(tsNormal - (0.86 * amp) * float3(mf.z, mf.y, 0.0));\n"
+        "    tsNormal = normalize(tsNormal - (0.60 * amp) * float3(mf.z, mf.y, 0.0));\n"
         "}\n"
         "OutNormal = tsNormal;\n"
         "\n"
@@ -667,10 +650,11 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float grey0 = dot(baseCol, float3(0.2126, 0.7152, 0.0722));\n"
         "float3 weathered = float3(grey0, grey0, grey0) - baseCol + BarkWeatheringTint.rgb;\n"
         "float awaySun = saturate(0.5 - 0.5 * sunCos);\n"
-        "float orientWeight = awaySun * lerp(0.55, 1.0, 1.0 - smoothstep(0.0, 2.5, aboveM));\n"
+        "float orientWeight = 0.55 * awaySun * lerp(0.55, 1.0, 1.0 - smoothstep(0.0, 2.5, aboveM));\n"
         "float3 albedo = baseCol + BarkFissureTint.rgb * BarkFissureTint.w * recessH\n"
         "              + (BarkCrestTint.rgb * BarkCrestTint.w + weathered * BarkWeatheringTint.w) * crestH\n"
         "              + BarkOrientationTint.rgb * BarkOrientationTint.w * orientWeight;\n"
+        "albedo = max(albedo, baseCol * 0.45);\n"
         "\n"
         "// Root collar dampness, upward moss & soil splash (geometry-driven, zero species switches).\n"
         "float patchN = bark_noise2_filtered(float2(dot(arc, float2(0.76, -0.65)), alongM) * 4.8, footprint * 4.8);\n"
@@ -684,7 +668,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float damp = saturate(max(baseDamp, 0.76 * splash));\n"
         "float3 weatherStain = (1.0 - moss * float3(0.42, 0.12, 0.50)) * lerp(float3(1.0, 1.0, 1.0), float3(0.52, 0.46, 0.38), 0.68 * splash);\n"
         "float grainMod = 1.0 + detailZ + 0.6 * mottleStrength * smoothstep(0.0, 0.02, BarkMicroParams.z) * detailW;\n"
-        "float3 col = saturate(albedo * mottle * grainMod * weatherStain) * (1.0 - 0.28 * damp);\n"
+        "float3 col = saturate(albedo * mottle * grainMod * weatherStain) * (1.0 - 0.16 * damp);\n"
         "\n"
         "// Close-up inner-fissure warm ochre, weathered dusty cork, flecking & chalky lichen rosettes.\n"
         "float close = 1.0 - smoothstep(24.0, 36.0, distM);\n"
@@ -698,7 +682,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "    float innerFissure = cavityDepth * smoothstep(0.92, 0.35, sampleCavity) * ridgeMature;\n"
         "    float3 warmInner = float3(0.28, 0.115, 0.042) * clamp(greyC * 3.4 + 0.24, 0.28, 1.45);\n"
         "    col = lerp(col, warmInner, 0.50 * innerFissure);\n"
-        "    col *= 1.0 - cavityDepth * float3(0.12, 0.28, 0.42);\n"
+        "    col *= 1.0 - cavityDepth * float3(0.08, 0.14, 0.20);\n"
         "    float3 dustyCork = float3(greyC * 1.22, greyC * 1.22, greyC * 1.22) * float3(0.99, 0.98, 0.94) + float3(0.016, 0.016, 0.014);\n"
         "    col = lerp(col, dustyCork, clamp(0.28 * crestClose, 0.0, 0.42));\n"
         "    rough = lerp(rough, clamp(0.88 + 0.04 * rough, 0.88, 0.92), crestClose);\n"
@@ -713,24 +697,20 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "        }\n"
         "    }\n"
         "    float dryCrevice = cavityDepth * smoothstep(0.58, 0.84, rough);\n"
-        "    float resinDamp = cavityDepth * (1.0 - smoothstep(0.58, 0.80, rough));\n"
         "    rough = saturate(rough + close * (0.14 * totalLichen - 0.10 * detailZ - 0.08 * detailW));\n"
         "    rough = lerp(rough, 0.96, saturate(0.80 * totalLichen));\n"
-        "    rough = lerp(rough, 0.94, dryCrevice);\n"
-        "    rough = lerp(rough, 0.55, 0.65 * resinDamp);\n"
+        "    rough = lerp(rough, 0.95, dryCrevice);\n"
         "}\n"
         "\n"
-        "// Directional POM horizon self-shadowing * recess occlusion * cavity AO * volumetric sky_visibility.\n"
+        "// Clean matte physical bark PBR: let UE5 VSM shadows & AmbientOcclusion handle shadowing\n"
+        "// instead of triple-darkening BaseColor or dropping roughness to wet-stone specular.\n"
         "float footContact = 1.0 - smoothstep(0.0, 0.22 + radiusM, aboveM);\n"
-        "float skyOcc = volumetric_sky_occlusion(skyVis, skyOccStrength, 1.55, 0.14);\n"
-        "float vis = sampleCavity * (1.0 - cavityStrength * footContact);\n"
-        "float recessOcc = min(1.0, recessH * (2.1 - 1.45 * max(sunCos, 0.0)));\n"
-        "float sunLitMask = smoothstep(-0.05, 0.35, sunCos);\n"
-        "float dirSelfShadow = lerp(1.0, horizonShade * (1.0 - dirOcclusion * recessOcc), sunLitMask);\n"
-        "OutRoughness = clamp(rough, 0.45, 0.98);\n"
-        "OutAO = clamp(vis * skyOcc * lerp(1.0, horizonShade, 0.35), 0.24, 1.0);\n"
-        "OutSpecular = saturate((f0 / 0.08) * sampleCavity * dirSelfShadow * (1.0 - 0.72 * totalLichen) * (1.0 - 0.60 * cavityDepth));\n"
-        "return saturate(col * lerp(0.76, 1.0, vis) * dirSelfShadow);"
+        "float skyOcc = volumetric_sky_occlusion(skyVis, skyOccStrength, 0.80, 0.55);\n"
+        "float vis = sampleCavity * (1.0 - cavityStrength * 0.45 * footContact);\n"
+        "OutRoughness = clamp(rough, 0.78, 0.98);\n"
+        "OutAO = clamp(vis * skyOcc, 0.55, 1.0);\n"
+        "OutSpecular = min(saturate((f0 / 0.08) * sampleCavity * (1.0 - 0.72 * totalLichen)), 0.38);\n"
+        "return saturate(col * lerp(0.88, 1.0, sampleCavity));"
     );
 
     BarkPbr->Inputs.Reset();
@@ -829,10 +809,6 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
 
     auto* InstRand = AddExpr<UMaterialExpressionPerInstanceRandom>(Mat);
     auto* TwoSidedSign = AddExpr<UMaterialExpressionTwoSidedSign>(Mat);
-    auto* VertNormalWS = AddExpr<UMaterialExpressionVertexNormalWS>(Mat);
-    auto* ViewDirWS = AddExpr<UMaterialExpressionCameraVectorWS>(Mat);
-    auto* SunDirWS = AddExpr<UMaterialExpressionSkyAtmosphereLightDirection>(Mat);
-    SunDirWS->LightIndex = 0;
 
     // PerInstanceCustomData layout (6 floats):
     //   [0]    = LimbId
@@ -890,8 +866,8 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(LeafMaskExpr, TEXT("IsFlowerOrgan"), IsFlowerOrgan, 0);
 
     // Unified Path B 1024^2 SDF Foliage PBR shader consuming canonical WGSL->HLSL math from
-    // TelperionMaterialMath.ush (bullation normals, multi-order veins, dual-lobe cuticle_glint,
-    // slab-refraction leaf_scatter SSS, and volumetric sky_visibility).
+    // TelperionMaterialMath.ush (bullation normals, multi-order veins, physical dielectric
+    // leaf roughness/F0 without double-Fresnel, Beer-Lambert transmittance SSS, and volumetric sky_visibility).
     auto* FoliagePbr = AddExpr<UMaterialExpressionCustom>(Mat);
     FoliagePbr->Description = TEXT("TelperionUnifiedPathBFoliagePBR");
     FoliagePbr->OutputType = CMOT_Float3;
@@ -918,9 +894,6 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float subpixel = leaf_filter(width, surface.w);\n"
         "float2 tilt = (shape.xy - 128.0 / 255.0) * ((1.0 - subpixel) / 0.49);\n"
         "OutNormal = normalize(float3(tilt.x, tilt.y, 1.0));\n"
-        "float3 nFaceWS = normalize(front ? VertNormalWS : -VertNormalWS);\n"
-        "float3 viewWS = normalize(ViewDirWS);\n"
-        "float3 sunDir = (dot(SunDirWS, SunDirWS) > 0.01) ? normalize(SunDirWS) : normalize(float3(0.45, 0.52, 0.72));\n"
         "\n"
         "// Canonical front/back albedo, withered blend, margin, pigment, and per-instance hue/value shift.\n"
         "float3 face = front ? LeafFrontColor.rgb : LeafBackColor.rgb;\n"
@@ -937,46 +910,35 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float3 pigment = flower ? face : leaf_pigment(face, shape.z, leafAge, modulation - 1.0);\n"
         "float3 col = saturate(hue_shift(pigment, hue) * bright * modulation + margin * LeafMarginColor.rgb);\n"
         "\n"
-        "// Volumetric 3D Beer-Lambert sky_visibility (PR #235 parity).\n"
+        "// Volumetric 3D Beer-Lambert sky_visibility (readable interior foliage without black crush).\n"
         "float skyVis = saturate(SkyVisibility);\n"
         "float crownDepth = 1.0 - skyVis;\n"
         "float interior = 1.0 - LeafFrontColor.w * crownDepth;\n"
-        "float skyOcc = volumetric_sky_occlusion(skyVis, LeafBackColor.w, 1.45, 0.12);\n"
-        "OutAO = saturate(interior * skyOcc);\n"
-        "col *= lerp(0.64, 1.0, interior);\n"
+        "float skyOcc = volumetric_sky_occlusion(skyVis, LeafBackColor.w, 0.90, 0.45);\n"
+        "OutAO = clamp(interior * skyOcc, 0.45, 1.0);\n"
+        "col *= lerp(0.88, 1.0, interior);\n"
         "\n"
-        "// Canonical dual-lobe cuticle specular (`cuticle_glint`) + grazing Fresnel `leaf_sheen`.\n"
+        "// Physical dielectric cuticle specular & natural waxy leaf roughness.\n"
+        "// UE5 MSM_TwoSidedFoliage already evaluates GGX + Schlick Fresnel from Specular (0.5 == F0 0.04),\n"
+        "// so feed ONLY dielectric F0/0.08 here (never grazing Fresnel sheen or glint output).\n"
         "float rough = leaf_roughness(LeafOpticsParams.y, shape.z, fields.x, surface.w, subpixel);\n"
-        "float cuticleF0 = LeafOpticsParams.z * (front ? 1.0 : 0.45);\n"
+        "float cuticleF0 = LeafOpticsParams.z * (front ? 1.0 : 0.48);\n"
         "float glintRough = front ? rough : lerp(rough, 1.0, 0.54);\n"
-        "float2 glint = cuticle_glint(nFaceWS, sunDir, viewWS, cuticleF0, glintRough, subpixel);\n"
-        "float leafSheen = saturate(LeafOpticalExtra.y);\n"
-        "float grazing = 1.0 - saturate(abs(dot(nFaceWS, viewWS)));\n"
-        "float grazing5 = grazing * grazing * grazing * grazing * grazing * (1.0 - subpixel);\n"
-        "float sheenShare = (leafSheen > 0.0) ? (leafSheen + (1.0 - leafSheen) * grazing5) : 0.0;\n"
-        "float waxRough = max(0.30, glintRough * (0.48 + 0.52 * subpixel));\n"
-        "float coatWeight = 0.85 * (1.0 - glintRough * glintRough) * saturate(glint.x / max(cuticleF0, 1e-4));\n"
-        "OutRoughness = clamp(lerp(glintRough, waxRough, coatWeight * (1.0 - subpixel)), 0.24, 0.96);\n"
-        "float specF0 = max(glint.x, sheenShare * 0.65);\n"
-        "float glintBoost = saturate(glint.y * 0.22);\n"
-        "OutSpecular = saturate(((specF0 / 0.08) + glintBoost) * (1.0 - 0.35 * subpixel));\n"
-        "col *= (1.0 - 0.45 * saturate(glint.x));\n"
+        "OutRoughness = clamp(glintRough, 0.48, 0.94);\n"
+        "OutSpecular = saturate((cuticleF0 / 0.08) * (1.0 - 0.35 * subpixel));\n"
         "\n"
-        "// Canonical slab-refraction + diffuse-transmission SSS (`leaf_scatter`) for MSM_TwoSidedFoliage.\n"
+        "// Physical Beer-Lambert transmittance albedo for UE5 MSM_TwoSidedFoliage SubsurfaceColor.\n"
+        "// UE5 evaluates backlit dot(-N, L), forward-scatter lobe, and sky transmission directly from OutSSS.\n"
+        "float depth = (shape.w / max(1.0 - shape.w, 0.001)) * (1.0 + shape.z);\n"
+        "float green = saturate(LeafTransColor.g - 0.5 * (LeafTransColor.r + LeafTransColor.b));\n"
+        "float absorption = green * saturate(depth) * (0.4 + 0.6 * shape.z);\n"
+        "float3 transTint = LeafTransColor.rgb * (1.0 - absorption * float3(0.58, 0.0, 0.84));\n"
         "float leafDiffuseTrans = saturate(LeafOpticalExtra.x);\n"
         "float shell = flower ? 0.0 : (skyVis * (1.0 - saturate(WitheredFlag)));\n"
-        "float3 scatter = leaf_scatter(\n"
-        "    nFaceWS,\n"
-        "    viewWS,\n"
-        "    sunDir,\n"
-        "    float3(1.0, 1.0, 1.0),\n"
-        "    float3(0.35, 0.35, 0.35) * skyVis,\n"
-        "    LeafTransColor,\n"
-        "    shape.zw,\n"
-        "    leafDiffuseTrans,\n"
-        "    shell\n"
-        ");\n"
-        "OutSSS = saturate(scatter);\n"
+        "float scatterWarm = saturate(3.0 * green) * shell * (1.0 - 0.75 * shape.z);\n"
+        "float3 warmShift = (1.0 + float3(0.22, 0.06, -0.14) * shell) + scatterWarm * float3(0.45, 0.25, 0.02);\n"
+        "float transAtten = exp(-0.35 * depth) * (0.78 + 0.22 * leafDiffuseTrans) * (1.0 - 0.75 * saturate(WitheredFlag));\n"
+        "OutSSS = saturate(transTint * LeafTransColor.w * transAtten * warmShift);\n"
         "return saturate(col);"
     );
 
@@ -984,9 +946,6 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(FoliagePbr, TEXT("UV0"), UV0, 0);
     AddCustomIn(FoliagePbr, TEXT("InstRand"), InstRand, 0);
     AddCustomIn(FoliagePbr, TEXT("TwoSidedSign"), TwoSidedSign, 0);
-    AddCustomIn(FoliagePbr, TEXT("VertNormalWS"), VertNormalWS, 0);
-    AddCustomIn(FoliagePbr, TEXT("ViewDirWS"), ViewDirWS, 0);
-    AddCustomIn(FoliagePbr, TEXT("SunDirWS"), SunDirWS, 0);
     AddCustomIn(FoliagePbr, TEXT("SkyVisibility"), CustomSkyVis, 0);
     AddCustomIn(FoliagePbr, TEXT("WitheredFlag"), CustomWithered, 0);
     AddCustomIn(FoliagePbr, TEXT("LeafAtlasA"), LeafAtlasAParam, 0);

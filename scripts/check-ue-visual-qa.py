@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
 """Deterministic offscreen UE 5.9 Vulkan Visual QA pixel & metric verifier.
 
-Pure Python 3 stdlib (zero PIL/numpy dependency). Loads the 5 captured PNGs and
+Pure Python 3 stdlib (zero PIL/numpy dependency). Loads the 11 captured PNGs and
 metrics.json produced by scripts/ue-visual-qa.sh and fails non-zero if ANY gate
 fails:
-  1. Material Slot Gate: leaf_section_material_index == 0 (and flower/cherry == 0),
+  1. Material Slot Gate: leaf_section_material_index == 0 (and flower/cherry/maple == 0),
      material bound, shadow casting & WPO enabled.
-  2. Leaf Shadow Gate (A/B Proof): compares 02_ground_shadow_with_leaves.png vs
-     02b_ground_shadow_trunk_only.png on sunlit neutral ground pixels to prove
-     leaves cast substantial real shadows (>= 5% ground pixels darken >= 15%,
-     mean drop in leaf shadow footprint >= 20%).
-  3. Bark Texture & Relief Gate: verifies normalized luminance std and Sobel
-     gradient energy on the trunk bark mask of 03_bark_macro_closeup.png so flat
-     untextured bark always fails.
-  4. Outward Shading, Performance & Zero-Artifact Gate: verifies resolution
-     >= 1280x720, non-black frames, zero magenta error pixels (R>200, G<40, B>200),
-     sunlit vs shaded outward contrast on trunk and canopy, and Age-40 GPU FPS >= 60.
+  2. Leaf Shadow Gate (A/B Proof): compares 02/02b (Oak) and 07/07b (Maple) on sunlit
+     neutral ground pixels to prove leaves cast substantial real VSM shadows.
+  3. Bark Texture, Relief & Directional Response Gates: verifies normalized luminance
+     std, Sobel gradient energy, and +95-deg directional lighting delta on 03/03b & 08.
+  4. Shadow Floor, Bark Shadow Floor & No Metallic Wash Parity Gates: fails on crushed
+     pitch-black / navy-ink / electric-blue ground shadows, obsidian-black trunk shadows
+     (luma < 0.03 > 8%), or double-Fresnel blue-cyan / purple metallic foil on foliage.
+  5. Outward Shading, Performance & Zero-Artifact Gate: verifies resolution >= 1280x720,
+     non-black frames, zero magenta error pixels, and Age-40 Oak & Age-20 Maple >= 60 FPS.
 """
 
 from __future__ import annotations
@@ -192,6 +191,11 @@ def analyze_leaf_shadow_ab(
     drop_sum = 0.0
     luma_trunk_sum = 0.0
     luma_with_sum = 0.0
+    shadow_lumas: List[float] = []
+    shadow_r_sum = 0.0
+    shadow_g_sum = 0.0
+    shadow_b_sum = 0.0
+    shadow_blue_excess_sum = 0.0
 
     for i in range(0, len(rgb_trunk), 3):
         rt, gt, bt = rgb_trunk[i], rgb_trunk[i + 1], rgb_trunk[i + 2]
@@ -221,9 +225,20 @@ def analyze_leaf_shadow_ab(
         if yw <= yt * 0.85 and (yt - yw) >= 0.04:
             newly_shadowed += 1
             drop_sum += (yt - yw) / max(yt, 1e-4)
+            shadow_lumas.append(yw)
+            shadow_r_sum += rw
+            shadow_g_sum += gw
+            shadow_b_sum += bw
+            shadow_blue_excess_sum += (bw - 0.5 * (rw + gw)) / 255.0
 
     darkened_frac = newly_shadowed / max(ground_pixels, 1)
     mean_footprint_drop = drop_sum / max(newly_shadowed, 1)
+    shadow_lumas.sort()
+    mean_shadow_luma = sum(shadow_lumas) / max(len(shadow_lumas), 1)
+    p10_shadow_luma = percentile(shadow_lumas, 0.10)
+    mean_shadow_r = shadow_r_sum / max(newly_shadowed, 1)
+    mean_shadow_g = shadow_g_sum / max(newly_shadowed, 1)
+    mean_shadow_b = shadow_b_sum / max(newly_shadowed, 1)
     return {
         "ground_pixels": float(ground_pixels),
         "newly_shadowed_pixels": float(newly_shadowed),
@@ -231,6 +246,13 @@ def analyze_leaf_shadow_ab(
         "mean_footprint_drop_frac": mean_footprint_drop,
         "mean_ground_luma_trunk_only": luma_trunk_sum / max(ground_pixels, 1),
         "mean_ground_luma_with_leaves": luma_with_sum / max(ground_pixels, 1),
+        "mean_shadow_luma": mean_shadow_luma,
+        "p10_shadow_luma": p10_shadow_luma,
+        "mean_shadow_blue_excess": shadow_blue_excess_sum / max(newly_shadowed, 1),
+        "shadow_b_over_r": mean_shadow_b / max(mean_shadow_r, 1.0),
+        "mean_shadow_r": mean_shadow_r,
+        "mean_shadow_g": mean_shadow_g,
+        "mean_shadow_b": mean_shadow_b,
     }
 
 
@@ -259,7 +281,7 @@ def analyze_bark_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
             chroma = max(r, g, b) - min(r, g, b)
             is_sky = b > r * 1.08 and b > 120
             is_foliage = (g > r + 6 and g > b + 8) or (r > g + 22 and r > b + 18)
-            is_bright_ground = y > 0.45 and chroma <= 12
+            is_bright_ground = y > 0.45 and chroma <= 24
             mask[idx] = (not is_sky) and (not is_foliage) and (not is_bright_ground) and (y > 0.015)
 
     trunk_lumas: List[float] = []
@@ -413,6 +435,61 @@ def analyze_maple_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
     }
 
 
+def analyze_bark_shadow_floor(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
+    """Measure crushed obsidian-black shadow fraction on the trunk ROI (including luma <= 0.015)."""
+    x0, x1 = int(w * 0.28), int(w * 0.72)
+    y0, y1 = int(h * 0.12), int(h * 0.88)
+    trunk_lumas: List[float] = []
+    crushed = 0
+    for py in range(y0, y1):
+        row_base = py * w * 3
+        for px in range(x0, x1):
+            off = row_base + px * 3
+            r, g, b = rgb[off], rgb[off + 1], rgb[off + 2]
+            y = luma_u8(r, g, b)
+            chroma = max(r, g, b) - min(r, g, b)
+            is_sky = b > r * 1.08 and b > 120
+            is_foliage = (g > r + 6 and g > b + 8) or (r > g + 22 and r > b + 18)
+            is_bright_ground = y > 0.45 and chroma <= 24
+            if (not is_sky) and (not is_foliage) and (not is_bright_ground):
+                trunk_lumas.append(y)
+                if y < 0.03:
+                    crushed += 1
+    if not trunk_lumas:
+        return {"trunk_pixels": 0.0, "crushed_black_frac": 1.0, "p10_luma": 0.0}
+    trunk_lumas.sort()
+    return {
+        "trunk_pixels": float(len(trunk_lumas)),
+        "crushed_black_frac": crushed / len(trunk_lumas),
+        "p10_luma": percentile(trunk_lumas, 0.10),
+    }
+
+
+def analyze_leaf_metallic_wash(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
+    """Detect unnatural blue-cyan or blue-purple metallic double-Fresnel wash on foliage close-ups."""
+    fg = 0
+    blue_metallic = 0
+    purple_foil = 0
+    for i in range(0, len(rgb), 3):
+        r, g, b = rgb[i], rgb[i + 1], rgb[i + 2]
+        y = luma_u8(r, g, b)
+        chroma = max(r, g, b) - min(r, g, b)
+        is_sky = b > 135 and g > 135 and r > 100
+        is_bg_ground = y > 0.35 and chroma <= 24
+        if is_sky or is_bg_ground:
+            continue
+        fg += 1
+        if b > r + 18 and b >= g - 4 and y > 0.04:
+            blue_metallic += 1
+        if b > g + 16 and b > r * 0.85 and y > 0.04:
+            purple_foil += 1
+    return {
+        "fg_pixels": float(fg),
+        "blue_metallic_frac": blue_metallic / max(fg, 1),
+        "purple_foil_frac": purple_foil / max(fg, 1),
+    }
+
+
 def main() -> int:
     out_dir = sys.argv[1] if len(sys.argv) > 1 else "/tmp/telperion-gallery/ue-visual-qa"
     metrics_path = os.path.join(out_dir, "metrics.json")
@@ -469,6 +546,7 @@ def main() -> int:
     # Gate 2: Leaf Shadow A/B Proof
     w2, h2, rgb_with = images["02_ground_shadow_with_leaves.png"]
     w2b, h2b, rgb_trunk = images["02b_ground_shadow_trunk_only.png"]
+    ab = None
     if (w2, h2) != (w2b, h2b):
         checks.append(("Leaf Shadow A/B Proof", False, f"dimension mismatch {w2}x{h2} vs {w2b}x{h2b}"))
     else:
@@ -566,6 +644,66 @@ def main() -> int:
         mbark_ok,
         f"coverage={mbark['trunk_coverage_frac']*100:.1f}% (>=12%), mean_luma={mbark['trunk_mean_luma']:.3f}, "
         f"std_norm={mbark['trunk_luma_std_norm']:.3f} (>=0.08), grad_norm={mbark['trunk_grad_energy_norm']:.3f} (>=0.05)",
+    ))
+
+    # Gate 4c-parity: Shadow Floor & Neutral Daylight Cast (no pitch-black or navy/electric-blue ground shadows)
+    shadow_floor_ok = (
+        ab is not None
+        and ab["newly_shadowed_pixels"] >= 10000
+        and maple_ab["newly_shadowed_pixels"] >= 10000
+        and ab["mean_shadow_luma"] >= 0.14
+        and ab["p10_shadow_luma"] >= 0.06
+        and ab["mean_shadow_blue_excess"] <= 0.085
+        and ab["shadow_b_over_r"] <= 1.55
+        and maple_ab["mean_shadow_luma"] >= 0.14
+        and maple_ab["p10_shadow_luma"] >= 0.06
+        and maple_ab["mean_shadow_blue_excess"] <= 0.085
+        and maple_ab["shadow_b_over_r"] <= 1.55
+    )
+    oak_sh = ab if ab is not None else {
+        "mean_shadow_luma": 0.0, "p10_shadow_luma": 0.0,
+        "mean_shadow_blue_excess": 1.0, "shadow_b_over_r": 9.9,
+    }
+    checks.append((
+        "Shadow Floor & Neutral Cast",
+        shadow_floor_ok,
+        f"oak(y={oak_sh['mean_shadow_luma']:.3f}, p10={oak_sh['p10_shadow_luma']:.3f}, b_ex={oak_sh['mean_shadow_blue_excess']:.3f}, B/R={oak_sh['shadow_b_over_r']:.2f}) "
+        f"maple(y={maple_ab['mean_shadow_luma']:.3f}, p10={maple_ab['p10_shadow_luma']:.3f}, b_ex={maple_ab['mean_shadow_blue_excess']:.3f}, B/R={maple_ab['shadow_b_over_r']:.2f})",
+    ))
+
+    # Gate 4d-parity: Bark Shadow Floor (no obsidian-black crushed crevices on Oak or Maple macro)
+    oak_floor = analyze_bark_shadow_floor(w3, h3, rgb_bark)
+    maple_floor = analyze_bark_shadow_floor(w8, h8, rgb_mbark)
+    bark_floor_ok = (
+        oak_floor["trunk_pixels"] >= 50000
+        and maple_floor["trunk_pixels"] >= 50000
+        and oak_floor["crushed_black_frac"] <= 0.08
+        and oak_floor["p10_luma"] >= 0.04
+        and maple_floor["crushed_black_frac"] <= 0.08
+        and maple_floor["p10_luma"] >= 0.04
+    )
+    checks.append((
+        "Bark Shadow Floor (No Crush)",
+        bark_floor_ok,
+        f"oak(crushed={oak_floor['crushed_black_frac']*100:.2f}%<=8%, p10={oak_floor['p10_luma']:.3f}>=0.04) "
+        f"maple(crushed={maple_floor['crushed_black_frac']*100:.2f}%<=8%, p10={maple_floor['p10_luma']:.3f}>=0.04)",
+    ))
+
+    # Gate 4e-parity: Foliage Metallic / Grazing Wash (catches double-Fresnel blue-cyan / purple foil)
+    oak_wash = analyze_leaf_metallic_wash(w4, h4, rgb_canopy)
+    maple_wash = analyze_leaf_metallic_wash(w6, h6, rgb_maple)
+    wash_ok = (
+        oak_wash["fg_pixels"] >= 50000
+        and maple_wash["fg_pixels"] >= 50000
+        and oak_wash["blue_metallic_frac"] <= 0.015
+        and maple_wash["blue_metallic_frac"] <= 0.015
+        and maple_wash["purple_foil_frac"] <= 0.02
+    )
+    checks.append((
+        "Foliage No Metallic Wash",
+        wash_ok,
+        f"oak(blue={oak_wash['blue_metallic_frac']*100:.2f}%<=1.5%) "
+        f"maple(blue={maple_wash['blue_metallic_frac']*100:.2f}%<=1.5%, purple={maple_wash['purple_foil_frac']*100:.2f}%<=2.0%)",
     ))
 
     # Gate 4b: Frame Health & Zero Magenta Artifact Gate across all 5 PNGs

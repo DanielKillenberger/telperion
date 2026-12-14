@@ -58,17 +58,17 @@ namespace
         Mat->TwoSided = false;
 
         auto* ColorExpr = NewObject<UMaterialExpressionConstant3Vector>(Mat);
-        ColorExpr->Constant = FLinearColor(0.44f, 0.41f, 0.36f, 1.0f);
+        ColorExpr->Constant = FLinearColor(0.30f, 0.30f, 0.31f, 1.0f);
         Mat->GetExpressionCollection().AddExpression(ColorExpr);
         ColorExpr->Material = Mat;
 
         auto* RoughExpr = NewObject<UMaterialExpressionConstant>(Mat);
-        RoughExpr->R = 0.92f;
+        RoughExpr->R = 0.94f;
         Mat->GetExpressionCollection().AddExpression(RoughExpr);
         RoughExpr->Material = Mat;
 
         auto* SpecExpr = NewObject<UMaterialExpressionConstant>(Mat);
-        SpecExpr->R = 0.15f;
+        SpecExpr->R = 0.08f;
         Mat->GetExpressionCollection().AddExpression(SpecExpr);
         SpecExpr->Material = Mat;
 
@@ -96,16 +96,41 @@ namespace
         const int32 W = RT->SizeX;
         const int32 H = RT->SizeY;
         TArray<FColor> Pixels;
-        Pixels.Reserve(W * H);
-        FReadSurfaceDataFlags ReadFlags(RCM_UNorm, CubeFace_MAX);
-        ReadFlags.SetLinearToGamma(false);
-        if (!Res->ReadPixels(Pixels, ReadFlags) || Pixels.Num() != W * H)
+        if (RT->RenderTargetFormat == RTF_RGBA16f)
         {
-            return false;
+            TArray<FLinearColor> LinearPixels;
+            LinearPixels.Reserve(W * H);
+            FReadSurfaceDataFlags ReadFlags(RCM_MinMax, CubeFace_MAX);
+            ReadFlags.SetLinearToGamma(false);
+            if (!Res->ReadLinearColorPixels(LinearPixels, ReadFlags) || LinearPixels.Num() != W * H)
+            {
+                return false;
+            }
+            Pixels.SetNumUninitialized(W * H);
+            for (int32 i = 0; i < W * H; ++i)
+            {
+                const FLinearColor Clamped(
+                    FMath::Clamp(LinearPixels[i].R, 0.0f, 1.0f),
+                    FMath::Clamp(LinearPixels[i].G, 0.0f, 1.0f),
+                    FMath::Clamp(LinearPixels[i].B, 0.0f, 1.0f),
+                    1.0f);
+                Pixels[i] = Clamped.ToFColor(true);
+                Pixels[i].A = 255;
+            }
         }
-        for (FColor& P : Pixels)
+        else
         {
-            P.A = 255;
+            Pixels.Reserve(W * H);
+            FReadSurfaceDataFlags ReadFlags(RCM_UNorm, CubeFace_MAX);
+            ReadFlags.SetLinearToGamma(false);
+            if (!Res->ReadPixels(Pixels, ReadFlags) || Pixels.Num() != W * H)
+            {
+                return false;
+            }
+            for (FColor& P : Pixels)
+            {
+                P.A = 255;
+            }
         }
         TArray64<uint8> PngData;
         FImageUtils::PNGCompressImageArray(W, H, TArrayView64<const FColor>(Pixels.GetData(), Pixels.Num()), PngData);
@@ -346,7 +371,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         GroundComp->SetMaterial(0, GroundMat);
         GroundComp->SetCastShadow(false);
         GroundComp->SetCollisionProfileName(TEXT("BlockAll"));
-        GroundActor->FinishSpawning(FTransform(FRotator::ZeroRotator, FVector::ZeroVector, FVector(2500.0f, 2500.0f, 1.0f)));
+        GroundActor->FinishSpawning(FTransform(FRotator::ZeroRotator, FVector::ZeroVector, FVector(6500.0f, 6500.0f, 1.0f)));
         GroundComp->MarkRenderStateDirty();
     }
 
@@ -362,8 +387,8 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         if (SunComp)
         {
             SunComp->SetMobility(EComponentMobility::Movable);
-            SunComp->SetIntensity(6.5f);
-            SunComp->SetLightColor(FLinearColor(1.0f, 0.97f, 0.92f));
+            SunComp->SetIntensity(5.5f);
+            SunComp->SetLightColor(FLinearColor(1.0f, 0.96f, 0.90f));
             SunComp->SetCastShadows(true);
             SunComp->CastDynamicShadows = true;
             SunComp->SetAtmosphereSunLight(true);
@@ -377,7 +402,16 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     }
 
     ASkyAtmosphere* SkyAtmo = World->SpawnActor<ASkyAtmosphere>(FVector::ZeroVector, FRotator::ZeroRotator);
-    (void)SkyAtmo;
+    if (SkyAtmo)
+    {
+        if (USkyAtmosphereComponent* AtmoComp = SkyAtmo->FindComponentByClass<USkyAtmosphereComponent>())
+        {
+            AtmoComp->SetGroundAlbedo(FColor(145, 140, 125, 255));
+            AtmoComp->SetMultiScatteringFactor(1.35f);
+            AtmoComp->SetRayleighScatteringScale(0.024f);
+            AtmoComp->SetMieScatteringScale(0.015f);
+        }
+    }
 
     ASkyLight* SkyActor = World->SpawnActorDeferred<ASkyLight>(
         ASkyLight::StaticClass(), FTransform(FVector(0.0f, 0.0f, 1500.0f)));
@@ -386,14 +420,17 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         USkyLightComponent* SkyComp = SkyActor->GetLightComponent();
         SkyComp->SetMobility(EComponentMobility::Movable);
         SkyComp->SourceType = SLS_CapturedScene;
+        // SceneCapture2D in a headless commandlet has no main viewport to drive bRealTimeCapture
+        // (USkyLightComponent::UpdateSkyCaptureContents skips real-time lights), so we capture
+        // synchronously via RecaptureSky() + UpdateAllSkyCaptures() AFTER warm-up render frames
+        // have populated the SkyAtmosphere LUTs.
         SkyComp->bRealTimeCapture = false;
         SkyComp->bLowerHemisphereIsBlack = false;
-        SkyComp->LowerHemisphereColor = FLinearColor(0.55f, 0.52f, 0.48f, 1.0f);
-        SkyComp->SetLightColor(FLinearColor(0.96f, 0.96f, 0.96f));
-        SkyComp->SetIntensity(2.6f);
+        SkyComp->LowerHemisphereColor = FLinearColor(1.25f, 1.18f, 1.04f, 1.0f);
+        SkyComp->SetLightColor(FLinearColor(1.0f, 0.85f, 0.63f));
+        SkyComp->SetIntensity(2.10f);
         SkyComp->SetCastShadows(false);
         SkyActor->FinishSpawning(FTransform(FVector(0.0f, 0.0f, 1500.0f)));
-        SkyComp->RecaptureSky();
     }
 
     // 3. Spawn unconfigured ATelperionTreeActor (default Path B materials & runtime meshes).
@@ -483,11 +520,12 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         TEXT("Tree built: wood_verts=%d wood_tris=%d leaves=%d flowers=%d leaf_mat_idx=%d cherry_flower_mat_idx=%d"),
         WoodVerts, WoodTris, LeafCount, FlowerCount, LeafSectionMatIdx, CherryFlowerMatIdx);
 
-    // 4. Configure 1280x720 offscreen SceneCapture2D with locked manual exposure for exact A/B shadow comparison.
+    // 4. Configure 1280x720 16-bit float offscreen SceneCapture2D (tone-curved linear HDR -> exact sRGB PNG)
+    //    so dark bark/leaf shadows keep full smooth tonal gradation with zero 8-bit linear quantization.
     constexpr int32 Width = 1280;
     constexpr int32 Height = 720;
     UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(GetTransientPackage(), TEXT("TelperionVisualQART"));
-    RT->RenderTargetFormat = RTF_RGBA8_SRGB;
+    RT->RenderTargetFormat = RTF_RGBA16f;
     RT->bAutoGenerateMips = false;
     RT->ClearColor = FLinearColor(0.0f, 0.0f, 0.0f, 1.0f);
     RT->InitAutoFormat(Width, Height);
@@ -496,7 +534,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     ASceneCapture2D* CapActor = World->SpawnActor<ASceneCapture2D>(FVector::ZeroVector, FRotator::ZeroRotator);
     USceneCaptureComponent2D* CapComp = CapActor->GetCaptureComponent2D();
     CapComp->TextureTarget = RT;
-    CapComp->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+    CapComp->CaptureSource = ESceneCaptureSource::SCS_FinalToneCurveHDR;
     CapComp->bCaptureEveryFrame = false;
     CapComp->bCaptureOnMovement = false;
     CapComp->bAlwaysPersistRenderingState = true;
@@ -511,17 +549,24 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     CapComp->ShowFlags.SetMotionBlur(false);
     CapComp->ShowFlags.SetBloom(false);
 
-    // Lock exposure identically across all frames (critical for honest A/B leaf shadow measurement).
-    // With ExtendDefaultLuminanceRange=False, AutoExposureMin == AutoExposureMax == 1.0 locks exact 1x exposure.
+    // Lock exposure deterministically from frame 1 (AEM_Manual without physical camera EV100)
+    // and disable vignette so Oak (01-04) and Maple (05-08) have identical daylight exposure
+    // and honest A/B leaf shadow comparisons with zero adaptation drift.
     CapComp->PostProcessBlendWeight = 1.0f;
     CapComp->PostProcessSettings.bOverride_AutoExposureMethod = true;
-    CapComp->PostProcessSettings.AutoExposureMethod = EAutoExposureMethod::AEM_Histogram;
-    CapComp->PostProcessSettings.bOverride_AutoExposureMinBrightness = true;
-    CapComp->PostProcessSettings.AutoExposureMinBrightness = 1.0f;
-    CapComp->PostProcessSettings.bOverride_AutoExposureMaxBrightness = true;
-    CapComp->PostProcessSettings.AutoExposureMaxBrightness = 1.0f;
+    CapComp->PostProcessSettings.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+    CapComp->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+    CapComp->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure = false;
     CapComp->PostProcessSettings.bOverride_AutoExposureBias = true;
-    CapComp->PostProcessSettings.AutoExposureBias = 0.55f;
+    CapComp->PostProcessSettings.AutoExposureBias = 0.50f;
+    CapComp->PostProcessSettings.bOverride_VignetteIntensity = true;
+    CapComp->PostProcessSettings.VignetteIntensity = 0.0f;
+    CapComp->PostProcessSettings.bOverride_LocalExposureHighlightContrastScale = true;
+    CapComp->PostProcessSettings.LocalExposureHighlightContrastScale = 1.0f;
+    CapComp->PostProcessSettings.bOverride_LocalExposureShadowContrastScale = true;
+    CapComp->PostProcessSettings.LocalExposureShadowContrastScale = 1.0f;
+    CapComp->PostProcessSettings.bOverride_LocalExposureDetailStrength = true;
+    CapComp->PostProcessSettings.LocalExposureDetailStrength = 1.0f;
 
     // Helper to flush both the render thread and Vulkan GPU execution cleanly.
     auto WaitGpuIdle = []()
@@ -540,18 +585,49 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         World->Tick(LEVELTICK_All, Dt);
     };
 
-    // Warm up scene & synchronously capture SkyAtmosphere into SkyLight cubemap.
-    for (int32 i = 0; i < 6; ++i)
+    // Warm up scene & render initial frames so SceneCapture2D triggers all sky, ground, and
+    // material shader permutations, THEN finish all shader/asset compilation so SkyLight sees
+    // bCaptureIsComplete == true (SLCS_CapturedAndComplete) on its synchronous capture before Shot 1.
+    CapActor->SetActorLocationAndRotation(FVector(0.0, -1200.0, 500.0), FRotator(-15.0, 90.0, 0.0));
+    for (int32 i = 0; i < 2; ++i)
     {
         AdvanceWorldTick(1.0f / 60.0f);
+        CapComp->CaptureScene();
         FlushRenderingCommands();
     }
+    if (GShaderCompilingManager)
+    {
+        GShaderCompilingManager->FinishAllCompilation();
+    }
+    FAssetCompilingManager::Get().FinishAllCompilation();
+    for (int32 i = 0; i < 4; ++i)
+    {
+        AdvanceWorldTick(1.0f / 60.0f);
+        CapComp->CaptureScene();
+        FlushRenderingCommands();
+    }
+    WaitGpuIdle();
     if (SkyActor && SkyActor->GetLightComponent())
     {
         SkyActor->GetLightComponent()->RecaptureSky();
     }
     World->UpdateAllSkyCaptures();
+    FlushRenderingCommands();
     WaitGpuIdle();
+    for (int32 i = 0; i < 4; ++i)
+    {
+        AdvanceWorldTick(1.0f / 60.0f);
+        CapComp->CaptureScene();
+        FlushRenderingCommands();
+    }
+    WaitGpuIdle();
+    if (SkyActor && SkyActor->GetLightComponent())
+    {
+        USkyLightComponent* SC = SkyActor->GetLightComponent();
+        UE_LOG(LogTelperionVisualQA, Display,
+            TEXT("SkyLight warm-up complete: realtime=%d intensity=%.2f"),
+            SC->IsRealTimeCaptureEnabled() ? 1 : 0, SC->Intensity);
+    }
 
     // Derive deterministic camera framing from actual spawned tree bounds and sun direction.
     const FBox WoodBox = WoodComp->Bounds.GetBox();
@@ -605,7 +681,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     const FVector Shot2Target = ShadowCenter;
 
     // Shot 3: Tight macro close-up of the unobstructed sunlit lower trunk & root flare under raking 30-deg sun.
-    const double TrunkFocusZ = FMath::Clamp(TreeHeight * 0.065, 50.0, 90.0);
+    const double TrunkFocusZ = FMath::Clamp(TreeHeight * 0.075, 60.0, 95.0);
     double TrunkRadiusCm = 28.0;
     FVector TrunkAxisXY = FVector::ZeroVector;
     if (WoodSec && WoodSec->ProcVertexBuffer.Num() > 0)
@@ -639,7 +715,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             }
         }
     }
-    const FVector Shot3Dir = (SunSideXY * 0.92 + SidePerpXY * 0.39).GetSafeNormal();
+    const FVector Shot3Dir = (SunSideXY * 0.90 + SidePerpXY * 0.44).GetSafeNormal();
     const FVector Shot3Target(TrunkAxisXY.X, TrunkAxisXY.Y, TrunkFocusZ);
     const FVector Shot3Loc = Shot3Target + Shot3Dir * (TrunkRadiusCm + 125.0) + FVector(0.0, 0.0, 8.0);
 
