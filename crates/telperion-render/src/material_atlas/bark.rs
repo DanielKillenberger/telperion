@@ -449,6 +449,22 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
         let mature = texels(&gpu, &atlas.bark.pair, 0);
         assert!(expected != mature);
         assert!(young == probe(&gpu, &atlas.bark.pair, 0, true));
+
+        // Zero grain scale must keep grain strength completely dormant (including oak_furrow).
+        let mut zero_scale = MaterialParams {
+            plate_scale: 0.05,
+            bark_grain_scale: 0.0,
+            bark_grain_strength: 0.0,
+            ..material()
+        };
+        atlas.hero(&gpu, &zero_scale, Anatomy::default());
+        let base_zero = texels(&gpu, &atlas.bark.pair, 0);
+        zero_scale.bark_grain_strength = 0.25;
+        atlas.hero(&gpu, &zero_scale, Anatomy::default());
+        assert!(
+            base_zero == texels(&gpu, &atlas.bark.pair, 0),
+            "bark_grain_strength must remain dormant when bark_grain_scale == 0"
+        );
     }
 
     #[test]

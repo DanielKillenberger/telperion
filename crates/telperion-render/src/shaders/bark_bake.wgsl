@@ -214,7 +214,9 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     // Fibrous cork grain or broad elongated plates drive deep vertical oak/willow
     // hoop-tension fissures; non-fibrous small-plate barks (e.g. Scots pine) stay
     // in the shallow flaky overlapping plate regime with zero deep oak furrows.
-    let fibrous = smoothstep(0.0, 0.14, p.z.x);
+    // Effective grain vanishes continuously at either zero grain scale or zero strength.
+    let eff_grain = p.z.x * p.y.w / (0.001 + p.y.w);
+    let fibrous = smoothstep(0.0, 0.10, eff_grain);
     let oak_furrow = max(fibrous, smoothstep(0.052, 0.14, p.x.y));
 
     let ridge_h = mix(0.28, 0.36 + 0.24 * broad, oak_furrow) * main_plateau
@@ -335,7 +337,8 @@ fn bake_curvature(@builtin(global_invocation_id) id: vec3u) {
     let peel_skin = smoothstep(0.0, 0.08, params.z.w);
     let pore_skin = smoothstep(0.0, 0.35, params.x.z);
     let loose = 1.0 - (1.0 - peel_skin) * (1.0 - pore_skin);
-    let oak_furrow = max(smoothstep(0.0, 0.14, params.z.x), smoothstep(0.052, 0.14, params.x.y));
+    let eff_grain = params.z.x * params.y.w / (0.001 + params.y.w);
+    let oak_furrow = max(smoothstep(0.0, 0.10, eff_grain), smoothstep(0.052, 0.14, params.x.y));
     let fracture_amt = ridged * (1.0 - loose) * mix(0.32, 1.0, oak_furrow);
 
     // 3x3 Scharr gradient of base height for directional slope-blur.
