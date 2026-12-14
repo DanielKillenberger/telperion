@@ -23,19 +23,19 @@ What this does:
 1. Builds release `libtelperion_ffi.so` (`cargo build --release -p telperion-ffi`; pass `--skip-cargo` if already current).
 2. Stages `plugins/unreal/Telperion/` and the `TelperionVisualQA` commandlet (`scripts/ue_visual_qa/TelperionVisualQACommandlet.cpp`) into `/tmp/telperion-ue-qa-project/`.
 3. Compiles `TelperionVisualQAEditor Linux Development` against UE 5.9.
-4. Launches `UnrealEditor-Cmd -run=TelperionVisualQA` offscreen on Vulkan under `flock /tmp/telperion-gpu.lock`, spawning an unconfigured Age-40 `oregon-white-oak` (`Seed = 42`, `SeasonFraction = 1.0`, full summer leaf) on a matte neutral sunlit ground plane with a calibrated 30°-elevation `DirectionalLight` (VSM/dynamic shadows), `SkyLight`, `SkyAtmosphere`, and locked exposure (plus a secondary blooming `yoshino-cherry` blossom slot check).
-5. Captures 5 deterministic `1280x720` PNGs and `metrics.json` into `/tmp/telperion-gallery/ue-visual-qa/`.
+4. Launches `UnrealEditor-Cmd -run=TelperionVisualQA` offscreen on Vulkan under `flock /tmp/telperion-gpu.lock`, spawning an unconfigured Age-40 `oregon-white-oak` (`Seed = 42`, `SeasonFraction = 1.0`, full summer leaf) on a matte neutral sunlit ground plane with a calibrated 30°-elevation `DirectionalLight` (VSM/dynamic shadows), `SkyLight`, `SkyAtmosphere`, and locked exposure (plus a secondary blooming `yoshino-cherry` blossom slot check and an Age-16 `japanese-maple` pass verifying crisp 1024² SDF `BLEND_Masked` 7-ray palmate leaves and shadows).
+5. Captures 9 deterministic `1280x720` PNGs and `metrics.json` into `/tmp/telperion-gallery/ue-visual-qa/`.
 6. Runs the pure-stdlib Python verifier `scripts/check-ue-visual-qa.py`, exiting non-zero if any gate fails.
 
 ### Re-cook Packaged Path B Default Material Assets
 
-Whenever `TelperionDefaultMaterials.cpp` changes, re-cook the packaged `.uasset` files in `plugins/unreal/Telperion/Content/Materials/` before running QA or `RunUAT.sh BuildPlugin`:
+Whenever `TelperionDefaultMaterials.cpp` or `Shaders/Private/TelperionMaterialMath.ush` changes, re-cook the packaged `.uasset` files in `plugins/unreal/Telperion/Content/Materials/` before running QA or `RunUAT.sh BuildPlugin`:
 
 ```bash
 scripts/ue-visual-qa.sh --recook-defaults
 ```
 
-This compiles `M_TelperionDefaultBark`, `M_TelperionDefaultFoliage`, and `T_TelperionIdentityLimbPose` on UE 5.9, fails loudly on any HLSL compile error, and writes the fresh `.uasset` files directly to `plugins/unreal/Telperion/Content/Materials/`.
+This compiles `M_TelperionDefaultBark`, `M_TelperionDefaultFoliage`, `T_TelperionIdentityLimbPose`, and `T_TelperionNeutralAtlas` on UE 5.9, fails loudly on any HLSL compile error, and writes the fresh `.uasset` files directly to `plugins/unreal/Telperion/Content/Materials/`.
 
 ### Re-run Pixel Verifier Standalone
 
@@ -45,15 +45,19 @@ python3 scripts/check-ue-visual-qa.py /tmp/telperion-gallery/ue-visual-qa
 
 ## 3. Deterministic Camera Poses
 
-All 5 shots are rendered at `1280x720` with locked exposure (`AEM_Histogram`, `AutoExposureMinBrightness == AutoExposureMaxBrightness == 1.0`, `AutoExposureBias = 0.55`, `ExtendDefaultLuminanceRange = False`) so A/B shadow comparisons are unaffected by auto-exposure adaptation:
+All 9 shots are rendered at `1280x720` with locked exposure (`AEM_Histogram`, `AutoExposureMinBrightness == AutoExposureMaxBrightness == 1.0`, `AutoExposureBias = 0.55`, `ExtendDefaultLuminanceRange = False`) so A/B shadow comparisons are unaffected by auto-exposure adaptation:
 
 | File | Framing & Purpose |
 |---|---|
-| `01_full_tree_and_shadow.png` | 3/4 establishing view from the sunlit side showing full tree silhouette, trunk, crown, and cast ground shadow. |
-| `02_ground_shadow_with_leaves.png` | Elevated overhead/angled view aimed at the sunlit ground shadow center beneath the canopy with leaves visible and casting shadows. |
-| `02b_ground_shadow_trunk_only.png` | **Exact same camera, light, locked exposure, frozen pose, and visible leaves** as `02`, toggling **only** `LeafInstances` shadow casting (`SetCastShadow(false)` / `bCastDynamicShadow = false`), strictly isolating the cast leaf shadow delta on the sunlit ground. |
-| `03_bark_macro_closeup.png` | Tight macro close-up of the sunlit lower trunk and root flare under 30° raking sunlight, verifying 3D procedural bark fissures, normal relief, and micro-roughness. |
-| `04_canopy_leaf_closeup.png` | Close-up of an outer sunlit/side-lit foliage cluster and twigs, verifying outward normals, venation, per-instance color variation, backlit subsurface warmth, and twig attachment. |
+| `01_full_tree_and_shadow.png` | 3/4 establishing view of Oregon White Oak showing full tree silhouette, trunk, crown, and cast ground shadow. |
+| `02_ground_shadow_with_leaves.png` | Elevated view aimed at the sunlit oak ground shadow beneath the canopy with leaves casting shadows. |
+| `02b_ground_shadow_trunk_only.png` | Exact same camera, light, locked exposure, frozen pose, and visible leaves as `02`, toggling **only** `LeafInstances` shadow casting (`SetCastShadow(false)` / `bCastDynamicShadow = false`), strictly isolating the cast leaf shadow delta. |
+| `03_bark_macro_closeup.png` | Tight macro close-up of the sunlit lower oak trunk and root flare under 30° raking sunlight, verifying 4-pass fracture bark plates, POM, close-up micro-fibre, lichen rosettes, and girth-gated 3D trunk silhouette displacement. |
+| `04_canopy_leaf_closeup.png` | Close-up of an outer sunlit/side-lit oak foliage cluster and twigs, verifying 1024² SDF `BLEND_Masked` lobed silhouettes, bullation/venation normals, per-instance color variation, backlit SSS, and twig attachment. |
+| `05_maple_full_tree.png` | 3/4 establishing view of Age-16 Japanese Maple showing crimson crown silhouette, smooth fine grey-brown bark, and ground shadow. |
+| `06_maple_leaf_closeup.png` | Close-up of sunlit outer Japanese Maple 7-ray serrated palmate leaves verifying crisp `BLEND_Masked` SDF cutouts, palmate venation, and backlit SSS. |
+| `07_maple_ground_shadow_with_leaves.png` | Elevated view of the Japanese Maple cast canopy shadow with masked palmate leaves casting shadows. |
+| `07b_maple_ground_shadow_trunk_only.png` | Exact A/B counterpart to `07` toggling only `LeafInstances` shadow casting to prove masked palmate leaves cast real VSM shadows. |
 
 ## 4. Quantitative Pass / Fail Gates (`scripts/check-ue-visual-qa.py`)
 

@@ -1,73 +1,36 @@
-// A leaf lit as part of its crown rather than as a lone card, and the one
-// highlight every material glances the sun off in. Every term here is a pure
-// function of directions and one row value, so a synthetic surface can be put
-// to it with nothing else bound, and at a value of zero each returns exactly
-// what the card was lit by before the term existed.
+// Canopy light exchange and WebGPU derivative helpers.
+// Canonical `crown_outward`, `canopy_normal`, `wrapped`, `sheen`, `highlight`,
+// `leaf_roughness`, `leaf_filter`, `leaf_detail_fields`, `leaf_alpha_eval`,
+// `leaf_margin_eval`, `leaf_pigment`, `cuticle_ggx`, `cuticle_glint`,
+// `transmitted`, and `leaf_scatter` live in `telperion-materials`
+// (`material_math.wgsl`).
 
-/// The crown's outward direction at a point: the gradient of the ellipsoid the
-/// placements fill, unit. Zero at the centre, where there is no outward.
-fn crown_outward(position: vec3<f32>, centre: vec3<f32>, radii: vec3<f32>) -> vec3<f32> {
-    let r = max(radii, vec3<f32>(1e-6));
-    let gradient = (position - centre) / (r * r);
-    let square = dot(gradient, gradient);
-    return select(vec3<f32>(0.0), gradient * inverseSqrt(square), square > 1e-12);
+// Resolve the two axes of signed leaf coordinates on the actual triangle,
+// including reflected UVs. A degenerate mapping contributes no tilt.
+fn leaf_normal(n: vec3f, world: vec3f, coord: vec2f, encoded: vec2f, face_sign: f32, blur: f32) -> vec3f {
+    let dx = dpdx(world);
+    let dy = dpdy(world);
+    let cx = dpdx(coord);
+    let cy = dpdy(coord);
+    if (blur >= 1.0) {
+        return n;
+    }
+    let along = dx * cy.y - dy * cx.y;
+    let across = dy * cx.x - dx * cy.x;
+    let orientation = sign(cx.x * cy.y - cy.x * cx.y) * face_sign;
+    let tilt = (encoded - 128.0 / 255.0) * (orientation * (1.0 - blur) / 0.49);
+    let t = along * inverseSqrt(max(dot(along, along), 1e-24));
+    let b = across * inverseSqrt(max(dot(across, across), 1e-24));
+    let offset = tilt.x * t + tilt.y * b;
+    return normalize(n + (offset - n * dot(n, offset)));
 }
 
-/// The normal a leaf is lit by: its face's own, bent toward the crown's
-/// outward direction by `bend`, so the sunward shell of the mass is lit
-/// whichever way its leaves turn. No outward, or no bend, is the face alone.
-fn canopy_normal(face: vec3<f32>, outward: vec3<f32>, bend: f32) -> vec3<f32> {
-    if (bend <= 0.0 || dot(outward, outward) < 0.25) {
-        return face;
-    }
-    let bent = mix(face, outward, bend);
-    let square = dot(bent, bent);
-    return select(outward, bent * inverseSqrt(square), square > 1e-8);
+fn leaf_alpha(field: f32, coord: vec2f, organ: bool) -> f32 {
+    return leaf_alpha_eval(field, fwidth(field), coord, fwidth(coord), organ);
 }
 
-/// The sun's cosine wrapped past the terminator by `wrap` and renormalised:
-/// a face square to the sun takes all of it, one turned edge-on takes
-/// wrap / (1 + wrap), and one turned `wrap` past edge-on takes none.
-fn wrapped(cosine: f32, wrap: f32) -> f32 {
-    if (wrap <= 0.0) {
-        return max(cosine, 0.0);
-    }
-    return max(cosine + wrap, 0.0) / (1.0 + wrap);
-}
-
-/// The share of the sky a cuticle returns toward the eye: Schlick's Fresnel on
-/// the reflectance `f0` at normal incidence, rising to all of it at grazing.
-/// A reflectance of zero returns nothing at any angle.
-fn sheen(normal: vec3<f32>, to_eye: vec3<f32>, f0: f32) -> f32 {
-    if (f0 <= 0.0) {
-        return 0.0;
-    }
-    let grazing = 1.0 - clamp(dot(normal, to_eye), 0.0, 1.0);
-    let square = grazing * grazing;
-    return f0 + (1.0 - f0) * square * square * grazing;
-}
-
-/// The sun a surface returns toward the eye as its one highlight: Schlick's
-/// Fresnel on the reflectance `f0` at the half vector, over a Blinn-Phong term
-/// normalised to the hemisphere whose width follows `roughness`, with the
-/// geometry term that cancels the microfacet denominator. `x` is the share of
-/// the sun the surface mirrors, which the diffuse gives up; `y` is that term
-/// toward the eye, to multiply by the sun's irradiance the caller has. Over
-/// every direction the eye can take the surface returns at most `x` of the
-/// sun and never more than the sun. A reflectance of zero mirrors none, and
-/// nothing reaches an eye below the surface's own horizon.
-fn highlight(n: vec3<f32>, to_sun: vec3<f32>, to_eye: vec3<f32>, f0: f32,
-    roughness: f32) -> vec2<f32> {
-    if (f0 <= 0.0 || dot(n, to_eye) <= 0.0) {
-        return vec2<f32>(0.0);
-    }
-    let half_way = normalize(to_sun + to_eye);
-    // The width is the roughness squared, and a floor keeps a mirror's
-    // exponent finite.
-    let alpha = max(roughness * roughness, 0.01);
-    let exponent = 2.0 / (alpha * alpha) - 2.0;
-    let spread = (exponent + 2.0) / 8.0 * pow(max(dot(n, half_way), 1e-6), exponent);
-    return vec2<f32>(sheen(half_way, to_eye, f0), spread);
+fn leaf_margin(field: f32, width: f32) -> f32 {
+    return leaf_margin_eval(field, fwidth(field), width);
 }
 
 /// How much crown lies ahead of a point along a direction: the chord, in
@@ -122,13 +85,6 @@ fn leaf_ambient(light: LeafLight, y: f32, horizon: vec3f, wrap: f32, thickness: 
         + horizon * (wrap * (0.45 + 1.6*thickness) * (1.0-0.5*y));
 }
 
-fn leaf_roughness(gloss: f32, relief: f32, grain: f32, variance: f32, subpixel: f32) -> f32 {
-    let rough = clamp(1.0 - 0.83*sqrt(gloss) + 0.12*relief + 0.16*grain, 0.24, 1.0);
-    // Normal variance is stored at eight times its physical value.
-    let squared = min(1.0, rough*rough + variance);
-    return sqrt(mix(squared,1.0,subpixel));
-}
-
 // A smooth reflection crosses the horizon sharply. As variance fills
 // the footprint, converge to the diffuse hemispherical average.
 fn leaf_environment(light: LeafLight, y: f32, rough: f32) -> vec3f {
@@ -144,46 +100,6 @@ struct LeafMirrors {
     rim: f32,
     polish: f32,
     sheen: f32,
-}
-
-// GGX with height-correlated Smith visibility, in pi-scaled units like
-// the diffuse term. Approximate Kulla–Conty with a linear directional
-// escape loss k*(0.5+0.5*cos), whose cosine-weighted average is 5k/6.
-// The multiple scatter contribution consumes the same Fresnel budget.
-fn cuticle_ggx(nl: f32, nv: f32, nh: f32, rough: f32, f0: f32, rise: f32) -> vec2f {
-    let alpha = rough * rough;
-    let a2 = alpha * alpha;
-    let d = 1.0 - nh * nh * (1.0 - a2);
-    let v = nl * sqrt(nv*nv*(1.0 - a2) + a2) + nv * sqrt(nl*nl*(1.0 - a2) + a2);
-    let single = a2 / max(2.0 * d*d * v, 1e-6);
-    let k = 0.68 * alpha;
-    let avg = 1.0 - k * (5.0 / 6.0);
-    let weight = smoothstep(0.0, 0.02, f0);
-    let fresnel = f0 + (1.0 - f0) * weight / 21.0;
-    let bounce = fresnel*fresnel*avg / (1.0 - fresnel*(1.0 - avg));
-    let reflected = mix(f0, 1.0, rise * weight);
-    let multiple = 0.3 * k * (1.0+nl) * (1.0+nv) * bounce;
-    return vec2f(reflected, reflected * single + multiple);
-}
-
-fn cuticle_glint(n: vec3f, sun: vec3f, eye: vec3f, f0: f32, rough: f32, blur: f32) -> vec2f {
-    let nv = dot(n, eye);
-    if (nv <= 0.0) { return vec2f(0.0); }
-    // The unresolved endpoint is the original unit-roughness reflection.
-    let mean = vec2f(f0, 0.25 * f0);
-    if (blur >= 1.0) { return mean; }
-    let h = normalize(eye + sun);
-    let nh = saturate(dot(n,h));
-    let nl = saturate(dot(n,sun));
-    let edge = 1.0 - saturate(dot(h,eye));
-    let rise = edge*edge*edge*edge*edge;
-    let wax = max(0.30, rough * (0.48 + 0.52 * blur));
-    let broad = mix(rough, 1.0, 0.24);
-    // Scale the authored dielectric reference (0.04) to a wax index
-    // of 1.44. Zero reflectance still removes both components.
-    let coat = cuticle_ggx(nl,nv,nh,wax,0.81*f0,rise);
-    let cells = cuticle_ggx(nl,nv,nh,broad,f0,rise);
-    return mix(mix(cells, coat, 0.85 * (1.0-rough*rough)), mean, blur);
 }
 
 fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec3f,

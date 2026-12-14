@@ -224,14 +224,14 @@ fn vertex(
     if (!is_clay() && radius > 0.0) {
         let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
         let above_v = max(position.y, 0.0);
-        let age_t = clamp((radius - mat.bark_mature.w) / max(mat.bark_detail.x, 1e-6), 0.0, 1.0);
-        let r_age = age_t * age_t * (3.0 - 2.0 * age_t);
-        var age_v = select(0.0, r_age, mat.bark_mature.w > 0.0);
-        if (mat.bark_height.x > 0.0) {
-            let h_t = clamp((above_v - mat.bark_height.x) / max(mat.bark_height.y, 1e-6), 0.0, 1.0);
-            let h_age = 1.0 - h_t * h_t * (3.0 - 2.0 * h_t);
-            age_v = select(h_age, r_age * h_age, mat.bark_mature.w > 0.0);
-        }
+        let age_v = bark_age_eval(
+            radius,
+            above_v,
+            mat.bark_mature.w,
+            mat.bark_detail.x,
+            mat.bark_height.x,
+            mat.bark_height.y,
+        );
         let furrow_v = mix(mat.bark_detail.w, mat.bark_profile.z, age_v);
         // Keep a felled tree's positive-radius bark rim strictly coincident with
         // its negative-radius cut-face ring by fading displacement to 0 at the cut plane.
@@ -330,22 +330,14 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         mottle += mat.bark_extra.z * (2.0 * noise - 1.0);
     }
 
-    let age_t = clamp(
-        (radius - mat.bark_mature.w) / max(mat.bark_detail.x, 1e-6),
-        0.0,
-        1.0,
+    let age = bark_age_eval(
+        radius,
+        above,
+        mat.bark_mature.w,
+        mat.bark_detail.x,
+        mat.bark_height.x,
+        mat.bark_height.y,
     );
-    let r_age = age_t * age_t * (3.0 - 2.0 * age_t);
-    var age = select(0.0, r_age, mat.bark_mature.w > 0.0);
-    if (mat.bark_height.x > 0.0) {
-        let h_t = clamp(
-            (above - mat.bark_height.x) / max(mat.bark_height.y, 1e-6),
-            0.0,
-            1.0,
-        );
-        let h_age = 1.0 - h_t * h_t * (3.0 - 2.0 * h_t);
-        age = select(h_age, r_age * h_age, mat.bark_mature.w > 0.0);
-    }
     let old = select(
         mat.bark.rgb,
         mix(mat.bark.rgb, mat.bark_mature.rgb, age),

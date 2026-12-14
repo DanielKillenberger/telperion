@@ -206,6 +206,33 @@ int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
         return 1;
     }
 
+    // 1b. 1x1 mathematical neutral linear placeholder texture (0.5, 0.5, 0.5, 1.0) for cooked material defaults.
+    UPackage* NeutralPkg = PreparePkg(TEXT("/Telperion/Materials/T_TelperionNeutralAtlas"));
+    UTexture2D* NeutralTex = FindObject<UTexture2D>(NeutralPkg, TEXT("T_TelperionNeutralAtlas"));
+    if (!NeutralTex)
+    {
+        NeutralTex = NewObject<UTexture2D>(
+            NeutralPkg, TEXT("T_TelperionNeutralAtlas"), RF_Public | RF_Standalone);
+    }
+    NeutralTex->SRGB = false;
+    NeutralTex->CompressionSettings = TC_VectorDisplacementmap;
+    NeutralTex->Filter = TF_Nearest;
+    NeutralTex->AddressX = TA_Wrap;
+    NeutralTex->AddressY = TA_Wrap;
+    NeutralTex->LODGroup = TEXTUREGROUP_Pixels2D;
+    NeutralTex->NeverStream = true;
+    NeutralTex->MipGenSettings = TMGS_NoMipmaps;
+    const uint8 NeutralPixel[4] = { 128u, 128u, 128u, 255u };
+    NeutralTex->Source.Init(1, 1, 1, 1, TSF_BGRA8, NeutralPixel);
+    NeutralTex->PostEditChange();
+
+    const FString NeutralFile = FPaths::Combine(TargetDir, TEXT("T_TelperionNeutralAtlas.uasset"));
+    if (!SaveAsset(NeutralPkg, NeutralTex, NeutralFile))
+    {
+        UE_LOG(LogTelperionVisualQA, Error, TEXT("Failed to save %s"), *NeutralFile);
+        return 1;
+    }
+
     auto ObtainFreshMaterial = [&](const TCHAR* PkgPath, const TCHAR* ObjName, UPackage*& OutPkg) -> UMaterial*
     {
         OutPkg = PreparePkg(PkgPath);
@@ -224,6 +251,7 @@ int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
             ED->Specular.Expression = nullptr;
             ED->AmbientOcclusion.Expression = nullptr;
             ED->SubsurfaceColor.Expression = nullptr;
+            ED->OpacityMask.Expression = nullptr;
             ED->WorldPositionOffset.Expression = nullptr;
         }
         return Mat;
@@ -233,13 +261,13 @@ int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
     UPackage* BarkPkg = nullptr;
     UMaterial* BarkMat = ObtainFreshMaterial(
         TEXT("/Telperion/Materials/M_TelperionDefaultBark"), TEXT("M_TelperionDefaultBark"), BarkPkg);
-    FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(BarkMat, IdentityTex);
+    FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(BarkMat, IdentityTex, NeutralTex);
 
     // 3. Path B procedural PBR foliage material.
     UPackage* FolPkg = nullptr;
     UMaterial* FolMat = ObtainFreshMaterial(
         TEXT("/Telperion/Materials/M_TelperionDefaultFoliage"), TEXT("M_TelperionDefaultFoliage"), FolPkg);
-    FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(FolMat, IdentityTex);
+    FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(FolMat, IdentityTex, NeutralTex);
 
     if (GShaderCompilingManager)
     {
@@ -247,7 +275,7 @@ int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
     }
     FAssetCompilingManager::Get().FinishAllCompilation();
 
-    // Fail loudly if either HLSL shader produced a compile error.
+    // Fail loudly if either HLSL shader produced a compile error or failed to produce a valid shadermap.
     auto VerifyMaterialCompiled = [](UMaterial* Mat, const TCHAR* Name) -> bool
     {
         if (!Mat)
@@ -255,12 +283,22 @@ int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
             return false;
         }
         FMaterialResource* Res = Mat->GetMaterialResource(GMaxRHIShaderPlatform);
-        if (Res && Res->GetCompileErrors().Num() > 0)
+        if (!Res)
+        {
+            UE_LOG(LogTelperionVisualQA, Error, TEXT("%s has no FMaterialResource for GMaxRHIShaderPlatform"), Name);
+            return false;
+        }
+        if (Res->GetCompileErrors().Num() > 0)
         {
             for (const FString& Err : Res->GetCompileErrors())
             {
                 UE_LOG(LogTelperionVisualQA, Error, TEXT("%s HLSL compile error: %s"), Name, *Err);
             }
+            return false;
+        }
+        if (!Res->GetGameThreadShaderMap())
+        {
+            UE_LOG(LogTelperionVisualQA, Error, TEXT("%s produced no valid GameThreadShaderMap (shader compile failed)"), Name);
             return false;
         }
         return true;
@@ -715,6 +753,157 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     const double GpuFps = GpuFrameMs > 1e-6 ? (1000.0 / GpuFrameMs) : 0.0;
     const double CpuTickMs = (CpuTickSumSec * 1000.0) / static_cast<double>(BenchFrames);
 
+    // 5b. Secondary Japanese Maple capture (age 16, seed 42): verifies crisp 1024^2 SDF
+    //     BLEND_Masked 7-ray palmate leaf silhouette, backlit SSS, VSM shadows, and GPU FPS.
+    TreeActor->Destroy();
+    TreeActor = nullptr;
+    for (int32 i = 0; i < 2; ++i)
+    {
+        AdvanceWorldTick(1.0f / 60.0f);
+        FlushRenderingCommands();
+    }
+
+    int32 MapleLeafMatIdx = INDEX_NONE;
+    int32 MapleLeafCount = 0;
+    int32 MapleWoodVerts = 0;
+    bool bMapleLeafCastShadow = false;
+    double MapleGpuFrameMs = 0.0;
+    double MapleGpuFps = 0.0;
+    {
+        ATelperionTreeActor* MapleActor = World->SpawnActorDeferred<ATelperionTreeActor>(
+            ATelperionTreeActor::StaticClass(), FTransform::Identity);
+        if (MapleActor && MapleActor->TreeComponent)
+        {
+            UTelperionTreeComponent* MapleComp = MapleActor->TreeComponent;
+            MapleComp->PresetId = TEXT("japanese-maple");
+            MapleComp->Seed = 42;
+            MapleComp->InitialAgeYears = 16;
+            MapleComp->MaxAgeYears = 30;
+            MapleComp->SeasonFraction = 1.0f;
+            MapleComp->bAutoGenerateOnBeginPlay = true;
+            MapleActor->FinishSpawning(FTransform::Identity);
+            if (!MapleActor->HasActorBegunPlay())
+            {
+                MapleActor->DispatchBeginPlay();
+            }
+            if (GShaderCompilingManager)
+            {
+                GShaderCompilingManager->FinishAllCompilation();
+            }
+            FAssetCompilingManager::Get().FinishAllCompilation();
+
+            for (int32 i = 0; i < 4; ++i)
+            {
+                AdvanceWorldTick(1.0f / 60.0f);
+                FlushRenderingCommands();
+            }
+            WaitGpuIdle();
+
+            UProceduralMeshComponent* MWood = MapleComp->GetWoodMeshComponent();
+            UInstancedStaticMeshComponent* MLeaf = MapleComp->GetLeafInstancesComponent();
+            MapleLeafMatIdx = MapleComp->GetLeafSectionMaterialIndex();
+            MapleLeafCount = MLeaf ? MLeaf->GetInstanceCount() : 0;
+            bMapleLeafCastShadow = MLeaf && MLeaf->CastShadow != 0 && MLeaf->bCastDynamicShadow != 0;
+            const FProcMeshSection* MWoodSec = MWood ? MWood->GetProcMeshSection(0) : nullptr;
+            MapleWoodVerts = MWoodSec ? MWoodSec->ProcVertexBuffer.Num() : 0;
+
+            FBox MBox = MWood ? MWood->Bounds.GetBox() : FBox(FVector(-100.0), FVector(100.0));
+            const FBox MLeafBox = MLeaf ? MLeaf->Bounds.GetBox() : MBox;
+            if (MapleLeafCount > 0)
+            {
+                MBox += MLeafBox;
+            }
+            const double MHeight = FMath::Max(MBox.Max.Z, 220.0);
+            const double MRadius = FMath::Max(FMath::Max(MBox.GetExtent().X, MBox.GetExtent().Y), 100.0);
+            const FVector MCenterXY(MBox.GetCenter().X, MBox.GetCenter().Y, 0.0);
+            const double MShadowLen = MHeight / FMath::Tan(SunElevRad);
+
+            // Shot 5: Japanese Maple establishing view showing crimson palmate crown + ground shadow.
+            const FVector MShot1Loc = MCenterXY + Shot1Dir * FMath::Max(MHeight * 1.95, MRadius * 3.3) + FVector(0.0, 0.0, MHeight * 0.48);
+            const FVector MShot1Target = MCenterXY + ShadowDirXY * (MShadowLen * 0.12) + FVector(0.0, 0.0, MHeight * 0.45);
+            bAllSaved &= CaptureShot(MShot1Loc, MShot1Target, 50.0f, TEXT("05_maple_full_tree.png"), true);
+
+            // Shot 6: Tight sunlit close-up of Japanese Maple outer upper-crown 7-ray SDF palmate leaves.
+            FVector MClusterTarget = MCenterXY + SunSideXY * (MRadius * 0.65) + FVector(0.0, 0.0, MHeight * 0.68);
+            if (MLeaf && MapleLeafCount > 0)
+            {
+                const double MTargetZ = FMath::Lerp(MLeafBox.Min.Z, MLeafBox.Max.Z, 0.72);
+                const double MinCrownZ = MHeight * 0.45;
+                double BestScore = -1e18;
+                const int32 Step = FMath::Max(1, MapleLeafCount / 1500);
+                for (int32 i = 0; i < MapleLeafCount; i += Step)
+                {
+                    FTransform InstXf;
+                    if (!MLeaf->GetInstanceTransform(i, InstXf, true))
+                    {
+                        continue;
+                    }
+                    const FVector P = InstXf.GetLocation();
+                    if (P.Z < MinCrownZ)
+                    {
+                        continue;
+                    }
+                    const FVector RelXY(P.X - MCenterXY.X, P.Y - MCenterXY.Y, 0.0);
+                    const double Score = FVector::DotProduct(RelXY, SunSideXY) * 0.90
+                        + FVector::DotProduct(RelXY, SidePerpXY) * 0.35
+                        - FMath::Abs(P.Z - MTargetZ) * 1.1;
+                    if (Score > BestScore)
+                    {
+                        BestScore = Score;
+                        MClusterTarget = P;
+                    }
+                }
+                const FVector ToCenterXY = (MCenterXY - FVector(MClusterTarget.X, MClusterTarget.Y, 0.0)).GetSafeNormal();
+                MClusterTarget += ToCenterXY * 18.0;
+            }
+            const FVector MShot6Loc = MClusterTarget + Shot4Dir * 44.0 + FVector(0.0, 0.0, 6.0);
+            bAllSaved &= CaptureShot(MShot6Loc, MClusterTarget, 40.0f, TEXT("06_maple_leaf_closeup.png"), false);
+
+            // Shot 7 & 7b: Japanese Maple A/B masked palmate leaf shadow proof.
+            const FVector MShadowCenter = MCenterXY + ShadowDirXY * (MRadius * 0.72);
+            const FVector MShot7Loc = MShadowCenter + SidePerpXY * (MRadius * 0.72) + ShadowDirXY * (MRadius * 0.35) + FVector(0.0, 0.0, FMath::Max(MRadius * 2.1, 460.0));
+            bAllSaved &= CaptureShot(MShot7Loc, MShadowCenter, 48.0f, TEXT("07_maple_ground_shadow_with_leaves.png"), false);
+
+            if (MLeaf)
+            {
+                MLeaf->SetCastShadow(false);
+                MLeaf->bCastDynamicShadow = false;
+                MLeaf->MarkRenderStateDirty();
+            }
+            bAllSaved &= CaptureShot(MShot7Loc, MShadowCenter, 48.0f, TEXT("07b_maple_ground_shadow_trunk_only.png"), false);
+            if (MLeaf)
+            {
+                MLeaf->SetCastShadow(true);
+                MLeaf->bCastDynamicShadow = true;
+                MLeaf->MarkRenderStateDirty();
+            }
+
+            // Measure Japanese Maple GPU FPS over 60 continuous GPU-synced frames.
+            CapActor->SetActorLocationAndRotation(MShot1Loc, (MShot1Target - MShot1Loc).Rotation());
+            CapComp->FOVAngle = 50.0f;
+            for (int32 w = 0; w < 6; ++w)
+            {
+                AdvanceWorldTick(1.0f / 60.0f);
+                CapComp->CaptureScene();
+                FlushRenderingCommands();
+            }
+            WaitGpuIdle();
+            constexpr int32 MapleBenchFrames = 60;
+            const double MBenchStart = FPlatformTime::Seconds();
+            for (int32 f = 0; f < MapleBenchFrames; ++f)
+            {
+                AdvanceWorldTick(1.0f / 60.0f);
+                CapComp->CaptureScene();
+                FlushRenderingCommands();
+            }
+            WaitGpuIdle();
+            MapleGpuFrameMs = ((FPlatformTime::Seconds() - MBenchStart) * 1000.0) / static_cast<double>(MapleBenchFrames);
+            MapleGpuFps = MapleGpuFrameMs > 1e-6 ? (1000.0 / MapleGpuFrameMs) : 0.0;
+
+            MapleActor->Destroy();
+        }
+    }
+
     // 6. Write metrics.json.
     const FString MetricsJson = FString::Printf(
         TEXT("{\n")
@@ -735,6 +924,12 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         TEXT("  \"cherry_leaf_section_material_index\": %d,\n")
         TEXT("  \"cherry_flower_section_material_index\": %d,\n")
         TEXT("  \"cherry_flower_instance_count\": %d,\n")
+        TEXT("  \"maple_wood_vertex_count\": %d,\n")
+        TEXT("  \"maple_leaf_instance_count\": %d,\n")
+        TEXT("  \"maple_leaf_section_material_index\": %d,\n")
+        TEXT("  \"maple_leaf_cast_shadow\": %s,\n")
+        TEXT("  \"maple_gpu_frame_ms\": %.4f,\n")
+        TEXT("  \"maple_gpu_fps\": %.2f,\n")
         TEXT("  \"bench_frames\": %d,\n")
         TEXT("  \"bench_sim_elapsed_s\": %.4f,\n")
         TEXT("  \"bench_gpu_synced\": true,\n")
@@ -760,6 +955,12 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         CherryLeafMatIdx,
         CherryFlowerMatIdx,
         CherryFlowerCount,
+        MapleWoodVerts,
+        MapleLeafCount,
+        MapleLeafMatIdx,
+        bMapleLeafCastShadow ? TEXT("true") : TEXT("false"),
+        MapleGpuFrameMs,
+        MapleGpuFps,
         BenchFrames,
         BenchSimElapsedSec,
         CpuTickMs,

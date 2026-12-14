@@ -35,6 +35,10 @@ REQUIRED_PNGS = [
     "02b_ground_shadow_trunk_only.png",
     "03_bark_macro_closeup.png",
     "04_canopy_leaf_closeup.png",
+    "05_maple_full_tree.png",
+    "06_maple_leaf_closeup.png",
+    "07_maple_ground_shadow_with_leaves.png",
+    "07b_maple_ground_shadow_trunk_only.png",
 ]
 
 
@@ -349,6 +353,35 @@ def analyze_canopy_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
     }
 
 
+def analyze_maple_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
+    """Verify crimson palmate Japanese Maple foliage coverage, shading contrast, and SDF silhouette sharpness."""
+    leaf_lumas: List[float] = []
+    bg_count = 0
+    total = w * h
+    for i in range(0, len(rgb), 3):
+        r, g, b = rgb[i], rgb[i + 1], rgb[i + 2]
+        # Crimson / red-warm Japanese Maple leaves: red clearly dominates green and blue.
+        if r > g + 14 and r > b + 10 and r > 28:
+            leaf_lumas.append(luma_u8(r, g, b))
+        elif b > r * 1.05 or (abs(r - g) < 28 and luma_u8(r, g, b) > 0.25):
+            bg_count += 1
+
+    if not leaf_lumas:
+        return {
+            "maple_leaf_coverage_frac": 0.0,
+            "maple_bg_gap_frac": bg_count / max(total, 1),
+            "maple_mean_luma": 0.0,
+            "maple_contrast_p90_p10": 0.0,
+        }
+    sorted_l = sorted(leaf_lumas)
+    return {
+        "maple_leaf_coverage_frac": len(leaf_lumas) / max(total, 1),
+        "maple_bg_gap_frac": bg_count / max(total, 1),
+        "maple_mean_luma": sum(leaf_lumas) / len(leaf_lumas),
+        "maple_contrast_p90_p10": percentile(sorted_l, 0.90) - percentile(sorted_l, 0.10),
+    }
+
+
 def main() -> int:
     out_dir = sys.argv[1] if len(sys.argv) > 1 else "/tmp/telperion-gallery/ue-visual-qa"
     metrics_path = os.path.join(out_dir, "metrics.json")
@@ -376,6 +409,9 @@ def main() -> int:
     cherry_flower_count = int(metrics.get("cherry_flower_instance_count", 0))
     cherry_leaf_idx = metrics.get("cherry_leaf_section_material_index", -1)
     cherry_flower_idx = metrics.get("cherry_flower_section_material_index", -1)
+    maple_leaf_idx = metrics.get("maple_leaf_section_material_index", -1)
+    maple_leaf_count = int(metrics.get("maple_leaf_instance_count", 0))
+    maple_cast_shadow = bool(metrics.get("maple_leaf_cast_shadow", False))
 
     slot_ok = (
         bool(metrics.get("wood_material_bound"))
@@ -387,12 +423,16 @@ def main() -> int:
         and cherry_flower_count > 0
         and cherry_leaf_idx == 0
         and cherry_flower_idx == 0
+        and maple_leaf_count > 0
+        and maple_leaf_idx == 0
+        and maple_cast_shadow
     )
     checks.append((
         "Material Slot & Shadow Flags",
         slot_ok,
         f"leaf_idx={leaf_idx}, cherry_leaf_idx={cherry_leaf_idx}, cherry_flower_idx={cherry_flower_idx} "
-        f"(flowers={cherry_flower_count}), cast_shadow={metrics.get('leaf_cast_shadow')}, wpo={metrics.get('leaf_evaluate_wpo')}",
+        f"(flowers={cherry_flower_count}), maple_leaf_idx={maple_leaf_idx} (leaves={maple_leaf_count}), "
+        f"cast_shadow={metrics.get('leaf_cast_shadow')}, wpo={metrics.get('leaf_evaluate_wpo')}",
     ))
 
     # Gate 2: Leaf Shadow A/B Proof
@@ -445,6 +485,31 @@ def main() -> int:
         canopy_ok,
         f"leaf_cov={canopy['canopy_leaf_coverage_frac']*100:.1f}% (>=12%), "
         f"mean_luma={canopy['canopy_mean_luma']:.3f} (>=0.08), p90-p10={canopy['canopy_contrast_p90_p10']:.3f} (>=0.10)",
+    ))
+
+    # Gate 4a-maple: Japanese Maple 1024^2 SDF Palmate Leaf Cutout, Shading & Shadow A/B Proof
+    w6, h6, rgb_maple = images["06_maple_leaf_closeup.png"]
+    maple_st = analyze_maple_closeup(w6, h6, rgb_maple)
+    w7, h7, rgb_m_with = images["07_maple_ground_shadow_with_leaves.png"]
+    w7b, h7b, rgb_m_trunk = images["07b_maple_ground_shadow_trunk_only.png"]
+    maple_ab = analyze_leaf_shadow_ab(w7, h7, rgb_m_with, rgb_m_trunk)
+    maple_fps = float(metrics.get("maple_gpu_fps", 0.0))
+    maple_ok = (
+        maple_st["maple_leaf_coverage_frac"] >= 0.08
+        and maple_st["maple_bg_gap_frac"] >= 0.08
+        and maple_st["maple_mean_luma"] >= 0.06
+        and maple_st["maple_contrast_p90_p10"] >= 0.08
+        and maple_ab["ground_pixels"] >= 50000
+        and maple_ab["darkened_ground_frac"] >= 0.03
+        and maple_ab["mean_footprint_drop_frac"] >= 0.18
+        and maple_fps >= 60.0
+    )
+    checks.append((
+        "Japanese Maple SDF & Shadows",
+        maple_ok,
+        f"leaf_cov={maple_st['maple_leaf_coverage_frac']*100:.1f}%, bg_gaps={maple_st['maple_bg_gap_frac']*100:.1f}%, "
+        f"p90-p10={maple_st['maple_contrast_p90_p10']:.3f}, shadow_ground={maple_ab['darkened_ground_frac']*100:.2f}% "
+        f"(drop={maple_ab['mean_footprint_drop_frac']*100:.1f}%), fps={maple_fps:.1f}",
     ))
 
     # Gate 4b: Frame Health & Zero Magenta Artifact Gate across all 5 PNGs

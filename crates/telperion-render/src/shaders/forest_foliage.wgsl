@@ -389,7 +389,7 @@ fn vertex(
     if (has_volumetric) {
         crown_depth = 1.0 - own_sky_vis;
         if (mat.crown_shade.x > 0.0) {
-            overhead = max(1.0 - clamp(mat.crown_shade.x, 0.0, 1.0) * 1.45 * clamp(crown_depth, 0.0, 1.0), 0.12);
+            overhead = volumetric_sky_occlusion(own_sky_vis, mat.crown_shade.x, 1.45, 0.12);
         }
     } else if (has_crown) {
         crown_depth = 1.0 - clamp(length((local_seat - centre) / radii), 0.0, 1.0);

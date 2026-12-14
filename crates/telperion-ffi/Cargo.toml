@@ -10,3 +10,4 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
 telperion-core = { path = "../telperion-core" }
+telperion-materials = { path = "../telperion-materials", features = ["cpu"] }

@@ -4,9 +4,9 @@
 //! transmission and canopy terms, then its own stages.
 use crate::device::Gpu;
 
+const MATERIAL_MATH: &str = telperion_materials::wgsl::MATERIAL_MATH;
 const PRELUDE: &str = include_str!("shaders/common.wgsl");
 const WIND: &str = include_str!("shaders/wind.wgsl");
-const TRANSMISSION: &str = include_str!("shaders/transmission.wgsl");
 const CANOPY: &str = include_str!("shaders/canopy.wgsl");
 const LEAF: &str = include_str!("shaders/leaf.wgsl");
 /// An organ's inflorescence as one unit and its rachis's axis (fn-253),
@@ -29,24 +29,15 @@ pub(crate) fn module(gpu: &Gpu, label: &str, source: String) -> wgpu::ShaderModu
 }
 
 fn lit(stages: &str) -> String {
-    format!("{PRELUDE}\n{WIND}\n{TRANSMISSION}\n{CANOPY}\n{stages}")
+    format!("{MATERIAL_MATH}\n{PRELUDE}\n{WIND}\n{CANOPY}\n{stages}")
 }
 
 pub(crate) fn bark_bake() -> String {
-    [
-        include_str!("shaders/material_bake.wgsl"),
-        include_str!("shaders/bark_bake.wgsl"),
-    ]
-    .join("\n")
+    telperion_materials::wgsl::bark_bake_module()
 }
 
 pub(crate) fn leaf_bake() -> String {
-    [
-        &include_str!("shaders/material_bake.wgsl")
-            .replace("z: vec4f }", "z: vec4f, profile: vec4f, margin: vec4f }"),
-        include_str!("shaders/leaf_bake.wgsl"),
-    ]
-    .join("\n")
+    telperion_materials::wgsl::leaf_bake_module()
 }
 
 /// Studio's scene guides: a module of its own, with no room's light in it.
@@ -183,17 +174,23 @@ pub(crate) fn hdr_post() -> String {
 /// The bake of the sky's light, which reads the frame block and the sky
 /// through the prelude as every lit pass does (`ibl.rs`).
 pub(crate) fn sky_ibl() -> String {
-    format!("{PRELUDE}\n{}", include_str!("shaders/sky_ibl.wgsl"))
+    format!(
+        "{MATERIAL_MATH}\n{PRELUDE}\n{}",
+        include_str!("shaders/sky_ibl.wgsl")
+    )
 }
 
 /// Half-resolution GTAO and screen-space sun contact shadows (`ssao.rs`).
 pub(crate) fn ssao() -> String {
-    format!("{PRELUDE}\n{}", include_str!("shaders/ssao.wgsl"))
+    format!(
+        "{MATERIAL_MATH}\n{PRELUDE}\n{}",
+        include_str!("shaders/ssao.wgsl")
+    )
 }
 
 pub(crate) fn collider_overlay() -> String {
     format!(
-        "{PRELUDE}\n{WIND}\n{}",
+        "{MATERIAL_MATH}\n{PRELUDE}\n{WIND}\n{}",
         include_str!("shaders/collider_overlay.wgsl")
     )
 }

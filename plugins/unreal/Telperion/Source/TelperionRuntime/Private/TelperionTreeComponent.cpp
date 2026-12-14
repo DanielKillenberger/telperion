@@ -523,6 +523,32 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
         bHasCachedPbrInfo = true;
     }
 
+    TelperionWoodAttributesView WoodAttrs{};
+    const bool bHasWoodAttrs = (telperion_mesh_wood_attributes(Mesh.Get(), &WoodAttrs) == TELPERION_OK) &&
+        WoodAttrs.vertex_count == Wood.vertex_count &&
+        WoodAttrs.radii != nullptr &&
+        WoodAttrs.sky_visibility != nullptr;
+
+    TelperionFoliageAttributesView FoliageAttrs{};
+    const bool bHasFoliageAttrs = (telperion_mesh_foliage_attributes(Mesh.Get(), &FoliageAttrs) == TELPERION_OK) &&
+        FoliageAttrs.total_count == Foliage.total_count &&
+        FoliageAttrs.sky_visibility != nullptr;
+
+    TelperionUnifiedMaterialParams UnifiedMat{};
+    if (telperion_mesh_material_params_v2(Mesh.Get(), &UnifiedMat) == TELPERION_OK)
+    {
+        CachedUnifiedMaterial = UnifiedMat;
+        bHasCachedUnifiedMaterial = true;
+        const FTelperionAtlasTexturePair BarkAtlases = FTelperionDefaultMaterials::GetOrBakeBarkAtlases(
+            Mesh.Get(), CachedUnifiedMaterial.bark_param_hash);
+        const FTelperionAtlasTexturePair LeafAtlases = FTelperionDefaultMaterials::GetOrBakeLeafAtlases(
+            Mesh.Get(), CachedUnifiedMaterial.leaf_param_hash);
+        CachedBarkAtlasA = BarkAtlases.AtlasA;
+        CachedBarkAtlasB = BarkAtlases.AtlasB;
+        CachedLeafAtlasA = LeafAtlases.AtlasA;
+        CachedLeafAtlasB = LeafAtlases.AtlasB;
+    }
+
     const bool bFilter = IncludedLimbs.Num() > 0;
     TArray<int32> OldToNew;
     OldToNew.Init(-1, static_cast<int32>(Wood.vertex_count));
@@ -533,6 +559,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
     DeformedWoodNormals.Reset();
     WoodUV0.Reset();
     WoodUV1.Reset();
+    WoodUV2.Reset();
     WoodColors.Reset();
     WoodTangents.Reset();
     WoodIndices.Reset();
@@ -541,6 +568,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
     TArray<FVector> StaticWoodNormals;
     TArray<FVector2D> StaticWoodUV0;
     TArray<FVector2D> StaticWoodUV1;
+    TArray<FVector2D> StaticWoodUV2;
     TArray<FLinearColor> StaticWoodColors;
     TArray<FProcMeshTangent> StaticWoodTangents;
     TArray<int32> StaticWoodIndices;
@@ -551,6 +579,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
     StaticWoodNormals.Reserve(ReserveVerts);
     StaticWoodUV0.Reserve(ReserveVerts);
     StaticWoodUV1.Reserve(ReserveVerts);
+    StaticWoodUV2.Reserve(ReserveVerts);
     StaticWoodColors.Reserve(ReserveVerts);
     StaticWoodTangents.Reserve(ReserveVerts);
 
@@ -589,6 +618,9 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
         StaticWoodNormals.Add(TelperionCoords::VectorToUE(Rv.Normal).GetSafeNormal());
         StaticWoodUV0.Add(FVector2D(Wood.uvs[i * 2 + 0], Wood.uvs[i * 2 + 1]));
         StaticWoodUV1.Add(FVector2D(Wood.bark_maturation[i], static_cast<double>(Lid)));
+        const double RadiusM = bHasWoodAttrs ? static_cast<double>(WoodAttrs.radii[i]) : 0.05;
+        const double SkyVis = bHasWoodAttrs ? static_cast<double>(WoodAttrs.sky_visibility[i]) : 1.0;
+        StaticWoodUV2.Add(FVector2D(RadiusM, SkyVis));
         StaticWoodColors.Add(FLinearColor(
             Wood.colors[i * 4 + 0],
             Wood.colors[i * 4 + 1],
@@ -632,7 +664,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
         StaticWoodNormals,
         StaticWoodUV0,
         StaticWoodUV1,
-        TArray<FVector2D>(),
+        StaticWoodUV2,
         TArray<FVector2D>(),
         StaticWoodColors,
         StaticWoodTangents,
@@ -645,6 +677,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
         DeformedWoodNormals = MoveTemp(StaticWoodNormals);
         WoodUV0 = MoveTemp(StaticWoodUV0);
         WoodUV1 = MoveTemp(StaticWoodUV1);
+        WoodUV2 = MoveTemp(StaticWoodUV2);
         WoodColors = MoveTemp(StaticWoodColors);
         WoodTangents = MoveTemp(StaticWoodTangents);
         WoodIndices = MoveTemp(StaticWoodIndices);
@@ -662,9 +695,9 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
     TArray<float> LeafCustomData;
     TArray<float> FlowerCustomData;
     LeafTransforms.Reserve(static_cast<int32>(Foliage.leaf_count));
-    LeafCustomData.Reserve(static_cast<int32>(Foliage.leaf_count) * 4);
+    LeafCustomData.Reserve(static_cast<int32>(Foliage.leaf_count) * 6);
     FlowerTransforms.Reserve(static_cast<int32>(Foliage.organ_count));
-    FlowerCustomData.Reserve(static_cast<int32>(Foliage.organ_count) * 4);
+    FlowerCustomData.Reserve(static_cast<int32>(Foliage.organ_count) * 6);
 
     for (uint32 i = 0; i < Foliage.total_count; ++i)
     {
@@ -681,6 +714,8 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
         const FTransform RestUETransform = TelperionCoords::MatrixToUETransform(Inst.transform);
         const FVector RestPivotUE = RestUETransform.GetLocation();
         const bool bIsFlower = (Inst.organ_flag & TELPERION_ORGAN_FLOWER) != 0;
+        const float InstSkyVis = bHasFoliageAttrs ? FoliageAttrs.sky_visibility[i] : 1.0f;
+        const float WitheredFlag = ((Inst.organ_flag & TELPERION_ORGAN_WITHERED_BIT) != 0 && !bIsFlower) ? 1.0f : 0.0f;
 
         if (bIsFlower)
         {
@@ -689,6 +724,8 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
             FlowerCustomData.Add(static_cast<float>(RestPivotUE.X));
             FlowerCustomData.Add(static_cast<float>(RestPivotUE.Y));
             FlowerCustomData.Add(static_cast<float>(RestPivotUE.Z));
+            FlowerCustomData.Add(InstSkyVis);
+            FlowerCustomData.Add(0.0f);
             if (bUseCpuPoseFallback)
             {
                 FRestFoliageItem Item;
@@ -708,6 +745,8 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
             LeafCustomData.Add(static_cast<float>(RestPivotUE.X));
             LeafCustomData.Add(static_cast<float>(RestPivotUE.Y));
             LeafCustomData.Add(static_cast<float>(RestPivotUE.Z));
+            LeafCustomData.Add(InstSkyVis);
+            LeafCustomData.Add(WitheredFlag);
             if (bUseCpuPoseFallback)
             {
                 FRestFoliageItem Item;
@@ -725,7 +764,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
     if (LeafInstances)
     {
         LeafInstances->ClearInstances();
-        LeafInstances->SetNumCustomDataFloats(4);
+        LeafInstances->SetNumCustomDataFloats(6);
         if (LeafTransforms.Num() > 0)
         {
             LeafInstances->AddInstances(LeafTransforms, false, false);
@@ -735,7 +774,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
     if (FlowerInstances)
     {
         FlowerInstances->ClearInstances();
-        FlowerInstances->SetNumCustomDataFloats(4);
+        FlowerInstances->SetNumCustomDataFloats(6);
         if (FlowerTransforms.Num() > 0)
         {
             FlowerInstances->AddInstances(FlowerTransforms, false, false);
@@ -1633,6 +1672,93 @@ void UTelperionTreeComponent::RefreshMaterialInstances()
 
 void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
 {
+    if (bHasCachedUnifiedMaterial)
+    {
+        const TelperionUnifiedMaterialParams& U = CachedUnifiedMaterial;
+        if (BarkMID && !BarkMaterial)
+        {
+            if (CachedBarkAtlasA)
+            {
+                BarkMID->SetTextureParameterValue(TEXT("BarkAtlasA"), CachedBarkAtlasA.Get());
+            }
+            if (CachedBarkAtlasB)
+            {
+                BarkMID->SetTextureParameterValue(TEXT("BarkAtlasB"), CachedBarkAtlasB.Get());
+            }
+            const float EffMatureFurrow = (U.mature_radius > 0.0f || U.upper_bark_height > 0.0f)
+                ? U.mature_furrow_strength
+                : U.furrow_strength;
+            BarkMID->SetVectorParameterValue(TEXT("BarkReliefParams"),
+                FLinearColor(U.ridge_scale, U.furrow_strength, EffMatureFurrow, U.depth_strength));
+            BarkMID->SetVectorParameterValue(TEXT("BarkMicroParams"),
+                FLinearColor(U.bark_grain_scale, U.bark_grain_strength, U.bark_mottle_scale, U.bark_mottle_strength));
+            BarkMID->SetVectorParameterValue(TEXT("BarkFinishParams"),
+                FLinearColor(U.bark_roughness, U.roughness_detail, U.cavity_strength, U.bark_sky_occlusion));
+            BarkMID->SetVectorParameterValue(TEXT("BarkSkinParams"),
+                FLinearColor(U.bark_reflectance, U.lenticel_strength, U.peel_curl, U.lichen_strength));
+            BarkMID->SetVectorParameterValue(TEXT("BarkLichenColor"),
+                FLinearColor(U.lichen_rgb[0], U.lichen_rgb[1], U.lichen_rgb[2], 1.0f));
+            BarkMID->SetVectorParameterValue(TEXT("BarkFissureTint"),
+                FLinearColor(U.fissure_rgb[0], U.fissure_rgb[1], U.fissure_rgb[2], U.fissure_strength));
+            BarkMID->SetVectorParameterValue(TEXT("BarkCrestTint"),
+                FLinearColor(U.crest_rgb[0], U.crest_rgb[1], U.crest_rgb[2], U.crest_strength));
+            BarkMID->SetVectorParameterValue(TEXT("BarkWeatheringTint"),
+                FLinearColor(U.weathering_rgb[0], U.weathering_rgb[1], U.weathering_rgb[2], U.weathering_strength));
+            BarkMID->SetVectorParameterValue(TEXT("BarkOrientationTint"),
+                FLinearColor(U.orientation_rgb[0], U.orientation_rgb[1], U.orientation_rgb[2], U.orientation_strength));
+        }
+
+        auto ApplyUnifiedFoliage = [&](UMaterialInstanceDynamic* MID, bool bIsFlower)
+        {
+            if (!MID)
+            {
+                return;
+            }
+            if (CachedLeafAtlasA)
+            {
+                MID->SetTextureParameterValue(TEXT("LeafAtlasA"), CachedLeafAtlasA.Get());
+            }
+            if (CachedLeafAtlasB)
+            {
+                MID->SetTextureParameterValue(TEXT("LeafAtlasB"), CachedLeafAtlasB.Get());
+            }
+            const FLinearColor FrontCol = bIsFlower
+                ? FLinearColor(U.petal_rgb[0], U.petal_rgb[1], U.petal_rgb[2], U.leaf_interior_darkening * 0.5f)
+                : FLinearColor(U.leaf_front_rgb[0], U.leaf_front_rgb[1], U.leaf_front_rgb[2], U.leaf_interior_darkening);
+            const FLinearColor BackCol = bIsFlower
+                ? FLinearColor(U.petal_rgb[0] * 0.92f, U.petal_rgb[1] * 0.92f, U.petal_rgb[2] * 0.92f, U.leaf_crown_shade)
+                : FLinearColor(U.leaf_back_rgb[0], U.leaf_back_rgb[1], U.leaf_back_rgb[2], U.leaf_crown_shade);
+            MID->SetVectorParameterValue(TEXT("LeafFrontColor"), FrontCol);
+            MID->SetVectorParameterValue(TEXT("LeafBackColor"), BackCol);
+            MID->SetVectorParameterValue(TEXT("LeafDeadColor"),
+                FLinearColor(U.leaf_dead_rgb[0], U.leaf_dead_rgb[1], U.leaf_dead_rgb[2], U.leaf_dead_progress));
+            const FLinearColor TransCol = bIsFlower
+                ? FLinearColor(U.petal_rgb[0] * 0.92f, U.petal_rgb[1] * 0.88f, U.petal_rgb[2] * 0.88f, 0.65f)
+                : FLinearColor(U.leaf_transmission_rgb[0], U.leaf_transmission_rgb[1], U.leaf_transmission_rgb[2], U.leaf_transmission_strength);
+            MID->SetVectorParameterValue(TEXT("LeafTransColor"), TransCol);
+            MID->SetVectorParameterValue(TEXT("LeafMarginColor"),
+                FLinearColor(U.leaf_margin_rgb[0], U.leaf_margin_rgb[1], U.leaf_margin_rgb[2], bIsFlower ? 0.0f : U.leaf_margin_width));
+            MID->SetVectorParameterValue(TEXT("LeafOpticsParams"),
+                FLinearColor(U.leaf_thickness, bIsFlower ? 0.25f : U.leaf_cuticle_gloss, U.leaf_reflectance, bIsFlower ? 0.0f : U.leaf_mottle_strength));
+            MID->SetVectorParameterValue(TEXT("LeafVariationParams"),
+                FLinearColor(
+                    bIsFlower ? -0.01f : U.leaf_hue_low,
+                    bIsFlower ? 0.01f : U.leaf_hue_high,
+                    bIsFlower ? -0.05f : U.leaf_brightness_low,
+                    bIsFlower ? 0.05f : U.leaf_brightness_high));
+            MID->SetScalarParameterValue(TEXT("IsFlowerOrgan"), bIsFlower ? 1.0f : 0.0f);
+        };
+
+        if (LeafMID && !LeafMaterial)
+        {
+            ApplyUnifiedFoliage(LeafMID.Get(), false);
+        }
+        if (FlowerMID && !FlowerMaterial)
+        {
+            ApplyUnifiedFoliage(FlowerMID.Get(), true);
+        }
+    }
+
     if (!bHasCachedPbrInfo)
     {
         return;
@@ -1733,7 +1859,7 @@ void UTelperionTreeComponent::ApplyLimbPosesCpuFallback(const TelperionLimbPose*
             DeformedWoodNormals,
             WoodUV0,
             WoodUV1,
-            TArray<FVector2D>(),
+            WoodUV2,
             TArray<FVector2D>(),
             WoodColors,
             WoodTangents

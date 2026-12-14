@@ -215,27 +215,9 @@ impl Graph {
 }
 
 pub(super) fn inputs(m: &MaterialParams) -> super::Inputs {
-    // Mottling already follows the full-size coordinates in both draws.
-    // Spend the last bake channel on the fraction of loose outer skin.
-    let pores = m.lenticel_strength * (m.lenticel_density * m.lenticel_length).min(1.0);
-    let peel = m.peel_curl * (m.ridge_scale / 0.002).min(1.0);
     super::Inputs {
         geometry: 0,
-        values: [
-            m.ridge_scale,
-            m.plate_scale,
-            pores,
-            m.mature_furrow_strength,
-            m.bark_roughness,
-            m.roughness_detail,
-            m.cavity_strength,
-            m.bark_grain_scale,
-            m.bark_grain_strength,
-            m.lichen_scale,
-            m.lichen_coverage,
-            peel,
-        ]
-        .map(|x| x as f32),
+        values: telperion_materials::BarkBakeInputs::from_material(m).values,
     }
 }
 
@@ -298,24 +280,18 @@ mod tests {
 
     fn probe_source(layer: u32, young: bool) -> String {
         let hero = shaders::wood(true);
-        let sample = hero
-            .split_once("struct BarkSample")
-            .unwrap()
-            .1
-            .split_once("fn bark_relief")
-            .unwrap()
-            .0;
         let roughness = hero
-            .split_once("fn bark_roughness")
+            .split_once("fn bark_roughness(")
             .unwrap()
             .1
             .split_once("// End bark sample")
             .unwrap()
             .0;
+        let math = telperion_materials::wgsl::MATERIAL_MATH;
         format!(
-            r#"
-struct BarkSample{sample}
-fn bark_roughness{roughness}
+            r#"{math}
+struct BarkSample {{ normal: vec3f, height: f32, cavity: f32, detail: vec4f }}
+fn bark_roughness({roughness}
 @group(0) @binding(0) var a: texture_2d_array<f32>;
 @group(0) @binding(1) var b: texture_2d_array<f32>;
 @group(0) @binding(2) var<storage,read_write> result: array<vec2u>;
@@ -650,6 +626,51 @@ fn seam_direct(@builtin(global_invocation_id) id: vec3u) {
             dx_h < 1e-4 && dx_f < 1e-4 && dy_h < 1e-4 && dy_f < 1e-4,
             "synthesize_height broke periodicity: x=({dx_h},{dx_f}) y=({dy_h},{dy_f})"
         );
+    }
+
+    #[test]
+    fn cpu_bark_bake_matches_gpu_atlas_across_mips() {
+        let Some(gpu) = super::super::test_gpu() else {
+            return;
+        };
+        let oak = telperion_core::presets::Preset::from_id("oregon-white-oak")
+            .unwrap()
+            .parameters()
+            .material;
+        let mut atlas = MaterialAtlas::new(&gpu);
+        atlas.hero(&gpu, &oak, Anatomy::default());
+        let gpu_bytes = texels(&gpu, &atlas.bark.pair, 0);
+
+        let inputs = telperion_materials::BarkBakeInputs::from_material(&oak);
+        let cpu = telperion_materials::cpu::bake_bark_maps(&inputs, 1024, true);
+
+        let mut max_mip_mad = 0.0f32;
+        for mip in 0..11u32 {
+            let edge = 1024usize >> mip;
+            let cpu_a = cpu.mip_a(mip).unwrap();
+            let cpu_b = cpu.mip_b(mip).unwrap();
+            let gpu_slice = &gpu_bytes[(mip as usize) * 8192..(mip as usize + 1) * 8192];
+            let mut sum = 0.0f32;
+            for py in 0..32u32 {
+                for px in 0..32u32 {
+                    let gx = ((px * 32 + 15) >> mip) as usize;
+                    let gy = ((py * 32 + 15) >> mip) as usize;
+                    let c_off = (gy * edge + gx) * 4;
+                    let g_off = ((py * 32 + px) * 8) as usize;
+                    for c in 0..4 {
+                        sum += gpu_slice[g_off + c].abs_diff(cpu_a[c_off + c]) as f32;
+                        sum += gpu_slice[g_off + 4 + c].abs_diff(cpu_b[c_off + c]) as f32;
+                    }
+                }
+            }
+            let mad = sum / (1024.0 * 8.0);
+            max_mip_mad = max_mip_mad.max(mad);
+            assert!(
+                mad < 1.5,
+                "CPU vs GPU bark atlas diverged at mip {mip}: MAD = {mad:.3}/255"
+            );
+        }
+        eprintln!("CPU vs GPU bark atlas max mip MAD: {max_mip_mad:.4}/255");
     }
 }
 

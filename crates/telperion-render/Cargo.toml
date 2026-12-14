@@ -9,6 +9,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 telperion-core = { path = "../telperion-core", features = ["bytemuck"] }
+telperion-materials = { path = "../telperion-materials", default-features = false }
 wgpu = "30"
 # The scene row is stated as JSON by the command line and by the page alike,
 # so its parser is the renderer's own dependency rather than the browser's.
@@ -34,6 +35,7 @@ web-sys = { version = "0.3", features = ["HtmlCanvasElement", "Performance", "Wi
 # The conformance sweep reads the shipped families as JSON and walks them; the
 # renderer library itself never sees a parameter name.
 telperion-core = { path = "../telperion-core", features = ["json"] }
+telperion-materials = { path = "../telperion-materials", features = ["cpu"] }
 wgpu = "30"
 # The pipeline boundary's compile-fail test (tests/boundary.rs).
 trybuild = "1"
