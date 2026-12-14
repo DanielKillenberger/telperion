@@ -666,3 +666,44 @@ pub(super) fn union_bounds(a: Bounds, b: Bounds) -> Bounds {
         ),
     }
 }
+
+#[cfg(target_arch = "wasm32")]
+impl ForestRenderer {
+    pub(crate) fn tree_diagnostics(&self) -> Vec<f32> {
+        self.trees
+            .iter()
+            .flat_map(|tree| {
+                use super::ForestTier::*;
+                let tier = match tree.last_tier {
+                    Culled => 0.,
+                    Far => 1.,
+                    Mid => 2.,
+                    Hero => 3.,
+                };
+                [tree.local_bounds.max.y as f32, tier]
+            })
+            .collect()
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl ForestRenderer {
+    /// Largest current bend angle on the resident limbs supplied to the shaders.
+    pub fn hero_bend_degrees(&self, index: usize) -> Option<f64> {
+        let slot = self.hero_pool.get(index)?;
+        Some(
+            slot.wind
+                .poses()
+                .iter()
+                .map(|p| {
+                    p.bend[..3]
+                        .iter()
+                        .map(|&b| f64::from(b).powi(2))
+                        .sum::<f64>()
+                })
+                .fold(0.0, f64::max)
+                .sqrt()
+                .to_degrees(),
+        )
+    }
+}

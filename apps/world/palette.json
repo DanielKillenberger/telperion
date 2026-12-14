@@ -1,0 +1,27 @@
+{
+  "knoll": [
+    "oregon-white-oak",
+    "oregon-white-oak",
+    "date-palm",
+    "oregon-white-oak",
+    "telperion",
+    "oregon-white-oak",
+    "laurelin"
+  ],
+  "glade": [
+    "silver-birch",
+    "weeping-willow",
+    "yoshino-cherry",
+    "japanese-maple"
+  ],
+  "shade": [
+    "japanese-maple",
+    "european-beech",
+    "ordinary",
+    "european-beech"
+  ],
+  "ridge": [
+    "norway-spruce",
+    "scots-pine"
+  ]
+}

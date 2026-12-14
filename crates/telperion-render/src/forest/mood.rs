@@ -149,3 +149,55 @@ fn streamed_mood_changes_are_reversible_and_follow_lifespan() {
         forest.clear();
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn streamed_hero_petals_disappear_in_winter() {
+    use crate::{Camera, ForestTier, Gpu, TreePlacement, STILL_FORMAT};
+    use telperion_core::{math::Vec3, mesh, presets::by_identity};
+    let gpu = match pollster::block_on(Gpu::request(None)) {
+        Ok(gpu) => gpu,
+        Err(RenderError::WebGpuUnavailable(_) | RenderError::FallbackOnly { .. }) => return,
+        Err(err) => panic!("{err}"),
+    };
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    forest.policy.forced = Some(ForestTier::Hero);
+    let camera = Camera {
+        position: Vec3::new(0., 4., 10.),
+        target: Vec3::new(0., 4., 0.),
+        field_of_view: 48.,
+        near: 0.1,
+        far: 200.,
+    };
+    let mut family = by_identity("yoshino-cherry").unwrap();
+    family.age = 20.;
+    family.skeleton.seed = 42;
+    let mut tree = mesh::drawn(&family).unwrap();
+    assert!(tree.organ.is_some());
+    let mut draw = |mesh: &mesh::TreeMesh| {
+        forest.clear();
+        forest
+            .add_tree_streaming(mesh, &family, TreePlacement::new(Vec3::ZERO, 0.))
+            .unwrap();
+        forest
+            .submit_hero_mesh(0, std::sync::Arc::new(mesh.clone()))
+            .unwrap();
+        let mut mood = ForestMood::preset("spring").unwrap();
+        mood.scene.wind_strength = 0.;
+        forest.set_mood(mood).unwrap();
+        let frame = forest.frame("blossom test", (512, 288));
+        for _ in 0..20 {
+            forest.draw(&camera, (512, 288), frame.target());
+        }
+        let spring = forest.render(&camera, 512, 288).unwrap().rgba;
+        mood.season = 1.;
+        forest.set_mood(mood).unwrap();
+        let winter = forest.render(&camera, 512, 288).unwrap().rgba;
+        (spring, winter)
+    };
+    let (spring, winter) = draw(&tree);
+    tree.organ = None;
+    let (bare_spring, bare_winter) = draw(&tree);
+    assert!(spring != bare_spring, "the Hero never drew flowers");
+    assert!(winter == bare_winter, "flowers survived frost");
+}

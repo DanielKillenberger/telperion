@@ -6,7 +6,7 @@ import { defineConfig, type Plugin } from "vite";
 import { presetById } from "./src/browser/presets";
 import { alias } from "./vite.workspace";
 
-const pages = ["apps/studio/index.html", "apps/landscape/landscape.html", "apps/grove/grove.html"];
+const pages = ["apps/world/world.html", "apps/studio/index.html", "apps/landscape/landscape.html", "apps/grove/grove.html"];
 const probe = "apps/field-probe/field-probe.html";
 
 // Keep URLs independent of the source directories, in dev and on Pages.
@@ -18,7 +18,7 @@ function rootPages(probeOnly: boolean): Plugin {
       server.middlewares.use((req, _, next) => {
         const url = new URL(req.url!, "http://localhost");
         const path = url.pathname === "/" ? (probeOnly ? "/field-probe.html" : "/index.html") : url.pathname;
-        const page = [...pages, probe].find(file => path === "/" + basename(file));
+        const page = [...pages, probe].find(file => path === "/" + basename(file) || path === "/" + basename(file, ".html"));
         if (page) req.url = "/" + page + url.search;
         // Git cannot move local, ignored looks when an existing checkout upgrades.
         const look = /^\/apps\/studio\/looks\/([a-z0-9][a-z0-9-]*\.json)$/.exec(path);

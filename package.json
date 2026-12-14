@@ -84,6 +84,7 @@
     "studio:export:verify": "node scripts/test-studio-export.mjs",
     "test:render": "node scripts/test-render.mjs",
     "test:landscape": "node scripts/test-landscape.mjs",
+    "bench:world": "node scripts/bench-world.mjs",
     "bench:landscape": "node scripts/bench-landscape.mjs"
   },
   "devDependencies": {

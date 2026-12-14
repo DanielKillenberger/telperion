@@ -151,6 +151,7 @@ impl ForestRenderer {
                     ctx.camera,
                     ctx.viewport,
                     &hero_light,
+                    self.scene.weather,
                 );
             }
         }
