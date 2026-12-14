@@ -53,6 +53,25 @@ fn to_yup(p: V3) -> Vec3 {
 /// span, and the reference step length used to conserve calibrated fork density.
 const COARSE_COLLAPSE_REACH: f64 = 0.36;
 
+/// Per-joint fork probability conserving expected fork density against the
+/// calibrated `COARSE_COLLAPSE_REACH` step baseline (`ref_joints = len / 0.36 - 1`,
+/// floored at `1.0`) without imposing any upper cap on adaptive stepping.
+#[inline]
+fn fork_prob_per_joint(len: f64, n_steps: usize, twig_fork_prob: f64) -> f64 {
+    let ref_joints = (len / COARSE_COLLAPSE_REACH - 1.0).max(1.0);
+    let cur_joints = if n_steps > 1 {
+        (n_steps - 1) as f64
+    } else {
+        1.0
+    };
+    let fork_scale = if cur_joints > ref_joints {
+        ref_joints / cur_joints
+    } else {
+        1.0
+    };
+    twig_fork_prob * fork_scale
+}
+
 /// Continuous organic twig steering state carried along a single primary or
 /// secondary shoot so internodes curve coherently rather than zig-zagging with
 /// uncorrelated white noise.
@@ -705,7 +724,7 @@ pub fn append_carried_twigs(
         } else {
             0.0
         };
-        let step_length = 0.175 + 0.075 * reach_extra + 0.155 * evergreen;
+        let step_length = 0.19 + 0.075 * reach_extra + 0.14 * evergreen;
         let shoot_planarity = p_eff.max(traits.twig_plagiotropy);
         let wander_s = traits.wander_at(s.pa);
         for tw in 0..n_twigs {
@@ -770,7 +789,7 @@ pub fn append_carried_twigs(
                 1
             } else {
                 let raw = (len / step_length).round() as usize;
-                let min_steps = if evergreen < 0.5 && len >= 0.34 { 3 } else { 2 };
+                let min_steps = if evergreen < 0.5 && len >= 0.46 { 3 } else { 2 };
                 if raw < min_steps {
                     min_steps
                 } else {
@@ -782,25 +801,14 @@ pub fn append_carried_twigs(
             // longer and sturdier while distal internodes shorten smoothly toward
             // the terminal bud; symmetric weights sum to exact `len`.
             let acropetal = if n_steps >= 3 {
-                0.40 * (1.0 - evergreen)
+                0.44 * (1.0 - evergreen)
             } else if n_steps == 2 {
                 0.24 * (1.0 - evergreen)
             } else {
                 0.0
             };
             // Conserve calibrated fork density smoothly as internodes refine.
-            let ref_joints = (len / COARSE_COLLAPSE_REACH - 0.12).max(1.0);
-            let cur_joints = if n_steps > 1 {
-                (n_steps - 1) as f64
-            } else {
-                1.0
-            };
-            let fork_scale = if cur_joints > ref_joints {
-                ref_joints / cur_joints
-            } else {
-                1.0
-            };
-            let fork_prob_node = traits.twig_fork_prob * fork_scale;
+            let fork_prob_node = fork_prob_per_joint(len, n_steps, traits.twig_fork_prob);
 
             let sweep_mag = 0.72 + 0.62 * wander_s + 0.38 * traits.sympodial_abort;
             let motion = ShootMotion {
@@ -893,7 +901,8 @@ pub fn append_carried_twigs(
             // inversely with droop so broadleaf/conifer shoots retain full
             // proximal bearing capacity while weeping whips hang bare near the limb.
             let basal_droop = traits.twig_droop_at(s.pa) * droop_base;
-            let non_weeping = 1.0 / (1.0 + basal_droop / 1.10);
+            let droop_ratio = basal_droop / 1.10;
+            let non_weeping = 1.0 / (1.0 + droop_ratio * droop_ratio);
             let first_weight = if coarse && len > COARSE_COLLAPSE_REACH {
                 1.0 + traits.twig_fork_prob * (len - COARSE_COLLAPSE_REACH) / len
             } else if n_steps <= 2 {
@@ -1070,4 +1079,38 @@ pub fn append_carried_twigs(
         season_leaf_keep: 1.0,
         season_leaf_scale: 1.0,
     }))
+}
+
+#[cfg(test)]
+mod fork_density_tests {
+    use super::*;
+
+    #[test]
+    fn expected_fork_density_is_conserved_across_shoot_lengths() {
+        let base_prob = 0.85;
+        // (shoot length m, adaptive n_steps, expected baseline eligible joints)
+        let cases: [(f64, usize, f64); 6] = [
+            (0.24, 2, 1.0),
+            (0.36, 3, 1.0),
+            (0.72, 4, 1.0),
+            (1.08, 6, 2.0),
+            (1.44, 6, 3.0),
+            (2.16, 10, 5.0),
+        ];
+        for (len, n_steps, expected_ref_joints) in cases {
+            let p_joint = fork_prob_per_joint(len, n_steps, base_prob);
+            let expected_fork_joints = ((n_steps - 1) as f64) * p_joint;
+            let expected_sub_shoots = expected_fork_joints * (1.0 + base_prob);
+            let target_fork_joints = expected_ref_joints * base_prob;
+            let target_sub_shoots = target_fork_joints * (1.0 + base_prob);
+            assert!(
+                (expected_fork_joints - target_fork_joints).abs() < 1e-12,
+                "len {len}: expected fork joints {expected_fork_joints} != {target_fork_joints}"
+            );
+            assert!(
+                (expected_sub_shoots - target_sub_shoots).abs() < 1e-12,
+                "len {len}: expected sub shoots {expected_sub_shoots} != {target_sub_shoots}"
+            );
+        }
+    }
 }
