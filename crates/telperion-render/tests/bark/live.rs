@@ -414,3 +414,51 @@ fn the_first_hit_moves_with_the_eye_and_its_horizon_with_the_sun() {
     assert!(rows.iter().any(|r| r[2] - r[3] > 0.5));
     assert!(rows.iter().any(|r| r[3] - r[2] > 0.5));
 }
+
+#[test]
+fn bark_vertex_displacement_is_exact_zero_on_twigs_clay_and_far_and_outward_close_up() {
+    let oak = Preset::OregonWhiteOak.parameters().material;
+    let Some(rows) = heights(
+        oak,
+        512,
+        r#"
+    let angle = f32(id.x) * 6.2831853 / 512.0;
+    let nrm = vec3f(cos(angle), 0.0, sin(angle));
+    let pos = vec3f(0.28 * cos(angle), 1.0, 0.28 * sin(angle));
+    u.eye = vec4f(0.0, 1.0, -1.1, 0.0);
+    u.clay = vec4f(0.0);
+    let trunk_d = dot(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0.0, 0) - pos, nrm);
+    let twig_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.008, u.bark_detail.x, u.bark_detail.w, 0.0, 0) - pos);
+    u.eye = vec4f(0.0, 1.0, -3.0, 0.0);
+    let far_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0.0, 0) - pos);
+    u.eye = vec4f(0.0, 1.0, -1.1, 0.0);
+    u.clay = vec4f(0.0, 0.0, 0.0, 1.0);
+    let clay_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0.0, 0) - pos);
+    result[id.x] = vec4f(trunk_d, twig_d, far_d, clay_d);
+"#,
+    ) else {
+        return;
+    };
+    let max_trunk = rows.iter().map(|r| r[0]).fold(0.0f32, f32::max);
+    let min_trunk = rows.iter().map(|r| r[0]).fold(f32::INFINITY, f32::min);
+    assert!(
+        min_trunk >= 0.0,
+        "displacement must be outward-only, got min={min_trunk}"
+    );
+    assert!(
+        max_trunk > 0.002,
+        "mature oak trunk at 1.1 m must displace > 2 mm, got max={max_trunk}"
+    );
+    assert!(
+        rows.iter().all(|r| r[1] == 0.0),
+        "twig displacement must be exact 0.0000 mm"
+    );
+    assert!(
+        rows.iter().all(|r| r[2] == 0.0),
+        "far displacement (> 2.35 m) must be exact 0.0000 mm"
+    );
+    assert!(
+        rows.iter().all(|r| r[3] == 0.0),
+        "clay mode displacement must be exact 0.0000 mm"
+    );
+}
