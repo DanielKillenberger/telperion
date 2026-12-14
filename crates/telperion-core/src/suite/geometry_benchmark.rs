@@ -171,6 +171,16 @@ fn frozen_parameters_resolve_without_default_substitution() {
             .unwrap()
             .remove("supernatural")
             .expect("the family publishes its supernatural group");
+        // The frozen protocol predates palmate radiation and serration.
+        // Verify their neutral values before comparing its original rows.
+        for name in ["palmate", "serrationDepth", "serrationCount"] {
+            let value = emitted["element"]
+                .as_object_mut()
+                .unwrap()
+                .remove(name)
+                .unwrap();
+            assert_eq!(value.as_f64(), Some(0.0), "{name}");
+        }
         for trait_name in ["lobeCount", "lobeDepth", "sectionRoundness"] {
             emitted["element"]
                 .as_object_mut()

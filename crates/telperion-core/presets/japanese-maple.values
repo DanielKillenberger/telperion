@@ -41,7 +41,10 @@
 /traits/roots/sinuosity = 0.81
 /traits/roots/forking = 0.47
 
-# Three crests along each margin. Axial lobing approximates the fan.
+# Seven rays fan from the petiole.
+/element/palmate = 1
+/element/serrationDepth = 0.42
+/element/serrationCount = 22
 /element/length = 0.067
 /element/width = 0.081
 /element/connectorLength = 0.032
@@ -50,7 +53,7 @@
 /element/tipSharpness = 1.25
 /element/lobeCount = 3
 /element/lobeDepth = 0.96
-/element/axialSegments = 24
+/element/axialSegments = 12
 /canopy/sizeVariation = 0.19
 /canopy/divergence = 180.0
 /canopy/scatter = 36.0
@@ -94,14 +97,14 @@
 /material/brightnessRangeLow = -0.18
 /material/brightnessRangeHigh = 0.21
 /material/veinScale = 7.0
-/material/veinContrast = 0.3
+/material/veinContrast = 0.39
 /material/transmissionStrength = 0.61
 /material/transmissionRed = 0.54
 /material/transmissionGreen = 0.064
 /material/transmissionBlue = 0.023
 /material/thickness = 0.48
 /material/bladeMottleScale = 6.0
-/material/bladeMottleStrength = 0.13
+/material/bladeMottleStrength = 0.22
 /material/marginWidth = 0.04
 /material/marginRed = 0.06
 /material/marginGreen = 0.006

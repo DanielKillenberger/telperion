@@ -34,6 +34,20 @@ fn vertex(
         pos = xform.pos;
         nrm = qrot(xform.rot, normal);
     }
+    if (!is_clay()) {
+        let age = bark_age(radius, max(position.y, 0.0));
+        let furrow = bark_furrow(age);
+        pos = bark_vertex_displacement(
+            pos,
+            normalize(nrm),
+            coord.x,
+            coord.y,
+            radius,
+            u.bark_detail.x,
+            furrow,
+            i32(u.atlas_layers.x),
+        );
+    }
     out.clip = u.view_projection * vec4<f32>(pos, 1.0);
     out.normal = nrm;
     out.world = pos;
@@ -66,9 +80,9 @@ fn bark_height(circle: vec2f, along: f32, radius: f32, furrow: f32, footprint: v
     groove: f32) -> f32 {
     let uv = bark_coords(circle, along, radius);
     let depth = parallax_scale(radius, furrow);
-    let width = max(footprint.x / 0.36, footprint.y / 0.48) * 512.0;
-    let lod = log2(max(max(1.0, depth / 0.012), width));
-    let h = bark_ray_height(uv, smoothstep(0.22, 0.78, circle.x * circle.x),
+    let width = max(footprint.x / 0.36, footprint.y / 0.48) * f32(textureDimensions(bark_atlas_a, 0).x);
+    let lod = log2(max(max(1.0, depth / 0.006), width));
+    let h = bark_ray_height(uv, bark_blend(circle),
         i32(u.atlas_layers.x), lod);
     return depth * h - groove;
 }
@@ -136,21 +150,6 @@ fn bark_parallax(surface: vec3<f32>, sx: vec3<f32>, sy: vec3<f32>, n: vec3<f32>,
 }
 
 
-// Minimum principal curvature of the existing smooth surface. A convex tube
-// has no contact cavity; the concave direction at a joined neck does. This
-// cannot shade two disconnected surfaces merely because they are nearby.
-fn socket_contact(n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
-    nx: vec3<f32>, ny: vec3<f32>, radius: f32) -> f32 {
-    let rx = cross(dy, n);
-    let ry = cross(n, dx);
-    let det = dot(dx, rx);
-    let inverse = sign(det) / max(abs(det), 1e-10);
-    let trace = (dot(nx, rx) + dot(ny, ry)) * inverse;
-    let gaussian = dot(cross(nx, ny), n) * inverse;
-    let minimum = 0.5 * (trace - sqrt(max(trace * trace - 4.0 * gaussian, 0.0)));
-    return clamp(-radius * minimum, 0.0, 1.0);
-}
-
 fn shade_wood(in: Varying) -> vec4<f32> {
     let base_normal = normalize(in.normal);
     if (is_clay()) {
@@ -205,7 +204,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
         // groove supplies its normal without another search for its floor.
         let depression = LENTICEL_DEPTH * LENTICEL_THIN * u.lenticel.y
             * lenticels * u.bark_structure.z;
-        let resolved = (1.0 - smoothstep(10.0, 16.0, range))
+        let resolved = (1.0 - smoothstep(3.0, 8.0, range))
             * bark_pass(width / max(depression, 1e-8))
             * smoothstep(0.24, 0.65, facing) * scale;
         if (resolved > 0.0) {
@@ -220,7 +219,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
         }
     }
     let sample = bark_surface(in.surface, hit, radius, frame, base_normal,
-        u.bark_detail.x, strength, i32(u.atlas_layers.x), u.grain.xy);
+        u.bark_detail.x, strength, i32(u.atlas_layers.x), u.grain.xy, in.world, skin);
     let seen = normalize(surface.yz);
     // At arm’s length the rolled lip and pore share a finite penumbra.
     // Keep the original analytic profile for a macro view.
@@ -247,27 +246,34 @@ fn shade_wood(in: Varying) -> vec4<f32> {
         + (u.crest.rgb * u.crest.w + weathered * u.weathering.w) * crest
         + u.orientation.rgb * u.orientation.w * orientation;
     let own = u.bark_structure.x * (2.0 * identity.x - 1.0);
-    let plate = vec3f(1.0 + 0.12 * scale * identity.z) + own * vec3f(0.42, 0.34, 0.22);
-    let damp = smoothstep(0.01, 0.10, radius) * (1.0 - smoothstep(0.12, 0.85 + radius, above))
-        * saturate(0.65 + recess + (1.0 - mottle));
-    let low = smoothstep(0.015, 0.08, radius) * (1.0 - smoothstep(0.2, 2.5 + radius, above));
-    let moss = low * shade * u.bark.w * saturate(0.38 + cover + recess + 1.0 - mottle);
-    let stain = vec3f(1.0) + moss * vec3f(-0.46, 0.12, -0.38);
-    let grain = 1.0 + sample.detail.z
-        + 0.6 * u.bark_colour_detail.y * smoothstep(0.0, 0.02, u.bark_colour_detail.x) * sample.detail.w;
-    let colour = saturate(albedo * plate * mottle * grain * stain) * (1.0 - 0.28 * damp);
-
+    // Modulate secondary plate identity gently onto resolved ridges so separate
+    // 3D Voronoi cells never stamp hard flat stickers across atlas fissures.
+    let ridge_mask = smoothstep(-0.18, 0.14, sample.height);
+    let plate = vec3f(1.0 + 0.10 * scale * identity.z)
+        + own * mix(0.28, 0.62, ridge_mask) * vec3f(0.32, 0.27, 0.19);
     let foot = 1.0 - smoothstep(0.0, 0.22 + radius, above);
     // The concave flare at ground level is open to the sky. Its broad
     // change in slope is not the narrow cavity of a branch socket.
     let socket = socket_contact(base_normal, dx, dy, nx, ny, radius);
-    let contact = max(foot, socket * smoothstep(1.8, 3.5, above / max(radius, 1e-6)));
+    let fork_socket = socket * smoothstep(1.8, 3.5, above / max(radius, 1e-6));
+    let weather = bark_weathering(
+        above, radius, base_normal, mottle, recess, sample.cavity,
+        fork_socket, u.bark.w, cover, arc, in.surface.x, footprint,
+    );
+    let damp = weather.damp;
+    let grain = 1.0 + sample.detail.z
+        + 0.6 * u.bark_colour_detail.y * smoothstep(0.0, 0.02, u.bark_colour_detail.x) * sample.detail.w;
+    let colour = saturate(albedo * plate * mottle * grain * weather.stain) * (1.0 - 0.28 * damp);
+
+    let contact = max(foot, fork_socket);
     let visibility = sample.cavity * (1.0 - u.bark_colour_detail.z * contact);
-    // A curled rim stands proud of the peeled face. Shade its actual
-    // filtered plate slope alongside the impressed pore.
+    // A curled rim stands proud of the peeled face. Clamp derivative spikes
+    // relative to the pixel world footprint so thin peel lips stay crisp
+    // without 1-pixel dotted Voronoi seams.
     let groove = scale * (-LENTICEL_DEPTH * LENTICEL_THIN * u.lenticel.y * dash.y
         + 0.018 * u.plate.x * u.peel.w * identity.z);
-    let slope = vec2f(dpdx(groove), dpdy(groove));
+    let slope_lim = 0.22 * max(length(dx), length(dy));
+    let slope = clamp(vec2f(dpdx(groove), dpdy(groove)), vec2f(-slope_lim), vec2f(slope_lim));
     var n = sample.normal;
     if (SMOOTH_BARK && (u.lenticel.z > 0.0 || u.peel.w > 0.0)) {
         n = relief_normal(n, in.world, dx, dy, slope.x, slope.y);
@@ -278,8 +284,12 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let sun = u.sun.rgb * cosine * shadow * (1.0 - u.bark_structure.y * occlusion);
     let rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
         u.bark_detail.w, age, cover, damp);
-    let finish = bark_light(n, in.world, frame, colour, sample,
-        rough, u.reflectance.x, shadow, cover);
+    let ridge_mature = bark_relief(radius, u.bark_detail.x)
+        * smoothstep(0.015, 0.032, u.bark_detail.x)
+        * (1.0 - smoothstep(0.08, 0.35, skin));
+    let finish = bark_light(n, in.world, colour, sample,
+        rough, u.reflectance.x, shadow, cover,
+        ridge_mature, hit.uv, bark_blend(circle), abs(frame.ux) + abs(frame.uy));
     let direct = sun * hit.shade * finish.direct;
     let indirect = finish.pigment * wood_ambient(n, u.bark_colour_detail.w * depth_in_crown(in.world),
         u.leaf_front.rgb, cosine * shadow);

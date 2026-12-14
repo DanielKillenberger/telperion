@@ -110,12 +110,7 @@ fn the_shipped_presets_derive_what_they_derive_today() {
     );
     assert_eq!(
         derived("silver-birch"),
-        [
-            "woody-axes",
-            "lobed-blade",
-            "alternate-petiole",
-            "tiered-secondary"
-        ]
+        ["woody-axes", "alternate-petiole", "tiered-secondary"]
     );
 }
 

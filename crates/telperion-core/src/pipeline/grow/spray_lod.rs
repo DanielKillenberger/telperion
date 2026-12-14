@@ -39,7 +39,7 @@ fn append_far_quad(
         Vec3::new(cx - hx1, y1, cz - hz1),
     ]);
     if let Some(coords) = coords {
-        coords.extend_from_slice(&[0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0]);
+        coords.extend_from_slice(&[0.0, -1.0, 0.0, 1.0, 1.0, 1.0, 1.0, -1.0]);
     }
     out.extend_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
 }

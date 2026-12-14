@@ -80,13 +80,15 @@
 
 # The flare carries the beech’s broad, shallow lateral ridges.
 /surface/flareRadius = 1.95
+/element/serrationDepth = 0.23
+/element/serrationCount = 20
 /element/length = 0.08
 /element/width = 0.05
 /element/connectorLength = 0.008
 /element/widestAt = 0.45
 /element/baseFullness = 0.75
 /element/tipSharpness = 0.7
-/element/axialSegments = 8
+/element/axialSegments = 6
 /shellDepth = 1.0
 
 # Each limb system keeps a leaf mass of its own (fn-54): the leaves are
@@ -178,7 +180,7 @@
 /material/barkMottleStrength = 0.04
 /material/cavityStrength = 0.35
 /material/bladeMottleScale = 5.0
-/material/bladeMottleStrength = 0.1
+/material/bladeMottleStrength = 0.22
 /material/marginWidth = 0.04
 /material/marginRed = 0.02
 /material/marginGreen = 0.04

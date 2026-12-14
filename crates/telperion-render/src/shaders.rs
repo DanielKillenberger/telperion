@@ -42,7 +42,8 @@ pub(crate) fn bark_bake() -> String {
 
 pub(crate) fn leaf_bake() -> String {
     [
-        include_str!("shaders/material_bake.wgsl"),
+        &include_str!("shaders/material_bake.wgsl")
+            .replace("z: vec4f }", "z: vec4f, profile: vec4f, margin: vec4f }"),
         include_str!("shaders/leaf_bake.wgsl"),
     ]
     .join("\n")

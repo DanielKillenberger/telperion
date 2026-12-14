@@ -1,4 +1,218 @@
+use super::pair::Pair;
+use crate::device::Gpu;
 use telperion_core::material::MaterialParams;
+use wgpu::util::DeviceExt;
+
+pub(super) struct Graph {
+    curvature: wgpu::ComputePipeline,
+    surface: wgpu::ComputePipeline,
+    mip: wgpu::ComputePipeline,
+}
+
+impl Graph {
+    pub(super) fn new(gpu: &Gpu, module: &wgpu::ShaderModule) -> Self {
+        let make = |entry| {
+            gpu.device
+                .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                    label: Some(entry),
+                    layout: None,
+                    module,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    cache: None,
+                })
+        };
+        Self {
+            curvature: make("bake_curvature"),
+            surface: make("bake_surface"),
+            mip: make("bake_mip"),
+        }
+    }
+
+    pub(super) fn bake(
+        &self,
+        gpu: &Gpu,
+        height: &wgpu::ComputePipeline,
+        pair: &Pair,
+        layer: u32,
+        inputs: &[f32],
+    ) {
+        let edge = pair.edge();
+        let groups = edge.div_ceil(8);
+        let uniform = gpu
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("bark bake inputs"),
+                contents: bytemuck::cast_slice(inputs),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
+        // Transient 1024^2 Rgba16Float scratch textures for multi-pass height -> curvature/AO -> surface.
+        let scratch = |label| {
+            let tex = gpu.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some(label),
+                size: wgpu::Extent3d {
+                    width: edge,
+                    height: edge,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba16Float,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::STORAGE_BINDING,
+                view_formats: &[],
+            });
+            let view = tex.create_view(&Default::default());
+            (tex, view)
+        };
+        let (_height_tex, height_view) = scratch("bark bake height scratch");
+        let (_curv_tex, curv_view) = scratch("bark bake curvature scratch");
+
+        let mut encoder = gpu.encoder(&Default::default());
+
+        // Pass 1: fracture-mechanics height + fibres + plate tone + flecking.
+        {
+            let g0 = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("bark height g0"),
+                layout: &height.get_bind_group_layout(0),
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniform.as_entire_binding(),
+                }],
+            });
+            let g1 = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("bark height g1"),
+                layout: &height.get_bind_group_layout(1),
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&height_view),
+                }],
+            });
+            let mut pass = encoder.begin_compute_pass(&Default::default());
+            pass.set_pipeline(height);
+            pass.set_bind_group(0, &g0, &[]);
+            pass.set_bind_group(1, &g1, &[]);
+            pass.dispatch_workgroups(groups, groups, 1);
+        }
+
+        // Pass 2: directional slope-blur erosion, multi-scale curvature, and horizon cavity AO.
+        {
+            let g0 = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("bark curvature g0"),
+                layout: &self.curvature.get_bind_group_layout(0),
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniform.as_entire_binding(),
+                }],
+            });
+            let g1 = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("bark curvature g1"),
+                layout: &self.curvature.get_bind_group_layout(1),
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&curv_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(&height_view),
+                    },
+                ],
+            });
+            let mut pass = encoder.begin_compute_pass(&Default::default());
+            pass.set_pipeline(&self.curvature);
+            pass.set_bind_group(0, &g0, &[]);
+            pass.set_bind_group(1, &g1, &[]);
+            pass.dispatch_workgroups(groups, groups, 1);
+        }
+
+        // Pass 3: mip 0 Scharr normal, eroded height, cavity, roughness, lichen rosettes, detail.
+        let mut prev_views = pair.mip_views(layer, 0);
+        {
+            let g0 = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("bark surface g0"),
+                layout: &self.surface.get_bind_group_layout(0),
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: uniform.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(&prev_views[0]),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::TextureView(&prev_views[1]),
+                    },
+                ],
+            });
+            let g1 = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("bark surface g1"),
+                layout: &self.surface.get_bind_group_layout(1),
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(&height_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::TextureView(&curv_view),
+                    },
+                ],
+            });
+            let mut pass = encoder.begin_compute_pass(&Default::default());
+            pass.set_pipeline(&self.surface);
+            pass.set_bind_group(0, &g0, &[]);
+            pass.set_bind_group(1, &g1, &[]);
+            pass.dispatch_workgroups(groups, groups, 1);
+        }
+
+        // Pass 4: exact 2x2 hierarchical mip chain with Toksvig normal-variance roughness.
+        let mip_g0_layout = self.mip.get_bind_group_layout(0);
+        let mip_g1_layout = self.mip.get_bind_group_layout(1);
+        for mip in 1..pair.mip_count() {
+            let dst_views = pair.mip_views(layer, mip);
+            let g0 = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("bark mip g0"),
+                layout: &mip_g0_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(&dst_views[0]),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::TextureView(&dst_views[1]),
+                    },
+                ],
+            });
+            let g1 = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("bark mip g1"),
+                layout: &mip_g1_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::TextureView(&prev_views[0]),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 4,
+                        resource: wgpu::BindingResource::TextureView(&prev_views[1]),
+                    },
+                ],
+            });
+            let mut pass = encoder.begin_compute_pass(&Default::default());
+            pass.set_pipeline(&self.mip);
+            pass.set_bind_group(0, &g0, &[]);
+            pass.set_bind_group(1, &g1, &[]);
+            let n = (edge >> mip).div_ceil(8);
+            pass.dispatch_workgroups(n, n, 1);
+            prev_views = dst_views;
+        }
+
+        gpu.submit([encoder.finish()]);
+    }
+}
 
 pub(super) fn inputs(m: &MaterialParams) -> super::Inputs {
     // Mottling already follows the full-size coordinates in both draws.
@@ -107,7 +321,7 @@ fn bark_roughness{roughness}
 @group(0) @binding(2) var<storage,read_write> result: array<vec2u>;
 @compute @workgroup_size(8,8)
 fn probe(@builtin(global_invocation_id) id: vec3u) {{
-    let p = vec2i((id.xy * 16u + 7u) >> vec2u(id.z));
+    let p = vec2i((id.xy * 32u + 15u) >> vec2u(id.z));
     let first = textureLoad(a, p, {layer}, i32(id.z));
     var second = textureLoad(b, p, {layer}, i32(id.z));
     if ({young}) {{
@@ -140,7 +354,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
             &mut held,
             "bark probe",
             wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
-            1024 * 8 * 10,
+            1024 * 8 * 11,
         );
         let output = held.unwrap();
         let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -166,10 +380,28 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
             let mut pass = encoder.begin_compute_pass(&Default::default());
             pass.set_pipeline(&pipeline);
             pass.set_bind_group(0, &group, &[]);
-            pass.dispatch_workgroups(4, 4, 10);
+            pass.dispatch_workgroups(4, 4, 11);
         }
         gpu.submit([encoder.finish()]);
         buffer::read(gpu, &output).unwrap()
+    }
+
+    #[test]
+    fn mixed_forest_storage_scales_with_materials_not_tree_count() {
+        let Some(gpu) = super::super::test_gpu() else {
+            return;
+        };
+        let mut atlas = MaterialAtlas::new(&gpu);
+        assert_eq!(atlas.bytes(), 22_369_616);
+        for i in 0..1024 {
+            let mut m = material();
+            m.ridge_scale += f64::from(i % 4) * 0.001;
+            m.vein_scale += f64::from(i % 4) * 0.001;
+            let a = atlas.assign(&gpu, &m, Anatomy::default(), None).unwrap();
+            atlas.commit(&gpu, a);
+        }
+        assert_eq!(atlas.live_layers(), [4, 4]);
+        assert_eq!(atlas.bytes(), 89_478_464);
     }
 
     #[test]
@@ -192,7 +424,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
         let expected = texels(&gpu, &hero.bark.pair, 0);
         assert!(expected == texels(&gpu, &forest.bark.pair, 1));
         assert!(expected != texels(&gpu, &forest.bark.pair, 0));
-        assert_eq!(forest.bytes(), 3 * super::super::PAIR_BYTES);
+        assert_eq!(forest.bytes(), 2 * 11_184_808 + 11_184_808);
     }
 
     #[test]
@@ -217,6 +449,22 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
         let mature = texels(&gpu, &atlas.bark.pair, 0);
         assert!(expected != mature);
         assert!(young == probe(&gpu, &atlas.bark.pair, 0, true));
+
+        // Zero grain scale must keep grain strength completely dormant (including oak_furrow).
+        let mut zero_scale = MaterialParams {
+            plate_scale: 0.05,
+            bark_grain_scale: 0.0,
+            bark_grain_strength: 0.0,
+            ..material()
+        };
+        atlas.hero(&gpu, &zero_scale, Anatomy::default());
+        let base_zero = texels(&gpu, &atlas.bark.pair, 0);
+        zero_scale.bark_grain_strength = 0.25;
+        atlas.hero(&gpu, &zero_scale, Anatomy::default());
+        assert!(
+            base_zero == texels(&gpu, &atlas.bark.pair, 0),
+            "bark_grain_strength must remain dormant when bark_grain_scale == 0"
+        );
     }
 
     #[test]
@@ -226,7 +474,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
         };
         let atlas = MaterialAtlas::new(&gpu);
         let bake = |values| {
-            atlas.bark.pair.bake(&gpu, &atlas.bark.pipeline, 0, &values);
+            atlas.bark.bake_layer(&gpu, 0, &values);
             texels(&gpu, &atlas.bark.pair, 0)
         };
         let values = inputs(&material()).values;
@@ -238,7 +486,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
                 .sum::<usize>()
         };
         assert!(normals(&a[..8192]) > 1024 * 10);
-        assert_eq!(normals(&a[8192 * 8..]), 0);
+        assert_eq!(normals(&a[8192 * 9..]), 0);
         for i in 0..values.len() {
             let mut next = values;
             next[i] += 0.01;
@@ -291,7 +539,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
                         .sum::<f64>()
                         / (1024.0 * 255.0)
                 };
-                let (near, far) = (mean(0), mean(9));
+                let (near, far) = (mean(0), mean(10));
                 eprintln!("lichen {scale} {share}: {near:.4} -> {far:.4}");
                 assert!(near > 0.0);
                 worst = worst.max((near - far).abs());
@@ -315,6 +563,93 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
         assert_eq!(sampler(&hero), sampler(&forest));
         assert!(hero.contains("i32(u.atlas_layers.x)"));
         assert!(forest.contains("i32(mat.atlas_layers.x)"));
+    }
+
+    #[test]
+    fn baked_atlas_is_periodic_across_both_tile_boundaries() {
+        let Some(gpu) = super::super::test_gpu() else {
+            return;
+        };
+        let mut atlas = MaterialAtlas::new(&gpu);
+        atlas.hero(&gpu, &material(), Anatomy::default());
+        let src = format!(
+            "{}\n{}",
+            shaders::bark_bake(),
+            r#"
+@group(0) @binding(3) var<storage, read_write> probe_out: array<vec4f>;
+@compute @workgroup_size(64)
+fn seam_direct(@builtin(global_invocation_id) id: vec3u) {
+    let k = id.x;
+    if (k >= 1024u) { return; }
+    let t = (f32(k) + 0.5) / 1024.0;
+    let px = vec2f(1.0 / 1024.0);
+    let a = synthesize_height(vec2f(0.0005, t), px, params);
+    let b = synthesize_height(vec2f(1.0005, t), px, params);
+    let c = synthesize_height(vec2f(t, 0.0005), px, params);
+    let d = synthesize_height(vec2f(t, 1.0005), px, params);
+    probe_out[k] = vec4f(abs(a.x - b.x), abs(a.y - b.y), abs(c.x - d.x), abs(c.y - d.y));
+}"#
+        );
+        let module = shaders::module(&gpu, "seam direct", src);
+        let pipe = gpu
+            .device
+            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some("seam direct"),
+                layout: None,
+                module: &module,
+                entry_point: Some("seam_direct"),
+                compilation_options: Default::default(),
+                cache: None,
+            });
+        let uniform = gpu
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("seam inputs"),
+                contents: bytemuck::bytes_of(&inputs(&material()).values),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
+        let mut held = None;
+        buffer::reserve(
+            &gpu,
+            &mut held,
+            "seam direct",
+            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            1024 * 16,
+        );
+        let out = held.unwrap();
+        let bg = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &pipe.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniform.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: out.buffer().as_entire_binding(),
+                },
+            ],
+        });
+        let mut enc = gpu.encoder(&Default::default());
+        {
+            let mut pass = enc.begin_compute_pass(&Default::default());
+            pass.set_pipeline(&pipe);
+            pass.set_bind_group(0, &bg, &[]);
+            pass.dispatch_workgroups(16, 1, 1);
+        }
+        gpu.submit([enc.finish()]);
+        let raw = buffer::read(&gpu, &out).unwrap();
+        let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+        let max_c = |c: usize| rows.iter().map(|r| r[c]).fold(0.0f32, f32::max);
+        let (dx_h, dx_f, dy_h, dy_f) = (max_c(0), max_c(1), max_c(2), max_c(3));
+        eprintln!(
+            "direct periodicity max diff: x=(h:{dx_h:.6}, f:{dx_f:.6}) y=(h:{dy_h:.6}, f:{dy_f:.6})"
+        );
+        assert!(
+            dx_h < 1e-4 && dx_f < 1e-4 && dy_h < 1e-4 && dy_f < 1e-4,
+            "synthesize_height broke periodicity: x=({dx_h},{dx_f}) y=({dy_h},{dy_f})"
+        );
     }
 }
 
