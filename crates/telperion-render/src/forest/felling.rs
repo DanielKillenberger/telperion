@@ -118,6 +118,10 @@ pub struct Fall {
     rest: f64,
     /// Time not yet stepped, under one `STEP`.
     bank: f64,
+    /// Elapsed seconds before first ground strike, so a mid-fall `regrow`
+    /// keeps the total fall within `FALL_SECONDS.1`.
+    elapsed: f64,
+    struck: bool,
 }
 
 /// The direction a tree at `base` falls in: `wanted` when it names one,
@@ -159,6 +163,8 @@ impl Fall {
             omega: 0.0,
             rest: 0.0,
             bank: 0.0,
+            elapsed: 0.0,
+            struck: false,
         };
         fall.rest = fall.rest_angle(ground);
         fall.omega = fall.kick();
@@ -287,15 +293,20 @@ impl Fall {
         high
     }
 
-    /// Seconds from upright to the first strike under a push of `omega`.
-    fn seconds_to_ground(&self, omega: f64) -> f64 {
-        let (mut theta, mut omega, mut time) = (0.0, omega, 0.0);
+    /// Seconds from `(theta, omega)` to the first strike.
+    fn seconds_from(&self, mut theta: f64, mut omega: f64) -> f64 {
+        let mut time = 0.0;
         while theta < self.rest && time < 60.0 {
             omega += self.pull(theta) * STEP;
             theta += omega * STEP;
             time += STEP;
         }
         time
+    }
+
+    /// Seconds from upright to the first strike under a push of `omega`.
+    fn seconds_to_ground(&self, omega: f64) -> f64 {
+        self.seconds_from(0.0, omega)
     }
 
     /// The push that brings the tree down within `FALL_SECONDS`.
@@ -328,9 +339,13 @@ impl Fall {
         // A whole number of steps summed in floats may fall a hair short.
         while self.bank >= STEP * (1.0 - 1e-9) && self.state == FellState::Falling {
             self.bank -= STEP;
+            if !self.struck {
+                self.elapsed += STEP;
+            }
             self.omega += self.pull(self.theta) * STEP;
             self.theta += self.omega * STEP;
             if self.theta >= self.rest {
+                self.struck = true;
                 self.theta = self.rest;
                 self.omega *= -RESTITUTION;
                 if self.omega.abs() < SETTLE_SPEED {
@@ -343,9 +358,9 @@ impl Fall {
     }
 
     /// Refits the fall to the tree as it now stands in the forest: its
-    /// envelope, and so the angle it lies at. The cut, the aim, the tilt and
-    /// the speed are the fall's own and stay; a log already lying lies on
-    /// its new envelope, and one still falling is not left past it.
+    /// envelope, and so the angle it lies at. If the refitted taller tree
+    /// would miss `FALL_SECONDS.1`, its angular speed is nudged up to keep
+    /// first strike inside the fall window.
     pub fn regrow(&mut self, shape: FellShape, ground: &dyn Fn(f64, f64) -> f64) {
         self.shape = shape;
         self.rest = self.rest_angle(ground);
@@ -353,6 +368,21 @@ impl Fall {
             FellState::Resting => self.rest,
             _ => self.theta.min(self.rest),
         };
+        if self.state == FellState::Falling && !self.struck && self.theta < self.rest {
+            let budget = (FALL_SECONDS.1 - self.elapsed).max(STEP);
+            if self.seconds_from(self.theta, self.omega) > budget {
+                let (mut soft, mut hard) = (self.omega.max(1e-6), 10.0_f64);
+                for _ in 0..48 {
+                    let mid = (soft * hard).sqrt();
+                    if self.seconds_from(self.theta, mid) > budget {
+                        soft = mid;
+                    } else {
+                        hard = mid;
+                    }
+                }
+                self.omega = hard;
+            }
+        }
     }
 
     /// Clears a lying log and leaves the stump. A standing or still falling

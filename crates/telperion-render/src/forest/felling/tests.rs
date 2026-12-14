@@ -145,15 +145,32 @@ fn a_fall_refits_to_the_tree_as_it_has_grown_since_the_cut() {
     let (tilt, speed, reach) = (fall.tilt(), fall.speed(), fall.reach());
     fall.regrow(shape(14.0), &flat);
     let grown = Fall::begin(shape(14.0), 0.6, aim, &flat);
-    assert_eq!(
-        (fall.state(), fall.tilt(), fall.speed()),
-        (FellState::Falling, tilt, speed)
-    );
+    assert_eq!(fall.state(), FellState::Falling);
+    assert_eq!(fall.tilt(), tilt);
+    assert!(fall.speed() >= speed);
     assert_eq!((fall.cut_height(), fall.aim()), (0.6, aim));
     assert_eq!(
         (fall.rest_tilt(), fall.reach()),
         (grown.rest_tilt(), grown.reach())
     );
+    // Refitting after 1 frame or 30 frames keeps first strike within 2.2–3.0 s.
+    for delay_frames in [1usize, 30] {
+        let mut delayed = Fall::begin(shape(10.0), 0.6, aim, &flat);
+        let mut t = 0.0;
+        for _ in 0..delay_frames {
+            delayed.step(1.0 / 60.0);
+            t += 1.0 / 60.0;
+        }
+        delayed.regrow(shape(14.0), &flat);
+        while delayed.speed() >= 0.0 && delayed.state() == FellState::Falling && t < 5.0 {
+            delayed.step(STEP);
+            t += STEP;
+        }
+        assert!(
+            (2.2..=3.0).contains(&t),
+            "refit after {delay_frames} frames struck at {t:.3} s"
+        );
+    }
     assert!(
         fall.reach() > 1.3 * reach,
         "{} m from {reach}",

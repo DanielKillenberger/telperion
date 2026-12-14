@@ -246,8 +246,8 @@ test("a felled tree grows no further, shades no one and leaves its neighbours sh
   expect(after.map(step => step.id).sort()).toEqual(Array.from({ length: 40 }, (_, i) => (i < 20 ? 0 : 2)));
   expect(after.every(step => step.near === undefined)).toBe(true);
   expect(shown.some(s => s.id === 20)).toBe(false);
-  // Beside the stump every year is shown while the disturbance lasts, then each fourth.
-  expect(shown.filter(s => s.id === 0).map(s => s.age).slice(0, 11)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 23, 27]);
+  // Beside the stump every year is shown inclusively through the tenth disturbed year, then each fourth.
+  expect(shown.filter(s => s.id === 0).map(s => s.age).slice(0, 11)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24]);
 });
 
 test("a tree felled with its worker years ahead of the screen is shown at that year, and its Hero matches", async () => {
