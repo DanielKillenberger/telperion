@@ -212,6 +212,24 @@ crate::catalogue::rows! {
             wire: 459, check: value(Site::Traits, 39, "apicalRelax"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// Tree height at which apical relaxation completes; at zero, eases over heightScale.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub apical_relax_height_m: f64 = "apicalRelaxHeightM" "m" Bounds::closed(0.0, 60.0) => [Grow] {
+            wire: 463, check: value(Site::Traits, 40, "apicalRelaxHeightM"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// Per-order attenuation of sympodial relay splitting above the trunk; dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub sympodial_order_decay: f64 = "sympodialOrderDecay" "-" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 464, check: value(Site::Traits, 41, "sympodialOrderDecay"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub crown_clear_strength: f64 = "crownClearStrength" "-" Bounds::closed(0.0, 12.0) => [Grow] {
+            wire: 465, check: value(Site::Traits, 42, "crownClearStrength"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
     }
 }
 
@@ -259,6 +277,9 @@ impl Default for FormTraits {
             twig_fork_prob: 0.82,
             limb_lift: 0.0,
             apical_relax: 0.0,
+            apical_relax_height_m: 0.0,
+            sympodial_order_decay: 0.0,
+            crown_clear_strength: 0.0,
         }
     }
 }

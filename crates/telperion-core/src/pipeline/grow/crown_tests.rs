@@ -8,7 +8,11 @@ fn traits(p: Preset) -> Traits {
 }
 
 fn grown(t: Traits, age: u32) -> GrowthSession {
-    let mut g = GrowthSession::begin(t, ModelConstants::default(), 42);
+    grown_seed(t, age, 42)
+}
+
+fn grown_seed(t: Traits, age: u32, seed: u64) -> GrowthSession {
+    let mut g = GrowthSession::begin(t, ModelConstants::default(), seed);
     g.grow_to(age);
     g
 }
@@ -16,6 +20,40 @@ fn grown(t: Traits, age: u32) -> GrowthSession {
 fn height(g: &GrowthSession) -> f64 {
     let live = g.arena().segs.iter().filter(|s| s.alive());
     live.fold(0., |h, s| h.max(f64::from(s.tip[2])))
+}
+
+/// Lowest live leafy height (`z`), horizontal crown span, and live structural branch starts.
+fn crown_stats(g: &GrowthSession) -> (f64, f64, usize) {
+    let a = g.arena();
+    let (mut z_min, mut x_lo, mut x_hi, mut y_lo, mut y_hi) = (
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    );
+    let mut runs = 0usize;
+    for (i, s) in a.segs.iter().enumerate() {
+        if !s.alive() {
+            continue;
+        }
+        if s.parent != u32::MAX {
+            let p = &a.segs[s.parent as usize];
+            if s.order != p.order {
+                runs += 1;
+            }
+        }
+        if a.seg_leaf_area(i) > 0.0 {
+            let [x, y, z] = s.midpoint_v3();
+            z_min = z_min.min(z);
+            x_lo = x_lo.min(x);
+            x_hi = x_hi.max(x);
+            y_lo = y_lo.min(y);
+            y_hi = y_hi.max(y);
+        }
+    }
+    let span = (x_hi - x_lo).max(y_hi - y_lo).max(0.0);
+    (z_min, span, runs)
 }
 
 /// Leaf area the lateral wood carries between two heights, and its
@@ -136,4 +174,263 @@ fn a_tall_tree_clears_its_bole_above_four_metres() {
     assert_eq!(t.clear_be_mult(1., 30., false, 0.), 1.);
     t.crown_clear_frac = 0.7;
     assert!(t.clear_be_mult(12., 30., false, 0.) > 1.5);
+}
+
+const ALL_PRESETS: [Preset; 12] = [
+    Preset::Ordinary,
+    Preset::OregonWhiteOak,
+    Preset::NorwaySpruce,
+    Preset::ScotsPine,
+    Preset::JapaneseMaple,
+    Preset::EuropeanBeech,
+    Preset::SilverBirch,
+    Preset::WeepingWillow,
+    Preset::DatePalm,
+    Preset::YoshinoCherry,
+    Preset::Telperion,
+    Preset::Laurelin,
+];
+
+/// All 12 shipped presets leave the three decurrent-crown rows dormant at zero,
+/// matching the exact legacy `matured` and `clear_be_mult` formulas bit-for-bit.
+#[test]
+fn all_twelve_presets_leave_decurrent_rows_dormant() {
+    let mc = ModelConstants::default();
+    for preset in ALL_PRESETS {
+        let t = traits(preset);
+        assert_eq!(t.apical_relax_height_m, 0.0, "{preset:?}");
+        assert_eq!(t.sympodial_order_decay, 0.0, "{preset:?}");
+        assert_eq!(t.crown_clear_strength, 0.0, "{preset:?}");
+        // Bit-identical `matured` against height_scale even when apical_relax > 0.
+        for h in [3.0, 12.0, 28.0] {
+            let m = t.matured(h, &mc);
+            let legacy_relax =
+                t.apical_relax * super::trait_curves::smoothstep(0.0, t.height_scale, h);
+            let legacy_lam = t.apical_control - legacy_relax * (t.apical_control - mc.lam_clamp_lo);
+            assert_eq!(
+                m.apical_control.to_bits(),
+                legacy_lam.to_bits(),
+                "{preset:?} at h={h}"
+            );
+        }
+        // Bit-identical `clear_be_mult` against the legacy 1 + (3 - 1.2*d*ba)*u^2 law.
+        for (z, h, drive) in [(1.0, 16.0, 0.0f32), (2.0, 24.0, 0.7f32)] {
+            let got = t.clear_be_mult(z, h, false, drive);
+            let expected = if t.crown_clear_frac <= 0.0
+                || t.crown_clear_frac * h <= 0.25
+                || z >= t.crown_clear_frac * h
+            {
+                1.0
+            } else {
+                let u = (1.0 - (z.max(0.0) / (t.crown_clear_frac * h))).clamp(0.0, 1.0);
+                1.0 + (3.0 - 1.2 * f64::from(drive) * t.branch_activity()) * u * u
+            };
+            assert_eq!(got.to_bits(), expected.to_bits(), "{preset:?} at z={z}");
+        }
+    }
+    // Pin the four post-fn-384 presets alongside the eight in `PINS`, with all three new rows at 0.0.
+    for (preset, age, expected) in NEWER_PINS {
+        let g = grown(traits(preset), age);
+        assert_eq!(digest(&g), expected, "{preset:?} at {age}");
+    }
+}
+
+const NEWER_PINS: [(Preset, u32, u64); 4] = [
+    (Preset::ScotsPine, 60, 0x9430_196f_6679_31fa),
+    (Preset::JapaneseMaple, 40, 0x11e6_333a_e71c_b668),
+    (Preset::WeepingWillow, 40, 0xdd34_96d2_0719_f92d),
+    (Preset::YoshinoCherry, 40, 0x705c_0c63_4e15_72bb),
+];
+
+/// R1–R3 move upper-crown spread, sympodial height recovery, and clear-bole height
+/// smoothly by degree without discontinuities.
+#[test]
+fn decurrent_parameters_act_monotonically_and_smoothly() {
+    let mc = ModelConstants::default();
+
+    // 1. R1: lowering apicalRelaxHeightM eases apical control earlier and broadens the upper dome.
+    let mut base_r1 = traits(Preset::OregonWhiteOak);
+    base_r1.height_scale = 80.0;
+    base_r1.shoot_max_m = 0.85;
+    base_r1.apical_relax = 1.0;
+    base_r1.sympodial_abort = 0.55;
+    base_r1.sympodial_order_decay = 0.90;
+    let mut prev_lam = f64::INFINITY;
+    for h_relax in [0.0, 30.0, 18.0, 10.0] {
+        let mut t = base_r1;
+        t.apical_relax_height_m = h_relax;
+        let lam = t.matured(12.0, &mc).apical_control;
+        assert!(lam < prev_lam, "h_relax={h_relax}: {lam} vs {prev_lam}");
+        prev_lam = lam;
+    }
+    let mut prev_spread = 0.0;
+    for h_relax in [0.0, 22.0, 12.0] {
+        let mut t = base_r1;
+        t.apical_relax_height_m = h_relax;
+        let g = grown(t, 80);
+        let h = height(&g);
+        let spread = foliage(&g, h * 2.0 / 3.0, h).1 / h;
+        eprintln!("R1 h_relax={h_relax}: h={h:.2}m spread={spread:.4}");
+        assert!(
+            spread > prev_spread,
+            "h_relax={h_relax}: {spread} <= {prev_spread}"
+        );
+        prev_spread = spread;
+    }
+
+    // 2. R2: raising sympodialOrderDecay smoothly recovers height without starving vertical growth.
+    let mut base_r2 = traits(Preset::OregonWhiteOak);
+    base_r2.height_scale = 95.0;
+    base_r2.shoot_max_m = 1.0;
+    base_r2.apical_relax = 1.0;
+    base_r2.apical_relax_height_m = 12.0;
+    base_r2.sympodial_abort = 0.75;
+    let mut prev_h = 0.0;
+    for decay in [0.0, 0.45, 0.75, 0.95] {
+        let mut t = base_r2;
+        t.sympodial_order_decay = decay;
+        let g = grown(t, 80);
+        let h = height(&g);
+        let (_, _, runs) = crown_stats(&g);
+        eprintln!("R2 decay={decay}: h={h:.2}m runs={runs}");
+        assert!(h > prev_h, "decay={decay}: {h} <= {prev_h}");
+        prev_h = h;
+    }
+
+    // 3. R3: raising crownClearStrength increases lower-bole break-even cost and clear height smoothly.
+    let mut base_r3 = traits(Preset::OregonWhiteOak);
+    base_r3.crown_clear_frac = 0.38;
+    let mut prev_mult = 1.0;
+    for strength in [0.0, 3.0, 6.0, 12.0] {
+        let mut t = base_r3;
+        t.crown_clear_strength = strength;
+        let mult = t.clear_be_mult(2.0, 16.0, false, 0.5);
+        assert!(
+            mult > prev_mult,
+            "strength={strength}: {mult} <= {prev_mult}"
+        );
+        assert_eq!(t.clear_be_mult(2.0, 16.0, true, 0.5), 1.0);
+        prev_mult = mult;
+    }
+    let mut prev_cb_frac = 0.0;
+    for strength in [0.0, 4.0, 8.0, 11.0] {
+        let mut t = synthetic_decurrent_oak_family().traits.to_traits();
+        t.crown_clear_strength = strength;
+        let g = grown(t, 80);
+        let h = height(&g);
+        let (cb, _, _) = crown_stats(&g);
+        let frac = cb / h;
+        eprintln!(
+            "R3 strength={strength}: h={h:.2}m cb={cb:.2}m ({:.1}%)",
+            frac * 100.0
+        );
+        assert!(
+            frac >= prev_cb_frac,
+            "strength={strength}: {frac} < {prev_cb_frac}"
+        );
+        prev_cb_frac = frac;
+    }
+    assert!(
+        prev_cb_frac >= 0.20,
+        "expected >= 20% clear bole at strength 11, got {prev_cb_frac}"
+    );
+}
+
+fn synthetic_decurrent_oak_family() -> crate::Family {
+    let mut fam = Preset::OregonWhiteOak.parameters();
+    let f = &mut fam.traits.form;
+    f.height_scale = 130.0;
+    f.shoot_max_m = 1.30;
+    f.branch_readiness = 0.95;
+    f.apical_relax = 1.0;
+    f.apical_relax_height_m = 11.0;
+    f.sympodial_abort = 0.98;
+    f.sympodial_order_decay = 0.95;
+    f.lateral_angle_target = 0.95;
+    f.lateral_pitch_hi = 0.35;
+    f.tropism = 0.65;
+    f.crown_clear_frac = 0.38;
+    f.crown_clear_strength = 11.0;
+    fam
+}
+
+/// R4: an in-memory clone of OregonWhiteOak (untouched `/traits/wood/*`) using R1–R3
+/// achieves a broad-domed decurrent crown, full Age-80 stature inside 15.75 ± 10%,
+/// and a clean 20–35% clear bole across seeds 42 and 7 without run-count explosion.
+#[test]
+fn synthetic_tall_decurrent_oak_hits_stature_dome_and_clear_bole() {
+    let base_fam = Preset::OregonWhiteOak.parameters();
+    let fam = synthetic_decurrent_oak_family();
+    assert_eq!(
+        fam.traits.wood, base_fam.traits.wood,
+        "wood physiology must stay untouched"
+    );
+    assert!(fam.validate().is_ok(), "synthetic oak family must validate");
+
+    let t = fam.traits.to_traits();
+    for seed in [42, 7] {
+        let g = grown_seed(t, 80, seed);
+        let h = height(&g);
+        let (cb, span, runs) = crown_stats(&g);
+        let cb_frac = cb / h;
+        let w_h = span / h;
+        let upper_spread = foliage(&g, h * 2.0 / 3.0, h).1 / h;
+        eprintln!(
+            "decurrent oak seed={seed}: h={h:.2}m cb={cb:.2}m ({:.1}%) span={span:.2}m w/h={w_h:.2} upper={upper_spread:.3} runs={runs}",
+            cb_frac * 100.0
+        );
+        assert!(
+            (14.175..=17.325).contains(&h),
+            "seed {seed}: height {h:.2} m outside 15.75 ± 10%"
+        );
+        assert!(
+            (0.20..=0.35).contains(&cb_frac),
+            "seed {seed}: crown_base/height {cb_frac:.3} outside [0.20, 0.35]"
+        );
+        assert!(
+            w_h >= 1.25,
+            "seed {seed}: crown width/height {w_h:.2} too narrow"
+        );
+        assert!(
+            upper_spread >= 0.21,
+            "seed {seed}: upper crown spread {upper_spread:.3} too narrow"
+        );
+        assert!(
+            runs < 1_500,
+            "seed {seed}: structural run explosion ({runs} runs)"
+        );
+    }
+
+    // Confirm each new parameter is necessary (single-parameter ablations).
+    let full = grown_seed(t, 80, 42);
+    let full_h = height(&full);
+    let full_upper = foliage(&full, full_h * 2.0 / 3.0, full_h).1 / full_h;
+    let full_cb7 = crown_stats(&grown_seed(t, 80, 7)).0 / height(&grown_seed(t, 80, 7));
+
+    let mut no_r1 = t;
+    no_r1.apical_relax_height_m = 0.0;
+    let g_r1 = grown_seed(no_r1, 80, 42);
+    let h_r1 = height(&g_r1);
+    let upper_r1 = foliage(&g_r1, h_r1 * 2.0 / 3.0, h_r1).1 / h_r1;
+    assert!(
+        full_upper > upper_r1 * 1.15,
+        "R1 must broaden upper crown: {full_upper:.3} vs {upper_r1:.3}"
+    );
+
+    let mut no_r2 = t;
+    no_r2.sympodial_order_decay = 0.0;
+    let h_r2 = height(&grown_seed(no_r2, 80, 42));
+    assert!(
+        h_r2 < 10.0,
+        "without R2, height should collapse (<10 m), got {h_r2:.2} m"
+    );
+
+    let mut no_r3 = t;
+    no_r3.crown_clear_strength = 0.0;
+    let g_r3 = grown_seed(no_r3, 80, 7);
+    let cb_r3 = crown_stats(&g_r3).0 / height(&g_r3);
+    assert!(
+        cb_r3 < 0.20 && full_cb7 > cb_r3 + 0.08,
+        "without R3, clear bole should stay below 20% ({cb_r3:.3} vs {full_cb7:.3})"
+    );
 }

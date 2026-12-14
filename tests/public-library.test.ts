@@ -174,7 +174,13 @@ it("reclaims storage when R2 fails", async () => {
 it("opens and round-trips trees published before the limb, relaxation and light rows", async () => {
   const old = structuredClone(family);
   for (const path of ["lustre", "throat"]) Reflect.deleteProperty(old.supernatural.light, path);
-  for (const path of ["limbLift", "apicalRelax"]) Reflect.deleteProperty(old.traits.form, path);
+  for (const path of [
+    "limbLift",
+    "apicalRelax",
+    "apicalRelaxHeightM",
+    "sympodialOrderDecay",
+    "crownClearStrength",
+  ]) Reflect.deleteProperty(old.traits.form, path);
   vi.stubGlobal("fetch", async () => Response.json({ ...data, family_json: old }));
   const check = vi.fn(async value => { validateFamily(value); return { blob: new Blob(), buildMs: 0 }; });
   const { params } = await libraryTree("?tree=legacy", new AbortController().signal, check);

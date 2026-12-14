@@ -964,6 +964,12 @@ export interface Family {
       limbLift: number;
       /** Share of apical control a tree gives up toward lateral parity as its height nears heightScale; dormant at zero. */
       apicalRelax: number;
+      /** Tree height at which apical relaxation completes; at zero, eases over heightScale. */
+      apicalRelaxHeightM: number;
+      /** Per-order attenuation of sympodial relay splitting above the trunk; dormant at zero. */
+      sympodialOrderDecay: number;
+      /** Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zero. */
+      crownClearStrength: number;
     };
     roots: {
       /** Share of stem bending capacity carried by surface lateral roots; dormant at zero. */
@@ -1480,6 +1486,9 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/twigForkProb", label: "twig fork prob", kind: "real", optional: false, meaning: "Probability that a realized meso-twig forks into a sub-twig pair.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/limbLift", label: "limb lift", kind: "real", optional: false, meaning: "Annual recovery toward the lateral pitch in shade, in radians per unit of vertical direction deficit on young lateral wood.", unit: "rad", low: 0, high: 0.25, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/apicalRelax", label: "apical relax", kind: "real", optional: false, meaning: "Share of apical control a tree gives up toward lateral parity as its height nears heightScale; dormant at zero.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/apicalRelaxHeightM", label: "apical relax height m", kind: "real", optional: false, meaning: "Tree height at which apical relaxation completes; at zero, eases over heightScale.", unit: "m", low: 0, high: 60, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/sympodialOrderDecay", label: "sympodial order decay", kind: "real", optional: false, meaning: "Per-order attenuation of sympodial relay splitting above the trunk; dormant at zero.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/crownClearStrength", label: "crown clear strength", kind: "real", optional: false, meaning: "Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zero.", unit: "-", low: 0, high: 12, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/roots/plate", label: "plate", kind: "real", optional: false, meaning: "Share of stem bending capacity carried by surface lateral roots; dormant at zero.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/roots/count", label: "count", kind: "real", optional: false, meaning: "Real-valued count of major surface lateral roots leaving the collar.", unit: "-", low: 0, high: 16, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/buttress", label: "buttress", kind: "real", optional: false, meaning: "Section height-over-width ratio at the trunk collar minus one (0 round, >0 fluted buttress).", unit: "-", low: 0, high: 30, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
@@ -1488,5 +1497,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/sinuosity", label: "sinuosity", kind: "real", optional: false, meaning: "Horizontal heading wander amplitude and gentle vertical undulation along surface roots.", unit: "rad", low: 0, high: 1.5, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/forking", label: "forking", kind: "real", optional: false, meaning: "Expected area-conserving fork sites per 1.2 metres of surface root run.", unit: "1/1.2m", low: 0, high: 3, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "08abd2083dc9aa00";
+export const PARAMETERS_REVISION = "67a1443d3ce40fc1";
 export const CORE_VERSION = "0.1.0";

@@ -153,10 +153,16 @@ impl Traits {
 
     /// The traits a tree of height `h_tree` grows by this year: `apical_relax` of the
     /// way from its apical control to lateral parity (`lam_clamp_lo`), eased in as
-    /// the height nears `height_scale`. Dormant (`*self`) at `apical_relax == 0`.
+    /// the height nears `apical_relax_height_m` (or `height_scale` when zero).
+    /// Dormant (`*self`) at `apical_relax == 0`.
     #[inline]
     pub fn matured(&self, h_tree: f64, mc: &ModelConstants) -> Traits {
-        let relax = self.apical_relax * smoothstep(0.0, self.height_scale, h_tree);
+        let h_relax = if self.apical_relax_height_m > 0.0 {
+            self.apical_relax_height_m
+        } else {
+            self.height_scale
+        };
+        let relax = self.apical_relax * smoothstep(0.0, h_relax, h_tree);
         let lam = self.apical_control;
         Traits {
             apical_control: lam - relax * (lam - mc.lam_clamp_lo),
@@ -176,6 +182,7 @@ impl Traits {
             return 1.0;
         }
         let u = (1.0 - (z.max(0.0) / z_clear)).clamp(0.0, 1.0);
-        1.0 + (3.0 - 1.2 * f64::from(drive) * self.branch_activity()) * u * u
+        let gain = 3.0 + self.crown_clear_strength;
+        1.0 + (gain - 1.2 * f64::from(drive) * self.branch_activity()) * u * u
     }
 }

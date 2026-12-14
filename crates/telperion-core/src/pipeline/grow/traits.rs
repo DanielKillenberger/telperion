@@ -95,6 +95,9 @@ impl GrowthTraits {
             twig_fork_prob: f.twig_fork_prob,
             limb_lift: f.limb_lift,
             apical_relax: f.apical_relax,
+            apical_relax_height_m: f.apical_relax_height_m,
+            sympodial_order_decay: f.sympodial_order_decay,
+            crown_clear_strength: f.crown_clear_strength,
             roots: self.roots,
         }
     }
@@ -261,6 +264,9 @@ pub struct Traits {
     pub twig_fork_prob: f64,
     pub limb_lift: f64,
     pub apical_relax: f64,
+    pub apical_relax_height_m: f64,
+    pub sympodial_order_decay: f64,
+    pub crown_clear_strength: f64,
     pub roots: RootTraits,
 }
 

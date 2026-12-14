@@ -106,7 +106,12 @@ pub fn build_sink_candidates(
                 let u_abort = unit_f64(key_mix(s.key, u64::from(year), TAG_ABORT_DRAW, 0));
                 let h_ramp = ((tip[2] - 2.0) / (mc.abort_min_h - 1.0).max(0.5)).clamp(0.0, 1.0);
                 let p_relay = if h_ramp > 0.0 && s.pa < mc.relay_pa_max {
-                    traits.sympodial_abort * h_ramp * (1.0 - s.pa / mc.relay_pa_max)
+                    let base = traits.sympodial_abort * h_ramp * (1.0 - s.pa / mc.relay_pa_max);
+                    if traits.sympodial_order_decay > 0.0 && s.order > 0 {
+                        base * (1.0 - traits.sympodial_order_decay).powi(i32::from(s.order))
+                    } else {
+                        base
+                    }
                 } else {
                     0.0
                 };

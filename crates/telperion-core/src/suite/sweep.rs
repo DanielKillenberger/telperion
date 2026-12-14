@@ -222,6 +222,10 @@ const HELD: &[&str] = &[
     "/traits/wood/rLsHHi",
     "/traits/wood/rLsHLo",
     "/traits/wood/sapwoodResp",
+    // decurrent-crown-apical-relax: dormant at 0 across all 12 shipped presets.
+    "/traits/form/apicalRelaxHeightM",
+    "/traits/form/crownClearStrength",
+    "/traits/form/sympodialOrderDecay",
 ];
 
 fn family(id: &str) -> Family {
