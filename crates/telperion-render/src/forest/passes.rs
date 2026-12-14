@@ -295,7 +295,7 @@ impl ForestRenderer {
             beginning_of_pass_write_index: w.beginning_of_pass_write_index.take(),
             end_of_pass_write_index: None,
         });
-        let scene = self.hdr.scene(target.depth);
+        let scene = self.hdr.scene();
         let drawn = self.record_vegetation(encoder, ctx, scene, veg_start, stats);
         self.hdr.present(encoder, target, false, veg_w);
         drawn
@@ -315,7 +315,8 @@ impl ForestRenderer {
         self.frame_index = self.frame_index.wrapping_add(1);
         let scopes = self.gpu.scopes();
         self.hdr.ready(&self.gpu, viewport, self.grade());
-        self.scene.ready_ssao(&self.gpu, viewport);
+        let (depth, depth_gen) = self.hdr.depth_source();
+        self.scene.ready_ssao(&self.gpu, viewport, depth, depth_gen);
         let (veg_w, sel_w, shd_w, srf_w) = match timed {
             Some(t) => (
                 Some(t.vegetation),

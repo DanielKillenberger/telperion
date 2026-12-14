@@ -23,6 +23,7 @@ pub const FIGURE_HEIGHT: f64 = super::person::HEIGHT;
 /// stands on a floor and not on a plate; the camera's far plane is solved
 /// against it.
 pub const GROUND_REACH: f64 = 400.0;
+const FLAT_DISC_SEGMENTS: u32 = 96;
 const DISC_SEGMENTS: u32 = 64;
 /// Concentric ring radii (metres): dense near the root collar (`r < 4 m`) so
 /// subtle procedural soil mounding deforms smoothly, expanding to `GROUND_REACH`.
@@ -78,6 +79,33 @@ pub fn floor(hex: u32) -> [f32; 4] {
 pub fn fixture(hex: u32) -> [f32; 4] {
     let c = linear(hex);
     [c[0], c[1], c[2], 0.0]
+}
+
+/// Original 96-segment flat disc, preserved verbatim for Clay mode so Clay
+/// silhouette and depth interpolation match `master` byte for byte.
+pub fn flat_disc(colour: [f32; 4], vertices: &mut Vec<Vertex>, indices: &mut Vec<u32>) {
+    let base = vertices.len() as u32;
+    let up = [0.0, 1.0, 0.0];
+    vertices.push(Vertex {
+        position: [0.0, 0.0, 0.0],
+        normal: up,
+        colour,
+    });
+    for step in 0..=FLAT_DISC_SEGMENTS {
+        let angle = std::f64::consts::TAU * f64::from(step) / f64::from(FLAT_DISC_SEGMENTS);
+        vertices.push(Vertex {
+            position: [
+                (GROUND_REACH * angle.cos()) as f32,
+                0.0,
+                (GROUND_REACH * angle.sin()) as f32,
+            ],
+            normal: up,
+            colour,
+        });
+    }
+    for step in 0..FLAT_DISC_SEGMENTS {
+        indices.extend([base, base + step + 2, base + step + 1]);
+    }
 }
 
 pub fn disc(colour: [f32; 4], vertices: &mut Vec<Vertex>, indices: &mut Vec<u32>) {

@@ -312,6 +312,7 @@ fn bark_vertex_displacement(
     ridge: f32,
     furrow: f32,
     layer: i32,
+    flow: f32,
 ) -> vec3<f32> {
     if (is_clay() || radius <= max(ridge, 0.025) || ridge <= 0.004 || furrow <= 0.14) {
         return pos;
@@ -330,7 +331,7 @@ fn bark_vertex_displacement(
         return pos;
     }
     let circle = vec2f(cos(angle), sin(angle));
-    let uv = bark_coords(circle, along, radius);
+    let uv = bark_coords_collar(circle, along, radius, flow);
     let blend = bark_blend(circle);
     let lod = mix(1.5, 2.6, smoothstep(0.4, 2.0, dist));
     let h = bark_ray_height(uv, blend, layer, lod);

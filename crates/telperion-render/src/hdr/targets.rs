@@ -4,16 +4,20 @@ use super::{
     glow_size, Grade, Hdr, CINEMA_STRENGTH, CINEMA_VIGNETTE, EXPOSURE, FORMAT, KNEE, STRENGTH,
     THRESHOLD,
 };
-use crate::{buffer::Owned, device::Gpu};
+use crate::{buffer::Owned, device::Gpu, scene::DEPTH_FORMAT};
 
-/// The float picture and the two glow textures for one frame size, with the
-/// four passes' groups bound over them.
+/// The float picture, its sampleable depth and the two glow textures for one
+/// frame size, with the four passes' groups bound over them.
 pub(super) struct Targets {
     pub(super) size: (u32, u32),
     pub(super) grade: Grade,
     /// The multisampled colour the scene's passes write, at more than one
     /// sample; the picture is what they resolve into.
     pub(super) samples: Option<wgpu::TextureView>,
+    /// Sampleable depth attachment owned by the HDR pipeline so external
+    /// callers can pass `RENDER_ATTACHMENT`-only `Target.depth` views while
+    /// SSAO and overlays still read the frame's depth without validation errors.
+    pub(super) depth: wgpu::TextureView,
     /// What the composite reads at more than one sample: those samples
     /// themselves, and the glow.
     pub(super) layered: Option<wgpu::BindGroup>,
@@ -49,6 +53,24 @@ impl Targets {
         let glow = [float("hdr glow a", small, 1), float("hdr glow b", small, 1)];
         let samples =
             (hdr.output.samples > 1).then(|| float("hdr samples", size, hdr.output.samples));
+        let depth = gpu
+            .device
+            .create_texture(&wgpu::TextureDescriptor {
+                label: Some("hdr depth"),
+                size: wgpu::Extent3d {
+                    width: size.0,
+                    height: size.1,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: hdr.output.samples,
+                dimension: wgpu::TextureDimension::D2,
+                format: DEPTH_FORMAT,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+            .create_view(&Default::default());
         let params: [Owned; 4] = std::array::from_fn(|step| {
             let buffer = Owned::create(
                 gpu,
@@ -129,6 +151,7 @@ impl Targets {
             size,
             grade,
             samples,
+            depth,
             layered,
             picture,
             glow,

@@ -10,10 +10,10 @@ fn make_context(gpu: &Gpu) -> (Scene, Shadow, FoliagePipelines, wgpu::BindGroupL
     };
     let atlas = crate::material_atlas::MaterialAtlas::new(gpu);
     let shadow = Shadow::new(gpu, &atlas);
-    let scene = Scene::new(gpu, surface, &shadow);
+    let scene = Scene::new(gpu, surface, surface, &shadow);
     let wind_layout = WindGpu::make_layout(gpu);
     let foliage_pipelines =
-        FoliagePipelines::new(gpu, scene.layout(), &shadow, &wind_layout, surface);
+        FoliagePipelines::new(gpu, scene.layout(), &shadow, &wind_layout, surface, surface);
     (scene, shadow, foliage_pipelines, wind_layout)
 }
 

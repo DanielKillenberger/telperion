@@ -73,6 +73,7 @@ pub(crate) struct Hdr {
     /// What that pass reads through at more than one sample.
     layered: Option<wgpu::BindGroupLayout>,
     targets: Option<Targets>,
+    depth_generation: u64,
 }
 
 impl Hdr {
@@ -191,6 +192,7 @@ impl Hdr {
             layout,
             sampler,
             targets: None,
+            depth_generation: 0,
         }
     }
 
@@ -219,6 +221,7 @@ impl Hdr {
     pub(crate) fn ready(&mut self, gpu: &Gpu, size: (u32, u32), grade: Grade) {
         let size = (size.0.max(1), size.1.max(1));
         if self.targets.as_ref().is_none_or(|t| t.size != size) {
+            self.depth_generation = self.depth_generation.wrapping_add(1);
             self.targets = Some(Targets::new(self, gpu, size, grade));
         }
         let targets = self.targets.as_mut().expect("made above");
@@ -232,17 +235,26 @@ impl Hdr {
         }
     }
 
-    /// Where the scene's passes draw, over the caller's own depth: the
-    /// float picture, or its samples where the frame has several. No pass
-    /// resolves them; `present` reads them as they are.
-    pub(crate) fn scene<'a>(&'a self, depth: &'a wgpu::TextureView) -> Target<'a> {
+    /// Sampleable depth view and monotonic generation token for cached SSAO bind groups.
+    pub(crate) fn depth_source(&self) -> (&wgpu::TextureView, u64) {
+        let targets = self
+            .targets
+            .as_ref()
+            .expect("`ready` stands the picture up");
+        (&targets.depth, self.depth_generation)
+    }
+
+    /// Where the scene's passes draw, over the HDR pipeline's own sampleable
+    /// depth: the float picture, or its samples where the frame has several.
+    /// No pass resolves them; `present` reads them as they are.
+    pub(crate) fn scene(&self) -> Target<'_> {
         let targets = self
             .targets
             .as_ref()
             .expect("`ready` stands the picture up");
         Target {
             colour: targets.samples.as_ref().unwrap_or(&targets.picture),
-            depth,
+            depth: &targets.depth,
             resolve: None,
         }
     }
@@ -324,7 +336,12 @@ impl Hdr {
             .samples
             .as_ref()
             .map_or(0, |_| u64::from(self.output.samples));
+        let depth_bytes = u64::from(targets.size.0)
+            * u64::from(targets.size.1)
+            * 4
+            * u64::from(self.output.samples);
         texels(targets.size) * (1 + samples)
+            + depth_bytes
             + 2 * texels(glow_size(targets.size))
             + targets.params.iter().map(|p| p.size()).sum::<u64>()
     }

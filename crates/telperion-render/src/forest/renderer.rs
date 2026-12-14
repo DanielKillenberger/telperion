@@ -163,10 +163,10 @@ impl ForestRenderer {
         let atlas = crate::material_atlas::MaterialAtlas::new(&gpu);
         let shadow = Shadow::new(&gpu, &atlas);
         let csm = ForestShadow::new(&gpu, &shadow, &atlas);
-        let scene = Scene::new(&gpu, surface, &shadow);
+        let scene = Scene::new(&gpu, surface, output, &shadow);
         let wind_layout = WindGpu::make_layout(&gpu);
         let foliage_pipelines =
-            FoliagePipelines::new(&gpu, scene.layout(), &shadow, &wind_layout, surface);
+            FoliagePipelines::new(&gpu, scene.layout(), &shadow, &wind_layout, surface, output);
         let limits = gpu.device.limits();
         let wood_arena = WoodArena::new(&limits);
         let curve_arena = ForestCurveArena::new(&gpu);

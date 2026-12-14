@@ -37,6 +37,12 @@ fn vertex(
     if (!is_clay()) {
         let age = bark_age(radius, max(position.y, 0.0));
         let furrow = bark_furrow(age);
+        let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
+            * smoothstep(0.0, 1.0, u.lenticel.x);
+        let skin = saturate(lenticels + u.peel.w);
+        let ridge_flow = bark_relief(radius, u.bark_detail.x)
+            * smoothstep(0.012, 0.032, u.bark_detail.x)
+            * (1.0 - smoothstep(0.08, 0.35, skin));
         pos = bark_vertex_displacement(
             pos,
             normalize(nrm),
@@ -46,6 +52,7 @@ fn vertex(
             u.bark_detail.x,
             furrow,
             i32(u.atlas_layers.x),
+            ridge_flow,
         );
     }
     out.clip = u.view_projection * vec4<f32>(pos, 1.0);
@@ -284,7 +291,8 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let ss = screen_occlusion(in.clip.xy, in.world);
     let cosine = max(dot(n, u.sun_direction.xyz), 0.0);
     let occlusion = min(1.0, recess * (2.1 - 1.45 * cosine));
-    let shadow = min(sunlight_at(in.world, base_normal, in.clip.xy), ss.y);
+    let map_shadow = sunlight_at(in.world, base_normal, in.clip.xy);
+    let shadow = min(map_shadow, ss.y);
     let sun = u.sun.rgb * cosine * shadow * (1.0 - u.bark_structure.y * occlusion);
     let rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
         u.bark_detail.w, age, cover, damp);
@@ -297,7 +305,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let to_eye = normalize(u.eye.xyz - in.world);
     let crown_occ = u.bark_colour_detail.w * depth_in_crown(in.world);
     let direct = sun * hit.shade * finish.direct;
-    let amb = wood_ambient_ibl(n, crown_occ, u.leaf_front.rgb, cosine * shadow, ibl_diffuse(n));
+    let amb = wood_ambient_ibl(n, crown_occ, u.leaf_front.rgb, cosine * map_shadow, ibl_diffuse(n));
     let reflected = ibl_specular(reflect(-to_eye, n), finish.rough);
     let smooth_f = 1.0 - finish.rough;
     let spec_share = sheen(n, to_eye, finish.specular) * (smooth_f * smooth_f) * sample.cavity;

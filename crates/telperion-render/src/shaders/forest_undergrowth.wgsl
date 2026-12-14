@@ -251,18 +251,19 @@ fn growth_shade(in: GrowthVarying, front: bool) -> vec3<f32> {
 
     let towards = u.sun_direction.xyz;
     let ss = screen_occlusion(in.clip.xy, in.world);
-    let sun_seen = min(growth_sunlight(in.world, normalize(mix(up, n, 0.32)), in.clip.xy), ss.y);
+    let map_sun = growth_sunlight(in.world, normalize(mix(up, n, 0.32)), in.clip.xy);
+    let sun_seen = min(map_sun, ss.y);
     let wrap = clamp((dot(n, towards) + 0.3) / 1.3, 0.0, 1.0);
     // The warmest open meadow tufts catch a few pale seed heads.
     let heads = select(0.0, smoothstep(0.64, 0.78, in.tint), kind.fade.w == 0.0);
-    let bloom = heads * smoothstep(0.76, 0.92, rise) * sun_seen;
+    let bloom = heads * smoothstep(0.76, 0.92, rise) * map_sun;
     albedo = mix(albedo, vec3<f32>(0.79, 0.53, 0.13), bloom);
     let direct = u.sun.rgb * wrap * sun_seen;
     var occlusion = (1.0 - 0.45 * clamp(in.shade, 0.0, 1.0)) * (0.45 + 0.55 * rise);
     // A grass tuft out of the sun takes a softer, fuller sky fill, so it
     // melts into the mossy slope under the trees instead of reading as a
     // dark dash; a sunlit one keeps its warm backlit pop unchanged.
-    let shadowed = select(0.0, 1.0 - sun_seen, kind.fade.w < 0.5);
+    let shadowed = select(0.0, 1.0 - map_sun, kind.fade.w < 0.5);
     occlusion = mix(occlusion, 0.6 + 0.4 * occlusion, 0.7 * shadowed) * (1.0 + 0.2 * shadowed);
     let contact = smoothstep(0.48, 0.8, in.shade) * (1.0 - rise);
     let sky_light = ambient(n) * occlusion * (1.0 - 0.42 * contact) * ss.x;

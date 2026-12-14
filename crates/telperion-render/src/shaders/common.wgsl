@@ -289,18 +289,24 @@ fn sunlight_at(world: vec3<f32>, normal: vec3<f32>, screen_xy: vec2<f32>) -> f32
     if (ndc.z < 0.0 || ndc.z > 1.0) {
         return 1.0;
     }
-    if (u.shadow_filter.z > 0.0 && u.shadow_filter.x > 0.0) {
+    let radius = i32(u.shadow_filter.x);
+    if (radius <= 0) {
+        if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
+            return 1.0;
+        }
+        return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, ndc.z);
+    }
+    if (u.shadow_filter.z > 0.0) {
         return pcss_main_shadow(
             uv,
             ndc.z,
             u.light_view_projection,
             u.shadow_filter.y,
-            u.shadow_filter.x,
+            f32(radius),
             u.shadow_filter.z,
             0.37,
         );
     }
-    let radius = i32(u.shadow_filter.x);
     var sum = 0.0;
     for (var y = -radius; y <= radius; y += 1) {
         for (var x = -radius; x <= radius; x += 1) {

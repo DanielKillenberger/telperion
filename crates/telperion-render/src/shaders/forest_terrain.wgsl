@@ -297,7 +297,8 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
         discard;
     }
     let ss = select(screen_occlusion(clip, world), vec2<f32>(1.0), mirror);
-    let sun_seen = min(terrain_sunlight(world, n_geo, clip), ss.y);
+    let map_sun = terrain_sunlight(world, n_geo, clip);
+    let sun_seen = min(map_sun, ss.y);
     var creek = vec3<f32>(0.0);
     if (!mirror && open > 0.0) {
         creek = terrain_water(world, clip, from_water, sun_seen, shade, texel);
@@ -327,7 +328,7 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
 
     // Small pale heads in drifts of flowering grass. Lose individual
     // flecks as soon as a pixel spans a flower.
-    let bloom = cover.y * sun_seen * smoothstep(0.5, 0.73, patches);
+    let bloom = cover.y * map_sun * smoothstep(0.5, 0.73, patches);
     grass = mix(grass, vec3<f32>(0.67, 0.43, 0.095), bloom * smoothstep(0.78, 0.94, grit));
 
     // Woodland floor: deep mossy humus under interlocking groves, opening

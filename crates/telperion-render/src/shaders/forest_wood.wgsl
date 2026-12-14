@@ -239,6 +239,9 @@ fn vertex(
             tree.fell.w > 0.0,
         );
         if (cut_fade > 0.0) {
+            let ridge_flow_v = bark_relief(radius, mat.bark_profile.x)
+                * smoothstep(0.012, 0.032, mat.bark_profile.x)
+                * smoothstep(0.02, 0.14, furrow_v);
             let displaced = bark_vertex_displacement(
                 world_pos,
                 normalize(world_nrm),
@@ -248,6 +251,7 @@ fn vertex(
                 mat.bark_profile.x,
                 furrow_v,
                 i32(mat.atlas_layers.x),
+                ridge_flow_v,
             );
             world_pos = mix(world_pos, displaced, cut_fade);
         }
@@ -278,7 +282,7 @@ fn depth_fade(in: Varying) {
 // radius): pale sapwood round a warmer heart, the years' rings where the
 // view resolves them, and the bark's rim. `across` is the face's radius in
 // metres and `ring` how far across one pixel reaches there.
-fn shade_cut_face(in: Varying, n: vec3<f32>, across: f32, ring: f32, shadow: f32) -> vec4<f32> {
+fn shade_cut_face(in: Varying, n: vec3<f32>, across: f32, ring: f32, map_shadow: f32, shadow: f32, ao: f32) -> vec4<f32> {
     let mat = materials[min(in.mat_id, arrayLength(&materials) - 1u)];
     let share = clamp(length(in.surface.yz), 0.0, 1.0);
     let years = 0.5 + 0.5 * sin(6.28318 * share * across / 0.006);
@@ -288,8 +292,9 @@ fn shade_cut_face(in: Varying, n: vec3<f32>, across: f32, ring: f32, shadow: f32
     var wood = mix(heart, sapwood, smoothstep(0.35, 0.8, share));
     wood *= 1.0 - 0.16 * resolved * years;
     wood = mix(wood, mat.bark.rgb, smoothstep(0.9, 0.97, share));
-    let direct = max(dot(n, u.sun_direction.xyz), 0.0) * shadow;
-    let ambient = wood_ambient_ibl(n, 0.0, mat.leaf_front.rgb, direct, ibl_diffuse(n));
+    let sun_cos = max(dot(n, u.sun_direction.xyz), 0.0);
+    let direct = sun_cos * shadow;
+    let ambient = wood_ambient_ibl(n, 0.0, mat.leaf_front.rgb, sun_cos * map_shadow, ibl_diffuse(n)) * ao;
     return vec4<f32>(tone(forest_haze(in.world, wood * (ambient + u.sun.rgb * direct))), 1.0);
 }
 
@@ -355,17 +360,19 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         * smoothstep(0.02, 0.14, furrow);
     let frame = bark_frame_collar(in.world, in.surface, radius, ridge_flow);
     let ss = screen_occlusion(in.clip.xy, in.world);
-    let shadow = min(forest_sunlight(in.world, n, in.clip.xy), ss.y);
+    let map_shadow = forest_sunlight(in.world, n, in.clip.xy);
+    let shadow = min(map_shadow, ss.y);
     // A cut face leaves here, after every screen derivative above is taken:
     // none may follow a branch that differs between neighbouring pixels.
     if (in.radius_depth_height.x < 0.0) {
-        return shade_cut_face(in, n, radius, ring, shadow);
+        return shade_cut_face(in, n, radius, ring, map_shadow, shadow, ss.x);
     }
     let resolved = smoothstep(0.55, 1.5, radius * in.clip.w * u.eye.w);
     var mean = vec3f(0.0);
     if (resolved < 1.0) {
-        let direct = max(0.0, dot(n, u.sun_direction.xyz)) * shadow;
-        let ambient = wood_ambient_ibl(n, mat.bark_extra.y * depth, mat.leaf_front.rgb, direct, ibl_diffuse(n)) * ss.x;
+        let sun_cos = max(0.0, dot(n, u.sun_direction.xyz));
+        let direct = sun_cos * shadow;
+        let ambient = wood_ambient_ibl(n, mat.bark_extra.y * depth, mat.leaf_front.rgb, sun_cos * map_shadow, ibl_diffuse(n)) * ss.x;
         mean = base_bark * mottle * (ambient + u.sun.rgb * direct);
         if (resolved <= 0.0) {
             return vec4f(tone(forest_haze(in.world, mean)), 1.0);
@@ -398,7 +405,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         vec3<f32>(0.0), vec3<f32>(1.0)) * (1.0 - 0.28 * damp);
 
     let cosine = max(dot(n_lit, u.sun_direction.xyz), 0.0);
-    let amb = wood_ambient_ibl(n_lit, mat.bark_extra.y * depth, mat.leaf_front.rgb, cosine * shadow, ibl_diffuse(n_lit));
+    let amb = wood_ambient_ibl(n_lit, mat.bark_extra.y * depth, mat.leaf_front.rgb, cosine * map_shadow, ibl_diffuse(n_lit));
     let occlusion = min(1.0, recess * (2.1 - 1.45 * cosine));
     let sun = u.sun.rgb * cosine * shadow * (1.0 - mat.bark_tint.w * occlusion);
     let to_eye = normalize(u.eye.xyz - in.world);

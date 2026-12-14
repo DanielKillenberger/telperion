@@ -198,7 +198,12 @@ fn pcss_penumbra_tightens_for_closer_blockers() {
     // Close receiver sits at depth 0.52 (0.4 m behind blocker); far receiver at 0.85 (7 m behind).
     let close_vis = sunlight_at(vec3(xy, 10.4), vec3(0.0, 0.0, -1.0), p.xy);
     let far_vis = sunlight_at(vec3(xy, 17.0), vec3(0.0, 0.0, -1.0), p.xy);
-    return vec4(close_vis, far_vis, 0.0, 1.0);
+    // Fractional shadowFilterTexels < 1.0 must truncate to 0 (raw single-tap) even with PCSS active.
+    u.shadow_filter = vec4(0.5, 1.0 / 1024.0, 0.015, 0.0);
+    let frac_vis = sunlight_at(vec3(xy, 17.0), vec3(0.0, 0.0, -1.0), p.xy);
+    u.shadow_filter = vec4(0.0, 1.0 / 1024.0, 0.015, 0.0);
+    let zero_vis = sunlight_at(vec3(xy, 17.0), vec3(0.0, 0.0, -1.0), p.xy);
+    return vec4(close_vis, far_vis, abs(frac_vis - zero_vis), 1.0);
 }
 "#;
     let source = source + stages;
@@ -318,4 +323,13 @@ fn pcss_penumbra_tightens_for_closer_blockers() {
         far_band > close_band,
         "PCSS far blocker penumbra ({far_band} px) must be wider than close contact penumbra ({close_band} px)"
     );
+    for y in 0..size as usize {
+        for x in 0..size as usize {
+            assert_eq!(
+                channel(x, y, 2),
+                0,
+                "fractional shadowFilterTexels=0.5 diverged from 0.0 at ({x}, {y})"
+            );
+        }
+    }
 }

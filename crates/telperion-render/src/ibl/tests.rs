@@ -9,7 +9,7 @@ fn scene() -> Option<(Gpu, Scene)> {
     let atlas = crate::material_atlas::MaterialAtlas::new(&gpu);
     let sun = shadow::Shadow::new(&gpu, &atlas);
     let surface = crate::hdr::Hdr::new(&gpu, crate::hdr::output(&gpu, crate::STILL_FORMAT, 1));
-    let scene = Scene::new(&gpu, surface.surface(), &sun);
+    let scene = Scene::new(&gpu, surface.surface(), surface.output(), &sun);
     Some((gpu, scene))
 }
 

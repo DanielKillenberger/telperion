@@ -198,8 +198,10 @@ impl ForestRenderer {
                 depth_p.set_bind_group(2, self.csm.group(), &[]);
                 depth_p.set_bind_group(3, mirror.group(), &[]);
                 terrain.draw_depth(pipelines, &mut depth_p);
+                stats.draw_calls += 1;
             } else {
-                self.scene.draw_depth(&mut depth_p, false);
+                let pre_floor = self.scene.draw_depth(&mut depth_p, false);
+                stats.draw_calls += pre_floor.draw_calls;
             }
             if let Some(table_group) = self.batch_state.table_group() {
                 let shadow_group = self.csm.group();
@@ -217,11 +219,12 @@ impl ForestRenderer {
                             indirect_args,
                             crossfade,
                         );
+                        stats.draw_calls += 1;
                     }
                 }
             }
         }
-        self.scene.record_ssao(&self.gpu, encoder, target.depth);
+        self.scene.record_ssao(encoder);
 
         let timestamps = timestamps.filter(|w| {
             w.beginning_of_pass_write_index.is_some() || w.end_of_pass_write_index.is_some()

@@ -40,7 +40,7 @@ pub use room::{FIGURE_HEIGHT, GROUND_REACH};
 pub use row::SceneRow;
 
 use room::{
-    disc, fixture, floor, linear, Vertex, ATTRIBUTES, BACKGROUND, CLAY, FIGURE, GROUND,
+    disc, fixture, flat_disc, floor, linear, Vertex, ATTRIBUTES, BACKGROUND, CLAY, FIGURE, GROUND,
     GROUND_LIGHT, SKY_LIGHT,
 };
 
@@ -209,13 +209,16 @@ pub struct Scene {
     organ_bind_group_white: wgpu::BindGroup,
     organ_uniforms: crate::buffer::Owned,
     pipeline: wgpu::RenderPipeline,
+    clay_pipeline: wgpu::RenderPipeline,
     depth_pipeline: wgpu::RenderPipeline,
     sky: wgpu::RenderPipeline,
     vertices: crate::buffer::Owned,
     indices: crate::buffer::Owned,
     index_count: u32,
-    /// The indices that are the floor alone; the figure follows them.
+    /// The indices that are the lit floor alone; the figure follows them,
+    /// and the flat Clay disc sits after the figure.
     floor_index_count: u32,
+    flat_floor_indices: std::ops::Range<u32>,
     figure_offset: u64,
     /// The box the person stands in where it is placed, which the sun's map
     /// is fitted to hold, and its depth-only draw into that map.
@@ -226,7 +229,7 @@ pub struct Scene {
 }
 
 impl Scene {
-    pub fn new(gpu: &Gpu, surface: Surface, sun: &Shadow) -> Self {
+    pub fn new(gpu: &Gpu, surface: Surface, output: Surface, sun: &Shadow) -> Self {
         let shadow = sun.layout();
         let (ground_colour, figure_colour) = (floor(GROUND), fixture(FIGURE));
         let mut vertices = Vec::new();
@@ -237,8 +240,12 @@ impl Scene {
         let (body, body_indices) =
             person::person(Vec3::ZERO, 0.0, figure_colour, vertices.len() as u32);
         indices.extend(body_indices);
+        let index_count = indices.len() as u32;
         let figure_bounds = bounds_of(&body);
         vertices.extend(body);
+        let flat_start = indices.len() as u32;
+        flat_disc(ground_colour, &mut vertices, &mut indices);
+        let flat_floor_indices = flat_start..indices.len() as u32;
 
         let vertex_buffer = crate::buffer::Owned::new(
             gpu,
@@ -338,6 +345,15 @@ impl Scene {
             Depth::SurfaceLe,
             "scene",
         );
+        let clay_pipeline = crate::pipeline(
+            gpu,
+            &groups,
+            &shader,
+            output,
+            &vertex_layout,
+            Depth::Surface,
+            "scene clay",
+        );
         let depth_pipeline = prepass_pipeline(
             gpu,
             &groups,
@@ -406,12 +422,14 @@ impl Scene {
             organ_bind_group_white,
             organ_uniforms,
             pipeline,
+            clay_pipeline,
             depth_pipeline,
             sky,
             vertices: vertex_buffer,
             indices: index_buffer,
-            index_count: indices.len() as u32,
+            index_count,
             floor_index_count,
+            flat_floor_indices,
             figure_offset,
             figure_bounds,
             placement: Placement {
@@ -434,8 +452,14 @@ impl Scene {
         &self.bind_group_white
     }
 
-    pub(crate) fn ready_ssao(&mut self, gpu: &Gpu, viewport: (u32, u32)) {
-        if self.ssao.ready(gpu, viewport) {
+    pub(crate) fn ready_ssao(
+        &mut self,
+        gpu: &Gpu,
+        viewport: (u32, u32),
+        depth: &wgpu::TextureView,
+        depth_gen: u64,
+    ) {
+        if self.ssao.ready(gpu, viewport, depth, depth_gen) {
             self.bind_group = frame_group(
                 gpu,
                 &self.layout,
@@ -455,13 +479,8 @@ impl Scene {
         }
     }
 
-    pub(crate) fn record_ssao(
-        &self,
-        gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
-        depth: &wgpu::TextureView,
-    ) {
-        self.ssao.record(gpu, encoder, depth);
+    pub(crate) fn record_ssao(&self, encoder: &mut wgpu::CommandEncoder) {
+        self.ssao.record(encoder);
     }
 
     pub(crate) fn forget_ssao(&mut self, gpu: &Gpu) {
@@ -713,7 +732,11 @@ impl Scene {
 
     /// Depth-only draw of the Studio floor (and optional scale figure) for the
     /// screen-space occlusion prepass.
-    pub(crate) fn draw_depth(&self, pass: &mut wgpu::RenderPass<'_>, figure: bool) {
+    pub(crate) fn draw_depth(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        figure: bool,
+    ) -> crate::FrameStats {
         let count = if figure {
             self.index_count
         } else {
@@ -723,6 +746,11 @@ impl Scene {
         pass.set_vertex_buffer(0, self.vertices.slice(..));
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(0..count, 0, 0..1);
+        crate::FrameStats {
+            draw_calls: 1,
+            triangles: 0,
+            instances: 0,
+        }
     }
 
     /// Draws the room: the sky behind everything outdoors, then the ground and
@@ -740,14 +768,34 @@ impl Scene {
             pass.draw(0..3, 0..1);
             sky = 1;
         }
+        pass.set_pipeline(if view == View::Clay {
+            &self.clay_pipeline
+        } else {
+            &self.pipeline
+        });
+        pass.set_vertex_buffer(0, self.vertices.slice(..));
+        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+        if view == View::Clay {
+            let floor_tris = self.flat_floor_indices.len() as u32 / 3;
+            pass.draw_indexed(self.flat_floor_indices.clone(), 0, 0..1);
+            let mut draws = 1;
+            let mut tris = floor_tris;
+            if figure {
+                pass.draw_indexed(self.floor_index_count..self.index_count, 0, 0..1);
+                draws += 1;
+                tris += (self.index_count - self.floor_index_count) / 3;
+            }
+            return crate::FrameStats {
+                draw_calls: draws,
+                triangles: tris,
+                instances: 0,
+            };
+        }
         let count = if figure {
             self.index_count
         } else {
             self.floor_index_count
         };
-        pass.set_pipeline(&self.pipeline);
-        pass.set_vertex_buffer(0, self.vertices.slice(..));
-        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(0..count, 0, 0..1);
         crate::FrameStats {
             draw_calls: 1 + sky,

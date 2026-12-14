@@ -33,6 +33,8 @@ struct Lit {
 pub(crate) struct CurveDraw {
     plain: Lit,
     smooth: Lit,
+    clay_depth: wgpu::RenderPipeline,
+    clay_shaded: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
     empty: wgpu::BindGroup,
 }
@@ -52,6 +54,7 @@ impl CurveDraw {
         shadow: &crate::shadow::Shadow,
         wind: &wgpu::BindGroupLayout,
         surface: Surface,
+        output: Surface,
         modules: [&wgpu::ShaderModule; 2],
     ) -> Self {
         let empty_layout = gpu
@@ -108,9 +111,32 @@ impl CurveDraw {
                 ),
             }
         };
+        let clay_stage = |fragment| Stage {
+            vertex: "vertex",
+            fragment,
+        };
         Self {
             plain: lit(modules[0]),
             smooth: lit(modules[1]),
+            clay_depth: prepass_pipeline(
+                gpu,
+                &groups,
+                modules[0],
+                output,
+                &buffers,
+                clay_stage("depth_only"),
+                "wood clay depth",
+            ),
+            clay_shaded: lit_pipeline(
+                gpu,
+                &groups,
+                modules[0],
+                output,
+                &buffers,
+                Depth::Prepassed,
+                clay_stage("fragment"),
+                "wood clay",
+            ),
             shadow: crate::depth_pipeline(
                 gpu,
                 &[Some(shadow.light_layout()), Some(&empty_layout), Some(wind)],
@@ -136,6 +162,32 @@ impl CurveDraw {
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
         self.draw_with_fade(pass, curve, smooth, wind, false)
+    }
+
+    /// Direct-to-output Clay draw, bypassing the float HDR target so Clay
+    /// stays byte-identical across GPUs.
+    pub(crate) fn draw_clay(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        curve: &CurveGpu,
+        wind: &wgpu::BindGroup,
+    ) -> FrameStats {
+        let Some(t) = &curve.camera else {
+            return FrameStats::default();
+        };
+        pass.set_bind_group(1, wind, &[]);
+        pass.set_vertex_buffer(0, t.vertices.slice(..));
+        pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
+        for pipeline in [&self.clay_depth, &self.clay_shaded] {
+            pass.set_pipeline(pipeline);
+            pass.draw_indexed_indirect(&t.args, 0);
+            pass.draw_indexed_indirect(&t.args, 20);
+        }
+        FrameStats {
+            draw_calls: 4,
+            triangles: 0,
+            instances: 0,
+        }
     }
 
     /// Depth prepass only for the camera's wood.

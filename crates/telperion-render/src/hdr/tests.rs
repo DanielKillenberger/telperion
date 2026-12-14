@@ -58,7 +58,7 @@ fn finished_in(
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("post test fill"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: hdr.scene(frame.target().depth).colour,
+                view: hdr.scene().colour,
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
@@ -340,7 +340,7 @@ fn half_white(grade: Grade, leaving: Leaving) -> Option<Vec<u8>> {
     let over = fill_pipeline(&gpu, output.format, output.samples, two);
     let mut encoder = gpu.encoder(&wgpu::CommandEncoderDescriptor::default());
     let black = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
-    let picture = hdr.scene(whole.depth).colour;
+    let picture = hdr.scene().colour;
     filled(&mut encoder, &scene, picture, None, black, Some(1.0));
     let (target, overlay, last) = match leaving {
         Leaving::Resolved => (whole, false, None),

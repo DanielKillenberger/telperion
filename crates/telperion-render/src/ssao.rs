@@ -19,17 +19,26 @@ pub(crate) fn half_size((w, h): (u32, u32)) -> (u32, u32) {
 
 struct Targets {
     size: (u32, u32),
+    depth_gen: u64,
     half: (u32, u32),
-    depth_half_view: wgpu::TextureView,
-    ao_raw_view: wgpu::TextureView,
+    _depth_half_view: wgpu::TextureView,
+    _ao_raw_view: wgpu::TextureView,
     _ao_tmp_view: wgpu::TextureView,
     ao_final_view: wgpu::TextureView,
+    depth_group: wgpu::BindGroup,
+    trace_group: wgpu::BindGroup,
     blur_h_group: wgpu::BindGroup,
     blur_v_group: wgpu::BindGroup,
 }
 
 impl Targets {
-    fn new(ssao: &Ssao, gpu: &Gpu, size: (u32, u32)) -> Self {
+    fn new(
+        ssao: &Ssao,
+        gpu: &Gpu,
+        size: (u32, u32),
+        depth_view: &wgpu::TextureView,
+        depth_gen: u64,
+    ) -> Self {
         let half = half_size(size);
         let make_tex = |label: &str, format: wgpu::TextureFormat| {
             gpu.device
@@ -72,13 +81,49 @@ impl Targets {
         };
         let blur_h_group = blur_group("ssao blur h", &ao_raw_view, &ao_tmp_view);
         let blur_v_group = blur_group("ssao blur v", &ao_tmp_view, &ao_final_view);
+        let depth_binding = if ssao.msaa { 4 } else { 0 };
+        let depth_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ssao depth"),
+            layout: &ssao.depth_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: depth_binding,
+                    resource: wgpu::BindingResource::TextureView(depth_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&depth_half_view),
+                },
+            ],
+        });
+        let trace_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ssao trace"),
+            layout: &ssao.trace_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: depth_binding,
+                    resource: wgpu::BindingResource::TextureView(depth_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&depth_half_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&ao_raw_view),
+                },
+            ],
+        });
         Self {
             size,
+            depth_gen,
             half,
-            depth_half_view,
-            ao_raw_view,
+            _depth_half_view: depth_half_view,
+            _ao_raw_view: ao_raw_view,
             _ao_tmp_view: ao_tmp_view,
             ao_final_view,
+            depth_group,
+            trace_group,
             blur_h_group,
             blur_v_group,
         }
@@ -294,14 +339,25 @@ impl Ssao {
         &self.white_view
     }
 
-    /// Ensures half-res targets exist for `size`. Returns `true` when targets
-    /// were newly allocated (so callers rebind `final_view()`).
-    pub(crate) fn ready(&mut self, gpu: &Gpu, size: (u32, u32)) -> bool {
+    /// Ensures half-res targets and cached depth bind groups exist for
+    /// `(size, depth_gen)`. Returns `true` when targets were newly allocated
+    /// (so callers rebind `final_view()`).
+    pub(crate) fn ready(
+        &mut self,
+        gpu: &Gpu,
+        size: (u32, u32),
+        depth_view: &wgpu::TextureView,
+        depth_gen: u64,
+    ) -> bool {
         let size = (size.0.max(1), size.1.max(1));
-        if self.targets.as_ref().is_some_and(|t| t.size == size) {
+        if self
+            .targets
+            .as_ref()
+            .is_some_and(|t| t.size == size && t.depth_gen == depth_gen)
+        {
             return false;
         }
-        self.targets = Some(Targets::new(self, gpu, size));
+        self.targets = Some(Targets::new(self, gpu, size, depth_view, depth_gen));
         true
     }
 
@@ -320,49 +376,11 @@ impl Ssao {
     }
 
     /// Records the four half-res compute passes (`depth -> trace -> blur_h -> blur_v`)
-    /// reading the full-res scene depth buffer `depth_view`.
-    pub(crate) fn record(
-        &self,
-        gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
-        depth_view: &wgpu::TextureView,
-    ) {
+    /// using cached bind groups against the HDR pipeline's sampleable depth buffer.
+    pub(crate) fn record(&self, encoder: &mut wgpu::CommandEncoder) {
         let Some(targets) = &self.targets else {
             return;
         };
-        let depth_binding = if self.msaa { 4 } else { 0 };
-        let depth_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("ssao depth"),
-            layout: &self.depth_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: depth_binding,
-                    resource: wgpu::BindingResource::TextureView(depth_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&targets.depth_half_view),
-                },
-            ],
-        });
-        let trace_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("ssao trace"),
-            layout: &self.trace_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: depth_binding,
-                    resource: wgpu::BindingResource::TextureView(depth_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&targets.depth_half_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(&targets.ao_raw_view),
-                },
-            ],
-        });
         let gx = targets.half.0.div_ceil(8);
         let gy = targets.half.1.div_ceil(8);
         let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
@@ -371,11 +389,11 @@ impl Ssao {
         });
         pass.set_bind_group(0, &self.frame_group, &[]);
         pass.set_pipeline(&self.depth_pipe);
-        pass.set_bind_group(1, &depth_group, &[]);
+        pass.set_bind_group(1, &targets.depth_group, &[]);
         pass.dispatch_workgroups(gx, gy, 1);
 
         pass.set_pipeline(&self.trace_pipe);
-        pass.set_bind_group(1, &trace_group, &[]);
+        pass.set_bind_group(1, &targets.trace_group, &[]);
         pass.dispatch_workgroups(gx, gy, 1);
 
         pass.set_pipeline(&self.blur_h_pipe);
@@ -391,6 +409,9 @@ impl Ssao {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        pass::Target, scene::DEPTH_FORMAT, Camera, ForestRenderer, Renderer, STILL_FORMAT,
+    };
 
     #[test]
     fn half_size_rounds_up_odd_and_never_returns_zero() {
@@ -398,5 +419,81 @@ mod tests {
         assert_eq!(half_size((1919, 1079)), (960, 540));
         assert_eq!(half_size((1, 1)), (1, 1));
         assert_eq!(half_size((0, 0)), (1, 1));
+    }
+
+    /// External Rust callers may create `Target.depth` with `RENDER_ATTACHMENT`
+    /// only (no `TEXTURE_BINDING`). Both `Renderer` and `ForestRenderer` must
+    /// draw cleanly without wgpu validation errors.
+    #[test]
+    fn render_attachment_only_caller_depth_validates_for_studio_and_forest() {
+        let Ok(gpu_s) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let Ok(gpu_f) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let mut studio = Renderer::new(gpu_s, STILL_FORMAT);
+        let mut forest = ForestRenderer::new(gpu_f, STILL_FORMAT);
+        let size = (64u32, 64u32);
+        let cam = Camera {
+            position: telperion_core::math::Vec3::new(0.0, 2.0, 6.0),
+            target: telperion_core::math::Vec3::new(0.0, 1.5, 0.0),
+            field_of_view: crate::FIELD_OF_VIEW,
+            near: 0.1,
+            far: 200.0,
+        };
+        let make_depth_only = |device: &wgpu::Device, samples: u32| {
+            device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: Some("external render-only depth"),
+                    size: wgpu::Extent3d {
+                        width: size.0,
+                        height: size.1,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: samples,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: DEPTH_FORMAT,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                    view_formats: &[],
+                })
+                .create_view(&Default::default())
+        };
+        let s_frame = crate::Frame::new(&studio, "studio ext depth", size);
+        let s_depth = make_depth_only(&studio.gpu().device, studio.samples());
+        let s_t = s_frame.target();
+        studio.draw(
+            &cam,
+            size,
+            Target {
+                colour: s_t.colour,
+                depth: &s_depth,
+                resolve: s_t.resolve,
+            },
+        );
+        let _ = studio
+            .gpu()
+            .device
+            .poll(wgpu::PollType::wait_indefinitely());
+        assert_eq!(studio.frame_error(), None, "studio rejected external depth");
+
+        let f_frame = forest.frame("forest ext depth", size);
+        let f_depth = make_depth_only(&forest.gpu().device, forest.samples());
+        let f_t = f_frame.target();
+        let _ = forest.draw(
+            &cam,
+            size,
+            Target {
+                colour: f_t.colour,
+                depth: &f_depth,
+                resolve: f_t.resolve,
+            },
+        );
+        let _ = forest
+            .gpu()
+            .device
+            .poll(wgpu::PollType::wait_indefinitely());
+        assert_eq!(forest.frame_error(), None, "forest rejected external depth");
     }
 }

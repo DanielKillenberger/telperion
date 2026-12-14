@@ -436,17 +436,16 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let age = (in.leaf.x-0.5)*(mat.leaf_variation.w-mat.leaf_variation.z);
     var pigment = leaf_pigment(face,shape.z,age,modulation-1.0);
     // Subtle ~4% deterministic organic aging / sun-stress / warm bronzing in
-    // healthy crowns (dormant on withered/full-autumn leaves or zero-variation tests).
+    // healthy crowns (dormant on withered/autumn leaves or zero-variation tests).
     let var_active = smoothstep(0.0, 0.02, abs(mat.leaf_variation.y - mat.leaf_variation.x) + abs(mat.leaf_variation.w - mat.leaf_variation.z));
-    let living_crown = (1.0 - in.outward_withered.w)
-        * (1.0 - smoothstep(0.35, 0.80, mat.leaf_dead.w)) * var_active;
+    let living_crown = (1.0 - in.outward_withered.w) * var_active;
     if (living_crown > 0.01) {
         let cluster_wave = 0.5 + 0.5 * sin(dot(in.world, vec3<f32>(0.9, 0.6, -0.75)));
         let stress_roll = fract(in.leaf.x * 13.7 + in.leaf.y * 7.3 + 0.18 * cluster_wave);
         let stressed = smoothstep(0.945, 0.992, stress_roll) * living_crown;
         if (stressed > 0.001) {
-            let bronze = pigment * vec3<f32>(1.28, 1.06, 0.56);
-            pigment = mix(pigment, bronze, 0.62 * stressed);
+            let bronze = pigment * vec3<f32>(1.26, 1.06, 0.58);
+            pigment = mix(pigment, bronze, 0.52 * stressed);
         }
     }
     let colour = clamp(

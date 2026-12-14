@@ -443,7 +443,7 @@ mod tests {
         let atlas = crate::material_atlas::MaterialAtlas::new(&gpu);
         let shadow = Shadow::new(&gpu, &atlas);
         let csm = ForestShadow::new(&gpu, &shadow, &atlas);
-        let scene = Scene::new(&gpu, surface, &shadow);
+        let scene = Scene::new(&gpu, surface, surface, &shadow);
         let batch = ForestBatch::new(&gpu, scene.layout(), csm.layout(), surface);
 
         let mut f_buf = FoliagePackBuffer::new(&gpu);
