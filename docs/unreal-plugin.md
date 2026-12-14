@@ -47,21 +47,21 @@ g++ -std=c++17 -O2 -Icrates/telperion-ffi/include \
 ## 3. Install the `Telperion` Plugin into a UE5 Project
 
 1. Copy `plugins/unreal/Telperion/` into `<YourUE5Project>/Plugins/Telperion/`.
-2. Stage the compiled library and header inside the plugin's `ThirdParty` folder:
+2. Stage the C99 header and compiled shared library inside the staged plugin folder:
    ```bash
    mkdir -p <YourUE5Project>/Plugins/Telperion/ThirdParty/Telperion/include
-   mkdir -p <YourUE5Project>/Plugins/Telperion/ThirdParty/Telperion/lib/Linux
+   mkdir -p <YourUE5Project>/Plugins/Telperion/Binaries/Linux
    cp crates/telperion-ffi/include/telperion.h \
       <YourUE5Project>/Plugins/Telperion/ThirdParty/Telperion/include/
    cp target/release/libtelperion_ffi.so \
-      <YourUE5Project>/Plugins/Telperion/ThirdParty/Telperion/lib/Linux/
+      <YourUE5Project>/Plugins/Telperion/Binaries/Linux/
    ```
-   (`TelperionRuntime.Build.cs` automatically resolves `Linux/libtelperion_ffi.so`, `Win64/telperion_ffi.dll`, or `Mac/libtelperion_ffi.dylib`.)
-3. Verify the plugin compiles standalone against Unreal Engine 5.9 with `RunUAT.sh BuildPlugin`:
+   (`TelperionRuntime.Build.cs` resolves `Binaries/{Linux,Win64,Mac}` first—matching UE's built-in `${ORIGIN}` RPATH on Linux for relocatable packages—and also supports `ThirdParty/Telperion/lib/{Linux,Win64,Mac}` or an in-repo `target/release/` fallback.)
+3. Verify the staged plugin compiles and packages cleanly against Unreal Engine 5.9 with `RunUAT.sh BuildPlugin` (no `TELPERION_REPO_ROOT` or `LD_LIBRARY_PATH` required):
    ```bash
-   TELPERION_REPO_ROOT="$(pwd)" ~/UnrealEngine/UE_5.9/Engine/Build/BatchFiles/RunUAT.sh BuildPlugin \
-     -Plugin="$(pwd)/plugins/unreal/Telperion/Telperion.uplugin" \
-     -Package="/tmp/TelperionPluginPkg" \
+   ~/UnrealEngine/UE_5.9/Engine/Build/BatchFiles/RunUAT.sh BuildPlugin \
+     -Plugin="<YourUE5Project>/Plugins/Telperion/Telperion.uplugin" \
+     -Package="/tmp/telperion-ue59-pkg" \
      -TargetPlatforms=Linux -Rocket
    ```
    Or regenerate project files and build your UE5 editor target:

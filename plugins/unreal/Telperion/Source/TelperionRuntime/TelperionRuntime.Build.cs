@@ -47,42 +47,91 @@ public class TelperionRuntime : ModuleRules
         }
 
         string BinRoot = Path.Combine(PluginRoot, "ThirdParty", "Telperion", "lib");
+        string PluginBinaries = Path.Combine(PluginRoot, "Binaries");
         string CargoRelease = Path.Combine(RepoRoot, "target", "release");
 
         if (Target.Platform == UnrealTargetPlatform.Linux)
         {
-            string LibPath = Path.Combine(BinRoot, "Linux", "libtelperion_ffi.so");
+            string PluginLinuxBin = Path.Combine(PluginBinaries, "Linux");
+            string LibPath = Path.Combine(PluginLinuxBin, "libtelperion_ffi.so");
+            if (!File.Exists(LibPath))
+            {
+                LibPath = Path.Combine(BinRoot, "Linux", "libtelperion_ffi.so");
+            }
             if (!File.Exists(LibPath))
             {
                 LibPath = Path.Combine(CargoRelease, "libtelperion_ffi.so");
             }
             PublicAdditionalLibraries.Add(LibPath);
-            PublicRuntimeLibraryPaths.Add(Path.GetDirectoryName(LibPath));
-            RuntimeDependencies.Add("$(BinaryOutputDir)/libtelperion_ffi.so", LibPath);
+            bool InPluginBinaries = string.Equals(Path.GetDirectoryName(LibPath), PluginLinuxBin, StringComparison.Ordinal);
+            if (!InPluginBinaries)
+            {
+                PublicRuntimeLibraryPaths.Add(Path.GetDirectoryName(LibPath));
+            }
+            if (InPluginBinaries && Target.LinkType == TargetLinkType.Modular)
+            {
+                RuntimeDependencies.Add(LibPath);
+            }
+            else
+            {
+                RuntimeDependencies.Add("$(BinaryOutputDir)/libtelperion_ffi.so", LibPath);
+            }
         }
         else if (Target.Platform == UnrealTargetPlatform.Win64)
         {
+            string PluginWin64Bin = Path.Combine(PluginBinaries, "Win64");
             string ImportLib = Path.Combine(BinRoot, "Win64", "telperion_ffi.dll.lib");
-            string RuntimeDll = Path.Combine(BinRoot, "Win64", "telperion_ffi.dll");
+            string RuntimeDll = Path.Combine(PluginWin64Bin, "telperion_ffi.dll");
+            if (!File.Exists(RuntimeDll))
+            {
+                RuntimeDll = Path.Combine(BinRoot, "Win64", "telperion_ffi.dll");
+            }
             if (!File.Exists(ImportLib))
             {
                 ImportLib = Path.Combine(CargoRelease, "telperion_ffi.dll.lib");
+            }
+            if (!File.Exists(RuntimeDll))
+            {
                 RuntimeDll = Path.Combine(CargoRelease, "telperion_ffi.dll");
             }
             PublicAdditionalLibraries.Add(ImportLib);
             PublicDelayLoadDLLs.Add("telperion_ffi.dll");
-            RuntimeDependencies.Add("$(BinaryOutputDir)/telperion_ffi.dll", RuntimeDll);
+            bool InPluginBinaries = string.Equals(Path.GetDirectoryName(RuntimeDll), PluginWin64Bin, StringComparison.Ordinal);
+            if (InPluginBinaries && Target.LinkType == TargetLinkType.Modular)
+            {
+                RuntimeDependencies.Add(RuntimeDll);
+            }
+            else
+            {
+                RuntimeDependencies.Add("$(BinaryOutputDir)/telperion_ffi.dll", RuntimeDll);
+            }
         }
         else if (Target.Platform == UnrealTargetPlatform.Mac)
         {
-            string DylibPath = Path.Combine(BinRoot, "Mac", "libtelperion_ffi.dylib");
+            string PluginMacBin = Path.Combine(PluginBinaries, "Mac");
+            string DylibPath = Path.Combine(PluginMacBin, "libtelperion_ffi.dylib");
+            if (!File.Exists(DylibPath))
+            {
+                DylibPath = Path.Combine(BinRoot, "Mac", "libtelperion_ffi.dylib");
+            }
             if (!File.Exists(DylibPath))
             {
                 DylibPath = Path.Combine(CargoRelease, "libtelperion_ffi.dylib");
             }
             PublicAdditionalLibraries.Add(DylibPath);
-            PublicRuntimeLibraryPaths.Add(Path.GetDirectoryName(DylibPath));
-            RuntimeDependencies.Add("$(BinaryOutputDir)/libtelperion_ffi.dylib", DylibPath);
+            bool InPluginBinaries = string.Equals(Path.GetDirectoryName(DylibPath), PluginMacBin, StringComparison.Ordinal);
+            if (!InPluginBinaries)
+            {
+                PublicRuntimeLibraryPaths.Add(Path.GetDirectoryName(DylibPath));
+            }
+            if (InPluginBinaries && Target.LinkType == TargetLinkType.Modular)
+            {
+                RuntimeDependencies.Add(DylibPath);
+            }
+            else
+            {
+                RuntimeDependencies.Add("$(BinaryOutputDir)/libtelperion_ffi.dylib", DylibPath);
+            }
         }
     }
 }
