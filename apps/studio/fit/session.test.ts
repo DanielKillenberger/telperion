@@ -5,7 +5,7 @@ import { OPENING_PARAMS, type GrowerParams } from "@telperion/render/params";
 import { transfer } from "../Explorer";
 import { blend, space } from "../tree-space";
 import { useFit, type FitSession } from "./session";
-import { changes } from "./tools";
+import { changes, uncited } from "./tools";
 
 const stage = { working:null, stats:null, error:null, busy:false, canvas:null };
 
@@ -54,4 +54,41 @@ it("still asks a person for the source of a wood row they changed by hand", () =
   const other = session(OPENING_PARAMS);
   expect(other.setParams(next)).toBe(false);
   expect(other.live().head).toBe(0);
+});
+
+it("restores history specimens via restoreParams with genuine citations and leaves uncited URL wood edits uncited", () => {
+  const prompt = vi.fn(() => null);
+  vi.stubGlobal("window", { prompt });
+  const ids = ["oregon-white-oak", "norway-spruce"], weights = [.25, .75];
+  const blended = blend(space(ids), weights, OPENING_PARAMS.seed);
+  const wood = Object.keys(changes({ ...blended, family: blended.preset }, blended))
+    .filter(p => p.startsWith("/traits/wood/"));
+  const source = "Blended from Oregon white oak 25% & Norway spruce 75%";
+
+  const fit = session(OPENING_PARAMS);
+  transfer({ ids, weights, params: blended }, fit.setParams);
+  expect(fit.setParams(OPENING_PARAMS)).toBe(true);
+  // Restoring a fresh clone of the blended specimen reuses step 1's genuine citations without prompting.
+  expect(fit.restoreParams(structuredClone(blended))).toBe(true);
+  expect(prompt).not.toHaveBeenCalled();
+  expect(fit.live().head).toBe(1);
+  for (const path of wood) expect(fit.live().steps[1].rows[path]).toBe(source);
+
+  // Restoring an uncited URL wood override never prompts and never fabricates provenance.
+  const woodKey = Object.keys(OPENING_PARAMS.family.traits.wood)[0] as keyof typeof OPENING_PARAMS.family.traits.wood;
+  const val = OPENING_PARAMS.family.traits.wood[woodKey] as number;
+  const uncitedUrlTree = {
+    ...OPENING_PARAMS,
+    family: {
+      ...OPENING_PARAMS.family,
+      traits: {
+        ...OPENING_PARAMS.family.traits,
+        wood: { ...OPENING_PARAMS.family.traits.wood, [woodKey]: val * 1.1 },
+      },
+    },
+  };
+  expect(fit.restoreParams(uncitedUrlTree)).toBe(true);
+  expect(prompt).not.toHaveBeenCalled();
+  const { steps, head } = fit.live();
+  expect(uncited(steps[head])).toContain("/traits/wood/" + woodKey);
 });

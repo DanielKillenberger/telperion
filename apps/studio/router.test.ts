@@ -12,7 +12,7 @@ import {
   DEFAULT_PAIR_IDS,
   DEFAULT_PRESET_ID,
   DEFAULT_STUDIO_SEED,
-  applyCommunityRouteOverrides,
+  applyBaselineRouteOverrides,
   buildBreadcrumbs,
   commitHistory,
   createHistorySync,
@@ -159,16 +159,18 @@ describe("Studio URL router encode/decode round-trips", () => {
   });
 
   it("preserves Blend weight precision so interpolated age/traits do not drift on reload", () => {
-    const decoded = decodeRoute("/blend", "?b=scots-pine&w=0.9862,0.0138");
-    expect(decoded.route.mode).toBe("blend");
-    if (decoded.route.mode !== "blend") return;
-    const plane = space(["oregon-white-oak", "scots-pine"]);
-    const original = blend(plane, decoded.route.weights, 1);
-    const reloaded = parseEncoded(encodeRoute(decoded.route));
-    expect(reloaded.route.mode).toBe("blend");
-    if (reloaded.route.mode !== "blend") return;
-    const roundTripped = blend(plane, reloaded.route.weights, 1);
-    expect(roundTripped.family.age).toBe(original.family.age);
+    for (const rawW of ["0.9862,0.0138", "0.9861112,0.0138888"]) {
+      const decoded = decodeRoute("/blend", `?b=scots-pine&w=${rawW}`);
+      expect(decoded.route.mode).toBe("blend");
+      if (decoded.route.mode !== "blend") return;
+      const plane = space(["oregon-white-oak", "scots-pine"]);
+      const original = blend(plane, decoded.route.weights, 1);
+      const reloaded = parseEncoded(encodeRoute(decoded.route));
+      expect(reloaded.route.mode).toBe("blend");
+      if (reloaded.route.mode !== "blend") return;
+      const roundTripped = blend(plane, reloaded.route.weights, 1);
+      expect(roundTripped.family.age).toBe(original.family.age);
+    }
 
     // Non-default weights near 0.5 are never silently dropped.
     const nearHalf = decodeRoute("/blend", "?w=0.5005,0.4995");
@@ -232,16 +234,52 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     expect(fromCommunity.warning).toBeNull();
     expect(encodeRoute(fromCommunity.route, { seed: 1, age: 40 })).toBe("/?tree=comm-42&tab=sculpt");
 
-    // Plain overlay ?look keeps its species and explicit seed across canonicalization and reload.
+    // Plain overlay ?look keeps its species, explicit seed, age, and trait overrides across canonicalization and reload.
     const fromLook = decodeRoute("/", "?look=oak-gold&species=oregon-white-oak&seed=1");
     expect(fromLook.warning).toBeNull();
-    const encodedLook = encodeRoute(fromLook.route);
+    const encodedLook = encodeRoute(fromLook.route, { seed: 42, age: 40 });
     expect(encodedLook).toBe("/?look=oak-gold&species=oregon-white-oak&seed=1");
     const reloadedLook = parseEncoded(encodedLook);
     expect(reloadedLook.route.mode === "tree" && reloadedLook.route.look).toBe("oak-gold");
     expect(reloadedLook.route.mode === "tree" && reloadedLook.route.lookSpecies).toBe("oregon-white-oak");
     expect(reloadedLook.hasExplicitSeed).toBe(true);
     expect(reloadedLook.route.mode === "tree" && reloadedLook.route.seed).toBe(1);
+
+    // Edited look preserves age and trait overrides relative to the opened look baseline.
+    const lookBase = presetToParams(presetById("oregon-white-oak"));
+    const editedLook = {
+      ...lookBase,
+      family: writeRow({ ...lookBase.family, age: 80 }, "/surface/flareRadius", 4.9),
+    };
+    const lookRoute = routeFromStudioState({
+      params: editedLook,
+      tab: "Sculpt",
+      view: "whole",
+      wind: 0,
+      colliders: false,
+      panelHidden: false,
+      communityId: null,
+      look: "oak-gold",
+      lookSpecies: "oregon-white-oak",
+      lookBaselineFamily: lookBase.family,
+      explorerIds: [...DEFAULT_BLEND_IDS],
+      explorerWeights: [0.5, 0.5],
+      twoTreesPair: null,
+    });
+    const editedLookUrl = encodeRoute(lookRoute, { seed: lookBase.seed, age: lookBase.family.age });
+    expect(editedLookUrl).toContain("/?look=oak-gold&species=oregon-white-oak&tab=sculpt&age=80");
+    expect(editedLookUrl).toContain("%2Fsurface%2FflareRadius=4.9");
+    const decodedEditedLook = parseEncoded(editedLookUrl);
+    expect(decodedEditedLook.route.mode).toBe("tree");
+    if (decodedEditedLook.route.mode === "tree") {
+      const appliedLook = applyBaselineRouteOverrides(lookBase, decodedEditedLook.route, {
+        seed: decodedEditedLook.hasExplicitSeed,
+        age: decodedEditedLook.hasExplicitAge,
+      });
+      expect(appliedLook.warning).toBeNull();
+      expect(appliedLook.params.family.age).toBe(80);
+      expect(appliedLook.params.family.surface.flareRadius).toBe(4.9);
+    }
   });
 
   it("preserves and restores trait overrides, age, and seed on edited community trees", () => {
@@ -287,7 +325,7 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     const decoded = parseEncoded(url);
     expect(decoded.route.mode).toBe("tree");
     if (decoded.route.mode !== "tree") return;
-    const restored = applyCommunityRouteOverrides(libraryBaseline, decoded.route, {
+    const restored = applyBaselineRouteOverrides(libraryBaseline, decoded.route, {
       seed: decoded.hasExplicitSeed,
       age: decoded.hasExplicitAge,
     });
@@ -299,7 +337,7 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     // Traversing back to unedited /?tree=comm-9 restores baseline seed, age, and traits.
     const baseDecoded = parseEncoded("/?tree=comm-9");
     if (baseDecoded.route.mode !== "tree") return;
-    const restoredBase = applyCommunityRouteOverrides(libraryBaseline, baseDecoded.route, {
+    const restoredBase = applyBaselineRouteOverrides(libraryBaseline, baseDecoded.route, {
       seed: baseDecoded.hasExplicitSeed,
       age: baseDecoded.hasExplicitAge,
     });
@@ -318,6 +356,8 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
       "/unknown/deep/path",
       "/tree",
       "/tree/japanese-maple/not-a-panel",
+      "/tree/japanese-maple/__proto__",
+      "/tree/japanese-maple/toString",
       "/tree/japanese-maple/sculpt/extra",
       "/blend/unrecognized",
       "/two-trees/extra",
@@ -330,6 +370,9 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
         expect(res.route.tab, badUrl).toBe("Trees");
       }
     }
+
+    const protoQueryTab = decodeRoute("/tree/japanese-maple", "?tab=__proto__");
+    expect(protoQueryTab.route.mode === "tree" && protoQueryTab.route.tab).toBe("Trees");
 
     const badTrait = decodeRoute("/tree/japanese-maple/sculpt", "?/missing=99");
     expect(badTrait.warning).toContain("Unknown trait");

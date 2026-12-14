@@ -1,4 +1,4 @@
-import { PRESETS, presetById } from "telperion";
+import { PRESETS, presetById, type Family } from "telperion";
 import { PARAMETERS } from "telperion/internal/parameters";
 import type { View } from "@telperion/render";
 import { presetToParams } from "@telperion/render/family";
@@ -30,31 +30,31 @@ const TAB_TO_SLUG: Record<Exclude<SingleTreeTab, "Trees">, PanelSlug> = {
   Scene: "scene",
 };
 
-const SLUG_TO_TAB: Record<string, SingleTreeTab> = {
-  trees: "Trees",
-  sculpt: "Sculpt",
-  traits: "All Traits",
-  fit: "AI Fit",
-  scene: "Scene",
-};
+const SLUG_TO_TAB = new Map<string, SingleTreeTab>([
+  ["trees", "Trees"],
+  ["sculpt", "Sculpt"],
+  ["traits", "All Traits"],
+  ["fit", "AI Fit"],
+  ["scene", "Scene"],
+]);
 
 const VALID_VIEWS = new Set<View>(["whole", "bare", "leaf"]);
 const PRESET_IDS = new Set(PRESETS.map((p) => p.id));
 
-const SHORT_NAMES: Record<string, string> = {
-  ordinary: "Ordinary",
-  "oregon-white-oak": "Oak",
-  "norway-spruce": "Spruce",
-  "scots-pine": "Pine",
-  "japanese-maple": "Maple",
-  "european-beech": "Beech",
-  "silver-birch": "Birch",
-  "weeping-willow": "Willow",
-  "date-palm": "Palm",
-  "yoshino-cherry": "Cherry",
-  telperion: "Telperion",
-  laurelin: "Laurelin",
-};
+const SHORT_NAMES = new Map<string, string>([
+  ["ordinary", "Ordinary"],
+  ["oregon-white-oak", "Oak"],
+  ["norway-spruce", "Spruce"],
+  ["scots-pine", "Pine"],
+  ["japanese-maple", "Maple"],
+  ["european-beech", "Beech"],
+  ["silver-birch", "Birch"],
+  ["weeping-willow", "Willow"],
+  ["date-palm", "Palm"],
+  ["yoshino-cherry", "Cherry"],
+  ["telperion", "Telperion"],
+  ["laurelin", "Laurelin"],
+]);
 
 export interface TreeRoute {
   mode: "tree";
@@ -122,7 +122,8 @@ export function isPresetId(id: string | null | undefined): id is string {
 }
 
 export function shortSpeciesName(id: string): string {
-  if (SHORT_NAMES[id]) return SHORT_NAMES[id];
+  const mapped = SHORT_NAMES.get(id);
+  if (mapped) return mapped;
   const preset = PRESETS.find((p) => p.id === id);
   if (!preset) return id;
   const words = preset.name.trim().split(/\s+/);
@@ -164,7 +165,7 @@ function parseWeights(raw: string | null, count: 2 | 3): number[] {
 
 function formatWeightNumber(w: number): string {
   const clamped = Math.max(0, Math.min(1, w));
-  return String(Number(clamped.toFixed(6)));
+  return String(clamped);
 }
 
 function formatWeights(weights: readonly number[]): string {
@@ -201,10 +202,15 @@ export function applyTraitOverrides(base: GrowerParams, overrides: Record<string
   return { ...base, family };
 }
 
-export function diffTraitOverrides(params: GrowerParams, presetId: string): Record<string, string> {
-  const baseline = params.library
-    ? params.preset
-    : presetToParams(presetById(isPresetId(presetId) ? presetId : DEFAULT_PRESET_ID)).family;
+export function diffTraitOverrides(
+  params: GrowerParams,
+  presetId: string,
+  baselineFamily?: Family,
+): Record<string, string> {
+  const baseline = baselineFamily
+    ?? (params.library
+      ? params.preset
+      : presetToParams(presetById(isPresetId(presetId) ? presetId : DEFAULT_PRESET_ID)).family);
   const out: Record<string, string> = {};
   for (const p of PARAMETERS) {
     if (p.path === "/age" || p.path === "/skeleton/seed") continue;
@@ -227,7 +233,7 @@ export function paramsFromTreeRoute(route: TreeRoute): GrowerParams {
   return applyTraitOverrides(withCore, route.overrides);
 }
 
-export function applyCommunityRouteOverrides(
+export function applyBaselineRouteOverrides(
   baseline: GrowerParams,
   route: TreeRoute,
   explicit: { seed: boolean; age: boolean },
@@ -360,7 +366,7 @@ export function decodeRoute(pathname: string, search: string): DecodedRoute {
     if (segments.length < 2 || segments.length > 3) {
       return defaultFallback(`Unknown route: /${segments.join("/")}`);
     }
-    if (segments.length === 3 && !SLUG_TO_TAB[segments[2].toLowerCase()]) {
+    if (segments.length === 3 && !SLUG_TO_TAB.has(segments[2].toLowerCase())) {
       return defaultFallback(`Unknown route: /${segments.join("/")}`);
     }
   } else if (segments.length > 0) {
@@ -388,7 +394,7 @@ export function decodeRoute(pathname: string, search: string): DecodedRoute {
       warnings.push(`Unknown tree preset: ${segments[1]}`);
     }
     if (segments[2]) {
-      tab = SLUG_TO_TAB[segments[2].toLowerCase()]!;
+      tab = SLUG_TO_TAB.get(segments[2].toLowerCase())!;
     }
   } else {
     const queryPreset = query.get("preset");
@@ -413,7 +419,7 @@ export function decodeRoute(pathname: string, search: string): DecodedRoute {
 
   const queryTab = query.get("tab");
   if (queryTab && tab === "Trees") {
-    const mapped = SLUG_TO_TAB[queryTab.toLowerCase()];
+    const mapped = SLUG_TO_TAB.get(queryTab.toLowerCase());
     if (mapped) tab = mapped;
   }
 
@@ -511,9 +517,7 @@ export function encodeRoute(route: StudioRoute, baseline?: TreeBaseline): string
   }
 
   if (route.age !== defaultAge) query.set("age", String(route.age));
-  if (route.look) {
-    query.set("seed", String(route.seed));
-  } else if (route.seed !== defaultSeed) {
+  if (route.seed !== defaultSeed) {
     query.set("seed", String(route.seed));
   }
   if (route.view !== "whole") query.set("view", route.view);
@@ -522,10 +526,8 @@ export function encodeRoute(route: StudioRoute, baseline?: TreeBaseline): string
   if (route.colliders) query.set("colliders", "1");
   if (route.panelHidden) query.set("panel", "hidden");
 
-  if (!route.look) {
-    for (const [path, value] of Object.entries(route.overrides)) {
-      query.set(path, value);
-    }
+  for (const [path, value] of Object.entries(route.overrides)) {
+    query.set(path, value);
   }
 
   const qs = query.toString();
@@ -542,6 +544,7 @@ export function routeFromStudioState(input: {
   communityId: string | null;
   look: string | null;
   lookSpecies?: string | null;
+  lookBaselineFamily?: Family;
   explorerIds: string[];
   explorerWeights: number[];
   twoTreesPair: readonly [string, string] | null;
@@ -582,7 +585,7 @@ export function routeFromStudioState(input: {
     wind: input.wind,
     colliders: input.colliders,
     panelHidden: input.panelHidden,
-    overrides: input.look ? {} : diffTraitOverrides(input.params, presetId),
+    overrides: diffTraitOverrides(input.params, presetId, input.look ? input.lookBaselineFamily : undefined),
   };
 }
 

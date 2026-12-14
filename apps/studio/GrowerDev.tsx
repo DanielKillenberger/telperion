@@ -25,7 +25,7 @@ import type { FrameStats, SceneRow, Submitted, TimingReport, View } from "@telpe
 import { Fit } from "./Fit";
 import { useFit } from "./fit/session";
 import { useDraft } from "./fit/draft";
-import { showing } from "@telperion/render/look";
+import { showing, type Opened } from "@telperion/render/look";
 import { Trees, useLook } from "./LookControls";
 import { Dials, Studio } from "./dials";
 import { presetToParams, toFamily } from "@telperion/render/family";
@@ -57,7 +57,7 @@ import { libraryTree, sourceTree } from "./trees";
 import { Breadcrumbs, ShareButton } from "./Breadcrumbs";
 import {
   STUDIO_TABS,
-  applyCommunityRouteOverrides,
+  applyBaselineRouteOverrides,
   buildBreadcrumbs,
   createHistorySync,
   decodeRoute,
@@ -135,6 +135,20 @@ export function GrowerDev() {
     initialLink.route.mode === "tree" && initialLink.route.communityId
       ? {
           id: initialLink.route.communityId,
+          route: initialLink.route,
+          explicit: { seed: initialLink.hasExplicitSeed, age: initialLink.hasExplicitAge },
+        }
+      : null,
+  );
+  const lookBaselineRef = useRef<{ name: string; species: string | null; params: GrowerParams } | null>(null);
+  const pendingLookRequestRef = useRef<{
+    name: string;
+    route: TreeRoute;
+    explicit: { seed: boolean; age: boolean };
+  } | null>(
+    initialLink.route.mode === "tree" && initialLink.route.look
+      ? {
+          name: initialLink.route.look,
           route: initialLink.route,
           explicit: { seed: initialLink.hasExplicitSeed, age: initialLink.hasExplicitAge },
         }
@@ -247,7 +261,7 @@ export function GrowerDev() {
     capture: stageRef.current ? read => stageRef.current!.capture(read) : undefined,
     error:buildError, busy:!ready || !!growing || two.asked !== null,
   }, setSeedText);
-  const { params: edited, setParams } = fit;
+  const { params: edited, setParams, restoreParams } = fit;
   // Preview submissions also update working. Only promote a successful
   // build to the recovery point once it belongs to the editor.
   useEffect(() => {
@@ -263,19 +277,41 @@ export function GrowerDev() {
   const exploring = tab === "Blend";
   const params = exploring ? explorer.params : edited;
   /* A look's tree onto the dials, its seed into the seed box. */
-  const applyLook = useCallback((next: GrowerParams, source?: string) => {
-    const taken = setParams(next, source);
+  const applyLook = useCallback((next: GrowerParams) => {
+    const taken = setParams(next);
     if (taken) {
       lastCommittedSeedRef.current = next.seed;
       stageRef.current?.frameNext();
     }
     return taken;
   }, [setParams]);
+  const restoreLook = useCallback((next: GrowerParams) => {
+    const taken = restoreParams(next);
+    if (taken) {
+      lastCommittedSeedRef.current = next.seed;
+      stageRef.current?.frameNext();
+    }
+    return taken;
+  }, [restoreParams]);
+  const onLookLoaded = useCallback((found: Opened) => {
+    lookBaselineRef.current = { name: found.name, species: lookSpecies, params: found.look };
+    setBaselineRev(n => n + 1);
+    const pendingReq = pendingLookRequestRef.current;
+    if (pendingReq && pendingReq.name === found.name) {
+      pendingLookRequestRef.current = null;
+      const applied = applyBaselineRouteOverrides(found.look, pendingReq.route, pendingReq.explicit);
+      if (applied.warning) setLinkError(applied.warning);
+      restoreLook(applied.params);
+    } else {
+      restoreLook({ ...found.look, seed: lookExplicitSeed ?? found.look.seed });
+    }
+  }, [lookExplicitSeed, lookSpecies, restoreLook]);
   const lookConfig = useMemo(() => ({
     name: lookName,
     species: lookSpecies,
     explicitSeed: lookExplicitSeed,
-  }), [lookName, lookSpecies, lookExplicitSeed]);
+    onLoaded: onLookLoaded,
+  }), [lookName, lookSpecies, lookExplicitSeed, onLookLoaded]);
   const look = useLook(applyLook, lookConfig);
   useEffect(() => {
     if (!communityId || loadedCommunityRef.current === communityId) return;
@@ -288,15 +324,15 @@ export function GrowerDev() {
       const pendingReq = pendingCommunityRequestRef.current;
       if (pendingReq && pendingReq.id === communityId) {
         pendingCommunityRequestRef.current = null;
-        const applied = applyCommunityRouteOverrides(result.params, pendingReq.route, pendingReq.explicit);
+        const applied = applyBaselineRouteOverrides(result.params, pendingReq.route, pendingReq.explicit);
         if (applied.warning) setLinkError(applied.warning);
-        applyLook(applied.params, "Restored from URL");
+        restoreLook(applied.params);
       } else {
-        applyLook(result.params, "Restored from URL");
+        restoreLook(result.params);
       }
     }, error => { if (!task.signal.aborted) setLinkError(error.message); });
     return () => task.abort();
-  }, [applyLook, communityId]);
+  }, [restoreLook, communityId]);
   /* Which view of the same tree is drawn. A view is a way of looking at
      a tree rather than a parameter of it, so it lives beside the dials
      rather than among the ones a preset would have to state. */
@@ -547,6 +583,8 @@ export function GrowerDev() {
     loadedCommunityRef.current = null;
     communityBaselineRef.current = null;
     pendingCommunityRequestRef.current = null;
+    lookBaselineRef.current = null;
+    pendingLookRequestRef.current = null;
     setCommunityId(null);
     setLookName(null);
     setLookSpecies(null);
@@ -642,6 +680,9 @@ export function GrowerDev() {
   );
 
   const routeWind = scene ? (scene.windStrength ?? 0) : pendingWindRef.current;
+  const activeLookBaseline = lookName && lookBaselineRef.current?.name === lookName
+    ? lookBaselineRef.current.params
+    : null;
   const route = useMemo(() => routeFromStudioState({
     params: edited,
     tab,
@@ -652,10 +693,15 @@ export function GrowerDev() {
     communityId,
     look: lookName,
     lookSpecies,
+    lookBaselineFamily: activeLookBaseline?.family,
     explorerIds: explorer.ids,
     explorerWeights: explorer.weights,
     twoTreesPair: two.asked,
-  }), [edited, tab, view, routeWind, colliders.enabled, mobile, open, communityId, lookName, lookSpecies, explorer.ids, explorer.weights, two.asked]);
+  }), [edited, tab, view, routeWind, colliders.enabled, mobile, open, communityId, lookName, lookSpecies, activeLookBaseline, explorer.ids, explorer.weights, two.asked]);
+
+  const waitingForBaseline =
+    (communityId !== null && communityBaselineRef.current?.id !== communityId) ||
+    (lookName !== null && lookBaselineRef.current?.name !== lookName);
 
   const currentRouteUrl = useMemo(() => {
     const base = communityId && communityBaselineRef.current?.id === communityId
@@ -663,10 +709,15 @@ export function GrowerDev() {
           seed: communityBaselineRef.current.params.seed,
           age: communityBaselineRef.current.params.family.age,
         }
-      : undefined;
+      : activeLookBaseline
+        ? {
+            seed: activeLookBaseline.seed,
+            age: activeLookBaseline.family.age,
+          }
+        : undefined;
     return encodeRoute(route, base);
-    // baselineRev triggers recalculation when async library baseline arrives.
-  }, [route, communityId, baselineRev]);
+    // baselineRev triggers recalculation when async library/look baseline arrives.
+  }, [route, communityId, activeLookBaseline, baselineRev]);
   const currentRouteUrlRef = useRef(currentRouteUrl);
   currentRouteUrlRef.current = currentRouteUrl;
 
@@ -683,6 +734,7 @@ export function GrowerDev() {
       navIntentRef.current = "replace";
       return;
     }
+    if (waitingForBaseline) return;
     if (seedEditingRef.current && navIntentRef.current !== "push") {
       return;
     }
@@ -690,7 +742,7 @@ export function GrowerDev() {
     const mode = navIntentRef.current;
     navIntentRef.current = "replace";
     historySyncRef.current?.commit(currentRouteUrl, mode);
-  }, [currentRouteUrl, routeTitle, popstateSeq]);
+  }, [currentRouteUrl, routeTitle, popstateSeq, waitingForBaseline]);
 
   useEffect(() => () => historySyncRef.current?.cancel(), []);
 
@@ -737,37 +789,65 @@ export function GrowerDev() {
       setTab(decoded.route.tab);
       setViewState(decoded.route.view);
       colliders.setEnabled(decoded.route.colliders);
-      setLookName(decoded.route.look);
-      setLookSpecies(decoded.route.lookSpecies);
-      setLookExplicitSeed(decoded.route.look && decoded.hasExplicitSeed ? decoded.route.seed : null);
+      const explicit = { seed: decoded.hasExplicitSeed, age: decoded.hasExplicitAge };
       if (decoded.route.communityId) {
         const targetId = decoded.route.communityId;
-        const explicit = { seed: decoded.hasExplicitSeed, age: decoded.hasExplicitAge };
+        lookBaselineRef.current = null;
+        pendingLookRequestRef.current = null;
+        setLookName(null);
+        setLookSpecies(null);
+        setLookExplicitSeed(null);
         if (communityBaselineRef.current?.id === targetId) {
           loadedCommunityRef.current = targetId;
           pendingCommunityRequestRef.current = null;
           setCommunityId(targetId);
-          const applied = applyCommunityRouteOverrides(communityBaselineRef.current.params, decoded.route, explicit);
+          const applied = applyBaselineRouteOverrides(communityBaselineRef.current.params, decoded.route, explicit);
           if (applied.warning) setLinkError(applied.warning);
-          applyLook(applied.params, "Restored from URL");
+          restoreLook(applied.params);
         } else {
           loadedCommunityRef.current = null;
           pendingCommunityRequestRef.current = { id: targetId, route: decoded.route, explicit };
           setCommunityId(targetId);
         }
-      } else {
+      } else if (decoded.route.look) {
+        const targetLook = decoded.route.look;
+        const targetSpecies = decoded.route.lookSpecies;
         loadedCommunityRef.current = null;
         communityBaselineRef.current = null;
         pendingCommunityRequestRef.current = null;
         setCommunityId(null);
-        if (!decoded.route.look) {
-          applyLook(decoded.params, "Restored from URL");
+        setLookName(targetLook);
+        setLookSpecies(targetSpecies);
+        setLookExplicitSeed(decoded.hasExplicitSeed ? decoded.route.seed : null);
+        if (
+          lookBaselineRef.current &&
+          lookBaselineRef.current.name === targetLook &&
+          lookBaselineRef.current.species === targetSpecies
+        ) {
+          pendingLookRequestRef.current = null;
+          const applied = applyBaselineRouteOverrides(lookBaselineRef.current.params, decoded.route, explicit);
+          if (applied.warning) setLinkError(applied.warning);
+          restoreLook(applied.params);
+        } else {
+          lookBaselineRef.current = null;
+          pendingLookRequestRef.current = { name: targetLook, route: decoded.route, explicit };
         }
+      } else {
+        loadedCommunityRef.current = null;
+        communityBaselineRef.current = null;
+        pendingCommunityRequestRef.current = null;
+        lookBaselineRef.current = null;
+        pendingLookRequestRef.current = null;
+        setCommunityId(null);
+        setLookName(null);
+        setLookSpecies(null);
+        setLookExplicitSeed(null);
+        restoreLook(decoded.params);
       }
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [applyLook, colliders.setEnabled, explorer.restore, mobile, setParams, two.asked, two.leave, two.syncTo]);
+  }, [colliders.setEnabled, explorer.restore, mobile, restoreLook, setParams, two.asked, two.leave, two.syncTo]);
 
   const handleBreadcrumb = useCallback((action: BreadcrumbAction) => {
     if (action.kind === "studio") {
@@ -916,6 +996,8 @@ export function GrowerDev() {
           pendingCommunityRequestRef.current = null;
           setCommunityId(null);
           if (!look.opened || showing(look.opened, next) === null) {
+            lookBaselineRef.current = null;
+            pendingLookRequestRef.current = null;
             setLookName(null);
             setLookSpecies(null);
             setLookExplicitSeed(null);
@@ -938,6 +1020,8 @@ export function GrowerDev() {
               communityBaselineRef.current = null;
               setCommunityId(null);
             }
+            lookBaselineRef.current = null;
+            pendingLookRequestRef.current = null;
             setLookName(null);
             setLookSpecies(null);
             setLookExplicitSeed(null);
@@ -951,6 +1035,8 @@ export function GrowerDev() {
           communityBaselineRef.current = null;
           pendingCommunityRequestRef.current = null;
           setCommunityId(null);
+          lookBaselineRef.current = null;
+          pendingLookRequestRef.current = null;
           setLookName(null);
           setLookSpecies(null);
           setLookExplicitSeed(null);
