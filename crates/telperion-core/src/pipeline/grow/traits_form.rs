@@ -206,7 +206,7 @@ crate::catalogue::rows! {
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Share of apical control a tree gives up toward lateral parity as
-        /// its height nears heightScale; dormant at zero.
+        /// its height nears apicalRelaxHeightM (or heightScale when zero); dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub apical_relax: f64 = "apicalRelax" "-" Bounds::closed(0.0, 1.0) => [Grow] {
             wire: 459, check: value(Site::Traits, 39, "apicalRelax"), growth: Growth::Same,
@@ -216,7 +216,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub apical_relax_height_m: f64 = "apicalRelaxHeightM" "m" Bounds::closed(0.0, 60.0) => [Grow] {
             wire: 463, check: value(Site::Traits, 40, "apicalRelaxHeightM"), growth: Growth::Same,
-            blend: Blend::Linear, dial: TRAIT,
+            blend: Blend::Coupled, dial: TRAIT,
         },
         /// Per-order attenuation of sympodial relay splitting above the trunk; dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]

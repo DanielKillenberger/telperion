@@ -170,6 +170,23 @@ impl Traits {
         }
     }
 
+    /// Sympodial relay splitting probability for a tip of branch `order` and
+    /// physiological age `pa`. Leaves the trunk (`order == 0`) untouched by
+    /// `sympodial_order_decay` and stays bit-identical when `sympodial_order_decay == 0`.
+    #[inline]
+    pub(crate) fn relay_prob(&self, h_ramp: f64, pa: f64, order: u8, mc: &ModelConstants) -> f64 {
+        if h_ramp > 0.0 && pa < mc.relay_pa_max {
+            let base = self.sympodial_abort * h_ramp * (1.0 - pa / mc.relay_pa_max);
+            if self.sympodial_order_decay > 0.0 && order > 0 {
+                base * (1.0 - self.sympodial_order_decay).powi(i32::from(order))
+            } else {
+                base
+            }
+        } else {
+            0.0
+        }
+    }
+
     /// Continuous lower-bole self-pruning multiplier on break-even cost for non-main-stem
     /// branches below `crown_clear_frac * h_tree`. Dormant (`1.0`) when `crown_clear_frac <= 0`.
     #[inline]

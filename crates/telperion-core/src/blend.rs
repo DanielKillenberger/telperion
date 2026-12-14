@@ -107,7 +107,32 @@ fn mixed(a: &Family, b: &Family, t: f64) -> Result<Family> {
         .then(|| linear(ga.max_nodes as f64, gb.max_nodes as f64, t).round() as usize);
     f.space = Space;
     f.supernatural = crate::supernatural::blend(a, b, t);
+    f.traits.form.apical_relax_height_m = apical_relax_height(a, b, t);
     Ok(f)
+}
+
+/// At zero `apical_relax_height_m` falls back to `height_scale`, so a mixed
+/// endpoint interpolates effective relaxation heights (bounded by the row's
+/// upper limit) rather than jumping from `height_scale` down near zero.
+fn apical_relax_height(a: &Family, b: &Family, t: f64) -> f64 {
+    let (ra, rb) = (
+        a.traits.form.apical_relax_height_m,
+        b.traits.form.apical_relax_height_m,
+    );
+    if ra == 0.0 && rb == 0.0 {
+        return 0.0;
+    }
+    let hi = crate::catalogue::entry("/traits/form/apicalRelaxHeightM")
+        .expect("apicalRelaxHeightM catalogue entry")
+        .info()
+        .bounds
+        .high;
+    let eff = |r: f64, hs: f64| if r > 0.0 { r } else { hs.min(hi) };
+    linear(
+        eff(ra, a.traits.form.height_scale),
+        eff(rb, b.traits.form.height_scale),
+        t,
+    )
 }
 
 /// A growth override neither row states is left to the envelope, as it was on

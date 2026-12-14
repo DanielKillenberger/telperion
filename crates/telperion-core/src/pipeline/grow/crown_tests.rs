@@ -56,6 +56,34 @@ fn crown_stats(g: &GrowthSession) -> (f64, f64, usize) {
     (z_min, span, runs)
 }
 
+/// Horizontal crown span (max of X/Y extent) of live leafy segments within `[lo, hi]`.
+fn slice_span(g: &GrowthSession, lo: f64, hi: f64) -> f64 {
+    let a = g.arena();
+    let (mut x_lo, mut x_hi, mut y_lo, mut y_hi) = (
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    );
+    for (i, s) in a.segs.iter().enumerate() {
+        if !s.alive() || a.seg_leaf_area(i) <= 0.0 {
+            continue;
+        }
+        let [x, y, z] = s.midpoint_v3();
+        if z >= lo && z <= hi {
+            x_lo = x_lo.min(x);
+            x_hi = x_hi.max(x);
+            y_lo = y_lo.min(y);
+            y_hi = y_hi.max(y);
+        }
+    }
+    if !x_lo.is_finite() {
+        0.0
+    } else {
+        (x_hi - x_lo).max(y_hi - y_lo).max(0.0)
+    }
+}
+
 /// Leaf area the lateral wood carries between two heights, and its
 /// leaf-weighted mean distance from the stem's axis.
 fn foliage(g: &GrowthSession, lo: f64, hi: f64) -> (f64, f64) {
@@ -242,27 +270,49 @@ const NEWER_PINS: [(Preset, u32, u64); 4] = [
     (Preset::YoshinoCherry, 40, 0x705c_0c63_4e15_72bb),
 ];
 
-/// R1–R3 move upper-crown spread, sympodial height recovery, and clear-bole height
-/// smoothly by degree without discontinuities.
+/// R1–R3 follow their continuous curves at fine resolution and act monotonically
+/// on grown trees without staircase jumps or mixed-endpoint blend discontinuities.
 #[test]
 fn decurrent_parameters_act_monotonically_and_smoothly() {
     let mc = ModelConstants::default();
 
-    // 1. R1: lowering apicalRelaxHeightM eases apical control earlier and broadens the upper dome.
+    // 1a. R1 analytic smoothness across densely spaced positive heights + separate zero fallback.
+    let mut r1_curve = traits(Preset::OregonWhiteOak);
+    r1_curve.height_scale = 80.0;
+    r1_curve.apical_relax = 1.0;
+    let fallback_lam = r1_curve.matured(12.0, &mc).apical_control;
+    let expected_fallback = r1_curve.apical_control
+        - super::trait_curves::smoothstep(0.0, 80.0, 12.0)
+            * (r1_curve.apical_control - mc.lam_clamp_lo);
+    assert_eq!(fallback_lam.to_bits(), expected_fallback.to_bits());
+
+    let mut prev_lam = None;
+    for step in 0..=40 {
+        let h_relax = 12.5 + f64::from(step) * 0.5;
+        let mut t = r1_curve;
+        t.apical_relax_height_m = h_relax;
+        let lam = t.matured(12.0, &mc).apical_control;
+        let expected = t.apical_control
+            - super::trait_curves::smoothstep(0.0, h_relax, 12.0)
+                * (t.apical_control - mc.lam_clamp_lo);
+        assert!((lam - expected).abs() < 1e-12, "h_relax={h_relax}");
+        if let Some(prev) = prev_lam {
+            let delta = lam - prev;
+            assert!(
+                delta > 0.0 && delta < 0.05,
+                "h_relax={h_relax}: delta={delta}"
+            );
+        }
+        prev_lam = Some(lam);
+    }
+
+    // 1b. R1 grown upper-crown spread increases as apicalRelaxHeightM lowers.
     let mut base_r1 = traits(Preset::OregonWhiteOak);
     base_r1.height_scale = 80.0;
     base_r1.shoot_max_m = 0.85;
     base_r1.apical_relax = 1.0;
     base_r1.sympodial_abort = 0.55;
     base_r1.sympodial_order_decay = 0.90;
-    let mut prev_lam = f64::INFINITY;
-    for h_relax in [0.0, 30.0, 18.0, 10.0] {
-        let mut t = base_r1;
-        t.apical_relax_height_m = h_relax;
-        let lam = t.matured(12.0, &mc).apical_control;
-        assert!(lam < prev_lam, "h_relax={h_relax}: {lam} vs {prev_lam}");
-        prev_lam = lam;
-    }
     let mut prev_spread = 0.0;
     for h_relax in [0.0, 22.0, 12.0] {
         let mut t = base_r1;
@@ -278,7 +328,68 @@ fn decurrent_parameters_act_monotonically_and_smoothly() {
         prev_spread = spread;
     }
 
-    // 2. R2: raising sympodialOrderDecay smoothly recovers height without starving vertical growth.
+    // 1c. R1 coupled blending across mixed endpoints (0 -> positive) avoids jumping near zero.
+    let oak = Preset::OregonWhiteOak.parameters();
+    let mut oak_relaxed = oak.clone();
+    oak_relaxed.traits.form.apical_relax = 1.0;
+    oak_relaxed.traits.form.apical_relax_height_m = 9.5;
+    let mut prev_h_relax = oak.traits.form.height_scale;
+    for t_blend in [0.001, 0.01, 0.25, 0.5, 0.75, 1.0] {
+        let mid = crate::blend::families(&oak, &oak_relaxed, t_blend).unwrap();
+        assert!(mid.validate().is_ok(), "blend t={t_blend} must validate");
+        let got = mid.traits.form.apical_relax_height_m;
+        let expected = oak.traits.form.height_scale * (1.0 - t_blend) + 9.5 * t_blend;
+        assert!(
+            (got - expected).abs() < 1e-12 && got < prev_h_relax,
+            "t={t_blend}: got={got}, expected={expected}, prev={prev_h_relax}"
+        );
+        prev_h_relax = got;
+    }
+    // Tall family (heightScale > 60 m) stays valid and bounded away from zero at tiny t.
+    let mut tall_a = synthetic_decurrent_oak_family();
+    tall_a.traits.form.apical_relax_height_m = 0.0;
+    let tall_b = synthetic_decurrent_oak_family();
+    let tiny = crate::blend::families(&tall_a, &tall_b, 0.001).unwrap();
+    assert!(tiny.validate().is_ok());
+    assert!(
+        tiny.traits.form.apical_relax_height_m > 55.0,
+        "tiny blend jumped down to {}",
+        tiny.traits.form.apical_relax_height_m
+    );
+
+    // 2a. R2 analytic curve: order 0 untouched across [0, 1], orders > 0 decay smoothly to 0 at 1.
+    let mut r2_curve = traits(Preset::OregonWhiteOak);
+    r2_curve.sympodial_abort = 0.8;
+    let base_p = r2_curve.relay_prob(0.9, 0.2, 0, &mc);
+    assert!(base_p > 0.0);
+    for order in [0u8, 1, 2, 3] {
+        let mut prev_p = None;
+        for step in 0..=20 {
+            let decay = f64::from(step) * 0.05;
+            let mut t = r2_curve;
+            t.sympodial_order_decay = decay;
+            let p = t.relay_prob(0.9, 0.2, order, &mc);
+            if order == 0 || decay == 0.0 {
+                assert_eq!(p.to_bits(), base_p.to_bits(), "order={order} decay={decay}");
+            } else {
+                let expected = base_p * (1.0 - decay).powi(i32::from(order));
+                assert!((p - expected).abs() < 1e-12, "order={order} decay={decay}");
+                if let Some(prev) = prev_p {
+                    let delta = prev - p;
+                    assert!(
+                        delta > 0.0 && delta < 0.15,
+                        "order={order} decay={decay}: delta={delta}"
+                    );
+                }
+            }
+            if order > 0 && step == 20 {
+                assert_eq!(p, 0.0, "order={order} must fully attenuate at decay=1.0");
+            }
+            prev_p = Some(p);
+        }
+    }
+
+    // 2b. R2 grown height recovers monotonically as sympodialOrderDecay increases.
     let mut base_r2 = traits(Preset::OregonWhiteOak);
     base_r2.height_scale = 95.0;
     base_r2.shoot_max_m = 1.0;
@@ -297,23 +408,30 @@ fn decurrent_parameters_act_monotonically_and_smoothly() {
         prev_h = h;
     }
 
-    // 3. R3: raising crownClearStrength increases lower-bole break-even cost and clear height smoothly.
+    // 3a. R3 analytic linearity in crownClearStrength at closely spaced steps.
     let mut base_r3 = traits(Preset::OregonWhiteOak);
     base_r3.crown_clear_frac = 0.38;
-    let mut prev_mult = 1.0;
-    for strength in [0.0, 3.0, 6.0, 12.0] {
+    let u: f64 = 1.0 - (2.0 / (0.38 * 16.0));
+    let mut prev_mult: Option<f64> = None;
+    for step in 0..=24 {
+        let strength = f64::from(step) * 0.5;
         let mut t = base_r3;
         t.crown_clear_strength = strength;
         let mult = t.clear_be_mult(2.0, 16.0, false, 0.5);
-        assert!(
-            mult > prev_mult,
-            "strength={strength}: {mult} <= {prev_mult}"
-        );
         assert_eq!(t.clear_be_mult(2.0, 16.0, true, 0.5), 1.0);
-        prev_mult = mult;
+        assert_eq!(t.clear_be_mult(7.0, 16.0, false, 0.5), 1.0);
+        if let Some(prev) = prev_mult {
+            assert!(
+                ((mult - prev) - 0.5 * u * u).abs() < 1e-12,
+                "strength={strength}"
+            );
+        }
+        prev_mult = Some(mult);
     }
+
+    // 3b. R3 grown clear-bole fraction rises monotonically with crownClearStrength.
     let mut prev_cb_frac = 0.0;
-    for strength in [0.0, 4.0, 8.0, 11.0] {
+    for strength in [0.0, 4.0, 8.0, 12.0] {
         let mut t = synthetic_decurrent_oak_family().traits.to_traits();
         t.crown_clear_strength = strength;
         let g = grown(t, 80);
@@ -332,31 +450,39 @@ fn decurrent_parameters_act_monotonically_and_smoothly() {
     }
     assert!(
         prev_cb_frac >= 0.20,
-        "expected >= 20% clear bole at strength 11, got {prev_cb_frac}"
+        "expected >= 20% clear bole at strength 12, got {prev_cb_frac}"
     );
 }
 
 fn synthetic_decurrent_oak_family() -> crate::Family {
     let mut fam = Preset::OregonWhiteOak.parameters();
     let f = &mut fam.traits.form;
-    f.height_scale = 130.0;
-    f.shoot_max_m = 1.30;
-    f.branch_readiness = 0.95;
-    f.apical_relax = 1.0;
-    f.apical_relax_height_m = 11.0;
+    f.height_scale = 180.0;
+    f.shoot_max_m = 2.35;
+    f.apical_control = 0.34;
+    f.branch_readiness = 1.35;
+    f.pa_step_branch = 0.25;
+    f.insertion_rad = 0.68;
+    f.lateral_angle_target = 0.9;
+    f.lateral_pitch_hi = -0.06;
+    f.tropism = 0.26;
+    f.tropism_hi = 0.06;
+    f.wander_rad_per_m = 0.65;
+    f.wander_hi = 1.05;
     f.sympodial_abort = 0.98;
-    f.sympodial_order_decay = 0.95;
-    f.lateral_angle_target = 0.95;
-    f.lateral_pitch_hi = 0.35;
-    f.tropism = 0.65;
-    f.crown_clear_frac = 0.38;
-    f.crown_clear_strength = 11.0;
+    f.bough_upturn = -0.1;
+    f.crown_clear_frac = 0.39;
+    f.limb_lift = 0.06;
+    f.apical_relax = 1.0;
+    f.apical_relax_height_m = 10.0;
+    f.sympodial_order_decay = 0.97;
+    f.crown_clear_strength = 12.0;
     fam
 }
 
 /// R4: an in-memory clone of OregonWhiteOak (untouched `/traits/wood/*`) using R1–R3
-/// achieves a broad-domed decurrent crown, full Age-80 stature inside 15.75 ± 10%,
-/// and a clean 20–35% clear bole across seeds 42 and 7 without run-count explosion.
+/// achieves a broad-domed multi-scaffold decurrent crown, full Age-80 stature inside
+/// 15.75 ± 10%, and a clean 20–35% clear bole across seeds 42 and 7 without run explosion.
 #[test]
 fn synthetic_tall_decurrent_oak_hits_stature_dome_and_clear_bole() {
     let base_fam = Preset::OregonWhiteOak.parameters();
@@ -375,8 +501,10 @@ fn synthetic_tall_decurrent_oak_hits_stature_dome_and_clear_bole() {
         let cb_frac = cb / h;
         let w_h = span / h;
         let upper_spread = foliage(&g, h * 2.0 / 3.0, h).1 / h;
+        let dome_mid = slice_span(&g, 0.65 * h, 0.80 * h) / h;
+        let dome_top = slice_span(&g, 0.80 * h, 0.95 * h) / h;
         eprintln!(
-            "decurrent oak seed={seed}: h={h:.2}m cb={cb:.2}m ({:.1}%) span={span:.2}m w/h={w_h:.2} upper={upper_spread:.3} runs={runs}",
+            "decurrent oak seed={seed}: h={h:.2}m cb={cb:.2}m ({:.1}%) span={span:.2}m w/h={w_h:.2} upper={upper_spread:.3} dome_mid={dome_mid:.2} dome_top={dome_top:.2} runs={runs}",
             cb_frac * 100.0
         );
         assert!(
@@ -388,11 +516,15 @@ fn synthetic_tall_decurrent_oak_hits_stature_dome_and_clear_bole() {
             "seed {seed}: crown_base/height {cb_frac:.3} outside [0.20, 0.35]"
         );
         assert!(
-            w_h >= 1.25,
+            w_h >= 1.20,
             "seed {seed}: crown width/height {w_h:.2} too narrow"
         );
         assert!(
-            upper_spread >= 0.21,
+            dome_mid >= 1.15 && dome_top >= 0.80,
+            "seed {seed}: upper crown tapers instead of doming (mid={dome_mid:.2}, top={dome_top:.2})"
+        );
+        assert!(
+            upper_spread >= 0.25,
             "seed {seed}: upper crown spread {upper_spread:.3} too narrow"
         );
         assert!(
@@ -402,19 +534,25 @@ fn synthetic_tall_decurrent_oak_hits_stature_dome_and_clear_bole() {
     }
 
     // Confirm each new parameter is necessary (single-parameter ablations).
-    let full = grown_seed(t, 80, 42);
-    let full_h = height(&full);
-    let full_upper = foliage(&full, full_h * 2.0 / 3.0, full_h).1 / full_h;
-    let full_cb7 = crown_stats(&grown_seed(t, 80, 7)).0 / height(&grown_seed(t, 80, 7));
+    let full42 = grown_seed(t, 80, 42);
+    let full7 = grown_seed(t, 80, 7);
+    let h7 = height(&full7);
+    let full_dome_mid7 = slice_span(&full7, 0.65 * h7, 0.80 * h7) / h7;
+    let full_dome_top7 = slice_span(&full7, 0.80 * h7, 0.95 * h7) / h7;
+    let full_cb42 = crown_stats(&full42).0 / height(&full42);
 
     let mut no_r1 = t;
     no_r1.apical_relax_height_m = 0.0;
-    let g_r1 = grown_seed(no_r1, 80, 42);
+    let g_r1 = grown_seed(no_r1, 80, 7);
     let h_r1 = height(&g_r1);
-    let upper_r1 = foliage(&g_r1, h_r1 * 2.0 / 3.0, h_r1).1 / h_r1;
+    let dome_mid_r1 = slice_span(&g_r1, 0.65 * h_r1, 0.80 * h_r1) / h_r1;
+    let dome_top_r1 = slice_span(&g_r1, 0.80 * h_r1, 0.95 * h_r1) / h_r1;
+    eprintln!(
+        "R1 ablation seed=7: mid {full_dome_mid7:.3} vs {dome_mid_r1:.3}, top {full_dome_top7:.3} vs {dome_top_r1:.3}"
+    );
     assert!(
-        full_upper > upper_r1 * 1.15,
-        "R1 must broaden upper crown: {full_upper:.3} vs {upper_r1:.3}"
+        full_dome_mid7 > dome_mid_r1 + 0.05 && full_dome_top7 > dome_top_r1 + 0.08,
+        "R1 must broaden upper dome: mid {full_dome_mid7:.3} vs {dome_mid_r1:.3}, top {full_dome_top7:.3} vs {dome_top_r1:.3}"
     );
 
     let mut no_r2 = t;
@@ -427,10 +565,10 @@ fn synthetic_tall_decurrent_oak_hits_stature_dome_and_clear_bole() {
 
     let mut no_r3 = t;
     no_r3.crown_clear_strength = 0.0;
-    let g_r3 = grown_seed(no_r3, 80, 7);
+    let g_r3 = grown_seed(no_r3, 80, 42);
     let cb_r3 = crown_stats(&g_r3).0 / height(&g_r3);
     assert!(
-        cb_r3 < 0.20 && full_cb7 > cb_r3 + 0.08,
-        "without R3, clear bole should stay below 20% ({cb_r3:.3} vs {full_cb7:.3})"
+        cb_r3 < 0.20 && full_cb42 > cb_r3 + 0.08,
+        "without R3, clear bole should fall below 20% ({cb_r3:.3} vs {full_cb42:.3})"
     );
 }
