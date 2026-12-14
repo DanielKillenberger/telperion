@@ -50,6 +50,109 @@ pub(super) fn ease_turn(from: V3, to: V3, ds: f64) -> V3 {
     unit_or(rodrigues(from, scale(axis, 1.0 / across), eased), to)
 }
 
+/// The lowest a shoot grows over the ground, in metres.
+const CLEARANCE: f64 = 0.22;
+/// The radius a falling shoot levels off at over the ground, in metres: a
+/// fifth wider than the tightest wood bends, so the turn is always there.
+const LEVEL_RADIUS: f64 = 1.2 / TURN_RATE;
+
+/// The heading an internode of length `ds` takes from `origin` when it
+/// wants `to` after `from`: `to` itself, unless that falls steeper than
+/// the shoot can still level off from over `CLEARANCE`. Then it is lifted
+/// to the steepest slope that can, and swung towards `from` until the
+/// turn is within `TURN_RATE`. The slope allowed grows smoothly to plumb
+/// a radius and an internode over the clearance, where this is dormant.
+pub(super) fn level_off(origin: V3, from: V3, to: V3, ds: f64) -> V3 {
+    let height = origin[2] - CLEARANCE;
+    let reach = LEVEL_RADIUS.hypot_fixed(ds);
+    if height >= LEVEL_RADIUS + ds {
+        return to;
+    }
+    // The slope whose level-off arc, begun at this internode's end, just
+    // touches the clearance. Under it the shoot rises as steeply as an arc.
+    let x = ((height - LEVEL_RADIUS) / reach).max(-1.0);
+    let floor_z = -(LEVEL_RADIUS * (1.0 - x * x).sqrt() + ds * x) / reach;
+    if to[2] >= floor_z {
+        return to;
+    }
+    let flat = (1.0 - floor_z * floor_z).sqrt();
+    let level = |v: V3| {
+        let xy = v[0].hypot_fixed(v[1]);
+        (xy > 1e-9).then(|| [v[0] / xy, v[1] / xy])
+    };
+    let wanted = level(to).or(level(from)).unwrap_or([1.0, 0.0]);
+    let came = level(from).unwrap_or(wanted);
+    // How near `from`'s azimuth the lifted heading must stay to turn no
+    // more than wood does: the cosine of the most they may differ by.
+    let from_xy = from[0].hypot_fixed(from[1]) * flat;
+    let near = if from_xy > 1e-9 {
+        ((TURN_RATE * ds).cos_fixed() - floor_z * from[2]) / from_xy
+    } else {
+        -1.0
+    };
+    let [ax, ay] = if wanted[0] * came[0] + wanted[1] * came[1] >= near {
+        wanted
+    } else if near >= 1.0 {
+        came
+    } else {
+        let side = (came[0] * wanted[1] - came[1] * wanted[0]).signum();
+        let (cos, sin) = (near, side * (1.0 - near * near).sqrt());
+        [came[0] * cos - came[1] * sin, came[0] * sin + came[1] * cos]
+    };
+    [ax * flat, ay * flat, floor_z]
+}
+
+/// How long a tree keeps a leaf, from 0 at one season to 1 at five years:
+/// the share of a needled tree's rule its shoots are laid by.
+#[inline]
+pub(super) fn leaf_persistence(traits: &Traits) -> f64 {
+    ((traits.leaf_years - 1.0) / 4.0).clamp(0.0, 1.0)
+}
+
+/// The internode a fork is laid at, in metres: 17 cm, longer on a tree
+/// that keeps its leaves for years, whose rigid sprays need the length
+/// under them.
+#[inline]
+fn fork_internode(traits: &Traits) -> f64 {
+    0.17 + 0.165 * leaf_persistence(traits)
+}
+
+/// The internode a shoot off a limb is laid at, in metres: a fork's, and
+/// longer on a long whip.
+#[inline]
+pub(super) fn internode(traits: &Traits) -> f64 {
+    fork_internode(traits) + 0.2 * (traits.twig_reach_m - 0.80).max(0.0)
+}
+
+/// The internodes a fork of length `len` is laid with: its shoot's, and
+/// two as soon as each would still carry its spray. That is from 0.88 of
+/// a fork's internode where leaves seat anywhere along it, to 1.05 under
+/// the rigid sprays of a tree that keeps its needles.
+#[inline]
+pub(super) fn fork_internodes(traits: &Traits, len: f64) -> usize {
+    let round = 0.62 - 0.17 * leaf_persistence(traits);
+    let jointed = ((len / fork_internode(traits) + round).round() as usize).min(2);
+    ((len / internode(traits) + round).round() as usize)
+        .max(jointed)
+        .max(1)
+}
+
+/// The share either side of their mean a shoot's internodes lengthen by
+/// from its base to its tip, so it curves most where it is stoutest and
+/// its outer sprays keep their length. Long-lived needled shoots stay even.
+#[inline]
+pub(super) fn lengthening(traits: &Traits) -> f64 {
+    0.25 * (1.0 - leaf_persistence(traits))
+}
+
+/// The shortest internode a shoot of three or more is laid with, in
+/// metres: the first of a fork rounded down to its count. A rigid spray
+/// is sized to it (`spray::shootlet_spacing`).
+#[inline]
+pub(super) fn shortest_internode(traits: &Traits) -> f64 {
+    fork_internode(traits) * (5.0 / 6.0) * (1.0 - lengthening(traits))
+}
+
 /// A shoot's own arch from its draw `u` in `[0, 1)`: to either side, and
 /// never under two fifths of the most, so no shoot is drawn ruler straight.
 #[inline]
@@ -178,4 +281,56 @@ pub(super) fn steer_step(
     let zig_dir = unit_or(add(scale(s_side, lat_comp), scale(s_up, vert_comp)), s_side);
     let step_dir = unit_or(add(next_spine, scale(zig_dir, symp_amp)), next_spine);
     (next_spine, step_dir)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn turn(a: V3, b: V3) -> f64 {
+        norm(cross(a, b)).atan2(dot(a, b))
+    }
+
+    /// A shoot that wants to fall plumb while it swings round, laid at
+    /// internodes from 6 to 50 cm, comes down to the clearance and runs
+    /// along it. No internode turns more than wood does, none ends under
+    /// the clearance, and the rule is dormant until the ground is near.
+    #[test]
+    fn a_falling_shoot_levels_off_over_the_ground_without_folding() {
+        for ds in [0.06, 0.17, 0.3, 0.5] {
+            let (mut p, mut d) = ([0.0, 0.0, 3.0], unit_or([1.0, 0.0, -0.2], [1.0, 0.0, 0.0]));
+            let mut lowest = f64::INFINITY;
+            for k in 0..120 {
+                let swing = 0.9 * f64::from(k);
+                let want = unit_or([swing.cos(), swing.sin(), -3.0], d);
+                let eased = ease_turn(d, want, ds);
+                let next = level_off(p, d, eased, ds);
+                if p[2] - CLEARANCE >= LEVEL_RADIUS + ds {
+                    assert_eq!(next, eased, "dormant {:.2} m up", p[2]);
+                }
+                assert!((norm(next) - 1.0).abs() < 1e-12);
+                assert!(
+                    turn(d, next) <= TURN_RATE * ds + 1e-9,
+                    "an internode of {ds} m turns {:.1} deg at {:.3} m up",
+                    turn(d, next).to_degrees(),
+                    p[2]
+                );
+                p = add(p, scale(next, ds));
+                d = next;
+                assert!(p[2] >= CLEARANCE - 1e-9, "{ds} m: ends at {:.4} m", p[2]);
+                lowest = lowest.min(p[2]);
+            }
+            assert!(lowest < CLEARANCE + 0.03, "{ds} m: stays {lowest:.3} m up");
+        }
+    }
+
+    /// The slope allowed opens to plumb as the dormant height is reached:
+    /// no step in a shoot's heading where the rule wakes.
+    #[test]
+    fn levelling_off_wakes_without_a_step() {
+        let (ds, down) = (0.2, [0.0, 0.0, -1.0]);
+        let from = unit_or([0.3, 0.0, -1.0], down);
+        let woken = [0.0, 0.0, CLEARANCE + LEVEL_RADIUS + ds - 1e-6];
+        assert!(turn(level_off(woken, from, down, ds), down) < 2e-3);
+    }
 }

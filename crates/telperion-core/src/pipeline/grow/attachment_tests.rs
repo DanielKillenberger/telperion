@@ -251,11 +251,19 @@ fn every_span_is_a_straight_stretch_of_wood_and_forks_share_nodes() {
                     let tip = &tree.nodes[span.node as usize];
                     assert_eq!(tip.kind, NodeKind::Twig);
                     let base = &tree.nodes[tip.parent.unwrap() as usize];
-                    if base.branch != tip.branch && base.kind == NodeKind::Twig {
+                    // A fork's first internode is bare where leaves fall
+                    // each year, so a fork is known by where its shoot
+                    // starts, whichever of its internodes this span is: at
+                    // a node of its bearer's own shoot, with no second
+                    // node laid there.
+                    let first = &tree.nodes[tip.branch as usize];
+                    let seat = &tree.nodes[first.parent.unwrap() as usize];
+                    if seat.kind == NodeKind::Twig {
                         forks += 1;
-                        assert_eq!(span.node, tip.branch);
+                        assert_ne!(seat.branch, tip.branch);
+                        assert_ne!(seat.position, first.position);
                         assert_eq!(
-                            tree.nodes[base.branch as usize].parent,
+                            tree.nodes[seat.branch as usize].parent,
                             Some(bearer.node_idx as u32)
                         );
                     }
@@ -335,8 +343,11 @@ fn reduced_spruce_keeps_the_crown_density_before_prefix_thinning() {
             let coarse = draw(0.014, 1.).len() as f64;
             let thinned = draw(0.014, 0.3);
             let implied = thinned.len() as f64 / f64::from(thinned.source_prefix);
+            // The prefix is an `f32`: its rounding moves the count it
+            // implies by up to a part in 2^23, past 0.01 from 84,000 on.
+            let rounding = coarse * f64::from(f32::EPSILON);
             assert!(
-                (implied - coarse).abs() < 0.01,
+                (implied - coarse).abs() < rounding.max(0.01),
                 "reach {reach} fork {fork} age {age}: {implied} vs {coarse}"
             );
             assert!(

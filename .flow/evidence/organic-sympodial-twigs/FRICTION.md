@@ -15,3 +15,7 @@ Two hook shapes in the oak macro cost about 30 minutes to trace to one gently cu
 ## 14 Dec 2026, the guard hook refuses to restore a file from a ref
 
 `git checkout <ref> -- <path>` and `git show <ref>:<path> > <path>` are both refused by the `dcg` hook, also for a tracked file with no uncommitted change. Restoring `attachment_tests.rs` to the base meant editing the hunk back by hand, and building the base meant a second worktree. About 10 minutes. This is the owner's machine setup, reported here and not specced.
+
+## 14 Dec 2026, 23:10: the shared gallery directory was overwritten by another session
+
+Doing: copying the round-1 stills aside before re-rendering after the review fixes. What hindered: the oak macro in `/tmp/telperion-gallery/organic-sympodial-twigs/after/` was no longer the still rendered at 22:27 (the sheet built from it at 22:27:50 shows this build, smooth shoots at this build's camera); it showed crisp joints from another camera. Three other worktrees hold twig branches (`feat/organic-sympodial-twigs`, `-2`, `preview/twigs-and-photoreal-bark`) and Antigravity processes were running, so another session most likely renders to the same path. Cost: about 10 minutes of tracing with checksums. What would remove it: a gallery directory per branch or session (`/tmp/telperion-gallery/<spec>/<branch>/`), or the brief naming a path no other run uses. Until then this build keeps a private copy with checksums (`/tmp/twigs3/after-r2/`, `/tmp/twigs3/after-r2.md5`) and re-checks the shared directory before reporting.

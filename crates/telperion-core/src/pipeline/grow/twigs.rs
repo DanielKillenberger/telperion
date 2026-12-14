@@ -11,7 +11,10 @@ use super::rng::{
 };
 use super::sag::SaggedPose;
 use super::traits::{ModelConstants, Traits};
-use super::twig_steer::{arch, ease_turn, steer_step, ShootMotion};
+use super::twig_steer::{
+    arch, ease_turn, fork_internodes, internode, leaf_persistence, lengthening, level_off,
+    steer_step, ShootMotion,
+};
 use crate::math::{Transcendental, Vec3};
 use crate::tree::{Bloom, BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree};
 use crate::{Error, Result};
@@ -68,38 +71,6 @@ fn flare(own: f64, bearer: f64) -> f64 {
         (own * bearer).sqrt().min(1.5 * own)
     } else {
         own
-    }
-}
-
-/// Keep synthesized fine twigs above the ground clearance plane (`z >= 0.22 m`
-/// so hanging foliage stays above `y = 0`) by smoothly tilting `dir` upward
-/// while preserving exact segment length. Strictly dormant when `next[2] >= 0.22`.
-#[inline]
-fn keep_above_ground(origin: V3, dir: V3, step: f64) -> (V3, V3) {
-    let next = add(origin, scale(dir, step));
-    let clearance = 0.22;
-    let below = step > 1e-9 && next[2] < clearance;
-    if below {
-        let raw_z = (clearance - origin[2]) / step;
-        let need_z = if raw_z < -0.95 {
-            -0.95
-        } else if raw_z > 0.95 {
-            0.95
-        } else {
-            raw_z
-        };
-        let xy_sq = 1.0 - need_z * need_z;
-        let xy = if xy_sq > 0.0 { xy_sq.sqrt() } else { 0.0 };
-        let cur_xy = dir[0].hypot_fixed(dir[1]);
-        let lifted = if cur_xy > 1e-9 {
-            [dir[0] * (xy / cur_xy), dir[1] * (xy / cur_xy), need_z]
-        } else {
-            [xy, 0.0, need_z]
-        };
-        let d_u = unit_or(lifted, [0.0, 0.0, 1.0]);
-        (d_u, add(origin, scale(d_u, step)))
-    } else {
-        (dir, next)
     }
 }
 
@@ -538,18 +509,7 @@ pub fn append_carried_twigs(
         // would admit a shootlet too long for either natural internode.
         let long = traits.twig_reach_m >= COARSE_COLLAPSE_REACH;
         let coarse = floor > r0 && long;
-        // The internode a shoot is laid at: 17 cm, longer on a long whip and
-        // on a needled shoot, whose rigid sprays need the length under them.
-        let reach_extra = if traits.twig_reach_m > 0.80 {
-            traits.twig_reach_m - 0.80
-        } else {
-            0.0
-        };
-        let step_length = 0.17 + 0.2 * reach_extra + 0.165 * evergreen;
-        // Internodes lengthen from a shoot's base to its tip, a quarter
-        // either side of their mean, so it curves most where it is stoutest
-        // and its outer sprays keep their length. Needled shoots stay even.
-        let lengthening = 0.25 * (1.0 - evergreen);
+        let (step_length, lengthening) = (internode(traits), lengthening(traits));
         let shoot_planarity = p_eff.max(traits.twig_plagiotropy);
         let wander_s = traits.wander_at(s.pa);
         for tw in 0..n_twigs {
@@ -688,9 +648,9 @@ pub fn append_carried_twigs(
                     motion,
                     recoil_sgn,
                 );
-                let (d_cl, p_next) = keep_above_ground(p, ease_turn(d, d_raw, ds), ds);
+                d = level_off(p, d, ease_turn(d, d_raw, ds), ds);
+                let p_next = add(p, scale(d, ds));
                 spine = next_spine;
-                d = d_cl;
                 // Wood thins with its distance from the collar, never thickens.
                 let r_target = r0 * fork_taper / (1.0 + sf * len / TAPER_LENGTH);
                 let r_st = r_target.min(prev_r).max(r_floor);
@@ -777,7 +737,7 @@ pub fn append_carried_twigs(
                             ),
                             d_main,
                         );
-                        let sub_steps = ((sub_len / step_length + 0.25).round() as usize).max(1);
+                        let sub_steps = fork_internodes(traits, sub_len);
                         let sub_mean_ds = sub_len / (sub_steps as f64);
                         let sub_sweep = 1.1 + 0.9 * sub_wander + 0.5 * traits.sympodial_abort;
                         let sub_motion = ShootMotion {
@@ -819,8 +779,9 @@ pub fn append_carried_twigs(
                                 sub_motion,
                                 0.0,
                             );
-                            let (sd_next, sp_next) =
-                                keep_above_ground(sp, ease_turn(s_dir, sd_raw, sub_ds), sub_ds);
+                            let sd_next =
+                                level_off(sp, s_dir, ease_turn(s_dir, sd_raw, sub_ds), sub_ds);
+                            let sp_next = add(sp, scale(sd_next, sub_ds));
                             s_dir = sd_next;
                             s_spine = next_s_spine;
                             let sr_raw = sr0 / (1.0 + ssf * sub_len / TAPER_LENGTH);
@@ -840,7 +801,15 @@ pub fn append_carried_twigs(
                             sk,
                             if floor > sr0 { 0.0 } else { tip_bloom },
                             &mut leaf_spans,
-                            1.0,
+                            // A fork's first internode is its shortest, and
+                            // bare where the leaves fall each year, as the
+                            // base of a shoot is. Kept needles clothe it,
+                            // and alone it bears.
+                            if sub_steps > 1 {
+                                leaf_persistence(traits)
+                            } else {
+                                1.0
+                            },
                             &mut fork_seats,
                         )?;
                     }

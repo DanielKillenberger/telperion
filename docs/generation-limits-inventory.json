@@ -2856,10 +2856,40 @@
     "reason": "A bend is laid as at least its two ends, where the wood leaves one straight internode and meets the next; more nodes follow the turn (organic-sympodial-twigs R1)."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
     "site": ". max ( 1 )",
     "classification": "algorithm",
     "reason": "A fork is laid as at least one internode; the count above that follows its length with no ceiling (organic-sympodial-twigs R2)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". min ( 2 )",
+    "classification": "algorithm",
+    "reason": "Whether a fork is long enough for a joint is asked at the internode of a shoot on no whip; the answer is one or two, and the count above two follows the fork's length at its own internode with no ceiling (organic-sympodial-twigs R2)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Leaf persistence is a share: 0 where a leaf lives one season, 1 from five years; it blends two internode rules by degree and limits no growth (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Only the reach past 0.80 m lengthens a whip's internodes; shorter reaches add nothing (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". max ( - 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Under the ground clearance a shoot rises no steeper than its level-off arc; the square root beside it needs the ratio inside the unit interval (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": "if to [ 2 ] > = floor_z {",
+    "classification": "algorithm",
+    "reason": "A heading that already falls no steeper than the shoot can level off from is kept; the slope allowed opens continuously to plumb where the rule goes dormant (organic-sympodial-twigs R1)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",

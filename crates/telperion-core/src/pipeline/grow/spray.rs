@@ -97,9 +97,10 @@ pub(super) fn append_transformed_aniso(
 }
 
 /// Short primary twigs have two internodes and vary down to roughly
-/// half the authored reach. Size the shared shoot for those shorter axes.
+/// half the authored reach, and longer ones are laid no shorter than
+/// their shortest internode. Size the shared shoot for those shorter axes.
 pub(super) fn shootlet_spacing(traits: &Traits) -> f64 {
-    traits.twig_reach_m * 0.25
+    (traits.twig_reach_m * 0.25).min(super::twig_steer::shortest_internode(traits))
 }
 
 fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, f64) {
