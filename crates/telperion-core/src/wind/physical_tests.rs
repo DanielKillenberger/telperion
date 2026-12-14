@@ -576,6 +576,84 @@ fn isolate_limbs_detaches_subtree_from_hidden_ancestors() {
         );
     }
 
+    // Exact S4 repro (collar & stump cut alignment):
+    // (a) Limb 2 struck at s=0 emits adjusted effective chord_s matching cut_point; a contact
+    //     placed behind the emitted cut plane produces 0.0 deg bend on the isolated piece.
+    let mut s_l2 = solver_for(&m14);
+    let r_l2 = s_l2.limb_section(2, 0.0).unwrap().radius;
+    s_l2.apply_strike(2, 0.0, [0.0, -1.0, 0.0], 20.0, r_l2 * 3.0)
+        .unwrap();
+    let ev_l2 = &s_l2.take_fractures()[0];
+    assert!(ev_l2.chord_s > 0.0, "collar cut must emit adjusted chord_s");
+    let mut det_l2 = solver_for(&m14);
+    det_l2
+        .isolate_limbs(&ev_l2.severed_limbs, Some((2, ev_l2.chord_s)))
+        .unwrap();
+    let piv2 = det_l2.limb_info(2).unwrap().pivot;
+    let piv_err = ((piv2[0] - ev_l2.cut_point[0]).powi(2)
+        + (piv2[1] - ev_l2.cut_point[1]).powi(2)
+        + (piv2[2] - ev_l2.cut_point[2]).powi(2))
+    .sqrt();
+    assert!(
+        piv_err < 1e-4,
+        "isolated collar pivot must match emitted cut_point (err={piv_err})"
+    );
+    let orig_base2 = s_l2.limb_section(2, 0.01).unwrap().position;
+    det_l2.set_contacts(&[super::Contact::new(orig_base2, 0.02, [0.0, 5.0, 0.0]).unwrap()]);
+    for step in 1..=60 {
+        det_l2.advance(step as f32 / 60.0, 0.0, 0.0, 0.0);
+    }
+    assert_eq!(bend_angle_deg(&det_l2.poses()[2]), 0.0);
+
+    // (b) Trunk 0 struck at s=0 lifts effective chord_s to the 0.15 m stump plane.
+    let mut s_t0 = solver_for(&m14);
+    let r_t0 = s_t0.limb_section(0, 0.0).unwrap().radius;
+    s_t0.apply_strike(0, 0.0, [1.0, 0.0, 0.0], 60.0, r_t0 * 3.0)
+        .unwrap();
+    let ev_t0 = &s_t0.take_fractures()[0];
+    assert!(ev_t0.chord_s > 0.0 && ev_t0.cut_point[1] >= 0.15);
+    let mut det_t0 = solver_for(&m14);
+    det_t0
+        .isolate_limbs(&ev_t0.severed_limbs, Some((0, ev_t0.chord_s)))
+        .unwrap();
+    assert!(
+        (det_t0.limb_info(0).unwrap().pivot[1] - ev_t0.cut_point[1]).abs() < 1e-4,
+        "felled trunk pivot must start right at the stump cut plane"
+    );
+
+    // Exact S18 repro: isolating trunk 0 at s=0.6 must clear negative ground-anchor pose marker
+    // so parent.deform(child.pivot) matches child.base_world exactly after 90 wind frames.
+    let mut s_t60 = solver_for(&m14);
+    let r_t60 = s_t60.limb_section(0, 0.6).unwrap().radius;
+    s_t60
+        .apply_strike(0, 0.6, [1.0, 0.0, 0.0], 60.0, r_t60 * 3.0)
+        .unwrap();
+    let ev_t60 = &s_t60.take_fractures()[0];
+    let mut det_t60 = solver_for(&m14);
+    det_t60
+        .isolate_limbs(&ev_t60.severed_limbs, Some((0, ev_t60.chord_s)))
+        .unwrap();
+    assert!(det_t60.poses()[0].dir[3] >= 0.0);
+    for step in 1..=90 {
+        det_t60.advance(step as f32 / 60.0, 0.75, 0.0, 0.5);
+    }
+    for &cid in &[3u32, 4u32, 6u32] {
+        if !ev_t60.severed_limbs.contains(&cid) {
+            continue;
+        }
+        let child_pivot = det_t60.limb_info(cid).unwrap().pivot;
+        let (parent_eval, _) = det_t60.poses()[0].deform(child_pivot);
+        let child_world = det_t60.poses()[cid as usize].base_world;
+        let gap = ((parent_eval[0] - child_world[0]).powi(2)
+            + (parent_eval[1] - child_world[1]).powi(2)
+            + (parent_eval[2] - child_world[2]).powi(2))
+        .sqrt();
+        assert!(
+            gap < 1e-4,
+            "detached trunk pose must match child {cid} collar exactly (gap={gap:.5} m)"
+        );
+    }
+
     // Invalid isolate calls are refused.
     assert!(piece.isolate_limbs(&[], None).is_err());
     assert!(piece.isolate_limbs(&[99999], None).is_err());

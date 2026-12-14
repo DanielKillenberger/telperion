@@ -385,8 +385,7 @@ impl WindSolver {
                 });
             }
             if cut_s > 0.0 {
-                let s_clamped = cut_s.min(0.98);
-                let cut_sec = damage::sample_limb(&self.limbs[ridx], s_clamped);
+                let cut_sec = damage::sample_limb(&self.limbs[ridx], cut_s);
                 let tip_sec = damage::sample_limb(&self.limbs[ridx], 1.0);
                 let new_pivot = V3(
                     cut_sec.position[0],
@@ -414,7 +413,7 @@ impl WindSolver {
                 limb.inv_len = 1.0 / new_len;
                 limb.radius = cut_sec.radius;
                 limb.ground_anchor = false;
-                let rem = (1.0 - s_clamped).max(1e-4);
+                let rem = (1.0 - cut_s).max(1e-4);
                 let mut truncated = Vec::with_capacity(limb.profile.len());
                 truncated.push(damage::LimbSample {
                     frac: 0.0,
@@ -422,9 +421,9 @@ impl WindSolver {
                     radius: cut_sec.radius,
                 });
                 for pt in &limb.profile {
-                    if pt.frac > s_clamped {
+                    if pt.frac > cut_s {
                         truncated.push(damage::LimbSample {
-                            frac: ((pt.frac - s_clamped) / rem).clamp(0.0, 1.0),
+                            frac: ((pt.frac - cut_s) / rem).clamp(0.0, 1.0),
                             pos: pt.pos,
                             radius: pt.radius,
                         });
@@ -442,7 +441,9 @@ impl WindSolver {
                     pose.base_rest = [new_pivot.0, new_pivot.1, new_pivot.2, limb.inv_len];
                     pose.base_world = [new_pivot.0, new_pivot.1, new_pivot.2, 0.0];
                     pose.base_quat = [0.0, 0.0, 0.0, 1.0];
-                    pose.dir = [new_dir.0, new_dir.1, new_dir.2, pose.dir[3]];
+                    // Clear negative ground-anchor marker so LimbPose::deform uses the new
+                    // pivot-relative chord coordinate matching child substep kinematics.
+                    pose.dir = [new_dir.0, new_dir.1, new_dir.2, pose.dir[3].abs()];
                     pose.bend = [0.0; 4];
                 }
             }
@@ -452,6 +453,9 @@ impl WindSolver {
                 if limb.parent != u32::MAX && !keep[limb.parent as usize] {
                     limb.parent = u32::MAX;
                     limb.ground_anchor = false;
+                    if let Some(pose) = self.poses.get_mut(i) {
+                        pose.dir[3] = pose.dir[3].abs();
+                    }
                 }
             } else {
                 limb.bend = V3::ZERO;

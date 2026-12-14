@@ -4062,12 +4062,6 @@
     "reason": "Positive denominator guard remapping remaining distal arc fraction on a truncated detached limb; limits no growth."
   },
   {
-    "path": "crates/telperion-core/src/wind.rs",
-    "site": ". min ( 0 . 98 )",
-    "classification": "numeric",
-    "reason": "Keeps a non-degenerate distal tip segment when truncating a detached limb near s = 1.0; physics geometry only, limits no growth."
-  },
-  {
     "path": "crates/telperion-core/src/wind/damage.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
@@ -4108,5 +4102,41 @@
     "site": "if pts . len ( ) < 2 {",
     "classification": "algorithm",
     "reason": "Degenerate-polyline guard falling back to base/tip chord during exact limb picking; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Linear interpolation parameter locating exact stump height crossing along a trunk profile stays in [0, 1]; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "for k in 0 . . pts . len ( ) - 1 {",
+    "classification": "algorithm",
+    "reason": "Scans adjacent trunk profile segments to locate the exact stump height crossing; visits all segments and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "if a . pos . 1 > = stump_min {",
+    "classification": "algorithm",
+    "reason": "Checks whether a trunk profile segment already begins at or above stump height during effective cut station resolution; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "if b . pos . 1 > = stump_min {",
+    "classification": "algorithm",
+    "reason": "Checks whether a trunk profile segment crosses stump height to interpolate the exact cut fraction; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "if pts . len ( ) > = 2 {",
+    "classification": "algorithm",
+    "reason": "Guard ensuring the trunk profile has at least one segment before interpolating stump height; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "if raw . position [ 1 ] > = stump_min {",
+    "classification": "algorithm",
+    "reason": "Returns the requested trunk strike fraction unchanged when already at or above the rooted buttress stump height; limits no growth."
   }
 ]

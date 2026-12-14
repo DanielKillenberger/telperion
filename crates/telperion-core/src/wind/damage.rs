@@ -344,13 +344,30 @@ pub(super) fn apply_strike(
         local_dir[2] / dlen,
     );
     let len = 1.0 / limbs[idx].inv_len;
-    let section = sample_limb(&limbs[idx], chord_s);
-    let r_seg = section.radius;
     let is_trunk = limbs[idx].is_trunk || limbs[idx].order == 0;
     let stump_min = (0.5 * limbs[idx].radius).max(MIN_STUMP_HEIGHT_M);
+    let parent_idx = limbs[idx].parent as usize;
+    let effective_s = {
+        let parent_prof = if !is_trunk && parent_idx < limbs.len() {
+            Some(&limbs[parent_idx])
+        } else {
+            None
+        };
+        let trunk_prof = if !is_trunk { limbs.first() } else { None };
+        resolve_effective_s(
+            &limbs[idx],
+            chord_s,
+            is_trunk,
+            stump_min,
+            parent_prof,
+            trunk_prof,
+        )
+    };
+    let section = sample_limb(&limbs[idx], effective_s);
+    let r_seg = section.radius;
     let trunk_cut_y = section.position[1].max(stump_min);
 
-    // Collect struck limb + intact descendants attached BEYOND the cut position
+    // Collect struck limb + intact descendants attached BEYOND the effective cut position
     // (excluding any limb that was already severed earlier!).
     let mut detached = vec![false; limbs.len()];
     let mut depth_from_hit = vec![0u32; limbs.len()];
@@ -370,7 +387,7 @@ pub(super) fn apply_strike(
             let attached_beyond = if is_trunk {
                 limbs[ui].pivot.1 >= trunk_cut_y - 1e-3
             } else {
-                nearest_curve_frac(&limbs[idx], limbs[ui].pivot) >= chord_s - 1e-3
+                nearest_curve_frac(&limbs[idx], limbs[ui].pivot) >= effective_s - 1e-3
             };
             if !attached_beyond {
                 continue;
@@ -454,7 +471,7 @@ pub(super) fn apply_strike(
 
     let entry = &mut damage.limbs[idx];
     entry.cut_depth = new_depth;
-    entry.cut_chord_s = chord_s;
+    entry.cut_chord_s = effective_s;
     entry.stiffness_factor = new_stiffness;
     entry.notch_dir = [dir_unit.0, dir_unit.1, dir_unit.2];
 
@@ -481,28 +498,24 @@ pub(super) fn apply_strike(
             );
             (FractureKind::TrunkFell, cut_pt, [0.0, 1.0, 0.0], region)
         } else {
-            let parent_idx = limbs[idx].parent as usize;
             let parent_prof = if parent_idx < limbs.len() {
                 Some(&limbs[parent_idx])
             } else {
                 None
             };
             let trunk_prof = limbs.first();
-            let (cut_pt, normal, region) = branch_cut_solid(
-                &limbs[idx],
-                chord_s,
-                raw_pt,
-                tan_v,
-                r_seg,
-                parent_prof,
-                trunk_prof,
-            );
-            (FractureKind::BranchSever, cut_pt, normal, region)
+            let region = branch_cut_solid(raw_pt, tan_v, r_seg, parent_prof, trunk_prof);
+            (
+                FractureKind::BranchSever,
+                [raw_pt.0, raw_pt.1, raw_pt.2],
+                [tan_v.0, tan_v.1, tan_v.2],
+                region,
+            )
         };
         Some(FractureEvent {
             kind,
             limb_id,
-            chord_s,
+            chord_s: effective_s,
             cut_point,
             cut_normal,
             cut_radius: r_seg,
@@ -650,21 +663,49 @@ pub(super) fn pick_limb(
     best
 }
 
-/// Builds a tight oriented-box `Solid` at the real curve `cut_point` along
-/// `axis`, clipped by parent and trunk exclusion planes so a `BranchSever` cut
-/// never accidentally severs the trunk or parent bough. When a collar strike
-/// lands inside the parent/trunk bark radius, advances along the branch profile
-/// to the exposed collar just outside the parent bark so real branches still
-/// cleanly sever wood in `GrowthSession::cut`.
-fn branch_cut_solid(
+/// Resolves the single effective arc-length fraction `s` for a strike:
+/// - On a trunk, lifts low buttress strikes (`y < stump_min`) to the exact
+///   profile station where `y == stump_min`.
+/// - On a branch, advances collar strikes inside the parent/trunk bark radius
+///   to the exposed collar station just outside the parent bark.
+fn resolve_effective_s(
     limb: &Limb,
     chord_s: f32,
-    raw_cut_point: V3,
-    raw_axis: V3,
-    raw_radius: f32,
+    is_trunk: bool,
+    stump_min: f32,
     parent: Option<&Limb>,
     trunk: Option<&Limb>,
-) -> ([f32; 3], [f32; 3], Solid) {
+) -> f32 {
+    let raw = sample_limb(limb, chord_s);
+    if is_trunk {
+        if raw.position[1] >= stump_min {
+            return chord_s;
+        }
+        let pts = &limb.profile;
+        if pts.len() >= 2 {
+            for k in 0..pts.len() - 1 {
+                let a = pts[k];
+                let b = pts[k + 1];
+                if b.frac < chord_s {
+                    continue;
+                }
+                if a.pos.1 >= stump_min {
+                    return a.frac.max(chord_s);
+                }
+                if b.pos.1 >= stump_min {
+                    let dy = b.pos.1 - a.pos.1;
+                    let t = if dy > 1e-6 {
+                        ((stump_min - a.pos.1) / dy).clamp(0.0, 1.0)
+                    } else {
+                        1.0
+                    };
+                    return (a.frac + (b.frac - a.frac) * t).max(chord_s);
+                }
+            }
+        }
+        return chord_s;
+    }
+
     let clears = |p: V3| -> bool {
         let ok = |avoid: Option<&Limb>| -> bool {
             let Some(av) = avoid else { return true };
@@ -673,23 +714,30 @@ fn branch_cut_solid(
         };
         ok(trunk) && ok(parent)
     };
-
-    let mut cut_point = raw_cut_point;
-    let mut axis = raw_axis;
-    let mut radius = raw_radius;
-    if !clears(cut_point) {
-        if let Some(sample) = limb
-            .profile
-            .iter()
-            .find(|pt| pt.frac >= chord_s && clears(pt.pos))
-        {
-            let sec = sample_limb(limb, sample.frac);
-            cut_point = V3(sec.position[0], sec.position[1], sec.position[2]);
-            axis = V3(sec.tangent[0], sec.tangent[1], sec.tangent[2]);
-            radius = sec.radius;
-        }
+    let raw_pt = V3(raw.position[0], raw.position[1], raw.position[2]);
+    if clears(raw_pt) {
+        return chord_s;
     }
+    if let Some(sample) = limb
+        .profile
+        .iter()
+        .find(|pt| pt.frac >= chord_s && clears(pt.pos))
+    {
+        return sample.frac;
+    }
+    chord_s
+}
 
+/// Builds a tight oriented-box `Solid` at the resolved curve `cut_point` along
+/// `axis`, clipped by parent and trunk exclusion planes so a `BranchSever` cut
+/// never accidentally severs the trunk or parent bough.
+fn branch_cut_solid(
+    cut_point: V3,
+    axis: V3,
+    radius: f32,
+    parent: Option<&Limb>,
+    trunk: Option<&Limb>,
+) -> Solid {
     let a = [axis.0 as f64, axis.1 as f64, axis.2 as f64];
     let alen = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt().max(1e-12);
     let u = [a[0] / alen, a[1] / alen, a[2] / alen];
@@ -770,9 +818,5 @@ fn branch_cut_solid(
     planes.push(plane(v, half_across, -1.0));
     planes.push(plane(w, half_across, 1.0));
     planes.push(plane(w, half_across, -1.0));
-    (
-        [cut_point.0, cut_point.1, cut_point.2],
-        [axis.0, axis.1, axis.2],
-        Solid::from_world([0.0; 3], 0.0, &planes),
-    )
+    Solid::from_world([0.0; 3], 0.0, &planes)
 }
