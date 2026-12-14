@@ -203,39 +203,44 @@ export async function verifyWorld(out, { captureStills = true } = {}) {
         const firstSproutMs = Math.round(
           await hwPage.evaluate(() => window.__worldBench.stand.metrics.firstTreeMs),
         );
-        // Resolve a placed specimen with a nearby neighbor using real renderer indices + specimen IDs.
+        // Select Calm wind before measuring pure domino impact and calm elastic recovery.
+        await hwPage.getByLabel("Wind", { exact: true }).selectOption("Calm");
+        // Choose the placed (felled, neighbor) pair with the largest guaranteed fall-height overlap
+        // (felledHeight - horizontalDist > 3 m) using real renderer indices, diagnostics, and specimen IDs.
         const target = await hwPage.evaluate(() => {
-          const stand = window.__worldBench.stand;
+          const { stand, renderer } = window.__worldBench;
+          const diag = renderer.treeDiagnostics();
           const bySpecimen = new Map();
           for (const [rendererIdx, entry] of stand.placed.entries()) bySpecimen.set(entry.id, rendererIdx);
+          let best = null;
           for (const [rendererIdx, entry] of stand.placed.entries()) {
+            const felledHeight = diag[2 * rendererIdx] ?? 0;
             const ring = (stand.neighbors[entry.id] ?? []).filter((nid) => bySpecimen.has(nid));
             if (ring.length === 0) continue;
             const [tx, ty, tz] = stand.trees[entry.id].placement;
-            let bestNeighbor = ring[0];
-            let bestDist = Infinity;
             for (const nid of ring) {
+              const neighborRendererIdx = bySpecimen.get(nid);
+              const neighborHeight = diag[2 * neighborRendererIdx] ?? 0;
               const [nx, , nz] = stand.trees[nid].placement;
-              const d = Math.hypot(nx - tx, nz - tz);
-              if (d < bestDist) {
-                bestDist = d;
-                bestNeighbor = nid;
+              const dist = Math.hypot(nx - tx, nz - tz);
+              const overlap = felledHeight - dist;
+              if (overlap > 3 && neighborHeight >= 4 && (!best || overlap > best.overlap)) {
+                best = {
+                  overlap,
+                  rendererIdx,
+                  specimenId: entry.id,
+                  ringSpecimenIds: ring,
+                  neighborRendererIdx,
+                  dx: nx - tx,
+                  dz: nz - tz,
+                  pos: [tx, ty, tz],
+                };
               }
             }
-            const [nx, , nz] = stand.trees[bestNeighbor].placement;
-            return {
-              rendererIdx,
-              specimenId: entry.id,
-              ringSpecimenIds: ring,
-              neighborRendererIdx: bySpecimen.get(bestNeighbor),
-              dx: nx - tx,
-              dz: nz - tz,
-              pos: [tx, ty, tz],
-            };
           }
-          return null;
+          return best;
         });
-        assert.ok(target, "expected at least one placed tree with neighbors for hardware clearing benchmark");
+        assert.ok(target, "expected a placed pair with guaranteed fall overlap (> 3 m) for domino benchmark");
         // Aim camera close to the pair so the target and neighbor promote to Hero, then fell and measure bend + recovery.
         await hwPage.evaluate(({ pos }) => {
           window.__worldBench.view.pose({
