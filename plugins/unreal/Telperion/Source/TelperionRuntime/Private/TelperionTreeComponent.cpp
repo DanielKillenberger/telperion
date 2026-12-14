@@ -1031,13 +1031,14 @@ bool UTelperionTreeComponent::FindNearestLimb(
         static_cast<float>(LocalTelperionPoint.Z)
     };
 
-    // 1. Honor exact deformed wood-vertex provenance only on an exact mesh-vertex match
-    //    (<= 2.5 mm), avoiding unrelated nearby twig vertices overriding structural limbs.
+    // 1. Honor exact deformed wood-vertex provenance only within floating-point
+    //    coordinate-conversion tolerance (0.01 cm = 0.1 mm), using the full-profile
+    //    picker for all general point queries so buried twig vertices never override.
     const int32 VCount = FMath::Min(RestWoodVertices.Num(), DeformedWoodPositions.Num());
     if (VCount > 0)
     {
         const FVector QueryUE = TelperionCoords::PositionToUE(QueryPtT);
-        float BestVertDistSq = 0.25f * 0.25f; // 0.25 cm (2.5 mm) exact vertex match
+        float BestVertDistSq = 0.01f * 0.01f; // 0.01 cm (0.1 mm) exact vertex tolerance
         uint32 MatchedLimb = TELPERION_LIMB_NONE;
         for (int32 i = 0; i < VCount; ++i)
         {
