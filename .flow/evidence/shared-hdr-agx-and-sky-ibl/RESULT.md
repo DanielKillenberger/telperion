@@ -43,6 +43,7 @@ Memory: the float picture is 8 bytes a texel at each sample count plus two quart
 ## Checks
 
 - `cargo nextest run --cargo-profile ci --profile gate -p telperion-render`, after review round 3: 475 run, 475 passed, 16 skipped. Before round 1 it was 471 of 472: `prefix_lod::crown_coverage_is_preserved_across_prefixes` (European beech at prefix 0.06) failed at ratio 1.522 against a bound of 1.5, and fails on the base commit too, built in its own checkout and target directory, at 1.511. The test is not changed here. It measures the crown from drawn pixels, so it moves with the light, and it sits that close to its bound: since round 1 it passes, in every run made (six).
+- The same suite on the branch's merge of master's #230 (fibrous bark, no conflict): 476 run, 476 passed, 16 skipped; one lit Scots pine still from the merged build was viewed, with vegetation p50 2.088 ms.
 - `generation_limit_guard` 2 passed; `compile_size` 2 passed; `cargo fmt --all --check` clean.
 - `npm run build`, `node scripts/artifact-budgets.mjs`, `npm run typecheck` clean; `npm test` 539 passed in 52 files; `npm run test:bindings` passed.
 - `scripts/gate.py --full` was not run, by the parent's instruction; CI runs the full suite.
