@@ -13,7 +13,12 @@ fn heights(material: MaterialParams, count: u32, body: &str) -> Option<Vec<[f32;
             "@group(0) @binding(0) var<uniform> u: Uniforms;",
             "var<private> u: Uniforms;",
         )
-        .replace("@group(2)", "@group(0)");
+        .replace("@group(2) @binding(4)", "@group(0) @binding(4)")
+        .replace("@group(2) @binding(5)", "@group(0) @binding(5)")
+        .replace("@group(2) @binding(6)", "@group(0) @binding(6)")
+        .replace("@group(2) @binding(7)", "@group(0) @binding(7)")
+        .replace("@group(2) @binding(8)", "@group(0) @binding(8)")
+        .replace("@group(2) @binding(9)", "@group(0) @binding(9)");
     let src = format!(
         r#"{wood}
 @group(0) @binding(10) var<storage,read_write> result: array<vec4f>;
@@ -434,15 +439,15 @@ fn bark_vertex_displacement_is_exact_zero_on_twigs_clay_and_far_and_outward_clos
     let pos = vec3f(0.28 * cos(angle), 1.0, 0.28 * sin(angle));
     u.eye = vec4f(0.0, 1.0, -1.1, 0.0);
     u.clay = vec4f(0.0);
-    let trunk_d = dot(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0) - pos, nrm);
+    let trunk_d = dot(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0, 1.0) - pos, nrm);
     // Test twigs at a small 5 mm ridge scale (where radius > ridge) to prove the independent girth gate holds.
-    let twig_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.008, 0.005, 1.0, 0) - pos)
-        + length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.024, 0.005, 1.0, 0) - pos);
+    let twig_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.008, 0.005, 1.0, 0, 0.0) - pos)
+        + length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.024, 0.005, 1.0, 0, 0.0) - pos);
     u.eye = vec4f(0.0, 1.0, -3.0, 0.0);
-    let far_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0) - pos);
+    let far_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0, 1.0) - pos);
     u.eye = vec4f(0.0, 1.0, -1.1, 0.0);
     u.clay = vec4f(0.0, 0.0, 0.0, 1.0);
-    let clay_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0) - pos);
+    let clay_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0, 1.0) - pos);
     result[id.x] = vec4f(trunk_d, twig_d, far_d, clay_d);
 "#,
     ) else {
@@ -487,8 +492,8 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
     let pos = vec3f(0.22 * cos(angle), 1.5, 0.22 * sin(angle));
     u.eye = vec4f(0.0, 1.5, -0.9, 0.0);
     u.clay = vec4f(0.0);
-    let d_low = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 0.12, 0) - pos);
-    let d_high = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 0.90, 0) - pos);
+    let d_low = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 0.12, 0, 0.0) - pos);
+    let d_high = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 0.90, 0, 0.0) - pos);
     let h = abs(bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22), 0.5, 0, 0.0));
     result[id.x] = vec4f(d_low, d_high, h, 0.0);
 "#,
@@ -528,8 +533,8 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
     u.eye = vec4f(0.0, 1.5, -0.9, 0.0);
     u.clay = vec4f(0.0);
     let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22), 0.5, 0, 0.0);
-    let d_upper = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 0.16, 0) - pos);
-    let d_butt = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 1.0, 0) - pos);
+    let d_upper = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 0.16, 0, 0.0) - pos);
+    let d_butt = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 1.0, 0, 1.0) - pos);
     result[id.x] = vec4f(h, d_upper, d_butt, 0.0);
 "#,
     );

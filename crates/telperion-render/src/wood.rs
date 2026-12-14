@@ -31,6 +31,7 @@ impl Wood {
         shadow: &crate::shadow::Shadow,
         wind: &wgpu::BindGroupLayout,
         surface: crate::pass::Surface,
+        output: crate::pass::Surface,
     ) -> Self {
         let shader = crate::shaders::module(gpu, "wood", crate::shaders::wood(false));
         let smooth = crate::shaders::module(gpu, "smooth wood", crate::shaders::wood(true));
@@ -44,6 +45,7 @@ impl Wood {
                 shadow,
                 wind,
                 surface,
+                output,
                 [&shader, &smooth],
             ),
         }
@@ -129,6 +131,42 @@ impl Wood {
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, wind: &wgpu::BindGroup) -> FrameStats {
         match &self.curve {
             Some(curve) => self.draw.draw(pass, curve, self.smooth_on, wind),
+            None => FrameStats::default(),
+        }
+    }
+
+    /// Direct-to-output Clay draw.
+    pub(crate) fn draw_clay(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        wind: &wgpu::BindGroup,
+    ) -> FrameStats {
+        match &self.curve {
+            Some(curve) => self.draw.draw_clay(pass, curve, wind),
+            None => FrameStats::default(),
+        }
+    }
+
+    /// Depth prepass only for the camera's wood.
+    pub(crate) fn draw_depth(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        wind: &wgpu::BindGroup,
+    ) -> FrameStats {
+        match &self.curve {
+            Some(curve) => self.draw.draw_depth(pass, curve, self.smooth_on, wind),
+            None => FrameStats::default(),
+        }
+    }
+
+    /// Lit pass only after an earlier `draw_depth` prepass.
+    pub(crate) fn draw_lit(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        wind: &wgpu::BindGroup,
+    ) -> FrameStats {
+        match &self.curve {
+            Some(curve) => self.draw.draw_lit(pass, curve, self.smooth_on, wind),
             None => FrameStats::default(),
         }
     }

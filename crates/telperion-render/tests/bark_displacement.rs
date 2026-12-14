@@ -43,18 +43,30 @@ fn close_silhouette_displaces_mature_trunk_and_leaves_clay_and_twigs_untouched()
 
     // In Bare view, mature ridged bark must displace the trunk silhouette outward
     // relative to the undisplaced smooth cylinder (ridge_scale = 0).
+    // Compare each pixel against that row's open-sky left border `(0, y)` so
+    // the HDR vertical sky gradient never aliases into the trunk mask.
     let sky_mask = |still: &telperion_render::Still| -> Vec<bool> {
-        // Sample top-left sky corner colour as reference background.
-        let bg = [still.rgba[0], still.rgba[1], still.rgba[2]];
-        still
-            .rgba
-            .chunks_exact(4)
-            .map(|px| {
-                px[0].abs_diff(bg[0]) <= 12
-                    && px[1].abs_diff(bg[1]) <= 12
-                    && px[2].abs_diff(bg[2]) <= 12
-            })
-            .collect()
+        let w = still.width as usize;
+        let h = still.height as usize;
+        let mut mask = vec![false; w * h];
+        for y in 0..h {
+            let l_idx = (y * w) * 4;
+            let bg = [
+                still.rgba[l_idx],
+                still.rgba[l_idx + 1],
+                still.rgba[l_idx + 2],
+            ];
+            if bg[2] <= bg[1] + 6 {
+                continue;
+            }
+            for x in 0..w {
+                let idx = (y * w + x) * 4;
+                mask[y * w + x] = still.rgba[idx].abs_diff(bg[0]) <= 12
+                    && still.rgba[idx + 1].abs_diff(bg[1]) <= 12
+                    && still.rgba[idx + 2].abs_diff(bg[2]) <= 12;
+            }
+        }
+        mask
     };
 
     renderer.set_view(View::Bare);
@@ -65,12 +77,12 @@ fn close_silhouette_displaces_mature_trunk_and_leaves_clay_and_twigs_untouched()
     let _ = render(&mut renderer, &camera, 480, 360).unwrap();
     let bare_ridged = render(&mut renderer, &camera, 480, 360).unwrap();
 
-    // Inspect the upper-middle sky-backed band (avoiding ground/root background).
+    // Inspect the upper sky-backed band (strictly above the hazy horizon).
     let flat_sky = sky_mask(&bare_flat);
     let ridged_sky = sky_mask(&bare_ridged);
     let mut expanded = 0usize;
     let mut receded = 0usize;
-    for y in 20..180 {
+    for y in 20..145 {
         for x in 0..480 {
             let idx = y * 480 + x;
             if flat_sky[idx] && !ridged_sky[idx] {

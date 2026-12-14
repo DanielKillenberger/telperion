@@ -1,6 +1,7 @@
 //! One tree, one sun, one GPU. The renderer takes the core's mesh, the
 //! material row that colours it and the scene row it stands under, and draws
-//! it outdoors: sky, sun, one shadow map and a tone map at the end. The clay
+//! it outdoors: sky, sun, one shadow map and the sky's baked light, as linear
+//! radiance into a float picture that one post pass tones (`hdr`). The clay
 //! room it used to be is one of the four views it offers, kept for judging
 //! geometry with nothing over it. It knows nothing about which tree it is or
 //! where the parameters came from.
@@ -19,8 +20,10 @@ mod foliage;
 mod forest;
 #[cfg(target_arch = "wasm32")]
 mod guides;
+mod hdr;
 #[cfg(not(target_arch = "wasm32"))]
 mod headless;
+mod ibl;
 mod light;
 mod mass;
 mod material_atlas;
@@ -36,6 +39,7 @@ mod shader_tests;
 mod shaders;
 mod shadow;
 mod shot;
+mod ssao;
 #[cfg(not(target_arch = "wasm32"))]
 mod structure;
 mod submit;
@@ -128,11 +132,14 @@ impl std::ops::Add for FrameStats {
     }
 }
 
-/// The four timestamp pairs a timed frame writes: the vegetation render pass,
-/// the selection compute pass that decides what it draws, the sun's own
-/// depth pass, and the compute pass that surfaces the wood for the camera and
-/// the sun (fn-208). Every pair is written on every timed frame, whatever the view is
-/// showing, so a session never resolves a query no pass wrote.
+/// The four timestamp pairs a timed frame writes: the primary vegetation span
+/// (opening on the depth prepass on lit solo frames to span depth prepass,
+/// half-res SSAO, room, vegetation shading, and HDR tone/composite inside the
+/// existing 4-pair contract), the selection compute pass that decides what it
+/// draws, the sun's own depth pass, and the compute pass that surfaces the
+/// wood for the camera and the sun (fn-208). Every pair is written on every
+/// timed frame, whatever the view is showing, so a session never resolves a
+/// query no pass wrote.
 pub struct Timed<'a> {
     pub vegetation: wgpu::RenderPassTimestampWrites<'a>,
     pub selection: wgpu::ComputePassTimestampWrites<'a>,
@@ -177,9 +184,13 @@ pub struct Renderer {
     /// the core built them. Kept here because a timing record names each
     /// level by the error it accepts, not by its position in the ladder.
     level_deviations: Vec<f64>,
-    /// What this renderer's pipelines were built to draw into, and so what its
-    /// caller has to make its targets as.
+    /// What this renderer's caller has to make its targets as: its colour
+    /// format, at the frame's sample count. The lit pipelines draw into the
+    /// float picture `hdr` owns, at the same count; an overlay draws over
+    /// the toned frame, into the caller's own targets.
     surface: Surface,
+    /// The float picture every lit pass draws into, and its way out.
+    hdr: hdr::Hdr,
     /// Set when a frame met a device error (a target the device could not
     /// allocate while a build held its memory): the next frame makes its
     /// targets again rather than drawing from invalid ones (fn-212 task 10,
@@ -216,35 +227,30 @@ impl Renderer {
         // Asked of the device once, here, because every pipeline below has to
         // be built at the count the frame will be drawn at, and the frame's
         // targets made at the same one.
-        let surface = Surface {
-            format: colour_format,
-            samples: pass::samples(
-                gpu.supports_samples(colour_format, samples),
-                gpu.supports_samples(DEPTH_FORMAT, samples),
-                samples,
-            ),
-        };
+        let hdr = hdr::Hdr::new(&gpu, hdr::output(&gpu, colour_format, samples));
+        let (output, surface) = (hdr.output(), hdr.surface());
         let atlas = material_atlas::MaterialAtlas::new(&gpu);
         let shadow = shadow::Shadow::new(&gpu, &atlas);
-        let scene = scene::Scene::new(&gpu, surface, &shadow);
+        let scene = scene::Scene::new(&gpu, surface, output, &shadow);
         let wind_gpu = wind::WindGpu::new(&gpu);
-        let wood = wood::Wood::new(&gpu, scene.layout(), &shadow, wind_gpu.layout(), surface);
-        let foliage = foliage::Foliage::new(
+        let wood = wood::Wood::new(
             &gpu,
             scene.layout(),
             &shadow,
             wind_gpu.layout(),
             surface,
-            false,
+            output,
         );
-        let organ = foliage::Foliage::new(
+        let foliage_pipelines = foliage::FoliagePipelines::new(
             &gpu,
             scene.layout(),
             &shadow,
             wind_gpu.layout(),
             surface,
-            true,
+            output,
         );
+        let foliage = foliage::Foliage::with_pipelines(&gpu, &foliage_pipelines, false);
+        let organ = foliage::Foliage::with_pipelines(&gpu, &foliage_pipelines, true);
         Self {
             gpu,
             scene,
@@ -267,7 +273,8 @@ impl Renderer {
             figure_casters: 0,
             bounds: None,
             level_deviations: Vec::new(),
-            surface,
+            surface: output,
+            hdr,
             #[cfg(target_arch = "wasm32")]
             guides: None,
         }
@@ -715,10 +722,11 @@ impl Renderer {
         self.draw_with(camera, viewport, target, None, Layer::Solo)
     }
 
-    /// The same frame with a pair around each of the three passes the tree
-    /// costs: the selection pass that decides what is drawn, the shadow pass
-    /// the sun writes, and the vegetation pass that draws the tree. What each
-    /// measures is the tree and not the floor it stands on.
+    /// The same frame with a pair around each of the passes the tree costs:
+    /// selection, sun shadow, camera surfacing, and the vegetation span (which
+    /// opens on the depth prepass on lit solo frames — covering depth prepass,
+    /// half-res SSAO, room, vegetation shading, and HDR glow/tone composite —
+    /// so every look-dev pass is measured inside the timed frame budget).
     pub fn draw_timed(
         &mut self,
         camera: &Camera,
@@ -747,6 +755,8 @@ impl Renderer {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = None;
             self.wood.forget_targets();
             self.sun.forget();
+            self.hdr.forget();
+            self.scene.forget_ssao(&self.gpu);
             self.last_selection = None;
         }
         self.scene.lighting = if self.view == View::Whole {
@@ -761,11 +771,27 @@ impl Renderer {
         if self.scene.lighting.dew[3] > 0.0 && !self.organ.supports_dew() {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(format!(
                 "falling dew requires additive blending, unavailable on {:?}",
-                self.surface.format
+                self.hdr.surface().format
             ));
             return FrameStats::default();
         }
         let scopes = self.gpu.scopes();
+        let direct_clay = self.view == View::Clay && matches!(layer, Layer::Solo);
+        // The clay room draws straight into the caller's target (no float
+        // roundtrip or alpha-to-coverage format shift); every lit frame leaves
+        // through the float picture and tone curve. The second of a pair draws
+        // into the first's picture, which the first stood up.
+        if !direct_clay && !matches!(layer, Layer::Last(..)) {
+            let grade = hdr::Grade {
+                exact: false,
+                cinema: false,
+            };
+            self.hdr.ready(&self.gpu, viewport, grade);
+            if self.view != View::Leaf && matches!(layer, Layer::Solo) {
+                let (depth, depth_gen) = self.hdr.depth_source();
+                self.scene.ready_ssao(&self.gpu, viewport, depth, depth_gen);
+            }
+        }
         // The person casts wherever the room draws it, so the sun's map
         // holds it and the shadow it throws beside the tree's (fn-310).
         let figure = self.figure && self.view != View::Leaf;
@@ -909,20 +935,131 @@ impl Renderer {
             );
             ran_wood_compute = true;
         }
+        // An overlay is the editor's and not the tree's: it is drawn over
+        // the toned frame, never through the curve, and a timed frame or a
+        // pair leaves it out.
+        let editing = matches!(layer, Layer::Solo) && untimed && self.view != View::Leaf;
+        #[cfg(target_arch = "wasm32")]
+        let guides = self.guides.as_ref().filter(|_| editing);
+        #[cfg(target_arch = "wasm32")]
+        if let Some(guides) = guides {
+            guides.set_frame(&self.gpu, camera, viewport);
+        }
+        #[cfg(target_arch = "wasm32")]
+        let overlay = editing && (guides.is_some() || self.colliders.stats().active);
+        #[cfg(not(target_arch = "wasm32"))]
+        let overlay = editing && self.colliders.stats().active;
+        if direct_clay {
+            let room = {
+                let mut pass = pass(
+                    &mut encoder,
+                    "room",
+                    target.kept(),
+                    Some(self.scene.background(View::Clay)),
+                    None,
+                );
+                self.scene.bind_white(&mut pass);
+                self.shadow.bind(&mut pass);
+                self.scene.draw(&mut pass, View::Clay, self.figure)
+            };
+            let veg_target = if overlay { target.kept() } else { target };
+            let vegetation = {
+                let mut pass = pass(
+                    &mut encoder,
+                    "vegetation",
+                    veg_target,
+                    None,
+                    vegetation_writes,
+                );
+                self.scene.bind_white(&mut pass);
+                self.shadow.bind(&mut pass);
+                let wind_group = self.wind_gpu.group();
+                let tree = self.wood.draw_clay(&mut pass, wind_group)
+                    + self.foliage.draw_clay(&mut pass, View::Clay, wind_group);
+                self.scene.bind_organ_white(&mut pass);
+                tree + self.organ.draw_clay(&mut pass, View::Clay, wind_group)
+            };
+            let drawn_over = if overlay {
+                let mut pass = pass(&mut encoder, "overlay", target, None, None);
+                #[cfg(target_arch = "wasm32")]
+                let drawn = guides.map_or(FrameStats::default(), |guides| guides.draw(&mut pass));
+                #[cfg(not(target_arch = "wasm32"))]
+                let drawn = FrameStats::default();
+                self.scene.bind_white(&mut pass);
+                self.colliders.draw(&mut pass, self.wind_gpu.group());
+                drawn
+            } else {
+                FrameStats::default()
+            };
+            self.gpu.submit([encoder.finish()]);
+            if ran_wood_compute {
+                self.wood.submitted();
+            }
+            self.gpu.watch(scopes, self.frame_failed.clone());
+            return room + vegetation + drawn_over;
+        }
+        let hdr = match layer {
+            Layer::Last(first, _) => &first.hdr,
+            _ => &self.hdr,
+        };
+        let picture = hdr.scene();
+        let use_ssao =
+            matches!(layer, Layer::Solo) && self.view != View::Clay && self.view != View::Leaf;
+        let mut vegetation_writes = vegetation_writes;
+        let mut take_veg_start = || {
+            let w = vegetation_writes.as_mut()?;
+            let begin = w.beginning_of_pass_write_index.take()?;
+            Some(wgpu::RenderPassTimestampWrites {
+                query_set: w.query_set,
+                beginning_of_pass_write_index: Some(begin),
+                end_of_pass_write_index: None,
+            })
+        };
+        let mut room_prepass = FrameStats::default();
+        let mut prepass_stats = FrameStats::default();
+        if use_ssao {
+            // Depth prepass for floor, wood, foliage and organs, followed by
+            // half-res GTAO + screen-space sun contact shadows before lit shading.
+            {
+                let mut depth_p = pass(
+                    &mut encoder,
+                    "depth prepass",
+                    picture,
+                    Some(self.scene.background(self.view)),
+                    take_veg_start(),
+                );
+                self.scene.bind_white(&mut depth_p);
+                self.shadow.bind(&mut depth_p);
+                room_prepass = self.scene.draw_depth(&mut depth_p, self.figure);
+                let wind_group = self.wind_gpu.group();
+                prepass_stats = prepass_stats
+                    + self.wood.draw_depth(&mut depth_p, wind_group)
+                    + self.foliage.draw_depth(&mut depth_p, self.view, wind_group);
+                self.scene.bind_organ_white(&mut depth_p);
+                prepass_stats =
+                    prepass_stats + self.organ.draw_depth(&mut depth_p, self.view, wind_group);
+            }
+            self.scene.record_ssao(&mut encoder);
+        }
         let room = if matches!(layer, Layer::Last(..)) {
             FrameStats::default()
+        } else if use_ssao {
+            let mut pass = crate::pass::pass_load_depth(&mut encoder, "room", picture, None, None);
+            self.scene.bind(&mut pass);
+            self.shadow.bind(&mut pass);
+            room_prepass + self.scene.draw(&mut pass, self.view, self.figure)
         } else {
-            // The room clears the targets and the vegetation draws into them
-            // after it, so the samples stay where they are until the last pass
-            // over them resolves.
+            // The room clears the float picture and the vegetation draws into
+            // it after it. Its samples are never resolved by a pass of the
+            // scene's: the tone pass reads them as they are (`hdr.rs`).
             let mut pass = pass(
                 &mut encoder,
                 "room",
-                target.kept(),
+                picture,
                 Some(self.scene.background(self.view)),
                 None,
             );
-            self.scene.bind(&mut pass);
+            self.scene.bind_white(&mut pass);
             self.shadow.bind(&mut pass);
             match self.view {
                 // A leaf is judged on its own: at 0.1 m the room around it is a
@@ -931,52 +1068,68 @@ impl Renderer {
                 view => self.scene.draw(&mut pass, view, self.figure),
             }
         };
-        #[cfg(target_arch = "wasm32")]
-        if let Some(guides) = &self.guides {
-            guides.set_frame(&self.gpu, camera, viewport);
-        }
         let vegetation = {
-            // The last pass of the frame, and so the one that resolves the
-            // samples into the picture a reader gets.
-            let mut pass = pass(&mut encoder, "vegetation", target, None, vegetation_writes);
-            self.scene.bind(&mut pass);
+            let mut pass = pass(&mut encoder, "vegetation", picture, None, take_veg_start());
+            if use_ssao {
+                self.scene.bind(&mut pass);
+            } else {
+                self.scene.bind_white(&mut pass);
+            }
             self.shadow.bind(&mut pass);
             match self.view {
                 View::Leaf => self
                     .foliage
                     .draw(&mut pass, self.view, self.wind_gpu.group()),
+                view if use_ssao => {
+                    let wind_group = self.wind_gpu.group();
+                    let tree = self.wood.draw_lit(&mut pass, wind_group)
+                        + self.foliage.draw_lit(&mut pass, view, wind_group);
+                    self.scene.bind_organ(&mut pass);
+                    let opaque = tree + self.organ.draw_lit(&mut pass, view, wind_group);
+                    prepass_stats + opaque + self.dew(&mut pass)
+                }
                 view => {
                     let wind_group = self.wind_gpu.group();
                     let tree = self.wood.draw(&mut pass, wind_group)
                         + self.foliage.draw(&mut pass, view, wind_group);
-                    self.scene.bind_organ(&mut pass);
+                    self.scene.bind_organ_white(&mut pass);
                     let opaque = tree + self.organ.draw(&mut pass, view, wind_group);
                     // Both crowns write depth before either adds translucent drops.
-                    let result = match layer {
-                        #[cfg(target_arch = "wasm32")]
-                        Layer::Solo => {
-                            opaque + self.dew(&mut pass) + self.guides(&mut pass, untimed)
-                        }
-                        #[cfg(not(target_arch = "wasm32"))]
+                    match layer {
                         Layer::Solo => opaque + self.dew(&mut pass),
                         Layer::First(_) => opaque,
                         Layer::Last(first, _) => {
                             opaque + self.dew(&mut pass) + first.dew(&mut pass)
                         }
-                    };
-                    if matches!(layer, Layer::Solo) && untimed {
-                        self.scene.bind(&mut pass);
-                        self.colliders.draw(&mut pass, self.wind_gpu.group());
                     }
-                    result
                 }
             }
+        };
+        if !matches!(layer, Layer::First(_)) {
+            let end = vegetation_writes.filter(|w| {
+                w.beginning_of_pass_write_index.is_some() || w.end_of_pass_write_index.is_some()
+            });
+            hdr.present(&mut encoder, target, overlay, end);
+        }
+        let drawn_over = if overlay {
+            // Over the toned frame, against the caller's depth (populated by
+            // `hdr.present`), and resolved into the caller's picture.
+            let mut pass = pass(&mut encoder, "overlay", target, None, None);
+            #[cfg(target_arch = "wasm32")]
+            let drawn = guides.map_or(FrameStats::default(), |guides| guides.draw(&mut pass));
+            #[cfg(not(target_arch = "wasm32"))]
+            let drawn = FrameStats::default();
+            self.scene.bind(&mut pass);
+            self.colliders.draw(&mut pass, self.wind_gpu.group());
+            drawn
+        } else {
+            FrameStats::default()
         };
         self.gpu.submit([encoder.finish()]);
         if ran_wood_compute {
             self.wood.submitted();
         }
         self.gpu.watch(scopes, self.frame_failed.clone());
-        room + vegetation
+        room + vegetation + drawn_over
     }
 }

@@ -167,8 +167,49 @@ fn growth_near_tap(uv: vec2<f32>, z: f32) -> f32 {
     return textureSampleCompareLevel(near_shadow_map, shadow_sampler, uv, z);
 }
 
+fn growth_near_pcss(uv: vec2<f32>, z: f32, screen_xy: vec2<f32>) -> f32 {
+    let dims = vec2<i32>(textureDimensions(near_shadow_map, 0));
+    let dims_f = vec2<f32>(dims);
+    let angle = shadow_ign(screen_xy) * 6.2831853;
+    let texel_inv = near_cascade.params.y;
+    let filter_scale = max(near_cascade.params.w * 0.5, 0.25);
+    let search_uv = clamp(5.0 * filter_scale, 2.0, 8.0) * texel_inv;
+    var blocker_sum = 0.0;
+    var blocker_count = 0.0;
+    for (var i = 0u; i < 6u; i++) {
+        let tap_uv = uv + shadow_vogel(i, 6.0, angle) * search_uv;
+        if (all(tap_uv >= vec2<f32>(0.0)) && all(tap_uv <= vec2<f32>(1.0))) {
+            let px = clamp(vec2<i32>(tap_uv * dims_f), vec2<i32>(0), dims - vec2<i32>(1));
+            let d = textureLoad(near_shadow_map, px, 0);
+            if (d < z - 0.00015) {
+                blocker_sum += d;
+                blocker_count += 1.0;
+            }
+        }
+    }
+    if (blocker_count < 0.5) {
+        return 1.0;
+    }
+    let avg_blocker = blocker_sum / blocker_count;
+    let m = near_cascade.matrix;
+    let dz_per_m = length(vec3<f32>(m[0].z, m[1].z, m[2].z));
+    let du_per_m = 0.5 * length(vec3<f32>(m[0].x, m[1].x, m[2].x));
+    let blocker_m = max(z - avg_blocker, 0.0) / max(dz_per_m, 1e-6);
+    let penumbra_uv = clamp(
+        blocker_m * 0.015 * du_per_m,
+        0.50 * texel_inv,
+        clamp(6.0 * filter_scale, 2.0, 9.0) * texel_inv,
+    );
+    var sum = 0.0;
+    for (var i = 0u; i < 8u; i++) {
+        let tap = uv + shadow_vogel(i, 8.0, angle + 1.13) * penumbra_uv;
+        sum += growth_near_tap(clamp(tap, vec2<f32>(0.0), vec2<f32>(1.0)), z);
+    }
+    return sum / 8.0;
+}
+
 /// The near cascade where it reaches, blended into the wide map at its rim.
-fn growth_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
+fn growth_sunlight(world: vec3<f32>, normal: vec3<f32>, screen_xy: vec2<f32>) -> f32 {
     if (near_cascade.params.x > 0.5) {
         let incidence = clamp(dot(normal, u.sun_direction.xyz), 0.0, 1.0);
         let near_recv = world + normal * (near_cascade.params.z * (1.0 - 0.65 * incidence));
@@ -177,15 +218,7 @@ fn growth_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
         let near_uv = vec2<f32>(0.5 + 0.5 * near_ndc.x, 0.5 - 0.5 * near_ndc.y);
         let edge = min(min(near_uv.x, 1.0 - near_uv.x), min(near_uv.y, 1.0 - near_uv.y));
         if (edge > 0.02 && near_ndc.z >= 0.0 && near_ndc.z <= 1.0) {
-            let reach = near_cascade.params.y * max(near_cascade.params.w * 0.41, 0.5);
-            let o0 = vec2<f32>(0.75, 0.25) * reach;
-            let o1 = vec2<f32>(-0.25, 0.75) * reach;
-            let near_val = 0.25 * (
-                growth_near_tap(near_uv + o0, near_ndc.z)
-                + growth_near_tap(near_uv + o1, near_ndc.z)
-                + growth_near_tap(near_uv - o0, near_ndc.z)
-                + growth_near_tap(near_uv - o1, near_ndc.z)
-            );
+            let near_val = growth_near_pcss(near_uv, near_ndc.z, screen_xy);
             if (edge >= 0.14) {
                 return near_val;
             }
@@ -217,21 +250,23 @@ fn growth_shade(in: GrowthVarying, front: bool) -> vec3<f32> {
     albedo = max(hue_shift(albedo * (0.8 + 0.4 * in.hint), (in.tint - 0.5) * 0.035), vec3<f32>(0.0));
 
     let towards = u.sun_direction.xyz;
-    let sun_seen = growth_sunlight(in.world, normalize(mix(up, n, 0.32)));
+    let ss = screen_occlusion(in.clip.xy, in.world);
+    let map_sun = growth_sunlight(in.world, normalize(mix(up, n, 0.32)), in.clip.xy);
+    let sun_seen = min(map_sun, ss.y);
     let wrap = clamp((dot(n, towards) + 0.3) / 1.3, 0.0, 1.0);
     // The warmest open meadow tufts catch a few pale seed heads.
     let heads = select(0.0, smoothstep(0.64, 0.78, in.tint), kind.fade.w == 0.0);
-    let bloom = heads * smoothstep(0.76, 0.92, rise) * sun_seen;
+    let bloom = heads * smoothstep(0.76, 0.92, rise) * map_sun;
     albedo = mix(albedo, vec3<f32>(0.79, 0.53, 0.13), bloom);
     let direct = u.sun.rgb * wrap * sun_seen;
     var occlusion = (1.0 - 0.45 * clamp(in.shade, 0.0, 1.0)) * (0.45 + 0.55 * rise);
     // A grass tuft out of the sun takes a softer, fuller sky fill, so it
     // melts into the mossy slope under the trees instead of reading as a
     // dark dash; a sunlit one keeps its warm backlit pop unchanged.
-    let shadowed = select(0.0, 1.0 - sun_seen, kind.fade.w < 0.5);
+    let shadowed = select(0.0, 1.0 - map_sun, kind.fade.w < 0.5);
     occlusion = mix(occlusion, 0.6 + 0.4 * occlusion, 0.7 * shadowed) * (1.0 + 0.2 * shadowed);
     let contact = smoothstep(0.48, 0.8, in.shade) * (1.0 - rise);
-    let sky_light = ambient(n) * occlusion * (1.0 - 0.42 * contact);
+    let sky_light = ambient(n) * occlusion * (1.0 - 0.42 * contact) * ss.x;
     let behind = clamp(dot(-to_eye, towards), 0.0, 1.0);
     let back = max(dot(-facing, towards), 0.0);
     let scatter = (0.12 + 0.82 * behind * behind * behind) * (0.28 + 0.72 * back);
@@ -296,11 +331,12 @@ fn stone_shade(in: GrowthVarying) -> vec3<f32> {
     albedo *= 1.0 - 0.45 * wet;
 
     let towards = u.sun_direction.xyz;
-    let sun_seen = growth_sunlight(p, n_geo) * (1.0 - 0.76 * skirt);
+    let ss = screen_occlusion(in.clip.xy, p);
+    let sun_seen = min(growth_sunlight(p, n_geo, in.clip.xy), ss.y) * (1.0 - 0.76 * skirt);
     let terminator = smoothstep(-0.05, 0.12, dot(n_geo, towards));
     let direct = u.sun.rgb * max(dot(n, towards), 0.0) * terminator * sun_seen;
     let under = smoothstep(-0.7, 0.4, n_geo.y) * smoothstep(0.08, 0.39, in.rise);
-    let sky_light = ambient(n) * (1.0 - 0.4 * clamp(in.shade, 0.0, 1.0)) * (0.45 + 0.55 * under);
+    let sky_light = ambient(n) * (1.0 - 0.4 * clamp(in.shade, 0.0, 1.0)) * (0.45 + 0.55 * under) * ss.x;
     let half_way = normalize(towards + to_eye);
     let lit = max(dot(n, half_way), 0.0);
     let gloss = pow(lit, 14.0) * 0.009 * (1.0 - moss) + pow(lit, 86.0) * 0.41 * wet * (1.0 - 0.65 * moss);

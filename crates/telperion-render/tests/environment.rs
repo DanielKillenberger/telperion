@@ -44,47 +44,20 @@ fn ray(camera: &Camera, x: u32, y: u32) -> Vec3 {
     (forward + right * (tangent * w / h * across) + up * (tangent * down)).normalized()
 }
 
-/// The plain zenith-to-horizon gradient along a direction, through the frame's
-/// tone curve and the target's sRGB encoding: the sky with no glow.
-fn gradient(row: &SceneRow, direction: Vec3) -> [u8; 3] {
-    let height = direction.y.clamp(0.0, 1.0).sqrt();
-    let zenith = [
-        row.sky_zenith_red,
-        row.sky_zenith_green,
-        row.sky_zenith_blue,
-    ];
-    let horizon = [
-        row.sky_horizon_red,
-        row.sky_horizon_green,
-        row.sky_horizon_blue,
-    ];
-    std::array::from_fn(|i| {
-        let c = (horizon[i] + (zenith[i] - horizon[i]) * height).max(0.0) * 0.6;
-        let toned = ((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14)).clamp(0.0, 1.0);
-        let encoded = if toned <= 0.003_130_8 {
-            12.92 * toned
-        } else {
-            1.055 * toned.powf(1.0 / 2.4) - 0.055
-        };
-        (encoded * 255.0).round() as u8
-    })
-}
-
 fn pixel(still: &Still, x: u32, y: u32) -> [u8; 3] {
     let i = ((y * still.width + x) * 4) as usize;
     [still.rgba[i], still.rgba[i + 1], still.rgba[i + 2]]
 }
 
-/// The worst channel by which the sky stands off the plain gradient, over
-/// every pixel looking more than half a degree above the horizon.
-fn off_gradient(still: &Still, row: &SceneRow, camera: &Camera) -> u8 {
+/// The worst channel by which two frames' skies stand apart, over every
+/// pixel looking more than half a degree above the horizon.
+fn sky_apart(a: &Still, b: &Still, camera: &Camera) -> u8 {
     let mut worst = 0;
     for y in 0..SIZE.1 {
         for x in 0..SIZE.0 {
-            let direction = ray(camera, x, y);
-            if direction.y > 0.01 {
-                let (got, want) = (pixel(still, x, y), gradient(row, direction));
-                worst = (0..3).fold(worst, |w, i| w.max(got[i].abs_diff(want[i])));
+            if ray(camera, x, y).y > 0.01 {
+                let (p, q) = (pixel(a, x, y), pixel(b, x, y));
+                worst = (0..3).fold(worst, |w, i| w.max(p[i].abs_diff(q[i])));
             }
         }
     }
@@ -131,11 +104,27 @@ fn glow_variation_and_haze_are_each_off_at_an_explicit_zero() {
     };
 
     let plain = draw(off);
-    // The dither is the only thing between the sky and the gradient.
-    let worst = off_gradient(&plain, &off, &camera);
+    // With no glow nothing of the sun is in the sky: a sun twice as bright
+    // draws the same sky, to the byte.
+    let brighter = draw(SceneRow {
+        sun_red: 2.0 * off.sun_red,
+        sun_green: 2.0 * off.sun_green,
+        sun_blue: 2.0 * off.sun_blue,
+        ..off
+    });
+    let apart = sky_apart(&plain, &brighter, &camera);
+    assert_eq!(apart, 0, "with no glow the sun moved the sky {apart} steps");
+    // What is left is the row's own sky: its pale horizon at the skyline,
+    // darker and bluer toward its zenith.
+    let middle = SIZE.0 / 2;
+    let skyline = (0..SIZE.1)
+        .rev()
+        .find(|&y| ray(&camera, middle, y).y > 0.01)
+        .expect("the frame holds sky");
+    let (low, high) = (pixel(&plain, middle, skyline), pixel(&plain, middle, 0));
     assert!(
-        worst <= 1,
-        "with no glow the sky stands {worst} steps off the gradient"
+        low[1] > high[1] + 30 && high[2] - high[0] > low[2] - low[0] + 30,
+        "the sky does not run from horizon to zenith: {low:?} under {high:?}"
     );
     // One flat colour, lit alike everywhere, and not the black a NaN is drawn as.
     let floor = floor_colours(&plain, &camera);
@@ -153,7 +142,7 @@ fn glow_variation_and_haze_are_each_off_at_an_explicit_zero() {
         ..off
     });
     assert!(
-        off_gradient(&glow, &off, &camera) > 4,
+        sky_apart(&glow, &plain, &camera) > 4,
         "the default glow drew nothing"
     );
     for (name, row) in [
@@ -210,7 +199,10 @@ fn settle(renderer: &mut Renderer, camera: &Camera) {
 /// The tree and the figure are never hazed (fn-310 D4): the subject's pixels
 /// are those where a frame with the tree differs from the bare room under the
 /// same row, and between the default haze and none only other pixels move.
-/// The sun is put out so the tree throws no shadow onto the floor.
+/// The sun is put out so the tree throws no shadow onto the floor, and the
+/// floor is black so the sky its crown keeps from the ground under it marks
+/// no floor pixel as the subject's; the haze still fades that floor into the
+/// skyline.
 #[test]
 fn the_haze_changes_only_floor_pixels() {
     let Some(gpu) = common::gpu() else { return };
@@ -225,6 +217,10 @@ fn the_haze_changes_only_floor_pixels() {
         sun_red: 0.0,
         sun_green: 0.0,
         sun_blue: 0.0,
+        ground_red: 0.0,
+        ground_green: 0.0,
+        ground_blue: 0.0,
+        ground_variation: 0.0,
         ..SceneRow::default()
     };
     let clear = SceneRow {

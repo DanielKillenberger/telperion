@@ -9,7 +9,7 @@ use crate::{
     buffer::Owned,
     device::{Gpu, RenderError, Result},
     forest::{batch::ForestBatch, reflection::PlanarReflection, ForestRenderer},
-    pass::{depth_pipeline, lit_pipeline, Depth, Stage, Surface},
+    pass::{depth_pipeline, lit_pipeline, prepass_pipeline, Depth, Stage, Surface},
     shaders,
 };
 
@@ -125,6 +125,7 @@ pub(crate) fn check_limits(
 /// The pipelines the ground is drawn through, compiled once: lit into the
 /// frame, lit at one sample into the creek's mirror, and into the sun's map.
 pub(crate) struct TerrainPipelines {
+    depth: wgpu::RenderPipeline,
     lit: wgpu::RenderPipeline,
     mirror: wgpu::RenderPipeline,
     caster: wgpu::RenderPipeline,
@@ -153,13 +154,25 @@ impl TerrainPipelines {
             Some(shadow_layout),
             Some(mirror_layout),
         ];
+        let depth = prepass_pipeline(
+            gpu,
+            &groups,
+            &module,
+            surface,
+            &[buffer(&ATTRIBUTES)],
+            Stage {
+                vertex: "vertex",
+                fragment: "depth_only",
+            },
+            "forest terrain depth",
+        );
         let lit = lit_pipeline(
             gpu,
             &groups,
             &module,
             surface,
             &[buffer(&ATTRIBUTES)],
-            Depth::Surface,
+            Depth::SurfaceLe,
             Stage::LIT,
             "forest terrain",
         );
@@ -188,6 +201,7 @@ impl TerrainPipelines {
             "forest terrain shadow",
         );
         Self {
+            depth,
             lit,
             mirror,
             caster,
@@ -247,6 +261,12 @@ impl TerrainGpu {
 
     pub(crate) fn triangles(&self) -> u32 {
         self.index_count / 3
+    }
+
+    /// Depth-only draw of the valley ground for the screen-space occlusion prepass.
+    pub(crate) fn draw_depth(&self, pipelines: &TerrainPipelines, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_pipeline(&pipelines.depth);
+        self.draw_indexed(pass);
     }
 
     /// Draws the lit surface; the scene, shadow and mirror groups are bound.
@@ -313,7 +333,7 @@ impl ForestRenderer {
                         &self.scene,
                         self.csm.layout(),
                         &self.batch,
-                        self.surface(),
+                        self.hdr.surface(),
                     ),
                 };
                 if self.terrain_pipelines.is_none() {
@@ -323,7 +343,7 @@ impl ForestRenderer {
                         self.csm.layout(),
                         mirror.layout(),
                         &self.batch,
-                        self.surface(),
+                        self.hdr.surface(),
                     ));
                 }
                 self.reflection = Some(mirror);

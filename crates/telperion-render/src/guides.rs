@@ -157,13 +157,4 @@ impl crate::Renderer {
     pub(crate) fn set_guides(&mut self, vertices: &[Vertex]) {
         self.guides = Guides::new(&self.gpu, self.surface, vertices);
     }
-
-    /// The guides' draw, last in the vegetation pass. A timed frame leaves
-    /// them out: they are the editor's, not the tree's cost.
-    pub(crate) fn guides(&self, pass: &mut wgpu::RenderPass<'_>, untimed: bool) -> FrameStats {
-        match &self.guides {
-            Some(guides) if untimed => guides.draw(pass),
-            _ => FrameStats::default(),
-        }
-    }
 }

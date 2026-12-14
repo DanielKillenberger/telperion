@@ -238,8 +238,9 @@ impl PlanarReflection {
     /// Bytes the mirror holds on the device while the ground stands.
     pub(crate) fn bytes(&self) -> u64 {
         let picture = self.target.as_ref().map_or(0, |t| {
-            // Four bytes a texel of colour and four of depth.
-            u64::from(t.size.0) * u64::from(t.size.1) * 8 + t.info.size()
+            // A texel of colour at its format's size and four bytes of depth.
+            let colour = u64::from(self.format.block_copy_size(None).unwrap_or(4));
+            u64::from(t.size.0) * u64::from(t.size.1) * (colour + 4) + t.info.size()
         });
         let wood: u64 = self.wood_packs.iter().map(WoodDraws::bytes).sum();
         picture + self.scene_uniform.size() + wood + self.foliage.bytes()

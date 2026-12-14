@@ -214,8 +214,9 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let sun = u.sun_direction.xyz;
     // A transmitting sheet receives sunlight on the sunward side, even
     // when the eye sees the other face. Bias into light, never into itself.
+    let ss = screen_occlusion(in.clip.xy, in.world);
     let receiver = geometric * dot(geometric, sun);
-    let incident = u.sun.rgb * sunlight(in.world, receiver);
+    let incident = u.sun.rgb * min(sunlight_at(in.world, receiver, in.clip.xy), ss.y);
     let pixel = fwidth(in.coord);
     // A floret's eye (fn-217 F1): its petals turn toward the eye's colour
     // from their base up the row's share of their length, and the stamens,
@@ -253,7 +254,20 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let hue = mix(u.leaf_variation.x, u.leaf_variation.y, in.leaf.x);
     let brightness = 1.0 + mix(u.leaf_variation.z, u.leaf_variation.w, in.leaf.y);
     let age = (in.leaf.x-0.5)*(u.leaf_variation.w-u.leaf_variation.z);
-    let pigment = select(leaf_pigment(face,shape.z,age,modulation-1.0),face,flower);
+    var pigment = select(leaf_pigment(face,shape.z,age,modulation-1.0),face,flower);
+    // Subtle ~4% deterministic organic aging / sun-stress / warm bronzing in
+    // healthy crowns (dormant on flowers, withered/autumn leaves, or zero-variation tests).
+    let var_active = smoothstep(0.0, 0.02, abs(u.leaf_variation.y - u.leaf_variation.x) + abs(u.leaf_variation.w - u.leaf_variation.z));
+    let living_crown = select(1.0, 0.0, flower) * (1.0 - in.withered) * var_active;
+    if (living_crown > 0.01) {
+        let cluster_wave = 0.5 + 0.5 * sin(dot(in.world, vec3<f32>(0.9, 0.6, -0.75)));
+        let stress_roll = fract(in.leaf.x * 13.7 + in.leaf.y * 7.3 + 0.18 * cluster_wave);
+        let stressed = smoothstep(0.945, 0.992, stress_roll) * living_crown;
+        if (stressed > 0.001) {
+            let bronze = pigment * vec3<f32>(1.26, 1.06, 0.58);
+            pigment = mix(pigment, bronze, 0.52 * stressed);
+        }
+    }
     let colour = clamp(hue_shift(pigment, hue) * brightness
         * modulation + margin * u.margin.rgb,
         vec3<f32>(0.0), vec3<f32>(1.0));
@@ -268,9 +282,15 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let exposed = (1.0 - u.bark_colour_detail.w*in.leaf.z)*interior*crown_sky(in.world)*own;
     let eye = normalize(u.eye.xyz - in.world);
     let direct = incident * wrapped(dot(lit,sun), u.canopy.y);
-    let light = leaf_light(0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb), u.ground_colour.rgb,
-        leaf_bounce(u.leaf_front.rgb, u.canopy.y), interior, exposed, u.sun.rgb * max(sun.y, 0.0));
-    let shaded = leaf_ambient(light, lit.y, u.sky_horizon.rgb, u.canopy.y, shape.w)
+    let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb);
+    let bounce_tint = leaf_bounce(u.leaf_front.rgb, u.canopy.y);
+    let light = leaf_light(sky_mean, u.ground_colour.rgb,
+        bounce_tint, interior, exposed, u.sun.rgb * max(sun.y, 0.0));
+    let sky_ibl = ibl_diffuse(lit);
+    let leaf_indirect = sky_mean * (1.0 - exposed) * (0.07 + bounce_tint);
+    let shade_floor = light.below * (1.0 - exposed) * (0.5 - 0.5 * lit.y);
+    let wrap_fill = u.sky_horizon.rgb * (u.canopy.y * (0.28 + 1.10 * shape.w) * (1.0 - 0.5 * lit.y) * exposed);
+    let shaded = (sky_ibl * exposed + shade_floor + leaf_indirect + wrap_fill) * ss.x
         + bloom_light(in.world,lit);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let shell = select((1.0-in.leaf.z)*(1.0-in.withered),0.0,flower);
@@ -282,9 +302,8 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let mirrors = LeafMirrors(u.leaf_reflection, u.reflectance.y, u.reflectance.z,
         sqrt(mix(polish*polish,1.0,subpixel)), u.canopy.w);
     let mirror = reflect(-eye,n);
-    // The cuticle reflects the same diffuse hemispheres as the leaf.
-    // Keep the directional valley reflection on polished undersides.
-    let environment = leaf_environment(light, mirror.y, rough);
+    // Waxy leaf cuticles reflect the real directional physical Sky IBL cubemap.
+    let environment = ibl_specular(mirror, rough) * (mix(0.28 * interior, 1.0, light.exposed) * ss.x);
     var underside = vec3f(0.0);
     if (!front && mirrors.back.w > 0.0) {
         underside = valley_env_radiance(mirror,mirrors.polish)*light.exposed;

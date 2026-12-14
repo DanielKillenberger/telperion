@@ -175,9 +175,20 @@ pub(crate) fn forest_undergrowth() -> String {
     lit(include_str!("shaders/forest_undergrowth.wgsl"))
 }
 
-/// The optional cinema grade's bloom and composite passes (fn-393).
-pub(crate) fn forest_post() -> String {
-    include_str!("shaders/forest_post.wgsl").to_string()
+/// The frame's way out: the glow, the tone curve and the grade (`hdr.rs`).
+pub(crate) fn hdr_post() -> String {
+    include_str!("shaders/hdr_post.wgsl").to_string()
+}
+
+/// The bake of the sky's light, which reads the frame block and the sky
+/// through the prelude as every lit pass does (`ibl.rs`).
+pub(crate) fn sky_ibl() -> String {
+    format!("{PRELUDE}\n{}", include_str!("shaders/sky_ibl.wgsl"))
+}
+
+/// Half-resolution GTAO and screen-space sun contact shadows (`ssao.rs`).
+pub(crate) fn ssao() -> String {
+    format!("{PRELUDE}\n{}", include_str!("shaders/ssao.wgsl"))
 }
 
 pub(crate) fn collider_overlay() -> String {
@@ -211,7 +222,9 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("forest terrain", forest_terrain()),
         ("forest sky", forest_sky()),
         ("forest undergrowth", forest_undergrowth()),
-        ("forest post", forest_post()),
+        ("hdr post", hdr_post()),
+        ("sky light", sky_ibl()),
+        ("ssao", ssao()),
         ("guide", guide()),
     ]
 }

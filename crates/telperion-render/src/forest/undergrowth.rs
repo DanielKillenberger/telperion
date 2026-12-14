@@ -95,7 +95,7 @@ impl ForestRenderer {
                         self.scene.layout(),
                         self.csm.layout(),
                         &self.batch,
-                        self.surface(),
+                        self.hdr.surface(),
                     ));
                 }
                 let pipelines = self

@@ -10,6 +10,32 @@ use crate::{
 };
 
 impl ForestBatch {
+    /// Draws one GPU-tessellated wood page depth-only for the SSAO prepass.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn draw_wood_depth_indirect(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        scene_group: &wgpu::BindGroup,
+        table_group: &wgpu::BindGroup,
+        shadow_group: &wgpu::BindGroup,
+        wood_vertices: &wgpu::Buffer,
+        wood_indices: &wgpu::Buffer,
+        indirect_args: &wgpu::Buffer,
+        crossfade: bool,
+    ) {
+        pass.set_bind_group(0, scene_group, &[]);
+        pass.set_bind_group(1, table_group, &[]);
+        pass.set_bind_group(2, shadow_group, &[]);
+        pass.set_vertex_buffer(0, wood_vertices.slice(..));
+        pass.set_index_buffer(wood_indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.set_pipeline(if crossfade {
+            &self.wood_depth_fade
+        } else {
+            &self.wood_depth
+        });
+        pass.draw_indexed_indirect(indirect_args, 0);
+    }
+
     /// Draws one GPU-tessellated wood page through an indirect argument buffer.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_wood_indirect(

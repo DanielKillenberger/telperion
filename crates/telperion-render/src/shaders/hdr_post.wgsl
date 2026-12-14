@@ -1,0 +1,192 @@
+// The one way a frame leaves the renderer: the scene's linear radiance, read
+// from the float picture every lit pass drew into, takes a soft glow from
+// whatever in it outshines a lit white surface, is rolled into the display's
+// range by AgX, and is written to the caller's target. Every pass is one
+// triangle over the whole target. The clay room passes through untouched.
+
+struct PostParams {
+    /// One source texel in uv, and the blur's direction.
+    texel: vec4<f32>,
+    /// Exposure, glow threshold, glow knee, glow strength.
+    light: vec4<f32>,
+    /// How far the frame is tone mapped (nought is the clay room, exact),
+    /// vignette, cinema grade.
+    grade: vec4<f32>,
+};
+
+@group(0) @binding(0) var source_tex: texture_2d<f32>;
+@group(0) @binding(1) var glow_tex: texture_2d<f32>;
+@group(0) @binding(2) var post_sampler: sampler;
+@group(0) @binding(3) var<uniform> params: PostParams;
+/// The scene's own samples, which the composite reads where a frame has
+/// several.
+@group(0) @binding(4) var samples_tex: texture_multisampled_2d<f32>;
+/// The scene's owned sampleable depth, copied per-sample into the caller's
+/// `Target.depth` during composite so subsequent depth-tested draws work even
+/// when the caller created `Target.depth` with `RENDER_ATTACHMENT` only.
+@group(0) @binding(5) var depth_tex: texture_depth_2d;
+@group(0) @binding(6) var depth_samples_tex: texture_depth_multisampled_2d;
+
+struct PostVarying {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+};
+
+@vertex
+fn vertex(@builtin(vertex_index) index: u32) -> PostVarying {
+    let x = f32((index << 1u) & 2u);
+    let y = f32(index & 2u);
+    var out: PostVarying;
+    out.clip = vec4<f32>(2.0 * x - 1.0, 1.0 - 2.0 * y, 0.0, 1.0);
+    out.uv = vec2<f32>(x, y);
+    return out;
+}
+
+fn post_source(uv: vec2<f32>) -> vec3<f32> {
+    return textureSampleLevel(source_tex, post_sampler, uv, 0.0).rgb;
+}
+
+fn post_luma(colour: vec3<f32>) -> f32 {
+    return dot(colour, vec3<f32>(0.2126, 0.7152, 0.0722));
+}
+
+/// The light above the threshold, and none at or below it: the sun's disc,
+/// its halo, a glint on water or wax, a white petal in full sun. The four
+/// taps are weighted down by their own brightness, so one burning pixel
+/// does not flicker as a whole glowing block.
+@fragment
+fn extract(in: PostVarying) -> @location(0) vec4<f32> {
+    let o = params.texel.xy;
+    var sum = vec3<f32>(0.0);
+    var total = 0.0;
+    for (var i = 0u; i < 4u; i++) {
+        let corner = vec2<f32>(f32(i & 1u), f32(i >> 1u)) * 2.0 - 1.0;
+        let tap = clamp(post_source(in.uv + corner * o), vec3<f32>(0.0), vec3<f32>(64.0));
+        let weight = 1.0 / (1.0 + post_luma(tap));
+        sum += tap * weight;
+        total += weight;
+    }
+    let colour = sum / total;
+    let bright = post_luma(colour);
+    let knee = max(params.light.z, 1e-4);
+    let over = max(bright - params.light.y, 0.0);
+    let soft = min(over, 2.0 * knee);
+    let kept = max(soft * soft / (4.0 * knee), over - knee);
+    return vec4<f32>(colour * (kept / max(bright, 1e-4)), 1.0);
+}
+
+fn post_pair(uv: vec2<f32>, offset: vec2<f32>, weight: f32) -> vec3<f32> {
+    return (post_source(uv + offset) + post_source(uv - offset)) * weight;
+}
+
+/// Nine Gaussian taps along `texel.zw`, one texel apart.
+@fragment
+fn blur(in: PostVarying) -> @location(0) vec4<f32> {
+    let along = params.texel.xy * params.texel.zw;
+    var sum = post_source(in.uv) * 0.2270270270;
+    sum += post_pair(in.uv, along, 0.1945945946);
+    sum += post_pair(in.uv, along * 2.0, 0.1216216216);
+    sum += post_pair(in.uv, along * 3.0, 0.0540540541);
+    sum += post_pair(in.uv, along * 4.0, 0.0162162162);
+    return vec4<f32>(sum, 1.0);
+}
+
+// AgX (Troy Sobotka), in the sRGB-primaries form of Benjamin Wrensch's
+// minimal implementation: an inset that pulls every colour a little toward
+// grey before the curve, so a bright saturated leaf or petal rolls toward
+// white along its own hue instead of clipping to a neon primary, and the
+// outset that gives the chroma back after it.
+const AGX_INSET = mat3x3<f32>(
+    0.842479062253094, 0.0423282422610123, 0.0423756549057051,
+    0.0784335999999992, 0.878468636469772, 0.0784336,
+    0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+const AGX_OUTSET = mat3x3<f32>(
+    1.19687900512017, -0.0528968517574562, -0.0529716355144438,
+    -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+    -0.0989611768448433, -0.0989611768448433, 1.15107367264116);
+/// The stops below and above middle grey the curve spans.
+const AGX_MIN_EV = -12.47393;
+const AGX_MAX_EV = 4.026069;
+/// Neutral photographic daylight AgX look: grounded shadow-to-highlight
+/// contrast and near-unity chroma restoration so foliage, bark and grass hold
+/// calm natural daylight tones instead of arcade-saturated CGI.
+const AGX_CONTRAST = 1.08;
+const AGX_SATURATION = 1.03;
+
+/// The sigmoid, as a sixth-order fit over the log-encoded 0..1.
+fn agx_curve(x: vec3<f32>) -> vec3<f32> {
+    let x2 = x * x;
+    let x4 = x2 * x2;
+    return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x
+        + 0.4298 * x2 + 0.1191 * x - 0.00232;
+}
+
+/// Linear radiance to linear display light in 0..1. A colour the look
+/// carries past the display's brightest is drawn back toward its own grey
+/// until it fits, so its brightness and hue hold and no channel is cut off.
+fn agx(radiance: vec3<f32>) -> vec3<f32> {
+    let inset = AGX_INSET * max(radiance, vec3<f32>(0.0));
+    let stops = clamp(log2(max(inset, vec3<f32>(1e-10))), vec3<f32>(AGX_MIN_EV),
+        vec3<f32>(AGX_MAX_EV));
+    let curved = agx_curve((stops - AGX_MIN_EV) / (AGX_MAX_EV - AGX_MIN_EV));
+    let shaped = pow(max(curved, vec3<f32>(0.0)), vec3<f32>(AGX_CONTRAST));
+    let grey = post_luma(shaped);
+    let look = grey + AGX_SATURATION * (shaped - grey);
+    let display = AGX_OUTSET * look;
+    let level = post_luma(display);
+    let peak = max(display.r, max(display.g, display.b));
+    let fit = clamp((1.0 - level) / max(peak - level, 1e-6), 0.0, 1.0);
+    let held = level + (display - level) * fit;
+    return pow(clamp(held, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(2.2));
+}
+
+/// Subtle cinema grade over neutral AgX: a gentle perceptual S-curve and
+/// restrained warm sunlight kiss that never oversaturates greens or reds.
+fn cinema(colour: vec3<f32>, amount: f32) -> vec3<f32> {
+    let p = sqrt(colour);
+    let curved = p * p * (vec3<f32>(3.0) - 2.0 * p);
+    let graded = mix(p, curved, 0.045 * amount);
+    let warm = smoothstep(0.0, 0.16, colour.r - colour.b);
+    let middle = smoothstep(0.05, 0.24, colour.r) * (1.0 - smoothstep(0.46, 0.88, colour.r));
+    return graded * graded
+        * (vec3<f32>(1.0) + vec3<f32>(0.022, 0.005, -0.020) * (warm * middle * amount));
+}
+
+/// The scene with its glow laid over it, tone mapped and graded.
+fn finished(scene: vec3<f32>, uv: vec2<f32>) -> vec4<f32> {
+    var colour = scene;
+    if (params.grade.x > 0.0) {
+        let glow = textureSampleLevel(glow_tex, post_sampler, uv, 0.0).rgb;
+        colour = agx((scene + glow * params.light.w) * params.light.x);
+        colour = cinema(colour, params.grade.z);
+        let d = uv - vec2<f32>(0.5);
+        colour *= 1.0 - params.grade.y * 2.0 * dot(d, d);
+    }
+    return vec4<f32>(colour, 1.0);
+}
+
+struct CompositeOut {
+    @location(0) colour: vec4<f32>,
+    @builtin(frag_depth) depth: f32,
+};
+
+/// The frame at one sample a pixel, from the picture the scene drew.
+@fragment
+fn composite(in: PostVarying) -> CompositeOut {
+    let xy = vec2<i32>(in.clip.xy);
+    let d = textureLoad(depth_tex, xy, 0);
+    return CompositeOut(finished(post_source(in.uv), in.uv), d);
+}
+
+/// The frame at several samples a pixel, a sample at a time into the
+/// caller's multisampled colour and depth. Each sample is toned as the scene
+/// drew it and the target resolves them after, so an edge is the mean of the
+/// two things it shows as the display shows them, and an overlay or subsequent
+/// depth-tested draw meets at each sample what stands there.
+@fragment
+fn composite_samples(in: PostVarying, @builtin(sample_index) sample: u32) -> CompositeOut {
+    let xy = vec2<i32>(in.clip.xy);
+    let scene = textureLoad(samples_tex, xy, sample).rgb;
+    let d = textureLoad(depth_samples_tex, xy, sample);
+    return CompositeOut(finished(scene, in.uv), d);
+}
