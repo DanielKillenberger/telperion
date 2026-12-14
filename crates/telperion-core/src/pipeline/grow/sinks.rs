@@ -105,11 +105,7 @@ pub fn build_sink_candidates(
                 let e_k = ((p_tip - c_be_tip) / traits.p_max).clamp(0.0, 1.0);
                 let u_abort = unit_f64(key_mix(s.key, u64::from(year), TAG_ABORT_DRAW, 0));
                 let h_ramp = ((tip[2] - 2.0) / (mc.abort_min_h - 1.0).max(0.5)).clamp(0.0, 1.0);
-                let p_relay = if h_ramp > 0.0 && s.pa < mc.relay_pa_max {
-                    traits.sympodial_abort * h_ramp * (1.0 - s.pa / mc.relay_pa_max)
-                } else {
-                    0.0
-                };
+                let p_relay = traits.relay_prob(h_ramp, s.pa, s.order, mc);
                 // A more dominant axis yields less to its competitor. Spread
                 // each keyed bud's recruitment over a band of abortion rates.
                 let pressure = p_relay * (1.0 - 0.65 * (1.0 - p_relay) * f64::from(s.drive));

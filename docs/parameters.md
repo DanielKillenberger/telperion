@@ -4548,11 +4548,38 @@ Annual recovery toward the lateral pitch in shade, in radians per unit of vertic
 
 ### `/traits/form/apicalRelax`
 
-Share of apical control a tree gives up toward lateral parity as its height nears heightScale; dormant at zero.
+Share of apical control a tree gives up toward lateral parity as its height nears apicalRelaxHeightM (or heightScale when zero); dormant at zero.
 
 - real, -, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 39, as invalid value `apicalRelax`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/apicalRelaxHeightM`
+
+Tree height at which apical relaxation completes; at zero, eases over heightScale.
+
+- real, m, [0, 60], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 40, as invalid value `apicalRelaxHeightM`
+- blend: with the rows it is coupled to; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/sympodialOrderDecay`
+
+Per-order attenuation of sympodial relay splitting above the trunk; dormant at zero.
+
+- real, -, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 41, as invalid value `sympodialOrderDecay`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/crownClearStrength`
+
+Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zero.
+
+- real, -, [0, 12], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 42, as invalid value `crownClearStrength`
 - blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
 
 ## `/traits/roots`

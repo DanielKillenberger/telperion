@@ -78,7 +78,8 @@ fn every_preset_is_the_family_it_was() {
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
-        8_981_277_120_181_289_115,
+        // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
+        1_038_242_795_930_246_285,
         "{}",
         digest(&text)
     );
@@ -155,7 +156,8 @@ fn every_walk_is_the_walk_it_was() {
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
-        18_285_589_807_824_935_836,
+        // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
+        12_639_138_430_693_107_654,
         "{}",
         digest(&text)
     );
@@ -200,7 +202,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
-        17_256_654_613_224_070_295,
+        // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
+        14_688_039_402_152_412_929,
         "{}",
         digest(&text)
     );
@@ -273,7 +276,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
-        4_959_536_055_066_908_693,
+        // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
+        3_865_432_819_786_097_970,
         "{}",
         digest(&text)
     );
