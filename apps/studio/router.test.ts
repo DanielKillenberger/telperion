@@ -1,0 +1,543 @@
+import { createElement } from "react";
+import { renderToStaticMarkup as render } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { PRESETS, presetById } from "telperion";
+import { presetToParams } from "@telperion/render/family";
+import { OPENING_PARAMS } from "@telperion/render/params";
+import { writeRow } from "@telperion/render/rows";
+import { blend, space } from "./tree-space";
+import { Breadcrumbs, ShareButton } from "./Breadcrumbs";
+import {
+  DEFAULT_BLEND_IDS,
+  DEFAULT_PAIR_IDS,
+  DEFAULT_PRESET_ID,
+  DEFAULT_STUDIO_SEED,
+  applyBaselineRouteOverrides,
+  buildBreadcrumbs,
+  commitHistory,
+  createHistorySync,
+  decodeRoute,
+  defaultAgeForPreset,
+  diffTraitOverrides,
+  documentTitleForRoute,
+  encodeRoute,
+  routeFromStudioState,
+  shortSpeciesName,
+  type BlendRoute,
+  type HistoryLike,
+  type TreeRoute,
+  type TwoTreesRoute,
+} from "./router";
+
+function parseEncoded(url: string) {
+  const parsed = new URL(url, "https://telperion.test");
+  return decodeRoute(parsed.pathname, parsed.search);
+}
+
+describe("Studio URL router encode/decode round-trips", () => {
+  it("omits defaults on single-tree routes for every shipped preset", () => {
+    for (const preset of PRESETS) {
+      const route: TreeRoute = {
+        mode: "tree",
+        presetId: preset.id,
+        communityId: null,
+        look: null,
+        lookSpecies: null,
+        tab: "Trees",
+        seed: DEFAULT_STUDIO_SEED,
+        age: preset.age,
+        view: "whole",
+        wind: 0,
+        colliders: false,
+        panelHidden: false,
+        overrides: {},
+      };
+      const encoded = encodeRoute(route);
+      expect(encoded).toBe(`/tree/${preset.id}`);
+      const decoded = parseEncoded(encoded);
+      expect(decoded.warning).toBeNull();
+      expect(decoded.route).toEqual(route);
+      expect(decoded.params.seed).toBe(DEFAULT_STUDIO_SEED);
+      expect(decoded.params.family.age).toBe(preset.age);
+    }
+  });
+
+  it("round-trips every panel slug and non-default specimen query parameters", () => {
+    const panels = [
+      ["Sculpt", "sculpt"],
+      ["All Traits", "traits"],
+      ["AI Fit", "fit"],
+      ["Scene", "scene"],
+    ] as const;
+
+    for (const [tab, slug] of panels) {
+      const route: TreeRoute = {
+        mode: "tree",
+        presetId: "japanese-maple",
+        communityId: null,
+        look: null,
+        lookSpecies: null,
+        tab,
+        seed: 7,
+        age: 80,
+        view: "bare",
+        wind: 0.35,
+        colliders: true,
+        panelHidden: true,
+        overrides: { "/surface/flareRadius": "4.2" },
+      };
+      const encoded = encodeRoute(route);
+      expect(encoded).toContain(`/tree/japanese-maple/${slug}?`);
+      expect(encoded).toContain("age=80");
+      expect(encoded).toContain("seed=7");
+      expect(encoded).toContain("view=bare");
+      expect(encoded).toContain("wind=0.35");
+      expect(encoded).toContain("colliders=1");
+      expect(encoded).toContain("panel=hidden");
+      const decoded = parseEncoded(encoded);
+      expect(decoded.warning).toBeNull();
+      expect(decoded.route).toEqual(route);
+      expect(decoded.params.family.age).toBe(80);
+      expect(decoded.params.seed).toBe(7);
+      expect(decoded.params.family.surface.flareRadius).toBe(4.2);
+    }
+  });
+
+  it("omits default query params when explicitly supplied in an incoming URL", () => {
+    const mapleAge = defaultAgeForPreset("japanese-maple");
+    const decoded = decodeRoute(
+      "/tree/japanese-maple",
+      `?age=${mapleAge}&seed=${DEFAULT_STUDIO_SEED}&view=whole&wind=0&colliders=0`,
+    );
+    expect(decoded.warning).toBeNull();
+    expect(encodeRoute(decoded.route)).toBe("/tree/japanese-maple");
+  });
+
+  it("round-trips 2-tree and 3-tree /blend routes with weights, colliders, and corners", () => {
+    const defaultBlend: BlendRoute = {
+      mode: "blend",
+      ids: [...DEFAULT_BLEND_IDS],
+      weights: [0.5, 0.5],
+      seed: DEFAULT_STUDIO_SEED,
+      wind: 0,
+      colliders: false,
+      panelHidden: false,
+    };
+    expect(encodeRoute(defaultBlend)).toBe("/blend");
+    expect(parseEncoded("/blend").route).toEqual(defaultBlend);
+
+    const customTwo: BlendRoute = {
+      mode: "blend",
+      ids: ["japanese-maple", "scots-pine", "silver-birch"],
+      weights: [0.7, 0.3],
+      seed: 19,
+      wind: 0.2,
+      colliders: true,
+      panelHidden: false,
+    };
+    const encodedTwo = encodeRoute(customTwo);
+    expect(encodedTwo).toBe("/blend?a=japanese-maple&b=scots-pine&w=0.7%2C0.3&seed=19&wind=0.2&colliders=1");
+    const decodedTwo = parseEncoded(encodedTwo);
+    expect(decodedTwo.warning).toBeNull();
+    expect(decodedTwo.route).toEqual(customTwo);
+
+    const customThree: BlendRoute = {
+      mode: "blend",
+      ids: ["oregon-white-oak", "norway-spruce", "yoshino-cherry"],
+      weights: [0.25, 0.25, 0.5],
+      seed: 1,
+      wind: 0,
+      colliders: false,
+      panelHidden: false,
+    };
+    const encodedThree = encodeRoute(customThree);
+    expect(encodedThree).toContain("/blend?");
+    expect(encodedThree).toContain("c=yoshino-cherry");
+    expect(encodedThree).toContain("w=0.25%2C0.25%2C0.5");
+    const decodedThree = parseEncoded(encodedThree);
+    expect(decodedThree.route).toEqual(customThree);
+  });
+
+  it("preserves Blend weight precision so interpolated age/traits do not drift on reload", () => {
+    for (const rawW of ["0.9862,0.0138", "0.9861112,0.0138888"]) {
+      const decoded = decodeRoute("/blend", `?b=scots-pine&w=${rawW}`);
+      expect(decoded.route.mode).toBe("blend");
+      if (decoded.route.mode !== "blend") return;
+      const plane = space(["oregon-white-oak", "scots-pine"]);
+      const original = blend(plane, decoded.route.weights, 1);
+      const reloaded = parseEncoded(encodeRoute(decoded.route));
+      expect(reloaded.route.mode).toBe("blend");
+      if (reloaded.route.mode !== "blend") return;
+      const roundTripped = blend(plane, reloaded.route.weights, 1);
+      expect(roundTripped.family.age).toBe(original.family.age);
+    }
+
+    // Non-default weights near 0.5 are never silently dropped (including exact boundary shifts).
+    const nearHalf = decodeRoute("/blend", "?w=0.5005,0.4995");
+    expect(encodeRoute(nearHalf.route)).toContain("w=0.5005%2C0.4995");
+
+    const willowNearHalf = decodeRoute("/blend", "?a=weeping-willow&w=0.4999999999,0.5000000001");
+    expect(willowNearHalf.route.mode).toBe("blend");
+    if (willowNearHalf.route.mode === "blend") {
+      const encodedWillow = encodeRoute(willowNearHalf.route);
+      expect(encodedWillow).toContain("w=0.4999999999%2C0.5000000001");
+      const willowPlane = space(["weeping-willow", "norway-spruce"]);
+      const origAge = blend(willowPlane, willowNearHalf.route.weights, 1).family.age;
+      const reloadedWillow = parseEncoded(encodedWillow);
+      expect(reloadedWillow.route.mode).toBe("blend");
+      if (reloadedWillow.route.mode === "blend") {
+        expect(blend(willowPlane, reloadedWillow.route.weights, 1).family.age).toBe(origAge);
+      }
+    }
+  });
+
+  it("accepts /tree/<preset-id>/blend as Blend mode seeded with corner A", () => {
+    const decoded = decodeRoute("/tree/scots-pine/blend", "?b=japanese-maple&w=0.6,0.4");
+    expect(decoded.warning).toBeNull();
+    expect(decoded.route).toEqual({
+      mode: "blend",
+      ids: ["scots-pine", "japanese-maple", "silver-birch"],
+      weights: [0.6, 0.4],
+      seed: DEFAULT_STUDIO_SEED,
+      wind: 0,
+      colliders: false,
+      panelHidden: false,
+    });
+  });
+
+  it("round-trips /two-trees default and custom left/right pairs", () => {
+    const defaultPair: TwoTreesRoute = { mode: "two-trees", pair: [...DEFAULT_PAIR_IDS] };
+    expect(encodeRoute(defaultPair)).toBe("/two-trees");
+    expect(parseEncoded("/two-trees").route).toEqual(defaultPair);
+
+    const customPair: TwoTreesRoute = {
+      mode: "two-trees",
+      pair: ["oregon-white-oak", "japanese-maple"],
+    };
+    const encoded = encodeRoute(customPair);
+    expect(encoded).toBe("/two-trees?left=oregon-white-oak&right=japanese-maple");
+    expect(parseEncoded(encoded).route).toEqual(customPair);
+  });
+});
+
+describe("Backwards compatibility, community overrides, looks, and fallback handling", () => {
+  it("opens default European beech on / and preserves legacy ?preset, ?species, ?tree, ?community, ?look", () => {
+    const root = decodeRoute("/", "");
+    expect(root.warning).toBeNull();
+    expect(root.route.mode).toBe("tree");
+    if (root.route.mode === "tree") {
+      expect(root.route.presetId).toBe(DEFAULT_PRESET_ID);
+      expect(root.route.seed).toBe(DEFAULT_STUDIO_SEED);
+      expect(root.route.tab).toBe("Trees");
+    }
+
+    const fromPreset = decodeRoute("/", "?preset=scots-pine&age=90&seed=5");
+    expect(fromPreset.warning).toBeNull();
+    expect(encodeRoute(fromPreset.route)).toBe("/tree/scots-pine?age=90&seed=5");
+
+    const fromSpecies = decodeRoute("/", "?species=oregon-white-oak");
+    expect(fromSpecies.warning).toBeNull();
+    expect(fromSpecies.params.seed).toBe(presetById("oregon-white-oak").skeleton.seed);
+
+    const fromTree = decodeRoute("/", "?tree=abc-123");
+    expect(fromTree.warning).toBeNull();
+    expect(fromTree.route.mode === "tree" && fromTree.route.communityId).toBe("abc-123");
+    expect(encodeRoute(fromTree.route, { seed: 1, age: 40 })).toBe("/?tree=abc-123");
+
+    const fromCommunity = decodeRoute("/", "?community=comm-42&tab=sculpt");
+    expect(fromCommunity.warning).toBeNull();
+    expect(encodeRoute(fromCommunity.route, { seed: 1, age: 40 })).toBe("/?tree=comm-42&tab=sculpt");
+
+    // Plain overlay ?look keeps its species, explicit seed, age, and trait overrides across canonicalization and reload.
+    const fromLook = decodeRoute("/", "?look=oak-gold&species=oregon-white-oak&seed=1");
+    expect(fromLook.warning).toBeNull();
+    const encodedLook = encodeRoute(fromLook.route, { seed: 42, age: 40 });
+    expect(encodedLook).toBe("/?look=oak-gold&species=oregon-white-oak&seed=1");
+    const reloadedLook = parseEncoded(encodedLook);
+    expect(reloadedLook.route.mode === "tree" && reloadedLook.route.look).toBe("oak-gold");
+    expect(reloadedLook.route.mode === "tree" && reloadedLook.route.lookSpecies).toBe("oregon-white-oak");
+    expect(reloadedLook.hasExplicitSeed).toBe(true);
+    expect(reloadedLook.route.mode === "tree" && reloadedLook.route.seed).toBe(1);
+
+    // Edited look preserves age and trait overrides relative to the opened look baseline.
+    const lookBase = presetToParams(presetById("oregon-white-oak"));
+    const editedLook = {
+      ...lookBase,
+      family: writeRow({ ...lookBase.family, age: 80 }, "/surface/flareRadius", 4.9),
+    };
+    const lookRoute = routeFromStudioState({
+      params: editedLook,
+      tab: "Sculpt",
+      view: "whole",
+      wind: 0,
+      colliders: false,
+      panelHidden: false,
+      communityId: null,
+      look: "oak-gold",
+      lookSpecies: "oregon-white-oak",
+      lookBaselineFamily: lookBase.family,
+      explorerIds: [...DEFAULT_BLEND_IDS],
+      explorerWeights: [0.5, 0.5],
+      twoTreesPair: null,
+    });
+    const editedLookUrl = encodeRoute(lookRoute, { seed: lookBase.seed, age: lookBase.family.age });
+    expect(editedLookUrl).toContain("/?look=oak-gold&species=oregon-white-oak&tab=sculpt&age=80");
+    expect(editedLookUrl).toContain("%2Fsurface%2FflareRadius=4.9");
+    const decodedEditedLook = parseEncoded(editedLookUrl);
+    expect(decodedEditedLook.route.mode).toBe("tree");
+    if (decodedEditedLook.route.mode === "tree") {
+      const appliedLook = applyBaselineRouteOverrides(lookBase, decodedEditedLook.route, {
+        seed: decodedEditedLook.hasExplicitSeed,
+        age: decodedEditedLook.hasExplicitAge,
+      });
+      expect(appliedLook.warning).toBeNull();
+      expect(appliedLook.params.family.age).toBe(80);
+      expect(appliedLook.params.family.surface.flareRadius).toBe(4.9);
+    }
+  });
+
+  it("preserves and restores trait overrides, age, and seed on edited community trees", () => {
+    const base = presetToParams(presetById("oregon-white-oak"));
+    const libraryBaseline = {
+      ...base,
+      seed: 99,
+      library: {
+        name: "Community Oak",
+        author: "@tester",
+        licence: "CC0",
+        provenance: { notes: "", sources: [], citations: {} },
+      },
+      preset: structuredClone(base.family),
+    };
+    const edited = {
+      ...libraryBaseline,
+      seed: 123,
+      family: writeRow({ ...libraryBaseline.family, age: 80 }, "/surface/flareRadius", 4.6),
+    };
+    expect(diffTraitOverrides(edited, DEFAULT_PRESET_ID)).toEqual({ "/surface/flareRadius": "4.6" });
+
+    const route = routeFromStudioState({
+      params: edited,
+      tab: "Sculpt",
+      view: "whole",
+      wind: 0,
+      colliders: false,
+      panelHidden: false,
+      communityId: "comm-9",
+      look: null,
+      explorerIds: [...DEFAULT_BLEND_IDS],
+      explorerWeights: [0.5, 0.5],
+      twoTreesPair: null,
+    });
+    const url = encodeRoute(route, { seed: libraryBaseline.seed, age: libraryBaseline.family.age });
+    expect(url).toContain("/?tree=comm-9");
+    expect(url).toContain("tab=sculpt");
+    expect(url).toContain("age=80");
+    expect(url).toContain("seed=123");
+    expect(url).toContain("%2Fsurface%2FflareRadius=4.6");
+
+    const decoded = parseEncoded(url);
+    expect(decoded.route.mode).toBe("tree");
+    if (decoded.route.mode !== "tree") return;
+    const restored = applyBaselineRouteOverrides(libraryBaseline, decoded.route, {
+      seed: decoded.hasExplicitSeed,
+      age: decoded.hasExplicitAge,
+    });
+    expect(restored.warning).toBeNull();
+    expect(restored.params.seed).toBe(123);
+    expect(restored.params.family.age).toBe(80);
+    expect(restored.params.family.surface.flareRadius).toBe(4.6);
+
+    // Traversing back to unedited /?tree=comm-9 restores baseline seed, age, and traits.
+    const baseDecoded = parseEncoded("/?tree=comm-9");
+    if (baseDecoded.route.mode !== "tree") return;
+    const restoredBase = applyBaselineRouteOverrides(libraryBaseline, baseDecoded.route, {
+      seed: baseDecoded.hasExplicitSeed,
+      age: baseDecoded.hasExplicitAge,
+    });
+    expect(restoredBase.params.seed).toBe(99);
+    expect(restoredBase.params.family.age).toBe(libraryBaseline.family.age);
+    expect(restoredBase.params.family.surface.flareRadius).toBe(libraryBaseline.family.surface.flareRadius);
+  });
+
+  it("falls back to default tree with a dismissible warning on unknown presets, nested routes, and invalid traits", () => {
+    const badPreset = decodeRoute("/tree/unicorn-pine", "");
+    expect(badPreset.warning).toContain("Unknown tree preset: unicorn-pine");
+    expect(badPreset.route.mode === "tree" && badPreset.route.presetId).toBe(DEFAULT_PRESET_ID);
+    expect(badPreset.params).toEqual(OPENING_PARAMS);
+
+    for (const badUrl of [
+      "/unknown/deep/path",
+      "/tree",
+      "/tree/japanese-maple/not-a-panel",
+      "/tree/japanese-maple/__proto__",
+      "/tree/japanese-maple/toString",
+      "/tree/japanese-maple/sculpt/extra",
+      "/blend/unrecognized",
+      "/two-trees/extra",
+    ]) {
+      const res = decodeRoute(badUrl, "");
+      expect(res.warning, badUrl).toContain("Unknown route");
+      expect(res.route.mode, badUrl).toBe("tree");
+      if (res.route.mode === "tree") {
+        expect(res.route.presetId, badUrl).toBe(DEFAULT_PRESET_ID);
+        expect(res.route.tab, badUrl).toBe("Trees");
+      }
+    }
+
+    const protoQueryTab = decodeRoute("/tree/japanese-maple", "?tab=__proto__");
+    expect(protoQueryTab.route.mode === "tree" && protoQueryTab.route.tab).toBe("Trees");
+
+    const badTrait = decodeRoute("/tree/japanese-maple/sculpt", "?/missing=99");
+    expect(badTrait.warning).toContain("Unknown trait");
+    expect(badTrait.route.mode === "tree" && badTrait.route.presetId).toBe("japanese-maple");
+    expect(badTrait.route.mode === "tree" && badTrait.route.overrides).toEqual({});
+
+    const badBlend = decodeRoute("/blend", "?a=fake&w=bad");
+    expect(badBlend.warning).toContain("Unknown tree preset: fake");
+    expect(badBlend.route).toMatchObject({
+      mode: "blend",
+      ids: [...DEFAULT_BLEND_IDS],
+      weights: [0.5, 0.5],
+    });
+  });
+
+  it("extracts trait overrides from live edited Studio state", () => {
+    const base = { ...presetToParams(presetById("oregon-white-oak")), seed: 1 };
+    const edited = { ...base, family: writeRow(base.family, "/surface/flareRadius", 4.5) };
+    const route = routeFromStudioState({
+      params: edited,
+      tab: "Sculpt",
+      view: "leaf",
+      wind: 0.4,
+      colliders: true,
+      panelHidden: false,
+      communityId: null,
+      look: null,
+      explorerIds: [...DEFAULT_BLEND_IDS],
+      explorerWeights: [0.5, 0.5],
+      twoTreesPair: null,
+    });
+    const url = encodeRoute(route);
+    expect(url).toContain("/tree/oregon-white-oak/sculpt?");
+    expect(url).toContain("view=leaf");
+    expect(url).toContain("wind=0.4");
+    expect(url).toContain("colliders=1");
+    expect(url).toContain("%2Fsurface%2FflareRadius=4.5");
+  });
+});
+
+describe("History pushState vs replaceState rules", () => {
+  function mockHistory(initial = "/") {
+    let current = initial;
+    const calls: { kind: "push" | "replace"; url: string }[] = [];
+    const history: HistoryLike = {
+      pushState(_data, _unused, url) {
+        current = String(url);
+        calls.push({ kind: "push", url: current });
+      },
+      replaceState(_data, _unused, url) {
+        current = String(url);
+        calls.push({ kind: "replace", url: current });
+      },
+    };
+    return { history, calls, current: () => current };
+  }
+
+  it("is idempotent when target URL matches current URL", () => {
+    const mock = mockHistory("/tree/japanese-maple");
+    expect(commitHistory(mock.history, mock.current(), "/tree/japanese-maple", "push")).toBe(false);
+    expect(mock.calls).toHaveLength(0);
+  });
+
+  it("flushes pending debounced replaceState before a discrete pushState so Back restores scrubbed edits", () => {
+    vi.useFakeTimers();
+    try {
+      const mock = mockHistory("/tree/european-beech");
+      const sync = createHistorySync(mock.history, mock.current, 150);
+
+      // Continuous slider scrub: 3 rapid replace commits collapse into 1 replaceState.
+      sync.commit("/tree/european-beech?age=45", "replace");
+      sync.commit("/tree/european-beech?age=50", "replace");
+      sync.commit("/tree/european-beech?age=60", "replace");
+      expect(mock.calls).toHaveLength(0);
+
+      vi.advanceTimersByTime(150);
+      expect(mock.calls).toEqual([{ kind: "replace", url: "/tree/european-beech?age=60" }]);
+
+      // Scrub age to 65 and switch species within debounce window: flush 65 first, then push destination.
+      sync.commit("/tree/european-beech?age=65", "replace");
+      sync.commit("/tree/japanese-maple", "push");
+      vi.advanceTimersByTime(200);
+      expect(mock.calls).toEqual([
+        { kind: "replace", url: "/tree/european-beech?age=60" },
+        { kind: "replace", url: "/tree/european-beech?age=65" },
+        { kind: "push", url: "/tree/japanese-maple" },
+      ]);
+
+      // Flush writes a pending replace immediately (e.g., before Share copy).
+      sync.commit("/tree/japanese-maple?wind=0.5", "replace");
+      sync.flush();
+      expect(mock.calls.at(-1)).toEqual({ kind: "replace", url: "/tree/japanese-maple?wind=0.5" });
+
+      // Cancel drops a pending replace (e.g., on popstate).
+      sync.commit("/tree/japanese-maple?wind=0.8", "replace");
+      sync.cancel();
+      vi.advanceTimersByTime(200);
+      expect(mock.calls.at(-1)).toEqual({ kind: "replace", url: "/tree/japanese-maple?wind=0.5" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("Breadcrumbs and document titles", () => {
+  it("builds trails for single-tree, sub-tabs, 2/3-tree Blend, and Two Trees", () => {
+    const oakTrees = decodeRoute("/tree/oregon-white-oak", "").route;
+    const treesTrail = buildBreadcrumbs({ route: oakTrees, treeName: "Oregon white oak" });
+    expect(treesTrail.map((c) => c.label)).toEqual(["Studio", "Oregon white oak"]);
+    expect(treesTrail[1].current).toBe(true);
+    expect(documentTitleForRoute(oakTrees, "Oregon white oak")).toBe("Oregon white oak · Telperion Tree Studio");
+
+    const oakSculpt = decodeRoute("/tree/oregon-white-oak/sculpt", "").route;
+    const sculptTrail = buildBreadcrumbs({ route: oakSculpt, treeName: "Oregon white oak" });
+    expect(sculptTrail.map((c) => c.label)).toEqual(["Studio", "Oregon white oak", "Sculpt"]);
+    expect(sculptTrail[1].action).toEqual({ kind: "trees-tab" });
+    expect(sculptTrail[2].current).toBe(true);
+    expect(documentTitleForRoute(oakSculpt, "Oregon white oak")).toBe("Oregon white oak · Sculpt · Telperion");
+
+    const blendThree = decodeRoute("/blend", "?c=silver-birch&w=0.33,0.33,0.34").route;
+    const blendTrail = buildBreadcrumbs({ route: blendThree, treeName: "Tree-Space Blend" });
+    expect(blendTrail.map((c) => c.label)).toEqual(["Studio", "Blend", "Oak · Spruce · Birch"]);
+    expect(blendTrail[2].speciesTokens?.map((t) => t.presetId)).toEqual([
+      "oregon-white-oak",
+      "norway-spruce",
+      "silver-birch",
+    ]);
+
+    const pair = decodeRoute("/two-trees", "").route;
+    const pairTrail = buildBreadcrumbs({ route: pair, treeName: "Two Trees" });
+    expect(pairTrail.map((c) => c.label)).toEqual(["Studio", "Two Trees"]);
+    expect(shortSpeciesName("japanese-maple")).toBe("Maple");
+  });
+
+  it("renders accessible Breadcrumbs and ShareButton markup", () => {
+    const blendThree = decodeRoute("/blend", "?c=silver-birch&w=0.33,0.33,0.34").route;
+    const html = render(
+      createElement(Breadcrumbs, {
+        items: buildBreadcrumbs({ route: blendThree, treeName: "Tree-Space Blend" }),
+        onAction: () => {},
+      }),
+    );
+    expect(html).toContain('aria-label="Breadcrumb"');
+    expect(html).toContain("Studio");
+    expect(html).toContain("Blend");
+    expect(html).toContain("Oak");
+    expect(html).toContain("Spruce");
+    expect(html).toContain("Birch");
+
+    const shareHtml = render(createElement(ShareButton, {}));
+    expect(shareHtml).toContain("Share");
+    expect(shareHtml).toContain('aria-label="Share link"');
+  });
+});

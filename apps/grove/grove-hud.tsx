@@ -60,7 +60,14 @@ export function GroveHud(props: GroveHudProps) {
 
   return (
     <>
-      <div className="grove-glass grove-stats">
+      <header className="grove-top-bar">
+        <nav className="grove-glass grove-breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Studio</a>
+          <span className="grove-crumb-sep" aria-hidden="true">›</span>
+          <span className="grove-crumb-current" aria-current="page">Grove</span>
+        </nav>
+
+        <div className="grove-glass grove-stats">
         <span className="grove-metric">
           <span className="grove-metric-strong">{Math.round(hud.fps)} FPS</span>
           <span className="grove-metric-dim">{hud.frameMs.toFixed(1)} ms</span>
@@ -99,7 +106,8 @@ export function GroveHud(props: GroveHudProps) {
         >
           {hud.stats.shadowCached ? "Shadow cached" : "Shadow updated"}
         </span>
-      </div>
+        </div>
+      </header>
 
       {progress && (
         <div className="grove-glass grove-status">

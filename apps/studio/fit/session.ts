@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type SetStateAction } from "r
 import type { Submitted } from "@telperion/render";
 import type { GrowerParams } from "@telperion/render/params";
 import { toFamily } from "@telperion/render/family";
+import { difference } from "@telperion/render/look";
 import { branch, changes, guardedOverrides, uncited, type Entry, type Payload, type Step, type Tools } from "./tools";
 
 interface Snapshot {
@@ -161,6 +162,29 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
     return true;
   },[commit,seed,sync]);
 
+  /** Restores a specimen from URL / browser history without prompting or
+   *  inventing wood provenance: reuses an existing step's genuine citations
+   *  when the specimen matches one, and leaves new uncited URL overrides
+   *  honestly uncited. */
+  const restoreParams = useCallback((next: GrowerParams) => {
+    const {steps,head,local} = active.current;
+    if (local) return false;
+    const target = toFamily(next);
+    for (let i = steps.length - 1; i >= 0; i--) {
+      const step = steps[i];
+      if (difference(toFamily(step.params), target) === null &&
+          difference(step.params.preset, next.preset) === null &&
+          difference(step.params.library ?? null, next.library ?? null) === null) {
+        setError("");
+        commit(step);
+        return true;
+      }
+    }
+    setError("");
+    commit(branch(steps,head,next,"URL",{}));
+    return true;
+  },[commit]);
+
   function disconnect() {
     gestures.current = null;
     window.clearTimeout(timer.current);
@@ -230,7 +254,7 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
     const settled = stage.working === current.current && !stage.busy && !stage.error;
     return {steps,head,stats:settled ? stage.stats : null,paired:!!local};
   };
-  return {params,setParams,tools,live,head:local?.head ?? head,entries:local?.entries ?? steps,
+  return {params,setParams,restoreParams,tools,live,head:local?.head ?? head,entries:local?.entries ?? steps,
     session:local?.session,pairedPayload:local?.payload,
     citations:local?.payload?.provenance.rows ?? steps[head].rows,disconnect,pair,payload,error,setError,
     message:(text:string,photos:string[])=>sync({op:"message",step:local?.head,text,photos})};

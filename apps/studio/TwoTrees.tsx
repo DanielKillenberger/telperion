@@ -3,6 +3,8 @@ import { PRESETS } from "telperion";
 import type { SceneRow } from "@telperion/render";
 import type { Stage } from "@telperion/render/rust-stage";
 import { Icon } from "./Dock";
+import { Breadcrumbs, ShareButton } from "./Breadcrumbs";
+import { buildBreadcrumbs } from "./router";
 import {
   FEATURED, SPEEDS, TWILIGHT, cycleOf, familyOf, openingSeconds, phaseAt, presetOf, valueText, wrap, type Cycle,
 } from "./two-trees";
@@ -38,8 +40,9 @@ export interface TwoTrees {
   holding: boolean;
   /** What is growing, in the words the status area shows, or null. */
   status: string | null;
-  enter(): void;
+  enter(ids?: Ids): void;
   choose(side: 0 | 1, id: string): void;
+  syncTo(ids: Ids): void;
   leave(): void;
   /** A single tree went up: the pair is gone and its dusk with it. */
   restored(): void;
@@ -48,21 +51,29 @@ export interface TwoTrees {
 /** The Studio's pair, over the stage it already owns. `fail` is the
  *  Studio's error surface; a pair that cannot grow leaves the canvas as
  *  it was and says why there. */
-export function useTwoTrees(stage: RefObject<Stage | null>, ready: boolean, fail: (message: string) => void): TwoTrees {
-  const [pair, setPair] = useState<Pair | null>(null);
+export function useTwoTrees(
+  stage: RefObject<Stage | null>,
+  ready: boolean,
+  fail: (message: string) => void,
+  initialPair?: Ids | null,
+): TwoTrees {
+  const [pair, setPair] = useState<Pair | null>(() =>
+    initialPair ? { shown: null, asked: initialPair, leaving: false } : null,
+  );
   /* The scene the editor was under, to put back. */
   const scene = useRef<SceneRow | null>(null);
 
-  // A new stage starts with one tree and its own scene.
+  // A new stage starts with one tree and its own scene; keep an initial
+  // deep-linked pair queued until the stage becomes ready.
   useEffect(() => {
     if (ready) return;
     scene.current = null;
-    setPair(null);
+    setPair(now => (now !== null && now.shown === null && !now.leaving ? now : null));
   }, [ready]);
 
   useEffect(() => {
     const live = stage.current;
-    if (pair === null || pair.leaving || pair.shown === pair.asked || live === null) return;
+    if (!ready || pair === null || pair.leaving || pair.shown === pair.asked || live === null) return;
     const { shown, asked } = pair;
     /* Growing two trees holds the thread, so the status is painted first:
        a frame for the commit, then a task so that frame reaches the screen. */
@@ -87,15 +98,22 @@ export function useTwoTrees(stage: RefObject<Stage | null>, ready: boolean, fail
       });
     });
     return () => { cancelAnimationFrame(frame); window.clearTimeout(timer); };
-  }, [pair, stage, fail]);
+  }, [pair, stage, ready, fail]);
 
-  const enter = useCallback(() => setPair(now => now ?? { shown: null, asked: FEATURED, leaving: false }), []);
+  const enter = useCallback((ids?: Ids) => setPair(now => now ?? { shown: null, asked: ids ?? FEATURED, leaving: false }), []);
   const choose = useCallback((side: 0 | 1, id: string) => setPair(now => {
     if (now === null || now.shown === null || now.leaving) return now;
     const asked: Ids = side === 0 ? [id, now.asked[1]] : [now.asked[0], id];
     return { ...now, asked: asked.join() === now.shown.join() ? now.shown : asked };
   }), []);
-  const leave = useCallback(() => setPair(now => now && now.shown && { ...now, asked: now.shown, leaving: true }), []);
+  const syncTo = useCallback((ids: Ids) => setPair(now => {
+    if (now !== null && !now.leaving && now.asked[0] === ids[0] && now.asked[1] === ids[1]) return now;
+    return { shown: now?.shown ?? null, asked: ids, leaving: false };
+  }), []);
+  const leave = useCallback(() => setPair(now => {
+    if (!now) return null;
+    return now.shown ? { ...now, asked: now.shown, leaving: true } : null;
+  }), []);
   const restored = useCallback(() => {
     const under = scene.current;
     scene.current = null;
@@ -110,30 +128,52 @@ export function useTwoTrees(stage: RefObject<Stage | null>, ready: boolean, fail
     asked: pair?.asked ?? null,
     holding: pair !== null && !pair.leaving,
     status: pair?.leaving ? "Returning to Studio…" : growing ? "Growing the Two Trees…" : null,
-    enter, choose, leave, restored,
+    enter, choose, syncTo, leave, restored,
   };
 }
 
 /** The pair's top row: the way back, which trees, and the camera. */
-export function PairBar({ two, stage }: { two: TwoTrees; stage: Stage }) {
+export function PairBar({
+  two,
+  stage,
+  onLeave,
+  onStudio,
+  onChoose,
+  onBeforeCopy,
+}: {
+  two: TwoTrees;
+  stage: Stage;
+  onLeave?: () => void;
+  onStudio?: () => void;
+  onChoose?: (side: 0 | 1, id: string) => void;
+  onBeforeCopy?: () => void;
+}) {
   const asked = two.asked!;
   const busy = two.status !== null;
+  const leave = onLeave ?? two.leave;
+  const studio = onStudio ?? leave;
+  const choose = onChoose ?? two.choose;
+  const crumbs = buildBreadcrumbs({ route: { mode: "two-trees", pair: [asked[0], asked[1]] }, treeName: "Two Trees" });
   return <header className="glass pair-bar">
-    <button aria-label="Back to Studio" disabled={busy} onClick={two.leave}>
+    <button aria-label="Back to Studio" disabled={busy} onClick={leave}>
       <Icon name="back"/><span>Back<span className="extra"> to Studio</span></span>
     </button>
-    <h1>Two Trees <span>{two.shown!.map(id => presetOf(id).name).join(" & ")}</span></h1>
+    <div className="pair-title">
+      <Breadcrumbs items={crumbs} onAction={() => { if (!busy) studio(); }} />
+      <span className="pair-names">{two.shown!.map(id => presetOf(id).name).join(" & ")}</span>
+    </div>
     {two.status && <span role="status" className="gd-note">{two.status}</span>}
     <details className="choose">
       <summary>Choose trees</summary>
       <div className="glass">
         {(["Left tree", "Right tree"] as const).map((label, side) => <label key={label}>{label}
-          <select value={asked[side]} disabled={busy} onChange={event => two.choose(side as 0 | 1, event.target.value)}>
+          <select value={asked[side]} disabled={busy} onChange={event => choose(side as 0 | 1, event.target.value)}>
             {PRESETS.map(tree => <option key={tree.id} value={tree.id}>{tree.name}</option>)}
           </select>
         </label>)}
       </div>
     </details>
+    <ShareButton onBeforeCopy={onBeforeCopy} />
     <div className="zoom line" role="group" aria-label="Zoom">
       <button aria-label="Zoom out" onClick={() => stage.zoom(2)}>−</button>
       <button aria-label="Zoom in" onClick={() => stage.zoom(-2)}>+</button>

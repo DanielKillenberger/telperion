@@ -14,7 +14,7 @@ test.each([
       ([, key, value]) => [key, value]),
   );
   expect(head).toContain(`rel="canonical" href="${origin}${route}"`);
-  expect(head).toContain('rel="icon" type="image/svg+xml" href="./favicon.svg"');
+  expect(head).toContain('rel="icon" type="image/svg+xml" href="/favicon.svg"');
   expect(readFileSync("apps/site-assets/favicon.svg", "utf8")).toContain("<svg");
   expect(meta).toMatchObject({
     "theme-color": expect.any(String),

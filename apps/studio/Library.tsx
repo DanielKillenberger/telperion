@@ -32,7 +32,7 @@ function OfficialPortrait({ card, offline }: { card: Card; offline: boolean }) {
   return tree ? <Portrait tree={tree}/> : <span className="portrait" aria-hidden="true">···</span>;
 }
 
-function Browser({ select }: { select(params: GrowerParams): void }) {
+function Browser({ select }: { select(params: GrowerParams, id?: string): void }) {
   const [q, search] = useState("");
   const [tier, filter] = useState("");
   const [tag, choose] = useState("");
@@ -77,7 +77,7 @@ function Browser({ select }: { select(params: GrowerParams): void }) {
     loading(true);
     try {
       const { params } = await libraryTree("?tree=" + card.id, task.signal);
-      if (!task.signal.aborted) select(params);
+      if (!task.signal.aborted) select(params, card.id);
     } catch (error) { tell((error as Error).message); }
     finally { loading(false); }
   }
@@ -201,7 +201,7 @@ function Publish({ params, citations, draft, locked, lock }: {
     `seen` is the last one answered, kept across this panel's remounts. */
 export function Library({ params, citations = {}, draft, ask, seen, select }: {
   params: GrowerParams; citations?: Record<string, string>; draft: DraftState;
-  ask: number; seen: MutableRefObject<number>; select(params: GrowerParams): void;
+  ask: number; seen: MutableRefObject<number>; select(params: GrowerParams, id?: string): void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [locked, lock] = useState(false);
@@ -231,7 +231,7 @@ export function Library({ params, citations = {}, draft, ask, seen, select }: {
     <dialog className="library" ref={dialog} aria-label={mode}
       onCancel={event => { if (locked) event.preventDefault(); }} onClose={() => set("")}>
       <div className="line"><h2>{mode}</h2><button disabled={locked} onClick={() => dialog.current!.close()}>Close</button></div>
-      {mode === "Community Library" && <Browser select={p => { dialog.current!.close(); select(p); }}/>}
+      {mode === "Community Library" && <Browser select={(p, id) => { dialog.current!.close(); select(p, id); }}/>}
       {mode === "Publish to Library" && <Publish key={ask} params={params} citations={citations} draft={draft} locked={locked} lock={lock}/>}
     </dialog>
   </section>;

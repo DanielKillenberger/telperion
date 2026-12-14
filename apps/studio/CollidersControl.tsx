@@ -17,6 +17,7 @@ export interface CollidersState {
   error: string | null;
   blockedReason: string;
   toggle(): void;
+  setEnabled(next: boolean): void;
   retry(): void;
   hide(): void;
   cancel(): void;
@@ -30,8 +31,10 @@ export function useColliders(
   snapshot: SpecimenSnapshot | null,
   blockedReason: string,
   exportDialogOpen: boolean,
+  initialEnabled = false,
+  onToggle?: (next: boolean) => void,
 ): CollidersState {
-  const [enabled, setEnabled] = useState(false);
+  const [enabled, setEnabledState] = useState(initialEnabled);
   const [status, setStatus] = useState<"off" | "fitting" | "ready" | "error">("off");
   const [stageLabel, setStageLabel] = useState("Fitting capsules");
   const [result, setResult] = useState<ColliderInspectionResult | null>(null);
@@ -50,7 +53,7 @@ export function useColliders(
   }, [stageRef]);
 
   const hide = useCallback(() => {
-    setEnabled(false);
+    setEnabledState(false);
     setStatus("off");
     setError(null);
     setResult(null);
@@ -61,14 +64,20 @@ export function useColliders(
     }
   }, [clearOverlay, clientRef, exportDialogOpen]);
 
-  const toggle = useCallback(() => {
-    if (enabled) {
+  const setEnabled = useCallback((next: boolean) => {
+    if (!next) {
       hide();
     } else {
       setError(null);
-      setEnabled(true);
+      setEnabledState(true);
     }
-  }, [enabled, hide]);
+  }, [hide]);
+
+  const toggle = useCallback(() => {
+    const next = !enabled;
+    onToggle?.(next);
+    setEnabled(next);
+  }, [enabled, onToggle, setEnabled]);
 
   const retry = useCallback(() => {
     cacheRef.current = null;
@@ -166,6 +175,7 @@ export function useColliders(
     error,
     blockedReason,
     toggle,
+    setEnabled,
     retry,
     hide,
     cancel,

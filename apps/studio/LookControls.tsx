@@ -7,7 +7,7 @@
  * a dial, a preset or reset that moves them off both says so.
  * ------------------------------------------------------------------ */
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { PRESETS, type TreePreset } from "telperion";
 import { Icon } from "./Dock";
@@ -19,6 +19,7 @@ import { normalizeSeed, type GrowerParams } from "@telperion/render/params";
 
 export interface LookState {
   opened: Opened | null;
+  loading?: boolean;
   error: string | null;
   dismiss(): void;
 }
@@ -26,25 +27,56 @@ export interface LookState {
 /** Opens the page's look, if it names one, through `apply`, which puts a
  *  tree on the dials and its seed in the seed box. `?seed=` wins over the
  *  look's own seed. */
-export function useLook(apply: (params: GrowerParams) => void): LookState {
+export function useLook(
+  apply: (params: GrowerParams) => void,
+  routeLook?: {
+    name: string | null;
+    species: string | null;
+    explicitSeed: number | null;
+    onLoaded?: (found: Opened) => void;
+    onFailed?: () => void;
+  },
+): LookState {
   const [opened, setOpened] = useState<Opened | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const lookName = routeLook ? routeLook.name : new URLSearchParams(window.location.search).get("look");
+  const lookSpecies = routeLook ? routeLook.species : new URLSearchParams(window.location.search).get("species");
+  const [loading, setLoading] = useState(() => lookName !== null);
+  const explicitSeedRef = useRef<number | null>(null);
+  explicitSeedRef.current = routeLook
+    ? routeLook.explicitSeed
+    : normalizeSeed(new URLSearchParams(window.location.search).get("seed") ?? "");
+  const callbacksRef = useRef({ apply, onLoaded: routeLook?.onLoaded, onFailed: routeLook?.onFailed });
+  callbacksRef.current = { apply, onLoaded: routeLook?.onLoaded, onFailed: routeLook?.onFailed };
+
   useEffect(() => {
-    const query = new URLSearchParams(window.location.search);
-    const name = query.get("look");
-    if (name === null) return;
+    if (lookName === null) {
+      setOpened(null);
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
-    fetchLook(name, query.get("species")).then(found => {
+    setLoading(true);
+    fetchLook(lookName, lookSpecies).then(found => {
       if (cancelled) return;
       setOpened(found);
-      const asked = normalizeSeed(query.get("seed") ?? "");
-      apply({ ...found.look, seed: asked ?? found.look.seed });
-    }, (failed: unknown) => { if (!cancelled) setError(failed instanceof Error ? failed.message : String(failed)); });
+      setLoading(false);
+      if (callbacksRef.current.onLoaded) {
+        callbacksRef.current.onLoaded(found);
+      } else {
+        callbacksRef.current.apply({ ...found.look, seed: explicitSeedRef.current ?? found.look.seed });
+      }
+    }, (failed: unknown) => {
+      if (cancelled) return;
+      setLoading(false);
+      setError(failed instanceof Error ? failed.message : String(failed));
+      callbacksRef.current.onFailed?.();
+    });
     return () => { cancelled = true; };
-  }, [apply]);
+  }, [lookName, lookSpecies]);
 
-  return { opened, error, dismiss: () => setError(null) };
+  return { opened, loading, error, dismiss: () => setError(null) };
 }
 
 /** Where the look comes from, which tree the dials hold, and the switch
@@ -80,13 +112,14 @@ export function LookControls({ state, params, apply }: {
   );
 }
 
-export function Trees({ state, params, apply, count, select, library }: {
+export function Trees({ state, params, apply, count, select, library, shareUrl }: {
   state: LookState;
   params: GrowerParams;
   apply(params: GrowerParams): void;
   count: number;
   select(tree: TreePreset): void;
   library?: ReactNode;
+  shareUrl?: () => string;
 }) {
   const [name, setName] = useState("");
   const [notice, setNotice] = useState("");
@@ -108,7 +141,7 @@ export function Trees({ state, params, apply, count, select, library }: {
   };
   const copy = async () => {
     try {
-      const url = new URL(current(), location.href).href;
+      const url = shareUrl ? shareUrl() : new URL(current(), location.href).href;
       try { await navigator.clipboard.writeText(url); setNotice("Link copied."); }
       catch { setLink(url); setNotice("Select and copy this link."); }
     } catch (error) { setNotice(String(error)); }

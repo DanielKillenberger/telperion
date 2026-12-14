@@ -18,13 +18,14 @@
 import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
 import { useMemo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
-import { type TreePreset } from "telperion";
+import { presetById, type TreePreset } from "telperion";
 import { wire } from "telperion/internal/wire";
 import type { FrameStats, SceneRow, Submitted, TimingReport, View } from "@telperion/render";
 
 import { Fit } from "./Fit";
 import { useFit } from "./fit/session";
 import { useDraft } from "./fit/draft";
+import { showing, type Opened } from "@telperion/render/look";
 import { Trees, useLook } from "./LookControls";
 import { Dials, Studio } from "./dials";
 import { presetToParams, toFamily } from "@telperion/render/family";
@@ -52,7 +53,23 @@ import { isOpen } from "@telperion/render/environment";
 import { useEnvironment, type EnvironmentSession } from "./environment-session";
 import { changed, controls } from "@telperion/render/panel";
 import { humanCheck, Library } from "./Library";
-import { libraryTree, fromRecipe, sourceTree } from "./trees";
+import { libraryTree, sourceTree } from "./trees";
+import { Breadcrumbs, ShareButton } from "./Breadcrumbs";
+import {
+  STUDIO_TABS,
+  applyBaselineRouteOverrides,
+  buildBreadcrumbs,
+  createHistorySync,
+  decodeRoute,
+  documentTitleForRoute,
+  encodeRoute,
+  routeFromStudioState,
+  type BreadcrumbAction,
+  type HistoryMode,
+  type HistorySync,
+  type StudioTab,
+  type TreeRoute,
+} from "./router";
 import "./grower-dev.css";
 import "./export.css";
 
@@ -63,7 +80,7 @@ import "./export.css";
 const BUILD_LIVE_MS = 80;
 const BUILD_SETTLE_MS = 250;
 
-export const tabs = ["Trees", "Blend", "Sculpt", "All Traits", "AI Fit", "Scene"] as const;
+export const tabs = STUDIO_TABS;
 
 const tabCues: Record<typeof tabs[number], string> = {
   Trees: "Built-in species, community library, and saved looks",
@@ -82,13 +99,84 @@ export function GrowerDev() {
   /* The year a grow-in or a played year has drawn, while it runs. */
   const [growing, setGrowing] = useState<string | null>(null);
 
+  const [initialLink] = useState(() => decodeRoute(window.location.pathname, window.location.search));
   const [ready, setReady] = useState(false);
   const [buildError, setBuildError] = useState<string | null>(null);
   // Restore the entire last successful request after a refusal.
   const [working, setWorking] = useState<GrowerParams | null>(null);
-  const [tab, setTab] = useState<typeof tabs[number]>("Trees");
+  const [tab, setTab] = useState<StudioTab>(() =>
+    initialLink.route.mode === "blend" ? "Blend" : initialLink.route.mode === "tree" ? initialLink.route.tab : "Trees",
+  );
   const [mobile, setMobile] = useState(() => matchMedia("(max-width: 960px)").matches);
-  const [open, setOpen] = useState(!mobile);
+  const [open, setOpen] = useState(() =>
+    initialLink.route.mode !== "two-trees" && initialLink.route.panelHidden ? false : !mobile,
+  );
+  const [communityId, setCommunityId] = useState<string | null>(() =>
+    initialLink.route.mode === "tree" ? initialLink.route.communityId : null,
+  );
+  const [lookName, setLookName] = useState<string | null>(() =>
+    initialLink.route.mode === "tree" ? initialLink.route.look : null,
+  );
+  const [lookSpecies, setLookSpecies] = useState<string | null>(() =>
+    initialLink.route.mode === "tree" ? initialLink.route.lookSpecies : null,
+  );
+  const [lookExplicitSeed, setLookExplicitSeed] = useState<number | null>(() =>
+    initialLink.route.mode === "tree" && initialLink.route.look && initialLink.hasExplicitSeed
+      ? initialLink.route.seed
+      : null,
+  );
+  const loadedCommunityRef = useRef<string | null>(null);
+  const communityBaselineRef = useRef<{ id: string; params: GrowerParams } | null>(null);
+  const pendingCommunityRequestRef = useRef<{
+    id: string;
+    route: TreeRoute;
+    explicit: { seed: boolean; age: boolean };
+  } | null>(
+    initialLink.route.mode === "tree" && initialLink.route.communityId
+      ? {
+          id: initialLink.route.communityId,
+          route: initialLink.route,
+          explicit: { seed: initialLink.hasExplicitSeed, age: initialLink.hasExplicitAge },
+        }
+      : null,
+  );
+  const lookBaselineRef = useRef<{ name: string; species: string | null; params: GrowerParams } | null>(null);
+  const pendingLookRequestRef = useRef<{
+    name: string;
+    route: TreeRoute;
+    explicit: { seed: boolean; age: boolean };
+  } | null>(
+    initialLink.route.mode === "tree" && initialLink.route.look
+      ? {
+          name: initialLink.route.look,
+          route: initialLink.route,
+          explicit: { seed: initialLink.hasExplicitSeed, age: initialLink.hasExplicitAge },
+        }
+      : null,
+  );
+  const [baselineRev, setBaselineRev] = useState(0);
+  const [loadingCommunity, setLoadingCommunity] = useState(() =>
+    initialLink.route.mode === "tree" && initialLink.route.communityId !== null,
+  );
+  const lastCommittedSeedRef = useRef<number>(initialLink.params.seed);
+  const seedEditingRef = useRef(false);
+  const pendingWindRef = useRef<number>(
+    initialLink.route.mode !== "two-trees" ? initialLink.route.wind : 0,
+  );
+  const historySyncRef = useRef<HistorySync | null>(null);
+  if (historySyncRef.current === null) {
+    historySyncRef.current = createHistorySync(
+      window.history,
+      () => window.location.pathname + window.location.search,
+      180,
+    );
+  }
+  const navIntentRef = useRef<HistoryMode>("replace");
+  const applyingPopstateRef = useRef(false);
+  const [popstateSeq, setPopstateSeq] = useState(0);
+  const markNav = useCallback((mode: HistoryMode) => {
+    if (mode === "push") navIntentRef.current = "push";
+  }, []);
   const [refused, setRefused] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [exportOpen, setExportOpen] = useState(false);
@@ -149,25 +237,23 @@ export function GrowerDev() {
     };
   }, [loadAttempt]);
 
-  const [initialLink] = useState(() => {
-    try {
-      return { params: fromRecipe(window.location.search), error: null };
-    } catch (error) {
-      return { params: OPENING_PARAMS, error: String(error) };
-    }
-  });
   // What the last build cost and what went up. The surface is allowed
   // to cost more than the tube viewer did; it is not allowed to cost it
   // silently, so the panel says the numbers every time a dial moves.
   const [stats, setStats] = useState<(Submitted & { buildMs: number }) | null>(null);
   const [restore, setRestore] = useState(OPENING_PARAMS);
-  const [linkError, setLinkError] = useState(initialLink.error);
+  const [linkError, setLinkError] = useState(initialLink.warning);
   // The seed box is free text so a half-typed number is not thrown
   // away mid-keystroke; `params.seed` only moves when it parses.
   const [seedText, setSeedText] = useState(String(initialLink.params.seed));
   /* Two shipped trees side by side on this canvas, and their light's clock.
      While they hold it the editor's own builds stand aside. */
-  const two = useTwoTrees(stageRef, ready, setBuildError);
+  const two = useTwoTrees(
+    stageRef,
+    ready,
+    setBuildError,
+    initialLink.route.mode === "two-trees" ? initialLink.route.pair : null,
+  );
   const timeRef = useRef<((seconds: number) => void) | null>(null);
   const cancelRef = useRef<(() => void) | undefined>(undefined);
   /* Whether a pair is up or on its way, for a build that is scheduled now and runs later. */
@@ -178,34 +264,114 @@ export function GrowerDev() {
     capture: stageRef.current ? read => stageRef.current!.capture(read) : undefined,
     error:buildError, busy:!ready || !!growing || two.asked !== null,
   }, setSeedText);
-  const { params: edited, setParams } = fit;
+  const { params: edited, setParams, restoreParams } = fit;
   // Preview submissions also update working. Only promote a successful
   // build to the recovery point once it belongs to the editor.
   useEffect(() => {
     if (working === edited) setRestore(edited);
   }, [working, edited]);
-  const explorer = useExplorer(edited.seed);
+  const explorer = useExplorer(
+    edited.seed,
+    initialLink.route.mode === "blend"
+      ? { ids: initialLink.route.ids, weights: initialLink.route.weights }
+      : undefined,
+    markNav,
+  );
   const exploring = tab === "Blend";
   const params = exploring ? explorer.params : edited;
   /* A look's tree onto the dials, its seed into the seed box. */
   const applyLook = useCallback((next: GrowerParams) => {
     const taken = setParams(next);
-    if (taken) stageRef.current?.frameNext();
+    if (taken) {
+      lastCommittedSeedRef.current = next.seed;
+      stageRef.current?.frameNext();
+    }
     return taken;
   }, [setParams]);
-  const look = useLook(applyLook);
+  const restoreLook = useCallback((next: GrowerParams) => {
+    const taken = restoreParams(next);
+    if (taken) {
+      lastCommittedSeedRef.current = next.seed;
+      stageRef.current?.frameNext();
+    }
+    return taken;
+  }, [restoreParams]);
+  const onLookLoaded = useCallback((found: Opened) => {
+    lookBaselineRef.current = { name: found.name, species: lookSpecies, params: found.look };
+    setBaselineRev(n => n + 1);
+    const pendingReq = pendingLookRequestRef.current;
+    if (pendingReq && pendingReq.name === found.name) {
+      pendingLookRequestRef.current = null;
+      const applied = applyBaselineRouteOverrides(found.look, pendingReq.route, pendingReq.explicit);
+      if (applied.warning) setLinkError(applied.warning);
+      restoreLook(applied.params);
+    } else {
+      restoreLook({ ...found.look, seed: lookExplicitSeed ?? found.look.seed });
+    }
+  }, [lookExplicitSeed, lookSpecies, restoreLook]);
+  const onLookFailed = useCallback(() => {
+    pendingLookRequestRef.current = null;
+    lookBaselineRef.current = null;
+    setLookName(null);
+    setLookSpecies(null);
+    setLookExplicitSeed(null);
+    setBaselineRev(n => n + 1);
+  }, []);
+  const lookConfig = useMemo(() => ({
+    name: lookName,
+    species: lookSpecies,
+    explicitSeed: lookExplicitSeed,
+    onLoaded: onLookLoaded,
+    onFailed: onLookFailed,
+  }), [lookName, lookSpecies, lookExplicitSeed, onLookLoaded, onLookFailed]);
+  const look = useLook(applyLook, lookConfig);
   useEffect(() => {
-    if (params !== initialLink.params || !new URLSearchParams(location.search).has("tree")) return;
+    if (!communityId || loadedCommunityRef.current === communityId) {
+      setLoadingCommunity(false);
+      return;
+    }
     const task = new AbortController();
-    libraryTree(location.search, task.signal).then(result => {
-      if (!task.signal.aborted) applyLook(result.params);
-    }, error => { if (!task.signal.aborted) setLinkError(error.message); });
-    return () => task.abort();
-  }, [applyLook, params, initialLink]);
+    setLoadingCommunity(true);
+    libraryTree("?tree=" + communityId, task.signal).then(result => {
+      if (task.signal.aborted) return;
+      loadedCommunityRef.current = communityId;
+      communityBaselineRef.current = { id: communityId, params: result.params };
+      setLoadingCommunity(false);
+      setBaselineRev(n => n + 1);
+      const pendingReq = pendingCommunityRequestRef.current;
+      if (pendingReq && pendingReq.id === communityId) {
+        pendingCommunityRequestRef.current = null;
+        const applied = applyBaselineRouteOverrides(result.params, pendingReq.route, pendingReq.explicit);
+        if (applied.warning) setLinkError(applied.warning);
+        restoreLook(applied.params);
+      } else {
+        restoreLook(result.params);
+      }
+    }, error => {
+      if (task.signal.aborted) return;
+      pendingCommunityRequestRef.current = null;
+      loadedCommunityRef.current = null;
+      communityBaselineRef.current = null;
+      setCommunityId(null);
+      setLoadingCommunity(false);
+      setBaselineRev(n => n + 1);
+      setLinkError(error.message);
+    });
+    return () => {
+      task.abort();
+      setLoadingCommunity(false);
+    };
+  }, [restoreLook, communityId]);
   /* Which view of the same tree is drawn. A view is a way of looking at
      a tree rather than a parameter of it, so it lives beside the dials
      rather than among the ones a preset would have to state. */
-  const [view, setView] = useState<View>("whole");
+  const [view, setViewState] = useState<View>(() =>
+    initialLink.route.mode === "tree" ? initialLink.route.view : "whole",
+  );
+  const setView = useCallback((next: View) => {
+    markNav("push");
+    setViewState(next);
+  }, [markNav]);
   /* The sun, the sky and the ground. Not a property of a tree - two
      trees under one sun share it - so it is the renderer's row and not
      a dial, read out of the renderer once there is one rather than
@@ -232,7 +398,10 @@ export function GrowerDev() {
     stage.setScene(next);
     setScene(next);
   }, []);
-  const changeScene = (patch: SceneRow) => {
+  const changeScene = useCallback((patch: SceneRow) => {
+    if (typeof patch.windStrength === "number") {
+      pendingWindRef.current = patch.windStrength;
+    }
     if (!scene || !stageRef.current || two.asked) return;
     try {
       applyScene(patch);
@@ -240,7 +409,7 @@ export function GrowerDev() {
     } catch (error) {
       setSceneError(String(error));
     }
-  };
+  }, [applyScene, scene, two.asked]);
   /* What stands in the tree's light and what is cut from it: the scene
      beside the family, edited under the Scene tab. Blend and AI Fit grow
      their trees under the open sky whatever it holds. */
@@ -366,7 +535,16 @@ export function GrowerDev() {
 
   useEffect(() => {
     if (!ready) return;
-    setScene(stageRef.current?.scene() ?? null);
+    const stage = stageRef.current;
+    if (!stage) return;
+    const base = stage.scene();
+    if (pendingWindRef.current > 0 && Math.abs((base.windStrength ?? 0) - pendingWindRef.current) > 1e-4) {
+      const next = { ...base, windStrength: pendingWindRef.current };
+      stage.setScene(next);
+      setScene(next);
+    } else {
+      setScene(base);
+    }
   }, [ready]);
 
   /* The specimen's names and research, and a request from an AI client to
@@ -389,30 +567,90 @@ export function GrowerDev() {
   const commitSeed = useCallback((raw: string) => {
     setSeedText(raw);
     const seed = normalizeSeed(raw);
-    if (seed !== null) { setParams((prev) => ({ ...prev, seed })); stageRef.current?.frameNext(); }
+    if (seed !== null) {
+      seedEditingRef.current = true;
+      setParams((prev) => ({ ...prev, seed }));
+      stageRef.current?.frameNext();
+    }
   }, [setParams]);
 
+  const finalizeSeed = useCallback(() => {
+    const wasEditing = seedEditingRef.current;
+    seedEditingRef.current = false;
+    const seed = normalizeSeed(seedText);
+    if (seed !== null && (wasEditing || seed !== lastCommittedSeedRef.current)) {
+      const changed = seed !== lastCommittedSeedRef.current;
+      lastCommittedSeedRef.current = seed;
+      if (changed) {
+        historySyncRef.current?.commit(currentRouteUrlRef.current, "push");
+      }
+    }
+  }, [seedText]);
+
   /* The age rebuilds through the same engine path as any dial. */
-  const setAge = useCallback((age: number) => {
+  const setAge = useCallback((age: number, mode: HistoryMode = "replace") => {
+    markNav(mode);
     stageRef.current?.frameNext();
     setParams((prev) => ({ ...prev, family: { ...prev.family, age } }));
-  }, [setParams]);
+  }, [markNav, setParams]);
 
   const reroll = useCallback(() => {
     const seed = randomSeed();
+    lastCommittedSeedRef.current = seed;
+    markNav("push");
     setSeedText(String(seed));
     setParams((prev) => ({ ...prev, seed }));
     stageRef.current?.frameNext();
-  }, [setParams]);
+  }, [markNav, setParams]);
 
   /* Loads a named tree onto the dials. Every dial, exactly: the panel
      reaches all of the preset's terms, so this puts the owner ON the
      authored tree rather than near it, with the whole parameter set
      under their hands to argue with. */
-  const loadPreset = (preset: TreePreset) => {
-    applyLook({ ...presetToParams(preset), seed: params.seed });
+  const loadPreset = useCallback((preset: TreePreset) => {
+    markNav("push");
+    loadedCommunityRef.current = null;
+    communityBaselineRef.current = null;
+    pendingCommunityRequestRef.current = null;
+    lookBaselineRef.current = null;
+    pendingLookRequestRef.current = null;
+    setCommunityId(null);
+    setLookName(null);
+    setLookSpecies(null);
+    setLookExplicitSeed(null);
+    setLinkError(null);
+    applyLook({ ...presetToParams(preset), seed: edited.seed });
     if (mobile) setOpen(false);
-  };
+  }, [applyLook, edited.seed, markNav, mobile]);
+
+  const selectTab = useCallback((next: StudioTab) => {
+    if (next === tab) return;
+    markNav("push");
+    if (exploring) stageRef.current?.frameNext();
+    setTab(next);
+  }, [exploring, markNav, tab]);
+
+  const enterTwoTrees = useCallback(() => {
+    markNav("push");
+    two.enter();
+  }, [markNav, two]);
+
+  const leaveTwoTrees = useCallback(() => {
+    markNav("push");
+    two.leave();
+  }, [markNav, two]);
+
+  const returnToStudioFromPair = useCallback(() => {
+    markNav("push");
+    two.leave();
+    setTab("Trees");
+    setOpen(true);
+  }, [markNav, two]);
+
+  const chooseTwoTrees = useCallback((side: 0 | 1, id: string) => {
+    markNav("push");
+    two.choose(side, id);
+  }, [markNav, two]);
 
   const runTiming = useCallback(async () => {
     const stage = stageRef.current;
@@ -466,7 +704,215 @@ export function GrowerDev() {
     snapshot,
     collidersBlockedReason,
     exportOpen,
+    initialLink.route.mode !== "two-trees" && initialLink.route.colliders,
+    () => markNav("push"),
   );
+
+  const routeWind = scene ? (scene.windStrength ?? 0) : pendingWindRef.current;
+  const activeLookBaseline = lookName && lookBaselineRef.current?.name === lookName
+    ? lookBaselineRef.current.params
+    : null;
+  const route = useMemo(() => routeFromStudioState({
+    params: edited,
+    tab,
+    view,
+    wind: routeWind,
+    colliders: colliders.enabled,
+    panelHidden: !mobile && !open,
+    communityId,
+    look: lookName,
+    lookSpecies,
+    lookBaselineFamily: activeLookBaseline?.family,
+    explorerIds: explorer.ids,
+    explorerWeights: explorer.weights,
+    twoTreesPair: two.asked,
+  }), [edited, tab, view, routeWind, colliders.enabled, mobile, open, communityId, lookName, lookSpecies, activeLookBaseline, explorer.ids, explorer.weights, two.asked]);
+
+  const waitingForBaseline = route.mode === "tree" && (loadingCommunity || Boolean(look.loading));
+
+  const currentRouteUrl = useMemo(() => {
+    const base = communityId && communityBaselineRef.current?.id === communityId
+      ? {
+          seed: communityBaselineRef.current.params.seed,
+          age: communityBaselineRef.current.params.family.age,
+        }
+      : activeLookBaseline
+        ? {
+            seed: activeLookBaseline.seed,
+            age: activeLookBaseline.family.age,
+          }
+        : undefined;
+    return encodeRoute(route, base);
+    // baselineRev triggers recalculation when async library/look baseline arrives.
+  }, [route, communityId, activeLookBaseline, baselineRev]);
+  const currentRouteUrlRef = useRef(currentRouteUrl);
+  currentRouteUrlRef.current = currentRouteUrl;
+
+  const displayTreeName = draftName
+    ? (draftName === tree ? draftName : `${draftName} · from ${tree}`)
+    : `${count ? "Custom · " : ""}${tree}`;
+  const breadcrumbs = useMemo(() => buildBreadcrumbs({ route, treeName: displayTreeName }), [route, displayTreeName]);
+  const routeTitle = useMemo(() => documentTitleForRoute(route, draftName || tree), [route, draftName, tree]);
+
+  useEffect(() => {
+    document.title = routeTitle;
+    if (applyingPopstateRef.current) {
+      applyingPopstateRef.current = false;
+      navIntentRef.current = "replace";
+      return;
+    }
+    if (waitingForBaseline) return;
+    if (seedEditingRef.current && navIntentRef.current !== "push") {
+      return;
+    }
+    seedEditingRef.current = false;
+    const mode = navIntentRef.current;
+    navIntentRef.current = "replace";
+    historySyncRef.current?.commit(currentRouteUrl, mode);
+  }, [currentRouteUrl, routeTitle, popstateSeq, waitingForBaseline]);
+
+  useEffect(() => () => historySyncRef.current?.cancel(), []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      historySyncRef.current?.cancel();
+      seedEditingRef.current = false;
+      applyingPopstateRef.current = true;
+      setPopstateSeq(n => n + 1);
+      const decoded = decodeRoute(window.location.pathname, window.location.search);
+      setLinkError(decoded.warning);
+
+      if (decoded.route.mode === "two-trees") {
+        two.syncTo(decoded.route.pair);
+        return;
+      }
+
+      if (two.asked !== null) two.leave();
+
+      const nextWind = decoded.route.wind;
+      pendingWindRef.current = nextWind;
+      if (stageRef.current) {
+        const curScene = stageRef.current.scene();
+        if (Math.abs((curScene.windStrength ?? 0) - nextWind) > 1e-4) {
+          const updated = { ...curScene, windStrength: nextWind };
+          stageRef.current.setScene(updated);
+          setScene(updated);
+        }
+      }
+
+      if (!mobile) setOpen(!decoded.route.panelHidden);
+
+      if (decoded.route.mode === "blend") {
+        const blendSeed = decoded.route.seed;
+        explorer.restore(decoded.route.ids, decoded.route.weights);
+        colliders.setEnabled(decoded.route.colliders);
+        setTab("Blend");
+        setSeedText(String(blendSeed));
+        lastCommittedSeedRef.current = blendSeed;
+        setParams(prev => prev.seed === blendSeed ? prev : { ...prev, seed: blendSeed });
+        return;
+      }
+
+      setTab(decoded.route.tab);
+      setViewState(decoded.route.view);
+      colliders.setEnabled(decoded.route.colliders);
+      const explicit = { seed: decoded.hasExplicitSeed, age: decoded.hasExplicitAge };
+      if (decoded.route.communityId) {
+        const targetId = decoded.route.communityId;
+        lookBaselineRef.current = null;
+        pendingLookRequestRef.current = null;
+        setLookName(null);
+        setLookSpecies(null);
+        setLookExplicitSeed(null);
+        if (communityBaselineRef.current?.id === targetId) {
+          loadedCommunityRef.current = targetId;
+          pendingCommunityRequestRef.current = null;
+          setCommunityId(targetId);
+          const applied = applyBaselineRouteOverrides(communityBaselineRef.current.params, decoded.route, explicit);
+          if (applied.warning) setLinkError(applied.warning);
+          restoreLook(applied.params);
+        } else {
+          loadedCommunityRef.current = null;
+          pendingCommunityRequestRef.current = { id: targetId, route: decoded.route, explicit };
+          setCommunityId(targetId);
+        }
+      } else if (decoded.route.look) {
+        const targetLook = decoded.route.look;
+        const targetSpecies = decoded.route.lookSpecies;
+        loadedCommunityRef.current = null;
+        communityBaselineRef.current = null;
+        pendingCommunityRequestRef.current = null;
+        setCommunityId(null);
+        setLookName(targetLook);
+        setLookSpecies(targetSpecies);
+        setLookExplicitSeed(decoded.hasExplicitSeed ? decoded.route.seed : null);
+        if (
+          lookBaselineRef.current &&
+          lookBaselineRef.current.name === targetLook &&
+          lookBaselineRef.current.species === targetSpecies
+        ) {
+          pendingLookRequestRef.current = null;
+          const applied = applyBaselineRouteOverrides(lookBaselineRef.current.params, decoded.route, explicit);
+          if (applied.warning) setLinkError(applied.warning);
+          restoreLook(applied.params);
+        } else {
+          lookBaselineRef.current = null;
+          pendingLookRequestRef.current = { name: targetLook, route: decoded.route, explicit };
+        }
+      } else {
+        loadedCommunityRef.current = null;
+        communityBaselineRef.current = null;
+        pendingCommunityRequestRef.current = null;
+        lookBaselineRef.current = null;
+        pendingLookRequestRef.current = null;
+        setCommunityId(null);
+        setLookName(null);
+        setLookSpecies(null);
+        setLookExplicitSeed(null);
+        restoreLook(decoded.params);
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [colliders.setEnabled, explorer.restore, mobile, restoreLook, setParams, two.asked, two.leave, two.syncTo]);
+
+  const handleBreadcrumb = useCallback((action: BreadcrumbAction) => {
+    if (action.kind === "studio") {
+      markNav("push");
+      if (two.asked !== null) two.leave();
+      if (exploring) stageRef.current?.frameNext();
+      setTab("Trees");
+      setOpen(true);
+      return;
+    }
+    if (action.kind === "trees-tab") {
+      markNav("push");
+      setTab("Trees");
+      return;
+    }
+    if (action.kind === "preset") {
+      markNav("push");
+      if (two.asked !== null) two.leave();
+      loadedCommunityRef.current = null;
+      communityBaselineRef.current = null;
+      pendingCommunityRequestRef.current = null;
+      setCommunityId(null);
+      setLookName(null);
+      setLookSpecies(null);
+      setLookExplicitSeed(null);
+      setLinkError(null);
+      setTab("Trees");
+      applyLook({ ...presetToParams(presetById(action.presetId)), seed: edited.seed });
+    }
+  }, [applyLook, edited.seed, exploring, markNav, two]);
+
+  const flushShareUrl = useCallback(() => {
+    if (seedEditingRef.current) {
+      seedEditingRef.current = false;
+      historySyncRef.current?.commit(currentRouteUrlRef.current, "replace");
+    }
+    historySyncRef.current?.flush();
+  }, []);
   // Beside a second tree the brush rests; the mode chosen for one tree is kept for the return.
   const pushing = pushState({ blending: exploring, view, pair: two.asked !== null, measuring, growing: !!growing,
     built: ready && !refused && !!stats });
@@ -508,26 +954,30 @@ export function GrowerDev() {
     {!paired && <LimbPoke tool={poke} extra={<CollidersControl tool={colliders} />}/>}
     {!paired && tab === "Scene" && env.mode === "environment" && <EnvironmentBar env={env} age={age}
       expand={mobile && !open ? () => setOpen(true) : null}/>}
-    {paired ? <PairBar two={two} stage={stage}/> : <header className="glass">
+    {paired ? <PairBar two={two} stage={stage} onLeave={leaveTwoTrees} onStudio={returnToStudioFromPair} onChoose={chooseTwoTrees} onBeforeCopy={flushShareUrl}/> : <header className="glass">
       <h1><Icon name="leaf"/>Telperion <span><span className="extra">· </span>Tree Studio</span></h1>
       <div className="summary line">
-        <strong>{draftName ? (draftName === tree ? draftName : <>{draftName} <span className="extra">· from {tree}</span></>) : <>{count ? "Custom · " : ""}{tree}</>}</strong>
-        <span>{age}y</span>
-        {sceneChip && <button className="env-chip" title="Open the scene's obstacles and pruning" onClick={() => {
-          if (exploring) stageRef.current?.frameNext();
-          setTab("Scene");
-          env.setMode("environment");
-          setOpen(true);
-        }}>{sceneChip}</button>}
-        <span className="gd-note">{refused ? "Build refused" : !ready ? "Starting renderer…" :
-          two.status ?? (pending || !stats ? "Growing…" :
-          <>{stats.foliageInstances.toLocaleString()} foliage<span className="extra"> instances</span> · {stats.buildMs.toFixed(0)} ms</>)}</span>
+        <div className="summary-top">
+          <Breadcrumbs items={breadcrumbs} onAction={handleBreadcrumb} />
+          <span className="summary-age">{age}y</span>
+          {sceneChip && <button className="env-chip" title="Open the scene's obstacles and pruning" onClick={() => {
+            selectTab("Scene");
+            env.setMode("environment");
+            setOpen(true);
+          }}>{sceneChip}</button>}
+        </div>
+        <div className="summary-meta">
+          <span className="gd-note">{refused ? "Build refused" : !ready ? "Starting renderer…" :
+            two.status ?? (pending || !stats ? "Growing…" :
+            <>{stats.foliageInstances.toLocaleString()} foliage<span className="extra"> instances</span> · {stats.buildMs.toFixed(0)} ms</>)}</span>
+        </div>
       </div>
       <nav className="line">
-        <a href="grove.html">Grove</a>
-        <a href="./landscape.html" aria-label="Valley Landscape">Landscape</a>
+        <a href="/grove">Grove</a>
+        <a href="/landscape" aria-label="Valley Landscape">Landscape</a>
+        <ShareButton onBeforeCopy={flushShareUrl} />
         <button className="pair-open" title="Telperion and Laurelin together, their light cycle playing"
-          disabled={!ready || two.asked !== null || measuring || refused} onClick={two.enter}>
+          disabled={!ready || two.asked !== null || measuring || refused} onClick={enterTwoTrees}>
           {two.status ? <>Growing<span className="extra"> the Two Trees</span>…</> : "Two Trees"}</button>
         <button ref={exportBtnRef} className="export-open" title="Export the current tree as a glTF 2.0 binary (.glb)"
           disabled={!ready || two.asked !== null || measuring}
@@ -557,25 +1007,66 @@ export function GrowerDev() {
     />
     <aside className="glass" id="drawer" hidden={!open || paired} aria-label="Tree tools">
       <div className="tabs" role="group" aria-label="Studio sections">
-        {tabs.map(name => <button key={name} title={tabCues[name]} aria-pressed={tab === name} onClick={() => {
-          if (exploring && name !== tab) stageRef.current?.frameNext();
-          setTab(name);
-        }}>{name}</button>)}
+        {tabs.map(name => <button key={name} title={tabCues[name]} aria-pressed={tab === name} onClick={() => selectTab(name)}>{name}</button>)}
       </div>
       <p className="tab-cue">{tabCues[tab]}</p>
       <div className="scroll" hidden={tab !== "AI Fit"}><Fit fit={fit} studio={{
         view, setView, stage: () => stageRef.current, scene: () => stageRef.current?.scene() ?? null, setScene: applyScene,
         draft, human: humanCheck, occupied: two.asked !== null,
-        openPublish: () => { setTab("Trees"); setOpen(true); setPublishAsk(n => n + 1); },
+        openPublish: () => { selectTab("Trees"); setOpen(true); setPublishAsk(n => n + 1); },
       }}/></div>
       <div className="scroll" key={tab} hidden={tab === "AI Fit"}>
-        {tab === "Trees" && <Trees state={look} params={params} apply={applyLook} select={loadPreset} count={count}
-          library={<Library params={params} citations={fit.citations} draft={draft} ask={publishAsk} seen={publishSeen} select={next => {
+        {tab === "Trees" && <Trees state={look} params={params} apply={next => {
+          markNav("push");
+          loadedCommunityRef.current = null;
+          communityBaselineRef.current = null;
+          pendingCommunityRequestRef.current = null;
+          setCommunityId(null);
+          if (!look.opened || showing(look.opened, next) === null) {
+            lookBaselineRef.current = null;
+            pendingLookRequestRef.current = null;
+            setLookName(null);
+            setLookSpecies(null);
+            setLookExplicitSeed(null);
+          }
+          applyLook(next);
+        }} select={loadPreset} count={count} shareUrl={() => {
+          flushShareUrl();
+          return new URL(currentRouteUrl, window.location.origin).href;
+        }}
+          library={<Library params={params} citations={fit.citations} draft={draft} ask={publishAsk} seen={publishSeen} select={(next, id) => {
+            markNav("push");
+            pendingCommunityRequestRef.current = null;
+            if (next.library && id) {
+              loadedCommunityRef.current = id;
+              communityBaselineRef.current = { id, params: next };
+              setBaselineRev(n => n + 1);
+              setCommunityId(id);
+            } else {
+              loadedCommunityRef.current = null;
+              communityBaselineRef.current = null;
+              setCommunityId(null);
+            }
+            lookBaselineRef.current = null;
+            pendingLookRequestRef.current = null;
+            setLookName(null);
+            setLookSpecies(null);
+            setLookExplicitSeed(null);
             applyLook(next);
             setLinkError(null);
             if (mobile) setOpen(false);
           }}/>}/>}
         {exploring && <Explorer model={explorer} take={() => {
+          markNav("push");
+          loadedCommunityRef.current = null;
+          communityBaselineRef.current = null;
+          pendingCommunityRequestRef.current = null;
+          setCommunityId(null);
+          lookBaselineRef.current = null;
+          pendingLookRequestRef.current = null;
+          setLookName(null);
+          setLookSpecies(null);
+          setLookExplicitSeed(null);
           transfer(explorer, setParams);
           setSeedText(String(params.seed));
           setTab("Sculpt");
@@ -598,13 +1089,13 @@ export function GrowerDev() {
       </div>
     </aside>
     {paired ? <LightCycle stage={stage} listen={timeRef} cycle={cycle}/>
-      : exploring ? <Weights weights={explorer.weights}/> : <Dock key={loadAttempt} age={age} setAge={setAge} seed={seedText} setSeed={commitSeed} reroll={reroll}
+      : exploring ? <Weights weights={explorer.weights}/> : <Dock key={loadAttempt} age={age} setAge={setAge} seed={seedText} setSeed={commitSeed} commitSeed={finalizeSeed} reroll={reroll}
       view={view} setView={setView} frame={() => stageRef.current?.frame()}
       scene={scene} wind={windStrength => changeScene({windStrength})}
       busy={!ready || pending || refused || env.locked}
       play={kind => (isolated ? submit(params, kind) : env.at ? env.play(kind) : submit(params, kind, env.scene({ kind })))}
       marks={env.environment.cuts.map(cut => ({ year: cut.year, label: `Cut at year ${cut.year}`, open: () => {
-        setTab("Scene");
+        selectTab("Scene");
         setOpen(true);
         env.show(cut);
       } }))}
