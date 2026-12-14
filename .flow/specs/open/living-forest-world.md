@@ -26,3 +26,18 @@ The owner asked for the stacked build on 6dd28d03c with the dependency recorded 
 ## Digest
 
 No inferred requirements or open questions. One live simulation, two-way Studio parameters and separate native and browser proofs cover R1–R4.
+
+## Proof retained for the goal review
+
+Keep the [combined measurements](../../evidence/living-forest-cinema/metrics.json) and the ten canonical original images requested for G4. The image names below refer to the same pass as the JSON.
+
+- [01-hero-opening.png](../../evidence/living-forest-cinema/stills/01-hero-opening.png)
+- [02-closeup-10cm-roots-bark.png](../../evidence/living-forest-cinema/stills/02-closeup-10cm-roots-bark.png)
+- [03-mid-fell-domino.png](../../evidence/living-forest-cinema/stills/03-mid-fell-domino.png)
+- [04-post-fell-regrowth-15yr.png](../../evidence/living-forest-cinema/stills/04-post-fell-regrowth-15yr.png)
+- [05-spring-new-species.png](../../evidence/living-forest-cinema/stills/05-spring-new-species.png)
+- [06-autumn-golden.png](../../evidence/living-forest-cinema/stills/06-autumn-golden.png)
+- [07-winter-skeleton.png](../../evidence/living-forest-cinema/stills/07-winter-skeleton.png)
+- [08-storm-wind.png](../../evidence/living-forest-cinema/stills/08-storm-wind.png)
+- [09-1024-panorama.png](../../evidence/living-forest-cinema/stills/09-1024-panorama.png)
+- [10-ui-desktop-and-mobile.png](../../evidence/living-forest-cinema/stills/10-ui-desktop-and-mobile.png)
