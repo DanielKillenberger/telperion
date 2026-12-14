@@ -382,10 +382,32 @@ TelperionStatus telperion_wind_deform_point(
     float out_quat[4]
 );
 TelperionStatus telperion_wind_reset(TelperionWindSolver* solver);
+/*
+ * Isolates simulation to `limb_ids[0..count]` for a detached branch or felled trunk.
+ * Pass `cut_limb_id != TELPERION_LIMB_NONE` and `cut_s` in [0, 1] to truncate the
+ * struck root limb's simulated geometry at the cut plane so removed proximal wood
+ * cannot receive contacts or transmit forces.
+ */
 TelperionStatus telperion_wind_isolate_limbs(
     TelperionWindSolver* solver,
     const uint32_t* limb_ids,
-    uint32_t count
+    uint32_t count,
+    uint32_t cut_limb_id,
+    float cut_s
+);
+/*
+ * Finds the nearest simulated limb and exact arc fraction s in [0, 1] to
+ * `local_point` by projecting onto every deformed segment of each limb's full
+ * curve profile (ranked by signed bark-surface distance). Pass `allowed_limbs == NULL`
+ * to search all limbs.
+ */
+TelperionStatus telperion_wind_pick_limb(
+    const TelperionWindSolver* solver,
+    const float local_point[3],
+    const uint32_t* allowed_limbs,
+    uint32_t allowed_count,
+    uint32_t* out_limb_id,
+    float* out_chord_s
 );
 
 #ifdef __cplusplus

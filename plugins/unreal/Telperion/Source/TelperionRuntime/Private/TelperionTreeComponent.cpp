@@ -309,6 +309,7 @@ void UTelperionTreeComponent::InitializeDetachedPiece(
     FTelperionWindSolver&& InSolver,
     const TSet<uint32>& InIncludedLimbs,
     uint32 InCutLimbId,
+    float InCutChordS,
     const FVector& CutPointTelperion,
     const FVector& CutNormalTelperion,
     const FVector& InitialImpulseWorld,
@@ -327,7 +328,12 @@ void UTelperionTreeComponent::InitializeDetachedPiece(
     if (Solver.IsValid() && IncludedLimbs.Num() > 0)
     {
         TArray<uint32> ActiveIds = IncludedLimbs.Array();
-        telperion_wind_isolate_limbs(Solver.Get(), ActiveIds.GetData(), static_cast<uint32>(ActiveIds.Num()));
+        telperion_wind_isolate_limbs(
+            Solver.Get(),
+            ActiveIds.GetData(),
+            static_cast<uint32>(ActiveIds.Num()),
+            CutPartitionLimbId,
+            InCutChordS);
     }
 
     PopulateVisualComponentsFromMesh();
@@ -1019,72 +1025,59 @@ bool UTelperionTreeComponent::FindNearestLimb(
     {
         return false;
     }
-    const TelperionLimbPose* Poses = nullptr;
-    uint32 PoseCount = 0;
-    telperion_wind_limb_poses(Solver.Get(), &Poses, &PoseCount);
+    const float QueryPtT[3] = {
+        static_cast<float>(LocalTelperionPoint.X),
+        static_cast<float>(LocalTelperionPoint.Y),
+        static_cast<float>(LocalTelperionPoint.Z)
+    };
 
-    const uint32 Count = telperion_wind_limb_count(Solver.Get());
-    float BestSurfaceDist = FLT_MAX;
-    bool bFound = false;
-
-    constexpr int32 ProfileSegments = 8;
-    for (uint32 i = 0; i < Count; ++i)
+    // 1. When the strike lands on/near actual deformed wood geometry, honor the wood
+    //    mesh's exact per-vertex limb provenance and project onto that limb's full curve.
+    const int32 VCount = FMath::Min(RestWoodVertices.Num(), DeformedWoodPositions.Num());
+    if (VCount > 0)
     {
-        if (IncludedLimbs.Num() > 0 && !IncludedLimbs.Contains(i))
+        const FVector QueryUE = TelperionCoords::PositionToUE(QueryPtT);
+        float BestVertDistSq = 4.0f * 4.0f; // 4 cm surface match threshold
+        uint32 MatchedLimb = TELPERION_LIMB_NONE;
+        for (int32 i = 0; i < VCount; ++i)
         {
-            continue;
+            const uint32 Lid = RestWoodVertices[i].LimbId;
+            if (IncludedLimbs.Num() > 0 && !IncludedLimbs.Contains(Lid))
+            {
+                continue;
+            }
+            const float DistSq = FVector::DistSquared(QueryUE, DeformedWoodPositions[i]);
+            if (DistSq < BestVertDistSq)
+            {
+                BestVertDistSq = DistSq;
+                MatchedLimb = Lid;
+            }
         }
-        FVector PrevPt = FVector::ZeroVector;
-        float PrevRadius = 0.0f;
-        bool bHasPrev = false;
-        for (int32 k = 0; k <= ProfileSegments; ++k)
+        if (MatchedLimb != TELPERION_LIMB_NONE &&
+            telperion_wind_pick_limb(Solver.Get(), QueryPtT, &MatchedLimb, 1u, &OutLimbId, &OutChordS) == TELPERION_OK)
         {
-            const float Sk = static_cast<float>(k) / static_cast<float>(ProfileSegments);
-            float RestPt[3]{};
-            float SampleRadius = 0.0f;
-            if (telperion_wind_limb_sample(Solver.Get(), i, Sk, RestPt, nullptr, &SampleRadius) != TELPERION_OK)
-            {
-                bHasPrev = false;
-                break;
-            }
-            float CurPt[3]{};
-            if (Poses != nullptr && i < PoseCount)
-            {
-                telperion_wind_deform_point(&Poses[i], RestPt, CurPt, nullptr);
-            }
-            else
-            {
-                FMemory::Memcpy(CurPt, RestPt, sizeof(CurPt));
-            }
-            const FVector Pt(CurPt[0], CurPt[1], CurPt[2]);
-            if (bHasPrev)
-            {
-                const FVector Seg = Pt - PrevPt;
-                const float SegLenSq = FMath::Max(static_cast<float>(Seg.SizeSquared()), 1e-6f);
-                const float T = FMath::Clamp(
-                    static_cast<float>(FVector::DotProduct(LocalTelperionPoint - PrevPt, Seg)) / SegLenSq,
-                    0.0f,
-                    1.0f);
-                const FVector Closest = PrevPt + Seg * T;
-                const float CenterDist = FVector::Dist(LocalTelperionPoint, Closest);
-                const float SegRadius = FMath::Lerp(PrevRadius, SampleRadius, T);
-                // Signed distance to the bark surface naturally favors the real structural trunk/bough
-                // over slender buried collar stubs running along its interior axis.
-                const float SurfaceDist = CenterDist - SegRadius;
-                if (SurfaceDist < BestSurfaceDist)
-                {
-                    BestSurfaceDist = SurfaceDist;
-                    OutLimbId = i;
-                    OutChordS = (static_cast<float>(k - 1) + T) / static_cast<float>(ProfileSegments);
-                    bFound = true;
-                }
-            }
-            PrevPt = Pt;
-            PrevRadius = SampleRadius;
-            bHasPrev = true;
+            return true;
         }
     }
-    return bFound;
+
+    // 2. Otherwise project directly onto every deformed segment of the exact retained
+    //    curve profiles via telperion_wind_pick_limb (no coarse N-segment approximation).
+    TArray<uint32> Allowed;
+    const uint32* AllowedPtr = nullptr;
+    uint32 AllowedCount = 0;
+    if (IncludedLimbs.Num() > 0)
+    {
+        Allowed = IncludedLimbs.Array();
+        AllowedPtr = Allowed.GetData();
+        AllowedCount = static_cast<uint32>(Allowed.Num());
+    }
+    return telperion_wind_pick_limb(
+               Solver.Get(),
+               QueryPtT,
+               AllowedPtr,
+               AllowedCount,
+               &OutLimbId,
+               &OutChordS) == TELPERION_OK;
 }
 
 FTelperionStrikeOutcome UTelperionTreeComponent::ApplyAxeStrike(
@@ -1136,7 +1129,11 @@ FTelperionStrikeOutcome UTelperionTreeComponent::ApplyAxeStrike(
         {
             Out.bTrunkFelled = Info.is_trunk != 0;
         }
-        HandlePendingFractures();
+        if (!HandlePendingFractures())
+        {
+            Out.bFractured = false;
+            Out.bTrunkFelled = false;
+        }
     }
     return Out;
 }
@@ -1147,11 +1144,11 @@ bool UTelperionTreeComponent::PruneAtPoint(FVector WorldPoint, FVector WorldDir,
     return Res.bHit && Res.bFractured;
 }
 
-void UTelperionTreeComponent::HandlePendingFractures()
+bool UTelperionTreeComponent::HandlePendingFractures()
 {
     if (!Solver.IsValid())
     {
-        return;
+        return false;
     }
     uint32 EventCount = 0;
     uint32 LimbCount = 0;
@@ -1159,7 +1156,7 @@ void UTelperionTreeComponent::HandlePendingFractures()
             Solver.Get(), nullptr, 0, &EventCount, nullptr, 0, &LimbCount) != TELPERION_OK ||
         EventCount == 0)
     {
-        return;
+        return false;
     }
 
     TArray<TelperionFractureEvent> Events;
@@ -1171,13 +1168,14 @@ void UTelperionTreeComponent::HandlePendingFractures()
             Events.GetData(), EventCount, &EventCount,
             SeveredLimbs.GetData(), LimbCount, &LimbCount) != TELPERION_OK)
     {
-        return;
+        return false;
     }
 
     UWorld* World = GetWorld();
     const FTransform ComponentWorld = GetComponentTransform();
 
     bool bStandingChanged = false;
+    bool bHadUnappliedFracture = false;
     for (const TelperionFractureEvent& Ev : Events)
     {
         TSet<uint32> DetachedSet;
@@ -1220,6 +1218,10 @@ void UTelperionTreeComponent::HandlePendingFractures()
                     Ev.kind == TELPERION_FRACTURE_TRUNK_FELL ? TEXT("TrunkFell") : TEXT("BranchSever"),
                     CutOutcome.severed, CutOutcome.removed_segments);
             }
+            else
+            {
+                bHadUnappliedFracture = true;
+            }
         }
 
         if (bCutSucceeded && World && DetachedPieceClass && PieceMesh.IsValid() && PieceSolver.IsValid())
@@ -1249,6 +1251,7 @@ void UTelperionTreeComponent::HandlePendingFractures()
                     MoveTemp(PieceSolver),
                     DetachedSet,
                     Ev.limb_id,
+                    Ev.chord_s,
                     CutPtT,
                     CutNormT,
                     ImpulseDirUE * ThrowStrength,
@@ -1262,9 +1265,11 @@ void UTelperionTreeComponent::HandlePendingFractures()
         }
     }
 
-    // Rebuild the remaining standing tree (or rooted buttress stump) while preserving surviving notches.
-    if (bStandingChanged && Session.IsValid())
+    // Rebuild standing tree after a confirmed cut, or refresh solver state if an unapplied
+    // fracture occurred so unchanged standing wood is never permanently locked as severed.
+    if ((bStandingChanged || bHadUnappliedFracture) && Session.IsValid())
     {
-        RebuildMeshAndSolver();
+        RebuildMeshAndSolver(true);
     }
+    return bStandingChanged;
 }

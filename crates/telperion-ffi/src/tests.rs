@@ -479,14 +479,14 @@ fn c_abi_preserves_cut_exclusion_planes_notch_dir_and_detached_isolation() {
             post_crown.leaf_area
         );
 
-        // Verify detached piece isolation via C ABI (S4).
+        // Verify detached piece isolation + cut-root truncation via C ABI (S4).
         let mut detached_solver: *mut TelperionWindSolver = ptr::null_mut();
         assert_eq!(
             telperion_wind_create(mesh, &mut detached_solver),
             TelperionStatus::Ok
         );
         assert_eq!(
-            telperion_wind_isolate_limbs(detached_solver, limbs.as_ptr(), limb_count),
+            telperion_wind_isolate_limbs(detached_solver, limbs.as_ptr(), limb_count, 11, 0.5),
             TelperionStatus::Ok
         );
         let mut root_info = std::mem::zeroed::<TelperionLimbInfo>();
@@ -495,6 +495,46 @@ fn c_abi_preserves_cut_exclusion_planes_notch_dir_and_detached_isolation() {
             TelperionStatus::Ok
         );
         assert_eq!(root_info.parent, TELPERION_LIMB_NONE);
+
+        // Verify exact full-profile limb picking via C ABI (S10): trunk 0 @ 0.95 & bough 2 @ 0.10.
+        let mut t95 = [0.0f32; 3];
+        assert_eq!(
+            telperion_wind_limb_sample(
+                solver,
+                0,
+                0.95,
+                t95.as_mut_ptr(),
+                ptr::null_mut(),
+                ptr::null_mut()
+            ),
+            TelperionStatus::Ok
+        );
+        let (mut pid, mut ps) = (TELPERION_LIMB_NONE, 0.0f32);
+        assert_eq!(
+            telperion_wind_pick_limb(solver, t95.as_ptr(), ptr::null(), 0, &mut pid, &mut ps),
+            TelperionStatus::Ok
+        );
+        assert_eq!(pid, 0);
+        assert!((ps - 0.95).abs() < 0.02);
+
+        let mut b2_10 = [0.0f32; 3];
+        assert_eq!(
+            telperion_wind_limb_sample(
+                solver,
+                2,
+                0.10,
+                b2_10.as_mut_ptr(),
+                ptr::null_mut(),
+                ptr::null_mut()
+            ),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_wind_pick_limb(solver, b2_10.as_ptr(), ptr::null(), 0, &mut pid, &mut ps),
+            TelperionStatus::Ok
+        );
+        assert_eq!(pid, 2);
+        assert!((ps - 0.10).abs() < 0.02);
 
         telperion_wind_free(detached_solver);
         telperion_wind_free(solver);

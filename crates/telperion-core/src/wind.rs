@@ -327,12 +327,32 @@ impl WindSolver {
         std::mem::take(&mut self.pending_fractures)
     }
 
+    /// Picks the nearest simulated limb and exact arc fraction `s` in `[0, 1]`
+    /// to `local_point` by projecting onto every deformed segment of each
+    /// limb's retained curve profile (optionally restricted to `allowed_limbs`).
+    pub fn pick_limb(
+        &self,
+        local_point: [f32; 3],
+        allowed_limbs: Option<&[u32]>,
+    ) -> Option<(u32, f32)> {
+        damage::pick_limb(&self.limbs, &self.poses, local_point, allowed_limbs)
+    }
+
     /// Isolates simulation to `active_limbs` for a detached branch or felled
     /// upper trunk: any active limb whose parent is outside `active_limbs`
     /// becomes an independent root (`parent = u32::MAX`) so it inherits zero
     /// motion from removed ancestors, while inactive limbs stay frozen at rest
     /// and all `limb_id` indices remain aligned with the source mesh.
-    pub fn isolate_limbs(&mut self, active_limbs: &[u32]) -> Result<()> {
+    ///
+    /// When `cut_root` is `Some((root_limb_id, cut_s))`, the struck root limb's
+    /// simulated pivot, length, axis, profile, and pose anchor are truncated at
+    /// `cut_s` so removed proximal wood behind the cut plane cannot receive
+    /// contacts or transmit forces.
+    pub fn isolate_limbs(
+        &mut self,
+        active_limbs: &[u32],
+        cut_root: Option<(u32, f32)>,
+    ) -> Result<()> {
         if active_limbs.is_empty() {
             return Err(crate::Error::InvalidValue {
                 field: "isolate_limbs",
@@ -349,6 +369,83 @@ impl WindSolver {
                 });
             }
             keep[idx] = true;
+        }
+        if let Some((root_id, cut_s)) = cut_root {
+            let ridx = root_id as usize;
+            if ridx >= self.limbs.len() || !keep[ridx] {
+                return Err(crate::Error::InvalidValue {
+                    field: "isolate_limbs.cut_root",
+                    value: format!("{root_id}"),
+                });
+            }
+            if !cut_s.is_finite() || !(0.0..=1.0).contains(&cut_s) {
+                return Err(crate::Error::InvalidValue {
+                    field: "isolate_limbs.cut_s",
+                    value: format!("{cut_s}"),
+                });
+            }
+            if cut_s > 0.0 {
+                let s_clamped = cut_s.min(0.98);
+                let cut_sec = damage::sample_limb(&self.limbs[ridx], s_clamped);
+                let tip_sec = damage::sample_limb(&self.limbs[ridx], 1.0);
+                let new_pivot = V3(
+                    cut_sec.position[0],
+                    cut_sec.position[1],
+                    cut_sec.position[2],
+                );
+                let tip_v = V3(
+                    tip_sec.position[0],
+                    tip_sec.position[1],
+                    tip_sec.position[2],
+                );
+                let chord = tip_v.sub(new_pivot);
+                let chord_len = chord.len();
+                let new_len = chord_len.max(0.05);
+                let new_dir = if chord_len > 1e-4 {
+                    chord.scale(1.0 / chord_len)
+                } else {
+                    V3(cut_sec.tangent[0], cut_sec.tangent[1], cut_sec.tangent[2])
+                };
+
+                let limb = &mut self.limbs[ridx];
+                limb.pivot = new_pivot;
+                limb.base_world = new_pivot;
+                limb.dir = new_dir;
+                limb.inv_len = 1.0 / new_len;
+                limb.radius = cut_sec.radius;
+                limb.ground_anchor = false;
+                let rem = (1.0 - s_clamped).max(1e-4);
+                let mut truncated = Vec::with_capacity(limb.profile.len());
+                truncated.push(damage::LimbSample {
+                    frac: 0.0,
+                    pos: new_pivot,
+                    radius: cut_sec.radius,
+                });
+                for pt in &limb.profile {
+                    if pt.frac > s_clamped {
+                        truncated.push(damage::LimbSample {
+                            frac: ((pt.frac - s_clamped) / rem).clamp(0.0, 1.0),
+                            pos: pt.pos,
+                            radius: pt.radius,
+                        });
+                    }
+                }
+                if truncated.len() < 2 {
+                    truncated.push(damage::LimbSample {
+                        frac: 1.0,
+                        pos: tip_v,
+                        radius: tip_sec.radius,
+                    });
+                }
+                limb.profile = truncated;
+                if let Some(pose) = self.poses.get_mut(ridx) {
+                    pose.base_rest = [new_pivot.0, new_pivot.1, new_pivot.2, limb.inv_len];
+                    pose.base_world = [new_pivot.0, new_pivot.1, new_pivot.2, 0.0];
+                    pose.base_quat = [0.0, 0.0, 0.0, 1.0];
+                    pose.dir = [new_dir.0, new_dir.1, new_dir.2, pose.dir[3]];
+                    pose.bend = [0.0; 4];
+                }
+            }
         }
         for (i, limb) in self.limbs.iter_mut().enumerate() {
             if keep[i] {

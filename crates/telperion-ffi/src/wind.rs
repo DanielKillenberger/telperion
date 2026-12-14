@@ -646,6 +646,8 @@ pub unsafe extern "C" fn telperion_wind_isolate_limbs(
     solver: *mut TelperionWindSolver,
     limb_ids: *const u32,
     count: u32,
+    cut_limb_id: u32,
+    cut_s: f32,
 ) -> TelperionStatus {
     ffi_guard(|| {
         if solver.is_null() || limb_ids.is_null() {
@@ -656,7 +658,64 @@ pub unsafe extern "C" fn telperion_wind_isolate_limbs(
         }
         let s = unsafe { &mut *solver };
         let slice = unsafe { std::slice::from_raw_parts(limb_ids, count as usize) };
-        s.inner.isolate_limbs(slice).map_err(map_core_error)?;
+        let cut_root = if cut_limb_id == crate::TELPERION_LIMB_NONE {
+            None
+        } else {
+            Some((cut_limb_id, cut_s))
+        };
+        s.inner
+            .isolate_limbs(slice, cut_root)
+            .map_err(map_core_error)?;
+        Ok(())
+    })
+}
+
+/// # Safety
+/// `solver`, `local_point` (3 floats), `out_limb_id`, and `out_chord_s` must be valid when non-null;
+/// `allowed_limbs` must point to `allowed_count` readable `u32` IDs when non-null.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_wind_pick_limb(
+    solver: *const TelperionWindSolver,
+    local_point: *const f32,
+    allowed_limbs: *const u32,
+    allowed_count: u32,
+    out_limb_id: *mut u32,
+    out_chord_s: *mut f32,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if solver.is_null()
+            || local_point.is_null()
+            || out_limb_id.is_null()
+            || out_chord_s.is_null()
+        {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "solver, local_point, out_limb_id, or out_chord_s is null".into(),
+            ));
+        }
+        let pt = unsafe { [*local_point, *local_point.add(1), *local_point.add(2)] };
+        if !pt.iter().all(|v| v.is_finite()) {
+            return Err((
+                TelperionStatus::ErrInvalidArg,
+                "local_point contains non-finite value".into(),
+            ));
+        }
+        let allowed = if allowed_limbs.is_null() || allowed_count == 0 {
+            None
+        } else {
+            Some(unsafe { std::slice::from_raw_parts(allowed_limbs, allowed_count as usize) })
+        };
+        let s = unsafe { &*solver };
+        let Some((lid, frac)) = s.inner.pick_limb(pt, allowed) else {
+            return Err((
+                TelperionStatus::ErrOutOfRange,
+                "no simulated limb available to pick".into(),
+            ));
+        };
+        unsafe {
+            *out_limb_id = lid;
+            *out_chord_s = frac;
+        }
         Ok(())
     })
 }

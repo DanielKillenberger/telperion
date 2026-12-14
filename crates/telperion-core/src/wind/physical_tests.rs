@@ -481,7 +481,9 @@ fn isolate_limbs_detaches_subtree_from_hidden_ancestors() {
 
     // Create a clean solver isolated to the detached subtree and advance under strong wind.
     let mut piece = solver_for(&built);
-    piece.isolate_limbs(detached).expect("isolate_limbs");
+    piece
+        .isolate_limbs(detached, Some((1, 0.25)))
+        .expect("isolate_limbs");
     assert_eq!(piece.limb_info(1).unwrap().parent, u32::MAX);
 
     for step in 1..=90 {
@@ -491,7 +493,7 @@ fn isolate_limbs_detaches_subtree_from_hidden_ancestors() {
     }
 
     // Hidden trunk (0) stays completely frozen at rest on the detached piece,
-    // while the detached root (1) stays anchored at its own pivot (no ancestor drift)
+    // while the detached root (1) stays anchored at its cut pivot (no ancestor drift)
     // and still sways physically on its own!
     assert_eq!(bend_angle_deg(&piece.poses()[0]), 0.0);
     assert!(bend_angle_deg(&full.poses()[0]) > 0.01);
@@ -505,7 +507,76 @@ fn isolate_limbs_detaches_subtree_from_hidden_ancestors() {
         "detached root limb must still sway physically"
     );
 
+    // Exact S4 repro: sever limb 1 at s = 0.75 on seed-42 age-14 oak and place a contact
+    // sphere behind the cut plane (at original s = 0.25). Removed proximal wood must produce 0 bend!
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.skeleton.seed = 42;
+    oak.age = 22.0;
+    let mut sess = mesh::GrowthSession::begin(oak).unwrap();
+    sess.grow_to(14.0).unwrap();
+    let (m14, _) = sess
+        .mesh_with_detail(14.0, crate::Detail::FULL, None)
+        .unwrap();
+    let mut s14 = solver_for(&m14);
+    let behind_pt = s14.limb_section(1, 0.25).unwrap().position;
+    let cut_sec = s14.limb_section(1, 0.75).unwrap();
+    s14.apply_strike(1, 0.75, [0.0, -1.0, 0.0], 20.0, cut_sec.radius * 3.0)
+        .unwrap();
+    let evs75 = s14.take_fractures();
+    assert_eq!(evs75.len(), 1);
+    let mut detached75 = solver_for(&m14);
+    detached75
+        .isolate_limbs(&evs75[0].severed_limbs, Some((1, 0.75)))
+        .unwrap();
+    let ghost_contact = super::Contact::new(behind_pt, 0.12, [0.0, 5.0, 0.0]).unwrap();
+    detached75.set_contacts(&[ghost_contact]);
+    for step in 1..=60 {
+        detached75.advance(step as f32 / 60.0, 0.0, 0.0, 0.0);
+    }
+    assert_eq!(
+        bend_angle_deg(&detached75.poses()[1]),
+        0.0,
+        "contact behind the cut plane must not bend truncated detached limb"
+    );
+
+    // Exact S10 repro: full-profile pick_limb selects trunk 0 @ 0.95 and bough 2 @ 0.10.
+    let mut picker = solver_for(&m14);
+    picker.advance(0.0, 0.0, 0.0, 0.0);
+    let p_t95 = picker.limb_section(0, 0.95).unwrap().position;
+    let (id_t95, s_t95) = picker.pick_limb(p_t95, None).unwrap();
+    assert_eq!(id_t95, 0, "trunk 0 @ 0.95 must pick trunk 0");
+    assert!((s_t95 - 0.95).abs() < 0.02);
+    let p_b2 = picker.limb_section(2, 0.10).unwrap().position;
+    let (id_b2, s_b2) = picker.pick_limb(p_b2, None).unwrap();
+    assert_eq!(id_b2, 2, "bough 2 @ 0.10 must pick bough 2");
+    assert!((s_b2 - 0.10).abs() < 0.02);
+
+    // Exact S17 repro: collar cuts on limb 2 at s = 0.00, 0.005, 0.01, 0.02 must sever real wood.
+    for collar_s in [0.0f32, 0.005, 0.01, 0.02] {
+        let mut o = Preset::OregonWhiteOak.parameters();
+        o.skeleton.seed = 42;
+        o.age = 22.0;
+        let mut sc = mesh::GrowthSession::begin(o).unwrap();
+        sc.grow_to(14.0).unwrap();
+        let pre_leaf = sc.crown_summary().leaf_area;
+        let (mc, _) = sc
+            .mesh_with_detail(14.0, crate::Detail::FULL, None)
+            .unwrap();
+        let mut wc = solver_for(&mc);
+        let r = wc.limb_section(2, collar_s).unwrap().radius;
+        wc.apply_strike(2, collar_s, [0.0, -1.0, 0.0], 25.0, r * 3.0)
+            .unwrap();
+        let evs = wc.take_fractures();
+        assert_eq!(evs.len(), 1);
+        let out = sc.cut(&evs[0].cut_region).unwrap();
+        let post_leaf = sc.crown_summary().leaf_area;
+        assert!(
+            out.severed >= 1 && out.removed_segments >= 1 && post_leaf > pre_leaf * 0.4,
+            "limb 2 collar cut @ s={collar_s} must sever real wood without wiping trunk (out={out:?}, leaf {pre_leaf:.2}->{post_leaf:.2})"
+        );
+    }
+
     // Invalid isolate calls are refused.
-    assert!(piece.isolate_limbs(&[]).is_err());
-    assert!(piece.isolate_limbs(&[99999]).is_err());
+    assert!(piece.isolate_limbs(&[], None).is_err());
+    assert!(piece.isolate_limbs(&[99999], None).is_err());
 }

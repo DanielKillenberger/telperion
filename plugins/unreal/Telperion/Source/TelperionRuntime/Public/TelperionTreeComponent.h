@@ -160,6 +160,7 @@ public:
         FTelperionWindSolver&& InSolver,
         const TSet<uint32>& InIncludedLimbs,
         uint32 InCutLimbId,
+        float InCutChordS,
         const FVector& CutPointTelperion,
         const FVector& CutNormalTelperion,
         const FVector& InitialImpulseWorld,
@@ -184,7 +185,7 @@ private:
     void GatherActorContacts();
     void GatherTerrainGroundPlanes();
     void ApplyLimbPosesToGeometry();
-    void HandlePendingFractures();
+    bool HandlePendingFractures();
 
     bool FindNearestLimb(const FVector& LocalTelperionPoint, uint32& OutLimbId, float& OutChordS) const;
 

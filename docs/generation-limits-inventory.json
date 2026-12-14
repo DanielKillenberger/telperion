@@ -4042,5 +4042,71 @@
     "site": ". max ( 0 . 0005 )",
     "classification": "numeric",
     "reason": "Sub-millimetre radius floor when copying real curve radii onto wind limb profiles; prevents degenerate zero radii and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Remapped arc-length fraction along a truncated detached limb profile stays within [0, 1]; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". max ( 0 . 05 )",
+    "classification": "numeric",
+    "reason": "Positive minimum chord length floor for a truncated detached root limb; prevents division by zero in inv_len and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". max ( 1e - 4 )",
+    "classification": "numeric",
+    "reason": "Positive denominator guard remapping remaining distal arc fraction on a truncated detached limb; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": ". min ( 0 . 98 )",
+    "classification": "numeric",
+    "reason": "Keeps a non-degenerate distal tip segment when truncating a detached limb near s = 1.0; physics geometry only, limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized segment projection parameter along a limb curve during exact limb picking stays within [0, 1]; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized segment projection parameter along a limb curve during exact limb picking stays within [0, 1]; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Normalized arc-length fraction returned by exact limb picking stays within [0, 1]; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( 0 . 14 )",
+    "classification": "algorithm",
+    "reason": "Minimum distal axial reach of a branch cut Solid so collar cuts intersect the branch's first internode; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". min ( 0 . 03 )",
+    "classification": "algorithm",
+    "reason": "Keeps the proximal overhang of a branch cut Solid tight behind the cut point so it does not encroach on the parent collar; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". min ( 0 . 5 * d )",
+    "classification": "algorithm",
+    "reason": "Places the parent/trunk exclusion plane between the avoided centerline and the cut box center without crossing past the cut center; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "if pts . len ( ) < 2 {",
+    "classification": "algorithm",
+    "reason": "Degenerate-polyline guard falling back to base/tip chord during exact limb picking; limits no growth."
   }
 ]

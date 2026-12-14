@@ -481,8 +481,6 @@ pub(super) fn apply_strike(
             );
             (FractureKind::TrunkFell, cut_pt, [0.0, 1.0, 0.0], region)
         } else {
-            let cut_pt = [raw_pt.0, raw_pt.1, raw_pt.2];
-            let normal = [tan_v.0, tan_v.1, tan_v.2];
             let parent_idx = limbs[idx].parent as usize;
             let parent_prof = if parent_idx < limbs.len() {
                 Some(&limbs[parent_idx])
@@ -490,7 +488,15 @@ pub(super) fn apply_strike(
                 None
             };
             let trunk_prof = limbs.first();
-            let region = branch_cut_solid(raw_pt, tan_v, r_seg, parent_prof, trunk_prof);
+            let (cut_pt, normal, region) = branch_cut_solid(
+                &limbs[idx],
+                chord_s,
+                raw_pt,
+                tan_v,
+                r_seg,
+                parent_prof,
+                trunk_prof,
+            );
             (FractureKind::BranchSever, cut_pt, normal, region)
         };
         Some(FractureEvent {
@@ -528,46 +534,162 @@ fn branch_cut_extents(radius: f32) -> (f32, f32) {
     (half_along, half_across)
 }
 
-/// Nearest point on `limb`'s polyline to `point`.
-fn nearest_point_on_limb(limb: &Limb, point: V3) -> V3 {
+/// Nearest point and interpolated radius on `limb`'s polyline to `point`.
+fn nearest_on_limb(limb: &Limb, point: V3) -> (V3, f32) {
     let pts = &limb.profile;
     if pts.len() < 2 {
         let len = 1.0 / limb.inv_len;
         let s = (point.sub(limb.pivot).dot(limb.dir) * limb.inv_len).clamp(0.0, 1.0);
-        return limb.pivot.add(limb.dir.scale(s * len));
+        return (limb.pivot.add(limb.dir.scale(s * len)), limb.radius);
     }
     let mut best_d2 = f32::INFINITY;
     let mut best_q = pts[0].pos;
+    let mut best_r = pts[0].radius;
     for k in 0..pts.len() - 1 {
-        let a = pts[k].pos;
-        let b = pts[k + 1].pos;
-        let ab = b.sub(a);
+        let a = pts[k];
+        let b = pts[k + 1];
+        let ab = b.pos.sub(a.pos);
         let ab2 = ab.len_sq();
         let t = if ab2 > 1e-10 {
-            (point.sub(a).dot(ab) / ab2).clamp(0.0, 1.0)
+            (point.sub(a.pos).dot(ab) / ab2).clamp(0.0, 1.0)
         } else {
             0.0
         };
-        let q = a.add(ab.scale(t));
+        let q = a.pos.add(ab.scale(t));
         let d2 = point.sub(q).len_sq();
         if d2 < best_d2 {
             best_d2 = d2;
             best_q = q;
+            best_r = a.radius + (b.radius - a.radius) * t;
         }
     }
-    best_q
+    (best_q, best_r)
+}
+
+/// Finds the nearest simulated limb and exact arc fraction `s` in `[0, 1]` to
+/// `local_point` by testing every deformed segment of each limb's retained
+/// curve polyline and ranking by signed bark-surface distance (`dist - radius`).
+pub(super) fn pick_limb(
+    limbs: &[Limb],
+    poses: &[super::LimbPose],
+    local_point: [f32; 3],
+    allowed_limbs: Option<&[u32]>,
+) -> Option<(u32, f32)> {
+    let q = V3(local_point[0], local_point[1], local_point[2]);
+    let mut best_score = f32::INFINITY;
+    let mut best: Option<(u32, f32)> = None;
+
+    let mut check_one = |i: usize| {
+        let Some(limb) = limbs.get(i) else { return };
+        let pose = poses.get(i);
+        let deform = |p: V3| -> V3 {
+            if let Some(lp) = pose {
+                let (d, _) = lp.deform([p.0, p.1, p.2]);
+                V3(d[0], d[1], d[2])
+            } else {
+                p
+            }
+        };
+        let pts = &limb.profile;
+        if pts.len() < 2 {
+            let len = 1.0 / limb.inv_len;
+            let a = deform(limb.pivot);
+            let b = deform(limb.pivot.add(limb.dir.scale(len)));
+            let ab = b.sub(a);
+            let ab2 = ab.len_sq();
+            let t = if ab2 > 1e-10 {
+                (q.sub(a).dot(ab) / ab2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let dist = q.sub(a.add(ab.scale(t))).len();
+            let score = dist - limb.radius;
+            if score < best_score {
+                best_score = score;
+                best = Some((i as u32, t));
+            }
+            return;
+        }
+        let mut prev_p = deform(pts[0].pos);
+        let mut prev_f = pts[0].frac;
+        let mut prev_r = pts[0].radius;
+        for sample in &pts[1..] {
+            let cur_p = deform(sample.pos);
+            let ab = cur_p.sub(prev_p);
+            let ab2 = ab.len_sq();
+            let t = if ab2 > 1e-10 {
+                (q.sub(prev_p).dot(ab) / ab2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let dist = q.sub(prev_p.add(ab.scale(t))).len();
+            let seg_r = prev_r + (sample.radius - prev_r) * t;
+            let score = dist - seg_r;
+            if score < best_score {
+                best_score = score;
+                best = Some((
+                    i as u32,
+                    (prev_f + (sample.frac - prev_f) * t).clamp(0.0, 1.0),
+                ));
+            }
+            prev_p = cur_p;
+            prev_f = sample.frac;
+            prev_r = sample.radius;
+        }
+    };
+
+    if let Some(allowed) = allowed_limbs {
+        for &id in allowed {
+            check_one(id as usize);
+        }
+    } else {
+        for i in 0..limbs.len() {
+            check_one(i);
+        }
+    }
+    best
 }
 
 /// Builds a tight oriented-box `Solid` at the real curve `cut_point` along
 /// `axis`, clipped by parent and trunk exclusion planes so a `BranchSever` cut
-/// never accidentally severs the trunk or parent bough.
+/// never accidentally severs the trunk or parent bough. When a collar strike
+/// lands inside the parent/trunk bark radius, advances along the branch profile
+/// to the exposed collar just outside the parent bark so real branches still
+/// cleanly sever wood in `GrowthSession::cut`.
 fn branch_cut_solid(
-    cut_point: V3,
-    axis: V3,
-    radius: f32,
+    limb: &Limb,
+    chord_s: f32,
+    raw_cut_point: V3,
+    raw_axis: V3,
+    raw_radius: f32,
     parent: Option<&Limb>,
     trunk: Option<&Limb>,
-) -> Solid {
+) -> ([f32; 3], [f32; 3], Solid) {
+    let clears = |p: V3| -> bool {
+        let ok = |avoid: Option<&Limb>| -> bool {
+            let Some(av) = avoid else { return true };
+            let (q, r_av) = nearest_on_limb(av, p);
+            p.sub(q).len() >= r_av + 0.015
+        };
+        ok(trunk) && ok(parent)
+    };
+
+    let mut cut_point = raw_cut_point;
+    let mut axis = raw_axis;
+    let mut radius = raw_radius;
+    if !clears(cut_point) {
+        if let Some(sample) = limb
+            .profile
+            .iter()
+            .find(|pt| pt.frac >= chord_s && clears(pt.pos))
+        {
+            let sec = sample_limb(limb, sample.frac);
+            cut_point = V3(sec.position[0], sec.position[1], sec.position[2]);
+            axis = V3(sec.tangent[0], sec.tangent[1], sec.tangent[2]);
+            radius = sec.radius;
+        }
+    }
+
     let a = [axis.0 as f64, axis.1 as f64, axis.2 as f64];
     let alen = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt().max(1e-12);
     let u = [a[0] / alen, a[1] / alen, a[2] / alen];
@@ -591,33 +713,36 @@ fn branch_cut_solid(
     let w = norm(cross(u, v));
 
     let (ha_f32, hc_f32) = branch_cut_extents(radius);
-    let half_along = f64::from(ha_f32);
+    let distal_along = f64::from((radius * 3.5).max(0.14)).max(f64::from(ha_f32));
+    let proximal_along = f64::from(ha_f32).min(0.03);
+    let half_along = 0.5 * (distal_along + proximal_along);
+    let center_shift = 0.5 * (distal_along - proximal_along);
     let half_across = f64::from(hc_f32);
     let mut c = [
-        cut_point.0 as f64 + u[0] * (0.5 * half_along),
-        cut_point.1 as f64 + u[1] * (0.5 * half_along),
-        cut_point.2 as f64 + u[2] * (0.5 * half_along),
+        cut_point.0 as f64 + u[0] * center_shift,
+        cut_point.1 as f64 + u[1] * center_shift,
+        cut_point.2 as f64 + u[2] * center_shift,
     ];
 
     let mut planes = Vec::with_capacity(8);
     let mut exclude = |avoid: &Limb| {
-        let q = nearest_point_on_limb(avoid, V3(c[0] as f32, c[1] as f32, c[2] as f32));
+        let (q, r_av) = nearest_on_limb(avoid, V3(c[0] as f32, c[1] as f32, c[2] as f32));
         let sep = [c[0] - q.0 as f64, c[1] - q.1 as f64, c[2] - q.2 as f64];
         let d = (sep[0] * sep[0] + sep[1] * sep[1] + sep[2] * sep[2]).sqrt();
         if d > 1e-3 {
-            // Keep `q` strictly outside the cut region (`normal` points from `c` toward `q`).
+            // Keep `q` (and the avoid limb's bark core) strictly outside the cut region.
             let out_n = [-sep[0] / d, -sep[1] / d, -sep[2] / d];
-            let mid_t = (0.35 * d).min(half_across);
+            let clear_d = (f64::from(r_av) + 0.006).min(0.5 * d);
             let pt = [
-                q.0 as f64 + (sep[0] / d) * mid_t,
-                q.1 as f64 + (sep[1] / d) * mid_t,
-                q.2 as f64 + (sep[2] / d) * mid_t,
+                q.0 as f64 + (sep[0] / d) * clear_d,
+                q.1 as f64 + (sep[1] / d) * clear_d,
+                q.2 as f64 + (sep[2] / d) * clear_d,
             ];
             planes.push((pt, out_n));
         } else {
             // Coincident with trunk/parent centerline: shift box outside avoid's wood radius
             // so a branch cut never chops through the parent trunk centerline.
-            let push = f64::from(avoid.radius) + half_across + 0.02;
+            let push = f64::from(r_av) + half_across + 0.02;
             c[0] += v[0] * push;
             c[1] += v[1] * push;
             c[2] += v[2] * push;
@@ -645,5 +770,9 @@ fn branch_cut_solid(
     planes.push(plane(v, half_across, -1.0));
     planes.push(plane(w, half_across, 1.0));
     planes.push(plane(w, half_across, -1.0));
-    Solid::from_world([0.0; 3], 0.0, &planes)
+    (
+        [cut_point.0, cut_point.1, cut_point.2],
+        [axis.0, axis.1, axis.2],
+        Solid::from_world([0.0; 3], 0.0, &planes),
+    )
 }
