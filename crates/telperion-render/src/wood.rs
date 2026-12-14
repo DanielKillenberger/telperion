@@ -133,6 +133,30 @@ impl Wood {
         }
     }
 
+    /// Depth prepass only for the camera's wood.
+    pub(crate) fn draw_depth(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        wind: &wgpu::BindGroup,
+    ) -> FrameStats {
+        match &self.curve {
+            Some(curve) => self.draw.draw_depth(pass, curve, self.smooth_on, wind),
+            None => FrameStats::default(),
+        }
+    }
+
+    /// Lit pass only after an earlier `draw_depth` prepass.
+    pub(crate) fn draw_lit(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        wind: &wgpu::BindGroup,
+    ) -> FrameStats {
+        match &self.curve {
+            Some(curve) => self.draw.draw_lit(pass, curve, self.smooth_on, wind),
+            None => FrameStats::default(),
+        }
+    }
+
     /// True when the camera's surfaced wood is already intact in `Shared` and
     /// covers the entire tree's `bounds` without frustum culling.
     pub(crate) fn camera_holds_whole(

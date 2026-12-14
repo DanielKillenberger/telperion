@@ -67,6 +67,11 @@ pub fn attachment(
     } else {
         wgpu::TextureUsages::empty()
     };
+    let sampled = if format == DEPTH_FORMAT {
+        wgpu::TextureUsages::TEXTURE_BINDING
+    } else {
+        wgpu::TextureUsages::empty()
+    };
     gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
@@ -78,7 +83,7 @@ pub fn attachment(
         sample_count: samples,
         dimension: wgpu::TextureDimension::D2,
         format,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | copied,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | copied | sampled,
         view_formats: &[],
     })
 }
@@ -89,6 +94,9 @@ pub fn attachment(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Depth {
     Surface,
+    /// A surface that may draw either after a depth prepass (`z == z`) or
+    /// directly without one (`z < 1.0`).
+    SurfaceLe,
     Behind,
     /// A surface whose depth a prepass already wrote: it shades only where it
     /// is the nearest, and writes nothing (fn-208, host decision 7).
@@ -132,6 +140,43 @@ pub fn pass<'encoder>(
             view: target.depth,
             depth_ops: Some(wgpu::Operations {
                 load: clear.map_or(wgpu::LoadOp::Load, |_| wgpu::LoadOp::Clear(1.0)),
+                store: wgpu::StoreOp::Store,
+            }),
+            stencil_ops: None,
+        }),
+        timestamp_writes: timestamps,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    })
+}
+
+/// Like `pass`, clearing colour when requested while preserving the depth
+/// buffer written by an earlier prepass.
+pub fn pass_load_depth<'encoder>(
+    encoder: &'encoder mut wgpu::CommandEncoder,
+    label: &'static str,
+    target: Target<'_>,
+    clear: Option<wgpu::Color>,
+    timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
+) -> wgpu::RenderPass<'encoder> {
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some(label),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: target.colour,
+            depth_slice: None,
+            resolve_target: target.resolve,
+            ops: wgpu::Operations {
+                load: clear.map_or(wgpu::LoadOp::Load, wgpu::LoadOp::Clear),
+                store: match target.resolve {
+                    Some(_) => wgpu::StoreOp::Discard,
+                    None => wgpu::StoreOp::Store,
+                },
+            },
+        })],
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view: target.depth,
+            depth_ops: Some(wgpu::Operations {
+                load: wgpu::LoadOp::Load,
                 store: wgpu::StoreOp::Store,
             }),
             stencil_ops: None,
@@ -244,11 +289,12 @@ pub fn lit_pipeline(
             },
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: DEPTH_FORMAT,
-                depth_write_enabled: Some(depth == Depth::Surface),
+                depth_write_enabled: Some(matches!(depth, Depth::Surface | Depth::SurfaceLe)),
                 depth_compare: Some(match depth {
                     Depth::Surface => wgpu::CompareFunction::Less,
-                    Depth::Behind => wgpu::CompareFunction::Always,
-                    Depth::Additive | Depth::Prepassed => wgpu::CompareFunction::LessEqual,
+                    Depth::SurfaceLe | Depth::Behind | Depth::Additive | Depth::Prepassed => {
+                        wgpu::CompareFunction::LessEqual
+                    }
                 }),
                 stencil: Default::default(),
                 bias: Default::default(),

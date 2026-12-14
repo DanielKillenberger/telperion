@@ -187,14 +187,22 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let strength = 0.32 + 0.75 * furrow;
     let scale = smoothstep(1.0, 2.5, radius / max(u.bark_detail.x, 0.0001));
     let depth = parallax_scale(radius, furrow);
-    let frame = bark_frame(in.world, in.surface, radius);
+    let above = max(in.world.y, 0.0);
+    // Concave branch-socket proximity (for dark runoff & crevice AO) and smooth
+    // C2 bark-flow swirl around healed knots/collars on mature ridged stems.
+    let socket = socket_contact(base_normal, dx, dy, nx, ny, radius);
+    let fork_socket = socket * smoothstep(1.8, 3.5, above / max(radius, 1e-6));
+    let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
+        * smoothstep(0.0, 1.0, u.lenticel.x);
+    let skin = saturate(lenticels + u.peel.w);
+    let ridge_flow = bark_relief(radius, u.bark_detail.x)
+        * smoothstep(0.012, 0.032, u.bark_detail.x)
+        * (1.0 - smoothstep(0.08, 0.35, skin));
+    let frame = bark_frame_collar(in.world, in.surface, radius, ridge_flow);
     let hit = bark_trace(in.surface, radius, in.world, base_normal, footprint,
         depth * u.bark_structure.z * 1.8, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y, frame);
     // Ink-thin marks are attached to the outer skin. Moving them down
     // to the floor of a deep fissure makes them crawl between mips.
-    let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
-        * smoothstep(0.0, 1.0, u.lenticel.x);
-    let skin = saturate(lenticels + u.peel.w);
     var surface = mix(hit.coord, in.surface, skin * 0.90);
     let range = distance(u.eye.xyz, in.world);
     if (SMOOTH_BARK && lenticels > 0.0 && u.bark_structure.z > 0.0) {
@@ -238,7 +246,6 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let recess = max(-sample.height, 0.0);
     let grey = dot(bark, vec3f(0.2126, 0.7152, 0.0722));
     let weathered = vec3f(grey) - bark + u.weathering.rgb;
-    let above = max(in.world.y, 0.0);
     let shade = smoothstep(-0.45, 0.65, -dot(base_normal, u.sun_direction.xyz));
     let away = saturate(0.5 - 0.5 * dot(base_normal, u.sun_direction.xyz));
     let orientation = away * mix(0.55, 1.0, 1.0 - smoothstep(0.0, 2.5, above));
@@ -252,10 +259,6 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let plate = vec3f(1.0 + 0.10 * scale * identity.z)
         + own * mix(0.28, 0.62, ridge_mask) * vec3f(0.32, 0.27, 0.19);
     let foot = 1.0 - smoothstep(0.0, 0.22 + radius, above);
-    // The concave flare at ground level is open to the sky. Its broad
-    // change in slope is not the narrow cavity of a branch socket.
-    let socket = socket_contact(base_normal, dx, dy, nx, ny, radius);
-    let fork_socket = socket * smoothstep(1.8, 3.5, above / max(radius, 1e-6));
     let weather = bark_weathering(
         above, radius, base_normal, mottle, recess, sample.cavity,
         fork_socket, u.bark.w, cover, arc, in.surface.x, footprint,
@@ -278,9 +281,10 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     if (SMOOTH_BARK && (u.lenticel.z > 0.0 || u.peel.w > 0.0)) {
         n = relief_normal(n, in.world, dx, dy, slope.x, slope.y);
     }
+    let ss = screen_occlusion(in.clip.xy, in.world);
     let cosine = max(dot(n, u.sun_direction.xyz), 0.0);
     let occlusion = min(1.0, recess * (2.1 - 1.45 * cosine));
-    let shadow = sunlight(in.world, base_normal);
+    let shadow = min(sunlight_at(in.world, base_normal, in.clip.xy), ss.y);
     let sun = u.sun.rgb * cosine * shadow * (1.0 - u.bark_structure.y * occlusion);
     let rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
         u.bark_detail.w, age, cover, damp);
@@ -290,9 +294,14 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let finish = bark_light(n, in.world, colour, sample,
         rough, u.reflectance.x, shadow, cover,
         ridge_mature, hit.uv, bark_blend(circle), abs(frame.ux) + abs(frame.uy));
+    let to_eye = normalize(u.eye.xyz - in.world);
+    let crown_occ = u.bark_colour_detail.w * depth_in_crown(in.world);
     let direct = sun * hit.shade * finish.direct;
-    let indirect = finish.pigment * wood_ambient(n, u.bark_colour_detail.w * depth_in_crown(in.world),
-        u.leaf_front.rgb, cosine * shadow);
+    let amb = wood_ambient_ibl(n, crown_occ, u.leaf_front.rgb, cosine * shadow, ibl_diffuse(n));
+    let reflected = ibl_specular(reflect(-to_eye, n), finish.rough);
+    let smooth_f = 1.0 - finish.rough;
+    let spec_share = sheen(n, to_eye, finish.specular) * (smooth_f * smooth_f) * sample.cavity;
+    let indirect = (mix(finish.pigment * amb, reflected * (1.0 - crown_occ), spec_share) + finish.velvet * amb) * ss.x;
     return vec4f(tone((direct + indirect + finish.pigment * bloom_light(in.world,n)) * visibility + veil(in.world)), 1.0);
 }
 

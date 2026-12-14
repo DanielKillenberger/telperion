@@ -49,6 +49,8 @@ struct Uniforms {
     /// The ellipsoid the crown's placements fill. `crown_centre.w` is 1 when a
     /// leaf is darkened by how deep in it stands, and 0 where there is no
     /// crown to be deep in - one leaf on its own is not an interior.
+    /// `crown_radii.w` is the share of the crown that is drawn, which is the
+    /// share of the sky it keeps from the floor under it: none in bare wood.
     crown_centre: vec4<f32>,
     crown_radii: vec4<f32>,
     /// The box the core quantised every leaf position against, which
@@ -138,6 +140,17 @@ struct Uniforms {
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
+/// The sky as light: the scene's sky and the ground under it, baked into a
+/// cube whose levels run from a mirror's view to diffuse light (`ibl.rs`).
+@group(0) @binding(1) var sky_map: texture_cube<f32>;
+@group(0) @binding(2) var sky_sampler: sampler;
+/// Half-resolution GTAO (`.r`), screen-space sun contact shadow (`.g`),
+/// half-res linear depth (`.b`), and active flag (`.a > 0.5`).
+@group(0) @binding(3) var ssao_tex: texture_2d<f32>;
+
+/// The cube's sharpest face in texels, and its last level, the diffuse one.
+const SKY_FACE = 64u;
+const SKY_ROUGHEST = 3.0;
 
 @group(2) @binding(0) var shadow_map: texture_depth_2d;
 @group(2) @binding(1) var shadow_sampler: sampler_comparison;
@@ -149,17 +162,143 @@ fn is_clay() -> bool {
     return u.clay.w > 0.5;
 }
 
-/// The normal-offset receiver averaged over a square of hardware comparisons.
-/// Radius zero keeps one comparison (four taps with linear filtering); an
-/// unsupported linear comparison becomes a point tap. Outside-map taps are
-/// lit, including where a kernel straddles the fitted map's edge.
-fn sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
+/// Deterministic interleaved gradient noise in `[0, 1)` for rotated PCSS kernels.
+fn shadow_ign(p: vec2<f32>) -> f32 {
+    return fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715))));
+}
+
+/// Depth-aware 4-tap bilateral upsample of half-res GTAO (`.x`, indirect only)
+/// and screen-space sun contact shadow (`.y`, direct only). Returns `(1, 1)`
+/// immediately when dormant (Clay, `View::Leaf`, mirror pass) or on depth
+/// discontinuity (un-prepassed foreground foliage over distant ground).
+fn screen_occlusion(clip_xy: vec2<f32>, world_pos: vec3<f32>) -> vec2<f32> {
+    let probe = textureLoad(ssao_tex, vec2<i32>(0, 0), 0);
+    if (probe.a < 0.5) {
+        return vec2<f32>(1.0);
+    }
+    let dims = vec2<i32>(textureDimensions(ssao_tex, 0));
+    let fcoord = clip_xy * 0.5 - vec2<f32>(0.5);
+    let base = vec2<i32>(floor(fcoord));
+    let frac = fract(fcoord);
+    let z_frag = max(dot(world_pos - u.eye.xyz, u.ray_forward.xyz), 0.02);
+    let inv_z = 1.0 / z_frag;
+
+    let c00 = clamp(base, vec2<i32>(0), dims - vec2<i32>(1));
+    let c10 = clamp(base + vec2<i32>(1, 0), vec2<i32>(0), dims - vec2<i32>(1));
+    let c01 = clamp(base + vec2<i32>(0, 1), vec2<i32>(0), dims - vec2<i32>(1));
+    let c11 = clamp(base + vec2<i32>(1, 1), vec2<i32>(0), dims - vec2<i32>(1));
+
+    let t00 = textureLoad(ssao_tex, c00, 0);
+    let t10 = textureLoad(ssao_tex, c10, 0);
+    let t01 = textureLoad(ssao_tex, c01, 0);
+    let t11 = textureLoad(ssao_tex, c11, 0);
+
+    let s00 = (1.0 - frac.x) * (1.0 - frac.y);
+    let s10 = frac.x * (1.0 - frac.y);
+    let s01 = (1.0 - frac.x) * frac.y;
+    let s11 = frac.x * frac.y;
+
+    let d00 = select(0.0, 1.0 / (0.002 + abs(t00.b - z_frag) * inv_z * 24.0), t00.b > 0.0);
+    let d10 = select(0.0, 1.0 / (0.002 + abs(t10.b - z_frag) * inv_z * 24.0), t10.b > 0.0);
+    let d01 = select(0.0, 1.0 / (0.002 + abs(t01.b - z_frag) * inv_z * 24.0), t01.b > 0.0);
+    let d11 = select(0.0, 1.0 / (0.002 + abs(t11.b - z_frag) * inv_z * 24.0), t11.b > 0.0);
+
+    let w00 = s00 * d00;
+    let w10 = s10 * d10;
+    let w01 = s01 * d01;
+    let w11 = s11 * d11;
+    let w_sum = w00 + w10 + w01 + w11;
+    if (w_sum < 0.08) {
+        return vec2<f32>(1.0);
+    }
+    let upsampled = (t00.rg * w00 + t10.rg * w10 + t01.rg * w01 + t11.rg * w11) / w_sum;
+    let confidence = smoothstep(0.08, 0.40, w_sum);
+    return mix(vec2<f32>(1.0), upsampled, confidence);
+}
+
+/// Vogel-disk unit offset for tap `i` of `count`, rotated by `angle` radians.
+fn shadow_vogel(i: u32, count: f32, angle: f32) -> vec2<f32> {
+    let r = sqrt((f32(i) + 0.5) / count);
+    let theta = f32(i) * 2.39996323 + angle;
+    return vec2<f32>(cos(theta), sin(theta)) * r;
+}
+
+/// Contact-hardening PCSS evaluation on `shadow_map` (`texture_depth_2d`):
+/// 8-tap blocker search via `textureLoad` (early-outs when fully sunlit)
+/// followed by 12-tap rotated Vogel-disk hardware comparison PCF whose radius
+/// scales continuously with physical blocker distance along the sun ray.
+fn pcss_main_shadow(
+    uv: vec2<f32>,
+    z: f32,
+    light_mat: mat4x4<f32>,
+    texel_inv: f32,
+    filter_texels: f32,
+    sun_tan: f32,
+    angle: f32,
+) -> f32 {
+    let dims = vec2<i32>(textureDimensions(shadow_map, 0));
+    let dims_f = vec2<f32>(dims);
+    let filter_scale = max(filter_texels * 0.5, 0.25);
+    let search_uv = clamp(5.5 * filter_scale, 2.0, 9.0) * texel_inv;
+    var blocker_sum = 0.0;
+    var blocker_count = 0.0;
+    for (var i = 0u; i < 8u; i++) {
+        let tap_uv = uv + shadow_vogel(i, 8.0, angle) * search_uv;
+        if (all(tap_uv >= vec2<f32>(0.0)) && all(tap_uv <= vec2<f32>(1.0))) {
+            let px = clamp(vec2<i32>(tap_uv * dims_f), vec2<i32>(0), dims - vec2<i32>(1));
+            let d = textureLoad(shadow_map, px, 0);
+            if (d < z - 0.00015) {
+                blocker_sum += d;
+                blocker_count += 1.0;
+            }
+        }
+    }
+    if (blocker_count < 0.5) {
+        return 1.0;
+    }
+    let avg_blocker = blocker_sum / blocker_count;
+    let dz_per_m = length(vec3<f32>(light_mat[0].z, light_mat[1].z, light_mat[2].z));
+    let du_per_m = 0.5 * length(vec3<f32>(light_mat[0].x, light_mat[1].x, light_mat[2].x));
+    let blocker_m = max(z - avg_blocker, 0.0) / max(dz_per_m, 1e-6);
+    let penumbra_uv = clamp(
+        blocker_m * sun_tan * du_per_m,
+        0.55 * texel_inv,
+        clamp(6.5 * filter_scale, 2.0, 11.0) * texel_inv,
+    );
+    var sum = 0.0;
+    for (var i = 0u; i < 12u; i++) {
+        let tap = uv + shadow_vogel(i, 12.0, angle + 1.13) * penumbra_uv;
+        if (any(tap < vec2<f32>(0.0)) || any(tap > vec2<f32>(1.0))) {
+            sum += 1.0;
+        } else {
+            sum += textureSampleCompareLevel(shadow_map, shadow_sampler, tap, z);
+        }
+    }
+    return sum / 12.0;
+}
+
+/// The normal-offset receiver against the shadow map: uses contact-hardening
+/// PCSS when `u.shadow_filter.z > 0` and `u.shadow_filter.x > 0`, falling back
+/// to the exact box average when `u.shadow_filter.z == 0` (unit kernel probe)
+/// or single tap when `u.shadow_filter.x <= 0`.
+fn sunlight_at(world: vec3<f32>, normal: vec3<f32>, screen_xy: vec2<f32>) -> f32 {
     let receiver = world + normal * u.shadow_offset.x;
     let position = u.light_view_projection * vec4<f32>(receiver, 1.0);
     let ndc = position.xyz / position.w;
     let uv = vec2<f32>(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y);
     if (ndc.z < 0.0 || ndc.z > 1.0) {
         return 1.0;
+    }
+    if (u.shadow_filter.z > 0.0 && u.shadow_filter.x > 0.0) {
+        return pcss_main_shadow(
+            uv,
+            ndc.z,
+            u.light_view_projection,
+            u.shadow_filter.y,
+            u.shadow_filter.x,
+            u.shadow_filter.z,
+            0.37,
+        );
     }
     let radius = i32(u.shadow_filter.x);
     var sum = 0.0;
@@ -175,6 +314,11 @@ fn sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
     }
     let width = f32(2 * radius + 1);
     return sum / (width * width);
+}
+
+fn sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
+    let screen_xy = floor((u.view_projection * vec4<f32>(world, 1.0)).xy * 1024.0);
+    return sunlight_at(world, normal, screen_xy);
 }
 
 /// The clay room's light: one neutral hemisphere and nothing else, so form
@@ -228,11 +372,25 @@ fn veil(world: vec3f) -> vec3f {
     return airlight(delta/d,d);
 }
 
+/// The diffuse light a surface of this normal takes from the scene round
+/// it: the sky's radiance weighted by the cosine about the normal, brighter
+/// toward the sun's side, and the sunlit ground's bounce from below.
+fn ibl_diffuse(n: vec3<f32>) -> vec3<f32> {
+    return textureSampleLevel(sky_map, sky_sampler, n, SKY_ROUGHEST).rgb;
+}
+
+/// What a surface of this roughness mirrors along `r`: the scene itself at
+/// nought, gathered through a wider cone as it roughens, and the diffuse
+/// light at one. The sun's disc is not in it; its highlight is the key's.
+fn ibl_specular(r: vec3<f32>, roughness: f32) -> vec3<f32> {
+    let level = clamp(roughness, 0.0, 1.0) * SKY_ROUGHEST;
+    return textureSampleLevel(sky_map, sky_sampler, r, level).rgb;
+}
+
 /// What a surface of this normal takes from everything that is not the sun:
 /// the sky over it, and what the ground throws back under it.
 fn ambient(n: vec3<f32>) -> vec3<f32> {
-    let sky = 0.5 * (u.sky_zenith.rgb + u.sky_horizon.rgb);
-    return mix(u.ground_colour.rgb * sky, sky, 0.5 + 0.5 * n.y);
+    return ibl_diffuse(n);
 }
 
 /// How deep a point stands inside the crown: one at the centre of the
@@ -246,8 +404,7 @@ fn depth_in_crown(position: vec3<f32>) -> f32 {
     return 1.0 - clamp(length(offset), 0.0, 1.0);
 }
 
-// Only the sky hemisphere is hidden by the crown. Keeping ambient() intact
-// preserves the original arithmetic exactly for rows with zero occlusion.
+// Only the sky hemisphere is hidden by the crown.
 fn occluded_ambient(n: vec3<f32>, depth: f32) -> vec3<f32> {
     let sky = 0.5 * (u.sky_zenith.rgb + u.sky_horizon.rgb);
     return ambient(n) - sky * (0.5 + 0.5 * n.y) * u.bark_colour_detail.w * depth;
@@ -275,18 +432,12 @@ fn relief_normal(n: vec3<f32>, world: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
     return normalize(mix(n, perturbed, smoothstep(0.0, 0.6, facing)));
 }
 
-/// Linear radiance to a value a display can hold: Narkowicz's fit of the ACES
-/// curve, which rolls a sun of radiance three into white instead of clipping
-/// the whole lit side of the tree to it. The target encodes sRGB on the way
-/// out, so nothing here applies a gamma of its own.
-///
-/// The fit is of the curve with the standard exposure already in it, so the
-/// frame is stopped down by that same exposure first; without it a bark of
-/// reflectance 0.15 in full sun comes back the colour of sand.
+/// A lit stage's radiance on its way to the frame. The frame is a float
+/// picture and the one post pass rolls it into the display's range
+/// (`hdr_post.wgsl`), so nothing is toned here: radiance passes through
+/// as it is.
 fn tone(colour: vec3<f32>) -> vec3<f32> {
-    let c = max(colour, vec3<f32>(0.0)) * 0.6;
-    let mapped = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
-    return clamp(mapped, vec3<f32>(0.0), vec3<f32>(1.0));
+    return colour;
 }
 
 /// Two unrelated values in 0..1 from one identity, by integer hash. The
@@ -449,28 +600,50 @@ fn smooth_share(share: f32) -> f32 {
     return x - 0.05 - 5.0 * over * over;
 }
 
-/// The sky's radiance along a direction: the horizon's colour rising into the
-/// zenith's, and round the sun a glow in the sun's own colour, a broad halo
-/// under a tight one, as a multiple of the sun the row states. A glow of
-/// nought is the plain gradient. Below the horizon the sky is the horizon,
-/// which is what the far floor fades into, so the skyline draws no seam.
-fn sky_radiance(direction: vec3<f32>) -> vec3<f32> {
-    // The square root pulls the horizon's colour up off the skyline, which is
-    // how a sky reads: most of its change is in the first few degrees.
-    let height = sqrt(clamp(direction.y, 0.0, 1.0));
-    let gradient = mix(u.sky_horizon.rgb, u.sky_zenith.rgb, height);
-    return gradient + sun_glow_radiance(direction);
+/// The air a ray crosses on its way out of the atmosphere, in the air
+/// straight up: one at the zenith and about forty along the horizon
+/// (Rozenberg's fit to the curved atmosphere).
+fn air_mass(height: f32) -> f32 {
+    let y = clamp(height, 0.0, 1.0);
+    return 1.0 / (y + 0.025 * exp(-11.0 * y));
 }
 
-/// The glow round the sun, a broad halo under a tight one, as a multiple of
-/// the sun the row states.
+/// How far a sky colour has turned from the zenith's to the horizon's along
+/// a ray this high: the air's scattered light saturating as the ray crosses
+/// more of it, so most of the change is in the last few degrees.
+const RAYLEIGH_DEPTH = 0.1;
+/// The share of the sky's light scattered once, which keeps the Rayleigh
+/// phase's shape; the rest has been scattered round until it has none.
+const RAYLEIGH_SINGLE = 0.5;
+/// The haze's forward lean (Henyey and Greenstein's g) and how much of the
+/// sun a glow of one throws at its peak.
+const MIE_LEAN = 0.76;
+const MIE_SHARE = 0.045;
+
+/// The sky's radiance along a direction, shaped by the air and coloured by
+/// the row: Rayleigh scatter turning the row's zenith into its horizon with
+/// the air crossed, darkest a quarter turn from the sun as its phase has
+/// it, and the haze's glow round the sun over that. Below the horizon the
+/// sky is the horizon, which is what the far floor fades into, so the
+/// skyline draws no seam. The row's zenith is the sky straight up.
+fn sky_radiance(direction: vec3<f32>) -> vec3<f32> {
+    let depth = 1.0 - exp(-RAYLEIGH_DEPTH * (air_mass(direction.y) - 1.0));
+    let gradient = mix(u.sky_zenith.rgb, u.sky_horizon.rgb, depth);
+    let cosine = dot(direction, u.sun_direction.xyz);
+    let overhead = u.sun_direction.y;
+    let phase = (1.0 + cosine * cosine) / (1.0 + overhead * overhead);
+    return gradient * mix(1.0, phase, RAYLEIGH_SINGLE) + sun_glow_radiance(direction);
+}
+
+/// The glow round the sun: sunlight the haze throws forward (Mie scatter,
+/// as Henyey and Greenstein have it), a tight aureole on a broad skirt, as a
+/// multiple of the sun the row states. A glow of nought is none.
 fn sun_glow_radiance(direction: vec3<f32>) -> vec3<f32> {
-    // Powers as products, so a direction facing away from the sun is a
-    // clean nought and never a power of nought.
-    let facing = max(dot(direction, u.sun_direction.xyz), 0.0);
-    let broad = facing * facing * facing;
-    let tight = broad * broad * broad * broad * broad * broad * broad * broad;
-    return u.sun.rgb * (u.atmosphere.x * (0.03 * broad + 0.08 * tight));
+    let g = MIE_LEAN;
+    let cosine = dot(direction, u.sun_direction.xyz);
+    let d = max(1.0 + g * g - 2.0 * g * cosine, 1e-4);
+    let forward = (1.0 - g * g) / (12.566371 * d * sqrt(d));
+    return u.sun.rgb * (u.atmosphere.x * MIE_SHARE * forward);
 }
 
 /// The clear blue of a valley's mid sky (fn-393): the row's zenith opened
@@ -481,24 +654,31 @@ fn valley_cerulean() -> vec3<f32> {
     return mix(z, z * vec3<f32>(3.2, 2.3, 1.35), blue);
 }
 
-/// A broad reflection of the scene, without the solar disc (the direct
-/// highlight accounts for it). Rough surfaces widen the horizon and
-/// approach the diffuse hemisphere. The creek mirror uses the same sky.
+/// The valley's clear sky (fn-393): the row's horizon at the skyline, so
+/// the haze below it draws no seam, held only through a thin luminous
+/// apricot ribbon (y 0 to 0.045) and opening fast into a clean alpine
+/// cerulean by y 0.14 (about 8 degrees), deepening to the zenith overhead.
+/// The blend runs in log space, so gold and blue meet as a soft blue rather
+/// than a muddy grey; an aerial view looking down still sees blue over the
+/// ridges. The valley's sky draws it and the sky's baked light holds it.
+fn valley_gradient(direction: vec3<f32>) -> vec3<f32> {
+    let y = clamp(direction.y, 0.0, 1.0);
+    let horizon = max(u.sky_horizon.rgb, vec3<f32>(1e-4));
+    let cerulean = max(valley_cerulean(), vec3<f32>(1e-4));
+    let up = smoothstep(0.03, 0.14, y);
+    let open = exp(mix(log(horizon), log(cerulean), up));
+    let high = mix(open, u.sky_zenith.rgb, 0.85 * smoothstep(0.32, 1.0, y));
+    let band = smoothstep(0.0, 0.012, y) * (1.0 - smoothstep(0.025, 0.045, y));
+    let apricot = horizon * vec3<f32>(1.08, 0.88, 0.64);
+    return mix(high, apricot, 0.6 * band) + sun_glow_radiance(direction);
+}
+
+/// A reflection of the scene along `dir`, without the solar disc (the
+/// direct highlight accounts for it): the sky's baked light, the scene
+/// itself on a polished surface and the diffuse hemisphere on a rough one.
+/// The creek's mirror and a leaf's polished underside read the same sky.
 fn valley_env_radiance(dir: vec3<f32>, roughness: f32) -> vec3<f32> {
-    let blur = clamp(roughness * roughness, 0.0, 1.0);
-    let y = clamp(dir.y, 0.0, 1.0);
-    let mid = mix(u.sky_zenith.rgb, valley_cerulean(), u.atmosphere.w);
-    let sky = mix(u.sky_horizon.rgb, mix(mid, u.sky_zenith.rgb, y), sqrt(y));
-    let span = 0.035 + 0.55 * blur;
-    let open = smoothstep(-span, span, dir.y);
-    let floor_light = u.ground_colour.rgb * (0.5 * (u.sky_horizon.rgb + mid));
-    // Below a low sun a longer path through the atmosphere warms the
-    // reflection. Keep this broad band out of the direct solar highlight.
-    let horizon = (1.0 - smoothstep(0.0, 0.45, y)) * (1.0 - u.sun_direction.y);
-    let glow = sun_glow_radiance(dir) * (vec3<f32>(1.0)
-        + vec3<f32>(2.8, 1.1, 0.0) * (horizon * u.atmosphere.w));
-    let radiance = mix(floor_light, sky + glow, open);
-    return mix(radiance, ambient(dir), blur);
+    return ibl_specular(dir, roughness);
 }
 
 /// The low sun's forward scatter in the air between the eye and a far

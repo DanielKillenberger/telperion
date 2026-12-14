@@ -501,6 +501,127 @@ impl Foliage {
         self.draw_with_fade(pass, view, wind, false)
     }
 
+    /// Depth prepass only for prepass-eligible foliage levels (used before SSAO).
+    pub(crate) fn draw_depth(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        view: View,
+        wind: &wgpu::BindGroup,
+    ) -> FrameStats {
+        if view == View::Bare || view == View::Leaf {
+            return FrameStats::default();
+        }
+        let (Some(positions), Some(normals), Some(coords), Some(indices)) =
+            (&self.positions, &self.normals, &self.coords, &self.indices)
+        else {
+            return FrameStats::default();
+        };
+        let levels = self.select.levels();
+        let has_prepass = levels
+            .iter()
+            .any(|l| (l.len() as u32 / 3) <= PREPASS_MAX_COARSEST_TRIS);
+        if !has_prepass {
+            return FrameStats::default();
+        }
+        pass.set_bind_group(3, wind, &[]);
+        pass.set_vertex_buffer(0, positions.live());
+        pass.set_vertex_buffer(1, normals.live());
+        pass.set_vertex_buffer(2, coords.live());
+        pass.set_index_buffer(indices.live(), wgpu::IndexFormat::Uint32);
+        pass.set_pipeline(&self.depth);
+        let mut draws = 0;
+        for (level, range) in levels.iter().enumerate() {
+            if (range.len() as u32 / 3) > PREPASS_MAX_COARSEST_TRIS {
+                continue;
+            }
+            let Some((arguments, offset)) = self.select.arguments(level) else {
+                break;
+            };
+            if !self.select.bind_level(pass, level) {
+                break;
+            }
+            pass.draw_indexed_indirect(arguments, offset);
+            draws += 1;
+        }
+        FrameStats {
+            draw_calls: draws,
+            triangles: 0,
+            instances: 0,
+        }
+    }
+
+    /// Lit pass after `draw_depth`: prepassed levels shade with `Depth::Prepassed`,
+    /// while dense foliage levels draw in one pass via `self.plain`.
+    pub(crate) fn draw_lit(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        view: View,
+        wind: &wgpu::BindGroup,
+    ) -> FrameStats {
+        if view == View::Bare {
+            return FrameStats::default();
+        }
+        let (Some(positions), Some(normals), Some(coords), Some(indices)) =
+            (&self.positions, &self.normals, &self.coords, &self.indices)
+        else {
+            return FrameStats::default();
+        };
+        let Some(finest) = self.select.levels().last().cloned() else {
+            return FrameStats::default();
+        };
+        pass.set_bind_group(3, wind, &[]);
+        pass.set_vertex_buffer(0, positions.live());
+        pass.set_vertex_buffer(1, normals.live());
+        pass.set_vertex_buffer(2, coords.live());
+        pass.set_index_buffer(indices.live(), wgpu::IndexFormat::Uint32);
+        let mut draws = 0;
+        let levels = self.select.levels();
+        let has_plain = levels
+            .iter()
+            .any(|l| (l.len() as u32 / 3) > PREPASS_MAX_COARSEST_TRIS);
+        let has_prepass = levels
+            .iter()
+            .any(|l| (l.len() as u32 / 3) <= PREPASS_MAX_COARSEST_TRIS);
+        if has_plain {
+            pass.set_pipeline(&self.plain);
+            for (level, range) in levels.iter().enumerate() {
+                if (range.len() as u32 / 3) <= PREPASS_MAX_COARSEST_TRIS {
+                    continue;
+                }
+                let Some((arguments, offset)) = self.select.arguments(level) else {
+                    break;
+                };
+                if !self.select.bind_level(pass, level) {
+                    break;
+                }
+                pass.draw_indexed_indirect(arguments, offset);
+                draws += 1;
+            }
+        }
+        if has_prepass {
+            pass.set_pipeline(&self.pipeline);
+            for (level, range) in levels.iter().enumerate() {
+                if (range.len() as u32 / 3) > PREPASS_MAX_COARSEST_TRIS {
+                    continue;
+                }
+                let Some((arguments, offset)) = self.select.arguments(level) else {
+                    break;
+                };
+                if !self.select.bind_level(pass, level) {
+                    break;
+                }
+                pass.draw_indexed_indirect(arguments, offset);
+                draws += 1;
+            }
+        }
+        let instances = self.select.instances();
+        FrameStats {
+            draw_calls: draws,
+            triangles: (finest.len() as u32 / 3).saturating_mul(instances),
+            instances,
+        }
+    }
+
     pub(crate) fn draw_with_fade(
         &self,
         pass: &mut wgpu::RenderPass<'_>,

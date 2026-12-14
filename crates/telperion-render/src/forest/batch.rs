@@ -14,7 +14,7 @@ use crate::{
     buffer::Owned,
     device::Gpu,
     forest::arena::FOREST_WOOD_VERTEX_FLOATS,
-    pass::{depth_pipeline, lit_pipeline, Depth, Stage, Surface},
+    pass::{depth_pipeline, lit_pipeline, prepass_pipeline, Depth, Stage, Surface},
     shaders,
 };
 
@@ -34,6 +34,8 @@ pub(crate) struct ForestBatch {
     shadow_foliage_batch_layout: wgpu::BindGroupLayout,
     shadow_light_layout: wgpu::BindGroupLayout,
     shadow_trees_layout: wgpu::BindGroupLayout,
+    pub(super) wood_depth: wgpu::RenderPipeline,
+    pub(super) wood_depth_fade: wgpu::RenderPipeline,
     pub(super) wood_plain: wgpu::RenderPipeline,
     pub(super) wood_plain_fade: wgpu::RenderPipeline,
     pub(super) foliage_plain: wgpu::RenderPipeline,
@@ -152,13 +154,37 @@ impl ForestBatch {
         };
         let wood_buf = [vtx(&WOOD_ATTRS, FOREST_WOOD_VERTEX_FLOATS * 4)];
         let wood_groups = [Some(scene_layout), Some(&table_layout), Some(shadow_layout)];
+        let wood_depth = prepass_pipeline(
+            gpu,
+            &wood_groups,
+            &wood_mod,
+            surface,
+            &wood_buf,
+            Stage {
+                vertex: "vertex",
+                fragment: "depth_only",
+            },
+            "forest wood depth",
+        );
+        let wood_depth_fade = prepass_pipeline(
+            gpu,
+            &wood_groups,
+            &wood_mod,
+            surface,
+            &wood_buf,
+            Stage {
+                vertex: "vertex",
+                fragment: "depth_fade",
+            },
+            "forest wood depth fade",
+        );
         let wood_plain = lit_pipeline(
             gpu,
             &wood_groups,
             &wood_mod,
             surface,
             &wood_buf,
-            Depth::Surface,
+            Depth::SurfaceLe,
             Stage::LIT,
             "forest wood plain",
         );
@@ -172,7 +198,7 @@ impl ForestBatch {
             &wood_mod,
             surface,
             &wood_buf,
-            Depth::Surface,
+            Depth::SurfaceLe,
             lit_fade_stage,
             "forest wood plain fade",
         );
@@ -239,6 +265,8 @@ impl ForestBatch {
             shadow_foliage_batch_layout,
             shadow_light_layout,
             shadow_trees_layout,
+            wood_depth,
+            wood_depth_fade,
             wood_plain,
             wood_plain_fade,
             foliage_plain,

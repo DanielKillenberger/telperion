@@ -39,7 +39,6 @@ struct RetrySnapshot {
     near_light: Option<Light>,
     wide_shadow: bool,
     heroes: Vec<usize>,
-    graded: bool,
     pre_veg_stats: ForestStats,
 }
 
@@ -234,7 +233,7 @@ impl ForestRenderer {
             heroes: &snap.heroes,
         };
         let (curve_drawn, fol_est_inst, fol_est_tris, mirror_est_tris) =
-            self.record_present(&mut encoder, &ctx, target, snap.graded, None, stats);
+            self.record_present(&mut encoder, &ctx, target, None, stats);
         self.last_drawn_curve_tris = curve_drawn;
         self.last_drawn_foliage = (fol_est_inst, fol_est_tris);
         self.last_drawn_mirror_tris = mirror_est_tris;
@@ -280,34 +279,26 @@ impl ForestRenderer {
         Ok(curve_tris)
     }
 
+    /// The vegetation into the float picture, then the picture out through
+    /// the post pass into `target`; a timed frame's vegetation pair opens
+    /// on the first pass and closes on the composite.
     fn record_present(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         ctx: &FrameContext<'_>,
         target: Target<'_>,
-        graded: bool,
         mut veg_w: Option<wgpu::RenderPassTimestampWrites<'_>>,
         stats: &mut ForestStats,
     ) -> (u32, u32, u32, u32) {
-        match (graded, self.post.as_ref(), self.post_pipelines.as_ref()) {
-            (true, Some(post), Some(pipelines)) => {
-                let inner = post.inner(target, self.surface().samples);
-                let veg_start = veg_w.as_mut().map(|w| wgpu::RenderPassTimestampWrites {
-                    query_set: w.query_set,
-                    beginning_of_pass_write_index: w.beginning_of_pass_write_index.take(),
-                    end_of_pass_write_index: None,
-                });
-                let drawn = self.record_vegetation(encoder, ctx, inner, veg_start, stats);
-                post.record(
-                    encoder,
-                    pipelines,
-                    target.resolve.unwrap_or(target.colour),
-                    veg_w,
-                );
-                drawn
-            }
-            _ => self.record_vegetation(encoder, ctx, target, veg_w, stats),
-        }
+        let veg_start = veg_w.as_mut().map(|w| wgpu::RenderPassTimestampWrites {
+            query_set: w.query_set,
+            beginning_of_pass_write_index: w.beginning_of_pass_write_index.take(),
+            end_of_pass_write_index: None,
+        });
+        let scene = self.hdr.scene(target.depth);
+        let drawn = self.record_vegetation(encoder, ctx, scene, veg_start, stats);
+        self.hdr.present(encoder, target, false, veg_w);
+        drawn
     }
 
     fn draw_core(
@@ -322,8 +313,9 @@ impl ForestRenderer {
         self.last_foliage_error = None;
         self.last_detail_error = None;
         self.frame_index = self.frame_index.wrapping_add(1);
-        let graded = self.ready_post(viewport, &target);
         let scopes = self.gpu.scopes();
+        self.hdr.ready(&self.gpu, viewport, self.grade());
+        self.scene.ready_ssao(&self.gpu, viewport);
         let (veg_w, sel_w, shd_w, srf_w) = match timed {
             Some(t) => (
                 Some(t.vegetation),
@@ -526,7 +518,7 @@ impl ForestRenderer {
         // optional flowering organs, undergrowth).
         let pre_veg_stats = stats;
         let (curve_drawn, fol_inst, fol_tris, mirror_tris) =
-            self.record_present(&mut encoder, &ctx, target, graded, veg_w, &mut stats);
+            self.record_present(&mut encoder, &ctx, target, veg_w, &mut stats);
         self.last_drawn_curve_tris = curve_drawn;
         self.last_drawn_foliage = (fol_inst, fol_tris);
         self.last_drawn_mirror_tris = mirror_tris;
@@ -547,7 +539,6 @@ impl ForestRenderer {
             near_light,
             wide_shadow,
             heroes,
-            graded,
             pre_veg_stats,
         };
         (stats, snapshot)

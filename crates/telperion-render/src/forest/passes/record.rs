@@ -169,22 +169,70 @@ impl ForestRenderer {
             mirror_tris = self.record_reflection(encoder, ctx, &veg_row, opening, stats);
         }
 
+        let mut timestamps = timestamps;
+        let mut take_open = || {
+            let w = timestamps.as_mut()?;
+            let begin = w.beginning_of_pass_write_index.take()?;
+            Some(wgpu::RenderPassTimestampWrites {
+                query_set: w.query_set,
+                beginning_of_pass_write_index: Some(begin),
+                end_of_pass_write_index: None,
+            })
+        };
+        let valley = self.valley_parts();
+
+        // Lightweight depth prepass (ground/terrain + wood) followed by half-res
+        // GTAO + screen-space sun contact shadows before lit shading.
+        {
+            let mut depth_p = pass(
+                encoder,
+                "forest depth prepass",
+                target,
+                Some(self.scene.background(View::Whole)),
+                take_open(),
+            );
+            let scene_white = self.scene.bind_group_white();
+            depth_p.set_bind_group(0, scene_white, &[]);
+            self.shadow.bind(&mut depth_p);
+            if let Some((terrain, pipelines, mirror)) = valley {
+                depth_p.set_bind_group(2, self.csm.group(), &[]);
+                depth_p.set_bind_group(3, mirror.group(), &[]);
+                terrain.draw_depth(pipelines, &mut depth_p);
+            } else {
+                self.scene.draw_depth(&mut depth_p, false);
+            }
+            if let Some(table_group) = self.batch_state.table_group() {
+                let shadow_group = self.csm.group();
+                for crossfade in [false, true] {
+                    for (verts, indices, indirect_args, _) in
+                        self.curve_arena.draw_targets(crossfade)
+                    {
+                        self.batch.draw_wood_depth_indirect(
+                            &mut depth_p,
+                            scene_white,
+                            table_group,
+                            shadow_group,
+                            verts,
+                            indices,
+                            indirect_args,
+                            crossfade,
+                        );
+                    }
+                }
+            }
+        }
+        self.scene.record_ssao(&self.gpu, encoder, target.depth);
+
         let timestamps = timestamps.filter(|w| {
             w.beginning_of_pass_write_index.is_some() || w.end_of_pass_write_index.is_some()
         });
-        let mut pass = pass(
-            encoder,
-            "forest vegetation",
-            target,
-            Some(self.scene.background(View::Whole)),
-            timestamps,
-        );
+        let mut pass =
+            crate::pass::pass_load_depth(encoder, "forest vegetation", target, None, timestamps);
         self.scene.bind(&mut pass);
         self.shadow.bind(&mut pass);
         // Sculpted ground replaces the flat disc under the valley's clouded
         // sky; it is drawn after the trees so the depth they wrote keeps it
         // from shading what they cover.
-        let valley = self.valley_parts();
         let room = match valley {
             Some((_, _, mirror)) => mirror.sky().draw(&mut pass, false),
             None => self.scene.draw(&mut pass, View::Whole, false),

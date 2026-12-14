@@ -138,6 +138,56 @@ impl CurveDraw {
         self.draw_with_fade(pass, curve, smooth, wind, false)
     }
 
+    /// Depth prepass only for the camera's wood.
+    pub(crate) fn draw_depth(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        curve: &CurveGpu,
+        smooth: bool,
+        wind: &wgpu::BindGroup,
+    ) -> FrameStats {
+        let Some(t) = &curve.camera else {
+            return FrameStats::default();
+        };
+        let lit = if smooth { &self.smooth } else { &self.plain };
+        pass.set_bind_group(1, wind, &[]);
+        pass.set_vertex_buffer(0, t.vertices.slice(..));
+        pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.set_pipeline(&lit.depth);
+        pass.draw_indexed_indirect(&t.args, 0);
+        pass.draw_indexed_indirect(&t.args, 20);
+        FrameStats {
+            draw_calls: 2,
+            triangles: 0,
+            instances: 0,
+        }
+    }
+
+    /// Lit pass only for prepassed wood (`Depth::Prepassed`).
+    pub(crate) fn draw_lit(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        curve: &CurveGpu,
+        smooth: bool,
+        wind: &wgpu::BindGroup,
+    ) -> FrameStats {
+        let Some(t) = &curve.camera else {
+            return FrameStats::default();
+        };
+        let lit = if smooth { &self.smooth } else { &self.plain };
+        pass.set_bind_group(1, wind, &[]);
+        pass.set_vertex_buffer(0, t.vertices.slice(..));
+        pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.set_pipeline(&lit.shaded);
+        pass.draw_indexed_indirect(&t.args, 0);
+        pass.draw_indexed_indirect(&t.args, 20);
+        FrameStats {
+            draw_calls: 2,
+            triangles: 0,
+            instances: 0,
+        }
+    }
+
     /// Draws the camera's wood, optionally through the Bayer screen-door
     /// crossfade pipelines during a Mid <-> Hero transition.
     pub(crate) fn draw_with_fade(

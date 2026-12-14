@@ -19,7 +19,6 @@ use crate::{
         hero_pool::{HeroPool, HeroSource},
         near_pack::NearShadowState,
         pack_cache::BatchState,
-        post::{CinemaPost, PostPipelines},
         reflection::PlanarReflection,
         shadow_pack::ShadowState,
         terrain::{TerrainGpu, TerrainPipelines},
@@ -28,8 +27,9 @@ use crate::{
         wind_pool::ForestWindPool,
         TierPolicy, TreePlacement,
     },
-    pass::{self, Surface, Target, MULTISAMPLE},
-    scene::{Scene, SceneRow, DEPTH_FORMAT},
+    hdr::{self, Hdr},
+    pass::{Surface, Target, MULTISAMPLE},
+    scene::{Scene, SceneRow},
     shadow::Shadow,
     wind::{Contact, WindGpu},
     Camera, Timed,
@@ -75,7 +75,7 @@ pub struct ForestMemory {
     pub terrain: u64,
     /// The undergrowth's meshes, kinds and instances; zero without any.
     pub undergrowth: u64,
-    /// The cinema grade's picture and glow textures; zero while it is off.
+    /// The float picture every pass draws into and its glow textures.
     pub post: u64,
     pub total: u64,
 }
@@ -135,10 +135,10 @@ pub struct ForestRenderer {
     /// The floor's instanced undergrowth and its pipelines (fn-393).
     pub(super) undergrowth: Option<UndergrowthGpu>,
     pub(super) undergrowth_pipelines: Option<UndergrowthPipelines>,
-    /// The optional cinema grade, off by default, and what it draws with.
+    /// The float picture the frame is drawn into and its way out, and
+    /// whether the optional cinema grade is laid over it; off by default.
+    pub(super) hdr: Hdr,
     pub(super) cinema_grade: bool,
-    pub(super) post: Option<CinemaPost>,
-    pub(super) post_pipelines: Option<PostPipelines>,
     pub(super) live_bytes: u64,
     pub(super) compactions: u32,
     /// Full Hero meshes refined off the render thread for streamed trees,
@@ -156,14 +156,10 @@ impl ForestRenderer {
     /// Creates a forest renderer targeting `colour_format` at `samples` (clamped
     /// to 1 when the device does not offer that multisample count).
     pub fn with_samples(gpu: Gpu, colour_format: wgpu::TextureFormat, samples: u32) -> Self {
-        let surface = Surface {
-            format: colour_format,
-            samples: pass::samples(
-                gpu.supports_samples(colour_format, samples),
-                gpu.supports_samples(DEPTH_FORMAT, samples),
-                samples,
-            ),
-        };
+        let hdr = Hdr::new(&gpu, hdr::output(&gpu, colour_format, samples));
+        // What the caller makes its targets for, and the float picture
+        // every pipeline below draws into at the same sample count.
+        let (output, surface) = (hdr.output(), hdr.surface());
         let atlas = crate::material_atlas::MaterialAtlas::new(&gpu);
         let shadow = Shadow::new(&gpu, &atlas);
         let csm = ForestShadow::new(&gpu, &shadow, &atlas);
@@ -219,7 +215,7 @@ impl ForestRenderer {
             contacts: Vec::new(),
             felling: Default::default(),
             revision: 0,
-            surface,
+            surface: output,
             frame_failed: Arc::default(),
             last_curve_error: None,
             last_foliage_error: None,
@@ -229,9 +225,8 @@ impl ForestRenderer {
             reflection: None,
             undergrowth: None,
             undergrowth_pipelines: None,
+            hdr,
             cinema_grade: false,
-            post: None,
-            post_pipelines: None,
             live_bytes: 0,
             compactions: 0,
             replaced_hero: false,
@@ -251,6 +246,8 @@ impl ForestRenderer {
         self.surface.samples
     }
 
+    /// What a caller makes its targets for: its own colour format, at the
+    /// frame's sample count.
     pub(crate) fn surface(&self) -> Surface {
         self.surface
     }
@@ -288,7 +285,7 @@ impl ForestRenderer {
             ground.bytes() + self.reflection.as_ref().map_or(0, PlanarReflection::bytes)
         });
         let undergrowth = self.undergrowth.as_ref().map_or(0, UndergrowthGpu::bytes);
-        let post = self.post_bytes();
+        let post = self.hdr.bytes() + self.scene.ssao_bytes();
         let material_atlas = self.atlas.bytes();
         ForestMemory {
             material_atlas,
@@ -645,6 +642,8 @@ impl ForestRenderer {
             self.near_shadow_state.invalidate();
             self.foliage_selector.invalidate();
             self.curve_arena.invalidate();
+            self.hdr.forget();
+            self.scene.forget_ssao(&self.gpu);
             if let Some(mirror) = self.reflection.as_mut() {
                 mirror.foliage.invalidate();
             }

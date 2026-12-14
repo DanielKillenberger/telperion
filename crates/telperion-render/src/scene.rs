@@ -11,9 +11,11 @@ use wgpu::util::DeviceExt;
 
 use crate::{
     device::Gpu,
-    pass::{Depth, Surface},
+    ibl::Ibl,
+    pass::{prepass_pipeline, Depth, Stage, Surface},
     shaders,
     shadow::{Light, Shadow},
+    ssao::Ssao,
     view::View,
 };
 
@@ -189,8 +191,14 @@ pub struct Scene {
     /// into `atmosphere.w` (fn-393): one over a forest's sculpted valley,
     /// nought everywhere else, which leaves every other frame as it was.
     scatter: f32,
+    /// The sky as light, which every group over a frame block binds
+    /// beside it and the frame bakes again when its row changed.
+    pub(crate) ibl: Ibl,
+    /// Half-res GTAO and screen-space sun contact shadows (`ssao.rs`).
+    ssao: Ssao,
     layout: wgpu::BindGroupLayout,
     bind_group: wgpu::BindGroup,
+    bind_group_white: wgpu::BindGroup,
     uniforms: crate::buffer::Owned,
     /// The flowers' own block (fn-216): the frame's, with the petals'
     /// colours and the box their florets were quantised against. None
@@ -198,8 +206,10 @@ pub struct Scene {
     /// With the box, the floret's bounding radius (fn-246).
     organ_reference: Option<(telperion_core::foliage::Reference, f32)>,
     organ_bind_group: wgpu::BindGroup,
+    organ_bind_group_white: wgpu::BindGroup,
     organ_uniforms: crate::buffer::Owned,
     pipeline: wgpu::RenderPipeline,
+    depth_pipeline: wgpu::RenderPipeline,
     sky: wgpu::RenderPipeline,
     vertices: crate::buffer::Owned,
     indices: crate::buffer::Owned,
@@ -257,29 +267,33 @@ impl Scene {
                 mapped_at_creation: false,
             },
         );
+        let [sky_map, sky_sampler] = Ibl::layout_entries();
+        let ssao_tex = Ssao::layout_entry();
         let layout = gpu
             .device
             .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("scene"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
+                entries: &[
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
                     },
-                    count: None,
-                }],
+                    sky_map,
+                    sky_sampler,
+                    ssao_tex,
+                ],
             });
-        let bind_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("scene"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniforms.as_entire_binding(),
-            }],
-        });
+        let ibl = Ibl::new(gpu, &uniforms);
+        let ssao = Ssao::new(gpu, &uniforms, surface.samples);
+        let bind_group_white =
+            frame_group(gpu, &layout, &uniforms, &ibl, ssao.white_view(), "scene");
+        let bind_group = frame_group(gpu, &layout, &uniforms, &ibl, ssao.final_view(), "scene");
         let organ_uniforms = crate::buffer::Owned::create(
             gpu,
             &wgpu::BufferDescriptor {
@@ -289,31 +303,52 @@ impl Scene {
                 mapped_at_creation: false,
             },
         );
-        let organ_bind_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("organ"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: organ_uniforms.as_entire_binding(),
-            }],
-        });
+        let organ_bind_group_white = frame_group(
+            gpu,
+            &layout,
+            &organ_uniforms,
+            &ibl,
+            ssao.white_view(),
+            "organ",
+        );
+        let organ_bind_group = frame_group(
+            gpu,
+            &layout,
+            &organ_uniforms,
+            &ibl,
+            ssao.final_view(),
+            "organ",
+        );
 
         let shader = shaders::module(gpu, "scene", shaders::scene());
         // The room takes no selection, so the group between the light and the
         // shadow map is a hole in its layout rather than a group it binds.
         let groups = [Some(&layout), None, Some(shadow)];
+        let vertex_layout = [Some(wgpu::VertexBufferLayout {
+            array_stride: size_of::<Vertex>() as u64,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &ATTRIBUTES,
+        })];
         let pipeline = crate::pipeline(
             gpu,
             &groups,
             &shader,
             surface,
-            &[Some(wgpu::VertexBufferLayout {
-                array_stride: size_of::<Vertex>() as u64,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &ATTRIBUTES,
-            })],
-            Depth::Surface,
+            &vertex_layout,
+            Depth::SurfaceLe,
             "scene",
+        );
+        let depth_pipeline = prepass_pipeline(
+            gpu,
+            &groups,
+            &shader,
+            surface,
+            &vertex_layout,
+            Stage {
+                vertex: "vertex",
+                fragment: "depth_only",
+            },
+            "scene depth",
         );
         // The sky has no geometry and no depth of its own: one triangle over
         // the frame, drawn before anything else stands in front of it.
@@ -360,13 +395,18 @@ impl Scene {
             foliage_prefix: 1.0,
             organ_prefix: 1.0,
             scatter: 0.0,
+            ibl,
+            ssao,
             layout,
             bind_group,
+            bind_group_white,
             uniforms,
             organ_reference: None,
             organ_bind_group,
+            organ_bind_group_white,
             organ_uniforms,
             pipeline,
+            depth_pipeline,
             sky,
             vertices: vertex_buffer,
             indices: index_buffer,
@@ -388,6 +428,64 @@ impl Scene {
 
     pub(crate) fn bind_group(&self) -> &wgpu::BindGroup {
         &self.bind_group
+    }
+
+    pub(crate) fn bind_group_white(&self) -> &wgpu::BindGroup {
+        &self.bind_group_white
+    }
+
+    pub(crate) fn ready_ssao(&mut self, gpu: &Gpu, viewport: (u32, u32)) {
+        if self.ssao.ready(gpu, viewport) {
+            self.bind_group = frame_group(
+                gpu,
+                &self.layout,
+                &self.uniforms,
+                &self.ibl,
+                self.ssao.final_view(),
+                "scene",
+            );
+            self.organ_bind_group = frame_group(
+                gpu,
+                &self.layout,
+                &self.organ_uniforms,
+                &self.ibl,
+                self.ssao.final_view(),
+                "organ",
+            );
+        }
+    }
+
+    pub(crate) fn record_ssao(
+        &self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        depth: &wgpu::TextureView,
+    ) {
+        self.ssao.record(gpu, encoder, depth);
+    }
+
+    pub(crate) fn forget_ssao(&mut self, gpu: &Gpu) {
+        self.ssao.forget();
+        self.bind_group = frame_group(
+            gpu,
+            &self.layout,
+            &self.uniforms,
+            &self.ibl,
+            self.ssao.white_view(),
+            "scene",
+        );
+        self.organ_bind_group = frame_group(
+            gpu,
+            &self.layout,
+            &self.organ_uniforms,
+            &self.ibl,
+            self.ssao.white_view(),
+            "organ",
+        );
+    }
+
+    pub(crate) fn ssao_bytes(&self) -> u64 {
+        self.ssao.bytes()
     }
 
     /// Allocates a scene-shaped uniform buffer and matching bind group without
@@ -416,14 +514,14 @@ impl Scene {
         buffer: &wgpu::Buffer,
         label: &str,
     ) -> wgpu::BindGroup {
-        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some(label),
-            layout: &self.layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: buffer.as_entire_binding(),
-            }],
-        })
+        frame_group(
+            gpu,
+            &self.layout,
+            buffer,
+            &self.ibl,
+            self.ssao.white_view(),
+            label,
+        )
     }
 
     /// The sun, sky and ground the next frame is drawn under.
@@ -603,6 +701,30 @@ impl Scene {
         pass.set_bind_group(0, &self.bind_group, &[]);
     }
 
+    /// Binds the scene group with dormant white screen-space occlusion (used
+    /// during depth prepass, Clay mode, and `View::Leaf`).
+    pub(crate) fn bind_white(&self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_bind_group(0, &self.bind_group_white, &[]);
+    }
+
+    pub(crate) fn bind_organ_white(&self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_bind_group(0, &self.organ_bind_group_white, &[]);
+    }
+
+    /// Depth-only draw of the Studio floor (and optional scale figure) for the
+    /// screen-space occlusion prepass.
+    pub(crate) fn draw_depth(&self, pass: &mut wgpu::RenderPass<'_>, figure: bool) {
+        let count = if figure {
+            self.index_count
+        } else {
+            self.floor_index_count
+        };
+        pass.set_pipeline(&self.depth_pipeline);
+        pass.set_vertex_buffer(0, self.vertices.slice(..));
+        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(0..count, 0, 0..1);
+    }
+
     /// Draws the room: the sky behind everything outdoors, then the ground and
     /// the 1.75 m person, which share a buffer and one call. A frame that
     /// imitates a photograph leaves the person out and keeps the floor.
@@ -634,6 +756,34 @@ impl Scene {
         }
     }
 }
+/// A frame block's group: the block, the sky's light, and screen-space occlusion.
+fn frame_group(
+    gpu: &Gpu,
+    layout: &wgpu::BindGroupLayout,
+    buffer: &wgpu::Buffer,
+    ibl: &Ibl,
+    ssao_view: &wgpu::TextureView,
+    label: &str,
+) -> wgpu::BindGroup {
+    let [sky_map, sky_sampler] = ibl.entries();
+    gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(label),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            },
+            sky_map,
+            sky_sampler,
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(ssao_view),
+            },
+        ],
+    })
+}
+
 /// The box these vertices stand in.
 fn bounds_of(vertices: &[Vertex]) -> Bounds {
     let (mut low, mut high) = ([f32::MAX; 3], [f32::MIN; 3]);

@@ -13,7 +13,12 @@ fn heights(material: MaterialParams, count: u32, body: &str) -> Option<Vec<[f32;
             "@group(0) @binding(0) var<uniform> u: Uniforms;",
             "var<private> u: Uniforms;",
         )
-        .replace("@group(2)", "@group(0)");
+        .replace("@group(2) @binding(4)", "@group(0) @binding(4)")
+        .replace("@group(2) @binding(5)", "@group(0) @binding(5)")
+        .replace("@group(2) @binding(6)", "@group(0) @binding(6)")
+        .replace("@group(2) @binding(7)", "@group(0) @binding(7)")
+        .replace("@group(2) @binding(8)", "@group(0) @binding(8)")
+        .replace("@group(2) @binding(9)", "@group(0) @binding(9)");
     let src = format!(
         r#"{wood}
 @group(0) @binding(10) var<storage,read_write> result: array<vec4f>;
