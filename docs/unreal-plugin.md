@@ -56,7 +56,7 @@ g++ -std=c++17 -O2 -Icrates/telperion-ffi/include \
    cp target/release/libtelperion_ffi.so \
       <YourUE5Project>/Plugins/Telperion/Binaries/Linux/
    ```
-   (`TelperionRuntime.Build.cs` resolves `Binaries/{Linux,Win64,Mac}` first—matching UE's built-in `${ORIGIN}` RPATH on Linux for relocatable packages—and also supports `ThirdParty/Telperion/lib/{Linux,Win64,Mac}` or an in-repo `target/release/` fallback.)
+   (`TelperionRuntime.Build.cs` prefers an authoritative `ThirdParty/Telperion/lib/{Linux,Win64,Mac}` source or in-repo `target/release/` build when present so rebuilds always refresh deployed binaries, and resolves self-contained staged packages directly from `Binaries/{Linux,Win64,Mac}` matching UE's built-in `${ORIGIN}` RPATH on Linux.)
 3. Verify the staged plugin compiles and packages cleanly against Unreal Engine 5.9 with `RunUAT.sh BuildPlugin` (no `TELPERION_REPO_ROOT` or `LD_LIBRARY_PATH` required):
    ```bash
    ~/UnrealEngine/UE_5.9/Engine/Build/BatchFiles/RunUAT.sh BuildPlugin \

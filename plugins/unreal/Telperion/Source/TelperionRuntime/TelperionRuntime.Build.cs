@@ -49,19 +49,17 @@ public class TelperionRuntime : ModuleRules
         string BinRoot = Path.Combine(PluginRoot, "ThirdParty", "Telperion", "lib");
         string PluginBinaries = Path.Combine(PluginRoot, "Binaries");
         string CargoRelease = Path.Combine(RepoRoot, "target", "release");
+        bool HasStagedHeader = Directory.Exists(ThirdPartyInclude);
+        bool PreferCargoSource = !string.IsNullOrEmpty(EnvRepoRoot) || !HasStagedHeader;
 
         if (Target.Platform == UnrealTargetPlatform.Linux)
         {
             string PluginLinuxBin = Path.Combine(PluginBinaries, "Linux");
-            string LibPath = Path.Combine(PluginLinuxBin, "libtelperion_ffi.so");
-            if (!File.Exists(LibPath))
-            {
-                LibPath = Path.Combine(BinRoot, "Linux", "libtelperion_ffi.so");
-            }
-            if (!File.Exists(LibPath))
-            {
-                LibPath = Path.Combine(CargoRelease, "libtelperion_ffi.so");
-            }
+            string LibPath = ResolveRuntimeLibrary(
+                Path.Combine(BinRoot, "Linux", "libtelperion_ffi.so"),
+                Path.Combine(PluginLinuxBin, "libtelperion_ffi.so"),
+                Path.Combine(CargoRelease, "libtelperion_ffi.so"),
+                PreferCargoSource);
             PublicAdditionalLibraries.Add(LibPath);
             bool InPluginBinaries = string.Equals(Path.GetDirectoryName(LibPath), PluginLinuxBin, StringComparison.Ordinal);
             if (!InPluginBinaries)
@@ -81,19 +79,15 @@ public class TelperionRuntime : ModuleRules
         {
             string PluginWin64Bin = Path.Combine(PluginBinaries, "Win64");
             string ImportLib = Path.Combine(BinRoot, "Win64", "telperion_ffi.dll.lib");
-            string RuntimeDll = Path.Combine(PluginWin64Bin, "telperion_ffi.dll");
-            if (!File.Exists(RuntimeDll))
-            {
-                RuntimeDll = Path.Combine(BinRoot, "Win64", "telperion_ffi.dll");
-            }
             if (!File.Exists(ImportLib))
             {
                 ImportLib = Path.Combine(CargoRelease, "telperion_ffi.dll.lib");
             }
-            if (!File.Exists(RuntimeDll))
-            {
-                RuntimeDll = Path.Combine(CargoRelease, "telperion_ffi.dll");
-            }
+            string RuntimeDll = ResolveRuntimeLibrary(
+                Path.Combine(BinRoot, "Win64", "telperion_ffi.dll"),
+                Path.Combine(PluginWin64Bin, "telperion_ffi.dll"),
+                Path.Combine(CargoRelease, "telperion_ffi.dll"),
+                PreferCargoSource);
             PublicAdditionalLibraries.Add(ImportLib);
             PublicDelayLoadDLLs.Add("telperion_ffi.dll");
             bool InPluginBinaries = string.Equals(Path.GetDirectoryName(RuntimeDll), PluginWin64Bin, StringComparison.Ordinal);
@@ -109,15 +103,11 @@ public class TelperionRuntime : ModuleRules
         else if (Target.Platform == UnrealTargetPlatform.Mac)
         {
             string PluginMacBin = Path.Combine(PluginBinaries, "Mac");
-            string DylibPath = Path.Combine(PluginMacBin, "libtelperion_ffi.dylib");
-            if (!File.Exists(DylibPath))
-            {
-                DylibPath = Path.Combine(BinRoot, "Mac", "libtelperion_ffi.dylib");
-            }
-            if (!File.Exists(DylibPath))
-            {
-                DylibPath = Path.Combine(CargoRelease, "libtelperion_ffi.dylib");
-            }
+            string DylibPath = ResolveRuntimeLibrary(
+                Path.Combine(BinRoot, "Mac", "libtelperion_ffi.dylib"),
+                Path.Combine(PluginMacBin, "libtelperion_ffi.dylib"),
+                Path.Combine(CargoRelease, "libtelperion_ffi.dylib"),
+                PreferCargoSource);
             PublicAdditionalLibraries.Add(DylibPath);
             bool InPluginBinaries = string.Equals(Path.GetDirectoryName(DylibPath), PluginMacBin, StringComparison.Ordinal);
             if (!InPluginBinaries)
@@ -133,5 +123,30 @@ public class TelperionRuntime : ModuleRules
                 RuntimeDependencies.Add("$(BinaryOutputDir)/libtelperion_ffi.dylib", DylibPath);
             }
         }
+    }
+
+    private static string ResolveRuntimeLibrary(
+        string ThirdPartyPath,
+        string PluginBinPath,
+        string CargoPath,
+        bool PreferCargoSource)
+    {
+        // Prefer authoritative source copies (ThirdParty, or Cargo release in
+        // repo-dev mode) so rebuilding after updating the native library always
+        // refreshes deployed Binaries/, while self-contained staged packages
+        // resolve directly from Binaries/<Platform>/.
+        if (File.Exists(ThirdPartyPath))
+        {
+            return ThirdPartyPath;
+        }
+        if (PreferCargoSource && File.Exists(CargoPath))
+        {
+            return CargoPath;
+        }
+        if (File.Exists(PluginBinPath))
+        {
+            return PluginBinPath;
+        }
+        return CargoPath;
     }
 }
