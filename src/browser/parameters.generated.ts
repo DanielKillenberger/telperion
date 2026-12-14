@@ -329,6 +329,12 @@ export interface Family {
     lobeCount: number;
     /** How far each sinus cuts toward the midrib, 0 to 1. At zero the margin is entire whatever the lobe count says, and any rise starts cutting the sinuses. */
     lobeDepth: number;
+    /** Radiation from an axial blade to seven pointed rays from the petiole. */
+    palmate: number;
+    /** Tooth depth as a fraction of the local margin allowance. */
+    serrationDepth: number;
+    /** Teeth along one margin, dormant at zero. */
+    serrationCount: number;
     /** Flat blade at 0, four-sided shaft at 1. */
     sectionRoundness: number;
     /** How many sections the blade is built from along its length. Raising it draws the outline and any lobes more smoothly, at more triangles per leaf. */
@@ -1169,6 +1175,9 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/element/curl", label: "curl", kind: "real", optional: false, meaning: "How far the blade bends along its length, as a share of its length at the tip. Raising it curls the tip further out of the plane its base stands in.", unit: "share of the length", low: -2, high: 2, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [-2, 2], step: 0.5 } },
   { path: "/element/lobeCount", label: "lobe count", kind: "count", optional: false, meaning: "Lobes along each margin; 0 is an entire margin.", unit: "lobes", low: 0, high: 8, lowOpen: false, zero: false, applies: "`lobeDepth` zero", reach: "mature", group: "leaves", dial: { window: [0, 8], step: 1 } },
   { path: "/element/lobeDepth", label: "lobe depth", kind: "real", optional: false, meaning: "How far each sinus cuts toward the midrib, 0 to 1. At zero the margin is entire whatever the lobe count says, and any rise starts cutting the sinuses.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`lobeCount` zero", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
+  { path: "/element/palmate", label: "palmate", kind: "real", optional: false, meaning: "Radiation from an axial blade to seven pointed rays from the petiole.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`card` or needle", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.1 } },
+  { path: "/element/serrationDepth", label: "serration depth", kind: "real", optional: false, meaning: "Tooth depth as a fraction of the local margin allowance.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`card` or needle", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.1 } },
+  { path: "/element/serrationCount", label: "serration count", kind: "real", optional: false, meaning: "Teeth along one margin, dormant at zero.", unit: "teeth", low: 0, high: 96, lowOpen: false, zero: false, applies: "`card` or needle", reach: "mature", group: "leaves", dial: { window: [0, 96], step: 4 } },
   { path: "/element/sectionRoundness", label: "section roundness", kind: "real", optional: false, meaning: "Flat blade at 0, four-sided shaft at 1.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
   { path: "/element/axialSegments", label: "axial segments", kind: "count", optional: false, meaning: "How many sections the blade is built from along its length. Raising it draws the outline and any lobes more smoothly, at more triangles per leaf.", unit: "sections", low: 2, high: 64, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "advanced", dial: { window: [2, 64], step: 8 } },
   { path: "/element/crossSegments", label: "cross segments", kind: "count", optional: false, meaning: "How many columns the blade is built from across its width. Raising it draws the section and the margins more smoothly, at more triangles per leaf.", unit: "columns", low: 2, high: 64, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "advanced", dial: { window: [2, 64], step: 1 } },
@@ -1479,5 +1488,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/sinuosity", label: "sinuosity", kind: "real", optional: false, meaning: "Horizontal heading wander amplitude and gentle vertical undulation along surface roots.", unit: "rad", low: 0, high: 1.5, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/forking", label: "forking", kind: "real", optional: false, meaning: "Expected area-conserving fork sites per 1.2 metres of surface root run.", unit: "1/1.2m", low: 0, high: 3, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "7927cd85c0b00f45";
+export const PARAMETERS_REVISION = "1a161ca91c632470";
 export const CORE_VERSION = "0.1.0";

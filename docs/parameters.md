@@ -1578,6 +1578,36 @@ How far each sinus cuts toward the midrib, 0 to 1. At zero the margin is entire 
 - dormant: `lobeCount` zero
 - blend: linear; dial: `leaf_lobe_depth` (how far each sinus cuts toward the midrib; at zero the margin is entire whatever the lobe count says, and any rise starts cutting the sinuses), window its bounds (validated bound), steps 0.15 and 0.3
 
+### `/element/palmate`
+
+Radiation from an axial blade to seven pointed rays from the petiole.
+
+- real, share, [0, 1], default 0
+- read by plan, draw; removed growth path: as the direct build
+- checked: Leaf site, rank 9, as invalid input `leaf palmate`
+- dormant: `card` or needle
+- blend: linear; dial: `leaf_palmate` (radiation from an axial blade to seven pointed rays from the petiole), window its bounds (validated bound), steps 0.1 and 0.25
+
+### `/element/serrationDepth`
+
+Tooth depth as a fraction of the local margin allowance.
+
+- real, share, [0, 1], default 0
+- read by plan, draw; removed growth path: as the direct build
+- checked: Leaf site, rank 10, as invalid input `leaf serration depth`
+- dormant: `card` or needle
+- blend: linear; dial: `leaf_serration_depth` (tooth depth as a fraction of the local margin allowance), window its bounds (validated bound), steps 0.1 and 0.25
+
+### `/element/serrationCount`
+
+Teeth along one margin, dormant at zero.
+
+- real, teeth, [0, 96], default 0
+- read by plan, draw; removed growth path: as the direct build
+- checked: Leaf site, rank 11, as invalid input `leaf serration count`
+- dormant: `card` or needle
+- blend: linear; dial: `leaf_serration_count` (teeth along one margin, dormant at zero), window its bounds (validated bound), steps 4 and 12
+
 ### `/element/sectionRoundness`
 
 Flat blade at 0, four-sided shaft at 1.
