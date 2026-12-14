@@ -336,6 +336,16 @@ fn bark_pom_refine(prev_gap: f32, cur_gap: f32, prev_t: f32, cur_t: f32) -> f32 
     return mix(prev_t, cur_t, prev_gap / max(prev_gap - cur_gap, 1e-6));
 }
 
+fn bark_horizon_step(blocker: f32, height: f32, reach: f32, cosine: f32) -> f32 {
+    let excess = blocker - height - reach * cosine;
+    return smoothstep(0.025, 0.12 + reach * 0.13, excess);
+}
+
+fn bark_horizon_shade(occlusion: f32, fade: f32, cosine: f32, horizon: f32) -> f32 {
+    let shade = occlusion * fade * smoothstep(0.0, 0.22, cosine) * horizon;
+    return 1.0 - 0.72 * shade;
+}
+
 // ---- Leaf & canopy optical PBR math (SDF alpha, venation pigment, dual-lobe cuticle, SSS) ----
 
 fn vary(id: u32) -> vec2f {

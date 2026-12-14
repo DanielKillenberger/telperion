@@ -34,11 +34,13 @@ REQUIRED_PNGS = [
     "02_ground_shadow_with_leaves.png",
     "02b_ground_shadow_trunk_only.png",
     "03_bark_macro_closeup.png",
+    "03b_bark_rotated_sun.png",
     "04_canopy_leaf_closeup.png",
     "05_maple_full_tree.png",
     "06_maple_leaf_closeup.png",
     "07_maple_ground_shadow_with_leaves.png",
     "07b_maple_ground_shadow_trunk_only.png",
+    "08_maple_bark_closeup.png",
 ]
 
 
@@ -253,11 +255,11 @@ def analyze_bark_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
             y = luma_u8(r, g, b)
             idx = gy * rw + gx
             lum[idx] = y
-            # Exclude bright blue sky, green foliage, and bright neutral background ground
+            # Exclude bright blue sky, green/crimson foliage, and bright neutral matte background ground.
             chroma = max(r, g, b) - min(r, g, b)
             is_sky = b > r * 1.08 and b > 120
-            is_foliage = g > r + 6 and g > b + 8
-            is_bright_ground = y > 0.40 and chroma <= 38
+            is_foliage = (g > r + 6 and g > b + 8) or (r > g + 22 and r > b + 18)
+            is_bright_ground = y > 0.45 and chroma <= 12
             mask[idx] = (not is_sky) and (not is_foliage) and (not is_bright_ground) and (y > 0.015)
 
     trunk_lumas: List[float] = []
@@ -326,6 +328,35 @@ def analyze_bark_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
         "trunk_luma_std_norm": std_l / max(mean_l, 1e-3),
         "trunk_grad_energy_norm": mean_grad / max(mean_l, 1e-3),
         "trunk_contrast_p90_p10": contrast,
+    }
+
+
+def analyze_bark_directional_delta(
+    w: int, h: int, rgb_a: bytearray, rgb_b: bytearray
+) -> Dict[str, float]:
+    """Compare 03_bark_macro_closeup vs 03b_bark_rotated_sun on the trunk ROI to verify directional horizon response."""
+    x0, x1 = int(w * 0.25), int(w * 0.75)
+    y0, y1 = int(h * 0.15), int(h * 0.85)
+    diffs: List[float] = []
+    for py in range(y0, y1):
+        row_base = py * w * 3
+        for px in range(x0, x1):
+            off = row_base + px * 3
+            ra, ga, ba = rgb_a[off], rgb_a[off + 1], rgb_a[off + 2]
+            rb, gb, bb = rgb_b[off], rgb_b[off + 1], rgb_b[off + 2]
+            ya = luma_u8(ra, ga, ba)
+            yb = luma_u8(rb, gb, bb)
+            chroma_a = max(ra, ga, ba) - min(ra, ga, ba)
+            is_sky = ba > ra * 1.08 and ba > 120
+            is_foliage = ga > ra + 6 and ga > ba + 8
+            is_bright_ground = ya > 0.40 and chroma_a <= 38
+            if (not is_sky) and (not is_foliage) and (not is_bright_ground) and (ya > 0.015):
+                diffs.append(abs(ya - yb))
+    if not diffs:
+        return {"trunk_pixels": 0.0, "mean_abs_luma_diff": 0.0}
+    return {
+        "trunk_pixels": float(len(diffs)),
+        "mean_abs_luma_diff": sum(diffs) / len(diffs),
     }
 
 
@@ -472,6 +503,16 @@ def main() -> int:
         f"p90-p10={bark['trunk_contrast_p90_p10']:.3f} (>=0.06)",
     ))
 
+    # Gate 3b: Oak Bark Directional Sun & POM Horizon Response
+    w3b, h3b, rgb_bark_rot = images["03b_bark_rotated_sun.png"]
+    bark_dir = analyze_bark_directional_delta(w3, h3, rgb_bark, rgb_bark_rot) if (w3, h3) == (w3b, h3b) else {"trunk_pixels": 0.0, "mean_abs_luma_diff": 0.0}
+    bark_dir_ok = bark_dir["trunk_pixels"] >= 50000 and bark_dir["mean_abs_luma_diff"] >= 0.04
+    checks.append((
+        "Bark Directional Horizon",
+        bark_dir_ok,
+        f"trunk_px={int(bark_dir['trunk_pixels'])}, mean_abs_luma_diff={bark_dir['mean_abs_luma_diff']:.3f} (>=0.04)",
+    ))
+
     # Gate 4a: Canopy Outward Shading Gate
     w4, h4, rgb_canopy = images["04_canopy_leaf_closeup.png"]
     canopy = analyze_canopy_closeup(w4, h4, rgb_canopy)
@@ -510,6 +551,21 @@ def main() -> int:
         f"leaf_cov={maple_st['maple_leaf_coverage_frac']*100:.1f}%, bg_gaps={maple_st['maple_bg_gap_frac']*100:.1f}%, "
         f"p90-p10={maple_st['maple_contrast_p90_p10']:.3f}, shadow_ground={maple_ab['darkened_ground_frac']*100:.2f}% "
         f"(drop={maple_ab['mean_footprint_drop_frac']*100:.1f}%), fps={maple_fps:.1f}",
+    ))
+
+    # Gate 4b-maple: Japanese Maple Bark Close-Up
+    w8, h8, rgb_mbark = images["08_maple_bark_closeup.png"]
+    mbark = analyze_bark_closeup(w8, h8, rgb_mbark)
+    mbark_ok = (
+        mbark["trunk_coverage_frac"] >= 0.12
+        and mbark["trunk_luma_std_norm"] >= 0.08
+        and mbark["trunk_grad_energy_norm"] >= 0.05
+    )
+    checks.append((
+        "Japanese Maple Bark Close-Up",
+        mbark_ok,
+        f"coverage={mbark['trunk_coverage_frac']*100:.1f}% (>=12%), mean_luma={mbark['trunk_mean_luma']:.3f}, "
+        f"std_norm={mbark['trunk_luma_std_norm']:.3f} (>=0.08), grad_norm={mbark['trunk_grad_energy_norm']:.3f} (>=0.05)",
     ))
 
     # Gate 4b: Frame Health & Zero Magenta Artifact Gate across all 5 PNGs

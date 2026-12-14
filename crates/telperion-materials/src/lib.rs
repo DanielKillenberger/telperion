@@ -66,11 +66,14 @@ mod tests {
     fn ue5_material_math_ush_matches_canonical_wgsl_without_drift() {
         let generated = hlsl::transpile_material_math_hlsl().expect("naga WGSL -> HLSL failed");
         for symbol in [
+            "bark_age_eval",
             "bark_coords_collar",
             "bark_micro_fibre",
             "bark_displacement_offset",
             "bark_pom_uv_ray",
             "bark_pom_refine",
+            "bark_horizon_step",
+            "bark_horizon_shade",
             "bark_rosette_patina",
             "bark_roughness_eval",
             "leaf_alpha_eval",

@@ -364,8 +364,7 @@ fn bark_horizon(hit: vec4f, light: vec4f, blend: f32, layer: i32, lod: f32,
     for (var i = 1; i <= 3; i++) {
         let reach = 0.075 * f32(i*i);
         let blocker = bark_ray_height(hit + reach * light, blend, layer, lod);
-        let excess = blocker - height - reach * cosine;
-        horizon = max(horizon, smoothstep(0.025, 0.12 + reach * 0.13, excess));
+        horizon = max(horizon, bark_horizon_step(blocker, height, reach, cosine));
     }
     return horizon;
 }
@@ -419,8 +418,7 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
         horizon = bark_horizon(hit, light, blend, layer, lod, travel, cosine);
     }
     let coord = surface - (frame.sx * step.x + frame.sy * step.y) * (offset * fade);
-    let shade = occlusion * fade * smoothstep(0.0, 0.22, cosine) * horizon;
-    return BarkHit(coord, hit, 1.0 - 0.72 * shade);
+    return BarkHit(coord, hit, bark_horizon_shade(occlusion, fade, cosine, horizon));
 }
 
 struct BarkLight { pigment: vec3f, direct: vec3f, rough: f32, specular: f32, velvet: vec3f }

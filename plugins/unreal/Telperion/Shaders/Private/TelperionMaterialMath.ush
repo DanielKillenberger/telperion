@@ -349,6 +349,18 @@ float bark_pom_refine(float prev_gap, float cur_gap, float prev_t, float cur_t)
     return lerp(prev_t, cur_t, (prev_gap / max((prev_gap - cur_gap), 1e-6)));
 }
 
+float bark_horizon_step(float blocker, float height_2, float reach, float cosine)
+{
+    float excess = ((blocker - height_2) - (reach * cosine));
+    return smoothstep(0.025, (0.12 + (reach * 0.13)), excess);
+}
+
+float bark_horizon_shade(float occlusion, float fade_1, float cosine_1, float horizon)
+{
+    float shade = (((occlusion * fade_1) * smoothstep(0.0, 0.22, cosine_1)) * horizon);
+    return (1.0 - (0.72 * shade));
+}
+
 float2 vary(uint id)
 {
     uint h_1 = (uint)0;
@@ -400,12 +412,12 @@ float3 canopy_normal(float3 face, float3 outward, float bend)
     return ((sq_1 > 1e-8) ? (bent * rsqrt(sq_1)) : outward);
 }
 
-float wrapped(float cosine, float wrap)
+float wrapped(float cosine_2, float wrap)
 {
     if ((wrap <= 0.0)) {
-        return max(cosine, 0.0);
+        return max(cosine_2, 0.0);
     }
-    return (max((cosine + wrap), 0.0) / (1.0 + wrap));
+    return (max((cosine_2 + wrap), 0.0) / (1.0 + wrap));
 }
 
 float sheen(float3 normal, float3 to_eye, float f0_)

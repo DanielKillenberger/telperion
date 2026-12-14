@@ -206,33 +206,6 @@ int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
         return 1;
     }
 
-    // 1b. 1x1 mathematical neutral linear placeholder texture (0.5, 0.5, 0.5, 1.0) for cooked material defaults.
-    UPackage* NeutralPkg = PreparePkg(TEXT("/Telperion/Materials/T_TelperionNeutralAtlas"));
-    UTexture2D* NeutralTex = FindObject<UTexture2D>(NeutralPkg, TEXT("T_TelperionNeutralAtlas"));
-    if (!NeutralTex)
-    {
-        NeutralTex = NewObject<UTexture2D>(
-            NeutralPkg, TEXT("T_TelperionNeutralAtlas"), RF_Public | RF_Standalone);
-    }
-    NeutralTex->SRGB = false;
-    NeutralTex->CompressionSettings = TC_VectorDisplacementmap;
-    NeutralTex->Filter = TF_Nearest;
-    NeutralTex->AddressX = TA_Wrap;
-    NeutralTex->AddressY = TA_Wrap;
-    NeutralTex->LODGroup = TEXTUREGROUP_Pixels2D;
-    NeutralTex->NeverStream = true;
-    NeutralTex->MipGenSettings = TMGS_NoMipmaps;
-    const uint8 NeutralPixel[4] = { 128u, 128u, 128u, 255u };
-    NeutralTex->Source.Init(1, 1, 1, 1, TSF_BGRA8, NeutralPixel);
-    NeutralTex->PostEditChange();
-
-    const FString NeutralFile = FPaths::Combine(TargetDir, TEXT("T_TelperionNeutralAtlas.uasset"));
-    if (!SaveAsset(NeutralPkg, NeutralTex, NeutralFile))
-    {
-        UE_LOG(LogTelperionVisualQA, Error, TEXT("Failed to save %s"), *NeutralFile);
-        return 1;
-    }
-
     auto ObtainFreshMaterial = [&](const TCHAR* PkgPath, const TCHAR* ObjName, UPackage*& OutPkg) -> UMaterial*
     {
         OutPkg = PreparePkg(PkgPath);
@@ -257,17 +230,17 @@ int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
         return Mat;
     };
 
-    // 2. Path B procedural PBR bark material.
+    // 2. Path B procedural PBR bark material (reuses float32 IdentityTex as linear compile placeholder; zero static bitmaps).
     UPackage* BarkPkg = nullptr;
     UMaterial* BarkMat = ObtainFreshMaterial(
         TEXT("/Telperion/Materials/M_TelperionDefaultBark"), TEXT("M_TelperionDefaultBark"), BarkPkg);
-    FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(BarkMat, IdentityTex, NeutralTex);
+    FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(BarkMat, IdentityTex);
 
     // 3. Path B procedural PBR foliage material.
     UPackage* FolPkg = nullptr;
     UMaterial* FolMat = ObtainFreshMaterial(
         TEXT("/Telperion/Materials/M_TelperionDefaultFoliage"), TEXT("M_TelperionDefaultFoliage"), FolPkg);
-    FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(FolMat, IdentityTex, NeutralTex);
+    FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(FolMat, IdentityTex);
 
     if (GShaderCompilingManager)
     {
@@ -720,6 +693,22 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     LeafComp->MarkRenderStateDirty();
 
     bAllSaved &= CaptureShot(Shot3Loc, Shot3Target, 36.0f, TEXT("03_bark_macro_closeup.png"), false);
+    // Shot 3b: Same bark close-up camera with sun rotated by +95 deg yaw to prove directional POM horizon self-shadowing responds to sunlight direction.
+    if (SunActor)
+    {
+        const FRotator RotatedSun(-22.0f, 235.0f, 0.0f);
+        SunActor->SetActorRotation(RotatedSun);
+        if (UDirectionalLightComponent* SunComp = Cast<UDirectionalLightComponent>(SunActor->GetLightComponent()))
+        {
+            SunComp->MarkRenderStateDirty();
+        }
+        bAllSaved &= CaptureShot(Shot3Loc, Shot3Target, 36.0f, TEXT("03b_bark_rotated_sun.png"), false);
+        SunActor->SetActorRotation(SunRot);
+        if (UDirectionalLightComponent* SunComp = Cast<UDirectionalLightComponent>(SunActor->GetLightComponent()))
+        {
+            SunComp->MarkRenderStateDirty();
+        }
+    }
     bAllSaved &= CaptureShot(Shot4Loc, BestClusterTarget, 42.0f, TEXT("04_canopy_leaf_closeup.png"), false);
 
     // 5. Measure live Age-40 Vulkan offscreen GPU frame time & CPU tick over 120 continuous animated frames,
@@ -753,8 +742,9 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     const double GpuFps = GpuFrameMs > 1e-6 ? (1000.0 / GpuFrameMs) : 0.0;
     const double CpuTickMs = (CpuTickSumSec * 1000.0) / static_cast<double>(BenchFrames);
 
-    // 5b. Secondary Japanese Maple capture (age 16, seed 42): verifies crisp 1024^2 SDF
-    //     BLEND_Masked 7-ray palmate leaf silhouette, backlit SSS, VSM shadows, and GPU FPS.
+    // 5b. Secondary Japanese Maple capture (age 20, seed 42 — matching WebGPU path_b_parity.rs):
+    //     verifies crisp 1024^2 SDF BLEND_Masked 7-ray palmate leaves, smooth maple bark close-up,
+    //     backlit SSS, VSM shadows, and GPU FPS.
     TreeActor->Destroy();
     TreeActor = nullptr;
     for (int32 i = 0; i < 2; ++i)
@@ -777,7 +767,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             UTelperionTreeComponent* MapleComp = MapleActor->TreeComponent;
             MapleComp->PresetId = TEXT("japanese-maple");
             MapleComp->Seed = 42;
-            MapleComp->InitialAgeYears = 16;
+            MapleComp->InitialAgeYears = 20;
             MapleComp->MaxAgeYears = 30;
             MapleComp->SeasonFraction = 1.0f;
             MapleComp->bAutoGenerateOnBeginPlay = true;
@@ -858,6 +848,45 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             }
             const FVector MShot6Loc = MClusterTarget + Shot4Dir * 44.0 + FVector(0.0, 0.0, 6.0);
             bAllSaved &= CaptureShot(MShot6Loc, MClusterTarget, 40.0f, TEXT("06_maple_leaf_closeup.png"), false);
+
+            // Shot 8: Tight sunlit macro close-up of the Japanese Maple lower trunk (smooth grey-brown bark parity).
+            const double MTrunkFocusZ = FMath::Clamp(MHeight * 0.14, 38.0, 75.0);
+            double MTrunkRadiusCm = 10.0;
+            FVector MTrunkAxisXY = FVector::ZeroVector;
+            if (MWoodSec && MWoodSec->ProcVertexBuffer.Num() > 0)
+            {
+                FVector MSumXY = FVector::ZeroVector;
+                int32 MBandCount = 0;
+                for (const FProcMeshVertex& V : MWoodSec->ProcVertexBuffer)
+                {
+                    if (V.Position.Z >= MTrunkFocusZ - 18.0 && V.Position.Z <= MTrunkFocusZ + 18.0)
+                    {
+                        MSumXY.X += V.Position.X;
+                        MSumXY.Y += V.Position.Y;
+                        ++MBandCount;
+                    }
+                }
+                if (MBandCount > 0)
+                {
+                    MTrunkAxisXY = MSumXY / static_cast<double>(MBandCount);
+                    double MMaxR = 0.0;
+                    for (const FProcMeshVertex& V : MWoodSec->ProcVertexBuffer)
+                    {
+                        if (V.Position.Z >= MTrunkFocusZ - 18.0 && V.Position.Z <= MTrunkFocusZ + 18.0)
+                        {
+                            const double R = FVector2D(V.Position.X - MTrunkAxisXY.X, V.Position.Y - MTrunkAxisXY.Y).Size();
+                            MMaxR = FMath::Max(MMaxR, R);
+                        }
+                    }
+                    if (MMaxR > 2.0 && MMaxR < 100.0)
+                    {
+                        MTrunkRadiusCm = MMaxR;
+                    }
+                }
+            }
+            const FVector MShot8Target(MTrunkAxisXY.X, MTrunkAxisXY.Y, MTrunkFocusZ);
+            const FVector MShot8Loc = MShot8Target + Shot3Dir * (MTrunkRadiusCm + 58.0) + FVector(0.0, 0.0, 4.0);
+            bAllSaved &= CaptureShot(MShot8Loc, MShot8Target, 36.0f, TEXT("08_maple_bark_closeup.png"), false);
 
             // Shot 7 & 7b: Japanese Maple A/B masked palmate leaf shadow proof.
             const FVector MShadowCenter = MCenterXY + ShadowDirXY * (MRadius * 0.72);

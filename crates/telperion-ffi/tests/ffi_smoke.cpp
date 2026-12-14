@@ -858,7 +858,39 @@ int main() {
     }
     CHECK(max_h > min_h + 40u, "baked 4-pass fracture bark has rich ridge/fissure height relief");
 
-    // Bake Japanese Maple 1024^2 SDF palmate leaf atlas and verify crisp blade cutout.
+    // Verify Oak 1024^2 5-lobe silhouette sweep directly through the exported C ABI view.
+    auto count_sdf_islands = [](const TelperionBakedMapsView& view, bool radial_palmate) -> uint32_t {
+        const uint32_t edge = view.edge;
+        auto sample_inside = [&](float ux, float uy) -> bool {
+            const uint32_t x = std::min(edge - 1u, static_cast<uint32_t>(std::max(0.0f, ux * static_cast<float>(edge))));
+            const uint32_t y = std::min(edge - 1u, static_cast<uint32_t>(std::max(0.0f, uy * static_cast<float>(edge))));
+            return view.atlas_b[(y * edge + x) * 4u + 2u] > 128u;
+        };
+        uint32_t islands = 0u;
+        bool prev = false;
+        for (uint32_t i = 0u; i < 64u; ++i) {
+            bool cur = false;
+            if (radial_palmate) {
+                const float index = ((static_cast<float>(i) * 12.0f / 63.0f) - 6.0f) * 0.5f;
+                const float angle = index * 0.47f;
+                const float radius = 0.67f - 0.032f * index * index;
+                cur = sample_inside(
+                    0.085f + radius * std::cos(angle),
+                    0.5f + radius * std::sin(angle) / 1.22f);
+            } else {
+                cur = sample_inside((static_cast<float>(i) + 0.5f) / 64.0f, 0.735f);
+            }
+            if (cur && !prev) {
+                ++islands;
+            }
+            prev = cur;
+        }
+        return islands;
+    };
+    const uint32_t oak_lobes = count_sdf_islands(oak_leaf_v, false);
+    CHECK(oak_lobes == 5u, "oregon-white-oak 1024^2 FFI SDF atlas resolves exact 5-lobe blade outline");
+
+    // Bake Japanese Maple (age 20) 1024^2 SDF palmate leaf atlas and verify 7-ray blade cutout.
     std::vector<float> maple_params(param_count);
     CHECK(telperion_preset_params_by_id("japanese-maple", maple_params.data(), param_count) == TELPERION_OK,
           "load japanese-maple params");
@@ -866,10 +898,10 @@ int main() {
     CHECK(telperion_session_create(maple_params.data(), param_count, 42u, 20u, &maple_session) == TELPERION_OK,
           "create maple session");
     uint32_t maple_age = 0u;
-    CHECK(telperion_session_step_year(maple_session, 16u, &maple_age) == TELPERION_OK && maple_age == 16u,
-          "grow maple to age 16");
+    CHECK(telperion_session_step_year(maple_session, 20u, &maple_age) == TELPERION_OK && maple_age == 20u,
+          "grow maple to age 20");
     TelperionMesh* maple_mesh = nullptr;
-    CHECK(telperion_session_build_mesh(maple_session, 16.0, 0.0f, 1.0f, 0u, &maple_mesh) == TELPERION_OK,
+    CHECK(telperion_session_build_mesh(maple_session, 20.0, 0.0f, 1.0f, 0u, &maple_mesh) == TELPERION_OK,
           "build maple mesh");
     TelperionBakedMaps* maple_leaf_maps = nullptr;
     CHECK(telperion_bake_leaf_maps(maple_mesh, 0u, 1u, &maple_leaf_maps) == TELPERION_OK,
@@ -879,6 +911,8 @@ int main() {
     CHECK(maple_leaf_v.edge == 1024u && maple_leaf_v.mip_count == 11u &&
               maple_leaf_v.param_hash != oak_leaf_v.param_hash,
           "maple 1024^2 leaf atlas has distinct hash from oak");
+    const uint32_t maple_rays = count_sdf_islands(maple_leaf_v, true);
+    CHECK(maple_rays == 7u, "japanese-maple 1024^2 FFI SDF atlas resolves exact 7-ray palmate blade outline");
     uint32_t maple_inside = 0u, maple_outside = 0u;
     for (uint32_t px = 0u; px < 1024u * 1024u; px += 13u) {
         const uint8_t sdf = maple_leaf_v.atlas_b[px * 4u + 2u];
@@ -888,9 +922,9 @@ int main() {
     CHECK(maple_inside > 10000u && maple_outside > 10000u,
           "japanese-maple 1024^2 SDF atlas cleanly partitions palmate blade interior vs cutout background");
     std::printf("[6/7] Path B Procedural Maps & Sky Visibility OK: wood_sky=[%.2f,%.2f] max_r=%.2fm, "
-                "leaf_sky=[%.2f,%.2f], bark_h=[%u,%u], maple_sdf_io=%u/%u\n",
-                min_wood_sky, max_wood_sky, max_wood_r, min_leaf_sky, max_leaf_sky, min_h, max_h, maple_inside,
-                maple_outside);
+                "leaf_sky=[%.2f,%.2f], bark_h=[%u,%u], oak_lobes=%u, maple_rays=%u, maple_sdf_io=%u/%u\n",
+                min_wood_sky, max_wood_sky, max_wood_r, min_leaf_sky, max_leaf_sky, min_h, max_h,
+                oak_lobes, maple_rays, maple_inside, maple_outside);
 
     // 7. Clean teardown with zero crashes / UB.
     telperion_baked_maps_free(maple_leaf_maps);

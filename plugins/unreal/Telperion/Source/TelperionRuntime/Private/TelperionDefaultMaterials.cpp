@@ -22,6 +22,7 @@
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionPerInstanceRandom.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
+#include "Materials/MaterialExpressionSkyAtmosphereLightDirection.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTextureSample.h"
@@ -38,12 +39,10 @@
 namespace
 {
     const TCHAR* IdentityPoseAssetPath = TEXT("/Telperion/Materials/T_TelperionIdentityLimbPose.T_TelperionIdentityLimbPose");
-    const TCHAR* NeutralAtlasAssetPath = TEXT("/Telperion/Materials/T_TelperionNeutralAtlas.T_TelperionNeutralAtlas");
     const TCHAR* DefaultBarkAssetPath = TEXT("/Telperion/Materials/M_TelperionDefaultBark.M_TelperionDefaultBark");
     const TCHAR* DefaultFoliageAssetPath = TEXT("/Telperion/Materials/M_TelperionDefaultFoliage.M_TelperionDefaultFoliage");
 
     const TCHAR* GameIdentityPoseAssetPath = TEXT("/Game/TelperionDefaults/T_TelperionIdentityLimbPose.T_TelperionIdentityLimbPose");
-    const TCHAR* GameNeutralAtlasAssetPath = TEXT("/Game/TelperionDefaults/T_TelperionNeutralAtlas.T_TelperionNeutralAtlas");
     const TCHAR* GameDefaultBarkAssetPath = TEXT("/Game/TelperionDefaults/M_TelperionDefaultBark.M_TelperionDefaultBark");
     const TCHAR* GameDefaultFoliageAssetPath = TEXT("/Game/TelperionDefaults/M_TelperionDefaultFoliage.M_TelperionDefaultFoliage");
 
@@ -59,14 +58,48 @@ namespace
         return LoadObject<T>(nullptr, GamePath, nullptr, LOAD_Quiet | LOAD_NoWarn);
     }
 
+    bool IsCurrentPathBBarkMaterial(UMaterialInterface* Mat)
+    {
+        if (!Mat)
+        {
+            return false;
+        }
+        UTexture* DummyTex = nullptr;
+        FLinearColor DummyCol;
+        return Mat->GetTextureParameterValue(FMaterialParameterInfo(TEXT("BarkAtlasA")), DummyTex)
+            && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("BarkMaturityParams")), DummyCol);
+    }
+
+    bool IsCurrentPathBFoliageMaterial(UMaterialInterface* Mat)
+    {
+        if (!Mat)
+        {
+            return false;
+        }
+        UTexture* DummyTex = nullptr;
+        FLinearColor DummyCol;
+        return Mat->GetTextureParameterValue(FMaterialParameterInfo(TEXT("LeafAtlasA")), DummyTex)
+            && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("LeafOpticalExtra")), DummyCol);
+    }
+
     struct FCachedAtlasEntry
     {
-        TStrongObjectPtr<UTexture2D> AtlasA;
-        TStrongObjectPtr<UTexture2D> AtlasB;
+        TWeakObjectPtr<UTexture2D> AtlasA;
+        TWeakObjectPtr<UTexture2D> AtlasB;
     };
 
+    void PruneExpiredAtlasCache(TMap<uint64, FCachedAtlasEntry>& Cache)
+    {
+        for (auto It = Cache.CreateIterator(); It; ++It)
+        {
+            if (!It.Value().AtlasA.IsValid() || !It.Value().AtlasB.IsValid())
+            {
+                It.RemoveCurrent();
+            }
+        }
+    }
+
     TStrongObjectPtr<UTexture2D> GIdentityPoseTexture;
-    TStrongObjectPtr<UTexture2D> GNeutralAtlasTexture;
     TStrongObjectPtr<UMaterialInterface> GDefaultBarkMaterial;
     TStrongObjectPtr<UMaterialInterface> GDefaultFoliageMaterial;
     TMap<uint64, FCachedAtlasEntry> GBarkAtlasCache;
@@ -198,10 +231,10 @@ namespace
         UMaterialExpression* LeafPivotExpr,
         UMaterialExpressionTextureObjectParameter* BarkAtlasAParam = nullptr,
         UMaterialExpression* WoodUV0Expr = nullptr,
-        UMaterialExpression* WoodUV1Expr = nullptr,
         UMaterialExpression* WoodUV2Expr = nullptr,
         UMaterialExpression* BarkReliefParamsExpr = nullptr,
-        UMaterialExpression* BarkSkinParamsExpr = nullptr
+        UMaterialExpression* BarkSkinParamsExpr = nullptr,
+        UMaterialExpression* BarkMaturityParamsExpr = nullptr
     )
     {
         auto* TexParam = AddLinearTexParam(Mat, TEXT("LimbPoseTex"), IdentityTex);
@@ -281,7 +314,7 @@ namespace
             AddCustomIn(WpoExpr, TEXT("LocalPos"), LocalPos, 0);
             AddCustomIn(WpoExpr, TEXT("LeafPivot"), LeafPivotExpr, 0);
         }
-        else if (BarkAtlasAParam && WoodUV0Expr && WoodUV1Expr && WoodUV2Expr && BarkReliefParamsExpr && BarkSkinParamsExpr)
+        else if (BarkAtlasAParam && WoodUV0Expr && WoodUV2Expr && BarkReliefParamsExpr && BarkSkinParamsExpr && BarkMaturityParamsExpr)
         {
             auto* CamRelNoOff = AddExpr<UMaterialExpressionWorldPosition>(Mat);
             CamRelNoOff->WorldPositionShaderOffset = WPT_CameraRelativeNoOffsets;
@@ -308,10 +341,11 @@ namespace
                 "float3 tB = 2.0 * cross(BaseQuat.xyz, localDef);\n"
                 "float3 defPos = DefPivot.xyz + localDef + BaseQuat.w * tB + cross(BaseQuat.xyz, tB);\n"
                 "float3 wpo = mul(defPos - LocalPos, GetLocalToWorld3x3(Parameters));\n"
-                "// Canonical girth-gated 3D trunk silhouette ridge displacement (TelperionMaterialMath.ush)\n"
+                "// Canonical girth-gated 3D trunk silhouette ridge displacement using bark_age_eval (TelperionMaterialMath.ush)\n"
                 "float radiusM = UV2.x;\n"
                 "float ridgeM = BarkReliefParams.x;\n"
-                "float furrow = lerp(BarkReliefParams.y, BarkReliefParams.z, saturate(UV1.x));\n"
+                "float barkAge = bark_age_eval(radiusM, max(LocalPos.z * 0.01, 0.0), BarkMaturityParams.x, BarkMaturityParams.y, BarkMaturityParams.z, BarkMaturityParams.w);\n"
+                "float furrow = (BarkMaturityParams.x > 0.0 || BarkMaturityParams.z > 0.0) ? lerp(BarkReliefParams.y, BarkReliefParams.z, barkAge) : BarkReliefParams.y;\n"
                 "float distM = length(CamRelPosNoOff + wpo) * 0.01;\n"
                 "if (radiusM > max(ridgeM, 0.025) && ridgeM > 0.004 && furrow > 0.14 && distM < 2.35 && distM > 0.08) {\n"
                 "    float angle = UV0.y * 6.2831855;\n"
@@ -340,11 +374,11 @@ namespace
             AddCustomIn(WpoExpr, TEXT("CamRelPosNoOff"), CamRelNoOff, 0);
             AddCustomIn(WpoExpr, TEXT("VertNormalWS"), VertNrmWS, 0);
             AddCustomIn(WpoExpr, TEXT("UV0"), WoodUV0Expr, 0);
-            AddCustomIn(WpoExpr, TEXT("UV1"), WoodUV1Expr, 0);
             AddCustomIn(WpoExpr, TEXT("UV2"), WoodUV2Expr, 0);
             AddCustomIn(WpoExpr, TEXT("BarkAtlasA"), BarkAtlasAParam, 0);
             AddCustomIn(WpoExpr, TEXT("BarkReliefParams"), BarkReliefParamsExpr, 5);
             AddCustomIn(WpoExpr, TEXT("BarkSkinParams"), BarkSkinParamsExpr, 5);
+            AddCustomIn(WpoExpr, TEXT("BarkMaturityParams"), BarkMaturityParamsExpr, 5);
         }
         else
         {
@@ -386,15 +420,13 @@ namespace
 #if WITH_EDITOR
 void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     UMaterial* Mat,
-    UTexture2D* IdentityPoseTex,
-    UTexture2D* NeutralAtlasTex
+    UTexture2D* IdentityPoseTex
 )
 {
     if (!Mat || !IdentityPoseTex)
     {
         return;
     }
-    UTexture2D* DefaultAtlas = NeutralAtlasTex ? NeutralAtlasTex : GetNeutralAtlasTexture();
 
     Mat->MaterialDomain = MD_Surface;
     Mat->BlendMode = BLEND_Opaque;
@@ -431,12 +463,18 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     auto* CamRelPos = AddExpr<UMaterialExpressionWorldPosition>(Mat);
     CamRelPos->WorldPositionShaderOffset = WPT_CameraRelative;
     auto* ViewDirWS = AddExpr<UMaterialExpressionCameraVectorWS>(Mat);
+    auto* SunDirWS = AddExpr<UMaterialExpressionSkyAtmosphereLightDirection>(Mat);
+    SunDirWS->LightIndex = 0;
 
-    auto* BarkAtlasAParam = AddLinearTexParam(Mat, TEXT("BarkAtlasA"), DefaultAtlas);
-    auto* BarkAtlasBParam = AddLinearTexParam(Mat, TEXT("BarkAtlasB"), DefaultAtlas);
+    // Reuse the existing float32 identity limb-pose LUT as the linear compile-time texture
+    // placeholder (zero static bitmap textures). Runtime trees always bind hash-cached 1024^2
+    // CPU-synthesized Path B atlases from libtelperion_ffi.
+    auto* BarkAtlasAParam = AddLinearTexParam(Mat, TEXT("BarkAtlasA"), IdentityPoseTex);
+    auto* BarkAtlasBParam = AddLinearTexParam(Mat, TEXT("BarkAtlasB"), IdentityPoseTex);
 
     // Packed continuous Path B bark parameter vectors matching TelperionUnifiedMaterialParams.
     auto* BarkReliefParams = AddVecParam(Mat, TEXT("BarkReliefParams"), FLinearColor(0.032f, 0.45f, 0.92f, 0.60f));
+    auto* BarkMaturityParams = AddVecParam(Mat, TEXT("BarkMaturityParams"), FLinearColor(0.0f, 0.05f, 0.0f, 1.0f));
     auto* BarkMicroParams = AddVecParam(Mat, TEXT("BarkMicroParams"), FLinearColor(0.008f, 0.25f, 0.18f, 0.20f));
     auto* BarkFinishParams = AddVecParam(Mat, TEXT("BarkFinishParams"), FLinearColor(0.86f, 0.18f, 0.35f, 0.50f));
     auto* BarkSkinParams = AddVecParam(Mat, TEXT("BarkSkinParams"), FLinearColor(0.04f, 0.0f, 0.0f, 0.16f));
@@ -456,13 +494,13 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float alongM = UV0.x;\n"
         "float angleRad = UV0.y * 6.2831855;\n"
         "float2 circle = float2(cos(angleRad), sin(angleRad));\n"
-        "float maturation = saturate(UV1.x);\n"
         "float radiusM = max(UV2.x, 0.002);\n"
         "float skyVis = saturate(UV2.y);\n"
         "float aboveM = max(LocalPos.z * 0.01, 0.0);\n"
+        "float barkAge = bark_age_eval(radiusM, aboveM, BarkMaturityParams.x, BarkMaturityParams.y, BarkMaturityParams.z, BarkMaturityParams.w);\n"
         "\n"
         "float ridgeM = BarkReliefParams.x;\n"
-        "float furrow = lerp(BarkReliefParams.y, BarkReliefParams.z, maturation);\n"
+        "float furrow = (BarkMaturityParams.x > 0.0 || BarkMaturityParams.z > 0.0) ? lerp(BarkReliefParams.y, BarkReliefParams.z, barkAge) : BarkReliefParams.y;\n"
         "float depthStrength = BarkReliefParams.w;\n"
         "float grainScale = BarkMicroParams.x;\n"
         "float grainStrength = BarkMicroParams.y;\n"
@@ -476,6 +514,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float lenticels = saturate(BarkSkinParams.y);\n"
         "float peelCurl = saturate(BarkSkinParams.z);\n"
         "float lichenStrength = saturate(BarkSkinParams.w);\n"
+        "float dirOcclusion = saturate(BarkLichenColor.w);\n"
         "float papery = saturate(lenticels + peelCurl);\n"
         "\n"
         "// Dual-chart seam-free projection with canonical branch-collar flow swirl.\n"
@@ -492,13 +531,16 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float distM = length(worldM);\n"
         "float3 nWS = normalize(VertNormalWS);\n"
         "float3 viewWS = normalize(ViewDirWS);\n"
+        "float3 sunDir = (dot(SunDirWS, SunDirWS) > 0.01) ? normalize(SunDirWS) : normalize(float3(0.45, 0.52, 0.72));\n"
         "float facing = dot(viewWS, nWS);\n"
+        "float sunCos = dot(nWS, sunDir);\n"
         "float blend = bark_blend(circle);\n"
         "\n"
-        "// Canonical POM height march through BarkAtlasA.z using surface Jacobian + bark_pom_fade/bark_pom_refine.\n"
+        "// Canonical POM view-ray march + directional light-ray horizon self-shadowing (bark_horizon_step/bark_horizon_shade).\n"
         "float pomDepthM = bark_depth(radiusM, ridgeM, furrow) * depthStrength * 1.8;\n"
         "float pomFade = bark_pom_fade(distM, pixelM, radiusM, ridgeM, facing);\n"
         "float4 hitUV = uv0;\n"
+        "float horizonShade = 1.0;\n"
         "if (pomDepthM * pomFade > 0.0001) {\n"
         "    float3 rx = cross(dy, nWS);\n"
         "    float3 ry = cross(nWS, dx);\n"
@@ -532,6 +574,21 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "    }\n"
         "    float offset = travel - crest;\n"
         "    hitUV = uv0 - offset * ray;\n"
+        "    if (sunCos > 0.0 && dirOcclusion > 0.0) {\n"
+        "        float2 east = float2(dot(sunDir, rx), dot(sunDir, ry)) * (invDet * pomDepthM);\n"
+        "        float4 lightRay = dux * east.x + duy * east.y;\n"
+        "        float curH = crest - travel;\n"
+        "        float hor = 0.0;\n"
+        "        [unroll] for (int k = 1; k <= 3; ++k) {\n"
+        "            float reach = 0.075 * (float)(k * k);\n"
+        "            float4 lUV = hitUV + reach * lightRay;\n"
+        "            float bh = 0.0;\n"
+        "            if (blend < 1.0) { bh = BarkAtlasA.SampleLevel(BarkAtlasASampler, lUV.xy, lod).z; }\n"
+        "            if (blend > 0.0) { bh = lerp(bh, BarkAtlasA.SampleLevel(BarkAtlasASampler, lUV.zw, lod).z, blend); }\n"
+        "            hor = max(hor, bark_horizon_step(bh - 128.0 / 255.0, curH, reach, sunCos));\n"
+        "        }\n"
+        "        horizonShade = bark_horizon_shade(dirOcclusion, pomFade, sunCos, hor);\n"
+        "    }\n"
         "}\n"
         "\n"
         "// Dual-chart filtered atlas sample (with explicit gradients).\n"
@@ -609,7 +666,8 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float recessH = max(-sampleHeight, 0.0);\n"
         "float grey0 = dot(baseCol, float3(0.2126, 0.7152, 0.0722));\n"
         "float3 weathered = float3(grey0, grey0, grey0) - baseCol + BarkWeatheringTint.rgb;\n"
-        "float orientWeight = smoothstep(0.22, 0.80, nWS.z) * lerp(0.55, 1.0, 1.0 - smoothstep(0.0, 2.5, aboveM));\n"
+        "float awaySun = saturate(0.5 - 0.5 * sunCos);\n"
+        "float orientWeight = awaySun * lerp(0.55, 1.0, 1.0 - smoothstep(0.0, 2.5, aboveM));\n"
         "float3 albedo = baseCol + BarkFissureTint.rgb * BarkFissureTint.w * recessH\n"
         "              + (BarkCrestTint.rgb * BarkCrestTint.w + weathered * BarkWeatheringTint.w) * crestH\n"
         "              + BarkOrientationTint.rgb * BarkOrientationTint.w * orientWeight;\n"
@@ -630,7 +688,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "\n"
         "// Close-up inner-fissure warm ochre, weathered dusty cork, flecking & chalky lichen rosettes.\n"
         "float close = 1.0 - smoothstep(24.0, 36.0, distM);\n"
-        "float rough = bark_roughness_eval(sampleHeight, detail.x, detailZ, baseRough, roughDetail, furrow, maturation, cover, damp);\n"
+        "float rough = bark_roughness_eval(sampleHeight, detail.x, detailZ, baseRough, roughDetail, furrow, barkAge, cover, damp);\n"
         "float ridgeMature = bark_relief(radiusM, ridgeM) * smoothstep(0.015, 0.032, ridgeM) * (1.0 - smoothstep(0.08, 0.35, papery));\n"
         "float totalLichen = cover;\n"
         "float cavityDepth = saturate(-3.2 * sampleHeight) * close;\n"
@@ -662,15 +720,17 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "    rough = lerp(rough, 0.55, 0.65 * resinDamp);\n"
         "}\n"
         "\n"
-        "// Horizon cavity AO * root foot contact * volumetric Beer-Lambert sky_visibility (PR #235 parity).\n"
+        "// Directional POM horizon self-shadowing * recess occlusion * cavity AO * volumetric sky_visibility.\n"
         "float footContact = 1.0 - smoothstep(0.0, 0.22 + radiusM, aboveM);\n"
         "float skyOcc = volumetric_sky_occlusion(skyVis, skyOccStrength, 1.55, 0.14);\n"
         "float vis = sampleCavity * (1.0 - cavityStrength * footContact);\n"
+        "float recessOcc = min(1.0, recessH * (2.1 - 1.45 * max(sunCos, 0.0)));\n"
+        "float sunLitMask = smoothstep(-0.05, 0.35, sunCos);\n"
+        "float dirSelfShadow = lerp(1.0, horizonShade * (1.0 - dirOcclusion * recessOcc), sunLitMask);\n"
         "OutRoughness = clamp(rough, 0.45, 0.98);\n"
-        "OutAO = clamp(vis * skyOcc, 0.28, 1.0);\n"
-        "OutSpecular = saturate((f0 / 0.08) * sampleCavity * (1.0 - 0.72 * totalLichen) * (1.0 - 0.60 * cavityDepth));\n"
-        "// Subtle cavity tint in BaseColor so direct-sun crevices match WebGPU depth without crushing shadow sides.\n"
-        "return saturate(col * lerp(0.76, 1.0, vis));"
+        "OutAO = clamp(vis * skyOcc * lerp(1.0, horizonShade, 0.35), 0.24, 1.0);\n"
+        "OutSpecular = saturate((f0 / 0.08) * sampleCavity * dirSelfShadow * (1.0 - 0.72 * totalLichen) * (1.0 - 0.60 * cavityDepth));\n"
+        "return saturate(col * lerp(0.76, 1.0, vis) * dirSelfShadow);"
     );
 
     BarkPbr->Inputs.Reset();
@@ -680,11 +740,13 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     AddCustomIn(BarkPbr, TEXT("LocalPos"), LocalPos, 0);
     AddCustomIn(BarkPbr, TEXT("CamRelPos"), CamRelPos, 0);
     AddCustomIn(BarkPbr, TEXT("ViewDirWS"), ViewDirWS, 0);
+    AddCustomIn(BarkPbr, TEXT("SunDirWS"), SunDirWS, 0);
     AddCustomIn(BarkPbr, TEXT("VertexColor"), VertColor, 0);
     AddCustomIn(BarkPbr, TEXT("VertNormalWS"), VertNormalWS, 0);
     AddCustomIn(BarkPbr, TEXT("BarkAtlasA"), BarkAtlasAParam, 0);
     AddCustomIn(BarkPbr, TEXT("BarkAtlasB"), BarkAtlasBParam, 0);
     AddCustomIn(BarkPbr, TEXT("BarkReliefParams"), BarkReliefParams, 5);
+    AddCustomIn(BarkPbr, TEXT("BarkMaturityParams"), BarkMaturityParams, 5);
     AddCustomIn(BarkPbr, TEXT("BarkMicroParams"), BarkMicroParams, 5);
     AddCustomIn(BarkPbr, TEXT("BarkFinishParams"), BarkFinishParams, 5);
     AddCustomIn(BarkPbr, TEXT("BarkSkinParams"), BarkSkinParams, 5);
@@ -726,10 +788,10 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         nullptr,
         BarkAtlasAParam,
         UV0,
-        UV1,
         UV2,
         BarkReliefParams,
-        BarkSkinParams);
+        BarkSkinParams,
+        BarkMaturityParams);
 
     UMaterialEditorOnlyData* EditorData = Mat->GetEditorOnlyData();
     EditorData->BaseColor.Connect(0, BarkPbr);
@@ -745,15 +807,13 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
 
 void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     UMaterial* Mat,
-    UTexture2D* IdentityPoseTex,
-    UTexture2D* NeutralAtlasTex
+    UTexture2D* IdentityPoseTex
 )
 {
     if (!Mat || !IdentityPoseTex)
     {
         return;
     }
-    UTexture2D* DefaultAtlas = NeutralAtlasTex ? NeutralAtlasTex : GetNeutralAtlasTexture();
 
     Mat->MaterialDomain = MD_Surface;
     Mat->BlendMode = BLEND_Masked;
@@ -769,6 +829,10 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
 
     auto* InstRand = AddExpr<UMaterialExpressionPerInstanceRandom>(Mat);
     auto* TwoSidedSign = AddExpr<UMaterialExpressionTwoSidedSign>(Mat);
+    auto* VertNormalWS = AddExpr<UMaterialExpressionVertexNormalWS>(Mat);
+    auto* ViewDirWS = AddExpr<UMaterialExpressionCameraVectorWS>(Mat);
+    auto* SunDirWS = AddExpr<UMaterialExpressionSkyAtmosphereLightDirection>(Mat);
+    SunDirWS->LightIndex = 0;
 
     // PerInstanceCustomData layout (6 floats):
     //   [0]    = LimbId
@@ -791,8 +855,11 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     CustomWithered->DataIndex = 5u;
     CustomWithered->ConstDefaultValue = 0.0f;
 
-    auto* LeafAtlasAParam = AddLinearTexParam(Mat, TEXT("LeafAtlasA"), DefaultAtlas);
-    auto* LeafAtlasBParam = AddLinearTexParam(Mat, TEXT("LeafAtlasB"), DefaultAtlas);
+    // Reuse the existing float32 identity limb-pose LUT as the linear compile-time texture
+    // placeholder (zero static bitmap textures). Runtime trees always bind hash-cached 1024^2
+    // CPU-synthesized SDF leaf atlases from libtelperion_ffi.
+    auto* LeafAtlasAParam = AddLinearTexParam(Mat, TEXT("LeafAtlasA"), IdentityPoseTex);
+    auto* LeafAtlasBParam = AddLinearTexParam(Mat, TEXT("LeafAtlasB"), IdentityPoseTex);
 
     // Packed continuous Path B foliage parameters matching TelperionUnifiedMaterialParams.
     auto* LeafFrontColor = AddVecParam(Mat, TEXT("LeafFrontColor"), FLinearColor(0.14f, 0.28f, 0.07f, 0.35f));
@@ -801,6 +868,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     auto* LeafTransColor = AddVecParam(Mat, TEXT("LeafTransColor"), FLinearColor(0.24f, 0.52f, 0.07f, 0.55f));
     auto* LeafMarginColor = AddVecParam(Mat, TEXT("LeafMarginColor"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
     auto* LeafOpticsParams = AddVecParam(Mat, TEXT("LeafOpticsParams"), FLinearColor(0.40f, 0.40f, 0.04f, 0.25f));
+    auto* LeafOpticalExtra = AddVecParam(Mat, TEXT("LeafOpticalExtra"), FLinearColor(0.35f, 0.04f, 0.0f, 0.0f));
     auto* LeafVariationParams = AddVecParam(Mat, TEXT("LeafVariationParams"), FLinearColor(-0.025f, 0.025f, -0.10f, 0.10f));
     auto* IsFlowerOrgan = AddScalarParam(Mat, TEXT("IsFlowerOrgan"), 0.0f);
 
@@ -822,8 +890,8 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(LeafMaskExpr, TEXT("IsFlowerOrgan"), IsFlowerOrgan, 0);
 
     // Unified Path B 1024^2 SDF Foliage PBR shader consuming canonical WGSL->HLSL math from
-    // TelperionMaterialMath.ush (bullation normals, multi-order veins, cuticle specular,
-    // thickness-driven SSS, and volumetric sky_visibility).
+    // TelperionMaterialMath.ush (bullation normals, multi-order veins, dual-lobe cuticle_glint,
+    // slab-refraction leaf_scatter SSS, and volumetric sky_visibility).
     auto* FoliagePbr = AddExpr<UMaterialExpressionCustom>(Mat);
     FoliagePbr->Description = TEXT("TelperionUnifiedPathBFoliagePBR");
     FoliagePbr->OutputType = CMOT_Float3;
@@ -850,6 +918,9 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float subpixel = leaf_filter(width, surface.w);\n"
         "float2 tilt = (shape.xy - 128.0 / 255.0) * ((1.0 - subpixel) / 0.49);\n"
         "OutNormal = normalize(float3(tilt.x, tilt.y, 1.0));\n"
+        "float3 nFaceWS = normalize(front ? VertNormalWS : -VertNormalWS);\n"
+        "float3 viewWS = normalize(ViewDirWS);\n"
+        "float3 sunDir = (dot(SunDirWS, SunDirWS) > 0.01) ? normalize(SunDirWS) : normalize(float3(0.45, 0.52, 0.72));\n"
         "\n"
         "// Canonical front/back albedo, withered blend, margin, pigment, and per-instance hue/value shift.\n"
         "float3 face = front ? LeafFrontColor.rgb : LeafBackColor.rgb;\n"
@@ -874,19 +945,38 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "OutAO = saturate(interior * skyOcc);\n"
         "col *= lerp(0.64, 1.0, interior);\n"
         "\n"
-        "// Dual-lobe cuticle roughness & specular.\n"
+        "// Canonical dual-lobe cuticle specular (`cuticle_glint`) + grazing Fresnel `leaf_sheen`.\n"
         "float rough = leaf_roughness(LeafOpticsParams.y, shape.z, fields.x, surface.w, subpixel);\n"
-        "OutRoughness = clamp(rough, 0.24, 0.96);\n"
-        "float f0 = LeafOpticsParams.z * (front ? 1.0 : 0.45);\n"
-        "OutSpecular = saturate((f0 / 0.08) * (1.0 - 0.45 * subpixel));\n"
+        "float cuticleF0 = LeafOpticsParams.z * (front ? 1.0 : 0.45);\n"
+        "float glintRough = front ? rough : lerp(rough, 1.0, 0.54);\n"
+        "float2 glint = cuticle_glint(nFaceWS, sunDir, viewWS, cuticleF0, glintRough, subpixel);\n"
+        "float leafSheen = saturate(LeafOpticalExtra.y);\n"
+        "float grazing = 1.0 - saturate(abs(dot(nFaceWS, viewWS)));\n"
+        "float grazing5 = grazing * grazing * grazing * grazing * grazing * (1.0 - subpixel);\n"
+        "float sheenShare = (leafSheen > 0.0) ? (leafSheen + (1.0 - leafSheen) * grazing5) : 0.0;\n"
+        "float waxRough = max(0.30, glintRough * (0.48 + 0.52 * subpixel));\n"
+        "float coatWeight = 0.85 * (1.0 - glintRough * glintRough) * saturate(glint.x / max(cuticleF0, 1e-4));\n"
+        "OutRoughness = clamp(lerp(glintRough, waxRough, coatWeight * (1.0 - subpixel)), 0.24, 0.96);\n"
+        "float specF0 = max(glint.x, sheenShare * 0.65);\n"
+        "float glintBoost = saturate(glint.y * 0.22);\n"
+        "OutSpecular = saturate(((specF0 / 0.08) + glintBoost) * (1.0 - 0.35 * subpixel));\n"
+        "col *= (1.0 - 0.45 * saturate(glint.x));\n"
         "\n"
-        "// Optical-depth / thickness-driven backlit transmission for TwoSidedFoliage SSS.\n"
-        "float optDepth = (shape.w / max(1.0 - shape.w, 0.001)) * (1.0 + shape.z);\n"
-        "float green = saturate(LeafTransColor.g - 0.5 * (LeafTransColor.r + LeafTransColor.b));\n"
-        "float absorb = green * saturate(optDepth) * (0.4 + 0.6 * shape.z);\n"
-        "float3 transTint = LeafTransColor.rgb * (1.0 - absorb * float3(0.58, 0.0, 0.84));\n"
-        "float transAtten = exp(-0.60 * optDepth) * (1.0 - 0.52 * shape.z);\n"
-        "OutSSS = saturate(transTint * LeafTransColor.w * transAtten * lerp(0.45, 1.0, skyVis));\n"
+        "// Canonical slab-refraction + diffuse-transmission SSS (`leaf_scatter`) for MSM_TwoSidedFoliage.\n"
+        "float leafDiffuseTrans = saturate(LeafOpticalExtra.x);\n"
+        "float shell = flower ? 0.0 : (skyVis * (1.0 - saturate(WitheredFlag)));\n"
+        "float3 scatter = leaf_scatter(\n"
+        "    nFaceWS,\n"
+        "    viewWS,\n"
+        "    sunDir,\n"
+        "    float3(1.0, 1.0, 1.0),\n"
+        "    float3(0.35, 0.35, 0.35) * skyVis,\n"
+        "    LeafTransColor,\n"
+        "    shape.zw,\n"
+        "    leafDiffuseTrans,\n"
+        "    shell\n"
+        ");\n"
+        "OutSSS = saturate(scatter);\n"
         "return saturate(col);"
     );
 
@@ -894,6 +984,9 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(FoliagePbr, TEXT("UV0"), UV0, 0);
     AddCustomIn(FoliagePbr, TEXT("InstRand"), InstRand, 0);
     AddCustomIn(FoliagePbr, TEXT("TwoSidedSign"), TwoSidedSign, 0);
+    AddCustomIn(FoliagePbr, TEXT("VertNormalWS"), VertNormalWS, 0);
+    AddCustomIn(FoliagePbr, TEXT("ViewDirWS"), ViewDirWS, 0);
+    AddCustomIn(FoliagePbr, TEXT("SunDirWS"), SunDirWS, 0);
     AddCustomIn(FoliagePbr, TEXT("SkyVisibility"), CustomSkyVis, 0);
     AddCustomIn(FoliagePbr, TEXT("WitheredFlag"), CustomWithered, 0);
     AddCustomIn(FoliagePbr, TEXT("LeafAtlasA"), LeafAtlasAParam, 0);
@@ -904,6 +997,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(FoliagePbr, TEXT("LeafTransColor"), LeafTransColor, 5);
     AddCustomIn(FoliagePbr, TEXT("LeafMarginColor"), LeafMarginColor, 5);
     AddCustomIn(FoliagePbr, TEXT("LeafOpticsParams"), LeafOpticsParams, 5);
+    AddCustomIn(FoliagePbr, TEXT("LeafOpticalExtra"), LeafOpticalExtra, 5);
     AddCustomIn(FoliagePbr, TEXT("LeafVariationParams"), LeafVariationParams, 5);
     AddCustomIn(FoliagePbr, TEXT("IsFlowerOrgan"), IsFlowerOrgan, 0);
 
@@ -955,14 +1049,19 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
 bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
 {
     UTexture2D* IdentityTex = LoadPackagedDefaultAsset<UTexture2D>(IdentityPoseAssetPath, GameIdentityPoseAssetPath);
-    UTexture2D* NeutralTex = LoadPackagedDefaultAsset<UTexture2D>(NeutralAtlasAssetPath, GameNeutralAtlasAssetPath);
     UMaterialInterface* BarkMat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultBarkAssetPath, GameDefaultBarkAssetPath);
     UMaterialInterface* FolMat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultFoliageAssetPath, GameDefaultFoliageAssetPath);
-    if (NeutralTex && !GNeutralAtlasTexture.IsValid())
+
+    // Reject legacy pre-Path-B materials cached under /Game/TelperionDefaults/ so UE 5.4-5.8 upgrades cleanly.
+    if (BarkMat && !IsCurrentPathBBarkMaterial(BarkMat))
     {
-        GNeutralAtlasTexture.Reset(NeutralTex);
+        BarkMat = nullptr;
     }
-    if (IdentityTex && NeutralTex && BarkMat && FolMat)
+    if (FolMat && !IsCurrentPathBFoliageMaterial(FolMat))
+    {
+        FolMat = nullptr;
+    }
+    if (IdentityTex && BarkMat && FolMat)
     {
         RegisterCookedDefaults(IdentityTex, BarkMat, FolMat);
         return true;
@@ -993,6 +1092,24 @@ bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
             ResetLoaders(Existing);
         }
         return CreatePackage(*LongPkgName);
+    };
+
+    auto ResetMaterialGraph = [](UMaterial* Mat)
+    {
+        if (!Mat)
+        {
+            return;
+        }
+        Mat->GetExpressionCollection().Empty();
+        UMaterialEditorOnlyData* ED = Mat->GetEditorOnlyData();
+        ED->BaseColor.Expression = nullptr;
+        ED->Normal.Expression = nullptr;
+        ED->Roughness.Expression = nullptr;
+        ED->Specular.Expression = nullptr;
+        ED->AmbientOcclusion.Expression = nullptr;
+        ED->SubsurfaceColor.Expression = nullptr;
+        ED->OpacityMask.Expression = nullptr;
+        ED->WorldPositionOffset.Expression = nullptr;
     };
 
     auto SavePkg = [](UPackage* Pkg, UObject* Obj) -> bool
@@ -1045,38 +1162,20 @@ bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
         IdentityTex = NewTex;
     }
 
-    if (!NeutralTex)
-    {
-        UPackage* NeutralPkg = PrepareFreshPackage(TargetFolder + TEXT("/T_TelperionNeutralAtlas"));
-        UTexture2D* NewNeutral = NewObject<UTexture2D>(
-            NeutralPkg, TEXT("T_TelperionNeutralAtlas"), RF_Public | RF_Standalone);
-        NewNeutral->SRGB = false;
-        NewNeutral->CompressionSettings = TC_VectorDisplacementmap;
-        NewNeutral->Filter = TF_Nearest;
-        NewNeutral->AddressX = TA_Wrap;
-        NewNeutral->AddressY = TA_Wrap;
-        NewNeutral->LODGroup = TEXTUREGROUP_Pixels2D;
-        NewNeutral->NeverStream = true;
-        NewNeutral->MipGenSettings = TMGS_NoMipmaps;
-        // 1x1 mathematical neutral linear texel (0.5, 0.5, 0.5, 1.0) in BGRA8.
-        const uint8 NeutralPixel[4] = { 128u, 128u, 128u, 255u };
-        NewNeutral->Source.Init(1, 1, 1, 1, TSF_BGRA8, NeutralPixel);
-        NewNeutral->PostEditChange();
-        if (!SavePkg(NeutralPkg, NewNeutral))
-        {
-            RegisterCookedDefaults(IdentityTex, BarkMat, FolMat);
-            return false;
-        }
-        NeutralTex = NewNeutral;
-        GNeutralAtlasTexture.Reset(NeutralTex);
-    }
-
     if (!BarkMat)
     {
         UPackage* BarkPkg = PrepareFreshPackage(TargetFolder + TEXT("/M_TelperionDefaultBark"));
-        UMaterial* NewBark = NewObject<UMaterial>(
-            BarkPkg, TEXT("M_TelperionDefaultBark"), RF_Public | RF_Standalone);
-        PopulateDefaultBarkMaterial(NewBark, IdentityTex, NeutralTex);
+        UMaterial* NewBark = FindObject<UMaterial>(BarkPkg, TEXT("M_TelperionDefaultBark"));
+        if (!NewBark)
+        {
+            NewBark = NewObject<UMaterial>(
+                BarkPkg, TEXT("M_TelperionDefaultBark"), RF_Public | RF_Standalone);
+        }
+        else
+        {
+            ResetMaterialGraph(NewBark);
+        }
+        PopulateDefaultBarkMaterial(NewBark, IdentityTex);
         if (!SavePkg(BarkPkg, NewBark))
         {
             RegisterCookedDefaults(IdentityTex, BarkMat, FolMat);
@@ -1088,9 +1187,17 @@ bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
     if (!FolMat)
     {
         UPackage* FolPkg = PrepareFreshPackage(TargetFolder + TEXT("/M_TelperionDefaultFoliage"));
-        UMaterial* NewFol = NewObject<UMaterial>(
-            FolPkg, TEXT("M_TelperionDefaultFoliage"), RF_Public | RF_Standalone);
-        PopulateDefaultFoliageMaterial(NewFol, IdentityTex, NeutralTex);
+        UMaterial* NewFol = FindObject<UMaterial>(FolPkg, TEXT("M_TelperionDefaultFoliage"));
+        if (!NewFol)
+        {
+            NewFol = NewObject<UMaterial>(
+                FolPkg, TEXT("M_TelperionDefaultFoliage"), RF_Public | RF_Standalone);
+        }
+        else
+        {
+            ResetMaterialGraph(NewFol);
+        }
+        PopulateDefaultFoliageMaterial(NewFol, IdentityTex);
         if (!SavePkg(FolPkg, NewFol))
         {
             RegisterCookedDefaults(IdentityTex, BarkMat, FolMat);
@@ -1100,7 +1207,7 @@ bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
     }
 
     RegisterCookedDefaults(IdentityTex, BarkMat, FolMat);
-    return IdentityTex != nullptr && NeutralTex != nullptr && BarkMat != nullptr && FolMat != nullptr;
+    return IdentityTex != nullptr && BarkMat != nullptr && FolMat != nullptr;
 }
 
 void FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
@@ -1147,48 +1254,48 @@ void FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
         }
     }
 
-    UTexture2D* NeutralTex = FindObject<UTexture2D>(InOuter, TEXT("T_TelperionNeutralAtlas_Cooked"));
-    if (!NeutralTex)
+    if (InOutBarkMat && !IsCurrentPathBBarkMaterial(InOutBarkMat.Get()))
     {
-        NeutralTex = NewObject<UTexture2D>(InOuter, TEXT("T_TelperionNeutralAtlas_Cooked"), RF_Public);
-        NeutralTex->SRGB = false;
-        NeutralTex->CompressionSettings = TC_VectorDisplacementmap;
-        NeutralTex->Filter = TF_Nearest;
-        NeutralTex->AddressX = TA_Wrap;
-        NeutralTex->AddressY = TA_Wrap;
-        NeutralTex->LODGroup = TEXTUREGROUP_Pixels2D;
-        NeutralTex->NeverStream = true;
-        NeutralTex->MipGenSettings = TMGS_NoMipmaps;
-        const uint8 NeutralPixel[4] = { 128u, 128u, 128u, 255u };
-        NeutralTex->Source.Init(1, 1, 1, 1, TSF_BGRA8, NeutralPixel);
-        NeutralTex->PostEditChange();
+        InOutBarkMat = nullptr;
+    }
+    if (InOutFoliageMat && !IsCurrentPathBFoliageMaterial(InOutFoliageMat.Get()))
+    {
+        InOutFoliageMat = nullptr;
     }
 
     if (!InOutBarkMat && InOutIdentityTex)
     {
-        if (UMaterial* ExistingBark = FindObject<UMaterial>(InOuter, TEXT("M_TelperionDefaultBark_Cooked")))
+        UMaterial* Bark = FindObject<UMaterial>(InOuter, TEXT("M_TelperionDefaultBark_Cooked"));
+        if (!Bark || !IsCurrentPathBBarkMaterial(Bark))
         {
-            InOutBarkMat = ExistingBark;
+            if (!Bark)
+            {
+                Bark = NewObject<UMaterial>(InOuter, TEXT("M_TelperionDefaultBark_Cooked"), RF_Public);
+            }
+            else
+            {
+                Bark->GetExpressionCollection().Empty();
+            }
+            PopulateDefaultBarkMaterial(Bark, InOutIdentityTex.Get());
         }
-        else
-        {
-            UMaterial* Bark = NewObject<UMaterial>(InOuter, TEXT("M_TelperionDefaultBark_Cooked"), RF_Public);
-            PopulateDefaultBarkMaterial(Bark, InOutIdentityTex.Get(), NeutralTex);
-            InOutBarkMat = Bark;
-        }
+        InOutBarkMat = Bark;
     }
     if (!InOutFoliageMat && InOutIdentityTex)
     {
-        if (UMaterial* ExistingFol = FindObject<UMaterial>(InOuter, TEXT("M_TelperionDefaultFoliage_Cooked")))
+        UMaterial* Fol = FindObject<UMaterial>(InOuter, TEXT("M_TelperionDefaultFoliage_Cooked"));
+        if (!Fol || !IsCurrentPathBFoliageMaterial(Fol))
         {
-            InOutFoliageMat = ExistingFol;
+            if (!Fol)
+            {
+                Fol = NewObject<UMaterial>(InOuter, TEXT("M_TelperionDefaultFoliage_Cooked"), RF_Public);
+            }
+            else
+            {
+                Fol->GetExpressionCollection().Empty();
+            }
+            PopulateDefaultFoliageMaterial(Fol, InOutIdentityTex.Get());
         }
-        else
-        {
-            UMaterial* Fol = NewObject<UMaterial>(InOuter, TEXT("M_TelperionDefaultFoliage_Cooked"), RF_Public);
-            PopulateDefaultFoliageMaterial(Fol, InOutIdentityTex.Get(), NeutralTex);
-            InOutFoliageMat = Fol;
-        }
+        InOutFoliageMat = Fol;
     }
 }
 #endif // WITH_EDITOR
@@ -1226,19 +1333,16 @@ UTexture2D* FTelperionDefaultMaterials::LoadPackagedIdentityPoseTexture()
     return LoadPackagedDefaultAsset<UTexture2D>(IdentityPoseAssetPath, GameIdentityPoseAssetPath);
 }
 
-UTexture2D* FTelperionDefaultMaterials::LoadPackagedNeutralAtlasTexture()
-{
-    return LoadPackagedDefaultAsset<UTexture2D>(NeutralAtlasAssetPath, GameNeutralAtlasAssetPath);
-}
-
 UMaterialInterface* FTelperionDefaultMaterials::LoadPackagedDefaultBarkMaterial()
 {
-    return LoadPackagedDefaultAsset<UMaterialInterface>(DefaultBarkAssetPath, GameDefaultBarkAssetPath);
+    UMaterialInterface* Mat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultBarkAssetPath, GameDefaultBarkAssetPath);
+    return IsCurrentPathBBarkMaterial(Mat) ? Mat : nullptr;
 }
 
 UMaterialInterface* FTelperionDefaultMaterials::LoadPackagedDefaultFoliageMaterial()
 {
-    return LoadPackagedDefaultAsset<UMaterialInterface>(DefaultFoliageAssetPath, GameDefaultFoliageAssetPath);
+    UMaterialInterface* Mat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultFoliageAssetPath, GameDefaultFoliageAssetPath);
+    return IsCurrentPathBFoliageMaterial(Mat) ? Mat : nullptr;
 }
 
 UTexture2D* FTelperionDefaultMaterials::GetIdentityPoseTexture()
@@ -1291,25 +1395,6 @@ UTexture2D* FTelperionDefaultMaterials::GetIdentityPoseTexture()
     return GIdentityPoseTexture.Get();
 }
 
-UTexture2D* FTelperionDefaultMaterials::GetNeutralAtlasTexture()
-{
-    if (!GNeutralAtlasTexture.IsValid())
-    {
-        if (UTexture2D* PackagedTex = LoadPackagedNeutralAtlasTexture())
-        {
-            GNeutralAtlasTexture.Reset(PackagedTex);
-            return GNeutralAtlasTexture.Get();
-        }
-
-        const uint8 NeutralPixel[4] = { 128u, 128u, 128u, 255u };
-        if (UTexture2D* Tex = CreateRuntimeLinearMipAtlas(1u, 1u, NeutralPixel, 4u, TA_Wrap, TEXT("TelperionNeutralAtlasTex")))
-        {
-            GNeutralAtlasTexture.Reset(Tex);
-        }
-    }
-    return GNeutralAtlasTexture.Get();
-}
-
 FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeBarkAtlases(
     const TelperionMesh* Mesh,
     uint64 BarkParamHash
@@ -1353,10 +1438,11 @@ FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeBarkAtlases(
         View.edge, View.mip_count, View.atlas_b, View.total_bytes, TA_Wrap, TEXT("TelperionBarkAtlasB"));
     if (TexA && TexB)
     {
+        PruneExpiredAtlasCache(GBarkAtlasCache);
         const uint64 Key = View.param_hash != 0ull ? View.param_hash : BarkParamHash;
         FCachedAtlasEntry& Entry = GBarkAtlasCache.FindOrAdd(Key);
-        Entry.AtlasA.Reset(TexA);
-        Entry.AtlasB.Reset(TexB);
+        Entry.AtlasA = TexA;
+        Entry.AtlasB = TexB;
         Out.AtlasA = TexA;
         Out.AtlasB = TexB;
         UE_LOG(LogTelperion, Log, TEXT("Synthesized runtime Path B bark atlas (%ux%u, %u mips, hash=0x%016llx)."),
@@ -1408,10 +1494,11 @@ FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeLeafAtlases(
         View.edge, View.mip_count, View.atlas_b, View.total_bytes, TA_Clamp, TEXT("TelperionLeafAtlasB"));
     if (TexA && TexB)
     {
+        PruneExpiredAtlasCache(GLeafAtlasCache);
         const uint64 Key = View.param_hash != 0ull ? View.param_hash : LeafParamHash;
         FCachedAtlasEntry& Entry = GLeafAtlasCache.FindOrAdd(Key);
-        Entry.AtlasA.Reset(TexA);
-        Entry.AtlasB.Reset(TexB);
+        Entry.AtlasA = TexA;
+        Entry.AtlasB = TexB;
         Out.AtlasA = TexA;
         Out.AtlasB = TexB;
         UE_LOG(LogTelperion, Log, TEXT("Synthesized runtime Path B leaf atlas (%ux%u, %u mips, hash=0x%016llx)."),
@@ -1431,7 +1518,7 @@ UMaterialInterface* FTelperionDefaultMaterials::GetDefaultBarkMaterial()
         }
 #if WITH_EDITOR
         UMaterial* Mat = NewObject<UMaterial>(GetTransientPackage(), TEXT("M_TelperionDefaultBark"), RF_Transient);
-        PopulateDefaultBarkMaterial(Mat, GetIdentityPoseTexture(), GetNeutralAtlasTexture());
+        PopulateDefaultBarkMaterial(Mat, GetIdentityPoseTexture());
         GDefaultBarkMaterial.Reset(Mat);
 #else
         return UMaterial::GetDefaultMaterial(MD_Surface);
@@ -1451,7 +1538,7 @@ UMaterialInterface* FTelperionDefaultMaterials::GetDefaultFoliageMaterial()
         }
 #if WITH_EDITOR
         UMaterial* Mat = NewObject<UMaterial>(GetTransientPackage(), TEXT("M_TelperionDefaultFoliage"), RF_Transient);
-        PopulateDefaultFoliageMaterial(Mat, GetIdentityPoseTexture(), GetNeutralAtlasTexture());
+        PopulateDefaultFoliageMaterial(Mat, GetIdentityPoseTexture());
         GDefaultFoliageMaterial.Reset(Mat);
 #else
         return UMaterial::GetDefaultMaterial(MD_Surface);
@@ -1466,6 +1553,5 @@ void FTelperionDefaultMaterials::Shutdown()
     GBarkAtlasCache.Empty();
     GDefaultFoliageMaterial.Reset();
     GDefaultBarkMaterial.Reset();
-    GNeutralAtlasTexture.Reset();
     GIdentityPoseTexture.Reset();
 }

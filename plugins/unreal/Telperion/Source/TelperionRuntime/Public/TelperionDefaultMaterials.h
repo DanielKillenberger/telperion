@@ -14,10 +14,11 @@ struct FTelperionAtlasTexturePair
 
 /**
  * Provides built-in GPU-WPO Path B materials (canonical 4-pass fracture bark with POM,
- * close-up micro-fibre, and girth-gated trunk displacement + 1024^2 SDF BLEND_Masked
- * two-sided foliage), a 1x5 identity pose texture, a 1x1 neutral linear default texture,
- * and a hash-keyed runtime CPU-synthesized linear RGBA8 mip-chain atlas cache backed by
- * libtelperion_ffi (zero static bitmap textures on disk).
+ * directional horizon self-shadowing, close-up micro-fibre, and girth-gated trunk displacement
+ * + 1024^2 SDF BLEND_Masked two-sided foliage with dual-lobe cuticle & slab-refraction SSS),
+ * a 1x5 float32 identity limb-pose kinematics LUT, and a weak-referenced hash-keyed runtime
+ * CPU-synthesized linear RGBA8 mip-chain atlas cache backed by libtelperion_ffi (zero static
+ * bitmap textures on disk).
  */
 class TELPERIONRUNTIME_API FTelperionDefaultMaterials
 {
@@ -25,7 +26,6 @@ public:
     static constexpr int32 PoseTextureRows = 5;
 
     static UTexture2D* GetIdentityPoseTexture();
-    static UTexture2D* GetNeutralAtlasTexture();
     static UMaterialInterface* GetDefaultBarkMaterial();
     static UMaterialInterface* GetDefaultFoliageMaterial();
 
@@ -37,7 +37,6 @@ public:
 
     /** Quietly loads cooked/packaged defaults from /Telperion/Materials/ or /Game/TelperionDefaults/ without creating fallbacks. */
     static UTexture2D* LoadPackagedIdentityPoseTexture();
-    static UTexture2D* LoadPackagedNeutralAtlasTexture();
     static UMaterialInterface* LoadPackagedDefaultBarkMaterial();
     static UMaterialInterface* LoadPackagedDefaultFoliageMaterial();
 
@@ -51,9 +50,9 @@ public:
 
 #if WITH_EDITOR
     /** Populates a newly created UMaterial with the default Telperion Path B GPU-WPO bark graph. */
-    static void PopulateDefaultBarkMaterial(class UMaterial* Mat, UTexture2D* IdentityPoseTex, UTexture2D* NeutralAtlasTex = nullptr);
+    static void PopulateDefaultBarkMaterial(class UMaterial* Mat, UTexture2D* IdentityPoseTex);
     /** Populates a newly created UMaterial with the default Telperion Path B GPU-WPO BLEND_Masked foliage graph. */
-    static void PopulateDefaultFoliageMaterial(class UMaterial* Mat, UTexture2D* IdentityPoseTex, UTexture2D* NeutralAtlasTex = nullptr);
+    static void PopulateDefaultFoliageMaterial(class UMaterial* Mat, UTexture2D* IdentityPoseTex);
     /**
      * Ensures default GPU-WPO assets exist and are loadable by the current engine version.
      * Preserves any individually loadable assets under /Telperion/Materials/ or

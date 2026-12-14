@@ -1655,14 +1655,6 @@ void UTelperionTreeComponent::RefreshMaterialInstances()
         FlowerMIDSource,
         FlowerInstances.Get());
 
-    if (LeafMID && !LeafMaterial)
-    {
-        LeafMID->SetVectorParameterValue(TEXT("FoliageBaseColor"), CachedLeafColor);
-    }
-    if (FlowerMID && !FlowerMaterial)
-    {
-        FlowerMID->SetVectorParameterValue(TEXT("FoliageBaseColor"), CachedFlowerColor);
-    }
     ApplyProceduralMaterialParameters();
     if (bAnyChanged)
     {
@@ -1685,11 +1677,10 @@ void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
             {
                 BarkMID->SetTextureParameterValue(TEXT("BarkAtlasB"), CachedBarkAtlasB.Get());
             }
-            const float EffMatureFurrow = (U.mature_radius > 0.0f || U.upper_bark_height > 0.0f)
-                ? U.mature_furrow_strength
-                : U.furrow_strength;
             BarkMID->SetVectorParameterValue(TEXT("BarkReliefParams"),
-                FLinearColor(U.ridge_scale, U.furrow_strength, EffMatureFurrow, U.depth_strength));
+                FLinearColor(U.ridge_scale, U.furrow_strength, U.mature_furrow_strength, U.depth_strength));
+            BarkMID->SetVectorParameterValue(TEXT("BarkMaturityParams"),
+                FLinearColor(U.mature_radius, U.mature_span, U.upper_bark_height, U.upper_bark_span));
             BarkMID->SetVectorParameterValue(TEXT("BarkMicroParams"),
                 FLinearColor(U.bark_grain_scale, U.bark_grain_strength, U.bark_mottle_scale, U.bark_mottle_strength));
             BarkMID->SetVectorParameterValue(TEXT("BarkFinishParams"),
@@ -1697,7 +1688,7 @@ void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
             BarkMID->SetVectorParameterValue(TEXT("BarkSkinParams"),
                 FLinearColor(U.bark_reflectance, U.lenticel_strength, U.peel_curl, U.lichen_strength));
             BarkMID->SetVectorParameterValue(TEXT("BarkLichenColor"),
-                FLinearColor(U.lichen_rgb[0], U.lichen_rgb[1], U.lichen_rgb[2], 1.0f));
+                FLinearColor(U.lichen_rgb[0], U.lichen_rgb[1], U.lichen_rgb[2], U.directional_occlusion));
             BarkMID->SetVectorParameterValue(TEXT("BarkFissureTint"),
                 FLinearColor(U.fissure_rgb[0], U.fissure_rgb[1], U.fissure_rgb[2], U.fissure_strength));
             BarkMID->SetVectorParameterValue(TEXT("BarkCrestTint"),
@@ -1740,6 +1731,8 @@ void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
                 FLinearColor(U.leaf_margin_rgb[0], U.leaf_margin_rgb[1], U.leaf_margin_rgb[2], bIsFlower ? 0.0f : U.leaf_margin_width));
             MID->SetVectorParameterValue(TEXT("LeafOpticsParams"),
                 FLinearColor(U.leaf_thickness, bIsFlower ? 0.25f : U.leaf_cuticle_gloss, U.leaf_reflectance, bIsFlower ? 0.0f : U.leaf_mottle_strength));
+            MID->SetVectorParameterValue(TEXT("LeafOpticalExtra"),
+                FLinearColor(U.leaf_diffuse_transmission, bIsFlower ? 0.0f : U.leaf_sheen, 0.0f, 0.0f));
             MID->SetVectorParameterValue(TEXT("LeafVariationParams"),
                 FLinearColor(
                     bIsFlower ? -0.01f : U.leaf_hue_low,

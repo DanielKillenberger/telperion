@@ -101,7 +101,6 @@ void FTelperionRuntimeModule::StartupModule()
                             }
                         };
                         AddPkg(FTelperionDefaultMaterials::GetIdentityPoseTexture());
-                        AddPkg(FTelperionDefaultMaterials::GetNeutralAtlasTexture());
                         AddPkg(FTelperionDefaultMaterials::GetDefaultBarkMaterial());
                         AddPkg(FTelperionDefaultMaterials::GetDefaultFoliageMaterial());
                         if (PackageFiles.Num() > 0)

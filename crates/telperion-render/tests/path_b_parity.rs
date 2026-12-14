@@ -107,7 +107,7 @@ fn capture_webgpu_studio_parity_stills() {
     let f = render(&mut renderer, &oak_leaf_cam, 1280, 720).unwrap();
     write_png(&out_dir.join("webgpu_oak_leaf.png"), &f).unwrap();
 
-    // 2. Japanese Maple (Age 20, Seed 42): whole + crisp 1024^2 SDF palmate leaf close-up.
+    // 2. Japanese Maple (Age 20, Seed 42): whole, smooth bark macro close-up, and 1024^2 SDF palmate leaf close-up.
     let (maple_family, maple_mesh) = build_species("japanese-maple", 20, 42);
     renderer.submit_at(&maple_mesh, Level::Chosen).unwrap();
     renderer.set_family(&maple_family);
@@ -139,4 +139,15 @@ fn capture_webgpu_studio_parity_stills() {
     };
     let f = render(&mut renderer, &maple_leaf_cam, 1280, 720).unwrap();
     write_png(&out_dir.join("webgpu_maple_leaf.png"), &f).unwrap();
+
+    let mbark_y = (mh * 0.14).clamp(0.40, 0.75);
+    let maple_bark_cam = Camera {
+        position: Vec3::new(0.60, mbark_y + 0.04, 0.60),
+        target: Vec3::new(0.0, mbark_y, 0.0),
+        field_of_view: 36.0,
+        near: 0.02,
+        far: 50.0,
+    };
+    let f = render(&mut renderer, &maple_bark_cam, 1280, 720).unwrap();
+    write_png(&out_dir.join("webgpu_maple_bark.png"), &f).unwrap();
 }
