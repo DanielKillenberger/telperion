@@ -211,19 +211,24 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     let flake_lip = (smoothstep(0.018, 0.075, split_edge) - smoothstep(0.075, 0.21, split_edge))
         * (0.45 + 0.55 * split.y);
 
-    let deep_fissure = 0.25 + 0.75 * smoothstep(0.052, 0.14, p.x.y);
-    let ridge_h = (0.36 + 0.24 * broad) * main_plateau
-        + main_proud
-        + 0.12 * coarse
-        + 0.14 * spine * deep_fissure
-        - (0.14 + 0.15 * wide) * deep_fissure * v_fissure
-        - 0.24 * main_slit * (0.45 + 0.55 * fracture_var);
+    // Fibrous cork grain or broad elongated plates drive deep vertical oak/willow
+    // hoop-tension fissures; non-fibrous small-plate barks (e.g. Scots pine) stay
+    // in the shallow flaky overlapping plate regime with zero deep oak furrows.
+    let fibrous = smoothstep(0.0, 0.14, p.z.x);
+    let oak_furrow = max(fibrous, smoothstep(0.052, 0.14, p.x.y));
 
-    let plate_h = scales * (
-        (0.42 - 0.24 * long_plate) * split_plateau
-        + overlap
-        - 0.14 * split_slit
-        - 0.13 * tear
+    let ridge_h = mix(0.28, 0.36 + 0.24 * broad, oak_furrow) * main_plateau
+        + main_proud * mix(0.55, 1.0, oak_furrow)
+        + 0.12 * coarse * mix(0.45, 1.0, oak_furrow)
+        + 0.14 * spine * oak_furrow
+        - (0.14 + 0.15 * wide) * oak_furrow * v_fissure
+        - mix(0.05, 0.24, oak_furrow) * main_slit * (0.45 + 0.55 * fracture_var);
+
+    let plate_h = mix(0.65 * scales, scales, oak_furrow) * (
+        mix(0.32, 0.42 - 0.24 * long_plate, oak_furrow) * split_plateau
+        + overlap * mix(0.75, 1.0, oak_furrow)
+        - mix(0.045, 0.14, oak_furrow) * split_slit
+        - mix(0.04, 0.13, oak_furrow) * tear
     );
 
     // Smooth/papery peeling bark regime (birch, cherry): delicate horizontal strata
@@ -330,7 +335,8 @@ fn bake_curvature(@builtin(global_invocation_id) id: vec3u) {
     let peel_skin = smoothstep(0.0, 0.08, params.z.w);
     let pore_skin = smoothstep(0.0, 0.35, params.x.z);
     let loose = 1.0 - (1.0 - peel_skin) * (1.0 - pore_skin);
-    let fracture_amt = ridged * (1.0 - loose);
+    let oak_furrow = max(smoothstep(0.0, 0.14, params.z.x), smoothstep(0.052, 0.14, params.x.y));
+    let fracture_amt = ridged * (1.0 - loose) * mix(0.32, 1.0, oak_furrow);
 
     // 3x3 Scharr gradient of base height for directional slope-blur.
     let h_tl = load_wrap(height_in, p + vec2i(-1, -1), extent).x;

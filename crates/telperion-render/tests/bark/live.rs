@@ -506,6 +506,60 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
         );
     }
 
+    // Scots Pine: non-fibrous small-plate regime suppresses deep oak fissures (shallower
+    // height range than oak) while keeping smooth upper bole (furrow=0.16) nearly flat
+    // and retaining subtle flaky plate silhouette relief on the mature lower butt (furrow=1.0).
+    let oak_rows = heights(
+        Preset::OregonWhiteOak.parameters().material,
+        512,
+        r#"
+    let angle = f32(id.x) * 6.2831853 / 512.0;
+    let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22), 0.5, 0, 0.0);
+    result[id.x] = vec4f(h, 0.0, 0.0, 0.0);
+"#,
+    );
+    let pine_rows = heights(
+        Preset::ScotsPine.parameters().material,
+        512,
+        r#"
+    let angle = f32(id.x) * 6.2831853 / 512.0;
+    let nrm = vec3f(cos(angle), 0.0, sin(angle));
+    let pos = vec3f(0.22 * cos(angle), 1.5, 0.22 * sin(angle));
+    u.eye = vec4f(0.0, 1.5, -0.9, 0.0);
+    u.clay = vec4f(0.0);
+    let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22), 0.5, 0, 0.0);
+    let d_upper = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 0.16, 0) - pos);
+    let d_butt = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 1.0, 0) - pos);
+    result[id.x] = vec4f(h, d_upper, d_butt, 0.0);
+"#,
+    );
+    if let (Some(oak_rows), Some(pine_rows)) = (oak_rows, pine_rows) {
+        let oak_span = oak_rows
+            .iter()
+            .map(|r| r[0])
+            .fold(f32::NEG_INFINITY, f32::max)
+            - oak_rows.iter().map(|r| r[0]).fold(f32::INFINITY, f32::min);
+        let pine_span = pine_rows
+            .iter()
+            .map(|r| r[0])
+            .fold(f32::NEG_INFINITY, f32::max)
+            - pine_rows.iter().map(|r| r[0]).fold(f32::INFINITY, f32::min);
+        let max_upper = pine_rows.iter().map(|r| r[1]).fold(0.0f32, f32::max);
+        let max_butt = pine_rows.iter().map(|r| r[2]).fold(0.0f32, f32::max);
+        assert!(
+            pine_span < oak_span * 0.72,
+            "ScotsPine must have shallower flaky plates without oak fissures: pine={pine_span:.4}, oak={oak_span:.4}"
+        );
+        assert!(
+            max_upper < 0.0005,
+            "ScotsPine upper smooth bole must have near-zero displacement: {max_upper:.5}"
+        );
+        assert!(
+            max_butt > 0.0008,
+            "ScotsPine lower butt must retain organic flaky silhouette relief: {max_butt:.5}"
+        );
+    }
+
     // European Beech (ridgeScale = 0.002, barkGrainStrength = 0) still gets subtle close-range
     // procedural micro-grain at 0.4 m that fades out by 3.0 m.
     let beech = Preset::EuropeanBeech.parameters().material;

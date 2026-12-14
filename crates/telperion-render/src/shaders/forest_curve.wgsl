@@ -828,32 +828,32 @@ fn emit_segments(
     let f0 = ortho_frame(p0, tg);
     let f1 = ortho_frame(p1, tg);
     let slope = clamp((r1 - r0) / max(p1.along - p0.along, 1e-4), -2.0, 2.0);
-    // Compute a shared central-difference taper slope at continuous interior rings so
-    // adjacent segments emit bit-identical normals at their shared ring, preventing
-    // seams when close-up vertex silhouette displacement pushes along the outward normal.
+    // Compute a shared central-difference taper slope independently at each uncut
+    // interior ring so adjacent segments emit bit-identical normals even when the
+    // opposite end of a segment is capped by a felling cut.
     var slope0 = slope;
     var slope1 = slope;
     let local_seg = tid - job.out_offset;
     let seg_idx = job.first_seg + local_seg;
-    if (!faced) {
-        if (local_seg > 0u) {
-            let prev_seg = segments[seg_idx - 1u];
-            if (prev_seg.p0 + 1u == seg.p0 && (prev_seg.flags & 0xFFu) == (seg.flags & 0xFFu)) {
-                let prev_fs = fell_segment(prev_seg, tree.fell);
-                if ((prev_fs.kind & (FELL_CAP_P0 | FELL_CAP_P1)) == 0u && prev_fs.kind == fs.kind) {
-                    let prev_r0 = prev_fs.p0.radius * detail_scale;
-                    slope0 = clamp((r1 - prev_r0) / max(p1.along - prev_fs.p0.along, 1e-4), -2.0, 2.0);
-                }
+    let cap_p0 = faced && face_p0;
+    let cap_p1 = faced && !face_p0;
+    if (!cap_p0 && local_seg > 0u) {
+        let prev_seg = segments[seg_idx - 1u];
+        if (prev_seg.p0 + 1u == seg.p0 && (prev_seg.flags & 0xFFu) == (seg.flags & 0xFFu)) {
+            let prev_fs = fell_segment(prev_seg, tree.fell);
+            if ((prev_fs.kind & FELL_CAP_P1) == 0u && (prev_fs.kind & FELL_UPPER) == (fs.kind & FELL_UPPER)) {
+                let prev_r0 = prev_fs.p0.radius * detail_scale;
+                slope0 = clamp((r1 - prev_r0) / max(p1.along - prev_fs.p0.along, 1e-4), -2.0, 2.0);
             }
         }
-        if (local_seg + 1u < job.seg_count) {
-            let next_seg = segments[seg_idx + 1u];
-            if (next_seg.p0 == seg.p0 + 1u && (next_seg.flags & 0xFFu) == (seg.flags & 0xFFu)) {
-                let next_fs = fell_segment(next_seg, tree.fell);
-                if ((next_fs.kind & (FELL_CAP_P0 | FELL_CAP_P1)) == 0u && next_fs.kind == fs.kind) {
-                    let next_r1 = next_fs.p1.radius * detail_scale;
-                    slope1 = clamp((next_r1 - r0) / max(next_fs.p1.along - p0.along, 1e-4), -2.0, 2.0);
-                }
+    }
+    if (!cap_p1 && local_seg + 1u < job.seg_count) {
+        let next_seg = segments[seg_idx + 1u];
+        if (next_seg.p0 == seg.p0 + 1u && (next_seg.flags & 0xFFu) == (seg.flags & 0xFFu)) {
+            let next_fs = fell_segment(next_seg, tree.fell);
+            if ((next_fs.kind & FELL_CAP_P0) == 0u && (next_fs.kind & FELL_UPPER) == (fs.kind & FELL_UPPER)) {
+                let next_r1 = next_fs.p1.radius * detail_scale;
+                slope1 = clamp((next_r1 - r0) / max(next_fs.p1.along - p0.along, 1e-4), -2.0, 2.0);
             }
         }
     }
