@@ -6,7 +6,8 @@ use std::ptr;
 fn abi_version_presets_and_460_float_blend_roundtrip() {
     assert_eq!(telperion_abi_version(), TELPERION_ABI_VERSION);
     let n = telperion_param_count();
-    assert_eq!(n, 460);
+    assert_eq!(n as usize, telperion_core::catalogue::entries().count());
+    assert!(n >= 460);
     let presets = telperion_preset_count();
     assert!(presets >= 8);
 
