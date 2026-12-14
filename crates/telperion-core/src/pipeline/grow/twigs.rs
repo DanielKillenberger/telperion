@@ -121,7 +121,8 @@ fn steer_step(
     // sunlit cup without pushing already-ascending shoots vertical.
     let tip_curve = step_frac * step_frac;
     let sky_deficit = if spine[2] < 0.32 {
-        (0.32 - spine[2]) / 0.32
+        let d = (0.32 - spine[2]) / 0.32;
+        d / (1.0 + 0.75 * d)
     } else {
         0.0
     };
@@ -133,9 +134,11 @@ fn steer_step(
         * (0.14 + 1.15 * tip_curve);
     let lift_vec = [0.0, 0.0, phototropic_lift];
 
-    // Twig-local orthonormal flank / up frame perpendicular to `spine`.
-    let flank = unit_or(cross([0.0, 0.0, 1.0], spine), any_perp(spine));
-    let up_p = unit_or(cross(flank, spine), any_perp(spine));
+    // Twig-local orthonormal side / up frame perpendicular to `spine`,
+    // matching `side_ax = cross(d_main, +Z)` in the fork loop so unilateral
+    // recoil opposes the fork direction directly.
+    let side = unit_or(cross(spine, [0.0, 0.0, 1.0]), any_perp(spine));
+    let up_p = unit_or(cross(spine, side), any_perp(spine));
 
     // Coherent sweeping arch along the twig + silky low-frequency lateral wave
     // on weeping curtains so hanging whips sway organically instead of hanging
@@ -145,10 +148,10 @@ fn steer_step(
     let wave = (std::f64::consts::PI * 1.15 * step_frac + motion.wave_phase).sin_fixed();
     let sweep_scale = 1.0 - 0.74 * motion.evergreen;
     let lat_curve = motion.sweep_lat * (0.85 + 0.45 * wave)
-        + droop_frac * 0.95 * wave * (0.55 + 0.45 * traits.wander_at(pa));
+        + droop_frac * 0.90 * wave * (0.55 + 0.45 * traits.wander_at(pa));
     let up_curve = motion.sweep_up * (1.0 - 0.18 * motion.planarity) * (0.32 + 0.74 * wave);
     let sweep_vec = scale(
-        add(scale(flank, lat_curve), scale(up_p, up_curve)),
+        add(scale(side, lat_curve), scale(up_p, up_curve)),
         sweep_scale,
     );
 
@@ -157,45 +160,56 @@ fn steer_step(
     let w_phi = unit_f64(step_key) * std::f64::consts::TAU;
     let w_vec = scale(
         add(
-            scale(flank, w_phi.cos_fixed()),
+            scale(side, w_phi.cos_fixed()),
             scale(up_p, w_phi.sin_fixed() * (1.0 - 0.18 * motion.planarity)),
         ),
-        (1.75 * wander + 0.35) * (1.0 - 0.74 * motion.evergreen),
+        (0.75 * wander + 0.22) * (1.0 - 0.74 * motion.evergreen),
     );
 
     // Subtle permanent spine recoil opposite a unilateral fork -> organic Y-forks.
-    let recoil_amp = (0.18 + 0.28 * traits.sympodial_abort + 0.16 * wander)
+    let recoil_amp = (0.11 + 0.15 * traits.sympodial_abort + 0.08 * wander)
         * (1.0 - 0.62 * droop_frac)
         * (1.0 - 0.75 * motion.evergreen);
-    let recoil_vec = scale(flank, fork_recoil_sgn * recoil_amp);
+    let recoil_vec = scale(side, fork_recoil_sgn * recoil_amp);
 
-    let cont = scale(
+    let phys = scale(
         add(
             add(scale(g_dir, traits.twig_light_seek), plag_pull),
-            add(add(grav, lift_vec), add(sweep_vec, w_vec)),
+            add(grav, lift_vec),
         ),
         ds,
     );
-    let next_spine = unit_or(add(spine, add(cont, recoil_vec)), spine);
+    // Smoothly saturate per-step organic perturbation (`sweep + wander + recoil`)
+    // via `m / sqrt(1 + (m / M)^2)` so aligned random kicks never fold a living
+    // woody shoot into an 80-110 deg bent-wire elbow while preserving physical
+    // gravity droop and light response.
+    let org_raw = add(scale(add(sweep_vec, w_vec), ds), recoil_vec);
+    let org_perp = sub(org_raw, scale(spine, dot(org_raw, spine)));
+    let om = norm(org_perp);
+    let org_sat = if om > 1e-9 {
+        let ratio = om / 0.40;
+        let scaled = om / (1.0 + ratio * ratio).sqrt();
+        scale(org_perp, scaled / om)
+    } else {
+        [0.0; 3]
+    };
+    let next_spine = unit_or(add(spine, add(phys, org_sat)), spine);
 
     // True sympodial / phyllotactic nodal zig-zag evaluated as an alternating
     // or spiral offset around `next_spine` (so consecutive internodes deflect
     // left-right and subtly up-down around the curving arc rather than canceling
     // back to a straight line).
-    let symp_raw = 0.32 + 0.54 * traits.sympodial_abort + 0.34 * wander;
-    let symp_sat = symp_raw / (1.0 + 1.55 * symp_raw);
+    let symp_raw = 0.20 + 0.34 * traits.sympodial_abort + 0.18 * wander;
+    let symp_sat = symp_raw / (1.0 + 2.15 * symp_raw);
     let symp_amp = symp_sat * (1.0 - 0.66 * droop_frac) * (1.0 - 0.78 * motion.evergreen);
-    let s_flank = unit_or(cross([0.0, 0.0, 1.0], next_spine), any_perp(next_spine));
-    let s_up = unit_or(cross(s_flank, next_spine), any_perp(next_spine));
+    let s_side = unit_or(cross(next_spine, [0.0, 0.0, 1.0]), any_perp(next_spine));
+    let s_up = unit_or(cross(next_spine, s_side), any_perp(next_spine));
     let node_phi = motion.phi0 + (step_idx as f64) * traits.phyllotaxis_rad;
     let alt_sgn = if (step_idx & 1) == 0 { 1.0 } else { -1.0 };
     let lat_comp = node_phi.cos_fixed() * (1.0 - motion.planarity) + alt_sgn * motion.planarity;
     let vert_comp =
         node_phi.sin_fixed() * (1.0 - 0.28 * motion.planarity) + 0.22 * alt_sgn * motion.planarity;
-    let zig_dir = unit_or(
-        add(scale(s_flank, lat_comp), scale(s_up, vert_comp)),
-        s_flank,
-    );
+    let zig_dir = unit_or(add(scale(s_side, lat_comp), scale(s_up, vert_comp)), s_side);
     let step_dir = unit_or(add(next_spine, scale(zig_dir, symp_amp)), next_spine);
     (next_spine, step_dir)
 }
@@ -768,9 +782,9 @@ pub fn append_carried_twigs(
             // longer and sturdier while distal internodes shorten smoothly toward
             // the terminal bud; symmetric weights sum to exact `len`.
             let acropetal = if n_steps >= 3 {
-                0.48 * (1.0 - evergreen)
+                0.40 * (1.0 - evergreen)
             } else if n_steps == 2 {
-                0.28 * (1.0 - evergreen)
+                0.24 * (1.0 - evergreen)
             } else {
                 0.0
             };
@@ -788,7 +802,7 @@ pub fn append_carried_twigs(
             };
             let fork_prob_node = traits.twig_fork_prob * fork_scale;
 
-            let sweep_mag = 1.24 + 1.40 * wander_s + 0.80 * traits.sympodial_abort;
+            let sweep_mag = 0.72 + 0.62 * wander_s + 0.38 * traits.sympodial_abort;
             let motion = ShootMotion {
                 phi0: unit_f64(key_mix(k, 29, 31, 37)) * std::f64::consts::TAU,
                 sweep_lat: (unit_f64(key_mix(k, 41, 43, 47)) * 2.0 - 1.0) * sweep_mag,
@@ -959,11 +973,11 @@ pub fn append_carried_twigs(
                         };
                         let sub_mean_ds = sub_len / (sub_steps as f64);
                         let sub_acro = if sub_steps >= 2 {
-                            0.26 * (1.0 - evergreen)
+                            0.24 * (1.0 - evergreen)
                         } else {
                             0.0
                         };
-                        let sub_sweep = 1.36 + 1.30 * sub_wander + 0.70 * traits.sympodial_abort;
+                        let sub_sweep = 0.78 + 0.64 * sub_wander + 0.36 * traits.sympodial_abort;
                         let sub_motion = ShootMotion {
                             phi0: unit_f64(key_mix(sk, 11, 13, 17)) * std::f64::consts::TAU,
                             sweep_lat: (unit_f64(key_mix(sk, 19, 23, 29)) * 2.0 - 1.0) * sub_sweep,
