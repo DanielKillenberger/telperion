@@ -19,6 +19,7 @@ struct ForestTreeGpu {
     curve_shape: vec4<f32>,
     wind_meta: vec4<f32>,
     shadow_meta: vec4<f32>, // overlay edge fade, full leaf count, world and near counts
+    fell: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> light: ForestLight;
@@ -48,15 +49,18 @@ fn wood(
     var rest = position;
     if (light.caster.x > 0.0) {
         let detail = tree.wind_meta.w * tree.shadow_meta.x;
-        if (detail <= 0.0) {
+        // A felling cut's face (negative radius) casts nothing of its own.
+        if (detail <= 0.0 || radius < 0.0) {
             return vec4<f32>(0.0, 0.0, -1.0, 1.0);
         }
         let resolved = smoothstep(0.0, light.caster.x, 2.0 * radius);
         rest -= normal * radius * (1.0 - resolved * detail);
     }
     var local_pos = rest;
-    // A calm pass following a push (y < 0) moves only the trees carrying limbs.
-    if (light.caster.y > 0.0 || (light.caster.y < 0.0 && tree.wind_meta.y > 0.0)) {
+    if (fell_turns(position.y, local_limb, tree.fell)) {
+        local_pos = fell_point(rest, tree.fell);
+    } else if (light.caster.y > 0.0 || (light.caster.y < 0.0 && tree.wind_meta.y > 0.0)) {
+        // A calm pass following a push (y < 0) moves only the trees carrying limbs.
         let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
         let wind_blend = tree.wind_meta.z * tree.shadow_meta.x;
         if (limb_count > 0u && wind_blend > 0.0) {
@@ -103,8 +107,11 @@ fn foliage(
     let placement = leaf_transform(words, tree.box_min_radius.xyz, tree.box_ext_prefix.xyz);
     let local_seat = placement[3].xyz;
     var local_pos = (placement * vec4<f32>(local, 1.0)).xyz;
-    // A calm pass following a push (y < 0) moves only the trees carrying limbs.
-    if (light.caster.y > 0.0 || (light.caster.y < 0.0 && tree.wind_meta.y > 0.0)) {
+    if (fell_cut(tree.fell)) {
+        // Every leaf of a felled tree turns with it.
+        local_pos = fell_point(local_pos, tree.fell);
+    } else if (light.caster.y > 0.0 || (light.caster.y < 0.0 && tree.wind_meta.y > 0.0)) {
+        // A calm pass following a push (y < 0) moves only the trees carrying limbs.
         let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
         let wind_blend = tree.wind_meta.z * tree.shadow_meta.x;
         if (limb_count > 0u && wind_blend > 0.0 && light.caster.w > 0.5) {

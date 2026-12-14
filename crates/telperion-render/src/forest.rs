@@ -4,6 +4,7 @@ mod batch;
 mod contact;
 mod csm;
 mod curve_arena;
+mod felling;
 mod foliage_select;
 mod gpu_table;
 mod hero_pool;
@@ -26,6 +27,10 @@ mod wind_pool;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 pub(crate) mod wire;
 
+pub use felling::{
+    FellCut, FellSphere, FellState, FellingSummary, GroundHeight, TreeFell, TreePick,
+    DEFAULT_CUT_HEIGHT_M,
+};
 pub use placement::TreePlacement;
 pub use renderer::{ForestMemory, ForestRenderer, ForestStats};
 pub use terrain::TerrainMesh;

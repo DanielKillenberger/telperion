@@ -217,9 +217,10 @@ impl ForestRenderer {
         self.pending_heroes.retain(|(id, _, _)| *id != tree_id);
         self.live_bytes = self.live_bytes - retired + self.packed_bytes(&tree);
         let prev = old.world_bounds;
-        let next = tree.world_bounds;
         self.trees[tree_id].release(arenas!(self));
         self.trees[tree_id] = tree;
+        self.pose_fell(tree_id);
+        let next = self.trees[tree_id].world_bounds;
         // Most updates only extend the box. If a tree owned an extreme and
         // shrank away from it, the near shadow fit must forget it immediately.
         let bounds = self.bounds.unwrap_or(prev);
@@ -241,7 +242,7 @@ impl ForestRenderer {
         Ok(())
     }
 
-    fn invalidate_growth(&mut self) {
+    pub(in crate::forest) fn invalidate_growth(&mut self) {
         self.revision = self.revision.wrapping_add(1);
         self.shadow_state.invalidate();
         self.near_shadow_state.invalidate();

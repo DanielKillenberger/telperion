@@ -226,6 +226,80 @@ test("a jump shows only its last year, and a disturbed neighbourhood first and e
   expect(shown.filter(s => s.id < 60).map(s => s.age)).toEqual([29, 29, 30, 30]);
 });
 
+test("a felled tree grows no further, shades no one and leaves its neighbours shown every year", async () => {
+  const pool = fakePool(2);
+  const metrics = growthMetrics();
+  const { renderer, shown } = fakeForest([1, 1, 1]);
+  // Trees 0 and 2 stand 20 m either side of tree 1, their only neighbour.
+  const growth = new ForestGrowth(pool, row([30, 30, 30], 20), [[1], [0, 2], [1]], metrics, new Map());
+  growth.attach(renderer);
+  growth.growTo(10, "jump");
+  await present(growth, metrics, () => metrics.growthStepsPresented === 30);
+  expect(() => growth.fellTree(3)).toThrow(RangeError);
+  expect([growth.fellTree(1), growth.fellTree(1)]).toEqual([1, 1]);
+  // The twenty years it will not grow count as shown.
+  expect(metrics.growthStepsApplied).toBe(50);
+  shown.length = 0;
+  growth.growTo(30);
+  await present(growth, metrics, () => metrics.growthStepsPresented === 90);
+  const after = pool.log.slice(30);
+  expect(after.map(step => step.id).sort()).toEqual(Array.from({ length: 40 }, (_, i) => (i < 20 ? 0 : 2)));
+  expect(after.every(step => step.near === undefined)).toBe(true);
+  expect(shown.some(s => s.id === 20)).toBe(false);
+  // Beside the stump every year is shown while the disturbance lasts, then each fourth.
+  expect(shown.filter(s => s.id === 0).map(s => s.age).slice(0, 11)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 23, 27]);
+});
+
+test("felling a dominant tree gives its neighbour more leaf and a crown leaning into the clearing, fifteen years on", async () => {
+  await loadModule();
+  const dominant = presetById("silver-birch");
+  dominant.age = 32;
+  dominant.skeleton.seed = 7;
+  const understorey = presetById("silver-birch");
+  understorey.age = 24;
+  const trees: GrowingTree[] = [
+    { family: wire(dominant), placement: [0, 0, 0, 0], horizon: 32 },
+    { family: wire(understorey), placement: [2.5, 0, 0, 0], horizon: 24, planted: 8 },
+  ];
+  // The understorey's crown fifteen years after forest year 17, with the
+  // dominant tree on its -X side felled that year or left standing.
+  const crownAfter = async (fell: boolean) => {
+    const worker = new WebTreeWorker();
+    const crowns: CrownSummary[] = [];
+    const metrics = growthMetrics();
+    const pool = {
+      heroSource: null, assign() {}, refineNow: async () => ({ bytes: new Uint8Array(), age: 0 }),
+      stepTree: async (id: number, family: string, age: number, near?: Neighborhood) => {
+        crowns[id] = JSON.parse(worker.stepTreeYear(id, family, age, near && JSON.stringify(near))) as CrownSummary;
+        return { crown: crowns[id], age };
+      },
+    };
+    const grown = async (steps: number) => {
+      while (metrics.growthStepsSimulated < steps) await new Promise(setImmediate);
+    };
+    try {
+      const growth = new ForestGrowth(pool, trees, [[1], [0]], metrics, new Map());
+      growth.growTo(17, "jump");
+      await grown(17 + 9);
+      if (fell) expect(growth.fellTree(0)).toBeUndefined();
+      growth.growTo(32, "jump");
+      await grown(fell ? 17 + 24 : 32 + 24);
+      return crowns[1];
+    } finally {
+      worker.free();
+    }
+  };
+  const [shaded, released] = [await crownAfter(false), await crownAfter(true)];
+  const gain = 100 * (released.leaf_area / shaded.leaf_area - 1);
+  const shift = shaded.center[0] - released.center[0];
+  console.info(
+    `understorey +15 yr: leaf area ${shaded.leaf_area.toFixed(3)} m2 shaded, ${released.leaf_area.toFixed(3)} m2 released, `
+    + `${gain.toFixed(2)} % gain; crown centre ${shift.toFixed(3)} m into the clearing`,
+  );
+  expect(gain).toBeGreaterThan(0);
+  expect(shift).toBeGreaterThan(0);
+}, 120_000);
+
 test("a skipped draw cannot hide a shown year, even for the last tree", async () => {
   const tree = { stand: "glade", age: 2, seed: 7, x: 0, y: 0, z: 0, yaw: 0 };
   vi.spyOn(WebForestRenderer, "landscapeSpecsJson").mockReturnValue(JSON.stringify([tree]));

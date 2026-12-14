@@ -10,6 +10,7 @@ use crate::device::{RenderError, Result};
 use crate::{
     forest::{
         csm::{bounds_overlap, fit_near_light, intersects_near_frustum, NEAR_HALF_EXTENT_M},
+        felling::{crown_radius, in_reach},
         renderer::{union_bounds, ForestRenderer, ForestStats},
         shadow_pack::ShadowFootprint,
         tree::{active_foliage_count_for, reset_hero_wind, WIDE_SHADOW_TEXEL_M},
@@ -583,6 +584,7 @@ impl ForestRenderer {
         } else {
             1.0
         };
+        let reaches = self.felling.reaches();
         for (i, tree) in self.trees.iter().enumerate() {
             let c = self.policy.classify_with(
                 tree.world_bounds,
@@ -594,6 +596,17 @@ impl ForestRenderer {
             );
             let mut tier = c.tier;
             let mut prefix = c.prefix;
+            // A tree a falling one can reach is drawn in detail, so its
+            // limbs take the blow (`felling`).
+            let pressed = in_reach(&reaches, tree.placement.position, crown_radius(tree));
+            if pressed
+                && matches!(tier, ForestTier::Mid | ForestTier::Far)
+                && self.policy.forced.is_none()
+                && !tree.hero_source.is_streaming()
+            {
+                tier = ForestTier::Hero;
+                prefix = None;
+            }
             // Promote prewarmed/resident streamed detail trees as soon as they
             // cross the prewarm line (with hero_hold hysteresis) instead of
             // holding them behind the 380 px cliff, while honoring forced tiers
@@ -612,7 +625,7 @@ impl ForestRenderer {
                 } else {
                     prewarm_enter
                 };
-                if c.norm_px >= threshold {
+                if pressed || c.norm_px >= threshold {
                     tier = ForestTier::Hero;
                     prefix = None;
                 }
@@ -628,7 +641,9 @@ impl ForestRenderer {
             if tier == ForestTier::Hero {
                 // Incumbent Heroes keep a distance-rank advantage matching `hero_hold`,
                 // preventing single-frame rank-swap snaps at the `max_heroes` boundary.
-                let rank_dist_sq = if tree.last_tier == ForestTier::Hero {
+                let rank_dist_sq = if pressed {
+                    0.0
+                } else if tree.last_tier == ForestTier::Hero {
                     c.dist_sq * rank_hold
                 } else {
                     c.dist_sq
@@ -792,7 +807,7 @@ impl ForestRenderer {
                             world_row,
                             self.wind_time,
                             self.wind_revision,
-                            &self.contacts,
+                            self.felling.pressing(id, &self.contacts),
                         );
                     }
                 } else {

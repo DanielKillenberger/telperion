@@ -13,8 +13,11 @@ use telperion_core::{mesh::TreeMesh, Family};
 use crate::{
     device::{RenderError, Result},
     forest::{
-        hero_pool::HeroSource, renderer::ForestRenderer, tree::ForestTree, ForestStats, ForestTier,
-        TreePlacement,
+        felling::{crown_radius, in_reach},
+        hero_pool::HeroSource,
+        renderer::ForestRenderer,
+        tree::ForestTree,
+        ForestStats, ForestTier, TreePlacement,
     },
     material_atlas::{anatomy, Anatomy},
     Camera,
@@ -107,6 +110,7 @@ impl ForestRenderer {
             camera.field_of_view,
         );
         let line = self.policy.hero_px * self.policy.prewarm;
+        let reaches = self.felling.reaches();
         let mut candidates: Vec<(usize, f64)> = self
             .trees
             .iter()
@@ -120,8 +124,11 @@ impl ForestRenderer {
                     ppm,
                     ForestTier::Culled,
                 );
-                let near = forced.is_some() || c.norm_px >= line;
-                (c.tier != ForestTier::Culled && near).then_some((id, c.dist_sq))
+                // A tree in a falling one's reach is wanted first (`felling`).
+                let pressed = in_reach(&reaches, tree.placement.position, crown_radius(tree));
+                let near = forced.is_some() || pressed || c.norm_px >= line;
+                let rank = if pressed { 0.0 } else { c.dist_sq };
+                (c.tier != ForestTier::Culled && near).then_some((id, rank))
             })
             .collect();
         candidates.sort_by(|a, b| a.1.total_cmp(&b.1));

@@ -32,6 +32,7 @@ struct ForestTreeGpu {
     curve_shape: vec4<f32>,
     wind_meta: vec4<f32>,
     shadow_meta: vec4<f32>,
+    fell: vec4<f32>,
 };
 
 struct FoliageSelectJob {
@@ -143,9 +144,18 @@ fn cluster_geom_scale(c: ClusterNodeGpu) -> f32 {
     return max(abs(unpack2x16float(c.limb_geom).y), 1e-4);
 }
 
+// Where a rest seat of `tree` is in the world: a felled tree's whole crown
+// has turned on its hinge.
+fn forest_world_seat(local_p: vec3<f32>, tree: ForestTreeGpu) -> vec3<f32> {
+    var p = local_p;
+    if (fell_cut(tree.fell)) {
+        p = fell_point(p, tree.fell);
+    }
+    return forest_rotate_y(p, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y) + tree.pos_yaw.xyz;
+}
+
 fn cluster_screen_err(c: ClusterNodeGpu, tree: ForestTreeGpu, prefix_mod: f32) -> f32 {
-    let local_p = cluster_pos(c, tree);
-    let world_p = forest_rotate_y(local_p, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y) + tree.pos_yaw.xyz;
+    let world_p = forest_world_seat(cluster_pos(c, tree), tree);
     let d = max(dot(world_p - cfg.eye.xyz, cfg.forward.xyz), cfg.eye.w);
     return c.radius * (cfg.forward.w / d) * prefix_mod;
 }
@@ -202,9 +212,6 @@ fn classify(
         let job = jobs[find_job(tid)];
         let local_idx = tid - job.out_offset;
         let tree = trees[min(job.tree_id, cfg.counts_b.y - 1u)];
-        let sin_y = tree.sin_cos_mat_h.x;
-        let cos_y = tree.sin_cos_mat_h.y;
-
         let node_level = job.level_flags & 3u;
         let has_l1 = (job.level_flags & 4u) != 0u;
         let comp_scale = bitcast<f32>(job.comp_scale_bits);
@@ -307,8 +314,9 @@ fn classify(
             }
         }
 
-        if (emit_node && eff_scale > 1e-5) {
-            let world_seat_rest = forest_rotate_y(local_seat, sin_y, cos_y) + tree.pos_yaw.xyz;
+        // A cleared log has no crown left to draw.
+        if (emit_node && eff_scale > 1e-5 && !fell_cleared(tree.fell)) {
+            let world_seat_rest = forest_world_seat(local_seat, tree);
             var visible = true;
             if ((cfg.counts_b.w & FLAG_CULLING) != 0u) {
                 let s_height = clamp(local_seat.y * tree.wind_sway.w, 0.0, 1.0);

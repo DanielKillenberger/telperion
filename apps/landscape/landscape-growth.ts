@@ -93,6 +93,7 @@ export class ForestGrowth {
   private readonly disturbedUntil: Uint32Array;
   private readonly treeIds: (number | undefined)[] = [];
   private readonly crowns: (CrownSummary | undefined)[] = [];
+  private readonly felled = new Set<number>();
   /** Packed years waiting to be shown, oldest first. */
   private readonly ready = new Map<number, Pack[]>();
   private readonly heroWaiters = new Map<number, Waiter>();
@@ -149,6 +150,29 @@ export class ForestGrowth {
     });
   }
 
+  /** Fells tree `id`: it grows no further and its crown shades no one from
+   * this year on, so its neighbours grow into the light it leaves; they are
+   * shown first and every year after (`disturb`). The years it will not
+   * grow count as shown. Returns the tree's index in the forest, for the
+   * fall itself (`WebForestRenderer.fellTree`), once it has sprouted. */
+  fellTree(id: number): number | undefined {
+    const tree = this.trees[id];
+    if (!tree) throw new RangeError(`No tree ${id} among ${this.trees.length}`);
+    if (!this.felled.has(id)) {
+      this.felled.add(id);
+      this.crowns[id] = undefined;
+      this.ready.delete(id);
+      this.heroHold.delete(id);
+      // Its worker keeps the tree as it last grew, for the fall's Hero.
+      this.heroWaiters.get(id)?.resolve(this.pool.refineNow(id));
+      this.heroWaiters.delete(id);
+      this.metrics.growthStepsApplied += tree.horizon - this.shownAge[id];
+      this.shownAge[id] = tree.horizon;
+      this.disturb(tree.placement[0], tree.placement[2]);
+    }
+    return this.treeIds[id];
+  }
+
   /** Ends the growth of a valley that was reset under it. */
   stop(): void {
     this.live = false;
@@ -165,7 +189,7 @@ export class ForestGrowth {
 
   /** The age tree `id` stops at when the growth asked for is done. */
   private goal(id: number): number {
-    return this.ageIn(id, this.target);
+    return this.felled.has(id) ? this.simAge[id] : this.ageIn(id, this.target);
   }
 
   private disturbed(id: number): boolean {
@@ -224,7 +248,7 @@ export class ForestGrowth {
       const before = this.year++;
       if (this.renderer) this.scales = this.renderer.viewScales();
       const growing = this.trees.flatMap((_, id) =>
-        this.ageIn(id, this.year) > this.ageIn(id, before) ? [id] : []);
+        !this.felled.has(id) && this.ageIn(id, this.year) > this.ageIn(id, before) ? [id] : []);
       // The whole year is sent before any of it returns, so every tree
       // grows under the crowns its neighbours had the year before.
       for (const id of this.byPriority(growing)) {
@@ -240,10 +264,13 @@ export class ForestGrowth {
           this.packFor(id, age),
         ).then(({ crown, packed, hero }) => {
           if (!this.live) return;
-          this.crowns[id] = crown;
           this.simAge[id] = age;
           this.metrics.growthStepsSimulated++;
-          if (packed) this.waiting(id).push({ age, packed, hero });
+          // A tree felled while its year was out keeps neither crown nor pack.
+          if (!this.felled.has(id)) {
+            this.crowns[id] = crown;
+            if (packed) this.waiting(id).push({ age, packed, hero });
+          }
           if (--this.inFlight === 0) this.pump();
         }).catch((reason: unknown) => { this.error ??= reason; });
       }

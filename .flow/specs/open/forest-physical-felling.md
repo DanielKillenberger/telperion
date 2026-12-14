@@ -1,0 +1,41 @@
+---
+id: forest-physical-felling
+title: Physical tree felling - a hinged fall on one descriptor lane, a rooted stump, and a crown that bends its neighbours
+after: fast-live-forest-growth
+---
+
+## Goal
+
+G2 of `living-forest-cinema-goal`. A tree in the forest can be picked, cut about 0.6 m above its root collar and felled: the tree over the cut turns on a hinge at the cut as a rod under gravity, lands on the slope it falls to, bounces once or twice and lies; its stump stays rooted; the log can later be cleared. While it falls its crown presses on the trees it passes, which bend and spring back. From the year it is cut it shades no one, so its neighbours grow into the light it leaves. No mesh is rebuilt for any of it.
+
+## Acceptance Criteria
+
+- **R1. The cut, the stump and the hinge.** `ForestTreeGpu.fell = (axis.x, axis.z, tilt, cut)` in the tree's own frame is the whole fall on the GPU: all zero while the tree stands (dormant), a negative tilt once the log is cleared. Every forest pass turns what is over the cut about the pivot `(0, cut, 0)` by the same rule (`shaders/forest_fell.wgsl`): the tessellated wood, the baked far wood of the shadow and mirror passes, the leaves, their selection and their shadows. The tessellator (`forest_curve.wgsl`) ends the rooted span that crosses the cut at the cut plane and closes both faces, the stump's top and the log's butt, as flat discs the wood shader draws as sapwood round a warmer heart; limbs that droop below the cut still turn, by a bit in their limb word. A cleared log collapses to nothing and the stump stays. `cut_height_m` defaults to 0.6 and is a quarter of the height for a tree too short for that.
+- **R2. The fall.** `forest/felling.rs`, no device: `theta'' = (3g / 2L) sin(theta)` with `L` the height over the cut, stepped at 1/240 s whatever the frame time; a push sized so the first strike comes between 2.2 and 3.0 s; the aim the caller names, else downhill, else on level ground away from the eye; the rest angle where the tree's envelope (three bole spheres, four crown spheres resting on a quarter of their radius) first touches the ground under it, uphill or down; restitution 0.18 until a strike slower than 0.06 rad/s. States `Standing`, `Falling`, `Resting`, `StumpOnly`.
+- **R3. The crown bends its neighbours.** While it moves, a fall gives seven spheres along trunk and crown, each with the velocity `omega x r` of its centre. `ForestRenderer::step_felling` merges them, as contacts pushing 0.35 of a wind-drag unit per m/s, with the caller's own (`set_contacts`). Trees within a falling tree's reach are ranked first for Hero detail, and streamed ones are asked for first (`wanted_heroes`), so their limbs take the blow. A test proves a neighbour's limb bends more than 3 degrees and springs back.
+- **R4. Picking, ground, the page's API, and the light it leaves.** `pick_tree` (bole cylinder and crown ellipsoid, standing trees only), `terrain_height_at`, `fell_tree`, `step_felling`, `set_tree_stump_only`, `clear_fallen_logs`, `felling_contacts`, `felling_states`, and the same on `WebForestRenderer` (`pickTree`, `terrainHeightAt`, `fellTree`, `stepFelling`, `setTreeStumpOnly`, `clearFallenLogs`, `fellingContactsJson`, `fellingStatesJson`). `ForestGrowth.fellTree(id)` removes the tree's crown from the exchange at once, stops its growth, and disturbs its neighbourhood; a test on the real grower shows the neighbour's leaf area gain over the next fifteen years.
+- **R5. Seen.** Native stills on the RTX 3080 of the fall at 40 degrees, the lying log with its stump on a slope, the cut faces, and the stump alone.
+
+## Decisions
+
+- **One lane, no second mesh.** The hinge is a degree of the tree's descriptor, zero where no tree is cut. The cut faces come from the tessellator the wood is already drawn by, so a standing forest's bytes and cost are unchanged.
+- **The log stays on its hinge.** It turns about the cut and lies with its butt on the stump, as a tree held by its hinge wood does. It does not slide off or roll.
+- **The crown rests on a quarter of its radius.** A rigid crown either floats or sinks into the ground; sunk reads as boughs folded under the weight, floating reads as wrong. The trunk of the still's oak lies 91 degrees from upright on an 8.5 degree downhill.
+- **The 2.2 to 3.0 s window is kept by the push.** A 5 m tree needs a lighter push than the feller's 0.12 rad/s and a 45 m one a harder (0.32 rad/s); between them the push is 0.12. A real 45 m tree takes about twice as long. The window is the goal's.
+- **A cut tree answers no contact and no wind above the cut.** Its own envelope would bend it, and a turned crown swaying about its old axis reads as broken.
+- **A cut tree's flowers are not drawn.** The Hero flower pass draws through a look-at camera in the tree's frame, which cannot carry a turned tree; the leaves and wood, which are the forest's shared passes, do.
+- **Reach, not distance to the eye.** A tree within `length + crown radius` of a falling one is Hero-ranked ahead of the nearest tree for as long as the fall lasts. The cost is bounded by the trees one crown can reach.
+- **`fellTree` counts the years the tree will not grow as shown**, so a valley felled while it grows still reaches maturity; a Hero the page was waiting for is answered from the worker's session as it last grew.
+- **The cut face leaves the wood shader after every screen derivative.** Chrome's compiler refuses a derivative after a branch that differs between pixels; naga and every native test accept it. Found by compiling the shipped modules in headless Chromium (`tint-compile.mjs`); a unit test now holds the order.
+
+## Open
+
+- **No page calls the API yet.** Click-to-fell, the per-frame `stepFelling`, and the HUD are not wired in `apps/landscape/landscape.tsx`, so G2's browser test of the neighbour's deflection does not exist; the Rust tests stand for it (`RESULT.md`).
+- **The live harness proof is `inconclusive`.** Neither MergeFoundry's session browser (`requestAdapter()` is null) nor headless Chromium (software adapter only) has a hardware WebGPU adapter on this host, so `landscape.html` was not seen drawing this change. What stands in: every native GPU suite on the RTX 3080, and every shipped WGSL module compiled by Chromium's own compiler.
+- **The far wood's shadow at the hinge.** Shadow and mirror passes draw the baked far wood, which has no cut: a triangle that crosses the cut plane stretches from stump to log in the shadow map while the tree turns. Not seen in the stills; a cut in the far mesh would need a rebuild the spec forbids.
+- **Falling through.** The fall presses on its neighbours but is not stopped by them: a tree felled straight at another passes through its trunk. Lodging against a neighbour is a different motion.
+- **A tree that keeps growing after it is cut** keeps its fall (`pose_fell` after a replace) with the envelope it was cut with. `ForestGrowth.fellTree` stops the growth, so the page does not reach this.
+
+## Evidence
+
+`.flow/evidence/forest-physical-felling/RESULT.md`, `felling-sheet.jpg` (and the four stills beside it), `tint-compile.mjs`, `FRICTION.md`.
