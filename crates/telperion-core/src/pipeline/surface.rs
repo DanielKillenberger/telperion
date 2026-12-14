@@ -53,7 +53,7 @@ pub(crate) use curve::{curve, traced_with};
 pub use curve::{
     Budget, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun, Demand, PackedPoint,
     Tessellation, Viewer, CLUSTER, CLUSTER_WORDS, LEVELS, POINT_WORDS, RIBBON, SCALES,
-    SECTION_FLOATS,
+    SECTION_FLOATS, STROKE,
 };
 #[cfg(feature = "geometry")]
 use rings::Resweep;

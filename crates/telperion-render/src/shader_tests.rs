@@ -229,3 +229,16 @@ fn every_shader_passes_tint() {
     std::fs::remove_dir_all(&dir).unwrap();
     assert!(failed.is_empty(), "Tint refuses:\n{}", failed.join("\n"));
 }
+
+/// The stroke's four numbers are the CPU reference's: `ribbon_width` and
+/// `Curve::tessellate` draw one footprint.
+#[test]
+fn the_ribbon_stroke_is_the_cpu_references() {
+    let [thin, wide, from, at] = telperion_core::surface::STROKE;
+    let line = format!("const STROKE: vec4f = vec4f({thin:?}, {wide:?}, {from:?}, {at:?});");
+    let source = include_str!("shaders/ribbon.wgsl");
+    assert!(source.contains(&line), "{line}");
+    // No width is written beside them.
+    let body = source.split("fn ribbon_width").nth(1).unwrap();
+    assert!(!body.contains("0.46") && !body.contains("0.54"));
+}

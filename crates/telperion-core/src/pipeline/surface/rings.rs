@@ -387,7 +387,14 @@ impl Scratch {
         } else {
             seed(at.tree, at.paths, &at.paths.runs[path_id])
         };
-        frames(&self.samples, &mut self.directions, &mut self.frame, seed);
+        let straight = |i: usize| at.paths.straight_into(path_id, i);
+        frames(
+            &self.samples,
+            &mut self.directions,
+            &mut self.frame,
+            seed,
+            straight,
+        );
         if at.is_root(path_id) {
             // A tight downward bend swings the crest much farther than its axis.
             // Lay bark over the longer of the two chords, keeping the centreline

@@ -520,3 +520,144 @@ fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
         assert!((mesh.radii[k] - 0.05).abs() < 1e-6);
     }
 }
+
+/// The 4x pattern every WebGPU device samples.
+const SAMPLES: [(f64, f64); 4] = [
+    (0.375, 0.125),
+    (0.875, 0.375),
+    (0.125, 0.625),
+    (0.625, 0.875),
+];
+
+/// The most of a pixel's four samples a stroke of `half` pixels fills in
+/// any one pixel across it, at its worst along lines of every slope and
+/// offset.
+fn least_core(half: f64) -> usize {
+    let mut least = 4;
+    for slope in -90..=90 {
+        let (sin, cos) = (f64::from(slope) * 0.5).to_radians().sin_cos();
+        for offset in 0..32 {
+            let offset = f64::from(offset) / 32.0 + 0.013;
+            for x in 0..64 {
+                let centre = (offset + sin / cos * (f64::from(x) + 0.5)).floor() as i32;
+                let core = (centre - 2..=centre + 2)
+                    .map(|y| {
+                        let inside = |&&(sx, sy): &&(f64, f64)| {
+                            let (px, py) = (f64::from(x) + sx, f64::from(y) + sy - offset);
+                            (py * cos - px * sin).abs() <= half
+                        };
+                        SAMPLES.iter().filter(inside).count()
+                    })
+                    .max()
+                    .unwrap();
+                least = least.min(core);
+            }
+        }
+    }
+    least
+}
+
+/// The most pixels of one row a stroke of `half` pixels touches a sample
+/// in, up a shoot as steep as twig_coverage.rs draws, at every offset.
+fn most_across(half: f64) -> usize {
+    let lean = 0.12;
+    let mut most = 0;
+    for offset in 0..200 {
+        let offset = 3.0 + f64::from(offset) / 200.0;
+        for row in 0..40 {
+            let touched = |&x: &i32| {
+                SAMPLES.iter().any(|&(sx, sy)| {
+                    let (px, py) = (f64::from(x) + sx, f64::from(row) + sy);
+                    (px - lean * py - offset).abs() / lean.hypot(1.0) <= half
+                })
+            };
+            most = most.max((-3..12).filter(touched).count());
+        }
+    }
+    most
+}
+
+/// A near view's stroke keeps a core along a line of any slope, where the
+/// thin stroke left pixels with one sample in four, the beads of a shoot
+/// against the sky; and it is still two pixels wide at most, which the
+/// renderer's twig_coverage.rs holds on the GPU.
+#[test]
+fn a_near_stroke_fills_two_samples_of_a_pixel_all_along() {
+    let [thin, wide, ..] = super::STROKE;
+    assert_eq!(least_core(thin), 1);
+    assert_eq!(least_core(wide), 2);
+    assert_eq!(most_across(thin), 2);
+    assert_eq!(most_across(wide), 2);
+    assert_eq!(most_across(wide + 0.1), 3);
+}
+
+/// The stroke widens only as the view nears. Wood of any radius keeps the
+/// width it had while a whole tree is in the frame, and no stroke stands
+/// for more wood, in metres, for being nearer.
+#[test]
+fn the_wider_stroke_leaves_far_wood_as_it_was() {
+    let [thin, wide, from, at] = super::STROKE;
+    let mut last = (0.0, f64::INFINITY);
+    for step in 1..=400 {
+        let pixels = f64::from(step);
+        let half = super::stroke(pixels);
+        if pixels <= from {
+            assert_eq!(half, thin);
+        }
+        if pixels >= at {
+            assert_eq!(half, wide);
+        }
+        assert!(half >= last.0 && half / pixels < last.1, "at {pixels} px/m");
+        last = (half, half / pixels);
+    }
+}
+
+/// A ribbon's edges stand the stroke's half-width off its axis in a
+/// perspective view, and its radius in an orthographic one.
+#[test]
+fn a_ribbons_edges_stand_at_the_stroke() {
+    let point = |x: f64| CurvePoint {
+        centre: Vec3::new(x, 0.0, 0.0),
+        radius: 0.0004,
+        along: x,
+        normal: Vec3::Y,
+        binormal: Vec3::Z,
+    };
+    let run = CurveRun {
+        first: 0,
+        count: 2,
+        trunk: false,
+        root: false,
+        parent: u32::MAX,
+        section: None,
+        largest_radius: 0.0004,
+    };
+    let curve = Curve::of_runs(vec![point(-0.05), point(0.05)], vec![run]);
+    for (distance, orthographic) in [(0.5, false), (1.0, false), (8.0, false), (1.0, true)] {
+        let viewer = Viewer {
+            eye: Vec3::new(0.0, 0.0, distance),
+            forward: Vec3::new(0.0, 0.0, -1.0),
+            pixels_per_metre: PIXELS,
+            near: 0.005,
+            orthographic,
+            planes: None,
+        };
+        let t = curve.tessellate(&viewer, 0.5, None).unwrap();
+        assert!(!t.ribbons.is_empty());
+        let pixels = viewer.pixels_at(Vec3::ZERO);
+        let seen = 0.0004 * pixels;
+        let expected = if orthographic {
+            0.0004
+        } else {
+            super::stroke(pixels).max(seen) / pixels
+        };
+        let widest = (t.positions.chunks(3))
+            .map(|p| f64::from(p[1]).abs())
+            .fold(0.0, f64::max);
+        // A point off the axis of the view is a little further than its depth.
+        assert!(
+            (widest / expected - 1.0).abs() < 0.02,
+            "{distance} m: {widest} m for {expected} m"
+        );
+    }
+}
