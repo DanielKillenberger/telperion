@@ -4,7 +4,7 @@ Evidence for [shared-hdr-agx-and-sky-ibl](../../specs/shared-hdr-agx-and-sky-ibl
 
 ## Stills
 
-`capture.sh <bin-dir> <out-dir>` drew every still at 1920×1080 from the `headless` and `forest_grove` examples of each commit: the Studio trees at seed 7, the grove at the eight seeds its example fixes (11 to 88). The base's `forest_grove` draws its stills at 1280×720 only, so the base's binaries were built in a second checkout with this branch's `--size` flag added to that example and nothing else changed. The after stills and timings are of the branch as it stands after review round 1. Every before and after still was viewed, singly or in its sheet.
+`capture.sh <bin-dir> <out-dir>` drew every still at 1920×1080 from the `headless` and `forest_grove` examples of each commit: the Studio trees at seed 7, the grove at the eight seeds its example fixes (11 to 88). The base's `forest_grove` draws its stills at 1280×720 only, so the base's binaries were built in a second checkout with this branch's `--size` flag added to that example and nothing else changed. The after stills and timings are of the branch as it stands after review round 3 (`1f3afe51c`). Every before and after still was viewed, singly or in its sheet.
 
 - `studio-before-after.jpg`: Oregon white oak, Yoshino cherry, Japanese maple, Scots pine, before on the left.
 - `forest-before-after.jpg`: the 8-tree grove, establishing and wide views.
@@ -36,7 +36,7 @@ Vegetation p50 in milliseconds, 120 measured frames, 4 samples a pixel. The pair
 | close, hero birch | 1.240 | 1.526 | +0.286 |
 | close, hero spruce | 2.077 | 2.311 | +0.234 |
 
-Every Studio delta is under the 0.6 ms the spec allows; the per-sample tone pass of round 3 is 0.08 to 0.12 ms of each. The sky light's bake costs p50 0.138 ms, max 0.140 ms over 32 bakes, the same in three runs (`ibl::tests::the_bake_costs_under_150_microseconds`, run with `--ignored`; 0.127 ms before review round 1 split the sky's light from the ground's), and runs only when the row's sky, ground, sun, glow or valley sky changes: the haze's distance bakes nothing.
+Every Studio delta is under the 0.6 ms the spec allows. Toning each sample, round 3's change, is 0.05 to 0.12 ms of a Studio delta and 0.11 to 0.13 ms of a grove's, read against the same tables as round 2 left them (oak 0.688, cherry 1.013, maple 1.753, pine 1.958). The sky light's bake costs p50 0.138 ms, max 0.140 ms over 32 bakes, the same in three runs (`ibl::tests::the_bake_costs_under_150_microseconds`, run with `--ignored`; 0.127 ms before review round 1 split the sky's light from the ground's), and runs only when the row's sky, ground, sun, glow or valley sky changes: the haze's distance bakes nothing.
 
 Memory: the float picture is 8 bytes a texel at each sample count plus two quarter-size glow textures, 81.1 MiB at 1920×1080 and four samples, reported as `post` in `ForestRenderer::gpu_bytes`. At more than one sample the tone pass writes the caller's own multisampled colour target, as the lit passes did on the base.
 
