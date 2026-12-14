@@ -91,4 +91,20 @@ it("restores history specimens via restoreParams with genuine citations and leav
   expect(prompt).not.toHaveBeenCalled();
   const { steps, head } = fit.live();
   expect(uncited(steps[head])).toContain("/traits/wood/" + woodKey);
+
+  // Restoring an official library tree with identical family/preset does not collapse onto a built-in step.
+  const libraryEntry: GrowerParams = {
+    ...structuredClone(OPENING_PARAMS),
+    library: {
+      name: "European beech",
+      author: "Telperion",
+      licence: "CC0",
+      provenance: { notes: "Official seed", sources: [], citations: {} },
+    },
+  };
+  const fitLib = session(libraryEntry);
+  expect(fitLib.setParams(structuredClone(OPENING_PARAMS))).toBe(true);
+  expect(fitLib.live().steps[fitLib.live().head].params.library).toBeUndefined();
+  expect(fitLib.restoreParams(structuredClone(libraryEntry))).toBe(true);
+  expect(fitLib.live().steps[fitLib.live().head].params.library).toEqual(libraryEntry.library);
 });

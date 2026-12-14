@@ -172,9 +172,23 @@ describe("Studio URL router encode/decode round-trips", () => {
       expect(roundTripped.family.age).toBe(original.family.age);
     }
 
-    // Non-default weights near 0.5 are never silently dropped.
+    // Non-default weights near 0.5 are never silently dropped (including exact boundary shifts).
     const nearHalf = decodeRoute("/blend", "?w=0.5005,0.4995");
     expect(encodeRoute(nearHalf.route)).toContain("w=0.5005%2C0.4995");
+
+    const willowNearHalf = decodeRoute("/blend", "?a=weeping-willow&w=0.4999999999,0.5000000001");
+    expect(willowNearHalf.route.mode).toBe("blend");
+    if (willowNearHalf.route.mode === "blend") {
+      const encodedWillow = encodeRoute(willowNearHalf.route);
+      expect(encodedWillow).toContain("w=0.4999999999%2C0.5000000001");
+      const willowPlane = space(["weeping-willow", "norway-spruce"]);
+      const origAge = blend(willowPlane, willowNearHalf.route.weights, 1).family.age;
+      const reloadedWillow = parseEncoded(encodedWillow);
+      expect(reloadedWillow.route.mode).toBe("blend");
+      if (reloadedWillow.route.mode === "blend") {
+        expect(blend(willowPlane, reloadedWillow.route.weights, 1).family.age).toBe(origAge);
+      }
+    }
   });
 
   it("accepts /tree/<preset-id>/blend as Blend mode seeded with corner A", () => {

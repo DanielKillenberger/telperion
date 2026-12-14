@@ -7,7 +7,7 @@
  * a dial, a preset or reset that moves them off both says so.
  * ------------------------------------------------------------------ */
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { PRESETS, type TreePreset } from "telperion";
 import { Icon } from "./Dock";
@@ -28,17 +28,25 @@ export interface LookState {
  *  look's own seed. */
 export function useLook(
   apply: (params: GrowerParams) => void,
-  routeLook?: { name: string | null; species: string | null; explicitSeed: number | null; onLoaded?: (found: Opened) => void },
+  routeLook?: {
+    name: string | null;
+    species: string | null;
+    explicitSeed: number | null;
+    onLoaded?: (found: Opened) => void;
+    onFailed?: () => void;
+  },
 ): LookState {
   const [opened, setOpened] = useState<Opened | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const lookName = routeLook ? routeLook.name : new URLSearchParams(window.location.search).get("look");
   const lookSpecies = routeLook ? routeLook.species : new URLSearchParams(window.location.search).get("species");
-  const explicitSeed = routeLook
+  const explicitSeedRef = useRef<number | null>(null);
+  explicitSeedRef.current = routeLook
     ? routeLook.explicitSeed
     : normalizeSeed(new URLSearchParams(window.location.search).get("seed") ?? "");
-  const onLoaded = routeLook?.onLoaded;
+  const callbacksRef = useRef({ apply, onLoaded: routeLook?.onLoaded, onFailed: routeLook?.onFailed });
+  callbacksRef.current = { apply, onLoaded: routeLook?.onLoaded, onFailed: routeLook?.onFailed };
 
   useEffect(() => {
     if (lookName === null) {
@@ -49,14 +57,18 @@ export function useLook(
     fetchLook(lookName, lookSpecies).then(found => {
       if (cancelled) return;
       setOpened(found);
-      if (onLoaded) {
-        onLoaded(found);
+      if (callbacksRef.current.onLoaded) {
+        callbacksRef.current.onLoaded(found);
       } else {
-        apply({ ...found.look, seed: explicitSeed ?? found.look.seed });
+        callbacksRef.current.apply({ ...found.look, seed: explicitSeedRef.current ?? found.look.seed });
       }
-    }, (failed: unknown) => { if (!cancelled) setError(failed instanceof Error ? failed.message : String(failed)); });
+    }, (failed: unknown) => {
+      if (cancelled) return;
+      setError(failed instanceof Error ? failed.message : String(failed));
+      callbacksRef.current.onFailed?.();
+    });
     return () => { cancelled = true; };
-  }, [apply, lookName, lookSpecies, explicitSeed, onLoaded]);
+  }, [lookName, lookSpecies]);
 
   return { opened, error, dismiss: () => setError(null) };
 }

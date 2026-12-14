@@ -173,7 +173,7 @@ function formatWeights(weights: readonly number[]): string {
 }
 
 function isDefaultTwoWeights(weights: readonly number[]): boolean {
-  return weights.length === 2 && Math.abs(weights[0] - 0.5) < 1e-9 && Math.abs(weights[1] - 0.5) < 1e-9;
+  return weights.length === 2 && weights[0] === 0.5 && weights[1] === 0.5;
 }
 
 function extractOverrides(query: URLSearchParams): Record<string, string> {

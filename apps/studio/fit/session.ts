@@ -173,7 +173,8 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
     for (let i = steps.length - 1; i >= 0; i--) {
       const step = steps[i];
       if (difference(toFamily(step.params), target) === null &&
-          difference(step.params.preset, next.preset) === null) {
+          difference(step.params.preset, next.preset) === null &&
+          difference(step.params.library ?? null, next.library ?? null) === null) {
         setError("");
         commit(step);
         return true;

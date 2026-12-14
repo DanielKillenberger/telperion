@@ -306,12 +306,17 @@ export function GrowerDev() {
       restoreLook({ ...found.look, seed: lookExplicitSeed ?? found.look.seed });
     }
   }, [lookExplicitSeed, lookSpecies, restoreLook]);
+  const onLookFailed = useCallback(() => {
+    pendingLookRequestRef.current = null;
+    setBaselineRev(n => n + 1);
+  }, []);
   const lookConfig = useMemo(() => ({
     name: lookName,
     species: lookSpecies,
     explicitSeed: lookExplicitSeed,
     onLoaded: onLookLoaded,
-  }), [lookName, lookSpecies, lookExplicitSeed, onLookLoaded]);
+    onFailed: onLookFailed,
+  }), [lookName, lookSpecies, lookExplicitSeed, onLookLoaded, onLookFailed]);
   const look = useLook(applyLook, lookConfig);
   useEffect(() => {
     if (!communityId || loadedCommunityRef.current === communityId) return;
@@ -330,7 +335,12 @@ export function GrowerDev() {
       } else {
         restoreLook(result.params);
       }
-    }, error => { if (!task.signal.aborted) setLinkError(error.message); });
+    }, error => {
+      if (task.signal.aborted) return;
+      pendingCommunityRequestRef.current = null;
+      setBaselineRev(n => n + 1);
+      setLinkError(error.message);
+    });
     return () => task.abort();
   }, [restoreLook, communityId]);
   /* Which view of the same tree is drawn. A view is a way of looking at
@@ -700,8 +710,8 @@ export function GrowerDev() {
   }), [edited, tab, view, routeWind, colliders.enabled, mobile, open, communityId, lookName, lookSpecies, activeLookBaseline, explorer.ids, explorer.weights, two.asked]);
 
   const waitingForBaseline =
-    (communityId !== null && communityBaselineRef.current?.id !== communityId) ||
-    (lookName !== null && lookBaselineRef.current?.name !== lookName);
+    route.mode === "tree" &&
+    (pendingCommunityRequestRef.current !== null || pendingLookRequestRef.current !== null);
 
   const currentRouteUrl = useMemo(() => {
     const base = communityId && communityBaselineRef.current?.id === communityId
