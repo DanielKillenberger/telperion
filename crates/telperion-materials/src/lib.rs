@@ -79,6 +79,7 @@ mod tests {
             "leaf_alpha_eval",
             "leaf_pigment",
             "cuticle_glint",
+            "leaf_transmittance_albedo",
             "leaf_scatter",
             "volumetric_sky_occlusion",
         ] {

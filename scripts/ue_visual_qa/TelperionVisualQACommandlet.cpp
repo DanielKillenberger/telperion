@@ -58,7 +58,9 @@ namespace
         Mat->TwoSided = false;
 
         auto* ColorExpr = NewObject<UMaterialExpressionConstant3Vector>(Mat);
-        ColorExpr->Constant = FLinearColor(0.30f, 0.30f, 0.31f, 1.0f);
+        // Realistic neutral matte daylight ground (~0.18 linear, matching WebGPU Studio's neutral ground)
+        // so shadows read cleanly without blowing out sunlit ground or crushing bark/foliage by contrast.
+        ColorExpr->Constant = FLinearColor(0.175f, 0.175f, 0.180f, 1.0f);
         Mat->GetExpressionCollection().AddExpression(ColorExpr);
         ColorExpr->Material = Mat;
 
@@ -68,7 +70,7 @@ namespace
         RoughExpr->Material = Mat;
 
         auto* SpecExpr = NewObject<UMaterialExpressionConstant>(Mat);
-        SpecExpr->R = 0.08f;
+        SpecExpr->R = 0.06f;
         Mat->GetExpressionCollection().AddExpression(SpecExpr);
         SpecExpr->Material = Mat;
 
@@ -381,13 +383,14 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     const FRotator SunRot(-30.0f, 140.0f, 0.0f);
     ADirectionalLight* SunActor = World->SpawnActorDeferred<ADirectionalLight>(
         ADirectionalLight::StaticClass(), FTransform(SunRot, FVector(0.0f, 0.0f, 1500.0f)));
+    UDirectionalLightComponent* SunComp = SunActor ? Cast<UDirectionalLightComponent>(SunActor->GetLightComponent()) : nullptr;
+    FRotator ActualSunRot = SunRot;
     if (SunActor)
     {
-        UDirectionalLightComponent* SunComp = Cast<UDirectionalLightComponent>(SunActor->GetLightComponent());
         if (SunComp)
         {
             SunComp->SetMobility(EComponentMobility::Movable);
-            SunComp->SetIntensity(5.5f);
+            SunComp->SetIntensity(5.6f);
             SunComp->SetLightColor(FLinearColor(1.0f, 0.96f, 0.90f));
             SunComp->SetCastShadows(true);
             SunComp->CastDynamicShadows = true;
@@ -399,6 +402,32 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             SunComp->ShadowSlopeBias = 0.35f;
         }
         SunActor->FinishSpawning(FTransform(SunRot, FVector(0.0f, 0.0f, 1500.0f)));
+        // UE 5.9's ADirectionalLight constructor initializes a -46 deg relative pitch on its root
+        // component, and SpawnActorDeferred defaults to MultiplyWithRoot (composing -46 + -30 = -76 deg
+        // overhead!). Explicitly reset actor + component world rotation right after FinishSpawning and
+        // BEFORE SkyLight warm-up so Oak 01-03, 04, and Maple 05-08 share identical 30-deg daylight.
+        SunActor->SetActorRotation(SunRot);
+        if (SunComp)
+        {
+            SunComp->SetWorldRotation(SunRot);
+            SunComp->MarkRenderStateDirty();
+            ActualSunRot = SunComp->GetComponentRotation().GetNormalized();
+            const FVector ActualSunFwd = SunComp->GetComponentQuat().GetForwardVector().GetSafeNormal();
+            UE_LOG(LogTelperionVisualQA, Display,
+                TEXT("DirectionalLight calibrated: desired=(P=%.2f Y=%.2f R=%.2f) actual=(P=%.2f Y=%.2f R=%.2f) fwd=(%.4f, %.4f, %.4f)"),
+                SunRot.Pitch, SunRot.Yaw, SunRot.Roll,
+                ActualSunRot.Pitch, ActualSunRot.Yaw, ActualSunRot.Roll,
+                ActualSunFwd.X, ActualSunFwd.Y, ActualSunFwd.Z);
+            if (FMath::Abs(FMath::FindDeltaAngleDegrees(ActualSunRot.Pitch, SunRot.Pitch)) > 0.5f ||
+                FMath::Abs(FMath::FindDeltaAngleDegrees(ActualSunRot.Yaw, SunRot.Yaw)) > 0.5f)
+            {
+                UE_LOG(LogTelperionVisualQA, Error,
+                    TEXT("DirectionalLight rotation mismatch after SetActorRotation: actual=(P=%.2f Y=%.2f) desired=(P=%.2f Y=%.2f)"),
+                    ActualSunRot.Pitch, ActualSunRot.Yaw, SunRot.Pitch, SunRot.Yaw);
+                TeardownWorld();
+                return 5;
+            }
+        }
     }
 
     ASkyAtmosphere* SkyAtmo = World->SpawnActor<ASkyAtmosphere>(FVector::ZeroVector, FRotator::ZeroRotator);
@@ -426,9 +455,9 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         // have populated the SkyAtmosphere LUTs.
         SkyComp->bRealTimeCapture = false;
         SkyComp->bLowerHemisphereIsBlack = false;
-        SkyComp->LowerHemisphereColor = FLinearColor(1.25f, 1.18f, 1.04f, 1.0f);
-        SkyComp->SetLightColor(FLinearColor(1.0f, 0.85f, 0.63f));
-        SkyComp->SetIntensity(2.10f);
+        SkyComp->LowerHemisphereColor = FLinearColor(1.75f, 1.65f, 1.46f, 1.0f);
+        SkyComp->SetLightColor(FLinearColor(1.0f, 0.90f, 0.76f));
+        SkyComp->SetIntensity(3.85f);
         SkyComp->SetCastShadows(false);
         SkyActor->FinishSpawning(FTransform(FVector(0.0f, 0.0f, 1500.0f)));
     }
@@ -558,7 +587,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     CapComp->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
     CapComp->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure = false;
     CapComp->PostProcessSettings.bOverride_AutoExposureBias = true;
-    CapComp->PostProcessSettings.AutoExposureBias = 0.50f;
+    CapComp->PostProcessSettings.AutoExposureBias = 0.65f;
     CapComp->PostProcessSettings.bOverride_VignetteIntensity = true;
     CapComp->PostProcessSettings.VignetteIntensity = 0.0f;
     CapComp->PostProcessSettings.bOverride_LocalExposureHighlightContrastScale = true;
@@ -567,6 +596,9 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     CapComp->PostProcessSettings.LocalExposureShadowContrastScale = 1.0f;
     CapComp->PostProcessSettings.bOverride_LocalExposureDetailStrength = true;
     CapComp->PostProcessSettings.LocalExposureDetailStrength = 1.0f;
+    // Soften ACES Filmic shadow toe (default 0.55 crushes deep crimson/bark shadows relative to WebGPU AgX).
+    CapComp->PostProcessSettings.bOverride_FilmToe = true;
+    CapComp->PostProcessSettings.FilmToe = 0.46f;
 
     // Helper to flush both the render thread and Vulkan GPU execution cleanly.
     auto WaitGpuIdle = []()
@@ -641,11 +673,13 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     const double CrownRadius = FMath::Max(FMath::Max(TreeBox.GetExtent().X, TreeBox.GetExtent().Y), 150.0);
     const FVector TreeCenterXY(TreeBox.GetCenter().X, TreeBox.GetCenter().Y, 0.0);
 
-    const FVector SunRayDir = SunRot.Vector().GetSafeNormal();
+    const FVector SunRayDir = SunComp
+        ? SunComp->GetComponentQuat().GetForwardVector().GetSafeNormal()
+        : SunRot.Vector().GetSafeNormal();
     const FVector ShadowDirXY = FVector(SunRayDir.X, SunRayDir.Y, 0.0).GetSafeNormal();
     const FVector SunSideXY = -ShadowDirXY;
     const FVector SidePerpXY(-ShadowDirXY.Y, ShadowDirXY.X, 0.0);
-    const double SunElevRad = FMath::DegreesToRadians(30.0);
+    const double SunElevRad = FMath::Asin(FMath::Clamp(-SunRayDir.Z, 0.05, 0.99));
     const double ShadowLen = TreeHeight / FMath::Tan(SunElevRad);
 
     auto CaptureShot = [&](const FVector& CamLoc, const FVector& LookAt, float FovDeg, const FString& FileName, bool bStepWorld) -> bool
@@ -752,6 +786,52 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     const FVector Shot4Dir = (SunSideXY * 0.68 + SidePerpXY * 0.73).GetSafeNormal();
     const FVector Shot4Loc = BestClusterTarget + Shot4Dir * 82.0 + FVector(0.0, 0.0, 10.0);
 
+    // Project the unobstructed lower Oak trunk core (radius shrunk to 60% so every pixel inside the
+    // projected box lies strictly on trunk bark, zero ground background leakage) into Shot 1 screen space.
+    int32 Shot1TrunkX0 = -1, Shot1TrunkY0 = -1, Shot1TrunkX1 = -1, Shot1TrunkY1 = -1;
+    {
+        const FRotator Shot1Rot = (Shot1Target - Shot1Loc).Rotation();
+        const FRotationMatrix CamMat(Shot1Rot);
+        const FVector CamFwd = CamMat.GetUnitAxis(EAxis::X);
+        const FVector CamRight = CamMat.GetUnitAxis(EAxis::Y);
+        const FVector CamUp = CamMat.GetUnitAxis(EAxis::Z);
+        const double TanHalfX = FMath::Tan(FMath::DegreesToRadians(52.0 * 0.5));
+        const double TanHalfY = TanHalfX * (static_cast<double>(Height) / static_cast<double>(Width));
+        const double CoreR = FMath::Max(TrunkRadiusCm * 0.55, 8.0);
+        const double ZLo = FMath::Clamp(TreeHeight * 0.035, 25.0, 55.0);
+        const double ZHi = FMath::Clamp(TreeHeight * 0.165, 110.0, 210.0);
+        double MinPx = 1e9, MaxPx = -1e9, MinPy = 1e9, MaxPy = -1e9;
+        const FVector Corners[4] = {
+            FVector(TrunkAxisXY.X, TrunkAxisXY.Y, ZLo) - CamRight * CoreR,
+            FVector(TrunkAxisXY.X, TrunkAxisXY.Y, ZLo) + CamRight * CoreR,
+            FVector(TrunkAxisXY.X, TrunkAxisXY.Y, ZHi) - CamRight * CoreR,
+            FVector(TrunkAxisXY.X, TrunkAxisXY.Y, ZHi) + CamRight * CoreR,
+        };
+        for (const FVector& Pt : Corners)
+        {
+            const FVector Rel = Pt - Shot1Loc;
+            const double Depth = FVector::DotProduct(Rel, CamFwd);
+            if (Depth > 1.0)
+            {
+                const double NdcX = FVector::DotProduct(Rel, CamRight) / (Depth * TanHalfX);
+                const double NdcY = FVector::DotProduct(Rel, CamUp) / (Depth * TanHalfY);
+                const double Px = (0.5 + 0.5 * NdcX) * static_cast<double>(Width);
+                const double Py = (0.5 - 0.5 * NdcY) * static_cast<double>(Height);
+                MinPx = FMath::Min(MinPx, Px);
+                MaxPx = FMath::Max(MaxPx, Px);
+                MinPy = FMath::Min(MinPy, Py);
+                MaxPy = FMath::Max(MaxPy, Py);
+            }
+        }
+        if (MinPx < MaxPx && MinPy < MaxPy)
+        {
+            Shot1TrunkX0 = FMath::Clamp(FMath::FloorToInt(MinPx), 0, Width - 1);
+            Shot1TrunkX1 = FMath::Clamp(FMath::CeilToInt(MaxPx), 0, Width - 1);
+            Shot1TrunkY0 = FMath::Clamp(FMath::FloorToInt(MinPy), 0, Height - 1);
+            Shot1TrunkY1 = FMath::Clamp(FMath::CeilToInt(MaxPy), 0, Height - 1);
+        }
+    }
+
     bool bAllSaved = true;
     bAllSaved &= CaptureShot(Shot1Loc, Shot1Target, 52.0f, TEXT("01_full_tree_and_shadow.png"), true);
     // Freeze tree pose across 02 and 02b and keep LeafInstances visible in both so ONLY shadow casting changes.
@@ -769,19 +849,22 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     LeafComp->MarkRenderStateDirty();
 
     bAllSaved &= CaptureShot(Shot3Loc, Shot3Target, 36.0f, TEXT("03_bark_macro_closeup.png"), false);
-    // Shot 3b: Same bark close-up camera with sun rotated by +95 deg yaw to prove directional POM horizon self-shadowing responds to sunlight direction.
+    // Shot 3b: Same bark close-up camera with sun rotated by +95 deg yaw (preserving exact -30 deg pitch)
+    // to prove directional POM horizon self-shadowing responds cleanly to sunlight azimuth.
     if (SunActor)
     {
-        const FRotator RotatedSun(-22.0f, 235.0f, 0.0f);
+        const FRotator RotatedSun(SunRot.Pitch, FRotator::NormalizeAxis(SunRot.Yaw + 95.0f), 0.0f);
         SunActor->SetActorRotation(RotatedSun);
-        if (UDirectionalLightComponent* SunComp = Cast<UDirectionalLightComponent>(SunActor->GetLightComponent()))
+        if (SunComp)
         {
+            SunComp->SetWorldRotation(RotatedSun);
             SunComp->MarkRenderStateDirty();
         }
         bAllSaved &= CaptureShot(Shot3Loc, Shot3Target, 36.0f, TEXT("03b_bark_rotated_sun.png"), false);
         SunActor->SetActorRotation(SunRot);
-        if (UDirectionalLightComponent* SunComp = Cast<UDirectionalLightComponent>(SunActor->GetLightComponent()))
+        if (SunComp)
         {
+            SunComp->SetWorldRotation(SunRot);
             SunComp->MarkRenderStateDirty();
         }
     }
@@ -922,7 +1005,8 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
                 const FVector ToCenterXY = (MCenterXY - FVector(MClusterTarget.X, MClusterTarget.Y, 0.0)).GetSafeNormal();
                 MClusterTarget += ToCenterXY * 18.0;
             }
-            const FVector MShot6Loc = MClusterTarget + Shot4Dir * 44.0 + FVector(0.0, 0.0, 6.0);
+            const FVector MShot6Dir = (SunSideXY * 0.85 + SidePerpXY * 0.52).GetSafeNormal();
+            const FVector MShot6Loc = MClusterTarget + MShot6Dir * 44.0 + FVector(0.0, 0.0, 22.0);
             bAllSaved &= CaptureShot(MShot6Loc, MClusterTarget, 40.0f, TEXT("06_maple_leaf_closeup.png"), false);
 
             // Shot 8: Tight sunlit macro close-up of the Japanese Maple lower trunk (smooth grey-brown bark parity).
@@ -986,7 +1070,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             // Measure Japanese Maple GPU FPS over 60 continuous GPU-synced frames.
             CapActor->SetActorLocationAndRotation(MShot1Loc, (MShot1Target - MShot1Loc).Rotation());
             CapComp->FOVAngle = 50.0f;
-            for (int32 w = 0; w < 6; ++w)
+            for (int32 w = 0; w < 10; ++w)
             {
                 AdvanceWorldTick(1.0f / 60.0f);
                 CapComp->CaptureScene();
@@ -1016,6 +1100,9 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         TEXT("  \"age_years\": %d,\n")
         TEXT("  \"seed\": %d,\n")
         TEXT("  \"resolution\": [%d, %d],\n")
+        TEXT("  \"sun_pitch_deg\": %.2f,\n")
+        TEXT("  \"sun_yaw_deg\": %.2f,\n")
+        TEXT("  \"shot1_trunk_bbox_px\": [%d, %d, %d, %d],\n")
         TEXT("  \"wood_vertex_count\": %d,\n")
         TEXT("  \"wood_triangle_count\": %d,\n")
         TEXT("  \"leaf_instance_count\": %d,\n")
@@ -1047,6 +1134,12 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         Seed,
         Width,
         Height,
+        ActualSunRot.Pitch,
+        ActualSunRot.Yaw,
+        Shot1TrunkX0,
+        Shot1TrunkY0,
+        Shot1TrunkX1,
+        Shot1TrunkY1,
         WoodVerts,
         WoodTris,
         LeafCount,

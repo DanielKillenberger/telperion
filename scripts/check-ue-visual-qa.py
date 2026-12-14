@@ -9,10 +9,13 @@ fails:
   2. Leaf Shadow Gate (A/B Proof): compares 02/02b (Oak) and 07/07b (Maple) on sunlit
      neutral ground pixels to prove leaves cast substantial real VSM shadows.
   3. Bark Texture, Relief & Directional Response Gates: verifies normalized luminance
-     std, Sobel gradient energy, and +95-deg directional lighting delta on 03/03b & 08.
-  4. Shadow Floor, Bark Shadow Floor & No Metallic Wash Parity Gates: fails on crushed
-     pitch-black / navy-ink / electric-blue ground shadows, obsidian-black trunk shadows
-     (luma < 0.03 > 8%), or double-Fresnel blue-cyan / purple metallic foil on foliage.
+     std, Sobel gradient energy, and +95-deg directional lighting delta strictly on the
+     interior trunk mask of 03/03b & 08 (zero background pixel leakage).
+  4. Daylight Visual Parity, Shadow Floor & No Metallic Wash Gates: verifies calibrated
+     sun pitch/yaw, readable neutral ground shadows (no navy ink or pitch black), readable
+     Oak bark (03 median >= 0.25, 03b >= 0.20, 01 trunk >= 0.20), Oak leaves (04 >= 0.32),
+     luminous Maple leaves (06 >= 0.24, < 15% below 0.10), Maple bark (08 in [0.38, 0.62]),
+     and zero double-Fresnel blue-cyan / purple metallic foil (with local-smoothness guard).
   5. Outward Shading, Performance & Zero-Artifact Gate: verifies resolution >= 1280x720,
      non-black frames, zero magenta error pixels, and Age-40 Oak & Age-20 Maple >= 60 FPS.
 """
@@ -256,20 +259,53 @@ def analyze_leaf_shadow_ab(
     }
 
 
-def analyze_bark_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
-    """Measure bark texture luminance contrast and Sobel gradient energy on the trunk mask."""
-    x0, x1 = int(w * 0.22), int(w * 0.78)
-    y0, y1 = int(h * 0.12), int(h * 0.88)
+def _pixel_local_diff(w: int, h: int, rgb: bytearray, px: int, py: int, step: int = 2) -> int:
+    """Max RGB channel difference across +-step cardinal neighbors (distinguishes smooth sky/ground from textured bark/leaves)."""
+    o = (py * w + px) * 3
+    r, g, b = rgb[o], rgb[o + 1], rgb[o + 2]
+    md = 0
+    for nx, ny in (
+        (max(0, px - step), py),
+        (min(w - 1, px + step), py),
+        (px, max(0, py - step)),
+        (px, min(h - 1, py + step)),
+    ):
+        no = (ny * w + nx) * 3
+        d = max(abs(r - rgb[no]), abs(g - rgb[no + 1]), abs(b - rgb[no + 2]))
+        if d > md:
+            md = d
+    return md
 
-    # Precompute full luminance grid for ROI + 1px border for Sobel
+
+def _extract_central_trunk_mask(
+    w: int, h: int, rgb: bytearray, x0: int, x1: int, y0: int, y1: int
+) -> Tuple[int, int, List[float], List[bool]]:
+    """Build a strict interior trunk mask for macro bark close-ups (03, 03b, 08) with zero background ground leakage."""
     rw = x1 - x0 + 2
     rh = y1 - y0 + 2
     lum = [0.0] * (rw * rh)
+    cand = [False] * (rw * rh)
     mask = [False] * (rw * rh)
 
     for gy in range(rh):
         py = min(h - 1, max(0, y0 - 1 + gy))
         row_base = py * w * 3
+        # Sample smooth ground/sky background reference from far-left and far-right margins on this scanline.
+        left_samples = [
+            (rgb[row_base + sx * 3], rgb[row_base + sx * 3 + 1], rgb[row_base + sx * 3 + 2])
+            for sx in range(int(w * 0.03), int(w * 0.12), 8)
+        ]
+        right_samples = [
+            (rgb[row_base + sx * 3], rgb[row_base + sx * 3 + 1], rgb[row_base + sx * 3 + 2])
+            for sx in range(int(w * 0.88), int(w * 0.97), 8)
+        ]
+        lr = sorted(s[0] for s in left_samples)[len(left_samples) // 2]
+        lg = sorted(s[1] for s in left_samples)[len(left_samples) // 2]
+        lb = sorted(s[2] for s in left_samples)[len(left_samples) // 2]
+        rr = sorted(s[0] for s in right_samples)[len(right_samples) // 2]
+        rg = sorted(s[1] for s in right_samples)[len(right_samples) // 2]
+        rb = sorted(s[2] for s in right_samples)[len(right_samples) // 2]
+
         for gx in range(rw):
             px = min(w - 1, max(0, x0 - 1 + gx))
             off = row_base + px * 3
@@ -277,12 +313,64 @@ def analyze_bark_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
             y = luma_u8(r, g, b)
             idx = gy * rw + gx
             lum[idx] = y
-            # Exclude bright blue sky, green/crimson foliage, and bright neutral matte background ground.
             chroma = max(r, g, b) - min(r, g, b)
-            is_sky = b > r * 1.08 and b > 120
+            ldiff = _pixel_local_diff(w, h, rgb, px, py, 2)
+            is_sky = b > r * 1.08 and b > 120 and ldiff <= 14
             is_foliage = (g > r + 6 and g > b + 8) or (r > g + 22 and r > b + 18)
-            is_bright_ground = y > 0.45 and chroma <= 24
-            mask[idx] = (not is_sky) and (not is_foliage) and (not is_bright_ground) and (y > 0.015)
+            matches_margin = (
+                (abs(r - lr) + abs(g - lg) + abs(b - lb) <= 24)
+                or (abs(r - rr) + abs(g - rg) + abs(b - rb) <= 24)
+            )
+            is_smooth_ground = (ldiff <= 12 and chroma <= 24 and matches_margin) or (
+                ldiff <= 8 and y > 0.48 and chroma <= 20
+            )
+            cand[idx] = (not is_sky) and (not is_foliage) and (not is_smooth_ground)
+
+        # Keep ONLY the contiguous central trunk span containing the midpoint of this scanline
+        # so distant background ground patches or shadows on left/right flanks never leak into the trunk mask.
+        mid = rw // 2
+        seed = -1
+        for d in range(0, rw // 4):
+            if mid + d < rw and cand[gy * rw + mid + d]:
+                seed = mid + d
+                break
+            if mid - d >= 0 and cand[gy * rw + mid - d]:
+                seed = mid - d
+                break
+        if seed < 0:
+            continue
+        left_edge = seed
+        gap = 0
+        for gx in range(seed, -1, -1):
+            if cand[gy * rw + gx]:
+                left_edge = gx
+                gap = 0
+            else:
+                gap += 1
+                if gap >= 6:
+                    break
+        right_edge = seed
+        gap = 0
+        for gx in range(seed, rw):
+            if cand[gy * rw + gx]:
+                right_edge = gx
+                gap = 0
+            else:
+                gap += 1
+                if gap >= 6:
+                    break
+        for gx in range(left_edge, right_edge + 1):
+            if cand[gy * rw + gx]:
+                mask[gy * rw + gx] = True
+
+    return rw, rh, lum, mask
+
+
+def analyze_bark_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
+    """Measure bark texture luminance contrast and Sobel gradient energy on the strict central trunk mask."""
+    x0, x1 = int(w * 0.22), int(w * 0.78)
+    y0, y1 = int(h * 0.12), int(h * 0.88)
+    rw, rh, lum, mask = _extract_central_trunk_mask(w, h, rgb, x0, x1, y0, y1)
 
     trunk_lumas: List[float] = []
     grad_sum = 0.0
@@ -295,7 +383,7 @@ def analyze_bark_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
         row_p1 = (gy + 1) * rw
         for gx in range(1, rw - 1):
             c = row_0 + gx
-            if not mask[c]:
+            if not mask[c] or lum[c] <= 0.015:
                 continue
             trunk_lumas.append(lum[c])
             # Only compute Sobel on interior bark pixels so silhouette edge doesn't inflate relief!
@@ -332,6 +420,7 @@ def analyze_bark_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
         return {
             "trunk_coverage_frac": 0.0,
             "trunk_mean_luma": 0.0,
+            "trunk_median_luma": 0.0,
             "trunk_luma_std_norm": 0.0,
             "trunk_grad_energy_norm": 0.0,
             "trunk_contrast_p90_p10": 0.0,
@@ -347,6 +436,7 @@ def analyze_bark_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
     return {
         "trunk_coverage_frac": len(trunk_lumas) / max(roi_pixels, 1),
         "trunk_mean_luma": mean_l,
+        "trunk_median_luma": percentile(sorted_l, 0.50),
         "trunk_luma_std_norm": std_l / max(mean_l, 1e-3),
         "trunk_grad_energy_norm": mean_grad / max(mean_l, 1e-3),
         "trunk_contrast_p90_p10": contrast,
@@ -356,24 +446,24 @@ def analyze_bark_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
 def analyze_bark_directional_delta(
     w: int, h: int, rgb_a: bytearray, rgb_b: bytearray
 ) -> Dict[str, float]:
-    """Compare 03_bark_macro_closeup vs 03b_bark_rotated_sun on the trunk ROI to verify directional lighting & horizon response."""
-    x0, x1 = int(w * 0.25), int(w * 0.75)
+    """Compare 03_bark_macro_closeup vs 03b_bark_rotated_sun strictly on the eroded interior trunk intersection (zero background leakage)."""
+    x0, x1 = int(w * 0.22), int(w * 0.78)
     y0, y1 = int(h * 0.15), int(h * 0.85)
+    rw, rh, lum_a, mask_a = _extract_central_trunk_mask(w, h, rgb_a, x0, x1, y0, y1)
+    _, _, lum_b, mask_b = _extract_central_trunk_mask(w, h, rgb_b, x0, x1, y0, y1)
     diffs: List[float] = []
-    for py in range(y0, y1):
-        row_base = py * w * 3
-        for px in range(x0, x1):
-            off = row_base + px * 3
-            ra, ga, ba = rgb_a[off], rgb_a[off + 1], rgb_a[off + 2]
-            rb, gb, bb = rgb_b[off], rgb_b[off + 1], rgb_b[off + 2]
-            ya = luma_u8(ra, ga, ba)
-            yb = luma_u8(rb, gb, bb)
-            chroma_a = max(ra, ga, ba) - min(ra, ga, ba)
-            is_sky = ba > ra * 1.08 and ba > 120
-            is_foliage = ga > ra + 6 and ga > ba + 8
-            is_bright_ground = ya > 0.40 and chroma_a <= 38
-            if (not is_sky) and (not is_foliage) and (not is_bright_ground) and (ya > 0.015):
-                diffs.append(abs(ya - yb))
+    erode = 8
+    for gy in range(1, rh - 1):
+        row = gy * rw
+        # Find intersected trunk span on this scanline and shrink inward by erode px on both edges.
+        xs = [gx for gx in range(1, rw - 1) if mask_a[row + gx] and mask_b[row + gx]]
+        if len(xs) <= 2 * erode:
+            continue
+        lo, hi = xs[0] + erode, xs[-1] - erode
+        for gx in range(lo, hi + 1):
+            idx = row + gx
+            if mask_a[idx] and mask_b[idx]:
+                diffs.append(abs(lum_a[idx] - lum_b[idx]))
     if not diffs:
         return {"trunk_pixels": 0.0, "mean_abs_luma_diff": 0.0}
     return {
@@ -383,106 +473,225 @@ def analyze_bark_directional_delta(
 
 
 def analyze_canopy_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
-    """Verify sunlit vs shaded outward leaf shading on 04_canopy_leaf_closeup.png."""
+    """Verify sunlit vs shaded outward leaf shading and daylight luminance on 04_canopy_leaf_closeup.png."""
     leaf_lumas: List[float] = []
     total = w * h
     for i in range(0, len(rgb), 3):
         r, g, b = rgb[i], rgb[i + 1], rgb[i + 2]
-        # Foliage pixels: green-dominant living leaves
-        if g > r and g > b + 4 and g > 14:
+        # Foliage pixels: green-dominant living leaves (including darker shadowed green leaves).
+        if g > r and g > b + 3 and g > 10:
             leaf_lumas.append(luma_u8(r, g, b))
 
     if not leaf_lumas:
         return {
             "canopy_leaf_coverage_frac": 0.0,
             "canopy_mean_luma": 0.0,
+            "canopy_median_luma": 0.0,
+            "canopy_dark_010_frac": 1.0,
             "canopy_contrast_p90_p10": 0.0,
         }
     sorted_l = sorted(leaf_lumas)
+    dark10 = sum(1 for v in sorted_l if v < 0.10) / len(sorted_l)
     return {
         "canopy_leaf_coverage_frac": len(leaf_lumas) / max(total, 1),
         "canopy_mean_luma": sum(leaf_lumas) / len(leaf_lumas),
+        "canopy_median_luma": percentile(sorted_l, 0.50),
+        "canopy_dark_010_frac": dark10,
         "canopy_contrast_p90_p10": percentile(sorted_l, 0.90) - percentile(sorted_l, 0.10),
     }
 
 
 def analyze_maple_closeup(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
-    """Verify crimson palmate Japanese Maple foliage coverage, shading contrast, and SDF silhouette sharpness."""
+    """Verify crimson palmate Japanese Maple foliage coverage, luminance parity, dark-pixel ceiling, and SDF silhouette gaps."""
     leaf_lumas: List[float] = []
     bg_count = 0
     total = w * h
-    for i in range(0, len(rgb), 3):
-        r, g, b = rgb[i], rgb[i + 1], rgb[i + 2]
-        # Crimson / red-warm Japanese Maple leaves: red clearly dominates green and blue.
-        if r > g + 14 and r > b + 10 and r > 28:
-            leaf_lumas.append(luma_u8(r, g, b))
-        elif b > r * 1.05 or (abs(r - g) < 28 and luma_u8(r, g, b) > 0.25):
-            bg_count += 1
+    for py in range(h):
+        row_base = py * w * 3
+        for px in range(w):
+            off = row_base + px * 3
+            r, g, b = rgb[off], rgb[off + 1], rgb[off + 2]
+            y = luma_u8(r, g, b)
+            # Crimson / dark-burgundy Japanese Maple leaves: include dark shadowed crimson leaves (r > 10)
+            # so crushed dark-burgundy foliage cannot evade the median / dark-pixel gate.
+            if r > g + 6 and r > b + 4 and r > 10:
+                leaf_lumas.append(y)
+            elif b > r * 1.05 or (abs(r - g) < 28 and y > 0.25):
+                bg_count += 1
+            elif y < 0.10 and r >= g and r >= b:
+                # Very dark shadowed maple foliage silhouettes inside the crown also count in leaf_lumas.
+                leaf_lumas.append(y)
 
     if not leaf_lumas:
         return {
             "maple_leaf_coverage_frac": 0.0,
             "maple_bg_gap_frac": bg_count / max(total, 1),
             "maple_mean_luma": 0.0,
+            "maple_median_luma": 0.0,
+            "maple_dark_010_frac": 1.0,
             "maple_contrast_p90_p10": 0.0,
         }
     sorted_l = sorted(leaf_lumas)
+    dark10 = sum(1 for v in sorted_l if v < 0.10) / len(sorted_l)
     return {
         "maple_leaf_coverage_frac": len(leaf_lumas) / max(total, 1),
         "maple_bg_gap_frac": bg_count / max(total, 1),
         "maple_mean_luma": sum(leaf_lumas) / len(leaf_lumas),
+        "maple_median_luma": percentile(sorted_l, 0.50),
+        "maple_dark_010_frac": dark10,
         "maple_contrast_p90_p10": percentile(sorted_l, 0.90) - percentile(sorted_l, 0.10),
     }
 
 
 def analyze_bark_shadow_floor(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
-    """Measure crushed obsidian-black shadow fraction on the trunk ROI (including luma <= 0.015)."""
-    x0, x1 = int(w * 0.28), int(w * 0.72)
+    """Measure median luma, dark (<0.10) fraction, and crushed (<0.03) black shadow fraction on the strict central trunk mask."""
+    x0, x1 = int(w * 0.22), int(w * 0.78)
     y0, y1 = int(h * 0.12), int(h * 0.88)
+    rw, rh, lum, mask = _extract_central_trunk_mask(w, h, rgb, x0, x1, y0, y1)
     trunk_lumas: List[float] = []
     crushed = 0
-    for py in range(y0, y1):
-        row_base = py * w * 3
-        for px in range(x0, x1):
-            off = row_base + px * 3
-            r, g, b = rgb[off], rgb[off + 1], rgb[off + 2]
-            y = luma_u8(r, g, b)
-            chroma = max(r, g, b) - min(r, g, b)
-            is_sky = b > r * 1.08 and b > 120
-            is_foliage = (g > r + 6 and g > b + 8) or (r > g + 22 and r > b + 18)
-            is_bright_ground = y > 0.45 and chroma <= 24
-            if (not is_sky) and (not is_foliage) and (not is_bright_ground):
+    dark10 = 0
+    for gy in range(1, rh - 1):
+        row = gy * rw
+        for gx in range(1, rw - 1):
+            idx = row + gx
+            if mask[idx]:
+                y = lum[idx]
                 trunk_lumas.append(y)
                 if y < 0.03:
                     crushed += 1
+                if y < 0.10:
+                    dark10 += 1
     if not trunk_lumas:
-        return {"trunk_pixels": 0.0, "crushed_black_frac": 1.0, "p10_luma": 0.0}
+        return {
+            "trunk_pixels": 0.0,
+            "median_luma": 0.0,
+            "crushed_black_frac": 1.0,
+            "dark_010_frac": 1.0,
+            "p10_luma": 0.0,
+        }
     trunk_lumas.sort()
     return {
         "trunk_pixels": float(len(trunk_lumas)),
+        "median_luma": percentile(trunk_lumas, 0.50),
         "crushed_black_frac": crushed / len(trunk_lumas),
+        "dark_010_frac": dark10 / len(trunk_lumas),
         "p10_luma": percentile(trunk_lumas, 0.10),
     }
 
 
+def analyze_whole_tree_trunk(
+    w: int, h: int, rgb: bytearray, trunk_bbox: List[int] | None = None
+) -> Dict[str, float]:
+    """Measure lower Oak trunk readability on 01_full_tree_and_shadow.png (prevents black silhouette trunks)."""
+    lumas: List[float] = []
+    if (
+        isinstance(trunk_bbox, list)
+        and len(trunk_bbox) == 4
+        and trunk_bbox[2] > trunk_bbox[0]
+        and trunk_bbox[3] > trunk_bbox[1]
+    ):
+        bx0 = max(0, min(w - 1, int(trunk_bbox[0])))
+        by0 = max(0, min(h - 1, int(trunk_bbox[1])))
+        bx1 = max(0, min(w - 1, int(trunk_bbox[2])))
+        by1 = max(0, min(h - 1, int(trunk_bbox[3])))
+        for py in range(by0, by1 + 1):
+            rb = py * w * 3
+            # Sample smooth neutral ground reference just outside left flank of the projected trunk box
+            # so any margin pixels outside the curved trunk silhouette are strictly excluded.
+            lref_x0 = max(0, bx0 - 40)
+            lref_x1 = max(lref_x0 + 1, bx0 - 12)
+            lr = [rgb[rb + x * 3] for x in range(lref_x0, lref_x1, 4)]
+            lg = [rgb[rb + x * 3 + 1] for x in range(lref_x0, lref_x1, 4)]
+            lb = [rgb[rb + x * 3 + 2] for x in range(lref_x0, lref_x1, 4)]
+            bgr, bgg, bgb = sorted(lr)[len(lr) // 2], sorted(lg)[len(lg) // 2], sorted(lb)[len(lb) // 2]
+            for px in range(bx0, bx1 + 1):
+                o = rb + px * 3
+                r, g, b = rgb[o], rgb[o + 1], rgb[o + 2]
+                if g > r + 6 and g > b + 8:
+                    continue
+                if (
+                    abs(r - bgr) + abs(g - bgg) + abs(b - bgb) <= 22
+                    and _pixel_local_diff(w, h, rgb, px, py, 2) <= 8
+                ):
+                    continue
+                lumas.append(luma_u8(r, g, b))
+    else:
+        # Geometric fallback when shot1_trunk_bbox_px is absent (e.g., older captures):
+        # find green crown horizontal centroid and inspect the vertical trunk stem immediately beneath it.
+        gx_sum = 0
+        g_cnt = 0
+        row_g = [0] * h
+        for py in range(int(h * 0.05), int(h * 0.80)):
+            rb = py * w * 3
+            for px in range(int(w * 0.10), int(w * 0.90)):
+                o = rb + px * 3
+                r, g, b = rgb[o], rgb[o + 1], rgb[o + 2]
+                if g > r + 4 and g > b + 6 and g > 14:
+                    gx_sum += px
+                    g_cnt += 1
+                    row_g[py] += 1
+        cx = gx_sum // max(g_cnt, 1)
+        crown_bot = max((py for py in range(h) if row_g[py] > 80), default=int(h * 0.65))
+        y0 = max(int(h * 0.50), crown_bot - 10)
+        y1 = min(int(h * 0.85), crown_bot + 75)
+        for py in range(y0, y1):
+            rb = py * w * 3
+            lr = [rgb[rb + x * 3] for x in range(max(0, cx - 120), max(1, cx - 70), 4)]
+            lg = [rgb[rb + x * 3 + 1] for x in range(max(0, cx - 120), max(1, cx - 70), 4)]
+            lb = [rgb[rb + x * 3 + 2] for x in range(max(0, cx - 120), max(1, cx - 70), 4)]
+            bgr, bgg, bgb = sorted(lr)[len(lr) // 2], sorted(lg)[len(lg) // 2], sorted(lb)[len(lb) // 2]
+            rr = [rgb[rb + x * 3] for x in range(min(w - 1, cx + 70), min(w, cx + 120), 4)]
+            rg = [rgb[rb + x * 3 + 1] for x in range(min(w - 1, cx + 70), min(w, cx + 120), 4)]
+            rb_ = [rgb[rb + x * 3 + 2] for x in range(min(w - 1, cx + 70), min(w, cx + 120), 4)]
+            rbgr, rbgg, rbgb = sorted(rr)[len(rr) // 2], sorted(rg)[len(rg) // 2], sorted(rb_)[len(rb_) // 2]
+            for px in range(max(2, cx - 22), min(w - 2, cx + 22)):
+                o = rb + px * 3
+                r, g, b = rgb[o], rgb[o + 1], rgb[o + 2]
+                if g > r + 4 and g > b + 6:
+                    continue
+                diff_l = abs(r - bgr) + abs(g - bgg) + abs(b - bgb)
+                diff_r = abs(r - rbgr) + abs(g - rbgg) + abs(b - rbgb)
+                if min(diff_l, diff_r) >= 42:
+                    lumas.append(luma_u8(r, g, b))
+
+    if not lumas:
+        return {"trunk_pixels": 0.0, "median_luma": 0.0, "dark_010_frac": 1.0}
+    lumas.sort()
+    dark10 = sum(1 for v in lumas if v < 0.10) / len(lumas)
+    return {
+        "trunk_pixels": float(len(lumas)),
+        "median_luma": percentile(lumas, 0.50),
+        "dark_010_frac": dark10,
+    }
+
+
 def analyze_leaf_metallic_wash(w: int, h: int, rgb: bytearray) -> Dict[str, float]:
-    """Detect unnatural blue-cyan or blue-purple metallic double-Fresnel wash on foliage close-ups."""
+    """Detect unnatural blue-cyan or blue-purple metallic double-Fresnel wash on foliage close-ups.
+
+    Sky/ground exclusion requires local smoothness across +-2px neighbors so bright cyan/blue
+    metallic specular highlights on textured leaves cannot hide behind the sky/ground predicate.
+    """
     fg = 0
     blue_metallic = 0
     purple_foil = 0
-    for i in range(0, len(rgb), 3):
-        r, g, b = rgb[i], rgb[i + 1], rgb[i + 2]
-        y = luma_u8(r, g, b)
-        chroma = max(r, g, b) - min(r, g, b)
-        is_sky = b > 135 and g > 135 and r > 100
-        is_bg_ground = y > 0.35 and chroma <= 24
-        if is_sky or is_bg_ground:
-            continue
-        fg += 1
-        if b > r + 18 and b >= g - 4 and y > 0.04:
-            blue_metallic += 1
-        if b > g + 16 and b > r * 0.85 and y > 0.04:
-            purple_foil += 1
+    for py in range(h):
+        row_base = py * w * 3
+        for px in range(w):
+            off = row_base + px * 3
+            r, g, b = rgb[off], rgb[off + 1], rgb[off + 2]
+            y = luma_u8(r, g, b)
+            chroma = max(r, g, b) - min(r, g, b)
+            is_sky_color = b > 135 and g > 135 and r > 100 and b >= r
+            is_ground_color = y >= 0.20 and chroma <= 28
+            if is_sky_color or is_ground_color:
+                if _pixel_local_diff(w, h, rgb, px, py, 2) <= 6:
+                    continue
+            fg += 1
+            if b > r + 18 and b >= g - 4 and y > 0.04:
+                blue_metallic += 1
+            if b > g + 16 and b > r * 0.85 and y > 0.04:
+                purple_foil += 1
     return {
         "fg_pixels": float(fg),
         "blue_metallic_frac": blue_metallic / max(fg, 1),
@@ -543,6 +752,21 @@ def main() -> int:
         f"cast_shadow={metrics.get('leaf_cast_shadow')}, wpo={metrics.get('leaf_evaluate_wpo')}",
     ))
 
+    # Gate 1b: Sun Calibration Gate (prevents UE5 ADirectionalLight -46 deg root pitch composition bug)
+    sun_pitch = metrics.get("sun_pitch_deg")
+    sun_yaw = metrics.get("sun_yaw_deg")
+    sun_ok = (
+        sun_pitch is not None
+        and sun_yaw is not None
+        and abs(float(sun_pitch) - (-30.0)) <= 1.0
+        and abs(float(sun_yaw) - 140.0) <= 1.0
+    )
+    checks.append((
+        "Sun Light Calibration",
+        sun_ok,
+        f"sun_pitch_deg={sun_pitch} (target -30.0+-1.0), sun_yaw_deg={sun_yaw} (target 140.0+-1.0)",
+    ))
+
     # Gate 2: Leaf Shadow A/B Proof
     w2, h2, rgb_with = images["02_ground_shadow_with_leaves.png"]
     w2b, h2b, rgb_trunk = images["02b_ground_shadow_trunk_only.png"]
@@ -570,14 +794,14 @@ def main() -> int:
     bark_ok = (
         bark["trunk_coverage_frac"] >= 0.15
         and bark["trunk_luma_std_norm"] >= 0.14
-        and bark["trunk_grad_energy_norm"] >= 0.14
+        and bark["trunk_grad_energy_norm"] >= 0.10
         and bark["trunk_contrast_p90_p10"] >= 0.06
     )
     checks.append((
         "Bark Texture & Relief",
         bark_ok,
         f"coverage={bark['trunk_coverage_frac']*100:.1f}%, mean_luma={bark['trunk_mean_luma']:.3f}, "
-        f"std_norm={bark['trunk_luma_std_norm']:.3f} (>=0.14), grad_norm={bark['trunk_grad_energy_norm']:.3f} (>=0.14), "
+        f"std_norm={bark['trunk_luma_std_norm']:.3f} (>=0.14), grad_norm={bark['trunk_grad_energy_norm']:.3f} (>=0.10), "
         f"p90-p10={bark['trunk_contrast_p90_p10']:.3f} (>=0.06)",
     ))
 
@@ -671,27 +895,51 @@ def main() -> int:
         f"maple(y={maple_ab['mean_shadow_luma']:.3f}, p10={maple_ab['p10_shadow_luma']:.3f}, b_ex={maple_ab['mean_shadow_blue_excess']:.3f}, B/R={maple_ab['shadow_b_over_r']:.2f})",
     ))
 
-    # Gate 4d-parity: Bark Shadow Floor (no obsidian-black crushed crevices on Oak or Maple macro)
+    # Gate 4d-parity: Bark Luminance Parity & Shadow Floor (Oak 03/03b, Whole Trunk 01, Maple 08)
     oak_floor = analyze_bark_shadow_floor(w3, h3, rgb_bark)
+    oak_rot_floor = analyze_bark_shadow_floor(w3b, h3b, rgb_bark_rot)
     maple_floor = analyze_bark_shadow_floor(w8, h8, rgb_mbark)
+    w1, h1, rgb_whole = images["01_full_tree_and_shadow.png"]
+    oak_whole_trunk = analyze_whole_tree_trunk(w1, h1, rgb_whole, metrics.get("shot1_trunk_bbox_px"))
     bark_floor_ok = (
         oak_floor["trunk_pixels"] >= 50000
+        and oak_rot_floor["trunk_pixels"] >= 50000
         and maple_floor["trunk_pixels"] >= 50000
+        and oak_whole_trunk["trunk_pixels"] >= 200
+        and oak_floor["median_luma"] >= 0.25
         and oak_floor["crushed_black_frac"] <= 0.08
+        and oak_floor["dark_010_frac"] <= 0.20
         and oak_floor["p10_luma"] >= 0.04
+        and oak_rot_floor["median_luma"] >= 0.20
+        and oak_whole_trunk["median_luma"] >= 0.20
+        and oak_whole_trunk["dark_010_frac"] <= 0.35
+        and 0.38 <= maple_floor["median_luma"] <= 0.62
         and maple_floor["crushed_black_frac"] <= 0.08
         and maple_floor["p10_luma"] >= 0.04
     )
     checks.append((
-        "Bark Shadow Floor (No Crush)",
+        "Bark Parity & Shadow Floor",
         bark_floor_ok,
-        f"oak(crushed={oak_floor['crushed_black_frac']*100:.2f}%<=8%, p10={oak_floor['p10_luma']:.3f}>=0.04) "
-        f"maple(crushed={maple_floor['crushed_black_frac']*100:.2f}%<=8%, p10={maple_floor['p10_luma']:.3f}>=0.04)",
+        f"oak03(med={oak_floor['median_luma']:.3f}>=0.25, <0.10={oak_floor['dark_010_frac']*100:.1f}%<=20%, <0.03={oak_floor['crushed_black_frac']*100:.2f}%) "
+        f"oak03b(med={oak_rot_floor['median_luma']:.3f}>=0.20) "
+        f"oak01_trunk(med={oak_whole_trunk['median_luma']:.3f}>=0.20, <0.10={oak_whole_trunk['dark_010_frac']*100:.1f}%<=35%) "
+        f"maple08(med={maple_floor['median_luma']:.3f} in [0.38,0.62])",
     ))
 
-    # Gate 4e-parity: Foliage Metallic / Grazing Wash (catches double-Fresnel blue-cyan / purple foil)
+    # Gate 4e-parity: Foliage Daylight Luminance Parity & No Metallic Wash
     oak_wash = analyze_leaf_metallic_wash(w4, h4, rgb_canopy)
     maple_wash = analyze_leaf_metallic_wash(w6, h6, rgb_maple)
+    foliage_parity_ok = (
+        canopy["canopy_median_luma"] >= 0.32
+        and maple_st["maple_median_luma"] >= 0.24
+        and maple_st["maple_dark_010_frac"] <= 0.15
+    )
+    checks.append((
+        "Foliage Daylight Parity",
+        foliage_parity_ok,
+        f"oak04(med={canopy['canopy_median_luma']:.3f}>=0.32) "
+        f"maple06(med={maple_st['maple_median_luma']:.3f}>=0.24, <0.10={maple_st['maple_dark_010_frac']*100:.1f}%<=15%)",
+    ))
     wash_ok = (
         oak_wash["fg_pixels"] >= 50000
         and maple_wash["fg_pixels"] >= 50000

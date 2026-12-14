@@ -504,6 +504,34 @@ fn transmitted(
     return tint * (beam * escape * ratio * sqrt(ratio));
 }
 
+fn leaf_thickness_depth(relief_depth: vec2f) -> f32 {
+    return relief_depth.y / max(1.0 - relief_depth.y, 0.001) * (1.0 + relief_depth.x);
+}
+
+fn leaf_transmission_tint(row: vec4f, relief_depth: vec2f, depth: f32) -> vec3f {
+    let green = saturate(row.g - 0.5 * (row.r + row.b));
+    let absorption = green * saturate(depth) * (0.4 + 0.6 * relief_depth.x);
+    return row.rgb * (1.0 - absorption * vec3f(0.58, 0.0, 0.84));
+}
+
+// Physical leaf transmittance albedo for deferred PBR two-sided foliage (e.g. UE5
+// MSM_TwoSidedFoliage SubsurfaceColor), sharing the canonical thickness, chlorophyll
+// absorption, diffuse transmission, and shell warmth law without pre-multiplying dot(-n, sun).
+fn leaf_transmittance_albedo(
+    row: vec4f,
+    relief_depth: vec2f,
+    diffuse: f32,
+    shell: f32,
+) -> vec3f {
+    let depth = leaf_thickness_depth(relief_depth);
+    let tint = leaf_transmission_tint(row, relief_depth, depth);
+    let green = saturate(row.g - 0.5 * (row.r + row.b));
+    let scatter = saturate(3.0 * green) * shell * (1.0 - 0.75 * relief_depth.x);
+    let warm = 1.0 + vec3f(0.32, 0.09, -0.15) * shell + scatter * vec3f(0.65, 0.36, 0.04);
+    let atten = exp(-0.24 * depth) * (0.85 + 0.35 * diffuse);
+    return saturate(tint * row.w * atten * warm);
+}
+
 fn leaf_scatter(
     n: vec3f,
     eye: vec3f,
@@ -515,10 +543,9 @@ fn leaf_scatter(
     diffuse: f32,
     shell: f32,
 ) -> vec3f {
-    let depth = relief_depth.y / max(1.0 - relief_depth.y, 0.001) * (1.0 + relief_depth.x);
+    let depth = leaf_thickness_depth(relief_depth);
     let green = saturate(row.g - 0.5 * (row.r + row.b));
-    let absorption = green * saturate(depth) * (0.4 + 0.6 * relief_depth.x);
-    let tint = row.rgb * (1.0 - absorption * vec3f(0.58, 0.0, 0.84));
+    let tint = leaf_transmission_tint(row, relief_depth, depth);
     var beam = vec3f(0.0);
     if (dot(n, sun) < 0.0 && diffuse < 1.0) {
         beam = transmitted(n, eye, sun, tint, row.w, depth, 1.0);
