@@ -38,6 +38,30 @@ fn abi_version_presets_and_460_float_blend_roundtrip() {
             TelperionStatus::Ok
         );
         assert_ne!(oak, blended);
+
+        // Exact f32 endpoint rounding regression: 0.8_f64 as f32 widens to 0.800000011920929_f64
+        // (e.g. Scots pine's crownClearFrac = 0.8) and must round-trip cleanly, while 0.81 is refused.
+        let clear_idx = telperion_core::catalogue::entries()
+            .position(|e| e.path().ends_with("/crownClearFrac"))
+            .expect("crownClearFrac catalogue entry");
+        {
+            let mut at_bound = oak.clone();
+            at_bound[clear_idx] = 0.8f32;
+            let mut s_bound: *mut TelperionSession = ptr::null_mut();
+            assert_eq!(
+                telperion_session_create(at_bound.as_ptr(), n, 7, 10, &mut s_bound),
+                TelperionStatus::Ok
+            );
+            telperion_session_free(s_bound);
+
+            let mut over_bound = oak.clone();
+            over_bound[clear_idx] = 0.81f32;
+            let mut s_over: *mut TelperionSession = ptr::null_mut();
+            assert_eq!(
+                telperion_session_create(over_bound.as_ptr(), n, 7, 10, &mut s_over),
+                TelperionStatus::ErrInvalidArg
+            );
+        }
         assert_ne!(spruce, blended);
 
         // In-place aliasing blend `blend(a, b, n, 0.5, a)` must be sound and match out-of-place.

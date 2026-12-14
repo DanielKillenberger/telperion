@@ -81,7 +81,17 @@ pub(crate) fn family_from_params(params: &[f32]) -> FfiResult<Family> {
                 format!("non-finite parameter at {}", entry.path()),
             ));
         }
-        entry.put(&mut family, f64::from(val));
+        let b = entry.info().bounds;
+        let mut decoded = f64::from(val);
+        // Exact f64 bounds such as 0.8 round up to 0.800000011920929 when widened
+        // from f32; snap exact f32 endpoint representations back onto the f64 bound.
+        if b.high.is_finite() && val == (b.high as f32) && decoded > b.high {
+            decoded = b.high;
+        }
+        if !b.low_open && b.low.is_finite() && val == (b.low as f32) && decoded < b.low {
+            decoded = b.low;
+        }
+        entry.put(&mut family, decoded);
     }
     family.validate().map_err(map_core_error)?;
     Ok(family)
