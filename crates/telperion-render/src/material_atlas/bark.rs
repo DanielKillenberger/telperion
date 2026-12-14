@@ -107,7 +107,7 @@ fn bark_roughness{roughness}
 @group(0) @binding(2) var<storage,read_write> result: array<vec2u>;
 @compute @workgroup_size(8,8)
 fn probe(@builtin(global_invocation_id) id: vec3u) {{
-    let p = vec2i((id.xy * 16u + 7u) >> vec2u(id.z));
+    let p = vec2i((id.xy * 32u + 15u) >> vec2u(id.z));
     let first = textureLoad(a, p, {layer}, i32(id.z));
     var second = textureLoad(b, p, {layer}, i32(id.z));
     if ({young}) {{
@@ -140,7 +140,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
             &mut held,
             "bark probe",
             wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
-            1024 * 8 * 10,
+            1024 * 8 * 11,
         );
         let output = held.unwrap();
         let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -166,10 +166,28 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
             let mut pass = encoder.begin_compute_pass(&Default::default());
             pass.set_pipeline(&pipeline);
             pass.set_bind_group(0, &group, &[]);
-            pass.dispatch_workgroups(4, 4, 10);
+            pass.dispatch_workgroups(4, 4, 11);
         }
         gpu.submit([encoder.finish()]);
         buffer::read(gpu, &output).unwrap()
+    }
+
+    #[test]
+    fn mixed_forest_storage_scales_with_materials_not_tree_count() {
+        let Some(gpu) = super::super::test_gpu() else {
+            return;
+        };
+        let mut atlas = MaterialAtlas::new(&gpu);
+        assert_eq!(atlas.bytes(), 13_981_008);
+        for i in 0..1024 {
+            let mut m = material();
+            m.ridge_scale += f64::from(i % 4) * 0.001;
+            m.vein_scale += f64::from(i % 4) * 0.001;
+            let a = atlas.assign(&gpu, &m, Anatomy::default(), None).unwrap();
+            atlas.commit(&gpu, a);
+        }
+        assert_eq!(atlas.live_layers(), [4, 4]);
+        assert_eq!(atlas.bytes(), 55_924_032);
     }
 
     #[test]
@@ -192,7 +210,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
         let expected = texels(&gpu, &hero.bark.pair, 0);
         assert!(expected == texels(&gpu, &forest.bark.pair, 1));
         assert!(expected != texels(&gpu, &forest.bark.pair, 0));
-        assert_eq!(forest.bytes(), 3 * super::super::PAIR_BYTES);
+        assert_eq!(forest.bytes(), 2 * 11_184_808 + 2_796_200);
     }
 
     #[test]
@@ -238,7 +256,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
                 .sum::<usize>()
         };
         assert!(normals(&a[..8192]) > 1024 * 10);
-        assert_eq!(normals(&a[8192 * 8..]), 0);
+        assert_eq!(normals(&a[8192 * 9..]), 0);
         for i in 0..values.len() {
             let mut next = values;
             next[i] += 0.01;
@@ -291,7 +309,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
                         .sum::<f64>()
                         / (1024.0 * 255.0)
                 };
-                let (near, far) = (mean(0), mean(9));
+                let (near, far) = (mean(0), mean(10));
                 eprintln!("lichen {scale} {share}: {near:.4} -> {far:.4}");
                 assert!(near > 0.0);
                 worst = worst.max((near - far).abs());

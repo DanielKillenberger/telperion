@@ -66,8 +66,8 @@ fn bark_height(circle: vec2f, along: f32, radius: f32, furrow: f32, footprint: v
     groove: f32) -> f32 {
     let uv = bark_coords(circle, along, radius);
     let depth = parallax_scale(radius, furrow);
-    let width = max(footprint.x / 0.36, footprint.y / 0.48) * 512.0;
-    let lod = log2(max(max(1.0, depth / 0.012), width));
+    let width = max(footprint.x / 0.36, footprint.y / 0.48) * f32(textureDimensions(bark_atlas_a, 0).x);
+    let lod = log2(max(max(1.0, depth / 0.006), width));
     let h = bark_ray_height(uv, smoothstep(0.22, 0.78, circle.x * circle.x),
         i32(u.atlas_layers.x), lod);
     return depth * h - groove;
@@ -205,7 +205,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
         // groove supplies its normal without another search for its floor.
         let depression = LENTICEL_DEPTH * LENTICEL_THIN * u.lenticel.y
             * lenticels * u.bark_structure.z;
-        let resolved = (1.0 - smoothstep(10.0, 16.0, range))
+        let resolved = (1.0 - smoothstep(3.0, 8.0, range))
             * bark_pass(width / max(depression, 1e-8))
             * smoothstep(0.24, 0.65, facing) * scale;
         if (resolved > 0.0) {
@@ -278,7 +278,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let sun = u.sun.rgb * cosine * shadow * (1.0 - u.bark_structure.y * occlusion);
     let rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
         u.bark_detail.w, age, cover, damp);
-    let finish = bark_light(n, in.world, frame, colour, sample,
+    let finish = bark_light(n, in.world, colour, sample,
         rough, u.reflectance.x, shadow, cover);
     let direct = sun * hit.shade * finish.direct;
     let indirect = finish.pigment * wood_ambient(n, u.bark_colour_detail.w * depth_in_crown(in.world),

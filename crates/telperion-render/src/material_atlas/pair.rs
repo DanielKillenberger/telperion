@@ -3,9 +3,8 @@
 use super::Gpu;
 use wgpu::util::DeviceExt;
 
-const EDGE: u32 = 512;
-const MIPS: u32 = EDGE.ilog2() + 1;
-pub(super) const PAIR_BYTES: u64 = 8 * (4 * EDGE as u64 * EDGE as u64 - 1) / 3;
+pub(super) const EDGE: u32 = 1024;
+const LEAF_EDGE: u32 = 512;
 
 pub(super) struct Pair {
     textures: [wgpu::Texture; 2],
@@ -14,15 +13,19 @@ pub(super) struct Pair {
 
 impl Pair {
     pub fn new(gpu: &Gpu, layers: u32) -> Self {
+        Self::with_edge(gpu, layers, LEAF_EDGE)
+    }
+
+    pub fn with_edge(gpu: &Gpu, layers: u32, edge: u32) -> Self {
         let textures = std::array::from_fn(|_| {
             gpu.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("material atlas"),
                 size: wgpu::Extent3d {
-                    width: EDGE,
-                    height: EDGE,
+                    width: edge,
+                    height: edge,
                     depth_or_array_layers: layers,
                 },
-                mip_level_count: MIPS,
+                mip_level_count: edge.ilog2() + 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
                 format: wgpu::TextureFormat::Rgba8Unorm,
@@ -37,6 +40,16 @@ impl Pair {
             })
         });
         Self { textures, views }
+    }
+
+    pub fn resize(&mut self, gpu: &Gpu, layers: u32) {
+        *self = Self::with_edge(gpu, layers, self.textures[0].width());
+    }
+
+    pub fn layer_bytes(&self) -> u64 {
+        // Two RGBA8 squares, including every power-of-two mip through 1x1.
+        let edge = u64::from(self.textures[0].width());
+        8 * (4 * edge * edge - 1) / 3
     }
 
     pub fn layers(&self) -> u32 {
@@ -59,7 +72,7 @@ impl Pair {
             });
         let layout = pipeline.get_bind_group_layout(0);
         let mut encoder = gpu.encoder(&Default::default());
-        for mip in 0..MIPS {
+        for mip in 0..self.textures[0].mip_level_count() {
             let [a, b] = self.textures.each_ref().map(|t| {
                 t.create_view(&wgpu::TextureViewDescriptor {
                     dimension: Some(wgpu::TextureViewDimension::D2),
@@ -91,7 +104,7 @@ impl Pair {
             let mut pass = encoder.begin_compute_pass(&Default::default());
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, &group, &[]);
-            let n = (EDGE >> mip).div_ceil(8);
+            let n = (self.textures[0].width() >> mip).div_ceil(8);
             pass.dispatch_workgroups(n, n, 1);
         }
         gpu.submit([encoder.finish()]);
