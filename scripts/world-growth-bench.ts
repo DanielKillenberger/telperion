@@ -20,7 +20,7 @@ const FRAME_MS = 16;
 const COARSE = { foliagePrefix: 0.15, minWoodRadius: 0.03 };
 const HALF_FOV = (38 / 2) * (Math.PI / 180);
 const ASPECT = 16 / 9;
-const WORKER_SCRIPT = new URL("../.flow/evidence/fast-live-forest-growth/bench/bench-worker.mjs", import.meta.url);
+const WORKER_SCRIPT = new URL("./world-growth-worker.mjs", import.meta.url);
 
 class ThreadWorker {
   private readonly inner: NodeWorker;
@@ -127,10 +127,12 @@ test("living forest 12-species 256-tree growth and +5 yr clearing benchmark", as
     while (!clearingTreeIds.every((id) => updatedIds.has(id))) await tick(4);
     await tick(FRAME_MS);
     const clearingStep5YrSec = +((performance.now() - tClearing) / 1000).toFixed(2);
-    while (metrics.growthStepsPresented < COUNT * GOAL_YEAR + (COUNT - 1) * 5) await tick();
+    // Wait until EVERY standing tree (all COUNT - 1 unfelled trees) has applied its Year 30 pack.
+    while (updatedIds.size < COUNT - 1) await tick(4);
+    await tick(FRAME_MS);
     const forestStep5YrSec = +((performance.now() - tClearing) / 1000).toFixed(2);
 
-    const out = process.env.WORLD_GROWTH_OUT ?? ".flow/evidence/living-forest-cinema/worker-growth.json";
+    const out = process.env.WORLD_GROWTH_OUT ?? ".flow/evidence/living-forest-cinema/raw/worker-growth.json";
     mkdirSync(out.slice(0, out.lastIndexOf("/")), { recursive: true });
     const result = {
       firstSproutMs,
@@ -144,8 +146,8 @@ test("living forest 12-species 256-tree growth and +5 yr clearing benchmark", as
       packs,
       transferredMb: +(bytes / 2 ** 20).toFixed(1),
       growthSource: {
-        benchmark: "scripts/world-growth-bench.ts (12-species apps/world/palette.json, 256 trees, 12 Wasm workers, counting renderer)",
-        scope: "Measured live on this commit; excludes GPU presentation (measured separately on native RTX 3080 Vulkan).",
+        benchmark: "scripts/world-growth-bench.ts (Node worker_threads, 12 Wasm workers, 12-species apps/world/palette.json, 256 trees, counting renderer)",
+        scope: "Measured live on this commit in Node; excludes GPU presentation (measured separately on native RTX 3080 Vulkan).",
       },
     };
     writeFileSync(out, JSON.stringify(result, null, 2) + "\n");

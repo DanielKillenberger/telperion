@@ -88,14 +88,14 @@
   "consoleErrors": 0,
   "pageErrors": 0,
   "webgpuErrors": 0,
-  "firstSproutMs": 82,
-  "maturity256Sec": 1.51,
+  "firstSproutMs": 67,
+  "maturity256Sec": 1.53,
   "clearingStep5YrSec": 0.3,
-  "forestStep5YrSec": 0.3,
+  "forestStep5YrSec": 0.6,
   "treesBesideTheFelling": 4,
   "growthSource": {
-    "benchmark": "scripts/world-growth-bench.ts (12-species apps/world/palette.json, 256 trees, 12 Wasm workers, counting renderer)",
-    "scope": "Measured live on this commit; excludes GPU presentation (measured separately on native RTX 3080 Vulkan)."
+    "benchmark": "scripts/world-growth-bench.ts (Node worker_threads, 12 Wasm workers, 12-species apps/world/palette.json, 256 trees, counting renderer)",
+    "scope": "Measured live on this commit in Node; excludes GPU presentation (measured separately on native RTX 3080 Vulkan)."
   },
   "gates": {
     "firstSprout": true,
