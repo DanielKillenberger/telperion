@@ -2,8 +2,8 @@
 //! sun stands whenever what it sees changed, that every lit pass compares
 //! against.
 //!
-//! The map is depth and nothing else - no colour target, no fragment stage -
-//! and it is fitted to what is on stage plus the shadow the sun's elevation
+//! The map stores depth alone. A foliage fragment rejects uncovered texels.
+//! The map is fitted to what is on stage plus the shadow the sun's elevation
 //! throws from it, never to the floor's full extent. Wood writes a radius
 //! prefix; the crown writes a fixed stride at its coarsest level, scaled about
 //! each surface's centre to preserve area. Neither caster set reads camera

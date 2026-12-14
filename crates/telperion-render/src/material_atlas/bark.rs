@@ -35,7 +35,7 @@ impl Graph {
         height: &wgpu::ComputePipeline,
         pair: &Pair,
         layer: u32,
-        inputs: &[f32; 12],
+        inputs: &[f32],
     ) {
         let edge = pair.edge();
         let groups = edge.div_ceil(8);
@@ -43,7 +43,7 @@ impl Graph {
             .device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("bark bake inputs"),
-                contents: bytemuck::bytes_of(inputs),
+                contents: bytemuck::cast_slice(inputs),
                 usage: wgpu::BufferUsages::UNIFORM,
             });
         // Transient 1024^2 Rgba16Float scratch textures for multi-pass height -> curvature/AO -> surface.
@@ -392,7 +392,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
             return;
         };
         let mut atlas = MaterialAtlas::new(&gpu);
-        assert_eq!(atlas.bytes(), 13_981_008);
+        assert_eq!(atlas.bytes(), 22_369_616);
         for i in 0..1024 {
             let mut m = material();
             m.ridge_scale += f64::from(i % 4) * 0.001;
@@ -401,7 +401,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
             atlas.commit(&gpu, a);
         }
         assert_eq!(atlas.live_layers(), [4, 4]);
-        assert_eq!(atlas.bytes(), 55_924_032);
+        assert_eq!(atlas.bytes(), 89_478_464);
     }
 
     #[test]
@@ -424,7 +424,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
         let expected = texels(&gpu, &hero.bark.pair, 0);
         assert!(expected == texels(&gpu, &forest.bark.pair, 1));
         assert!(expected != texels(&gpu, &forest.bark.pair, 0));
-        assert_eq!(forest.bytes(), 2 * 11_184_808 + 2_796_200);
+        assert_eq!(forest.bytes(), 2 * 11_184_808 + 11_184_808);
     }
 
     #[test]

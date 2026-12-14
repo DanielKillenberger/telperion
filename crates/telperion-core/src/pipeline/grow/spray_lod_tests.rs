@@ -613,3 +613,20 @@ fn broadleaf_presets_stay_below_conifer_ratio_and_keep_shapes() {
         }
     }
 }
+
+#[test]
+fn far_shoot_quads_span_both_sides_of_the_blade_atlas() {
+    for preset in [Preset::NorwaySpruce, Preset::ScotsPine] {
+        let e = conifer_element(preset);
+        let far = &e.levels[0].indices;
+        let indices = &e.level_indices[far.start as usize..far.end as usize];
+        assert_eq!(indices.len(), 18);
+        for quad in indices.chunks_exact(6) {
+            let across = |i: usize| e.coords[2 * quad[i] as usize + 1];
+            assert_eq!(
+                [across(0), across(1), across(2), across(5)],
+                [-1., 1., 1., -1.]
+            );
+        }
+    }
+}

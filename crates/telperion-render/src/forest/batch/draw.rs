@@ -130,6 +130,7 @@ impl ForestBatch {
     }
 
     /// Draws one batched foliage bucket into the shared shadow map.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_shadow_foliage(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
@@ -137,19 +138,22 @@ impl ForestBatch {
         shadow_trees_group: &wgpu::BindGroup,
         batch_group: &wgpu::BindGroup,
         bucket: &ElementBucket,
+        cutout: &wgpu::BindGroup,
         instance_count: u32,
     ) {
         if instance_count == 0 || bucket.coarsest_range.is_empty() {
             return;
         }
-        let Some((pos, _, _, idx)) = bucket.buffers() else {
+        let Some((pos, _, uv, idx)) = bucket.buffers() else {
             return;
         };
         pass.set_pipeline(&self.shadow_foliage);
         pass.set_bind_group(0, light_group, &[]);
         pass.set_bind_group(1, shadow_trees_group, &[]);
         pass.set_bind_group(2, batch_group, &[]);
+        pass.set_bind_group(3, cutout, &[]);
         pass.set_vertex_buffer(0, pos.slice(..));
+        pass.set_vertex_buffer(1, uv.slice(..));
         pass.set_index_buffer(idx.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(bucket.coarsest_range.clone(), 0, 0..instance_count);
     }

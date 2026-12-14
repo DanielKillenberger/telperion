@@ -78,7 +78,7 @@ fn every_preset_is_the_family_it_was() {
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
-        14_019_790_176_856_646_953,
+        8_981_277_120_181_289_115,
         "{}",
         digest(&text)
     );
@@ -155,7 +155,7 @@ fn every_walk_is_the_walk_it_was() {
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
-        2_351_124_298_764_447_708,
+        18_285_589_807_824_935_836,
         "{}",
         digest(&text)
     );
@@ -200,7 +200,7 @@ fn every_override_reads_and_writes_as_it_did() {
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
-        3_231_271_872_117_043_947,
+        17_256_654_613_224_070_295,
         "{}",
         digest(&text)
     );
@@ -273,7 +273,7 @@ fn every_refusal_is_the_refusal_it_was() {
         // height-bark-maturation-and-shoot-radius appends wires 456–457 and widens shootRadius to 2.0 m.
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
-        8_124_008_888_880_812_481,
+        4_959_536_055_066_908_693,
         "{}",
         digest(&text)
     );

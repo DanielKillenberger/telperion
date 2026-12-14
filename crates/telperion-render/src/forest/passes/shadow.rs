@@ -114,9 +114,10 @@ impl ForestRenderer {
                     self.batch.draw_shadow_foliage(
                         pass,
                         light_group,
-                        shadow_trees_group,
+                        self.batch_state.table_group().expect("live shadow tables"),
                         batch_group,
                         bucket,
+                        &self.atlas.cutout,
                         count,
                     );
                 }

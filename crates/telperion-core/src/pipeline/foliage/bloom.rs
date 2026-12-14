@@ -112,6 +112,7 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
             axial_segments: 4,
             cross_segments: 2,
             card: false,
+            ..ElementParams::default()
         },
         p.petal_notch,
     )?;
@@ -136,7 +137,8 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
             let at = (side * v.x + along * v.y + face * v.z) * size;
             Vec3::new(at.x as f32 as f64, at.y as f32 as f64, at.z as f32 as f64)
         }));
-        e.coords.extend_from_slice(&petal.coords);
+        // Petals use radial distance on both sides of their axis.
+        e.coords.extend(petal.coords.iter().map(|x| x.abs()));
         let offset = j as u32 * n;
         e.indices.extend(petal.indices.iter().map(|i| i + offset));
     }

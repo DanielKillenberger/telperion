@@ -885,8 +885,12 @@ impl Renderer {
                 _ => {
                     self.wood
                         .draw_shadow(&mut pass, self.wind_gpu.group(), wind_reuse_wood);
-                    self.foliage
-                        .draw_shadow(&mut pass, stride, self.wind_gpu.group());
+                    self.foliage.draw_shadow(
+                        &mut pass,
+                        stride,
+                        self.wind_gpu.group(),
+                        &self.atlas.cutout,
+                    );
                 }
             }
             if map {
