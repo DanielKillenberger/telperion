@@ -230,7 +230,7 @@ fn a_blade_carries_signed_local_coordinates_at_every_vertex() {
         }
         previous = along;
     }
-    // A row spans the blade: the midrib at nought, both margins at one.
+    // A row spans the blade: the midrib at nought, margins at minus and plus one.
     let row: Vec<f32> = anatomy.sections[1].clone().map(|v| coord(v).1).collect();
     assert_eq!(row.iter().cloned().fold(f32::INFINITY, f32::min), -1.);
     assert_eq!(row.iter().cloned().fold(f32::NEG_INFINITY, f32::max), 1.);
@@ -245,7 +245,7 @@ fn a_blade_carries_signed_local_coordinates_at_every_vertex() {
         ..ElementParams::default()
     })
     .unwrap();
-    assert_eq!(card.coords, vec![0., 1., 0., 1., 1., 1., 1., 1.]);
+    assert_eq!(card.coords, vec![0., -1., 0., 1., 1., 1., 1., -1.]);
 }
 
 #[test]

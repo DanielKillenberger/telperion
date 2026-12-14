@@ -2329,6 +2329,24 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "Fractional leaf coverage fades at a rolled section or absent teeth and lobes."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "Fractional leaf coverage fades at a rolled section or absent teeth and lobes."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "Fractional leaf coverage fades at a rolled section or absent teeth and lobes."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."

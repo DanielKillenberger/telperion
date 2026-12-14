@@ -26,9 +26,6 @@
 # Five lobes on an envelope whose crests sit where the retired
 # five-lobe table reached; the sinuses cut deeper than that table
 # did, which is the shape a Quercus garryana leaf actually holds.
-/element/palmate = 0
-/element/serrationDepth = 0
-/element/serrationCount = 0
 /element/length = 0.1
 /element/width = 0.075
 /element/connectorLength = 0.012

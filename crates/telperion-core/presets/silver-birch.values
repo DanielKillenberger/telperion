@@ -157,7 +157,6 @@
 # truncate, broadly cuneate ... apex acuminate". A 5.0 by 3.7 cm blade
 # (the ranges' middles) varying 0.3 either way (35 to 65 mm), on a 2.5 cm
 # stalk, widest near its truncate base and drawn to an acuminate tip.
-/element/palmate = 0
 /element/serrationDepth = 0.55
 /element/serrationCount = 22
 /element/length = 0.05

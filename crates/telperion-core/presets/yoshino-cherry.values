@@ -92,7 +92,6 @@
 # An elliptic blade 10.5 cm by 5.5 cm on a 2.2 cm stalk, widest just below
 # the middle, rounded at the base and drawn out to an acuminate tip. Fine teeth follow both margins.
 /element/connectorLength = 0.022
-/element/palmate = 0
 /element/serrationDepth = 0.36
 /element/serrationCount = 32
 /element/length = 0.105

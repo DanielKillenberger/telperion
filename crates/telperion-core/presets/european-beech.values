@@ -80,7 +80,6 @@
 
 # The flare carries the beech’s broad, shallow lateral ridges.
 /surface/flareRadius = 1.95
-/element/palmate = 0
 /element/serrationDepth = 0.23
 /element/serrationCount = 20
 /element/length = 0.08

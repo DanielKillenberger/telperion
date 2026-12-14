@@ -24,8 +24,14 @@ At ce16eb8c4 the strip samples a notched half-width and both shadow pipelines bi
 
 [Gallery observations and GPU measurements](../evidence/path-b-sdf-palmate-leaves-and-bullation/RESULT.md)
 
-[Evidence and setup](../evidence/path-b-sdf-palmate-leaves-and-bullation/FRICTION.md)
 
 ## Digest
 
 [inferred] Use the existing seed 1 hero framing for matched measurements. R1 changes outlines and coverage, R2 changes tissue and R3 checks quality and cost. Only leaf paths are in scope. No open design questions.
+
+## Friction
+
+- Atlas allocation and shadow binding paths differed from the brief. The coordinator confirmed the leaf-only paths after inspection. Start future scope lists from the allocation and draw call sites.
+- Shared GPU lock contention delayed the first capture. Compiling focused tests before taking the lock shortened subsequent holds.
+- Temporary Git fixture setup failed in the first Node run. A worktree-local TMPDIR and the default test worker count passed the unchanged suite. This was a local setup issue.
+- Three mixed-storage expectations live alongside bark tests. The coordinator approved just those leaf-byte corrections. Include mixed-storage tests in future atlas sizing checks.
