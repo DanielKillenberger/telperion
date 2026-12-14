@@ -92,13 +92,36 @@ typedef struct TelperionCrownSummary {
     double extinction_k;
 } TelperionCrownSummary;
 
-/* Linear reflectance material palette extracted from the tree's parameter family. */
+/* Linear reflectance & continuous Path B procedural PBR parameters from MaterialParams. */
 typedef struct TelperionMaterialInfo {
     float bark_rgb[3];
     float leaf_rgb[3];
     float autumn_rgb[3];
     float petal_rgb[3];
     float autumn_progress;
+
+    /* Continuous procedural bark PBR parameters (zero species switches). */
+    float bark_fissure_depth;      /* [0, 1] effective furrow relief depth */
+    float bark_furrow_freq;        /* integer circumferential ridge count (0 disables furrows) */
+    float bark_plate_aspect;       /* axial plate elongation ratio */
+    float bark_lenticel_strength;  /* [0, 1] horizontal lenticel dash intensity */
+    float bark_lenticel_density;   /* horizontal lenticel rows per metre */
+    float bark_lenticel_tint;      /* [-1, 1] signed lenticel contrast (-1 dark, +1 pale) */
+    float bark_roughness_min;      /* [0, 1] minimum micro-roughness (ridges/young bark) */
+    float bark_roughness_max;      /* [0, 1] maximum micro-roughness (matte fissures) */
+    float bark_crevice_darken;     /* [0, 1] furrow crevice darkening & AO depth */
+    float bark_crest_lighten;      /* [0, 1] ridge crest highlight intensity */
+    float bark_moss_strength;      /* [0, 1] lower-bole / damp orientation weathering & lichen */
+    float bark_grain_strength;     /* [0, 1] fine fibrous cork micro-grain relief */
+
+    /* Continuous procedural foliage PBR parameters (zero species switches). */
+    float leaf_vein_scale;         /* secondary vein pairs per blade (0 disables veins) */
+    float leaf_vein_contrast;      /* [0, 1] vein normal & albedo contrast */
+    float leaf_transmission;       /* [0, 1] backlit subsurface scattering intensity */
+    float leaf_transmission_rgb[3];/* linear subsurface transmission tint */
+    float leaf_roughness;          /* [0, 1] base cuticle roughness */
+    float leaf_hue_var;            /* per-instance hue variation amplitude */
+    float leaf_value_var;          /* per-instance brightness variation amplitude */
 } TelperionMaterialInfo;
 
 /* Borrowed view of flattened wood mesh buffers (valid until telperion_mesh_free). */

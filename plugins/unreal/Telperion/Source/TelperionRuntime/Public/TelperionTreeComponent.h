@@ -82,9 +82,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Species", meta = (ClampMin = "1", ClampMax = "400"))
     int32 MaxAgeYears = 80;
 
-    /** Fractional progress within the committed year in (0, 1] (0.5 = midsummer, 0.85 = autumn). */
+    /** Fractional progress within the committed year in (0, 1] (1.0 = full summer leaf, 0.25 = autumn colour, 0.55 = bare winter, 0.85 = spring budburst). */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Phenology", meta = (ClampMin = "0.05", ClampMax = "1.0"))
-    float SeasonFraction = 0.55f;
+    float SeasonFraction = 1.0f;
 
     /** Optional custom Substrate/Lumen materials for bark, leaves, and flowers. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Materials")
@@ -193,7 +193,16 @@ public:
     void GetActiveWoodLocalBounds(FVector& OutCenterUE, float& OutRadiusCm) const;
 
     UProceduralMeshComponent* GetWoodMeshComponent() const { return WoodMesh; }
+    UInstancedStaticMeshComponent* GetLeafInstancesComponent() const { return LeafInstances; }
+    UInstancedStaticMeshComponent* GetFlowerInstancesComponent() const { return FlowerInstances; }
     const TArray<TObjectPtr<UCapsuleComponent>>& GetLimbCapsules() const { return LimbCapsules; }
+
+    /** Returns LOD0 Section 0 MaterialIndex for the active leaf/flower static mesh (-1 if unbound). */
+    UFUNCTION(BlueprintCallable, Category = "Telperion|Rendering")
+    int32 GetLeafSectionMaterialIndex() const;
+
+    UFUNCTION(BlueprintCallable, Category = "Telperion|Rendering")
+    int32 GetFlowerSectionMaterialIndex() const;
 
     /** Assigns cookable built-in default assets (used by module startup and CDO/fracture wiring). */
     void AssignBuiltInDefaults(
@@ -218,6 +227,7 @@ private:
     void EnsureLimbPoseTexture(uint32 PoseCount);
     void UpdateLimbPoseTexture(const TelperionLimbPose* Poses, uint32 PoseCount);
     void RefreshMaterialInstances();
+    void ApplyProceduralMaterialParameters();
     void BindLimbPoseParameters();
     void ApplyLimbPosesCpuFallback(const TelperionLimbPose* Poses, uint32 PoseCount);
     void UpdateLimbCapsules(const TelperionLimbPose* Poses, uint32 PoseCount);
@@ -271,6 +281,8 @@ private:
     TWeakObjectPtr<UMaterialInterface> FlowerMIDSource;
     FLinearColor CachedLeafColor = FLinearColor(0.14f, 0.28f, 0.07f, 1.0f);
     FLinearColor CachedFlowerColor = FLinearColor(0.95f, 0.80f, 0.85f, 1.0f);
+    TelperionMaterialInfo CachedMaterialInfo{};
+    bool bHasCachedMaterialInfo = false;
 
     // Native RAII FFI handles.
     FTelperionSession Session;

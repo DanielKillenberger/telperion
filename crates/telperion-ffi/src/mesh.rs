@@ -23,6 +23,25 @@ pub struct TelperionMaterialInfo {
     pub autumn_rgb: [f32; 3],
     pub petal_rgb: [f32; 3],
     pub autumn_progress: f32,
+    pub bark_fissure_depth: f32,
+    pub bark_furrow_freq: f32,
+    pub bark_plate_aspect: f32,
+    pub bark_lenticel_strength: f32,
+    pub bark_lenticel_density: f32,
+    pub bark_lenticel_tint: f32,
+    pub bark_roughness_min: f32,
+    pub bark_roughness_max: f32,
+    pub bark_crevice_darken: f32,
+    pub bark_crest_lighten: f32,
+    pub bark_moss_strength: f32,
+    pub bark_grain_strength: f32,
+    pub leaf_vein_scale: f32,
+    pub leaf_vein_contrast: f32,
+    pub leaf_transmission: f32,
+    pub leaf_transmission_rgb: [f32; 3],
+    pub leaf_roughness: f32,
+    pub leaf_hue_var: f32,
+    pub leaf_value_var: f32,
 }
 
 #[repr(C)]
@@ -225,14 +244,22 @@ impl TelperionMesh {
         let limb_of = |run: u32| run_to_limb.get(run as usize).copied().unwrap_or(0);
 
         let mut flat = wood.flattened();
-        let vcount = flat.positions.len() / 3;
         // Convert decoded azimuth angle from radians [0, TAU] into normalized circumference turn [0, 1]
-        // matching telperion.h (`uvs: along_m, angle_turn`) before computing tangents.
+        // matching telperion.h (`uvs: along_m, angle_turn`) and split seam-crossing triangles so
+        // UV0.y interpolates smoothly across 1.0 instead of wrapping backward from ~0.95 to 0.0.
         let inv_tau = 1.0 / std::f32::consts::TAU;
         for uv in flat.coords.chunks_exact_mut(2) {
-            uv[1] *= inv_tau;
+            uv[1] = (uv[1] * inv_tau).rem_euclid(1.0);
         }
-        let limb_ids = compute_wood_limb_ids(wood, vcount, &limb_of);
+        let mut limb_ids = compute_wood_limb_ids(wood, flat.positions.len() / 3, &limb_of);
+        split_wood_uv_seam(
+            &mut flat.positions,
+            &mut flat.normals,
+            &mut flat.coords,
+            &mut limb_ids,
+            &mut flat.indices,
+        );
+        let vcount = flat.positions.len() / 3;
         let tangents =
             compute_tangents(&flat.positions, &flat.normals, &flat.coords, &flat.indices);
 
@@ -242,6 +269,18 @@ impl TelperionMesh {
             mat.bark_green as f32,
             mat.bark_blue as f32,
         ];
+        let has_mature_bark = mat.mature_radius > 0.0 || mat.upper_bark_height > 0.0;
+        let has_shoot_bark = mat.shoot_radius > 0.0;
+        let mature_rgb = [
+            mat.mature_red as f32,
+            mat.mature_green as f32,
+            mat.mature_blue as f32,
+        ];
+        let shoot_rgb = [
+            mat.shoot_red as f32,
+            mat.shoot_green as f32,
+            mat.shoot_blue as f32,
+        ];
         let mut bark_maturation = Vec::with_capacity(vcount);
         let mut wood_colors = Vec::with_capacity(vcount * 4);
         for v in 0..vcount {
@@ -250,11 +289,26 @@ impl TelperionMesh {
             // Mature rough bark near base (1.0), smooth young shoots at tips (0.0).
             let maturation = (1.0 - frac).powf(0.75);
             bark_maturation.push(maturation);
-            let tint = 0.85 + 0.15 * (1.0 - maturation);
+            let mut rgb = bark_rgb;
+            if has_mature_bark {
+                let mw = ((maturation - 0.55) / 0.45).clamp(0.0, 1.0);
+                let mw = mw * mw * (3.0 - 2.0 * mw);
+                for c in 0..3 {
+                    rgb[c] = rgb[c] * (1.0 - mw) + mature_rgb[c] * mw;
+                }
+            }
+            if has_shoot_bark {
+                let sw = ((0.30 - maturation) / 0.30).clamp(0.0, 1.0);
+                let sw = sw * sw * (3.0 - 2.0 * sw);
+                for c in 0..3 {
+                    rgb[c] = rgb[c] * (1.0 - sw) + shoot_rgb[c] * sw;
+                }
+            }
+            let tint = 0.90 + 0.10 * (1.0 - maturation);
             wood_colors.extend_from_slice(&[
-                bark_rgb[0] * tint,
-                bark_rgb[1] * tint,
-                bark_rgb[2] * tint,
+                rgb[0] * tint,
+                rgb[1] * tint,
+                rgb[2] * tint,
                 maturation,
             ]);
         }
@@ -319,6 +373,66 @@ impl TelperionMesh {
             })
             .collect();
 
+        let has_relief = mat.ridge_scale > 1e-4;
+        let effective_furrow = if has_mature_bark {
+            mat.furrow_strength.max(mat.mature_furrow_strength)
+        } else {
+            mat.furrow_strength
+        } as f32;
+        let bark_fissure_depth = if has_relief {
+            (effective_furrow * (0.65 + 0.35 * (mat.depth_strength as f32).clamp(0.0, 1.0)))
+                .clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let bark_furrow_freq = if has_relief && bark_fissure_depth > 1e-4 {
+            (1.2 / mat.ridge_scale.max(0.015)).round().clamp(10.0, 64.0) as f32
+        } else {
+            0.0
+        };
+        let bark_plate_aspect = if has_relief && mat.plate_scale > 1e-4 {
+            (mat.plate_scale / mat.ridge_scale.max(0.01)).clamp(1.2, 8.0) as f32
+        } else {
+            2.5
+        };
+        let bark_lenticel_strength = if mat.lenticel_length > 1e-4 {
+            (mat.lenticel_strength as f32).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let bark_lenticel_density = (mat.lenticel_density as f32).clamp(0.0, 120.0);
+        let bark_lenticel_tint = (mat.lenticel_tint as f32).clamp(-1.0, 1.0);
+        let base_rough = (mat.bark_roughness as f32).clamp(0.25, 0.98);
+        let rough_detail = (mat.roughness_detail as f32).clamp(0.0, 0.5).max(0.08);
+        let bark_roughness_min =
+            (base_rough - rough_detail * 1.4 - 0.10 * (1.0 - bark_fissure_depth)).clamp(0.35, 0.90);
+        let bark_roughness_max =
+            (base_rough + rough_detail * 0.6).clamp(bark_roughness_min + 0.06, 0.98);
+        let bark_crevice_darken =
+            (mat.fissure_strength.max(mat.cavity_strength) as f32).clamp(0.0, 1.0);
+        let bark_crest_lighten = (mat.crest_strength as f32).clamp(0.0, 1.0);
+        let bark_moss_strength =
+            (mat.orientation_strength.max(mat.lichen_strength) as f32).clamp(0.0, 1.0);
+        let bark_grain_strength = (mat.bark_grain_strength as f32)
+            .clamp(0.0, 1.0)
+            .max(if has_relief { 0.18 } else { 0.10 });
+
+        let leaf_vein_scale = (mat.vein_scale as f32).clamp(0.0, 32.0);
+        let leaf_vein_contrast = (mat.vein_contrast as f32).clamp(0.0, 1.0);
+        let leaf_transmission = (mat.transmission_strength as f32).clamp(0.0, 1.0);
+        let leaf_transmission_rgb = [
+            (mat.transmission_red as f32).clamp(0.0, 1.0),
+            (mat.transmission_green as f32).clamp(0.0, 1.0),
+            (mat.transmission_blue as f32).clamp(0.0, 1.0),
+        ];
+        let leaf_roughness =
+            (0.60 - 0.32 * (mat.cuticle_gloss as f32).clamp(0.0, 1.0)).clamp(0.28, 0.72);
+        let leaf_hue_var =
+            ((mat.hue_range_high - mat.hue_range_low).abs() as f32 * 0.5).clamp(0.0, 0.15);
+        let leaf_value_var = ((mat.brightness_range_high - mat.brightness_range_low).abs() as f32
+            * 0.5)
+            .clamp(0.0, 0.35);
+
         Ok(Self {
             curve: built.curve,
             motion_rig: built.motion,
@@ -343,8 +457,83 @@ impl TelperionMesh {
                 autumn_rgb,
                 petal_rgb,
                 autumn_progress,
+                bark_fissure_depth,
+                bark_furrow_freq,
+                bark_plate_aspect,
+                bark_lenticel_strength,
+                bark_lenticel_density,
+                bark_lenticel_tint,
+                bark_roughness_min,
+                bark_roughness_max,
+                bark_crevice_darken,
+                bark_crest_lighten,
+                bark_moss_strength,
+                bark_grain_strength,
+                leaf_vein_scale,
+                leaf_vein_contrast,
+                leaf_transmission,
+                leaf_transmission_rgb,
+                leaf_roughness,
+                leaf_hue_var,
+                leaf_value_var,
             },
         })
+    }
+}
+
+fn split_wood_uv_seam(
+    positions: &mut Vec<f32>,
+    normals: &mut Vec<f32>,
+    coords: &mut Vec<f32>,
+    limb_ids: &mut Vec<u32>,
+    indices: &mut [u32],
+) {
+    use std::collections::HashMap;
+    let mut seam_dup: HashMap<u32, u32> = HashMap::new();
+    for tri in indices.chunks_exact_mut(3) {
+        let i0 = tri[0] as usize;
+        let i1 = tri[1] as usize;
+        let i2 = tri[2] as usize;
+        let vcount = coords.len() / 2;
+        if i0 >= vcount || i1 >= vcount || i2 >= vcount {
+            continue;
+        }
+        let v0 = coords[i0 * 2 + 1];
+        let v1 = coords[i1 * 2 + 1];
+        let v2 = coords[i2 * 2 + 1];
+        let old_span = v0.max(v1).max(v2) - v0.min(v1).min(v2);
+        if old_span <= 0.5 {
+            continue;
+        }
+        let s0 = if v0 < 0.5 { v0 + 1.0 } else { v0 };
+        let s1 = if v1 < 0.5 { v1 + 1.0 } else { v1 };
+        let s2 = if v2 < 0.5 { v2 + 1.0 } else { v2 };
+        let new_span = s0.max(s1).max(s2) - s0.min(s1).min(s2);
+        if new_span >= old_span - 1e-4 {
+            continue;
+        }
+        for corner in tri.iter_mut() {
+            let idx = *corner as usize;
+            if coords[idx * 2 + 1] < 0.5 {
+                let dup = *seam_dup.entry(*corner).or_insert_with(|| {
+                    let new_idx = (positions.len() / 3) as u32;
+                    positions.extend_from_slice(&[
+                        positions[idx * 3],
+                        positions[idx * 3 + 1],
+                        positions[idx * 3 + 2],
+                    ]);
+                    normals.extend_from_slice(&[
+                        normals[idx * 3],
+                        normals[idx * 3 + 1],
+                        normals[idx * 3 + 2],
+                    ]);
+                    coords.extend_from_slice(&[coords[idx * 2], coords[idx * 2 + 1] + 1.0]);
+                    limb_ids.push(limb_ids[idx]);
+                    new_idx
+                });
+                *corner = dup;
+            }
+        }
     }
 }
 

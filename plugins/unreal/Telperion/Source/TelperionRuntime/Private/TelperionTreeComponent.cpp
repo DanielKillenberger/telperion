@@ -14,6 +14,7 @@
 #include "MeshDescription.h"
 #include "ProceduralMeshComponent.h"
 #include "StaticMeshAttributes.h"
+#include "StaticMeshResources.h"
 #include "TelperionCoords.h"
 #include "TelperionDefaultMaterials.h"
 #include "TelperionRuntimeModule.h"
@@ -71,6 +72,12 @@ void UTelperionTreeComponent::EnsureRenderSubcomponents()
         WoodMesh->RegisterComponent();
         WoodMesh->bUseAsyncCooking = true;
         WoodMesh->BoundsScale = 1.35f;
+        WoodMesh->CastShadow = true;
+        WoodMesh->bCastDynamicShadow = true;
+        WoodMesh->bCastStaticShadow = true;
+        WoodMesh->bAffectDistanceFieldLighting = true;
+        WoodMesh->SetCastShadow(true);
+        WoodMesh->MarkRenderStateDirty();
     }
     if (!LeafInstances)
     {
@@ -79,6 +86,14 @@ void UTelperionTreeComponent::EnsureRenderSubcomponents()
         LeafInstances->RegisterComponent();
         LeafInstances->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         LeafInstances->BoundsScale = 1.35f;
+        LeafInstances->CastShadow = true;
+        LeafInstances->bCastDynamicShadow = true;
+        LeafInstances->bCastStaticShadow = true;
+        LeafInstances->bAffectDistanceFieldLighting = true;
+        LeafInstances->bEvaluateWorldPositionOffset = true;
+        LeafInstances->WorldPositionOffsetDisableDistance = 0;
+        LeafInstances->SetCastShadow(true);
+        LeafInstances->MarkRenderStateDirty();
     }
     if (!FlowerInstances)
     {
@@ -87,6 +102,14 @@ void UTelperionTreeComponent::EnsureRenderSubcomponents()
         FlowerInstances->RegisterComponent();
         FlowerInstances->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         FlowerInstances->BoundsScale = 1.35f;
+        FlowerInstances->CastShadow = true;
+        FlowerInstances->bCastDynamicShadow = true;
+        FlowerInstances->bCastStaticShadow = true;
+        FlowerInstances->bAffectDistanceFieldLighting = true;
+        FlowerInstances->bEvaluateWorldPositionOffset = true;
+        FlowerInstances->WorldPositionOffsetDisableDistance = 0;
+        FlowerInstances->SetCastShadow(true);
+        FlowerInstances->MarkRenderStateDirty();
     }
 }
 
@@ -481,6 +504,8 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
     TelperionMaterialInfo MatInfo{};
     if (telperion_mesh_material(Mesh.Get(), &MatInfo) == TELPERION_OK)
     {
+        CachedMaterialInfo = MatInfo;
+        bHasCachedMaterialInfo = true;
         const float Ap = FMath::Clamp(MatInfo.autumn_progress, 0.0f, 1.0f);
         CachedLeafColor = FLinearColor(
             FMath::Lerp(MatInfo.leaf_rgb[0], MatInfo.autumn_rgb[0], Ap),
@@ -746,6 +771,14 @@ void UTelperionTreeComponent::BuildElementStaticMeshes(
             : CreateRuntimeStaticMesh(LeafView, TEXT("TelperionLeafElement"));
         GeneratedLeafMesh = LeafMesh;
         LeafInstances->SetStaticMesh(LeafMesh);
+        LeafInstances->CastShadow = true;
+        LeafInstances->bCastDynamicShadow = true;
+        LeafInstances->bCastStaticShadow = true;
+        LeafInstances->bAffectDistanceFieldLighting = true;
+        LeafInstances->bEvaluateWorldPositionOffset = true;
+        LeafInstances->WorldPositionOffsetDisableDistance = 0;
+        LeafInstances->SetCastShadow(true);
+        LeafInstances->MarkRenderStateDirty();
     }
     if (FlowerInstances && OrganView.vertex_count > 0)
     {
@@ -754,7 +787,47 @@ void UTelperionTreeComponent::BuildElementStaticMeshes(
             : CreateRuntimeStaticMesh(OrganView, TEXT("TelperionFlowerElement"));
         GeneratedFlowerMesh = OrganMesh;
         FlowerInstances->SetStaticMesh(OrganMesh);
+        FlowerInstances->CastShadow = true;
+        FlowerInstances->bCastDynamicShadow = true;
+        FlowerInstances->bCastStaticShadow = true;
+        FlowerInstances->bAffectDistanceFieldLighting = true;
+        FlowerInstances->bEvaluateWorldPositionOffset = true;
+        FlowerInstances->WorldPositionOffsetDisableDistance = 0;
+        FlowerInstances->SetCastShadow(true);
+        FlowerInstances->MarkRenderStateDirty();
     }
+}
+
+namespace
+{
+    int32 QueryStaticMeshSection0MaterialIndex(const UInstancedStaticMeshComponent* Comp)
+    {
+        if (!Comp)
+        {
+            return INDEX_NONE;
+        }
+        const UStaticMesh* SM = Comp->GetStaticMesh();
+        if (!SM)
+        {
+            return INDEX_NONE;
+        }
+        const FStaticMeshRenderData* RD = SM->GetRenderData();
+        if (!RD || RD->LODResources.Num() == 0 || RD->LODResources[0].Sections.Num() == 0)
+        {
+            return INDEX_NONE;
+        }
+        return RD->LODResources[0].Sections[0].MaterialIndex;
+    }
+}
+
+int32 UTelperionTreeComponent::GetLeafSectionMaterialIndex() const
+{
+    return QueryStaticMeshSection0MaterialIndex(LeafInstances.Get());
+}
+
+int32 UTelperionTreeComponent::GetFlowerSectionMaterialIndex() const
+{
+    return QueryStaticMeshSection0MaterialIndex(FlowerInstances.Get());
 }
 
 UStaticMesh* UTelperionTreeComponent::CreateRuntimeStaticMesh(
@@ -766,49 +839,154 @@ UStaticMesh* UTelperionTreeComponent::CreateRuntimeStaticMesh(
     {
         return nullptr;
     }
+
+    const int32 VCount = static_cast<int32>(View.vertex_count);
+    TArray<FVector3f> PosUE;
+    TArray<FVector3f> NormUE;
+    TArray<FVector2f> UVUE;
+    TArray<FVector3f> Tan1;
+    TArray<FVector3f> Tan2;
+    PosUE.SetNumUninitialized(VCount);
+    NormUE.SetNumUninitialized(VCount);
+    UVUE.SetNumUninitialized(VCount);
+    Tan1.Init(FVector3f::ZeroVector, VCount);
+    Tan2.Init(FVector3f::ZeroVector, VCount);
+
+    for (int32 i = 0; i < VCount; ++i)
+    {
+        PosUE[i] = FVector3f(TelperionCoords::PositionToUE(&View.positions[i * 3]));
+        NormUE[i] = FVector3f(TelperionCoords::VectorToUE(&View.normals[i * 3]).GetSafeNormal());
+        UVUE[i] = FVector2f(View.uvs[i * 2 + 0], View.uvs[i * 2 + 1]);
+    }
+
+    // Compute per-vertex UV tangent basis in UE space so procedural normal maps on
+    // leaves and flowers shade accurately on both faces.
+    for (uint32 t = 0; t + 2 < View.index_count; t += 3)
+    {
+        const uint32 I0 = View.indices[t + 0];
+        const uint32 I1 = View.indices[t + 1];
+        const uint32 I2 = View.indices[t + 2];
+        if (I0 >= View.vertex_count || I1 >= View.vertex_count || I2 >= View.vertex_count)
+        {
+            continue;
+        }
+        const FVector3f E1 = PosUE[I1] - PosUE[I0];
+        const FVector3f E2 = PosUE[I2] - PosUE[I0];
+        const float Du1 = UVUE[I1].X - UVUE[I0].X;
+        const float Dv1 = UVUE[I1].Y - UVUE[I0].Y;
+        const float Du2 = UVUE[I2].X - UVUE[I0].X;
+        const float Dv2 = UVUE[I2].Y - UVUE[I0].Y;
+        const float Denom = Du1 * Dv2 - Du2 * Dv1;
+        if (FMath::Abs(Denom) < 1e-8f)
+        {
+            continue;
+        }
+        const float InvDet = 1.0f / Denom;
+        const FVector3f SDir = (E1 * Dv2 - E2 * Dv1) * InvDet;
+        const FVector3f TDir = (E2 * Du1 - E1 * Du2) * InvDet;
+        Tan1[I0] += SDir;
+        Tan1[I1] += SDir;
+        Tan1[I2] += SDir;
+        Tan2[I0] += TDir;
+        Tan2[I1] += TDir;
+        Tan2[I2] += TDir;
+    }
+
+    TArray<FVector3f> TangentsUE;
+    TArray<float> BinormalSigns;
+    TangentsUE.SetNumUninitialized(VCount);
+    BinormalSigns.SetNumUninitialized(VCount);
+    for (int32 i = 0; i < VCount; ++i)
+    {
+        const FVector3f N = NormUE[i].IsNearlyZero() ? FVector3f(0.0f, 0.0f, 1.0f) : NormUE[i].GetSafeNormal();
+        FVector3f T = Tan1[i] - N * FVector3f::DotProduct(N, Tan1[i]);
+        if (!T.Normalize(1e-6f))
+        {
+            const FVector3f FallbackAxis = FMath::Abs(N.Z) < 0.9f
+                ? FVector3f(0.0f, 0.0f, 1.0f)
+                : FVector3f(1.0f, 0.0f, 0.0f);
+            T = FVector3f::CrossProduct(FallbackAxis, N).GetSafeNormal();
+        }
+        const FVector3f CrossNT = FVector3f::CrossProduct(N, T);
+        const float Sign = FVector3f::DotProduct(CrossNT, Tan2[i]) < 0.0f ? -1.0f : 1.0f;
+        TangentsUE[i] = T;
+        BinormalSigns[i] = Sign;
+    }
+
     FMeshDescription Desc;
     FStaticMeshAttributes Attrs(Desc);
     Attrs.Register();
 
     TVertexAttributesRef<FVector3f> Positions = Attrs.GetVertexPositions();
     TVertexInstanceAttributesRef<FVector3f> Normals = Attrs.GetVertexInstanceNormals();
+    TVertexInstanceAttributesRef<FVector3f> Tangents = Attrs.GetVertexInstanceTangents();
+    TVertexInstanceAttributesRef<float> BinormalSignAttr = Attrs.GetVertexInstanceBinormalSigns();
     TVertexInstanceAttributesRef<FVector2f> UVs = Attrs.GetVertexInstanceUVs();
+    TPolygonGroupAttributesRef<FName> SlotNames = Attrs.GetPolygonGroupMaterialSlotNames();
 
     TArray<FVertexID> VertexIDs;
-    VertexIDs.SetNum(static_cast<int32>(View.vertex_count));
-    for (uint32 i = 0; i < View.vertex_count; ++i)
+    VertexIDs.SetNum(VCount);
+    for (int32 i = 0; i < VCount; ++i)
     {
         const FVertexID Vid = Desc.CreateVertex();
         VertexIDs[i] = Vid;
-        const FVector P = TelperionCoords::PositionToUE(&View.positions[i * 3]);
-        Positions[Vid] = FVector3f(P);
+        Positions[Vid] = PosUE[i];
     }
 
+    // Register a named material slot on both the FMeshDescription polygon group and
+    // UStaticMesh::GetStaticMaterials() BEFORE BuildFromMeshDescriptions so UE 5.9
+    // binds Section.MaterialIndex = 0 (without this, MaterialIndex stays -1 and
+    // VSM / shadow depth passes skip slot 0 so leaves cast zero shadows!).
+    const FName SlotName(TEXT("TelperionOrganSlot0"));
     const FPolygonGroupID GroupId = Desc.CreatePolygonGroup();
+    SlotNames[GroupId] = SlotName;
+
     for (uint32 t = 0; t + 2 < View.index_count; t += 3)
     {
         // TelperionCoords::PositionToUE (det = -1) already converts RH CCW to UE5 LH CW
         // outward front faces (dot((B_ue - A_ue) x (C_ue - A_ue), N_ue) < 0). Keep (0, 1, 2).
         const uint32 Tri[3] = { View.indices[t + 0], View.indices[t + 1], View.indices[t + 2] };
+        if (Tri[0] >= View.vertex_count || Tri[1] >= View.vertex_count || Tri[2] >= View.vertex_count)
+        {
+            continue;
+        }
         TArray<FVertexInstanceID> CornerIDs;
         CornerIDs.Reserve(3);
         for (int32 c = 0; c < 3; ++c)
         {
-            const uint32 Idx = Tri[c];
+            const int32 Idx = static_cast<int32>(Tri[c]);
             const FVertexInstanceID Vi = Desc.CreateVertexInstance(VertexIDs[Idx]);
-            const FVector N = TelperionCoords::VectorToUE(&View.normals[Idx * 3]).GetSafeNormal();
-            Normals[Vi] = FVector3f(N);
-            UVs.Set(Vi, 0, FVector2f(View.uvs[Idx * 2 + 0], View.uvs[Idx * 2 + 1]));
+            Normals[Vi] = NormUE[Idx];
+            Tangents[Vi] = TangentsUE[Idx];
+            BinormalSignAttr[Vi] = BinormalSigns[Idx];
+            UVs.Set(Vi, 0, UVUE[Idx]);
             CornerIDs.Add(Vi);
         }
         Desc.CreatePolygon(GroupId, CornerIDs);
     }
 
     UStaticMesh* StaticMesh = NewObject<UStaticMesh>(this, MeshName, RF_Transient);
+    FStaticMaterial StaticMat(nullptr, SlotName);
+#if WITH_EDITORONLY_DATA
+    StaticMat.ImportedMaterialSlotName = SlotName;
+#endif
+    StaticMesh->GetStaticMaterials().Add(StaticMat);
+
     UStaticMesh::FBuildMeshDescriptionsParams Params;
     Params.bBuildSimpleCollision = false;
     Params.bFastBuild = true;
     StaticMesh->BuildFromMeshDescriptions({ &Desc }, Params);
+
+    const FStaticMeshRenderData* RenderData = StaticMesh->GetRenderData();
+    const int32 SectionMatIdx = (RenderData && RenderData->LODResources.Num() > 0 && RenderData->LODResources[0].Sections.Num() > 0)
+        ? RenderData->LODResources[0].Sections[0].MaterialIndex
+        : INDEX_NONE;
+    if (SectionMatIdx != 0)
+    {
+        UE_LOG(LogTelperion, Error,
+            TEXT("CreateRuntimeStaticMesh('%s') expected LOD0 Section 0 MaterialIndex == 0, got %d (shadows will break)"),
+            *MeshName.ToString(), SectionMatIdx);
+    }
     return StaticMesh;
 }
 
@@ -1442,9 +1620,61 @@ void UTelperionTreeComponent::RefreshMaterialInstances()
     {
         FlowerMID->SetVectorParameterValue(TEXT("FoliageBaseColor"), CachedFlowerColor);
     }
+    ApplyProceduralMaterialParameters();
     if (bAnyChanged)
     {
         BindLimbPoseParameters();
+    }
+}
+
+void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
+{
+    if (!bHasCachedMaterialInfo)
+    {
+        return;
+    }
+    const TelperionMaterialInfo& M = CachedMaterialInfo;
+    if (BarkMID && !BarkMaterial)
+    {
+        BarkMID->SetScalarParameterValue(TEXT("BarkFissureDepth"), M.bark_fissure_depth);
+        BarkMID->SetScalarParameterValue(TEXT("BarkFurrowFreq"), M.bark_furrow_freq);
+        BarkMID->SetScalarParameterValue(TEXT("BarkPlateAspect"), M.bark_plate_aspect);
+        BarkMID->SetScalarParameterValue(TEXT("BarkLenticelStrength"), M.bark_lenticel_strength);
+        BarkMID->SetScalarParameterValue(TEXT("BarkLenticelDensity"), M.bark_lenticel_density);
+        BarkMID->SetScalarParameterValue(TEXT("BarkLenticelTint"), M.bark_lenticel_tint);
+        BarkMID->SetScalarParameterValue(TEXT("BarkRoughnessMin"), M.bark_roughness_min);
+        BarkMID->SetScalarParameterValue(TEXT("BarkRoughnessMax"), M.bark_roughness_max);
+        BarkMID->SetScalarParameterValue(TEXT("BarkCreviceDarken"), M.bark_crevice_darken);
+        BarkMID->SetScalarParameterValue(TEXT("BarkCrestLighten"), M.bark_crest_lighten);
+        BarkMID->SetScalarParameterValue(TEXT("BarkMossStrength"), M.bark_moss_strength);
+        BarkMID->SetScalarParameterValue(TEXT("BarkGrainStrength"), M.bark_grain_strength);
+    }
+
+    auto ApplyFoliageParams = [&](UMaterialInstanceDynamic* MID, bool bIsFlower)
+    {
+        if (!MID)
+        {
+            return;
+        }
+        MID->SetScalarParameterValue(TEXT("LeafVeinScale"), bIsFlower ? 3.0f : M.leaf_vein_scale);
+        MID->SetScalarParameterValue(TEXT("LeafVeinContrast"), bIsFlower ? 0.18f : M.leaf_vein_contrast);
+        MID->SetScalarParameterValue(TEXT("LeafTransmissionStrength"), bIsFlower ? 0.65f : M.leaf_transmission);
+        const FLinearColor TransColor = bIsFlower
+            ? FLinearColor(M.petal_rgb[0] * 0.9f, M.petal_rgb[1] * 0.85f, M.petal_rgb[2] * 0.85f, 1.0f)
+            : FLinearColor(M.leaf_transmission_rgb[0], M.leaf_transmission_rgb[1], M.leaf_transmission_rgb[2], 1.0f);
+        MID->SetVectorParameterValue(TEXT("LeafTransmissionColor"), TransColor);
+        MID->SetScalarParameterValue(TEXT("LeafBaseRoughness"), bIsFlower ? 0.44f : M.leaf_roughness);
+        MID->SetScalarParameterValue(TEXT("LeafHueVariation"), bIsFlower ? 0.015f : M.leaf_hue_var);
+        MID->SetScalarParameterValue(TEXT("LeafValueVariation"), bIsFlower ? 0.06f : M.leaf_value_var);
+    };
+
+    if (LeafMID && !LeafMaterial)
+    {
+        ApplyFoliageParams(LeafMID.Get(), false);
+    }
+    if (FlowerMID && !FlowerMaterial)
+    {
+        ApplyFoliageParams(FlowerMID.Get(), true);
     }
 }
 

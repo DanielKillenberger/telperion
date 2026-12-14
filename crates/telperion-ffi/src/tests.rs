@@ -180,13 +180,28 @@ fn session_mesh_colliders_and_always_physical_wind_lifecycle() {
         assert!(
             !wood.limb_ids.is_null() && !wood.bark_maturation.is_null() && !wood.tangents.is_null()
         );
-        // Verify UV0.y is normalized circumference turn in [0, 1] (not radians).
+        // Verify UV0.y is normalized circumference turn and no triangle wraps > 0.5 across the seam.
         let uvs = std::slice::from_raw_parts(wood.uvs, wood.vertex_count as usize * 2);
         let max_v = uvs.chunks_exact(2).map(|uv| uv[1]).fold(0.0f32, f32::max);
         assert!(
-            (0.5..=1.001).contains(&max_v),
-            "UV0.y must be normalized circumference turn in [0, 1], got max_v={max_v}"
+            (0.5..=1.501).contains(&max_v),
+            "UV0.y must be normalized circumference turn (with split seam), got max_v={max_v}"
         );
+        let wood_idx = std::slice::from_raw_parts(wood.indices, wood.index_count as usize);
+        for tri in wood_idx.chunks_exact(3) {
+            let v0 = uvs[tri[0] as usize * 2 + 1];
+            let v1 = uvs[tri[1] as usize * 2 + 1];
+            let v2 = uvs[tri[2] as usize * 2 + 1];
+            let span = v0.max(v1).max(v2) - v0.min(v1).min(v2);
+            let s0 = if v0 < 0.5 { v0 + 1.0 } else { v0 };
+            let s1 = if v1 < 0.5 { v1 + 1.0 } else { v1 };
+            let s2 = if v2 < 0.5 { v2 + 1.0 } else { v2 };
+            let wrapped_span = s0.max(s1).max(s2) - s0.min(s1).min(s2);
+            assert!(
+                span <= 0.501 || wrapped_span >= span - 1e-3,
+                "wood triangle must not wrap backward across UV0.y seam (span={span}, wrapped={wrapped_span})"
+            );
+        }
 
         let mut foliage = std::mem::MaybeUninit::<TelperionFoliageView>::uninit();
         assert_eq!(
@@ -638,4 +653,54 @@ fn element_normals_align_with_winding_including_small_flower_organs() {
         telperion_mesh_free(mesh);
         telperion_session_free(session);
     }
+}
+
+#[test]
+fn material_info_exposes_continuous_path_b_pbr_parameters() {
+    let n = telperion_param_count();
+    let fetch_mat = |preset_id: &str| -> TelperionMaterialInfo {
+        let mut params = vec![0.0f32; n as usize];
+        let cid = CString::new(preset_id).unwrap();
+        unsafe {
+            assert_eq!(
+                telperion_preset_params_by_id(cid.as_ptr(), params.as_mut_ptr(), n),
+                TelperionStatus::Ok
+            );
+            let mut sess: *mut TelperionSession = ptr::null_mut();
+            assert_eq!(
+                telperion_session_create(params.as_ptr(), n, 42, 10, &mut sess),
+                TelperionStatus::Ok
+            );
+            let mut age = 0u32;
+            assert_eq!(
+                telperion_session_step_year(sess, 6, &mut age),
+                TelperionStatus::Ok
+            );
+            let mut mesh: *mut TelperionMesh = ptr::null_mut();
+            assert_eq!(
+                telperion_session_build_mesh(sess, 6.0, 0.0, 1.0, 0, &mut mesh),
+                TelperionStatus::Ok
+            );
+            let mut mat = std::mem::zeroed::<TelperionMaterialInfo>();
+            assert_eq!(telperion_mesh_material(mesh, &mut mat), TelperionStatus::Ok);
+            telperion_mesh_free(mesh);
+            telperion_session_free(sess);
+            mat
+        }
+    };
+
+    let oak = fetch_mat("oregon-white-oak");
+    let birch = fetch_mat("silver-birch");
+    let beech = fetch_mat("european-beech");
+
+    assert!(oak.bark_fissure_depth > 0.45 && oak.bark_furrow_freq >= 20.0);
+    assert!(oak.bark_roughness_min < oak.bark_roughness_max);
+    assert!(oak.bark_crevice_darken > 0.5 && oak.bark_moss_strength > 0.2);
+    assert!(oak.leaf_vein_scale >= 5.0 && oak.leaf_vein_contrast > 0.2);
+    assert!(oak.leaf_transmission > 0.3);
+
+    assert!(birch.bark_lenticel_strength > 0.6 && birch.bark_lenticel_density > 10.0);
+    assert!(birch.bark_lenticel_tint < -0.3);
+
+    assert!(beech.bark_fissure_depth < 0.05 && beech.bark_furrow_freq == 0.0);
 }

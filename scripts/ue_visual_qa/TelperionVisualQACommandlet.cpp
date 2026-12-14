@@ -1,0 +1,750 @@
+#include "TelperionVisualQACommandlet.h"
+
+#include "AssetCompilingManager.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/Engine.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/SkyLight.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/Texture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformTime.h"
+#include "ImageUtils.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialExpressionConstant3Vector.h"
+#include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "ProceduralMeshComponent.h"
+#include "RenderingThread.h"
+#include "ShaderCompiler.h"
+#include "TelperionDefaultMaterials.h"
+#include "TelperionTreeActor.h"
+#include "TelperionTreeComponent.h"
+#include "TextureResource.h"
+#include "UObject/Package.h"
+#include "UObject/SavePackage.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogTelperionVisualQA, Log, All);
+
+UTelperionVisualQACommandlet::UTelperionVisualQACommandlet()
+{
+    IsClient = true;
+    IsEditor = true;
+    IsServer = false;
+    LogToConsole = true;
+}
+
+namespace
+{
+    UMaterial* CreateMatteGroundMaterial(UObject* Outer)
+    {
+        UMaterial* Mat = NewObject<UMaterial>(Outer, TEXT("M_TelperionQAGround"), RF_Transient);
+        Mat->MaterialDomain = MD_Surface;
+        Mat->BlendMode = BLEND_Opaque;
+        Mat->SetShadingModel(MSM_DefaultLit);
+        Mat->TwoSided = false;
+
+        auto* ColorExpr = NewObject<UMaterialExpressionConstant3Vector>(Mat);
+        ColorExpr->Constant = FLinearColor(0.44f, 0.41f, 0.36f, 1.0f);
+        Mat->GetExpressionCollection().AddExpression(ColorExpr);
+        ColorExpr->Material = Mat;
+
+        auto* RoughExpr = NewObject<UMaterialExpressionConstant>(Mat);
+        RoughExpr->R = 0.92f;
+        Mat->GetExpressionCollection().AddExpression(RoughExpr);
+        RoughExpr->Material = Mat;
+
+        auto* SpecExpr = NewObject<UMaterialExpressionConstant>(Mat);
+        SpecExpr->R = 0.15f;
+        Mat->GetExpressionCollection().AddExpression(SpecExpr);
+        SpecExpr->Material = Mat;
+
+        UMaterialEditorOnlyData* EditorData = Mat->GetEditorOnlyData();
+        EditorData->BaseColor.Connect(0, ColorExpr);
+        EditorData->Roughness.Connect(0, RoughExpr);
+        EditorData->Specular.Connect(0, SpecExpr);
+
+        Mat->PreEditChange(nullptr);
+        Mat->PostEditChange();
+        return Mat;
+    }
+
+    bool SaveRenderTargetPNG(UTextureRenderTarget2D* RT, const FString& FilePath)
+    {
+        if (!RT)
+        {
+            return false;
+        }
+        FTextureRenderTargetResource* Res = RT->GameThread_GetRenderTargetResource();
+        if (!Res)
+        {
+            return false;
+        }
+        const int32 W = RT->SizeX;
+        const int32 H = RT->SizeY;
+        TArray<FColor> Pixels;
+        Pixels.Reserve(W * H);
+        FReadSurfaceDataFlags ReadFlags(RCM_UNorm, CubeFace_MAX);
+        ReadFlags.SetLinearToGamma(false);
+        if (!Res->ReadPixels(Pixels, ReadFlags) || Pixels.Num() != W * H)
+        {
+            return false;
+        }
+        for (FColor& P : Pixels)
+        {
+            P.A = 255;
+        }
+        TArray64<uint8> PngData;
+        FImageUtils::PNGCompressImageArray(W, H, TArrayView64<const FColor>(Pixels.GetData(), Pixels.Num()), PngData);
+        if (PngData.Num() == 0)
+        {
+            return false;
+        }
+        return FFileHelper::SaveArrayToFile(PngData, *FilePath);
+    }
+
+    FString EscapeQAString(const FString& In)
+    {
+        FString Out = In;
+        Out.ReplaceInline(TEXT("\\"), TEXT("\\\\"));
+        Out.ReplaceInline(TEXT("\""), TEXT("\\\""));
+        return Out;
+    }
+}
+
+int32 UTelperionVisualQACommandlet::Main(const FString& Params)
+{
+    FString RecookDir;
+    if (FParse::Value(*Params, TEXT("RecookDefaults="), RecookDir) && !RecookDir.IsEmpty())
+    {
+        return RunRecookDefaults(RecookDir);
+    }
+
+    FString OutDir = TEXT("/tmp/telperion-gallery/ue-visual-qa");
+    FParse::Value(*Params, TEXT("OutDir="), OutDir);
+
+    FString PresetId = TEXT("oregon-white-oak");
+    FParse::Value(*Params, TEXT("Preset="), PresetId);
+
+    int32 AgeYears = 40;
+    FParse::Value(*Params, TEXT("Age="), AgeYears);
+
+    int32 Seed = 42;
+    FParse::Value(*Params, TEXT("Seed="), Seed);
+
+    return RunVisualQA(OutDir, PresetId, AgeYears, Seed);
+}
+
+int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
+{
+    UE_LOG(LogTelperionVisualQA, Display, TEXT("Re-cooking Telperion default Path B PBR assets into %s"), *TargetDir);
+    IFileManager::Get().MakeDirectory(*TargetDir, true);
+
+    auto PreparePkg = [](const FString& LongPkgName) -> UPackage*
+    {
+        if (UPackage* Existing = FindPackage(nullptr, *LongPkgName))
+        {
+            ResetLoaders(Existing);
+        }
+        return CreatePackage(*LongPkgName);
+    };
+
+    auto SaveAsset = [](UPackage* Pkg, UObject* Obj, const FString& OutFile) -> bool
+    {
+        IFileManager::Get().MakeDirectory(*FPaths::GetPath(OutFile), true);
+        FSavePackageArgs Args;
+        Args.TopLevelFlags = RF_Public | RF_Standalone;
+        Args.SaveFlags = SAVE_NoError;
+        return UPackage::SavePackage(Pkg, Obj, *OutFile, Args);
+    };
+
+    // 1. Identity 1x5 RGBA32F pose texture.
+    UPackage* TexPkg = PreparePkg(TEXT("/Telperion/Materials/T_TelperionIdentityLimbPose"));
+    UTexture2D* IdentityTex = FindObject<UTexture2D>(TexPkg, TEXT("T_TelperionIdentityLimbPose"));
+    if (!IdentityTex)
+    {
+        IdentityTex = NewObject<UTexture2D>(
+            TexPkg, TEXT("T_TelperionIdentityLimbPose"), RF_Public | RF_Standalone);
+    }
+    IdentityTex->SRGB = false;
+    IdentityTex->CompressionSettings = TC_HDR_F32;
+    IdentityTex->Filter = TF_Nearest;
+    IdentityTex->AddressX = TA_Clamp;
+    IdentityTex->AddressY = TA_Clamp;
+    IdentityTex->LODGroup = TEXTUREGROUP_Pixels2D;
+    IdentityTex->NeverStream = true;
+    IdentityTex->MipGenSettings = TMGS_NoMipmaps;
+    const float IdentityPixels[FTelperionDefaultMaterials::PoseTextureRows * 4] = {
+        0.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 0.0f
+    };
+    IdentityTex->Source.Init(
+        1, FTelperionDefaultMaterials::PoseTextureRows, 1, 1, TSF_RGBA32F,
+        reinterpret_cast<const uint8*>(IdentityPixels));
+    IdentityTex->PostEditChange();
+
+    const FString TexFile = FPaths::Combine(TargetDir, TEXT("T_TelperionIdentityLimbPose.uasset"));
+    if (!SaveAsset(TexPkg, IdentityTex, TexFile))
+    {
+        UE_LOG(LogTelperionVisualQA, Error, TEXT("Failed to save %s"), *TexFile);
+        return 1;
+    }
+
+    auto ObtainFreshMaterial = [&](const TCHAR* PkgPath, const TCHAR* ObjName, UPackage*& OutPkg) -> UMaterial*
+    {
+        OutPkg = PreparePkg(PkgPath);
+        UMaterial* Mat = FindObject<UMaterial>(OutPkg, ObjName);
+        if (!Mat)
+        {
+            Mat = NewObject<UMaterial>(OutPkg, ObjName, RF_Public | RF_Standalone);
+        }
+        else
+        {
+            Mat->GetExpressionCollection().Empty();
+            UMaterialEditorOnlyData* ED = Mat->GetEditorOnlyData();
+            ED->BaseColor.Expression = nullptr;
+            ED->Normal.Expression = nullptr;
+            ED->Roughness.Expression = nullptr;
+            ED->Specular.Expression = nullptr;
+            ED->AmbientOcclusion.Expression = nullptr;
+            ED->SubsurfaceColor.Expression = nullptr;
+            ED->WorldPositionOffset.Expression = nullptr;
+        }
+        return Mat;
+    };
+
+    // 2. Path B procedural PBR bark material.
+    UPackage* BarkPkg = nullptr;
+    UMaterial* BarkMat = ObtainFreshMaterial(
+        TEXT("/Telperion/Materials/M_TelperionDefaultBark"), TEXT("M_TelperionDefaultBark"), BarkPkg);
+    FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(BarkMat, IdentityTex);
+
+    // 3. Path B procedural PBR foliage material.
+    UPackage* FolPkg = nullptr;
+    UMaterial* FolMat = ObtainFreshMaterial(
+        TEXT("/Telperion/Materials/M_TelperionDefaultFoliage"), TEXT("M_TelperionDefaultFoliage"), FolPkg);
+    FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(FolMat, IdentityTex);
+
+    if (GShaderCompilingManager)
+    {
+        GShaderCompilingManager->FinishAllCompilation();
+    }
+    FAssetCompilingManager::Get().FinishAllCompilation();
+
+    // Fail loudly if either HLSL shader produced a compile error.
+    auto VerifyMaterialCompiled = [](UMaterial* Mat, const TCHAR* Name) -> bool
+    {
+        if (!Mat)
+        {
+            return false;
+        }
+        FMaterialResource* Res = Mat->GetMaterialResource(GMaxRHIShaderPlatform);
+        if (Res && Res->GetCompileErrors().Num() > 0)
+        {
+            for (const FString& Err : Res->GetCompileErrors())
+            {
+                UE_LOG(LogTelperionVisualQA, Error, TEXT("%s HLSL compile error: %s"), Name, *Err);
+            }
+            return false;
+        }
+        return true;
+    };
+
+    if (!VerifyMaterialCompiled(BarkMat, TEXT("M_TelperionDefaultBark")) ||
+        !VerifyMaterialCompiled(FolMat, TEXT("M_TelperionDefaultFoliage")))
+    {
+        return 2;
+    }
+
+    const FString BarkFile = FPaths::Combine(TargetDir, TEXT("M_TelperionDefaultBark.uasset"));
+    const FString FolFile = FPaths::Combine(TargetDir, TEXT("M_TelperionDefaultFoliage.uasset"));
+    if (!SaveAsset(BarkPkg, BarkMat, BarkFile) || !SaveAsset(FolPkg, FolMat, FolFile))
+    {
+        UE_LOG(LogTelperionVisualQA, Error, TEXT("Failed to save material uassets into %s"), *TargetDir);
+        return 3;
+    }
+
+    UE_LOG(LogTelperionVisualQA, Display, TEXT("Successfully re-cooked all 3 Path B default .uasset files into %s"), *TargetDir);
+    return 0;
+}
+
+int32 UTelperionVisualQACommandlet::RunVisualQA(
+    const FString& OutDir,
+    const FString& PresetId,
+    int32 AgeYears,
+    int32 Seed)
+{
+    IFileManager::Get().MakeDirectory(*OutDir, true);
+    UE_LOG(LogTelperionVisualQA, Display,
+        TEXT("Starting offscreen Vulkan Visual QA: preset=%s age=%d seed=%d out=%s"),
+        *PresetId, AgeYears, Seed, *OutDir);
+
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("TelperionVisualQAWorld"));
+    if (!World)
+    {
+        UE_LOG(LogTelperionVisualQA, Error, TEXT("Failed to create UWorld"));
+        return 1;
+    }
+    FWorldContext& WorldContext = GEngine->CreateNewWorldContext(EWorldType::Game);
+    WorldContext.SetCurrentWorld(World);
+    World->InitializeActorsForPlay(FURL());
+    World->BeginPlay();
+    if (AWorldSettings* WS = World->GetWorldSettings())
+    {
+        WS->NotifyBeginPlay();
+    }
+
+    auto TeardownWorld = [&]()
+    {
+        if (World)
+        {
+            World->EndPlay(EEndPlayReason::Quit);
+            GEngine->DestroyWorldContext(World);
+            World->DestroyWorld(false);
+            World = nullptr;
+        }
+    };
+
+    // 1. Neutral matte sunlit ground plane (120m x 120m at Z = 0).
+    //    Use SpawnActorDeferred and set Mobility = Movable BEFORE SetStaticMesh so UE5 applies mesh & scale cleanly.
+    AStaticMeshActor* GroundActor = World->SpawnActorDeferred<AStaticMeshActor>(
+        AStaticMeshActor::StaticClass(), FTransform::Identity);
+    UStaticMesh* PlaneMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+    UMaterial* GroundMat = CreateMatteGroundMaterial(GroundActor);
+    if (GroundActor && PlaneMesh)
+    {
+        UStaticMeshComponent* GroundComp = GroundActor->GetStaticMeshComponent();
+        GroundComp->SetMobility(EComponentMobility::Movable);
+        GroundComp->SetStaticMesh(PlaneMesh);
+        GroundComp->SetMaterial(0, GroundMat);
+        GroundComp->SetCastShadow(false);
+        GroundComp->SetCollisionProfileName(TEXT("BlockAll"));
+        GroundActor->FinishSpawning(FTransform(FRotator::ZeroRotator, FVector::ZeroVector, FVector(2500.0f, 2500.0f, 1.0f)));
+        GroundComp->MarkRenderStateDirty();
+    }
+
+    // 2. Calibrated sunlit atmosphere: Movable DirectionalLight at 30 deg elevation + SkyLight + SkyAtmosphere.
+    //    Yaw = 140 deg places the low-angle afternoon sun cleanly under the lower oak boughs so the
+    //    trunk & root flare receive direct raking sunlight while the crown casts a crisp ground shadow.
+    const FRotator SunRot(-30.0f, 140.0f, 0.0f);
+    ADirectionalLight* SunActor = World->SpawnActorDeferred<ADirectionalLight>(
+        ADirectionalLight::StaticClass(), FTransform(SunRot, FVector(0.0f, 0.0f, 1500.0f)));
+    if (SunActor)
+    {
+        UDirectionalLightComponent* SunComp = Cast<UDirectionalLightComponent>(SunActor->GetLightComponent());
+        if (SunComp)
+        {
+            SunComp->SetMobility(EComponentMobility::Movable);
+            SunComp->SetIntensity(6.5f);
+            SunComp->SetLightColor(FLinearColor(1.0f, 0.97f, 0.92f));
+            SunComp->SetCastShadows(true);
+            SunComp->CastDynamicShadows = true;
+            SunComp->SetAtmosphereSunLight(true);
+            SunComp->DynamicShadowDistanceMovableLight = 20000.0f;
+            SunComp->DynamicShadowCascades = 4;
+            SunComp->CascadeDistributionExponent = 2.0f;
+            SunComp->ShadowBias = 0.25f;
+            SunComp->ShadowSlopeBias = 0.35f;
+        }
+        SunActor->FinishSpawning(FTransform(SunRot, FVector(0.0f, 0.0f, 1500.0f)));
+    }
+
+    ASkyAtmosphere* SkyAtmo = World->SpawnActor<ASkyAtmosphere>(FVector::ZeroVector, FRotator::ZeroRotator);
+    (void)SkyAtmo;
+
+    ASkyLight* SkyActor = World->SpawnActorDeferred<ASkyLight>(
+        ASkyLight::StaticClass(), FTransform(FVector(0.0f, 0.0f, 1500.0f)));
+    if (SkyActor && SkyActor->GetLightComponent())
+    {
+        USkyLightComponent* SkyComp = SkyActor->GetLightComponent();
+        SkyComp->SetMobility(EComponentMobility::Movable);
+        SkyComp->SourceType = SLS_CapturedScene;
+        SkyComp->bRealTimeCapture = false;
+        SkyComp->bLowerHemisphereIsBlack = false;
+        SkyComp->LowerHemisphereColor = FLinearColor(0.55f, 0.52f, 0.48f, 1.0f);
+        SkyComp->SetLightColor(FLinearColor(0.96f, 0.96f, 0.96f));
+        SkyComp->SetIntensity(2.6f);
+        SkyComp->SetCastShadows(false);
+        SkyActor->FinishSpawning(FTransform(FVector(0.0f, 0.0f, 1500.0f)));
+        SkyComp->RecaptureSky();
+    }
+
+    // 3. Spawn unconfigured ATelperionTreeActor (default Path B materials & runtime meshes).
+    FActorSpawnParameters SpawnParams;
+    SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    ATelperionTreeActor* TreeActor = World->SpawnActorDeferred<ATelperionTreeActor>(
+        ATelperionTreeActor::StaticClass(), FTransform::Identity);
+    if (!TreeActor || !TreeActor->TreeComponent)
+    {
+        UE_LOG(LogTelperionVisualQA, Error, TEXT("Failed to spawn ATelperionTreeActor"));
+        TeardownWorld();
+        return 2;
+    }
+    UTelperionTreeComponent* TreeComp = TreeActor->TreeComponent;
+    TreeComp->PresetId = PresetId;
+    TreeComp->Seed = Seed;
+    TreeComp->InitialAgeYears = AgeYears;
+    TreeComp->MaxAgeYears = FMath::Max(80, AgeYears + 10);
+    TreeComp->SeasonFraction = 1.0f;
+    TreeComp->bAutoGenerateOnBeginPlay = true;
+    TreeActor->FinishSpawning(FTransform::Identity);
+    if (!TreeActor->HasActorBegunPlay())
+    {
+        TreeActor->DispatchBeginPlay();
+    }
+
+    // Secondary blooming yoshino-cherry check to prove FlowerInstances MaterialIndex == 0 as well.
+    int32 CherryLeafMatIdx = INDEX_NONE;
+    int32 CherryFlowerMatIdx = INDEX_NONE;
+    int32 CherryFlowerCount = 0;
+    {
+        ATelperionTreeActor* Cherry = World->SpawnActorDeferred<ATelperionTreeActor>(
+            ATelperionTreeActor::StaticClass(), FTransform(FVector(50000.0f, 0.0f, 0.0f)));
+        if (Cherry && Cherry->TreeComponent)
+        {
+            Cherry->TreeComponent->PresetId = TEXT("yoshino-cherry");
+            Cherry->TreeComponent->Seed = 42;
+            Cherry->TreeComponent->InitialAgeYears = 14;
+            Cherry->TreeComponent->MaxAgeYears = 30;
+            Cherry->TreeComponent->SeasonFraction = 0.25f;
+            Cherry->TreeComponent->bAutoGenerateOnBeginPlay = true;
+            Cherry->FinishSpawning(FTransform(FVector(50000.0f, 0.0f, 0.0f)));
+            if (!Cherry->HasActorBegunPlay())
+            {
+                Cherry->DispatchBeginPlay();
+            }
+            CherryLeafMatIdx = Cherry->TreeComponent->GetLeafSectionMaterialIndex();
+            CherryFlowerMatIdx = Cherry->TreeComponent->GetFlowerSectionMaterialIndex();
+            if (UInstancedStaticMeshComponent* FC = Cherry->TreeComponent->GetFlowerInstancesComponent())
+            {
+                CherryFlowerCount = FC->GetInstanceCount();
+            }
+            Cherry->Destroy();
+        }
+    }
+
+    // Finish all Vulkan shader compilations before capturing any frame.
+    if (GShaderCompilingManager)
+    {
+        GShaderCompilingManager->FinishAllCompilation();
+    }
+    FAssetCompilingManager::Get().FinishAllCompilation();
+
+    UProceduralMeshComponent* WoodComp = TreeComp->GetWoodMeshComponent();
+    UInstancedStaticMeshComponent* LeafComp = TreeComp->GetLeafInstancesComponent();
+    UInstancedStaticMeshComponent* FlowerComp = TreeComp->GetFlowerInstancesComponent();
+    if (!WoodComp || !LeafComp)
+    {
+        UE_LOG(LogTelperionVisualQA, Error, TEXT("WoodMesh or LeafInstances missing on ATelperionTreeActor"));
+        TeardownWorld();
+        return 3;
+    }
+
+    const int32 LeafSectionMatIdx = TreeComp->GetLeafSectionMaterialIndex();
+    const int32 FlowerSectionMatIdx = TreeComp->GetFlowerSectionMaterialIndex();
+    const int32 LeafCount = LeafComp->GetInstanceCount();
+    const int32 FlowerCount = FlowerComp ? FlowerComp->GetInstanceCount() : 0;
+    const FProcMeshSection* WoodSec = WoodComp->GetProcMeshSection(0);
+    const int32 WoodVerts = WoodSec ? WoodSec->ProcVertexBuffer.Num() : 0;
+    const int32 WoodTris = WoodSec ? (WoodSec->ProcIndexBuffer.Num() / 3) : 0;
+    const bool bWoodMatBound = WoodComp->GetMaterial(0) != nullptr;
+    const bool bLeafMatBound = LeafComp->GetMaterial(0) != nullptr;
+    const bool bLeafCastShadow = LeafComp->CastShadow != 0 && LeafComp->bCastDynamicShadow != 0;
+    const bool bLeafEvalWPO = LeafComp->bEvaluateWorldPositionOffset != 0;
+
+    UE_LOG(LogTelperionVisualQA, Display,
+        TEXT("Tree built: wood_verts=%d wood_tris=%d leaves=%d flowers=%d leaf_mat_idx=%d cherry_flower_mat_idx=%d"),
+        WoodVerts, WoodTris, LeafCount, FlowerCount, LeafSectionMatIdx, CherryFlowerMatIdx);
+
+    // 4. Configure 1280x720 offscreen SceneCapture2D with locked manual exposure for exact A/B shadow comparison.
+    constexpr int32 Width = 1280;
+    constexpr int32 Height = 720;
+    UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(GetTransientPackage(), TEXT("TelperionVisualQART"));
+    RT->RenderTargetFormat = RTF_RGBA8_SRGB;
+    RT->bAutoGenerateMips = false;
+    RT->ClearColor = FLinearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    RT->InitAutoFormat(Width, Height);
+    RT->UpdateResourceImmediate(true);
+
+    ASceneCapture2D* CapActor = World->SpawnActor<ASceneCapture2D>(FVector::ZeroVector, FRotator::ZeroRotator);
+    USceneCaptureComponent2D* CapComp = CapActor->GetCaptureComponent2D();
+    CapComp->TextureTarget = RT;
+    CapComp->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+    CapComp->bCaptureEveryFrame = false;
+    CapComp->bCaptureOnMovement = false;
+    CapComp->bAlwaysPersistRenderingState = true;
+    CapComp->FOVAngle = 50.0f;
+    CapComp->ShowFlags.SetDynamicShadows(true);
+    CapComp->ShowFlags.SetLighting(true);
+    CapComp->ShowFlags.SetAtmosphere(true);
+    CapComp->ShowFlags.SetSkyLighting(true);
+    CapComp->ShowFlags.SetPostProcessing(true);
+    CapComp->ShowFlags.SetTonemapper(true);
+    CapComp->ShowFlags.SetAntiAliasing(true);
+    CapComp->ShowFlags.SetMotionBlur(false);
+    CapComp->ShowFlags.SetBloom(false);
+
+    // Lock exposure identically across all frames (critical for honest A/B leaf shadow measurement).
+    // With ExtendDefaultLuminanceRange=False, AutoExposureMin == AutoExposureMax == 1.0 locks exact 1x exposure.
+    CapComp->PostProcessBlendWeight = 1.0f;
+    CapComp->PostProcessSettings.bOverride_AutoExposureMethod = true;
+    CapComp->PostProcessSettings.AutoExposureMethod = EAutoExposureMethod::AEM_Histogram;
+    CapComp->PostProcessSettings.bOverride_AutoExposureMinBrightness = true;
+    CapComp->PostProcessSettings.AutoExposureMinBrightness = 1.0f;
+    CapComp->PostProcessSettings.bOverride_AutoExposureMaxBrightness = true;
+    CapComp->PostProcessSettings.AutoExposureMaxBrightness = 1.0f;
+    CapComp->PostProcessSettings.bOverride_AutoExposureBias = true;
+    CapComp->PostProcessSettings.AutoExposureBias = 0.55f;
+
+    // Warm up scene & synchronously capture SkyAtmosphere into SkyLight cubemap.
+    for (int32 i = 0; i < 6; ++i)
+    {
+        World->Tick(LEVELTICK_All, 1.0f / 60.0f);
+        FlushRenderingCommands();
+    }
+    if (SkyActor && SkyActor->GetLightComponent())
+    {
+        SkyActor->GetLightComponent()->RecaptureSky();
+    }
+    World->UpdateAllSkyCaptures();
+    FlushRenderingCommands();
+
+    // Derive deterministic camera framing from actual spawned tree bounds and sun direction.
+    const FBox WoodBox = WoodComp->Bounds.GetBox();
+    const FBox LeafBox = LeafComp->Bounds.GetBox();
+    FBox TreeBox = WoodBox;
+    if (LeafCount > 0)
+    {
+        TreeBox += LeafBox;
+    }
+    const double TreeHeight = FMath::Max(TreeBox.Max.Z, 300.0);
+    const double CrownRadius = FMath::Max(FMath::Max(TreeBox.GetExtent().X, TreeBox.GetExtent().Y), 150.0);
+    const FVector TreeCenterXY(TreeBox.GetCenter().X, TreeBox.GetCenter().Y, 0.0);
+
+    const FVector SunRayDir = SunRot.Vector().GetSafeNormal();
+    const FVector ShadowDirXY = FVector(SunRayDir.X, SunRayDir.Y, 0.0).GetSafeNormal();
+    const FVector SunSideXY = -ShadowDirXY;
+    const FVector SidePerpXY(-ShadowDirXY.Y, ShadowDirXY.X, 0.0);
+    const double SunElevRad = FMath::DegreesToRadians(30.0);
+    const double ShadowLen = TreeHeight / FMath::Tan(SunElevRad);
+
+    auto CaptureShot = [&](const FVector& CamLoc, const FVector& LookAt, float FovDeg, const FString& FileName) -> bool
+    {
+        const FRotator CamRot = (LookAt - CamLoc).Rotation();
+        CapActor->SetActorLocationAndRotation(CamLoc, CamRot);
+        CapComp->FOVAngle = FovDeg;
+        for (int32 w = 0; w < 4; ++w)
+        {
+            World->Tick(LEVELTICK_All, 1.0f / 60.0f);
+            CapComp->CaptureScene();
+            FlushRenderingCommands();
+        }
+        const FString FullPath = FPaths::Combine(OutDir, FileName);
+        const bool bSaved = SaveRenderTargetPNG(RT, FullPath);
+        UE_LOG(LogTelperionVisualQA, Display, TEXT("Captured %s (%s)"), *FullPath, bSaved ? TEXT("OK") : TEXT("FAIL"));
+        return bSaved;
+    };
+
+    // Shot 1: 3/4 establishing shot showing full tree, crown silhouette, and stretched ground shadow.
+    const FVector Shot1Dir = (SidePerpXY * 0.86 + SunSideXY * 0.51).GetSafeNormal();
+    const double Shot1Dist = FMath::Max(TreeHeight * 1.95, CrownRadius * 3.3);
+    const FVector Shot1Loc = TreeCenterXY + Shot1Dir * Shot1Dist + FVector(0.0, 0.0, TreeHeight * 0.46);
+    const FVector Shot1Target = TreeCenterXY + ShadowDirXY * (ShadowLen * 0.12) + FVector(0.0, 0.0, TreeHeight * 0.44);
+
+    // Shot 2 & 2b: Elevated view centered right on the cast oak canopy shadow on sunlit ground.
+    const FVector ShadowCenter = TreeCenterXY + ShadowDirXY * (CrownRadius * 0.65);
+    const FVector Shot2Loc = ShadowCenter + SidePerpXY * (CrownRadius * 0.75) + ShadowDirXY * (CrownRadius * 0.35) + FVector(0.0, 0.0, FMath::Max(CrownRadius * 2.1, 820.0));
+    const FVector Shot2Target = ShadowCenter;
+
+    // Shot 3: Tight macro close-up of the unobstructed sunlit lower trunk & root flare under raking 30-deg sun.
+    const double TrunkFocusZ = FMath::Clamp(TreeHeight * 0.065, 50.0, 90.0);
+    double TrunkRadiusCm = 28.0;
+    FVector TrunkAxisXY = FVector::ZeroVector;
+    if (WoodSec && WoodSec->ProcVertexBuffer.Num() > 0)
+    {
+        FVector SumXY = FVector::ZeroVector;
+        int32 BandCount = 0;
+        for (const FProcMeshVertex& V : WoodSec->ProcVertexBuffer)
+        {
+            if (V.Position.Z >= TrunkFocusZ - 25.0 && V.Position.Z <= TrunkFocusZ + 25.0)
+            {
+                SumXY.X += V.Position.X;
+                SumXY.Y += V.Position.Y;
+                ++BandCount;
+            }
+        }
+        if (BandCount > 0)
+        {
+            TrunkAxisXY = SumXY / static_cast<double>(BandCount);
+            double MaxR = 0.0;
+            for (const FProcMeshVertex& V : WoodSec->ProcVertexBuffer)
+            {
+                if (V.Position.Z >= TrunkFocusZ - 25.0 && V.Position.Z <= TrunkFocusZ + 25.0)
+                {
+                    const double R = FVector2D(V.Position.X - TrunkAxisXY.X, V.Position.Y - TrunkAxisXY.Y).Size();
+                    MaxR = FMath::Max(MaxR, R);
+                }
+            }
+            if (MaxR > 5.0 && MaxR < 200.0)
+            {
+                TrunkRadiusCm = MaxR;
+            }
+        }
+    }
+    const FVector Shot3Dir = (SunSideXY * 0.92 + SidePerpXY * 0.39).GetSafeNormal();
+    const FVector Shot3Target(TrunkAxisXY.X, TrunkAxisXY.Y, TrunkFocusZ);
+    const FVector Shot3Loc = Shot3Target + Shot3Dir * (TrunkRadiusCm + 125.0) + FVector(0.0, 0.0, 8.0);
+
+    // Shot 4: Close-up of a dense sunlit outer foliage cluster & twigs filling the frame.
+    FVector BestClusterTarget = TreeCenterXY + SunSideXY * (CrownRadius * 0.65) + FVector(0.0, 0.0, TreeHeight * 0.56);
+    if (LeafCount > 0)
+    {
+        const double TargetZ = LeafBox.GetCenter().Z;
+        double BestScore = -1e18;
+        const int32 Step = FMath::Max(1, LeafCount / 1500);
+        for (int32 i = 0; i < LeafCount; i += Step)
+        {
+            FTransform InstXf;
+            if (!LeafComp->GetInstanceTransform(i, InstXf, true))
+            {
+                continue;
+            }
+            const FVector P = InstXf.GetLocation();
+            const FVector RelXY(P.X - TreeCenterXY.X, P.Y - TreeCenterXY.Y, 0.0);
+            const double SunProj = FVector::DotProduct(RelXY, SunSideXY);
+            const double SideProj = FVector::DotProduct(RelXY, SidePerpXY);
+            const double ZPenalty = FMath::Abs(P.Z - TargetZ) * 1.2;
+            const double Score = SunProj * 0.90 + SideProj * 0.35 - ZPenalty;
+            if (Score > BestScore)
+            {
+                BestScore = Score;
+                BestClusterTarget = P;
+            }
+        }
+        // Pull aim slightly inward toward the cluster interior so dense leaves & twigs fill the frame.
+        const FVector ToCenterXY = (TreeCenterXY - FVector(BestClusterTarget.X, BestClusterTarget.Y, 0.0)).GetSafeNormal();
+        BestClusterTarget += ToCenterXY * 35.0;
+    }
+    const FVector Shot4Dir = (SunSideXY * 0.68 + SidePerpXY * 0.73).GetSafeNormal();
+    const FVector Shot4Loc = BestClusterTarget + Shot4Dir * 82.0 + FVector(0.0, 0.0, 10.0);
+
+    bool bAllSaved = true;
+    bAllSaved &= CaptureShot(Shot1Loc, Shot1Target, 52.0f, TEXT("01_full_tree_and_shadow.png"));
+    bAllSaved &= CaptureShot(Shot2Loc, Shot2Target, 50.0f, TEXT("02_ground_shadow_with_leaves.png"));
+
+    // Shot 2b: Exact same camera, light & locked exposure with LeafInstances hidden.
+    LeafComp->SetVisibility(false, true);
+    LeafComp->SetCastShadow(false);
+    LeafComp->MarkRenderStateDirty();
+    bAllSaved &= CaptureShot(Shot2Loc, Shot2Target, 50.0f, TEXT("02b_ground_shadow_trunk_only.png"));
+
+    // Restore LeafInstances cleanly.
+    LeafComp->SetVisibility(true, true);
+    LeafComp->SetCastShadow(true);
+    LeafComp->MarkRenderStateDirty();
+
+    bAllSaved &= CaptureShot(Shot3Loc, Shot3Target, 36.0f, TEXT("03_bark_macro_closeup.png"));
+    bAllSaved &= CaptureShot(Shot4Loc, BestClusterTarget, 42.0f, TEXT("04_canopy_leaf_closeup.png"));
+
+    // 5. Measure live Age-40 Vulkan offscreen GPU frame time & CPU tick over 120 continuous animated frames.
+    CapActor->SetActorLocationAndRotation(Shot1Loc, (Shot1Target - Shot1Loc).Rotation());
+    CapComp->FOVAngle = 52.0f;
+    for (int32 w = 0; w < 10; ++w)
+    {
+        World->Tick(LEVELTICK_All, 1.0f / 60.0f);
+        CapComp->CaptureScene();
+        FlushRenderingCommands();
+    }
+
+    constexpr int32 BenchFrames = 120;
+    double CpuTickSumSec = 0.0;
+    const double BenchStart = FPlatformTime::Seconds();
+    for (int32 f = 0; f < BenchFrames; ++f)
+    {
+        const double T0 = FPlatformTime::Seconds();
+        World->Tick(LEVELTICK_All, 1.0f / 60.0f);
+        CpuTickSumSec += (FPlatformTime::Seconds() - T0);
+        CapComp->CaptureScene();
+        FlushRenderingCommands();
+    }
+    const double BenchTotalSec = FPlatformTime::Seconds() - BenchStart;
+    const double GpuFrameMs = (BenchTotalSec * 1000.0) / static_cast<double>(BenchFrames);
+    const double GpuFps = GpuFrameMs > 1e-6 ? (1000.0 / GpuFrameMs) : 0.0;
+    const double CpuTickMs = (CpuTickSumSec * 1000.0) / static_cast<double>(BenchFrames);
+
+    // 6. Write metrics.json.
+    const FString MetricsJson = FString::Printf(
+        TEXT("{\n")
+        TEXT("  \"preset_id\": \"%s\",\n")
+        TEXT("  \"age_years\": %d,\n")
+        TEXT("  \"seed\": %d,\n")
+        TEXT("  \"resolution\": [%d, %d],\n")
+        TEXT("  \"wood_vertex_count\": %d,\n")
+        TEXT("  \"wood_triangle_count\": %d,\n")
+        TEXT("  \"leaf_instance_count\": %d,\n")
+        TEXT("  \"flower_instance_count\": %d,\n")
+        TEXT("  \"wood_material_bound\": %s,\n")
+        TEXT("  \"leaf_material_bound\": %s,\n")
+        TEXT("  \"leaf_cast_shadow\": %s,\n")
+        TEXT("  \"leaf_evaluate_wpo\": %s,\n")
+        TEXT("  \"leaf_section_material_index\": %d,\n")
+        TEXT("  \"flower_section_material_index\": %d,\n")
+        TEXT("  \"cherry_leaf_section_material_index\": %d,\n")
+        TEXT("  \"cherry_flower_section_material_index\": %d,\n")
+        TEXT("  \"cherry_flower_instance_count\": %d,\n")
+        TEXT("  \"bench_frames\": %d,\n")
+        TEXT("  \"cpu_tick_ms\": %.4f,\n")
+        TEXT("  \"gpu_frame_ms\": %.4f,\n")
+        TEXT("  \"gpu_fps\": %.2f\n")
+        TEXT("}\n"),
+        *EscapeQAString(PresetId),
+        AgeYears,
+        Seed,
+        Width,
+        Height,
+        WoodVerts,
+        WoodTris,
+        LeafCount,
+        FlowerCount,
+        bWoodMatBound ? TEXT("true") : TEXT("false"),
+        bLeafMatBound ? TEXT("true") : TEXT("false"),
+        bLeafCastShadow ? TEXT("true") : TEXT("false"),
+        bLeafEvalWPO ? TEXT("true") : TEXT("false"),
+        LeafSectionMatIdx,
+        FlowerSectionMatIdx,
+        CherryLeafMatIdx,
+        CherryFlowerMatIdx,
+        CherryFlowerCount,
+        BenchFrames,
+        CpuTickMs,
+        GpuFrameMs,
+        GpuFps);
+
+    const FString MetricsPath = FPaths::Combine(OutDir, TEXT("metrics.json"));
+    const bool bMetricsSaved = FFileHelper::SaveStringToFile(
+        MetricsJson, *MetricsPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+
+    UE_LOG(LogTelperionVisualQA, Display,
+        TEXT("Visual QA capture complete: gpu_frame_ms=%.3f (%.1f FPS), cpu_tick_ms=%.3f, leaf_mat_idx=%d, cherry_flower_mat_idx=%d"),
+        GpuFrameMs, GpuFps, CpuTickMs, LeafSectionMatIdx, CherryFlowerMatIdx);
+
+    // Cleanly tear down world context.
+    TeardownWorld();
+
+    return (bAllSaved && bMetricsSaved) ? 0 : 4;
+}
