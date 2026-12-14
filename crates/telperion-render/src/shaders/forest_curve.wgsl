@@ -828,6 +828,35 @@ fn emit_segments(
     let f0 = ortho_frame(p0, tg);
     let f1 = ortho_frame(p1, tg);
     let slope = clamp((r1 - r0) / max(p1.along - p0.along, 1e-4), -2.0, 2.0);
+    // Compute a shared central-difference taper slope at continuous interior rings so
+    // adjacent segments emit bit-identical normals at their shared ring, preventing
+    // seams when close-up vertex silhouette displacement pushes along the outward normal.
+    var slope0 = slope;
+    var slope1 = slope;
+    let local_seg = tid - job.out_offset;
+    let seg_idx = job.first_seg + local_seg;
+    if (!faced) {
+        if (local_seg > 0u) {
+            let prev_seg = segments[seg_idx - 1u];
+            if (prev_seg.p0 + 1u == seg.p0 && (prev_seg.flags & 0xFFu) == (seg.flags & 0xFFu)) {
+                let prev_fs = fell_segment(prev_seg, tree.fell);
+                if ((prev_fs.kind & (FELL_CAP_P0 | FELL_CAP_P1)) == 0u && prev_fs.kind == fs.kind) {
+                    let prev_r0 = prev_fs.p0.radius * detail_scale;
+                    slope0 = clamp((r1 - prev_r0) / max(p1.along - prev_fs.p0.along, 1e-4), -2.0, 2.0);
+                }
+            }
+        }
+        if (local_seg + 1u < job.seg_count) {
+            let next_seg = segments[seg_idx + 1u];
+            if (next_seg.p0 == seg.p0 + 1u && (next_seg.flags & 0xFFu) == (seg.flags & 0xFFu)) {
+                let next_fs = fell_segment(next_seg, tree.fell);
+                if ((next_fs.kind & (FELL_CAP_P0 | FELL_CAP_P1)) == 0u && next_fs.kind == fs.kind) {
+                    let next_r1 = next_fs.p1.radius * detail_scale;
+                    slope1 = clamp((next_r1 - r0) / max(next_fs.p1.along - p0.along, 1e-4), -2.0, 2.0);
+                }
+            }
+        }
+    }
     let ring1 = v_dst + s0;
 
     let lobe_depth = tree.curve_shape.x;
@@ -847,9 +876,9 @@ fn emit_segments(
     // so the two faces are the same ring where the trunk bends over it.
     let slide = fell_slide_along(fs.across);
     fell_slide = select(vec3<f32>(0.0), slide, faced && face_p0);
-    emit_ring_vertices(p0, r0, f0, slope, s0, flute_d0, lobes, phase0, v_dst, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
+    emit_ring_vertices(p0, r0, f0, slope0, s0, flute_d0, lobes, phase0, v_dst, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
     fell_slide = select(vec3<f32>(0.0), slide, faced && !face_p0);
-    emit_ring_vertices(p1, r1, f1, slope, s1, flute_d1, lobes, phase1, ring1, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
+    emit_ring_vertices(p1, r1, f1, slope1, s1, flute_d1, lobes, phase1, ring1, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
     emit_zipper(i_dst, v_dst, s0, ring1, s1);
     if (!faced) {
         return;

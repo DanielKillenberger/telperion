@@ -198,18 +198,26 @@ fn vertex(
             age_v = select(h_age, r_age * h_age, mat.bark_mature.w > 0.0);
         }
         let furrow_v = mix(mat.bark_detail.w, mat.bark_profile.z, age_v);
-        let papery_v = 1.0 - smoothstep(0.02, 0.12, furrow_v);
-        world_pos = bark_vertex_displacement(
-            world_pos,
-            normalize(world_nrm),
-            coord.x,
-            coord.y,
-            radius,
-            mat.bark_profile.x,
-            furrow_v,
-            papery_v,
-            i32(mat.atlas_layers.x),
+        // Keep a felled tree's positive-radius bark rim strictly coincident with
+        // its negative-radius cut-face ring by fading displacement to 0 at the cut plane.
+        let cut_fade = select(
+            1.0,
+            smoothstep(0.005, 0.08, abs(position.y - tree.fell.w)),
+            tree.fell.w > 0.0,
         );
+        if (cut_fade > 0.0) {
+            let displaced = bark_vertex_displacement(
+                world_pos,
+                normalize(world_nrm),
+                coord.x,
+                coord.y,
+                radius,
+                mat.bark_profile.x,
+                furrow_v,
+                i32(mat.atlas_layers.x),
+            );
+            world_pos = mix(world_pos, displaced, cut_fade);
+        }
     }
 
     var out: Varying;
@@ -327,7 +335,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let hit = bark_trace(in.surface, radius, in.world, n, footprint,
         bark_depth(radius, mat.bark_profile.x, furrow) * mat.bark_extra.w * 1.8,
         mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w, frame);
-    let papery_f = 1.0 - smoothstep(0.02, 0.12, furrow);
+    let papery_f = 1.0 - smoothstep(0.12, 0.28, furrow);
     let sample = bark_surface(in.surface, hit, radius, frame, n, mat.bark_profile.x,
         0.32 + 0.75 * furrow, i32(mat.atlas_layers.x), mat.bark_grain.xy, in.world, papery_f);
     let n_lit = sample.normal;

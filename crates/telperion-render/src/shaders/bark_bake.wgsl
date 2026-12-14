@@ -11,8 +11,8 @@
 // Pass 3 (bake_surface):   Scharr normal, eroded height, cavity AO, biological
 //                          roughness, radial/Voronoi chalky lichen rosettes,
 //                          fibrous contrast, and mm-scale flecking -> mip 0.
-// Pass 4 (bake_mip):       exact 2x2 filtered mip chain with Toksvig normal-
-//                          variance roughness preservation -> mips 1..10.
+// Pass 4 (bake_mip):       periodic 4x4 symmetric tent mip chain with Toksvig
+//                          normal-variance roughness preservation -> mips 1..10.
 
 @group(1) @binding(0) var scratch_out: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(1) var height_in: texture_2d<f32>;
@@ -21,7 +21,9 @@
 @group(1) @binding(4) var mip_src_b: texture_2d<f32>;
 
 fn site(cell: vec2f, periods: vec2f) -> f32 {
-    let q = vec2u(cell - periods * floor(cell / periods));
+    let ci = vec2i(round(cell));
+    let pi = vec2i(round(periods));
+    let q = vec2u(((ci % pi) + pi) % pi);
     var h = q.x * 0x9e3779b9u + q.y * 0x85ebca6bu + 0x68bc21ebu;
     h = (h ^ (h >> 16u)) * 0x7feb352du;
     h = (h ^ (h >> 15u)) * 0x846ca68bu;
@@ -138,25 +140,29 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     let long_plate = p.x.y / (0.065 + p.x.y);
     let scales = p.x.y / (0.018 + p.x.y);
     let wide = smoothstep(0.010, 0.044, p.x.x);
-    let loose = p.z.w + (1.0 - p.z.w) * p.x.z;
+    let peel_skin = smoothstep(0.0, 0.08, p.z.w);
+    let pore_skin = smoothstep(0.0, 0.35, p.x.z);
+    let loose = 1.0 - (1.0 - peel_skin) * (1.0 - pore_skin);
     let skin = loose * long_plate * smoothstep(0.0, 0.002, p.x.x);
 
-    // Multi-scale domain warp: hoop-tension meander + crisp oblique fracture shear.
+    // Multi-scale domain warp: hoop-tension meander + crisp periodic oblique fracture shear.
+    // Every linear shear shifts the lattice by an exact integer across uv + (0, 1) / (1, 0)
+    // so repeating the 1024^2 atlas is 100% seam-free on both axes.
     let coarse = band(uv, vec2f(5.0, 4.0), pixel);
     let med = band(uv, vec2f(15.0, 10.0), pixel);
     let chips = band(uv, vec2f(41.0, 43.0), pixel);
     let splinters = band(uv, vec2f(119.0, 61.0), pixel);
     let grit = band(uv, vec2f(223.0, 197.0), pixel);
-    let oblique = band(uv + vec2f(0.28 * uv.y, 0.0), vec2f(11.0, 5.0), pixel);
+    let oblique = band(vec2f(uv.x + uv.y, 2.0 * uv.y), vec2f(8.0, 3.0), pixel);
     let drift_x = 0.030 * coarse + 0.012 * med + 0.007 * oblique + 0.0030 * chips + 0.0018 * splinters;
     let drift_y = 0.036 * band(uv, vec2f(6.0, 4.0), pixel) + 0.004 * chips + 0.002 * grit;
     let q = uv + vec2f(drift_x, drift_y);
 
-    // Longitudinal hoop-tension ridge network & oblique fork cracks.
+    // Longitudinal hoop-tension ridge network & periodic oblique fork cracks.
     let spine = band(q, vec2f(12.0, 4.0), pixel);
     let forks_meso = band(q, vec2f(26.0, 9.0), pixel);
     let forks = band(q, vec2f(47.0, 13.0), pixel);
-    let oblique_crack = band(q + vec2f(0.18 * q.y, -0.06 * q.x), vec2f(19.0, 6.0), pixel);
+    let oblique_crack = band(vec2f(q.x + q.y, 2.0 * q.y), vec2f(12.0, 3.0), pixel);
 
     // Primary and secondary sheared fracture plates.
     let main = fracture_plate(q, vec2f(8.0, 3.0));
@@ -205,11 +211,12 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     let flake_lip = (smoothstep(0.018, 0.075, split_edge) - smoothstep(0.075, 0.21, split_edge))
         * (0.45 + 0.55 * split.y);
 
+    let deep_fissure = 0.25 + 0.75 * smoothstep(0.052, 0.14, p.x.y);
     let ridge_h = (0.36 + 0.24 * broad) * main_plateau
         + main_proud
         + 0.12 * coarse
-        + 0.14 * spine
-        - (0.14 + 0.15 * wide) * v_fissure
+        + 0.14 * spine * deep_fissure
+        - (0.14 + 0.15 * wide) * deep_fissure * v_fissure
         - 0.24 * main_slit * (0.45 + 0.55 * fracture_var);
 
     let plate_h = scales * (
@@ -231,8 +238,8 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
         + 1.38 * smoothstep(0.24, 0.66, paper_strata));
 
     let bark_h = ridged * (
-        (ridge_h + plate_h) * (1.0 - 0.97 * loose)
-        + skin * paper_curl * 0.06
+        (ridge_h + plate_h) * (1.0 - loose)
+        + skin * paper_curl * 0.024
     );
 
     // Fine vertical cork fibres & bundles (dormant when bark_grain_strength == 0).
@@ -320,8 +327,10 @@ fn bake_curvature(@builtin(global_invocation_id) id: vec3u) {
     let center = load_wrap(height_in, p, extent);
     let h0 = center.x;
     let ridged = smoothstep(0.0, 0.02, params.x.x);
-    let loose = params.z.w + (1.0 - params.z.w) * params.x.z;
-    let fracture_amt = ridged * (1.0 - 0.92 * loose);
+    let peel_skin = smoothstep(0.0, 0.08, params.z.w);
+    let pore_skin = smoothstep(0.0, 0.35, params.x.z);
+    let loose = 1.0 - (1.0 - peel_skin) * (1.0 - pore_skin);
+    let fracture_amt = ridged * (1.0 - loose);
 
     // 3x3 Scharr gradient of base height for directional slope-blur.
     let h_tl = load_wrap(height_in, p + vec2i(-1, -1), extent).x;

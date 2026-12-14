@@ -4,7 +4,6 @@ use telperion_core::material::MaterialParams;
 use wgpu::util::DeviceExt;
 
 pub(super) struct Graph {
-    height: wgpu::ComputePipeline,
     curvature: wgpu::ComputePipeline,
     surface: wgpu::ComputePipeline,
     mip: wgpu::ComputePipeline,
@@ -24,14 +23,20 @@ impl Graph {
                 })
         };
         Self {
-            height: make("bake_height"),
             curvature: make("bake_curvature"),
             surface: make("bake_surface"),
             mip: make("bake_mip"),
         }
     }
 
-    pub(super) fn bake(&self, gpu: &Gpu, pair: &Pair, layer: u32, inputs: &[f32; 12]) {
+    pub(super) fn bake(
+        &self,
+        gpu: &Gpu,
+        height: &wgpu::ComputePipeline,
+        pair: &Pair,
+        layer: u32,
+        inputs: &[f32; 12],
+    ) {
         let edge = pair.edge();
         let groups = edge.div_ceil(8);
         let uniform = gpu
@@ -69,7 +74,7 @@ impl Graph {
         {
             let g0 = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("bark height g0"),
-                layout: &self.height.get_bind_group_layout(0),
+                layout: &height.get_bind_group_layout(0),
                 entries: &[wgpu::BindGroupEntry {
                     binding: 0,
                     resource: uniform.as_entire_binding(),
@@ -77,14 +82,14 @@ impl Graph {
             });
             let g1 = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("bark height g1"),
-                layout: &self.height.get_bind_group_layout(1),
+                layout: &height.get_bind_group_layout(1),
                 entries: &[wgpu::BindGroupEntry {
                     binding: 0,
                     resource: wgpu::BindingResource::TextureView(&height_view),
                 }],
             });
             let mut pass = encoder.begin_compute_pass(&Default::default());
-            pass.set_pipeline(&self.height);
+            pass.set_pipeline(height);
             pass.set_bind_group(0, &g0, &[]);
             pass.set_bind_group(1, &g1, &[]);
             pass.dispatch_workgroups(groups, groups, 1);
@@ -542,6 +547,93 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
         assert_eq!(sampler(&hero), sampler(&forest));
         assert!(hero.contains("i32(u.atlas_layers.x)"));
         assert!(forest.contains("i32(mat.atlas_layers.x)"));
+    }
+
+    #[test]
+    fn baked_atlas_is_periodic_across_both_tile_boundaries() {
+        let Some(gpu) = super::super::test_gpu() else {
+            return;
+        };
+        let mut atlas = MaterialAtlas::new(&gpu);
+        atlas.hero(&gpu, &material(), Anatomy::default());
+        let src = format!(
+            "{}\n{}",
+            shaders::bark_bake(),
+            r#"
+@group(0) @binding(3) var<storage, read_write> probe_out: array<vec4f>;
+@compute @workgroup_size(64)
+fn seam_direct(@builtin(global_invocation_id) id: vec3u) {
+    let k = id.x;
+    if (k >= 1024u) { return; }
+    let t = (f32(k) + 0.5) / 1024.0;
+    let px = vec2f(1.0 / 1024.0);
+    let a = synthesize_height(vec2f(0.0005, t), px, params);
+    let b = synthesize_height(vec2f(1.0005, t), px, params);
+    let c = synthesize_height(vec2f(t, 0.0005), px, params);
+    let d = synthesize_height(vec2f(t, 1.0005), px, params);
+    probe_out[k] = vec4f(abs(a.x - b.x), abs(a.y - b.y), abs(c.x - d.x), abs(c.y - d.y));
+}"#
+        );
+        let module = shaders::module(&gpu, "seam direct", src);
+        let pipe = gpu
+            .device
+            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some("seam direct"),
+                layout: None,
+                module: &module,
+                entry_point: Some("seam_direct"),
+                compilation_options: Default::default(),
+                cache: None,
+            });
+        let uniform = gpu
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("seam inputs"),
+                contents: bytemuck::bytes_of(&inputs(&material()).values),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
+        let mut held = None;
+        buffer::reserve(
+            &gpu,
+            &mut held,
+            "seam direct",
+            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            1024 * 16,
+        );
+        let out = held.unwrap();
+        let bg = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &pipe.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniform.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: out.buffer().as_entire_binding(),
+                },
+            ],
+        });
+        let mut enc = gpu.encoder(&Default::default());
+        {
+            let mut pass = enc.begin_compute_pass(&Default::default());
+            pass.set_pipeline(&pipe);
+            pass.set_bind_group(0, &bg, &[]);
+            pass.dispatch_workgroups(16, 1, 1);
+        }
+        gpu.submit([enc.finish()]);
+        let raw = buffer::read(&gpu, &out).unwrap();
+        let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+        let max_c = |c: usize| rows.iter().map(|r| r[c]).fold(0.0f32, f32::max);
+        let (dx_h, dx_f, dy_h, dy_f) = (max_c(0), max_c(1), max_c(2), max_c(3));
+        eprintln!(
+            "direct periodicity max diff: x=(h:{dx_h:.6}, f:{dx_f:.6}) y=(h:{dy_h:.6}, f:{dy_f:.6})"
+        );
+        assert!(
+            dx_h < 1e-4 && dx_f < 1e-4 && dy_h < 1e-4 && dy_f < 1e-4,
+            "synthesize_height broke periodicity: x=({dx_h},{dx_f}) y=({dy_h},{dy_f})"
+        );
     }
 }
 

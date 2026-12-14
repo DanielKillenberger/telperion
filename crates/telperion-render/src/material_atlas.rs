@@ -56,13 +56,18 @@ impl Cache {
         multipass_bark: bool,
     ) -> Self {
         let module = crate::shaders::module(gpu, "material bake", shader);
+        let entry = if multipass_bark {
+            "bake_height"
+        } else {
+            "bake"
+        };
         let pipeline = gpu
             .device
             .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some("material bake"),
+                label: Some(entry),
                 layout: None,
                 module: &module,
-                entry_point: Some("bake"),
+                entry_point: Some(entry),
                 compilation_options: Default::default(),
                 cache: None,
             });
@@ -92,7 +97,7 @@ impl Cache {
 
     fn bake_layer(&self, gpu: &Gpu, layer: u32, inputs: &[f32; 12]) {
         if let Some(graph) = &self.bark_graph {
-            graph.bake(gpu, &self.pair, layer, inputs);
+            graph.bake(gpu, &self.pipeline, &self.pair, layer, inputs);
         } else {
             self.pair.bake(gpu, &self.pipeline, layer, inputs);
         }

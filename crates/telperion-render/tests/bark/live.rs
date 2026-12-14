@@ -57,23 +57,30 @@ fn sample(x: f32, y: f32, radius: f32) -> f32 {{
         u64::from(count) * 16,
     );
     let output = held.unwrap();
+    let mut entries = vec![
+        wgpu::BindGroupEntry {
+            binding: 4,
+            resource: wgpu::BindingResource::TextureView(&atlas.bark.pair.views[0]),
+        },
+        wgpu::BindGroupEntry {
+            binding: 8,
+            resource: wgpu::BindingResource::Sampler(&atlas.bark.sampler),
+        },
+        wgpu::BindGroupEntry {
+            binding: 10,
+            resource: output.buffer().as_entire_binding(),
+        },
+    ];
+    if body.contains("bark_surface") {
+        entries.push(wgpu::BindGroupEntry {
+            binding: 5,
+            resource: wgpu::BindingResource::TextureView(&atlas.bark.pair.views[1]),
+        });
+    }
     let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: None,
         layout: &pipeline.get_bind_group_layout(0),
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 4,
-                resource: wgpu::BindingResource::TextureView(&atlas.bark.pair.views[0]),
-            },
-            wgpu::BindGroupEntry {
-                binding: 8,
-                resource: wgpu::BindingResource::Sampler(&atlas.bark.sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 10,
-                resource: output.buffer().as_entire_binding(),
-            },
-        ],
+        entries: &entries,
     });
     let mut encoder = gpu.encoder(&Default::default());
     {
@@ -427,13 +434,15 @@ fn bark_vertex_displacement_is_exact_zero_on_twigs_clay_and_far_and_outward_clos
     let pos = vec3f(0.28 * cos(angle), 1.0, 0.28 * sin(angle));
     u.eye = vec4f(0.0, 1.0, -1.1, 0.0);
     u.clay = vec4f(0.0);
-    let trunk_d = dot(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0.0, 0) - pos, nrm);
-    let twig_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.008, u.bark_detail.x, u.bark_detail.w, 0.0, 0) - pos);
+    let trunk_d = dot(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0) - pos, nrm);
+    // Test twigs at a small 5 mm ridge scale (where radius > ridge) to prove the independent girth gate holds.
+    let twig_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.008, 0.005, 1.0, 0) - pos)
+        + length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.024, 0.005, 1.0, 0) - pos);
     u.eye = vec4f(0.0, 1.0, -3.0, 0.0);
-    let far_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0.0, 0) - pos);
+    let far_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0) - pos);
     u.eye = vec4f(0.0, 1.0, -1.1, 0.0);
     u.clay = vec4f(0.0, 0.0, 0.0, 1.0);
-    let clay_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0.0, 0) - pos);
+    let clay_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0) - pos);
     result[id.x] = vec4f(trunk_d, twig_d, far_d, clay_d);
 "#,
     ) else {
@@ -451,7 +460,7 @@ fn bark_vertex_displacement_is_exact_zero_on_twigs_clay_and_far_and_outward_clos
     );
     assert!(
         rows.iter().all(|r| r[1] == 0.0),
-        "twig displacement must be exact 0.0000 mm"
+        "twig displacement must be exact 0.0000 mm even at small ridge_scale = 0.005"
     );
     assert!(
         rows.iter().all(|r| r[2] == 0.0),
@@ -460,5 +469,75 @@ fn bark_vertex_displacement_is_exact_zero_on_twigs_clay_and_far_and_outward_clos
     assert!(
         rows.iter().all(|r| r[3] == 0.0),
         "clay mode displacement must be exact 0.0000 mm"
+    );
+}
+
+#[test]
+fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_keeps_close_micro_grain(
+) {
+    // Birch and Cherry bake with loose = 1.0 -> zero oak fracture displacement even at high furrow.
+    for preset in [Preset::SilverBirch, Preset::YoshinoCherry] {
+        let m = preset.parameters().material;
+        let Some(rows) = heights(
+            m,
+            512,
+            r#"
+    let angle = f32(id.x) * 6.2831853 / 512.0;
+    let nrm = vec3f(cos(angle), 0.0, sin(angle));
+    let pos = vec3f(0.22 * cos(angle), 1.5, 0.22 * sin(angle));
+    u.eye = vec4f(0.0, 1.5, -0.9, 0.0);
+    u.clay = vec4f(0.0);
+    let d_low = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 0.12, 0) - pos);
+    let d_high = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 0.90, 0) - pos);
+    let h = abs(bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22), 0.5, 0, 0.0));
+    result[id.x] = vec4f(d_low, d_high, h, 0.0);
+"#,
+        ) else {
+            return;
+        };
+        assert!(
+            rows.iter().all(|r| r[0] == 0.0 && r[1] == 0.0),
+            "{preset:?} must have exact 0.0 displacement (no oak furrows)"
+        );
+        let max_h = rows.iter().map(|r| r[2]).fold(0.0f32, f32::max);
+        assert!(
+            max_h < 0.05,
+            "{preset:?} baked relief height must stay smooth/papery, got max |h|={max_h}"
+        );
+    }
+
+    // European Beech (ridgeScale = 0.002, barkGrainStrength = 0) still gets subtle close-range
+    // procedural micro-grain at 0.4 m that fades out by 3.0 m.
+    let beech = Preset::EuropeanBeech.parameters().material;
+    let Some(rows) = heights(
+        beech,
+        256,
+        r#"
+    let angle = f32(id.x) * 6.2831853 / 256.0;
+    let circle = vec2f(cos(angle), sin(angle));
+    let surface = vec3f(1.2, circle.x, circle.y);
+    let n = vec3f(circle.x, 0.0, circle.y);
+    let world = vec3f(0.18 * circle.x, 1.2, 0.18 * circle.y);
+    let dx = vec3f(-circle.y, 0.0, circle.x) * 0.0003;
+    let dy = vec3f(0.0, 0.0003, 0.0);
+    let uv = bark_coords(circle, 1.2, 0.18);
+    let ux = vec4f(0.0003 / 0.36, 0.0, 0.0003 / 0.36, 0.0);
+    let uy = vec4f(0.0, 0.0003 / 0.48, 0.0, 0.0003 / 0.48);
+    let frame = BarkFrame(dx, dy, vec3f(0.0, 0.0, 0.0), vec3f(0.0003, 0.0, 0.0), vec2f(-circle.y, circle.x) * 0.0016, vec2f(0.0), uv, ux, uy);
+    let hit = BarkHit(surface, uv, 1.0);
+    u.eye = vec4f(world.x, world.y, world.z - 0.45, 0.0);
+    let near_s = bark_surface(surface, hit, 0.18, frame, n, u.bark_detail.x, 0.32, 0, vec2f(0.0), world, 0.0);
+    u.eye = vec4f(world.x, world.y, world.z - 4.0, 0.0);
+    let far_s = bark_surface(surface, hit, 0.18, frame, n, u.bark_detail.x, 0.32, 0, vec2f(0.0), world, 0.0);
+    result[id.x] = vec4f(near_s.detail.z - far_s.detail.z, length(near_s.normal - far_s.normal), 0.0, 0.0);
+"#,
+    ) else {
+        return;
+    };
+    let max_dz = rows.iter().map(|r| r[0].abs()).fold(0.0f32, f32::max);
+    let max_dn = rows.iter().map(|r| r[1]).fold(0.0f32, f32::max);
+    assert!(
+        max_dz > 0.002 && max_dn > 0.005,
+        "EuropeanBeech must receive nonzero close-range procedural micro-grain: max_dz={max_dz}, max_dn={max_dn}"
     );
 }

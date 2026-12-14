@@ -37,8 +37,6 @@ fn vertex(
     if (!is_clay()) {
         let age = bark_age(radius, max(position.y, 0.0));
         let furrow = bark_furrow(age);
-        let pores = u.lenticel.z * clamp(u.lenticel.x * u.lenticel.y, 0.0, 1.0);
-        let papery = saturate(u.peel.w + (1.0 - u.peel.w) * pores);
         pos = bark_vertex_displacement(
             pos,
             normalize(nrm),
@@ -47,7 +45,6 @@ fn vertex(
             radius,
             u.bark_detail.x,
             furrow,
-            papery,
             i32(u.atlas_layers.x),
         );
     }

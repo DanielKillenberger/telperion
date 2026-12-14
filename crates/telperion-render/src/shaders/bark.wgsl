@@ -211,13 +211,13 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
         detail.z += 0.28 * fibre.x;
         normal = normalize(normal - 0.30 * (t * fibre.y + up * fibre.z));
     }
-    // Close-range procedural micro-fibre & cork flecking: full strength across
-    // macro (0.4 m) and close-up (1.2 m) inspection on structured/papery barks
-    // (dormant on smooth fine-ridge bark like beech), fading smoothly before Nyquist.
+    // Close-range procedural micro-fibre & cork flecking across all bark regimes
+    // (including smooth fine-periderm bark like beech/maple at subdued amplitude),
+    // fading cleanly before Nyquist by ~2.35 m so mid/far box reductions stay alias-free.
     let eye_dist = length(u.eye.xyz - world);
     let close_micro = (1.0 - smoothstep(1.4, 2.35, eye_dist))
         * (1.0 - smoothstep(0.0007, 0.0016, pixel))
-        * kept * skin * smoothstep(0.004, 0.020, ridge);
+        * kept * skin;
     if (close_micro > 0.0) {
         var mf = vec3f(0.0);
         if (w < 1.0) {
@@ -227,9 +227,10 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
             let mf_b = bark_micro_fibre(uv.zw, width.zw, pixel, ridged, papery) * vec3f(1.0, circle.x, 1.0);
             mf = mix(mf, mf_b, w);
         }
-        let amp = close_micro * mix(0.20, 0.42, relief) * (1.0 - 0.48 * papery);
+        let ridge_tier = smoothstep(0.004, 0.020, ridge);
+        let amp = close_micro * mix(0.20, 0.42, relief) * mix(0.24, 1.0, ridge_tier) * (1.0 - 0.48 * papery);
         detail.z += 0.34 * amp * mf.x;
-        detail.w += 0.52 * amp * mf.x;
+        detail.w += mix(0.18, 0.52, ridge_tier) * amp * mf.x;
         normal = normalize(normal - (0.56 * amp) * (t * mf.y + up * mf.z));
     }
     let pigment = 2.0 * skin * (detail.zw - centre);
@@ -247,10 +248,12 @@ fn bark_roughness(sample: BarkSample, base: f32, variation: f32,
 // End bark sample
 
 // Close-up vertex silhouette displacement along the geometric outward normal,
-// driven directly by the baked fracture height field (`bark_atlas_a.z`).
-// Scaled smoothly by `bark_relief(radius, ridge)` and camera distance so twigs
-// stay at exact 0.0000 mm, leaf attachments never move, whole-tree bounds stay
-// safe, and Studio/Forest produce identical organic bark silhouettes.
+// driven directly by the shared baked fracture height field (`bark_atlas_a.z`).
+// Uses an independent thin-wood girth gate (`radius > max(ridge, 0.025)`) plus
+// shared atlas plate amplitude and furrow depth so ALL attachment-bearing twigs
+// stay at exact 0.0000 mm regardless of ridge scale, papery/peeling barks (birch,
+// cherry, upper pine) stay smooth identically in Studio and Forest, and mature
+// ridged trunks & roots show organic bark-plate silhouettes.
 fn bark_vertex_displacement(
     pos: vec3<f32>,
     nrm: vec3<f32>,
@@ -259,10 +262,9 @@ fn bark_vertex_displacement(
     radius: f32,
     ridge: f32,
     furrow: f32,
-    papery: f32,
     layer: i32,
 ) -> vec3<f32> {
-    if (is_clay() || radius <= ridge || ridge <= 0.004) {
+    if (is_clay() || radius <= max(ridge, 0.025) || ridge <= 0.004 || furrow <= 0.14) {
         return pos;
     }
     let dist = length(u.eye.xyz - pos);
@@ -272,7 +274,9 @@ fn bark_vertex_displacement(
     if (near <= 0.0) {
         return pos;
     }
-    let relief = bark_relief(radius, ridge) * (1.0 - 0.92 * clamp(papery, 0.0, 1.0));
+    let twig_clear = smoothstep(0.025, 0.065, radius);
+    let furrow_gate = smoothstep(0.14, 0.42, furrow);
+    let relief = bark_relief(radius, ridge) * twig_clear * furrow_gate;
     if (relief <= 0.0) {
         return pos;
     }
@@ -281,11 +285,16 @@ fn bark_vertex_displacement(
     let blend = bark_blend(circle);
     let lod = mix(1.5, 2.6, smoothstep(0.4, 2.0, dist));
     let h = bark_ray_height(uv, blend, layer, lod);
-    // Outer cork plates sit proud of the cambium cylinder while deep fissures cut down to
-    // the base surface (disp >= 0), preventing shadow acne and keeping flat smooth bark at 0.
-    let proud = max(h + 0.14 * smoothstep(0.03, 0.14, abs(h)), 0.0);
+    // Only true fractured macro bark plates (|h| > 0.035 in the shared atlas) displace
+    // outward; smooth/papery periderm (birch/cherry, |h| <= 0.025) stays exact 0.0 in
+    // both Studio and Forest. Outer cork sits proud (disp >= 0), preventing shadow acne.
+    let plate_signal = smoothstep(0.035, 0.11, abs(h));
+    if (plate_signal <= 0.0) {
+        return pos;
+    }
+    let proud = max(h + 0.12 * plate_signal, 0.0) * plate_signal;
     let girth = clamp(radius / 0.14, 0.35, 1.25);
-    let amp = relief * near * girth * (0.011 + 0.017 * furrow);
+    let amp = relief * near * girth * (0.012 + 0.016 * furrow);
     var moved = pos + nrm * (proud * amp);
     if (pos.y >= 0.0 && moved.y < 0.0) {
         moved.y = 0.0;
