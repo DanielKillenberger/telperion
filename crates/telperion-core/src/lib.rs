@@ -22,6 +22,12 @@ pub mod noise;
 pub mod params;
 pub mod pipeline;
 pub use pipeline::grow::{CrownSummary, CutOutcome, ExternalCanopy, Occluder, Solid};
+/// Environment solids, occluders, and botanical cuts (`Cut = Solid`) for `GrowthSession`.
+pub mod environment {
+    pub use crate::pipeline::grow::{CrownSummary, CutOutcome, ExternalCanopy, Occluder, Solid};
+    /// A convex cut region applied to `GrowthSession::cut` for pruning and felling regrowth.
+    pub type Cut = Solid;
+}
 pub use pipeline::Detail;
 // The stages' data contracts, at the paths consumers name them by.
 #[cfg(all(test, feature = "geometry"))]

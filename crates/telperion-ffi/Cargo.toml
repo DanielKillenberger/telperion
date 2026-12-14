@@ -1,0 +1,12 @@
+[package]
+name = "telperion-ffi"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Zero-panic C99 ABI for Telperion botanical tree generation and always-physical limb simulation."
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+telperion-core = { path = "../telperion-core" }

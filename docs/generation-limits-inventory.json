@@ -3796,5 +3796,167 @@
     "site": "if ! sound | | ! tolerance . is_finite ( ) | | tolerance < 0 . 0 {",
     "classification": "parameter",
     "reason": "Named validation of a pick query's ray and tolerance rejects invalid input explicitly; it does not truncate generation."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/body.rs",
+    "site": "if ! qn . is_finite ( ) | | qn < = 1e - 8 {",
+    "classification": "numeric",
+    "reason": "Validation guard rejecting zero-length or non-finite body-motion quaternions before normalization; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( 0 . 005 )",
+    "classification": "numeric",
+    "reason": "Lower bound on tapered segment radius when computing strike rotational inertia and cut-depth ratio; prevents division by zero and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( 0 . 005 )",
+    "classification": "numeric",
+    "reason": "Lower bound on descendant limb radius during shockwave impulse propagation; prevents division by zero and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( 0 . 005 )",
+    "classification": "numeric",
+    "reason": "Lower bound on parent limb radius during strike reaction impulse scaling; prevents division by zero and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( 0 . 02 )",
+    "classification": "numeric",
+    "reason": "Positive inertia floor for slender descendant twigs under strike shockwave scaling; prevents ODE blowup and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( 0 . 05 )",
+    "classification": "numeric",
+    "reason": "Positive inertia floor for a struck limb under axe impulse scaling; prevents ODE blowup and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( 0 . 12 )",
+    "classification": "algorithm",
+    "reason": "Minimum cross-section half-width of the emitted branch cut Solid so GrowthSession::cut cleanly intersects the struck segment; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( 0 . 15 )",
+    "classification": "algorithm",
+    "reason": "Minimum axial half-length of the emitted branch cut Solid so GrowthSession::cut reliably severs the branch; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( 0 . 15 * len )",
+    "classification": "algorithm",
+    "reason": "Minimum lever arm for near-collar axe strikes so collar blows still excite measurable limb shudder; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "Positive-length guard normalizing the branch axis vector when constructing a branch cut Solid; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "Positive-length guard normalizing orthonormal basis vectors for a branch cut Solid; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive-length guard normalizing fallback perpendicular strike axis for coaxial blows; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( MIN_STUMP_HEIGHT_M )",
+    "classification": "algorithm",
+    "reason": "Keeps emitted trunk-fell cut planes cleanly above the rooted buttress stump; shapes felling geometry and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". max ( impulse_ns * 0 . 004 * limbs [ idx ] . compliance )",
+    "classification": "algorithm",
+    "reason": "Ensures heavy trunk axe strikes impart perceptible shudder velocity into the crown; physics motion only, limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Accumulated normalized notch cut depth saturates at 1.0 (fractured); physics state only, limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". min ( MAX_STRIKE_OMEGA )",
+    "classification": "numeric",
+    "reason": "Caps single-strike angular velocity impulse on the struck limb for explicit Euler stability; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": ". min ( MAX_STRIKE_OMEGA )",
+    "classification": "numeric",
+    "reason": "Caps shockwave angular velocity impulse on descendant twigs for explicit Euler stability; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "const MAX_STRIKE_OMEGA : f32 = 14 . 0 ;",
+    "classification": "numeric",
+    "reason": "Stability cap on instantaneous strike angular velocity (rad/s) for the wind spring-damper ODE; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "const MIN_STIFFNESS_FACTOR : f32 = 0 . 08 ;",
+    "classification": "numeric",
+    "reason": "Positive floor on remaining flexural rigidity EI right before severing so the spring ODE stays well-conditioned; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "const MIN_STUMP_HEIGHT_M : f32 = 0 . 15 ;",
+    "classification": "algorithm",
+    "reason": "Minimum stump height above ground for TrunkFell cut planes so the rooted buttress remains intact; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "if ! cut_depth_m . is_finite ( ) | | cut_depth_m < 0 . 0 {",
+    "classification": "parameter",
+    "reason": "Named validation rejecting non-finite or negative cut depth on WindSolver::apply_strike; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "if ! dlen . is_finite ( ) | | dlen < = 1e - 8 {",
+    "classification": "numeric",
+    "reason": "Validation guard rejecting zero-length or non-finite strike direction vectors; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/damage.rs",
+    "site": "if ! impulse_ns . is_finite ( ) | | impulse_ns < 0 . 0 {",
+    "classification": "parameter",
+    "reason": "Named validation rejecting non-finite or negative strike impulse on WindSolver::apply_strike; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/ground.rs",
+    "site": "const GROUND_MAX_RAD : f32 = 1 . 15 ;",
+    "classification": "algorithm",
+    "reason": "Maximum cantilever bend angle under solid terrain contact (~66 deg) so felled branches compress against ground without clipping; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/ground.rs",
+    "site": "if ! friction . is_finite ( ) | | friction < 0 . 0 {",
+    "classification": "parameter",
+    "reason": "Named validation rejecting non-finite or negative ground-plane friction; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/ground.rs",
+    "site": "if ! nlen . is_finite ( ) | | nlen < = 1e - 8 {",
+    "classification": "numeric",
+    "reason": "Validation guard rejecting zero-length or non-finite ground-plane normals before normalization; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/ground.rs",
+    "site": "if ! stiffness . is_finite ( ) | | stiffness < = 0 . 0 {",
+    "classification": "parameter",
+    "reason": "Named validation rejecting non-finite or non-positive ground-plane restoring stiffness; limits no growth."
   }
 ]

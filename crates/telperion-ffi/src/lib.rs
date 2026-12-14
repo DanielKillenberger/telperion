@@ -1,0 +1,139 @@
+//! Zero-panic C99 ABI (`telperion-ffi`) exposing Telperion's botanical growth
+//! engine, rigged wood/foliage/collider mesh buffers, and always-physical
+//! `WindSolver` to Unreal Engine 5 and native C/C++ consumers.
+
+mod mesh;
+mod params;
+mod session;
+mod wind;
+
+use std::cell::RefCell;
+use std::ffi::{c_char, CString};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use telperion_core::Error;
+
+pub use mesh::{
+    telperion_mesh_colliders, telperion_mesh_foliage, telperion_mesh_free,
+    telperion_mesh_leaf_element, telperion_mesh_material, telperion_mesh_organ_element,
+    telperion_mesh_wood, TelperionCapsule, TelperionColliderView, TelperionElementView,
+    TelperionFoliageInstance, TelperionFoliageView, TelperionMaterialInfo, TelperionMesh,
+    TelperionWoodView,
+};
+pub use params::{
+    telperion_param_count, telperion_params_blend, telperion_params_default,
+    telperion_preset_count, telperion_preset_info, telperion_preset_params,
+    telperion_preset_params_by_id, TelperionPresetInfo,
+};
+pub use session::{
+    telperion_session_add_cut, telperion_session_age, telperion_session_build_mesh,
+    telperion_session_create, telperion_session_crown_summary, telperion_session_free,
+    telperion_session_grow_to, telperion_session_set_obstacles, telperion_session_step_year,
+    TelperionCrownSummary, TelperionCutOutcome, TelperionCutRegion, TelperionObstacle,
+    TelperionSession,
+};
+pub use wind::{
+    telperion_wind_apply_ground_planes, telperion_wind_apply_strike, telperion_wind_create,
+    telperion_wind_deform_point, telperion_wind_free, telperion_wind_limb_count,
+    telperion_wind_limb_damage, telperion_wind_limb_info, telperion_wind_limb_poses,
+    telperion_wind_reset, telperion_wind_set_body_motion, telperion_wind_set_contacts,
+    telperion_wind_step, telperion_wind_take_fractures, TelperionBodyMotion, TelperionContact,
+    TelperionFractureEvent, TelperionGroundPlane, TelperionLimbDamage, TelperionLimbInfo,
+    TelperionLimbPose, TelperionStrikeResult, TelperionWindSolver,
+};
+
+pub const TELPERION_ABI_VERSION: u32 = 1;
+pub const TELPERION_LIMB_NONE: u32 = u32::MAX;
+
+pub const TELPERION_ORGAN_LEAF: u32 = 0;
+pub const TELPERION_ORGAN_FLOWER: u32 = 1;
+pub const TELPERION_ORGAN_WITHERED_BIT: u32 = 2;
+
+pub const TELPERION_CUT_HALF_SPACE: u32 = 0;
+pub const TELPERION_CUT_ORIENTED_BOX: u32 = 1;
+
+pub const TELPERION_FRACTURE_BRANCH_SEVER: u32 = 0;
+pub const TELPERION_FRACTURE_TRUNK_FELL: u32 = 1;
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TelperionStatus {
+    Ok = 0,
+    ErrNullPtr = 1,
+    ErrInvalidArg = 2,
+    ErrOutOfRange = 3,
+    ErrMemory = 4,
+    ErrInternal = 5,
+}
+
+thread_local! {
+    static LAST_ERROR: RefCell<CString> = RefCell::new(CString::new("").unwrap());
+}
+
+pub(crate) fn clear_last_error() {
+    LAST_ERROR.with(|slot| {
+        *slot.borrow_mut() = CString::new("").unwrap();
+    });
+}
+
+pub(crate) fn set_last_error(msg: impl AsRef<str>) {
+    let clean: String = msg
+        .as_ref()
+        .chars()
+        .map(|c| if c == '\0' { ' ' } else { c })
+        .collect();
+    LAST_ERROR.with(|slot| {
+        *slot.borrow_mut() = CString::new(clean).unwrap_or_else(|_| CString::new("error").unwrap());
+    });
+}
+
+pub(crate) fn map_core_error(err: Error) -> (TelperionStatus, String) {
+    let status = match &err {
+        Error::InvalidInput(_) | Error::InvalidValue { .. } => TelperionStatus::ErrInvalidArg,
+        Error::ResourceLimit(_) | Error::Memory { .. } => TelperionStatus::ErrMemory,
+    };
+    (status, err.to_string())
+}
+
+pub(crate) type FfiResult<T = ()> = std::result::Result<T, (TelperionStatus, String)>;
+
+/// Wraps every `extern "C"` function in `catch_unwind`, mapping errors to
+/// `TelperionStatus` + thread-local `telperion_last_error()`.
+pub(crate) fn ffi_guard<F>(f: F) -> TelperionStatus
+where
+    F: FnOnce() -> FfiResult<()>,
+{
+    match catch_unwind(AssertUnwindSafe(f)) {
+        Ok(Ok(())) => {
+            clear_last_error();
+            TelperionStatus::Ok
+        }
+        Ok(Err((status, msg))) => {
+            set_last_error(msg);
+            status
+        }
+        Err(_) => {
+            set_last_error("internal panic across FFI boundary");
+            TelperionStatus::ErrInternal
+        }
+    }
+}
+
+pub(crate) fn ffi_value<T, F>(fallback: T, f: F) -> T
+where
+    F: FnOnce() -> T,
+{
+    catch_unwind(AssertUnwindSafe(f)).unwrap_or(fallback)
+}
+
+#[no_mangle]
+pub extern "C" fn telperion_abi_version() -> u32 {
+    TELPERION_ABI_VERSION
+}
+
+#[no_mangle]
+pub extern "C" fn telperion_last_error() -> *const c_char {
+    LAST_ERROR.with(|slot| slot.borrow().as_ptr())
+}
+
+#[cfg(test)]
+mod tests;

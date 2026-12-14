@@ -1,0 +1,255 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/SceneComponent.h"
+#include "TelperionFFIWrappers.h"
+#include "TelperionTreeComponent.generated.h"
+
+class UProceduralMeshComponent;
+class UInstancedStaticMeshComponent;
+class UCapsuleComponent;
+class UMaterialInterface;
+class UStaticMesh;
+class ATelperionTreeActor;
+
+USTRUCT(BlueprintType)
+struct TELPERIONRUNTIME_API FTelperionStrikeOutcome
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Telperion")
+    bool bHit = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Telperion")
+    int32 LimbId = -1;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Telperion")
+    float CutDepth = 0.0f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Telperion")
+    float StiffnessFactor = 1.0f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Telperion")
+    bool bFractured = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Telperion")
+    bool bTrunkFelled = false;
+};
+
+/**
+ * Always-physical botanical tree component backed by libtelperion_ffi.
+ *
+ * Builds procedural wood (with per-vertex limb_id, tangents, UVs, and bark
+ * maturation), hardware-instanced 3D leaves and flowers, and per-limb collision
+ * capsules. Every frame—whether standing, being chopped, falling via Chaos
+ * physics, or resting on sloped terrain—gathers overlapping UE5 actors/rocks/
+ * neighbor trees and Landscape ground-plane traces, feeds body acceleration and
+ * contacts into telperion_wind_step, and updates deformed wood & foliage live.
+ */
+UCLASS(ClassGroup = (Telperion), meta = (BlueprintSpawnableComponent))
+class TELPERIONRUNTIME_API UTelperionTreeComponent : public USceneComponent
+{
+    GENERATED_BODY()
+
+public:
+    UTelperionTreeComponent();
+
+    virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+    virtual void TickComponent(
+        float DeltaTime,
+        ELevelTick TickType,
+        FActorComponentTickFunction* ThisTickFunction
+    ) override;
+
+    /** Preset species ID from Telperion's catalogue (e.g. "oregon-white-oak", "norway-spruce"). */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Species")
+    FString PresetId = TEXT("oregon-white-oak");
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Species")
+    int32 Seed = 42;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Species", meta = (ClampMin = "1", ClampMax = "250"))
+    int32 InitialAgeYears = 18;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Species", meta = (ClampMin = "1", ClampMax = "400"))
+    int32 MaxAgeYears = 80;
+
+    /** Fractional progress within the committed year in (0, 1] (0.5 = midsummer, 0.85 = autumn). */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Phenology", meta = (ClampMin = "0.05", ClampMax = "1.0"))
+    float SeasonFraction = 0.55f;
+
+    /** Optional custom Substrate/Lumen materials for bark, leaves, and flowers. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Materials")
+    TObjectPtr<UMaterialInterface> BarkMaterial = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Materials")
+    TObjectPtr<UMaterialInterface> LeafMaterial = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Materials")
+    TObjectPtr<UMaterialInterface> FlowerMaterial = nullptr;
+
+    /** Optional overrides for 3D leaf/flower meshes; built procedurally from FFI when null. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Materials")
+    TObjectPtr<UStaticMesh> LeafStaticMeshOverride = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Materials")
+    TObjectPtr<UStaticMesh> FlowerStaticMeshOverride = nullptr;
+
+    /** Enables continuous Landscape / world-static ground plane tracing for underside branches. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics")
+    bool bEnableTerrainContacts = true;
+
+    /** Enables continuous actor / pawn / rock / neighbor tree sphere contacts. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics")
+    bool bEnableActorContacts = true;
+
+    /** Ground-plane restoring stiffness fed to telperion_wind_apply_ground_planes. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics", meta = (ClampMin = "0.1"))
+    float TerrainContactStiffness = 1.4f;
+
+    /** Ground-plane tangential sliding friction fed to telperion_wind_apply_ground_planes. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics", meta = (ClampMin = "0.0"))
+    float TerrainContactFriction = 0.4f;
+
+    /** Whether BeginPlay automatically generates a tree from PresetId (set false for spawned detached pieces). */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Species")
+    bool bAutoGenerateOnBeginPlay = true;
+
+    /** Actor class spawned when a branch is severed or the trunk is felled. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics")
+    TSubclassOf<ATelperionTreeActor> DetachedPieceClass;
+
+    // ---- Blueprint-callable botanical & physical API ----
+
+    UFUNCTION(BlueprintCallable, Category = "Telperion")
+    bool StepYears(int32 Years);
+
+    UFUNCTION(BlueprintCallable, Category = "Telperion")
+    bool SetPreset(const FString& NewPresetId);
+
+    UFUNCTION(BlueprintCallable, Category = "Telperion")
+    bool BlendPresets(const FString& PresetIdA, const FString& PresetIdB, float Alpha);
+
+    UFUNCTION(BlueprintCallable, Category = "Telperion")
+    bool SetSeason(float NewSeasonFraction);
+
+    /**
+     * Delivers a physical axe swing at WorldPoint along WorldDir:
+     * injects a localized + crown shockwave impulse, deepens structural notch
+     * damage scaled by limb radius, and on fracture spawns a detached physical
+     * branch or felled Chaos rigid-body trunk while registering the botanical Cut.
+     */
+    UFUNCTION(BlueprintCallable, Category = "Telperion|Physics")
+    FTelperionStrikeOutcome ApplyAxeStrike(
+        FVector WorldPoint,
+        FVector WorldDir,
+        float ImpulseNs = 45.0f,
+        float CutWidthMeters = 0.05f
+    );
+
+    /** Cleanly prunes the branch nearest WorldPoint in one cut and registers epicormic regrowth. */
+    UFUNCTION(BlueprintCallable, Category = "Telperion|Physics")
+    bool PruneAtPoint(FVector WorldPoint, FVector WorldDir, float RadiusMeters = 0.15f);
+
+    /** Initializes this component as a detached falling branch or felled Chaos trunk piece. */
+    void InitializeDetachedPiece(
+        FTelperionMesh&& InMesh,
+        FTelperionWindSolver&& InSolver,
+        const TSet<uint32>& InIncludedLimbs,
+        const FVector& InitialImpulseWorld,
+        bool bIsFelledTrunk
+    );
+
+    UProceduralMeshComponent* GetWoodMeshComponent() const { return WoodMesh; }
+    const TArray<TObjectPtr<UCapsuleComponent>>& GetLimbCapsules() const { return LimbCapsules; }
+
+private:
+    bool RebuildSessionFromParams(const TArray<float>& Params, int32 TargetAge);
+    bool RebuildMeshAndSolver();
+    void PopulateVisualComponentsFromMesh();
+    void BuildElementStaticMeshes(const TelperionElementView& LeafView, const TelperionElementView& OrganView);
+    UStaticMesh* CreateRuntimeStaticMesh(const TelperionElementView& View, const FName& MeshName);
+    void RebuildLimbCapsules(const TelperionColliderView& Colliders);
+
+    void UpdateBodyMotion(float DeltaTime);
+    void GatherActorContacts();
+    void GatherTerrainGroundPlanes();
+    void ApplyLimbPosesToGeometry();
+    void HandlePendingFractures();
+
+    bool FindNearestLimb(const FVector& LocalTelperionPoint, uint32& OutLimbId, float& OutChordS) const;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UProceduralMeshComponent> WoodMesh = nullptr;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInstancedStaticMeshComponent> LeafInstances = nullptr;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInstancedStaticMeshComponent> FlowerInstances = nullptr;
+
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UCapsuleComponent>> LimbCapsules;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMesh> GeneratedLeafMesh = nullptr;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMesh> GeneratedFlowerMesh = nullptr;
+
+    // Native RAII FFI handles.
+    FTelperionSession Session;
+    FTelperionMesh Mesh;
+    FTelperionWindSolver Solver;
+    TArray<float> CurrentParams;
+
+    // Optional subset of active limbs (empty = whole tree; populated for detached pieces).
+    TSet<uint32> IncludedLimbs;
+    bool bIsDetachedPiece = false;
+
+    // Cached rest geometry for fast per-frame CPU pose deformation.
+    struct FRestWoodVertex
+    {
+        float Pos[3];
+        float Normal[3];
+        uint32 LimbId;
+    };
+    struct FRestFoliageItem
+    {
+        float Pivot[3];
+        FTransform RestUETransform;
+        uint32 LimbId;
+        bool bIsFlower;
+    };
+    struct FCapsuleRef
+    {
+        float A[3];
+        float B[3];
+        float Radius;
+        uint32 LimbId;
+    };
+
+    TArray<FRestWoodVertex> RestWoodVertices;
+    TArray<FVector> DeformedWoodPositions;
+    TArray<FVector> DeformedWoodNormals;
+    TArray<FVector2D> WoodUV0;
+    TArray<FVector2D> WoodUV1;
+    TArray<FLinearColor> WoodColors;
+    TArray<FProcMeshTangent> WoodTangents;
+    TArray<int32> WoodIndices;
+
+    TArray<FRestFoliageItem> RestLeaves;
+    TArray<FRestFoliageItem> RestFlowers;
+    TArray<FTransform> ScratchLeafTransforms;
+    TArray<FTransform> ScratchFlowerTransforms;
+    TArray<FCapsuleRef> CapsuleRefs;
+
+    // Rigid-body motion tracking for R1 inertial deceleration coupling.
+    bool bHasPrevMotion = false;
+    FVector PrevWorldPos = FVector::ZeroVector;
+    FVector PrevWorldVel = FVector::ZeroVector;
+    FQuat PrevWorldQuat = FQuat::Identity;
+    FVector PrevLocalAngVel = FVector::ZeroVector;
+    float SimElapsedSeconds = 0.0f;
+};

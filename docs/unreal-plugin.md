@@ -1,0 +1,98 @@
+# Telperion for Unreal Engine 5.4 / 5.5 (Arch / Omarchy Linux)
+
+Telperion ships a native zero-panic C99 library (`libtelperion_ffi.so`, `telperion_ffi.dll`, `libtelperion_ffi.dylib`) and an idiomatic UE5 C++ plugin (`plugins/unreal/Telperion/`) that brings incremental botanical growth, continuous 460-parameter species blending, and **always-physical cantilever limb dynamics** (wind, actor pushes, multi-hit axe chopping, branch severing, trunk felling above the buttress stump, and sloped-terrain branch bending) into Unreal Engine 5.
+
+## 1. Install Unreal Engine 5.5 on Arch / Omarchy Linux
+
+Epic Games distributes an official precompiled native Linux build of Unreal Engine 5.5 (no Wine or building from source required):
+
+1. Install Vulkan and runtime prerequisites:
+   ```bash
+   sudo pacman -S --needed vulkan-icd-loader vulkan-tools clang lld cmake dotnet-runtime-8.0
+   ```
+2. Sign in to [unrealengine.com/en-US/linux](https://www.unrealengine.com/en-US/linux) (free Epic account) and download `Linux_Unreal_Engine_5.5.x.zip` (~25 GB).
+3. Unpack it to a fast NVMe location:
+   ```bash
+   mkdir -p ~/Engines/UE_5.5
+   unzip Linux_Unreal_Engine_5.5.*.zip -d ~/Engines/UE_5.5
+   ```
+4. Launch the editor on Vulkan:
+   ```bash
+   ~/Engines/UE_5.5/Engine/Binaries/Linux/UnrealEditor -vulkan
+   ```
+
+## 2. Build `libtelperion_ffi.so`
+
+From the root of the Telperion repository:
+
+```bash
+cargo build --release -p telperion-ffi
+```
+
+This produces:
+- Shared library: `target/release/libtelperion_ffi.so`
+- Static archive: `target/release/libtelperion_ffi.a`
+- C99 header: `crates/telperion-ffi/include/telperion.h`
+
+Verify the native library standalone with the C++17 smoke harness:
+
+```bash
+g++ -std=c++17 -O2 -Icrates/telperion-ffi/include \
+  crates/telperion-ffi/tests/ffi_smoke.cpp \
+  -Ltarget/release -ltelperion_ffi -Wl,-rpath,'$ORIGIN' \
+  -o target/release/ffi_smoke
+./target/release/ffi_smoke
+```
+
+## 3. Install the `Telperion` Plugin into a UE5 Project
+
+1. Copy `plugins/unreal/Telperion/` into `<YourUE5Project>/Plugins/Telperion/`.
+2. Stage the compiled library and header inside the plugin's `ThirdParty` folder:
+   ```bash
+   mkdir -p <YourUE5Project>/Plugins/Telperion/ThirdParty/Telperion/include
+   mkdir -p <YourUE5Project>/Plugins/Telperion/ThirdParty/Telperion/lib/Linux
+   cp crates/telperion-ffi/include/telperion.h \
+      <YourUE5Project>/Plugins/Telperion/ThirdParty/Telperion/include/
+   cp target/release/libtelperion_ffi.so \
+      <YourUE5Project>/Plugins/Telperion/ThirdParty/Telperion/lib/Linux/
+   ```
+   (`TelperionRuntime.Build.cs` automatically resolves `Linux/libtelperion_ffi.so`, `Win64/telperion_ffi.dll`, or `Mac/libtelperion_ffi.dylib`.)
+3. Regenerate project files and build the editor target:
+   ```bash
+   ~/Engines/UE_5.5/Engine/Build/BatchFiles/Linux/Build.sh \
+     YourProjectEditor Linux Development \
+     -Project="$(pwd)/YourProject.uproject" -WaitMutex
+   ```
+4. Open the project and verify **Edit -> Plugins -> Procedural -> Telperion Botanical Trees** is enabled.
+5. Drag **`ATelperionTreeActor`** into a level (or attach **`UTelperionTreeComponent`** to any Actor). Call `ApplyAxeStrike`, `PruneAtPoint`, `StepYears`, `SetPreset`, `BlendPresets`, or `SetSeason` from Blueprint or C++.
+
+## 4. Lumen + Substrate PBR Bark & Subsurface Leaf Materials
+
+`UTelperionTreeComponent` populates rich botanical vertex attributes on its procedural wood and instanced 3D foliage so Substrate materials need no per-species switches:
+
+- **Wood (`UProceduralMeshComponent`):**
+  - `VertexColor.RGB`: linear bark reflectance from the tree's `MaterialParams`.
+  - `VertexColor.A` and `UV1.x`: normalized bark maturation (`1.0` mature lower bole -> `0.0` young outer shoots).
+  - `UV0.x`: distance along branch in metres; `UV0.y`: circumference angle turn `[0, 1]`.
+  - **Substrate Bark Material (`M_TelperionBark`):** enable Substrate in Project Settings; blend two `Substrate Slab BSDF` slabs (fissured mature bark vs smooth young shoot bark) driven by `VertexColor.A`, tile procedural/scanned bark normal + cavity height maps along `UV0`, and keep Roughness in `0.78–0.92`.
+- **3D Leaves & Flowers (`UInstancedStaticMeshComponent`):**
+  - **Substrate Foliage Material (`M_TelperionLeaf`):** set **Two-Sided** and use a `Substrate Slab BSDF` with **Subsurface Mean Free Path** driven by warm transmitted green/amber (`~0.08–0.25 cm` thickness) so backlit crowns glow naturally under Lumen hardware/software GI and Virtual Shadow Maps.
+  - Because every leaf and flower is real 3D geometry (zero alpha-masked billboards), keep opaque/masked overdraw minimal and enable **World Position Offset** only if adding micro-flutter on top of Telperion's per-instance cantilever motion.
+
+## 5. Import a Real Swiss Alpine Valley (`swissALTI3D`)
+
+Use `scripts/fetch-swissalti3d.py` to download official 2 m LiDAR elevation tiles from swisstopo's Open Government Data STAC API (`© swisstopo`) and emit a UE5-ready 16-bit PNG Landscape heightmap plus an ecological tree-placement JSON:
+
+```bash
+# Built-in presets: lauterbrunnen, val-fex, val-verzasca
+python3 scripts/fetch-swissalti3d.py --preset lauterbrunnen --size 1009 --out ./alpine_lauterbrunnen
+```
+
+Outputs in `./alpine_lauterbrunnen/`:
+- `heightmap_16bit.png` — 16-bit grayscale PNG resized to UE5's recommended `1009x1009` vertex grid.
+- `placements.json` — ecological tree coordinates (`x_m`, `y_m`, `elevation_m`, `slope_deg`, `preset`, `age`, `seed`), UE5 Landscape `scale_cm` (`X`, `Y`, `Z`), and `© swisstopo` attribution.
+
+In Unreal Engine 5:
+1. Open **Landscape Mode -> Manage -> Import from File**, select `heightmap_16bit.png`.
+2. Enter the exact `ue5_landscape.scale_cm` (`X`, `Y`, `Z`) printed by `fetch-swissalti3d.py` (where `Z = (max_m - min_m) * 100 / 512`).
+3. Spawn `ATelperionTreeActor` instances from `placements.json` (via Editor Utility Blueprint or PCG JSON reader) with `bEnableTerrainContacts = true` so felled trees crash down the real Alpine hillside and bend their branches against the sloped Landscape!

@@ -309,11 +309,11 @@ impl GrowthSession {
         Ok(self.season_at(at)?.colouring)
     }
 
-    fn drawn_with_season(
+    fn tree_at_season(
         &self,
         season: pipeline::grow::SeasonPose,
         detail: pipeline::Detail,
-    ) -> Result<TreeMesh> {
+    ) -> Result<(Family, crate::tree::Tree)> {
         let committed = self.inner.committed();
         let mut family_at = self.family.clone();
         family_at.age = f64::from(committed);
@@ -321,7 +321,7 @@ impl GrowthSession {
         grow_in.min_wood_radius = detail.min_wood_radius;
         let leaf_load = season.leaf_keep * season.leaf_scale;
         let sagged = self.inner.try_sag_at(leaf_load)?;
-        let mut tree = pipeline::grow::tree_from_parts(
+        let tree = pipeline::grow::tree_from_parts(
             self.inner.arena(),
             self.inner.last_light(),
             &sagged,
@@ -330,11 +330,44 @@ impl GrowthSession {
             &grow_in,
             season,
         )?;
+        Ok((family_at, tree))
+    }
+
+    fn drawn_with_season(
+        &self,
+        season: pipeline::grow::SeasonPose,
+        detail: pipeline::Detail,
+    ) -> Result<TreeMesh> {
+        let (family_at, mut tree) = self.tree_at_season(season, detail)?;
         let request = pipeline::Request {
             detail,
             ..pipeline::Request::drawn()
         };
         assembled(pipeline::from_tree(&family_at, &mut tree, request, 0.0)?)
+    }
+
+    /// Build a full CPU wood `TreeMesh` and per-limb `MotionHierarchy` at continuous age `at`,
+    /// routed through the single pipeline for native FFI and external-engine consumers.
+    pub fn mesh_with_detail(
+        &self,
+        at: f64,
+        detail: pipeline::Detail,
+        wood_radial_cap: Option<u32>,
+    ) -> Result<(TreeMesh, crate::motion::MotionHierarchy)> {
+        detail.validate()?;
+        validate_wood_radial_cap(wood_radial_cap)?;
+        let season = self.season_at(at)?;
+        let (family_at, mut tree) = self.tree_at_season(season, detail)?;
+        let request = pipeline::Request {
+            motion: true,
+            detail,
+            wood_radial_cap,
+            ..pipeline::Request::mesh()
+        };
+        let mut outputs = pipeline::from_tree(&family_at, &mut tree, request, 0.0)?;
+        let missing = Error::InvalidInput("rigged mesh needs its motion hierarchy");
+        let rig = outputs.motion.take().ok_or(missing)?;
+        Ok((assembled(outputs)?, rig))
     }
 
     /// Build the renderer's `TreeMesh` at continuous age `at` with full four-season

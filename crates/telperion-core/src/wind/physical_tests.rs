@@ -1,0 +1,351 @@
+use super::{BodyMotion, FractureKind, GroundPlane, LimbPose, WindSolver};
+use crate::{mesh, presets::Preset};
+
+fn oak_mesh(age: f64) -> mesh::TreeMesh {
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = age;
+    mesh::drawn(&oak).expect("oak drawn")
+}
+
+fn solver_for(built: &mesh::TreeMesh) -> WindSolver {
+    let mut s = WindSolver::default();
+    s.set_tree(&built.curve, built.motion, built.bounds, None, None);
+    s
+}
+
+fn pose_bits(s: &WindSolver) -> Vec<u32> {
+    s.poses()
+        .iter()
+        .flat_map(|p| [p.base_rest, p.base_world, p.base_quat, p.dir, p.bend])
+        .flatten()
+        .map(f32::to_bits)
+        .collect()
+}
+
+fn bend_angle_deg(p: &LimbPose) -> f32 {
+    let [bx, by, bz, _] = p.bend;
+    (bx * bx + by * by + bz * bz).sqrt().to_degrees()
+}
+
+#[test]
+fn r1_default_stationary_body_motion_is_bit_identical() {
+    let built = oak_mesh(20.0);
+    let mut plain = solver_for(&built);
+    let mut with_default = solver_for(&built);
+    with_default
+        .set_body_motion([0.0, 0.0, 0.0, 1.0], [0.0; 3], [0.0; 3], [0.0; 3])
+        .unwrap();
+
+    for step in 1..=180 {
+        let t = step as f32 / 60.0;
+        plain.advance(t, 0.7, 0.4, 0.5);
+        with_default.advance(t, 0.7, 0.4, 0.5);
+    }
+    assert_eq!(pose_bits(&plain), pose_bits(&with_default));
+}
+
+#[test]
+fn r1_impact_deceleration_whips_upper_branches_and_rebounds_elastically() {
+    let built = oak_mesh(20.0);
+    let mut solver = solver_for(&built);
+    assert!(solver.limb_count() > 4);
+
+    // Tree tilted 90 deg around Z (so tree-local +Y lies along world +X, world +Y is local +X).
+    let half = std::f32::consts::FRAC_PI_4;
+    let q_w2l = [0.0, 0.0, half.sin(), half.cos()];
+
+    // Slam into terrain: strong upward deceleration in world +Y -> local +X, plus angular stop.
+    solver
+        .set_body_motion(q_w2l, [45.0, 0.0, 0.0], [0.0, 0.0, -1.5], [0.0, 0.0, 22.0])
+        .unwrap();
+
+    let mut peak_upper_deg = 0.0f32;
+    for step in 1..=30 {
+        solver.advance(step as f32 / 60.0, 0.0, 0.0, 0.0);
+        for i in 1..solver.limb_count() {
+            peak_upper_deg = peak_upper_deg.max(bend_angle_deg(&solver.poses()[i]));
+        }
+    }
+    assert!(
+        peak_upper_deg > 5.0,
+        "impact deceleration must visibly whip upper branches (> 5 deg), got {peak_upper_deg:.2} deg"
+    );
+
+    // After impact pulse stops, hold static upright and verify elastic rebound & damping.
+    solver
+        .set_body_motion([0.0, 0.0, 0.0, 1.0], [0.0; 3], [0.0; 3], [0.0; 3])
+        .unwrap();
+    let sample_limb = (1..solver.limb_count())
+        .max_by(|&a, &b| {
+            bend_angle_deg(&solver.poses()[a]).total_cmp(&bend_angle_deg(&solver.poses()[b]))
+        })
+        .unwrap();
+    let initial_bend = solver.poses()[sample_limb].bend;
+    let mut saw_reversal = false;
+    for step in 31..=300 {
+        solver.advance(step as f32 / 60.0, 0.0, 0.0, 0.0);
+        let cur = solver.poses()[sample_limb].bend;
+        let dot = cur[0] * initial_bend[0] + cur[1] * initial_bend[1] + cur[2] * initial_bend[2];
+        if dot < 0.0 {
+            saw_reversal = true;
+        }
+    }
+    let settled_deg = bend_angle_deg(&solver.poses()[sample_limb]);
+    assert!(
+        saw_reversal || settled_deg < peak_upper_deg * 0.25,
+        "whipped limb must rebound and damp toward rest (peak={peak_upper_deg:.2}, end={settled_deg:.2})"
+    );
+}
+
+#[test]
+fn r1_invalid_body_motion_is_refused_without_mutating_state() {
+    let built = oak_mesh(15.0);
+    let mut solver = solver_for(&built);
+    let valid = BodyMotion::new([0.0, 0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0; 3], [0.0; 3]).unwrap();
+    solver
+        .set_body_motion(
+            valid.world_to_local_quat,
+            valid.linear_accel_local,
+            valid.angular_vel_local,
+            valid.angular_accel_local,
+        )
+        .unwrap();
+
+    assert!(solver
+        .set_body_motion([0.0, 0.0, 0.0, 0.0], [0.0; 3], [0.0; 3], [0.0; 3])
+        .is_err());
+    assert!(solver
+        .set_body_motion(
+            [0.0, 0.0, 0.0, 1.0],
+            [f32::NAN, 0.0, 0.0],
+            [0.0; 3],
+            [0.0; 3]
+        )
+        .is_err());
+    assert_eq!(solver.body_motion(), valid);
+}
+
+#[test]
+fn r2_ground_planes_bend_underside_branches_away_from_sloped_terrain() {
+    let built = oak_mesh(20.0);
+    let mut with_ground = solver_for(&built);
+    let mut free_air = solver_for(&built);
+
+    // Pick a primary bough reaching outward along +X/-X/+Z and place a sloped terrain plane
+    // slicing right through its underside in local tree coordinates (as on a felled tree).
+    let target_limb = (1..with_ground.limb_count())
+        .filter(|&i| with_ground.limb_info(i as u32).unwrap().order == 1)
+        .max_by(|&a, &b| {
+            let la = with_ground.limb_info(a as u32).unwrap();
+            let lb = with_ground.limb_info(b as u32).unwrap();
+            la.length.total_cmp(&lb.length)
+        })
+        .expect("oak has primary boughs");
+    let info = with_ground.limb_info(target_limb as u32).unwrap();
+    let tip_rest = [
+        info.pivot[0] + info.dir[0] * info.length,
+        info.pivot[1] + info.dir[1] * info.length,
+        info.pivot[2] + info.dir[2] * info.length,
+    ];
+    // Plane normal pointing opposite the branch's radial direction + slightly upward (sloped hillside),
+    // positioned past the limb midpoint so the outer half penetrates the ground.
+    let perp = [-info.dir[0] * 0.7, 0.75, -info.dir[2] * 0.7];
+    let plane_pt = [
+        tip_rest[0] + perp[0] * 0.35,
+        tip_rest[1] + perp[1] * 0.35,
+        tip_rest[2] + perp[2] * 0.35,
+    ];
+    let plane = GroundPlane::new(plane_pt, perp, 1.5, 0.4).expect("valid ground plane");
+    with_ground.apply_ground_planes(&[plane]);
+
+    for step in 1..=90 {
+        let t = step as f32 / 60.0;
+        with_ground.advance(t, 0.0, 0.0, 0.0);
+        free_air.advance(t, 0.0, 0.0, 0.0);
+    }
+
+    let deg = bend_angle_deg(&with_ground.poses()[target_limb]);
+    assert!(
+        deg > 5.0,
+        "penetrating branch must visibly bend against sloped ground (> 5 deg), got {deg:.2} deg"
+    );
+    assert_eq!(bend_angle_deg(&free_air.poses()[target_limb]), 0.0);
+
+    // Deformed tip moves strictly along the plane's outward normal (out of the terrain).
+    let (deformed_tip, _) = with_ground.poses()[target_limb].deform(tip_rest);
+    let n = plane.normal;
+    let dist_before = (tip_rest[0] - plane.point[0]) * n[0]
+        + (tip_rest[1] - plane.point[1]) * n[1]
+        + (tip_rest[2] - plane.point[2]) * n[2];
+    let dist_after = (deformed_tip[0] - plane.point[0]) * n[0]
+        + (deformed_tip[1] - plane.point[1]) * n[1]
+        + (deformed_tip[2] - plane.point[2]) * n[2];
+    assert!(
+        dist_after > dist_before + 0.05,
+        "ground contact must push tip outward along normal (before={dist_before:.3}, after={dist_after:.3})"
+    );
+
+    // Invalid ground planes refused.
+    assert!(GroundPlane::new([0.0; 3], [0.0; 3], 1.0, 0.3).is_err());
+    assert!(GroundPlane::new([0.0; 3], [0.0, 1.0, 0.0], 0.0, 0.3).is_err());
+    assert!(GroundPlane::new([0.0; 3], [0.0, 1.0, 0.0], 1.0, -0.1).is_err());
+}
+
+#[test]
+fn r3_progressive_chopping_shudders_weakens_fractures_and_feeds_growth_session_cut() {
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 20.0;
+    let mut session = mesh::GrowthSession::begin(oak).expect("session begin");
+    session.grow_to(14.0).expect("grow to 14");
+    let (built, _rig) = session
+        .mesh_with_detail(14.0, crate::Detail::FULL, None)
+        .expect("mesh at 14");
+
+    let mut solver = solver_for(&built);
+    let mut undamaged = solver_for(&built);
+
+    // Pick a primary bough with at least one simulated child.
+    let bough_id = (1..solver.limb_count() as u32)
+        .find(|&id| {
+            let info = solver.limb_info(id).unwrap();
+            info.order == 1
+                && (0..solver.limb_count() as u32)
+                    .any(|c| solver.limb_info(c).unwrap().parent == id)
+        })
+        .expect("oak has a bough with children");
+    let child_id = (0..solver.limb_count() as u32)
+        .find(|&c| solver.limb_info(c).unwrap().parent == bough_id)
+        .unwrap();
+    let info = solver.limb_info(bough_id).unwrap();
+    let r_seg = (info.radius * (1.0 - 0.35 * 0.25)).max(0.005);
+    let bite_per_hit = (2.0 * r_seg) * 0.4; // 3 strikes to sever (>= 1.0)
+
+    // Strike direction roughly perpendicular to the bough.
+    let strike_dir = if info.dir[1].abs() < 0.8 {
+        [0.0, -1.0, 0.0]
+    } else {
+        [1.0, 0.0, 0.0]
+    };
+
+    // Hit 1: shudders branch & child in calm, does not fracture yet.
+    let hit1 = solver
+        .apply_strike(bough_id, 0.25, strike_dir, 40.0, bite_per_hit)
+        .expect("hit 1");
+    assert!(!hit1.fractured);
+    assert!(hit1.cut_depth > 0.35 && hit1.cut_depth < 0.45);
+    assert!(hit1.stiffness_factor < 0.5);
+    assert!(solver.take_fractures().is_empty());
+
+    let mut max_shudder_bough = 0.0f32;
+    let mut max_shudder_child = 0.0f32;
+    for step in 1..=20 {
+        solver.advance(step as f32 / 60.0, 0.0, 0.0, 0.0);
+        max_shudder_bough =
+            max_shudder_bough.max(bend_angle_deg(&solver.poses()[bough_id as usize]));
+        max_shudder_child =
+            max_shudder_child.max(bend_angle_deg(&solver.poses()[child_id as usize]));
+    }
+    assert!(
+        max_shudder_bough > 0.5 && max_shudder_child > 0.5,
+        "hit 1 must visibly shudder struck bough ({max_shudder_bough:.2} deg) and child ({max_shudder_child:.2} deg)"
+    );
+
+    // Hit 2: deepens cut, further weakens EI -> larger deflection under same steady wind than undamaged twin.
+    let hit2 = solver
+        .apply_strike(bough_id, 0.25, strike_dir, 25.0, bite_per_hit)
+        .expect("hit 2");
+    assert!(!hit2.fractured);
+    assert!(hit2.cut_depth > hit1.cut_depth);
+    assert!(hit2.stiffness_factor < hit1.stiffness_factor);
+
+    for step in 21..=140 {
+        let t = step as f32 / 60.0;
+        solver.advance(t, 0.4, 0.0, 0.0);
+        undamaged.advance(t, 0.4, 0.0, 0.0);
+    }
+    let notched_deg = bend_angle_deg(&solver.poses()[bough_id as usize]);
+    let intact_deg = bend_angle_deg(&undamaged.poses()[bough_id as usize]);
+    assert!(
+        notched_deg > intact_deg * 1.3,
+        "notched limb must deflect noticeably more than intact twin (notched={notched_deg:.2}, intact={intact_deg:.2})"
+    );
+
+    // Hit 3: reaches >= 1.0 -> emits structured BranchSever FractureEvent.
+    let hit3 = solver
+        .apply_strike(bough_id, 0.25, strike_dir, 40.0, bite_per_hit)
+        .expect("hit 3");
+    assert!(hit3.fractured);
+    assert_eq!(hit3.cut_depth, 1.0);
+    assert!(solver.damage_state().is_severed(bough_id));
+    assert!(solver.damage_state().is_severed(child_id));
+
+    let events = solver.take_fractures();
+    assert_eq!(events.len(), 1);
+    let ev = &events[0];
+    assert_eq!(ev.kind, FractureKind::BranchSever);
+    assert_eq!(ev.limb_id, bough_id);
+    assert!(ev.severed_limbs.contains(&bough_id));
+    assert!(ev.severed_limbs.contains(&child_id));
+
+    // Apply the emitted cut_region directly to the standing GrowthSession and verify regrowth.
+    let outcome = session.cut(&ev.cut_region).expect("session cut succeeds");
+    assert!(
+        outcome.severed >= 1,
+        "emitted branch cut_region must sever real wood in GrowthSession, got {outcome:?}"
+    );
+    let post_cut_leaf_area = session.crown_summary().leaf_area;
+    session.grow_to(17.0).expect("grow 3 years after prune");
+    let regrown_leaf_area = session.crown_summary().leaf_area;
+    assert!(
+        regrown_leaf_area > post_cut_leaf_area,
+        "tree must regrow foliage after pruning cut ({post_cut_leaf_area:.2} -> {regrown_leaf_area:.2})"
+    );
+}
+
+#[test]
+fn r3_trunk_felling_emits_trunk_fell_above_buttress_stump() {
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 15.0;
+    let mut session = mesh::GrowthSession::begin(oak).expect("session begin");
+    session.grow_to(12.0).expect("grow to 12");
+    let (built, _) = session
+        .mesh_with_detail(12.0, crate::Detail::FULL, None)
+        .expect("mesh at 12");
+    let mut solver = solver_for(&built);
+
+    let trunk_info = solver.limb_info(0).expect("trunk limb 0");
+    assert!(trunk_info.is_trunk);
+    let full_cut = trunk_info.radius * 2.5;
+    let res = solver
+        .apply_strike(0, 0.02, [1.0, 0.0, 0.0], 80.0, full_cut)
+        .expect("fell trunk");
+    assert!(res.fractured);
+
+    let events = solver.take_fractures();
+    assert_eq!(events.len(), 1);
+    let ev = &events[0];
+    assert_eq!(ev.kind, FractureKind::TrunkFell);
+    assert!(
+        ev.cut_point[1] >= 0.15,
+        "trunk fell plane must sit cleanly above the rooted buttress stump, got y={}",
+        ev.cut_point[1]
+    );
+    assert_eq!(ev.severed_limbs.len(), solver.limb_count());
+
+    let outcome = session.cut(&ev.cut_region).expect("trunk cut on session");
+    assert!(outcome.severed >= 1 && outcome.removed_segments >= 1);
+
+    // Invalid strikes refused cleanly.
+    assert!(solver
+        .apply_strike(9999, 0.5, [1.0, 0.0, 0.0], 10.0, 0.01)
+        .is_err());
+    assert!(solver
+        .apply_strike(0, 1.5, [1.0, 0.0, 0.0], 10.0, 0.01)
+        .is_err());
+    assert!(solver
+        .apply_strike(0, 0.5, [0.0, 0.0, 0.0], 10.0, 0.01)
+        .is_err());
+    assert!(solver
+        .apply_strike(0, 0.5, [1.0, 0.0, 0.0], -5.0, 0.01)
+        .is_err());
+}

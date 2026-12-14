@@ -12,20 +12,30 @@
 //! zero per-frame simulation and zero foliage mapping. Contacts (`contact`)
 //! add their moment to the limbs they reach, in wind or in calm.
 
-use crate::{foliage::Instances, surface::Bounds};
+use crate::{foliage::Instances, surface::Bounds, Result};
 use grid::SpatialGrid;
 use gust::turbulent_wind;
 use math::{clamp_vec, saturate_vec, Quat, V3};
 
+mod body;
 mod contact;
+mod damage;
 mod grid;
+mod ground;
 mod gust;
 mod math;
+#[cfg(test)]
+mod physical_tests;
 mod rig;
 #[cfg(test)]
 mod tests;
 
+pub use body::BodyMotion;
 pub use contact::Contact;
+pub use damage::{
+    FractureEvent, FractureKind, LimbDamage, LimbInfo, StrikeResult, TreeDamageState,
+};
+pub use ground::GroundPlane;
 
 /// One limb's deformed pose as a shader reads it (`80` bytes, `5 × vec4<f32>`).
 #[repr(C)]
@@ -86,9 +96,13 @@ struct Limb {
     parent: u32,
     /// Branching order: `0` the trunk, `1` a bough on it, and so on outward.
     order: u32,
+    /// True for trunk runs (`order == 0` / stem runs).
+    is_trunk: bool,
     pivot: V3,
     dir: V3,
     inv_len: f32,
+    /// Largest cross-section radius of this structural run (metres).
+    radius: f32,
     omega0: f32,
     zeta: f32,
     compliance: f32,
@@ -133,8 +147,17 @@ pub struct WindSolver {
     pending_organ: Option<Instances>,
     /// Spheres pressing on the tree, in its own space.
     contacts: Vec<Contact>,
-    /// A contact reached a limb and the motion it left has not settled.
+    /// A contact, body motion, ground plane, or strike moved limbs and motion has not settled.
     contact_motion: bool,
+    /// Arbitrary rigid-body frame and acceleration (`R1`); inactive at stationary upright default.
+    body_motion: BodyMotion,
+    body_motion_active: bool,
+    /// Local terrain / solid surface planes pushing back against penetrating limbs (`R2`).
+    ground_planes: Vec<GroundPlane>,
+    /// Per-limb chopping notch depth, stiffness weakening, and sever flags (`R3`).
+    damage: TreeDamageState,
+    /// Fracture events emitted by `apply_strike` awaiting consumer pickup.
+    pending_fractures: Vec<FractureEvent>,
     last_time: f32,
     active: bool,
 }
@@ -155,6 +178,11 @@ impl Default for WindSolver {
             pending_organ: None,
             contacts: Vec::new(),
             contact_motion: false,
+            body_motion: BodyMotion::default(),
+            body_motion_active: false,
+            ground_planes: Vec::new(),
+            damage: TreeDamageState::default(),
+            pending_fractures: Vec::new(),
             last_time: 0.0,
             active: false,
         }
@@ -200,6 +228,101 @@ impl WindSolver {
         (foliage.map(map_one), organ.map(map_one))
     }
 
+    /// Number of simulated structural limbs.
+    pub fn limb_count(&self) -> usize {
+        self.limbs.len()
+    }
+
+    /// Read-only geometric metadata for one simulated limb.
+    pub fn limb_info(&self, limb_id: u32) -> Option<LimbInfo> {
+        let l = self.limbs.get(limb_id as usize)?;
+        Some(LimbInfo {
+            limb_id,
+            parent: l.parent,
+            order: l.order,
+            is_trunk: l.is_trunk,
+            pivot: [l.pivot.0, l.pivot.1, l.pivot.2],
+            dir: [l.dir.0, l.dir.1, l.dir.2],
+            length: 1.0 / l.inv_len,
+            radius: l.radius,
+        })
+    }
+
+    /// Sets the tree body's world-to-local orientation and local linear/angular
+    /// motion (`R1`). Defaults to stationary upright (`[0,0,0,1]`, zero accel/vel),
+    /// which stays bit-identical to the unmodified wind solver.
+    pub fn set_body_motion(
+        &mut self,
+        world_to_local_quat: [f32; 4],
+        linear_accel_local: [f32; 3],
+        angular_vel_local: [f32; 3],
+        angular_accel_local: [f32; 3],
+    ) -> Result<()> {
+        let motion = BodyMotion::new(
+            world_to_local_quat,
+            linear_accel_local,
+            angular_vel_local,
+            angular_accel_local,
+        )?;
+        self.body_motion_active = motion.is_active();
+        self.body_motion = motion;
+        Ok(())
+    }
+
+    /// Current rigid-body motion state.
+    pub fn body_motion(&self) -> BodyMotion {
+        self.body_motion
+    }
+
+    /// Replaces the local terrain / solid surface planes pressing back against
+    /// penetrating limbs (`R2`). An empty slice releases terrain contact.
+    pub fn apply_ground_planes(&mut self, planes: &[GroundPlane]) {
+        self.ground_planes.clear();
+        self.ground_planes.extend_from_slice(planes);
+    }
+
+    /// Injects a physical axe or pruning strike (`R3`): imparts localized +
+    /// coupled crown angular velocity shudder, accumulates cut depth scaled by
+    /// segment diameter `2 * r`, weakens local cantilever stiffness `EI`, and
+    /// queues a `FractureEvent` when `cut_depth >= 1.0`.
+    pub fn apply_strike(
+        &mut self,
+        limb_id: u32,
+        chord_s: f32,
+        local_dir: [f32; 3],
+        impulse_ns: f32,
+        cut_depth: f32,
+    ) -> Result<StrikeResult> {
+        let (result, event) = damage::apply_strike(
+            &mut self.limbs,
+            &self.order,
+            &mut self.damage,
+            limb_id,
+            chord_s,
+            local_dir,
+            impulse_ns,
+            cut_depth,
+        )?;
+        if impulse_ns > 0.0 || cut_depth > 0.0 {
+            self.active = true;
+            self.contact_motion = true;
+        }
+        if let Some(ev) = event {
+            self.pending_fractures.push(ev);
+        }
+        Ok(result)
+    }
+
+    /// Drains all fracture events emitted since the previous call.
+    pub fn take_fractures(&mut self) -> Vec<FractureEvent> {
+        std::mem::take(&mut self.pending_fractures)
+    }
+
+    /// Current structural damage state across all simulated limbs.
+    pub fn damage_state(&self) -> &TreeDamageState {
+        &self.damage
+    }
+
     /// Replaces the spheres pressing on the tree (in its own space). They act
     /// from the next `advance`; an empty set releases the limbs to spring back.
     pub fn set_contacts(&mut self, contacts: &[Contact]) {
@@ -207,10 +330,14 @@ impl WindSolver {
         self.contacts.extend_from_slice(contacts);
     }
 
-    /// Whether contacts are set or the motion they left is still settling,
-    /// so a calm tree must keep advancing.
+    /// Whether contacts, body motion, terrain planes, damage, or settling
+    /// impulse motion are active, so a calm tree must keep advancing.
     pub fn touched(&self) -> bool {
-        !self.contacts.is_empty() || self.contact_motion
+        !self.contacts.is_empty()
+            || self.contact_motion
+            || self.body_motion_active
+            || !self.ground_planes.is_empty()
+            || self.damage.is_damaged()
     }
 
     /// Whether a contact has moved the limbs and they have not settled, so
@@ -262,7 +389,14 @@ impl WindSolver {
         gust: f32,
     ) {
         let calm = strength <= 0.0;
-        if self.limbs.is_empty() || (calm && !self.contact_motion && !self.contact_reaches()) {
+        let physical_active = self.body_motion_active || self.damage.is_damaged();
+        if self.limbs.is_empty()
+            || (calm
+                && !self.contact_motion
+                && !physical_active
+                && !self.contact_reaches()
+                && !self.ground_reaches())
+        {
             return;
         }
         let t_local = seconds - lag;
@@ -303,13 +437,33 @@ impl WindSolver {
             }
         }
         self.last_time = t_local;
-        if reached {
+        if reached || physical_active {
             self.contact_motion = true;
         } else if !calm {
             self.contact_motion = false;
         } else if self.settled() {
             self.reset();
         }
+    }
+
+    /// Whether any ground plane penetrates a limb where it stands now.
+    fn ground_reaches(&self) -> bool {
+        !self.ground_planes.is_empty()
+            && self.limbs.iter().any(|l| {
+                let len = 1.0 / l.inv_len;
+                ground::moment(
+                    &self.ground_planes,
+                    l.base_world,
+                    l.base_quat,
+                    l.dir,
+                    l.bend,
+                    l.vel,
+                    len,
+                    l.radius,
+                    1.0,
+                )
+                .is_some()
+            })
     }
 
     /// Whether any contact reaches a limb where it stands now.
@@ -381,39 +535,121 @@ impl WindSolver {
             } else {
                 (V3::ZERO, 0.0)
             };
-            let force_local = base_quat.conj().rotate(force_world);
 
-            // Torque axis `dir × F` bends the limb strictly downwind without stretch.
-            let torque = limb.dir.cross(force_local).scale(limb.compliance);
             let len = 1.0 / limb.inv_len;
-            let pushed = contact::moment(
-                &self.contacts,
-                base_world,
-                base_quat,
-                limb.dir,
-                limb.bend,
-                len,
-                limb.compliance,
-            );
-            let target = match pushed {
-                Some(m) => {
-                    reached = true;
-                    contact::saturate(torque, m, limb.max_rad)
+            let extended = self.body_motion_active
+                || !self.ground_planes.is_empty()
+                || self.damage.is_damaged();
+
+            let (target, w0, bend_cap) = if !extended {
+                let force_local = base_quat.conj().rotate(force_world);
+                // Torque axis `dir × F` bends the limb strictly downwind without stretch.
+                let torque = limb.dir.cross(force_local).scale(limb.compliance);
+                let pushed = contact::moment(
+                    &self.contacts,
+                    base_world,
+                    base_quat,
+                    limb.dir,
+                    limb.bend,
+                    len,
+                    limb.compliance,
+                );
+                let target = match pushed {
+                    Some(m) => {
+                        reached = true;
+                        contact::saturate(torque, m, limb.max_rad)
+                    }
+                    None => saturate_vec(torque, limb.max_rad),
+                };
+                (target, limb.omega0, limb.max_rad * 1.25)
+            } else {
+                let dmg = self.damage.limb_damage(i as u32);
+                let stiffness = dmg.map_or(1.0, |d| d.stiffness_factor);
+                let eff_w0 = limb.omega0 * stiffness.sqrt();
+                let comp_scale = if stiffness < 0.15 { 0.15 } else { stiffness };
+                let eff_compliance = limb.compliance / comp_scale;
+
+                let wind_in_tree = if self.body_motion_active {
+                    self.body_motion.quat().rotate(force_world)
+                } else {
+                    force_world
+                };
+                let force_local = base_quat.conj().rotate(wind_in_tree);
+                let mut torque = limb.dir.cross(force_local).scale(eff_compliance);
+
+                if self.body_motion_active {
+                    torque = torque.add(self.body_motion.torque(
+                        mid_world,
+                        base_quat,
+                        limb.dir,
+                        eff_compliance,
+                        len,
+                    ));
                 }
-                None => saturate_vec(torque, limb.max_rad),
+
+                if let Some(d) = dmg {
+                    if d.cut_depth > 0.0 && !d.severed {
+                        let droop_f = V3(d.notch_dir[0], d.notch_dir[1] - 0.6, d.notch_dir[2])
+                            .scale(0.35 * d.cut_depth * d.cut_depth);
+                        let droop_rest = base_quat.conj().rotate(droop_f);
+                        torque = torque.add(limb.dir.cross(droop_rest).scale(eff_compliance));
+                    }
+                }
+
+                let pushed = contact::moment(
+                    &self.contacts,
+                    base_world,
+                    base_quat,
+                    limb.dir,
+                    limb.bend,
+                    len,
+                    eff_compliance,
+                );
+                let ground_m = ground::moment(
+                    &self.ground_planes,
+                    base_world,
+                    base_quat,
+                    limb.dir,
+                    limb.bend,
+                    limb.vel,
+                    len,
+                    limb.radius,
+                    eff_compliance,
+                );
+
+                let cap = if ground_m.is_some() {
+                    if limb.max_rad > ground::GROUND_MAX_RAD {
+                        limb.max_rad
+                    } else {
+                        ground::GROUND_MAX_RAD
+                    }
+                } else {
+                    limb.max_rad
+                };
+                if let Some(gm) = ground_m {
+                    reached = true;
+                    torque = torque.add(gm);
+                }
+                let target = match pushed {
+                    Some(m) => {
+                        reached = true;
+                        contact::saturate(torque, m, cap)
+                    }
+                    None => saturate_vec(torque, cap),
+                };
+                (target, eff_w0, cap * 1.25)
             };
 
             // Semi-implicit Euler on underdamped second-order spring-damper ODE:
             //   θ'' = ω0^2 * (target - θ) - 2 ζ ω0 θ'
             // Use a pure hard safety clamp (never iterative rational shrinkage,
             // which adds huge dt-dependent artificial drag and causes stutter).
-            let w0 = limb.omega0;
             let acc = target
                 .sub(limb.bend)
                 .scale(w0 * w0)
                 .sub(limb.vel.scale(2.0 * limb.zeta * w0));
             limb.vel = limb.vel.add(acc.scale(dt));
-            limb.bend = clamp_vec(limb.bend.add(limb.vel.scale(dt)), limb.max_rad * 1.25);
+            limb.bend = clamp_vec(limb.bend.add(limb.vel.scale(dt)), bend_cap);
 
             let pose = &mut self.poses[i];
             pose.base_world = [base_world.0, base_world.1, base_world.2, local_gust];

@@ -1,0 +1,375 @@
+/*
+ * Telperion Native C99 ABI (telperion-ffi)
+ *
+ * Right-handed Y-up metres coordinate system (matching telperion-core).
+ * All functions are zero-panic across the FFI boundary (Rust catch_unwind),
+ * return explicit TelperionStatus codes, and record thread-local error messages
+ * retrievable via telperion_last_error().
+ */
+#ifndef TELPERION_FFI_H
+#define TELPERION_FFI_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define TELPERION_ABI_VERSION 1u
+#define TELPERION_LIMB_NONE 0xFFFFFFFFu
+
+/* Organ flags on TelperionFoliageInstance::organ_flag */
+#define TELPERION_ORGAN_LEAF 0u
+#define TELPERION_ORGAN_FLOWER 1u
+#define TELPERION_ORGAN_WITHERED_BIT 2u
+
+typedef enum TelperionStatus {
+    TELPERION_OK = 0,
+    TELPERION_ERR_NULL_PTR = 1,
+    TELPERION_ERR_INVALID_ARG = 2,
+    TELPERION_ERR_OUT_OF_RANGE = 3,
+    TELPERION_ERR_MEMORY = 4,
+    TELPERION_ERR_INTERNAL = 5
+} TelperionStatus;
+
+typedef enum TelperionCutRegionKind {
+    TELPERION_CUT_HALF_SPACE = 0,
+    TELPERION_CUT_ORIENTED_BOX = 1
+} TelperionCutRegionKind;
+
+typedef enum TelperionFractureKind {
+    TELPERION_FRACTURE_BRANCH_SEVER = 0,
+    TELPERION_FRACTURE_TRUNK_FELL = 1
+} TelperionFractureKind;
+
+/* Opaque heap-allocated handles (free with matching _free destructor). */
+typedef struct TelperionSession TelperionSession;
+typedef struct TelperionMesh TelperionMesh;
+typedef struct TelperionWindSolver TelperionWindSolver;
+
+typedef struct TelperionPresetInfo {
+    uint32_t abi_id;
+    const char* id;
+    const char* name;
+    const char* scientific_note;
+} TelperionPresetInfo;
+
+/* Convex cuboid obstacle in tree-local Y-up metres (attenuation < 0 or INFINITY = opaque). */
+typedef struct TelperionObstacle {
+    float center[3];
+    float half_extents[3];
+    float yaw_rad;
+    float attenuation;
+} TelperionObstacle;
+
+/* Convex cut region applied to GrowthSession (half-space or oriented box). */
+typedef struct TelperionCutRegion {
+    uint32_t kind;          /* TelperionCutRegionKind */
+    float origin[3];        /* Plane point (half-space) or center (oriented box), Y-up m */
+    float normal[3];        /* Outward plane normal (half-space) or box axis U */
+    float half_extents[3];  /* Oriented box half-extents (along U, across V, across W) */
+} TelperionCutRegion;
+
+typedef struct TelperionCutOutcome {
+    uint32_t severed;
+    uint32_t removed_segments;
+    double removed_carbon;
+    double removed_reserve;
+} TelperionCutOutcome;
+
+/* Current summer crown summary in tree-local growth coordinates (metres). */
+typedef struct TelperionCrownSummary {
+    double center[3];
+    double radius;
+    double half_height;
+    double leaf_area;
+    double extinction_k;
+} TelperionCrownSummary;
+
+/* Linear reflectance material palette extracted from the tree's parameter family. */
+typedef struct TelperionMaterialInfo {
+    float bark_rgb[3];
+    float leaf_rgb[3];
+    float autumn_rgb[3];
+    float petal_rgb[3];
+    float autumn_progress;
+} TelperionMaterialInfo;
+
+/* Borrowed view of flattened wood mesh buffers (valid until telperion_mesh_free). */
+typedef struct TelperionWoodView {
+    uint32_t vertex_count;
+    uint32_t index_count;
+    const float* positions;        /* 3 floats / vertex (x, y, z, Y-up m) */
+    const float* normals;          /* 3 floats / vertex (unit normal) */
+    const float* tangents;         /* 4 floats / vertex (tx, ty, tz, sign) */
+    const float* uvs;              /* 2 floats / vertex (along_m, angle_turn) */
+    const float* colors;           /* 4 floats / vertex (linear RGBA) */
+    const uint32_t* limb_ids;      /* 1 uint32 / vertex (WindSolver limb index) */
+    const float* bark_maturation;  /* 1 float / vertex in [0, 1] (1=mature base, 0=shoot) */
+    const uint32_t* indices;       /* 3 uint32 / triangle */
+    float bounds_min[3];
+    float bounds_max[3];
+} TelperionWoodView;
+
+/* Borrowed view of a 3D leaf or flower element mesh (valid until telperion_mesh_free). */
+typedef struct TelperionElementView {
+    uint32_t vertex_count;
+    uint32_t index_count;
+    const float* positions;        /* 3 floats / vertex */
+    const float* normals;          /* 3 floats / vertex */
+    const float* uvs;              /* 2 floats / vertex */
+    const uint32_t* indices;       /* 3 uint32 / triangle */
+} TelperionElementView;
+
+/* One 3D leaf or flower instance (column-major 4x4 matrix in tree-local Y-up m). */
+typedef struct TelperionFoliageInstance {
+    float transform[16];
+    uint32_t limb_id;
+    uint32_t organ_flag;           /* TELPERION_ORGAN_LEAF | FLOWER | WITHERED_BIT */
+    float color[4];                /* Linear RGBA */
+} TelperionFoliageInstance;
+
+typedef struct TelperionFoliageView {
+    uint32_t total_count;
+    uint32_t leaf_count;
+    uint32_t organ_count;
+    const TelperionFoliageInstance* instances;
+} TelperionFoliageView;
+
+/* One collision capsule along a wood run, mapped to its WindSolver limb_id. */
+typedef struct TelperionCapsule {
+    float a[3];
+    float b[3];
+    float radius;
+    uint32_t run_id;
+    uint32_t limb_id;
+    uint32_t parent_capsule;       /* TELPERION_LIMB_NONE for root capsule */
+    uint32_t order;
+} TelperionCapsule;
+
+typedef struct TelperionColliderView {
+    uint32_t count;
+    const TelperionCapsule* capsules;
+} TelperionColliderView;
+
+/* Read-only geometry of one simulated limb in WindSolver. */
+typedef struct TelperionLimbInfo {
+    uint32_t limb_id;
+    uint32_t parent;               /* TELPERION_LIMB_NONE at root */
+    uint32_t order;
+    uint32_t is_trunk;             /* 1 if trunk, 0 if branch */
+    float pivot[3];
+    float dir[3];
+    float length;
+    float radius;
+} TelperionLimbInfo;
+
+/* 80-byte per-limb deformed pose matching telperion_core::wind::LimbPose. */
+typedef struct TelperionLimbPose {
+    float base_rest[4];            /* Rest collar pivot (xyz) and 1/length (w) */
+    float base_world[4];           /* Deformed collar pivot (xyz) and gust strength (w) */
+    float base_quat[4];            /* Ancestor rotation quaternion (x, y, z, w) */
+    float dir[4];                  /* Unit rest axis (xyz) and signed flex weight (w) */
+    float bend[4];                 /* Local cantilever bend rotvec in radians (xyz) */
+} TelperionLimbPose;
+
+/* Rigid-body tree motion for tilting, felling, and ground-impact whip (R1). */
+typedef struct TelperionBodyMotion {
+    float world_to_local_quat[4];  /* Unit quaternion (x, y, z, w); default [0,0,0,1] */
+    float linear_accel_local[3];   /* Tree root linear acceleration in local space (m/s^2) */
+    float angular_vel_local[3];    /* Body angular velocity in local space (rad/s) */
+    float angular_accel_local[3];  /* Body angular acceleration in local space (rad/s^2) */
+} TelperionBodyMotion;
+
+/* Spherical external contact pushing limbs in tree-local space (R2). */
+typedef struct TelperionContact {
+    float center[3];
+    float radius;
+    float push[3];
+} TelperionContact;
+
+/* Terrain or solid surface plane in tree-local Y-up metres (R2). */
+typedef struct TelperionGroundPlane {
+    float point[3];
+    float normal[3];
+    float stiffness;               /* > 0 (default 1.0) */
+    float friction;                /* >= 0 (default 0.35) */
+} TelperionGroundPlane;
+
+typedef struct TelperionStrikeResult {
+    uint32_t limb_id;
+    float cut_depth;               /* Normalized [0, 1] */
+    float stiffness_factor;        /* Remaining EI / EI_0 in [0.08, 1.0] */
+    uint32_t fractured;            /* 1 if this strike caused fracture, 0 otherwise */
+} TelperionStrikeResult;
+
+typedef struct TelperionLimbDamage {
+    uint32_t limb_id;
+    float cut_depth;
+    float cut_chord_s;
+    float stiffness_factor;
+    uint32_t severed;              /* 1 if severed, 0 if intact */
+} TelperionLimbDamage;
+
+typedef struct TelperionFractureEvent {
+    uint32_t kind;                 /* TelperionFractureKind */
+    uint32_t limb_id;
+    float chord_s;
+    float cut_point[3];
+    float cut_normal[3];
+    float cut_radius;
+    float impulse_dir[3];
+    uint32_t severed_limbs_offset; /* Start index into caller's severed_limbs buffer */
+    uint32_t severed_limbs_count;  /* Number of limb IDs in severed_limbs buffer */
+    TelperionCutRegion cut_region; /* Ready to pass straight to telperion_session_add_cut */
+} TelperionFractureEvent;
+
+/* ---- ABI & diagnostics ---- */
+uint32_t telperion_abi_version(void);
+const char* telperion_last_error(void);
+
+/* ---- Presets & 460-float parameter space ---- */
+uint32_t telperion_param_count(void);
+uint32_t telperion_preset_count(void);
+TelperionStatus telperion_preset_info(uint32_t index, TelperionPresetInfo* out_info);
+TelperionStatus telperion_preset_params(uint32_t preset_index, float* out_params, uint32_t len);
+TelperionStatus telperion_preset_params_by_id(const char* preset_id, float* out_params, uint32_t len);
+TelperionStatus telperion_params_default(float* out_params, uint32_t len);
+TelperionStatus telperion_params_blend(
+    const float* params_a,
+    const float* params_b,
+    uint32_t len,
+    float t,
+    float* out_params
+);
+
+/* ---- GrowthSession lifecycle ---- */
+TelperionStatus telperion_session_create(
+    const float* params,
+    uint32_t param_len,
+    uint32_t seed,
+    uint32_t max_age,
+    TelperionSession** out_session
+);
+void telperion_session_free(TelperionSession* session);
+TelperionStatus telperion_session_step_year(
+    TelperionSession* session,
+    uint32_t years,
+    uint32_t* out_committed_age
+);
+TelperionStatus telperion_session_grow_to(
+    TelperionSession* session,
+    double age,
+    uint32_t* out_committed_age
+);
+uint32_t telperion_session_age(const TelperionSession* session);
+TelperionStatus telperion_session_set_obstacles(
+    TelperionSession* session,
+    const TelperionObstacle* obstacles,
+    uint32_t count
+);
+TelperionStatus telperion_session_add_cut(
+    TelperionSession* session,
+    const TelperionCutRegion* cut,
+    TelperionCutOutcome* out_outcome
+);
+TelperionStatus telperion_session_crown_summary(
+    const TelperionSession* session,
+    TelperionCrownSummary* out_summary
+);
+TelperionStatus telperion_session_build_mesh(
+    const TelperionSession* session,
+    double season_age,
+    float min_wood_radius,
+    float foliage_prefix,
+    uint32_t wood_radial_cap,
+    TelperionMesh** out_mesh
+);
+
+/* ---- Mesh, foliage & collider buffer views ---- */
+void telperion_mesh_free(TelperionMesh* mesh);
+TelperionStatus telperion_mesh_wood(const TelperionMesh* mesh, TelperionWoodView* out_wood);
+TelperionStatus telperion_mesh_leaf_element(const TelperionMesh* mesh, TelperionElementView* out_elem);
+TelperionStatus telperion_mesh_organ_element(const TelperionMesh* mesh, TelperionElementView* out_elem);
+TelperionStatus telperion_mesh_foliage(const TelperionMesh* mesh, TelperionFoliageView* out_foliage);
+TelperionStatus telperion_mesh_colliders(const TelperionMesh* mesh, TelperionColliderView* out_colliders);
+TelperionStatus telperion_mesh_material(const TelperionMesh* mesh, TelperionMaterialInfo* out_material);
+
+/* ---- Always-Physical WindSolver ---- */
+TelperionStatus telperion_wind_create(const TelperionMesh* mesh, TelperionWindSolver** out_solver);
+void telperion_wind_free(TelperionWindSolver* solver);
+uint32_t telperion_wind_limb_count(const TelperionWindSolver* solver);
+TelperionStatus telperion_wind_limb_info(
+    const TelperionWindSolver* solver,
+    uint32_t limb_id,
+    TelperionLimbInfo* out_info
+);
+TelperionStatus telperion_wind_set_body_motion(
+    TelperionWindSolver* solver,
+    const TelperionBodyMotion* motion
+);
+TelperionStatus telperion_wind_set_contacts(
+    TelperionWindSolver* solver,
+    const TelperionContact* contacts,
+    uint32_t count
+);
+TelperionStatus telperion_wind_apply_ground_planes(
+    TelperionWindSolver* solver,
+    const TelperionGroundPlane* planes,
+    uint32_t count
+);
+TelperionStatus telperion_wind_apply_strike(
+    TelperionWindSolver* solver,
+    uint32_t limb_id,
+    float chord_s,
+    const float local_dir[3],
+    float impulse_ns,
+    float cut_depth_m,
+    TelperionStrikeResult* out_result
+);
+TelperionStatus telperion_wind_step(
+    TelperionWindSolver* solver,
+    float seconds,
+    float strength,
+    float direction_rad,
+    float gust
+);
+TelperionStatus telperion_wind_limb_poses(
+    const TelperionWindSolver* solver,
+    const TelperionLimbPose** out_poses,
+    uint32_t* out_count
+);
+/*
+ * Drains pending fracture events.
+ * Call with out_events == NULL to query required counts without draining.
+ * When out_events != NULL, capacities must cover all pending events and severed
+ * limb IDs (returns TELPERION_ERR_OUT_OF_RANGE without draining if too small).
+ */
+TelperionStatus telperion_wind_take_fractures(
+    TelperionWindSolver* solver,
+    TelperionFractureEvent* out_events,
+    uint32_t event_capacity,
+    uint32_t* out_event_count,
+    uint32_t* out_severed_limbs,
+    uint32_t limb_capacity,
+    uint32_t* out_limb_count
+);
+TelperionStatus telperion_wind_limb_damage(
+    const TelperionWindSolver* solver,
+    uint32_t limb_id,
+    TelperionLimbDamage* out_damage
+);
+TelperionStatus telperion_wind_deform_point(
+    const TelperionLimbPose* pose,
+    const float rest_point[3],
+    float out_pos[3],
+    float out_quat[4]
+);
+TelperionStatus telperion_wind_reset(TelperionWindSolver* solver);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* TELPERION_FFI_H */

@@ -1,0 +1,295 @@
+use crate::*;
+use std::ffi::{CStr, CString};
+use std::ptr;
+
+#[test]
+fn abi_version_presets_and_460_float_blend_roundtrip() {
+    assert_eq!(telperion_abi_version(), TELPERION_ABI_VERSION);
+    let n = telperion_param_count();
+    assert_eq!(n, 460);
+    let presets = telperion_preset_count();
+    assert!(presets >= 8);
+
+    let mut info = TelperionPresetInfo {
+        abi_id: 0,
+        id: ptr::null(),
+        name: ptr::null(),
+        scientific_note: ptr::null(),
+    };
+    assert_eq!(telperion_preset_info(0, &mut info), TelperionStatus::Ok);
+    assert!(!info.id.is_null() && !info.name.is_null());
+
+    let mut oak = vec![0.0f32; n as usize];
+    let mut spruce = vec![0.0f32; n as usize];
+    let mut blended = vec![0.0f32; n as usize];
+    let oak_id = CString::new("oregon-white-oak").unwrap();
+    let spruce_id = CString::new("norway-spruce").unwrap();
+    assert_eq!(
+        telperion_preset_params_by_id(oak_id.as_ptr(), oak.as_mut_ptr(), n),
+        TelperionStatus::Ok
+    );
+    assert_eq!(
+        telperion_preset_params_by_id(spruce_id.as_ptr(), spruce.as_mut_ptr(), n),
+        TelperionStatus::Ok
+    );
+    assert_eq!(
+        telperion_params_blend(oak.as_ptr(), spruce.as_ptr(), n, 0.5, blended.as_mut_ptr()),
+        TelperionStatus::Ok
+    );
+    assert_ne!(oak, blended);
+    assert_ne!(spruce, blended);
+
+    // Every shipped preset in CATALOGUE must round-trip cleanly through the 460-float f32 buffer.
+    let mut buf = vec![0.0f32; n as usize];
+    for idx in 0..presets {
+        assert_eq!(
+            telperion_preset_params(idx, buf.as_mut_ptr(), n),
+            TelperionStatus::Ok,
+            "preset {idx} export"
+        );
+        let mut sess: *mut TelperionSession = ptr::null_mut();
+        assert_eq!(
+            telperion_session_create(buf.as_ptr(), n, 7, 5, &mut sess),
+            TelperionStatus::Ok,
+            "preset {idx} session create failed: {:?}",
+            unsafe { CStr::from_ptr(telperion_last_error()) }
+        );
+        telperion_session_free(sess);
+    }
+}
+
+#[test]
+fn null_pointers_and_bad_args_return_clean_status_without_panicking() {
+    assert_eq!(
+        telperion_preset_info(0, ptr::null_mut()),
+        TelperionStatus::ErrNullPtr
+    );
+    let msg = unsafe { CStr::from_ptr(telperion_last_error()) }
+        .to_str()
+        .unwrap();
+    assert!(!msg.is_empty());
+
+    assert_eq!(
+        telperion_session_create(ptr::null(), 0, 1, 10, ptr::null_mut()),
+        TelperionStatus::ErrNullPtr
+    );
+    assert_eq!(
+        telperion_wind_step(ptr::null_mut(), 0.1, 0.5, 0.0, 0.5),
+        TelperionStatus::ErrNullPtr
+    );
+    telperion_session_free(ptr::null_mut());
+    telperion_mesh_free(ptr::null_mut());
+    telperion_wind_free(ptr::null_mut());
+}
+
+#[test]
+fn session_mesh_colliders_and_always_physical_wind_lifecycle() {
+    let n = telperion_param_count();
+    let mut params = vec![0.0f32; n as usize];
+    let oak_id = CString::new("oregon-white-oak").unwrap();
+    assert_eq!(
+        telperion_preset_params_by_id(oak_id.as_ptr(), params.as_mut_ptr(), n),
+        TelperionStatus::Ok
+    );
+
+    let mut session: *mut TelperionSession = ptr::null_mut();
+    assert_eq!(
+        telperion_session_create(params.as_ptr(), n, 42, 20, &mut session),
+        TelperionStatus::Ok
+    );
+    let mut age = 0u32;
+    assert_eq!(
+        telperion_session_step_year(session, 12, &mut age),
+        TelperionStatus::Ok
+    );
+    assert_eq!(age, 12);
+
+    let mut crown = TelperionCrownSummary {
+        center: [0.0; 3],
+        radius: 0.0,
+        half_height: 0.0,
+        leaf_area: 0.0,
+        extinction_k: 0.0,
+    };
+    assert_eq!(
+        telperion_session_crown_summary(session, &mut crown),
+        TelperionStatus::Ok
+    );
+    assert!(crown.leaf_area > 0.0 && crown.radius > 0.0);
+
+    let mut mesh: *mut TelperionMesh = ptr::null_mut();
+    assert_eq!(
+        telperion_session_build_mesh(session, 12.0, 0.0, 1.0, 0, &mut mesh),
+        TelperionStatus::Ok
+    );
+
+    let mut wood = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
+    assert_eq!(
+        telperion_mesh_wood(mesh, wood.as_mut_ptr()),
+        TelperionStatus::Ok
+    );
+    let wood = unsafe { wood.assume_init() };
+    assert!(wood.vertex_count > 100 && wood.index_count > 100);
+    assert!(
+        !wood.limb_ids.is_null() && !wood.bark_maturation.is_null() && !wood.tangents.is_null()
+    );
+
+    let mut foliage = std::mem::MaybeUninit::<TelperionFoliageView>::uninit();
+    assert_eq!(
+        telperion_mesh_foliage(mesh, foliage.as_mut_ptr()),
+        TelperionStatus::Ok
+    );
+    let foliage = unsafe { foliage.assume_init() };
+    assert!(foliage.leaf_count > 0);
+
+    let mut colliders = std::mem::MaybeUninit::<TelperionColliderView>::uninit();
+    assert_eq!(
+        telperion_mesh_colliders(mesh, colliders.as_mut_ptr()),
+        TelperionStatus::Ok
+    );
+    let colliders = unsafe { colliders.assume_init() };
+    assert!(colliders.count > 0);
+
+    let mut solver: *mut TelperionWindSolver = ptr::null_mut();
+    assert_eq!(
+        telperion_wind_create(mesh, &mut solver),
+        TelperionStatus::Ok
+    );
+    let limb_count = telperion_wind_limb_count(solver);
+    assert!(limb_count > 2);
+
+    // Every wood vertex limb_id is in bounds of WindSolver.
+    let wood_limbs =
+        unsafe { std::slice::from_raw_parts(wood.limb_ids, wood.vertex_count as usize) };
+    assert!(wood_limbs.iter().all(|&l| l < limb_count));
+
+    // Strike limb 1 until fracture and verify take_fractures query + drain + session cut.
+    let mut info = std::mem::MaybeUninit::<TelperionLimbInfo>::uninit();
+    assert_eq!(
+        telperion_wind_limb_info(solver, 1, info.as_mut_ptr()),
+        TelperionStatus::Ok
+    );
+    let info = unsafe { info.assume_init() };
+    let dir = [0.0f32, -1.0, 0.0];
+    let bite = info.radius * 2.5;
+    let mut sres = std::mem::MaybeUninit::<TelperionStrikeResult>::uninit();
+    assert_eq!(
+        telperion_wind_apply_strike(solver, 1, 0.25, dir.as_ptr(), 35.0, bite, sres.as_mut_ptr()),
+        TelperionStatus::Ok
+    );
+    let sres = unsafe { sres.assume_init() };
+    assert_eq!(sres.fractured, 1);
+
+    let mut ev_count = 0u32;
+    let mut limb_buf_count = 0u32;
+    assert_eq!(
+        telperion_wind_take_fractures(
+            solver,
+            ptr::null_mut(),
+            0,
+            &mut ev_count,
+            ptr::null_mut(),
+            0,
+            &mut limb_buf_count
+        ),
+        TelperionStatus::Ok
+    );
+    assert_eq!(ev_count, 1);
+    assert!(limb_buf_count >= 1);
+
+    let mut events =
+        vec![unsafe { std::mem::zeroed::<TelperionFractureEvent>() }; ev_count as usize];
+    let mut sev_limbs = vec![0u32; limb_buf_count as usize];
+    assert_eq!(
+        telperion_wind_take_fractures(
+            solver,
+            events.as_mut_ptr(),
+            ev_count,
+            &mut ev_count,
+            sev_limbs.as_mut_ptr(),
+            limb_buf_count,
+            &mut limb_buf_count
+        ),
+        TelperionStatus::Ok
+    );
+    assert_eq!(ev_count, 1);
+    let mut cut_out = std::mem::MaybeUninit::<TelperionCutOutcome>::uninit();
+    assert_eq!(
+        telperion_session_add_cut(session, &events[0].cut_region, cut_out.as_mut_ptr()),
+        TelperionStatus::Ok
+    );
+    let cut_out = unsafe { cut_out.assume_init() };
+    assert!(cut_out.severed >= 1);
+
+    // Also test TrunkFell -> session cut -> stump mesh rebuild succeeds cleanly.
+    let mut trunk_info = std::mem::MaybeUninit::<TelperionLimbInfo>::uninit();
+    assert_eq!(
+        telperion_wind_limb_info(solver, 0, trunk_info.as_mut_ptr()),
+        TelperionStatus::Ok
+    );
+    let trunk_info = unsafe { trunk_info.assume_init() };
+    let trunk_dir = [1.0f32, 0.0, 0.0];
+    let mut fell_res = std::mem::MaybeUninit::<TelperionStrikeResult>::uninit();
+    assert_eq!(
+        telperion_wind_apply_strike(
+            solver,
+            0,
+            0.05,
+            trunk_dir.as_ptr(),
+            80.0,
+            trunk_info.radius * 3.0,
+            fell_res.as_mut_ptr()
+        ),
+        TelperionStatus::Ok
+    );
+    let fell_res = unsafe { fell_res.assume_init() };
+    assert_eq!(fell_res.fractured, 1);
+
+    let mut fev_count = 0u32;
+    let mut flimb_count = 0u32;
+    assert_eq!(
+        telperion_wind_take_fractures(
+            solver,
+            ptr::null_mut(),
+            0,
+            &mut fev_count,
+            ptr::null_mut(),
+            0,
+            &mut flimb_count
+        ),
+        TelperionStatus::Ok
+    );
+    assert_eq!(fev_count, 1);
+    let mut fevents = vec![unsafe { std::mem::zeroed::<TelperionFractureEvent>() }; 1];
+    let mut flimbs = vec![0u32; flimb_count as usize];
+    assert_eq!(
+        telperion_wind_take_fractures(
+            solver,
+            fevents.as_mut_ptr(),
+            1,
+            &mut fev_count,
+            flimbs.as_mut_ptr(),
+            flimb_count,
+            &mut flimb_count
+        ),
+        TelperionStatus::Ok
+    );
+    assert_eq!(fevents[0].kind, TELPERION_FRACTURE_TRUNK_FELL);
+    assert!(fevents[0].cut_point[1] >= 0.15);
+
+    let mut fell_cut_out = std::mem::MaybeUninit::<TelperionCutOutcome>::uninit();
+    assert_eq!(
+        telperion_session_add_cut(session, &fevents[0].cut_region, fell_cut_out.as_mut_ptr()),
+        TelperionStatus::Ok
+    );
+    let mut stump_mesh: *mut TelperionMesh = ptr::null_mut();
+    assert_eq!(
+        telperion_session_build_mesh(session, 12.0, 0.0, 1.0, 0, &mut stump_mesh),
+        TelperionStatus::Ok
+    );
+    telperion_mesh_free(stump_mesh);
+
+    telperion_wind_free(solver);
+    telperion_mesh_free(mesh);
+    telperion_session_free(session);
+}

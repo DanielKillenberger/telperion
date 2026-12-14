@@ -1,0 +1,685 @@
+//! Owned flattened wood, 3D foliage/flower elements, per-instance transforms,
+//! per-vertex `limb_id` / bark maturation attributes, and collider capsules.
+
+use crate::{
+    ffi_guard, map_core_error, FfiResult, TelperionStatus, TELPERION_ORGAN_FLOWER,
+    TELPERION_ORGAN_LEAF, TELPERION_ORGAN_WITHERED_BIT,
+};
+use telperion_core::{
+    colliders,
+    foliage::{withered, Element, Instances},
+    material::MaterialParams,
+    mesh::TreeMesh,
+    motion::{MotionHierarchy, MotionRig},
+    surface::{Bounds, Curve, SurfaceMesh},
+    wind::WindSolver,
+};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct TelperionMaterialInfo {
+    pub bark_rgb: [f32; 3],
+    pub leaf_rgb: [f32; 3],
+    pub autumn_rgb: [f32; 3],
+    pub petal_rgb: [f32; 3],
+    pub autumn_progress: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct TelperionWoodView {
+    pub vertex_count: u32,
+    pub index_count: u32,
+    pub positions: *const f32,
+    pub normals: *const f32,
+    pub tangents: *const f32,
+    pub uvs: *const f32,
+    pub colors: *const f32,
+    pub limb_ids: *const u32,
+    pub bark_maturation: *const f32,
+    pub indices: *const u32,
+    pub bounds_min: [f32; 3],
+    pub bounds_max: [f32; 3],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct TelperionElementView {
+    pub vertex_count: u32,
+    pub index_count: u32,
+    pub positions: *const f32,
+    pub normals: *const f32,
+    pub uvs: *const f32,
+    pub indices: *const u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct TelperionFoliageInstance {
+    pub transform: [f32; 16],
+    pub limb_id: u32,
+    pub organ_flag: u32,
+    pub color: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct TelperionFoliageView {
+    pub total_count: u32,
+    pub leaf_count: u32,
+    pub organ_count: u32,
+    pub instances: *const TelperionFoliageInstance,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct TelperionCapsule {
+    pub a: [f32; 3],
+    pub b: [f32; 3],
+    pub radius: f32,
+    pub run_id: u32,
+    pub limb_id: u32,
+    pub parent_capsule: u32,
+    pub order: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct TelperionColliderView {
+    pub count: u32,
+    pub capsules: *const TelperionCapsule,
+}
+
+pub(crate) struct OwnedElement {
+    positions: Vec<f32>,
+    normals: Vec<f32>,
+    uvs: Vec<f32>,
+    indices: Vec<u32>,
+}
+
+fn ptr_or_null<T>(v: &[T]) -> *const T {
+    if v.is_empty() {
+        std::ptr::null()
+    } else {
+        v.as_ptr()
+    }
+}
+
+impl OwnedElement {
+    fn from_element(elem: &Element) -> Self {
+        let vcount = elem.positions.len();
+        let mut positions = Vec::with_capacity(vcount * 3);
+        for p in &elem.positions {
+            positions.extend_from_slice(&[p.x as f32, p.y as f32, p.z as f32]);
+        }
+        let mut normals = vec![0.0f32; vcount * 3];
+        for tri in elem.indices.chunks_exact(3) {
+            let [i0, i1, i2] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+            if i0 >= vcount || i1 >= vcount || i2 >= vcount {
+                continue;
+            }
+            let p0 = elem.positions[i0];
+            let p1 = elem.positions[i1];
+            let p2 = elem.positions[i2];
+            let n = (p1 - p0).cross(p2 - p0);
+            for idx in [i0, i1, i2] {
+                normals[idx * 3] += n.x as f32;
+                normals[idx * 3 + 1] += n.y as f32;
+                normals[idx * 3 + 2] += n.z as f32;
+            }
+        }
+        for n in normals.chunks_exact_mut(3) {
+            let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+            if len > 1e-6 {
+                n[0] /= len;
+                n[1] /= len;
+                n[2] /= len;
+            } else {
+                n[0] = 0.0;
+                n[1] = 0.0;
+                n[2] = 1.0;
+            }
+        }
+        let uvs = if elem.coords.len() == vcount * 2 {
+            elem.coords.clone()
+        } else {
+            vec![0.0f32; vcount * 2]
+        };
+        Self {
+            positions,
+            normals,
+            uvs,
+            indices: elem.indices.clone(),
+        }
+    }
+
+    fn empty() -> Self {
+        Self {
+            positions: Vec::new(),
+            normals: Vec::new(),
+            uvs: Vec::new(),
+            indices: Vec::new(),
+        }
+    }
+
+    fn view(&self) -> TelperionElementView {
+        TelperionElementView {
+            vertex_count: (self.positions.len() / 3) as u32,
+            index_count: self.indices.len() as u32,
+            positions: ptr_or_null(&self.positions),
+            normals: ptr_or_null(&self.normals),
+            uvs: ptr_or_null(&self.uvs),
+            indices: ptr_or_null(&self.indices),
+        }
+    }
+}
+
+pub struct TelperionMesh {
+    // Retained for deterministic WindSolver construction matching wood/foliage limb_ids.
+    pub(crate) curve: Curve,
+    pub(crate) motion_rig: MotionRig,
+    pub(crate) bounds: Bounds,
+    // Flattened wood buffers.
+    wood_positions: Vec<f32>,
+    wood_normals: Vec<f32>,
+    wood_tangents: Vec<f32>,
+    wood_uvs: Vec<f32>,
+    wood_colors: Vec<f32>,
+    wood_limb_ids: Vec<u32>,
+    wood_bark_maturation: Vec<f32>,
+    wood_indices: Vec<u32>,
+    // Foliage & flower meshes + unified per-instance array.
+    leaf_element: OwnedElement,
+    organ_element: OwnedElement,
+    foliage_instances: Vec<TelperionFoliageInstance>,
+    leaf_count: u32,
+    organ_count: u32,
+    // Colliders.
+    capsules: Vec<TelperionCapsule>,
+    material: TelperionMaterialInfo,
+}
+
+impl TelperionMesh {
+    pub(crate) fn build(
+        built: TreeMesh,
+        hierarchy: MotionHierarchy,
+        mat: &MaterialParams,
+        autumn_progress: f32,
+    ) -> FfiResult<Self> {
+        let wood = built.wood.as_ref().ok_or_else(|| {
+            (
+                TelperionStatus::ErrInternal,
+                "mesh build produced no wood surface".into(),
+            )
+        })?;
+        let mut solver = WindSolver::default();
+        solver.set_tree(
+            &built.curve,
+            built.motion,
+            built.bounds,
+            None,
+            built.organ.as_ref().map(|o| &o.instances),
+        );
+        let run_to_limb = solver.run_to_limb().to_vec();
+        let limb_of = |run: u32| run_to_limb.get(run as usize).copied().unwrap_or(0);
+
+        let flat = wood.flattened();
+        let vcount = flat.positions.len() / 3;
+        let limb_ids = compute_wood_limb_ids(wood, vcount, &limb_of);
+        let tangents =
+            compute_tangents(&flat.positions, &flat.normals, &flat.coords, &flat.indices);
+
+        let along_max = (wood.along as f32).max(1e-3);
+        let bark_rgb = [
+            mat.bark_red as f32,
+            mat.bark_green as f32,
+            mat.bark_blue as f32,
+        ];
+        let mut bark_maturation = Vec::with_capacity(vcount);
+        let mut wood_colors = Vec::with_capacity(vcount * 4);
+        for v in 0..vcount {
+            let along = flat.coords[v * 2];
+            let frac = (along / along_max).clamp(0.0, 1.0);
+            // Mature rough bark near base (1.0), smooth young shoots at tips (0.0).
+            let maturation = (1.0 - frac).powf(0.75);
+            bark_maturation.push(maturation);
+            let tint = 0.85 + 0.15 * (1.0 - maturation);
+            wood_colors.extend_from_slice(&[
+                bark_rgb[0] * tint,
+                bark_rgb[1] * tint,
+                bark_rgb[2] * tint,
+                maturation,
+            ]);
+        }
+
+        let leaf_element = OwnedElement::from_element(&built.foliage.element);
+        let organ_element = built.organ.as_ref().map_or_else(OwnedElement::empty, |o| {
+            OwnedElement::from_element(&o.element)
+        });
+
+        let leaf_rgb = [
+            mat.leaf_front_red as f32,
+            mat.leaf_front_green as f32,
+            mat.leaf_front_blue as f32,
+        ];
+        let autumn_rgb = [
+            mat.leaf_dead_red as f32,
+            mat.leaf_dead_green as f32,
+            mat.leaf_dead_blue as f32,
+        ];
+        let petal_rgb = [
+            mat.bloom_front_red as f32,
+            mat.bloom_front_green as f32,
+            mat.bloom_front_blue as f32,
+        ];
+
+        let leaf_count = built.foliage.instances.len() as u32;
+        let organ_limbs = solver.take_lazy_maps().1.unwrap_or_default();
+        let organ_count = built.organ.as_ref().map_or(0, |o| o.instances.len() as u32);
+        let mut foliage_instances = Vec::with_capacity(leaf_count as usize + organ_count as usize);
+
+        push_foliage_instances(
+            &built.foliage.instances,
+            &hierarchy.foliage_limbs,
+            &limb_of,
+            false,
+            leaf_rgb,
+            autumn_rgb,
+            autumn_progress,
+            &mut foliage_instances,
+        );
+        if let Some(org) = &built.organ {
+            push_organ_instances(
+                &org.instances,
+                &organ_limbs,
+                petal_rgb,
+                &mut foliage_instances,
+            );
+        }
+
+        let fitted =
+            colliders::fit(&built.curve, colliders::Fit::default()).map_err(map_core_error)?;
+        let capsules = fitted
+            .into_iter()
+            .map(|c| TelperionCapsule {
+                a: [c.a.x as f32, c.a.y as f32, c.a.z as f32],
+                b: [c.b.x as f32, c.b.y as f32, c.b.z as f32],
+                radius: c.radius as f32,
+                run_id: c.run,
+                limb_id: limb_of(c.run),
+                parent_capsule: c.parent,
+                order: c.order,
+            })
+            .collect();
+
+        Ok(Self {
+            curve: built.curve,
+            motion_rig: built.motion,
+            bounds: built.bounds,
+            wood_positions: flat.positions,
+            wood_normals: flat.normals,
+            wood_tangents: tangents,
+            wood_uvs: flat.coords,
+            wood_colors,
+            wood_limb_ids: limb_ids,
+            wood_bark_maturation: bark_maturation,
+            wood_indices: flat.indices,
+            leaf_element,
+            organ_element,
+            foliage_instances,
+            leaf_count,
+            organ_count,
+            capsules,
+            material: TelperionMaterialInfo {
+                bark_rgb,
+                leaf_rgb,
+                autumn_rgb,
+                petal_rgb,
+                autumn_progress,
+            },
+        })
+    }
+}
+
+fn compute_wood_limb_ids(
+    wood: &SurfaceMesh,
+    vcount: usize,
+    limb_of: &impl Fn(u32) -> u32,
+) -> Vec<u32> {
+    let mut ids = vec![0u32; vcount];
+    let mut chunk_offsets = Vec::with_capacity(wood.chunks.len());
+    let mut offset = 0usize;
+    for c in &wood.chunks {
+        chunk_offsets.push(offset);
+        offset += c.positions.len() / 3;
+    }
+    for piece in &wood.run_table {
+        let ci = piece.chunk as usize;
+        let Some(chunk) = wood.chunks.get(ci) else {
+            continue;
+        };
+        let base = chunk_offsets[ci];
+        let lid = limb_of(piece.run);
+        let start = piece.span.first_index as usize;
+        let end = (start + piece.span.index_count as usize).min(chunk.indices.len());
+        for &idx in &chunk.indices[start..end] {
+            let g = base + usize::from(idx);
+            if g < vcount {
+                ids[g] = lid;
+            }
+        }
+    }
+    ids
+}
+
+fn compute_tangents(positions: &[f32], normals: &[f32], uvs: &[f32], indices: &[u32]) -> Vec<f32> {
+    let vcount = positions.len() / 3;
+    let mut tan1 = vec![0.0f32; vcount * 3];
+    let mut tan2 = vec![0.0f32; vcount * 3];
+    for tri in indices.chunks_exact(3) {
+        let [i0, i1, i2] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+        if i0 >= vcount || i1 >= vcount || i2 >= vcount {
+            continue;
+        }
+        let x1 = positions[i1 * 3] - positions[i0 * 3];
+        let y1 = positions[i1 * 3 + 1] - positions[i0 * 3 + 1];
+        let z1 = positions[i1 * 3 + 2] - positions[i0 * 3 + 2];
+        let x2 = positions[i2 * 3] - positions[i0 * 3];
+        let y2 = positions[i2 * 3 + 1] - positions[i0 * 3 + 1];
+        let z2 = positions[i2 * 3 + 2] - positions[i0 * 3 + 2];
+        let s1 = uvs[i1 * 2] - uvs[i0 * 2];
+        let t1 = uvs[i1 * 2 + 1] - uvs[i0 * 2 + 1];
+        let s2 = uvs[i2 * 2] - uvs[i0 * 2];
+        let t2 = uvs[i2 * 2 + 1] - uvs[i0 * 2 + 1];
+        let denom = s1 * t2 - s2 * t1;
+        if denom.abs() < 1e-8 {
+            continue;
+        }
+        let r = 1.0 / denom;
+        let sx = (t2 * x1 - t1 * x2) * r;
+        let sy = (t2 * y1 - t1 * y2) * r;
+        let sz = (t2 * z1 - t1 * z2) * r;
+        let tx = (s1 * x2 - s2 * x1) * r;
+        let ty = (s1 * y2 - s2 * y1) * r;
+        let tz = (s1 * z2 - s2 * z1) * r;
+        for idx in [i0, i1, i2] {
+            tan1[idx * 3] += sx;
+            tan1[idx * 3 + 1] += sy;
+            tan1[idx * 3 + 2] += sz;
+            tan2[idx * 3] += tx;
+            tan2[idx * 3 + 1] += ty;
+            tan2[idx * 3 + 2] += tz;
+        }
+    }
+    let mut out = vec![0.0f32; vcount * 4];
+    for i in 0..vcount {
+        let nx = normals[i * 3];
+        let ny = normals[i * 3 + 1];
+        let nz = normals[i * 3 + 2];
+        let mut tx = tan1[i * 3];
+        let mut ty = tan1[i * 3 + 1];
+        let mut tz = tan1[i * 3 + 2];
+        // Gram-Schmidt orthogonalize T against N.
+        let dot = nx * tx + ny * ty + nz * tz;
+        tx -= nx * dot;
+        ty -= ny * dot;
+        tz -= nz * dot;
+        let len = (tx * tx + ty * ty + tz * tz).sqrt();
+        if len > 1e-6 {
+            tx /= len;
+            ty /= len;
+            tz /= len;
+        } else {
+            // Deterministic orthogonal tangent when UV gradient is degenerate.
+            let (ax, ay, az) = if ny.abs() < 0.9 {
+                (0.0, 1.0, 0.0)
+            } else {
+                (1.0, 0.0, 0.0)
+            };
+            tx = ay * nz - az * ny;
+            ty = az * nx - ax * nz;
+            tz = ax * ny - ay * nx;
+            let fl = (tx * tx + ty * ty + tz * tz).sqrt().max(1e-6);
+            tx /= fl;
+            ty /= fl;
+            tz /= fl;
+        }
+        let cx = ny * tz - nz * ty;
+        let cy = nz * tx - nx * tz;
+        let cz = nx * ty - ny * tx;
+        let handedness = if cx * tan2[i * 3] + cy * tan2[i * 3 + 1] + cz * tan2[i * 3 + 2] < 0.0 {
+            -1.0
+        } else {
+            1.0
+        };
+        out[i * 4] = tx;
+        out[i * 4 + 1] = ty;
+        out[i * 4 + 2] = tz;
+        out[i * 4 + 3] = handedness;
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_foliage_instances(
+    inst: &Instances,
+    foliage_runs: &[u32],
+    limb_of: &impl Fn(u32) -> u32,
+    is_organ: bool,
+    leaf_rgb: [f32; 3],
+    autumn_rgb: [f32; 3],
+    autumn_progress: f32,
+    out: &mut Vec<TelperionFoliageInstance>,
+) {
+    let base_flag = if is_organ {
+        TELPERION_ORGAN_FLOWER
+    } else {
+        TELPERION_ORGAN_LEAF
+    };
+    let ap = autumn_progress.clamp(0.0, 1.0);
+    for (i, &leaf) in inst.leaves.iter().enumerate() {
+        let m = inst.reference.unpack(leaf);
+        let is_withered = withered(leaf);
+        let run = foliage_runs.get(i).copied().unwrap_or(0);
+        let limb_id = limb_of(run);
+        let flag = if is_withered {
+            base_flag | TELPERION_ORGAN_WITHERED_BIT
+        } else {
+            base_flag
+        };
+        let jitter = 0.90 + 0.20 * (((i as u32).wrapping_mul(2654435761) >> 24) as f32 / 255.0);
+        let color = if is_withered {
+            [0.24 * jitter, 0.16 * jitter, 0.07 * jitter, 1.0]
+        } else {
+            [
+                (leaf_rgb[0] * (1.0 - ap) + autumn_rgb[0] * ap) * jitter,
+                (leaf_rgb[1] * (1.0 - ap) + autumn_rgb[1] * ap) * jitter,
+                (leaf_rgb[2] * (1.0 - ap) + autumn_rgb[2] * ap) * jitter,
+                1.0,
+            ]
+        };
+        out.push(TelperionFoliageInstance {
+            transform: m,
+            limb_id,
+            organ_flag: flag,
+            color,
+        });
+    }
+}
+
+fn push_organ_instances(
+    inst: &Instances,
+    organ_limbs: &[u32],
+    petal_rgb: [f32; 3],
+    out: &mut Vec<TelperionFoliageInstance>,
+) {
+    for (i, &leaf) in inst.leaves.iter().enumerate() {
+        let m = inst.reference.unpack(leaf);
+        let limb_id = organ_limbs.get(i).copied().unwrap_or(0);
+        let jitter = 0.94 + 0.12 * (((i as u32).wrapping_mul(2246822519) >> 24) as f32 / 255.0);
+        out.push(TelperionFoliageInstance {
+            transform: m,
+            limb_id,
+            organ_flag: TELPERION_ORGAN_FLOWER,
+            color: [
+                petal_rgb[0] * jitter,
+                petal_rgb[1] * jitter,
+                petal_rgb[2] * jitter,
+                1.0,
+            ],
+        });
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn telperion_mesh_free(mesh: *mut TelperionMesh) {
+    let _ = crate::ffi_value((), || {
+        if !mesh.is_null() {
+            unsafe {
+                drop(Box::from_raw(mesh));
+            }
+        }
+    });
+}
+
+#[no_mangle]
+pub extern "C" fn telperion_mesh_wood(
+    mesh: *const TelperionMesh,
+    out_wood: *mut TelperionWoodView,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_wood.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh or out_wood is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        let b = m.bounds;
+        unsafe {
+            *out_wood = TelperionWoodView {
+                vertex_count: (m.wood_positions.len() / 3) as u32,
+                index_count: m.wood_indices.len() as u32,
+                positions: ptr_or_null(&m.wood_positions),
+                normals: ptr_or_null(&m.wood_normals),
+                tangents: ptr_or_null(&m.wood_tangents),
+                uvs: ptr_or_null(&m.wood_uvs),
+                colors: ptr_or_null(&m.wood_colors),
+                limb_ids: ptr_or_null(&m.wood_limb_ids),
+                bark_maturation: ptr_or_null(&m.wood_bark_maturation),
+                indices: ptr_or_null(&m.wood_indices),
+                bounds_min: [b.min.x as f32, b.min.y as f32, b.min.z as f32],
+                bounds_max: [b.max.x as f32, b.max.y as f32, b.max.z as f32],
+            };
+        }
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn telperion_mesh_leaf_element(
+    mesh: *const TelperionMesh,
+    out_elem: *mut TelperionElementView,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_elem.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh or out_elem is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        unsafe {
+            *out_elem = m.leaf_element.view();
+        }
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn telperion_mesh_organ_element(
+    mesh: *const TelperionMesh,
+    out_elem: *mut TelperionElementView,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_elem.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh or out_elem is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        unsafe {
+            *out_elem = m.organ_element.view();
+        }
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn telperion_mesh_foliage(
+    mesh: *const TelperionMesh,
+    out_foliage: *mut TelperionFoliageView,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_foliage.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh or out_foliage is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        unsafe {
+            *out_foliage = TelperionFoliageView {
+                total_count: m.foliage_instances.len() as u32,
+                leaf_count: m.leaf_count,
+                organ_count: m.organ_count,
+                instances: ptr_or_null(&m.foliage_instances),
+            };
+        }
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn telperion_mesh_colliders(
+    mesh: *const TelperionMesh,
+    out_colliders: *mut TelperionColliderView,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_colliders.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh or out_colliders is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        unsafe {
+            *out_colliders = TelperionColliderView {
+                count: m.capsules.len() as u32,
+                capsules: ptr_or_null(&m.capsules),
+            };
+        }
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn telperion_mesh_material(
+    mesh: *const TelperionMesh,
+    out_material: *mut TelperionMaterialInfo,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_material.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh or out_material is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        unsafe {
+            *out_material = m.material;
+        }
+        Ok(())
+    })
+}
