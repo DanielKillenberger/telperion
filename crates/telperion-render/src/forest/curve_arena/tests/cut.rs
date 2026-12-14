@@ -249,7 +249,7 @@ fn no_cut_crosses_a_grown_trunks_last_span() {
                 for asked in asked.chain([0.6, inside]) {
                     let fall = Fall::begin(shape, asked, [1.0, 0.0], &|_, _| 0.0);
                     let cut = fall.cut_height() as f32;
-                    snapped += usize::from(f64::from(cut) > asked.min(0.25 * height).max(1e-3));
+                    snapped += usize::from(fall.cut_height() > asked.min(0.25 * height).max(1e-3));
                     for (k, &p) in trunk.iter().enumerate() {
                         // `fell_segment`: the span's low end is stump, and
                         // wood of it stands over the cut.

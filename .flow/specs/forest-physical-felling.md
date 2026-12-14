@@ -53,7 +53,7 @@ S1 to S7 confirmed fixed on `1f0eb1f6f`; two regressions of those fixes found an
 - **The live harness proof is `inconclusive`.** Neither MergeFoundry's session browser (`requestAdapter()` is null) nor headless Chromium (software adapter only) has a hardware WebGPU adapter on this host, so `landscape.html` was not seen drawing this change. What stands in: every native GPU suite on the RTX 3080, and every shipped WGSL module compiled by Chromium's own compiler.
 - **The far wood's shadow at the hinge.** Shadow and mirror passes draw the baked far wood, which has no cut: a triangle that crosses the cut plane stretches from stump to log in the shadow map while the tree turns. Not seen in the stills; a cut in the far mesh would need a rebuild the spec forbids.
 - **Falling through.** The fall presses on its neighbours but is not stopped by them: a tree felled straight at another passes through its trunk. Lodging against a neighbour is a different motion.
-- **A tree that keeps growing after it is cut** keeps its fall and its cut height, refitted to each year's envelope (`refit_fell`). `ForestGrowth.fellTree` stops the growth at the worker's last year, so the page sees at most that one refit; if it lands mid-fall, the log steps from the shown year to the last one where it is.
+- **A tree that keeps growing after it is cut** keeps its fall and its cut height, refitted to each year's envelope (`refit_fell`); the cut moves only where that year's trunk would have it inside its last span, to that span's top ("Shipped to master"). `ForestGrowth.fellTree` stops the growth at the worker's last year, so the page sees at most that one refit; if it lands mid-fall, the log steps from the shown year to the last one where it is.
 
 ## Shipped to master (14 Dec 2026)
 
