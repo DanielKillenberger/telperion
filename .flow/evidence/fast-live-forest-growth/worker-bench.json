@@ -10,66 +10,66 @@
  },
  "meshesEveryYear": {
   "workers": 6,
-  "growthS": 36.37,
+  "growthS": 33.04,
   "meshes": 10120,
-  "transferredMb": 17760.7
+  "transferredMb": 17750.7
  },
  "packedEveryYear": [
   {
    "workers": 6,
    "pxPerMetre": 20,
-   "growthS": 35.56,
-   "firstTreeMs": 19,
+   "growthS": 34.92,
+   "firstTreeMs": 18,
    "simulated": 10120,
    "packs": 10120,
    "applyMs": 56,
-   "transferredMb": 4730,
-   "largestPackMb": 1.78
+   "transferredMb": 4712.2,
+   "largestPackMb": 1.77
   },
   {
    "workers": 12,
    "pxPerMetre": 20,
-   "growthS": 21.32,
+   "growthS": 20.97,
    "firstTreeMs": 17,
    "simulated": 10120,
    "packs": 10120,
    "applyMs": 39,
-   "transferredMb": 4730,
-   "largestPackMb": 1.78
+   "transferredMb": 4712.2,
+   "largestPackMb": 1.77
   },
   {
    "workers": 24,
    "pxPerMetre": 20,
-   "growthS": 18.32,
+   "growthS": 16.72,
    "firstTreeMs": 17,
    "simulated": 10120,
    "packs": 10120,
-   "applyMs": 76,
-   "transferredMb": 4730,
-   "largestPackMb": 1.78
+   "applyMs": 66,
+   "transferredMb": 4712.2,
+   "largestPackMb": 1.77
   }
  ],
  "packedEveryFourthYear": [
   {
    "workers": 12,
    "pxPerMetre": 0,
-   "growthS": 10.81,
-   "firstTreeMs": 16,
+   "growthS": 10.59,
+   "firstTreeMs": 17,
    "simulated": 10120,
-   "packs": 2823,
-   "applyMs": 18,
-   "transferredMb": 1241.7,
+   "packs": 2857,
+   "applyMs": 17,
+   "transferredMb": 1255.7,
    "largestPackMb": 1.5
   },
   {
    "workers": 24,
    "pxPerMetre": 0,
-   "growthS": 9.92,
+   "growthS": 8.72,
    "firstTreeMs": 17,
    "simulated": 10120,
-   "packs": 2855,
-   "applyMs": 25,
-   "transferredMb": 1256.6,
+   "packs": 2841,
+   "applyMs": 21,
+   "transferredMb": 1246.3,
    "largestPackMb": 1.5
   }
  ],
@@ -77,8 +77,8 @@
   {
    "workers": 12,
    "treesBesideTheFelling": 5,
-   "clearingS": 1.07,
-   "forestS": 2.52,
+   "clearingS": 1.2,
+   "forestS": 2.57,
    "simulated": 1280,
    "packs": 256,
    "transferredMb": 185
@@ -86,8 +86,8 @@
   {
    "workers": 24,
    "treesBesideTheFelling": 5,
-   "clearingS": 1.36,
-   "forestS": 2.48,
+   "clearingS": 1.51,
+   "forestS": 2.46,
    "simulated": 1280,
    "packs": 256,
    "transferredMb": 185

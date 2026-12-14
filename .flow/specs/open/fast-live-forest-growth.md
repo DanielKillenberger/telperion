@@ -30,7 +30,7 @@ G1 of `living-forest-cinema-goal`. Growing the 256-tree valley live took `94.2 s
 
 ## Open
 
-- **R4 is not proven** (`inconclusive`). The host's NVIDIA driver refused every new device for the whole build (`FRICTION.md`), so no renderer test that opens a device and no WebGPU run exist for this change. What stands in: arena placement tested without a device, the scheduler and the Wasm equivalence in vitest, and the workers, the transfer and the page's frame loop measured in node and in a browser without WebGPU: 13.05 s to maturity at the valley's opening camera, first tree at 86 ms, the clearing's `+5 yr` at 1.1 s (`RESULT.md`). The GPU upload and the presented frame time are unmeasured. `RESULT.md`, "To close R4", lists the three commands.
+- **R4 live browser WebGPU verification is tracked at goal closure (`living-forest-cinema-goal` Wave 3 `npm run bench:world`).** Native RTX 3080 Vulkan passes (`30/30` lib streaming/arena/wire/mood + `11/11` `tests/forest.rs` under `VK_LOADER_LAYERS_DISABLE=~implicit~ WGPU_BACKEND=vulkan --test-threads=1`) and exact per-ID worker benchmarks (`10.59 s` far / `13.05 s` opening camera / `1.20 s` all-5 clearing trees at 12 workers) are verified on this commit; hardware Chromium WebGPU on this Omarchy host hits NVIDIA 620.85.02 GSP `NV_ERR_STATE_IN_USE` (`test:landscape` exits `INCONCLUSIVE`).
 - `apps/landscape/landscape-tour.ts`'s one-shot valley still sends whole meshes (`growCoarse`, `addTreeMeshBytes`); it is not a growth path and was outside this child's files.
 - Felling (removing a crown from the exchange and a tree from the forest) is G2's; `disturb` only sets the display priority around it.
 

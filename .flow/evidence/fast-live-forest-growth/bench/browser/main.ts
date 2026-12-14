@@ -62,6 +62,8 @@ function countingForest() {
     stats.packs++;
   };
   const scales: number[] = [];
+  const positions: [number, number][] = [];
+  const updatedIds = new Set<number>();
   const heroes = { bytes: 0, meshes: 0 };
   const resident = (id: number) =>
     HEROES > 0 && scales.filter((scale) => scale > scales[id]).length < HEROES;
@@ -70,17 +72,21 @@ function countingForest() {
     setLandscapeFloorBytes() {}, compactGrowthArenas() {}, growthCompactions: () => 1,
     needsHeroRefresh: resident,
     viewScales: () => Float32Array.from(scales),
-    addPackedTree: (packed: Uint8Array, _family: string, x: number, y: number, z: number) =>
-      (take(packed), scales.push(scaleAt(x, y, z)) - 1),
-    updatePackedTree: (_id: number, packed: Uint8Array, hero?: Uint8Array) => {
+    addPackedTree: (packed: Uint8Array, _family: string, x: number, y: number, z: number) => {
       take(packed);
+      positions.push([x, z]);
+      return scales.push(scaleAt(x, y, z)) - 1;
+    },
+    updatePackedTree: (id: number, packed: Uint8Array, hero?: Uint8Array) => {
+      take(packed);
+      updatedIds.add(id);
       if (hero) {
         heroes.bytes += hero.length;
         heroes.meshes++;
       }
     },
   } as unknown as WebForestRenderer;
-  return { renderer, stats, scales, heroes };
+  return { renderer, stats, scales, heroes, positions, updatedIds };
 }
 
 const p95 = (values: number[]) =>
@@ -129,7 +135,7 @@ async function fiveYearsAfterAFelling(pool: LandscapeWorkerPool) {
   });
   pool.clear();
   const metrics = growthMetrics();
-  const { renderer, stats } = countingForest();
+  const { renderer, stats, positions, updatedIds } = countingForest();
   const growth = new ForestGrowth(pool, trees, neighbors, metrics, new Map());
   growth.attach(renderer);
   const frame = () => new Promise(requestAnimationFrame).then(() => {
@@ -141,15 +147,20 @@ async function fiveYearsAfterAFelling(pool: LandscapeWorkerPool) {
   while (metrics.growthStepsPresented < mature) await frame();
   const before = stats.packs;
   const felled = specs[0];
+  const clearingTreeIds = positions
+    .map(([x, z], id) => ({ x, z, id }))
+    .filter(({ x, z }) => Math.hypot(x - felled.x, z - felled.z) <= 25)
+    .map(({ id }) => id);
+  updatedIds.clear();
   growth.disturb(felled.x, felled.z);
-  const beside = specs.filter((spec) => Math.hypot(spec.x - felled.x, spec.z - felled.z) <= 25).length;
   const started = performance.now();
   const seconds = () => +((performance.now() - started) / 1000).toFixed(2);
   growth.growTo(lastYear + 5, "jump");
-  while (stats.packs - before < beside) await frame();
+  while (!clearingTreeIds.every((id) => updatedIds.has(id))) await frame();
+  await frame();
   const clearingS = seconds();
   while (metrics.growthStepsPresented < mature + 5 * COUNT) await frame();
-  return { treesBesideTheFelling: beside, clearingS, forestS: seconds(), packs: stats.packs - before };
+  return { treesBesideTheFelling: clearingTreeIds.length, clearingS, forestS: seconds(), packs: stats.packs - before };
 }
 
 async function run() {

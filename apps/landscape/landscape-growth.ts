@@ -144,7 +144,7 @@ export class ForestGrowth {
   disturb(x: number, z: number, years = DISTURBED_YEARS): void {
     this.trees.forEach(({ placement }, id) => {
       if (Math.hypot(placement[0] - x, placement[2] - z) <= DISTURB_RADIUS_M) {
-        this.disturbedUntil[id] = this.year + years;
+        this.disturbedUntil[id] = Math.max(this.disturbedUntil[id], this.year + years);
       }
     });
   }
@@ -169,7 +169,7 @@ export class ForestGrowth {
   }
 
   private disturbed(id: number): boolean {
-    return this.disturbedUntil[id] > this.year;
+    return this.disturbedUntil[id] > 0 && this.year <= this.disturbedUntil[id];
   }
 
   private priority(id: number): number {

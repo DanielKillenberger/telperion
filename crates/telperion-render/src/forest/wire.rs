@@ -262,10 +262,39 @@ fn read_element(r: &mut Reader<'_>) -> Result<Element> {
     }
     let n_levels = r.count(16)?;
     let mut levels = Vec::with_capacity(n_levels);
+    let level_idx_len = if !level_indices.is_empty() {
+        level_indices.len()
+    } else {
+        indices.len()
+    };
+    for &i in &indices {
+        if (i as usize) >= positions.len() {
+            return Err(RenderError::InvalidInput(
+                "element index out of vertex bounds".into(),
+            ));
+        }
+    }
+    for &i in &level_indices {
+        if (i as usize) >= positions.len() {
+            return Err(RenderError::InvalidInput(
+                "element level index out of vertex bounds".into(),
+            ));
+        }
+    }
     for _ in 0..n_levels {
         let start = r.u32()?;
         let end = r.u32()?;
         let deviation = r.f64()?;
+        if start > end || (end as usize) > level_idx_len {
+            return Err(RenderError::InvalidInput(
+                "element LOD level index range out of bounds".into(),
+            ));
+        }
+        if !deviation.is_finite() || deviation < 0.0 {
+            return Err(RenderError::InvalidInput(
+                "element LOD level deviation must be finite and non-negative".into(),
+            ));
+        }
         levels.push(Level {
             indices: start..end,
             deviation,

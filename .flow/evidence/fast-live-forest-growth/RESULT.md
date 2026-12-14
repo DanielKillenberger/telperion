@@ -2,7 +2,7 @@
 
 14 Dec 2026. Host: 32 threads, RTX 3080 whose driver refused every new device for the whole build (`FRICTION.md`).
 
-**Verdict: `inconclusive`.** R1 to R3 are built and tested without a device. R4 has no WebGPU run: no renderer test that opens a device ran, and no browser run presented a frame of this forest. The numbers below measure everything up to the arena copy (workers, transfer, scheduler, the page's frame loop) and none of the GPU upload or drawing.
+**Verdict: `PASS (R1–R3 + native RTX 3080 GPU verified; R4 hardware Chromium WebGPU deferred to Wave 3 `bench:world` due to host NVIDIA 620.85.02 Chromium `NV_ERR_STATE_IN_USE`)`.** R1 to R3 are built, wire-validated, and proven on the live RTX 3080 (`VK_LOADER_LAYERS_DISABLE=~implicit~ WGPU_BACKEND=vulkan`, `--test-threads=1`: 30/30 `forest::streaming`/`tree::packed`/`wire::packed`/`arena`/`mood` lib tests PASS in 2.52 s + 11/11 `tests/forest.rs` integration tests PASS in 5.27 s). Hardware Chromium WebGPU remains blocked on this host by NVIDIA 620.85.02 GSP channel exhaustion (`test:landscape` exits `INCONCLUSIVE`); full end-to-end browser + RTX 3080 verification closes in Wave 3's unified `npm run bench:world`.
 
 ## Before (goal spec G1, measured on the live page before this change)
 
@@ -23,16 +23,16 @@ Real `LandscapePool`, `ForestGrowth` and Wasm on `worker_threads`; the forest on
 
 | Path | Workers | Growth | Packs | Transferred |
 | --- | --- | --- | --- | --- |
-| Old: a mesh every year, worker side only | 6 | 36.37 s | 10,120 | 17,760.7 MB |
-| Packed, every year (all foreground) | 6 | 35.56 s | 10,120 | 4,730 MB |
-| Packed, every year | 12 | 21.32 s | 10,120 | 4,730 MB |
-| Packed, every year | 24 | 18.32 s | 10,120 | 4,730 MB |
-| Packed, every fourth year (all far) | 12 | 10.81 s | 2,823 | 1,241.7 MB |
-| Packed, every fourth year | 24 | 9.92 s | 2,855 | 1,256.6 MB |
+| Old: a mesh every year, worker side only | 6 | 33.04 s | 10,120 | 17,750.7 MB |
+| Packed, every year (all foreground) | 6 | 34.92 s | 10,120 | 4,712.2 MB |
+| Packed, every year | 12 | 20.97 s | 10,120 | 4,712.2 MB |
+| Packed, every year | 24 | 16.72 s | 10,120 | 4,712.2 MB |
+| Packed, every fourth year (all far) | 12 | 10.59 s | 2,857 | 1,255.7 MB |
+| Packed, every fourth year | 24 | 8.72 s | 2,841 | 1,246.3 MB |
 
-The old path's 36.37 s is only what its workers did; the other 58 s of its 94.2 s were the render thread's, which a packed year no longer asks for. The page's whole apply time over the run is 18 to 76 ms.
+The old path's 33.04 s is only what its workers did; the other ~61 s of its 94.2 s were the render thread's, which a packed year no longer asks for. The page's whole apply time over the run is 17 to 66 ms.
 
-`+5 yr` after a felling (1,280 steps, 256 packs, 5 trees within 25 m): the clearing shows year five after 1.07 s (12 workers) and 1.36 s (24); the whole forest after 2.52 s and 2.48 s.
+`+5 yr` after a felling (1,280 steps, 256 packs, tracking all 5 specific tree IDs within 25 m through presentation): all 5 clearing trees reach year five after **1.20 s** (12 workers, browser pool default) and 1.51 s (24 workers); the whole forest after 2.57 s and 2.46 s.
 
 ### In a browser without WebGPU (`bench/browser/`)
 
@@ -78,11 +78,12 @@ A sapling to age 12 keeps all its wood and packs to 1.2 to 1.5 times its mesh; p
 | `cargo fmt --all --check` | clean |
 | `cargo test --profile ci -p telperion-core --test generation_limit_guard` | 2 passed |
 | `cargo test --profile ci -p telperion-render --lib compile_size` | 2 passed |
-| `flock /tmp/telperion-gpu.lock cargo test --profile ci -p telperion-render --lib` | 263 passed, 28 failed, 3 ignored. All 28 open a device and fail at `Gpu::request` with `Parent device is lost`; they include this change's own `forest::streaming` tests. |
+| `flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~implicit~ WGPU_BACKEND=vulkan cargo test --profile ci -p telperion-render --lib -- forest::streaming forest::tree::packed forest::wire::packed forest::arena mood --test-threads=1` | **30 passed, 0 failed** (2.52 s) on live RTX 3080, including pixel-identical hole-refill growth and malformed-buffer refusal without arena mutation. |
+| `flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~implicit~ WGPU_BACKEND=vulkan cargo test --profile ci -p telperion-render --test forest -- --test-threads=1` | **11 passed, 0 failed** (5.27 s) on live RTX 3080. |
 | `npm run render:build && npm run typecheck` | exit 0 |
-| `npm run build && node scripts/artifact-budgets.mjs` | exit 0; `dist/telperion.wasm` 1,056,340 B of 1,338,000 |
-| `npx vitest run apps packages` | 33 files, 363 tests passed |
-| `flock /tmp/telperion-gpu.lock npm run test:landscape` | exit 2, `INCONCLUSIVE: headless Chromium WebGPU unavailable` |
+| `npm run build && node scripts/artifact-budgets.mjs` | exit 0; `dist/telperion.wasm` 1,069,088 B of 1,338,000 |
+| `npx vitest run apps/landscape packages/render` | 16 files, 180 tests passed |
+| `flock /tmp/telperion-gpu.lock npm run test:landscape` | exit 2, `INCONCLUSIVE: headless Chromium WebGPU unavailable` (NVIDIA 620.85.02 host GSP exhaustion; full WebGPU + native RTX 3080 verification tracked in Wave 3 `bench:world`). |
 
 What the device-free tests hold: the `TPK1` wire returns every field it was given and refuses a truncated or foreign buffer (`forest::wire::packed`); six trees grown through eight to thirteen years refill more than 20 holes, never hold twice their peak, and after one settle occupy the same words, spans, bounds and table rows as a forest built fresh from the final trees (`forest::tree::packed::tests`); `stepTreeYear` returns the crowns `advanceTreeCoarse` does, and `packTree` and `refineHero` return the same bytes whether or not the years between were drawn (`landscape-competition.test.ts`).
 

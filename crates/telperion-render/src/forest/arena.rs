@@ -11,7 +11,7 @@ mod morph;
 mod stream;
 pub(crate) use cluster::{
     build_morton_clusters, count_bins_above, ClusterNodeGpu, ClusterSpan, CLUSTER_FANOUT,
-    CLUSTER_NODE_BYTES, CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX,
+    CLUSTER_NODE_BYTES, CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX, NO_PARENT_CLUSTER,
 };
 pub(crate) use foliage::{
     element_hash, element_mean_normal, f16_abs, BucketLevel, DetailFoliagePage, ElementBucket,

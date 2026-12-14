@@ -82,12 +82,20 @@ impl ForestRenderer {
         encode_packed_tree(&packed, &mesh.foliage.element)
     }
 
-    /// The element bucket of a packed tree, interned on first sight.
+    /// The element bucket of a packed tree, verified and interned on first sight.
     fn bucket_of(&mut self, wire: &PackedWire<'_>) -> Result<u32> {
-        match self.foliage_arena.bucket_of(wire.element_key) {
-            Some(bucket) => Ok(bucket),
-            None => self.foliage_arena.intern_element(&wire.element()?),
+        let wire_hash = wire.element_wire_hash();
+        if let Some(bucket) = self
+            .foliage_arena
+            .bucket_of_wire(wire_hash, wire.element_key)
+        {
+            return Ok(bucket);
         }
+        let element = wire.element()?;
+        let bucket = self.foliage_arena.intern_element(&element)?;
+        self.foliage_arena
+            .cache_wire_bucket(wire_hash, wire.element_key, bucket);
+        Ok(bucket)
     }
 
     /// Adds a streamed tree from the bytes `pack_tree` made of its mesh,

@@ -574,6 +574,7 @@ impl DetailFoliagePage {
 pub(crate) struct FoliageArena {
     buckets: Vec<ElementBucket>,
     bucket_map: HashMap<(u64, u64), u32>,
+    wire_bucket_map: HashMap<((u64, u64), (u64, u64)), u32>,
     pages: Vec<FoliagePage>,
     page_cap: u64,
     hard_limit: u64,
@@ -593,6 +594,7 @@ impl FoliageArena {
         Self {
             buckets: Vec::new(),
             bucket_map: HashMap::new(),
+            wire_bucket_map: HashMap::new(),
             pages: Vec::new(),
             page_cap: DEFAULT_PAGE_BYTES.min(hard_limit),
             hard_limit,
@@ -621,9 +623,26 @@ impl FoliageArena {
         self.push_foliage_bucket(bucket, &foliage.instances)
     }
 
-    /// The bucket an element with content hash `key` was interned as.
-    pub(crate) fn bucket_of(&self, key: (u64, u64)) -> Option<u32> {
-        self.bucket_map.get(&key).copied()
+    /// The bucket a verified wire element with raw-bytes hash `wire_hash` and
+    /// content hash `element_key` was interned as.
+    pub(crate) fn bucket_of_wire(
+        &self,
+        wire_hash: (u64, u64),
+        element_key: (u64, u64),
+    ) -> Option<u32> {
+        self.wire_bucket_map.get(&(wire_hash, element_key)).copied()
+    }
+
+    /// Records a verified wire element mapping so subsequent identical wire
+    /// elements skip decoding without trusting an unverified header hash.
+    pub(crate) fn cache_wire_bucket(
+        &mut self,
+        wire_hash: (u64, u64),
+        element_key: (u64, u64),
+        bucket: u32,
+    ) {
+        self.wire_bucket_map
+            .insert((wire_hash, element_key), bucket);
     }
 
     /// The share of a full crown kept resident for trees past the threshold.
@@ -782,6 +801,7 @@ impl FoliageArena {
     pub(crate) fn clear(&mut self) {
         self.buckets.clear();
         self.bucket_map.clear();
+        self.wire_bucket_map.clear();
         self.pages.clear();
     }
 }

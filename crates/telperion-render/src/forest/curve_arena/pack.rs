@@ -31,7 +31,7 @@ const FLAG_ROOT: u32 = 1;
 const FLAG_TRUNK: u32 = 2;
 const FLAG_FINE_TWIG: u32 = 4;
 const FLAG_SURFACE_ROOT: u32 = 8;
-pub(super) const FLAG_TRUNK_COLLARS: u32 = 16;
+pub(in crate::forest) const FLAG_TRUNK_COLLARS: u32 = 16;
 const MAX_LOCAL_LIMB: u32 = 0x00FF_FFFF;
 
 /// Location of one tree's curve segments inside a `ForestCurveArena` page.

@@ -132,6 +132,36 @@ fn a_refused_packed_update_leaves_the_tree_and_the_arenas_as_they_were() {
         .update_packed_tree(0, &bytes[..bytes.len() - 4], None)
         .is_err());
     assert!(forest.update_packed_tree(1, &bytes, None).is_err());
+
+    // Malformed curve collar prefix, reversed element LOD range, and forged
+    // element_key against an already-interned bucket are all refused cleanly.
+    let decoded = crate::forest::wire::decode_packed_tree(&bytes).unwrap();
+    let elem = decoded.element().unwrap();
+    let mut bad_curve = decoded.tree.clone();
+    bad_curve.segments[0].flags |= crate::forest::curve_arena::FLAG_TRUNK_COLLARS;
+    bad_curve.segments[0].p0 = (bad_curve.points.len() + 3) as u32;
+    let bad_curve_bytes = crate::forest::wire::encode_packed_tree(&bad_curve, &elem).unwrap();
+    assert!(forest
+        .update_packed_tree(0, &bad_curve_bytes, None)
+        .is_err());
+
+    let mut bad_elem = elem.clone();
+    bad_elem.levels = vec![telperion_core::foliage::Level {
+        indices: 3..1,
+        deviation: 0.0,
+    }];
+    let bad_elem_bytes = crate::forest::wire::encode_packed_tree(&decoded.tree, &bad_elem).unwrap();
+    assert!(forest.update_packed_tree(0, &bad_elem_bytes, None).is_err());
+
+    let mut forged_key = bytes.clone();
+    let needle = decoded.element_key.0.to_le_bytes();
+    let pos = forged_key
+        .windows(8)
+        .position(|w| w == needle)
+        .expect("element hash in wire");
+    forged_key[pos] ^= 0xff;
+    assert!(forest.update_packed_tree(0, &forged_key, None).is_err());
+
     assert_eq!(forest.live_bytes, live);
     assert_eq!(forest.trees[0].curve_span, span);
     assert_eq!(forest.growth_spare_bytes(), 0);

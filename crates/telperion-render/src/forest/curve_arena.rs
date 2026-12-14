@@ -13,11 +13,12 @@ mod tessellate;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
 
+use pack::CurveJobGpu;
+pub(in crate::forest) use pack::FLAG_TRUNK_COLLARS;
 pub(crate) use pack::{
     pack_detail_tree_curve, pack_tree_curve, CurvePage, CurvePointGpu, CurveSegmentGpu, CurveSpan,
     POINT_BYTES, SEGMENT_BYTES,
 };
-use pack::{CurveJobGpu, FLAG_TRUNK_COLLARS};
 
 #[cfg(test)]
 use telperion_core::surface::Curve;

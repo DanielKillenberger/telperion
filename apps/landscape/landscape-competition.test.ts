@@ -218,12 +218,12 @@ test("a jump shows only its last year, and a disturbed neighbourhood first and e
   expect(pool.log.slice(80, 84).map(step => step.id)).toEqual([2, 3, 0, 1]);
   expect(shown).toEqual([60, 90, 0, 30].map(id => ({ id, age: 25, hero: undefined })));
   shown.length = 0;
-  growth.growTo(30);
-  await settle(30);
-  // On a far ridge only the fourth year is due before the last; beside
-  // the stump, each one.
-  expect(shown.filter(s => s.id >= 60).map(s => s.age)).toEqual([26, 26, 27, 27, 28, 28, 29, 29, 30, 30]);
-  expect(shown.filter(s => s.id < 60).map(s => s.age)).toEqual([29, 29, 30, 30]);
+  growth.growTo(34);
+  await settle(34);
+  // Disturbed at year 20 for DISTURBED_YEARS (10): annual packs stay active
+  // inclusively through year 30, then revert to the 4-year far-ridge cadence.
+  expect(shown.filter(s => s.id >= 60).map(s => s.age)).toEqual([26, 26, 27, 27, 28, 28, 29, 29, 30, 30, 34, 34]);
+  expect(shown.filter(s => s.id < 60).map(s => s.age)).toEqual([29, 29, 33, 33, 34, 34]);
 });
 
 test("a skipped draw cannot hide a shown year, even for the last tree", async () => {
