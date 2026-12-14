@@ -39,10 +39,11 @@ public:
     /** Populates a newly created UMaterial with the default Telperion GPU WPO foliage graph. */
     static void PopulateDefaultFoliageMaterial(class UMaterial* Mat, UTexture2D* IdentityPoseTex);
     /**
-     * Ensures /Telperion/Materials default assets exist and are loadable by the current
-     * engine version; on earlier engines (UE 5.4-5.8) that cannot load UE 5.9 uassets,
-     * regenerates engine-compatible assets on disk if the plugin Content dir is writable.
-     * Returns true when all three cookable /Telperion/Materials assets are loaded/saved.
+     * Ensures default GPU-WPO assets exist and are loadable by the current engine version.
+     * Preserves any individually loadable assets under /Telperion/Materials/ or
+     * /Game/TelperionDefaults/ without modifying installed plugin content, and generates
+     * only missing/incompatible defaults under /Game/TelperionDefaults/.
+     * Returns true when all three cookable assets are loaded/saved.
      */
     static bool EnsureEngineCompatiblePluginAssets();
     /**

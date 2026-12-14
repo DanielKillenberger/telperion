@@ -11,7 +11,6 @@
 
 #if WITH_EDITOR
 #include "HAL/FileManager.h"
-#include "HAL/PlatformFileManager.h"
 #include "Materials/MaterialExpressionAppendVector.h"
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionConstant.h"
@@ -326,48 +325,26 @@ bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
         return true;
     }
 
-    auto IsPackageRootWritable = [](const FString& RootMount, const FString& FolderPkg) -> bool
+    // Generate only missing/incompatible defaults under /Game/TelperionDefaults/ so
+    // installed plugin content is never mutated (works regardless of plugin file/dir permissions
+    // and keeps all references in the legal /Game -> /Telperion direction).
+    if (!FPackageName::MountPointExists(TEXT("/Game/")))
     {
-        if (!FPackageName::MountPointExists(RootMount))
-        {
-            return false;
-        }
-        FString ProbePkgFile;
-        if (!FPackageName::TryConvertLongPackageNameToFilename(
-                FolderPkg + TEXT("/_TelperionProbe"),
-                ProbePkgFile,
-                FPackageName::GetAssetPackageExtension()))
-        {
-            return false;
-        }
-        const FString Dir = FPaths::GetPath(ProbePkgFile);
-        IPlatformFile& PlatformFile = FPlatformFileManager::Get().GetPlatformFile();
-        if (!PlatformFile.DirectoryExists(*Dir) && !PlatformFile.CreateDirectoryTree(*Dir))
-        {
-            return false;
-        }
-        const FString ProbeFile = FPaths::Combine(Dir, TEXT(".telperion_write_probe"));
-        if (IFileHandle* Handle = PlatformFile.OpenWrite(*ProbeFile))
-        {
-            delete Handle;
-            PlatformFile.DeleteFile(*ProbeFile);
-            return true;
-        }
+        RegisterCookedDefaults(IdentityTex, BarkMat, FolMat);
         return false;
-    };
+    }
 
-    auto PickTargetFolder = [&](bool bAllowPluginRoot) -> FString
+    const FString TargetFolder = TEXT("/Game/TelperionDefaults");
+    FString FolderProbeFile;
+    if (!FPackageName::TryConvertLongPackageNameToFilename(
+            TargetFolder + TEXT("/T_TelperionIdentityLimbPose"),
+            FolderProbeFile,
+            FPackageName::GetAssetPackageExtension()))
     {
-        if (bAllowPluginRoot && IsPackageRootWritable(TEXT("/Telperion/"), TEXT("/Telperion/Materials")))
-        {
-            return TEXT("/Telperion/Materials");
-        }
-        if (IsPackageRootWritable(TEXT("/Game/"), TEXT("/Game/TelperionDefaults")))
-        {
-            return TEXT("/Game/TelperionDefaults");
-        }
-        return FString();
-    };
+        RegisterCookedDefaults(IdentityTex, BarkMat, FolMat);
+        return false;
+    }
+    IFileManager::Get().MakeDirectory(*FPaths::GetPath(FolderProbeFile), true);
 
     auto PrepareFreshPackage = [](const FString& LongPkgName) -> UPackage*
     {
@@ -396,15 +373,9 @@ bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
         return UPackage::SavePackage(Pkg, Obj, *File, Args);
     };
 
-    // 1. Regenerate identity pose texture only if missing/incompatible.
+    // 1. Generate identity pose texture only if missing/incompatible.
     if (!IdentityTex)
     {
-        const FString TargetFolder = PickTargetFolder(true);
-        if (TargetFolder.IsEmpty())
-        {
-            RegisterCookedDefaults(IdentityTex, BarkMat, FolMat);
-            return false;
-        }
         UPackage* TexPkg = PrepareFreshPackage(TargetFolder + TEXT("/T_TelperionIdentityLimbPose"));
         UTexture2D* NewTex = NewObject<UTexture2D>(
             TexPkg, TEXT("T_TelperionIdentityLimbPose"), RF_Public | RF_Standalone);
@@ -435,20 +406,9 @@ bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
         IdentityTex = NewTex;
     }
 
-    // Plugin packages cannot reference /Game/ packages; if IdentityTex lives in /Game/,
-    // place any newly generated materials in /Game/TelperionDefaults as well.
-    const bool bAllowPluginMaterials =
-        !IdentityTex->GetOutermost()->GetName().StartsWith(TEXT("/Game/"));
-
-    // 2. Regenerate bark material only if missing/incompatible.
+    // 2. Generate bark material only if missing/incompatible.
     if (!BarkMat)
     {
-        const FString TargetFolder = PickTargetFolder(bAllowPluginMaterials);
-        if (TargetFolder.IsEmpty())
-        {
-            RegisterCookedDefaults(IdentityTex, BarkMat, FolMat);
-            return false;
-        }
         UPackage* BarkPkg = PrepareFreshPackage(TargetFolder + TEXT("/M_TelperionDefaultBark"));
         UMaterial* NewBark = NewObject<UMaterial>(
             BarkPkg, TEXT("M_TelperionDefaultBark"), RF_Public | RF_Standalone);
@@ -461,15 +421,9 @@ bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
         BarkMat = NewBark;
     }
 
-    // 3. Regenerate foliage material only if missing/incompatible.
+    // 3. Generate foliage material only if missing/incompatible.
     if (!FolMat)
     {
-        const FString TargetFolder = PickTargetFolder(bAllowPluginMaterials);
-        if (TargetFolder.IsEmpty())
-        {
-            RegisterCookedDefaults(IdentityTex, BarkMat, FolMat);
-            return false;
-        }
         UPackage* FolPkg = PrepareFreshPackage(TargetFolder + TEXT("/M_TelperionDefaultFoliage"));
         UMaterial* NewFol = NewObject<UMaterial>(
             FolPkg, TEXT("M_TelperionDefaultFoliage"), RF_Public | RF_Standalone);
