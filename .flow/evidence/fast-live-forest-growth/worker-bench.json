@@ -1,0 +1,96 @@
+{
+ "machine": {
+  "threads": 32,
+  "node": "v26.13.1"
+ },
+ "valley": {
+  "trees": 256,
+  "annualSteps": 10120,
+  "lastYear": 68
+ },
+ "meshesEveryYear": {
+  "workers": 6,
+  "growthS": 36.37,
+  "meshes": 10120,
+  "transferredMb": 17760.7
+ },
+ "packedEveryYear": [
+  {
+   "workers": 6,
+   "pxPerMetre": 20,
+   "growthS": 35.56,
+   "firstTreeMs": 19,
+   "simulated": 10120,
+   "packs": 10120,
+   "applyMs": 56,
+   "transferredMb": 4730,
+   "largestPackMb": 1.78
+  },
+  {
+   "workers": 12,
+   "pxPerMetre": 20,
+   "growthS": 21.32,
+   "firstTreeMs": 17,
+   "simulated": 10120,
+   "packs": 10120,
+   "applyMs": 39,
+   "transferredMb": 4730,
+   "largestPackMb": 1.78
+  },
+  {
+   "workers": 24,
+   "pxPerMetre": 20,
+   "growthS": 18.32,
+   "firstTreeMs": 17,
+   "simulated": 10120,
+   "packs": 10120,
+   "applyMs": 76,
+   "transferredMb": 4730,
+   "largestPackMb": 1.78
+  }
+ ],
+ "packedEveryFourthYear": [
+  {
+   "workers": 12,
+   "pxPerMetre": 0,
+   "growthS": 10.81,
+   "firstTreeMs": 16,
+   "simulated": 10120,
+   "packs": 2823,
+   "applyMs": 18,
+   "transferredMb": 1241.7,
+   "largestPackMb": 1.5
+  },
+  {
+   "workers": 24,
+   "pxPerMetre": 0,
+   "growthS": 9.92,
+   "firstTreeMs": 17,
+   "simulated": 10120,
+   "packs": 2855,
+   "applyMs": 25,
+   "transferredMb": 1256.6,
+   "largestPackMb": 1.5
+  }
+ ],
+ "fiveYearsAfterAFelling": [
+  {
+   "workers": 12,
+   "treesBesideTheFelling": 5,
+   "clearingS": 1.07,
+   "forestS": 2.52,
+   "simulated": 1280,
+   "packs": 256,
+   "transferredMb": 185
+  },
+  {
+   "workers": 24,
+   "treesBesideTheFelling": 5,
+   "clearingS": 1.36,
+   "forestS": 2.48,
+   "simulated": 1280,
+   "packs": 256,
+   "transferredMb": 185
+  }
+ ]
+}

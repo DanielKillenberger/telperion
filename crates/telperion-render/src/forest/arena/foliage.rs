@@ -19,8 +19,8 @@ use telperion_core::{
 };
 
 use super::{
-    build_morph_bundle, build_morton_clusters, sync_slice, ClusterNodeGpu, ClusterSpan,
-    MorphTarget, CLUSTER_NODE_BYTES, DEFAULT_PAGE_BYTES,
+    build_morph_bundle, build_morton_clusters, fit, sync_slice, ClusterNodeGpu, ClusterSpan,
+    MorphTarget, Slot, Stream, CLUSTER_NODE_BYTES, DEFAULT_PAGE_BYTES,
 };
 use crate::{
     buffer::{self, Owned},
@@ -264,37 +264,116 @@ impl FoliageSpan {
     }
 }
 
+/// One tree's resident foliage as the arena stores it: its resident leaves
+/// in Morton order and the cluster hierarchy over them, whose bases and
+/// parent pointers index `nodes`. Built wherever the tree was grown.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct PackedFoliage {
+    pub(crate) leaves: Vec<Leaf>,
+    pub(crate) nodes: Vec<ClusterNodeGpu>,
+    pub(crate) clusters: ClusterSpan,
+    pub(crate) total_count: u32,
+    pub(crate) resident_share: f32,
+    pub(crate) max_leaf_scale: f32,
+}
+
+impl PackedFoliage {
+    /// The resident stratified prefix of `instances` at `resident_prefix`,
+    /// clustered around the element's bounding `sphere` and mean `normal`.
+    pub(crate) fn of(
+        instances: &telperion_core::foliage::Instances,
+        sphere: [f32; 4],
+        normal: [f32; 3],
+        resident_prefix: f32,
+    ) -> Self {
+        let total = instances.leaves.len();
+        if total == 0 {
+            return Self {
+                resident_share: 1.0,
+                ..Self::default()
+            };
+        }
+        let (resident, full) = resident_of(resident_prefix, total, instances.source_prefix);
+        let mut leaves = instances.leaves[..resident].to_vec();
+        let max_leaf_scale = leaves
+            .iter()
+            .map(|leaf| f16_abs((leaf[2] >> 16) as u16))
+            .filter(|scale| scale.is_finite())
+            .fold(0.0, f32::max);
+        let mut nodes = Vec::new();
+        let clusters = build_morton_clusters(
+            &mut leaves,
+            None,
+            instances.reference,
+            sphere,
+            normal,
+            &mut nodes,
+        );
+        Self {
+            leaves,
+            nodes,
+            clusters,
+            total_count: u32::try_from(full).unwrap_or(u32::MAX),
+            resident_share: if full == total {
+                resident as f32 / total as f32
+            } else {
+                (resident as f64 / full as f64).clamp(1e-4, 1.0) as f32
+            },
+            max_leaf_scale,
+        }
+    }
+}
+
+/// How many of a tree's `total` leaves stay resident, and how many leaves
+/// its full crown holds. Leaves generated at a `source_prefix` below one
+/// are already a prefix of that full crown, so the resident share is
+/// taken of the full crown and none of them is thinned twice.
+fn resident_of(resident_prefix: f32, total: usize, source_prefix: f32) -> (usize, usize) {
+    let source = source_prefix.clamp(1e-4, 1.0);
+    if source >= 1.0 {
+        let resident = if total <= FULL_RESIDENT_THRESHOLD {
+            total
+        } else {
+            ((total as f32 * resident_prefix).ceil() as usize).clamp(1, total)
+        };
+        return (resident, total);
+    }
+    let full = ((total as f64 / f64::from(source)).round() as usize).max(total);
+    let resident = if full <= FULL_RESIDENT_THRESHOLD {
+        total
+    } else {
+        ((full as f32 * resident_prefix).ceil() as usize).clamp(1, total)
+    };
+    (resident, full)
+}
+
 /// One paged GPU storage buffer of Morton-ordered 12-byte leaf placements
 /// (`3 × u32`) paired with its bottom-up `ClusterNodeGpu` hierarchy buffer.
 pub(crate) struct FoliagePage {
-    placements_cpu: Vec<Leaf>,
-    clusters_cpu: Vec<ClusterNodeGpu>,
-    buffer: Option<Owned>,
-    clusters: Option<Owned>,
-    uploaded: usize,
-    uploaded_clusters: usize,
+    pub(crate) placements: Stream<Leaf>,
+    pub(crate) clusters: Stream<ClusterNodeGpu>,
+    /// Bound in the clusters' place while the page's trees are too small
+    /// to have any.
+    no_clusters: Option<Owned>,
     generation: u64,
 }
 
 impl FoliagePage {
     fn new() -> Self {
         Self {
-            placements_cpu: Vec::new(),
-            clusters_cpu: Vec::new(),
-            buffer: None,
-            clusters: None,
-            uploaded: 0,
-            uploaded_clusters: 0,
+            placements: Stream::new(),
+            clusters: Stream::new(),
+            no_clusters: None,
             generation: 0,
         }
     }
 
     pub(crate) fn buffer(&self) -> Option<&wgpu::Buffer> {
-        self.buffer.as_deref()
+        self.placements.buffer()
     }
 
     pub(crate) fn clusters_buffer(&self) -> Option<&wgpu::Buffer> {
-        self.clusters.as_deref()
+        self.clusters.buffer().or(self.no_clusters.as_deref())
     }
 
     pub(crate) fn generation(&self) -> u64 {
@@ -302,47 +381,67 @@ impl FoliagePage {
     }
 
     pub(crate) fn bytes(&self) -> u64 {
-        self.buffer.as_ref().map_or(0, |b| b.size())
-            + self.clusters.as_ref().map_or(0, |b| b.size())
+        self.placements.bytes()
+            + self.clusters.bytes()
+            + self.no_clusters.as_ref().map_or(0, |b| b.size())
+    }
+
+    /// Writes a tree's cluster nodes into `slot`, moving their parent
+    /// pointers and the span's bases from `span.l1_base` onto where they
+    /// went. L1, L2 and L3 occupy one contiguous run; the anchor flag and
+    /// the root sentinel are kept.
+    fn place_nodes(
+        &mut self,
+        slot: Slot,
+        nodes: &[ClusterNodeGpu],
+        mut span: ClusterSpan,
+    ) -> ClusterSpan {
+        use super::cluster::{CLUSTER_ANCHOR_BIT, NO_PARENT_CLUSTER};
+        if nodes.is_empty() {
+            return span;
+        }
+        let base = span.l1_base;
+        let next = self.clusters.place(slot, nodes);
+        for node in &mut self.clusters.cpu[next as usize..next as usize + nodes.len()] {
+            let parent = node.parent_anchor & NO_PARENT_CLUSTER;
+            if parent != NO_PARENT_CLUSTER {
+                node.parent_anchor =
+                    (node.parent_anchor & CLUSTER_ANCHOR_BIT) | (parent - base + next);
+            }
+        }
+        span.l1_base = next;
+        if span.l2_count > 0 {
+            span.l2_base = next + span.l1_count;
+        }
+        if span.l3_count > 0 {
+            span.l3_base = next + span.l1_count + span.l2_count;
+        }
+        span
     }
 
     fn sync(&mut self, gpu: &Gpu, max_bytes: u64) {
-        let mut changed = false;
-        let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST;
-        if self.uploaded < self.placements_cpu.len() {
-            changed |= sync_slice(
+        let usage = wgpu::BufferUsages::STORAGE;
+        let mut changed = self
+            .placements
+            .sync(gpu, "foliage arena placements", usage, max_bytes);
+        changed |= self
+            .clusters
+            .sync(gpu, "foliage arena clusters", usage, max_bytes);
+        if self.clusters.buffer().is_some() {
+            changed |= self.no_clusters.take().is_some();
+        } else if self.no_clusters.is_none() && !self.placements.cpu.is_empty() {
+            let mut slot = None;
+            sync_slice(
                 gpu,
-                &mut self.buffer,
-                "foliage arena placements",
-                usage,
-                bytemuck::cast_slice(&self.placements_cpu),
-                self.uploaded as u64 * LEAF_BYTES,
-                max_bytes,
-            );
-            self.uploaded = self.placements_cpu.len();
-        }
-        if self.uploaded_clusters < self.clusters_cpu.len()
-            || (self.clusters.is_none() && !self.placements_cpu.is_empty())
-        {
-            let dummy = [ClusterNodeGpu::default()];
-            let (slice, offset) = if self.clusters_cpu.is_empty() {
-                (&dummy[..], 0u64)
-            } else {
-                (
-                    &self.clusters_cpu[..],
-                    self.uploaded_clusters as u64 * CLUSTER_NODE_BYTES,
-                )
-            };
-            changed |= sync_slice(
-                gpu,
-                &mut self.clusters,
+                &mut slot,
                 "foliage arena clusters",
-                usage,
-                bytemuck::cast_slice(slice),
-                offset,
+                usage | wgpu::BufferUsages::COPY_DST,
+                bytemuck::bytes_of(&ClusterNodeGpu::default()),
+                0,
                 max_bytes,
             );
-            self.uploaded_clusters = self.clusters_cpu.len();
+            self.no_clusters = slot;
+            changed = true;
         }
         if changed {
             self.generation = next_foliage_page_gen();
@@ -522,178 +621,129 @@ impl FoliageArena {
         self.push_foliage_bucket(bucket, &foliage.instances)
     }
 
+    /// The bucket an element with content hash `key` was interned as.
+    pub(crate) fn bucket_of(&self, key: (u64, u64)) -> Option<u32> {
+        self.bucket_map.get(&key).copied()
+    }
+
+    /// The share of a full crown kept resident for trees past the threshold.
+    pub(crate) fn resident_prefix(&self) -> f32 {
+        self.resident_prefix
+    }
+
     /// Packs resident stratified prefix placements for an already-interned `bucket`.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn push_foliage_bucket(
         &mut self,
         bucket: u32,
         instances: &telperion_core::foliage::Instances,
     ) -> Result<FoliageSpan> {
-        let leaves = &instances.leaves;
-        let total = leaves.len();
-        if total == 0 {
-            return Ok(FoliageSpan {
-                bucket,
-                page: 0,
-                first_placement: 0,
-                resident_count: 0,
-                total_count: 0,
-                resident_share: 1.0,
-                max_leaf_scale: 0.0,
-                clusters: ClusterSpan::default(),
+        let (sphere, normal) = self
+            .buckets
+            .get(bucket as usize)
+            .map_or(([0.0, 0.0, 0.0, 0.05], [0.0; 3]), |b| {
+                (b.sphere, b.elem_normal)
             });
-        }
-        let (resident_count, full) = self.resident_of(total, instances.source_prefix);
-        let bytes = (resident_count as u64)
+        let packed = PackedFoliage::of(instances, sphere, normal, self.resident_prefix);
+        self.push_packed(bucket, &packed)
+    }
+
+    /// Places packed foliage of `bucket` in the tightest holes a replaced
+    /// tree left, else at the end of a page with room, else on a new page.
+    pub(crate) fn push_packed(
+        &mut self,
+        bucket: u32,
+        packed: &PackedFoliage,
+    ) -> Result<FoliageSpan> {
+        let bytes = (packed.leaves.len() as u64)
             .checked_mul(LEAF_BYTES)
             .unwrap_or(u64::MAX);
-        let max_leaves = (u32::MAX / 3) as usize;
-        if resident_count > max_leaves || bytes > self.hard_limit {
+        if packed.leaves.len() > (u32::MAX / 3) as usize || bytes > self.hard_limit {
             return Err(RenderError::Oversize {
                 buffer: "foliage arena placements",
                 bytes,
                 limit: self.hard_limit,
             });
         }
-        let est_clusters = super::estimated_cluster_count(resident_count);
-        let cluster_bytes = est_clusters
+        let cluster_bytes = (packed.nodes.len() as u64)
             .checked_mul(CLUSTER_NODE_BYTES)
             .unwrap_or(u64::MAX);
-        if est_clusters > u64::from(u32::MAX) || cluster_bytes > self.hard_limit {
+        if packed.nodes.len() as u64 > u64::from(u32::MAX) || cluster_bytes > self.hard_limit {
             return Err(RenderError::Oversize {
                 buffer: "foliage arena clusters",
                 bytes: cluster_bytes,
                 limit: self.hard_limit,
             });
         }
-
-        self.make_room(resident_count, est_clusters);
-        let (elem_sphere, elem_normal) = self
-            .buckets
-            .get(bucket as usize)
-            .map_or(([0.0, 0.0, 0.0, 0.05], [0.0; 3]), |b| {
-                (b.sphere, b.elem_normal)
-            });
-        let page_idx = (self.pages.len() - 1) as u32;
-        let page = self.pages.last_mut().unwrap();
-        let first_placement = page.placements_cpu.len() as u32;
-        let slice = &leaves[..resident_count];
-        let mut max_leaf_scale = 0.0f32;
-        for leaf in slice {
-            let s = f16_abs((leaf[2] >> 16) as u16);
-            if s.is_finite() && s > max_leaf_scale {
-                max_leaf_scale = s;
-            }
-        }
-        page.placements_cpu.extend_from_slice(slice);
-        let clusters = build_morton_clusters(
-            &mut page.placements_cpu[first_placement as usize..],
-            None,
-            instances.reference,
-            elem_sphere,
-            elem_normal,
-            &mut page.clusters_cpu,
-        );
-
-        Ok(FoliageSpan {
+        let mut span = FoliageSpan {
             bucket,
-            page: page_idx,
-            first_placement,
-            resident_count: resident_count as u32,
-            total_count: u32::try_from(full).unwrap_or(u32::MAX),
-            resident_share: if full == total {
-                resident_count as f32 / total as f32
-            } else {
-                (resident_count as f64 / full as f64).clamp(1e-4, 1.0) as f32
-            },
-            max_leaf_scale,
-            clusters,
-        })
+            page: 0,
+            first_placement: 0,
+            resident_count: packed.leaves.len() as u32,
+            total_count: packed.total_count,
+            resident_share: packed.resident_share,
+            max_leaf_scale: packed.max_leaf_scale,
+            clusters: packed.clusters,
+        };
+        if !packed.leaves.is_empty() {
+            self.place(&mut span, &packed.leaves, &packed.nodes);
+        }
+        Ok(span)
     }
 
-    fn make_room(&mut self, resident_count: usize, est_clusters: u64) {
-        let max_leaves = (u32::MAX / 3) as usize;
-        let needs_new_page = self.pages.last().is_none_or(|p| {
-            let next = p.placements_cpu.len() as u64 + resident_count as u64;
-            let next_c = p.clusters_cpu.len() as u64 + est_clusters;
-            !p.placements_cpu.is_empty()
-                && (next > max_leaves as u64
-                    || next.saturating_mul(LEAF_BYTES) > self.page_cap
-                    || next_c > u64::from(u32::MAX)
-                    || next_c.saturating_mul(CLUSTER_NODE_BYTES) > self.page_cap)
-        });
-        if needs_new_page {
+    /// Writes a span's leaves and cluster nodes into one page and points
+    /// the span at them.
+    fn place(&mut self, span: &mut FoliageSpan, leaves: &[Leaf], nodes: &[ClusterNodeGpu]) {
+        let cap = (
+            (self.page_cap / LEAF_BYTES).min(u64::from(u32::MAX / 3)),
+            (self.page_cap / CLUSTER_NODE_BYTES).min(u64::from(u32::MAX)),
+        );
+        let pages = self.pages.iter().map(|p| (&p.placements, &p.clusters));
+        let (page, l, c) = fit(pages, (leaves.len(), nodes.len()), cap).unwrap_or_else(|| {
             self.pages.push(FoliagePage::new());
+            (self.pages.len() - 1, Slot::End, Slot::End)
+        });
+        let target = &mut self.pages[page];
+        span.page = page as u32;
+        span.first_placement = target.placements.place(l, leaves);
+        span.clusters = target.place_nodes(c, nodes, span.clusters);
+    }
+
+    /// Returns a replaced tree's foliage to its page for the next tree to reuse.
+    pub(crate) fn release(&mut self, span: FoliageSpan) {
+        if span.resident_count == 0 {
+            return;
         }
+        let page = &mut self.pages[span.page as usize];
+        page.placements
+            .release(span.first_placement..span.first_placement + span.resident_count);
+        let base = span.clusters.l1_base;
+        page.clusters.release(base..base + span.node_count());
+    }
+
+    /// Bytes held by holes: packed once, no longer referenced by a tree.
+    pub(crate) fn spare_bytes(&self) -> u64 {
+        self.pages
+            .iter()
+            .map(|p| p.placements.spare() * LEAF_BYTES + p.clusters.spare() * CLUSTER_NODE_BYTES)
+            .sum()
     }
 
     pub(crate) fn compact<'a>(&mut self, spans: impl Iterator<Item = &'a mut FoliageSpan>) {
-        use super::cluster::{CLUSTER_ANCHOR_BIT, NO_PARENT_CLUSTER};
         let old = std::mem::take(&mut self.pages);
-        for span in spans {
+        for span in spans.filter(|span| span.resident_count > 0) {
             let src = &old[span.page as usize];
-            let n = span.resident_count as usize;
-            let start = span.first_placement as usize;
-            let count = span.node_count();
-            self.make_room(n, u64::from(count));
-            span.page = (self.pages.len() - 1) as u32;
-            let dst = self.pages.last_mut().unwrap();
-            span.first_placement = dst.placements_cpu.len() as u32;
-            dst.placements_cpu
-                .extend_from_slice(&src.placements_cpu[start..start + n]);
-            if count == 0 {
-                continue;
-            }
-            // L1, L2 and L3 occupy one contiguous run. Preserve the anchor
-            // flag and the root sentinel while moving page-relative parents.
-            let c = &mut span.clusters;
-            let base = c.l1_base;
-            let next = dst.clusters_cpu.len() as u32;
-            let nodes = &src.clusters_cpu[base as usize..(base + count) as usize];
-            dst.clusters_cpu
-                .extend(nodes.iter().copied().map(|mut node| {
-                    let parent = node.parent_anchor & NO_PARENT_CLUSTER;
-                    if parent != NO_PARENT_CLUSTER {
-                        node.parent_anchor =
-                            (node.parent_anchor & CLUSTER_ANCHOR_BIT) | (parent - base + next);
-                    }
-                    node
-                }));
-            c.l1_base = next;
-            if c.l2_count > 0 {
-                c.l2_base = next + c.l1_count;
-            }
-            if c.l3_count > 0 {
-                c.l3_base = next + c.l1_count + c.l2_count;
-            }
+            let first = span.first_placement as usize;
+            let base = span.clusters.l1_base as usize;
+            let leaves = &src.placements.cpu[first..first + span.resident_count as usize];
+            let nodes = &src.clusters.cpu[base..base + span.node_count() as usize];
+            self.place(span, leaves, nodes);
         }
     }
 
     /// Resident leaf count that `FoliageArena` keeps for a full crown of `total` leaves.
     pub(crate) fn resident_count_for_full(&self, total: usize) -> usize {
-        self.resident_of(total, 1.0).0
-    }
-
-    /// How many of a tree's `total` leaves stay resident, and how many leaves
-    /// its full crown holds. Leaves generated at a `source_prefix` below one
-    /// are already a prefix of that full crown, so the resident share is
-    /// taken of the full crown and none of them is thinned twice.
-    fn resident_of(&self, total: usize, source_prefix: f32) -> (usize, usize) {
-        let source = source_prefix.clamp(1e-4, 1.0);
-        if source >= 1.0 {
-            let resident = if total <= FULL_RESIDENT_THRESHOLD {
-                total
-            } else {
-                ((total as f32 * self.resident_prefix).ceil() as usize).clamp(1, total)
-            };
-            return (resident, total);
-        }
-        let full = ((total as f64 / f64::from(source)).round() as usize).max(total);
-        let resident = if full <= FULL_RESIDENT_THRESHOLD {
-            total
-        } else {
-            ((full as f32 * self.resident_prefix).ceil() as usize).clamp(1, total)
-        };
-        (resident, full)
+        resident_of(self.resident_prefix, total, 1.0).0
     }
 
     pub(crate) fn sync(&mut self, gpu: &Gpu) {
@@ -925,7 +975,7 @@ mod tests {
         );
         let span = arena.push_foliage(&make_foliage(blade, 4)).unwrap();
         let page = arena.page(span.page).unwrap();
-        let l1 = page.clusters_cpu[span.clusters.l1_base as usize];
+        let l1 = page.clusters.cpu[span.clusters.l1_base as usize];
         assert!(
             l1.radius >= 0.99,
             "coincident off-center y=0..1 blade cluster radius must be >= 1.0, got {}",
@@ -937,7 +987,7 @@ mod tests {
 /// Purely geometric area-weighted mean triangle normal of an `Element`.
 /// Returns a unit vector when the element has a coherent planar face
 /// (`||sum n_t|| / sum ||n_t|| >= 0.25`), else `[0; 3]` for isotropic 3D meshes.
-fn element_mean_normal(element: &Element) -> [f32; 3] {
+pub(crate) fn element_mean_normal(element: &Element) -> [f32; 3] {
     let mut sum = [0.0_f64; 3];
     let mut area_sum = 0.0_f64;
     let mut ref_n: Option<[f64; 3]> = None;

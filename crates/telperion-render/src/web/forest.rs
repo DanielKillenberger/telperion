@@ -29,6 +29,8 @@ use super::{canvas_format, canvas_view, compile_programs, frame_of, growing::par
 
 /// Streamed trees and their Hero meshes (R3, R5).
 mod streaming;
+/// The Web Worker side: sessions, simulation steps and display packs.
+mod worker;
 
 /// Maximum GPU submissions allowed in flight simultaneously on the browser
 /// swapchain: double-buffered pipelining prevents Chromium `on_submitted_work_done`

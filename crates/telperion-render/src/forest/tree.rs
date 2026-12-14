@@ -1,6 +1,9 @@
 //! Compact per-tree forest record referencing shared `WoodArena`, `FoliageArena`,
 //! `ForestGpuTable`, and lazy `HeroSource` recipes, plus Hero-slot uniform and
 //! hierarchical wind helpers.
+mod packed;
+pub(crate) use packed::{Dressing, PackedTree};
+
 use telperion_core::{
     material::MaterialParams, mesh::TreeMesh, supernatural::Reflection, surface::Bounds, Family,
 };
@@ -15,6 +18,7 @@ use crate::{
         hero_pool::{HeroSlot, HeroSource},
         ForestTier, TreePlacement,
     },
+    material_atlas::Anatomy,
     scene::{BandShares, FrameInput, SceneRow},
     shadow::Light,
     view::View,
@@ -63,6 +67,9 @@ pub(crate) struct ForestTree {
     pub(crate) stalk: [f32; 4],
     pub(crate) colouring: f64,
     pub(crate) section_roundness: f64,
+    /// The share of its crown the tree sheds for winter, as its pack
+    /// carried it (`tree::packed::deciduous`).
+    pub(crate) deciduous: f32,
     pub(crate) band_shares: BandShares,
     pub(crate) crown: Option<Bounds>,
     pub(crate) leaf_reference: telperion_core::foliage::Reference,
@@ -101,6 +108,14 @@ impl AsMut<FarWindState> for ForestTree {
     }
 }
 
+/// The shared stores a tree is placed in.
+pub(crate) struct Arenas<'a> {
+    pub(crate) curve: &'a mut ForestCurveArena,
+    pub(crate) wood: &'a mut WoodArena,
+    pub(crate) foliage: &'a mut FoliageArena,
+    pub(crate) table: &'a mut ForestGpuTable,
+}
+
 impl ForestTree {
     /// Packs `mesh` into the shared arenas and GPU table and returns a compact record.
     #[allow(clippy::too_many_arguments)]
@@ -112,10 +127,40 @@ impl ForestTree {
         placement: TreePlacement,
         initial_prefix: f32,
         hero_source: HeroSource,
-        curve_arena: &mut ForestCurveArena,
-        wood_arena: &mut WoodArena,
-        foliage_arena: &mut FoliageArena,
-        gpu_table: &mut ForestGpuTable,
+        arenas: Arenas<'_>,
+        atlas_layers: crate::material_atlas::Layers,
+        blade: Anatomy,
+    ) -> Result<Self> {
+        crate::submit::fits(&gpu.device.limits(), mesh)?;
+        let bucket = arenas.foliage.intern_element(&mesh.foliage.element)?;
+        let prefix = arenas.foliage.resident_prefix();
+        let packed = PackedTree::of(mesh, family, blade, hero_source.full_wood(), prefix)?;
+        Self::place(
+            tree_id,
+            &packed,
+            bucket,
+            Dressing::of(family),
+            placement,
+            initial_prefix,
+            hero_source,
+            arenas,
+            atlas_layers,
+        )
+    }
+
+    /// Places a packed tree of element `bucket` in the shared arenas and GPU
+    /// table. Nothing here reads a mesh: the tree may have been packed on
+    /// another thread. A refusal leaves the arenas as they were.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn place(
+        tree_id: u32,
+        packed: &PackedTree,
+        bucket: u32,
+        dressing: Dressing,
+        placement: TreePlacement,
+        initial_prefix: f32,
+        hero_source: HeroSource,
+        arenas: Arenas<'_>,
         atlas_layers: crate::material_atlas::Layers,
     ) -> Result<Self> {
         if !placement.is_finite() {
@@ -123,56 +168,48 @@ impl ForestTree {
                 "tree placement must have finite position and yaw, got {placement:?}"
             )));
         }
-        crate::submit::fits(&gpu.device.limits(), mesh)?;
-
-        let local_bounds = mesh.bounds;
+        let Dressing {
+            material,
+            reflection,
+            stalk,
+        } = dressing;
+        let local_bounds = packed.bounds;
         let world_bounds = placement.world_bounds(local_bounds);
-        let material = family.drawn_material();
-        let reflection = family.supernatural.reflection();
-        let bloom = &family.applied().bloom;
-        let stalk = [
-            bloom.rachis,
-            bloom.droop,
-            0.5 * bloom.stamen_width,
-            bloom.pedicel,
-        ]
-        .map(|v| v as f32);
-        let section_roundness = mesh.foliage.element.section_roundness;
-        let curve_shape = [
-            mesh.curve.lobe_depth as f32,
-            mesh.curve.twist_rate as f32,
-            mesh.curve.lobes as f32,
-            if mesh.curve.height > 1e-4 {
-                (1.0 / mesh.curve.height) as f32
-            } else {
-                0.0
-            },
-        ];
-        let bucket = foliage_arena.intern_element(&mesh.foliage.element)?;
-        let (band_shares, leaf_radius) = foliage_arena
+        let (band_shares, leaf_radius) = arenas
+            .foliage
             .bucket(bucket)
             .map(|b| (b.band_shares, b.leaf_radius))
-            .unwrap_or_else(|| {
-                (
-                    BandShares::of(&mesh.foliage.element),
-                    crate::select::frame::sphere(&mesh.foliage.element)[3],
-                )
-            });
-        let crown = crate::submit::crown_of(&mesh.foliage);
-        let leaf_reference = mesh.foliage.instances.reference;
-
+            .ok_or_else(|| RenderError::InvalidInput(format!("no foliage element {bucket}")))?;
         let mut mat_gpu = ForestMaterialGpu::from_params(
             &material,
             &reflection,
             &band_shares,
-            section_roundness,
+            packed.section_roundness,
             1.0,
         );
         mat_gpu.atlas_layers[..2].copy_from_slice(&atlas_layers);
-        let material_id = gpu_table.intern_material(mat_gpu)?;
-        let curve_span = curve_arena.push_curve(tree_id, &mesh.curve, hero_source.full_wood())?;
-        let wood_far = wood_arena.push_tree(tree_id, &mesh.curve)?;
-        let foliage_span = foliage_arena.push_foliage_bucket(bucket, &mesh.foliage.instances)?;
+        let material_id = arenas.table.intern_material(mat_gpu)?;
+        let curve_span = arenas
+            .curve
+            .push_packed(tree_id, &packed.points, &packed.segments)?;
+        let wood = arenas
+            .wood
+            .push_packed(tree_id, &packed.wood_vertices, &packed.wood_indices);
+        let wood_far = match wood {
+            Ok(span) => span,
+            Err(err) => {
+                curve_span.map(|span| arenas.curve.release(span));
+                return Err(err);
+            }
+        };
+        let foliage_span = match arenas.foliage.push_packed(bucket, &packed.foliage) {
+            Ok(span) => span,
+            Err(err) => {
+                curve_span.map(|span| arenas.curve.release(span));
+                wood_far.map(|span| arenas.wood.release(span));
+                return Err(err);
+            }
+        };
         let foliage = (foliage_span.resident_count > 0).then_some(foliage_span);
 
         let active_prefix = foliage.map_or(1.0, |s| {
@@ -182,20 +219,25 @@ impl ForestTree {
             (count as f32 / s.total_count.max(1) as f32).clamp(1e-4, 1.0)
         });
         let phase = (tree_id as f32 * 0.618_034).fract();
-        let far_wind = FarWindState::new(placement, mesh.motion, local_bounds);
+        let far_wind = FarWindState::new(placement, packed.motion, local_bounds);
         let mut gpu_row = ForestTreeGpu::new(
             placement,
             material_id,
             local_bounds,
-            leaf_reference,
+            packed.leaf_reference,
             leaf_radius,
             active_prefix,
-            crown,
+            packed.crown,
             phase,
-            curve_shape,
+            packed.curve_shape,
         );
         gpu_row.wind_sway = far_wind.wind_sway();
-        gpu_table.set_tree(tree_id, gpu_row)?;
+        if let Err(err) = arenas.table.set_tree(tree_id, gpu_row) {
+            curve_span.map(|span| arenas.curve.release(span));
+            wood_far.map(|span| arenas.wood.release(span));
+            arenas.foliage.release(foliage_span);
+            return Err(err);
+        }
 
         Ok(Self {
             placement,
@@ -206,11 +248,12 @@ impl ForestTree {
             reflection,
             stalk,
             colouring: 1.0,
-            section_roundness,
+            section_roundness: packed.section_roundness,
+            deciduous: packed.deciduous,
             band_shares,
-            crown,
-            leaf_reference,
-            motion: mesh.motion,
+            crown: packed.crown,
+            leaf_reference: packed.leaf_reference,
+            motion: packed.motion,
             curve_span,
             wood_far,
             foliage,
@@ -225,6 +268,28 @@ impl ForestTree {
             hero_retiring: false,
             spawn_blend: 1.0,
         })
+    }
+
+    /// The surface this tree is drawn with, for its next year to keep.
+    pub(crate) fn dressing(&self) -> Dressing {
+        Dressing {
+            material: self.material.clone(),
+            reflection: self.reflection,
+            stalk: self.stalk,
+        }
+    }
+
+    /// Returns this tree's spans to the arenas for the next tree to reuse.
+    pub(crate) fn release(&self, arenas: Arenas<'_>) {
+        if let Some(span) = self.curve_span {
+            arenas.curve.release(span);
+        }
+        if let Some(span) = self.wood_far {
+            arenas.wood.release(span);
+        }
+        if let Some(span) = self.foliage {
+            arenas.foliage.release(span);
+        }
     }
 
     /// Active resident candidate count and continuous clamped prefix share for
