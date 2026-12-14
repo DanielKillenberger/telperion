@@ -413,7 +413,7 @@ mod tests {
         family.age = 6.;
         let mesh = mesh::drawn(&family).unwrap();
         let bark = 11_184_808;
-        let leaf = 2_796_200;
+        let leaf = 11_184_808;
         assert_eq!(forest.gpu_bytes().material_atlas, bark + leaf);
         forest.add_tree_streaming(&mesh, &family, place(0)).unwrap();
         family.material.bark_red += 0.01;

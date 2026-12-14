@@ -139,7 +139,7 @@ impl ForestBatch {
             "forest shadow trees",
             &[
                 storage_entry(0, wgpu::ShaderStages::VERTEX, true),
-                storage_entry(1, wgpu::ShaderStages::VERTEX, true),
+                storage_entry(2, wgpu::ShaderStages::VERTEX, true),
             ],
         );
 
@@ -221,12 +221,13 @@ impl ForestBatch {
             gpu,
             &[
                 Some(&shadow_light_layout),
-                Some(&shadow_trees_layout),
+                Some(&table_layout),
                 Some(&shadow_foliage_batch_layout),
+                Some(&crate::material_atlas::MaterialAtlas::cutout_layout(gpu)),
             ],
             &shadow_mod,
             "foliage",
-            &[vtx(&FOLIAGE_POS, 12)],
+            &[vtx(&FOLIAGE_POS, 12), vtx(&FOLIAGE_UV, 8)],
             "forest foliage shadow",
         );
 
@@ -298,7 +299,7 @@ impl ForestBatch {
                     resource: trees.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 1,
+                    binding: 2,
                     resource: limbs.as_entire_binding(),
                 },
             ],

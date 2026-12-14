@@ -27,7 +27,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
 
@@ -111,7 +111,7 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
     w.out.extend_from_slice(MAGIC);
     w.u32(VERSION);
     w.u8(u8::from(tree.full_wood) * FULL_WOOD | u8::from(tree.crown.is_some()) * HAS_CROWN);
-    for value in tree.blade.span {
+    for value in tree.blade.span.into_iter().chain(tree.blade.outline) {
         w.f32(value);
     }
     w.out.extend_from_slice(&tree.blade.geometry.to_le_bytes());
@@ -196,6 +196,16 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
     }
     let blade = Anatomy {
         span: [r.f32()?, r.f32()?, r.f32()?, r.f32()?],
+        outline: [
+            r.f32()?,
+            r.f32()?,
+            r.f32()?,
+            r.f32()?,
+            r.f32()?,
+            r.f32()?,
+            r.f32()?,
+            r.f32()?,
+        ],
         geometry: r.u64()?,
     };
     let bounds = spanned(r.bounds()?)?;

@@ -22,26 +22,26 @@ fn test_gpu() -> Option<Gpu> {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-struct Inputs {
-    values: [f32; 12],
+struct Inputs<const N: usize = 12> {
+    values: [f32; N],
     // CPU identity only. Never sent to WGSL.
     geometry: u64,
 }
 pub(crate) type Layers = [u32; 2];
 
-struct Slot {
-    inputs: Inputs,
+struct Slot<const N: usize> {
+    inputs: Inputs<N>,
     users: usize,
 }
 
-struct Cache {
-    slots: Vec<Slot>,
+struct Cache<const N: usize = 12> {
+    slots: Vec<Slot<N>>,
     pair: Pair,
     pipeline: wgpu::ComputePipeline,
     sampler: wgpu::Sampler,
 }
 
-impl Cache {
+impl<const N: usize> Cache<N> {
     fn new(gpu: &Gpu, shader: String, mode: wgpu::AddressMode) -> Self {
         Self::with_pair(gpu, shader, mode, Pair::new(gpu, 1), 4)
     }
@@ -76,7 +76,7 @@ impl Cache {
             anisotropy_clamp,
             ..Default::default()
         });
-        pair.bake(gpu, &pipeline, 0, &[0.; 12]);
+        pair.bake(gpu, &pipeline, 0, &[0.; N]);
         Self {
             slots: Vec::new(),
             pair,
@@ -87,7 +87,7 @@ impl Cache {
 
     // Resolve both indices before packing a tree. Commit only after the
     // fallible arena uploads, so a rejected tree owns no atlas resources.
-    fn index(&self, inputs: &Inputs, old: Option<u32>) -> u32 {
+    fn index(&self, inputs: &Inputs<N>, old: Option<u32>) -> u32 {
         self.slots
             .iter()
             .position(|s| s.users > 0 && s.inputs == *inputs)
@@ -100,7 +100,7 @@ impl Cache {
             .unwrap_or(self.slots.len()) as u32
     }
 
-    fn commit(&mut self, gpu: &Gpu, inputs: Inputs, old: Option<u32>, layer: u32) -> bool {
+    fn commit(&mut self, gpu: &Gpu, inputs: Inputs<N>, old: Option<u32>, layer: u32) -> bool {
         if let Some(id) = old {
             self.slots[id as usize].users -= 1;
         }
@@ -135,18 +135,25 @@ impl Cache {
 
 pub(crate) struct MaterialAtlas {
     bark: Cache,
-    leaf: Cache,
+    leaf: Cache<20>,
+    pub cutout: wgpu::BindGroup,
 }
 
 pub(crate) struct Assignment {
     pub layers: Layers,
     old: Option<Layers>,
     bark: Inputs,
-    leaf: Inputs,
+    leaf: Inputs<20>,
 }
 
 impl MaterialAtlas {
     pub fn new(gpu: &Gpu) -> Self {
+        let leaf = Cache::new(
+            gpu,
+            crate::shaders::leaf_bake(),
+            wgpu::AddressMode::ClampToEdge,
+        );
+        let cutout = Self::cutout_group(gpu, &leaf);
         Self {
             bark: Cache::with_pair(
                 gpu,
@@ -155,11 +162,8 @@ impl MaterialAtlas {
                 Pair::with_edge(gpu, 1, pair::EDGE),
                 8,
             ),
-            leaf: Cache::new(
-                gpu,
-                crate::shaders::leaf_bake(),
-                wgpu::AddressMode::ClampToEdge,
-            ),
+            leaf,
+            cutout,
         }
     }
 
@@ -205,6 +209,9 @@ impl MaterialAtlas {
         let leaf = self
             .leaf
             .commit(gpu, a.leaf, a.old.map(|v| v[1]), a.layers[1]);
+        if leaf {
+            self.cutout = Self::cutout_group(gpu, &self.leaf);
+        }
         bark || leaf
     }
 
@@ -216,15 +223,41 @@ impl MaterialAtlas {
     }
 
     pub fn clear(&mut self, gpu: &Gpu) {
-        for cache in [&mut self.bark, &mut self.leaf] {
+        fn reset<const N: usize>(cache: &mut Cache<N>, gpu: &Gpu) {
             cache.slots.clear();
             cache.pair.resize(gpu, 1);
-            cache.pair.bake(gpu, &cache.pipeline, 0, &[0.; 12]);
+            cache.pair.bake(gpu, &cache.pipeline, 0, &[0.; N]);
         }
+        reset(&mut self.bark, gpu);
+        reset(&mut self.leaf, gpu);
+        self.cutout = Self::cutout_group(gpu, &self.leaf);
+    }
+
+    // During shadow writes the usual scene group would alias the depth target.
+    pub fn cutout_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
+        gpu.device
+            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("leaf cutout"),
+                entries: &[Self::layout_entries()[3]],
+            })
+    }
+
+    fn cutout_group(gpu: &Gpu, leaf: &Cache<20>) -> wgpu::BindGroup {
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("leaf cutout"),
+            layout: &Self::cutout_layout(gpu),
+            entries: &[wgpu::BindGroupEntry {
+                binding: 7,
+                resource: wgpu::BindingResource::TextureView(&leaf.pair.views[1]),
+            }],
+        })
     }
 
     pub fn live_layers(&self) -> [usize; 2] {
-        [&self.bark, &self.leaf].map(|cache| cache.slots.iter().filter(|s| s.users > 0).count())
+        fn live<const N: usize>(cache: &Cache<N>) -> usize {
+            cache.slots.iter().filter(|s| s.users > 0).count()
+        }
+        [live(&self.bark), live(&self.leaf)]
     }
 
     pub fn bytes(&self) -> u64 {
@@ -332,8 +365,11 @@ mod tests {
     }
 
     #[test]
-    fn bake_receives_only_three_continuous_vectors_and_two_single_slice_outputs() {
-        for source in [crate::shaders::bark_bake(), crate::shaders::leaf_bake()] {
+    fn bake_receives_only_continuous_vectors_and_two_single_slice_outputs() {
+        for (source, bytes) in [
+            (crate::shaders::bark_bake(), 48),
+            (crate::shaders::leaf_bake(), 80),
+        ] {
             let module = naga::front::wgsl::parse_str(&source).unwrap();
             assert_eq!(module.global_variables.len(), 3);
             for (_, var) in module.global_variables.iter() {
@@ -342,7 +378,7 @@ mod tests {
                 match &module.types[var.ty].inner {
                     naga::TypeInner::Struct { members, span } => {
                         assert_eq!(binding.binding, 0);
-                        assert_eq!(*span, 48);
+                        assert_eq!(*span, bytes);
                         for member in members {
                             assert!(matches!(
                                 module.types[member.ty].inner,

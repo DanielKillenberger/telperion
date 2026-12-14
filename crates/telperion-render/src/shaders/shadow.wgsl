@@ -43,12 +43,29 @@ fn wood(
 @group(1) @binding(0) var<storage, read> placements: array<u32>;
 @group(1) @binding(4) var<storage, read> foliage_limbs: array<u32>;
 
+@group(3) @binding(7) var silhouette: texture_2d_array<f32>;
+struct Caster {
+    @builtin(position) clip: vec4f,
+    @location(0) uv: vec2f,
+    @location(1) @interpolate(flat) layer: u32,
+}
+
+@fragment
+fn cutout(in: Caster) {
+    let size = vec2i(textureDimensions(silhouette));
+    let xy = clamp(vec2i(in.uv*vec2f(size)), vec2i(0), size-1);
+    if (in.uv.x > 0.0 && textureLoad(silhouette, xy, i32(in.layer), 0).z < 0.5) {
+        discard;
+    }
+}
+
 @vertex
 fn foliage(
     @builtin(instance_index) instance: u32,
     @builtin(vertex_index) vertex: u32,
     @location(0) position: vec3<f32>,
-) -> @builtin(position) vec4<f32> {
+    @location(2) coord: vec2f,
+) -> Caster {
     let expanded = light.centre.xyz + (position - light.centre.xyz) * light.caster.y;
     let local = select(position, expanded, vertex < u32(light.centre.w));
     let id = instance * u32(light.caster.x);
@@ -68,5 +85,7 @@ fn foliage(
         let xform = blend_far_wind(seat, eval_limb(seat, limbs[l_idx]), light.motion_gust.yzw, light.caster.z);
         world = vec4<f32>(xform.pos + qrot(xform.rot, world.xyz - seat), 1.0);
     }
-    return light.matrix * world;
+    let uv = vec2f(coord.x,0.5 + 0.5*coord.y);
+    let layer = 0u;
+    return Caster(light.matrix * world, uv, layer);
 }

@@ -1512,7 +1512,7 @@ The blade's greatest width in metres, across the midrib. Raising it makes every 
 Where the blade is widest, as a share of the way from its base to its tip. Raising it carries the widest point toward the tip.
 
 - real, share of the blade, [0.05, 0.95], default 0.42
-- read by plan; removed growth path: as the direct build
+- read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 2, as invalid input `leaf widest point`
 - dormant: `card`
 - blend: linear; dial: `leaf_widest_at` (where the blade is widest, from its base at nought to its tip at one), window its bounds (validated bound), steps 0.15 and 0.3
@@ -1522,7 +1522,7 @@ Where the blade is widest, as a share of the way from its base to its tip. Raisi
 How fast the blade fills out above its stalk. Raising it draws the base in, so the leaf reads wedge-shaped rather than rounded.
 
 - real, -, [0.2, 8], default 0.85
-- read by plan; removed growth path: as the direct build
+- read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 3, as invalid input `leaf base fullness`
 - dormant: `card`
 - blend: linear; dial: `leaf_base_fullness` (how fast the blade fills out above its stalk; higher reads wedge-shaped), window its bounds (validated bound), steps 0.15 and 0.3, presets span [0.2, 1.175]
@@ -1532,7 +1532,7 @@ How fast the blade fills out above its stalk. Raising it draws the base in, so t
 How fast the blade narrows toward its point. Raising it draws the tip out into a sharper point.
 
 - real, -, [0.2, 8], default 1.6
-- read by plan; removed growth path: as the direct build
+- read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 4, as invalid input `leaf tip sharpness`
 - dormant: `card`
 - blend: linear; dial: `leaf_tip_sharpness` (how fast the blade narrows to its point), window its bounds (validated bound), steps 1 and 2
@@ -1562,7 +1562,7 @@ How far the blade bends along its length, as a share of its length at the tip. R
 Lobes along each margin; 0 is an entire margin.
 
 - count (u32), lobes, [0, 8], default 0
-- read by plan; removed growth path: as the direct build
+- read by plan, draw; removed growth path: as the direct build
 - checked: LeafCounts site, rank 0, as invalid input `leaf lobe count`
 - dormant: `lobeDepth` zero
 - note: Refused above zero on a card.
@@ -1573,10 +1573,40 @@ Lobes along each margin; 0 is an entire margin.
 How far each sinus cuts toward the midrib, 0 to 1. At zero the margin is entire whatever the lobe count says, and any rise starts cutting the sinuses.
 
 - real, share, [0, 1], default 0
-- read by plan; removed growth path: as the direct build
+- read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 7, as invalid input `leaf lobe depth`
 - dormant: `lobeCount` zero
 - blend: linear; dial: `leaf_lobe_depth` (how far each sinus cuts toward the midrib; at zero the margin is entire whatever the lobe count says, and any rise starts cutting the sinuses), window its bounds (validated bound), steps 0.15 and 0.3
+
+### `/element/palmate`
+
+Radiation from an axial blade to seven pointed rays from the petiole.
+
+- real, share, [0, 1], default 0
+- read by plan, draw; removed growth path: as the direct build
+- checked: Leaf site, rank 9, as invalid input `leaf palmate`
+- dormant: `card` or needle
+- blend: linear; dial: `leaf_palmate` (radiation from an axial blade to seven pointed rays from the petiole), window its bounds (validated bound), steps 0.1 and 0.25
+
+### `/element/serrationDepth`
+
+Tooth depth as a fraction of the local margin allowance.
+
+- real, share, [0, 1], default 0
+- read by plan, draw; removed growth path: as the direct build
+- checked: Leaf site, rank 10, as invalid input `leaf serration depth`
+- dormant: `card`, needle or zero `serrationCount`
+- blend: linear; dial: `leaf_serration_depth` (tooth depth as a fraction of the local margin allowance), window its bounds (validated bound), steps 0.1 and 0.25
+
+### `/element/serrationCount`
+
+Teeth along one margin, dormant at zero.
+
+- real, teeth, [0, 96], default 0
+- read by plan, draw; removed growth path: as the direct build
+- checked: Leaf site, rank 11, as invalid input `leaf serration count`
+- dormant: `card`, needle or zero `serrationDepth`
+- blend: linear; dial: `leaf_serration_count` (teeth along one margin, dormant at zero), window its bounds (validated bound), steps 4 and 12
 
 ### `/element/sectionRoundness`
 
@@ -1590,7 +1620,7 @@ Flat blade at 0, four-sided shaft at 1.
 
 ### `/element/axialSegments`
 
-How many sections the blade is built from along its length. Raising it draws the outline and any lobes more smoothly, at more triangles per leaf.
+Sections along the blade. More sections smooth the carrier's curvature and increase the number of triangles per leaf.
 
 - count (u32), sections, [2, 64], default 5
 - read by plan; removed growth path: as the direct build

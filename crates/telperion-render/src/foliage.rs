@@ -243,10 +243,11 @@ impl FoliagePipelines {
                     Some(shadow.light_layout()),
                     Some(&select.draw_layout),
                     Some(wind),
+                    Some(&crate::material_atlas::MaterialAtlas::cutout_layout(gpu)),
                 ],
                 shadow.module(),
                 "foliage",
-                &[vertex(&POSITION, 3)],
+                &[vertex(&POSITION, 3), vertex(&COORD, 2)],
                 "foliage shadow",
             ),
             select,
@@ -601,8 +602,11 @@ impl Foliage {
         pass: &mut wgpu::RenderPass<'_>,
         stride: u32,
         wind: &wgpu::BindGroup,
+        cutout: &wgpu::BindGroup,
     ) {
-        let (Some(positions), Some(indices)) = (&self.positions, &self.indices) else {
+        let (Some(positions), Some(indices), Some(coords)) =
+            (&self.positions, &self.indices, &self.coords)
+        else {
             return;
         };
         let Some(coarsest) = self.select.levels().first().cloned() else {
@@ -613,7 +617,9 @@ impl Foliage {
             return;
         }
         pass.set_bind_group(2, wind, &[]);
+        pass.set_bind_group(3, cutout, &[]);
         pass.set_vertex_buffer(0, positions.live());
+        pass.set_vertex_buffer(1, coords.live());
         pass.set_index_buffer(indices.live(), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(coarsest, 0, 0..self.caster_instances(stride));
     }

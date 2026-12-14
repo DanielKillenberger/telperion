@@ -32,6 +32,8 @@ export interface Stages {
 }
 /** Half-open prototype ranges exclude connectors; indices are scalar offsets. */
 export interface FoliageAnatomy {
+  outline: [widestAt: number, baseFullness: number, tipSharpness: number, lobeCount: number,
+    lobeDepth: number, palmate: number, serrationDepth: number, serrationCount: number];
   unit: "leaf" | "needle"; vertices: [number, number]; indices: [number, number]; sections: [number, number][];
 }
 export interface Diagnostics {
@@ -72,7 +74,7 @@ export interface TreeOutput {
    * sixteen-float form is never built here: twelve bytes are the storage.
    * `limbIds` holds the limb each leaf rides on, the limb of the wood that
    * bears it, where the tree was built with `motion`. */
-  foliage?: { positions: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference | null; anatomy: FoliageAnatomy | null; bounds: Bounds | null; limbIds?: Uint32Array };
+  foliage?: { positions: Float32Array; coords: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference | null; anatomy: FoliageAnatomy | null; bounds: Bounds | null; limbIds?: Uint32Array };
   /** The flowers, a second foliage beside the leaves: one flower mesh and
    * three Uint32 words a floret, decoded against `reference` by `./leaf`.
    * Present only where foliage was asked for and the tree flowers.
@@ -190,7 +192,7 @@ export class TreeEngine {
     const u32 = (slot: number) => new Uint32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const result: TreeOutput = { diagnostics };
     if (outputs.surface) result.surface = { chunks: this.chunks(diagnostics.surfaceChunks, outputs.motion), bounds: diagnostics.surfaceBounds };
-    if (outputs.foliage) result.foliage = { positions: f32(3), indices: u32(4), leaves: u32(5), reference: diagnostics.foliageReference, anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds };
+    if (outputs.foliage) result.foliage = { positions: f32(3), coords: f32(15), indices: u32(4), leaves: u32(5), reference: diagnostics.foliageReference, anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds };
     if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), leaves: u32(29), reference: diagnostics.organReference };
     if (outputs.motion) {
       if (result.foliage) result.foliage.limbIds = u32(31);

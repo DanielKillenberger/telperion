@@ -90,18 +90,16 @@
 /traits/roots/forking = 0.4
 
 # An elliptic blade 10.5 cm by 5.5 cm on a 2.2 cm stalk, widest just below
-# the middle, rounded at the base and drawn out to an acuminate tip. Eight
-# shallow notches a margin stand for the serration: the lobe rows cut
-# symmetric scallops, not forward-pointing teeth.
+# the middle, rounded at the base and drawn out to an acuminate tip. Fine teeth follow both margins.
 /element/connectorLength = 0.022
+/element/serrationDepth = 0.36
+/element/serrationCount = 32
 /element/length = 0.105
 /element/width = 0.055
 /element/widestAt = 0.46
 /element/baseFullness = 0.35
 /element/tipSharpness = 1.7
-/element/lobeCount = 8
-/element/lobeDepth = 0.07
-/element/axialSegments = 32
+/element/axialSegments = 10
 
 # Leaves spiral 2/5 round the shoot and hang a little under it.
 /canopy/shootRadius = 0.007
@@ -126,7 +124,9 @@
 /material/hueRangeHigh = 0.025
 /material/interiorDarkening = 0.45
 /material/veinScale = 9.0
-/material/veinContrast = 0.55
+/material/veinContrast = 0.49
+/material/bladeMottleStrength = 0.16
+/material/bladeMottleScale = 6.0
 /material/transmissionStrength = 0.6
 /material/transmissionRed = 0.2
 /material/transmissionGreen = 0.45
