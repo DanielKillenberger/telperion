@@ -67,7 +67,8 @@ export class Stand {
     renderer.clearUndergrowth();
     renderer.loadLandscapeTerrain(density);
     renderer.setCinemaGrade(true);
-    renderer.setTierPolicy(12, 220, 150, 0.3, 0.08);
+    const coarse = { foliagePrefix: 0.15, minWoodRadius: 0.03 };
+    renderer.setTierPolicy(8, 380, 150, coarse.foliagePrefix, 0.04);
     renderer.enableSmoothTransitions();
     const specs: LandscapeTreeSpec[] = JSON.parse(Renderer.landscapeSpecsJson(density));
     this.trees = specs.map((s, i) => {
@@ -75,7 +76,7 @@ export class Stand {
       return specimen(s, row[i % row.length]);
     });
     this.neighbors = JSON.parse(Renderer.landscapeNeighborsJson(density, 25, 8));
-    this.growth = new ForestGrowth(pool, this.trees, this.neighbors, this.metrics, this.placed);
+    this.growth = new ForestGrowth(pool, this.trees, this.neighbors, this.metrics, this.placed, coarse);
     this.growth.attach(renderer);
     this.growth.growTo(this.goal, jump ? "jump" : "play");
     pool

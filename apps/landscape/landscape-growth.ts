@@ -117,6 +117,7 @@ export class ForestGrowth {
     private readonly neighbors: readonly (readonly number[])[],
     private readonly metrics: GrowthMetrics,
     private readonly placed: PlacedTrees,
+    private readonly coarse = { foliagePrefix: 0.3, minWoodRadius: 0.014 },
   ) {
     this.simAge = Array(trees.length).fill(0);
     this.shownAge = Array(trees.length).fill(0);
@@ -301,7 +302,8 @@ export class ForestGrowth {
     this.packedAge[id] = year;
     const full = year <= FULL_DETAIL_YEARS;
     return {
-      foliagePrefix: full ? 1 : 0.3, minWoodRadius: full ? 0 : 0.014,
+      foliagePrefix: full ? 1 : this.coarse.foliagePrefix,
+      minWoodRadius: full ? 0 : this.coarse.minWoodRadius,
       fullWood: full && year < horizon, hero,
     };
   }

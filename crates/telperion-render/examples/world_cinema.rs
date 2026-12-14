@@ -13,6 +13,10 @@ use telperion_render::Gpu;
 
 #[path = "world_cinema/clearing.rs"]
 mod clearing;
+#[path = "world_cinema/competition.rs"]
+mod competition;
+#[path = "world_cinema/grow.rs"]
+mod grow;
 #[path = "world_cinema/palette.rs"]
 mod palette;
 #[path = "world_cinema/valley.rs"]

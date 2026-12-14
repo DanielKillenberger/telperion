@@ -27,6 +27,12 @@ if (process.argv[2] !== "--locked") {
   assert.equal(native.treeCount, 1024);
   assert.equal(native.speciesCount, 12);
   const browser = await verifyWorld(out);
+  native.stills.push("stills/10-ui-desktop-and-mobile.png");
+  assert.equal(native.stills.length, 10);
+  for (const file of native.stills) {
+    const png = readFileSync(resolve(out, file));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1920, 1080], file);
+  }
   const metrics = { ...native, ...browser, ...workerResults() };
   const gates = {
     firstSprout: metrics.firstSproutMs <= 1000,

@@ -100,7 +100,7 @@ export class World {
 
   reset(n: number) {
     this.stand.stop();
-    this.stand = this.view.stand = new Stand(this.renderer, this.pool, n);
+    this.stand = this.view.stand = new Stand(this.renderer, this.pool, n, this.manual);
     this.view.pose(opening);
     this.choose("Inspect");
     this.mood();
