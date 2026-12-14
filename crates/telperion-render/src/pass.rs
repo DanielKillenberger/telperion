@@ -229,7 +229,13 @@ pub fn lit_pipeline(
                         },
                         alpha: wgpu::BlendComponent::OVER,
                     }),
-                    write_mask: wgpu::ColorWrites::ALL,
+                    // Coverage consumes fragment alpha before the colour write.
+                    // Keep the resolved sky and ground opaque behind thin leaves.
+                    write_mask: if label.contains("foliage") {
+                        wgpu::ColorWrites::COLOR
+                    } else {
+                        wgpu::ColorWrites::ALL
+                    },
                 })],
             }),
             primitive: wgpu::PrimitiveState {
@@ -257,9 +263,8 @@ pub fn lit_pipeline(
         })
 }
 
-/// The depth prepass: a lit shader's own vertex stage and its empty
-/// `depth_only` fragment, writing depth and no colour, at the frame's sample
-/// count, so the lit pass after it shades each pixel once (fn-208).
+/// Depth uses the lit vertex stage and sample count. Foliage evaluates
+/// the same coverage as the colour pass without writing any colour.
 pub fn prepass_pipeline(
     gpu: &Gpu,
     bind_group_layouts: &[Option<&wgpu::BindGroupLayout>],
@@ -333,10 +338,8 @@ const DEPTH_BIAS: wgpu::DepthBiasState = wgpu::DepthBiasState {
     clamp: 0.0,
 };
 
-/// A depth-only pipeline: one matrix, one vertex buffer of positions, and no
-/// fragment stage at all. Apart from the lit shape above because it shares
-/// almost none of it - no colour target, no shading rule - and because it
-/// carries a bias nothing that is looked at wants.
+/// A biased depth-only pipeline. Foliage also binds blade coordinates
+/// and runs a cutout fragment so only covered surfaces cast shadows.
 pub fn depth_pipeline(
     gpu: &Gpu,
     bind_group_layouts: &[Option<&wgpu::BindGroupLayout>],

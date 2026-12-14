@@ -400,7 +400,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let brightness = 1.0 + mix(mat.leaf_variation.z, mat.leaf_variation.w, in.leaf.y);
     let vitality = vec3<f32>(1.0) + vec3<f32>(1.55, 0.42, -0.85) * in.warmth;
     let age = (in.leaf.x-0.5)*(mat.leaf_variation.w-mat.leaf_variation.z);
-    let pigment = select(blade_pigment(face,shape.z,age,modulation-1.0),face,false);
+    let pigment = blade_pigment(face,shape.z,age,modulation-1.0);
     let colour = clamp(
         hue_shift(pigment, hue) * brightness * modulation * vitality + margin * mat.margin.rgb,
         vec3<f32>(0.0),

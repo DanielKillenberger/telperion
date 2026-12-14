@@ -4,11 +4,11 @@ Matched headless Studio captures under the GPU lock on NVIDIA GeForce RTX 3080, 
 
 | Preset | Foliage before | After | Delta | Total before | After | Delta |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Japanese maple | 1.6026 | 1.8565 | +0.2539 | 2.6186 | 2.8667 | +0.2481 |
-| Oregon white oak | 0.5663 | 0.6902 | +0.1239 | 1.3420 | 1.4620 | +0.1200 |
-| Yoshino cherry | 0.9073 | 0.9779 | +0.0706 | 1.6758 | 1.7452 | +0.0694 |
-| European beech | 2.2036 | 2.3480 | +0.1444 | 3.3830 | 3.3823 | -0.0007 |
-| Norway spruce | 1.2073 | 1.6230 | +0.4157 | 2.3063 | 2.6319 | +0.3256 |
+| Japanese maple | 1.6026 | 1.8616 | +0.2590 | 2.6186 | 2.8708 | +0.2522 |
+| Oregon white oak | 0.5663 | 0.7485 | +0.1822 | 1.3420 | 1.5977 | +0.2557 |
+| Yoshino cherry | 0.9073 | 0.9800 | +0.0727 | 1.6758 | 1.7480 | +0.0722 |
+| European beech | 2.2036 | 2.3050 | +0.1014 | 3.3830 | 3.3439 | -0.0391 |
+| Norway spruce | 1.2073 | 1.6271 | +0.4198 | 2.3063 | 2.6332 | +0.3269 |
 
 The local gallery at `/tmp/telperion-gallery/path-b-sdf-leaves/` contains the capture script, timing JSON, 32 PNGs, 16 paired JPEGs and three overview sheets. Leaf camera azimuth 5°, elevation −6°, sun azimuth 35° or 175° at elevation 18°. Each pair has the baseline on the left. Inspected both lighting angles and crowns for each species plus Yoshino bloom. Maple has seven spreading rays, oak has rounded ends and deep sinuses, and cherry and beech have fine margins. Veins catch light and show through the blade. The maple and oak crowns look more open in these views. Spruce retains its narrow shafts. Restoring the petal coordinate convention kept flowers separate. Tightening the broadleaf carrier reduced overdraw after the first beech measurement exceeded budget.
 
@@ -18,5 +18,8 @@ The isolated leaf draw used 216 → 120 triangles for maple, 172 → 60 for oak,
 
 - In the ci profile, generation_limit_guard passed 2 checks. The core library filters foliage::, spray_lod, catalogue::, presets:: and params::tests passed 105. catalogue_identity, parameter_reference and preset_values passed 15. The family, walk, override and refusal digests now include wires 460–462 and the five authored families.
 - The locked render library filters compile_size, shader_tests, material_atlas::bark, material_atlas::leaf, scene::band, material_atlas::tests, forest::wire, streamed_atlas_shares and foliage::tests passed 42. The shader dump and external release checks stayed ignored per their annotations. The new GPU probe counts seven rays and five lobes and checks spruce opacity. Each leaf layer now takes 11,184,808 bytes with both mip chains.
-- cargo fmt --all --check, npm run build, node scripts/artifact-budgets.mjs, npm run typecheck and npm test passed. Node ran 539 tests in 52 files with TMPDIR inside target. Artifact growth against the base runs in CI. The local full gate was omitted at Daniel's request.
+- cargo fmt --all --check, npm run build, node scripts/artifact-budgets.mjs, npm run typecheck and npm test passed. Node ran 540 tests in 53 files with TMPDIR inside target. Artifact growth against the base runs in CI. The local full gate was omitted at Daniel's request.
 - The native stills cover Studio. The isolated-element GPU test compares Studio and Forest. No browser streaming or interactive-motion claim is made.
+- Additional leaf, bloom, grain, mirror, shadow, transmission and organ integration tests passed 21 checks. The separate rim_at_distance failure measured 0.130 near versus 0.069 far at width 0.1. Normalizing each local transverse section before integration restored 0.130 versus 0.141 and 0.613 versus 0.709 for width 0.5. The unchanged test passed.
+- Review found partial alpha in resolved PNGs. Preserving destination alpha while applying coverage fixed it. ImageMagick reports all 16 new PNGs opaque. Re-inspected the pairs and updated the timings above. A new Node test checks the public Wasm geometry has the outline descriptor and signed coordinates.
+- The standalone Three.js and GLB paths consume geometry without the Studio field. Those consumers see the carrier. The far shoot quad also needs both coordinate signs to sample the full blade.

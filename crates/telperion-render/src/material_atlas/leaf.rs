@@ -419,6 +419,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
             forest.set_scene(scene);
             let a = render(&mut hero, &camera, 128, 128).unwrap();
             let b = forest.render(&camera, 128, 128).unwrap();
+            assert!(a.rgba.chunks_exact(4).all(|pixel| pixel[3] == 255));
             assert_eq!(forest.last_stats().mid_trees, 1);
             assert_eq!(b.stats.instances, 1);
             // Avoid silhouette coverage, ground and sky. Compare the centre of

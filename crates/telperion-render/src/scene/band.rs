@@ -33,10 +33,21 @@ impl BandShares {
         if e.coords.is_empty() {
             return Self::default();
         }
+        // A carrier stores transverse distance in units of maximum
+        // half-width. For the unresolved area estimate, measure it in
+        // units of the local section, so a tapered margin still counts.
+        let mut coords = e.coords.as_chunks::<2>().0.to_vec();
+        for row in coords.chunk_by_mut(|a, b| a[0] == b[0]) {
+            let half = row.iter().map(|c| c[1].abs()).fold(0., f32::max);
+            if half > 0. {
+                for c in row {
+                    c[1] /= half;
+                }
+            }
+        }
         let vertex = |i: u32| {
-            let (p, at) = (e.positions[i as usize], 2 * i as usize);
-            let across = f64::from(e.coords[at + 1]);
-            (p, f64::from(e.coords[at]), across)
+            let [along, across] = coords[i as usize];
+            (e.positions[i as usize], f64::from(along), f64::from(across))
         };
         let mut bins = [0.0f64; STEPS + 1];
         let mut total = 0.0;

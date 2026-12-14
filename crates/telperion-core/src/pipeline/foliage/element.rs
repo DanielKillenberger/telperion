@@ -55,7 +55,7 @@ crate::catalogue::rows! {
         },
         /// Where the blade is widest, as a share of the way from its base to
         /// its tip. Raising it carries the widest point toward the tip.
-        pub widest_at: f64 = "widestAt" "share of the blade" Bounds::closed(0.05, 0.95) => [Plan] {
+        pub widest_at: f64 = "widestAt" "share of the blade" Bounds::closed(0.05, 0.95) => [Plan, Draw] {
             wire: 130,
             check: input(Site::Leaf, 2, "leaf widest point"),
             applies: "`card`",
@@ -64,7 +64,7 @@ crate::catalogue::rows! {
         },
         /// How fast the blade fills out above its stalk. Raising it draws the
         /// base in, so the leaf reads wedge-shaped rather than rounded.
-        pub base_fullness: f64 = "baseFullness" "-" Bounds::closed(0.2, 8.0) => [Plan] {
+        pub base_fullness: f64 = "baseFullness" "-" Bounds::closed(0.2, 8.0) => [Plan, Draw] {
             wire: 131,
             check: input(Site::Leaf, 3, "leaf base fullness"),
             applies: "`card`",
@@ -73,7 +73,7 @@ crate::catalogue::rows! {
         },
         /// How fast the blade narrows toward its point. Raising it draws the
         /// tip out into a sharper point.
-        pub tip_sharpness: f64 = "tipSharpness" "-" Bounds::closed(0.2, 8.0) => [Plan] {
+        pub tip_sharpness: f64 = "tipSharpness" "-" Bounds::closed(0.2, 8.0) => [Plan, Draw] {
             wire: 132,
             check: input(Site::Leaf, 4, "leaf tip sharpness"),
             applies: "`card`",
@@ -100,7 +100,7 @@ crate::catalogue::rows! {
             dial: bounded("leaf_curl", "how far the blade bends along its length", [0.5, 1.0]),
         },
         /// Lobes along each margin; 0 is an entire margin.
-        pub lobe_count: u32 = "lobeCount" "lobes" Bounds::closed(0.0, 8.0) => [Plan] {
+        pub lobe_count: u32 = "lobeCount" "lobes" Bounds::closed(0.0, 8.0) => [Plan, Draw] {
             wire: 137,
             check: input(Site::LeafCounts, 0, "leaf lobe count"),
             applies: "`lobeDepth` zero",
@@ -112,7 +112,7 @@ crate::catalogue::rows! {
         /// How far each sinus cuts toward the midrib, 0 to 1. At zero the margin
         /// is entire whatever the lobe count says, and any rise starts cutting
         /// the sinuses.
-        pub lobe_depth: f64 = "lobeDepth" "share" Bounds::closed(0.0, 1.0) => [Plan] {
+        pub lobe_depth: f64 = "lobeDepth" "share" Bounds::closed(0.0, 1.0) => [Plan, Draw] {
             wire: 138,
             check: input(Site::Leaf, 7, "leaf lobe depth"),
             applies: "`lobeCount` zero",
@@ -131,14 +131,14 @@ crate::catalogue::rows! {
         pub serration_depth: f64 = "serrationDepth" "share" Bounds::closed(0.0, 1.0) => [Plan, Draw] {
             wire: 461,
             check: input(Site::Leaf, 10, "leaf serration depth"),
-            applies: "`card` or needle",
+            applies: "`card`, needle or zero `serrationCount`",
             dial: bounded("leaf_serration_depth", "tooth depth as a fraction of the local margin allowance", [0.1, 0.25]),
         },
         /// Teeth along one margin, dormant at zero.
         pub serration_count: f64 = "serrationCount" "teeth" Bounds::closed(0.0, 96.0) => [Plan, Draw] {
             wire: 462,
             check: input(Site::Leaf, 11, "leaf serration count"),
-            applies: "`card` or needle",
+            applies: "`card`, needle or zero `serrationDepth`",
             dial: bounded("leaf_serration_count", "teeth along one margin, dormant at zero", [4.0, 12.0]),
         },
         /// Flat blade at 0, four-sided shaft at 1.
@@ -151,9 +151,8 @@ crate::catalogue::rows! {
             dial: bounded("leaf_section_roundness", "the blade's section, flat at nought and a \
                 four-sided needle at one", [0.15, 0.3]),
         },
-        /// How many sections the blade is built from along its length. Raising
-        /// it draws the outline and any lobes more smoothly, at more triangles
-        /// per leaf.
+        /// Sections along the blade. More sections smooth the carrier's
+        /// curvature and increase the number of triangles per leaf.
         pub axial_segments: u32 = "axialSegments" "sections" Bounds::closed(2.0, 64.0) => [Plan] {
             wire: 135,
             check: input(Site::LeafCounts, 1, "leaf segments"),
@@ -297,9 +296,8 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
         "foliage connector length",
     )?;
     crate::catalogue::check(ElementParams::CHECKS, &p, Site::LeafCounts)?;
-    // A lobed margin needs a section at every crest and every sinus, plus the
-    // base and the tip. Both sides are linear in a blend, and the blend rounds
-    // counts the way that keeps them so.
+    // Keep the section budget valid through blends, including shallow
+    // lobes where the strip itself still follows the sinuses.
     if p.lobe_depth > 0. && p.axial_segments as usize + 1 < 2 * p.lobe_count as usize + 2 {
         return Err(Error::InvalidInput(
             "leaf axial segments too few for the lobe count",

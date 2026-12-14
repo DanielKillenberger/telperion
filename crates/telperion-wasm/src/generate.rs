@@ -204,6 +204,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     if let Some(blade) = o.element.as_ref().filter(|_| wants("foliage")) {
         anatomy = blade.anatomy.as_ref().map_or(Value::Null, |a| json!({
             "unit": match a.unit { foliage::FoliageUnit::Leaf => "leaf", foliage::FoliageUnit::Needle => "needle" },
+            "outline": a.outline,
             "vertices": [a.vertices.start, a.vertices.end],
             "indices": [a.indices.start, a.indices.end],
             "sections": a.sections.iter().map(|r| [r.start, r.end]).collect::<Vec<_>>()
