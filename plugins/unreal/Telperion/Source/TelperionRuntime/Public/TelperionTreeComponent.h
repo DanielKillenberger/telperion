@@ -10,7 +10,9 @@ class UProceduralMeshComponent;
 class UInstancedStaticMeshComponent;
 class UCapsuleComponent;
 class UMaterialInterface;
+class UMaterialInstanceDynamic;
 class UStaticMesh;
+class UTexture2D;
 class ATelperionTreeActor;
 
 USTRUCT(BlueprintType)
@@ -121,6 +123,21 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics")
     TSubclassOf<ATelperionTreeActor> DetachedPieceClass;
 
+    /** Opt-in O(N_vertices + N_leaves) CPU deformation fallback for custom materials that do not read LimbPoseTex.
+     *  Defaults to false so trees deform on the GPU in O(N_limbs) via LimbPoseTex WPO. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics")
+    bool bUseCpuPoseFallback = false;
+
+    /** Dynamic NextPow2(PoseCount) x 3 PF_A32B32G32R32F texture updated every tick:
+     *  Row 0 = RestPivotUE (W = ground-anchor flag), Row 1 = DeformedPivotUE (W = gust),
+     *  Row 2 = DeltaQuatUE. Automatically bound as "LimbPoseTex" on component MIDs. */
+    UFUNCTION(BlueprintCallable, Category = "Telperion|Rendering")
+    UTexture2D* GetLimbPoseTexture() const { return LimbPoseTexture; }
+
+    /** Width (power-of-two texels) of GetLimbPoseTexture(); bound as "LimbPoseTexWidth". */
+    UFUNCTION(BlueprintCallable, Category = "Telperion|Rendering")
+    int32 GetLimbPoseTextureWidth() const { return LimbPoseTextureWidth; }
+
     // ---- Blueprint-callable botanical & physical API ----
 
     UFUNCTION(BlueprintCallable, Category = "Telperion")
@@ -185,6 +202,12 @@ private:
     void GatherActorContacts();
     void GatherTerrainGroundPlanes();
     void ApplyLimbPosesToGeometry();
+    void EnsureLimbPoseTexture(uint32 PoseCount);
+    void UpdateLimbPoseTexture(const TelperionLimbPose* Poses, uint32 PoseCount);
+    void RefreshMaterialInstances();
+    void BindLimbPoseParameters();
+    void ApplyLimbPosesCpuFallback(const TelperionLimbPose* Poses, uint32 PoseCount);
+    void UpdateLimbCapsules(const TelperionLimbPose* Poses, uint32 PoseCount);
     bool HandlePendingFractures();
 
     bool FindNearestLimb(const FVector& LocalTelperionPoint, uint32& OutLimbId, float& OutChordS) const;
@@ -206,6 +229,26 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UStaticMesh> GeneratedFlowerMesh = nullptr;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UTexture2D> LimbPoseTexture = nullptr;
+
+    int32 LimbPoseTextureWidth = 0;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> BarkMID = nullptr;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> LeafMID = nullptr;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> FlowerMID = nullptr;
+
+    TWeakObjectPtr<UMaterialInterface> BarkMIDSource;
+    TWeakObjectPtr<UMaterialInterface> LeafMIDSource;
+    TWeakObjectPtr<UMaterialInterface> FlowerMIDSource;
+    FLinearColor CachedLeafColor = FLinearColor(0.14f, 0.28f, 0.07f, 1.0f);
+    FLinearColor CachedFlowerColor = FLinearColor(0.95f, 0.80f, 0.85f, 1.0f);
 
     // Native RAII FFI handles.
     FTelperionSession Session;
@@ -253,9 +296,12 @@ private:
         float B[3];
         float Radius;
         uint32 LimbId;
+        FVector LastLocUE = FVector::ZeroVector;
+        FQuat LastRotUE = FQuat::Identity;
     };
 
     TArray<FRestWoodVertex> RestWoodVertices;
+    FBox RestWoodBounds = FBox(ForceInit);
     TArray<FVector> DeformedWoodPositions;
     TArray<FVector> DeformedWoodNormals;
     TArray<FVector2D> WoodUV0;
@@ -269,6 +315,14 @@ private:
     TArray<FTransform> ScratchLeafTransforms;
     TArray<FTransform> ScratchFlowerTransforms;
     TArray<FCapsuleRef> CapsuleRefs;
+
+    bool bCpuFallbackActive = false;
+
+    // Contact & ground-plane throttling state.
+    float ActiveContactTimer = 0.0f;
+    uint32 ContactTickCounter = 0u;
+    bool bActorContactsCleared = false;
+    bool bTerrainPlanesCleared = false;
 
     // Rigid-body motion tracking for R1 inertial deceleration coupling.
     bool bHasPrevMotion = false;

@@ -112,7 +112,7 @@ impl OwnedElement {
         for p in &elem.positions {
             positions.extend_from_slice(&[p.x as f32, p.y as f32, p.z as f32]);
         }
-        let mut normals = vec![0.0f32; vcount * 3];
+        let mut normals_f64 = vec![0.0f64; vcount * 3];
         for tri in elem.indices.chunks_exact(3) {
             let [i0, i1, i2] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
             if i0 >= vcount || i1 >= vcount || i2 >= vcount {
@@ -123,21 +123,22 @@ impl OwnedElement {
             let p2 = elem.positions[i2];
             let n = (p1 - p0).cross(p2 - p0);
             for idx in [i0, i1, i2] {
-                normals[idx * 3] += n.x as f32;
-                normals[idx * 3 + 1] += n.y as f32;
-                normals[idx * 3 + 2] += n.z as f32;
+                normals_f64[idx * 3] += n.x;
+                normals_f64[idx * 3 + 1] += n.y;
+                normals_f64[idx * 3 + 2] += n.z;
             }
         }
-        for n in normals.chunks_exact_mut(3) {
-            let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-            if len > 1e-6 {
-                n[0] /= len;
-                n[1] /= len;
-                n[2] /= len;
+        let mut normals = vec![0.0f32; vcount * 3];
+        for (src, dst) in normals_f64.chunks_exact(3).zip(normals.chunks_exact_mut(3)) {
+            let len = (src[0] * src[0] + src[1] * src[1] + src[2] * src[2]).sqrt();
+            if len > 1e-12 {
+                dst[0] = (src[0] / len) as f32;
+                dst[1] = (src[1] / len) as f32;
+                dst[2] = (src[2] / len) as f32;
             } else {
-                n[0] = 0.0;
-                n[1] = 0.0;
-                n[2] = 1.0;
+                dst[0] = 0.0;
+                dst[1] = 0.0;
+                dst[2] = 1.0;
             }
         }
         let uvs = if elem.coords.len() == vcount * 2 {

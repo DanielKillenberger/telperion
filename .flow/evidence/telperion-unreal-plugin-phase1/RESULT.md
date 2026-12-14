@@ -20,12 +20,29 @@ Always-physical limb dynamics (`R1`–`R3`), zero-panic C99 native FFI (`crates/
 ## R4–R5: Native C99 ABI & C++17 Verification Harness (measured)
 
 - **Header & ABI check:** `gcc -std=c99 -Wall -Wextra -Werror -pedantic -fsyntax-only` and `g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsyntax-only` pass cleanly on `crates/telperion-ffi/include/telperion.h`. `nm -D` confirms exact 1:1 match of all 42 declared and exported symbols in `target/ci/libtelperion_ffi.so` (including `telperion_wind_limb_sample`, `telperion_wind_isolate_limbs`, and `telperion_wind_pick_limb`). All pointer-taking `extern "C"` functions are `pub unsafe extern "C" fn` with `# Safety` contracts, `telperion_params_blend` decodes both inputs before writing output (in-place alias safe), `TelperionCutRegion` carries exact `TELPERION_CUT_PLANES` half-spaces verbatim (preserving core parent/trunk exclusion planes), `TelperionLimbDamage` exposes `notch_dir`, and wood UVs convert azimuth radians to normalized circumference turns `[0, 1]`.
-- **Rust FFI suite (`cargo test --profile ci -p telperion-ffi`):** 4/4 passed (460-float round-trip across all 8 catalogue presets, in-place blend aliasing test, wood UV turn range check, null-pointer/error handling, `BranchSever` cut + regrowth, `TrunkFell` cut + rooted stump mesh rebuild, and the exact S16 seed-42 age-14 oak limb-11 C ABI exclusion-plane regression preserving `> 90%` leaf area + `notch_dir` + `telperion_wind_isolate_limbs`).
-- **Compiled C++17 smoke harness (`g++ -std=c++17 -Wall -Wextra -Werror ... && ./target/ci/ffi_smoke`):**
-  - `[1/4] Growth & Mesh OK: age=14, wood_verts=25292, leaves=5428, capsules=21`
-  - `[2/4] Chopping & Regrowth OK: hit1_shudder=30.08 deg, hit2_bend=24.35 vs intact=8.30 deg, severed_limbs=60, leaf_area 22.64 -> 33.03 m^2`
-  - `[3/4] Matched-Control Terrain & Impact OK: ground_bend=6.07 vs ctrl=0.95 deg (world_up_lift=+3.553 m, clearance=2.7612 vs -0.6826 m), impact_whip=7.01 vs ctrl=1.64 deg (downward_whip=-0.115 m, rebounded to 0.23 deg)`
-  - `[4/4] Teardown OK. All C++ FFI smoke assertions PASSED.`
+- **Rust FFI suite (`cargo test --profile ci -p telperion-ffi`):** 5/5 passed (460-float round-trip across all shipped presets, in-place blend aliasing test, wood UV turn range check, null-pointer/error handling, `BranchSever` cut + regrowth, `TrunkFell` cut + rooted stump mesh rebuild, S16 seed-42 age-14 oak limb-11 C ABI exclusion-plane regression preserving `> 90%` leaf area + `notch_dir` + `telperion_wind_isolate_limbs`, and `f64` `OwnedElement` normal precision aligning 100% of leaf and flower organ triangles including tiny cherry petals/stamens).
+- **Compiled C++17 smoke harness (`g++ -std=c++17 -O2 -Wall -Wextra -Werror ... && ./target/release/ffi_smoke`):**
+  - `[1/6] Growth & Mesh OK: age=14, wood_verts=25292, leaves=5428, capsules=21`
+  - `[2/6] Chopping & Regrowth OK: hit1_shudder=30.08 deg, hit2_bend=24.35 vs intact=8.30 deg, severed_limbs=60, leaf_area 22.64 -> 33.03 m^2`
+  - `[3/6] Matched-Control Terrain & Impact OK: ground_bend=6.07 vs ctrl=0.95 deg (world_up_lift=+3.553 m, clearance=2.7612 vs -0.6826 m), impact_whip=7.01 vs ctrl=1.64 deg (downward_whip=-0.115 m, rebounded to 0.23 deg)`
+  - `[4/6] UE5 Winding & Bitangent Handedness OK: oak wood/leaf + cherry wood/leaf/organ 100% outward`
+  - `[5/6] Age-35 Oak O(N_limbs) GPU Pose Pack OK: verts=158232, leaves=25125, limbs=384 (512x3 tex), avg=0.0808 ms/frame (< 0.5 ms), max_tip_err=0.00013 cm`
+  - `[6/6] Teardown OK. All C++ FFI smoke assertions PASSED.`
+
+## Live UE 5.9 Sandbox Bug Fixes (Winding & O(N_limbs) GPU Deformation)
+
+- **Bug 1 (Double-flipped wood & leaf winding + inverted bitangent handedness):**
+  - Removed the redundant `(i0, i2, i1)` index swap in `UTelperionTreeComponent::PopulateVisualComponentsFromMesh` (`WoodIndices`) and `CreateRuntimeStaticMesh` (`FMeshDescription` for leaves & flowers): `TelperionCoords::PositionToUE` has `det(M) = -1`, which already converts right-handed CCW outward faces into Unreal's left-handed CW front faces (`dot((B_ue - A_ue) x (C_ue - A_ue), N_ue) < 0`, verified against UE 5.9 `UKismetProceduralMeshLibrary::GenerateBoxMesh`).
+  - Fixed `WoodTangents` bitangent sign (`bFlipBitangent = Wood.tangents[i * 4 + 3] > 0.0f`) to account for the `det(M) = -1` cross-product sign flip matching UE 5.9 `LocalVertexFactory.ush`.
+  - Upgraded `OwnedElement::from_element` normal accumulation in `crates/telperion-ffi/src/mesh.rs` to `f64` with `1e-12` normalization threshold so tiny flower petals/stamens (`yoshino-cherry` `OrganElem`) keep true outward normals (256/256 outward vs 208/256 before).
+- **Bug 2 (O(N_vertices + N_leaves) CPU FPS collapse -> O(N_limbs) GPU LimbPoseTex WPO):**
+  - Replaced per-frame CPU `UpdateMeshSection_LinearColor` and `BatchUpdateInstancesTransforms` loops with an `O(N_limbs)` dynamic `UTexture2D` (`PF_A32B32G32R32F`, `NextPow2(PoseCount) x 3` rows: `RestPivotUE`, `DeformedPivotUE`, `DeltaQuatUE`) updated via render-thread-safe `UpdateTextureRegions`.
+  - Static wood vertices (`WoodUV1.y = LimbId`) and static leaf/flower instances (`NumCustomDataFloats = 4`: `(LimbId, RestPivotUE.X, RestPivotUE.Y, RestPivotUE.Z)`) upload once on build; `GetLimbPoseTexture()` and `GetLimbPoseTextureWidth()` are exposed and bound automatically as `LimbPoseTex` / `LimbPoseTexWidth` (+ `FoliageBaseColor`) on component MIDs.
+  - Added cached built-in Editor default GPU-WPO materials (`TelperionDefaultMaterials.h/.cpp`: vertex-color bark + two-sided subsurface foliage/flowers) so `ATelperionTreeActor` visibly sways/shudders out of the box with zero manual material setup, while gating legacy CPU deformation behind opt-in `bUseCpuPoseFallback = false`.
+  - Filtered `LimbCapsules` to structural limbs (`radius >= 1.5 cm`, capped to top 64, sapling fallback), epsilon-gated capsule transform updates (`1 mm` / `0.001` quat), throttled calm-standing `GatherActorContacts` & `GatherTerrainGroundPlanes` (staggered every 4 frames when calm; every frame when dynamic, struck, or contacting), and documented `r.GenerateMeshDistanceFields=True` in `docs/unreal-plugin.md`.
+- **UE 5.9 `RunUAT.sh BuildPlugin` & relocated `ldd` proof (post-fix):**
+  - Clean-env (`env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH`) `RunUAT.sh BuildPlugin -TargetPlatforms=Linux -Rocket` succeeded with **0 errors and 0 warnings** (`ExitCode=0`, Clang 20.1.8) across `UnrealEditor Linux Development`, `UnrealGame Linux Development`, and `UnrealGame Linux Shipping`.
+  - Relocated package verified: `ldd libUnrealEditor-TelperionRuntime.so` resolves `libtelperion_ffi.so` directly inside the relocated `Binaries/Linux/` via `${ORIGIN}` with zero host/checkout RPATH leaks.
 
 ## R6–R7: Unreal Engine 5.4–5.9 Plugin, Guide & swissALTI3D Utility
 

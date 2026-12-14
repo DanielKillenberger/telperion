@@ -566,3 +566,75 @@ fn c_abi_preserves_cut_exclusion_planes_notch_dir_and_detached_isolation() {
         telperion_session_free(session);
     }
 }
+
+#[test]
+fn element_normals_align_with_winding_including_small_flower_organs() {
+    let n = telperion_param_count();
+    let mut params = vec![0.0f32; n as usize];
+    let cherry = CString::new("yoshino-cherry").unwrap();
+    unsafe {
+        assert_eq!(
+            telperion_preset_params_by_id(cherry.as_ptr(), params.as_mut_ptr(), n),
+            TelperionStatus::Ok
+        );
+        let mut session: *mut TelperionSession = ptr::null_mut();
+        assert_eq!(
+            telperion_session_create(params.as_ptr(), n, 42, 16, &mut session),
+            TelperionStatus::Ok
+        );
+        let mut age = 0u32;
+        assert_eq!(
+            telperion_session_step_year(session, 14, &mut age),
+            TelperionStatus::Ok
+        );
+        let mut mesh: *mut TelperionMesh = ptr::null_mut();
+        assert_eq!(
+            telperion_session_build_mesh(session, 13.25, 0.0, 1.0, 0, &mut mesh),
+            TelperionStatus::Ok
+        );
+
+        let mut leaf = std::mem::zeroed::<TelperionElementView>();
+        let mut organ = std::mem::zeroed::<TelperionElementView>();
+        assert_eq!(
+            telperion_mesh_leaf_element(mesh, &mut leaf),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_mesh_organ_element(mesh, &mut organ),
+            TelperionStatus::Ok
+        );
+        assert!(leaf.index_count >= 3 && organ.index_count >= 3);
+
+        for view in [leaf, organ] {
+            let pos = std::slice::from_raw_parts(view.positions, (view.vertex_count * 3) as usize);
+            let norm = std::slice::from_raw_parts(view.normals, (view.vertex_count * 3) as usize);
+            let idx = std::slice::from_raw_parts(view.indices, view.index_count as usize);
+            for tri in idx.chunks_exact(3) {
+                let [i0, i1, i2] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+                let a = [pos[i0 * 3], pos[i0 * 3 + 1], pos[i0 * 3 + 2]];
+                let b = [pos[i1 * 3], pos[i1 * 3 + 1], pos[i1 * 3 + 2]];
+                let c = [pos[i2 * 3], pos[i2 * 3 + 1], pos[i2 * 3 + 2]];
+                let e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+                let e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+                let cr = [
+                    e1[1] * e2[2] - e1[2] * e2[1],
+                    e1[2] * e2[0] - e1[0] * e2[2],
+                    e1[0] * e2[1] - e1[1] * e2[0],
+                ];
+                let nsum = [
+                    norm[i0 * 3] + norm[i1 * 3] + norm[i2 * 3],
+                    norm[i0 * 3 + 1] + norm[i1 * 3 + 1] + norm[i2 * 3 + 1],
+                    norm[i0 * 3 + 2] + norm[i1 * 3 + 2] + norm[i2 * 3 + 2],
+                ];
+                let dot = cr[0] * nsum[0] + cr[1] * nsum[1] + cr[2] * nsum[2];
+                assert!(
+                    dot > 0.0,
+                    "element triangle winding must align with its normals (dot={dot})"
+                );
+            }
+        }
+
+        telperion_mesh_free(mesh);
+        telperion_session_free(session);
+    }
+}

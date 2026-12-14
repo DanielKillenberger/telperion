@@ -2,6 +2,7 @@
 #include "HAL/PlatformProcess.h"
 #include "Interfaces/IPluginManager.h"
 #include "Misc/Paths.h"
+#include "TelperionDefaultMaterials.h"
 
 extern "C" {
 #include "telperion.h"
@@ -37,6 +38,7 @@ void FTelperionRuntimeModule::StartupModule()
 
 void FTelperionRuntimeModule::ShutdownModule()
 {
+    FTelperionDefaultMaterials::Shutdown();
     if (LibraryHandle != nullptr)
     {
         FPlatformProcess::FreeDllHandle(LibraryHandle);
