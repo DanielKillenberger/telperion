@@ -52,7 +52,7 @@ fn finished_in(
     let mut hdr = Hdr::new(&gpu, output);
     hdr.ready(&gpu, SIZE, grade);
     let frame = Frame::from_surface(&gpu, output, "post test", SIZE);
-    let fill = fill_pipeline(&gpu);
+    let fill = fill_pipeline(&gpu, FORMAT, 1, !0);
     let mut encoder = gpu.encoder(&wgpu::CommandEncoderDescriptor::default());
     {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -92,8 +92,14 @@ fn finished_in(
 }
 
 /// One triangle over the target that writes the pass's blend constant, so a
-/// scissor and a constant fill any patch with any radiance.
-fn fill_pipeline(gpu: &Gpu) -> wgpu::RenderPipeline {
+/// scissor and a constant fill any patch with any radiance, at the samples
+/// of each pixel that `mask` names.
+fn fill_pipeline(
+    gpu: &Gpu,
+    format: wgpu::TextureFormat,
+    samples: u32,
+    mask: u64,
+) -> wgpu::RenderPipeline {
     let source =
         "@vertex fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
             return vec4<f32>(f32((i << 1u) & 2u) * 2.0 - 1.0, f32(i & 2u) * 2.0 - 1.0, 0.0, 1.0);
@@ -117,13 +123,17 @@ fn fill_pipeline(gpu: &Gpu) -> wgpu::RenderPipeline {
             },
             primitive: Default::default(),
             depth_stencil: None,
-            multisample: Default::default(),
+            multisample: wgpu::MultisampleState {
+                count: samples,
+                mask,
+                alpha_to_coverage_enabled: false,
+            },
             fragment: Some(wgpu::FragmentState {
                 module: &module,
                 entry_point: Some("fragment"),
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
-                    format: FORMAT,
+                    format,
                     blend: Some(wgpu::BlendState {
                         color: constant,
                         alpha: constant,
@@ -255,6 +265,99 @@ fn the_clay_room_leaves_the_picture_exactly_as_it_was_drawn() {
             drawn[16][channel].abs_diff(level) <= 1,
             "clay on a plain target: {:?}",
             drawn[16]
+        );
+    }
+}
+
+/// One constant over the whole of `view`, through `fill`.
+fn filled(
+    encoder: &mut wgpu::CommandEncoder,
+    fill: &wgpu::RenderPipeline,
+    view: &wgpu::TextureView,
+    resolve_target: Option<&wgpu::TextureView>,
+    load: wgpu::LoadOp<wgpu::Color>,
+    value: f64,
+) {
+    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("post test fill"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view,
+            depth_slice: None,
+            resolve_target,
+            ops: wgpu::Operations {
+                load,
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    });
+    pass.set_pipeline(fill);
+    pass.set_blend_constant(wgpu::Color {
+        r: value,
+        g: value,
+        b: value,
+        a: 1.0,
+    });
+    pass.draw(0..3, 0..1);
+}
+
+/// Along a silhouette a pixel holds the tree at some samples and what is
+/// behind it at the rest, and an overlay covers some of them. The composite
+/// under an overlay hands on each sample as the scene drew it: white at two
+/// samples of every pixel, then a black overlay over those same two, leaves
+/// black. Handed the pixel's mean instead, the two samples the overlay
+/// missed would each still hold half the white.
+#[test]
+fn an_overlay_is_drawn_over_the_scenes_own_samples() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let output = output(&gpu, crate::STILL_FORMAT, pass::MULTISAMPLE);
+    if output.samples == 1 {
+        return;
+    }
+    let two = 0b0011;
+    let clay = Grade {
+        exact: true,
+        cinema: false,
+    };
+    for grade in [clay, Grade::default()] {
+        let mut hdr = Hdr::new(&gpu, output);
+        hdr.ready(&gpu, SIZE, grade);
+        let frame = Frame::from_surface(&gpu, output, "post test", SIZE);
+        let target = frame.target();
+        let scene = fill_pipeline(&gpu, FORMAT, output.samples, two);
+        let overlay = fill_pipeline(&gpu, output.format, output.samples, two);
+        let mut encoder = gpu.encoder(&wgpu::CommandEncoderDescriptor::default());
+        let black = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
+        filled(
+            &mut encoder,
+            &scene,
+            hdr.scene(target.depth).colour,
+            None,
+            black,
+            1.0,
+        );
+        hdr.present(&mut encoder, target, true, None);
+        filled(
+            &mut encoder,
+            &overlay,
+            target.colour,
+            target.resolve,
+            wgpu::LoadOp::Load,
+            0.0,
+        );
+        gpu.submit([encoder.finish()]);
+        let still = readback(&gpu, &frame, SIZE.0, SIZE.1, Default::default()).expect("a still");
+        let brightest = still.rgba.chunks(4).map(|p| p[0]).max();
+        assert_eq!(
+            brightest,
+            Some(0),
+            "exact {}: the overlay met the scene's own samples",
+            grade.exact
         );
     }
 }

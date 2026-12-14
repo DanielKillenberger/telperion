@@ -974,9 +974,11 @@ impl Renderer {
         let vegetation = {
             // The last pass over the float picture, and so the one that
             // resolves its samples; the first of a pair keeps them for the
-            // second to draw over.
+            // second to draw over, and a frame with an overlay keeps them
+            // for the composite under it.
             let picture = match layer {
                 Layer::First(_) => picture.kept(),
+                _ if overlay => picture.kept(),
                 _ => picture,
             };
             let mut pass = pass(&mut encoder, "vegetation", picture, None, vegetation_start);

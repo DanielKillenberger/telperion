@@ -7,9 +7,8 @@
 //! and a forest are toned by the same curve. The clay room passes through
 //! exact, and an overlay is drawn after it, over the toned picture.
 use crate::{
-    buffer::Owned,
     device::Gpu,
-    pass::{self, attachment, Surface, Target},
+    pass::{self, Surface, Target},
     scene::DEPTH_FORMAT,
     shaders,
 };
@@ -52,20 +51,6 @@ pub(crate) fn output(gpu: &Gpu, format: wgpu::TextureFormat, samples: u32) -> Su
     }
 }
 
-/// The float picture and the two glow textures for one frame size, with the
-/// four passes' groups bound over them.
-struct Targets {
-    size: (u32, u32),
-    grade: Grade,
-    /// The multisampled colour the scene's passes write, at more than one
-    /// sample; the picture is what they resolve into.
-    samples: Option<wgpu::TextureView>,
-    picture: wgpu::TextureView,
-    glow: [wgpu::TextureView; 2],
-    params: [Owned; 4],
-    groups: [wgpu::BindGroup; 4],
-}
-
 /// The quarter size the glow is gathered at.
 pub(crate) fn glow_size((w, h): (u32, u32)) -> (u32, u32) {
     ((w / 4).max(1), (h / 4).max(1))
@@ -81,8 +66,10 @@ pub(crate) struct Hdr {
     /// Into the caller's single-sample picture.
     composite: wgpu::RenderPipeline,
     /// Into the caller's multisampled colour, which an overlay then draws
-    /// over and resolves; none at one sample, where the picture is it.
-    under_overlay: Option<wgpu::RenderPipeline>,
+    /// over and resolves: a sample at a time from the scene's own samples,
+    /// so the overlay meets at each what stands there. None at one sample,
+    /// where the picture is it.
+    under_overlay: Option<(wgpu::BindGroupLayout, wgpu::RenderPipeline)>,
     targets: Option<Targets>,
 }
 
@@ -100,6 +87,11 @@ impl Hdr {
             view_dimension: wgpu::TextureViewDimension::D2,
             multisampled: false,
         };
+        let block = wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        };
         let layout = gpu
             .device
             .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -111,24 +103,42 @@ impl Hdr {
                         2,
                         wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     ),
-                    entry(
-                        3,
-                        wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                    ),
+                    entry(3, block),
                 ],
             });
-        let pipeline_layout = gpu
-            .device
-            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("hdr post"),
-                bind_group_layouts: &[Some(&layout)],
-                immediate_size: 0,
-            });
-        let make = |fragment: &str, target: Surface, label: &'static str| {
+        // The glow, the sampler and the block as above, and the scene's
+        // samples where the picture was.
+        let samples = wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: false },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: true,
+        };
+        let layered = (output.samples > 1).then(|| {
+            gpu.device
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("hdr post under overlay"),
+                    entries: &[
+                        entry(1, picture),
+                        entry(
+                            2,
+                            wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        ),
+                        entry(3, block),
+                        entry(4, samples),
+                    ],
+                })
+        });
+        let make = |group: &wgpu::BindGroupLayout,
+                    fragment: &str,
+                    target: Surface,
+                    label: &'static str| {
+            let pipeline_layout =
+                gpu.device
+                    .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                        label: Some(label),
+                        bind_group_layouts: &[Some(group)],
+                        immediate_size: 0,
+                    });
             gpu.device
                 .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some(label),
@@ -172,11 +182,18 @@ impl Hdr {
             ..Default::default()
         });
         Self {
-            extract: make("extract", glow, "hdr glow extract"),
-            blur: make("blur", glow, "hdr glow blur"),
-            composite: make("composite", flat, "hdr composite"),
-            under_overlay: (output.samples > 1)
-                .then(|| make("composite", output, "hdr composite under overlay")),
+            extract: make(&layout, "extract", glow, "hdr glow extract"),
+            blur: make(&layout, "blur", glow, "hdr glow blur"),
+            composite: make(&layout, "composite", flat, "hdr composite"),
+            under_overlay: layered.map(|group| {
+                let pipeline = make(
+                    &group,
+                    "composite_samples",
+                    output,
+                    "hdr composite under overlay",
+                );
+                (group, pipeline)
+            }),
             output,
             layout,
             sampler,
@@ -209,7 +226,7 @@ impl Hdr {
     pub(crate) fn ready(&mut self, gpu: &Gpu, size: (u32, u32), grade: Grade) {
         let size = (size.0.max(1), size.1.max(1));
         if self.targets.as_ref().is_none_or(|t| t.size != size) {
-            self.targets = Some(self.targets_of(gpu, size, grade));
+            self.targets = Some(Targets::new(self, gpu, size, grade));
         }
         let targets = self.targets.as_mut().expect("made above");
         if targets.grade != grade {
@@ -219,92 +236,6 @@ impl Hdr {
                 gpu.queue
                     .write_buffer(buffer, 0, bytemuck::cast_slice(&words));
             }
-        }
-    }
-
-    fn targets_of(&self, gpu: &Gpu, size: (u32, u32), grade: Grade) -> Targets {
-        let small = glow_size(size);
-        let sampled = |label: &str, size: (u32, u32)| {
-            gpu.device
-                .create_texture(&wgpu::TextureDescriptor {
-                    label: Some(label),
-                    size: wgpu::Extent3d {
-                        width: size.0,
-                        height: size.1,
-                        depth_or_array_layers: 1,
-                    },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: wgpu::TextureDimension::D2,
-                    format: FORMAT,
-                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                        | wgpu::TextureUsages::TEXTURE_BINDING,
-                    view_formats: &[],
-                })
-                .create_view(&Default::default())
-        };
-        let picture = sampled("hdr picture", size);
-        let glow = [sampled("hdr glow a", small), sampled("hdr glow b", small)];
-        let samples = (self.output.samples > 1).then(|| {
-            attachment(gpu, "hdr samples", FORMAT, size, self.output.samples)
-                .create_view(&Default::default())
-        });
-        let params: [Owned; 4] = std::array::from_fn(|step| {
-            let buffer = Owned::create(
-                gpu,
-                &wgpu::BufferDescriptor {
-                    label: Some("hdr post params"),
-                    size: 48,
-                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                },
-            );
-            let words = self::params(size, step, grade);
-            gpu.queue
-                .write_buffer(&buffer, 0, bytemuck::cast_slice(&words));
-            buffer
-        });
-        // Extract reads the picture, each blur the other glow, and the
-        // composite the picture with the finished glow.
-        let sources = [
-            (&picture, &picture),
-            (&glow[0], &glow[0]),
-            (&glow[1], &glow[1]),
-            (&picture, &glow[0]),
-        ];
-        let groups = std::array::from_fn(|step| {
-            let (first, second) = sources[step];
-            gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("hdr post"),
-                layout: &self.layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(first),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(second),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::Sampler(&self.sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: params[step].as_entire_binding(),
-                    },
-                ],
-            })
-        });
-        Targets {
-            size,
-            grade,
-            samples,
-            picture,
-            glow,
-            params,
-            groups,
         }
     }
 
@@ -331,9 +262,9 @@ impl Hdr {
 
     /// Records the four passes: extract, blur across, blur down, and the
     /// toned composite. The composite lands in the caller's picture, the
-    /// frame's last pass; with `overlay`, or where the caller kept its
-    /// samples unresolved, it lands in the caller's colour instead, for a
-    /// pass after it to draw over and resolve. `end` closes a timed frame's
+    /// frame's last pass. With `overlay` it lands in the caller's colour
+    /// instead, a sample at a time from the samples the scene's last pass
+    /// kept (`Target::kept`), for a pass after it to draw over and resolve. `end` closes a timed frame's
     /// vegetation pair on the composite.
     pub(crate) fn present(
         &self,
@@ -346,10 +277,19 @@ impl Hdr {
             .targets
             .as_ref()
             .expect("`ready` stands the picture up");
-        let (out, composite) = match (target.resolve.filter(|_| !overlay), &self.under_overlay) {
-            (Some(picture), _) => (picture, &self.composite),
-            (None, Some(layered)) => (target.colour, layered),
-            (None, None) => (target.colour, &self.composite),
+        let flat = (&self.composite, &targets.groups[3]);
+        let layered = self.under_overlay.as_ref().zip(targets.layered.as_ref());
+        let (out, (composite, group)) = match (layered.filter(|_| overlay), target.resolve) {
+            (Some(((_, layered), group)), _) => {
+                // The scene kept its samples for this composite, so the
+                // picture the glow is gathered from is resolved here.
+                if let (Some(samples), false) = (&targets.samples, targets.grade.exact) {
+                    resolve(encoder, samples, &targets.picture);
+                }
+                (target.colour, (layered, group))
+            }
+            (None, Some(picture)) => (picture, flat),
+            (None, None) => (target.colour, flat),
         };
         let steps = [
             ("hdr glow extract", &targets.glow[0], &self.extract),
@@ -381,7 +321,12 @@ impl Hdr {
                 multiview_mask: None,
             });
             pass.set_pipeline(pipeline);
-            pass.set_bind_group(0, &targets.groups[step], &[]);
+            let group = if step == last {
+                group
+            } else {
+                &targets.groups[step]
+            };
+            pass.set_bind_group(0, group, &[]);
             pass.draw(0..3, 0..1);
         }
     }
@@ -402,38 +347,31 @@ impl Hdr {
     }
 }
 
-/// One pass's uniform block (`PostParams`): the texel it steps by and the
-/// way it blurs, the light the glow is gathered with, and the grade.
-fn params(size: (u32, u32), step: usize, grade: Grade) -> [f32; 12] {
-    let inverse = |(w, h): (u32, u32)| [1.0 / w as f32, 1.0 / h as f32];
-    let small = inverse(glow_size(size));
-    let (texel, along) = match step {
-        1 => (small, [1.0, 0.0]),
-        2 => (small, [0.0, 1.0]),
-        _ => (inverse(size), [0.0, 0.0]),
-    };
-    let strength = if grade.cinema {
-        CINEMA_STRENGTH
-    } else {
-        STRENGTH
-    };
-    let on = |flag: bool| f32::from(u8::from(flag));
-    let cinema = on(grade.cinema);
-    [
-        texel[0],
-        texel[1],
-        along[0],
-        along[1],
-        EXPOSURE,
-        THRESHOLD,
-        KNEE,
-        strength,
-        on(!grade.exact),
-        CINEMA_VIGNETTE * cinema,
-        cinema,
-        0.0,
-    ]
+/// Resolves `samples` into `picture` and keeps both: a pass that draws nothing.
+fn resolve(
+    encoder: &mut wgpu::CommandEncoder,
+    samples: &wgpu::TextureView,
+    picture: &wgpu::TextureView,
+) {
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("hdr resolve"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: samples,
+            depth_slice: None,
+            resolve_target: Some(picture),
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Load,
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    });
 }
 
+mod targets;
 #[cfg(test)]
 mod tests;
+use targets::{params, Targets};

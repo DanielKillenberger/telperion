@@ -42,7 +42,7 @@ Memory: the float picture is 8 bytes a texel at each sample count plus two quart
 
 ## Checks
 
-- `cargo nextest run --cargo-profile ci --profile gate -p telperion-render`, after review round 1: 474 run, 474 passed, 16 skipped. Before the round it was 471 of 472: `prefix_lod::crown_coverage_is_preserved_across_prefixes` (European beech at prefix 0.06) failed at ratio 1.522 against a bound of 1.5, and fails on the base commit too, built in its own checkout and target directory, at 1.511. The test is not changed here. It measures the crown from drawn pixels, so it moves with the light, and it sits that close to its bound: since round 1 it passes, three runs of three.
+- `cargo nextest run --cargo-profile ci --profile gate -p telperion-render`, after review round 2: 475 run, 475 passed, 16 skipped. Before the round it was 471 of 472: `prefix_lod::crown_coverage_is_preserved_across_prefixes` (European beech at prefix 0.06) failed at ratio 1.522 against a bound of 1.5, and fails on the base commit too, built in its own checkout and target directory, at 1.511. The test is not changed here. It measures the crown from drawn pixels, so it moves with the light, and it sits that close to its bound: since round 1 it passes, in every run made (five).
 - `generation_limit_guard` 2 passed; `compile_size` 2 passed; `cargo fmt --all --check` clean.
 - `npm run build`, `node scripts/artifact-budgets.mjs`, `npm run typecheck` clean; `npm test` 539 passed in 52 files; `npm run test:bindings` passed.
 - `scripts/gate.py --full` was not run, by the parent's instruction; CI runs the full suite.
@@ -51,5 +51,5 @@ Memory: the float picture is 8 bytes a texel at each sample count plus two quart
 
 MergeFoundry's session browser offers `navigator.gpu` and no adapter, so the pages were proven with headless Chromium on the Vulkan adapter.
 
-- `landscape.html`: `node scripts/test-landscape.mjs` passed at 256 trees. 0 errors, non-blank, moving rAF p50 16.7 ms and p95 16.8 ms, 12 Hero uploads in motion, 3 after the stop.
-- `index.html`: `studio-live.mjs` passed. 0 page or console errors on the lit Japanese maple, with the collider overlay on (188 capsules) and with one obstacle placed and its guide drawn. `npm run test:render` skips headless on this machine (no adapter under its flags), so it proves nothing here.
+- `landscape.html`: `node scripts/test-landscape.mjs` passed at 256 trees, run again after each review round. In the last run: 0 errors, non-blank, moving rAF p50 16.7 ms and p95 16.8 ms, 12 Hero uploads in motion, 4 after the stop.
+- `index.html`: `studio-live.mjs` passed, run again after each review round. 0 page or console errors on the lit Japanese maple, with the collider overlay on (188 capsules) and with one obstacle placed and its guide drawn; both overlays viewed, crisp over the toned tree. `npm run test:render` skips headless on this machine (no adapter under its flags), so it proves nothing here.

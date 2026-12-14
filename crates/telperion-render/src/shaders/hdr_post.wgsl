@@ -18,6 +18,8 @@ struct PostParams {
 @group(0) @binding(1) var glow_tex: texture_2d<f32>;
 @group(0) @binding(2) var post_sampler: sampler;
 @group(0) @binding(3) var<uniform> params: PostParams;
+/// The scene's own samples, which only the composite under an overlay reads.
+@group(0) @binding(4) var samples_tex: texture_multisampled_2d<f32>;
 
 struct PostVarying {
     @builtin(position) clip: vec4<f32>,
@@ -145,17 +147,32 @@ fn cinema(colour: vec3<f32>, amount: f32) -> vec3<f32> {
         * (vec3<f32>(1.0) + vec3<f32>(0.048, 0.011, -0.045) * (warm * middle * amount));
 }
 
-/// The frame with its glow laid over it, tone mapped and graded.
-@fragment
-fn composite(in: PostVarying) -> @location(0) vec4<f32> {
-    let scene = post_source(in.uv);
+/// The scene with its glow laid over it, tone mapped and graded.
+fn finished(scene: vec3<f32>, uv: vec2<f32>) -> vec4<f32> {
     var colour = scene;
     if (params.grade.x > 0.0) {
-        let glow = textureSampleLevel(glow_tex, post_sampler, in.uv, 0.0).rgb;
+        let glow = textureSampleLevel(glow_tex, post_sampler, uv, 0.0).rgb;
         colour = agx((scene + glow * params.light.w) * params.light.x);
         colour = cinema(colour, params.grade.z);
-        let d = in.uv - vec2<f32>(0.5);
+        let d = uv - vec2<f32>(0.5);
         colour *= 1.0 - params.grade.y * 2.0 * dot(d, d);
     }
     return vec4<f32>(colour, 1.0);
+}
+
+/// The frame, from the picture the scene resolved into.
+@fragment
+fn composite(in: PostVarying) -> @location(0) vec4<f32> {
+    return finished(post_source(in.uv), in.uv);
+}
+
+/// The frame a sample at a time, into a multisampled target an overlay is
+/// drawn over before it resolves. Each sample keeps the colour the scene
+/// drew at it, so along a silhouette the overlay blends with the tree where
+/// the tree stands and with what is behind it where it does not, as it did
+/// when the scene was drawn straight into that target.
+@fragment
+fn composite_samples(in: PostVarying, @builtin(sample_index) sample: u32) -> @location(0) vec4<f32> {
+    let scene = textureLoad(samples_tex, vec2<i32>(in.clip.xy), sample).rgb;
+    return finished(scene, in.uv);
 }
