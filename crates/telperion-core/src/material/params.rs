@@ -806,15 +806,15 @@ crate::catalogue::rows! {
             dial: bounded("material_leaf_sheen", "what the leaf's cuticle reflects of the sky \
                 head-on", [0.1, 0.2]),
         },
-        /// How much of the sky one crown radius of leaves takes from a leaf that
-        /// reads it through the mass - the sky over it, behind it and in its
-        /// sheen - so the underside of a crown falls into its own shade. Zero
-        /// sees the sky through the mass.
+        /// How strongly volumetric canopy sky occlusion darkens sheltered leaves
+        /// - the sky over them, behind them and in their sheen - falling back to
+        /// crown-radius attenuation on synthetic crowns without volumetric
+        /// `sky_visibility`. Zero sees the sky through the mass.
         pub crown_shade: f64 = "crownShade" "-" Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 214,
             check: input(Site::Material, 40, "leaf crown shade"),
-            dial: bounded("material_crown_shade", "how much of the sky one crown radius of \
-                leaves takes from a leaf", [0.15, 0.3]),
+            dial: bounded("material_crown_shade", "how strongly canopy sky occlusion darkens \
+                sheltered leaves", [0.15, 0.3]),
         },
         /// Smooth bark's lichen: the size in metres of the cells its patches are
         /// scattered over. Zero leaves no patch anywhere.

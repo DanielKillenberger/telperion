@@ -975,7 +975,7 @@
     "path": "crates/telperion-core/src/pipeline/surface/encode.rs",
     "site": ". clamp ( - 1 . 0 , 1 . 0 )",
     "classification": "numeric",
-    "reason": "An octahedral component of a unit vector lies in [-1, 1]; the clamp only guards rounding before it is quantised (24 bits for the curve's frame, 16 for the wood's normals). It does not limit generated populations."
+    "reason": "An octahedral component of a unit vector lies in [-1, 1]; the clamp only guards rounding before it is quantised (23 bits for the curve's frame with 5-bit split sky_visibility, 16 for the wood's normals). It does not limit generated populations."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/encode.rs",

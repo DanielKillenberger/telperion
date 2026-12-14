@@ -18,7 +18,7 @@ Replace Telperion's coarse single-ellipsoid crown self-shadowing (`through_crown
   5. Deterministic unit tests verify: (a) interior crown leaves have strictly lower mean `sky_visibility` than outer upper-shell leaves on mature broadleaf and conifer presets; (b) sheltered interior boughs under the crown have strictly lower `sky_visibility` than exposed outer/upper tips; (c) placing an overhead `Occluder` measurably reduces `sky_visibility` beneath it.
 
 - **R2 — Optical-Area-Conserving Sun-vs-Shade Leaf Allometry:**
-  1. In `crates/telperion-core/src/pipeline/grow/foliage_pack.rs`, modulate individual leaf/spray scale gently by local `sky_visibility` (tighter sun-leaves on exposed outer/upper tips, broader shade-leaves in sheltered interior, `~0.88x–1.12x`), normalized crown-wide by area-weighted quadratic mean so total modeled optical leaf area stays conserved within `< 2%` of baseline and remains invariant to `Detail::foliage_prefix`.
+  1. In `crates/telperion-core/src/pipeline/grow/foliage_pack.rs`, modulate individual leaf/spray scale gently by local `sky_visibility` (tighter sun-leaves on exposed outer/upper tips, broader shade-leaves in sheltered interior, `~0.90x–1.10x`, clamped `0.88x–1.12x`), normalized crown-wide by area-weighted quadratic mean so total modeled optical leaf area stays conserved within `< 2%` of baseline and remains invariant to `Detail::foliage_prefix`.
   2. Zero species branches; deterministic unit test verifies exposed outer leaves have strictly smaller mean scale than sheltered interior leaves while total modeled optical leaf area stays conserved within `< 2%`.
 
 - **R3 — True Volumetric Canopy Depth in `telperion-render` (Studio + Forest):**
@@ -32,7 +32,7 @@ Replace Telperion's coarse single-ellipsoid crown self-shadowing (`through_crown
 
 - **R5 — Proof, Visual Inspection, Review & CI:**
   1. Capture before-vs-after RTX 3080 native Vulkan stills (serialized via `flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~implicit~ WGPU_BACKEND=vulkan`) into `/tmp/telperion-gallery/volumetric-canopy-sky-visibility/` (`*-base.png`, `*-after.png`, plus compact paired `.jpg` sheets in `.flow/evidence/volumetric-canopy-sky-visibility/`) covering Oregon White Oak, Japanese Maple, Norway Spruce, Weeping Willow, an Alcove/Obstacle tree, and the 8-tree Forest Grove across `Daylight`, `Overcast`, `Backlight`, and `Low sun` (plus Studio UI desktop/mobile screenshots).
-  2. Visually inspect every captured PNG via `read_file` before review and record honest findings and `space_hash` lines in `.flow/evidence/volumetric-canopy-sky-visibility/RESULT.md`.
+  2. Visually inspect every captured PNG via `read_file` before review and record honest findings and `generation_digest` lines (the repository's live deterministic digest tool replacing `space_hash`) in `.flow/evidence/volumetric-canopy-sky-visibility/RESULT.md`.
   3. Pass all verification gates (`generation_limit_guard`, `compile_size`, `telperion-core` default and `--no-default-features`, `telperion-render`, `telperion-wasm`, `npm run build`, `node scripts/artifact-budgets.mjs`, `npm run typecheck`, `npm test`) and cross-family review on Main Codex (`gpt-6.3-astra`) to `SHIP` with 0 open findings, then open an unmerged Draft PR.
 
 ## Boundaries
@@ -45,7 +45,7 @@ Replace Telperion's coarse single-ellipsoid crown self-shadowing (`through_crown
 
 ## Decision Context
 
-- **Base branch:** Branched off `feat/path-b-photoreal-lookdev` (`33a5e3617`) per parent instruction so volumetric shading calibrates directly against the neutral AgX + Sky IBL + GTAO baseline (`33a5e3617` as the direct before/after comparison base).
+- **Base branch:** Branched off `feat/path-b-photoreal-lookdev` and rebased cleanly onto `origin/master` (`b47bbc0a9a54f33c182f190c27fb754a489826ae`, squash-merge of PR #234 Neutral AgX + Sky IBL + GTAO baseline) once PR #234 landed.
 - **Zero-bloat wood & curve packing:** `PackedPoint` stays 32 bytes (`POINT_WORDS = 8`) while keeping full 23-bit octahedral frame components (preserving nearly-vertical ring parity at `2 * f32::EPSILON`) and storing 5-bit `sky_visibility` (`0..=31`, step `1/31`) across the 4 spare bits in word 7 (`28..31`) plus bit 31 of non-negative `radius` in word 3. Studio `CurveGpu` ring records use existing unused word 23 and pack `sky_visibility` into bits `24..31` of vertex word 9 (`VERTEX_FLOATS = 10` unchanged); Forest `ForestCurveArena` and `WoodArena` pack `sky_visibility` into bits `16..23` of vertex word 10 (`FOREST_WOOD_VERTEX_FLOATS = 11` unchanged, below bit 31 `FELL_HINGED` and above low 16-bit `local_limb`).
 - **9-ray vs 13-ray sky hemisphere benchmark (measured in `sky_visibility_tests::benchmark_9_ray_vs_13_ray_sky_visibility`):**
   - `oregon-white-oak` (8,820 voxels): 9-ray `0.55 ms`, 13-ray `0.76 ms` (`+0.21 ms`), RMS diff `0.0175`, max diff `0.0793`.

@@ -219,17 +219,17 @@ fn allocate_conifer_spans(
 }
 
 #[cfg(feature = "geometry")]
-const ALLOMETRY_MIN: f64 = 0.86;
+const ALLOMETRY_MIN: f64 = 0.88;
 #[cfg(feature = "geometry")]
-const ALLOMETRY_MAX: f64 = 1.15;
+const ALLOMETRY_MAX: f64 = 1.12;
 
 /// Unnormalized sun-vs-shade leaf scale factor from local volumetric `sky_visibility`:
-/// tighter sun-leaves (`0.88x`) on exposed outer/upper tips (`sky_vis = 1.0`) and
-/// broader shade-leaves (`1.12x`) in sheltered interior (`sky_vis = 0.0`). Zero species branches.
+/// tighter sun-leaves (`0.90x`) on exposed outer/upper tips (`sky_vis = 1.0`) and
+/// broader shade-leaves (`1.10x`) in sheltered interior (`sky_vis = 0.0`). Zero species branches.
 #[cfg(feature = "geometry")]
 #[inline]
 fn raw_shade_allometry(sky_vis: f64) -> f64 {
-    1.12 - 0.24 * sky_vis.clamp(0.0, 1.0)
+    1.10 - 0.20 * sky_vis.clamp(0.0, 1.0)
 }
 
 /// Crown-wide RMS normalization factor for `raw_shade_allometry` so total modeled

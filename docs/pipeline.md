@@ -114,8 +114,8 @@ To grow the trunk itself into its roots rather than attaching roots to a circula
 In the wood curve, root runs carry one free flag bit (`CurveRun::root`, cluster bit 4, record bit `ROOT = 128`, forest segment bit `FLAG_SURFACE_ROOT = 8`): root-flagged rings are exempt from the `y = 0` ground clamp so tips bury cleanly underground, and all emitters recover half-width `a = clamp((r - y) / 0.6, r / 32, r)` and oval load `(r / a)² - 1` from the stored vertical half-height `r = b`. A shaped run's ring is the cell's own (`Section::vertex`). The bark's usual coordinates are `(along, θ)`; for roots, the curve advances `along` by the longer of the centre and dorsal chords through the collar bend while preserving the root's own crisp local normals and longitudinal bark coordinates (no root-side cylindrical warping). Inset stations descend along the primary's own plan and the round section undulates before its phase-dependent descent buries the terminal cap. The standalone wood shader fades branch-socket contact near ground level where a flaring trunk would otherwise produce a dark band. Forks inherit the parent's relative burial so a submerged split cannot sprout a detached bright tip.
 
 On the GPU a point is 32 bytes (`CurvePoint::pack`, `POINT_WORDS`; host decision 8):
-- float32 centre, radius and distance along;
-- the frame's two vectors, octahedral at 24 bits a component.
+- float32 centre, non-negative radius (bit 31 carries the LSB of 5-bit `sky_visibility`) and distance along;
+- the frame's two vectors, octahedral at 23 bits a component, with bits `28..31` of word 7 carrying the top 4 bits of 5-bit volumetric `sky_visibility`.
 
 A ring drawn from a packed point stands within 1e-6 of its run's radius and two float32 units of its position from the exact one. A test measures this for every preset (`curve/tests.rs`).
 

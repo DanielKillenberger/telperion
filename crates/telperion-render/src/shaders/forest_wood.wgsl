@@ -70,7 +70,7 @@ fn forest_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
 }
 
 fn forest_crown_depth(local_pos: vec3<f32>, tree: ForestTreeGpu) -> f32 {
-    if (tree.crown_min_valid.w < 0.5) {
+    if ((u32(tree.crown_min_valid.w + 0.5) & 1u) == 0u) {
         return 0.0;
     }
     let centre = 0.5 * (tree.crown_min_valid.xyz + tree.crown_max_phase.xyz);
@@ -265,7 +265,7 @@ fn vertex(
     out.world = world_pos;
     out.surface = vec3<f32>(coord.x, cos(coord.y), sin(coord.y));
     var wood_depth = 0.0;
-    if (tree.crown_min_valid.w > 1.5) {
+    if ((u32(tree.crown_min_valid.w + 0.5) & 2u) != 0u) {
         wood_depth = (1.0 - wood_sky) * 1.55;
     } else {
         wood_depth = forest_crown_depth(position, tree);

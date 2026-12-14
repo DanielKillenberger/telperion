@@ -491,3 +491,58 @@ fn benchmark_9_ray_vs_13_ray_sky_visibility() {
         assert!(f13.node_count >= f9.node_count);
     }
 }
+
+#[test]
+fn instances_mixed_push_and_push_with_sky_preserve_lockstep() {
+    use crate::foliage::{Instances, Reference};
+    let identity = [
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+    ];
+    let mut a = Instances::new(Reference::default());
+    a.push(&identity);
+    a.push_with_sky(&identity, 42);
+    a.push(&identity);
+    assert_eq!(a.leaves.len(), 3);
+    assert_eq!(a.sky_visibility, vec![255, 42, 255]);
+    a.validate()
+        .expect("mixed push -> push_with_sky -> push validates");
+
+    let mut b = Instances::new(Reference::default());
+    b.push_with_sky(&identity, 17);
+    b.push(&identity);
+    assert_eq!(b.leaves.len(), 2);
+    assert_eq!(b.sky_visibility, vec![17, 255]);
+    b.validate().expect("push_with_sky -> push validates");
+}
+
+#[test]
+fn invalid_external_canopy_refused_without_polluting_committed_drawn_tree() {
+    use crate::{CrownSummary, ExternalCanopy};
+    let mut family = Preset::Ordinary.parameters();
+    family.age = 4.0;
+    let mut session = GrowthSession::begin(family).expect("session");
+    session.grow_to(2.0).expect("grow to 2");
+    let before = session.drawn(2.0).expect("before");
+
+    let invalid = ExternalCanopy::from_world(
+        [0.0; 3],
+        0.0,
+        [2.0, 0.0, 0.0],
+        0.0,
+        CrownSummary {
+            center: [0.0, 0.0, f64::NAN],
+            radius: 1.0,
+            half_height: 1.0,
+            leaf_area: 10.0,
+            extinction_k: 0.5,
+        },
+    );
+    session.set_external_canopies(vec![invalid]);
+    // Must be refused even when target age equals already committed age.
+    assert!(session.grow_to(2.0).is_err());
+    assert!(session.grow_to(3.0).is_err());
+    // Refusal must leave committed state and drawn output intact.
+    let after = session.drawn(2.0).expect("after refusal");
+    assert_eq!(after.curve, before.curve);
+    assert_eq!(after.foliage.instances, before.foliage.instances);
+}

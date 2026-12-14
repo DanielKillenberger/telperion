@@ -231,11 +231,22 @@ pub(super) fn reserve(out: &mut Instances, stations: usize, p: CanopyParams) -> 
 /// The whole crown in one block, exactly the count the prediction reads: the
 /// capacity a finished specimen keeps is then that count, whatever the cull
 /// and the clumping later retain inside it.
-pub(super) fn reserve_all(out: &mut Instances, leaves: usize, p: CanopyParams) -> Result<()> {
+pub(super) fn reserve_all(
+    out: &mut Instances,
+    leaves: usize,
+    p: CanopyParams,
+    with_sky: bool,
+) -> Result<()> {
     budget(out, leaves, p)?;
     out.leaves
         .try_reserve_exact(leaves)
-        .map_err(|_| Error::ResourceLimit("foliage allocation"))
+        .map_err(|_| Error::ResourceLimit("foliage allocation"))?;
+    if with_sky {
+        out.sky_visibility
+            .try_reserve_exact(leaves)
+            .map_err(|_| Error::ResourceLimit("foliage allocation"))?;
+    }
+    Ok(())
 }
 
 /// The leaf's own axis: the radial off the wood, leaned along the shoot by

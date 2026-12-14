@@ -388,7 +388,7 @@ fn build_uniforms(
             m.crown_shade,
             m.lobe_shade,
             0.0,
-            if input.volumetric_sky && view != View::Leaf {
+            if input.volumetric_sky && view == View::Whole {
                 1.0
             } else {
                 0.0

@@ -121,10 +121,13 @@ pub struct WoodExtent {
     pub chunks: usize,
 }
 impl WoodExtent {
-    /// Bytes the four buffers keep, each count times the size of the type
-    /// that holds it. `coords` is counted twice: `normals` is its equal.
+    /// Bytes the five buffers keep, each count times the size of the type
+    /// that holds it. `coords` is counted twice (`normals` is its equal) and
+    /// `sky_visibility` keeps one `u8` per vertex (`coords / 2`).
     pub fn bytes(&self) -> usize {
-        self.positions * size_of::<f32>() + (self.coords * 2 + self.indices) * size_of::<u16>()
+        self.positions * size_of::<f32>()
+            + (self.coords * 2 + self.indices) * size_of::<u16>()
+            + (self.coords / 2) * size_of::<u8>()
     }
 }
 

@@ -12,7 +12,7 @@ use telperion_core::{
 };
 use telperion_render::{
     hero_pose, render, write_png, ForestRenderer, ForestTier, Gpu, Renderer, SceneRow, Still,
-    TierPolicy, TreePlacement, GROUND_REACH, STILL_FORMAT,
+    TierPolicy, TreePlacement, View, GROUND_REACH, STILL_FORMAT,
 };
 
 fn overcast_row() -> SceneRow {
@@ -29,6 +29,42 @@ fn overcast_row() -> SceneRow {
         sky_horizon_green: 0.76,
         sky_horizon_blue: 0.80,
         sky_glow: 0.04,
+        ..SceneRow::default()
+    }
+}
+
+fn backlight_row() -> SceneRow {
+    SceneRow {
+        sun_azimuth: 305.0,
+        sun_elevation: 19.0,
+        sun_red: 3.8,
+        sun_green: 3.4,
+        sun_blue: 2.6,
+        sky_zenith_red: 0.10,
+        sky_zenith_green: 0.21,
+        sky_zenith_blue: 0.54,
+        sky_horizon_red: 0.68,
+        sky_horizon_green: 0.72,
+        sky_horizon_blue: 0.82,
+        sky_glow: 1.2,
+        ..SceneRow::default()
+    }
+}
+
+fn low_sun_row() -> SceneRow {
+    SceneRow {
+        sun_azimuth: 52.0,
+        sun_elevation: 11.0,
+        sun_red: 4.6,
+        sun_green: 2.45,
+        sun_blue: 1.05,
+        sky_zenith_red: 0.09,
+        sky_zenith_green: 0.17,
+        sky_zenith_blue: 0.44,
+        sky_horizon_red: 0.82,
+        sky_horizon_green: 0.62,
+        sky_horizon_blue: 0.44,
+        sky_glow: 1.4,
         ..SceneRow::default()
     }
 }
@@ -168,8 +204,133 @@ fn forest_volumetric_sky_darkens_alcove_tree() {
     );
 }
 
+#[test]
+fn studio_bare_view_is_dormant_to_volumetric_sky_visibility() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let (family, volumetric) = build_alcove_oak();
+    let baseline = strip_sky_visibility(volumetric.clone());
+
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    renderer.set_family(&family);
+    renderer.set_scene(overcast_row());
+    renderer.set_figure(false);
+    renderer.set_view(View::Bare);
+
+    renderer.submit(&baseline).expect("submit baseline");
+    let bounds = renderer.bounds().expect("bounds");
+    let cam = hero_pose(bounds, 1.0, GROUND_REACH);
+    let base_still = render(&mut renderer, &cam, 256, 256).expect("render bare base");
+
+    renderer.submit(&volumetric).expect("submit volumetric");
+    let vol_still = render(&mut renderer, &cam, 256, 256).expect("render bare vol");
+
+    assert_eq!(
+        base_still.rgba, vol_still.rgba,
+        "View::Bare must remain dormant and identical regardless of volumetric sky_visibility"
+    );
+}
+
+#[test]
+fn leafless_obstructed_tree_keeps_volumetric_wood_shading_in_studio_and_forest() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let mut family = Preset::OregonWhiteOak.parameters();
+    family.skeleton.seed = 42;
+    family.age = 12.0;
+    let roof = Occluder {
+        solid: Solid::cuboid(
+            [0.0, 0.0, 0.0],
+            0.0,
+            [0.0, 14.0, 0.0],
+            [14.0, 1.0, 14.0],
+            0.0,
+        ),
+        attenuation: f64::INFINITY,
+    };
+    let mut session = GrowthSession::begin(family.clone()).expect("winter session");
+    session.set_occluders(vec![roof]);
+    session.grow_to(12.0).expect("winter grow");
+    // Draw at winter leafless phase (age - 0.15 => winter dormant leaf_keep == 0).
+    let mut volumetric = session.drawn(11.85).expect("winter drawn");
+    // Ensure foliage is genuinely empty so crown_of() is None.
+    volumetric.foliage.instances.leaves.clear();
+    volumetric.foliage.instances.sky_visibility.clear();
+    let baseline = strip_sky_visibility(volumetric.clone());
+    assert!(
+        volumetric
+            .curve
+            .points
+            .iter()
+            .any(|p| p.sky_visibility < 0.5),
+        "winter wood under roof must carry attenuated volumetric sky_visibility"
+    );
+
+    let cam = hero_pose(volumetric.bounds, 1.0, GROUND_REACH);
+
+    let wood_delta = |base: &Still, vol: &Still| -> (usize, f64, f64) {
+        let mut n = 0usize;
+        let (mut sum_b, mut sum_v) = (0.0, 0.0);
+        for (pb, pv) in base.rgba.chunks_exact(4).zip(vol.rgba.chunks_exact(4)) {
+            let lb =
+                (0.2126 * f64::from(pb[0]) + 0.7152 * f64::from(pb[1]) + 0.0722 * f64::from(pb[2]))
+                    / 255.0;
+            let lv =
+                (0.2126 * f64::from(pv[0]) + 0.7152 * f64::from(pv[1]) + 0.0722 * f64::from(pv[2]))
+                    / 255.0;
+            if (lb - lv).abs() > 0.004 {
+                sum_b += lb;
+                sum_v += lv;
+                n += 1;
+            }
+        }
+        (n, sum_b / (n.max(1) as f64), sum_v / (n.max(1) as f64))
+    };
+
+    // 1. Studio Whole view
+    let mut renderer = Renderer::new(gpu.clone(), STILL_FORMAT);
+    renderer.set_family(&family);
+    renderer.set_scene(overcast_row());
+    renderer.set_figure(false);
+    renderer.set_view(View::Whole);
+    renderer.submit(&baseline).expect("submit winter base");
+    let s_base = render(&mut renderer, &cam, 256, 256).expect("studio winter base");
+    renderer.submit(&volumetric).expect("submit winter vol");
+    let s_vol = render(&mut renderer, &cam, 256, 256).expect("studio winter vol");
+    let (s_n, s_base_luma, s_vol_luma) = wood_delta(&s_base, &s_vol);
+    assert!(
+        s_n >= 100 && s_vol_luma + 0.015 < s_base_luma,
+        "Studio Whole view must keep volumetric wood shading on leafless obstructed tree: changed={s_n}, vol={s_vol_luma:.4}, base={s_base_luma:.4}"
+    );
+
+    // 2. Forest Mid view
+    let render_forest = |gpu: Gpu, mesh: &TreeMesh| -> Still {
+        let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+        forest.set_scene(overcast_row());
+        forest
+            .add_tree(mesh, &family, TreePlacement::new(Vec3::ZERO, 0.0))
+            .expect("add winter tree");
+        forest.set_tier_policy(TierPolicy {
+            forced: Some(ForestTier::Mid),
+            mid_prefix: 1.0,
+            ..Default::default()
+        });
+        forest.render(&cam, 256, 256).expect("forest winter render")
+    };
+    let f_base = render_forest(gpu.clone(), &baseline);
+    let f_vol = render_forest(gpu, &volumetric);
+    let (f_n, f_base_luma, f_vol_luma) = wood_delta(&f_base, &f_vol);
+    assert!(
+        f_n >= 100 && f_vol_luma + 0.015 < f_base_luma,
+        "Forest must keep volumetric wood shading on leafless obstructed tree: changed={f_n}, vol={f_vol_luma:.4}, base={f_base_luma:.4}"
+    );
+}
+
 /// Captures 1280x900 before/after stills of the obstacle-grown alcove oak under
-/// Daylight and Overcast into `/tmp/telperion-gallery/volumetric-canopy-sky-visibility/`.
+/// all 4 lighting rigs plus missing R5 lighting pairs into
+/// `/tmp/telperion-gallery/volumetric-canopy-sky-visibility/`.
 #[test]
 #[ignore = "gallery capture helper"]
 fn capture_alcove_gallery() {
@@ -180,7 +341,7 @@ fn capture_alcove_gallery() {
     let (family, volumetric) = build_alcove_oak();
     let baseline = strip_sky_visibility(volumetric.clone());
 
-    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    let mut renderer = Renderer::new(gpu.clone(), STILL_FORMAT);
     renderer.set_family(&family);
     renderer.set_figure(true);
 
@@ -193,6 +354,8 @@ fn capture_alcove_gallery() {
     for (tag, row) in [
         ("daylight", SceneRow::default()),
         ("overcast", overcast_row()),
+        ("backlight", backlight_row()),
+        ("lowsun", low_sun_row()),
     ] {
         renderer.set_scene(row);
         renderer.submit(&baseline).expect("submit base");
@@ -207,5 +370,141 @@ fn capture_alcove_gallery() {
             &after_still,
         )
         .expect("write after");
+    }
+
+    // Complete remaining lighting rig combinations for Maple, Spruce, and Willow.
+    for (slug, preset, rigs) in [
+        (
+            "maple",
+            Preset::JapaneseMaple,
+            vec![("lowsun", low_sun_row())],
+        ),
+        (
+            "spruce",
+            Preset::NorwaySpruce,
+            vec![("lowsun", low_sun_row())],
+        ),
+        (
+            "willow",
+            Preset::WeepingWillow,
+            vec![("backlight", backlight_row()), ("lowsun", low_sun_row())],
+        ),
+    ] {
+        let fam = preset.parameters();
+        let vol = telperion_core::mesh::drawn(&fam).expect("drawn preset");
+        let base = strip_sky_visibility(vol.clone());
+        renderer.set_family(&fam);
+        renderer.submit(&base).expect("submit base");
+        let b = renderer.bounds().expect("bounds");
+        let c = hero_pose(b, aspect, GROUND_REACH);
+        for (tag, row) in rigs {
+            renderer.set_scene(row);
+            renderer.submit(&base).expect("submit base");
+            let s_base = render(&mut renderer, &c, w, h).expect("render base");
+            write_png(&out_dir.join(format!("{slug}-{tag}-base.png")), &s_base)
+                .expect("write base");
+            renderer.submit(&vol).expect("submit after");
+            let s_after = render(&mut renderer, &c, w, h).expect("render after");
+            write_png(&out_dir.join(format!("{slug}-{tag}-after.png")), &s_after)
+                .expect("write after");
+        }
+    }
+
+    // Also capture 8-tree Forest Grove under Overcast lighting (base vs after)
+    // alongside the existing Daylight establishing pair.
+    let grove_specs = [
+        (
+            Preset::OregonWhiteOak,
+            101,
+            20.0,
+            Vec3::new(-9.0, 0.0, 0.0),
+            0.2,
+        ),
+        (
+            Preset::SilverBirch,
+            102,
+            20.0,
+            Vec3::new(8.5, 0.0, -3.0),
+            -0.6,
+        ),
+        (
+            Preset::EuropeanBeech,
+            103,
+            20.0,
+            Vec3::new(-3.5, 0.0, -10.0),
+            1.1,
+        ),
+        (
+            Preset::NorwaySpruce,
+            104,
+            20.0,
+            Vec3::new(5.0, 0.0, -14.0),
+            -1.4,
+        ),
+        (
+            Preset::OregonWhiteOak,
+            105,
+            19.0,
+            Vec3::new(-12.0, 0.0, -18.0),
+            0.8,
+        ),
+        (
+            Preset::SilverBirch,
+            106,
+            21.0,
+            Vec3::new(11.0, 0.0, -21.0),
+            2.1,
+        ),
+        (
+            Preset::EuropeanBeech,
+            107,
+            19.0,
+            Vec3::new(-2.0, 0.0, -26.0),
+            -0.3,
+        ),
+        (
+            Preset::NorwaySpruce,
+            108,
+            21.0,
+            Vec3::new(4.5, 0.0, -30.0),
+            1.7,
+        ),
+    ];
+    let grove_cam = telperion_render::Camera {
+        position: Vec3::new(0.0, 12.0, 26.0),
+        target: Vec3::new(0.0, 6.0, -12.0),
+        field_of_view: telperion_render::FIELD_OF_VIEW,
+        near: 0.1,
+        far: 400.0,
+    };
+    let mut grove_meshes = Vec::with_capacity(grove_specs.len());
+    for (preset, seed, age, pos, yaw) in grove_specs {
+        let mut fam = preset.parameters();
+        fam.skeleton.seed = seed;
+        fam.age = age;
+        let mesh = telperion_core::mesh::drawn(&fam).expect("grove drawn");
+        grove_meshes.push((fam, mesh, pos, yaw));
+    }
+    for (suffix, strip) in [("base", true), ("after", false)] {
+        let mut forest = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
+        forest.set_scene(overcast_row());
+        for (fam, mesh, pos, yaw) in &grove_meshes {
+            let m = if strip {
+                strip_sky_visibility(mesh.clone())
+            } else {
+                mesh.clone()
+            };
+            forest
+                .add_tree(&m, fam, TreePlacement::new(*pos, *yaw))
+                .expect("add grove tree");
+        }
+        let still = forest
+            .render(&grove_cam, 1280, 720)
+            .expect("render grove overcast");
+        write_png(
+            &out_dir.join(format!("grove-overcast-{suffix}.png")),
+            &still,
+        )
+        .expect("write grove overcast");
     }
 }

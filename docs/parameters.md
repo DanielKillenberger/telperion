@@ -2530,12 +2530,12 @@ The cuticle's reflectance of the sky at normal incidence, rising to the whole sk
 
 ### `/material/crownShade`
 
-How much of the sky one crown radius of leaves takes from a leaf that reads it through the mass - the sky over it, behind it and in its sheen - so the underside of a crown falls into its own shade. Zero sees the sky through the mass.
+How strongly volumetric canopy sky occlusion darkens sheltered leaves - the sky over them, behind them and in their sheen - falling back to crown-radius attenuation on synthetic crowns without volumetric `sky_visibility`. Zero sees the sky through the mass.
 
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 40, as invalid input `leaf crown shade`
-- blend: linear; dial: `material_crown_shade` (how much of the sky one crown radius of leaves takes from a leaf), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; dial: `material_crown_shade` (how strongly canopy sky occlusion darkens sheltered leaves), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/lichenScale`
 

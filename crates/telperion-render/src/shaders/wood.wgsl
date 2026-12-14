@@ -307,9 +307,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let to_eye = normalize(u.eye.xyz - in.world);
     var crown_occ = 0.0;
     if (u.crown_shade.w > 0.5) {
-        if (u.crown_centre.w > 0.5) {
-            crown_occ = clamp(u.bark_colour_detail.w * 1.55 * clamp(1.0 - in.radius_height_sky.z, 0.0, 1.0), 0.0, 0.86);
-        }
+        crown_occ = clamp(u.bark_colour_detail.w * 1.55 * clamp(1.0 - in.radius_height_sky.z, 0.0, 1.0), 0.0, 0.86);
     } else {
         crown_occ = u.bark_colour_detail.w * depth_in_crown(in.world);
     }

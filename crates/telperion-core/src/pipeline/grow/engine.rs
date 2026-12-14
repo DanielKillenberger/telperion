@@ -267,6 +267,9 @@ impl GrowthSession {
         for solid in self.occluders.iter() {
             solid.check(collar)?;
         }
+        for neighbor in &self.external {
+            neighbor.validate()?;
+        }
         if self.pending_creep {
             apply_annual_creep(
                 &mut self.arena,

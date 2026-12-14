@@ -94,10 +94,10 @@ fn compare(
         cosine = cosine.min(v[3] * q[0] + v[4] * q[1] + v[5] * q[2]);
         let limb_word = v[9].to_bits();
         let gpu_sky = (limb_word >> 24) as f32 / 255.0;
+        let cpu_sky = f32::from(cpu.sky_visibility[c]) / 255.0;
         assert!(
-            (gpu_sky - cpu.sky_visibility[c]).abs() <= 0.02,
-            "wood sky_visibility differs at vertex {g}: gpu={gpu_sky:.3}, cpu={:.3}",
-            cpu.sky_visibility[c]
+            (gpu_sky - cpu_sky).abs() <= 0.02,
+            "wood sky_visibility differs at vertex {g}: gpu={gpu_sky:.3}, cpu={cpu_sky:.3}"
         );
         if curve.runs[(limb_word & 0x00FF_FFFF) as usize].root {
             // Check the bark's cylinder coordinates in metres, including

@@ -192,6 +192,9 @@ impl Instances {
     pub fn push(&mut self, m: &[f32; 16]) {
         let leaf = self.reference.pack(m);
         self.leaves.push(leaf);
+        if !self.sky_visibility.is_empty() {
+            self.sky_visibility.push(255);
+        }
         #[cfg(test)]
         if RECORD_UNQUANTISED.with(std::cell::Cell::get) {
             self.unquantised.push(*m);
@@ -199,8 +202,16 @@ impl Instances {
     }
     /// Stores one transform alongside its quantized volumetric `sky_visibility` (`0..=255`).
     pub fn push_with_sky(&mut self, m: &[f32; 16], sky_vis: u8) {
-        self.push(m);
+        if self.sky_visibility.len() < self.leaves.len() {
+            self.sky_visibility.resize(self.leaves.len(), 255);
+        }
+        let leaf = self.reference.pack(m);
+        self.leaves.push(leaf);
         self.sky_visibility.push(sky_vis);
+        #[cfg(test)]
+        if RECORD_UNQUANTISED.with(std::cell::Cell::get) {
+            self.unquantised.push(*m);
+        }
     }
     /// Decoded volumetric sky visibility in `[0, 1]` for instance `index` (`1.0` if absent).
     pub fn sky_visibility_at(&self, index: usize) -> f32 {

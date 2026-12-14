@@ -71,11 +71,14 @@ impl ForestTreeGpu {
                     c.min.x as f32,
                     c.min.y as f32,
                     c.min.z as f32,
-                    if volumetric_sky { 2.0 } else { 1.0 },
+                    if volumetric_sky { 3.0 } else { 1.0 },
                 ],
                 [c.max.x as f32, c.max.y as f32, c.max.z as f32, phase],
             ),
-            None => ([0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, phase]),
+            None => (
+                [0.0, 0.0, 0.0, if volumetric_sky { 2.0 } else { 0.0 }],
+                [0.0, 0.0, 0.0, phase],
+            ),
         };
         Self {
             pos_yaw: [

@@ -83,7 +83,7 @@ pub struct Tessellation {
     pub normals: Vec<f32>,
     pub coords: Vec<f32>,
     pub radii: Vec<f32>,
-    pub sky_visibility: Vec<f32>,
+    pub sky_visibility: Vec<u8>,
     pub indices: Vec<u32>,
     pub ribbons: Vec<u32>,
     pub rings: usize,
@@ -451,7 +451,10 @@ fn push(
     out.normals.extend([n.x as f32, n.y as f32, n.z as f32]);
     out.coords.extend([coord[0] as f32, coord[1] as f32]);
     out.radii.push(radius as f32);
-    out.sky_visibility.push(sky_visibility);
+    out.sky_visibility
+        .push(crate::pipeline::grow::light::quantize_sky_visibility(
+            f64::from(sky_visibility),
+        ));
 }
 
 /// The triangles between two rings of any side counts, walked by angle so

@@ -372,25 +372,30 @@ fn vertex(
     var crown_depth = 0.0;
     var outward_world = vec3<f32>(0.0);
     var overhead = 1.0;
-    if (tree.crown_min_valid.w > 0.5) {
-        let centre = 0.5 * (tree.crown_min_valid.xyz + tree.crown_max_phase.xyz);
-        let radii = max(0.5 * (tree.crown_max_phase.xyz - tree.crown_min_valid.xyz), vec3<f32>(1e-4));
+    let crown_flags = u32(tree.crown_min_valid.w + 0.5);
+    let has_crown = (crown_flags & 1u) != 0u;
+    let has_volumetric = (crown_flags & 2u) != 0u;
+    var centre = vec3<f32>(0.0);
+    var radii = vec3<f32>(1.0);
+    if (has_crown) {
+        centre = 0.5 * (tree.crown_min_valid.xyz + tree.crown_max_phase.xyz);
+        radii = max(0.5 * (tree.crown_max_phase.xyz - tree.crown_min_valid.xyz), vec3<f32>(1e-4));
         var outward = crown_outward(local_seat, centre, radii);
         if (felled) {
             outward = fell_direction(outward, tree.fell);
         }
         outward_world = forest_rotate_y(outward, sin_y, cos_y);
-        if (tree.crown_min_valid.w > 1.5) {
-            crown_depth = 1.0 - own_sky_vis;
-            if (mat.crown_shade.x > 0.0) {
-                overhead = max(1.0 - clamp(mat.crown_shade.x, 0.0, 1.0) * 1.45 * clamp(crown_depth, 0.0, 1.0), 0.12);
-            }
-        } else {
-            crown_depth = 1.0 - clamp(length((local_seat - centre) / radii), 0.0, 1.0);
-            if (mat.crown_shade.x > 0.0) {
-                let chord = crown_chord(local_seat, vec3<f32>(0.0, 1.0, 0.0), centre, radii);
-                overhead = through_crown(chord, mat.crown_shade.x);
-            }
+    }
+    if (has_volumetric) {
+        crown_depth = 1.0 - own_sky_vis;
+        if (mat.crown_shade.x > 0.0) {
+            overhead = max(1.0 - clamp(mat.crown_shade.x, 0.0, 1.0) * 1.45 * clamp(crown_depth, 0.0, 1.0), 0.12);
+        }
+    } else if (has_crown) {
+        crown_depth = 1.0 - clamp(length((local_seat - centre) / radii), 0.0, 1.0);
+        if (mat.crown_shade.x > 0.0) {
+            let chord = crown_chord(local_seat, vec3<f32>(0.0, 1.0, 0.0), centre, radii);
+            overhead = through_crown(chord, mat.crown_shade.x);
         }
     }
 

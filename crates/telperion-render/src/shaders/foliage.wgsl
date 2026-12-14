@@ -156,9 +156,7 @@ fn vertex(
     out.coord = coord;
     var crown_depth = 0.0;
     if (u.crown_shade.w > 0.5) {
-        if (u.crown_centre.w > 0.5) {
-            crown_depth = 1.0 - leaf_sky_visibility(id);
-        }
+        crown_depth = 1.0 - leaf_sky_visibility(id);
     } else {
         crown_depth = depth_in_crown(placement[3].xyz);
     }
