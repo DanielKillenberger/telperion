@@ -75,7 +75,7 @@ g++ -std=c++17 -O2 -Icrates/telperion-ffi/include \
 
 ## 4. Lumen + Substrate PBR Bark & Subsurface Leaf Materials (O(N_limbs) GPU Deformation)
 
-`ATelperionTreeActor` ships with cookable built-in GPU World Position Offset (WPO) default material assets under `Content/Materials/` (`M_TelperionDefaultBark` with `VertexColor` bark and `M_TelperionDefaultFoliage` two-sided subsurface foliage/flowers, backed by `T_TelperionIdentityLimbPose` and hard CDO references on `UTelperionTreeComponent` plus an Editor fallback for UE 5.4–5.8). Both Unreal Editor and packaged `UnrealGame` Development/Shipping builds visibly sway, shudder under axe blows, and bend against terrain right out of the box with **zero per-frame CPU vertex/instance re-uploads** (`O(N_limbs)`).
+`ATelperionTreeActor` ships with cookable built-in GPU World Position Offset (WPO) default material assets under `Content/Materials/` (`M_TelperionDefaultBark` with `VertexColor` bark and `M_TelperionDefaultFoliage` two-sided subsurface foliage/flowers, backed by `T_TelperionIdentityLimbPose` and hard CDO references on `UTelperionTreeComponent`). On UE 5.9, those shipped assets load and cook directly; on earlier supported engines (UE 5.4–5.8), `UTelperionTreeComponent::PreSave` generates outer-owned cookable defaults during cooking (`EnsureCookableDefaultsForOuter`) alongside the Editor fallback. Both Unreal Editor and packaged `UnrealGame` Development/Shipping builds visibly sway, shudder under axe blows, and bend against terrain right out of the box with **zero per-frame CPU vertex/instance re-uploads** (`O(N_limbs)`).
 
 ### Lumen Distance Fields (UE 5.9)
 
@@ -88,7 +88,7 @@ r.GenerateMeshDistanceFields=True
 
 ### GPU Limb-Pose Texture Parameters (`LimbPoseTex`)
 
-Every tick, `UTelperionTreeComponent` packs only the compact `N_limbs` cantilever poses into a dynamic `UTexture2D` (`PF_A32B32G32R32F`, `NextPow2(PoseCount) x 5`, nearest-filtered, no mipmaps) via `UpdateTextureRegions` (measured `0.0723 ms/frame` standalone FFI step + 5-row pose pack and `0.2386 ms/frame` full UE 5.9 `TickComponent` on an age-40 oak) and automatically binds these parameters on per-component `UMaterialInstanceDynamic` instances created from `BarkMaterial`, `LeafMaterial`, and `FlowerMaterial`:
+Every tick, `UTelperionTreeComponent` packs only the compact `N_limbs` cantilever poses into a dynamic `UTexture2D` (`PF_A32B32G32R32F`, `NextPow2(PoseCount) x 5`, nearest-filtered, no mipmaps) via `UpdateTextureRegions` (measured on an age-40 oak with 212k wood verts & 31k leaves: `0.0751 ms/frame` standalone FFI step + 5-row pose pack, `0.2386 ms/frame` full UE 5.9 `TickComponent`, and `3.949 ms/frame` / `253.2 FPS` end-to-end `1280x720` Vulkan offscreen rendering on RTX 3080) and automatically binds these parameters on per-component `UMaterialInstanceDynamic` instances created from `BarkMaterial`, `LeafMaterial`, and `FlowerMaterial`:
 
 - **`LimbPoseTex`** (`TextureObjectParameter`, `LinearColor`, `MipLevel = 0`, `FromTextureAsset` nearest clamp), reproducing `telperion_core::wind::LimbPose::deform` identically on the GPU:
   - **Row 0 (`v = 0.5 / 5.0`):** `RestPivotUE.xyz` (cm), `w` = `1 / length_cm`.

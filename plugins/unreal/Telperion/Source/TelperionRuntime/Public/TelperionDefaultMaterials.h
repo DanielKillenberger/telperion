@@ -25,6 +25,17 @@ public:
     static void PopulateDefaultBarkMaterial(class UMaterial* Mat, UTexture2D* IdentityPoseTex);
     /** Populates a newly created UMaterial with the default Telperion GPU WPO foliage graph. */
     static void PopulateDefaultFoliageMaterial(class UMaterial* Mat, UTexture2D* IdentityPoseTex);
+    /**
+     * Generates cookable default texture/materials inside InOuter when the shipped
+     * Content/Materials assets cannot be loaded by an earlier engine version (UE 5.4-5.8)
+     * during cooking so packaged builds always ship compiled GPU-WPO defaults.
+     */
+    static void EnsureCookableDefaultsForOuter(
+        UObject* InOuter,
+        TObjectPtr<UTexture2D>& InOutIdentityTex,
+        TObjectPtr<UMaterialInterface>& InOutBarkMat,
+        TObjectPtr<UMaterialInterface>& InOutFoliageMat
+    );
 #endif
 
     static void Shutdown();

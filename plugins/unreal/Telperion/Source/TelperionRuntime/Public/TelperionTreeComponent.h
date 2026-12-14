@@ -59,6 +59,9 @@ public:
 
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+#if WITH_EDITOR
+    virtual void PreSave(FObjectPreSaveContext SaveContext) override;
+#endif
     virtual void TickComponent(
         float DeltaTime,
         ELevelTick TickType,

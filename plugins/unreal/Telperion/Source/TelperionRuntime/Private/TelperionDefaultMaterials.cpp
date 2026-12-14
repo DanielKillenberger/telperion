@@ -299,6 +299,77 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(UMaterial* Mat, 
     Mat->PreEditChange(nullptr);
     Mat->PostEditChange();
 }
+
+void FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
+    UObject* InOuter,
+    TObjectPtr<UTexture2D>& InOutIdentityTex,
+    TObjectPtr<UMaterialInterface>& InOutBarkMat,
+    TObjectPtr<UMaterialInterface>& InOutFoliageMat
+)
+{
+    if (!InOuter)
+    {
+        return;
+    }
+    if (!InOutIdentityTex)
+    {
+        if (UTexture2D* ExistingTex = FindObject<UTexture2D>(InOuter, TEXT("T_TelperionIdentityLimbPose_Cooked")))
+        {
+            InOutIdentityTex = ExistingTex;
+        }
+        else
+        {
+            UTexture2D* Tex = NewObject<UTexture2D>(
+                InOuter, TEXT("T_TelperionIdentityLimbPose_Cooked"), RF_Public);
+            Tex->SRGB = false;
+            Tex->CompressionSettings = TC_HDR_F32;
+            Tex->Filter = TF_Nearest;
+            Tex->AddressX = TA_Clamp;
+            Tex->AddressY = TA_Clamp;
+            Tex->LODGroup = TEXTUREGROUP_Pixels2D;
+            Tex->NeverStream = true;
+            Tex->MipGenSettings = TMGS_NoMipmaps;
+            const float IdentityPixels[PoseTextureRows * 4] = {
+                0.0f, 0.0f, 0.0f, 0.0f,
+                0.0f, 0.0f, 0.0f, 0.0f,
+                0.0f, 0.0f, 0.0f, 1.0f,
+                0.0f, 0.0f, 1.0f, 0.0f,
+                0.0f, 0.0f, 0.0f, 0.0f
+            };
+            Tex->Source.Init(
+                1, PoseTextureRows, 1, 1, TSF_RGBA32F,
+                reinterpret_cast<const uint8*>(IdentityPixels));
+            Tex->PostEditChange();
+            InOutIdentityTex = Tex;
+        }
+    }
+    if (!InOutBarkMat && InOutIdentityTex)
+    {
+        if (UMaterial* ExistingBark = FindObject<UMaterial>(InOuter, TEXT("M_TelperionDefaultBark_Cooked")))
+        {
+            InOutBarkMat = ExistingBark;
+        }
+        else
+        {
+            UMaterial* Bark = NewObject<UMaterial>(InOuter, TEXT("M_TelperionDefaultBark_Cooked"), RF_Public);
+            PopulateDefaultBarkMaterial(Bark, InOutIdentityTex.Get());
+            InOutBarkMat = Bark;
+        }
+    }
+    if (!InOutFoliageMat && InOutIdentityTex)
+    {
+        if (UMaterial* ExistingFol = FindObject<UMaterial>(InOuter, TEXT("M_TelperionDefaultFoliage_Cooked")))
+        {
+            InOutFoliageMat = ExistingFol;
+        }
+        else
+        {
+            UMaterial* Fol = NewObject<UMaterial>(InOuter, TEXT("M_TelperionDefaultFoliage_Cooked"), RF_Public);
+            PopulateDefaultFoliageMaterial(Fol, InOutIdentityTex.Get());
+            InOutFoliageMat = Fol;
+        }
+    }
+}
 #endif // WITH_EDITOR
 
 UTexture2D* FTelperionDefaultMaterials::GetIdentityPoseTexture()

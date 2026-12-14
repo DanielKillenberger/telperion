@@ -21,6 +21,9 @@
 #include "TelperionTreeActor.h"
 #include "TextureResource.h"
 #include "UObject/ConstructorHelpers.h"
+#if WITH_EDITOR
+#include "UObject/ObjectSaveContext.h"
+#endif
 
 namespace
 {
@@ -107,6 +110,22 @@ void UTelperionTreeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
     Session.Reset();
     Super::EndPlay(EndPlayReason);
 }
+
+#if WITH_EDITOR
+void UTelperionTreeComponent::PreSave(FObjectPreSaveContext SaveContext)
+{
+    if (SaveContext.IsCooking() &&
+        (!BuiltInIdentityPoseTexture || !BuiltInBarkMaterial || !BuiltInFoliageMaterial))
+    {
+        FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
+            GetOutermost(),
+            BuiltInIdentityPoseTexture,
+            BuiltInBarkMaterial,
+            BuiltInFoliageMaterial);
+    }
+    Super::PreSave(SaveContext);
+}
+#endif
 
 bool UTelperionTreeComponent::SetPreset(const FString& NewPresetId)
 {
