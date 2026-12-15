@@ -464,9 +464,37 @@ fn r3_real_curve_radius_attachment_filtering_and_no_duplicate_sever_emission() {
         );
     }
 
-    // Real outward structural primary boughs (limbs 1..=6) cleanly sever local wood
+    // Real outward structural primary boughs cleanly sever local wood
     // without clipping the trunk or destroying the rest of the crown.
-    for limb_id in 1u32..=6 {
+    let structural_boughs: Vec<u32> = {
+        let mut s_probe = Preset::OregonWhiteOak.parameters();
+        s_probe.skeleton.seed = 42;
+        s_probe.age = 22.0;
+        let mut sess = mesh::GrowthSession::begin(s_probe).unwrap();
+        sess.grow_to(14.0).unwrap();
+        let (m, _) = sess
+            .mesh_with_detail(14.0, crate::Detail::FULL, None)
+            .unwrap();
+        let w = solver_for(&m);
+        let n = w.poses().len() as u32;
+        (1..n)
+            .filter(|&id| {
+                w.limb_info(id).is_some_and(|info| {
+                    info.order == 1
+                        && info.pivot[1] > 0.2
+                        && info.length >= 0.7
+                        && info.dir[0].hypot(info.dir[2]) * info.length >= 0.35
+                        && (1..n).any(|cid| w.limb_info(cid).is_some_and(|c| c.parent == id))
+                })
+            })
+            .take(6)
+            .collect()
+    };
+    assert!(
+        structural_boughs.len() >= 3,
+        "expected >=3 outward structural primary boughs, got {structural_boughs:?}"
+    );
+    for limb_id in structural_boughs {
         let mut s_copy = Preset::OregonWhiteOak.parameters();
         s_copy.skeleton.seed = 42;
         s_copy.age = 22.0;

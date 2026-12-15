@@ -475,10 +475,12 @@ fn synthetic_decurrent_oak_family() -> crate::Family {
     f.lateral_pitch_hi = -0.05;
     f.tropism = 0.15;
     f.tropism_hi = 0.06;
+    f.phototropism = 0.26;
     f.wander_rad_per_m = 0.85;
     f.wander_hi = 1.35;
     f.sympodial_abort = 0.50;
     f.acrotony_start = 0.52;
+    f.twig_radial_scale = 0.0;
     f.crown_clear_frac = 0.42;
     f.bud_stock_per_m = 60.0;
     f.bud_decay_rate = 0.025;
