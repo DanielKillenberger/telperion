@@ -121,7 +121,11 @@ Flow-Review: 82b9ba01877de74555d2f35564e4c2af03de2b46 SHIP round=2 by=openai/gpt
 Flow-Review: 171f0ec94c7de6a69dd62651b19deaf85c8046e4 NEEDS_WORK round=3 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=-
 Flow-Review: 26f3b494029b0edaedf8890b2d31a1a2967400e7 NEEDS_WORK round=4 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=-
 Flow-Review: 06ae29450e081ef86537a2c2e6a148dba9edc8c0 SHIP round=5 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=-
+Flow-Review: 60af459535f7593d3037397ae35f78111a17f0b4 NEEDS_WORK round=6 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=S7
+Flow-Review: 7f90dd759d71552fff8ec96384a64a9addf469d8 SHIP round=7 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=S7
 ```
+
+Rounds 6 and 7 are the spread's delta review, on the same two reviewers; the conducting session allowed rounds 6 to 8.
 
 Evidence: [RESULT.md](../evidence/multistem-and-caudex-trunk/RESULT.md).
 

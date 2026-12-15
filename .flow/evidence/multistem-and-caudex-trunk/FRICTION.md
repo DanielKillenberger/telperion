@@ -50,3 +50,15 @@ Doing: answering review round 3's finding that a branch seated on the collar hun
 
 Doing: five review rounds on `Main Codex`. Both reviewers reported each round that `telperion-heavy` cannot open its lock file in the read-only sandbox, so every review was a static read and each claim about a run was mine. Cost: none in minutes; the review's weight rests on reading. Reported for the host: a queue lock a read-only reviewer can take would let a reviewer run the narrow test it doubts.
 
+## 2026-12-15 — the spread: the bell as briefed bore twenty stems
+
+Doing: the normal bell with its release normalised by the normal CDF, as briefed. The release was normalised; the share at birth was not, so every lateral inside a 3.5 m bell drew one: 15 to 23 standing stems at 4 m. Thinning the lot by `0.5 m / spread` then took the basal stems from a wide fork at the ground, which needed the fold onto the collar. Cost: about 50 minutes and seven measurement runs. Both rules are marked `[inferred]` for the host. Would have removed it: the brief saying which of the two draws (release, share) carries the normalisation.
+
+## 2026-12-15 — the spread: Vitest red on a stale render package
+
+Doing: the node suite after adding the row. `npx vitest run` failed five tests with "unknown family parameter" because the render Wasm package was the one built before the row existed; `npm test`, whose pretest rebuilds both packages, passed 557. Cost: about 10 minutes. Would have removed it: Vitest refusing a package older than the catalogue it reads.
+
+## 2026-12-15 — the spread: a finding derived from reading, answered by a run
+
+Doing: review round 6. S7 held that a stem seated past the collar's interior must hang from the collar's tip; the reviewer cannot run a test and derived it from the code. One measurement (0.12 m at most, the unforked tree's own) and a test declined it, and round 7 accepted. Cost: one review round, about 20 minutes. Same remedy as the entry above: a reviewer able to run the narrow test it doubts.
+
