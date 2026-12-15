@@ -1242,13 +1242,13 @@ Metres below the apex the frond insertions are spread down the axis. At zero eve
 
 ### `/canopy/leafletCount`
 
-Leaflets one placement carries along its rachis. One is the single blade every family drew. A fraction is split by a keyed draw at each placement (fn-277).
+Leaflets one placement carries along its rachis. One is the single blade every family drew. A fraction is split by a keyed draw at each placement (fn-277); a grown shoot's leaf, one element shared by every spray, takes the whole part.
 
 - real, leaflets, [1, 256], default 1
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 20, as invalid input `leaflet count`
 - dormant: `rachisLength` zero
-- note: Leaflets group only above one and with `rachisLength` above zero.
+- note: Leaflets group only above one and with `rachisLength` above zero. A grown shoot's leaf takes the count's whole part.
 - blend: linear on the logarithm; dial: `leaflet_count` (leaflets along one frond's rachis), window its bounds (validated bound), steps 2 and 8
 
 ### `/canopy/rachisLength`
