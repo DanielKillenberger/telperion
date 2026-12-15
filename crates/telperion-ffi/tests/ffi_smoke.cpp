@@ -421,12 +421,27 @@ int main() {
 
     // 3. Matched-control proof of (a) sloped-terrain contact bending & zero sustained clipping
     //    and (b) impact deceleration whipping upper branches & rebounding elastically.
+    //    Uses a dedicated mature felled oak (age 28) whose primary and upper-crown secondary
+    //    scaffolds have full mature lever arms.
+    TelperionSession* felled_session = nullptr;
+    CHECK(telperion_session_create(oak_params.data(), param_count, 42u, 28u, &felled_session) == TELPERION_OK,
+          "create felled oak session");
+    uint32_t felled_age = 0u;
+    CHECK(telperion_session_step_year(felled_session, 28u, &felled_age) == TELPERION_OK && felled_age == 28u,
+          "grow felled oak");
+    TelperionMesh* felled_mesh = nullptr;
+    CHECK(telperion_session_build_mesh(felled_session, 28.0, 0.0f, 1.0f, 0u, &felled_mesh) == TELPERION_OK,
+          "build felled oak mesh");
     TelperionWindSolver* control_tilted = nullptr;
     TelperionWindSolver* ground_only = nullptr;
     TelperionWindSolver* impact_only = nullptr;
-    CHECK(telperion_wind_create(mesh, &control_tilted) == TELPERION_OK, "create tilted control");
-    CHECK(telperion_wind_create(mesh, &ground_only) == TELPERION_OK, "create ground-only solver");
-    CHECK(telperion_wind_create(mesh, &impact_only) == TELPERION_OK, "create impact-only solver");
+    CHECK(telperion_wind_create(felled_mesh, &control_tilted) == TELPERION_OK, "create tilted control");
+    CHECK(telperion_wind_create(felled_mesh, &ground_only) == TELPERION_OK, "create ground-only solver");
+    CHECK(telperion_wind_create(felled_mesh, &impact_only) == TELPERION_OK, "create impact-only solver");
+    telperion_mesh_free(felled_mesh);
+    telperion_session_free(felled_session);
+    const uint32_t felled_limb_count = telperion_wind_limb_count(ground_only);
+    CHECK(felled_limb_count > 3u, "felled oak limb count");
 
     // Tree felled 90 deg onto its side: world_to_local = -90 deg about Z maps world +Y (up) to local +X.
     const float half_angle = -0.78539816339f; // -pi/4 -> world +Y maps to local +X
@@ -440,12 +455,12 @@ int main() {
     CHECK(telperion_wind_set_body_motion(ground_only, &static_tilted) == TELPERION_OK, "ground_only tilt");
 
     // Select the lowest underside primary bough (most-negative local X tip -> pointing into
-    // the ground in the felled frame) and the highest upper-crown primary bough (strongest
+    // the ground in the felled frame) and the highest upper-crown secondary branch (strongest
     // rotational + linear whip leverage on ground slam).
     uint32_t underside_bough = TELPERION_LIMB_NONE;
     TelperionLimbInfo underside_info{};
     float lowest_tip_x = 1e9f;
-    for (uint32_t i = 1; i < limb_count; ++i) {
+    for (uint32_t i = 1; i < felled_limb_count; ++i) {
         TelperionLimbInfo info{};
         CHECK(telperion_wind_limb_info(ground_only, i, &info) == TELPERION_OK, "limb info for underside");
         if (info.order != 1u || info.length < 0.8f) continue;
@@ -459,11 +474,11 @@ int main() {
     uint32_t whip_bough = TELPERION_LIMB_NONE;
     TelperionLimbInfo whip_info{};
     float highest_y = -1e9f;
-    for (uint32_t i = 1; i < limb_count; ++i) {
+    for (uint32_t i = 1; i < felled_limb_count; ++i) {
         if (i == underside_bough) continue;
         TelperionLimbInfo info{};
         CHECK(telperion_wind_limb_info(ground_only, i, &info) == TELPERION_OK, "limb info for upper whip");
-        if (info.order != 1u || info.length < 0.8f) continue;
+        if (info.order != 2u || info.length < 0.8f) continue;
         if (info.pivot[1] > highest_y) {
             highest_y = info.pivot[1];
             whip_bough = i;
