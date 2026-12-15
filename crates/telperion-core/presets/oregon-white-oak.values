@@ -193,30 +193,30 @@
 /traits/wood/lightHalf = 0.095
 /traits/wood/extinctionK = 0.5
 /traits/form/heightScale = 200.0
-/traits/form/shootMaxM = 1.59
+/traits/form/shootMaxM = 1.2
 /traits/form/apicalControl = 0.35
 /traits/form/branchReadiness = 1.72
 /traits/form/paStepBranch = 0.25
 /traits/form/paAgingRate = 0.004
 /traits/form/insertionRad = 0.94
 /traits/form/insertionPaSlope = 0.45
-/traits/form/lateralAngleTarget = 0.48
-/traits/form/lateralPitchHi = 0.08
-/traits/form/tropism = 0.03
-/traits/form/tropismHi = 0.05
-/traits/form/phototropism = 0.17
-/traits/form/wanderRadPerM = 1.08
-/traits/form/wanderHi = 1.58
-/traits/form/sympodialAbort = 0.55
+/traits/form/lateralAngleTarget = 0.44
+/traits/form/lateralPitchHi = 0.48
+/traits/form/tropism = 0.46
+/traits/form/tropismHi = 0.16
+/traits/form/phototropism = 0.25
+/traits/form/wanderRadPerM = 0.34
+/traits/form/wanderHi = 0.96
+/traits/form/sympodialAbort = 0.36
 /traits/form/acrotonyStart = 0.54
 /traits/form/lateralPlanarity = 0.0
 /traits/form/crownClearFrac = 0.42
 /traits/form/budStockPerM = 60.0
 /traits/form/budDecayRate = 0.025
-/traits/form/fineShootLeafM2 = 0.036
+/traits/form/fineShootLeafM2 = 0.045
 /traits/form/twigDroopLo = 0.08
 /traits/form/twigDroopHi = 0.28
-/traits/form/twigReachM = 0.9
+/traits/form/twigReachM = 0.92
 /traits/form/twigPlagiotropy = 0.62
 /traits/form/twigLightSeek = 0.72
 /traits/form/twigForkProb = 0.98
@@ -228,11 +228,11 @@
 /traits/roots/sinuosity = 0.88
 /traits/roots/forking = 0.32
 
-# Tuned with `tune`: session v2-40, iteration 596.
-/traits/form/boughUpturn = 0.14
+# Tuned with `tune`: session v2-40, iteration 796.
+/traits/form/boughUpturn = 0.4
 /traits/form/twigRadialScale = 0.7
-/traits/form/limbLift = 0.08
+/traits/form/limbLift = 0.06
 /traits/form/apicalRelax = 1.0
-/traits/form/apicalRelaxHeightM = 12.6
+/traits/form/apicalRelaxHeightM = 14.5
 /traits/form/sympodialOrderDecay = 0.95
 /traits/form/crownClearStrength = 12.0

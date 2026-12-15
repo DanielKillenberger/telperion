@@ -487,7 +487,7 @@ int main() {
     }
     CHECK(underside_bough != TELPERION_LIMB_NONE && whip_bough != TELPERION_LIMB_NONE &&
               underside_bough != whip_bough,
-          "found distinct underside and upper-whip primary boughs");
+          "found distinct underside primary and upper-whip secondary branches");
 
     // Upward-facing ~25 deg sloped hillside normal in the felled tree's local space:
     // world +Y is local +X, so slope_n[0] > 0.85 guarantees a strictly upward terrain normal.
