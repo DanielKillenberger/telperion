@@ -37,17 +37,16 @@ What I looked for and saw: the brushed twig bends from the trunk outward as a cu
 
 ## Live
 
-Studio in a browser, `/tree/oregon-white-oak` at age 40, at `a8c25014d`: `npm run dev`, then `raw/live-brush.mjs` dragging the brush from (625, 205) to (625, 290) in a 1280×900 page, Whole and Bare, twice over. MergeFoundry's session browser has `navigator.gpu` but `requestAdapter()` returned null there, so the run used headless Chromium on Vulkan as `tests/browser/landscape.mjs` does; its adapter reported `nvidia` and the console stayed clean. Pixels that differ at all, of 1,152,000:
+Studio in a browser, `/tree/oregon-white-oak` at age 40, at `09661c008`: `npm run dev`, then `raw/live-brush.mjs` dragging the brush from (625, 205) to (625, 290) in a 1280×900 page, Whole and Bare, twice over, with 50 s to settle. MergeFoundry's session browser has `navigator.gpu` but `requestAdapter()` returned null there, so the run used headless Chromium on Vulkan as `tests/browser/landscape.mjs` does; its adapter reported `nvidia` and the console stayed clean. Pixels that differ at all, of 1,152,000:
 
 | Compared | Whole | Bare |
 |---|---:|---:|
 | Two stills 6 s apart before the brush | 0 in the canvas | 0 in the canvas |
-| Rest against held | 122,907 (10.7 %) | 94,821 (8.2 %) |
-| Settled against settled after the same brush again, 20 s after release | 9,151 | 7,241 |
-| The same, 50 s after release | not run | 0 |
-| Rest against settled, 50 s after release | not run | 28,590 (2.5 %) |
+| Rest against held | 122,925 (10.7 %) | 94,803 (8.2 %) |
+| Settled against settled after the same brush again | 0 | 0 |
+| Rest against settled | 25,310 (2.2 %) | 28,590 (2.5 %) |
 
-The second brush returns the picture to exactly where the first left it once the age-40 limbs have come to rest, which takes longer than 20 s. The last row compares the page's first picture with a later one: the difference lies on the ground shadow and the shaded lower boughs, as the sun's first map does on the base (Found on the way), and on the brush's own buttons. I looked at the rest still, the settled still, that difference and two close-up sheets of the held frame: the bough and its twigs bend under the brush's halo, the leaves stay on them, and they return.
+The second brush returns the picture to exactly where the first left it. An earlier run at `a8c25014d` that waited 20 s still had 9,151 and 7,241 pixels moving: the age-40 limbs take longer than that to come to rest. The last row compares the page's first picture with a later one: the difference lies on the ground shadow and the shaded lower boughs, as the sun's first map does on the base (Found on the way), and on the brush's own buttons. I looked at the rest and held stills of both views side by side and at the settled still and that difference: the bough and its twigs bend under the brush's halo, the leaves stay on them, and they return.
 
 ## Cost
 
@@ -81,7 +80,11 @@ Two things were tried and replaced after looking at frames: a rigid turn about t
 
 ## Gate
 
-`telperion-heavy 8 --threads 4 -- python3 scripts/gate.py --full` at `6c85a7f35`, before the review fixes: 1,230 passed, 1 failed, 62 skipped in 568 s; package, node and the core without geometry passed. The one failure is not this branch's: `telperion-render::forest batched_forest_enforces_max_heroes_reports_memory_and_keeps_draws_low` asks for at most 14 draw calls and gets 15, and fails the same way on the untouched base `aa615be53` in its own worktree and target directory. GitHub's Tests run on that commit is green, so CI does not run it.
+`telperion-heavy 8 --threads 4 -- python3 scripts/gate.py --full` at `09661c008`, the head both reviewers passed: 1,234 passed, 1 failed, 62 skipped in 283 s of test run; package, node (557 tests) and the core without geometry (169 tests) passed. The one failure is not this branch's: `telperion-render::forest batched_forest_enforces_max_heroes_reports_memory_and_keeps_draws_low` asks for at most 14 draw calls and gets 15, and fails the same way on the untouched base `aa615be53` in its own worktree and target directory. GitHub's Tests run on that commit is green, so CI does not run it. The same run at `6c85a7f35`, before review, gave 1,230 passed and that one failure.
+
+## Review
+
+Seven rounds on `gpt-6.3-astra` (Main Codex), every `Flow-Review` line in the commits. Rounds 1 to 4 were the review, three lenses then one, ending SHIP at `f9684be1c`. Round 5 was a security pass I added on that head because the branch adds three `unsafe extern "C"` functions: it found no pointer, buffer or index defect and two numeric ones (a denormal first step, a stroke whose span overflows single precision). Rounds 6 and 7 put the fixes to both reviewers; both ended SHIP at `09661c008`. Declined and accepted: K-S3, I-S4, and the wider part of X-S2 (Decision Context, "A brush at the edge of single precision").
 
 ## Reproduce
 

@@ -27,3 +27,19 @@ Doing: closing the build. `generation_limit_guard` failed on twenty sites of the
 ## 15 Dec 2026 · The gate cannot pass on this base
 
 Doing: the full gate before review. Its one failure, the forest's 14-draw-call test, fails identically on the untouched base, so no change of this spec can turn the gate green. Cost: one base rebuild of the forest test and a 20-minute gate whose verdict was decided before it started. Would have removed it: a base that passes its own gate, or a gate that names failures already present on the merge base.
+
+## 15 Dec 2026 · A guard written for one finding cost two more rounds
+
+Doing: answering the security pass's overflow finding. I added a guard with a factor of four for safety, both reviewers refused it for dropping brushes single precision still holds, and I then wrote a decline on a claim about the capsule's products that reading `apart_sq` showed to be wrong. Cost: two review rounds, one full gate stopped after it had started, about 35 minutes. Would have removed it: reading the kernel's arithmetic line by line before choosing the guard's condition.
+
+## 15 Dec 2026 · A red run needs its own worktree
+
+Doing: showing each review fix's test red on the commit before it. The command guard refuses writing a committed version back over a working file, so each red run was a fresh detached worktree with its own target directory. Cost: six runs at 60 to 90 s of build each. Would have removed it: a `scripts/red.py <sha> <test>` that keeps one such worktree and target warm. A local setup matter in part (the guard), a missing script in part.
+
+## 15 Dec 2026 · Live pixel counts I could not reproduce
+
+Doing: writing the live Studio run into the result. The counts in my notes came from a tolerance I had not written down, and a recount of the same stills gave other numbers. Cost: about 10 minutes recounting and finding that 2,518 differing pixels were one panel tile. Would have removed it: `raw/live-brush.mjs` printing its own counts with the metric named.
+
+## 15 Dec 2026 · After one failure the gate runs no suite
+
+Doing: the full gate on the reviewed head. `gate.py` reruns the last failed set first and stops when it fails again; that set held the forest test that fails on the base, so `--full` ran five tests and none of this head's suites. Cost: one gate start and ten minutes before I read why. I set `target/gate/failed-run` aside and ran again. Would have removed it: `--full` ignoring the failed-run record as it ignores the receipts, or the gate saying in its last line that the suites did not run.
